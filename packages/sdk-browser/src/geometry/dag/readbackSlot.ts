@@ -34,10 +34,16 @@ type SlotLists = { listFeedback: ListFeedback; listCaps: CutListCaps }
  * (`aside.ts`), over the `range` its ring mapped (`../../gpu/core/readbackRing.ts`): its lists parsed
  * into the read's arrays, the ranks the cut asked of its readout (`listDemand`) — a cut past the
  * readout's list is read by its head (`../cut/adoption/adoption.ts`) —, what it asked of its lists
- * noted against the caps they hold (`lists/listFeedback.ts`), and given back. A cut past a list's
+ * noted against the caps they held when it was copied (`caps`, the lists' own by default;
+ * `lists/listFeedback.ts`), and given back. A cut past a list's
  * cap drew what fit: its readback is the image's, adopted as any.
  */
-export function readDagSlot(range: ArrayBuffer, read: SlotRead, lists: SlotLists) {
+export function readDagSlot(
+  range: ArrayBuffer,
+  read: SlotRead,
+  lists: SlotLists,
+  caps = lists.listCaps,
+) {
   // One view of the words copied, the drawn list's header among them, for the demand and the parse.
   const ints = new Uint32Array(range, 0, Math.floor(read.bytes / 4))
   const demand = listDemand(ints, read.drawnWordOffset)
@@ -45,7 +51,7 @@ export function readDagSlot(range: ArrayBuffer, read: SlotRead, lists: SlotLists
   slotAt.priorities = read.priorityWordOffset
   slotAt.counts = read.countWordOffset
   const parsed = parseDagOutput(range, 0, read.bytes, slotAt, read.scratch, ints)
-  if (parsed.peaks) lists.listFeedback(parsed.peaks, lists.listCaps)
+  if (parsed.peaks) lists.listFeedback(parsed.peaks, caps)
   slotLanded.parsed = parsed
   slotLanded.demand = demand
   return slotLanded

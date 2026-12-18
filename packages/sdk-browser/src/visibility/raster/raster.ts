@@ -28,6 +28,7 @@ import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import type { Tessellation } from '../../modules/displacement/engine.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
+import { attachmentTexture, type AttachmentTexture } from '../../gpu/core/attachmentTexture.ts'
 import { gpuCapsOf, nativeOrPolyfill } from '../../gpu/core/gpuCaps.ts'
 import {
   RASTER_BINNING_PASS,
@@ -92,7 +93,7 @@ type RasterShape = {
   height: number
   rasters: GraphRasters
   clipping: boolean
-  hardware: ReturnType<typeof hardwareTarget> | undefined
+  hardware: AttachmentTexture | undefined
 }
 
 /** What the binning of a pass runs, in order (`encodeBinning`): its counters cleared, the decode of
@@ -170,6 +171,9 @@ function rasterApi(r: Raster, { width, height, rasters, clipping, hardware }: Ra
     },
     /** The graph outputs its modules were made with (`GraphRasters`): made again when a graph joins. */
     rasters,
+    /** Whether its modules cut at a view's plane: made again when the view that holds it cuts otherwise
+     *  (`viewClipping`, `../../frame/render/encodeVisSetup.ts`). */
+    clipping,
     /** Whether the visibility buffer holds a 64-bit pair a pixel (the device has the atomic maximum)
      *  and the hardware raster's fragments write it (`hardwareGroup`), or the hardware raster draws
      *  once, with the hardware depth test, into `hardwareIds` and the scene's depth. */
@@ -254,15 +258,8 @@ function rasterBuffers(device: GPUDevice, width: number, height: number, capacit
 
 /** The identifiers the hardware raster draws on a device without the 64-bit word, with the scene's
  *  depth as its depth target: what the export merges with the software raster's buffer. */
-function hardwareTarget(device: GPUDevice, width: number, height: number) {
-  const texture = device.createTexture({
-    label: 'Trillion3D hardware raster identifiers',
-    size: { width, height },
-    format: 'r32uint',
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  return { texture, view: texture.createView() }
-}
+const hardwareTarget = (device: GPUDevice, width: number, height: number) =>
+  attachmentTexture(device, 'Trillion3D hardware raster identifiers', 'r32uint', width, height)
 
 /** The software raster's group, its entries in binding order: the geometry, the page rows, the pass's
  *  lists, the uniform, the colour atlas and the maps' records, the visibility buffer, then, with
@@ -343,9 +340,12 @@ function encodeMode(
   mode: number,
   seeding?: GpuRasterInput,
 ) {
+  // No binning of the image has run — its stages still compile on a session's first frames —: no
+  // cluster listed, no group to bind. A dispatch with group 0 unset loses the device.
+  if (!r.group) return 0
   const compute = steps.pass(MODE_PASSES[mode]![passes[0]!]!)
   const seeded = seeding && r.seed ? r.seed.encode(compute, seeding) : 0
-  compute.setBindGroup(0, r.group!)
+  compute.setBindGroup(0, r.group)
   for (const pass of passes) {
     const pipeline = r.raster[pass]![mode]!.get()
     if (!pipeline) continue

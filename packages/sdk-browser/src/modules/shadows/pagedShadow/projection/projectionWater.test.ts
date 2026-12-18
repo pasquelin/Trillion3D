@@ -6,16 +6,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { pagedShadowSunsProjectionWgsl } from './projectionWgsl.ts'
+import { functionBody } from '../../../../materials/texture/shaderRule.fixture.ts'
 
 const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 })
 const water = pagedShadowSunsProjectionWgsl(layout, 'water')
-const pixelOf = (code: string) => {
-  const at = code.indexOf('fn pagedShadowPixelOf')
-  return code.slice(at, code.indexOf('\n}\n', at))
-}
 
 test('a pixel is a tile’s of the list of the tiles that hold water, valid where a normal was written', () => {
-  const pixel = pixelOf(water)
+  const pixel = functionBody(water, 'pagedShadowPixelOf')
   assert.ok(pixel.includes('let listed=rank<pagedShadowWaterCount.x;'))
   assert.ok(pixel.includes('let deviceZ=textureLoad(pagedShadowSceneDepth,coord,0);'))
   assert.ok(pixel.includes('p.info.valid=p.inRect&&deviceZ>0.0&&dot(normal,normal)>0.25;'))

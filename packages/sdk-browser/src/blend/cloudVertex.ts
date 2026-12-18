@@ -14,6 +14,8 @@ import {
   type CloudFogSet,
 } from '../modules/sky/read/engine.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { uniformBuffer } from '../gpu/core/uniformBlock.ts'
+import { shiningSunSlot } from '../frame/backend/state/lights.ts'
 
 /**
  * THE CLOUDS ON THE TRANSLUCENT SURFACES, PER VERTEX: what the blend programs that read them
@@ -71,11 +73,7 @@ function heldOf(rt: WebgpuPagesRuntime, device: GPUDevice): Held {
   let h = held.get(rt)
   if (!h) {
     const block = (label: string, words: number) =>
-      device.createBuffer({
-        label: `Trillion3D translucent cloud ${label}`,
-        size: words * 4,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      })
+      uniformBuffer(device, `Trillion3D translucent cloud ${label}`, words * 4)
     held.set(
       rt,
       (h = {
@@ -92,7 +90,8 @@ function heldOf(rt: WebgpuPagesRuntime, device: GPUDevice): Held {
 }
 
 /** The shade of the forward directional light from the maps built for this image (`set`), or the
- *  stand-in that casts none where there is no such light or map. */
+ *  stand-in that casts none where there is no such light or map, or the lights are off
+ *  (`shiningSunSlot`). */
 function shadeOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -101,7 +100,7 @@ function shadeOf(
   none: CloudShadeSet,
 ): CloudShadeSet {
   const { store } = rt.lights
-  const slot = store.forwardDirectionalSlot
+  const slot = shiningSunSlot(rt.lights)
   const id = slot >= 0 ? store.ids[slot] : undefined
   const index = id === undefined ? -1 : [0, 1].findIndex((k) => store.atmosphereLight(k)?.id === id)
   const frame = index >= 0 ? set?.frames?.[index] : undefined

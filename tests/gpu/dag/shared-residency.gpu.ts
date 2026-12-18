@@ -27,15 +27,12 @@ import { CULL_MIN_LOD_OFF } from '../../../packages/sdk-browser/src/geometry/dag
 import type { DagRoot } from '../../../packages/sdk-browser/src/geometry/dag/types.ts'
 import { runSelectionKernel } from './selectionKernel.ts'
 import { posedSelection } from './selectionCase.ts'
+import {
+  gridPlaces,
+  ownNodes,
+} from '../../../packages/sdk-browser/src/geometry/dag/gridScene.fixture.ts'
 
 const VIEWPORT: [number, number] = [1280, 720]
-
-/** `roots`, each handed a copy of its nodes: a share of its own. */
-const ownNodes = (roots: DagRoot[]) =>
-  roots.map((one) => ({
-    ...one,
-    culling: { ...one.culling!, nodes: one.culling!.nodes.slice() },
-  }))
 
 /** The flags of `pageCount` packed pages of placements of a page array of `per` pages, the same for
  *  every placement — its pages are the same slots of the pool —: a page of the array in seven is
@@ -45,10 +42,7 @@ const poolResidency = (pageCount: number, per: number) =>
 
 test('fifty placements of one primitive read their share’s residency on the GPU, as each its own would', async () => {
   const [root] = packed(dagFixture()).roots
-  const roots: DagRoot[] = Array.from({ length: 50 }, (_, w) => ({
-    ...root,
-    world: new Matrix4().setPosition((w % 10) * 5 - 25, 0, -Math.floor(w / 10) * 5),
-  }))
+  const roots: DagRoot[] = gridPlaces(50, 10, 5, 25).map((world) => ({ ...root, world }))
   const uniforms = cameraSelectionUniforms(engineCamera(frontCamera(30)), 1, VIEWPORT)
   const pack = (of: DagRoot[]) =>
     packedWorldsToRenderOrigin(packDagSelection(of), of, uniforms.cameraWorld)

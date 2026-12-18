@@ -5,6 +5,7 @@
 // policy (`policyRefused.test.ts`, `importRefused.test.ts`) have tests of their own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 import { checked, refusedStatus, retriableError } from './checked.ts'
 import { QUICK_TRIES } from './readBackoff.ts'
 import { outcome, server } from './checked.fixture.ts'
@@ -102,11 +103,7 @@ test('a failure of the fetch that is no network error is refused as it came: no 
 })
 
 test('a refusal names the address as its caller wrote it: resolved for its requests alone', async (t) => {
-  Object.defineProperty(globalThis, 'location', {
-    configurable: true,
-    value: { protocol: 'http:', origin: 'http://page', href: 'http://page/app/' },
-  })
-  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  t.after(pageLocation({ protocol: 'http:', origin: 'http://page', href: 'http://page/app/' }))
   const { asked } = server(t, [404], 0)
   const error = await checked('x.bin').catch((error: unknown) => error)
   assert.match(String(error), /^EngineError: x\.bin: HTTP 404/)

@@ -29,10 +29,12 @@ const OFFERED = [
   'depth-clip-control',
 ]
 
-test('the device asks exactly the optional features the adapter offers, and publishes them', async () => {
-  const { adapter, asked } = adapterOffering(OFFERED)
-  const device = await requestExplorerDevice(adapter, [])
-  assert.deepEqual(asked, [
+// The features asked: every one the adapter offers, or those the URL does not force off
+// (`?trillion3dGpuFeaturesOff=subgroups,%20shader-f16`, as written: a name keeps its spaces).
+for (const [name, off, kept] of [
+  [
+    'the device asks exactly the optional features the adapter offers, and publishes them',
+    [],
     [
       'subgroups',
       'shader-f16',
@@ -40,27 +42,31 @@ test('the device asks exactly the optional features the adapter offers, and publ
       'float32-filterable',
       'texture-compression-bc',
     ],
-  ])
-  assert.deepEqual(grantedGpuFeatures(device), asked[0])
-})
+  ],
+  [
+    'a feature the URL forces off is neither asked for nor published',
+    ['subgroups', ' shader-f16'],
+    ['depth-clip-control', 'float32-filterable', 'texture-compression-bc'],
+  ],
+] as const)
+  test(name, async () => {
+    const { adapter, asked } = adapterOffering(OFFERED)
+    const device = await requestExplorerDevice(adapter, [...off])
+    assert.deepEqual(asked, [kept])
+    assert.deepEqual(grantedGpuFeatures(device), kept)
+  })
 
-test('a feature the URL forces off is neither asked for nor published', async () => {
-  const { adapter, asked } = adapterOffering(OFFERED)
-  // `?trillion3dGpuFeaturesOff=subgroups,%20shader-f16`, as written: a name keeps its spaces.
-  const device = await requestExplorerDevice(adapter, ['subgroups', ' shader-f16'])
-  const kept = ['depth-clip-control', 'float32-filterable', 'texture-compression-bc']
-  assert.deepEqual(asked, [kept])
-  assert.deepEqual(grantedGpuFeatures(device), kept)
-})
+/** The limits a device asks of an adapter offering no optional feature and `limits`. */
+async function limitsAskedOf(limits: Record<string, number>) {
+  const { adapter, limitsAsked } = adapterOffering([], limits)
+  await requestExplorerDevice(adapter, [])
+  return limitsAsked[0]
+}
 
-// The device carries the adapter's own colour bytes, whatever the engine's widest pass.
 test("the device asks the adapter's own colour bytes per sample, above or at WebGPU's default", async () => {
   for (const offered of [128, 64, 32]) {
-    const { adapter, limitsAsked } = adapterOffering([], {
-      maxColorAttachmentBytesPerSample: offered,
-    })
-    await requestExplorerDevice(adapter, [])
-    assert.equal(limitsAsked[0].maxColorAttachmentBytesPerSample, offered)
+    const asked = await limitsAskedOf({ maxColorAttachmentBytesPerSample: offered })
+    assert.equal(asked.maxColorAttachmentBytesPerSample, offered)
   }
 })
 
@@ -69,13 +75,12 @@ test("the device asks the adapter's own colour bytes per sample, above or at Web
 // all its adapter offers, which the grants spend.
 test('the device asks every sampled texture a stage its adapter offers', async () => {
   for (const offered of [48, 30, 26, 23, 17, 16]) {
-    const { adapter, limitsAsked } = adapterOffering([], {
+    const asked = await limitsAskedOf({
       maxSampledTexturesPerShaderStage: offered,
       maxTextureDimension2D: 16384,
     })
-    await requestExplorerDevice(adapter, [])
-    assert.equal(limitsAsked[0].maxSampledTexturesPerShaderStage, offered)
-    assert.equal(limitsAsked[0].maxTextureDimension2D, 16384, 'an uncapped limit: all offered')
+    assert.equal(asked.maxSampledTexturesPerShaderStage, offered)
+    assert.equal(asked.maxTextureDimension2D, 16384, 'an uncapped limit: all offered')
   }
 })
 
@@ -84,16 +89,14 @@ test('the device asks every sampled texture a stage its adapter offers', async (
 // has no such limit.
 test("the device asks the adapter's own storage buffers a vertex stage, where it has the limit", async () => {
   for (const offered of [16, 9, 8]) {
-    const { adapter, limitsAsked } = adapterOffering([], {
+    const asked = await limitsAskedOf({
       maxStorageBuffersPerShaderStage: 16,
       maxStorageBuffersInVertexStage: offered,
     })
-    await requestExplorerDevice(adapter, [])
-    assert.equal(limitsAsked[0].maxStorageBuffersInVertexStage, offered)
+    assert.equal(asked.maxStorageBuffersInVertexStage, offered)
   }
-  const { adapter, limitsAsked } = adapterOffering([], { maxStorageBuffersPerShaderStage: 16 })
-  await requestExplorerDevice(adapter, [])
-  assert.equal('maxStorageBuffersInVertexStage' in limitsAsked[0], false)
+  const asked = await limitsAskedOf({ maxStorageBuffersPerShaderStage: 16 })
+  assert.equal('maxStorageBuffersInVertexStage' in asked, false)
 })
 
 test('the session says which optional features its WebGPU device was granted', async () => {

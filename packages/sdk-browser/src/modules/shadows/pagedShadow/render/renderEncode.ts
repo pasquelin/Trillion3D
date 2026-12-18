@@ -89,6 +89,7 @@ import {
   encodePagedShadowPyramid,
   preparePagedShadowPyramid,
   frameParity,
+  keptTablesGroup,
   type PagedShadowOcclusionContext,
 } from '../occlusion/occlusionPass.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
@@ -359,15 +360,7 @@ function occlusionGroups(
   const pyramid = arrayView(occlusion.pyramid)
   const parity = frameParity(res)
   const group = (k: number) =>
-    ctx.device.createBindGroup({
-      layout: ctx.cullFirst.groups[2],
-      entries: [
-        { binding: 0, resource: pyramid },
-        { binding: 1, resource: kept[k].table.createView() },
-        { binding: 2, resource: kept[k].marks.createView() },
-        { binding: 3, resource: kept[k].rects.createView() },
-      ],
-    })
+    keptTablesGroup(ctx.device, ctx.cullFirst.groups[2], pyramid, kept[k])
   return [group(1 - parity), group(parity)]
 }
 

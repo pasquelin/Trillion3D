@@ -8,6 +8,7 @@
 import { srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { clamp, saturate } from '../../../packages/math/src/scalar/reals.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
+import { dotVector3Xyz } from '../../../packages/math/src/vector/vector.ts'
 
 type Planes = [Float32Array, Float32Array, Float32Array]
 
@@ -24,8 +25,7 @@ const TO_RGB = [
   [-0.969224334, 1.875930071, 0.041554224],
   [0.055639423, -0.204011202, 1.057148933],
 ]
-const dot = (m: number[], x: number, y: number, z: number) => m[0] * x + m[1] * y + m[2] * z
-const WHITE = TO_XYZ.map((m) => dot(m, 1, 1, 1))
+const WHITE = TO_XYZ.map((m) => dotVector3Xyz(m, 1, 1, 1))
 /** Linear value of each sRGB byte. */
 const LINEAR = Float64Array.from({ length: 256 }, (_, i) => srgbToLinear(i / 255))
 const [LAB_CUBE, LAB_SLOPE] = [(6 / 29) ** 3, 3 * (6 / 29) ** 2]
@@ -33,9 +33,9 @@ const labF = (t: number) => (t > LAB_CUBE ? Math.cbrt(t) : t / LAB_SLOPE + 4 / 2
 
 /** Linear RGB to CIELAB, then Hunt-adjusted (chroma scaled by 0.01 L), written into `out`. */
 function huntLab(r: number, g: number, b: number, out: Float64Array) {
-  const fx = labF(dot(TO_XYZ[0], r, g, b) / WHITE[0]),
-    fy = labF(dot(TO_XYZ[1], r, g, b) / WHITE[1]),
-    fz = labF(dot(TO_XYZ[2], r, g, b) / WHITE[2])
+  const fx = labF(dotVector3Xyz(TO_XYZ[0], r, g, b) / WHITE[0]),
+    fy = labF(dotVector3Xyz(TO_XYZ[1], r, g, b) / WHITE[1]),
+    fz = labF(dotVector3Xyz(TO_XYZ[2], r, g, b) / WHITE[2])
   const l = 116 * fy - 16
   out[0] = l
   out[1] = 0.01 * l * 500 * (fx - fy)
@@ -53,29 +53,18 @@ const PCCMAX = 0.4 * CMAX
 const clampedIndices = (n: number, r: number) =>
   Int32Array.from({ length: n + 2 * r }, (_, i) => clamp(i - r, 0, n - 1))
 
-/** Convolves each row of a plane by `k`, edges clamped. */
-function horizontal(src: Float32Array, w: number, h: number, k: number[]) {
+/** Convolves each row (`axis` x) or each column (`axis` y) of a plane by `k`, edges clamped. */
+function convolved(src: Float32Array, w: number, h: number, k: number[], axis: 'x' | 'y') {
   const r = (k.length - 1) / 2,
-    at = clampedIndices(w, r),
+    at = clampedIndices(axis === 'x' ? w : h, r),
+    stride = axis === 'x' ? 1 : w,
     out = new Float32Array(w * h)
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
+      const base = axis === 'x' ? y * w : x,
+        i = axis === 'x' ? x : y
       let s = 0
-      for (let j = -r; j <= r; j++) s += k[j + r] * src[y * w + at[x - j + r]]
-      out[y * w + x] = s
-    }
-  return out
-}
-
-/** Convolves each column of a plane by `k`, edges clamped. */
-function vertical(src: Float32Array, w: number, h: number, k: number[]) {
-  const r = (k.length - 1) / 2,
-    at = clampedIndices(h, r),
-    out = new Float32Array(w * h)
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      let s = 0
-      for (let j = -r; j <= r; j++) s += k[j + r] * src[at[y - j + r] * w + x]
+      for (let j = -r; j <= r; j++) s += k[j + r] * src[base + at[i - j + r] * stride]
       out[y * w + x] = s
     }
   return out
@@ -102,7 +91,7 @@ function csf(plane: Float32Array, w: number, h: number, terms: [number, number][
   const total = gaussians.reduce((s, { amplitude, sum }) => s + amplitude * sum * sum, 0)
   const out = new Float32Array(w * h)
   for (const { amplitude, g } of gaussians) {
-    const filtered = vertical(horizontal(plane, w, h, g), w, h, g),
+    const filtered = convolved(convolved(plane, w, h, g, 'x'), w, h, g, 'y'),
       weight = amplitude / total
     for (let i = 0; i < out.length; i++) out[i] += weight * filtered[i]
   }
@@ -131,10 +120,10 @@ const DETECTORS = detectors()
  *  derivative-of-Gaussian responses along x and y. */
 function features(y: Float32Array, w: number, h: number) {
   const { g, edge, point } = DETECTORS,
-    smoothX = horizontal(y, w, h, g)
+    smoothX = convolved(y, w, h, g, 'x')
   const norm = (k: number[]) => {
-    const kx = vertical(horizontal(y, w, h, k), w, h, g),
-      ky = vertical(smoothX, w, h, k)
+    const kx = convolved(convolved(y, w, h, k, 'x'), w, h, g, 'y'),
+      ky = convolved(smoothX, w, h, k, 'y')
     for (let i = 0; i < kx.length; i++) kx[i] = Math.hypot(kx[i], ky[i])
     return kx
   }
@@ -148,9 +137,9 @@ function opponent(body: Uint8Array, n: number) {
     const r = LINEAR[body[p * 4]],
       g = LINEAR[body[p * 4 + 1]],
       b = LINEAR[body[p * 4 + 2]]
-    const x = dot(TO_XYZ[0], r, g, b) / WHITE[0],
-      y = dot(TO_XYZ[1], r, g, b) / WHITE[1],
-      z = dot(TO_XYZ[2], r, g, b) / WHITE[2]
+    const x = dotVector3Xyz(TO_XYZ[0], r, g, b) / WHITE[0],
+      y = dotVector3Xyz(TO_XYZ[1], r, g, b) / WHITE[1],
+      z = dotVector3Xyz(TO_XYZ[2], r, g, b) / WHITE[2]
     planes[0][p] = 116 * y - 16
     planes[1][p] = 500 * (x - y)
     planes[2][p] = 200 * (y - z)
@@ -166,9 +155,9 @@ function filteredLab([yy, cx, cz]: Planes, p: number, out: Float64Array) {
     y = yn * WHITE[1],
     z = (yn - cz[p] / 200) * WHITE[2]
   return huntLab(
-    saturate(dot(TO_RGB[0], x, y, z)),
-    saturate(dot(TO_RGB[1], x, y, z)),
-    saturate(dot(TO_RGB[2], x, y, z)),
+    saturate(dotVector3Xyz(TO_RGB[0], x, y, z)),
+    saturate(dotVector3Xyz(TO_RGB[1], x, y, z)),
+    saturate(dotVector3Xyz(TO_RGB[2], x, y, z)),
     out,
   )
 }

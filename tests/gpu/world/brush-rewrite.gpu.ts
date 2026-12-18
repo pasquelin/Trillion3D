@@ -11,11 +11,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { assertApart, type Apart } from './appendCases.ts'
 import { endedAwry, type MeshPlay } from './handOverJudge.ts'
 
@@ -23,12 +19,11 @@ type Stroked = { reds: number[]; sessions: number; apart: Apart }
 
 /** Runs `method` of the page. */
 const run = async (method: string) => {
-  const result = await runPageProof(
+  const result = await soundPageProof(
     resolve(import.meta.dirname, 'brushRewritePage.ts'),
     'brushRewrite',
     method,
   )
-  assertSoundProof(result)
   return result as PageProofResult & Stroked & { cases?: (Stroked & { at: number })[] }
 }
 

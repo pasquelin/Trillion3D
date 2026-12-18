@@ -9,6 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SkyLightBackdrop, SkyLightInputs } from './captureInputs.ts'
 import { capturing } from './captureParked.fixture.ts'
+import { stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 // Nothing a frame for a world without a backdrop: a real-time capture shown none reads nothing of what
 // would lie over one (`captureLook.ts`).
@@ -30,7 +31,7 @@ test('a real-time capture shown no backdrop looks at nothing over one; shown one
 
 test('a still sky over the backdrop is captured no more as the camera moves; what lies over it moving captures again', async () => {
   const { capture, frame, work } = capturing({ realTimeCapture: true })
-  for (let tries = 0; tries < 40 && !capture.ready; tries++) await frame()
+  await stepUntil(() => capture.ready, 40, frame)
   for (let at = 0; at < 40; at++) await frame()
   assert.equal(capture.owed, false, 'its cubes made whole of it')
   const before = work()
@@ -57,7 +58,7 @@ test('made whole at each image over the backdrop, a real-time cube tells the pic
     { realTimeCapture: true },
     { sliced: false, landed: () => landings++ },
   )
-  for (let tries = 0; tries < 40 && !capture.ready; tries++) await frame()
+  await stepUntil(() => capture.ready, 40, frame)
   for (let at = 0; at < 40; at++) await frame()
   assert.equal(capture.owed, false, 'its cube made whole of it')
   const rested = landings
@@ -81,7 +82,7 @@ test('a film written into a specified cubemap given no cube is made again on the
     sourceCubemapAngle: 0,
   })
   const copies = () => kit.draws.filter((draw) => draw.fragment === 'copyPanoramaFaceMain').length
-  for (let tries = 0; tries < 40 && !capture.read(); tries++) await frame()
+  await stepUntil(() => capture.read(), 40, frame)
   assert.equal(copies(), 6, 'another picture: made whole in its frame')
   for (let at = 0; at < 3; at++) await frame()
   assert.equal(copies(), 6, 'at rest: nothing')
@@ -91,7 +92,7 @@ test('a film written into a specified cubemap given no cube is made again on the
   assert.equal(copies(), 7, 'a write: one face a frame, not the whole cube')
   assert.equal(capture.owed, true, 'the view drawn on while it is made')
   assert.equal(capture.read()!.layer, layer, 'the ready cube read meanwhile')
-  for (let at = 0; at < 60 && capture.owed; at++) await frame(written)
+  await stepUntil(() => !capture.owed, 60, frame, written)
   assert.equal(capture.owed, false)
   assert.ok(copies() >= 18, 'the cubes that show it made')
   const made = copies()

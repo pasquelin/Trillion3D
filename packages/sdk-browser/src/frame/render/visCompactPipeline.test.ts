@@ -6,7 +6,13 @@ import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
 import { indirectDraws, installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND, dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { backendOf, quadScene, camera, quadBackend } from '../backend/testScenes.fixture.ts'
+import {
+  backendOf,
+  quadScene,
+  camera,
+  quadBackend,
+  disposeQuadRun,
+} from '../backend/testScenes.fixture.ts'
 import type { RasterView } from '../backend/runtime.ts'
 import {
   assertOccluderImage,
@@ -100,8 +106,6 @@ test('normal GPU rendering never copies the image to CPU staging buffers', async
     for (let i = 0; i < 3; i++) backend.render(camera())
     assert.equal(textureBufferCopies.length, 0, 'beauty must not enqueue image readback')
   } finally {
-    backend.dispose()
-    fixture.geometry.dispose()
-    fixture.material.dispose()
+    disposeQuadRun(backend, fixture)
   }
 })

@@ -4,7 +4,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { boxBounds } from './bounds.ts'
 import { DFSH_CUBE, DFSH_FLAG, DFSH_PARAMS, DFSH_STEPS, shadowTileSide } from './layout.ts'
-import { SETTINGS, dot, near, placed } from './boundsParams.fixture.ts'
+import { SETTINGS, placed } from './boundsParams.fixture.ts'
+import { nearRelative as near } from '../../../../../math/src/float/near.fixture.ts'
+import { dotVector3 as dot } from '../../../../../math/src/vector/vector.ts'
 
 test('the cube a mesh is drawn as has outward faces, each corner on three', () => {
   assert.equal(DFSH_CUBE.length, 36)
@@ -58,15 +60,15 @@ test('the volume holds the cube: the sphere holds it, the hull is open toward th
   assert.equal(outside(along(-30000)), true, 'under it, away from the light')
   assert.equal(outside(b.right.map((x) => x * 200000)), true, 'far to the side')
   // The light's right and up with its direction are an orthonormal frame, right-handed.
-  near(dot(b.right, b.up), 0, 'right ⟂ up')
-  near(dot(b.right, light), 0, 'right ⟂ light')
-  near(dot(b.up, light), 0, 'up ⟂ light')
+  near(dot(b.right, b.up), 0, 'right ⟂ up', 1e-3)
+  near(dot(b.right, light), 0, 'right ⟂ light', 1e-3)
+  near(dot(b.up, light), 0, 'up ⟂ light', 1e-3)
   const across = [
     b.right[1] * b.up[2] - b.right[2] * b.up[1],
     b.right[2] * b.up[0] - b.right[0] * b.up[2],
     b.right[0] * b.up[1] - b.right[1] * b.up[0],
   ]
-  near(dot(across, light), 1, 'right × up is the light’s direction: a right-handed frame')
+  near(dot(across, light), 1, 'right × up is the light’s direction: a right-handed frame', 1e-3)
 })
 
 test('the uniform of a sun places the shadow space, the eye, the trace and the grid', () => {
@@ -113,12 +115,13 @@ test('the uniform of a sun places the shadow space, the eye, the trace and the g
   )
   assert.equal(words[field('counts', 1)], 36)
   assert.equal(words[field('counts', 3)], DFSH_FLAG.compactTiles, 'the lists are compacted')
-  near(floats[field('expand')], (1.414 * bounds.radius) / side, 'a tile’s half diagonal')
+  near(floats[field('expand')], (1.414 * bounds.radius) / side, 'a tile’s half diagonal', 1e-3)
   // The widest cone across the shadow space: 100 centimetres by the largest scale the matrix gives an
   // axis — for a sun straight up, the greater of 1 over the rounded radius and 1 over twice the range.
   near(
     floats[field('expand', 1)],
     100 * Math.max(1 / bounds.roundedRadius, 1 / (2 * range)),
     'the widest cone across the shadow space',
+    1e-3,
   )
 })

@@ -5,7 +5,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from './temporalRun.fixture.ts'
+import { orthoView, runScope, windowOf } from './temporalRun.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 /** The depth of the pixel's surface in the last view, and of every history texel. */
 const DEPTH = 10
@@ -27,22 +28,13 @@ interface Run {
 /** What the pixel (20, 10) stores, its lobe of roughness 0.7 (no hit read: its surface's history alone), its resolved light 0.5 in
  *  red — a luminance of 0.5, a moment of 0.25 —, every history texel `held` at the surface's depth, the setting twelve images. */
 function stored(held: Held, { moved = false, centre = 0.5, extent = 0.05 }: Run = {}): Stored {
-  const HISTORY = {}
   const texel = [held.light, 1, held.moment, held.count, DEPTH]
   return temporalPixelOf(0.7, {
-    ...runScope(HISTORY, orthoView(moved, DEPTH)),
-    textureLoad: (texture: object) => (texture === HISTORY ? texel : [0, 0, 0, 0]),
-    temporalWindow: () => ({
-      centre: [centre, 0, 0],
-      extent: [extent, extent, extent],
-      low: [centre - extent, -extent, -extent],
-      high: [centre + extent, extent, extent],
-    }),
+    ...runScope(texel, orthoView(moved, DEPTH)),
+    temporalWindow: windowOf(centre, extent),
   })
 }
 
-const near = (a: number, b: number, what: string) =>
-  assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`)
 /** The deviation a stored pixel's moment gives round its light: what the next image and the last filter read as its noise. */
 const deviationOf = ({ light, moment }: Stored) => Math.sqrt(Math.max(moment - light[0]! ** 2, 0))
 
@@ -50,19 +42,19 @@ test('a history whose light the clamp moved carries its moment with it: a light 
   // A history of 1.0, deviation 0.1, eleven images, where the image's light fell to 0.5 (the window 0.5 ± 0.05), read in motion: held
   // to 0.55, trusted at a quarter, 3.75 images, its light 0.55 − 0.05 / 3.75.
   const dimmed = stored({ light: 1, moment: 1.01, count: 11 }, { moved: true })
-  near(dimmed.count, 3.75, 'the count cut')
-  near(dimmed.light[0]!, 0.55 - 0.05 / 3.75, 'its light')
+  near(dimmed.count, 3.75, 'the count cut', 1e-6)
+  near(dimmed.light[0]!, 0.55 - 0.05 / 3.75, 'its light', 1e-6)
   // Its spread 0.01 kept round 0.55, the image's 0.25 taken at 1 / 3.75: a deviation of 0.088 — where the moment carried as it was
   // read gave 0.72, past half the light, and the last filter blurred the pixel as noisy for a dozen images.
-  near(dimmed.moment, 0.01 + 0.55 ** 2 + (0.25 - 0.01 - 0.55 ** 2) / 3.75, 'its moment')
+  near(dimmed.moment, 0.01 + 0.55 ** 2 + (0.25 - 0.01 - 0.55 ** 2) / 3.75, 'its moment', 1e-6)
   assert.ok(deviationOf(dimmed) < 0.1, `${deviationOf(dimmed)}`)
   // A light that went up: held to 0.45 from 0.1, its spread 0.01 kept round it.
   const brightened = stored({ light: 0.1, moment: 0.02, count: 11 }, { moved: true })
-  near(brightened.moment, 0.01 + 0.45 ** 2 + (0.25 - 0.01 - 0.45 ** 2) / 3.75, 'brightened')
+  near(brightened.moment, 0.01 + 0.45 ** 2 + (0.25 - 0.01 - 0.45 ** 2) / 3.75, 'brightened', 1e-6)
   // A history the clamp leaves where it is carries its moment as it was: twelve images, the image's 0.25 at a twelfth.
   const kept = stored({ light: 0.52, moment: 0.52 ** 2 + 0.01, count: 11 }, { moved: true })
   assert.equal(kept.count, 12)
-  near(kept.moment, 0.52 ** 2 + 0.01 + (0.25 - 0.52 ** 2 - 0.01) / 12, 'as it was')
+  near(kept.moment, 0.52 ** 2 + 0.01 + (0.25 - 0.52 ** 2 - 0.01) / 12, 'as it was', 1e-6)
 })
 
 test('a still view’s converged history is held no nearer the window’s centre than its own noise at the window’s light: the centre’s swing keeps it whole; a change past it is held, its count cut, at once', () => {
@@ -73,18 +65,18 @@ test('a still view’s converged history is held no nearer the window’s centre
   // At rest: the box 0.58 ± 0.1 holds it, trusted whole: twelve images.
   assert.equal(stored(held, swung).count, 12)
   // Read between texels: held to 0.56 by the extent, trusted at 0.75 · (1 − 0.06 / 0.1) + 0.25: 11 · 0.55 + 1 = 7.05 images.
-  near(stored(held, { ...swung, moved: true }).count, 7.05, 'in motion, as before')
+  near(stored(held, { ...swung, moved: true }).count, 7.05, 'in motion, as before', 1e-6)
   // At rest, a light gone out (the window 0 ± 0.005): none of the noise reached, held to 0.005, trusted at a quarter, 3.75 images —
   // the image's own light, 0.5 here, taken at 1 / 3.75.
   const out = stored(held, { centre: 0, extent: 0.005 })
-  near(out.count, 3.75, 'a light gone out')
-  near(out.light[0]!, 0.005 + (0.5 - 0.005) / 3.75, 'held to the window')
+  near(out.count, 3.75, 'a light gone out', 1e-6)
+  near(out.light[0]!, 0.005 + (0.5 - 0.005) / 3.75, 'held to the window', 1e-6)
   // A light halved (0.25 ± 0.02): half the history's noise reached, 0.05: held to 0.3.
   const halved = stored(held, { centre: 0.25, extent: 0.02 })
-  near(halved.count, 3.75, 'a light halved')
-  near(halved.light[0]!, 0.3 + (0.5 - 0.3) / 3.75, 'held to the scatter at its light')
+  near(halved.count, 3.75, 'a light halved', 1e-6)
+  near(halved.light[0]!, 0.3 + (0.5 - 0.3) / 3.75, 'held to the scatter at its light', 1e-6)
   // A light raised past the noise (0.8 ± 0.02): the history's own, 0.1: held to 0.7.
   const raised = stored(held, { centre: 0.8, extent: 0.02 })
-  near(raised.count, 3.75, 'a light raised')
-  near(raised.light[0]!, 0.7 + (0.5 - 0.7) / 3.75, 'held to the scatter')
+  near(raised.count, 3.75, 'a light raised', 1e-6)
+  near(raised.light[0]!, 0.7 + (0.5 - 0.7) / 3.75, 'held to the scatter', 1e-6)
 })

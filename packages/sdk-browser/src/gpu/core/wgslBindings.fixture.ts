@@ -22,6 +22,15 @@ export const wgslBindingNumbers = (shader: string, group = 0) =>
     (m) => Number(m[1]),
   ).sort((a, b) => a - b)
 
+/** The binding numbers of layout or group `entries`, ascending: what `wgslBindingNumbers` is held
+ *  against. */
+export const entryBindingNumbers = (entries: readonly { binding: number }[]) =>
+  entries.map((entry) => entry.binding).sort((a, b) => a - b)
+
+/** The compute entry points a WGSL text declares, in its order. */
+export const wgslComputeEntries = (shader: string) =>
+  Array.from(shader.matchAll(/@compute\b[^{]*?\bfn (\w+)/g), (m) => m[1])
+
 /** The same pairs, read from the layout entries. Every entry must be a compute-stage buffer. */
 export const entryBufferBindings = (entries: GPUBindGroupLayoutEntry[]) =>
   entries.map(({ binding, visibility, buffer }) => ({

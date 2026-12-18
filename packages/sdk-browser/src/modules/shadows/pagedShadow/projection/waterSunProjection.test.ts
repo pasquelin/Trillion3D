@@ -12,6 +12,7 @@ import {
 } from '../../../../lighting/deferred/compileLedger.ts'
 import { createPagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import { waterSunProjectionReady } from './waterSunProjection.ts'
+import { turns } from '../../../../../../../tests/kit/turns.ts'
 
 const LIMITS = { limits: { maxStorageBuffersPerShaderStage: 10 } }
 
@@ -26,14 +27,24 @@ async function asked(shown: boolean) {
   const ready = waterSunProjectionReady(fake.device, res, gate)
   const held = pipelinesCompiling(fake.device)
   await pipelinesSettled(fake.device)
-  await new Promise((settled) => setImmediate(settled))
+  await turns(1)
   return { ready, held, landed: waterSunProjectionReady(fake.device, res, gate), told: gate.told }
 }
 
-test("before the session's first image the program over the water is asked, the frames waiting for it", async () => {
-  assert.deepEqual(await asked(false), { ready: false, held: true, landed: true, told: 0 })
-})
-
-test('after it the program is started with no frame held, and its landing draws the view again', async () => {
-  assert.deepEqual(await asked(true), { ready: false, held: false, landed: true, told: 1 })
-})
+for (const { name, shown, held, told } of [
+  {
+    name: "before the session's first image the program over the water is asked, the frames waiting for it",
+    shown: false,
+    held: true,
+    told: 0,
+  },
+  {
+    name: 'after it the program is started with no frame held, and its landing draws the view again',
+    shown: true,
+    held: false,
+    told: 1,
+  },
+])
+  test(name, async () => {
+    assert.deepEqual(await asked(shown), { ready: false, held, landed: true, told })
+  })

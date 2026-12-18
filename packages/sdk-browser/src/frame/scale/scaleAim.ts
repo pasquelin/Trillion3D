@@ -74,11 +74,30 @@ export function createScaleAim(cost: CostModel = createCostModel()) {
     sum: 0,
     count: 0,
     atFloor: 0,
-    /** The squared scales of those times, summed; the mean GPU time the pace read and the squared
-     *  scale it was drawn at as the step began: the step measures the cost at two scales. */
+    /** The squared scales of those times, summed; the mean GPU time read before the step began,
+     *  the mean squared scale its images were drawn at and how many they were (`stepFrom`): the step
+     *  measures the cost at two scales. */
     sumX: 0,
     fromMs: 0,
     fromX: 0,
+    fromN: 0,
+    /** The GPU times read while no step runs, by halves of the pace's window (`SETTLED_MS`): the
+     *  half in hand from `nowAt`, the one before it from `pastAt` — each its times, their squared
+     *  scales, summed, and their count (`keepTime`). */
+    nowAt: -Infinity,
+    nowMs: 0,
+    nowX: 0,
+    nowN: 0,
+    pastAt: -Infinity,
+    pastMs: 0,
+    pastX: 0,
+    pastN: 0,
+    /** The cost model's changes the kept times are of (`CostModel.changes`): a load that changed
+     *  forgets them (`keepTime`). */
+    keptChanges: 0,
+    /** GPU times still kept for no step after the history was forgotten (`forgetAim`): the next one
+     *  may describe an image of before it, as the dynamic resolution's `ignore`. */
+    ignore: 0,
     /** The cost model's changes the step was sized on (`CostModel.changes`). */
     sized: 0,
     /** The cost model's changes (`CostModel.changes`) when a step last failed, −1 for none: no step
@@ -104,8 +123,51 @@ export const aimOf = (a: ScaleAim, floor: number) => Math.max(a.aim, floor)
 /** What the aim forgets with the dynamic resolution's history: back at the cap's. */
 export function forgetAim(a: ScaleAim) {
   a.aim = a.before = a.floor = a.sum = a.count = a.atFloor = 0
+  a.nowN = a.pastN = 0
+  a.ignore = 1
   a.failed = -1
-  a.at = -Infinity
+  a.at = a.nowAt = a.pastAt = -Infinity
+}
+
+/** An image of `gpuMs` ms drawn at scale `s`, read at `now` while no step runs, into the halves of
+ *  the window before a step (`createScaleAim`): a half `SETTLED_MS` old begins another; a load that
+ *  changed (`CostModel.changes`) forgets both — their times are of another load —, and the first
+ *  time after the history was forgotten is kept by none (`ignore`). */
+function keepTime(a: ScaleAim, gpuMs: number, s: number, now: number) {
+  if (a.ignore > 0) {
+    a.ignore--
+    return
+  }
+  if (a.cost.changes !== a.keptChanges) {
+    a.keptChanges = a.cost.changes
+    a.nowN = a.pastN = 0
+    a.nowAt = a.pastAt = -Infinity
+  }
+  if (now - a.nowAt >= SETTLED_MS) {
+    a.pastAt = a.nowAt
+    a.pastMs = a.nowMs
+    a.pastX = a.nowX
+    a.pastN = a.nowN
+    a.nowAt = now
+    a.nowMs = a.nowX = a.nowN = 0
+  }
+  a.nowMs += gpuMs
+  a.nowX += s * s
+  a.nowN++
+}
+
+/** Whether the times kept before a step at `now` (`keepTime`) span half the pace's window at least:
+ *  a whole half kept, begun within the window. Fewer — the frames unsteered a while, the times of a
+ *  load that changed forgotten — are no measure for the step to start from (`learnStep`). */
+const kept = (a: ScaleAim, now: number) => a.pastN > 0 && now - a.pastAt <= SAMPLE_MS
+
+/** The step that begins at `now` measures from the GPU times of the pace's window before it
+ *  (`keepTime`, `kept`): their mean, the mean squared scale they were drawn at, their count. */
+function stepFrom(a: ScaleAim) {
+  const n = a.nowN + a.pastN
+  a.fromMs = (a.nowMs + a.pastMs) / n
+  a.fromX = (a.nowX + a.pastX) / n
+  a.fromN = n
 }
 
 /** The scale the loop draws, `s`, within `bounds`, above their least: room to go down. */
@@ -163,6 +225,7 @@ export function aimScale(
   a.least = bounds.min
   a.s = s
   const held = p.spacing
+  if (!a.before) keepTime(a, gpuMs, s, now)
   if (a.before) judged(a, gpuMs, s, period, now)
   else if (slower(a, bounds)) return
   // The scale at its least, the pace's frames asking more: the scale holds no faster cadence — the
@@ -181,13 +244,13 @@ export function aimScale(
     held > floor &&
     now - p.changedAt >= SAMPLE_MS &&
     p.costs.count > 0 &&
+    kept(a, now) &&
     steps(a, p, held - 1 > floor)
   ) {
     a.before = a.aim--
     a.at = now
     a.sum = a.count = a.atFloor = a.sumX = 0
-    a.fromMs = p.reading.gpuMean
-    a.fromX = s * s
+    stepFrom(a)
     a.sized = a.cost.changes
   }
 }
@@ -209,17 +272,18 @@ function pastSlowest(a: ScaleAim) {
  *  least for nothing. With no fixed part, fewer pixels always buy time: the scale goes to its least
  *  first (`aimScale`). Numbers read of fields: a call passes none boxed. */
 function slower(a: ScaleAim, bounds: { min: number }) {
-  const { fixedMs, fixedErrorMs, pixelMs, targetShare, budgetShare, noiseMs } = a.cost
+  const { fixedMs, fixedErrorMs, fixedMostMs, pixelMs, targetShare, budgetShare, noiseMs } = a.cost
   if (!(fixedMs > 0)) return false
   const least = fixedMs + pixelMs * bounds.min * bounds.min,
     slowest = leastRate(a.period),
     // Past the aim's interval by more than a frame's noise: a least's frame at its edge, shown at one
     // cadence or the next as its noise falls, moves no aim.
     shown = Math.ceil((least + FRAME_MARGIN_MS - noiseMs) / a.period - AT),
-    // The fixed part within its own error of what the aim's interval keeps free of the noise: no
-    // scale the measure can tell is left for it — the cadence is eaten, the next one taken.
+    // The fixed part within its own error — no more than it may be (`CostModel.fixedMostMs`) — of
+    // what the aim's interval keeps free of the noise: no scale the measure can tell is left for
+    // it — the cadence is eaten, the next one taken.
     eaten =
-      fixedMs + SURE_SPLIT * fixedErrorMs >=
+      Math.min(fixedMs + SURE_SPLIT * fixedErrorMs, fixedMostMs) >=
       a.aim * a.period * budgetShare - NOISE_MARGIN * noiseMs,
     over = least > a.aim * a.period * targetShare,
     wanted = Math.max(over ? shown : 0, eaten ? a.aim + 1 : 0),
@@ -325,14 +389,23 @@ function judged(a: ScaleAim, gpuMs: number, s: number, period: number, now: numb
  *  its intercept the fixed part, its slope the part per pixel. A step moves the scale by a wide share
  *  and reads two seconds of frames, a measure a small part per pixel lost in the noise of a few
  *  frames needs; the model takes it, and the step is not tried again while it holds
- *  (`CostModel.changes`). */
+ *  (`CostModel.changes`). The fixed part's standard error is the two means' noise
+ *  (`CostModel.noiseMs`, a time's, over the times each is of) through the line,
+ *  `σ √(x₁² / n₂ + x₂² / n₁) / (x₁ − x₂)`: a split the dynamic resolution's line measures better
+ *  replaces it (`dynamicResolution.ts` `tellSplit`), and the aim reads it as no surer than it is
+ *  (`slower`). */
 function learnStep(a: ScaleAim) {
   const c = a.cost,
     x = a.sumX / a.count,
     ms = a.sum / a.count,
-    pixel = (a.fromMs - ms) / (a.fromX - x)
-  if (c.split || !(a.fromX - x > STEP_SPREAD * a.fromX) || !(pixel > 0)) return
+    spread = a.fromX - x,
+    pixel = (a.fromMs - ms) / spread
+  if (c.split || !(spread > STEP_SPREAD * a.fromX) || !(pixel > 0)) return
   c.fixedMs = Math.max(0, a.fromMs - pixel * a.fromX)
+  // No more than the lower mean time measured: a frame's time holds its fixed part.
+  c.fixedMostMs = Math.min(a.fromMs, ms)
+  c.fixedErrorMs =
+    (c.noiseMs * Math.sqrt((a.fromX * a.fromX) / a.count + (x * x) / Math.max(1, a.fromN))) / spread
   c.pixelMs = pixel
   c.split = true
   c.changes++

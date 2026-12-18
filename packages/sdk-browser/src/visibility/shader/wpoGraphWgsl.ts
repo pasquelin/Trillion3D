@@ -7,6 +7,7 @@ import {
 import { worldMatrix3 } from '../../../../math/src/wgsl/matrix.ts'
 import type { RasterProgram } from '../../materials/graph/outputProgram.ts'
 import { graphLoadWgsl } from '../../materials/graph/tableValues.ts'
+import { materialTableWgsl } from '../../materials/table/materialWgsl.ts'
 import {
   wpoOutput,
   wpoValues,
@@ -129,6 +130,12 @@ const wpoAtlasWgsl = ({ color, sampler }: WpoAtlas) =>
     `${tileDeclarations(color, 'color')}
 @group(0) @binding(${sampler}) var mapsSampler:sampler;`,
   )
+
+/** What a kernel that places its vertices by `wpo` declares besides its own: none without an
+ *  offset; else the material table at `table` (`wpo.table` unless the kernel binds it elsewhere)
+ *  and the offset hook (`wpoGraphWgsl`). */
+export const wpoDecls = (wpo: WpoSet, table = wpo.table): WgslDecl[] =>
+  wpo.programs.length ? [materialTableWgsl(table), wpoGraphWgsl(wpo)] : []
 
 /** The offset hook of a module that holds `wpo`: the functions of its programs, their loaders and
  *  `pageWpoLocal`, which replaces the default of no offset. */

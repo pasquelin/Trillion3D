@@ -10,7 +10,6 @@ import {
   type SceneLight,
   type SceneLightingView,
 } from './contracts.ts'
-import { type SceneEnvironment, validateSceneEnvironment } from '../core/environment.ts'
 import { sameSceneLight } from './equal.ts'
 import { sameSourceTexture } from './lightSourceTexture.ts'
 import {
@@ -38,7 +37,7 @@ import { NO_LIGHT_SHADOW_VIEW, type LightShadowView } from './shadowedBits.ts'
 import { contactShadowOfLight, sameLightContactShadow } from './lightContactShadow.ts'
 import { createLightRanks } from './lightRanks.ts'
 import { profileLaneOf, profileSliceOf } from './lightProfile.ts'
-import { createEnvironmentBlock, skyEnvironmentMoved } from './environmentBlock.ts'
+import { createEnvironmentBlock } from './environmentBlock.ts'
 
 /** What a light store holds: the packed table and its parts, the lights' records and the counters
  *  that tell a reader something changed. The functions below are its operations. */
@@ -67,6 +66,10 @@ export interface LightTable extends LightLanes {
   airOn: boolean
   /** The epoch's bumps that moved no light transport: a fog alone, a shadow slice alone. */
   notTransport: number
+  /** The changes of what lights the whole scene and is no one light's: the environment, the air, the
+   *  air's lights where it has none, the lighting view, a fold of the lights with the view's
+   *  settings. */
+  sceneWide: number
   /** The epoch's bumps that wrote nothing a capture of the sky reads (`publish`): a light the sky
    *  reads none of (`SunBlocks.reads`) added, changed, removed, or given a slice, a function, a
    *  profile or an atlas slot; an environment changed but for its fog and its air
@@ -175,13 +178,17 @@ function writeSlot(
  *  where it wrote nothing a capture of the sky reads (`sky` false). Every other bump of the epoch
  *  moves the sky's key (`skyInputsEpoch`): a change the writer does not prove foreign to the sky
  *  makes its cube again. */
-function publish(table: LightTable, sky: boolean) {
+export function publish(table: LightTable, sky: boolean) {
   table.epoch++
   if (!sky) table.notSky++
 }
 
-/** Whether a capture of the sky reads the light of `slot` (`SunBlocks.reads`). */
-const skyReadsSlot = (table: LightTable, slot: number) => table.suns.reads(table.ids[slot])
+/** Publishes lanes of the light of `slot` written in place, which move no light's transport: the store's revision, and the sky's
+ *  where a capture of it reads that light (`SunBlocks.reads`). */
+function publishInPlace(table: LightTable, slot: number) {
+  publish(table, table.suns.reads(table.ids[slot]))
+  table.notTransport++
+}
 
 export function createLightTable(): LightTable {
   const contactView = { ...NO_CONTACT_SHADOW_VIEW }
@@ -205,6 +212,7 @@ export function createLightTable(): LightTable {
     membersEpoch: 0,
     airOn: true,
     notTransport: 0,
+    sceneWide: 0,
     notSky: 0,
     wearing: 0,
     contactView,
@@ -358,30 +366,10 @@ export function removeLight(table: LightTable, id: string) {
   table.membersEpoch++
 }
 
-/** Sets the environment; whether it changed. */
-export function setTableEnvironment(table: LightTable, next: SceneEnvironment) {
-  // Same rule as `setLight`: an exposure reset as-is does not stale the frame.
-  const held = table.environment.current
-  const change = table.environment.set(validateSceneEnvironment(next))
-  if (change === 'same') return false
-  if (change === 'untransported') table.notTransport++
-  table.suns.environmentChanged()
-  publish(table, skyEnvironmentMoved(held, table.environment.current!))
-  return true
-}
-
-/** Turns the air on or off for the lights. */
-export function setTableAir(table: LightTable, on: boolean) {
-  if (on === table.airOn) return
-  table.airOn = on
-  table.suns.environmentChanged()
-  table.epoch++
-}
-
 /**
  * Folds the lights with the view's settings `view`, the fields `held` carries (the others of `view` are not the lights'): when any differs
  * from what the lights were folded with, `held` takes them, `rewrite` writes the lanes that depend on them again for every light, `after`
- * (the counts that depend on them) runs and the epoch is published, as a change of the air is (`setTableAir`); no light moved, no
+ * (the counts that depend on them) runs and the epoch is published, as a change of the air is (`setTableAir`, `storeWide.ts`); no light moved, no
  * shadow page is staled, and no light transport changed. A capture of the sky reads the fold where `gpu` says the lanes rewritten are
  * the GPU's and a light it reads is among them (`SunBlocks.reads`).
  */
@@ -400,6 +388,7 @@ function foldView<V extends object>(
   after?.()
   publish(table, gpu && table.ids.some(table.suns.reads))
   table.notTransport++
+  table.sceneWide++
 }
 
 /** Folds the lights' contact shadows with the view's settings (`writeContactShadow`): the contact lanes of every light are written again, and the
@@ -436,22 +425,24 @@ export function setTableRangeView(table: LightTable, view: LightRangeView) {
   )
 }
 
+/** Writes the kind word of the light at `slot` again in place, with `index` for its light pattern's and `lane` for its profile's
+ *  (`writeKind`, each the slot's where not given), and publishes it: nothing else of the light moves. */
+function rewriteKind(table: LightTable, slot: number, index?: number, lane?: number) {
+  writeKind(table, slot, table.records.get(table.ids[slot])!, index, lane)
+  publishInPlace(table, slot)
+}
+
 /** Records the index of the light pattern table entry a light reads, 0 for none, in its kind
  *  word, as `assignSlice` does its slice: nothing else of the light moves. */
 export function assignLightPattern(table: LightTable, slot: number, index: number) {
-  if (lightPatternOf(table, slot) === index) return
-  writeKind(table, slot, table.records.get(table.ids[slot])!, index)
-  publish(table, skyReadsSlot(table, slot))
-  table.notTransport++
+  if (lightPatternOf(table, slot) !== index) rewriteKind(table, slot, index)
 }
 
 /** Records the atlas slice of the profile a light names, −1 for none, in its kind word, as `assignLightPattern` does the
  *  index of its light pattern: nothing else of the light moves. */
 export function assignLightProfile(table: LightTable, slot: number, slice: number) {
-  if (lightProfileSliceOf(table, slot) === slice) return
-  writeKind(table, slot, table.records.get(table.ids[slot])!, undefined, profileLaneOf(slice))
-  publish(table, skyReadsSlot(table, slot))
-  table.notTransport++
+  if (lightProfileSliceOf(table, slot) !== slice)
+    rewriteKind(table, slot, undefined, profileLaneOf(slice))
 }
 
 /** Records the atlas slice a light occupies, without touching the rest of its fields. The store
@@ -461,8 +452,7 @@ export function assignLightProfile(table: LightTable, slot: number, slice: numbe
 export function assignSlice(table: LightTable, slot: number, slice: number) {
   if (sliceOf(table, slot) === slice) return
   writeSlice(table, slot, slice)
-  publish(table, skyReadsSlot(table, slot))
-  table.notTransport++
+  publishInPlace(table, slot)
 }
 
 /** Records the slot of the picture a rect names in the atlas (`NO_RECT_ATLAS_SLOT` for none) in its lanes, as `assignLightProfile` does
@@ -477,6 +467,5 @@ export function assignRectAtlasSlot(table: LightTable, slot: number, atlas: Rect
   )
     return
   writeRectAtlasSlot(table.packed, baseOf(slot), atlas)
-  publish(table, skyReadsSlot(table, slot))
-  table.notTransport++
+  publishInPlace(table, slot)
 }

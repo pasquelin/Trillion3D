@@ -1,5 +1,5 @@
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
-import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
+import { dagReadGroupEntries, dagReadResourcesAt } from '../../../geometry/dag/shader/bindings.ts'
 import { surfaceHitImprintsEntries } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
@@ -20,7 +20,7 @@ import {
 import { oncePerSharedDeviceKey } from '../../../gpu/core/deviceTenure.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
-import type { TraceInputs, TraceResources } from './traceGroups.ts'
+import { closurePixelsOf, type TraceInputs, type TraceResources } from './traceGroups.ts'
 
 /** The groups of a surface's own rays (`ownRaysWgsl.ts`), bound only in their pass, on the layouts of the trace and the answer of the rays sent
  *  whole, over the list of the blocks the marking filled — the list of the rays the screen missed (`pending`), which the scene stage has run
@@ -189,10 +189,7 @@ function recordHardwareInputs(kit: HardwareKit) {
     next[n++] = inputs.closureNormals?.[side.closure - 1]
   }
   // The cut's tables the trace of the rays binds (`dagReadGroupEntries`).
-  next[n++] = views.nodes
-  next[n++] = views.frames
-  next[n++] = views.worlds
-  next[n++] = views.tree
+  n = dagReadResourcesAt(views, next, n)
   if (next.length !== n) next.length = n
 }
 
@@ -200,9 +197,8 @@ function recordHardwareInputs(kit: HardwareKit) {
 function surfacesGroups(kit: HardwareKit) {
   const { reflection, inputs } = kit
   const closures = (reflection.closureSides?.sides ?? []).map((side) => {
-    const normals = inputs.closureNormals?.[side.closure - 1]
-    if (!normals) return undefined
-    return surfaceGroups(kit, { flags: side.flagsView, normals, lobes: side.lobesView }, side.grids)
+    const pixels = closurePixelsOf(side, inputs)
+    return pixels && surfaceGroups(kit, pixels, side.grids)
   })
   const { surface, hits, own } = surfaceGroups(kit, inputs, reflection.grids)
   return { closures, opaque: surface, hits, own }

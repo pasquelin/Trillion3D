@@ -14,6 +14,7 @@ import { shadeLayoutEntries } from '../passes/shadeLayout.ts'
 import { SHADE_UNIFORM } from '../shader/uniformLayout.ts'
 import { DISPLACED_SHADE_BINDINGS, PRISM_UNIFORM } from './prismWgsl.ts'
 import { tessellationDrawable, tessellationWanted } from './wanted.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * The resolve's side of a displaced pixel (`prismWgsl.ts`): which classes draw one, the group 0 their
@@ -93,11 +94,7 @@ wordsOf(prism)[PRISM_UNIFORM.at.tessellation] = 1
  *  the eye, whether the frame tessellated and the pixels it draws. */
 function writePrism(rt: WebgpuPagesRuntime, device: GPUDevice, h: Held) {
   const bytes = ceilDiv(PRISM_UNIFORM.words, 4) * 16
-  const buffer = (h.uniform ??= device.createBuffer({
-    label: 'Trillion3D displaced resolve',
-    size: bytes,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  }))
+  const buffer = (h.uniform ??= uniformBuffer(device, 'Trillion3D displaced resolve', bytes))
   const at = PRISM_UNIFORM.at
   copyMatrix4(inverse, rt.vis.shadeUniPacked, 0, SHADE_UNIFORM.at.viewProj)
   prism.set(invertMatrix4(inverse, inverse), at.invViewProj)

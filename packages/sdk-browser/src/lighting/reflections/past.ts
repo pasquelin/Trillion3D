@@ -1,4 +1,5 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { clampToExtent } from '../../../../math/src/wgsl/sampling.ts'
 import { hizDepthWgsl } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { SCREEN_PAST_WGSL } from '../bounce/screen/vectorsWgsl.ts'
 import { VECTOR_CODEC_WGSL } from '../../post/taa/velocityWgsl.ts'
@@ -17,11 +18,10 @@ import {
  *  (`hasOwnMotion`), the one test of it the accumulation (`temporalHitMotion`) and the trace (`reflectionMover`) share. */
 export const REFLECTION_VECTORS_WGSL = wgslBlock(
   'REFLECTION_VECTORS_WGSL',
-  [VECTOR_CODEC_WGSL],
+  [VECTOR_CODEC_WGSL, clampToExtent],
   `@group(0) @binding(${B.vectors}) var temporalVectors:texture_2d<u32>;
 fn temporalVectorsAt(coord:vec2i)->vec4u{
- let last=vec2i(textureDimensions(temporalVectors))-vec2i(1);
- return textureLoad(temporalVectors,clamp(coord,vec2i(0),last),0);
+ return textureLoad(temporalVectors,clampToExtent(coord,vec2i(textureDimensions(temporalVectors))),0);
 }
 fn reflectionMovesAt(S:vec2f)->bool{return hasOwnMotion(temporalVectorsAt(vec2i(S)).r);}`,
 )

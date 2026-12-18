@@ -90,7 +90,7 @@ export type { ClusterManifest } from '../../sdk-core/src/contracts/geometry.ts'
 export type { EngineDiagnostic, DiagnosticDetail } from './diagnostic/events/types.ts'
 export type { PointOfInterest } from './session/options.ts'
 /** Placement rows, a cell's decoded rows and how a frame grows them in place, from the scene. */
-export type { PlacementRows } from './placement/rows/rows.ts'
+export type { PlacementRows, StandIn, StandInSeat } from './placement/rows/rows.ts'
 /** A row of a scene's instance buffer that follows its parent, composed on the GPU. */
 export type { PlacementLink } from './placement/compose/gpuCompose.ts'
 /** What the engine draws, source by source (`geometry/selection/drawSource.ts`). */
@@ -218,6 +218,7 @@ export { createJob } from '../../sdk-core/src/runtime/jobs/jobs.ts'
 export type { JobProgress, JobSnapshot, JobStatus } from '../../sdk-core/src/runtime/jobs/jobs.ts'
 export { detectCapabilities, type GpuCapabilities } from './api/capability/capabilities.ts'
 export type { PathReopen, PathRun } from './camera/path.ts'
+export type { ReopenCause } from './session/world/reopen.ts'
 // The camera controllers `explorer.controls()` and its four siblings return (`docs/SDK.md`).
 export type { ChangeListener, PivotCameraControls } from './camera/controls/types.ts'
 export type { GestureChord, PivotGestures } from './camera/controls/gestures.ts'
@@ -234,6 +235,7 @@ export type { PanZoomCameraControls } from './camera/controls/panZoomControls.ts
 /** Named by signatures of the public API: exported so a caller can name what it is handed. */
 export type { AudioLife, ModuleInfo, ModuleName } from './session/world/worldModules.ts'
 export type { ImageSequences } from './frame/render/imageSequences.ts'
+export type { AssemblyOf } from './session/world/assemblies/assemblyOf.ts'
 export type { WorldImageSettings } from './session/world/worldImageTypes.ts'
 export type { WorldSceneSettings } from './session/world/worldSceneTypes.ts'
 export type { ViewSet } from '../../sdk-core/src/world/camera/viewSet.ts'

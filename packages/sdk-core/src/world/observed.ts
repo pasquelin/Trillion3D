@@ -8,11 +8,12 @@ import { createListeners } from '../runtime/listeners.ts'
  */
 export class Observed {
   /** Who hears every write, once an owner listens (`listen`); never the page. */
-  _changes: ReturnType<typeof createListeners> | null = null
+  _changes: ReturnType<typeof createListeners<[]>> | null = null
 
-  /** Tells the owners, when there are any. */
+  /** Tells the owners, when there are any, making nothing (`notify`): a page writes values at each
+   *  image. */
   protected _changed(): this {
-    this._changes?.emit()
+    this._changes?.notify()
     return this
   }
 }

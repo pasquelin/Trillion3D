@@ -1,4 +1,6 @@
+import { OVER, STRAIGHT_OVER } from '../../materials/surface/materialBlending.ts'
 import type { GuideSet } from './guideSet.ts'
+import { createGridLayer } from './guideGridPass.ts'
 import {
   GUIDE_CORNER_FLOATS,
   GUIDE_INSTANCE_FLOATS,
@@ -6,7 +8,8 @@ import {
   type GuidePacking,
 } from './guidePack.ts'
 import { GUIDE_UNIFORM_FLOATS, GUIDE_WGSL, writeGuideView } from './guideShaders.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import {
   askedWhileLoading,
   swappedPipeline,
@@ -29,6 +32,7 @@ import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { CORNER_STRIDE, STRIDE, createVertexPair } from './vertexPair.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The vertex layouts: a segment an instance — its ends, the colour of each, its width —, a face's
  *  corner a vertex. */
@@ -52,10 +56,7 @@ const CORNERS: GPUVertexBufferLayout = {
   ],
 }
 /** Over what is drawn, by its alpha: a translucent face. */
-const OVER: GPUBlendState = {
-  color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-  alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-}
+const FACE_OVER: GPUBlendState = { color: STRAIGHT_OVER, alpha: OVER }
 
 /** A way a guide is drawn: segments or `faces`, in the scene or in the `front`, opaque or
  *  `blend`ed — a translucent face, tested against the foreground's depth and writing none. */
@@ -88,9 +89,9 @@ function guidePipeline(
     fragment: {
       module,
       entryPoint: front ? 'foregroundMain' : 'fragmentMain',
-      targets: [{ format: 'rgba8unorm', ...(blend ? { blend: OVER } : {}) }],
+      targets: [{ format: 'rgba8unorm', ...(blend ? { blend: FACE_OVER } : {}) }],
     },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
     // The foreground's own depth: its guides hide one another, nothing of the scene does; a
     // translucent face is hidden by the opaque ones in front of it, and hides none.
     depthStencil: front
@@ -128,8 +129,7 @@ function createGuidePrograms(device: GPUDevice, gate: LandingGate) {
   return { layout, program, segments }
 }
 
-const guideTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const GUIDE: GPURenderPassDescriptor = { label: GUIDE_PASS, colorAttachments: [guideTarget] }
+const { target: guideTarget, descriptor: GUIDE } = loadedColourTarget(GUIDE_PASS)
 const frontDepth: GPURenderPassDepthStencilAttachment = {
   view: undefined as never,
   depthLoadOp: 'clear',
@@ -289,11 +289,7 @@ function createPackingBuffers(
     /** The uniform made at the first image, then the packing's vertices uploaded: what its
      *  buffers hold (`packingVertices`). */
     upload(packed: GuidePacking) {
-      uniform ??= device.createBuffer({
-        label,
-        size: GUIDE_UNIFORM_FLOATS * 4,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      })
+      uniform ??= uniformBuffer(device, label, GUIDE_UNIFORM_FLOATS * 4)
       return vertices.upload(packed)
     },
     /** The group of `depth`, the view written (`writeGuideView`) at the anchor of what the
@@ -517,6 +513,7 @@ function createGuideLayers(
   device: GPUDevice,
   gate: LandingGate,
   refused: (reason: string) => void,
+  grids: ReturnType<typeof createGridLayer>,
 ) {
   const programs = createGuidePrograms(device, gate)
   const packings = createPackings(device, programs.layout, refused),
@@ -546,9 +543,11 @@ function createGuideLayers(
       held[1] = packings.upload(packs[1])
       const shows = drawsAny(held[0]) || drawsAny(held[1])
       const ready = shows && programsOf(programs, held, front, drawn)
+      // The grids first, under the layer's other guides, in a pass of their own (`createGridLayer`).
+      const gridDrawn = grids.encode(encoder, guides, viewer.camera, front, reads)
       // The foreground's depth while it shows, released once it shows none.
       const own = front ? fronts.of(viewer.key, reads[1].size, shows) : undefined
-      if (!ready || (front && !own)) return false
+      if (!ready || (front && !own)) return gridDrawn
       packings.drawLayer(encoder, packs, held, reads, own)
       return true
     },
@@ -598,21 +597,21 @@ export function createWebgpuGuidePass(
   gate: LandingGate,
   refused: (reason: string) => void = () => {},
 ) {
-  const layers = createGuideLayers(device, gate, refused)
+  const grids = createGridLayer(device, gate)
+  const layers = createGuideLayers(device, gate, refused, grids)
   return {
-    /**
-     * Draws the visible guides over `color`, tested against `depth`, seen through the camera's
-     * own view-projection — never the jittered one — at the host's `pixelRatio`; `jitter` is the
-     * pixel offset `depth` was drawn with, `scene` the size it was drawn at, the display's by
-     * default; then those of the foreground over everything. Every view's guides, and those of the
-     * camera `viewer` looks through. Returns false, and encodes nothing, when none is shown, or none
-     * of its layers' programs is compiled yet (swapped in: `createGuidePrograms`); a layer whose
-     * program compiles is left out meanwhile, the other drawn.
-     */
+    /** Draws the visible guides over `color` — the grids through `light`, its view as light —,
+     *  tested against `depth`, seen through the camera's own view-projection — never the jittered
+     *  one — at the host's `pixelRatio`; `jitter` is the pixel offset `depth` was drawn with,
+     *  `scene` the size it was drawn at, the display's by default; then those of the foreground over
+     *  everything. Every view's guides, and those of the camera `viewer` looks through. Returns
+     *  false, and encodes nothing, when none is shown, or none of its layers' programs is compiled
+     *  yet (`createGuidePrograms`); a layer whose program compiles is left out, the other drawn. */
     encode(
       encoder: GPUCommandEncoder,
       guides: GuideSet,
       color: GPUTextureView,
+      light: GPUTextureView,
       depth: GPUTextureView,
       camera: { viewProjection: ArrayLike<number> },
       size: readonly number[],
@@ -622,10 +621,13 @@ export function createWebgpuGuidePass(
       viewer: GuideViewer = ANY_VIEW,
     ) {
       guideTarget.view = color
+      grids.begin(light)
       layers.reads[0] = depth
       writeView(layers.reads[1], camera, size, pixelRatio, jitter, scene)
       const sceneDrawn = layers.layer(encoder, guides, viewer, false)
-      return layers.layer(encoder, guides, viewer, true) || sceneDrawn
+      const frontDrawn = layers.layer(encoder, guides, viewer, true)
+      grids.end()
+      return frontDrawn || sceneDrawn
     },
     /** The program of the scene's segments, started since the world held a guide, once one is
      *  shown: asked while the session has not shown its first image, which waits for it — known
@@ -634,12 +636,20 @@ export function createWebgpuGuidePass(
     askShown: () => {
       if (!layers.segments.ready) askedWhileLoading(device, layers.segments)
     },
+    /** The grids' program of the layer `front`, started once it holds a grid through any camera,
+     *  waited for by the first image where one is `shown` to its view (`createGridLayer`). */
+    askGrid: grids.ask,
+    /** The buffers of the grids no set holds any more given back, an image drawn or not. */
+    sweepGrids: grids.sweep,
     releaseView: layers.releaseView,
     /** The bytes it holds: what a retire of it whole gives back (`retireDisposable`). */
     get bytes() {
-      return layers.bytes
+      return layers.bytes + grids.bytes
     },
-    dispose: layers.dispose,
+    dispose() {
+      layers.dispose()
+      grids.dispose()
+    },
   }
 }
 

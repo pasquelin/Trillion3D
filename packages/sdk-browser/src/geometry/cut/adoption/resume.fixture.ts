@@ -1,13 +1,13 @@
 // Setup of the GPU-cut resume bench, split from its cases so neither file exceeds the line
 // limit. Cases live in `resume.test.ts`.
 import { createPresentClasses } from '../../../gpu/core/presentClasses.ts'
-import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
+import { translation } from '../../../../../math/src/matrix/matrix4.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { renderGpuCut } from '../../../frame/render/gpuCut.ts'
 import { createScaleControl } from '../../../frame/scale/scaleControl.ts'
 import { fixtureTotals, mountCutAdopter } from './adopter.fixture.ts'
 import { cameraSelectionUniforms, createSelectionUniforms } from '../../../gpu/core/selection.ts'
-import { createEngineCamera, writeEngineCamera } from '../../../camera/engineCamera.ts'
+import { engineCameraAt } from '../../../camera/engineCamera.ts'
 import { createWebgpuBudgetState } from '../../residency/budgetState.ts'
 import type { GpuCut, GpuSelection, PageResidency } from '../../../gpu/core/selection.ts'
 import type { PageRec } from '../../selection/types.ts'
@@ -23,10 +23,13 @@ const VIEWPORT: [number, number] = [512, 512]
  */
 export function banc(panne?: 'envoi') {
   // The kernel reads the engine camera only: posed at z = 5, looking down the axis.
-  const camera = createEngineCamera()
-  camera.world.set(IDENTITY_MATRIX4)
-  camera.world[14] = 5
-  writeEngineCamera(camera, { fov: 55, aspect: 1, near: 0.1, far: 100, zoom: 1 })
+  const camera = engineCameraAt(translation(0, 0, 5), {
+    fov: 55,
+    aspect: 1,
+    near: 0.1,
+    far: 100,
+    zoom: 1,
+  })
   const uniforms = createSelectionUniforms()
   cameraSelectionUniforms(camera, 0, VIEWPORT, uniforms)
   const page = {
@@ -119,6 +122,8 @@ export function banc(panne?: 'envoi') {
       frame: 0,
       imageRevision: 1,
       clearColor: 0,
+      // No image asked: the cut runs alone, under no hold (`imageNotDrawn` says nothing then).
+      imageAsked: { verdict: -1, because: -1, unsettled: 0, forSlot: false },
     },
     gpu: { device: fakeDevice().device, cache: {}, targetSize: VIEWPORT },
     capabilities: { unsupported: [] },

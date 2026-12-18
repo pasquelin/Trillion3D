@@ -1,4 +1,5 @@
 import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
+import { resetHistory, stampFor } from '../../../gpu/core/stampOnSubmit.ts'
 import type { AmbientOcclusionSettings } from '../../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { clipToPreviousClip } from '../../../../../math/src/matrix/matrix4Motion.ts'
@@ -53,6 +54,10 @@ export const createHorizonHistory = (): HorizonHistory => ({
   rect: [0, 0],
   seen: NEVER_SEEN,
 })
+
+/** What a dropped history holds (`resetHistory`): one object, no allocation where it is dropped at
+ *  every image (temporal off). */
+const DROPPED: Partial<HorizonHistory> = { valid: false, images: 0 }
 
 /** The share of the limit the history reaches before a view may rest: nine tenths. */
 const SETTLED_SHARE = 0.9
@@ -226,9 +231,11 @@ function drawPasses(
     writeChanged(needed.device, view.params[at], scratch.sent, 0, HORIZON_PARAMS.words)
     horizonTargetRect(pass.target, image.view, downscale, rect)
     encodePass(scratch, programs, shape, pass, encoder, view.textures[pass.target], groups[at])
+    // The rect the history is written over, the next image's once this one is submitted.
     if (pass.kind === 'temporal') {
-      history.rect[0] = rect[0]
-      history.rect[1] = rect[1]
+      const written = stampFor(encoder, history).list('rect', 2)
+      written[0] = rect[0]
+      written[1] = rect[1]
     }
   }
 }
@@ -273,18 +280,20 @@ export function horizonMethod(
     },
     draw(encoder, view, needed, image) {
       if (history.view !== view || image.historyCut || !horizon.temporal) {
-        history.valid = false
-        history.images = 0
+        // The images in flight drew on the history dropped: none of their stamps is applied.
+        resetHistory(history, DROPPED)
       }
       history.view = view
       if (horizon.temporal) putMotion(scratch, image.before?.viewProjection, image.viewProjection)
       const ahead = passes[history.parity]
       drawPasses(ahead, scratch, settings, shape, history, encoder, view, needed, image)
+      // The history the next image reads, once this one is submitted (`stampFor`).
       if (horizon.temporal) {
-        history.valid = true
-        history.images++
-        history.parity = history.parity ? 0 : 1
-        history.seen = image.frame
+        const next = stampFor(encoder, history)
+        next.set('valid', true)
+        next.set('images', history.images + 1)
+        next.set('parity', history.parity ? 0 : 1)
+        next.set('seen', image.counted)
       }
       return view.textures.ao
     },

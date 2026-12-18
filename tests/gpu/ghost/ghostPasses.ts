@@ -31,6 +31,10 @@ import {
 import { VIEW_PROBE_PRESET_LEVELS } from '../../../packages/sdk-core/src/bounce/viewProbeLevels.ts'
 import { REFLECTION_PRESET_LEVELS } from '../../../packages/sdk-core/src/contracts/reflectionLevels.ts'
 import { SHADOW_PRESET_LEVELS } from '../../../packages/sdk-core/src/contracts/shadowOptions.ts'
+import {
+  screenIndirectHistoryMost,
+  screenReflectionHistoryMost,
+} from '../../../packages/sdk-browser/src/lighting/screenSpaceTracing/settling.ts'
 
 export interface PassLaw {
   /** The images a history that followed a change takes to forget the view before it, under one
@@ -173,12 +177,39 @@ const SHADOW_MAPS: PassLaw = {
   owed: {},
 }
 
+/** The screen-space traces' (`lighting/screenSpaceTracing/`), where the view's settings name the
+ *  screen's method (`ScreenSpaceTracingOptions`): none else. At rest: each forgets a change within
+ *  `imagesToForget` of the images the engine counts its history averages under the view's settings
+ *  (`screenReflectionHistoryMost`, `screenIndirectHistoryMost`, `settling.ts`); the longer. In
+ *  motion: a pixel that stood nowhere in the last image — off its screen, or
+ *  behind its eye (`surfaceStood`, `lighting/bounce/screen/vectorsWgsl.ts`) — takes the new image
+ *  alone, one the block's vector carries is read where it stood: none of the mover. Their rays read
+ *  the last lit image wherever the mover stands on it, the light it bounces past its boxes onto the
+ *  floor and the wall: it spreads. A quality preset writes none of their settings
+ *  (`screenSpaceTracingOptions.ts`): the pass is the same at each, the finest its preset. */
+const SCREEN_TRACES: PassLaw = {
+  forgets(rt, world) {
+    const values = world.screenSpaceTracing
+    const temporal = !!rt.gpu.temporal?.frame?.active
+    const most = Math.max(
+      values.reflectionTraceKind === 'screen' ? screenReflectionHistoryMost(values, temporal) : 0,
+      values.globalIlluminationMethod === 'screen' ? screenIndirectHistoryMost(values) : 0,
+    )
+    return imagesToForget(most)
+  },
+  follows: () => 0,
+  spreads: true,
+  presets: presetsBy({}, () => false),
+  owed: {},
+}
+
 /** Each history's law, by the name a chart isolates it by. */
 const LAWS: Readonly<Record<History, PassLaw>> = {
   temporal: TEMPORAL,
   bounce: BOUNCE,
   reflections: REFLECTIONS,
   shadowMaps: SHADOW_MAPS,
+  screenTraces: SCREEN_TRACES,
 }
 
 /** The presets every pass of `laws` runs at by a path of its own, owed none — each once, in the

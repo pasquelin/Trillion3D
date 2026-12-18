@@ -41,7 +41,7 @@ import {
   type Vec3,
 } from './chart.ts'
 import { colourMark, GHOST_CONTROLS, ghostDressed } from './ghost.ts'
-import { MAT, matOf } from './mat.ts'
+import { MAT, matOf, mirrored } from './mat.ts'
 import { boxOfHalf, isolation, pillar, room } from './room.ts'
 
 /** Where everything stands once the motion stops: the block above the floor, the eye, its aim. */
@@ -67,12 +67,6 @@ const MIRROR_PLACES: Readonly<Record<string, ChartBox>> = {
   nearLeft: span(-MAT[0] / 2, -1, MAT[1], MAT[1], 1.2, MAT[2] / 2),
   nearRight: span(1.5, MAT[0] / 2, MAT[1], MAT[1], 1.2, MAT[2] / 2),
 }
-
-/** `box` mirrored by the floor's top, grown by `blur` metres each way across the floor. */
-const mirrored = ({ centre, half }: ChartBox, blur: number): ChartBox => ({
-  centre: [centre[0], 2 * MAT[1] - centre[1], centre[2]],
-  half: [half[0] + blur, half[1], half[2] + blur],
-})
 
 /** What tells one reflection's chart from the other. */
 interface Floor {

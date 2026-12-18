@@ -55,6 +55,20 @@ export interface SparseVolumeSampleOptions {
   attributes?: 0 | 1
 }
 
+/** A sample's inputs: the pins of `pins` that are wired, and `mip` — a number held in `held` as
+ *  `constMip`, a pin wired as `mip`. */
+function sampleInputs(
+  pins: Record<string, Pin | undefined>,
+  mip: Wire,
+  held: Record<string, NodeProp>,
+) {
+  const inputs: Record<string, Pin> = {}
+  for (const [name, pin] of Object.entries(pins)) if (pin) inputs[name] = pin
+  if (typeof mip === 'number') held.constMip = mip
+  else if (mip) inputs.mip = mip
+  return inputs
+}
+
 /** The nodes that bring a value in: parameters, textures, coordinates, time, positions. */
 export class InputGraph extends MathGraph {
   /** A scalar parameter, named, with its default value. */
@@ -82,12 +96,8 @@ export class InputGraph extends MathGraph {
    *  a and rgba. */
   textureSample(texture: Texture | undefined, options: TextureSampleOptions = {}) {
     const { uv, texture: object, mip, ...props } = options
-    const inputs: Record<string, Pin> = {}
-    if (uv) inputs.uv = uv
-    if (object) inputs.texture = object
     const held: Record<string, NodeProp> = given(props)
-    if (typeof mip === 'number') held.constMip = mip
-    else if (mip) inputs.mip = mip
+    const inputs = sampleInputs({ uv, texture: object }, mip, held)
     return this.addNode('textureSample', held, inputs, texture)
   }
   /** A sparse volume texture as an object: the volume the node `source` of the scene cites, to wire
@@ -104,13 +114,9 @@ export class InputGraph extends MathGraph {
    *  are rgb, r, g, b, a and rgba of the attribute texture `attributes`. */
   sparseVolumeTextureSample(source: number | undefined, options: SparseVolumeSampleOptions = {}) {
     const { uvw, texture, mip, ddx, ddy, ...props } = options
-    const inputs: Record<string, Pin> = {}
-    for (const [name, pin] of Object.entries({ uvw, texture, ddx, ddy }))
-      if (pin) inputs[name] = pin
     const held: Record<string, NodeProp> = given(props)
     if (source !== undefined) held.source = source
-    if (typeof mip === 'number') held.constMip = mip
-    else if (mip) inputs.mip = mip
+    const inputs = sampleInputs({ uvw, texture, ddx, ddy }, mip, held)
     return this.addNode('sparseVolumeTextureSample', held, inputs)
   }
   /** Texture coordinate set `index` times the tiling. */
@@ -146,6 +152,12 @@ export class InputGraph extends MathGraph {
   /** The position of the camera. */
   cameraPosition() {
     return this.addNode('cameraPosition')
+  }
+  /** The focal length of the view drawing the point, in its pixels at a unit depth: how many
+   *  pixels a metre across spans a metre ahead — the image's height over twice the tangent of half
+   *  its vertical field —, each view its own, at the size the image is drawn. */
+  viewFocal() {
+    return this.addNode('viewFocal')
   }
   /** The position of the object (of the light, in a light pattern). */
   objectPosition(cameraRelative = false) {

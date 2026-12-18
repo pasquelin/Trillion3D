@@ -1,4 +1,4 @@
-import { growCutBuffers } from '../lists/listGrowth.ts'
+import { makeCutBuffers } from '../lists/listGrowth.ts'
 import { rebindCut } from '../recordsFollow.ts'
 import { makeDagBuffer, pastBinding, visibleRow } from '../bufferTable.ts'
 import type { DagResources } from '../resources.ts'
@@ -24,16 +24,17 @@ export function askVisibleCap(resources: DagResources, state: DagRuntimeState, p
 }
 
 /**
- * Gives the camera cut a list of visible clusters of `cap` records, between two frames and with no
- * readback in flight: a new buffer made within the cut's share under an out-of-memory scope, the
- * bind groups that name it made again and the old buffer retired. A device that refuses keeps the
- * old list whole and says `false`. The list is written whole by every cut, so nothing is carried
- * over.
+ * Makes the camera cut a list of visible clusters of `cap` records beside the one it cuts on, within
+ * the cut's share beside the `aside` bytes its growth made so far and under an out-of-memory scope:
+ * its commit puts it in place, makes the bind groups that name it again and retires the old buffer.
+ * A device that refuses keeps the old list whole and gives none. The list is written whole by
+ * every cut, so nothing is carried over.
  */
-export async function growVisible(resources: DagResources, cap: number, disposed: () => boolean) {
-  if (pastBinding(resources.device.limits, { visible: visibleRow(cap) })) return false
-  return growCutBuffers(resources, {
+export async function makeVisible(resources: DagResources, cap: number, aside = 0) {
+  if (pastBinding(resources.device.limits, { visible: visibleRow(cap) })) return undefined
+  return makeCutBuffers(resources, {
     replaced: [resources.visible],
+    aside,
     create: (make) => makeDagBuffer(make, visibleRow(cap)),
     adopt: (made) => {
       resources.visible = made
@@ -41,6 +42,5 @@ export async function growVisible(resources: DagResources, cap: number, disposed
       resources.group.visible = made
       rebindCut(resources)
     },
-    disposed,
   })
 }

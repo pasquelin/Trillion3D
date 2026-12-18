@@ -2,7 +2,7 @@
 
 A mesh whose build keeps imprints (`maxMeshImprints` above 0, default 12) gets them from its level-0
 triangles, in centimetres, written in `meshImprints.bin` (`imprint_representation/`), named by the
-manifest's `meshImprints` section ([FORMAT.md](../format/meshcardsbin.md#meshcardsbin)); none, nothing
+manifest's `meshImprints` section ([FORMAT.md](../format/meshcardsbin.md#meshimprintsbin)); none, nothing
 written. An imprint is a box looking at the mesh along one of six axis directions.
 
 1. **Volume.** The mesh's box (its distance field's where present), grown 1 cm each side, cut in

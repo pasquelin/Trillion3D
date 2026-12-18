@@ -7,7 +7,8 @@ import {
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { lightAtlasSampleType, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
-import { preparedPipeline } from '../../deferred/fullscreen.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../../gpu/core/passTargets.ts'
 import { toneReadEntries } from '../../toneLutRead.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -36,6 +37,7 @@ import {
   type WebgpuBindIdentity,
 } from '../../../gpu/bind/bindIdentity.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE SPHERES AT THE WORLD'S PROBES (`probeCacheVisualize`, `radianceProbesWgsl.ts`): for each level the view asks for, a kernel lists the probes and the draw puts a sphere at
@@ -160,7 +162,7 @@ const kernels = oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) =>
         entryPoint: 'radianceProbeFs',
         targets: [{ format: DISPLAY_FORMAT }],
       },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      primitive: UNCULLED_TRIANGLES,
     }).ask(),
   }
 })
@@ -209,11 +211,7 @@ function levelBuffersOf(device: GPUDevice, kept: SpheresKept, level: number, cel
     kept.capacity = cells
   }
   return (levels[level] ??= {
-    view: device.createBuffer({
-      label: `${LABEL} view ${level}`,
-      size: words.byteLength,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    view: uniformBuffer(device, `${LABEL} view ${level}`, words.byteLength),
     list: device.createBuffer({
       label: `${LABEL} list ${level}`,
       size: cells * 16,
@@ -326,12 +324,7 @@ const levelShown = (view: ProbeDebug, level: number) =>
 
 /** The passes of the spheres: their descriptors, the draw's one attachment rewritten at each image. */
 const LIST_PASS: GPUComputePassDescriptor = { label: `${LABEL} list` }
-const drawAttachment: GPURenderPassColorAttachment = {
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'load',
-  storeOp: 'store',
-}
-const DRAW_PASS: GPURenderPassDescriptor = { label: LABEL, colorAttachments: [drawAttachment] }
+const { target: drawAttachment, descriptor: DRAW_PASS } = loadedColourTarget(LABEL)
 
 /** Draws the spheres of `view` over `target` (`size` display pixels) seen through `viewProjection`; whether it did. Each shown level's
  *  probes listed, then drawn, in one pass each: nothing made at an image whose levels and resources stand. */
@@ -412,11 +405,7 @@ export function createRadianceProbes(device: GPUDevice) {
   })
   const words = new Float32Array(RADIANCE_PROBE_VIEW_WORDS)
   const maps = new Float32Array(12)
-  const mapsBuffer = device.createBuffer({
-    label: `${LABEL} maps`,
-    size: maps.byteLength,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const mapsBuffer = uniformBuffer(device, `${LABEL} maps`, maps.byteLength)
   const kept: SpheresKept = {
     levels: [],
     capacity: 0,

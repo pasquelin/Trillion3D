@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
+import { holdWebgpuFrame, imageDrawn, keepWebgpuFrame } from './hold.ts'
 import { createImageDelay } from './imageDelay.ts'
+import { FRAMES_NOT_DRAWN, imageCounted } from './imageCount.fixture.ts'
 import { NO_RASTERS, noRefusals } from '../../materials/graph/graphRasters.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
 import { createFrameGateCore } from '../gate/gateCore.ts'
-import { HOLD_SIGNATURE_VALUES, sampleWebgpuFrame } from './signature.ts'
+import { countersOfDrawnImage } from './holdCounters.fixture.ts'
+import { HOLD_SIGNATURE_VALUES } from './signature.ts'
 import { createTaaFrameState, STOCHASTIC_SLOTS } from '../../post/taa/frameState.ts'
 import { isFinalImage } from '../render/finalImage.ts'
 import { createImageScratch } from '../backend/state/gpu.ts'
@@ -30,15 +32,12 @@ import { createWebgpuBounceState } from '../backend/state/bounce.ts'
 /** No simple light: a store's own, which a test may fill. */
 const noSimpleLights = () => ({ capacity: 0, count: 0 })
 
-/**
- * An `rt` reduced to the strict necessary read by `frameSettled`/`holdWebgpuFrame`/`keepWebgpuFrame`:
- * every `frameSettled` condition is true there by construction. `gpu.presenter` and
- * `gpu.displayTexture` stay absent so hold encodes no present command.
- */
+/** An `rt` reduced to the strict necessary read by `frameSettled`/`holdWebgpuFrame`/`keepWebgpuFrame`:
+ *  every `frameSettled` condition is true there by construction. `gpu.presenter` and
+ *  `gpu.displayTexture` stay absent so hold encodes no present command. */
 export function settledRt() {
   const run = {
-    // The world's record of why each image was drawn, no reader open (`world.diagnostic.why`): the
-    // gate stamps the causes on it, the hold records the images.
+    // The world's record of why each image was drawn, no reader open: the gate stamps its causes.
     gate: createFrameGateCore(HOLD_SIGNATURE_VALUES, createWhyRecord()),
     delay: createImageDelay(),
     lost: false,
@@ -49,10 +48,14 @@ export function settledRt() {
     coverageBudgetLimited: false,
     noOccluderHistory: false,
     deferredDrops: new Set<string>(),
-    frame: 0,
+    frame: FRAMES_NOT_DRAWN, // a loading's frames not drawn: the frame ahead of the images
+    images: 0,
+    viewFrames: FRAMES_NOT_DRAWN,
+    viewImages: 0,
     frameHeld: false,
     heldEmpty: false,
     heldOn: -1,
+    imageAsked: { verdict: -1, because: -1, unsettled: 0, forSlot: false },
     ...newHeldCensus(),
     imageRevision: 0,
     // Read by `sampleWebgpuFrame`, constant, so `keep()` judges two consecutive frames identical.
@@ -80,7 +83,7 @@ export function settledRt() {
     run,
     // The project switch of the fog spheres, on (the programs the session makes hold their
     // code); no record: the surfaces a graph rebuild reads are the census's (`followGraphRasters`).
-    setup: { fogSphere: true, allPages: [] as PageRec[] },
+    setup: { fogSphere: true, allPages: [] as PageRec[], translucentShadow: { quality: 0 } },
     views: { main, active: main, persistent: [] },
     // No root: the frame entry asks no roots' pass (`askFramePipelines`).
     layout: {
@@ -193,9 +196,10 @@ export function sessionBounce(rt: ReturnType<typeof settledRt>, asked: boolean) 
   return rt
 }
 
-/** The image the frame entry ends on (`../render/gpuCut.ts`): its number moves on, the world's time it was drawn at is stamped (`WebgpuRun.drawnTime`, none without a world), the frame is kept. */
+/** The image the frame entry ends on (`../render/gpuCut.ts`): the image asked submitted, so recorded (`imageDrawn`), its number moves on, the world's time it was drawn at is stamped (`WebgpuRun.drawnTime`, none without a world), the frame is kept. */
 export function keptImage(rt: WebgpuPagesRuntime) {
-  rt.run.frame++
+  imageDrawn(rt)
+  imageCounted(rt.run)
   const clock = rt.context.worldClock
   rt.run.drawnTime = clock ? clock[0] : Number.NaN
   keepWebgpuFrame(rt)
@@ -238,27 +242,6 @@ export function temporalRt() {
 /** The images a view is given to hold: those of its establishment, a cycle of the noise after its last change, and the final image. */
 export const HOLD_WITHIN = 8 + STOCHASTIC_SLOTS + 1
 
-/** The counters a held frame rewrites (`recordHeldFrameWork`), in the signature's own names. */
-const COUNTERS = ['gpuDrawCalls', 'blendDrawCalls'] as const
-
-/** The slot of the signature each of `COUNTERS` stands in, read off a sample of the signature's own function over distinct counters: the one place the layout is written stays the signature's. */
-const SIGNATURE_SLOT = (() => {
-  const run = Object.fromEntries(COUNTERS.map((counter, k) => [counter, 1000 + k]))
-  const probe = {
-    run: { gpuSelection: undefined, ...run },
-    layout: { packedPages: [], clusters: { infoEpoch: 0, touchRevision: () => 0 } },
-  } as unknown as Parameters<typeof sampleWebgpuFrame>[0]
-  const into = new Float64Array(HOLD_SIGNATURE_VALUES)
-  sampleWebgpuFrame(probe, into)
-  return Object.fromEntries(
-    COUNTERS.map((counter, k) => {
-      const slot = into.indexOf(1000 + k)
-      assert.ok(slot >= 0, `${counter} stands in the signature`)
-      return [counter, slot]
-    }),
-  ) as Record<(typeof COUNTERS)[number], number>
-})()
-
 /**
  * The images an establishment draws once everything else is established, the last of them the final one at the canonical phase of the noise (`isFinalImage`): each is checked to be drawn,
  * lets the test encode it (`draw`, told whether it is the final one) and plays its end as the frame entry does (the image number advances, the frame is kept); the holds that follow
@@ -287,9 +270,7 @@ export function drawFinalImage(
       'established: the image is drawn before the hold',
     )
     assert.equal(rt.run.frameHeld, false)
-    // The image draws what the frames before it drew (a held frame wrote its own counters, which the signature would read as another image).
-    const { sample } = rt.run.gate.hold
-    for (const counter of COUNTERS) rt.run[counter] = sample[SIGNATURE_SLOT[counter]]
+    countersOfDrawnImage(rt)
     final = isFinalImage(rt.run)
     draw(final)
     keptImage(rt)

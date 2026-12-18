@@ -30,20 +30,12 @@ import {
   VISIBILITY_SECONDARY_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { frameRecord } from '../frameRecord.ts'
+import { viewClipping } from './viewClip.ts'
+import { depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 
-const emptyDepth: GPURenderPassDepthStencilAttachment = frameRecord({
-  view: undefined as never,
-  depthClearValue: DEPTH_CLEAR,
-  depthLoadOp: 'clear',
-  depthStoreOp: 'store',
-})
 /** The clear of an image with no opaque page, held: its attachments are the image's. */
-const EMPTY: GPURenderPassDescriptor = frameRecord({
-  label: EMPTY_SURFACES_PASS,
-  colorAttachments: [],
-  depthStencilAttachment: emptyDepth,
-})
+const EMPTY: GPURenderPassDescriptor = frameRecord(depthOnlyPass(EMPTY_SURFACES_PASS, DEPTH_CLEAR))
 
 /** An image with no drawable row still clears the surfaces, lights them and presents the result. */
 export function encodeEmptySurfaces(
@@ -56,7 +48,7 @@ export function encodeEmptySurfaces(
   const [width, height] = gpu.targetSize
   if (!gpu.surfaces) throw new Error('SURFACE_UNAVAILABLE')
   withRenderEncoder(rt, device, (encoder) => {
-    emptyDepth.view = depthTarget
+    EMPTY.depthStencilAttachment!.view = depthTarget
     EMPTY.colorAttachments = surfaceColorAttachments(gpu.surfaces!)
     encoder.beginRenderPass(EMPTY).end()
     const presented = encodeSurfaceLighting(rt, device, encoder, cam)
@@ -87,7 +79,7 @@ function graphInput(input: GpuRasterInput, vis: WebgpuPagesRuntime['vis'], devic
 
 /**
  * Creates the visibility raster — its buffer and the software raster —, made again when the targets
- * grow past it or a set of graph outputs was swapped in (`../prepare/lateGraphs.ts`, which compiled
+ * grow past it, the view cuts at its plane otherwise (`viewClipping`), or a set of graph outputs was swapped in (`../prepare/lateGraphs.ts`, which compiled
  * its pipelines aside first: a set swapped in holds no frame); its lists follow the room of the
  * cut's list of visible clusters (`./visibleTables.ts`). A frame's entry makes it, its pipelines
  * compiled off the thread while the frame is held (`../loop/framePipelines.ts`); the image's encode
@@ -98,22 +90,18 @@ export function ensureGpuRaster(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const [width, height] = rt.gpu.allocatedSize,
     capacity = rt.run.gpuSelection?.visibleCap ?? 1
   let raster = vis.gpuRaster
+  // The view's own (`VIEW_VIS_KEYS`): a planar mirror's cuts at its plane where the session's do not (`viewClipping`).
+  const clips = !!viewClipping(rt)
   if (
     !raster ||
     raster.width !== width ||
     raster.height !== height ||
-    raster.rasters !== vis.rasters
+    raster.rasters !== vis.rasters ||
+    raster.clipping !== clips
   ) {
     const replaced = raster
     if (replaced) retire(device, { destroy: () => replaced.dispose() })
-    raster = vis.gpuRaster = createGpuRaster(
-      device,
-      width,
-      height,
-      capacity,
-      vis.rasters,
-      !!rt.setup.clipping,
-    )
+    raster = vis.gpuRaster = createGpuRaster(device, width, height, capacity, vis.rasters, clips)
   }
   // The displaced surfaces' tessellation, held only while the image may draw one
   // (`tessellationDrawable`): made while its programs are swapped in, the image drawing flat.

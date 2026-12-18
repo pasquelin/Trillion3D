@@ -2,6 +2,7 @@ import { FLOAT32_MAX } from '../../../../../math/src/constants.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { wgslBlock, wgslVariants } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
+import { viewportNdc } from '../../../../../math/src/wgsl/projection.ts'
 import type { CapsuleHooks } from './hooks.ts'
 import { UPSAMPLE_BINDINGS as B } from './layout.ts'
 
@@ -79,7 +80,7 @@ fn capsuleUpsampledShadow(position:vec2f)->f32{
 const drawWgsl = wgslVariants((ssao: boolean) =>
   wgslBlock(
     `CAPSULE_UPSAMPLE_DRAW_WGSL(${ssao})`,
-    [SHARED_WGSL],
+    [SHARED_WGSL, viewportNdc],
     `
 struct UpsampleVertex{@builtin(position) position:vec4f,}
 @vertex
@@ -88,8 +89,7 @@ fn capsuleUpsampleVertex(@builtin(vertex_index) corner:u32,@builtin(instance_ind
  let coordinate=vec2u(tile%across,tile/across);
  var quad=array<vec2f,6>(vec2f(0.0,0.0),vec2f(1.0,0.0),vec2f(0.0,1.0),vec2f(0.0,1.0),vec2f(1.0,0.0),vec2f(1.0,1.0));
  let pixel=(vec2f(coordinate)+quad[corner])*upsampleParams.tile.z+upsampleParams.scissor.xy;
- let v=upsampleParams.viewport;
- var position=vec4f(2.0*(pixel.x-v.x)/v.z-1.0,1.0-2.0*(pixel.y-v.y)/v.w,0.0,1.0);
+ var position=vec4f(viewportNdc(pixel,upsampleParams.viewport),0.0,1.0);
  if(upsampleCounts[tile]==0u){position=vec4f(0.0,0.0,0.0,1.0);}
  return UpsampleVertex(position);
 }

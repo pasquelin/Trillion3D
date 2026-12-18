@@ -1,6 +1,5 @@
 import { ATMOSPHERE_SLOT } from '../../../../sdk-core/src/scene/core/atmospherePack.ts'
 import { LIGHT_FIELD, baseOf } from '../../../../sdk-core/src/scene/light/fields.ts'
-import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -18,6 +17,7 @@ import {
 import type { FogSphereTiling } from '../../lighting/fog/localTiling.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
+import { shiningSunSlot } from '../../frame/backend/state/lights.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
@@ -59,16 +59,15 @@ const sun: FogSphereSun & { light: Float64Array; toward: Float64Array } = {
 }
 
 /**
- * The directional light the fog spheres are lit by: the one the forward readers take
- * (`SceneLightStore.forwardDirectionalSlot`), its colour times its strength, through the air toward it
- * where it is the air's sun (the transmittance the atmosphere's block holds), and the unit direction
- * toward it; none where the store holds no directional light.
+ * The directional light the fog spheres are lit by: the one the lights shine with
+ * (`shiningSunSlot`), its colour times its strength, through the air toward it where it is the air's
+ * sun (the transmittance the atmosphere's block holds), and the unit direction toward it; none where
+ * the store holds no directional light or the lights are off.
  */
-function fogSphereSunOf(
-  store: Pick<SceneLightStore, 'forwardDirectionalSlot' | 'packed' | 'atmospherePacked'>,
-): FogSphereSun | undefined {
-  const slot = store.forwardDirectionalSlot
+function fogSphereSunOf(lights: WebgpuPagesRuntime['lights']): FogSphereSun | undefined {
+  const slot = shiningSunSlot(lights)
   if (slot < 0) return undefined
+  const { store } = lights
   const at = baseOf(slot)
   const { packed } = store
   const strength = packed[at + LIGHT_FIELD.intensity]
@@ -114,7 +113,7 @@ export function publishFogSphere(
       block,
       rt.context.sceneFogSphere!.values,
       view,
-      fogSphereSunOf(rt.lights.store),
+      fogSphereSunOf(rt.lights),
       settings,
       tiling,
     )

@@ -7,11 +7,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { ROUGHNESS_FLOOR } from '../shaderConstants.ts'
 import {
   reflectionEnvironmentLobesWgsl,
   reflectionWeighWgsl,
   RESOLVED_INDIRECT_WGSL,
+  reflectionResolveWgsl,
   resolvedReflectionWgsl,
 } from './weight.ts'
 
@@ -27,11 +29,20 @@ const texels = { rays: [1, 2, 3, -1], rough: [4, 5, 6, 0] }
 const sumOfLobes = (lights: { base: Vec3; coat: Vec3 }) =>
   lights.base.map((c, i) => c + lights.coat[i])
 
+/** The resolve over a local light that stands for the cube captures: their light and the share they leave, `capturesCover`. */
+const CAPTURED_INDIRECT_WGSL = reflectionResolveWgsl(
+  wgslBlock(
+    'TEST_CAPTURES_WGSL',
+    [],
+    'fn resolvedLocalCover(N:vec3f,V:vec3f,rough:f32)->vec4f{return capturesCover();}',
+  ),
+).RESOLVED_INDIRECT_WGSL
+
 /** `resolvedIndirect` of a pixel over the target above: `read` whether the view probes left light for the pixel, `only` whether the view's mode is
  *  the probes' occlusion alone, `sky` whether a sky light shines. The probes' light is (0.1, 0.2, 0.3), their rough specular 2 under an occlusion of a half. */
-const indirect = (read: boolean, only: boolean, sky = false) =>
+const indirect = (read: boolean, only: boolean, sky = false, cover?: number[]) =>
   shaderRun<{ resolvedIndirect: (...args: unknown[]) => Vec3[] }>(
-    RESOLVED_INDIRECT_WGSL,
+    cover ? CAPTURED_INDIRECT_WGSL : RESOLVED_INDIRECT_WGSL,
     ['resolvedIndirect'],
     {
       surfaceModel: 2,
@@ -56,6 +67,7 @@ const indirect = (read: boolean, only: boolean, sky = false) =>
       screenSpecularOcclusion: () => 0.5,
       skyLit: () => sky,
       indirectF0: (rgb: number[]) => rgb,
+      capturesCover: () => cover,
     },
   ).resolvedIndirect([0, 0], [0.5, 0.5, 0.5], 0, 0.5, N, V, [0, 0, 0], 1, 1, false)
 
@@ -199,5 +211,36 @@ test('each pass weighs on the grazing reflectance of its own rule: the green cha
   assert.ok(
     Math.abs(envBrdfF90(f0) - 0.2) < 1e-6 && Math.abs(slabF90(f0) - 1) < 1e-6,
     `${envBrdfF90(f0)} ${slabF90(f0)}`,
+  )
+})
+
+test('the cube captures lie over the probes’ rough specular, never under it: where they cover a lobe whole the probes add nothing, where they leave a share the probes fill that share alone', () => {
+  // The probes' 2 under their occlusion of a half; the captures' light (3, 3, 3).
+  const probes = 2 * 0.5
+  for (const sky of [false, true]) {
+    const whole = indirect(true, false, sky, [3, 3, 3, 0])
+    near(
+      whole[1],
+      [1 + 3, 2 + 3, 3 + 3],
+      `the rays and the captures alone${sky ? ', a sky light shining' : ''}`,
+    )
+  }
+  const half = indirect(true, false, true, [1.5, 1.5, 1.5, 0.5])
+  near(
+    half[1],
+    [1 + 1.5 + probes / 2, 2 + 1.5 + probes / 2, 3 + 1.5 + probes / 2],
+    'the probes in the half the captures leave',
+  )
+  const unlit = indirect(true, false, false, [1.5, 1.5, 1.5, 0.5])
+  near(
+    unlit[1],
+    [1 + 1.5 + (4 + probes) / 2, 2 + 1.5 + (5 + probes) / 2, 3 + 1.5 + (6 + probes) / 2],
+    'the environment and the probes in the half the captures leave where no sky shines',
+  )
+  const occlusionOnly = indirect(false, true, false, [1.5, 1.5, 1.5, 0.5])
+  near(
+    occlusionOnly[1],
+    [1 + 1.5 + 4 / 2, 2 + 1.5 + 5 / 2, 3 + 1.5 + 6 / 2],
+    'where the probes gather no light, the environment in the half the captures leave',
   )
 })

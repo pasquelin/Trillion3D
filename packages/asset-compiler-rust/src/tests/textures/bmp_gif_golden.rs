@@ -46,12 +46,7 @@ const RULE: &str = "Each colour texture carries the lossless tail of its mip cha
 fn the_previews_of_both_legacy_formats_follow_their_expected_json() {
     for (format, _) in FIXTURES {
         let dir = golden_dir(format);
-        let run = compile_golden(&dir, "scene");
-        assert_eq!(
-            previews_digest(&run),
-            golden_expected(&dir),
-            "fixture {format}: texture previews diverge from expected.json"
-        );
+        assert_golden(&dir, previews_digest(&dir, "scene"));
     }
 }
 
@@ -60,7 +55,6 @@ fn the_previews_of_both_legacy_formats_follow_their_expected_json() {
 fn regenerate_the_bmp_and_gif_fixtures() {
     for (format, case) in FIXTURES {
         let dir = golden_dir(format);
-        let run = compile_golden(&dir, "scene");
-        write_expected(&dir, previews_digest(&run), case, RULE);
+        write_expected(&dir, previews_digest(&dir, "scene"), case, RULE);
     }
 }

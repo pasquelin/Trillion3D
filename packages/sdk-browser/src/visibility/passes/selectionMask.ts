@@ -1,14 +1,14 @@
 import {
-  preparedComputePipeline,
   preparedPipeline,
   type PreparedPipeline,
+  UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
+import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 import { OUTLINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
-import { heldColour } from '../../gpu/core/heldAttachment.ts'
 import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
 import {
   bufferEntries,
@@ -19,7 +19,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
 import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { visGroupFor } from './visGroup.ts'
 import {
@@ -36,6 +36,7 @@ import {
   visSelectionShader,
 } from './selectionMaskWgsl.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 
 /** The selection mask's format: nothing, hidden by the scene or shown (`SELECTION_HIDDEN`). */
 const SELECTION_MASK_FORMAT: GPUTextureFormat = 'r8unorm'
@@ -132,7 +133,7 @@ function kernelOf(device: GPUDevice, module: GPUShaderModule, types: GPUBufferBi
   const group = device.createBindGroupLayout({ label: LABEL, entries: computeBufferEntries(types) })
   const layout = device.createPipelineLayout({ bindGroupLayouts: [group] })
   const kernel = (entryPoint: string) =>
-    preparedComputePipeline(device, { label: LABEL, layout, compute: { module, entryPoint } })
+    preparedComputeStage(device, layout, module, entryPoint, undefined, LABEL)
   return { group, kernel }
 }
 
@@ -194,8 +195,8 @@ function drawProgram(device: GPUDevice, held: Held, vis: GPUBindGroupLayout, cli
         entryPoint: VIS_SELECTION_FRAGMENT,
         targets: [{ format: SELECTION_MASK_FORMAT }],
       },
-      primitive: { topology: 'triangle-list', cullMode: 'none' },
-      depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+      primitive: UNCULLED_TRIANGLES,
+      depthStencil: sceneDepthState(true, 'greater'),
     })
     held.drawFor = vis
     held.drawClipping = clipping
@@ -271,11 +272,7 @@ function writeUniform(
   block.send()
 }
 
-const maskTarget = heldColour({
-  loadOp: 'clear',
-  clearValue: { r: 0, g: 0, b: 0, a: 0 },
-  storeOp: 'store',
-})
+const maskTarget = clearedAttachment()
 const maskDepth: GPURenderPassDepthStencilAttachment = {
   view: undefined as never,
   depthLoadOp: 'clear',

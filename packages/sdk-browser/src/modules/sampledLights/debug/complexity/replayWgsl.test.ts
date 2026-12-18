@@ -7,6 +7,7 @@ import { samplingWgsl } from '../../samplingWgsl.ts'
 import { COMPLEXITY_ENTRY_WORDS, COMPLEXITY_MAX_LIGHTS } from './entries.ts'
 import { COST_ENTRY, HEATMAP_ENTRY, HEATMAP_WGSL, costWgsl } from './costWgsl.ts'
 import { REPLAY_ENTRY, replayWgsl } from './replayWgsl.ts'
+import { lcgRandom } from '../../../../../../math/src/sequence/random.ts'
 
 const replay = (front = false, textured = true) =>
   wgslModule(replayWgsl(FULL_CONTRACT, front, textured))
@@ -95,8 +96,7 @@ test('the kernel’s sort rule orders any weights heaviest first, equal weights 
     `for(var level=0u;level<${Math.log2(COMPLEXITY_MAX_LIGHTS)}u;level++){`,
   ])
     assert.ok(kernel.includes(rule), rule)
-  let seed = 12345
-  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32
+  const random = lcgRandom(12345)
   for (const listed of [0, 1, 7, 40, COMPLEXITY_MAX_LIGHTS]) {
     const weights = Array.from({ length: listed }, () => Math.floor(random() * 6))
     const keys = Array.from({ length: COMPLEXITY_MAX_LIGHTS }, (_, i) =>

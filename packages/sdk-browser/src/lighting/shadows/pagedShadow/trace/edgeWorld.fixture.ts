@@ -11,6 +11,7 @@ import { f32Bits } from '../../../../../../math/src/float/bits.ts'
 import { maxOf, minOf } from '../../../../../../math/src/sequence/lists.ts'
 import { pagedShadowLayout } from '../layout.ts'
 import { pagedShadowPoolPageKernels } from '../../../../modules/shadows/kit.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 
 export const LAYOUT = pagedShadowLayout({
   coverMode: 'suns',
@@ -29,7 +30,7 @@ const PAGED_SHADOW = {
 /** The maps: the sun's levels 0 and 1, the local light's map; its finest mip, and the pages each holds by mip. */
 export const SUN = 0,
   LOCAL = 2
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 /** A depth unit a hundredth of a unit of the light view's distance (`traceFiltered.test.ts`). */
 const record = (finestMip: number, lightKind: number) => ({
   shiftedToMapUv: new Mat(IDENTITY),

@@ -31,6 +31,15 @@ export function submitting(device: GPUDevice) {
   return rt as unknown as Parameters<typeof submitColorCopy>[0]
 }
 
+/** `submitting`, the frame's selection riding in it: how the frame settled listed in `settled`,
+ *  true where its encoder was submitted. */
+export function selecting(device: GPUDevice) {
+  const rt = submitting(device)
+  const settled: boolean[] = []
+  rt.timing.frameSelection = (submitted: boolean) => void settled.push(submitted)
+  return { rt, settled }
+}
+
 export const stubEncoder = () => ({ finish: () => ({}) }) as unknown as GPUCommandEncoder
 
 /** No encoder is open on `device`: a resource retired now goes at the next walk. */
@@ -56,6 +65,20 @@ export function makerDevice(queue: 'takes' | 'refuses' | 'throws') {
       },
     },
   } as unknown as GPUDevice
+}
+
+/** A timer that counts the images it cancelled (`cancelled`), none of whose parts reached the
+ *  queue, every encoder sampled: `more` over its calls. */
+export function cancellingTimer(rt: ReturnType<typeof submitting>, more: object = {}) {
+  const count = { cancelled: 0 }
+  ;(rt.timing as { gpuTiming?: unknown }).gpuTiming = {
+    isSampled: () => true,
+    cancelUnsubmitted: () => void count.cancelled++,
+    markSubmitted: () => undefined,
+    hasSubmittedPart: () => false,
+    ...more,
+  }
+  return count
 }
 
 /** A timer whose calls are listed in `calls`; an encoder is sampled until the image is cancelled or closed. */

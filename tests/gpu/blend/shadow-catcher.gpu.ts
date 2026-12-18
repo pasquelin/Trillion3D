@@ -6,20 +6,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { BACKGROUND } from './shadowCatcherPage.ts'
 
 test('a shadow catcher shows the background, darkened only under the shadow', async () => {
   const page = resolve(import.meta.dirname, 'shadowCatcherPage.ts')
-  const result = (await runPageProof(page, 'shadowCatcher')) as PageProofResult & {
+  const result = (await soundPageProof(page, 'shadowCatcher')) as PageProofResult & {
     pixels?: Uint8Array
     width?: number
   }
-  assertSoundProof(result)
   const { pixels, width } = result as { pixels: Uint8Array; width: number }
   const height = pixels.length / 4 / width
   const bg = [1, 3, 5].map((at) => parseInt(BACKGROUND.slice(at, at + 2), 16))

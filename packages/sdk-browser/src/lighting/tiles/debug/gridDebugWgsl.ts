@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { hueToRgb } from '../../../../../math/src/wgsl/color.ts'
-import { SCREEN_PASS_VERTEX } from '../../../diagnostic/see/screenPass.ts'
+import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { DIGIT_GLYPH_BITS, FONT_CELLS } from '../../../diagnostic/see/debugFont.ts'
 import { LIGHT_GRID_WGSL } from '../../direct/lightWgsl.ts'
 
@@ -25,7 +25,6 @@ export const LIGHT_GRID_HEATMAP_WGSL = wgslProgram(
 @group(0) @binding(1) var sceneDepth:texture_depth_2d;
 @group(0) @binding(2) var<storage,read> grid:array<u32>;
 const DIGIT_GLYPHS=array<u32,10>(${DIGIT_GLYPH_BITS.join('u,')}u);
-${SCREEN_PASS_VERTEX}
 fn cellCount(column:vec2u,slice:u32)->u32{
  let base=GRID_HEAD+((column.y*dbg.tiles.x+column.x)*GRID_SLICES+slice)*TILE_STRIDE;
  return select(grid[base]&~TILE_SHADOWED,dbg.lights,grid[base+1u]==TILE_NO_SLICE);
@@ -83,5 +82,5 @@ fn printDigit(color:vec3f,pixel:vec2i,left:vec2i,digit:u32)->vec3f{
  if(!drawn){discard;}
  return vec4f(color,1.0);
 }`,
-  [LIGHT_GRID_WGSL, hueToRgb],
+  [LIGHT_GRID_WGSL, hueToRgb, FULLSCREEN_VERTEX],
 )

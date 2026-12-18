@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { bufferEntries, sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { compactWgsl, NODE_ARGS_WGSL } from './compactionWgsl.ts'
@@ -55,23 +55,20 @@ export const compactionBinds = () =>
   boundGroups<HairCompactionFrame, HairBandBuffers, HairNodes, GPUTextureView>(
     1,
     (device, pipeline, frame, band, nodes, depthView) =>
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: sequentialEntries([
-          { buffer: frame.image },
-          depthView,
-          frame.transmittance,
-          { buffer: band.samples },
-          { buffer: frame.tiles.counts },
-          { buffer: frame.tiles.data },
-          { buffer: nodes.nodeCounter },
-          frame.nodeIndex,
-          frame.coverage,
-          { buffer: nodes.nodeVis },
-          { buffer: nodes.nodeCoord },
-          { buffer: band.window },
-        ]),
-      }),
+      pipelineGroup(device, pipeline, [
+        { buffer: frame.image },
+        depthView,
+        frame.transmittance,
+        { buffer: band.samples },
+        { buffer: frame.tiles.counts },
+        { buffer: frame.tiles.data },
+        { buffer: nodes.nodeCounter },
+        frame.nodeIndex,
+        frame.coverage,
+        { buffer: nodes.nodeVis },
+        { buffer: nodes.nodeCoord },
+        { buffer: band.window },
+      ]),
   )
 
 /**
@@ -94,10 +91,7 @@ export interface HairNodes {
 /** The bind group of the dispatch over the stored samples. */
 const argsBinds = () =>
   boundGroups<HairNodes, undefined, undefined>(1, (device, pipeline, nodes) =>
-    device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: bufferEntries([nodes.nodeCounter, nodes.nodeArgs]),
-    }),
+    pipelineGroup(device, pipeline, [{ buffer: nodes.nodeCounter }, { buffer: nodes.nodeArgs }]),
   )
 
 /** The buffers of compacted samples with room for `capacity`, named to `allocator`; `readback` is the

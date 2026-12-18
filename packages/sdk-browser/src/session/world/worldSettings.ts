@@ -117,11 +117,12 @@ export function worldSettings(parts: WorldParts) {
     /** The quality: a preset, each group's level over it, and the resolution the image is drawn at. */
     quality: switches.quality,
     /** Light bounced off the surfaces, traced against the resident proxy; on by default. Applied
-     *  in place on a path that carries it, taken by the next opening on one that does not. */
-    get bounce() {
+     *  in place on a path that carries it, taken by the next opening on one that does not. Written,
+     *  over the quality preset; `null` gives it back to it. */
+    get bounce(): boolean {
       return switches.bounce
     },
-    set bounce(on: boolean) {
+    set bounce(on: boolean | null) {
       switches.bounce = on
     },
     /** Temporal antialiasing: sub-pixel jitter accumulated over frames, at a quality level —
@@ -156,7 +157,7 @@ export function worldSettings(parts: WorldParts) {
      *  `set(name, value)` takes `true`, `false` or an object of parts, each `true`, `false` or its
      *  settings, and applies at once; `clear(name)` takes the word back, to the weaker sources and
      *  the module's default; `state(name)` says whether the module runs, who decided, and its
-     *  merged parts; `list()` gives every module of the engine, in its order, with its summary,
+     *  merged parts; `word(name)` the page's own word, as it wrote it, none where it wrote none; `list()` gives every module of the engine, in its order, with its summary,
      *  parts, requirements, default and state (`ModuleInfo`). `editor.set(name, value)` and
      *  `editor.clear(name)` are the editor's word, written by an editor hosting the world, never by
      *  a game: it holds over every other source's for the whole project, the page's kept beneath

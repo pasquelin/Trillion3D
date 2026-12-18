@@ -5,17 +5,12 @@ import { tailId } from './ids.ts'
 import { tileLayout, TILES_PER_LAYER } from '../texture/tiles.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { poolEncoding } from '../texture/blockFormats.ts'
-import { textureDevice } from './textureDevice.fixture.ts'
+import { bytesTexture, textureDevice } from './textureDevice.fixture.ts'
+import { levelZeroTile } from './levelZeroTile.fixture.ts'
 
 installGpuGlobals()
 
-const empty = { levels: [], blocks: { bc7: [], astc: [], etc2: [] } }
-const raw = () => ({
-  layout: tileLayout(4096, 4096),
-  lane: 'lossless' as const,
-  tap: 0,
-  source: { kind: 'bytes' as const, tail: empty },
-})
+const raw = () => bytesTexture(tileLayout(4096, 4096))
 
 test('a tail pinned late into a pool its streamed tiles fill takes the place one gives up', () => {
   const { gpu } = textureDevice()
@@ -29,8 +24,7 @@ test('a tail pinned late into a pool its streamed tiles fill takes the place one
   })
   // Slot 0's tail, then its streamed tiles till the pool is full: no queue lists a victim yet.
   atlas.pinTails({ writeTexture() {} } as never, () => {}, 0, 1)
-  for (let i = 0; i < 2 * TILES_PER_LAYER; i++)
-    atlas.place({ slot: 0, level: 0, tx: i % 32, ty: Math.floor(i / 32) })
+  for (let i = 0; i < 2 * TILES_PER_LAYER; i++) atlas.place(levelZeroTile(i))
   assert.equal(atlas.pools[0].resident, TILES_PER_LAYER, 'full')
   let written = 0
   atlas.pinTail(1, () => written++)

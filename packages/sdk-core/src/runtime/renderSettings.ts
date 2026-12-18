@@ -118,6 +118,20 @@ function hookedWrites(resolve: (name: string) => RenderSettingValue) {
   return { hooks, write }
 }
 
+/** Each source's writes by name: `count` one, `revision` how many so far, 0 before the first. */
+export function writeCounts<Name extends string>() {
+  const revisions = Object.fromEntries(
+    STRONGEST_FIRST.map((source) => [source, new Map<Name, number>()]),
+  ) as Record<RenderSettingSource, Map<Name, number>>
+  return {
+    count(source: RenderSettingSource, name: Name) {
+      const counts = revisions[source]
+      counts.set(name, (counts.get(name) ?? 0) + 1)
+    },
+    revision: (source: RenderSettingSource, name: Name) => revisions[source].get(name) ?? 0,
+  }
+}
+
 /**
  * A registry over `table`: every value resolved from its layers by priority, and the hooks that
  * apply a setting called once each time its resolved value changes — never for a write a stronger
@@ -129,6 +143,7 @@ export function createRenderSettings<T extends Readonly<Record<string, RenderSet
   type Name = keyof T & string
   const { layers, entryOf, resolve } = layeredValues(table)
   const { hooks, write } = hookedWrites(resolve)
+  const { count, revision } = writeCounts<string>()
   return {
     /** The table the registry resolves. */
     table,
@@ -144,14 +159,29 @@ export function createRenderSettings<T extends Readonly<Record<string, RenderSet
       entryOf(name)
       return layers[source].has(name)
     },
+    /** The value the layer of `source` holds of `name`, none where it holds none: what that source
+     *  wrote, whatever a stronger one says. */
+    heldBy<N extends Name>(name: N, source: RenderSettingSource) {
+      entryOf(name)
+      return layers[source].get(name) as ValueOf<T[N]> | undefined
+    },
+    /** How many times `source` wrote `name` (`set`, `clear`), 0 before its first write: each write
+     *  counts, the very value written again too — what tells a tool that wrote over that value for
+     *  a while whether the source wrote since. */
+    revision(name: Name, source: RenderSettingSource) {
+      entryOf(name)
+      return revision(source, name)
+    },
     /** Writes `value` into the layer of `source`; refused when out of the entry's bounds. */
     set<N extends Name>(name: N, value: ValueOf<T[N]>, source: RenderSettingSource) {
       check(name, entryOf(name), value, source)
+      count(source, name)
       write(name, () => layers[source].set(name, value))
     },
     /** Removes the value `source` wrote for `name`: a weaker source's, or the default, shows. */
     clear(name: Name, source: RenderSettingSource) {
       entryOf(name)
+      count(source, name)
       write(name, () => layers[source].delete(name))
     },
     /** Calls `hook` with each new resolved value of `name`; returns its remover. */

@@ -1,8 +1,9 @@
 // The GPU proofs on the bench: every `*.gpu.ts` under `tests/gpu/`, one by one, on Dawn in Node
 // (`tests/kit/device/onDawn.ts`) under the machine's bench lock — never beside a measurement. With
-// `--chrome`, every `*.chrome.ts`: what Dawn does not have — a browser's own surface — proved in the system Chrome (`tests/kit/device/onChrome.ts`), the recette's
-// run alone, never a merge's. Paths are resolved from the repository root, never from
-// the current directory: the command gives the same result wherever it is launched from.
+// `--chrome`, every `*.chrome.ts`: what Dawn does not have — a browser's own surface — proved in a
+// headless Chrome (`tests/kit/device/onChrome.ts`), the recette's run alone, never a merge's. Paths
+// are resolved from the repository root, never from the current directory: the command gives the
+// same result wherever it is launched from.
 //
 //   node bench/dawn/proofs.ts [file…]
 //   node bench/dawn/proofs.ts --chrome [file…]
@@ -82,8 +83,15 @@ export const DAWN_REFUSED = 'Dawn refused'
 
 /** Whether `path` is a proof the bench runs, ending in `suffix`, a declared exclusion included,
  *  so it can still be run on its own. */
-export const isProof = (path: string, suffix = PROOF_SUFFIX) =>
+const isProof = (path: string, suffix = PROOF_SUFFIX) =>
   path.startsWith(`${PROOFS}/`) && !path.startsWith(`${PROOFS}/kit/`) && path.endsWith(suffix)
+
+/** Whether the process's `entry` is an explicit run: an entry file, no unit test, and under
+ *  `node --test` (`testRun`) only a proof ending in `suffix`. */
+export function isExplicitRun(entry: string | undefined, testRun: boolean, suffix = PROOF_SUFFIX) {
+  const path = entryPath(entry)
+  return !!path && !isUnitTest(path) && (!testRun || isProof(path, suffix))
+}
 
 /**
  * Throws when the GPU would open from an import instead of a run: with no entry file (`node -e`,
@@ -92,8 +100,7 @@ export const isProof = (path: string, suffix = PROOF_SUFFIX) =>
  * whether the process runs under `node --test`; the guard's own tests set it.
  */
 export function assertProofEntryPoint(entry = process.argv[1], testRun = underNodeTest()) {
-  const path = entryPath(entry)
-  if (path && !isUnitTest(path) && (!testRun || isProof(path))) return
+  if (isExplicitRun(entry, testRun)) return
   throw new Error(
     `${DAWN_REFUSED}: the entry point ${entry || '(none)'} is no explicit run, or is a unit ` +
       'test. Importing a proof never opens the GPU; run it on its own ' +

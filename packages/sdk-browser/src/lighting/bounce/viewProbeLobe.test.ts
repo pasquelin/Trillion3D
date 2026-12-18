@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { screenDataShader } from '../../modules/bounce/kit.fixture.ts'
+import { unit } from '../../../../math/src/vector/vectorTuple.ts'
+import { dotN } from '../../../../math/src/vector/vectorTuple.fixture.ts'
 
 type Vector = [number, number, number]
 
@@ -28,12 +30,6 @@ const { spPdfLobe, spBasis } = shaderRun<{
   spBasis: (d: Vector) => number[]
 }>(screenDataShader([4, 2]), ['spPdfLobe', 'spBasis'], {})
 
-const unit = (v: Vector): Vector => {
-  const length = Math.hypot(...v)
-  return [v[0] / length, v[1] / length, v[2] / length]
-}
-const dot = (a: number[], b: number[]) => a.reduce((sum, value, k) => sum + value * b[k], 0)
-
 test('a pixel facing a normal asks the diffuse transfer of it: each coefficient up to the sign of its harmonic, and the same density in every direction', () => {
   for (const n of [
     unit([0.3, -0.5, 0.8]),
@@ -47,7 +43,7 @@ test('a pixel facing a normal asks the diffuse transfer of it: each coefficient 
     )
     for (const d of [unit([0, 0, 1]), unit([0.4, 0.7, -0.2]), n, unit([-n[0], -n[1], -n[2]])])
       assert.ok(
-        Math.abs(dot(lobe, spBasis(d)) - dot(transfer(n), REFERENCE.basis(d))) < 2e-5,
+        Math.abs(dotN(lobe, spBasis(d)) - dotN(transfer(n), REFERENCE.basis(d))) < 2e-5,
         `${n} ${d}`,
       )
   }
@@ -55,6 +51,6 @@ test('a pixel facing a normal asks the diffuse transfer of it: each coefficient 
 
 test('a pixel lit from both sides asks every direction alike: the constant term alone, one', () => {
   assert.deepEqual(spPdfLobe(unit([0.3, -0.5, 0.8]), true), [1, 0, 0, 0, 0, 0, 0, 0, 0])
-  const density = dot(spPdfLobe([0, 0, 1], true), spBasis(unit([0.4, 0.7, -0.2])))
+  const density = dotN(spPdfLobe([0, 0, 1], true), spBasis(unit([0.4, 0.7, -0.2])))
   assert.ok(Math.abs(density - REFERENCE.basis([0, 0, 1])[0]) < 1e-6)
 })

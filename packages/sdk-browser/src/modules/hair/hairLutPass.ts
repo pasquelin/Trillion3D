@@ -1,10 +1,12 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { HAIR_LUT_FORMAT, HAIR_LUT_GROUP, HAIR_LUT_WGSL } from './hairLutWgsl.ts'
 import { hairLutAbsorptions } from './hairLutSize.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The settings of the table (`hairLut*`). */
 export interface HairTableSettings {
@@ -53,27 +55,21 @@ export function createHairTable(
     settings.roughnesses,
     hairLutAbsorptions(settings.absorptions),
   ]
-  const texture = device.createTexture({
-    label: `${HAIR_STRANDS_PASS_PREFIX}scattering table`,
-    dimension: '3d',
+  const texture = storageTexture(
+    device,
+    `${HAIR_STRANDS_PASS_PREFIX}scattering table`,
     size,
-    format: HAIR_LUT_FORMAT,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  const params = device.createBuffer({
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+    HAIR_LUT_FORMAT,
+    { dimension: '3d' },
+  )
+  const params = uniformBuffer(device, `${HAIR_STRANDS_PASS_PREFIX}scattering table parameters`, 16)
   device.queue.writeBuffer(
     params,
     0,
     new Uint32Array([...size, Math.max(1, Math.round(settings.sampleScale))]),
   )
   const view = texture.createView()
-  const group = device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
-    entries: sequentialEntries([{ buffer: params }, view]),
-  })
+  const group = pipelineGroup(device, pipeline, [{ buffer: params }, view])
   const pass = encoder.beginComputePass({ label: `${HAIR_STRANDS_PASS_PREFIX}scattering table` })
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, group)

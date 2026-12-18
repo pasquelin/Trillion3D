@@ -22,7 +22,7 @@ const CUT_STAGES = [
  *  `cut:`, as another module names its stages alike (the shadows' traversal). */
 function askedPipelines(device: GPUDevice) {
   const asked: string[] = []
-  const cutCode = dagSelectionShader(false, false)
+  const cutCode = dagSelectionShader()
   const named = ({
     compute,
     vertex,

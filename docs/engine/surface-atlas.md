@@ -93,9 +93,11 @@ Each image of the main view, after the distance fields (`encodeSurfaceAtlas`):
   `scEvaluate` (the light there), with `feedback` the finer page the cone would read; `scGlobalHit`
   is in `hitWgsl.ts`.
 - **Feedback** (`feedbackBuffer.ts`, `feedbackWgsl.ts`; `surfaceAtlasFeedback`, `…FeedbackTileSize`
-  16, `…FeedbackMinPageHits` 1, `…FeedbackUniqueElements` 1024). An image's rays write, in one pixel
-  per tile (moving each image, `feedbackTileJitter`), the imprint, the level the cone calls for (half a
-  level coarser than its footprint, `…FeedbackResLevelBias`; a level finer for a reflected ray, `…FeedbackHiResLevelBias`) and the page they would have read; distinct elements are listed
+  16, `…FeedbackMinPageHits` 1, `…FeedbackUniqueElements` 1024, `…FeedbackHiResLevelBias` 1). An image's
+  rays that read the finest pages (a reflected ray, `reflectionHiResSurface`) write, in one pixel per tile
+  (moving each image, `feedbackTileJitter`), the imprint, the level the cone calls for (a level finer
+  than its footprint, `…FeedbackHiResLevelBias`) and the page they would have read; a ray that reads the
+  coarse pages writes only its page's last read. Distinct elements are listed
   with their counts (at most `…FeedbackUniqueElements`). The update takes the
   newest list (`UpdateView.feedback`): a page in the atlas that was read is kept; one hit more than
   `…MinPageHits` times and not in the atlas is requested, behind the coarse mips; a single report keeps a page in the atlas.

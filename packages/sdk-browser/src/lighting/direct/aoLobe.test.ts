@@ -9,7 +9,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { F32_SCOPE } from '../shaderRunF32.fixture.ts'
+import { F32_SCOPE } from '../../materials/texture/shaderRunF32.fixture.ts'
 import { NO_SHADING_MODEL } from './shadingModelScope.fixture.ts'
 import { wgslConstants } from '../../materials/texture/shaderRule.fixture.ts'
 import { MODEL_FLAG } from '../../materials/surface/surfaceModelWord.ts'

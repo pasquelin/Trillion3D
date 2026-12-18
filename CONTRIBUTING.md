@@ -26,8 +26,10 @@
 ## Building the repository
 
 An application installs `trillion3d` from npm ([README](README.md)); this section is for working on
-the repository. Requirements: **Node.js 22.18 or newer**, **pnpm**, and a Rust toolchain with
-Cargo; the physics cook also needs CMake, a C++17 compiler and `git submodule update --init`.
+the repository. Requirements: **Node.js 26** — the CI's, on which the engine's allocation measures
+and WebAssembly memories read as in the browsers; an installed package runs from Node 22.18 —,
+**pnpm**, and a Rust toolchain with Cargo; the physics cook also needs CMake, a C++17 compiler and
+`git submodule update --init`.
 
 ```sh
 pnpm install
@@ -119,7 +121,8 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
   apart from `compilerVersion`; unknown formats and incompatible caches refused.
 - Build outputs are untracked, except the WebAssembly modules: a change under
   `packages/page-codec-wasm` or `packages/physics-jolt-wasm` rebuilds and commits them.
-- Every browser is the system Chrome through `launchChrome`, never `chromium.launch`.
+- Every browser opens through `launchChrome`, never `chromium.launch`: Chrome for Testing headless,
+  the system Chrome visible.
 - Personal tools, prompts, indexes and settings stay untracked (`pnpm run check:local`); nothing in
   the workflow requires an assistant.
 

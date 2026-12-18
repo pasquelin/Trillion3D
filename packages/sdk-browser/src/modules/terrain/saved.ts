@@ -1,10 +1,10 @@
-import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
-import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { jsonCopy } from '../../../../sdk-core/src/runtime/jsonCopy.ts'
 import type { SavedTerrain } from '../../session/saved/format.ts'
 import { levelLists } from './levelMesh.ts'
+import { checkedPhysicalMaterial } from './layers.ts'
+import { listsGeometry } from './component.ts'
 import type { TerrainState } from './state.ts'
 
 /**
@@ -42,7 +42,9 @@ export function savedTerrain(state: TerrainState): Omit<SavedTerrain, 'material'
 /**
  * What was written into the terrain `saved` describes written again into `state`, which holds no
  * component yet: its offsets, holes, absent components, weights and components' physical
- * materials, the saved form checked before its terrain was made (`checkSavedTerrain`).
+ * materials — each a frozen copy of its own (`checkedPhysicalMaterial`): the page writing into the
+ * saved form after moves none —, the saved form checked before its terrain was made
+ * (`checkSavedTerrain`).
  */
 export function writeSaved(state: TerrainState, saved: SavedTerrain) {
   const { data } = state,
@@ -54,7 +56,9 @@ export function writeSaved(state: TerrainState, saved: SavedTerrain) {
   }
   if (weights) data.weights.set(weights)
   for (const rank of saved.absent ?? []) data.present[rank] = 0
-  own?.forEach((m, rank) => (data.componentMaterials[rank] = m ?? undefined))
+  own?.forEach(
+    (m, rank) => (data.componentMaterials[rank] = checkedPhysicalMaterial(m ?? undefined)),
+  )
 }
 
 /** Each present component of `state` at its finest level, a mesh of its own wearing the terrain's
@@ -66,13 +70,7 @@ export function exportMeshes(state: TerrainState) {
   for (let z = 0, rank = 0; z < componentsZ; z++)
     for (let x = 0; x < componentsX; x++, rank++) {
       if (!data.present[rank]) continue
-      const lists = levelLists(data, x, z, 0),
-        geometry = new Geometry()
-      geometry.setAttribute('position', new BufferAttribute(lists.positions, 3))
-      geometry.setAttribute('normal', new BufferAttribute(lists.normals, 3))
-      geometry.setAttribute('uv', new BufferAttribute(lists.uvs, 2))
-      geometry.setIndex(new BufferAttribute(lists.indices, 1))
-      const mesh = new Mesh(geometry, state.material)
+      const mesh = new Mesh(listsGeometry(levelLists(data, x, z, 0)), state.material)
       mesh.name = `terrain component ${x},${z}`
       meshes.push(mesh)
     }

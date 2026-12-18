@@ -1,59 +1,7 @@
-import {
-  ANIMATION_BANK_WGSL,
-  DEFORMATION_COMPUTE_WGSL,
-} from '../../modules/deformation/kit.fixture.ts'
-import {
-  OCCLUSION_BOX_WGSL,
-  OCCLUSION_VERDICT_WGSL,
-  SMALL_DEPTH_WGSL,
-} from '../../visibility/hardwareOcclusion/hardwareOcclusionWgsl.ts'
-import { PAGE_STATS_WGSL } from '../../lighting/distanceField/debug/pageStatsWgsl.ts'
-import { BEND_WGSL } from '../../modules/shadows/kit.fixture.ts'
-import { PRESENT_AT_SHADER } from './presentWgsl.ts'
-import { BENCHMARK_WGSL } from '../../modules/benchmark/gpu/kit.fixture.ts'
-import { transparentOcclusionShader } from './transparentOcclusionWgsl.ts'
-import { dagSelectionShader } from '../../geometry/dag/shader/shader.ts'
-import { DAG_SELECTION_SHADER } from '../../geometry/dag/shader/selectionShader.fixture.ts'
-import { HIZ_IMAGE_LEVEL0, HIZ_SHADER, hizBuildShader } from '../../visibility/hiz/gpu/shader.ts'
-import { hizWorkSource } from '../../visibility/hiz/gpu/workDepthSource.ts'
-import {
-  closureClassifyWgsl,
-  reflectionTraceShader,
-} from '../../modules/reflections/kit.fixture.ts'
-import { blendFrontShader, blendFrontSplitShader } from '../../blend/frontStageWgsl.ts'
-import {
-  OIT_COMBINE_DUAL_WGSL,
-  OIT_COMBINE_WGSL,
-} from '../../modules/sortedTranslucency/kit.fixture.ts'
-import { blendRadianceMarkShader } from '../../blend/radianceMarkWgsl.ts'
-import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWgsl.ts'
-import {
-  SHADE_BINS_SHADER,
-  SHADE_BINS_SUBGROUP_SHADERS,
-} from '../../visibility/shader/shadeBinKernelsWgsl.ts'
-import { rasterSource } from '../../visibility/raster/shader.ts'
-import { decodePlanSource, decodeSource } from '../../visibility/decode/decodeWgsl.ts'
-import { binsSource } from '../../visibility/bins/binsWgsl.ts'
-import { measureSource } from '../../geometry/dag/info/measureWgsl.ts'
-import { depthExportShader, exportSource } from '../../visibility/raster/exportWgsl.ts'
-import { depthSeedSource } from '../../visibility/raster/depthSeedWgsl.ts'
+import { closureClassifyWgsl } from '../../modules/reflections/kit.fixture.ts'
 import { REWRITE_CODE } from '../../lighting/deferred/surfaceRewriteWgsl.ts'
-import {
-  diceSource,
-  planSource,
-  seedSource,
-  splitSource,
-} from '../../modules/displacement/kit.fixture.ts'
-import { POST_SHADERS } from './engineShaders.post.fixture.ts'
-import { COMPOSE_SHADERS } from './engineShaders.compose.fixture.ts'
-import { SURFACE_ATLAS_SHADERS } from './engineShaders.surfaceAtlas.fixture.ts'
-import { SCENE_TRACE_SHADERS } from './engineShaders.sceneTrace.fixture.ts'
-import { LIGHT_FORMAT_SHADERS } from './engineShaders.lightFormat.fixture.ts'
-import { BLUR_SHADERS } from './engineShaders.blur.fixture.ts'
-import { FOG_SHADERS, NO_FOG_SPHERE_SHADERS } from './engineShaders.fog.fixture.ts'
-import { wpoShaders } from './engineShaders.wpo.fixture.ts'
 import { SKY_SHADERS } from './engineShaders.sky.fixture.ts'
-import { LIGHTING_SHADERS, LIT_PASS_SHADERS } from './engineShaders.lighting.fixture.ts'
+import { LIGHTING_SHADERS } from './engineShaders.lighting.fixture.ts'
 import { TAA_SHADERS } from './engineShaders.taa.fixture.ts'
 import { closureTilesWgsl } from '../../visibility/closureTiles/closureTilesWgsl.ts'
 import { integrateShader, tileShader } from '../../modules/bounce/kit.fixture.ts'
@@ -61,6 +9,15 @@ import { closureFlagsWgsl } from '../../lighting/reflections/closureFlags.ts'
 import { pagedShadowVariants } from './engineShaders.pagedShadow.fixture.ts'
 import { BLEND_SHADERS } from './engineShaders.blend.fixture.ts'
 import { HAIR_SHADERS } from './engineShaders.hair.fixture.ts'
+import {
+  BLADE_ARGS_WGSL,
+  BLADE_DRAW_WGSL,
+  BLADE_SEED_WGSL,
+  BLADE_SHADOW_CELLS_WGSL,
+  BLADE_SHADOW_PAGES_WGSL,
+  grassLayWgsl,
+  pushUpdateWgsl,
+} from '../../modules/terrain/kit.fixture.ts'
 import { DENSITY_VOLUME_SHADERS } from './engineShaders.densityVolumes.fixture.ts'
 import { BODY_SHADOW_SHADERS } from './engineShaders.bodyShadows.fixture.ts'
 import { PATH_TRACING_SHADERS } from '../../modules/pathTracing/kit.fixture.ts'
@@ -85,15 +42,10 @@ import {
   waterTileKernels,
 } from '../../modules/water/kit.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { BOUNCE_SHADERS } from './engineShaders.bounce.fixture.ts'
 import {
   DIAGNOSTIC_SHADE_WGSL,
   diagnosticVisWgsl,
 } from '../../diagnostic/experiments/gpuGeometry.ts'
-import { OUTLINE_WGSL } from '../../modules/effects/outline/kit.fixture.ts'
-import { FRAME_DIFFERENCE_WGSL } from '../../diagnostic/see/frameDifferenceWgsl.ts'
-import { GUIDE_WGSL } from '../../modules/guides/kit.fixture.ts'
-import { CONTRACT_COMPOSITIONS, UNLIT_COMPOSITIONS } from '../../lighting/deferred/shaders.ts'
 import { lightTilesShader } from '../../lighting/tiles/shader.ts'
 import { MATERIAL_MIP_WGSL, materialFloatMipWgsl } from '../../materials/texture/mipsWgsl.ts'
 import { BC6H_ENCODE_CODE } from '../../materials/texture/bc6hWgsl.ts'
@@ -110,8 +62,9 @@ import { PAGE_LINK_WGSL, PAGE_TRANSCODE_WGSL } from '../../geometry/pages/instal
 import { TILE_SORT_WGSL } from '../../materials/virtual/evictSortWgsl.ts'
 import { TRANSPARENT_COMPACT_SHADER } from '../../blend/transparent/shader.ts'
 import { PARTICLE_SHADERS } from './engineShaders.particles.fixture.ts'
-import { surfaceGraphProgram } from './engineShaders.surfaceGraph.fixture.ts'
+import { groundCoverProgram, surfaceGraphProgram } from './engineShaders.surfaceGraph.fixture.ts'
 import { maskGraphSets } from './engineShaders.mask.fixture.ts'
+import { ENGINE_SHADERS_CORE } from './engineShaders.core.fixture.ts'
 
 /**
  * Every WGSL text the engine hands to `createShaderModule`, by its module's name, each variant a
@@ -119,86 +72,8 @@ import { maskGraphSets } from './engineShaders.mask.fixture.ts'
  * reference screen error, each composition input. A pass that sizes its text (`transparentOcclusionShader`,
  * the paged shadow maps by their layout) is taken at one size: its size is no name.
  */
-
-const compositions = (label: string, sources: Record<string, string>) =>
-  Object.fromEntries(Object.entries(sources).map(([input, code]) => [`${label}_${input}`, code]))
 export const ENGINE_SHADERS: Record<string, string> = {
-  DEFORMATION_COMPUTE_WGSL,
-  ANIMATION_BANK_WGSL,
-  PRESENT_AT_SHADER,
-  // The hardware benchmark's programs (`../../modules/benchmark/gpu/gpuBenchmark.ts`).
-  BENCHMARK_WGSL,
-  TRANSPARENT_OCCLUSION: transparentOcclusionShader(),
-  DAG_SELECTION_SHADER,
-  HIZ_SHADER,
-  HIZ_WORK_SHADER: hizBuildShader(HIZ_IMAGE_LEVEL0, hizWorkSource(true)),
-  HIZ_WORK_SHADER_NARROW: hizBuildShader(HIZ_IMAGE_LEVEL0, hizWorkSource(false)),
-  REFLECTION_TRACE_SHADER: reflectionTraceShader(false),
-  REFLECTION_TRACE_STATISTICS_SHADER: reflectionTraceShader(true),
-  // The transparents' front stage, each of what its pass writes (`blend/frontStage.ts`).
-  FRONT_STAGE_DEPTH: blendFrontShader(0),
-  FRONT_STAGE_REFLECTING: blendFrontShader(1),
-  FRONT_STAGE_LOBED: blendFrontShader(2),
-  FRONT_STAGE_LIT: blendFrontShader(3),
-  // The lit layer in two passes, on a device that holds fewer colour bytes a sample than its five targets take.
-  FRONT_STAGE_LIT_SPLIT: blendFrontSplitShader(),
-  // The translucent surfaces' radiance mark (`blend/radianceMarkStage.ts`).
-  BLEND_RADIANCE_MARK: blendRadianceMarkShader(),
-  // The translucent object shadows' depth stage (`blend/objectShadow/objectShadowStage.ts`).
-  BLEND_OBJECT_SHADOW: blendObjectShadowShader(),
-  OIT_COMBINE: OIT_COMBINE_WGSL,
-  OIT_COMBINE_DUAL: OIT_COMBINE_DUAL_WGSL,
-  SHADE_BINS_SHADER,
-  SHADE_BINS_SUBGROUP_SHADER: SHADE_BINS_SUBGROUP_SHADERS[64],
-  SHADE_BINS_SUBGROUP_32_SHADER: SHADE_BINS_SUBGROUP_SHADERS[32],
-  // The visible clusters' decode and its plan, the bins of one coplanar layer and of three, the
-  // measure of the clusters' edges.
-  DECODE_SHADER: decodeSource(),
-  DECODE_PLAN_SHADER: decodePlanSource(),
-  BINS_SHADER: binsSource(1),
-  BINS_LAYERS_SHADER: binsSource(3),
-  CLUSTER_MEASURE_SHADER: measureSource(),
-  RASTER: rasterSource(),
-  RASTER_WIDE: rasterSource(undefined, undefined, true),
-  RASTER_SUBGROUPS: rasterSource(undefined, undefined, false, true),
-  RASTER_MASKED: rasterSource(maskGraphSets().camera),
-  RASTER_MASKED_WIDE: rasterSource(maskGraphSets().camera, undefined, true),
-  RASTER_EXPORT: exportSource(false),
-  RASTER_EXPORT_WIDE: exportSource(true),
-  RASTER_DEPTH_EXPORT: depthExportShader(true),
-  RASTER_DEPTH_EXPORT_NARROW: depthExportShader(false),
-  // The hardware depth's seed of the plane of keys, without the 64-bit word (`depthSeed.ts`).
-  RASTER_DEPTH_SEED: depthSeedSource(),
-  TESSELLATION_SEED: seedSource(),
-  TESSELLATION_PLAN: planSource(),
-  TESSELLATION_SPLIT: splitSource(),
-  TESSELLATION_SPLIT_CLIP: splitSource(true),
-  TESSELLATION_DICE: diceSource(),
-  TESSELLATION_DICE_WIDE: diceSource(undefined, undefined, true),
-  TESSELLATION_DICE_MASKED: diceSource(maskGraphSets().dice),
-  ...COMPOSE_SHADERS,
-  ...SURFACE_ATLAS_SHADERS,
-  ...SCENE_TRACE_SHADERS,
-  ...LIGHT_FORMAT_SHADERS,
-  ...BOUNCE_SHADERS,
-  OCCLUSION_BOX_WGSL,
-  OCCLUSION_VERDICT_WGSL,
-  SMALL_DEPTH_WGSL,
-  PAGE_STATS_WGSL,
-  // The contact shadows' march from a light's pixel, its mode a pipeline constant (`modules/shadows/contactShadow/bendPass.ts`).
-  BEND_WGSL,
-  ...POST_SHADERS,
-  ...BLUR_SHADERS,
-  ...FOG_SHADERS,
-  ...NO_FOG_SPHERE_SHADERS,
-  ...wpoShaders(),
-  OUTLINE_WGSL,
-  FRAME_DIFFERENCE_WGSL,
-  GUIDE_WGSL,
-  ...LIT_PASS_SHADERS,
-  ...compositions('COMPOSE', CONTRACT_COMPOSITIONS.plain),
-  ...compositions('UNLIT_COMPOSE', UNLIT_COMPOSITIONS.plain),
-  ...compositions('COMPOSE_FINISH', CONTRACT_COMPOSITIONS.finish),
+  ...ENGINE_SHADERS_CORE,
   LIGHT_TILES_SHADER: lightTilesShader(),
   ...TAA_SHADERS,
   // The tiles that hold several closures a pixel (`visibility/closureTiles`).
@@ -232,6 +107,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   SHADE_GRAPH: shadeShader({ graph: surfaceGraphProgram() }),
   SHADE_GRAPH_DISPLACED: shadeShader({ graph: surfaceGraphProgram(), displaced: true }),
   SHADE_GRAPH_UNLIT: shadeShader({ graph: surfaceGraphProgram(false) }),
+  SHADE_GROUND_COVER: shadeShader({ graph: groundCoverProgram() }),
   BLEND_SHADER,
   WATER_COPY: waterCopyShader(),
   WATER_MASK: waterMaskShader(),
@@ -257,6 +133,16 @@ export const ENGINE_SHADERS: Record<string, string> = {
   ...DECAL_SHADERS,
   // The tyre marks' one program (`../../modules/marks/markWgsl.ts`).
   MARKS_WGSL: markWgsl(),
+  // The grass blades' seeding and its arguments (`../../modules/terrain/grass/blades/seedWgsl.ts`),
+  // their raster (`bladeWgsl.ts`), their push field's pass (`pushWgsl.ts`), the fine grass it lays
+  // (`layWgsl.ts`) and their shadows' two programs (`shadowWgsl.ts`).
+  BLADE_SEED_WGSL,
+  BLADE_ARGS_WGSL,
+  BLADE_DRAW_WGSL,
+  PUSH_UPDATE_WGSL: pushUpdateWgsl(),
+  GRASS_LAY_WGSL: grassLayWgsl(),
+  BLADE_SHADOW_PAGES_WGSL,
+  BLADE_SHADOW_CELLS_WGSL,
   ...PREVIEW_SHADERS,
   BLEND_EXPAND_SHADER,
   BLEND_ORDER_SHADER,
@@ -280,5 +166,4 @@ export const ENGINE_SHADERS: Record<string, string> = {
   VIS_XRAY_CLIP: visXrayShader('distance'),
   VIS_XRAY_CLIP_PIXEL: visXrayShader('pixel'),
   VIS_VOXEL_CLIP: visVoxelShader('distance'),
-  DAG_SELECTION_CLIP: dagSelectionShader(true),
 }

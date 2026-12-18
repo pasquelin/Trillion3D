@@ -6,14 +6,13 @@ import type { SubsurfaceImage } from './params.ts'
 import type { ShapePipelines as Pipelines } from './pipelines.ts'
 import type { SubsurfaceView } from './view.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
+import type { ComputeStage } from '../../gpu/core/computeStages.ts'
 
 const PASS: GPUComputePassDescriptor = { label: SUBSURFACE_PASS }
 /** The tile draws' descriptor, held: the target they draw into is rewritten in place. */
-const drawTarget = frameRecord({ loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment)
-const DRAW: GPURenderPassDescriptor = { label: SUBSURFACE_PASS, colorAttachments: [drawTarget] }
+const { target: drawTarget, descriptor: DRAW } = frameRecord(loadedColourTarget(SUBSURFACE_PASS))
 
-/** A kernel's stage, its pipeline once compiled. */
-type Stage = { get(): GPUComputePipeline | undefined }
 type Groups = ReturnType<typeof subsurfaceGroups>
 
 interface Kernels {
@@ -37,7 +36,7 @@ function bind(pipeline: GPUComputePipeline, textures: GPUBindGroup) {
 }
 
 /** A kernel dispatched over `x` by `y` groups; skipped while not compiled, the frame held for it (`pipelinesCompiling`). */
-function dispatch(stage: Stage, textures: GPUBindGroup, x: number, y: number) {
+function dispatch(stage: ComputeStage, textures: GPUBindGroup, x: number, y: number) {
   const pipeline = stage.get()
   if (!pipeline) return
   bind(pipeline, textures)
@@ -45,7 +44,7 @@ function dispatch(stage: Stage, textures: GPUBindGroup, x: number, y: number) {
 }
 
 /** A kernel dispatched from the arguments' buffer at its `slot`; skipped while not compiled. */
-function dispatchIndirect(stage: Stage, textures: GPUBindGroup, slot: number) {
+function dispatchIndirect(stage: ComputeStage, textures: GPUBindGroup, slot: number) {
   const pipeline = stage.get()
   if (!pipeline) return
   bind(pipeline, textures)
@@ -57,7 +56,7 @@ function dispatchIndirect(stage: Stage, textures: GPUBindGroup, slot: number) {
  * dispatch that reads its arguments from it may not see bound in its own scope, so the dispatches after it run in a pass of their
  * own, where it is bound no more. Skipped while not compiled.
  */
-function build(stage: Stage) {
+function build(stage: ComputeStage) {
   const pipeline = stage.get()
   if (!pipeline) return
   bind(pipeline, kernels.groups!.none)

@@ -9,12 +9,11 @@ import {
   glassStackBoard,
   glassStackHash,
   glassStackPlinth,
-  glassStackPut,
   glassStackTransmissive,
   type GlassStackKit,
   type GlassStackPart,
 } from './glassStackGallery.ts'
-import { shownNodes } from './room.ts'
+import { placed, shownNodes } from './room.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 
 /** The tints of the stack and of the crossing spheres: a clear pane, then the hues. */
@@ -39,7 +38,7 @@ export function glassStackStack(kit: GlassStackKit, x: number): GlassStackPart {
   const blends = TINTS.map((tint, k) => glassStackBlended(material, tint, k === 0 ? 0.18 : 0.32))
   const clear = glassStackTransmissive(material, { tint: '#e8f4ff', side: 'double' })
   const shape = geometry.box(1.4, 1.6, 0.012)
-  const panes = shownNodes(kit.world, (k) => {
+  const panes = shownNodes(kit.world.scene, (k) => {
     const pane = object.mesh(shape, k % 4 === 3 ? clear : blends[k % TINTS.length]!)
     pane.name = 'glassStack.pane'
     return pane
@@ -71,13 +70,13 @@ export function glassStackCrossing(kit: GlassStackKit, x: number): GlassStackPar
     [HALF_PI, 0, 0],
   ] as const
   for (const [k, turn] of turns.entries())
-    glassStackPut(
+    placed(
       scene,
       object.mesh(plane, glassStackBlended(material, hues[k]!, 0.45)),
       [x - 1, 1.3, 0.2],
       [...turn],
     )
-  glassStackPut(
+  placed(
     scene,
     object.mesh(geometry.box(1.8, 1.4, 0.01), glassStackBlended(material, '#bfe9ff', 0.3)),
     [x + 1.05, 1.1, 0],
@@ -90,7 +89,7 @@ export function glassStackCrossing(kit: GlassStackKit, x: number): GlassStackPar
   })
   // Each sphere's swing, four numbers made with it: where it hangs (x, y), its pace and its phase.
   const swings: number[] = []
-  const spheres = shownNodes(kit.world, (k) => {
+  const spheres = shownNodes(kit.world.scene, (k) => {
     const sphere = object.mesh(ball, skins[k % skins.length]!)
     sphere.name = 'glassStack.sphere'
     swings.push(
@@ -126,7 +125,7 @@ export function glassStackFrosted(kit: GlassStackKit, x: number): GlassStackPart
   const pane = geometry.box(0.6, 1.2, 0.01)
   for (const [k, roughness] of FROST.entries()) {
     const glass = glassStackTransmissive(material, { roughness })
-    glassStackPut(kit.world.scene, object.mesh(pane, glass), [x + (k - 2.5) * 0.66, 0.75, 0.45])
+    placed(kit.world.scene, object.mesh(pane, glass), [x + (k - 2.5) * 0.66, 0.75, 0.45])
   }
   glassStackBoard(kit, [x, 0.8, -0.25], [4.2, 1.9], [0.06, 0.02], [-0.7, 0, 0])
   return {}
@@ -155,7 +154,7 @@ export function glassStackThick(kit: GlassStackKit, x: number): GlassStackPart {
   for (const [k, [shape, glass]] of shapes.entries()) {
     const at = x + (k - 1.5) * 1.05
     glassStackPlinth(kit, at, 0.3)
-    glassStackPut(scene, object.mesh(shape, glass), [at, 0.8, 0.3])
+    placed(scene, object.mesh(shape, glass), [at, 0.8, 0.3])
   }
   glassStackBoard(kit, [x, 0.95, -0.9], [1.1, 4.2], [0.08, 0.035], [0, 0, HALF_PI])
   const rail = geometry.box(4.2, 0.08, 0.02)
@@ -163,7 +162,7 @@ export function glassStackThick(kit: GlassStackKit, x: number): GlassStackPart {
     [1.42, '#e8261e'],
     [0.48, '#1d4fd8'],
   ] as const)
-    glassStackPut(scene, object.mesh(rail, material.meshStandard({ color, roughness: 0.6 })), [
+    placed(scene, object.mesh(rail, material.meshStandard({ color, roughness: 0.6 })), [
       x,
       y,
       -0.86,

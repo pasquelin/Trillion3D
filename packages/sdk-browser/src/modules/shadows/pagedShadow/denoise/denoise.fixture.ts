@@ -1,10 +1,11 @@
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { pagedShadowDenoiseWgsl } from './denoiseWgsl.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 
 // A view for the denoise's tests: a 12 × 12 target seen by a perspective camera, reverse-Z, near plane 0.1.
 export const SHADOW_MAP_DEFAULTS_FOR_TEST = {
   view: {
-    view: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    view: Array.from(IDENTITY_MATRIX4),
     projection: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0],
     width: 12,
     height: 12,

@@ -18,21 +18,8 @@ import {
   placeMachine,
   placeVehicle,
   RELEASED,
-  type Machine,
+  TRUCK,
 } from './vehicles.fixture.ts'
-
-/** A 4×2 truck of 18 t on 0.52 m tyres, 0.32 m singles in front and 0.62 m twins at the rear,
- *  its wheelbase 4.8 m (`vehicleAxles.test.ts`). */
-const TRUCK: Machine = {
-  size: [2.5, 1.2, 7],
-  mass: 18000,
-  wheels: (
-    [
-      [-2.4, 0.32],
-      [2.4, 0.62],
-    ] as const
-  ).flatMap(([z, width]) => [-1, 1].map((x) => [x, -0.9, z, 0.52, width] as const)),
-}
 
 /** Where `point`, in the world, lies in `body`'s frame after the last step. */
 const inBody = (rig: Rig, body: Mesh, point: Vector3) =>

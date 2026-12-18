@@ -9,6 +9,7 @@ import type { CanvasOnly } from '../backend/state/gpu.ts'
 import type { WebgpuView } from '../backend/state/view.ts'
 import { settledRt } from './hold.fixture.ts'
 import { presentHeld } from './present.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** A settled session whose canvas shows an image composed onto it alone, its view's grade `grade`:
  *  what its lighting is asked as the image is put on the canvas again, in order. */
@@ -19,7 +20,7 @@ function heldImage(grade: WebgpuView['toneDrawn']) {
   const display = device.createTexture({
     size: [4, 4],
     format: 'rgba8unorm',
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    usage: attachmentUsage(),
   })
   Object.assign(rt.gpu, {
     device,

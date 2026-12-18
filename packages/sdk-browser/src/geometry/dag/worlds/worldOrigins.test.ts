@@ -8,11 +8,11 @@ import { rootWorlds } from '../pack/packWorlds.ts'
 import { rootWorldsToRenderOrigin } from '../pack/pack.fixture.ts'
 import { WORLD_TABLE } from './worldTable.ts'
 import { recordWordAt } from '../../../gpu/core/recordTexture.fixture.ts'
+import { translation } from '../../../../../math/src/matrix/matrix4.fixture.ts'
 
-const world = (x: number) => Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1])
 const roots = () =>
   [1e9 + 0.013, -1e9 + 0.002, 1e6 + 0.007].map((x) => ({
-    world: { elements: world(x) },
+    world: { elements: translation(x) },
     pages: [],
   }))
 /** Field `field` of record `w` of the worlds' table, as the queue wrote it. */
@@ -86,18 +86,13 @@ test('a millimetre physical move updates only its origin texels, its exact doubl
 
 /** The first axis of placement `w`'s translation in the record table `table`, as the queue and the
  *  copies left it. */
-const translationX = (table: { texture: GPUTexture }, w: number) => {
-  const texture = table.texture as unknown as FakeTexture,
-    at = recordWordAt(WORLD_TABLE, texture, 'Matrix', w)
-  return new Float32Array(texture.words!.slice(at, at + 16).buffer)[12]
-}
+const translationX = (table: { texture: GPUTexture }, w: number) =>
+  new Float32Array(field({ worlds: table }, 'Matrix', w).buffer)[12]
 
 /** Camera frames of `count` placements, the translation of placement `w` at `first + w`. */
 function framesOf(fake: ReturnType<typeof fakeDevice>, count: number, first: number) {
   const sources = Array.from({ length: count }, (_, w) => ({
-    world: {
-      elements: Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, first + w, 0, 0, 1]),
-    },
+    world: { elements: translation(first + w) },
   }))
   const worlds = new Float32Array(count * 16)
   sources.forEach((source, w) => worlds.set(source.world.elements, w * 16))
@@ -160,6 +155,8 @@ test('the placements a grown cut adds take the poses its first drawn frame posed
   older.previous.keep()
   older.previous.drawn()
   const grown = framesOf(fake, 4, 100)
+  // Its worlds of the placements the older one holds are taken first (`adoptCut`, `takeWorldsOf`).
+  grown.previous.adoptWorlds(older.previous)
   grown.previous.adopt(older.previous)
   grown.previous.keep()
   assert.deepEqual(grown.kept(), [0, 1, 102, 103], 'as packed, till a frame poses them')

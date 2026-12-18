@@ -14,7 +14,7 @@ import type { ClusterRoot, PageRec } from '../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { forgetRowRoots } from './update.ts'
 import { adoptRootedReaders } from './compose/gpuCompose.ts'
-import { updateWebgpuPlacements, writeRootWords } from './webgpuPlacements.ts'
+import { updateWebgpuPlacements } from './webgpuPlacements.ts'
 import { adoptCut, layOutWorlds } from '../frame/prepare/cut.ts'
 import { coverHeldRoots, isWorldRoot } from '../frame/prepare/worldRoot.ts'
 import { takeGrownCopies, type GrowthInFlight } from './growth/webgpuGrowth.ts'
@@ -23,7 +23,7 @@ import { compactSession } from './ranks/compactSession.ts'
 import type { Renumbering } from './ranks/rankMap.ts'
 import { shut } from './growth/growthOf.ts'
 import { growBlend, waitsForFrontDepth, waitsForRefraction } from '../blend/growth.ts'
-import { announceGrowth, replayMoves, type GrownRoots } from './growth/growthAnnounce.ts'
+import { announceGrowth } from './growth/growthAnnounce.ts'
 import { joinDeformation, placeDeformation } from '../modules/deformation/engine.ts'
 import { followPlacementMobility } from '../frame/render/followMobility.ts'
 import { replayRewrites } from '../frame/render/movedGeometry.ts'
@@ -41,6 +41,10 @@ import { rootBoxesLanded } from './roots/rootPasses.ts'
  */
 export function joinLandedRoots(rt: WebgpuPagesRuntime) {
   if (shut(rt)) return
+  // The tables the cut's growth made beside the ones it cuts on go in place first, between two
+  // images, before roots join their room and anything is encoded against them: no image waits for
+  // them, and a hand-over finds the room they hold (`commitGrownTables`).
+  rt.run.gpuSelection?.commitGrownTables()
   adoptGrownCut(rt)
   if (startGrownCut(rt)) adoptGrownCut(rt)
 }
@@ -90,7 +94,7 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
   joinAdded(rt, added, first, firstRank, ready.cut.worldCapacity)
   // Taken in place, the running cut already holds them; else the cut made over them replaces it,
   // the poses it keeps of the running one each at its new rank.
-  if (!ready.inPlace) swapCut(rt, ready.cut, added, firstRank, ready.map?.roots)
+  if (!ready.inPlace) swapCut(rt, ready.cut, ready.map?.roots)
   // A world DAG among them is the session's (`append/webgpuAppendWorld.ts`): the roots its held cells add
   // follow the cells, as at the open.
   if (added.some(isWorldRoot)) coverHeldRoots(rt, rt.services.residencySets, rt.services.residency)
@@ -169,20 +173,11 @@ function joinBlend(
   }
 }
 
-/** `cut` replaces the running cut (`adoptCut`): it holds every root's words as its rows say them
- *  now (`writeRootWords`) — packed from the roots as they stood when it was asked, a row parked,
- *  marked, given distances or a group above its root meanwhile reached the running cut alone — and
- *  the pool's residency; the views drawn aside cut on it anew. The roots `added` behind rank `first`
- *  are those it packed beyond the running cut's; `ranks`, those the compaction its adoption made
- *  gave the running cut's (`compactSession`), the poses it keeps of them following. */
-function swapCut(
-  rt: WebgpuPagesRuntime,
-  cut: GpuSelection,
-  added: GrownRoots,
-  first: number,
-  ranks?: Renumbering,
-) {
-  const { run, layout } = rt
+/** `cut` replaces the running cut, its words, worlds, poses and residency made from the rows
+ *  (`adoptCut`); `ranks`, those the compaction its adoption made gave the running cut's
+ *  (`compactSession`), what it takes of that cut following. The views drawn aside cut on it anew. */
+function swapCut(rt: WebgpuPagesRuntime, cut: GpuSelection, ranks?: Renumbering) {
+  const { run } = rt
   adoptCut(rt, cut, ranks)
   // Every view's cut aside was on the old tables: each makes its own anew at its next image.
   for (const view of [rt.views.main, ...rt.views.persistent]) {
@@ -190,9 +185,4 @@ function swapCut(
     held.asideCut?.dispose()
     held.asideCut = undefined
   }
-  layout.selectionRoots.forEach((root, rank) => writeRootWords(rt, cut, rank, root))
-  // The poses named since the cut was packed — it holds them as they were then —: replayed.
-  replayMoves(rt, cut, added, first)
-  // The pool's state, the pages given up for good with it (`flaggedPages`).
-  cut.updateResidency(layout.clusters.residency, layout.clusters.flaggedPages())
 }

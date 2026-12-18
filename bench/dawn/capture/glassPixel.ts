@@ -18,8 +18,7 @@
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { ReflectionFrame } from '../../../packages/sdk-browser/src/lighting/reflections/viewWrite.ts'
-import { imageNumber } from './imageNumbers.ts'
-import { segmentsOf } from './instrumentSegments.ts'
+import { instrumentImages, seenRuntime } from './instrumentSegments.ts'
 import { imagePixel } from './vanProbesReport.ts'
 import { watched } from './vanPose.ts'
 import type { InstrumentRig } from './vanLock.ts'
@@ -123,33 +122,21 @@ function readImage(run: GlassRun, head: string, now: CpuSide, last: CpuSide | nu
 /** The glass pixel read at each image of the segments `ask` names (`armInstrument` before the page opened): `segment` says the
  *  segment that plays, `null` between two; `done` waits for the reads still landing and stops. */
 export async function watchGlassPixel(ask: InstrumentAsk, root: string, rig: InstrumentRig) {
-  const rt = watched.runtime
-  if (!rt) throw new Error('BENCH_INSTRUMENT: no runtime of the engine was seen; armed too late?')
+  const rt = seenRuntime(watched.runtime)
   const engine = await loadGlassEngine(root)
   const io = { gpu: rig.gpu, device: rig.device }
   const apart = engine.reproject.LAYER_APART
   const run: GlassRun = { rt, engine, io, rig, ask, apart, pending: [] }
-  const segments = segmentsOf(ask.at)
-  const { playing } = segments
   let before: CpuSide | null = null
-  const stop = rig.world.onFrame(({ metrics }) => {
+  return instrumentImages(rig, 'glass-pixel', ask.at, run.pending, (head, frame, playing) => {
     const now = cpuSide(rt)
     const last = before
     before = now
-    const frame = imageNumber(metrics)
-    const at = playing.label === null ? '-' : ++playing.index
-    const head = `[bench] glass-pixel ${playing.label} image ${at} (frame ${frame ?? 'held'})`
-    // An error of the instrument is said, never thrown into the engine's frame.
-    try {
-      // The entry is made off the frame from the first image, before the segments it reads at.
-      prepareGlass(engine, rig.device, rt)
-      if (playing.label === null) return
-      // A held image drew nothing new: its reflections are the last image's.
-      if (frame === null) return void console.error(`${head}: held, nothing read`)
-      readImage(run, head, now, last)
-    } catch (error) {
-      console.error(`${head}: the instrument failed: ${(error as Error).stack ?? error}`)
-    }
+    // The entry is made off the frame from the first image, before the segments it reads at.
+    prepareGlass(engine, rig.device, rt)
+    if (playing.label === null) return
+    // A held image drew nothing new: its reflections are the last image's.
+    if (frame === null) return void console.error(`${head}: held, nothing read`)
+    readImage(run, head, now, last)
   })
-  return segments.handle(stop, run.pending)
 }

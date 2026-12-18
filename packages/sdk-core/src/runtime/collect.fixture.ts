@@ -2,8 +2,8 @@
 // helper each, whatever the package; the collector itself (`gcOf`) read in the maths, whose tests
 // import nothing outside the package, and handed on from here.
 import { PerformanceObserver } from 'node:perf_hooks'
-import { getHeapStatistics } from 'node:v8'
-import { gcOf } from '../../../math/src/collector.fixture.ts'
+import { minOf } from '../../../math/src/sequence/lists.ts'
+import { allocatedBy, gcOf, settled } from '../../../math/src/collector.fixture.ts'
 
 export { gcOf }
 
@@ -26,20 +26,53 @@ export async function collectUntil(gone: () => boolean, turns = 20, ms = 0) {
   return false
 }
 
-/** The least the heap grew over `rounds` rounds of `measured` calls of `run`, each after `warm`
- *  calls and a collection: what a path run each frame allocates, the noise of a collection that
- *  falls inside a round taken out by the least. */
+/** Rounds a measure goes on to at most, unless asked more. */
+const MOST_ROUNDS = 20
+
+/** The least bytes a round of `measured` calls of `run` allocates (`allocatedBy`), each round after
+ *  `warm` calls and a collection: what a path run each frame allocates, every byte of a round
+ *  counted, a collection in it or not. A round counts once the optimiser settled: the rounds go
+ *  on past the first `rounds` until the last two read alike (`settled`), `MOST_ROUNDS` at most —
+ *  or `rounds`, when more are asked —; a round it was still compiling in only adds, and the
+ *  least is read. */
 export function leastHeapGrowth(run: () => void, measured = 10_000, warm = 20_000, rounds = 5) {
   collector ??= gcOf()
-  let least = Infinity
-  for (let round = 0; round < rounds; round++) {
+  const most = Math.max(rounds, MOST_ROUNDS),
+    bytes: number[] = []
+  while (bytes.length < most && !settled(bytes, { first: rounds, last: 2 })) {
     for (let at = 0; at < warm; at++) run()
     collector()
-    const before = getHeapStatistics().used_heap_size
-    for (let at = 0; at < measured; at++) run()
-    least = Math.min(least, getHeapStatistics().used_heap_size - before)
+    bytes.push(allocatedBy(run, measured))
   }
-  return least
+  return minOf(bytes)
+}
+
+/** How `leastBytesPerCall` reads a call: `warm` calls first, then windows of `calls` calls, each
+ *  after a collection, `windows` at most — fewer once one reads under `below` —, the bytes a call
+ *  of each read by `pick` (the least by default). */
+export interface PerCallWindows {
+  warm: number
+  calls: number
+  windows: number
+  below?: number
+  pick?: (bytes: number[]) => number
+}
+
+/** The bytes `run` makes a call, warmed once, read over windows each counting every byte made, a
+ *  collection in it or not (`allocatedBy`): what the VM compiles in a window only adds to it, so
+ *  the least is read. Its reading, and the windows it ran. */
+export function leastBytesPerCall(
+  run: () => unknown,
+  { warm, calls, windows, below = -Infinity, pick = minOf }: PerCallWindows,
+) {
+  collector ??= gcOf()
+  for (let i = 0; i < warm; i++) run()
+  const bytes: number[] = []
+  while (bytes.length < windows && !(minOf(bytes) < below)) {
+    collector()
+    bytes.push(allocatedBy(run, calls) / calls)
+  }
+  return { bytes: pick(bytes), windows: bytes.length }
 }
 
 /** The bytes the heap grew by over `frames` runs of `frame`, and the collections that started while

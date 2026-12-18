@@ -7,6 +7,8 @@ import {
   WATER_SPECULAR_FORMAT,
   WATER_SUN_FORMAT,
 } from './waterLayout.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
+import { bindableBuffer } from '../../gpu/core/storageBuffer.ts'
 
 /** The textures of the water pass at the size of the render targets: the copy of the scene at `1 / factor`,
  *  the water's depth at the size `depth`, the mask, the water's surface, and the separated sun when `separate`. */
@@ -18,7 +20,7 @@ export function waterTextures(
   depth: { width: number; height: number },
   separate: boolean,
 ) {
-  const render = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
+  const render = attachmentUsage()
   const copy = { width: ceilDiv(width, factor), height: ceilDiv(height, factor) },
     full = { width, height }
   const texture = (label: string, format: GPUTextureFormat, usage: number, size = full) =>
@@ -54,7 +56,7 @@ export const waterViews = (textures: ReturnType<typeof waterTextures>) => ({
  *  the indirect dispatch a workgroup a listed tile (`csWaterDispatch`) and the count of the list as a uniform. */
 export function waterTileBuffers(device: GPUDevice, tilesAcross: number, tilesDown: number) {
   const buffer = (label: string, bytes: number, usage: number) =>
-    device.createBuffer({ label: `Trillion3D water ${label}`, size: Math.max(bytes, 16), usage })
+    bindableBuffer(device, `Trillion3D water ${label}`, bytes, usage)
   const tiles = tilesAcross * tilesDown
   const tileMask = buffer(
     'tile mask',

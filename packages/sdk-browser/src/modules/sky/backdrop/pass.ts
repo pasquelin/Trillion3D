@@ -1,5 +1,5 @@
 import { DEPTH_COMPARE_OR_EQUAL } from '../../../camera/depthConvention.ts'
-import { DEPTH_FORMAT, FEEDBACK_FORMAT, HDR_FORMAT } from '../../../scene/targetFormats.ts'
+import { FEEDBACK_FORMAT, HDR_FORMAT, sceneDepthState } from '../../../scene/targetFormats.ts'
 import {
   computeSamplerEntry,
   computeTextureEntry,
@@ -14,6 +14,8 @@ import { BACKDROP_CODE, BACKDROP_ENTRY, BACKDROP_LAYOUT } from './backdropWgsl.t
 import { backdropSampler } from './sampler.ts'
 import { uniformSlots, type UniformSlots } from '../../../session/memory/pools.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
+import { loadedAttachment } from '../../../gpu/core/passTargets.ts'
 
 const FRAGMENT = 2
 
@@ -40,11 +42,7 @@ const backdropPipeline = oncePerDeviceKey((device: GPUDevice, feedback: boolean)
   if (feedback) colour.push({ format: FEEDBACK_FORMAT, writeMask: 0 })
   return preparedPipeline(device, {
     ...fullscreenDescriptor(device, module, layout, BACKDROP_ENTRY, colour, 'Trillion3D backdrop'),
-    depthStencil: {
-      format: DEPTH_FORMAT,
-      depthWriteEnabled: false,
-      depthCompare: DEPTH_COMPARE_OR_EQUAL,
-    },
+    depthStencil: sceneDepthState(false, DEPTH_COMPARE_OR_EQUAL),
   })
 })
 
@@ -114,11 +112,7 @@ function nextSlot(device: GPUDevice, holds: BackdropHolds, frame: number) {
   if (!holds.buffer || !holds.slots || slot >= holds.slots.count) {
     if (holds.buffer) retire(device, holds.buffer)
     holds.slots = uniformSlots(device.limits, Math.max(4, slot * 2), BACKDROP_LAYOUT.words)
-    holds.buffer = device.createBuffer({
-      label: 'Trillion3D backdrop',
-      size: holds.slots.bytes,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
+    holds.buffer = uniformBuffer(device, 'Trillion3D backdrop', holds.slots.bytes)
   }
   return holds.slots.offset(slot)
 }
@@ -191,9 +185,7 @@ const descriptor = frameRecord<
   }
 >({
   label: 'Trillion3D backdrop',
-  colorAttachments: [
-    { view: undefined as unknown as GPUTextureView, loadOp: 'load', storeOp: 'store' },
-  ],
+  colorAttachments: [loadedAttachment()],
   depthStencilAttachment: { view: undefined as unknown as GPUTextureView, depthReadOnly: true },
 })
 

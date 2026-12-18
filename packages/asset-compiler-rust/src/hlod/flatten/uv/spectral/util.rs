@@ -2,6 +2,9 @@
 //! what counts as zero, the guarded square roots, triangle areas in the plane, a point's distance
 //! to a segment, a face's canonical frame, and the list helpers the partition leans on. The
 //! segment crossing test lives in `segment`, the signal tensor's algebra in `tensor`.
+/// The z of the cross product of two plane vectors.
+pub(crate) use trillion3d_math::vector::vec2::cross as cross_z;
+use trillion3d_math::vector::vec2::double_area;
 use trillion3d_math::vector::vec3::cross;
 use trillion3d_math::vector::vecn::{distance2, dot, sub};
 
@@ -46,7 +49,7 @@ pub(crate) fn root64(a: f64) -> f64 {
 
 /// A triangle's signed area in the plane, positive counter-clockwise.
 pub(crate) fn signed_area_2d(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> f32 {
-    ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2.0
+    double_area(a, b, c) / 2.0
 }
 
 /// A triangle's area in the plane, unsigned.
@@ -77,11 +80,6 @@ pub(crate) fn segment_distance2(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
     let t = (dot(along, normal) / length2).clamp(0.0, 1.0);
     let foot = sub([a[0] + normal[0] * t, a[1] + normal[1] * t], p);
     dot(foot, foot)
-}
-
-/// The z of the cross product of two plane vectors.
-pub(crate) fn cross_z(a: [f32; 2], b: [f32; 2]) -> f32 {
-    a[0] * b[1] - a[1] * b[0]
 }
 
 /// `p` turned about `center` by the angle of sine `sin` and cosine `cos`.

@@ -5,6 +5,7 @@
  * is read as it is, one texel at its level 0 (`reflectionImage`); no filtered level is built.
  */
 import { NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'
+import { followsLast } from '../../frame/loop/imageNumber.ts'
 import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { HDR_FORMAT, hdrTargetDescriptor } from '../../scene/targetFormats.ts'
@@ -26,7 +27,7 @@ export type HeldImage = {
 /** Whether the vectors image \`image\` drew — its surfaces' motion since the image before — reach
  *  back to the image \`held\` keeps: it is the image just before (a held image that was given no number is none: the first image drawn is number 0). */
 export const vectorsReach = (held: HeldImage, image: number) =>
-  held.valid && held.image !== NEVER_SEEN && held.image === image - 1
+  held.valid && held.image !== NEVER_SEEN && followsLast(held.image, image)
 
 /** Whether a ray of an image (`frame`: whether its depth pyramid holds its whole depth, whether its view was cut since the image `held`
  *  keeps, `ReflectionFrame`) may take its light from the lit image `held` where it meets the screen: across a cut the image held is

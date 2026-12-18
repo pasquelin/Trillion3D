@@ -5,7 +5,6 @@ import {
 } from '../../../../sdk-core/src/contracts/markedDepthOptions.ts'
 import { resolveCameraWorld, type ViewCamera } from '../../camera/world.ts'
 import { aheadTaaImage } from '../../post/taa/frame.ts'
-import { countMainImage } from '../backend/state/renderScale.ts'
 import { createViewScale } from '../view/viewScale.ts'
 import { createViewGpuTiming } from '../prepare/timing.ts'
 import { createLentJitter, NO_OVERRIDES, type LentJitter } from '../backend/state/viewOverrides.ts'
@@ -138,7 +137,6 @@ function createHeld(rt: WebgpuPagesRuntime, device: GPUDevice, main: ViewCamera)
 function followMainImage(rt: WebgpuPagesRuntime, held: Held, viewport: readonly number[]) {
   const { offset, grid } = held.jitter
   const { ahead, seen } = held
-  countMainImage(rt, true)
   const follows =
     aheadTaaImage(rt, ahead, offset) && readMarkedDepthSetting(rt, 'markedDepthTemporalAAJitter')
   if (!(ahead[0]! > 0)) {

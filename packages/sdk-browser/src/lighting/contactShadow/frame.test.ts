@@ -3,9 +3,7 @@
 // switch says; the view's settings are folded into the lights; the camera hands over its forward axis.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { surfaceOf } from '../../geometry/pages/surface.ts'
-import { createResidentSurfaces } from '../../geometry/cluster/surfaces.ts'
+import { clustersOfOne } from '../../geometry/cluster/oneSurface.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
@@ -25,11 +23,7 @@ const LAMP: SceneLight = {
 }
 
 /** A resident surface of this shading model, none for a plain one. */
-const clustersOf = (shadingModel?: string) => {
-  const surfaces = createResidentSurfaces()
-  surfaces.set(0, surfaceOf(G.physicalSurface((shadingModel ? { shadingModel } : {}) as never)))
-  return { surfaces }
-}
+const clustersOf = (shadingModel?: string) => clustersOfOne(shadingModel ? { shadingModel } : {})
 
 const runtime = (context: object, store = createSceneLightStore(), model?: string) =>
   ({
@@ -46,11 +40,15 @@ const runtime = (context: object, store = createSceneLightStore(), model?: strin
 const laneOf = (store: ReturnType<typeof createSceneLightStore>, id: string) =>
   store.packed[baseOf(store.slotOf(id)) + LIGHT_FIELD.contactGi]
 
-test('no light casts a ray and no surface wears a model: no contact shadow code', () => {
-  const store = createSceneLightStore()
-  store.add({ ...LAMP })
-  assert.equal(castsContactShadows(runtime({}, store)), false)
-})
+for (const [name, over, casts] of [
+  ['no light casts a ray and no surface wears a model: no contact shadow code', {}, false],
+  ['a light that casts a ray of its own asks for the code', { contactShadowLength: 0.02 }, true],
+] as const)
+  test(name, () => {
+    const store = createSceneLightStore()
+    store.add({ ...LAMP, ...over })
+    assert.equal(castsContactShadows(runtime({}, store)), casts)
+  })
 
 test('a frame with no surfaces yet has no pixel model: the lights alone decide', () => {
   const store = createSceneLightStore()
@@ -58,12 +56,6 @@ test('a frame with no surfaces yet has no pixel model: the lights alone decide',
   assert.equal(castsContactShadows(bare), false)
   store.add({ ...LAMP, contactShadowLength: 0.02 })
   assert.equal(castsContactShadows(bare), true)
-})
-
-test('a light that casts a ray of its own asks for the code', () => {
-  const store = createSceneLightStore()
-  store.add({ ...LAMP, contactShadowLength: 0.02 })
-  assert.equal(castsContactShadows(runtime({}, store)), true)
 })
 
 test('the view’s settings are folded into the lights, and the code follows the folded lengths', () => {

@@ -7,7 +7,7 @@ import { builtins } from './shaderRunBuiltins.fixture.ts'
 import { structMakers, structZero } from './shaderRunStructs.fixture.ts'
 import { Translator } from './shaderRunTranslator.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
-import { programTypes } from './shaderRunTypes.fixture.ts'
+import { programTypes } from './shaderRunProgramTypes.fixture.ts'
 import { gatherOver } from './shaderRunGather.fixture.ts'
 import { type WgslSource, wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 

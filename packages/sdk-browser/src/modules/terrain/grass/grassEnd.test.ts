@@ -12,6 +12,8 @@ import type { ModelInstances } from '../../../session/world/models/modelInstance
 import { fieldDensity } from './grassField.ts'
 import { TerrainGrass } from './grassCode.ts'
 import { narrow, settle, shortGrass } from './grassField.fixture.ts'
+import { createMeadowPushers } from './blades/pushersApi.ts'
+import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 
 test('a variety whose model is copied no more is told once and left out, its copies let go; the rest grows', () => {
   // Its one cell still to read: copied, until it is found to stream by cells.
@@ -105,7 +107,12 @@ test('copies the page destroyed itself are made anew when their piece grows agai
 
 test('copies the page destroyed itself are not counted among the copies grown', () => {
   const { field, node, step } = narrow()
-  const grass = new TerrainGrass(field, () => {})
+  const grass = new TerrainGrass(
+    field,
+    () => {},
+    () => {},
+    createMeadowPushers(),
+  )
   settle(step)
   assert.equal(grass.instanceCount, 128, 'two components of 64')
   // The nearest copies destroyed by the page; no frame yet, their piece still standing.
@@ -135,7 +142,16 @@ function waiting() {
 test('disposed, its grass lets every copy go once — those standing and those waiting —; again, nothing', () => {
   const { field, node, made } = waiting()
   let stops = 0
-  const grass = new TerrainGrass(field, () => stops++)
+  const pushers = createMeadowPushers()
+  const grass = new TerrainGrass(
+    field,
+    () => stops++,
+    () => {},
+    pushers,
+  )
+  const pusher = new Object3D()
+  grass.addPusher(pusher, { radius: 0.5 })
+  assert.equal(pushers.count, 1)
   // Each copy destroyed once: a second would be refused (`STALE_SCENE_NODE`).
   grass.dispose()
   assert.equal(made.size, 3)
@@ -148,6 +164,9 @@ test('disposed, its grass lets every copy go once — those standing and those w
     [field.standing.length, field.leaving.length, stops, grass.instanceCount],
     [0, 0, 1, 0],
   )
+  assert.equal(pushers.count, 0, 'its page pushers let go')
+  assert.throws(() => grass.addPusher(pusher, { radius: 0.5 }), /INVALID_GRASS|disposed/)
+  assert.equal(grass.removePusher(pusher), false)
   grass.dispose()
   assert.equal(stops, 1, 'a second dispose does nothing')
 })

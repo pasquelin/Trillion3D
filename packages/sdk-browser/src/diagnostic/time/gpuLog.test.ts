@@ -7,6 +7,7 @@ import { createGpuLog, gpuLogAsked } from './gpuLog.ts'
 import type { GpuTimingSample } from './gpu/types.ts'
 import { PAGED_SHADOW_PROJECTION_PASS } from './stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
 
 const device = {
   features: new Set(['subgroups']),
@@ -32,9 +33,7 @@ const sample = (frame: number, extra: object = {}) =>
 function logged(search: string | undefined, frames: number[], extra: object = {}) {
   const lines: string[] = [],
     log = console.log,
-    had = 'location' in globalThis,
-    before = (globalThis as { location?: unknown }).location
-  ;(globalThis as { location?: unknown }).location = search === undefined ? undefined : { search }
+    restore = pageLocation(search === undefined ? undefined : { search })
   console.log = (line: string) => void lines.push(line)
   try {
     // The log is made only where the address asks for it (`prepareGpuTiming`).
@@ -42,8 +41,7 @@ function logged(search: string | undefined, frames: number[], extra: object = {}
     for (const frame of frames) gpuLog?.(rt, sample(frame, extra))
   } finally {
     console.log = log
-    if (had) (globalThis as { location?: unknown }).location = before
-    else delete (globalThis as { location?: unknown }).location
+    restore()
   }
   return lines
 }

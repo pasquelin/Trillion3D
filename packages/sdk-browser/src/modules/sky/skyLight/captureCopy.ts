@@ -5,12 +5,11 @@ import { writeBlock, writeLowerHemisphere } from './captureInputs.ts'
 import { BLOCK_STRIDE } from './layout.ts'
 import type { SkyLightTargets } from './targets.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { wordViews } from '../../../gpu/core/wordViews.ts'
+import { clearedColourTarget } from '../../../gpu/core/passTargets.ts'
 
-/** The words of the copy's block, read as floats and as unsigned integers. */
-export function createCopyWords() {
-  const words = new ArrayBuffer(COPY_LAYOUT.words * 4)
-  return { floats: new Float32Array(words), uints: new Uint32Array(words) }
-}
+/** The words of the copy's block, read as floats and as unsigned integers (`wordViews`). */
+export const createCopyWords = () => wordViews(new ArrayBuffer(COPY_LAYOUT.words * 4))
 
 /** The group of the copy's block over the targets' buffer, bound at a dynamic offset
  *  (`FaceCopy.block`). */
@@ -37,16 +36,9 @@ export interface FaceCopy {
 /** The pass a face is copied in, its target set at each copy, and the groups and the dynamic offset
  *  it binds: one of each a module — a pass reads them as it is begun and set —, so a cube copied
  *  again (a backdrop's picture written, `captureCubemap.ts`) allocates none. */
-const target: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'clear',
-  clearValue: { r: 0, g: 0, b: 0, a: 1 },
-  storeOp: 'store',
-})
-const descriptor: GPURenderPassDescriptor = {
-  label: 'Trillion3D sky light copy',
-  colorAttachments: [target],
-}
+const { target, descriptor } = frameRecord(
+  clearedColourTarget('Trillion3D sky light copy', { r: 0, g: 0, b: 0, a: 1 }),
+)
 const groups: GPUBindGroup[] = frameRecord([])
 const offsets = [0]
 
@@ -62,7 +54,7 @@ export function copyFacePass(
   copy: FaceCopy,
 ) {
   const { at } = COPY_LAYOUT,
-    { floats, uints } = words
+    { f: floats, u: uints } = words
   uints[at.face] = face
   uints[at.face + 1] = light.lowerHemisphereIsSolidColor ? 1 : 0
   uints[at.face + 2] = uints[at.face + 3] = 0

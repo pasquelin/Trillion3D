@@ -6,17 +6,19 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { FOG_SUN_LIGHT_PATTERN_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { shiningSunSlot } from '../../../frame/backend/state/lights.ts'
 import { forgetGroup, heldGroup, type HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import { computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
+import { attachmentTexture } from '../../../gpu/core/attachmentTexture.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { oncePerSharedDevice } from '../../../gpu/core/deviceTenure.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import {
-  fullscreenDescriptor,
-  preparedPipeline,
+  preparedFullscreenCode,
   type PreparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedColourTarget } from '../../../gpu/core/passTargets.ts'
 import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import {
   lightPatternDisabledOf,
@@ -56,6 +58,7 @@ import { sunFogRenderWgsl } from './renderWgsl.ts'
 import { SUN_FOG_VIEW_BINDING } from './viewWgsl.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
 import { clockMoves } from '../../../materials/graph/clocks.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /**
  * THE SUN'S LIGHT PATTERN FOR THE VOLUMETRIC FOG, drawn into a texture of the fog's own where the atlas does not hold it (the setting
@@ -160,11 +163,11 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!state) {
     const made: SunFog = {
       device,
-      viewBuffer: device.createBuffer({
-        label: 'Trillion3D fog sun light pattern view',
-        size: SUN_FOG_VIEW_FLOATS * 4,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
+      viewBuffer: uniformBuffer(
+        device,
+        'Trillion3D fog sun light pattern view',
+        SUN_FOG_VIEW_FLOATS * 4,
+      ),
       held: {
         data: new Uint8Array(0),
         view: new Float32Array(SUN_FOG_VIEW_FLOATS),
@@ -217,12 +220,9 @@ function programOf(device: GPUDevice, p: StandaloneMaskProgram) {
         computeUniformEntry(SUN_FOG_VIEW_BINDING, {}, GPUShaderStage.FRAGMENT),
       ],
     })
-    const module = device.createShaderModule({ label, code: sunFogRenderWgsl(p) })
+    const code = sunFogRenderWgsl(p)
     const targets = [{ format: SUN_FOG_FORMAT }]
-    const pipeline = preparedPipeline(
-      device,
-      fullscreenDescriptor(device, module, layout, 'sunTexel', targets, label),
-    )
+    const pipeline = preparedFullscreenCode(device, label, code, layout, 'sunTexel', targets)
     held.made = program = { layout, pipeline }
   }
   return program
@@ -268,10 +268,10 @@ function cameraOf({ eye, world, projection, perspective }: EngineCamera): SunFog
   return bounds
 }
 
-/** The sun the volume lights, where it wears a light pattern this view draws (`lightPatternsDrawn`: the light patterns module runs) and the atlas gives the volume none of it. */
+/** The sun the volume lights, where it shines (`shiningSunSlot`: none while the lights are off), wears a light pattern this view
+ *  draws (`lightPatternsDrawn`: the light patterns module runs) and the atlas gives the volume none of it. */
 function sunWithoutAtlas(rt: WebgpuPagesRuntime) {
-  const { store } = rt.lights
-  const slot = store.forwardDirectionalSlot
+  const slot = shiningSunSlot(rt.lights)
   if (slot < 0 || !lightPatternsDrawn(rt)) return undefined
   const frame = rt.lights.lightPattern
   const inAtlas =
@@ -296,14 +296,16 @@ function volumeCells(rt: WebgpuPagesRuntime, cell: number, slices: number): Vec3
 function fitTexture(state: SunFog, side: number) {
   if (state.texture && state.side === side) return state.view!
   if (state.texture) retire(state.device, state.texture)
-  state.texture = state.device.createTexture({
-    label: 'Trillion3D fog sun light pattern',
-    size: [side, side],
-    format: SUN_FOG_FORMAT,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  const made = attachmentTexture(
+    state.device,
+    'Trillion3D fog sun light pattern',
+    SUN_FOG_FORMAT,
+    side,
+    side,
+  )
+  state.texture = made.texture
   state.side = side
-  return (state.view = state.texture.createView())
+  return (state.view = made.view)
 }
 
 /** The buffer for a sun's block and its material's of `bytes`, made again when it grows. */
@@ -312,11 +314,11 @@ function fitGiven(state: SunFog, bytes: number) {
   if (state.given) retire(state.device, state.given)
   state.givenBytes = alignUp(bytes, 16)
   state.held.pipeline = undefined
-  return (state.given = state.device.createBuffer({
-    label: 'Trillion3D fog sun light pattern material',
-    size: state.givenBytes,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  }))
+  return (state.given = uniformBuffer(
+    state.device,
+    'Trillion3D fog sun light pattern material',
+    state.givenBytes,
+  ))
 }
 
 /** The bind group of a draw over `layout`, `given` at `bytes` and the maps' `maps`, made again only when one of them moved
@@ -502,16 +504,9 @@ function drawSunFog(
 }
 
 /** The colour attachment of the pass that draws the texture and its descriptor, rewritten in place by each draw. */
-const attachment: GPURenderPassColorAttachment = {
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'clear',
-  storeOp: 'store',
-  clearValue: [1, 1, 1, 1],
-}
-const passDescriptor = frameRecord<GPURenderPassDescriptor>({
-  label: FOG_SUN_LIGHT_PATTERN_PASS,
-  colorAttachments: [attachment],
-})
+const { target: attachment, descriptor: passDescriptor } = frameRecord(
+  clearedColourTarget(FOG_SUN_LIGHT_PATTERN_PASS, [1, 1, 1, 1]),
+)
 
 /** What the volume reads the sun's light pattern by this image (`sunFogResources`), rewritten in place. */
 const resources = frameRecord({} as { view: GPUTextureView; block: GPUBuffer })

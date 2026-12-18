@@ -34,6 +34,12 @@ export const noiseClock = () => ({
   changedAt: -Infinity,
   sampleAt: 0,
   calmAt: -Infinity,
+  /** The light's start the clock last saw (`noiseFrame`), the session's image, and the view's own
+   *  image its noise counts from since: the one the light began on where this view drew it
+   *  (`litBegunHere`), else its first image to see it lit (`beginNoiseImage`). The light's start is
+   *  the session's, the clock's other numbers the view's (`run.viewImages`). */
+  litAt: -Infinity,
+  litFrom: 0,
 })
 
 /** The first revision of `revisions` that moved since `kept`, 0 the scene, 1 the view, 2 the
@@ -55,6 +61,34 @@ function unarmedBy(moved: boolean, held: Float64Array, sample: Float64Array) {
   if (moved) return BECAUSE.confirming
   for (let i = 0; i < held.length; i++) if (held[i] !== sample[i]) return BECAUSE.unstable
   return -1
+}
+
+/** A view's camera moves, counted as frame entry reads them, and whether one came since its last
+ *  image drawn (`cameraMoving`): what names an image drawn for the view (`drawnBecause`,
+ *  `loop/hold.ts`). */
+function cameraMoveCount() {
+  // The moves read, and their count at the last image drawn, -1 before the first.
+  let moves = 0,
+    drawnAt = -1
+  return {
+    /** The frame entry read this view's camera moved: its pose, its projection or the viewport it
+     *  is drawn at (`CAUSE.viewMoved`), or another camera or a cut its host asked (`cameraCut`,
+     *  `enterFrame`). Never a view setting — the depth range or the quality threshold alone
+     *  (`viewQuality`), a camera post-process, … — nor a break the engine asks itself (`cutView`,
+     *  a mirror drawn, targets made, the main view placed at its size, …), which move the view
+     *  revision alone; a place at a new size moves the viewport, read here. */
+    cameraMoved() {
+      moves++
+    },
+    /** An image of this view was drawn (`imageDrawn`), kept or not. */
+    drawn() {
+      drawnAt = moves
+    },
+    /** True when the camera moved since this view's last image drawn, false before the first. */
+    get cameraMoving() {
+      return drawnAt >= 0 && drawnAt !== moves
+    },
+  }
 }
 
 /**
@@ -83,7 +117,7 @@ export function createFrameHold(values: number, seenAt: number) {
   let unarmed: number = BECAUSE.firstImage,
     caused = false
   const same = (revisions: FrameRevisions) => firstMoved(kept, revisions) < 0
-  const hold = joined({
+  const hold = joined(cameraMoveCount(), {
     sample,
     causes,
     /** What the view's noise clock keeps from one image to the next (`frame/render/noiseFrame.ts`). */

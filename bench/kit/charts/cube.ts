@@ -6,8 +6,11 @@
  * the pause stands them, and the engine may hold the image. Nothing else moves, nothing caps the
  * rate: one cube holds the display's top rate, and the time an image takes grows with what the
  * count adds — the cubes drawn, their shadows, their turn written each image —, not before. Every
- * pass of the engine stays on at its defaults (no `keepOut`): the cost read is a page's. Its proof
- * holds the work of each pass to what the image shows (`tests/gpu/cost/cube-budget.gpu.ts`).
+ * pass of the engine stays on at its defaults (no `keepOut`): the cost read is a page's. The guides'
+ * ground grid (#1612, `world.guides.grid`, its look at its defaults) lies over the floor, shown at
+ * first; `groundGrid` hides it, so that the image with it and the image without it are read on
+ * the same world. Its proof holds the work of each pass to what the image shows
+ * (`tests/gpu/cost/cube-budget.gpu.ts`); the grid's own cost is read with `groundGrid`.
  */
 import { turned, type Chart } from './chart.ts'
 import { stand } from './ghost.ts'
@@ -24,18 +27,19 @@ export const cube: Chart = {
   id: 'cube',
   title: 'Cost: cubes on a floor',
   shows:
-    'The smallest world, one lit cube turning on a floor, then up to ten thousand of them. It reads what an image costs against what is seen.',
+    'The smallest world, one lit cube turning on a floor under the ground grid, then up to ten thousand of them. It reads what an image costs against what is seen, with the grid and without it.',
   right:
-    'One cube holds the display’s top rate. The time an image takes grows with the count of cubes, not before.',
+    'One cube holds the display’s top rate, and the time an image takes grows with the count of cubes, not before. The grid’s cost is read by hiding it: the image with it against the image without it.',
   proof: 'tests/gpu/cost/cube-budget.gpu.ts',
-  controls: { count: [1, MOST, 1, 1], pause: false },
+  controls: { count: [1, MOST, 1, 1], pause: false, groundGrid: true },
   stats: true,
   dress(world, engine) {
     const { geometry, material, object } = engine
     room(world, engine, { wallZ: -40, width: 80, depth: 80 })
     const shape = geometry.box(SIDE, SIDE, SIDE)
     const paint = material.meshStandard({ color: '#c4c4c4', roughness: 0.5 })
-    const cubes = shownNodes(world, () => object.mesh(shape, paint))
+    const cubes = shownNodes(world.scene, () => object.mesh(shape, paint))
+    const grid = world.guides.grid()
     // The world's time the cubes were last turned to: none at first and once the count changes, so
     // the cubes it adds turn too. A paused clock writes no turn: the engine may hold the image.
     let turnedAt = NaN
@@ -65,6 +69,7 @@ export const cube: Chart = {
       onChange(values, key) {
         if (turned(key, 'count')) lay(Number(values.count))
         if (turned(key, 'pause')) stand(world, values)
+        if (turned(key, 'groundGrid')) grid.setVisible(values.groundGrid === true)
       },
     }
   },

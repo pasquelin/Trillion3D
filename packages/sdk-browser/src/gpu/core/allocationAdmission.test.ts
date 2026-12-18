@@ -145,8 +145,8 @@ test('an unknown shared texture format cannot bypass a live session admission', 
   assert.throws(
     () =>
       gpu.device.createTexture({
-        size: [1, 1],
-        format: 'r8snorm',
+        size: [4, 4],
+        format: 'bc2-rgba-unorm',
         usage: GPUTextureUsage.TEXTURE_BINDING,
       }),
     /GPU_BUDGET/,

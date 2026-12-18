@@ -22,6 +22,8 @@ export const MAX_LIGHTS_PER_TILE = 32
 /** The imprints the atlas keeps and the resolutions they are kept at. */
 const ATLAS_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether the surface atlas runs (true by default). @defaultValue true */
+    surfaceAtlasOn: flag('surfaceAtlasOn', true),
     /** The side in texels of the atlas that holds the captured surface of the meshes' imprints
      *  (4096 by default), cut into pages of 128; times surfaceAtlasResolution, the pages along a
      *  side are used from 1 to 64 (a count outside is clamped to it). Takes a whole number of at
@@ -207,10 +209,8 @@ const FEEDBACK_RULES = /* @__PURE__ */ (() =>
       [1, 16384],
     ),
     /** Levels added to the one a ray's cone calls for when it tells which finer page it would have
-     *  read (-0.5 by default); lower asks coarser pages, higher finer ones. @defaultValue -0.5 */
-    surfaceAtlasFeedbackResLevelBias: number('surfaceAtlasFeedbackResLevelBias', -0.5, ANY),
-    /** Levels added in its place for a ray that reads the finest pages, a reflected ray (1 by
-     *  default, so what a pane mirrors keeps its thin bars). @defaultValue 1 */
+     *  read; only a ray that reads the finest pages, a reflected ray, tells one (1 by default, so
+     *  what a pane mirrors keeps its thin bars). @defaultValue 1 */
     surfaceAtlasFeedbackHiResLevelBias: number('surfaceAtlasFeedbackHiResLevelBias', 1, ANY),
   }))()
 
@@ -819,16 +819,16 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * light, plus its emission.
  *
  * THE FEEDBACK. A ray that hits an imprint reads its finest page that is in the atlas; with
- * `surfaceAtlasFeedback` (on) it also tells which finer page it would have read: one report in each
- * tile of `surfaceAtlasFeedbackTileSize` (16) pixels a side, for the level the ray's cone would fill.
+ * `surfaceAtlasFeedback` (on) a ray that reads the finest pages (`reflectionHiResSurface`) also tells which finer page it
+ * would have read: one report in each tile of `surfaceAtlasFeedbackTileSize` (16) pixels a side, for the level the ray's
+ * cone would fill; a ray that reads the coarse pages tells none.
  * A page is requested when more than
  * `surfaceAtlasFeedbackMinPageHits` (1) reports named it in an image, a mapped page being kept by a single one, and at most
  * `surfaceAtlasFeedbackUniqueElements` (1024) pages are told in an image. The level a ray tells is the one its cone
- * calls for plus `surfaceAtlasFeedbackResLevelBias` (-0.5, half a level coarser), or `surfaceAtlasFeedbackHiResLevelBias` (1, a level finer)
- * for a ray that reads the finest pages (`reflectionHiResSurface`).
- * Both biases are for what a pane mirrors: a small pane sends a far surface few reports, and at coarser numbers its imprint stayed so coarse
+ * calls for plus `surfaceAtlasFeedbackHiResLevelBias` (1, a level finer).
+ * The bias is for what a pane mirrors: a small pane sends a far surface few reports, and at coarser numbers its imprint stayed so coarse
  * that the thin bars of a facade fell between its texels and showed as a few wide ones (measured against a camera placed behind the wall as
- * the pane's mirror: a tower's grid has its true pitch at these numbers alone).
+ * the pane's mirror: a tower's grid has its true pitch at this number alone).
  *
  * THE DEBUG TABLES. `surfaceAtlasLightingStats` (0) writes over the image the table of one update of the lighting: 1 the
  * direct light's, 2 the indirect's — the histogram of the tiles by priority bucket, the bucket the budget ends in and its tiles, the

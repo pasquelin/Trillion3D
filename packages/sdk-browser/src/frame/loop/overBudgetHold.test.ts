@@ -7,9 +7,9 @@ import assert from 'node:assert/strict'
 import { createCutPending } from '../../geometry/cut/adoption/pending.ts'
 import { admitGpuCut } from '../render/gpuCutAdmission.ts'
 import { scene } from '../../geometry/residency/sets.fixture.ts'
-import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
 import { unsettledMask, unsettledReasons } from './unsettled.ts'
-import { drawFinalImage, settledRt } from './hold.fixture.ts'
+import { settledRt } from './hold.fixture.ts'
+import { heldImage, holdFrame } from './holdFrame.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 
 /** The residency path of one GPU-cut image, in the engine's order: publication, admission, the
@@ -22,7 +22,8 @@ function overBudgetEngine(slots: number) {
   Object.assign(rt.services, { residencySets: world.sets, cutPending })
   // The event names the host's threshold, the frame's uniforms (`run.selectionUniforms`).
   Object.assign(rt.run, {
-    gpuSelection: { peek: () => ({ uniforms: { pixelError: 1 } }) },
+    // Its image drawn, the poses it drew at are the next frame's (`imageDrawn`).
+    gpuSelection: { peek: () => ({ uniforms: { pixelError: 1 } }), posesDrawn() {} },
     selectionUniforms: { pixelError: 1 },
   })
   const cut = world.packed.map((_, id) => id)
@@ -68,11 +69,7 @@ test('a cut larger than the page pool settles and holds on a still camera', () =
   assert.equal(cutPending.count, 0, 'nothing the pool accepted is still awaited')
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), [], 'over budget is a steady state')
 
-  for (let i = 0; i < 2; i++) {
-    rt.run.frame++
-    keepWebgpuFrame(rt)
-  }
   const { device } = fakeDevice()
-  drawFinalImage(rt, device)
-  assert.equal(holdWebgpuFrame(rt, device), true, 'the still image is held')
+  heldImage(rt, device)
+  assert.equal(holdFrame(rt, device), true, 'the still image is held')
 })

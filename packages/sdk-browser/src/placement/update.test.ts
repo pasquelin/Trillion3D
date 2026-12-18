@@ -13,6 +13,7 @@ import {
   seatDrawDistance,
   seatRootParent,
   seatSourceColumn,
+  rootParentOf,
 } from './rows/rows.ts'
 import { followPlacementRows } from './update.ts'
 import { worldVersion } from '../geometry/selection/rootWorld.ts'
@@ -20,9 +21,10 @@ import type { ClusterRoot } from '../geometry/selection/types.ts'
 import { SHADOW_MAPLESS_ROOT, SHADOWLESS_ROOT } from '../visibility/shader/castingMark.ts'
 import { castFlagsOf } from '../lighting/shadows/casters/castFlags.ts'
 import { MOBILITY_SHADOWLESS } from '../lighting/shadows/mobilityBits.ts'
+import { rootRuns } from '../lighting/shadows/casters/rootWords.fixture.ts'
 
 /** What a flip reads of the root it is handed: its mark, its distances and its parent. */
-type Flipped = Pick<ClusterRoot<unknown>, 'mark' | 'drawDistance' | 'rootParent'>
+type Flipped = Pick<ClusterRoot<unknown>, 'mark' | 'drawDistance' | 'placement' | 'rootParent'>
 
 /** A small caster, the ground under it, a box far off: local boxes, placed at the origin. */
 const BOXES = [
@@ -165,12 +167,10 @@ test("a row that leaves the shadow maps flips its root's mobility word, which th
   // The flip hears the mark change (`settleRoot`) and touches the placement, as `flipWorld` does: the word is written again
   // with the bit that makes the caster passes, and the box diff, skip it.
   const { rows, roots, write, mobility } = placed()
-  const pushed: number[][] = []
+  const { pushed, write: written } = rootRuns(mobility, (rank) => castFlagsOf(roots[rank]))
   const send = () => {
     pushed.length = 0
-    mobility.writeRoots((first, count) => pushed.push([first, count]), {
-      castFlags: (rank) => castFlagsOf(roots[rank]),
-    })
+    written()
   }
   send()
   assert.deepEqual(
@@ -231,7 +231,7 @@ test('a row that names the group above its root hands its root the parent it nam
   // and reaches the cut through the flip (`GpuSelection.rootParentWorld`).
   const { rows, write, mobility } = placed(),
     seen: [number, unknown][] = []
-  const flip = (rank: number, root: { rootParent?: unknown }) => seen.push([rank, root.rootParent])
+  const flip = (rank: number, root: Flipped) => seen.push([rank, rootParentOf(root)])
   const parent = { error: 6.5, sphere: [1.25, -2, 3, 40] as const }
   seatRootParent(rows, 1, parent)
   assert.equal(write([], flip), true, 'a parent named: the root is flipped')

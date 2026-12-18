@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createSurfaceBuffer } from '../../materials/surface/surfaceAllocation.ts'
 import { closureClears } from '../../materials/surface/closureClear.ts'
-import { reservedNames, unbalanced, unresolvedNames } from '../../gpu/core/wgslNames.fixture.ts'
+import { valid } from '../../gpu/core/wgslNames.fixture.ts'
 import {
   CLOSURE_ARGS_BYTES,
   CLOSURE_REGION_HEAD,
@@ -21,9 +21,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 
 test("the kernels count a pixel's closures from its offsets word and list a tile once for each closure past the first", () => {
   const code = closureTilesWgsl()
-  assert.deepEqual(unresolvedNames(code), [])
-  assert.deepEqual(reservedNames(code), [])
-  assert.equal(unbalanced(code), '')
+  valid(code)
   // One load a pixel: the offsets word is the last layer of the words, a closure counted by each step that is not zero; the size comes from the target.
   assert.equal(code.match(/textureLoad/g)?.length, 1)
   assert.match(code, /i32\(layers\)-1,0\)\.x/)

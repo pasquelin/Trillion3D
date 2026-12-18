@@ -4,22 +4,16 @@ use super::*;
 
 /// A PNG of 3 × 3 texels whose height, the first channel, is 1 at the centre and 0 elsewhere.
 fn bump_png() -> Vec<u8> {
-    let image = image::RgbaImage::from_fn(3, 3, |x, y| {
+    crate::tests::textures::previews_source::encode(image::RgbaImage::from_fn(3, 3, |x, y| {
         let height = if (x, y) == (1, 1) { 255 } else { 0 };
         image::Rgba([height, height, height, 255])
-    });
-    let mut bytes = Vec::new();
-    let mut out = std::io::Cursor::new(&mut bytes);
-    image
-        .write_to(&mut out, image::ImageFormat::Png)
-        .expect("png");
-    bytes
+    }))
 }
 
 /// `quads` primitives of one mesh, each a quad of two triangles 1 m on a side facing up, 5 m from
 /// the one before, with its normals and its texture coordinates; the texture 0 is the bump, held
 /// in the binary.
-fn quads_fixture(tag: &str, quads: usize) -> (PathBuf, Options) {
+fn quads_fixture(tag: &str, quads: usize) -> (Scratch, Options) {
     let (mut bin, mut views, mut accessors, mut primitives) = (Vec::new(), vec![], vec![], vec![]);
     let mut view = |bin: &mut Vec<u8>, floats: &[f32], words: &[u32]| {
         let at = bin.len();
@@ -90,22 +84,25 @@ fn baking(options: Options) -> Options {
 // Behaviour: a two-triangle plane with a height texture compiles at the default budget, tessellated
 // where the bump bends it. The charge of its bake follows the room: it is not that of the most
 // triangles a tessellation may make, which no budget the job is given holds beside its textures.
+/// The triangles each primitive of a mesh of `quads` primitives, compiled `baking`, was compiled
+/// from (`triangles`).
+fn baked(tag: &str, quads: usize) -> Vec<u64> {
+    let (_root, options) = quads_fixture(tag, quads);
+    let result = compile(&baking(options), |_| {}).expect("the mesh compiles");
+    triangles(&result)
+}
+
 #[test]
 fn a_displaced_plane_compiles_at_the_default_budget() {
-    let (root, options) = quads_fixture("displaced-plane", 1);
-    let result = compile(&baking(options), |_| {}).expect("the plane compiles");
-    assert!(triangles(&result)[0] > 2, "{:?}", triangles(&result));
-    fs::remove_dir_all(root).expect("cleanup");
+    let counts = baked("displaced-plane", 1);
+    assert!(counts[0] > 2, "{counts:?}");
 }
 
 // Behaviour: a mesh of two primitives bakes as well, each by the map of its rank: the first is
 // tessellated by the bump, the second, whose map displaces nothing, keeps its two triangles.
 #[test]
 fn each_primitive_of_a_mesh_is_baked_by_the_map_of_its_rank() {
-    let (root, options) = quads_fixture("displaced-pair", 2);
-    let result = compile(&baking(options), |_| {}).expect("the pair compiles");
-    let counts = triangles(&result);
+    let counts = baked("displaced-pair", 2);
     assert!(counts[0] > 2, "{counts:?}");
     assert_eq!(counts[1], 2, "{counts:?}");
-    fs::remove_dir_all(root).expect("cleanup");
 }

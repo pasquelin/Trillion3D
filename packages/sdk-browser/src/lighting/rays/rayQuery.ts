@@ -13,6 +13,7 @@ import {
 } from './rayQueryPass.ts'
 import type { RaySources } from './raySources.ts'
 import { depthLayerUnits, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** Where a batch lies in the query's buffer, in words: the records first, kept from batch to batch,
  *  the rays and their filters, the hits, then the deformation index. */
@@ -47,11 +48,7 @@ export function createRayQuery(device: GPUDevice) {
   let query: GPUBuffer | undefined, params: GPUBuffer | undefined, recordsIn: GPUBuffer | undefined
   /** The parameters, one uniform both kernels read. */
   const paramsOf = () =>
-    (params ??= device.createBuffer({
-      label: RAY_QUERY_PASS,
-      size: alignUp(RAY_PARAMS.words * 4, 16),
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }))
+    (params ??= uniformBuffer(device, RAY_QUERY_PASS, alignUp(RAY_PARAMS.words * 4, 16)))
   return {
     /** Whether both kernels are compiled: when not, their compile is started and `then` is called
      *  once it lands — `failed`, with the device's reason, if it refuses it. */

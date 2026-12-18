@@ -26,6 +26,7 @@ test('the front stages are started ahead where the scene holds a transparent, th
     vis: { blendPipelines },
     blendState: { blendGpu, retiredItems: 0, frontLit: false, frontOutputs: 1, waterItems: [] },
     context: {},
+    setup: { translucentShadow: { quality: 0 } },
   } as unknown as Parameters<typeof startFrontStages>[0]
   startFrontStages(rt)
   assert.equal(sets.size, 0, 'a scene without a transparent: none')
@@ -36,6 +37,20 @@ test('the front stages are started ahead where the scene holds a transparent, th
   startFrontStages(rt)
   assert.deepEqual(sets.get('1 cut'), { started: 1, asked: 0 }, 'the water’s cut set too')
 })
+
+/** A session that never held a blend, its programs `blendPipelines`, its reflections' settings `settings` (whether they ask the front
+ *  layer, for the water about to join or none), the front layer not wanted yet. */
+const joining = (
+  blendPipelines: object,
+  settings: (view: unknown, water: unknown) => { frontLayer: boolean },
+) =>
+  ({
+    gpu: { reflection: { front: { wanted: false }, settings } },
+    vis: { blendPipelines },
+    blendState: { blendGpu: [], frontLit: false, frontOutputs: 0, waterItems: [] },
+    context: {},
+    setup: { translucentShadow: { quality: 0 } },
+  }) as unknown as Parameters<typeof prepareJoiningStages>[0]
 
 test('the stages the first image of a layer about to join binds are compiled before it joins — the front stage its scene reaches, the object shadows’ where the programs cast them —, none started nor asked', async () => {
   const prepared: string[] = []
@@ -51,12 +66,7 @@ test('the stages the first image of a layer about to join binds are compiled bef
     objectShadow: stage('object shadow'),
   }
   // A session that never held a blend: no item, its front layer not made full size yet.
-  const rt = {
-    gpu: { reflection: { front: { wanted: false }, settings: () => ({ frontLayer: true }) } },
-    vis: { blendPipelines },
-    blendState: { blendGpu: [], frontLit: false, frontOutputs: 0, waterItems: [] },
-    context: {},
-  } as unknown as Parameters<typeof prepareJoiningStages>[0]
+  const rt = joining(blendPipelines, () => ({ frontLayer: true }))
   const stages = prepareJoiningStages(rt, [{ surface: { blending: 'normal' } }] as never)
   await within(stages, 'the stages the join awaits')
   assert.deepEqual(prepared.sort(), ['front 1', 'object shadow'])
@@ -71,17 +81,7 @@ test('a water surface about to join asks the front layer from its join on: the s
     world: { objectShadow: false },
   }
   // Only the water's trace asks the front layer: no water in the plan before the join.
-  const rt = {
-    gpu: {
-      reflection: {
-        front: { wanted: false },
-        settings: (_: unknown, water: unknown) => ({ frontLayer: water !== undefined }),
-      },
-    },
-    vis: { blendPipelines },
-    blendState: { blendGpu: [], frontLit: false, frontOutputs: 0, waterItems: [] },
-    context: {},
-  } as unknown as Parameters<typeof prepareJoiningStages>[0]
+  const rt = joining(blendPipelines, (_, water) => ({ frontLayer: water !== undefined }))
   const water = { surface: { blending: 'normal', water: true } }
   await within(prepareJoiningStages(rt, [water] as never), 'the stages the join awaits')
   assert.deepEqual(prepared, ['front 1'], 'its front stage made before the join')
@@ -93,6 +93,7 @@ test('the stages a layer names of its own, started at the first step of its join
     gpu: { device: {} },
     blendState: {},
     context: {},
+    setup: { translucentShadow: { quality: 0 } },
   } as unknown as Parameters<typeof prepareLayerStages>[0]
   let started: Promise<unknown> | undefined
   assert.doesNotThrow(() => {

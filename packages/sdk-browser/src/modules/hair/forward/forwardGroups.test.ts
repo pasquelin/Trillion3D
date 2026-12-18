@@ -5,8 +5,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import type { PassCommands } from '../../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
-import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 import type { HairNodes } from '../compactionPass.ts'
 import { HAIR_RASTER_DEFAULTS } from '../rasterModes.ts'
 import type { HairImageTargets } from '../transmittancePass.ts'
@@ -14,18 +12,10 @@ import type { HairViewGpu } from '../viewGpu.ts'
 import { encodeForwardVisibility, forwardPipelines, type Sources } from './forwardPass.ts'
 import { forwardLayout } from './forwardMath.ts'
 import { forwardSetOf } from './forwardVisibility.ts'
+import { boundFor } from '../boundGroup.fixture.ts'
+import { compiledThen } from '../../../lighting/deferred/swapIn.fixture.ts'
 
 const size = [256, 128] as const
-
-/** The resources the group set for the pipeline of `entryPoint` in a compute pass's `commands` names. */
-function boundFor(commands: PassCommands, entryPoint: string) {
-  let current: string | undefined
-  for (const [name, args] of commands)
-    if (name === 'setPipeline') current = (args[0] as { entryPoint?: string }).entryPoint
-    else if (name === 'setBindGroup' && current === entryPoint)
-      return [...(args[1] as GPUBindGroupDescriptor).entries].map((entry) => entry.resource)
-  return assert.fail(`no group set for ${entryPoint}`)
-}
 
 test("the forward raster's groups are kept by what they name, made again for the targets alone where those move", async () => {
   const limits = { maxBufferSize: 1 << 28, maxStorageBufferBindingSize: 1 << 27 }
@@ -57,14 +47,9 @@ test("the forward raster's groups are kept by what they name, made again for the
     nodes,
     targets: targetsOf(),
   }
-  let pipelines = forwardPipelines(device)
-  for (let round = 0; !pipelines && round < 8; round++) {
-    await pipelinesSettled(device)
-    await new Promise((resolve) => setImmediate(resolve))
-    pipelines = forwardPipelines(device)
-  }
-  if (!pipelines) return assert.fail('the forward raster never compiled')
-  const compiled = pipelines
+  const compiled = await compiledThen(device, 'the forward raster', 9, () =>
+    forwardPipelines(device),
+  )
   /** The commands of the visibility's pass of an image over `sources`. */
   const visibility = () => {
     const pass = device.createCommandEncoder().beginComputePass()

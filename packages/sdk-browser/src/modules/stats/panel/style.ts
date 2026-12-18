@@ -5,8 +5,8 @@ export const GPU_COLOUR = '#60a5fa',
   CPU_COLOUR = '#e879f9',
   BUDGET_COLOUR = 'rgba(255,255,255,.45)'
 
-/** Each verdict's colour on the image strip: a drawn image bright, a held one dim, a refusal
- *  red. */
+/** Each verdict's colour on the image strip: a drawn image bright, a held one dim, a refusal or
+ *  an image asked and not drawn red. */
 export const VERDICT_COLOURS: Readonly<Record<FrameVerdict, string>> = {
   drawn: '#38bdf8',
   still: '#334155',
@@ -15,6 +15,8 @@ export const VERDICT_COLOURS: Readonly<Record<FrameVerdict, string>> = {
   swapped: '#a78bfa',
   noiseFinal: '#2dd4bf',
   withheld: '#ef4444',
+  notDrawn: '#e11d48',
+  drawnOwed: '#0ea5e9',
 }
 
 /** The strip's marks: on top an image the still pose's measurement forced, at the foot one that
@@ -131,6 +133,12 @@ ${FOLDED}
 .t3s-line.t3s-faint>span:first-child,.t3s-none{opacity:.4}
 .t3s-field>span:last-child{display:flex;justify-content:flex-end;align-items:center;gap:.3em}
 .t3s-field>span:last-child>[hidden]{display:none}
+.t3s-systems>summary{display:flex;align-items:center;min-height:var(--row-h);cursor:pointer;opacity:.82}
+.t3s-systems>summary::-webkit-details-marker{display:none}
+.t3s-systems>summary::before{content:'';flex:none;margin-inline-end:.5em;border-style:solid;
+  border-width:.3em 0 .3em .45em;border-color:transparent transparent transparent currentColor;transition:transform .15s}
+.t3s-systems[open]>summary::before{transform:rotate(90deg)}
+.t3s-cost{order:-1;min-width:4.5em;text-align:end;font-variant-numeric:tabular-nums;opacity:.82}
 .t3s-ctl,.t3s-switch{all:unset;box-sizing:border-box;cursor:pointer;flex:none;height:var(--ctl-h)}
 .t3s-ctl{display:inline-flex;align-items:center;justify-content:center;gap:.4em;padding:0 .65em;white-space:nowrap;
   color:var(--text);background:var(--ctl-fill);border:1px solid var(--ctl-line);border-radius:var(--ctl-r)}

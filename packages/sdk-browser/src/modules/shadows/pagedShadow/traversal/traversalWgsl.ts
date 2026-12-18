@@ -612,10 +612,13 @@ fn pagedShadowDescentHiddenNow(h:PagedShadowHandle,mip:u32,cull:PagedShadowBoxIn
 /** The verdict on the box \`lo\`..\`hi\` of placement \`w\` (\`NO_INDEX\`, a cell of the tree, a box of
  *  the render frame), grown by the deformation's reach, once it passed the running view's frustum
  *  and level of detail: seen where the previous frame holds no pyramid to test (the block's
- *  \`OCCLUSION_TWO_PASS\`); else hidden by the previous frame's, held for the post pass
+ *  \`OCCLUSION_TWO_PASS\`), and, as the camera's, a placement made since the image the maps' pyramid
+ *  was built at (\`bornSince\`: the block's \`bornFirst\`, the maps' own, \`./traversalPass.ts\`),
+ *  no pyramid read; else hidden by the previous frame's, held for the post pass
  *  (\`BOX_OCCLUDED\`), or, in the post pass, hidden by this frame's, gone (\`BOX_CULLED\`). */
 fn boxSight(lo:vec3f,hi:vec3f,w:u32)->u32{
  if((cutView.occlusion&OCCLUSION_TWO_PASS)==0u){return BOX_SEEN;}
+ if(bornSince(w)){return BOX_SEEN;}
  let h=pagedShadowHandleFromId(descentMap());
  var hidden:bool;
  if(w==NO_INDEX){

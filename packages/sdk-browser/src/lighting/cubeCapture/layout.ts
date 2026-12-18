@@ -36,3 +36,21 @@ export const CAPTURE_NORMAL_ADJUST = 0.5
 
 /** The least distance, metres, the diffuse light's box lookup reads along the normal. */
 export const CAPTURE_DIFFUSE_LEAST_REACH = 10
+
+/** The format of the captures' distances: the radial distance, metres, from a capture's point to what each texel of its cube saw, mip 0
+ *  alone. A half float's thousandth is far under the margin it is compared with (`CAPTURE_BEYOND_MARGIN`); past its range is the sky. */
+export const CAPTURE_DISTANCE_FORMAT: GPUTextureFormat = 'r16float'
+
+/** The share of a box capture's reach past its box, along the vector it is read along, that the nearest of the four texels about it must
+ *  exceed to lie beyond the box: a room seen through an opening lies metres past it, a wall beside the box's face a few centimetres off it,
+ *  the angle it is seen at lengthening those. The texels' own spacing needs no share: on a wall lying on the box's face, one of the four
+ *  about the vector lies on the box's side of it, however grazing the angle. */
+export const CAPTURE_BEYOND_MARGIN = 0.05
+
+/** The distance, metres, at or past which a capture's texel is the sky: half the half float's end, which the face copy writes for the sky;
+ *  no room's distance comes near. A texel of the sky is kept: past a window, no capture's box stands for it. */
+export const CAPTURE_SKY_SEEN = 32752
+
+/** How far past the opening, in half diagonals of the box seen through, the capture the ray goes on in may be entered: the room behind an
+ *  opening is a neighbour, and what a capture saw farther — a hill, the street — is no box's to show. */
+export const CAPTURE_NEXT_REACH = 4

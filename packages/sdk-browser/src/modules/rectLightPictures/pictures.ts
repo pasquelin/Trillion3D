@@ -1,6 +1,8 @@
+import { mipCount } from '../../../../math/src/scalar/integers.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreenCode } from '../../lighting/deferred/fullscreen.ts'
+import { clearedView } from '../../gpu/core/passTargets.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { RECT_ATLAS_ADD_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
@@ -26,19 +28,11 @@ const pictureLayout = oncePerDevice((device: GPUDevice) =>
 
 /** The pipeline that draws a mip level of a picture from the one above, once a device. */
 export const pictureProgram = oncePerDevice((device: GPUDevice) => {
-  const module = device.createShaderModule({ label: RECT_ATLAS_ADD_PASS, code: PICTURE_MIP_WGSL })
-  return preparedPipeline(device, {
-    label: RECT_ATLAS_ADD_PASS,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [pictureLayout(device)] }),
-    vertex: { module, entryPoint: 'fullscreen' },
-    fragment: { module, entryPoint: 'halve', targets: [{ format: PICTURE_FORMAT }] },
-    primitive: { topology: 'triangle-list' },
-  })
+  const layout = pictureLayout(device)
+  return preparedFullscreenCode(device, RECT_ATLAS_ADD_PASS, PICTURE_MIP_WGSL, layout, 'halve', [
+    { format: PICTURE_FORMAT },
+  ])
 })
-
-/** The mip levels of a picture of `width` by `height`: down to one texel. */
-const pictureMipCount = (width: number, height: number) =>
-  Math.floor(Math.log2(Math.max(width, height))) + 1
 
 /** A host picture as the device holds it from image to image: a texture of its size with its whole
  *  mip chain, the copy of the picture into its first level, the passes and groups that draw each
@@ -72,7 +66,7 @@ export const heldPictures = (): Pictures => ({ held: new Map(), update: 0 })
 /** The texture of `image`, its mip chain's passes and groups and its copy's records. */
 function makePicture(device: GPUDevice, image: HostImage): HeldPicture {
   const { width, height } = image
-  const count = pictureMipCount(width, height)
+  const count = mipCount(Math.max(width, height))
   const texture = device.createTexture({
     label: 'Trillion3D rect light picture',
     size: { width, height },
@@ -92,7 +86,7 @@ function makePicture(device: GPUDevice, image: HostImage): HeldPicture {
     levels.push({
       pass: {
         label: RECT_ATLAS_ADD_PASS,
-        colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }],
+        colorAttachments: [clearedView(view)],
       },
       group: device.createBindGroup({
         layout,

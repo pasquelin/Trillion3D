@@ -5,9 +5,10 @@
 // that bears it touching it, never held over it. On the committed module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { block, lowestOf, STEP, type World } from './ragdollBehaviour.fixture.ts'
+import { block, lowestOf, STEP } from './ragdollBehaviour.fixture.ts'
 import {
   boxAt,
+  boxUnder,
   HAND,
   KERB,
   laidArm,
@@ -32,16 +33,6 @@ import {
   surfaceOf,
 } from './ragdollGetUpGround.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
-
-/** A static box `height` tall under the whole of part `k` of `ragdoll` as it stands, reaching past
- *  it every way as far as it is tall — the part lies more over it than beside it —: its mesh and
- *  its surface. */
-function boxUnder(world: World, ragdoll: Ragdoll, k: number, height: number) {
-  const { centre, line, halfHeight, radius } = capsuleNow(ragdoll, k)
-  const reach = (along: number) => Math.abs(along) * halfHeight + radius + height
-  const size = [2 * reach(line.x), height, 2 * reach(line.z)]
-  return boxAt(world, size, [centre.x, height / 2, centre.z])
-}
 
 test('a kerb under a hand lying lower than its top — a hand carried onto it from beside, a kerb set under it —: set on its ground, the arm rises onto it and is set on it, risen by what puts its hand on the kerb’s top at least and its lowest part at most, no part of it in it', async () => {
   const { world, ragdoll, arm, pose } = await laidArm()

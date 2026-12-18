@@ -48,10 +48,13 @@ test('a maths-only bundle keeps baseline bytes and excludes platform modules', a
   // the same maths kept, one minified name a letter longer. The core's 1_265, the package's 1_255
   // and the browser's 3_093 since the light record's list of fields, the transform reads' three
   // scratch arrays and the node edits' journal are marked pure: none of the three modules is kept,
-  // the core's one minified name a letter longer than without the modules' doors.
+  // the core's one minified name a letter longer than without the modules' doors. The browser's 3_135
+  // since the node slots' journals are a module of their own (`slotJournal.ts`, its journals made in
+  // calls marked pure): one lazily initialized module more, its initializer empty, none of its code
+  // kept, and four minified names a letter longer.
   assert.equal(baseline.outputFiles[0].contents.length, 1_265)
   assert.equal(proposed.outputFiles[0].contents.length, 1_255)
-  assert.equal(browserProposed.outputFiles[0].contents.length, 3_093)
+  assert.equal(browserProposed.outputFiles[0].contents.length, 3_135)
   assert.ok(
     !Object.keys(browserProposed.metafile.inputs).some((path) => path.includes('/sdk-node/')),
   )

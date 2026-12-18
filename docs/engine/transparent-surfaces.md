@@ -73,8 +73,8 @@ the layers of its colour view again, wherever a layer's opacity is above none, t
 took since the last image — its placement's, from the poses the last drawn frame drew, read by the
 pass's own vertex stage (`vsMoved`) — into a target of their own (`rg16float`, one of the frame's targets), which
 the temporal pass follows where the layers' light holds the pixel; a still image draws none, and a
-program that sorts per pixel none (temporal-antialiasing.md, "What the layers give the history to
-follow").
+program that sorts per pixel none (temporal-antialiasing/what-the-layers-give-the-history.md, "What the layers give the
+history to follow").
 
 **The clouds on the translucent surfaces, per vertex.** Two vertex readings: the clouds' shade, where
 the project switch `cloudShadowOnTranslucent` is on (off by default, read at session opening,

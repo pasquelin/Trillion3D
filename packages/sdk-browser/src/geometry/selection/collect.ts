@@ -16,7 +16,7 @@ import { hostWorldPlacements } from '../../scene/host/world/placements.ts'
 import type { PageRec, ClusterRoot } from './types.ts'
 import { placementsOf, type Placed } from '../../placement/roots/roots.ts'
 import type { DrawSource } from './drawSource.ts'
-import { rowCasting, rowDrawDistance, rowRootParent } from '../../placement/rows/rows.ts'
+import { rowCasting, rowDrawDistance } from '../../placement/rows/rows.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { pagesBlend } from './collectBlend.ts'
 import { unaddressedPage } from '../rows/page/pageSlots.ts'
@@ -39,8 +39,9 @@ function rootsOf(drawn: Drawn, placed: readonly Placed[], roots: ClusterRoot<Pag
   for (const { world, parked, placement } of placed) {
     // A row says its own distances; a node placed at its own world, its mesh's.
     const drawDistance = placement ? rowDrawDistance(placement) : source.drawDistance
-    // An instance of an assembly: the group above its root, from its row or its node.
-    const rootParent = placement ? rowRootParent(placement) : source.rootParent
+    // An instance of an assembly placed at its own world: its node's group. A row's is read from
+    // the row, its one owner (`rootParentOf`): the root holds no copy of it.
+    const rootParent = placement ? undefined : source.rootParent
     const root: ClusterRoot<PageRec> = {
       world,
       mesh: primitive.mesh,

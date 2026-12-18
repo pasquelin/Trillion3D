@@ -36,6 +36,21 @@ const record = ({ centre, radius, spot }: Lamp, rank: number) =>
     params: [kindLane(spot ? K.KIND_SPOT : 0), -1, 0, spot ? 0.9 : 0],
   })
 
+/** The slice sum of `program` over the lamps `directLights`, its cell listing `listed`, at `P` seen along `V`, of normal `N`: the
+ *  light of the slice asked. */
+function sliceSum(
+  program: string,
+  directLights: object,
+  listed: number[],
+  N: number[],
+  V: number[],
+  P: number[],
+) {
+  const scope = scopeOf(program, directLights, [7, 7, ...listed])
+  const { sliceLighting } = shaderRun<{ sliceLighting: Sum }>(program, NAMES, scope)
+  return (slice: number[]) => sliceLighting([0.8, 0.7, 0.6], 0.2, 0.5, N, V, P, 1, slice)
+}
+
 /** The four programs' sums at pixel (`px`, `py`) of depth `z`: over its cell's list, and over every lamp. */
 function sums(view: TileView, lamps: Lamp[], px: number, py: number, z: number) {
   const { columns, columnsX } = gridLists(view, lamps)
@@ -46,9 +61,7 @@ function sums(view: TileView, lamps: Lamp[], px: number, py: number, z: number) 
     V = [0.6, 0.8, 0]
   return PROGRAMS.map((program) => {
     const directLights = { count: lamps.length, items: lamps.map(record) }
-    const scope = scopeOf(program, directLights, [7, 7, ...listed])
-    const { sliceLighting } = shaderRun<{ sliceLighting: Sum }>(program, NAMES, scope)
-    const at = (slice: number[]) => sliceLighting([0.8, 0.7, 0.6], 0.2, 0.5, N, V, P, 1, slice)
+    const at = sliceSum(program, directLights, listed, N, V, P)
     return { cell: at([2, listed.length]), every: at([K.TILE_NO_SLICE, lamps.length]), listed }
   })
 }
@@ -103,9 +116,7 @@ test('the walk of every light leaves out a lamp the view does not draw, as the l
     const items = lamps.map(record)
     const directLights = { count: lamps.length, items }
     const listed = [...lamps.keys()].filter((rank) => rank !== undrawn)
-    const scope = scopeOf(program, directLights, [7, 7, ...listed])
-    const { sliceLighting } = shaderRun<{ sliceLighting: Sum }>(program, NAMES, scope)
-    const at = (slice: number[]) => sliceLighting([0.8, 0.7, 0.6], 0.2, 0.5, N, V, P, 1, slice)
+    const at = sliceSum(program, directLights, listed, N, V, P)
     const whole = at([K.TILE_NO_SLICE, lamps.length])
     // The view's bit in the kind word of that lamp alone.
     const kind = (items[undrawn] as { params: number[] }).params

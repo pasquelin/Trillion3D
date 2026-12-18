@@ -5,11 +5,10 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { layoutStagesOf, type ComputeProgram } from '../../gpu/core/computeStages.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
   fullscreenDescriptor,
-  pipelineLayoutOf,
-  preparedComputePipeline,
   preparedPipeline,
   type PreparedPipeline,
 } from '../../lighting/deferred/fullscreen.ts'
@@ -22,10 +21,7 @@ import { DN_VISUALIZE_ENTRIES, DN_VISUALIZE_PROGRAMS } from './denoiseVisualizeW
 const F32 = 'rgba32float' as const
 
 /** One compute kernel of the denoiser: its layout (the parameters at 0, then what the kernel reads and writes) and its pipeline, prepared off the frame. */
-export interface DenoiseKernel {
-  readonly layout: GPUBindGroupLayout
-  readonly pipeline: PreparedPipeline<GPUComputePipeline>
-}
+export type DenoiseKernel = Readonly<ComputeProgram<PreparedPipeline<GPUComputePipeline>>>
 
 type Entry = GPUBindGroupLayoutEntry
 const tex = (binding: number, dimension: GPUTextureViewDimension = '2d') =>
@@ -59,17 +55,10 @@ function kernel(
   entryPoint: string,
   entries: readonly Entry[],
 ): DenoiseKernel {
-  const layout = device.createBindGroupLayout({
-    label: `Trillion3D path tracer denoiser ${label}`,
-    entries: [computeUniformEntry(0), ...entries],
-  })
-  return {
-    layout,
-    pipeline: preparedComputePipeline(device, {
-      layout: pipelineLayoutOf(device, [layout]),
-      compute: { module, entryPoint },
-    }),
-  }
+  return layoutStagesOf(device, 'Trillion3D path tracer denoiser')(label, module, entryPoint, [
+    computeUniformEntry(0),
+    ...entries,
+  ])
 }
 
 /** The denoiser's pipelines on `device`: made once, each prepared off the frame. */

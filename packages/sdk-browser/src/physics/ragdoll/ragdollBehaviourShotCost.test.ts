@@ -4,9 +4,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { made, personJoints, pointOf, shoot } from './ragdollBehaviour.fixture.ts'
+import { made, personJoints, pointOf } from './ragdollBehaviour.fixture.ts'
 import { frames, rankOf } from './ragdollBehaviourBody.fixture.ts'
-import { BULLET, CHEST_FRONT } from './ragdollBehaviourShot.fixture.ts'
+import { BULLET, CHEST_FRONT, shoot } from './ragdollBehaviourShot.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 
 /** Frames it stands or lies before the shot. */

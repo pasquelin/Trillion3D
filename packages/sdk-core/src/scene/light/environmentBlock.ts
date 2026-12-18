@@ -25,6 +25,24 @@ export const skyEnvironmentMoved = (held: SceneEnvironment | undefined, next: Sc
   !sameSceneFog(held.fog, next.fog) ||
   !sameSceneAtmosphere(held.atmosphere, next.atmosphere)
 
+/** What of an environment is laid on the image alone, after the lighting: the sharpening, the
+ *  vignette, the display curve and the exposure. An image drawn with no effect — a cube capture's —
+ *  is read as linear light before all four (`ViewOverrides.readLit`). The exposure lights it only
+ *  through the lights that blend it out of their strength (`inverseExposureBlend`), and then as the
+ *  view is drawn at — its bias, its camera, its lens too —, which the captures' sight follows
+ *  itself (`modules/cubeCaptures/sceneSight.ts`). */
+const imageAlone = (e: SceneEnvironment) => ({
+  ...e,
+  sharpness: undefined,
+  vignette: undefined,
+  toneMapping: undefined,
+  exposure: undefined,
+})
+
+/** Whether `next` differs from `held` only by what is laid on the image alone (`imageAlone`). */
+export const onlyImageAloneMoved = (held: SceneEnvironment, next: SceneEnvironment) =>
+  sameSceneEnvironment(imageAlone(held), imageAlone(next))
+
 /** What `set` found: the environment it was given is the one held (`'same'`), differs from it by
  *  what carries no light only (`'untransported'`), or moves light transport (`'transported'`). */
 export type EnvironmentChange = 'same' | 'untransported' | 'transported'

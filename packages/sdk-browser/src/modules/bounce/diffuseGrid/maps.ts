@@ -1,4 +1,5 @@
 import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import type { DiffuseGridSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
@@ -70,12 +71,7 @@ function createAtlases(
 ) {
   const { irradiance, occlusion } = diffuseGridAtlases(field, POOL_ROW_PROBES, slots)
   const atlas = (label: string, extent: readonly [number, number], format: GPUTextureFormat) =>
-    device.createTexture({
-      label: `Trillion3D diffuse grid ${label} v1`,
-      size: [...extent],
-      format,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    storageTexture(device, `Trillion3D diffuse grid ${label} v1`, [...extent], format)
   const irradianceAtlas = atlas('irradiance', irradiance, diffuseGridFormat(light))
   const occlusionAtlas = atlas('occlusion', occlusion, FIELD_OCCLUSION_FORMAT)
   const valid = device.createBuffer({

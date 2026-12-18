@@ -177,11 +177,11 @@ node bench/dawn/proofs.ts tests/gpu/dag/cut-rule.gpu.ts       # run one, exclude
 - **stale duplicate**: the proof copies a contract that drifted; repair it.
 
 Some proofs read compiled scenes under `.mesure/assets/` (off git): `node bench/runner/assets/assets.ts`
-builds them ([Assets](../bench/runner/README.md#assets)); default `DEFAULT_SCENE` = `'sponza'`
+builds them ([Assets](../bench/runner/readme/assets-references-and-reports.md#assets)); default `DEFAULT_SCENE` = `'sponza'`
 (`bench/runner/assets/scene.ts`). A sibling worktree has none: set `TRILLION3D_ASSETS`.
 
 The ghost measure — how much the live image keeps of what moved — is a bench run, not a proof
-([The GPU bench on Dawn](../bench/runner/README.md#the-gpu-bench-on-dawn), "The ghost measure"):
+([The GPU bench on Dawn](../bench/runner/readme/gpu-bench-dissect-truth-ghost-and-tools.md), "The ghost measure"):
 a path's references drawn once (`--ghost`), live plays held to them (`--ghost-from`) or to each
 other (`--ghost-aa`). Read its section of the report thus: a frame's error is the LDR-FLIP of the
 live image against the truth image of the same instant, 0 identical to 1, its mean, 95th percentile
@@ -196,9 +196,11 @@ them; nothing of it runs in `test:gpu`.
 
 ### Chrome Proofs
 
-System Chrome proves absence of WebGPU (`world/no-webgpu`) and per-material fixtures on screen
+Chrome proves absence of WebGPU (`world/no-webgpu`) and per-material fixtures on screen
 (`webgpu/material-pixels`). Each is `tests/gpu/<area>/<name>.chrome.ts`, found and excluded by the
 same rule; run in a fresh headless Chrome (`tests/kit/device/onChrome.ts`) under the bench lock.
+Headless, that is Playwright's Chrome for Testing (`pnpm exec playwright install chromium`), not
+the system Chrome (#1635, the reason in `bench/runner/harness/chrome.ts`).
 
 ```bash
 pnpm run test:chrome                                                       # run all
@@ -274,7 +276,8 @@ Which law reads a chart follows what its pass does with the mover, not what carr
 - **The presence law**, a pass that carries the mover's mark past its boxes — the view probes'
   bounce (the indirect light's chart, the colour bounce's), the tail the shadow maps' filters spread
   a shadow by (the shadow cache's), the imprints the reflections' rays go on into (the mirror's, the
-  rough metal's), every pass at once (the car's, `lawOf('every')`) — (`presencePlay.ts`). A twin
+  rough metal's), the last image the screen traces read wherever the mover stands on it (the screen
+  trace's), every pass at once (the car's, `lawOf('every')`) — (`presencePlay.ts`). A twin
   would carry none of what the mover lights or hides past its boxes, and its mark shown at the stop
   builds its imprints and fields then and restarts its noise clock: no twin holds such a chart; the
   pixels a reflection left are the pixels its chart's boxes left, the mirrored box beside the

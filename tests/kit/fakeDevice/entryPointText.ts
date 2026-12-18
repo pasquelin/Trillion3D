@@ -6,6 +6,15 @@
  */
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 
+/** A pipeline stage as the kit's devices read it: its module's text and its entry point. */
+export type StageText = { module?: { code?: string }; entryPoint?: string }
+
+/** The code and entry point of a stage whose text the kit holds, none else. */
+export const textOf = (stage: StageText | undefined) =>
+  typeof stage?.module?.code === 'string' && stage.entryPoint
+    ? { code: stage.module.code, entryPoint: stage.entryPoint }
+    : undefined
+
 /** The occurrences of `pattern` (global) in `text`. */
 const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0
 

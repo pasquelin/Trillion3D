@@ -22,6 +22,7 @@ import type { SkyLightPipelines } from './pipelines.ts'
 import type { SkyLightTargets } from './targets.ts'
 import { SKY_MESH_NEAR } from './skyMeshWgsl.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { clearedColourTarget } from '../../../gpu/core/passTargets.ts'
 
 const PASS: GPUComputePassDescriptor = { label: 'Trillion3D sky light clouds' }
 const SKY_TABLE_PASS: GPUComputePassDescriptor = { label: 'Trillion3D sky light sky table' }
@@ -205,16 +206,10 @@ function faceWork(withSky: boolean, withClouds: boolean, input: SkyLightInputs):
   return { atmosphereDrawn, backdropDrawn, meshesDrawn, skyDrawn, composing, clearing }
 }
 
-const faceTarget: GPURenderPassColorAttachment = frameRecord({
-  view: undefined as never,
-  loadOp: 'load',
-  clearValue: { r: 0, g: 0, b: 0, a: 1 },
-  storeOp: 'store',
-})
-const FACE: GPURenderPassDescriptor = {
-  label: 'Trillion3D sky light face',
-  colorAttachments: [faceTarget],
-}
+/** A face's pass: its target cleared by the first pass of a capture, loaded by the others. */
+const { target: faceTarget, descriptor: FACE } = frameRecord(
+  clearedColourTarget('Trillion3D sky light face', { r: 0, g: 0, b: 0, a: 1 }),
+)
 
 /** The sky shaded by the opaque scene where the setting asks (`skyLightShadowFromOpaque`), asked
  *  now where it is not made yet. */

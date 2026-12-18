@@ -1,11 +1,14 @@
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../../materials/surface/materialBlending.ts'
-import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { preparedFullscreen } from '../../../lighting/deferred/fullscreen.ts'
+import { clearedView } from '../../../gpu/core/passTargets.ts'
 import { askedWhileLoading } from '../../../lighting/deferred/compileLedger.ts'
-import { commitOnSubmit, retire } from '../../../gpu/core/frameRetire.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
+import { resetHistory, stampRecord, type StampKind } from '../../../gpu/core/stampOnSubmit.ts'
 import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
-import { drawFullscreenTriangle, FULLSCREEN_ENTRY } from '../../../gpu/shader/fullscreenTriangle.ts'
+import { drawFullscreenTriangle } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { CUBE_FACES, SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
+import { cubeFaceTargets } from './cubeViews.ts'
 import {
   SKY_MESH_CODE,
   SKY_MESH_DEPTH_ENTRY,
@@ -13,6 +16,8 @@ import {
   SKY_MESH_ENTRY,
   SKY_MESH_LAYOUT,
 } from './skyMeshWgsl.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
+import { attachmentDescriptor } from '../../../gpu/core/attachmentTexture.ts'
 
 /**
  * THE SKY MESHES' CUBE: the image of the sky meshes (the surfaces of a sky material), drawn alone from the sky light's place through the
@@ -78,12 +83,14 @@ function copyStage(
   target: GPUColorTargetState,
   groups: number,
 ) {
-  const prepared = preparedPipeline(device, {
-    label: `Trillion3D sky meshes ${entryPoint}`,
-    layout: 'auto',
-    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
-    fragment: { module, entryPoint, targets: [target] },
-  })
+  const prepared = preparedFullscreen(
+    device,
+    `Trillion3D sky meshes ${entryPoint}`,
+    module,
+    'auto',
+    entryPoint,
+    [target],
+  )
   askedWhileLoading(device, prepared)
   return {
     prepared,
@@ -97,15 +104,8 @@ type CopyStage = ReturnType<typeof copyStage>
  *  its copies and the words they are written from, and which faces hold an image (`written`, a bit each). */
 function cubeOf(device: GPUDevice, width: number, depthBuffer: boolean) {
   const cube = (label: string, format: GPUTextureFormat) =>
-    device.createTexture({
-      label,
-      size: { width, height: width, depthOrArrayLayers: CUBE_FACES },
-      format,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
-  const layersOf = (texture: GPUTexture) =>
-    Array.from({ length: CUBE_FACES }, (_, face) =>
-      texture.createView({ dimension: '2d', baseArrayLayer: face, arrayLayerCount: 1 }),
+    device.createTexture(
+      attachmentDescriptor(label, { width, height: width, depthOrArrayLayers: CUBE_FACES }, format),
     )
   const texture = cube('Trillion3D sky meshes', SKY_LIGHT_CUBE_FORMAT)
   const depthTexture = depthBuffer
@@ -113,18 +113,14 @@ function cubeOf(device: GPUDevice, width: number, depthBuffer: boolean) {
     : undefined
   const module = device.createShaderModule({ label: 'Trillion3D sky meshes', code: SKY_MESH_CODE })
   const block = () =>
-    device.createBuffer({
-      label: 'Trillion3D sky meshes block',
-      size: SKY_MESH_LAYOUT.words * 4,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
+    uniformBuffer(device, 'Trillion3D sky meshes block', SKY_MESH_LAYOUT.words * 4)
   return {
     device,
     width,
     texture,
-    layers: layersOf(texture),
+    layers: cubeFaceTargets(texture),
     depthTexture,
-    depthLayers: depthTexture && layersOf(depthTexture),
+    depthLayers: depthTexture && cubeFaceTargets(depthTexture),
     colour: copyStage(device, module, SKY_MESH_ENTRY, COLOUR_TARGET, CUBE_FACES),
     over: copyStage(device, module, SKY_MESH_ENTRY, OVER_TARGET, CUBE_FACES),
     depth: depthBuffer
@@ -181,14 +177,7 @@ function copy(
     encoder,
     {
       label: 'Trillion3D sky meshes copy',
-      colorAttachments: [
-        {
-          view: target,
-          loadOp: 'clear',
-          clearValue: { r: 0, g: 0, b: 0, a: 1 },
-          storeOp: 'store',
-        },
-      ],
+      colorAttachments: [clearedView(target, { r: 0, g: 0, b: 0, a: 1 })],
     },
     made.pipeline,
     made.group,
@@ -236,12 +225,27 @@ function copyFace(
         blockEntry(c, face),
       ]))
   // The face is held once the encoder that copies it is submitted: one dropped leaves the cube as it was.
-  if (copied && depthCopied)
-    commitOnSubmit(encoder, () => {
-      c.written |= 1 << face
-      c.revision++
-    })
+  if (copied && depthCopied) {
+    const held = stampRecord(encoder, c, FACES)
+    held.faces |= 1 << face
+    held.count++
+  }
   return false
+}
+
+/** The faces an encoder copied into a cube, and how many copies: the cube's once it is submitted
+ *  (`stampRecord`), each copy a revision — one record an encoder, no closure a face. */
+type CopiedFaces = { faces: number; count: number }
+const FACES: StampKind<Cube, CopiedFaces> = {
+  make: () => ({ faces: 0, count: 0 }),
+  clear(copied) {
+    copied.faces = 0
+    copied.count = 0
+  },
+  apply(c, copied) {
+    c.written |= copied.faces
+    c.revision += copied.count
+  },
 }
 
 /** `SkyMeshes.drawFace` of the cube `c`. */
@@ -272,6 +276,8 @@ export function createSkyMeshes(device: GPUDevice, width: number, depthBuffer: b
       return c.revision
     },
     drop(face) {
+      // A copy in flight holds the face as it was: none of the cube's lands (`resetHistory`).
+      resetHistory(c)
       if (!(c.written & (1 << face))) return
       c.written &= ~(1 << face)
       c.revision++

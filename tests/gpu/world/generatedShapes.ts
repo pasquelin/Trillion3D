@@ -1,16 +1,13 @@
 // Generated glTF shapes the proofs compile: the writer of one mesh and its compile, and a dense
 // sphere cooked with simplification — its clusters have levels of detail, so the stretch of a
 // placement decides how much of it is drawn. Nothing here names a site example.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { compileFullCache } from '../../../scripts/native/native-compiler.ts'
+import { compileModel, type CompileOptions } from '../../kit/device/renderHarness.ts'
 import { measureOutput } from '../../../bench/core/paths.ts'
-import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
-import { bufferPacker } from '../../../scripts/dev/fixtures/gltf.ts'
+import { bufferPacker, shapeMeshes } from '../../../scripts/dev/fixtures/gltf.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { PI, TAU } from '../../../packages/math/src/constants.ts'
-import type { HlodOptions } from '../../../packages/sdk-core/src/contracts/hlodOptions.ts'
 import { appendAll, maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The glTF of one mesh, `positions` and `normals` of `count` vertices and its `indices`, painted
@@ -28,6 +25,8 @@ export function shapeSource(
     nodes?: object[]
     skins?: object[]
     scene?: number[]
+    /** The material's glTF fields beside its colour. */
+    surface?: Record<string, unknown>
   } = {},
 ) {
   const indexType = shape.indexType ?? 5123
@@ -68,7 +67,10 @@ export function shapeSource(
       },
     ],
     materials: [
-      { pbrMetallicRoughness: { baseColorFactor: color, metallicFactor: 0, roughnessFactor: 0.8 } },
+      {
+        pbrMetallicRoughness: { baseColorFactor: color, metallicFactor: 0, roughnessFactor: 0.8 },
+        ...extra.surface,
+      },
     ],
     buffers: [{ uri: 'shape.bin', byteLength: padded.length }],
     bufferViews,
@@ -115,35 +117,37 @@ function sphere(rings: number, segments: number) {
 
 /** The compiled manifest of a dense UV sphere cooked with simplification: its clusters have levels
  *  of detail, so the stretch of a placement decides how much of it is drawn. */
-export function sphereModel(name: string, color: number[]) {
-  const out = measureOutput('gpu-proofs', `append-models-${name}`)
-  const source = resolve(out, 'source')
-  shapeSource(source, sphere(160, 240), color)
-  return compileModel(out, source, 'qem-endpoints')
-}
+export const sphereModel = (name: string, color: number[]) =>
+  generatedModel(
+    `append-models-${name}`,
+    (source) => shapeSource(source, sphere(160, 240), color),
+    {
+      simplification: 'qem-endpoints',
+    },
+  )
 
-/** Compiles `source` into `<out>/cache`, with the HLOD `hlod` when it names one, and gives the address of its manifest. */
-export function compileModel(
-  out: string,
-  source: string,
-  simplification?: 'none' | 'qem-endpoints',
-  hlod?: HlodOptions,
+// The proofs that compile a model of their own read it here, beside the shapes they write.
+export { compileModel }
+
+/** The manifest of the scene `write` writes into the source of the proofs' area `name`, compiled
+ *  there as `options` say (`compileModel`). Compiled again at each call: the area is the proof's own.
+ *  The source is emptied first: the area is kept between runs and the compiler takes every file of
+ *  it, so a file an older writer left would add its geometry to the model. */
+export function generatedModel(
+  name: string,
+  write: (source: string) => void,
+  options: CompileOptions = {},
 ) {
-  compileFullCache({
-    cwd: REPOSITORY_ROOT,
-    source,
-    cache: resolve(out, 'cache'),
-    resourceBase: `${pathToFileURL(source).href}/`,
-    simplification,
-    hlod,
-    stdio: ['ignore', 'ignore', 'inherit'],
-  })
-  return pathToFileURL(resolve(out, 'cache/native/full/manifest.json')).href
+  const out = measureOutput('gpu-proofs', name)
+  const source = resolve(out, 'source')
+  rmSync(source, { recursive: true, force: true })
+  write(source)
+  return compileModel(out, source, options)
 }
 
 export type Vec = [number, number, number]
 /** A mesh: its corners, their normals and its triangles' corner ranks. */
-export interface Shape {
+interface Shape {
   positions: number[]
   normals: number[]
   indices: number[]
@@ -161,17 +165,12 @@ export function quad(c: Vec[], n: Vec, shape: Shape = { positions: [], normals: 
 }
 
 /** The glTF buffer views and accessors of `shapes`, and one mesh of one primitive for each, wearing the material of its rank. */
-export function packShapes(shapes: Shape[]) {
+function packShapes(shapes: Shape[]) {
   const { views, accessors, chunks, accessor, byteLength } = bufferPacker(0)
-  const meshes = shapes.map((shape, material) => ({
-    primitives: [
-      {
-        attributes: { POSITION: accessor(shape.positions, 3), NORMAL: accessor(shape.normals, 3) },
-        indices: accessor(shape.indices, 1),
-        material,
-      },
-    ],
-  }))
+  const meshes = shapeMeshes(
+    accessor,
+    shapes.map((shape, material) => ({ material, shape })),
+  )
   return { views, accessors, chunks, byteLength, meshes }
 }
 
@@ -200,6 +199,43 @@ export function box(low: Vec, high: Vec) {
       quad(side > 0 ? corners : corners.reverse(), normal, shape)
     }
   return shape
+}
+
+/** The ground: a square `half` metres from the origin each way in the plane `y = 0`, facing up. */
+export const ground = (half: number) =>
+  quad(
+    [
+      [-half, 0, -half],
+      [-half, 0, half],
+      [half, 0, half],
+      [half, 0, -half],
+    ],
+    [0, 1, 0],
+  )
+
+/** The glTF of `shapes`, one mesh each wearing the material of its rank of `materials`, placed by
+ *  `nodes` all in the scene, and its binary beside it, written in `directory`. */
+export function sceneSource(
+  directory: string,
+  shapes: Shape[],
+  nodes: object[],
+  materials: object[],
+) {
+  const { views, accessors, chunks, byteLength, meshes } = packShapes(shapes)
+  const gltf = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: nodes.map((_, i) => i) }],
+    nodes,
+    meshes,
+    materials,
+    buffers: [{ uri: 'scene.bin', byteLength: byteLength() }],
+    bufferViews: views,
+    accessors,
+  }
+  mkdirSync(directory, { recursive: true })
+  writeFileSync(resolve(directory, 'scene.bin'), Buffer.concat(chunks))
+  writeFileSync(resolve(directory, 'scene.gltf'), JSON.stringify(gltf))
 }
 
 /** A rough dielectric material of colour `rgb`, with the glTF fields `extra` adds. */

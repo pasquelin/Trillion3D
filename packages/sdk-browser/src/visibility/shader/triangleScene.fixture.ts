@@ -1,8 +1,7 @@
 // The stand-ins `shaderRun` lacks, for the page decode's shader tests (`pointHeader.test.ts`,
-// `visOpaque.test.ts`, `pageHeaderReference.test.ts`): WGSL's 3×3 and the `i32` shift the page
-// decode leans on (`homesDecode.test.ts`).
+// `visOpaque.test.ts`, `pageHeaderReference.test.ts`): WGSL's 3×3.
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
-import { F32_SCOPE } from '../../lighting/shaderRunF32.fixture.ts'
+import { F32_SCOPE } from '../../materials/texture/shaderRunF32.fixture.ts'
 
 export type V = number[]
 export type Fn = (...args: unknown[]) => unknown
@@ -23,10 +22,3 @@ export const STRUCTS = {
   bitcast_vec4u: builtins.bitcast_vec3u,
   i32: (x: number) => x | 0,
 }
-/** WGSL integers where the page decode leans on them: `>>` of an `i32` keeps its sign
- *  (`homesDecode.test.ts`; a quotient is the runner's, its operands' types telling it an integer
- *  one). */
-export const integer$b = (op: string, a: number, b: number) =>
-  typeof a === 'number' && typeof b === 'number' && op === '>>' && a < 0
-    ? a >> b
-    : builtins.$b(op, a, b)

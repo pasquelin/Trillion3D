@@ -28,17 +28,28 @@ test('a copied two-line Rust helper is red, and names both modules', () => {
   )
 })
 
-test('a copied TypeScript arrow helper is red', () => {
-  const copy =
-    'const words = (bytes: Uint8Array) =>\n  new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);\n'
-  const groups = duplicateHelpers(
-    new Map([
-      ['packages/sdk-browser/src/a/one.ts', copy],
-      ['packages/sdk-browser/src/b/two.ts', `export ${copy}`],
-    ]),
-  )
-  assert.equal(groups.length, 1)
-})
+const ARROW =
+  'const words = (bytes: Uint8Array) =>\n  new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);\n'
+const BLEND =
+  'pub(crate) fn blend(\n    a: &[f32; 4],\n    b: &[f32; 4],\n) -> [f32; 4] {\n    [a[0] + b[0], 0.0, 0.0, "}".len() as f32]\n}\n'
+
+for (const [name, files] of [
+  [
+    'a copied TypeScript arrow helper is red',
+    [
+      ['packages/sdk-browser/src/a/one.ts', ARROW],
+      ['packages/sdk-browser/src/b/two.ts', `export ${ARROW}`],
+    ],
+  ],
+  [
+    'a Rust copy with a signature over several lines is red',
+    [
+      ['packages/asset-compiler-rust/src/a.rs', BLEND],
+      ['packages/asset-compiler-rust/src/b.rs', BLEND],
+    ],
+  ],
+] as const)
+  test(name, () => assert.equal(duplicateHelpers(new Map(files)).length, 1))
 
 test('same name and signature with a different body is not a copy', () => {
   const groups = duplicateHelpers(
@@ -84,18 +95,6 @@ test('TypeScript copies the old line patterns missed are red', () => {
     )
     assert.equal(groups.length, 1, copy)
   }
-})
-
-test('a Rust copy with a signature over several lines is red', () => {
-  const copy =
-    'pub(crate) fn blend(\n    a: &[f32; 4],\n    b: &[f32; 4],\n) -> [f32; 4] {\n    [a[0] + b[0], 0.0, 0.0, "}".len() as f32]\n}\n'
-  const groups = duplicateHelpers(
-    new Map([
-      ['packages/asset-compiler-rust/src/a.rs', copy],
-      ['packages/asset-compiler-rust/src/b.rs', copy],
-    ]),
-  )
-  assert.equal(groups.length, 1)
 })
 
 test('associated functions, cfg(test) items and cfg(test) modules are not helpers', () => {

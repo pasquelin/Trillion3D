@@ -1,10 +1,13 @@
 import { stagesPending, stagesSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { followsLast } from '../../../frame/loop/imageNumber.ts'
+import { resetHistory } from '../../../gpu/core/stampOnSubmit.ts'
 import {
   heldMakerOf,
   oncePerDeviceOverPrograms,
   sceneMaskKey,
 } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { turnOnSubmit } from '../../../gpu/core/turnOnSubmit.ts'
 import {
   tracedDownsampleOf,
   tracedPrimaryEventsOf,
@@ -22,12 +25,13 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { startedComputeKernel } from '../../../gpu/core/computeStages.ts'
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
-import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
+import { hdrTarget } from '../../../scene/targetFormats.ts'
 import {
   BLEND_EQUATIONS,
   COLOUR_ONLY,
@@ -39,11 +43,8 @@ import {
   TRACE_TRACED_HIT,
   TRACE_TRACED_SCENE,
 } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
-import {
-  fullscreenDescriptor,
-  listSwapped,
-  preparedPipeline,
-} from '../../../lighting/deferred/fullscreen.ts'
+import { listSwapped, preparedFullscreen } from '../../../lighting/deferred/fullscreen.ts'
+import { loadedView } from '../../../gpu/core/passTargets.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceHitReads } from '../../../lighting/surfaceAtlas/frame.ts'
 import { surfaceHitImprintsEntries } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
@@ -87,6 +88,7 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The kernel's workgroup side. */
 const SIDE = 8
@@ -108,16 +110,13 @@ const composePipelines = oncePerDevice((device: GPUDevice) => {
     code: TRACED_TRANSLUCENCY_COMPOSE_WGSL,
   })
   const draw = (entry: string, blend: GPUBlendState, writeMask?: number) =>
-    preparedPipeline(
+    preparedFullscreen(
       device,
-      fullscreenDescriptor(
-        device,
-        module,
-        composeLayout(device),
-        entry,
-        [{ format: HDR_FORMAT, blend, ...(writeMask !== undefined && { writeMask }) }],
-        'Trillion3D traced translucency compose',
-      ),
+      'Trillion3D traced translucency compose',
+      module,
+      composeLayout(device),
+      entry,
+      [hdrTarget(blend, writeMask)],
     )
   return [
     draw('scale', { color: BLEND_EQUATIONS.multiply.color, alpha: SCALED_BY_ALPHA }),
@@ -129,51 +128,42 @@ const composePipelines = oncePerDevice((device: GPUDevice) => {
 const traceKernel = oncePerDeviceOverPrograms(
   (device: GPUDevice, light: LightAtlasFormat, programs) => {
     const label = `Trillion3D traced translucency trace ${light} ${sceneMaskKey(programs)}`
-    const layouts = [
-      device.createBindGroupLayout({ label, entries: tracedTranslucencyEntries(light) }),
-      reflectionLayout(device),
-      device.createBindGroupLayout({ label, entries: tracedTranslucencySceneEntries() }),
-    ]
-    const stages = startedComputeStages(
+    // Over its own group, the reflections' and the scene's.
+    return startedComputeKernel(
       device,
       label,
-      device.createPipelineLayout({ bindGroupLayouts: layouts }),
-      device.createShaderModule({ label, code: tracedTranslucencyProgram(light, programs) }),
+      tracedTranslucencyEntries(light),
+      tracedTranslucencyProgram(light, programs),
       [RTT_TRACE_ENTRY],
+      [
+        reflectionLayout(device),
+        device.createBindGroupLayout({ label, entries: tracedTranslucencySceneEntries() }),
+      ],
     )
-    return { layouts, stages }
   },
 )
 const traceMaker = heldMakerOf(traceKernel)
 
 /** The denoising's three kernels (the resolve, the temporal accumulation, the spatial filter), compiled off the frame, each over its own layout. */
 const denoiseKernels = oncePerDevice((device: GPUDevice) =>
-  ([RTT_RESOLVE_ENTRY, RTT_TEMPORAL_ENTRY, RTT_SPATIAL_ENTRY] as const).map((entry) => {
-    const label = `Trillion3D traced translucency ${entry}`
-    const layouts = [
-      device.createBindGroupLayout({ label, entries: RTT_PASS_ENTRIES[entry]() }),
-      reflectionLayout(device),
-    ]
-    const stages = startedComputeStages(
+  ([RTT_RESOLVE_ENTRY, RTT_TEMPORAL_ENTRY, RTT_SPATIAL_ENTRY] as const).map((entry) => ({
+    entry,
+    // Over its own group and the reflections'.
+    ...startedComputeKernel(
       device,
-      label,
-      device.createPipelineLayout({ bindGroupLayouts: layouts }),
-      device.createShaderModule({ label, code: tracedTranslucencyDenoiseProgram(entry) }),
+      `Trillion3D traced translucency ${entry}`,
+      RTT_PASS_ENTRIES[entry](),
+      tracedTranslucencyDenoiseProgram(entry),
       [entry],
-    )
-    return { entry, layouts, stages }
-  }),
+      [reflectionLayout(device)],
+    ),
+  })),
 )
 
 /** The textures of one size: the trace's three (a texel a block of pixels), the resolved radiance, the history and its past, two each that take turns, and the radiance and throughput the composition reads. */
 function createTextures(device: GPUDevice, size: readonly [number, number], block: number) {
   const make = (label: string, format: GPUTextureFormat, [w, h]: readonly [number, number]) =>
-    device.createTexture({
-      label: `Trillion3D traced translucency ${label}`,
-      size: [w, h],
-      format,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    storageTexture(device, `Trillion3D traced translucency ${label}`, [w, h], format)
   const trace: [number, number] = [ceilDiv(size[0], block), ceilDiv(size[1], block)]
   return {
     size: [size[0], size[1]] as const,
@@ -216,7 +206,8 @@ interface TracedTranslucencyState {
   device: GPUDevice
   textures?: Textures
   params?: GPUBuffer
-  /** The history that holds the last image (0 or 1), the image it was written in, and what the surface atlas's hit reads were. */
+  /** The history that holds the last image (0 or 1), the image it was written in (`run.viewImages`, once
+   *  submitted), and what the surface atlas's hit reads were. */
   turn: 0 | 1
   lastFrame: number
   reads?: ReturnType<typeof surfaceHitReads>
@@ -243,6 +234,23 @@ const states = viewState<TracedTranslucencyState>((state) => {
  *  image that may still name them — the traced reflections module's stop (`releaseReflections`):
  *  whether it held any. */
 export const releaseTracedTranslucency = (gpu: { viewKey?: object }) => states.release(gpu)
+
+/** The history `encoder` writes into the other turn, the next image's once that encoder is
+ *  submitted as the image `image` (`run.images`), never where it is dropped (`commitOnSubmit`). */
+function turnNextOnSubmit(
+  encoder: GPUCommandEncoder,
+  state: TracedTranslucencyState,
+  image: number,
+) {
+  turnOnSubmit(encoder, state, (1 - state.turn) as 0 | 1, image)
+}
+
+/** @internal The history of the view of `gpu`: the turn that holds its last image and the image it
+ *  was written in (`run.images`); none before its first trace. */
+export function tracedTranslucencyHistory(gpu: { viewKey?: object }) {
+  const state = states.get(gpu)
+  return state && { turn: state.turn, lastFrame: state.lastFrame }
+}
 
 function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   let state = states.get(rt.gpu)
@@ -298,11 +306,11 @@ function writeParams(
     0,
   )
   putVec4(paramFloats, P.history, 0, 0, historyValid ? 1 : 0, 0)
-  state.params ??= device.createBuffer({
-    label: 'Trillion3D traced translucency parameters',
-    size: RTT_PARAMS.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  state.params ??= uniformBuffer(
+    device,
+    'Trillion3D traced translucency parameters',
+    RTT_PARAMS.words * 4,
+  )
   device.queue.writeBuffer(state.params, 0, paramWords)
 }
 
@@ -353,7 +361,8 @@ function texturesOf(
   state.resolveGroup = undefined
   state.denoiseGroups[0] = state.denoiseGroups[1] = undefined
   state.spatialGroups[0] = state.spatialGroups[1] = undefined
-  state.lastFrame = -2
+  // The images in flight wrote the textures let go: none of their turns is the new history's.
+  resetHistory(state, { lastFrame: -2 })
   return (state.textures = createTextures(device, size, block))
 }
 
@@ -542,7 +551,7 @@ function encodeCompose(
     })
   const pass = encoder.beginRenderPass({
     label: TRACED_TRANSLUCENCY_COMPOSE_PASS,
-    colorAttachments: [{ view: colour, loadOp: 'load', storeOp: 'store' }],
+    colorAttachments: [loadedView(colour)],
   })
   pass.setViewport(0, 0, size[0], size[1], 0, 1)
   pass.setBindGroup(0, state.composeGroup!)
@@ -596,7 +605,11 @@ export function encodeTracedTranslucency(
   const state = stateOf(rt, device)
   const size = gpu.targetSize
   const textures = texturesOf(state, device, size, tracedDownsampleOf(v))
-  const historyValid = state.lastFrame === run.frame - 1 && !reflection.frame.historyCut
+  // Its history is the image before's where that image was submitted with it (`commitOnSubmit`),
+  // counted in the view's own images drawn (`run.viewImages`): a frame not drawn wrote none, nor moved
+  // the count, and an image another view drew between is none of its own.
+  const image = run.viewImages
+  const historyValid = followsLast(state.lastFrame, image) && !reflection.frame.historyCut
   writeParams(device, state, v, textures, rt, historyValid)
   state.reads = surfaceHitReads(rt, device, state.reads, light)
   traceGroups.reflection = reflectionGroup(reflection, depth, lightView, skyLightReadOf(rt))
@@ -611,7 +624,6 @@ export function encodeTracedTranslucency(
   encodeTraceAndDenoise(encoder, state, trace, denoise, traceGroups, size)
   encodeCompose(device, encoder, state, gpu.hdrView, size, compose)
   run.gpuDrawCalls += 2
-  state.turn = (1 - state.turn) as 0 | 1
-  state.lastFrame = run.frame
+  turnNextOnSubmit(encoder, state, image)
   return true
 }

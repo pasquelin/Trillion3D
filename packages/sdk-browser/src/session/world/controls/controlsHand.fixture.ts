@@ -2,13 +2,14 @@
 // is told, and of where the controls go back (`controlsLetGo.test.ts`, `controlsLost.test.ts`).
 import './avatarFamily.fixture.ts'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { CharacterSettings } from '../../../../../sdk-core/src/collision/characterSettings.ts'
 import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
 import type { CharacterSource } from './controlTargets.ts'
 import type { Avatar } from '../../../modules/avatar/engine.ts'
+import { told } from './avatarTold.fixture.ts'
 
 /** `world.controls` of `kind` over the camera `view.camera` names and a floor's physics — `extra`
  *  joined to it —, each character body it makes and each frame it asks counted (`made`), what an
@@ -45,22 +46,7 @@ export function handWorld(
   return { view, controls, loop, frame, made, surface, reported }
 }
 
-/** A node in a world: what is added under it is in that world, and leaves it once taken out. */
-export function linked() {
-  const scene = new Object3D()
-  scene._link = { pose() {}, structure() {}, content() {}, posed() {} } as never
-  return scene
-}
-
-/** An avatar named `name` whose possession and release are written to `heard`; `unpossessed` runs
- *  after its release is written. */
-export function told(heard: string[], name: string, unpossessed?: () => void): Avatar {
-  return {
-    body: new Object3D(),
-    onPossessed: () => void heard.push(`${name}+`),
-    onUnpossessed: () => (heard.push(`${name}-`), unpossessed?.()),
-  }
-}
+export { linked } from '../linkedNode.fixture.ts'
 
 /** Avatars in `scene`, numbered from 1 as they are made (`made`), each 10 m along x from the one
  *  before and respawning the next from its `onUnpossessed` (`possess`); more than `cap` is a loop

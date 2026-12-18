@@ -1,5 +1,6 @@
 // A runtime reduced to what the view probes read of a frame, over the kit's device: the view probes' tests and the occlusion's drive it.
 
+import { FRAMES_NOT_DRAWN } from '../../frame/loop/imageCount.fixture.ts'
 import { VIEW_LAYOUT } from './worldAtWgsl.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createWebgpuViews } from '../../frame/backend/state/view.ts'
@@ -14,6 +15,7 @@ import { createScreenReflection } from '../reflections/gpu.ts'
 import { placeViewProbes, traceViewProbes } from '../../modules/bounce/kit.fixture.ts'
 import { createDeferredLighting } from './deferred.ts'
 import { gpuHarness } from './contractLighting.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A whole image of the view probes, the pool's pass between the placement and the trace left out: placed, then traced. */
 export function encodeProbeImage(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
@@ -43,7 +45,8 @@ export async function probesRuntime(options: Record<string, unknown> = {}) {
     run: {
       depthDrawn: true,
       diagnostic: 'beauty',
-      frame: 0,
+      // A loading's frames not drawn before the first image: the frame ahead of the images.
+      ...{ frame: FRAMES_NOT_DRAWN, images: 0 },
       gate: { temporalRevision: 0, cam: { eye: [0, 0, 0] } },
     },
     // The session's own bounce state: the host's word (`asked`) a test writes is read through the image's (`wanted`).
@@ -64,7 +67,7 @@ export async function probesRuntime(options: Record<string, unknown> = {}) {
       const before = h.dispatches.length
       encodeProbeImage(rt, h.encoder)
       if (h.dispatches.length > before) return h
-      await new Promise((done) => setImmediate(done))
+      await turns(1)
     }
     throw new Error(rt.bounce.screen?.reason ?? 'the view probes never cast')
   }
@@ -72,7 +75,12 @@ export async function probesRuntime(options: Record<string, unknown> = {}) {
 }
 
 /** The words the lighting was last told of how to read the view probes (`writeViewProbes`). */
-export const viewProbeWords = (h: { writes: { offset: number; data: unknown }[] }) => {
-  const last = h.writes.filter((w) => w.offset === VIEW_LAYOUT.at.viewProbes * 4).at(-1)
+export const viewProbeWords = (h: Written) => lastWordsAt(h, VIEW_LAYOUT.at.viewProbes)
+
+type Written = { writes: { offset: number; data: unknown }[] }
+
+/** The floats last written from word `word` of a buffer among `h`'s writes, none if none was. */
+export const lastWordsAt = (h: Written, word: number) => {
+  const last = h.writes.filter((w) => w.offset === word * 4).at(-1)
   return last ? [...new Float32Array(last.data as ArrayLike<number>)] : []
 }

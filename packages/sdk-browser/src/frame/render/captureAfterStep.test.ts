@@ -27,6 +27,7 @@ import { skyLightSubmitted } from './encodeSkyLight.ts'
 import { flushWebgpuPages } from './flush.ts'
 import { heldCubeCaptures, cubeCaptureHosts } from './cubeCaptureState.ts'
 import { renderWebgpuPages } from './render.ts'
+import { settles, turns } from '../io/captureQuad.fixture.ts'
 
 // The effects' code, which a view's frame draws with, arrived.
 await families.effects.load()
@@ -152,14 +153,12 @@ test('a read of the image asked while an engine capture draws waits till its own
 test('a flush that waits out a capture whose image starts an engine capture waits that one out too, then settles and reads', async (t: TestContext) => {
   const order: string[] = []
   const { rt, seen } = await quadAppliesOnce(order)
-  const { bootstrapState } = rt.services
-  const ensure = bootstrapState.ensure.bind(bootstrapState)
-  t.mock.method(bootstrapState, 'ensure', () => (order.push('settled'), ensure()))
+  settles(t, rt, order)
   // The page's capture, back to back with the engine's that the image drawn after it starts.
   const gate = createDeferred<void>()
   const page = captureAside(rt, SIZE, () => gate.promise)
   const flushing = flushWebgpuPages(rt)
-  for (let k = 0; k < 20; k++) await new Promise((done) => setImmediate(done))
+  await turns()
   order.push('ended')
   gate.resolve()
   await Promise.all([page, flushing])

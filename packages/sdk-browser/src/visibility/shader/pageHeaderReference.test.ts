@@ -10,7 +10,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { PAGE_GEOMETRY_WGSL } from './pageGeometryWgsl.ts'
-import { STRUCTS, integer$b, type Fn } from './triangleScene.fixture.ts'
+import { STRUCTS, type Fn } from './triangleScene.fixture.ts'
 import { decodeGeometryPage, residentGeometryPage } from '../../geometry/codec/geometryPage.ts'
 import { encodePage } from '../../geometry/codec/encodePage.fixture.ts'
 import { randomPage } from '../../geometry/codec/randomPages.fixture.ts'
@@ -118,7 +118,6 @@ function firstDifference(code: string): string | null {
   const { words, placed } = pool()
   const run = shaderRun<Record<string, Fn>>(code, NAMES, {
     ...STRUCTS,
-    $b: integer$b,
     indices: Array.from(words),
     positions: [],
     uvs: [],

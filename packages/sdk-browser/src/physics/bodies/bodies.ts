@@ -1,4 +1,10 @@
-import { BODY_INDEX, engineId, FLAG, MOTION } from '../../../../sdk-core/src/physics/layout.ts'
+import {
+  BODY_INDEX,
+  engineId,
+  FLAG,
+  GENERATION_SHIFT,
+  MOTION,
+} from '../../../../sdk-core/src/physics/layout.ts'
 import { bodyCollision } from '../../../../sdk-core/src/physics/collisionChannels.ts'
 import type { PhysicsType } from '../../../../sdk-core/src/physics/options.ts'
 import type { ObjectPhysics, PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics.ts'
@@ -10,7 +16,8 @@ import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts
 import { holdsPush, takeHeldPush } from '../../../../sdk-core/src/physics/pushes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
-import { reachOf, worldPoseOf } from './bodyFrame.ts'
+import { extentOf, reachOf, worldPoseOf } from './bodyFrame.ts'
+import { centreOf } from './shapeCentre.ts'
 import { assertDirectChild, hasBody, type Bodied } from './bodied.ts'
 import { addSoftBody } from '../soft/softBodies.ts'
 import { createBodyLedger } from './bodyLedger.ts'
@@ -135,6 +142,7 @@ function createBodyClaims(
   parts: ClaimParts,
   host: PhysicsHost,
   state: NonNullable<ObjectPhysics['_state']>,
+  kinematic: Pick<ReturnType<typeof createKinematicMoves>, 'taken'>,
 ) {
   const { slots, ledger } = parts
   const { count } = ledger
@@ -162,13 +170,24 @@ function createBodyClaims(
   }
   /** A slot held by `owner`, its engine id: `bytes` of collision, `softVertices` counted too. A
    *  body no tile holds makes room for itself from the farthest tiles, once all else fits
-   *  (`admit`, `makeRoom`). */
-  const claim = (bytes: number, softVertices: number, owner: SlotOwner) => {
+   *  (`admit`, `makeRoom`). Its velocity is zero until a step or a move writes it: never the one
+   *  the slot's last body left, which a body asleep or at rest is never sent, nor one a kinematic
+   *  move reads from that body's pose (`kinematic.taken`) — a kinematic one's of its shape's
+   *  centre of mass `centre` (`centreOf`). */
+  const claim = (
+    bytes: number,
+    softVertices: number,
+    owner: SlotOwner,
+    centre?: ArrayLike<number>,
+  ) => {
     ledger.admit(owner, bytes, softVertices)
     if (!('tile' in owner)) ledger.makeRoom(bytes)
-    const id = slots.take(owner)
+    const id = slots.take(owner),
+      slot = id & BODY_INDEX
+    state.velocity.fill(0, slot * 6, slot * 6 + 6)
+    kinematic.taken(slot, centre)
     count.bodies++
-    ledger.hold(id & BODY_INDEX, bytes, softVertices)
+    ledger.hold(slot, bytes, softVertices)
     return id
   }
   const { release, removeAt } = createBodyRelease(writer, parts)
@@ -209,9 +228,14 @@ function createBodyAdder(
       )
     }
     const shape = resolveShape(mesh.geometry, size, p.type, p.shape, mesh.name)
-    if (p.type === 'dynamic') owner.reach = reachOf(shape)
-    const id = claim(shape.triangles * TRIANGLE_BYTES, 0, owner)
+    // A moving body's reach, the tiles a dynamic one loads around, and its box, the grass it bends.
+    if (p.type !== 'static') {
+      owner.reach = reachOf(shape)
+      owner.extent = extentOf(shape)
+    }
     const type = p.type // not a soft one: it returned above
+    const centre = type === 'kinematic' ? centreOf(shape) : undefined
+    const id = claim(shape.triangles * TRIANGLE_BYTES, 0, owner, centre)
     const filter = writer.filter(
       bodyCollision({
         ...{ type, sensor: p.sensor },
@@ -312,6 +336,59 @@ function createBodyReconcile(
   ) => reconcileBodies(root, slots, { retired, waiting }, edit, { stale, arrived }, refused)
 }
 
+/** What a world's bodies are made of (`createPhysicsBodies`): their slots, what they count against
+ *  the budget (`bodyLedger.ts`), each soft body's vertex map, their pairs, their kinematic moves,
+ *  their claims and their adder. */
+function bodyParts(
+  writer: CommandWriter,
+  budget: Readonly<PhysicsBudget>,
+  host: PhysicsHost,
+  root: Object3D,
+  state: NonNullable<ObjectPhysics['_state']>,
+  pace: Pace,
+  capsule: Capsule,
+) {
+  const slots = createBodySlots(budget.bodies)
+  /** What the bodies count against the budget (`bodyLedger.ts`); a soft body's vertex map. */
+  const ledger = createBodyLedger(budget)
+  const softMaps: (Uint32Array | null)[] = []
+  const contacts = bodyContacts(slots, capsule)
+  const kinematic = createKinematicMoves(writer, slots.generation, state)
+  const claimParts = { slots, ledger, softMaps, ...contacts }
+  const claims = createBodyClaims(writer, claimParts, host, state, kinematic)
+  const add = createBodyAdder(writer, root, pace, { ledger, softMaps, claims })
+  return { slots, ledger, softMaps, contacts, kinematic, claims, add }
+}
+
+/** The body in slot `index` of `slots` taken out (`removeAt`) and kept in `retired`, asleep
+ *  decorative or refused, until its `physics` is set again. */
+function retireBody(
+  slots: ReturnType<typeof createBodySlots>,
+  removeAt: (index: number) => void,
+  retired: WeakSet<Bodied['physics']>,
+  index: number,
+) {
+  const p = slots.physicsAt(index)
+  removeAt(index)
+  if (p) retired.add(p)
+}
+
+/** The kinematic bodies of `slots` the module added, by engine id (`ids`), their velocity read at
+ *  the centre of mass it built each on from then on (`centres`, three numbers a body); a body gone
+ *  from its slot since passed over. */
+function centredBodies(
+  slots: ReturnType<typeof createBodySlots>,
+  kinematic: ReturnType<typeof createKinematicMoves>,
+  ids: readonly number[],
+  centres: readonly number[],
+) {
+  for (let i = 0; i < ids.length; i++) {
+    const slot = ids[i] & BODY_INDEX
+    if (slots.generation[slot] === ids[i] >>> GENERATION_SHIFT)
+      kinematic.centred(slot, centres.slice(3 * i, 3 * i + 3))
+  }
+}
+
 /**
  * The bodies of a world, by slot: which mesh holds each, and what they count against the budget,
  * simulated in fixed steps of `pace.fixedStep` seconds, the step a soft body is made at read as it
@@ -331,19 +408,16 @@ export function createPhysicsBodies(
   retired = new WeakSet<Bodied['physics']>(),
   capsule: Capsule = { id: -1, eye: null },
 ) {
-  const slots = createBodySlots(budget.bodies)
-  /** What the bodies count against the budget (`bodyLedger.ts`); a soft body's vertex map. */
-  const ledger = createBodyLedger(budget)
-  const softMaps: (Uint32Array | null)[] = []
-  const contacts = bodyContacts(slots, capsule)
-  const claims = createBodyClaims(writer, { slots, ledger, softMaps, ...contacts }, host, state)
+  const parts = bodyParts(writer, budget, host, root, state, pace, capsule)
+  const { slots, ledger, softMaps, contacts, kinematic, claims, add } = parts
   const { claim, release, removeAt } = claims
-  const add = createBodyAdder(writer, root, pace, { ledger, softMaps, claims })
   const edit = { removeAt, add }
   return {
     meshes: slots.meshes,
     /** By slot: compiled nodes moved (`createBodySlots`), last steps (`state`), kinematic moves. */
-    ...{ nested: slots.nested, state, kinematic: createKinematicMoves(writer, slots.generation) },
+    nested: slots.nested,
+    state,
+    kinematic,
     generation: slots.generation,
     /** What the bodies, and the shapes they share, count against the budget. */
     ledger,
@@ -368,13 +442,15 @@ export function createPhysicsBodies(
     remake: (index: number) => remakeBody(slots, ledger.count, index, release, add),
     /** A body asleep decorative or refused: out of the simulation and budget until its `physics`
      *  is set again. */
-    retire(index: number) {
-      const p = slots.physicsAt(index)
-      removeAt(index)
-      if (p) retired.add(p)
-    },
+    retire: (index: number) => retireBody(slots, removeAt, retired, index),
     /** The bodies in line with the scene (`createBodyReconcile`). */
     reconcile: createBodyReconcile(root, slots, retired, edit),
+    /** The kinematic bodies the module added, by engine id (`ids`), and the centre of mass of the
+     *  shape it built each on, three numbers a body (`centres`): what each one's velocity is read
+     *  at from then on (`kinematic.centred`), in place of the page's estimate (`centreOf`). A
+     *  body gone from its slot since is passed over. */
+    centred: (ids: readonly number[], centres: readonly number[]) =>
+      centredBodies(slots, kinematic, ids, centres),
     /** Every body the world holds, removed (physics turned off or the world disposed). */
     clear() {
       for (let i = 0; i < slots.meshes.length; i++) removeAt(i)

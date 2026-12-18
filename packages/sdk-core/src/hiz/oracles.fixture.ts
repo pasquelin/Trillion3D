@@ -18,11 +18,33 @@ export const HIZ_NOTHING = Number.NEGATIVE_INFINITY
 /** The pixels `[first, end)` a cell of `level` holds over an image `size` pixels across: its
  *  `2^level` block clipped to the image, and, as the first level's gather takes the image's last
  *  two pixels, the cell of that last square also the one before it. The one rule of a cell's start. */
-export function hizCellSpan(cell: number, level: number, size: number): [number, number] {
+function hizCellSpan(cell: number, level: number, size: number): [number, number] {
   return [
     Math.min(cell * 2 ** level, Math.max(size, 2) - 2),
     Math.min((cell + 1) * 2 ** level, size),
   ]
+}
+
+/** The least of `depth` over the pixels the cell `(x, y)` of `level` holds (`hizCellSpan`) in an
+ *  image of `width` by `height` pixels, the cell clamped to the level's cells, starting from `from`:
+ *  the farthest depth of the cell, in reversed depth. */
+export function hizCellLeast(
+  depth: (x: number, y: number) => number,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  level: number,
+  from = Infinity,
+) {
+  const side = 2 ** level
+  const cell = (at: number, size: number) => Math.min(Math.max(at, 0), Math.ceil(size / side) - 1)
+  const [x0, x1] = hizCellSpan(cell(x, width), level, width)
+  const [y0, y1] = hizCellSpan(cell(y, height), level, height)
+  let least = from
+  for (let py = y0; py < y1; py++)
+    for (let px = x0; px < x1; px++) least = Math.min(least, depth(px, py))
+  return least
 }
 
 /** The first texel of the square of the cell `cell` over `size` texels: `2·cell`, or, where `gather`

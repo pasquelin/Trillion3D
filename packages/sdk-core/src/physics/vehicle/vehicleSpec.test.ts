@@ -67,7 +67,7 @@ test('every machine is a road vehicle’s: torque per kilogram, final drive, lea
 
 test("the rest is the physics module's own, the wheels cast as each kind's were", () => {
   for (const [kind, spec] of specs) {
-    // The module's `WheelSettingsWV`, `VehicleEngineSettings`, differentials, tracks and lean.
+    // The module's own wheel and engine settings, differentials, tracks and lean.
     assert.deepEqual(spec.longitudinalGrip, [
       [0, 0],
       [0.06, 1.2],

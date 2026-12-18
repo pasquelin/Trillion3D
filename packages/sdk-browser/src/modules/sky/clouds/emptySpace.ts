@@ -1,12 +1,10 @@
 import {
-  COMPUTE,
   computeStorageTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { stageOver } from '../../../gpu/core/computeStages.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
-import { airLayoutEntries } from '../../../lighting/atmosphere/programs.ts'
+import { airCloudPass } from './airCloudPass.ts'
 import { DEFAULT_AIR_SHAPE, type AirShape } from '../../../lighting/atmosphere/shape.ts'
 import {
   CLOUD_EMPTY_SPACE_BINDING as B,
@@ -45,31 +43,24 @@ export const CLOUD_EMPTY_SPACE_DISPATCH = {
  *  programs: asked before the session's first image, started after it, `viewPrograms.ts`), with the
  *  corners option (the froxel's corners are read as well as its centre), the air's programs
  *  written for `shape`. */
-export function createCloudEmptySpacePass(
+export const createCloudEmptySpacePass = (
   device: GPUDevice,
   compiled: <P extends PreparedPipeline<unknown>>(pipeline: P) => P,
   corners: boolean,
   shape: AirShape = DEFAULT_AIR_SHAPE,
-) {
-  const air = device.createBindGroupLayout({
-    entries: airLayoutEntries(CLOUD_TRACE_AIR, COMPUTE, shape),
-  })
-  const cloud = device.createBindGroupLayout({ entries: cloudEmptySpaceLayoutEntries() })
-  const pipeline = compiled(
-    stageOver(
-      device,
-      [air, cloud],
-      emptySpaceProgram(corners, shape).code,
-      CLOUD_EMPTY_SPACE_ENTRY,
-      'Trillion3D cloud empty space',
-    ),
+) =>
+  airCloudPass(
+    device,
+    compiled,
+    {
+      air: CLOUD_TRACE_AIR,
+      cloud: cloudEmptySpaceLayoutEntries(),
+      label: 'Trillion3D cloud empty space',
+    },
+    shape,
+    emptySpaceProgram(corners, shape).code,
+    CLOUD_EMPTY_SPACE_ENTRY,
   )
-  return { air, cloud, pipeline }
-}
-
-/** `GPUTextureUsage`'s flags, written in the clear. */
-const TEXTURE_BINDING = 4,
-  STORAGE_BINDING = 8
 
 /** Bytes of a texel of the table: one 32-bit float. */
 const TABLE_TEXEL_BYTES = 4
@@ -85,7 +76,7 @@ export function emptySpaceTableSlot(device: GPUDevice) {
           label: 'Trillion3D cloud empty space table',
           size: { width: CLOUD_EMPTY_SPACE_SIDE, height: CLOUD_EMPTY_SPACE_SIDE },
           format: CLOUD_EMPTY_SPACE_FORMAT,
-          usage: STORAGE_BINDING | TEXTURE_BINDING,
+          usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
         })
         held = { texture, view: texture.createView() }
       }

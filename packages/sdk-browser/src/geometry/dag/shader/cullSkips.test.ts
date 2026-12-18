@@ -5,6 +5,7 @@
 // tests after it never run; its clip plane has its own file (`clipPlaneCull.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { OCCLUSION_TREE_STALE } from './occlusionWgsl.ts'
 import { DAG_SELECTION_SHADER } from './selectionShader.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
@@ -126,6 +127,22 @@ test('a group of the tree is tested by its distances, the parent groups of its i
   const { run, calls, kept } = descent()
   run.testCell(0, 3)
   assert.deepEqual(calls, order)
+  assert.deepEqual(kept, ['queued'])
+})
+
+// A tree whose fit is owed (`OCCLUSION_TREE_STALE`, #1618 I5): its cells' boxes are not their
+// members', so no test reads them — a member that left its box into the view is never dropped with
+// its group —; each cell is opened, its members tested one by one.
+test('a cell of a tree whose fit is owed is opened untested, its box never read', () => {
+  const read: string[] = []
+  const { run, calls, kept } = descent('frustum', {
+    cutView: { cellBase: 100, occlusion: OCCLUSION_TREE_STALE },
+    cellLow: () => (read.push('box'), [0, 0, 0]),
+    cellHigh: () => (read.push('box'), [1, 1, 1]),
+    boxSight: () => (read.push('sight'), 0),
+  })
+  run.testCell(0, 3)
+  assert.deepEqual([calls, read], [[], []], 'no distance, parent, plane, frustum nor sight')
   assert.deepEqual(kept, ['queued'])
 })
 

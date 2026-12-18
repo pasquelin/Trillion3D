@@ -1,10 +1,13 @@
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import {
   computeStorageTextureEntry,
   computeTextureEntry,
   sequentialEntries,
 } from '../../../gpu/core/computeBindings.ts'
-import { compileKernels, runGenerator } from './generation.ts'
+import { levelView } from '../../../gpu/core/textureViews.ts'
+import { runGenerator } from './generation.ts'
+import { compileKernels } from './kernels.ts'
 import {
   LIGHTNING_CODE,
   LIGHTNING_ENTRY_POINTS,
@@ -31,16 +34,13 @@ export async function createLightningVolume(device: GPUDevice) {
     ],
     LIGHTNING_ENTRY_POINTS,
   )
-  const texture = device.createTexture({
+  const texture = storageTexture(
+    device,
     label,
-    dimension: '3d',
-    size: [LIGHTNING_SIZE, LIGHTNING_SIZE, LIGHTNING_SIZE],
-    mipLevelCount: LIGHTNING_LEVELS,
-    format: 'rgba16float',
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  const level = (mip: number) =>
-    texture.createView({ dimension: '3d', baseMipLevel: mip, mipLevelCount: 1 })
+    [LIGHTNING_SIZE, LIGHTNING_SIZE, LIGHTNING_SIZE],
+    'rgba16float',
+    { dimension: '3d', mips: LIGHTNING_LEVELS },
+  )
   const passes = Array.from({ length: LIGHTNING_LEVELS }, (_, mip) => {
     const size = LIGHTNING_SIZE >> mip
     const side = ceilDiv(size, LIGHTNING_GROUP)
@@ -50,7 +50,10 @@ export async function createLightningVolume(device: GPUDevice) {
       group: device.createBindGroup({
         label,
         layout,
-        entries: sequentialEntries([level(mip), level(mip === 0 ? 1 : mip - 1)]),
+        entries: sequentialEntries([
+          levelView(texture, mip),
+          levelView(texture, mip === 0 ? 1 : mip - 1),
+        ]),
       }),
       workgroups: [side, side, side] as const,
     }

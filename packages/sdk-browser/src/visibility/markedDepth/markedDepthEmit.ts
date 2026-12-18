@@ -1,8 +1,8 @@
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { DEPTH_WRITTEN_WHOLE } from '../../scene/targetFormats.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
-import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { clearedAttachment, depthOnlyPass } from '../../gpu/core/passTargets.ts'
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { MARKED_DEPTH_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import type { MarkedDepthTargets } from './markedDepthTargets.ts'
@@ -17,12 +17,15 @@ const pipelines = oncePerDevice((device) => {
   const code = module(device)
   const make = (entryPoint: string, targets: GPUColorTargetState[]) =>
     preparedPipeline(device, {
-      label: `${MARKED_DEPTH_PASS} ${entryPoint}`,
-      layout: 'auto',
-      vertex: { module: code, entryPoint: FULLSCREEN_ENTRY },
-      fragment: { module: code, entryPoint, targets },
-      primitive: { topology: 'triangle-list' },
-      depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
+      ...fullscreenDescriptor(
+        device,
+        code,
+        'auto',
+        entryPoint,
+        targets,
+        `${MARKED_DEPTH_PASS} ${entryPoint}`,
+      ),
+      depthStencil: DEPTH_WRITTEN_WHOLE,
     })
   return {
     depth: make('emitDepth', []),
@@ -43,15 +46,12 @@ const groups = (withPlacements: boolean) =>
   boundGroups<GPUTextureView, GPUTextureView, GPUBuffer, GPUBuffer>(
     1,
     (device, pipeline, ids, drawn, pages, placements) =>
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: sequentialEntries([
-          ids,
-          drawn,
-          { buffer: pages },
-          ...(withPlacements ? [{ buffer: placements }] : []),
-        ]),
-      }),
+      pipelineGroup(device, pipeline, [
+        ids,
+        drawn,
+        { buffer: pages },
+        ...(withPlacements ? [{ buffer: placements }] : []),
+      ]),
   )
 
 /** The groups of the two pipelines over one session's inputs. */
@@ -60,23 +60,9 @@ const sessionGroups = () => ({ depth: groups(false), depthStencil: groups(true) 
 /** The emission's pass descriptors, the depth alone and with the stencil target: kept, their views
  *  written in place at each image and let go once the pass begun, so an image makes none and they
  *  hold no target. */
-const depthAttachment: GPURenderPassDepthStencilAttachment = {
-  view: undefined!,
-  depthLoadOp: 'clear',
-  depthClearValue: 0,
-  depthStoreOp: 'store',
-}
-const stencilAttachment: GPURenderPassColorAttachment = {
-  view: undefined!,
-  loadOp: 'clear',
-  clearValue: [0, 0, 0, 0],
-  storeOp: 'store',
-}
-const depthPass: GPURenderPassDescriptor = {
-  label: MARKED_DEPTH_PASS,
-  colorAttachments: [],
-  depthStencilAttachment: depthAttachment,
-}
+const depthPass = depthOnlyPass(MARKED_DEPTH_PASS, 0)
+const depthAttachment = depthPass.depthStencilAttachment
+const stencilAttachment = clearedAttachment()
 const stencilPass: GPURenderPassDescriptor = {
   label: MARKED_DEPTH_PASS,
   colorAttachments: [stencilAttachment],

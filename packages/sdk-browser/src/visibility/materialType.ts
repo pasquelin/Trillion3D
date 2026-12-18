@@ -190,7 +190,7 @@ export type VisMaterial = {
   shadingModel?: number
   /** An eye's distance of the iris, 0 to 1, 0.1 where unsaid (the eye model without a graph). */
   irisDistance?: number
-  /** Whether its graph's `shadingModel` output decides its pixels' model (the material says `fromMaterialExpression`); unsaid, it does. */
+  /** Whether its graph's `shadingModel` output decides its pixels' model (the material says `fromMaterialExpression` or names none); unsaid, it does. */
   modelFromGraph?: boolean
   /** The subsurface texture of the surface, read per pixel. */
   subsurfaceMap?: Texture

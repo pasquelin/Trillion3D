@@ -1,4 +1,5 @@
 import type { RootParent } from '../../selection/types.ts'
+import { rootParentOf, type PlacementOf } from '../../../placement/rows/rows.ts'
 import { DAG_NODE_FLOATS, type PackedDag } from '../types.ts'
 import { NODE_KIND, NODE_PARENT, PARENT_ERROR, PARENT_SPHERE } from '../nodeLayout.ts'
 
@@ -29,12 +30,13 @@ export const takesParents = (packed: Pick<PackedDag, 'placementTree' | 'parentNo
 /** The distinct groups `roots` name that no node holds yet (`held`, `PackedDag.parentNodes`): the
  *  nodes a packing of them writes besides their primitives'. */
 export function newParents(
-  roots: Iterable<{ rootParent?: RootParent }>,
+  roots: Iterable<{ placement?: PlacementOf; rootParent?: RootParent }>,
   held: ReadonlyMap<string, number>,
 ) {
   const fresh = new Set<string>()
-  for (const { rootParent } of roots) {
-    const key = rootParent && parentKey(rootParent)
+  for (const root of roots) {
+    const rootParent = rootParentOf(root),
+      key = rootParent && parentKey(rootParent)
     if (key !== undefined && !held.has(key)) fresh.add(key)
   }
   return fresh.size

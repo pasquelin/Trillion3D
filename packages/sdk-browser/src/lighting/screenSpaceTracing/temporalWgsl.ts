@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { DITHER_WGSL, quantizationErrorsOf } from '../../post/taa/colorSpaceWgsl.ts'
-import { VECTOR_CODEC_WGSL } from '../../post/taa/velocityWgsl.ts'
+import { SURFACE_STOOD_WGSL } from '../bounce/screen/vectorsWgsl.ts'
 import { SCREEN_SPACE_BINDINGS, SCREEN_SPACE_INPUTS_WGSL } from './rayCastWgsl.ts'
 import { SCREEN_SPACE_GROUP_SIDE } from './screenSpaceQuality.ts'
 import { SCREEN_SPACE_GROUP } from './screenSpaceView.ts'
@@ -10,6 +10,10 @@ export const TEMPORAL_HISTORY_BINDING = 16
 
 /** The blend of the history with each new image: one eighth. */
 const HISTORY_BLEND = 8
+/** The images the filter averages, less the new one: it keeps `HISTORY_BLEND - 1` parts of its history to the new image's one (`imagesToForget`),
+ *  exactly where its blend averages — each channel over its luma plus 4 (`hdrWeight`), the light a display compresses —, more in linear light
+ *  for a darker history; the clamp to the neighbourhood only brings it nearer (`temporalShare.test.ts`). */
+export const SCREEN_REFLECTION_FILTER_MOST = HISTORY_BLEND - 1
 
 /** The bindings of the history and of the result, the luma-chroma conversions, the history load and the filter's weights. */
 const TEMPORAL_DECLARATIONS_TEXT = `@group(${SCREEN_SPACE_GROUP}) @binding(${TEMPORAL_HISTORY_BINDING}) var historyImage:texture_2d<f32>;
@@ -50,18 +54,16 @@ fn temporalCompute(@builtin(global_invocation_id) id:vec3u){
  let n3=temporalLoad(pixel+vec2i(-1,0));
  let n5=temporalLoad(pixel+vec2i(1,0));
  let n7=temporalLoad(pixel+vec2i(0,1));
- // Where the pixel stood: the camera's motion, or its own vector.
- let prevClip=ssView.clipToPrevClip*vec4f(screen,z,1.0);
- var back=screen-prevClip.xy/prevClip.w;
+ // Where the pixel stood: the camera's motion, or its own vector; nowhere behind the last eye.
  let vectorSize=vec2i(textureDimensions(colorVectors));
  let words=textureLoad(colorVectors,clamp(pixel,vec2i(0),vectorSize-vec2i(1)),0);
- if(hasOwnMotion(words.r)){back=decodeVector(words.r);}
- let pixels=back*size;
+ let stood=surfaceStood(ssView.clipToPrevClip,screen,z,words.r);
+ let pixels=stood.motion*size;
  let velocity=length(pixels);
  let blur=saturate(abs(pixels.x)*2.0+abs(pixels.y)*2.0);
- let historyScreen=screen-back;
+ let historyScreen=stood.past;
  let offScreen=max(abs(historyScreen.x),abs(historyScreen.y))>=1.0;
- let ignoreHistory=offScreen||ssView.temporal.w!=0.0;
+ let ignoreHistory=!stood.placed||offScreen||ssView.temporal.w!=0.0;
 `
 
 /** The filtered image (the plus of five, weighted), its box, and the history read there (bilinear, held within the view and the box). */
@@ -124,10 +126,10 @@ const TEMPORAL_BLEND_TEXT = ` // The aliasing taken back where the history blurr
  * a Catmull-Rom) of their distance from the image's jitter. The history is clamped to the box of those five, and the filtered image
  * takes back some of the unfiltered centre where the history blurred it (the share of sub-pixel motion, over the contrast the box holds). The two
  * are then blended, one eighth the new one (whole after a camera cut), each weighted by one over its luma
- * scaled plus 4. A pixel that moved too far to find its history, or a camera cut, takes the filtered image alone. The result keeps the alpha and is rounded stochastically into the history's half floats.
+ * scaled plus 4. A pixel that moved too far to find its history or stood behind the last eye (`surfaceStood`), or a camera cut, takes the filtered image alone. The result keeps the alpha and is rounded stochastically into the history's half floats.
  */
 export const temporalWgsl = () =>
   wgslProgram(
     TEMPORAL_DECLARATIONS_TEXT + TEMPORAL_MOTION_TEXT + TEMPORAL_FILTER_TEXT + TEMPORAL_BLEND_TEXT,
-    [SCREEN_SPACE_INPUTS_WGSL, VECTOR_CODEC_WGSL, DITHER_WGSL],
+    [SCREEN_SPACE_INPUTS_WGSL, SURFACE_STOOD_WGSL, DITHER_WGSL],
   )

@@ -19,6 +19,7 @@ import {
   setNodeWorldLazy,
 } from './structure.ts'
 import { updateNodeWorldMatrix } from './update.ts'
+import { visitSubtreeAndLeaves } from './links.ts'
 
 /** The pose of node `k` of a family, pseudo-random and the same for every tree that asks. */
 function pose(k: number): [number, number, number, number, number, number, number, number] {
@@ -112,6 +113,21 @@ test('a leaf made lazy leaves the children no walk steps over; made eager again 
   const grandchild = addTransformNode(tree, leaves[1])
   assert.equal(setNodeWorldLazy(tree, leaves[1], true), false, 'it has a child now')
   assert.ok(grandchild >= 0)
+})
+
+test('a subtree and the lazy leaves it holds are visited once each, each leaf before its parent, nothing beside', () => {
+  const { tree, roots, leaves } = family(3, 2, true)
+  // A middle node under the first parent, eager, with lazy leaves of its own.
+  const middle = addTransformNode(tree, roots[0])
+  const under = [addTransformNode(tree, middle), addTransformNode(tree, middle)]
+  updateTransformTree(tree)
+  for (const leaf of under) assert.ok(setNodeWorldLazy(tree, leaf, true))
+  const seen: number[] = []
+  visitSubtreeAndLeaves(tree, roots[0], (node) => seen.push(node))
+  assert.deepEqual(seen, [leaves[0], leaves[1], roots[0], ...under, middle])
+  seen.length = 0
+  visitSubtreeAndLeaves(tree, leaves[2], (node) => seen.push(node))
+  assert.deepEqual(seen, [leaves[2]], 'a lazy leaf alone: itself')
 })
 
 test('removing a parent frees its lazy leaves, releasing it makes them roots, a move to another parent makes them eager', () => {

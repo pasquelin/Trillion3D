@@ -3,6 +3,7 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { startedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
 import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
@@ -21,6 +22,7 @@ import {
 } from '../../../lighting/bounce/diffuseGrid/gatherWgsl.ts'
 import type { FieldMaps } from './maps.ts'
 import { feedbackTileSize, feedbackTileJitterAlong } from './pixelsTile.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The surfaces' view of the normals and roughness, which the gather and the move of the probes read. */
 export const NORMALS_VIEW = viewOf('normalRough')
@@ -91,10 +93,10 @@ function writeGatherWords(
   words[11] = feedbackTileJitterAlong(tile, frame, 1)
 }
 
-/** The gather over the reduced image: its group, then the reflection group. */
 /** The gather's pass descriptor: one, never one an image. */
 const GATHER_PASS: GPUComputePassDescriptor = { label: 'Trillion3D diffuse grid gather' }
 
+/** The gather over the reduced image: its group, then the reflection group. */
 function dispatchGather(
   encoder: GPUCommandEncoder,
   pipeline: GPUComputePipeline,
@@ -144,12 +146,7 @@ function gatherGroup(
 
 /** A target of the gather, `reduced` texels. */
 const gatherTexture = (device: GPUDevice, reduced: readonly [number, number], label: string) =>
-  device.createTexture({
-    label: `Trillion3D diffuse grid ${label}`,
-    size: [...reduced],
-    format: FIELD_GATHER_FORMAT,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
+  storageTexture(device, `Trillion3D diffuse grid ${label}`, [...reduced], FIELD_GATHER_FORMAT)
 
 /** The gather's textures, parameters and group for an image of `size`, the reduction `reduction`: made again by the holder when either moves. */
 export function createFieldPixels(
@@ -160,11 +157,11 @@ export function createFieldPixels(
   const reduced = [ceilDiv(size[0], reduction), ceilDiv(size[1], reduction)] as const
   const diffuse = gatherTexture(device, reduced, 'diffuse light')
   const specular = gatherTexture(device, reduced, 'rough specular')
-  const params = device.createBuffer({
-    label: 'Trillion3D diffuse grid gather parameters',
-    size: FIELD_GATHER_PARAM_WORDS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(
+    device,
+    'Trillion3D diffuse grid gather parameters',
+    FIELD_GATHER_PARAM_WORDS * 4,
+  )
   const words = new Float32Array(FIELD_GATHER_PARAM_WORDS)
   const views = { diffuse: diffuse.createView(), specular: specular.createView() }
   const identity = createWebgpuBindIdentity()

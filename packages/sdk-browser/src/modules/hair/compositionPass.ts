@@ -1,7 +1,8 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { HAIR_COMPOSE_GROUP, hairComposeWgsl } from './compositionWgsl.ts'
@@ -13,11 +14,9 @@ import { OVER_ALPHA_KEPT } from '../../materials/surface/materialBlending.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The lit image the strands are laid on, and the composition's pass: written in place by each image. */
-const compositionTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const COMPOSITION: GPURenderPassDescriptor = frameRecord({
-  label: `${HAIR_STRANDS_PASS_PREFIX}composition`,
-  colorAttachments: [compositionTarget],
-})
+const { target: compositionTarget, descriptor: COMPOSITION } = frameRecord(
+  loadedColourTarget(`${HAIR_STRANDS_PASS_PREFIX}composition`),
+)
 
 /** The strands' own group of the composition: the image block, the tiles, the descriptors, the coverage, the light, the
  *  count of samples and the nearest strand's depth. */
@@ -93,7 +92,7 @@ function makePipeline(
         },
       ],
     },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    primitive: UNCULLED_TRIANGLES,
   })
 }
 
@@ -114,9 +113,10 @@ export const hairComposeBinds = () =>
   boundGroups<HairTiles, HairNodes, HairComposeSources>(
     1,
     (device, pipeline, tiles, nodes, sources) =>
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(1),
-        entries: sequentialEntries([
+      pipelineGroup(
+        device,
+        pipeline,
+        [
           { buffer: sources.image },
           { buffer: tiles.data },
           sources.nodeIndexView,
@@ -124,8 +124,9 @@ export const hairComposeBinds = () =>
           sources.light,
           { buffer: nodes.nodeCounter },
           sources.nearestDepth,
-        ]),
-      }),
+        ],
+        1,
+      ),
   )
 
 /** Lays the strands over `target`, the lit image, drawing the tiles with strands of an image of `size`; `fogGroup` is the

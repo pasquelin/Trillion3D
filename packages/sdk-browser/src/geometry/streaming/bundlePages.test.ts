@@ -6,6 +6,7 @@ import { sha256Hex } from './sha256Hex.ts'
 import { createPageStreamer } from './pageStreamer.ts'
 import { createPageCache } from './pageCache.ts'
 import type { StreamPage } from './types.ts'
+import { servedRanges } from './servedPages.fixture.ts'
 
 /** One file holding one bundle of two pages, `low` then `high`, served by Range: the ranges
  *  asked. */
@@ -13,13 +14,7 @@ async function served(t: TestContext) {
   const low = Uint8Array.of(1, 2, 3, 4),
     high = Uint8Array.of(5, 6, 7, 8, 9, 10, 11, 12),
     file = new Uint8Array([...low, ...high])
-  const asked: string[] = []
-  t.mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
-    const range = (init?.headers as Record<string, string>).Range
-    asked.push(range)
-    const [from, to] = range.slice('bytes='.length).split('-').map(Number)
-    return new Response(file.slice(from, to + 1), { status: 206 })
-  })
+  const asked = servedRanges(t, file)
   const sha256 = await sha256Hex(file.slice().buffer)
   const bundle = 'file.bin#bundle-0'
   const pages: StreamPage[] = [

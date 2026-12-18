@@ -7,6 +7,7 @@ import { session } from './noiseFrame.fixture.ts'
 import { imageSequences, restartImageSequences } from './imageSequences.ts'
 import { dropTaaHistory } from '../../post/taa/landing.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { atImage } from '../loop/imageCount.fixture.ts'
 
 /** A run whose loading moved a revision at each of its first `loaded` images, then — `calm` — stood
  *  still, or — not — kept landing a tile every fourth image, closer than a cycle of the noise, until
@@ -65,6 +66,18 @@ test('without a restart, the jitter counts from the light’s start, and the noi
   assert.notDeepEqual(play(290, false, false).noise, play(291, false, false).noise)
 })
 
+// The restart counts the noise from the images counted (`run.images`, what `noiseFrame` subtracts
+// it from), never the session's frame, which a loading's frames not drawn put ahead of them (#1618).
+test('a restart anchors the noise on the images counted, not on the frame', () => {
+  const world = session()
+  ;(world.rt.context as { worldImageClock?: boolean }).worldImageClock = true
+  ;(world.rt.run.gate as unknown as { cutView(): void }).cutView = () => {}
+  for (let image = 0; image < 5; image++) world.image(image)
+  assert.notEqual(world.rt.run.frame, world.rt.run.images, 'frames not drawn before the images')
+  restartImageSequences(world.rt)
+  assert.equal(world.rt.run.gate.hold.noise.anchor, world.rt.run.images)
+})
+
 test('a world on the wall clock is refused a restart by name, its view left uncut', () => {
   const { rt } = session()
   let cuts = 0
@@ -85,7 +98,7 @@ test('the indices an image draws from are read in place, −1 for what the sessi
     vis: {},
     context: { realClock: real, worldClock: world },
   })
-  rt.run.frame = 12
+  atImage(rt.run, 12)
   const taa = rt.gpu.temporal!.frame
   taa.sample = 3
   taa.accumulated = 9

@@ -18,13 +18,15 @@ import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { aMillisecond, stepUntil } from '../../../../../tests/kit/turns.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /** One frame of `rt`'s main view, drawn or held and flushed, the compiles it asked given time to
  *  land: its verdict (`FrameMetrics.frameVerdict`). */
 async function frame(rt: WebgpuPagesRuntime) {
   renderWebgpuPages(rt, camera())
   await flushWebgpuPages(rt)
-  await new Promise((land) => setTimeout(land, 1))
+  await aMillisecond()
   return rt.run.frameVerdict
 }
 
@@ -35,7 +37,7 @@ function pulsing() {
   const decals = createSceneDecalStore()
   decals.add({
     id: 'pulse',
-    matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    matrix: Array.from(IDENTITY_MATRIX4),
     graph: pulse,
   })
   return decals
@@ -75,7 +77,7 @@ test('a view drawn beside the main one, its decal out of sight, never makes the 
     renderScale: 1,
   })
   t.after(() => disposeWebgpuPages(rt))
-  for (let k = 0; k < 100 && !laid(gpu); k++) await frame(rt)
+  await stepUntil(() => laid(gpu), 100, frame, rt)
   assert.ok(laid(gpu), 'the main view laid the decal')
   const side = createWebgpuView(16, 16, { role: VIEW_ROLE.aside })
   useWebgpuView(rt, side)

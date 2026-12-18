@@ -9,7 +9,7 @@ import {
   type RAGDOLL_SHOT_ARMS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { RagdollTuningPatch } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
-import { angleOf, type NO_REACTIONS, tipOf, tune, UP } from './ragdollBehaviour.fixture.ts'
+import { angleOf, tipOf, tune, UP } from './ragdollBehaviour.fixture.ts'
 import { frames, rankOf, trunkOf } from './ragdollBehaviourBody.fixture.ts'
 import {
   after,
@@ -18,6 +18,7 @@ import {
   FROM_FRONT,
   SHOT_SETTLE,
   shotBody,
+  type NO_REACTIONS,
 } from './ragdollBehaviourShot.fixture.ts'
 import type { Ragdoll, RagdollReflexes } from './ragdollTypes.ts'
 

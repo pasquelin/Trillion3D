@@ -1,7 +1,7 @@
 import type { PlacedObject } from '../../../sdk-core/src/world/object/placedObjects.ts'
 import { noticeRefused, type WorldNotices } from '../diagnostic/world/worldNotices.ts'
 import type { Engine, EngineContext } from '../session/engine/types.ts'
-import { shown } from '../session/world/volumes.ts'
+import { shown } from '../session/world/meshRecords.ts'
 import { createNamedStoreApi } from './namedStoreApi.ts'
 
 /** The writes of one store of named objects the placed nodes of one type are put in: an object is its node's settings, its name

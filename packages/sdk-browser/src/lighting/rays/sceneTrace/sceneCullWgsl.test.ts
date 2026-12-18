@@ -3,6 +3,7 @@
 // bounds then the instance's — which a twin written from their formulas states
 // independently, on chosen placements and on placements drawn at random.
 import test from 'node:test'
+import { declaredBindings } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
 import assert from 'node:assert/strict'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 import { assertProgramAssembles, topLevelNames } from '../../../gpu/core/wgslNames.fixture.ts'
@@ -32,14 +33,12 @@ import {
 test('the program assembles and names the pass’s entry, its group and its bindings', () => {
   assertProgramAssembles(SCENE_CULL_WGSL)
   assert.ok(topLevelNames(SCENE_CULL_WGSL).includes(SCENE_CULL_ENTRY))
-  const declared = [
-    ...SCENE_CULL_WGSL.matchAll(/@group\((\d+)\) @binding\((\d+)\) var(?:<(\w+))?/g),
-  ].map((m) => [Number(m[1]), Number(m[2]), m[3]] as const)
+  const declared = declaredBindings(SCENE_CULL_WGSL)
   const entries = sceneCullLayoutEntries()
   assert.deepEqual(
     declared
-      .filter(([group]) => group === 1)
-      .map(([, binding]) => binding)
+      .filter(({ group }) => group === 1)
+      .map(({ binding }) => binding)
       .sort(),
     entries.map(({ binding }) => binding).sort(),
   )
@@ -50,8 +49,8 @@ test('the program assembles and names the pass’s entry, its group and its bind
   // The cut's tables are group 0, at the culling's bindings, the poses the previous image drew beside them; the pass writes the table, so it declares it writable.
   assert.deepEqual(
     declared
-      .filter(([group]) => group === 0)
-      .map(([, binding]) => binding)
+      .filter(({ group }) => group === 0)
+      .map(({ binding }) => binding)
       .sort(),
     sceneCullTablesLayoutEntries()
       .map(({ binding }) => binding)

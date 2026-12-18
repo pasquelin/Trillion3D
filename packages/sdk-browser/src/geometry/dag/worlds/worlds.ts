@@ -11,6 +11,8 @@ import {
   PAGE_COUNT_WORD,
   RECORD_SHIFT_WORD,
   PARENT_WORD,
+  STAND_IN_FREE,
+  STAND_IN_WORD,
   ROOT_WORD,
   INFO_SHIFT_WORD,
 } from '../frameTable.ts'
@@ -51,7 +53,7 @@ export function changedWorlds(
  */
 export function primitiveFrameWords(
   packed: Pick<PackedDag, 'worldCount' | 'worldSources' | 'rootNodes' | 'recordShift'> &
-    Partial<Pick<PackedDag, 'mark' | 'drawDistance' | 'parentNode' | 'cutLinks'>>,
+    Partial<Pick<PackedDag, 'mark' | 'drawDistance' | 'parentNode' | 'standIn' | 'cutLinks'>>,
 ) {
   const worldCount = Math.max(1, packed.worldCount)
   const frameData = new Float32Array(worldCount * FRAME_ROW_WORDS)
@@ -63,7 +65,9 @@ export function primitiveFrameWords(
 export function writePrimitiveWords(
   frameData: Float32Array,
   packed: Pick<PackedDag, 'worldSources' | 'rootNodes' | 'recordShift'> &
-    Partial<Pick<PackedDag, 'mark' | 'drawDistance' | 'parentNode' | 'cutLinks' | 'infoShift'>>,
+    Partial<
+      Pick<PackedDag, 'mark' | 'drawDistance' | 'parentNode' | 'standIn' | 'cutLinks' | 'infoShift'>
+    >,
   w: number,
 ) {
   const at = primitiveWordAt(w),
@@ -80,4 +84,6 @@ export function writePrimitiveWords(
   frameData[at + DRAW_FAR_WORD] = distance?.max ?? 0
   // The node holding the group above its root, an instance of an assembly's alone.
   frameInts[at + PARENT_WORD] = packed.parentNode?.[w] ?? NO_INDEX
+  // The stand-in it gives way to, free for none (`STAND_IN_WORD`).
+  frameInts[at + STAND_IN_WORD] = packed.standIn?.[w] ?? STAND_IN_FREE
 }

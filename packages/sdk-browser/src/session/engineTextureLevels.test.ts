@@ -8,6 +8,7 @@ import type { ClusterManifest } from '../../../sdk-core/src/contracts/geometry.t
 import type { ExplorerSession } from './session.ts'
 import type { MeasuredWorldOptions } from './options.ts'
 import { createPageCache } from '../geometry/streaming/pageCache.ts'
+import { turns } from '../../../../tests/kit/turns.ts'
 
 /**
  * Behaviour: the reader of baked texture levels follows the CACHE: a cache that files levels hands
@@ -49,29 +50,26 @@ const run = (
   session: Partial<ExplorerSession> = {},
 ) => probeEngineContext(metadata(cacheTextures), pageSources, { options, probe, session, ranks })
 
-test('a cache with baked chains hands the reader of its levels to its textures', async () => {
-  // `createTextureLevelReader` needs the browser decoder to hand a level back; Node has none.
+/** The context of a session whose cache files baked chains, made with a browser's decoder in
+ *  place: `createTextureLevelReader` needs one to hand a level back, and Node has none. */
+async function bakedContext() {
   const scope = globalThis as { createImageBitmap?: unknown }
   scope.createImageBitmap = async () => ({})
   try {
-    const context = await run({}, { url: 'textures/v4' })
-    assert.equal(typeof readerOf(context), 'function')
+    return await run({}, { url: 'textures/v4' })
   } finally {
     delete scope.createImageBitmap
   }
+}
+
+test('a cache with baked chains hands the reader of its levels to its textures', async () => {
+  assert.equal(typeof readerOf(await bakedContext()), 'function')
 })
 
 // Behaviour (#745): with no world, the levels count in the session's own CPU total, among its
 // pages, never in a store of their own outside it.
 test("the baked levels are held in the cache the session's pages are read through", async () => {
-  const scope = globalThis as { createImageBitmap?: unknown }
-  scope.createImageBitmap = async () => ({})
-  try {
-    const context = await run({}, { url: 'textures/v4' })
-    assert.equal(readerOf(context)?.store, ownCache)
-  } finally {
-    delete scope.createImageBitmap
-  }
+  assert.equal(readerOf(await bakedContext())?.store, ownCache)
 })
 
 test('a cache that bakes no texture chain hands no reader over', async () => {
@@ -153,7 +151,7 @@ test('a failed preparation is thrown without waiting for the release, still diag
   }
   const probe = { id: 'webgpu-page-raster', prepare, dispose: failing }
   await assert.rejects(run({}, undefined, probe, { diagnose } as never), /prepare failed/)
-  await new Promise(setImmediate)
+  await turns(1)
   assert.deepEqual(phases, [
     'engine-preparation-start',
     'engine-preparation-error',

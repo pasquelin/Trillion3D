@@ -17,7 +17,8 @@ import { car } from './car.ts'
 import { cube } from './cube.ts'
 import { atSpeed, ghostMotions, SPEEDS } from './ghost.ts'
 import { isGhost, type ChartPose } from './chart.ts'
-import { dressed, freshPanels, STEP_MS } from './charts.fixture.ts'
+import { freshPanels } from '../controls.fixture.ts'
+import { dressed, panelled, STEP_MS } from './charts.fixture.ts'
 
 const FOLDER = 'bench/kit/charts'
 /** Where a chart's proof stands: a GPU proof on Dawn, or the checker of a play of its page in a
@@ -128,6 +129,26 @@ test('the cube chart lays the count of cubes asked, up and down, the camera back
   assert.equal(world.scene.children.length, room + 25)
 })
 
+// Mutants: the grid's `setVisible` left out of `onChange`, red on the grid the control hides; the
+// grid hidden at first, red on the first reading.
+test('the cube chart shows the guides’ ground grid at first, and its control hides and shows it', async (t) => {
+  let grid: { readonly visible: boolean } | undefined
+  await panelled(t, cube, undefined, (world) => {
+    const made = world.guides.grid.bind(world.guides)
+    t.mock.method(
+      world.guides,
+      'grid',
+      (...args: Parameters<typeof made>) => (grid = made(...args)),
+    )
+  })
+  assert.ok(grid, 'the chart draws a ground grid')
+  assert.equal(grid.visible, true, 'shown at first')
+  pressControl('groundGrid', false)
+  assert.equal(grid.visible, false, 'its control hides it')
+  pressControl('groundGrid', true)
+  assert.equal(grid.visible, true, 'and shows it again')
+})
+
 // Mutants: the `turnedAt` guard removed (`if (time === turnedAt) return`), red on the turn a paused
 // frame leaves standing; `turnedAt = NaN` left out of `lay`, red on the cube a new count adds, which
 // stays unturned.
@@ -193,9 +214,7 @@ test('the page’s controls play the chosen motion and speed at the world’s ti
 // Mutants: the car's way run read at a fixed speed whatever the slider, red on the step; read from
 // the world's time (`time * speed`), red on the step after the new speed.
 test('the car’s page drives it at the speed chosen, a new speed going on from where it stands, and the pause stands it', async (t) => {
-  freshPanels(t)
-  const { world, dressed: chartWorld } = await dressed(t, car)
-  controls(car.controls ?? {}, chartWorld.onChange)
+  const { world, dressed: chartWorld } = await panelled(t, car)
   pressControl('speed', 2)
   const x = () => chartWorld.mover.position.x
   world.render()

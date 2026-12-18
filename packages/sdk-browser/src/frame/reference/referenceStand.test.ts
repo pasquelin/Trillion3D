@@ -2,11 +2,11 @@
 // sample's offset reaches the render matrices as the temporal pass's jitter does — a world point
 // moves by the offset, in pixels, right and up — and never the engine camera; the hold asks no term
 // owed to a clock; the exposure jumps then is kept; the samples' draws are forced; the release puts
-// the view and every value the stand changed back; a planar mirror in view, or in a sample's own image,
-// refuses the reference.
+// the view and what it lent back; a planar mirror in view, or in a sample's own image, refuses the reference. Its
+// render scale and temporal antialiasing: `referenceSettings.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createCadence, NEVER } from '../../diagnostic/time/gpu/cadence.ts'
+import { NEVER } from '../../diagnostic/time/gpu/cadence.ts'
 import {
   ALL_ASKS,
   CAUSE,
@@ -16,55 +16,9 @@ import {
 } from '../../diagnostic/why/names.ts'
 import { taaRenderJitter, taaRenderMatrix, taaRenderProjection } from '../../post/taa/frame.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
-import { createFrameHold } from '../revisions.ts'
 import { standReference } from './referenceStand.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { originCamera as camera, pixelOf } from '../../post/taa/renderPixel.fixture.ts'
-
-/** The samples' mean as the stand lends it (`createReferenceMean`): the lit image as it is, its
- *  destruction counted in `destroyed`. */
-const destroyed: unknown[] = []
-const meanOf = async () => {
-  const mean = {
-    add: (_: GPUCommandEncoder, lit: GPUTextureView) => lit,
-    destroy: () => void destroyed.push(mean),
-  }
-  return mean
-}
-
-/** A runtime of the state the stand reads, its main view drawn `width × height` at `bounds`, the page having asked
- *  `scale`, its temporal antialiasing at `level`. */
-function runtime(bounds = { auto: false, min: 1, max: 1 }, scale?: unknown, level = 'off') {
-  const asked: unknown[] = [],
-    jumps: unknown[] = [],
-    broken: number[] = []
-  const control = {
-    bounds,
-    asked: scale,
-    set: (next: unknown) => void (asked.push(next), (control.asked = next)),
-  }
-  const main = { scale: control, overrides: NO_OVERRIDES }
-  const rt = {
-    views: { main, active: main },
-    run: {
-      frame: 41,
-      gate: {
-        hold: createFrameHold(1, 0),
-        temporalRevision: 7,
-        resourcesChanged() {},
-        breakView: (cause: number) => void broken.push(cause),
-      },
-    },
-    capabilities: { unsupported: [] },
-    gpu: {
-      temporalLevel: level,
-      targetSize: [8, 4],
-      exposure: { jumpNext: (...args: unknown[]) => void jumps.push(args) },
-    },
-    timing: { forced: createCadence() },
-  }
-  return { rt: rt as unknown as WebgpuPagesRuntime, main, asked, jumps, broken }
-}
+import { destroyed, meanOf, runtime } from './referenceStand.fixture.ts'
 
 test('a sample’s offset moves every world point by that many pixels, right and up, through the render matrices alone', async () => {
   const { rt, main } = runtime()
@@ -130,26 +84,10 @@ test('the exposure jumps at each frame of the hold, is kept from the samples on,
   assert.equal(
     rt.run.gate.hold.noise.anchor,
     41,
-    'the first sample at index 1, whatever the view held',
+    'the first sample at index 1, whatever the view held: counted from the images, not the frame',
   )
   stand.release()
   assert.equal(rt.timing.forced.every, NEVER)
-})
-
-test('the render scale is set to 1 only where the page asked another', () => {
-  assert.deepEqual(runtime().asked, [])
-  standReference(runtime().rt, meanOf)
-  for (const bounds of [
-    { auto: true, min: 0.5, max: 1 },
-    { auto: false, min: 0.5, max: 0.5 },
-  ]) {
-    const { rt, asked } = runtime(bounds)
-    standReference(rt, meanOf)
-    assert.deepEqual(asked, [1])
-  }
-  const kept = runtime()
-  standReference(kept.rt, meanOf)
-  assert.deepEqual(kept.asked, [], 'a view at 1 keeps its hold')
 })
 
 test('the release takes back only the jitter it lent: an override the page wrote during the capture stays', () => {
@@ -204,16 +142,4 @@ test('a planar mirror in view refuses the reference by name: at the stand before
   mirror = 'floor'
   assert.throws(() => stand.sampleDrawn(), refused, 'the sample’s own image')
   stand.release()
-})
-
-test('the release gives back every value the stand changed: the render scale the page asked, the temporal antialiasing, the terms the hold asks', async () => {
-  const { rt, main } = runtime({ auto: true, min: 0.5, max: 1 }, 'auto', 'max')
-  const values = () => [main.scale.asked, rt.gpu.temporalLevel, rt.run.gate.hold.asks]
-  const before = values()
-  const stand = standReference(rt, meanOf)
-  await stand.beginSamples()
-  stand.sample({ x: 0.25, y: 0.25 })
-  assert.deepEqual(values(), [1, 'off', STANDING_ASKS], 'stood')
-  stand.release()
-  assert.deepEqual(values(), before, 'given back')
 })

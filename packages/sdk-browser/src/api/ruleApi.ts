@@ -68,6 +68,9 @@ export interface ExplorerRuleApi {
    *  vehicles' sounds, the speed changes a knock is heard from and at full, the metres a vehicle is
    *  heard over and its Doppler effect; read by the next physics tick. */
   setVehicleSounds: FamilyWriter<'vehicleSounds'>
+  /** Writes the wind's setting `field` (`windOptions.ts`): the way it blows, its speed, its
+   *  gusts' strength and frequency and the size of its swirls; read by the next frame. */
+  setWind: FamilyWriter<'wind'>
   /** Writes the shading's setting `field` (`shadingOptions.ts`): how the shading bins hold each
    *  material class's pixels. */
   setShading: FamilyWriter<'shading'>

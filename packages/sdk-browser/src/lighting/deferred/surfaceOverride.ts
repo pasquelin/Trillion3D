@@ -4,9 +4,11 @@ import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { FLAGS_VIEW, SURFACE_COLOURS_FORMAT } from '../../materials/surface/surfaceOutputs.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import type { ViewOverrides } from '../../frame/backend/state/viewOverrides.ts'
-import { fullscreenDescriptor, preparedPipeline } from './fullscreen.ts'
+import { preparedFullscreen } from './fullscreen.ts'
+import { loadedView } from '../../gpu/core/passTargets.ts'
 import { REWRITE_CODE } from './surfaceRewriteWgsl.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /**
  * THE SURFACE REWRITE of a view that overrides its surfaces (`ViewOverrides`): before any light
@@ -23,7 +25,7 @@ const WORDS = 8
 
 /** What is made once for a device, and the copy of the surfaces last rewritten. */
 interface Rewriter {
-  readonly pipeline: ReturnType<typeof preparedPipeline>
+  readonly pipeline: ReturnType<typeof preparedFullscreen>
   readonly layout: GPUBindGroupLayout
   readonly block: GPUBuffer
   readonly words: Float32Array<ArrayBuffer>
@@ -68,23 +70,16 @@ function createRewriter(device: GPUDevice): Rewriter {
   })
   const target: GPUColorTargetState = { format: SURFACE_COLOURS_FORMAT }
   return {
-    pipeline: preparedPipeline(
+    pipeline: preparedFullscreen(
       device,
-      fullscreenDescriptor(
-        device,
-        module,
-        layout,
-        'rewriteSurface',
-        [target, target],
-        'Trillion3D surface rewrite',
-      ),
+      'Trillion3D surface rewrite',
+      module,
+      layout,
+      'rewriteSurface',
+      [target, target],
     ),
     layout,
-    block: device.createBuffer({
-      label: 'Trillion3D surface rewrite block',
-      size: WORDS * 4,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    block: uniformBuffer(device, 'Trillion3D surface rewrite block', WORDS * 4),
     words: new Float32Array(new ArrayBuffer(WORDS * 4)),
   }
 }
@@ -141,7 +136,7 @@ function heldOf(device: GPUDevice, made: Rewriter, surfaces: SurfaceBuffer) {
         { binding: 2, resource: { buffer: made.block } },
       ],
     }),
-    targets: [0, 1].map((at) => ({ view: layer(at), loadOp: 'load', storeOp: 'store' })),
+    targets: [0, 1].map((at) => loadedView(layer(at))),
   })
 }
 

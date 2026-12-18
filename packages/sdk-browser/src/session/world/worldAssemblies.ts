@@ -86,6 +86,9 @@ export function worldAssemblies(parts: Parts, family: AssembliesFamily = familie
     reopened: () => held.made?.reopened(),
     /** `node` moved, hid, showed or changed how it casts (`Assemblies.moved`). */
     moved: (node: Object3D) => held.made?.moved(node),
+    /** The run-time assembly `object` is placed in now (`Assemblies.of`): `null` before the code
+     *  arrived, no placement having joined one. */
+    of: (object: Object3D) => held.made?.of(object) ?? null,
     /** One step before a frame (`Assemblies.step`): true while something waits on a frame. */
     step: (session: ModelSession | undefined) => held.made?.step(session) ?? false,
     /** The world is gone (`runtime.ts`): its assemblies let go, none made after. */

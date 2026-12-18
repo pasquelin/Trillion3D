@@ -6,13 +6,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../lighting/deferred/compileLedger.ts'
+  firstImageWaits,
+  landUntil,
+  swappedAfterFirstImage,
+} from '../../lighting/deferred/swapIn.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { startedComputeStages } from './computeStages.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 installGpuGlobals()
 
@@ -29,10 +31,10 @@ test("started stages wanted before the session's first image hold it until they 
   const gate = tellingGate()
   assert.equal(pipelinesCompiling(device), false, 'started: no frame waits for them yet')
   assert.equal(stages.swapped(gate), false, 'compiling: the pass waits')
-  assert.equal(pipelinesCompiling(device), true, 'the first image waits for them')
-  for (let tries = 0; tries < 5 && !stages.ready; tries++) await land()
-  assert.equal(stages.swapped(gate), true, 'landed: the pass runs')
-  assert.equal(pipelinesCompiling(device), false, 'nothing held once they landed')
+  await firstImageWaits(device, gate.told, async () => {
+    await landUntil(land, () => stages.ready)
+    assert.equal(stages.swapped(gate), true, 'landed: the pass runs')
+  })
 })
 
 test("started stages compiling after the first image hold no frame: a page's read waits for them, and their landing draws a view at rest again, once", async () => {
@@ -43,17 +45,15 @@ test("started stages compiling after the first image hold no frame: a page's rea
   const { told } = gate
   assert.equal(stages.swapped(gate), false, 'compiling: the image drawn without them')
   assert.equal(stages.swapped(gate), false, 'asked again by the next image')
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
-  const read = swapsSettled(device)
-  assert.ok(read, "a page's read waits for them")
-  let settled = false
-  void read.then(() => (settled = true))
-  await new Promise((tick) => setImmediate(tick))
-  assert.equal(settled, false, 'the read does not end before they land')
-  for (let tries = 0; tries < 5 && told.length === 0; tries++) await land()
-  assert.deepEqual(told, [CAUSE.programLanded], 'their landing draws the view again, once')
-  assert.equal(settled, true, 'the read ends once they landed')
-  assert.equal(stages.swapped(gate), true, 'landed: the pass runs')
-  assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
+  const landed = async (read: Promise<undefined>) => {
+    let settled = false
+    void read.then(() => (settled = true))
+    await turns(1)
+    assert.equal(settled, false, 'the read does not end before they land')
+    await landUntil(land, () => told.length > 0)
+    assert.equal(settled, true, 'the read ends once they landed')
+    assert.equal(stages.swapped(gate), true, 'landed: the pass runs')
+  }
+  await swappedAfterFirstImage(device, told, landed, 1)
   assert.deepEqual(told, [CAUSE.programLanded], 'a compiled set tells nothing more')
 })

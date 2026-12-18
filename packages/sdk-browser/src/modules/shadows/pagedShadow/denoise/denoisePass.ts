@@ -53,7 +53,6 @@ import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import {
   compilesOf,
   listSwapped,
-  preparedComputePipeline,
   type PreparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
 import type { LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
@@ -69,6 +68,8 @@ import {
   pagedShadowDenoiseTilesWgsl,
 } from './denoiseTilesWgsl.ts'
 import { PN_REACH, pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
+import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
+import { preparedComputeStage, stageOver } from '../../../../gpu/core/computeStages.ts'
 
 const STEP: GPUComputePassDescriptor = { label: PAGED_SHADOW_DENOISE_PASS }
 const TILES_STEP: GPUComputePassDescriptor = { label: PAGED_SHADOW_DENOISE_TILES_PASS }
@@ -195,11 +196,14 @@ function markPipesOf(device: GPUDevice): MarkPipes {
   })
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
   const make = (entryPoint: string) =>
-    preparedComputePipeline(device, {
-      label: `${PAGED_SHADOW_DENOISE_TILES_PASS}.${entryPoint}`,
-      layout: pipelineLayout,
-      compute: { module, entryPoint },
-    })
+    preparedComputeStage(
+      device,
+      pipelineLayout,
+      module,
+      entryPoint,
+      undefined,
+      `${PAGED_SHADOW_DENOISE_TILES_PASS}.${entryPoint}`,
+    )
   held.made = { layout, mark: make('pagedShadowDenoiseMark'), args: make('pagedShadowDenoiseArgs') }
   return held.made
 }
@@ -241,29 +245,21 @@ function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
       computeStorageEntry(TILE_BINDING.stats, true),
     ],
   })
-  const pipeline = preparedComputePipeline(device, {
-    label: `${PAGED_SHADOW_DENOISE_PASS}.${kind}`,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    compute: {
-      module: device.createShaderModule({
-        label: `${PAGED_SHADOW_DENOISE_PASS}.${kind}`,
-        code: kind === 'penumbra' ? pagedShadowPenumbraWgsl() : pagedShadowDenoiseWgsl(kind),
-      }),
-      entryPoint: 'pagedShadowDenoise',
-    },
-  })
-  const stats = preparedComputePipeline(device, {
-    label: `${PAGED_SHADOW_DENOISE_TILES_PASS}.${kind}`,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [statsLayout] }),
-    compute: {
-      module: device.createShaderModule({
-        label: `${PAGED_SHADOW_DENOISE_TILES_PASS}.${kind}`,
-        // The penumbra's tiles are those of the suns' shares.
-        code: pagedShadowDenoiseTilesWgsl(kind === 'penumbra' ? 'sun' : kind),
-      }),
-      entryPoint: 'pagedShadowDenoiseTiles',
-    },
-  })
+  const pipeline = stageOver(
+    device,
+    [layout],
+    kind === 'penumbra' ? pagedShadowPenumbraWgsl() : pagedShadowDenoiseWgsl(kind),
+    'pagedShadowDenoise',
+    `${PAGED_SHADOW_DENOISE_PASS}.${kind}`,
+  )
+  const stats = stageOver(
+    device,
+    [statsLayout],
+    // The penumbra's tiles are those of the suns' shares.
+    pagedShadowDenoiseTilesWgsl(kind === 'penumbra' ? 'sun' : kind),
+    'pagedShadowDenoiseTiles',
+    `${PAGED_SHADOW_DENOISE_TILES_PASS}.${kind}`,
+  )
   const { mark, args } = markPipesOf(device)
   made = { layout, statsLayout, pipeline, stats, stages: [pipeline, stats, mark, args] }
   byKind.set(kind, made)
@@ -298,11 +294,7 @@ function stateOf(device: GPUDevice, held: DenoiseHolder) {
   if (!state) {
     const stride = ringStride(device.limits)
     state = {
-      ring: device.createBuffer({
-        label: `${PAGED_SHADOW_DENOISE_PASS}.params`,
-        size: stride * RING_SLOTS,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
+      ring: uniformBuffer(device, `${PAGED_SHADOW_DENOISE_PASS}.params`, stride * RING_SLOTS),
       stride,
       slot: 0,
       scratch: new Map(),

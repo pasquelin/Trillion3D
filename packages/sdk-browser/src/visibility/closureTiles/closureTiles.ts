@@ -1,5 +1,4 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { preparedComputePipeline } from '../../lighting/deferred/fullscreen.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { arrayView } from '../../gpu/core/textureViews.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -18,6 +17,7 @@ import {
   closureRegionWords,
   closureTilesWgsl,
 } from './closureTilesWgsl.ts'
+import { labelledProgramParts, preparedComputeStage } from '../../gpu/core/computeStages.ts'
 
 /** The closure tiles of a view: the entries, and the indirect dispatch over those of each closure. */
 export interface ClosureTiles {
@@ -44,18 +44,18 @@ const PASS: GPUComputePassDescriptor = { label: LABEL }
 
 /** The layout and the two kernels of a device, prepared off the frame. */
 const programsOf = oncePerDevice((device: GPUDevice) => {
-  const layout = device.createBindGroupLayout({
-    label: LABEL,
-    entries: [
+  const { layout, pipelineLayout, module } = labelledProgramParts(
+    device,
+    LABEL,
+    [
       computeTextureEntry(B.words, 'uint', '2d-array'),
       computeBufferEntry(B.list, 'storage'),
       computeBufferEntry(B.args, 'storage'),
     ],
-  })
-  const pipelineLayout = device.createPipelineLayout({ label: LABEL, bindGroupLayouts: [layout] })
-  const module = device.createShaderModule({ label: LABEL, code: closureTilesWgsl() })
+    closureTilesWgsl(),
+  )
   const kernel = (entryPoint: string) =>
-    preparedComputePipeline(device, { layout: pipelineLayout, compute: { module, entryPoint } })
+    preparedComputeStage(device, pipelineLayout, module, entryPoint)
   return { layout, tiles: kernel(CLOSURE_TILES_ENTRY), args: kernel(CLOSURE_ARGS_ENTRY) }
 })
 

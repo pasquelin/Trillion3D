@@ -7,20 +7,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { SIZE, type Captured } from './worldReadyPage.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { rgbAt } from '../rgba.fixture.ts'
 
 type Images = Record<'empty' | 'boxed' | 'joined' | 'beside', Captured>
 
 /** The pixel at `x`, `y` of an image of `SIZE`, its three colour channels. */
-const at = ({ body }: Captured, x: number, y: number) => [
-  ...body.subarray((y * SIZE.width + x) * 4, (y * SIZE.width + x) * 4 + 3),
-]
+const at = ({ body }: Captured, x: number, y: number) => rgbAt(body, SIZE.width, x, y)
 /** The largest channel gap between two pixels. */
 const apart = (a: number[], b: number[]) => maxOf(a.map((value, c) => Math.abs(value - b[c]!)))
 /** Where the box lies, in the middle, and the sphere, to its right. */
@@ -29,8 +24,7 @@ const BOX = [SIZE.width >> 1, SIZE.height >> 1] as const,
 
 test('a world captured as it changes shows what it holds, its background or what joined it', async () => {
   const page = resolve(import.meta.dirname, 'worldReadyPage.ts')
-  const result = (await runPageProof(page, 'worldReady')) as PageProofResult & { images: Images }
-  assertSoundProof(result)
+  const result = (await soundPageProof(page, 'worldReady')) as PageProofResult & { images: Images }
   const { images } = result
   const ground = at(images.empty, 2, 2)
   console.log(

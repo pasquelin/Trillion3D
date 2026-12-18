@@ -11,13 +11,14 @@ import {
 } from '../../../modules/ambientOcclusion/kit.fixture.ts'
 import { SUBSURFACE_FRAME_SOURCE } from '../../../modules/subsurface/kit.fixture.ts'
 
-/** A world with a temporal state of its own (rank `sample`) at image `frame`, its light begun at `begunAt` or not yet. */
-const world = (frame: number, sample: number, begunAt?: number) =>
+/** A world with a temporal state of its own (rank `sample`; none unless named) at image `frame`, its light begun at `begunAt` or
+ *  not yet. */
+const world = (frame: number, sample?: number, begunAt?: number) =>
   ({
-    run: { frame },
+    run: { frame, images: frame },
     lights: { buffer: {}, store: { unlit: false } },
     context: {},
-    gpu: { temporal: { frame: { stochasticSample: sample } } },
+    gpu: sample === undefined ? {} : { temporal: { frame: { stochasticSample: sample } } },
     surfaceAtlas: { lighting: begunAt === undefined ? {} : { begunAt } },
   }) as unknown as WebgpuPagesRuntime
 
@@ -27,7 +28,11 @@ test('the phase is the noise’s clock: zero before the light begins, the images
   assert.equal(lightingPhase(world(12, 500, 10)), 2, 'the view’s rank is its own')
   assert.equal(lightingPhase(world(9, 9, 10)), 0, 'never below zero')
   assert.equal(
-    lightingPhase({ gpu: {}, context: {}, run: { frame: 0 } } as unknown as WebgpuPagesRuntime),
+    lightingPhase({
+      gpu: {},
+      context: {},
+      run: { frame: 0, images: 0 },
+    } as unknown as WebgpuPagesRuntime),
     0,
     'no temporal state, no cache: the image number',
   )
@@ -39,20 +44,13 @@ test('a temporal state made again leaves the phase where it is: one clock for th
   const temporal = rt.gpu.temporal!.frame
   temporal.stochasticSample = 3
   assert.equal(lightingPhase(rt), 0, 'the state restarted at a lower rank')
-  rt.run.frame = 42
+  rt.run.frame = rt.run.images = 42
   assert.equal(lightingPhase(rt), 2, 'and the phase goes on with the images')
   assert.equal(lightingPhase(rt), noiseFrame(rt), 'the shading reads the same clock')
 })
 
 test('a view with no temporal state takes the noise’s clock: its phase moves with the images', () => {
-  const at = (frame: number) =>
-    ({
-      run: { frame },
-      lights: { buffer: {}, store: { unlit: false } },
-      context: {},
-      gpu: {},
-      surfaceAtlas: { lighting: { begunAt: 10 } },
-    }) as unknown as WebgpuPagesRuntime
+  const at = (frame: number) => world(frame, undefined, 10)
   assert.deepEqual([at(10), at(11), at(15)].map(lightingPhase), [0, 1, 5])
 })
 

@@ -8,6 +8,7 @@ import { uniformSlots } from '../../../session/memory/pools.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { STEP } from './stepLayout.ts'
 import type { StepTarget } from './stepWords.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** Slots the buffer starts with: a dozen pools stepping once. */
 const FIRST_SLOTS = 16
@@ -55,11 +56,12 @@ export function createStepSlots(device: GPUDevice) {
       if (!made || made.size < count * slots.stride + past) {
         // An encoder not yet submitted may name it: destroyed after the frame's submit.
         if (made) retire(device, made)
-        made = device.createBuffer({
-          label: `${PARTICLES_PASS} steps`,
-          size: count * slots.stride + past,
-          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-        })
+        made = uniformBuffer(
+          device,
+          `${PARTICLES_PASS} steps`,
+          count * slots.stride + past,
+          GPUBufferUsage.STORAGE,
+        )
         generation++
       }
       device.queue.writeBuffer(made, 0, floats.buffer, 0, n * slots.stride)

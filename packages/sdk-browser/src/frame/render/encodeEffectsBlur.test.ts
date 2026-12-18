@@ -1,4 +1,6 @@
 // The motion blur and the depth of field through the effects chain: the velocity stage they need, and what draws.
+import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
+import { imageCounted } from '../loop/imageCount.fixture.ts'
 import { createGraphFrame } from './graphFrame.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -72,14 +74,18 @@ function untemporal(chain: EffectChain) {
   /** One image: its entry, the velocity stage, then the passes on the resolved (or `lit`) image. */
   const image = (stage: 'resolved' | 'lit' = 'resolved') => {
     beginTaaFrame(rt, cam)
-    rt.run.frame++
+    imageCounted(rt.run)
     beginCamera(rt, cam) // as the lighting does before the velocity stage
     rt.gpu.effectsRevision = rt.context.effects!.revision // the chain, as `encodeEffects` keeps it
     const encoder = device.createCommandEncoder()
     encodeVelocity(rt, device, encoder, cam)
-    return stage === 'lit'
-      ? encodeLitEffects(rt, device, encoder, cam)
-      : encodeResolvedEffects(rt, device, encoder, undefined, cam)
+    const drawn =
+      stage === 'lit'
+        ? encodeLitEffects(rt, device, encoder, cam)
+        : encodeResolvedEffects(rt, device, encoder, undefined, cam)
+    // Submitted as the frame entry submits it: the image kept is the next one's to measure from.
+    commitSubmitted(encoder)
+    return drawn
   }
   return { rt, cam, lit, image, dispatched: () => dispatchedEntries(kit.dispatches) }
 }
@@ -137,7 +143,7 @@ test('a depth of field draws on the lit image with no motion measured, and its q
   const sharp = image('lit')
   assert.ok(sharp && sharp !== lit, 'the lit image blurred')
   assert.equal(rt.gpu.velocity, undefined, 'no motion measured for it')
-  assert.equal(resolveFrame.temporal.slot, rt.run.frame % 8, 'its noise turns with the frame')
+  assert.equal(resolveFrame.temporal.slot, rt.run.images % 8, 'its noise turns with the images')
   Object.assign(rt.context, { depthOfFieldQuality: 'off' })
   assert.equal(effectsMoved(rt), true, 'a setting changed breaks the hold')
   assert.equal(image('lit'), undefined, 'the quality off draws nothing')

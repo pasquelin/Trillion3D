@@ -97,6 +97,7 @@ function primeUniforms(rt: WebgpuPagesRuntime, { cam, main, filter, error }: Pri
       viewProj,
     )
   uniforms.cullOff = main.cullOff
+  uniforms.clipFlags = main.clipFlags
   uniforms.viewDistanceScale = main.viewDistanceScale
   uniforms.primitiveDistanceScale = main.primitiveDistanceScale
   uniforms.clipPlane = main.clipPlane

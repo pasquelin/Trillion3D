@@ -228,6 +228,10 @@ const FOLIAGE_MEANINGS: Readonly<Record<FoliageField, string>> = {
     "Share of the copies of a model's instances that scale with the density (enableDensityScaling) which are drawn: a copy is drawn where its random number (perInstanceRandom) is not above it, 1 every copy, 0 none (foliage.DensityScale). The foliage quality group writes it: 0 at smooth, 0.4 at balanced, 0.8 at fine, 1 (nothing written) at max and cinematic.",
   grassDensityScale:
     "Scale of the density a terrain's grass is grown at, times each grass type's own (grass.DensityScale): 0 grows none. The foliage quality group writes it as foliageDensityScale.",
+  grassShadowDistanceScale:
+    "Scale of the distance a terrain's grass blades cast shadows to, times each variety's own (blades.shadowDistance): 0 casts none. Their shadows reach the sun's clipmap level holding that distance, then the contact shadows take over.",
+  grassWindShadowLevelBias:
+    "Levels of the sun's clipmap, finer than the first whose texel spans the grass blades' sway under the wind, from which their shadows stop moving with it and are drawn once under the wind's mean and kept: 0 moves them wherever the sway spans a texel, more keeps more of them still and costs less. They never move past a third of their shadow distance.",
 }
 
 /** What each setting of the material shading means (`../contracts/shadingOptions.ts`). */

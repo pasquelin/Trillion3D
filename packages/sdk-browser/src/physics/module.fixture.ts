@@ -1,12 +1,15 @@
 import { readFile } from 'node:fs/promises'
+import type { TestContext } from 'node:test'
 import { Worker as NodeWorker } from 'node:worker_threads'
 import { channelWords, resolveCollision } from '../../../sdk-core/src/physics/collisionChannels.ts'
 import {
+  BODY_INDEX,
   CAST,
   CAST_AT,
   CAST_WORDS,
   EVENT_WORDS,
   HIT_AT,
+  POSE_WORDS,
 } from '../../../sdk-core/src/physics/layout.ts'
 import {
   DEFAULT_PHYSICS_BUDGET,
@@ -57,6 +60,20 @@ export async function startModule(
   const heap = count('jolt_heap_bytes')
   /** The module's own exports and memory, for a test that writes its buffers itself. */
   return { ...jolt, visits, remakes, heap, raw: opened }
+}
+
+/** `WebAssembly.instantiate` mocked for `t`: the module the page opens answers its own exports,
+ *  `answers` over them — a module built otherwise, or one whose page never wrote a setting. */
+export function answering(t: TestContext, answers: Record<string, () => number>) {
+  const instantiate = WebAssembly.instantiate
+  t.mock.method(
+    WebAssembly,
+    'instantiate',
+    async (module: WebAssembly.Module, imports: WebAssembly.Imports) => {
+      const { exports } = (await instantiate(module, imports)) as WebAssembly.Instance
+      return { exports: { ...exports, ...answers } }
+    },
+  )
 }
 
 /** One of the threaded module's threads run in a Node worker. */
@@ -116,6 +133,20 @@ export function hitCoordinate(
 ) {
   const hit = jolt.cast(rayQuery(origin, travel))
   return hit[HIT_AT.body] === NO_INDEX ? NaN : new Float32Array(hit.buffer)[HIT_AT.point + axis]
+}
+
+/** The height where a ray straight down at `x`, from y = 5 for 10 m (`rayDown`), meets `jolt`'s
+ *  bodies: the top of what stands there; NaN over nothing. */
+export const topAt = (jolt: Module, x = 0) => hitCoordinate(jolt, [x, 5, 0], [0, -10, 0])
+
+/** The pose record of body `slot` among the `count` the last step posed (`jolt.poses`), as the
+ *  float32s its numbers are written as; `undefined` when the step posed it not. */
+export function poseOf(jolt: Module, count: number, slot: number) {
+  const words = jolt.poses(count)
+  for (let at = 0; at < count * POSE_WORDS; at += POSE_WORDS)
+    if ((words[at] & BODY_INDEX) === slot)
+      return new Float32Array(words.buffer, words.byteOffset + at * 4, POSE_WORDS)
+  return undefined
 }
 
 /** Throws what it is handed: a refusal or a failure a fixture is told of fails the test. */

@@ -1,6 +1,7 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
 import { VIEW_BYTES } from './view.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** A view's copy of the view uniform, and the device it was made on. */
 type ViewCopy = { device: GPUDevice; buffer: GPUBuffer }
@@ -22,11 +23,7 @@ const copies = viewState<ViewCopy>((copy) => retire(copy.device, copy.buffer))
 export function viewUniformCopy(gpu: { viewKey?: object }, device: GPUDevice) {
   let copy = copies.get(gpu)
   if (!copy) {
-    const buffer = device.createBuffer({
-      label: 'Trillion3D deferred view copy',
-      size: VIEW_BYTES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
+    const buffer = uniformBuffer(device, 'Trillion3D deferred view copy', VIEW_BYTES)
     copies.set(gpu, (copy = { device, buffer }))
   }
   return copy.buffer

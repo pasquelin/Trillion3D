@@ -185,12 +185,14 @@ fn fogVolumeExclude(toward:vec3f)->f32{
  *  the point's screen place (\`fogReadUV\`) and view depth — its distance along the forward, which
  *  an orthographic view's clip weight is not —, and faded in from the volume's start distance by a step, not a
  *  ramp (its own fade is built into it), the light divided by the pre-exposure it was written
- *  multiplied by. */
+ *  multiplied by. None before the start, behind the eye too, whose depth has no slice. */
 fn fogVolumeLookup(toward:vec3f)->vec4f{
  let none=vec4f(0.0,0.0,0.0,1.0);
  if(!fogVolumeBuilt()){return none;}
  let clip=${viewProjection()}*vec4f(${view(FOG_VIEW_SLOT.eye)}.xyz+toward,1.0);
  let depth=dot(toward,${view(FOG_VIEW_SLOT.forward)}.xyz);
+ // Before the volume's start none of it is read: behind the eye too, where the depth has no slice.
+ if(depth<=${reach}.z){return none;}
  let uv=ndcToUv(perspectiveDivide(clip).xy);
  let sliceMap=${view(FOG_VIEW_SLOT.sliceMap)};
  let slice=logSliceOfDepth(depth,sliceMap.xyz)*sliceMap.w;

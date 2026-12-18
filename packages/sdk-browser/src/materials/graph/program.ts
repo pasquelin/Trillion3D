@@ -10,13 +10,16 @@ import {
   type GraphReading,
 } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
 import type { Pin } from '../../../../sdk-core/src/world/material/graph/graph.ts'
-import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
+import {
+  graphError,
+  type ValueType,
+} from '../../../../sdk-core/src/world/material/graph/valueType.ts'
 import { Slots } from './layout.ts'
 import { guarded, type GraphCheck } from './graphCheck.ts'
 import { blendStruct } from './closureBlend.ts'
 import { valuesStruct } from './valuesStruct.ts'
 import { sampleRequest } from './nodesTexture.ts'
-import { State, type Derivatives, type SampleRead } from './state.ts'
+import { State, type Derivatives, type SampleRead, type StateOutput } from './state.ts'
 import { noUses, type Uses } from './uses.ts'
 import {
   dependencies,
@@ -56,17 +59,45 @@ export function compileOutput(
   slab?: number,
 ): CompiledOutput {
   if (!pin) throw graphError(`the ${name} output is not wired`)
-  const make = (): CompiledOutput => {
-    const state = new State({ ...c, output: name, translate: translateNode })
-    const spec = GRAPH_OUTPUTS[name]
-    const value = forceCast(state.value(pin), spec.type)
-    if (value.type === 'texture' || value.type === 'sparseVolume')
-      throw graphError(`a texture cannot be wired to ${name}`)
-    const body = [...state.e.lines, `return ${value.code};`].join('\n ')
-    return { name, slab, body, uses: usesKept(state.uses, body), samples: state.samples }
-  }
-  const fallback = () => ({ ...unread(), name, slab, body: `return ${fallbackOf(name).code};` })
-  return guarded(c.check, name, pin.node, make, fallback)
+  const type = GRAPH_OUTPUTS[name].type
+  return guardedFunction(c, name, pin, type, name, { slab }, fallbackOf(name).code)
+}
+
+/** The function `name` compiles `pin` to, cast to `type` and told apart by `key` (`compiledBody`); where the check refuses
+ *  it, one that reads nothing and returns `fallback`. */
+function guardedFunction(
+  c: Compilation,
+  name: StateOutput,
+  pin: Pin,
+  type: ValueType,
+  target: string,
+  key: Pick<CompiledOutput, 'slab' | 'operand'>,
+  fallback: string,
+): CompiledOutput {
+  return guarded(
+    c.check,
+    name,
+    pin.node,
+    () => ({ name, ...key, ...compiledBody(c, name, pin, type, target) }),
+    () => ({ ...unread(), name, ...key, body: `return ${fallback};` }),
+  )
+}
+
+/** The body of the function `output` compiles `pin` to, cast to `type`, with what it uses and
+ *  samples; a texture wired to it, which no function returns, refused as wired to `target`. */
+function compiledBody(
+  c: Compilation,
+  output: StateOutput,
+  pin: Pin,
+  type: ValueType,
+  target: string,
+) {
+  const state = new State({ ...c, output, translate: translateNode })
+  const value = forceCast(state.value(pin), type)
+  if (value.type === 'texture' || value.type === 'sparseVolume')
+    throw graphError(`a texture cannot be wired to ${target}`)
+  const body = [...state.e.lines, `return ${value.code};`].join('\n ')
+  return { body, uses: usesKept(state.uses, body), samples: state.samples }
 }
 
 /** A function that reads nothing: what an output a check refused compiles to. */
@@ -83,30 +114,16 @@ const usesKept = (uses: Uses, body: string): Uses => ({
 })
 
 /** The function of the scalar `pin` a closure operator reads, cast to one component. */
-export function compileOperand(c: Compilation, pin: Pin): CompiledOutput {
-  const operand = operandKey(pin)
-  const make = (): CompiledOutput => {
-    const state = new State({ ...c, output: 'closureOperand', translate: translateNode })
-    const value = forceCast(state.value(pin), 'f1')
-    if (value.type === 'texture' || value.type === 'sparseVolume')
-      throw graphError('a texture cannot be wired to a closure operator')
-    const body = [...state.e.lines, `return ${value.code};`].join('\n ')
-    return {
-      name: 'closureOperand',
-      operand,
-      body,
-      uses: usesKept(state.uses, body),
-      samples: state.samples,
-    }
-  }
-  const fallback = () => ({
-    ...unread(),
-    name: 'closureOperand' as const,
-    operand,
-    body: 'return 0.0;',
-  })
-  return guarded(c.check, 'closureOperand', pin.node, make, fallback)
-}
+export const compileOperand = (c: Compilation, pin: Pin): CompiledOutput =>
+  guardedFunction(
+    c,
+    'closureOperand',
+    pin,
+    'f1',
+    'a closure operator',
+    { operand: operandKey(pin) },
+    '0.0',
+  )
 
 /**
  * The lines of the function that asks the tile each texture read of the graph takes (`mgAsk`): for

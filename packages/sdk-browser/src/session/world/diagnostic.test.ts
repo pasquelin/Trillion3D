@@ -213,7 +213,7 @@ test('the HLOD chain is the one the world’s session draws, read in O(1); its c
     () => null,
     false,
     () => {},
-    () => ({ models: [], chain: () => drawn.hold }),
+    () => ({ models: [], chain: () => drawn.hold, assemblyOf: () => null }),
   )
   assert.equal(handle.hlodChain, false, 'no session: no chain')
   drawn.hold = { dag: {}, table: { chain, objects, worldActors: ['house'] } } as never

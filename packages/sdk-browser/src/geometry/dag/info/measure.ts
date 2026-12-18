@@ -7,6 +7,7 @@ import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 import { CLUSTER_MEASURE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { measureSource } from './measureWgsl.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The measure kernel, once a device, compiled off the thread. */
 const measureKernel = autoKernel(CLUSTER_MEASURE_PASS, measureSource(), 'measure')
@@ -59,11 +60,7 @@ export function createClusterMeasure(device: GPUDevice) {
   let listed = new Uint32Array(64),
     pending = 0
   let buffer: GPUBuffer | undefined
-  const count = device.createBuffer({
-    label: 'Trillion3D cluster measure count',
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const count = uniformBuffer(device, 'Trillion3D cluster measure count', 16)
   const held = heldGroup()
   const words = new Uint32Array(4)
   return joined({

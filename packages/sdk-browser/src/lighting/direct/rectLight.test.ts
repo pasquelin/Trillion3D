@@ -1,7 +1,7 @@
 // A rectangle light's form factor is the exact integral of the clamped cosine over the part of
 // the rectangle above the horizon, in f32, near, cut by the horizon, far away and far from the
 // world's origin. The shipped `rectView`, `polygonFormFactor` and `ltcCorner` run in f32
-// (`../shaderRunF32.fixture.ts`) against the clipped polygon's integral in f64 (each edge cut at the
+// (`materials/texture/shaderRunF32.fixture.ts`) against the clipped polygon's integral in f64 (each edge cut at the
 // horizon, then the edges' sum of angles), itself checked against a Monte Carlo integral over the rectangle.
 // Its integral with no normal (`rectFormOf`, what a medium reads of it) is the projected solid angle.
 import { testLight } from './testLight.fixture.ts'
@@ -9,7 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LTC_SIZE, ltcTable } from '../../../../sdk-core/src/lighting/ltcTable.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { F32_SCOPE } from '../shaderRunF32.fixture.ts'
+import { F32_SCOPE } from '../../materials/texture/shaderRunF32.fixture.ts'
 import { RECT_SURFACE_LIGHT_WGSL } from './rectLightWgsl.ts'
 import { TAU } from '../../../../math/src/constants.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'

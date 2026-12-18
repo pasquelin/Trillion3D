@@ -44,3 +44,10 @@ export const fromF64Words = (high: number, low: number) => (
   (doubleWords[0] = low),
   double[0]
 )
+
+/** The double whose 64 bits the hexadecimal digits `hex` write (a table's or a file's `f64`), read
+ *  as its two words: no 64-bit view kept alive in a bundle that never reads a table. */
+export function fromF64Hex(hex: string) {
+  const digits = hex.padStart(16, '0')
+  return fromF64Words(parseInt(digits.slice(0, 8), 16), parseInt(digits.slice(8), 16))
+}

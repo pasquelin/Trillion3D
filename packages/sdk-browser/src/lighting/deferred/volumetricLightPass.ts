@@ -16,7 +16,8 @@ import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { bakedLightVolumeLayoutEntries } from '../bakedLightVolume/textures.ts'
 import type { BakedLightVolumeGpu } from '../../modules/bakedLight/engine.ts'
 import { DEFERRED_BINDINGS } from './bindings.ts'
-import { clearedColourTarget, fullscreenDescriptor, preparedPipeline } from './fullscreen.ts'
+import { startedFullscreenPipeline } from './fullscreen.ts'
+import { clearedColourTarget } from '../../gpu/core/passTargets.ts'
 import { createPassGroup } from './passGroup.ts'
 import {
   VOLUMETRIC_LIGHT_ENTRY,
@@ -48,19 +49,15 @@ function lightPipeline(
     label: VOLUMETRIC_LIGHT_PASS,
     code: wgslModule(VOLUMETRIC_LIGHT_WGSL),
   })
-  const pipeline = preparedPipeline(
+  return startedFullscreenPipeline(
     device,
-    fullscreenDescriptor(
-      device,
-      module,
-      layout,
-      VOLUMETRIC_LIGHT_ENTRY,
-      [{ format: VOLUMETRIC_LIGHT_FORMAT }],
-      VOLUMETRIC_LIGHT_PASS,
-    ),
+    module,
+    layout,
+    VOLUMETRIC_LIGHT_ENTRY,
+    [{ format: VOLUMETRIC_LIGHT_FORMAT }],
+    VOLUMETRIC_LIGHT_PASS,
+    failed,
   )
-  pipeline.prepare().catch(failed)
-  return pipeline
 }
 
 /** The texture the light is left in (`sizedTexture`): `GPUTextureUsage.RENDER_ATTACHMENT |

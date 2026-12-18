@@ -10,11 +10,9 @@ import { families } from '../../session/host/families.ts'
 import { createGuideSet } from './guideSet.ts'
 import { createWebgpuGuidePass, type GuideViewer } from './guidePass.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { encodeImage } from './guidePass.fixture.ts'
 
 await families.guides.load()
-
-const identity = Float64Array.from({ length: 16 }, (_, i) => (i % 5 === 0 ? 1 : 0))
-const color = { color: true } as unknown as GPUTextureView
 
 /** A pass and a set on the kit's device, and `encode`, which draws one view's image through its
  *  own `depth`. */
@@ -25,18 +23,7 @@ async function rig() {
     pass = createWebgpuGuidePass(gpu.device, NO_GATE)
   await pipelinesSettled(gpu.device)
   const encode = (viewer: GuideViewer, depth: GPUTextureView) =>
-    pass.encode(
-      encoder,
-      guides,
-      color,
-      depth,
-      { viewProjection: identity },
-      [8, 4],
-      1,
-      [0, 0],
-      undefined,
-      viewer,
-    )
+    encodeImage(pass, encoder, guides, { depth, viewer })
   return { gpu, guides, pass, encode }
 }
 

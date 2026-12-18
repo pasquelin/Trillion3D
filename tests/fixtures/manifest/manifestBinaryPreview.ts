@@ -2,11 +2,8 @@
 // needs: kept apart from `manifestBinary.ts` so that file stays under the line budget.
 import type { TexturePreview } from '../../../packages/sdk-core/src/texture/previewContracts.ts'
 import { sha } from './manifestBinary.ts'
-import { previewLevels } from './manifestBinaryLevels.ts'
-import {
-  previewFirstLevel,
-  previewGeometry,
-} from '../../../packages/sdk-core/src/texture/previewLevels.ts'
+import { previewLevels, previewTail } from './manifestBinaryLevels.ts'
+import { previewFirstLevel } from '../../../packages/sdk-core/src/texture/previewLevels.ts'
 import { PREVIEW_ATLAS_HDR } from '../../../packages/sdk-core/src/texture/previewFormat.ts'
 /** One texture preview entry, lossless by default: the shape both preview tests build on. */
 export function preview(
@@ -36,12 +33,7 @@ export function hdrPreview(
   height: number,
   seed: number,
 ): TexturePreview {
-  const levels = previewGeometry(width, height, 8).sizes.map(
-    ([w, h], index) =>
-      new Uint8Array(w * h * 8).map(
-        (_byte, i) => (i + index + seed) % 256,
-      ) as Uint8Array<ArrayBuffer>,
-  )
+  const levels = previewTail(width, height, seed, (w, h) => w * h * 8, 8)
   return {
     ...preview(texture, width, height, seed),
     atlas: PREVIEW_ATLAS_HDR,
@@ -50,3 +42,15 @@ export function hdrPreview(
     blocks: { bc7: [], astc: [], etc2: [] },
   }
 }
+/** A whole chain of `width` × `height` in the colour atlas, its `baked` finest levels filed past
+ *  its tail (none: the sidecar holds it whole), its levels drawn from `seed`. */
+export const bakedPreview = (
+  width: number,
+  height: number,
+  baked: number,
+  seed: number,
+): TexturePreview => ({
+  ...preview(0, width, height, seed),
+  firstLevel: baked,
+  bakedLevels: baked,
+})

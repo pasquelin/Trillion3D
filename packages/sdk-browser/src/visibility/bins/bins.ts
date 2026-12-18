@@ -15,6 +15,7 @@ import {
   drawIndirectBytes,
   slotCount,
 } from './contract.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The bins' bindings' kinds, in their order (`BIN_BINDING`): the decoded clusters and the list of
  *  visible clusters are read, the work buffer, the outputs and the lists written, then the uniform. */
@@ -32,9 +33,11 @@ const KINDS = [
 /**
  * The stages of the bins (`binsWgsl.ts`) for `layerSlots` coplanar layers: the count, the
  * reservation, the scatter and the finalizing of each pass of the cut, compiled once; the buffers
- * they work on follow the cut's list (`createGpuBins`).
+ * they work on follow the cut's list (`createGpuBins`). `held`: asked, the frames waiting for them
+ * (a frame entry's); else made unasked, for their maker to `prepare` before a frame binds them
+ * (`../../frame/prepare/layerGrowth.ts`).
  */
-export function createBinStages(device: GPUDevice, layerSlots: number) {
+export function createBinStages(device: GPUDevice, layerSlots: number, held = true) {
   const layout = device.createBindGroupLayout({ entries: computeBufferEntries(KINDS) })
   const module = device.createShaderModule({
     label: 'Trillion3D raster bins',
@@ -43,7 +46,7 @@ export function createBinStages(device: GPUDevice, layerSlots: number) {
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
   const constants = groupWidthConstants(groupWidth(device.limits))
   const stage = (entry: string, pass: RasterPass) =>
-    preparedComputeStage(device, pipelineLayout, module, entry, { PASS: pass, ...constants }).ask()
+    preparedComputeStage(device, pipelineLayout, module, entry, { PASS: pass, ...constants })
   const stages = RASTER_PASSES.map((pass) => ({
     count: stage('binCount', pass),
     reserve: stage('binReserve', pass),
@@ -53,6 +56,7 @@ export function createBinStages(device: GPUDevice, layerSlots: number) {
   // Each pass's stages in their order, made once (`chain`), and every one (`all`).
   const chains = stages.map((s) => [s.count, s.reserve, s.scatter, s.finalize] as const)
   const all = chains.flat()
+  if (held) for (const pipeline of all) pipeline.ask()
   return joined({
     layout,
     stages,
@@ -148,11 +152,7 @@ function createBinBuffers(
     size: DECODE_ARGS_BYTES,
     usage: STORAGE | GPUBufferUsage.INDIRECT,
   })
-  const uniform = device.createBuffer({
-    label: 'Trillion3D raster bins uniform',
-    size: BIN_UNIFORM_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniform = uniformBuffer(device, 'Trillion3D raster bins uniform', BIN_UNIFORM_BYTES)
   return { instanceBuffer, indirectBuffer, slotOffsetBuffer, workBuffer, argsBuffer, uniform }
 }
 type BinBuffers = ReturnType<typeof createBinBuffers>

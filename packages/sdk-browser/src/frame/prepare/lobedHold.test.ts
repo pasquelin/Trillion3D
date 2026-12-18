@@ -4,9 +4,7 @@
 // with the lobes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { surfaceOf } from '../../geometry/pages/surface.ts'
-import { createResidentSurfaces } from '../../geometry/cluster/surfaces.ts'
+import { clustersOfOne } from '../../geometry/cluster/oneSurface.fixture.ts'
 import { askLobedPrograms, startLobedProgram } from './contractLight.ts'
 import { lobelessLighting } from '../../lighting/deferred/recorder.fixture.ts'
 import { createForwardVariants } from '../../lighting/deferred/forwardVariants.ts'
@@ -19,11 +17,7 @@ import {
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** Resident clusters wearing one surface, lobed or not. */
-const clustersOf = (lobed: boolean) => {
-  const surfaces = createResidentSurfaces()
-  surfaces.set(0, surfaceOf(G.physicalSurface(lobed ? { clearcoat: 1 } : { roughness: 0.5 })))
-  return { surfaces }
-}
+const clustersOf = (lobed: boolean) => clustersOfOne(lobed ? { clearcoat: 1 } : { roughness: 0.5 })
 
 /** A lit runtime of these parts: what `askLobedPrograms` reads. */
 const runtime = (parts: {

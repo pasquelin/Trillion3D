@@ -7,6 +7,7 @@ import { createRecordTexture, type RecordTexture } from '../../../gpu/core/recor
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { presentClassKeys } from '../../../gpu/core/presentClasses.ts'
 import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
+import { bindableBuffer } from '../../../gpu/core/storageBuffer.ts'
 import { noiseViewOn } from '../../../gpu/noise/blueNoiseTextures.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { LEVEL_LANES } from '../../../geometry/dag/shader/levelWgsl.ts'
@@ -65,6 +66,7 @@ import {
 import { encodeImprintRowCount, releaseImprintRowCount } from './imprintRowCount.ts'
 import type { ImprintRaster } from './raster.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The capture atlas's textures the raster writes (`raster.ts`). */
 type Targets = Parameters<ImprintRaster['draw']>[1]
@@ -142,22 +144,21 @@ export function imprintRasterBytes(side: number, views: number) {
 function createBuffers(device: GPUDevice, side: number, views: number) {
   const rows = rowsFor(views)
   const make = (label: string, size: number, usage: GPUBufferUsageFlags) =>
-    device.createBuffer({
-      label: `Trillion3D imprint capture ${label}`,
-      size: Math.max(16, size),
-      usage,
-    })
-  const uniforms = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
-  const atlas = make('atlas', 16, uniforms)
+    bindableBuffer(device, `Trillion3D imprint capture ${label}`, size, usage)
+  const atlas = uniformBuffer(device, 'Trillion3D imprint capture atlas', 16)
   device.queue.writeBuffer(atlas, 0, Uint32Array.of(side, 0, 0, 0))
-  const uniform = make('uniform', VIS_UNIFORM.words * 4, uniforms)
+  const uniform = uniformBuffer(device, 'Trillion3D imprint capture uniform', VIS_UNIFORM.words * 4)
   const viewport = new Float32Array(VIS_UNIFORM.words)
   viewport[VIS_UNIFORM.at.viewport] = viewport[VIS_UNIFORM.at.viewport + 1] = side
   device.queue.writeBuffer(uniform, 0, viewport)
   const owned = {
     atlas,
     uniform,
-    params: make('parameters', IMPRINT_PARAMS.words * 4, uniforms),
+    params: uniformBuffer(
+      device,
+      'Trillion3D imprint capture parameters',
+      IMPRINT_PARAMS.words * 4,
+    ),
     table: make('views', imprintTableWords(views) * 4, storage()),
     counts: make(
       'counters',
@@ -213,11 +214,7 @@ function createDescent(device: GPUDevice): Descent {
   return {
     block: new Uint32Array(DAG_UNIFORM_BYTES / 4),
     shape: { queueWords: 0, candCap: 0, nodeBudget: 0 },
-    uniform: device.createBuffer({
-      label: 'Trillion3D imprint capture descent uniform',
-      size: DAG_UNIFORM_BYTES,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    }),
+    uniform: uniformBuffer(device, 'Trillion3D imprint capture descent uniform', DAG_UNIFORM_BYTES),
     args,
     groups: {
       cut: heldGroup(),
@@ -290,20 +287,19 @@ const cutEntries = (named: Named): GPUBindGroupEntry[] => [
 /** The descent's arming over the work and the arguments `groupsOf` names. */
 const armEntries = (named: Named) => dagArmEntries(bufferAt(named, 0), bufferAt(named, 1))
 
-/** The clears over what `encodeClear` names, the views' table then the atlas's targets; the export
- *  over what `encodeExport` names, its work, the table, the identifiers, the depth and the atlas's
- *  side. */
+/** The clears over what `encodeClear` names, the views' table then the atlas's targets (the identifiers and the depth, or the
+ *  surfaces' three, the ids' entries and one more); the export over what `encodeExport` names, its work, the table, the
+ *  identifiers, the depth and the atlas's side. */
 const clearIdsEntries = (named: Named): GPUBindGroupEntry[] => [
   { binding: 1, resource: { buffer: bufferAt(named, 0) } },
   { binding: 2, resource: viewAt(named, 1) },
   { binding: 3, resource: viewAt(named, 2) },
 ]
-const clearSurfacesEntries = (named: Named): GPUBindGroupEntry[] => [
-  { binding: 1, resource: { buffer: bufferAt(named, 0) } },
-  { binding: 2, resource: viewAt(named, 1) },
-  { binding: 3, resource: viewAt(named, 2) },
-  { binding: 4, resource: viewAt(named, 3) },
-]
+const clearSurfacesEntries = (named: Named) => {
+  const entries = clearIdsEntries(named)
+  entries.push({ binding: 4, resource: viewAt(named, 3) })
+  return entries
+}
 const exportEntries = (named: Named): GPUBindGroupEntry[] => [
   { binding: 0, resource: { buffer: bufferAt(named, 0) } },
   { binding: 1, resource: { buffer: bufferAt(named, 1) } },

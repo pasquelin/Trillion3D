@@ -7,6 +7,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { worldSwitches } from './switches.ts'
 import { memberOf } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
+import { RENAMED } from '../../../../sdk-core/src/contracts/renamedNames.ts'
+import { oldNames } from '../../../../sdk-core/src/contracts/renamedNames.fixture.ts'
+import { warningsAbout } from '../../../../../tests/kit/assert/warnings.ts'
 
 type Family = { get(field: string): unknown; set(options: Record<string, unknown>): void }
 
@@ -19,13 +22,8 @@ function familiesOfAWorld() {
 
 const CUT = `world.${memberOf('cut')}`
 
-/** What `console.warn`, mocked as `warned`, was told, in order. */
-const saidOf = (warned: { mock: { calls: readonly { arguments: readonly unknown[] }[] } }) =>
-  warned.mock.calls.map(({ arguments: [text] }) => String(text))
-
 test('a field none of a family’s rules hold is said once by name, a world, the object’s other fields taken, nothing thrown', (t) => {
-  const warned = t.mock.method(console, 'warn', () => {})
-  const said = () => saidOf(warned)
+  const said = warningsAbout(t)
   const { cut } = familiesOfAWorld()
   const held = cut.get('cutClipPlaneCulling')
   cut.set({ cutClipPlaneCulling: !held, cutFog: 1 })
@@ -44,8 +42,7 @@ test('a field none of a family’s rules hold is said once by name, a world, the
 })
 
 test('a renamed field none of a family’s rules hold is said by the name the page wrote, with the one it took', (t) => {
-  const warned = t.mock.method(console, 'warn', () => {})
-  const said = () => saidOf(warned).filter((text) => text.includes(CUT))
+  const said = warningsAbout(t, CUT)
   const { cut } = familiesOfAWorld()
   cut.set({ contactShadowBendMaxLights: 4 })
   assert.deepEqual(said(), [
@@ -56,9 +53,41 @@ test('a renamed field none of a family’s rules hold is said by the name the pa
 })
 
 test('a world option placed in a family, written in its object, is told the world member that writes it', (t) => {
-  const warned = t.mock.method(console, 'warn', () => {})
+  const said = warningsAbout(t)
   familiesOfAWorld().cut.set({ pixelError: 2 })
-  assert.deepEqual(saidOf(warned), [
+  assert.deepEqual(said(), [
     `[trillion3d] "pixelError" is not a setting of ${CUT}: it is written through world.pixelError; the object's other settings are taken`,
+  ])
+})
+
+test('a setting the engine removed is said removed, once, under its name and under the name it had before it was renamed', (t) => {
+  const said = warningsAbout(t)
+  const ATLAS = `world.${memberOf('surfaceAtlas')}`
+  const removed = 'surfaceAtlasFeedbackResLevelBias'
+  const old = oldNames(RENAMED.key).get(removed)!
+  const { surfaceAtlas } = familiesOfAWorld()
+  const held = surfaceAtlas.get('surfaceAtlasFeedbackHiResLevelBias')
+  surfaceAtlas.set({ [removed]: 0 })
+  surfaceAtlas.set({ [old]: 0, surfaceAtlasFeedbackHiResLevelBias: 2 })
+  assert.equal(
+    surfaceAtlas.get('surfaceAtlasFeedbackHiResLevelBias'),
+    2,
+    'the other settings taken',
+  )
+  assert.notEqual(held, 2)
+  // The family says the name the page wrote; the old name is said where it is read (`currentKeys`), never again by the family.
+  assert.deepEqual(said(), [
+    `[trillion3d] removed setting "${removed}" left out of the object written to ${ATLAS}; the object's other settings are taken`,
+    `[trillion3d] "${old}" was removed: left out`,
+  ])
+})
+
+// A removed setting written in a family never its own is said left out of the object written, never
+// removed from that family: the engine keeps no family of a removed setting.
+test('a setting the engine removed, written in another family, is not said removed from it', (t) => {
+  const said = warningsAbout(t)
+  familiesOfAWorld().cut.set({ surfaceAtlasFeedbackResLevelBias: 0 })
+  assert.deepEqual(said(), [
+    `[trillion3d] removed setting "surfaceAtlasFeedbackResLevelBias" left out of the object written to ${CUT}; the object's other settings are taken`,
   ])
 })

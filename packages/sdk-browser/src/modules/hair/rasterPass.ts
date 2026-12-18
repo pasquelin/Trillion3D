@@ -1,5 +1,5 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { bufferEntries, sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { MODE_DEPTH, MODE_ID } from '../../visibility/raster/contract.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
@@ -17,7 +17,7 @@ import {
   type HairTilePipelines,
 } from './binnedRasterPass.ts'
 import type { HairRasterList, HairRasterPlan } from './rasterModes.ts'
-import type { HairTiles } from './tilesPass.ts'
+import { tileListHeadEntries, type HairTiles } from './tilesPass.ts'
 import { HAIR_ALL_TILES_DISPATCH, type HairSampleCount } from './visibilityMath.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 
@@ -166,16 +166,18 @@ export function rasterBinds() {
     frame: boundGroups<GPUBuffer, GPUTextureView, HairBandBuffers, GPUBuffer>(
       4,
       (device, pipeline, view, depth, band, large) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(1),
-          entries: sequentialEntries([
+        pipelineGroup(
+          device,
+          pipeline,
+          [
             { buffer: view },
             depth,
             { buffer: band.samples },
             { buffer: band.window },
             { buffer: large },
-          ]),
-        }),
+          ],
+          1,
+        ),
     ),
     args: boundGroups<GPUBuffer, GPUBuffer, undefined>(1, (device, pipeline, large, args) =>
       device.createBindGroup({
@@ -189,10 +191,7 @@ export function rasterBinds() {
     clear: boundGroups<GPUBuffer, HairTiles, HairBandBuffers>(
       1,
       (device, pipeline, image, tiles, band) =>
-        device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: bufferEntries([image, tiles.counts, tiles.data, band.samples, band.window]),
-        }),
+        pipelineGroup(device, pipeline, bandTileEntries(image, tiles, band)),
     ),
   }
 }
@@ -202,6 +201,18 @@ export interface HairBandBuffers {
   readonly samples: GPUBuffer
   readonly window: GPUBuffer
 }
+
+/** The entries of a pass over the tiles with strands in one band (`clearWgsl`, `msaaResolveWgsl`), from
+ *  binding 0: the image block and the tiles' lists (`tileListHeadEntries`), the band's samples and window. */
+export const bandTileEntries = (
+  image: GPUBuffer,
+  tiles: Pick<HairTiles, 'counts' | 'data'>,
+  band: HairBandBuffers,
+): GPUBindingResource[] => [
+  ...tileListHeadEntries(image, tiles),
+  { buffer: band.samples },
+  { buffer: band.window },
+]
 
 /** What the raster binds besides an instance: the view block, the list of large ribbons with the
  *  arguments of the dispatch over it (`HAIR_LARGE_WORDS`, `HAIR_LARGE_ARGS_WORDS`) and the bands of the

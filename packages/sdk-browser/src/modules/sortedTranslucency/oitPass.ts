@@ -10,7 +10,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { NEXT_IMAGE } from '../../lighting/deferred/compileLedger.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
-import { heldColour } from '../../gpu/core/heldAttachment.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import {
   oitSampleCount,
   readOrderIndependentTranslucencySetting as read,
@@ -67,11 +67,9 @@ const COLLECT: GPURenderPassDescriptor = frameRecord({
   colorAttachments: collectTargets,
   depthStencilAttachment: blendDepth,
 })
-const combineColour = frameRecord(heldColour({ loadOp: 'load', storeOp: 'store' }))
-const COMBINE: GPURenderPassDescriptor = {
-  label: OIT_COMBINE_PASS,
-  colorAttachments: [combineColour],
-}
+const { target: combineColour, descriptor: COMBINE } = frameRecord(
+  loadedColourTarget(OIT_COMBINE_PASS),
+)
 
 /** Whether the programs read the depth they test against from the packed table (`foldOitDepth`), the device sparing no texture for it. */
 const foldsDepth = (rt: WebgpuPagesRuntime) =>

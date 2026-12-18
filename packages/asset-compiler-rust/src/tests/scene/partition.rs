@@ -6,15 +6,16 @@
 //! Provenance: synthetic worlds built here on the fixture triangle (`tests/base.rs`), one node per
 //! placement laid on a grid, as the open world lays its instances (flat scene roots, one mesh and a
 //! translation each).
+use super::scene_tables::with_bounds;
 use super::*;
 
 /// A full-scope compilation of the fixture with `nodes` as the scene, `roots` its roots and `edit`
-/// any other change to the document: its options, its tables and its folder.
+/// any other change to the document: its scratch root, its options, its tables and its folder.
 pub(super) fn compiled_with(
     nodes: Vec<Value>,
     roots: Vec<usize>,
     edit: impl FnOnce(&mut Value),
-) -> (Options, Value, PathBuf) {
+) -> (Scratch, Options, Value, PathBuf) {
     compiled_with_options(nodes, roots, edit, |_| {})
 }
 
@@ -24,30 +25,28 @@ fn compiled_with_options(
     roots: Vec<usize>,
     edit: impl FnOnce(&mut Value),
     set: impl FnOnce(&mut Options),
-) -> (Options, Value, PathBuf) {
-    let (_root, mut options) = fixture();
-    let mut gltf = read_gltf(&options);
-    gltf["accessors"][0]["min"] = json!([0.0, 0.0, 0.0]);
-    gltf["accessors"][0]["max"] = json!([1.0, 1.0, 0.0]);
-    gltf["nodes"] = json!(nodes);
-    gltf["scenes"] = json!([{"nodes": roots}]);
-    edit(&mut gltf);
-    write_gltf(&options, &gltf, None);
+) -> (Scratch, Options, Value, PathBuf) {
+    let (root, mut options) = edited_fixture(|gltf| {
+        with_bounds(gltf);
+        gltf["nodes"] = json!(nodes);
+        gltf["scenes"] = json!([{"nodes": roots}]);
+        edit(gltf);
+    });
     set(&mut options);
-    compiled_full(options)
+    let (options, tables, directory) = compiled_full(options);
+    (root, options, tables, directory)
 }
 
 /// A full-scope compilation with `options`: its options, its tables and its folder.
 pub(super) fn compiled_full(mut options: Options) -> (Options, Value, PathBuf) {
     options.scope = "full".into();
-    let result = compile(&options, |_| {}).expect("compile");
-    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let (_, directory) = compiled_folder(&options);
     let tables = read_json(&directory.join("scene-tables.json"));
     (options, tables, directory)
 }
 
 /// The same with `nodes` as the scene's roots, and a lamp beside them when `lamps`.
-pub(super) fn compiled(mut nodes: Vec<Value>, lamps: bool) -> (Options, Value, PathBuf) {
+pub(super) fn compiled(mut nodes: Vec<Value>, lamps: bool) -> (Scratch, Options, Value, PathBuf) {
     if lamps {
         nodes.push(json!({"name":"lamp","extensions":{"KHR_lights_punctual":{"light":0}}}));
     }
@@ -78,18 +77,21 @@ pub(super) fn cells(directory: &Path) -> Vec<Value> {
     records.into_values().collect()
 }
 
-/// Every node the cells of the tables in `directory` place, cell after cell: its core parent, its
-/// mesh and its pose, as a cell writes it.
+/// The nodes of the cell file `record` names in `directory`: core parent, mesh and pose of each.
+pub(super) fn record_nodes(directory: &Path, record: &Value) -> Vec<Value> {
+    let file = read_json(&directory.join(record["url"].as_str().expect("url")));
+    file["nodes"].as_array().expect("nodes").clone()
+}
+
+/// Every node the cells of the tables in `directory` place, cell after cell (`record_nodes`).
 pub(in crate::tests) fn cell_nodes(directory: &Path) -> Vec<Value> {
-    let cell = |record: Value| read_json(&directory.join(record["url"].as_str().expect("url")));
-    (cells(directory).into_iter().map(cell))
-        .flat_map(|body| body["nodes"].as_array().expect("nodes").clone())
-        .collect()
+    let nodes = |record: &Value| record_nodes(directory, record);
+    cells(directory).iter().flat_map(nodes).collect()
 }
 
 #[test]
 fn placed_nodes_leave_the_core_for_cells_boxed_around_them() {
-    let (_root, tables, directory) = compiled(grid(48, 4.0, 1.0), true);
+    let (_root, _options, tables, directory) = compiled(grid(48, 4.0, 1.0), true);
     // The lamp stays: a node that hangs a light is read with the core.
     assert_eq!(
         tables["nodes"],
@@ -143,7 +145,7 @@ fn a_cell_boxes_its_nodes_in_the_frame_of_their_core_parent() {
     let children: Vec<usize> = (0..side * side).collect();
     nodes
         .push(json!({"name": "district", "translation": [1000.0, 0.0, 0.0], "children": children}));
-    let (_root, tables, directory) = compiled_with(nodes, vec![side * side], |_| {});
+    let (_root, _options, tables, directory) = compiled_with(nodes, vec![side * side], |_| {});
     assert_eq!(tables["nodes"][0]["name"], json!("district"));
     let mut low = f64::INFINITY;
     for cell in cells(&directory) {
@@ -172,7 +174,7 @@ fn a_hidden_placement_and_one_under_a_hidden_node_stay_in_the_core_that_says_so(
     let group = json!({"children": [1], "extensions": {"KHR_node_visibility": {"visible": false}}});
     nodes.push(group);
     let roots = std::iter::once(0).chain(2..=side * side).collect();
-    let (_root, tables, _dir) = compiled_with(nodes, roots, |_| {});
+    let (_root, _options, tables, _dir) = compiled_with(nodes, roots, |_| {});
     let core: Vec<_> = (tables["nodes"].as_array().expect("nodes").iter())
         .map(|node| node["visible"].clone())
         .collect();
@@ -187,7 +189,7 @@ fn a_hidden_placement_and_one_under_a_hidden_node_stay_in_the_core_that_says_so(
 /// A full-scope compilation of `nodes`, all scene roots, under the job `job`, whose
 /// `partitionGrids` and `objectSettings` it reads as the job's: its options, its tables and its
 /// folder.
-fn compiled_job(nodes: Vec<Value>, job: Value) -> (Options, Value, PathBuf) {
+fn compiled_job(nodes: Vec<Value>, job: Value) -> (Scratch, Options, Value, PathBuf) {
     let roots = (0..nodes.len()).collect();
     let job = job.as_object().expect("a job").clone();
     compiled_with_options(
@@ -206,7 +208,7 @@ fn the_root_boxes_the_content_whole_where_a_cell_streams_by_a_box_it_passes() {
     // A triangle whose centre lies in the cell past the origin, a quarter of it before: its cell's
     // bounds stop at the cell, as a model centred on the origin's do, the object drawn whole.
     let across = json!({"name": "across", "mesh": 0, "translation": [-0.25, 0.0, -0.25]});
-    let (_root, tables, _directory) = compiled(vec![across], false);
+    let (_root, _options, tables, _directory) = compiled(vec![across], false);
     let root = &tables["partition"];
     let at = |text: &str, rank: usize| {
         let word = &text[rank * 16..(rank + 1) * 16];
@@ -242,7 +244,7 @@ fn objects_streaming_on_another_grid_have_cells_of_its_own() {
         ],
         "objectSettings": {"objects": [{"match": "far", "runtimeGrid": "far"}]},
     });
-    let (_options, tables, directory) = compiled_job(nodes.clone(), job);
+    let (_root, _options, tables, directory) = compiled_job(nodes.clone(), job);
     let root = &tables["partition"];
     assert_eq!(root["hlod"]["mains"], json!(3));
     assert_eq!(root["version"], json!(18), "several mains: next version");
@@ -288,7 +290,7 @@ fn objects_streaming_on_another_grid_have_cells_of_its_own() {
     );
     assert_eq!(on_grid(2), (0, 0, None), "no object, no cell");
     // A job naming no grids writes no rank of a main grid and no count, in the version before.
-    let (_options, plain, directory) = compiled(nodes, false);
+    let (_root, _options, plain, directory) = compiled(nodes, false);
     assert!(plain["partition"]["hlod"].get("mains").is_none());
     assert_eq!(plain["partition"]["version"], json!(17));
     assert!(cells(&directory)

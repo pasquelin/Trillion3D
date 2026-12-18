@@ -100,7 +100,7 @@ export interface FogVolumeImage {
   translucentBounce?: { readonly grid: ArrayLike<number>; readonly z: ArrayLike<number> }
   /** The rank of the directional light that lights the volume — the one the forward readers take
    *  (`SceneLightStore.forwardDirectionalSlot`): of the highest priority, then the brightest —, −1
-   *  for none. */
+   *  for none or while the lights are off (`shiningSunSlot`). */
   sunRank: number
   /** The columns and rows of the light grid the lights of a cell are read from. */
   lightCells: readonly [number, number]

@@ -104,14 +104,15 @@ To serve the module from your own site instead, copy the package's `dist/` whole
 its workers and chunks beside it and its WebAssembly and data files from `dist/sdk-browser/src/`,
 where the package ships their one copy.
 
-`@1` follows the 1.x line; **pin an exact version in production** (`trillion3d@1.0.0`). jsDelivr
-cannot serve the package for now, as it refuses any package over 150 MB
-([#1617](https://github.com/pasquelin/Trillion3D/issues/1617)).
+`@1` follows the 1.x line; **pin an exact version in production** (`trillion3d@1.0.3`). jsDelivr
+serves the same files:
+`https://cdn.jsdelivr.net/npm/trillion3d@1/dist/trillion3d.module.js`.
 
 ## Requirements
 
-- **A WebGPU browser, on a secure context** (HTTPS or `localhost`). There is no WebGL fallback: a
-  machine that grants no WebGPU device is refused by name, `WEBGPU_UNAVAILABLE`, on `world.ready`
+- **A WebGPU browser, on a secure context** (HTTPS or `localhost`). There is no fallback to an
+  older graphics API: a machine that grants no WebGPU device is refused by name,
+  `WEBGPU_UNAVAILABLE`, on `world.ready`
   ([What draws](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/what-draws.md)).
   Catch it to show your own page:
 
@@ -169,7 +170,7 @@ cannot serve the package for now, as it refuses any package over 150 MB
    and resumes a cut body with a `Range` request, so the server should answer `Range` and send a
    strong `ETag` or `Last-Modified`; a cache on another origin must allow CORS and expose
    `Content-Range, ETag, Last-Modified, Content-Encoding`
-   ([Files over HTTP](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/create-a-world.md#files-over-http)).
+   ([Files over HTTP](https://github.com/pasquelin/Trillion3D/blob/main/docs/sdk/create-a-world/files-over-http.md#files-over-http)).
 
 3. **Load it** in the page, at the scope it was compiled at:
 

@@ -1,37 +1,41 @@
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import {
+  fullscreenDescriptor,
+  preparedPipeline,
+  type PreparedPipeline,
+  UNCULLED_TRIANGLES,
+} from '../../lighting/deferred/fullscreen.ts'
+import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { followLanding, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../why/names.ts'
 
-/** The vertex stage of a screen pass: one triangle that covers the viewport; the fragment stage chooses the pixels it paints. */
-export const SCREEN_PASS_VERTEX = `@vertex fn screenPassVs(@builtin(vertex_index) vertex:u32)->@builtin(position) vec4f{
- let corner=vec2f(f32((vertex<<1u)&2u),f32(vertex&2u));
- return vec4f(corner*2.0-vec2f(1.0),0.0,1.0);
-}`
-
 /**
- * THE ONE SCREEN PASS OF THE DIAGNOSTIC VIEWS: a fragment stage `entry` of `code` (which includes `SCREEN_PASS_VERTEX`) over the display image, painting only the
- * pixels it does not discard. Compiled off the frame, no image waiting for it: the view shows from the image its program landed
+ * THE ONE SCREEN PASS OF THE DIAGNOSTIC VIEWS: a fragment stage `entry` of `code` (which lists `FULLSCREEN_VERTEX`) over the display image, painting only the
+ * pixels it does not discard, on the bind group layouts `bind`, group by group, or the layout its program declares (`'auto'`)
+ * (`fullscreenDescriptor`). Compiled off the frame, no image waiting for it: the view shows from the image its program landed
  * (`screenPassReady`), which its landing draws, the image drawn on without it meanwhile.
  */
-export function screenPassPipeline(
+export const screenPassPipeline = (
   device: GPUDevice,
   label: string,
   code: string,
   entry: string,
-  layout: GPUPipelineLayout | 'auto' = 'auto',
-) {
-  const module = device.createShaderModule({ label, code })
-  return preparedPipeline(device, {
-    label,
-    layout,
-    vertex: { module, entryPoint: 'screenPassVs' },
-    fragment: { module, entryPoint: entry, targets: [{ format: DISPLAY_FORMAT }] },
-    primitive: { topology: 'triangle-list', cullMode: 'none' },
+  bind: readonly GPUBindGroupLayout[] | 'auto' = 'auto',
+) =>
+  // Culling written out (`UNCULLED_TRIANGLES`, the default) as before: the slot census golden that records the
+  // primitive is held by another branch (#1527 drops it once that branch lands).
+  preparedPipeline(device, {
+    ...fullscreenDescriptor(
+      device,
+      device.createShaderModule({ label, code }),
+      bind,
+      entry,
+      [{ format: DISPLAY_FORMAT }],
+      label,
+    ),
+    primitive: UNCULLED_TRIANGLES,
   }).start()
-}
 
 /**
  * The compiled program of a diagnostic view's pass, none while it compiles: started when it was made (`screenPassPipeline`), never
@@ -49,23 +53,9 @@ export function screenPassReady<P>(
   return undefined
 }
 
-/** The bind group of a pass whose layout the pipeline derives — a screen pass's, or any render or compute pass's —: `resources`
- *  at the bindings 0, 1, 2... of `pipeline`'s group `index`. */
-export const screenPassGroup = (
-  device: GPUDevice,
-  pipeline: GPUComputePipeline | GPURenderPipeline,
-  resources: readonly GPUBindingResource[],
-  index = 0,
-) =>
-  device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(index),
-    entries: sequentialEntries(resources),
-  })
-
 /** The display image a screen pass draws over, and its descriptor: written in place by each pass,
  *  the image let go once the pass is encoded — the record outlives the session. */
-const screenTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
-const SCREEN_PASS = frameRecord({ label: '', colorAttachments: [screenTarget] })
+const { target: screenTarget, descriptor: SCREEN_PASS } = frameRecord(loadedColourTarget(''))
 
 /** Draws `pipeline` over `target` with `groups` at the groups 0, 1... , inside `rect` (x, y, width, height in pixels) or the whole image. */
 export function drawScreenPass(

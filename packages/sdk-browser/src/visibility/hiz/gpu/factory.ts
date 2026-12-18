@@ -1,7 +1,7 @@
 import { allocPyramid, encodeHizPyramid, type Pyramid } from './pyramid.ts'
 import { hizUniformSlots } from './uniforms.ts'
 import { HIZ_LEVELS } from './pyramidTexture.ts'
-import { createHizPipelines, createHizWorkPipelines } from './pipelines.ts'
+import { createHizPipelines, createHizWorkPipelines, hizSceneDepthPipelines } from './pipelines.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import type { HizWorkSource } from './workDepthSource.ts'
 import { encodePrimedLayer } from './primed.ts'
@@ -10,6 +10,7 @@ import type { GpuHiz } from './types.ts'
 import type { OpenPass } from '../../../gpu/core/lazyComputePass.ts'
 import {
   bindHiz,
+  bindSceneDepth,
   bindWork,
   hizExtent,
   hizFront,
@@ -20,6 +21,7 @@ import {
   type HizWorkPipelines,
   type HizState,
 } from './hizOps.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The frame's depth pyramid (`shader.ts`): reverse-Z, its farthest layer for the occlusion, its
  *  nearest for the readers of the whole depth. Without compute, returns `undefined`. Its level 0
@@ -60,17 +62,14 @@ function hizState(
 ): HizState {
   // The deepest pyramid's build passes, at the device's alignment.
   const slots = hizUniformSlots(device.limits)
-  const uniforms = device.createBuffer({
-    label: 'Trillion3D HiZ uniforms',
-    size: slots.bytes,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const uniforms = uniformBuffer(device, 'Trillion3D HiZ uniforms', slots.bytes)
   // `COPY_SRC`: the cut keeps the levels each pyramid was built with (`../../../frame/render/cutPyramid.ts`).
-  const levels = device.createBuffer({
-    label: 'Trillion3D Hi-Z levels',
-    size: HIZ_LEVELS.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
-  })
+  const levels = uniformBuffer(
+    device,
+    'Trillion3D Hi-Z levels',
+    HIZ_LEVELS.words * 4,
+    GPUBufferUsage.COPY_SRC,
+  )
   buffers.push(uniforms, levels)
   return {
     ...pipelines,
@@ -125,6 +124,20 @@ function encodeFromWork(h: HizState, open: OpenPass, source: HizWorkSource, full
   )
 }
 
+/** The build again over the scene's depth `depth`, in the open compute pass: false, nothing
+ *  encoded, while its kernels compile. */
+function encodeFromDepth(h: HizState, open: OpenPass, depth: GPUTextureView, full: boolean) {
+  const { build, full: traced } = hizSceneDepthPipelines(h.device)
+  const pipeline = (full ? traced : build).get()
+  bindHiz(h)
+  const { at } = h
+  if (!pipeline || h.disposed || !at) return false
+  const group = bindSceneDepth(h, at, open, depth)
+  // The first pass runs over the whole of level 0: it writes the background past the drawn size.
+  encodeHizPyramid(open.pass, group, pipeline, at.drawn.passes, at.drawn.slots, at)
+  return true
+}
+
 /** The Hi-Z's face (`GpuHiz`), over `h`, its first pyramid `first` in place. */
 function hizApi(h: HizState, first: Pyramid): GpuHiz {
   const gpu: GpuHiz = {
@@ -136,6 +149,7 @@ function hizApi(h: HizState, first: Pyramid): GpuHiz {
     encodePyramid: (open) => encodeLayer(h, open, h.buildPipeline),
     encodeFull: (open) => encodeLayer(h, open, h.fullPipeline),
     encodeFromWork: (open, source, full) => encodeFromWork(h, open, source, full),
+    encodeFromDepth: (open, depth, full) => encodeFromDepth(h, open, depth, full),
     encodePrimed: (open, push) => encodePrimedLayer(h, open, push),
     levelTable: h.levelTable,
     extent: (drawnWidth, drawnHeight) => hizExtent(h, drawnWidth, drawnHeight),

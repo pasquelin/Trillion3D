@@ -20,7 +20,8 @@ export const NODE_MIN = 0,
   NODE_CHILD_COUNT = 15,
   /** The least own error of the subtree, from the manifest: a leaf's floor (`shader/floorWgsl.ts`). */
   NODE_FLOOR = 16,
-  /** A spare word, always 0: no reader names it. */
+  /** A word a placement's own node leaves spare, 0 there and read under no name of its kind; on a
+   *  group of the placement tree, the stand-in its instances give way to (`TREE_STAND_IN`). */
   NODE_SPARE = 17
 /** What the node is: zero a placement's own node, else a node of the placement tree above them
  *  (`placement/placementTree.ts`, `TREE_CELL`, `TREE_GROUP`), or a record no descent reaches
@@ -50,6 +51,13 @@ export const TREE_DRAW_NEAR = 13,
  *  with its box (`tree/treeRefitWgsl.ts`, `shader/rootParentWgsl.ts`). */
 export const TREE_PARENT_ERROR = 7,
   TREE_PARENT_SPHERE = 8
+
+/** On a group of the placement tree, in the word a placement's own node leaves spare
+ *  (`NODE_SPARE`): the stand-in its instances' groups give way to, the one every member that names a
+ *  group names (`STAND_IN_WORD`), fitted with its box (`tree/treeRefitWgsl.ts`); `STAND_IN_MIXED`
+ *  where they name several. `outsideGroupRootParent` culls the group whole only once the cut proves
+ *  that one stand-in drawn (`shader/rootParentWgsl.ts`). */
+export const TREE_STAND_IN = 17
 
 /** The low and high corners of node `n`'s box, `<name>Low(n)` and `<name>High(n)`, from the words
  *  `<name>Word(n,k)` of the table `name` names: the one corner reader of every walk, emitted by each

@@ -1,5 +1,7 @@
+import { lightTransportEpoch } from '../backend/state/lights.ts'
 import { directLightResources } from '../prepare/contractLight.ts'
 import { encodePoint } from '../slots/run.ts'
+import type { PagedShadowResources } from '../../lighting/shadows/pagedShadow/resources.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { readHizSetting } from '../../../../sdk-core/src/contracts/hizOptions.ts'
 import { environmentCurve } from '../../../../sdk-core/src/scene/core/environment.ts'
@@ -18,7 +20,14 @@ import { followSkinTable } from '../../lighting/direct/skinTableSource.ts'
 import { followSubsurfaceProfiles } from '../../lighting/subsurfaceProfile/litRows.ts'
 import { ensureBounce, syncBouncePlacements } from '../prepare/bounce.ts'
 import { followGlobalLighting } from '../prepare/globalLighting.ts'
-import { bounceHasLight, lampCount, litByLamps, litProbes, litView } from '../prepare/lit.ts'
+import {
+  bounceHasLight,
+  lampCount,
+  lampsShine,
+  litByLamps,
+  litProbes,
+  litView,
+} from '../prepare/lit.ts'
 import { cutAtFill, shadowsFill } from './imageCut.ts'
 import type { QueuedBounce } from '../backend/state/bounce.ts'
 import {
@@ -50,6 +59,7 @@ import { encodeLightProfiles } from '../../modules/lightProfiles/engine.ts'
 import { encodeRectLightAtlas } from '../../modules/rectLightPictures/engine.ts'
 import { encodeDistanceFields } from '../../lighting/distanceField/frame.ts'
 import {
+  atlasOn,
   demandSurfaceAtlas,
   encodeSurfaceAtlas,
   surfaceHitReads,
@@ -189,6 +199,19 @@ export function followSimpleLights(rt: WebgpuPagesRuntime) {
   )
 }
 
+/** Turns the lights on or off (`lampsShine`) at the image's entry, before any reader of `lampsOn` — the
+ *  light power at the lighting's head, the volumes, the buffer's upload —, so that all of the image see
+ *  them as one. Off, the buffer goes up with no light counted and the image counts none; a turn moves
+ *  the light's transport (`lightTransportEpoch`) and writes the buffer again whole. */
+export function followLamps(rt: WebgpuPagesRuntime) {
+  const { lights } = rt
+  const shine = lampsShine(rt)
+  if (shine === lights.lampsOn) return
+  lights.lampsTurns++
+  lights.uploadedEpoch = -1
+  lights.lampsOn = shine
+}
+
 /** A view that lists no light: the scene's lights are followed as far as they exist. The world's
  *  change boxes stay for the first lit frame's plan. */
 function followUnlitLights(rt: WebgpuPagesRuntime, device: GPUDevice) {
@@ -276,6 +299,16 @@ function encodeLightLists(
   return encodeTileLists(rt, device, encoder, viewProjection, cam)
 }
 
+/** The pass slots' casters drawn into the pages the shadow maps cleared (`shadowPagesCleared`),
+ *  handed the maps' set: one function, so that a frame makes no closure. */
+const castIntoClearedPages = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  res: PagedShadowResources,
+) => void encodePoint(rt, 'shadowPagesCleared', device, encoder, cam, res)
+
 /**
  * The shadow pages of a lit image (`lit`), which its lighting reads; returns the encoder the image goes on in. A plan that fills the
  * shadow maps from nothing — the cache holds no frame of this view's —, read before they are encoded, has them drawn in a part of
@@ -295,7 +328,7 @@ function encodeShadowPages(
   if (lit) {
     directLightResources(rt)
     encodePoint(rt, 'beforeMarking', device, encoder, cam)
-    shadowsCode()?.encodePagedShadowFrame(rt, device, encoder, cam)
+    shadowsCode()?.encodePagedShadowFrame(rt, device, encoder, cam, castIntoClearedPages)
   }
   return cutAtFill(rt, device, encoder, filling)
 }
@@ -416,7 +449,8 @@ function encodeTileLists(
   return tiles.encode(encoder, rt.run.frame)
 }
 
-/** The probes traced again where a light, or the light patterns the bounce reads, changed. */
+/** The probes traced again where a light, the light patterns the bounce reads, or the surface atlas their rays read
+ *  (`surfaceAtlasOn`) changed. */
 function restartOnLightChange(
   rt: WebgpuPagesRuntime,
   probes: NonNullable<WebgpuPagesRuntime['bounce']['probes']>,
@@ -426,11 +460,18 @@ function restartOnLightChange(
   // grid needs to restart, and it costs no read. A change of fog alone is not one.
   // The light patterns the bounce's lights wear are light transport too: the atlas changed, or the bounce began or
   // stopped reading it (`lightPatternBounce`), and the probes are traced again.
+  // The atlas turned on or off gives the rays that meet a surface another light.
   const functions = lightPatternRevision(rt, 'lightPatternBounce'),
-    epoch = lights.store.transportEpoch + bounce.skyEpoch
-  if (bounce.lightEpoch !== epoch || bounce.lightPatterns !== functions) {
+    epoch = lightTransportEpoch(lights) + bounce.skyEpoch,
+    atlas = atlasOn(rt)
+  if (
+    bounce.lightEpoch !== epoch ||
+    bounce.lightPatterns !== functions ||
+    bounce.surfaceAtlasOn !== atlas
+  ) {
     bounce.lightEpoch = epoch
     bounce.lightPatterns = functions
+    bounce.surfaceAtlasOn = atlas
     probes.restart()
     probesCode(rt).restartTranslucencyCache(bounce)
     restartDiffuseGrid(bounce)

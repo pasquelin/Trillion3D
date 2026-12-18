@@ -14,6 +14,9 @@ export type DagRuntimeState = {
   disposed: boolean
   dead: boolean
   worldRevision: number
+  /** The rows' epoch its words and worlds are the rows' at (`GpuSelection.epoch`); none before
+   *  its adoption. */
+  epoch?: number
   /** Advanced by every residency the cut is told (`voidCuts`): a cut made under an older one is
    *  not the cut made now. */
   residencyRevision: number
@@ -24,12 +27,20 @@ export type DagRuntimeState = {
   /** Serial of the main cut whose lists `out` holds and no readback copied yet; -1 none
    *  (`../dispatch.ts`, `copyOwed`). */
   owed: number
-  /** Tables being made, settled once they are in place or refused — never rejected: a failure is
-   *  the owner's work's (`pending`) —: no frame cuts until then. */
+  /** Tables being made beside the ones in place, settled once they are made or refused — never
+   *  rejected: a failure is the owner's work's (`pending`) —, none once they are in place
+   *  (`grown`) or refused: every frame meanwhile cuts on the ones in place, and no root is appended
+   *  (`appendRoots`). */
   growing: Promise<void> | undefined
+  /** The tables `growing` made, waiting for the next frame's entry to be put in place
+   *  (`commitGrownTables`), or freed as the cut is released (`dropGrownTables`); none. */
+  grown?: { commit(): void; destroy(): void }
   /** The lists' caps the session asked since the flags were laid out, and the shape they lay them
-   *  out in, taken once no readback is in flight (`../queueGrowth.ts`); none asked. */
+   *  out in, taken by the next growth (`../queueGrowth.ts`); none asked. */
   reshape?: { caps: CutListCaps; shape: FlagShape }
+  /** The caps a growth queued lays the flags out for, held till its tables are in place or
+   *  refused (`queueDagGrowth`): asked again meanwhile, they ask nothing (`holdListCaps`). */
+  reshaping?: { caps: CutListCaps; shape: FlagShape }
   /** The caps the device or the cut's share last refused the lists at: not asked again while the
    *  session asks them; none. */
   refusedCaps?: CutListCaps
@@ -45,6 +56,9 @@ export type DagRuntimeState = {
   /** The records the device or the cut's share last refused the visible list at: none asked at or
    *  past them; 0: none. */
   refusedVisible: number
+  /** Whether the placement tree's last sync left a fit owed (`TreeFollower.stale`): the cuts until
+   *  the next sync read none of its cells' boxes (`OCCLUSION_TREE_STALE`). */
+  treeStale: boolean
 }
 
 /** A cut's state before its first dispatch. */
@@ -62,6 +76,7 @@ export const createDagRuntimeState = (): DagRuntimeState => ({
   refusedList: 0,
   growVisible: 0,
   refusedVisible: 0,
+  treeStale: false,
 })
 
 /** The next dispatch cuts and reads back again: the main view's cut and readback in hand stand on

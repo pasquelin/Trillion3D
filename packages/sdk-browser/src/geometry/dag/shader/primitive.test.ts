@@ -134,6 +134,6 @@ test('an instance of an assembly opens only while the error of the group above i
   assert.match(text, /bitcast<vec4f>\(nodesNode\(record,2u\)\)/)
   assert.match(
     text,
-    /!errorShows\(sphereEdges\(sphere,viewWorld\(w\)\)\.x,bitcast<f32>\(nodesWord\(record,7u\)\)\)/,
+    /if\(errorShows\(sphereEdges\(sphere,viewWorld\(w\)\)\.x,bitcast<f32>\(nodesWord\(record,7u\)\)\)\)\{return false;\}/,
   )
 })

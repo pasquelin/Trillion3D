@@ -8,21 +8,10 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { trackSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** One turn of the event loop, a compile's landing among what it lets run. */
 export const turn = () => new Promise<void>((done) => setTimeout(done, 0))
-
-/** An encoder whose passes record nothing. */
-export function silentEncoder() {
-  const pass = {
-    setPipeline() {},
-    setBindGroup() {},
-    dispatchWorkgroups() {},
-    dispatchWorkgroupsIndirect() {},
-    end() {},
-  }
-  return { beginComputePass: () => pass } as unknown as GPUCommandEncoder
-}
 
 /** A runtime of `context` over a fake device, its frame's resources stand-ins, the view 64 × 64.
  *  As the session's: its context tracked (`trackSettings`), read once and held until a write; its
@@ -51,7 +40,7 @@ export function tileRuntime(context: Record<string, unknown>) {
   const reflectionGroup = { label: 'reflection' } as unknown as GPUBindGroup
   const hizDepth = {}
   const lobes = { skylightLeakColor: [0, 0, 0], maxRoughnessEvaluateFoliage: 1, hit: {} }
-  const viewProjection = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const viewProjection = Float64Array.from(IDENTITY_MATRIX4)
   const reflection = {
     device,
     lit: {

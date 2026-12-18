@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fdlibmAcos, fdlibmSin } from './trig.ts'
+import { fromF64Hex as of } from './bits.ts'
+import { f64Hex as hex } from './bits.fixture.ts'
 
 // `libm` 0.2.16's own `sin` and `acos` (the Rust crate),
 // as bit patterns: x, sin x, acos x. On every branch of the reduction below 2^20 · π/2 — the
@@ -36,11 +38,6 @@ const LIBM: [string, string, string][] = [
   ['bfe0000000000000', 'bfdeaee8744b05f0', '4000c152382d7366'],
   ['3fdfffffffffffff', '3fdeaee8744b05ef', '3ff0c152382d7366'],
 ]
-
-const bits = new Float64Array(1),
-  words = new BigUint64Array(bits.buffer)
-const of = (hex: string) => ((words[0] = BigInt('0x' + hex)), bits[0])
-const hex = (x: number) => ((bits[0] = x), words[0].toString(16).padStart(16, '0'))
 
 test('the sine and the arc cosine carry the bits of libm', () => {
   for (const [x, sin, acos] of LIBM) {

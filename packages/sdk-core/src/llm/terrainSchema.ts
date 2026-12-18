@@ -72,6 +72,12 @@ const layerProperty = (): JsonSchemaProperty => ({
   description: 'A painted layer.',
   properties: {
     name: { type: 'string', description: 'Its name.' },
+    mask: {
+      type: 'boolean',
+      default: false,
+      description:
+        "A layer painted only to be read by what names it (a grass's layer or heightLayer: a mown strip, a path), never drawn: blendLayers takes no input for it, it dominates no quad, and it takes no blend, physicalMaterial nor minimumWeight.",
+    },
     blend: {
       type: 'string',
       enum: ['weight', 'height', 'alpha'],

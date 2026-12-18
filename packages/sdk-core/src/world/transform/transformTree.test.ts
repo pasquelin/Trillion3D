@@ -13,8 +13,9 @@ import {
   setNodeQuaternion,
   setNodeScale,
 } from './transformTree.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 
 test('createTransformTree: empty tree, requested capacity, no live node', () => {
   const tree = createTransformTree(8)

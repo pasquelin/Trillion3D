@@ -6,6 +6,8 @@ import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
+import { until } from '../../geometry/streaming/eventually.fixture.ts'
+import { turns as loopTurns } from '../../../../../tests/kit/turns.ts'
 import { families } from '../host/families.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import type { OpeningHeard } from '../openWatch.ts'
@@ -15,11 +17,10 @@ import type { WorldDevice } from './sharedDevice.ts'
 import { createWorldModules } from './worldModules.ts'
 import { worldRuntimeOf } from './worldRuntime.ts'
 import { worldSwitches } from './switches.ts'
+import { worldPools } from './budget.ts'
 
-/** Turns of the event loop until `done`, a hundred at most. */
-export async function until(done: () => boolean) {
-  for (let turn = 0; turn < 100 && !done(); turn++) await new Promise(setImmediate)
-}
+/** A hundred turns of the event loop: what a test that something does NOT come waits out. */
+export const turns = () => loopTurns(100)
 
 /** A world's device the test loses (`lose`: none held, the next asked) and grants again. */
 export function regrantedDevice() {
@@ -100,7 +101,8 @@ export function worldOn(
     state: { camera: new Camera('perspective'), animating: false, disposed: false },
     frames: FRAMES,
     switches,
-    pools: { geometryPool: 0, texturePool: 0 },
+    // The world's pools: none asked, its page cache the one every session reads through.
+    pools: worldPools(),
     diagnostic: { notices: createWorldNotices(), failed, opening() {}, apply() {} },
     views: { list: [], attach() {}, drawnIn() {}, dispatch() {} },
     modules,
@@ -111,11 +113,17 @@ export function worldOn(
 
 /** A world (`worldOn`) whose modules switch `lives`, its sessions' opening held: each reads its
  *  options, runs `prepare` — its preparation, which makes what the modules let draw then —, and
- *  arrives once `arrive` is called. Its runtime is disposed after the test: the disposal stops the
- *  modules while the session is still there, and a life's stand-in release would give back then
- *  what the test reads (a world's own releases do nothing once it is being disposed). */
-export function heldOpening(t: TestContext, lives: Lives, prepare: () => void) {
-  const world = worldOn(regrantedDevice().device, () => undefined, { lives })
+ *  arrives once `arrive` is called; `noted` hears each step its openings note. Its runtime is
+ *  disposed after the test: the disposal stops the modules while the session is still there, and a
+ *  life's stand-in release would give back then what the test reads (a world's own releases do
+ *  nothing once it is being disposed). */
+export function heldOpening(
+  t: TestContext,
+  lives: Lives,
+  prepare: () => void,
+  noted?: OpeningHeard,
+) {
+  const world = worldOn(regrantedDevice().device, () => undefined, { lives, noted })
   t.after(() => world.runtime.dispose())
   // Each opening waits for its own arrival: the last one asked is the one `arrive` lets through.
   let arrive = () => {}
@@ -130,15 +138,26 @@ export function heldOpening(t: TestContext, lives: Lives, prepare: () => void) {
   return { ...world, arrive: () => arrive() }
 }
 
+/** Lets the `count`th opening of `world` (`heldOpening`) arrive once its preparation is done,
+ *  `during` written before — no session there yet, as `absent` says —, and returns once it is open. */
+async function arrivedWith(
+  world: ReturnType<typeof heldOpening>,
+  count: number,
+  absent: string,
+  during: () => void,
+) {
+  await until(() => world.given.length === count)
+  assert.equal(world.runtime.explorer, null, absent)
+  during()
+  world.arrive()
+  await until(() => world.runtime.explorer !== null)
+}
+
 /** Opens the session of `world` (`heldOpening`), `during` written while it opened — its preparation
  *  done, no session there yet —, and returns once it is open. */
 export async function openedWith(world: ReturnType<typeof heldOpening>, during: () => void) {
   world.runtime.ask()
-  await until(() => world.given.length === 1)
-  assert.equal(world.runtime.explorer, null, 'opening: no session to give anything back')
-  during()
-  world.arrive()
-  await until(() => world.runtime.explorer !== null)
+  await arrivedWith(world, 1, 'opening: no session to give anything back', during)
 }
 
 /** Opens the session of `world` (`openedWith`), then opens it again (`renew`), `during` written
@@ -147,9 +166,5 @@ export async function openedWith(world: ReturnType<typeof heldOpening>, during: 
 export async function reopenedWith(world: ReturnType<typeof heldOpening>, during: () => void) {
   await openedWith(world, () => {})
   world.runtime.renew('option')
-  await until(() => world.given.length === 2)
-  assert.equal(world.runtime.explorer, null, 'the first closed, the second not there yet')
-  during()
-  world.arrive()
-  await until(() => world.runtime.explorer !== null)
+  await arrivedWith(world, 2, 'the first closed, the second not there yet', during)
 }

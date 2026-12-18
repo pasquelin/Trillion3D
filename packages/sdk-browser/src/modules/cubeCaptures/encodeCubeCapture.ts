@@ -6,7 +6,11 @@ import {
   type CubeCaptureField,
   type CubeCaptureSettings,
 } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
-import { createCubeCaptures, type CaptureRun } from './capture.ts'
+import { createCubeCaptures, type CaptureRun, type CubeCaptures } from './capture.ts'
+import { createSceneSight, type SceneSight } from './sceneSight.ts'
+import { touchedAny } from './reach.ts'
+import { heldExposureOf } from '../../post/exposure/applied.ts'
+import { UNIT_EXPOSURE } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
@@ -21,7 +25,8 @@ import { cubeCapturesRun } from './world/gate.ts'
  * at once an image is submitted and, when one is due, drawn aside between two images (`CubeCaptures.run`), as the sky light's
  * captured scene is — the look and the start lent to the renderer's sky light step as the code loads (`./capturesLent.ts`) —, and
  * given back at the module's stop or the session's close (`releaseCubeCaptures`). The lighting reads the cube array they make
- * through the set the module holds (`cubeCaptureReadOf`).
+ * through the set the module holds (`cubeCaptureReadOf`). What changed in the scene since the last look (`sceneSight.ts`) asks again,
+ * a face per image, the captures it reaches.
  */
 /** The captures of a store as a list, made again when its revision moves. */
 const listed = new WeakMap<object, { revision: number; captures: ResolvedCubeCapture[] }>()
@@ -34,6 +39,30 @@ function capturesOf(store: NonNullable<WebgpuPagesRuntime['context']['sceneCubeC
 
 /** The recaptures the host asked that the captures of a runtime have answered. */
 const answered = new WeakMap<WebgpuPagesRuntime, number>()
+
+/** What each runtime's captures see of its scene changing, made and let go with them. */
+const sights = new WeakMap<WebgpuPagesRuntime, SceneSight>()
+
+/** The captures of `rt` let go, and their sight of the scene with them. */
+function letGo(rt: WebgpuPagesRuntime, captures: CubeCaptures, device: GPUDevice | undefined) {
+  heldCubeCaptures.delete(rt)
+  sights.get(rt)?.dispose()
+  sights.delete(rt)
+  captures.dispose((held) => retireOrDestroy(device, held))
+}
+
+/** The exposure a capture's view of `rt` is drawn at: the one the engine holds, else none (it runs
+ *  no meter); read only where a light blends it in (`sceneSight.ts`). */
+const capturesExposure = (rt: WebgpuPagesRuntime) => heldExposureOf(rt)?.exposure ?? UNIT_EXPOSURE
+
+/** The captures of `rt` asked again, a face per image, where what changed in its scene since the
+ *  last look reaches them (`CubeCaptures.touched`); its first look takes the scene as it stands. */
+function followScene(rt: WebgpuPagesRuntime, captures: CubeCaptures, run: CaptureRun) {
+  let sight = sights.get(rt)
+  if (!sight) sights.set(rt, (sight = createSceneSight()))
+  const touched = sight.take(rt, () => capturesExposure(rt))
+  if (touchedAny(touched)) captures.touched(touched, run.captures)
+}
 
 /** The distance in metres past which a capture holds the sky: the sky light's threshold, where a sky light that is not static shines
  *  and the sky is shown (`skyShown`: none of it before it lands). */
@@ -95,10 +124,7 @@ export function cubeCapturesSubmitted(rt: WebgpuPagesRuntime) {
   const run = store.count === 0 || !cubeCapturesRun(rt.context) ? undefined : runOf(rt, store)
   // No capture, the module or the setting off: the cubes are freed (nothing is made while it is off), and made again when a capture is added.
   if (!run?.settings.cubeCaptures) {
-    if (captures) {
-      captures.dispose((held) => retireOrDestroy(device, held))
-      heldCubeCaptures.delete(rt)
-    }
+    if (captures) letGo(rt, captures, device)
     return false
   }
   // Its programs started after the first image, no frame held: their landing draws the view again,
@@ -119,6 +145,7 @@ export function cubeCapturesSubmitted(rt: WebgpuPagesRuntime) {
     if (answered.has(rt)) captures.recapture()
     answered.set(rt, store.recaptures)
   }
+  followScene(rt, captures, run)
   return captures.due(run)
 }
 
@@ -141,8 +168,6 @@ export function startCubeCapture(rt: WebgpuPagesRuntime) {
 export function releaseCubeCaptures(rt: WebgpuPagesRuntime) {
   const captures = heldCubeCaptures.get(rt)
   if (!captures) return false
-  heldCubeCaptures.delete(rt)
-  const { device } = rt.gpu
-  captures.dispose((held) => retireOrDestroy(device, held))
+  letGo(rt, captures, rt.gpu.device)
   return true
 }

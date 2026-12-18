@@ -3,72 +3,17 @@
 // sample found as the root of the handles' cubic in time (Cardano's
 // formula), the value then read on the handles' cubic in value. Its numbers
 // pass through typed arrays, never as arguments: a frame allocates nothing (`registers.ts`).
-import { PI } from '../../../../math/src/constants.ts'
 import { bezier } from '../../../../math/src/scalar/reals.ts'
+import { solveCubic, unitRoot } from '../../../../math/src/scalar/cubic.ts'
 import { ARRIVE_WEIGHED, LEAVE_WEIGHED, type CurveChannel } from './curveData.ts'
 import { registers, SHARE, VALUE } from './registers.ts'
 
 const ONE_THIRD = 1 / 3
-/** A third of a half turn: Cardano's three roots lie a third of a turn apart (`2π/3`), seen from
- *  `φ ± π/3` on the cosine. */
-const THIRD_PI = PI * ONE_THIRD
-/** The tolerance of the near-zero and near-equal tests. */
-const SMALL = 1e-8
 /** `solveCubic`'s polynomial, `c[0] + c[1] x + c[2] x² + c[3] x³`, and the real roots it finds. */
 const coefficients = new Float64Array(4),
   roots = new Float64Array(3)
 /** The handles' ends, their time from the segment's start then their value: x1, y1, x2, y2. */
 const handles = new Float64Array(4)
-
-/** The real cube root, of either sign. */
-const cubeRoot = (x: number) => (x > 0 ? x ** ONE_THIRD : x < 0 ? -((-x) ** ONE_THIRD) : 0)
-
-/**
- * The real roots of the polynomial in `coefficients` into `roots`, their count returned, step by
- * step — normal form, the quadratic term removed, Cardano's formula, a triple,
- * a single and a double, or three roots by the cosine.
- */
-function solveCubic() {
-  const c3 = coefficients[3],
-    denominator = c3 !== 0 ? c3 : SMALL * SMALL
-  const a = coefficients[2] / denominator,
-    b = coefficients[1] / denominator,
-    c = coefficients[0] / denominator
-  const squareOfA = a * a
-  const p = ONE_THIRD * (-ONE_THIRD * squareOfA + b)
-  const q = 0.5 * ((2 / 27) * a * squareOfA - ONE_THIRD * a * b + c)
-  const cubeOfP = p * p * p
-  const d = q * q + cubeOfP
-  let count: number
-  if (Math.abs(d) <= SMALL) {
-    if (Math.abs(q) <= SMALL) {
-      roots[0] = 0
-      count = 1
-    } else {
-      const u = cubeRoot(-q)
-      roots[0] = 2 * u
-      roots[1] = -u
-      count = 2
-    }
-  } else if (d < 0) {
-    const phi = ONE_THIRD * Math.acos(-q / Math.sqrt(-cubeOfP))
-    const t = 2 * Math.sqrt(-p)
-    roots[0] = t * Math.cos(phi)
-    roots[1] = -t * Math.cos(phi + THIRD_PI)
-    roots[2] = -t * Math.cos(phi - THIRD_PI)
-    count = 3
-  } else {
-    const root = Math.sqrt(d)
-    roots[0] = cubeRoot(root - q) - cubeRoot(root + q)
-    count = 1
-  }
-  const shift = ONE_THIRD * a
-  for (let i = 0; i < count; i++) roots[i] -= shift
-  return count
-}
-
-/** Within `[0, 1]`, the ends taken to the tolerance. */
-const inUnit = (x: number) => (x > 0 || Math.abs(x) <= SMALL) && (x < 1 || Math.abs(x - 1) <= SMALL)
 
 /**
  * The parameter at which the cubic in time with control points `0, x1, x2, 1` (the handles' times
@@ -86,13 +31,7 @@ function parameterAt() {
   coefficients[1] = 3 * a
   coefficients[2] = 3 * d
   coefficients[3] = c - b - d
-  const count = solveCubic()
-  let found = count === 1 ? roots[0] : -Number.MAX_VALUE
-  for (let i = 0; count > 1 && i < count; i++) {
-    const root = roots[i]
-    if (inUnit(root) && (found < 0 || root > found)) found = root
-  }
-  registers[SHARE] = found === -Number.MAX_VALUE ? 0 : found
+  registers[SHARE] = unitRoot(roots, solveCubic(coefficients, roots))
 }
 
 /** The ends of the handles of segment `i` of `c`, into `handles`: each at its tangent's angle, its

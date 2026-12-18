@@ -4,7 +4,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import {
   bitLength,
@@ -15,17 +14,6 @@ import {
 import { ceilDiv, floorLog2 as floorLog2Ts } from '../../../../math/src/scalar/integers.ts'
 
 type U = (x: number, n?: number) => number
-
-/** `u32` operators: a sum, a difference or a product wrapped (a quotient is the runner's, its
- *  operands' types telling it an integer one). */
-const U32_SCOPE = {
-  $b: (op: string, a: number, b: number) =>
-    op === '*'
-      ? Math.imul(a, b) >>> 0
-      : op === '+' || op === '-'
-        ? (builtins.$b(op, a, b) as number) >>> 0
-        : builtins.$b(op, a, b),
-}
 
 const WORDS = [
   0,
@@ -46,7 +34,7 @@ const WORDS = [
 ]
 
 test('ceilDiv is the processor ceilDiv on every count that does not wrap', () => {
-  const run = shaderRun<{ ceilDiv: U }>(ceilDivWgsl, ['ceilDiv'], U32_SCOPE).ceilDiv
+  const run = shaderRun<{ ceilDiv: U }>(ceilDivWgsl, ['ceilDiv'], {}).ceilDiv
   for (const a of WORDS.filter((a) => a < 2 ** 31))
     for (const n of [1, 2, 3, 4, 32, 64, 255, 1000])
       assert.equal(run(a, n), ceilDiv(a, n), `${a}/${n}`)
@@ -58,7 +46,7 @@ test('bitLength counts the bits that hold the word; floorLog2 is one less, -1 as
   const ran = shaderRun<{ bitLength: U; floorLog2: U }>(
     wgslModule(bitLength, floorLog2),
     ['bitLength', 'floorLog2'],
-    U32_SCOPE,
+    {},
   )
   for (const x of WORDS) {
     const bits = x === 0 ? 0 : x.toString(2).length

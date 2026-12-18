@@ -1,3 +1,4 @@
+import { TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import type { MarkStore } from '../../../../sdk-core/src/modules/marks/ring/markStore.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import {
@@ -10,6 +11,7 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { pipelineLayoutOf, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { loadedAttachment } from '../../gpu/core/passTargets.ts'
 import {
   askedWhileLoading,
   swappedPipeline,
@@ -17,7 +19,6 @@ import {
 } from '../../lighting/deferred/compileLedger.ts'
 import { SURFACE_COLOURS_FORMAT } from '../../materials/surface/surfaceOutputs.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
-import { loaded } from '../../blend/drawColour.ts'
 import { MARK_BINDINGS, MARK_BOX_VERTICES, MARK_VIEW, markWgsl } from './markWgsl.ts'
 import { copyHeads, nodeCopy, sendNodes, type NodeCopy } from './markCopy.ts'
 
@@ -49,7 +50,7 @@ const layouts = oncePerDevice((device: GPUDevice) =>
  *  its layers alike from one image to the next and never flickers. */
 const BASE: GPUBlendState = {
   color: { srcFactor: 'constant', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-  alpha: { srcFactor: 'zero', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+  alpha: TRANSMIT,
 }
 const ROUGH: GPUBlendState = {
   color: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
@@ -64,7 +65,10 @@ export const markTargets = (): GPUColorTargetState[] => [
 ]
 
 /** The pass's record, its views refilled in place for each image (`frameRecord`). */
-const layPass = frameRecord({ label: LABEL, colorAttachments: [loaded(), loaded()] })
+const layPass = frameRecord({
+  label: LABEL,
+  colorAttachments: [loadedAttachment(), loadedAttachment()],
+})
 /** The blend constant, written in place for each image: the rubber's grey, its roughness. */
 const rubber = frameRecord({ r: 0, g: 0, b: 0, a: 0 })
 /** The view of a pass's target no image named yet, or let go. */

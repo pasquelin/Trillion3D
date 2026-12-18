@@ -3,6 +3,7 @@ import {
   NO_CAMERA,
   type CameraImage,
 } from '../../frame/backend/state/previousCamera.ts'
+import { linkHistories } from '../../gpu/core/stampOnSubmit.ts'
 import { TAA_SAMPLES } from './jitter.ts'
 import { createFrameRing, planFrame, type FrameRing, type FrameSlices } from './historyFrames.ts'
 
@@ -21,6 +22,11 @@ export interface TaaFrameState {
    *  history's (`keptGuide`, `guideWgsl.ts`) and the colour history's (`resolveWgsl.ts`); set at its
    *  entry by `beginTaaFrame`, `guideDrawOf`. */
   guideDraw: number
+  /** `stochasticSample` and `guideDraw` as they stood before the image under way began
+   *  (`beginTaaFrame`): what an image asked and not drawn puts back (`undoTaaFrame`), so that it
+   *  advances neither. */
+  stochasticBefore: number
+  guideDrawBefore: number
   /** Jitter phases of the frame's render-to-display ratio (`upscalePhases`): eleven at native size. */
   phases: number
   /** This image's jitter, in the pixels it is drawn in. */
@@ -63,8 +69,11 @@ export interface TaaFrameState {
   /** Images drawn in a row, the history kept, under a camera that stood since the image before —
    *  its view-projection the same to the bit (`standCamera`) —, whatever else moves: how long a
    *  still pixel's history has had to forget the view before, which its reach grows by
-   *  (`stillReachOf`). A camera that moves, or a history dropped (`dropTaaHistory`), restarts it. */
+   *  (`stillReachOf`). A camera that moves, or a history dropped (`dropTaaHistory`), restarts it.
+   *  `stoodKept`, the count the last image submitted left (`standCamera`): what the image under way,
+   *  and its retry where it is dropped, counts on from. */
   stood: number
+  stoodKept: number
   /** Resources revision of the last accumulated image: another one restarts `accumulated`. */
   resourcesSeen: number
   /** Whether the last accumulated image ran the flicker measure: one that runs it after an image
@@ -91,11 +100,13 @@ export interface TaaFrameState {
 
 export function createTaaFrameState(): TaaFrameState {
   const ring = createFrameRing()
-  return {
+  const state: TaaFrameState = {
     sample: 0,
     stochasticSample: 0,
     noise: 0,
     guideDraw: 0,
+    stochasticBefore: 0,
+    guideDrawBefore: 0,
     phases: TAA_SAMPLES,
     jitter: new Float64Array(2),
     jitterGrid: new Float64Array(2),
@@ -110,6 +121,7 @@ export function createTaaFrameState(): TaaFrameState {
     accumulated: 0,
     followedMotion: false,
     stood: 0,
+    stoodKept: 0,
     resourcesSeen: -1,
     flickerRan: false,
     thinRan: false,
@@ -119,6 +131,9 @@ export function createTaaFrameState(): TaaFrameState {
     active: false,
     tessellated: false,
   }
+  // The state and its ring are one history: a reset of one is one of both (`resetHistory`).
+  linkHistories(state, ring)
+  return state
 }
 
 /** The image's stochastic phase, the one the lighting's noise turns with (the deferred view's

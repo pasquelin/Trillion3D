@@ -1,7 +1,7 @@
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { encodeTileScatter, tileScatterTargets } from '../tileScatter.ts'
+import { encodeTileScatterPass, tileScatterTargets } from '../tileScatter.ts'
 import { createDfshGroups, type DfshGroups, type DfshHeldGroups } from './groups.ts'
 import { DFSH_CULL_GROUP, DFSH_OFFSET_GROUP, DFSH_PARAMS_STRIDE } from './layout.ts'
 import type { DfshSettings } from './params.ts'
@@ -39,30 +39,6 @@ export interface SunList {
   settings: Pick<DfshSettings, 'compactTiles'>
 }
 
-/** The meshes' bounding boxes drawn into the grid of tiles: the count pass or the write pass. */
-function scatter(
-  encoder: GPUCommandEncoder,
-  programs: DfshPrograms,
-  view: DfshView,
-  groups: Pick<DfshGroups, 'scatter'>,
-  side: number,
-  offset: number,
-  which: 'count' | 'write',
-) {
-  SCATTER.target.view = view.standIn.view
-  encodeTileScatter(
-    encoder,
-    SCATTER[which],
-    which === 'count' ? programs.countTiles : programs.writeTiles,
-    groups.scatter,
-    side,
-    side,
-    view.objectArgs,
-    undefined,
-    offset,
-  )
-}
-
 /** A sun's meshes listed by the tiles of its shadow space: the meshes culled to it, then — scattered to the grid of tiles — their
  *  tiles counted, given their runs and written (the count and the runs only where the lists are compacted,
  *  `fieldShadowCompactTiles`). The passes go into the run `steps` is in. */
@@ -82,10 +58,22 @@ function listMeshes(programs: DfshPrograms, view: DfshView, groups: DfshGroups, 
     groups.cull,
     ceilDiv(objects, DFSH_CULL_GROUP),
     1,
+    1,
     offset,
   )
   if (compactTiles) {
-    scatter(steps.apart(), programs, view, groups, side, offset, 'count')
+    encodeTileScatterPass(
+      steps.apart(),
+      SCATTER,
+      'count',
+      programs,
+      view,
+      groups.scatter,
+      side,
+      side,
+      undefined,
+      offset,
+    )
     const offsets = steps.pass(OFFSETS_PASS)
     dispatchOn(
       offsets,
@@ -93,11 +81,23 @@ function listMeshes(programs: DfshPrograms, view: DfshView, groups: DfshGroups, 
       groups.offsets,
       ceilDiv(side, DFSH_OFFSET_GROUP),
       ceilDiv(side, DFSH_OFFSET_GROUP),
+      1,
       offset,
     )
     steps.apart().clearBuffer(view.tileCounts, 0, tiles)
   }
-  scatter(steps.apart(), programs, view, groups, side, offset, 'write')
+  encodeTileScatterPass(
+    steps.apart(),
+    SCATTER,
+    'write',
+    programs,
+    view,
+    groups.scatter,
+    side,
+    side,
+    undefined,
+    offset,
+  )
 }
 
 /** A sun's meshes listed by the tiles of its shadow space, in `encoder` (`listMeshes`): the suns of the surface atlas, which are

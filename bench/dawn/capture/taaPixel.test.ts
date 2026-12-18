@@ -11,7 +11,6 @@ import assert from 'node:assert/strict'
 import { taaResolveShader } from '../../../packages/sdk-browser/src/post/taa/resolveWgsl.ts'
 import { rejectShadingShader } from '../../../packages/sdk-browser/src/post/taa/rejectionWgsl.ts'
 import { HDR_FORMAT } from '../../../packages/sdk-browser/src/scene/targetFormats.ts'
-import { readInstrument } from './vanPoseReport.ts'
 import { kindOfCode } from './taaPixelCapture.ts'
 import {
   R,
@@ -22,19 +21,20 @@ import {
   REJECT_WORDS,
 } from './taaPixelText.ts'
 import { rejectionLines, rejectionOf, stillWhy, updateLines, updateOf } from './taaPixelReport.ts'
+import { asksPixel } from './instrument.fixture.ts'
 
 const UPDATE = taaResolveShader(false, HDR_FORMAT, { half: true })
 const WAVE = taaResolveShader(false, HDR_FORMAT, { wave: { lanes: 32, pinned: true } })
 const REJECTION = rejectShadingShader('rgba8unorm')
 
 test('the TAA pixel is asked by its display pixel, at the segments named', () => {
-  assert.deepEqual(readInstrument('taa-pixel:1565,380', 'still 00,still 03'), {
-    kind: 'taa-pixel',
-    pixel: [1565, 380],
-    at: ['still 00', 'still 03'],
-  })
-  for (const kind of ['taa-pixel', 'taa-pixel:1', 'taa-pixel:1,2:3'])
-    assert.throws(() => readInstrument(kind, 'a'), /BENCH_INSTRUMENT/, kind)
+  asksPixel(
+    'taa-pixel',
+    [1565, 380],
+    'still 00,still 03',
+    ['still 00', 'still 03'],
+    ['taa-pixel', 'taa-pixel:1', 'taa-pixel:1,2:3'],
+  )
 })
 
 test('the update and the rejection are told by their text, no other program', () => {

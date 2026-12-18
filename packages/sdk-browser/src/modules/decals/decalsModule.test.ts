@@ -8,63 +8,31 @@
 // so, as a stop is.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { DECALS_MODULE } from '../../../../sdk-core/src/modules/decals/descriptor.ts'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
-import { createWorldModules } from '../../session/world/worldModules.ts'
-import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { draw } from '../../frame/slots/passSlot.fixture.ts'
+import {
+  emptyAsksNothing,
+  moduleSession,
+  stopGivesBack,
+} from '../../frame/slots/slotModule.fixture.ts'
 import { createDecalsGate } from './world/gate.ts'
-import { createSlotLife } from '../../session/world/slotLife.ts'
 import { DECALS_SLOT } from './engine.ts'
 import { decalPasses, drawnUntil, withSign } from './decalSession.fixture.ts'
 import { loadDecalCode } from './kit.fixture.ts'
+import { wordTurnsGate } from '../../session/world/slotWorld.fixture.ts'
 
 /** The decals' uniforms, by their buffers' label: the view's and each decal's. */
 const UNIFORM = /^Trillion3D decals (view|given)$/
 
-/** A world's modules over its decals' life (`createSlotLife`): the turns it told the world, each with
- *  the word it took. */
-function worldOf(t: TestContext) {
-  const gate = createDecalsGate()
-  const told: boolean[] = []
-  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({
-    canvas: {} as never,
-    changed: () => {},
-    lives: { decals: life },
-  })
-  t.after(() => modules.dispose())
-  return { gate, modules, told }
-}
-
 /** A session of the lit quad over `decals` under a world's gate, the decals' code served at once. */
 function decalSession(t: TestContext, decals = createSceneDecalStore()) {
-  const served = servedFamily('decals', loadDecalCode)
-  served.open()
   const gate = createDecalsGate()
-  const session = litSession({ sceneDecals: decals, decalsGate: gate })
-  t.after(() => {
-    session.close()
-    served.restore()
-  })
-  return { served, gate, session, decals }
+  const context = { sceneDecals: decals, decalsGate: gate }
+  return { ...moduleSession(t, 'decals', loadDecalCode, context), gate, decals }
 }
 
-test('the decals module is on by default, with no part', () => {
-  const { name, enabledByDefault, requires, parts } = DECALS_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['decals', true, [], []])
-})
-
-test("the decals' word turns their world's gate and tells the world; a session opened while off is told too", (t) => {
-  const world = worldOf(t)
-  const { enabled, by } = world.modules.page.state('decals')
-  assert.deepEqual([enabled, by, world.gate.drawn, world.told], [true, 'default', true, []])
-  world.modules.opened()
-  world.modules.page.set('decals', false)
-  world.modules.opened()
-  assert.deepEqual([world.gate.drawn, world.told], [false, [false, false]])
-  world.modules.page.set('decals', true)
-  assert.deepEqual([world.gate.drawn, world.told], [true, [false, false, true]])
-})
+test("the decals' word turns their world's gate and tells the world; a session opened while off is told too", (t) =>
+  wordTurnsGate(t, 'decals'))
 
 test('no word: a decal is drawn at both its points, its code fetched by the first image that holds it', async (t) => {
   const { session, served } = decalSession(t, withSign())
@@ -81,18 +49,9 @@ test('off: no decal drawn, all they held given back, destroyed at once outside a
   await drawnUntil(session, () => decalPasses(session).emitted > 0)
   const uniforms = session.gpu.buffers.filter((buffer) => UNIFORM.test(buffer.label ?? ''))
   assert.ok(uniforms.length >= 2, 'the view’s uniform and the decal’s')
-  // The module's stop, as its life writes it: the gate off, then what the session holds given back.
-  gate.drawn = false
-  assert.equal(DECALS_SLOT.wanted(session.rt), false, 'its code is asked no more')
-  assert.equal(session.backend.releasePassSlot('decals'), true, 'what it held given back')
-  assert.equal(session.backend.releasePassSlot('decals'), false, 'nothing left')
-  // Stopped outside any frame, no encoder open that may name them: destroyed at once, not left
-  // for a later submit (`releasePassSlot`'s `destroyRetired`).
-  const destroyed = uniforms.filter((made) => session.gpu.destroyed.includes(made)).length
-  assert.equal(destroyed, uniforms.length, 'gone at once, no image naming them')
-  const before = decalPasses(session)
-  await draw(session.backend, 3)
-  assert.deepEqual(decalPasses(session), before, 'none drawn while off')
+  const before = await stopGivesBack(session, gate, DECALS_SLOT, uniforms, () =>
+    decalPasses(session),
+  )
   assert.equal(decals.count, 1, 'the decal still declared')
   gate.drawn = true
   await draw(session.backend, 2)
@@ -103,13 +62,7 @@ test('off: no decal drawn, all they held given back, destroyed at once outside a
 
 test('a session whose scene holds no decal asks nothing of them and holds nothing, the module on or off', async (t) => {
   const { session, served, gate } = decalSession(t)
-  await session.backend.prepare()
-  await draw(session.backend, 2)
-  gate.drawn = false
-  assert.equal(session.backend.releasePassSlot('decals'), false, 'nothing held to give back')
-  gate.drawn = true
-  await draw(session.backend, 2)
-  assert.deepEqual([served.asked(), decalPasses(session).laid], [0, 0])
+  await emptyAsksNothing(session, served, gate, DECALS_SLOT, () => decalPasses(session).laid)
 })
 
 test('a session opened while the decals are off fetches nothing and draws none; on, it draws them', async (t) => {

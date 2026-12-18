@@ -1,7 +1,7 @@
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
-import { NO_CAMERA, previousCameraOf } from '../../frame/backend/state/previousCamera.ts'
+import { previousViewProjectionOf } from '../../frame/backend/state/previousCamera.ts'
 import { reflectionGroup, reflectionLightView } from '../../lighting/rays/view/group.ts'
 import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
 import { planMapSettings } from '../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
@@ -85,6 +85,20 @@ function kitOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return kit
 }
 
+/** What the lit image binds that the sampling reads too, into `inputs`: each the lighting's stand-in
+ *  where the image binds none. */
+function litBindings(
+  inputs: SampledLightsInputs,
+  direct: DirectLightResources,
+  placeholders: NonNullable<WebgpuPagesRuntime['gpu']['deferred']>['placeholders'],
+) {
+  inputs.tiles = direct.tiles ?? placeholders.tiles
+  inputs.sunRanks = direct.sunRanks ?? placeholders.sunRanks
+  inputs.toonTables = direct.toonTables ?? placeholders.toonTables
+  inputs.lightPattern = direct.lightPattern ?? placeholders.lightPattern
+  inputs.lightProfile = direct.lightProfile ?? placeholders.lightProfile
+}
+
 /**
  * Encodes the first lot of the sampled lighting for the image about to be lit (`createSampledLights`): the tiles of its surfaces by mode, the
  * lights drawn for each downsampled pixel, the hash of the lights each tile saw. Nothing while the view does not light with it, or while the
@@ -105,7 +119,6 @@ function sampledInputs(
   if (!noise || !power) return undefined
   const width = rt.gpu.targetSize[0],
     height = rt.gpu.targetSize[1]
-  const previous = previousCameraOf(rt)
   const { placeholders } = deferred
   // Each layer's inputs one record of the runtime, written again at each image: the layer's passes read it before the next ask.
   const held = heldOf(rt)
@@ -116,24 +129,19 @@ function sampledInputs(
   inputs.frontTiles = target?.tiles
   inputs.view = deferred.uniform
   inputs.lights = direct.lights
-  // What the lit image binds that the sampling reads too, each the lighting's stand-in where the image binds none.
-  inputs.tiles = direct.tiles ?? placeholders.tiles
-  inputs.sunRanks = direct.sunRanks ?? placeholders.sunRanks
-  inputs.toonTables = direct.toonTables ?? placeholders.toonTables
-  inputs.lightPattern = direct.lightPattern ?? placeholders.lightPattern
-  inputs.lightProfile = direct.lightProfile ?? placeholders.lightProfile
+  litBindings(inputs, direct, placeholders)
   inputs.texturedRects = readRectLightAtlasSetting(rt, 'sampledLightsTexturedRectLights')
   inputs.noise = noise.view
   inputs.reflection = reflectionOf(rt)
   inputs.pagedShadow = direct.pagedShadow
-  inputs.image = rt.run.frame
+  inputs.image = rt.run.viewFrames
   inputs.gate = rt.run.gate
   // The kind of the maps the frame draws (`planMapSettings`: a set held for a move keeps its own).
   inputs.classicShadows = !planMapSettings(rt).shadows.shadowVirtualEnable
   inputs.field = surfaceFieldOf(rt, device)
   // The nearest translucent layer has no motion vectors: it is reprojected by the camera's motion alone.
   inputs.vectors = target ? undefined : viewProbeVectors(rt)
-  inputs.previousViewProjection = (previous.image > 0 ? previous : NO_CAMERA).viewProjection
+  inputs.previousViewProjection = previousViewProjectionOf(rt)
   inputs.stochasticClosures =
     key.closures === true && readClosureSetting(rt, 'stochasticClosureLighting')
   inputs.settings = values
@@ -351,7 +359,7 @@ export function encodeSampledSamples(
 /**
  * Encodes the passes of the sampled lighting still to encode for the image about to be lit: all of them, or, the samples phase having been encoded before the shadow maps
  * (`encodeSampledSamples`), the traces' and the hash. Nothing while the view does not light with it, or while the frame lacks the resources (the device, the surfaces, the depth,
- * the lights, the blue noise) or a pipeline compiles. Returns the samples the later passes shade. `direct` is what the lit image binds (`directLightResources`).
+ * the lights, the blue noise) or a pipeline compiles, nor while the lights are off (`lampsOn`). Returns the samples the later passes shade. `direct` is what the lit image binds (`directLightResources`).
  */
 export function encodeSampledLights(
   rt: WebgpuPagesRuntime,
@@ -361,7 +369,8 @@ export function encodeSampledLights(
   const values = followSampledLights(rt)
   direct.sampledLight = undefined
   if (rt.gpu.device) tickKits(rt, rt.gpu.device)
-  if (!values.sampledLights) {
+  // The lights off (`lampsOn`): none to sample, what it holds let go as with its setting off.
+  if (!values.sampledLights || !rt.lights.lampsOn) {
     holdLit(rt, undefined)
     if (rt.gpu.device) releaseKitStates(rt.gpu, rt.gpu.device, rt.run.frame)
     return undefined
@@ -412,7 +421,7 @@ export function encodeSampledFront(
     FRONT_MARK.lit +
     (values.sampledLightsFrontLayerSpecularOnly ? FRONT_MARK.specularOnly : 0) +
     (values.sampledLightsDirectional ? 0 : FRONT_MARK.sunsApart)
-  // The layer's light goes where the blend's fragments read it (`frontLightWgsl.ts`): the second half of the front's traced radiance.
+  // The layer's light goes where the blend's fragments read it (`frontLightWgsl.ts`): its band of the front's traced radiance (`growFrontBands`).
   const packed =
     !!result &&
     kit.packFrontLight(
@@ -462,7 +471,7 @@ const readsRanks = (values: SampledLightsSettings) =>
 
 /**
  * Measures the change of each light's power since the image before, once an image, before anything that samples the lights reads it (the surfaces' draw, the volume's): the ratios are
- * then this image's. Nothing while the sampled lighting is off or the pass compiles.
+ * then this image's. Nothing while the sampled lighting is off, the lights are off (`lampsOn`) or the pass compiles.
  */
 export function encodeLightPower(
   rt: WebgpuPagesRuntime,
@@ -473,12 +482,14 @@ export function encodeLightPower(
   const values = followSampledLights(rt)
   const { device, deferred } = rt.gpu
   const buffer = rt.lights.buffer
-  if (!values.sampledLights || !device || !deferred || !buffer) return
+  if (!values.sampledLights || !rt.lights.lampsOn || !device || !deferred || !buffer) return
   const record = viewRecord(rt.gpu, device)
   const held = powerPartOf(rt, device, record)
   const input = heldOf(rt).power
-  input.previous = held.ranks.encode(rt.lights.store, rt.run.frame, readsRanks(values))
-  input.image = rt.run.frame
+  // The histories follow the view's own frames (`run.viewFrames`): one another view drew between two of them leaves them whole.
+  const image = rt.run.viewFrames
+  input.previous = held.ranks.encode(rt.lights.store, image, readsRanks(values))
+  input.image = image
   input.lights = buffer
   input.lightCount = sampledLightSlots(rt)
   input.lightPattern =

@@ -1,6 +1,7 @@
 import type { TranslucentMarkSettings } from '../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { translucentMarkSettings } from '../../../sdk-core/src/bounce/viewProbeResolve.ts'
 import { standInBuffer, standInTexture } from '../gpu/core/standIns.ts'
+import { runAll } from '../gpu/core/frameRetire.ts'
 import { createWebgpuBindIdentity } from '../gpu/bind/bindIdentity.ts'
 import { sizedImage } from '../post/filters/sizedImage.ts'
 import { hizDepthBindEntries } from '../visibility/hiz/gpu/pyramidTexture.ts'
@@ -25,6 +26,7 @@ import {
   VOLUME_MARK_TEXTURE_BINDING,
 } from './radianceMarkWgsl.ts'
 import { radianceMarkLayout, RADIANCE_MARK_TARGET_FORMAT } from './radianceMarkStage.ts'
+import { uniformBuffer } from '../gpu/core/uniformBlock.ts'
 
 /** Where the surfaces of an image mark the cells of the translucent light volume (`TranslucentLightVolumeGpu.prepare`): the volume's frame
  *  uniform and the marks' texture. */
@@ -43,11 +45,11 @@ function keep(device: GPUDevice) {
     MARK_FORMAT,
     { dimension: '3d', storage: true },
   )
-  const params = device.createBuffer({
-    label: 'Trillion3D translucent radiance mark parameters',
-    size: TRANSLUCENT_MARK_PARAMS_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(
+    device,
+    'Trillion3D translucent radiance mark parameters',
+    TRANSLUCENT_MARK_PARAMS_BYTES,
+  )
   return {
     device,
     params,
@@ -78,15 +80,18 @@ function keep(device: GPUDevice) {
 const kept = new WeakMap<WebgpuPagesRuntime, ReturnType<typeof keep>>()
 
 /** What the mark keeps for `rt` given back, at its session's teardown (`disposeBlend`): the
- *  parameters, the target and the stand-ins its pass binds where it marks none. */
+ *  parameters, the target and the stand-ins its pass binds where it marks none, each though
+ *  another's release threw. */
 export function releaseRadianceMark(rt: WebgpuPagesRuntime) {
   const state = kept.get(rt)
   if (!state) return
   kept.delete(rt)
-  state.params.destroy()
-  state.target.release()
-  state.noVolume.frame.destroy()
-  state.noMarks.destroy()
+  runAll([
+    () => state.params.destroy(),
+    () => state.target.release(),
+    () => state.noVolume.frame.destroy(),
+    () => state.noMarks.destroy(),
+  ])
 }
 const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice) => {
   let state = kept.get(rt)

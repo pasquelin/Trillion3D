@@ -6,7 +6,7 @@ import {
 } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
-import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
+import { dagReadGroupEntries, dagReadResourcesAt } from '../../../geometry/dag/shader/bindings.ts'
 import { surfaceHitImprintsEntries } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
 import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import {
@@ -231,10 +231,7 @@ function listMadeOver(
   next[n++] = hit.indirect
   next[n++] = hit.feedback
   next[n++] = hit.instances
-  next[n++] = views.nodes
-  next[n++] = views.frames
-  next[n++] = views.worlds
-  next[n++] = views.tree
+  n = dagReadResourcesAt(views, next, n)
   next[n++] = sceneTrace.params
   if (next.length !== n) next.length = n
 }

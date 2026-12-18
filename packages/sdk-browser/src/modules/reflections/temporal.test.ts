@@ -17,6 +17,9 @@ import { temporalPixelOf } from './temporalPixel.fixture.ts'
 import { vectorsReach } from '../../lighting/reflections/litImage.ts'
 import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from '../../lighting/rays/view/viewLayout.ts'
 import { createReflectionViewWriter } from '../../lighting/reflections/viewWrite.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
+import { dotVector3 } from '../../../../math/src/vector/vector.ts'
+import { unit } from '../../../../math/src/vector/vectorTuple.ts'
 
 type Vec2 = [number, number]
 
@@ -45,8 +48,6 @@ const ownMotion =
   (word: number, layer = 0, jitter = [0, 0, 0, 0]) =>
   (at: Vec2, camera: Vec2) =>
     motionRun(word, layer, jitter).temporalOwnMotion(at, clipOf(camera))
-const near = (a: readonly number[], b: readonly number[], what: string) =>
-  a.forEach((v, k) => assert.ok(Math.abs(v - b[k]) < 2e-3, `${what}: ${a} against ${b}`))
 
 const coord: Vec2 = [20, 10]
 // The pixel's own device position, its texel's centre, and where the camera alone puts its point.
@@ -56,20 +57,31 @@ const moving: Vec2 = [0.125, -0.0625]
 
 test('a still pixel reads its history where the camera alone puts its point', () => {
   const vector: Vec2 = [here[0] - camera[0], here[1] - camera[1]]
-  near(ownMotion(codec.encodeOwnVector(vector, false))(coord, camera), [0, 0], 'no own motion')
+  near(
+    ownMotion(codec.encodeOwnVector(vector, false))(coord, camera),
+    [0, 0],
+    'no own motion',
+    2e-3,
+  )
   const jittered = ownMotion(codec.encodeOwnVector(vector, false), 0, [0.01, -0.02, 0.03, 0.01])
-  near(jittered(coord, camera), [0, 0], 'whatever the jitter')
+  near(jittered(coord, camera), [0, 0], 'whatever the jitter', 2e-3)
 })
 
 test('a dynamic pixel reads its history where its vector says it stood: the camera position less its own motion', () => {
   const own = ownMotion(codec.encodeOwnVector(moving, true))(coord, camera)
   // Its own motion is the vector less the camera's motion at the pixel.
-  near(own, [moving[0] - (here[0] - camera[0]), moving[1] - (here[1] - camera[1])], 'own motion')
+  near(
+    own,
+    [moving[0] - (here[0] - camera[0]), moving[1] - (here[1] - camera[1])],
+    'own motion',
+    2e-3,
+  )
   // The history's position, `clip(Q) − own`, is the pixel's less its vector.
   near(
     [camera[0] - own[0], camera[1] - own[1]],
     [here[0] - moving[0], here[1] - moving[1]],
     'stood',
+    2e-3,
   )
 })
 
@@ -85,11 +97,13 @@ test('a dynamic pixel’s histories are read where its vector carries its centre
     read(seen),
     [here[0] - moving[0], here[1] - moving[1]],
     'the surface: its centre less its vector',
+    2e-3,
   )
   near(
     read([seen[0] + 0.2, seen[1] - 0.1]),
     [here[0] - moving[0] + 0.2, here[1] - moving[1] - 0.1],
     'the hit: carried by the same motion',
+    2e-3,
   )
   // No reading of the jitter beside `stillPast`'s.
   assert.equal(wgslModule(REFLECTION_TEMPORAL_WGSL).match(/reflectionView\.jitter/g)?.length, 1)
@@ -103,11 +117,11 @@ test('a still view reads its history at the pixel’s centre whatever the jitter
   )
   // The pixel's point lies at its centre `here` in this image less this image's jitter; the last image, the camera still, shows it there plus its own.
   const clip = [(here[0] - 0.03 + -0.01) * 2, (here[1] + 0.02 + 0.04) * 2, 0.5, 2]
-  near(stillPast(clip), here, 'the pixel centre')
+  near(stillPast(clip), here, 'the pixel centre', 2e-3)
 })
 
 test('the transparents’ front surface has no vector: no own motion', () => {
-  near(ownMotion(codec.encodeOwnVector(moving, true), 1)(coord, camera), [0, 0], 'front')
+  near(ownMotion(codec.encodeOwnVector(moving, true), 1)(coord, camera), [0, 0], 'front', 2e-3)
 })
 
 test('the vectors are read against the image just before alone, and the view tells both jitters', () => {
@@ -158,18 +172,16 @@ test('the history of the hit is read where a flat mirror shows the hit: its imag
       ['temporalHitPoint'],
       { reflectionView: { slab, viewProj }, view: { camera: [0, 0, 0, 1] } },
     ).temporalHitPoint
-  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   const along = (a: number[], b: number[], t: number) => a.map((x, k) => x + t * b[k])
-  const unit = (a: number[]) => a.map((x) => x / Math.sqrt(dot(a, a)))
   // A pane at P, 17° off the view's axis, tilted toward the eye; the eye's ray mirrored by it meets the scene 5 m on.
   const P = [3, 1, 10]
   const N = unit([-0.2, 0.5, -1])
-  const ray = unit(P)
-  const hit = along(P, along(ray, N, -2 * dot(ray, N)), 5)
-  const image = along(hit, N, -2 * dot(along(hit, P, -1), N))
+  const ray = unit([P[0]!, P[1]!, P[2]!])
+  const hit = along(P, along(ray, N, -2 * dotVector3(ray, N)), 5)
+  const image = along(hit, N, -2 * dotVector3(along(hit, P, -1), N))
   const toEye = ray.map((x) => -x)
-  near(hitPoint([0, 0, 0, 1])(P, toEye, 5), image, 'perspective')
-  near(hitPoint([0, 0, 0, 0])(P, toEye, 5), image, 'orthographic')
+  near(hitPoint([0, 0, 0, 1])(P, toEye, 5), image, 'perspective', 2e-3)
+  near(hitPoint([0, 0, 0, 0])(P, toEye, 5), image, 'orthographic', 2e-3)
 })
 
 test('a history carries its second moment with the light the clamp left it at, and what it stores is finite and above zero', () => {
@@ -190,7 +202,7 @@ test('the images a history holds are the setting’s, down to two for a mirror, 
     reflectionMaxFrames: (f: number, r: number) => number
   }>(wgslModule(REFLECTION_TEXEL_WGSL), ['reflectionMaxFrames'], {})
   assert.equal(reflectionMaxFrames(12, 0), 2)
-  near([reflectionMaxFrames(12, 0.025)], [7], 'halfway')
+  near([reflectionMaxFrames(12, 0.025)], [7], 'halfway', 2e-3)
   // The roughness at the mirror's bar, read as the shader reads it (both in f32): the whole history.
   assert.equal(reflectionMaxFrames(12, Math.fround(0.05)), 12)
   assert.equal(reflectionMaxFrames(12, 0.5), 12)
@@ -212,11 +224,16 @@ test('a dynamic pixel’s depth is carried by its own step: the step the velocit
   const moving = codec.encodeOwnVector([0.125, -0.0625], true)
   const flags = codec.withDepthStep(0, 0.25)
   // The pixel's device depth 0.5 became 0.375 by the camera's motion alone: the step 0.25 less that 0.125.
-  near([ownDepth(moving, flags)], [0.125], 'own step')
+  near([ownDepth(moving, flags)], [0.125], 'own step', 2e-3)
   // The camera's motion alone (a step of 0.125) moves the surface by none of its own.
-  near([ownDepth(moving, codec.withDepthStep(0, 0.125))], [0], 'the camera’s step')
-  near([ownDepth(codec.encodeOwnVector([0.125, -0.0625], false), flags)], [0], 'a still pixel')
-  near([ownDepth(moving, flags, 1)], [0], 'the front surface has no vector')
+  near([ownDepth(moving, codec.withDepthStep(0, 0.125))], [0], 'the camera’s step', 2e-3)
+  near(
+    [ownDepth(codec.encodeOwnVector([0.125, -0.0625], false), flags)],
+    [0],
+    'a still pixel',
+    2e-3,
+  )
+  near([ownDepth(moving, flags, 1)], [0], 'the front surface has no vector', 2e-3)
 })
 
 test('every constant in pre-exposed radiance is divided by the image’s pre-exposure: the better history’s margin, the clamp’s floor, the denoiser’s tonemap', () => {
@@ -239,7 +256,7 @@ test('every constant in pre-exposed radiance is divided by the image’s pre-exp
     { view: { preExposure: [0.5, 0, 0, 0] }, reflectionView: { denoise: [12, 1, 0.03, 10] } },
   )
   // Luminance 20 at a pre-exposure of 0.5 is 10 pre-exposed: weighed by 1 / (1 + 10 / 10) = ½.
-  near(reflectionDenoised([20, 20, 20]), [10, 10, 10], 'half')
+  near(reflectionDenoised([20, 20, 20]), [10, 10, 10], 'half', 2e-3)
 })
 
 test('a fresh hit is held at the miss distance, 65504 cm, as far as a ray goes; a nearer one keeps its own', () => {
@@ -267,7 +284,7 @@ test('a view cut, a lit image no cut has left alone and the temporal setting off
     [1, false, 'the temporal pass is off'],
   ] as const) {
     const fresh = written(traced, accumulating)
-    near(fresh.light, [0.5, 0.25, 0.125], why)
+    near(fresh.light, [0.5, 0.25, 0.125], why, 2e-3)
     assert.equal(fresh.count, 0, why)
   }
 })

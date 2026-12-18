@@ -6,6 +6,7 @@ import {
   type BoxTransformLot,
 } from '../../../geometry/decode/batchRuntime.ts'
 import { hostWorldPlacements } from './placements.ts'
+import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Box3 } from '../../../../../sdk-core/src/world/math/box3.ts'
 
@@ -68,16 +69,23 @@ export function readHostBox(box: Box3, out: Float64Array, at: number) {
   out[at + 5] = box.max.z
 }
 
+/** A node's world matrix brought into a frame (`hostWorldBounds`). */
+const framed = new Float64Array(16)
+
 /**
  * Union of the world bounds of `source` and its descendants into `into`, which must arrive empty
  * or already started. The world matrices are the transform tree's after one frame pass, which
  * walks only what changed since the last. The boxes go AS A LOT through the module's kernel: in
  * `lot` when it carries exactly these boxes, else in one made for the union (`boxUnionCollector`).
+ * With `frame` (a world-to-frame matrix, column-major), each box is posed by `frame` times its
+ * world matrix: the bounds in that frame, each box turned once — never the world box's box, which
+ * a turn off the axes inflates (1.4 times on each flat axis at 45°).
  */
 export function hostWorldBounds(
   source: Object3D,
   into = emptyWorldBox(),
   lot?: BoxTransformLot | null,
+  frame?: Float64Array | null,
 ) {
   const worlds = hostWorldPlacements(source)
   const union = boxUnionCollector(into, lot, boundedCount(source))
@@ -85,7 +93,8 @@ export function hostWorldBounds(
     const box = localBoxOf(object as HostBoundedNode)
     if (!box) return
     readHostBox(box, union.boxes, union.at)
-    union.pose(worlds.of(object).elements)
+    const world = worlds.of(object).elements
+    union.pose(frame ? multiplyMatrix4(framed, frame, world as Float64Array) : world)
   })
   return union.close()
 }

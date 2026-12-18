@@ -1,7 +1,7 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { PROFILE_COLUMNS } from '../../../../sdk-core/src/lighting/subsurfaceProfile/table.ts'
 import { glyphBits } from '../../diagnostic/see/debugFont.ts'
-import { SCREEN_PASS_VERTEX } from '../../diagnostic/see/screenPass.ts'
+import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { SSS_COMMON_WGSL } from './commonWgsl.ts'
 import { SSS_RADIUS_SCALE_WORD } from './shape.ts'
 
@@ -29,7 +29,6 @@ const GLYPH_AT = [2, 1] as const
 export const SSS_VISUALIZE_WGSL = wgslProgram(
   `@group(1) @binding(0) var<uniform> shown:vec4f;
 const GLYPHS=array<u32,${CHARACTERS.length}>(${[...CHARACTERS].map((c) => `${glyphBits(c)}u`).join(',')});
-${SCREEN_PASS_VERTEX}
 fn characterOf(id:u32)->u32{
  if(id<=9u){return id;}
  if(id-10u<=25u){return id;}
@@ -69,5 +68,5 @@ fn fullResolutionShare(depth:f32,reach:f32,opacity:f32)->f32{
  }
  return vec4f(colour,1.0);
 }`,
-  [SSS_COMMON_WGSL],
+  [SSS_COMMON_WGSL, FULLSCREEN_VERTEX],
 )

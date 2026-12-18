@@ -1,9 +1,10 @@
+import { pipelineGroup } from '../../gpu/core/computeBindings.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
-import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
+import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
+import { clearedView, depthOnlyPass } from '../../gpu/core/passTargets.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -35,6 +36,8 @@ import type { DrawnInstance } from './ribbonBinds.ts'
 import type { MacroGroup } from './macroGroups.ts'
 import type { HairInstance } from './scene.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
+import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
+import { colourlessPipeline } from './gbufferPass.ts'
 
 /** The format of the atlas of the layers: four channels of density. */
 const LAYERS_FORMAT: GPUTextureFormat = 'rgba16float'
@@ -45,24 +48,19 @@ const strideOf = (limits: GPUSupportedLimits) =>
 const shaderModule = oncePerDevice((device) =>
   device.createShaderModule({ code: DEEP_SHADOW_RASTER_WGSL }),
 )
-const TRIANGLES: GPUPrimitiveState = { topology: 'triangle-list', cullMode: 'none' }
 
 /** The pipeline that writes the nearest depth of the strands into the atlas. */
-const frontPipeline = oncePerDevice((device) => {
-  const module = shaderModule(device)
-  return preparedPipeline(device, {
-    label: `${HAIR_STRANDS_PASS_PREFIX}deep shadow front depth`,
-    layout: 'auto',
-    vertex: { module, entryPoint: 'hairDeepShadowVs' },
-    fragment: { module, entryPoint: 'hairDeepShadowFrontFs', targets: [] },
-    primitive: TRIANGLES,
-    depthStencil: {
-      format: DEPTH_FORMAT,
-      depthWriteEnabled: true,
-      depthCompare: DEPTH_COMPARE_OR_EQUAL,
-    },
-  })
-})
+const frontPipeline = oncePerDevice((device) =>
+  colourlessPipeline(
+    device,
+    `${HAIR_STRANDS_PASS_PREFIX}deep shadow front depth`,
+    shaderModule(device),
+    'auto',
+    'hairDeepShadowVs',
+    'hairDeepShadowFrontFs',
+    sceneDepthState(true, DEPTH_COMPARE_OR_EQUAL),
+  ),
+)
 
 /** The pipeline that adds the strands' coverage to the layers, by the blend unit. */
 const layersPipeline = oncePerDevice((device) => {
@@ -77,7 +75,7 @@ const layersPipeline = oncePerDevice((device) => {
       entryPoint: 'hairDeepShadowLayersFs',
       targets: [{ format: LAYERS_FORMAT, blend: { color: add, alpha: add } }],
     },
-    primitive: TRIANGLES,
+    primitive: UNCULLED_TRIANGLES,
   })
 })
 
@@ -99,7 +97,7 @@ export const deepShadowMaskPipeline = (device: GPUDevice) => maskKernel(device).
 /** The atlas of the fronts and of the layers, and the buffers the slots are described in. `stride` is the
  *  bytes between two blocks a bind group names at an offset. */
 function allocateDeepShadow(allocator: ResourceAllocator, resolution: number, stride: number) {
-  const attached = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
+  const attached = attachmentUsage()
   const slots = HAIR_DEEP_SHADOW_MAX_SLOTS
   const blocks = (label: string, kind: 'uniform' | 'storage', also = 0) =>
     allocator.buffer(label, (stride / 4) * slots, kind, also)
@@ -269,6 +267,8 @@ function makeDeepShadow(
     (resources) => {
       const frontView = resources.frontDepth.createView()
       const layersView = resources.layers.createView()
+      const frontPass = depthOnlyPass(`${HAIR_STRANDS_PASS_PREFIX}deep shadow front depth`, 0)
+      frontPass.depthStencilAttachment.view = frontView
       return {
         resolution,
         stride,
@@ -277,26 +277,10 @@ function makeDeepShadow(
         allocateGroup: allocateGroups(),
         frontGroups: [],
         layersGroups: [],
-        frontPass: {
-          label: `${HAIR_STRANDS_PASS_PREFIX}deep shadow front depth`,
-          colorAttachments: [],
-          depthStencilAttachment: {
-            view: frontView,
-            depthClearValue: 0,
-            depthLoadOp: 'clear',
-            depthStoreOp: 'store',
-          },
-        },
+        frontPass,
         layersPass: {
           label: `${HAIR_STRANDS_PASS_PREFIX}deep shadow layers`,
-          colorAttachments: [
-            {
-              view: layersView,
-              clearValue: { r: 0, g: 0, b: 0, a: 0 },
-              loadOp: 'clear',
-              storeOp: 'store',
-            },
-          ],
+          colorAttachments: [clearedView(layersView)],
         },
         drawn: undefined,
       }
@@ -412,17 +396,14 @@ function writeDeepSlots(
  *  where either is another buffer (`boundGroups`). */
 const allocateGroups = () =>
   boundGroups<GPUBuffer, GPUBuffer, DeepResources>(1, (device, pipeline, view, boxes, set) =>
-    device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: sequentialEntries([
-        { buffer: set.params },
-        { buffer: view },
-        { buffer: set.lights },
-        { buffer: boxes },
-        { buffer: set.viewInfos },
-        { buffer: set.viewBlocks },
-      ]),
-    }),
+    pipelineGroup(device, pipeline, [
+      { buffer: set.params },
+      { buffer: view },
+      { buffer: set.lights },
+      { buffer: boxes },
+      { buffer: set.viewInfos },
+      { buffer: set.viewBlocks },
+    ]),
   )
 
 /** Slot `slot`'s view block in `set`: binding 0 of both phases' group. */
@@ -564,20 +545,19 @@ export const deepShadowMaskBinds = () =>
   boundGroups<HairDeepShadowSet, HairNodes, DeepShadowMaskTarget>(
     8,
     (device, pipeline, set, nodes, target) =>
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: sequentialEntries(
-          hairNodeResources(nodes).concat([
-            { buffer: target.mask, offset: target.maskOffset, size: target.maskSize },
-            { buffer: target.viewBuffer },
-            { buffer: set.maskLights, offset: target.offset, size: 48 },
-            { buffer: set.slotMaps, offset: target.offset, size: 64 },
-            { buffer: set.viewInfos },
-            set.frontView,
-            set.layersView,
-          ]),
-        ),
-      }),
+      pipelineGroup(
+        device,
+        pipeline,
+        hairNodeResources(nodes).concat([
+          { buffer: target.mask, offset: target.maskOffset, size: target.maskSize },
+          { buffer: target.viewBuffer },
+          { buffer: set.maskLights, offset: target.offset, size: 48 },
+          { buffer: set.slotMaps, offset: target.offset, size: 64 },
+          { buffer: set.viewInfos },
+          set.frontView,
+          set.layersView,
+        ]),
+      ),
   )
 
 /** Encodes the transmittance toward one light from its deep shadow over the stored samples of `nodes`. */

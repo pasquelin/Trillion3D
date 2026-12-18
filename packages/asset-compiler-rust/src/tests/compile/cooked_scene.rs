@@ -6,8 +6,8 @@ pub(in crate::tests) use crate::tests::scene_document::ENGINE_SCENES;
 
 /// A scene, cooked.
 pub(in crate::tests) struct CookedScene {
-    /// The fixture's folder, removed by the caller.
-    pub root: PathBuf,
+    /// The fixture's folder, erased with the scene.
+    _root: Scratch,
     /// Where the cooked pages are.
     pub objects: PathBuf,
     /// The source document and its buffer.
@@ -99,7 +99,7 @@ pub(in crate::tests) fn cook_scene(
     let result = compile(&options, |_| {}).expect("compile");
     let objects = objects_dir(&options.cache);
     CookedScene {
-        root,
+        _root: root,
         objects,
         gltf,
         bin,

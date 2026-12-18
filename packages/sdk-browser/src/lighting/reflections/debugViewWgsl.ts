@@ -1,5 +1,5 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { SCREEN_PASS_VERTEX } from '../../diagnostic/see/screenPass.ts'
+import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { surfaceReflects } from '../../materials/surface/surfaceModel.ts'
 import { REFLECTION_PIXEL_TRACES_WGSL } from './reach.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
@@ -51,7 +51,7 @@ const HISTORY_SHADE = `fn reflectionHistoryShade(h:vec4u,written:bool)->vec3f{
  * A pixel whose texel cast no ray, or that holds no history (a clear's zeros, `historyValid`), is left as the image shows it.
  */
 export const REFLECTION_DEBUG_WGSL = wgslProgram(
-  `${SCREEN_PASS_VERTEX}
+  `
 @group(0) @binding(${REFLECTION_DEBUG_BINDING.fresh}) var reflectionFreshTexels:texture_2d<u32>;
 @group(0) @binding(${REFLECTION_DEBUG_BINDING.history}) var reflectionKeptHistory:texture_2d<u32>;
 @group(0) @binding(${REFLECTION_DEBUG_BINDING.last}) var reflectionLastHistory:texture_2d<u32>;
@@ -90,5 +90,5 @@ fn reflectionHistoryAt(pixel:vec2i)->vec4f{
  if(shown.a==0.0){discard;}
  return shown;
 }`,
-  [REFLECTION_TEXEL_WGSL, REFLECTION_PIXEL_TRACES_WGSL, surfaceReflects],
+  [REFLECTION_TEXEL_WGSL, REFLECTION_PIXEL_TRACES_WGSL, surfaceReflects, FULLSCREEN_VERTEX],
 )

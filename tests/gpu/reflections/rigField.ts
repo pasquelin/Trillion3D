@@ -12,53 +12,70 @@ import {
   globalReadGroupEntries,
   type GlobalFieldRead,
 } from '../../../packages/sdk-browser/src/lighting/distanceField/view.ts'
-import { length3 } from '../../../packages/math/src/vector/vector.ts'
+import {
+  addScaledVector3,
+  distanceVector3,
+  dotVector3,
+} from '../../../packages/math/src/vector/vector.ts'
 import type { DeferredPlaceholders } from '../../../packages/sdk-browser/src/lighting/deferred/setup.ts'
 import type { RigFace } from './rigRuntime.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
+import { subtract } from '../../../packages/math/src/vector/vectorTuple.ts'
+import { filledTexture } from '../../kit/device/computeReadback.ts'
+import { uniformBuffer } from '../../../packages/sdk-browser/src/gpu/core/uniformBlock.ts'
+import { writtenStorage } from '../../../packages/sdk-browser/src/gpu/core/storageBuffer.ts'
 
 export const CENTIMETRES = 100
 /** The pages along the rig's clipmap: 56 voxels across the faces' box, widened by a third. */
 const PAGES = 8
 const MARGIN = 4 / 3
 
-const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const along = (a: Vec3, d: Vec3, t: number): Vec3 => [
-  a[0] + d[0] * t,
-  a[1] + d[1] * t,
-  a[2] + d[2] * t,
-]
+/** `a + d·t` in a fresh tuple. */
+const along = (a: Vec3, d: Vec3, t: number) => addScaledVector3<Vec3>([a[0], a[1], a[2]], d, t)
 
 /** The distance from `p` to the triangle `a, b, c`: the closest point of its plane's region, by the regions of its
  *  vertices, edges and face. */
 export function triangleDistance(p: Vec3, a: Vec3, b: Vec3, c: Vec3) {
-  const ab = sub(b, a),
-    ac = sub(c, a),
-    ap = sub(p, a)
-  const d1 = dot(ab, ap),
-    d2 = dot(ac, ap)
+  const ab = subtract(b, a),
+    ac = subtract(c, a),
+    ap = subtract(p, a)
+  const d1 = dotVector3(ab, ap),
+    d2 = dotVector3(ac, ap)
   let closest: Vec3 | undefined = d1 <= 0 && d2 <= 0 ? a : undefined
-  const bp = sub(p, b)
-  const d3 = dot(ab, bp),
-    d4 = dot(ac, bp)
+  const bp = subtract(p, b)
+  const d3 = dotVector3(ab, bp),
+    d4 = dotVector3(ac, bp)
   if (!closest && d3 >= 0 && d4 <= d3) closest = b
   const vc = d1 * d4 - d3 * d2
   if (!closest && vc <= 0 && d1 >= 0 && d3 <= 0) closest = along(a, ab, d1 / (d1 - d3))
-  const cp = sub(p, c)
-  const d5 = dot(ab, cp),
-    d6 = dot(ac, cp)
+  const cp = subtract(p, c)
+  const d5 = dotVector3(ab, cp),
+    d6 = dotVector3(ac, cp)
   if (!closest && d6 >= 0 && d5 <= d6) closest = c
   const vb = d5 * d2 - d1 * d6
   if (!closest && vb <= 0 && d2 >= 0 && d6 <= 0) closest = along(a, ac, d2 / (d2 - d6))
   const va = d3 * d6 - d5 * d4
   if (!closest && va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0)
-    closest = along(b, sub(c, b), (d4 - d3) / (d4 - d3 + (d5 - d6)))
+    closest = along(b, subtract(c, b), (d4 - d3) / (d4 - d3 + (d5 - d6)))
   if (!closest) {
     const scale = 1 / (va + vb + vc)
     closest = along(along(a, ab, vb * scale), ac, vc * scale)
   }
-  return length3(...sub(p, closest))
+  return distanceVector3(p, closest)
+}
+
+/** The least and the most of each axis over the corners of `triangles`, each corner scaled by
+ *  `scale`. */
+export function boundsOf(triangles: readonly (readonly number[][])[], scale = 1) {
+  const low = [Infinity, Infinity, Infinity],
+    high = [-Infinity, -Infinity, -Infinity]
+  for (const triangle of triangles)
+    for (const point of triangle)
+      point.forEach((c, a) => {
+        low[a] = Math.min(low[a], c * scale)
+        high[a] = Math.max(high[a], c * scale)
+      })
+  return { low, high }
 }
 
 /** The triangles of each of `faces`, in metres, as points. */
@@ -139,12 +156,7 @@ export function rigField(
 ): { field: GlobalFieldRead; dispose(): void; clipmap?: RigClipmap } {
   if (!faces.length) return { field: standIns.distanceField, dispose() {} }
   const meshes = meshesOf(faces)
-  const triangles = meshes.flat()
-  const low = [Infinity, Infinity, Infinity],
-    high = [-Infinity, -Infinity, -Infinity]
-  for (const triangle of triangles)
-    for (const point of triangle)
-      point.forEach((c, a) => ((low[a] = Math.min(low[a], c)), (high[a] = Math.max(high[a], c))))
+  const { low, high } = boundsOf(meshes.flat())
   const centre = low.map((l, a) => ((l + high[a]) / 2) * CENTIMETRES) as Vec3
   const extent = (maxOf(low.map((l, a) => high[a] - l)) / 2) * CENTIMETRES * MARGIN
   // The field of a closed face is signed, negative inside, as a mesh's volume is: the distance of a thick surface is linear across
@@ -174,27 +186,10 @@ export function rigField(
     words: Uint32Array<ArrayBuffer> | Float32Array<ArrayBuffer>,
     format: GPUTextureFormat,
     side: number,
-  ) => {
-    const texture = device.createTexture({
-      size: [side, side, side * count],
-      dimension: '3d',
-      format,
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-    })
-    device.queue.writeTexture({ texture }, words, { bytesPerRow: side * 4, rowsPerImage: side }, [
-      side,
-      side,
-      side * count,
-    ])
-    return texture
-  }
+  ) => filledTexture(device, format, [side, side, side * count], words, 4, { dimension: '3d' })
   const read = volume(table, 'r32uint', pages)
   const mips = volume(mip, 'r32float', mipSide)
-  const pagesBuffer = device.createBuffer({
-    size: atlas.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  device.queue.writeBuffer(pagesBuffer, 0, atlas)
+  const pagesBuffer = writtenStorage(device, 'page atlas', atlas)
   // The page atlas is the buffer here (the coverage atlas past its pages), its texture and sampler stand-ins of one texel.
   const atlasTexture = device.createTexture({
     size: [1, 1, 1],
@@ -204,10 +199,7 @@ export function rigField(
   })
   const atlasSampler = device.createSampler()
   const block = gdfViewWords(view)
-  const viewBuffer = device.createBuffer({
-    size: block.byteLength,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const viewBuffer = uniformBuffer(device, 'rig field view', block.byteLength)
   device.queue.writeBuffer(viewBuffer, 0, block)
   return {
     clipmap: { centre, extent, pages: PAGES },

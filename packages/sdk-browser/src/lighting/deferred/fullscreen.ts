@@ -26,6 +26,7 @@ import {
   track,
   type LandingGate,
 } from './compileLedger.ts'
+import { FULLSCREEN_ENTRY } from '../../gpu/shader/fullscreenTriangle.ts'
 
 /** Whether a refusal of a compile is final: a lost device is (`deviceLost`, checked where it is read); of the rest only what may pass is tried again — a pipeline the device failed to make for no fault of its own (`GPUPipelineError` that is not `validation`: the error scope reports it `internal`, `madeChecked`) and a `DOMException` (a scope popped out of turn, a device lost mid-compile, memory short). A validation refusal (the shader, entry point, layout or limits: the same answer each time), a creation the device cannot start (a missing feature: `TypeError`) and any other class (a `ReferenceError`, a `RangeError`, a plain `Error`: a programming bug) are refused for good, whether the creation rejects or throws at the call (a call inside an async function turns a throw into a rejection). A refusal said under the engine's own name is read by its `cause`, the device's own (`rasterPipelinesOver`). */
 function refusedForGood(error: unknown): boolean {
@@ -59,49 +60,55 @@ export class RetryRow {
   }
 }
 
-/** Builds a render pipeline — the one its device made already, or the build in flight, whichever
- *  session asked it (`cachedBuild`), kept for `owner` where one is named —, asynchronously when
- *  the device offers it; else at the call, on a scope of its own (`madeChecked`), a refusal of the
- *  device rejecting the promise. */
-export const buildRenderPipeline = (
+/** Builds a pipeline of `descriptor` — the one its device made already, or the build in flight, whichever session asked it
+ *  (`cachedBuild`), kept for `owner` where one is named —, asynchronously by `later`, the device's method, when the device offers
+ *  it; else at the call by `now`, on a scope of its own (`madeChecked`), a refusal of the device rejecting the promise. */
+const buildPipeline = <D extends object, P>(
   device: GPUDevice,
-  descriptor: GPURenderPipelineDescriptor,
+  descriptor: D,
+  later: ((descriptor: D) => Promise<P>) | undefined,
+  now: (descriptor: D) => P,
   owner?: object,
 ) =>
   cachedBuild(
     sharedGpuDevice(device),
     descriptor,
     () =>
-      device.createRenderPipelineAsync
-        ? device.createRenderPipelineAsync(descriptor)
+      later
+        ? later.call(device, descriptor)
         : madeChecked(
             device,
-            () => device.createRenderPipeline(descriptor),
+            () => now.call(device, descriptor),
             (pipeline) => Promise.resolve(pipeline),
           ),
     owner,
   )
 
-/** Builds a compute pipeline — the one its device made already, or the build in flight, whichever
- *  session asked it (`cachedBuild`), kept for `owner` where one is named —, asynchronously when
- *  the device offers it; else at the call, on a scope of its own (`madeChecked`), a refusal of the
- *  device rejecting the promise. */
+/** Builds a render pipeline (`buildPipeline`). */
+export const buildRenderPipeline = (
+  device: GPUDevice,
+  descriptor: GPURenderPipelineDescriptor,
+  owner?: object,
+) =>
+  buildPipeline(
+    device,
+    descriptor,
+    device.createRenderPipelineAsync,
+    device.createRenderPipeline,
+    owner,
+  )
+
+/** Builds a compute pipeline (`buildPipeline`). */
 export const buildComputePipeline = (
   device: GPUDevice,
   descriptor: GPUComputePipelineDescriptor,
   owner?: object,
 ) =>
-  cachedBuild(
-    sharedGpuDevice(device),
+  buildPipeline(
+    device,
     descriptor,
-    () =>
-      device.createComputePipelineAsync
-        ? device.createComputePipelineAsync(descriptor)
-        : madeChecked(
-            device,
-            () => device.createComputePipeline(descriptor),
-            (pipeline) => Promise.resolve(pipeline),
-          ),
+    device.createComputePipelineAsync,
+    device.createComputePipeline,
     owner,
   )
 
@@ -271,6 +278,24 @@ export const preparedPipeline = (
   owner?: object,
 ) => prepared(device, descriptor, (d) => buildRenderPipeline(device, d, owner))
 
+/** A fullscreen pipeline (`fullscreenDescriptor`) prepared off the frame, asked first where `asked` says so (the frames wait for it),
+ *  its compile started now and a refusal told to `failed`. */
+export function startedFullscreenPipeline(
+  device: GPUDevice,
+  module: GPUShaderModule,
+  bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[],
+  entryPoint: string,
+  targets: GPUColorTargetState[],
+  label: string,
+  failed: (error: unknown) => void,
+  asked = false,
+) {
+  const made = preparedFullscreen(device, label, module, bind, entryPoint, targets)
+  if (asked) made.ask()
+  made.prepare().catch(failed)
+  return made
+}
+
 /** A render pipeline prepared off the frame (`prepared`) whose descriptor is made at its first
  *  compile (`make`) — a module nothing draws with yet is never made —, named `label` meanwhile,
  *  kept by its device for `owner` where one is named (`releasePipelines`). */
@@ -410,13 +435,16 @@ export function pipelineLayoutOf(
   }))
 }
 
-/** The descriptor of a fullscreen-triangle pipeline on one bind group layout or one per group, at
- *  the targets given, named `label` when it is, its fragment program's override `constants` set
- *  when they are: the one every fullscreen pass is described by. */
+/** Triangles drawn whichever way they face: a pass whose quads or ribbons face either way. */
+export const UNCULLED_TRIANGLES: GPUPrimitiveState = { topology: 'triangle-list', cullMode: 'none' }
+
+/** The descriptor of a fullscreen-triangle pipeline on one bind group layout, one per group, or the
+ *  layout its program declares (`'auto'`), at the targets given, named `label` when it is, its fragment
+ *  program's override `constants` set when they are: the one every fullscreen pass is described by. */
 export function fullscreenDescriptor(
   device: GPUDevice,
   module: GPUShaderModule,
-  bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[],
+  bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[] | 'auto',
   entryPoint: string,
   targets: GPUColorTargetState[],
   label?: string,
@@ -424,12 +452,42 @@ export function fullscreenDescriptor(
 ): GPURenderPipelineDescriptor {
   return {
     ...(label !== undefined && { label }),
-    layout: pipelineLayoutOf(device, [bind].flat()),
-    vertex: { module, entryPoint: 'fullscreen' },
+    layout: bind === 'auto' ? bind : pipelineLayoutOf(device, [bind].flat()),
+    vertex: { module, entryPoint: FULLSCREEN_ENTRY },
     fragment: { module, entryPoint, targets, ...(constants && { constants }) },
     primitive: { topology: 'triangle-list' },
   }
 }
+
+/** The fullscreen pipeline (`fullscreenDescriptor`) named `label` of the fragment stage `entryPoint` of `module`, a module several
+ *  pipelines may share. Prepared off the frame (`preparedPipeline`): the pass's owner asks or starts it. */
+export const preparedFullscreen = (
+  device: GPUDevice,
+  label: string,
+  module: GPUShaderModule,
+  bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[] | 'auto',
+  entryPoint: string,
+  targets: GPUColorTargetState[],
+) =>
+  preparedPipeline(device, fullscreenDescriptor(device, module, bind, entryPoint, targets, label))
+
+/** The same pipeline (`preparedFullscreen`) of `code`, compiled here into a module of its own under `label`. */
+export const preparedFullscreenCode = (
+  device: GPUDevice,
+  label: string,
+  code: string,
+  bind: GPUBindGroupLayout | readonly GPUBindGroupLayout[] | 'auto',
+  entryPoint: string,
+  targets: GPUColorTargetState[],
+) =>
+  preparedFullscreen(
+    device,
+    label,
+    device.createShaderModule({ label, code }),
+    bind,
+    entryPoint,
+    targets,
+  )
 
 /** A fullscreen-triangle pipeline on one bind group layout or one per group, at the targets given. */
 export function makeFullscreenPipeline(
@@ -443,21 +501,4 @@ export function makeFullscreenPipeline(
     device,
     fullscreenDescriptor(device, module, bind, entryPoint, targets),
   )
-}
-
-/** A colour attachment cleared to `clearValue`, its view set at each draw. */
-export const clearedAttachment = (
-  clearValue: GPUColor = [0, 0, 0, 0],
-): GPURenderPassColorAttachment => ({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'clear',
-  storeOp: 'store',
-  clearValue,
-})
-
-/** A fullscreen pass's colour target named `label`, cleared before the first draw writes every pixel of it; its view is set at each draw. */
-export function clearedColourTarget(label: string) {
-  const target = clearedAttachment()
-  const descriptor: GPURenderPassDescriptor = { label, colorAttachments: [target] }
-  return { target, descriptor }
 }

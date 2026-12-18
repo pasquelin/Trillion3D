@@ -1,6 +1,7 @@
+import { OVER, TRANSMIT } from '../../materials/surface/materialBlending.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../deferred/fullscreen.ts'
-import { startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
+import { startedComputeProgram } from '../../gpu/core/computeStages.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import type { AirBindingName } from './binding.ts'
 import { FRAME_FLOATS } from './frame.ts'
@@ -9,25 +10,15 @@ import { airBindEntries, airLayoutEntries, type AirProgram } from './programs.ts
 import { volumesBytes } from './separatedWgsl.ts'
 import { AIR_PROGRAM_MAKERS, type AirProgramName } from './shaders.ts'
 import { HAZE_VOLUME_FORMAT, type AirShape } from './shape.ts'
-
-/** The sky is composited over the lit image: premultiplied, an alpha of one where it draws. */
-const OVER: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }
-/** The image's alpha, the share of the background left visible, is multiplied by what the sky lets through: nothing, where it draws. */
-const ALPHA_THROUGH: GPUBlendComponent = { srcFactor: 'zero', dstFactor: 'one-minus-src-alpha' }
-/** An atmosphere that holds its light out lays its coverage on the alpha instead, a hole in it. */
-const ALPHA_HOLDOUT: GPUBlendComponent = OVER
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 
 /** The tables the air's passes build, each a storage texture with its view, and the sampler they
  *  are read through. The transmittance table is four bytes a texel where the shape asks for the
  *  small format; the others four half floats. */
 function createAirTables(device: GPUDevice, shape: AirShape) {
   const texture = (label: string, width: number, height: number, format: GPUTextureFormat) => {
-    const made = device.createTexture({
-      label,
-      size: { width, height },
-      format,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    const made = storageTexture(device, label, { width, height }, format)
     return { made, view: made.createView() }
   }
   const { transmittance, multiScatter, skyView } = shape
@@ -51,10 +42,8 @@ function createAirTables(device: GPUDevice, shape: AirShape) {
 }
 
 /** A compute pass of the air: the program it runs, its layout and its pipeline. */
-export interface AirPass {
+interface AirPass extends Readonly<ReturnType<typeof startedComputeProgram>> {
   readonly program: AirProgram
-  readonly layout: GPUBindGroupLayout
-  readonly pipeline: ReturnType<typeof startedComputeStage>
 }
 
 /** The compute passes, each made when first wanted: its layout, and its entry's pipeline started
@@ -77,12 +66,18 @@ function createAirPasses(device: GPUDevice, shape: AirShape, failed: (error: unk
     let pass = made.get(name)
     if (!pass) {
       const program = AIR_PROGRAM_MAKERS[name](shape)
-      const layout = device.createBindGroupLayout({
-        entries: airLayoutEntries(program.bindings, GPUShaderStage.COMPUTE, shape),
-      })
       const [entry, label] = entries[name]
-      const pipeline = startedComputeStage(device, [layout], program.code, entry, label, failed)
-      pass = { program, layout, pipeline }
+      pass = {
+        program,
+        ...startedComputeProgram(
+          device,
+          failed,
+          label,
+          airLayoutEntries(program.bindings, GPUShaderStage.COMPUTE, shape),
+          program.code,
+          entry,
+        ),
+      }
       made.set(name, pass)
     }
     return pass
@@ -97,29 +92,28 @@ function createSkyPipeline(device: GPUDevice, shape: AirShape, failed: (error: u
     entries: airLayoutEntries(program.bindings, GPUShaderStage.FRAGMENT, shape),
   })
   const skyModule = device.createShaderModule({ label: 'Trillion3D sky', code: program.code })
-  const pipelineOf = (alpha: GPUBlendComponent) => {
-    const made = preparedPipeline(
+  // The sky is composited over the lit image: premultiplied, an alpha of one where it draws. The
+  // image's alpha, the share of the background left visible, is multiplied by what the sky lets
+  // through (`TRANSMIT`: nothing, where it draws); an atmosphere that holds its light out lays its
+  // coverage on the alpha instead (`OVER`), a hole in it.
+  const pipelineOf = (alpha: GPUBlendComponent) =>
+    startedFullscreenPipeline(
       device,
-      fullscreenDescriptor(
-        device,
-        skyModule,
-        skyLayout,
-        'skyMain',
-        [{ format: HDR_FORMAT, blend: { color: OVER, alpha } }],
-        'Trillion3D sky',
-      ),
+      skyModule,
+      skyLayout,
+      'skyMain',
+      [{ format: HDR_FORMAT, blend: { color: OVER, alpha } }],
+      'Trillion3D sky',
+      failed,
     )
-    made.prepare().catch(failed)
-    return made
-  }
-  const skyPipeline = pipelineOf(ALPHA_THROUGH)
+  const skyPipeline = pipelineOf(TRANSMIT)
   // The holdout's pipeline is made at the first image that holds the sky out.
   let holdout: ReturnType<typeof pipelineOf> | undefined
   return {
     skyProgram: program,
     skyLayout,
     skyPipeline,
-    skyHoldoutPipeline: () => (holdout ??= pipelineOf(ALPHA_HOLDOUT)),
+    skyHoldoutPipeline: () => (holdout ??= pipelineOf(OVER)),
   }
 }
 
@@ -165,18 +159,14 @@ export function createAirResources(
   // The haze's volume as a 3D texture: what the haze pass writes beside the light buffer's region and
   // the fog pass samples (`HAZE_VOLUME_FORMAT`).
   const { aerial } = shape
-  const hazeTexture = device.createTexture({
-    label: 'Trillion3D air haze volume',
-    dimension: '3d',
-    size: { width: aerial.width, height: aerial.width, depthOrArrayLayers: aerial.slices },
-    format: HAZE_VOLUME_FORMAT,
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-  })
-  const frameBuffer = device.createBuffer({
-    label: 'Trillion3D air frame',
-    size: FRAME_FLOATS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const hazeTexture = storageTexture(
+    device,
+    'Trillion3D air haze volume',
+    { width: aerial.width, height: aerial.width, depthOrArrayLayers: aerial.slices },
+    HAZE_VOLUME_FORMAT,
+    { dimension: '3d' },
+  )
+  const frameBuffer = uniformBuffer(device, 'Trillion3D air frame', FRAME_FLOATS * 4)
   const pass = createAirPasses(device, shape, failed)
   const volumes = lazyVolumes(device, shape)
   // The passes the shape makes at once: the transmittance table's is none where it makes no table.

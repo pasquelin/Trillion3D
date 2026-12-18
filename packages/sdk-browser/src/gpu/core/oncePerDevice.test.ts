@@ -217,3 +217,17 @@ test('a key that is undefined is forgotten alone: the other keys of the device k
   assert.notEqual(byKey(device, undefined), none, 'its key forgotten')
   assert.equal(byKey(device, 'a'), a, 'another key kept')
 })
+
+test('what was made for a device and a key is read without making it: none before its first call, none once forgotten', () => {
+  const device = {} as GPUDevice,
+    key = {}
+  let made = 0
+  const byKey = oncePerDeviceKey((_device: GPUDevice, _key: object) => ({ at: made++ }))
+  assert.equal(byKey.known(device, key), undefined, 'none before its first call')
+  assert.equal(made, 0, 'reading it makes nothing')
+  const value = byKey(device, key)
+  assert.equal(byKey.known(device, key), value, 'the one made')
+  byKey.forget(device, key)
+  assert.equal(byKey.known(device, key), undefined, 'none once forgotten')
+  assert.equal(made, 1)
+})

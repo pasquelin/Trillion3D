@@ -11,7 +11,7 @@ import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { VIS_VOXEL_FRAGMENT, VIS_VOXEL_VERTEX, visVoxelShader } from '../shader/visVoxelWgsl.ts'
 import { BIN_KIND, BIN_KINDS, type BinKind } from '../bins/contract.ts'
 import type { DiagnosticGpuVariant } from '../../diagnostic/experiments/gpuVariant.ts'
-import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
+import { sceneDepthState } from '../../scene/targetFormats.ts'
 import { hardwareWorkLayout } from '../raster/bindings.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
@@ -35,20 +35,12 @@ export async function scoped<T>(device: GPUDevice, run: () => Promise<T>): Promi
  *  read-only: no fragment is tested against it, the visibility write decides every pixel
  *  (`visWriteWgsl`), and the export writes the scene's depth (`../raster/export.ts`). A render pass
  *  needs one attachment; the raster writes none. */
-const VIS_DEPTH: GPUDepthStencilState = {
-  format: DEPTH_FORMAT,
-  depthWriteEnabled: false,
-  depthCompare: 'always',
-}
+const VIS_DEPTH: GPUDepthStencilState = sceneDepthState(false, 'always')
 /** The same, on a device without it: the hardware raster draws each triangle once, into the scene's
  *  depth attachment, the nearer fragment kept by the hardware depth test — the engine's depth is
  *  reversed, the greater winning, a tie going to the later draw (`../../camera/depthConvention.ts`)
  *  — and its identifier into a colour attachment (`VIS_ID_TARGET`). */
-const VIS_DEPTH_TESTED: GPUDepthStencilState = {
-  format: DEPTH_FORMAT,
-  depthWriteEnabled: true,
-  depthCompare: DEPTH_COMPARE_OR_EQUAL,
-}
+const VIS_DEPTH_TESTED: GPUDepthStencilState = sceneDepthState(true, DEPTH_COMPARE_OR_EQUAL)
 /** The identifiers' colour target of the hardware raster on a device without the 64-bit word. */
 export const VIS_ID_TARGET: GPUColorTargetState = { format: 'r32uint' }
 
@@ -90,19 +82,20 @@ type Twins = {
   readonly kinds: readonly (GPURenderPipeline | undefined)[]
   readonly voxel?: PreparedPipeline<GPURenderPipeline>
 }
-/** `pipeline`'s twin of `kind` in the session's `raster`, on coplanar layer 0 (`firstLayer`) its
- *  own-depth one where made. */
+/** `pipeline`'s twin of `kind` in `raster`, the drawn view's set (`drawnRaster`); for a slot whose
+ *  rows carry no coplanar units (`ownDepth`: layer 0's, unless a lifted placement waits for its
+ *  slots, `liftedOnLayerZero`, `walkSlots`), its own-depth one where made. */
 export const twinOf = (
   raster: VisRaster | undefined,
   pipeline: GPURenderPipeline,
   kind: BinKind,
-  firstLayer = false,
+  ownDepth = false,
 ) => {
   const kinds = raster?.twins.get(pipeline)?.kinds
-  return (firstLayer ? kinds?.[BIN_KINDS + kind] : undefined) ?? kinds?.[kind]
+  return (ownDepth ? kinds?.[BIN_KINDS + kind] : undefined) ?? kinds?.[kind]
 }
-/** `pipeline`'s voxel twin in the session's `raster`, its compile started the first time it is
- *  asked, no frame waiting for it: none until it lands. */
+/** `pipeline`'s voxel twin in `raster`, the drawn view's set (`drawnRaster`), its compile started
+ *  the first time it is asked, no frame waiting for it: none until it lands. */
 export function voxelTwinOf(raster: VisRaster | undefined, pipeline: GPURenderPipeline) {
   const voxel = raster?.twins.get(pipeline)?.voxel
   return voxel?.start().ready ? voxel.get() : undefined
@@ -171,16 +164,24 @@ function visBuild(
     voxelModule: visVariantFragment(variant).fragmentless ? undefined : voxelModule,
   }
 }
-/** A pipeline's voxel twin over `build`'s layout and the states `primitive`: the voxel module's
- *  stages `module`. */
-const voxelDescriptor = (
+/** A pipeline over `build`'s layout, targets and depth and the states `primitive`: the stages
+ *  `vertex` and `fragment` of `module`, the fragment's overridable `constants` where it takes some. */
+const visDescriptor = (
   build: VisBuild,
   module: GPUShaderModule,
   primitive: GPUPrimitiveState,
+  vertex: string,
+  fragment: string,
+  constants?: Record<string, number>,
 ): GPURenderPipelineDescriptor => ({
   layout: build.layout,
-  vertex: { module, entryPoint: VIS_VOXEL_VERTEX },
-  fragment: { module, entryPoint: VIS_VOXEL_FRAGMENT, targets: build.targets },
+  vertex: { module, entryPoint: vertex },
+  fragment: {
+    module,
+    entryPoint: fragment,
+    targets: build.targets,
+    ...(constants && { constants }),
+  },
   primitive,
   depthStencil: build.depth,
 })
@@ -192,18 +193,12 @@ async function visPipeline(
   raster: VisRaster,
   shown: VisRaster | undefined,
 ) {
-  const { device, layout, module } = build
+  const { device, module } = build
   const primitive: GPUPrimitiveState = { topology: 'triangle-list', cullMode, frontFace }
   const descriptor = (
     constants = build.fragment.constants,
     entryPoint = build.fragment.entryPoint,
-  ): GPURenderPipelineDescriptor => ({
-    layout,
-    vertex: { module, entryPoint: 'vis_vs' },
-    fragment: { module, entryPoint, targets: build.targets, ...(constants && { constants }) },
-    primitive,
-    depthStencil: build.depth,
-  })
+  ) => visDescriptor(build, module, primitive, 'vis_vs', entryPoint, constants)
   const kindConstants = (kind: BinKind) => (kind === BIN_KIND.OPAQUE ? VIS_UNMASKED : undefined)
   const cull = `${cullMode} ${frontFace}`,
     voxelModule = cullMode === 'none' ? undefined : build.voxelModule
@@ -212,7 +207,7 @@ async function visPipeline(
     preparedLazyPipeline(
       device,
       VOXEL_TWIN_LABEL,
-      () => voxelDescriptor(build, voxelModule(), primitive),
+      () => visDescriptor(build, voxelModule(), primitive, VIS_VOXEL_VERTEX, VIS_VOXEL_FRAGMENT),
       raster,
     )
   // Drawn by the session's last preparation: made ahead, beside the face mode's own pipelines.

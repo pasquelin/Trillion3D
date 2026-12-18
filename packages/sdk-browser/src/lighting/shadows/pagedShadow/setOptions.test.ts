@@ -14,6 +14,15 @@ import { writePagedShadowUniforms, type PagedShadowFrameUniforms } from './unifo
 import { askedOfLayout, enginePagedShadowOptions } from './frame/pagedShadowLightMaps.ts'
 import { PAGED_SHADOW_POOL_PAGES, PAGED_SHADOW_UNIFORMS_BYTES } from './constants.ts'
 
+/** The options the engine asks of a set of 63 maps, 17 of them the suns': the kept pages, the suns' cover and the
+ *  occlusion, but `over`. */
+const asked = (over: Partial<Parameters<typeof enginePagedShadowOptions>[2]> = {}) =>
+  enginePagedShadowOptions(63, 17, {
+    ...{ poolPages: PAGED_SHADOW_POOL_PAGES, occlusion: true, dynamicHzb: false },
+    ...{ cacheEnabled: true, coverMode: 'suns', prefilteredDistant: false },
+    ...{ classic: false, overdraw: false, ...over },
+  })
+
 test('the receiver cover holds the suns’ maps, or every map’s with coverMode all', () => {
   const suns = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 18 })
   const every = pagedShadowLayout({ coverMode: 'all', fullMapCapacity: 127, sunMapCapacity: 18 })
@@ -41,18 +50,7 @@ test('a held cover holds what a lesser one asks: none, the suns’ maps, every m
 
 test('the engine’s set options carry the kept pages and the cover into its layout', () => {
   const layout = (cacheEnabled: boolean, coverMode: 'suns' | 'all') =>
-    pagedShadowLayout(
-      enginePagedShadowOptions(63, 17, {
-        poolPages: PAGED_SHADOW_POOL_PAGES,
-        occlusion: true,
-        dynamicHzb: true,
-        cacheEnabled,
-        coverMode,
-        prefilteredDistant: false,
-        classic: false,
-        overdraw: false,
-      }),
-    )
+    pagedShadowLayout(asked({ dynamicHzb: true, cacheEnabled, coverMode }))
   const [kept, uncached, covered] = [
     layout(true, 'suns'),
     layout(false, 'suns'),
@@ -98,19 +96,8 @@ test('the engine’s set options carry the kept pages and the cover into its lay
 })
 
 test('the prefiltered distant shadow is asked of the set and read back from its layout', () => {
-  const asked = (prefilteredDistant: boolean) =>
-    enginePagedShadowOptions(63, 17, {
-      ...{ poolPages: PAGED_SHADOW_POOL_PAGES, occlusion: true, dynamicHzb: false },
-      ...{
-        cacheEnabled: true,
-        coverMode: 'suns',
-        prefilteredDistant,
-        classic: false,
-        overdraw: false,
-      },
-    })
-  assert.equal(pagedShadowLayout(asked(false)).prefilteredDistant, false)
-  const on = pagedShadowLayout(asked(true))
+  assert.equal(pagedShadowLayout(asked()).prefilteredDistant, false)
+  const on = pagedShadowLayout(asked({ prefilteredDistant: true }))
   assert.equal(on.prefilteredDistant, true)
   assert.equal(askedOfLayout(on).prefilteredDistant, true, 'a held set tells what it was made for')
   // A layout of options that say nothing of it holds none.
@@ -121,18 +108,8 @@ test('the prefiltered distant shadow is asked of the set and read back from its 
 })
 
 test('the cover masks are made where a receiver mask is on, a 1x1 stand-in else, and a held set tells which', () => {
-  const asked = (coverMode: 'suns' | 'none') =>
-    enginePagedShadowOptions(63, 17, {
-      ...{
-        poolPages: PAGED_SHADOW_POOL_PAGES,
-        occlusion: true,
-        dynamicHzb: false,
-        cacheEnabled: true,
-      },
-      ...{ coverMode, prefilteredDistant: false, classic: false, overdraw: false },
-    })
-  const made = pagedShadowLayout(asked('suns'))
-  const none = pagedShadowLayout(asked('none'))
+  const made = pagedShadowLayout(asked())
+  const none = pagedShadowLayout(asked({ coverMode: 'none' }))
   assert.deepEqual([made.coverMode, askedOfLayout(made).coverMode], ['suns', 'suns'])
   assert.deepEqual([none.coverMode, askedOfLayout(none).coverMode], ['none', 'none'])
   assert.deepEqual(none.coverSize, [1, 1])

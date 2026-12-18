@@ -23,6 +23,7 @@ import { materialWall } from './material-wall.ts'
 import { mirrorReflection } from './mirror-reflection.ts'
 import { reflectionHall } from './reflection-hall.ts'
 import { roughReflection } from './rough-reflection.ts'
+import { screenTrace } from './screen-trace.ts'
 import { shadowCache } from './shadow-cache.ts'
 import { shadowYard } from './shadow-yard.ts'
 import { temporalResolve } from './temporal-resolve.ts'
@@ -41,6 +42,7 @@ export const CHARTS: readonly Chart[] = [
   shadowCache,
   mirrorReflection,
   roughReflection,
+  screenTrace,
   reflectionHall,
   shadowYard,
   manyLights,

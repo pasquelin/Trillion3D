@@ -2,19 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { probeWorldDevice } from '../../api/capability/worldReady.ts'
 import { REGRANT_WAITS_MS, STEADY_MS, holdWorldDevice, type DeviceClock } from './device.ts'
+import { instantClock, settle } from './device.fixture.ts'
 import { worldReopens } from './reopen.ts'
 import { createWorldNotices, worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { WEBGPU_REQUIRED_WGSL_FEATURES } from '../engine/common.ts'
-
-/** A clock whose waits end at once, each recorded; `at.now` the time it reads. */
-function instantClock() {
-  const at = { now: 0 },
-    waits: number[] = []
-  const clock: DeviceClock = { now: () => at.now, wait: async (ms) => void waits.push(ms) }
-  return { clock, waits, at }
-}
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** `n` devices granted in turn, and how many were asked. */
 function grants(n: number) {
@@ -22,12 +16,6 @@ function grants(n: number) {
   const asked = { count: 0 }
   const probe = async () => devices[asked.count++].device as unknown as GPUDevice
   return { devices, asked, probe }
-}
-
-/** Lets the promises and the timers a loss starts settle (the reopen waits a timer), until
- *  `until`. */
-async function settle(until: () => boolean) {
-  for (let turn = 0; turn < 50 && !until(); turn++) await new Promise((r) => setTimeout(r, 1))
 }
 
 test('an adapter that refuses its device refuses the world by name', async () => {
@@ -80,7 +68,7 @@ test('a lost device is destroyed and asked for again, the session reopened on th
   // The world's own disposal destroys its device, and a loss by `destroy` asks for nothing.
   held.dispose()
   devices[1].lose({ reason: 'destroyed', message: '' })
-  await new Promise(setImmediate)
+  await turns(1)
   assert.ok(devices[1].destroyed.includes(devices[1].device))
   assert.equal(asked.count, 2)
 })
@@ -107,7 +95,7 @@ test('a session opened while a device is asked again waits on it, and a refused 
     () => (settled = true),
     (error: Error) => error,
   )
-  await new Promise(setImmediate)
+  await turns(1)
   assert.equal(settled, false)
   // The machine now grants no device: the grant fails by name.
   refuse(new Error('WEBGPU_UNAVAILABLE: none granted again'))
@@ -138,7 +126,7 @@ test('a recovered world reopens its session and says, once, the time from the lo
   track.closing({})
   track.drew()
   track.drew()
-  await new Promise(setImmediate)
+  await turns(1)
   notices.close()
   stop()
   assert.deepEqual(
@@ -194,7 +182,7 @@ test('a world disposed during the wait asks for no device', async (t) => {
   await settle(() => waited !== undefined)
   held.dispose()
   assert.ok(waited.aborted, 'the wait stopped with the world')
-  await new Promise(setImmediate)
+  await turns(1)
   assert.equal(asked.count, 1)
 })
 

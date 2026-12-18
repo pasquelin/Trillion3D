@@ -190,6 +190,5 @@ mod tests {
             shares[2] < shares[1] / 8.0,
             "the least share untextured: {shares:?}"
         );
-        std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 }

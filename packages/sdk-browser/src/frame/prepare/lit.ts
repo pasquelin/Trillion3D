@@ -3,6 +3,7 @@ import { bounceAsked } from '../backend/state/bounce.ts'
 import { keepsBeautyChain, showsRaw } from '../../visibility/shader/shadeMode.ts'
 import { skyLightGetsCube, skyLightShines } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { heldSkyLight } from '../render/skyLightHeld.ts'
+import { readSimpleLightSetting } from '../../../../sdk-core/src/contracts/simpleLightOptions.ts'
 
 /**
  * True when the image must be lit by the declared lights. False in the only unlit view: `unlit`
@@ -27,9 +28,15 @@ export const litView = (rt: WebgpuPagesRuntime) =>
 export const litImageShown = (rt: WebgpuPagesRuntime) =>
   wantsContractLighting(rt) && !showsRaw(rt.run.diagnostic)
 
-/** The lamps the world declares, the simple ones counted: a scene with only those is lit and builds its lists. */
-export const lampCount = ({ lights: { store } }: Pick<WebgpuPagesRuntime, 'lights'>) =>
-  store.count + store.simple.count
+/** Whether the lights shine (`directLights`): off, the image counts none of them (`lampCount`) and the
+ *  light buffer holds none (`WebgpuLightState.lampsOn`). */
+export const lampsShine = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  readSimpleLightSetting(rt, 'directLights')
+
+/** The lamps the world declares, the simple ones counted: a scene with only those is lit and builds its lists. None
+ *  while the lights are off (`lampsShine`): no list, no shadow's plan, no pass of a light. */
+export const lampCount = (rt: Pick<WebgpuPagesRuntime, 'lights' | 'context'>) =>
+  lampsShine(rt) ? rt.lights.store.count + rt.lights.store.simple.count : 0
 
 /** Whether this image works the lamps: their lists and their shadows' plan, in a view that draws light. */
 export const litByLamps = (rt: WebgpuPagesRuntime) => lampCount(rt) > 0 && litView(rt)

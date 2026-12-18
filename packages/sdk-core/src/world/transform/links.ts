@@ -60,6 +60,21 @@ export function nextInSubtree(tree: TransformTree, node: number, top: number) {
   return -1
 }
 
+/** Calls `visit` on each node of `top`'s subtree, parents first, each after the leaves its lazy
+ *  list holds (`NODE_WORLD_LAZY`), which no walk of the children steps over: every slot the subtree
+ *  holds, once. `visit` may free the slot it is handed: the walk reads only the links, which a
+ *  freed slot keeps. */
+export function visitSubtreeAndLeaves(
+  tree: TransformTree,
+  top: number,
+  visit: (node: number) => void,
+) {
+  for (let j = top; j >= 0; j = nextInSubtree(tree, j, top)) {
+    for (let leaf = tree.firstLazy[j]; leaf >= 0; leaf = tree.nextSibling[leaf]) visit(leaf)
+    visit(j)
+  }
+}
+
 /** The depths of `node`'s subtree, from its parent's: each node one deeper than its parent, what
  *  the frame pass orders parents before children by. */
 export function hangDepths(tree: TransformTree, node: number) {

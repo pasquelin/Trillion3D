@@ -1,9 +1,11 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { followsLast } from '../../../frame/loop/imageNumber.ts'
 import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
-import { commitOnSubmit } from '../../../gpu/core/frameRetire.ts'
+import { stampRecord, type StampKind } from '../../../gpu/core/stampOnSubmit.ts'
+import { turnOnSubmit } from '../../../gpu/core/turnOnSubmit.ts'
 import { SCREEN_SPACE_BINDINGS as B } from '../rayCastWgsl.ts'
 import { SCREEN_SPACE_GROUP_SIDE } from '../screenSpaceQuality.ts'
 import { groupFor, type GroupCache } from '../../../gpu/bind/cachedGroup.ts'
@@ -23,6 +25,7 @@ import {
   denoiseSpatialPipeline,
 } from './pipelines.ts'
 import type { DenoiseSignal } from './signalWgsl.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
 /** The bytes between two passes' parameters in the buffer that holds them (a uniform offset's alignment). */
 const PARAMS_STRIDE = 256
@@ -69,11 +72,11 @@ export function createDenoiseSignal(
   const sets: Record<string, DenoiseSet | undefined> = {}
   const set = (name: string) =>
     (sets[name] ??= makeSet(device, `${signal} ${name}`, grid[0], grid[1]))
-  const params = device.createBuffer({
-    label: `Trillion3D screen space denoise ${signal} parameters`,
-    size: PARAMS_STRIDE * (ACCUMULATION_SLOT + 1),
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(
+    device,
+    `Trillion3D screen space denoise ${signal} parameters`,
+    PARAMS_STRIDE * (ACCUMULATION_SLOT + 1),
+  )
   return {
     signal,
     grid,
@@ -82,7 +85,7 @@ export function createDenoiseSignal(
     words: new Float32Array(DENOISE_PARAMS_WORDS),
     groups: new Map() as GroupCache['groups'],
     set,
-    /** The image the history was last accumulated in, and the count of accumulations (which history is read, which written). */
+    /** The image the history was last accumulated in and submitted, and the count of those accumulations (which history is read, which written). */
     lastFrame: -2,
     turn: 0,
     /** The bytes its sets' textures and its parameters hold: what a retire of it declares. */
@@ -122,9 +125,6 @@ export function createDenoiseMeta(device: GPUDevice, width: number, height: numb
     keptFrame: -2,
     previousKept: -2,
     slot: 1,
-    /** The keep encoded and not submitted yet (`encodeDenoiseKeep`): it becomes the kept surface once its image is submitted, and an image dropped leaves the kept one as it was (the encoder is held weakly, so a dropped one is not kept alive). */
-    staged: undefined as
-      { frame: number; slot: number; encoder: WeakRef<GPUCommandEncoder> } | undefined,
     /** The bytes its kept surfaces hold: what a retire of it declares. */
     bytes: madeBytesOf([...depth, ...normals]),
     destroy() {
@@ -134,8 +134,8 @@ export function createDenoiseMeta(device: GPUDevice, width: number, height: numb
 }
 export type DenoiseMeta = ReturnType<typeof createDenoiseMeta>
 
-/** How an image runs the denoiser: the most samples of the reconstruction, the pre-convolutions, whether the result accumulates, the image's number (to tell a
- *  gap in the images), whether the view's history is dropped (a camera cut), its noise frame and the exposure of its signal. */
+/** How an image runs the denoiser: the most samples of the reconstruction, the pre-convolutions, whether the result accumulates, the image's number among the
+ *  view's own images drawn (`run.viewImages`: to tell a gap in its images, a frame not drawn none, an image of another view none), whether the view's history is dropped (a camera cut), its noise frame and the exposure of its signal. */
 export interface DenoiseRun {
   samples: number
   preConvolution: number
@@ -148,7 +148,8 @@ export interface DenoiseRun {
 
 /** Whether the surface of the image before `frame` is held: kept last, or, the image's own having been kept since, before that. */
 const holdsPrevious = (meta: DenoiseMeta, frame: number) =>
-  meta.keptFrame === frame - 1 || (meta.keptFrame === frame && meta.previousKept === frame - 1)
+  followsLast(meta.keptFrame, frame) ||
+  (meta.keptFrame === frame && followsLast(meta.previousKept, frame))
 
 /** The kept surface a run compares with: the slot of the last kept image (not the one `frame` writes), whose depth and normals are read. */
 export const previousSlot = (meta: DenoiseMeta, frame: number) =>
@@ -235,8 +236,9 @@ function encodeAccumulation(
   meta: DenoiseMeta,
   current: DenoiseSource,
 ): DenoiseSource {
-  const { device, state, run } = c
-  const history = state.lastFrame === run.frame - 1 && holdsPrevious(meta, run.frame)
+  const { device, state, run, encoder } = c
+  // The history the image before wrote, where that image was submitted (`commitOnSubmit`).
+  const history = followsLast(state.lastFrame, run.frame) && holdsPrevious(meta, run.frame)
   const read = state.set(`history${state.turn % 2}`)
   const write = state.set(`history${(state.turn + 1) % 2}`)
   const slot = previousSlot(meta, run.frame)
@@ -258,8 +260,8 @@ function encodeAccumulation(
       ],
     },
   })
-  state.turn++
-  state.lastFrame = run.frame
+  // The history written is the next image's once this one is submitted, never where it is dropped.
+  turnOnSubmit(encoder, state, state.turn + 1, run.frame)
   return result
 }
 
@@ -305,7 +307,7 @@ export function encodeDenoise(
 
 /**
  * THE SURFACE OF THIS IMAGE KEPT for the next image's accumulation, once an image: the first signal to ask writes it, the others find it done. It is written in the slot the last
- * kept surface is not in, and counts as kept once the encoder that wrote it is submitted (`commitOnSubmit`): an image encoded then dropped keeps the surface it found.
+ * kept surface is not in, and counts as kept once the encoder that wrote it is submitted (`stampRecord`): an image encoded then dropped keeps the surface it found.
  */
 export function encodeDenoiseKeep(
   device: GPUDevice,
@@ -317,11 +319,13 @@ export function encodeDenoiseKeep(
   width: number,
   height: number,
 ) {
-  if (
-    meta.keptFrame === frame ||
-    (meta.staged?.encoder.deref() === encoder && meta.staged.frame === frame)
-  )
-    return
+  // The keep of this encoder (`stampRecord`), staged once an image: it becomes the kept surface once
+  // its image is submitted, and an image dropped leaves the kept one as it was.
+  if (meta.keptFrame === frame) return
+  // Its record empty as it is taken (`frame` -2, its last encoder settled): set once this encoder
+  // kept this image.
+  const staged = stampRecord(encoder, meta, KEEP)
+  if (staged.frame === frame) return
   const slot = 1 - meta.slot
   const group = groupFor(
     device,
@@ -344,13 +348,21 @@ export function encodeDenoiseKeep(
     ceilDiv(height, SCREEN_SPACE_GROUP_SIDE),
   )
   pass.end()
-  const staged = { frame, slot, encoder: new WeakRef(encoder) }
-  meta.staged = staged
-  // Kept only if this encoder is the one submitted: one dropped never commits (`commitOnSubmit`).
-  commitOnSubmit(encoder, () => {
-    if (meta.staged === staged) meta.staged = undefined
+  staged.frame = frame
+  staged.slot = slot
+}
+
+/** A keep staged (`encodeDenoiseKeep`): the image and the slot, none staged (`frame` -2). */
+type StagedKeep = { frame: number; slot: number }
+
+/** The keep the submitted encoder staged becomes the kept surface, the one before it the previous. */
+const KEEP: StampKind<DenoiseMeta, StagedKeep> = {
+  make: () => ({ frame: -2, slot: 0 }),
+  clear: (staged) => void (staged.frame = -2),
+  apply(meta, staged) {
+    if (staged.frame === -2) return
     meta.previousKept = meta.keptFrame
-    meta.keptFrame = frame
-    meta.slot = slot
-  })
+    meta.keptFrame = staged.frame
+    meta.slot = staged.slot
+  },
 }

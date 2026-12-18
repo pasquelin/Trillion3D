@@ -261,7 +261,7 @@ export function createRenderer(context: RenderContext) {
     parts.panel.removeAttribute('data-empty')
     details.render(report, budgetMs)
     if (layout.compact) return
-    renderTools(parts.tools, words, collector.watched())
+    renderTools(parts.tools, words, collector.watched(), report)
     spark.draw(budgetMs)
     strip.draw()
     put(parts.budget, ` ${words.labelOf('summary.budget')} ${format(budgetMs, 'ms')}`)

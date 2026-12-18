@@ -1,4 +1,5 @@
 import { wgslFn } from '../../../math/src/wgsl/decl.ts'
+import { FULLSCREEN_XY } from '../gpu/shader/fullscreenTriangle.ts'
 
 /**
  * THE DEBUG OVERLAYS' SHARED WGSL: the tests of a point against a rectangle and its border, used by the atlas debug views that draw
@@ -25,7 +26,7 @@ export const BLIT_WGSL = `
 @group(0) @binding(1) var overlaySampler:sampler;
 struct Corner{@builtin(position) position:vec4f,@location(0) uv:vec2f}
 @vertex fn fullscreen(@builtin(vertex_index) i:u32)->Corner{
- let at=vec2f(f32(i32(i&1u)*4-1),f32(i32(i>>1u)*4-1));
+ let at=vec2f(${FULLSCREEN_XY});
  return Corner(vec4f(at,0.0,1.0),vec2f(at.x*0.5+0.5,0.5-at.y*0.5));
 }
 @fragment fn blit(in:Corner)->@location(0) vec4f{

@@ -50,17 +50,19 @@ test('a settled exact image passes; a changed arrival that converges is transien
   })
 })
 
-test('one changed channel after convergence is a regression, even when arrival matched', () => {
-  const f = fixture()
-  f.captures.set('settled', f.image(41))
-  assert.equal(f.verdict().status, 'regression')
-})
-
-test('an unstable reference cannot certify a candidate', () => {
-  const f = fixture()
-  f.captures.set('repeat', f.image(41))
-  assert.equal(f.verdict().status, 'unstable-reference')
-})
+for (const [name, changed, status] of [
+  [
+    'one changed channel after convergence is a regression, even when arrival matched',
+    'settled',
+    'regression',
+  ],
+  ['an unstable reference cannot certify a candidate', 'repeat', 'unstable-reference'],
+] as const)
+  test(name, () => {
+    const f = fixture()
+    f.captures.set(changed, f.image(41))
+    assert.equal(f.verdict().status, status)
+  })
 
 test('missing, black, malformed-size, or mismatched-checkpoint evidence is invalid', () => {
   for (const capture of [

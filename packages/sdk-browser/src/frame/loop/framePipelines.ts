@@ -22,6 +22,7 @@ import { bounceCode } from '../../modules/bounce/engine.ts'
 import { askTraceFrontStage } from '../../modules/reflections/engine.ts'
 import { log } from '../../diagnostic/events/log.ts'
 import { takeRefusals } from '../../lighting/deferred/compileLedger.ts'
+import { grassBladesWanted } from '../../modules/terrain/grass/engine.ts'
 import { askDeviceNoise } from '../prepare/blueNoiseAsk.ts'
 import { askFinish } from '../../post/finish/frame.ts'
 import { askEffectPrograms, askFusedVelocity } from '../../modules/effects/engine.ts'
@@ -39,7 +40,7 @@ import {
 } from '../../materials/graph/graphCompiler.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
-import { sceneHoldsImprints } from '../../lighting/surfaceAtlas/frame.ts'
+import { atlasOn, sceneHoldsImprints } from '../../lighting/surfaceAtlas/frame.ts'
 import { startDistanceFieldPrograms } from '../../lighting/distanceField/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { askPassSlots, pruneSlots } from '../slots/run.ts'
@@ -111,14 +112,22 @@ const imprintsStarted = new WeakMap<ShadeCensus, { imprints: ShadeClasses; revis
 /** The resolve classes the surface atlas's capture shades with (`ShadeClasses.imprints`), started for
  *  every class of the census before the cache stands, where the scene carries imprints
  *  (`sceneHoldsImprints`) and the options demand the cache — the bounce's probes read it at their hits
- *  (`demandSurfaceAtlas`) —, of the set the frames switch to (`askShadeClasses`): the cache's first
+ *  (`demandSurfaceAtlas`), the atlas on (`atlasOn`) —, of the set the frames switch to (`askShadeClasses`): the cache's first
  *  capture finds them made, or swaps in what is not (`imprintClassesCompiled`). Once a census and a
  *  set: an entry that moved neither walks no class, as `startDisplacedClasses`. */
 function startImprintClasses(rt: WebgpuPagesRuntime) {
   const { vis } = rt,
     census = vis.shadeCensus,
     classes = vis.shadeClasses
-  if (rt.surfaceAtlas || !rt.bounce.wanted || !census || !classes || !sceneHoldsImprints(rt)) return
+  if (
+    rt.surfaceAtlas ||
+    !rt.bounce.wanted ||
+    !census ||
+    !classes ||
+    !atlasOn(rt) ||
+    !sceneHoldsImprints(rt)
+  )
+    return
   const imprints = (layerOwed(rt) ? classes.withEmissiveAo() : classes).imprints()
   const at = imprintsStarted.get(census)
   if (at?.imprints === imprints && at.revision === census.revision) return
@@ -127,10 +136,12 @@ function startImprintClasses(rt: WebgpuPagesRuntime) {
 }
 
 /** The engine's blue noise, asked of the device at a frame's entry once a lit image can read it
- *  (the shadow projection, the view probes) or a surface dithers its cutout (`askDeviceNoise`):
- *  no frame waits for its file, the light does. */
+ *  (the shadow projection, the view probes), a surface dithers its cutout, or blades grow, whose
+ *  coming near ones it cuts (`askDeviceNoise`): no frame waits for its file, the light does, and
+ *  its landing draws a held view again. */
 function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (wantsContractLighting(rt) || rt.vis.materialTable.dithers) askDeviceNoise(rt, device)
+  if (wantsContractLighting(rt) || rt.vis.materialTable.dithers || grassBladesWanted(rt))
+    askDeviceNoise(rt, device)
 }
 
 /**

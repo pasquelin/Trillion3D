@@ -17,9 +17,21 @@ const offIn = new WeakSet<WorldSettings>()
  *  drawn at its density: its foliage module runs. */
 export const foliageDrawnIn = (settings: WorldSettings) => !offIn.has(settings)
 
-/** The foliage module of the world whose settings are `settings` turned on or off. */
-export const turnFoliage = (settings: WorldSettings, on: boolean) =>
-  void (on ? offIn.delete(settings) : offIn.add(settings))
+/** How many times the foliage module of each world turned, by its settings (`foliageTurnsIn`). */
+const turns = new WeakMap<WorldSettings, number>()
+
+/** How many times the foliage module of the world whose settings are `settings` turned on or off:
+ *  a reader that saw it at one count knows by another that it turned between, an image or none. */
+export const foliageTurnsIn = (settings: WorldSettings) => turns.get(settings) ?? 0
+
+/** The foliage module of the world whose settings are `settings` turned on or off: its count of
+ *  turns moved where that changed it (`foliageTurnsIn`). */
+export function turnFoliage(settings: WorldSettings, on: boolean) {
+  if (on !== offIn.has(settings)) return
+  if (on) offIn.delete(settings)
+  else offIn.add(settings)
+  turns.set(settings, foliageTurnsIn(settings) + 1)
+}
 
 /** The reader of the words of the world whose scene holds `node` now (`world.modules`), which a
  *  call that needs the foliage module is refused by (`refuseModuleOff`): none under no world's

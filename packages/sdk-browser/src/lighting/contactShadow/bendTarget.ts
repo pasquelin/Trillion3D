@@ -1,7 +1,9 @@
+import { storageTexture } from '../../gpu/core/storageTexture.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { uniformStride } from '../../session/memory/pools.ts'
 import { BEND_MAX_DISPATCHES, BEND_MAX_LAYERS } from './bendDispatches.ts'
 import { arrayView, eachLayerView } from '../../gpu/core/textureViews.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The lanes of the ranks' uniform: `BEND_MAX_LAYERS` words, none marked by the rank no light has. */
 const NO_RANK = 0xffffffff
@@ -67,25 +69,25 @@ export function bendTargetFor(
     return current
   if (current) dropBendTarget(rt, device)
   const count = Math.max(layers, current?.layers.length ?? 0)
-  const texture = device.createTexture({
-    label: 'Trillion3D contact shadow wavefront',
-    size: [width, height, count],
-    format: BEND_OUTPUT_FORMAT,
-    // `COPY_SRC` serves the proof tools, which read a layer back (`contact-wavefront.gpu.ts`).
-    usage:
-      GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
-  })
-  const ranks = device.createBuffer({
-    label: 'Trillion3D contact shadow wavefront ranks',
-    size: BEND_MAX_LAYERS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  // `COPY_SRC` serves the proof tools, which read a layer back (`contact-wavefront.gpu.ts`).
+  const texture = storageTexture(
+    device,
+    'Trillion3D contact shadow wavefront',
+    [width, height, count],
+    BEND_OUTPUT_FORMAT,
+    { also: GPUTextureUsage.COPY_SRC },
+  )
+  const ranks = uniformBuffer(
+    device,
+    'Trillion3D contact shadow wavefront ranks',
+    BEND_MAX_LAYERS * 4,
+  )
   const stride = uniformStride(device.limits)
-  const params = device.createBuffer({
-    label: 'Trillion3D contact shadow march parameters',
-    size: count * BEND_MAX_DISPATCHES * stride,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(
+    device,
+    'Trillion3D contact shadow march parameters',
+    count * BEND_MAX_DISPATCHES * stride,
+  )
   const target: BendTarget = {
     texture,
     ranks,

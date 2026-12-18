@@ -75,8 +75,11 @@ export interface ListedSun {
   readonly bounds: VolumeBounds
 }
 
-/** Whether the scene has what the lists are made of: a mesh with a field and a sun that casts a shadow. */
+/** Whether the scene has what the lists are made of: a mesh with a field and a sun that casts a shadow, the lights shining
+ *  (`lampsOn`: off, the shadow maps' last plan is no light's). */
 export function meshShadowWanted(rt: WebgpuPagesRuntime) {
   const objects = rt.distanceFields?.scene?.meshes
-  return !!objects && objects.generation > 0 && objects.count > 0 && sunCasts(rt)
+  return (
+    rt.lights.lampsOn && !!objects && objects.generation > 0 && objects.count > 0 && sunCasts(rt)
+  )
 }

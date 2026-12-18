@@ -68,6 +68,18 @@ async function passLayouts() {
         cubed: true,
       }),
     }),
+    // Every read the indirect pass may take at once: the cube captures' colours and distances among them.
+    'indirect light with all it may read': device.createBindGroupLayout({
+      entries: indirectLayoutEntries({
+        bounce: true,
+        skyShadowing: true,
+        lobes: true,
+        cubed: true,
+        capsule: true,
+        captured: true,
+        closures: true,
+      }),
+    }),
   } as Record<string, unknown>
 }
 

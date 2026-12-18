@@ -13,21 +13,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import { assertApart, type Apart } from '../world/appendCases.ts'
 import type { run } from './cacheWalkPage.ts'
 
 test('the held answers of the surface atlas draw what the walk of every imprint draws, at every frame', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'cacheWalkPage.ts'),
     'cacheWalk',
     'run',
   )) as PageProofResult & Awaited<ReturnType<typeof run>>
-  assertSoundProof(result)
   const { settled, frames, checked, still, distinct, distinctDecisions } = result
   const { again, full } = result
   const shown = (apart: Apart[]) =>

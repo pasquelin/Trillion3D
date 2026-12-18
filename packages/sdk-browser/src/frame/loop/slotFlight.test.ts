@@ -9,6 +9,7 @@ import { camera } from '../backend/testScenes.fixture.ts'
 import { HZ120 } from '../scale/scaleFit.fixture.ts'
 import { slottedQuad } from './slot.fixture.ts'
 import { holdsWebgpuFrame } from './interactiveFrame.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** Whether `ms` is `refreshes` of 120 Hz, to the rounding of their sums. */
 const at120 = (ms: number, refreshes: number) => Math.abs(ms - refreshes * HZ120) < 1e-9
@@ -21,7 +22,7 @@ async function spiked() {
   const quad = await slottedQuad(4)
   quad.tick(0, false)
   renderWebgpuPages(quad.rt, awayCamera())
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   quad.rt.run.gpuFramesInFlight = 1
   for (let k = 1; k <= 4; k++) quad.tick(k, true)
   const { flight } = quad.rt.views.main.scale
@@ -71,7 +72,7 @@ test('an image waiting for its slot behind one that missed its refresh goes on t
   const { rt, tick } = await slottedQuad(2)
   tick(0, false)
   renderWebgpuPages(rt, awayCamera())
-  await new Promise((done) => setImmediate(done))
+  await turns(1)
   rt.run.gpuFramesInFlight = 1
   tick(1, true)
   assert.equal(tick(2, false).length, 1, 'the image of refresh 0 at its slot')

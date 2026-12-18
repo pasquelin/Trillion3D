@@ -17,6 +17,7 @@ import { loadSampledLightsCode } from './kit.fixture.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import { followSettingWord } from '../../session/world/settingWord.ts'
 import { createSampledLightsGate } from './world/engine.ts'
+import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
 /** Whether a resource the device made is the sampled lighting's, by its label. */
 const sampledLabel = (label: string | undefined) =>
@@ -120,4 +121,48 @@ test("an editor's off holds over the page's setting; cleared, the page's word ho
   )
   world.modules.page.editor.clear('sampledLights')
   assert.deepEqual([world.modules.page.state('sampledLights').by, world.gate.drawn], ['page', true])
+})
+
+test('the lights off (`directLights`): none of its passes drawn while it runs; on again, drawn', async (t) => {
+  const world = sampledWorld(t)
+  world.served.open()
+  await world.session.backend.prepare()
+  world.settings.set('sampledLights', true, 'page')
+  await world.draw(4)
+  assert.ok(world.passes() > 0, 'its passes drawn')
+  const context = world.session.rt.context as { directLights?: boolean }
+  // Written as a session's writer writes it (`settingsWritten`): a rest read again.
+  context.directLights = false
+  settingsWritten(context)
+  await world.draw(1)
+  const off = world.passes()
+  await world.draw(3)
+  assert.equal(world.passes(), off, 'the lights off: nothing drawn')
+  context.directLights = true
+  settingsWritten(context)
+  await world.draw(3)
+  assert.ok(world.passes() > off, 'on again: drawn')
+})
+
+test("the lights turned: the image of the turn measures the lights' power as all its readers see them", async (t) => {
+  const world = sampledWorld(t)
+  world.served.open()
+  await world.session.backend.prepare()
+  world.settings.set('sampledLights', true, 'page')
+  await world.draw(4)
+  const { gpu } = world.session
+  const measured = () =>
+    gpu.commands.filter((command) => command === 'compute Trillion3D sampled light power').length
+  assert.ok(measured() > 0, 'measured while on')
+  const context = world.session.rt.context as { directLights?: boolean }
+  const turn = async (on: boolean) => {
+    context.directLights = on
+    settingsWritten(context)
+    const before = measured()
+    await world.draw(1)
+    return measured() - before
+  }
+  assert.equal(await turn(false), 0, 'turned off: the image measures none')
+  await world.draw(2)
+  assert.equal(await turn(true), 1, 'turned on: the image measures them, before its lights sample')
 })

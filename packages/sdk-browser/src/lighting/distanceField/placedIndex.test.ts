@@ -5,11 +5,12 @@
 // it (`objectTrackerHead.fixture.ts`): two placements are one exactly where their keys are one,
 // and a read lists, links and hands out what a table keyed by them would. A read after a peak of
 // roots works the buckets of what it lists alone, in the arrays the peak left.
+import { lcgWord } from '../../../../math/src/sequence/seeded.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { TrackedRoot } from './objectTable.ts'
-import { IDENTITY } from './objectTracker.fixture.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { keyAt } from './objectTrackerHead.fixture.ts'
 import {
   beginRead,
@@ -21,6 +22,9 @@ import {
   rootsOfPlaced,
   type PlacedIndex,
 } from './placedIndex.ts'
+
+/** The identity as a plain array: the worlds told apart are arrays and typed arrays both. */
+const IDENTITY = Array.from(IDENTITY_MATRIX4)
 
 /** A `NaN` of another payload, as a buffer may hold one. */
 const OTHER_NAN = new Float64Array(Uint32Array.of(1, 0x7ff00000).buffer)[0]
@@ -110,12 +114,6 @@ test('what is placed is one where mesh, tile and, in the world DAG, instance spe
   assert.ok(met > pool.length, `${met} pairs one`)
 })
 
-/** A seeded word source. */
-function words(seed: number) {
-  let state = seed
-  return () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0)
-}
-
 /** One of `list`, as `word` draws it. */
 function pickOf<T>(word: () => number, list: readonly T[]) {
   return list[word() % list.length]
@@ -125,7 +123,7 @@ test('a read lists, links and hands out what a table keyed by the text would', (
   const index = createPlacedIndex<MeshField, TrackedRoot>()
   const placed = [fieldOf(0), fieldOf(0, 0), fieldOf(0, 1), fieldOf(2), fieldOf(2, 0, true)]
   for (const seed of [3, 17, 99, 2024]) {
-    const word = words(seed)
+    const word = lcgWord(seed)
     for (let read = 0; read < 40; read++) {
       const count = 1 + (word() % 300)
       const roots = Array.from({ length: count }, () => {

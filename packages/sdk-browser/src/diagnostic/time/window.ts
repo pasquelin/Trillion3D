@@ -30,10 +30,16 @@ import { WEBGPU_STAGES } from './stage/passDeclaration.ts'
 import { sumByStage } from './stage/stageDeposits.ts'
 import { cpuClockResolutionMs, cpuNow, msSince } from './stopwatch.ts'
 import { nanosecondsToMs } from './gpu/types.ts'
-import { FRAME_VERDICTS, HELD_VERDICTS, VIEW_ROLES } from '../why/names.ts'
+import { FRAME_VERDICTS, HELD_VERDICTS, VERDICT, VIEW_ROLES } from '../why/names.ts'
 import { viewName } from '../why/naming.ts'
 import { appendTo } from '../../../../math/src/sequence/counts.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+
+/** The verdicts of a frame that ran no step of an image: held, the image before kept. One asked and
+ *  not drawn (`notDrawn`) ran its cut and its encode: its time is spent all the same. */
+const NO_WORK: ReadonlySet<number> = new Set(
+  [...HELD_VERDICTS].filter((verdict) => verdict !== VERDICT.notDrawn),
+)
 
 type Rows = RowRing<Float64Array>
 
@@ -94,13 +100,14 @@ function framesOf(ring: Rows, span: RowSpan) {
   return { images, intervals }
 }
 
-/** A word's finite values over the frames of `span`, the held ones left out with `drawn`. */
+/** A word's finite values over the frames of `span`, those that ran no step left out with `drawn`
+ *  (`NO_WORK`). */
 function wordOf(ring: Rows, span: RowSpan, word: number, drawn: boolean) {
   const rows = ring.rows!,
     values: number[] = []
   for (let k = span.first; k < span.first + span.count; k++) {
     const at = rowAt(ring, k)
-    if (drawn && HELD_VERDICTS.has(rows[at + FRAME_WORD.verdict])) continue
+    if (drawn && NO_WORK.has(rows[at + FRAME_WORD.verdict])) continue
     if (Number.isFinite(rows[at + word])) values.push(rows[at + word])
   }
   return values
@@ -121,7 +128,7 @@ function cpuOf(ring: Rows, span: RowSpan, clockMs: number) {
   }
   for (let k = span.first; k < span.first + span.count; k++) {
     const at = rowAt(ring, k)
-    if (HELD_VERDICTS.has(rows[at + FRAME_WORD.verdict])) continue
+    if (NO_WORK.has(rows[at + FRAME_WORD.verdict])) continue
     sums.fill(0)
     touched.fill(0)
     sumByStage(rows, CPU_STEP_STAGE, add, at + BOUNDS_AT)

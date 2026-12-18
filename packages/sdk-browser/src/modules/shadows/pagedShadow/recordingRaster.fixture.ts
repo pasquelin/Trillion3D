@@ -8,6 +8,7 @@ import { encodePagedShadowRender, type PagedShadowRenderScene } from './render/r
 import { PAGED_SHADOW_RENDER_PARAMS } from '../../../lighting/shadows/pagedShadow/bytes/renderBytes.ts'
 import type { PagedShadowBoundLight } from '../../../lighting/shadows/pagedShadow/mapViews.ts'
 import { DAG_UNIFORM_BYTES } from '../../../geometry/dag/shader/viewsWgsl.ts'
+import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
 /** What the shadow views' descent reads of a cut, on the stand-in texture `table`
  *  (`traversal/traversalPass.ts`): one root a view, two levels, its uniform block blank. */
@@ -50,7 +51,7 @@ function rasterScene(
     multipassViews: true,
     camera: {
       eye: [0, 0, 0],
-      view: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      view: Array.from(IDENTITY_MATRIX4),
       threshold: 1,
     },
   }

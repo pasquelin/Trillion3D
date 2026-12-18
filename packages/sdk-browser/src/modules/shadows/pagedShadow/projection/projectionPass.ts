@@ -38,6 +38,8 @@ import {
   pipelinesFor,
   sunsPipeline,
   tablesGroup,
+  type LocalsPass,
+  type Pipelines,
 } from './projectionPipelines.ts'
 import type { onePassMaskFormat } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import { pagedShadowProjectionReserve, type PagedShadowProjectionState } from './projectionStore.ts'
@@ -411,17 +413,20 @@ export const projectsLocals = (
   !!target.locals &&
   target.onePass !== false
 
-/** The suns' projection into `target.suns`, once its pipeline is compiled. */
-function encodeSunsProjection(
+/** The suns' projection of `frame` over `source` into `mask` on `pass`, through the group `held` keeps over `groupLayout`, once
+ *  its pipeline `stage` is compiled: the opaque surfaces' (`target.suns`, the strands' shadow `hairShadow` where its cut binds it)
+ *  and the nearest translucent layer's (`frontSunProjection.ts`). */
+export function encodeSunsProjection(
   pass: GPUComputePassEncoder,
   stage: ReturnType<typeof sunsPipeline>,
   groupLayout: GPUBindGroupLayout,
-  device: GPUDevice,
   state: PagedShadowProjectionState,
   res: PagedShadowResources,
   frame: PagedShadowProjectionFrame,
   source: PagedShadowProjectionSource,
-  target: PagedShadowProjectionTarget,
+  held: HeldGroup,
+  mask: GPUTextureView,
+  hairShadow?: GPUTextureView,
 ) {
   const compiled = stage.get()
   if (!compiled) return
@@ -429,14 +434,14 @@ function encodeSunsProjection(
   pass.setBindGroup(
     1,
     passGroupFor(
-      device,
+      frame.device,
       state,
-      state.suns,
+      held,
       groupLayout,
       frame.hizDepth,
       source,
-      target.suns,
-      sunExtras(res, target),
+      mask,
+      sunExtras(res, hairShadow),
     ),
   )
   pass.dispatchWorkgroups(
@@ -447,10 +452,10 @@ function encodeSunsProjection(
 }
 
 /** The extras of the suns' group: the prefiltered distant shadow and the strands' shadow. */
-function sunExtras(res: PagedShadowResources, target: PagedShadowProjectionTarget) {
+function sunExtras(res: PagedShadowResources, hairShadow: GPUTextureView | undefined) {
   const asked = groupExtras()
   asked.filterableMerged = res.filterable?.merged
-  asked.hairShadow = target.hairShadow
+  asked.hairShadow = hairShadow
   return asked
 }
 
@@ -478,7 +483,7 @@ export function encodeOpaqueShadowProjection(
   source: PagedShadowProjectionSource,
   target: PagedShadowProjectionTarget,
 ) {
-  const { device, width, height, lights } = frame
+  const { device } = frame
   const state = pagedShadowProjectionReserve(device, res)
   const p = pipelinesFor(device, res.layout)
   const pagedShadowGroup = pagedShadowPerFrameSet(
@@ -488,53 +493,80 @@ export function encodeOpaqueShadowProjection(
     p,
     p.pagedShadowLayout,
   )
-  const suns = sunCount(lights) > 0
-  const locals = projectsLocals(lights, source, target)
-  // Both pipelines or neither: the caller keeps the projection as drawn once it ran.
-  const hair = !!target.hairShadow
-  const sunsHair = suns && hair ? sunsHairPass(p) : undefined
-  const sunsStage = suns ? (sunsHair ? sunsHair.pipeline : sunsPipeline(p)) : undefined
-  const mine = locals
-    ? localsPipeline(p, target.localFormat, 'gbuffer', !!target.capsule, hair)
-    : undefined
+  const { suns, sunsLayout, locals } = opaqueProjectionStages(p, frame.lights, source, target)
   // Both asked, whatever the other answers (`stageSwapped`).
-  const swapped = stageSwapped(device, sunsStage, frame.gate)
-  if (!(stageSwapped(device, mine?.pipeline, frame.gate) && swapped)) return false
+  const swapped = stageSwapped(device, suns, frame.gate)
+  if (!(stageSwapped(device, locals?.pipeline, frame.gate) && swapped)) return false
   const pass = steps.pass(PROJECTION_PASS)
   pass.setBindGroup(0, pagedShadowGroup)
-  if (sunsStage)
+  if (suns)
     encodeSunsProjection(
       pass,
-      sunsStage,
-      sunsHair?.groupLayout ?? p.sunsLayout,
-      device,
+      suns,
+      sunsLayout,
       state,
       res,
       frame,
       source,
-      target,
+      state.suns,
+      target.suns,
+      target.hairShadow,
     )
-  const compiled = mine?.pipeline.get()
-  if (mine && compiled) {
-    pass.setBindGroup(
-      1,
-      passGroupFor(
-        device,
-        state,
-        state.locals,
-        mine.groupLayout,
-        frame.hizDepth,
-        source,
-        target.locals!,
-        localExtras(target),
-      ),
-    )
-    pass.setPipeline(compiled)
-    pass.dispatchWorkgroups(
-      pagedShadowProjectionGroups(width),
-      pagedShadowProjectionGroups(height),
-      1,
-    )
-  }
+  if (locals) encodeLocalsProjection(pass, locals, state, frame, source, target)
   return true
+}
+
+/** The stages the opaque projection of `lights` runs: the suns' where the frame holds one, with the strands' shadow in its group
+ *  where `target` binds it (`sunsLayout`), and the local lights' where they are projected in one pass (`projectsLocals`). */
+function opaqueProjectionStages(
+  p: Pipelines,
+  lights: readonly PagedShadowProjectionLight[],
+  source: PagedShadowProjectionSource,
+  target: PagedShadowProjectionTarget,
+) {
+  const suns = sunCount(lights) > 0
+  const projected = projectsLocals(lights, source, target)
+  // Both pipelines or neither: the caller keeps the projection as drawn once it ran.
+  const hair = !!target.hairShadow
+  const sunsHair = suns && hair ? sunsHairPass(p) : undefined
+  return {
+    suns: suns ? (sunsHair ? sunsHair.pipeline : sunsPipeline(p)) : undefined,
+    sunsLayout: sunsHair?.groupLayout ?? p.sunsLayout,
+    locals: projected
+      ? localsPipeline(p, target.localFormat, 'gbuffer', !!target.capsule, hair)
+      : undefined,
+  }
+}
+
+/** The local lights' projection of `frame` over `source` into `target.locals` on `pass`, once the pipeline of `locals` is
+ *  compiled: over the shadowed lights' grid, the capsules' layers and the strands' shadow `target` binds (`localExtras`). */
+function encodeLocalsProjection(
+  pass: GPUComputePassEncoder,
+  locals: LocalsPass,
+  state: PagedShadowProjectionState,
+  frame: PagedShadowProjectionFrame,
+  source: PagedShadowProjectionSource,
+  target: PagedShadowProjectionTarget,
+) {
+  const compiled = locals.pipeline.get()
+  if (!compiled) return
+  pass.setBindGroup(
+    1,
+    passGroupFor(
+      frame.device,
+      state,
+      state.locals,
+      locals.groupLayout,
+      frame.hizDepth,
+      source,
+      target.locals!,
+      localExtras(target),
+    ),
+  )
+  pass.setPipeline(compiled)
+  pass.dispatchWorkgroups(
+    pagedShadowProjectionGroups(frame.width),
+    pagedShadowProjectionGroups(frame.height),
+    1,
+  )
 }

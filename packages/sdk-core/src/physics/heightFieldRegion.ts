@@ -1,6 +1,7 @@
-// A height field's region, as `ObjectPhysics.writeHeightField` names it and checks it on the page:
-// apart from the field's resolution for the ADD command (`heightField.ts`), which the physics
-// session alone runs, so the core holds no more of the height field than this check.
+// A height field's region, as `ObjectPhysics.writeHeightField` names it and checks its bounds, and
+// as the physics session checks its values when it sends it: apart from the field's resolution for
+// the ADD command (`heightField.ts`), which the physics session alone runs, so the core holds no
+// more of the height field than these checks.
 import { HEIGHT_FIELD_HOLE, type HEIGHT_FIELD_WRITTEN } from './layout.ts'
 import type { PhysicsHeightField } from './options.ts'
 
@@ -31,15 +32,14 @@ export const isQuadRank = (rank: number, materials: number) =>
 export const quadMaterialCount = (field: PhysicsHeightField) => field.materials?.length ?? 1
 
 /** Refuses a region of `what` outside height field `field` (samples for heights, quads for
- *  materials), or one not of whole numbers, or one of a height or a rank the field cannot hold
- *  (`isFieldHeight`, `isQuadRank`). */
-export function checkHeightFieldRegion(
+ *  materials), or one not of whole numbers: what the region names, never what the field holds
+ *  there, so the call that names it reads no value. */
+export function checkHeightFieldBounds(
   field: PhysicsHeightField,
   what: HeightFieldWritten,
-  region: HeightFieldRegion,
+  { x, z, width, depth }: HeightFieldRegion,
 ) {
   const side = what === 'heights' ? field.sampleCount : field.sampleCount - 1
-  const { x, z, width, depth } = region
   const whole =
     Number.isInteger(x) && Number.isInteger(z) && Number.isInteger(width) && Number.isInteger(depth)
   if (!(whole && x >= 0 && z >= 0 && width >= 1 && depth >= 1))
@@ -50,7 +50,19 @@ export function checkHeightFieldRegion(
     throw new RangeError(
       `A height field region of ${what} lies within its ${side} a side: ${x}, ${z}, ${width}, ${depth}.`,
     )
+}
+
+/** Refuses a region as `checkHeightFieldBounds` does, then one of a height or a rank the field
+ *  cannot hold (`isFieldHeight`, `isQuadRank`): the check of what is sent, read once, as it is. */
+export function checkHeightFieldRegion(
+  field: PhysicsHeightField,
+  what: HeightFieldWritten,
+  region: HeightFieldRegion,
+) {
+  checkHeightFieldBounds(field, what, region)
+  const { x, z, width, depth } = region
   const heights = what === 'heights',
+    side = heights ? field.sampleCount : field.sampleCount - 1,
     values = heights ? field.heights : field.quadMaterials,
     materials = quadMaterialCount(field)
   if (values)

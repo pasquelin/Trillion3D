@@ -1,5 +1,6 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { ndcToUv, perspectiveDivide } from '../../../../math/src/wgsl/projection.ts'
+import { ndcToUv } from '../../../../math/src/wgsl/projection.ts'
+import { LAST_PLACE_WGSL } from '../../lighting/bounce/screen/vectorsWgsl.ts'
 import { FOG_VOLUME_FLAG } from '../../lighting/fog/frame.ts'
 import { FOG_SURFACE_WGSL } from '../../lighting/fog/gridWgsl.ts'
 
@@ -39,16 +40,19 @@ fn fogCellHidden(cell:vec3u)->bool{
  */
 export const FOG_PLAN_WGSL = wgslBlock(
   'FOG_PLAN_WGSL',
-  [FOG_HIDDEN_WGSL, ndcToUv, perspectiveDivide],
+  [FOG_HIDDEN_WGSL, ndcToUv, LAST_PLACE_WGSL],
   `
 /** Where the cell at \`P\` was in the previous volume, in its texture coordinates: its place in the
  *  previous view, over the cells that image covered of the textures, held to where they end. Its depth there is
- *  the clip weight, or for an orthographic view — whose weight is 1 — the depth the clip depth gives. */
+ *  the clip weight, or for an orthographic view — whose weight is 1 — the depth the clip depth gives. A cell
+ *  behind the last eye (\`lastPlace\`) stood nowhere in that view — its division mirrors it, its depth has no
+ *  slice —: it lies off the volume, below its first corner. */
 fn fogHistoryUV(P:vec3f)->vec3f{
  let clip=frame.prevViewProj*vec4f(P,1.0);
+ let last=lastPlace(clip,vec2f(0.0));
  let depth=select(clip.w,(clip.z/clip.w-frame.depthMap.y)/frame.depthMap.x,fogOrtho());
- let uvw=vec3f(ndcToUv(perspectiveDivide(clip).xy),fogSliceAtDepth(depth)*frame.sliceMap.w);
- return min(uvw*vec3f(frame.history.xy,1.0),vec3f(frame.history.zw,1.0));
+ let uvw=vec3f(ndcToUv(last.at),fogSliceAtDepth(depth)*frame.sliceMap.w);
+ return select(vec3f(-1.0),min(uvw*vec3f(frame.history.xy,1.0),vec3f(frame.history.zw,1.0)),last.ahead);
 }
 /** The four texels of the previous furthest depth around \`uv\`, in the order a gather returns
  *  them: bottom-left, bottom-right, top-right, top-left. */

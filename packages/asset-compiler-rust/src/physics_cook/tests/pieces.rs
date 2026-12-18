@@ -29,8 +29,7 @@ fn cooked(name: &str, nodes: Value) -> (Vec<u8>, BTreeSet<String>) {
         "extensions":{"KHR_implicit_shapes":{"shapes":[{"type":"box","box":{"size":[1, 1, 1]}}]}},
         "nodes":nodes,
     });
-    let root =
-        std::path::Path::new(env!("OUT_DIR")).join(format!("pieces-{name}-{}", std::process::id()));
+    let root = crate::tests::directories::scratch("pieces", name);
     let o = crate::tests::fixtures::options_in(&root);
     std::fs::create_dir_all(o.cache.join("native/objects")).unwrap();
     let count = g["nodes"].as_array().unwrap().len();
@@ -53,7 +52,6 @@ fn cooked(name: &str, nodes: Value) -> (Vec<u8>, BTreeSet<String>) {
     let stored = std::fs::read_dir(o.cache.join("native/objects")).unwrap();
     let stored = stored.map(|e| e.unwrap().file_name().into_string().unwrap());
     let stored = stored.collect();
-    std::fs::remove_dir_all(root).unwrap();
     (written, stored)
 }
 

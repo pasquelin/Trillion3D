@@ -2,6 +2,7 @@
 // the bindings its layout entries describe, with the file's words (`rayTracingFile.ts`) and the
 // cut's tables (`DAG_READ_TABLES_WGSL`) it reads; the parameters' uniform is laid as WGSL lays it.
 import test from 'node:test'
+import { declaredBindings } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
 import assert from 'node:assert/strict'
 import {
   RAY_TRACING_LEAF_COUNT_SHIFT,
@@ -71,13 +72,13 @@ test('it reads a node as five vec4u of the file: the links and metas, then the b
 
 test('its bindings are those its layout entries describe, beside the cut’s tables at the culling’s', () => {
   // The probe's group beside the cut's tables: the library's bindings, then the probe's own result.
-  const declared = [...SCENE_TRACE_PROBE.matchAll(/@group\((\d+)\) @binding\((\d+)\) var<(\w+)/g)]
-    .map((m) => [Number(m[1]), Number(m[2]), m[3]] as const)
-    .filter(([group]) => group === PROBE_GROUP)
+  const declared = declaredBindings(SCENE_TRACE_PROBE).filter(
+    ({ group, kind }) => group === PROBE_GROUP && kind === 'buffer',
+  )
   const entries = sceneTraceLayoutEntries(PROBE_FIRST)
   assert.equal(entries.length, 3)
   assert.deepEqual(
-    declared.slice(0, entries.length).map(([, binding]) => binding),
+    declared.slice(0, entries.length).map(({ binding }) => binding),
     entries.map(({ binding }) => binding),
   )
   assert.equal(declared.length, entries.length + 1)

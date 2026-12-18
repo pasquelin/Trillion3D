@@ -1,4 +1,5 @@
 import type { WhyRecord } from '../../diagnostic/why/record.ts'
+import type { GrassBladesStore } from '../../modules/terrain/grass/engine.ts'
 import type { TimeRecord } from '../../diagnostic/time/record.ts'
 import type { SettingOptions } from '../settingOptions.ts'
 import type { AdmitGpuMemory } from '../memory/activeMemory.ts'
@@ -444,6 +445,9 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   /** The world's guides, drawn over the image, and its particle pools, stepped once per image. */
   guides?: GuideSet
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
+  /** The varieties of blades the world's growing grass holds, read live (`drawnGrassBlades`); none
+   *  in a session no world opened. */
+  grassBlades?: GrassBladesStore
   sceneLights?: SceneLightStore // the host's contract lights, shared by the session's engines
   /** The meshes' distance fields the cache carries (`distanceFields.bin`), none for a cache without. */
   distanceFields?: readonly MeshField[]
@@ -524,6 +528,11 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
    *  ray's filter, an outline's objects, a view's lists and owner are read as
    *  (`../../frame/render/targetRoots.ts`). */
   placedTargets?: PlacedTargets
+  /** Whether the world still has content on its way to the session (`MeasuredWorldOptions.arriving`):
+   *  the first image waits while it answers `true` (`../../frame/loop/unsettled.ts`, `viewLoading`),
+   *  so a scene made while the session opened — a terrain and its material's program — is in it.
+   *  Absent: nothing is. */
+  arriving?: () => boolean
   /** Reader of the cache's geometry pages; absent from a cache that carries none, whose slots are
    *  written from the index pages the arrivals left in memory (`../../frame/backend/readPage.ts`). */
   readGeometryPage?: (url: string, signal?: AbortSignal, priority?: number) => Promise<Uint8Array>

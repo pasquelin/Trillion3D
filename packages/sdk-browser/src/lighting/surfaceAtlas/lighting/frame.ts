@@ -1,3 +1,4 @@
+import { lightTransportEpoch } from '../../../frame/backend/state/lights.ts'
 import { clipmapExtent } from '../../../../../sdk-core/src/lighting/worldField.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { cameraForward } from '../../../camera/forward.ts'
@@ -28,7 +29,12 @@ import {
   surfaceHitOf,
 } from '../frame.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
-import { createSurfaceLighting, encodeLighting, settleImages } from './surfaceLighting.ts'
+import {
+  createSurfaceLighting,
+  encodeLighting,
+  settleImages,
+  type LightingInputs,
+} from './surfaceLighting.ts'
 import { beginLighting } from './beginLighting.ts'
 
 /**
@@ -65,6 +71,24 @@ const tracesTriangles = (rt: WebgpuPagesRuntime, device: GPUDevice, frame: Surfa
       occlusionTraced(rt) ||
       !!bounceCode(rt)?.translucentBounceTraced(rt, device, frame.cam)))
 
+/** What the lighting reads of this image (`LightingInputs.image`): its noise, its eye and view, the
+ *  view beside it, its exposures, the world field's first clipmap (`field`) and the probes' reach. */
+const imageOf = (
+  rt: WebgpuPagesRuntime,
+  frame: SurfaceLightingFrame,
+  field: ReturnType<typeof fieldSettingsOf>,
+): LightingInputs['image'] => ({
+  noiseFrame: noiseFrame(rt),
+  eye: frame.cam.eye,
+  viewProjection: frame.viewProjection,
+  other: keptStreamingView(),
+  preExposure: storedLightExposureOf(rt),
+  exposure: preExposureOf(rt).exposure,
+  viewPreExposure: frame.viewPreExposure,
+  firstClipmapExtent: clipmapExtent(field, 0),
+  maxTraceDistance: viewProbeSettingsOf(rt).values.viewProbeMaxTraceDistance,
+})
+
 /** Lights the surface atlas for this image on `encoder`. */
 export function lightSurfaceAtlas(
   rt: WebgpuPagesRuntime,
@@ -85,7 +109,6 @@ export function lightSurfaceAtlas(
     state.busy = true
     return
   }
-  const field = fieldSettingsOf(rt, state)
   const traces = tracesTriangles(rt, device, frame)
   const mirrorsAlone = !traces && reflectionsTraced(rt)
   const outcome = encodeLighting(
@@ -109,21 +132,11 @@ export function lightSurfaceAtlas(
       hit: surfaceHitOf(rt, device),
       feedback: state.feedback.buffer,
       direction: cameraForward<[number, number, number]>([0, 0, 0], frame.cam.world),
-      transportEpoch: lights.store.transportEpoch,
+      transportEpoch: lightTransportEpoch(lights),
       meshReach: imprintsKeptTo(rt, state),
       probes: traces || mirrorsAlone,
       mirrorsAlone,
-      image: {
-        noiseFrame: noiseFrame(rt),
-        eye: frame.cam.eye,
-        viewProjection: frame.viewProjection,
-        other: keptStreamingView(),
-        preExposure: storedLightExposureOf(rt),
-        exposure: preExposureOf(rt).exposure,
-        viewPreExposure: frame.viewPreExposure,
-        firstClipmapExtent: clipmapExtent(field, 0),
-        maxTraceDistance: viewProbeSettingsOf(rt).values.viewProbeMaxTraceDistance,
-      },
+      image: imageOf(rt, frame, fieldSettingsOf(rt, state)),
     },
   )
   // The frame is not held while the light is still reaching the pages, nor while the lighting waits for its programs.

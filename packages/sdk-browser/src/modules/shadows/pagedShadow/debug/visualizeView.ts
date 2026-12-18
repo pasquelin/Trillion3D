@@ -1,3 +1,4 @@
+import { pipelineGroup } from '../../../../gpu/core/computeBindings.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import { PAGED_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/diagnostic/views.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
@@ -6,7 +7,6 @@ import { debugColor } from '../../../../diagnostic/see/debugLines.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import {
   drawScreenPass,
-  screenPassGroup,
   screenPassPipeline,
   screenPassReady,
 } from '../../../../diagnostic/see/screenPass.ts'
@@ -20,6 +20,7 @@ import {
   type ViewState,
 } from '../../../../lighting/shadows/pagedShadow/debug/visualizeHeld.ts'
 import { PAGED_SHADOW_VIEW_PROGRAM } from './visualizeViewWgsl.ts'
+import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 
 /** The pass that lays a view over the image. */
 const PASS = 'Trillion3D shadow map view'
@@ -138,11 +139,7 @@ function viewStateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
       rt,
       (state = {
         pipeline: screenPassPipeline(device, PASS, PAGED_SHADOW_VIEW_PROGRAM, 'fsPagedShadowView'),
-        params: device.createBuffer({
-          label: PASS,
-          size: 32,
-          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-        }),
+        params: uniformBuffer(device, PASS, 32),
         overlay: createTextOverlay(device, rt.run.gate),
       }),
     )
@@ -177,7 +174,7 @@ function viewGroup(
   const { bound } = state
   if (bound?.pipeline === pipeline && bound.copy === copy && bound.shown === shown)
     return bound.group
-  const group = screenPassGroup(device, pipeline, [{ buffer: state.params }, copy, shown])
+  const group = pipelineGroup(device, pipeline, [{ buffer: state.params }, copy, shown])
   state.bound = { pipeline, copy, shown, group }
   return group
 }

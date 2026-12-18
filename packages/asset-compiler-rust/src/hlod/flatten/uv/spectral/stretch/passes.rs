@@ -79,8 +79,7 @@ impl<'a> Chart<'a> {
                 continue;
             }
             plan.weights[v as usize] = plan.vert_stretch[v as usize];
-            for i in 0..self.verts[v as usize].verts.len() {
-                let n = self.verts[v as usize].verts[i];
+            for &n in &self.verts[v as usize].verts {
                 plan.weights[n as usize] = plan.vert_stretch[n as usize];
                 if plan.heap.contains(n) {
                     plan.heap.update(n, plan.vert_stretch[n as usize]);

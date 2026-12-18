@@ -19,6 +19,8 @@
  * - The build's page list, its two dispatches' arguments and their cleared copy, its parameters
  *   (`occlusionPass.ts`).
  */
+import { storageTexture } from '../../../../gpu/core/storageTexture.ts'
+import type { BornMark } from '../../../../geometry/dag/bornMarks.ts'
 import {
   PAGED_SHADOW_KEPT_RECTS_WIDTH,
   PAGED_SHADOW_LEVEL0_PAGES,
@@ -51,19 +53,14 @@ export interface PagedShadowOcclusionResources {
   prevKept: boolean
   /** Whether this frame copied its tables (`encodeKeptTables`). */
   copied: boolean
+  /** The first rank of the placements made since the kept pyramid was drawn (`BornMark`, reset as a
+   *  frame that copied its tables is submitted: `keepDescentBorn`), which the shadow views' descent
+   *  sees untested (#1618 I5): its own, whatever frames the camera's views drew between. */
+  born: BornMark
 }
 
 /** The cleared arguments of the build: no page in either dispatch. */
 const PYRAMID_ARGS_INIT = new Uint32Array([16, 0, 1, 0, 0, 1, 1, 0])
-
-/** The pyramid's texture. */
-const pyramidDescriptor = (layout: PagedShadowLayout): GPUTextureDescriptor => ({
-  label: 'pagedShadow.occlusionPyramid',
-  size: [layout.pyramidSize[0], layout.pyramidSize[1], layout.hzbLayers],
-  format: 'r32float',
-  mipLevelCount: PAGED_SHADOW_PYRAMID_MIPS,
-  usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-})
 
 /** The kept tables' textures of frame set `k`. */
 const keptDescriptors = (layout: PagedShadowLayout, k: number) => {
@@ -106,7 +103,13 @@ export function createOcclusion(
 ): PagedShadowOcclusionResources {
   const sizes = occlusionBufferSizes(layout)
   const copy = GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST
-  const pyramid = device.createTexture(pyramidDescriptor(layout))
+  const pyramid = storageTexture(
+    device,
+    'pagedShadow.occlusionPyramid',
+    [layout.pyramidSize[0], layout.pyramidSize[1], layout.hzbLayers],
+    'r32float',
+    { mips: PAGED_SHADOW_PYRAMID_MIPS },
+  )
   textures.push(pyramid)
   const argsInit = buffer('pyramidArgsInit', sizes.pyramidArgsInit, copy)
   device.queue.writeBuffer(argsInit, 0, PYRAMID_ARGS_INIT)
@@ -122,6 +125,7 @@ export function createOcclusion(
     params: buffer('pyramidParams', sizes.pyramidParams, GPUBufferUsage.UNIFORM | copy),
     prevKept: false,
     copied: false,
+    born: { bornFirst: 0 },
   }
 }
 

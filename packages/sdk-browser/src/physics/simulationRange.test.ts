@@ -5,6 +5,7 @@ import { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 import { fakePhysicsWorld } from './worker.fixture.ts'
 import { worldPhysicsAlone } from './worldPhysics.fixture.ts'
+import type { WorldPhysicsOptions } from './worldPhysicsOptions.ts'
 
 /** The range the frame's VIEW command sends, the flush's last command in an empty scene; `null`
  *  when the frame sent none (the view did not change). */
@@ -37,27 +38,22 @@ test("bodies are simulated within the camera's draw distance until a range is se
   }
 })
 
+/** A world's physics made with `options`, switched off at once: options turn the physics on, and
+ *  no session is wanted here. */
+function make(options: WorldPhysicsOptions) {
+  const runtime = { invalidate() {}, explorer: null }
+  const world = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'), options)
+  world.handle.enabled = false
+  return world
+}
+
 test('createWorld takes the simulation range, and refuses one that is no distance', () => {
-  // Switched off at once: options turn the physics on, and no session is wanted here.
-  const make = (simulationRange: number | null) => {
-    const runtime = { invalidate() {}, explorer: null }
-    const world = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'), {
-      simulationRange,
-    })
-    world.handle.enabled = false
-    return world
-  }
-  assert.equal(make(40).handle.simulationRange, 40)
-  assert.equal(make(null).handle.simulationRange, null)
-  assert.throws(() => make(0), RangeError)
+  assert.equal(make({ simulationRange: 40 }).handle.simulationRange, 40)
+  assert.equal(make({ simulationRange: null }).handle.simulationRange, null)
+  assert.throws(() => make({ simulationRange: 0 }), RangeError)
 })
 
 test('createWorld takes the fixed step and the restitution threshold, and refuses the wrong ones', () => {
-  const make = (options: { step?: number; restitutionThreshold?: number }) => {
-    const runtime = { invalidate() {}, explorer: null }
-    const world = worldPhysicsAlone(runtime, new Group(), () => new Camera('perspective'), options)
-    world.handle.enabled = false
-  }
   make({ step: 1 / 120, restitutionThreshold: 0 })
   for (const wrong of [0, -1 / 60, NaN, Infinity])
     assert.throws(() => make({ step: wrong }), RangeError)

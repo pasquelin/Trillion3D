@@ -2,7 +2,7 @@
 // the cut's tables and the roots in the cut's order), the oracle's triangles placed, and the casting of a batch of rays
 // on the GPU. `measure` runs the batches of a proof on it (`scene-trace.gpu.ts`).
 import assert from 'node:assert/strict'
-import { bufferHolding } from '../../kit/device/computeReadback.ts'
+import { bufferHolding, readWords } from '../../kit/device/computeReadback.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { settle } from '../world/proofWorld.ts'
 import {
@@ -18,7 +18,6 @@ import {
   dagReadLayoutEntries,
 } from '../../../packages/sdk-browser/src/geometry/dag/shader/bindings.ts'
 import { computeBufferEntry } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { cacheRootsOf } from '../../../packages/sdk-browser/src/lighting/surfaceAtlas/placements.ts'
 import { SURFACE_ATLAS_RULES } from '../../../packages/sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import type { GpuSelection } from '../../../packages/sdk-browser/src/gpu/core/selection.ts'
@@ -180,7 +179,7 @@ export async function measure<T>(scene: 'plain' | 'hlod', batches: (held: Held) 
       pass.dispatchWorkgroups(RAYS / 64)
       pass.end()
       device.queue.submit([encoder.finish()])
-      return decode((await readGpuBuffer(device, answers, answersBytes))!)
+      return decode(await readWords(device, answers, answersBytes))
     }
 
     // Where the cut packs a world DAG, the actors of the cells it draws are the oracle's too, taken from their own records,

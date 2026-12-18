@@ -14,6 +14,7 @@ import { waterGroupLayout } from './waterPipelines.ts'
 import { WATER_EXCLUSION_BINDING, type WaterSessionTable } from './waterExclusionTable.ts'
 import { waterTextures, waterTileBuffers, waterViews } from './waterTargetResources.ts'
 import { waterRuns } from './waterRuns.ts'
+import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The settings the water reads each image, as a snapshot: read into one object, which says whether any moved. */
 export type WaterSettings = ThinWaterValues
@@ -104,11 +105,7 @@ function createTargets(
     tilesAcross,
     tilesDown,
   )
-  const params = device.createBuffer({
-    label: 'Trillion3D water view',
-    size: WATER_PARAMS_WORDS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
+  const params = uniformBuffer(device, 'Trillion3D water view', WATER_PARAMS_WORDS * 4)
   const paramWords = new Float32Array(WATER_PARAMS_WORDS)
   const views = waterViews(textures)
   const targets = {

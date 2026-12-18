@@ -10,6 +10,7 @@ import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { PAGE_INFO } from '../../visibility/pageInfo.ts'
 import { VISIBLE_RECORD_WORDS } from '../../geometry/dag/visible/layout.ts'
 import { VIS_HW, VIS_SW, VISIBLE_HEADER_WORDS } from '../../geometry/dag/visible/layout.fixture.ts'
+import { aimed } from '../../scene/host/graph/graph.fixture.ts'
 
 /**
  * Frames a use protects its slot for: the frame that used it and the one after, so a slot any view
@@ -75,12 +76,7 @@ test('a recycled pool slot is described by its new cluster in the decoded record
     maxResidentPages: 3,
   })
   const view = camera()
-  const look = (x: number) => {
-    view.position.set(x, 0, 5)
-    view.lookAt(x, 0, 0)
-    view.updateMatrixWorld()
-    backend.render(view)
-  }
+  const look = (x: number) => backend.render(aimed(view, [x, 0, 5], [x, 0, 0]))
   try {
     await backend.prepare()
     // Each view held until the other's pages are out of use and their order read back.

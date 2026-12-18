@@ -1,6 +1,5 @@
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { grantPending } from '../../gpu/core/errorScope.ts'
-import { refusalNow } from '../../gpu/core/refusal.ts'
 import { pipelinesCompiling, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { litProgramPending } from '../prepare/contractLight.ts'
 import { askFramePipelines, askFramePipelinesMoved } from './framePipelines.ts'
@@ -85,11 +84,3 @@ export const targetsAwaitedOn = (rt: WebgpuPagesRuntime) =>
   heldTargetGrant(rt.gpu)?.settled
     ? DEVICE_ANSWER['targets refused']
     : DEVICE_ANSWER['targets in flight']
-
-/** The whole milliseconds left before the targets' size the device refused is asked again
- *  (`retryAt` on `refusalNow`, rounded up: 0 once due), -1 with no refusal waiting: what a frame
- *  held on `targets refused` waits for. */
-export function targetsRetryInMs(rt: WebgpuPagesRuntime) {
-  const retryAt = heldTargetGrant(rt.gpu)?.retryAt
-  return retryAt === undefined ? -1 : Math.ceil(Math.max(0, retryAt - refusalNow()))
-}

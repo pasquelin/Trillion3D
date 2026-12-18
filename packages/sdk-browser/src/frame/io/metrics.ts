@@ -23,6 +23,7 @@ import { releaseTargets } from '../prepare/targets.ts'
 import { disposeBlendResources } from '../../blend/resources.ts'
 import { releaseObjectShadowDraw } from '../../blend/objectShadow/objectShadowDraw.ts'
 import { releaseRadianceMark } from '../../blend/radianceMark.ts'
+import { releaseTranslucencyPasses } from '../../blend/translucencyRelease.ts'
 import { directLightTimings, passOwnMs } from '../../diagnostic/time/stage/mapping.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { lastProgramAsked, programsAsked } from '../../lighting/deferred/compileLedger.ts'
@@ -64,6 +65,8 @@ import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.
 import { restFrameRecords } from '../frameRecord.ts'
 import { dropCaptureRing } from '../../gpu/core/heldReadback.ts'
 import type { ImageDelay } from '../loop/imageDelay.ts'
+import { owedShownOf } from '../loop/slotShown.ts'
+import { FRAME_VERDICTS } from '../../diagnostic/why/names.ts'
 import type { ScaleControl } from '../scale/scaleControl.ts'
 import { marksHeldIn } from '../../../../sdk-core/src/modules/marks/ring/engine.ts'
 
@@ -155,11 +158,22 @@ function writeImageMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   out.image = timing.mainImage
   out.imageAtMs = timing.mainAtMs
   writeDelayMetrics(run.delay, out)
+  writeOwedShown(run, out)
   out.drawnBecause = run.drawnBecause
   writeCadenceMetrics(rt.views.main.scale, out)
   out.renderWidth = gpu.targetSize[0]
   out.renderHeight = gpu.targetSize[1]
   writeHeldMetrics(rt, out)
+}
+
+/** The images drawn for their slot put on the canvas since the frame before told them, as this
+ *  frame tells them (`owedShownOf`): the newest, the verdict they tell, how many. Read only: every
+ *  reader of the frame's metrics reads the same. */
+function writeOwedShown(run: WebgpuPagesRuntime['run'], out: PublishedMetrics) {
+  const shown = owedShownOf(run)
+  out.owedShown = shown?.image ?? null
+  out.owedShownVerdict = shown ? FRAME_VERDICTS[shown.verdict] : null
+  out.owedShownCount = shown?.count ?? null
 }
 
 /** The display's cadence from the clock the render-scale budget reads, and the frame pace's: the
@@ -340,25 +354,28 @@ function disposeCut(rt: WebgpuPagesRuntime) {
   ])
 }
 
-/** The blend state's tables, rows and resources. */
+/** The blend state's tables, rows and resources, each step whatever another threw (`runAllOn`). */
 function disposeBlend(rt: WebgpuPagesRuntime) {
-  const { blendState } = rt,
-    { pagedBlendCopies } = rt.setup
-  blendState.compaction?.dispose()
-  blendState.compaction = undefined
+  const { blendState } = rt
   blendState.table = undefined
-  // Its rows no longer read by a blend item (`PlacementRows.blended`).
-  for (const { placement } of blendState.blendGpu) if (placement) delete placement.rows.blended
-  blendState.blendGpu.length = 0
+  blendState.kernels = undefined
   // None retired among none: the counts read zero drawn (`drawnBlendItems`).
   blendState.retiredItems = 0
-  blendState.dirtySpans.clear()
-  pagedBlendCopies.clear()
-  blendState.visibleBlend.length = 0
-  disposeBlendResources(blendState)
-  releaseObjectShadowDraw(rt)
-  releaseRadianceMark(rt)
-  blendState.kernels = undefined
+  runAllOn(rt, [
+    () => (blendState.compaction?.dispose(), (blendState.compaction = undefined)),
+    () => {
+      // Its rows no longer read by a blend item (`PlacementRows.blended`).
+      for (const { placement } of blendState.blendGpu) if (placement) delete placement.rows.blended
+      blendState.blendGpu.length = 0
+      blendState.dirtySpans.clear()
+      blendState.visibleBlend.length = 0
+    },
+    ({ setup }) => setup.pagedBlendCopies.clear(),
+    () => disposeBlendResources(blendState),
+    releaseObjectShadowDraw,
+    releaseRadianceMark,
+    ({ gpu }) => gpu.device && releaseTranslucencyPasses(gpu.device),
+  ])
 }
 
 /** The image passes, the light tiles and shadows, the bounce, the roots and the light buffers. The

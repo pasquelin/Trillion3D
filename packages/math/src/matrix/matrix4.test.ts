@@ -3,14 +3,18 @@ import assert from 'node:assert/strict'
 import {
   copyMatrix4,
   determinantMatrix4,
+  IDENTITY_MATRIX4,
   linearPartDeterminant,
   multiplyMatrix4,
   transposeMatrix4,
 } from './matrix4.ts'
+import { translation } from './matrix4.fixture.ts'
 
-const IDENTITY = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-const translation = (x: number, y: number, z: number) =>
-  Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1])
+const IDENTITY = translation()
+
+test('IDENTITY_MATRIX4: the sixteen numbers of the identity, column-major, the ones every copy reads', () => {
+  assert.deepEqual([...IDENTITY_MATRIX4], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+})
 
 test('multiplyMatrix4: identity is neutral on the left and on the right', () => {
   const m = Float64Array.from([2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53])

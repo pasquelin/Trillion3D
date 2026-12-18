@@ -13,40 +13,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import {
-  assertSoundProof,
-  runPageProof,
-  type PageProofResult,
-} from '../../kit/device/enginePageProof.ts'
+import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
 import type { DescentPagesProof } from './descentPagesPage.ts'
+import { assertSameSteps } from './descentSteps.fixture.ts'
 
 test('the shadow pages hold the same depths whether a view visits every cell or those its pages need', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'descentPagesPage.ts'),
     'pagedShadowDescentPages',
   )) as PageProofResult & DescentPagesProof
-  assertSoundProof(result)
   console.log(JSON.stringify(result))
   const { cells: shipped, untested: other } = result
   assert.ok(shipped && other, 'both plays ran')
   assert.ok(shipped.patched > 0 && other.patched > 0, 'both descents count their cells')
   assert.equal(shipped.variant, undefined, 'the engine as it ships')
   assert.equal(other.variant, 'descent-cells-untested', 'the other one dispatches no class kernel')
-  assert.deepEqual(Object.keys(shipped.steps), Object.keys(other.steps))
-  let rejected = 0,
-    before = 0
-  for (const [step, { pages, image, cells }] of Object.entries(shipped.steps)) {
-    assert.ok(!pages.startsWith('0:') && pages !== 'none', `${step}: pages are mapped`)
-    assert.equal(pages, other.steps[step]!.pages, `${step}: the pages`)
-    assert.equal(image, other.steps[step]!.image, `${step}: the image`)
-    assert.ok(cells >= 0 && other.steps[step]!.cells >= 0, `${step}: the cells are counted`)
-    rejected += cells
-    before += other.steps[step]!.cells
-  }
+  const { shipped: rejected, other: before } = assertSameSteps(shipped, other)
   // The test is not idle: the engine as it ships rejects cells the other opens.
   assert.ok(rejected > before, `${rejected} cells rejected, ${before} without the classes`)
-  // The mover's shadow moves: its frames draw other pages and other images.
-  const moved = Object.entries(shipped.steps).filter(([step]) => step.startsWith('moved'))
-  assert.ok(new Set(moved.map(([, { pages }]) => pages)).size > 1, 'the moving pages change')
-  assert.ok(new Set(moved.map(([, { image }]) => image)).size > 1, 'the moving images change')
 })
