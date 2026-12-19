@@ -68,7 +68,7 @@ export function viewStep(
     eye[2] <= bounds[at + 5]
   // The ground under the eye stands ahead and near however high the eye flies.
   if (footprint || near === 0) return 0
-  const far = near >= reach * reach ? 3 : 0
+  const far = near >= reach * reach ? FAR_AHEAD : 0
   if (axisLength < NEARLY_NO_AXIS) return far
   const distance = Math.sqrt(centre),
     radius = Math.sqrt(diagonal) / 2
@@ -77,6 +77,34 @@ export function viewStep(
   const angle = off - Math.asin(radius / distance)
   return far + (angle <= cone ? 0 : angle <= SIDE_ANGLE ? 1 : 2)
 }
+
+/** The step of what stands ahead past the reach (`viewStep`). */
+export const FAR_AHEAD = 3
+
+/**
+ * The share of a loading reach within which what stands ahead holds the session's first image in
+ * its own detail (`veilReach`, `veilHolds`); past it, ahead, a stand-in shown is enough — an HLOD
+ * actor, or a coarse version of a mesh cut at run time —, refined once its detail lands (decision
+ * 7). A stand-in's error on screen falls as its distance grows: an HLOD actor, drawn for good past
+ * the reach, errs at half of it twice what it errs there — a pixel more where its build errs a pixel
+ * at the reach —, and only while the detail is on its way.
+ */
+export const VEIL_REACH_SHARE = 1 / 2
+
+/** The veil's reach, metres, for what loads within `reach` (`VEIL_REACH_SHARE`). */
+export const veilReach = (reach: number) => reach * VEIL_REACH_SHARE
+
+/** The distance, metres, past which a stand-in whose geometric error is `error` metres strays from
+ *  its detail by less than a pixel, `pixelsPerRadian` the view's pixels per radian: the veil's
+ *  reach of a mesh whose stand-in says its error. */
+export const standInReach = (error: number, pixelsPerRadian: number) => error * pixelsPerRadian
+
+/** Whether what stands at `step` — taken with the veil's reach — holds the session's first image,
+ *  `standIn` whether a simplified version of it is shown: ahead within the veil's reach always;
+ *  ahead past it only with no stand-in shown, never a hole where the view looks; beside and behind
+ *  never — the veil falls once band 1 is ready (decision 3). */
+export const veilHolds = (step: number, standIn: boolean) =>
+  step === 0 || (step === FAR_AHEAD && !standIn)
 
 /** The band (1..4) of a step (`viewStep`). */
 export const bandOf = (step: number) => Math.min(step, 3) + 1

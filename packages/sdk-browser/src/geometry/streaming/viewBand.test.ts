@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bandOf, holdsFirstImage, loadRank, priorityValue, viewStep } from './viewBand.ts'
+import {
+  bandOf,
+  holdsFirstImage,
+  loadRank,
+  priorityValue,
+  standInReach,
+  veilHolds,
+  veilReach,
+  viewStep,
+} from './viewBand.ts'
 
 const eye = [0, 2, 0],
   ahead = [0, 0, -1]
@@ -56,4 +65,18 @@ test('the load rank: critical first, deferred last, the step before the priority
   assert.ok(holdsFirstImage(critical) && holdsFirstImage(loadRank(0, 200)))
   assert.ok(!holdsFirstImage(deferred) && !holdsFirstImage(loadRank(1, 0 + 1)))
   assert.equal(priorityValue(300), 255)
+})
+
+test('the veil: ahead within its reach always, ahead past it only bare, beside and behind never', () => {
+  const reach = veilReach(400)
+  assert.equal(reach, 200)
+  const near = viewStep(eye, ahead, box(0, 2, -100), 0, reach),
+    far = viewStep(eye, ahead, box(0, 2, -300), 0, reach),
+    side = viewStep(eye, ahead, box(100, 2, 0), 0, reach),
+    back = viewStep(eye, ahead, box(0, 2, 300), 0, reach)
+  assert.ok(veilHolds(near, true) && veilHolds(near, false))
+  assert.ok(veilHolds(far, false) && !veilHolds(far, true))
+  for (const step of [side, back]) assert.ok(!veilHolds(step, false))
+  // A stand-in 1 cm off, seen at 1000 pixels per radian, strays under a pixel past 10 m.
+  assert.equal(standInReach(0.01, 1000), 10)
 })
