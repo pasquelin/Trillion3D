@@ -81,6 +81,11 @@ export function createWorldContents(
     get staleCount() {
       return stale.size
     },
+    /** The meshes the resolution under way reads and has not landed yet: what a session's first
+     *  image may wait for, mesh by mesh (`contentsArriving`); none listed outside a pass's read. */
+    get reading(): ReadonlySet<Mesh> | undefined {
+      return state.reading
+    },
     dispose: () => dispose(state),
     /** `parent`'s children changed: read at the next resolve. */
     changed: members.changed,
@@ -183,6 +188,9 @@ type ContentsState = {
   resolved: Map<Mesh, Resolved>
   stale: Set<Mesh>
   unseated: Set<Mesh>
+  /** The meshes the pass of the resolution under way reads and has not landed yet (`resolve`):
+   *  none outside its read, which names nothing. */
+  reading: Set<Mesh> | undefined
   /** The resources the open session reads: their pages stay served. */
   held: Set<Cut>
   /** Moves whenever a seat may have changed (`SceneLink.seatEpoch`). */
@@ -338,6 +346,7 @@ function newContentsState(
     resolved: new Map(),
     stale: new Set(),
     unseated: new Set(),
+    reading: undefined,
     held: new Set(),
     seatEpoch: 0,
     clock,
@@ -423,7 +432,7 @@ async function resolve(state: ContentsState, landed?: () => void, counted?: Coun
   // A mesh read again is seated by this read alone: the resource its last read found, not seated
   // yet, may be released by this one (`createWorldCuts.of`) while a frame seats the others.
   reading.forEach((mesh) => state.unseated.delete(mesh))
-  const waiting = new Set(reading)
+  const waiting = (state.reading = new Set(reading))
   read.total += reading.length
   if (reading.length) counted?.(read.completed, read.total)
   const land = (mesh: Mesh, cut: Cut | null) => {
@@ -445,12 +454,14 @@ async function resolve(state: ContentsState, landed?: () => void, counted?: Coun
   // (`cutContent.ts`, `createReadTurns`), each mesh landing as its own resource does: one whose read
   // fails lands refused (`createWorldCuts.of`), nothing to draw, what waits on it waiting no more.
   // Anything else that throws leaves the meshes not landed yet to the next resolution.
-  await Promise.all(reading.map(async (mesh) => land(mesh, await cuts.of(mesh)))).catch((error) => {
-    waiting.forEach((mesh) => stale.add(mesh))
-    read.total -= waiting.size
-    waiting.clear()
-    throw error
-  })
+  await Promise.all(reading.map(async (mesh) => land(mesh, await cuts.of(mesh))))
+    .catch((error) => {
+      waiting.forEach((mesh) => stale.add(mesh))
+      read.total -= waiting.size
+      waiting.clear()
+      throw error
+    })
+    .finally(() => (state.reading = undefined))
   // What the tables folded is said once, with the count of the burst that folded it.
   const folded = { geometries: cuts.counts.duplicates, materials: materials.counts.duplicates }
   noticeFolds(state.notices, folded)

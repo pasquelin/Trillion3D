@@ -14,6 +14,7 @@ import type { followPageCamera } from './camera.ts'
 import type { namedMove } from './sceneMethods.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
+import { readingHolds, type BoxHolds } from './readingHolds.ts'
 import { DYNAMIC_UPLOAD_BUDGET_BYTES } from './dynamic/dynamic.ts'
 import { vertexUploads } from './dynamic/dynamicRanges.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
@@ -144,16 +145,21 @@ function declareLights({ inputs, lights }: WorldRuntimeParts, store: SceneLightS
  * mesh's geometry each frame, a resolution that never runs dry, joins that follow one another —
  * holds the first image one round, one seat and the joins then in flight, never forever. Never a
  * model still loading over the network: the indicator says that one, and the image the scene holds
- * is shown meanwhile. One answer per session: each opening asks its own.
+ * is shown meanwhile. Given the view's test `holds` (`BoxHolds`), the round waits only for the
+ * meshes it still reads in the view's band 1, or whose box is not known: those beside, behind or
+ * out of the view land after the first image, which never held them. One answer per session:
+ * each opening asks its own.
  *  @internal */
 export function contentsArriving({ state, resolves, contents }: WorldRuntimeParts) {
   let round = -1,
     seat = -1,
     joined: boolean | undefined
-  return () => {
+  return (holds?: BoxHolds) => {
     if (round < 0) round = state.rounds + (resolves.running ? 1 : 0)
-    // The round under way ended, or its pass did, by a throw too.
-    if (state.rounds < round && resolves.running) return true
+    // The round under way ended, or its pass did, by a throw too; till then, only the meshes it
+    // still reads that the view's band 1 holds, or whose box is not known (`readingHolds`).
+    if (state.rounds < round && resolves.running && readingHolds(contents.reading, holds))
+      return true
     if (seat < 0) seat = state.seats + (state.seatWanted ? 1 : 0)
     if (state.seats < seat) return true
     if (joined === undefined) {

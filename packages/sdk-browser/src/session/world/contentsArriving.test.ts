@@ -24,6 +24,7 @@ function worldOf() {
     state: { seatWanted: false, rounds: 0, seats: 0 },
     resolves: { running: null as Promise<void> | null },
     flights: new Set<Promise<void>>(),
+    reading: false,
     contents: {
       get joining() {
         return world.flights.size ? Promise.all(world.flights) : undefined
@@ -104,4 +105,35 @@ test('a resolution pass that ends by a throw, its round uncounted, holds the fir
   assert.equal(arriving(), true)
   world.resolves.running = null
   assert.equal(arriving(), false)
+})
+
+/** A mesh as `meshWorldBox` reads it: a 2 m box at `(x, 0, z)`, its world matrix a translation. */
+function meshAt(x: number, z: number) {
+  const box = { min: { x: -1, y: -1, z: -1 }, max: { x: 1, y: 1, z: 1 } }
+  const elements = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, z, 1]
+  return { geometry: { boundingBox: box }, matrixWorld: { elements }, updateWorldMatrix() {} }
+}
+
+test('the round holds the first image only for the meshes it still reads in the view band 1, or of no box known', () => {
+  const { world, parts } = worldOf()
+  const reading = new Set<object>()
+  Object.defineProperty(world.contents, 'reading', {
+    get: () => (world.reading ? reading : undefined),
+  })
+  world.resolves.running = Promise.resolve()
+  const arriving = contentsArriving(parts)
+  // Band 1: a box ahead along −Z.
+  const ahead = (box: ArrayLike<number>) => box[2] < 0
+  assert.equal(arriving(ahead), true, 'its read not begun: nothing listed, everything holds')
+  world.reading = true
+  reading.add(meshAt(0, 20))
+  assert.equal(arriving(ahead), false, 'a mesh behind lands after the first image')
+  assert.equal(arriving(), true, 'with no view test, every mesh read holds')
+  reading.add(meshAt(0, -20))
+  assert.equal(arriving(ahead), true, 'a mesh ahead holds it')
+  reading.clear()
+  reading.add({
+    geometry: { boundingBox: { min: { x: 1, y: 1, z: 1 }, max: { x: 0, y: 0, z: 0 } } },
+  })
+  assert.equal(arriving(ahead), true, 'a mesh of no box known holds it')
 })
