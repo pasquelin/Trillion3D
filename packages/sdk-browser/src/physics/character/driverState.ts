@@ -8,7 +8,7 @@ import {
 import {
   CHARACTER_MOVE_WORDS,
   BUILT_IN_FILTER,
-  CHARACTER_STATE_AT,
+  CHARACTER_STATE_AT as STATE_AT,
   CHARACTER_WORDS,
   GROUND,
   OP,
@@ -235,9 +235,6 @@ export function pressKeys(state: DriverState, next: CharacterInput, pressed: num
   else if (held && !input.jump) resetJump(drive)
   state.presses = pressed
 }
-
-/** The word each part of the module's character state starts at. */
-const STATE_AT = CHARACTER_STATE_AT
 
 /** Settles the body's contact with its floor after a step, from the module's state. */
 function settleContact(state: DriverState, floor: boolean, h: number, body: Float32Array) {
