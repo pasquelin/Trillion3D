@@ -11,6 +11,8 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { geometryBox } from './meshRecords.ts'
 import { instanceWorld } from './poses/poseSeat.ts'
+import { loadPriorityOf } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import { LOAD_PRIORITY } from '../../../../sdk-core/src/contracts/loadPriority.ts'
 
 /** What a view keeps of a box (min x, y, z, max x, y, z): whether it holds the first image,
  *  `standIn` the geometric error, metres, of the simplified version of what it bounds shown — none,
@@ -61,15 +63,21 @@ export function meshWorldBox(mesh: Mesh, out: Float64Array) {
   return out[0] <= out[3]
 }
 
-/** Whether a mesh of `reading` holds the first image: its box kept by `holds` with its stand-in
- *  (`standIn`), or not known; every one when no view test is given, and so does a read that lists
- *  none yet (`reading` absent: a round whose read has not begun). */
+/** Whether a mesh of `reading` holds the first image: one of a `critical` load priority wherever it
+ *  stands, none of a `deferred` one (`loadPriorityOf`), any other by its box kept by `holds` with
+ *  its stand-in (`standIn`), or not known; every one when no view test is given, and so does a read
+ *  that lists none yet (`reading` absent: a round whose read has not begun). */
 export function readingHolds(
   reading: ReadonlySet<Mesh> | undefined,
   holds?: BoxHolds,
   standIn: MeshStandIn = NO_STAND_IN,
 ) {
   if (!holds || !reading) return true
-  for (const mesh of reading) if (!meshWorldBox(mesh, box) || holds(box, standIn(mesh))) return true
+  for (const mesh of reading) {
+    const priority = loadPriorityOf(mesh)
+    if (priority <= LOAD_PRIORITY.critical) return true
+    if (priority >= LOAD_PRIORITY.deferred) continue
+    if (!meshWorldBox(mesh, box) || holds(box, standIn(mesh))) return true
+  }
   return false
 }
