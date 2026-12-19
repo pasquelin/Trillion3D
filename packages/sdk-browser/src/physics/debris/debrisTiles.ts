@@ -28,7 +28,7 @@ type Resident = { readonly p: Placed; readonly handle: number; given: number }
 
 /** Triangle soup `corners` at `scale`, as a mesh of the physics library: a mirrored one wound the other
  *  way round, for its faces to look out as they did. */
-export function soupAt(corners: Float32Array, { x, y, z }: XYZLike) {
+function soupAt(corners: Float32Array, { x, y, z }: XYZLike) {
   const scale = [x, y, z],
     mirrored = x * y * z < 0
   return {

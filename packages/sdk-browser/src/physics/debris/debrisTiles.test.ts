@@ -2,9 +2,12 @@
 // and how much, then a world whose ball never falls through a tile whose triangles are on their way.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { Body } from '../../../../physics-jolt-wasm/web/src/body.ts'
 import type { DebrisDriver } from '../../../../physics-jolt-wasm/drivers/debris-gpu/index.ts'
-import { createDebrisTiles, soupAt } from './debrisTiles.ts'
+import { createDebrisTiles } from './debrisTiles.ts'
 import { createDebrisReach } from './debrisReach.ts'
+import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { debrisWorld, pebble } from './debrisWorld.fixture.ts'
 import { compiledModel, cooked, landed, place, stubFetch, tile } from '../tiles/tiles.fixture.ts'
 import { locate, type Placed } from '../tiles/tilePlace.ts'
@@ -18,10 +21,10 @@ const square = (half: number) =>
 
 /** Tiles beside a driver that lists what it is given and what leaves it, and what was asked. */
 function tiles(most?: number) {
-  const on = new Map<number, unknown>(),
+  const on = new Map<number, Body>(),
     asked: number[] = []
   const driver = {
-    addStatic: (index: number, body: unknown) => on.set(index, body),
+    addStatic: (index: number, body: Body) => on.set(index, body),
     removeStatic: (index: number) => on.delete(index),
   } as unknown as DebrisDriver
   const of = createDebrisTiles(
@@ -33,8 +36,8 @@ function tiles(most?: number) {
 }
 const model = compiledModel()
 /** A placement `x` metres along of the shape `handle`, that `holders` hold. */
-function placedAt(x: number, handle: number, holders: number) {
-  const instance = { ...place(0), position: [x, 0, 0] }
+function placedAt(x: number, handle: number, holders: number, scale = [1, 1, 1]) {
+  const instance = { ...place(0), position: [x, 0, 0], scale }
   const p = { model, instance, box: new Float64Array(6), shape: { handle, holders, tile: tile() } }
   locate(p as unknown as Placed)
   return p as unknown as Placed
@@ -82,12 +85,26 @@ test('a tile past the most the GPU holds refuses all debris, until another leave
 })
 
 test('a mirrored placement keeps its faces outward', () => {
-  const { positions, indices } = soupAt(square(1), { x: -2, y: 1, z: 1 })
+  const held = tiles()
+  held.joined(1, placedAt(0, 7, 1, [-2, 1, 1]))
+  held.settle()
+  held.answered(7, square(1))
+  held.settle()
+  const { shape, rotation } = held.on.get(1)!
+  assert.ok(shape.type === 'mesh')
+  const turn = new Quaternion().fromArray(Array.from(rotation))
+  const positions = Float64Array.from(shape.positions),
+    { indices } = shape
+  for (let k = 0; k < positions.length; k += 3)
+    positions.set(new Vector3().fromArray(positions, k).applyQuaternion(turn).elements, k)
   const at = (k: number) => [...positions.subarray(3 * indices[k], 3 * indices[k] + 3)]
   const [a, b, c] = [at(0), at(1), at(2)]
   const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])
   assert.ok(up > 0, 'up still')
-  assert.deepEqual([...positions.subarray(0, 3)], [2, 0, -1])
+  assert.deepEqual(
+    [...positions.subarray(0, 3)].map((v) => Math.round(v * 1e6) / 1e6 + 0),
+    [2, 0, -1],
+  )
 })
 
 test('no body thrown, spun and fallen goes past the reach it is given', () => {
