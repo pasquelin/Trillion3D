@@ -21,69 +21,76 @@ const SQUARES = 16,
 /**
  * Images until the model view holds (`counters.verifying` over a round of `phases` closed, nothing pending), at most `bound`; `hearing` says whether
  * an image hears every pixel. Each image, the pixels that speak — all of them on an image that hears every pixel, one in `FEEDBACK_EVERY` else, at
- * the image's phase — on its walking rows name their first missing pick; the next pass lands what the last image named, as the pump does a tile in
- * hand, and counts its quiet passes as the pump does.
+ * the image's phase — on its walking rows name their first missing pick; the pass `lag` images later lands it — the next one for a tile in hand,
+ * later for one whose bytes are read —, those named since on their way meanwhile (`pending`), and counts its quiet passes as the pump does.
  */
 function settle(
   hearing: (counters: ReturnType<typeof createTileCounters>) => boolean,
   phases: number,
   bound: number,
+  lag = 1,
 ) {
   const missing = new Uint8Array(PIXELS).fill(MISSING)
+  /** The image whose pass lands the pick a pixel named, `lag` images after it named it; -1 while it names none. */
+  const lands = new Int32Array(PIXELS).fill(-1)
   const counters = createTileCounters()
-  let named = 0,
-    dense = 0
+  let dense = 0
   for (let image = 0; image < bound; image++) {
-    // The pass of this image lands what the last image named.
-    const served = named
-    for (let p = 0; p < PIXELS; p++) if (missing[p]! & 0x80) missing[p] = (missing[p]! & 0x7f) - 1
+    // The pass of this image lands what was named `lag` images before; what is named since stays on its way (`pending`).
+    let served = 0,
+      pending = 0
+    for (let p = 0; p < PIXELS; p++) {
+      if (lands[p] === image) {
+        missing[p] = (missing[p]! & 0x7f) - 1
+        lands[p] = -1
+        served++
+      } else if (lands[p]! >= 0) pending++
+    }
+    counters.pending = pending
     counters.quiet = served || counters.pending ? 0 : counters.quiet + 1
     if (!counters.pending && !counters.verifying(verifyImages(phases)))
       return { images: image, dense }
     const every = hearing(counters)
     if (every) dense++
-    named = 0
     const round = Math.floor(image / FEEDBACK_EVERY)
     for (let p = 0; p < PIXELS; p++) {
       // A square's one speaking pixel at the image's phase, or all of them.
       if (!every && p % FEEDBACK_EVERY !== image % FEEDBACK_EVERY) continue
       // Every other row of squares walks; the rows swap each image that hears every pixel, once a round else (`feedbackSwap`).
       if ((Math.floor(p / FEEDBACK_EVERY / ROW) + (every ? image : round)) % 2 !== 0) continue
+      // A pick on its way is named again and read once: nothing more to do for it.
       if (missing[p]! === 0 || missing[p]! & 0x80) continue
       missing[p] = missing[p]! | 0x80
-      named++
+      lands[p] = image + lag
     }
   }
   return { images: bound, dense }
 }
 
-test('a still view hears every pixel on the images after a landing, with nothing left on its way; a view that moves, or tiles still coming, hear as before', () => {
+test('a still view hears every pixel on the images after a landing or while tiles are on their way; a view that moves hears as before', () => {
   assert.equal(
-    hearsEveryPixel(true, { pending: 0, quiet: 0 }),
+    hearsEveryPixel(true, { quiet: 0 }),
     true,
     'a pass landed tiles: this image hears every pixel',
   )
+  assert.equal(hearsEveryPixel(true, { quiet: 1 }), true, 'and the next, for the other rows')
   assert.equal(
-    hearsEveryPixel(true, { pending: 0, quiet: 1 }),
-    true,
-    'and the next, for the other rows',
-  )
-  assert.equal(
-    hearsEveryPixel(true, { pending: 0, quiet: 2 }),
+    hearsEveryPixel(true, { quiet: 2 }),
     false,
     'both rows heard: the verification goes on as ever',
   )
+  // Tiles on their way keep `quiet` at 0 (`closePass`): the pixels name what they miss next meanwhile, never waiting for the slowest (#1677).
   assert.equal(
-    hearsEveryPixel(true, { pending: 3, quiet: 0 }),
-    false,
-    'tiles on their way would only be named again',
+    hearsEveryPixel(true, { quiet: 0 }),
+    true,
+    'tiles on their way: every pixel names what it misses next',
   )
   assert.equal(
-    hearsEveryPixel(false, { pending: 0, quiet: 0 }),
+    hearsEveryPixel(false, { quiet: 0 }),
     false,
     'a view that moves hears its speaking pixels alone',
   )
-  const grown = (since: number) => hearsEveryPixel(true, { pending: 0, quiet: 9 }, since)
+  const grown = (since: number) => hearsEveryPixel(true, { quiet: 9 }, since)
   assert.equal(grown(0), true, 'the pool grew: what it refused is asked again')
   assert.equal(grown(1), true, 'and on the other rows')
   assert.equal(grown(2), false, 'then the view verifies as ever')
@@ -106,6 +113,19 @@ test('a still view whose pixels miss four picks each holds within a few images o
       `${phases} phases: the speaking pixels alone still find tiles a thousand images on`,
     )
   }
+})
+
+test('a still view whose tiles take images to read holds within a few images a pick, never waiting for the slowest of a round to hear the next (#1677)', () => {
+  for (const lag of [2, 4])
+    for (const phases of [1, 8, 32]) {
+      const heard = settle((counters) => hearsEveryPixel(true, counters), phases, 4096, lag)
+      // A pick a read, two images to hear both rows, then a quiet round.
+      const bound = (lag + 2) * (MISSING + 1) + verifyImages(phases) + 2
+      assert.ok(
+        heard.images <= bound,
+        `lag ${lag}, ${phases} phases: held after ${heard.images} images, bound ${bound}`,
+      )
+    }
 })
 
 test('an image of a still view that hears every pixel speaks so in every pass that asks its word, the reduction’s included, until the next image says otherwise', () => {
