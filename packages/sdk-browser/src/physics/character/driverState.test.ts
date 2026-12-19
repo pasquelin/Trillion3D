@@ -21,13 +21,13 @@ const LIFT = 1.5
 /** A body on its feet on a still floor at the origin, then a step of the module that moved it
  *  `x` m along x with a floor going `carried` m/s along x, the floor under it after the step
  *  going `after` m/s: its own velocity read. */
-function ownVelocity(x: number, carried: number, after = carried) {
+function ownVelocity(x: number, carried: number, after = carried, ground: number = GROUND.floor) {
   const state = createDriverState(() => null)
   state.settings = { ...HUMAN_BODY }
   state.drive.grounded = true
   state.mode = 'walking'
   const module = new Float32Array(CHARACTER_STATE_WORDS)
-  module.set([1, x, 0, 0, GROUND.floor, after, 0, 0, 0, -1])
+  module.set([1, x, 0, 0, ground, after, 0, 0, 0, -1])
   module[STATE_AT.carried] = carried
   readState(state, module, PHYSICS_STEP)
   return state.velocity[0]
@@ -51,4 +51,10 @@ test('a body walking from a still floor onto a moving carrier reads its walk alo
 test('a body walking off a moving carrier onto a still floor reads its walk alone', () => {
   const own = ownVelocity((LIFT + 1) * PHYSICS_STEP, LIFT, 0)
   assert.ok(Math.abs(own - 1) < 1e-4, `${own} m/s of its own`)
+})
+
+test('a body walking off a moving carrier into the air reads its velocity in the world, as the steps after', () => {
+  // The step leaves the carrier: the module moved the feet with it, and nothing is under them after.
+  const own = ownVelocity((LIFT + 1) * PHYSICS_STEP, LIFT, 0, GROUND.air)
+  assert.ok(Math.abs(own - (LIFT + 1)) < 1e-4, `${own} m/s in the air`)
 })
