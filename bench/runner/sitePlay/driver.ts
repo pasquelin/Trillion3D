@@ -179,9 +179,10 @@ export async function playPage(
       await page.goto(url, { waitUntil: 'load' })
       await ready(page, stopper)
       // The window `?workbench` opened is closed as a viewer closes it, and the panel read again.
-      if (!options.details && (await page.evaluate(inPage.closeDetails))) await ready(page, stopper)
+      const click = (selector: string) => page.evaluate(inPage.clickEverywhere, selector)
+      if (!options.details && (await click(inPage.DETAILS_CLOSE))) await ready(page, stopper)
       // The panel, folded on a first visit, is unfolded as a viewer unfolds it to choose a view.
-      if (await page.evaluate(inPage.unfoldPanel)) await ready(page, stopper)
+      if (await click(inPage.FOLDED_PANEL_HEAD)) await ready(page, stopper)
       // The page runs a function's text and no name it reads, so the keeping of a why window
       // (`keptWhy`) goes in as text beside it.
       await page.evaluate(`(${inPage.keepWindows})(${WINDOW_POLL_MS}, ${keptWhy})`)
