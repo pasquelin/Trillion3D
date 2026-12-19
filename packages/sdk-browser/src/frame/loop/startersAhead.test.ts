@@ -1,7 +1,8 @@
 // What no frame waits for is started by the one list a frame entry and prepare's end run
 // (`startProgramsAhead`), once the asks the first image waits for were issued: each starter of the
 // list is reached, in a scene where each has something to start — the imprints' classes, the
-// displaced classes, the lobed lit program, the front stage, the object shadows' depth stage, the
+// displaced classes, the lobed lit program, the front stage — again for the traced reflections'
+// front layer, which no image waits for (`askTraceFrontStage`, #1677) —, the object shadows' depth stage, the
 // sorted translucency's combination and the temporal pass's smaller translucency steps —, and none
 // holds a frame (the water's subgroup tile list is its code's, started once its programs landed:
 // `modules/water/passes/waterWaved.test.ts`); the transparents' stages are started where a class
@@ -69,8 +70,19 @@ function aheadScene() {
   return { gpu, rt, started }
 }
 
-/** What the list starts in `aheadScene`. */
-const EVERY = ['imprint 5', 'displaced 4', 'lobed', 'front 1', 'object shadow', 'taa reduced']
+/** What the list starts in `aheadScene`, the transparents drawn: the front stage started for the
+ *  traced reflections' front layer too (`askTraceFrontStage`). */
+const EVERY = [
+  'imprint 5',
+  'displaced 4',
+  'lobed',
+  'front 1',
+  'front 1',
+  'object shadow',
+  'taa reduced',
+]
+/** The same, every transparent retired: the trace draws no front layer, its stage not started for it. */
+const RETIRED = EVERY.filter((name, at) => name !== 'front 1' || at === EVERY.indexOf(name))
 
 test('a frame entry starts every program the list names, each where the scene reaches it, none held', () => {
   const { gpu, rt, started } = aheadScene()
@@ -87,6 +99,6 @@ test('every transparent retired by a class move, a frame entry still starts the 
   const { gpu, rt, started } = aheadScene()
   rt.blendState.retiredItems = rt.blendState.blendGpu.length
   startProgramsAhead(rt)
-  assert.deepEqual(started, EVERY)
+  assert.deepEqual(started, RETIRED)
   assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for any')
 })
