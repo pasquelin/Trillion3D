@@ -25,6 +25,7 @@ import { guidesMoved, guidesShown } from '../render/encodeGuides.ts'
 import { useWebgpuView } from './state/viewSwitch.ts'
 import { standInPresenter } from '../../gpu/core/presenter.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
+import { NEVER } from '../../diagnostic/time/gpu/cadence.ts'
 
 // The effects' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
 await families.effects.load()
@@ -179,6 +180,28 @@ test('a persistent view draws at its own render scale and says what its image co
   assert.deepEqual(rt.gpu.targetSize, [32, 32], 'the main view keeps its scale')
   await removeWebgpuView(rt, side)
   assert.throws(() => renderWebgpuView(rt, side, camera(), 3), /VIEW_RELEASED/)
+})
+
+test('a view whose timer its last reader closed says no GPU time: its last sample is no image of now', async () => {
+  const { rt } = await drawnQuad()
+  const added = await addWebgpuView(rt, { rect: { x: 0, y: 0, width: 32, height: 16 } })
+  const side = added.view
+  // `as`: the view's metrics read the timer's stats alone; it samples no encoder, and a held
+  // image's skip is nothing to it.
+  side.timing.gpuTiming = {
+    stats: () => ({ sampleEveryFrames: NEVER }),
+    isSampled: () => false,
+    skippedAnswering: () => {},
+  } as never
+  renderWebgpuView(rt, side, camera(), 1)
+  await side.gpu.targetGrant?.done
+  side.timing.lastGpuFrameMs = 9
+  side.timing.lastGpuPassMs = { frame: 1, totalMs: 9, passes: [] }
+  // Seen from elsewhere, the view's image is no held one, whose times the hold sets to null.
+  const metrics = renderWebgpuView(rt, side, awayCamera(), 1)
+  assert.deepEqual([metrics.gpuFrameMs, metrics.gpuPassMs], [null, null])
+  side.timing.gpuTiming = undefined
+  await removeWebgpuView(rt, side)
 })
 
 test('a view whose camera keeps its own shape is drawn at its picture, inside its frame or its own canvas', async () => {
