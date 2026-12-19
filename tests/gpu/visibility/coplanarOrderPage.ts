@@ -12,7 +12,7 @@ import { Ray } from '../../../packages/sdk-core/src/world/math/volumes.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { FEATURE } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts'
-import { proofWorld, settleBy } from '../world/proofWorld.ts'
+import { proofWorld, SETTLE_FRAMES, settleBy } from '../world/proofWorld.ts'
 import { inTurn } from '../../kit/turns.ts'
 
 /** A world's case: its path, its sheets' cut, their orders (earlier, later), their tilt (radians about x, then y), and whether
@@ -65,12 +65,13 @@ async function held(world: ReturnType<typeof createWorld>) {
 }
 
 /** `world` drawn a frame at a time until it holds, each frame's image read (the held one last): a flicker lives in the frames
- *  between two held images. */
+ *  between two held images. As many frames as a held world gets (`SETTLE_FRAMES`): after a move the view draws on until its
+ *  reflections' history forgot it (70 images at the defaults, `reflectionsSettling`) and the surface atlas captured it. */
 async function framesTillHeld(world: ReturnType<typeof createWorld>) {
   await world.awaitPages()
   const device = () => (lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
   const images: Uint8Array[] = []
-  for (let i = 0; i < 64; i++) {
+  for (let i = 0; i < SETTLE_FRAMES; i++) {
     // One frame (no frame held asked for), drawn once the compiles in flight are done.
     const metrics = await settleBy(device, () => (world.render(), lastFrameOf(world)), 0)
     if (!metrics) throw new Error('the world drew no frame')
