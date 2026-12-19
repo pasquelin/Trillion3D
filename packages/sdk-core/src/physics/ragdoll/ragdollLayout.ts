@@ -1,6 +1,7 @@
 /**
- * The ragdolls' word layouts, shared with `packages/physics-jolt-wasm/src/ragdoll.cpp`; part of
- * `PHYSICS_LAYOUT_VERSION` (`../layout.ts`), which a change here bumps.
+ * The ragdolls' word layouts, shared with
+ * `packages/physics-jolt-wasm/drivers/jolt/ragdoll/ragdoll.cpp`; part of `PHYSICS_LAYOUT_VERSION`
+ * (`../layout.ts`), which a change here bumps.
  *
  * A ragdoll's parts are bodies: each holds a body slot of the page (its engine id), so its
  * contacts, the scene queries and the budget name it as any body's; a REMOVE of any part takes the
@@ -18,7 +19,8 @@ export const RAGDOLL_MODE = { animated: 0, active: 1, limp: 2, asleep: 3 } as co
  * the animation's pose raised as one by what the world's ground asks over the ground its clip was
  * made on (RAGDOLL_POSE's `ground`): a part the clip holds on or under that ground asks the world's
  * ground's height over it, whatever its capsule's depth; one over it, what lies under it —, and
- * written back, the page drawing its bodies (`packages/physics-jolt-wasm/src/ragdollGrounded.cpp`).
+ * written back, the page drawing its bodies
+ * (`packages/physics-jolt-wasm/drivers/jolt/ragdoll/ragdollGrounded.cpp`).
  * A get-up's (`ragdollGetUp.ts`): on flat ground with its model on it, its clip plays where its
  * author put it.
  */
