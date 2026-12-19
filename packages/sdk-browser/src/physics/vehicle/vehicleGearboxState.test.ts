@@ -1,7 +1,8 @@
 // The physics module's gearbox keeps what is left of a shift to itself: the vehicle module reads it
 // from the gearbox's saved state, an int then four floats, the shift's time left the third word
-// (`vehicleDrive.cpp` GearboxState, gripTime). Read here from the pinned submodule's sources, so
-// that an update moving or retyping them breaks this test, not a release's shifts.
+// (`vehicleDrive.cpp` GearboxState, gripTime). Read here from the physics library's sources and
+// its pinned Jolt's, so that an update moving or retyping them breaks this test, not a release's
+// shifts.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -34,7 +35,7 @@ test('the gearbox saves its gear, its clutch’s friction, then its shift’s ti
   )
   // The module's copy of them: that many bytes, the shift's time left past the gear and the
   // friction.
-  const drive = read('src/vehicleDrive.cpp')
+  const drive = read('drivers/jolt/vehicle/vehicleDrive.cpp')
   assert.match(drive, /uint8_t bytes\[sizeof\(int\) \+ 4 \* sizeof\(float\)\]/)
   assert.match(drive, /bytes \+ sizeof\(int\) \+ sizeof\(float\), sizeof\(float\)/)
 })
