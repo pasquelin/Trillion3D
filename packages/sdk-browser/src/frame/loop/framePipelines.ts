@@ -13,7 +13,12 @@ import { startObjectShadowStage } from '../../blend/objectShadow/objectShadowDra
 import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import { askEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import { wantsEmissiveAo } from '../prepare/emissiveAoLayer.ts'
-import { askLobedPrograms, planLitTables, startLobedProgram } from '../prepare/contractLight.ts'
+import {
+  askLobedPrograms,
+  planLitTables,
+  startBounceLitPrograms,
+  startLobedProgram,
+} from '../prepare/contractLight.ts'
 import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { wantsContractLighting } from '../prepare/lit.ts'
 import { askAtmosphere } from '../render/encodeAtmosphere.ts'
@@ -155,7 +160,7 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * lobe code of a lobed surface (`askLobedPrograms`), the per-light path's projection and lit pipelines (`askPerLightLights`), the transparent pass's responsiveness,
  * refraction, display-filter and holdout pipelines (`askBlendReach`), the atmosphere's passes once the scene
  * declares one (`askAtmosphere`), the scene's volume objects its fog shows nowhere named
- * (`noticeVolumesUnseen`; the fog's volume is its code's, asked with the pass slots', and so is the translucent light volume's; and the bounce's probes once a lamp, a sky light or a surface that gives light rigs them, with the view probes' kernels once the level casts them, the bounce's code's ask), the blue noise the shadows and the probes read (`askBlueNoise`; the automatic exposure's measure is its code's, asked with the pass slots'), the local exposure's passes once its settings
+ * (`noticeVolumesUnseen`; the fog's volume is its code's, asked with the pass slots', and so are the bounce's probes once a lamp, a sky light or a surface that gives light rigs them, with the view probes' kernels once the level casts them, the bounce's code's ask, asked once the first image's programs landed: `PassSlot.ahead`), the blue noise the shadows and the probes read (`askBlueNoise`; the automatic exposure's measure is its code's, asked with the pass slots'), the local exposure's passes once its settings
  * ask them and the compositions that finish the image (`askFinish`), the programs an effect pass that
  * draws needs — the bloom's convolution (`askEffectPrograms`) —, the velocity stage's program once a pass reads the motion
  * (`askVelocity`), the visibility raster once the targets it spans are made —,
@@ -294,8 +299,6 @@ function askEach(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) 
   askBlendReach(rt)
   askAtmosphere(rt, device)
   noticeVolumesUnseen(rt)
-  // The translucent light volume's kernels, the bounce's code's: none asked while it is absent.
-  bounceCode(rt)?.askTranslucentBounce(rt, device)
   askBlueNoise(rt, device)
   askFinish(rt, device, preparing)
   askEffectPrograms(rt, device, preparing)
@@ -317,7 +320,8 @@ function askEach(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) 
 /**
  * The programs no frame waits for that the options and the scene's content reach — the classes the
  * surface atlas's capture shades with, the displaced classes of the scene's displaced surfaces, the
- * lobed lit program of its lobed surfaces, the front stages of its transparents — the traced
+ * lobed lit program of its lobed surfaces, the bounce's lit programs and its translucent light
+ * volume's kernels (`startBounceLitPrograms`, `askTranslucentBounce`), the front stages of its transparents — the traced
  * reflections' front layer's among them (`askTraceFrontStage`) — and the depth stage
  * of their object shadows, the sorted translucency's combination where the project sorts it, the
  * temporal pass's steps over smaller translucency, the kernels of the tree the cut follows, the
@@ -339,6 +343,10 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   startImprintClasses(rt)
   startDisplacedClasses(rt)
   startLobedProgram(rt)
+  // The bounce's, which no image waits for, the first one included (#1677): its lit programs, and the
+  // translucent light volume's kernels, its code's (none asked while it is absent).
+  startBounceLitPrograms(rt)
+  bounceCode(rt)?.askTranslucentBounce(rt, device)
   startFrontStages(rt)
   // The front stage the trace's front layer is drawn with: no image waits for it, the trace read
   // ready once it landed (`askTraceFrontStage`, #1677).
