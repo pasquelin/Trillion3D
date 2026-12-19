@@ -1,4 +1,4 @@
-import { listen } from '../observed.ts'
+import { own } from '../observed.ts'
 import type { TransformTree } from '../transform/transformTree.ts'
 import type { Object3D } from './object3d.ts'
 
@@ -48,30 +48,41 @@ function regrow(
  */
 export function bindPose(node: Object3D, tree: TransformTree) {
   const { position, quaternion, rotation, scale } = node
-  listen(position, () => {
-    const e = position.elements
-    node.setPosition(e[0], e[1], e[2])
-    node._link?.pose(node)
-  })
-  listen(scale, () => {
-    const e = scale.elements
-    node.setScale(e[0], e[1], e[2])
-    node._link?.pose(node)
-  })
-  /** Written angles stay as written (`object3d.test.ts`); a quaternion write re-derives them. */
-  const turned = (fromAngles: boolean) => {
-    const q = fromAngles ? quaternion.setFromEuler(rotation, true) : quaternion,
-      e = q.elements
-    node.setQuaternion(e[0], e[1], e[2], e[3])
-    if (fromAngles) rotation._follow(q)
-    node._link?.pose(node)
-  }
+  // One function a kind for every node (`own`): a node made by the thousand makes no closure.
+  own(position, node, movedPosition)
+  own(scale, node, movedScale)
   rotation._follow(quaternion)
-  listen(quaternion, () => turned(false))
-  listen(rotation, () => turned(true))
+  own(quaternion, node, turnedQuaternion)
+  own(rotation, node, turnedAngles)
   viewSlot(node, tree)
   viewersOf(tree)[node.index] = new WeakRef(node)
 }
+
+/** `node`'s position was written: its slot takes it, its world hears it. */
+function movedPosition(node: Object3D) {
+  const e = node.position.elements
+  node.setPosition(e[0], e[1], e[2])
+  node._link?.pose(node)
+}
+
+/** `node`'s scale was written. */
+function movedScale(node: Object3D) {
+  const e = node.scale.elements
+  node.setScale(e[0], e[1], e[2])
+  node._link?.pose(node)
+}
+
+/** Written angles stay as written (`object3d.test.ts`); a quaternion write re-derives them. */
+function turned(node: Object3D, fromAngles: boolean) {
+  const { quaternion, rotation } = node
+  const q = fromAngles ? quaternion.setFromEuler(rotation, true) : quaternion,
+    e = q.elements
+  node.setQuaternion(e[0], e[1], e[2], e[3])
+  if (fromAngles) rotation._follow(q)
+  node._link?.pose(node)
+}
+const turnedQuaternion = (node: Object3D) => turned(node, false)
+const turnedAngles = (node: Object3D) => turned(node, true)
 
 /** The nodes viewing `tree`'s slots, its growth hook set with the first. The hook is made in a
  *  scope of its own, which holds no node: made in `bindPose`'s, it shared the scope its listeners
