@@ -7,7 +7,7 @@ import { createPlacementRows } from '../rows/rows.ts'
 import { composeRuntime } from './composeRuntime.fixture.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import { fieldStart } from '../../gpu/core/recordLayout.ts'
-import { takesLinks } from './gpuComposeFrame.ts'
+import { startComposeKernels } from './gpuComposeFrame.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { WORLD_TABLE } from '../../geometry/dag/worlds/worldTable.ts'
 
@@ -81,9 +81,8 @@ export function session() {
     pass.end()
     return revision
   }
-  /** The compose kernels asked — before the device's first image, as the frames wait for them —,
-   *  and compiled. */
-  const ready = () => (takesLinks(device), pipelinesSettled(device, true))
+  /** The compose kernels started, as prepare starts them (`startProgramsAhead`), and compiled. */
+  const ready = () => (startComposeKernels(device), pipelinesSettled(device))
   return {
     rt,
     rows,
