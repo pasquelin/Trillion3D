@@ -26,11 +26,11 @@ test("the own-depth stage cuts by the stage that writes its depth's one cut, wri
       for (const word of ['dpdx', 'maskKeep', 'in.clip']) assert.ok(!text.includes(word), word)
     const footprint = cut.indexOf('if(MASKED){gx=dpdx(in.tc.xy);gy=dpdy(in.tc.xy);}')
     const keep = cut.indexOf(
-      'if(MASKED&&!maskKeep(page,in.tc.xy,in.tc.z,gx,gy)){returnVisCut(false,gx,gy);}',
+      'if(MASKED&&!maskKeep(page,in.tc.xy,in.tc.z,gx,gy)){returnVisCut(false,gx,gy,slope);}',
     )
     assert.ok(footprint >= 0 && footprint < keep, cut)
     // Cutting by pixel, the pixel behind the plane leaves after the footprint, while the quad still runs.
-    const plane = cut.indexOf('if(in.clip<0.0){returnVisCut(false,gx,gy);}')
+    const plane = cut.indexOf('if(in.clip<0.0){returnVisCut(false,gx,gy,slope);}')
     assert.equal(plane > footprint && plane < keep, clipping === 'pixel', cut)
     assert.ok(stage.endsWith('returnin.id;}'), stage)
     for (const word of ['frag_depth', 'VisOut', 'visKey', 'depthBias', 'offsetDepth'])

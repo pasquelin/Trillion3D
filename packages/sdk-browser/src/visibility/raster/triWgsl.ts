@@ -106,6 +106,11 @@ fn setupSubpixel(start:Tri,page:PageInfo,det:f32,s0:vec4f,s1:vec4f,s2:vec4f)->Tr
  t.ok=1u;
  return t;
 }
+/** How far \`t\`'s plane moves in depth over one pixel, the greater of its two screen axes (\`visLayerKey\`): its depth is
+ *  linear in the edge constants, which step by the edges a pixel (\`edgesAt\`). */
+fn triDepthSlope(t:Tri)->f32{
+ return max(abs(t.depth.y*t.e20.y+t.depth.z*t.e01.y),abs(t.depth.y*t.e20.x+t.depth.z*t.e01.x));
+}
 /** The edge constants at pixel \`pixel\` of \`t\`'s box: the first pixel's, a whole edge step a
  *  pixel; covered when none is negative. */
 fn edgesAt(t:Tri,pixel:vec2i)->vec3f{

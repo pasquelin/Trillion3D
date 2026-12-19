@@ -29,9 +29,12 @@ test("the cutout footprint and test are the MASKED part of the stages' one cut a
   for (const code of [WIDE_SHADER, VIS_SHADER]) {
     const stage = functionsOf(code, ['visCut']).replace(/\s+/g, '')
     const footprint = 'if(MASKED){gx=dpdx(in.tc.xy);gy=dpdy(in.tc.xy);}'
-    const keep = 'if(MASKED&&!maskKeep(page,in.tc.xy,in.tc.z,gx,gy)){returnVisCut(false,gx,gy);}'
-    assert.ok(stage.includes(footprint) && stage.includes(keep))
-    const unmasked = stage.replace(footprint, '').replace(keep, '')
+    const keep =
+      'if(MASKED&&!maskKeep(page,in.tc.xy,in.tc.z,gx,gy)){returnVisCut(false,gx,gy,slope);}'
+    // The plane's depth step a pixel, every row's: a coplanar layer's key adds a share of it (`visLayerKey`).
+    const slope = 'letslope=max(abs(dpdx(in.position.z)),abs(dpdy(in.position.z)));'
+    assert.ok(stage.includes(footprint) && stage.includes(keep) && stage.includes(slope))
+    const unmasked = stage.replace(footprint, '').replace(keep, '').replace(slope, '')
     assert.ok(!unmasked.includes('dpdx') && !unmasked.includes('maskKeep'))
   }
 })
@@ -86,11 +89,13 @@ const atomicStoreMax = (
 }
 const scope = {
   ...{ uni, instances: [], slotOffsets: [0], pages: table, work, atomicStoreMax, ...VIS_VS_SCOPE },
-  ...{ dpdx: () => [0, 0], dpdy: () => [0, 0] },
+  // A lone fragment, no quad beside it: every derivative is nought, of its footprint as of its depth.
+  ...{ dpdx: (v: unknown) => (Array.isArray(v) ? v.map(() => 0) : 0) },
+  ...{ dpdy: (v: unknown) => (Array.isArray(v) ? v.map(() => 0) : 0) },
   // A checker of alpha 0 and 1 over the UV: half of a mapped cutout row's pixels are cut.
   maskAlpha: (_map: number, uv: number[]) => (Math.floor(uv[0] * 6) + Math.floor(uv[1] * 6)) % 2,
 }
-const names = VIS_VS_NAMES.concat(['maskKeep', 'visKey', 'vis_hiz_fs'])
+const names = VIS_VS_NAMES.concat(['maskKeep', 'visKey', 'visLayerKey', 'vis_hiz_fs'])
 /** The stage with its mask test (`MASKED`) or with it compiled out, the opaque twins' (`VIS_UNMASKED`). */
 const stageOf = (masked: boolean) => stages(WIDE_SHADER, names, { ...scope, MASKED: masked })
 const cutStage = stageOf(true),
@@ -252,19 +257,21 @@ test('a device that has clip distances compiles the builtin, one that has none t
   assert.ok(!native.includes('VSOutClipped(') || native.includes('struct VSOutClipped'))
   assert.ok(
     pixel.includes('@location(3) clip:f32,') &&
-      pixel.includes('if(in.clip<0.0){return VisCut(false,gx,gy);}') &&
+      pixel.includes('if(in.clip<0.0){return VisCut(false,gx,gy,slope);}') &&
       !pixel.includes('clip_distances'),
   )
   // The derivatives the cutout reads come before the pixel may leave: the quad still runs.
   assert.ok(
-    pixel.indexOf('dpdx(in.tc.xy)') < pixel.indexOf('if(in.clip<0.0){return VisCut(false,gx,gy);}'),
+    pixel.indexOf('dpdx(in.tc.xy)') <
+      pixel.indexOf('if(in.clip<0.0){return VisCut(false,gx,gy,slope);}'),
   )
   // A device without the 64-bit word discards the pixel the cut leaves instead: its stages return an output.
   const left = visShader({ clipping: 'pixel' })
   assert.ok(left.includes('let cut=visCut(in);if(!cut.kept){return visLeft();}'))
   assert.ok(left.includes('if(!visCut(in).kept){return visLeftId();}'))
   assert.ok(
-    left.indexOf('dpdx(in.tc.xy)') < left.indexOf('if(in.clip<0.0){return VisCut(false,gx,gy);}'),
+    left.indexOf('dpdx(in.tc.xy)') <
+      left.indexOf('if(in.clip<0.0){return VisCut(false,gx,gy,slope);}'),
   )
   assert.ok(visXrayShader('pixel').includes('if(in.clip<0.0){discard;}'))
   assert.ok(

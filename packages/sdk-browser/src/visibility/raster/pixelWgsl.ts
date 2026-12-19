@@ -1,4 +1,8 @@
 import { DEPTH_NEAR } from '../../camera/depthConvention.ts'
+import {
+  DEPTH_LAYER_BIAS_UNITS,
+  DEPTH_LAYER_SLOPE_SHARE,
+} from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { wgslBlock, wgslFn, type WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { maskKeepWgsl } from '../shader/pageWgsl.ts'
@@ -39,12 +43,25 @@ export const pixelOffset = wgslFn(
  * depth in [0, 1] the IEEE-754 bits grow with the value, and the engine's depth is reversed (1 at
  * the near plane, 0 at infinity), so the greatest key is the nearest.
  */
+/** The most units the slope term adds a layer (\`visLayerKey\`): a plane seen nearly edge-on, whose depth leaps across one pixel,
+ *  stays within a sixteenth of the key's exponent step. */
+const LAYER_SLOPE_UNITS_MAX = 1 << 19
+
 export const VIS_KEY_WGSL = wgslBlock(
   'VIS_KEY_WGSL',
   [],
   `
 /** The depth key of a fragment at device depth \`depth\` of a row raised by \`bias\` units. */
-fn visKey(depth:f32,bias:u32)->u32{return min(bitcast<u32>(${wgslF32(DEPTH_NEAR)}),bitcast<u32>(saturate(depth))+bias);}`,
+fn visKey(depth:f32,bias:u32)->u32{return min(bitcast<u32>(${wgslF32(DEPTH_NEAR)}),bitcast<u32>(saturate(depth))+bias);}
+/** The key of a fragment of a row on coplanar layers (\`bias\`, \`LAYER_UNITS\` units a layer), its plane's depth moving by
+ *  \`slope\` a pixel: each layer adds the share of that step two triangulations of one plane part by (\`DEPTH_LAYER_SLOPE_SHARE\`),
+ *  counted in the last bits of the depth there, to its units — a hardware depth bias's slope term. None on layer 0. */
+fn visLayerKey(depth:f32,bias:u32,slope:f32)->u32{
+ let d=saturate(depth);
+ let unit=bitcast<f32>(bitcast<u32>(d)+1u)-d;
+ let units=u32(min(ceil(slope*${wgslF32(DEPTH_LAYER_SLOPE_SHARE)}/unit),${wgslF32(LAYER_SLOPE_UNITS_MAX)}));
+ return visKey(depth,bias+(bias/${DEPTH_LAYER_BIAS_UNITS}u)*units);
+}`,
 )
 
 /**
@@ -247,7 +264,8 @@ fn writePixel(t:Tri,pixel:vec2i,c:vec3f,mode:u32){
  if(pixel.x>t.maxPixel.x||pixel.y>t.maxPixel.y){return;}
  let page=pages[t.row];
  let plane=t.depth.x+t.depth.y*c.y+t.depth.z*c.z;
- var key=visKey(plane,page.depthBias);
+ let slope=triDepthSlope(t);
+ var key=visLayerKey(plane,page.depthBias,slope);
  let offset=pixelOffset(vec2u(pixel));
  let ids=mode==${MODE_ID}u;
  let cutout=(page.flags&${FLAG_MASK}u)!=0u;
@@ -264,7 +282,7 @@ ${
    // Its clip w at the pixel: \`1/w\` is linear on the screen, at the corners' weights.
    let w=(c.x+c.y+c.z)/dot(c,t.invW);
    let push=depthOffsetValue(materialAt(page.material),tc.xy,ddx,ddy);
-   key=visKey(offsetDepth(plane,w,push,vec2f(pixel)+vec2f(0.5)),page.depthBias);
+   key=visLayerKey(offsetDepth(plane,w,push,vec2f(pixel)+vec2f(0.5)),page.depthBias,slope);
   }
 `
     : ''
