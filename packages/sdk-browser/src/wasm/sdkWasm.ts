@@ -141,23 +141,51 @@ const moduleBytes = (source: ByteSource) =>
     bytes = null
   }))
 
-/** The module instantiated from `source`'s bytes, through the engine's door to its stores
- *  (`madeAt`) for the memory it defines (`ownMemoryPages`). A browser that refuses it — each
- *  WebAssembly memory reserves its address space, which a renderer runs out of — is
- *  `MEMORY_REFUSED`, asked again by the next caller (`requireSdkWasm`, `held`); a start no store may
- *  ask is the engine's defect, said at every ask; a compile the page's security policy refuses
- *  (`compiledUnderPolicy`) is `RESOURCE_BLOCKED_BY_POLICY`, said at every ask; a module that cannot run
- *  here never can. A read
- *  that failed — a body cut on its way among them — rejects as it failed: no module that cannot
- *  run here. */
-async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
+/** The module compiled once in this thread, and the pages of the memory it defines
+ *  (`ownMemoryPages`) — what an instance asks and what a worker is handed (`sharedSdkWasm`) —, or
+ *  none where it cannot run here. Kept as `held` keeps. */
+type Compiled = { module: WebAssembly.Module; pages: number }
+let compiled: Promise<Compiled | null> | null = null
+
+/** `source`'s bytes compiled (`compiledUnderPolicy`: a compile the page's security policy refuses
+ *  is `RESOURCE_BLOCKED_BY_POLICY`); none where WebAssembly is absent or the module cannot run
+ *  here. A read that failed rejects as it failed. */
+async function compile(source: ByteSource): Promise<Compiled | null> {
   if (typeof WebAssembly === 'undefined') return null
   const bytes = await moduleBytes(source)
   try {
+    const module = await compiledUnderPolicy('The SDK module (kernels.wasm)', 'kernels.wasm', () =>
+      WebAssembly.compile(bytes),
+    )
+    return { module, pages: ownMemoryPages(bytes) }
+  } catch (error) {
+    if (error instanceof EngineError) throw error
+    return null
+  }
+}
+
+/** The module compiled once (`compile`), or the one a worker was handed (`adoptSdkWasm`). */
+const compiledModule = (source: ByteSource) =>
+  (compiled ??= held(compile(source), () => {
+    compiled = null
+  }))
+
+/** The module instantiated from its one compile (`compiledModule`), through the engine's door to
+ *  its stores (`madeAt`) for the memory it defines. A browser that refuses it — each
+ *  WebAssembly memory reserves its address space, which a renderer runs out of — is
+ *  `MEMORY_REFUSED`, asked again by the next caller (`requireSdkWasm`, `held`); a start no store may
+ *  ask is the engine's defect, said at every ask; a compile the page's security policy refuses
+ *  (`compiledUnderPolicy`) is `RESOURCE_BLOCKED_BY_POLICY`, said at every ask; a module that cannot
+ *  run here never can. A read that failed — a body cut on its way among them — rejects as it
+ *  failed: no module that cannot run here. */
+async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
+  const made = await compiledModule(source)
+  if (!made) return null
+  try {
     const door = 'The memory of the SDK module (kernels.wasm)'
-    const { instance } = await madeAt(door, ownMemoryPages(bytes), PAGE_BYTES, () =>
+    const instance = await madeAt(door, made.pages, PAGE_BYTES, () =>
       compiledUnderPolicy('The SDK module (kernels.wasm)', 'kernels.wasm', () =>
-        WebAssembly.instantiate(bytes, {}),
+        WebAssembly.instantiate(made.module, {}),
       ),
     )
     return (ready = instance.exports as unknown as SdkWasm)
@@ -200,6 +228,31 @@ export function sdkWasmIdentity() {
   return (identity ??= held(moduleBytes(resource).then(sha256Hex), () => {
     identity = null
   }))
+}
+
+/** What a page worker is handed as it starts (`../geometry/work/pool.ts`): the module compiled on
+ *  this thread — a `WebAssembly.Module` crosses `postMessage` with its compiled code —, its memory's
+ *  pages and its digest, so that no worker reads, compiles nor hashes it again: each did, 100 to 300
+ *  ms before its first cut. */
+export type SharedSdkWasm = Compiled & { identity: string }
+
+/** The module compiled here, to hand to a worker (`SharedSdkWasm`); none where it cannot run here
+ *  or its read or compile failed — the worker then reads it itself, as it would alone. */
+export async function sharedSdkWasm(source: ByteSource = resource): Promise<SharedSdkWasm | null> {
+  try {
+    const made = await compiledModule(source)
+    return made && { ...made, identity: await sdkWasmIdentity() }
+  } catch {
+    return null
+  }
+}
+
+/** A worker's module, handed by the thread that compiled it (`sharedSdkWasm`): its next
+ *  instantiation (`requireSdkWasm`) and digest (`sdkWasmIdentity`) read no byte. One already asked
+ *  here is kept. */
+export function adoptSdkWasm({ module, pages, identity: digest }: SharedSdkWasm) {
+  compiled ??= Promise.resolve({ module, pages })
+  identity ??= Promise.resolve(digest)
 }
 
 /** The module once `requireSdkWasm` has resolved, for the code that runs after its family has
