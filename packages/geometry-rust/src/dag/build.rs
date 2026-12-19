@@ -2,6 +2,7 @@
 //! level 0 cut, every level above it built (`levels.rs`), then every cluster stripped of its
 //! degenerate triangles and laid in strips.
 use super::clusters::first_uses;
+use super::levels::{Climb, Climber};
 use super::*;
 
 impl DagCluster {
@@ -83,6 +84,53 @@ pub(super) fn build_levels(
     settings: DagSettings<'_>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<DagBuild> {
+    match begin_levels(positions, attributes, indices, settings, checkpoint)? {
+        Begun::Built(build) => Ok(build),
+        Begun::Climbing(climbing) => climbing.climbed((positions, attributes), checkpoint),
+    }
+}
+
+/// A build once level 0 is cut (`begin_levels`): built already where no coarser level is made, or
+/// the climb above level 0 still to run.
+pub(crate) enum Begun {
+    Built(DagBuild),
+    Climbing(Climbing),
+}
+
+/// The climb of a build above its level 0 (`levels::Climber`), with the source's triangles as the
+/// build read them and their source ranks, which the DAG it builds hands on.
+pub(crate) struct Climbing {
+    pub climber: Climber,
+    pub indices: Vec<u32>,
+    pub triangle_source: Vec<u32>,
+}
+
+impl Climbing {
+    /// Every level climbed on this thread, each level's groups reduced on the pool.
+    pub(crate) fn climbed(
+        self,
+        source: (&[f32], DagAttributes),
+        checkpoint: &(dyn Fn() -> Result<()> + Sync),
+    ) -> Result<DagBuild> {
+        let Self {
+            mut climber,
+            indices,
+            triangle_source,
+        } = self;
+        climber.climb(source, checkpoint)?;
+        Ok(climber.built(indices, triangle_source))
+    }
+}
+
+/// `build_levels` up to the climb: the source read and level 0 cut — the steps one thread runs —,
+/// the levels above it left to `Climbing`, which several may share (`runtime::shared`).
+pub(crate) fn begin_levels(
+    positions: &[f32],
+    attributes: DagAttributes,
+    indices: &[u32],
+    settings: DagSettings<'_>,
+    checkpoint: &(dyn Fn() -> Result<()> + Sync),
+) -> Result<Begun> {
     checkpoint()?;
     // The seam weld's key holds the texture sets a page can carry, no more.
     if attributes.uv_sets().len() > trillion3d_page_codec::MAX_UV_SETS {
@@ -102,8 +150,8 @@ pub(super) fn build_levels(
     let grown = input::finished(built, &indices, (positions, attributes));
     let (drawn, carried) = Grown::level(&grown, positions, attributes);
     let (dag, identities) = leaves(level0, drawn, &first_use);
-    let build = if settings.strategy == DagStrategy::ExactClusters || dag.len() < 2 {
-        DagBuild {
+    if settings.strategy == DagStrategy::ExactClusters || dag.len() < 2 {
+        return Ok(Begun::Built(DagBuild {
             clusters: dag,
             groups: Vec::new(),
             tallies: Vec::new(),
@@ -111,15 +159,22 @@ pub(super) fn build_levels(
             grown,
             indices,
             triangle_source,
-        }
-    } else {
-        let read = (&indices[..], &triangle_source[..]);
-        let welds = climbing_welds((drawn, &carried), read, (settings.pieces, settings.cell));
-        let source = (positions, attributes, indices, triangle_source);
-        let level0 = (dag, identities, outer);
-        super::levels::coarsen(source, (welds, grown), level0, settings, checkpoint)?
-    };
-    Ok(build)
+        }));
+    }
+    let read = (&indices[..], &triangle_source[..]);
+    let welds = climbing_welds((drawn, &carried), read, (settings.pieces, settings.cell));
+    let climb = Climb::above(dag.len());
+    let climber = Climber::new(
+        (welds, grown),
+        (dag, identities, outer),
+        climb,
+        settings.rules,
+    );
+    Ok(Begun::Climbing(Climbing {
+        climber,
+        indices,
+        triangle_source,
+    }))
 }
 
 /// The source `indices` over `positions` and `attributes` as a mesh build reads it under
@@ -202,7 +257,7 @@ fn climbing_welds(
 /// The encoder's steps, once every level is built: the triangles with two equal corners go, then
 /// the strips and the vertex cap, which the partition never read, and the vertices the pages read
 /// are held within range. `positions` are the source's, which a build that placed nothing draws.
-pub(super) fn finish(build: &mut DagBuild, positions: &[f32]) {
+pub(crate) fn finish(build: &mut DagBuild, positions: &[f32]) {
     remove_degenerate(&mut build.clusters);
     let drawn = build.grown.as_ref().map_or(positions, |g| &g.positions[..]);
     constrain_wide(drawn, &mut build.clusters, &mut build.groups);
