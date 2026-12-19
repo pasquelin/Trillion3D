@@ -14,7 +14,8 @@
  * radius of what is ranked — a partition grid's circle (`radiusIn`, `source.ts`) —, so band 1 holds
  * every cell the view's cone loads, and an image that waits for band 1 shows no hole where it looks.
  * A box is in the cone when its bounding sphere meets it; a box whose ground footprint holds the
- * eye — the ground under the camera — or that holds the eye is ahead whatever the view's axis.
+ * eye — the ground under the camera — or that holds the eye is ahead and within the reach whatever
+ * the view's axis and the eye's height: band 1 always.
  * A view with no axis has every box within reach ahead.
  *
  * Cost: O(1) per box, no allocation.
@@ -60,13 +61,15 @@ export function viewStep(
     diagonal += (hi - lo) * (hi - lo)
     axisLength += axis[k] * axis[k]
   }
-  const far = near >= reach * reach ? 3 : 0
   const footprint =
     eye[0] >= bounds[at] &&
     eye[0] <= bounds[at + 3] &&
     eye[2] >= bounds[at + 2] &&
     eye[2] <= bounds[at + 5]
-  if (footprint || near === 0 || axisLength < NEARLY_NO_AXIS) return far
+  // The ground under the eye stands ahead and near however high the eye flies.
+  if (footprint || near === 0) return 0
+  const far = near >= reach * reach ? 3 : 0
+  if (axisLength < NEARLY_NO_AXIS) return far
   const distance = Math.sqrt(centre),
     radius = Math.sqrt(diagonal) / 2
   if (distance <= radius) return far
