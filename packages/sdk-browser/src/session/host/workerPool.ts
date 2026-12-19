@@ -218,6 +218,13 @@ export function createWorkerPool<Q extends Request, A extends Request>(options: 
         breakPool(pool)
       }
     },
+    /** Posts `greeting`'s message, now that it has one, to the workers started before it had:
+     *  a worker started after reads it at its start. */
+    greet() {
+      const hello = greeting?.()
+      if (hello === undefined) return
+      for (const slot of pool.slots) slot.worker.postMessage(hello)
+    },
     /** Closes the pool without cutting the work it was given, queued or in flight: it takes no
      *  more, finishes that, and its workers stop as they run out of it. */
     retire() {

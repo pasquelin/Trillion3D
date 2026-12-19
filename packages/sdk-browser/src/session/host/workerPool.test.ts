@@ -97,3 +97,22 @@ test('warm starts every worker ahead of a request, each greeted first, and a req
     pool.warm()
     assert.equal(HeldWorker.made.length, 3, 'warming twice starts none more')
   }))
+
+test('a greeting known only after workers started is posted to them once, and read at start by those after', () =>
+  withHeldWorkers(async () => {
+    let hello: Asked | undefined
+    const pool = createWorkerPool<Asked, Answered>({
+      source: 'file:///held.js',
+      size: 2,
+      depth: 1,
+      refusal: (id) => ({ id, refused: true }),
+      greeting: () => hello,
+    })
+    void pool.submit({ name: 'cells' })
+    pool.greet()
+    assert.deepEqual(postedNames(), [['cells']], 'no greeting yet: none posted')
+    hello = { id: 0, name: 'hello' }
+    pool.greet()
+    pool.warm()
+    assert.deepEqual(postedNames(), [['cells', 'hello'], ['hello']])
+  }))
