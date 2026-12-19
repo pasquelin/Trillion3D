@@ -29,6 +29,7 @@ import { reflectionsAhead } from '../../modules/reflections/engine.ts'
 import { bounceAhead, followBounceCode } from '../../modules/bounce/engine.ts'
 import { shadowsAhead } from '../../modules/shadows/engine.ts'
 import { skyAhead } from '../../modules/sky/engine.ts'
+import { ambientOcclusionAhead } from '../../modules/ambientOcclusion/engine.ts'
 import { graphsArriving } from '../../materials/graph/graphCompiler.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { askFramePipelines } from '../loop/framePipelines.ts'
@@ -65,6 +66,9 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // track it (`askPassSlots`), and its end waits for it, so the word the session is given after it
   // (`Engine.applySky`) is drawn by the first image, as before it moved.
   skyAhead(rt)
+  // The ambient occlusion's code fetched from now on, where the image would draw it: the
+  // preparation's end waits for it (`askPassSlots`) and finds it there (#1677).
+  ambientOcclusionAhead(rt)
   // The distance fields of the meshes cut at run time it opens on build from now on, beside every
   // step below and the graph compiler's download, which they do not wait for: the first image waits
   // for those its view's traces reach.
