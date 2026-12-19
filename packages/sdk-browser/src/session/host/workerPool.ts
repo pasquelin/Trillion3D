@@ -21,6 +21,7 @@ type Pool<Q extends Request, A extends Request> = {
   readonly depth: number
   readonly source: URL | string
   readonly refusal: (id: number) => A
+  readonly greeting: (() => unknown) | undefined
   readonly slots: Slot[]
   readonly queue: Waiting<Q>[]
   readonly longs: Waiting<Q>[]
@@ -67,6 +68,8 @@ function spawn<Q extends Request, A extends Request>(pool: Pool<Q, A>) {
   slot.worker.onmessage = (event: MessageEvent) => receive(pool, slot, event.data as A)
   slot.worker.onerror = () => breakPool(pool)
   slot.worker.onmessageerror = () => breakPool(pool)
+  const hello = pool.greeting?.()
+  if (hello !== undefined) slot.worker.postMessage(hello)
   pool.slots.push(slot)
   return slot
 }
@@ -145,7 +148,8 @@ function withdraw<Q extends Request, A extends Request>(pool: Pool<Q, A>, id: nu
  * THE ENGINE'S WORKER HOST: a bounded pool of module workers on `source`, the rest queued in send
  * order, the short requests before the long ones. Browser adapter: this is the only file of the
  * page work that constructs a `Worker`. A worker is started by the first request that finds none to
- * take it, never ahead of one.
+ * take it, or ahead of any by `warm`; each is posted `greeting`'s message first, when it has one —
+ * what every task it runs would otherwise read and compile on its own.
  *
  * `depth` is how many requests a worker holds at once. One spreads the work over the pool, each
  * request going to a worker that is free; a pool of one with no bound posts every request at once,
@@ -165,10 +169,11 @@ export function createWorkerPool<Q extends Request, A extends Request>(options: 
   size: number
   depth: number
   refusal: (id: number) => A
+  greeting?: () => unknown
 }) {
-  const { size, depth, source, refusal } = options
+  const { size, depth, source, refusal, greeting } = options
   const pool: Pool<Q, A> = {
-    ...{ size, depth, source, refusal, slots: [], queue: [], longs: [] },
+    ...{ size, depth, source, refusal, greeting, slots: [], queue: [], longs: [] },
     ...{ answers: createPendingAnswers(refusal), longHeld: 0, alive: true, retired: false },
   }
   let nextId = 1
@@ -202,6 +207,16 @@ export function createWorkerPool<Q extends Request, A extends Request>(options: 
         ;(long ? pool.longs : pool.queue).push({ request: { ...request, id } as Q, transfer })
         pump(pool)
       })
+    },
+    /** Starts the workers the pool may hold, `size`, ahead of any request: a worker's code arrives
+     *  and its greeting is read before its first task. A worker the platform cannot start breaks
+     *  the pool, as a request's would. */
+    warm() {
+      try {
+        while (pool.alive && !pool.retired && pool.slots.length < pool.size) spawn(pool)
+      } catch {
+        breakPool(pool)
+      }
     },
     /** Closes the pool without cutting the work it was given, queued or in flight: it takes no
      *  more, finishes that, and its workers stop as they run out of it. */

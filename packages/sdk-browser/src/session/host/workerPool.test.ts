@@ -79,3 +79,21 @@ test('a request withdrawn answers the refusal: queued, it leaves the queue; post
     void pool.submit({ name: 'cut' }, [], { long: true })
     assert.deepEqual(postedNames()[1], ['cut'], 'a new worker takes the next, the long work let go')
   }))
+
+test('warm starts every worker ahead of a request, each greeted first, and a request goes to one of them', () =>
+  withHeldWorkers(async () => {
+    const pool = createWorkerPool<Asked, Answered>({
+      source: 'file:///held.js',
+      size: 3,
+      depth: 1,
+      refusal: (id) => ({ id, refused: true }),
+      greeting: () => ({ name: 'hello' }),
+    })
+    pool.warm()
+    assert.deepEqual(postedNames(), [['hello'], ['hello'], ['hello']])
+    void pool.submit({ name: 'cut' }, [], { long: true })
+    assert.equal(HeldWorker.made.length, 3, 'no worker past the warmed ones')
+    assert.deepEqual(postedNames(), [['hello', 'cut'], ['hello'], ['hello']])
+    pool.warm()
+    assert.equal(HeldWorker.made.length, 3, 'warming twice starts none more')
+  }))
