@@ -8,6 +8,7 @@ import {
   rootSlotsOf,
   type PageSlotCensus,
 } from '../../geometry/rows/page/pageSlots.ts'
+import type { RootSlots } from '../../geometry/pages/pool/placement.ts'
 import type { WebgpuPageTracking } from '../../geometry/rows/page/pageTracking.ts'
 import { createCoverKeys } from '../../geometry/residency/coverKeys.ts'
 import { DEFAULT_INITIAL_ROOT_PAGES } from '../../session/engine/common.ts'
@@ -88,17 +89,27 @@ export function leaveRootCover(
   setup.hostRanks.layOut()
 }
 
-/** `into`, the address of each page of `roots` an HLOD cell holds (`PageRec.holder`) added: the
+/** `into`, the address of each page of `roots` an HLOD cell holds (`PageRec.holder`) added, each new
+ *  one told `added`: the
  *  root pages its cell holds while its actor is loaded, which the pool's root region holds beside
  *  the root cover's (`../../geometry/pages/pool/placement.ts`). Placements sharing their records
  *  are walked once. */
-export function addRootUrls(roots: readonly ClusterRoot<PageRec>[], into: Set<string>) {
+export function addRootUrls(
+  roots: readonly ClusterRoot<PageRec>[],
+  into: Set<string>,
+  added?: (address: string) => void,
+) {
   const walked = new Set<readonly PageRec[]>()
   for (const { pages } of roots) {
     if (walked.has(pages)) continue
     walked.add(pages)
     for (const page of pages)
-      if (page.holder !== undefined && hasPage(page)) into.add(pageAddress(page))
+      if (page.holder !== undefined && hasPage(page)) {
+        const address = pageAddress(page)
+        if (into.has(address)) continue
+        into.add(address)
+        added?.(address)
+      }
   }
   return into
 }
@@ -115,8 +126,80 @@ export function rootRegionOf(
   coverUrls: ReadonlySet<string>,
   rootUrls: ReadonlySet<string>,
 ) {
-  const every = rootSlotsOf(census, rootUrls),
-    cover = rootSlotsOf(census, coverUrls).slots
+  return regionOf(rootSlotsOf(census, rootUrls), rootSlotsOf(census, coverUrls).slots)
+}
+
+/** The region `every` root page asks, opened at the `cover`'s grains at least. */
+function regionOf(every: RootSlots, cover: number) {
   const least = clampLowWins(every.slots, cover, DEFAULT_INITIAL_ROOT_PAGES)
   return { least, most: every.slots, bytes: every.bytes }
 }
+
+/** The streaming pages a set of page addresses lies in, as `census` describes each address when it
+ *  joins, counted as the set changes: `rootSlotsOf` of it without walking it. A walk at each join
+ *  made a city's thousands of joins quadratic, seconds of one task. */
+function unitTally(census: Pick<PageSlotCensus, 'units' | 'unitWidths'>) {
+  const unitOf = new Map<string, string>(),
+    counts = new Map<string, number>()
+  let bytes = 0,
+    stale = false
+  return {
+    add(address: string) {
+      if (unitOf.has(address)) return
+      const unit = census.units.get(address)?.unit ?? address
+      unitOf.set(address, unit)
+      counts.set(unit, (counts.get(unit) ?? 0) + 1)
+      bytes = Math.max(bytes, census.unitWidths.get(unit) ?? 0)
+    },
+    delete(address: string) {
+      const unit = unitOf.get(address)
+      if (unit === undefined) return
+      unitOf.delete(address)
+      const left = counts.get(unit)! - 1
+      if (left) return void counts.set(unit, left)
+      counts.delete(unit)
+      stale = true
+    },
+    /** How many streaming pages, and the widest's bytes: walked again only once one left. */
+    slots(): RootSlots {
+      if (stale) {
+        bytes = 0
+        for (const unit of counts.keys()) bytes = Math.max(bytes, census.unitWidths.get(unit) ?? 0)
+        stale = false
+      }
+      return { slots: counts.size, bytes }
+    },
+  }
+}
+
+/** The root cover's addresses and every root page's (`coverUrls`, `rootUrls`) counted by
+ *  streaming page as they change: the root region they ask (`rootRegionOf`) at any time, never a
+ *  walk of them. Told each address that joins or leaves either set. */
+export function createRootTally(
+  census: Pick<PageSlotCensus, 'units' | 'unitWidths'>,
+  coverUrls: Iterable<string>,
+  rootUrls: Iterable<string>,
+) {
+  const cover = unitTally(census),
+    roots = unitTally(census)
+  for (const address of coverUrls) cover.add(address)
+  for (const address of rootUrls) roots.add(address)
+  return {
+    /** `address` joins the root cover, and so the root pages. */
+    cover(address: string) {
+      cover.add(address)
+      roots.add(address)
+    },
+    /** `address` joins the root pages alone: an HLOD cell's. */
+    root: (address: string) => roots.add(address),
+    /** `address` leaves both. */
+    leave(address: string) {
+      cover.delete(address)
+      roots.delete(address)
+    },
+    /** The root region they ask, as `rootRegionOf` draws it. */
+    region: () => regionOf(roots.slots(), cover.slots().slots),
+  }
+}
+
+export type RootTally = ReturnType<typeof createRootTally>

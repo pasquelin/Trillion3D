@@ -35,7 +35,7 @@ import { indexSourceBytes, takeHeldBytes } from '../io/catalogue.ts'
 import { fitCoverKeys } from '../../geometry/residency/coverKeys.ts'
 import type { GrownPages } from '../../geometry/pages/pool/resize.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { addRootUrls, coverPagesOf, rootRegionOf } from './rootCover.ts'
+import { addRootUrls, coverPagesOf } from './rootCover.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** What a collection of a source brings the catalogue (`createCollector`). */
@@ -116,7 +116,7 @@ const NO_WIDTHS: ReadonlyMap<string, number> = new Map()
  * The catalogue's shape the pool's rule reads (`setup.geometryShape`), followed: the widest streaming
  * page, how many streaming pages there are, the bytes their homes span with those `widths` names
  * joined — the pool's own count, the streaming pages let go freed first (`joinedHomeBytes`), else
- * `added` more — and the root region the catalogue asks (`rootRegionOf`): never fewer grains than it
+ * `added` more — and the root region the catalogue asks (`rootTally`): never fewer grains than it
  * holds while its root pages need them, never more than those it has, the least it opens at at
  * least, each grain the widest root page's.
  */
@@ -124,7 +124,7 @@ function followShape(rt: WebgpuPagesRuntime, widths: ReadonlyMap<string, number>
   const { setup } = rt,
     shape = setup.geometryShape,
     cache = rt.gpu.cache
-  const asked = rootRegionOf(setup.census, setup.coverUrls, setup.rootUrls)
+  const asked = setup.rootTally.region()
   const region = Object.assign(setup.rootRegion, asked)
   Object.assign(shape, {
     pageBytes: setup.pageBytes,
@@ -191,11 +191,13 @@ export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>)
 function growCover(setup: WebgpuPagesRuntime['setup'], roots: readonly ClusterRoot<PageRec>[]) {
   const covered = coverPagesOf(roots).filter((page) => !setup.coverUrls.has(pageAddress(page)))
   for (const page of covered) {
-    setup.coverUrls.add(pageAddress(page))
-    setup.rootUrls.add(pageAddress(page))
+    const address = pageAddress(page)
+    setup.coverUrls.add(address)
+    setup.rootUrls.add(address)
+    setup.rootTally.cover(address)
     setup.bootstrap.push(page)
   }
-  addRootUrls(roots, setup.rootUrls)
+  addRootUrls(roots, setup.rootUrls, setup.rootTally.root)
   return covered
 }
 
