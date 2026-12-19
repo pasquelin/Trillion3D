@@ -22,6 +22,7 @@ import { grantWebgpuPagesCache } from './cache.ts'
 import { type WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { askFramePipelines, startProgramsAhead } from '../loop/framePipelines.ts'
+import { askEffectChain } from '../render/effectsFrame.ts'
 import { askSlotPrograms, slotsAsking } from '../slots/run.ts'
 import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { sessionClasses, tableRows } from '../../materials/table/tableClasses.ts'
@@ -177,8 +178,11 @@ export async function finishPreparation(
   // A row that asked at the last ask asks nothing again: no wait more for it.
   if (askSlotPrograms(rt, gpuDevice, asked)) await pipelinesSettled(gpuDevice, true)
   // Then what no frame waits for (`startProgramsAhead`), issued once every program the first image
-  // binds landed: it never shares the compiler with them.
+  // binds landed: it never shares the compiler with them. The effect kinds no image waits for (the
+  // motion blur, `KindRules.ahead`) with them: the first image is drawn without their passes, which
+  // join once they landed (#1677).
   startProgramsAhead(rt)
+  askEffectChain(rt, gpuDevice, false)
   diag.engineDiagnostic('render-capabilities', 'Render paths ready', {
     surfaceVersion: gpu.surfaces?.version ?? null,
     deferredLighting: !!gpu.deferred,
