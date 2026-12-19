@@ -17,16 +17,28 @@ import { createEngineCamera } from '../../../camera/engineCamera.ts'
 import { readCameraWorld } from '../../../camera/world.ts'
 import { cameraAt } from '../../../../../../tests/fixtures/hiz.ts'
 import type { ExplorerSource } from '../../prepare.ts'
+import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
+import type { Primitive } from '../../../../../sdk-core/src/contracts/geometry.ts'
 import { dynamicWorld } from './dynamic.fixture.ts'
 import { rasterVisibilityIds } from '../../../../../../bench/oracles/browser/cpu-image/raster.ts'
 
 const SIZE: [number, number] = [64, 64]
 
-/** The records a session opened on `source` collects, each holding the corners of its page, and
- *  the roots whose rank each posts. */
-async function recordsOf(source: ExplorerSource) {
-  const { scene, metadata } = source
-  const { allPages, roots } = collectClusterPages(scene.source, scene.draws, metadata, new Map(), {
+/** The records a session opened on `source` collects, with the sources that joined it since
+ *  (`joined`, each with its primitive: a session opens before its scene's cuts land, each mesh
+ *  joining as its own does), each holding the corners of its page, and the roots whose rank each
+ *  posts. */
+async function recordsOf(
+  source: ExplorerSource,
+  joined: { added: readonly DrawSource[]; primitives: readonly Primitive[] },
+) {
+  const { scene } = source
+  const metadata = {
+    ...source.metadata,
+    primitives: [...source.metadata.primitives, ...joined.primitives],
+  }
+  const draws = [...scene.draws, ...joined.added]
+  const { allPages, roots } = collectClusterPages(scene.source, draws, metadata, new Map(), {
     allowMissing: true,
   })
   for (const rec of allPages) rec.array = asIndices(await served.read(rec.url))
@@ -71,7 +83,7 @@ async function wallAndSheet(z: number) {
   mesh.position.z = z
   world.scene.add(mesh)
   await world.frame()
-  return { world, sheet, collected: await recordsOf(world.sources[0]) }
+  return { world, sheet, collected: await recordsOf(world.sources[0], world) }
 }
 
 test('a dynamic sheet behind an opaque wall is occluded by the Hi-Z test the pages pass', async () => {

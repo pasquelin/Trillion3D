@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import type { VertexRange } from '../../../placement/engineSceneUpdates.ts'
 import type { ExplorerSource } from '../../prepare.ts'
 import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
+import type { Primitive } from '../../../../../sdk-core/src/contracts/geometry.ts'
+import type { DeclaredSurface } from '../../../visibility/passes/shadeCensus.ts'
 import type { MeasuredWorldOptions } from '../../options.ts'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import { Scene } from '../scene.ts'
@@ -15,13 +17,16 @@ import '../../../wasm/sdkWasm.fixture.ts'
 
 /** A world on a session stand-in that takes every rewrite and every source in place, `reaches` the reach each
  *  carried and `boxes` a copy of its pages' boxes; `served` counts its pages,
- *  `placed` the row ranges sent it (`updatePlacements`), `added` the sources joined to it, `asked`
+ *  `placed` the row ranges sent it (`updatePlacements`), `added` the sources joined to it and
+ *  `primitives` the primitive each joined with, `opened` the options each session opened with and
+ *  `declared` the surfaces declared to it as it opened (`MeasuredWorldOptions.declared`), `asked`
  *  the frames asked of it (`invalidate`).
  *  `frame` draws as a host's `render()` does, `loop` as the session's own loop: `beforeFrame`, the
  *  draw, then `afterDraw`, the `onFrame` a world opens its sessions with (`../world.ts`).
  *  `grows`: the stand-in grows a held batch's rows in place, as a WebGPU session does. */
 export function dynamicWorld({ grows = false } = {}) {
   const added: DrawSource[] = [],
+    primitives: Primitive[] = [],
     asked = { count: 0 }
   const { session } = sessionStandIn()
   if (grows) Object.assign(session, { growsInPlace: () => true, growPlacements() {} })
@@ -30,9 +35,11 @@ export function dynamicWorld({ grows = false } = {}) {
     boxes: (Float64Array | undefined)[] = [],
     sources: ExplorerSource[] = [],
     opened: MeasuredWorldOptions[] = [],
+    declared: (readonly DeclaredSurface[] | undefined)[] = [],
     placed = { count: 0 }
   Object.assign(session, {
-    addPlacements: async (source: DrawSource) => void added.push(source),
+    addPlacements: async (source: DrawSource, primitive: Primitive) =>
+      void (added.push(source), primitives.push(primitive)),
     invalidate: () => void asked.count++,
     updatePlacements: () => void placed.count++,
     updatePlacementRuns: () => void placed.count++,
@@ -50,6 +57,7 @@ export function dynamicWorld({ grows = false } = {}) {
   })
   const open = (async (_: unknown, options: MeasuredWorldOptions, source: ExplorerSource) => (
     opened.push(options),
+    declared.push(options.declared?.surfaces),
     sources.push(source),
     session
   )) as unknown as Open
@@ -72,7 +80,8 @@ export function dynamicWorld({ grows = false } = {}) {
   }
   const end = () => (page.mock.restore(), runtime.dispose())
   return {
-    ...{ scene, runtime, rewrites, reaches, boxes, sources, served, placed, added, asked },
+    ...{ scene, runtime, rewrites, reaches, boxes, sources, served, placed, added, primitives },
+    ...{ asked, opened, declared },
     ...{ frame, loop, end },
   }
 }
