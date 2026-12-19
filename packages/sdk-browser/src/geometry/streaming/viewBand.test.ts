@@ -28,6 +28,13 @@ test('the ground under the camera is ahead whatever the view looks at', () => {
   assert.equal(viewStep(eye, [0, 1, 0], ground, 0, 10), 0)
 })
 
+test('the ground under the camera stays in band 1 however high the eye flies', () => {
+  const ground = [-50, -1, -50, 50, 0, 50],
+    high = [0, 500, 0]
+  assert.equal(viewStep(high, ahead, ground, 0, 10), 0)
+  assert.equal(viewStep(high, [0, 0, 0], ground, 0, 10), 0)
+})
+
 test('a box the cone only grazes is ahead: its bounding sphere meets the cone', () => {
   // Centre 70° off the axis, its sphere wide enough to reach inside the 60° cone.
   const off = (70 * Math.PI) / 180
