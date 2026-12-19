@@ -122,6 +122,20 @@ export function keepWindows(pollMs: number, keep: typeof keptWhy) {
   }, pollMs)
 }
 
+/** Unfolds the stats panel a first visit shows folded to its header (`layout.ts`), so its
+ *  view list and its reset button are drawn; says whether it was folded. */
+export function unfoldPanel() {
+  const heads: HTMLElement[] = []
+  const read = (root: Document | ShadowRoot) => {
+    for (const one of root.querySelectorAll<HTMLElement>('.t3s[data-compact] .t3s-head'))
+      heads.push(one)
+    for (const host of root.querySelectorAll('*')) if (host.shadowRoot) read(host.shadowRoot)
+  }
+  read(document)
+  for (const head of heads) head.click()
+  return heads.length > 0
+}
+
 /** Closes the panel's Details window by its own close button, as a viewer does; says whether one
  *  was open. */
 export function closeDetails() {
