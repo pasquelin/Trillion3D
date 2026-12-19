@@ -206,15 +206,6 @@
   "packages/page-codec-wasm/src/unpack/tests/decodes.rs": {
     "the reference": 1
   },
-  "packages/physics-jolt-wasm/src/layout.h": {
-    "the reference": 1
-  },
-  "packages/physics-jolt-wasm/src/ragdollActs.h": {
-    "the reference": 2
-  },
-  "packages/physics-jolt-wasm/src/ragdollBalance.cpp": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/api/runtimeMaterials.ts": {
     "material function": 1
   },
