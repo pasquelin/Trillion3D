@@ -148,8 +148,8 @@ type LiveReads = 'velocity' | 'feet' | 'onGround' | 'mode' | 'crouched' | 'strid
 const rigs = controllerState<CharacterRig>()
 
 /** What a character controller answers live — its body's velocity, feet, floor, mode, crouch and
- *  facing, its eye's stride, its physics —, by functions made once for every controller and reading its
- *  rig (`controllerState`). */
+ *  facing, its eye's stride, its physics —, by functions made once for every controller and
+ *  reading its rig (`controllerState`). */
 const CHARACTER_READS: PropertyDescriptorMap = {
   velocity: live(function () {
     return rigs.of(this).slot.body.velocity
