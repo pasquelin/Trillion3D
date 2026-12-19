@@ -1,7 +1,8 @@
 /**
  * THE GET-UP (`Ragdoll.reflexes.getUp`), the page's reflex beside the module's
- * (`packages/physics-jolt-wasm/src/ragdollReflexes.h`, law 5): an `'active'` ragdoll the module
- * told at rest after a fall of its own waits `1 - getUp` of its tuning's `getUp.wait`, then rises —
+ * (`ragdollReflexes.h` in `packages/physics-jolt-wasm/drivers/jolt/ragdoll/`, law 5): an
+ * `'active'` ragdoll the module told at rest after a fall of its own waits `1 - getUp` of its
+ * tuning's `getUp.wait`, then rises —
  * by the get-up clip of the side it lies on (`getUpClips`), else by its own muscles; its world's
  * animation module off, its world plays no clip, and it rises as with none.
  * With a clip, its model is turned about up and moved across it so that its animation's pelvis —
