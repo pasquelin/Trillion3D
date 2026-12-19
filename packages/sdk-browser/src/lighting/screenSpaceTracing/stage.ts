@@ -29,6 +29,7 @@ import {
   encodeScreenReflectionCompose,
   encodeScreenReflectionTemporal,
   encodeScreenReflections,
+  screenReflectionProgramsStarted,
   type ScreenSpaceInputs,
   type ScreenSpaceTargets,
 } from './frame.ts'
@@ -134,31 +135,44 @@ const prevClipToWorld = new Float64Array(16)
 const clipToPrevClip = new Float64Array(16)
 const viewProjectionNow = new Float64Array(16)
 
-/** Whether the view's reflections are the screen-space trace this image: the method says so and the view holds the last lit image to read. */
+/** Whether the view's reflections are the screen-space trace this image: the method says so, the view holds the last lit image to read
+ *  and the trace's programs landed. Those are started from the first image the method names the screen in, held image or not, so
+ *  the image that first holds one finds them made; no image waits for them (`screenReflectionProgramsStarted`, #1677). */
 export function screenReflectionsAsked(
   rt: WebgpuPagesRuntime,
   reflecting: boolean,
   sceneTraces: boolean,
 ) {
   resolveSettingsStamped(SCREEN_SPACE_TRACING_RULES, rt.context, values)
-  const reflection = rt.gpu.reflection
+  const reflection = rt.gpu.reflection,
+    device = rt.gpu.device
   const ready =
     reflecting &&
+    !!device &&
     !!reflection &&
     !!rt.gpu.surfaces &&
     !!rt.vis.gpuHiz?.depth() &&
     wantsContractLighting(rt) &&
     drawsLit(rt.run.diagnostic)
   // The scene's trace answers where the method names it and it runs; else the screen, from any method but off.
-  return (
-    ready &&
+  if (
+    !ready ||
     resolveScreenSpaceMethod(
       values.reflectionTraceKind,
       sceneTraces,
-      screenReflectionsOn(values, reflection.lit.held.valid),
+      screenReflectionsOn(values, true),
       true,
-    ) === 'screen'
+    ) !== 'screen'
   )
+    return false
+  const landed = screenReflectionProgramsStarted(
+    device,
+    rt.run.gate,
+    screenReflectionPlan(values),
+    values.screenReflectionHalfResColor,
+    screenReflectionTemporalRequired(values, !!rt.gpu.temporal?.frame?.active),
+  )
+  return landed && reflection.lit.held.valid
 }
 
 /** What a runtime keeps for this image's size and plan: made where there is none or the size, the indirect light's ratio or the stencil changed.

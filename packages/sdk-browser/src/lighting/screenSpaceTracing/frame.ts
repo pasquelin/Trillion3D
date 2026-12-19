@@ -35,6 +35,7 @@ import {
   screenSpaceLayouts,
 } from './pipelines.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { programStarted, type LandingGate } from '../deferred/compileLedger.ts'
 
 const HDR = 'rgba16float' as const
 
@@ -462,6 +463,38 @@ const reflectionDraw = (
     : stenciled
       ? pipelines.fullscreenStenciled
       : pipelines.fullscreen
+
+/**
+ * Whether every program the screen reflections of `plan` bind is compiled — the trace (its compute stage, or its draw and the stencil it
+ * marks first), the tiles' stages, the half-resolution copy (`halfRes`), the temporal filter (`temporal`) and the composition. While one
+ * is not, each is started, the session's first image's included, no frame held, and its landing tells `gate` (`programStarted`): no image
+ * waits for the reflections (#1677); the view is drawn without them meanwhile, as the image before any lit one held. Every one is started
+ * at each call, not the first missing alone, so they compile together. The denoiser's stages are its own (`encodeDenoise`).
+ */
+export function screenReflectionProgramsStarted(
+  device: GPUDevice,
+  gate: LandingGate,
+  plan: ScreenReflectionPlan,
+  halfRes: boolean,
+  temporal: boolean,
+) {
+  const pipelines = screenReflectionPipelines(device, plan.quality, plan.denoise)
+  let ready = programStarted(device, screenReflectionComposePipeline(device), gate)
+  if (halfRes) ready = programStarted(device, screenHalfResPipeline(device), gate) && ready
+  if (temporal)
+    ready = programStarted(device, screenReflectionTemporalPipeline(device), gate) && ready
+  if (plan.tiles) {
+    const tiles = screenReflectionTilePipelines(device)
+    ready = programStarted(device, tiles.mark, gate) && ready
+    ready = programStarted(device, tiles.list, gate) && ready
+  }
+  if (plan.compute && !plan.tiles && !plan.stencil)
+    return programStarted(device, pipelines.compute, gate) && ready
+  const stenciled = plan.stencil && !plan.tiles
+  if (stenciled) ready = programStarted(device, pipelines.stencil, gate) && ready
+  const draw = reflectionDraw(pipelines, plan.tiles, plan.show, stenciled)
+  return programStarted(device, draw, gate) && ready
+}
 
 /** The draws of the reflections: over the whole view (behind the stencil it marks first, where asked) or over the tiles by an indirect draw. */
 function encodeReflectionDraws(
