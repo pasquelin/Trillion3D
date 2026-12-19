@@ -177,6 +177,13 @@ export function contentsArriving(
   }
 }
 
+/** What a world tells the session it opens is still on its way (`contentsArriving`), weighing the
+ *  stand-in each mesh still cut shows meanwhile (`cuts.standIn`, the coarse version of a large
+ *  static surface): a mesh ahead past where its stand-in strays by a pixel holds no first image.
+ *  @internal */
+export const worldArriving = (parts: WorldRuntimeParts) =>
+  contentsArriving(parts, parts.contents.cuts.standIn)
+
 /** The session opened on `built`, with the options it opens under; none, said, when it fails. */
 async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof buildWorldSource>) {
   const { inputs, state, placeCamera, moveNamed } = parts
@@ -203,7 +210,7 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
       scope,
       onContentRefused: (what, reason) => noticeRefused(inputs.diagnostic.notices, what, reason),
       placedTargets: parts.contents.placed,
-      arriving: contentsArriving(parts),
+      arriving: worldArriving(parts),
       declared: parts.contents.declared,
       onPartitionOutgrown: () =>
         noticeRefused(
