@@ -80,7 +80,7 @@ export const drainsAgain = (seen: unknown, now: unknown, unsettled: () => boolea
 export const verifyImages = (phases: number) => Math.max(phases, ROWS_HEARD) + 1
 
 /**
- * THE STILL VIEW'S HEARING: on a view whose scene and view stand (`still`), the `ROWS_HEARD` images after a pass that landed tiles or left
+ * THE STILL VIEW'S HEARING: on a view whose camera stands (`still`, the view's revision: a scene that streams in moves it not), the `ROWS_HEARD` images after a pass that landed tiles or left
  * some on their way (`quiet`, which neither lets grow), hear every pixel, every other row naming its first missing pick, as a barrier's images do.
  * Tiles still on their way do not stop it (#1677): a tile in flight named again starts no second read, and waiting for the slowest of a round
  * before hearing the next made the discovery serial — one pixel in 256 spoke meanwhile, and long-district trickled its textures for 40 s, ten a
