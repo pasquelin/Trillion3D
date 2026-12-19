@@ -74,9 +74,13 @@ All debris stay in the worker, told once as a warning, while the world holds:
 - water, a `restitutionThreshold` or a `penetrationSlop` of its own, or a scene that is moved;
 - a body that moves and stops debris, or a static tapered cylinder.
 
-Debris meet the colliders of compiled models (`debrisTiles.test.ts`). The worker reads the triangles
-of a tile once its body is in, and the page gives them to the GPU some frames later, one full tile a
-frame. While a tile waits, the debris that could reach it are the worker's, so none falls through it.
+Debris meet the colliders of compiled models (`debrisTiles.test.ts`). Once the body of a tile is in,
+the worker reads the triangles of its shape, once for all its copies. It then builds the tree of each
+copy, where the copy stands, and transfers it to the page (`debris/tileTrees.ts`). The page gives the
+tree to the GPU and builds none itself. The worker builds between the page's messages, 4096 triangles at
+most in a turn: that is the largest tile. So the steps of a frame wait for one turn at most, however many
+tiles come at once. While a tile waits, the debris that could reach it are the worker's, so none falls
+through it. A tile that its model moves waits until it stands still for a frame.
 The GPU holds 80 bytes a triangle, for each placement: 80 MiB at most.
 
 Debris in flight go on in the worker, from the last state read, when one of these comes, when the

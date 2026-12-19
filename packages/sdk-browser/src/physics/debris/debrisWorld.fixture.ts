@@ -11,9 +11,11 @@ import { fakeDevice } from '../../../../physics-jolt-wasm/drivers/debris-gpu/fak
 import type { ParentsOnGpu } from '../../placement/compose/gpuParents.ts'
 import { createPlacementRows } from '../../placement/rows/rows.ts'
 import { families } from '../../session/host/families.ts'
+import type { ToPhysics } from '../protocol.ts'
 import { fakeWorkers, idleTick, loaded } from '../worker.fixture.ts'
 import { worldPhysicsAlone } from '../worldPhysics.fixture.ts'
 import type { WorldPhysicsOptions } from '../worldPhysicsOptions.ts'
+import { createTileTrees, type TreeAnswer, type TreeAsk } from './tileTrees.ts'
 
 const turn = () => new Promise((done) => setTimeout(done, 0))
 
@@ -30,18 +32,34 @@ function listen(writer: object, log: string[]) {
   }
 }
 
+/** The worker's answer to `one`, its shape made of the triangles `corners`. */
+export function treeOf(one: TreeAsk, corners: Float32Array) {
+  const answers: TreeAnswer[] = []
+  const fail = (error: unknown) => {
+    throw error
+  }
+  const now = (turn: () => void) => turn()
+  createTileTrees(
+    () => corners,
+    (answer) => answers.push(answer),
+    fail,
+    now,
+  ).ask(one, false)
+  return answers[0]
+}
+
 /** A world on `options`, its session running and its debris driver made where it asks for one. */
 export async function debrisWorld(options: WorldPhysicsOptions = { gpuDebris: true }) {
   // The worker answers each advance at once: its own bodies rest there.
   let stepped: number | undefined,
     heard = 0
-  /** The shapes whose triangles the page asked the worker for, in order. */
-  const read: number[] = []
+  /** The trees the page asked the worker for, in order. */
+  const read: TreeAsk[] = []
   const { workers, ready, restore } = fakeWorkers((message) => {
-    const { type, to, handle } = message as { type: string; to: number; handle: number }
-    if (type === 'advance') stepped = to
-    else if (type === 'commands') heard++
-    else if (type === 'triangles') read.push(handle)
+    const said = message as ToPhysics
+    if (said.type === 'advance') stepped = said.to
+    else if (said.type === 'commands') heard++
+    else if (said.type === 'tileTree') read.push(said)
   })
   const fake = fakeDevice(),
     device = withDestroy(fake.device)
@@ -97,9 +115,9 @@ export async function debrisWorld(options: WorldPhysicsOptions = { gpuDebris: tr
   return {
     ...{ scene, physics, fake, engine, drawn, log, workers, restore, rows, read },
     frame,
-    /** The worker answers the shape `handle` made of the triangles `corners`. */
-    tell: (handle: number, corners: Float32Array) =>
-      workers[0].onmessage({ data: { type: 'triangles', handle, corners } }),
+    /** The worker answers the question `one`, its shape made of the triangles `corners`. */
+    tell: (one: TreeAsk, corners: Float32Array) =>
+      workers[0].onmessage({ data: treeOf(one, corners) }),
     /** `count` frames, every read of the records landing between two. */
     async frames(count: number) {
       let moving = false

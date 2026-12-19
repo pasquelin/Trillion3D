@@ -22,6 +22,7 @@ import { JOLT_THREAD_LOADED, runJoltThread } from './joltThreads.ts'
 import type { FromPhysics, ToPhysics } from './protocol.ts'
 import type { createTickResults } from './step/tickResults.ts'
 import { createCharacterDriver } from './character/characterDriver.ts'
+import { createTileTrees } from './debris/tileTrees.ts'
 import { createWaterStep } from './water/water.ts'
 import type { createThreadTuner } from './threadTuner.ts'
 import { createStepTimes } from './step/stepTimes.ts'
@@ -58,8 +59,15 @@ const inbox: ToPhysics[] = []
 let step = PHYSICS_STEP,
   at = 0,
   owing = 0
-/** The shapes whose triangles the page asked for, their restore among the commands `queued`. */
-const reads: number[] = []
+/** The trees of the compiled tiles the page's GPU debris meet. */
+const trees = createTileTrees(
+  (handle) => jolt!.shapeTriangles(handle),
+  (answer) => {
+    const { tree } = answer
+    scope.postMessage(answer, tree ? [tree.nodes, tree.triangles.buffer] : [])
+  },
+  fail,
+)
 let failed = false,
   /** The page's messages that may wake the world run so far, and how many had run when the page
    *  was last told the world rests: told again only after another (`PhysicsResults.heard`). */
@@ -79,7 +87,8 @@ function fail(error: unknown) {
   scope.postMessage({ type: 'error', code, message, fatal: true })
   jolt = results = null
   failed = true
-  queued.length = received.length = inbox.length = reads.length = 0
+  queued.length = received.length = inbox.length = 0
+  trees.stop()
 }
 
 /** Whether the world asks for steps: a body awake, a command queued, a leave owed (one held back
@@ -105,7 +114,7 @@ function run(dt: number) {
   for (const buffer of received) spent.push(buffer)
   received.length = 0
   character.read(jolt!.character(), dt)
-  while (reads.length) tellTriangles(reads.shift()!)
+  trees.ran()
   results!.gather(count, dt > 0, dt > 0 ? at + 1 : at)
   // What the next advance asks of the world: read after every step, whichever message it ran in.
   active = jolt!.active()
@@ -157,12 +166,6 @@ function answer({ type, id, query }: Extract<ToPhysics, { type: 'cast' | 'overla
   scope.postMessage({ type, id, hits }, [hits.buffer])
 }
 
-/** The triangles of the shape `handle`, copied out of the module. */
-function tellTriangles(handle: number) {
-  const corners = jolt!.shapeTriangles(handle)
-  scope.postMessage({ type: 'triangles', handle, corners }, [corners.buffer])
-}
-
 /** The state the session opened in this one's place takes on, as the steps sent before the ask
  *  left it (`carry.cpp`), the character's drive with it. */
 function carryOut({ bodies, vehicles }: Extract<ToPhysics, { type: 'carryOut' }>) {
@@ -174,11 +177,9 @@ function carryOut({ bodies, vehicles }: Extract<ToPhysics, { type: 'carryOut' }>
 function handle(message: ToPhysics) {
   if (message.type === 'advance') return advance(message)
   if (message.type === 'cast' || message.type === 'overlap') answer(message)
-  // Asked behind the restore of its shape, which waits for a step: told once that one ran.
-  else if (message.type === 'triangles') {
-    if (queued.length) reads.push(message.handle)
-    else tellTriangles(message.handle)
-  }
+  // Asked behind the restore of its shape, which waits for a step: built once that one ran.
+  else if (message.type === 'tileTree') trees.ask(message, queued.length > 0)
+  else if (message.type === 'tileForget') trees.forget(message.handle)
   // An ignore set holds for the queries after it, which it is posted before.
   else if (message.type === 'ignore') jolt!.ignoreSet(message.set, message.ids)
   else if (message.type === 'water') water.set(message.water, message.at)

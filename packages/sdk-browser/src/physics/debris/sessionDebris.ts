@@ -27,6 +27,7 @@ import type { Drawn } from './debrisPlacing.ts'
 import { createDebrisReach, type Launched } from './debrisReach.ts'
 import { createDebrisStatics } from './debrisStatics.ts'
 import { createDebrisTiles } from './debrisTiles.ts'
+import type { TreeAnswer } from './tileTrees.ts'
 
 /** Steps from a look at which bodies came to rest to the next: the driver reads them as often. */
 const LOOK_EVERY = 15
@@ -67,9 +68,7 @@ function debrisOf(c: SessionParts, world: DebrisWorld) {
     tiles.given()
     c.invalidate()
   })
-  const tiles = createDebrisTiles(flight.driver, (handle) =>
-    c.worker.postMessage({ type: 'triangles', handle }),
-  )
+  const tiles = createDebrisTiles(flight.driver, (message) => c.worker.postMessage(message))
   const statics = createDebrisStatics(c.bodies.meshes, flight.driver)
   return {
     ...{ c, world, flight, statics, tiles, flying: new Map<number, Flying>() },
@@ -200,7 +199,7 @@ function clearOfTiles(d: Debris, seconds: number) {
     if (d.tiles.waitsNear(launched.at, d.reach.of(launched))) handOver(d, index)
 }
 
-/** The static world as the frame finds it: what the page moved given again, then the tiles read since.
+/** The static world as the frame finds it: what the page moved given again, then the tiles built since.
  *  The restore of a tile asked for goes to the worker ahead of the question. Whether tiles wait for
  *  nothing but the next frame. */
 function settleWorld({ c, statics, tiles, flight }: Debris) {
@@ -290,9 +289,9 @@ export function createSessionDebris(c: SessionParts, world: DebrisWorld) {
     /** A compiled tile's body is in the module, in slot `index`; or moved there with its model. */
     tileIn: tiles.joined,
     tileMoved: tiles.moved,
-    /** The worker read the triangles `corners` of the shape `handle`. */
-    tileRead(handle: number, corners: Float32Array) {
-      tiles.answered(handle, corners)
+    /** The worker built the tree of a tile. */
+    tileBuilt(answer: TreeAnswer) {
+      tiles.answered(answer)
       c.invalidate()
     },
     /** The page moved or hid slot `index`'s mesh, which stands at `position` turned by `quaternion`:
