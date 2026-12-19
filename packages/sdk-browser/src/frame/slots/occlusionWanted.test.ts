@@ -5,10 +5,14 @@
 // otherwise. The row reads the settings and the frame's facts alone, as it does while the code is absent.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { AMBIENT_OCCLUSION_SLOT } from '../../modules/ambientOcclusion/engine.ts'
+import {
+  AMBIENT_OCCLUSION_SLOT,
+  ambientOcclusionAhead,
+} from '../../modules/ambientOcclusion/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createWebgpuBounceState } from '../backend/state/bounce.ts'
 import { combinationInto, combinationNamed, occlusionOracle } from './censusOcclusion.fixture.ts'
+import { servedFamily } from './passSlot.fixture.ts'
 
 /** A runtime as the row reads it, holding the combination `has` (`combinationInto`): a lit store. */
 function runtimeOf(has: Parameters<typeof combinationInto>[1]) {
@@ -61,4 +65,21 @@ test('the row wants nothing in a view whose own switch draws no light', () => {
   assert.equal(AMBIENT_OCCLUSION_SLOT.wanted(rt), true)
   Object.assign(rt.views.active.overrides, { lighting: false })
   assert.equal(AMBIENT_OCCLUSION_SLOT.wanted(rt), false)
+})
+
+test('the preparation fetches the code as it starts where the image would draw it, and nowhere else', () => {
+  // Asked only at the preparation's end (`askPassSlots`), it came a round trip after the first
+  // image's passes (#1677).
+  const served = servedFamily('ambientOcclusion', async () => ({ passSlot: {} }))
+  const saying = (...yes: string[]) => runtimeOf((dimension) => yes.includes(dimension))
+  try {
+    ambientOcclusionAhead(saying('intensity', 'lit'))
+    assert.equal(served.asked(), 0, 'the occlusion off fetches nothing')
+    ambientOcclusionAhead(saying('on', 'intensity'))
+    assert.equal(served.asked(), 0, 'a raw view fetches nothing')
+    ambientOcclusionAhead(saying('on', 'intensity', 'lit'))
+    assert.equal(served.asked(), 1)
+  } finally {
+    served.restore()
+  }
 })
