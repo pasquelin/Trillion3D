@@ -160,3 +160,31 @@ const stop = world.onLoading(({ waiting, words, completed, total, fault }) => {
   bar.value = total ? completed / total : NaN
 })
 ```
+
+## What loads first: the load priority
+
+The engine loads by where things stand to the camera: ahead and near first, then beside, behind,
+then far. The first image waits for what stands ahead near the camera; the far and the sides show
+first by their simplified versions (HLOD), then refine. A page ranks its own objects within that
+order by one load priority scale, from 0 (the highest) to 255 (the lowest), or one of five words:
+
+| Word       | Mark | What it does                                                             |
+| ---------- | ---- | ------------------------------------------------------------------------ |
+| `critical` | 0    | Loads before everything; the first image waits for it wherever it stands |
+| `high`     | 64   | Loads before the normal objects of the same place                        |
+| `normal`   | 128  | The default                                                              |
+| `low`      | 192  | Loads after the normal objects of the same place                         |
+| `deferred` | 255  | Loads after everything; the first image never waits for it               |
+
+An object holds it as `loadPriority`, a word written read as its mark (`LOAD_PRIORITY`); the
+meshes under it read it unless they hold one of their own. A model takes it as it loads, a
+partition's source as it is added:
+
+```js
+const player = await world.scene.load('player/manifest.json', { priority: 'critical' })
+skyline.loadPriority = 'deferred'
+partition.addSource({ object: vehicle, priority: 'high' })
+```
+
+Give `critical` to what the player must see at once — the player, their vehicle, the world's
+interface —, `deferred` to what may come late. A value the scale does not take is refused by name.
