@@ -1,14 +1,6 @@
 import { createLitProgram, type LitProgram } from './litProgram.ts'
 import type { DeferredBindings } from './program.ts'
-import {
-  CUT_COUNT,
-  cutsIn,
-  keyOf,
-  servingOf,
-  twinOf,
-  variantLabel,
-  type ContractKey,
-} from './contractCuts.ts'
+import { cutsIn, keyOf, servingOf, twinOf, variantLabel, type ContractKey } from './contractCuts.ts'
 
 /** A lit program: compiled, compiling or failed, and whether a frame asked for it. */
 type Variant<P> = {
@@ -60,6 +52,11 @@ export function createLitVariants<P>(
 ) {
   const table = new LitVariantTable(build, options)
   return {
+    /** How many program slots the pass made, each at its first ask: a handful, never the table of
+     *  every set of cuts. @internal Read by contractVariants.test.ts. */
+    get slots() {
+      return table.variants.size
+    },
     /** The program to light this frame with, compiling the asked one; `undefined` if none is ready.
      *  `narrow` is the lists' width, which `key`'s own is not read for. */
     pick(bounce: boolean, narrow: boolean, set: number, onFailure?: (error: unknown) => void) {
@@ -107,8 +104,8 @@ export function createLitVariants<P>(
       return Promise.all([...table.asked].map((variant) => variant.pending)).then(() => {})
     },
     release() {
-      for (const variant of table.variants.flat())
-        if (variant.program) options.dispose?.(variant.program)
+      for (const slot of table.variants.values())
+        for (const variant of slot) if (variant.program) options.dispose?.(variant.program)
     },
   }
 }
@@ -123,7 +120,9 @@ const standIn = (narrow: boolean, set: number) =>
 /** The lit programs of one pass (`createLitVariants`), `variants[slotOf(narrow, cuts)][+bounce]`:
  *  each compiled once, a failed one replaced by its stand-in. */
 class LitVariantTable<P> {
-  readonly variants: Variant<P>[][] = Array.from({ length: 2 << CUT_COUNT }, () => [{}, {}])
+  /** By slot, each made at its first ask (#1677): of the `2 << CUT_COUNT` a pass could hold, a
+   *  frame asks a handful, and a table made whole cost every build of the pass's programs. */
+  readonly variants = new Map<number, Variant<P>[]>()
   /** The programs a frame asked for, a handful of a table of tens of thousands: what every frame
    *  waits on (`settle`), read without walking the table. */
   readonly asked = new Set<Variant<P>>()
@@ -137,7 +136,10 @@ class LitVariantTable<P> {
     this.options = options
   }
   variant(narrow: boolean, set: number, bounce: boolean) {
-    return this.variants[slotOf(narrow, set)][+bounce]
+    const at = slotOf(narrow, set)
+    let slot = this.variants.get(at)
+    if (!slot) this.variants.set(at, (slot = [{}, {}]))
+    return slot[+bounce]
   }
   /** Compiles this program once, and a special one's twin beside it; a failure lets its stand-in
    *  light the frames that asked for it, whose arrival redraws them. */
@@ -176,8 +178,8 @@ class LitVariantTable<P> {
   /** The best program of one width ready to serve a frame of cuts `set` (`lending`). */
   private lendingOf(bounce: boolean, narrow: boolean, set: number) {
     for (const own of servingOf(set)) {
-      const slot = this.variants[slotOf(narrow, own)]
-      const program = slot[+bounce].program ?? slot[0].program
+      const slot = this.variants.get(slotOf(narrow, own))
+      const program = slot && (slot[+bounce].program ?? slot[0].program)
       if (program) return program
     }
   }
