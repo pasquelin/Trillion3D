@@ -27,6 +27,7 @@ import {
 import { worldPhysicsAlone } from '../../../packages/sdk-browser/src/physics/kit.fixture.ts'
 import { worldOf } from '../../../packages/sdk-browser/src/modules/worldGrid/kit.fixture.ts'
 import { STREAMING_SOURCE_RULES } from '../../../packages/sdk-core/src/contracts/streamingSourceOptions.ts'
+import { OBJECT_SWITCH_RULES } from '../../../packages/sdk-core/src/contracts/objectAbi.ts'
 import {
   LISTENER_RULES,
   WorldListener,
@@ -124,9 +125,14 @@ const resolveMobility: Maker['resolve'] = (object, field) =>
   field === 'mobility' ? resolvedMobility({ mark: nodeCasting(object as Object3D) }) : undefined
 
 /** A node of one kind made by `make`, given back by destroying it. */
+/** The rule of the load priority every node takes, a word or a number (`Object3D.loadPriority`):
+ *  the range of a node whose kind reads no rule table of its own. */
+const NODE_PRIORITY = [{ loadPriority: OBJECT_SWITCH_RULES.loadPriority }]
+
 const node = (make: () => Object3D): Omit<Maker, 'plain'> => ({
   resolve: resolveMobility,
   kinds: () => [],
+  ranges: NODE_PRIORITY,
   make() {
     const made = make()
     return { object: made, release: () => made.destroy() }
@@ -202,6 +208,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
       const made = camera[kind as 'perspective' | 'orthographic']()
       return { object: made, release: () => made.destroy() }
     },
+    ranges: NODE_PRIORITY,
   },
   Mesh: {
     plain: 'triangles',
@@ -225,6 +232,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
       const release = () => [made, source].forEach((n) => n.destroy())
       return { object: made, release: () => (release(), shape.dispose(), matter.dispose()) }
     },
+    ranges: NODE_PRIORITY,
   },
   PhysicsBodyOptions: {
     plain: null,
