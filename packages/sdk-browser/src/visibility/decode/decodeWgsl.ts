@@ -26,7 +26,7 @@ import {
 import { DIAGNOSTIC_DRAWN_AS_WGSL } from '../../diagnostic/see/colors.ts'
 import { PAGE_INFO_COPY_STRUCT_WGSL, PAGE_INFO_STRUCT_WGSL } from '../shader/pageWgsl.ts'
 import { VIS_TRIANGLE_BITS } from '../visWords.ts'
-import { FLAG_HOLDOUT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY } from '../types.ts'
+import { FLAG_HOLDOUT, FLAG_MASK, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY } from '../types.ts'
 import { VIS_WORK_WGSL } from './contract.ts'
 import { DEPTH_LAYER_BIAS_UNITS, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 
@@ -58,7 +58,7 @@ const decodeStructs = wgslVariants((copies) =>
   wgslBlock(
     'DECODE_STRUCTS',
     [],
-    `${CLUSTER_INFO.wgsl}\n${(copies ? PLACEMENT_INFO : PLACEMENT_INFO_PLAIN).wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES, LAYER_UNITS: DEPTH_LAYER_BIAS_UNITS, MAX_DEPTH_LAYER })}`,
+    `${CLUSTER_INFO.wgsl}\n${(copies ? PLACEMENT_INFO : PLACEMENT_INFO_PLAIN).wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, FLAG_MASK, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES, LAYER_UNITS: DEPTH_LAYER_BIAS_UNITS, MAX_DEPTH_LAYER })}`,
   ),
 )
 
@@ -174,8 +174,9 @@ const decodeKernelText = (
  let c=info[i+p.infoShift];
  var page:PageInfo;
  page.world=worldOf(w);
- page.flags=c.flags|select(0u,FLAG_HOLDOUT,(p.switches&PLACEMENT_HOLDOUT)!=0u);
- page.marks=p.switches&PLACEMENT_PAGE_MARKS;
+ // A root that arrives (\`c.arrival\`, \`../arrival.ts\`) is a cutout row while its dither runs, its stamp in its marks.
+ page.flags=c.flags|select(0u,FLAG_HOLDOUT,(p.switches&PLACEMENT_HOLDOUT)!=0u)|select(0u,FLAG_MASK,c.arrival!=0u);
+ page.marks=(p.switches&PLACEMENT_PAGE_MARKS)|c.arrival;
  page.pageOffset=c.pageOffset;
  page.indexCount=c.indexCount;
  page.vertexBase=c.vertexBase;
@@ -225,7 +226,8 @@ ${copies ? COPY_TEXT : ''} pages[v]=page;
  * draws copies of models' instances), a copy's random number and fade, the fade's two floats packed
  * as half floats: the variant of a session that draws none reads not a word more). The offset's words are the surface's with the object's, as
  * the object says: zero when the object does not evaluate the surface's offset, unless the surface
- * always does. A blended cluster has no record here, the blend pass draws it from its own: its slot is left empty (`leaveEmpty`). A cluster
+ * always does. A root cluster that arrived after the first image, while its dither runs, is a cutout
+ * row, its record's stamp carried in its marks (`../arrival.ts`). A blended cluster has no record here, the blend pass draws it from its own: its slot is left empty (`leaveEmpty`). A cluster
  * whose vertices a deformation moves is listed for the deformation, which runs between the decode
  * and the rasters (`../../modules/deformation/computeWgsl.ts`).
  */

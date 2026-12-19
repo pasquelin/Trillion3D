@@ -210,7 +210,7 @@ export const rasterPixelWgsl = (masks: MaskSet = NO_MASKS, wide = false) => {
     `RASTER_PIXEL_WGSL(${key})`,
     [
       RASTER_TRI_WGSL,
-      maskKeepWgsl(maskAlphaWgsl(false), masks),
+      maskKeepWgsl(maskAlphaWgsl(false), masks, false, true),
       visWriteWgsl(wide),
       wide ? RASTER_PASSES_WIDE : RASTER_PASSES_SPLIT,
       pixelOffset,

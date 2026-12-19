@@ -1,3 +1,4 @@
+import { arrivalShown } from './arrivalDither.ts'
 import { blueNoiseLanded } from '../../gpu/noise/blueNoiseTextures.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import type { ViewCamera } from '../../camera/world.ts'
@@ -277,6 +278,8 @@ function resetFrameCounters(rt: WebgpuPagesRuntime) {
     lightingPhase(rt),
     // The noise walks the image only where a temporal pass averages it and the sequences run.
     taaRuns(rt) && context.freezeTemporalSequences !== true,
+    // The rows that arrive are dithered in the page's own view alone, never in a capture.
+    arrivalShown(rt),
   )
   run.feedbackWritten = false
   run.hizPyramidFresh = false

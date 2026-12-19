@@ -3,6 +3,7 @@ import { updateTransparentSpan } from '../../blend/transparent/spans.ts'
 import { createResidencyFollower } from '../../geometry/residency/residencyFollow.ts'
 import { createClusterResidency } from '../../geometry/cluster/clusterResidency.ts'
 import { createInfoWriter } from '../../geometry/cluster/infoWrite.ts'
+import { stampsArrival } from '../render/arrivalDither.ts'
 import { createClusterMeasure } from '../../geometry/dag/info/measure.ts'
 import { placementSource } from '../render/placementTables.ts'
 import type { WebgpuResidencySets } from '../../geometry/residency/sets.ts'
@@ -84,6 +85,9 @@ export function createClusterSyncFor(
     onResidenceChange: () => run.gate.resourcesChanged(CAUSE.pageResidence),
     refused: residency.refused,
     onRefused: (page) => rt.rays?.moved(page),
+    // A root that arrives after the first image is dithered in (`../../visibility/arrival.ts`).
+    arrives: (rec) => stampsArrival(rt, rec),
+    clock: () => run.graphClocks.realTime,
   })
 }
 

@@ -291,7 +291,7 @@ ${visFragment(wide, clipping, maskKnowsPixel(masks), moves)}
       PAGE_LOOKUP_WGSL,
       PAGE_SHAPE_WGSL,
       materialTableWgsl(VIS_BINDINGS.material),
-      maskKeepWgsl(maskAlphaWgsl(false), masks),
+      maskKeepWgsl(maskAlphaWgsl(false), masks, false, true),
       PAGE_GEOMETRY_WGSL,
       maskUvWgsl(VIS_BINDINGS.normals),
       ...(wide ? [visWriteWgsl(true), pixelOffset] : [VIS_KEY_WGSL, VIS_OUT_WGSL]),
