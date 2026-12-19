@@ -9,10 +9,15 @@ import { createListeners } from '../runtime/listeners.ts'
 export class Observed {
   /** Who hears every write, once an owner listens (`listen`); never the page. */
   _changes: ReturnType<typeof createListeners<[]>> | null = null
+  /** The owner the value is a part of, told first by `heard` (`own`): a scene node's pose, one
+   *  function for every node, where a listener of its own made a closure and a set per value. */
+  _owner: object | null = null
+  _heard: ((owner: never) => void) | null = null
 
-  /** Tells the owners, when there are any, making nothing (`notify`): a page writes values at each
-   *  image. */
+  /** Tells its owner, then the others, when there are any, making nothing (`notify`): a page writes
+   *  values at each image. */
   protected _changed(): this {
+    this._heard?.(this._owner as never)
     this._changes?.notify()
     return this
   }
@@ -61,6 +66,14 @@ export class ObservedComponents extends Observed {
  *  listener already held is not held twice. */
 export function listen(value: Observed, listener: () => void) {
   ;(value._changes ??= createListeners()).subscribe(listener)
+}
+
+/** `owner`, of which `value` is a part, is told every write first, by `heard` — one function for
+ *  every owner of its kind, no closure made (#1677) —, before the listeners (`listen`). One owner
+ *  a value: a scene node's position, quaternion, rotation and scale (`bindPose`). */
+export function own<O extends object>(value: Observed, owner: O, heard: (owner: O) => void) {
+  value._owner = owner
+  value._heard = heard as (owner: never) => void
 }
 
 /** Takes `listener` off the value, the other owners kept. */
