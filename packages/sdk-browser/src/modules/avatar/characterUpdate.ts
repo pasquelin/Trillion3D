@@ -1,6 +1,7 @@
 import type { createChangeGate } from '../../camera/controls/base.ts'
 import {
   readInput,
+  type BodyInput,
   type BodySlot,
   type CharacterKeys,
 } from '../../camera/controls/characterInput.ts'
@@ -10,6 +11,7 @@ import type { createHead } from '../../camera/controls/look.ts'
 import type { ControlPose } from '../../camera/controls/pose.ts'
 import type { ControlCamera } from '../../camera/controls/types.ts'
 import type { createCharacterEye } from '../../../../sdk-core/src/collision/characterEye.ts'
+import { bodyHeading, turnToward } from '../../../../sdk-core/src/collision/characterFacing.ts'
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import {
   rotateByQuaternion,
@@ -40,6 +42,8 @@ export function createCharacterBuffers() {
     /** What the camera's placement reads from the body's last advance: its seconds, owed until the
      *  camera is placed, the head's yaw and the eye's bob. */
     owed: { delta: 0, yaw: 0, bob: 0 },
+    /** The yaw the body faces (`bodyYaw`), the head's at its first step (`faced` false before). */
+    facing: { yaw: 0, faced: false },
     /** Whether the camera is the eye, worked out at each write of the arm (`hearArm`): the arm
      *  still (`ArmPlan.still`), hung from the eye, following the look. */
     atEye: true,
@@ -139,6 +143,7 @@ export function advanceCharacter(rig: CharacterRig, delta: number) {
   readUpdateInput(rig, owed.yaw)
   const feet = slot.body.advance(delta, input, rig.events)
   for (let k = 0; k < 3; k++) rig.feet[k] = feet[k]
+  faceBody(rig, delta, input, owed.yaw)
   owed.bob = eye.offset(delta, slot.body.velocity, slot.body.onGround)
   owed.delta += delta
 }
@@ -154,6 +159,17 @@ function placeAtEye(rig: CharacterRig) {
   owed.delta = 0
   rig.arm.rest()
   return writePose(rig, origin, orientation)
+}
+
+/** Turns the body toward what `bodyFacing` asks of this step — the walk `wish` asked, its velocity
+ *  or the head's `yaw` —, at most `bodyTurnSpeed` (`characterFacing.ts`); at its first step it
+ *  stands as the head. */
+function faceBody(rig: CharacterRig, delta: number, wish: BodyInput, yaw: number) {
+  const { api, facing } = rig
+  if (!facing.faced) facing.yaw = yaw
+  facing.faced = true
+  const aim = bodyHeading(api.bodyFacing, wish.wishX, wish.wishZ, rig.slot.body.velocity, yaw)
+  facing.yaw = turnToward(facing.yaw, aim, api.bodyTurnSpeed, delta)
 }
 
 /** Places the camera on the arm (`armCamera.ts`) where the last advance left the body, over
@@ -219,6 +235,7 @@ const STILL = { wishX: 0, wishY: 0, wishZ: 0, jump: false, crouch: false }
 export function restCharacter(rig: CharacterRig, delta: number) {
   const feet = rig.slot.body.advance(delta, STILL, rig.events)
   for (let k = 0; k < 3; k++) rig.feet[k] = feet[k]
+  faceBody(rig, delta, STILL, rig.owed.yaw)
 }
 
 /** The world's camera changed to `camera`: the character places it from now on, its `object` with

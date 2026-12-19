@@ -1,6 +1,8 @@
 import type { CharacterEvents, CharacterInput } from './characterDrive.ts'
+import type { BodyFacing } from './characterFacing.ts'
 import { MOVEMENT_DEFAULTS, type CharacterMovementSettings } from './characterMovement.ts'
 import type { CharacterMode } from './characterModes.ts'
+import { TAU } from '../../../math/src/constants.ts'
 import type { CollisionChannel } from '../physics/body/engine.ts'
 
 /**
@@ -49,6 +51,12 @@ import type { CollisionChannel } from '../physics/body/engine.ts'
  *   eye make a screen show less than the hips travel, and no measurement in this repository
  *   fixes how much: a jump dips the eye about 9 cm, a 2 m fall 18 cm. Sensitivity: the depth is
  *   linear in the value.
+ * - BODY FACING `wish`, the engine's default: the body turns to face the walk asked, turned by the
+ *   head's yaw, never the way it slides; asked nothing it keeps its way (`characterFacing.ts`). A
+ *   ball or a vehicle faces its velocity (`movement`), a body turned with the look its head (`look`).
+ * - BODY TURN SPEED 2π rad/s (360°/s), declared: stands for a person turning on the spot, a half
+ *   turn in half a second. 0 turns the body at once. Sensitivity: the time of a turn is inverse in
+ *   it.
  * - MASS 100 kg, the engine's default: the weight the body presses on what it stands on, `mass × g` =
  *   981 N. Physics backend only.
  * - PUSH STRENGTH 250 N, declared: stands for the horizontal force an adult man sustains pushing
@@ -92,6 +100,12 @@ export interface CharacterSettings extends CharacterMovementSettings {
   /** Character only: seconds from touch-down to the lowest point of the eye's landing dip, as deep as the impact is fast; 0.06 by default, 0 turns it off.
    *  @defaultValue 0.06 @unit seconds */
   landingDip: number
+  /** Character only: what the body turns to face (`bodyYaw`): `wish`, the walk asked, turned by the head's yaw, never the way the body slides; `movement`, its horizontal velocity, as a ball or a vehicle; `look`, the head's yaw. Asked nothing, the body keeps its way; `wish` by default.
+   *  @defaultValue "wish" */
+  bodyFacing: BodyFacing
+  /** Character only: fastest the body turns to face, radians per second; 2π (a turn a second) by default, 0 at once.
+   *  @defaultValue 6.283185307179586 @unit radiansPerSecond */
+  bodyTurnSpeed: number
   /** Character only, with physics: kilograms the body presses on what it stands on; 100 by default.
    *  @defaultValue 100 @unit kilograms */
   mass: number
@@ -181,6 +195,8 @@ export const HUMAN_BODY: Readonly<CharacterSettings> = Object.freeze({
   maxSlope: Math.acos(0.71),
   headBob: 0.035,
   landingDip: 0.06,
+  bodyFacing: 'wish',
+  bodyTurnSpeed: TAU,
   mass: 100,
   pushStrength: 250,
   // The movement modes' numbers are the engine's defaults: a crouch to a 0.4 m half height at
