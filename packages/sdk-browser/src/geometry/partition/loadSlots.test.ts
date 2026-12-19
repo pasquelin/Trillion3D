@@ -13,55 +13,56 @@ const at = (key: number, distance: number, always = false): LoadingCell => ({
 })
 const schemes = ['hashSet', 'spatialHash'] as const
 
-test('a cell always loaded ranks after every other, on either kind of grid, however listed', () => {
+test('a cell always loaded ranks before every other, on either kind of grid, however listed', () => {
   const streaming = resolveWorldStreaming({})
-  // The always loaded one, the widest, highest and nearest there is, still ranks last.
-  const always = { ...at(9, 0, true), extent: 1e9, level: 9 }
+  // The always loaded one, the narrowest, lowest and farthest there is, still ranks first: the
+  // coarsest stand-ins of the world show first (decision 7).
+  const always = { ...at(9, 9, true), extent: 0, level: 0 }
   const cells = [at(3, 0.5), always, at(1, 0.1), at(2, 0.1)]
   for (const scheme of schemes) {
     const order = (list: LoadingCell[]) =>
       list.toSorted(loadsBefore(streaming, scheme)).map(({ key }) => key)
-    assert.deepEqual(order(cells), [1, 2, 3, 9], scheme)
-    assert.deepEqual(order(cells.toReversed()), [1, 2, 3, 9], `${scheme}, listed in reverse`)
+    assert.deepEqual(order(cells), [9, 1, 2, 3], scheme)
+    assert.deepEqual(order(cells.toReversed()), [9, 1, 2, 3], `${scheme}, listed in reverse`)
   }
 })
 
-test('a cell always loaded starts while room is left, and takes none', () => {
+test('a cell always loaded starts first, and takes no room', () => {
   const settings = resolveWorldStreaming({ worldStreamingMaxLoadingCells: 2 })
   const slots = createLoadSlots(settings, 'hashSet')
   const [a, b, c, always] = [at(1, 0.1), at(2, 0.2), at(3, 0.3), at(9, 0, true)]
   slots.admit([c, always, b, a], false)
-  // Two rooms, taken by the two nearest: the one always loaded, last in the order, finds none.
-  assert.deepEqual([...slots.loading()], [1, 2])
+  // Two rooms, taken by the two nearest after the one always loaded, which takes none, its reads
+  // asked first.
+  assert.deepEqual([...slots.loading()], [9, 1, 2])
+  assert.ok(slots.priorityOf(9) < slots.priorityOf(1), 'its reads ask before the cells')
   assert.ok(slots.queued(), 'the others wait for a slot')
-  // `a` ends: one room is left, and the next in the order, `c`, takes it — never the one always
-  // loaded, which ranks after it.
+  // `a` ends: the one always loaded is in flight, and counts: no room is left for `c`.
   slots.admit([b, c, always], false)
-  assert.deepEqual([...slots.loading()], [2, 3])
-  // `b` ends, `c` goes on: a room is left, and the one always loaded takes none of its own.
-  slots.admit([c, always], false)
-  assert.deepEqual([...slots.loading()], [3, 9])
-  // It loads, so it is in flight: a cell wished from now on finds no room while two are loading.
-  const d = at(4, 0.05)
-  slots.admit([c, always, d], false)
   assert.deepEqual(
     [...slots.loading()],
-    [3, 9],
+    [9, 2],
     'the cells loading count, the one always loaded too',
   )
-  // `c` ends: a room is left for `d`, nearest of all.
-  slots.admit([always, d], false)
-  assert.deepEqual([...slots.loading()], [9, 4])
+  // It lands: a room is left for `c`, then for `d`, nearest of all, once `b` ends.
+  slots.admit([b, c], false)
+  assert.deepEqual([...slots.loading()], [2, 3])
+  const d = at(4, 0.05)
+  slots.admit([c, d], false)
+  assert.deepEqual([...slots.loading()], [3, 4])
 })
 
-test('a cell always loaded waits when no room is left, but never in the initial load', () => {
+test('a cell always loaded starts first, then fills a room while in flight; the initial load holds none back', () => {
   const settings = resolveWorldStreaming({ worldStreamingMaxLoadingCells: 1 })
   const one = createLoadSlots(settings, 'spatialHash')
   one.admit([at(1, 0.1), at(2, 0.2), at(9, 0, true)], false)
-  assert.deepEqual([...one.loading()], [1], 'one room, taken: the one always loaded waits')
+  assert.deepEqual([...one.loading()], [9, 1], 'one room: the one always loaded first, taking none')
+  one.admit([at(2, 0.2), at(9, 0, true)], false)
+  one.admit([at(2, 0.2), at(9, 0, true), at(3, 0.3)], false)
+  assert.deepEqual([...one.loading()], [9], 'in flight, it fills the room: the cells wait')
   const initial = createLoadSlots(settings, 'spatialHash')
   initial.admit([at(9, 0, true), at(2, 0.2), at(1, 0.1)], true)
-  assert.deepEqual([...initial.loading()], [1, 2, 9], 'the initial load holds none back')
+  assert.deepEqual([...initial.loading()], [9, 1, 2], 'the initial load holds none back')
   // The room is the setting less the cells loading, never more than that: with none loading, a
   // lone one always loaded starts.
   const alone = createLoadSlots(settings, 'hashSet')
