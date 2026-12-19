@@ -175,11 +175,13 @@ export function wornWhileJoining(rt: WebgpuPagesRuntime, pages: readonly PageRec
 }
 
 /** `surfaces`, and those the session's records wear — every one not let go for good
- *  (`PageRec.left`), opaque or blended, as at the open (`holdGraphRasters`) — and the records of its
- *  joins on their way (`wornWhileJoining`) wear, each once. */
+ *  (`PageRec.left`), opaque or blended, as at the open (`holdGraphRasters`) —, those the scene
+ *  declares and no page wears yet (`EngineContext.declared`), held from the open as well, and the
+ *  records of its joins on their way (`wornWhileJoining`) wear, each once. */
 function liveSurfaces(rt: WebgpuPagesRuntime, surfaces: Iterable<GraphSurface>) {
   const live = new Set<GraphSurface>(surfaces)
   for (const rec of rt.setup.allPages) if (!rec.left) live.add(rec.material)
+  for (const { surface } of rt.context.declared?.surfaces ?? []) live.add(surface)
   for (const { pages } of joining.get(rt) ?? []) for (const rec of pages) live.add(rec.material)
   return live
 }
