@@ -1,7 +1,7 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { dispatchOn, startedComputeStage } from '../../../gpu/core/computeStages.ts'
-import { programSwapped } from '../../deferred/compileLedger.ts'
+import { programStarted } from '../../deferred/compileLedger.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { viewOf } from '../../../materials/surface/surfaceOutputs.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -131,8 +131,8 @@ const WORDS_PASS: GPUComputePassDescriptor = { label: 'Trillion3D indirect words
 /**
  * THE ONE WRITE OF THE WORDS THE LIGHTING READS OF THE PIXELS' INDIRECT LIGHT, for a source other than the view probes (`indirectSourceOf`): the diffuse grid's gather, the screen's own
  * indirect light. It encodes the writer (`indirectWordsProgram`) over the image, so that this image's lighting reads `indirectWordsView`. Nothing while the writer compiles or the frame lacks the
- * surfaces: the lighting then takes the sky light's irradiance. The writer is swapped in while it compiles (`programSwapped`): asked for the session's
- * first image, which waits for it, started after it, no frame held, a page's read waiting for it and its landing drawing a view at rest again. Answers
+ * surfaces: the lighting then takes the sky light's irradiance. The writer is swapped in while it compiles (`programStarted`): started, no image waiting
+ * for it, the first one included (#1677), a page's read waiting for it and its landing drawing a view at rest again. Answers
  * whether it wrote.
  */
 export function writeIndirectWords(
@@ -144,7 +144,7 @@ export function writeIndirectWords(
   const surfaces = rt.gpu.surfaces
   const kernels = writerKernels(device)
   const kernel = source.openBent ? kernels.bent : kernels.amount
-  if (!surfaces || !programSwapped(device, kernel.stage, rt.run.gate)) return false
+  if (!surfaces || !programStarted(device, kernel.stage, rt.run.gate)) return false
   const state = heldOf(rt, device)
   paramWords[0] = source.reduction
   paramWords[1] =

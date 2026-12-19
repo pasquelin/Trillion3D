@@ -205,13 +205,12 @@ type ContractVariantOptions = {
   onFailure?: (error: unknown) => void
 }
 /** The lit programs: when `precompile`, the one a first frame asks for (`key`) compiles from the
- *  start beside the unlit one (#1362), without bounce always, with it too when `bounce`;
- *  `onFailure` hears any contract compile that fails, precompiled or asked later. `fogSphere`, the
+ *  start beside the unlit one (#1362), without bounce: the bounce's are started once the programs the
+ *  first image binds landed (`startBounceLitPrograms`, #1677); `onFailure` hears any contract compile that fails, precompiled or asked later. `fogSphere`, the
  *  project switch `fogSphereSupport`: whether the fog pass holds the fog spheres' code
  *  (it does unless false, `../fog/fogPass.ts`). */
 export type LitPrograms = ContractVariantOptions & {
   precompile: boolean
-  bounce: boolean
   key: ContractKey
   /** The scene writes the toon data (`DirectLightResources.toonUnified`): the programs compiled from the start are the toon table's. */
   toon?: boolean

@@ -17,7 +17,7 @@ import { createHeightFogPass, type FogPassResources } from '../fog/fogPass.ts'
 import { createVolumetricLightPass } from './volumetricLightPass.ts'
 import { createToonDataTargets, type ToonDataViews } from './toonData.ts'
 import { HDR_COMPOSITION_PASS, HDR_PRESENT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { onRetryLanded, type LandingGate } from './compileLedger.ts'
+import { onRetryLanded, trackSwapped, type LandingGate } from './compileLedger.ts'
 import { createRestingPrograms, type RestingPrograms } from './restingPrograms.ts'
 import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 
@@ -67,6 +67,8 @@ type LightingState = {
  *  tone table its compositions read, the lit programs (`createContractVariants`), the passes that
  *  need no program of a key, and the promise that the lit one `prepare` asked has landed. */
 type LightingParts = {
+  /** The device the programs compile on: the bounce's are on its ledger as programs swapped in (`askBounce`). */
+  device: GPUDevice
   view: DeferredView
   placeholders: ReturnType<typeof createDeferredPlaceholders>
   tone: ReturnType<typeof createToneLut>
@@ -147,14 +149,13 @@ function lazyLitComposer(device: GPUDevice, bindings: Parameters<typeof createCo
 }
 
 /** The program the first frame asks for, and its wide twin, compiled where `lit` asks it: prepare
- *  waits for the one without bounce, which lights any first frame — the returned promise —; the
- *  bounce pair lands meanwhile. */
+ *  waits for it, without bounce, which lights any first frame — the returned promise —; the bounce
+ *  pair is started once the programs the first image binds landed (#1677). */
 function precompileFirst(
   variants: ReturnType<typeof createContractVariants>,
   lit: LitPrograms | undefined,
 ) {
   if (!lit?.precompile) return Promise.resolve()
-  if (lit.bounce) void variants.precompile(true, lit.key, lit.toon)
   return variants.precompile(false, lit.key, lit.toon)
 }
 
@@ -217,7 +218,7 @@ export async function createDeferredLighting(
       lazy.release()
     },
   }
-  return lightingOf({ view, placeholders, tone, variants, statics, litReady, onReady })
+  return lightingOf({ device, view, placeholders, tone, variants, statics, litReady, onReady })
 }
 
 /** The calls that set a term of the view uniform. */
@@ -256,26 +257,31 @@ function viewSetters(state: LightingState, view: DeferredView) {
 
 /** The lighting's calls that ask the lit programs of a variant table for what a frame lit with some resources needs; `onReady`, told
  *  once a pipeline swapped in lands, as when a lit program does. */
-function variantAsks(variants: ContractVariants, onReady?: () => void) {
+function variantAsks(device: GPUDevice, variants: ContractVariants, onReady?: () => void) {
   const landing: LandingGate = { resourcesChanged: () => onReady?.() }
   // The program a frame is lent with the probes named, as the bind will pick it (`litResolver`): the table of its body shadows and of the toon choice, no sky occlusion with a bounce.
-  const bounceProgram = (
+  const bounceOf = (
     direct: DirectLightResources,
     toon: boolean,
     resolve: ContractVariants['peek'] = variants.resolve,
   ) =>
     resolve(true, !!direct.narrow, cutsIn(direct), undefined, false, !!direct.capsulePlanned, toon)
-      .program
+  const bounceProgram = (...key: Parameters<typeof bounceOf>) => bounceOf(...key).program
+  /** The compile of the bounce program of these resources started, on the ledger as a program
+   *  swapped in (`trackSwapped`): no frame waits for it — the one without bounce is lent meanwhile —,
+   *  a page's read does, so the image it reads is lit with the bounce (#1677). */
+  const startBounce = (direct: DirectLightResources, toon: boolean) =>
+    trackSwapped(device, bounceOf(direct, toon).exact.pending, BOUNCE_LABEL)
   return {
     /** What a frame lit with these resources waits for: the lit program's compile while no ready
      *  one can light it, else nothing (`contractVariants.ts`). */
     awaited: (direct: DirectLightResources) => variants.awaited(...litKeyOf(direct)),
     /** Starts the compile of the bounce program of the key these resources ask, before the probes it reads exist: the bounce wants it, and it compiles beside the probes' rigging
      *  instead of after it. Always the program with no toon data, which the bounced light's view is lit with and `bounceReady` reads, and, where the one decision of the toon
-     *  program (`toonUnifiedOf`) says toon, the toon table's too. Nothing waits for it here (`awaited` does once the probes are there). */
+     *  program (`toonUnifiedOf`) says toon, the toon table's too. No frame waits for it (`startBounce`): once the probes are there the one without bounce is lent while it compiles. */
     askBounce: (direct: DirectLightResources) => {
-      bounceProgram(direct, false)
-      if (direct.toonUnified) bounceProgram(direct, true)
+      startBounce(direct, false)
+      if (direct.toonUnified) startBounce(direct, true)
     },
     /** Whether the bounce program of the key these resources ask is the one a frame is lent with the probes named (`bounceGrid`): the bounced light's view is drawn only then
      *  (`toonUnifiedOf`, `setLightView`), one rule for the view and for the toon choice. A pure read: it asks nothing and compiles nothing (`litResolver.peek`; the frame's own asks
@@ -359,9 +365,12 @@ const volumetricLightCalls = (statics: Statics) => ({
   releaseVolumetricLight: statics.releaseVolumetricLight,
 })
 
+/** The name the bounce program's compile is tracked under on the compile ledger (`askBounce`). */
+const BOUNCE_LABEL = 'bounce lit program'
+
 /** The lighting's calls over its parts (`LightingParts`). */
 function lightingOf(parts: LightingParts) {
-  const { view, placeholders, tone, variants, statics, litReady, onReady } = parts
+  const { device, view, placeholders, tone, variants, statics, litReady, onReady } = parts
   const state: LightingState = {
     active: undefined,
     resting: createRestingPrograms<LitProgram>(),
@@ -401,7 +410,7 @@ function lightingOf(parts: LightingParts) {
     /** Select and lazily compile the active lighting program. */
     bind: programBind(state, variants, statics, composerOf),
     settle: () => variants.settle(),
-    ...variantAsks(variants, onReady),
+    ...variantAsks(device, variants, onReady),
     /** Asks for the fog pass, made at the first lit image: its compile holds the frames. */
     askFog: () => statics.askFog(),
     /** Draws the lit image's light (`lightPass`). */

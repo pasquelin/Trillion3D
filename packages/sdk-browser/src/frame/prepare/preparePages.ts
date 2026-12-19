@@ -52,8 +52,9 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // kernels once the programs the first image binds landed (`startSlotsAhead`); no image waits for
   // them, the first one included (#1677).
   reflectionsAhead(rt)
-  // The bounce's code fetched from now on, where the image would run it: the frame entries of the
-  // steps below rig the probes once it arrived (`askPassSlots`), and the preparation's end at last.
+  // The bounce's code fetched from now on, where the image would run it: no image waits for it, the
+  // first one included; its row rigs the probes once the programs the first image binds landed
+  // (`startSlotsAhead`), or at the first frame entry after its arrival (#1677).
   bounceAhead(rt)
   // The shadows' code fetched from now on, where a light takes a shadow: the step that makes the
   // maps' pipelines waits for it (`shadowsArriving`) and finds it there.
@@ -88,8 +89,9 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // The deformation module's word as it stands now: one turned while the session was prepared,
   // which read it at its geometry's step, is followed before its first image.
   followDeformationGate(rt)
-  // The bounce's code as the preparation leaves it: absent, the session wakes for it, its images the
-  // module off's until it arrived (`followBounceCode`) — where the bounce is asked, the programs
+  // The bounce's code as the preparation leaves it, which no longer waits for it (#1677): absent, the
+  // session wakes for it, its images the module off's until it arrived (`followBounceCode`) — where
+  // the bounce is asked, the programs
   // those images bind, which the asks above made for the bounce, asked now and waited for as the
   // first image's were, so it is neither held nor swapped on them; a session that asks no bounce
   // made the module off's programs above already, and asks no round more.

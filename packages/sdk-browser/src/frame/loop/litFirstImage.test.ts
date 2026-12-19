@@ -119,10 +119,12 @@ test('an unshadowed program that fails holds the frame on its shadowed twin, nev
   assert.equal(lighting.usesContract, true, 'the frame is lit')
 })
 
-test('prepare precompiles the lit program only for a lit view, and says a failure either way', () => {
+test('prepare precompiles the lit program only for a lit view, never the bounce’s, and says a failure either way', () => {
   const rt = Object.assign(settledRt(), { diag: { diagnosticFailure: () => {} } })
   Object.assign(rt.bounce, { wanted: true })
-  assert.deepEqual([litPrograms(rt).precompile, litPrograms(rt).bounce], [true, true])
+  assert.equal(litPrograms(rt).precompile, true)
+  // The bounce's are no first image's: started once its programs landed (`startBounceLitPrograms`, #1677).
+  assert.equal('bounce' in litPrograms(rt), false, 'no bounce program precompiled')
   Object.assign(rt.lights, { store: { count: 0, unlit: true, simple: { capacity: 0 } } })
   assert.equal(litPrograms(rt).precompile, false, 'an unlit view compiles it only when asked')
   assert.equal(typeof litPrograms(rt).onFailure, 'function')

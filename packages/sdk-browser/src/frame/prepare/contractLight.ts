@@ -102,11 +102,11 @@ const channelledFor = (pass: LitPass, rt: WebgpuPagesRuntime) =>
 const keyFor = (pass: LitPass, rt: WebgpuPagesRuntime) => contractKey(rt, pass, shadowsOn(rt))
 
 /** The lit programs prepare compiles beside the others when the image wants the contract (#1362),
- *  with bounce too when the session wants it; a failed one is said, then or later. The one it
- *  starts is the one the first frame asks for (`keyFor`), read off the declared lights. */
+ *  without bounce — the bounce's are no first image's (`startBounceLitPrograms`, #1677) —; a failed
+ *  one is said, then or later. The one it starts is the one the first frame asks for (`keyFor`),
+ *  read off the declared lights. */
 export const litPrograms = (rt: WebgpuPagesRuntime): LitPrograms => ({
   precompile: wantsContractLighting(rt),
-  bounce: rt.bounce.wanted,
   key: keyFor('opaque', rt),
   toon: toonUnifiedOf(rt, litView(rt)),
   onFailure: (error) => rt.diag.diagnosticFailure('direct-lighting-program-failed', error),
@@ -300,15 +300,20 @@ export function askLobedPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!wantsContractLighting(rt)) return
   askLightPatternPrograms(rt, device)
   const { deferred } = rt.gpu
-  // A bounce the host wants and a world it lights (`bounceRigOwed`): its lit program compiles now, beside the probes' rigging, not after it (the key follows what the bounce wants, not the grid it has).
-  if (bounceRigOwed(rt)) {
-    // The programs the image binds once the probes are there (`askBounce`): the one the bounced light's view reads, and the toon one where the decision says toon.
-    deferred?.askBounce(pickKeyOf(rt))
-  }
   // The fog pass is asked now, the frames waiting for its compile, not at the first image it lays fog on.
   deferred?.askFog()
   if (deferred && rowsWearLobes(rt))
     track(device, deferred.awaited(FULL_CONTRACT), true, 'lobed lit program')
+}
+
+/** By each frame entry, and by prepare once the programs the first image binds landed
+ *  (`startProgramsAhead`): the lit programs a bounce the host wants and a world it lights
+ *  (`bounceRigOwed`) binds once its probes are there (`askBounce`): the one the bounced light's view
+ *  reads, and the toon one where the decision says toon, started beside the probes' rigging, not
+ *  after it (the key follows what the bounce wants, not the grid it has). No image waits for them,
+ *  the first one included (#1677): a frame is lent the program without bounce meanwhile. */
+export function startBounceLitPrograms(rt: WebgpuPagesRuntime) {
+  if (wantsContractLighting(rt) && bounceRigOwed(rt)) rt.gpu.deferred?.askBounce(pickKeyOf(rt))
 }
 
 /** By each frame entry, and by prepare once the programs the first image binds landed
