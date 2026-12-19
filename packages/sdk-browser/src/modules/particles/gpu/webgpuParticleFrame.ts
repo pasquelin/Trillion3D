@@ -63,8 +63,9 @@ export function releaseParticles(gpu: Pick<WebgpuPagesRuntime['gpu'], 'particles
 }
 
 /** At a frame's entry (`../../../frame/loop/framePipelines.ts`): the world's pools' step, made by the
- *  main view's first frame with a pool, its code arrived, its pipelines compiling from then; and
- *  the program of the pictures' levels, those routed through the display layers once the image can
+ *  main view's first frame with a pool, its code arrived, its pipelines compiling from then; the
+ *  programs of the keys its sorted pools sort by, which the step runs whatever the view shows
+ *  (`PoolSorts.ask`); and the program of the pictures' levels, those routed through the display layers once the image can
  *  route a pool and the alpha holdout's, known ahead: the session's first image waits for them,
  *  after it they are started, no frame held, the image that draws with them swapping them in
  *  (`webgpuParticleDraw.ts`, `pictures.ts`). */
@@ -78,8 +79,9 @@ export function askParticles(rt: WebgpuPagesRuntime, device: GPUDevice) {
     // Cut at a view's plane in every world: a planar mirror's view writes its plane (`planeClippingFor`).
     rt.gpu.particles = code.createWebgpuParticles(device, fail, rt.setup.planeClipping)
   }
-  if (!drawsParticles(rt)) return
   const pools = rt.context.particles
+  rt.gpu.particles.askSorts(pools, rt.run.gate)
+  if (!drawsParticles(rt)) return
   rt.gpu.particles.askPictures(pools)
   if (opensDisplayFilter(rt)) rt.gpu.particles.askRouted(pools)
   // The pools lay the holdout where only the layers' own blending asks it (`encodeAlphaHoldout`).

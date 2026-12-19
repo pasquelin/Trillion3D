@@ -98,6 +98,13 @@ function kitOf(device: GPUDevice, kits: Map<SortKey, Kit>, key: SortKey) {
   return kit
 }
 
+/** The key `pool` is sorted by, none where it sorts by none the sorts run: a ribbon's order is its particles' birth, whatever its
+ *  sort says. */
+function sortKeyOf(pool: ParticlePool): SortKey | undefined {
+  const key = pool.spawn.ribbon ? 'birth' : pool.spawn.sort
+  return key === 'viewDepth' || key === 'viewDistance' || key === 'birth' ? key : undefined
+}
+
 /** `kept`'s sort group on `kit`'s layout over the step slots `slots` and its arena's state, made
  *  again when either grew. */
 function sortGroup(device: GPUDevice, slots: StepSlots, kept: PoolState, kit: Kit) {
@@ -204,12 +211,20 @@ export function createPoolSorts(device: GPUDevice, slots: StepSlots) {
       eye.set(seen.eye)
       cameraForward(forward, seen.world)
     },
+    /** The programs of the keys `pools` sort by, known ahead, at a frame's entry (`askParticles`): keyed by the pools the world
+     *  holds, never by those alive in view, so prepare asks them as a frame entry does — the session's first image waits for them,
+     *  after it they are started, no frame held (`isSwapped`, `gate` told of their landing) — and the image a pool first lives in
+     *  finds them made (#1677). */
+    ask(pools: readonly ParticlePool[], landing: LandingGate) {
+      for (let at = 0; at < pools.length; at++) {
+        const key = sortKeyOf(pools[at])
+        if (key && !pools[at].refused) isSwapped(kitOf(device, kits, key), landing)
+      }
+    },
     /** Lists `pool`, its state `kept`, where it draws and its key's program has landed. */
     take(pool: ParticlePool, kept: PoolState) {
-      // A ribbon's order is its particles' birth, whatever its sort says.
-      const key = pool.spawn.ribbon ? 'birth' : pool.spawn.sort
-      if (!gate || pool.refused || !(pool.liveFor > 0)) return
-      if (key !== 'viewDepth' && key !== 'viewDistance' && key !== 'birth') return
+      const key = sortKeyOf(pool)
+      if (!gate || pool.refused || !(pool.liveFor > 0) || !key) return
       const kit = kitOf(device, kits, key)
       // Swapped in: the pool waits meanwhile, the program's landing draws the image again with it, a page's read waits for it.
       if (!isSwapped(kit, gate)) return
