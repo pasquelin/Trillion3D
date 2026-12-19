@@ -16,6 +16,8 @@ import { loadModuleFamily } from './liveModuleState.ts'
 import { checkSkyOption } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
 import { ASSET_SCOPES, type AssetScope } from '../../../../sdk-core/src/contracts/base.ts'
+import type { LoadPriority } from '../../../../sdk-core/src/contracts/loadPriority.ts'
+import { prioritySetting, resolveSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
 /** What `scene.load` may be told about the model it loads; every field is optional. */
 export interface LoadOptions {
@@ -31,6 +33,11 @@ export interface LoadOptions {
   /** `false` loads it as decoration (`LoadedModel.collision`): its cooked physics is never read.
    *  Its ragdoll is not its cook: it runs by its own mode all the same. @defaultValue true */
   collision?: boolean
+  /** Its load priority (`Object3D.loadPriority`, `LOAD_PRIORITY`), read by its meshes: `critical`
+   *  holds the session's first image wherever it stands, `deferred` holds nothing. Takes one of
+   *  'critical', 'high', 'normal', 'low', 'deferred', or a whole number from 0 (the highest) to 255
+   *  (the lowest); refused by name before anything is read. @defaultValue 128 */
+  priority?: LoadPriority
   /** Hears how far the load has got: `bytes` at each chunk of every file read, up to
    *  `completed === total`; `manifest` once the manifest is read, `tables` once the scene tables
    *  are, then `resources` as each file the scene reads lands (`completed` of `total` known so
@@ -84,6 +91,9 @@ export type WorldNotice = { kind: string; message: string; context: Record<strin
  * The root of a world's scene: objects are added to it, a compiled model is loaded into it, and
  * what fills the image behind them is `background`.
  */
+/** The rule of a model's load priority as `load` takes it (`LoadOptions.priority`). */
+const MODEL_PRIORITY = /* @__PURE__ */ prioritySetting('priority')
+
 export class Scene extends Object3D {
   /** Always `true`: tells the scene root apart from any other object. */
   get isScene() {
@@ -167,6 +177,10 @@ export class Scene extends Object3D {
         'UNSUPPORTED_SCENE_UPDATE',
         'This scene loads no model: it has no world',
       )
+    const priority =
+      options.priority === undefined
+        ? undefined
+        : resolveSetting(MODEL_PRIORITY, options.priority as never, 'scene.load')
     const address = model instanceof URL ? model.href : model
     let loaded: LoadedModel
     if (typeof address === 'string') loaded = await loader(address, options)
@@ -187,6 +201,7 @@ export class Scene extends Object3D {
       }
       // Before it joins the scene: the physics never opens its cook.
       if (options.collision === false) loaded.collision = false
+      if (priority !== undefined) loaded.loadPriority = priority
       this.add(loaded)
     } catch (error) {
       // Never handed to the caller, so never destroyed by it: what it holds goes now.
