@@ -2,13 +2,16 @@ import { contextReader } from '../../../../sdk-core/src/contracts/settingRules.t
 import { LOADING_RULES } from '../../../../sdk-core/src/contracts/loadingOptions.ts'
 import { clearValueOf } from '../../../../sdk-core/src/world/math/packedColour.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { bandOne } from '../loop/unsettled.ts'
+import { bandAhead, bandOne } from '../loop/unsettled.ts'
+import type { BoxHolds } from '../../session/world/readingHolds.ts'
 
 /**
  * THE LOADING MIST: while a world loads, the far world not loaded yet stands in a light mist, which
  * draws back as it arrives (`loadingMist`, `world.loadingDisplay`). It starts at the nearest box
- * still on its way past the view's band one — what the first image waited for —, read from what the
- * world says arrives (`EngineContext.arriving`), and is full `MIST_SPAN` times farther. Its start
+ * still on its way ahead in the view past its band one — what the first image waited for —, read
+ * from what the world says arrives (`EngineContext.arriving`), and is full `MIST_SPAN` times
+ * farther: what is near, or beside and behind the eye, is never veiled. A thing on its way whose box
+ * is not known yet leaves the mist as it stands. Its start
  * eases toward that box image after image; nothing left on its way, it draws back
  * `MIST_DRAWS_BACK` times farther each image, and stands no more once past `MIST_GONE`.
  *
@@ -60,32 +63,39 @@ export function boxDistance(eye: ArrayLike<number>, box: ArrayLike<number>) {
 
 /**
  * The distance from `eye` to the nearest box the world still has on its way past band one
- * (`inBand`, none: no band), searched by halving its logarithm between `SEARCH_NEAR` and
- * `MIST_GONE` metres; `Infinity` where none is on its way.
+ * (`inBand`, none: no band) and ahead in the view (`ahead`, none: everywhere) — what the image can
+ * show of the far world —, searched by halving its logarithm between `SEARCH_NEAR` and `MIST_GONE`
+ * metres; `Infinity` where none is on its way; `NaN` while a thing on its way has no box known yet,
+ * which answers every test and so says nothing of where the far world stands.
  */
 export function nearestArriving(
-  arriving: ((holds?: (box: ArrayLike<number>) => boolean) => boolean) | undefined,
+  arriving: ((holds?: BoxHolds) => boolean) | undefined,
   eye: ArrayLike<number>,
-  inBand?: (box: ArrayLike<number>) => boolean,
+  inBand?: BoxHolds,
+  ahead?: (box: ArrayLike<number>) => boolean,
 ) {
   if (!arriving) return Infinity
-  const past = (box: ArrayLike<number>) => !inBand?.(box)
+  // A box beside or behind the eye is never seen: the mist it would set would veil what is near.
+  const past = (box: ArrayLike<number>, standIn?: number) =>
+    !inBand?.(box, standIn) && (ahead?.(box) ?? true)
+  if (arriving(() => false)) return NaN
   if (!arriving(past)) return Infinity
   let low = Math.log2(SEARCH_NEAR),
     high = Math.log2(MIST_GONE)
   for (let step = 0; step < SEARCH_STEPS; step++) {
     const mid = (low + high) / 2,
       reach = 2 ** mid
-    if (arriving((box) => past(box) && boxDistance(eye, box) < reach)) high = mid
+    if (arriving((box, standIn) => past(box, standIn) && boxDistance(eye, box) < reach)) high = mid
     else low = mid
   }
   return 2 ** high
 }
 
 /** The next start of a mist that stood at `start` (`undefined`: none yet) toward the nearest box on
- *  its way, `target` metres away (`Infinity`: none): eased toward it, or drawn back; `undefined` once
- *  it stands no more. */
+ *  its way, `target` metres away (`Infinity`: none; `NaN`: not known, the mist kept as it stands):
+ *  eased toward it, or drawn back; `undefined` once it stands no more. */
 export function mistStart(start: number | undefined, target: number) {
+  if (Number.isNaN(target)) return start
   if (Number.isFinite(target))
     return start === undefined ? target : start + (target - start) * MIST_EASE
   if (start === undefined) return undefined
@@ -106,7 +116,10 @@ export function loadingMistOf(rt: WebgpuPagesRuntime, eye: ArrayLike<number>) {
   const frame = rt.run.frame
   if (held?.frame !== frame) {
     const on = readLoading(rt, 'loadingMist')
-    const target = on ? nearestArriving(rt.context.arriving, eye, bandOne(rt)) : Infinity
+    const inBand = on ? bandOne(rt) : undefined
+    const target = on
+      ? nearestArriving(rt.context.arriving, eye, inBand, inBand && bandAhead)
+      : Infinity
     const start = on ? mistStart(held?.start, target) : undefined
     if (start === undefined) shown.delete(rt)
     else shown.set(rt, { start, frame })

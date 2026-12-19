@@ -40,6 +40,38 @@ test('the mist starts at the nearest box on its way past band one, none when non
   assert.equal(nearestArriving(undefined, eye), Infinity)
 })
 
+test('a box beside or behind the eye never sets the mist: only what the view can show does', () => {
+  const eye = [0, 0, 0]
+  // Beside the eye, 3 m away, still on its way; ahead, 200 m away.
+  const beside = [-1, 3, -1, 1, 5, 1]
+  const ahead = (b: ArrayLike<number>) => b[0] > 0
+  const near = nearestArriving(arrivingOf([beside, box(200)]), eye, () => false, ahead)
+  assert.ok(Math.abs(near - 200) / 200 < 1e-3, `${near}`)
+  assert.equal(
+    nearestArriving(arrivingOf([beside]), eye, () => false, ahead),
+    Infinity,
+  )
+})
+
+test('band one reads each box with its stand-in: a far box shown coarse sets the mist', () => {
+  const eye = [0, 0, 0]
+  const coarse = 0.5
+  const arriving = (holds?: (box: ArrayLike<number>, standIn?: number) => boolean) =>
+    !holds || holds(box(300), coarse)
+  // Band one holds a box bare, never one shown coarse this far.
+  const inBand = (_: ArrayLike<number>, standIn?: number) => standIn === undefined
+  const near = nearestArriving(arriving, eye, inBand)
+  assert.ok(Math.abs(near - 300) / 300 < 1e-3, `${near}`)
+})
+
+test('a thing on its way with no box known says nothing: the mist stays as it stands', () => {
+  const eye = [0, 0, 0]
+  const unknown = () => true
+  assert.ok(Number.isNaN(nearestArriving(unknown, eye, () => false)))
+  assert.equal(mistStart(undefined, NaN), undefined)
+  assert.equal(mistStart(120, NaN), 120)
+})
+
 test('the mist eases toward the box, draws back once nothing arrives, then stands no more', () => {
   assert.equal(mistStart(undefined, 100), 100)
   const eased = mistStart(100, 200)!

@@ -16,7 +16,7 @@ import { worldTimeMoved } from '../../materials/graph/clocks.ts'
 import { ALL_ASKS, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
 import { litByLamps, litProbes } from '../prepare/lit.ts'
-import { VIEW_CONE_HALF_ANGLE, veilHoldsBox } from '../../geometry/streaming/viewBand.ts'
+import { VIEW_CONE_HALF_ANGLE, veilHoldsBox, viewStep } from '../../geometry/streaming/viewBand.ts'
 
 /** What can still change the frame, one bit each (`UNSETTLED_REASONS`); `unsettledReasons` names them. */
 const BIT = Object.fromEntries(
@@ -237,5 +237,9 @@ export function bandOne(rt: WebgpuPagesRuntime) {
   band.pixelsPerRadian = half > 0 ? rt.setup.viewport[1] / (2 * half) : Infinity
   return inBandOne
 }
+/** Whether the box `box` stands ahead in the view `bandOne` last read — in its cone, however far:
+ *  what that view can show. */
+export const bandAhead = (box: ArrayLike<number>) =>
+  viewStep(band.eye, band.axis, box, 0, Infinity, band.cone) === 0
 /** Names of the bits that are set: what the barrier publishes when the pose does not settle. */
 export const unsettledReasons = (mask: number) => bitNames(UNSETTLED_REASONS, [mask])
