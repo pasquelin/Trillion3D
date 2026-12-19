@@ -64,3 +64,39 @@ for (const count of [1e3, 1e5])
     assert.ok(cache.pins.has('p7'), 'the page that arrived is pinned')
     assert.equal(cache.pins.size, 1)
   })
+
+// A trace never costs more than what it describes (#1677): the pin step's trace names the root
+// cover by a probe of its keys, kept by the cover's own difference, never by a walk of the whole
+// catalogue at each image — a city's catalogue under a cover of fourteen thousand pages froze its
+// page for minutes, a trace attached.
+test('the pin trace names the cover without walking the catalogue', () => {
+  const count = 1e5
+  const pages = Array.from({ length: count }, (_, k) => rec(`p${k}`, 0))
+  const tracking = createWebgpuPageTracking(pages)
+  const bootstrapKey = createCoverKeys(tracking.keyCount)
+  bootstrapKey.holders[3] = bootstrapKey.holders[9] = 1
+  const sets = setsOver(tracking, bootstrapKey, pages)
+  const cache = arrivalPool()
+  const traced: Record<string, unknown>[] = []
+  const pins = createWebgpuPinUpdater({
+    tracking,
+    sets,
+    bootstrapKey,
+    deferredDrops: new Set(),
+    traceEnabled: true,
+    traceDiagnostic: (_phase, _message, details) => void traced.push(details()),
+  })
+  const reads = { count: 0 }
+  const holders = bootstrapKey.holders
+  bootstrapKey.holders = new Proxy(holders, {
+    get: (target, key) => (reads.count++, Reflect.get(target, key)),
+  })
+  cache.load('p3')
+  pins(cache as never, [], 1, () => {})
+  cache.load('p9')
+  pins(cache as never, [], 2, () => {})
+  assert.equal(traced.length, 2, 'each image that pinned is traced')
+  assert.ok(reads.count < 16, `${reads.count} reads of the catalogue's holders`)
+  const bootstrap = traced[1].bootstrap as { count: number }
+  assert.equal(bootstrap.count, 2, 'the cover named: its two pages')
+})
