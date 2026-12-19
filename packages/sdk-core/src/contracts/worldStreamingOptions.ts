@@ -132,8 +132,8 @@ export const WORLD_STREAMING_RULES = /* @__PURE__ */ (() =>
     ]),
     /** The view's priority as a streaming source, a whole number from 0 (the highest) to 255 (the
      *  lowest), 128 by default: a cell wished by several sources ranks by the highest of their
-     *  priorities, before its level and its distance, so the cells of the source of the highest
-     *  priority load first. Takes a whole number from 0 to 255. @defaultValue 128 */
+     *  priorities: 0 before every view band (ahead, beside, behind within the reach, then past
+     *  it), 255 after them all, any other within its band, before its level and its distance. Takes a whole number from 0 to 255. @defaultValue 128 */
     worldStreamingPriority: integer('worldStreamingPriority', 128, [0, 255]),
     /** Whether the view's average velocity — over its last frames, none after a jump of more than
      *  100 m or an idle of more than 5 s — is added to the axis a loose grid's cells are sorted
@@ -256,8 +256,8 @@ const WORLD_STREAMING_SETTINGS = /* @__PURE__ */ (() =>
     targetState: WORLD_STREAMING_RULES.worldStreamingTargetState,
     /** The view's priority as a streaming source, a whole number from 0 (the highest) to 255 (the
      *  lowest), 128 by default: a cell wished by several sources ranks by the highest of their
-     *  priorities, before its level and its distance, so the cells of the source of the highest
-     *  priority load first. Takes a whole number from 0 to 255. @defaultValue 128 */
+     *  priorities: 0 before every view band (ahead, beside, behind within the reach, then past
+     *  it), 255 after them all, any other within its band, before its level and its distance. Takes a whole number from 0 to 255. @defaultValue 128 */
     priority: WORLD_STREAMING_RULES.worldStreamingPriority,
     /** Whether the view's average velocity — over its last frames, none after a jump of more than
      *  100 m or an idle of more than 5 s — is added to the axis a loose grid's cells are sorted

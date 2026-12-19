@@ -31,7 +31,8 @@ export interface PartitionSource {
   get enabled(): boolean
   set enabled(on: boolean | null)
   /** Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the
-   *  highest of theirs, before its level and its distance. @defaultValue 128 */
+   *  highest of theirs: 0 before every view band (ahead, beside, behind within the reach, then past
+   *  it), 255 after them all, any other within its band, before its level and its distance. @defaultValue 128 */
   get priority(): number
   set priority(priority: number | null)
   /** What it asks of the cells it reaches. @defaultValue "activated" */
