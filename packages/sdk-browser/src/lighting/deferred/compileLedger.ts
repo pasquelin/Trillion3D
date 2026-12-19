@@ -170,6 +170,22 @@ export function compiledOrSwapped(
   return false
 }
 
+/** `compiledOrSwapped` for a program no image waits for, the first one included (#1677): one not
+ *  compiled is started whether or not the session showed its first image, never held, and swapped in
+ *  (`followLanding`). The caller draws without it meanwhile, as `compiledOrSwapped`'s after the first
+ *  image. A compiled one is only read. */
+export function compiledOrStarted(
+  device: GPUDevice,
+  pipeline: Compiling & { readonly ready: boolean; start(): unknown },
+  gate: LandingGate,
+  cause: number,
+) {
+  if (pipeline.ready) return true
+  pipeline.start()
+  followLanding(device, pipeline, gate, cause)
+  return false
+}
+
 /** `compiledOrSwapped` for a program an image is drawn without while it compiles, its landing told
  *  `gate` as such (`CAUSE.programLanded`): one function, no closure made at each image's ask. */
 export const programSwapped = (

@@ -177,6 +177,11 @@ export interface PassSlot {
   readonly settles?: UnsettledReason
   /** The metric it publishes, as its code reads it once it arrived. */
   readonly metric?: SlotMetricKey
+  /** Whether no image waits for the row, the first one included (#1677): its code's round is swapped
+   *  in at the preparation too (`askPassSlots`), and its programs are asked once every program the
+   *  first image binds landed (`startSlotsAhead`); the images are drawn without the row until its
+   *  code and programs landed, as while its code is absent. */
+  readonly ahead?: boolean
   /** The term of a quiet view drawn again its code answers (`PassSlotCode.drawsAgain`): none
    *  while its code is absent, which holds no run. */
   readonly term?: EveryImageTerm
