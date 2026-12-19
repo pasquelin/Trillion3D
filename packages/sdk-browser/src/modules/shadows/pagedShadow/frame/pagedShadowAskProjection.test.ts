@@ -104,6 +104,24 @@ test('the exact program of the lights’ key holds the first image; after it a f
   )
 })
 
+test('prepare asks the lit program’s per-light pipelines before the first lit frame made the maps’ set: keyed by the scene’s lights, not by the set (#1677)', () => {
+  const device = fakeDevice(LIMITS).device
+  const rt = settledRt()
+  Object.assign(rt.context, {
+    shadowQuality: 1,
+    shadowOnePassProjection: true,
+    clusteredDeferredShading: false,
+  })
+  Object.assign(rt.lights.store, { shadowedLocals: 1 })
+  assert.equal(rt.lights.pagedShadow, undefined, 'no set yet: the first lit frame makes it')
+  const asked: boolean[] = []
+  rt.gpu.deferred = {
+    askPerLight: (_: unknown, packed: boolean) => void asked.push(packed),
+  } as never
+  askPerLightLights(rt, device)
+  assert.deepEqual(asked, [true], 'the pipelines that read the packed mask, asked')
+})
+
 /** The one pass of the packed mask's one word, over no capsule layer, no strands, no sun: the set's own, made at the open. */
 const PLAIN: OnePassVariant = { format: 'r32uint', capsule: false, hair: false, suns: false }
 
