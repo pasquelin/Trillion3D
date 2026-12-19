@@ -195,7 +195,8 @@ test('every bound a field is held to, by its maker or by name, is published: its
         // A number that takes words too publishes them beside it (`wordsOrNumber`).
         rule.kind === 'int' &&
           rule.words !== undefined &&
-          JSON.stringify(schema.anyOf?.[0]?.enum) !== JSON.stringify(Object.keys(rule.words)),
+          JSON.stringify(schema.anyOf?.find((one) => one.enum)?.enum) !==
+            JSON.stringify(Object.keys(rule.words)),
         rule.kind === 'choice' && JSON.stringify(schema.enum) !== JSON.stringify(rule.choices),
       ]
       if (ends.some(Boolean)) unsaid.push(`${type}.${field}: ${JSON.stringify(schema)}`)
