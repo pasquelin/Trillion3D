@@ -2008,11 +2008,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
       },
       loadPriority: {
-        type: 'integer',
         description:
           "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first.",
-        minimum: 0,
-        maximum: 255,
+        anyOf: [
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+          { type: 'integer', minimum: 0, maximum: 255 },
+        ],
       },
       editorHelper: {
         type: 'boolean',
@@ -2239,9 +2240,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
       },
       loadPriority: {
-        type: 'number',
         description:
           "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first.",
+        anyOf: [
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+          { type: 'integer', minimum: 0, maximum: 255 },
+        ],
       },
       editorHelper: {
         type: 'boolean',
@@ -2421,11 +2425,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
       },
       loadPriority: {
-        type: 'integer',
         description:
           "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first.",
-        minimum: 0,
-        maximum: 255,
+        anyOf: [
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+          { type: 'integer', minimum: 0, maximum: 255 },
+        ],
       },
       editorHelper: {
         type: 'boolean',
@@ -2626,9 +2631,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
       },
       loadPriority: {
-        type: 'number',
         description:
           "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first.",
+        anyOf: [
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+          { type: 'integer', minimum: 0, maximum: 255 },
+        ],
       },
       editorHelper: {
         type: 'boolean',
@@ -2965,11 +2973,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     PartitionSourceFields: {
       enabled: { type: 'boolean', description: 'Whether it streams.' },
       priority: {
-        type: 'integer',
         description:
           'Its load priority, 0 (the highest) to 255 (the lowest); a word of the scale written — `critical`, `high`, `normal`, `low`, `deferred` (`LOAD_PRIORITY`) — is read as its mark: a cell several sources wish ranks by the highest of theirs, `critical` before every view band (ahead, beside, behind within the reach, then past it) and held by the first image wherever it stands, `deferred` after them all and held by nothing, any other within its band, before its level and its distance.',
-        minimum: 0,
-        maximum: 255,
+        anyOf: [
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+          { type: 'integer', minimum: 0, maximum: 255 },
+        ],
       },
       targetState: {
         type: 'string',
@@ -3214,9 +3223,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
       },
       loadPriority: {
-        type: 'number',
         description:
           "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first.",
+        anyOf: [
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+          { type: 'integer', minimum: 0, maximum: 255 },
+        ],
       },
       editorHelper: {
         type: 'boolean',
@@ -3789,9 +3801,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
       },
       loadPriority: {
-        type: 'number',
         description:
           "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first.",
+        anyOf: [
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+          { type: 'integer', minimum: 0, maximum: 255 },
+        ],
       },
       editorHelper: {
         type: 'boolean',

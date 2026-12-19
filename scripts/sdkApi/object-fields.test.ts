@@ -41,8 +41,9 @@ import {
 import { fieldSchema } from '../build/shared-rules/objectFieldSchemas.ts'
 import { integerSetting } from '../../packages/sdk-core/src/contracts/settingRules.ts'
 
-/** A field's kind as a schema says it: a colour, a switch, a number, a word or its names, a list's
- *  length, a set's switches — each required — or named numbers — each left out at will. */
+/** A field's kind as a schema says it: a colour, a switch, a number — one that takes words beside
+ *  it too (`anyOf`, a load priority) —, a word or its names, a list's length, a set's switches —
+ *  each required — or named numbers — each left out at will. */
 const kindOf = ({
   type,
   enum: names,
@@ -50,16 +51,19 @@ const kindOf = ({
   minItems,
   required,
   properties,
-}: JsonSchemaProperty) =>
-  type === 'array'
-    ? format
-      ? 'color'
-      : { numbers: minItems }
-    : type === 'object'
-      ? required
-        ? { switches: required }
-        : { members: Object.keys(properties ?? {}) }
-      : (names ?? (type === 'integer' ? 'number' : type))
+  anyOf,
+}: JsonSchemaProperty): unknown =>
+  anyOf
+    ? kindOf(anyOf.find((one) => one.type === 'integer' || one.type === 'number') ?? anyOf[0]!)
+    : type === 'array'
+      ? format
+        ? 'color'
+        : { numbers: minItems }
+      : type === 'object'
+        ? required
+          ? { switches: required }
+          : { members: Object.keys(properties ?? {}) }
+        : (names ?? (type === 'integer' ? 'number' : type))
 
 /** A kind of the table as the schema publishes it: a word or a branded object (`brand`) its word,
  *  a value or a switch (`switchOr`) its value. */
