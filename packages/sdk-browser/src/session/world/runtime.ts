@@ -147,7 +147,9 @@ function worldServices(inputs: WorldRuntimeInputs, hooks: AssemblyHooks) {
   return { contents, lights, volumes, decals, background }
 }
 
-/** A pass of the scene's resolution, once the device is granted: what changed is resolved, and
+/** A pass of the scene's resolution, at once (#1677): no cut reads the device, nor waits for the
+ *  models the first opening waits for (`worldReady`), so the meshes the page made are cut while the
+ *  device is granted and the models load. What changed is resolved, and
  *  again while some is stale; a change made meanwhile asks the next pass; a throw ends the pass.
  *  Until a session opens, the meshes read and landed are noted (`noted`): what the first opening
  *  waits for, said with its count (`world.loading`). Once one opens — at the first mesh landed, the
@@ -170,7 +172,8 @@ function worldResolution(parts: WorldRuntimeParts, reopens: WorldReopens, apply:
   }
   return async () => {
     if (inputs.headless) return // no session to prepare the scene for
-    await inputs.ready().catch(() => {})
+    // One turn first: the meshes a page adds in one run of its code are read by one pass.
+    await null
     try {
       while (!state.disposed) {
         if (await contents.resolve(landed, counted)) state.lightsChanged = true
