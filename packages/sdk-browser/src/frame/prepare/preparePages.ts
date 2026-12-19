@@ -48,9 +48,9 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   dagStagesAhead(gpuDevice)
   // The modules' codes below are fetched first, so their downloads run beside the material graph's
   // compiler's, which they do not wait for: each only asks its family.
-  // The traced reflections' code fetched from now on, while their module runs: the step that makes
-  // the depth pyramid makes their kernels with it, beside the visibility programs
-  // (`prepareReflectionKernels`), and finds the code there.
+  // The traced reflections' code fetched from now on, while their module runs: its row asks their
+  // kernels once the programs the first image binds landed (`startSlotsAhead`); no image waits for
+  // them, the first one included (#1677).
   reflectionsAhead(rt)
   // The bounce's code fetched from now on, where the image would run it: the frame entries of the
   // steps below rig the probes once it arrived (`askPassSlots`), and the preparation's end at last.
