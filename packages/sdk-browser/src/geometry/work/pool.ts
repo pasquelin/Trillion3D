@@ -56,11 +56,12 @@ export function createPageWorkPool(
       op: PageTaskOp,
       source: ArrayBuffer,
       carried?: Pick<PageTaskRequest, 'name' | 'blocks' | 'field' | 'sidecar' | 'transient'>,
-      { long = LONG.has(op), signal }: WorkerLane = {},
+      { long = LONG.has(op), signal, rank }: WorkerLane = {},
     ) =>
       pool.submit({ protocol: PAGE_TASK_PROTOCOL, op, source, ...carried }, [source], {
         long,
         signal,
+        rank,
       }),
     warm: pool.warm,
     greet: pool.greet,

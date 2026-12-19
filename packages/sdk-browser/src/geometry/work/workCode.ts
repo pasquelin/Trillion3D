@@ -143,15 +143,16 @@ export async function decodeBlocksOffThread(
   return new Uint8Array(answer.texels)
 }
 
-/** Drawn triangles cut, or placements assembled, into pages (`patientTask`): `host.ts`'s; a
- *  `transient` cut asks no store. **The caller yields its buffer.** */
+/** Drawn triangles cut, or placements assembled, into pages (`patientTask`): `host.ts`'s, in
+ *  the order `lane` ranks it; a `transient` cut asks no store. **The caller yields its buffer.** */
 export async function cutPagesOffThread(
   op: 'cut' | 'assemble',
   packed: ArrayBuffer,
   transient = false,
   asked?: number,
+  lane: WorkerLane = {},
 ): Promise<PageCutPayload> {
-  const answer = await patientTask(op, new Uint8Array(packed), { transient }, asked)
+  const answer = await patientTask(op, new Uint8Array(packed), { transient }, asked, lane)
   if (!answer.ok || !answer.cut) throw taskFailure(answer)
   return answer.cut
 }

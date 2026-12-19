@@ -12,6 +12,8 @@ import { createWorldBackground } from './background.ts'
 import { watchFirstFrame } from '../openWatch.ts'
 import { worldReopens } from './reopen.ts'
 import { followPageCamera } from './camera.ts'
+import { followPageWorkView } from '../../geometry/work/host.ts'
+import { cameraView } from '../../camera/world.ts'
 import { namedMove } from './sceneMethods.ts'
 import {
   drawableOf,
@@ -83,7 +85,10 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   // A model destroyed is forgotten by the next reconcile, asked now.
   contents.watch.asked = schedule
   const frame = worldFrame(parts, apply)
-  const unwatch = watchDrawn(inputs, state)
+  const unwatchDrawn = watchDrawn(inputs, state)
+  // The page workers take this world's cuts by its view (`followPageWorkView`), let go with it.
+  const unfollow = followPageWorkView(() => cameraView(camera()))
+  const unwatch = () => (unwatchDrawn(), unfollow())
   scene._link = createWorldLink({
     ...{ contents, lights, invalidate, relight, repicture, schedule },
     sky: inputs.modules.scene,
