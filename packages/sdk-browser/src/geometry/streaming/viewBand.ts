@@ -106,6 +106,25 @@ export const standInReach = (error: number, pixelsPerRadian: number) => error * 
 export const veilHolds = (step: number, standIn: boolean) =>
   step === 0 || (step === FAR_AHEAD && !standIn)
 
+/** A view as the veil reads it: its eye, its unit axis, its cone's half angle, radians, and its
+ *  pixels per radian — the image's height over twice the tangent of its half field. */
+export type VeilView = {
+  eye: ArrayLike<number>
+  axis: ArrayLike<number>
+  cone: number
+  pixelsPerRadian: number
+}
+
+/** Whether the box `box` holds the session's first image seen from `view` (`veilHolds`), `standIn`
+ *  the geometric error, metres, of the simplified version of what it bounds shown — none,
+ *  undefined —: ahead and bare, or ahead nearer than its stand-in strays by a pixel
+ *  (`standInReach`). */
+export function veilHoldsBox(view: VeilView, box: ArrayLike<number>, standIn?: number) {
+  const shown = standIn !== undefined
+  const reach = shown ? standInReach(standIn, view.pixelsPerRadian) : Infinity
+  return veilHolds(viewStep(view.eye, view.axis, box, 0, reach, view.cone), shown)
+}
+
 /** The band (1..4) of a step (`viewStep`). */
 export const bandOf = (step: number) => Math.min(step, 3) + 1
 

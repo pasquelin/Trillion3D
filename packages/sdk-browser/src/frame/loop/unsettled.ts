@@ -16,12 +16,7 @@ import { worldTimeMoved } from '../../materials/graph/clocks.ts'
 import { ALL_ASKS, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
 import { litByLamps, litProbes } from '../prepare/lit.ts'
-import {
-  holdsFirstImage,
-  loadRank,
-  viewStep,
-  VIEW_CONE_HALF_ANGLE,
-} from '../../geometry/streaming/viewBand.ts'
+import { VIEW_CONE_HALF_ANGLE, veilHoldsBox } from '../../geometry/streaming/viewBand.ts'
 
 /** What can still change the frame, one bit each (`UNSETTLED_REASONS`); `unsettledReasons` names them. */
 const BIT = Object.fromEntries(
@@ -206,18 +201,25 @@ export function viewLoading(rt: WebgpuPagesRuntime) {
   )
 }
 
-/** The view's eye, its axis and its cone's half angle as `bandOne` last read them. */
-const band = { eye: new Float64Array(3), axis: new Float64Array(3), cone: VIEW_CONE_HALF_ANGLE }
-/** Whether the box `box` stands in the view's band 1 (`viewBand.ts`): in its cone, whatever its
- *  distance — what the world holds beside its partitions has no loading radius, all of it loads —,
- *  or under the eye. */
-const inBandOne = (box: ArrayLike<number>) =>
-  holdsFirstImage(loadRank(viewStep(band.eye, band.axis, box, 0, Infinity, band.cone)))
+/** The view's eye, its axis, its cone's half angle and its pixels per radian as `bandOne` last
+ *  read them. */
+const band = {
+  eye: new Float64Array(3),
+  axis: new Float64Array(3),
+  cone: VIEW_CONE_HALF_ANGLE,
+  pixelsPerRadian: 0,
+}
+/** Whether the box `box` holds the first image (`veilHoldsBox`): in the view's cone or under the
+ *  eye, bare — what the world holds beside its partitions has no loading radius, all of it loads —,
+ *  or nearer than its stand-in, of error `standIn` metres, strays by a pixel. */
+const inBandOne = (box: ArrayLike<number>, standIn?: number) => veilHoldsBox(band, box, standIn)
 
 /**
- * The test of the boxes the view's band 1 holds, for the camera of the last image (`gate.cam`):
+ * The test of the boxes that hold the first image (`veilHoldsBox`), for the camera of the last
+ * image (`gate.cam`):
  * its eye, the way it looks — its world matrix's −Z —, its cone at least `VIEW_CONE_HALF_ANGLE`
- * and at least its field's half diagonal, so the image is always inside; none before a camera is
+ * and at least its field's half diagonal, so the image is always inside, and its pixels per
+ * radian, the viewport's height over twice its half field's tangent; none before a camera is
  * known, or under an orthographic projection, when everything holds.
  */
 function bandOne(rt: WebgpuPagesRuntime) {
@@ -231,6 +233,8 @@ function bandOne(rt: WebgpuPagesRuntime) {
   band.axis[2] = -w[10]
   const half = Math.tan(((cam.fov || 0) * Math.PI) / 360)
   band.cone = Math.max(VIEW_CONE_HALF_ANGLE, Math.atan(half * Math.hypot(1, cam.aspect || 1)))
+  // A field of none sees no pixel apart: every stand-in strays, the bare test alone holds.
+  band.pixelsPerRadian = half > 0 ? rt.setup.viewport[1] / (2 * half) : Infinity
   return inBandOne
 }
 /** Names of the bits that are set: what the barrier publishes when the pose does not settle. */
