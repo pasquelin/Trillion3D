@@ -190,10 +190,14 @@ function carried(port: CharacterPort, state: Float64Array, out: Float64Array) {
   } else for (let k = 0; k < 3; k++) out[k] = state[k]
 }
 
-/** A character's view of its body as the reports leave it: falling, at the origin, before any. */
+/** Feet at the origin, carried by no body (`FEET_WORDS`: the carrier's slot -1). */
+const uncarried = () => new Float64Array(FEET_WORDS).fill(-1, 3, 4)
+
+/** A character's view of its body as the reports leave it: falling, at the origin, carried by no
+ *  body, before any. */
 const createView = (): View => ({
   feet: new Float64Array(3),
-  states: { from: new Float64Array(FEET_WORDS), to: new Float64Array(FEET_WORDS) },
+  states: { from: uncarried(), to: uncarried() },
   velocity: new Float64Array(3),
   grounded: false,
   mode: 'falling',
