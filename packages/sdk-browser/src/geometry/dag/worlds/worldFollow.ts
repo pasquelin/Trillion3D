@@ -50,8 +50,10 @@
  * What draws is then: a cell's actor as above; a visible HLOD 0 cell's placements — its HLOD 0
  * actor, the source meshes instanced —; and the placements of a cell file shown as its main cell,
  * whatever their HLOD 0 cell draws (`worldFiles.ts`). The cells and files wished and not yet shown
- * are counted as they switch (`worldUnshown.ts`): none left, everything within range shows
- * (`shown`) — but a cell whose cell file was refused for good (`CELL_TOLD.lost`).
+ * are counted as they switch (`worldUnshown.ts`): none left that holds the first image
+ * (`holdsVeil`: beside or behind the view, or ahead past the veil's reach under a stand-in, holds
+ * none), everything the view waits for shows (`shown`) — but a cell whose cell file was refused
+ * for good (`CELL_TOLD.lost`).
  *
  * One cell may be shown whatever its distance (`solo`, `world.diagnostic.hlodCell`): it draws its
  * stand-in, alone — every other cell and file drawing nothing — or over what the rest draws; the
@@ -71,7 +73,9 @@ import { heldPlacements } from './worldHeld.ts'
 import {
   CELL_TOLD,
   createFollowState,
+  fileHoldsVeil,
   followWords,
+  holdsVeil,
   markAll,
   settleAll,
   tell,
@@ -201,6 +205,8 @@ export function createLinkFollower(resources: { packed: PackedDag; cold: RangeTa
   const s = createFollowState(packed, packed.world)
   const words = followWords(packed.world)
   const { files, placed, marks, unshown } = s
+  const veils = (at: number) => holdsVeil(s, at),
+    fileVeils = (g: number) => fileHoldsVeil(s, g)
   return {
     ...followerInputs(s),
     ...followerSwitches(s),
@@ -212,12 +218,13 @@ export function createLinkFollower(resources: { packed: PackedDag; cold: RangeTa
     get warming() {
       return s.warmth.warming
     },
-    /** Whether every cell and every cell file wished shows its own content, as the last cut
-     *  switched them — none drawn by an actor, none drawing nothing, but a cell whose content is
+    /** Whether every cell and every cell file wished that holds the first image (`holdsVeil`:
+     *  ahead within the veil's reach, or ahead past it with no stand-in drawn over it) shows its own
+     *  content, as the last cut switched them — none drawing nothing, but a cell whose content is
      *  lost (`CELL_TOLD.lost`) —, and no cell waits to be switched again: what the session's first
      *  image waits for (`../../../frame/loop/firstImage.ts`). */
     get shown() {
-      return unshown.none && files.shown && marks.count === 0
+      return marks.count === 0 && !unshown.some(veils) && !files.unshownWhere(fileVeils)
     },
     /** Advanced whenever a cell's or a file's visibility moved. */
     get revision() {
