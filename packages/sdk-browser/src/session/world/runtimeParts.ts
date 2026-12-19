@@ -2,6 +2,7 @@ import type { MeasuredWorld } from '../explorer.ts'
 import { families } from '../host/families.ts'
 import { requireSdkWasm } from '../../wasm/sdkWasm.ts'
 import { warmPageWorkers } from '../../geometry/work/host.ts'
+import { blueNoiseBytes } from '../../gpu/noise/blueNoiseSource.ts'
 import { buildWorldSource } from './source.ts'
 import type { createRequestLoop } from './requestLoop.ts'
 import type { createWorldContents } from './contents.ts'
@@ -262,6 +263,20 @@ function warmOpening() {
   families.webgpu.get()
   void requireSdkWasm().catch(() => {})
   warmPageWorkers()
+  warmBlueNoise()
+}
+
+/**
+ * The engine's blue noise file (`blueNoiseBytes`, 3 MB) fetched as the world asks to open: the lit
+ * first image waits for it (`lightInputsReady`), and a world's view is lit. Its read began at the
+ * session's first frame entry, after the session's code, its preparation and its compiles were
+ * asked: it now runs beside the scene's cuts, at its low priority, and the frame entry finds it read
+ * (#1677). Only where the page fetches it itself: a host that cannot — Node, which supplies the bytes
+ * (`ByteSource`) — is left to hand them at that entry.
+ * @internal Read by warmBlueNoise.test.ts.
+ */
+export function warmBlueNoise() {
+  if (typeof document !== 'undefined') void blueNoiseBytes().catch(() => {})
 }
 
 /** One opening: the session in place closed, the next one opened on what the scene holds — a
