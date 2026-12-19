@@ -30,3 +30,9 @@ test("a partition's source takes the words and the numbers alike", () => {
   assert.equal(resolveSetting(STREAMING_SOURCE_RULES.priority, 'high' as never), 64)
   assert.equal(resolveSetting(STREAMING_SOURCE_RULES.priority, 3), 3)
 })
+
+test("the view's own priority as a streaming source takes the words too", async () => {
+  const { resolveWorldStreaming } = await import('./worldStreamingOptions.ts')
+  assert.equal(resolveWorldStreaming({ worldStreamingPriority: 'critical' as never }).priority, 0)
+  assert.equal(resolveWorldStreaming({}).priority, 128)
+})
