@@ -17,7 +17,8 @@ import { PAGE_SIZE } from '../../../../../sdk-core/src/lighting/surfaceAtlas/imp
 import type { CapturePage } from '../../../../../sdk-core/src/lighting/surfaceAtlas/captures.ts'
 import type { ImprintView } from '../../../../../sdk-core/src/lighting/surfaceAtlas/imprintViews.ts'
 import { declareSurface } from '../../../geometry/pages/surfaceRecord.ts'
-import { world } from '../../../frame/prepare/sharedPages.fixture.ts'
+import { openWorld, world } from '../../../frame/prepare/sharedPages.fixture.ts'
+import { firstImageShown, pipelinesCompiling, swapsSettled } from '../../deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { MODE_DEPTH, MODE_ID, rasterEntry } from '../../../visibility/raster/contract.ts'
 import { CAPTURE_FORMATS } from '../layout.ts'
@@ -227,6 +228,20 @@ function assertCaptureBlock(block: Uint32Array, main: Uint32Array) {
   assert.ok(nodeBudget >= 1 && block[W('candCap')]! >= 1, 'caps of one at least')
   assert.equal(block[W('queueCap')], entryWords(IMPRINT_DESCENT_SHAPE) * (1 + nodeBudget))
 }
+
+test('an imprint capture made before the session’s first image holds no image on its pipes: started, a page’s read waits for them (#1677)', async () => {
+  const gpu = fakeDevice()
+  const opened = openWorld(gpu, declareSurface({ family: 'standard' }))
+  await opened.backend.prepare()
+  assert.equal(firstImageShown(gpu.device), false, 'prepared, no image shown yet')
+  const raster = createImprintRaster(opened.rt, gpu.device, () => [0])
+  assert.equal(raster.ready(0), false, 'its pipes compile')
+  assert.equal(pipelinesCompiling(gpu.device), false, 'no image waits for them')
+  assert.ok(swapsSettled(gpu.device), 'a page’s read waits for them')
+  await stepUntil(() => raster.ready(0), 50, pause, 0)
+  assert.equal(raster.failure, undefined, 'every pipeline of the capture compiles')
+  await opened.close()
+})
 
 test('the bytes a capture holds count its descent’s room of nodes, alike in any order', () => {
   const room = (views: number) =>

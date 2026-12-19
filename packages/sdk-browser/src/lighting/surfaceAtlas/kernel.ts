@@ -15,6 +15,9 @@ export interface Kernel<E extends string> {
   /** Whether it is compiled, swapped in while it is not (`ComputeStages.swapped`): the session's
    *  first image waits for it, a page's read too, and its landing tells `gate`. */
   swapped(gate: LandingGate): boolean
+  /** Whether it is compiled, started while it is not (`ComputeStages.started`), before the session's first image too: no
+   *  image waits for it, a page's read does, and its landing tells `gate` (#1677). */
+  started(gate: LandingGate): boolean
   /**
    * The bind group `at` (0 the kernel's own, then those of `layouts` of `createKernel`) of the resources `identity`
    * lists, `entries` what it is made of where one of them, or the layout, moved. Held by the kernel, as long as its
@@ -107,6 +110,9 @@ class SurfaceKernel<E extends string> implements Kernel<E> {
   }
   swapped(gate: LandingGate) {
     return this.#stages.swapped(gate)
+  }
+  started(gate: LandingGate) {
+    return this.#stages.started(gate)
   }
   group = (
     identity: readonly unknown[],
