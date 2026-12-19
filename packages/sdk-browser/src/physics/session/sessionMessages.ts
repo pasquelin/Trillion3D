@@ -115,7 +115,7 @@ export function listenToWorker(c: SessionParts) {
       c.casts.get(data.id)?.answer(data.hits)
       c.casts.delete(data.id)
     } else if (data.type === 'error') receiveRefused(c, data)
-    else if (data.type === 'triangles') c.bodies.gpu.debris?.tileRead(data.handle, data.corners)
+    else if (data.type === 'tileTree') c.bodies.gpu.debris?.tileBuilt(data)
     // A `carried` reply goes to an ended session's worker alone (`awaitCarry`).
   }
   c.worker.onerror = (event) =>

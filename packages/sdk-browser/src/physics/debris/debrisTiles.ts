@@ -1,53 +1,36 @@
 /**
  * THE COMPILED TILES THE DEBRIS MEET (`../tiles/tiles.ts`). The page holds a tile as Jolt's own bytes
  * alone: the worker reads its triangles back, once a restored shape however many placements of it are
- * in, and each placement is given to the GPU driver where it stands. A tile is in the module first and
- * on the GPU some frames later: while it waits, no debris stays on the GPU that could reach it
- * (`waitsNear`), so none falls through what the module already holds.
+ * in, and builds the tree of each placement where it stands (`tileTrees.ts`); the page hands that tree
+ * to the GPU driver. A tile is in the module first and on the GPU some frames later: while it waits, no
+ * debris stays on the GPU that could reach it (`waitsNear`), so none falls through what the module
+ * already holds.
  */
 import { boxPointDistance } from '../../../../math/src/geometry/boxDistance.ts'
 import type { DebrisDriver } from '../../../../physics-jolt-wasm/drivers/debris-gpu/index.ts'
-import { bodyFrom } from '../../../../physics-jolt-wasm/web/src/body.ts'
 import { physicsMatterOf } from '../../../../sdk-core/src/physics/matter.ts'
-import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
+import type { ToPhysics } from '../protocol.ts'
 import { tilePose, type Placed } from '../tiles/tilePlace.ts'
+import type { TreeAnswer } from './tileTrees.ts'
 
 /** The most triangles of tiles the GPU holds, each placement its own: 80 bytes a triangle there, 80 MiB
  *  in all. */
 const MOST_TRIANGLES = 1 << 20
-/** Triangles given in one frame, past the first tile: the tree over them is built on the page. */
-const TRIANGLES_A_FRAME = 4096
 
-/** Numbers of a triangle: three corners. */
-const CORNERS = 9
-
-/** A restored shape's triangles: asked of the worker, then held while a placement may want them. */
-type Read = { corners?: Float32Array; asked: boolean }
-/** A placement in the module, the handle its shape had, and its triangles on the GPU. */
-type Resident = { readonly p: Placed; readonly handle: number; given: number }
-
-/** Triangle soup `corners` at `scale`, as a mesh of the physics library: a mirrored one wound the other
- *  way round, for its faces to look out as they did. */
-function soupAt(corners: Float32Array, { x, y, z }: XYZLike) {
-  const scale = [x, y, z],
-    mirrored = x * y * z < 0
-  return {
-    type: 'mesh' as const,
-    positions: corners.map((value, k) => value * scale[k % 3]),
-    indices: Uint32Array.from({ length: corners.length / 3 }, (_, k) =>
-      mirrored && k % 3 ? k + (k % 3 === 1 ? 1 : -1) : k,
-    ),
-  }
-}
-
-/** Tile `p` as a static body, its triangles `corners`. */
-function tileBody(p: Placed, corners: Float32Array) {
-  const { position, quaternion, scale } = tilePose(p.model, p.instance),
-    { friction, restitution } = physicsMatterOf(p.instance)
-  return bodyFrom({
-    ...{ motion: 'static', shape: soupAt(corners, scale), friction, restitution },
-    ...{ position: [...position], rotation: [...quaternion] },
-  })
+/** A placement in the module, and the handle its shape had. */
+type Resident = {
+  readonly p: Placed
+  readonly handle: number
+  /** The number of its question not answered yet; 0 for none. */
+  asked: number
+  /** The worker's answer, until the frame gives its tree to the driver. */
+  answer?: TreeAnswer
+  /** The triangles counted for it among those the GPU holds, from its question on. */
+  counted: number
+  /** On the GPU. */
+  on: boolean
+  /** Its model moved it since the last frame: asked for once it stands still. */
+  moving: boolean
 }
 
 /** Why no debris may fly among the tiles; none where they may. */
@@ -62,87 +45,115 @@ const refusalOf = (unread: ReadonlySet<number>, over: ReadonlySet<number>) =>
 const tilesOf = (driver: () => DebrisDriver | undefined) => ({
   driver,
   residents: new Map<number, Resident>(),
-  reads: new Map<number, Read>(),
+  /** The shapes whose triangles the worker keeps. */
+  kept: new Set<number>(),
   /** In the module, not on the GPU yet, the first come first. */
   waiting: new Set<number>(),
   /** Those the module reads no triangle of, and those the GPU has no room for. */
   ...{ unread: new Set<number>(), over: new Set<number>() },
-  /** The triangles the GPU holds. */
-  held: 0,
+  /** The triangles the GPU holds, or will once the worker has answered; the questions so far. */
+  ...{ held: 0, questions: 0 },
 })
 type Tiles = ReturnType<typeof tilesOf>
+type Send = (message: Extract<ToPhysics, { type: 'tileTree' | 'tileForget' }>) => void
+
+/** Nothing of `one` is on the GPU, asked for or answered. */
+const reset = (one: Resident) =>
+  Object.assign(one, { asked: 0, answer: undefined, counted: 0, on: false })
 
 /** Tile `one` off the GPU, or out of what waits for it. */
 function withdraw(t: Tiles, index: number, one: Resident) {
   for (const set of [t.waiting, t.unread, t.over]) set.delete(index)
-  if (!one.given) return
-  t.driver()?.removeStatic(index)
-  t.held -= one.given
-  one.given = 0
-  // The room it left is for those that found none.
-  for (const other of t.over) t.waiting.add(other)
-  t.over.clear()
-}
-
-/** Waiting tile `index` given to `driver`, its triangles `corners` read, if the GPU holds no more than
- *  `most` with them; how many it has. */
-function give(t: Tiles, driver: DebrisDriver, index: number, corners: Float32Array, most: number) {
-  const one = t.residents.get(index)!,
-    count = corners.length / CORNERS
-  t.waiting.delete(index)
-  if (!count) t.unread.add(index)
-  else if (t.held + count > most) t.over.add(index)
-  else {
-    driver.addStatic(index, tileBody(one.p, corners))
-    t.held += one.given = count
+  if (one.on) t.driver()?.removeStatic(index)
+  if (one.counted) {
+    t.held -= one.counted
+    // The room it left is for those that found none.
+    for (const other of t.over) t.waiting.add(other)
+    t.over.clear()
   }
-  return count
+  reset(one)
 }
 
-/** Lets go of the triangles every placement of a shape has: asked again for one moved since. */
-function trim({ residents, reads }: Tiles) {
-  const given = new Map<number, number>()
-  for (const one of residents.values())
-    if (one.given) given.set(one.handle, (given.get(one.handle) ?? 0) + 1)
-  for (const { p, handle } of residents.values())
-    if ((given.get(handle) ?? 0) >= p.shape.holders) reads.set(handle, { asked: false })
+/** Asks the worker for the tree of waiting tile `one` where it stands now, if the GPU holds no more than
+ *  `most` triangles with it. */
+function ask(t: Tiles, index: number, one: Resident, send: Send, most: number) {
+  const { triangles } = one.p.shape.tile
+  if (t.held + triangles > most) {
+    t.waiting.delete(index)
+    t.over.add(index)
+    return
+  }
+  t.held += one.counted = triangles
+  t.kept.add(one.handle)
+  const { position, quaternion, scale } = tilePose(one.p.model, one.p.instance),
+    { friction, restitution } = physicsMatterOf(one.p.instance)
+  send({
+    ...{ type: 'tileTree', index, ask: (one.asked = ++t.questions), handle: one.handle },
+    ...{ position: [...position], rotation: [...quaternion], scale: [...scale.elements] },
+    ...{ friction, restitution },
+  })
 }
 
-/** The frame's share of the waiting tiles given, the triangles of the others asked (`ask`); whether more
- *  wait for nothing but the next frame. */
-function settle(t: Tiles, ask: (handle: number) => void, most: number) {
+/** Waiting tile `one` given to `driver` by its tree, answered: one that holds none has no area. */
+function give(t: Tiles, driver: DebrisDriver, index: number, { triangles, tree }: TreeAnswer) {
+  const one = t.residents.get(index)!
+  if (!triangles) {
+    withdraw(t, index, one)
+    t.unread.add(index)
+    return
+  }
+  t.waiting.delete(index)
+  one.answer = undefined
+  one.on = true
+  if (tree) driver.addStaticTree(index, tree)
+}
+
+/** Has the worker forget the shapes every placement of which is on the GPU: read again for one moved
+ *  since. */
+function trim({ residents, kept }: Tiles, send: Send) {
+  const missing = new Map<number, number>()
+  for (const { p, handle, on } of residents.values())
+    missing.set(handle, (missing.get(handle) ?? p.shape.holders) - (on ? 1 : 0))
+  for (const { handle, on } of residents.values()) if (!on) missing.delete(handle)
+  for (const [handle, count] of missing)
+    if (count <= 0 && kept.delete(handle)) send({ type: 'tileForget', handle })
+}
+
+/** The waiting tiles answered given to the driver, the others asked for; whether one waits for nothing
+ *  but the next frame. */
+function settle(t: Tiles, send: Send, most: number) {
   const driver = t.driver()
   if (!driver) return false
-  let count = 0,
+  let given = false,
     more = false
   for (const index of Array.from(t.waiting)) {
-    const { handle } = t.residents.get(index)!,
-      read = t.reads.get(handle)!
-    if (!read.corners) {
-      if (!read.asked) ask(handle)
-      read.asked = true
-    } else if (count < TRIANGLES_A_FRAME) count += give(t, driver, index, read.corners, most)
-    else more = true
+    const one = t.residents.get(index)!
+    if (one.answer) {
+      give(t, driver, index, one.answer)
+      given = true
+    } else if (one.moving) {
+      one.moving = false
+      more = true
+    } else if (!one.asked) ask(t, index, one, send, most)
   }
-  if (count) trim(t)
+  if (given) trim(t, send)
   return more
 }
 
-/** The resident tiles by slot, for the `driver` running, if any; `ask` asks the worker for the triangles
- *  of a handle, answered to `answered`. */
+/** The resident tiles by slot, for the `driver` running, if any; `send` takes the questions to the
+ *  worker, answered to `answered`. */
 export function createDebrisTiles(
   driver: () => DebrisDriver | undefined,
-  ask: (handle: number) => void,
+  send: Send,
   most = MOST_TRIANGLES,
 ) {
   const t = tilesOf(driver),
-    { residents, reads, waiting, unread, over } = t
+    { residents, kept, waiting, unread, over } = t
   return {
     /** Tile `p`'s body is in the module, in slot `index`. */
     joined(index: number, p: Placed) {
-      const { handle } = p.shape
-      residents.set(index, { p, handle, given: 0 })
-      if (!reads.has(handle)) reads.set(handle, { asked: false })
+      const one = { p, handle: p.shape.handle, moving: false }
+      residents.set(index, { ...one, asked: 0, counted: 0, on: false })
       waiting.add(index)
     },
     /** Slot `index`'s body left the module; whether it was a tile. */
@@ -152,30 +163,32 @@ export function createDebrisTiles(
       withdraw(t, index, one)
       residents.delete(index)
       for (const { handle } of residents.values()) if (handle === one.handle) return true
-      return reads.delete(one.handle)
+      if (kept.delete(one.handle)) send({ type: 'tileForget', handle: one.handle })
+      return true
     },
     /** Its model moved slot `index`'s tile, if it is one: it waits to be given again. */
     moved(index: number) {
       const one = residents.get(index)
       if (!one) return
       withdraw(t, index, one)
+      one.moving = true
       waiting.add(index)
     },
-    /** The worker's answer: the triangles of the shape `handle`, none where it reads none. */
-    answered(handle: number, corners: Float32Array) {
-      const read = reads.get(handle)
-      if (read) read.corners = corners
+    /** The worker's answer; one to a question no longer asked, its tile moved or gone, is dropped. */
+    answered(answer: TreeAnswer) {
+      const one = residents.get(answer.index)
+      if (one?.asked === answer.ask) one.answer = answer
     },
     /** A driver started: it holds none of the tiles. */
     given() {
       t.held = 0
       over.clear()
       for (const [index, one] of residents) {
-        one.given = 0
+        reset(one)
         if (!unread.has(index)) waiting.add(index)
       }
     },
-    settle: () => settle(t, ask, most),
+    settle: () => settle(t, send, most),
     /** Whether a tile not on the GPU yet lies within `reach` metres of the point `at`. */
     waitsNear(at: readonly number[], reach: number) {
       for (const index of waiting)
