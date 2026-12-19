@@ -15,9 +15,7 @@ import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /** An open model's opening: its tiles, empty until its file lands, and the abort its leaving lets
  *  go of its file's read by — one back while it was on its way lands once, the later. */
-/** A compiled model read: its tiles placed, what ends its read, and whether it was compiled with no
- *  cook, and collides nowhere. */
-type TileOpening = { placed: Placed[]; abort: AbortController; empty?: boolean }
+type TileOpening = { placed: Placed[]; abort: AbortController }
 
 /** The parts the tiles are streamed with: the shared shapes, the bodies the nodes declare, the
  *  resident tiles and their schedule. */
@@ -58,7 +56,6 @@ function openModel(
   cookedPhysics(model, signal)
     .then((cooked) => {
       // A model compiled before the cook collides nowhere.
-      if ('absent' in cooked) opening.empty = true
       if ('absent' in cooked || signal.aborted) return
       opening.placed = placedOf(model, cooked, parts.shapes)
       parts.declared.open(model, cooked, signal)
@@ -67,12 +64,6 @@ function openModel(
     // A read its model let go of by leaving is no failure.
     .catch((error) => signal.aborted || failed(error as EngineError))
   return opening
-}
-
-/** Whether one of `models` collides, or may: one not read yet is not known. */
-function mayCollide(models: Map<Model, TileOpening>) {
-  for (const { empty } of models.values()) if (!empty) return true
-  return false
 }
 
 /** Finds the compiled models under `root`, forgetting the gone (`drop`) and opening the new ones
@@ -132,14 +123,20 @@ function updateTiles(
   schedule.start()
 }
 
-/** The resident bodies of `placed` teleported where their model puts them now. */
-function teleportPlaced(writer: CommandWriter, placed: readonly Placed[]) {
+/** The resident bodies of `placed` teleported where their model puts them now, the GPU debris of
+ *  `gpu`, if any, told. */
+function teleportPlaced(
+  writer: CommandWriter,
+  { gpu }: ReturnType<typeof createPhysicsBodies>,
+  placed: readonly Placed[],
+) {
   for (let i = 0; i < placed.length; i++) {
     const p = placed[i]
     locate(p)
     if (p.id < 0) continue
     const { position, quaternion } = tilePose(p.model, p.instance)
     writer.teleport(p.id & BODY_INDEX, position, quaternion)
+    gpu.debris?.tileMoved(p.id & BODY_INDEX)
   }
 }
 
@@ -187,7 +184,6 @@ export function createTileStreamer(
      *  that came into it since the last scan, where it is given — and forgetting the gone. */
     scan: (root: Object3D, arrived?: readonly Object3D[]) =>
       scanModels(parts, models, root, arrived, { open, drop }),
-    collides: () => mayCollide(models),
     update(eye: ArrayLike<number>, range: number) {
       if (models.size) updateTiles(held, eye, range)
     },
@@ -211,7 +207,7 @@ export function createTileStreamer(
       if (!isModel(node)) return
       declared.moved(node)
       const opening = models.get(node)
-      if (opening) teleportPlaced(writer, opening.placed)
+      if (opening) teleportPlaced(writer, bodies, opening.placed)
     },
     /** Every tile and cooked body out (physics turned off). */
     clear() {

@@ -16,6 +16,7 @@ import { log } from '../../diagnostic/events/log.ts'
 import type { ParentsOnGpu } from '../../placement/compose/gpuParents.ts'
 import type { Bodied } from '../bodies/bodied.ts'
 import type { MadeBody } from '../bodies/bodies.ts'
+import { reachOf } from '../bodies/bodyFrame.ts'
 import { atRest } from '../placer.ts'
 import type { SessionParts } from '../session/sessionParts.ts'
 import type { PhysicsTiming } from '../worldPhysicsOptions.ts'
@@ -23,7 +24,9 @@ import { fliesAlone, libraryBody } from './debrisBodies.ts'
 import { createDebrisFlight } from './debrisFlight.ts'
 import { flyingLink, linkRow, unlinkRow, type FlyingLink } from './debrisLinks.ts'
 import type { Drawn } from './debrisPlacing.ts'
+import { createDebrisReach, type Launched } from './debrisReach.ts'
 import { createDebrisStatics } from './debrisStatics.ts'
+import { createDebrisTiles } from './debrisTiles.ts'
 
 /** Steps from a look at which bodies came to rest to the next: the driver reads them as often. */
 const LOOK_EVERY = 15
@@ -37,18 +40,17 @@ export type DebrisWorld = {
 }
 
 /** A body the driver holds: how its row is drawn, what it was made of, the pose its mesh stands at
- *  since (`start`, 7 numbers), and whether a look found it with no row already. */
+ *  since (`start`, 7 numbers), how it was launched (`debrisReach.ts`), and whether a look found it with no row already. */
 type Flying = FlyingLink & {
   shape: MadeBody['shape']
   scale: MadeBody['pose']['scale']
   start: readonly number[]
+  launched: Launched
   seen: boolean
 }
 
 /** Why the world keeps its debris in the module, the bodies of the page aside; none where it does not. */
 function worldRefusal(c: SessionParts, { timing, flooded }: DebrisWorld) {
-  if (c.tiles.collides())
-    return 'a compiled model collides, and the page holds no triangle of its colliders for the GPU to meet'
   if (flooded()) return 'the world holds water, in which the GPU floats nothing'
   if (
     timing.restitutionThreshold !== RESTITUTION_THRESHOLD ||
@@ -62,11 +64,16 @@ function worldRefusal(c: SessionParts, { timing, flooded }: DebrisWorld) {
 function debrisOf(c: SessionParts, world: DebrisWorld) {
   const flight = createDebrisFlight(world.gravity, Math.max(1, c.budget.decorative), () => {
     statics.given()
+    tiles.given()
     c.invalidate()
   })
+  const tiles = createDebrisTiles(flight.driver, (handle) =>
+    c.worker.postMessage({ type: 'triangles', handle }),
+  )
   const statics = createDebrisStatics(c.bodies.meshes, flight.driver)
   return {
-    ...{ c, world, flight, statics, flying: new Map<number, Flying>() },
+    ...{ c, world, flight, statics, tiles, flying: new Map<number, Flying>() },
+    reach: createDebrisReach(world.gravity),
     /** What was said of why debris stay in the module. */
     told: new Set<string>(),
     parents: undefined as ParentsOnGpu | undefined,
@@ -86,8 +93,8 @@ function tell({ told }: Debris, why: string) {
 }
 
 /** Why no debris may fly now; none where they may. */
-const refusal = ({ c, world, statics, flight }: Debris) =>
-  worldRefusal(c, world) ?? statics.refusal() ?? flight.stopped()
+const refusal = ({ c, world, statics, tiles, flight }: Debris) =>
+  worldRefusal(c, world) ?? statics.refusal() ?? tiles.refusal() ?? flight.stopped()
 
 /** Slot `index`'s body out of the driver, its mesh at `at`, else where the driver last knew it. */
 function land(d: Debris, index: number, one: Flying, driver: DebrisDriver, at?: readonly number[]) {
@@ -172,6 +179,37 @@ function draw(d: Debris, driver: DebrisDriver, parents: ParentsOnGpu) {
   if (!parents.move(moved, d.flight.write())) d.epoch = NaN
 }
 
+/** How `mesh`'s body, made as `made`, starts (`debrisReach.ts`). */
+function launchOf({ reach }: Debris, { physics }: Bodied, { pose, shape }: MadeBody) {
+  const { velocity, angularVelocity, gravityScale } = physics
+  return reach.launch(
+    Array.from(pose.position),
+    velocity.elements,
+    angularVelocity.elements,
+    gravityScale,
+    reachOf(shape),
+  )
+}
+
+/** The debris that `seconds` more may carry to a tile not on the GPU yet, handed over: in the module it
+ *  is there already. */
+function clearOfTiles(d: Debris, seconds: number) {
+  d.reach.pass(seconds)
+  if (!d.tiles.waits()) return
+  for (const [index, { launched }] of d.flying)
+    if (d.tiles.waitsNear(launched.at, d.reach.of(launched))) handOver(d, index)
+}
+
+/** The static world as the frame finds it: what the page moved given again, then the tiles read since.
+ *  The restore of a tile asked for goes to the worker ahead of the question. Whether tiles wait for
+ *  nothing but the next frame. */
+function settleWorld({ c, statics, tiles, flight }: Debris) {
+  if (statics.settle()) flight.wake()
+  if (!c.s.ready || !tiles.waits()) return false
+  c.link.flush()
+  return tiles.settle()
+}
+
 /** Whether the driver takes `mesh`'s body, made as `made` in slot `index`. */
 function take(d: Debris, mesh: Bodied, index: number, made: MadeBody) {
   const { flight, parents, c } = d,
@@ -182,10 +220,12 @@ function take(d: Debris, mesh: Bodied, index: number, made: MadeBody) {
   const body = libraryBody(mesh, made)
   if (!body || body.continuous || driver.serves(body) !== true) return false
   const { position, quaternion } = made.pose,
-    { x, y, z } = made.pose.scale
+    { x, y, z } = made.pose.scale,
+    launched = launchOf(d, mesh, made)
+  if (d.tiles.waitsNear(launched.at, d.reach.of(launched))) return false
   const one: Flying = {
     ...flyingLink(mesh, position, quaternion, made.pose.scale),
-    ...{ shape: made.shape, scale: { x, y, z }, seen: false },
+    ...{ shape: made.shape, scale: { x, y, z }, seen: false, launched },
     start: [...Array.from(position), ...Array.from(quaternion)],
   }
   if (!linkRow(c.root, parents, one)) return false
@@ -209,6 +249,7 @@ function fly(d: Debris, driver: DebrisDriver, parents: ParentsOnGpu, owed: numbe
   }
   if (halted()) return false
   linkAll(d, parents)
+  clearOfTiles(d, owed * c.clock.pace.fixedStep)
   flight.step(owed, c.clock.pace.fixedStep)
   if (halted()) return false
   d.steps += owed
@@ -220,8 +261,12 @@ function fly(d: Debris, driver: DebrisDriver, parents: ParentsOnGpu, owed: numbe
 /** The debris of the session of parts `c`, in `world`. */
 export function createSessionDebris(c: SessionParts, world: DebrisWorld) {
   const d = debrisOf(c, world),
-    { flying, flight, statics } = d
-  c.bodies.meshes.forEach((_, index) => statics.joined(index))
+    { flying, flight, statics, tiles } = d
+  c.bodies.meshes.forEach((_, index) => {
+    statics.joined(index)
+    const owner = c.bodies.slots.at(index)
+    if (owner && 'tile' in owner) tiles.joined(index, owner.tile)
+  })
   return {
     /** Whether the driver takes `mesh`'s body, made as `made` in slot `index`; any other that stops
      *  debris is one for them to meet. */
@@ -234,7 +279,7 @@ export function createSessionDebris(c: SessionParts, world: DebrisWorld) {
       const one = flying.get(index),
         driver = flight.driver()
       if (one && driver) land(d, index, one, driver)
-      else if (statics.left(index)) flight.wake()
+      else if (statics.left(index) || tiles.left(index)) flight.wake()
       return !!one
     },
     holds: (index: number) => flying.has(index),
@@ -242,6 +287,14 @@ export function createSessionDebris(c: SessionParts, world: DebrisWorld) {
     /** The page wrote slot `index`'s body: one the driver holds is the module's from now on, a static
      *  one is given to the driver again. */
     touched: (index: number) => void (handOver(d, index) || statics.touched(index)),
+    /** A compiled tile's body is in the module, in slot `index`; or moved there with its model. */
+    tileIn: tiles.joined,
+    tileMoved: tiles.moved,
+    /** The worker read the triangles `corners` of the shape `handle`. */
+    tileRead(handle: number, corners: Float32Array) {
+      tiles.answered(handle, corners)
+      c.invalidate()
+    },
     /** The page moved or hid slot `index`'s mesh, which stands at `position` turned by `quaternion`:
      *  whether the driver held its body, now the module's, there — or where it flew, where the page only
      *  hid it, its mesh at the pose it started at. */
@@ -256,9 +309,9 @@ export function createSessionDebris(c: SessionParts, world: DebrisWorld) {
       follow(d, next)
       const driver = flight.driver()
       if (!driver || !next) return false
-      if (statics.settle()) flight.wake()
+      const more = settleWorld(d)
       flight.see(c.view.sent)
-      return flying.size > 0 && fly(d, driver, next, owed)
+      return (flying.size > 0 && fly(d, driver, next, owed)) || more
     },
     /** The session ends, its bodies gone already. */
     dispose: () => flight.dispose(),
