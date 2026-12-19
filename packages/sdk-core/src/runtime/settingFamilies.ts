@@ -53,6 +53,7 @@ import { VOLUMETRIC_FOG_RULES } from '../contracts/volumetricFogOptions.ts'
 import { BAKED_LIGHT_VOLUME_RULES } from '../contracts/bakedLightVolumeOptions.ts'
 import { WORLD_STREAMING_RULES } from '../contracts/worldStreamingOptions.ts'
 import { WIND_RULES } from '../contracts/windOptions.ts'
+import { LOADING_RULES } from '../contracts/loadingOptions.ts'
 import { VIEW_PROBE_RULES } from '../bounce/viewProbeOptions.ts'
 import { SKY_QUALITY_RULES, SKY_QUALITY_RULES_BY_GROUP } from '../modules/sky/engine.ts'
 import type { UnionToIntersection } from './joined.ts'
@@ -107,6 +108,7 @@ export const SETTING_FAMILIES = {
   marks: { rules: MARKS_RULES, group: 'effects', world: 'scene' },
   vehicleSounds: { rules: VEHICLE_SOUNDS_RULES, group: 'effects', world: 'scene' },
   wind: { rules: WIND_RULES, group: 'effects', world: 'scene' },
+  loading: { rules: LOADING_RULES, group: 'effects', world: 'scene' },
   shading: { rules: SHADING_RULES, group: 'viewDistance', world: 'image' },
   exposure: {
     rules: EXPOSURE_RULES,
