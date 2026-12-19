@@ -1,6 +1,7 @@
 use super::*;
 use crate::testing::{grid, sphere};
 mod reach;
+mod shared;
 
 /// The cut of `positions` and `indices` deformed by `deformation`, its levels asked for or not, in
 /// an order of its own or not.

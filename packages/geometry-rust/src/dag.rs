@@ -224,6 +224,7 @@ mod welds;
 pub use attributes::DagAttributes;
 pub use border::{cut_border, CellBox, HeldCut};
 pub use build::laid_source;
+pub(crate) use build::{begin_levels, finish, Begun};
 pub use build::{build_dag, DagBuild};
 use clusters::*;
 use groups::*;

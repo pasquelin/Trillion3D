@@ -69,7 +69,9 @@ pub struct Reach {
 }
 
 mod assembly;
+mod shared;
 pub use assembly::{assemble, Assembled, Part};
+pub use shared::SharedCut;
 
 /// The cut of `drawn`: with its levels for a static surface drawn in no order of its own, which
 /// asks for them; one level otherwise.

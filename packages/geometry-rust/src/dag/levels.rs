@@ -15,6 +15,7 @@
 //! does a level of one group whose border a cut made fills as many clusters as it holds
 //! (`border::cut_clusters`): that border is never thinned.
 mod kept;
+mod written;
 
 use super::border::cut_clusters;
 use super::*;
@@ -29,117 +30,268 @@ pub(super) struct Climb {
     pub first_level: usize,
 }
 
-/// Builds every level above the level-0 clusters `dag`, their `identities` and their external
-/// edges `outer` (`clusters.rs`), which index the source's `positions` through its `indices` as
-/// the build read them, `welds` their welds and `grown` the source's arrays as the build reads
-/// them, none when they are the source's own (`input::finished`); `triangle_source` the source
-/// rank of each of those triangles, which `DagBuild` hands on with them.
-pub(super) fn coarsen(
-    source: (&[f32], DagAttributes, Vec<u32>, Vec<u32>),
-    state: (welds::Welds, Option<Grown>),
-    level0: (Vec<DagCluster>, Vec<u64>, Vec<Vec<u8>>),
-    settings: DagSettings<'_>,
-    checkpoint: &(dyn Fn() -> Result<()> + Sync),
-) -> Result<DagBuild> {
-    let climb = Climb {
-        current: (0..level0.0.len()).collect(),
-        groups: Vec::new(),
-        first_level: 1,
-    };
-    coarsen_from(source, state, level0, climb, settings, checkpoint)
+impl Climb {
+    /// The climb over every one of `count` level-0 clusters, from level 1.
+    pub(super) fn above(count: usize) -> Self {
+        Self {
+            current: (0..count).collect(),
+            groups: Vec::new(),
+            first_level: 1,
+        }
+    }
 }
 
-/// `coarsen` over the clusters `climb` names among `dag`, whose `outer` edges are one list each, in
-/// its order: the clusters below them are the DAG's already, their `identities` all given. An
-/// assembly climbs over the clusters of its own level 0 and the roots of its instances
-/// (`assembly.rs`).
+/// Builds every level above the clusters `climb` names among `dag`, their `identities` and their
+/// external edges `outer` (`clusters.rs`), one list each, in its order — the clusters below them
+/// are the DAG's already —, which index the source's `positions` through its `indices` as the
+/// build read them, `welds` their welds and `grown` the source's arrays as the build reads them,
+/// none when they are the source's own (`input::finished`); `triangle_source` the source rank of
+/// each of those triangles, which `DagBuild` hands on with them. An assembly climbs over the
+/// clusters of its own level 0 and the roots of its instances (`assembly.rs`).
 pub(super) fn coarsen_from(
     (positions, attributes, indices, triangle_source): (&[f32], DagAttributes, Vec<u32>, Vec<u32>),
-    (mut welds, mut grown): (welds::Welds, Option<Grown>),
-    (mut dag, mut identities, mut outer): (Vec<DagCluster>, Vec<u64>, Vec<Vec<u8>>),
+    state: (welds::Welds, Option<Grown>),
+    level0: (Vec<DagCluster>, Vec<u64>, Vec<Vec<u8>>),
     climb: Climb,
     settings: DagSettings<'_>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<DagBuild> {
-    let mut tallies: Vec<GroupTally> = Vec::new();
-    let mut stalls: Vec<DagStall> = Vec::new();
-    let Climb {
-        mut current,
-        groups: mut reductions_kept,
-        first_level,
-    } = climb;
-    // The box every level's clusters have reached so far.
-    let mut reached = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
-    for level in first_level.. {
-        checkpoint()?;
-        if current.len() < 2 {
-            break;
+    let mut climber = Climber::new(state, level0, climb, settings.rules);
+    climber.climb((positions, attributes), checkpoint)?;
+    Ok(climber.built(indices, triangle_source))
+}
+
+/// The groups of the level a climb stands at, planned (`Climber::plan`): each one's slots among
+/// the level's clusters, and the level's vertex count, which the vertices its reductions place
+/// follow.
+struct Planned {
+    groups: Vec<Vec<usize>>,
+    base: u32,
+    one_group: bool,
+}
+
+/// A climb under way, one level at a time: the level planned (`plan`) — its groups made —, any of
+/// its groups reduced (`reduce`), by this climber or another of the same source and the same
+/// steps, then every reduction taken in the groups' order (`take`), which lays the next level. Two
+/// climbers given the same reductions stand in the same state, whoever reduced each: a cut whose
+/// groups several threads reduce builds the bytes one thread builds (`runtime::shared`).
+pub(crate) struct Climber {
+    welds: welds::Welds,
+    grown: Option<Grown>,
+    dag: Vec<DagCluster>,
+    identities: Vec<u64>,
+    outer: Vec<Vec<u8>>,
+    current: Vec<usize>,
+    kept: Vec<DagGroup>,
+    tallies: Vec<GroupTally>,
+    stalls: Vec<DagStall>,
+    /// The box every level's clusters have reached so far.
+    reached: ([f32; 3], [f32; 3]),
+    level: usize,
+    rules: SolveRules,
+    planned: Option<Planned>,
+    ended: bool,
+}
+
+impl Climber {
+    /// The climb over `level0` from where `climb` starts, its reductions under `rules`.
+    pub(super) fn new(
+        (welds, grown): (welds::Welds, Option<Grown>),
+        (dag, identities, outer): (Vec<DagCluster>, Vec<u64>, Vec<Vec<u8>>),
+        climb: Climb,
+        rules: SolveRules,
+    ) -> Self {
+        Self {
+            welds,
+            grown,
+            dag,
+            identities,
+            outer,
+            current: climb.current,
+            kept: climb.groups,
+            tallies: Vec::new(),
+            stalls: Vec::new(),
+            reached: ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]),
+            level: climb.first_level,
+            rules,
+            planned: None,
+            ended: false,
         }
-        let one_group = current.len() <= DAG_GROUP_MAX;
-        let source = (positions, attributes);
-        let of = (&dag[..], &identities[..], &current[..]);
-        let (reads, frame) = ((&mut outer[..], &welds), (&mut reached, settings.rules));
-        let reduced = reduce_level(of, reads, (&grown, source), frame, checkpoint)?;
-        let Some((groups, reductions, base)) = reduced else {
-            break;
+    }
+
+    /// Plans the next level over `source`: its groups made, their count returned; none once the
+    /// climb ended — fewer than two clusters left, a level of one group whose border a cut made
+    /// fills its clusters (`reduce_level`), or a level whose every group stalled (`take`).
+    pub(crate) fn plan(
+        &mut self,
+        source: (&[f32], DagAttributes),
+        checkpoint: &(dyn Fn() -> Result<()> + Sync),
+    ) -> Result<Option<usize>> {
+        if self.ended {
+            return Ok(None);
+        }
+        checkpoint()?;
+        let planned = if self.current.len() < 2 {
+            None
+        } else {
+            let of = (&self.dag[..], &self.current[..]);
+            let reads = (&mut self.outer[..], &self.welds);
+            plan_level(of, reads, (&self.grown, source), &mut self.reached)
         };
+        let count = planned.as_ref().map(|planned| planned.groups.len());
+        self.ended = planned.is_none();
+        self.planned = planned;
+        Ok(count)
+    }
+
+    /// The reductions of the planned level's groups `slots` names, in that order, over `source`
+    /// (`reduce_groups`).
+    pub(super) fn reduce(
+        &self,
+        source: (&[f32], DagAttributes),
+        slots: &[usize],
+        checkpoint: &(dyn Fn() -> Result<()> + Sync),
+    ) -> Result<Vec<GroupReduction>> {
+        let planned = self
+            .planned
+            .as_ref()
+            .ok_or_else(|| invalid("no level is planned"))?;
+        let (positions, carried) = Grown::level(&self.grown, source.0, source.1);
+        let weighted = DagAttributes { carried: &carried }.weighted();
+        let input = self.welds.input(positions, &carried, &weighted, self.rules);
+        let groups: Vec<&[usize]> = slots.iter().map(|&g| &planned.groups[g][..]).collect();
+        let of = (&self.dag[..], &self.identities[..], &self.current[..]);
+        reduce_groups(&input, of, (&groups, &self.outer), checkpoint)
+    }
+
+    /// Takes the `reductions` of every group of the planned level, in the groups' order: the
+    /// groups kept, the vertices they placed grown over `source`, the next level laid.
+    pub(super) fn take(
+        &mut self,
+        source: (&[f32], DagAttributes),
+        reductions: Vec<GroupReduction>,
+    ) {
+        let Some(Planned {
+            groups,
+            base,
+            one_group,
+        }) = self.planned.take()
+        else {
+            return;
+        };
+        let (grown, welds) = (&mut self.grown, &mut self.welds);
         let (tally, made, passed) = keep(
-            (level, &groups, reductions),
-            (&mut dag, &current),
-            (&mut reductions_kept, &mut stalls),
-            |placed, clusters| Grown::place(&mut grown, source, &mut welds, placed, clusters, base),
+            (self.level, &groups, reductions),
+            (&mut self.dag, &self.current),
+            (&mut self.kept, &mut self.stalls),
+            |placed, clusters| Grown::place(grown, source, welds, placed, clusters, base),
         );
-        tallies.push(tally);
+        self.tallies.push(tally);
         // A level whose every group stalled has no coarser level to make: its clusters stay the
         // DAG's roots, so the DAG never ends with none.
         if made.is_empty() {
-            break;
+            self.ended = true;
+            return;
         }
-        (current, outer) = lay(
+        (self.current, self.outer) = lay(
             (made, passed, one_group),
-            (&current, &mut outer, level),
-            (&mut dag, &mut identities, &mut reductions_kept),
+            (&self.current, &mut self.outer, self.level),
+            (&mut self.dag, &mut self.identities, &mut self.kept),
         );
+        self.level += 1;
     }
-    Ok(DagBuild {
-        clusters: dag,
-        groups: reductions_kept,
-        tallies,
-        stalls,
-        grown,
-        indices,
-        triangle_source,
-    })
+
+    /// The reductions of the planned level's groups `slots` names, written one after the other
+    /// (`written.rs`): what another climber of the same source takes (`take_written`).
+    pub(crate) fn reduce_written(
+        &self,
+        source: (&[f32], DagAttributes),
+        slots: &[usize],
+    ) -> Result<Vec<u8>> {
+        let mut out = Vec::new();
+        for reduction in self.reduce(source, slots, &|| Ok(()))? {
+            written::write(&reduction, &mut out);
+        }
+        Ok(out)
+    }
+
+    /// Takes the reductions of every group of the planned level, written in the groups' order
+    /// (`reduce_written`), as `take` does; `Err`, and nothing taken, for bytes that do not hold
+    /// one reduction per group.
+    pub(crate) fn take_written(
+        &mut self,
+        source: (&[f32], DagAttributes),
+        bytes: &[u8],
+    ) -> Result<()> {
+        let reductions = written::read_all(bytes)?;
+        let groups = self
+            .planned
+            .as_ref()
+            .map_or(0, |planned| planned.groups.len());
+        if reductions.len() != groups {
+            return Err(invalid("a level is taken whole, one reduction per group"));
+        }
+        self.take(source, reductions);
+        Ok(())
+    }
+
+    /// Every level left climbed over `source`, each level's groups reduced on the pool.
+    pub(super) fn climb(
+        &mut self,
+        source: (&[f32], DagAttributes),
+        checkpoint: &(dyn Fn() -> Result<()> + Sync),
+    ) -> Result<()> {
+        while let Some(count) = self.plan(source, checkpoint)? {
+            let all: Vec<usize> = (0..count).collect();
+            let reductions = self.reduce(source, &all, checkpoint)?;
+            self.take(source, reductions);
+        }
+        Ok(())
+    }
+
+    /// Whether every level is built: `plan` found none left.
+    pub(crate) fn ended(&self) -> bool {
+        self.ended
+    }
+
+    /// The DAG the climb built, over the source's `indices` as read and their `triangle_source`.
+    pub(crate) fn built(self, indices: Vec<u32>, triangle_source: Vec<u32>) -> DagBuild {
+        DagBuild {
+            clusters: self.dag,
+            groups: self.kept,
+            tallies: self.tallies,
+            stalls: self.stalls,
+            grown: self.grown,
+            indices,
+            triangle_source,
+        }
+    }
 }
 
-/// A level reduced (`reduce_level`): its groups, the reduction of each, and its vertex count.
-type ReducedLevel = (Vec<Vec<usize>>, Vec<GroupReduction>, u32);
-
-/// A level's groups and their reductions, and its vertex count: over the clusters `current` names
-/// among `dag`, their `identities` and external edges `outer` — which a level of several groups
-/// rewrites as it joins them (`cluster_adjacency`) —, the level's `welds` and the vertices `grown`
-/// so far over the `source`'s, under `rules`, each cluster's box grown into those every level has
-/// `reached`. None for a level of one group whose border a cut made fills as many clusters as it
-/// holds: it ends the DAG, its clusters the roots — a coarser one would merge positions of that
-/// border, each mesh cut apart its own way, a crack between them (`border::cut_clusters`).
-fn reduce_level(
-    (dag, identities, current): (&[DagCluster], &[u64], &[usize]),
+/// A level's groups, planned over the clusters `current` names among `dag` and their external
+/// edges `outer` — which a level of several groups rewrites as it joins them
+/// (`cluster_adjacency`) —, the level's `welds` and the vertices `grown` so far over the
+/// `source`'s, each cluster's box grown into those every level has `reached`. None for a level of
+/// one group whose border a cut made fills as many clusters as it holds: it ends the DAG, its
+/// clusters the roots — a coarser one would merge positions of that border, each mesh cut apart
+/// its own way, a crack between them (`border::cut_clusters`).
+fn plan_level(
+    (dag, current): (&[DagCluster], &[usize]),
     (outer, welds): (&mut [Vec<u8>], &welds::Welds),
     (grown, source): (&Option<Grown>, (&[f32], DagAttributes)),
-    (reached, rules): (&mut ([f32; 3], [f32; 3]), SolveRules),
-    checkpoint: &(dyn Fn() -> Result<()> + Sync),
-) -> Result<Option<ReducedLevel>> {
+    reached: &mut ([f32; 3], [f32; 3]),
+) -> Option<Planned> {
     let lists: Vec<&[u32]> = current
         .iter()
         .map(|&id| dag[id].indices.as_slice())
         .collect();
     // The level reads the vertices placed so far; placing its own waits for every reduction.
-    let (positions, carried) = Grown::level(grown, source.0, source.1);
+    let (positions, _) = Grown::level(grown, source.0, source.1);
     let boxes = reach(positions, &lists, reached);
     let one_group = current.len() <= DAG_GROUP_MAX;
     let corners = lists.iter().flat_map(|list| list.iter().copied());
     if one_group && cut_clusters(welds.cut(), positions, corners, |_| ()) >= current.len() {
-        return Ok(None);
+        return None;
     }
     let adjacency_by_slot = match one_group {
         true => Vec::new(),
@@ -153,11 +305,11 @@ fn reduce_level(
         let _t = Timer::new(Phase::Grouping);
         group_clusters(&boxes, *reached, &sources, &adjacency_by_slot)
     };
-    let weighted = DagAttributes { carried: &carried }.weighted();
-    let input = welds.input(positions, &carried, &weighted, rules);
-    let edges = (&groups[..], &outer[..]);
-    let reductions = reduce_groups(&input, (dag, identities, current), edges, checkpoint)?;
-    Ok(Some((groups, reductions, (positions.len() / 3) as u32)))
+    Some(Planned {
+        groups,
+        base: (positions.len() / 3) as u32,
+        one_group,
+    })
 }
 
 /// The box of each cluster of `lists` over `positions`, each grown into the box every level's
@@ -177,13 +329,13 @@ fn reach(
     boxes
 }
 
-/// The reductions of a level's `groups` on the pool, each over `input`: per group, the slots of
+/// The reductions of `groups` of a level on the pool, each over `input`: per group, the slots of
 /// its clusters among those `current` names in `dag`, with their `identities` and their external
 /// edges `outer`.
 fn reduce_groups(
     input: &GroupReductionInput,
     (dag, identities, current): (&[DagCluster], &[u64], &[usize]),
-    (groups, outer): (&[Vec<usize>], &[Vec<u8>]),
+    (groups, outer): (&[&[usize]], &[Vec<u8>]),
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<Vec<GroupReduction>> {
     groups
