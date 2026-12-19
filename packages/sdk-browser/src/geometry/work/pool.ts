@@ -57,7 +57,7 @@ export function createPageWorkPool(
       source: ArrayBuffer,
       carried?: Pick<
         PageTaskRequest,
-        'name' | 'blocks' | 'field' | 'sidecar' | 'transient' | 'share'
+        'name' | 'blocks' | 'field' | 'sidecar' | 'transient' | 'share' | 'standIn'
       >,
       { long = LONG.has(op), signal, rank }: WorkerLane = {},
     ) =>

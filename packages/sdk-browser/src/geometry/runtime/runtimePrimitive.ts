@@ -21,6 +21,8 @@ export type RuntimePrimitive = {
   /** The weights its skin named on joints its skeleton does not have, left out of its pages
    *  (`PageCutPayload.unknownJoints`). */
   unknownJoints?: PageCutPayload['unknownJoints']
+  /** A stand-in's (`standIn.ts`): the error of its coarse triangles, in the mesh's units. */
+  standIn?: number
 }
 
 /** A dynamic primitive's held box: six numbers, the least corner then the greatest. */
@@ -117,19 +119,22 @@ export function servePrimitive(cut: PageCutPayload, kind: DrawnShape, boxes?: Fl
  * same budgets, evicted by the same rules; only their bytes come from memory, never the network.
  * A deformed one's reach is its cut's, measured over what its pages decode (`PageCutPayload`).
  * The workers take it in its `order` (`CutOrder`): where it stands in the view, how much it matters.
+ * With `standIn`, the triangles' coarse version is cut instead (`standIn.ts`), its error said.
  */
 export async function cutRuntimePrimitive(
   packed: ArrayBuffer,
   kind: DrawnShape,
   order?: CutOrder,
+  standIn = false,
 ): Promise<RuntimePrimitive> {
-  const cut = await cutPagesOffThread('cut', packed, false, order)
+  const cut = await cutPagesOffThread('cut', packed, false, order, standIn)
   const result = servePrimitive(cut, kind)
   if (cut.deformation) result.primitive.deformation = cut.deformation
   return {
     ...result,
     ...(cut.roots && { roots: cut.roots }),
     ...(cut.unknownJoints && { unknownJoints: cut.unknownJoints }),
+    ...(cut.standIn !== undefined && { standIn: cut.standIn }),
   }
 }
 
