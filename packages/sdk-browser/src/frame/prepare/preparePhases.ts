@@ -151,12 +151,21 @@ export async function finishPreparation(
   // What the first frame binds, asked as a frame entry asks it (`askFramePipelines`): compiled
   // beside the steps below, awaited at the end. What no frame waits for is started last, below.
   askFramePipelines(rt, true)
-  await step('direct lights', () => prepareDirectLights(rt, gpuDevice))
+  // The lights' lists compile beside the cut (#1677): one wave, not two in turn. What reads them
+  // waits for them alone — the shadow maps' pipelines and the global passes, and the asks beside
+  // the adopted cut, which key the lit program by the lists (`pickKeyOf`).
+  const lights = step('direct lights', () => prepareDirectLights(rt, gpuDevice))
   await sideBySide([
-    () => step('shadow pipelines', () => prepareShadowPipelines(rt, gpuDevice)),
-    () => step('global passes', () => askGlobalPasses(rt, gpuDevice)),
+    async () => {
+      await lights
+      await sideBySide([
+        () => step('shadow pipelines', () => prepareShadowPipelines(rt, gpuDevice)),
+        () => step('global passes', () => askGlobalPasses(rt, gpuDevice)),
+      ])
+    },
     async () => {
       await prepareGpuCut(rt, gpuDevice, step)
+      await lights.catch(() => undefined)
       // The passes beside the cut, asked once it is adopted: compiled behind it, awaited at the end.
       askFramePipelines(rt, true)
       await step('coverage bootstrap', () => services.bootstrapState.ensure())
