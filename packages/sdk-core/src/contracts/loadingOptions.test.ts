@@ -10,17 +10,10 @@ import { QUALITY_LEVELS } from '../runtime/qualityLevels.ts'
 import { QUALITY_GROUPS } from '../runtime/renderSettings.ts'
 import { WORLD_SETTINGS_SCHEMA } from '../llm/worldSettingsSchema.ts'
 
-test('a world waits for the view ahead, dithers what arrives and mists the far world by default', () => {
-  assert.deepEqual(resolveSettings(LOADING_RULES, {}), {
-    loadingVeil: true,
-    loadingDither: true,
-    loadingMist: true,
-  })
-  assert.deepEqual(resolveSettings(LOADING_RULES, { loadingVeil: false, loadingMist: null }), {
-    loadingVeil: false,
-    loadingDither: true,
-    loadingMist: true,
-  })
+test('a world waits for the view ahead by default, null giving the default back', () => {
+  assert.deepEqual(resolveSettings(LOADING_RULES, {}), { loadingVeil: true })
+  assert.deepEqual(resolveSettings(LOADING_RULES, { loadingVeil: false }), { loadingVeil: false })
+  assert.deepEqual(resolveSettings(LOADING_RULES, { loadingVeil: null }), { loadingVeil: true })
 })
 
 test('each loading setting refuses a value that is not true or false by its name', () => {
@@ -33,11 +26,11 @@ test('each loading setting refuses a value that is not true or false by its name
       )
 })
 
-test("the loading is a scene family of the world's registry that no quality level writes, each setting in the schema", () => {
-  assert.equal(SETTING_FAMILIES.loading.rules, LOADING_RULES)
-  assert.equal(SETTING_FAMILIES.loading.world, 'scene')
+test("the loading display is a scene family of the world's registry that no quality level writes, each setting in the schema", () => {
+  assert.equal(SETTING_FAMILIES.loadingDisplay.rules, LOADING_RULES)
+  assert.equal(SETTING_FAMILIES.loadingDisplay.world, 'scene')
   for (const field of Object.keys(LOADING_RULES)) {
-    assert.equal(familyOfSetting(field), 'loading')
+    assert.equal(familyOfSetting(field), 'loadingDisplay')
     assert.equal(WORLD_SETTINGS_SCHEMA[field]?.property.type, 'boolean', field)
     assert.ok(WORLD_SETTINGS_SCHEMA[field]!.property.description, field)
     for (const group of QUALITY_GROUPS)
