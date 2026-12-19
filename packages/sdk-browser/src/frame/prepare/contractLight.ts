@@ -327,16 +327,18 @@ export const litProgramAwaitedWhy = (rt: WebgpuPagesRuntime) => awaitedWhy.get(r
  * lobed surface, the translucent layers' where their items carry a lobe —, asked off the frame, the frame held while none can light it (`track`):
  * never an image of a lobed surface drawn without its lobes (#1483). A pass waits for its program
  * with every code path, which lights any lobed frame (`servingOf`); its own, asked by the frame, then
- * takes over. Where the scene holds a lobed surface that no resident row wears yet, that program is
- * started ahead (`startLobedProgram`). O(1) once each landed, nothing asked by a scene without a lobe.
+ * takes over. Where the scene holds a lobed surface that no resident row wears yet (`ShadeCensus.lobed`),
+ * prepare (`preparing`) asks that program too, held as the first image's programs are: the rows that
+ * stream in with the first images wear it, and the image they join binds it (#1677). After prepare it
+ * is started ahead (`startLobedProgram`). O(1) once each landed, nothing asked by a scene without a lobe.
  */
-export function askLobedPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
+export function askLobedPrograms(rt: WebgpuPagesRuntime, device: GPUDevice, preparing = false) {
   if (!wantsContractLighting(rt)) return
   askLightPatternPrograms(rt, device)
   const { deferred } = rt.gpu
   // The fog pass is asked now, the frames waiting for its compile, not at the first image it lays fog on.
   deferred?.askFog()
-  if (deferred && rowsWearLobes(rt))
+  if (deferred && (rowsWearLobes(rt) || (preparing && rt.vis.shadeCensus?.lobed)))
     track(device, deferred.awaited(FULL_CONTRACT), true, 'lobed lit program')
 }
 
@@ -350,10 +352,10 @@ export function startBounceLitPrograms(rt: WebgpuPagesRuntime) {
   if (wantsContractLighting(rt) && bounceRigOwed(rt)) rt.gpu.deferred?.askBounce(pickKeyOf(rt))
 }
 
-/** By each frame entry, and by prepare once the programs the first image binds landed
- *  (`startProgramsAhead`): the lobed lit program, started where the scene holds a lobed surface
- *  (`ShadeCensus.lobed`), whichever rows are resident, no frame held — the row a move streams in
- *  finds it made, and `askLobedPrograms` holds none. */
+/** By each frame entry (`startProgramsAhead`): the lobed lit program, started where the scene holds a
+ *  lobed surface (`ShadeCensus.lobed`), whichever rows are resident, no frame held — the row a move
+ *  streams in finds it made, and `askLobedPrograms` holds none. Prepare asked it already, held
+ *  (`askLobedPrograms`): a session prepared finds it landed. */
 export function startLobedProgram(rt: WebgpuPagesRuntime) {
   const { deferred } = rt.gpu
   if (!deferred || lobedSettled.has(deferred)) return

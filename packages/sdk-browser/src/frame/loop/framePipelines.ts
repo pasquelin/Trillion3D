@@ -295,7 +295,7 @@ function askEach(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) 
     // The per-light path's pipelines (`askPerLightLights`), beside the cut's: asked once the cut is adopted too.
     shadowsCode()?.askPerLightLights(rt, device)
   }
-  askLobedPrograms(rt, device)
+  askLobedPrograms(rt, device, preparing)
   askBlendReach(rt)
   askAtmosphere(rt, device)
   noticeVolumesUnseen(rt)
