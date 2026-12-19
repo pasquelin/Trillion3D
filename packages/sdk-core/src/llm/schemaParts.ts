@@ -53,9 +53,10 @@ export function wordsOrNumber(
 ): Pick<JsonSchemaProperty, 'anyOf'> | undefined {
   if (rule?.kind !== 'int' || !rule.words) return undefined
   return {
+    // The number first: a form that draws the first plain kind draws the scale's number.
     anyOf: [
-      { type: 'string', enum: Object.keys(rule.words) },
       { type: 'integer', ...ruleBounds(rule) },
+      { type: 'string', enum: Object.keys(rule.words) },
     ],
   }
 }
