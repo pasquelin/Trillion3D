@@ -28,6 +28,7 @@ import { directLightTimings, passOwnMs } from '../../diagnostic/time/stage/mappi
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { lastProgramAsked, programsAsked } from '../../lighting/deferred/compileLedger.ts'
 import { DEVICE_ANSWERS } from '../../diagnostic/why/names.ts'
+import { NEVER } from '../../diagnostic/time/gpu/cadence.ts'
 import { HELD_EMPTY_VERDICTS } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { markWebgpuLost } from './lost.ts'
 import { releaseHostLists } from './hostLists.ts'
@@ -105,7 +106,7 @@ export function metricsOf(rt: WebgpuPagesRuntime, held: PublishedMetrics[] = [])
   writePoolMetrics(rt, out)
   writeLightMetrics(rt, steps, out)
   if (tiles) writeTileMetrics(tiles.poolMetrics(), out)
-  pagedShadowFrameMetrics(rt, rt.timing.lastGpuPassMs, out)
+  pagedShadowFrameMetrics(rt, out.gpuPassMs, out)
   writeTransparentMetrics(rt, out)
   return { ...out }
 }
@@ -259,16 +260,20 @@ function writeTextureMetrics(m: TextureFrameMetrics, out: PublishedMetrics) {
   out.textureLiveBytes = m.textureLiveBytes
 }
 
-/** The CPU's and the GPU's times of the image, the timer's state and a lost device's cause. */
+/** The CPU's and the GPU's times of the image, the timer's state and a lost device's cause. A
+ *  timer its last reader closed (`sampleEveryFrames` at `NEVER`) samples no image more: its last
+ *  sample, however old, is no image's of now, and every GPU time reads null, as with no reader. */
 function writeGpuTimes({ run, vis, timing }: WebgpuPagesRuntime, out: PublishedMetrics) {
-  const deformation = timing.lastGpuPassMs?.passes.find(isDeformation)
+  const timer = timing.gpuTiming?.stats() ?? null
+  const sampling = timer?.sampleEveryFrames !== NEVER
+  const deformation = sampling ? timing.lastGpuPassMs?.passes.find(isDeformation) : undefined
   out.cpuSubmitMs = timing.lastSubmitMs
-  out.gpuPassMs = timing.lastGpuPassMs
+  out.gpuPassMs = sampling ? timing.lastGpuPassMs : null
   out.gpuDeformationMs = deformation ? passOwnMs(deformation) : null
-  out.gpuFrameMs = timing.lastGpuFrameMs
-  out.gpuHostGapMs = timing.lastGpuHostGapMs
-  out.gpuIdleMs = timing.lastGpuIdleMs
-  out.gpuTimer = timing.gpuTiming?.stats() ?? null
+  out.gpuFrameMs = sampling ? timing.lastGpuFrameMs : null
+  out.gpuHostGapMs = sampling ? timing.lastGpuHostGapMs : null
+  out.gpuIdleMs = sampling ? timing.lastGpuIdleMs : null
+  out.gpuTimer = timer
   out.tessellationLoss = vis.gpuRaster?.tessellation?.losses.stats() ?? null
   out.gpuDeviceLost = run.lostCause ?? null
   out.vramBytes = null
