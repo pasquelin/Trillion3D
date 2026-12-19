@@ -17,11 +17,15 @@ import { slabCut } from '../../../../math/src/geometry/slab.ts'
 import { boxGroundDistance } from '../../../../math/src/geometry/boxDistance.ts'
 import type { WorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import type { LoadingCell } from './loadOrder.ts'
+import { viewStep } from '../streaming/viewBand.ts'
 import { NEARLY_ZERO_SQUARED_LENGTH, type createSourceShape, type ViewPose } from './sourceShape.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../sdk-core/src/page/format.ts'
 
 /** The squared length of the axis and the velocity under which it is taken as none. */
 const NEARLY_ZERO_SQUARED_AXIS = 1e-8
+
+/** The axis of a view with no heading: every box within reach ranks ahead. */
+const NO_AXIS = [0, 0, 0]
 
 const span = new Float64Array(2),
   origin = [0, 0, 0],
@@ -137,9 +141,15 @@ export function createSourceRank(
     for (let k = 0; k < 3; k++) rankAxis[k] *= unit
   }
   const view: LooseView = { eye, rankAxis, gap, gapTo, radiusOf }
+  /** `out` given its view band (`viewStep`): from the eye along the view's axis in 3D, the reach
+   *  the grid's circle (`radiusOf`), so band 1 holds every cell the view's cone loads. */
+  const banded = (out: LoadingCell, bounds: ArrayLike<number>, at: number, range: number) => {
+    out.step = viewStep(pose.eye3, pose.headed ? pose.axis3 : NO_AXIS, bounds, at, radiusOf(range))
+    return out
+  }
   /** A loose cell's rank by distance (`looseRank`). */
   const loose: CellRanked<boolean> = (bounds, at, range, out, ground) =>
-    looseRank(view, bounds, at, range, out, ground)
+    banded(looseRank(view, bounds, at, range, out, ground), bounds, at, range)
   /** A square cell's rank by distance: the squared distance from the eye to its centre times its
    *  angle factor squared — its smallest angle to the heading over π, its corners and centre
    *  tried, unless the heading's ray across the radius meets it, at least a degree's, raised to
@@ -155,7 +165,7 @@ export function createSourceRank(
     }
     out.distance = raw * factor * factor
     out.raw = raw
-    return out
+    return banded(out, bounds, at, range)
   }
   return { loose, square, axisFor }
 }

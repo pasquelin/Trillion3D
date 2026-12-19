@@ -21,6 +21,7 @@ import type { WorldStreaming } from '../../../../sdk-core/src/contracts/worldStr
 import type { PartitionScheme } from '../../../../sdk-core/src/contracts/partitionOptions.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../sdk-core/src/page/format.ts'
 import { NEARLY_ZERO_SQUARED_LENGTH } from './sourceShape.ts'
+import { loadRank } from '../streaming/viewBand.ts'
 
 /** How far apart two loose cells' distance ratios must lie for one to load first: the
  *  tolerance on that ratio, which has no unit. */
@@ -41,14 +42,24 @@ export type LoadingCell = {
   raw: number
   source?: number
   always?: boolean
+  /** Where it stands to the view (`viewStep`, `viewBand.ts`): ahead, beside, behind within the
+   *  reach, then past it; none when no view ranked it. */
+  step?: number
 }
 
 /** The order of `a` and `b` by `always` alone — one always loaded after one a view reaches, 0 when
- *  both or neither are —, then by their sources' priority, the higher first: a cell ranked by no set of sources
- *  (`sourceSet.ts`) names none, and ties. */
+ *  both or neither are —, then by their view band and their sources' priority on the one load
+ *  rank (`loadRank`): a cell ahead first, a critical source's before any, a deferred one's after
+ *  all; a cell no view ranked by band orders by its sources' priority alone, the higher first. A
+ *  cell ranked by no set of sources (`sourceSet.ts`) names no priority, and ties on it. */
 function alwaysLast(a: LoadingCell, b: LoadingCell) {
   const last = Number(!!a.always) - Number(!!b.always)
-  if (last !== 0 || a.source === undefined || b.source === undefined) return last
+  if (last !== 0) return last
+  if (a.step !== undefined && b.step !== undefined) {
+    const rank = loadRank(a.step, a.source) - loadRank(b.step, b.source)
+    if (rank !== 0 || a.source === undefined || b.source === undefined) return rank
+  }
+  if (a.source === undefined || b.source === undefined) return 0
   return a.source - b.source
 }
 

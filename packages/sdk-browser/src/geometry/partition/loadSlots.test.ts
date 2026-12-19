@@ -115,3 +115,22 @@ test('a load that blocks on slow streaming lifts the cap: every wished cell star
   assert.deepEqual(await loaded([]), ['far.json'], 'no block: the cap holds')
   assert.deepEqual(await loaded([0]), ['far.json', 'near.json'], 'a block: the cap is lifted')
 })
+
+test('a cell ahead loads before a nearer one behind, and a critical source before both', () => {
+  const ahead = { ...at(1, 0.9), step: 0 },
+    behind = { ...at(2, 0.1), step: 2 },
+    far = { ...at(3, 0.05), step: 3 }
+  for (const scheme of schemes) {
+    const order = loadsBefore(resolveWorldStreaming(), scheme)
+    assert.deepEqual(
+      [far, behind, ahead].sort(order).map((cell) => cell.key),
+      [1, 2, 3],
+    )
+    const critical = { ...at(4, 0.99), step: 5, source: 0 }
+    const normal = { ...ahead, source: 128 }
+    assert.deepEqual(
+      [normal, critical].sort(order).map((cell) => cell.key),
+      [4, 1],
+    )
+  }
+})

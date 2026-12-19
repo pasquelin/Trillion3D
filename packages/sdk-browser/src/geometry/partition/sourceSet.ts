@@ -169,7 +169,8 @@ const keeps = (key: Float64Array) => {
 }
 
 /** The cell `out` ranks by, of the bounds `bounds` at `at` of `grid`, merged over the sources of
- *  `ranks` that meet it, else over every one of them: their highest priority, and their least
+ *  `ranks` that meet it, else over every one of them: their highest priority, their nearest view
+ *  band (`viewStep`), and their least
  *  distance — on a square grid the merge of priority-weighted distances. */
 function merge(
   loose: boolean,
@@ -185,6 +186,7 @@ function merge(
   let best = 256,
     distance = Infinity,
     raw = Infinity,
+    step = Infinity,
     total = 0,
     weighted = 0,
     heaviest = 0,
@@ -195,6 +197,7 @@ function merge(
     source.ranked(bounds, at, grid.range, scratch, grid)
     best = Math.min(best, priority)
     raw = Math.min(raw, scratch.raw)
+    step = Math.min(step, scratch.step ?? Infinity)
     if (loose) {
       distance = Math.min(distance, scratch.distance)
       continue
@@ -212,6 +215,7 @@ function merge(
   out.source = best
   out.distance = distance
   out.raw = raw
+  out.step = step === Infinity ? undefined : step
   return out
 }
 
