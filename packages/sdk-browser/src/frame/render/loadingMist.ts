@@ -1,0 +1,119 @@
+import { contextReader } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { LOADING_RULES } from '../../../../sdk-core/src/contracts/loadingOptions.ts'
+import { clearValueOf } from '../../../../sdk-core/src/world/math/packedColour.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { bandOne } from '../loop/unsettled.ts'
+
+/**
+ * THE LOADING MIST: while a world loads, the far world not loaded yet stands in a light mist, which
+ * draws back as it arrives (`loadingMist`, `world.loadingDisplay`). It starts at the nearest box
+ * still on its way past the view's band one — what the first image waited for —, read from what the
+ * world says arrives (`EngineContext.arriving`), and is full `MIST_SPAN` times farther. Its start
+ * eases toward that box image after image; nothing left on its way, it draws back
+ * `MIST_DRAWS_BACK` times farther each image, and stands no more once past `MIST_GONE`.
+ *
+ * The fog pass lays it (`../../lighting/fog/fogPassWgsl.ts`, its mist program, bound only while
+ * one stands): loaded, the image is the one the fog pass draws without it, and nothing of it is
+ * read. Cost: a search of `SEARCH_STEPS` questions to the world an image while one stands, none
+ * otherwise.
+ */
+
+/** The mist's opacity where it is full: light, the world behind it seen. */
+export const MIST_OPACITY = 0.35
+/** How many times farther than its start the mist is full. */
+export const MIST_SPAN = 2
+/** How many times farther the mist starts each image once nothing is on its way. */
+export const MIST_DRAWS_BACK = 1.25
+/** The share of the way to the nearest box on its way the mist's start makes each image. */
+export const MIST_EASE = 0.2
+/** Metres past which the mist stands no more. */
+export const MIST_GONE = 1e6
+/** Metres from the eye the nearest box on its way is searched between. */
+const SEARCH_NEAR = 1
+/** Halvings of the search, in the logarithm of the distance: an answer within 2^(log2(MIST_GONE)/2^14). */
+const SEARCH_STEPS = 14
+
+const readLoading = contextReader(LOADING_RULES)
+
+/** The mist each runtime shows: its start, metres. */
+const shown = new WeakMap<object, { start: number; frame: number }>()
+
+/** The eight floats of the fog's view block the mist writes (`FOG_VIEW_SLOT.mist`, `mistColour`). */
+const block = new Float32Array(8)
+
+/** Whether the loading mist stands in this image of `rt`: worked out by its fog view block
+ *  (`loadingMistOf`) earlier in the image. */
+export function mistStands(rt: WebgpuPagesRuntime) {
+  const held = shown.get(rt)
+  return !!held && held.frame === rt.run.frame
+}
+
+/** The distance from `eye` to the nearest point of the box `box` (min x, y, z, max x, y, z). */
+export function boxDistance(eye: ArrayLike<number>, box: ArrayLike<number>) {
+  let sum = 0
+  for (let k = 0; k < 3; k++) {
+    const out = Math.max(box[k] - eye[k], 0, eye[k] - box[k + 3])
+    sum += out * out
+  }
+  return Math.sqrt(sum)
+}
+
+/**
+ * The distance from `eye` to the nearest box the world still has on its way past band one
+ * (`inBand`, none: no band), searched by halving its logarithm between `SEARCH_NEAR` and
+ * `MIST_GONE` metres; `Infinity` where none is on its way.
+ */
+export function nearestArriving(
+  arriving: ((holds?: (box: ArrayLike<number>) => boolean) => boolean) | undefined,
+  eye: ArrayLike<number>,
+  inBand?: (box: ArrayLike<number>) => boolean,
+) {
+  if (!arriving) return Infinity
+  const past = (box: ArrayLike<number>) => !inBand?.(box)
+  if (!arriving(past)) return Infinity
+  let low = Math.log2(SEARCH_NEAR),
+    high = Math.log2(MIST_GONE)
+  for (let step = 0; step < SEARCH_STEPS; step++) {
+    const mid = (low + high) / 2,
+      reach = 2 ** mid
+    if (arriving((box) => past(box) && boxDistance(eye, box) < reach)) high = mid
+    else low = mid
+  }
+  return 2 ** high
+}
+
+/** The next start of a mist that stood at `start` (`undefined`: none yet) toward the nearest box on
+ *  its way, `target` metres away (`Infinity`: none): eased toward it, or drawn back; `undefined` once
+ *  it stands no more. */
+export function mistStart(start: number | undefined, target: number) {
+  if (Number.isFinite(target))
+    return start === undefined ? target : start + (target - start) * MIST_EASE
+  if (start === undefined) return undefined
+  const next = start * MIST_DRAWS_BACK
+  return next > MIST_GONE ? undefined : next
+}
+
+/**
+ * The loading mist of this image of `rt`'s view seen from `eye`, as the fog's view block holds it
+ * (`FOG_VIEW_SLOT.mist`, then `mistColour`: the view's background), or none where none stands: the
+ * switch off, or the world loaded and the mist drawn back past `MIST_GONE`; none in a capture or a
+ * view other than the page's. Moved once an image, however many times it is read.
+ */
+export function loadingMistOf(rt: WebgpuPagesRuntime, eye: ArrayLike<number>) {
+  // A capture, and a view other than the page's, show none: the image as the page made it.
+  if (rt.capture.capturing || rt.views.active !== rt.views.main) return undefined
+  const held = shown.get(rt)
+  const frame = rt.run.frame
+  if (held?.frame !== frame) {
+    const on = readLoading(rt, 'loadingMist')
+    const target = on ? nearestArriving(rt.context.arriving, eye, bandOne(rt)) : Infinity
+    const start = on ? mistStart(held?.start, target) : undefined
+    if (start === undefined) shown.delete(rt)
+    else shown.set(rt, { start, frame })
+  }
+  const start = shown.get(rt)?.start
+  if (start === undefined) return undefined
+  const clear = clearValueOf(rt.run.clearColor)
+  block.set([start, start * MIST_SPAN, MIST_OPACITY, 0, clear.r, clear.g, clear.b, 0])
+  return block
+}

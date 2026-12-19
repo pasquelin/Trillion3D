@@ -222,7 +222,7 @@ const inBandOne = (box: ArrayLike<number>, standIn?: number) => veilHoldsBox(ban
  * radian, the viewport's height over twice its half field's tangent; none before a camera is
  * known, or under an orthographic projection, when everything holds.
  */
-function bandOne(rt: WebgpuPagesRuntime) {
+export function bandOne(rt: WebgpuPagesRuntime) {
   const cam = rt.run.gate.cam
   // An orthographic view sees a slab, no cone: everything holds.
   if (!cam?.world || cam.perspective !== 1) return undefined
