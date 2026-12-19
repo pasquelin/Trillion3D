@@ -32,17 +32,27 @@ import type { DrawnTriangles } from '../world/geometry/drawn.ts'
  * synchronous fallback) returns exactly the same values: the contract does not say how the work
  * travels, only what it returns.
  */
-export const PAGE_TASK_PROTOCOL = 21
+export const PAGE_TASK_PROTOCOL = 22
 
 /** `assemble`: the roots of parts and the placements of them (`packAssembly`), merged into the
  *  levels above them. `cut`: drawn triangles, packed as five lengths, whether they are faces, whether a blended
- *  material wears them, then five four-byte arrays (`packDrawn`), cut into pages. `cells`:
+ *  material wears them, then five four-byte arrays (`packDrawn`), cut into pages.
+ *  `cutHelp`: the same packed triangles, whose cut another worker leads on `share`'s port: this
+ *  worker reduces the groups it is dealt (`geometry/work/sharedCut.ts`). `cells`:
  *  a partition's cell file, read into each node's parent, mesh, local matrix, track and whether it
  *  is drawn from its parent's own mesh. `cellPage`: a page
  *  of its cell index, read into the pages it lists or its cells. `blocks`: a tile record's BC7
  *  blocks — BC5 when `blocks.twoChannel` —, decoded to RGBA8. */
 export type PageTaskOp =
-  'cut' | 'assemble' | 'cells' | 'cellPage' | 'blocks' | 'fieldPlan' | 'fieldFinish' | 'rayTracing'
+  | 'cut'
+  | 'cutHelp'
+  | 'assemble'
+  | 'cells'
+  | 'cellPage'
+  | 'blocks'
+  | 'fieldPlan'
+  | 'fieldFinish'
+  | 'rayTracing'
 
 /** One page a `cut` wrote: its index and geometry bytes, their digests, and its descriptor — its
  *  cluster's level, errors, balls and groups as the compiler records a page's (`Page`). */
@@ -120,6 +130,9 @@ export interface PageTaskRequest {
   /** `cut`: geometry rewritten as it is drawn — a dynamic one's, cut again whenever its corners
    *  outgrow its pages —, whose cut no store keeps nor is asked for (`cutStore.ts`). */
   transient?: boolean
+  /** `cut`: the ports of the workers that help it (`cutHelp`), a static surface's levels shared
+   *  with them; `cutHelp`: the one port to the worker that leads it. Transferred with the request. */
+  share?: MessagePort[]
 }
 /** A sidecar file's fingerprint and format, as its manifest announces them. */
 export type PageTaskSidecar = {

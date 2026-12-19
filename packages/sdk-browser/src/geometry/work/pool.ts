@@ -10,7 +10,7 @@ import {
 } from '../../../../sdk-core/src/page/taskContracts.ts'
 
 /** The tasks that may hold a worker long: a mesh cut and an assembly, which a cold store makes again whole, their levels with them. */
-const LONG: ReadonlySet<PageTaskOp> = new Set<PageTaskOp>(['cut', 'assemble'])
+const LONG: ReadonlySet<PageTaskOp> = new Set<PageTaskOp>(['cut', 'cutHelp', 'assemble'])
 
 /** What a page worker is posted before its first task: the SDK module compiled on the main thread
  *  (`SharedSdkWasm`), which its cuts instantiate with no read nor compile of their own. */
@@ -55,14 +55,21 @@ export function createPageWorkPool(
     submit: (
       op: PageTaskOp,
       source: ArrayBuffer,
-      carried?: Pick<PageTaskRequest, 'name' | 'blocks' | 'field' | 'sidecar' | 'transient'>,
+      carried?: Pick<
+        PageTaskRequest,
+        'name' | 'blocks' | 'field' | 'sidecar' | 'transient' | 'share'
+      >,
       { long = LONG.has(op), signal, rank }: WorkerLane = {},
     ) =>
-      pool.submit({ protocol: PAGE_TASK_PROTOCOL, op, source, ...carried }, [source], {
-        long,
-        signal,
-        rank,
-      }),
+      pool.submit(
+        { protocol: PAGE_TASK_PROTOCOL, op, source, ...carried },
+        [source, ...(carried?.share ?? [])],
+        {
+          long,
+          signal,
+          rank,
+        },
+      ),
     warm: pool.warm,
     greet: pool.greet,
     retire: pool.retire,

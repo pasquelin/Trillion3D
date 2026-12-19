@@ -1,0 +1,201 @@
+/**
+ * A MESH'S CUT SHARED BY THE PAGE WORKERS: one worker leads it (`leadSharedCut`), the others help
+ * (`helpSharedCut`), each over its own climb of the same source (`ShareClimb`, the module's
+ * `cut_share_*`, `geometry-rust/src/runtime/shared.rs`). Every climb reads the source and cuts
+ * level 0 itself; then, level by level, the leader deals the level's groups, one at a time, to the
+ * helpers that ask and reduces the rest itself, and every climb takes every group's reduction in
+ * the groups' order. Each group reduces alone, over what the levels below left, which every climb
+ * holds the same: the cut the leader finishes is the one it would cut alone, to the bit.
+ *
+ * The leader never waits for a helper to start: one that joins late is handed the levels already
+ * taken and takes them again, one that never starts is never counted on, and one that fails hands
+ * its group back. The leader always ends by dismissing every helper (`dismissHelpers`), so a
+ * helper started after the cut was made stops at once.
+ */
+
+/** One worker's climb of a shared cut: the next level planned — its group count, 0 once every
+ *  level is built —, a group of it reduced, its bytes; every group's reductions taken, in order;
+ *  the cut finished once climbed; or let go unfinished. */
+export interface ShareClimb<T> {
+  plan(): number
+  reduce(group: number): Uint8Array<ArrayBuffer>
+  take(written: Uint8Array): void
+  finish(): T
+  drop(): void
+}
+
+/** What the leader tells a helper: the levels already taken, a group to reduce, the level just
+ *  taken, or that the cut is made. */
+type ToHelper =
+  | { readonly kind: 'levels'; readonly written: readonly Uint8Array[] }
+  | { readonly kind: 'reduce'; readonly group: number }
+  | { readonly kind: 'take'; readonly written: Uint8Array }
+  | { readonly kind: 'done' }
+
+/** What a helper tells the leader: it joins, a group it reduced, or it failed. */
+type ToLeader =
+  | { readonly kind: 'join' }
+  | { readonly kind: 'reduced'; readonly group: number; readonly written: Uint8Array }
+  | { readonly kind: 'failed' }
+
+/** A port's next turn of the event loop, unclamped (a timer nested five deep waits 4 ms): the
+ *  messages the ports hold meanwhile are read. */
+function nextTurn() {
+  const channel = new MessageChannel()
+  return new Promise<void>((resolve) => {
+    channel.port1.onmessage = () => {
+      channel.port1.close()
+      resolve()
+    }
+    channel.port2.postMessage(null)
+  })
+}
+
+/** Tells every helper on `ports` that the cut is made, and lets the ports go. */
+export function dismissHelpers(ports: readonly MessagePort[]) {
+  for (const port of ports) {
+    port.postMessage({ kind: 'done' } satisfies ToHelper)
+    port.close()
+  }
+}
+
+/** The bytes of `parts` one after the other. */
+function joined(parts: readonly Uint8Array[]) {
+  const out = new Uint8Array(parts.reduce((total, part) => total + part.length, 0))
+  let at = 0
+  for (const part of parts) {
+    out.set(part, at)
+    at += part.length
+  }
+  return out
+}
+
+/** A helper as the leader knows it: joined — its climb at the leader's level —, the group it
+ *  reduces, or failed. */
+type Helper = { joined: boolean; group?: number; failed: boolean }
+
+/**
+ * Leads the shared cut `climb` climbs, its helpers on `ports`: every level's groups dealt to the
+ * helpers that ask, the rest reduced here, every level taken here and by every helper joined;
+ * then the cut finished here and every helper dismissed, whatever happened.
+ */
+export async function leadSharedCut<T>(
+  climb: ShareClimb<T>,
+  ports: readonly MessagePort[],
+): Promise<T> {
+  /** Every level taken so far, its reductions in its groups' order. */
+  const log: Uint8Array[] = []
+  let level: { results: (Uint8Array | undefined)[]; next: number; returned: number[]; left: number }
+  level = { results: [], next: 0, returned: [], left: 0 }
+  let wake: (() => void) | undefined
+  const woken = () => new Promise<void>((resolve) => (wake = resolve))
+  const claim = () =>
+    level.returned.pop() ?? (level.next < level.results.length ? level.next++ : undefined)
+  const helpers = ports.map((): Helper => ({ joined: false, failed: false }))
+  const deal = (helper: Helper, port: MessagePort) => {
+    const group = claim()
+    helper.group = group
+    if (group !== undefined) port.postMessage({ kind: 'reduce', group } satisfies ToHelper)
+  }
+  ports.forEach((port, h) => {
+    const helper = helpers[h]
+    port.onmessage = ({ data }: MessageEvent<ToLeader>) => {
+      if (helper.failed) return
+      if (data.kind === 'join') {
+        helper.joined = true
+        port.postMessage({ kind: 'levels', written: log } satisfies ToHelper)
+        deal(helper, port)
+      } else if (data.kind === 'reduced') {
+        if (level.results[data.group] === undefined) level.left--
+        level.results[data.group] = data.written
+        deal(helper, port)
+      } else {
+        helper.failed = true
+        if (helper.group !== undefined) level.returned.push(helper.group)
+        helper.group = undefined
+      }
+      wake?.()
+    }
+  })
+  try {
+    for (let count = climb.plan(); count; count = climb.plan()) {
+      level = { results: new Array(count), next: 0, returned: [], left: count }
+      ports.forEach((port, h) => {
+        if (helpers[h].joined && !helpers[h].failed) deal(helpers[h], port)
+      })
+      while (level.left > 0) {
+        const group = claim()
+        if (group === undefined) {
+          await woken()
+          continue
+        }
+        const written = climb.reduce(group)
+        if (level.results[group] === undefined) level.left--
+        level.results[group] = written
+        await nextTurn()
+      }
+      const written = joined(level.results as Uint8Array[])
+      climb.take(written)
+      log.push(written)
+      ports.forEach((port, h) => {
+        if (helpers[h].joined && !helpers[h].failed)
+          port.postMessage({ kind: 'take', written } satisfies ToHelper)
+      })
+    }
+    return climb.finish()
+  } catch (error) {
+    climb.drop()
+    throw error
+  } finally {
+    dismissHelpers(ports)
+  }
+}
+
+/**
+ * Helps the shared cut led on `port`: once no dismissal waits on it, its own climb begun
+ * (`begin`), the levels the leader already took taken again, then each group dealt reduced and
+ * each level taken, until dismissed. A failure tells the leader, which reduces the group itself.
+ */
+export async function helpSharedCut(
+  begin: () => ShareClimb<unknown> | Promise<ShareClimb<unknown>>,
+  port: MessagePort,
+): Promise<void> {
+  const inbox: ToHelper[] = []
+  let arrived: (() => void) | undefined
+  port.onmessage = ({ data }: MessageEvent<ToHelper>) => {
+    inbox.push(data)
+    arrived?.()
+  }
+  const next = async () => {
+    while (!inbox.length) await new Promise<void>((resolve) => (arrived = resolve))
+    return inbox.shift()!
+  }
+  const tell = (message: ToLeader, transfer: Transferable[] = []) =>
+    port.postMessage(message, transfer)
+  // A cut already made — kept by the store, or led to its end while this waited for a worker —
+  // dismissed it before it began.
+  await nextTurn()
+  if (inbox.some((message) => message.kind === 'done')) return port.close()
+  let climb: ShareClimb<unknown> | undefined
+  try {
+    climb = await begin()
+    tell({ kind: 'join' })
+    for (let message = await next(); message.kind !== 'done'; message = await next()) {
+      if (message.kind === 'reduce') {
+        const written = climb.reduce(message.group)
+        tell({ kind: 'reduced', group: message.group, written }, [written.buffer])
+        continue
+      }
+      for (const written of message.kind === 'levels' ? message.written : [message.written]) {
+        climb.plan()
+        climb.take(written)
+      }
+      climb.plan()
+    }
+  } catch {
+    tell({ kind: 'failed' })
+  } finally {
+    climb?.drop()
+    port.close()
+  }
+}
