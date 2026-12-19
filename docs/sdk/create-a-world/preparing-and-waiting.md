@@ -55,8 +55,9 @@ for, and starts it once the calling task has ended.
 
 A world on a canvas of a page says what it waits for, with no line of the page's. From its
 creation to its first image presented, a veil over the canvas' box says the step under way in
-plain words; where the step counts its work, its count in figures (`12 / 420`, a model's bytes in
-megabytes) and a bar filled to it, sliding where it counts none. It counts no time waited: a
+plain words; where the step counts its work, its share done, rounded down, and its count in
+figures (`2% · 12 / 420`, a model's bytes in megabytes) and a bar filled to it, sliding where it
+counts none. It counts no time waited: a
 person knows how long they have watched; what helps is how far the wait is. The steps, by id and
 in English words (`LOADING_WORDS`); the GPU preparation's are said in the order its session takes
 them:

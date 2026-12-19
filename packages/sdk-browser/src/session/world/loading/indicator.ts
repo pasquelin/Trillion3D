@@ -95,13 +95,15 @@ function writeBar({ bar, fillBar }: Parts, { completed, total }: WorldLoading) {
 /** Bytes in megabytes, one decimal: a model's count. */
 const megabytes = (bytes: number) => (bytes / 1e6).toFixed(1)
 
-/** A step's count in figures — `12 / 420`, a model's bytes in megabytes —; empty where the step
- *  counts nothing. */
+/** A step's count in figures, led by its share done — `2% · 12 / 420`, a model's bytes in
+ *  megabytes —; empty where the step counts nothing. The share is rounded down, so 100% is only
+ *  said once the step is whole. */
 function countOf({ step, completed, total }: WorldLoading) {
   if (completed === null || total === null || total <= 0) return ''
+  const share = `${Math.floor((100 * Math.min(completed, total)) / total)}%`
   return step === 'models'
-    ? `${megabytes(completed)} / ${megabytes(total)} MB`
-    : `${completed} / ${total}`
+    ? `${share} · ${megabytes(completed)} / ${megabytes(total)} MB`
+    : `${share} · ${completed} / ${total}`
 }
 
 /**

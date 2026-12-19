@@ -54,7 +54,7 @@ test('the veil over the canvas says the step, slides with no count, fills to its
   shown.show(state({ step: 'pages', words: LOADING_WORDS.pages, completed: 3, total: 12 }))
   assert.ok(!bar.hasAttribute('data-indeterminate'))
   assert.equal(bar.children[0].style.width, '25.0%')
-  assert.equal(textOf(box, 't3l-count'), '3 / 12')
+  assert.equal(textOf(box, 't3l-count'), '25% · 3 / 12')
   assert.equal(timers.size, 0, 'no timer: no time counted up')
   shown.show(IDLE)
   assert.deepEqual([boxes().length, timers.size], [0, 0])
@@ -80,7 +80,7 @@ test('the page’s words stand for the steps and the fault it names, English for
   const shown = mountLoading(canvas, wordsOf(words))
   shown.show(state({ completed: 2, total: 9 }))
   assert.equal(textOf(boxes()[0], 't3l-words'), 'Page words: shadows')
-  assert.equal(textOf(boxes()[0], 't3l-count'), '2 / 9')
+  assert.equal(textOf(boxes()[0], 't3l-count'), '22% · 2 / 9')
   shown.show({ ...IDLE, fault: { code: 'WEBGPU_LOST', message: 'The device was lost' } })
   assert.equal(textOf(boxes()[0], 't3l-words'), 'Page words: WEBGPU_LOST')
   shown.show(state({ step: 'textures', words: LOADING_WORDS.textures }))
@@ -196,11 +196,11 @@ test('a step’s count is said in figures as soon as its total is known, a model
   const count = () => textOf(boxes()[0], 't3l-count')
   const meshes = { step: 'meshes', words: LOADING_WORDS.meshes } as const
   shown.show(state({ ...meshes, completed: 0, total: 420 }))
-  assert.equal(count(), '0 / 420')
+  assert.equal(count(), '0% · 0 / 420')
   shown.show(state({ ...meshes, completed: 12, total: 420 }))
-  assert.equal(count(), '12 / 420')
+  assert.equal(count(), '2% · 12 / 420')
   shown.show(state({ step: 'models', words: LOADING_WORDS.models, completed: 12.5e6, total: 8e7 }))
-  assert.equal(count(), '12.5 / 80.0 MB')
+  assert.equal(count(), '15% · 12.5 / 80.0 MB')
 })
 
 test('it follows the canvas’ size while it stands, in every mode, and lets the observer go once nothing is shown', (t) => {
@@ -296,4 +296,16 @@ test('where the browser constructs stylesheets, every indicator adopts one share
     assert.equal(root.adoptedStyleSheets[0].text, LOADING_STYLE)
   }
   assert.equal(roots[0].adoptedStyleSheets[0], roots[1].adoptedStyleSheets[0], 'one sheet shared')
+})
+
+test('a step’s share is rounded down, so 100% waits for the step to be whole', (t) => {
+  // Mutant: Math.round, which says 100% at 5954 of 5970.
+  const { canvas, boxes } = page(t)
+  const shown = mountLoading(canvas, wordsOf())
+  const count = () => textOf(boxes()[0], 't3l-count')
+  const pages = { step: 'pages', words: LOADING_WORDS.pages } as const
+  shown.show(state({ ...pages, completed: 5954, total: 5970 }))
+  assert.equal(count(), '99% · 5954 / 5970')
+  shown.show(state({ ...pages, completed: 5970, total: 5970 }))
+  assert.equal(count(), '100% · 5970 / 5970')
 })
