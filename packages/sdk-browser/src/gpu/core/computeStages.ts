@@ -11,7 +11,11 @@ import {
   started,
   type PreparedPipeline,
 } from '../../lighting/deferred/fullscreen.ts'
-import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import {
+  programStarted,
+  programSwapped,
+  type LandingGate,
+} from '../../lighting/deferred/compileLedger.ts'
 import { ProgramSet } from '../../lighting/deferred/programSet.ts'
 import { madeChecked } from './errorScope.ts'
 import { oncePerDevice } from './oncePerDevice.ts'
@@ -326,6 +330,8 @@ export function startedKernels<E extends string>(
     },
     /** Whether every kernel is compiled, swapped in while one is not (`ComputeStages.swapped`). */
     swapped: (gate: LandingGate) => stages.swapped(gate),
+    /** Whether every kernel is compiled, started while one is not, no image held (`ComputeStages.started`). */
+    started: (gate: LandingGate) => stages.started(gate),
     /** The compiled kernel `entry`, the first by default: read once `ready`. */
     pipeline: (entry: E = first) => stages.pipelineOf(entry),
   }
@@ -373,6 +379,12 @@ export interface ComputeStages<E extends string> {
    * drawn again with them, once. A compiled set is only read: nothing allocated.
    */
   swapped(gate: LandingGate): boolean
+  /**
+   * Whether every stage is compiled — what a frame that runs stages no image waits for reads, the first one included (#1677: the
+   * traced reflections', the bounce's). While one is not, the stages are started as one set, before the session's first image too
+   * (`programStarted`): no frame held, a page's read waiting for them and their landing telling `gate`, as `swapped` after the first image.
+   */
+  started(gate: LandingGate): boolean
 }
 
 /** Whether every one of `stages` is compiled, each swapped in while it is not (`ComputeStages.swapped`): every one asked,
@@ -409,6 +421,9 @@ class StartedStages<E extends string> implements ComputeStages<E> {
   }
   swapped(gate: LandingGate) {
     return this.ready || programSwapped(this.#device, this.#programs, gate)
+  }
+  started(gate: LandingGate) {
+    return this.ready || programStarted(this.#device, this.#programs, gate)
   }
   /** The compiled pipeline of `stage`: read once every stage is `ready`. */
   pipelineOf = (stage: E) => this.#stages.get(stage)!.get()!
