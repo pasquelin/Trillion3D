@@ -1,3 +1,4 @@
+import { sideBySide } from './sideBySide.ts'
 import { createDeferredLighting } from '../../lighting/deferred/deferred.ts'
 import { prepareTemporalAntialiasing } from '../../post/taa/prepare.ts'
 import {
@@ -81,9 +82,16 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // step below, for roots that deform while its module runs: the step that makes its compute finds
   // them on the device.
   deformationAhead(rt, gpuDevice, deformsAny(rt.layout.selectionRoots))
-  await preparePrograms(rt, gpuDevice, step)
-  preparePresenter(rt, gpuDevice)
-  await prepareGeometryAndBlend(rt, gpuDevice, step)
+  // The lit programs and the temporal pass compile beside the geometry and the transparents' table,
+  // which read neither (#1677): one wave, not two in turn. The targets, which the temporal pass
+  // funds (`targetFunding.ts`), are made after both, by the material steps.
+  await sideBySide([
+    () => preparePrograms(rt, gpuDevice, step),
+    () => {
+      preparePresenter(rt, gpuDevice)
+      return prepareGeometryAndBlend(rt, gpuDevice, step)
+    },
+  ])
   await prepareMaterials(rt, gpuDevice, step)
   await finishPreparation(rt, gpuDevice, step)
   // The deformation module's word as it stands now: one turned while the session was prepared,
