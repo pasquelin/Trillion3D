@@ -149,12 +149,13 @@ function worldServices(inputs: WorldRuntimeInputs, hooks: AssemblyHooks) {
 
 /** A pass of the scene's resolution, once the device is granted: what changed is resolved, and
  *  again while some is stale; a change made meanwhile asks the next pass; a throw ends the pass.
- *  Until a session reads the world's settings, the meshes read and landed are noted (`noted`): what
- *  the first opening waits for, said with its count (`world.loading`). */
+ *  Until a session opens, the meshes read and landed are noted (`noted`): what the first opening
+ *  waits for, said with its count (`world.loading`). Once one opens — at the first mesh landed, the
+ *  others joining as they land (#1677) — the session's own steps are said, never a count after them. */
 function worldResolution(parts: WorldRuntimeParts, reopens: WorldReopens, apply: () => void) {
   const { inputs, state, contents, invalidate } = parts
   const counted = (completed: number, total: number) => {
-    if (!state.explorer && !state.settingsRead)
+    if (!state.explorer && !state.settingsRead && !reopens.running)
       inputs.noted?.('contents', 'Preparing the meshes', { completed, total })
   }
   // A mesh whose resource landed is seated at once where a session draws, the meshes of a burst
