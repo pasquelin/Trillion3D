@@ -4,15 +4,34 @@ import { createPendingAnswers } from './pendingAnswers.ts'
 /** A request a pool's worker answers: its id names the answer. */
 type Request = { id: number }
 
-/** A request waiting for a worker, with the buffers it hands over. */
-type Waiting<Q> = { request: Q; transfer: Transferable[] }
+/** A request waiting for a worker, with the buffers it hands over and its load rank (`WorkerLane`). */
+type Waiting<Q> = { request: Q; transfer: Transferable[]; rank?: () => number }
 
 /** A worker and the requests it holds, posted and not yet answered, each by id, true for a long one. */
 type Slot = { worker: Worker; held: number; ids: Map<number, boolean> }
 
-/** How a request goes: `long` work — a mesh cut, its levels — never holds every worker, and
- *  `signal` withdraws it (`createWorkerPool`). */
-export type WorkerLane = { readonly long?: boolean; readonly signal?: AbortSignal }
+/** How a request goes: `long` work — a mesh cut, its levels — never holds every worker,
+ *  `signal` withdraws it, and `rank`, read as a worker frees, is its load rank
+ *  (`../../geometry/streaming/viewBand.ts`, `loadRank`): the lowest of its queue goes first, send
+ *  order between equals; none ranks as the first band, as prudent as asked (`createWorkerPool`). */
+export type WorkerLane = {
+  readonly long?: boolean
+  readonly signal?: AbortSignal
+  readonly rank?: () => number
+}
+/** The rank of a request with none: the first band's at the normal priority (`loadRank(0)`). */
+const UNRANKED = 128
+/** The place in `queue` of the request to post next: the lowest rank as it stands now — the view
+ *  moved since it was asked —, the first asked of equals. */
+function nextWaiting<Q>(queue: Waiting<Q>[]) {
+  let at = 0,
+    best = Infinity
+  for (let i = 0; i < queue.length; i++) {
+    const rank = queue[i].rank?.() ?? UNRANKED
+    if (rank < best) ((best = rank), (at = i))
+  }
+  return at
+}
 
 /** A pool's workers and the work they hold: all, the short and the long queued, the long held, and
  *  the answers owed. */
@@ -104,7 +123,7 @@ function post<Q extends Request, A extends Request>(
       return false
     }
     if (!slot) return true
-    const waiting = queue.shift()!
+    const waiting = queue.splice(nextWaiting(queue), 1)[0]
     try {
       slot.worker.postMessage(waiting.request, waiting.transfer)
     } catch {
@@ -195,7 +214,7 @@ export function createWorkerPool<Q extends Request, A extends Request>(options: 
     /** `request` sent under the next id, `transfer` handed over with it, as `lane` says. */
     submit(request: Omit<Q, 'id'>, transfer: Transferable[] = [], lane: WorkerLane = {}) {
       const id = nextId++
-      const { long = false, signal } = lane
+      const { long = false, signal, rank } = lane
       if (!pool.alive || pool.retired || signal?.aborted) return Promise.resolve(refusal(id))
       return new Promise<A>((resolve) => {
         const abort = () => withdraw(pool, id)
@@ -204,7 +223,7 @@ export function createWorkerPool<Q extends Request, A extends Request>(options: 
           signal?.removeEventListener('abort', abort)
           resolve(answer)
         })
-        ;(long ? pool.longs : pool.queue).push({ request: { ...request, id } as Q, transfer })
+        ;(long ? pool.longs : pool.queue).push({ request: { ...request, id } as Q, transfer, rank })
         pump(pool)
       })
     },

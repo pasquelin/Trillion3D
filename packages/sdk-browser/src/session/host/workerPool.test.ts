@@ -116,3 +116,27 @@ test('a greeting known only after workers started is posted to them once, and re
     pool.warm()
     assert.deepEqual(postedNames(), [['cells', 'hello'], ['hello']])
   }))
+
+// The cuts went first asked, first served, whatever the view: a mesh behind the camera held the one ahead (#1677). Mutant, red:
+// `queue.splice(nextWaiting(queue), 1)` as `queue.shift()`.
+test('a queued request goes by its rank as read when a worker frees, the lowest first, send order between equals', () =>
+  withHeldWorkers(async () => {
+    const pool = poolOf(1)
+    const ranks: Record<string, number> = { behind: 700, ahead: 300, beside: 450 }
+    void pool.submit({ name: 'first' }, [], { long: true })
+    for (const name of ['behind', 'ahead', 'beside', 'unranked'])
+      void pool.submit({ name }, [], {
+        long: true,
+        rank: ranks[name] ? () => ranks[name] : undefined,
+      })
+    HeldWorker.made[0].answer('first')
+    await settle()
+    ranks.behind = 100 // the view turned: what was behind is ahead now
+    HeldWorker.made[0].answer('unranked')
+    await settle()
+    HeldWorker.made[0].answer('behind')
+    await settle()
+    HeldWorker.made[0].answer('ahead')
+    await settle()
+    assert.deepEqual(postedNames(), [['first', 'unranked', 'behind', 'ahead', 'beside']])
+  }))
