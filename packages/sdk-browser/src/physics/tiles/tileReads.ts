@@ -3,13 +3,16 @@ import type { SharedShapes } from '../sharedShapes.ts'
 import type { TileShape } from './tilePlace.ts'
 
 /** Tile reads in flight at once. */
-const FETCHES = 8
-/** Tile reads one update starts at most: each lands as a restore in the worker's next step. */
-const LOADS = 2
+export const TILE_FETCHES = 32
+/** The tile bytes one update starts reading at most: each tile lands as a restore in the worker's
+ *  next step, whose cost follows its bytes. A budget in bytes, not in tiles: two tiles an update
+ *  held a city's 2 200 small tiles (~3 KB each) a thousand frames; 128 KiB lets forty of them in at
+ *  once, and a tile larger than the budget still starts, alone. */
+export const TILE_UPDATE_BYTES = 128 * 1024
 
 /**
  * The reads of the tiles an update lets in (`tileSchedule.ts`), nearest first within the caps —
- * `FETCHES` in flight, `LOADS` an update —, each by the engine's one read policy: a tile restored
+ * `TILE_FETCHES` in flight, `TILE_UPDATE_BYTES` an update, one at least —, each by the engine's one read policy: a tile restored
  * as its bytes land if the update then current still lets it in (`restored`), else dropped, and
  * handed to `landed`. A tile still wanted is asked again at the next update, but for a 4xx; a
  * failure is reported by the registry, once, or to `failed`.
@@ -31,14 +34,18 @@ export function createTileReads(
       .catch((error) => failed(error as EngineError))
       .finally(() => fetching--)
   }
-  /** Reads the `LOADS` nearest of `tiles` — nearest first — update `now` lets in and that are
-   *  neither restored nor on their way. */
+  /** Reads the nearest of `tiles` — nearest first — update `now` lets in and that are neither
+   *  restored nor on their way, while their bytes fit `TILE_UPDATE_BYTES`: the first always. */
   return (tiles: readonly TileShape[], now: number) => {
     pass = now
-    for (let i = 0, loads = LOADS; i < tiles.length && loads && fetching < FETCHES; i++) {
+    let room = TILE_UPDATE_BYTES,
+      started = 0
+    for (let i = 0; i < tiles.length && fetching < TILE_FETCHES; i++) {
       const shape = tiles[i]
       if (shape.kept !== pass || shape.handle >= 0 || shape.read) continue
-      loads--
+      if (started && shape.bytes > room) break
+      room -= shape.bytes
+      started++
       read(shape)
     }
   }
