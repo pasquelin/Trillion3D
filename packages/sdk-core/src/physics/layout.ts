@@ -354,5 +354,15 @@ export const CHARACTER_MOVE_WORDS = 6
  * slot of the kinematic body it stands on, -1 for none, and the feet then in that body's frame.
  */
 export const CHARACTER_STATE_WORDS = 13
+/** The word each part of the character's state starts at (`CHARACTER_STATE_WORDS`). */
+export const CHARACTER_STATE_AT = {
+  present: 0,
+  feet: 1,
+  ground: 4,
+  groundVelocity: 5,
+  crouched: 8,
+  carrier: 9,
+  onCarrier: 10,
+} as const
 /** What the character stands on: a floor, a slope too steep, a touch that holds nothing, air. */
 export const GROUND = { floor: 0, steep: 1, unsupported: 2, air: 3 } as const
