@@ -8,6 +8,9 @@ import { join } from 'node:path'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { cutPagesOffThread, fieldTasks, patientTask, type FieldTaskRun } from './workCode.ts'
 import { packDrawn } from '../runtime/runtimePack.ts'
+import { HeldWorker, withHeldWorkers } from '../../session/host/workerPool.fixture.ts'
+import { ownMemoryPages } from '../../wasm/wasmMemory.ts'
+import type { PageWorkerGreeting } from './pool.ts'
 
 const MODULE = readFileSync(join(import.meta.dirname, '../../wasm/kernels.wasm'))
 
@@ -59,3 +62,38 @@ test('both halves of a run-time field tell the time the task itself took', async
   assert.ok(await fieldTasks.finish(-1, positions, false, { results }, undefined, finished))
   assert.ok(finished.taskMs! >= 0)
 })
+
+// Each page worker read and compiled the SDK module on its own at its first cut, 100 to 300 ms each, the pool's workers started one
+// by one as tasks came (#1677). Mutants, each red: the greeting left out of `createPageWorkPool` (no worker is handed the module);
+// `await share()` removed from `patientTask` (the cut's worker starts before the module is known, greeted after its cut); `warm()`
+// removed from `share` (one worker for one cut).
+test('a cut waits for the module compiled once here, and every worker of the pool starts greeted with it, before its task', (t) =>
+  withHeldWorkers(async () => {
+    t.mock.method(globalThis, 'fetch', async () => new Response(MODULE))
+    const code = (await import('./workCode.ts?warmed')) as typeof import('./workCode.ts')
+    code.admit(8)
+    const drawn = {
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      uvs: null,
+      colors: null,
+      indices: new Uint32Array([0, 1, 2]),
+    }
+    void code.cutPagesOffThread('cut', packDrawn(drawn, false, false))
+    for (let i = 0; i < 100 && !HeldWorker.made.length; i++)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    const workers = code.poolWorkers()!
+    assert.ok(workers >= 1)
+    assert.equal(HeldWorker.made.length, workers, 'every worker the pool may hold started')
+    for (const worker of HeldWorker.made) {
+      const first = worker.posted[0] as unknown as PageWorkerGreeting
+      assert.ok(first.sdkWasm.module instanceof WebAssembly.Module, 'greeted with the module first')
+      assert.equal(first.sdkWasm.pages, ownMemoryPages(MODULE))
+    }
+    assert.deepEqual(
+      HeldWorker.made.map((worker) => worker.posted.length),
+      [2, ...Array<number>(workers - 1).fill(1)],
+      'the cut, after the greeting, on one worker',
+    )
+    code.closePool()
+  }))
