@@ -46,6 +46,7 @@ import {
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { atlasOn, sceneHoldsImprints } from '../../lighting/surfaceAtlas/frame.ts'
+import { startScreenReflectionPrograms } from '../../lighting/screenSpaceTracing/stage.ts'
 import { startDistanceFieldPrograms } from '../../lighting/distanceField/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { askPassSlots, pruneSlots } from '../slots/run.ts'
@@ -351,6 +352,8 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   // The front stage the trace's front layer is drawn with: no image waits for it, the trace read
   // ready once it landed (`askTraceFrontStage`, #1677).
   askTraceFrontStage(rt)
+  // The screen reflections' programs, which no image waits for: the first image the method names the screen in finds them made (#1677).
+  startScreenReflectionPrograms(rt)
   startObjectShadowStage(rt)
   sortedTranslucencyCode()?.startOitStages(rt, device)
   startTaaReach(rt, device)

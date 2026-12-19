@@ -13,6 +13,7 @@ import {
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
+import { reflects } from '../../frame/backend/state/viewOverrides.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
@@ -173,6 +174,37 @@ export function screenReflectionsAsked(
     screenReflectionTemporalRequired(values, !!rt.gpu.temporal?.frame?.active),
   )
   return landed && reflection.lit.held.valid
+}
+
+/** By prepare once the programs the first image binds landed, and by each frame entry (`startProgramsAhead`): the programs the screen
+ *  reflections of the main view bind, started, no frame held (#1677). Started where the view reflects and the method names the screen
+ *  while the scene's trace draws nothing — the first images' case, the scene's programs being started, never asked —: the image that
+ *  first holds one finds them made (`screenReflectionsAsked`). */
+export function startScreenReflectionPrograms(rt: WebgpuPagesRuntime) {
+  const device = rt.gpu.device
+  if (
+    !device ||
+    !rt.gpu.reflection ||
+    !wantsContractLighting(rt) ||
+    !drawsLit(rt.run.diagnostic) ||
+    !reflects(rt.views.main.overrides)
+  )
+    return
+  resolveSettingsStamped(SCREEN_SPACE_TRACING_RULES, rt.context, values)
+  const method = resolveScreenSpaceMethod(
+    values.reflectionTraceKind,
+    false,
+    screenReflectionsOn(values, true),
+    true,
+  )
+  if (method !== 'screen') return
+  screenReflectionProgramsStarted(
+    device,
+    rt.run.gate,
+    screenReflectionPlan(values),
+    values.screenReflectionHalfResColor,
+    screenReflectionTemporalRequired(values, !!rt.gpu.temporal?.frame?.active),
+  )
 }
 
 /** What a runtime keeps for this image's size and plan: made where there is none or the size, the indirect light's ratio or the stencil changed.
