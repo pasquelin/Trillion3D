@@ -58,6 +58,9 @@ export type ToPhysics =
   | { type: 'ignore'; set: number; ids: Uint32Array }
   /** An overlap query (`OVERLAP_WORDS`), answered against the last step by an `overlap` reply. */
   | { type: 'overlap'; id: number; query: Uint32Array }
+  /** The triangles of the restored shape `handle` (`jolt_shape_triangles`), asked by the GPU debris alone
+   *  and told by a `triangles` reply once the commands sent before have run: its restore is one. */
+  | { type: 'triangles'; handle: number }
   /** The world's character: its settings (`null` removes it), the downward pull the world's
    *  gravity gives it in m/s² (`characterGravity`), and its feet when it is put there. */
   | {
@@ -160,6 +163,9 @@ export type FromPhysics =
   | { type: 'cast'; id: number; hits: Uint32Array }
   /** The bodies an `overlap` request meets (`OVERLAP_HIT_WORDS` each). */
   | { type: 'overlap'; id: number; hits: Uint32Array }
+  /** The triangles of a restored shape, nine numbers each in its own frame, unscaled; none where the
+   *  module reads none of it. */
+  | { type: 'triangles'; handle: number; corners: Float32Array }
   /** The state a `carryOut` asked for, in words only a module reads, and the character's drive. */
   | { type: 'carried'; words: Uint32Array; character: CharacterCarry | null }
   /** The joints a step broke, by id (`JOINT_WORDS`): the module took them out. */
