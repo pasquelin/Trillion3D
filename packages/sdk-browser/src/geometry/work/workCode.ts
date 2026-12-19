@@ -6,6 +6,7 @@ import { runPageTask } from './task.ts'
 import type { Measured } from '../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import { ownBuffer } from '../../../../sdk-core/src/runtime/ownBuffer.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { sharedSdkWasm, type SharedSdkWasm } from '../../wasm/sdkWasm.ts'
 import type {
   PageCutPayload,
   PageTaskAnswer,
@@ -31,14 +32,44 @@ export function admit(limit: number) {
   admissionLimit = limit
 }
 
+/** The SDK module compiled on this thread, handed to every worker (`sharedSdkWasm`): `undefined`
+ *  until its compile answered, `null` where it cannot be handed — a worker then reads and compiles its own, as it did alone. */
+let shared: SharedSdkWasm | null | undefined
+let sharing: Promise<void> | undefined
+/** The module's compile, asked once: known, it greets the workers already started and starts the
+ *  rest (`warm`), each then ready before its first cut. Never rejects. */
+const share = () =>
+  (sharing ??= sharedSdkWasm().then((made) => {
+    shared = made
+    const held = pool.held
+    if (held?.alive) held.greet()
+    if (held?.alive) held.warm()
+  }))
+/** The tasks that run the SDK module's kernels (`../runtime/runtimeCut.ts`): they wait for its one
+ *  compile, which every other task leaves to its worker. */
+const KERNEL_OPS: ReadonlySet<PageTaskOp> = new Set<PageTaskOp>(['cut', 'assemble'])
 /** The pool, made by its first task where a `Worker` exists, sized by the cores and the
- *  admission; latched broken once it dies (`createWorkerLatch`). */
+ *  admission; latched broken once it dies (`createWorkerLatch`). Its workers are started together
+ *  once the module is compiled (`share`): each began cold at its first task, its code and module
+ *  read then, 100 to 300 ms before that task ran. */
 const pool = createWorkerLatch(() => {
   if (typeof Worker === 'undefined') return undefined
   const cores = (globalThis.navigator as { hardwareConcurrency?: number } | undefined)
     ?.hardwareConcurrency
-  return createPageWorkPool(pageWorkerCount(cores, admissionLimit))
+  return createPageWorkPool(pageWorkerCount(cores, admissionLimit), () => shared ?? undefined)
 })
+/** The pool opened for a task `asked` under its epoch, its module's compile asked (`share`). */
+function openPool(asked: number | undefined) {
+  void share()
+  const open = pool.open(asked)
+  if (open && shared !== undefined) open.warm()
+  return open
+}
+/** The pool opened and its workers started as a world asks to open, ahead of its first task — its
+ *  meshes' cuts, its cells, its tiles —, the module compiled for them (`share`). */
+export function warm(asked?: number) {
+  openPool(asked)
+}
 
 /** The pool's size: 0 once it broke, `null` before it opened. */
 export function poolWorkers() {
@@ -73,7 +104,8 @@ export async function patientTask(
   asked?: number,
   lane: WorkerLane = {},
 ) {
-  const open = pool.open(asked)
+  if (KERNEL_OPS.has(op)) await share()
+  const open = openPool(asked)
   const copy = () => source.slice().buffer as ArrayBuffer
   const answer = open ? await open.submit(op, copy(), carried, lane) : null
   if (answer && !(!answer.ok && answer.code === 'PAGE_TASK_WORKER')) return answer
@@ -131,7 +163,7 @@ export async function rayTracingOffThread(
   sidecar: PageTaskSidecar,
   asked?: number,
 ) {
-  const open = pool.open(asked)
+  const open = openPool(asked)
   const op = 'rayTracing' as const
   const answer = open
     ? await open.submit(op, buffer, { sidecar })
