@@ -108,17 +108,17 @@ export function followPageWorkView(read: WorkView) {
   }
 }
 /** Where a cut stands and how much it matters: its box in the world (min x, y, z, max x, y, z) where
- *  known, and its priority on the one scale (`LOAD_PRIORITY`, normal by default). */
-export type CutOrder = { readonly box?: ArrayLike<number>; readonly priority?: number }
+ *  known — read at each rank, so a mesh that joins the cut while it waits widens it —, and its
+ *  priority on the one scale (`LOAD_PRIORITY`, normal by default). */
+export type CutOrder = { box?: ArrayLike<number>; readonly priority?: number }
 /** A cut's load rank as the view stands when it is read (`loadRank`): its view band — ahead,
  *  beside, behind, no reach — then its priority; with no box or no view, the first band's,
  *  as prudent as asked. */
-export const cutRank =
-  ({ box, priority = LOAD_PRIORITY.normal }: CutOrder) =>
-  () => {
-    const seen = box && view?.()
-    return loadRank(seen ? viewStep(seen.eye, seen.axis, box, 0, Infinity) : 0, priority)
-  }
+export const cutRank = (order: CutOrder) => () => {
+  const { box, priority = LOAD_PRIORITY.normal } = order
+  const seen = box && view?.()
+  return loadRank(seen ? viewStep(seen.eye, seen.axis, box, 0, Infinity) : 0, priority)
+}
 /** Drawn triangles, packed by `packDrawn`, cut into pages (`cut`), or the roots and placements
  *  `packAssembly` packed, assembled (`assemble`) (`patientTask`), queued by its rank as the view
  *  stands when a worker frees (`cutRank`); a `transient` cut — a dynamic geometry's — asks no
