@@ -362,6 +362,9 @@ export function createSourceSet(
     farthest: camera.farthest,
     /** Whether a source's shape turns with its pose. */
     turns: camera.turns,
+    /** The camera's view step of bounds (`StreamingSource.viewStep`): the view the session's
+     *  first image is drawn from, whatever the page's sources. */
+    viewStep: camera.viewStep,
     /** Whether a source that streams `grid` meets the bounds `bounds` at `at`. */
     meets: camera.meets,
     /** Whether a source that streams `grid` and asks the cells activated meets the bounds `bounds`
