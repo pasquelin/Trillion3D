@@ -8,14 +8,13 @@ import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceF
 import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
 import type { TrackedRoot } from '../objectTable.ts'
 import { createFieldCache, fieldKeyOf } from './fieldCache.ts'
-import { digested, heldKernel, measures, runtimeOf, session } from './fieldCache.fixture.ts'
+import { digested, heldKernel, measures, session } from './fieldCache.fixture.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
 import { root, settle, tasksIn } from './runtimeFields.fixture.ts'
-import { fieldsHoldFirstImage } from './sessionFields.ts'
 
 // Mutants, each red: a twin built on its own (`if (first) return void (first.twins ??= []).push(build)` dropped: four measures); the
 // line's reach blind to the twins (`reached` reading the build's own root alone: the mesh behind planned first).
-test('twins of one session build one field, a twin in the first image’s reach putting it first and holding that image', async () => {
+test('twins of one session build one field, a twin in the first image’s reach putting it first', async () => {
   const held = heldKernel()
   const [other, behind, first, twin] = await Promise.all([1.5, 2, 1, 1].map(digested))
   const twinRoot = root(twin)
@@ -25,14 +24,13 @@ test('twins of one session build one field, a twin in the first image’s reach 
   for (const placed of [root(other), root(behind), firstRoot, twinRoot]) one.fields.fieldOf(placed)
   await settle()
   assert.deepEqual(one.planned, [1.5, 1], 'the twins’ build planned next: the view reaches one')
-  const rt = runtimeOf(one.fields, [twinRoot])
-  assert.equal(fieldsHoldFirstImage(rt), true, 'the twin in reach holds the first image')
+  assert.equal(one.fields.awaits(twinRoot), true, 'the twin in reach awaits its field')
   for (let image = 0; image < 3; image++) {
     held.lands.shift()?.()
     await settle()
   }
   assert.equal(one.fields.building, false)
-  assert.equal(fieldsHoldFirstImage(rt), false)
+  assert.equal(one.fields.awaits(twinRoot), false)
   assert.equal(measures(one.asked), 3, 'three meshes measured, the twins once')
   const [a, b] = [firstRoot, twinRoot].map((placed) => one.fields.fieldOf(placed)!)
   assert.ok(a && b && a.mesh !== b.mesh, 'one field each, numbered apart')

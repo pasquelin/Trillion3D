@@ -16,7 +16,6 @@ import { worldTimeMoved } from '../../materials/graph/clocks.ts'
 import { ALL_ASKS, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
 import { litByLamps, litProbes } from '../prepare/lit.ts'
-import { fieldsHoldFirstImage } from '../../lighting/distanceField/runtime/sessionFields.ts'
 
 /** What can still change the frame, one bit each (`UNSETTLED_REASONS`); `unsettledReasons` names them. */
 const BIT = Object.fromEntries(
@@ -182,22 +181,21 @@ export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
 /**
  * Whether the active view still loads: one of its loading bits set (`LOADING`), a world's cell
  * wished and not visible yet — its content not loaded, its placements' roots not resident
- * (`WorldCells.shown`) —, or the field of a mesh made at run time that the view's traces reach
- * still building (`fieldsHoldFirstImage`), which the image would show missing, then popping in; or
+ * (`WorldCells.shown`) —, or
  * content the world still has on its way to the session (`EngineContext.arriving`): a scene made
  * while the session opened — a terrain whose material's program compiles seconds — joins the
  * session after its opening, outside the image until its classes compiled (`classGate.ts`), and its
  * first image would show the sky's ground where it stands.
  * What the session's first image waits for (`firstImage.ts`): the streaming of the cells
- * completed, what the scene held joined, and what its traces meet built. Textures, shadows, the finer pages and the temporal
- * histories refine an image already whole, and wait for nothing here.
+ * completed and what the scene held joined. The fields of the meshes made at run time, textures, shadows, the finer pages and the
+ * temporal histories refine an image already shown, and wait for nothing here: a world of blocks showed nothing for 7 s while its
+ * fields built (`../../lighting/distanceField/runtime/sessionFields.ts`).
  */
 export function viewLoading(rt: WebgpuPagesRuntime) {
   const world = rt.run.gpuSelection?.world
   return (
     ((runMask(rt) | loadMask(rt)) & LOADING) !== 0 ||
     (!!world && !world.shown) ||
-    fieldsHoldFirstImage(rt) ||
     rt.context.arriving?.() === true
   )
 }
