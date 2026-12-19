@@ -186,6 +186,14 @@ export function compiledOrStarted(
   return false
 }
 
+/** `compiledOrStarted` for a program no image waits for, its landing told `gate` as such
+ *  (`CAUSE.programLanded`): one function, no closure made at each image's ask. */
+export const programStarted = (
+  device: GPUDevice,
+  pipeline: Parameters<typeof compiledOrStarted>[1],
+  gate: LandingGate,
+) => compiledOrStarted(device, pipeline, gate, CAUSE.programLanded)
+
 /** `compiledOrSwapped` for a program an image is drawn without while it compiles, its landing told
  *  `gate` as such (`CAUSE.programLanded`): one function, no closure made at each image's ask. */
 export const programSwapped = (

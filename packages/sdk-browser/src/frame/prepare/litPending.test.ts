@@ -23,7 +23,6 @@ test('the toon leaving a session that compiled the toon table alone holds the fr
   Object.assign(rt.run, { diagnostic: 'beauty' })
   const lighting = await createDeferredLighting(device, undefined, {
     precompile: true,
-    bounce: false,
     key: { ...FULL_CONTRACT, lobeless: true },
     toon: true,
   })
