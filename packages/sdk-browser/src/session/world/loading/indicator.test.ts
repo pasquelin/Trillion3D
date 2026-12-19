@@ -11,6 +11,7 @@ import { families } from '../../host/families.ts'
 import { mountLoading } from './indicator.ts'
 import { LOADING_STYLE } from './indicatorStyle.ts'
 import { LOADING_WORDS } from './steps.ts'
+import { turns } from '../../../../../../tests/kit/turns.ts'
 import {
   IDLE,
   followed,
@@ -90,11 +91,31 @@ test('the page’s words stand for the steps and the fault it names, English for
 test('the world’s indicator is fetched and shown while it waits, and leaves nothing once closed', async (t) => {
   // Mutant: `followLoading` hears no change after its first — the closed world's veil stays.
   const { timers, boxes, loading, said } = await shownIndicator(t)
-  assert.equal(said(), LOADING_WORDS.device)
+  assert.equal(await said(), LOADING_WORDS.device)
   loading.granted()
-  assert.equal(said(), LOADING_WORDS.opening)
+  assert.equal(await said(), LOADING_WORDS.opening)
   loading.close()
+  await turns(1)
   assert.deepEqual([boxes().length, timers.size], [0, 0])
+})
+
+test('the changes of one task are written once, at its end: the canvas laid out once, not at each', async (t) => {
+  // Mutant: `followLoading` writes each change as it comes — a hundred thousand instances counted
+  // in one task laid the page out a hundred thousand times.
+  const { canvas, loading, said } = await shownIndicator(t)
+  let read = 0
+  Object.defineProperty(canvas, 'offsetLeft', { get: () => (read++, 10) })
+  let heard = 0
+  loading.listen(() => heard++)
+  loading.granted()
+  for (let at = 0; at < 50; at++) {
+    loading.noted('preparation', 'Reading the cache', { phase: 'manifest' })
+    loading.noted('opening', 'Opening the view')
+  }
+  assert.ok(heard > 50, `the loading changed ${heard} times`)
+  assert.equal(read, 0, 'nothing written before the task ends')
+  await said()
+  assert.equal(read, 1)
 })
 
 test('off by its option, or on a canvas no document holds, nothing is fetched nor made', (t) => {
@@ -243,7 +264,7 @@ test('it follows the canvas’ size while it stands, in every mode, and lets the
 test('a page in JavaScript that gives `null` for the indicator gets the default one', async (t) => {
   // Mutant: `typeof null === 'object'` read as words — a TypeError out of `createWorld`.
   const { loading, said } = await shownIndicator(t, null as never)
-  assert.equal(said(), LOADING_WORDS.device)
+  assert.equal(await said(), LOADING_WORDS.device)
   loading.close()
 })
 

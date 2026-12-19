@@ -63,7 +63,9 @@ export async function shownIndicator(t: TestContext, option?: LoadingIndicatorOp
   t.mock.method(families.loadingIndicator, 'load', async () => ({ mountLoading }))
   const loading = followed(shown.canvas, option)
   await turns(1)
-  return { ...shown, loading, said: () => textOf(shown.boxes()[0], 't3l-words') }
+  // The words as the indicator writes them: at the end of the task its changes came in (`follow.ts`).
+  const said = async () => (await turns(1), textOf(shown.boxes()[0], 't3l-words'))
+  return { ...shown, loading, said }
 }
 
 /** The indicator's words read from `words`, as a world hands them (`follow.ts`); none, English. */
