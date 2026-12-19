@@ -11,6 +11,8 @@ import {
   type RuntimePrimitive,
 } from '../../geometry/runtime/runtimePrimitive.ts'
 import { packDrawn } from '../../geometry/runtime/runtimePack.ts'
+import type { CutOrder } from '../../geometry/work/host.ts'
+import { meshWorldBox } from './readingHolds.ts'
 import {
   createReadTurns,
   readContent,
@@ -165,6 +167,22 @@ export const newResource = (
   ...{ users: new Set<Mesh>(), held: false },
 })
 
+/** The order of each cut still asked (`CutOrder`): kept beside it until it lands. */
+const orders = new WeakMap<Promise<Cut | null>, CutOrder>()
+/** A box read by `meshWorldBox`. */
+const seen = new Float64Array(6)
+/** `order` widened by where `mesh` draws in the world, every placement of it (`meshWorldBox`): the
+ *  box of all the meshes that asked the cut so far, none while no box is known.
+ *  @internal */
+export function widenCutOrder(order: CutOrder, mesh: Mesh) {
+  if (!meshWorldBox(mesh, seen)) return order
+  const box = (order.box ??= seen.slice()) as Float64Array
+  for (let k = 0; k < 3; k++) {
+    box[k] = Math.min(box[k], seen[k])
+    box[k + 3] = Math.max(box[k + 3], seen[k + 3])
+  }
+  return order
+}
 /** The resource of a content `mesh` draws, cut when the table holds none; a geometry object that
  *  is not the first to bring this content is counted as folded. A weight the cut left out on a
  *  joint past its skeleton's is told, once a cut (`noticeUnknownJoints`). */
@@ -176,6 +194,9 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean, mesh: Me
   const pending = byKey.get(key)
   if (pending) {
     if (fresh) counts.duplicates++
+    // A mesh of the same content, asked while it is cut: the workers see where both stand.
+    const order = orders.get(pending)
+    if (order) widenCutOrder(order, mesh)
     return pending
   }
   // A content read again after its resource was released packs its triangles again.
@@ -187,20 +208,24 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean, mesh: Me
       noticeUnknownJoints(notices, mesh, joints, unknownJoints)
     return runtime
   }
+  const order = widenCutOrder({}, mesh)
   const cut: Promise<Cut | null> = cutRuntimePrimitive(
     packed ?? packDrawn(drawn, blended, levels),
     drawn,
+    order,
   ).then(
-    (runtime) => newResource({ key, drawn, doubleSided }, told(runtime)),
+    (runtime) => (orders.delete(cut), newResource({ key, drawn, doubleSided }, told(runtime))),
     // A failed cut is said by the mesh's name (`noticeCutFailed`) and kept by the table under no
     // key: the next mesh with this content tries again.
     (error: unknown) => {
+      orders.delete(cut)
       if (byKey.get(key) === cut) byKey.delete(key)
       if (notices) noticeCutFailed(notices, mesh, error)
       return null
     },
   )
   byKey.set(key, cut)
+  orders.set(cut, order)
   return cut
 }
 

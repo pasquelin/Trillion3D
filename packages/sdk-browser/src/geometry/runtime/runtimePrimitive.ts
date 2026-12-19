@@ -6,7 +6,7 @@ import type {
 import { LINE_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import type { PageCutPayload, RootTriangles } from '../../../../sdk-core/src/page/taskContracts.ts'
 import { served } from '../streaming/served.ts'
-import { cutPagesOffThread } from '../work/host.ts'
+import { cutPagesOffThread, type CutOrder } from '../work/host.ts'
 import { sphereFromBoundsBatch } from '../../../../math/src/batch/culling.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import { drawnBounds, type DrawnShape } from '../../../../sdk-core/src/world/geometry/drawnKind.ts'
@@ -116,12 +116,14 @@ export function servePrimitive(cut: PageCutPayload, kind: DrawnShape, boxes?: Fl
  * a compiled model's: read by the streamer at their address, held in the same pools under the
  * same budgets, evicted by the same rules; only their bytes come from memory, never the network.
  * A deformed one's reach is its cut's, measured over what its pages decode (`PageCutPayload`).
+ * The workers take it in its `order` (`CutOrder`): where it stands in the view, how much it matters.
  */
 export async function cutRuntimePrimitive(
   packed: ArrayBuffer,
   kind: DrawnShape,
+  order?: CutOrder,
 ): Promise<RuntimePrimitive> {
-  const cut = await cutPagesOffThread('cut', packed)
+  const cut = await cutPagesOffThread('cut', packed, false, order)
   const result = servePrimitive(cut, kind)
   if (cut.deformation) result.primitive.deformation = cut.deformation
   return {
