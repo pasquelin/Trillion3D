@@ -213,17 +213,14 @@ type PageTaskFailureCode = 'PAGE_TASK_FAILED' | 'PAGE_TASK_WORKER'
 export type PageTaskAnswer = PageTaskDone | PageTaskFailed
 
 /**
- * Size of the page worker pool: never more than the cores the machine reports, never more than
- * the package ceiling, never more than the admission bound already in force on transfers, and
- * at least one. A missing or non-integer value equals a single executor: on a platform that
- * reports nothing, we do not invent parallelism.
+ * Size of the page worker pool: every core the machine reports but the one the main thread draws
+ * on, never more than the admission bound already in force on transfers, and at least one. A
+ * world's first image waits for its run-time meshes' cuts, which the pool shares out: a fixed
+ * ceiling below the cores left that wait longer on every larger machine. A missing or non-integer
+ * value equals a single executor: on a platform that reports nothing, we do not invent parallelism.
  */
-export function pageWorkerCount(
-  hardwareConcurrency: number | undefined,
-  admissionLimit: number,
-  ceiling = 4,
-) {
+export function pageWorkerCount(hardwareConcurrency: number | undefined, admissionLimit: number) {
   const cores = Number.isSafeInteger(hardwareConcurrency) ? (hardwareConcurrency as number) : 1
   const admission = Number.isSafeInteger(admissionLimit) ? admissionLimit : 1
-  return Math.max(1, Math.min(cores, ceiling, admission))
+  return Math.max(1, Math.min(cores - 1, admission))
 }
