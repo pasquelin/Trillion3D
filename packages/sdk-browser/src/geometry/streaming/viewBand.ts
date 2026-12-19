@@ -156,7 +156,3 @@ export function loadRank(step: number, priority: number = LOAD_PRIORITY.normal) 
     priority <= LOAD_PRIORITY.critical ? -1 : priority >= LOAD_PRIORITY.deferred ? VIEW_STEPS : step
   return lane * 256 + priority
 }
-
-/** Whether what has the load rank `rank` (`loadRank`) holds the first image: band 1 or critical,
- *  never deferred. */
-export const holdsFirstImage = (rank: number) => rank < 256
