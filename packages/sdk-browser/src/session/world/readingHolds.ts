@@ -1,8 +1,9 @@
 /**
  * WHETHER THE MESHES A RESOLUTION STILL READS HOLD A SESSION'S FIRST IMAGE (`readingHolds`), one
- * by one, by the box each draws in the world: a mesh whose box the view's test `holds` keeps — the
- * view's band 1 (`viewBand.ts`) — holds it, one whose box is not known holds it too, the others
- * land after the first image, which shows none of them yet.
+ * by one, by the box each draws in the world and the stand-in shown for it (`MeshStandIn`): a mesh
+ * whose box the view's test `holds` keeps — ahead and bare, or ahead nearer than its stand-in
+ * strays by a pixel (`veilHoldsBox`, `viewBand.ts`) — holds it, one whose box is not known holds it
+ * too, the others land after the first image, which shows their stand-ins or none of them yet.
  *
  * Cost: O(placements) per mesh read, no allocation.
  */
@@ -11,8 +12,17 @@ import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { geometryBox } from './meshRecords.ts'
 import { instanceWorld } from './poses/poseSeat.ts'
 
-/** What a view keeps of a box (min x, y, z, max x, y, z): whether its band holds the first image. */
-export type BoxHolds = (box: ArrayLike<number>) => boolean
+/** What a view keeps of a box (min x, y, z, max x, y, z): whether it holds the first image,
+ *  `standIn` the geometric error, metres, of the simplified version of what it bounds shown — none,
+ *  undefined (`veilHoldsBox`). */
+export type BoxHolds = (box: ArrayLike<number>, standIn?: number) => boolean
+
+/** A mesh's stand-in: the geometric error, metres, of the simplified version of `mesh` shown while
+ *  its own cut is on its way — a coarse version cut at once —; undefined while none is shown. */
+export type MeshStandIn = (mesh: Mesh) => number | undefined
+
+/** No mesh has a stand-in shown: each one ahead holds the first image till its cut lands. */
+export const NO_STAND_IN: MeshStandIn = () => undefined
 
 const composed = new Float64Array(16),
   box = new Float64Array(6)
@@ -51,11 +61,15 @@ export function meshWorldBox(mesh: Mesh, out: Float64Array) {
   return out[0] <= out[3]
 }
 
-/** Whether a mesh of `reading` holds the first image: its box kept by `holds`, or not known; every
- *  one when no view test is given, and so does a read that lists none yet (`reading` absent: a
- *  round whose read has not begun). */
-export function readingHolds(reading: ReadonlySet<Mesh> | undefined, holds?: BoxHolds) {
+/** Whether a mesh of `reading` holds the first image: its box kept by `holds` with its stand-in
+ *  (`standIn`), or not known; every one when no view test is given, and so does a read that lists
+ *  none yet (`reading` absent: a round whose read has not begun). */
+export function readingHolds(
+  reading: ReadonlySet<Mesh> | undefined,
+  holds?: BoxHolds,
+  standIn: MeshStandIn = NO_STAND_IN,
+) {
   if (!holds || !reading) return true
-  for (const mesh of reading) if (!meshWorldBox(mesh, box) || holds(box)) return true
+  for (const mesh of reading) if (!meshWorldBox(mesh, box) || holds(box, standIn(mesh))) return true
   return false
 }
