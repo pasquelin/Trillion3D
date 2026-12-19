@@ -58,7 +58,7 @@ import { CELL_DRAW, cellChildren } from '../dag/worlds/worldLinks.ts'
 import { standInDraw } from './hlodSolo.ts'
 import type { HlodCellView } from './hlodCellView.ts'
 import { CHAIN_ACTOR, type WorldRoots } from '../../../../sdk-core/src/manifest/worldRoots.ts'
-import { FAR_AHEAD, veilReach } from '../streaming/viewBand.ts'
+import { FAR_AHEAD, LOAD_PRIORITY, veilReach } from '../streaming/viewBand.ts'
 
 /** What `createHlodCells` follows: the per-cell flags and the work queues its steps share. */
 interface ChainState {
@@ -71,7 +71,9 @@ interface ChainState {
   slots: Pick<LoadSlots, 'loads' | 'priorityOf'>
   /** The view the cells are wished and banded from, the partition's grids, and the source's
    *  revision the wished cells were last banded at (`bandOf`). */
-  source: Pick<StreamingSource, 'radius' | 'viewStep' | 'revision'> | undefined
+  source: Pick<StreamingSource, 'radius' | 'viewStep' | 'revision' | 'ranked'> | undefined
+  /** The record a cell's sources' priority is read into (`bandOf`). */
+  ranks: LoadingCell
   grids: readonly PartitionGrid[]
   bandedAt: number
   /** The cells above HLOD 0 the view wishes (`hlodWishes.ts`). */
@@ -183,13 +185,19 @@ const UNTOLD = 0x100
 /** Where wished `cell` stands to the camera, as the first image reads it (`veilHolds`): beside or
  *  behind (`CELL_TOLD.aside`), ahead past the veil's reach (`far`) — a share of its grid's reach
  *  (`veilReach`) —, or ahead within it (none); its content's box, or the bounds it streams by when
- *  it holds none. A cell not wished, or no view, is told none. */
+ *  it holds none. A cell the sources that wish it rank `critical` stands as ahead wherever it is, one
+ *  they rank `deferred` as aside (`LOAD_PRIORITY`). A cell not wished, or no view, is told none. */
 const bandOf = (s: ChainState, cell: number) => {
   const { source, chain } = s
   if (!source || !s.wished[cell]) return 0
+  const grid = s.grids[chain!.grid[cell]]
+  s.ranks.source = undefined
+  const priority = source.ranked(chain!.bounds, BOX_VALUES * cell, grid.range, s.ranks, grid).source
+  if (priority !== undefined && priority <= LOAD_PRIORITY.critical) return 0
+  if (priority !== undefined && priority >= LOAD_PRIORITY.deferred) return CELL_TOLD.aside
   const at = BOX_VALUES * cell,
     filled = chain!.content[at] <= chain!.content[at + 3]
-  const reach = veilReach(source.radius(s.grids[chain!.grid[cell]]))
+  const reach = veilReach(source.radius(grid))
   const step = source.viewStep(filled ? chain!.content : chain!.bounds, at, reach)
   return step === 0 ? 0 : step === FAR_AHEAD ? CELL_TOLD.far : CELL_TOLD.aside
 }
@@ -426,6 +434,7 @@ function createChainState(
     slots,
     source: undefined,
     grids,
+    ranks: { key: 0, extent: 0, level: 0, priority: 0, distance: 0, raw: 0 },
     bandedAt: -1,
     wishes: undefined,
     wished: new Uint8Array(count),
