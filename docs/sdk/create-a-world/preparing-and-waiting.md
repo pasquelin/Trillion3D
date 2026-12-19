@@ -107,12 +107,22 @@ shown) —, so the session opens on them as soon as the page is.
 The first image waits for the view ahead to load: every cell and mesh ahead within the veil's
 reach in, or under a stand-in close enough to pass for it. `loadingVeil: false` shows each image as
 it is drawn instead, the world filling in on screen at the display's pace, and no image is held
-after the first either. It is a setting of `world.loadingDisplay`, an option of `createWorld` too,
-which no quality level writes; `null` gives back its default, `true`:
+after the first either. `loadingVeil`, and `loadingMist` below, are settings of
+`world.loadingDisplay`, options of `createWorld` too, which no quality level writes; `null` gives
+back each one's default, `true`.
+
+While the world loads, the far world not loaded yet stands in a light mist (`loadingMist`, on by
+default): it starts at the nearest box still on its way past what the first image waited for, is
+full twice as far, hides a third of what lies behind it, and draws back as the world arrives. Its
+colour is the sky's where an atmosphere is shown, else the view's background, laid over the page's
+own fog. Once nothing is on its way it draws back out of sight in about half a second and stands no
+more: the image is then the page's own, to the bit, and a frame pays nothing for it. A capture shows
+none.
 
 ```js
 const world = createWorld('viewer', { loadingVeil: false }) // the world fills in on screen
 world.loadingDisplay = { loadingVeil: null } // the first image waits for the view ahead again
+world.loadingDisplay = { loadingMist: false } // no mist over the far world while it loads
 ```
 
 The veil goes at the world's first image presented, whatever still streams. A load begun after

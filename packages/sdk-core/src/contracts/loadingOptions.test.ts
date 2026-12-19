@@ -11,9 +11,15 @@ import { QUALITY_GROUPS } from '../runtime/renderSettings.ts'
 import { WORLD_SETTINGS_SCHEMA } from '../llm/worldSettingsSchema.ts'
 
 test('a world waits for the view ahead by default, null giving the default back', () => {
-  assert.deepEqual(resolveSettings(LOADING_RULES, {}), { loadingVeil: true })
-  assert.deepEqual(resolveSettings(LOADING_RULES, { loadingVeil: false }), { loadingVeil: false })
-  assert.deepEqual(resolveSettings(LOADING_RULES, { loadingVeil: null }), { loadingVeil: true })
+  assert.deepEqual(resolveSettings(LOADING_RULES, {}), { loadingVeil: true, loadingMist: true })
+  assert.deepEqual(resolveSettings(LOADING_RULES, { loadingVeil: false, loadingMist: false }), {
+    loadingVeil: false,
+    loadingMist: false,
+  })
+  assert.deepEqual(resolveSettings(LOADING_RULES, { loadingVeil: null }), {
+    loadingVeil: true,
+    loadingMist: true,
+  })
 })
 
 test('each loading setting refuses a value that is not true or false by its name', () => {

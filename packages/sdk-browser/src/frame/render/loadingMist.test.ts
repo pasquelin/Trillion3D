@@ -1,0 +1,139 @@
+// The loading mist (`loadingMist.ts`, #1677): it starts at the nearest box on its way past band one,
+// eases toward it, draws back once nothing is on its way and then stands no more, so the fog pass
+// binds its own program again and the image is the page's; off, in a capture or another view, none.
+// Mutants, each red: the band left out of the search (the mist at the first image's own boxes); no
+// drawing back (the mist cut at once); the switch never read; the mist eased twice in one image.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  boxDistance,
+  loadingMistOf,
+  MIST_GONE,
+  MIST_OPACITY,
+  MIST_SPAN,
+  mistStands,
+  mistStart,
+  nearestArriving,
+} from './loadingMist.ts'
+import { heightFogWgsl } from '../../lighting/fog/fogPassWgsl.ts'
+import { writeFogViewBlock } from '../../lighting/fog/viewBlock.ts'
+import { FOG_VIEW_FLOATS, FOG_VIEW_SLOT } from '../../lighting/fog/viewSlots.ts'
+import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { encodeHeightFog } from './encodeHeightFog.ts'
+
+const box = (x: number) => [x, -1, -1, x + 2, 1, 1]
+
+/** What a world says arrives, over the boxes `boxes` still on their way. */
+const arrivingOf = (boxes: number[][]) => (holds?: (box: ArrayLike<number>) => boolean) =>
+  boxes.some((b) => !holds || holds(b))
+
+test('the mist starts at the nearest box on its way past band one, none when none is', () => {
+  const eye = [0, 0, 0]
+  assert.equal(boxDistance(eye, box(100)), 100)
+  const near = nearestArriving(arrivingOf([box(800), box(100), box(30)]), eye, (b) => b[0] < 50)
+  assert.ok(Math.abs(near - 100) / 100 < 1e-3, `${near}`)
+  assert.equal(
+    nearestArriving(arrivingOf([box(30)]), eye, (b) => b[0] < 50),
+    Infinity,
+  )
+  assert.equal(nearestArriving(undefined, eye), Infinity)
+})
+
+test('the mist eases toward the box, draws back once nothing arrives, then stands no more', () => {
+  assert.equal(mistStart(undefined, 100), 100)
+  const eased = mistStart(100, 200)!
+  assert.ok(eased > 100 && eased < 200)
+  let start: number | undefined = 100,
+    images = 0
+  while (start !== undefined && images < 200) ((start = mistStart(start, Infinity)), images++)
+  assert.equal(start, undefined, 'gone')
+  assert.ok(images > 10, `drawn back over ${images} images, not cut at once`)
+  assert.equal(mistStart(undefined, Infinity), undefined)
+})
+
+/** A runtime whose world has `boxes` on their way, its main view drawn at `frame`. */
+function rtOf(boxes: number[][], context: object = {}) {
+  const main = {}
+  return {
+    capture: { capturing: false },
+    views: { main, active: main },
+    run: { frame: 1, clearColor: 0x336699, gate: {} },
+    setup: { viewport: [800, 600] },
+    context: { arriving: arrivingOf(boxes), ...context },
+  } as unknown as WebgpuPagesRuntime & { run: { frame: number }; capture: { capturing: boolean } }
+}
+
+test('the mist of an image is its view block: start, full, opacity, the background; moved once an image', () => {
+  const rt = rtOf([box(100)])
+  const block = Array.from(loadingMistOf(rt, [0, 0, 0])!)
+  assert.ok(Math.abs(block[0] - 100) < 0.1)
+  assert.equal(block[1], block[0] * MIST_SPAN)
+  assert.ok(Math.abs(block[2] - MIST_OPACITY) < 1e-6)
+  assert.ok(block[4] > 0 && block[6] > block[4], 'the background, blue over red')
+  assert.ok(mistStands(rt))
+  Object.assign(rt.context, { arriving: arrivingOf([box(400)]) })
+  assert.deepEqual(
+    Array.from(loadingMistOf(rt, [0, 0, 0])!),
+    block,
+    'the same image: not eased again',
+  )
+  rt.run.frame++
+  assert.ok(loadingMistOf(rt, [0, 0, 0])![0] > block[0], 'the next image: drawn back toward it')
+  const out = writeFogViewBlock(new Float32Array(FOG_VIEW_FLOATS), undefined, {} as never, {
+    perspective: true,
+    eyeHeight: 0,
+    fog: undefined,
+    mist: loadingMistOf(rt, [0, 0, 0]),
+  })
+  assert.ok(out[FOG_VIEW_SLOT.mist * 4] > 100 && out[FOG_VIEW_SLOT.mistColour * 4 + 2] > 0)
+})
+
+test('off, in a capture, in another view, or once drawn back past its end, no mist stands', () => {
+  const off = rtOf([box(100)], { loadingMist: false })
+  assert.equal(loadingMistOf(off, [0, 0, 0]), undefined)
+  assert.equal(mistStands(off), false)
+  const captured = rtOf([box(100)])
+  captured.capture.capturing = true
+  assert.equal(loadingMistOf(captured, [0, 0, 0]), undefined)
+  const loaded = rtOf([box(100)])
+  loadingMistOf(loaded, [0, 0, 0])
+  Object.assign(loaded.context, { arriving: arrivingOf([]) })
+  let images = 0
+  for (; mistStands(loaded) && images < 500; images++) {
+    loaded.run.frame++
+    loadingMistOf(loaded, [0, 0, 0])
+  }
+  assert.ok(!mistStands(loaded) && images > 1, 'it stands no more once past its end')
+  assert.ok(MIST_GONE > 1e5)
+})
+
+test("the fog pass's own program reads nothing of the mist; its mist program lays it", () => {
+  const own = wgslModule(heightFogWgsl(true))
+  const mist = wgslModule(heightFogWgsl(true, true))
+  assert.ok(!own.includes('loadingMistAt'))
+  assert.ok(mist.includes('loadingMistAt'))
+  assert.notEqual(own, mist)
+})
+
+test('while the mist stands, the fog pass is laid by its mist program even with no fog nor air; then by none', () => {
+  const rt = rtOf([box(100)])
+  const laid: boolean[] = []
+  Object.assign(rt, {
+    lights: { store: { unlit: false, environment: {} } },
+    gpu: {
+      hdrView: {},
+      fogSphere: { plan: { count: 0 } },
+      deferred: {
+        usesContract: true,
+        fog: (_: unknown, __: unknown, ___: boolean, mist: boolean) => laid.push(mist),
+      },
+    },
+  })
+  Object.assign(rt.run, { diagnostic: 'beauty' })
+  loadingMistOf(rt, [0, 0, 0])
+  encodeHeightFog(rt, {} as GPUCommandEncoder, false)
+  rt.run.frame++
+  encodeHeightFog(rt, {} as GPUCommandEncoder, false)
+  assert.deepEqual(laid, [true], 'laid with the mist, then nothing once it is not worked out')
+})
