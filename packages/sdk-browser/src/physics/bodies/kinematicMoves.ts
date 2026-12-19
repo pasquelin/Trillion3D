@@ -423,11 +423,8 @@ export function createKinematicMoves(
      *  node's frame at its scale: the centre of mass of the shape the module built it on, told
      *  once it built it (`../joltModule.ts` `centred`). */
     centred: (slot: number, centre: ArrayLike<number>) => void centredNode(moves, slot, centre),
-    /** The pose the frame draws the kinematic body in slot `slot` at, its node's at the frame's
-     *  time, its place into `place`, its turn into `turn` (`drawnPose`); false for a slot no frame
-     *  moved the node of. */
-    drawn: (slot: number, place: Float64Array, turn: Float64Array) =>
-      drawnPose(moves, slot, place, turn),
+    /** The pose the frame draws the body in slot `slot` at, false if none known (`drawnPose`). */
+    drawn: drawnPose.bind(null, moves),
   }
 }
 
