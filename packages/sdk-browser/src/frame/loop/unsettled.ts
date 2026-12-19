@@ -16,6 +16,7 @@ import { worldTimeMoved } from '../../materials/graph/clocks.ts'
 import { ALL_ASKS, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
 import { litByLamps, litProbes } from '../prepare/lit.ts'
+import { layersGranting } from '../prepare/layerGrowth.ts'
 import { VIEW_CONE_HALF_ANGLE, veilHoldsBox, viewStep } from '../../geometry/streaming/viewBand.ts'
 
 /** What can still change the frame, one bit each (`UNSETTLED_REASONS`); `unsettledReasons` names them. */
@@ -106,8 +107,10 @@ function loadMask(rt: WebgpuPagesRuntime) {
   // Pending cut pages must land before holding; the cut difference keeps this count.
   if (services.cutPending.count) mask |= BIT.cutPending
   // Placements placed or moved past what one flush looks at wait for the next (`FLUSH_COST`,
-  // `../../placement/coplanar/coplanarLayers.ts`): a still view keeps drawing till every one is layered.
-  if (vis.coplanar?.layers.pending) mask |= BIT.coplanarPending
+  // `../../placement/coplanar/coplanarLayers.ts`), and those lifted to a layer whose slots are being
+  // granted draw on layer 0 meanwhile (`layersGranting`): a still view keeps drawing till every one
+  // is layered and drawn on its layer.
+  if (vis.coplanar?.layers.pending || layersGranting(rt)) mask |= BIT.coplanarPending
   // An HLOD switch waiting on its actor's warm-up switches on a later cut: a still view keeps
   // drawing till it has (`../prepare/hlodWarm.ts`).
   if (run.gpuSelection?.world?.warming) mask |= BIT.hlodWarming
