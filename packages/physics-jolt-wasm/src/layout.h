@@ -96,7 +96,7 @@ constexpr uint32_t MISS = 4294967295u;
 
 /// The digest of the layouts this header is printed from (layoutDigest.ts), which
 /// `jolt_layout_digest` answers: the page refuses a module built from another layout.
-constexpr uint32_t LAYOUT_DIGEST = 785936366u;
+constexpr uint32_t LAYOUT_DIGEST = 2444572372u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
 /// softLayout.ts, vehicleLayout.ts, ragdollLayout.ts).
@@ -157,7 +157,7 @@ constexpr uint32_t POSE_WORDS = 14;
 constexpr uint32_t EVENT_WORDS = 7;
 constexpr uint32_t CHARACTER_WORDS = 13;
 constexpr uint32_t CHARACTER_MOVE_WORDS = 6;
-constexpr uint32_t CHARACTER_STATE_WORDS = 13;
+constexpr uint32_t CHARACTER_STATE_WORDS = 16;
 constexpr uint32_t CHARACTER_STATE_AT_PRESENT = 0;
 constexpr uint32_t CHARACTER_STATE_AT_FEET = 1;
 constexpr uint32_t CHARACTER_STATE_AT_GROUND = 4;
@@ -165,6 +165,7 @@ constexpr uint32_t CHARACTER_STATE_AT_GROUND_VELOCITY = 5;
 constexpr uint32_t CHARACTER_STATE_AT_CROUCHED = 8;
 constexpr uint32_t CHARACTER_STATE_AT_CARRIER = 9;
 constexpr uint32_t CHARACTER_STATE_AT_ON_CARRIER = 10;
+constexpr uint32_t CHARACTER_STATE_AT_CARRIED = 13;
 constexpr uint32_t SOFT_WORDS = 24;
 constexpr uint32_t SOFT_VERTEX_WORDS = 4;
 constexpr uint32_t SOFT_STATE_WORDS = 2;
