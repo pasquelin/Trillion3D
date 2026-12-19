@@ -444,6 +444,7 @@ function drawnPose(moves: Moves, slot: number, place: Float64Array, turn: Float6
   const node = moves.followed[slot],
     { current } = moves
   if (!node || node.moved < 0 || node.generation !== moves.generation[slot]) return false
+  // eslint-disable-next-line no-restricted-syntax -- the physics' frames, its steps, no view's image
   const u = node.moved === current.frames - 1 && node.span > 0 ? current.advanced / node.span : 0
   if (u === 0) {
     place.set(node.now)
