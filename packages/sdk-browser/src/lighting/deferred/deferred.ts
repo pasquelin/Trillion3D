@@ -635,18 +635,18 @@ function fogResourcesOf(
 }
 
 /** The lighting's `fog`: the fog laid over the lit image, once the lights and the sky are in it —
- *  holding its light out where `holdout` says —, from the resources the frame was bound to (`bind`): its light buffer, the fog's cubemap and volume,
+ *  holding its light out where `holdout` says, the loading mist over it where `mist` says —, from the resources the frame was bound to (`bind`): its light buffer, the fog's cubemap and volume,
  *  the light shafts' mask and the haze's volume, each by its stand-in where the image has none. */
 function fogPass(
   state: LightingState,
   statics: Statics,
   placeholders: ReturnType<typeof createDeferredPlaceholders>,
 ) {
-  return (encoder: GPUCommandEncoder, hdr: GPUTextureView, holdout = false) => {
+  return (encoder: GPUCommandEncoder, hdr: GPUTextureView, holdout = false, mist = false) => {
     const pass = statics.fog()
     const resources = fogResourcesOf(state, placeholders)
-    if (!pass?.ready || !resources) return
-    pass.draw(encoder, hdr, resources, state.drawn[0], state.drawn[1], holdout)
+    if (!pass || !resources) return
+    pass.draw(encoder, hdr, resources, state.drawn[0], state.drawn[1], holdout, mist)
   }
 }
 

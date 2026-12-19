@@ -52,10 +52,11 @@ function fogPipelineOf(
   fogSphere: boolean,
   failed: (error: unknown) => void,
   behindWater = false,
+  mist = false,
 ) {
   const module = device.createShaderModule({
     label: HEIGHT_FOG_PASS,
-    code: wgslModule(behindWater ? fogBehindWaterWgsl(fogSphere) : heightFogWgsl(fogSphere)),
+    code: wgslModule(behindWater ? fogBehindWaterWgsl(fogSphere) : heightFogWgsl(fogSphere, mist)),
   })
   return (blend: GPUBlendState) =>
     startedFullscreenPipeline(
@@ -193,6 +194,9 @@ export function createHeightFogPass(
   const layout = device.createBindGroupLayout({ entries: heightFogLayoutEntries(fogSphere) })
   const pipelineOf = fogPipelineOf(device, layout, fogSphere, failed)
   const pipeline = pipelineOf(FOG_OVER)
+  // The loading mist's program, started with the pass's and bound only while the mist stands: the
+  // one the frame binds once the world has loaded reads nothing of it.
+  const mistPipeline = fogPipelineOf(device, layout, fogSphere, failed, false, true)(FOG_OVER)
   // The holdout's blend, made at the first image that holds the fog out.
   let holdoutPipeline: ReturnType<typeof pipelineOf> | undefined
   const group = createPassGroup(device, layout)
@@ -209,7 +213,9 @@ export function createHeightFogPass(
     get ready() {
       return pipeline.ready
     },
-    /** Lays the fog over the `width` × `height` pixels of `hdr`, holding its light out (`holdout`). */
+    /** Lays the fog over the `width` × `height` pixels of `hdr`, holding its light out (`holdout`),
+     *  the loading mist over it while one stands (`mist`, `../../frame/render/loadingMist.ts`): by the
+     *  mist's program once compiled, never waited for — till then, the fog's alone. */
     draw(
       encoder: GPUCommandEncoder,
       hdr: GPUTextureView,
@@ -217,9 +223,14 @@ export function createHeightFogPass(
       width: number,
       height: number,
       holdout = false,
+      mist = false,
     ) {
       if (holdout) holdoutPipeline ??= pipelineOf(FOG_HOLDOUT)
-      const drawn = holdout ? holdoutPipeline! : pipeline
+      const drawn = holdout
+        ? holdoutPipeline!
+        : mist && mistPipeline.ready
+          ? mistPipeline
+          : pipeline
       if (!drawn.ready) return
       const bound = groupOf(r)
       attachment.view = hdr

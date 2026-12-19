@@ -2,7 +2,8 @@ import { flagSetting, rulesOf, type SettingOptions } from './settingRules.ts'
 
 /**
  * HOW A WORLD SHOWS WHAT IS STILL LOADING (`world.loadingDisplay`; `world.loading` is what a person
- * waits for, the indicator's snapshot): whether its first image waits for the view ahead to load.
+ * waits for, the indicator's snapshot): whether its first image waits for the view ahead to load,
+ * and whether the far world not loaded yet stands in a mist that draws back as it arrives.
  * Run-time settings, as `./settingRules.ts` says, read by the next frame; the quality levels write
  * none of them. Each acts while the world loads alone: loaded, the image is the page's own.
  */
@@ -13,6 +14,12 @@ export const LOADING_RULES = /* @__PURE__ */ (() =>
      *  shown as soon as it is drawn, the world filling in on screen. Takes `true` or `false`.
      *  @defaultValue true */
     loadingVeil: flagSetting('loadingVeil', true),
+    /** Whether the far world not loaded yet stands in a light mist while the world loads, which
+     *  draws back as it arrives: from the nearest box still on its way past what the first image
+     *  waited for, in the sky's colour, or the view's background where no atmosphere is shown,
+     *  laid over the page's own fog. Loaded, the image is the page's own, to the bit, and the frame
+     *  pays nothing for it. Takes `true` or `false`. @defaultValue true */
+    loadingMist: flagSetting('loadingMist', true),
   }))()
 /** The field of one setting of the loading. */
 export type LoadingField = keyof typeof LOADING_RULES
