@@ -4,7 +4,9 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
-import { createWorldCuts } from './cuts.ts'
+import { createWorldCuts, widenCutOrder } from './cuts.ts'
+import { cutRank, followPageWorkView } from '../../geometry/work/host.ts'
+import { loadRank } from '../../geometry/streaming/viewBand.ts'
 import { memoryCutStore, withCutStore } from '../../geometry/runtime/cutStore.fixture.ts'
 import type { CutStore } from '../../geometry/runtime/cutStore.ts'
 import { countingLink } from '../../../../sdk-core/src/world/object/sceneLink.fixture.ts'
@@ -252,4 +254,28 @@ test('a geometry changed before its read’s turn is read once, filed under the 
   await cuts.of(object.mesh(shape, material.meshStandard()))
   assert.equal(reads, 1, 'filed under the version it read: nothing read again')
   cuts.dispose()
+})
+
+// A cut carried no place in the world: the workers took them in the order asked, a mesh behind the camera before the one ahead
+// (#1677). Mutant, red: the min or the max not widened.
+test('a cut is ranked by the box of every mesh that asked it, read as the view stands', () => {
+  const shape = geometry.createBuffer({
+    position: new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3),
+  })
+  const ahead = object.mesh(shape, material.meshStandard())
+  ahead.position.set(0, 0, -10)
+  ahead.updateMatrixWorld()
+  const behind = object.mesh(shape, material.meshStandard())
+  behind.position.set(0, 0, 10)
+  behind.updateMatrixWorld()
+  const order = widenCutOrder({}, behind)
+  assert.deepEqual(Array.from(order.box!), [0, 0, 10, 1, 1, 10])
+  const pose = { eye: [0.5, 0.5, 0], axis: [0, 0, -1] }
+  const unfollow = followPageWorkView(() => pose)
+  const rank = cutRank(order)
+  assert.equal(rank(), loadRank(2), 'behind the view alone')
+  widenCutOrder(order, ahead)
+  assert.deepEqual(Array.from(order.box!), [0, 0, -10, 1, 1, 10])
+  assert.equal(rank(), loadRank(0), 'a mesh ahead joined it: ahead')
+  unfollow()
 })
