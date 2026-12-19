@@ -14,6 +14,8 @@ import {
 import { packDrawn, sharedTriangles } from '../../geometry/runtime/runtimePack.ts'
 import { STAND_IN_TRIANGLES } from '../../geometry/runtime/standIn.ts'
 import type { CutOrder } from '../../geometry/work/host.ts'
+import { LOAD_PRIORITY } from '../../../../sdk-core/src/contracts/loadPriority.ts'
+import { loadPriorityOf } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { meshWorldBox, type MeshStandIn } from './readingHolds.ts'
 import {
   createReadTurns,
@@ -227,9 +229,11 @@ const orders = new WeakMap<Promise<Cut | null>, CutOrder>()
 /** A box read by `meshWorldBox`. */
 const seen = new Float64Array(6)
 /** `order` widened by where `mesh` draws in the world, every placement of it (`meshWorldBox`): the
- *  box of all the meshes that asked the cut so far, none while no box is known.
+ *  box of all the meshes that asked the cut so far, none while no box is known; and by its load
+ *  priority (`loadPriorityOf`): the highest of theirs, ranked as `loadRank` ranks it.
  *  @internal */
 export function widenCutOrder(order: CutOrder, mesh: Mesh) {
+  order.priority = Math.min(order.priority ?? LOAD_PRIORITY.deferred, loadPriorityOf(mesh))
   if (!meshWorldBox(mesh, seen)) return order
   const box = (order.box ??= seen.slice()) as Float64Array
   for (let k = 0; k < 3; k++) {
