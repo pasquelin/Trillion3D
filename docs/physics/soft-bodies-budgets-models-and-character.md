@@ -54,6 +54,30 @@ stopped. Out of view or hidden it keeps falling, its pose and velocity read ever
 `decorative` bodies meet static world only, simulate only in range and view, leave once asleep (set
 `physics` again to resume), joints broken (`j.broken`, `'break'`).
 
+## Debris on the GPU
+
+`createWorld(canvas, { physics: { gpuDebris: true } })` (`false` by default; no boolean:
+`TypeError`) simulates `decorative` bodies on the GPU and draws them from there, with no read of
+their poses. Without it nothing of it is loaded (`debrisOff.test.ts`). Each body counts in the
+`decorative` budget, moves between two steps as any body, casts its shadow, and leaves once asleep,
+at its exact pose (`sessionDebris.test.ts`).
+
+A body goes there as it is made if it is a box, a sphere or a capsule with no sensor, sweep
+(`ccd`), channel, contact listener, push held, inertia or offset of its own, and its mesh has no
+children and no blended material. It stays in the worker otherwise. A body made before the GPU is
+ready, in the world's first frames, stays in the worker too.
+
+All debris stay in the worker, told once as a warning, while the world holds:
+
+- a compiled model that collides: the page has no triangles of its colliders;
+- water, a `restitutionThreshold` or a `penetrationSlop` of its own, or a scene that is moved;
+- a body that moves and stops debris, or a static tapered cylinder.
+
+Debris in flight go on in the worker, from the last state read, when one of these comes, when the
+device is lost, or when the page moves, pushes, tunes, wakes or joints the body. That state is up to
+15 steps old. Until then `mesh.position` and `physics.velocity` stay those it was launched with, and
+scene queries do not see it.
+
 ## Budgets
 
 `world.budget.physics` (`world.physics.budget`, the same object), live: a key written that differs
