@@ -249,11 +249,23 @@ function driveAlong(
     node.swept = slerpArc(alongArc, 0, node.wasTurn, 0, node.turn, 0)[1]
     const along = carried(u, node.held, node.covered),
       turning = carried(u, node.turnHeld, node.swept)
-    for (let k = 0; k < 3; k++) alongPlace[k] = lerp(node.was[k], node.now[k], along)
-    slerpOnArc(alongTurn, 0, node.wasTurn, 0, node.turn, 0, turning, alongArc, 0)
-    normalizeQuaternion(alongTurn)
+    poseOnMove(node, along, turning, alongPlace, alongTurn)
     sendMove(writer, velocities, node, alongPlace, alongTurn)
   }
+}
+
+/** `node`'s pose `along` its last move's line and `turning` along its arc (`alongArc`, written by
+ *  `slerpArc` before): its place into `place`, its turn into `turn`. */
+function poseOnMove(
+  node: FollowedNode,
+  along: number,
+  turning: number,
+  place: Float64Array,
+  turn: Float64Array,
+) {
+  for (let k = 0; k < 3; k++) place[k] = lerp(node.was[k], node.now[k], along)
+  slerpOnArc(turn, 0, node.wasTurn, 0, node.turn, 0, turning, alongArc, 0)
+  normalizeQuaternion(turn)
 }
 
 /** `node`'s last move made the move before its next (`framePose`): what of its speed and its arc's
@@ -448,10 +460,8 @@ function drawnPose(moves: Moves, slot: number, place: Float64Array, turn: Float6
     turn.set(node.turn)
     return true
   }
-  for (let k = 0; k < 3; k++) place[k] = lerp(node.was[k], node.now[k], 1 + u)
   slerpArc(alongArc, 0, node.wasTurn, 0, node.turn, 0)
-  slerpOnArc(turn, 0, node.wasTurn, 0, node.turn, 0, 1 + u, alongArc, 0)
-  normalizeQuaternion(turn)
+  poseOnMove(node, 1 + u, 1 + u, place, turn)
   return true
 }
 

@@ -175,7 +175,8 @@ const place = new Float64Array(3),
   turned = new Float64Array(3)
 
 /**
- * THE FEET A KINEMATIC BODY CARRIES ARE DRAWN ON IT. The feet of `state` written into `out`: where the step left them, or, standing on a kinematic body the frame draws at its node
+ * THE FEET A KINEMATIC BODY CARRIES ARE DRAWN ON IT. The feet of `state` written into `out`:
+ * where the step left them, or, standing on a kinematic body the frame draws at its node
  * (`CharacterPort.carrier`), where they stood on that body set where the frame draws it. The
  * simulation trails the frame's time, and a kinematic body follows its node over the steps
  * (`../bodies/kinematicMoves.ts`): drawn at their step, the feet of a rising lift would sink into
