@@ -38,8 +38,14 @@ bool moved = false;
 /** How much farther than its floor stepped away the character on its feet looks for it, m. */
 constexpr float FLOOR_REACH = 0.01f;
 /** `present, feet x y z, ground state, ground velocity x y z, crouched, carrier, feet x y z on
- *  it` (layout.ts). */
+ *  it` (layout.ts `CHARACTER_STATE_AT`). */
 float state[CHARACTER_STATE_WORDS] = {};
+
+/// The floor's velocity of the last step, as the state wrote it for the driver.
+Vec3 groundOfState() {
+  const float *v = state + CHARACTER_STATE_AT_GROUND_VELOCITY;
+  return Vec3(v[0], v[1], v[2]);
+}
 
 /// What the character collides with: the bodies its filter stops. Bodies it senses pass through
 /// it and are not met here.
@@ -164,15 +170,22 @@ void moveCharacter(float dt) {
   // A body still on a still floor is sent no move (`characterDriver.ts`): the floor setting off
   // under it moves it all the same, at the floor's velocity alone (below), where it would else be
   // left behind by the floor's first step, or pushed up by it. On a floor still, it stays put.
+  // Whether the floor's velocity of this step is read already: a reshape moves the capsule, so
+  // after one it is read again.
+  bool groundRead = false;
   if (!due) {
     if (!grounded) return;
     character->UpdateGroundVelocity();
     if (character->GetGroundVelocity().IsNearZero()) return;
-    wished = Vec3(state[5], state[6], state[7]);
+    wished = groundOfState();
+    groundRead = true;
   }
   due = false;
   World &world = trillion::world();
-  if (wishCrouch != crouched && reshape(wishCrouch)) crouched = wishCrouch;
+  if (wishCrouch != crouched && reshape(wishCrouch)) {
+    crouched = wishCrouch;
+    groundRead = false;
+  }
   // On a walkable slope the horizontal move follows the floor: the vertical part that keeps its
   // horizontal speed is added, the floor's plane projected along the up axis.
   Vec3 velocity = wished;
@@ -181,8 +194,8 @@ void moveCharacter(float dt) {
   // pace changed between two frames leaves the body behind by that change over a step, at every
   // change: a body on a lift that slows its rise or quickens its fall floats over it.
   if (grounded) {
-    character->UpdateGroundVelocity();
-    velocity += character->GetGroundVelocity() - Vec3(state[5], state[6], state[7]);
+    if (!groundRead) character->UpdateGroundVelocity();
+    velocity += character->GetGroundVelocity() - groundOfState();
   }
   if (grounded && character->GetGroundState() == CharacterBase::EGroundState::OnGround) {
     Vec3 n = character->GetGroundNormal();
@@ -227,33 +240,39 @@ void liftCharacter(Vec3 by) {
 /// of another motion — and the feet in that body's frame: where the page draws them on the body
 /// as it draws its node (`physicsCharacter.ts`).
 static void writeCarrier(RVec3 feet) {
-  float *carrier = state + 9;
+  float *carrier = state + CHARACTER_STATE_AT_CARRIER;
+  float *on = state + CHARACTER_STATE_AT_ON_CARRIER;
   carrier[0] = -1.0f;
-  carrier[1] = carrier[2] = carrier[3] = 0.0f;
+  on[0] = on[1] = on[2] = 0.0f;
   const BodyID id = character->GetGroundBodyID();
   if (character->GetGroundState() == CharacterBase::EGroundState::InAir || id.IsInvalid()) return;
   BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), id);
   if (!lock.Succeeded() || !lock.GetBody().IsKinematic()) return;
   const Body &body = lock.GetBody();
-  const Vec3 on = body.GetRotation().Conjugated() * Vec3(feet - body.GetPosition());
+  const Vec3 local = body.GetRotation().Conjugated() * Vec3(feet - body.GetPosition());
   carrier[0] = float(slotIndexOf(id));
-  carrier[1] = on.GetX();
-  carrier[2] = on.GetY();
-  carrier[3] = on.GetZ();
+  on[0] = local.GetX();
+  on[1] = local.GetY();
+  on[2] = local.GetZ();
 }
 
 void writeCharacter() {
-  state[0] = character ? 1.0f : 0.0f;
+  state[CHARACTER_STATE_AT_PRESENT] = character ? 1.0f : 0.0f;
   if (!character) return;
   // What the body stands on moved during the step: its velocity is the next step's to follow.
   character->UpdateGroundVelocity();
   RVec3 feet = character->GetPosition();
   Vec3 ground = character->GetGroundVelocity();
-  float values[7] = {
-      float(feet.GetX()), float(feet.GetY()), float(feet.GetZ()),
-      float(int(character->GetGroundState())), ground.GetX(), ground.GetY(), ground.GetZ()};
-  std::memcpy(state + 1, values, sizeof(values));
-  state[8] = crouched ? 1.0f : 0.0f;
+  float *at = state + CHARACTER_STATE_AT_FEET;
+  at[0] = float(feet.GetX());
+  at[1] = float(feet.GetY());
+  at[2] = float(feet.GetZ());
+  state[CHARACTER_STATE_AT_GROUND] = float(int(character->GetGroundState()));
+  at = state + CHARACTER_STATE_AT_GROUND_VELOCITY;
+  at[0] = ground.GetX();
+  at[1] = ground.GetY();
+  at[2] = ground.GetZ();
+  state[CHARACTER_STATE_AT_CROUCHED] = crouched ? 1.0f : 0.0f;
   writeCarrier(feet);
 }
 
