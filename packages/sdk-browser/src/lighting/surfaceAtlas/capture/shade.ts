@@ -142,7 +142,7 @@ export function createImprintShading(rt: WebgpuPagesRuntime, device: GPUDevice, 
     /** The surfaces the classes write, which the resolve reads. */
     surfaces,
     /** Whether the capture can be shaded now: its bins are compiled, the group layout of the shade
-     *  is made and its classes landed (`imprintClassesCompiled`), swapped in meanwhile, no frame held
+     *  is made and its classes landed (`imprintClassesCompiled`), started meanwhile, no frame held
      *  on them. */
     get ready() {
       const landed = classesCompiled()

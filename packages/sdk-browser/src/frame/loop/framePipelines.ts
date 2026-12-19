@@ -118,7 +118,7 @@ const imprintsStarted = new WeakMap<ShadeCensus, { imprints: ShadeClasses; revis
  *  every class of the census before the cache stands, where the scene carries imprints
  *  (`sceneHoldsImprints`) and the options demand the cache — the bounce's probes read it at their hits
  *  (`demandSurfaceAtlas`), the atlas on (`atlasOn`) —, of the set the frames switch to (`askShadeClasses`): the cache's first
- *  capture finds them made, or swaps in what is not (`imprintClassesCompiled`). Once a census and a
+ *  capture finds them made, or starts what is not (`imprintClassesCompiled`). Once a census and a
  *  set: an entry that moved neither walks no class, as `startDisplacedClasses`. */
 function startImprintClasses(rt: WebgpuPagesRuntime) {
   const { vis } = rt,
