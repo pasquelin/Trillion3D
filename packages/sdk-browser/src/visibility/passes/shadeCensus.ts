@@ -186,9 +186,9 @@ function readDeclared(census: Census) {
   if (!from || from.revision === census.declaredAt) return false
   census.declaredAt = from.revision
   census.declared.clear()
-  census.blended = false
+  census.blended.length = 0
   for (const { surface, geometry, blended } of from.surfaces) {
-    if (blended) census.blended = true
+    if (blended) census.blended.push(surface)
     else
       census.declared.set(
         surface,
@@ -279,6 +279,11 @@ export function createShadeCensus(
     /** Whether a surface the scene declares and no page wears yet blends: what reads the
      *  translucent light volume ahead of its pages (`wantedAhead`). */
     get blended() {
+      return census.blended.length > 0
+    },
+    /** The surfaces the scene declares that blend and that no page wears yet: the transparent
+     *  pass's programs are built over them at prepare as over its items (`blendItemsAtPrepare`). */
+    get blendedSurfaces(): readonly PageSurface[] {
       return census.blended
     },
     /** The classes the surfaces the scene declares, which no page wears yet, will draw under
@@ -377,7 +382,7 @@ function censusOf(
     from,
     declaredAt: NaN,
     declared: new Map<PageSurface, number>(),
-    blended: false,
+    blended: [] as PageSurface[],
     ahead: [] as number[],
     aheadDisplaced: [] as number[],
     aheadCounted: false,
