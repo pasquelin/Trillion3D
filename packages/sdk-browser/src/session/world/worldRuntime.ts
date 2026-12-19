@@ -180,6 +180,8 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     placeMain: views.follow,
     drawing: () => switches.held.drawing,
     cachedPages: () => pools.pageCache.pageCount,
+    // A bench page's factory (`MeasuredWorldOptions.engine`), passed through `sessionOptions`.
+    ownEngine: 'engine' in options,
     options: () =>
       sessionOptions(options, {
         gpuDevice: device.gpuDevice, // the world's device: a session never asks another

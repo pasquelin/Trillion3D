@@ -71,6 +71,9 @@ export type WorldRuntimeInputs = {
   named?: () => readonly Object3D[]
   /** Opens a session; stands for the engine's own. */
   open?: typeof openMeasuredWorld
+  /** Whether its sessions are handed their engine's factory (`MeasuredWorldOptions.engine`), read
+   *  without building `options`: an opening then warms no renderer family (`warmOpening`). */
+  ownEngine?: boolean
   /** A headless world's parts (`worldParts`): it opens no session and prepares nothing of its scene
    *  for one; a wait asked of it finds none, at once, and a frame is lived by them (`lived`). */
   headless?: HeadlessParts
