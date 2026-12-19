@@ -53,6 +53,12 @@ async function onPool<T>(
   return await task(await work(), asked)
 }
 
+/** The page tasks' code read and its pool's workers started, the SDK module compiled for them
+ *  (`WorkCode.warm`), as a world asks to open: its first cut found every worker cold, its code and
+ *  module read then. A failure is its first task's to say. */
+export function warmPageWorkers() {
+  void onPool((code, asked) => code.warm(asked)).catch(() => {})
+}
 /**
  * SHA-256 digest of freshly read page bytes, taken where they landed: `crypto.subtle` hashes off the
  * main thread, after a copy of the bytes on this one, which a page's size makes nothing and a large
