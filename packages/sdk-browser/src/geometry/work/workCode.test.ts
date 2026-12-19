@@ -6,9 +6,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { cutPagesOffThread, fieldTasks, patientTask, type FieldTaskRun } from './workCode.ts'
-import { packDrawn } from '../runtime/runtimePack.ts'
-import { HeldWorker, withHeldWorkers } from '../../session/host/workerPool.fixture.ts'
+import {
+  cutHelpers,
+  cutPagesOffThread,
+  fieldTasks,
+  patientTask,
+  SHARE_TRIANGLES,
+  type FieldTaskRun,
+} from './workCode.ts'
+import { packDrawn, sharedTriangles } from '../runtime/runtimePack.ts'
+import { HeldWorker, postedNames, withHeldWorkers } from '../../session/host/workerPool.fixture.ts'
 import { ownMemoryPages } from '../../wasm/wasmMemory.ts'
 import type { PageWorkerGreeting } from './pool.ts'
 
@@ -97,3 +104,61 @@ test('a cut waits for the module compiled once here, and every worker of the poo
     )
     code.closePool()
   }))
+
+// A mesh's cut ran on one worker, its levels' reductions in turn, the other workers idle: 6.2 s for
+// one tree (#1677). Mutants, each red: `start` never called (no helper is asked); the helpers
+// submitted before the cut (a helper takes the first worker).
+test('a static surface past the share size is cut first, then helped by one worker per share', (t) =>
+  withHeldWorkers(async () => {
+    t.mock.method(globalThis, 'fetch', async () => new Response(MODULE))
+    const code = (await import('./workCode.ts?shared')) as typeof import('./workCode.ts')
+    code.admit(8)
+    const triangles = code.SHARE_TRIANGLES * 2
+    const drawn = {
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      uvs: null,
+      colors: null,
+      indices: new Uint32Array(triangles * 3).map((_, i) => i % 3),
+    }
+    void code.cutPagesOffThread('cut', packDrawn(drawn, false, true))
+    for (let i = 0; i < 100 && postedNames().flat().length < 2; i++)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    const workers = code.poolWorkers()!
+    const helpers = code.cutHelpers(triangles, workers)
+    assert.equal(helpers, Math.min(2, workers - 1))
+    const asked = HeldWorker.made
+      .flatMap((worker) => worker.posted)
+      .filter((one) => one.op === 'cut' || one.op === 'cutHelp') as unknown as {
+      id: number
+      op: string
+      share?: MessagePort[]
+    }[]
+    asked.sort((a, b) => a.id - b.id)
+    assert.deepEqual(
+      asked.map((one) => [one.op, one.share?.length]),
+      [['cut', helpers || undefined], ...Array(helpers).fill(['cutHelp', 1])],
+      'the cut first, with a port to each helper',
+    )
+    for (const one of asked) for (const port of one.share ?? []) port.close()
+    code.closePool()
+  }))
+
+test('a cut takes one helper per share size, every worker but its own at most, none for a cut no worker shares', () => {
+  const share = SHARE_TRIANGLES
+  assert.equal(cutHelpers(0, 8), 0)
+  assert.equal(cutHelpers(share - 1, 8), 0)
+  assert.equal(cutHelpers(share * 3, 8), 3)
+  assert.equal(cutHelpers(share * 30, 8), 7)
+  assert.equal(cutHelpers(share * 30, 1), 0)
+  const flat = {
+    positions: new Float32Array(9),
+    normals: new Float32Array(0),
+    uvs: null,
+    colors: null,
+  }
+  const drawn = { ...flat, indices: new Uint32Array(share * 3) }
+  assert.equal(sharedTriangles(packDrawn(drawn, false, true)), share)
+  assert.equal(sharedTriangles(packDrawn(drawn, true, true)), 0, 'blended')
+  assert.equal(sharedTriangles(packDrawn(drawn, false, false)), 0, 'no levels')
+})

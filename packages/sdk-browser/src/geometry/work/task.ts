@@ -91,15 +91,23 @@ async function digested(tree: RayTracingTree): Promise<RayTracingTree> {
   return digest ? { ...tree, digest } : tree
 }
 
-/** The drawn triangles `source` packs, cut, with the tree rays walk over them — its triangles'
- *  digest taken unless the cut is `transient`: geometry rewritten as it is drawn is not seen again. */
-async function cutOf(source: ArrayBuffer, transient?: boolean) {
+/** The drawn triangles `source` packs, cut — shared with the workers that help on `share`
+ *  (`sharedCut.ts`) where it takes a static surface's levels —, with the tree rays walk over them —
+ *  its triangles' digest taken unless the cut is `transient`: geometry rewritten as it is drawn is
+ *  not seen again. */
+async function cutOf(source: ArrayBuffer, transient?: boolean, share: readonly MessagePort[] = []) {
   // Loaded on the first cut alone: a worker that only reads cells never loads the cutter.
   const cutting = import('../runtime/runtimeCut.ts')
   const { unpackDrawn } = await import('../runtime/runtimePack.ts')
-  const { cutDrawnTriangles } = await cutting
+  const { cutDrawnTriangles, cutShareOf, sharesLevels } = await cutting
   const { drawn, faces, blended, levels } = unpackDrawn(source)
-  const cut = await cutDrawnTriangles(drawn, faces, blended, levels)
+  const climb =
+    share.length && sharesLevels(drawn, faces, blended, levels)
+      ? await cutShareOf(drawn)
+      : undefined
+  const cut = climb
+    ? await (await import('./sharedCut.ts')).leadSharedCut(climb, share)
+    : await cutDrawnTriangles(drawn, faces, blended, levels)
   // Rays meet the triangles of a mesh as they stand at rest: the faces of one that does not deform,
   // with its levels or not — a static surface is cut once (`session/world/cuts.ts`).
   const tree =
@@ -132,14 +140,37 @@ function cutTransfer({ pages, roots, parents, rayTracing }: PageCutPayload) {
  *  the same source (`cutStore.ts`); a transient one asks no store. */
 async function runCut(request: PageTaskRequest, started: number) {
   const { keptOrMade, cutStores } = await import('../runtime/cutStore.ts')
-  const { op, source, transient } = request
-  const cut = await keptOrMade(
-    op,
-    source,
-    () => (op === 'cut' ? cutOf(source, transient) : assemblyOf(source)),
-    transient ? null : cutStores.thread(),
-  )
-  return done(request, started, { cut }, cutTransfer(cut))
+  const { op, source, transient, share = [] } = request
+  try {
+    const cut = await keptOrMade(
+      op,
+      source,
+      () => (op === 'cut' ? cutOf(source, transient, share) : assemblyOf(source)),
+      transient ? null : cutStores.thread(),
+    )
+    return done(request, started, { cut }, cutTransfer(cut))
+  } finally {
+    // A cut the store kept, or one that failed, dismisses the helpers it was given all the same.
+    if (share.length) (await import('./sharedCut.ts')).dismissHelpers(share)
+  }
+}
+
+/** Helps the cut another worker leads on `request.share` (`sharedCut.ts`), over its own climb of
+ *  the same source: answered once dismissed, with nothing of its own. */
+async function runCutHelp(request: PageTaskRequest, started: number) {
+  const [port] = request.share ?? []
+  if (port) {
+    const { unpackDrawn } = await import('../runtime/runtimePack.ts')
+    const { cutShareOf } = await import('../runtime/runtimeCut.ts')
+    const { helpSharedCut } = await import('./sharedCut.ts')
+    const { drawn } = unpackDrawn(request.source)
+    await helpSharedCut(async () => {
+      const climb = await cutShareOf(drawn)
+      if (!climb) throw new Error('SDK_WASM_UNAVAILABLE')
+      return climb
+    }, port)
+  }
+  return done(request, started, {}, [])
 }
 
 /** The cell file `request` carries, decoded. */
@@ -244,6 +275,7 @@ export async function runPageTask(
   const started = cpuNow()
   try {
     if (request.op === 'cut' || request.op === 'assemble') return await runCut(request, started)
+    if (request.op === 'cutHelp') return await runCutHelp(request, started)
     if (request.op === 'cells') return await runCells(request, started)
     if (request.op === 'blocks') return await runBlocks(request, started)
     if (request.op === 'fieldPlan') return await runFieldPlan(request, started)
