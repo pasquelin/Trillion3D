@@ -20,7 +20,7 @@ export interface ViewProbeStage {
   encode(pass: GPUComputePassEncoder): void
 }
 
-/** The kernel of `stage` for the probes of `shape`, compiled off the frame: its pipeline is read once `swapped`. Its group 0 is the scene stage's (`kernels.traceScene.layout`). */
+/** The kernel of `stage` for the probes of `shape`, compiled off the frame: its pipeline is read once `started`. Its group 0 is the scene stage's (`kernels.traceScene.layout`). */
 export function startedScreenStage(
   device: GPUDevice,
   shape: Pick<KernelShape, 'side' | 'samples' | 'light'>,
@@ -36,8 +36,9 @@ export function startedScreenStage(
     [stage.entry],
   )
   return {
-    /** Whether the kernel is compiled, swapped in while it is not (`ComputeStages.swapped`): its landing tells `gate`. */
-    swapped: (gate: LandingGate) => stages.swapped(gate),
+    /** Whether the kernel is compiled, started while it is not, no image held (`ComputeStages.started`, #1677): what the view
+     *  probes' frame reads. */
+    started: (gate: LandingGate) => stages.started(gate),
     pipeline: () => stages.pipelineOf(stage.entry),
   }
 }
