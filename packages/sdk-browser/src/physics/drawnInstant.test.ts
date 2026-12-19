@@ -12,6 +12,7 @@ import { box, cylinder, plane } from '../../../sdk-core/src/world/geometry/basic
 import { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { fakePhysicsWorld, idleTick, poseRecord } from './worker.fixture.ts'
+import { FEET_WORDS } from './recordTick.ts'
 
 const material = new Material('meshStandard')
 
@@ -58,10 +59,12 @@ test('wheels, soft bodies and the character are drawn at the bodies’ time, bet
       const soft = new Uint32Array(SOFT_STATE_WORDS + 4 * 3)
       soft.set([session.engineIdOf(cloth), 4])
       for (let v = 0; v < 4; v++) new Float32Array(soft.buffer).set([0, y, 0], 2 + v * 3)
-      // The feet a step before and now (`recordTick.ts`: id 0, one item of 3 words).
+      // The feet a step before and now (`recordTick.ts`: id 0, one item of `FEET_WORDS`), no
+      // kinematic body under them.
       const [now, before] = [y, y - 1].map((at) => {
-        const words = Uint32Array.of(0, 1, 0, 0, 0)
-        new Float32Array(words.buffer).set([0, at, 0], 2)
+        const words = new Uint32Array(2 + FEET_WORDS)
+        words[1] = 1
+        new Float32Array(words.buffer).set([0, at, 0, -1], 2)
         return words
       })
       const words = poseRecord(session.engineIdOf(body), [0, y, 0, 0, 0, 0, 1])
