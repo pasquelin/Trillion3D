@@ -44,3 +44,13 @@ test('a node turned a quarter at once then still is drawn at its turn, never as 
   const [, angle] = drawnAfter([0, 0, 0, 0, 0], [0, 0, 0, 0, Math.PI / 2])
   assert.ok(Math.abs(angle - Math.PI / 2) < 1e-6, `drawn turned ${angle} rad`)
 })
+
+test('a node set metres away twice running is drawn on it, never past it on the second leap', () => {
+  const [x] = drawnAfter([0, 0, 0, 0, 10, 20])
+  assert.ok(Math.abs(x - 20) < 1e-9, `drawn at ${x}, its node at 20`)
+})
+
+test('a node turned a quarter at once twice running is drawn at its turn, never past it', () => {
+  const [, angle] = drawnAfter([0, 0, 0, 0, 0, 0], [0, 0, 0, 0, Math.PI / 4, Math.PI / 2])
+  assert.ok(Math.abs(angle - Math.PI / 2) < 1e-6, `drawn turned ${angle} rad`)
+})
