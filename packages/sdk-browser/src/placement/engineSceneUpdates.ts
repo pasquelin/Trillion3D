@@ -2,6 +2,7 @@ import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { AlphaMode } from '../../../sdk-core/src/contracts/material.ts'
 import type { PlacementRows } from './rows/rows.ts'
 import type { PlacementLink } from './compose/gpuCompose.ts'
+import type { ParentsOnGpu } from './compose/gpuParents.ts'
 import type { DrawSource } from '../geometry/selection/drawSource.ts'
 import type { ClusterManifest, Primitive } from '../../../sdk-core/src/contracts/geometry.ts'
 import type { WorldCells } from '../geometry/dag/worlds/worldCells.ts'
@@ -165,6 +166,9 @@ export interface EngineSceneUpdates extends PlacementGrowth {
     links: readonly PlacementLink[],
     whole: boolean,
   ): boolean
+  /** The composition for parents whose world the GPU alone holds — the physics' debris
+   *  (`placement/compose/gpuParents.ts`) —; none while the engine draws on no device. */
+  parentsOnGpu?(): ParentsOnGpu | undefined
   /** The cut's world cells while it packs the world DAG of `roots` (`GpuSelection.world`), which a
    *  partition's plan tells what each HLOD 0 cell wants; `undefined` while none packs it, or it
    *  packs another's: the cut draws one. */
