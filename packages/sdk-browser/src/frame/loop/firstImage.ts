@@ -3,6 +3,10 @@ import { FALLBACK_REFRESH_MS } from '../scale/scaleTargets.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { viewLoading } from './unsettled.ts'
 import { noteFirstImage, programsAsked } from '../../lighting/deferred/compileLedger.ts'
+import { contextReader } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { LOADING_RULES } from '../../../../sdk-core/src/contracts/loadingOptions.ts'
+
+const readLoading = contextReader(LOADING_RULES)
 
 /**
  * THE SESSION'S FIRST IMAGE, SHOWN ONLY ONCE THE VIEW HAS LOADED: the initial load. A world is
@@ -27,6 +31,10 @@ import { noteFirstImage, programsAsked } from '../../lighting/deferred/compileLe
  * as the network and the device allow. The device stays bounded by the loop's own admission: no
  * image is drawn past the frames in flight (`skipsWebgpuFrame`).
  *
+ * With `loadingVeil` off (`world.loading`), no image is withheld: each is shown as it is drawn,
+ * the world filling in on screen, at the display's pace; the load keeps its other ways, and the
+ * opening is said once the view has loaded, as with the veil.
+ *
  * The first image is the first drawn once the view has loaded; from then on every image is
  * presented, but while a partition's load blocks on slow streaming (`Engine.streamingBlocks`,
  * `../../geometry/partition/slowStreaming.ts`): the gate closes again till the cells it waits for
@@ -40,8 +48,15 @@ import { noteFirstImage, programsAsked } from '../../lighting/deferred/compileLe
 export function followFirstImage(rt: WebgpuPagesRuntime) {
   const { run, views, capture, clock, diag } = rt
   if (views.active !== views.main || capture.capturing) return
-  if (!run.initialLoad) return followBlockingLoad(rt)
-  if (viewLoading(rt)) return void clock.widen(FALLBACK_REFRESH_MS)
+  const veiled = readLoading(rt, 'loadingVeil')
+  if (!run.initialLoad) return followBlockingLoad(rt, veiled)
+  if (viewLoading(rt)) {
+    // Unveiled (`loadingVeil` off), each image is shown as it is drawn, at the display's pace.
+    run.imageWithheld = veiled
+    if (veiled) clock.widen(FALLBACK_REFRESH_MS)
+    else clock.narrow()
+    return
+  }
   run.imageWithheld = run.initialLoad = false
   // A program asked from now on is late: a frame may be held on it after the first image. One a
   // caller swaps in is started from now on, never held (`askedWhileLoading`).
@@ -56,10 +71,12 @@ export function followFirstImage(rt: WebgpuPagesRuntime) {
 }
 
 /** Once the first image is shown: the images withheld while a partition's load blocks on slow
- *  streaming, the loop's frame wide meanwhile, and presented again once it blocks no more. */
-function followBlockingLoad({ run, clock }: WebgpuPagesRuntime) {
-  if (run.imageWithheld === run.streamingBlocks) return
-  run.imageWithheld = run.streamingBlocks
+ *  streaming, the loop's frame wide meanwhile, and presented again once it blocks no more; never
+ *  withheld while the world is `veiled` no more (`loadingVeil` off). */
+function followBlockingLoad({ run, clock }: WebgpuPagesRuntime, veiled: boolean) {
+  const withheld = veiled && run.streamingBlocks
+  if (run.imageWithheld === withheld) return
+  run.imageWithheld = withheld
   if (run.imageWithheld) clock.widen(FALLBACK_REFRESH_MS)
   else clock.narrow()
 }
