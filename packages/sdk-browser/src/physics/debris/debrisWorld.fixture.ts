@@ -35,10 +35,13 @@ export async function debrisWorld(options: WorldPhysicsOptions = { gpuDebris: tr
   // The worker answers each advance at once: its own bodies rest there.
   let stepped: number | undefined,
     heard = 0
+  /** The shapes whose triangles the page asked the worker for, in order. */
+  const read: number[] = []
   const { workers, ready, restore } = fakeWorkers((message) => {
-    const { type, to } = message as { type: string; to: number }
+    const { type, to, handle } = message as { type: string; to: number; handle: number }
     if (type === 'advance') stepped = to
     else if (type === 'commands') heard++
+    else if (type === 'triangles') read.push(handle)
   })
   const fake = fakeDevice(),
     device = withDestroy(fake.device)
@@ -92,8 +95,11 @@ export async function debrisWorld(options: WorldPhysicsOptions = { gpuDebris: tr
     for (let n = 0; n < 5; n++) await turn()
   }
   return {
-    ...{ scene, physics, fake, engine, drawn, log, workers, restore, rows },
+    ...{ scene, physics, fake, engine, drawn, log, workers, restore, rows, read },
     frame,
+    /** The worker answers the shape `handle` made of the triangles `corners`. */
+    tell: (handle: number, corners: Float32Array) =>
+      workers[0].onmessage({ data: { type: 'triangles', handle, corners } }),
     /** `count` frames, every read of the records landing between two. */
     async frames(count: number) {
       let moving = false
