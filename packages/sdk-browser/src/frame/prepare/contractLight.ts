@@ -22,6 +22,8 @@ import type { LitPrograms } from '../../lighting/deferred/contractVariants.ts'
 import {
   FULL_CONTRACT,
   cutsIn,
+  keyOf,
+  variantLabel,
   type ContractKey,
   type LitPass,
 } from '../../lighting/deferred/contractCuts.ts'
@@ -285,8 +287,40 @@ export function litProgramPending(rt: WebgpuPagesRuntime) {
   const asked = askedOf(key)
   if (deferred.litProgram?.toon === !!key.toonUnified && askedKeys.get(rt) === asked) return
   askedKeys.set(rt, asked)
-  return deferred.awaited(key)
+  const pending = deferred.awaited(key)
+  if (pending) awaitedWhy.set(rt, whyAwaited(rt, key))
+  return pending
 }
+
+/** What the frame last waited for on the lit program (`litProgramPending`), by runtime: written only as a frame is held on it. */
+const awaitedWhy = new WeakMap<WebgpuPagesRuntime, ReturnType<typeof whyAwaited>>()
+
+/** The lit program a frame waits for, said for a trace (`traceHeldOnAnswer`): its name as its table compiles it — the one
+ *  without the bounce where the frame asked the bounce (#1677: the resolver waits for that one) —, whether the toon decision held
+ *  the frame (a toon program wanted or bound), the bounce asked, the lists' width, the planned sky occlusion and body shadows,
+ *  the sampled cuts, and the program the frame was last lit with. */
+function whyAwaited(rt: WebgpuPagesRuntime, key: DirectLightResources) {
+  const bounce = !!key.bounceGrid,
+    toon = !!key.toonUnified,
+    sky = !!key.skyPlanned && !bounce,
+    capsule = !!key.capsulePlanned,
+    cuts = keyOf(!!key.narrow, cutsIn(key)),
+    bound = rt.gpu.deferred?.litProgram
+  return {
+    program: `DIRECT${variantLabel(toon ? { ...cuts, toonData: true } : cuts)}${sky ? '_SKY_SHADOWING' : ''}${capsule ? '_CAPSULE' : ''}`,
+    toonHold: toonDataOn(rt) || !!bound?.toon,
+    toon,
+    bounce,
+    narrow: !!key.narrow,
+    sampled: !!key.sampled,
+    sampledSun: !!key.sampledSun,
+    boundToon: bound ? !!bound.toon : null,
+    lit: !!rt.gpu.deferred?.usesContract,
+  }
+}
+
+/** What the frame last held on the lit program waited for (`whyAwaited`), none before one was. */
+export const litProgramAwaitedWhy = (rt: WebgpuPagesRuntime) => awaitedWhy.get(rt) ?? null
 
 /**
  * At prepare and a frame's entry, the lobe code its lit passes need — the opaque lit passes' where a row wears a
