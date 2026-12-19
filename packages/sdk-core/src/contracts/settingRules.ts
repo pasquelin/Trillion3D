@@ -1,6 +1,7 @@
 import { refusal } from './nameMatch.ts'
 import { isFiniteNumber } from '../../../math/src/scalar/reals.ts'
 import { sameValues } from '../../../math/src/matrix/matrixElements.ts'
+import { LOAD_PRIORITY, LOAD_PRIORITY_RANGE, LOAD_PRIORITY_TAKES } from './loadPriority.ts'
 
 /**
  * The one typing and the one reading of the engine's run-time settings a family declares by rule:
@@ -63,6 +64,9 @@ export type SettingRule =
       readonly excluding?: number
       readonly distance?: true
       readonly takes?: string
+      /** The words it takes too, each naming a number of its range (`prioritySetting`): a word
+       *  written is read as its number. */
+      readonly words?: Readonly<Record<string, number>>
     }
   | {
       readonly kind: 'choice'
@@ -187,6 +191,17 @@ export const numberSetting = <F extends string>(field: F, value: number, range: 
 /** A whole number of field `field`, default `value`, within `range`. */
 export const integerSetting = <F extends string>(field: F, value: number, range: SettingRange) =>
   heldAsGiven({ kind: 'int', field, default: value, range } as const)
+/** A load priority of field `field` (`loadPriority.ts`): a whole number from 0 (the highest) to
+ *  255 (the lowest), `normal` (128) by default, or a word of the scale, read as its mark. */
+export const prioritySetting = <F extends string>(field: F) =>
+  heldAsGiven({
+    kind: 'int',
+    field,
+    default: LOAD_PRIORITY.normal as number,
+    range: LOAD_PRIORITY_RANGE,
+    takes: LOAD_PRIORITY_TAKES,
+    words: LOAD_PRIORITY,
+  } as const)
 /** The range of a finite number of at least zero. */
 const FROM_ZERO = /* @__PURE__ */ atLeast(0)
 /** A number of field `field` and default `value`, whole when `kind` is `int`, within `range` —
@@ -349,6 +364,8 @@ export function resolveSetting<R extends SettingRule>(
     refusal(within ? `${within}.${rule.field}` : rule.field)(
       `must be ${settingTakes(rule)}, got ${String(option)}`,
     )
+  if (typeof option === 'string' && rule.kind === 'int' && rule.words)
+    return rule.words[option] as R['default']
   return Array.isArray(option) ? ([...option] as R['default']) : (option as R['default'])
 }
 
@@ -385,6 +402,8 @@ export function settingFits(rule: SettingRule, value: unknown) {
       value.every((n) => isFiniteNumber(n) && n >= low && n <= high)
     )
   }
+  if (typeof value === 'string')
+    return rule.kind === 'int' && !!rule.words && Object.hasOwn(rule.words, value)
   const low = rule.range[0],
     high = rule.range[1]
   return (
