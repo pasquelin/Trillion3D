@@ -19,12 +19,12 @@ test('the meshes’ stage kernel is ready when its compaction and its trace are 
     entries: traceSceneEntries(false, shape.light, false),
   })
   const kernel = meshStageKernel(device, shape, { traceScene: { layout } } as never)
-  assert.equal(kernel.swapped(NO_GATE), false, 'nothing is compiled at the call')
-  await stepUntil(() => kernel.swapped(NO_GATE), 20, turns, 1)
-  assert.equal(kernel.compact.swapped(NO_GATE), true)
-  assert.equal(kernel.trace.swapped(NO_GATE), true)
+  assert.equal(kernel.started(NO_GATE), false, 'nothing is compiled at the call')
+  await stepUntil(() => kernel.started(NO_GATE), 20, turns, 1)
+  assert.equal(kernel.compact.started(NO_GATE), true)
+  assert.equal(kernel.trace.started(NO_GATE), true)
   assert.equal(
-    kernel.swapped(NO_GATE),
+    kernel.started(NO_GATE),
     true,
     'the kernel follows the compile, it is not a value taken at the call',
   )
