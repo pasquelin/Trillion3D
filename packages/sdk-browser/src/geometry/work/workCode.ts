@@ -136,9 +136,10 @@ export const SHARE_TRIANGLES = 32_768
 export const cutHelpers = (triangles: number, workers: number) =>
   Math.max(0, Math.min(workers - 1, Math.floor(triangles / SHARE_TRIANGLES)))
 
-/** The helpers of the cut `packed` asks, each a `cutHelp` task on its own copy, queued after the
- *  cut in the same `lane` once it was (`start`) and joined to it by a port each, the ports the
- *  cut leads them on returned; none where no pool lives or the cut takes no help. */
+/** The helpers of the cut `packed` asks, each a `cutHelp` task queued after the cut in the same
+ *  `lane` once it was (`start`) and joined to it by a port each, on which the cut hands it the
+ *  source (`handSource`): the ports the cut leads them on, returned; none where no pool lives or
+ *  the cut takes no help. */
 async function sharedCut(
   packed: ArrayBuffer,
   asked: number | undefined,
@@ -154,7 +155,7 @@ async function sharedCut(
   })
   const start = () => {
     for (const { port2 } of channels)
-      void open?.submit('cutHelp', packed.slice(0), { share: [port2] }, lane).catch(() => undefined)
+      void open?.submit('cutHelp', new ArrayBuffer(0), { share: [port2] }, lane).catch(() => {})
   }
   return { ports: channels.map(({ port1 }) => port1), start }
 }

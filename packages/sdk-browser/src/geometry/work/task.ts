@@ -102,10 +102,10 @@ async function cutOf(source: ArrayBuffer, transient?: boolean, share: readonly M
   const { unpackDrawn } = await import('../runtime/runtimePack.ts')
   const { cutDrawnTriangles, cutShareOf, sharesLevels } = await cutting
   const { drawn, faces, blended, levels } = unpackDrawn(source)
-  const climb =
-    share.length && sharesLevels(drawn, faces, blended, levels)
-      ? await cutShareOf(drawn)
-      : undefined
+  const shared = share.length > 0 && sharesLevels(drawn, faces, blended, levels)
+  // The helpers begin their own climbs while this one begins.
+  if (shared) (await import('./sharedCut.ts')).handSource(share, source)
+  const climb = shared ? await cutShareOf(drawn) : undefined
   const cut = climb
     ? await (await import('./sharedCut.ts')).leadSharedCut(climb, share)
     : await cutDrawnTriangles(drawn, faces, blended, levels)
@@ -194,9 +194,8 @@ async function runCutHelp(request: PageTaskRequest, started: number) {
     const { unpackDrawn } = await import('../runtime/runtimePack.ts')
     const { cutShareOf } = await import('../runtime/runtimeCut.ts')
     const { helpSharedCut } = await import('./sharedCut.ts')
-    const { drawn } = unpackDrawn(request.source)
-    await helpSharedCut(async () => {
-      const climb = await cutShareOf(drawn)
+    await helpSharedCut(async (source) => {
+      const climb = await cutShareOf(unpackDrawn(source).drawn)
       if (!climb) throw new Error('SDK_WASM_UNAVAILABLE')
       return climb
     }, port)

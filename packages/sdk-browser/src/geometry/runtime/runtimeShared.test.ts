@@ -4,7 +4,8 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 import { cutDrawnTriangles, cutShareOf, sharesLevels } from './runtimeCut.ts'
-import { helpSharedCut, leadSharedCut } from '../work/sharedCut.ts'
+import { packDrawn, unpackDrawn } from './runtimePack.ts'
+import { handSource, helpSharedCut, leadSharedCut } from '../work/sharedCut.ts'
 import type { PageCutPayload } from '../../../../sdk-core/src/page/taskContracts.ts'
 
 // A static surface's cut shared by the page workers (`cut_share_*`, `geometry-rust/src/wasm/shared.rs`)
@@ -38,7 +39,11 @@ test('a cut shared by a leader and its helpers is the cut of one worker, to the 
   assert.ok(leader, 'the module has the shared cut entries: build it again (pnpm run build:wasm)')
   const channels = [new MessageChannel(), new MessageChannel()]
   const helping = channels.map(async ({ port2 }) =>
-    helpSharedCut(async () => (await cutShareOf(drawn))!, port2),
+    helpSharedCut(async (source) => (await cutShareOf(unpackDrawn(source).drawn))!, port2),
+  )
+  handSource(
+    channels.map(({ port1 }) => port1),
+    packDrawn(drawn, false, true),
   )
   const shared = await leadSharedCut(
     leader,
