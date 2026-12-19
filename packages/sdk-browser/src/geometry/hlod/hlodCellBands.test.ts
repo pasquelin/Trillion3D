@@ -2,6 +2,7 @@
 // within the veil's reach — half its grid's reach (`veilReach`) —, ahead past it (`CELL_TOLD.far`),
 // or beside or behind (`CELL_TOLD.aside`); told again once the view turns. What the session's first
 // image waits for of a cell not shown (`holdsVeil`, `../dag/worlds/worldFollowState.ts`).
+// A cell its sources rank critical holds the image wherever it stands, deferred never.
 // Mutant: `bandOf` returning 0, red: every wished cell held the first image, wherever it stood.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -14,6 +15,7 @@ import { looseGrid } from '../partition/sourceSet.fixture.ts'
 import type { LeafWish } from '../partition/plan.ts'
 import type { WorldCells } from '../dag/worlds/worldCells.ts'
 import { CELL_TOLD } from '../dag/worlds/worldFollow.ts'
+import { LOAD_PRIORITY } from '../streaming/viewBand.ts'
 
 /** The main grid and HLOD 0, reaching 400 m: the veil's reach 200 m. */
 const GRIDS = [looseGrid(64, 400, -1), looseGrid(64, 400, 0)]
@@ -38,12 +40,25 @@ function chain() {
   }
 }
 
-test('a wished cell is told ahead, far ahead or aside, and told again as the view turns', () => {
+/** The bands each cell is told from the eye along `axis`, the sources that wish every cell
+ *  ranking it `priority` (`LoadingCell.source`), none: the camera alone. */
+function banded(priority?: number) {
   const table = { table: { chain: chain() } as never, hold: async () => {}, release() {} }
-  const source = createStreamingSource(resolveWorldStreaming({}), {
+  const camera = createStreamingSource(resolveWorldStreaming({}), {
     scheme: 'hashSet',
     hlod: { grids: GRIDS },
   })
+  const source = {
+    ...camera,
+    get revision() {
+      return camera.revision
+    },
+    ranked: (...args: Parameters<typeof camera.ranked>) => {
+      const out = camera.ranked(...args)
+      if (priority !== undefined) out.source = priority
+      return out
+    },
+  }
   const slots = { loads: () => true, priorityOf: () => 0 }
   const cells = createHlodCells(table, createCellHolds(table), GRIDS, source, slots)
   const words = new Map<number, number>()
@@ -62,6 +77,21 @@ test('a wished cell is told ahead, far ahead or aside, and told again as the vie
     cells.lend(undefined)
     return BOXES.map((_, cell) => (words.get(cell) ?? 0) & (CELL_TOLD.aside | CELL_TOLD.far))
   }
+  return frame
+}
+
+test('a wished cell is told ahead, far ahead or aside, and told again as the view turns', () => {
+  const frame = banded()
   assert.deepEqual(frame([0, 0, -1]), [0, CELL_TOLD.far, CELL_TOLD.aside], 'looking along -z')
   assert.deepEqual(frame([0, 0, 1]), [CELL_TOLD.aside, CELL_TOLD.aside, 0], 'turned round')
+})
+
+test('a cell its sources rank critical is ahead wherever it stands; deferred, aside', () => {
+  assert.deepEqual(banded(LOAD_PRIORITY.critical)([0, 0, -1]), [0, 0, 0], 'critical')
+  assert.deepEqual(
+    banded(LOAD_PRIORITY.deferred)([0, 0, -1]),
+    [CELL_TOLD.aside, CELL_TOLD.aside, CELL_TOLD.aside],
+    'deferred',
+  )
+  assert.deepEqual(banded(LOAD_PRIORITY.high)([0, 0, -1]), [0, CELL_TOLD.far, CELL_TOLD.aside])
 })
