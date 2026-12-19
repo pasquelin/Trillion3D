@@ -215,6 +215,9 @@ function linkPhysics(s: PhysicsState) {
   })
 }
 
+/** What the physics asks of the engine that draws. */
+type PhysicsEngine = Pick<Engine, 'cpuStep' | 'setViewOriginCast' | 'drawnCamera' | 'parentsOnGpu'>
+
 /** Runs the frame's physics, timed into the `physics` CPU stage of `engine`, then clocks the water's
  *  surface and finds the meshes that hold it (`water/waterCarry.ts`); returns whether a body is
  *  still on its way, or waves still move a mesh that holds the surface. An orthographic camera's view
@@ -224,7 +227,7 @@ function linkPhysics(s: PhysicsState) {
 function physicsFrame(
   s: PhysicsState,
   camera: Camera,
-  engine: Pick<Engine, 'cpuStep' | 'setViewOriginCast' | 'drawnCamera'> | undefined,
+  engine: PhysicsEngine | undefined,
   viewOriginCast: ViewOriginCast,
   eyes?: ViewTargetEyes,
 ) {
@@ -233,7 +236,8 @@ function physicsFrame(
   engine?.setViewOriginCast(session ? viewOriginCast : null)
   if (session) {
     const start = cpuNow()
-    moving = session.frame(camera, s.range, engine?.drawnCamera(), eyes)
+    const parents = s.gpuDebris ? engine?.parentsOnGpu?.() : undefined
+    moving = session.frame(camera, s.range, engine?.drawnCamera(), eyes, parents)
     // The frame's own work, plus the ticks received since the last one (`session.frame`).
     session.stats.mainMs += msSince(start)
     engine?.cpuStep('physicsMs', session.stats.mainMs)
@@ -256,9 +260,7 @@ const queriedOf = (s: PhysicsState, headless?: { refusal: () => Error }) =>
  *  whose engine takes the physics step's CPU bound. */
 type PhysicsRuntime = {
   invalidate(): void
-  readonly explorer: {
-    readonly engine: Pick<Engine, 'cpuStep' | 'setViewOriginCast' | 'drawnCamera'>
-  } | null
+  readonly explorer: { readonly engine: PhysicsEngine } | null
 }
 
 /** The handle of `world.physics` on the state `s`: its switch (`switchTo`), clock, options, world,

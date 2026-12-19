@@ -1,10 +1,11 @@
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
-import type { PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics.ts'
+import type { ObjectPhysics, PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { physicsMatterOf } from '../../../../sdk-core/src/physics/matter.ts'
 import { physicsFlags } from '../bodies/bodies.ts'
 import type { Bodied } from '../bodies/bodied.ts'
 import type { createPendingPushes } from './sessionPushes.ts'
 import type { createPendingFields } from './sessionFields.ts'
+import type { SessionDebris } from '../debris/sessionDebris.ts'
 
 /**
  * What a session's bodies call when the page changes one (`mesh.physics`): each change becomes a
@@ -12,7 +13,7 @@ import type { createPendingFields } from './sessionFields.ts'
  * for the frame that sends it, which knows the time it acts over, and a region of a height field in
  * `fields`, sent once a frame whatever the writes over it. `meshes` are the session's
  * bodies; `rebuild` marks one to be rebuilt (`null`: the body is gone, the scene is reconciled all
- * the same).
+ * the same). `debris` are the session's GPU debris, if any.
  */
 export function createSessionHost(
   writer: CommandWriter,
@@ -21,43 +22,59 @@ export function createSessionHost(
   invalidate: () => void,
   pushes: ReturnType<typeof createPendingPushes>,
   fields: ReturnType<typeof createPendingFields>,
+  debris: () => SessionDebris | null = () => null,
 ): PhysicsHost {
+  // What the page writes to a body reaches the module: one the GPU debris hold is handed to it first.
+  const mine = (body: ObjectPhysics) => debris()?.touched(body._index)
+  /** The velocity the page wrote, kept as the GPU debris tell `body` the ones it flew at. */
+  const asked = (body: ObjectPhysics, which: 'velocity' | 'angularVelocity') => {
+    if (!debris()?.holds(body._index)) return body[which].elements
+    const written = [...body[which].elements]
+    mine(body)
+    body[which].elements.set(written)
+    return body[which].elements
+  }
   return {
     rebuild(body) {
       rebuild(meshes()[body._index] ?? null)
       invalidate()
     },
     velocity(body) {
-      writer.velocity(body._index, body.velocity.elements)
+      writer.velocity(body._index, asked(body, 'velocity'))
       invalidate()
     },
     impulse(body, x, y, z) {
+      mine(body)
       writer.impulse(body._index, [x, y, z])
       invalidate()
     },
     angularVelocity(body) {
-      writer.angularVelocity(body._index, body.angularVelocity.elements)
+      writer.angularVelocity(body._index, asked(body, 'angularVelocity'))
       invalidate()
     },
     force(body, force, point) {
       // A zero force through the centre of mass is no push and wakes nothing; through a point, as a torque, it wakes the body as there.
       if (!point && force.x === 0 && force.y === 0 && force.z === 0) return
+      mine(body)
       pushes.force(body, force, point)
       invalidate()
     },
     torque(body, torque) {
+      mine(body)
       pushes.torque(body, torque)
       invalidate()
     },
     wake(body) {
+      mine(body)
       writer.wake(body._index)
       invalidate()
     },
     heightField(body, what, region) {
       fields.keep(body, what, region)
+      mine(body)
       invalidate()
     },
-    ...settingsSent(writer, meshes, invalidate),
+    ...settingsSent(writer, meshes, invalidate, mine),
   }
 }
 
@@ -68,11 +85,13 @@ function settingsSent(
   writer: CommandWriter,
   meshes: () => readonly (Bodied | null)[],
   invalidate: () => void,
+  mine: (body: ObjectPhysics) => void,
 ): Pick<PhysicsHost, 'tune' | 'flagged'> {
   return {
     tune(body) {
       const mesh = meshes()[body._index]
       if (!mesh) return
+      mine(body)
       const matter = physicsMatterOf(mesh.material)
       writer.gravityScale(body._index, body.gravityScale)
       writer.material(
@@ -85,6 +104,7 @@ function settingsSent(
     flagged(body) {
       // The body's own flags: its mesh may hold no physics since, or another not made yet.
       const mesh = meshes()[body._index]
+      if (mesh) mine(body)
       if (mesh) writer.flags(body._index, physicsFlags(body, mesh.visible))
       invalidate()
     },

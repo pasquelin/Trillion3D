@@ -174,6 +174,7 @@ const WORLD_READS: Readonly<Record<string, (s: ReturnType<typeof physicsState>) 
   step: (s) => s.timing.step,
   restitutionThreshold: (s) => s.timing.restitutionThreshold,
   penetrationSlop: (s) => s.timing.penetrationSlop,
+  gpuDebris: (s) => s.gpuDebris,
   budget: (s) => s.budget,
 }
 

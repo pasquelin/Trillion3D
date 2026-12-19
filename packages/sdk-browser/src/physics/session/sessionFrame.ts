@@ -9,6 +9,7 @@ import { viewWorld } from '../view.ts'
 import type { SessionParts } from './sessionParts.ts'
 import { ragdollSessions } from './ragdollHook.ts'
 import { carryIn } from './sessionCarry.ts'
+import type { ParentsOnGpu } from '../../placement/compose/gpuParents.ts'
 
 /** The scene's tree or its bodies changed: they are reconciled, with the ragdolls, then the joints
  *  — one on a ragdoll's part made with it — and vehicles; the whole scene read at the session's
@@ -135,12 +136,14 @@ export function createSessionFrame(c: SessionParts) {
      *  stream around the view target's `eyes` where the controls give them — the avatar in hand,
      *  drawn at this frame's time —, else around the camera. Whether a body is still on its way,
      *  the worker steps on or a hook waits for the steps to come (and asks for the next frame).
+     *  The GPU debris, where the session has some, take the same steps, drawn through `parents`.
      *  The leaves of the bodies let go of are told last (`tellLeft`). */
     frame(
       camera: Camera,
       range: number | null,
       drawn?: EngineCamera | null,
       eyes?: ViewTargetEyes,
+      parents?: ParentsOnGpu,
     ) {
       c.touched.eye = camera
       const hooked = c.hooks.size > 0
@@ -159,13 +162,17 @@ export function createSessionFrame(c: SessionParts) {
       const posing =
         c.ragdolls?.frame(link.at(), s.live, Math.max(1, s.owed), pushed, eye, reach) ?? false
       c.bodies.kinematic.settle()
+      // The GPU debris first: those they let go of are in the commands this frame sends.
+      const flying = c.bodies.gpu.debris?.frame(parents, s.ready ? s.owed : 0) ?? false
       sendFrame(c, hooked, pushed)
       pushed = s.owed = 0
       // The leaves of the bodies let go of — by its reconcile, a rescale, a tick — told once its
       // work is done: a handler may change the scene, read at the next frame, or end the session.
       tellLeft(c.bodies.left, clock.steps)
       // Paused, the time drawn stands still: no frame draws anything new but for steps asked.
-      return (!clock.paused && (s.moving || s.live || posing || hooked)) || clock.asked > 0
+      return (
+        (!clock.paused && (s.moving || s.live || posing || hooked || flying)) || clock.asked > 0
+      )
     },
   }
 }

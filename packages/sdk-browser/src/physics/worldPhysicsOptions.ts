@@ -46,6 +46,10 @@ export interface WorldPhysicsOptions {
    *  read by the next step. 0.005 by default, the module's own (`DEFAULT_PENETRATION_SLOP`).
    *  @defaultValue 0.005 @unit metres */
   penetrationSlop?: number
+  /** Whether decorative bodies (`PhysicsBodyOptions.decorative`) are simulated and drawn on the GPU
+   *  where they can behave the same: a box, a sphere or a capsule that the page leaves alone. The others
+   *  stay in the worker. Read once, as the world is made. @defaultValue false */
+  gpuDebris?: boolean
 }
 
 /** The rules of the physics world's numbers whose bounds are fixed: a step above 0 seconds, a restitution threshold of at least 0
@@ -102,6 +106,13 @@ export const timeScaleOf = (scale: number) => ruled('timeScale', scale)
 /** `metres` as a simulation range: a finite distance above 0, or `null` for the camera's. */
 export const simulationRangeOf = (metres: number | null) =>
   metres === null ? null : ruled('simulationRange', metres)
+
+/** `on` as the word on GPU debris: a boolean, false where left out. */
+export function gpuDebrisOf(on: unknown = false) {
+  if (typeof on !== 'boolean')
+    throw new TypeError(`physics.gpuDebris must be true or false, not ${String(on)}.`)
+  return on
+}
 
 /** The fixed step, the restitution threshold and the penetration slop a world's `settings` start
  *  its physics with, each its default where left out, each checked by its rule: what a session is
