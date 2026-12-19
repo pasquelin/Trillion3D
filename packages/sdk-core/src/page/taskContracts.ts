@@ -37,8 +37,8 @@ export const PAGE_TASK_PROTOCOL = 22
 /** `assemble`: the roots of parts and the placements of them (`packAssembly`), merged into the
  *  levels above them. `cut`: drawn triangles, packed as five lengths, whether they are faces, whether a blended
  *  material wears them, then five four-byte arrays (`packDrawn`), cut into pages.
- *  `cutHelp`: the same packed triangles, whose cut another worker leads on `share`'s port: this
- *  worker reduces the groups it is dealt (`geometry/work/sharedCut.ts`). `cells`:
+ *  `cutHelp`: no source of its own — the worker that leads the cut on `share`'s port hands it the
+ *  packed triangles —; this worker reduces the groups it is dealt (`geometry/work/sharedCut.ts`). `cells`:
  *  a partition's cell file, read into each node's parent, mesh, local matrix, track and whether it
  *  is drawn from its parent's own mesh. `cellPage`: a page
  *  of its cell index, read into the pages it lists or its cells. `blocks`: a tile record's BC7

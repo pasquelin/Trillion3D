@@ -3,7 +3,7 @@
 // groups' order — with no helper, helpers that join late, one that fails, one dismissed unbegun.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { helpSharedCut, leadSharedCut, type ShareClimb } from './sharedCut.ts'
+import { handSource, helpSharedCut, leadSharedCut, type ShareClimb } from './sharedCut.ts'
 
 /** Groups per level of the fake source. */
 const LEVELS = [7, 4, 2, 1]
@@ -59,6 +59,10 @@ test('helpers reduce some groups and the leader finishes the same cut', async ()
   const channels = [new MessageChannel(), new MessageChannel(), new MessageChannel()]
   const helpers = channels.map(() => fakeClimb())
   const helping = channels.map(({ port2 }, h) => helpSharedCut(() => helpers[h], port2))
+  handSource(
+    channels.map(({ port1 }) => port1),
+    new ArrayBuffer(8),
+  )
   const state = await leadSharedCut(
     leader,
     channels.map(({ port1 }) => port1),
@@ -91,6 +95,7 @@ test('a helper that joins late takes the levels already taken, one that fails ha
     if (leader.reduced === LEVELS[0]) helping.push(helpSharedCut(() => lateClimb, late.port2))
     return reduce(group)
   }
+  handSource([late.port1, failing.port1], new ArrayBuffer(8))
   assert.equal(await leadSharedCut(leader, [late.port1, failing.port1]), await alone())
   await Promise.all(helping)
   assert.equal(helping.length, 2)
@@ -98,7 +103,14 @@ test('a helper that joins late takes the levels already taken, one that fails ha
   assert.ok(failingClimb.dropped())
 })
 
-test('a helper dismissed before it began never begins', async () => {
+test('a helper begins over the source it is handed, and one dismissed first never begins', async () => {
+  const handed = new MessageChannel()
+  let got: ArrayBuffer | undefined
+  const helping = helpSharedCut((source) => ((got = source), fakeClimb()), handed.port2)
+  handSource([handed.port1], new Uint8Array([1, 2, 3]).buffer)
+  assert.equal(await leadSharedCut(fakeClimb(), [handed.port1]), await alone())
+  await helping
+  assert.deepEqual([...new Uint8Array(got!)], [1, 2, 3])
   const { port1, port2 } = new MessageChannel()
   let begun = false
   const leading = leadSharedCut(fakeClimb(), [port1])

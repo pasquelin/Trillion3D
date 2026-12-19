@@ -27,6 +27,7 @@ export interface ShareClimb<T> {
 /** What the leader tells a helper: the levels already taken, a group to reduce, the level just
  *  taken, or that the cut is made. */
 type ToHelper =
+  | { readonly kind: 'source'; readonly source: ArrayBuffer }
   | { readonly kind: 'levels'; readonly written: readonly Uint8Array[] }
   | { readonly kind: 'reduce'; readonly group: number }
   | { readonly kind: 'take'; readonly written: Uint8Array }
@@ -49,6 +50,15 @@ function nextTurn() {
     }
     channel.port2.postMessage(null)
   })
+}
+
+/** Hands every helper on `ports` its own copy of the packed `source` the cut is made of: copied
+ *  here, on the leader's worker, never on the main thread, which hands the leader alone its copy. */
+export function handSource(ports: readonly MessagePort[], source: ArrayBuffer) {
+  for (const port of ports) {
+    const copy = source.slice(0)
+    port.postMessage({ kind: 'source', source: copy } satisfies ToHelper, [copy])
+  }
 }
 
 /** Tells every helper on `ports` that the cut is made, and lets the ports go. */
@@ -152,12 +162,14 @@ export async function leadSharedCut<T>(
 }
 
 /**
- * Helps the shared cut led on `port`: once no dismissal waits on it, its own climb begun
- * (`begin`), the levels the leader already took taken again, then each group dealt reduced and
- * each level taken, until dismissed. A failure tells the leader, which reduces the group itself.
+ * Helps the shared cut led on `port`: once the leader handed it the source (`handSource`), its own
+ * climb begun over it (`begin`), the levels the leader already took taken again, then each group
+ * dealt reduced and each level taken, until dismissed. Dismissed first — a cut the store kept, or
+ * led to its end while this waited for a worker —, it begins nothing. A failure tells the leader,
+ * which reduces the group itself.
  */
 export async function helpSharedCut(
-  begin: () => ShareClimb<unknown> | Promise<ShareClimb<unknown>>,
+  begin: (source: ArrayBuffer) => ShareClimb<unknown> | Promise<ShareClimb<unknown>>,
   port: MessagePort,
 ): Promise<void> {
   const inbox: ToHelper[] = []
@@ -172,15 +184,14 @@ export async function helpSharedCut(
   }
   const tell = (message: ToLeader, transfer: Transferable[] = []) =>
     port.postMessage(message, transfer)
-  // A cut already made — kept by the store, or led to its end while this waited for a worker —
-  // dismissed it before it began.
-  await nextTurn()
-  if (inbox.some((message) => message.kind === 'done')) return port.close()
   let climb: ShareClimb<unknown> | undefined
   try {
-    climb = await begin()
+    const first = await next()
+    if (first.kind !== 'source') return
+    climb = await begin(first.source)
     tell({ kind: 'join' })
     for (let message = await next(); message.kind !== 'done'; message = await next()) {
+      if (message.kind === 'source') continue
       if (message.kind === 'reduce') {
         const written = climb.reduce(message.group)
         tell({ kind: 'reduced', group: message.group, written }, [written.buffer])
