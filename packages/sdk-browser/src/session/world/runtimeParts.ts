@@ -14,7 +14,7 @@ import type { followPageCamera } from './camera.ts'
 import type { namedMove } from './sceneMethods.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
-import { readingHolds, type BoxHolds } from './readingHolds.ts'
+import { NO_STAND_IN, readingHolds, type BoxHolds, type MeshStandIn } from './readingHolds.ts'
 import { DYNAMIC_UPLOAD_BUDGET_BYTES } from './dynamic/dynamic.ts'
 import { vertexUploads } from './dynamic/dynamicRanges.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
@@ -88,12 +88,13 @@ export type WorldRuntimeParts = {
 /** The loop of openings a world runs (`requestLoop.ts`). */
 export type WorldReopens = ReturnType<typeof createRequestLoop>
 
-/** The models a world not yet drawing asked for are in its scene, and resolved, before the plan
- *  is taken (`loader.ts`); a refused grant of the device is said below. */
-async function awaitResolved(parts: WorldRuntimeParts) {
-  const { inputs, state } = parts
+/** The device asked before the plan is taken; a refused grant is said below. The scene's
+ *  resolution is not waited for (#1677): the session opens on what landed, its preparation
+ *  choosing its programs by the meshes still on their way too (`contents.declared`), and each
+ *  joins it as its cut lands — the first image waiting for those its view's band 1 holds
+ *  (`contentsArriving`). */
+async function awaitDevice({ inputs }: WorldRuntimeParts) {
   await inputs.ready().catch(() => {})
-  while (parts.resolves.running && !state.disposed) await parts.resolves.running
 }
 
 /** The session in place closed, and the plan the next one opens on taken from what the scene holds. */
@@ -147,10 +148,14 @@ function declareLights({ inputs, lights }: WorldRuntimeParts, store: SceneLightS
  * model still loading over the network: the indicator says that one, and the image the scene holds
  * is shown meanwhile. Given the view's test `holds` (`BoxHolds`), the round waits only for the
  * meshes it still reads in the view's band 1, or whose box is not known: those beside, behind or
- * out of the view land after the first image, which never held them. One answer per session:
- * each opening asks its own.
+ * out of the view land after the first image, which never held them. `standIn` tells the error,
+ * in metres, of the coarse version a mesh still cut is drawn by meanwhile, none by default
+ * (`NO_STAND_IN`): `readingHolds` weighs it. One answer per session: each opening asks its own.
  *  @internal */
-export function contentsArriving({ state, resolves, contents }: WorldRuntimeParts) {
+export function contentsArriving(
+  { state, resolves, contents }: WorldRuntimeParts,
+  standIn: MeshStandIn = NO_STAND_IN,
+) {
   let round = -1,
     seat = -1,
     joined: boolean | undefined
@@ -158,7 +163,7 @@ export function contentsArriving({ state, resolves, contents }: WorldRuntimePart
     if (round < 0) round = state.rounds + (resolves.running ? 1 : 0)
     // The round under way ended, or its pass did, by a throw too; till then, only the meshes it
     // still reads that the view's band 1 holds, or whose box is not known (`readingHolds`).
-    if (state.rounds < round && resolves.running && readingHolds(contents.reading, holds))
+    if (state.rounds < round && resolves.running && readingHolds(contents.reading, holds, standIn))
       return true
     if (seat < 0) seat = state.seats + (state.seatWanted ? 1 : 0)
     if (state.seats < seat) return true
@@ -198,6 +203,7 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
       onContentRefused: (what, reason) => noticeRefused(inputs.diagnostic.notices, what, reason),
       placedTargets: parts.contents.placed,
       arriving: contentsArriving(parts),
+      declared: parts.contents.declared,
       onPartitionOutgrown: () =>
         noticeRefused(
           inputs.diagnostic.notices,
@@ -269,7 +275,7 @@ export function worldOpening(parts: WorldRuntimeParts) {
     // Awaited only without a session: one in place closes in this very call, before any frame.
     if (!state.explorer) {
       warmOpening()
-      await awaitResolved(parts)
+      await awaitDevice(parts)
       if (state.disposed) return
     }
     const opened = await openSession(parts, closeForPlan(parts))

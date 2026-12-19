@@ -5,6 +5,7 @@ import { createWorldCuts, type Cut } from './cuts.ts'
 import { firstMaterial } from '../../../../sdk-core/src/contracts/material.ts'
 import { createWorldMaterials, type MaterialEntry } from './materials/materials.ts'
 import { claimGraph } from '../../materials/graph/graphSaid.ts'
+import { createDeclared } from './declared.ts'
 import { createWorldBatches, type Seat } from './batches.ts'
 import { createWorldRanks } from './ranks.ts'
 import { createWorldModels } from './models/models.ts'
@@ -98,6 +99,9 @@ export function createWorldContents(
       return joining(state)
     },
     plan: () => plan(state),
+    /** The surfaces of the meshes the last opening found on their way, read live by its session
+     *  (`MeasuredWorldOptions.declared`), until they joined. */
+    declared: state.declared.surfaces,
     /** The revision of the scene's shape: it moves whenever a node, a loaded model among them,
      *  entered or left (`members.ts`, `shape`). */
     get shape() {
@@ -186,6 +190,9 @@ type ContentsState = {
   dressing: ReturnType<typeof createPlacedMaterials>
   assemblies: ReturnType<typeof worldAssemblies>
   resolved: Map<Mesh, Resolved>
+  /** The surfaces of the meshes the last opening found on their way, until they joined
+   *  (`declared.ts`): what its session's preparation chooses its programs by, beside its pages. */
+  declared: ReturnType<typeof createDeclared>
   stale: Set<Mesh>
   unseated: Set<Mesh>
   /** The meshes the pass of the resolution under way reads and has not landed yet (`resolve`):
@@ -344,6 +351,7 @@ function newContentsState(
     joins,
     dressing,
     resolved: new Map(),
+    declared: createDeclared(materials),
     stale: new Set(),
     unseated: new Set(),
     reading: undefined,
@@ -529,6 +537,12 @@ function seat(state: ContentsState, session?: ModelSession) {
   state.joins.reconcile(state.members.models, session, (model) => stays(state, model))
   // After the joins: a variant joins once its record's own join settled.
   state.dressing.seat(state.members.models, session)
+  // The meshes the opening declared that landed or left no longer wait; once none does, the list
+  // empties as their joins settle.
+  state.declared.settle(
+    (mesh) => !state.members.meshes.has(mesh) || state.resolved.has(mesh),
+    () => joining(state),
+  )
 }
 
 /** The batches the session was not opened with join it, their rows written first. */
@@ -740,6 +754,8 @@ function keepWornEntries(state: ContentsState) {
   const used = state.batches.entries()
   for (const resolved of state.resolved.values()) if (resolved) used.add(resolved.entry)
   for (const entry of state.dressing.entries()) used.add(entry)
+  // Those of the surfaces the opening declares: the meshes on their way land on them (#1677).
+  for (const entry of state.declared.entries) used.add(entry)
   state.materials.keep(used)
 }
 
@@ -814,6 +830,9 @@ function plan(state: ContentsState) {
     poses.writeModel(state.models, model, rootedUnder(model, scene, true))
   }
   poses.settle()
+  // The meshes on their way — in the scene, their cut not landed — are declared to the session it
+  // opens: it chooses its programs by them too, and each joins it as its cut lands (#1677).
+  state.declared.declare([...members.meshes].filter((mesh) => !state.resolved.has(mesh)))
   state.joins.opened(members.models)
   keepWornEntries(state)
   const next = new Set(kept.map((batch) => batch.cut))
