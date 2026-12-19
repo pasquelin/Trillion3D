@@ -58,8 +58,22 @@ const made = { opaque: 0, cutout: 0 }
 const textures = new Map<string, GPUTexture>()
 export const raised: string[] = []
 let keeping = false
+/** The world opening now, counted from 1; 0 between two worlds. */
+let opening = 0,
+  worlds = 0
 {
   const device = GPUDevice.prototype as unknown as Proto
+  // The device keeps its pipelines across the worlds it serves, keyed by their modules' text (`pipelineCache.ts`): a kept world's
+  // own-depth pipelines, made with the other stage, would be served to the next world, and one world's to the next counted none.
+  // Each world's visibility module is its own text — a comment naming it, written into the descriptor the engine notes —, so no
+  // world binds another's pipelines.
+  const createModule = device.createShaderModule!
+  device.createShaderModule = function (this: object, ...args: never[]) {
+    const descriptor = args[0] as GPUShaderModuleDescriptor
+    if (opening && descriptor.code.includes(VIS_OWN_DEPTH_FRAGMENT))
+      descriptor.code += `\n// own-depth proof world ${opening}`
+    return createModule.apply(this, args)
+  }
   for (const name of ['createRenderPipeline', 'createRenderPipelineAsync']) {
     const original = device[name]
     device[name] = function (this: object, ...args: never[]) {
@@ -138,6 +152,7 @@ export async function inWorld<T>(
 ) {
   const address = location.search
   keeping = kept
+  opening = ++worlds
   location.search = WITHOUT_WIDE_ATOMICS
   // The bench's display size.
   const canvas = document.createElement('canvas')
@@ -154,6 +169,7 @@ export async function inWorld<T>(
     return await body(world)
   } finally {
     keeping = false
+    opening = 0
     location.search = address
     world.dispose()
     canvas.remove()
@@ -198,7 +214,9 @@ async function cutAtRest(world: ReturnType<typeof createWorld>, device: GPUDevic
   while (performance.now() - start < REST_MS) {
     await world.awaitPages()
     const held = await settleBy(device, () => decided(world), 3)
-    if (!held) break
+    // Held by no frame of the settle's: the auto exposure adapts by the clock, which a quick device's frames outrun; the world
+    // is drawn on till it rests, within the rest's time.
+    if (!held) continue
     if (held.coverageBudgetLimited) throw new Error('the page budget holds the cut coarser')
     if (held.pagesLoading || held.residencyRequestsWalked) continue
     await world.awaitPages()
