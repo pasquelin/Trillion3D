@@ -37,8 +37,11 @@ bool due = false, grounded = false;
 bool moved = false;
 /** How much farther than its floor stepped away the character on its feet looks for it, m. */
 constexpr float FLOOR_REACH = 0.01f;
+/** The floor's velocity the last step moved the character on its feet with, read before the
+ *  bodies moved; zero when it was not moved on its feet. */
+Vec3 carried = Vec3::sZero();
 /** `present, feet x y z, ground state, ground velocity x y z, crouched, carrier, feet x y z on
- *  it` (layout.ts `CHARACTER_STATE_AT`). */
+ *  it, carried x y z` (layout.ts `CHARACTER_STATE_AT`). */
 float state[CHARACTER_STATE_WORDS] = {};
 
 /// The floor's velocity of the last step, as the state wrote it for the driver.
@@ -166,6 +169,7 @@ uint32_t characterCommand(const uint32_t *w) {
 }
 
 void moveCharacter(float dt) {
+  carried = Vec3::sZero();
   if (!character || dt <= 0) return;
   // A body still on a still floor is sent no move (`characterDriver.ts`): the floor setting off
   // under it moves it all the same, at the floor's velocity alone (below), where it would else be
@@ -193,9 +197,13 @@ void moveCharacter(float dt) {
   // it): the floor's of this one replaces it, its kinematic moves just sent. Else a floor whose
   // pace changed between two frames leaves the body behind by that change over a step, at every
   // change: a body on a lift that slows its rise or quickens its fall floats over it.
+  // The floor's velocity of this step is kept apart: the floor under the feet once the bodies
+  // moved may be another, a carrier walked onto or off, and the driver takes from what the body
+  // moved the one it moved with.
   if (grounded) {
     if (!groundRead) character->UpdateGroundVelocity();
-    velocity += character->GetGroundVelocity() - groundOfState();
+    carried = character->GetGroundVelocity();
+    velocity += carried - groundOfState();
   }
   if (grounded && character->GetGroundState() == CharacterBase::EGroundState::OnGround) {
     Vec3 n = character->GetGroundNormal();
@@ -273,6 +281,10 @@ void writeCharacter() {
   at[1] = ground.GetY();
   at[2] = ground.GetZ();
   state[CHARACTER_STATE_AT_CROUCHED] = crouched ? 1.0f : 0.0f;
+  at = state + CHARACTER_STATE_AT_CARRIED;
+  at[0] = carried.GetX();
+  at[1] = carried.GetY();
+  at[2] = carried.GetZ();
   writeCarrier(feet);
 }
 
