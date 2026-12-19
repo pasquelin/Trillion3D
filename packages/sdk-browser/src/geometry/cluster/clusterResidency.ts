@@ -151,8 +151,12 @@ const ensure = (
   const held = r.slotOf.get(n) - 1
   if (held === offset && r.epochOf.get(n) === clusters.infoEpoch) return
   const written = r.write(rec, offset)
+  // A row moved in its slot, or written at another epoch, while its dither runs keeps its stamp,
+  // at its first time: written without it, it would show whole at once.
+  const kept = r.stamped.get(n)
   r.stamped.delete(n)
-  if (arriving) stamp(r, n, page, written.words)
+  if (arriving) stamp(r, n, page, written.words, r.clock?.() ?? 0)
+  else if (kept) stamp(r, n, page, written.words, kept.at)
   r.stage!.put(n, written.words)
   if (drawsIntoImprints(rec)) noteWorn(r.imprintClasses, r.imprintClassOf, n, written.classKey)
   // The clocks its shadow moves with, while the maps draw it: none for a record the imprints alone draw.
@@ -175,10 +179,9 @@ const ensure = (
   r.epochOf.set(n, clusters.infoEpoch)
 }
 
-/** Record `n`, made for page `page` in `words`, stamped as it arrives at the image's clock: an opaque
- *  one kept whole past its dither, a cutout one cut by its mask after it (`arrivalWord`). */
-const stamp = (r: Records, n: number, page: number, words: Uint32Array) => {
-  const at = r.clock?.() ?? 0
+/** Record `n`, made for page `page` in `words`, stamped as it arrived at `at` on the image's clock:
+ *  an opaque one kept whole past its dither, a cutout one cut by its mask after it (`arrivalWord`). */
+const stamp = (r: Records, n: number, page: number, words: Uint32Array, at: number) => {
   words[CLUSTER_INFO.at.arrival] = arrivalWord(at, (words[CLUSTER_INFO.at.flags] & FLAG_MASK) !== 0)
   r.stamped.set(n, { page: page + 1, at })
 }

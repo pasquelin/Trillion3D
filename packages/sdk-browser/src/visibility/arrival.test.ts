@@ -125,6 +125,48 @@ test('a root entering residency is stamped where the session asks it, its stamp 
   assert.deepEqual([arrival(0), residency.arriving], [0, false], 'cleared: the row opaque again')
 })
 
+test('a root moved in its slot while its dither runs keeps its stamp, its time unchanged', () => {
+  const pages = [page('root', { parentError: null })]
+  let slot = -1,
+    clock = 10
+  const clusters = createClusterState(pages, undefined, () => slot)
+  const { words, device } = infoTarget(pages.length)
+  const buffer = { size: words.byteLength } as GPUBuffer
+  const residency = residencyOf(
+    pages,
+    clusters,
+    () => ({ words: new Uint32Array(CLUSTER_INFO_WORDS), classKey: 0, clocks: 0 }),
+    {
+      target: () => ({
+        device,
+        buffer,
+        infoShift: new Uint32Array(1),
+        placement: { baseOfRoot: new Int32Array([0]), packedCount: pages.length },
+        measure() {},
+      }),
+      arrives: () => true,
+      clock: () => clock,
+    },
+  )
+  const arrival = () => words[CLUSTER_INFO.at.arrival]
+  const sync = () => {
+    clusters.touchPage(0)
+    residency.sync()
+  }
+  sync()
+  slot = 0
+  sync()
+  assert.equal(arrival(), arrivalWord(10, false), 'stamped as it arrives')
+  clock = 10.05
+  slot = 1
+  sync()
+  assert.equal(arrival(), arrivalWord(10, false), 'moved: the stamp kept, at its first time')
+  assert.equal(residency.arriving, true)
+  clock = 10 + ARRIVAL_HELD_SECONDS
+  residency.sync()
+  assert.deepEqual([arrival(), residency.arriving], [0, false], 'cleared on its first time')
+})
+
 test('the session stamps a root after the first image alone, the switch on, never one that takes over', () => {
   const rt = (initialLoad: boolean, loadingDither?: boolean) =>
     ({ run: { initialLoad }, context: { loadingDither } }) as unknown as WebgpuPagesCore
