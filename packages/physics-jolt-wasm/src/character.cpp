@@ -10,6 +10,7 @@
 #include "terrain.h"
 #include "words.h"
 
+#include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 #include <Jolt/Physics/Collision/ObjectLayer.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
@@ -32,7 +33,12 @@ ObjectLayer layer = 0;
 /** The velocity the last CHARACTER_MOVE asked for, and whether it is owed to this step. */
 Vec3 wished = Vec3::sZero();
 bool due = false, grounded = false;
-/** `present, feet x y z, ground state, ground velocity x y z, crouched` (layout.ts). */
+/** Whether the last step moved the character on its feet (`followFloor`). */
+bool moved = false;
+/** How much farther than its floor stepped away the character on its feet looks for it, m. */
+constexpr float FLOOR_REACH = 0.01f;
+/** `present, feet x y z, ground state, ground velocity x y z, crouched, carrier, feet x y z on
+ *  it` (layout.ts). */
 float state[CHARACTER_STATE_WORDS] = {};
 
 /// What the character collides with: the bodies its filter stops. Bodies it senses pass through
@@ -154,19 +160,37 @@ uint32_t characterCommand(const uint32_t *w) {
 }
 
 void moveCharacter(float dt) {
-  if (!due || dt <= 0) return;
+  if (!character || dt <= 0) return;
+  // A body still on a still floor is sent no move (`characterDriver.ts`): the floor setting off
+  // under it moves it all the same, at the floor's velocity alone (below), where it would else be
+  // left behind by the floor's first step, or pushed up by it. On a floor still, it stays put.
+  if (!due) {
+    if (!grounded) return;
+    character->UpdateGroundVelocity();
+    if (character->GetGroundVelocity().IsNearZero()) return;
+    wished = Vec3(state[5], state[6], state[7]);
+  }
   due = false;
   World &world = trillion::world();
   if (wishCrouch != crouched && reshape(wishCrouch)) crouched = wishCrouch;
   // On a walkable slope the horizontal move follows the floor: the vertical part that keeps its
   // horizontal speed is added, the floor's plane projected along the up axis.
   Vec3 velocity = wished;
+  // A body on its feet is sent the floor's velocity of the last step (`state`, as its driver read
+  // it): the floor's of this one replaces it, its kinematic moves just sent. Else a floor whose
+  // pace changed between two frames leaves the body behind by that change over a step, at every
+  // change: a body on a lift that slows its rise or quickens its fall floats over it.
+  if (grounded) {
+    character->UpdateGroundVelocity();
+    velocity += character->GetGroundVelocity() - Vec3(state[5], state[6], state[7]);
+  }
   if (grounded && character->GetGroundState() == CharacterBase::EGroundState::OnGround) {
     Vec3 n = character->GetGroundNormal();
     if (n.GetY() > 1e-5f && n.GetY() < 1.0f - 1e-5f)
       velocity.SetY(velocity.GetY() - (n.GetX() * velocity.GetX() + n.GetZ() * velocity.GetZ()) / n.GetY());
   }
   character->SetLinearVelocity(velocity);
+  moved = grounded;
   CharacterVirtual::ExtendedUpdateSettings settings;
   // A body on its feet follows the floor down a step and climbs one up; a body in the air neither.
   settings.mStickToFloorStepDown = grounded ? Vec3(0, -stepHeight, 0) : Vec3::sZero();
@@ -175,10 +199,47 @@ void moveCharacter(float dt) {
                             world.system->GetDefaultBroadPhaseLayerFilter(layer), Stops(), {}, {}, *world.temp);
 }
 
+/// The character moves before the bodies (`moveCharacter`): standing on a floor that steps away
+/// from it — a lift going down —, it is stopped where the floor stood, and only then does the
+/// floor move. Brought down along the floor's normal by what the floor stepped away, a little
+/// more to meet it whatever the rounding, it stands on the floor where the floor now is, as it
+/// stands on one that rises.
+void followFloor(float dt) {
+  if (!character || !moved || dt <= 0) return;
+  moved = false;
+  if (character->GetGroundState() != CharacterBase::EGroundState::OnGround) return;
+  character->UpdateGroundVelocity();
+  const Vec3 n = character->GetGroundNormal();
+  const float away = -character->GetGroundVelocity().Dot(n) * dt;
+  if (away <= 0) return;
+  World &world = trillion::world();
+  character->StickToFloor(-n * (away + FLOOR_REACH), world.system->GetDefaultBroadPhaseLayerFilter(layer),
+                          Stops(), {}, {}, *world.temp);
+}
+
 bool isCharacterBody(const BodyID &id) { return character && character->GetInnerBodyID() == id; }
 
 void liftCharacter(Vec3 by) {
   if (character) character->SetPosition(character->GetPosition() + RVec3(by));
+}
+
+/// The kinematic body the character stands on, its carrier — its slot, or -1 for none or a body
+/// of another motion — and the feet in that body's frame: where the page draws them on the body
+/// as it draws its node (`physicsCharacter.ts`).
+static void writeCarrier(RVec3 feet) {
+  float *carrier = state + 9;
+  carrier[0] = -1.0f;
+  carrier[1] = carrier[2] = carrier[3] = 0.0f;
+  const BodyID id = character->GetGroundBodyID();
+  if (character->GetGroundState() == CharacterBase::EGroundState::InAir || id.IsInvalid()) return;
+  BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), id);
+  if (!lock.Succeeded() || !lock.GetBody().IsKinematic()) return;
+  const Body &body = lock.GetBody();
+  const Vec3 on = body.GetRotation().Conjugated() * Vec3(feet - body.GetPosition());
+  carrier[0] = float(slotIndexOf(id));
+  carrier[1] = on.GetX();
+  carrier[2] = on.GetY();
+  carrier[3] = on.GetZ();
 }
 
 void writeCharacter() {
@@ -188,11 +249,12 @@ void writeCharacter() {
   character->UpdateGroundVelocity();
   RVec3 feet = character->GetPosition();
   Vec3 ground = character->GetGroundVelocity();
-  float values[CHARACTER_STATE_WORDS - 2] = {
+  float values[7] = {
       float(feet.GetX()), float(feet.GetY()), float(feet.GetZ()),
       float(int(character->GetGroundState())), ground.GetX(), ground.GetY(), ground.GetZ()};
   std::memcpy(state + 1, values, sizeof(values));
-  state[CHARACTER_STATE_WORDS - 1] = crouched ? 1.0f : 0.0f;
+  state[8] = crouched ? 1.0f : 0.0f;
+  writeCarrier(feet);
 }
 
 }  // namespace trillion
