@@ -16,7 +16,7 @@ import { body } from '../records.fixture.ts'
 /** The carrier's speed along z, across the walk, m/s. */
 const SPEED = 1.5
 /** The carrier: a plate 4 cm thick on the floor, from x = 1 to 7, long along z. */
-const PLATE = { centre: [4, 0.02, 0], half: [3, 0.02, 30] }
+const PLATE = { centre: [4, 0.02, 0], half: [3, 0.02, 30] } as const
 /** The largest own velocity across the walk a body reads, m/s: the float's rounding. */
 const ACROSS = 0.05
 
