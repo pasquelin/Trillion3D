@@ -4,11 +4,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pageWorkerCount } from './taskContracts.ts'
 
-test('the pool bound keeps the smallest of cores, ceiling and admission', () => {
-  assert.equal(pageWorkerCount(8, 6), 4) // default ceiling (4) tightest
+test("the pool takes every core but the main thread's, within the admission", () => {
+  assert.equal(pageWorkerCount(12, 128), 11) // cores, the main thread's left
   assert.equal(pageWorkerCount(8, 2), 2) // tightest admission
-  assert.equal(pageWorkerCount(1, 10), 1) // tightest cores
-  assert.equal(pageWorkerCount(10, 10, 2), 2) // explicit ceiling tightest
+  assert.equal(pageWorkerCount(2, 10), 1) // one core left
+  assert.equal(pageWorkerCount(1, 10), 1) // at least one
 })
 
 test('missing or non-integer cores equal a single executor', () => {
