@@ -69,6 +69,12 @@ function openModel(
   return opening
 }
 
+/** Whether one of `models` collides, or may: one not read yet is not known. */
+function mayCollide(models: Map<Model, TileOpening>) {
+  for (const { empty } of models.values()) if (!empty) return true
+  return false
+}
+
 /** Finds the compiled models under `root`, forgetting the gone (`drop`) and opening the new ones
  *  (`open`): a model that collides with nothing (`collision` false) is none of them. The new ones
  *  are read among `arrived`, the nodes that came into the scene since the last scan, or a model
@@ -181,11 +187,7 @@ export function createTileStreamer(
      *  that came into it since the last scan, where it is given — and forgetting the gone. */
     scan: (root: Object3D, arrived?: readonly Object3D[]) =>
       scanModels(parts, models, root, arrived, { open, drop }),
-    /** Whether a compiled model of the scene collides, or may: one not read yet is not known. */
-    collides() {
-      for (const { empty } of models.values()) if (!empty) return true
-      return false
-    },
+    collides: () => mayCollide(models),
     update(eye: ArrayLike<number>, range: number) {
       if (models.size) updateTiles(held, eye, range)
     },

@@ -12,6 +12,19 @@ const kernel = autoKernel(LABEL, DEBRIS_PLACE_WGSL, 'placeDebris')
 /** A flying body as it is drawn: its record in the driver's, and the parent its row follows. */
 export type Drawn = { readonly record: number; readonly parent: object }
 
+/** The record and the parent's slot of each of `drawn` the composition holds, into `pairs`; how many. */
+function pairUp(pairs: Uint32Array, drawn: readonly Drawn[], slotOf: Parameters<ParentWrite>[2]) {
+  let count = 0
+  for (const { record, parent } of drawn) {
+    const slot = slotOf(parent)
+    if (slot === undefined) continue
+    pairs[2 * count] = record
+    pairs[2 * count + 1] = slot
+    count++
+  }
+  return count
+}
+
 /**
  * Where flying debris are drawn, written on the GPU from the driver's `records` with no read of them
  * (`debrisWgsl.ts`). `at` says what the next image draws; `write` encodes it, as the composition asks
@@ -47,14 +60,7 @@ export function createDebrisPlacing(device: GPUDevice, records: GPUBuffer) {
     const pipeline = kernel(device).get()
     if (!pipeline) return false
     pairs = resized(pairs, 2 * drawn.length)
-    let count = 0
-    for (const { record, parent } of drawn) {
-      const slot = slotOf(parent)
-      if (slot === undefined) continue
-      pairs[2 * count] = record
-      pairs[2 * count + 1] = slot
-      count++
-    }
+    const count = pairUp(pairs, drawn, slotOf)
     if (!count) return false
     const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
     list = sizedBuffer(device, list, 8 * count, usage, `${LABEL} list`)
