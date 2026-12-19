@@ -84,14 +84,23 @@ export function encodeComposedRoots(rt: WebgpuPagesRuntime, device: GPUDevice, o
   const composed = fresh || worldsBound
   if (composed) {
     state.ranAt.worlds = state.composedAt
-    // The parents the GPU alone holds first: the worlds pass multiplies by what is written here, and
-    // the frame's send of a parent just linked, or of a buffer made anew, went ahead of it.
-    if (state.written?.(open, gpu.parents, (parent) => state.parentIds.get(parent)))
-      rt.run.gpuComputeDispatches++
+    writeParents(rt, state, open, gpu.parents)
     if (state.frameCount) dispatchListed(rt, open, worlds, gpu.worldsGroup, state.frameCount)
   }
   if (roots) encodeRootsPass(rt, open, gpu, roots.pipeline, roots.bound)
   return composed
+}
+
+/** The parents the GPU alone holds (`gpuParents.ts`), ahead of the worlds pass, which multiplies by what
+ *  is written here, and after the frame's send of a parent just linked or of a buffer made anew. */
+function writeParents(
+  rt: WebgpuPagesRuntime,
+  state: ComposeState,
+  open: OpenPass,
+  parents: GPUBuffer,
+) {
+  if (state.written?.(open, parents, (parent) => state.parentIds.get(parent)))
+    rt.run.gpuComputeDispatches++
 }
 
 /** The roots pass's group over the cut's worlds, whether bound anew, and its pipeline; none
