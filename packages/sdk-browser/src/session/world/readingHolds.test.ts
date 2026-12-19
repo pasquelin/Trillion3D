@@ -1,6 +1,7 @@
 // A mesh a resolution still reads holds the session's first image as its box and its stand-in say
 // (`readingHolds`, `veilHoldsBox`): ahead and bare it holds; ahead with a stand-in shown it holds
-// only nearer than that stand-in strays by a pixel; beside or behind it never holds.
+// only nearer than that stand-in strays by a pixel; beside or behind it never holds. A critical
+// one holds wherever it stands, a deferred one never (`loadPriorityOf`).
 // Mutant: `standIn(mesh)` left out of `holds`, red: a far mesh under its coarse version held the image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -38,4 +39,13 @@ test('a mesh ahead holds the first image bare, and under a stand-in only while i
 
 test('a mesh beside or behind the view never holds the first image', () => {
   assert.equal(readingHolds(new Set([crate(0, 50), crate(50, 0)]), holds), false)
+})
+
+test('a critical mesh holds the first image wherever it stands; a deferred one never does', () => {
+  const behind = crate(0, 50),
+    ahead = crate(0, -5)
+  ;(behind as { loadPriority: unknown }).loadPriority = 'critical'
+  ;(ahead as { loadPriority: unknown }).loadPriority = 'deferred'
+  assert.equal(readingHolds(new Set([behind]), holds), true, 'critical, behind the view')
+  assert.equal(readingHolds(new Set([ahead]), holds), false, 'deferred, ahead')
 })
