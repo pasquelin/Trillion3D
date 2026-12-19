@@ -10,9 +10,10 @@ import {
   cutRuntimePrimitive,
   type RuntimePrimitive,
 } from '../../geometry/runtime/runtimePrimitive.ts'
-import { packDrawn } from '../../geometry/runtime/runtimePack.ts'
+import { packDrawn, sharedTriangles } from '../../geometry/runtime/runtimePack.ts'
+import { STAND_IN_TRIANGLES } from '../../geometry/runtime/standIn.ts'
 import type { CutOrder } from '../../geometry/work/host.ts'
-import { meshWorldBox } from './readingHolds.ts'
+import { meshWorldBox, type MeshStandIn } from './readingHolds.ts'
 import {
   createReadTurns,
   readContent,
@@ -50,6 +51,10 @@ export type Cut = {
   released?: true
   /** A dynamic geometry's resource: its vertices are rewritten in place (`dynamic/dynamic.ts`). */
   readonly dynamic?: DynamicHeld
+  /** A stand-in's (`standInFor`): the error of its coarse triangles, in the mesh's units. */
+  readonly standIn?: number
+  /** A stand-in whose content's own cut landed: no read wears it any more (`cutOf`). */
+  replaced?: true
 }
 
 /**
@@ -82,6 +87,13 @@ export function createWorldCuts(notices?: WorldNotices, clock?: Float64Array) {
     /** The resource `mesh` draws, cut if no resource of its content exists; null when it draws
      *  no triangle. The mesh is counted among its users until it leaves. */
     of: (mesh: Mesh): Promise<Cut | null> => cutOf(state, mesh, made),
+    /** The error, metres, of the stand-in `mesh` shows while its own cut is on its way — a large
+     *  static surface's coarse version, cut at once (`standInFor`) —, scaled as the mesh is placed;
+     *  undefined while it shows none (`readingHolds.ts`, `MeshStandIn`). */
+    standIn: ((mesh: Mesh) => {
+      const error = state.drawnBy.get(mesh)?.standIn
+      return error === undefined ? undefined : error * largestScale(mesh.matrixWorld.elements)
+    }) satisfies MeshStandIn,
     /** The mesh no longer draws: its resource loses a user. */
     leave: (mesh: Mesh) => leave(state, mesh),
     /** A session reads `cut`'s pages, or no longer does. */
@@ -165,8 +177,45 @@ export const newResource = (
 ): Cut => ({
   ...{ key, drawn, runtime, doubleSided, geometry: hostGeometry(drawn) },
   ...{ users: new Set<Mesh>(), held: false },
+  ...(runtime.standIn !== undefined && { standIn: runtime.standIn }),
 })
 
+/** The longest of the three axes the column-major matrix `m` turns: what it stretches a length by
+ *  at most. */
+function largestScale(m: ArrayLike<number>) {
+  let most = 0
+  for (let c = 0; c < 3; c++)
+    most = Math.max(most, Math.hypot(m[c * 4], m[c * 4 + 1], m[c * 4 + 2]))
+  return most
+}
+
+/**
+ * The resource a read of `cut`'s content wears first: its stand-in (`shown`) where that lands
+ * before it — a large static surface's coarse version, cut in a few milliseconds while its own
+ * cut takes seconds (`../../geometry/runtime/standIn.ts`) —, else the cut. Once the cut lands, the
+ * stand-in is replaced: the meshes that wear it are read again (the geometry's listeners, as a
+ * write asks), which wear the cut (`cutOf`), and it is let go with its last mesh. A cut that
+ * failed leaves its stand-in shown: nothing else of the mesh is drawn.
+ */
+function standInFor(state: CutsState, cut: Promise<Cut | null>, shown: Promise<Cut | null>) {
+  let landed = false
+  void cut.then((made) => {
+    landed = true
+    // A read from now on wears the cut.
+    firstWorn.delete(cut)
+    void shown.then((coarse) => {
+      if (!coarse || !made) return
+      coarse.replaced = true
+      for (const mesh of coarse.users) mesh.geometry._listeners.emit()
+      release(state, coarse)
+    })
+  })
+  const first = shown.then((coarse) => (coarse && !landed ? coarse : cut))
+  return Promise.race([cut, first])
+}
+
+/** What a read of each cut with a stand-in wears first (`standInFor`). */
+const firstWorn = new WeakMap<Promise<Cut | null>, Promise<Cut | null>>()
 /** The order of each cut still asked (`CutOrder`): kept beside it until it lands. */
 const orders = new WeakMap<Promise<Cut | null>, CutOrder>()
 /** A box read by `meshWorldBox`. */
@@ -197,7 +246,7 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean, mesh: Me
     // A mesh of the same content, asked while it is cut: the workers see where both stand.
     const order = orders.get(pending)
     if (order) widenCutOrder(order, mesh)
-    return pending
+    return firstWorn.get(pending) ?? pending
   }
   // A content read again after its resource was released packs its triangles again.
   counts.cuts++
@@ -209,11 +258,17 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean, mesh: Me
     return runtime
   }
   const order = widenCutOrder({}, mesh)
-  const cut: Promise<Cut | null> = cutRuntimePrimitive(
-    packed ?? packDrawn(drawn, blended, levels),
-    drawn,
-    order,
-  ).then(
+  const bytes = packed ?? packDrawn(drawn, blended, levels)
+  // A large static surface shows its stand-in first, asked before its cut: of equal rank, it takes
+  // a worker first.
+  const shown =
+    sharedTriangles(bytes) >= STAND_IN_TRIANGLES
+      ? cutRuntimePrimitive(bytes.slice(0), drawn, order, true).then(
+          (runtime) => newResource({ key: `${key}#standIn`, drawn, doubleSided }, runtime),
+          () => null,
+        )
+      : undefined
+  const cut: Promise<Cut | null> = cutRuntimePrimitive(bytes, drawn, order).then(
     (runtime) => (orders.delete(cut), newResource({ key, drawn, doubleSided }, told(runtime))),
     // A failed cut is said by the mesh's name (`noticeCutFailed`) and kept by the table under no
     // key: the next mesh with this content tries again.
@@ -226,7 +281,10 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean, mesh: Me
   )
   byKey.set(key, cut)
   orders.set(cut, order)
-  return cut
+  if (!shown) return cut
+  const first = standInFor(state, cut, shown)
+  firstWorn.set(cut, first)
+  return first
 }
 
 /** `mesh` draws `cut`, or nothing: it leaves the resource it drew before — once it wears `cut`, so
@@ -256,7 +314,7 @@ function wear(state: CutsState, mesh: Mesh, cut: Cut | null) {
 async function cutOf(state: CutsState, mesh: Mesh, made: (cut: Cut) => void) {
   let cut: Cut | null
   do cut = await resourceFor(state, mesh, made)
-  while (cut?.released)
+  while (cut?.released || cut?.replaced)
   return state.disposed ? null : wear(state, mesh, cut)
 }
 

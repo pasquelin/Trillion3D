@@ -279,3 +279,33 @@ test('a cut is ranked by the box of every mesh that asked it, read as the view s
   assert.equal(rank(), loadRank(0), 'a mesh ahead joined it: ahead')
   unfollow()
 })
+
+// A large static surface showed nothing for the seconds of its cut: one tree, 6.2 s (#1677). Its
+// stand-in, cut at once, is worn first, its error said scaled as the mesh is placed; once its own
+// cut lands, the mesh is read again and wears it, the stand-in let go. Mutants, each red: the
+// stand-in never asked (the first wear is the cut); the listeners not told (the mesh never wears
+// its cut); `standIn` unscaled.
+test('a large static surface wears its stand-in first, then its own cut once it lands', async () => {
+  const cuts = createWorldCuts()
+  const plane = geometry.plane(10, 10, 182, 182)
+  const mesh = object.mesh(plane, material.meshStandard())
+  mesh.scale.set(2, 2, 2)
+  mesh.updateMatrixWorld(true)
+  let told = 0
+  const read = new Promise<void>((resolve) =>
+    plane._listeners.subscribe(() => {
+      told++
+      resolve()
+    }),
+  )
+  const first = (await cuts.of(mesh))!
+  assert.ok(first.standIn! > 0, 'the stand-in is worn first')
+  assert.ok(Math.abs(cuts.standIn(mesh)! - first.standIn! * 2) < 1e-9, 'scaled as placed')
+  await read
+  assert.equal(told, 1)
+  const own = (await cuts.of(mesh))!
+  assert.equal(own.standIn, undefined, 'its own cut once it landed')
+  assert.equal(cuts.standIn(mesh), undefined)
+  assert.ok(first.replaced && first.released, 'the stand-in let go')
+  cuts.dispose()
+})

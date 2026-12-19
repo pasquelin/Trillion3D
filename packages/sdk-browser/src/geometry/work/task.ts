@@ -116,6 +116,20 @@ async function cutOf(source: ArrayBuffer, transient?: boolean, share: readonly M
   return cut
 }
 
+/** The stand-in of the drawn triangles `source` packs (`standInOf`), cut in one level with its
+ *  error: no tree — rays meet the mesh once its own cut lands. */
+async function standInCutOf(source: ArrayBuffer) {
+  const { unpackDrawn } = await import('../runtime/runtimePack.ts')
+  const { standInOf } = await import('../runtime/standIn.ts')
+  const { cutDrawnTriangles } = await import('../runtime/runtimeCut.ts')
+  const { drawn, faces, blended } = unpackDrawn(source)
+  const shown = standInOf(drawn)
+  if (!shown) throw new Error('RUNTIME_STAND_IN_EMPTY')
+  const cut = await cutDrawnTriangles(shown.drawn, faces, blended, false)
+  cut.standIn = shown.error
+  return cut
+}
+
 /** The roots and placements `source` packs (`packAssembly`), assembled. */
 async function assemblyOf(source: ArrayBuffer) {
   const { assembleRoots } = await import('../runtime/runtimeCut.ts')
@@ -140,14 +154,15 @@ function cutTransfer({ pages, roots, parents, rayTracing }: PageCutPayload) {
  *  the same source (`cutStore.ts`); a transient one asks no store. */
 async function runCut(request: PageTaskRequest, started: number) {
   const { keptOrMade, cutStores } = await import('../runtime/cutStore.ts')
-  const { op, source, transient, share = [] } = request
+  const { op, source, transient, share = [], standIn } = request
+  const made = () =>
+    op === 'assemble'
+      ? assemblyOf(source)
+      : standIn
+        ? standInCutOf(source)
+        : cutOf(source, transient, share)
   try {
-    const cut = await keptOrMade(
-      op,
-      source,
-      () => (op === 'cut' ? cutOf(source, transient, share) : assemblyOf(source)),
-      transient ? null : cutStores.thread(),
-    )
+    const cut = await keptOrMade(op, source, made, transient || standIn ? null : cutStores.thread())
     return done(request, started, { cut }, cutTransfer(cut))
   } finally {
     // A cut the store kept, or one that failed, dismisses the helpers it was given all the same.

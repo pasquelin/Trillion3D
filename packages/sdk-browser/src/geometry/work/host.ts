@@ -122,15 +122,19 @@ export const cutRank = (order: CutOrder) => () => {
 /** Drawn triangles, packed by `packDrawn`, cut into pages (`cut`), or the roots and placements
  *  `packAssembly` packed, assembled (`assemble`) (`patientTask`), queued by its rank as the view
  *  stands when a worker frees (`cutRank`); a `transient` cut — a dynamic geometry's — asks no
- *  store (`cutStore.ts`). **The caller yields its buffer.** */
+ *  store (`cutStore.ts`), nor does a `standIn`'s: a large mesh's coarse version, cut instead
+ *  (`../runtime/standIn.ts`). **The caller yields its buffer.** */
 export async function cutPagesOffThread(
   op: 'cut' | 'assemble',
   packed: ArrayBuffer,
   transient = false,
   order: CutOrder = {},
+  standIn = false,
 ): Promise<PageCutPayload> {
   const rank = cutRank(order)
-  return onPool((code, asked) => code.cutPagesOffThread(op, packed, transient, asked, { rank }))
+  return onPool((code, asked) =>
+    code.cutPagesOffThread(op, packed, transient, asked, { rank }, standIn),
+  )
 }
 
 /** The acceleration structures in `buffer`, checked and parsed off the main thread where a worker lives. **The caller yields its buffer.**

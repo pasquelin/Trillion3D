@@ -103,7 +103,10 @@ export const poolEpoch = () => pool.epoch
 export async function patientTask(
   op: Exclude<PageTaskOp, 'rayTracing'>,
   source: Uint8Array,
-  carried: Pick<PageTaskRequest, 'name' | 'blocks' | 'field' | 'transient' | 'share'> = {},
+  carried: Pick<
+    PageTaskRequest,
+    'name' | 'blocks' | 'field' | 'transient' | 'share' | 'standIn'
+  > = {},
   asked?: number,
   lane: WorkerLane = {},
   queued: () => void = () => {},
@@ -180,7 +183,8 @@ export async function decodeBlocksOffThread(
 }
 
 /** Drawn triangles cut, or placements assembled, into pages (`patientTask`): `host.ts`'s, in
- *  the order `lane` ranks it; a `transient` cut asks no store. A static surface's levels are
+ *  the order `lane` ranks it; a `transient` cut asks no store, nor does a `standIn`'s, the coarse
+ *  version of the triangles cut instead (`../runtime/standIn.ts`). A static surface's levels are
  *  shared by the workers that help it (`sharedCut`). **The caller yields its buffer.** */
 export async function cutPagesOffThread(
   op: 'cut' | 'assemble',
@@ -188,10 +192,13 @@ export async function cutPagesOffThread(
   transient = false,
   asked?: number,
   lane: WorkerLane = {},
+  standIn = false,
 ): Promise<PageCutPayload> {
   const { ports, start } =
-    op === 'cut' && !transient ? await sharedCut(packed, asked, lane) : { ports: [], start() {} }
-  const carried = { transient, ...(ports.length && { share: ports }) }
+    op === 'cut' && !transient && !standIn
+      ? await sharedCut(packed, asked, lane)
+      : { ports: [], start() {} }
+  const carried = { transient, ...(standIn && { standIn }), ...(ports.length && { share: ports }) }
   // Its helpers queue behind it: of equal rank, the cut takes a worker first.
   const answer = await patientTask(op, new Uint8Array(packed), carried, asked, lane, start)
   if (!answer.ok || !answer.cut) throw taskFailure(answer)
