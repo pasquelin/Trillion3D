@@ -104,6 +104,17 @@ the page is shown. Its CPU work goes on meanwhile — its models read, its meshe
 its quality levels decided (under `'auto'`, the hardware benchmark measures only once the page is
 shown) —, so the session opens on them as soon as the page is.
 
+The first image waits for the view ahead to load: every cell and mesh ahead within the veil's
+reach in, or under a stand-in close enough to pass for it. `loadingVeil: false` shows each image as
+it is drawn instead, the world filling in on screen at the display's pace, and no image is held
+after the first either. It is a setting of `world.loadingDisplay`, an option of `createWorld` too,
+which no quality level writes; `null` gives back its default, `true`:
+
+```js
+const world = createWorld('viewer', { loadingVeil: false }) // the world fills in on screen
+world.loadingDisplay = { loadingVeil: null } // the first image waits for the view ahead again
+```
+
 The veil goes at the world's first image presented, whatever still streams. A load begun after
 that image (`scene.load`) is a line on the canvas' lower edge, the image left visible, gone when
 the load ends. A session that opens again after the first image — a device lost and granted again,

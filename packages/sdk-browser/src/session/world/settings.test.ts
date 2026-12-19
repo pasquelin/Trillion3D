@@ -177,8 +177,7 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   ...resolveSettings(VEHICLE_SOUNDS_RULES, {}),
   // The wind: toward +X at 3 m/s, a gust every five seconds adding up to half of it.
   ...resolveSettings(WIND_RULES, {}),
-  // The loading: the first image waits for the view ahead, what arrives dithers in, the far world
-  // not loaded stands in a mist.
+  // The loading display: the first image waits for the view ahead.
   ...resolveSettings(LOADING_RULES, {}),
   // The light patterns: their atlas defaults, the translucent layers off.
   ...resolveSettings(LIGHT_PATTERN_RULES, {}),

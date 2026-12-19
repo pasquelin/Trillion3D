@@ -108,7 +108,7 @@ export const SETTING_FAMILIES = {
   marks: { rules: MARKS_RULES, group: 'effects', world: 'scene' },
   vehicleSounds: { rules: VEHICLE_SOUNDS_RULES, group: 'effects', world: 'scene' },
   wind: { rules: WIND_RULES, group: 'effects', world: 'scene' },
-  loading: { rules: LOADING_RULES, group: 'effects', world: 'scene' },
+  loadingDisplay: { rules: LOADING_RULES, group: 'effects', world: 'scene' },
   shading: { rules: SHADING_RULES, group: 'viewDistance', world: 'image' },
   exposure: {
     rules: EXPOSURE_RULES,
