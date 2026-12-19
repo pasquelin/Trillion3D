@@ -254,7 +254,8 @@ export function createPhysicsCharacter(
       fireEvents(view, events)
       carried(port, from, early)
       carried(port, to, late)
-      return lerpArray(drawn, early, late, port.at())
+      lerpArray(drawn, early, late, port.at())
+      return drawn
     },
     dispose() {
       port.hear = null
