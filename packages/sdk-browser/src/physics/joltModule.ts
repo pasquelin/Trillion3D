@@ -24,7 +24,7 @@ import { WAVE_DOUBLES, WAVE_FIELDS, type Waves } from '../../../sdk-core/src/flu
 import { joltImports, type SpawnJoltThread } from './joltThreads.ts'
 import { compiledUnderPolicy } from '../geometry/cluster/policyRefusals.ts'
 
-/** The flat C API of `joltPhysics.wasm` (`packages/physics-jolt-wasm/src/world.cpp`). */
+/** The flat C API of `joltPhysics.wasm` (`physics-jolt-wasm/drivers/jolt/world/world.cpp`). */
 interface JoltExports {
   _initialize(): void
   jolt_init(

@@ -50,8 +50,8 @@ export const RAGDOLL_CONTROLS = {
  * default: an `'active'` ragdoll balances on its feet, steps to catch a push and staggers under a
  * hit, braces and guards its head as it falls, writhes, rests and gets up; a `'limp'` one braces,
  * guards its head and writhes as it falls, and stays down. The module runs them each step
- * (`packages/physics-jolt-wasm/src/ragdollReflexes.h`, where each control law is written); the
- * get-up is the page's.
+ * (`packages/physics-jolt-wasm/drivers/jolt/ragdoll/ragdollReflexes.h`, where each control law is
+ * written); the get-up is the page's.
  */
 export const RAGDOLL_REFLEXES = {
   /** Keeps the centre of mass over the feet — ankles, hips, then a step to the capture point —;

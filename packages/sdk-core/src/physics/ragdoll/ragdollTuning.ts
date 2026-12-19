@@ -5,7 +5,7 @@
  * (`RagdollMeasures`: a child and a giant both step half a leg), so one table fits any body; the
  * page turns each into metres for the body it drives and hands the module the numbers
  * (`ragdollLayout.ts` RAGDOLL_TUNE), which holds the same table scaled for `RAGDOLL_REFERENCE_BODY`
- * until then (`packages/physics-jolt-wasm/src/layout.h`).
+ * until then (`packages/physics-jolt-wasm/drivers/jolt/world/layout.h`).
  *
  * One table for the runtime, `RAGDOLL_SCHEMA` (`../../llm/ragdollSchema.ts`) and an editor's
  * panel: a behaviour's group is listed by its name, a value by its unit and bounds.
