@@ -9,13 +9,18 @@ type Queued = { priority: number; order: number; bytes: number; slot: number }
 const before = (a: Queued, b: Queued) =>
   a.priority < b.priority || (a.priority === b.priority && a.order < b.order)
 
+/** The jobs too large for the room left a search passes over before it finds none: past them, the
+ *  next takes waited for a transfer's end. Unbounded, a city's thousands of reads behind large ones
+ *  made each take a sweep, seconds of one task. */
+const PASSED_AT_MOST = 64
+
 /**
  * The queue of a streamer's jobs: a heap on (priority, arrival) (`math/src/sequence/heap.ts`), each job's place in it
  * kept in `slot`, −1 once out of it. A job is queued, leaves first or is taken out wherever it
  * stands in O(log n), and one whose priority rose climbs to its place: a camera asking thousands of
  * reads never pays a sweep of the queue. A lower bound of the bytes a queued job holds is kept
  * (`least`), made exact by a search none passes, so a budget none fits is known at once and never
- * rescans the queue; the places a search visits are a heap of their own, reused.
+ * rescans the queue; the places a search visits are a heap of their own, reused, and bounded.
  */
 export function createJobHeap<T extends Queued>() {
   const heap = createHeap<T>(before, (job, at) => (job.slot = at)),
@@ -47,19 +52,21 @@ export function createJobHeap<T extends Queued>() {
       return true
     },
     /** The first job, in the queue's order, whose bytes fit in `room`, left in place: those before
-     *  it are visited in order, each child after its parent, and none is moved. A search none
-     *  passes visited every job: the smallest it saw is the exact `least`. */
+     *  it are visited in order, each child after its parent, and none is moved. The search passes
+     *  over `PASSED_AT_MOST` jobs at most, then finds none: the room a transfer frees lets the first
+     *  go. A search none passes that visited every job: the smallest it saw is the exact `least`. */
     first(room: number) {
       if (!jobs.length || jobs[0].bytes <= room) return jobs[0] as T | undefined
       open.clear()
       let smallest = jobs[0].bytes
-      for (let at = 0; ;) {
+      for (let at = 0, passed = 1; passed <= PASSED_AT_MOST; passed++) {
         visit(at)
         if (!open.size) return void (least = smallest)
         at = open.take()!
         if (jobs[at].bytes <= room) return jobs[at]
         smallest = Math.min(smallest, jobs[at].bytes)
       }
+      return undefined
     },
     /** A lower bound of the bytes a queued job holds, `Infinity` for an empty queue. */
     least: () => least,

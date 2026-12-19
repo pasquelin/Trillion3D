@@ -175,3 +175,20 @@ test('a budget no queued job fits is known at once, by a lower bound a search no
   heap.clear()
   assert.equal(heap.least(), Infinity)
 })
+
+test('a search passes over a bounded number of jobs too large for the room left: a city’s thousands of reads never make each take a sweep', () => {
+  const heap = createJobHeap<Job>()
+  const large = Array.from({ length: 5000 }, (_, i) => job(`big${i}`, i, 0))
+  large.forEach((each) => ((each.bytes = BUDGET), heap.push(each)))
+  const small = job('small', 5000, 1)
+  small.bytes = 1
+  heap.push(small)
+  assert.equal(heap.first(BUDGET - 1), undefined, 'the small job lies past the bound: none taken')
+  assert.equal(heap.least(), 1, 'a bounded search leaves the lower bound as it was')
+  assert.equal(
+    takeAdmissible(heap, 0, 0, BUDGET)?.url,
+    'big0',
+    'no transfer in flight: the first leaves',
+  )
+  assert.equal(heap.first(BUDGET)?.url, 'big1', 'room for the first: it leaves first')
+})
