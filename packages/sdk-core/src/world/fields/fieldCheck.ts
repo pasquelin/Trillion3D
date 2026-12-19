@@ -139,8 +139,14 @@ export function checkValue(
       refuse(type, field, 'is never unset: write a value', named)
     return undefined
   }
-  if (!fits(kind, value)) refuse(type, field, `must be ${takes(kind)}, got ${shown(value)}`, named)
   const rule = rulesOf(type)[field]
+  // A word a number's rule names (a load priority's `critical`): held as its number.
+  if (typeof value === 'string' && rule?.kind === 'int' && rule.words) {
+    if (!Object.hasOwn(rule.words, value))
+      refuse(type, field, `must be ${settingTakes(rule)}, got ${value}`, named)
+    return rule.words[value]
+  }
+  if (!fits(kind, value)) refuse(type, field, `must be ${takes(kind)}, got ${shown(value)}`, named)
   // The object of a brand its member takes beside its word, as it came; the word held to its rule.
   if (typeof kind === 'object' && 'brand' in kind && typeof value !== 'string') return value
   if (typeof kind === 'object' && 'switchOr' in kind && typeof value === 'boolean')

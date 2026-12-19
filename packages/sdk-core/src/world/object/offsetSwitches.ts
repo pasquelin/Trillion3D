@@ -12,6 +12,7 @@ import {
   type MarkedDepthStencilWriteMask,
 } from '../../contracts/markedDepthAbi.ts'
 import { defineStore, fieldKind, nodeChecker } from '../fields/fieldCheck.ts'
+import { priorityValue } from '../../contracts/loadPriority.ts'
 import { currentKeys } from '../../contracts/renamedNames.ts'
 import { OBJECT_TRANSLUCENT_SHADOW_RULES } from '../../contracts/translucentObjectShadowOptions.ts'
 import {
@@ -89,6 +90,8 @@ import {
  * dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —,
  * and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears
  * them, `keep` never does. A blade is cleared only where the object comes lower than its tip.
+ * `loadPriority` (128, `normal`) ranks what loads it and what lies under it within the view bands
+ * (`LOAD_PRIORITY`): a word written is held as its mark.
  * And two that hide it by who looks: `ownerNoSee` (false) hides the object from the views that belong to
  * its owner, `onlyOwnerSee` (false) from every view but those (`Camera.owner`; a view with no owner
  * belongs to no one). The view that owns the object is the one whose camera's `owner` is the object
@@ -139,6 +142,7 @@ export interface OffsetSwitches {
   affectIndirectLighting: boolean
   maxDrawDistance: number
   grassUnder: GrassUnder
+  loadPriority: number
   revision: number
 }
 
@@ -172,6 +176,7 @@ const DEFAULTS: Readonly<OffsetSwitches> = {
   affectIndirectLighting: true,
   maxDrawDistance: 0,
   grassUnder: 'auto',
+  loadPriority: OBJECT_SWITCH_RULES.loadPriority.default,
   revision: 0,
 }
 
@@ -333,6 +338,13 @@ const SWITCHES = {
   affectIndirectLighting: switchRule('affectIndirectLighting', isBoolean, 'true or false'),
   maxDrawDistance: ruledSwitch('maxDrawDistance', OBJECT_SWITCH_RULES.maxDrawDistance),
   grassUnder: switchRule('grassUnder', isGrassUnder, `one of ${GRASS_UNDER_MODES.join(', ')}`),
+  // A word of the scale is held as its mark: one value, one meaning.
+  loadPriority: switchRule(
+    'loadPriority',
+    (value): value is number => settingFits(OBJECT_SWITCH_RULES.loadPriority, value),
+    settingTakes(OBJECT_SWITCH_RULES.loadPriority),
+    (value) => priorityValue(value),
+  ),
 }
 
 /** The name of a switch as a node's property. */
@@ -483,4 +495,18 @@ export function copyOffsetSwitches(into: SwitchNode, source: object) {
     into,
     RULES.map(([property, rule]) => [property, rule, rule.read(from)] as const),
   )
+}
+
+/** A scene node as the load priority walks it up. */
+type PriorityNode = { readonly parent?: PriorityNode | null }
+
+/** The load priority `node` loads by (`Object3D.loadPriority`): its own where it is not `normal`,
+ *  else that of the nearest node above it that is not — a mesh of a model the model's —; `normal`
+ *  where none is. O(depth), no allocation. */
+export function loadPriorityOf(node: PriorityNode) {
+  for (let at: PriorityNode | null | undefined = node; at; at = at.parent) {
+    const own = held.get(at)?.loadPriority
+    if (own !== undefined && own !== DEFAULTS.loadPriority) return own
+  }
+  return DEFAULTS.loadPriority
 }
