@@ -7,6 +7,8 @@ import { createHash } from 'node:crypto'
 import { pageWorkerCount } from '../../../../sdk-core/src/page/taskContracts.ts'
 import {
   configurePageWorkers,
+  cutRank,
+  followPageWorkView,
   pageWorkStats,
   patientTask,
   releasePageWorkers,
@@ -17,6 +19,7 @@ import {
 import { readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
+import { LOAD_PRIORITY, loadRank } from '../streaming/viewBand.ts'
 import { HeldWorker, withHeldWorkers } from '../../session/host/workerPool.fixture.ts'
 import { NodeWorker } from '../../../../../bench/kit/worker.ts'
 import {
@@ -129,3 +132,22 @@ test("a task its world's release overtook opens no pool: the main thread reads i
     assert.equal(pageWorkStats().workers, 0, 'a task asked after opens one (here, broken)')
     releasePageWorkers()
   }))
+
+// A cut carried no place in the view: the pool took them first asked, first served (#1677). Mutants, each red: `viewStep` read with
+// no view followed (`view?.()` as a fixed view); the world's view let go by another world's (`view === read` dropped).
+test('a cut ranks by its view band as the followed view stands when read, the first band with no box or no view', () => {
+  const ahead = [-1, -1, -11, 1, 1, -9],
+    behind = [-1, -1, 9, 1, 1, 11]
+  const pose = { eye: [0, 0, 0], axis: [0, 0, -1] }
+  const unfollow = followPageWorkView(() => pose)
+  const later = cutRank({ box: behind })
+  assert.equal(cutRank({ box: ahead })(), loadRank(0))
+  assert.equal(later(), loadRank(2))
+  assert.equal(cutRank({})(), loadRank(0), 'no box: the first band, prudent')
+  assert.equal(cutRank({ box: behind, priority: LOAD_PRIORITY.critical })(), loadRank(2, 0))
+  pose.axis = [0, 0, 1]
+  assert.equal(later(), loadRank(0), 'read again as the view turned')
+  followPageWorkView(() => pose)()
+  unfollow()
+  assert.equal(later(), loadRank(0), 'no view followed: the first band')
+})
