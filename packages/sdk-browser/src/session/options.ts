@@ -48,8 +48,9 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
   /** @internal Whether the world still has content on its way to the session: a change of its
    *  scene not seated yet, a pass of its resolution, a batch, a model or a variant handed to the
    *  session and not taken or refused yet. Set by the world; the session's first image waits while
-   *  it answers `true` (`EngineContext.arriving`). */
-  arriving?: () => boolean
+   *  it answers `true` (`EngineContext.arriving`); given the view's test `holds`, only for what
+   *  stands in the view's band 1 or has no box known (`readingHolds`). */
+  arriving?: (holds?: (box: ArrayLike<number>) => boolean) => boolean
   /** Draws the views beside the main one, after each frame's main image (`world.addView`). */
   drawViews?: (refreshMs: number | null) => void
   /** @internal The world's streaming sources and what hears its cells (`world.partition()`), the
