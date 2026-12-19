@@ -108,6 +108,7 @@ test('a record of a copy tells the session it draws copies; a record of none tel
   const placed = [undefined, { rows, index: 1 }, { rows, index: 2 }]
   info.bind({
     ...{ deformWord: () => 0, offsets: () => undefined, hlod: () => 0, infoShift: () => 0 },
+    switched: () => false,
     ...{ pageBase: () => 0, outputs: () => undefined, pageCount: () => 0, centre: () => {} },
     row: (rank) => placed[rank],
     drawsCopy: () => void told++,
@@ -134,6 +135,7 @@ test('a record tells whether its copy fades and when the point it is culled at m
     deformWord: () => 0,
     offsets: () => undefined,
     hlod: () => 0,
+    switched: () => false,
     infoShift: () => 0,
     pageBase: () => 0,
     outputs: () => undefined,

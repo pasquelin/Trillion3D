@@ -33,6 +33,7 @@ test('the placements’ records keep each record at its new rank, as it was last
     deformWord: () => 0,
     offsets: () => undefined,
     hlod: () => 0,
+    switched: () => false,
     infoShift: () => 0,
     pageBase: () => 0,
     outputs: () => undefined,

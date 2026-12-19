@@ -21,7 +21,9 @@ export const arrivalShown = (rt: WebgpuPagesRuntime) =>
  * the switch on, an opaque or cutout record (`transparent` ones draw in the blend pass) of a root
  * cluster — no coarser level of its mesh stood for it —, of no HLOD world page (each takes over from
  * actors or from another level), and of no mesh that takes over from its stand-in (`handsOver`). A
- * row that replaces another appears at once: the dither would open a hole where the other stood.
+ * row that replaces another appears at once: the dither would open a hole where the other stood. A
+ * record is shared by every placement of its mesh: the decode drops its stamp for a placement a
+ * world's switch draws (`PLACEMENT_WORLD_SWITCHED`), which shows as the switch hides its actor.
  */
 export const stampsArrival = (rt: WebgpuPagesCore, rec: PageRec) =>
   !rt.run.initialLoad &&

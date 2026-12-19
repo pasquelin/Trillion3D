@@ -9,7 +9,8 @@ import {
 
 /** The `word` of the records the placements write for `rows`, by rank — the `offset`-th past it —:
  *  each placement reading the row `copies` names for its rank, none by default, its bounds centred
- *  at `centres[rank]` (the origin by default), on coplanar layer `layers[rank]` (0 by default). */
+ *  at `centres[rank]` (the origin by default), on coplanar layer `layers[rank]` (0 by default), drawn
+ *  by a world's switch where `switched[rank]` says so (none by default). */
 export function placementWords(
   rows: (ReturnType<typeof objectOffsetRow> | undefined)[],
   word: keyof typeof PLACEMENT_INFO.at,
@@ -17,12 +18,14 @@ export function placementWords(
   centres: readonly (readonly number[] | undefined)[] = [],
   offset = 0,
   layers: readonly number[] = [],
+  switched: readonly boolean[] = [],
 ) {
   const info = createPlacementInfo()
   const source: PlacementInfoSource = {
     deformWord: () => 0,
     offsets: (rank) => rows[rank],
     hlod: () => 0,
+    switched: (rank) => switched[rank] === true,
     infoShift: () => 0,
     pageBase: () => 0,
     outputs: () => undefined,
