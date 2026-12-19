@@ -1,14 +1,15 @@
-// The compiled tiles the GPU debris meet: one read a shape, its mirrored placements, what is held of it
-// and how much, then a world whose ball never falls through a tile whose triangles are on their way.
+// The compiled tiles the GPU debris meet: one tree a placement, its mirrored placements, a tile that
+// moves, what is held of them and how much, then a world whose ball never falls through a tile whose triangles are on their way.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { Body } from '../../../../physics-jolt-wasm/web/src/body.ts'
-import type { DebrisDriver } from '../../../../physics-jolt-wasm/drivers/debris-gpu/index.ts'
+import type {
+  DebrisDriver,
+  StaticTree,
+} from '../../../../physics-jolt-wasm/drivers/debris-gpu/index.ts'
 import { createDebrisTiles } from './debrisTiles.ts'
 import { createDebrisReach } from './debrisReach.ts'
-import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { debrisWorld, pebble } from './debrisWorld.fixture.ts'
+import { debrisWorld, pebble, treeOf } from './debrisWorld.fixture.ts'
+import type { TreeAsk } from './tileTrees.ts'
 import { compiledModel, cooked, landed, place, stubFetch, tile } from '../tiles/tiles.fixture.ts'
 import { locate, type Placed } from '../tiles/tilePlace.ts'
 
@@ -19,20 +20,28 @@ const square = (half: number) =>
     ...[-half, 0, -half, half, 0, half, half, 0, -half],
   ])
 
-/** Tiles beside a driver that lists what it is given and what leaves it, and what was asked. */
+/** Tiles beside a driver that lists the trees it is given, what the worker was asked, and the shapes it
+ *  was told to forget. */
 function tiles(most?: number) {
-  const on = new Map<number, Body>(),
-    asked: number[] = []
+  const on = new Map<number, StaticTree>(),
+    asked: TreeAsk[] = [],
+    forgotten: number[] = []
   const driver = {
-    addStatic: (index: number, body: Body) => on.set(index, body),
+    addStaticTree: (index: number, tree: StaticTree) => on.set(index, tree),
     removeStatic: (index: number) => on.delete(index),
   } as unknown as DebrisDriver
   const of = createDebrisTiles(
     () => driver,
-    (handle) => asked.push(handle),
+    (message) =>
+      void (message.type === 'tileTree' ? asked.push(message) : forgotten.push(message.handle)),
     most,
   )
-  return { ...of, on, asked }
+  /** The worker answers question `k` with a square, then a frame runs. */
+  const answer = (k: number) => {
+    of.answered(treeOf(asked[k], square(1)))
+    of.settle()
+  }
+  return { ...of, on, asked, forgotten, answer }
 }
 const model = compiledModel()
 /** A placement `x` metres along of the shape `handle`, that `holders` hold. */
@@ -43,30 +52,52 @@ function placedAt(x: number, handle: number, holders: number, scale = [1, 1, 1])
   return p as unknown as Placed
 }
 
-test('the triangles of a shape are read once for its placements, and held until the last has them', () => {
+test('each placement asks for its tree once, and the shape is forgotten when the last has its own', () => {
   const held = tiles(),
-    { on, asked } = held
+    { on, asked, forgotten } = held
   held.joined(1, placedAt(0, 7, 2))
   held.settle()
   held.settle()
-  assert.deepEqual(asked, [7])
+  assert.deepEqual([asked.length, asked[0].handle, asked[0].position], [1, 7, [0, 0, 0]])
   assert.equal(held.waitsNear([0, 5, 0], 1), false)
   assert.equal(held.waitsNear([0, 1.5, 0], 1), true, 'its box lies half a metre away')
-  held.answered(7, square(1))
-  held.settle()
+  held.answer(0)
   assert.deepEqual([...on.keys()], [1])
-  assert.equal(held.waits(), false)
+  assert.deepEqual([held.waits(), forgotten], [false, []], 'the other placement may want it')
   held.joined(2, placedAt(10, 7, 2))
   held.settle()
-  assert.deepEqual([...on.keys()], [1, 2])
-  assert.deepEqual(asked, [7], 'no second read for the second placement')
-  held.moved(1)
-  assert.deepEqual([...on.keys()], [2], 'it stands there no more')
-  held.settle()
-  assert.deepEqual(asked, [7, 7], 'every placement had them: they were let go of')
+  held.answer(1)
+  assert.deepEqual(
+    [...on.values()].map(({ centre }) => centre),
+    [
+      [0, 0, 0],
+      [10, 0, 0],
+    ],
+  )
+  assert.deepEqual(forgotten, [7])
   assert.equal(held.left(2), true)
   assert.equal(held.left(2), false)
-  assert.equal(on.size, 0)
+  assert.equal(on.size, 1)
+})
+
+test('a tile that moves is asked for once it stands still, and an answer to where it was is dropped', () => {
+  const held = tiles(),
+    { on, asked, forgotten } = held
+  held.joined(1, placedAt(0, 7, 1))
+  held.settle()
+  for (let n = 0; n < 5; n++) {
+    held.moved(1)
+    assert.equal(held.settle(), true, 'the next frame may ask')
+  }
+  assert.equal(asked.length, 1)
+  held.answer(0)
+  assert.deepEqual([on.size, held.waits(), asked.length], [0, true, 2])
+  held.answer(1)
+  assert.deepEqual([on.size, held.waits(), forgotten], [1, false, [7]])
+  held.moved(1)
+  assert.equal(on.size, 0, 'it stands there no more')
+  held.left(1)
+  assert.deepEqual(forgotten, [7], 'forgotten already')
 })
 
 test('a tile past the most the GPU holds refuses all debris, until another leaves it the room', () => {
@@ -74,12 +105,12 @@ test('a tile past the most the GPU holds refuses all debris, until another leave
   held.joined(1, placedAt(0, 7, 1))
   held.joined(2, placedAt(10, 8, 1))
   held.settle()
-  held.answered(7, square(1))
-  held.answered(8, square(1))
-  held.settle()
+  assert.equal(held.asked.length, 1, 'no tree is built for the one there is no room for')
+  held.answer(0)
   assert.match(held.refusal()!, /more than/)
   held.left(1)
   held.settle()
+  held.answer(1)
   assert.equal(held.refusal(), undefined)
   assert.deepEqual([...held.on.keys()], [2])
 })
@@ -88,22 +119,14 @@ test('a mirrored placement keeps its faces outward', () => {
   const held = tiles()
   held.joined(1, placedAt(0, 7, 1, [-2, 1, 1]))
   held.settle()
-  held.answered(7, square(1))
-  held.settle()
-  const { shape, rotation } = held.on.get(1)!
-  assert.ok(shape.type === 'mesh')
-  const turn = new Quaternion().fromArray(Array.from(rotation))
-  const positions = Float64Array.from(shape.positions),
-    { indices } = shape
-  for (let k = 0; k < positions.length; k += 3)
-    positions.set(new Vector3().fromArray(positions, k).applyQuaternion(turn).elements, k)
-  const at = (k: number) => [...positions.subarray(3 * indices[k], 3 * indices[k] + 3)]
-  const [a, b, c] = [at(0), at(1), at(2)]
+  held.answer(0)
+  const { triangles, centre, half } = held.on.get(1)!
+  const [a, b, c] = [0, 4, 8].map((k) => triangles.subarray(k, k + 3))
   const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])
   assert.ok(up > 0, 'up still')
   assert.deepEqual(
-    [...positions.subarray(0, 3)].map((v) => Math.round(v * 1e6) / 1e6 + 0),
-    [2, 0, -1],
+    [...centre, ...half].map((v) => Math.round(v * 1e6) / 1e6 + 0),
+    [0, 0, 0, 2, 0, 1],
   )
 })
 
