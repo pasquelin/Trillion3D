@@ -279,6 +279,14 @@ export class Object3D extends TransformNode {
    *  tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled
    *  model clears by its collision surface (`model.surface()`). @defaultValue "auto" */
   declare grassUnder: GrassUnder
+  /** Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the
+   *  lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 —
+   *  is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the
+   *  meshes of an imported model — unless they hold one of their own: `critical` loads before
+   *  every view band and holds the session's first image wherever it stands (the player, a
+   *  vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other
+   *  ranks within its band (ahead, beside, behind, past the reach), the lower first. @defaultValue 128 */
+  declare loadPriority: number
   override get parent(): Object3D | null {
     return super.parent as Object3D | null
   }
