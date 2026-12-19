@@ -292,9 +292,6 @@ function askEach(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) 
   }
   askLobedPrograms(rt, device)
   askBlendReach(rt)
-  // The front stage the trace's front layer is drawn with: the preparation waits for it, as the
-  // trace's readiness and the front pass read it (`askTraceFrontStage`).
-  askTraceFrontStage(rt)
   askAtmosphere(rt, device)
   noticeVolumesUnseen(rt)
   // The translucent light volume's kernels, the bounce's code's: none asked while it is absent.
@@ -320,7 +317,8 @@ function askEach(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) 
 /**
  * The programs no frame waits for that the options and the scene's content reach — the classes the
  * surface atlas's capture shades with, the displaced classes of the scene's displaced surfaces, the
- * lobed lit program of its lobed surfaces, the front stages of its transparents and the depth stage
+ * lobed lit program of its lobed surfaces, the front stages of its transparents — the traced
+ * reflections' front layer's among them (`askTraceFrontStage`) — and the depth stage
  * of their object shadows, the sorted translucency's combination where the project sorts it, the
  * temporal pass's steps over smaller translucency, the kernels of the tree the cut follows, the
  * root boxes kernel and the composition's kernels whatever the scene
@@ -342,6 +340,9 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   startDisplacedClasses(rt)
   startLobedProgram(rt)
   startFrontStages(rt)
+  // The front stage the trace's front layer is drawn with: no image waits for it, the trace read
+  // ready once it landed (`askTraceFrontStage`, #1677).
+  askTraceFrontStage(rt)
   startObjectShadowStage(rt)
   sortedTranslucencyCode()?.startOitStages(rt, device)
   startTaaReach(rt, device)

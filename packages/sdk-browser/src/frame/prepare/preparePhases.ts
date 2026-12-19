@@ -23,7 +23,7 @@ import { type WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { askFramePipelines, startProgramsAhead } from '../loop/framePipelines.ts'
 import { askEffectChain } from '../render/effectsFrame.ts'
-import { askSlotPrograms, slotsAsking } from '../slots/run.ts'
+import { askSlotPrograms, slotsAsking, startSlotsAhead } from '../slots/run.ts'
 import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { sessionClasses, tableRows } from '../../materials/table/tableClasses.ts'
 import { graphRastersHeld, graphsRefused } from './lateGraphs.ts'
@@ -176,13 +176,15 @@ export async function finishPreparation(
   // A row's code that arrived during that wait, after the last ask, asks the programs the first
   // image binds of it now, waited for as those were (`askSlotPrograms`): its round was among them.
   // A row that asked at the last ask asks nothing again: no wait more for it.
-  if (askSlotPrograms(rt, gpuDevice, asked)) await pipelinesSettled(gpuDevice, true)
+  if (askSlotPrograms(rt, gpuDevice, asked, true)) await pipelinesSettled(gpuDevice, true)
   // Then what no frame waits for (`startProgramsAhead`), issued once every program the first image
-  // binds landed: it never shares the compiler with them. The effect kinds no image waits for (the
-  // motion blur, `KindRules.ahead`) with them: the first image is drawn without their passes, which
-  // join once they landed (#1677).
+  // binds landed: it never shares the compiler with them. With them, what no image waits for, the
+  // first one included (#1677): the effect kinds of that sort (the motion blur, `KindRules.ahead`)
+  // and the programs of the pass slots' rows of that sort (the traced reflections, the bounce,
+  // `PassSlot.ahead`). The first image is drawn without them; they join once they landed.
   startProgramsAhead(rt)
   askEffectChain(rt, gpuDevice, false)
+  startSlotsAhead(rt, gpuDevice)
   diag.engineDiagnostic('render-capabilities', 'Render paths ready', {
     surfaceVersion: gpu.surfaces?.version ?? null,
     deferredLighting: !!gpu.deferred,
