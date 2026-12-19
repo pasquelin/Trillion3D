@@ -261,14 +261,19 @@ export function worldChain(
   }
 }
 
-/** What every opening loads whatever the scene — the session's code, the renderer's unless its
- *  sessions are handed their engine (`ownEngine`), the SDK module and the page workers that cut its
- *  meshes (`warmPageWorkers`) —, asked as the world asks to open: read and parsed beside its
- *  scene's resolve, where a clockwork's began only once its gears were cut, its first image 0.7 s
- *  later. A failure is the opening's to say: each is asked again there. */
+/** What every opening loads whatever the scene — the session's code, the renderer's and its page
+ *  install passes unless its sessions are handed their engine (`ownEngine`), the SDK module and the
+ *  page workers that cut its meshes (`warmPageWorkers`) —, asked as the world asks to open: read
+ *  and parsed beside its scene's resolve, where a clockwork's began only once its gears were cut,
+ *  its first image 0.7 s later. The install passes' code every renderer's page cache awaits before
+ *  its first step (`grantWebgpuPagesCache`) was asked only there, a round trip after the renderer's
+ *  (#1677). A failure is the opening's to say: each is asked again there. */
 function warmOpening(ownEngine: boolean | undefined) {
   families.session.get()
-  if (!ownEngine) families.webgpu.get()
+  if (!ownEngine) {
+    families.webgpu.get()
+    families.pageInstall.get()
+  }
   void requireSdkWasm().catch(() => {})
   warmPageWorkers()
   warmBlueNoise()
