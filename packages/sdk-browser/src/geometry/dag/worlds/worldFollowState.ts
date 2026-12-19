@@ -27,7 +27,11 @@ import { alongside, NO_SOLO, soloWord, type HlodSolo } from '../../hlod/hlodSolo
  *    (`shown`);
  *  - its rows placed;
  *  - only loaded — its sources ask it loaded, none activated (`../../hlod/hlodCells.ts`): it
- *    switches as ever, and nothing in it is drawn, neither its content nor its children's actors. */
+ *    switches as ever, and nothing in it is drawn, neither its content nor its children's actors;
+ *  - where it stands to the view (`veilHolds`, `../../streaming/viewBand.ts`): `aside`, beside or
+ *    behind it, or `far`, ahead past the veil's reach; neither, ahead within it — or not told, as
+ *    every cell before a view ranks it. What the first image waits for of a cell not shown
+ *    (`holdsVeil`). */
 export const CELL_TOLD = {
   wished: 1,
   placed: 2,
@@ -35,6 +39,8 @@ export const CELL_TOLD = {
   lost: 8,
   rows: 16,
   dormant: 32,
+  aside: 64,
+  far: 128,
 } as const
 
 /** The words of each table the follower sends up. */
@@ -279,6 +285,23 @@ export function settleAll(s: Follow) {
     s.revision++
   }
   return s.placed.movedLinks.count + s.movedStates.count + s.files.moved.count > 0
+}
+
+/** Whether cell slot `at`, wished and not shown, holds the session's first image as the view band
+ *  it was told says (`veilHolds`): ahead within the veil's reach always; ahead past it only while
+ *  no stand-in is drawn over it — its own actor or one up the chain, there to be seen
+ *  (`actorOver`); beside or behind never. */
+export function holdsVeil(s: Follow, at: number) {
+  if (toldAt(s.told, at, CELL_TOLD.aside)) return false
+  const cell = at % s.world.cells
+  return !toldAt(s.told, at, CELL_TOLD.far) || !s.ready.actorOver(at - cell, cell)
+}
+
+/** Whether the file of slot `g`, wished and not shown, holds the session's first image: as its
+ *  HLOD 0 cell would (`holdsVeil`), always for a file in none. */
+export function fileHoldsVeil(s: Follow, g: number) {
+  const at = s.files.cellOf(g)
+  return at < 0 || holdsVeil(s, at)
 }
 
 /** Cell slot `at` of the world told `word` (`CELL_TOLD`), its readiness and its parent's marked,
