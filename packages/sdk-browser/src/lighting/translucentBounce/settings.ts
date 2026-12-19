@@ -37,6 +37,15 @@ const hasReaders = (rt: WebgpuPagesRuntime) =>
 export const wanted = (rt: WebgpuPagesRuntime, settings: TranslucentBounceValues) =>
   settings.translucentBounce && litImageShown(rt) && bounceLitImage(rt) && hasReaders(rt)
 
+/** Whether the volume's kernels are asked ahead, off the frame (`askTranslucentBounce`): as `wanted`, a surface the scene declares
+ *  that blends and whose pages have not joined yet reading it too (`ShadeCensus.blended`, #1677) — a session opened before its
+ *  scene's cuts landed asks them at prepare, as it would for a blended page. The volume itself is made for what is drawn (`wanted`). */
+export const wantedAhead = (rt: WebgpuPagesRuntime, settings: TranslucentBounceValues) =>
+  settings.translucentBounce &&
+  litImageShown(rt) &&
+  bounceLitImage(rt) &&
+  (hasReaders(rt) || !!rt.vis.shadeCensus?.blended)
+
 /** The view distance, centimetres, at which and past which the end distance is the setting's own: under it the scale is the view distance over it. The field keeps
  *  the scene farther for the reflections' rays (`worldFieldTraceViewDistance`), which is no reason for a longer volume. */
 const END_DISTANCE_VIEW_DISTANCE = 20000

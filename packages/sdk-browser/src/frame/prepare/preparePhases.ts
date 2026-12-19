@@ -102,7 +102,15 @@ export async function prepareMaterials(
   // that moves a surface into a class not compiled yet leaves its rows and its record as they were
   // until that class landed, no frame held on it (`materialHold.ts`); a slot the held record reads
   // stays resident until then, given back after.
-  vis.shadeCensus = createShadeCensus(allPages, vis.geometryBlocks, vis, tableRows(vis))
+  // The surfaces the scene declares and no page wears yet count too (`EngineContext.declared`): a
+  // session opened before its scene's cuts landed asks what their pages will need (#1677).
+  vis.shadeCensus = createShadeCensus(
+    allPages,
+    vis.geometryBlocks,
+    vis,
+    tableRows(vis),
+    rt.context.declared,
+  )
   // A graph written in place waits for the rasters that hold its program too (`graphRastersHeld`),
   // unless the device refused it (`graphsRefused`): its record keeps the values it wore.
   vis.materialTable.takeClassesBy(

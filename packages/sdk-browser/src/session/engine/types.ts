@@ -54,6 +54,7 @@ import type { WebgpuViewOptions } from '../../frame/backend/state/persistentView
 import type { TextureCaches } from '../../materials/texture/textureCaches.ts'
 import type { HdrViewsJob } from '../../frame/io/hdrCapture.ts'
 import type { JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
+import type { DeclaredSurfaces } from '../../visibility/passes/shadeCensus.ts'
 type ViewSize = { width: number; height: number }
 /** A view drawn beside the main one (`Engine.addView`). */
 export interface EngineView {
@@ -534,6 +535,10 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
    *  Given the view's test `holds`, only what stands in its band 1 or has no box known waits.
    *  Absent: nothing is. */
   arriving?: (holds?: (box: ArrayLike<number>) => boolean) => boolean
+  /** The surfaces the host's scene declares that no page of the session wears yet
+   *  (`MeasuredWorldOptions.declared`): the shade census counts them ahead of their pages
+   *  (`../../visibility/passes/shadeCensus.ts`). Absent: none. */
+  declared?: DeclaredSurfaces
   /** Reader of the cache's geometry pages; absent from a cache that carries none, whose slots are
    *  written from the index pages the arrivals left in memory (`../../frame/backend/readPage.ts`). */
   readGeometryPage?: (url: string, signal?: AbortSignal, priority?: number) => Promise<Uint8Array>

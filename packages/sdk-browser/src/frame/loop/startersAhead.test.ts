@@ -1,7 +1,8 @@
 // What no frame waits for is started by the one list a frame entry and prepare's end run
 // (`startProgramsAhead`), once the asks the first image waits for were issued: each starter of the
 // list is reached, in a scene where each has something to start — the imprints' classes, the
-// displaced classes, the lobed lit program, the front stage — again for the traced reflections'
+// displaced classes, the classes of the surfaces the scene declares ahead of their pages and their
+// displaced pipelines (`startDeclaredClasses`, #1677), the lobed lit program, the front stage — again for the traced reflections'
 // front layer, which no image waits for (`askTraceFrontStage`, #1677) —, the object shadows' depth stage, the
 // sorted translucency's combination and the temporal pass's smaller translucency steps —, and none
 // holds a frame (the water's subgroup tile list is its code's, started once its programs landed:
@@ -36,6 +37,7 @@ function aheadScene() {
   const started: string[] = []
   const stage = loggedStages(started)
   const classes = {
+    of: (key: number) => stage(`declared ${key}`),
     imprints: () => ({ of: (key: number) => stage(`imprint ${key}`) }),
     withEmissiveAo: () => classes,
     displaced: (key: number) => stage(`displaced ${key}`),
@@ -49,7 +51,14 @@ function aheadScene() {
     translucency: { reduced: {} },
   })
   Object.assign(rt.vis, {
-    shadeCensus: { ...census([5]), displaced: new Set([4]), lobed: true },
+    // A surface the scene declares, its pages not cut yet: its class 6, drawn displaced as 7.
+    shadeCensus: {
+      ...census([5]),
+      displaced: new Set([4]),
+      lobed: true,
+      ahead: [6],
+      aheadDisplaced: [7],
+    },
     shadeClasses: classes,
     blendPipelines: {
       front: (outputs: number) => stage(`front ${outputs}`),
@@ -75,6 +84,8 @@ function aheadScene() {
 const EVERY = [
   'imprint 5',
   'displaced 4',
+  'declared 6',
+  'displaced 7',
   'lobed',
   'front 1',
   'front 1',
