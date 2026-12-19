@@ -87,6 +87,25 @@ test('a lobed surface the scene holds and no resident row wears has its lobed re
   lighting.dispose()
 })
 
+test('prepare asks, held, the lobed resolve of a lobed surface the scene holds and no resident row wears yet: the first image a lobed row joins is lit with its lobes, held on nothing', async () => {
+  const { device, lighting, labels, draw } = await lobelessLighting()
+  const census = { lobed: true }
+  // Prepare's asks (`askFramePipelines(rt, true)`): the rows that stream in with the first images wear the lobe, and that image binds its code (#1677).
+  askLobedPrograms(runtime({ deferred: lighting, census }), device, true)
+  assert.equal(
+    pipelinesCompiling(device),
+    true,
+    "prepare waits for it, as for the first image's programs",
+  )
+  await pipelinesSettled(device, true)
+  // The first images: the lobed row joins one, which finds the lobed resolve made.
+  askLobedPrograms(runtime({ deferred: lighting, clusters: clustersOf(true), census }), device)
+  assert.equal(pipelinesCompiling(device), false, 'the image the lobed row joins is not held')
+  assert.equal(draw({ lobeless: false }), true, 'and is lit with its lobes')
+  assert.deepEqual(labels(), ['DIRECT_LOBELESS', 'DIRECT'])
+  lighting.dispose()
+})
+
 test('lobed blend items hold the frame until a lobed program lands, then are lit by it', async () => {
   const device = {} as GPUDevice
   let open = () => {}
