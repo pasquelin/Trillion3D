@@ -1,4 +1,4 @@
-import { localFileGlobs, TEST_TS_GLOBS } from './scripts/git/repository-files.ts'
+import { localFileGlobs, PHYSICS_LIBRARY, TEST_TS_GLOBS } from './scripts/git/repository-files.ts'
 import { MATHS_FORMS, MATHS_HOME, MATHS_ORACLES } from './scripts/lint/lint-maths.ts'
 import { UNBOUNDED_SPREADS } from './scripts/lint/lint-spread.ts'
 import { CAPPED_BUFFERS, MEMORY_DOORS, MEMORY_MADE } from './scripts/lint/lint-buffers.ts'
@@ -43,6 +43,7 @@ export default tseslint.config(
       'node_modules/**',
       'dist/**',
       ...localFileGlobs(),
+      `${PHYSICS_LIBRARY}/**`,
       '**/target/**',
       // Measurement bench outputs: extracted source trees are built there.
       '.mesure/**',

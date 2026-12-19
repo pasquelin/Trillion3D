@@ -32,6 +32,7 @@
   "exclude": [
     "**/node_modules/**",
     "**/target/**",
+    "packages/physics-jolt-wasm/**",
     "tests/fixtures/public",
     "packages/sdk-browser/**/*.test.ts"
   ]
