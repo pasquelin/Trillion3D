@@ -62,27 +62,38 @@ function gather(points: ArrayLike<number>, index: ArrayLike<number> | null, tria
     const a = 3 * corner(index, t, 0),
       b = 3 * corner(index, t, 1),
       c = 3 * corner(index, t, 2)
-    const e = [points[b] - points[a], points[b + 1] - points[a + 1], points[b + 2] - points[a + 2]]
-    const f = [points[c] - points[a], points[c + 1] - points[a + 1], points[c + 2] - points[a + 2]]
-    const x = e[1] * f[2] - e[2] * f[1],
-      y = e[2] * f[0] - e[0] * f[2],
-      z = e[0] * f[1] - e[1] * f[0]
+    // Scalars, no array a triangle: a mesh of a million triangles is read in one pass.
+    const ex = points[b] - points[a],
+      ey = points[b + 1] - points[a + 1],
+      ez = points[b + 2] - points[a + 2]
+    const fx = points[c] - points[a],
+      fy = points[c + 1] - points[a + 1],
+      fz = points[c + 2] - points[a + 2]
+    const x = ey * fz - ez * fy,
+      y = ez * fx - ex * fz,
+      z = ex * fy - ey * fx
     const doubled = length3(x, y, z)
     if (!(doubled > NO_AREA * extent * extent)) continue
-    const n: [number, number, number] = [x / doubled, y / doubled, z / doubled]
-    const d = n[0] * points[a] + n[1] * points[a + 1] + n[2] * points[a + 2]
-    const key = planeHash(n, d / extent)
+    const nx = x / doubled,
+      ny = y / doubled,
+      nz = z / doubled
+    const d = nx * points[a] + ny * points[a + 1] + nz * points[a + 2]
+    const key = planeHash(nx, ny, nz, d / extent)
     let list = byKey.get(key)
     if (!list) byKey.set(key, (list = []))
-    let group = list.find(
-      (g) =>
-        Math.abs(g.n[0] - n[0]) <= SAME_NORMAL &&
-        Math.abs(g.n[1] - n[1]) <= SAME_NORMAL &&
-        Math.abs(g.n[2] - n[2]) <= SAME_NORMAL &&
-        Math.abs(g.d - d) <= SAME_OFFSET * extent,
-    )
+    let group: Group | undefined
+    for (const g of list)
+      if (
+        Math.abs(g.n[0] - nx) <= SAME_NORMAL &&
+        Math.abs(g.n[1] - ny) <= SAME_NORMAL &&
+        Math.abs(g.n[2] - nz) <= SAME_NORMAL &&
+        Math.abs(g.d - d) <= SAME_OFFSET * extent
+      ) {
+        group = g
+        break
+      }
     if (!group) {
-      group = { n, d, area: 0, tris: [] }
+      group = { n: [nx, ny, nz], d, area: 0, tris: [] }
       list.push(group)
       groups.push(group)
     }
@@ -93,12 +104,12 @@ function gather(points: ArrayLike<number>, index: ArrayLike<number> | null, tria
 }
 
 /** A number for a plane of unit normal `n` and offset `d` (in extents), quantized: one plane's triangles share it. */
-function planeHash(n: readonly number[], d: number) {
+function planeHash(nx: number, ny: number, nz: number, d: number) {
   const q = (v: number) => Math.round(v * 2 ** 14) | 0
   return (
-    (Math.imul(q(n[0]), 73856093) ^
-      Math.imul(q(n[1]), 19349663) ^
-      Math.imul(q(n[2]), 83492791) ^
+    (Math.imul(q(nx), 73856093) ^
+      Math.imul(q(ny), 19349663) ^
+      Math.imul(q(nz), 83492791) ^
       Math.imul(q(d), 2654435761 | 0)) >>>
     0
   )
@@ -118,13 +129,19 @@ function tightestEdge(g: Group, points: ArrayLike<number>, index: ArrayLike<numb
     if (!(l > 0)) continue
     const u = [e[0] / l, e[1] / l, e[2] / l]
     const v = [ny * u[2] - nz * u[1], nz * u[0] - nx * u[2], nx * u[1] - ny * u[0]]
-    let [s0, t0, s1, t1] = [Infinity, Infinity, -Infinity, -Infinity]
+    let s0 = Infinity,
+      t0 = Infinity,
+      s1 = -Infinity,
+      t1 = -Infinity
     for (const t of g.tris)
       for (let c = 0; c < 3; c++) {
         const p = 3 * corner(index, t, c)
         const s = points[p] * u[0] + points[p + 1] * u[1] + points[p + 2] * u[2],
           w = points[p] * v[0] + points[p + 1] * v[1] + points[p + 2] * v[2]
-        ;[s0, t0, s1, t1] = [Math.min(s0, s), Math.min(t0, w), Math.max(s1, s), Math.max(t1, w)]
+        s0 = Math.min(s0, s)
+        t0 = Math.min(t0, w)
+        s1 = Math.max(s1, s)
+        t1 = Math.max(t1, w)
       }
     const area = (s1 - s0) * (t1 - t0)
     if (area < least) [least, best] = [area, [u[0], u[1], u[2]]]
@@ -153,11 +170,17 @@ function lay(
     const [px, py, pz] = [points[v] - ox, points[v + 1] - oy, points[v + 2] - oz]
     return [px * ux + py * uy + pz * uz, px * vx + py * vy + pz * vz]
   }
-  let [s0, t0, s1, t1] = [Infinity, Infinity, -Infinity, -Infinity]
+  let s0 = Infinity,
+    t0 = Infinity,
+    s1 = -Infinity,
+    t1 = -Infinity
   for (const t of g.tris)
     for (let c = 0; c < 3; c++) {
       const [s, u] = st(3 * corner(index, t, c))
-      ;[s0, t0, s1, t1] = [Math.min(s0, s), Math.min(t0, u), Math.max(s1, s), Math.max(t1, u)]
+      s0 = Math.min(s0, s)
+      t0 = Math.min(t0, u)
+      s1 = Math.max(s1, s)
+      t1 = Math.max(t1, u)
     }
   const [ws, wt] = [s1 - s0, t1 - t0]
   const at = k * FACE_FLOATS
@@ -214,6 +237,12 @@ export function flatFaces(points: ArrayLike<number>, index: ArrayLike<number> | 
 
 /** Each geometry's table, with the version it was made at. */
 const made = new WeakMap<Geometry, { version: number; faces: FlatFaces }>()
+
+/** Holds `faces` as `geometry`'s at its version, made where its triangles were cut, off the main
+ *  thread (`geometry/work/task.ts`): `flatFacesOf` reads them, never makes them again. */
+export function holdFlatFaces(geometry: Geometry, faces: FlatFaces) {
+  made.set(geometry, { version: geometry.version, faces })
+}
 
 /** The flat faces of `geometry`, made at its first read and again when its version moves; none for a geometry of no
  *  positions. */

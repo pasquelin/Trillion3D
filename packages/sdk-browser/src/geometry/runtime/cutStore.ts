@@ -21,12 +21,13 @@ import { indexedDbCutStore } from './cutStoreIndexedDb.ts'
  * The version of what shapes a kept cut beside the module that cuts it (`sdkWasmIdentity`) and the
  * answer's layout (`PAGE_TASK_PROTOCOL`): the JavaScript that reads the module's answer into pages
  * (`readCut`, `readPages`), builds the tree rays walk (`rayTracingTreeOf`) with its triangles'
- * digest (`RayTracingTree.digest`) and an assembly's roots (`assembleRoots`). Bump it
+ * digest (`RayTracingTree.digest`), the flat faces (`flatFacesOf`) and an assembly's roots
+ * (`assembleRoots`). Bump it
  * with any change to them that changes a cut: a cut kept under another version is another key,
  * never read.
  * @internal Read by cutStore.test.ts.
  */
-export const CUT_STORE_VERSION = 6
+export const CUT_STORE_VERSION = 7
 
 /** What the store keeps under a key: a cut, and the digest of the whole of it (`entryDigest`),
  *  written with it and checked when it is read back.
