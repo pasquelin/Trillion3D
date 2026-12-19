@@ -339,15 +339,19 @@ export const surfaceHitOf = (
 const awaited = (state: SurfaceAtlasFrameState) =>
   state.demanded && !state.atlases && !state.refused && state.why === null
 
-/** Whether the cache has work left, is awaited (`awaited`), or an atlas view is shown: a frame that is
- *  still is not held. The view follows the cache's own clocks — the age of a page —, which an image advances. */
+/** The atlas view that reads the cache's clock (`ATLAS_VIEWS`): the age of a page, which an image advances. */
+const CLOCKED_ATLAS_VIEW = ATLAS_VIEWS['surface-atlas-age']
+
+/** Whether the cache has work left, is awaited (`awaited`), or the atlas view shown reads its clock: a frame that
+ *  is still is not held. The age of a page follows the cache's own clock, which an image advances; the other atlas
+ *  views show what the atlas holds, which only the cache's work changes, and an idle cache shown in one is held. */
 export const surfaceAtlasBusy = (
   rt: Pick<WebgpuPagesRuntime, 'surfaceAtlas' | 'run' | 'context'>,
 ) => {
   const state = rt.surfaceAtlas
   return (
     (!!state && (state.busy || awaited(state) || surfaceAtlasViewsAsked(rt, state.settings))) ||
-    atlasViewOf(rt.run.diagnostic) !== undefined
+    atlasViewOf(rt.run.diagnostic) === CLOCKED_ATLAS_VIEW
   )
 }
 
