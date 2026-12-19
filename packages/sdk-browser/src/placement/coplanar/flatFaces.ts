@@ -220,12 +220,35 @@ function cover(p: readonly (readonly [number, number])[], masks: Uint32Array, ba
     }
 }
 
+/** The larger area first, then the earlier first triangle: a total order, each triangle in one
+ *  group. */
+const larger = (a: Pick<Group, 'area' | 'tris'>, b: Pick<Group, 'area' | 'tris'>) =>
+  b.area - a.area || a.tris[0] - b.tris[0]
+
+/** The first `most` of `groups` in the order `larger` sorts them — the same as sorting them all —,
+ *  kept as they come: a curved mesh of a million triangles is a million groups, never sorted.
+ *  @internal Read by coplanarLayers.test.ts. */
+export function largest<G extends Pick<Group, 'area' | 'tris'>>(groups: G[], most: number) {
+  const kept: G[] = []
+  for (const g of groups) {
+    if (kept.length === most && larger(g, kept[most - 1]) >= 0) continue
+    let low = 0,
+      high = kept.length
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (larger(kept[mid], g) < 0) low = mid + 1
+      else high = mid
+    }
+    kept.splice(low, 0, g)
+    if (kept.length > most) kept.pop()
+  }
+  return kept
+}
+
 /** @internal The flat faces of the triangles of `points` by `index` (none: a list, three vertices a triangle). */
 export function flatFaces(points: ArrayLike<number>, index: ArrayLike<number> | null): FlatFaces {
   const triangles = Math.floor((index ? index.length : points.length / 3) / 3)
-  const groups = gather(points, index, triangles)
-    .sort((a, b) => b.area - a.area || a.tris[0] - b.tris[0])
-    .slice(0, FLAT_FACES_MAX)
+  const groups = largest(gather(points, index, triangles), FLAT_FACES_MAX)
   const out = {
     count: groups.length,
     planes: new Float64Array(groups.length * FACE_FLOATS),
