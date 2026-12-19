@@ -5,6 +5,9 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { createWorldCuts, widenCutOrder } from './cuts.ts'
+import { flatFaces, flatFacesOf } from '../../placement/coplanar/flatFaces.ts'
+import { readPoints } from '../../../../sdk-core/src/world/geometry/bounds.ts'
+import { everyTriangle } from '../../../../sdk-core/src/world/geometry/corners.ts'
 import { cutRank, followPageWorkView } from '../../geometry/work/host.ts'
 import { loadRank } from '../../geometry/streaming/viewBand.ts'
 import { memoryCutStore, withCutStore } from '../../geometry/runtime/cutStore.fixture.ts'
@@ -307,5 +310,20 @@ test('a large static surface wears its stand-in first, then its own cut once it 
   assert.equal(own.standIn, undefined, 'its own cut once it landed')
   assert.equal(cuts.standIn(mesh), undefined)
   assert.ok(first.replaced && first.released, 'the stand-in let go')
+  cuts.dispose()
+})
+
+// The coplanar detector made a mesh's flat faces on the main thread at its first image: 324 ms for
+// a sea, more for a tree (#1677). They are made where the mesh is cut, held with its resource and
+// read as made there. Mutants, each red: no flat faces made with the cut; none held (`newResource`).
+test("a static mesh's flat faces come made with its cut, the ones the detector would make", async () => {
+  const cuts = createWorldCuts()
+  const cut = (await cuts.of(object.mesh(geometry.box(1, 2, 3, 4, 4, 4), material.meshStandard())))!
+  const made = cut.runtime.flatFaces!
+  assert.ok(made && made.count === 6, 'a box keeps its six faces')
+  assert.equal(flatFacesOf(cut.geometry), made, 'held: never made again here')
+  const position = cut.geometry.attributes.position!
+  const fresh = flatFaces(readPoints(position), everyTriangle(cut.geometry))
+  assert.deepEqual(fresh, { count: made.count, planes: made.planes, masks: made.masks })
   cuts.dispose()
 })

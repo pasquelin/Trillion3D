@@ -23,6 +23,8 @@ export type RuntimePrimitive = {
   unknownJoints?: PageCutPayload['unknownJoints']
   /** A stand-in's (`standIn.ts`): the error of its coarse triangles, in the mesh's units. */
   standIn?: number
+  /** Its triangles' flat faces, made where they were cut (`PageCutPayload.flatFaces`). */
+  flatFaces?: PageCutPayload['flatFaces']
 }
 
 /** A dynamic primitive's held box: six numbers, the least corner then the greatest. */
@@ -135,6 +137,7 @@ export async function cutRuntimePrimitive(
     ...(cut.roots && { roots: cut.roots }),
     ...(cut.unknownJoints && { unknownJoints: cut.unknownJoints }),
     ...(cut.standIn !== undefined && { standIn: cut.standIn }),
+    ...(cut.flatFaces && { flatFaces: cut.flatFaces }),
   }
 }
 
