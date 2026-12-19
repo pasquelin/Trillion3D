@@ -25,7 +25,6 @@ import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import { families } from '../host/families.ts'
 import { createWorldContents } from './contents.ts'
 import type { ModelSession } from './models/modelJoin.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { running, type World } from './restyle.fixture.ts'
 import { bytesPerCall } from '../../../../../tests/kit/assert/bytesPerCall.ts'
@@ -100,7 +99,7 @@ const meshOf = (shape: Geometry, opaque: boolean) =>
 /** An idle frame, a pure add and a pure remove of `opaque` meshes or blended ones, counted: no
  *  change set, no family fetched, and no pose written while idle. */
 async function pureChanges(t: TestContext, opaque: boolean) {
-  const world = engineWorld(t, undefined, BACKEND, { clock: QUIET })
+  const world = engineWorld(t, undefined, undefined, { clock: QUIET })
   const kept = meshOf(geometry.box(1, 1, 1), opaque)
   world.scene.add(kept)
   await running(world, () => world.draws(kept))
