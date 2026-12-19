@@ -24,6 +24,7 @@ import {
   PLACEMENT_EVALUATE,
   PLACEMENT_FADE_SHIFT,
   PLACEMENT_HLOD_SHIFT,
+  PLACEMENT_WORLD_SWITCHED,
   PLACEMENT_HOLDOUT,
   PLACEMENT_INFO,
   PLACEMENT_LAYER_MASK,
@@ -150,7 +151,7 @@ export function replayDecode(bytes: DecodeBytes, pass: number) {
     const flags = info[c + cluster.flags],
       wpo = info[c + cluster.wpo],
       switches = placements.u[p + place.switches]
-    const arrival = info[c + cluster.arrival]
+    const arrival = (switches & PLACEMENT_WORLD_SWITCHED) !== 0 ? 0 : info[c + cluster.arrival]
     pages.u[out + page.flags] =
       (flags |
         ((switches & PLACEMENT_HOLDOUT) !== 0 ? FLAG_HOLDOUT : 0) |
