@@ -121,6 +121,29 @@ function bindSlot(
 /** The stamp of a state no tick wrote. */
 const NO_TICK = 0xffffffff
 
+/** A slot, the bodies it is among, its pose (7 numbers) and its velocities (6). */
+type Landed = [
+  index: number,
+  bodies: PosedBodies,
+  pose: ArrayLike<number>,
+  velocity: ArrayLike<number>,
+]
+
+/** Slot `index`'s body, which no record of the module's places, drawn at `pose` at once, moving as
+ *  `velocity` says: where the GPU debris let go of it. */
+function landAt(store: PoseStore, ...[index, bodies, pose, velocity]: Landed) {
+  const { state, placer } = store,
+    g = bodies.generation[index]
+  state.velocity.set(velocity, index * 6)
+  // No tick is this one: the page reads the velocity anew, and the body's next record after it.
+  state.stamp[index] = NO_TICK
+  placer.begin()
+  if (placer.bound[index] !== g)
+    bindSlot(store, index, g, bodies.meshes[index], undefined, bodies.slots.physicsAt(index))
+  placer.place(index, pose, 0)
+  placer.end()
+}
+
 /** The record's sleep, tick `tick` and velocities into the state `into`; whether it is asleep. */
 function noteState(
   into: BodyStates,
@@ -300,19 +323,8 @@ export function createPhysicsPoses(
       generationNow = generation
       return steps2.apply(t, waiting, alive, drawAll)
     },
-    /** Slot `index`'s body, which no record of the module's places, drawn at `pose` (7 numbers) at
-     *  once, moving as `velocity` says (6 numbers): where the GPU debris let go of it. */
-    land(index: number, bodies: PosedBodies, pose: ArrayLike<number>, velocity: ArrayLike<number>) {
-      store.state.velocity.set(velocity, index * 6)
-      // No tick is this one: the page reads the velocity anew, and the body's next record after it.
-      store.state.stamp[index] = NO_TICK
-      const g = bodies.generation[index]
-      placer.begin()
-      if (bound[index] !== g)
-        bindSlot(store, index, g, bodies.meshes[index], undefined, bodies.slots.physicsAt(index))
-      place(index, pose, 0)
-      placer.end()
-    },
+    /** `landAt`. */
+    land: (...landed: Landed) => landAt(store, ...landed),
     /** What the bodies' physics reads lags while `on` (`lagStates`). */
     lag: (on: boolean) => lagStates(store, on),
     /** A held tick's pose records read into what the bodies' physics reads (`noteHeld`). */

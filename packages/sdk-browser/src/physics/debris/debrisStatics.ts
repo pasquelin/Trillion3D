@@ -5,6 +5,14 @@ import type { Bodied } from '../bodies/bodied.ts'
 import type { MadeBody } from '../bodies/bodies.ts'
 import { libraryBody, stopsDebris } from './debrisBodies.ts'
 
+/** Why no debris may fly among the page's bodies that stop them; none where they may. */
+const refusalOf = (moving: ReadonlySet<number>, unnamed: ReadonlySet<number>) =>
+  moving.size
+    ? 'a body that moves stops debris, which the GPU meets on static bodies alone'
+    : unnamed.size
+      ? 'a static body has a shape the GPU cannot meet (a tapered cylinder, or a height field whose materials have a friction of their own)'
+      : undefined
+
 /**
  * The page's bodies that stop debris, by slot: the static ones, given to the GPU driver as they stand,
  * and what the driver cannot meet — a body that moves, a shape it has no name for —, which keeps every
@@ -64,12 +72,7 @@ export function createDebrisStatics(
       }
       return true
     },
-    /** Why no debris may fly among the page's bodies; none where they may. */
-    refusal: () =>
-      moving.size
-        ? 'a body that moves stops debris, which the GPU meets on static bodies alone'
-        : unnamed.size
-          ? 'a static body has a shape the GPU cannot meet (a tapered cylinder, or a height field whose materials have a friction of their own)'
-          : undefined,
+    /** `refusalOf`. */
+    refusal: () => refusalOf(moving, unnamed),
   }
 }

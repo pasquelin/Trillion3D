@@ -58,140 +58,190 @@ function worldRefusal(c: SessionParts, { timing, flooded }: DebrisWorld) {
   return atRest(c.root) ? undefined : 'the scene itself is moved'
 }
 
-export function createSessionDebris(c: SessionParts, world: DebrisWorld) {
-  const { bodies } = c,
-    flying = new Map<number, Flying>(),
-    told = new Set<string>()
+/** The session's debris as its functions share them. */
+function debrisOf(c: SessionParts, world: DebrisWorld) {
   const flight = createDebrisFlight(world.gravity, Math.max(1, c.budget.decorative), () => {
     statics.given()
     c.invalidate()
   })
-  const statics = createDebrisStatics(bodies.meshes, flight.driver)
-  let parents: ParentsOnGpu | undefined,
-    drawn: Drawn[] | undefined,
-    epoch = NaN,
-    steps = 0
-  /** Says once why debris stay in the module. */
-  const tell = (why: string) => {
-    if (told.has(why)) return
-    told.add(why)
-    log.warn(`Debris are simulated by the worker, not on the GPU: ${why}.`)
+  const statics = createDebrisStatics(c.bodies.meshes, flight.driver)
+  return {
+    ...{ c, world, flight, statics, flying: new Map<number, Flying>() },
+    /** What was said of why debris stay in the module. */
+    told: new Set<string>(),
+    parents: undefined as ParentsOnGpu | undefined,
+    /** The flying ones whose row follows them, listed anew as one comes, goes or is linked. */
+    drawn: undefined as Drawn[] | undefined,
+    /** The rows' epoch the bodies were linked at, and the steps since the last look at rests. */
+    ...{ epoch: NaN, steps: 0 },
   }
-  const refusal = () => worldRefusal(c, world) ?? statics.refusal() ?? flight.stopped()
+}
+type Debris = ReturnType<typeof debrisOf>
 
-  /** Slot `index`'s body out of the driver, its mesh at `at`, else where the driver last knew it. */
-  function land(index: number, one: Flying, driver: DebrisDriver, at?: readonly number[]) {
-    const state = driver.state(index),
-      pose = at ?? [...state.position, ...state.rotation]
-    flying.delete(index)
-    drawn = undefined
-    driver.remove(index)
-    unlinkRow(parents, one)
-    if (!flying.size) parents?.move([], null)
-    if (one.mesh._link) c.poses.land(index, bodies, pose, [...state.linear, ...state.angular])
-    else {
-      one.mesh.position.set(pose[0], pose[1], pose[2])
-      one.mesh.quaternion.set(pose[3], pose[4], pose[5], pose[6])
-    }
-    return { state, pose }
+/** Says `why` debris stay in the module, once. */
+function tell({ told }: Debris, why: string) {
+  if (told.has(why)) return
+  told.add(why)
+  log.warn(`Debris are simulated by the worker, not on the GPU: ${why}.`)
+}
+
+/** Why no debris may fly now; none where they may. */
+const refusal = ({ c, world, statics, flight }: Debris) =>
+  worldRefusal(c, world) ?? statics.refusal() ?? flight.stopped()
+
+/** Slot `index`'s body out of the driver, its mesh at `at`, else where the driver last knew it. */
+function land(d: Debris, index: number, one: Flying, driver: DebrisDriver, at?: readonly number[]) {
+  const { c, parents, flying } = d,
+    { mesh } = one
+  const state = driver.state(index),
+    pose = at ?? [...state.position, ...state.rotation]
+  flying.delete(index)
+  d.drawn = undefined
+  driver.remove(index)
+  unlinkRow(parents, one)
+  if (!flying.size) parents?.move([], null)
+  if (mesh._link) c.poses.land(index, c.bodies, pose, [...state.linear, ...state.angular])
+  else {
+    mesh.position.set(pose[0], pose[1], pose[2])
+    mesh.quaternion.set(pose[3], pose[4], pose[5], pose[6])
   }
-  /** Slot `index`'s body made in the module, at `at`, else where the driver last knew it, moving as it
-   *  moved; whether the driver held it. */
-  function handOver(index: number, at?: readonly number[]) {
-    const one = flying.get(index),
-      driver = flight.driver()
-    if (!one || !driver) return false
-    const { shape, scale } = one,
-      { state, pose } = land(index, one, driver, at)
-    const position = pose.slice(0, 3),
-      quaternion = pose.slice(3, 7)
-    const made = { pose: { position, quaternion, scale }, shape, asleep: false }
-    bodies.intoModule(index, made, state.linear, state.angular)
+  return { state, pose }
+}
+
+/** Slot `index`'s body made in the module, at `at`, else where the driver last knew it, moving as it
+ *  moved; whether the driver held it. */
+function handOver(d: Debris, index: number, at?: readonly number[]) {
+  const one = d.flying.get(index),
+    driver = d.flight.driver()
+  if (!one || !driver) return false
+  const { shape, scale } = one,
+    { state, pose } = land(d, index, one, driver, at)
+  const placed = { position: pose.slice(0, 3), quaternion: pose.slice(3, 7), scale }
+  d.c.bodies.intoModule(index, { pose: placed, shape, asleep: false }, state.linear, state.angular)
+  return true
+}
+const handAllOver = (d: Debris) => {
+  for (const index of [...d.flying.keys()]) handOver(d, index)
+}
+
+/** The driver follows the device the engine draws on: another one — the engine made again — holds none
+ *  of the bodies. */
+function follow(d: Debris, next: ParentsOnGpu | undefined) {
+  const same = d.flight.on(next?.device)
+  if (!same) {
+    // The composition of the engine that left went with it: nothing is unlinked there.
+    d.parents = undefined
+    handAllOver(d)
+  }
+  d.parents = next
+  if (!same) d.flight.start(next?.device, (why) => tell(d, why))
+}
+
+/** The rows follow the bodies: linked again where the meshes changed rows, each body whose row cannot
+ *  follow handed over. */
+function linkAll(d: Debris, parents: ParentsOnGpu) {
+  const { root } = d.c,
+    now = root._link?.seatEpoch?.() ?? 0
+  if (now === d.epoch) return
+  d.epoch = now
+  d.drawn = undefined
+  for (const [index, one] of d.flying) if (!linkRow(root, parents, one)) handOver(d, index)
+}
+
+/** Ends the life of the bodies at rest, and hands over those no row draws. */
+function look(d: Debris, driver: DebrisDriver) {
+  const { c, flying } = d
+  d.steps = 0
+  for (const [index, one] of flying)
+    if (driver.pose(index).exact) c.retire(index, true)
+    else if (!one.linked && one.seen) handOver(d, index)
+    else one.seen = true
+  // No tick of the module tells of those that ended here.
+  c.stats.bodies = c.bodies.count.bodies
+}
+
+/** The next image draws the flying bodies, at the time the frame draws. */
+function draw(d: Debris, driver: DebrisDriver, parents: ParentsOnGpu) {
+  const { clock } = d.c
+  d.drawn ??= [...d.flying]
+    .filter(([, one]) => one.linked)
+    .map(([index, { parent }]) => ({ record: driver.slotOf(index)!, parent }))
+  d.flight.place(d.drawn, clock.left / clock.pace.fixedStep)
+  const moved = d.drawn.map(({ parent }) => parent)
+  // One the composition let go of: all are linked again at the next frame.
+  if (!parents.move(moved, d.flight.write())) d.epoch = NaN
+}
+
+/** Whether the driver takes `mesh`'s body, made as `made` in slot `index`. */
+function take(d: Debris, mesh: Bodied, index: number, made: MadeBody) {
+  const { flight, parents, c } = d,
+    driver = flight.driver()
+  if (!driver || !parents || !fliesAlone(mesh, made)) return false
+  const why = refusal(d)
+  if (why) return (tell(d, why), false)
+  const body = libraryBody(mesh, made)
+  if (!body || body.continuous || driver.serves(body) !== true) return false
+  const { position, quaternion } = made.pose,
+    { x, y, z } = made.pose.scale
+  const one: Flying = {
+    ...flyingLink(mesh, position, quaternion, made.pose.scale),
+    ...{ shape: made.shape, scale: { x, y, z }, seen: false },
+    start: [...Array.from(position), ...Array.from(quaternion)],
+  }
+  if (!linkRow(c.root, parents, one)) return false
+  driver.add(index, body)
+  d.flying.set(index, one)
+  d.drawn = undefined
+  flight.wake()
+  return true
+}
+
+/** The frame of the flying bodies: `owed` fixed steps taken, what rests let go of, the others drawn;
+ *  whether they are still on their way. */
+function fly(d: Debris, driver: DebrisDriver, parents: ParentsOnGpu, owed: number) {
+  const { flight, flying, c } = d
+  const halted = () => {
+    const why = refusal(d)
+    if (!why) return false
+    tell(d, why)
+    handAllOver(d)
     return true
   }
-  const handAllOver = () => {
-    for (const index of [...flying.keys()]) handOver(index)
-  }
-  /** The driver follows the device the engine draws on: another one — the engine made again — holds
-   *  none of the bodies. */
-  function follow(next: ParentsOnGpu | undefined) {
-    if (flight.on(next?.device)) return void (parents = next)
-    // The composition of the engine that left went with it: nothing is unlinked there.
-    parents = undefined
-    handAllOver()
-    parents = next
-    flight.start(next?.device, tell)
-  }
-  /** The rows follow the bodies: those whose meshes changed rows linked again, each body whose row
-   *  cannot follow handed over. */
-  function linkAll() {
-    const now = c.root._link?.seatEpoch?.() ?? 0
-    if (now === epoch) return
-    epoch = now
-    drawn = undefined
-    for (const [index, one] of flying) if (!linkRow(c.root, parents!, one)) handOver(index)
-  }
-  /** Ends the life of the bodies at rest, and hands over those no row draws. */
-  function look(driver: DebrisDriver) {
-    steps = 0
-    for (const [index, one] of flying)
-      if (driver.pose(index).exact) c.retire(index, true)
-      else if (!one.linked && one.seen) handOver(index)
-      else one.seen = true
-    // No tick of the module tells of those that ended here.
-    c.stats.bodies = bodies.count.bodies
-  }
-  function draw(driver: DebrisDriver) {
-    const { clock } = c
-    drawn ??= [...flying]
-      .filter(([, one]) => one.linked)
-      .map(([index, { parent }]) => ({ record: driver.slotOf(index)!, parent }))
-    flight.place(drawn, clock.left / clock.pace.fixedStep)
-    if (
-      !parents!.move(
-        drawn.map(({ parent }) => parent),
-        flight.write(),
-      )
-    )
-      epoch = NaN
-  }
+  if (halted()) return false
+  linkAll(d, parents)
+  flight.step(owed, c.clock.pace.fixedStep)
+  if (halted()) return false
+  d.steps += owed
+  if (d.steps >= LOOK_EVERY || !flight.awake()) look(d, driver)
+  if (flying.size) draw(d, driver, parents)
+  return flight.awake()
+}
 
-  bodies.meshes.forEach((_, index) => statics.joined(index))
+/** The debris of the session of parts `c`, in `world`. */
+export function createSessionDebris(c: SessionParts, world: DebrisWorld) {
+  const d = debrisOf(c, world),
+    { flying, flight, statics } = d
+  c.bodies.meshes.forEach((_, index) => statics.joined(index))
   return {
     /** Whether the driver takes `mesh`'s body, made as `made` in slot `index`; any other that stops
      *  debris is one for them to meet. */
     take(mesh: Bodied, index: number, made: MadeBody) {
       statics.joined(index, made)
-      const driver = flight.driver()
-      if (!driver || !parents || !fliesAlone(mesh, made)) return false
-      const why = refusal()
-      if (why) return (tell(why), false)
-      const body = libraryBody(mesh, made)
-      if (!body || body.continuous || driver.serves(body) !== true) return false
-      const { position, quaternion, scale } = made.pose,
-        { x, y, z } = scale
-      const start = [...Array.from(position), ...Array.from(quaternion)]
-      const one = flyingLink(mesh, position, quaternion, scale)
-      if (!linkRow(c.root, parents, one)) return false
-      driver.add(index, body)
-      flying.set(index, { ...one, shape: made.shape, scale: { x, y, z }, start, seen: false })
-      drawn = undefined
-      flight.wake()
-      return true
+      return take(d, mesh, index, made)
     },
     /** Slot `index`'s body leaves the world; whether the driver held it, and not the module. */
     left(index: number) {
       const one = flying.get(index),
         driver = flight.driver()
-      if (one && driver) land(index, one, driver)
+      if (one && driver) land(d, index, one, driver)
       else if (statics.left(index)) flight.wake()
       return !!one
     },
     holds: (index: number) => flying.has(index),
-    handOver,
+    handOver: (index: number) => handOver(d, index),
     /** The page wrote slot `index`'s body: one the driver holds is the module's from now on, a static
      *  one is given to the driver again. */
-    touched: (index: number) => void (handOver(index) || statics.touched(index)),
+    touched: (index: number) => void (handOver(d, index) || statics.touched(index)),
     /** The page moved or hid slot `index`'s mesh, which stands at `position` turned by `quaternion`:
      *  whether the driver held its body, now the module's, there — or where it flew, where the page only
      *  hid it, its mesh at the pose it started at. */
@@ -199,27 +249,16 @@ export function createSessionDebris(c: SessionParts, world: DebrisWorld) {
       const one = flying.get(index)
       if (!one) return (statics.touched(index), false)
       const at = [...Array.from(position), ...Array.from(quaternion)]
-      return handOver(index, sameValues(at, one.start) ? undefined : at)
+      return handOver(d, index, sameValues(at, one.start) ? undefined : at)
     },
-    /** The frame's debris: `owed` fixed steps taken, what rests let go of, the others drawn through
-     *  `next`, the engine's composition; whether they are still on their way. */
+    /** The frame's debris (`fly`), drawn through `next`, the engine's composition. */
     frame(next: ParentsOnGpu | undefined, owed: number) {
-      follow(next)
+      follow(d, next)
       const driver = flight.driver()
-      if (!driver) return false
+      if (!driver || !next) return false
       if (statics.settle()) flight.wake()
-      const why = flying.size ? refusal() : undefined
-      if (why) return (tell(why), handAllOver(), false)
       flight.see(c.view.sent)
-      if (!flying.size) return false
-      linkAll()
-      flight.step(owed, c.clock.pace.fixedStep)
-      const stopped = flight.stopped()
-      if (stopped) return (tell(stopped), handAllOver(), false)
-      steps += owed
-      if (steps >= LOOK_EVERY || !flight.awake()) look(driver)
-      if (flying.size) draw(driver)
-      return flight.awake()
+      return flying.size > 0 && fly(d, driver, next, owed)
     },
     /** The session ends, its bodies gone already. */
     dispose: () => flight.dispose(),

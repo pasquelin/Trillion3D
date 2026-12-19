@@ -113,6 +113,26 @@ function addRigid(writer: CommandWriter, mesh: Matter, id: number, made: MadeBod
   writer.add(addCommand(mesh, id, type, made, filter))
 }
 
+/** A slot, its body as it is made, and the velocities it moves at. */
+type Sent = [index: number, made: MadeBody, linear: number[], angular: number[]]
+
+/** Slot `index`'s body, held so far by the GPU debris, made in the module as `made` says, moving at
+ *  `linear` and `angular`: as the physics it was made with stands, whatever its mesh holds since. */
+function intoModule(
+  writer: CommandWriter,
+  slots: BodySlots,
+  ...[index, made, linear, angular]: Sent
+) {
+  const mesh = slots.meshes[index],
+    physics = slots.physicsAt(index)
+  if (!mesh || !physics) return
+  const { visible, material } = mesh,
+    matter = { physics, visible, material } as Matter
+  addRigid(writer, matter, engineId(index, slots.generation[index]), made)
+  writer.velocity(index, linear)
+  writer.angularVelocity(index, angular)
+}
+
 /** The character's capsule, by its engine id, and the eye it carries (`SessionParts.touched`). */
 type Capsule = { readonly id: number; readonly eye: Object3D | null }
 
@@ -281,12 +301,14 @@ function createBodyAdder(
  *  scaled (`softPlacement.h`); any other after, its slot given back first, so a rescale needs
  *  none past the budget. Throws, the old body out, when the new one is refused. */
 function remakeBody(
+  gpu: OnGpu,
   slots: BodySlots,
   count: BodyLedger['count'],
   index: number,
   release: (index: number) => void,
   add: (mesh: Bodied, carries?: number) => void,
 ) {
+  gpu.debris?.handOver(index)
   const p = slots.physicsAt(index),
     mesh = slots.meshes[index]
   if (!p || !mesh) return
@@ -450,26 +472,8 @@ export function createPhysicsBodies(
     /** What the bodies, and the shapes they share, count against the budget. */
     ledger,
     count: ledger.count,
-    add,
-    removeAt,
-    /** The GPU debris that hold some of the bodies (`OnGpu`). */
-    gpu,
-    /** Slot `index`'s body, held so far by the GPU debris, made in the module as `made` says, moving at
-     *  `linear` and `angular`: as the physics it was made with stands, whatever its mesh holds since. */
-    intoModule(index: number, made: MadeBody, linear: number[], angular: number[]) {
-      const mesh = slots.meshes[index],
-        physics = slots.physicsAt(index)
-      if (!mesh || !physics) return
-      const { visible, material } = mesh
-      addRigid(
-        writer,
-        { physics, visible, material } as Matter,
-        engineId(index, slots.generation[index]),
-        made,
-      )
-      writer.velocity(index, linear)
-      writer.angularVelocity(index, angular)
-    },
+    ...{ add, removeAt, gpu },
+    intoModule: (...sent: Sent) => intoModule(writer, slots, ...sent),
     /** The mesh an engine id names, or `null` once that body left its slot. */
     meshOf: slots.meshOf,
     /** Whether the body an engine id names moves, as the physics made it (`createBodySlots`). */
@@ -485,10 +489,7 @@ export function createPhysicsBodies(
     claim,
     release,
     /** The body in slot `index` made again at its new scale (`remakeBody`). */
-    remake(index: number) {
-      gpu.debris?.handOver(index)
-      remakeBody(slots, ledger.count, index, release, add)
-    },
+    remake: (index: number) => remakeBody(gpu, slots, ledger.count, index, release, add),
     /** A body asleep decorative or refused: out of the simulation and budget until its `physics`
      *  is set again. */
     retire: (index: number) => retireBody(slots, removeAt, retired, index),

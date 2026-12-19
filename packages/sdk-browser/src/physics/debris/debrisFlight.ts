@@ -24,6 +24,68 @@ function lazyEncoder(device: GPUDevice) {
   return { into: into as GPUCommandEncoder, made: () => made }
 }
 
+/** A driver and what draws its records. */
+type Running = { driver: DebrisDriver; placing: ReturnType<typeof createDebrisPlacing> }
+
+const letGo = ({ driver, placing }: Running) => {
+  driver.dispose()
+  placing.dispose()
+}
+
+/** A driver of at most `capacity` bodies on `device`, its kernels compiled. */
+async function running(device: GPUDevice, capacity: number, gravity: ArrayLike<number>) {
+  const driver = await createDebrisDriver({ device, capacity, gravity })
+  const made: Running = { driver, placing: createDebrisPlacing(device, driver.records) }
+  try {
+    await made.placing.ready
+  } catch (error) {
+    letGo(made)
+    throw error
+  }
+  return made
+}
+
+/** What a driver is told each frame: the view, the gravity through it, and an origin near the eye. */
+function createDebrisView(gravity: ArrayLike<number>) {
+  const seen = new Float64Array(8),
+    pull = new Float64Array(3)
+  const eye = seen.subarray(0, 3),
+    facing = seen.subarray(3, 6)
+  const anew = () => void seen.fill(NaN)
+  anew()
+  return {
+    /** A driver just made was told nothing yet. */
+    anew,
+    /** `view` (`createPhysicsView`, `sent`) told to `driver`; whether it or the gravity moved. */
+    tell(driver: DebrisDriver, view: ArrayLike<number>) {
+      const pulled = !sameValues(pull, gravity),
+        moved = pulled || !sameValues(seen, view)
+      if (moved) {
+        seen.set(view)
+        pull.set(gravity)
+        // The driver reads its live gravity only as its view moves: one written is told it by a move.
+        if (pulled) driver.setView(eye, facing, seen[6], seen[7] + 1)
+        driver.setView(eye, facing, seen[6], seen[7])
+      }
+      if (driver.origin().some((v, a) => Math.abs(eye[a] - v) > ORIGIN_REACH))
+        driver.setOrigin(Array.from(eye, (v) => Math.fround(Math.round(v))))
+      return moved
+    },
+  }
+}
+
+/** `count` steps of `seconds` of `driver` in one submit; whether any recorded something: none does
+ *  while nothing moves. */
+function takeSteps(device: GPUDevice, driver: DebrisDriver, count: number, seconds: number) {
+  const { into, made } = lazyEncoder(device)
+  for (let n = 0; n < count; n++) driver.step(seconds, into)
+  const encoder = made()
+  if (!encoder) return false
+  device.queue.submit([encoder.finish()])
+  driver.submitted()
+  return true
+}
+
 /**
  * The GPU driver of the debris on the device the engine draws on, and what it is driven by each frame:
  * the view, the steps, the origin, where the bodies are drawn. `gravity` is the world's, live;
@@ -36,91 +98,50 @@ export function createDebrisFlight(
   started: () => void,
 ) {
   let device: GPUDevice | undefined,
-    running: { driver: DebrisDriver; placing: ReturnType<typeof createDebrisPlacing> } | undefined,
+    now: Running | undefined,
     /** Whether the last steps moved a body, or one may move since. */
     awake = false
-  /** The view as the driver was last told it, and the gravity it stepped under. */
-  const seen = new Float64Array(8).fill(NaN),
-    pull = new Float64Array(3)
-
-  const letGo = () => {
-    running?.driver.dispose()
-    running?.placing.dispose()
-    running = undefined
+  const view = createDebrisView(gravity)
+  const end = () => {
+    if (now) letGo(now)
+    now = undefined
   }
-  async function make(on: GPUDevice) {
-    const driver = await createDebrisDriver({ device: on, capacity, gravity })
-    const placing = createDebrisPlacing(on, driver.records)
-    try {
-      await placing.ready
-    } catch (error) {
-      driver.dispose()
-      placing.dispose()
-      throw error
-    }
-    return { driver, placing }
-  }
-  const eyeAt = () => [0, 1, 2].map((a) => Math.fround(Math.round(seen[a])))
-
   return {
-    driver: () => running?.driver,
+    driver: () => now?.driver,
     /** Whether `next` is the device it runs, or starts, on. */
     on: (next: GPUDevice | undefined) => next === device,
     /** The driver made anew on `next`, none without a device; `failed` is told why it cannot. */
     start(next: GPUDevice | undefined, failed: (why: string) => void) {
-      letGo()
-      seen.fill(NaN)
+      end()
+      view.anew()
       device = next
       if (!next) return
-      make(next).then(
-        (made) => {
-          if (device !== next) return (made.driver.dispose(), made.placing.dispose())
-          running = made
-          started()
-        },
-        (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
+      const landed = (made: Running) => {
+        if (device !== next) return letGo(made)
+        now = made
+        started()
+      }
+      running(next, capacity, gravity).then(landed, (error: unknown) =>
+        failed(error instanceof Error ? error.message : String(error)),
       )
     },
-    stopped: () => running?.driver.stopped(),
+    stopped: () => now?.driver.stopped(),
     /** A body was added, or what one rested on left. */
     wake: () => void (awake = true),
     awake: () => awake,
-    /** The frame's view (`createPhysicsView`, `sent`): what is out of it stands still, and the origin
-     *  follows its eye. */
-    see(view: ArrayLike<number>) {
-      const { driver } = running!
-      const pulled = !sameValues(pull, gravity)
-      if (pulled || !sameValues(seen, view)) {
-        seen.set(view)
-        pull.set(gravity)
-        const eye = seen.subarray(0, 3),
-          facing = seen.subarray(3, 6)
-        // The driver reads its live gravity only as its view moves: a gravity written is told it by one.
-        if (pulled) driver.setView(eye, facing, seen[6], seen[7] + 1)
-        driver.setView(eye, facing, seen[6], seen[7])
-        awake = true
-      }
-      const origin = driver.origin()
-      if (origin.some((v, a) => Math.abs(seen[a] - v) > ORIGIN_REACH)) driver.setOrigin(eyeAt())
+    /** The frame's view: what is out of it stands still, and the origin follows its eye. */
+    see(sent: ArrayLike<number>) {
+      if (now && view.tell(now.driver, sent)) awake = true
     },
-    /** `count` steps of `seconds` taken, in one submit; none is recorded while nothing moves. */
     step(count: number, seconds: number) {
-      if (!count || !device || !running) return
-      const { into, made } = lazyEncoder(device)
-      for (let n = 0; n < count; n++) running.driver.step(seconds, into)
-      const encoder = made()
-      awake = !!encoder
-      if (!encoder) return
-      device.queue.submit([encoder.finish()])
-      running.driver.submitted()
+      if (count && device && now) awake = takeSteps(device, now.driver, count, seconds)
     },
     /** The next image draws `bodies` at the fraction `t` of a step. */
-    place: (bodies: readonly Drawn[], t: number) =>
-      running?.placing.at(bodies, running.driver.origin(), t),
+    place: (bodies: readonly Drawn[], t: number) => now?.placing.at(bodies, now.driver.origin(), t),
     /** What draws them (`ParentWrite`). */
-    write: () => running?.placing.write ?? null,
+    write: () => now?.placing.write ?? null,
     dispose() {
-      letGo()
+      end()
       device = undefined
     },
   }

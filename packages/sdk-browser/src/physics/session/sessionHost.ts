@@ -26,21 +26,13 @@ export function createSessionHost(
 ): PhysicsHost {
   // What the page writes to a body reaches the module: one the GPU debris hold is handed to it first.
   const mine = (body: ObjectPhysics) => debris()?.touched(body._index)
-  /** The velocity the page wrote, kept as the GPU debris tell `body` the ones it flew at. */
-  const asked = (body: ObjectPhysics, which: 'velocity' | 'angularVelocity') => {
-    if (!debris()?.holds(body._index)) return body[which].elements
-    const written = [...body[which].elements]
-    mine(body)
-    body[which].elements.set(written)
-    return body[which].elements
-  }
   return {
     rebuild(body) {
       rebuild(meshes()[body._index] ?? null)
       invalidate()
     },
     velocity(body) {
-      writer.velocity(body._index, asked(body, 'velocity'))
+      writer.velocity(body._index, asked(debris(), body, 'velocity'))
       invalidate()
     },
     impulse(body, x, y, z) {
@@ -49,7 +41,7 @@ export function createSessionHost(
       invalidate()
     },
     angularVelocity(body) {
-      writer.angularVelocity(body._index, asked(body, 'angularVelocity'))
+      writer.angularVelocity(body._index, asked(debris(), body, 'angularVelocity'))
       invalidate()
     },
     force(body, force, point) {
@@ -76,6 +68,21 @@ export function createSessionHost(
     },
     ...settingsSent(writer, meshes, invalidate, mine),
   }
+}
+
+/** The velocity the page wrote to `body`, kept as the GPU `debris` that hold it hand it to the module
+ *  and tell it the ones it flew at. */
+function asked(
+  debris: SessionDebris | null,
+  body: ObjectPhysics,
+  which: 'velocity' | 'angularVelocity',
+) {
+  if (!debris?.holds(body._index)) return body[which].elements
+  const written = [...body[which].elements]
+  debris.handOver(body._index)
+  const { elements } = body[which]
+  elements.set(written)
+  return elements
 }
 
 /** What a page's write of a body's settings sends again in place, read from the body itself and

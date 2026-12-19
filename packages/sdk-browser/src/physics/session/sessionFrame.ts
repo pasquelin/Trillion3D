@@ -109,6 +109,26 @@ function sendFrame(c: SessionParts, hooked: boolean, pushed: number) {
 /** Writes into `out` the eyes of what the player views from — the avatar in hand's —; `false` when the camera is the view target. */
 export type ViewTargetEyes = (out: Float64Array) => boolean
 
+/** The frame's view sent (`createPhysicsView`), and where the camera stands into `eye`; how far from it
+ *  bodies are simulated. */
+function viewFrom(
+  c: SessionParts,
+  eye: Float64Array,
+  camera: Camera,
+  range: number | null,
+  drawn: EngineCamera | null | undefined,
+) {
+  const reach = c.view(camera, c.writer, range, drawn),
+    world = viewWorld(camera, drawn)
+  for (let i = 0; i < 3; i++) eye[i] = world[12 + i]
+  return reach
+}
+
+/** The session's GPU debris, where it has some, take the steps the frame owes, drawn through `parents`:
+ *  ahead of the frame's commands, which hold the bodies they let go of. Whether one is on its way. */
+const stepDebris = ({ bodies, s }: SessionParts, parents: ParentsOnGpu | undefined) =>
+  bodies.gpu.debris?.frame(parents, s.ready ? s.owed : 0) ?? false
+
 /** The frame's time and its physics. */
 export function createSessionFrame(c: SessionParts) {
   const { s, clock, link } = c
@@ -136,7 +156,6 @@ export function createSessionFrame(c: SessionParts) {
      *  stream around the view target's `eyes` where the controls give them — the avatar in hand,
      *  drawn at this frame's time —, else around the camera. Whether a body is still on its way,
      *  the worker steps on or a hook waits for the steps to come (and asks for the next frame).
-     *  The GPU debris, where the session has some, take the same steps, drawn through `parents`.
      *  The leaves of the bodies let go of are told last (`tellLeft`). */
     frame(
       camera: Camera,
@@ -154,25 +173,20 @@ export function createSessionFrame(c: SessionParts) {
       drawAtTime(c)
       c.stats.mainMs = s.received
       s.received = 0
-      const reach = c.view(camera, c.writer, range, drawn)
-      const world = viewWorld(camera, drawn)
-      for (let i = 0; i < 3; i++) eye[i] = world[12 + i]
+      const reach = viewFrom(c, eye, camera, range, drawn)
       c.tiles.update(eyes?.(target) ? target : eye, reach)
       // The ragdolls' animated targets go with the frame's commands, for the steps it owes.
       const posing =
         c.ragdolls?.frame(link.at(), s.live, Math.max(1, s.owed), pushed, eye, reach) ?? false
       c.bodies.kinematic.settle()
-      // The GPU debris first: those they let go of are in the commands this frame sends.
-      const flying = c.bodies.gpu.debris?.frame(parents, s.ready ? s.owed : 0) ?? false
+      const going = stepDebris(c, parents) || posing || hooked
       sendFrame(c, hooked, pushed)
       pushed = s.owed = 0
       // The leaves of the bodies let go of — by its reconcile, a rescale, a tick — told once its
       // work is done: a handler may change the scene, read at the next frame, or end the session.
       tellLeft(c.bodies.left, clock.steps)
       // Paused, the time drawn stands still: no frame draws anything new but for steps asked.
-      return (
-        (!clock.paused && (s.moving || s.live || posing || hooked || flying)) || clock.asked > 0
-      )
+      return (!clock.paused && (s.moving || s.live || going)) || clock.asked > 0
     },
   }
 }
