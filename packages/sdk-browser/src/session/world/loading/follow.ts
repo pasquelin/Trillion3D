@@ -33,9 +33,21 @@ function followLoading(
   // Its words read as it writes: the world's own, else the page's (`setLoadingWords`).
   const words = (key: keyof LoadingWords) => loadingWord(own, key)
   let shown: LoadingIndicator | null = null,
-    asked = false
+    asked = false,
+    owed = false
+  // The changes of one task written once, at its end, as the loading then stands: a world that
+  // counts a hundred thousand instances in one task laid the indicator out at each, every write
+  // reading the canvas' box after the last one's (`place`), a layout each.
+  const write = () => {
+    owed = false
+    shown?.show(loading.read())
+  }
   const seen = (state: WorldLoading) => {
-    if (shown) return shown.show(state)
+    if (shown) {
+      if (!owed) queueMicrotask(write)
+      owed = true
+      return
+    }
     if (asked || (!state.waiting && !state.fault)) return
     asked = true
     families.loadingIndicator.load().then(
