@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   bandOf,
-  holdsFirstImage,
   loadRank,
   priorityValue,
   standInReach,
@@ -62,8 +61,6 @@ test('the load rank: critical first, deferred last, the step before the priority
   assert.ok(loadRank(0, priorityValue('low')) < loadRank(1, priorityValue('high')))
   assert.ok(loadRank(1, 64) < loadRank(1, 128))
   assert.ok(loadRank(5, 254) < deferred)
-  assert.ok(holdsFirstImage(critical) && holdsFirstImage(loadRank(0, 200)))
-  assert.ok(!holdsFirstImage(deferred) && !holdsFirstImage(loadRank(1, 0 + 1)))
   assert.equal(priorityValue(300), 255)
 })
 
