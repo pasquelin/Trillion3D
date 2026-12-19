@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import { HUMAN_BODY } from '../../../../sdk-core/src/collision/characterSettings.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
+import { CHARACTER_STATE_AT } from '../../../../sdk-core/src/physics/layout.ts'
 import type { CharacterInput } from '../../../../sdk-core/src/collision/characterDrive.ts'
 import { joinedWords } from '../../../../math/src/sequence/joined.ts'
 import { standCharacter, startModule } from '../module.fixture.ts'
@@ -40,11 +41,12 @@ async function walk(x: number, wish: CharacterInput) {
     writer.moveKinematic(1, [PLATE.centre[0], PLATE.centre[1], z], [0, 0, 0, 1])
     const move = driver.command(PHYSICS_STEP, true)
     jolt.step(joinedWords([writer.take(), move].filter((w) => w !== null)), PHYSICS_STEP)
-    driver.read(jolt.character(), PHYSICS_STEP)
+    const state = jolt.character()
+    driver.read(state, PHYSICS_STEP)
     const report = driver.report()
     if (t < 0.5 || !report?.grounded) continue
     worst = Math.max(worst, Math.abs(report.velocity[2]))
-    stood.add(jolt.character()[9])
+    stood.add(state[CHARACTER_STATE_AT.carrier])
   }
   return { worst, stood }
 }
