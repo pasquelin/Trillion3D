@@ -1,12 +1,12 @@
 // The run-time fields of a session (`sessionFields.ts`): the fields of the meshes it opens on are asked as its preparation starts and
 // built before any image, at the load's pace — where they waited for the first drawn image, 1.5 s after the navigation on the mirror
-// chart, then for the refresh's measure and an image's turn, and landed 1.0 to 1.6 s after the first image (#1599). The first image waits
-// for the fields under way that its view's traces reach — the outermost clipmap's box about the camera —, never for one past them nor
-// of a hidden mesh: the bound of its wait is the work of the fields it shows. Those go first in the line while it is not shown, their
+// chart, then for the refresh's measure and an image's turn, and landed 1.0 to 1.6 s after the first image (#1599). The fields under
+// way that its view's traces reach — the outermost clipmap's box about the camera —, never one past them nor of a hidden mesh, are
+// those a load counts; the first image waits for none. Those go first in the line while it is not shown, their
 // plans side by side in the workers; once it is shown the line keeps the order asked, one plan ahead.
 // Mutants, each red: `askRuntimeFieldsAhead` asking every root (`root.runtime &&` dropped: a compiled mesh asked) or none; `reachOf`
-// answering `Infinity` (a field past the reach holds the first image); `rootVisible(root)` dropped from `reachesField` (a hidden mesh
-// holds it); `fields.awaits(root)` as `fields.building` (a field built holds it while another builds); `upNext` keeping the order asked
+// answering `Infinity` (a field past the reach counted); `rootVisible(root)` dropped from `reachesField` (a hidden mesh counted);
+// `upNext` keeping the order asked
 // while loading; `takeNext` as `fields.line.shift()`; `plansAhead` answering 1 while loading, or the workers' room once shown.
 import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
 import test from 'node:test'
@@ -22,7 +22,7 @@ import type { FieldBuildRecord } from './buildClock.ts'
 import type { RuntimeFieldTasks } from './fieldLine.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
 import { dropping, settle, tasksIn, treeOf } from './runtimeFields.fixture.ts'
-import { askRuntimeFieldsAhead, fieldsHoldFirstImage } from './sessionFields.ts'
+import { askRuntimeFieldsAhead, firstImageFieldWaits } from './sessionFields.ts'
 import { createImagePace, createVoxelKernel, imageShareMs } from './voxelKernel.ts'
 import { device } from './voxelKernel.fixture.ts'
 
@@ -78,7 +78,7 @@ test('the fields of the meshes made at run time a session opens on are asked as 
   assert.equal(records[0].loadChunks, records[0].chunks, 'every chunk at the load’s pace')
 })
 
-test('the first image waits for the fields under way its view’s traces reach, never for one past them nor of a hidden mesh', async () => {
+test('the fields under way its view’s traces reach are counted while the first image loads, never one past them nor of a hidden mesh', async () => {
   const { kernel, lands } = heldKernel()
   const fields = createRuntimeFields(() => kernel, tasksIn(), assert.ifError, nothing)
   // The defaults: the outermost clipmap 200 m about the camera, 221 m with its snap and influence.
@@ -89,19 +89,21 @@ test('the first image waits for the fields under way its view’s traces reach, 
     runtimeFields: { fields },
     layout: { selectionRoots: [near, far, hidden] },
     distanceFields: { settings: resolveSettings(WORLD_FIELD_RULES, {}) },
-    run: { gate: { cam: { eye: new Float64Array(3) } } },
+    run: { initialLoad: true, gate: { cam: { eye: new Float64Array(3) } } },
   } as unknown as WebgpuPagesRuntime
-  assert.equal(fieldsHoldFirstImage(rt), false, 'none asked')
+  assert.deepEqual(firstImageFieldWaits(rt), { built: 0, waited: 0 }, 'none asked')
   for (const root of [near, far, hidden]) fields.fieldOf(root)
   await settle()
-  assert.equal(fieldsHoldFirstImage(rt), true, 'the mesh at the camera has its field under way')
+  assert.deepEqual(
+    firstImageFieldWaits(rt),
+    { built: 0, waited: 1 },
+    'the mesh at the camera alone',
+  )
   lands.shift()!()
   await settle()
   assert.ok(fields.fieldOf(near), 'its field built')
   assert.equal(fields.building, true, 'the far one’s and the hidden one’s under way')
-  assert.equal(fieldsHoldFirstImage(rt), false, 'neither holds the first image')
-  Object.assign(rt, { distanceFields: undefined })
-  assert.equal(fieldsHoldFirstImage(rt), true, 'no scene of fields yet: the far one holds it')
+  assert.deepEqual(firstImageFieldWaits(rt), { built: 1, waited: 1 })
   fields.dispose()
 })
 

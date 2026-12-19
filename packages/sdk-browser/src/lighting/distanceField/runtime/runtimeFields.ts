@@ -52,8 +52,8 @@ import type { KernelLine } from './voxelLine.ts'
  * A placement asks (`fieldOf`) and gets none until its field is built, when `version` moves and the scene places the placements of
  * that tree (`endedSince`). A build that
  * fails is said (`failed`) and not tried again. While the session's first image is not shown (`LineOrder`), the builds whose meshes its
- * view's traces reach go first, and the workers plan as many ahead as they have room for: that image waits for those fields
- * (`sessionFields.ts`), so their plans run side by side, the device never idle behind one.
+ * view's traces reach go first, and the workers plan as many ahead as they have room for: their plans run side by side, the device
+ * never idle behind one. That image waits for none of them (`sessionFields.ts`).
  */
 export interface RuntimeFields {
   /** The field built for the primitive `root` places, none while it is being built or when it gets none; starts the build the first time. */

@@ -255,7 +255,7 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   initialLoad(): boolean
   /** The run-time fields the session's first image has waited for (`waited`): distinct meshes
    *  made at run time whose field the view's traces reached while it was under way
-   *  (`fieldsHoldFirstImage`), and those of them built since (`built`), both forward only within
+   *  (`reachesField`), and those of them built since (`built`), both forward only within
    *  the session, none once that image is shown — what a world's loading says
    *  (`../world/loading/state.ts`). It walks the roots: read at a person's pace, never each frame. */
   firstImageFields(): { built: number; waited: number }

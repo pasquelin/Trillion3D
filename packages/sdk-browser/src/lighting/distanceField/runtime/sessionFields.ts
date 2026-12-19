@@ -31,10 +31,11 @@ import {
  * THE RUN-TIME FIELDS OF A SESSION (`runtimeFields.ts`), held beside its scene of fields (`../frame.ts`) and made before it. A session
  * that opens on meshes cut at run time asks their fields as its preparation starts (`askRuntimeFieldsAhead`) — each tree was made with
  * its cut, before the session opened, and the kernel's program compiles beside the preparation's own —: the builds run beside the
- * preparation, where they waited for the scene's first update, at the first drawn image. Until the first image is shown they go at the
- * load's pace (`VoxelPace.loading`, `LineOrder`): no image's share nor refresh to measure, the chunks as the device lands them, the plans
- * side by side in the workers, the meshes the view's traces reach first. That image waits for those fields (`fieldsHoldFirstImage`): it
- * shows them, none popping in after it. Once it is shown, a build goes at an image's share, as a mesh added to a running world does. On
+ * preparation, where they waited for the scene's first update, at the first drawn image. Till the builds asked before the first image
+ * end they go at the load's pace (`VoxelPace.loading`, `LineOrder`): no image's share nor refresh to measure, the chunks as the device
+ * lands them, the plans side by side in the workers, the meshes the view's traces reach first. That image waits for none of them: the
+ * scene is shown at once, its traces meeting each mesh as its field lands — a world of blocks showed nothing for 7 s while they built.
+ * Once they ended, a build goes at an image's share, as a mesh added to a running world does. On
  * the mirror chart the five fields were asked with the first drawn image, 1.5 s after the navigation, and landed 1.0 to 1.6 s after the
  * first image, the traces missing whole objects till then (#1599). The fields end with the session; those it built stay the page's
  * (`fieldCache.ts`): a session after it on the page — a game started from its editor, a scene opened again, a device lost — gets them
@@ -80,7 +81,9 @@ export function asksRuntimeFields(rt: Pick<WebgpuPagesRuntime, 'context' | 'layo
  *  the session's signal. */
 export function runtimeFieldsOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (rt.runtimeFields) return rt.runtimeFields
-  const loading = () => rt.run.initialLoad
+  // The load's pace holds past the first image till the builds asked before it end: that image waits for none of them.
+  let warming = true
+  const loading = () => (warming &&= rt.run.initialLoad || !!rt.runtimeFields?.fields.building)
   const shareMs = () =>
     imageShareMs(
       rt.views.main.scale.refreshMs,
@@ -110,7 +113,7 @@ export function runtimeFieldsOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
 
 /** The fields of the meshes cut at run time that the session opens on, asked as its preparation starts, their kernel's program compiled
  *  from then on beside the preparation's (`startVoxelKernel`): they build beside its steps, the first image waiting for those its view's
- *  traces reach (`fieldsHoldFirstImage`). A placement a class move retired asks nothing, as the scene's reading of the roots. Nothing
+ *  traces reach (`reachesField`). A placement a class move retired asks nothing, as the scene's reading of the roots. Nothing
  *  where no mesh made at run time gets a field (`asksRuntimeFields`). */
 export function askRuntimeFieldsAhead(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!asksRuntimeFields(rt)) return
@@ -159,26 +162,6 @@ function reachesField(
   return true
 }
 
-/**
- * Whether the session's first image waits for a field: a mesh made at run time that the view's traces reach (`reachesField`) has its
- * field under way — shown without it, the image's traces would miss the mesh, then meet it as it lands. Read while the view loads
- * (`../../../frame/loop/unsettled.ts` `viewLoading`), the roots walked only while a build is under way. Bounded by that reach, never by
- * a timer: a field past it, which no trace of the image reads, builds on after it, at the images' pace.
- */
-export function fieldsHoldFirstImage(
-  rt: Pick<WebgpuPagesRuntime, 'runtimeFields' | 'layout' | 'distanceFields' | 'run'>,
-) {
-  const fields = rt.runtimeFields?.fields
-  if (!fields?.building) return false
-  const roots: readonly TrackedRoot[] = rt.layout.selectionRoots
-  for (let at = 0; at < roots.length; at++) {
-    const root = roots[at]
-    const tree = root.rayTracing
-    if (root.runtime && tree && fields.awaits(root) && reachesField(rt, root, tree)) return true
-  }
-  return false
-}
-
 /** The run-time fields a session's first image has waited for (`firstImageFieldWaits`): each tree with the placement it was
  *  first waited through, and those of them whose field was since built. Kept by the session's fields, so a session opened anew
  *  starts with none. */
@@ -186,7 +169,7 @@ type FirstImageWaited = { waited: Map<RayTracingTree, TrackedRoot>; built: Set<R
 const firstImageWaited = new WeakMap<RuntimeFields, FirstImageWaited>()
 
 /** The run-time fields of a session's first image as a load's indicator counts them: `waited`, the distinct trees with a
- *  placement the view's traces reached (`fieldsHoldFirstImage`) while their field was under way, and `built`, those of them whose
+ *  placement the view's traces reached (`reachesField`) while their field was under way, and `built`, those of them whose
  *  field was since built. Both only move forward within the session: a tree that leaves the traces' reach — its camera moved, the
  *  fields' settings resolved, the reach `Infinity` till then — or is hidden stays waited for, and counts built only once its
  *  field is; a field asked again after its build stays counted built. Read nothing once that image is shown. It walks the roots:
