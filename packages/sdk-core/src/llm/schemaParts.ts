@@ -45,6 +45,21 @@ export const numberTuple = (
   description,
 })
 
+/** The schema of a number rule that takes words too (`prioritySetting`, a load priority's
+ *  `critical`): one of its words, or a number in its range — what a caller may write either way;
+ *  none for a rule of no words. */
+export function wordsOrNumber(
+  rule: SettingRule | undefined,
+): Pick<JsonSchemaProperty, 'anyOf'> | undefined {
+  if (rule?.kind !== 'int' || !rule.words) return undefined
+  return {
+    anyOf: [
+      { type: 'string', enum: Object.keys(rule.words) },
+      { type: 'integer', ...ruleBounds(rule) },
+    ],
+  }
+}
+
 /** The bounds a number `rule` holds a value to, as the runtime takes it (`settingFits`): its range's
  *  start included — excluded for an `above` rule —, its end included — excluded where the rule
  *  takes it out (`excluding`) —, and no bound where the range has none (`ANY_NUMBER`). */
@@ -106,6 +121,9 @@ export const ruleSchema = (rule: SettingRule, description: string): JsonSchemaPr
       `${description} Takes ${rule.format ? VECTOR_WORDS[rule.format] : ''}${settingTakes(rule)}.`,
     )
   }
+  // A number that takes words too: either, as the runtime takes it.
+  const worded = wordsOrNumber(rule)
+  if (worded) return { ...worded, description }
   // No bound where the range has none (`ANY_NUMBER`), as `ruleBounds` reads it.
   const [minimum, maximum] = rule.range
   return bounded(
