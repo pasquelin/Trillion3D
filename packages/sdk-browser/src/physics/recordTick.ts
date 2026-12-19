@@ -61,17 +61,24 @@ export function createRagdollTick() {
   return createRecordTick(RAGDOLL_STATE_WORDS, PART_POSE_WORDS)
 }
 
-/** The character's feet of one tick: one record (id 0, one item of 3 words). */
+/** Words of the character's feet in a tick (`createFeetTick`): `x, y, z`, the slot of the
+ *  kinematic body that carries them, -1 none, then `x, y, z` in that body's frame. */
+export const FEET_WORDS = 7
+
+/** The character's feet of one tick: one record (id 0, one item of `FEET_WORDS` words). */
 export function createFeetTick() {
-  const tick = createRecordTick(2, 3),
-    record = Uint32Array.of(0, 1, 0, 0, 0),
-    feet = new Float32Array(record.buffer, 8, 3)
+  const tick = createRecordTick(2, FEET_WORDS),
+    record = new Uint32Array(2 + FEET_WORDS),
+    feet = new Float32Array(record.buffer, 8, FEET_WORDS)
+  record[1] = 1
   return {
-    /** Keeps the feet of a run's character state (`jolt_character`: present, then `x, y, z`),
-     *  `stepped` when it took a step; none without a character. */
+    /** Keeps the feet of a run's character state (`jolt_character`: present, then `x, y, z`, and
+     *  past its ground and crouch, its carrier and the feet on it), `stepped` when it took a step;
+     *  none without a character. */
     gather(state: Float32Array, stepped: boolean) {
       if (!state[0]) return
       feet.set(state.subarray(1, 4))
+      feet.set(state.subarray(9, 13), 3)
       tick.gather(record, stepped)
     },
     take: tick.take,

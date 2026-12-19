@@ -423,7 +423,38 @@ export function createKinematicMoves(
      *  node's frame at its scale: the centre of mass of the shape the module built it on, told
      *  once it built it (`../joltModule.ts` `centred`). */
     centred: (slot: number, centre: ArrayLike<number>) => void centredNode(moves, slot, centre),
+    /** The pose the frame draws the kinematic body in slot `slot` at, its node's at the frame's
+     *  time, its place into `place`, its turn into `turn` (`drawnPose`); false for a slot no frame
+     *  moved the node of. */
+    drawn: (slot: number, place: Float64Array, turn: Float64Array) =>
+      drawnPose(moves, slot, place, turn),
   }
+}
+
+/**
+ * Where the frame draws the body in slot `slot` of `moves`: at its node, its place into `place`
+ * and its turn into `turn`. Read before the frame wrote the node — as the controller moves the
+ * character, the page's hooks and animations after it —, a node the frame before moved is carried
+ * on along that move, over the frame's simulated seconds, to where it stands at the frame's time
+ * if it goes on as it went (`carried` past its last pose); one written since, or still, is where it
+ * stands. False for a slot no frame moved the node of, or whose body left it: nothing is known of
+ * where it is drawn.
+ */
+function drawnPose(moves: Moves, slot: number, place: Float64Array, turn: Float64Array) {
+  const node = moves.followed[slot],
+    { current } = moves
+  if (!node || node.moved < 0 || node.generation !== moves.generation[slot]) return false
+  const u = node.moved === current.frames - 1 && node.span > 0 ? current.advanced / node.span : 0
+  if (u === 0) {
+    place.set(node.now)
+    turn.set(node.turn)
+    return true
+  }
+  for (let k = 0; k < 3; k++) place[k] = lerp(node.was[k], node.now[k], 1 + u)
+  slerpArc(alongArc, 0, node.wasTurn, 0, node.turn, 0)
+  slerpOnArc(turn, 0, node.wasTurn, 0, node.turn, 0, 1 + u, alongArc, 0)
+  normalizeQuaternion(turn)
+  return true
 }
 
 /** A world's kinematic moves (`createKinematicMoves`): where they are written, each slot's
