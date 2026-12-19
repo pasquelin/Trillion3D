@@ -13,6 +13,13 @@ import {
   type NotedStep,
   type WorldLoadingStep,
 } from './steps.ts'
+import {
+  advanceProgress,
+  modelsEnded,
+  progressAtStart,
+  type OpeningNow,
+  type OpeningProgress,
+} from './progress.ts'
 import { link } from '../../../geometry/cluster/connectivity.ts'
 import { pageHidden } from '../pageLeave.ts'
 
@@ -42,6 +49,12 @@ export interface WorldLoading {
   readonly completed: number | null
   /** Work in all of the step, where it counts any; else `null`. */
   readonly total: number | null
+  /** The share of the world's whole opening done, 0 to 1: naught at its creation, one at its first
+   *  image shown and from then on (a later load, a session opening again), never one before. Built
+   *  from the work its steps count — the models' bytes, the meshes, the pages, the fields — and a
+   *  fixed share for each step that counts nothing, added only once it ends; never by the time
+   *  waited, and never going back. One for a world that draws nothing; a world closed keeps it. */
+  readonly progress: number
   /** Something is under way a person waits for: the opening, a load begun after it, or a session
    *  opening again after the first image (a device lost, an option that reopens it); not the image
    *  of a world its page told not to draw (`world.drawing`), once its session is open. */
@@ -92,6 +105,8 @@ type Held = {
   /** The bytes of the loads since one began with none in flight: those of a load ended stay
    *  counted, whole, so both only move forward until the last ends. */
   models: { completed: number; total: number }
+  /** The share of the opening done, forward only (`progress.ts`). */
+  progress: OpeningProgress
 }
 
 const fieldsUnread = (): FieldsHeld => ({ completed: 0, total: 0, told: false, at: -Infinity })
@@ -107,6 +122,7 @@ const IDLE: WorldLoading = Object.freeze({
   words: '',
   completed: null,
   total: null,
+  progress: 1,
   waiting: false,
   opening: false,
   fault: null,
@@ -127,11 +143,32 @@ function openingStep(held: Held): NotedStep {
   if (!held.device) return { step: 'device', completed: null, total: null }
   if (held.loads.size) return modelsStep(held)
   if (!held.framed) return held.noted ?? { step: 'opening', completed: null, total: null }
-  if (held.pages) return { step: 'pages', ...held.pages }
-  const { fields } = held
+  return framedStep(held)
+}
+
+/** The step an image awaited waits in once a frame is drawn: the first view's pages, the run-time
+ *  fields it waits for, the image itself. */
+function framedStep({ pages, fields }: Held): NotedStep {
+  if (pages) return { step: 'pages', ...pages }
   if (fields.told) return { step: 'fields', completed: fields.completed, total: fields.total }
   return { step: 'image', completed: null, total: null }
 }
+
+/** The step of the session's opening under way, past the device, the models and the meshes — its
+ *  noted steps, then its frames' pages, fields and image —; `null` before its first. */
+function sessionStep(held: Held): NotedStep | null {
+  if (!held.framed) return held.noted && held.noted.step !== 'meshes' ? held.noted : null
+  return framedStep(held)
+}
+
+/** What the opening stands at now (`OpeningNow`), read off what the world holds. */
+const openingNow = (held: Held): OpeningNow => ({
+  device: held.device,
+  models: held.models.total > 0 ? held.models : null,
+  loading: held.loads.size > 0,
+  meshes: held.noted?.step === 'meshes' ? held.noted : null,
+  session: sessionStep(held),
+})
 
 /**
  * The run-time fields the session's first image has waited for, and those of them built, read
@@ -163,10 +200,11 @@ const HIDDEN: NotedStep = { step: 'hidden', completed: null, total: null }
  *  awaited on a hidden page waits for the page to be shown; else, while something is waited for and
  *  a read waits on the network, the host it waits on. */
 function standing(held: Held, drawing: () => boolean): WorldLoading {
-  if (held.closed) return IDLE
-  if (held.fault) return { ...IDLE, fault: held.fault }
+  const progress = held.shown ? 1 : held.progress.done
+  if (held.closed) return { ...IDLE, progress }
+  if (held.fault) return { ...IDLE, progress, fault: held.fault }
   const awaited = held.awaited && !imageWithheld(held, drawing)
-  if (!awaited && !held.loads.size) return held.shown ? IDLE : WITHHELD
+  if (!awaited && !held.loads.size) return held.shown ? IDLE : { ...WITHHELD, progress }
   const hidden = awaited && pageHidden()
   const host = hidden ? undefined : link.waits()
   const { step, completed, total } = hidden
@@ -177,7 +215,8 @@ function standing(held: Held, drawing: () => boolean): WorldLoading {
         ? openingStep(held)
         : modelsStep(held)
   const words = host ? waitingFor(host) : LOADING_WORDS[step]
-  return { step, words, completed, total, waiting: true, opening: !held.shown, fault: null }
+  const opening = !held.shown
+  return { step, words, completed, total, progress, waiting: true, opening, fault: null }
 }
 
 const same = (a: WorldLoading, b: WorldLoading) =>
@@ -185,6 +224,7 @@ const same = (a: WorldLoading, b: WorldLoading) =>
   a.words === b.words &&
   a.completed === b.completed &&
   a.total === b.total &&
+  a.progress === b.progress &&
   a.waiting === b.waiting &&
   a.opening === b.opening &&
   a.fault === b.fault
@@ -221,7 +261,7 @@ type Life = {
 const heldAtStart = (draws: boolean): Held => ({
   ...{ device: !draws, noted: null, framed: false, pages: null, shown: !draws, awaited: draws },
   ...{ fault: null, closed: false, loads: new Set(), models: { completed: 0, total: 0 } },
-  fields: fieldsUnread(),
+  ...{ fields: fieldsUnread(), progress: progressAtStart() },
 })
 
 /** A frame drawn: its session opened, so no fault stands; the image awaited shown at the engine's
@@ -272,7 +312,10 @@ function startLoad({ held, changed }: Life) {
       if (!held.loads.delete(load)) return
       // Ended, its bytes are all done; the counts start again once none is in flight.
       models.completed += load.total - load.completed
-      if (!held.loads.size) models.completed = models.total = 0
+      if (!held.loads.size) {
+        modelsEnded(held.progress)
+        models.completed = models.total = 0
+      }
       changed()
     },
   }
@@ -340,6 +383,8 @@ function livedLoading(
   const life: Life = {
     ...{ held, fields, clock },
     changed() {
+      // The opening's share moves forward first, with what the world holds now, whatever is said.
+      if (!held.shown && !held.closed) advanceProgress(held.progress, openingNow(held))
       const next = standing(held, drawing)
       if (same(next, now)) return
       now = Object.freeze(next)

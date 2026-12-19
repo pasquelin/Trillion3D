@@ -42,12 +42,15 @@ function sharedSheet() {
 /** The indicator's elements, in `parent`, the canvas' own: a box and, in its shadow root —
  *  which no selector of the page reaches, so a page's `p` rule for its credit line never pulls
  *  the words away from the bar —, its stylesheet (adopted, else a `<style>`) and one group whose
- *  words a screen reader hears as they change: the step's words, its count in figures — hidden
- *  from the reader, or it would say each mesh over the steps — and its bar. */
+ *  words a screen reader hears as they change: the step's words and, beside them, the share of the
+ *  opening done, its count in figures — both hidden from the reader, or it would say each mesh
+ *  over the steps — and its bar. */
 function build(parent: HTMLElement) {
   const root = make('div', 't3l'),
     group = make('div', 't3l-box'),
+    head = make('div', 't3l-head'),
     words = make('p', 't3l-words'),
+    share = make('span', 't3l-share'),
     count = make('p', 't3l-count'),
     bar = make('div', 't3l-bar'),
     fillBar = make('i', 't3l-fill')
@@ -56,15 +59,17 @@ function build(parent: HTMLElement) {
   group.setAttribute('aria-live', 'polite')
   bar.setAttribute('aria-hidden', 'true')
   count.setAttribute('aria-hidden', 'true')
+  share.setAttribute('aria-hidden', 'true')
   bar.append(fillBar)
-  group.append(words, count, bar)
+  head.append(words, share)
+  group.append(head, count, bar)
   const shadow = root.attachShadow({ mode: 'open' }),
     sheet = sharedSheet()
   if (sheet) shadow.adoptedStyleSheets = [sheet]
   else shadow.append(make('style', '', LOADING_STYLE))
   shadow.append(group)
   parent.append(root)
-  return { root, words, count, bar, fillBar }
+  return { root, words, share, count, bar, fillBar }
 }
 type Parts = ReturnType<typeof build>
 
@@ -84,34 +89,62 @@ function place(root: HTMLElement, canvas: HTMLCanvasElement) {
   }
 }
 
-/** The bar of a step: filled to its count, or sliding where it counts nothing. */
-function writeBar({ bar, fillBar }: Parts, { completed, total }: WorldLoading) {
-  const counted = completed !== null && total !== null && total > 0
-  bar.toggleAttribute('data-indeterminate', !counted)
-  const width = counted ? `${Math.min(100, (100 * completed) / total).toFixed(1)}%` : ''
+/** The bar: the veil's filled to the share of the opening done (`progress`); a later load's to its
+ *  step's count, sliding where it counts nothing. */
+function writeBar({ bar, fillBar }: Parts, state: WorldLoading, veil: boolean) {
+  const { completed, total } = state
+  const done = veil
+    ? state.progress
+    : completed !== null && total !== null && total > 0
+      ? completed / total
+      : null
+  bar.toggleAttribute('data-indeterminate', done === null)
+  const width = done === null ? '' : `${Math.min(100, 100 * done).toFixed(1)}%`
   if (fillBar.style.width !== width) fillBar.style.width = width
+}
+
+/** One percent format per language, made once; the browser's own for one it does not know. */
+const PERCENTS = new Map<string | undefined, Intl.NumberFormat>()
+function percentFormat(locale: string | undefined) {
+  let found = PERCENTS.get(locale)
+  if (!found) {
+    const style = { style: 'percent', maximumFractionDigits: 0 } as const
+    try {
+      found = new Intl.NumberFormat(locale, style)
+    } catch {
+      found = new Intl.NumberFormat(undefined, style)
+    }
+    PERCENTS.set(locale, found)
+  }
+  return found
+}
+
+/** The share of the opening done in whole percents, in the figures of the page's language
+ *  (`lang`, else the browser's): cut down, never rounded up, so it says the whole only at the
+ *  first image — `99.6 %` done is `99 %`. */
+function percentOf(progress: number) {
+  const whole = progress >= 1 ? 100 : Math.min(99, Math.floor(progress * 100 + 1e-9))
+  const locale = globalThis.document?.documentElement?.lang || undefined
+  return percentFormat(locale).format(whole / 100)
 }
 
 /** Bytes in megabytes, one decimal: a model's count. */
 const megabytes = (bytes: number) => (bytes / 1e6).toFixed(1)
 
-/** A step's count in figures, led by its share done — `2% · 12 / 420`, a model's bytes in
- *  megabytes —; empty where the step counts nothing. The share is rounded down, so 100% is only
- *  said once the step is whole. */
+/** A step's count in figures — `12 / 420`, a model's bytes in megabytes —; empty where the step
+ *  counts nothing. The share beside the words is the whole opening's (`percentOf`), never a step's. */
 function countOf({ step, completed, total }: WorldLoading) {
   if (completed === null || total === null || total <= 0) return ''
-  const share = Math.floor((100 * Math.min(completed, total)) / total)
-  const figures =
-    step === 'models'
-      ? `${megabytes(completed)} / ${megabytes(total)} MB`
-      : `${completed} / ${total}`
-  return `${share}% · ${figures}`
+  return step === 'models'
+    ? `${megabytes(completed)} / ${megabytes(total)} MB`
+    : `${completed} / ${total}`
 }
 
 /**
  * The engine's loading indicator over `canvas` (`follow.ts`): `show` writes what a world's
  * loading says (`WorldLoading`) — the elements made when something is to be shown, written at
- * each change — the step's words and its count in figures (`countOf`) —, and taken away once
+ * each change — the step's words, the share of the opening done beside them (`percentOf`) and the
+ * bar filled to it while the veil stands, the step's count in figures (`countOf`) —, and taken away once
  * nothing is. It counts no time of its own and holds no timer. Its words are the page's (`words`,
  * read at each write) by step id, English where it gives none. It stands in the canvas' parent, laid over the canvas'
  * box, which it follows as it is resized while it stands (a `ResizeObserver`, let go with its
@@ -147,8 +180,9 @@ export function mountLoading(canvas: HTMLCanvasElement, words: Words) {
         ? fill(words('fault') ?? ENGLISH.fault, { code: fault.code, message: fault.message })
         : (step && words(step)) || state.words
       put(parts.words, said)
+      put(parts.share, mode === 'veil' ? percentOf(state.progress) : '')
       put(parts.count, fault ? '' : countOf(state))
-      writeBar(parts, state)
+      writeBar(parts, state, mode === 'veil')
     },
   }
 }
