@@ -1,5 +1,5 @@
 // A model the scene gains joins the running session by the functions the open runs on its content:
-// its cells first, then each source, one after the other; one the scene loses is parked, one it
+// its cells first, then its sources, all at once; one the scene loses is parked, one it
 // takes back is drawn again; one the session cannot take is said by name. The session is never
 // asked to open again: no cause of a reopen is left but a lost device and an option. A placement of
 // a record the session holds joins it by a row alone (`modelJoinPlacements.test.ts`).
@@ -21,6 +21,28 @@ test('a model the scene gains is handed to the session, its cells first, then ea
   await joins.flying
   assert.deepEqual(calls, ['prepare', 'add 0/0', 'add 1/1', 'follow'])
   assert.equal(joins.flying, undefined)
+})
+
+test('the sources of a model are handed to the session all at once, none waiting for another to land', async () => {
+  const { joins, session, calls, members, add } = joinWorld()
+  const landing: (() => void)[] = [],
+    handed = session.addPlacements!.bind(session)
+  session.addPlacements = (source, primitive) => (
+    void handed(source, primitive),
+    new Promise<undefined>((land) => landing.push(() => land(undefined)))
+  )
+  joins.opened([])
+  add(model(2, [{ pose() {}, show() {} }]))
+  joins.reconcile(members, session)
+  await turns(20)
+  assert.deepEqual(
+    calls,
+    ['prepare', 'add 0/0', 'add 1/1'],
+    'the second is handed before the first lands',
+  )
+  for (const land of landing) land()
+  await joins.flying
+  assert.deepEqual(calls, ['prepare', 'add 0/0', 'add 1/1', 'follow'])
 })
 
 test('a model the session was opened with is never handed to it again', async () => {
