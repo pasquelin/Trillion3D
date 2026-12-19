@@ -22,9 +22,10 @@ test('an opening on a hidden page says it waits for the page to be shown, then i
   assert.equal(loading.read().step, 'opening', 'the step under way said again')
   show('hidden')
   assert.equal(loading.read().step, 'hidden', 'hidden again, said again')
+  // The device granted on the hidden page moves the share of the opening: told, still hidden.
   assert.deepEqual(
     told.map(({ step }) => step),
-    ['opening', 'hidden'],
+    ['hidden', 'opening', 'hidden'],
   )
   loading.close()
   show('visible')

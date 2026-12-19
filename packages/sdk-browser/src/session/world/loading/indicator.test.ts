@@ -24,7 +24,7 @@ import {
 import { luminance } from '../../../../../math/src/color/luminance.fixture.ts'
 import { srgbToLinear } from '../../../../../math/src/color/color.ts'
 
-test('the veil over the canvas says the step, slides with no count, fills to its count said in figures, holds no timer, and is gone once nothing is waited for', (t) => {
+test('the veil over the canvas says the step, fills its bar to the share of the opening, says the step’s count in figures, holds no timer, and is gone once nothing is waited for', (t) => {
   // Mutants: `show` keeps the elements when nothing is waited for; a timer of seconds waited.
   const { canvas, timers, boxes } = page(t)
   const shown = mountLoading(canvas, wordsOf())
@@ -50,12 +50,16 @@ test('the veil over the canvas says the step, slides with no count, fills to its
   // `div { width: 100% !important }` resizes the veil otherwise.
   const edges = ['left', 'top', 'width', 'height'].map((edge) => box.priorities.get(edge))
   assert.deepEqual(edges, ['important', 'important', 'important', 'important'])
+  // The veil's bar is the whole opening's (`progress`), never sliding: a step's count is said in
+  // figures beside it.
   const bar = findAll(box, (element) => element.className === 't3l-bar')[0]
-  assert.ok(bar.hasAttribute('data-indeterminate'))
-  shown.show(state({ step: 'pages', words: LOADING_WORDS.pages, completed: 3, total: 12 }))
   assert.ok(!bar.hasAttribute('data-indeterminate'))
-  assert.equal(bar.children[0].style.width, '25.0%')
-  assert.equal(textOf(box, 't3l-count'), '25% · 3 / 12')
+  assert.equal(bar.children[0].style.width, '0.0%')
+  shown.show(
+    state({ step: 'pages', words: LOADING_WORDS.pages, completed: 3, total: 12, progress: 0.7 }),
+  )
+  assert.equal(bar.children[0].style.width, '70.0%')
+  assert.equal(textOf(box, 't3l-count'), '3 / 12')
   assert.equal(timers.size, 0, 'no timer: no time counted up')
   shown.show(IDLE)
   assert.deepEqual([boxes().length, timers.size], [0, 0])
@@ -81,7 +85,7 @@ test('the page’s words stand for the steps and the fault it names, English for
   const shown = mountLoading(canvas, wordsOf(words))
   shown.show(state({ completed: 2, total: 9 }))
   assert.equal(textOf(boxes()[0], 't3l-words'), 'Page words: shadows')
-  assert.equal(textOf(boxes()[0], 't3l-count'), '22% · 2 / 9')
+  assert.equal(textOf(boxes()[0], 't3l-count'), '2 / 9')
   shown.show({ ...IDLE, fault: { code: 'WEBGPU_LOST', message: 'The device was lost' } })
   assert.equal(textOf(boxes()[0], 't3l-words'), 'Page words: WEBGPU_LOST')
   shown.show(state({ step: 'textures', words: LOADING_WORDS.textures }))
@@ -187,8 +191,13 @@ test('no rule of the page reaches the indicator: its words, count and bar stand 
   assert.equal(group.className, 't3l-box')
   assert.deepEqual(
     group.children.map((element) => element.className),
-    ['t3l-words', 't3l-count', 't3l-bar'],
+    ['t3l-head', 't3l-count', 't3l-bar'],
     'the words above the count above the bar, one group',
+  )
+  assert.deepEqual(
+    group.children[0].children.map((element) => element.className),
+    ['t3l-words', 't3l-share'],
+    'the share of the opening beside the words',
   )
   // The group centred, words and bar together; the box placed inline from the initial values, each
   // `!important`: no page rule moves it, lends it a margin, a colour or a font.
@@ -217,11 +226,11 @@ test('a step’s count is said in figures as soon as its total is known, a model
   const count = () => textOf(boxes()[0], 't3l-count')
   const meshes = { step: 'meshes', words: LOADING_WORDS.meshes } as const
   shown.show(state({ ...meshes, completed: 0, total: 420 }))
-  assert.equal(count(), '0% · 0 / 420')
+  assert.equal(count(), '0 / 420')
   shown.show(state({ ...meshes, completed: 12, total: 420 }))
-  assert.equal(count(), '2% · 12 / 420')
+  assert.equal(count(), '12 / 420')
   shown.show(state({ step: 'models', words: LOADING_WORDS.models, completed: 12.5e6, total: 8e7 }))
-  assert.equal(count(), '15% · 12.5 / 80.0 MB')
+  assert.equal(count(), '12.5 / 80.0 MB')
 })
 
 test('it follows the canvas’ size while it stands, in every mode, and lets the observer go once nothing is shown', (t) => {
@@ -317,4 +326,28 @@ test('where the browser constructs stylesheets, every indicator adopts one share
     assert.equal(root.adoptedStyleSheets[0].text, LOADING_STYLE)
   }
   assert.equal(roots[0].adoptedStyleSheets[0], roots[1].adoptedStyleSheets[0], 'one sheet shared')
+})
+
+test('the veil says the share of the whole opening beside the words, in the page’s figures, its bar filled to it; a later load and a fault say none', (t) => {
+  // Mutants: the share rounded — `99.6 %` said `100 %` before the first image; written in English
+  // figures on a French page; left standing over a later load's line, whose bar is its step's.
+  const { canvas, boxes } = page(t)
+  const shown = mountLoading(canvas, wordsOf())
+  const share = () => textOf(boxes()[0], 't3l-share')
+  const fill = () => findAll(boxes()[0], (element) => element.className === 't3l-fill')[0]
+  shown.show(state({ progress: 0.426 }))
+  assert.equal(share(), '42%')
+  assert.equal(fill().style.width, '42.6%')
+  shown.show(state({ progress: 0.996 }))
+  assert.equal(share(), '99%', 'never the whole before the first image')
+  ;(globalThis.document.documentElement as { lang: string }).lang = 'fr'
+  shown.show(state({ progress: 0.5 }))
+  assert.equal(share(), new Intl.NumberFormat('fr', { style: 'percent' }).format(0.5))
+  assert.match(share()!, /^50\s%$/u, 'the page’s language: a space before the sign in French')
+  shown.show(state({ progress: 1, opening: false, completed: 1, total: 4 }))
+  assert.equal(boxes()[0].getAttribute('data-mode'), 'line')
+  assert.equal(share(), '', 'a later load says no share of an opening over')
+  assert.equal(fill().style.width, '25.0%', 'its bar is its step’s count')
+  shown.show({ ...IDLE, progress: 0.3, fault: { code: 'WEBGPU_LOST', message: 'lost' } })
+  assert.equal(share(), '')
 })

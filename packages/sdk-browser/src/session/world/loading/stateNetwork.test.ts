@@ -47,9 +47,10 @@ test('a read waiting on the network is what the world waits for, till the link i
   await settle()
   assert.ok((await read).ok)
   assert.equal(loading.read().step, 'opening', 'the step under way again')
+  // The session's first step makes the meshes and the models whole: the share moves, the step not.
   assert.deepEqual(
     told.map(({ step }) => step),
-    ['opening', 'network', 'opening'],
+    ['opening', 'opening', 'network', 'opening'],
   )
   loading.close()
 })
