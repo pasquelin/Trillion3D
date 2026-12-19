@@ -60,7 +60,14 @@ function fragment(flags: number, mode: number, work: number[], final = work[AT]!
       triCutout: () => ({ at: [0, 0, 0], ddx: [0, 0], ddy: [0, 0] }),
     },
   )
-  const tri = { maxPixel: [3, 3], depth: [0.5, 0, 0], row: 0, triangle: ID }
+  const tri = {
+    maxPixel: [3, 3],
+    e20: [0, 0],
+    e01: [0, 0],
+    depth: [0.5, 0, 0],
+    row: 0,
+    triangle: ID,
+  }
   run.writePixel(tri, [1, 1], [1, 0, 0], mode)
   return counted
 }
@@ -144,7 +151,14 @@ function softwarePixel(f: Fragment, mode: number, work: number[], final: number)
       triCutout: () => ({ at: [0, 0, 0], ddx: [0, 0], ddy: [0, 0] }),
     },
   )
-  const tri = { maxPixel: [3, 3], depth: [floatOf(f.key), 0, 0], row: 0, triangle: f.id }
+  const tri = {
+    maxPixel: [3, 3],
+    e20: [0, 0],
+    e01: [0, 0],
+    depth: [floatOf(f.key), 0, 0],
+    row: 0,
+    triangle: f.id,
+  }
   run.writePixel(tri, [1, 1], [1, 0, 0], mode)
 }
 

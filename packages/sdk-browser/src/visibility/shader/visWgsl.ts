@@ -165,21 +165,22 @@ ${visClipTest(clipping, 'discard;')} let coverage=wireframeEdge(in.tc,max(fwidth
 `,
   )
 
-/** What the raster's fragment stages share, each calling it first (`visCut`): the cutout's footprint,
- *  taken while every lane of the quad still runs; the pixel behind the view's plane leaves
+/** What the raster's fragment stages share, each calling it first (`visCut`): the cutout's footprint
+ *  and the plane's depth step a pixel (`visLayerKey`), taken while every lane of the quad still runs; the pixel behind the view's plane leaves
  *  (`visClipTest`); the cutout test, compiled out for a slot that holds no cutout row (`MASKED`). It
  *  hands the footprint on, which a row's `pixelDepthOffset` reads (`offsetDepth`). */
 const visCutWgsl = (clipping: Clipping | undefined, graphPixel: boolean) => {
   const keep = graphPixel
     ? 'maskKeepAt(page,in.tc.xy,in.tc.z,gx,gy,in.position.xy)'
     : 'maskKeep(page,in.tc.xy,in.tc.z,gx,gy)'
-  return `struct VisCut{kept:bool,gx:vec2f,gy:vec2f,}
+  return `struct VisCut{kept:bool,gx:vec2f,gy:vec2f,slope:f32,}
 fn visCut(in:VSOut)->VisCut{
  var gx=vec2f(0.0);var gy=vec2f(0.0);
  if(MASKED){gx=dpdx(in.tc.xy);gy=dpdy(in.tc.xy);}
-${visClipTest(clipping, 'return VisCut(false,gx,gy);')} let page=pages[in.instance];
- if(MASKED&&!${keep}){return VisCut(false,gx,gy);}
- return VisCut(true,gx,gy);
+ let slope=max(abs(dpdx(in.position.z)),abs(dpdy(in.position.z)));
+${visClipTest(clipping, 'return VisCut(false,gx,gy,slope);')} let page=pages[in.instance];
+ if(MASKED&&!${keep}){return VisCut(false,gx,gy,slope);}
+ return VisCut(true,gx,gy,slope);
 }`
 }
 
@@ -209,11 +210,11 @@ const visFragment = (
   if (wide)
     return `${cut}
 @fragment fn ${VIS_FRAGMENT}(in:VSOut){
-${head}${depth} visWrite(pixelOffset(vec2u(in.position.xy)),visKey(${z},page.depthBias),in.id,false);
+${head}${depth} visWrite(pixelOffset(vec2u(in.position.xy)),visLayerKey(${z},page.depthBias,cut.slope),in.id,false);
 }`
   return `${cut}
 @fragment fn ${VIS_FRAGMENT}(in:VSOut)->VisOut{
-${head}${depth} return VisOut(in.id,bitcast<f32>(visKey(${z},page.depthBias)));
+${head}${depth} return VisOut(in.id,bitcast<f32>(visLayerKey(${z},page.depthBias,cut.slope)));
 }
 ${VIS_OWN_DEPTH_STAGE}`
 }

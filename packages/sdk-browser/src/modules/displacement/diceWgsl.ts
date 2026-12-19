@@ -54,7 +54,7 @@ const microPixel = (wide: boolean) =>
  let c=edgesAt(t,pixel);
  if(min(c.x,min(c.y,c.z))<0.0){return;}
  let page=pages[t.row];
- let key=visKey(t.depth.x+t.depth.y*c.y+t.depth.z*c.z,page.depthBias);
+ let key=visLayerKey(t.depth.x+t.depth.y*c.y+t.depth.z*c.z,page.depthBias,triDepthSlope(t));
  let offset=pixelOffset(vec2u(pixel));
  let ids=mode==${MODE_ID}u;
  if(!visPasses(offset,key,ids)){return;}
