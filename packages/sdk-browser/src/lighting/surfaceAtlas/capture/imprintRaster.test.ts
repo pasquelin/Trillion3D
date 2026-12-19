@@ -18,7 +18,13 @@ import type { CapturePage } from '../../../../../sdk-core/src/lighting/surfaceAt
 import type { ImprintView } from '../../../../../sdk-core/src/lighting/surfaceAtlas/imprintViews.ts'
 import { declareSurface } from '../../../geometry/pages/surfaceRecord.ts'
 import { openWorld, world } from '../../../frame/prepare/sharedPages.fixture.ts'
-import { firstImageShown, pipelinesCompiling, swapsSettled } from '../../deferred/compileLedger.ts'
+import {
+  firstImageShown,
+  pipelinesCompiling,
+  pipelinesSettled,
+  swapsSettled,
+} from '../../deferred/compileLedger.ts'
+import { createGpuDecode } from '../../../visibility/decode/decode.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { MODE_DEPTH, MODE_ID, rasterEntry } from '../../../visibility/raster/contract.ts'
 import { CAPTURE_FORMATS } from '../layout.ts'
@@ -233,6 +239,10 @@ test('an imprint capture made before the session’s first image holds no image 
   const gpu = fakeDevice()
   const opened = openWorld(gpu, declareSurface({ family: 'standard' }))
   await opened.backend.prepare()
+  // The cut's decode, the session's draw path, which a session's prepare compiles with the passes beside its cut
+  // (`askVisibleStages`) and the capture binds too: compiled, as the first image finds it.
+  createGpuDecode(gpu.device)
+  await pipelinesSettled(gpu.device, true)
   assert.equal(firstImageShown(gpu.device), false, 'prepared, no image shown yet')
   const raster = createImprintRaster(opened.rt, gpu.device, () => [0])
   assert.equal(raster.ready(0), false, 'its pipes compile')
