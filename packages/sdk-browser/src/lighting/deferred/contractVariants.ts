@@ -290,7 +290,16 @@ export function litResolver<
       const lend = (table: LitTable<P>) =>
           asks ? table.pick(bounce, narrow, set, onFailure) : table.lent(bounce, narrow, set),
         slotOf = (table: LitTable<P>) =>
-          asks ? table.exact(bounce, narrow, set) : table.slot(bounce, narrow, set)
+          asks ? table.exact(bounce, narrow, set) : table.slot(bounce, narrow, set),
+        // What a frame that asks for this program waits for where none lends itself: the program itself, or, asked with the
+        // bounce, the one without it, asked too — no image waits for the bounce's, the first one included (#1677): the one
+        // without lights the frame until it lands (`lending`).
+        awaitedOf = (table: LitTable<P>) =>
+          bounce
+            ? asks
+              ? table.exact(false, narrow, set)
+              : table.slot(false, narrow, set)
+            : slotOf(table)
       const sky = skyShadowing && !bounce
       if (toon) {
         const own = tableFor(sky, capsule, true),
@@ -311,7 +320,7 @@ export function litResolver<
           // Waited for while its compile, or its pipelines' first compile, is in flight; given up on once refused.
           if (program ? program.toonRefused : compile.failed && !compile.program) continue
           asking ??= program
-          pending ??= compile.pending
+          pending ??= awaitedOf(table).pending
           waiting = true
         }
         if (waiting) return { program: undefined, exact, pending, asking }
@@ -322,7 +331,7 @@ export function litResolver<
       return {
         program,
         exact: slotOf(table),
-        pending: program ? undefined : slotOf(plain).pending,
+        pending: program ? undefined : awaitedOf(plain).pending,
         asking: undefined,
       }
     }
