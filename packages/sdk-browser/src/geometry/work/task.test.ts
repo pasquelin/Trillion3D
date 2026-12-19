@@ -41,7 +41,7 @@ test('an arbitrary request identifier comes back unchanged in every form of answ
   assert.equal(refusals.id, 778)
 })
 
-test("a cut's answer carries the tree of its rays, its buffers transferred with the pages'", async () => {
+test("a cut's answer carries the tree of its rays and its flat faces, their buffers transferred with the pages'", async () => {
   const drawn = drawnTriangles(geometry.sphere(1, 16, 8), 'triangles')!
   const { answer, transfer } = await runPageTask(
     requete({ op: 'cut', source: packDrawn(drawn, false, false) }),
@@ -56,7 +56,16 @@ test("a cut's answer carries the tree of its rays, its buffers transferred with 
   const buffers = new Set(pages.flatMap((page) => [page.index.buffer, page.geometry.buffer]))
   assert.ok(pages.length > 1)
   assert.equal(buffers.size, 1)
-  assert.deepEqual(transfer, [...buffers, tree.nodes.buffer, tree.triangles.buffer])
+  // Its flat faces too, made here for the coplanar detector (#1677).
+  const faces = answer.ok ? answer.cut!.flatFaces : undefined
+  assert.ok(faces, 'a static opaque cut holds its flat faces')
+  assert.deepEqual(transfer, [
+    ...buffers,
+    tree.nodes.buffer,
+    tree.triangles.buffer,
+    faces.planes.buffer,
+    faces.masks.buffer,
+  ])
 })
 
 // A static surface is cut once, with its levels (`session/world/cuts.ts`): that cut makes its tree,

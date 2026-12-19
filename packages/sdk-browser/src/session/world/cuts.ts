@@ -5,6 +5,7 @@ import {
 } from '../../../../sdk-core/src/world/geometry/drawn.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { hostGeometry } from './geometry.ts'
+import { holdFlatFaces } from '../../placement/coplanar/flatFaces.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import {
   cutRuntimePrimitive,
@@ -171,14 +172,19 @@ function hold(state: CutsState, cut: Cut, held: boolean) {
 
 /** The resource of `content` on the pages of `runtime`, no mesh drawing it yet: the table's, and a
  *  merged cell's (`assemblies/assemblies.ts`). */
-export const newResource = (
+export function newResource(
   { key, drawn, doubleSided }: Pick<Cut, 'key' | 'drawn' | 'doubleSided'>,
   runtime: RuntimePrimitive,
-): Cut => ({
-  ...{ key, drawn, runtime, doubleSided, geometry: hostGeometry(drawn) },
-  ...{ users: new Set<Mesh>(), held: false },
-  ...(runtime.standIn !== undefined && { standIn: runtime.standIn }),
-})
+): Cut {
+  const geometry = hostGeometry(drawn)
+  // Made where it was cut: the coplanar detector never makes them on this thread.
+  if (runtime.flatFaces) holdFlatFaces(geometry, runtime.flatFaces)
+  return {
+    ...{ key, drawn, runtime, doubleSided, geometry },
+    ...{ users: new Set<Mesh>(), held: false },
+    ...(runtime.standIn !== undefined && { standIn: runtime.standIn }),
+  }
+}
 
 /** The longest of the three axes the column-major matrix `m` turns: what it stretches a length by
  *  at most. */

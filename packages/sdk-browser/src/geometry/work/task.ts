@@ -4,6 +4,7 @@ import {
   soupIndices,
   type RayTracingTree,
 } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import type { DrawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import {
   PAGE_TASK_PROTOCOL,
@@ -113,7 +114,20 @@ async function cutOf(source: ArrayBuffer, transient?: boolean, share: readonly M
   const tree =
     faces && !drawn.deformation ? rayTracingTreeOf(drawn.positions, drawn.indices) : undefined
   if (tree) cut.rayTracing = transient ? tree : await digested(tree)
+  if (faces && !blended && !drawn.deformation && !transient)
+    cut.flatFaces = await flatFacesFor(drawn)
   return cut
+}
+
+/** The flat faces of `drawn` as the coplanar detector reads them from the geometry its resource
+ *  draws (`flatFacesOf` over `hostGeometry`): made here, a pass over every triangle — a second
+ *  and more for a large mesh — the main thread no longer takes. */
+async function flatFacesFor(drawn: DrawnTriangles) {
+  const [{ hostGeometry }, { flatFacesOf }] = await Promise.all([
+    import('../../session/world/geometry.ts'),
+    import('../../placement/coplanar/flatFaces.ts'),
+  ])
+  return flatFacesOf(hostGeometry(drawn))
 }
 
 /** The stand-in of the drawn triangles `source` packs (`standInOf`), cut in one level with its
@@ -127,6 +141,8 @@ async function standInCutOf(source: ArrayBuffer) {
   if (!shown) throw new Error('RUNTIME_STAND_IN_EMPTY')
   const cut = await cutDrawnTriangles(shown.drawn, faces, blended, false)
   cut.standIn = shown.error
+  // Its resource draws the mesh's own triangles (`session/world/cuts.ts`): their flat faces.
+  if (faces && !blended && !drawn.deformation) cut.flatFaces = await flatFacesFor(drawn)
   return cut
 }
 
@@ -139,14 +155,14 @@ async function assemblyOf(source: ArrayBuffer) {
 }
 
 /** The buffers a cut's answer hands over, each once: the one its pages are views on, its roots',
- *  its parents' and its tree's. */
-function cutTransfer({ pages, roots, parents, rayTracing }: PageCutPayload) {
+ *  its parents', its tree's and its flat faces'. */
+function cutTransfer({ pages, roots, parents, rayTracing, flatFaces }: PageCutPayload) {
   const buffers = new Set<ArrayBufferLike>()
   for (const page of pages) buffers.add(page.index.buffer).add(page.geometry.buffer)
   const { positions, normals, uvs, colors, indices } = roots?.drawn ?? {}
   const owned = [positions, normals, uvs, colors, indices, parents]
-  for (const array of [...owned, rayTracing?.nodes, rayTracing?.triangles])
-    if (array?.length) buffers.add(array.buffer)
+  const tables = [rayTracing?.nodes, rayTracing?.triangles, flatFaces?.planes, flatFaces?.masks]
+  for (const array of [...owned, ...tables]) if (array?.length) buffers.add(array.buffer)
   return [...buffers] as ArrayBuffer[]
 }
 

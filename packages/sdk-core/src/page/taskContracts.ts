@@ -105,6 +105,9 @@ export interface PageCutPayload {
   /** A stand-in's cut (`PageTaskRequest.standIn`): the error of its triangles, in the mesh's
    *  units — no point of them farther from the mesh's own. */
   standIn?: number
+  /** The flat faces of a static opaque surface's triangles — the coplanar detector's table
+   *  (`placement/coplanar/flatFaces.ts`) —, made where they were cut, off the main thread. */
+  flatFaces?: { count: number; planes: Float64Array; masks: Uint32Array }
 }
 
 /** The triangles a level cut's roots draw — static: no deformation —, the error they were made at
