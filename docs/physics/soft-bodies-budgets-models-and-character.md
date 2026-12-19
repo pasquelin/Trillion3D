@@ -69,9 +69,15 @@ ready, in the world's first frames, stays in the worker too.
 
 All debris stay in the worker, told once as a warning, while the world holds:
 
-- a compiled model that collides: the page has no triangles of its colliders;
+- a compiled collider the physics module reads no triangle of;
+- compiled colliders in range of more than 1,048,576 triangles, every placement counted;
 - water, a `restitutionThreshold` or a `penetrationSlop` of its own, or a scene that is moved;
 - a body that moves and stops debris, or a static tapered cylinder.
+
+Debris meet the colliders of compiled models (`debrisTiles.test.ts`). The worker reads the triangles
+of a tile once its body is in, and the page gives them to the GPU some frames later, one full tile a
+frame. While a tile waits, the debris that could reach it are the worker's, so none falls through it.
+The GPU holds 80 bytes a triangle, for each placement: 80 MiB at most.
 
 Debris in flight go on in the worker, from the last state read, when one of these comes, when the
 device is lost, or when the page moves, pushes, tunes, wakes or joints the body. That state is up to
