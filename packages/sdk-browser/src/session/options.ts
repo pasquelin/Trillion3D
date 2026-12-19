@@ -15,6 +15,7 @@ import type { EngineFactory } from './engine/factory.ts'
 import type { DiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.ts'
 import type { WorldModuleGates } from './moduleGates.ts'
 import type { GuideSet } from '../modules/guides/engine.ts'
+import type { DeclaredSurfaces } from '../visibility/passes/shadeCensus.ts'
 
 /** A named view of a scene a page can jump to. */
 export type PointOfInterest = {
@@ -51,6 +52,11 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
    *  it answers `true` (`EngineContext.arriving`); given the view's test `holds`, only for what
    *  stands in the view's band 1 or has no box known (`readingHolds`). */
   arriving?: (holds?: (box: ArrayLike<number>) => boolean) => boolean
+  /** @internal The surfaces of the meshes the world's scene declares that the session does not
+   *  draw yet, read live (`DeclaredSurfaces`): the session opens without waiting for their cuts,
+   *  and its preparation chooses its programs by them as by its pages (`EngineContext.declared`).
+   *  Set by the world. */
+  declared?: DeclaredSurfaces
   /** Draws the views beside the main one, after each frame's main image (`world.addView`). */
   drawViews?: (refreshMs: number | null) => void
   /** @internal The world's streaming sources and what hears its cells (`world.partition()`), the

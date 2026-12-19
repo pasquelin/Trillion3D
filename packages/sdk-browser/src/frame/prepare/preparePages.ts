@@ -36,6 +36,7 @@ import { bounceAsked } from '../backend/state/bounce.ts'
 import { sceneGraphs } from '../../materials/graph/sceneGraphs.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { dagStagesAhead } from '../../geometry/dag/pipeline.ts'
+import { declaredDeforms } from '../../visibility/passes/shadeCensus.ts'
 
 /** Builds every GPU resource an image needs, once; `gpuDevice` is then kept as `gpu.device`. A
  *  backend closed or a device lost starts no further step; the teardown releases what steps built. */
@@ -80,8 +81,13 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   holdGraphRasters(rt, gpuDevice)
   // The deformation stage's pipelines compile from now on, beside the lighting programs and every
   // step below, for roots that deform while its module runs: the step that makes its compute finds
-  // them on the device.
-  deformationAhead(rt, gpuDevice, deformsAny(rt.layout.selectionRoots))
+  // them on the device. A mesh the scene declares that deforms, its cut not landed yet, counts
+  // (`EngineContext.declared`): the stage it joins with is compiled with the others (#1677).
+  deformationAhead(
+    rt,
+    gpuDevice,
+    deformsAny(rt.layout.selectionRoots) || declaredDeforms(rt.context.declared),
+  )
   // The lit programs and the temporal pass compile beside the geometry and the transparents' table,
   // which read neither (#1677): one wave, not two in turn. The targets, which the temporal pass
   // funds (`targetFunding.ts`), are made after both, by the material steps.
