@@ -1,5 +1,6 @@
 import type { MeasuredWorld } from '../explorer.ts'
 import { families } from '../host/families.ts'
+import { requireSdkWasm } from '../../wasm/sdkWasm.ts'
 import { buildWorldSource } from './source.ts'
 import type { createRequestLoop } from './requestLoop.ts'
 import type { createWorldContents } from './contents.ts'
@@ -239,6 +240,16 @@ export function worldChain(
   }
 }
 
+/** What every opening loads whatever the scene — the session's code, the renderer's and the SDK
+ *  module —, asked as the world asks to open: read and parsed beside its scene's resolve, where a
+ *  clockwork's began only once its gears were cut, its first image 0.7 s later. A failure is the
+ *  opening's to say: each is asked again there. */
+function warmOpening() {
+  families.session.get()
+  families.webgpu.get()
+  void requireSdkWasm().catch(() => {})
+}
+
 /** One opening: the session in place closed, the next one opened on what the scene holds — a
  *  scene of nothing too, whose session draws the background and the sky. */
 export function worldOpening(parts: WorldRuntimeParts) {
@@ -249,6 +260,7 @@ export function worldOpening(parts: WorldRuntimeParts) {
     if (inputs.headless) return // asked, and none opens: a frame asks no other (`firstOpening`)
     // Awaited only without a session: one in place closes in this very call, before any frame.
     if (!state.explorer) {
+      warmOpening()
       await awaitResolved(parts)
       if (state.disposed) return
     }
