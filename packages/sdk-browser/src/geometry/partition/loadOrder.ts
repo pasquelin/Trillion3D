@@ -14,8 +14,10 @@
  * priority — the main grid's 0, an HLOD grid's 100 plus its level (`sortByPriority`) —, then the
  * nearer: the square of the distance from the eye to the cell's centre, times the square of the
  * angle the view turns to reach it, that angle raised to `angleWeight`. Cells still tied load by
- * their keys, the lower first. A cell always loaded — one no view reaches (`LoadingCell.always`) —
- * ranks after every other, on either kind of grid.
+ * their keys, the lower first. A unit always loaded — the actors no view reaches, the coarsest
+ * stand-ins of the whole world (`LoadingCell.always`) — ranks before every other, on either kind of
+ * grid: the far and the sides show by their HLOD first, then refine (decision 7), and the first
+ * image never waits for a stand-in the order left last.
  */
 import type { WorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import type { PartitionScheme } from '../../../../sdk-core/src/contracts/partitionOptions.ts'
@@ -31,7 +33,7 @@ const RATIO_TOLERANCE = 1e-8
  *  by — a square cell's half side — and the level of its cell on its grid, its grid's priority,
  *  and its distance as `StreamingSource.ranked` gives it, and the highest priority of the sources
  *  that wish it (`source`, `sourceSet.ts`: 0 the highest); `always` for a cell always loaded,
- *  which no view reaches: it ranks after the cells a view reaches and takes no room of its own
+ *  which no view reaches: it ranks before the cells a view reaches and takes no room of its own
  *  while it starts. */
 export type LoadingCell = {
   key: number
@@ -47,14 +49,14 @@ export type LoadingCell = {
   step?: number
 }
 
-/** The order of `a` and `b` by `always` alone — one always loaded after one a view reaches, 0 when
+/** The order of `a` and `b` by `always` alone — one always loaded before one a view reaches, 0 when
  *  both or neither are —, then by their view band and their sources' priority on the one load
  *  rank (`loadRank`): a cell ahead first, a critical source's before any, a deferred one's after
  *  all; a cell no view ranked by band orders by its sources' priority alone, the higher first. A
  *  cell ranked by no set of sources (`sourceSet.ts`) names no priority, and ties on it. */
-function alwaysLast(a: LoadingCell, b: LoadingCell) {
-  const last = Number(!!a.always) - Number(!!b.always)
-  if (last !== 0) return last
+function alwaysFirst(a: LoadingCell, b: LoadingCell) {
+  const first = Number(!!b.always) - Number(!!a.always)
+  if (first !== 0) return first
   if (a.step !== undefined && b.step !== undefined) {
     const rank = loadRank(a.step, a.source) - loadRank(b.step, b.source)
     if (rank !== 0 || a.source === undefined || b.source === undefined) return rank
@@ -68,8 +70,8 @@ function alwaysLast(a: LoadingCell, b: LoadingCell) {
  *  `RATIO_TOLERANCE` tie, the lower key first, so that the order never depends on the order the
  *  cells were listed in. */
 function looseBefore(a: LoadingCell, b: LoadingCell) {
-  const last = alwaysLast(a, b)
-  if (last !== 0) return last
+  const first = alwaysFirst(a, b)
+  if (first !== 0) return first
   if (a.level !== b.level) return b.level - a.level
   if (a.priority !== b.priority) return a.priority - b.priority
   const nearer = a.distance - b.distance
@@ -80,8 +82,8 @@ function looseBefore(a: LoadingCell, b: LoadingCell) {
  *  first, then the higher source priority, then the wider, or the higher level; then the lower grid priority unless it ranks after
  *  the distance; then the nearer, the raw distance breaking a tie, the lower key a last one. */
 function squareBefore(streaming: WorldStreaming, a: LoadingCell, b: LoadingCell) {
-  const last = alwaysLast(a, b)
-  if (last !== 0) return last
+  const first = alwaysFirst(a, b)
+  if (first !== 0) return first
   const wider = streaming.sortByExtent
     ? Math.trunc((b.extent - a.extent) * CENTIMETRES_PER_METRE)
     : b.level - a.level
