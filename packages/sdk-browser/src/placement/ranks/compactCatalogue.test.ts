@@ -57,6 +57,7 @@ function catalogue(pages: PageRec[], kept: PageRec) {
       bootstrapKey: createCoverKeys(4),
       requestsRevision: 0,
       blendCopies: [],
+      deformationBlocks: [],
     },
   } as unknown as WebgpuPagesCore
   return { rt, causes }
@@ -107,4 +108,24 @@ test('the float pool gives back the blocks no record that stays nor a transparen
   rt.setup.blendCopies.push({ geometry: { attributes: copied } } as never)
   compactCatalogue(rt)
   assert.deepEqual(released, [gone], 'the geometry only a record let go read')
+})
+
+test('the float pool keeps the geometry a deformation block still reads, its root let go but still in the cut', () => {
+  // Mutant: the pool gives back the geometry of a terrain piece whose root a fast camera let go
+  // while it stays in this cut: the block the deformation still holds names a geometry the pool no
+  // longer has, and the next layout of the pool's tail fails ("reading 'dynamic'").
+  const stays = {},
+    deformed = {}
+  const kept = rec('p', false, undefined, stays),
+    left = rec('q', true, undefined, deformed)
+  const { rt } = catalogue([kept, left], kept)
+  const released: object[] = []
+  rt.vis.vertexPool = {
+    release: (attributes: object) => void released.push(attributes),
+  } as unknown as typeof rt.vis.vertexPool
+  for (const attributes of [stays, deformed])
+    rt.vis.geometryBlocks.set(attributes as never, {} as never)
+  rt.setup.deformationBlocks.push({ from: 0, count: 3, pool: { attributes: deformed } } as never)
+  compactCatalogue(rt)
+  assert.deepEqual(released, [], 'the block still deformed keeps its geometry')
 })
