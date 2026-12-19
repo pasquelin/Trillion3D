@@ -20,6 +20,13 @@
  *
  * Cost: O(1) per box, no allocation.
  */
+import { LOAD_PRIORITY } from '../../../../sdk-core/src/contracts/loadPriority.ts'
+
+export {
+  LOAD_PRIORITY,
+  priorityValue,
+  type LoadPriority,
+} from '../../../../sdk-core/src/contracts/loadPriority.ts'
 
 /** The half angle of the view's cone, in radians: a wide view's half diagonal, wider than a
  *  usual camera's so that what the image shows is always inside. */
@@ -127,23 +134,6 @@ export function veilHoldsBox(view: VeilView, box: ArrayLike<number>, standIn?: n
 
 /** The band (1..4) of a step (`viewStep`). */
 export const bandOf = (step: number) => Math.min(step, 3) + 1
-
-/** The priority marks on the one scale, 0 (the highest) to 255 (the lowest), the partition
- *  sources' (`streamingSourceOptions.ts`): a word names its mark. */
-export const LOAD_PRIORITY = {
-  critical: 0,
-  high: 64,
-  normal: 128,
-  low: 192,
-  deferred: 255,
-} as const
-export type LoadPriority = keyof typeof LOAD_PRIORITY | number
-
-/** The number a priority word or number stands for on the scale, clamped to 0..255. */
-export const priorityValue = (priority: LoadPriority = 'normal') =>
-  typeof priority === 'number'
-    ? Math.max(0, Math.min(255, Math.round(priority)))
-    : LOAD_PRIORITY[priority]
 
 /**
  * The load rank of what stands at `step` (`viewStep`) with the priority `priority` (0..255): the

@@ -5,6 +5,7 @@ import type {
   StreamingSourceTarget,
 } from '../../../sdk-core/src/contracts/streamingSourceOptions.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import type { LoadPriority } from '../../../sdk-core/src/contracts/loadPriority.ts'
 import type { StreamingCellEvent } from '../geometry/partition/cellEvents.ts'
 import { families } from '../session/host/families.ts'
 import { loadModuleFamily } from '../session/world/liveModuleState.ts'
@@ -30,11 +31,14 @@ export interface PartitionSource {
   /** Whether it streams. @defaultValue true */
   get enabled(): boolean
   set enabled(on: boolean | null)
-  /** Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the
-   *  highest of theirs: 0 before every view band (ahead, beside, behind within the reach, then past
-   *  it), 255 after them all, any other within its band, before its level and its distance. @defaultValue 128 */
+  /** Its load priority, 0 (the highest) to 255 (the lowest); a word of the scale written —
+   *  `critical`, `high`, `normal`, `low`, `deferred` (`LOAD_PRIORITY`) — is read as its mark: a
+   *  cell several sources wish ranks by the highest of theirs, `critical` before every view band
+   *  (ahead, beside, behind within the reach, then past it) and held by the first image wherever
+   *  it stands, `deferred` after them all and held by nothing, any other within its band, before
+   *  its level and its distance. @defaultValue 128 */
   get priority(): number
-  set priority(priority: number | null)
+  set priority(priority: LoadPriority | null)
   /** What it asks of the cells it reaches. @defaultValue "activated" */
   get targetState(): StreamingSourceTarget
   set targetState(state: StreamingSourceTarget | null)
@@ -101,7 +105,7 @@ export interface WorldGrid {
    * next frame — a cell is wished while any source wishes it —, its node read at each frame the
    * world draws. A write of a member that changes nothing asks nothing.
    * @throws TypeError naming an option it takes none of, or a value out of what one takes.
-   * @example const avatarSource = partition.addSource({ object: avatar, priority: 64 })
+   * @example const avatarSource = partition.addSource({ object: avatar, priority: 'high' })
    */
   addSource(options: StreamingSourceOptions): PartitionSource
   /** Removes `source`, its cells streamed no more by it from the next frame; whether it was one of
