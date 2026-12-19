@@ -3,6 +3,7 @@ import {
   RAGDOLL_STATE_WORDS,
 } from '../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { SOFT_STATE_WORDS } from '../../../sdk-core/src/physics/soft/softLayout.ts'
+import { CHARACTER_STATE_AT as STATE_AT } from '../../../sdk-core/src/physics/layout.ts'
 import {
   VEHICLE_STATE_WORDS,
   WHEEL_STATE_WORDS,
@@ -76,9 +77,9 @@ export function createFeetTick() {
      *  past its ground and crouch, its carrier and the feet on it), `stepped` when it took a step;
      *  none without a character. */
     gather(state: Float32Array, stepped: boolean) {
-      if (!state[0]) return
-      feet.set(state.subarray(1, 4))
-      feet.set(state.subarray(9, 13), 3)
+      if (!state[STATE_AT.present]) return
+      feet.set(state.subarray(STATE_AT.feet, STATE_AT.feet + 3))
+      feet.set(state.subarray(STATE_AT.carrier, STATE_AT.onCarrier + 3), 3)
       tick.gather(record, stepped)
     },
     take: tick.take,
