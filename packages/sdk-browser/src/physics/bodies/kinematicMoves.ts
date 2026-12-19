@@ -281,9 +281,12 @@ function poseOnMove(
  *  it, ten times the fall's —, before that move is a leap: a node set metres away. */
 const LEAP = 100
 
+/** What a move of `span` seconds is measured against: the faster of what its node is taken to
+ *  have held over it (`held`) and the move before's `steady` pace over its seconds. */
+const referenceOf = (held: number, steady: number, span: number) => Math.max(held, steady * span)
+
 /** What a move covering `moved` over `span` seconds counts of its pace (`steady`): no more than its
- *  `reference` — the faster of what its node is taken to have held over it and the move before's
- *  steady pace over its seconds — and what a pace may gain over it (`LEAP`). A leap's whole length is
+ *  `reference` (`referenceOf`) and what a pace may gain over it (`LEAP`). A leap's whole length is
  *  no pace a next move is measured against: two leaps running would be drawn as a pace held. */
 const steadyOf = (moved: number, reference: number, span: number) =>
   Math.min(moved, reference + LEAP * span * span) / span
@@ -323,8 +326,8 @@ function passMove(node: FollowedNode) {
   node.spin = turned / span
   node.pace = covered / span
   node.turnPace = swept / span
-  node.steady = steadyOf(covered, Math.max(node.held, node.steady * span), span)
-  node.turnSteady = steadyOf(swept, Math.max(node.turnHeld, node.turnSteady * span), span)
+  node.steady = steadyOf(covered, referenceOf(node.held, node.steady, span), span)
+  node.turnSteady = steadyOf(swept, referenceOf(node.turnHeld, node.turnSteady, span), span)
 }
 
 /** `node` written for the body of generation `body` in its slot, in frame `frame` simulating
@@ -497,14 +500,14 @@ function drawnPose(moves: Moves, slot: number, place: Float64Array, turn: Float6
   const along = drawnShare(
       u,
       node.held,
-      Math.max(node.held, node.steady * span),
+      referenceOf(node.held, node.steady, span),
       node.covered,
       span,
     ),
     turning = drawnShare(
       u,
       node.turnHeld,
-      Math.max(node.turnHeld, node.turnSteady * span),
+      referenceOf(node.turnHeld, node.turnSteady, span),
       node.swept,
       span,
     )
