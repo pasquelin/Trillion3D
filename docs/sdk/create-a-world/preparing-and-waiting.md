@@ -107,7 +107,7 @@ shown) —, so the session opens on them as soon as the page is.
 The first image waits for the view ahead to load: every cell and mesh ahead within the veil's
 reach in, or under a stand-in close enough to pass for it. `loadingVeil: false` shows each image as
 it is drawn instead, the world filling in on screen at the display's pace, and no image is held
-after the first either. `loadingVeil`, and `loadingMist` below, are settings of
+after the first either. `loadingVeil`, and `loadingMist` and `loadingDither` below, are settings of
 `world.loadingDisplay`, options of `createWorld` too, which no quality level writes; `null` gives
 back each one's default, `true`.
 
@@ -119,10 +119,18 @@ own fog. Once nothing is on its way it draws back out of sight in about half a s
 more: the image is then the page's own, to the bit, and a frame pays nothing for it. A capture shows
 none.
 
+A mesh that arrives after the first image appears in a screen-space dither over a fifth of a second
+instead of at once (`loadingDither`, on by default): its pixels show one after another in a
+blue-noise order, which the temporal pass smooths into a fade. The first image is drawn whole; a
+capture, the views other than the page's and the shadows show none. Only a mesh's first appearance
+dithers: a finer level of a mesh already drawn, an HLOD actor, and a mesh that takes over from its
+stand-in still appear at once. Once nothing arrives, no pixel pays for it.
+
 ```js
 const world = createWorld('viewer', { loadingVeil: false }) // the world fills in on screen
 world.loadingDisplay = { loadingVeil: null } // the first image waits for the view ahead again
 world.loadingDisplay = { loadingMist: false } // no mist over the far world while it loads
+world.loadingDisplay = { loadingDither: false } // what arrives after the first image pops in
 ```
 
 The veil goes at the world's first image presented, whatever still streams. A load begun after

@@ -46,7 +46,8 @@ const graphsMoving = (rt: WebgpuPagesRuntime) => clockMoves(rt, rt.vis.graphsAni
  * follows the image's number (`finishAnimated`); a post-process material whose graph reads a
  * clock that moved; a decal whose textures are not read at full detail or whose graph reads a clock
  * that moved (`decalsWaiting`, their row of the pass slots; one whose program compiles is drawn
- * again by its landing, `DecalGpu.swapped`). The temporal pass running (`taaConverging`) and the
+ * again by its landing, `DecalGpu.swapped`); a row that arrived still dithered in on the image's own
+ * clock (`arrivalDither`, `../../visibility/arrival.ts`). The temporal pass running (`taaConverging`) and the
  * frame-difference view are terms of the list too: `drawsEveryImage` names each by its index among
  * `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
  */
@@ -72,6 +73,8 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   decals: (rt) => slotDrawsAgain(rt, 'decals'),
   tyreMarks: (rt) => slotDrawsAgain(rt, 'tyreMarks'),
   grassBlades: (rt) => slotDrawsAgain(rt, 'grassBlades'),
+  // A row that arrived is dithered in on the image's own clock (`../../visibility/arrival.ts`).
+  arrivalDither: (rt) => rt.services.clustersArriving?.() === true,
   // The sky's code's: none while it is absent, which draws no cloud nor cube.
   clouds: (rt) => skyCode()?.cloudsMoved(rt) === true,
   skyCubemaps: (rt) => skyCode()?.skyCubemapsPending(rt) === true,
