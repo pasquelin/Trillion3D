@@ -14,6 +14,8 @@ const NONE: readonly never[] = []
 export function* sceneGraphs(rt: WebgpuPagesRuntime) {
   const { context } = rt
   for (const page of rt.setup.allPages) yield page.material.graph
+  // The surfaces the scene declares that no page wears yet (`EngineContext.declared`, #1677).
+  for (const { surface } of context.declared?.surfaces ?? NONE) yield surface.graph
   for (const decal of context.sceneDecals?.values ?? NONE) yield decal.graph
   for (const object of context.sceneVolumes?.values ?? NONE) yield object.graph
   for (const volume of context.sceneDensityVolumes?.values ?? NONE) yield volume.graph

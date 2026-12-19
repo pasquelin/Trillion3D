@@ -47,6 +47,9 @@ export function census(keys: number[], emits = false) {
     emits,
     lights: false,
     lobed: false,
+    blended: false,
+    ahead: [] as number[],
+    aheadDisplaced: [] as number[],
     surfaces: [] as GraphSurface[],
     revision: 0,
     keysAs: (_surface: object, _row: SurfaceRow, into: ClassKeys) =>

@@ -174,6 +174,11 @@ export type DeclaredSurfaces = {
   readonly surfaces: readonly DeclaredSurface[]
 }
 
+/** Whether a mesh the scene declares deforms (`DeclaredSurface.deforms`): the deformation stage
+ *  its pages will join is compiled at prepare (`deformationAhead`). */
+export const declaredDeforms = (declared: DeclaredSurfaces | undefined) =>
+  !!declared?.surfaces.some((s) => s.deforms)
+
 /** The declared surfaces read into `census` once their revision moved: the opaque ones with the
  *  geometries they will be worn on (`declared`), whether one blends; whether they moved. */
 function readDeclared(census: Census) {
