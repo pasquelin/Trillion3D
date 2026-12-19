@@ -41,6 +41,9 @@ let sharing: Promise<void> | undefined
 const share = () =>
   (sharing ??= sharedSdkWasm().then((made) => {
     shared = made
+    // None — a read that failed, a module that cannot run here — is asked again by the next task:
+    // the loader keeps what would fail again, so that ask reads nothing twice.
+    if (!made) sharing = undefined
     const held = pool.held
     if (held?.alive) held.greet()
     if (held?.alive) held.warm()
