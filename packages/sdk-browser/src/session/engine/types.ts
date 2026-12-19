@@ -531,8 +531,9 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   /** Whether the world still has content on its way to the session (`MeasuredWorldOptions.arriving`):
    *  the first image waits while it answers `true` (`../../frame/loop/unsettled.ts`, `viewLoading`),
    *  so a scene made while the session opened — a terrain and its material's program — is in it.
+   *  Given the view's test `holds`, only what stands in its band 1 or has no box known waits.
    *  Absent: nothing is. */
-  arriving?: () => boolean
+  arriving?: (holds?: (box: ArrayLike<number>) => boolean) => boolean
   /** Reader of the cache's geometry pages; absent from a cache that carries none, whose slots are
    *  written from the index pages the arrivals left in memory (`../../frame/backend/readPage.ts`). */
   readGeometryPage?: (url: string, signal?: AbortSignal, priority?: number) => Promise<Uint8Array>
