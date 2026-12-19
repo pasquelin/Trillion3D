@@ -12,6 +12,7 @@ import {
   type CoplanarSource,
 } from './coplanarLayers.ts'
 import { flatFacesOf } from './flatFaces.ts'
+import { notePlaced, placedOrder } from './placedOrder.ts'
 import { renumberCoplanar } from './coplanarRanks.ts'
 import { holdRanks, keptBefore } from '../ranks/rankMap.ts'
 
@@ -41,6 +42,7 @@ const sourceOf = (rt: WebgpuPagesRuntime): CoplanarSource => ({
   },
   world: (rank) => rt.layout.selectionRoots[rank].world.elements,
   order: (rank) => rootSource(rt.layout.selectionRoots[rank])?.renderOrder ?? 0,
+  placed: (rank) => placedOrder(rootSource(rt.layout.selectionRoots[rank])),
   drawnOver: (rank) => drawnOver(rt.layout.selectionRoots[rank]),
 })
 
@@ -51,8 +53,9 @@ const drawnOver = (root: Roots[number] | undefined) =>
 
 /**
  * THE SESSION'S COPLANAR LAYERS (`coplanarLayers.ts`): a placement is looked at when its root joins the session (`layOut`, in
- * the order of their ranks, which is the order they were placed in), when a row is seated on another object (`seated`: a new
- * serial), and when its root moves, is shown or hidden, or its object's `renderOrder` changes (`looked`); the layers that changed
+ * the order of their ranks), when a row is seated on another object (`seated`), and when its root moves, is shown or hidden,
+ * or its object's `renderOrder` changes (`looked`); two of equal order show the one the scene placed later (`placedOrder`),
+ * whatever order their roots joined the session in; the layers that changed
  * are written into the placements' records before the cut reads them (`flushCoplanarLayers`). The primitives the detector does
  * not read — compiled ones, which carry no flat-face table yet, blended or deformed surfaces — stay on layer 0, a compiled one's
  * clusters on the layers the compiler stacked its surfaces to; lines take the deepest layer a face is drawn on, placed or
@@ -90,8 +93,13 @@ function createSessionCoplanar(rt: WebgpuPagesRuntime) {
     get compiled() {
       return compiled
     },
-    /** Placement `rank` seated on another object: it arrives anew, above every placement before it. */
-    seated: (rank: number) => layers.place(rank),
+    /** Placement `rank` seated on another object: it arrives anew, above every placement before it — placed again
+     *  (`notePlaced`). */
+    seated(rank: number) {
+      const node = rootSource(rt.layout.selectionRoots[rank])
+      if (node) notePlaced(node)
+      layers.place(rank)
+    },
     /** Placement `rank` moved, shown or hidden, or its order changed. */
     looked: (rank: number) => layers.move(rank),
     /** The roots the session holds now looked at: those that joined it take their serials in rank order; the roots laid
