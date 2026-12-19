@@ -30,8 +30,14 @@ const GEOMETRY_ATTRIBUTES = 5
  *  so a surface's sets fit the bits of one 32-bit word. */
 const GEOMETRIES = 1 << GEOMETRY_ATTRIBUTES
 
+/** The attributes a row's geometry holds, as a resolve class reads them (`rowFlags`). */
+type GeometryAttributes = Pick<
+  GeometryBlock,
+  'hasUv' | 'hasNormal' | 'hasTangent' | 'hasColor' | 'hasExtraUv'
+>
+
 /** The set a row's geometry holds; none for a row without a block, which reads none. */
-const geometryBits = (geo: GeometryBlock | undefined) =>
+const geometryBits = (geo: GeometryAttributes | undefined) =>
   geo
     ? +geo.hasUv |
       (+geo.hasNormal << 1) |
@@ -137,10 +143,76 @@ function classKeys(census: Census, layers: MaterialLayers) {
   return keys.sort((a, b) => a - b)
 }
 
-/** Whether a worn surface passes `test`: can emit or occlude (`surfaceEmitsOrOccludes`), gives light (`surfaceEmitsLight`), carries a lobe (`hasLightingLobes`). */
-function someWorn(worn: ReadonlyMap<PageSurface, number>, test: (surface: PageSurface) => boolean) {
+/** Whether a worn surface, or one the scene declares (`declared`), passes `test`: can emit or occlude (`surfaceEmitsOrOccludes`), gives light (`surfaceEmitsLight`), carries a lobe (`hasLightingLobes`). */
+function someWorn(
+  worn: ReadonlyMap<PageSurface, number>,
+  test: (surface: PageSurface) => boolean,
+  declared?: ReadonlyMap<PageSurface, number>,
+) {
   for (const surface of worn.keys()) if (test(surface)) return true
+  for (const surface of declared?.keys() ?? []) if (test(surface)) return true
   return false
+}
+
+/**
+ * What a mesh the scene declares brings before any page of it is cut (#1677): the surface its pages
+ * will wear, the attributes they will carry, whether it blends and whether it deforms. A session
+ * opens without waiting for its scene's cuts; its preparation reads these to choose its programs as
+ * it would read the pages (`createShadeCensus`, `declared`).
+ */
+export type DeclaredSurface = {
+  readonly surface: PageSurface
+  readonly geometry: GeometryAttributes
+  readonly blended: boolean
+  readonly deforms: boolean
+}
+
+/** The surfaces of the meshes the scene declares that no page of the session wears yet, read live:
+ *  `revision` moves whenever `surfaces` does (`../../session/world/contents.ts`, `declared`). */
+export type DeclaredSurfaces = {
+  readonly revision: number
+  readonly surfaces: readonly DeclaredSurface[]
+}
+
+/** The declared surfaces read into `census` once their revision moved: the opaque ones with the
+ *  geometries they will be worn on (`declared`), whether one blends; whether they moved. */
+function readDeclared(census: Census) {
+  const from = census.from
+  if (!from || from.revision === census.declaredAt) return false
+  census.declaredAt = from.revision
+  census.declared.clear()
+  census.blended = false
+  for (const { surface, geometry, blended } of from.surfaces) {
+    if (blended) census.blended = true
+    else
+      census.declared.set(
+        surface,
+        (census.declared.get(surface) ?? 0) | (1 << geometryBits(geometry)),
+      )
+  }
+  census.ahead.length = 0
+  census.aheadDisplaced.length = 0
+  census.aheadCounted = false
+  return true
+}
+
+/** The classes the declared opaque surfaces will draw under, and those of them drawn displaced,
+ *  into `census.ahead` and `census.aheadDisplaced`: once a revision. A surface that wears a graph is
+ *  left to its join, which first lays the graph's program into the rasters (`graphRastersJoined`). */
+function aheadKeys(census: Census, layers: MaterialLayers) {
+  if (census.aheadCounted) return
+  census.aheadCounted = true
+  const { declared, ahead, aheadDisplaced, scratch } = census
+  const keys = new Set<number>(),
+    displaced = new Set<number>()
+  for (const [surface, geometries] of declared) {
+    if ((surface as GraphSurface).graph) continue
+    keysOn(census.rowOf(surface, scratch.row), geometries, layers.textures, scratch.block, scratch)
+    for (const key of scratch.keys) keys.add(key)
+    for (const key of scratch.displaced) displaced.add(key)
+  }
+  ahead.push(...keys)
+  aheadDisplaced.push(...displaced)
 }
 
 /**
@@ -163,8 +235,11 @@ export function createShadeCensus(
   geometryBlocks: ReadonlyMap<Geometry['attributes'], GeometryBlock>,
   layers: MaterialLayers,
   rowOf: RowOf = (surface, into) => surfaceRow(surface, layers, into),
+  declared?: DeclaredSurfaces,
 ) {
-  const census = censusOf(allPages, geometryBlocks, rowOf)
+  const census = censusOf(allPages, geometryBlocks, rowOf, declared)
+  readDeclared(census)
+  census.emits = someWorn(census.worn, surfaceEmitsOrOccludes, census.declared)
   return joined(censusChanges(census, allPages, geometryBlocks, layers), {
     /** How many times the census was taken again: what a reader of its surfaces keeps its answer for. */
     get revision() {
@@ -181,19 +256,37 @@ export function createShadeCensus(
       countClasses(census, layers)
       return census.displaced
     },
-    /** Whether a surface of the last census can emit or occlude. */
+    /** Whether a surface of the last census, or one the scene declares, can emit or occlude. */
     get emits() {
       return census.emits
     },
     /** Whether a surface of the last census gives light: what the bounce lights a world with that has no lamp (`bounceHasLight`),
      *  which a world with a lamp or probes never asks: walked at its first read after a census, where a surface can emit, as one that gives light can. */
     get lights() {
-      return (census.lights ??= census.emits && someWorn(census.worn, surfaceEmitsLight))
+      return (census.lights ??=
+        census.emits && someWorn(census.worn, surfaceEmitsLight, census.declared))
     },
     /** Whether a surface of the last census carries an anisotropic, clear-coat or cloth lobe: what the scene's
      *  rows can come to wear, whichever are resident (`startLobedProgram`), walked at its first read after a census. */
     get lobed() {
-      return (census.lobed ??= someWorn(census.worn, hasLightingLobes))
+      return (census.lobed ??= someWorn(census.worn, hasLightingLobes, census.declared))
+    },
+    /** Whether a surface the scene declares and no page wears yet blends: what reads the
+     *  translucent light volume ahead of its pages (`wantedAhead`). */
+    get blended() {
+      return census.blended
+    },
+    /** The classes the surfaces the scene declares, which no page wears yet, will draw under
+     *  (`DeclaredSurface`): started at prepare, no image holding on them, so the image a mesh joins
+     *  finds them made (`startDeclaredClasses`). A graph's are left to its join. */
+    get ahead(): readonly number[] {
+      aheadKeys(census, layers)
+      return census.ahead
+    },
+    /** The classes of `ahead` drawn displaced, which the tessellation shades with its own. */
+    get aheadDisplaced(): readonly number[] {
+      aheadKeys(census, layers)
+      return census.aheadDisplaced
     },
     /** The surfaces the last census counted as worn: what their graphs' cutouts and offsets are read
      *  from (`graphRastersOf`). */
@@ -245,6 +338,7 @@ function censusOf(
   allPages: readonly PageRec[],
   geometryBlocks: ReadonlyMap<Geometry['attributes'], GeometryBlock>,
   rowOf: RowOf,
+  from?: DeclaredSurfaces,
 ) {
   const seen = new Set<number>(),
     keys: number[] = [],
@@ -265,13 +359,23 @@ function censusOf(
       keys: [] as number[],
       displaced: [] as number[],
     },
-    emits: someWorn(worn, surfaceEmitsOrOccludes),
+    emits: false,
     lights: undefined as boolean | undefined,
     lobed: undefined as boolean | undefined,
     counted: false,
     stale: false,
     rewear: false,
     revision: 0,
+    /** The surfaces the scene declares (`DeclaredSurfaces`), read at the revision `declaredAt`:
+     *  the opaque ones and the geometries they will be worn on, whether one blends, the classes
+     *  they will draw under (`aheadKeys`). */
+    from,
+    declaredAt: NaN,
+    declared: new Map<PageSurface, number>(),
+    blended: false,
+    ahead: [] as number[],
+    aheadDisplaced: [] as number[],
+    aheadCounted: false,
   }
 }
 type Census = ReturnType<typeof censusOf>
@@ -304,10 +408,11 @@ function retakeCensus(
   geometryBlocks: ReadonlyMap<Geometry['attributes'], GeometryBlock>,
   layers: MaterialLayers,
 ) {
-  if (!census.stale) return false
+  // What the scene declares moved — a declared mesh joined, the last one did — counts as a move.
+  if (!readDeclared(census) && !census.stale) return false
   if (census.rewear) walkWorn(census, allPages, geometryBlocks)
   census.stale = census.rewear = false
-  census.emits = someWorn(census.worn, surfaceEmitsOrOccludes)
+  census.emits = someWorn(census.worn, surfaceEmitsOrOccludes, census.declared)
   census.lights = census.lobed = undefined
   classKeys(census, layers)
   census.counted = true
