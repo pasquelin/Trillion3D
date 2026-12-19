@@ -15,6 +15,7 @@ import { TRIANGLE_BYTES, type PhysicsBudget } from '../../../../sdk-core/src/phy
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import { holdsPush, takeHeldPush } from '../../../../sdk-core/src/physics/pushes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 import { extentOf, reachOf, worldPoseOf } from './bodyFrame.ts'
 import { centreOf } from './shapeCentre.ts'
@@ -25,6 +26,7 @@ import type { Pace } from '../step/stepClock.ts'
 import { createBodySlots, type SlotOwner } from './bodySlots.ts'
 import { createKinematicMoves } from './kinematicMoves.ts'
 import { leaveOf, type Left, type Touching } from '../contacts/contacts.ts'
+import type { SessionDebris } from '../debris/sessionDebris.ts'
 
 /** A body's flag bits as its settings ask; a hidden mesh's decorative body is out of view, its
  *  soft body sends no vertices (its rigid body moves for game code as any other). */
@@ -51,17 +53,28 @@ const launches = (p: ObjectPhysics) =>
 type BodySlots = ReturnType<typeof createBodySlots>
 type BodyLedger = ReturnType<typeof createBodyLedger>
 
-/** The command that adds `mesh`'s rigid body in slot `id`, at `pose`, `asleep` where it starts so
+/** A rigid body as it is made: where, of which shape, and `asleep` where it starts so
  *  (`startsAsleep`). */
-function addCommand(
-  mesh: Bodied,
-  id: number,
-  type: PhysicsType,
-  pose: ReturnType<typeof worldPoseOf>,
-  shape: ReturnType<typeof resolveShape>,
-  filter: number,
-  asleep: boolean,
-) {
+export type MadeBody = {
+  pose: {
+    readonly position: ArrayLike<number>
+    readonly quaternion: ArrayLike<number>
+    readonly scale: Readonly<XYZLike>
+  }
+  shape: ReturnType<typeof resolveShape>
+  asleep: boolean
+}
+
+/** What a rigid body is made from: its physics, and what its mesh gives it. */
+type Matter = Pick<Bodied, 'physics' | 'visible' | 'material'>
+
+/** The GPU debris of the session (`../debris/sessionDebris.ts`), which hold some bodies in place of
+ *  the module; none in a world that asked for none (`WorldPhysicsOptions.gpuDebris`). */
+type OnGpu = { debris: SessionDebris | null }
+
+/** The command that adds `mesh`'s rigid body in slot `id`, as `made` says, answering by `filter`. */
+function addCommand(mesh: Matter, id: number, type: PhysicsType, made: MadeBody, filter: number) {
+  const { pose, shape, asleep } = made
   const p = mesh.physics
   const matter = physicsMatterOf(mesh.material)
   const { position, quaternion, scale } = pose
@@ -85,6 +98,21 @@ function addCommand(
   }
 }
 
+/** Sends `mesh`'s rigid body to the module, in slot `id`, as `made` says: its filter, then itself. */
+function addRigid(writer: CommandWriter, mesh: Matter, id: number, made: MadeBody) {
+  const p = mesh.physics,
+    type = p.type as PhysicsType // not a soft one: `addSoftBody` makes those
+  const filter = writer.filter(
+    bodyCollision({
+      ...{ type, sensor: p.sensor },
+      decorative: p.decorative,
+      collision: p.collision,
+    }),
+    type === 'static',
+  )
+  writer.add(addCommand(mesh, id, type, made, filter))
+}
+
 /** The character's capsule, by its engine id, and the eye it carries (`SessionParts.touched`). */
 type Capsule = { readonly id: number; readonly eye: Object3D | null }
 
@@ -104,6 +132,7 @@ type ClaimParts = {
   slots: BodySlots
   ledger: BodyLedger
   softMaps: (Uint32Array | null)[]
+  gpu: OnGpu
 } & ReturnType<typeof bodyContacts>
 
 /** How a slot's body is released and removed: a mesh's body released queues `leave` of each pair
@@ -111,14 +140,15 @@ type ClaimParts = {
  *  since —, told after the walk or the page's write that let it go (`leaveOf`, `tellLeft`): the
  *  module's own leaves name its engine id, which names no mesh once released. */
 function createBodyRelease(writer: CommandWriter, parts: ClaimParts) {
-  const { slots, ledger, softMaps } = parts
+  const { slots, ledger, softMaps, gpu } = parts
   const { count } = ledger
   /** A slot's body removed — `made`, it reached the module; `wakes`, it leaves the world for good
    *  and what rested on it is woken —, and the slot freed for the next. */
   const release = (index: number, made = true, wakes = false) => {
     const p = slots.physicsAt(index)
     if (p) leaveOf(p, parts)
-    if (made) writer.remove(index, wakes)
+    // The module never held one the GPU debris did.
+    if (made && !gpu.debris?.left(index)) writer.remove(index, wakes)
     slots.release(index)
     count.bodies--
     ledger.give(index)
@@ -154,14 +184,15 @@ function createBodyClaims(
   const startsAsleep = (p: Bodied['physics']) =>
     p.type === 'dynamic' && !p.startAwake && !made.has(p) && !launches(p)
   /** A slot's body made: the mesh that holds it, asleep where it starts so (`startsAsleep`), awake
-   *  otherwise, whatever the slot's last body was, and moving as its physics holds (`launches`). */
-  const hold = (mesh: Bodied, index: number) => {
+   *  otherwise, whatever the slot's last body was, and moving as its physics holds (`launches`), the
+   *  module told so but of one the GPU debris hold (`onGpu`). */
+  const hold = (mesh: Bodied, index: number, onGpu = false) => {
     const p = mesh.physics
     if (p.decorative) count.decorative++
     state.asleep[index] = startsAsleep(p) ? 1 : 0
     made.add(p)
     p._attach(host, index, state)
-    if (!launches(p)) return
+    if (onGpu || !launches(p)) return
     writer.velocity(index, p.velocity.elements)
     writer.angularVelocity(index, p.angularVelocity.elements)
     // An impulse pushed before it was made adds to them (`holdPush`).
@@ -204,9 +235,10 @@ function createBodyAdder(
     ledger: BodyLedger
     softMaps: (Uint32Array | null)[]
     claims: ReturnType<typeof createBodyClaims>
+    gpu: OnGpu
   },
 ) {
-  const { ledger, softMaps, claims } = parts
+  const { ledger, softMaps, claims, gpu } = parts
   const { claim, hold } = claims
   return (mesh: Bodied, carries?: number) => {
     const p = mesh.physics
@@ -235,17 +267,12 @@ function createBodyAdder(
     }
     const type = p.type // not a soft one: it returned above
     const centre = type === 'kinematic' ? centreOf(shape) : undefined
-    const id = claim(shape.triangles * TRIANGLE_BYTES, 0, owner, centre)
-    const filter = writer.filter(
-      bodyCollision({
-        ...{ type, sensor: p.sensor },
-        decorative: p.decorative,
-        collision: p.collision,
-      }),
-      type === 'static',
-    )
-    writer.add(addCommand(mesh, id, type, pose, shape, filter, claims.startsAsleep(p)))
-    hold(mesh, id & BODY_INDEX)
+    const id = claim(shape.triangles * TRIANGLE_BYTES, 0, owner, centre),
+      index = id & BODY_INDEX
+    const made = { pose, shape, asleep: claims.startsAsleep(p) }
+    const onGpu = gpu.debris?.take(mesh, index, made) ?? false
+    if (!onGpu) addRigid(writer, mesh, id, made)
+    hold(mesh, index, onGpu)
   }
 }
 
@@ -354,10 +381,11 @@ function bodyParts(
   const softMaps: (Uint32Array | null)[] = []
   const contacts = bodyContacts(slots, capsule)
   const kinematic = createKinematicMoves(writer, slots.generation, state)
-  const claimParts = { slots, ledger, softMaps, ...contacts }
+  const gpu: OnGpu = { debris: null }
+  const claimParts = { slots, ledger, softMaps, gpu, ...contacts }
   const claims = createBodyClaims(writer, claimParts, host, state, kinematic)
-  const add = createBodyAdder(writer, root, pace, { ledger, softMaps, claims })
-  return { slots, ledger, softMaps, contacts, kinematic, claims, add }
+  const add = createBodyAdder(writer, root, pace, { ledger, softMaps, claims, gpu })
+  return { slots, ledger, softMaps, contacts, kinematic, claims, add, gpu }
 }
 
 /** The body in slot `index` of `slots` taken out (`removeAt`) and kept in `retired`, asleep
@@ -409,7 +437,7 @@ export function createPhysicsBodies(
   capsule: Capsule = { id: -1, eye: null },
 ) {
   const parts = bodyParts(writer, budget, host, root, state, pace, capsule)
-  const { slots, ledger, softMaps, contacts, kinematic, claims, add } = parts
+  const { slots, ledger, softMaps, contacts, kinematic, claims, add, gpu } = parts
   const { claim, release, removeAt } = claims
   const edit = { removeAt, add }
   return {
@@ -424,6 +452,24 @@ export function createPhysicsBodies(
     count: ledger.count,
     add,
     removeAt,
+    /** The GPU debris that hold some of the bodies (`OnGpu`). */
+    gpu,
+    /** Slot `index`'s body, held so far by the GPU debris, made in the module as `made` says, moving at
+     *  `linear` and `angular`: as the physics it was made with stands, whatever its mesh holds since. */
+    intoModule(index: number, made: MadeBody, linear: number[], angular: number[]) {
+      const mesh = slots.meshes[index],
+        physics = slots.physicsAt(index)
+      if (!mesh || !physics) return
+      const { visible, material } = mesh
+      addRigid(
+        writer,
+        { physics, visible, material } as Matter,
+        engineId(index, slots.generation[index]),
+        made,
+      )
+      writer.velocity(index, linear)
+      writer.angularVelocity(index, angular)
+    },
     /** The mesh an engine id names, or `null` once that body left its slot. */
     meshOf: slots.meshOf,
     /** Whether the body an engine id names moves, as the physics made it (`createBodySlots`). */
@@ -439,7 +485,10 @@ export function createPhysicsBodies(
     claim,
     release,
     /** The body in slot `index` made again at its new scale (`remakeBody`). */
-    remake: (index: number) => remakeBody(slots, ledger.count, index, release, add),
+    remake(index: number) {
+      gpu.debris?.handOver(index)
+      remakeBody(slots, ledger.count, index, release, add)
+    },
     /** A body asleep decorative or refused: out of the simulation and budget until its `physics`
      *  is set again. */
     retire: (index: number) => retireBody(slots, removeAt, retired, index),

@@ -23,6 +23,7 @@ import type { PhysicsSession } from './session/session.ts'
 import type { Carry } from './session/sessionCarry.ts'
 import { createStepHooks, type StepHooks } from './step/stepHooks.ts'
 import {
+  gpuDebrisOf,
   penetrationSlopOf,
   physicsStepOf,
   restitutionThresholdOf,
@@ -33,6 +34,7 @@ import {
   type WorldPhysicsOptions,
 } from './worldPhysicsOptions.ts'
 import { log } from '../diagnostic/events/log.ts'
+import { nothing } from '../../../sdk-core/src/runtime/nothing.ts'
 
 /** What the world's physics holds: its scene and envelopes, its gravity, joints and carried
  *  meshes, the session running — if any — and what the handle set. */
@@ -67,6 +69,8 @@ export type PhysicsState = {
    *  options, written live since (`setFixedStep`, `setRestitutionThreshold`, `setPenetrationSlop`);
    *  a session holds a copy of those it was started with. */
   timing: PhysicsTiming
+  /** Whether decorative bodies fly on the GPU (`WorldPhysicsOptions.gpuDebris`). */
+  gpuDebris: boolean
   water: WaterSpec | null
   surface: WaterSurface | null
   error: EngineError | null
@@ -104,6 +108,7 @@ export function physicsState(
     timeScale: 1,
     range: simulationRangeOf(settings.simulationRange ?? null),
     timing: timingOf(settings),
+    gpuDebris: gpuDebrisOf(settings.gpuDebris),
     water: null,
     surface: null,
     error: null,
@@ -170,6 +175,7 @@ function open(
     s.session = session
     session.writer.gravity(s.gravity.elements)
     if (s.water) session.setWater(s.water, waterTime)
+    if (s.gpuDebris) void flyDebris(s, session)
     clock(s)
     s.watcher?.()
   } catch (cause) {
@@ -180,6 +186,15 @@ function open(
     failed(s, error, true)
   }
 }
+
+/** The GPU debris of `session`, their code a family on demand: until it has loaded, and where it cannot
+ *  — told as a notice by the family itself —, decorative bodies go to the worker, as in any world. */
+const flyDebris = (s: PhysicsState, session: PhysicsSession) =>
+  families.debris.load().then(({ createSessionDebris }) => {
+    if (s.session !== session) return
+    const world = { gravity: s.gravity.elements, timing: s.timing, flooded: () => !!s.water }
+    session.flyDebris((parts) => createSessionDebris(parts, world))
+  }, nothing)
 
 /** The session's code is a family on demand (`../session/host/families.ts`): a world without physics
  *  loads none of it; one that could not load is `FAMILY_LOAD_FAILED`, asked again next time. */

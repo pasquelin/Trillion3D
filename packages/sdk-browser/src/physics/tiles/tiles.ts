@@ -15,7 +15,9 @@ import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /** An open model's opening: its tiles, empty until its file lands, and the abort its leaving lets
  *  go of its file's read by — one back while it was on its way lands once, the later. */
-type TileOpening = { placed: Placed[]; abort: AbortController }
+/** A compiled model read: its tiles placed, what ends its read, and whether it was compiled with no
+ *  cook, and collides nowhere. */
+type TileOpening = { placed: Placed[]; abort: AbortController; empty?: boolean }
 
 /** The parts the tiles are streamed with: the shared shapes, the bodies the nodes declare, the
  *  resident tiles and their schedule. */
@@ -56,6 +58,7 @@ function openModel(
   cookedPhysics(model, signal)
     .then((cooked) => {
       // A model compiled before the cook collides nowhere.
+      if ('absent' in cooked) opening.empty = true
       if ('absent' in cooked || signal.aborted) return
       opening.placed = placedOf(model, cooked, parts.shapes)
       parts.declared.open(model, cooked, signal)
@@ -178,6 +181,11 @@ export function createTileStreamer(
      *  that came into it since the last scan, where it is given — and forgetting the gone. */
     scan: (root: Object3D, arrived?: readonly Object3D[]) =>
       scanModels(parts, models, root, arrived, { open, drop }),
+    /** Whether a compiled model of the scene collides, or may: one not read yet is not known. */
+    collides() {
+      for (const { empty } of models.values()) if (!empty) return true
+      return false
+    },
     update(eye: ArrayLike<number>, range: number) {
       if (models.size) updateTiles(held, eye, range)
     },
