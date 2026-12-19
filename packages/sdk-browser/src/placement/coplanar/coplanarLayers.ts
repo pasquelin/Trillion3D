@@ -32,6 +32,9 @@ export interface CoplanarSource {
   world(rank: number): ArrayLike<number>
   /** Its object's `renderOrder`. */
   order(rank: number): number
+  /** The order its object was placed in by the scene (`placedOrder.ts`), which orders two placements of equal `renderOrder`;
+   *  absent, the order the placements were placed in here (`place`). */
+  placed?(rank: number): number
   /** Whether it is drawn over the faces it lies on, by a layer of its own (lines, `LINE_DEPTH_LAYER`): it takes the deepest
    *  layer a face is drawn on, a placement's or a compiled primitive's own, which its own lifts it above (`layerOf`). */
   drawnOver(rank: number): boolean
@@ -339,7 +342,7 @@ function settle(s: Detector, r: number, changed: Changed) {
   const order = s.source.order(r)
   ranks.order[r] = Number.isFinite(order) ? order : 0
   if (ranks.nextSerial[r]) {
-    ranks.serial[r] = ranks.nextSerial[r]
+    ranks.serial[r] = s.source.placed?.(r) ?? ranks.nextSerial[r]
     ranks.nextSerial[r] = 0
   }
   const placed = place(s, r)
