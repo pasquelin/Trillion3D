@@ -245,8 +245,7 @@ function driveAlong(
   if (ahead === 0) sendMove(writer, velocities, node, node.now, node.turn)
   else {
     const u = ahead / span
-    node.covered = distanceVector3(node.now, node.was)
-    node.swept = slerpArc(alongArc, 0, node.wasTurn, 0, node.turn, 0)[1]
+    measureMove(node)
     const along = carried(u, node.held, node.covered),
       turning = carried(u, node.turnHeld, node.swept)
     poseOnMove(node, along, turning, alongPlace, alongTurn)
@@ -254,8 +253,15 @@ function driveAlong(
   }
 }
 
+/** What `node`'s last move covered and the arc of its turn (`covered`, `swept`), its arc left in
+ *  `alongArc` for `poseOnMove`. */
+function measureMove(node: FollowedNode) {
+  node.covered = distanceVector3(node.now, node.was)
+  node.swept = slerpArc(alongArc, 0, node.wasTurn, 0, node.turn, 0)[1]
+}
+
 /** `node`'s pose `along` its last move's line and `turning` along its arc (`alongArc`, written by
- *  `slerpArc` before): its place into `place`, its turn into `turn`. */
+ *  `measureMove` before): its place into `place`, its turn into `turn`. */
 function poseOnMove(
   node: FollowedNode,
   along: number,
@@ -267,6 +273,17 @@ function poseOnMove(
   slerpOnArc(turn, 0, node.wasTurn, 0, node.turn, 0, turning, alongArc, 0)
   normalizeQuaternion(turn)
 }
+
+/** The most a node's pace may gain over a move, per second squared — m/s² along it, rad/s² about
+ *  it, ten times the fall's —, before that move is a leap: a node set metres away. */
+const LEAP = 100
+
+/** The share of its node's last move of `span` seconds the frame draws a body at, `u` of that
+ *  move past its last pose (`drawnPose`): all of it as its node goes on, its pace changing as it
+ *  may; out of a leap — `moved` more than `LEAP` over `span` beyond the faster of `held` and
+ *  `before` (`heldOf`) — only as far as its body is driven (`carried`): none of a still node's. */
+const drawnShare = (u: number, held: number, before: number, moved: number, span: number) =>
+  moved - Math.max(held, before) > LEAP * span * span ? carried(u, held, moved) : 1 + u
 
 /** `node`'s last move made the move before its next (`framePose`): what of its speed and its arc's
  *  rate over its seconds its node is taken to have held (`heldOf`; 0 over none known), measured as
@@ -445,7 +462,8 @@ export function createKinematicMoves(
  * and its turn into `turn`. Read before the frame wrote the node — as the controller moves the
  * character, the page's hooks and animations after it —, a node the frame before moved is carried
  * on along that move, over the frame's simulated seconds, to where it stands at the frame's time
- * if it goes on as it went (`carried` past its last pose); one written since, or still, is where it
+ * if it goes on as it went (`drawnShare` past its last pose), out of a leap no faster than its
+ * body is driven: a node set far then left still is drawn on it; one written since, or still, is where it
  * stands. False for a slot no frame moved the node of, or whose body left it: nothing is known of
  * where it is drawn.
  */
@@ -460,8 +478,11 @@ function drawnPose(moves: Moves, slot: number, place: Float64Array, turn: Float6
     turn.set(node.turn)
     return true
   }
-  slerpArc(alongArc, 0, node.wasTurn, 0, node.turn, 0)
-  poseOnMove(node, 1 + u, 1 + u, place, turn)
+  measureMove(node)
+  const { span } = node
+  const along = drawnShare(u, node.held, node.pace * span, node.covered, span),
+    turning = drawnShare(u, node.turnHeld, node.turnPace * span, node.swept, span)
+  poseOnMove(node, along, turning, place, turn)
   return true
 }
 
