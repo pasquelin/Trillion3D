@@ -240,3 +240,38 @@ test('the toon pipelines of a program passed over redraw the view when they land
   await Promise.resolve()
   assert.equal(redraws, 1, 'the landing redraws the view')
 })
+
+/** A table whose program without the bounce compiles at once and whose bounce program never lands, as a long compile. */
+function bounceNeverLands(id: string, state: Partial<Fake> = {}) {
+  return createLitVariants<Fake & { bounce: boolean }>(
+    (bounce) =>
+      bounce
+        ? new Promise(() => {})
+        : Promise.resolve({
+            id,
+            bounce,
+            toonReady: true,
+            toonRefused: false,
+            askToon() {},
+            ...state,
+          }),
+    { twins: false },
+  )
+}
+
+for (const toon of [false, true])
+  test(`a frame asked with the bounce (${toon ? 'toon' : 'plain'}) waits for the program without it, never for the bounce's: no image waits for the bounce (#1677)`, async () => {
+    const plain = bounceNeverLands('plain'),
+      toonTable = bounceNeverLands('toon')
+    const resolve = litResolver(plain, (_sky, _capsule, isToon) => (isToon ? toonTable : plain))
+    const asked = resolve(true, false, 0, undefined, false, false, toon)
+    assert.equal(asked.program, undefined, 'nothing compiled yet')
+    assert.ok(asked.pending, 'the frame waits for a compile')
+    // Bounded: a frame held on the bounce's compile would wait for ever.
+    await Promise.race([asked.pending, new Promise((done) => setTimeout(done, 50))])
+    const lit = resolve(true, false, 0, undefined, false, false, toon)
+    assert.equal(lit.program?.bounce, false, 'lent the program without the bounce')
+    assert.equal(lit.program?.id, toon ? 'toon' : 'plain')
+    assert.equal(lit.pending, undefined, 'nothing left to wait for')
+    assert.ok(lit.exact.pending, 'the bounce program compiles on, no frame held')
+  })
