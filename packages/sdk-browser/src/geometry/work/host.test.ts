@@ -11,8 +11,13 @@ import {
   patientTask,
   releasePageWorkers,
   verifyPageBytes,
+  warmPageWorkers,
   work,
 } from './host.ts'
+import { readFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
+import { join } from 'node:path'
+import { HeldWorker, withHeldWorkers } from '../../session/host/workerPool.fixture.ts'
 import { NodeWorker } from '../../../../../bench/kit/worker.ts'
 import {
   DeadNodeWorker,
@@ -33,6 +38,29 @@ function withCores<T>(n: number, run: () => Promise<T>) {
     if (previous) Object.defineProperty(globalThis, 'navigator', previous)
   })
 }
+
+// First of the file: a task before it reads the module in vain here, Node fetching no file URL, which the loader keeps.
+// A world's first cut found every page worker cold: its code, then the SDK module read and compiled, 100 to 300 ms each (#1677).
+// Mutant, red: `warm` left out of `workCode.ts`'s `share` (no worker before a task).
+test('a world asking to open starts the page workers, each greeted with the compiled module, before any task', (t) =>
+  withHeldWorkers(async () => {
+    const module = readFileSync(join(import.meta.dirname, '../../wasm/kernels.wasm'))
+    t.mock.method(globalThis, 'fetch', async () => new Response(module))
+    releasePageWorkers()
+    configurePageWorkers(2)
+    warmPageWorkers()
+    const greeted = () =>
+      HeldWorker.made.length && HeldWorker.made.every((one) => one.posted.length)
+    for (let i = 0; i < 100 && !greeted(); i++)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    assert.equal(HeldWorker.made.length, pageWorkerCount(availableParallelism(), 2))
+    for (const worker of HeldWorker.made)
+      assert.deepEqual(
+        worker.posted.map((one) => Object.keys(one)),
+        [['sdkWasm']],
+      )
+    releasePageWorkers()
+  }))
 
 test('with no check, the counts are null, not zero, and no pool is open', () => {
   releasePageWorkers()
