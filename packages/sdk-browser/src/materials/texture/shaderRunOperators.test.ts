@@ -13,13 +13,15 @@ const ROOT = new URL('../../../../../', import.meta.url)
 /** The runner's own built-ins, whose `$b` is the operators themselves; this file's examples are
  *  read by its test, not by the sweep. */
 const OWN = /\/materials\/texture\/(?:shaderRunBuiltins\.fixture|shaderRunOperators\.test)\.ts$/
+/** The physics library, a submodule: it carries its own runner and its own checks. */
+const LIBRARY = 'packages/physics-jolt-wasm/'
 /** The test code of the repository: its tests, its fixtures and the helpers under `tests/`. */
 const FILES = ['packages/', 'tests/', 'bench/'].flatMap((top) =>
   readdirSync(new URL(top, ROOT), { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.ts') && !file.includes('node_modules'))
     .map((file) => `${top}${file}`)
     .filter((path) => /\.(test|fixture)\.ts$/.test(path) || path.startsWith('tests/'))
-    .filter((path) => !OWN.test(path)),
+    .filter((path) => !OWN.test(path) && !path.startsWith(LIBRARY)),
 )
 const TEXTS = new Map(FILES.map((path) => [path, readFileSync(new URL(path, ROOT), 'utf8')]))
 
