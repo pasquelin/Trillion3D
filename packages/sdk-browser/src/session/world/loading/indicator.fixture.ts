@@ -34,7 +34,7 @@ export function page(t: TestContext) {
   }
 }
 
-/** A state of a world's loading: a step of the opening by default. */
+/** A state of a world's loading: a step of the opening by default, none of it done. */
 export const state = (over: Partial<WorldLoading> = {}): WorldLoading => ({
   ...{
     step: 'shadowPipelines',
@@ -42,9 +42,9 @@ export const state = (over: Partial<WorldLoading> = {}): WorldLoading => ({
     completed: null,
     total: null,
   },
-  ...{ waiting: true, opening: true, fault: null, ...over },
+  ...{ progress: 0, waiting: true, opening: true, fault: null, ...over },
 })
-export const IDLE = state({ step: null, words: '', waiting: false, opening: false })
+export const IDLE = state({ step: null, words: '', progress: 1, waiting: false, opening: false })
 /** A world's loading on `canvas`, as its world makes it (`worldLoadingOf`), the indicator `option`
  *  asked: no frame drawn, its device asked and never granted. */
 export const followed = (canvas: HTMLCanvasElement, option?: LoadingIndicatorOptions) =>

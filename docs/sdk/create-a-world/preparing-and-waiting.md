@@ -55,10 +55,10 @@ for, and starts it once the calling task has ended.
 
 A world on a canvas of a page says what it waits for, with no line of the page's. From its
 creation to its first image presented, a veil over the canvas' box says the step under way in
-plain words; where the step counts its work, its share done, rounded down, and its count in
-figures (`2% · 12 / 420`, a model's bytes in megabytes) and a bar filled to it, sliding where it
-counts none. It counts no time waited: a
-person knows how long they have watched; what helps is how far the wait is. The steps, by id and
+plain words, beside them the share of the whole opening done (`42 %`, in the figures of the page's
+`lang`), a bar filled to that share, and, where the step counts its work, its count in figures
+(`12 / 420`, a model's bytes in megabytes). It counts no time waited: a person knows how long they
+have watched; what helps is how far the wait is. The steps, by id and
 in English words (`LOADING_WORDS`); the GPU preparation's are said in the order its session takes
 them:
 
@@ -104,6 +104,40 @@ the page is shown. Its CPU work goes on meanwhile — its models read, its meshe
 its quality levels decided (under `'auto'`, the hardware benchmark measures only once the page is
 shown) —, so the session opens on them as soon as the page is.
 
+The share of the opening (`world.loading.progress`, 0 to 1) is built from the work the steps
+count, never from the time waited. Each step weighs a fixed share of the whole. A step that counts
+its work moves its share with its count; a step that counts nothing adds its share only once it
+ends, as a later step begins. The device, the models and the meshes made by code run side by side;
+the session's steps then run one after another, in the order below; a step left out counts as
+ended once a later one begins. The share never goes back: a step said again, a fault, a new opening or the page
+drawing again leave it where it stood. It stays under one until the first image is presented, and
+is one from then on, through later loads and a session that opens again. A world that draws
+nothing waits for nothing: its share is one. The shown percent is cut down, never rounded up, so
+`99 %` stands until the image.
+
+| Step                    | Share | Moves with                                                        |
+| ----------------------- | ----- | ----------------------------------------------------------------- |
+| `device`                | 2 %   | the device granted                                                |
+| `models`                | 20 %  | the bytes of the models loaded; whole once the last load ends     |
+| `meshes`                | 8 %   | the meshes made by code read and cut; whole as the session begins |
+| `opening`               | 2 %   | its end                                                           |
+| `cache`                 | 3 %   | the cache's count, where it says one                              |
+| `scene`                 | 5 %   | the scene's resources read, where it says a count                 |
+| `textures`              | 3 %   | its end                                                           |
+| `blendResources`        | 1 %   | its end                                                           |
+| `visibilityPrograms`    | 4 %   | its end                                                           |
+| `transparentCompaction` | 1 %   | its end                                                           |
+| `lightingPrograms`      | 4 %   | its end                                                           |
+| `directLights`          | 1 %   | its end                                                           |
+| `shadowPipelines`       | 3 %   | its end                                                           |
+| `globalPasses`          | 3 %   | its end                                                           |
+| `gpuCut`                | 3 %   | its end                                                           |
+| `coverageBootstrap`     | 2 %   | its end                                                           |
+| `firstImagePrograms`    | 4 %   | its end                                                           |
+| `pages`                 | 25 %  | the pages of the first view loaded, of those asked                |
+| `fields`                | 4 %   | the distance fields built, of those the first image waits for     |
+| `image`                 | 2 %   | the first image presented                                         |
+
 The first image waits for the view ahead to load: every cell and mesh ahead within the veil's
 reach in, or under a stand-in close enough to pass for it. `loadingVeil: false` shows each image as
 it is drawn instead, the world filling in on screen at the display's pace, and no image is held
@@ -134,8 +168,8 @@ world.loadingDisplay = { loadingDither: false } // what arrives after the first 
 ```
 
 The veil goes at the world's first image presented, whatever still streams. A load begun after
-that image (`scene.load`) is a line on the canvas' lower edge, the image left visible, gone when
-the load ends. A session that opens again after the first image — a device lost and granted again,
+that image (`scene.load`) is a line on the canvas' lower edge, the image left visible, its bar
+filled to its step's count (sliding where it counts none), no share said, gone when the load ends. A session that opens again after the first image — a device lost and granted again,
 an option that reopens it — is told the same way, as a line with its steps, the last image left in
 view, until its own image is drawn. A fault is said there by its words and its code, instead of a
 blank canvas, and goes once a session opens again or an image is drawn; a graphics device refused
@@ -174,8 +208,9 @@ const world = createWorld('viewer', {
 ```
 
 `world.loading` is what the indicator reads, a frozen snapshot a change replaces:
-`{ step, words, completed, total, waiting, opening, fault }` — the step's stable id (`null` when
-nothing is waited for) and its English words, its count where it has one, whether a person waits
+`{ step, words, completed, total, progress, waiting, opening, fault }` — the step's stable id
+(`null` when nothing is waited for) and its English words, its count where it has one, the share
+of the whole opening done (`progress`, 0 to 1, as above), whether a person waits
 (the opening, a load begun after it, or a session opening again; not the image of a world told not
 to draw, `world.drawing`, once its session is open), whether the first image is still to come, and
 the fault (`{ code, message }`, `null` none). `world.onLoading(hook)` runs `hook` with it at each
@@ -183,10 +218,10 @@ change and returns its remover. A game draws its own screen from it:
 
 ```js
 const world = createWorld('viewer', { loadingIndicator: false })
-const stop = world.onLoading(({ waiting, words, completed, total, fault }) => {
+const stop = world.onLoading(({ waiting, words, progress, fault }) => {
   screen.hidden = !waiting && !fault
   screen.textContent = fault ? `${fault.message} (${fault.code})` : words
-  bar.value = total ? completed / total : NaN
+  bar.value = progress // the whole opening: never back, one only at the first image
 })
 ```
 
