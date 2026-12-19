@@ -262,11 +262,12 @@ export function readState(state: DriverState, module: Float32Array, h: number) {
   const { settings, motion, velocity, feet, drive, ground } = state
   if (!settings || !module[STATE_AT.present]) return
   const floor = module[STATE_AT.ground] === GROUND.floor
-  // A body on its feet moved with the floor's velocity of this step (`character.cpp`), the one the
-  // module wrote after it: its own is what it moved less that one, never the step before's.
+  // A body on its feet moved with the floor's velocity the module read before this step
+  // (`character.cpp`, `carried`, 0 in the air): its own is what it moved less that one. Never the
+  // floor's after the step, another one on the step it walks onto a carrier or off it.
   for (let k = 0; k < 3; k++) {
     motion[k] = h > 0 ? (module[STATE_AT.feet + k] - feet[k]) / h : 0
-    velocity[k] = motion[k] - (drive.grounded ? module[STATE_AT.groundVelocity + k] : 0)
+    velocity[k] = motion[k] - module[STATE_AT.carried + k]
   }
   feet.set(module.subarray(STATE_AT.feet, STATE_AT.feet + 3))
   drive.crouched = module[STATE_AT.crouched] === 1
