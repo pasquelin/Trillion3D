@@ -176,6 +176,13 @@ export const RESHAPING = [
   'crouchKeepsBase',
 ] as const satisfies readonly (keyof CharacterSettings)[]
 
+/** The settings the controller alone reads, which no physics backend is told: how the body turns to
+ *  face (`characterFacing.ts`). */
+export const FACING = [
+  'bodyFacing',
+  'bodyTurnSpeed',
+] as const satisfies readonly (keyof CharacterSettings)[]
+
 /** The engine's defaults the body is built from: the walk speed, the capsule's half height and the
  *  eye's height over its centre. */
 const WALK_SPEED = 6,
