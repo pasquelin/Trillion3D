@@ -16,6 +16,7 @@ import {
   PLACEMENT_EVALUATE,
   PLACEMENT_FADE_SHIFT,
   PLACEMENT_HLOD_SHIFT,
+  PLACEMENT_WORLD_SWITCHED,
   PLACEMENT_HOLDOUT,
   PLACEMENT_INFO,
   PLACEMENT_INFO_PLAIN,
@@ -58,7 +59,7 @@ const decodeStructs = wgslVariants((copies) =>
   wgslBlock(
     'DECODE_STRUCTS',
     [],
-    `${CLUSTER_INFO.wgsl}\n${(copies ? PLACEMENT_INFO : PLACEMENT_INFO_PLAIN).wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, FLAG_MASK, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES, LAYER_UNITS: DEPTH_LAYER_BIAS_UNITS, MAX_DEPTH_LAYER })}`,
+    `${CLUSTER_INFO.wgsl}\n${(copies ? PLACEMENT_INFO : PLACEMENT_INFO_PLAIN).wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, FLAG_MASK, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, PLACEMENT_WORLD_SWITCHED, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES, LAYER_UNITS: DEPTH_LAYER_BIAS_UNITS, MAX_DEPTH_LAYER })}`,
   ),
 )
 
@@ -174,9 +175,11 @@ const decodeKernelText = (
  let c=info[i+p.infoShift];
  var page:PageInfo;
  page.world=worldOf(w);
- // A root that arrives (\`c.arrival\`, \`../arrival.ts\`) is a cutout row while its dither runs, its stamp in its marks.
- page.flags=c.flags|select(0u,FLAG_HOLDOUT,(p.switches&PLACEMENT_HOLDOUT)!=0u)|select(0u,FLAG_MASK,c.arrival!=0u);
- page.marks=(p.switches&PLACEMENT_PAGE_MARKS)|c.arrival;
+ // A root that arrives (\`c.arrival\`, \`../arrival.ts\`) is a cutout row while its dither runs, its stamp in its marks;
+ // never a placement a world's switch draws: it shows in the image the switch hides what stood for it.
+ let arrival=select(c.arrival,0u,(p.switches&PLACEMENT_WORLD_SWITCHED)!=0u);
+ page.flags=c.flags|select(0u,FLAG_HOLDOUT,(p.switches&PLACEMENT_HOLDOUT)!=0u)|select(0u,FLAG_MASK,arrival!=0u);
+ page.marks=(p.switches&PLACEMENT_PAGE_MARKS)|arrival;
  page.pageOffset=c.pageOffset;
  page.indexCount=c.indexCount;
  page.vertexBase=c.vertexBase;

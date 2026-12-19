@@ -187,10 +187,14 @@ test('the session stamps a root after the first image alone, the switch on, neve
   assert.equal(stampsArrival(rt(false), root), true)
 })
 
-test('the decode makes a stamped row a cutout one and carries its stamp; an unstamped row is as it was', () => {
+test('the decode makes a stamped row a cutout one and carries its stamp, never for a placement a world’s switch draws; an unstamped row is as it was', () => {
   const text = decodeSource()
-  assert.match(text, /\|select\(0u,FLAG_MASK,c\.arrival!=0u\);/)
-  assert.match(text, /page\.marks=\(p\.switches&PLACEMENT_PAGE_MARKS\)\|c\.arrival;/)
+  assert.match(
+    text,
+    /let arrival=select\(c\.arrival,0u,\(p\.switches&PLACEMENT_WORLD_SWITCHED\)!=0u\);/,
+  )
+  assert.match(text, /\|select\(0u,FLAG_MASK,arrival!=0u\);/)
+  assert.match(text, /page\.marks=\(p\.switches&PLACEMENT_PAGE_MARKS\)\|arrival;/)
 })
 
 test('the camera’s rasters cut a row that arrives in their cutout slots alone; the shadows keep it whole', () => {
