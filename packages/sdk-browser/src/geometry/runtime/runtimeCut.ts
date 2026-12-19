@@ -23,6 +23,9 @@ import { withPageRequest } from '../codec/pageRequest.ts'
 import { refused } from '../codec/geometryPage.ts'
 import { requireSdkWasm } from '../../wasm/sdkWasm.ts'
 import { takeHeld, withArena } from '../../wasm/wasmArena.ts'
+import { META_WORDS } from '../../wasm/encodeAbi.ts'
+import type { SdkWasm } from '../../wasm/sdkWasm.ts'
+import type { ShareClimb } from '../work/sharedCut.ts'
 import {
   CUT_GROUP_FLOATS,
   CUT_COVER_FLOATS,
@@ -294,6 +297,114 @@ export async function cutDrawnTriangles(
     drawn.deformation?.skinJoints,
   )
   return readCut(answer)
+}
+
+/** Whether drawn triangles, cut under these terms, take the levels of a static surface — the one
+ *  cut several workers can share (`cutShareOf`): faces, neither blended nor deformed, with their
+ *  levels asked. */
+export const sharesLevels = (
+  drawn: DrawnTriangles,
+  faces: boolean,
+  blended: boolean,
+  levels: boolean,
+) => faces && !blended && levels && !drawn.deformation
+
+/** The module's shared cut entries, all of them, or none where it was built before them. */
+function shareEntries(module: SdkWasm) {
+  const { cut_share_begin, cut_share_plan, cut_share_reduce, cut_share_take } = module
+  const { cut_share_finish, cut_share_drop } = module
+  if (!cut_share_begin || !cut_share_plan || !cut_share_reduce || !cut_share_take) return undefined
+  if (!cut_share_finish || !cut_share_drop) return undefined
+  const entries = { cut_share_begin, cut_share_plan, cut_share_reduce, cut_share_take }
+  return { ...entries, cut_share_finish, cut_share_drop }
+}
+
+/** `call` over an answer block of `META_WORDS` words and `words` words before it, which `fill`
+ *  writes: what `read` makes of the answer once `call` returned 0, its refusal raised otherwise. */
+function withAnswer<T>(
+  module: SdkWasm,
+  words: number,
+  fill: (view: Uint32Array) => void,
+  call: (block: number, answer: number) => number,
+  read: (answer: Uint32Array) => T,
+) {
+  return withArena(
+    module,
+    [
+      { type: 'u32', length: Math.max(1, words) },
+      { type: 'u32', length: META_WORDS },
+    ],
+    'RUNTIME_CUT_MEMORY',
+    (arena) => {
+      const [block, answer] = arena.blocks()
+      fill(block.view as Uint32Array)
+      const status = call(block.offset, answer.offset)
+      const meta = arena.blocks()[1].view as Uint32Array
+      if (status !== 0) refused(meta)
+      return read(meta)
+    },
+  )
+}
+
+/**
+ * This worker's climb of a static surface's cut that several workers share (`ShareClimb`,
+ * `../work/sharedCut.ts`): its own over the module's entries (`cut_share_*`,
+ * `geometry-rust/src/wasm/shared.rs`), its source read and its level 0 cut here. Its finished cut
+ * is the one `cutDrawnTriangles` cuts, to the bit; none where the module has no such entries.
+ */
+export async function cutShareOf(
+  drawn: DrawnTriangles,
+): Promise<ShareClimb<Promise<PageCutPayload>> | undefined> {
+  const module = await requireCutWasm()
+  const entries = shareEntries(module)
+  if (!entries) return undefined
+  const handle = withPageRequest(
+    module,
+    drawn.indices,
+    drawnAttributes(drawn),
+    0,
+    [],
+    (request, meta, read) => {
+      if (entries.cut_share_begin(request, meta) !== 0) refused(read())
+      return read()[0]
+    },
+  )
+  let open = true
+  const none = () => {}
+  return {
+    plan: () => entries.cut_share_plan(handle),
+    reduce: (group) =>
+      withAnswer(
+        module,
+        1,
+        (view) => (view[0] = group),
+        (groups, answer) => entries.cut_share_reduce(handle, groups, 1, answer),
+        (meta) => new Uint8Array(takeHeld(module, [meta[0]])[0]),
+      ),
+    take: (written) =>
+      withAnswer(
+        module,
+        Math.ceil(written.length / 4),
+        (view) => new Uint8Array(view.buffer, view.byteOffset, written.length).set(written),
+        (block, answer) => entries.cut_share_take(handle, block, written.length, answer),
+        none,
+      ),
+    async finish() {
+      open = false
+      const answer = withAnswer(
+        module,
+        0,
+        none,
+        (_, meta) => entries.cut_share_finish(handle, meta),
+        (meta) => takeHeld(module, [meta[0]])[0],
+      )
+      return readCut(answer)
+    },
+    drop() {
+      if (open) entries.cut_share_drop(handle)
+      open = false
+    },
+  }
 }
 
 /**

@@ -98,26 +98,62 @@ export const poolEpoch = () => pool.epoch
  * The worker receives a copy of `source`, so a vanished worker leaves it whole for the main
  * thread. `lane` says whether it is long work and what withdraws it (`WorkerLane`): a task its
  * caller may withdraw is the workers' alone — withdrawn, or no worker to run it, it rejects, never
- * run on the main thread.
+ * run on the main thread. `queued` runs once it is queued, before its answer.
  */
 export async function patientTask(
   op: Exclude<PageTaskOp, 'rayTracing'>,
   source: Uint8Array,
-  carried: Pick<PageTaskRequest, 'name' | 'blocks' | 'field' | 'transient'> = {},
+  carried: Pick<PageTaskRequest, 'name' | 'blocks' | 'field' | 'transient' | 'share'> = {},
   asked?: number,
   lane: WorkerLane = {},
+  queued: () => void = () => {},
 ) {
   if (KERNEL_OPS.has(op)) await share()
   const open = openPool(asked)
   const copy = () => source.slice().buffer as ArrayBuffer
-  const answer = open ? await open.submit(op, copy(), carried, lane) : null
+  const submitted = open ? open.submit(op, copy(), carried, lane) : null
+  queued()
+  const answer = submitted ? await submitted : null
   if (answer && !(!answer.ok && answer.code === 'PAGE_TASK_WORKER')) return answer
   if (lane.signal) {
     lane.signal.throwIfAborted()
     throw new Error('PAGE_TASK_WORKER')
   }
-  const request = { protocol: PAGE_TASK_PROTOCOL, id: 0, op, ...carried }
+  // The main thread leads a cut alone: the ports it was to share it on went with the request.
+  const request = { protocol: PAGE_TASK_PROTOCOL, id: 0, op, ...carried, share: undefined }
   return (await runPageTask({ ...request, source: ownBuffer(source) })).answer
+}
+
+/** Triangles a worker's help with a shared cut is worth: below, the levels it would reduce are
+ *  fewer than what reading the source and cutting level 0 again costs it. */
+export const SHARE_TRIANGLES = 32_768
+
+/** The workers that help a cut of `triangles` (`sharedTriangles`, 0 for a cut no worker shares)
+ *  on a pool of `workers`: one per `SHARE_TRIANGLES`, every worker but the leader at most. */
+export const cutHelpers = (triangles: number, workers: number) =>
+  Math.max(0, Math.min(workers - 1, Math.floor(triangles / SHARE_TRIANGLES)))
+
+/** The helpers of the cut `packed` asks, each a `cutHelp` task on its own copy, queued after the
+ *  cut in the same `lane` once it was (`start`) and joined to it by a port each, the ports the
+ *  cut leads them on returned; none where no pool lives or the cut takes no help. */
+async function sharedCut(
+  packed: ArrayBuffer,
+  asked: number | undefined,
+  lane: WorkerLane,
+): Promise<{ ports: MessagePort[]; start: () => void }> {
+  const { sharedTriangles } = await import('../runtime/runtimePack.ts')
+  const triangles = sharedTriangles(packed)
+  if (!triangles) return { ports: [], start: () => {} }
+  await share()
+  const open = openPool(asked)
+  const channels = Array.from({ length: open ? cutHelpers(triangles, open.workers) : 0 }, () => {
+    return new MessageChannel()
+  })
+  const start = () => {
+    for (const { port2 } of channels)
+      void open?.submit('cutHelp', packed.slice(0), { share: [port2] }, lane).catch(() => undefined)
+  }
+  return { ports: channels.map(({ port1 }) => port1), start }
 }
 
 /** The error a failed task's caller raises, as the failure contract says (`PageTaskFailed`): its
@@ -144,7 +180,8 @@ export async function decodeBlocksOffThread(
 }
 
 /** Drawn triangles cut, or placements assembled, into pages (`patientTask`): `host.ts`'s, in
- *  the order `lane` ranks it; a `transient` cut asks no store. **The caller yields its buffer.** */
+ *  the order `lane` ranks it; a `transient` cut asks no store. A static surface's levels are
+ *  shared by the workers that help it (`sharedCut`). **The caller yields its buffer.** */
 export async function cutPagesOffThread(
   op: 'cut' | 'assemble',
   packed: ArrayBuffer,
@@ -152,7 +189,11 @@ export async function cutPagesOffThread(
   asked?: number,
   lane: WorkerLane = {},
 ): Promise<PageCutPayload> {
-  const answer = await patientTask(op, new Uint8Array(packed), { transient }, asked, lane)
+  const { ports, start } =
+    op === 'cut' && !transient ? await sharedCut(packed, asked, lane) : { ports: [], start() {} }
+  const carried = { transient, ...(ports.length && { share: ports }) }
+  // Its helpers queue behind it: of equal rank, the cut takes a worker first.
+  const answer = await patientTask(op, new Uint8Array(packed), carried, asked, lane, start)
   if (!answer.ok || !answer.cut) throw taskFailure(answer)
   return answer.cut
 }
