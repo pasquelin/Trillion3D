@@ -2937,7 +2937,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       priority: {
         type: 'integer',
         description:
-          'Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the highest of theirs, before its level and its distance.',
+          'Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the highest of theirs: 0 before every view band (ahead, beside, behind within the reach, then past it), 255 after them all, any other within its band, before its level and its distance.',
         minimum: 0,
         maximum: 255,
       },
