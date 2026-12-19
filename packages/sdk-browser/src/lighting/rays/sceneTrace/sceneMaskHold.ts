@@ -65,6 +65,17 @@ export const isSwapped = (kernel: Swapped, gate: LandingGate) => kernel.swapped(
 export const stagesSwapped = (kernel: { readonly stages: Swapped }, gate: LandingGate) =>
   kernel.stages.swapped(gate)
 
+/** Kernels started (`ComputeStages.started`): what a `started` read asks of them. */
+export type Started = { started(gate: LandingGate): boolean }
+
+/** `isSwapped` for the kernels of a pass no image waits for, the first one included (#1677: the reflections', the bounce's): a set
+ *  compiling is started before the session's first image too, no frame held, and its landing tells the gate. */
+export const isStarted = (kernel: Started, gate: LandingGate) => kernel.started(gate)
+
+/** `isStarted` for kernels that hold their compile in `stages`. */
+export const stagesStarted = (kernel: { readonly stages: Started }, gate: LandingGate) =>
+  kernel.stages.started(gate)
+
 /** The group of the passes whose results are read together, as the rays of the hardware reflections and the lighting of their hits (`MaskHold.use`). */
 export const REFLECTION_HIT_GROUP = 'reflection hits'
 

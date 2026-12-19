@@ -398,6 +398,17 @@ export function allSwapped(
   return landed
 }
 
+/** `allSwapped` for stages no image waits for, the first one included (#1677): each one not compiled started, no frame held
+ *  (`ComputeStages.started`), every one whatever the others answer. */
+export function allStarted(
+  stages: readonly { started(gate: LandingGate): boolean }[],
+  gate: LandingGate,
+) {
+  let landed = true
+  for (let at = 0; at < stages.length; at++) if (!stages[at]!.started(gate)) landed = false
+  return landed
+}
+
 /** The stages `startedComputeStages` makes. A class: its reads on its prototype — an object
  *  literal holding a getter is a dictionary, every read of it a lookup by name. */
 class StartedStages<E extends string> implements ComputeStages<E> {
