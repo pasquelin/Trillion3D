@@ -3,7 +3,7 @@ import {
   meshTraceSettingsOf,
   wantsMeshStage,
 } from '../../../lighting/bounce/screen/meshStage.ts'
-import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { isPending, isStarted } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { imagesSinceChange } from '../../../frame/render/noiseFrame.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
@@ -414,7 +414,7 @@ function tracedSceneOf(
     'screen bounce',
     kernels.tracedKeyOf(settings, light),
     kernels.tracedMakerFor(device, settings, light),
-    isSwapped,
+    isStarted,
     isPending,
   )?.kernel
   if (!kernel?.ready) return undefined
@@ -756,7 +756,7 @@ function stageOf(
   const added = rt.bounce.stage
   if (!added || !rt.bounce.probes?.cache) return undefined
   const started = viewProbeKernelsOf(store).stageFor(device, settings, kernels, added)
-  if (!started.swapped(rt.run.gate)) return undefined
+  if (!started.started(rt.run.gate)) return undefined
   const { stage } = imageOf(view)
   stage.pipeline = started.pipeline()
   stage.added = added
