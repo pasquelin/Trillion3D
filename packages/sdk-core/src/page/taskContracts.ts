@@ -102,6 +102,9 @@ export interface PageCutPayload {
    *  its pages as the compiler leaves them out (`DrawnDeformation.skinJoints`,
    *  `SKIN_JOINT_UNKNOWN`): the highest such joint and how many weights went. */
   unknownJoints?: { joint: number; weights: number }
+  /** A stand-in's cut (`PageTaskRequest.standIn`): the error of its triangles, in the mesh's
+   *  units — no point of them farther from the mesh's own. */
+  standIn?: number
 }
 
 /** The triangles a level cut's roots draw — static: no deformation —, the error they were made at
@@ -133,6 +136,9 @@ export interface PageTaskRequest {
   /** `cut`: the ports of the workers that help it (`cutHelp`), a static surface's levels shared
    *  with them; `cutHelp`: the one port to the worker that leads it. Transferred with the request. */
   share?: MessagePort[]
+  /** `cut`: the stand-in of the packed triangles cut instead (`geometry/runtime/standIn.ts`), one
+   *  level, no tree, kept by no store: shown while their own cut is on its way. */
+  standIn?: boolean
 }
 /** A sidecar file's fingerprint and format, as its manifest announces them. */
 export type PageTaskSidecar = {
