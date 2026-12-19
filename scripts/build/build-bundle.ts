@@ -7,8 +7,8 @@
 // the module tree ships them, their one copy in the package (`rebasedUrls`). A page loads it with
 // one import. Beside them, the files only modules ask (`BUNDLE_MODULES`), which a host may leave out.
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
-import { build, type BuildOptions, type Metafile } from 'esbuild'
+import { basename, join, relative, resolve } from 'node:path'
+import { build, type BuildOptions, type Metafile, type Plugin } from 'esbuild'
 import {
   CHUNK_PREFIX,
   CORE_ENTRY,
@@ -19,9 +19,14 @@ import {
   familyChunks,
   foldPlugin,
   ownUrlsPlugin,
+  rendererMember,
+  rendererModule,
+  sharedBeside,
   type Family,
+  type SharedHost,
 } from './bundle-fold.ts'
-import { BUNDLE_SOURCES, bundleSources } from './core-sources.ts'
+import { BUNDLE_SOURCES, bundleSources, covers } from './core-sources.ts'
+import { NOT_IN_RENDERER } from './not-in-renderer.ts'
 import { BUILT_RESOURCES } from './built-resources.ts'
 import { filesOfModules, moduleRoots } from './module-files.ts'
 import { WORKERS } from './workers.ts'
@@ -145,17 +150,58 @@ export const bundleOptions = (dist: string): BuildOptions => ({
 })
 
 /** The build of the core at `dist`: the page's entry, its families' chunks and the chunks they
- *  share, each family's chunk named in the core by a placeholder (`chunkPlaceholders`). */
-export const coreOptions = (dist: string) =>
+ *  share, each family's chunk named in the core by a placeholder (`chunkPlaceholders`); `hoisted`,
+ *  the modules the renderer's families share beside it, written into the renderer's chunk
+ *  (`rendererShared`). */
+export const coreOptions = (dist: string, hoisted: readonly string[] = []) =>
   ({
     ...bundleOptions(dist),
     entryPoints: { [BUNDLE_ENTRY.replace(/\.js$/, '')]: join(dist, CORE_ENTRY) },
     splitting: true,
     chunkNames: `${CHUNK_PREFIX}[name]-[hash]`,
-    plugins: [foldPlugin(dist)],
+    plugins: [foldPlugin(dist, hoisted)],
     define: { [FAMILY_CHUNKS_DEFINE]: JSON.stringify(chunkPlaceholders()) },
     metafile: true, // the sources of each file, which the size gate lists (`core-sources.ts`)
   }) satisfies BuildOptions
+
+/**
+ * A build of `options` whose host takes the modules its members share beside it: a first build,
+ * written nowhere, finds them (`sharedBeside`, read from where `options` builds, those the host may
+ * not hold apart), and the build made of `plugins` given them writes them into the host's file.
+ * The engine's bundle hosts in its renderer what the renderer's families share (`coreBuild`); a
+ * host that builds the engine from its sources may host in its core what every family shares.
+ */
+export async function hostedBuild(
+  options: BuildOptions & { metafile: true },
+  plugins: (hoisted: readonly string[]) => Plugin[],
+  host: Omit<SharedHost, 'root'>,
+) {
+  const root = options.absWorkingDir ?? process.cwd()
+  const first = await build({ ...options, write: false, plugins: plugins([]) })
+  const hoisted = sharedBeside(first.metafile, { ...host, root })
+  return { hoisted, result: await build({ ...options, plugins: plugins(hoisted) }) }
+}
+
+/** Whether the renderer may hold `path`, a module under `dist`: no group of the sources it must
+ *  never hold covers it (`NOT_IN_RENDERER`), but the sources a group lets it hold. */
+export function rendererMay(dist: string) {
+  return (path: string) => {
+    const source = relative(dist, path).replaceAll('\\', '/')
+    return NOT_IN_RENDERER.every(
+      ({ under, held }) => !covers(under, source) || held.includes(source),
+    )
+  }
+}
+
+/** The core's build at `dist`, its renderer holding what the renderer's families share beside it
+ *  (`hostedBuild`): the renderer one file and the chunks it shares with the families no image
+ *  asks, where each set of rows that shared a module made one. */
+export const coreBuild = (dist: string) =>
+  hostedBuild(coreOptions(dist), (hoisted) => coreOptions(dist, hoisted).plugins, {
+    host: rendererModule(dist),
+    member: rendererMember(dist),
+    may: rendererMay(dist),
+  })
 
 /**
  * The writing of each family's chunk, as the core's build at `dist` named it (`metafile`), in place
@@ -195,8 +241,8 @@ export function filledChunkNames(dist: string, metafile: Pick<Metafile, 'outputs
 /** Run by `build.ts` after `cleanBundle`, which the build provenance needs first. */
 async function buildBundle(dist: string) {
   const common = bundleOptions(dist)
-  const [core] = await Promise.all([
-    build(coreOptions(dist)),
+  const [{ result: core }] = await Promise.all([
+    coreBuild(dist),
     // A worker runs alone: nothing it holds is shared with the page's module.
     build({
       ...common,

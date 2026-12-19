@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
-import type { Plugin } from 'esbuild'
+import type { Metafile, Plugin } from 'esbuild'
 
 /** The module a page imports, under `dist/`: the core, from which every family is fetched. */
 export const CORE_ENTRY = 'sdk/browser.js'
@@ -86,6 +86,41 @@ export const FAMILY_MODULES = {
   partition: ['sdk-browser/src/modules/worldGrid/partitionCode.js'],
 }
 export type Family = keyof typeof FAMILY_MODULES
+
+/**
+ * The families only the renderer asks, once its code has arrived: the rows of its pass slots
+ * (`sdk-browser/src/frame/slots/table.ts`), each fetched by the first image that wants it, and the
+ * code its page cache, its blend pipelines and its effect chain ask. Each is linked to the
+ * renderer's module (`rendererFold`), as every family is to the core: what it shares with the
+ * renderer is the renderer's, one file, never a chunk per set of rows that share it.
+ */
+export const RENDERER_FAMILIES = [
+  'pageInstall',
+  'transmission',
+  'effects',
+  'ambientOcclusion',
+  'autoExposure',
+  'bounce',
+  'cubeCaptures',
+  'debugViews',
+  'decals',
+  'displacement',
+  'fog',
+  'grassBlades',
+  'hair',
+  'marks',
+  'pathTracing',
+  'planarReflections',
+  'reflections',
+  'sampledLights',
+  'shadows',
+  'sky',
+  'sortedTranslucency',
+  'subsurface',
+  'translucentLightVolume',
+  'volumes',
+  'water',
+] as const satisfies readonly Family[]
 
 /**
  * The chunk of each module of `family` in the bundle at `dist`, `undefined` where the build made
@@ -192,7 +227,115 @@ const CORE_LINK = 'trillion3d:core'
  * imports it too, so that it lands in the core's chunk, not one of its own. Appended, as import
  * declarations are hoisted: no line moves, the source map stays true.
  */
-export const linkedToCore = (source: string) => `${source}\nimport "${CORE_LINK}";\n`
+export const linkedToCore = (source: string) => linkedTo(source, CORE_LINK)
+
+/** `source` importing besides the module `link` names: appended, so no line moves. */
+const linkedTo = (source: string, link: string) => `${source}\nimport "${link}";\n`
+
+/** The module each renderer family imports (`RENDERER_FAMILIES`), which re-exports the renderer's:
+ *  the plugin makes it. The renderer is fetched before any of them, so the import evaluates
+ *  nothing; but every module the renderer holds is then one each of them reaches, which esbuild
+ *  writes into one chunk with the renderer's own, never one per set of rows that share it. */
+const RENDERER_LINK = 'trillion3d:renderer'
+
+/** The export of a module that keeps the modules hoisted into it (`hoistedInto`): read by none. */
+export const HOISTED = '__trillion3dHoisted'
+
+/**
+ * `source` importing each module of `hoisted`, by its path, every namespace kept by one export
+ * (`HOISTED`), so the bundle writes each into the file of `source`'s module, never into a chunk of
+ * the modules that share it: what `sharedBeside` found. Appended, so no line moves; `source` as it
+ * is where nothing is hoisted.
+ */
+export function hoistedInto(source: string, hoisted: readonly string[]) {
+  if (!hoisted.length) return source
+  const names = hoisted.map((_, n) => `__hoisted${n}`)
+  const imports = hoisted.map((path, n) => `import * as ${names[n]} from ${JSON.stringify(path)};`)
+  return `${source}\n${imports.join('\n')}\nexport const ${HOISTED} = [${names.join(', ')}];\n`
+}
+
+/**
+ * The modules a host's members share beside it, in the build `metafile` made from `root`: those of
+ * every chunk that is no entry's own, that `host` (an entry's module, by its path) does not import
+ * statically, and that only entries `member` accepts reach statically — each by its path, an
+ * entry's module apart, and one that `may` refuses, or that imports statically one it refuses,
+ * apart: hoisted, a module brings what it imports. A first build, written nowhere, finds them; the
+ * second hoists them into the host (`hoistedInto`): one file where esbuild made one per set of
+ * members that reach them.
+ */
+export function sharedBeside(
+  metafile: Pick<Metafile, 'outputs' | 'inputs'>,
+  { root, host, member, may = () => true }: SharedHost,
+) {
+  const { outputs } = metafile
+  const entry = (file: string) => {
+    const point = outputs[file]?.entryPoint
+    return point === undefined ? undefined : resolve(root, point)
+  }
+  const reached = (file: string) => {
+    const held = new Set<string>()
+    const visit = (path: string) => {
+      if (held.has(path) || !outputs[path]) return
+      held.add(path)
+      for (const { path: next, kind } of outputs[path].imports)
+        if (kind === 'import-statement') visit(next)
+    }
+    visit(file)
+    return held
+  }
+  const files = Object.keys(outputs)
+  const hosting = files.find((file) => entry(file) === host)
+  if (!hosting) return []
+  const held = reached(hosting)
+  const entries = new Set<string>()
+  const reachers = new Map<string, string[]>()
+  for (const file of files) {
+    const point = entry(file)
+    if (point === undefined) continue
+    entries.add(point)
+    if (file === hosting) continue
+    for (const one of reached(file)) {
+      const all = reachers.get(one)
+      if (all) all.push(point)
+      else reachers.set(one, [point])
+    }
+  }
+  const shared = files.flatMap((file) =>
+    entry(file) !== undefined || held.has(file) || !reachers.get(file)?.every(member)
+      ? []
+      : Object.keys(outputs[file]!.inputs).map((input) => resolve(root, input)),
+  )
+  const named = new Map(Object.keys(metafile.inputs).map((input) => [resolve(root, input), input]))
+  const refused = new Map<string, boolean>()
+  const refuses = (path: string): boolean => {
+    const known = refused.get(path)
+    if (known !== undefined) return known
+    refused.set(path, false) // a cycle refuses nothing more than its members
+    const input = named.get(path)
+    const imports = input === undefined ? [] : metafile.inputs[input]!.imports
+    const verdict =
+      (existsSync(path) && !may(path)) ||
+      imports.some(
+        ({ path: next, kind }) => kind === 'import-statement' && refuses(resolve(root, next)),
+      )
+    refused.set(path, verdict)
+    return verdict
+  }
+  return [...new Set(shared)].filter(
+    (path) => existsSync(path) && !entries.has(path) && !refuses(path),
+  )
+}
+
+/** Where `sharedBeside` reads a build: the folder its paths are named from (esbuild's
+ *  `absWorkingDir`), the host entry's module and the entries that are its members, each by its
+ *  module's path. */
+export interface SharedHost {
+  readonly root: string
+  readonly host: string
+  readonly member: (entry: string) => boolean
+  /** Whether the host may hold a module, by its path: any, unless told. */
+  readonly may?: (path: string) => boolean
+}
 
 /** A URL a module names by its own, `new URL('./x', import.meta.url)`, its first argument a
  *  relative string literal, over any lines. */
@@ -228,34 +371,56 @@ export function ownUrlsPlugin(root: string): Plugin {
   }
 }
 
-/** The esbuild plugin folding every dynamic import under `root` but the families', the core's entry
- *  and each family linked to the core (`linkedToCore`), and naming every URL a module names by its
- *  own from `root`, where the bundle is written (`rebasedUrls`). */
-export function foldPlugin(root: string): Plugin {
+/** The renderer's module under `root`: the `webgpu` family's. */
+export const rendererModule = (root: string) => resolve(root, FAMILY_MODULES.webgpu[0])
+
+/** Whether `entry`, a module's path under `root`, is a renderer family's (`RENDERER_FAMILIES`). */
+export function rendererMember(root: string) {
+  const members = new Set(
+    RENDERER_FAMILIES.flatMap((family) =>
+      FAMILY_MODULES[family].map((path) => resolve(root, path)),
+    ),
+  )
+  return (entry: string) => members.has(entry)
+}
+
+/**
+ * The esbuild plugin folding every dynamic import under `root` but the families', the core's entry
+ * and each family linked to the core (`linkedToCore`), each renderer family linked to the renderer
+ * too (`RENDERER_LINK`), the modules of `hoisted` hoisted into the renderer's module (`hoistedInto`,
+ * what `sharedBeside` found its families share beside it), and naming every URL a module names by
+ * its own from `root`, where the bundle is written (`rebasedUrls`).
+ */
+export function foldPlugin(root: string, hoisted: readonly string[] = []): Plugin {
   const families = Object.values(FAMILY_MODULES)
     .flat()
     .map((path) => resolve(root, path))
   const core = resolve(root, CORE_ENTRY)
+  const renderer = rendererModule(root)
+  const member = rendererMember(root)
+  const linkModule = (link: string, module: string) => {
+    return (build: Parameters<Plugin['setup']>[0]) => {
+      build.onResolve({ filter: new RegExp(`^${link}$`) }, () => ({ path: link, namespace: link }))
+      build.onLoad({ filter: /.*/, namespace: link }, () => ({
+        contents: `export * from ${JSON.stringify(`./${basename(module)}`)};`,
+        resolveDir: dirname(module),
+        loader: 'js',
+      }))
+    }
+  }
   return {
     name: 'fold-dynamic-imports',
     setup(build) {
-      build.onResolve({ filter: new RegExp(`^${CORE_LINK}$`) }, () => ({
-        path: CORE_LINK,
-        namespace: CORE_LINK,
-      }))
-      build.onLoad({ filter: /.*/, namespace: CORE_LINK }, () => ({
-        contents: `export * from ${JSON.stringify(`./${basename(core)}`)};`,
-        resolveDir: dirname(core),
-        loader: 'js',
-      }))
+      linkModule(CORE_LINK, core)(build)
+      linkModule(RENDERER_LINK, renderer)(build)
       build.onLoad({ filter: /\.js$/ }, async ({ path }) => {
-        const folded = foldDynamicImports(await rebasedFile(path, root), (specifier) =>
+        let contents = foldDynamicImports(await rebasedFile(path, root), (specifier) =>
           families.includes(resolve(dirname(path), specifier)),
         )
-        return {
-          contents: path === core || families.includes(path) ? linkedToCore(folded) : folded,
-          loader: 'js',
-        }
+        if (path === renderer) contents = hoistedInto(contents, hoisted)
+        if (member(path)) contents = linkedTo(contents, RENDERER_LINK)
+        if (path === core || families.includes(path)) contents = linkedToCore(contents)
+        return { contents, loader: 'js' }
       })
     },
   }
