@@ -118,6 +118,9 @@ function bindSlot(
   store.decorative[index] = physics?.decorative ? 1 : 0
 }
 
+/** The stamp of a state no tick wrote. */
+const NO_TICK = 0xffffffff
+
 /** The record's sleep, tick `tick` and velocities into the state `into`; whether it is asleep. */
 function noteState(
   into: BodyStates,
@@ -296,6 +299,19 @@ export function createPhysicsPoses(
       // mesh's own record, which lists it again. The rest is drawn in one pass.
       generationNow = generation
       return steps2.apply(t, waiting, alive, drawAll)
+    },
+    /** Slot `index`'s body, which no record of the module's places, drawn at `pose` (7 numbers) at
+     *  once, moving as `velocity` says (6 numbers): where the GPU debris let go of it. */
+    land(index: number, bodies: PosedBodies, pose: ArrayLike<number>, velocity: ArrayLike<number>) {
+      store.state.velocity.set(velocity, index * 6)
+      // No tick is this one: the page reads the velocity anew, and the body's next record after it.
+      store.state.stamp[index] = NO_TICK
+      const g = bodies.generation[index]
+      placer.begin()
+      if (bound[index] !== g)
+        bindSlot(store, index, g, bodies.meshes[index], undefined, bodies.slots.physicsAt(index))
+      place(index, pose, 0)
+      placer.end()
     },
     /** What the bodies' physics reads lags while `on` (`lagStates`). */
     lag: (on: boolean) => lagStates(store, on),

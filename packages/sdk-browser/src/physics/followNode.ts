@@ -18,7 +18,10 @@ import { createMoveFollower } from './nodePose.ts'
  * walk and what it hands `followBody` with it: a node posed every frame makes no closure.
  */
 export function createNodeFollower(
-  bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'slots' | 'remake' | 'nested' | 'kinematic'>,
+  bodies: Pick<
+    ReturnType<typeof createPhysicsBodies>,
+    'slots' | 'remake' | 'nested' | 'kinematic' | 'gpu'
+  >,
   writer: CommandWriter,
   tiles: { moved(node: Object3D): void },
   follow: (node: Object3D) => void,
@@ -44,7 +47,8 @@ export function createNodeFollower(
  *  (`bodies.kinematic`), any other teleported — and its flags sent again (`flagsOf`). @internal
  *  exported for its tests. */
 export function pageFollowing(
-  bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'slots' | 'remake' | 'kinematic'>,
+  bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'slots' | 'remake' | 'kinematic'> &
+    Partial<Pick<ReturnType<typeof createPhysicsBodies>, 'gpu'>>,
   writer: CommandWriter,
   failed: (error: EngineError) => void,
 ): Following<Bodied> {
@@ -63,6 +67,8 @@ export function pageFollowing(
     },
     place(mesh, { position, quaternion }) {
       const { physics } = mesh
+      // One the GPU debris held is the module's from here, made there where the page put it.
+      if (bodies.gpu?.debris?.moved(physics._index, position, quaternion)) return
       if (physics.type === 'kinematic') bodies.kinematic.move(physics._index, position, quaternion)
       else writer.teleport(physics._index, position, quaternion)
       writer.flags(physics._index, flagsOf(mesh))
