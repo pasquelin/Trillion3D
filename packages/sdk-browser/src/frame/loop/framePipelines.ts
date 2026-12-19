@@ -161,8 +161,8 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * (`askVelocity`), the visibility raster once the targets it spans are made —,
  * each compiled off the thread (`PreparedPipeline.ask`): the frame is held while one compiles
  * (`deviceAnswering`), showing the previous image, never compiling one itself. At prepare
- * (`preparing`) the first image waits for the kinds of the effect chain and the compositions that
- * finish it too, drawn whole; one that a stand-in draws the same image without, or that only a later
+ * (`preparing`) the first image waits for the kinds of the effect chain — the motion blur's aside,
+ * started once those landed (`KindRules.ahead`) — and the compositions that finish it too, drawn whole; one that a stand-in draws the same image without, or that only a later
  * image binds, is started by each frame entry, no frame held, and by prepare once every program the
  * first image binds landed (`startProgramsAhead`). After the first image the classes writing the
  * emission layer are swapped in (`compiledOrSwapped`), and so are the particles' routed, holdout and

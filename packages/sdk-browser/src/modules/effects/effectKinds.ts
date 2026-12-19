@@ -1,13 +1,13 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { EffectKind, EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
-import { EFFECT_KINDS } from './kindRules.ts'
+import { EFFECT_KINDS, KIND_RULES } from './kindRules.ts'
 import { countKinds } from './targets.ts'
 import type { Kinds } from './webgpuKinds.ts'
 import { createWebgpuBloom } from './webgpuBloom.ts'
 import { createWebgpuDepthOfField } from './webgpuDepthOfField.ts'
 import { createWebgpuMotionBlur } from './webgpuMotionBlur.ts'
 import { createWebgpuOutline } from './webgpuOutline.ts'
-import { track } from '../../lighting/deferred/compileLedger.ts'
+import { track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 
 /** @internal Each kind's WebGPU implementation: the one place a new built-in or a custom pass plugs
  *  in its code (its stage, bytes and settings are in `KIND_RULES`, which the frame's entry reads
@@ -22,6 +22,11 @@ export const WEBGPU_KINDS: {
   bloom: { create: createWebgpuBloom },
   outline: { create: createWebgpuOutline },
 }
+
+/** The name each kind's arrival is tracked under on the compile ledger: made once, never at a frame. */
+const KIND_LABELS = Object.fromEntries(
+  EFFECT_KINDS.map((kind) => [kind, `effect kind ${kind}`]),
+) as Record<EffectKind, string>
 
 /** What `settled` answers while nothing compiles: shared, no promise is made for it. */
 const SETTLED = Promise.resolve<unknown[]>([])
@@ -74,11 +79,16 @@ export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
     },
     /** Loads the kinds of `passes` not made yet, no stage's count touched (`askEffectChain`);
      *  `held`, the frames of the device wait until each, its own programs too, arrived (`track`):
-     *  what the first image binds, asked at prepare. */
+     *  what the first image binds, asked at prepare. A kind no image waits for (`KindRules.ahead`) is
+     *  no held ask's: the ask that follows prepare's held ones starts it, on the ledger as a program
+     *  swapped in (`trackSwapped`), so a page's read waits for it and no frame does (#1677). */
     ask(passes: readonly EffectPass[], held: boolean) {
       for (const { kind } of passes) {
+        const ahead = !!KIND_RULES[kind].ahead
+        if (held && ahead) continue
         if (!made[kind]) load(kind)
-        if (held) track(device, arrivalOf(kind), true, `effect kind ${kind}`)
+        if (held) track(device, arrivalOf(kind), true, KIND_LABELS[kind])
+        else if (ahead) trackSwapped(device, arrivalOf(kind), KIND_LABELS[kind])
       }
     },
     /** Whether the passes of `kind` draw on the image as it stands: the kind made, and every program
