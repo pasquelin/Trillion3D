@@ -1,5 +1,6 @@
 import {
   characterGravity,
+  FACING,
   HUMAN_BODY,
   type CharacterBody,
   type CharacterSettings,
@@ -70,7 +71,10 @@ export function createCharacterPort(
 /** The keys one `input` message carries. */
 const NAMES_OF_KEYS = ['wishX', 'wishY', 'wishZ', 'jump', 'crouch'] as const
 
-const NAMES = Object.keys(HUMAN_BODY) as (keyof CharacterSettings)[]
+/** The settings the worker is told: all but how the body turns to face, the controller's alone. */
+const NAMES = (Object.keys(HUMAN_BODY) as (keyof CharacterSettings)[]).filter(
+  (name) => !(FACING as readonly string[]).includes(name),
+) as Exclude<keyof CharacterSettings, (typeof FACING)[number]>[]
 
 /** What the body last reported, and the feet's two states (`../step/twoSteps.ts`) one key holds. */
 interface View {
