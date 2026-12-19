@@ -9,7 +9,7 @@ import { flatFaces, flatFacesOf } from '../../placement/coplanar/flatFaces.ts'
 import { readPoints } from '../../../../sdk-core/src/world/geometry/bounds.ts'
 import { everyTriangle } from '../../../../sdk-core/src/world/geometry/corners.ts'
 import { cutRank, followPageWorkView } from '../../geometry/work/host.ts'
-import { loadRank } from '../../geometry/streaming/viewBand.ts'
+import { LOAD_PRIORITY, loadRank } from '../../geometry/streaming/viewBand.ts'
 import { memoryCutStore, withCutStore } from '../../geometry/runtime/cutStore.fixture.ts'
 import type { CutStore } from '../../geometry/runtime/cutStore.ts'
 import { countingLink } from '../../../../sdk-core/src/world/object/sceneLink.fixture.ts'
@@ -280,6 +280,27 @@ test('a cut is ranked by the box of every mesh that asked it, read as the view s
   widenCutOrder(order, ahead)
   assert.deepEqual(Array.from(order.box!), [0, 0, -10, 1, 1, 10])
   assert.equal(rank(), loadRank(0), 'a mesh ahead joined it: ahead')
+  unfollow()
+})
+
+// A mesh's load priority never reached the workers' queue: a critical one waited behind every band
+// (#1677). Mutant, red: `order.priority` left unwritten.
+test('a cut is ranked by the highest load priority of the meshes that asked it', () => {
+  const shape = geometry.createBuffer({
+    position: new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3),
+  })
+  const plain = object.mesh(shape, material.meshStandard())
+  plain.position.set(0, 0, 10)
+  plain.updateMatrixWorld()
+  const order = widenCutOrder({}, plain)
+  assert.equal(order.priority, LOAD_PRIORITY.normal)
+  const player = object.mesh(shape, material.meshStandard())
+  ;(player as { loadPriority: unknown }).loadPriority = 'critical'
+  player.position.set(0, 0, 10)
+  player.updateMatrixWorld()
+  widenCutOrder(order, player)
+  const unfollow = followPageWorkView(() => ({ eye: [0.5, 0.5, 0], axis: [0, 0, -1] }))
+  assert.equal(cutRank(order)(), loadRank(2, LOAD_PRIORITY.critical), 'behind, yet first')
   unfollow()
 })
 
