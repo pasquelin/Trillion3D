@@ -12,7 +12,8 @@ import {
   CLUSTER_INFO_BYTES,
   CLUSTER_INFO_WORDS,
 } from '../dag/info/clusterInfoLayout.ts'
-import { FLAG_DISPLACED } from '../../visibility/types.ts'
+import { FLAG_DISPLACED, FLAG_MASK } from '../../visibility/types.ts'
+import { ARRIVAL_HELD_SECONDS, arrivalWord } from '../../visibility/arrival.ts'
 import { UNTESSELLATED } from '../../visibility/tessellation/rowWgsl.ts'
 import type { ClusterState } from './clusterState.ts'
 import type { createInfoWriter } from './infoWrite.ts'
@@ -71,6 +72,13 @@ interface Records {
   follower: { sync(): void; dirty: boolean }
   cacheReady: () => boolean
   target: () => InfoTarget | undefined
+  /** Whether a page record entering residency is stamped as it arrives (`../../visibility/arrival.ts`),
+   *  and the image's own clock, seconds, it is stamped at. */
+  arrives?: (rec: PageRec) => boolean
+  clock?: () => number
+  /** The records stamped, by their rank: the page stamped (plus one) and the time, cleared once
+   *  `ARRIVAL_HELD_SECONDS` are gone (`expireArrivals`). */
+  stamped: Map<number, { page: number; at: number }>
 }
 
 /** The cluster record of packed page `page`, its share's (`infoOfPacked`): -1 for a page no
@@ -131,11 +139,20 @@ const drawsFromRecord = (rec: PageRec) =>
 /** Cluster record `n` made current for page `page` in its slot `offset`: written when it is
  *  absent, at another slot or at another epoch of the surfaces. Only an opaque one is shaded from the
  *  visibility buffer: its class and surface alone are counted there; the imprints' classes count those a capture shades (`drawsIntoImprints`). */
-const ensure = (r: Records, n: number, page: number, rec: PageRec, offset: number) => {
+const ensure = (
+  r: Records,
+  n: number,
+  page: number,
+  rec: PageRec,
+  offset: number,
+  arriving = false,
+) => {
   const { clusters } = r
   const held = r.slotOf.get(n) - 1
   if (held === offset && r.epochOf.get(n) === clusters.infoEpoch) return
   const written = r.write(rec, offset)
+  r.stamped.delete(n)
+  if (arriving) stamp(r, n, page, written.words)
   r.stage!.put(n, written.words)
   if (drawsIntoImprints(rec)) noteWorn(r.imprintClasses, r.imprintClassOf, n, written.classKey)
   // The clocks its shadow moves with, while the maps draw it: none for a record the imprints alone draw.
@@ -158,8 +175,37 @@ const ensure = (r: Records, n: number, page: number, rec: PageRec, offset: numbe
   r.epochOf.set(n, clusters.infoEpoch)
 }
 
+/** Record `n`, made for page `page` in `words`, stamped as it arrives at the image's clock: an opaque
+ *  one kept whole past its dither, a cutout one cut by its mask after it (`arrivalWord`). */
+const stamp = (r: Records, n: number, page: number, words: Uint32Array) => {
+  const at = r.clock?.() ?? 0
+  words[CLUSTER_INFO.at.arrival] = arrivalWord(at, (words[CLUSTER_INFO.at.flags] & FLAG_MASK) !== 0)
+  r.stamped.set(n, { page: page + 1, at })
+}
+
+/** One word of zero, what a stamp is cleared with. */
+const NO_ARRIVAL = new Uint32Array(1)
+
+/** The stamps whose dither ran its time cleared in `target`'s buffer, word by word, while the record
+ *  still holds the page stamped; the record let go or written again keeps none already. */
+const expireArrivals = (r: Records, target: InfoTarget) => {
+  if (!r.stamped.size) return
+  const now = r.clock?.() ?? Infinity
+  for (const [n, { page, at }] of r.stamped) {
+    if (now - at < ARRIVAL_HELD_SECONDS) continue
+    r.stamped.delete(n)
+    if (r.pageOf.get(n) !== page) continue
+    target.device.queue.writeBuffer(
+      target.buffer,
+      n * CLUSTER_INFO_BYTES + CLUSTER_INFO.at.arrival * 4,
+      NO_ARRIVAL,
+    )
+  }
+}
+
 /** Cluster record `n` let go: its page left the pool. */
 const release = (r: Records, n: number) => {
+  r.stamped.delete(n)
   if (r.slotOf.get(n) === 0) return
   r.clusters.surfaces.drop(n)
   noteWorn(r.classes, r.classOf, n, -1)
@@ -210,6 +256,7 @@ const rebuild = (r: Records, target: InfoTarget) => {
     of.clear()
   }
   for (const map of [r.pageOf, r.slotOf, r.epochOf, r.clocksOf]) map.clear()
+  r.stamped.clear()
   clusters.surfaces.clear()
   const { pages, count } = clusters.residentPages()
   for (let i = 0; i < count; i++) {
@@ -249,11 +296,12 @@ const followTouched = (r: Records, target: InfoTarget) => {
       resident = offset >= 0 && !awaitsPageBytes(rec) && !rec.left
     // A page that draws from no cluster record of its own, or that no placement holds, keeps none.
     const n = drawsFromRecord(rec) ? infoOf(target, page) : -1
+    const wasResident = clusters.residentFlag(page) === 1
     if (n >= 0) {
-      if (resident) ensure(r, n, page, rec, offset)
+      // A page entering residency is stamped as it arrives where the session asks it.
+      if (resident) ensure(r, n, page, rec, offset, !wasResident && !!r.arrives?.(rec))
       else release(r, n)
     }
-    const wasResident = clusters.residentFlag(page) === 1
     setResident(r, page, rec, resident)
     // A page that keeps its flag but moved in its slot is still announced: the image reads it.
     if (resident && wasResident) r.onResidenceChange(rec, page)
@@ -272,6 +320,8 @@ const syncRecords = (r: Records) => {
   clusters.clearResidencyChanges()
   follower.sync()
   const rebuilt = target.buffer !== r.bufferHeld
+  // A cut made again writes every record anew, unstamped (`rebuild`).
+  if (!rebuilt) expireArrivals(r, target)
   // What the placements show, read before a record is counted under it: a cut made again moved
   // every primitive's first record, and its records are all counted anew below.
   if (r.shown.follow(r.roots, r.baseOf, rebuilt, r.crossed) && !rebuilt) countAllShown(r, target)
@@ -332,7 +382,9 @@ const recordBytes = (r: Records) =>
  * `castsIntoMaps`) — what moves an image and a shadow. A record counts there while one placement
  * of its primitive shows it — not parked, and for the views not hidden, for the casters marked to
  * cast into the maps (`showsOf`) —, read as the roots are written (`rootsRevision`), and leaves with
- * its record. Beside its residency, each page named is flagged given up for good or not, as
+ * its record. A page entering residency where the session asks it (`arrives`) has its record stamped
+ * as it arrives, the stamp cleared word by word once its dither ran (`../../visibility/arrival.ts`).
+ * Beside its residency, each page named is flagged given up for good or not, as
  * `refused` has it (`followRefusal`): a root whose bytes never come holds its sibling roots back no
  * longer in the cut (`../cut/readiness.ts`, `refuse`).
  */
@@ -358,6 +410,11 @@ export function createClusterResidency(options: {
   refused?: (rec: PageRec) => boolean
   /** Called when a page's refusal moved, once it is flagged. */
   onRefused?: (page: number) => void
+  /** Whether a page record entering residency is stamped as it arrives (`../../visibility/arrival.ts`):
+   *  none where not given. */
+  arrives?: (rec: PageRec) => boolean
+  /** The image's own clock, seconds (`GraphClocks.realTime`): what a stamp is taken and cleared by. */
+  clock?: () => number
 }) {
   const { clusters } = options
   const r: Records = {
@@ -379,6 +436,7 @@ export function createClusterResidency(options: {
     bufferHeld: undefined,
     epochHeld: 0,
     stage: undefined,
+    stamped: new Map(),
   }
   return joined({
     sync: () => syncRecords(r),
@@ -388,6 +446,11 @@ export function createClusterResidency(options: {
     get owed() {
       if (!r.target()) return false
       return clusters.touched.count > 0 || r.epochHeld !== clusters.infoEpoch
+    },
+    /** Whether a record's stamp is held: a row's dither still runs, and the view draws on till it
+     *  is cleared (`arrivalDither`, `../../frame/loop/everyImage.ts`). */
+    get arriving() {
+      return r.stamped.size > 0
     },
     get bytes() {
       return recordBytes(r)

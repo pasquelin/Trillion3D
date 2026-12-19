@@ -26,6 +26,7 @@ import {
 } from './cutContent.ts'
 import { createWorldDynamic, type DynamicHeld } from './dynamic/dynamic.ts'
 import { served } from '../../geometry/streaming/served.ts'
+import { handOver } from '../../geometry/streaming/handOver.ts'
 import { noticeRefused, type WorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import {
   noticeCutFailed,
@@ -146,6 +147,7 @@ function release(state: CutsState, cut: Cut) {
   if (cut.users.size || cut.held || cut.released) return
   cut.released = true
   served.release(cut.runtime.urls)
+  handOver(cut.runtime.urls, false)
   cut.geometry.dispose()
   if (!state.superseded.delete(cut)) state.byKey.delete(cut.key)
   state.dynamic.forget(cut)
@@ -202,8 +204,9 @@ function largestScale(m: ArrayLike<number>) {
  * before it — a large static surface's coarse version, cut in a few milliseconds while its own
  * cut takes seconds (`../../geometry/runtime/standIn.ts`) —, else the cut. Once the cut lands, the
  * stand-in is replaced: the meshes that wear it are read again (the geometry's listeners, as a
- * write asks), which wear the cut (`cutOf`), and it is let go with its last mesh. A cut that
- * failed leaves its stand-in shown: nothing else of the mesh is drawn.
+ * write asks), which wear the cut (`cutOf`), and it is let go with its last mesh; the cut's pages
+ * take over from it (`handOver`), none dithered as it arrives. A cut that failed leaves its stand-in
+ * shown: nothing else of the mesh is drawn.
  */
 function standInFor(state: CutsState, cut: Promise<Cut | null>, shown: Promise<Cut | null>) {
   let landed = false
@@ -213,6 +216,7 @@ function standInFor(state: CutsState, cut: Promise<Cut | null>, shown: Promise<C
     firstWorn.delete(cut)
     void shown.then((coarse) => {
       if (!coarse || !made) return
+      if (coarse.users.size) handOver(made.runtime.urls, true)
       coarse.replaced = true
       for (const mesh of coarse.users) mesh.geometry._listeners.emit()
       release(state, coarse)

@@ -33,7 +33,7 @@ import {
 } from '../../geometry/dag/info/placementInfoLayout.ts'
 import { DEPTH_LAYER_BIAS_UNITS, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { PAGE_INFO } from '../pageInfo.ts'
-import { FLAG_HOLDOUT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY } from '../types.ts'
+import { FLAG_HOLDOUT, FLAG_MASK, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY } from '../types.ts'
 import { VIS_TRIANGLE_BITS } from '../visWords.ts'
 import { DEFORM } from './contract.ts'
 import { DECODE_ARGS_WORDS, RANGE, RANGE_WORDS } from './contract.fixture.ts'
@@ -150,9 +150,13 @@ export function replayDecode(bytes: DecodeBytes, pass: number) {
     const flags = info[c + cluster.flags],
       wpo = info[c + cluster.wpo],
       switches = placements.u[p + place.switches]
+    const arrival = info[c + cluster.arrival]
     pages.u[out + page.flags] =
-      (flags | ((switches & PLACEMENT_HOLDOUT) !== 0 ? FLAG_HOLDOUT : 0)) >>> 0
-    pages.u[out + page.marks] = switches & PLACEMENT_PAGE_MARKS
+      (flags |
+        ((switches & PLACEMENT_HOLDOUT) !== 0 ? FLAG_HOLDOUT : 0) |
+        (arrival !== 0 ? FLAG_MASK : 0)) >>>
+      0
+    pages.u[out + page.marks] = ((switches & PLACEMENT_PAGE_MARKS) | arrival) >>> 0
     pages.u[out + page.pageOffset] = info[c + cluster.pageOffset]
     pages.u[out + page.indexCount] = info[c + cluster.indexCount]
     pages.u[out + page.vertexBase] = info[c + cluster.vertexBase]
