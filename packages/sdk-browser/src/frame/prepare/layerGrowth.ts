@@ -143,6 +143,11 @@ export function askLiftedSlots(rt: WebgpuPagesRuntime, device: GPUDevice, deepes
   })
 }
 
+/** Whether a grant of coplanar slots is under way: the rows it lifts draw on layer 0 meanwhile,
+ *  where coplanar surfaces still fight, so a still view keeps drawing till it ends
+ *  (`coplanarPending`, `../loop/unsettled.ts`). */
+export const layersGranting = (rt: WebgpuPagesRuntime) => granting.has(rt)
+
 /** The bins kept for `slots` slots or fewer let go: those slots stand. */
 function letBinsGo(rt: WebgpuPagesRuntime, slots: number) {
   const kept = compiledBins.get(rt)
