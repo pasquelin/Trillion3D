@@ -853,9 +853,9 @@ function updateImage(
   const eyes = eyesOf(rt, cam, state)
   // The clocks wait for the capture's shading and kernels to compile: the cache's evolution counts the images it could
   // work in, never how long a compile took, so two runs of one scene meet the same cache at the same image. The kernels
-  // are swapped in, asked whatever the shading answers: their landing draws a view at rest again, a page's read waits for them.
+  // are started, whatever the shading answers, no image held on them (#1677): their landing draws a view at rest again, a page's read waits for them.
   // They wait for the scene's lights too, which the light a page starts with reads (made with the session, before its first image).
-  const kernelsLanded = !!state.kernels?.swapped(rt.run.gate)
+  const kernelsLanded = !!state.kernels?.started(rt.run.gate)
   const lights = rt.lights.buffer
   if (!state.shading?.ready || !kernelsLanded || !lights) {
     state.metrics = metricsOf(state, NO_WORK)

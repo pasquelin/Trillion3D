@@ -42,8 +42,7 @@ import {
   IMPRINT_PARAMS,
   imprintPixelError,
 } from './imprintDescentWgsl.ts'
-import { compiledOrSwapped } from '../../deferred/compileLedger.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { programStarted } from '../../deferred/compileLedger.ts'
 import {
   imprintDescentPipes,
   imprintEndPipes,
@@ -725,8 +724,8 @@ function disposeHeld(held: RasterHeld) {
 }
 
 /** Whether every stage of the raster of `rt` on `device` is compiled, as a function: its pipes started at its first call, a
- *  failure handed to `failed`, each one not compiled swapped in (`compiledOrSwapped`) — asked while the session loads, its first
- *  image waiting for it; after it started, no frame held, a barrier waiting for it, its landing drawing the view again —; read no
+ *  failure handed to `failed`, each one not compiled started (`programStarted`) — before the session's first image too, no frame
+ *  held: the surface atlas is no image's to wait for (#1677) —, a barrier waiting for it, its landing drawing the view again; read no
  *  more, nor any list of them made, once all are compiled, a pipeline made staying made (`PreparedPipeline.ready`). */
 function imprintPipesCompiled(
   rt: WebgpuPagesRuntime,
@@ -738,10 +737,10 @@ function imprintPipesCompiled(
   return () => {
     if (compiledAll) return true
     pipes ??= startImprintPipes(device, failed)
-    // Every stage is swapped in, each missing one now: the capture draws only once all are compiled.
+    // Every stage is started, each missing one now: the capture draws only once all are compiled.
     let compiled = imprintDecode(device).ready
     for (const { prepared } of pipes)
-      if (!compiledOrSwapped(device, prepared, rt.run.gate, CAUSE.programLanded)) compiled = false
+      if (!programStarted(device, prepared, rt.run.gate)) compiled = false
     return (compiledAll = compiled)
   }
 }
