@@ -100,10 +100,12 @@ const megabytes = (bytes: number) => (bytes / 1e6).toFixed(1)
  *  said once the step is whole. */
 function countOf({ step, completed, total }: WorldLoading) {
   if (completed === null || total === null || total <= 0) return ''
-  const share = `${Math.floor((100 * Math.min(completed, total)) / total)}%`
-  return step === 'models'
-    ? `${share} · ${megabytes(completed)} / ${megabytes(total)} MB`
-    : `${share} · ${completed} / ${total}`
+  const share = Math.floor((100 * Math.min(completed, total)) / total)
+  const figures =
+    step === 'models'
+      ? `${megabytes(completed)} / ${megabytes(total)} MB`
+      : `${completed} / ${total}`
+  return `${share}% · ${figures}`
 }
 
 /**

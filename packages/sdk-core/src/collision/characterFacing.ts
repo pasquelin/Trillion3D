@@ -42,8 +42,10 @@ export function bodyHeading(
  *  once where `speed` is 0 —, wrapped to [−π, π]; `from` itself where `to` is `NaN`. */
 export function turnToward(from: number, to: number, speed: number, delta: number) {
   if (Number.isNaN(to)) return from
-  const short = Math.atan2(Math.sin(to - from), Math.cos(to - from))
+  const short = wrapped(to - from)
   const step = speed > 0 ? Math.min(Math.abs(short), speed * delta) * Math.sign(short) : short
-  const turned = from + step
-  return Math.atan2(Math.sin(turned), Math.cos(turned))
+  return wrapped(from + step)
 }
+
+/** The angle `a` wrapped to [−π, π]. */
+const wrapped = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
