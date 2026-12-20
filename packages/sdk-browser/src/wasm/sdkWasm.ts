@@ -161,19 +161,23 @@ type Compiled = { module: WebAssembly.Module; pages: number }
 let compiled: Promise<Compiled | null> | null = null
 
 /** `source`'s bytes compiled (`compiledUnderPolicy`: a compile the page's security policy refuses
- *  is `RESOURCE_BLOCKED_BY_POLICY`); none where WebAssembly is absent or the module cannot run
- *  here. A read that failed rejects as it failed. */
+ *  is `RESOURCE_BLOCKED_BY_POLICY`), through the engine's door to its stores (`madeAt`): a compile
+ *  the browser refuses memory is `MEMORY_REFUSED`, compiled again at the next ask (`held`). None
+ *  where WebAssembly is absent or the module cannot run here (a `CompileError`). A read that
+ *  failed rejects as it failed. */
 async function compile(source: ByteSource): Promise<Compiled | null> {
   if (typeof WebAssembly === 'undefined') return null
   const bytes = await moduleBytes(source)
   try {
-    const module = await compiledUnderPolicy('The SDK module (kernels.wasm)', 'kernels.wasm', () =>
-      WebAssembly.compile(bytes),
+    const module = await madeAt('The SDK module (kernels.wasm)', bytes.byteLength, 1, () =>
+      compiledUnderPolicy('The SDK module (kernels.wasm)', 'kernels.wasm', () =>
+        WebAssembly.compile(bytes),
+      ),
     )
     return { module, pages: ownMemoryPages(bytes) }
   } catch (error) {
-    if (error instanceof EngineError) throw error
-    return null
+    if (error instanceof WebAssembly.CompileError) return null
+    throw error
   }
 }
 
