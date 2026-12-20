@@ -80,9 +80,17 @@ export function worldOn(
   const scene = new Scene()
   const handed: unknown[] = [],
     given: MeasuredWorldOptions[] = []
-  // Every setter a session has that the stand-in lacks does nothing: the switches write some.
+  // Every setter a session has that the stand-in lacks does nothing: the switches write some. A
+  // batch a page adds once the session is open joins it (`addPlacements`, a promise the world
+  // waits on): taken, refused by nobody.
+  const joins = async () => undefined
   const session = new Proxy(sessionStandIn().session, {
-    get: (target, key) => (key in target || key === 'then' ? Reflect.get(target, key) : () => {}),
+    get: (target, key) =>
+      key in target || key === 'then'
+        ? Reflect.get(target, key)
+        : key === 'addPlacements'
+          ? joins
+          : () => {},
   })
   const openMeasuredWorld = async (_canvas: unknown, options: MeasuredWorldOptions) => {
     handed.push(options.gpuDevice?.label ?? 'none')

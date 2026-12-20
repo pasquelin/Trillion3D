@@ -141,9 +141,11 @@ export const SHOWN_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
 ])
 /** The verdicts of a frame whose image, drawn at its pose, the canvas holds or will at its slot: put on it with the frame
  *  (`SHOWN_FRAME_VERDICTS`), or drawn for a slot the frame pace puts it on at (`drawnOwed`), which a capture sends
- *  before it reads. */
+ *  before it reads. Written out rather than spread, so a bundle that never reads it drops it. */
 export const CANVAS_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
-  ...SHOWN_FRAME_VERDICTS,
+  'drawn',
+  'swapped',
+  'noiseFinal',
   'drawnOwed',
 ])
 /** The verdicts of a frame held empty: it drew nothing, held on an answer the device owes. */
@@ -194,7 +196,12 @@ export interface FrameMetrics
   renderWidth?: number | null
   /** Height in pixels the image was drawn at, beside `renderWidth`. */
   renderHeight?: number | null
-  /** CPU time of the frame. */ cpuFrameMs: number
+  /** Main-thread time of the engine's render of the frame, ms: from its start — the pose, the
+   *  streaming's arrivals — to its metrics filled, the draw and its submit between. Not the
+   *  world's step before it (the controls, the clips, the physics, the `beforeFrame` hooks), nor
+   *  the frame hooks after it, nor the page's other work: no frame's interval, which the rAF
+   *  timestamps give (`rafIntervalMs`). */
+  cpuFrameMs: number
   /** CPU time to send the work. */ cpuSubmitMs: number | null
   /** Draw calls of this frame, as the engine counted them. `null` when it has not counted
    *  them: a zero would read as a frame with no draw. */

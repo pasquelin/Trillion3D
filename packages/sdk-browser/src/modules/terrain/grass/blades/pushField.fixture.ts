@@ -12,7 +12,7 @@ import {
   PUSH_FULL_SPEED,
   PUSH_LIFE_SECONDS,
 } from './pushWgsl.ts'
-import { smoothstepBetween } from './seed.ts'
+import { smoothstepBetween } from './seedTwin.ts'
 
 const SIDE = PUSH_FIELD_SIDE,
   MASK = SIDE - 1,

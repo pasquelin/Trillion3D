@@ -272,7 +272,7 @@ test('a character publishes every setting its controller is made of, each with i
     Object.keys(made).sort(),
     'the body, the head and the arm, every setting',
   )
-  assert.equal(published.length, 66)
+  assert.equal(published.length, 68)
   for (const [field, value, described] of published) {
     assert.deepEqual(value, made[field], field)
     assert.ok(described, `${field} has its meaning`)

@@ -51,6 +51,7 @@ export const FAMILY_MODULES = {
   pathTracing: ['sdk-browser/src/modules/pathTracing/pathTracingCode.js'],
   volumes: ['sdk-browser/src/modules/volumes/volumesCode.js'],
   decals: ['sdk-browser/src/modules/decals/decalCode.js'],
+  grassBlades: ['sdk-browser/src/modules/terrain/grass/blades/bladesCode.js'],
   marks: ['sdk-browser/src/modules/marks/markCode.js'],
   subsurface: ['sdk-browser/src/modules/subsurface/subsurfaceCode.js'],
   sampledLights: ['sdk-browser/src/modules/sampledLights/sampledLightsCode.js'],

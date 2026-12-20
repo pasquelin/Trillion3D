@@ -10,11 +10,11 @@ import {
   bladeLevelSeed,
   bladeRange,
   bladeSeed,
-  bladeUnit,
   ringRadius,
   writeBladeSeed,
   type BladeSeed,
 } from './seed.ts'
+import { bladeUnit } from './seedTwin.ts'
 import { variety, groundNear, SEED, valuesAt, leaves, keptBlades } from './seed.fixture.ts'
 
 test('the layer weighs as a chance: none in a hole, none outside the allowed weights, kept as the weight says', () => {
