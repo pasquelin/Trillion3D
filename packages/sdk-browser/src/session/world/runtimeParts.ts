@@ -173,33 +173,56 @@ export function contentsArriving(
     asks = 0
   // The round each mesh was first seen read in since the first ask: one read again holds no more.
   const firstRead = new WeakMap<Mesh, number>()
-  const fresh = (mesh: Mesh) => {
-    const at = firstRead.get(mesh)
-    if (at === undefined) firstRead.set(mesh, state.rounds)
-    return (at ?? state.rounds) === state.rounds
-  }
+  const fresh = (mesh: Mesh) => firstRead.get(mesh) === state.rounds
   const unread = (mesh: Mesh) => !firstRead.has(mesh)
+  // The lists last marked, as they stood: a call that finds them so walks nothing again.
+  const last = { rounds: -1, reading: EMPTY, read: -1, toRead: EMPTY, asked: -1, news: false }
+  /** Whether the lists hold a mesh new to the pass: one a later round reads for the first time,
+   *  or one asked for the next round never read. Every mesh the round reads is marked first, whatever
+   *  view test is asked after: every call of a round reads the same marks. */
+  const news = () => {
+    const reading = contents.reading ?? EMPTY,
+      toRead = contents.toRead ?? EMPTY
+    if (
+      last.rounds === state.rounds &&
+      last.reading === reading &&
+      last.read === reading.size &&
+      last.toRead === toRead &&
+      last.asked === toRead.size
+    )
+      return last.news
+    for (const mesh of reading) if (!firstRead.has(mesh)) firstRead.set(mesh, state.rounds)
+    let found = false
+    if (state.rounds >= round) for (const mesh of reading) if ((found = fresh(mesh))) break
+    if (!found) for (const mesh of toRead) if ((found = unread(mesh))) break
+    Object.assign(last, { rounds: state.rounds, reading, read: reading.size, toRead })
+    return Object.assign(last, { asked: toRead.size, news: found }).news
+  }
   /** Whether a later round of the pass reads, or asks for the next, a mesh new to it that holds. */
   const laterHolds = (holds?: BoxHolds) =>
-    state.rounds < round + LATER_ROUNDS_HELD &&
-    (readingHolds(contents.reading ?? EMPTY, holds, standIn, fresh) ||
-      readingHolds(contents.toRead ?? EMPTY, holds, standIn, unread))
+    readingHolds(contents.reading ?? EMPTY, holds, standIn, fresh) ||
+    readingHolds(contents.toRead ?? EMPTY, holds, standIn, unread)
   return (holds?: BoxHolds) => {
     if (round < 0) round = state.rounds + (resolves.running ? 1 : 0)
+    // While a round of the pass, up to `LATER_ROUNDS_HELD` past the first, reads meshes new to it,
+    // what it lands is seated and joined after any mark taken: the marks are let go, and taken once
+    // it ends — read meanwhile as they stand, so that each call of a frame answers as one would.
+    const later = !!resolves.running && state.rounds < round + LATER_ROUNDS_HELD && news()
+    if (later && (seat >= 0 || joined !== undefined)) {
+      seat = -1
+      joined = undefined
+      asks++
+    }
     // The round under way ended, or its pass did, by a throw too; till then, only the meshes it
     // still reads that the view's band 1 holds, or whose box is not known (`readingHolds`).
     if (resolves.running) {
       if (state.rounds < round && readingHolds(contents.reading, holds, standIn)) return true
-      if (laterHolds(holds)) {
-        // What these rounds land is seated and joined after the marks taken before: ask them anew.
-        seat = -1
-        joined = undefined
-        asks++
-        return true
-      }
+      if (later && laterHolds(holds)) return true
     }
-    if (seat < 0) seat = state.seats + (state.seatWanted ? 1 : 0)
-    if (state.seats < seat) return true
+    const seated = seat >= 0 ? seat : state.seats + (state.seatWanted ? 1 : 0)
+    if (!later) seat = seated
+    if (state.seats < seated) return true
+    if (later) return contents.joining !== undefined
     if (joined === undefined) {
       const joining = contents.joining,
         ask = asks
