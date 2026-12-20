@@ -11,6 +11,9 @@ type Variant<P> = {
   early?: Partial<P>
   asked?: boolean
   failed?: boolean
+  /** Its name as its table compiles it (`LitVariantsOptions.labelOf`), from its first compile: what
+   *  a trace of a frame held on it says (`awaiting`). */
+  label?: string
 }
 
 /** Who hears of a pass's lit programs: a frame waiting for one that lands (`onReady`), a failed
@@ -22,6 +25,8 @@ type LitVariantsOptions<P> = {
   onReady?: () => void
   onFailure?: (error: unknown) => void
   dispose?: (program: P) => void
+  /** The name of the program of this bounce and key (`Variant.label`), made once at its compile. */
+  labelOf?: (bounce: boolean, key: ContractKey) => string
 }
 
 /**
@@ -152,7 +157,9 @@ class LitVariantTable<P> {
       twin = twinOf(set),
       special = slotOf(narrow, set) !== slotOf(false, twin)
     if (variant.program || variant.pending || variant.failed) return
-    variant.pending = this.build(bounce, keyOf(narrow, set), (early) => {
+    const key = keyOf(narrow, set)
+    variant.label ??= this.options.labelOf?.(bounce, key)
+    variant.pending = this.build(bounce, key, (early) => {
       variant.early = early
     }).then(
       (program) => {
@@ -226,6 +233,16 @@ export type LitPrograms = ContractVariantOptions & {
   toon?: boolean
   fogSphere?: boolean
 }
+/** THE NAME of a lit program, as its table compiles it: with or without bounce, its key's cuts, the
+ *  sky light's occlusion and the indirect body shadows where its table holds them. */
+export const litProgramLabel = (
+  bounce: boolean,
+  key: ContractKey,
+  skyShadowing: boolean,
+  capsule: boolean,
+) =>
+  `${bounce ? 'BOUNCE' : 'DIRECT'}${variantLabel(key)}${skyShadowing ? '_SKY_SHADOWING' : ''}${capsule ? '_CAPSULE' : ''}`
+
 /** One table of lit programs, over whether its programs hold the sky light's occlusion and the indirect body shadows. */
 function litTable(
   device: GPUDevice,
@@ -234,10 +251,13 @@ function litTable(
   { onReady, onFailure }: { onReady?: () => void } & ContractVariantOptions,
   ready?: () => Promise<unknown>,
 ) {
+  // The toon data is no cut: the table that holds it makes its programs write it.
+  const ownKey = (cuts: ContractKey) => (toon ? { ...cuts, toonData: true } : cuts)
+  const labelOf = (bounce: boolean, cuts: ContractKey) =>
+    litProgramLabel(bounce, ownKey(cuts), skyShadowing, capsule)
   return createLitVariants<LitProgram>(
     async (bounce, cuts, open) => {
-      // The toon data is no cut: the table that holds it makes its programs write it.
-      const key = toon ? { ...cuts, toonData: true } : cuts
+      const key = ownKey(cuts)
       const [program] = await Promise.all([
         createLitProgram(
           device,
@@ -246,7 +266,7 @@ function litTable(
             key,
             skyShadowing,
             capsule,
-            label: `${bounce ? 'BOUNCE' : 'DIRECT'}${variantLabel(key)}${skyShadowing ? '_SKY_SHADOWING' : ''}${capsule ? '_CAPSULE' : ''}`,
+            label: labelOf(bounce, cuts),
             opened: open,
           },
           bindings,
@@ -255,7 +275,7 @@ function litTable(
       ])
       return program
     },
-    { onReady, onFailure, dispose: (program) => program.release() },
+    { onReady, onFailure, dispose: (program) => program.release(), labelOf },
   )
 }
 
@@ -270,6 +290,7 @@ type LitTable<P> = ReturnType<typeof createLitVariants<P>>
  * toon pipeline, for good or to be tried again (`toonRefused`) — gives way to the non-toon tables', with no toon data: declared by the refusal, never unlit nor black; the toon program
  * takes over when it lands. Without toon, the table with the sky light's occlusion and the indirect body shadows asked where one is ready, else the plain one's; never a program that lacks
  * them while another has them. `exact` is the program of this set itself in the first table `pick` reads: what the image will bind once compiled, never the one lent while it compiles. `peek` is the same rule as a pure read, for a question of whether a program is lent.
+ * `awaiting` is the program whose compile `pending` is, its name (`Variant.label`) what a trace of the held frame says.
  */
 export function litResolver<
   P extends {
@@ -317,13 +338,15 @@ export function litResolver<
           base = tableFor(false, false, true),
           exact = slotOf(own)
         let pending: Promise<unknown> | undefined,
+          awaiting: Variant<P> | undefined,
           asking: P | undefined,
           waiting = false
         for (let i = 0; i < (own === base ? 1 : 2); i++) {
           const table = i ? base : own,
             program = lend(table),
             compile = i ? slotOf(table) : exact
-          if (program?.toonReady) return { program, exact, pending: undefined, asking: undefined }
+          if (program?.toonReady)
+            return { program, exact, pending: undefined, asking: undefined, awaiting: undefined }
           if (asks && landed && program?.toonLanded && !watched.has(program)) {
             watched.add(program)
             void program.toonLanded().then(landed)
@@ -331,19 +354,21 @@ export function litResolver<
           // Waited for while its compile, or its pipelines' first compile, is in flight; given up on once refused.
           if (program ? program.toonRefused : compile.failed && !compile.program) continue
           asking ??= program
-          pending ??= awaitedOf(table).pending
+          if (pending === undefined) pending = (awaiting = awaitedOf(table)).pending
           waiting = true
         }
-        if (waiting) return { program: undefined, exact, pending, asking }
+        if (waiting) return { program: undefined, exact, pending, asking, awaiting }
       }
       const table = sky || capsule ? tableFor(sky, capsule, false) : plain,
         own = table === plain ? undefined : lend(table),
-        program = own ?? lend(plain)
+        program = own ?? lend(plain),
+        awaiting = program ? undefined : awaitedOf(plain)
       return {
         program,
         exact: slotOf(table),
-        pending: program ? undefined : awaitedOf(plain).pending,
+        pending: awaiting?.pending,
         asking: undefined,
+        awaiting,
       }
     }
   return Object.assign(resolverOf(true), {
