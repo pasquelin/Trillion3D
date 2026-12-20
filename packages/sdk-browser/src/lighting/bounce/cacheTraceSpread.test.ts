@@ -123,9 +123,27 @@ test('a tile of level one spreads each ray to the one texel it stands for, dithe
   ])
 })
 
-test('the trace writes the light of a ray multiplied by the pre-exposure the cache keeps it under, whichever way the ray is cast', () => {
-  for (const program of [CACHE_TRACE_PROGRAM, CACHE_TRACED_PROGRAM])
-    assert.match(program, /traceRayLight\(light\*bounce\.reach\.z,rank,local\)/)
+test("both cache trace programs write a ray's light under the cache's pre-exposure and add the sky leak only under the traced and leak flags", () => {
+  // the trace writes the light of a ray multiplied by the pre-exposure the cache keeps it under, whichever way the ray is cast
+  {
+    for (const program of [CACHE_TRACE_PROGRAM, CACHE_TRACED_PROGRAM])
+      assert.match(program, /traceRayLight\(light\*bounce\.reach\.z,rank,local\)/)
+  }
+  // the sky light that leaks onto what a ray met is added only where the rays go through the triangles (the traced flag) and the cache makes irradiance maps (the leak flag)
+  {
+    for (const code of [CACHE_TRACED_PROGRAM, CACHE_TRACE_PROGRAM]) {
+      assert.match(code, /fn cacheSkyLeak\(d:vec3f,distance:f32\)->vec3f/)
+      assert.match(
+        code,
+        /skyLightReflection\(d,cache\.leak\.w\)\*cache\.leak\.xyz\*saturate\(distance\*cache\.leakDistance\)/,
+      )
+      assert.match(
+        code,
+        /fn cacheLeaks\(\)->bool\{return \(cache\.flags&\(CACHE_FLAG_TRACED\|CACHE_FLAG_LEAK\)\)==\(CACHE_FLAG_TRACED\|CACHE_FLAG_LEAK\);\}/,
+      )
+      assert.match(code, /let leaks=cacheLeaks\(\);/)
+    }
+  }
 })
 
 test('the trace tiles are ordered by the direction they trace, in groups of 64, by a counting sort over eight bins along each side of the probe’s map', () => {
@@ -137,19 +155,4 @@ test('the trace tiles are ordered by the direction they trace, in groups of 64, 
   assert.match(code, /place\+=atomicLoad\(&sortCounts\[before\]\);/)
   // Only the first workgroup of a group of 64 tiles sorts the group.
   assert.match(code, /if\(first%64u!=0u\)\{return;\}/)
-})
-
-test('the sky light that leaks onto what a ray met is added only where the rays go through the triangles (the traced flag) and the cache makes irradiance maps (the leak flag)', () => {
-  for (const code of [CACHE_TRACED_PROGRAM, CACHE_TRACE_PROGRAM]) {
-    assert.match(code, /fn cacheSkyLeak\(d:vec3f,distance:f32\)->vec3f/)
-    assert.match(
-      code,
-      /skyLightReflection\(d,cache\.leak\.w\)\*cache\.leak\.xyz\*saturate\(distance\*cache\.leakDistance\)/,
-    )
-    assert.match(
-      code,
-      /fn cacheLeaks\(\)->bool\{return \(cache\.flags&\(CACHE_FLAG_TRACED\|CACHE_FLAG_LEAK\)\)==\(CACHE_FLAG_TRACED\|CACHE_FLAG_LEAK\);\}/,
-    )
-    assert.match(code, /let leaks=cacheLeaks\(\);/)
-  }
 })

@@ -21,16 +21,19 @@ const surfaces = pagedShadowPixelPageMarkingWgsl(layout)
 const kernelOf = (code: string) => code.slice(code.indexOf('fn pagedShadowMarkPagesFromPixels'))
 const kernel = kernelOf(strands)
 
-test('a group is a tile of the list of all the tiles with strands, past the count it marks nothing', () => {
-  assert.ok(kernel.includes('if(rank>=hairTileCounts[0]){return;}'))
-  assert.ok(kernel.includes('let tile=hairTiles[rank];'))
-  assert.ok(strands.includes('var<uniform> hairTileCounts:vec4u;'), 'the counts a uniform')
-})
-
-test('the pixels are those the stride picks, wherever their tile lies, and those a strand holds the depth of', () => {
-  assert.ok(kernel.includes('if(any(local%pagedShadowMarking.markStride!=vec2u(0u))){return;}'))
-  assert.ok(kernel.includes('let deviceZ=textureLoad(hairDepth,coord,0).x;'))
-  assert.ok(kernel.includes('if(!(deviceZ>0.0)){return;}'))
+test("a group marks a tile of the strands' list, at the pixels the stride picks and those whose depth a strand holds", () => {
+  // a group is a tile of the list of all the tiles with strands, past the count it marks nothing
+  {
+    assert.ok(kernel.includes('if(rank>=hairTileCounts[0]){return;}'))
+    assert.ok(kernel.includes('let tile=hairTiles[rank];'))
+    assert.ok(strands.includes('var<uniform> hairTileCounts:vec4u;'), 'the counts a uniform')
+  }
+  // the pixels are those the stride picks, wherever their tile lies, and those a strand holds the depth of
+  {
+    assert.ok(kernel.includes('if(any(local%pagedShadowMarking.markStride!=vec2u(0u))){return;}'))
+    assert.ok(kernel.includes('let deviceZ=textureLoad(hairDepth,coord,0).x;'))
+    assert.ok(kernel.includes('if(!(deviceZ>0.0)){return;}'))
+  }
 })
 
 test('no back face is culled, no pixel is a first-person one, no surface is read', () => {

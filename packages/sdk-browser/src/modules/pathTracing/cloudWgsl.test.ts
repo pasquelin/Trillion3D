@@ -44,20 +44,38 @@ test('the programs where the clouds are not traced hold nothing of them', () => 
   )
 })
 
-test('the trace walks the clouds in the way, and the finish lights their events with four lobes and shades a light that casts cloud shadows', () => {
+test('the cloud trace walks and marches the clouds in the way, and the cloud finish lights their events and ends an octave by its own rules', () => {
   const trace = ptTraceProgram(undefined, true)
-  assert.match(trace, /ptVolumeTrack\(path,ray,/)
-  assert.doesNotMatch(trace, /\n {2}ptAirTrack\(path,ray,/)
-  assert.match(trace, /fn ptCloudMarch\(/)
   const finish = ptFinishProgram(undefined, true)
-  assert.match(
-    finish,
-    /struct PtAirPhase\{rayleigh:vec3f,mie:vec3f,g:f32,first:vec3f,second:vec3f,angles:vec2f,\}/,
-  )
-  assert.match(finish, /ptAirPhaseAt\(s\.position,\(\*path\)\.octave,\(\*path\)\.roughness\)/)
-  assert.match(finish, /ptLightCastsCloudShadow\(id\)\|\|medium/)
-  assert.match(finish, /if\(medium&&\(\*path\)\.octave>0u\)\{return false;\}/)
-  assert.doesNotMatch(finish, /fn ptCloudMarch\(/)
+  // the trace walks the clouds in the way, and the finish lights their events with four lobes and shades a light that casts cloud shadows
+  {
+    assert.match(trace, /ptVolumeTrack\(path,ray,/)
+    assert.doesNotMatch(trace, /\n {2}ptAirTrack\(path,ray,/)
+    assert.match(trace, /fn ptCloudMarch\(/)
+    assert.match(
+      finish,
+      /struct PtAirPhase\{rayleigh:vec3f,mie:vec3f,g:f32,first:vec3f,second:vec3f,angles:vec2f,\}/,
+    )
+    assert.match(finish, /ptAirPhaseAt\(s\.position,\(\*path\)\.octave,\(\*path\)\.roughness\)/)
+    assert.match(finish, /ptLightCastsCloudShadow\(id\)\|\|medium/)
+    assert.match(finish, /if\(medium&&\(\*path\)\.octave>0u\)\{return false;\}/)
+    assert.doesNotMatch(finish, /fn ptCloudMarch\(/)
+  }
+  // the march holds: voxel walk, slabs, spectral distance, reservoir events, octaves of the approximation
+  {
+    assert.match(trace, /ptAirSampleDistance\(ptRand1\(&\(\*path\)\.rand\),bar,thr\)/)
+    assert.match(trace, /if\(t\+dist<stretchEnd\)\{/)
+    assert.match(trace, /for\(var k=1u;k<=octaves;k\+\+\)/)
+    assert.match(trace, new RegExp(`\\(ptCloud\\.options\\.y&${PT_CLOUD_FLAG.approximate}u\\)`))
+    assert.match(trace, /if\(roughness>ptCloud\.march\.w\)\{return none;\}/)
+  }
+  // an octave of the multiple scattering lights and ends the path whatever share of the extinction it keeps, and the clouds scatter only for a path they are marched for
+  {
+    assert.doesNotMatch(finish, /ptCloudFactor<1\.0\)\{return false;\}/)
+    assert.match(finish, /if\(medium&&\(\*path\)\.octave>0u\)\{return false;\}/)
+    assert.match(finish, /fn ptAirPhaseAt\(position:vec3f,octave:u32,roughness:f32\)->PtAirPhase\{/)
+    assert.match(finish, /if\(roughness<=ptCloud\.march\.w\)\{\s*cloudMaterialStart/)
+  }
 })
 
 test('the clouds add bindings at their own places, and the trace stays within the sixteen sampled textures every device grants, the finish takes the count a device is asked for, and the storage buffers stay at eight', () => {
@@ -95,15 +113,6 @@ test('the clouds add bindings at their own places, and the trace stays within th
   )
 })
 
-test('the march holds: voxel walk, slabs, spectral distance, reservoir events, octaves of the approximation', () => {
-  const trace = ptTraceProgram(undefined, true)
-  assert.match(trace, /ptAirSampleDistance\(ptRand1\(&\(\*path\)\.rand\),bar,thr\)/)
-  assert.match(trace, /if\(t\+dist<stretchEnd\)\{/)
-  assert.match(trace, /for\(var k=1u;k<=octaves;k\+\+\)/)
-  assert.match(trace, new RegExp(`\\(ptCloud\\.options\\.y&${PT_CLOUD_FLAG.approximate}u\\)`))
-  assert.match(trace, /if\(roughness>ptCloud\.march\.w\)\{return none;\}/)
-})
-
 test('the cloud code holds no product name and no backtick in its WGSL code', () => {
   for (const text of [
     ptTraceProgram(undefined, true),
@@ -114,12 +123,4 @@ test('the cloud code holds no product name and no backtick in its WGSL code', ()
     // The raster's material block, which these programs share, quotes its names in its comments.
     assert.doesNotMatch(withoutComments(text), /`/)
   }
-})
-
-test('an octave of the multiple scattering lights and ends the path whatever share of the extinction it keeps, and the clouds scatter only for a path they are marched for', () => {
-  const finish = ptFinishProgram(undefined, true)
-  assert.doesNotMatch(finish, /ptCloudFactor<1\.0\)\{return false;\}/)
-  assert.match(finish, /if\(medium&&\(\*path\)\.octave>0u\)\{return false;\}/)
-  assert.match(finish, /fn ptAirPhaseAt\(position:vec3f,octave:u32,roughness:f32\)->PtAirPhase\{/)
-  assert.match(finish, /if\(roughness<=ptCloud\.march\.w\)\{\s*cloudMaterialStart/)
 })

@@ -52,11 +52,20 @@ test('the cache, on by default, leaves the far trace on: the rays that read it c
   assert.equal(on.probeCacheMinDistance, 200, 'not past the longest')
 })
 
-test('the program has the two kernels and no backtick', () => {
-  for (const entry of ['fn cacheLimits(', 'fn cacheReads('])
-    assert.ok(PROGRAM.includes(entry), entry)
-  const code = PROGRAM.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
-  assert.ok(!code.includes('`'))
+test("the cache's program holds its two kernels, no backtick, and copies the view probes' parameters before it reads", () => {
+  // the program has the two kernels and no backtick
+  {
+    for (const entry of ['fn cacheLimits(', 'fn cacheReads('])
+      assert.ok(PROGRAM.includes(entry), entry)
+    const code = PROGRAM.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+    assert.ok(!code.includes('`'))
+  }
+  // the reads kernel copies the view probes’ parameters to the thread before it reads the cache
+  {
+    assert.match(PROGRAM, /var<uniform> spBase:ViewProbeParams/)
+    assert.match(PROGRAM, /var<private> sp:ViewProbeParams/)
+    assert.match(PROGRAM, /fn cacheReadsTexel\(g:vec2u\)\{\n sp=spBase;/)
+  }
 })
 
 test('the stochastic read keeps the one probe the weights name at a half, and gives it the whole weight', () => {
@@ -84,12 +93,6 @@ test('the stochastic read keeps the one probe the weights name at a half, and gi
     [1, 0, 0, 0, 0, 0, 0, 0],
     'a point on a probe takes it',
   )
-})
-
-test('the reads kernel copies the view probes’ parameters to the thread before it reads the cache', () => {
-  assert.match(PROGRAM, /var<uniform> spBase:ViewProbeParams/)
-  assert.match(PROGRAM, /var<private> sp:ViewProbeParams/)
-  assert.match(PROGRAM, /fn cacheReadsTexel\(g:vec2u\)\{\n sp=spBase;/)
 })
 
 test('a reflection’s ray reads each probe through the sphere of the reflections’ own scale, the setting’s, not the view probes’ (#1598)', () => {

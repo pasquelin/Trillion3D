@@ -149,18 +149,33 @@ test('the vectors are read against the image just before alone, and the view tel
   assert.deepEqual([...words.slice(at, at + 4)], [0.25, -0.5, 0.125, 0.75])
 })
 
-test('a history is held within the neighbourhood: twice its extent for a reconstructed sample, its own noise only where it was read at rest, by the lobe’s rough share', () => {
+test('the accumulation holds a history within its neighbourhood, carries its second moment and stores a finite light above zero', () => {
   const text = wgslModule(REFLECTION_TEMPORAL_WGSL)
-  // The scatter the box reaches at rest (temporalNoise.test.ts), none for a history read between texels nor for a true mirror, a near
-  // mirror's by its rough share (56dd038e7d, temporalWidened.test.ts); the window's extent, twice for a reconstructed sample, named apart
-  // since the box without the scatter decides whether a history settles (903df2ccc8, temporalWidened.test.ts).
-  assert.match(text, /let spread=window\.extent\*select\(1\.0,2\.0,reconstructed\);/)
-  assert.match(text, /let extent=max\(spread,vec3f\(scatter\)\);/)
-  assert.match(text, /temporalBox\(window,spread,scatter,mirrorShare\)/)
-  assert.match(
-    text,
-    /let scatter=select\(0\.0,reflectionView\.denoise\.y\*sqrt\(heldSpread\)\*atLight\*\(1\.0-mirrorShare\),atRest\);/,
-  )
+  // a history is held within the neighbourhood: twice its extent for a reconstructed sample, its own noise only where it was read at rest, by the lobe’s rough share
+  {
+    // The scatter the box reaches at rest (temporalNoise.test.ts), none for a history read between texels nor for a true mirror, a near
+    // mirror's by its rough share (56dd038e7d, temporalWidened.test.ts); the window's extent, twice for a reconstructed sample, named apart
+    // since the box without the scatter decides whether a history settles (903df2ccc8, temporalWidened.test.ts).
+    assert.match(text, /let spread=window\.extent\*select\(1\.0,2\.0,reconstructed\);/)
+    assert.match(text, /let extent=max\(spread,vec3f\(scatter\)\);/)
+    assert.match(text, /temporalBox\(window,spread,scatter,mirrorShare\)/)
+    assert.match(
+      text,
+      /let scatter=select\(0\.0,reflectionView\.denoise\.y\*sqrt\(heldSpread\)\*atLight\*\(1\.0-mirrorShare\),atRest\);/,
+    )
+  }
+  // a history carries its second moment with the light the clamp left it at, and what it stores is finite and above zero
+  {
+    // Its spread round its own luminance kept round the clamped one's (temporalNoise.test.ts).
+    assert.match(text, /moment=mix\(heldSpread\+clampedLuminance\*clampedLuminance,moment,fresh\);/)
+    assert.doesNotMatch(text, /variance/, 'the history stores a moment, never a variance')
+    // The light made finite and held above zero, then rounded into its halves by chance (34eb248988), which keeps it finite, above zero and
+    // within a step of a half (temporalStored.test.ts).
+    assert.match(
+      text,
+      /historyPack\(temporalStored\(reflectionLinear\(max\(makeFinite3\(lighting\),vec3f\(0\.0\)\)\),coord\),surfaceLinearDepth\(P\),max\(makeFinite\(moment\),0\.0\),count,moverHit\|\|carried,settledRun\)/,
+    )
+  }
 })
 
 test('the history of the hit is read where a flat mirror shows the hit: its image across the mirror’s plane, a hit’s distance on along the pixel’s view ray, off the view’s axis and under either projection', () => {
@@ -182,19 +197,6 @@ test('the history of the hit is read where a flat mirror shows the hit: its imag
   const toEye = ray.map((x) => -x)
   near(hitPoint([0, 0, 0, 1])(P, toEye, 5), image, 'perspective', 2e-3)
   near(hitPoint([0, 0, 0, 0])(P, toEye, 5), image, 'orthographic', 2e-3)
-})
-
-test('a history carries its second moment with the light the clamp left it at, and what it stores is finite and above zero', () => {
-  const text = wgslModule(REFLECTION_TEMPORAL_WGSL)
-  // Its spread round its own luminance kept round the clamped one's (temporalNoise.test.ts).
-  assert.match(text, /moment=mix\(heldSpread\+clampedLuminance\*clampedLuminance,moment,fresh\);/)
-  assert.doesNotMatch(text, /variance/, 'the history stores a moment, never a variance')
-  // The light made finite and held above zero, then rounded into its halves by chance (34eb248988), which keeps it finite, above zero and
-  // within a step of a half (temporalStored.test.ts).
-  assert.match(
-    text,
-    /historyPack\(temporalStored\(reflectionLinear\(max\(makeFinite3\(lighting\),vec3f\(0\.0\)\)\),coord\),surfaceLinearDepth\(P\),max\(makeFinite\(moment\),0\.0\),count,moverHit\|\|carried,settledRun\)/,
-  )
 })
 
 test('the images a history holds are the setting’s, down to two for a mirror, over the mirror’s roughness, never past the setting', () => {
