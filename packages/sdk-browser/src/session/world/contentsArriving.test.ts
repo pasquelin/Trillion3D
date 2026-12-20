@@ -245,3 +245,28 @@ test('new meshes ahead at every round hold the first image a bounded count of ro
   }
   assert.equal(said.at(-1), false, `the cap lifts it: ${said}`)
 })
+
+// The veil and the mist ask the world several times a frame, each with its own test: a mesh was
+// marked as read only where a test walked it, and a hold by a later round took the seat and the join
+// marks anew at each call, so the veil's answer hung on what else asked before it (#1677). Mutants,
+// each red: a round's meshes marked only where a test walks them (`fresh` marking); the marks taken
+// anew at each call a later round holds.
+test('the answers to the veil are the same whatever other tests ask the world each frame', () => {
+  const said = (probes: ((box: ArrayLike<number>) => boolean)[]) => {
+    const { world, parts, lists } = resolvingWorld()
+    const arriving = contentsArriving(parts)
+    const [first, second, third] = [meshAt(0, -20), meshAt(0, -30), meshAt(0, -40)]
+    const frames = [[first], [first, second], [second, third], [third], []]
+    return frames.map((read, frame) => {
+      world.state.rounds = frame
+      world.state.seatWanted = frame % 2 === 0
+      if (frame % 2 === 0) world.state.seats++
+      lists.read = new Set(read)
+      for (const probe of probes) arriving(probe)
+      return arriving(aheadOnly)
+    })
+  }
+  const alone = said([])
+  assert.deepEqual(said([() => false, () => true]), alone, `alone: ${alone}`)
+  assert.deepEqual(said([() => false, () => true, () => false]), alone)
+})
