@@ -115,7 +115,8 @@ export async function leadSharedCut<T>(
   source: ArrayBuffer,
   shared = sharesMemory(),
 ): Promise<T | undefined> {
-  /** Every level taken so far, its reductions in its groups' order. */
+  /** Every level taken so far, its reductions in its groups' order, for the helpers that may still
+   *  join: none once every helper joined or failed (`settled`). */
   const log: Uint8Array[] = []
   let level: Level = { results: [], next: 0, returned: [], left: 0 }
   let wake: (() => void) | undefined
@@ -130,6 +131,8 @@ export async function leadSharedCut<T>(
   const helpers = ports.map((): Helper => ({ joined: false, failed: false }))
   /** Whether helper `h` joined and has not failed: it takes every level and may be dealt a group. */
   const active = (h: number) => helpers[h].joined && !helpers[h].failed
+  /** Whether no helper may join any more: each joined or failed. */
+  const settled = () => helpers.every((helper) => helper.joined || helper.failed)
   const deal = (helper: Helper, port: MessagePort) => {
     const group = claim()
     helper.group = group
@@ -162,6 +165,7 @@ export async function leadSharedCut<T>(
         if (helper.group !== undefined) level.returned.push(helper.group)
         helper.group = undefined
       }
+      if (settled()) log.length = 0
       wake?.()
     }
   })
@@ -187,7 +191,7 @@ export async function leadSharedCut<T>(
       }
       const written = joined(level.results as Uint8Array[])
       climb.take(written)
-      log.push(written)
+      if (!settled()) log.push(written)
       ports.forEach((port, h) => {
         if (active(h)) port.postMessage({ kind: 'take', written } satisfies ToHelper)
       })
