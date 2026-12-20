@@ -128,10 +128,12 @@ async function flatFacesFor(drawn: DrawnTriangles) {
 }
 
 /** The stand-in of the drawn triangles `source` packs (`standInOf`), cut in one level with its
- *  error, in milliseconds: no tree — rays meet the mesh once its own cut lands —, and no flat faces,
- *  a pass over every triangle of the mesh that its own cut makes (`session/world/cuts.ts`). */
+ *  error, in milliseconds: no tree — rays meet the mesh once its own cut lands. Its flat faces are
+ *  those of its own coarse triangles, the ones its pages draw: a pass over a few thousand triangles,
+ *  where the mesh's would hold it for seconds, and a mesh's plane stays its plane in it, so what
+ *  lies on that plane is layered over it from its first image (`placement/coplanar`). */
 async function standInCutOf(source: ArrayBuffer) {
-  const [{ unpackDrawn }, { standInOf }, { cutDrawnTriangles }] = await Promise.all([
+  const [{ unpackDrawn }, { standInOf }, { cutDrawnTriangles, sharesCut }] = await Promise.all([
     import('../runtime/runtimePack.ts'),
     import('../runtime/standIn.ts'),
     import('../runtime/runtimeCut.ts'),
@@ -141,6 +143,7 @@ async function standInCutOf(source: ArrayBuffer) {
   if (!shown) throw new Error('RUNTIME_STAND_IN_EMPTY')
   const cut = await cutDrawnTriangles(shown.drawn, faces, blended, false)
   cut.standIn = shown.error
+  if (sharesCut(drawn, faces, blended)) cut.flatFaces = await flatFacesFor(shown.drawn)
   return cut
 }
 
