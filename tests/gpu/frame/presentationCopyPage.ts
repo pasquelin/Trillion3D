@@ -51,6 +51,8 @@ export const run = () =>
       const encoder = device.createCommandEncoder()
       presenter.present(encoder, image, WIDTH, HEIGHT)
       device.queue.submit([encoder.finish()])
+      // The canvas holds what an image drew there once it is submitted, as the frame loop tells it.
+      presenter.submitted()
       const context = surface.getContext('webgpu') as GPUCanvasContext
       const shown = context.getCurrentTexture()
       result.presented = gaps(await readCanvasRgba(device, shown), expected)
