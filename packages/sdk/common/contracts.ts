@@ -35,6 +35,7 @@ export type {
 } from '../../sdk-core/src/runtime/safety/safety.ts'
 export type { CastRayTracedShadow } from '../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
 export type { CharacterMode } from '../../sdk-core/src/collision/characterModes.ts'
+export type { BodyFacing } from '../../sdk-core/src/collision/characterFacing.ts'
 export type {
   ClipPlane,
   ClipPlaneValues,
