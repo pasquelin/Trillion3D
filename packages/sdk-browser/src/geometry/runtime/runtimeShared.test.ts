@@ -22,7 +22,7 @@ WebAssembly.instantiate = (async (...args: Parameters<typeof instantiate>) => {
       cut_share_drop: (handle: number) => (fault.drops++, exports.cut_share_drop!(handle)),
     },
   }
-}) as typeof instantiate
+}) as unknown as typeof instantiate
 await import('../../wasm/sdkWasm.fixture.ts')
 WebAssembly.instantiate = instantiate
 
@@ -40,7 +40,7 @@ const said = ({ pages, groups, culling, roots }: PageCutPayload) =>
       geometry: Array.from(geometry),
     })),
     groups,
-    culling: Array.from(culling),
+    culling: { ...culling, nodes: Array.from(culling.nodes) },
     roots: roots && {
       ...roots,
       drawn: Object.fromEntries(
