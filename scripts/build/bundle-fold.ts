@@ -254,6 +254,21 @@ export function hoistedInto(source: string, hoisted: readonly string[]) {
   return `${source}\n${imports.join('\n')}\nexport const ${HOISTED} = [${names.join(', ')}];\n`
 }
 
+/** `entry`, an output of a build, and every output it imports statically, at any depth, by their
+ *  names in `outputs`, in the order a browser meets them: what it fetches before `entry` runs. A
+ *  chunk imported on demand (`import()`) is left to the code that asks it. */
+export function staticClosure(outputs: Metafile['outputs'], entry: string): string[] {
+  const seen = new Set<string>()
+  const visit = (path: string) => {
+    if (seen.has(path) || !outputs[path]) return
+    seen.add(path)
+    for (const { path: next, kind } of outputs[path].imports)
+      if (kind === 'import-statement') visit(next)
+  }
+  visit(entry)
+  return [...seen]
+}
+
 /**
  * The modules a host's members share beside it, in the build `metafile` made from `root`: those of
  * every chunk that is no entry's own, that `host` (an entry's module, by its path) does not import
@@ -272,17 +287,7 @@ export function sharedBeside(
     const point = outputs[file]?.entryPoint
     return point === undefined ? undefined : resolve(root, point)
   }
-  const reached = (file: string) => {
-    const held = new Set<string>()
-    const visit = (path: string) => {
-      if (held.has(path) || !outputs[path]) return
-      held.add(path)
-      for (const { path: next, kind } of outputs[path].imports)
-        if (kind === 'import-statement') visit(next)
-    }
-    visit(file)
-    return held
-  }
+  const reached = (file: string) => new Set(staticClosure(outputs, file))
   const files = Object.keys(outputs)
   const hosting = files.find((file) => entry(file) === host)
   if (!hosting) return []

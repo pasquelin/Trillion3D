@@ -14,6 +14,23 @@
 or with no platform condition gets the safe common facade. SSR resolves the Node branch. Importing
 any branch creates no renderer, worker, DOM object, GPU object or compiler process.
 
+**What a page preloads.** Beside the CDN module, `dist/trillion3d.module.js.preload.json` lists, in
+load order, the files a page fetches before the module runs: the module and every chunk it imports
+statically, by their paths under `dist/`. A family's chunk, fetched on demand, is not in it. A host
+writes one `<link rel="modulepreload">` per file in the page's head, so they download from its first
+bytes rather than once the module has been read:
+
+```html
+<!-- trillion3d.module.js.preload.json: ["trillion3d.module.js", "trillion3d-…-X.js"] -->
+<link rel="modulepreload" href="/trillion3d/trillion3d.module.js" />
+<link rel="modulepreload" href="/trillion3d/trillion3d-…-X.js" />
+```
+
+The list changes with each build (the chunk names carry a hash): a host reads it, never copies it.
+A host that builds the engine from its sources (`hostedBuild`, `scripts/build/build-bundle.ts`) gets
+the same list for its own build as `preload`, by paths under its `outdir`, and writes it beside its
+module as `<module>.preload.json` (`preloadManifest`).
+
 The measurement entry point (`packages/sdk-browser/src/measurement/measurement.ts`: the browser
 branch plus the measured world, the backend factories and choice) has no subpath in `exports`, so it
 never reaches a package consumer; `bench/witnesses/measurement.ts` adds the witness entry.
