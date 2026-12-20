@@ -14,19 +14,24 @@ import { BLADE_DITHER_RANGE } from './seedWgsl.ts'
 /** The text of entry or function `name` of the raster's program, to its closing brace. */
 const body = (name: string) => functionsOf(String(BLADE_DRAW_WGSL), [name])
 
+/** A blue noise of the image's pixel and frame, 0 to 1, walking 3 / 32 a frame. */
+const noise = (pixel: number[], f: number) => ((pixel[0]! * 7 + pixel[1]! * 13 + f * 3) % 32) / 32
+
+/** The cut's WGSL run under `noise`, at the eye's temporal word `eye` and image `frame`. */
+const ditherRun = (eye: number, frame: number) =>
+  shaderRun<{ bladeDitherCut(pixel: number[], gone: number): boolean }>(
+    wgslModule(bladeDitherCutWgsl),
+    ['bladeDitherCut'],
+    {
+      graphFrame: { clock: [0, 0, 0, 0], eye: [0, 0, 0, eye], before: [0, 0, 0], frame },
+      blueNoiseScalar: noise,
+    },
+  )
+
 test("a pixel of a coming blade is cut where the image's blue noise falls under its share gone", () => {
   for (const eye of [0, 1, 2])
     for (const frame of [0, 5, 77]) {
-      const noise = (pixel: number[], f: number) =>
-        ((pixel[0]! * 7 + pixel[1]! * 13 + f * 3) % 32) / 32
-      const run = shaderRun<{ bladeDitherCut(pixel: number[], gone: number): boolean }>(
-        wgslModule(bladeDitherCutWgsl),
-        ['bladeDitherCut'],
-        {
-          graphFrame: { clock: [0, 0, 0, 0], eye: [0, 0, 0, eye], before: [0, 0, 0], frame },
-          blueNoiseScalar: noise,
-        },
-      )
+      const run = ditherRun(eye, frame)
       let cut = 0
       for (let y = 0; y < 8; y++)
         for (let x = 0; x < 8; x++)
@@ -68,16 +73,8 @@ test('the fifth range and the tufts alone discard: the others keep their early d
 })
 
 test('with no temporal pass to average it, the cut holds still: the noise walks only where the frames are blended', () => {
-  const noise = (pixel: number[], f: number) => ((pixel[0]! * 7 + pixel[1]! * 13 + f * 3) % 32) / 32
   const pattern = (eye: number, frame: number) => {
-    const run = shaderRun<{ bladeDitherCut(pixel: number[], gone: number): boolean }>(
-      wgslModule(bladeDitherCutWgsl),
-      ['bladeDitherCut'],
-      {
-        graphFrame: { clock: [0, 0, 0, 0], eye: [0, 0, 0, eye], before: [0, 0, 0], frame },
-        blueNoiseScalar: noise,
-      },
-    )
+    const run = ditherRun(eye, frame)
     const cuts: boolean[] = []
     for (let y = 0; y < 8; y++)
       for (let x = 0; x < 8; x++) {
