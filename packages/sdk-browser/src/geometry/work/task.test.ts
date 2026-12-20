@@ -15,6 +15,9 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
 import { packAssembly, packDrawn } from '../runtime/runtimePack.ts'
 import { memoryCutStore, withCutStore } from '../runtime/cutStore.fixture.ts'
+import { standInOf } from '../runtime/standIn.ts'
+import { flatFaces } from '../../placement/coplanar/flatFaces.ts'
+import { placedWorld, quad, type Placed } from '../../placement/coplanar/coplanar.fixture.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
 function requete(overrides: Partial<PageTaskRequest>): PageTaskRequest {
@@ -68,20 +71,42 @@ test("a cut's answer carries the tree of its rays and its flat faces, their buff
   ])
 })
 
-// A stand-in answers in milliseconds: it makes no flat faces, a pass over every triangle of the mesh
-// that takes a second and more on a large one; the mesh's own cut brings them (#1677). Mutant: the
-// faces made for the stand-in too — it lands almost as late as the cut.
-test('a stand-in cut carries no flat faces, the cut of the same mesh does', async () => {
-  const drawn = drawnTriangles(geometry.sphere(1, 64, 32), 'triangles')!
-  const source = packDrawn(drawn, false, false)
-  const { answer: shown } = await runPageTask(
-    requete({ op: 'cut', source: source.slice(0), standIn: true, transient: true }),
+/** A flat grid of `n` × `n` quads on y = 0, two triangles each, facing up. */
+function groundDrawn(n: number) {
+  const row = n + 1
+  const positions = new Float32Array(row * row * 3)
+  const normals = new Float32Array(positions.length)
+  for (let v = 0; v < row * row; v++) {
+    positions.set([v % row, 0, Math.floor(v / row)], v * 3)
+    normals[v * 3 + 1] = 1
+  }
+  const indices = new Uint32Array(n * n * 6)
+  for (let q = 0; q < n * n; q++) {
+    const a = Math.floor(q / n) * row + (q % n)
+    indices.set([a, a + row, a + 1, a + 1, a + row, a + row + 1], q * 6)
+  }
+  return { positions, normals, uvs: null, colors: null, indices }
+}
+
+// A stand-in answers in milliseconds: its flat faces are those of its own coarse triangles, never a
+// pass over every triangle of the mesh, which takes a second and more on a large one (#1677). A
+// ground stays one plane in its stand-in, so a quad lying on it is layered over it from the first
+// image: no fight. Mutants, each red: the mesh's faces made for the stand-in (other planes and masks
+// than its own triangles'); none made (the quad on layer 0, fighting the ground).
+test("a stand-in's flat faces are its own coarse triangles': a quad lying on its ground is layered over it", async () => {
+  const ground = groundDrawn(182)
+  const { answer } = await runPageTask(
+    requete({ op: 'cut', source: packDrawn(ground, false, false), standIn: true, transient: true }),
   )
-  assert.equal(shown.ok, true)
-  assert.ok(shown.ok && shown.cut!.standIn !== undefined, 'a stand-in')
-  assert.equal(shown.ok && shown.cut!.flatFaces, undefined)
-  const { answer: cut } = await runPageTask(requete({ op: 'cut', source, transient: false }))
-  assert.ok(cut.ok && cut.cut!.flatFaces, 'the cut holds its flat faces')
+  assert.ok(answer.ok && answer.cut!.standIn !== undefined, 'a stand-in')
+  const faces = answer.ok ? answer.cut!.flatFaces : undefined
+  assert.ok(faces && faces.count === 1, 'the ground, one plane')
+  const coarse = standInOf(ground)!.drawn
+  assert.deepEqual(faces, flatFaces(coarse.positions, coarse.indices), 'of its own triangles')
+  const placed: Placed[] = [{ faces }, { faces: quad(40, 40, 60, 60) }]
+  const w = placedWorld(placed)
+  placed.forEach((_, r) => w.layers.place(r))
+  assert.deepEqual(w.flush(), [0, 1], 'the quad over the ground')
 })
 
 // A static surface is cut once, with its levels (`session/world/cuts.ts`): that cut makes its tree,
