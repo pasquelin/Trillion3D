@@ -94,6 +94,11 @@ export function createWorldContents(
     get toRead(): ReadonlySet<Mesh> {
       return stale
     },
+    /** Moves at each change of `reading` and `toRead`, in place too: what reads them keeps what it
+     *  found while it stands (`contentsArriving`). */
+    get listed() {
+      return state.lists.listed
+    },
     dispose: () => dispose(state),
     /** `parent`'s children changed: read at the next resolve. */
     changed: members.changed,
@@ -201,6 +206,8 @@ type ContentsState = {
    *  (`declared.ts`): what its session's preparation chooses its programs by, beside its pages. */
   declared: ReturnType<typeof createDeclared>
   stale: Set<Mesh>
+  /** The count of changes of `stale` and `reading` (`listed`). */
+  lists: { listed: number }
   unseated: Set<Mesh>
   /** The meshes the pass of the resolution under way reads and has not landed yet (`resolve`):
    *  none outside its read, which names nothing. */
@@ -319,6 +326,29 @@ function cutView(camera: AssemblyHooks['camera']) {
 
 /** The state of a world's contents: the cuts, materials, poses and ranks, and the batches, members
  *  and joins built over them; its assemblies ask the runtime by `hooks`. */
+/** A set of meshes whose every change, in place too, moves `lists.listed` (`contents.listed`). */
+class ListedSet<T> extends Set<T> {
+  readonly lists: { listed: number }
+  constructor(lists: { listed: number }, items: Iterable<T> = []) {
+    super()
+    this.lists = lists
+    for (const item of items) this.add(item)
+  }
+  override add(item: T) {
+    if (!this.has(item)) this.lists.listed++
+    return super.add(item)
+  }
+  override delete(item: T) {
+    const had = super.delete(item)
+    if (had) this.lists.listed++
+    return had
+  }
+  override clear() {
+    if (this.size) this.lists.listed++
+    super.clear()
+  }
+}
+
 function newContentsState(
   scene: Object3D,
   notices: WorldNotices,
@@ -326,6 +356,7 @@ function newContentsState(
   hooks: AssemblyHooks,
 ): ContentsState {
   const cuts = createWorldCuts(notices, clock, cutView(hooks.camera)),
+    lists = { listed: 0 },
     materials = materialsTelling(notices),
     hidden = new Set<Object3D>(),
     poses = createWorldPoses({
@@ -367,7 +398,8 @@ function newContentsState(
     dressing,
     resolved: new Map(),
     declared: createDeclared(materials),
-    stale: new Set(),
+    stale: new ListedSet(lists),
+    lists,
     unseated: new Set(),
     reading: undefined,
     held: new Set(),
@@ -455,7 +487,7 @@ async function resolve(state: ContentsState, landed?: () => void, counted?: Coun
   // A mesh read again is seated by this read alone: the resource its last read found, not seated
   // yet, may be released by this one (`createWorldCuts.of`) while a frame seats the others.
   reading.forEach((mesh) => state.unseated.delete(mesh))
-  const waiting = (state.reading = new Set(reading))
+  const waiting = (state.reading = new ListedSet(state.lists, reading))
   read.total += reading.length
   if (reading.length) counted?.(read.completed, read.total)
   const land = (mesh: Mesh, cut: Cut | null) => {
@@ -484,7 +516,10 @@ async function resolve(state: ContentsState, landed?: () => void, counted?: Coun
       waiting.clear()
       throw error
     })
-    .finally(() => (state.reading = undefined))
+    .finally(() => {
+      state.reading = undefined
+      state.lists.listed++
+    })
   // What the tables folded is said once, with the count of the burst that folded it.
   const folded = { geometries: cuts.counts.duplicates, materials: materials.counts.duplicates }
   noticeFolds(state.notices, folded)
