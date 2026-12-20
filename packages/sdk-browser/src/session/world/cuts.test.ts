@@ -308,9 +308,8 @@ test('a cut is ranked by the highest load priority of the meshes that asked it',
 // stand-in, cut at once, is worn first, its error said scaled as the mesh is placed; once its own
 // cut lands, the mesh is read again and wears it, the stand-in let go. Mutants, each red: the
 // stand-in never asked (the first wear is the cut); the listeners not told (the mesh never wears
-// its cut); `standIn` unscaled. The stand-in makes no flat faces, its own cut does: the detector
-// reads none of the stand-in and never makes them here (#1677). Mutant: the stand-in's faces made
-// with it, or left for the detector to make.
+// its cut); `standIn` unscaled. The stand-in comes with the flat faces of its own coarse triangles,
+// held so that the detector never makes them here (#1677). Mutant: none held with it.
 test('a large static surface wears its stand-in first, then its own cut once it lands', async () => {
   const cuts = createWorldCuts()
   const plane = geometry.plane(10, 10, 182, 182)
@@ -327,8 +326,8 @@ test('a large static surface wears its stand-in first, then its own cut once it 
   const first = (await cuts.of(mesh))!
   assert.ok(first.standIn! > 0, 'the stand-in is worn first')
   assert.ok(Math.abs(cuts.standIn(mesh)! - first.standIn! * 2) < 1e-9, 'scaled as placed')
-  assert.equal(first.runtime.flatFaces, undefined, 'the stand-in makes no flat faces')
-  assert.equal(flatFacesOf(first.geometry)?.count, 0, 'nor does the detector, here')
+  assert.equal(first.runtime.flatFaces?.count, 1, 'the stand-in brings its plane')
+  assert.equal(flatFacesOf(first.geometry), first.runtime.flatFaces, 'held: never made here')
   await read
   assert.equal(told, 1)
   const own = (await cuts.of(mesh))!
