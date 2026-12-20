@@ -109,6 +109,25 @@ test('a debris attached to a hand in flight stays where it flew, whole in its ne
   assert.ok(position[1] < 19.9 && position[1] > 10, `${position[1]}`)
 })
 
+test('a debris attached to a hand that moves before the next frame stays where the hand took it', async (t) => {
+  const world = await onFloor(t),
+    hand = new Group(),
+    ball = spinning()
+  hand.position.set(50, 0, 0)
+  world.scene.add(hand, ball)
+  await world.frames(31)
+  ball.physics = null
+  const flown = ball.position.y
+  assert.ok(flown < 19.9 && flown > 10, `${flown}`)
+  hand.attach(ball)
+  hand.position.set(50, 3, 0)
+  await world.frames(2)
+  assert.equal(ball.parent, hand)
+  const { position } = worldPoseOf(ball)
+  assert.ok(Math.abs(position[0]) < 1e-4 && Math.abs(position[2]) < 1e-4, `${position}`)
+  assert.ok(Math.abs(position[1] - (flown + 3)) < 1e-4, `${position[1]} for ${flown + 3}`)
+})
+
 test('a debris put under another node with its body is made in the module ahead of any command', async (t) => {
   for (const scale of [1, 2])
     for (const pick of [
