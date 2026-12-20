@@ -6,6 +6,9 @@ import { cutsIn, keyOf, servingOf, twinOf, variantLabel, type ContractKey } from
 type Variant<P> = {
   program?: P
   pending?: Promise<unknown>
+  /** What its build told of it before it compiled (`build`'s `open`): the per-light passes of a lit program, whose pipelines a
+   *  frame's entry swaps in beside the program's compile, never after it (#1677). */
+  early?: Partial<P>
   asked?: boolean
   failed?: boolean
 }
@@ -46,10 +49,7 @@ type LitVariantsOptions<P> = {
  * pass's (`../../blend/pipelines.ts`), which light with
  * the same light loop (`declaredLightWgsl`) and are keyed on the same lights (`contractKey`).
  */
-export function createLitVariants<P>(
-  build: (bounce: boolean, key: ContractKey) => Promise<P>,
-  options: LitVariantsOptions<P> = {},
-) {
+export function createLitVariants<P>(build: LitBuild<P>, options: LitVariantsOptions<P> = {}) {
   const table = new LitVariantTable(build, options)
   return {
     /** How many program slots the pass made, each at its first ask: a handful, never the table of
@@ -110,6 +110,13 @@ export function createLitVariants<P>(
   }
 }
 
+/** Compiles one program of a pass; `open`, told what of it is made before it compiles (`Variant.early`). */
+type LitBuild<P> = (
+  bounce: boolean,
+  key: ContractKey,
+  open: (early: Partial<P>) => void,
+) => Promise<P>
+
 /** A program's slot: `+narrow + 2 · cuts`. */
 const slotOf = (narrow: boolean, set: number) => +narrow + 2 * set
 /** The program that stands in for this one where it fails, and compiles beside it: its twin,
@@ -126,12 +133,9 @@ class LitVariantTable<P> {
   /** The programs a frame asked for, a handful of a table of tens of thousands: what every frame
    *  waits on (`settle`), read without walking the table. */
   readonly asked = new Set<Variant<P>>()
-  private readonly build: (bounce: boolean, key: ContractKey) => Promise<P>
+  private readonly build: LitBuild<P>
   private readonly options: LitVariantsOptions<P>
-  constructor(
-    build: (bounce: boolean, key: ContractKey) => Promise<P>,
-    options: LitVariantsOptions<P>,
-  ) {
+  constructor(build: LitBuild<P>, options: LitVariantsOptions<P>) {
     this.build = build
     this.options = options
   }
@@ -148,14 +152,18 @@ class LitVariantTable<P> {
       twin = twinOf(set),
       special = slotOf(narrow, set) !== slotOf(false, twin)
     if (variant.program || variant.pending || variant.failed) return
-    variant.pending = this.build(bounce, keyOf(narrow, set)).then(
+    variant.pending = this.build(bounce, keyOf(narrow, set), (early) => {
+      variant.early = early
+    }).then(
       (program) => {
         variant.program = program
         variant.pending = undefined
+        variant.early = undefined
         if (variant.asked) this.options.onReady?.()
       },
       (error) => {
         variant.pending = undefined
+        variant.early = undefined
         variant.failed = true
         const instead = standIn(narrow, set)
         if (variant.asked && instead !== undefined) this.ask(bounce, false, instead, onFailure)
@@ -227,7 +235,7 @@ function litTable(
   ready?: () => Promise<unknown>,
 ) {
   return createLitVariants<LitProgram>(
-    async (bounce, cuts) => {
+    async (bounce, cuts, open) => {
       // The toon data is no cut: the table that holds it makes its programs write it.
       const key = toon ? { ...cuts, toonData: true } : cuts
       const [program] = await Promise.all([
@@ -239,6 +247,7 @@ function litTable(
             skyShadowing,
             capsule,
             label: `${bounce ? 'BOUNCE' : 'DIRECT'}${variantLabel(key)}${skyShadowing ? '_SKY_SHADOWING' : ''}${capsule ? '_CAPSULE' : ''}`,
+            opened: open,
           },
           bindings,
         ),

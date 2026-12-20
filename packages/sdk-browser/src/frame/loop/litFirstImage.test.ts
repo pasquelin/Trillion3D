@@ -57,10 +57,12 @@ test('the per-light path waits for the program the image will bind, never for th
   assert.equal(lighting.askPerLight(later, false), undefined, 'compiled: its pipelines are asked')
 })
 
-test('the per-light path asks the pipelines of the one program the frame binds, once, and none of the stand-in lent while the exact program compiles', async () => {
+test('the per-light path asks the pipelines of the one program the frame binds, once, beside its compile, and none of the stand-in lent while it compiles', async () => {
   const { device, renderPipelines } = fakeDevice()
   const perLight = () =>
-    renderPipelines.filter((made) => /_LOCAL_UNBATCHED/.test(made.fragment?.module.label ?? ''))
+    renderPipelines
+      .map((made) => made.fragment?.module.label ?? '')
+      .filter((label) => /_LOCAL_UNBATCHED/.test(label))
   const lighting = await createDeferredLighting(device, undefined, {
     precompile: true,
     bounce: false,
@@ -77,16 +79,21 @@ test('the per-light path asks the pipelines of the one program the frame binds, 
   const compiling = lighting.askPerLight(later, false)
   assert.ok(compiling, 'the exact program compiles, the frame waits for it')
   await Promise.resolve()
-  assert.equal(
-    perLight().length,
-    0,
+  // The exact program's per-light passes are made before its other passes compile, and asked beside them (#1677).
+  const exact = 'DIRECT_NARROW_RECTLESS_LOCALLESS_LOBELESS_LOCAL_UNBATCHED_'
+  assert.ok(perLight().length > 0, 'the exact program’s per-light pipelines compile beside it')
+  assert.ok(
+    perLight().every((label) => label.startsWith(exact)),
     'the lent stand-in’s per-light pipelines are not compiled meanwhile',
   )
   await compiling
   assert.equal(lighting.askPerLight(later, false), undefined)
   await Promise.resolve()
   const once = perLight().length
-  assert.ok(once > 0, 'the exact program’s per-light pipelines are asked')
+  assert.ok(
+    perLight().every((label) => label.startsWith(exact)),
+    'the exact program’s per-light pipelines alone',
+  )
   assert.equal(lighting.askPerLight(later, false), undefined)
   assert.equal(perLight().length, once, 'asked once, however often the frames ask')
 })
