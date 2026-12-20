@@ -66,14 +66,18 @@ export function meshWorldBox(mesh: Mesh, out: Float64Array) {
 /** Whether a mesh of `reading` holds the first image: one of a `critical` load priority wherever it
  *  stands, none of a `deferred` one (`loadPriorityOf`), any other by its box kept by `holds` with
  *  its stand-in (`standIn`), or not known; every one when no view test is given, and so does a read
- *  that lists none yet (`reading` absent: a round whose read has not begun). */
+ *  that lists none yet (`reading` absent: a round whose read has not begun). Given `only`, the
+ *  meshes it refuses hold nothing, and a read with none it keeps holds nothing either. */
 export function readingHolds(
   reading: ReadonlySet<Mesh> | undefined,
   holds?: BoxHolds,
   standIn: MeshStandIn = NO_STAND_IN,
+  only?: (mesh: Mesh) => boolean,
 ) {
-  if (!holds || !reading) return true
+  if (!reading || (!holds && !only)) return true
   for (const mesh of reading) {
+    if (only && !only(mesh)) continue
+    if (!holds) return true
     const priority = loadPriorityOf(mesh)
     if (priority <= LOAD_PRIORITY.critical) return true
     if (priority >= LOAD_PRIORITY.deferred) continue
