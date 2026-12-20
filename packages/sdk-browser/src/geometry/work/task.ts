@@ -93,19 +93,19 @@ async function digested(tree: RayTracingTree): Promise<RayTracingTree> {
 }
 
 /** The drawn triangles `source` packs, cut — shared with the workers that help on `share`
- *  (`sharedCut.ts`) where it takes a static surface's levels —, with the tree rays walk over them —
+ *  (`sharedCut.ts`) where it is a static surface, with its levels or in one level —, with the tree rays walk over them —
  *  its triangles' digest taken unless the cut is `transient`: geometry rewritten as it is drawn is
  *  not seen again. */
 async function cutOf(source: ArrayBuffer, transient?: boolean, share: readonly MessagePort[] = []) {
   // Loaded on the first cut alone: a worker that only reads cells never loads the cutter.
   const cutting = import('../runtime/runtimeCut.ts')
   const { unpackDrawn } = await import('../runtime/runtimePack.ts')
-  const { cutDrawnTriangles, cutShareOf, sharesLevels } = await cutting
+  const { cutDrawnTriangles, cutShareOf, sharesCut } = await cutting
   const { drawn, faces, blended, levels } = unpackDrawn(source)
-  const shared = share.length > 0 && sharesLevels(drawn, faces, blended, levels)
+  const shared = share.length > 0 && sharesCut(drawn, faces, blended)
   // The helpers begin their own climbs while this one begins.
   if (shared) (await import('./sharedCut.ts')).handSource(share, source)
-  const climb = shared ? await cutShareOf(drawn) : undefined
+  const climb = shared ? await cutShareOf(drawn, levels) : undefined
   const cut = climb
     ? await (await import('./sharedCut.ts')).leadSharedCut(climb, share)
     : await cutDrawnTriangles(drawn, faces, blended, levels)
@@ -195,7 +195,8 @@ async function runCutHelp(request: PageTaskRequest, started: number) {
     const { cutShareOf } = await import('../runtime/runtimeCut.ts')
     const { helpSharedCut } = await import('./sharedCut.ts')
     await helpSharedCut(async (source) => {
-      const climb = await cutShareOf(unpackDrawn(source).drawn)
+      const { drawn, levels } = unpackDrawn(source)
+      const climb = await cutShareOf(drawn, levels)
       if (!climb) throw new Error('SDK_WASM_UNAVAILABLE')
       return climb
     }, port)

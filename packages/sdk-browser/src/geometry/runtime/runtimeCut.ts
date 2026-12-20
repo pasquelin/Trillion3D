@@ -17,7 +17,7 @@ import type {
 } from '../../../../sdk-core/src/page/taskContracts.ts'
 import { FLAG_COLOR, FLAG_NORMAL, FLAG_UV } from '../../../../sdk-core/src/page/format.ts'
 import type { DrawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
-import { alignUp } from '../../../../math/src/scalar/integers.ts'
+import { alignUp, ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { sha256Hex } from '../streaming/sha256Hex.ts'
 import { withPageRequest } from '../codec/pageRequest.ts'
 import { refused } from '../codec/geometryPage.ts'
@@ -299,15 +299,11 @@ export async function cutDrawnTriangles(
   return readCut(answer)
 }
 
-/** Whether drawn triangles, cut under these terms, take the levels of a static surface — the one
- *  cut several workers can share (`cutShareOf`): faces, neither blended nor deformed, with their
- *  levels asked. */
-export const sharesLevels = (
-  drawn: DrawnTriangles,
-  faces: boolean,
-  blended: boolean,
-  levels: boolean,
-) => faces && !blended && levels && !drawn.deformation
+/** Whether drawn triangles, cut under these terms, are a static surface — the one cut several
+ *  workers can share (`cutShareOf`): faces, neither blended nor deformed, with their levels or in
+ *  one level. */
+export const sharesCut = (drawn: DrawnTriangles, faces: boolean, blended: boolean) =>
+  faces && !blended && !drawn.deformation
 
 /** The module's shared cut entries, all of them, or none where it was built before them. */
 function shareEntries(module: SdkWasm) {
@@ -348,12 +344,14 @@ function withAnswer<T>(
 
 /**
  * This worker's climb of a static surface's cut that several workers share (`ShareClimb`,
- * `../work/sharedCut.ts`): its own over the module's entries (`cut_share_*`,
- * `geometry-rust/src/wasm/shared.rs`), its source read and its level 0 cut here. Its finished cut
+ * `../work/sharedCut.ts`), with its `levels` or in one level: its own over the module's entries
+ * (`cut_share_*`, `geometry-rust/src/wasm/shared.rs`), its source read here and its level 0 cut —
+ * or, in one level, its triangles split in the spatial parts the workers cluster. Its finished cut
  * is the one `cutDrawnTriangles` cuts, to the bit; none where the module has no such entries.
  */
 export async function cutShareOf(
   drawn: DrawnTriangles,
+  levels: boolean,
 ): Promise<ShareClimb<Promise<PageCutPayload>> | undefined> {
   const module = await requireCutWasm()
   const entries = shareEntries(module)
@@ -365,7 +363,8 @@ export async function cutShareOf(
     0,
     [],
     (request, meta, read) => {
-      if (entries.cut_share_begin(request, meta) !== 0) refused(read())
+      const flags = levels ? CUT_LEVELS : 0
+      if (entries.cut_share_begin(request, flags, meta) !== 0) refused(read())
       return read()[0]
     },
   )
@@ -384,7 +383,7 @@ export async function cutShareOf(
     take: (written) =>
       withAnswer(
         module,
-        Math.ceil(written.length / 4),
+        ceilDiv(written.length, 4),
         (view) => new Uint8Array(view.buffer, view.byteOffset, written.length).set(written),
         (block, answer) => entries.cut_share_take(handle, block, written.length, answer),
         none,

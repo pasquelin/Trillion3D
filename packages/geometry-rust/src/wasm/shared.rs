@@ -1,10 +1,10 @@
 //! The entries of a cut shared by the page workers (`runtime::SharedCut`): each worker begins its
-//! own over the same request (`cut_share_begin`), which hands back a handle, then plans every
-//! level (`cut_share_plan`), reduces the groups it is given (`cut_share_reduce`, the reductions'
-//! bytes held), takes every group's (`cut_share_take`) and, on the one that answers, finishes the
-//! cut (`cut_share_finish`, the answer `runtime_cut` holds); `cut_share_drop` lets a handle go
-//! unfinished. A handle is the cut's address in linear memory, never 0.
-use super::{answer, held};
+//! own over the same request (`cut_share_begin`, with its levels or in one level), which hands
+//! back a handle, then plans every level (`cut_share_plan`), reduces the groups it is given
+//! (`cut_share_reduce`, the reductions' bytes held), takes every group's (`cut_share_take`) and,
+//! on the one that answers, finishes the cut (`cut_share_finish`, the answer `runtime_cut` holds);
+//! `cut_share_drop` lets a handle go unfinished. A handle is the cut's address in linear memory, never 0.
+use super::{answer, held, CUT_LEVELS};
 use crate::runtime::SharedCut;
 use trillion3d_page_codec::wasm::encode::{read_request, refuse, Request};
 use trillion3d_page_codec::wasm::math::{view, view_mut};
@@ -18,21 +18,23 @@ unsafe fn shared<'a>(handle: u32) -> &'a mut SharedCut {
     &mut *(handle as *mut SharedCut)
 }
 
-/// Begins the share of this thread of the cut `request` describes — a static surface with its
-/// levels, which `runtime_cut` cuts under `CUT_LEVELS` alone —: its source copied, read and its
-/// level 0 cut. Returns 0, `meta` holding the handle; or 1 with the refusal's code in `meta`.
+/// Begins the share of this thread of the cut `request` describes under `flags` — a static
+/// surface, which `runtime_cut` cuts with its levels under `CUT_LEVELS`, in one level otherwise —:
+/// its source copied and read, its level 0 cut where it has levels, its spatial parts split where
+/// it has none. Returns 0, `meta` holding the handle; or 1 with the refusal's code in `meta`.
 ///
 /// # Safety
 /// As `runtime_cut`.
 #[no_mangle]
-pub unsafe extern "C" fn cut_share_begin(request: u32, meta: u32) -> u32 {
+pub unsafe extern "C" fn cut_share_begin(request: u32, flags: u32, meta: u32) -> u32 {
     let Request {
         indices,
         positions,
         attributes,
         ..
     } = read_request(request);
-    match SharedCut::begin(indices, positions.to_vec(), attributes) {
+    let levels = flags & CUT_LEVELS != 0;
+    match SharedCut::begin(indices, positions.to_vec(), attributes, levels) {
         Ok(cut) => {
             view_mut::<u32>(meta, 1)[0] = Box::into_raw(Box::new(cut)) as u32;
             0

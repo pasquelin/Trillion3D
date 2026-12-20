@@ -85,16 +85,16 @@ pub(super) fn build_levels(
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<DagBuild> {
     match begin_levels(positions, attributes, indices, settings, checkpoint)? {
-        Begun::Built(build) => Ok(build),
+        Begun::Built(build) => Ok(*build),
         Begun::Climbing(climbing) => climbing.climbed((positions, attributes), checkpoint),
     }
 }
 
 /// A build once level 0 is cut (`begin_levels`): built already where no coarser level is made, or
-/// the climb above level 0 still to run.
+/// the climb above level 0 still to run, each boxed: a climber is twice a build's size.
 pub(crate) enum Begun {
-    Built(DagBuild),
-    Climbing(Climbing),
+    Built(Box<DagBuild>),
+    Climbing(Box<Climbing>),
 }
 
 /// The climb of a build above its level 0 (`levels::Climber`), with the source's triangles as the
@@ -151,7 +151,7 @@ pub(crate) fn begin_levels(
     let (drawn, carried) = Grown::level(&grown, positions, attributes);
     let (dag, identities) = leaves(level0, drawn, &first_use);
     if settings.strategy == DagStrategy::ExactClusters || dag.len() < 2 {
-        return Ok(Begun::Built(DagBuild {
+        return Ok(Begun::Built(Box::new(DagBuild {
             clusters: dag,
             groups: Vec::new(),
             tallies: Vec::new(),
@@ -159,7 +159,7 @@ pub(crate) fn begin_levels(
             grown,
             indices,
             triangle_source,
-        }));
+        })));
     }
     let read = (&indices[..], &triangle_source[..]);
     let welds = climbing_welds((drawn, &carried), read, (settings.pieces, settings.cell));
@@ -170,11 +170,11 @@ pub(crate) fn begin_levels(
         climb,
         settings.rules,
     );
-    Ok(Begun::Climbing(Climbing {
+    Ok(Begun::Climbing(Box::new(Climbing {
         climber,
         indices,
         triangle_source,
-    }))
+    })))
 }
 
 /// The source `indices` over `positions` and `attributes` as a mesh build reads it under
