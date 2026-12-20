@@ -258,6 +258,8 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
       await pageShown(state.ending.signal)
       parts.track.shown()
     }
+    // A browser that offers no WebGPU is refused here, before the session's code is fetched for it.
+    if (!offered(inputs)) await inputs.ready()
     // The session's code is the `session` family, fetched here, at the open the world already awaits.
     const open = inputs.open ?? (await families.session.load()).openMeasuredWorld
     // The device last, the options read right after it: one lost while the code came is asked
@@ -322,13 +324,19 @@ export function worldChain(
   }
 }
 
+/** Whether a device may be granted to the world (`WorldRuntimeInputs.offered`): none, nothing is
+ *  fetched nor cut for a session — a browser refused downloads none of it (`../prepare.ts`).
+ *  @internal */
+export const offered = (inputs: WorldRuntimeParts['inputs']) => inputs.offered?.() ?? true
+
 /** What every opening loads whatever the scene — the session's code, the renderer's and its page
  *  install passes unless its sessions are handed their engine (`ownEngine`), the SDK module and the
  *  page workers that cut its meshes (`warmPageWorkers`) —, asked as the world asks to open: read
  *  and parsed beside its scene's resolve, where a clockwork's began only once its gears were cut,
  *  its first image 0.7 s later. The install passes' code every renderer's page cache awaits before
  *  its first step (`grantWebgpuPagesCache`) was asked only there, a round trip after the renderer's
- *  (#1677). A failure is the opening's to say: each is asked again there. */
+ *  (#1677). A failure is the opening's to say: each is asked again there. Only where a device may
+ *  be granted (`offered`): none of it serves a browser refused. */
 function warmOpening(ownEngine: boolean | undefined) {
   families.session.get()
   if (!ownEngine) {
@@ -363,7 +371,7 @@ export function worldOpening(parts: WorldRuntimeParts) {
     if (inputs.headless) return // asked, and none opens: a frame asks no other (`firstOpening`)
     // Awaited only without a session: one in place closes in this very call, before any frame.
     if (!state.explorer) {
-      warmOpening(inputs.ownEngine)
+      if (offered(inputs)) warmOpening(inputs.ownEngine)
       await awaitDevice(parts)
       if (state.disposed) return
     }
