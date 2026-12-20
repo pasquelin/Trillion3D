@@ -207,13 +207,13 @@ export async function helpSharedCut(
     climb = await begin(first.source)
     tell({ kind: 'join' })
     for (let message = await next(); message.kind !== 'done'; message = await next()) {
+      if (message.kind === 'source') continue
       if (message.kind === 'reduce') {
         const written = climb.reduce(message.group)
         tell({ kind: 'reduced', group: message.group, written }, [written.buffer])
         continue
       }
       // The level a `take` closes is the one planned last; the levels joined late are planned here.
-      if (message.kind === 'source') continue
       if (message.kind === 'take') climb.take(message.written)
       else
         for (const written of message.written) {
