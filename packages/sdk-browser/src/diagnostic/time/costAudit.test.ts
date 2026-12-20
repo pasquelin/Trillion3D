@@ -8,6 +8,7 @@ import { createEngineCamera } from '../../camera/engineCamera.ts'
 import { readCameraWorld } from '../../camera/world.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
+import { NEVER } from './gpu/cadence.ts'
 
 test('opt-in snapshot: bounded, without changing the selection or inventing the GPU mask', () => {
   const address = { search: '' }
@@ -71,6 +72,29 @@ test('gpuFrameCostSnapshot: the published pose is the engine camera’s (run.gat
     assert.equal(snapshot.camera!.fov, cam.fov)
     assert.equal(snapshot.camera!.near, cam.near)
     assert.equal(snapshot.camera!.far, cam.far)
+  } finally {
+    restore()
+  }
+})
+
+test('gpuFrameCostSnapshot: a timer its last reader closed gives no GPU time, its last sample no image of now', () => {
+  const restore = pageLocation({ search: '?profile' })
+  try {
+    const sampledAt = (every: number) =>
+      gpuFrameCostSnapshot({
+        blendState: { visibleBlend: [], blendGpu: [], retiredItems: 0 },
+        run: {},
+        timing: {
+          gpuTiming: { stats: () => ({ sampleEveryFrames: every }) },
+          lastGpuPassMs: { frame: 1, totalMs: 9, passes: [] },
+          lastGpuFrameMs: 9,
+        },
+        gpu: { targetSize: [32, 32] },
+      } as unknown as WebgpuPagesRuntime)!
+    const open = sampledAt(6)
+    assert.deepEqual([open.gpuTiming?.totalMs, open.gpuFrameMs], [9, 9])
+    const closed = sampledAt(NEVER)
+    assert.deepEqual([closed.gpuTiming, closed.gpuFrameMs], [null, null])
   } finally {
     restore()
   }

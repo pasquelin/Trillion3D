@@ -269,6 +269,7 @@ uint32_t jolt_step(uint32_t commandWords, float dt, uint32_t frameSteps) {
     // (`groundHolds`): every body added so far is read (`World::drives`).
     ++w.drives;
     w.updateError = uint32_t(w.system->Update(dt, 1, w.temp, w.jobs));
+    trillion::followFloor(dt);
     trillion::replayContacts();
     trillion::leaveSoft();
   }

@@ -154,6 +154,11 @@ const characterReads = (state: ControlState) => {
     get stride(): number {
       return (controllerInHand(state)?.stride as number | undefined) ?? 0
     },
+    /** Character only: the yaw the body faces, radians from −Z towards −X as the head's — the walk
+     *  asked, its velocity or the look, by `bodyFacing` —; 0 otherwise. */
+    get bodyYaw(): number {
+      return (controllerInHand(state)?.bodyYaw as number | undefined) ?? 0
+    },
     /** Character only: where the last update drew the body's feet, a copy — the camera on an arm
      *  is not the eye —; zero otherwise. */
     get feet(): Vector3 {
