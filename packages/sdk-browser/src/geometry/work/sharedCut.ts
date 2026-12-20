@@ -196,8 +196,13 @@ export async function leadSharedCut<T>(
         if (active(h)) port.postMessage({ kind: 'take', written } satisfies ToHelper)
       })
     }
-    // Awaited here, so a finish the arena refuses before it takes the handle drops it below.
-    return await climb.finish()
+    // A finish the arena refuses before it takes the handle drops it; unawaited, so the helpers
+    // are dismissed as the finish's own reads run, not after them.
+    const finished = climb
+    return Promise.resolve(finished.finish()).catch((error: unknown) => {
+      finished.drop()
+      throw error
+    })
   } catch (error) {
     climb?.drop()
     throw error
