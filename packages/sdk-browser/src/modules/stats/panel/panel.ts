@@ -50,7 +50,7 @@ import {
  * (`StatsAsk.details`), closed it costs nothing. One collector and one report feed every level.
  *
  * Counts are written with the page's language (`<html lang>`). The panel scales with the view,
- * starts folded on a phone; a click on the header, or the key left of 1, folds it to that line; a
+ * starts folded on every screen; a click on the header, or the key left of 1, folds it to that line; a
  * drag on the header moves it to another corner. Fold, corner, the details window's tab and the
  * stages unfolded are kept per viewer and per view size (`localStorage`); a tab the page asks for a
  * mount (`PanelOptions.tab`, `show`) opens the window on it, never kept. The header's rate is the

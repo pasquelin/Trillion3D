@@ -196,7 +196,12 @@ export interface FrameMetrics
   renderWidth?: number | null
   /** Height in pixels the image was drawn at, beside `renderWidth`. */
   renderHeight?: number | null
-  /** CPU time of the frame. */ cpuFrameMs: number
+  /** Main-thread time of the engine's render of the frame, ms: from its start — the pose, the
+   *  streaming's arrivals — to its metrics filled, the draw and its submit between. Not the
+   *  world's step before it (the controls, the clips, the physics, the `beforeFrame` hooks), nor
+   *  the frame hooks after it, nor the page's other work: no frame's interval, which the rAF
+   *  timestamps give (`rafIntervalMs`). */
+  cpuFrameMs: number
   /** CPU time to send the work. */ cpuSubmitMs: number | null
   /** Draw calls of this frame, as the engine counted them. `null` when it has not counted
    *  them: a zero would read as a frame with no draw. */
