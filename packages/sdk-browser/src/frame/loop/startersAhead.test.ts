@@ -113,3 +113,14 @@ test('every transparent retired by a class move, a frame entry still starts the 
   assert.deepEqual(started, RETIRED)
   assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for any')
 })
+
+test('a declared displaced surface has its pipelines started once the tessellation turns on after the opening, its census and classes unchanged', () => {
+  const { rt, started } = aheadScene()
+  Object.assign(rt.context, { tessellation: false })
+  startProgramsAhead(rt)
+  assert.equal(started.includes('displaced 7'), false, 'no tessellation, no displaced pipeline')
+  Object.assign(rt.context, { tessellation: true })
+  started.length = 0
+  startProgramsAhead(rt)
+  assert.equal(started.includes('displaced 7'), true, 'started as the tessellation turns on')
+})
