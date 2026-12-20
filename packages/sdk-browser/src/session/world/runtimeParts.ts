@@ -195,8 +195,11 @@ export function contentsArriving(
     let found = false
     if (state.rounds >= round) for (const mesh of reading) if ((found = fresh(mesh))) break
     if (!found) for (const mesh of toRead) if ((found = unread(mesh))) break
-    Object.assign(last, { rounds: state.rounds, reading, read: reading.size, toRead })
-    return Object.assign(last, { asked: toRead.size, news: found }).news
+    Object.assign(last, {
+      ...{ rounds: state.rounds, reading, read: reading.size },
+      ...{ toRead, asked: toRead.size, news: found },
+    })
+    return found
   }
   /** Whether a later round of the pass reads, or asks for the next, a mesh new to it that holds. */
   const laterHolds = (holds?: BoxHolds) =>
