@@ -14,8 +14,9 @@ import {
   linkedToCore,
   rendererMember,
   rendererModule,
+  staticClosure,
 } from './bundle-fold.ts'
-import { hostedBuild } from './build-bundle.ts'
+import { BUNDLE_ENTRY, BUNDLE_PRELOAD, hostedBuild } from './build-bundle.ts'
 
 test('an engine dynamic import folds into its module, a family one stays a chunk', () => {
   const source = [
@@ -178,6 +179,46 @@ test('the renderer is one file with what its families share, the core apart; a m
   assert.notEqual(holding('kept')[0], renderer, 'one it may not hold: a chunk of the rows')
   assert.notEqual(holding('t')[0], renderer, 'nor one that imports it')
   assert.notEqual(holding('p')[0], renderer, 'shared with physics: never the renderer’s')
+})
+
+test("a page preloads the build's entry and every file it imports statically, none it imports on demand", async (t) => {
+  const root = plantedTree(t, 't3d-preload-', {
+    'core.js': "import { a } from './a.js'; export const open = () => [a, import('./family.js')];",
+    'a.js': 'export const a = 1;',
+    'family.js': "import { a } from './a.js'; import { b } from './b.js'; export const f = a + b;",
+    'b.js': 'export const b = 2;',
+  })
+  const options = {
+    entryPoints: { core: 'core.js' },
+    absWorkingDir: root,
+    bundle: true,
+    format: 'esm',
+    splitting: true,
+    chunkNames: 'chunk-[hash]',
+    outdir: join(root, 'out'),
+    logLevel: 'silent',
+    metafile: true,
+  } as const
+  const { preload, result } = await hostedBuild(options, () => [], {
+    host: join(root, 'family.js'),
+    member: () => true,
+  })
+  const { outputs } = result.metafile
+  const files = Object.keys(outputs).filter((file) => file.endsWith('.js'))
+  const family = files.find((file) => outputs[file]!.entryPoint === 'family.js')!
+  const shared = files.filter((file) => file !== family && !outputs[file]!.entryPoint)
+  assert.equal(shared.length, 1, 'the module the entry shares with the family: one chunk')
+  assert.deepEqual(
+    preload,
+    ['core.js', basename(shared[0]!)],
+    'the family left out; each file by its path under the folder written',
+  )
+  assert.deepEqual(
+    staticClosure(outputs, family),
+    [family, shared[0]],
+    "a family's own closure: the family and what it imports statically",
+  )
+  assert.ok(BUNDLE_PRELOAD.startsWith(BUNDLE_ENTRY), 'removed with the bundle (`cleanBundle`)')
 })
 
 // Another repository's build imports the build's lists alone, from a checkout of `packages/` and

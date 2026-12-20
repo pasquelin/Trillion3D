@@ -5,7 +5,8 @@
 // optional families' chunks, fetched on first use (`bundle-fold.ts`). What it fetches by its own
 // URL (`import.meta.url`), the WebAssembly modules and the data files (`RESOURCES`), it names where
 // the module tree ships them, their one copy in the package (`rebasedUrls`). A page loads it with
-// one import. Beside them, the files only modules ask (`BUNDLE_MODULES`), which a host may leave out.
+// one import. Beside them, the files only modules ask (`BUNDLE_MODULES`), which a host may leave out,
+// and the files a page fetches before the module runs (`BUNDLE_PRELOAD`), which a host may preload.
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
 import { build, type BuildOptions, type Metafile, type Plugin } from 'esbuild'
@@ -22,6 +23,7 @@ import {
   rendererMember,
   rendererModule,
   sharedBeside,
+  staticClosure,
   type Family,
   type SharedHost,
 } from './bundle-fold.ts'
@@ -39,6 +41,14 @@ export const BUNDLE_ENTRY = 'trillion3d.module.js'
  *  (`bundleModules`): `{ "<file>": ["<module>", …] }`. The package ships it: a host leaves a file
  *  out when every module listed for it is off. */
 export const BUNDLE_MODULES = 'trillion3d.module.js.modules.json'
+
+/** The file beside a module a build wrote, `module`, naming in load order the files a page fetches
+ *  before that module runs (`entryPreload`), by their paths under the folder written: a page
+ *  preloads each (`<link rel="modulepreload">`), so they download from its first bytes. */
+export const preloadManifest = (module: string) => `${module}.preload.json`
+
+/** Beside the CDN bundle, the files a page fetches before it runs (`preloadManifest`). */
+export const BUNDLE_PRELOAD = preloadManifest(BUNDLE_ENTRY)
 
 /** The resources a page fetches, by their built path under `dist/`, where the bundle names them. */
 export const RESOURCES = [
@@ -164,12 +174,31 @@ export const coreOptions = (dist: string, hoisted: readonly string[] = []) =>
     metafile: true, // the sources of each file, which the size gate lists (`core-sources.ts`)
   }) satisfies BuildOptions
 
+/** The files a page fetches before the entries of `options` run: each entry's output and every file
+ *  it imports statically (`staticClosure`), in the build `metafile` made, in load order, by their
+ *  paths under the folder written (`outdir`). A family, imported on demand, is left out. */
+export function entryPreload(metafile: Pick<Metafile, 'outputs'>, options: BuildOptions) {
+  const root = options.absWorkingDir ?? process.cwd()
+  const outdir = resolve(root, options.outdir ?? '.')
+  const entries = new Set(
+    Object.values(options.entryPoints ?? {}).map((point: string | { in: string }) =>
+      resolve(root, typeof point === 'string' ? point : point.in),
+    ),
+  )
+  const files = new Set<string>()
+  for (const [file, { entryPoint }] of Object.entries(metafile.outputs))
+    if (entryPoint !== undefined && entries.has(resolve(root, entryPoint)))
+      for (const one of staticClosure(metafile.outputs, file)) files.add(one)
+  return [...files].map((file) => relative(outdir, resolve(root, file)).replaceAll('\\', '/'))
+}
+
 /**
  * A build of `options` whose host takes the modules its members share beside it: a first build,
  * written nowhere, finds them (`sharedBeside`, read from where `options` builds, those the host may
  * not hold apart), and the build made of `plugins` given them writes them into the host's file.
  * The engine's bundle hosts in its renderer what the renderer's families share (`coreBuild`); a
  * host that builds the engine from its sources may host in its core what every family shares.
+ * `preload`, the files a page fetches before the build's entries run (`entryPreload`).
  */
 export async function hostedBuild(
   options: BuildOptions & { metafile: true },
@@ -179,7 +208,8 @@ export async function hostedBuild(
   const root = options.absWorkingDir ?? process.cwd()
   const first = await build({ ...options, write: false, plugins: plugins([]) })
   const hoisted = sharedBeside(first.metafile, { ...host, root })
-  return { hoisted, result: await build({ ...options, plugins: plugins(hoisted) }) }
+  const result = await build({ ...options, plugins: plugins(hoisted) })
+  return { hoisted, result, preload: entryPreload(result.metafile, options) }
 }
 
 /** Whether the renderer may hold `path`, a module under `dist`: no group of the sources it must
@@ -241,7 +271,7 @@ export function filledChunkNames(dist: string, metafile: Pick<Metafile, 'outputs
 /** Run by `build.ts` after `cleanBundle`, which the build provenance needs first. */
 async function buildBundle(dist: string) {
   const common = bundleOptions(dist)
-  const [{ result: core }] = await Promise.all([
+  const [{ result: core, preload }] = await Promise.all([
     coreBuild(dist),
     // A worker runs alone: nothing it holds is shared with the page's module.
     build({
@@ -261,6 +291,7 @@ async function buildBundle(dist: string) {
   if (unwritten.length) throw new Error(`no table of the bundle names ${unwritten.join(', ')}`)
   writeFileSync(join(dist, BUNDLE_SOURCES), JSON.stringify(bundleSources(core.metafile, dist)))
   writeFileSync(join(dist, BUNDLE_MODULES), JSON.stringify(bundleModules(core.metafile, dist)))
+  writeFileSync(join(dist, BUNDLE_PRELOAD), JSON.stringify(preload))
 }
 
 if (import.meta.main) await buildBundle(resolve('dist'))
