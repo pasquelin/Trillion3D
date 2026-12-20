@@ -512,3 +512,29 @@ test('a cut no mesh wears is let go whatever read begins after', async (t) => {
   for (const url of own.runtime.urls) await assert.rejects(served.read(url))
   cuts.dispose()
 })
+
+// A large mesh that left while it showed its stand-in, then came back before its cut, awaited that
+// cut; the cut failed, and the read wore nothing: the mesh drew nothing until its next write (#1677).
+// A failed cut leaves the read to ask again, which cuts its content anew. Mutant, red: the failed
+// cut worn (`pending` handed for the stand-in let go).
+test('a mesh back before its cut lands is cut anew where that cut fails', async (t) => {
+  const notices = createWorldNotices()
+  let failing = false
+  t.mock.method(notices, 'say', () => (failing = false)) // the failure said: the next cut succeeds
+  // A page its cut lands with is served (`served.page`): failing, the cut fails.
+  const page = served.page.bind(served)
+  t.mock.method(served, 'page', (...args: Parameters<typeof served.page>) => {
+    if (failing) throw new Error('no address for this page')
+    return page(...args)
+  })
+  const cuts = createWorldCuts(notices)
+  const mesh = object.mesh(geometry.plane(10, 10, 182, 182), material.meshStandard())
+  const first = (await cuts.of(mesh))!
+  assert.ok(first.standIn! > 0, 'the stand-in is worn')
+  failing = true
+  cuts.leave(mesh) // the page removes it
+  const back = await cuts.of(mesh) // and puts it back; its cut fails
+  assert.ok(back !== null, 'cut anew: it draws')
+  assert.ok(!back.released, 'a live resource')
+  cuts.dispose()
+})
