@@ -52,6 +52,7 @@ test('the toon leaving a session that compiled the toon table alone holds the fr
   assert.ok(waiting, 'held for the plain program, not drawn unlit')
   // The trace of the held frame names the program it waits for and why (`traceHeldOnAnswer`).
   const why = litProgramAwaitedWhy(rt)!
+  assert.ok(why.program, 'the program awaited named')
   assert.match(why.program, /^DIRECT/, 'the program named as its table compiles it')
   assert.doesNotMatch(why.program, /_TOON_DATA/, 'the plain table’s')
   assert.deepEqual(
