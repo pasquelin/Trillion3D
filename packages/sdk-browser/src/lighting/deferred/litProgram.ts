@@ -56,6 +56,9 @@ export interface LitSources {
   /** Whether it applies the indirect body shadows (`capsuleIndirect`). */
   capsule: boolean
   label: string
+  /** Told the per-light passes as soon as they are made, before the other passes compile: a frame's entry swaps their pipelines
+   *  in beside the program's compile, never after it (`contractVariants.ts`'s `early`, #1677). */
+  opened?: (early: { perLight: PerLightProgram }) => void
 }
 
 /** The classes a program holds code for: those of the plain surfaces, and, where the key does not
@@ -133,7 +136,7 @@ export async function createLitProgram(
     volume,
     closures,
   })
-  const passes = await litPasses(device, sources, layouts)
+  // The per-light passes are made before the others compile, and told (`opened`): their pipelines compile beside the passes'.
   const perLight = createPerLightProgram(device, {
     key,
     classes: classesOf(key),
@@ -144,6 +147,8 @@ export async function createLitProgram(
     label,
     localLayout: layouts.local,
   })
+  sources.opened?.({ perLight })
+  const passes = await litPasses(device, sources, layouts)
   const toonDataLayout = key.toonData
     ? device.createBindGroupLayout({ entries: toonDataLayoutEntries() })
     : undefined
