@@ -16,6 +16,7 @@ import type { namedMove } from './sceneMethods.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import { NO_STAND_IN, readingHolds, type BoxHolds, type MeshStandIn } from './readingHolds.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { DYNAMIC_UPLOAD_BUDGET_BYTES } from './dynamic/dynamic.ts'
 import { vertexUploads } from './dynamic/dynamicRanges.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
@@ -135,6 +136,10 @@ function declareLights({ inputs, lights }: WorldRuntimeParts, store: SceneLightS
   store.setEnvironment({ ...inputs.display(), irradiance: lights.sync(api) })
 }
 
+/** The rounds of a pass past the one under way at the first ask that may still hold the first
+ *  image (`contentsArriving`): a pass that never runs dry of new meshes ahead holds it no longer. */
+const LATER_ROUNDS_HELD = 3
+
 /**
  * Whether the world's scene still has content on its way to its session, as it stood when the
  * session first asked (`EngineContext.arriving`, read once the rest of its view loaded): the round
@@ -142,16 +147,21 @@ function declareLights({ inputs, lights }: WorldRuntimeParts, store: SceneLightS
  * changes before it landed (`seatWanted`), then what that seat and those before it handed to the
  * session and is not taken or refused yet (`contents.joining`): a batch whose classes still
  * compile, a model, a variant. A terrain made while the session opened, whose material's program
- * compiles seconds, is in its first image, never the sky's ground where it will stand. What is
- * asked after each step is not waited for: a scene that changes at every frame — a page writing a
+ * compiles seconds, is in its first image, never the sky's ground where it will stand.
+ * While a pass runs, the rounds up to `LATER_ROUNDS_HELD` past that one hold too, for the meshes
+ * they read for the first time since the first ask and those asked for the next round never read
+ * since (`contents.toRead`): a terrain whose components were asked as the first round ran
+ * (a-meadow-in-the-wind, #1677: 9 meshes behind, then ~1800 with 604 in band 1). Such a hold asks the
+ * seat and the joins again once it ends. What is asked past those rounds, or a mesh read again, is
+ * not waited for: a scene that changes at every frame — a page writing a
  * mesh's geometry each frame, a resolution that never runs dry, joins that follow one another —
- * holds the first image one round, one seat and the joins then in flight, never forever. Never a
- * model still loading over the network: the indicator says that one, and the image the scene holds
- * is shown meanwhile. Given the view's test `holds` (`BoxHolds`), the round waits only for the
- * meshes it still reads in the view's band 1, or whose box is not known: those beside, behind or
- * out of the view land after the first image, which never held them. `standIn` tells the error,
- * in metres, of the coarse version a mesh still cut is drawn by meanwhile, none by default
- * (`NO_STAND_IN`): `readingHolds` weighs it. One answer per session: each opening asks its own.
+ * holds the first image a bounded count of rounds, one seat and the joins then in flight, never
+ * forever. Never a model still loading over the network: the indicator says that one, and the
+ * image the scene holds is shown meanwhile. Given the view's test `holds` (`BoxHolds`), a round
+ * waits only for the meshes it still reads in the view's band 1, or whose box is not known: those
+ * beside, behind or out of the view land after the first image, which never held them. `standIn`
+ * tells the error, in metres, of the coarse version a mesh still cut is drawn by meanwhile, none by
+ * default (`NO_STAND_IN`): `readingHolds` weighs it. One answer per session: each opening asks its own.
  *  @internal */
 export function contentsArriving(
   { state, resolves, contents }: WorldRuntimeParts,
@@ -159,23 +169,51 @@ export function contentsArriving(
 ) {
   let round = -1,
     seat = -1,
-    joined: boolean | undefined
+    joined: boolean | undefined,
+    asks = 0
+  // The round each mesh was first seen read in since the first ask: one read again holds no more.
+  const firstRead = new WeakMap<Mesh, number>()
+  const fresh = (mesh: Mesh) => {
+    const at = firstRead.get(mesh)
+    if (at === undefined) firstRead.set(mesh, state.rounds)
+    return (at ?? state.rounds) === state.rounds
+  }
+  const unread = (mesh: Mesh) => !firstRead.has(mesh)
+  /** Whether a later round of the pass reads, or asks for the next, a mesh new to it that holds. */
+  const laterHolds = (holds?: BoxHolds) =>
+    state.rounds < round + LATER_ROUNDS_HELD &&
+    (readingHolds(contents.reading ?? EMPTY, holds, standIn, fresh) ||
+      readingHolds(contents.toRead ?? EMPTY, holds, standIn, unread))
   return (holds?: BoxHolds) => {
     if (round < 0) round = state.rounds + (resolves.running ? 1 : 0)
     // The round under way ended, or its pass did, by a throw too; till then, only the meshes it
     // still reads that the view's band 1 holds, or whose box is not known (`readingHolds`).
-    if (state.rounds < round && resolves.running && readingHolds(contents.reading, holds, standIn))
-      return true
+    if (resolves.running) {
+      if (state.rounds < round && readingHolds(contents.reading, holds, standIn)) return true
+      if (laterHolds(holds)) {
+        // What these rounds land is seated and joined after the marks taken before: ask them anew.
+        seat = -1
+        joined = undefined
+        asks++
+        return true
+      }
+    }
     if (seat < 0) seat = state.seats + (state.seatWanted ? 1 : 0)
     if (state.seats < seat) return true
     if (joined === undefined) {
-      const joining = contents.joining
+      const joining = contents.joining,
+        ask = asks
       joined = !joining
-      void joining?.then(() => (joined = true))
+      void joining?.then(() => {
+        if (ask === asks) joined = true
+      })
     }
     return !joined
   }
 }
+
+/** No mesh: what a list absent reads as past the first round (`contentsArriving`). */
+const EMPTY: ReadonlySet<Mesh> = new Set()
 
 /** What a world tells the session it opens is still on its way (`contentsArriving`), weighing the
  *  stand-in each mesh still cut shows meanwhile (`cuts.standIn`, the coarse version of a large

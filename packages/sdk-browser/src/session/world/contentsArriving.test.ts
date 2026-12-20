@@ -1,8 +1,9 @@
 // What a world tells its session is still on its way to it (`contentsArriving`, `EngineContext.arriving`), which the session's first
 // image waits for: the round of its resolution under way when the session first asks, the seat of what landed, then what was handed
 // to the session and not taken or refused yet — a terrain whose material's program compiles while the session opened among them
-// (#1682) —; never what the scene asks after, so a scene that changes at every frame shows its first image all the same; never a
-// model still loading over the network, whose wait the indicator says while the image the scene holds is shown.
+// (#1682) —, and the band-1 meshes its pass asks as it runs, a bounded count of rounds (#1677); never more, so a scene that
+// changes at every frame shows its first image all the same; never a model still loading over the network, whose wait the
+// indicator says while the image the scene holds is shown.
 // Mutant: the round, the seat or the joins read live rather than as they stood (`seatWanted || running || joining`), red: the scene
 // that changes at every frame never shows its first image.
 import test from 'node:test'
@@ -170,4 +171,77 @@ test('a large mesh far ahead, its stand-in shown, holds no first image; bare, it
   assert.equal(worldArriving(world)(holds), false, 'its stand-in shown: the veil lifts')
   shown.error = undefined
   assert.equal(worldArriving(world)(holds), true, 'bare: it holds the veil')
+})
+
+/** A world whose resolution runs, its read and the meshes asked for its next round listed: `read` the
+ *  round under way's, `asked` what waits for the next. */
+function resolvingWorld() {
+  const { world, parts } = worldOf()
+  const lists = { read: new Set<object>(), asked: new Set<object>() }
+  Object.defineProperty(world.contents, 'reading', { get: () => lists.read })
+  Object.defineProperty(world.contents, 'toRead', { get: () => lists.asked })
+  world.resolves.running = Promise.resolve()
+  return { world, parts, lists }
+}
+/** Band 1: a box ahead along −Z. */
+const aheadOnly = (box: ArrayLike<number>) => box[2] < 0
+
+// a-meadow-in-the-wind (#1677): the round under way when the session first asked read 9 meshes
+// behind; the terrain's ~1800, asked as it ran, were read by the next round of the same pass, and
+// the first image showed with 604 of band 1 still unread.
+// Mutant: the round step reads the round under way at the first ask alone, red.
+test('band-1 meshes asked while the first round runs hold the first image through the next round', () => {
+  const { world, parts, lists } = resolvingWorld()
+  const arriving = contentsArriving(parts)
+  lists.read.add(meshAt(0, 20))
+  lists.asked.add(meshAt(0, -20))
+  assert.equal(arriving(aheadOnly), true, 'a mesh ahead waits for the next round')
+  // The round ends; the next one reads what was asked.
+  world.state.rounds++
+  lists.read = lists.asked
+  lists.asked = new Set()
+  assert.equal(arriving(aheadOnly), true, 'the mesh ahead is still read')
+  lists.read.clear()
+  assert.equal(arriving(aheadOnly), false, 'it landed: nothing ahead is on its way')
+})
+
+test('meshes asked behind or far out of band 1 hold no first image past the first round', () => {
+  const { world, parts, lists } = resolvingWorld()
+  const arriving = contentsArriving(parts)
+  lists.read.add(meshAt(0, -20))
+  lists.asked.add(meshAt(0, 20))
+  assert.equal(arriving(aheadOnly), true, 'the first round reads a mesh ahead')
+  lists.read.clear()
+  assert.equal(arriving(aheadOnly), false, 'only a mesh behind is asked')
+  world.state.rounds++
+  lists.read = lists.asked
+  assert.equal(arriving(aheadOnly), false, 'the next round reads only meshes behind')
+})
+
+test('a mesh ahead read again at each round holds the first image one later round at most', () => {
+  const { world, parts, lists } = resolvingWorld()
+  const written = meshAt(0, -20)
+  const arriving = contentsArriving(parts)
+  const said: boolean[] = []
+  for (let frame = 0; frame < 6; frame++) {
+    world.state.rounds++
+    lists.read = new Set([written])
+    lists.asked = new Set([written])
+    said.push(arriving(aheadOnly))
+  }
+  assert.equal(said.indexOf(false) >= 0 && said.indexOf(false) <= 2, true, `${said}`)
+  assert.equal(said.at(-1), false, `${said}`)
+})
+
+test('new meshes ahead at every round hold the first image a bounded count of rounds', () => {
+  const { world, parts, lists } = resolvingWorld()
+  const arriving = contentsArriving(parts)
+  const said: boolean[] = []
+  for (let frame = 0; frame < 12; frame++) {
+    world.state.rounds++
+    lists.read = new Set([meshAt(0, -20 - frame)])
+    lists.asked = new Set([meshAt(0, -40 - frame)])
+    said.push(arriving(aheadOnly))
+  }
+  assert.equal(said.at(-1), false, `the cap lifts it: ${said}`)
 })
