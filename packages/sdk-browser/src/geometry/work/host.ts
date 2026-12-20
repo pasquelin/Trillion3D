@@ -95,27 +95,19 @@ export async function decodeBlocksOffThread(blocks: Uint8Array, surface: PageTas
   return onPool((code, asked) => code.decodeBlocksOffThread(blocks, surface, asked))
 }
 
-/** The view the page workers' queue is ordered by: its eye and unit axis, read as a worker frees
- *  (`followPageWorkView`); none, every cut ranks as the first band. */
-type WorkView = () => { readonly eye: ArrayLike<number>; readonly axis: ArrayLike<number> }
-let view: WorkView | undefined
-/** The view of the world whose cuts the page workers run, `read` at each worker freed; the world
- *  that disposes lets it go (the answer), a later world's kept. */
-export function followPageWorkView(read: WorkView) {
-  view = read
-  return () => {
-    if (view === read) view = undefined
-  }
-}
+/** A world's view the page workers' queue is ordered by: its eye and unit axis. */
+export type WorkView = { readonly eye: ArrayLike<number>; readonly axis: ArrayLike<number> }
 /** Where a cut stands and how much it matters: its box in the world (min x, y, z, max x, y, z) where
- *  known — read at each rank, so a mesh that joins the cut while it waits widens it —, and its
- *  priority on the one scale (`LOAD_PRIORITY`, normal by default). */
-export type CutOrder = { box?: ArrayLike<number>; priority?: number }
-/** A cut's load rank as the view stands when it is read (`loadRank`): its view band — ahead,
- *  beside, behind, no reach — then its priority; with no box or no view, the first band's,
+ *  known — read at each rank, so a mesh that joins the cut while it waits widens it —, its
+ *  priority on the one scale (`LOAD_PRIORITY`, normal by default), and the view of the world that
+ *  asked it, read as a worker frees: each world's cuts by its own camera, whatever other world
+ *  opens or closes meanwhile. */
+export type CutOrder = { box?: ArrayLike<number>; priority?: number; view?: () => WorkView }
+/** A cut's load rank as its world's view stands when it is read (`loadRank`): its view band —
+ *  ahead, beside, behind, no reach — then its priority; with no box or no view, the first band's,
  *  as prudent as asked. */
 export const cutRank = (order: CutOrder) => () => {
-  const { box, priority = LOAD_PRIORITY.normal } = order
+  const { box, priority = LOAD_PRIORITY.normal, view } = order
   const seen = box && view?.()
   return loadRank(seen ? viewStep(seen.eye, seen.axis, box, 0, Infinity) : 0, priority)
 }

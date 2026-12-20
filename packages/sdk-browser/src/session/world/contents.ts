@@ -2,6 +2,7 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { createWorldCuts, type Cut } from './cuts.ts'
+import { cameraView } from '../../camera/world.ts'
 import { firstMaterial } from '../../../../sdk-core/src/contracts/material.ts'
 import { createWorldMaterials, type MaterialEntry } from './materials/materials.ts'
 import { claimGraph } from '../../materials/graph/graphSaid.ts'
@@ -315,7 +316,9 @@ function newContentsState(
   clock: Float64Array | undefined,
   hooks: AssemblyHooks,
 ): ContentsState {
-  const cuts = createWorldCuts(notices, clock),
+  // The page workers take this world's cuts by its own camera (`CutOrder`).
+  const { camera } = hooks
+  const cuts = createWorldCuts(notices, clock, camera && (() => cameraView(camera()))),
     materials = materialsTelling(notices),
     hidden = new Set<Object3D>(),
     poses = createWorldPoses({
