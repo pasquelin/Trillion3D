@@ -11,6 +11,13 @@ import { bench } from './pushersBench.fixture.ts'
 
 /** A half float rounded toward zero: the device that truncates as it stores. The nearest half
  *  (`toHalf`), or the one a step nearer zero where the nearest lies past `x`. */
+/** Where the view's block holds its bent boxes: the field now's, and the one the motion reads. */
+const { bent, bentThen } = PUSH_FIELD_VIEW.at
+
+/** Whether `x`, `z` lies in the box at word `at` of the block `box`, its edges in it. */
+const inside = (box: Float32Array, at: number, x: number, z: number) =>
+  x >= box[at]! && z >= box[at + 1]! && x <= box[at + 2]! && z <= box[at + 3]!
+
 function towardZero16(x: number) {
   const bits = toHalf(x),
     r = fromHalf(bits)
@@ -76,9 +83,6 @@ test('past the box the blades read, a texel wider than the bent box, the field b
   // a texel — a read between texels takes the four about it —, rounded outward to `f32`. Past them
   // a texel the field still holds is older than the wake, so `pushBend` is none there: the read
   // skipped is the bend it would have made, exactly.
-  const { bent, bentThen } = PUSH_FIELD_VIEW.at
-  const inside = (box: Float32Array, at: number, x: number, z: number) =>
-    x >= box[at]! && z >= box[at + 1]! && x <= box[at + 2]! && z <= box[at + 3]!
   let held = 0
   for (const [wake, hz, store] of [
     [1, 60, halfRound],
@@ -132,9 +136,6 @@ test('a wake grown while a body walks reads, in the box, what the field holds pa
   // Under a short wake, the box lets old paths go; the wake grown (a variety's trample, its
   // stiffness, made longer in the editor), the blades on those paths, younger than the new wake,
   // lie down again. The boxes must read them as a read with no box would.
-  const { bent, bentThen } = PUSH_FIELD_VIEW.at
-  const inside = (box: Float32Array, at: number, x: number, z: number) =>
-    x >= box[at]! && z >= box[at + 1]! && x <= box[at + 2]! && z <= box[at + 3]!
   // Reads past the box the short wake let go that the long one bends: the case at stake met.
   let regrown = 0
   for (const [short, long, hz] of [

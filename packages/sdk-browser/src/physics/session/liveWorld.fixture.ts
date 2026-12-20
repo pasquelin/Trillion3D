@@ -64,10 +64,12 @@ export async function liveWorld(camera = new Camera('perspective')) {
     restore,
     /** Whether the worker's results reach the page a frame late, as a worker behind the page. */
     late: false,
-    /** A frame `seconds` after the last; `before` runs as the page's `beforeFrame` hooks do. */
-    frame(seconds = PHYSICS_STEP, before?: () => void) {
+    /** A frame `seconds` after the last; `before` runs as the page's `beforeFrame` hooks do,
+     *  `control` as the world's controller does, between the physics' time and its frame. */
+    frame(seconds = PHYSICS_STEP, before?: () => void, control?: () => void) {
       if (this.late) toPageAll()
       physics.time(seconds)
+      control?.()
       const moving = physics.frame()
       before?.()
       if (this.late) toWorkerAll()

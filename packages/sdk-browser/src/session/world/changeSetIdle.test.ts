@@ -8,7 +8,10 @@
 // growth measured as the repository's counted tests measure it. Blended meshes are cut once on one
 // level, opaque ones once with their coarser levels (`cuts.ts`): no second cut lands in a window to
 // seat them again, so what a window counts is the frames' alone, for both (#1606 — where opaque ones
-// were refined meanwhile, a refinement landing wrote their poses in an idle window).
+// were refined meanwhile, a refinement landing wrote their poses in an idle window). The world's
+// clock is held: the opaque meshes, which may join a run-time assembly, never go quiet, so no
+// merged cell lands and writes their poses in a window (`assemblies/`) — on the wall clock, a loaded
+// machine's frames outlast the quiet window and the cell of both meshes merges in one (#1606).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Session } from 'node:inspector/promises'
@@ -82,6 +85,9 @@ const ofSets = ({ leave, settle, holdCopies, letLeaversGo }: Record<string, numb
  *  leaves the next frame. */
 const SETTLE_FRAMES = 3
 
+/** The world's clock, held: none of its cells goes quiet and merges (`assemblies/`). */
+const QUIET = new Float64Array(1)
+
 /** None of them ran. */
 const NO_SET = { leave: 0, settle: 0, holdCopies: 0, letLeaversGo: 0 }
 
@@ -93,7 +99,7 @@ const meshOf = (shape: Geometry, opaque: boolean) =>
 /** An idle frame, a pure add and a pure remove of `opaque` meshes or blended ones, counted: no
  *  change set, no family fetched, and no pose written while idle. */
 async function pureChanges(t: TestContext, opaque: boolean) {
-  const world = engineWorld(t)
+  const world = engineWorld(t, undefined, undefined, { clock: QUIET })
   const kept = meshOf(geometry.box(1, 1, 1), opaque)
   world.scene.add(kept)
   await running(world, () => world.draws(kept))
