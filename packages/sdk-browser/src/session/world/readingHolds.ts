@@ -20,15 +20,17 @@ import { maxStretch } from '../../../../math/src/projection/projectionOracles.ts
  *  undefined (`veilHoldsBox`). */
 export type BoxHolds = (box: ArrayLike<number>, standIn?: number) => boolean
 
-/** A mesh's stand-in: the geometric error, metres, of the simplified version of `mesh` shown while
- *  its own cut is on its way — a coarse version cut at once —; undefined while none is shown. */
+/** A mesh's stand-in: the geometric error, in the mesh's own units, of the simplified version of
+ *  `mesh` shown while its own cut is on its way — a coarse version cut at once —; undefined while
+ *  none is shown. `readingHolds` scales it by the largest placement, read with the box. */
 export type MeshStandIn = (mesh: Mesh) => number | undefined
 
 /** No mesh has a stand-in shown: each one ahead holds the first image till its cut lands. */
 export const NO_STAND_IN: MeshStandIn = () => undefined
 
 const composed = new Float64Array(16),
-  box = new Float64Array(6)
+  box = new Float64Array(6),
+  stretch = new Float64Array(1)
 
 /** `out` grown by the box `min`–`max` turned by the column-major matrix `m`: its eight corners. */
 function growTurned(
@@ -50,34 +52,36 @@ function growTurned(
 }
 
 /** The box `mesh` draws in the world, every placement of an instanced one shown, written in
- *  `out`; false when it draws none or its geometry holds no vertex: no box known. */
-export function meshWorldBox(mesh: Mesh, out: Float64Array) {
+ *  `out`; false when it draws none or its geometry holds no vertex: no box known. Given `most`, the
+ *  largest stretch it is placed with (`maxStretch`), read in the same walk of its placements, is
+ *  written in its slot `[0]`: what turns a length in its units into metres at most. */
+export function meshWorldBox(mesh: Mesh, out: Float64Array, most?: Float64Array) {
   const local = geometryBox(mesh)
   if (!local) return false
   out.fill(Infinity, 0, 3)
   out.fill(-Infinity, 3, 6)
-  if (!isInstancedNode(mesh)) growTurned(out, mesh.matrixWorld.elements, local.min, local.max)
+  if (most) most[0] = 0
+  if (!isInstancedNode(mesh)) place(out, mesh.matrixWorld.elements, local, most)
   else
     for (let at = 0; at < mesh.count; at++)
-      if (mesh.getVisibleAt(at))
-        growTurned(out, instanceWorld(composed, mesh, at), local.min, local.max)
+      if (mesh.getVisibleAt(at)) place(out, instanceWorld(composed, mesh, at), local, most)
   return out[0] <= out[3]
 }
 
-/** The largest stretch `mesh` is placed with in the world, every placement of an instanced one
- *  shown (`maxStretch`): what turns a length in its units into metres at most; 0 where it shows no
- *  placement. */
-export function meshWorldStretch(mesh: Mesh) {
-  if (!isInstancedNode(mesh)) return maxStretch(mesh.matrixWorld.elements)
-  let most = 0
-  for (let at = 0; at < mesh.count; at++)
-    if (mesh.getVisibleAt(at)) most = Math.max(most, maxStretch(instanceWorld(composed, mesh, at)))
-  return most
+/** `out` grown by `local` placed by `m` (`growTurned`), and `most` by its stretch. */
+function place(
+  out: Float64Array,
+  m: ArrayLike<number>,
+  local: NonNullable<ReturnType<typeof geometryBox>>,
+  most?: Float64Array,
+) {
+  growTurned(out, m, local.min, local.max)
+  if (most) most[0] = Math.max(most[0], maxStretch(m))
 }
 
 /** Whether a mesh of `reading` holds the first image: one of a `critical` load priority wherever it
  *  stands, none of a `deferred` one (`loadPriorityOf`), any other by its box kept by `holds` with
- *  its stand-in (`standIn`), or not known; every one when no view test is given, and so does a read
+ *  its stand-in (`standIn`), scaled as it is placed, or not known; every one when no view test is given, and so does a read
  *  that lists none yet (`reading` absent: a round whose read has not begun). Given `only`, the
  *  meshes it refuses hold nothing, and a read with none it keeps holds nothing either. */
 export function readingHolds(
@@ -93,7 +97,10 @@ export function readingHolds(
     const priority = loadPriorityOf(mesh)
     if (priority <= LOAD_PRIORITY.critical) return true
     if (priority >= LOAD_PRIORITY.deferred) continue
-    if (!meshWorldBox(mesh, box) || holds(box, standIn(mesh))) return true
+    const error = standIn(mesh)
+    if (error === undefined) {
+      if (!meshWorldBox(mesh, box) || holds(box)) return true
+    } else if (!meshWorldBox(mesh, box, stretch) || holds(box, error * stretch[0])) return true
   }
   return false
 }
