@@ -7,6 +7,7 @@ import { landUntil as landUntilDone } from '../../lighting/deferred/swapIn.fixtu
 import { createWebgpuShadePipelines } from '../../visibility/passes/shadePipelines.ts'
 import type { ClassKeys, ShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import type { SurfaceRow } from '../../geometry/rows/surfaceRow.ts'
+import type { PageSurface } from '../../geometry/pages/surface.ts'
 import type { GraphSurface } from '../../materials/graph/surfaceProgram.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -48,6 +49,7 @@ export function census(keys: number[], emits = false) {
     lights: false,
     lobed: false,
     blended: false,
+    blendedSurfaces: [] as readonly PageSurface[],
     ahead: [] as number[],
     aheadDisplaced: [] as number[],
     surfaces: [] as GraphSurface[],
