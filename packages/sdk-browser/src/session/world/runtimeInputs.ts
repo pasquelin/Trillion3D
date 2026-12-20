@@ -55,6 +55,10 @@ export type WorldRuntimeInputs = {
   drawn: () => boolean
   /** Settles once the world's device is granted, a lost one asked again. */
   ready: () => Promise<unknown>
+  /** Whether a device may be granted at all: one the world holds, or a WebGPU the browser exposes.
+   *  None (`false`): nothing is fetched nor cut for a session before the refusal (`ready`) is said;
+   *  unset, one may. */
+  offered?: () => boolean
   /** The loads of models a session not yet opened waits for, none when none is (`loader.ts`). */
   loading?: () => Promise<unknown> | undefined
   /** Every model load in flight, until the scene holds its model; none when none is (`loader.ts`):

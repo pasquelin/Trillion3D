@@ -26,6 +26,7 @@ import { askedRender, worldFrame } from './frames/worldFrame.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
 import { microtaskOnce } from '../../../../sdk-core/src/runtime/microtaskOnce.ts'
 import {
+  offered,
   seatLanded,
   startingRuntimeState,
   worldApply,
@@ -144,7 +145,8 @@ function worldServices(inputs: WorldRuntimeInputs, hooks: AssemblyHooks) {
 
 /** A pass of the scene's resolution, at once (#1677): no cut reads the device, nor waits for the
  *  models the first opening waits for (`worldReady`), so the meshes the page made are cut while the
- *  device is granted and the models load. What changed is resolved, and
+ *  device is granted and the models load — where one may be (`offered`): a browser that offers
+ *  no WebGPU waits for its refusal, and cuts nothing once refused. What changed is resolved, and
  *  again while some is stale; a change made meanwhile asks the next pass; a throw ends the pass.
  *  Until a session opens, the meshes read and landed are noted (`noted`): what the first opening
  *  waits for, said with its count (`world.loading`). Once one opens — at the first mesh landed, the
@@ -167,6 +169,8 @@ function worldResolution(parts: WorldRuntimeParts, reopens: WorldReopens, apply:
   }
   return async () => {
     if (inputs.headless) return // no session to prepare the scene for
+    // A browser that offers no WebGPU cuts nothing: the cuts serve a session alone, and none opens.
+    if (!offered(inputs) && (await refused(inputs))) return
     // One turn first: the meshes a page adds in one run of its code are read by one pass.
     await null
     try {
@@ -184,6 +188,13 @@ function worldResolution(parts: WorldRuntimeParts, reopens: WorldReopens, apply:
     }
   }
 }
+
+/** Whether the world's device is refused: once its grant settles (`ready`). */
+const refused = (inputs: WorldRuntimeParts['inputs']) =>
+  inputs.ready().then(
+    () => false,
+    () => true,
+  )
 
 /** What a world reads of its runtime. */
 function runtimeHandle(

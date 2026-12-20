@@ -1,4 +1,5 @@
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import { gpuOf } from '../../api/capability/capabilities.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { Outline } from '../../../../sdk-core/src/world/effect/outline.ts'
@@ -172,6 +173,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
   const runtime = createWorldRuntime({
     canvas,
     ready: () => worldReady(parts),
+    offered: () => device.gpuDevice !== undefined || gpuOf({}) !== undefined,
     loading: parts.loading,
     flying: parts.flying,
     scene,
