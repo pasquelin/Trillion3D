@@ -9,7 +9,7 @@ use trillion3d_math::geometry::ray_box::ray_span;
 use trillion3d_math::vector::vec3::point;
 use trillion3d_page_codec::proxy::bvh::{build_ordered, Node};
 mod queries;
-pub(crate) use queries::beats;
+pub(crate) use queries::{beats, beyond};
 #[cfg(test)]
 pub(crate) mod tests;
 

@@ -88,44 +88,47 @@ test('the tile’s barriers stand at the entry’s top level, never inside a bra
   }
 })
 
-test('the modes differ', () => {
-  const [directional, point, indirect, skylight] = MODES.map((mode) => shader(mode))
-  assert.ok(point.includes('fn capsuleCone(sphere:vec4f)') && point.includes('toLight/distance'))
-  assert.ok(directional.includes('capsuleParams.lightAim.xyz,cos(capsuleParams.lightAim.w)'))
-  // Only a point light thins a shape’s shadow by its distance to the light, and only a point light bounds its tile by the light’s reach.
-  assert.ok(point.includes('distanceToSphere-lightDistance+shape.radius'))
-  for (const code of [directional, indirect, skylight])
-    assert.ok(!code.includes('distanceToSphere-lightDistance'))
-  assert.ok(point.includes('1.0/capsuleParams.lightPosition.w'))
-  assert.ok(!directional.includes('1.0/capsuleParams.lightPosition.w'))
-  // The indirect kinds read each shape’s light and scale a capsule to a sphere; the lights’ shadows replace it by its nearest sphere.
-  for (const code of [indirect, skylight]) {
-    assert.ok(code.includes('capsuleLightData(') && code.includes('capsuleFadedRadius('))
-    assert.ok(code.includes('shape.radius/(0.5*shape.length+shape.radius)'))
-    assert.ok(code.includes('mix(minVisibility,1.0,cone)'))
+test('the body shadow modes differ in what they read and cast, and none carries the known faults', () => {
+  // the modes differ
+  {
+    const [directional, point, indirect, skylight] = MODES.map((mode) => shader(mode))
+    assert.ok(point.includes('fn capsuleCone(sphere:vec4f)') && point.includes('toLight/distance'))
+    assert.ok(directional.includes('capsuleParams.lightAim.xyz,cos(capsuleParams.lightAim.w)'))
+    // Only a point light thins a shape’s shadow by its distance to the light, and only a point light bounds its tile by the light’s reach.
+    assert.ok(point.includes('distanceToSphere-lightDistance+shape.radius'))
+    for (const code of [directional, indirect, skylight])
+      assert.ok(!code.includes('distanceToSphere-lightDistance'))
+    assert.ok(point.includes('1.0/capsuleParams.lightPosition.w'))
+    assert.ok(!directional.includes('1.0/capsuleParams.lightPosition.w'))
+    // The indirect kinds read each shape’s light and scale a capsule to a sphere; the lights’ shadows replace it by its nearest sphere.
+    for (const code of [indirect, skylight]) {
+      assert.ok(code.includes('capsuleLightData(') && code.includes('capsuleFadedRadius('))
+      assert.ok(code.includes('shape.radius/(0.5*shape.length+shape.radius)'))
+      assert.ok(code.includes('mix(minVisibility,1.0,cone)'))
+    }
+    for (const code of [directional, point]) {
+      assert.ok(!code.includes('capsuleLightData(') && !code.includes('capsuleLights'))
+      assert.ok(code.includes('let span=shape.orientation*shape.length'))
+    }
+    // Only the movable sky light writes the bent normal, lessens the shadow on a caster’s own surface and keeps the depth in half range.
+    assert.ok(
+      skylight.includes('textureStore(capsuleBent') && skylight.includes('min(depth,65500.0)'),
+    )
+    assert.ok(
+      skylight.includes('capsuleCastsIndirect(pixel)') &&
+        !indirect.includes('capsuleCastsIndirect(pixel)'),
+    )
+    for (const code of [directional, point, indirect])
+      assert.ok(code.includes('capsuleTileCounts[group.y'))
+    assert.ok(!skylight.includes('capsuleTileCounts'))
   }
-  for (const code of [directional, point]) {
-    assert.ok(!code.includes('capsuleLightData(') && !code.includes('capsuleLights'))
-    assert.ok(code.includes('let span=shape.orientation*shape.length'))
+  // the known faults are not carried: the tile’s box from its corners, a capsule along the ray, a shape of no radius
+  {
+    const code = shader('directional')
+    assert.ok(code.includes('for(var corner=0u;corner<4u;corner++)'))
+    assert.ok(code.includes('acrossSquared>1.0e-6*shape.length*shape.length'))
+    assert.ok(code.includes('if(!(shape.radius>0.0)){continue;}'))
   }
-  // Only the movable sky light writes the bent normal, lessens the shadow on a caster’s own surface and keeps the depth in half range.
-  assert.ok(
-    skylight.includes('textureStore(capsuleBent') && skylight.includes('min(depth,65500.0)'),
-  )
-  assert.ok(
-    skylight.includes('capsuleCastsIndirect(pixel)') &&
-      !indirect.includes('capsuleCastsIndirect(pixel)'),
-  )
-  for (const code of [directional, point, indirect])
-    assert.ok(code.includes('capsuleTileCounts[group.y'))
-  assert.ok(!skylight.includes('capsuleTileCounts'))
-})
-
-test('the known faults are not carried: the tile’s box from its corners, a capsule along the ray, a shape of no radius', () => {
-  const code = shader('directional')
-  assert.ok(code.includes('for(var corner=0u;corner<4u;corner++)'))
-  assert.ok(code.includes('acrossSquared>1.0e-6*shape.length*shape.length'))
-  assert.ok(code.includes('if(!(shape.radius>0.0)){continue;}'))
 })
 
 test('no program holds a backtick, and each declares its entry', () => {

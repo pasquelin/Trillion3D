@@ -30,6 +30,7 @@ import { setWebgpuTransform, setWebgpuTransforms } from '../render/transform.ts'
 import { webgpuPlacementApi } from '../../placement/growth/webgpuGrowth.ts'
 import { joinLandedRoots } from '../../placement/webgpuGrownCut.ts'
 import { composeWebgpuPlacements } from '../../placement/compose/gpuCompose.ts'
+import { parentsOnGpu } from '../../placement/compose/gpuParents.ts'
 import { webgpuVertexApi } from './dynamicVertices.ts'
 import { disposeWebgpuPages, metricsOf, type PublishedMetrics } from '../io/metrics.ts'
 import { setWebgpuMemoryBudgets } from '../io/memory.ts'
@@ -137,6 +138,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     ...webgpuPlacementApi(rt),
     composePlacements: (parent, world, links, whole) =>
       composeWebgpuPlacements(rt, parent, world, links, whole),
+    parentsOnGpu: () => parentsOnGpu(rt),
     worldCells(roots) {
       const world = roots && rt.context.worldRoots === roots ? run.gpuSelection?.world : undefined
       return world && wakingWorld(world, cellsWoke)

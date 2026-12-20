@@ -1,8 +1,9 @@
 /**
  * A ragdoll's reflexes and damping as the page sets them (`Ragdoll.reflexes`, `Ragdoll.damping`):
  * each one bounded (`RAGDOLL_REFLEXES`, `RAGDOLL_DAMPING`), a change asked of the physics at its
- * next frame, where the module's controller runs them (`packages/physics-jolt-wasm/src/
- * ragdollReflexes.h`) — the get-up apart, which is the page's (`ragdollGetUp.ts`).
+ * next frame, where the module's controller runs them (`ragdollReflexes.h` in
+ * `packages/physics-jolt-wasm/drivers/jolt/ragdoll/`) — the get-up apart, which is the page's
+ * (`ragdollGetUp.ts`).
  */
 import {
   boundedDamping,

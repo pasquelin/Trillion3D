@@ -3,7 +3,7 @@ import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { transformAffinePoint } from '../../../../math/src/vector/vector.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { GuidePiece } from './guideObject.ts'
-import { origin, rayInto, through } from '../../session/world/rayInFrame.ts'
+import { rayInto, sighted } from '../../session/world/rayInFrame.ts'
 import { guideOf, guidesHeld, type GuideHandle, type Guides, type HeldEntry } from './guideSet.ts'
 import {
   elementCount,
@@ -153,7 +153,7 @@ function under(view: PickView, slope: number, ray: Ray, far: number) {
       const count = elementCount(piece)
       for (let k = 0; k < count; k++) {
         const t = piece.faces
-          ? rayTriangle(origin, through, piece.ends, 9 * k, 0, best.t)
+          ? rayTriangle(sighted, piece.ends, 9 * k, 0, best.t)
           : elementGap(view, slope, piece, k) <= 0
             ? elementAhead(entry.matrix, piece, k, ray)
             : Infinity

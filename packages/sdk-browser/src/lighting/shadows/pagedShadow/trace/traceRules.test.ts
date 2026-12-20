@@ -27,21 +27,37 @@ const CODE = pagedShadowSunsProjectionWgsl(
 )
 const trace = functionsOf(CODE, ['pagedShadowTraceLight'])
 
-test("a hair pixel's receiver plane faces the light: the slope reads the axis, not the normal", () => {
-  assert.match(trace, /let n=select\(pixel\.info\.worldNormal,axis,pixel\.info\.hair\);/)
-  assert.match(trace, /intoFrame\(basis,n\)/)
-  assert.match(trace, /pagedShadowDepthGradientUv\(pd,pInMap,n\)/)
-  assert.doesNotMatch(trace, /pixel\.info\.worldNormal[^,]/)
+test("the trace of a light faces a hair pixel's plane to it, drops the steps of a point source only, traces every ray of a lane and starts a covered local map at the footprint's mip", () => {
+  // a hair pixel's receiver plane faces the light: the slope reads the axis, not the normal
+  {
+    assert.match(trace, /let n=select\(pixel\.info\.worldNormal,axis,pixel\.info\.hair\);/)
+    assert.match(trace, /intoFrame\(basis,n\)/)
+    assert.match(trace, /pagedShadowDepthGradientUv\(pd,pInMap,n\)/)
+    assert.doesNotMatch(trace, /pixel\.info\.worldNormal[^,]/)
+  }
+  // only a local light's point source drops its steps; a sun's disk of no width keeps them
+  {
+    assert.match(trace, /if\(s==0\.0&&!directional\)\{stepCount=0;\}/)
+    assert.doesNotMatch(trace, /if\(s==0\.0\)\{stepCount=0;\}/)
+  }
+  // every lane traces exactly its ray count: no vote stops the loop, the result holds the count
+  {
+    assert.match(trace, /for\(var i=0u;i<rays;i\+\+\)\{\n {2}if\(traced\)\{/)
+    assert.match(trace, /result\.rayCount=rays;/)
+    assert.doesNotMatch(trace, /stopIndex|\bstopped=|pagedShadowVote|subgroupAll/)
+  }
+  // a local map with a receiver cover starts its rays at the receiver footprint's mip, never finer than its own
+  {
+    assert.match(
+      trace,
+      /if\(!directional&&pd\.useCover\)\{\s*lightMap\.mip=pagedShadowLocalMipAt\(pd,pInMap,pixel\.sceneDepth,pagedShadowView\.viewToClip,pagedShadowView\.viewPixels\.xy,0\.0\);\s*\}/,
+    )
+  }
 })
 
 test('the surface info of an opaque pixel carries the hair model of its flags', () => {
   const surface = functionsOf(CODE, ['pagedShadowSurfaceOf'])
   assert.match(surface, /r\.hair=pixelModelOf\(flag\)==\d+u;/)
-})
-
-test("only a local light's point source drops its steps; a sun's disk of no width keeps them", () => {
-  assert.match(trace, /if\(s==0\.0&&!directional\)\{stepCount=0;\}/)
-  assert.doesNotMatch(trace, /if\(s==0\.0\)\{stepCount=0;\}/)
 })
 
 test("a sun's ray takes the exact square-to-disk map, a local light's the approximate one", () => {
@@ -95,19 +111,6 @@ test("a ray's cosine is its cone's own: finite where the sine reaches 1, and the
   const rim = pagedShadowConeDirection(basis, 1, [1 + 2 ** -20, 0])
   assert.equal(rim.cosTheta, 0)
   assert.ok(rim.dir.every(Number.isFinite))
-})
-
-test('every lane traces exactly its ray count: no vote stops the loop, the result holds the count', () => {
-  assert.match(trace, /for\(var i=0u;i<rays;i\+\+\)\{\n {2}if\(traced\)\{/)
-  assert.match(trace, /result\.rayCount=rays;/)
-  assert.doesNotMatch(trace, /stopIndex|\bstopped=|pagedShadowVote|subgroupAll/)
-})
-
-test("a local map with a receiver cover starts its rays at the receiver footprint's mip, never finer than its own", () => {
-  assert.match(
-    trace,
-    /if\(!directional&&pd\.useCover\)\{\s*lightMap\.mip=pagedShadowLocalMipAt\(pd,pInMap,pixel\.sceneDepth,pagedShadowView\.viewToClip,pagedShadowView\.viewPixels\.xy,0\.0\);\s*\}/,
-  )
 })
 
 // The local mip rule, run: a pixel's footprint in the map (an identity view and map, a unit at depth

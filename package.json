@@ -129,7 +129,8 @@
   },
   "jscpd": {
     "ignore": [
-      "**/vendor/**"
+      "**/vendor/**",
+      "packages/physics-jolt-wasm/**"
     ],
     "minLines": 8,
     "minTokens": 64,

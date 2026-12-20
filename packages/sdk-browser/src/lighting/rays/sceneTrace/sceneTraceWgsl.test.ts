@@ -42,7 +42,7 @@ test('it declares the trace, its ray and its hit, and the any-hit flag a shadow 
   )
   assert.match(
     SCENE_TRACE_PROBE,
-    /struct StHit\{distance:f32,placement:u32,record:u32,triangle:u32,object:u32,normal:vec3f,bary:vec2f,frontFace:bool,twoSided:bool,hit:bool,\}/,
+    /struct StHit\{distance:f32,placement:u32,record:u32,triangle:u32,object:u32,normal:vec3f,bary:vec2f,sides:f32,frontFace:bool,twoSided:bool,hit:bool,\}/,
   )
   assert.match(SCENE_TRACE_PROBE, /const ST_ANY_HIT:u32=1u;/)
 })
@@ -184,11 +184,20 @@ test('a ray that passes the movers by (ST_SKIP_MOVING) is not met by a placement
   assert.equal(entryOf(SCENE_CULL_UNDRAWN | SCENE_CULL_MOVED, culled), passed, 'undrawn')
 })
 
-test('a tree holds no placement of the world DAG: a ray tries them past it, what the tree met bounding them', () => {
-  assert.match(
-    SCENE_TRACE_PROBE,
-    /if\(stParams\.treeRoot!=NO_INDEX\)\{\n {2}for\(var i=0u;i<stParams\.worlds&&!stDone;i\+\+\)\{\n {3}let w=stTable\[stParams\.worldWord\+i\];\n {3}if\(stPlacementEntry\(w,origin,inverse,best\.distance\)<=best\.distance\)\{best=stEnter\(w,best\);\}/,
-  )
+test('the trace tries the world DAG past the tree and loads a node in two parts', () => {
+  // a tree holds no placement of the world DAG: a ray tries them past it, what the tree met bounding them
+  {
+    assert.match(
+      SCENE_TRACE_PROBE,
+      /if\(stParams\.treeRoot!=NO_INDEX\)\{\n {2}for\(var i=0u;i<stParams\.worlds&&!stDone;i\+\+\)\{\n {3}let w=stTable\[stParams\.worldWord\+i\];\n {3}if\(stPlacementEntry\(w,origin,inverse,best\.distance\)<=best\.distance\)\{best=stEnter\(w,best\);\}/,
+    )
+  }
+  // the node is loaded in two parts, the head for the box and the rest once the box is met; a triangle is three vec4u
+  {
+    assert.match(SCENE_TRACE_PROBE, /var nd=stNodeHead\(node\);/)
+    assert.match(SCENE_TRACE_PROBE, /nd=stNodeOpen\(nd,node\);/)
+    assert.doesNotMatch(SCENE_TRACE_PROBE, /stCorner|nd\.grid\d\[/)
+  }
 })
 
 test('the trace holds no accumulation of its own: it asks the program’s stAccumulates (default never) after the masks’ any-hit test and before the first hit of an any-hit ray ends it', () => {
@@ -200,7 +209,7 @@ test('the trace holds no accumulation of its own: it asks the program’s stAccu
   assert.doesNotMatch(SCENE_TRACE_PROBE, /stVisibility/)
   const triangle = SCENE_TRACE_PROBE.slice(
     SCENE_TRACE_PROBE.indexOf('fn stTriangle'),
-    SCENE_TRACE_PROBE.indexOf('fn stBarycentric'),
+    SCENE_TRACE_PROBE.indexOf('fn stBlas'),
   )
   assert.ok(triangle.indexOf('stMaskKeeps') < triangle.indexOf('stAccumulates'))
   assert.ok(triangle.indexOf('stAccumulates') < triangle.indexOf('stDone=true'))
@@ -215,12 +224,6 @@ test('the parameters end with the two distances a ray that passes near hits by r
   assert.ok(P.at.skipTwoSidedDistance < P.words)
   assert.match(P.wgsl, /skipBackFaceDistance:f32,skipTwoSidedDistance:f32,/)
   assert.match(P.wgsl, /viewDistanceScale:f32,skipsTranslucentSections:u32,/)
-})
-
-test('the node is loaded in two parts, the head for the box and the rest once the box is met; a triangle is three vec4u', () => {
-  assert.match(SCENE_TRACE_PROBE, /var nd=stNodeHead\(node\);/)
-  assert.match(SCENE_TRACE_PROBE, /nd=stNodeOpen\(nd,node\);/)
-  assert.doesNotMatch(SCENE_TRACE_PROBE, /stCorner|nd\.grid\d\[/)
 })
 
 test('a placement of the world DAG enters the world’s directory, which enters the actors whose cell the cut draws', () => {

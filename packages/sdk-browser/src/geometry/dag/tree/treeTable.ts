@@ -59,8 +59,7 @@ function writeWhole(table: ReturnType<typeof createRecordTexture>, tree: Placeme
     tree.nodes.buffer as ArrayBuffer,
     tree.nodes.byteOffset,
   )
-  const { order } = tree
-  table.writeTexels('Members', 0, order.length, order.buffer as ArrayBuffer, order.byteOffset)
+  writeMembers(table, tree, 0, tree.order.length)
   const always = mirroredWords(tree.always)
   table.writeTexels(
     'Always',
@@ -68,6 +67,24 @@ function writeWhole(table: ReturnType<typeof createRecordTexture>, tree: Placeme
     tree.always.set.count,
     always.buffer as ArrayBuffer,
     always.byteOffset,
+  )
+}
+
+/** Member slots `[from, to)` of `tree`'s order into `table`. */
+function writeMembers(
+  table: ReturnType<typeof createRecordTexture>,
+  tree: PlacementTree | undefined,
+  from: number,
+  to: number,
+) {
+  if (!tree || to <= from) return
+  const { order } = tree
+  table.writeTexels(
+    'Members',
+    from,
+    to - from,
+    order.buffer as ArrayBuffer,
+    order.byteOffset + from * 4,
   )
 }
 
@@ -89,14 +106,21 @@ export function createTreeTable(
   const table = createRecordTexture(device, TREE_TABLE, treeNodeCount(tree), usage, make)
   const nodeTarget = table.target('Node'),
     alwaysTarget = table.target('Always')
-  if (tree && !asleep) writeWhole(table, tree)
+  // The members the list holds as last written: what a ray walks of it (`alwaysWritten`).
+  let always = 0
+  const whole = () => {
+    if (!tree) return
+    writeWhole(table, tree)
+    always = tree.always.set.count
+  }
+  if (!asleep) whole()
   return {
     view: table.view,
     bytes: table.bytes,
     texture: table.texture,
     /** Every node, the order and the members drawn whatever the view: a tree woken in place
      *  (`../pack/packWake.ts`). */
-    writeWhole: () => tree && writeWhole(table, tree),
+    writeWhole: whole,
     /** The nodes `ids` names, increasing, as the tree holds them: a join's (`joinPlacementTree`). */
     writeNodes(ids: Int32Array) {
       if (!tree || !ids.length) return
@@ -104,17 +128,7 @@ export function createTreeTable(
       writeRanges(nodeTarget, ids, ids.length, source)
     },
     /** Member slots `[from, to)` of the tree's order. */
-    writeMembers(from: number, to: number) {
-      if (!tree || to <= from) return
-      const { order } = tree
-      table.writeTexels(
-        'Members',
-        from,
-        to - from,
-        order.buffer as ArrayBuffer,
-        order.byteOffset + from * 4,
-      )
-    },
+    writeMembers: (from: number, to: number) => writeMembers(table, tree, from, to),
     /** The places of the list of members drawn whatever the view that moved since the last write
      *  (`takeMirrored`). */
     writeAlways() {
@@ -122,6 +136,12 @@ export function createTreeTable(
       const moved = takeMirrored(tree.always),
         source = { data: mirroredWords(tree.always), sourceBase: 0, targetBase: 0, stride: 1 }
       writeRanges(alwaysTarget, moved, moved.length, source)
+      always = tree.always.set.count
+    },
+    /** The members drawn whatever the view the list holds as last written: what a pass beside the
+     *  cut walks of it, the ray query (`../cut/cutReaders.ts`, `CutTables.always`). */
+    get alwaysWritten() {
+      return always
     },
     destroy: table.destroy,
   }

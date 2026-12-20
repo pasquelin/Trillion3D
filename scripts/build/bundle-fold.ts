@@ -15,6 +15,7 @@ export const CHUNK_PREFIX = 'trillion3d-'
 export const FAMILY_MODULES = {
   webgpu: ['sdk-browser/src/frame/backend/webgpuCode.js'],
   physics: ['sdk-browser/src/physics/session/session.js'],
+  debris: ['sdk-browser/src/physics/debris/sessionDebris.js'],
   ragdoll: ['sdk-browser/src/physics/ragdoll/ragdollCode.js'],
   ragdollCatalogue: ['sdk-browser/src/physics/ragdoll/catalogueCode.js'],
   ragdollStage: ['sdk-browser/src/physics/ragdoll/ragdollStage.js'],

@@ -24,7 +24,7 @@ import { WAVE_DOUBLES, WAVE_FIELDS, type Waves } from '../../../sdk-core/src/flu
 import { joltImports, type SpawnJoltThread } from './joltThreads.ts'
 import { compiledUnderPolicy } from '../geometry/cluster/policyRefusals.ts'
 
-/** The flat C API of `joltPhysics.wasm` (`packages/physics-jolt-wasm/src/world.cpp`). */
+/** The flat C API of `joltPhysics.wasm` (`physics-jolt-wasm/drivers/jolt/world/world.cpp`). */
 interface JoltExports {
   _initialize(): void
   jolt_init(
@@ -64,6 +64,10 @@ interface JoltExports {
   jolt_overlap_buffer(): number
   jolt_overlap(): number
   jolt_overlap_hits(): number
+  /** Absent from a module built before the GPU debris met compiled tiles. */
+  jolt_shape_triangles?(handle: number): number
+  jolt_shape_triangle_buffer(): number
+  jolt_shape_triangles_release(): void
   jolt_character(): number
   jolt_broken_count(): number
   jolt_broken(i: number): number
@@ -228,6 +232,17 @@ const createIgnoreSets = (jolt: JoltExports, memory: WebAssembly.Memory) => ({
   },
 })
 
+/** The triangles of the restored shape `handle`, nine numbers each in its own frame: a copy, none for
+ *  one the module reads none of, or a module that reads none of any. */
+function shapeTriangles(jolt: JoltExports, memory: WebAssembly.Memory, handle: number) {
+  const count = jolt.jolt_shape_triangles?.(handle)
+  if (!count) return new Float32Array(0)
+  const at = jolt.jolt_shape_triangle_buffer(),
+    corners = viewAt(Float32Array, memory, at, count * 9).slice()
+  jolt.jolt_shape_triangles_release()
+  return corners
+}
+
 /** What a step leaves in the module's memory, read in place or copied: the vehicles, the soft
  *  bodies, the ragdolls, the water, the scene queries and the character. */
 function createJoltQueries(jolt: JoltExports, memory: WebAssembly.Memory) {
@@ -276,6 +291,7 @@ function createJoltQueries(jolt: JoltExports, memory: WebAssembly.Memory) {
       u32At(memory, at, queries.length).set(queries)
       return u32At(memory, jolt.jolt_cast(count), count * HIT_WORDS).slice()
     },
+    shapeTriangles: (handle: number) => shapeTriangles(jolt, memory, handle),
     /** Answers an overlap query (`OVERLAP_WORDS`) against the last step: a copy of the bodies it
      *  meets (`OVERLAP_HIT_WORDS` each). */
     overlap(query: Uint32Array) {

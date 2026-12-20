@@ -7,7 +7,7 @@ import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { matrixWindingCw } from '../../../../math/src/matrix/orientation.ts'
 import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { moveRootRows, poseEntries } from '../../frame/render/movedRoot.ts'
+import { followTurn, moveRootRows, poseEntries } from '../../frame/render/movedRoot.ts'
 import { slotRanks, type ComposeState, type SlotGroups } from './gpuComposeState.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { noteMoved } from '../roots/rootMoves.ts'
@@ -88,6 +88,26 @@ function moveGroups(rt: WebgpuPagesRuntime, state: ComposeState, slot: number) {
 /** No root linked anew: a parent's world sent alone. */
 const NO_RANKS: readonly number[] = []
 
+/** The roots of `slot`, whose parent moved, composed again by the next worlds pass, their world
+ *  versions moved. */
+function composeAgain(rt: WebgpuPagesRuntime, state: ComposeState, slot: number) {
+  const ranks = slotRanks(state, slot)
+  for (const rank of ranks) worldMoved(rt.layout.selectionRoots[rank], rank)
+  noteMoved(state.composed, ranks)
+  return ranks
+}
+
+/** The parent at `slot` moved where the GPU alone knows (`gpuParents.ts`): what follows a move follows
+ *  it (`settleSlot`), but for a turn of its winding, which a body's pose never makes, and what the CPU
+ *  reads a world for. */
+export function moveSlotOnGpu(rt: WebgpuPagesRuntime, state: ComposeState, slot: number) {
+  state.movedSince = true
+  rt.lights.mobility.moveLead(slot, state.ranksOf[slot])
+  state.slotVersions[slot] = ++state.version
+  composeAgain(rt, state, slot)
+  moveGroups(rt, state, slot)
+}
+
 /** The parent's world at `slot`, held, the slot's version drawn anew when it or a link moved; its
  *  move told to the shadow mobility and the temporal pyramid. `anew` are the roots this call linked
  *  anew or at a new local (`linkRanks`). The one decision of whether a parent moved, whoever sends
@@ -129,16 +149,16 @@ export function settleSlot(
   // it linked alone, their versions moved and each composed again where it was linked
   // (`linkRanks`): the others stand where they stood.
   if (moved || relinked || p === undefined) state.slotVersions[slot] = ++state.version
-  const ranks = moved ? slotRanks(state, slot) : anew
-  if (moved) {
-    for (const rank of ranks) worldMoved(rt.layout.selectionRoots[rank], rank)
-    noteMoved(state.composed, ranks)
-  }
+  const ranks = moved ? composeAgain(rt, state, slot) : anew
   if (turned) remakeBins(rt, state, slot)
   if (!moved && !relinked) return moved
   // The corners of its blended roots' transparent entries are written again, from the worlds the
-  // GPU composes.
-  for (const rank of ranks) poseEntries(rt, rt.layout.selectionRoots[rank])
+  // GPU composes, and a sprite's turn is taken again at its composed world (`followTurn`).
+  for (const rank of ranks) {
+    const root = rt.layout.selectionRoots[rank]
+    followTurn(rt, root, rank)
+    poseEntries(rt, root)
+  }
   // The groups a move moved fit again; a root linked anew is touched by its link
   // (`composedPlacement`), its group fitted with it.
   if (moved) moveGroups(rt, state, slot)

@@ -60,6 +60,7 @@ fn twins() -> Vec<Twin> {
             compute: |v| f64s(&[crate::scalar::trig::sin(v[0].f64())]),
         },
         crate::golden::ray_triangle::twin(),
+        crate::golden::ray_triangle::weights_twin(),
         Twin {
             file: "quaternion_normalize",
             name: "quaternion_normalize",
