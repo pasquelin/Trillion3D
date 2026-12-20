@@ -96,7 +96,7 @@ export function createWorldCuts(notices?: WorldNotices, clock?: Float64Array) {
      *  undefined while it shows none (`readingHolds.ts`, `MeshStandIn`). */
     standIn: ((mesh: Mesh) => {
       const error = state.drawnBy.get(mesh)?.standIn
-      return error === undefined ? undefined : error * largestScale(mesh.matrixWorld.elements)
+      return error === undefined ? undefined : error * mesh.matrixWorld.getMaxScaleOnAxis()
     }) satisfies MeshStandIn,
     /** The mesh no longer draws: its resource loses a user. */
     leave: (mesh: Mesh) => leave(state, mesh),
@@ -188,15 +188,6 @@ export function newResource(
     ...{ users: new Set<Mesh>(), held: false },
     ...(runtime.standIn !== undefined && { standIn: runtime.standIn }),
   }
-}
-
-/** The longest of the three axes the column-major matrix `m` turns: what it stretches a length by
- *  at most. */
-function largestScale(m: ArrayLike<number>) {
-  let most = 0
-  for (let c = 0; c < 3; c++)
-    most = Math.max(most, Math.hypot(m[c * 4], m[c * 4 + 1], m[c * 4 + 2]))
-  return most
 }
 
 /**
