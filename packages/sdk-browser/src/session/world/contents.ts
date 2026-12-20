@@ -309,8 +309,6 @@ function worldBatches(
   )
 }
 
-/** The state of a world's contents: the cuts, materials, poses and ranks, and the batches, members
- *  and joins built over them; its assemblies ask the runtime by `hooks`. */
 /** The view the page workers take a world's cuts by: its own camera (`CutOrder`), read once per
  *  post of their queue into one view (`viewPerScan`). */
 function cutView(camera: AssemblyHooks['camera']) {
@@ -319,6 +317,8 @@ function cutView(camera: AssemblyHooks['camera']) {
   return viewPerScan(() => cameraView(camera(), view))
 }
 
+/** The state of a world's contents: the cuts, materials, poses and ranks, and the batches, members
+ *  and joins built over them; its assemblies ask the runtime by `hooks`. */
 function newContentsState(
   scene: Object3D,
   notices: WorldNotices,
