@@ -39,6 +39,9 @@ export const families = {
   session: family('session', () => import('../../session/explorer.ts')),
   /** The physics session and its worker (`../../physics/worldPhysics.ts`). */
   physics: family('physics', () => import('../../physics/session/session.ts')),
+  /** The physics' debris on the GPU (`WorldPhysicsOptions.gpuDebris`), fetched by the first session of a
+   *  world that asks for them; without it they are the worker's, so a refusal is a notice. */
+  debris: family('GPU debris', () => import('../../physics/debris/sessionDebris.ts'), true),
   /** The ragdolls (`model.ragdoll`, `helper.ragdoll`): made, driven, drawn, and their guides. */
   ragdoll: family('ragdoll', () => import('../../physics/ragdoll/ragdollCode.ts')),
   /** The ragdoll's catalogue (`../../physics/ragdoll/catalogueCode.ts`): its behaviours, acts,

@@ -108,23 +108,26 @@ test("the settings families of one module's alone, each with it; the others no m
   // (the sampled lighting picks its program by `sampledLightsTexturedRectLights`); the texture
   // filtering (the headers every textured program reads by); and the view probes' light
   // (`indirectLight`). None is the instruments', the avatar's, the glTF export's nor the world grid's.
-  assert.deepEqual(MODULE_SETTING_FAMILIES, {
-    skyQuality: 'sky',
-    motionBlur: 'effects',
-    depthOfField: 'effects',
-    bloom: 'effects',
-    pathTracing: 'pathTracing',
-    densityVolumeRendering: 'volumes',
-    animation: 'deformation',
-    ambientOcclusion: 'ambientOcclusion',
-    hairStrands: 'hair',
-    lightProfile: 'lightProfiles',
-    tessellation: 'displacement',
-    bakedLightVolume: 'bakedLight',
-    cubeCapture: 'cubeCaptures',
-    translucentBounce: 'bounce',
-    marks: 'marks',
-    vehicleSounds: 'vehicleSounds',
+  // Read module by module: each module's families, sorted.
+  const byModule: Partial<Record<EngineModuleName, string[]>> = {}
+  for (const [family, module] of Object.entries(MODULE_SETTING_FAMILIES))
+    (byModule[module!] ??= []).push(family)
+  for (const families of Object.values(byModule)) families!.sort()
+  assert.deepEqual(byModule, {
+    ambientOcclusion: ['ambientOcclusion'],
+    bakedLight: ['bakedLightVolume'],
+    bounce: ['translucentBounce'],
+    cubeCaptures: ['cubeCapture'],
+    deformation: ['animation'],
+    displacement: ['tessellation'],
+    effects: ['bloom', 'depthOfField', 'motionBlur'],
+    hair: ['hairStrands'],
+    lightProfiles: ['lightProfile'],
+    marks: ['marks'],
+    pathTracing: ['pathTracing'],
+    sky: ['skyQuality'],
+    vehicleSounds: ['vehicleSounds'],
+    volumes: ['densityVolumeRendering'],
   })
 })
 

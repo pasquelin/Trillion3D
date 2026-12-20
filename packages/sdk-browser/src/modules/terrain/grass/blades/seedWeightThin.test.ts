@@ -8,7 +8,8 @@ import { bladeAcross, bladeFace, bladeFar, bladeSeenFace, bladeToEye } from './b
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { bladeHash, bladeRange, bladeUnit, type BladeSeed } from './seed.ts'
+import { bladeHash, bladeRange, type BladeSeed } from './seed.ts'
+import { bladeUnit } from './seedTwin.ts'
 import { variety, valuesAt } from './seed.fixture.ts'
 
 /** A blade's facing turned a quarter (`BladeRecord.packed`, 64 256ths): its width square to a ray

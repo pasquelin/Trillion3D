@@ -29,7 +29,11 @@ const production: KnipConfig = {
       ...root,
       // `!` marks a production pattern, which is all `--production` reads.
       entry: [...entries.map((entry) => `${entry}!`), ...TEST_CODE.map((code) => `!${code}!`)],
-      project: ['packages/**/*.{ts,mts}!', ...TEST_CODE.map((code) => `!${code}!`)],
+      project: [
+        'packages/**/*.{ts,mts}!',
+        '!packages/physics-jolt-wasm/**!',
+        ...TEST_CODE.map((code) => `!${code}!`),
+      ],
     },
   },
 }

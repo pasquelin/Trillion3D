@@ -100,7 +100,8 @@ A page dresses the folded panel as its own toolbars through custom properties se
 canvas — `--t3s-folded-surface`, `-border`, `-shadow`, `-radius`, `-text`, `-text-shadow`, `-rule`,
 `-ok`, `-warn`, `-bad` and `-blur` (a `backdrop-filter`, none by default) —, each the panel's own where
 unset; open, the panel keeps its surface.
-A page may open the details window on a tab for one mount (`StatsOptions.tab`, or
+The panel first opens folded, on every screen, until the viewer unfolds it. A page that wants the why
+window or the CPU steps opens the details window on a tab for one mount (`StatsOptions.tab`, or
 `handle.show(tab)` on a running one): it is shown, never kept as the viewer's choice. `handle.instruments` (`null` until
 the panel is mounted) gives a script the same: `read()` the last why and time windows as the
 engine gave them, the time's with the options its reader was opened with (the why window is the
