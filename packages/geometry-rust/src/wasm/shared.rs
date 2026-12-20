@@ -49,7 +49,7 @@ pub unsafe extern "C" fn cut_share_begin(request: u32, flags: u32, meta: u32) ->
 /// As `shared`.
 #[no_mangle]
 pub unsafe extern "C" fn cut_share_plan(handle: u32) -> u32 {
-    shared(handle).plan().map_or(0, |count| count as u32)
+    shared(handle).plan() as u32
 }
 
 /// Reduces the `count` groups of the planned level whose ranks lie at `groups`: 0, the bytes

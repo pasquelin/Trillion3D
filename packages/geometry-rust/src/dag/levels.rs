@@ -119,18 +119,26 @@ impl Climber {
         }
     }
 
-    /// Plans the next level over `source`: its groups made, their count returned; none once the
-    /// climb ended — fewer than two clusters left, a level of one group whose border a cut made
-    /// fills its clusters (`reduce_level`), or a level whose every group stalled (`take`).
+    /// Plans the next level over `source` (`plan_next`), `checkpoint` asked first unless the climb
+    /// ended.
     pub(crate) fn plan(
         &mut self,
         source: (&[f32], DagAttributes),
         checkpoint: &(dyn Fn() -> Result<()> + Sync),
     ) -> Result<Option<usize>> {
-        if self.ended {
-            return Ok(None);
+        if !self.ended {
+            checkpoint()?;
         }
-        checkpoint()?;
+        Ok(self.plan_next(source))
+    }
+
+    /// Plans the next level over `source`: its groups made, their count returned; none once the
+    /// climb ended — fewer than two clusters left, a level of one group whose border a cut made
+    /// fills its clusters (`reduce_level`), or a level whose every group stalled (`take`).
+    pub(crate) fn plan_next(&mut self, source: (&[f32], DagAttributes)) -> Option<usize> {
+        if self.ended {
+            return None;
+        }
         let planned = if self.current.len() < 2 {
             None
         } else {
@@ -141,7 +149,7 @@ impl Climber {
         let count = planned.as_ref().map(|planned| planned.groups.len());
         self.ended = planned.is_none();
         self.planned = planned;
-        Ok(count)
+        count
     }
 
     /// The reductions of the planned level's groups `slots` names, in that order, over `source`
