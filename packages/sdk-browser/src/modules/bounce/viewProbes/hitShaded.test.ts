@@ -86,24 +86,37 @@ test('no packed light, a blue of two or more included, carries the mark', () => 
   assert.equal(((0x7fff | SP_LIT_MARK) & SP_LIT_MARK) >>> 0, SP_LIT_MARK)
 })
 
-test('the first pass casts the ray again as the stage cast it, from a hair short of the hit, and a sun shadow ray runs the furthest a probe looks', () => {
-  const text = probeLitDirectProgram(8, [4, 4])
-  assert.match(text, /let flags=stAvoidFlags\(u32\(sp\.tracedHit\.z\)\);/)
-  assert.match(text, /litSunReach\(\)->f32\{return spMaxTrace\(\);\}/)
-  assert.match(
-    text,
-    /litBackFaceEnds\(hit:StHit\)->bool\{return !hit\.frontFace&&!hit\.twoSided;\}/,
-  )
-  assert.match(text, /fn litPath\(/)
-})
-
-test('the second pass reads the imprints for their indirect light, adds the leaking sky light, fogs only where asked and dithers by the tile noise', () => {
-  const dry = probeLitFinishProgram(8, [4, 4], false)
-  const fogged = probeLitFinishProgram(8, [4, 4], true)
-  assert.match(dry, /spSkyLeak\(direction,found\)/)
-  assert.ok(!dry.includes('spRayFogged(radiance') && fogged.includes('spRayFogged(radiance'))
-  assert.match(dry, /ditherLight\(lit,noise\)/)
-  assert.match(dry, /scConeTangent\(look\.cone\)\*hitCm/)
+test('the two lighting passes cast the ray again as the stage did, read the imprints, fog and dither where asked, and hold the light under the pre-exposure', () => {
+  // the first pass casts the ray again as the stage cast it, from a hair short of the hit, and a sun shadow ray runs the furthest a probe looks
+  {
+    const text = probeLitDirectProgram(8, [4, 4])
+    assert.match(text, /let flags=stAvoidFlags\(u32\(sp\.tracedHit\.z\)\);/)
+    assert.match(text, /litSunReach\(\)->f32\{return spMaxTrace\(\);\}/)
+    assert.match(
+      text,
+      /litBackFaceEnds\(hit:StHit\)->bool\{return !hit\.frontFace&&!hit\.twoSided;\}/,
+    )
+    assert.match(text, /fn litPath\(/)
+  }
+  // the second pass reads the imprints for their indirect light, adds the leaking sky light, fogs only where asked and dithers by the tile noise
+  {
+    const dry = probeLitFinishProgram(8, [4, 4], false)
+    const fogged = probeLitFinishProgram(8, [4, 4], true)
+    assert.match(dry, /spSkyLeak\(direction,found\)/)
+    assert.ok(!dry.includes('spRayFogged(radiance') && fogged.includes('spRayFogged(radiance'))
+    assert.match(dry, /ditherLight\(lit,noise\)/)
+    assert.match(dry, /scConeTangent\(look\.cone\)\*hitCm/)
+  }
+  // the probes’ lights are strengthened under the exposure of the view’s image (its own word of the parameters), held under its pre-exposure in the first pass and divided out in the second, which writes a finite light
+  {
+    const direct = probeLitDirectProgram(8, [4, 4])
+    const finish = probeLitFinishProgram(8, [4, 4], true)
+    assert.match(direct, /let exposure=bitcast<f32>\(sp\.lit\.y\);/)
+    for (const text of [direct, finish])
+      assert.match(text, /fn litScale\(\)->f32\{return max\(view\.preExposure\.x,1\.0e-6\);\}/)
+    assert.match(finish, /radiance\+=base\.xyz\/litScale\(\);/)
+    assert.match(finish, /let lit=makeFinite3\(spRayFogged\(/)
+  }
 })
 
 test('the passes name no reserved word', () => {
@@ -114,14 +127,4 @@ test('the passes name no reserved word', () => {
   ]) {
     assert.deepEqual(reservedNames(text), [])
   }
-})
-
-test('the probes’ lights are strengthened under the exposure of the view’s image (its own word of the parameters), held under its pre-exposure in the first pass and divided out in the second, which writes a finite light', () => {
-  const direct = probeLitDirectProgram(8, [4, 4])
-  const finish = probeLitFinishProgram(8, [4, 4], true)
-  assert.match(direct, /let exposure=bitcast<f32>\(sp\.lit\.y\);/)
-  for (const text of [direct, finish])
-    assert.match(text, /fn litScale\(\)->f32\{return max\(view\.preExposure\.x,1\.0e-6\);\}/)
-  assert.match(finish, /radiance\+=base\.xyz\/litScale\(\);/)
-  assert.match(finish, /let lit=makeFinite3\(spRayFogged\(/)
 })
