@@ -26,6 +26,7 @@ export type {
   SceneTextureId,
   StencilCompare,
 } from '../../sdk-core/src/world/material/postProcessMaterial.ts'
+export type { BodyFacing } from '../../sdk-core/src/collision/characterFacing.ts'
 export { createSafetyPolicy } from '../../sdk-core/src/runtime/safety/safety.ts'
 export type {
   CapabilityTier,
@@ -35,7 +36,6 @@ export type {
 } from '../../sdk-core/src/runtime/safety/safety.ts'
 export type { CastRayTracedShadow } from '../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
 export type { CharacterMode } from '../../sdk-core/src/collision/characterModes.ts'
-export type { BodyFacing } from '../../sdk-core/src/collision/characterFacing.ts'
 export type {
   ClipPlane,
   ClipPlaneValues,
