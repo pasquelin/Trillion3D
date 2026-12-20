@@ -17,7 +17,7 @@ import { createPageCache } from '../streaming/pageCache.ts'
 import { byteMeter } from './byteMeter.ts'
 
 const FILE = 'http://cache/world.bin'
-const LIMITS: RangeStoreLimits = { bytes: 1 << 20, entries: 1000, pending: 1 << 20 }
+const LIMITS: RangeStoreLimits = { bytes: 1 << 20, entries: 1000, pending: 1 << 20, sweep: 0 }
 
 /** An origin's Cache API held in memory: its entries by key, the reads it answered, and its puts
  *  held while `hold` is set. */
@@ -25,7 +25,7 @@ function memoryStorage() {
   const entries = new Map<string, { body: ArrayBuffer; headers: Headers }>()
   const reads: string[] = []
   const held: (() => void)[] = []
-  const state = { hold: false }
+  const state = { hold: false, listing: false }
   const keyOf = (request: RequestInfo | URL) =>
     typeof request === 'string' ? request : request instanceof URL ? request.href : request.url
   const cache = {
@@ -45,6 +45,7 @@ function memoryStorage() {
       return entries.delete(keyOf(request))
     },
     async keys() {
+      while (state.listing) await new Promise((resolve) => setTimeout(resolve, 1))
       return [...entries.keys()].map((key) => new Request(key))
     },
   }
@@ -126,7 +127,7 @@ test('a range with no validator is kept only immutable; one of another validator
 
 test('the store is bounded: past its bytes or its count, the oldest ranges go first', async () => {
   const { storage, ranges } = memoryStorage()
-  const store = cacheRangeStore(storage, { bytes: 100, entries: 8, pending: 1000 })
+  const store = cacheRangeStore(storage, { bytes: 100, entries: 8, pending: 1000, sweep: 0 })
   for (let k = 0; k < 12; k++) store.keep(FILE, k * 10, 10, bytesOf(10, k), fresh)
   await store.idle()
   const kept = ranges()
@@ -138,7 +139,12 @@ test('the store is bounded: past its bytes or its count, the oldest ranges go fi
 test('the writes waiting hold a bounded number of bytes: past it, a range is not kept', async () => {
   const memory = memoryStorage()
   memory.state.hold = true
-  const store = cacheRangeStore(memory.storage, { bytes: 1000, entries: 100, pending: 30 })
+  const store = cacheRangeStore(memory.storage, {
+    bytes: 1000,
+    entries: 100,
+    pending: 30,
+    sweep: 0,
+  })
   for (let k = 0; k < 10; k++) store.keep(FILE, k * 10, 10, bytesOf(10), fresh)
   await new Promise((resolve) => setTimeout(resolve, 0))
   memory.release()
@@ -160,7 +166,7 @@ test('the next visit reads the index once, the oldest written trimmed first, a r
   memory.reads.length = 0
   const next = cacheRangeStore(
     memory.storage,
-    { bytes: 45, entries: 100, pending: 1000 },
+    { bytes: 45, entries: 100, pending: 1000, sweep: 0 },
     () => clock,
   )
   // Kept again before the index is read: counted once, so nothing valid is trimmed for it.
@@ -243,4 +249,92 @@ test('a range its server does not mark fresh is never kept: the next visit asks 
   await cache.readRange(FILE, 0, 8)
   assert.deepEqual(ranges(), [])
   assert.equal(asked.length, 2)
+})
+
+/** The ranges the index the origin holds names, by key. */
+async function indexed(storage: CacheStorage) {
+  const stored = await (
+    await storage.open('trillion3d-ranges-2')
+  ).match('https://trillion3d.invalid/range-store-index')
+  const file = (await stored?.json()) as { urls: string[]; ranges: number[][] } | undefined
+  return (file?.ranges ?? []).map(([at, offset, length]) =>
+    rangeKey(file!.urls[at], offset, length),
+  )
+}
+
+// A range the index names but the cache lost is dropped as it is missed: the index written next no
+// longer names it, so it is neither counted in the bounds nor asked again (#1677). Mutant: forgotten
+// only, the stored index brings it back at the next write.
+test('a range missed in the cache is dropped from the index for good', async () => {
+  const memory = memoryStorage()
+  const first = cacheRangeStore(memory.storage, LIMITS)
+  first.keep(FILE, 0, 4, bytesOf(4), fresh)
+  first.keep(FILE, 4, 4, bytesOf(4), fresh)
+  await first.idle()
+  memory.entries.delete(rangeKey(FILE, 0, 4))
+  const next = cacheRangeStore(memory.storage, LIMITS)
+  assert.equal(await next.read(FILE, 0, 4), undefined)
+  await next.idle()
+  assert.deepEqual(await indexed(memory.storage), [rangeKey(FILE, 4, 4)])
+})
+
+// A return visit's first range waits for the index alone, never for the listing of every key the
+// origin holds, which the sweep does later in the background (#1677). Mutant: the listing awaited.
+test("a return visit's first read waits for the index, not for the listing of every key", async () => {
+  const memory = memoryStorage()
+  const first = cacheRangeStore(memory.storage, LIMITS)
+  first.keep(FILE, 0, 4, bytesOf(4, 7), fresh)
+  await first.idle()
+  memory.state.listing = true
+  const next = cacheRangeStore(memory.storage, LIMITS)
+  try {
+    const read = await Promise.race([
+      next.read(FILE, 0, 4),
+      new Promise((resolve) => setTimeout(() => resolve('waited'), 200)),
+    ])
+    assert.ok(read instanceof ArrayBuffer, 'read before the listing ends')
+  } finally {
+    memory.state.listing = false
+  }
+  await next.idle()
+})
+
+// A range another page wrote and named in its index within the sweep's delay is kept: the sweep
+// reads the index again before it drops a key no index names (#1677). Mutant: the sweep at the
+// first use, before the other page wrote its index — its fresh range deleted.
+test('the sweep spares a range another page names before it runs', async () => {
+  const memory = memoryStorage()
+  const other = cacheRangeStore(memory.storage, LIMITS)
+  other.keep(FILE, 0, 4, bytesOf(4), fresh)
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.deepEqual(memory.ranges(), [rangeKey(FILE, 0, 4)], 'written, its index not yet')
+  const page = cacheRangeStore(memory.storage, { ...LIMITS, sweep: 300 })
+  assert.equal(await page.read(FILE, 8, 4), undefined)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  await other.flush()
+  await page.idle()
+  assert.deepEqual(memory.ranges(), [rangeKey(FILE, 0, 4)])
+  assert.ok(await cacheRangeStore(memory.storage, LIMITS).read(FILE, 0, 4))
+  await other.idle()
+})
+
+// The keys a page dropped are kept only while the stored index still names them: one that another
+// page keeps again later is read here again (#1677). Mutant: every key dropped kept for the page's
+// life — the set grows without bound, and the range is never read again.
+test('a key dropped is forgotten once no index names it, and read again once another page keeps it', async () => {
+  const memory = memoryStorage()
+  const first = cacheRangeStore(memory.storage, LIMITS)
+  first.keep(FILE, 0, 4, bytesOf(4), fresh)
+  await first.idle()
+  memory.entries.delete(rangeKey(FILE, 0, 4))
+  const page = cacheRangeStore(memory.storage, LIMITS)
+  assert.equal(await page.read(FILE, 0, 4), undefined, 'lost: dropped')
+  await page.flush()
+  await page.flush()
+  const again = cacheRangeStore(memory.storage, LIMITS)
+  again.keep(FILE, 0, 4, bytesOf(4, 9), fresh)
+  await again.idle()
+  await page.flush()
+  assert.deepEqual([...new Uint8Array((await page.read(FILE, 0, 4))!)], [9, 9, 9, 9])
+  await page.idle()
 })
