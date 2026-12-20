@@ -17,6 +17,7 @@ import { served } from '../../geometry/streaming/served.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
+import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 
 // A cut encodes its pages in the SDK module (`runtimeCut.ts`), which the fixture instantiates from
 // the bytes the repository ships.
@@ -416,4 +417,20 @@ test('a cut that fails before its stand-in lands leaves the stand-in worn, one n
     await turns(4)
     assert.equal(coarse.released, worn ? undefined : true, worn ? 'kept: worn' : 'let go: unworn')
   }
+})
+
+// A forest of one tree placed at several sizes weighed its stand-in by the mesh's own matrix alone:
+// the largest tree's error underestimated, the veil lifted while its stand-in strayed by more than a
+// pixel (#1677). Mutant, red: `standIn` scaled by `matrixWorld` alone.
+test("an instanced mesh's stand-in error is scaled by its largest placement", async () => {
+  const cuts = createWorldCuts()
+  const trees = object.instanced(geometry.plane(10, 10, 182, 182), material.meshStandard(), 2)
+  trees.scale.set(2, 2, 2)
+  trees.updateMatrixWorld(true)
+  trees.setMatrixAt(0, new Matrix4().makeTranslation(5, 0, 0))
+  trees.setMatrixAt(1, new Matrix4().makeScale(3, 3, 3))
+  const first = (await cuts.of(trees))!
+  assert.ok(first.standIn! > 0, 'the stand-in is worn')
+  assert.ok(Math.abs(cuts.standIn(trees)! - first.standIn! * 6) < 1e-9, 'its largest placement')
+  cuts.dispose()
 })
