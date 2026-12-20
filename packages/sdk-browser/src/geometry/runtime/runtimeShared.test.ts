@@ -5,7 +5,7 @@ import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts
 import '../../wasm/sdkWasm.fixture.ts'
 import { cutDrawnTriangles, cutShareOf, sharesCut } from './runtimeCut.ts'
 import { packDrawn, unpackDrawn } from './runtimePack.ts'
-import { handSource, helpSharedCut, leadSharedCut } from '../work/sharedCut.ts'
+import { helpSharedCut, leadSharedCut } from '../work/sharedCut.ts'
 import type { PageCutPayload } from '../../../../sdk-core/src/page/taskContracts.ts'
 
 // A static surface's cut shared by the page workers (`cut_share_*`, `geometry-rust/src/wasm/shared.rs`)
@@ -41,16 +41,13 @@ test('a cut shared by a leader and its helpers is the cut of one worker, to the 
   const helping = channels.map(async ({ port2 }) =>
     helpSharedCut(async (source) => (await cutShareOf(unpackDrawn(source).drawn, true))!, port2),
   )
-  handSource(
+  const shared = await leadSharedCut(
+    () => leader,
     channels.map(({ port1 }) => port1),
     packDrawn(drawn, false, true),
   )
-  const shared = await leadSharedCut(
-    leader,
-    channels.map(({ port1 }) => port1),
-  )
   await Promise.all(helping)
-  assert.equal(said(shared), alone)
+  assert.equal(said(shared!), alone)
 })
 
 test('a climb let go unfinished, or finished before it climbed, frees its handle once', async () => {
@@ -100,10 +97,9 @@ test('a large cut in one level is spread over its helpers and is the cut of one 
     }, port2),
   )
   const ports = channels.map(({ port1 }) => port1)
-  handSource(ports, packDrawn(drawn, false, false))
   // The helpers begun and joined before the leader deals the parts.
-  await new Promise((resolve) => setTimeout(resolve, 100))
-  const shared = await leadSharedCut(leader, ports)
+  const begun = async () => (await new Promise((resolve) => setTimeout(resolve, 100)), leader)
+  const shared = (await leadSharedCut(begun, ports, packDrawn(drawn, false, false)))!
   await Promise.all(helping)
   assert.ok(helped > 0, 'a helper clustered a part')
   assert.equal(said(shared), said(alone))
