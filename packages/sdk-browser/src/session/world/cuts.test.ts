@@ -8,7 +8,7 @@ import { createWorldCuts, newCutsState, standInFor, widenCutOrder, type Cut } fr
 import { flatFaces, flatFacesOf } from '../../placement/coplanar/flatFaces.ts'
 import { readPoints } from '../../../../sdk-core/src/world/geometry/bounds.ts'
 import { everyTriangle } from '../../../../sdk-core/src/world/geometry/corners.ts'
-import { cutRank, followPageWorkView } from '../../geometry/work/host.ts'
+import { cutRank } from '../../geometry/work/host.ts'
 import { LOAD_PRIORITY, loadRank } from '../../geometry/streaming/viewBand.ts'
 import { memoryCutStore, withCutStore } from '../../geometry/runtime/cutStore.fixture.ts'
 import type { CutStore } from '../../geometry/runtime/cutStore.ts'
@@ -272,16 +272,14 @@ test('a cut is ranked by the box of every mesh that asked it, read as the view s
   const behind = object.mesh(shape, material.meshStandard())
   behind.position.set(0, 0, 10)
   behind.updateMatrixWorld()
-  const order = widenCutOrder({}, behind)
-  assert.deepEqual(Array.from(order.box!), [0, 0, 10, 1, 1, 10])
   const pose = { eye: [0.5, 0.5, 0], axis: [0, 0, -1] }
-  const unfollow = followPageWorkView(() => pose)
+  const order = widenCutOrder({ view: () => pose }, behind)
+  assert.deepEqual(Array.from(order.box!), [0, 0, 10, 1, 1, 10])
   const rank = cutRank(order)
   assert.equal(rank(), loadRank(2), 'behind the view alone')
   widenCutOrder(order, ahead)
   assert.deepEqual(Array.from(order.box!), [0, 0, -10, 1, 1, 10])
   assert.equal(rank(), loadRank(0), 'a mesh ahead joined it: ahead')
-  unfollow()
 })
 
 // A mesh's load priority never reached the workers' queue: a critical one waited behind every band
@@ -293,16 +291,14 @@ test('a cut is ranked by the highest load priority of the meshes that asked it',
   const plain = object.mesh(shape, material.meshStandard())
   plain.position.set(0, 0, 10)
   plain.updateMatrixWorld()
-  const order = widenCutOrder({}, plain)
+  const order = widenCutOrder({ view: () => ({ eye: [0.5, 0.5, 0], axis: [0, 0, -1] }) }, plain)
   assert.equal(order.priority, LOAD_PRIORITY.normal)
   const player = object.mesh(shape, material.meshStandard())
   ;(player as { loadPriority: unknown }).loadPriority = 'critical'
   player.position.set(0, 0, 10)
   player.updateMatrixWorld()
   widenCutOrder(order, player)
-  const unfollow = followPageWorkView(() => ({ eye: [0.5, 0.5, 0], axis: [0, 0, -1] }))
   assert.equal(cutRank(order)(), loadRank(2, LOAD_PRIORITY.critical), 'behind, yet first')
-  unfollow()
 })
 
 // A large static surface showed nothing for the seconds of its cut: one tree, 6.2 s (#1677). Its

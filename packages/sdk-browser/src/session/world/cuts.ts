@@ -72,9 +72,14 @@ export type Cut = {
  * `counts.duplicates` says how often the table folded one onto another, `counts.cuts` how many cuts
  * it made. A dynamic geometry is read by `dynamic` instead, and never hashed; one its
  * rewrites turned dynamic is read here again once it rests on `clock` (`dynamic/dynamicSettle.ts`).
+ * The page workers take its cuts in the order of `view`, the world's own (`CutOrder`).
  */
-export function createWorldCuts(notices?: WorldNotices, clock?: Float64Array) {
-  const state = newCutsState(notices, clock),
+export function createWorldCuts(
+  notices?: WorldNotices,
+  clock?: Float64Array,
+  view?: CutOrder['view'],
+) {
+  const state = newCutsState(notices, clock, view),
     { counts } = state
   const made = (cut: Cut) => void state.byKey.set(cut.key, Promise.resolve(cut))
   return joined({
@@ -119,9 +124,14 @@ function dispose(state: CutsState) {
 
 /** An empty geometry table's state (`createWorldCuts`).
  *  @internal */
-export function newCutsState(notices?: WorldNotices, clock?: Float64Array): CutsState {
+export function newCutsState(
+  notices?: WorldNotices,
+  clock?: Float64Array,
+  view?: CutOrder['view'],
+): CutsState {
   const counts = { duplicates: 0, cuts: 0 }
   return {
+    view,
     byKey: new Map(),
     notices,
     readings: new WeakMap(),
@@ -138,6 +148,8 @@ export function newCutsState(notices?: WorldNotices, clock?: Float64Array): Cuts
 /** What a world's geometry table holds (`createWorldCuts`).
  *  @internal */
 export type CutsState = {
+  /** The world's view its cuts are ranked by (`CutOrder`); none, each ranks as the first band. */
+  view?: CutOrder['view']
   byKey: Map<string, Promise<Cut | null>>
   notices?: WorldNotices
   readings: WeakMap<Geometry, Map<string, Reading>>
@@ -301,7 +313,7 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean, mesh: Me
       noticeUnknownJoints(notices, mesh, joints, unknownJoints)
     return runtime
   }
-  const order = widenCutOrder({}, mesh)
+  const order = widenCutOrder({ view: state.view }, mesh)
   const bytes = packed ?? packDrawn(drawn, blended, levels)
   // A large static surface shows its stand-in first, asked before its cut: of equal rank, it takes
   // a worker first.
