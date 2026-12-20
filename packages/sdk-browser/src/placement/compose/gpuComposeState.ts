@@ -12,6 +12,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import type { Readers } from './composeReaders.ts'
 import type { ComposeGpu } from './gpuComposeGpu.ts'
+import type { ParentWrite } from './gpuParents.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
 import {
   movedList,
@@ -126,6 +127,9 @@ function composeSlots() {
     movedSince: false,
     moving: false,
     gpu: undefined as ComposeGpu | undefined,
+    /** What writes the worlds of the parents the GPU alone holds, ahead of the worlds pass
+     *  (`gpuParents.ts`); null for none. */
+    written: null as ParentWrite | null,
   }
 }
 

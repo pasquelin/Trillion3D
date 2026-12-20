@@ -3,7 +3,7 @@
  * does, whether it is held until let go of or over by itself, what it is about (`takes`) and the
  * number of its own (`value`) with its default, bounds and unit. An act's other numbers are the
  * body's tuning (`RAGDOLL_TUNING`), so each fits any body; several run at once, each by its weight.
- * The module's laws: `packages/physics-jolt-wasm/src/ragdollActs.h`.
+ * The module's laws: `packages/physics-jolt-wasm/drivers/jolt/ragdoll/ragdollActs.h`.
  */
 import { RAGDOLL_ACT } from './ragdollLayout.ts'
 import type { RagdollTuningSpec } from './ragdollTuning.ts'

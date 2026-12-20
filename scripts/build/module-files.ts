@@ -49,7 +49,7 @@ export const MODULE_FILES = {
       'sdk-browser/src/physics/joltPhysicsThreads.wasm',
     ],
   },
-  terrain: { families: ['terrain', 'terrainGrass'], workers: [], resources: [] },
+  terrain: { families: ['terrain', 'terrainGrass', 'grassBlades'], workers: [], resources: [] },
   particles: { families: ['particles'], workers: [], resources: [] },
   // A world whose audio is off asks it not, nor does `loader.sound`, which decodes through the
   // page's audio (`pageAudio`), no module's. No worker, no worklet.

@@ -16,12 +16,11 @@ import {
  */
 export const WIND_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Degrees on the ground the wind blows toward, from the world's +X axis turning toward +Z:
-     *  0 along +X, 90 along +Z. Takes a number from 0 to 360. @defaultValue 0 */
+    /** Degrees on the ground the wind blows toward, from the world +X axis turning toward +Z: 0
+     *  along +X, 90 along +Z. Takes a number from 0 to 360. @defaultValue 0 */
     windDirection: numberSetting('windDirection', 0, [0, 360]),
-    /** Metres per second the wind blows at between its gusts, and the speed its swirls drift
-     *  at along its direction; 0 is still air. Takes a finite number of at least 0.
-     *  @defaultValue 3 */
+    /** Metres per second the wind blows at between its gusts, and the speed its swirls drift at
+     *  along its direction; 0 is still air. Takes a finite number of at least 0. @defaultValue 3 */
     windSpeed: nonNegativeSetting('windSpeed', 3),
     /** How much a gust adds to the wind's speed at its height: 1 doubles it, 0 no gust. Takes a
      *  number from 0 to 1. @defaultValue 0.5 */
@@ -29,8 +28,8 @@ export const WIND_RULES = /* @__PURE__ */ (() =>
     /** Gusts a second on average, in hertz, each rising and falling smoothly; 0 none. Takes a
      *  number from 0 to 10. @defaultValue 0.2 */
     windGustFrequency: numberSetting('windGustFrequency', 0.2, [0, 10]),
-    /** Metres across the wind's swirls: the size of the patches of stronger and weaker air that
-     *  drift over the ground. Takes a finite number above 0. @defaultValue 30 */
+    /** Metres across the wind swirls: the size of the patches of stronger and weaker air that drift
+     *  over the ground. Takes a finite number above 0. @defaultValue 30 */
     windScale: positiveSetting('windScale', 30),
   }))()
 /** The field of one setting of the wind. */
