@@ -77,7 +77,10 @@ test('both halves of a run-time field tell the time the task itself took', async
 test('a cut waits for the module compiled once here, and every worker of the pool starts greeted with it, before its task', (t) =>
   withHeldWorkers(async () => {
     t.mock.method(globalThis, 'fetch', async () => new Response(MODULE))
-    const code = (await import('./workCode.ts?warmed')) as typeof import('./workCode.ts')
+    // A module of its own, its compile not shared with this file's other imports: a specifier the
+    // type check does not resolve, the query being no file's.
+    const warmed = './workCode.ts?warmed'
+    const code = (await import(warmed)) as typeof import('./workCode.ts')
     code.admit(8)
     const drawn = {
       positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
