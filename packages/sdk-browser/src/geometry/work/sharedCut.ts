@@ -2,7 +2,8 @@
  * A MESH'S CUT SHARED BY THE PAGE WORKERS: one worker leads it (`leadSharedCut`), the others help
  * (`helpSharedCut`), each over its own climb of the same source (`ShareClimb`, the module's
  * `cut_share_*`, `geometry-rust/src/runtime/shared.rs`). Every climb reads the source and cuts
- * level 0 itself; then, level by level, the leader deals the level's groups, one at a time, to the
+ * level 0 itself — a cut in one level has its spatial parts as its one level's groups, and level 0
+ * is what they share —; then, level by level, the leader deals the level's groups, one at a time, to the
  * helpers that ask and reduces the rest itself, and every climb takes every group's reduction in
  * the groups' order. Each group reduces alone, over what the levels below left, which every climb
  * holds the same: the cut the leader finishes is the one it would cut alone, to the bit.
