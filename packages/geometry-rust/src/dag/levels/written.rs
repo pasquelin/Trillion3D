@@ -140,7 +140,8 @@ fn count(out: &mut Vec<u8>, length: usize) {
     out.extend((length as u32).to_le_bytes());
 }
 
-fn words(out: &mut Vec<u8>, values: &[u32]) {
+/// `values` after their count, each word its little-endian bytes: what `read_words` reads.
+pub(crate) fn words(out: &mut Vec<u8>, values: &[u32]) {
     count(out, values.len());
     for value in values {
         out.extend(value.to_le_bytes());
@@ -171,7 +172,8 @@ fn read_count(bytes: &mut &[u8]) -> Result<usize> {
     Ok(u32::from_le_bytes(take(bytes)?) as usize)
 }
 
-fn read_words(bytes: &mut &[u8]) -> Result<Vec<u32>> {
+/// The words `words` wrote at the start of `bytes`, read past.
+pub(crate) fn read_words(bytes: &mut &[u8]) -> Result<Vec<u32>> {
     let length = read_count(bytes)?;
     let raw = split(bytes, length.checked_mul(4).ok_or_else(corrupt)?)?;
     Ok(raw

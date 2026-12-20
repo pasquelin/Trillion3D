@@ -14,7 +14,7 @@
 //! The browser's kernels run on one thread a worker (`wasm.rs`, `cut_share_*`): a mesh's cut then
 //! spreads the reductions — nearly all of its time — over the page workers.
 use super::{flat_pages, level_settings, paged, Cut, CAPS};
-use crate::dag::{begin_levels, finish, Begun, DagAttributes};
+use crate::dag::{begin_levels, finish, read_words, words, Begun, DagAttributes};
 use crate::{invalid, Result};
 use trillion3d_page_codec::clusters::spread::{joined, spread_count, spread_parts};
 use trillion3d_page_codec::clusters::{cluster, Clustered};
@@ -36,55 +36,46 @@ enum Climb {
 }
 
 /// A cut of one level shared: its triangles' spatial parts, each its corners (`spread_parts`),
-/// whether the level is planned, and its clusters once taken.
+/// whether the level is planned, and its clusters once taken, which free the parts.
 struct Flat {
     parts: Vec<Vec<u32>>,
     planned: bool,
     taken: Option<Clustered>,
 }
 
-/// The words of `values`, each in its little-endian bytes, after `out`.
-fn put_words(out: &mut Vec<u8>, values: impl IntoIterator<Item = u32>) {
-    for value in values {
-        out.extend_from_slice(&value.to_le_bytes());
-    }
-}
-
-/// One part's clusters as bytes: their ends' count and their corners' count, then the ends and the
-/// corners, one word each.
+/// One part's clusters as bytes: their ends, then their corners, each list after its count
+/// (`dag::words`).
 fn write_part(out: &mut Vec<u8>, Clustered { indices, ends }: &Clustered) {
-    put_words(out, [ends.len() as u32, indices.len() as u32]);
-    put_words(out, ends.iter().map(|&end| end as u32));
-    put_words(out, indices.iter().copied());
+    let ends: Vec<u32> = ends.iter().map(|&end| end as u32).collect();
+    words(out, &ends);
+    words(out, indices);
 }
 
 /// The clusters of `parts` parts written one after the other (`write_part`), every byte read.
-fn read_parts(written: &[u8], parts: usize) -> Result<Clustered> {
-    if !written.len().is_multiple_of(4) {
-        return Err(invalid("a part's clusters cut short"));
-    }
-    let words: Vec<u32> = (written.as_chunks::<4>().0.iter())
-        .map(|&word| u32::from_le_bytes(word))
-        .collect();
-    let mut at = 0;
-    let mut read = Vec::with_capacity(parts);
-    for _ in 0..parts {
-        let [ends, corners] = match words.get(at..at + 2) {
-            Some(&[ends, corners]) => [ends as usize, corners as usize],
-            _ => return Err(invalid("a part's clusters cut short")),
-        };
-        let body = (words.get(at + 2..at + 2 + ends + corners))
-            .ok_or_else(|| invalid("a part's clusters cut short"))?;
-        read.push(Clustered {
-            ends: body[..ends].iter().map(|&end| end as usize).collect(),
-            indices: body[ends..].to_vec(),
-        });
-        at += 2 + ends + corners;
-    }
-    if at != words.len() {
+fn read_parts(mut written: &[u8], parts: usize) -> Result<Clustered> {
+    let read = (0..parts)
+        .map(|_| {
+            let ends = read_words(&mut written)?;
+            Ok(Clustered {
+                ends: ends.into_iter().map(|end| end as usize).collect(),
+                indices: read_words(&mut written)?,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    if !written.is_empty() {
         return Err(invalid("more than the level's parts"));
     }
     Ok(joined(read))
+}
+
+/// `positions` carrying `attributes`, as a build reads its source, handed to `read`.
+fn with_source<R>(
+    positions: &[f32],
+    attributes: &[Attribute],
+    read: impl FnOnce((&[f32], DagAttributes)) -> R,
+) -> R {
+    let carried: Vec<&Attribute> = attributes.iter().collect();
+    read((positions, DagAttributes { carried: &carried }))
 }
 
 impl SharedCut {
@@ -98,13 +89,12 @@ impl SharedCut {
         levels: bool,
     ) -> Result<Self> {
         let climb = if levels {
-            let carried: Vec<&Attribute> = attributes.iter().collect();
-            Climb::Levels(begin_levels(
+            Climb::Levels(with_source(
                 &positions,
-                DagAttributes { carried: &carried },
-                indices,
-                level_settings(),
-                &|| Ok(()),
+                &attributes,
+                |(positions, read)| {
+                    begin_levels(positions, read, indices, level_settings(), &|| Ok(()))
+                },
             )?)
         } else {
             let parts = spread_count(indices.len() / 3);
@@ -125,9 +115,10 @@ impl SharedCut {
     pub fn plan(&mut self) -> Result<usize> {
         match &mut self.climb {
             Climb::Levels(Begun::Climbing(climbing)) => {
-                let carried: Vec<&Attribute> = self.attributes.iter().collect();
-                let source = (&self.positions[..], DagAttributes { carried: &carried });
-                Ok(climbing.climber.plan(source, &|| Ok(()))?.unwrap_or(0))
+                let planned = with_source(&self.positions, &self.attributes, |source| {
+                    climbing.climber.plan(source, &|| Ok(()))
+                })?;
+                Ok(planned.unwrap_or(0))
             }
             Climb::Levels(Begun::Built(_)) => Ok(0),
             Climb::Flat(flat) if flat.taken.is_some() => Ok(0),
@@ -143,9 +134,9 @@ impl SharedCut {
     pub fn reduce(&self, groups: &[usize]) -> Result<Vec<u8>> {
         match &self.climb {
             Climb::Levels(Begun::Climbing(climbing)) => {
-                let carried: Vec<&Attribute> = self.attributes.iter().collect();
-                let source = (&self.positions[..], DagAttributes { carried: &carried });
-                climbing.climber.reduce_written(source, groups)
+                with_source(&self.positions, &self.attributes, |source| {
+                    climbing.climber.reduce_written(source, groups)
+                })
             }
             Climb::Flat(flat) if flat.planned && flat.taken.is_none() => {
                 let mut out = Vec::new();
@@ -164,12 +155,14 @@ impl SharedCut {
     pub fn take(&mut self, written: &[u8]) -> Result<()> {
         match &mut self.climb {
             Climb::Levels(Begun::Climbing(climbing)) => {
-                let carried: Vec<&Attribute> = self.attributes.iter().collect();
-                let source = (&self.positions[..], DagAttributes { carried: &carried });
-                climbing.climber.take_written(source, written)
+                with_source(&self.positions, &self.attributes, |source| {
+                    climbing.climber.take_written(source, written)
+                })
             }
             Climb::Flat(flat) if flat.planned && flat.taken.is_none() => {
                 flat.taken = Some(read_parts(written, flat.parts.len())?);
+                // The parts, a copy of the source's corners, are read no more.
+                flat.parts = Vec::new();
                 Ok(())
             }
             _ => Err(invalid("no level is planned")),
