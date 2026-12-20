@@ -17,7 +17,10 @@
  * It is bounded: past `RANGE_STORE_BYTES` or `RANGE_STORE_ENTRIES`, the oldest ranges written go,
  * and the ranges out of date go as they are met. What it holds is listed in one entry of its own,
  * the index (`INDEX_KEY`), read once at its first use, so a return visit costs one read before its
- * ranges; a range no index names is dropped then. The writes waiting their turn hold at most
+ * ranges. The index is written a second after a change and as the page is hidden or left; a range
+ * no index names is dropped `RANGE_STORE_SWEEP_MS` after the first use, the index read again just
+ * before, so that what another page or the page before a reload wrote meanwhile is named by then.
+ * The writes waiting their turn hold at most
  * `RANGE_STORE_PENDING_BYTES`: past it, a range is not kept. Several pages of one origin each keep
  * their own index and merge the others' into it as they write it; a range another page writes once
  * this one read the index is not read here. It never fails a read: a store that refuses (no
@@ -41,6 +44,9 @@ const INDEX_VERSION = 1
 const TRIMMED = 0.75
 /** How long the index waits after a change before it is written: the changes of a burst once. */
 const SAVE_MS = 1000
+/** How long after its first use the store drops the ranges no index names: time for every page of
+ *  the origin to write its index. */
+export const RANGE_STORE_SWEEP_MS = 30_000
 
 /** The directives of the `Cache-Control` of `headers`, lower case. */
 const directivesOf = (headers: Headers) =>
@@ -88,6 +94,8 @@ export interface RangeStore {
   /** Keeps `bytes`, range `[offset, offset + length)` of the file at `url`, where their `answer`
    *  marks them fresh and the writes waiting leave room; a copy, taken now. */
   keep(url: string, offset: number, length: number, bytes: ArrayBuffer, answer: RangeAnswer): void
+  /** Writes the index now: as the page is hidden or left. */
+  flush(): Promise<unknown>
   /** Settled once every write asked so far landed and the index is written. */
   idle(): Promise<void>
 }
@@ -141,8 +149,9 @@ function indexFile(kept: Iterable<Kept>): IndexFile {
   return { version: INDEX_VERSION, urls, ranges }
 }
 
-/** The bounds of a store: the bytes and the ranges it keeps, the bytes its writes hold. */
-export type RangeStoreLimits = { bytes: number; entries: number; pending: number }
+/** The bounds of a store: the bytes and the ranges it keeps, the bytes its writes hold, and how
+ *  long after its first use it drops the ranges no index names. */
+export type RangeStoreLimits = { bytes: number; entries: number; pending: number; sweep: number }
 
 /** The range store over `storage`, bounded by `limits`, its clock `now`. */
 export function cacheRangeStore(
@@ -151,6 +160,7 @@ export function cacheRangeStore(
     bytes: RANGE_STORE_BYTES,
     entries: RANGE_STORE_ENTRIES,
     pending: RANGE_STORE_PENDING_BYTES,
+    sweep: RANGE_STORE_SWEEP_MS,
   },
   now = () => Date.now(),
 ): RangeStore {
@@ -168,6 +178,7 @@ export function cacheRangeStore(
   /** The bytes of the ranges written and not yet landed. */
   let pending = 0
   let loading: Promise<void> | undefined
+  let sweeping: Promise<void> | undefined
   let saving: Promise<unknown> = Promise.resolve()
   let timer: ReturnType<typeof setTimeout> | undefined
   /** `change` of `key` once the writes of that key asked before it landed. */
@@ -205,12 +216,14 @@ export function cacheRangeStore(
     }
   }
   /** The ranges `listed` names joined to those known, none this page dropped nor out of date, the
-   *  whole in the order written. */
+   *  whole in the order written; a key dropped that `listed` no longer names forgotten. */
   const merge = (listed: Kept[]) => {
     const at = now()
     let added = false
+    const named = new Set<string>()
     for (const kept of listed) {
       const key = rangeKey(kept.url, kept.offset, kept.length)
+      named.add(key)
       if (index.has(key) || dropped.has(key)) continue
       if (kept.expires <= at) {
         drop(key)
@@ -221,6 +234,7 @@ export function cacheRangeStore(
       added = true
     }
     if (added) index = new Map([...index].sort(([, a], [, b]) => a.written - b.written))
+    for (const key of dropped) if (!named.has(key)) dropped.delete(key)
     trim()
   }
   /** The index the origin holds merged into the one known. */
@@ -228,14 +242,22 @@ export function cacheRangeStore(
     const stored = await cache.match(INDEX_KEY)
     merge(readIndex(stored ? await stored.json() : null))
   }
-  /** The index the origin holds, read once; then every range no index names dropped. */
+  /** The index the origin holds, read again, then every range it and this page's index do not
+   *  name dropped. */
+  const sweep = async () => {
+    const cache = await open()
+    await mergeStored(cache)
+    for (const request of await cache.keys())
+      if (request.url !== INDEX_KEY && !index.has(request.url) && !chains.has(request.url))
+        void write(request.url, (held) => held.delete(request))
+  }
+  /** The index the origin holds, read once; the sweep (`sweep`) later, in the background. */
   const load = () =>
     (loading ??= (async () => {
-      const cache = await open()
-      await mergeStored(cache)
-      for (const request of await cache.keys())
-        if (request.url !== INDEX_KEY && !index.has(request.url) && !chains.has(request.url))
-          void write(request.url, (held) => held.delete(request))
+      await mergeStored(await open())
+      sweeping = new Promise<void>((resolve) => setTimeout(resolve, limits.sweep))
+        .then(sweep)
+        .catch(() => {})
     })().catch(() => {}))
   /** The index written, the others' merged into it first. */
   const flush = () => {
@@ -270,7 +292,7 @@ export function cacheRangeStore(
         return void drop(key)
       try {
         const response = await (await open()).match(key)
-        if (!response) return void (chains.has(key) || forget(key))
+        if (!response) return void (chains.has(key) || drop(key))
         const bytes = await response.arrayBuffer()
         return bytes.byteLength === length ? bytes : void drop(key)
       } catch {
@@ -299,11 +321,13 @@ export function cacheRangeStore(
         try {
           await cache.put(key, response)
         } catch {
-          if (index.get(key)?.written === at) forget(key)
+          if (index.get(key)?.written === at) drop(key)
         }
       }).then(() => (pending -= length))
     },
+    flush,
     async idle() {
+      await sweeping
       do {
         while (chains.size) await Promise.all(chains.values())
         if (timer !== undefined) await flush()
@@ -324,6 +348,18 @@ export const rangeStores = {
     if (pageStore === undefined) {
       const storage = (globalThis as { caches?: CacheStorage }).caches
       pageStore = storage && globalThis.isSecureContext !== false ? cacheRangeStore(storage) : null
+      // The index written as the page is hidden or left: the next page names what this one kept.
+      const page = globalThis as {
+        addEventListener?: (type: string, listener: () => void) => void
+        document?: { visibilityState: string }
+      }
+      const store = pageStore
+      if (store && page.document && page.addEventListener) {
+        page.addEventListener('pagehide', () => void store.flush())
+        page.addEventListener('visibilitychange', () => {
+          if (page.document?.visibilityState === 'hidden') void store.flush()
+        })
+      }
     }
     return pageStore ?? undefined
   },
