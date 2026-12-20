@@ -20,7 +20,6 @@ test('the lit program starts compiling with prepare, before the first frame asks
   const compiled = () => renderPipelines.map((made) => made.fragment?.module.label ?? '')
   const lighting = await createDeferredLighting(device, undefined, {
     precompile: true,
-    bounce: false,
     key: { ...FULL_CONTRACT, narrow: true },
   })
   // No frame has asked anything: prepare alone started and awaits them.
@@ -44,7 +43,6 @@ test('the per-light path waits for the program the image will bind, never for th
   const { device } = fakeDevice()
   const lighting = await createDeferredLighting(device, undefined, {
     precompile: true,
-    bounce: false,
     key: { ...FULL_CONTRACT, narrow: true },
   })
   await lighting.litReady
@@ -65,7 +63,6 @@ test('the per-light path asks the pipelines of the one program the frame binds, 
       .filter((label) => /_LOCAL_UNBATCHED/.test(label))
   const lighting = await createDeferredLighting(device, undefined, {
     precompile: true,
-    bounce: false,
     key: { ...FULL_CONTRACT, narrow: true },
   })
   await lighting.litReady
