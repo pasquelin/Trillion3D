@@ -2,11 +2,29 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
-import '../../wasm/sdkWasm.fixture.ts'
+import type { SdkWasm } from '../../wasm/sdkWasm.ts'
 import { cutDrawnTriangles, cutShareOf, sharesCut } from './runtimeCut.ts'
 import { packDrawn, unpackDrawn } from './runtimePack.ts'
 import { helpSharedCut, leadSharedCut } from '../work/sharedCut.ts'
 import type { PageCutPayload } from '../../../../sdk-core/src/page/taskContracts.ts'
+
+// The module the tests are handed, its arena's refusal and its drops in this file's hands: an
+// instance's exports are frozen, so the one instantiated is copied with the two entries counted.
+const fault = { refuse: false, drops: 0 }
+const instantiate = WebAssembly.instantiate
+WebAssembly.instantiate = (async (...args: Parameters<typeof instantiate>) => {
+  const made = (await instantiate(...args)) as unknown as WebAssembly.Instance
+  const exports = made.exports as unknown as SdkWasm
+  return {
+    exports: {
+      ...exports,
+      arena_alloc: (bytes: number) => (fault.refuse ? 0 : exports.arena_alloc(bytes)),
+      cut_share_drop: (handle: number) => (fault.drops++, exports.cut_share_drop!(handle)),
+    },
+  }
+}) as typeof instantiate
+await import('../../wasm/sdkWasm.fixture.ts')
+WebAssembly.instantiate = instantiate
 
 // A static surface's cut shared by the page workers (`cut_share_*`, `geometry-rust/src/wasm/shared.rs`)
 // is the cut one worker makes (`runtime_cut`), to the bit: every page's bytes, every group, the
@@ -59,6 +77,21 @@ test('a climb let go unfinished, or finished before it climbed, frees its handle
   const dropped = (await cutShareOf(drawn, true))!
   dropped.drop()
   dropped.drop()
+})
+
+test('a climb whose finish the module refuses memory still frees its handle at its drop', async () => {
+  const drawn = drawnTriangles(geometry.sphere(1, 32, 16), 'triangles')!
+  const climb = (await cutShareOf(drawn, true))!
+  const drops = fault.drops
+  fault.refuse = true
+  try {
+    await assert.rejects(climb.finish(), /RUNTIME_CUT_MEMORY/)
+  } finally {
+    fault.refuse = false
+  }
+  climb.drop()
+  climb.drop()
+  assert.equal(fault.drops, drops + 1, 'its source and levels freed, once')
 })
 
 /** A flat grid of `n` × `n` quads, two triangles each, facing up. */
