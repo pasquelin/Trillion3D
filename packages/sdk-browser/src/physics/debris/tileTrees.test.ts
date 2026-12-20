@@ -96,7 +96,7 @@ test('the worker answers behind the commands sent before the question, which wai
   const turn = () => new Promise((done) => setTimeout(done, 5))
   const told = () => sent.filter((m) => m.type === 'tileTree').map(({ ask }) => ask)
   const writer = new CommandWriter()
-  writer.add(body(0))
+  writer.add(body(0, 0, 0, 0.5))
   receive({ type: 'commands', words: writer.take() })
   receive(asking(0, 1, 7))
   await turn()
