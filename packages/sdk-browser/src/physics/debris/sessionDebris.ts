@@ -105,7 +105,7 @@ const ownPose = ({ position, quaternion }: Bodied) => [...position.elements, ...
  *  parent. */
 function standsAt(mesh: Bodied, pose: readonly number[]) {
   const { position, quaternion } = worldPoseOf(mesh),
-    far = Math.max(1, ...pose.slice(0, 3).map(Math.abs)),
+    far = Math.max(1, Math.abs(pose[0]), Math.abs(pose[1]), Math.abs(pose[2])),
     alike = quaternion.reduce((sum, v, k) => sum + v * pose[3 + k], 0)
   return position.every((v, k) => Math.abs(v - pose[k]) < 1e-5 * far) && Math.abs(alike) > 1 - 1e-6
 }
