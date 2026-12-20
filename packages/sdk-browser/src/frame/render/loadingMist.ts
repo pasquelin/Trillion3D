@@ -4,6 +4,7 @@ import { clearValueOf } from '../../../../sdk-core/src/world/math/packedColour.t
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { bandAhead, bandOne } from '../loop/unsettled.ts'
 import type { BoxHolds } from '../../session/world/readingHolds.ts'
+import { boxPointDistance } from '../../../../math/src/geometry/boxDistance.ts'
 
 /**
  * THE LOADING MIST: while a world loads, the far world not loaded yet stands in a light mist, which
@@ -51,16 +52,6 @@ export function mistStands(rt: WebgpuPagesRuntime) {
   return !!held && held.frame === rt.run.frame
 }
 
-/** The distance from `eye` to the nearest point of the box `box` (min x, y, z, max x, y, z). */
-export function boxDistance(eye: ArrayLike<number>, box: ArrayLike<number>) {
-  let sum = 0
-  for (let k = 0; k < 3; k++) {
-    const out = Math.max(box[k] - eye[k], 0, eye[k] - box[k + 3])
-    sum += out * out
-  }
-  return Math.sqrt(sum)
-}
-
 /**
  * The distance from `eye` to the nearest box the world still has on its way past band one
  * (`inBand`, none: no band) and ahead in the view (`ahead`, none: everywhere) — what the image can
@@ -85,7 +76,9 @@ export function nearestArriving(
   for (let step = 0; step < SEARCH_STEPS; step++) {
     const mid = (low + high) / 2,
       reach = 2 ** mid
-    if (arriving((box, standIn) => past(box, standIn) && boxDistance(eye, box) < reach)) high = mid
+    const within: BoxHolds = (box, standIn) =>
+      past(box, standIn) && boxPointDistance(box, 0, eye[0], eye[1], eye[2]) < reach
+    if (arriving(within)) high = mid
     else low = mid
   }
   return 2 ** high
@@ -115,18 +108,23 @@ export function loadingMistOf(rt: WebgpuPagesRuntime, eye: ArrayLike<number>) {
   const held = shown.get(rt)
   const frame = rt.run.frame
   if (held?.frame !== frame) {
-    const on = readLoading(rt, 'loadingMist')
-    const inBand = on ? bandOne(rt) : undefined
-    const target = on
-      ? nearestArriving(rt.context.arriving, eye, inBand, inBand && bandAhead)
-      : Infinity
-    const start = on ? mistStart(held?.start, target) : undefined
+    let start: number | undefined
+    if (readLoading(rt, 'loadingMist')) {
+      const inBand = bandOne(rt)
+      const target = nearestArriving(rt.context.arriving, eye, inBand, inBand && bandAhead)
+      start = mistStart(held?.start, target)
+    }
     if (start === undefined) shown.delete(rt)
     else shown.set(rt, { start, frame })
   }
   const start = shown.get(rt)?.start
   if (start === undefined) return undefined
   const clear = clearValueOf(rt.run.clearColor)
-  block.set([start, start * MIST_SPAN, MIST_OPACITY, 0, clear.r, clear.g, clear.b, 0])
+  block[0] = start
+  block[1] = start * MIST_SPAN
+  block[2] = MIST_OPACITY
+  block[4] = clear.r
+  block[5] = clear.g
+  block[6] = clear.b
   return block
 }
