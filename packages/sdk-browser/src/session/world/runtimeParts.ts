@@ -157,14 +157,14 @@ const LATER_ROUNDS_HELD = 3
  * read are the same for every call, whatever its test, so that each call of a frame answers as one
  * would. What is asked past those rounds, or a mesh read again, is not waited for: a scene that
  * changes at every frame — a page writing a mesh's geometry each frame, a resolution that never
- * runs dry, joins that follow one another — holds the first image a bounded count of rounds, one seat and the joins then in flight, never
- * forever. Never a model still loading over the network: the indicator says that one, and the
- * image the scene holds is shown meanwhile. Given the view's test `holds` (`BoxHolds`), a round
- * waits only for the meshes it still reads in the view's band 1, or whose box is not known: those
- * beside, behind or out of the view land after the first image, which never held them. `standIn`
- * tells the error, in the mesh's units, of the coarse version a mesh still cut is drawn by
- * meanwhile, none by default (`NO_STAND_IN`): `readingHolds` weighs it. One answer per session:
- * each opening asks its own.
+ * runs dry, joins that follow one another — holds the first image a bounded count of rounds, one
+ * seat and the joins then in flight, never forever. Never a model still loading over the network:
+ * the indicator says that one, and the image the scene holds is shown meanwhile. Given the view's
+ * test `holds` (`BoxHolds`), a round waits only for the meshes it still reads in the view's band 1,
+ * or whose box is not known: those beside, behind or out of the view land after the first image,
+ * which never held them. `standIn` tells the error, in the mesh's units, of the coarse version a
+ * mesh still cut is drawn by meanwhile, none by default (`NO_STAND_IN`): `readingHolds` weighs it.
+ * One answer per session: each opening asks its own.
  *  @internal */
 export function contentsArriving(
   { state, resolves, contents }: WorldRuntimeParts,
