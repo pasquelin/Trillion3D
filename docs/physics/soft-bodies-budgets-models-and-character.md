@@ -58,7 +58,8 @@ stopped. Out of view or hidden it keeps falling, its pose and velocity read ever
 
 `createWorld(canvas, { physics: { gpuDebris: true } })` (`false` by default; no boolean:
 `TypeError`) simulates `decorative` bodies on the GPU and draws them from there, with no read of
-their poses. Without it nothing of it is loaded (`debrisOff.test.ts`). Each body counts in the
+their poses. Without it the page loads nothing of it (`debrisOff.test.ts`). The physics worker always
+carries the code that reads the tiles (`debris/tileTrees.ts`), and does not run it. Each body counts in the
 `decorative` budget, moves between two steps as any body, casts its shadow, and leaves once asleep,
 at its exact pose (`sessionDebris.test.ts`).
 
@@ -84,9 +85,20 @@ through it. A tile that its model moves waits until it stands still for a frame.
 The GPU holds 80 bytes a triangle, for each placement: 80 MiB at most.
 
 Debris in flight go on in the worker, from the last state read, when one of these comes, when the
-device is lost, or when the page moves, pushes, tunes, wakes or joints the body. That state is up to
-15 steps old. Until then `mesh.position` and `physics.velocity` stay those it was launched with, and
-scene queries do not see it.
+device is lost, or when the page moves, pushes, tunes, wakes or joints the body. The same holds when
+the page gives the body a child in flight, and when the page moves the scene in flight. That state is
+up to 15 steps old. Until then `mesh.position` and `physics.velocity` stay those it was launched with,
+and scene queries do not see it.
+
+Limits:
+
+- A contact that a static body listens for is not announced for a debris in flight on the GPU.
+- The page may put a debris in flight back at exactly its start pose. The world does not hear it,
+  because `mesh.position` has not changed. To launch it again, give the mesh a new `physics`, let a
+  frame pass, then write its position.
+- A terrain that the page rewrites (`writeHeightField`) makes the page thread rebuild the whole tree
+  of that terrain.
+- A terrain with a height that is not a number keeps all debris in the worker.
 
 ## Budgets
 
