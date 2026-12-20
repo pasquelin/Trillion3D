@@ -55,6 +55,12 @@ const download = (file: Reading, response: Response, stop: AbortController) => {
   file.download = own
 }
 
+/** Whether `url` is of another origin than the page's: its answer may hide its `Age`. */
+const foreign = (url: string) => {
+  const page = (globalThis as { location?: { origin: string } }).location
+  return page !== undefined && new URL(url).origin !== page.origin
+}
+
 /** One request of `[offset, offset + length)` of `file` at `url`, on a signal of its own that its
  *  asker's stops until the answer turns out whole: its range, kept in `store` where its server
  *  marks it fresh, or nothing once the whole file is on its way. `ranged` holds the origins known
@@ -83,7 +89,10 @@ const request = async (
     if (response.status === 206) {
       ranged.add(origin)
       const bytes = await response.arrayBuffer()
-      store?.keep(url, offset, length, bytes, response.headers)
+      store?.keep(url, offset, length, bytes, {
+        headers: response.headers,
+        crossOrigin: foreign(url),
+      })
       return bytes
     }
     if (!file.download) download(file, response, stop)
@@ -126,7 +135,7 @@ const readOf = async (
 ) => {
   const kept = await store?.read(url, offset, length)
   asked.signal?.throwIfAborted()
-  if (kept) return kept
+  if (kept) return (asked.meter?.held(url, kept.byteLength), kept)
   const origin = new URL(url).origin
   // Waiting on another range's answer, its own signal still lets it go at once.
   while (!ranged.has(origin) && file.asking)
