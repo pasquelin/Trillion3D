@@ -152,10 +152,10 @@ const readOf = async (
  * by last use as they are, every range cut from it until then; a file past the room is let go at
  * once. Either way it is asked again by the next range once it left. A range `store` gives (the
  * origin's `rangeStore.ts`, read at each range) is read from there, and one its server marks fresh
- * is kept there. Until an origin answered a
- * range, one request of a file is sent at a time and the ranges of that file asked meanwhile wait
- * on its answer: the whole file is downloaded once. A file is followed only while a read of it is under way: what it keeps once
- * read is the cache's, and the origins that answer ranges are a few words.
+ * is kept there. Until an origin answered a range, one request of a file is sent at a time and
+ * the ranges of that file asked meanwhile wait on its answer: the whole file is downloaded once. A
+ * file is followed only while a read of it is under way: what it keeps once read is the cache's,
+ * and the origins that answer ranges are a few words.
  */
 export function createRangedReads(
   files: WholeFiles,
