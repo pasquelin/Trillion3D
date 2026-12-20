@@ -102,13 +102,27 @@ export type WorkView = { readonly eye: ArrayLike<number>; readonly axis: ArrayLi
  *  priority on the one scale (`LOAD_PRIORITY`, normal by default), and the view of the world that
  *  asked it, read as a worker frees: each world's cuts by its own camera, whatever other world
  *  opens or closes meanwhile. */
-export type CutOrder = { box?: ArrayLike<number>; priority?: number; view?: () => WorkView }
+export type CutOrder = {
+  box?: ArrayLike<number>
+  priority?: number
+  view?: (scan: number) => WorkView
+}
+/** `read`, a world's view, read once per post of the workers' queue: every cut ranked under that
+ *  `scan` reads what it wrote (`WorkerLane.rank`), not the camera once per cut queued. */
+export function viewPerScan(read: () => WorkView) {
+  let at = NaN,
+    seen: WorkView
+  return (scan: number) => {
+    if (scan !== at) ((at = scan), (seen = read()))
+    return seen
+  }
+}
 /** A cut's load rank as its world's view stands when it is read (`loadRank`): its view band —
  *  ahead, beside, behind, no reach — then its priority; with no box or no view, the first band's,
  *  as prudent as asked. */
-export const cutRank = (order: CutOrder) => () => {
+export const cutRank = (order: CutOrder) => (scan: number) => {
   const { box, priority = LOAD_PRIORITY.normal, view } = order
-  const seen = box && view?.()
+  const seen = box && view?.(scan)
   return loadRank(seen ? viewStep(seen.eye, seen.axis, box, 0, Infinity) : 0, priority)
 }
 /** Drawn triangles, packed by `packDrawn`, cut into pages (`cut`), or the roots and placements

@@ -140,3 +140,25 @@ test('a queued request goes by its rank as read when a worker frees, the lowest 
     await settle()
     assert.deepEqual(postedNames(), [['first', 'unranked', 'behind', 'ahead', 'beside']])
   }))
+
+// Each worker freed ranked the whole queue, each rank reading the camera anew: N² reads of the view
+// with a meadow's 1800 cuts queued (#1677). A post names its scan, one for every rank it reads, so
+// a rank reads its view once per post. Mutant, red: no scan given (`rank?.()`).
+test('the ranks read in one post share its scan, a later post another', () =>
+  withHeldWorkers(async () => {
+    const pool = poolOf(1)
+    const scans: number[][] = []
+    const rank = (scan: number) => (scans.at(-1)!.push(scan), 0)
+    void pool.submit({ name: 'first' }, [], { long: true })
+    for (const name of ['a', 'b', 'c']) void pool.submit({ name }, [], { long: true, rank })
+    for (const name of ['first', 'a']) {
+      scans.push([])
+      HeldWorker.made[0].answer(name)
+      await settle()
+    }
+    const [one, two] = scans
+    assert.deepEqual([one.length, two.length], [3, 2], 'every rank queued read at each post')
+    assert.equal(new Set(one).size, 1, 'one scan for the post')
+    assert.equal(new Set(two).size, 1)
+    assert.notEqual(one[0], two[0], 'a later post, another scan')
+  }))

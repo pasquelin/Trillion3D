@@ -3,6 +3,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { createWorldCuts, type Cut } from './cuts.ts'
 import { cameraView } from '../../camera/world.ts'
+import { viewPerScan } from '../../geometry/work/host.ts'
 import { firstMaterial } from '../../../../sdk-core/src/contracts/material.ts'
 import { createWorldMaterials, type MaterialEntry } from './materials/materials.ts'
 import { claimGraph } from '../../materials/graph/graphSaid.ts'
@@ -310,15 +311,21 @@ function worldBatches(
 
 /** The state of a world's contents: the cuts, materials, poses and ranks, and the batches, members
  *  and joins built over them; its assemblies ask the runtime by `hooks`. */
+/** The view the page workers take a world's cuts by: its own camera (`CutOrder`), read once per
+ *  post of their queue into one view (`viewPerScan`). */
+function cutView(camera: AssemblyHooks['camera']) {
+  if (!camera) return undefined
+  const view = { eye: new Float64Array(3), axis: new Float64Array(3), up: new Float64Array(3) }
+  return viewPerScan(() => cameraView(camera(), view))
+}
+
 function newContentsState(
   scene: Object3D,
   notices: WorldNotices,
   clock: Float64Array | undefined,
   hooks: AssemblyHooks,
 ): ContentsState {
-  // The page workers take this world's cuts by its own camera (`CutOrder`).
-  const { camera } = hooks
-  const cuts = createWorldCuts(notices, clock, camera && (() => cameraView(camera()))),
+  const cuts = createWorldCuts(notices, clock, cutView(hooks.camera)),
     materials = materialsTelling(notices),
     hidden = new Set<Object3D>(),
     poses = createWorldPoses({
