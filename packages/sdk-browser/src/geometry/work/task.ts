@@ -104,13 +104,9 @@ async function cutOf(source: ArrayBuffer, transient?: boolean, share: readonly M
   const { drawn, faces, blended, levels } = unpackDrawn(source)
   const statics = sharesCut(drawn, faces, blended)
   const sharing = share.length > 0 && statics ? await import('./sharedCut.ts') : undefined
-  // The helpers begin their own climbs while this one begins.
-  sharing?.handSource(share, source)
-  const climb = sharing && (await cutShareOf(drawn, levels))
   const cut =
-    sharing && climb
-      ? await sharing.leadSharedCut(climb, share)
-      : await cutDrawnTriangles(drawn, faces, blended, levels)
+    (sharing && (await sharing.leadSharedCut(() => cutShareOf(drawn, levels), share, source))) ??
+    (await cutDrawnTriangles(drawn, faces, blended, levels))
   // Rays meet the triangles of a mesh as they stand at rest: the faces of one that does not deform,
   // with its levels or not — a static surface is cut once (`session/world/cuts.ts`).
   const tree =
