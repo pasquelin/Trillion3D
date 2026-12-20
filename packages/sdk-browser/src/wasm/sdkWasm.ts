@@ -179,8 +179,8 @@ async function compile(source: ByteSource): Promise<Compiled | null> {
     )
     return { module, pages: ownMemoryPages(bytes) }
   } catch (error) {
-    if (error instanceof EngineError) throw error
-    return null
+    if (error instanceof WebAssembly.CompileError) return null
+    throw error
   }
 }
 
