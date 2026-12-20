@@ -84,11 +84,19 @@ test('the pixel kernels upsample by the three methods, accumulate over the disoc
   assert.equal(new Set(imageEntries().map((e) => e.binding)).size, imageEntries().length)
 })
 
-test('no WGSL reserved word names anything in the reservoir programs', () => {
-  const reserved =
-    /\b(?:let|var|fn)\s+(target|set|from|ref|match|meta|pass|patch|mod|of|filter|common|shared|smooth)\b/
-  for (const code of [reservoirTraceProgram(), resampleProgram(), imageProgram()])
-    assert.doesNotMatch(code, reserved)
+test('the reservoir programs name nothing by a WGSL reserved word and hold no product name', () => {
+  // no WGSL reserved word names anything in the reservoir programs
+  {
+    const reserved =
+      /\b(?:let|var|fn)\s+(target|set|from|ref|match|meta|pass|patch|mod|of|filter|common|shared|smooth)\b/
+    for (const code of [reservoirTraceProgram(), resampleProgram(), imageProgram()])
+      assert.doesNotMatch(code, reserved)
+  }
+  // the reservoir programs hold no product name
+  {
+    for (const code of [reservoirTraceProgram(), resampleProgram(), imageProgram()])
+      assert.doesNotMatch(code, /unreal|epic|lumen|nanite|substrate|megalights|restir/i)
+  }
 })
 
 test('the occlusion trace is a fraction of half the screen’s height with a tolerance in the view’s depth, and the GGX lobe and the untonemap hold off a zero', () => {
@@ -99,11 +107,6 @@ test('the occlusion trace is a fraction of half the screen’s height with a tol
   const image = imageProgram()
   assert.match(image, /let held=max\(rough,0\.01\);\s*let alpha=held\*held;\s*let a2=alpha\*alpha;/)
   assert.match(image, /c\/max\(1\.0-rsLuma\(c\),0\.000001\)/)
-})
-
-test('the reservoir programs hold no product name', () => {
-  for (const code of [reservoirTraceProgram(), resampleProgram(), imageProgram()])
-    assert.doesNotMatch(code, /unreal|epic|lumen|nanite|substrate|megalights|restir/i)
 })
 
 test('a reservoir’s surface is read in the last image at the pixel it is seen at, whatever the jitter of either image, as a screen hit is', () => {

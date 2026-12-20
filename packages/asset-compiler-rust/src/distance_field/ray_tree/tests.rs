@@ -172,3 +172,45 @@ fn a_tree_is_made_of_the_scenes_triangles() {
         }
     }
 }
+
+// Behaviour: a meeting on its leaf's face, whose entry rounds just past its `t`, tied with another
+// at that `t`, is one the scene's walk reaches — it enters a box up to `beyond` the meeting it holds
+// — and `reached` says so: the walk's answer is kept, not asked of the scene's tree again.
+#[test]
+fn a_meeting_whose_leaf_is_entered_just_past_it_is_reached() {
+    // A triangle twice over in the plane `y = 1`, its flat leaf entered by that plane.
+    let triangle = [6.0f32, 1.0, 5.0, 7.0, 1.0, 5.0, 6.0, 1.0, 6.0];
+    let tree = Tree::from_soup(stacked(&triangle, 2));
+    let line = (
+        [8.786652719579426, 3.6528065650087296, 2.5785457501209033],
+        [-11.544892320786682, -11.217445157912689, 11.49628270947236],
+    );
+    let corners = [0, 1, 2].map(|k| [0, 1, 2].map(|j| f64::from(triangle[3 * k + j])));
+    let (t, _) =
+        trillion3d_math::geometry::triangle::ray_triangle(line.0, line.1, corners, (0.0, 1.0))
+            .expect("the ray meets the triangle");
+    let leaf = &tree.nodes[0];
+    let entry = crate::hlod::flatten::bake::tree::entered(
+        leaf,
+        (line.0, trillion3d_math::geometry::ray_box::inverse(line.1)),
+        (0.0, 1.0),
+    )
+    .expect("the ray enters the leaf");
+    assert!(
+        entry > t,
+        "the entry rounds past the meeting: {entry} for {t}"
+    );
+    let found = tree
+        .first_hit_beyond(line, 0.0, None)
+        .expect("the scene's walk meets it");
+    assert_eq!(
+        found,
+        (t, 0),
+        "the scene's walk keeps the lower of the tied slots"
+    );
+    let walker = RayTree::of(&tree, &all_directions());
+    assert!(
+        walker.reached(&tree, line, (found, t)),
+        "a tie at the entry is reached"
+    );
+}

@@ -9,16 +9,19 @@ test('the program names everything it uses', () => {
   assert.deepEqual(unresolvedNames(MARKED_DEPTH_EMIT_WGSL), [])
 })
 
-test('a pixel of no cluster keeps the far and a zero stencil, a cluster takes the depth the view drew', () => {
-  assert.match(MARKED_DEPTH_EMIT_WGSL, /if\(rowAt\(at\)==NO_ROW\)\{return 0\.0;\}/)
-  assert.match(MARKED_DEPTH_EMIT_WGSL, /DepthStencil\(vec4u\(0u\),0\.0\)/)
-  assert.match(MARKED_DEPTH_EMIT_WGSL, /textureLoad\(drawn,at,0\)/)
-})
-
-test('the stencil is the value under the mask, the whole value for the default mask', () => {
-  assert.match(MARKED_DEPTH_EMIT_WGSL, /if\(mask==0u\)\{mask=MARKED_DEPTH_VALUE_MASK;\}/)
-  assert.match(MARKED_DEPTH_EMIT_WGSL, /return word&mask;/)
-  assert.match(MARKED_DEPTH_EMIT_WGSL, /placements\[placement\]\.markedDepth/)
+test('a pixel of no cluster keeps the far and a zero stencil, a cluster takes the depth the view drew and the stencil under the mask', () => {
+  // a pixel of no cluster keeps the far and a zero stencil, a cluster takes the depth the view drew
+  {
+    assert.match(MARKED_DEPTH_EMIT_WGSL, /if\(rowAt\(at\)==NO_ROW\)\{return 0\.0;\}/)
+    assert.match(MARKED_DEPTH_EMIT_WGSL, /DepthStencil\(vec4u\(0u\),0\.0\)/)
+    assert.match(MARKED_DEPTH_EMIT_WGSL, /textureLoad\(drawn,at,0\)/)
+  }
+  // the stencil is the value under the mask, the whole value for the default mask
+  {
+    assert.match(MARKED_DEPTH_EMIT_WGSL, /if\(mask==0u\)\{mask=MARKED_DEPTH_VALUE_MASK;\}/)
+    assert.match(MARKED_DEPTH_EMIT_WGSL, /return word&mask;/)
+    assert.match(MARKED_DEPTH_EMIT_WGSL, /placements\[placement\]\.markedDepth/)
+  }
 })
 
 test('the placement record the shader reads is the layout the host writes', () => {

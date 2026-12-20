@@ -29,14 +29,17 @@ test('the stage holds the sampled textures, storage buffers and storage textures
   assert.ok(entries.filter((e) => e.buffer?.type === 'read-only-storage').length <= 8 - 3)
 })
 
-test('the ray runs from the eye to just short of the opaque depth, over the pixels a transparent surface covers', () => {
-  assert.match(code, /rttTracePath\(RttRay\(eye,dir,0\.0,dot\(opaque-eye,dir\)-0\.001\)\)/)
-  assert.match(code, /if\(frontZ!=opaqueZ\)/)
-})
-
-test('the radiance leaves the pass multiplied by the pre-exposure and held to the most a pixel brings back', () => {
-  assert.match(code, /result\.radiance\*rtt\.limits\.z/)
-  assert.match(code, /radiance\*=rtt\.limits\.y\/most/)
+test('the ray runs from the eye to just short of the opaque depth, and the radiance leaves scaled by the pre-exposure and held to the most a pixel brings back', () => {
+  // the ray runs from the eye to just short of the opaque depth, over the pixels a transparent surface covers
+  {
+    assert.match(code, /rttTracePath\(RttRay\(eye,dir,0\.0,dot\(opaque-eye,dir\)-0\.001\)\)/)
+    assert.match(code, /if\(frontZ!=opaqueZ\)/)
+  }
+  // the radiance leaves the pass multiplied by the pre-exposure and held to the most a pixel brings back
+  {
+    assert.match(code, /result\.radiance\*rtt\.limits\.z/)
+    assert.match(code, /radiance\*=rtt\.limits\.y\/most/)
+  }
 })
 
 test('the share a surface leaves to a reflection ray is the reflections’ own, and a hit’s material is read by the one resolver, an HLOD actor’s own included', () => {

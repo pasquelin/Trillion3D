@@ -1,6 +1,6 @@
 // The scene trace's oracle: a brute force over the same triangles, in doubles. Every triangle of
 // every placement the cut holds is taken from the ray tracing file, carried to the world by the
-// placement's world matrix, and met by the Möller–Trumbore test (`rayTriangle`), the nearest hit
+// placement's world matrix, and met by the engine's watertight test (`rayTriangle`), the nearest hit
 // found by trying them all. A placement of the world DAG holds the triangles of the HLOD actors
 // whose cell the cut draws as its actor in its instance, taken from the actors' records one by one,
 // never through the directory the trace walks: the directory's completeness is what the proof asks.
@@ -12,7 +12,7 @@ import {
   RAY_TRACING_TRIANGLE_BYTES,
 } from '../../../packages/sdk-core/src/contracts/rayTracingAbi.ts'
 import { RAY_TRACING_RECORD_WORDS } from '../../../packages/sdk-core/src/lighting/rayTracingFile.ts'
-import { rayTriangle } from '../../../packages/math/src/geometry/rayTriangle.ts'
+import { rayTriangle, triangleRay } from '../../../packages/math/src/geometry/rayTriangle.ts'
 import { triangleCross } from '../../../packages/math/src/geometry/triangle.ts'
 import { transformAffinePoint } from '../../../packages/math/src/vector/vector.ts'
 import { CASTS_NO_SHADOW } from '../../../packages/sdk-browser/src/visibility/shader/spriteWgsl.ts'
@@ -215,10 +215,11 @@ function pass(set: PlacedTriangles, corners: Float64Array, ray: OracleRay): Pass
   const hits: number[] = []
   const normal = [0, 0, 0]
   const [dx, dy, dz] = [ray.direction[0], ray.direction[1], ray.direction[2]]
+  const sighted = triangleRay(ray.origin, ray.direction)
   for (let i = 0; i < set.count; i++) {
     if (ray.shadow && set.noShadow[i]) continue
     if (ray.skipTranslucent && set.translucent[i]) continue
-    const t = rayTriangle(ray.origin, ray.direction, corners, i * 9, 1e-4, ray.tMax)
+    const t = rayTriangle(sighted, corners, i * 9, 1e-4, ray.tMax)
     if (t >= ray.tMax) continue
     const at = i * 9
     triangleCross(normal, 0, corners, at, at + 3, at + 6)
