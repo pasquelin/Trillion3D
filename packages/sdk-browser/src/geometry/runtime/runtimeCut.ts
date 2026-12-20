@@ -389,12 +389,13 @@ export async function cutShareOf(
         none,
       ),
     async finish() {
-      open = false
+      // The handle is the module's from its finish on, not before: a reservation refused before
+      // it leaves it to `drop`.
       const answer = withAnswer(
         module,
         0,
         none,
-        (_, meta) => entries.cut_share_finish(handle, meta),
+        (_, meta) => ((open = false), entries.cut_share_finish(handle, meta)),
         (meta) => takeHeld(module, [meta[0]])[0],
       )
       return readCut(answer)
