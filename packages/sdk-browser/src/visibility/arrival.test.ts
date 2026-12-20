@@ -175,7 +175,11 @@ test('the session stamps a root after the first image alone, the switch on, neve
   assert.equal(stampsArrival(rt(true), root), false, 'the first image is drawn whole')
   assert.equal(stampsArrival(rt(false, false), root), false, 'the switch off')
   assert.equal(stampsArrival(rt(false), page('a-leaf', { parentError: 0.5 })), false)
-  assert.equal(stampsArrival(rt(false), page('no-dag', {})), false, 'a page of no DAG')
+  assert.equal(
+    stampsArrival(rt(false), page('no-dag', {})),
+    true,
+    'a page of a flat cut is its own root',
+  )
   assert.equal(stampsArrival(rt(false), page('hlod', { parentError: null, hlodLayer: 1 })), false)
   assert.equal(
     stampsArrival(rt(false), page('glass', { parentError: null, transparent: true })),
