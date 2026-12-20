@@ -19,9 +19,8 @@ const CORNERS = 9
 
 /** Triangle soup `corners` at `scale`: a mirrored one wound the other way round, for its faces to look
  *  out as they did. */
-function soupAt(corners: Float32Array, [x, y, z]: readonly number[]) {
-  const scale = [x, y, z],
-    mirrored = x * y * z < 0
+function soupAt(corners: Float32Array, scale: readonly number[]) {
+  const mirrored = scale[0] * scale[1] * scale[2] < 0
   return {
     positions: corners.map((value, k) => value * scale[k % 3]),
     indices: Uint32Array.from({ length: corners.length / 3 }, (_, k) =>

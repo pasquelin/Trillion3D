@@ -1,6 +1,7 @@
 import { packDoubles } from '../../../../math/src/float/splitDouble.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
+import { bufferEntries } from '../../gpu/core/computeBindings.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
 import type { ParentWrite } from '../../placement/compose/gpuParents.ts'
@@ -38,8 +39,7 @@ export function createDebrisPlacing(device: GPUDevice, records: GPUBuffer) {
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
   const words = new Uint32Array(DEBRIS_PLACE_PARAMS / 4),
-    floats = new Float32Array(words.buffer),
-    origin = new Uint32Array(6)
+    floats = new Float32Array(words.buffer)
   let drawn: readonly Drawn[] = [],
     pairs = new Uint32Array(16),
     list: GPUBuffer | undefined,
@@ -49,9 +49,7 @@ export function createDebrisPlacing(device: GPUDevice, records: GPUBuffer) {
     const group = device.createBindGroup({
       label: LABEL,
       layout: pipeline.getBindGroupLayout(0),
-      entries: [params, records, flying, parents].map((buffer, binding) => ({
-        ...{ binding, resource: { buffer } },
-      })),
+      entries: bufferEntries([params, records, flying, parents]),
     })
     bound = { group, list: flying, parents }
     return group
@@ -79,8 +77,7 @@ export function createDebrisPlacing(device: GPUDevice, records: GPUBuffer) {
     at(bodies: readonly Drawn[], from: readonly number[], t: number) {
       drawn = bodies
       floats[1] = t
-      packDoubles(origin, 0, from, 0, 3)
-      for (let a = 0; a < 3; a++) words.set(origin.subarray(2 * a, 2 * a + 2), 4 + 4 * a)
+      for (let a = 0; a < 3; a++) packDoubles(words, 4 + 4 * a, from, a, 1)
     },
     dispose() {
       params.destroy()

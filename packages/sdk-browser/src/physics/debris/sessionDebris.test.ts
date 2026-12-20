@@ -4,9 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cylinder } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { debrisWorld, floor, pebble } from './debrisWorld.fixture.ts'
-
-type World = Awaited<ReturnType<typeof debrisWorld>>
+import { debrisWorld, floor, inModule, pebble } from './debrisWorld.fixture.ts'
 
 /** A world over a floor, in `t`: its fake worker put back at the end. */
 async function onFloor(t: { after(end: () => void): void }, ground = floor()) {
@@ -17,10 +15,6 @@ async function onFloor(t: { after(end: () => void): void }, ground = floor()) {
   world.log.length = 0
   return { ...world, ground }
 }
-
-/** Whether the module was sent the body `mesh` holds. */
-const inModule = ({ log }: Pick<World, 'log'>, mesh: { physics: unknown }) =>
-  log.includes(`add ${(mesh.physics as { _index: number })._index}`)
 
 test('a decorative ball flies on the GPU, the module told nothing of it, its row linked and drawn each frame', async (t) => {
   const world = await onFloor(t),
@@ -90,7 +84,7 @@ test('a push, or a lost device, hands the debris to the module where they are, a
   await world.frames(31)
   pushed.physics!.applyImpulse({ x: 1, y: 0, z: 0 })
   const { _index: one } = pushed.physics!
-  assert.deepEqual(world.log, [`add ${one}`, `velocity ${one}`, `impulse ${one}`].slice(-4))
+  assert.deepEqual(world.log, [`add ${one}`, `velocity ${one}`, `impulse ${one}`])
   assert.ok(pushed.position.y < 19.9, `where it fell to: ${pushed.position.y}`)
   assert.equal(inModule(world, other), false)
   world.fake.lose('gone')

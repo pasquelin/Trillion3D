@@ -30,13 +30,14 @@ export function createDebrisStatics(
     /** Those the page moved or wrote since the driver was given them. */
     stale = new Set<number>()
   const give = (index: number, made?: Pick<MadeBody, 'pose' | 'shape'>) => {
-    const mesh = meshes[index]
-    if (!mesh || !driver()) return
+    const mesh = meshes[index],
+      running = driver()
+    if (!mesh || !running) return
     const pose = made?.pose ?? worldPoseOf(mesh)
     const { geometry, physics, name } = mesh
     const shape = made?.shape ?? resolveShape(geometry, pose.scale, 'static', physics.shape, name)
     const body = libraryBody(mesh, { pose, shape })
-    if (body) driver()!.addStatic(index, body)
+    if (body) running.addStatic(index, body)
     else unnamed.add(index)
   }
   /** Slot `index` holds no body that stops debris any more; whether the driver met it. */
