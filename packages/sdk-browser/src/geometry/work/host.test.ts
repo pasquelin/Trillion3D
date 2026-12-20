@@ -8,6 +8,7 @@ import { pageWorkerCount } from '../../../../sdk-core/src/page/taskContracts.ts'
 import {
   configurePageWorkers,
   cutRank,
+  viewPerScan,
   pageWorkStats,
   patientTask,
   releasePageWorkers,
@@ -143,13 +144,33 @@ test("a cut ranks by its view band as its own world's view stands when read, the
     other = { eye: [0, 0, 0], axis: [0, 0, 1] }
   const view = () => pose
   const later = cutRank({ box: behind, view })
-  assert.equal(cutRank({ box: ahead, view })(), loadRank(0))
-  assert.equal(later(), loadRank(2))
-  assert.equal(cutRank({ box: behind, view: () => other })(), loadRank(0), 'another world, its own')
-  assert.equal(later(), loadRank(2), 'kept by its world, whatever the other')
-  assert.equal(cutRank({ view })(), loadRank(0), 'no box: the first band, prudent')
-  assert.equal(cutRank({ box: behind, priority: LOAD_PRIORITY.critical, view })(), loadRank(2, 0))
+  assert.equal(cutRank({ box: ahead, view })(0), loadRank(0))
+  assert.equal(later(0), loadRank(2))
+  assert.equal(
+    cutRank({ box: behind, view: () => other })(0),
+    loadRank(0),
+    'another world, its own',
+  )
+  assert.equal(later(0), loadRank(2), 'kept by its world, whatever the other')
+  assert.equal(cutRank({ view })(0), loadRank(0), 'no box: the first band, prudent')
+  assert.equal(cutRank({ box: behind, priority: LOAD_PRIORITY.critical, view })(0), loadRank(2, 0))
   pose.axis = [0, 0, 1]
-  assert.equal(later(), loadRank(0), 'read again as the view turned')
-  assert.equal(cutRank({ box: ahead })(), loadRank(0), 'no view: the first band')
+  assert.equal(later(0), loadRank(0), 'read again as the view turned')
+  assert.equal(cutRank({ box: ahead })(0), loadRank(0), 'no view: the first band')
+})
+
+// Each worker freed ranked every cut queued, each rank reading the camera anew: N² reads of the view
+// with a meadow's 1800 cuts queued (#1677). Mutant, red: the view read at each rank (`viewPerScan`
+// reading whatever the scan).
+test("a world's view is read once per post of the queue, whatever the number of cuts ranked", () => {
+  let reads = 0
+  const view = viewPerScan(() => (reads++, { eye: [0, 0, 0], axis: [0, 0, -1] }))
+  const ranks = [-11, 9, -11].map((z) => cutRank({ box: [-1, -1, z, 1, 1, z + 2], view }))
+  assert.deepEqual(
+    ranks.map((rank) => rank(1)),
+    [loadRank(0), loadRank(2), loadRank(0)],
+  )
+  assert.equal(reads, 1, 'once for the post')
+  ranks[1](2)
+  assert.equal(reads, 2, 'again at the next')
 })

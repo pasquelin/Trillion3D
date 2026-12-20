@@ -5,7 +5,7 @@ import { createPendingAnswers } from './pendingAnswers.ts'
 type Request = { id: number }
 
 /** A request waiting for a worker, with the buffers it hands over and its load rank (`WorkerLane`). */
-type Waiting<Q> = { request: Q; transfer: Transferable[]; rank?: () => number }
+type Waiting<Q> = { request: Q; transfer: Transferable[]; rank?: (scan: number) => number }
 
 /** A worker and the requests it holds, posted and not yet answered, each by id, true for a long one. */
 type Slot = { worker: Worker; held: number; ids: Map<number, boolean> }
@@ -13,21 +13,25 @@ type Slot = { worker: Worker; held: number; ids: Map<number, boolean> }
 /** How a request goes: `long` work — a mesh cut, its levels — never holds every worker,
  *  `signal` withdraws it, and `rank`, read as a worker frees, is its load rank
  *  (`../../geometry/streaming/viewBand.ts`, `loadRank`): the lowest of its queue goes first, send
- *  order between equals; none ranks as the first band, as prudent as asked (`createWorkerPool`). */
+ *  order between equals; none ranks as the first band, as prudent as asked (`createWorkerPool`).
+ *  Every rank a post reads is given its `scan`, one number per post: what each rank reads of the
+ *  view is read once for all of them (`../../geometry/work/host.ts`, `viewPerScan`). */
 export type WorkerLane = {
   readonly long?: boolean
   readonly signal?: AbortSignal
-  readonly rank?: () => number
+  readonly rank?: (scan: number) => number
 }
 /** The rank of a request with none: the first band's at the normal priority (`loadRank(0)`). */
 const UNRANKED = 128
+/** The scan the last post read its ranks under (`WorkerLane`). */
+let scans = 0
 /** The place in `queue` of the request to post next: the lowest rank as it stands now — the view
- *  moved since it was asked —, the first asked of equals. */
-function nextWaiting<Q>(queue: Waiting<Q>[]) {
+ *  moved since it was asked —, read under the post's `scan`; the first asked of equals. */
+function nextWaiting<Q>(queue: Waiting<Q>[], scan: number) {
   let at = 0,
     best = Infinity
   for (let i = 0; i < queue.length; i++) {
-    const rank = queue[i].rank?.() ?? UNRANKED
+    const rank = queue[i].rank?.(scan) ?? UNRANKED
     if (rank < best) ((best = rank), (at = i))
   }
   return at
@@ -113,6 +117,7 @@ function post<Q extends Request, A extends Request>(
   queue: Waiting<Q>[],
   long: boolean,
 ) {
+  const scan = ++scans
   while (pool.alive && queue.length) {
     let slot: Slot | undefined
     try {
@@ -123,7 +128,7 @@ function post<Q extends Request, A extends Request>(
       return false
     }
     if (!slot) return true
-    const waiting = queue.splice(nextWaiting(queue), 1)[0]
+    const waiting = queue.splice(nextWaiting(queue, scan), 1)[0]
     try {
       slot.worker.postMessage(waiting.request, waiting.transfer)
     } catch {
