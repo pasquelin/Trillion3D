@@ -3,7 +3,7 @@
 // groups' order — with no helper, helpers that join late, one that fails, one dismissed unbegun.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { handSource, helpSharedCut, leadSharedCut, type ShareClimb } from './sharedCut.ts'
+import { helpSharedCut, leadSharedCut, type ShareClimb } from './sharedCut.ts'
 
 /** Groups per level of the fake source. */
 const LEVELS = [7, 4, 2, 1]
@@ -42,7 +42,7 @@ function fakeClimb(fail?: number) {
   return climb
 }
 
-const alone = () => leadSharedCut(fakeClimb(), [])
+const alone = () => leadSharedCut(fakeClimb, [], new ArrayBuffer(8))
 
 /** The helpers on the leader's `ports` that answered `failed`, by port, counted as they answer. */
 function failures(ports: readonly MessagePort[]) {
@@ -57,7 +57,7 @@ function failures(ports: readonly MessagePort[]) {
 
 test('a cut led with no helper is the cut alone', async () => {
   const climb = fakeClimb()
-  const state = await leadSharedCut(climb, [])
+  const state = await leadSharedCut(() => climb, [], new ArrayBuffer(8))
   assert.equal(
     climb.reduced,
     LEVELS.reduce((a, b) => a + b),
@@ -71,13 +71,10 @@ test('helpers reduce some groups and the leader finishes the same cut', async ()
   const helpers = channels.map(() => fakeClimb())
   const helping = channels.map(({ port2 }, h) => helpSharedCut(() => helpers[h], port2))
   const failed = failures(channels.map(({ port1 }) => port1))
-  handSource(
+  const state = await leadSharedCut(
+    () => leader,
     channels.map(({ port1 }) => port1),
     new ArrayBuffer(8),
-  )
-  const state = await leadSharedCut(
-    leader,
-    channels.map(({ port1 }) => port1),
   )
   await Promise.all(helping)
   assert.equal(state, await alone())
@@ -108,9 +105,9 @@ test('a helper that joins late takes the levels already taken, one that fails ha
     if (leader.reduced === LEVELS[0]) helping.push(helpSharedCut(() => lateClimb, late.port2))
     return reduce(group)
   }
-  const failed = failures([late.port1, failing.port1])
-  handSource([late.port1, failing.port1], new ArrayBuffer(8))
-  assert.equal(await leadSharedCut(leader, [late.port1, failing.port1]), await alone())
+  const ports = [late.port1, failing.port1]
+  const failed = failures(ports)
+  assert.equal(await leadSharedCut(() => leader, ports, new ArrayBuffer(8)), await alone())
   await Promise.all(helping)
   assert.deepEqual(failed, [1], 'only the failing helper failed')
   assert.equal(helping.length, 2)
@@ -122,14 +119,13 @@ test('a helper begins over the source it is handed, and one dismissed first neve
   const handed = new MessageChannel()
   let got: ArrayBuffer | undefined
   const helping = helpSharedCut((source) => ((got = source), fakeClimb()), handed.port2)
-  handSource([handed.port1], new Uint8Array([1, 2, 3]).buffer)
-  assert.equal(await leadSharedCut(fakeClimb(), [handed.port1]), await alone())
+  const source = new Uint8Array([1, 2, 3]).buffer
+  assert.equal(await leadSharedCut(fakeClimb, [handed.port1], source), await alone())
   await helping
   assert.deepEqual([...new Uint8Array(got!)], [1, 2, 3])
   const { port1, port2 } = new MessageChannel()
   let begun = false
-  const leading = leadSharedCut(fakeClimb(), [port1])
-  assert.equal(await leading, await alone())
+  assert.equal(await leadSharedCut(fakeClimb, [port1], new ArrayBuffer(8)), await alone())
   await helpSharedCut(() => {
     begun = true
     return fakeClimb()
