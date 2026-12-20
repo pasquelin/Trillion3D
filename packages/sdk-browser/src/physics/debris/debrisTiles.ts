@@ -30,7 +30,7 @@ type Resident = {
   /** On the GPU. */
   on: boolean
   /** Its model moved it since the last frame: asked for once it stands still. */
-  moving: boolean
+  shifted: boolean
 }
 
 /** Why no debris may fly among the tiles; none where they may. */
@@ -131,8 +131,8 @@ function settle(t: Tiles, send: Send, most: number) {
     if (one.answer) {
       give(t, driver, index, one.answer)
       given = true
-    } else if (one.moving) {
-      one.moving = false
+    } else if (one.shifted) {
+      one.shifted = false
       more = true
     } else if (!one.asked) ask(t, index, one, send, most)
   }
@@ -152,7 +152,7 @@ export function createDebrisTiles(
   return {
     /** Tile `p`'s body is in the module, in slot `index`. */
     joined(index: number, p: Placed) {
-      const one = { p, handle: p.shape.handle, moving: false }
+      const one = { p, handle: p.shape.handle, shifted: false }
       residents.set(index, { ...one, asked: 0, counted: 0, on: false })
       waiting.add(index)
     },
@@ -171,7 +171,7 @@ export function createDebrisTiles(
       const one = residents.get(index)
       if (!one) return
       withdraw(t, index, one)
-      one.moving = true
+      one.shifted = true
       waiting.add(index)
     },
     /** The worker's answer; one to a question no longer asked, its tile moved or gone, is dropped. */
