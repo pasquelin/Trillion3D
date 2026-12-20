@@ -52,7 +52,7 @@ const kindOf = ({
   required,
   properties,
   anyOf,
-}: JsonSchemaProperty): unknown =>
+}: JsonSchemaProperty | NonNullable<JsonSchemaProperty['anyOf']>[number]): unknown =>
   anyOf
     ? kindOf(anyOf.find((one) => one.type === 'integer' || one.type === 'number') ?? anyOf[0]!)
     : type === 'array'
