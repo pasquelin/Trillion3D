@@ -132,3 +132,41 @@ test('a helper begins over the source it is handed, and one dismissed first neve
   }, port2)
   assert.equal(begun, false)
 })
+
+// Where the thread shares memory, the leader hands the source before its own level 0, which the
+// module cuts in one call that answers no message: a helper that starts meanwhile begins at once,
+// as it did before it asked (#1677). Mutant: the source handed only to a helper that asks — none
+// comes to a port that does not ask; a helper started after the cut begins all the same.
+test('sharing memory, the source goes to every helper before the leader begins, and one started after the cut begins nothing', async () => {
+  const { port1, port2 } = new MessageChannel()
+  const heard: { kind: string; source?: SharedArrayBuffer; bytes?: number }[] = []
+  const dismissed = new Promise<void>((resolve) => {
+    port2.onmessage = ({ data }) => {
+      heard.push(data)
+      if (data.kind === 'done') resolve()
+    }
+  })
+  const source = new Uint8Array([4, 5, 6]).buffer
+  // A port that never asks: what it hears was handed unasked.
+  assert.equal(await leadSharedCut(fakeClimb, [port1], source, true), await alone())
+  await dismissed
+  port2.close()
+  const [first] = heard
+  assert.equal(first.kind, 'shared', 'handed without being asked')
+  assert.deepEqual([...new Uint8Array(first.source!, 4, first.bytes)], [4, 5, 6])
+
+  const helped = new MessageChannel()
+  const helper = fakeClimb()
+  let got: ArrayBuffer | undefined
+  const helping = helpSharedCut((own) => ((got = own), helper), helped.port2)
+  const state = await leadSharedCut(fakeClimb, [helped.port1], source, true)
+  await helping
+  assert.equal(state, await alone())
+  assert.deepEqual([...new Uint8Array(got!)], [4, 5, 6], 'its own copy of the shared bytes')
+
+  const late = new MessageChannel()
+  assert.equal(await leadSharedCut(fakeClimb, [late.port1], source, true), await alone())
+  let begun = false
+  await helpSharedCut(() => ((begun = true), fakeClimb()), late.port2)
+  assert.equal(begun, false, 'the flag says the cut is made')
+})

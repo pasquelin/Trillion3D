@@ -10,10 +10,13 @@
  *
  * The leader never waits for a helper to start: one that joins late is handed the levels already
  * taken and takes them again, one that never starts is never counted on, and one that fails hands
- * its group back. A helper asks for the source once it starts, and the leader copies it only while
- * it cuts: no copy waits in the queue of a helper not yet started. The leader always ends by
- * dismissing every helper (`dismissHelpers`), so a helper started after the cut was made stops at
- * once, its source never copied.
+ * its group back. Where the thread shares memory (`crossOriginIsolated`), the leader copies the
+ * source once into shared memory and hands it to every helper before its own level 0: a helper
+ * that starts while the leader cuts begins at once, and the queue of one not yet started holds a
+ * handle, not a copy; a flag in that memory says the cut is made, so a helper that starts after it
+ * begins nothing. Elsewhere a helper asks for the source once it starts, and the leader copies it
+ * only while it cuts — answered between its steps, after its level 0. The leader always ends by
+ * dismissing every helper (`dismissHelpers`).
  */
 
 /** One worker's climb of a shared cut: the next level planned — its group count, 0 once every
@@ -31,6 +34,7 @@ export interface ShareClimb<T> {
  *  group to reduce, the level just taken, or that the cut is made. */
 type ToHelper =
   | { readonly kind: 'source'; readonly source: ArrayBuffer }
+  | { readonly kind: 'shared'; readonly source: SharedArrayBuffer; readonly bytes: number }
   | { readonly kind: 'levels'; readonly written: readonly Uint8Array[] }
   | { readonly kind: 'reduce'; readonly group: number }
   | { readonly kind: 'take'; readonly written: Uint8Array }
@@ -55,6 +59,21 @@ function nextTurn() {
     }
     channel.port2.postMessage(null)
   })
+}
+
+/** Whether this thread may hand memory to another: a page isolated from other origins. */
+export const sharesMemory = () =>
+  typeof SharedArrayBuffer !== 'undefined' &&
+  (globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated === true
+
+/** The bytes of shared memory before the source: the flag that says the cut is made. */
+const FLAG_BYTES = 4
+
+/** `source` copied into shared memory after its flag, the cut not made. */
+function sharedCopy(source: ArrayBuffer) {
+  const shared = new SharedArrayBuffer(FLAG_BYTES + source.byteLength)
+  new Uint8Array(shared, FLAG_BYTES).set(new Uint8Array(source))
+  return shared
 }
 
 /** Tells every helper on `ports` that the cut is made, and lets the ports go. */
@@ -88,13 +107,15 @@ type Level = { results: (Uint8Array | undefined)[]; next: number; returned: numb
  * Leads the shared cut of the packed `source`, its helpers on `ports`: its climb begun (`begin`),
  * every level's groups dealt to the helpers that ask, the rest reduced here, every level taken here
  * and by every helper joined; then the cut finished here and every helper dismissed, whatever
- * happened. Each helper that asks is handed its own copy of `source`, copied here, on the leader's
- * worker, never on the main thread. Undefined where `begin` gives no climb.
+ * happened. `source` is copied here, on the leader's worker, never on the main thread: once into
+ * shared memory handed to every helper at once where `shared`, else once for each helper that asks.
+ * Undefined where `begin` gives no climb.
  */
 export async function leadSharedCut<T>(
   begin: () => ShareClimb<T> | undefined | Promise<ShareClimb<T> | undefined>,
   ports: readonly MessagePort[],
   source: ArrayBuffer,
+  shared = sharesMemory(),
 ): Promise<T | undefined> {
   /** Every level taken so far, its reductions in its groups' order. */
   const log: Uint8Array[] = []
@@ -116,11 +137,20 @@ export async function leadSharedCut<T>(
     helper.group = group
     if (group !== undefined) port.postMessage({ kind: 'reduce', group } satisfies ToHelper)
   }
+  const memory = shared && ports.length ? sharedCopy(source) : undefined
+  for (const port of ports)
+    if (memory)
+      port.postMessage({
+        kind: 'shared',
+        source: memory,
+        bytes: source.byteLength,
+      } satisfies ToHelper)
   ports.forEach((port, h) => {
     const helper = helpers[h]
     port.onmessage = ({ data }: MessageEvent<ToLeader>) => {
       if (helper.failed) return
       if (data.kind === 'ready') {
+        if (memory) return
         const copy = source.slice(0)
         port.postMessage({ kind: 'source', source: copy } satisfies ToHelper, [copy])
         return
@@ -143,7 +173,7 @@ export async function leadSharedCut<T>(
   let climb: ShareClimb<T> | undefined
   try {
     // The helpers already started are handed the source before this climb cuts its level 0.
-    if (ports.length) await nextTurn()
+    if (ports.length && !memory) await nextTurn()
     climb = await begin()
     if (!climb) return undefined
     for (let count = climb.plan(); count; count = climb.plan()) {
@@ -172,13 +202,14 @@ export async function leadSharedCut<T>(
     climb?.drop()
     throw error
   } finally {
+    if (memory) Atomics.store(new Int32Array(memory, 0, 1), 0, 1)
     dismissHelpers(ports)
   }
 }
 
 /**
  * Helps the shared cut led on `port`: the source asked for, its own climb begun over the copy the
- * leader hands (`begin`), the levels the leader already took taken again, then each group dealt
+ * leader hands, or over its own copy of the shared memory the leader handed first (`begin`), the levels the leader already took taken again, then each group dealt
  * reduced and each level taken, until dismissed. Dismissed before any source came — a cut the
  * store kept, or one led to its end while this waited for a worker —, it begins nothing. A failure
  * tells the leader, which reduces the group itself.
@@ -203,11 +234,16 @@ export async function helpSharedCut(
   try {
     tell({ kind: 'ready' })
     const first = await next()
-    if (first.kind !== 'source') return
-    climb = await begin(first.source)
+    if (first.kind === 'shared') {
+      // Made while this waited for a worker: nothing to begin.
+      if (Atomics.load(new Int32Array(first.source, 0, 1), 0)) return
+      const own = new Uint8Array(first.source, FLAG_BYTES, first.bytes).slice().buffer
+      climb = await begin(own)
+    } else if (first.kind === 'source') climb = await begin(first.source)
+    else return
     tell({ kind: 'join' })
     for (let message = await next(); message.kind !== 'done'; message = await next()) {
-      if (message.kind === 'source') continue
+      if (message.kind === 'source' || message.kind === 'shared') continue
       if (message.kind === 'reduce') {
         const written = climb.reduce(message.group)
         tell({ kind: 'reduced', group: message.group, written }, [written.buffer])
