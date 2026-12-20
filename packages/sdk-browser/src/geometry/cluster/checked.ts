@@ -130,7 +130,8 @@ const blockedByPolicy = ({ named }: Read, refusal: PolicyRefusal) =>
 /** How a ranged request meets the browser's HTTP cache: not at all. Chrome locks a cache entry per
  *  address, so the ranges of one file asked together go out one at a time, each after the last
  *  answered: 128 ranges of 150 KB of one file read at 6.6 MB/s through the cache, 61 MB/s past it,
- *  on the same server. A browser keeps few ranges anyway; a whole file keeps the cache. */
+ *  on the same server. A range its server marks fresh is kept for the next visit by the engine's
+ *  own store instead, a key a range (`rangeStore.ts`); a whole file keeps the cache. */
 const RANGED_CACHE: RequestCache = 'no-store'
 
 /** Whether `headers` ask a range of the file. */

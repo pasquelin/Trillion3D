@@ -22,6 +22,7 @@ import {
 } from './controls/controlsHandle.ts'
 import { worldDiagnostic } from './handles.ts'
 import { worldPools } from './budget.ts'
+import { rangeStores } from '../../geometry/cluster/rangeStore.ts'
 import { createWorldPhysics } from '../../physics/engine.ts'
 import { worldSwitches, type WorldSwitches } from './switches.ts'
 import { benchmarkLife, worldBenchmark as benchmarkOf } from '../../modules/benchmark/engine.ts'
@@ -575,6 +576,10 @@ function builtParts(
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
   const switches: WorldSwitches = switchesOf(options, { frames, loading }, lateRuntime, benchmark)
   taken.push(switches)
+  // The ranges the world reads are kept across visits while its `loadingRangeStore` says so.
+  const loadingDisplay = switches.families.loadingDisplay
+  pools.pageCache.rangeStore = () =>
+    loadingDisplay.get('loadingRangeStore') ? rangeStores.page() : undefined
   const { particles, listener, modules, partition, vehicleSounds } = modulesWithLives(
     { canvas, switches, frames, state, headless, scene, physics: () => physics, benchmark },
     () => runtime,

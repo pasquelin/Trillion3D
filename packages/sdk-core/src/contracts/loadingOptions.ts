@@ -4,9 +4,11 @@ import { flagSetting, rulesOf, type SettingOptions } from './settingRules.ts'
  * HOW A WORLD SHOWS WHAT IS STILL LOADING (`world.loadingDisplay`; `world.loading` is what a person
  * waits for, the indicator's snapshot): whether its first image waits for the view ahead to load,
  * whether the far world not loaded yet stands in a mist that draws back as it arrives, and whether
- * what arrives after the first image appears by a dither instead of at once.
- * Run-time settings, as `./settingRules.ts` says, read by the next frame; the quality levels write
- * none of them. Each acts while the world loads alone: loaded, the image is the page's own.
+ * what arrives after the first image appears by a dither instead of at once, and whether the
+ * byte ranges it reads are kept for the next visit.
+ * Run-time settings, as `./settingRules.ts` says, read by the next frame or the next read; the
+ * quality levels write none of them. Each acts while the world loads alone: loaded, the image is
+ * the page's own.
  */
 export const LOADING_RULES = /* @__PURE__ */ (() =>
   rulesOf({
@@ -26,6 +28,12 @@ export const LOADING_RULES = /* @__PURE__ */ (() =>
      *  views other than the page's show none. Once nothing arrives, no pixel pays for it.
      *  Takes `true` or `false`. @defaultValue true */
     loadingDither: flagSetting('loadingDither', true),
+    /** Whether the byte ranges the world reads are kept in the origin's storage while their server
+     *  marks them fresh (`max-age`, `immutable`), so that the next visit reads them from there: a
+     *  ranged read goes past the browser's HTTP cache, whose lock on one address would send the
+     *  ranges of a file one at a time. Bounded, the oldest let go first; a range out of date is read
+     *  again. Off, nothing is kept or read from there. Takes `true` or `false`. @defaultValue true */
+    loadingRangeStore: flagSetting('loadingRangeStore', true),
   }))()
 /** The field of one setting of the loading. */
 export type LoadingField = keyof typeof LOADING_RULES
