@@ -141,7 +141,8 @@ nothing waits for nothing: its share is one. The shown percent is cut down, neve
 The first image waits for the view ahead to load: every cell and mesh ahead within the veil's
 reach in, or under a stand-in close enough to pass for it. `loadingVeil: false` shows each image as
 it is drawn instead, the world filling in on screen at the display's pace, and no image is held
-after the first either. `loadingVeil`, and `loadingMist` and `loadingDither` below, are settings of
+after the first either. `loadingVeil`, and `loadingMist`, `loadingDither` and `loadingRangeStore`
+below, are settings of
 `world.loadingDisplay`, options of `createWorld` too, which no quality level writes; `null` gives
 back each one's default, `true`.
 
@@ -160,11 +161,20 @@ capture, the views other than the page's and the shadows show none. Only a mesh'
 dithers: a finer level of a mesh already drawn, an HLOD actor, and a mesh that takes over from its
 stand-in still appear at once. Once nothing arrives, no pixel pays for it.
 
+The byte ranges the world reads are kept in the origin's storage while their server marks them
+fresh (`loadingRangeStore`, on by default): an answer of `Cache-Control: max-age=…` or `immutable`
+is kept until it expires, so the next visit reads those ranges with no request. A ranged read goes
+past the browser's HTTP cache, whose lock on one address would send the ranges of a file one at a
+time; the store keeps each range under a key of its own instead. An answer of `no-cache`,
+`no-store` or no lifetime is never kept. The store holds 256 MB at most, the oldest ranges let go
+first. Off, nothing is kept or read from there.
+
 ```js
 const world = createWorld('viewer', { loadingVeil: false }) // the world fills in on screen
 world.loadingDisplay = { loadingVeil: null } // the first image waits for the view ahead again
 world.loadingDisplay = { loadingMist: false } // no mist over the far world while it loads
 world.loadingDisplay = { loadingDither: false } // what arrives after the first image pops in
+world.loadingDisplay = { loadingRangeStore: false } // every visit reads its ranges from the network
 ```
 
 The veil goes at the world's first image presented, whatever still streams. A load begun after
