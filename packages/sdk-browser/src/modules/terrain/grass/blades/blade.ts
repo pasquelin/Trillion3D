@@ -2,7 +2,7 @@ import { clamp, mix, saturate } from '../../../../../../math/src/scalar/reals.ts
 import { length2, length3 } from '../../../../../../math/src/vector/vector.ts'
 import { normalMatrix3 } from '../../../../../../math/src/matrix/matrix3.ts'
 import type { CheckedBlades } from '../grassOptions.ts'
-import { bladeUnit, rand4dPcg32, smoothstepBetween } from './seed.ts'
+import { bladeUnit, rand4dPcg32, smoothstepBetween } from './seedTwin.ts'
 import { BLADE_NORMAL_BITS } from './seedWgsl.ts'
 import { putVec4 } from '../../../../gpu/core/fieldLayout.ts'
 import {

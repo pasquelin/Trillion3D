@@ -122,17 +122,23 @@ export function keepWindows(pollMs: number, keep: typeof keptWhy) {
   }, pollMs)
 }
 
-/** Closes the panel's Details window by its own close button, as a viewer does; says whether one
- *  was open. */
-export function closeDetails() {
-  const closes: HTMLElement[] = []
+/** The Details window's own close button. */
+export const DETAILS_CLOSE = 'button.t3x-close'
+/** The header of the stats panel a first visit shows folded (`layout.ts`): a click unfolds it,
+ *  so its view list and its reset button are drawn. */
+export const FOLDED_PANEL_HEAD = '.t3s[data-compact] .t3s-head'
+
+/** Clicks, as a viewer does, every element `selector` finds in the page and its shadow roots;
+ *  says whether it found one. It runs before `keepWindows`, so without `everywhere`. */
+export function clickEverywhere(selector: string) {
+  const found: HTMLElement[] = []
   const read = (root: Document | ShadowRoot) => {
-    for (const one of root.querySelectorAll<HTMLElement>('button.t3x-close')) closes.push(one)
+    for (const one of root.querySelectorAll<HTMLElement>(selector)) found.push(one)
     for (const host of root.querySelectorAll('*')) if (host.shadowRoot) read(host.shadowRoot)
   }
   read(document)
-  for (const close of closes) close.click()
-  return closes.length > 0
+  for (const one of found) one.click()
+  return found.length > 0
 }
 
 /**

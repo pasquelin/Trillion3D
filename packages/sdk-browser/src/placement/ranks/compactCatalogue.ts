@@ -14,7 +14,9 @@
  *   runners keep of them (`forgetPageIntegrationImprints`);
  * - the cover's list names an address by a record that stays where one does;
  * - the float pool gives back the blocks of the geometries no record that stays reads, nor a
- *   transparent copy the session holds (`VertexPool.release`): their room is the next source's.
+ *   transparent copy the session holds, nor a result block of the deformation (`VertexPool.release`):
+ *   their room is the next source's. A root let go after its cut was made stays in it until the
+ *   next compaction, its records already gone: its block still deforms that geometry.
  * O(records + requests + blocks), once a compaction.
  */
 import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
@@ -52,13 +54,15 @@ export function compactCatalogue(rt: WebgpuPagesCore) {
 }
 
 /** The float pool's blocks of the geometries none of `stay` reads, nor a transparent copy of the
- *  session's — of an item that stays or still to join (`setup.blendCopies`) —, given back. */
+ *  session's — of an item that stays or still to join (`setup.blendCopies`) —, nor a result block
+ *  the deformation still holds (`setup.deformationBlocks`), given back. */
 function releaseUnread(rt: WebgpuPagesCore, stay: readonly PageRec[]) {
   const { vertexPool, geometryBlocks } = rt.vis
   if (!vertexPool) return
   const read = new Set<object>()
   for (const rec of stay) read.add(rec.attributes)
   for (const copy of rt.setup.blendCopies) read.add(copy.geometry.attributes)
+  for (const block of rt.setup.deformationBlocks) if (block.pool) read.add(block.pool.attributes)
   for (const attributes of [...geometryBlocks.keys()])
     if (!read.has(attributes)) vertexPool.release(attributes)
 }

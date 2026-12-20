@@ -27,6 +27,12 @@ export type Cadence = JoinedObject & {
 /** Whether `cadence` is asked at all: a switch's one test, on while `every !== NEVER`. */
 export const isAsked = (cadence: Pick<Cadence, 'every'>) => cadence.every !== NEVER
 
+/** Whether a GPU timer whose stats are `stats` still samples images. One its last reader closed
+ *  (`sampleEveryFrames` at `NEVER`) samples none more: its last sample, however old, is no image's
+ *  of now, and its times read null. No timer: its times, null, read as they are. */
+export const timerSamples = (stats: { sampleEveryFrames: number } | null | undefined) =>
+  stats?.sampleEveryFrames !== NEVER
+
 /** The cadence of a reader that reads the samples as they come — a listened channel, debug mode,
  *  the GPU log, the stats module —: one image in twelve, and its neighbour. */
 export const READER_EVERY = 12

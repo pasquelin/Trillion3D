@@ -123,6 +123,27 @@ world.beforeFrame(() => {
 })
 ```
 
+## The character's facing
+
+The engine turns the body and says its yaw: `world.controls.bodyYaw`, radians from −Z towards −X
+as the head's yaw, where a model of the character is drawn turned (`characterFacing.ts`). At each
+update it turns toward what `bodyFacing` asks, at most `bodyTurnSpeed` (2π rad/s, a turn a second;
+0 turns it at once), by the shorter way:
+
+- `'wish'` (the default): the walk asked — keys, a stick, a script's `input` —, turned by the
+  head's yaw. Never the velocity: pushed into a wall, the body slides along it and keeps facing
+  the wall.
+- `'movement'`: the horizontal velocity, for a ball or a vehicle; under 0.1 m/s it keeps its way.
+- `'look'`: the head's yaw.
+
+Asked nothing — carried, pushed, slid — the body keeps its way. At its first update it faces as
+the head.
+
+```js
+world.controls.bodyTurnSpeed = Math.PI // a half turn a second
+world.beforeFrame(() => (hero.rotation.y = world.controls.bodyYaw)) // a model facing −Z
+```
+
 ## The character seen from outside
 
 The camera stands on the engine's one arm camera, the character's
