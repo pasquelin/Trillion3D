@@ -15,7 +15,7 @@
 //! does a level of one group whose border a cut made fills as many clusters as it holds
 //! (`border::cut_clusters`): that border is never thinned.
 mod kept;
-mod written;
+pub(super) mod written;
 
 use super::border::cut_clusters;
 use super::*;
