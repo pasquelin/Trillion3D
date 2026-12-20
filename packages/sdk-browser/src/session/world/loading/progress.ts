@@ -84,7 +84,11 @@ export type OpeningProgress = {
 
 /** The opening's progress at the world's creation: naught done. */
 export const progressAtStart = (): OpeningProgress => ({
-  ...{ device: 0, models: 0, meshes: 0, session: 0, done: 0 },
+  device: 0,
+  models: 0,
+  meshes: 0,
+  session: 0,
+  done: 0,
 })
 
 /** What the opening stands at now, as the world's loading reads it (`state.ts`): its device
