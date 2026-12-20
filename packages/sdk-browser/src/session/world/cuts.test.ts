@@ -430,3 +430,20 @@ test("an instanced mesh's stand-in error is scaled by its largest placement", as
   assert.ok(Math.abs(cuts.standIn(trees)! - first.standIn! * 6) < 1e-9, 'its largest placement')
   cuts.dispose()
 })
+
+// A large mesh left the scene while it showed its stand-in, then came back before its own cut
+// landed: its read, not fresh, was handed the stand-in let go, and `cutOf` asked again on
+// microtasks alone — the tab froze, the worker's answer never read (#1677). Mutant, red (a hang):
+// the stand-in handed once let go (`firstWorn` read as it stands).
+test('a mesh back before its cut lands, its stand-in let go, waits for its own cut', async () => {
+  const cuts = createWorldCuts()
+  const mesh = object.mesh(geometry.plane(10, 10, 182, 182), material.meshStandard())
+  const first = (await cuts.of(mesh))!
+  assert.ok(first.standIn! > 0, 'the stand-in is worn')
+  cuts.leave(mesh) // the page removes it
+  assert.ok(first.released, 'the stand-in let go with its mesh')
+  const back = (await cuts.of(mesh))! // and puts it back
+  assert.equal(back.standIn, undefined, 'its own cut once it lands')
+  assert.ok(!back.released, 'a live resource')
+  cuts.dispose()
+})
