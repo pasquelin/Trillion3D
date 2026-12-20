@@ -47,7 +47,7 @@ test('a body that asks for what the GPU does not do stays in the module', async 
   }
   asks.drum.physics = { type: 'dynamic', decorative: true }
   const heard = pebble(3)
-  heard.physics!.on('contactstart', () => {})
+  heard.physics!.on('enter', () => {})
   const pushed = pebble(3)
   pushed.physics!.applyImpulse({ x: 1, y: 0, z: 0 })
   for (const mesh of [...Object.values(asks), heard, pushed]) world.scene.add(mesh)
