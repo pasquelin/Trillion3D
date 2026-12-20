@@ -485,3 +485,30 @@ test('a cut no mesh wears is kept while a read in flight may bring its content',
   assert.equal(cuts.counts.cuts, 1, 'worn, never cut again')
   cuts.dispose()
 })
+
+// A cut whose stand-in's last mesh left waited for every fresh read in flight before it was let go:
+// on a large load or a streaming world some read always runs, and it kept its pages and its host
+// geometry through the whole load (#1677). It waits only for the reads begun before. Mutant, red:
+// every read in flight awaited, a later one included.
+test('a cut no mesh wears is let go whatever read begins after', async (t) => {
+  const cuts = createWorldCuts()
+  const plane = geometry.plane(10, 10, 182, 182)
+  const mesh = object.mesh(plane, material.meshStandard())
+  const first = (await cuts.of(mesh))!
+  assert.ok(first.standIn! > 0, 'the stand-in is worn')
+  const landed = new Promise<void>((resolve) =>
+    plane._listeners.subscribe(() => {
+      // Its own cut landed: the mesh leaves, and a read of another mesh begins, held at its turn.
+      cuts.leave(mesh)
+      t.mock.method(served, 'turn', () => new Promise(() => {}))
+      void cuts.of(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
+      resolve()
+    }),
+  )
+  await landed
+  const own = first.replaced!
+  await turns(8)
+  assert.ok(own.released, 'let go, the later read still held')
+  for (const url of own.runtime.urls) await assert.rejects(served.read(url))
+  cuts.dispose()
+})

@@ -139,7 +139,7 @@ export function newCutsState(
     counts,
     dynamic: createWorldDynamic(notices, counts, clock),
     disposed: false,
-    inFlight: 0,
+    inFlight: new Set(),
   }
 }
 
@@ -166,9 +166,8 @@ export type CutsState = {
   /** The world is gone (`dispose`): nothing is cut nor worn any more. */
   disposed: boolean
   /** The fresh reads not handed their resource yet (`resourceFor`): one may bring the content of
-   *  a cut no mesh wears (`afterReads`). `idle` settles once none is. */
-  inFlight: number
-  idle?: ReturnType<typeof createDeferred<void>>
+   *  a cut no mesh wears (`afterReads`): each settles once it was handed it. */
+  inFlight: Set<Promise<void>>
 }
 
 /** `cut` let go once no mesh draws it and no session reads it — once: its key may name a newer
@@ -188,22 +187,14 @@ function release(state: CutsState, cut: Cut) {
 }
 
 /** `cut` let go once the reads that may wear it did (`release`): those that awaited it, within a
- *  task, and the fresh reads in flight, which may bring its content from another geometry — one
- *  let go before would cut it all again. */
+ *  task, and the fresh reads in flight as it is asked, which may bring its content from another
+ *  geometry — one let go before would cut it all again. A read begun after is not waited for: on a
+ *  load that never runs dry, some read always is. */
 function afterReads(state: CutsState, cut: Cut) {
-  void (async () => {
-    do {
-      await readsIdle(state)
-      await yieldToEventLoop()
-    } while (state.inFlight)
-    release(state, cut)
-  })()
-}
-
-/** Settles once no fresh read is in flight (`inFlight`). */
-function readsIdle(state: CutsState) {
-  if (!state.inFlight) return Promise.resolve()
-  return (state.idle ??= createDeferred<void>()).promise
+  const begun = [...state.inFlight]
+  void Promise.all(begun)
+    .then(yieldToEventLoop)
+    .then(() => release(state, cut))
 }
 
 /** `cut`, which the table does not name and no mesh draws any more, let go — or, a session still
@@ -436,15 +427,16 @@ async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => voi
     reading = Object.assign(turn, { read })
     ways.set(way, reading)
   }
-  if (fresh) state.inFlight++
+  const handed = fresh ? createDeferred<void>() : undefined
+  if (handed) state.inFlight.add(handed.promise)
   try {
     const content = await reading!.read
     // The world gone while its content was read: nothing is cut for it (`cutOf`).
     return content && !state.disposed ? resourceOf(state, content, fresh, mesh) : null
   } finally {
-    if (fresh && !--state.inFlight) {
-      state.idle?.resolve()
-      state.idle = undefined
+    if (handed) {
+      state.inFlight.delete(handed.promise)
+      handed.resolve()
     }
   }
 }
