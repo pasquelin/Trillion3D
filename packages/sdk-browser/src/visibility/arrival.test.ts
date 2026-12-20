@@ -168,11 +168,17 @@ test('a root moved in its slot while its dither runs keeps its stamp, its time u
 })
 
 test('the session stamps a root after the first image alone, the switch on, never one that takes over', () => {
-  const rt = (initialLoad: boolean, loadingDither?: boolean) =>
-    ({ run: { initialLoad }, context: { loadingDither } }) as unknown as WebgpuPagesCore
+  const rt = (initialLoad: boolean, loadingDither?: boolean, imageWithheld = initialLoad) =>
+    ({
+      run: { initialLoad, imageWithheld },
+      context: { loadingDither },
+    }) as unknown as WebgpuPagesCore
   const root = page('a-root', { parentError: null })
   assert.equal(stampsArrival(rt(false), root), true)
   assert.equal(stampsArrival(rt(true), root), false, 'the first image is drawn whole')
+  // Unveiled (`loadingVeil` off), the load's images are shown as they are drawn: a row that arrives
+  // once one is on screen is dithered in, never popped, the first image itself still drawn whole.
+  assert.equal(stampsArrival(rt(true, undefined, false), root), true, 'an unveiled fill dithers')
   assert.equal(stampsArrival(rt(false, false), root), false, 'the switch off')
   assert.equal(stampsArrival(rt(false), page('a-leaf', { parentError: 0.5 })), false)
   assert.equal(
