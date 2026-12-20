@@ -93,6 +93,7 @@ export function installGpuDeviceLedger(
   const books: LedgerBooks = {
     ...options,
     live: new Map(),
+    labels: new Map(),
     forgotten: new Map(),
     unknownFormats: 0,
     liveBytes: 0,
