@@ -29,37 +29,38 @@ test('the four programs assemble, over masks in both formats', () => {
   }
 })
 
-test('a sample packs its light in 12 bits, its flags at 0x8000 and 0x4000 and its weight as a half float over them', () => {
+test('the generation packs a sample in its bits, picks as the reservoir does and picks the lights of the tile itself', () => {
   const text = STOCHASTIC_GENERATE_WGSL
-  assert.ok(text.includes('0xfffu'))
-  assert.ok(text.includes('select(0u,0x8000u,visible)|select(0u,0x4000u,completed)'))
-  assert.ok(text.includes('pack2x16float(vec2f(weight,0.0))&0xffffu)<<16u'))
-})
-
-test('the generation picks as the reservoir does: tau is the running share, the number is rescaled in the half it falls in, and a weight is the sum over the samples times its own', () => {
-  const text = STOCHASTIC_GENERATE_WGSL
-  assert.ok(text.includes('let tau=weightSum/(weightSum+picked.weight);'))
-  assert.ok(text.includes('random[s]/=tau;'))
-  assert.ok(text.includes('random[s]=(random[s]-tau)/(1.0-tau);'))
-  assert.ok(text.includes('weightSum/(f32(samples)*weight[s])'))
-  assert.ok(text.includes('log2(luminanceOf(pdf)+1.0)'))
-})
-
-test('the generation picks the lights of the tile itself: the lights that reach it by a light a lane into a mask of bits, then the candidates walked by rank', () => {
-  const text = STOCHASTIC_GENERATE_WGSL
-  assert.ok(text.includes('for(var rank=lane;rank<lightCount;rank+=64u){'))
-  assert.ok(
-    text.includes(
-      'if(tileLightReached(directLights.items[rank],box)){atomicOr(&candidateMask[rank/32u],1u<<(rank%32u));}',
-    ),
-  )
-  assert.ok(
-    text.includes('let box=tileBox(page,coord,vec2f(0.0,1.0));'),
-    'the imprint’s whole depth',
-  )
-  assert.ok(text.includes('let rank=w*32u+firstTrailingBit(bits);'))
-  // It reads no list of the tiles' lights: it writes it.
-  assert.doesNotMatch(text, /imprintTileLights|tileLightWord|tileLightMask|head\.lights/)
+  // a sample packs its light in 12 bits, its flags at 0x8000 and 0x4000 and its weight as a half float over them
+  {
+    assert.ok(text.includes('0xfffu'))
+    assert.ok(text.includes('select(0u,0x8000u,visible)|select(0u,0x4000u,completed)'))
+    assert.ok(text.includes('pack2x16float(vec2f(weight,0.0))&0xffffu)<<16u'))
+  }
+  // the generation picks as the reservoir does: tau is the running share, the number is rescaled in the half it falls in, and a weight is the sum over the samples times its own
+  {
+    assert.ok(text.includes('let tau=weightSum/(weightSum+picked.weight);'))
+    assert.ok(text.includes('random[s]/=tau;'))
+    assert.ok(text.includes('random[s]=(random[s]-tau)/(1.0-tau);'))
+    assert.ok(text.includes('weightSum/(f32(samples)*weight[s])'))
+    assert.ok(text.includes('log2(luminanceOf(pdf)+1.0)'))
+  }
+  // the generation picks the lights of the tile itself: the lights that reach it by a light a lane into a mask of bits, then the candidates walked by rank
+  {
+    assert.ok(text.includes('for(var rank=lane;rank<lightCount;rank+=64u){'))
+    assert.ok(
+      text.includes(
+        'if(tileLightReached(directLights.items[rank],box)){atomicOr(&candidateMask[rank/32u],1u<<(rank%32u));}',
+      ),
+    )
+    assert.ok(
+      text.includes('let box=tileBox(page,coord,vec2f(0.0,1.0));'),
+      'the imprint’s whole depth',
+    )
+    assert.ok(text.includes('let rank=w*32u+firstTrailingBit(bits);'))
+    // It reads no list of the tiles' lights: it writes it.
+    assert.doesNotMatch(text, /imprintTileLights|tileLightWord|tileLightMask|head\.lights/)
+  }
 })
 
 test('the lights picked are appended as the tile’s light tiles, in order of rank, none left out for a cap of the tile (as many as its texels’ samples can pick), and a sample names its light by its place among them', () => {
