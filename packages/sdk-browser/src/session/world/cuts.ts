@@ -74,19 +74,8 @@ export type Cut = {
  * rewrites turned dynamic is read here again once it rests on `clock` (`dynamic/dynamicSettle.ts`).
  */
 export function createWorldCuts(notices?: WorldNotices, clock?: Float64Array) {
-  const counts = { duplicates: 0, cuts: 0 }
-  const state: CutsState = {
-    byKey: new Map(),
-    notices,
-    readings: new WeakMap(),
-    reads: createReadTurns(),
-    drawnBy: new Map(),
-    superseded: new Set(),
-    standIns: new Set(),
-    counts,
-    dynamic: createWorldDynamic(notices, counts, clock),
-    disposed: false,
-  }
+  const state = newCutsState(notices, clock),
+    { counts } = state
   const made = (cut: Cut) => void state.byKey.set(cut.key, Promise.resolve(cut))
   return joined({
     counts,
@@ -127,8 +116,27 @@ function dispose(state: CutsState) {
     })
 }
 
-/** What a world's geometry table holds (`createWorldCuts`). */
-type CutsState = {
+/** An empty geometry table's state (`createWorldCuts`).
+ *  @internal */
+export function newCutsState(notices?: WorldNotices, clock?: Float64Array): CutsState {
+  const counts = { duplicates: 0, cuts: 0 }
+  return {
+    byKey: new Map(),
+    notices,
+    readings: new WeakMap(),
+    reads: createReadTurns(),
+    drawnBy: new Map(),
+    superseded: new Set(),
+    standIns: new Set(),
+    counts,
+    dynamic: createWorldDynamic(notices, counts, clock),
+    disposed: false,
+  }
+}
+
+/** What a world's geometry table holds (`createWorldCuts`).
+ *  @internal */
+export type CutsState = {
   byKey: Map<string, Promise<Cut | null>>
   notices?: WorldNotices
   readings: WeakMap<Geometry, Map<string, Reading>>
@@ -212,17 +220,21 @@ export function newResource(
  * cut takes seconds (`../../geometry/runtime/standIn.ts`) —, else the cut. Once the cut lands, the
  * stand-in is replaced: the meshes that wear it are read again (the geometry's listeners, as a
  * write asks), which wear the cut (`cutOf`), and it is let go with its last mesh — the cut with
- * it where no mesh came to wear it (`release`); the cut's pages take over from it (`handOver`), none dithered as it arrives. A cut that failed leaves its stand-in
- * shown: nothing else of the mesh is drawn.
+ * it where no mesh came to wear it (`release`); the cut's pages take over from it (`handOver`),
+ * none dithered as it arrives. A cut that failed, before its stand-in landed or after, leaves the
+ * stand-in worn: nothing else of the mesh is drawn; one no read came to wear is let go.
+ * @internal
  */
-function standInFor(state: CutsState, cut: Promise<Cut | null>, shown: Promise<Cut | null>) {
-  let landed = false
+export function standInFor(state: CutsState, cut: Promise<Cut | null>, shown: Promise<Cut | null>) {
+  // The cut once landed: undefined before, null where it failed.
+  let landed: Cut | null | undefined
   void cut.then((made) => {
-    landed = true
+    landed = made
     // A read from now on wears the cut.
     firstWorn.delete(cut)
     void shown.then((coarse) => {
-      if (!coarse || !made) return
+      if (!coarse) return
+      if (!made) return afterReads(state, coarse)
       if (coarse.users.size) handOver(made.runtime.urls, true)
       coarse.replaced = made
       for (const mesh of coarse.users) mesh.geometry._listeners.emit()
@@ -237,8 +249,10 @@ function standInFor(state: CutsState, cut: Promise<Cut | null>, shown: Promise<C
     state.standIns.add(coarse)
     if (state.disposed) release(state, coarse)
   })
+  // The stand-in while its cut is on its way or where it failed; else the cut.
   const first = shown.then((coarse) => (coarse && !landed ? coarse : cut))
-  return Promise.race([cut, first])
+  // A cut that failed first waits for the stand-in.
+  return Promise.race([cut.then((made) => made ?? first), first])
 }
 
 /** What a read of each cut with a stand-in wears first (`standInFor`). */
