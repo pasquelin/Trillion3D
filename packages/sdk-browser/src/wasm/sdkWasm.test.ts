@@ -191,6 +191,24 @@ test('a memory the browser refuses is MEMORY_REFUSED, and the next ask instantia
   assert.equal(typeof (await requireSdkWasm(MODULE)).arena_alloc, 'function')
 })
 
+test('a compile the browser refuses memory is MEMORY_REFUSED, and the next ask compiles again', async (t) => {
+  const original = WebAssembly.compile
+  let refusals = 1
+  t.mock.method(WebAssembly, 'compile', (...args: Parameters<typeof original>) => {
+    if (refusals-- > 0) return Promise.reject(new RangeError('any words'))
+    return original(...args)
+  })
+  const { requireSdkWasm } = await fresh()
+  await assert.rejects(
+    requireSdkWasm(MODULE),
+    (error: EngineError) =>
+      error.code === 'MEMORY_REFUSED' &&
+      error.details.bytes === MODULE.byteLength &&
+      error.message.startsWith('The SDK module (kernels.wasm): the browser refused its'),
+  )
+  assert.equal(typeof (await requireSdkWasm(MODULE)).arena_alloc, 'function')
+})
+
 test('a module that cannot run here is no refusal of memory', async (t) => {
   t.mock.method(WebAssembly, 'instantiate', () =>
     Promise.reject(new WebAssembly.CompileError('not a module')),
