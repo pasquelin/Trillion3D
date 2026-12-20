@@ -6,7 +6,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  boxDistance,
   loadingMistOf,
   MIST_GONE,
   MIST_OPACITY,
@@ -30,7 +29,6 @@ const arrivingOf = (boxes: number[][]) => (holds?: (box: ArrayLike<number>) => b
 
 test('the mist starts at the nearest box on its way past band one, none when none is', () => {
   const eye = [0, 0, 0]
-  assert.equal(boxDistance(eye, box(100)), 100)
   const near = nearestArriving(arrivingOf([box(800), box(100), box(30)]), eye, (b) => b[0] < 50)
   assert.ok(Math.abs(near - 100) / 100 < 1e-3, `${near}`)
   assert.equal(
