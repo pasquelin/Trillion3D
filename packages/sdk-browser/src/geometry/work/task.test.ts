@@ -68,6 +68,22 @@ test("a cut's answer carries the tree of its rays and its flat faces, their buff
   ])
 })
 
+// A stand-in answers in milliseconds: it makes no flat faces, a pass over every triangle of the mesh
+// that takes a second and more on a large one; the mesh's own cut brings them (#1677). Mutant: the
+// faces made for the stand-in too — it lands almost as late as the cut.
+test('a stand-in cut carries no flat faces, the cut of the same mesh does', async () => {
+  const drawn = drawnTriangles(geometry.sphere(1, 64, 32), 'triangles')!
+  const source = packDrawn(drawn, false, false)
+  const { answer: shown } = await runPageTask(
+    requete({ op: 'cut', source: source.slice(0), standIn: true, transient: true }),
+  )
+  assert.equal(shown.ok, true)
+  assert.ok(shown.ok && shown.cut!.standIn !== undefined, 'a stand-in')
+  assert.equal(shown.ok && shown.cut!.flatFaces, undefined)
+  const { answer: cut } = await runPageTask(requete({ op: 'cut', source, transient: false }))
+  assert.ok(cut.ok && cut.cut!.flatFaces, 'the cut holds its flat faces')
+})
+
 // A static surface is cut once, with its levels (`session/world/cuts.ts`): that cut makes its tree,
 // where it was left to a first cut on one level that no longer comes (#1606). Mutant: the tree
 // skipped for a cut with levels — the mesh never met by a ray.

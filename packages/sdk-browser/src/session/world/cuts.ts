@@ -5,7 +5,7 @@ import {
 } from '../../../../sdk-core/src/world/geometry/drawn.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { hostGeometry } from './geometry.ts'
-import { holdFlatFaces } from '../../placement/coplanar/flatFaces.ts'
+import { holdFlatFaces, NO_FLAT_FACES } from '../../placement/coplanar/flatFaces.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import {
   cutRuntimePrimitive,
@@ -181,8 +181,10 @@ export function newResource(
   runtime: RuntimePrimitive,
 ): Cut {
   const geometry = hostGeometry(drawn)
-  // Made where it was cut: the coplanar detector never makes them on this thread.
-  if (runtime.flatFaces) holdFlatFaces(geometry, runtime.flatFaces)
+  // Made where it was cut: the coplanar detector never makes them on this thread. A stand-in holds
+  // none — its pages draw coarse triangles, not the mesh's faces —: its own cut brings them.
+  const faces = runtime.flatFaces ?? (runtime.standIn !== undefined ? NO_FLAT_FACES : undefined)
+  if (faces) holdFlatFaces(geometry, faces)
   return {
     ...{ key, drawn, runtime, doubleSided, geometry },
     ...{ users: new Set<Mesh>(), held: false },
