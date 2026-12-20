@@ -76,8 +76,9 @@ function debrisOf(c: SessionParts, world: DebrisWorld) {
     /** What was said of why debris stay in the module. */
     told: new Set<string>(),
     parents: undefined as ParentsOnGpu | undefined,
-    /** The flying ones whose row follows them, listed anew as one comes, goes or is linked. */
-    drawn: undefined as Drawn[] | undefined,
+    /** The flying ones whose row follows them, and their parents, listed anew as one comes, goes or
+     *  is linked. */
+    drawn: undefined as { bodies: Drawn[]; parents: object[] } | undefined,
     /** The rows' epoch the bodies were linked at, and the steps since the last look at rests. */
     ...{ epoch: NaN, steps: 0 },
   }
@@ -166,16 +167,21 @@ function look(d: Debris, driver: DebrisDriver) {
   c.stats.bodies = c.bodies.count.bodies
 }
 
+/** The flying bodies whose row follows them, as the next images draw them, and their parents. */
+function listDrawn({ flying }: Debris, driver: DebrisDriver) {
+  const bodies = [...flying]
+    .filter(([, one]) => one.linked)
+    .map(([index, { parent }]) => ({ record: driver.slotOf(index)!, parent }))
+  return { bodies, parents: bodies.map(({ parent }) => parent) }
+}
+
 /** The next image draws the flying bodies, at the time the frame draws. */
 function draw(d: Debris, driver: DebrisDriver, parents: ParentsOnGpu) {
   const { clock } = d.c
-  d.drawn ??= [...d.flying]
-    .filter(([, one]) => one.linked)
-    .map(([index, { parent }]) => ({ record: driver.slotOf(index)!, parent }))
-  d.flight.place(d.drawn, clock.left / clock.pace.fixedStep)
-  const moved = d.drawn.map(({ parent }) => parent)
+  const drawn = (d.drawn ??= listDrawn(d, driver))
+  d.flight.place(drawn.bodies, clock.left / clock.pace.fixedStep)
   // One the composition let go of: all are linked again at the next frame.
-  if (!parents.move(moved, d.flight.write())) d.epoch = NaN
+  if (!parents.move(drawn.parents, d.flight.write())) d.epoch = NaN
 }
 
 /** How `mesh`'s body, made as `made`, starts (`debrisReach.ts`). */

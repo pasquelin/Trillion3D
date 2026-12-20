@@ -3,6 +3,7 @@ import {
   createDebrisDriver,
   type DebrisDriver,
 } from '../../../../physics-jolt-wasm/drivers/debris-gpu/index.ts'
+import { errorText } from '../../../../sdk-core/src/runtime/errorText.ts'
 import { createDebrisPlacing, type Drawn } from './debrisPlacing.ts'
 
 const LABEL = 'Trillion3D debris steps'
@@ -121,9 +122,7 @@ export function createDebrisFlight(
         now = made
         started()
       }
-      running(next, capacity, gravity).then(landed, (error: unknown) =>
-        failed(error instanceof Error ? error.message : String(error)),
-      )
+      running(next, capacity, gravity).then(landed, (error: unknown) => failed(errorText(error)))
     },
     stopped: () => now?.driver.stopped(),
     /** A body was added, or what one rested on left. */

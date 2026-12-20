@@ -1,6 +1,7 @@
 // A world's physics on a fake worker, drawn by an engine that is none: its device is the physics
 // library's own stand-in, which runs the shipped debris step on the processor, and its composition
 // keeps the links it is handed.
+import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import { PHYSICS_STEP, type PhysicsBodyOptions } from '../../../../sdk-core/src/physics/options.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { box, sphere } from '../../../../sdk-core/src/world/geometry/basic.ts'
@@ -26,7 +27,7 @@ function listen(writer: object, log: string[]) {
     const said = asked[name].bind(writer)
     asked[name] = (first, ...rest) => {
       const id = typeof first === 'object' ? (first as { id: number }).id : (first as number)
-      log.push(`${name} ${id & 0xffff}`)
+      log.push(`${name} ${id & BODY_INDEX}`)
       return said(first, ...rest)
     }
   }
@@ -135,6 +136,10 @@ function withDestroy(device: GPUDevice) {
   const { lost, limits, ...made } = device as unknown as Record<string, unknown>
   return Object.assign(made, { lost, limits, features: new Set() }) as unknown as GPUDevice
 }
+
+/** Whether the module of a world that told it `log` was sent the body `mesh` holds. */
+export const inModule = ({ log }: { log: string[] }, { physics }: { physics: unknown }) =>
+  log.includes(`add ${(physics as { _index: number })._index}`)
 
 /** A static floor of 40 m a side, its top at y = 0. */
 export function floor() {

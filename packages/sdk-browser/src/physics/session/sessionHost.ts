@@ -111,8 +111,10 @@ function settingsSent(
     flagged(body) {
       // The body's own flags: its mesh may hold no physics since, or another not made yet.
       const mesh = meshes()[body._index]
-      if (mesh) mine(body)
-      if (mesh) writer.flags(body._index, physicsFlags(body, mesh.visible))
+      if (mesh) {
+        mine(body)
+        writer.flags(body._index, physicsFlags(body, mesh.visible))
+      }
       invalidate()
     },
   }

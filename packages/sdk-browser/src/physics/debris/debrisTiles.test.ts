@@ -8,7 +8,7 @@ import type {
 } from '../../../../physics-jolt-wasm/drivers/debris-gpu/index.ts'
 import { createDebrisTiles } from './debrisTiles.ts'
 import { createDebrisReach } from './debrisReach.ts'
-import { debrisWorld, pebble, treeOf } from './debrisWorld.fixture.ts'
+import { debrisWorld, inModule, pebble, treeOf } from './debrisWorld.fixture.ts'
 import type { TreeAsk } from './tileTrees.ts'
 import { compiledModel, cooked, landed, place, stubFetch, tile } from '../tiles/tiles.fixture.ts'
 import { locate, type Placed } from '../tiles/tilePlace.ts'
@@ -157,8 +157,6 @@ async function onTile(t: { after(end: () => void): void }) {
   world.frame()
   return { ...world, compiled }
 }
-const isIn = (log: string[], { physics }: { physics: unknown }) =>
-  log.includes(`add ${(physics as { _index: number })._index}`)
 
 test('near a tile on its way a debris is the module’s, far from it the GPU’s; once read, they rest on it', async (t) => {
   const world = await onTile(t),
@@ -166,13 +164,13 @@ test('near a tile on its way a debris is the module’s, far from it the GPU’s
   assert.equal(world.read.length, 1, 'its triangles asked once')
   world.scene.add(near, far)
   await world.frames(1)
-  assert.equal(isIn(world.log, near), true)
-  assert.equal(isIn(world.log, far), false)
+  assert.equal(inModule(world, near), true)
+  assert.equal(inModule(world, far), false)
   world.tell(world.read[0], square(1))
   await world.frames(1)
   world.scene.add(late)
   await world.frames(1)
-  assert.equal(isIn(world.log, late), false)
+  assert.equal(inModule(world, late), false)
   let frames = 0
   for (; late.position.y === 0.5 && frames < 400; frames += 10) await world.frames(10)
   assert.ok(Math.abs(late.position.y - 0.1) < 0.01, `on the tile: ${late.position.y}`)
@@ -185,12 +183,12 @@ test('a tile its model moves while a debris flies near takes it to the module', 
   await world.frames(1)
   world.scene.add(ball)
   await world.frames(2)
-  assert.equal(isIn(world.log, ball), false)
+  assert.equal(inModule(world, ball), false)
   world.compiled.position.y = -0.25
   world.compiled.updateMatrixWorld(true)
   world.physics.session()!.pose(world.compiled)
   await world.frames(2)
-  assert.equal(isIn(world.log, ball), true, 'moved, its triangles asked again')
+  assert.equal(inModule(world, ball), true, 'moved, its triangles asked again')
   assert.equal(world.read.length, 2)
 })
 
@@ -204,7 +202,7 @@ test('a module that reads no triangle keeps every debris, said once', async (t) 
   await world.frames(1)
   world.scene.add(second)
   await world.frames(1)
-  assert.ok(isIn(world.log, first) && isIn(world.log, second))
+  assert.ok(inModule(world, first) && inModule(world, second))
   assert.equal(warned.mock.callCount(), 1)
   assert.match(String(warned.mock.calls[0].arguments[0]), /reads no triangle/)
 })
