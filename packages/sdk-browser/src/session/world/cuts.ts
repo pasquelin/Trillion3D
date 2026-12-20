@@ -27,6 +27,7 @@ import {
 import { createWorldDynamic, type DynamicHeld } from './dynamic/dynamic.ts'
 import { served } from '../../geometry/streaming/served.ts'
 import { handOver } from '../../geometry/streaming/handOver.ts'
+import { yieldToEventLoop } from '../../frame/scheduling.ts'
 import { noticeRefused, type WorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import {
   noticeCutFailed,
@@ -57,8 +58,9 @@ export type Cut = {
   readonly dynamic?: DynamicHeld
   /** A stand-in's (`standInFor`): the error of its coarse triangles, in the mesh's units. */
   readonly standIn?: number
-  /** A stand-in whose content's own cut landed: no read wears it any more (`cutOf`). */
-  replaced?: true
+  /** A stand-in's own cut, once landed: no read wears the stand-in any more (`cutOf`), and the cut
+   *  is let go with it where no mesh came to wear it (`release`). */
+  replaced?: Cut
 }
 
 /**
@@ -157,6 +159,14 @@ function release(state: CutsState, cut: Cut) {
   if (cut.standIn !== undefined) state.standIns.delete(cut)
   else if (!state.superseded.delete(cut)) state.byKey.delete(cut.key)
   state.dynamic.forget(cut)
+  // A stand-in's last mesh gone once its own cut landed: the cut, which no mesh may have come to
+  // wear, is let go too where none did (`afterReads`).
+  if (cut.replaced) afterReads(state, cut.replaced)
+}
+
+/** `cut` let go once the reads that awaited it wore it (`release`): they wear it within a task. */
+function afterReads(state: CutsState, cut: Cut) {
+  void yieldToEventLoop().then(() => release(state, cut))
 }
 
 /** `cut`, which the table does not name and no mesh draws any more, let go — or, a session still
@@ -201,8 +211,8 @@ export function newResource(
  * before it — a large static surface's coarse version, cut in a few milliseconds while its own
  * cut takes seconds (`../../geometry/runtime/standIn.ts`) —, else the cut. Once the cut lands, the
  * stand-in is replaced: the meshes that wear it are read again (the geometry's listeners, as a
- * write asks), which wear the cut (`cutOf`), and it is let go with its last mesh; the cut's pages
- * take over from it (`handOver`), none dithered as it arrives. A cut that failed leaves its stand-in
+ * write asks), which wear the cut (`cutOf`), and it is let go with its last mesh — the cut with
+ * it where no mesh came to wear it (`release`); the cut's pages take over from it (`handOver`), none dithered as it arrives. A cut that failed leaves its stand-in
  * shown: nothing else of the mesh is drawn.
  */
 function standInFor(state: CutsState, cut: Promise<Cut | null>, shown: Promise<Cut | null>) {
@@ -214,9 +224,11 @@ function standInFor(state: CutsState, cut: Promise<Cut | null>, shown: Promise<C
     void shown.then((coarse) => {
       if (!coarse || !made) return
       if (coarse.users.size) handOver(made.runtime.urls, true)
-      coarse.replaced = true
+      coarse.replaced = made
       for (const mesh of coarse.users) mesh.geometry._listeners.emit()
-      release(state, coarse)
+      // Every mesh left the stand-in before its cut landed: none wears the cut.
+      if (coarse.released) afterReads(state, made)
+      else release(state, coarse)
     })
   })
   // A stand-in landed is kept among the live ones, let go with the world; at once, landed after it.
