@@ -3,7 +3,13 @@
 // groups' order — with no helper, helpers that join late, one that fails, one dismissed unbegun.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { helpSharedCut, leadSharedCut, type ShareClimb } from './sharedCut.ts'
+
+setFlagsFromString('--expose-gc')
+/** The collector, run now: what nothing holds any more is gone. */
+const collect = runInNewContext('gc') as () => void
 
 /** Groups per level of the fake source. */
 const LEVELS = [7, 4, 2, 1]
@@ -191,4 +197,28 @@ test('sharing memory, the helpers that ask share one copy; a port that never ask
   let begun = false
   await helpSharedCut(() => ((begun = true), fakeClimb()), late.port2)
   assert.equal(begun, false, 'started after the cut')
+})
+
+// The leader keeps the levels it took only for a helper that may still join: once every helper
+// joined or failed, none is kept to the finish, at the module's peak (#1677). Mutant: every level
+// kept to the finish — about the cut's size, in the leader's heap.
+test('once every helper joined or failed, the leader keeps no level it took', async () => {
+  const channels = [new MessageChannel(), new MessageChannel()]
+  const helping = channels.map(({ port2 }) => helpSharedCut(() => fakeClimb(), port2))
+  const leader = fakeClimb()
+  const taken: WeakRef<Uint8Array>[] = []
+  const take = leader.take
+  leader.take = (written) => (taken.push(new WeakRef(written)), take(written))
+  let kept = -1
+  leader.finish = () => {
+    collect()
+    // The last level's bytes are this turn's: the collector keeps them whatever holds them.
+    kept = taken.slice(0, -1).filter((level) => level.deref()).length
+    return 0
+  }
+  const ports = channels.map(({ port1 }) => port1)
+  await leadSharedCut(() => leader, ports, new ArrayBuffer(8))
+  await Promise.all(helping)
+  assert.equal(taken.length, LEVELS.length)
+  assert.equal(kept, 0, 'levels kept after every helper settled')
 })
