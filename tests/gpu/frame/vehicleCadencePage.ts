@@ -18,6 +18,7 @@ import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
+import { probeWorldDevice } from '../../../packages/sdk-browser/src/api/capability/worldReady.ts'
 import * as played from './playedDisplay.ts'
 // The engine's own source modules: the same instances the measured world runs, so the ledger of compiles in flight is the world's.
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
@@ -81,13 +82,15 @@ const height = (x: number, z: number) => 0.4 * Math.sin(x / 13) * Math.sin(z / 1
 export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: number }) {
   return runOnDevice<CadenceReading>(async (_device, _events, result) => {
     const sdk = await measurementSdk()
-    const { caught, restore } = played.catchDevice()
+    // The world draws on a device of its own, handed in, so the page hears its submits: the
+    // engine's shared device outlives a world a while, and a ratio after the first would find it.
+    const device = await probeWorldDevice()
     const display = played.playDisplay()
     const canvas = proofCanvas(`vehicle-cadence-${pixelRatio}`)
-    const world = sdk.createWorld(canvas, { physics: true, pixelRatio, renderScale: 1 })
+    const world = sdk.createWorld(canvas, { physics: true, pixelRatio, renderScale: 1, device })
     try {
       await world.ready
-      const watch = watchSubmits(caught.device!, canvas, runtime)
+      const watch = watchSubmits(device, canvas, runtime)
       world.scene.background = sdk.math.color('#9cc3d9')
       world.camera.far = 600
       const sun = sdk.light.directional({ intensity: 3, color: '#fff4e2', castShadow: true })
@@ -235,7 +238,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         if (k - (first.at ?? k) >= refreshes && judged >= played.JUDGED) break
         if (display.waiting && images.free(k)) {
           last.frame = undefined
-          const parts = { display, watch, images, runtime: runtime(), device: caught.device }
+          const parts = { display, watch, images, runtime: runtime(), device }
           await playRefresh(k, parts, () => last.frame)
         }
         // Answers, physics ticks and pages land between refreshes; opening, the page's own time.
@@ -258,7 +261,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       result.opening = opening
       result.refreshes = k - opening
       result.speed = car.speed
-      result.timestampQuery = !!caught.device?.features.has('timestamp-query')
+      result.timestampQuery = device.features.has('timestamp-query')
       result.timer = {
         stats: timerStats,
         lastError: timerError,
@@ -272,7 +275,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
     } finally {
       world.dispose()
       display.restore()
-      restore()
+      device.destroy()
       canvas.remove()
     }
   })
