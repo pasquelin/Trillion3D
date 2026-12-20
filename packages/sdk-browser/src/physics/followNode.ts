@@ -68,7 +68,7 @@ export function pageFollowing(
     place(mesh, { position, quaternion }) {
       const { physics } = mesh
       // One the GPU debris held is the module's from here, made there where the page put it.
-      if (bodies.gpu?.debris?.moved(physics._index, position, quaternion)) return
+      if (bodies.gpu?.debris?.moved(physics._index)) return
       if (physics.type === 'kinematic') bodies.kinematic.move(physics._index, position, quaternion)
       else writer.teleport(physics._index, position, quaternion)
       writer.flags(physics._index, flagsOf(mesh))
