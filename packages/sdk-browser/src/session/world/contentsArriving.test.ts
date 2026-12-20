@@ -322,3 +322,23 @@ test('new meshes a later round reads behind the view hold no first image, nor th
   await turn()
   assert.equal(arriving(aheadOnly), false, 'joined')
 })
+
+// A mesh ahead asked for the next round was read and landed between two calls, seen in no list
+// read by a call: it never waited for its seat, and the first image lifted without it (#1677).
+// Mutant, red: a mesh only asked never filed among the later round's meshes.
+test('a mesh asked ahead, read and landed between two calls, holds the first image till seated', () => {
+  const { world, parts, lists } = resolvingWorld()
+  const arriving = contentsArriving(parts)
+  world.state.rounds = 1 // the round under way at the first ask is past: nothing on its way
+  assert.equal(arriving(aheadOnly), false, 'nothing ahead on its way')
+  lists.asked.add(meshAt(0, -20))
+  assert.equal(arriving(aheadOnly), true, 'a mesh ahead asked for the next round')
+  // The next round reads it and it lands, in one task: its seat is asked.
+  world.state.rounds = 2
+  lists.asked = new Set()
+  world.state.seatWanted = true
+  assert.equal(arriving(aheadOnly), true, 'landed ahead, not seated')
+  world.state.seatWanted = false
+  world.state.seats++
+  assert.equal(arriving(aheadOnly), false, 'seated')
+})

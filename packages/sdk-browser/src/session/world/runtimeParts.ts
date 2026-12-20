@@ -177,30 +177,36 @@ export function contentsArriving(
   const firstRead = new WeakMap<Mesh, number>()
   const fresh = (mesh: Mesh) => firstRead.get(mesh) === state.rounds
   const unread = (mesh: Mesh) => !firstRead.has(mesh)
-  // The meshes new to a later round of the pass, still read; and those landed, by the seat that
-  // takes them and the joins then in flight (`Landed`), till both are through.
+  // The meshes new to a later round of the pass, still read or asked for the next round; and those
+  // landed, by the seat that takes them and the joins then in flight (`Landed`), till both are
+  // through.
   const readLater = new Set<Mesh>(),
     landed: Landed[] = []
   // The count of changes of the lists last marked (`contents.listed`), and the round: a call that
   // finds them unchanged marks nothing again. None counted (`undefined`), each call marks them.
   const last = { rounds: -1, listed: undefined as number | undefined }
-  /** Every mesh the round reads marked with the round it was first seen read in, and the meshes
-   *  new to a later round that landed since filed by their seat — whatever view test is asked
-   *  after: every call reads the same marks. */
+  /** Every mesh the round reads marked with the round it was first seen read in; the meshes new to
+   *  a later round, read or asked never read, kept — one asked may be read and land between two
+   *  calls —; and those in neither list since, landed, filed by their seat. Whatever view test is
+   *  asked after: every call reads the same marks. */
   const mark = () => {
     const listed = contents.listed
     if (listed !== undefined && last.listed === listed && last.rounds === state.rounds) return
     Object.assign(last, { rounds: state.rounds, listed })
-    const reading = contents.reading ?? EMPTY
-    const later = state.rounds >= round && state.rounds < round + LATER_ROUNDS_HELD
+    const reading = contents.reading ?? EMPTY,
+      toRead = contents.toRead ?? EMPTY
+    const window = state.rounds < round + LATER_ROUNDS_HELD,
+      later = state.rounds >= round && window
     for (const mesh of reading)
       if (!firstRead.has(mesh)) {
         firstRead.set(mesh, state.rounds)
         if (later) readLater.add(mesh)
       }
+    // What is asked is read by a later round.
+    if (window) for (const mesh of toRead) if (unread(mesh)) readLater.add(mesh)
     let seated: Landed | undefined
     for (const mesh of readLater)
-      if (!reading.has(mesh)) {
+      if (!reading.has(mesh) && !toRead.has(mesh)) {
         readLater.delete(mesh)
         seated ??= landedBy(nextSeat())
         seated.meshes.add(mesh)
