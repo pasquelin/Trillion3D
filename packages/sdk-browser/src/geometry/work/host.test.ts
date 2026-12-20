@@ -8,7 +8,6 @@ import { pageWorkerCount } from '../../../../sdk-core/src/page/taskContracts.ts'
 import {
   configurePageWorkers,
   cutRank,
-  followPageWorkView,
   pageWorkStats,
   patientTask,
   releasePageWorkers,
@@ -133,21 +132,24 @@ test("a task its world's release overtook opens no pool: the main thread reads i
     releasePageWorkers()
   }))
 
-// A cut carried no place in the view: the pool took them first asked, first served (#1677). Mutants, each red: `viewStep` read with
-// no view followed (`view?.()` as a fixed view); the world's view let go by another world's (`view === read` dropped).
-test('a cut ranks by its view band as the followed view stands when read, the first band with no box or no view', () => {
+// A cut carried no place in the view: the pool took them first asked, first served (#1677). One view
+// for the page then: the last world made set it, and its close took it from the others, whose cuts
+// ranked by another camera, then all as the first band (#1677). Mutants, each red: `viewStep` read
+// with no view (`view?.()` as a fixed view); the order's view not read (`view` from a global).
+test("a cut ranks by its view band as its own world's view stands when read, the first band with no box or no view", () => {
   const ahead = [-1, -1, -11, 1, 1, -9],
     behind = [-1, -1, 9, 1, 1, 11]
-  const pose = { eye: [0, 0, 0], axis: [0, 0, -1] }
-  const unfollow = followPageWorkView(() => pose)
-  const later = cutRank({ box: behind })
-  assert.equal(cutRank({ box: ahead })(), loadRank(0))
+  const pose = { eye: [0, 0, 0], axis: [0, 0, -1] },
+    other = { eye: [0, 0, 0], axis: [0, 0, 1] }
+  const view = () => pose
+  const later = cutRank({ box: behind, view })
+  assert.equal(cutRank({ box: ahead, view })(), loadRank(0))
   assert.equal(later(), loadRank(2))
-  assert.equal(cutRank({})(), loadRank(0), 'no box: the first band, prudent')
-  assert.equal(cutRank({ box: behind, priority: LOAD_PRIORITY.critical })(), loadRank(2, 0))
+  assert.equal(cutRank({ box: behind, view: () => other })(), loadRank(0), 'another world, its own')
+  assert.equal(later(), loadRank(2), 'kept by its world, whatever the other')
+  assert.equal(cutRank({ view })(), loadRank(0), 'no box: the first band, prudent')
+  assert.equal(cutRank({ box: behind, priority: LOAD_PRIORITY.critical, view })(), loadRank(2, 0))
   pose.axis = [0, 0, 1]
   assert.equal(later(), loadRank(0), 'read again as the view turned')
-  followPageWorkView(() => pose)()
-  unfollow()
-  assert.equal(later(), loadRank(0), 'no view followed: the first band')
+  assert.equal(cutRank({ box: ahead })(), loadRank(0), 'no view: the first band')
 })
