@@ -15,16 +15,16 @@ export type Answer = number | 'network' | ((url: string, init: RequestInit) => R
  *  connectivity gates keep when origins answered. */
 let epoch = 0
 
+/** Whether `init` is a connectivity probe's (`probe.ts`): a probe names its mode, `cors` or
+ *  `no-cors`; a read never does. Not its cache: a ranged read goes past the cache too. */
+export const isProbe = (init: RequestInit | undefined) => init?.mode !== undefined
+
 /** A server answering each request with the next of `answers` (the last again once they run out),
  *  the clock and its timers in the test's hands, `Math.random` at `random`: when each request was
  *  sent since the test began and with what, and `run`, the clock moved ms by ms till `done` or `ms`
  *  passed. A probe (`isProbe`) takes no answer: it fails while the next one is the network's,
  *  and is answered else — an answer made from the request makes it too —, unless `reachable.now`
  *  says otherwise; when each went is `probes`. */
-/** Whether `init` is a connectivity probe's (`probe.ts`): a probe names its mode, `cors` or
- *  `no-cors`; a read never does. Not its cache: a ranged read goes past the cache too. */
-export const isProbe = (init: RequestInit | undefined) => init?.mode !== undefined
-
 export function server(t: TestContext, answers: Answer[], random = 0.5) {
   const start = (epoch += 1e7),
     clock = { now: start }

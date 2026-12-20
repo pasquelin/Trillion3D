@@ -190,13 +190,13 @@ const UNTOLD = 0x100
 const bandOf = (s: ChainState, cell: number) => {
   const { source, chain } = s
   if (!source || !s.wished[cell]) return 0
-  const grid = s.grids[chain!.grid[cell]]
+  const grid = s.grids[chain!.grid[cell]],
+    at = BOX_VALUES * cell
   s.ranks.source = undefined
-  const priority = source.ranked(chain!.bounds, BOX_VALUES * cell, grid.range, s.ranks, grid).source
+  const priority = source.ranked(chain!.bounds, at, grid.range, s.ranks, grid).source
   if (priority !== undefined && priority <= LOAD_PRIORITY.critical) return 0
   if (priority !== undefined && priority >= LOAD_PRIORITY.deferred) return CELL_TOLD.aside
-  const at = BOX_VALUES * cell,
-    filled = chain!.content[at] <= chain!.content[at + 3]
+  const filled = chain!.content[at] <= chain!.content[at + 3]
   const reach = veilReach(source.radius(grid))
   const step = source.viewStep(filled ? chain!.content : chain!.bounds, at, reach)
   return step === 0 ? 0 : step === FAR_AHEAD ? CELL_TOLD.far : CELL_TOLD.aside

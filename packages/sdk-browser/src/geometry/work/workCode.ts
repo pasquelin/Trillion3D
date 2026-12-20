@@ -152,9 +152,10 @@ async function sharedCut(
   if (!triangles) return { ports: [], start: () => {} }
   await share()
   const open = openPool(asked)
-  const channels = Array.from({ length: open ? cutHelpers(triangles, open.workers) : 0 }, () => {
-    return new MessageChannel()
-  })
+  const channels = Array.from(
+    { length: open ? cutHelpers(triangles, open.workers) : 0 },
+    () => new MessageChannel(),
+  )
   const start = () => {
     for (const { port2 } of channels)
       void open?.submit('cutHelp', new ArrayBuffer(0), { share: [port2] }, lane).catch(() => {})
