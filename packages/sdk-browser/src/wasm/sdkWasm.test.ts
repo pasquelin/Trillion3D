@@ -204,7 +204,9 @@ test('a compile the browser refuses memory is MEMORY_REFUSED, and the next ask c
     (error: EngineError) =>
       error.code === 'MEMORY_REFUSED' &&
       error.details.bytes === MODULE.byteLength &&
-      error.message.startsWith('The SDK module (kernels.wasm): the browser refused its'),
+      error.message.startsWith(
+        'The compile of the SDK module (kernels.wasm): the browser refused its',
+      ),
   )
   assert.equal(typeof (await requireSdkWasm(MODULE)).arena_alloc, 'function')
 })
