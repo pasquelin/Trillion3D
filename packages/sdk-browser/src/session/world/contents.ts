@@ -87,6 +87,11 @@ export function createWorldContents(
     get reading(): ReadonlySet<Mesh> | undefined {
       return state.reading
     },
+    /** The meshes the next resolve reads (`stale`): what a session's first image may wait for
+     *  while the pass under way runs on (`contentsArriving`). */
+    get toRead(): ReadonlySet<Mesh> {
+      return stale
+    },
     dispose: () => dispose(state),
     /** `parent`'s children changed: read at the next resolve. */
     changed: members.changed,
