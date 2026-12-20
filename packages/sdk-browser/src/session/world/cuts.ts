@@ -142,6 +142,7 @@ export function newCutsState(
     counts,
     dynamic: createWorldDynamic(notices, counts, clock),
     disposed: false,
+    inFlight: 0,
   }
 }
 
@@ -167,6 +168,10 @@ export type CutsState = {
   dynamic: ReturnType<typeof createWorldDynamic>
   /** The world is gone (`dispose`): nothing is cut nor worn any more. */
   disposed: boolean
+  /** The fresh reads not handed their resource yet (`resourceFor`): one may bring the content of
+   *  a cut no mesh wears (`afterReads`). `idle` settles once none is. */
+  inFlight: number
+  idle?: { settled: Promise<void>; settle: () => void }
 }
 
 /** `cut` let go once no mesh draws it and no session reads it — once: its key may name a newer
@@ -185,9 +190,28 @@ function release(state: CutsState, cut: Cut) {
   if (cut.replaced) afterReads(state, cut.replaced)
 }
 
-/** `cut` let go once the reads that awaited it wore it (`release`): they wear it within a task. */
+/** `cut` let go once the reads that may wear it did (`release`): those that awaited it, within a
+ *  task, and the fresh reads in flight, which may bring its content from another geometry — one
+ *  let go before would cut it all again. */
 function afterReads(state: CutsState, cut: Cut) {
-  void yieldToEventLoop().then(() => release(state, cut))
+  void (async () => {
+    do {
+      await readsIdle(state)
+      await yieldToEventLoop()
+    } while (state.inFlight)
+    release(state, cut)
+  })()
+}
+
+/** Settles once no fresh read is in flight (`inFlight`). */
+function readsIdle(state: CutsState) {
+  if (!state.inFlight) return Promise.resolve()
+  if (!state.idle) {
+    let settle!: () => void
+    const settled = new Promise<void>((resolve) => (settle = resolve))
+    state.idle = { settled, settle }
+  }
+  return state.idle.settled
 }
 
 /** `cut`, which the table does not name and no mesh draws any more, let go — or, a session still
@@ -420,7 +444,15 @@ async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => voi
     reading = Object.assign(turn, { read })
     ways.set(way, reading)
   }
-  const content = await reading!.read
-  // The world gone while its content was read: nothing is cut for it (`cutOf`).
-  return content && !state.disposed ? resourceOf(state, content, fresh, mesh) : null
+  if (fresh) state.inFlight++
+  try {
+    const content = await reading!.read
+    // The world gone while its content was read: nothing is cut for it (`cutOf`).
+    return content && !state.disposed ? resourceOf(state, content, fresh, mesh) : null
+  } finally {
+    if (fresh && !--state.inFlight) {
+      state.idle?.settle()
+      state.idle = undefined
+    }
+  }
 }
