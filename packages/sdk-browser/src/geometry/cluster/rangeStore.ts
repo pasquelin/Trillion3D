@@ -67,8 +67,7 @@ export function freshness(headers: Headers, ageKnown = true) {
 }
 
 /** The validator of a file the answer of `headers` names: its `ETag`, else its `Last-Modified`. */
-const validatorOf = (headers: Headers) =>
-  headers.get('etag') ?? headers.get('last-modified') ?? undefined
+const validatorOf = (headers: Headers) => headers.get('etag') ?? headers.get('last-modified')
 
 /** The key range `[offset, offset + length)` of the file at `url` is kept under: an address of its
  *  own, never asked of the network, the same string in the index and in the cache. */
@@ -114,8 +113,12 @@ type IndexFile = {
 /** The ranges `file` lists, those it can be read as; none else. */
 function readIndex(file: unknown): Kept[] {
   const index = file as Partial<IndexFile> | null
-  if (index?.version !== INDEX_VERSION || !Array.isArray(index.urls)) return []
-  if (!Array.isArray(index.ranges)) return []
+  if (
+    index?.version !== INDEX_VERSION ||
+    !Array.isArray(index.urls) ||
+    !Array.isArray(index.ranges)
+  )
+    return []
   const kept: Kept[] = []
   for (const [at, offset, length, expires, written, validator] of index.ranges) {
     const url = index.urls[at]
@@ -205,6 +208,7 @@ export function cacheRangeStore(
    *  whole in the order written. */
   const merge = (listed: Kept[]) => {
     const at = now()
+    let added = false
     for (const kept of listed) {
       const key = rangeKey(kept.url, kept.offset, kept.length)
       if (index.has(key) || dropped.has(key)) continue
@@ -214,16 +218,21 @@ export function cacheRangeStore(
       }
       index.set(key, kept)
       total += kept.length
+      added = true
     }
-    index = new Map([...index].sort(([, a], [, b]) => a.written - b.written))
+    if (added) index = new Map([...index].sort(([, a], [, b]) => a.written - b.written))
     trim()
+  }
+  /** The index the origin holds merged into the one known. */
+  const mergeStored = async (cache: Cache) => {
+    const stored = await cache.match(INDEX_KEY)
+    merge(readIndex(stored ? await stored.json() : null))
   }
   /** The index the origin holds, read once; then every range no index names dropped. */
   const load = () =>
     (loading ??= (async () => {
       const cache = await open()
-      const stored = await cache.match(INDEX_KEY)
-      merge(readIndex(stored ? await stored.json() : null))
+      await mergeStored(cache)
       for (const request of await cache.keys())
         if (request.url !== INDEX_KEY && !index.has(request.url) && !chains.has(request.url))
           void write(request.url, (held) => held.delete(request))
@@ -234,8 +243,7 @@ export function cacheRangeStore(
     timer = undefined
     saving = saving.then(async () => {
       const cache = await open()
-      const stored = await cache.match(INDEX_KEY)
-      merge(readIndex(stored ? await stored.json() : null))
+      await mergeStored(cache)
       await cache.put(INDEX_KEY, new Response(JSON.stringify(indexFile(index.values()))))
     })
     saving = saving.catch(() => {})
@@ -271,9 +279,9 @@ export function cacheRangeStore(
     },
     keep(url, offset, length, bytes, { headers, crossOrigin }) {
       const validator = validatorOf(headers)
-      if (validator !== undefined) answered(url, validator)
+      if (validator !== null) answered(url, validator)
       const fresh = freshness(headers, !crossOrigin)
-      if (fresh <= 0 || (validator === undefined && !immutableOf(headers))) return
+      if (fresh <= 0 || (validator === null && !immutableOf(headers))) return
       if (bytes.byteLength !== length || length > limits.bytes * TRIMMED) return
       if (pending + length > limits.pending) return
       const key = rangeKey(url, offset, length),
@@ -283,8 +291,7 @@ export function cacheRangeStore(
       pending += length
       forget(key)
       dropped.delete(key)
-      const kept = { url, offset, length, expires: at + fresh, written: at }
-      index.set(key, { ...kept, validator: validator ?? null })
+      index.set(key, { url, offset, length, expires: at + fresh, written: at, validator })
       total += length
       trim()
       save()

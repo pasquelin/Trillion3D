@@ -48,11 +48,6 @@ export function byteMeter(report: (loaded: number, total: number) => void): Byte
     planned?.delete(url)
     return expected
   }
-  /** `bytes` of `url` counted, `seen` before them, against its `expected` length. */
-  const count = (expected: number, seen: number, bytes: number) => {
-    loaded += bytes
-    total += bytes - clamp(expected - seen, 0, bytes)
-  }
   return {
     plan(files) {
       // Nothing declared (an older cache): no share to report until the load settles.
@@ -68,8 +63,10 @@ export function byteMeter(report: (loaded: number, total: number) => void): Byte
       const counted = response.body.pipeThrough(
         new TransformStream<Uint8Array, Uint8Array>({
           transform(chunk, controller) {
-            count(expected, seen, chunk.byteLength)
+            const within = clamp(expected - seen, 0, chunk.byteLength)
             seen += chunk.byteLength
+            loaded += chunk.byteLength
+            total += chunk.byteLength - within
             tell()
             controller.enqueue(chunk)
           },
@@ -85,10 +82,9 @@ export function byteMeter(report: (loaded: number, total: number) => void): Byte
       return new Response(counted, { status, statusText, headers })
     },
     held(url, bytes) {
-      const expected = begin(url)
-      count(expected, 0, bytes)
-      // Shorter than declared, its shortfall is given back, as a body's.
-      if (bytes < expected) total -= expected - bytes
+      // Whole at once: its declared length swapped for its own, a shortfall given back as a body's.
+      loaded += bytes
+      total += bytes - begin(url)
       tell()
     },
     settle() {

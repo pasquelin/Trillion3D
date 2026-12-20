@@ -62,9 +62,7 @@ function nextTurn() {
 }
 
 /** Whether this thread may hand memory to another: a page isolated from other origins. */
-export const sharesMemory = () =>
-  typeof SharedArrayBuffer !== 'undefined' &&
-  (globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated === true
+export const sharesMemory = () => globalThis.crossOriginIsolated === true
 
 /** The bytes of shared memory before the source: the flag that says the cut is made. */
 const FLAG_BYTES = 4
@@ -138,13 +136,10 @@ export async function leadSharedCut<T>(
     if (group !== undefined) port.postMessage({ kind: 'reduce', group } satisfies ToHelper)
   }
   const memory = shared && ports.length ? sharedCopy(source) : undefined
-  for (const port of ports)
-    if (memory)
-      port.postMessage({
-        kind: 'shared',
-        source: memory,
-        bytes: source.byteLength,
-      } satisfies ToHelper)
+  if (memory) {
+    const handed = { kind: 'shared', source: memory, bytes: source.byteLength } satisfies ToHelper
+    for (const port of ports) port.postMessage(handed)
+  }
   ports.forEach((port, h) => {
     const helper = helpers[h]
     port.onmessage = ({ data }: MessageEvent<ToLeader>) => {
@@ -209,8 +204,9 @@ export async function leadSharedCut<T>(
 
 /**
  * Helps the shared cut led on `port`: the source asked for, its own climb begun over the copy the
- * leader hands, or over its own copy of the shared memory the leader handed first (`begin`), the levels the leader already took taken again, then each group dealt
- * reduced and each level taken, until dismissed. Dismissed before any source came — a cut the
+ * leader hands, or over its own copy of the shared memory the leader handed first (`begin`), the
+ * levels the leader already took taken again, then each group dealt reduced and each level taken,
+ * until dismissed. Dismissed before any source came — a cut the
  * store kept, or one led to its end while this waited for a worker —, it begins nothing. A failure
  * tells the leader, which reduces the group itself.
  */

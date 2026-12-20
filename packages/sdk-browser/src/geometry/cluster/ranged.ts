@@ -55,11 +55,8 @@ const download = (file: Reading, response: Response, stop: AbortController) => {
   file.download = own
 }
 
-/** Whether `url` is of another origin than the page's: its answer may hide its `Age`. */
-const foreign = (url: string) => {
-  const page = (globalThis as { location?: { origin: string } }).location
-  return page !== undefined && new URL(url).origin !== page.origin
-}
+/** Whether `origin` is another than the page's: its answer may hide its `Age`. */
+const foreign = (origin: string) => !!globalThis.location && origin !== globalThis.location.origin
 
 /** One request of `[offset, offset + length)` of `file` at `url`, on a signal of its own that its
  *  asker's stops until the answer turns out whole: its range, kept in `store` where its server
@@ -91,7 +88,7 @@ const request = async (
       const bytes = await response.arrayBuffer()
       store?.keep(url, offset, length, bytes, {
         headers: response.headers,
-        crossOrigin: foreign(url),
+        crossOrigin: foreign(origin),
       })
       return bytes
     }
