@@ -150,7 +150,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // material graph's nodes, pins and options, the view set, the light's cloud shadow and shaft
   // parameters, the world's image and scene settings, and the compiler job's mesh, lightmap and
   // displacement wire forms. The particle emitters (ParticleHandle, ParticleEmitterSpec,
-  // ParticleSpawn, ParticleRange, ParticleBlend) and the character modes (CharacterMode) are public too.
+  // ParticleSpawn, ParticleRange, ParticleBlend) the character modes (CharacterMode) and body facing (BodyFacing) are public too.
   // So are the names the material and texture signatures hand a caller: the shading model
   // (MaterialShadingModel), the subsurface profile and its implementation (SubsurfaceProfile,
   // SubsurfaceImplementation) and a texel's kind (TexelKind). The second description of the
