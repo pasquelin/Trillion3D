@@ -87,13 +87,13 @@ export type WorldSceneLink = SceneLink & {
 /** A notice of the world's channel, as its `say` takes it (`WorldNotices`). */
 export type WorldNotice = { kind: string; message: string; context: Record<string, unknown> }
 
+/** The rule of a model's load priority as `load` takes it (`LoadOptions.priority`). */
+const MODEL_PRIORITY = /* @__PURE__ */ prioritySetting('priority')
+
 /**
  * The root of a world's scene: objects are added to it, a compiled model is loaded into it, and
  * what fills the image behind them is `background`.
  */
-/** The rule of a model's load priority as `load` takes it (`LoadOptions.priority`). */
-const MODEL_PRIORITY = /* @__PURE__ */ prioritySetting('priority')
-
 export class Scene extends Object3D {
   /** Always `true`: tells the scene root apart from any other object. */
   get isScene() {
