@@ -1,3 +1,4 @@
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { resolveShape } from '../../../../sdk-core/src/physics/shape.ts'
 import type { DebrisDriver } from '../../../../physics-jolt-wasm/drivers/debris-gpu/index.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
@@ -10,7 +11,7 @@ const refusalOf = (moving: ReadonlySet<number>, unnamed: ReadonlySet<number>) =>
   moving.size
     ? 'a body that moves stops debris, which the GPU meets on static bodies alone'
     : unnamed.size
-      ? 'a static body has a shape the GPU cannot meet (a tapered cylinder, or a height field whose materials have a friction of their own)'
+      ? 'a static body has a shape the GPU cannot meet (a tapered cylinder, or a height field with a height that is no number or materials with a friction of their own)'
       : undefined
 
 /**
@@ -35,8 +36,14 @@ export function createDebrisStatics(
     if (!mesh || !running) return
     const pose = made?.pose ?? worldPoseOf(mesh)
     const { geometry, physics, name } = mesh
-    const shape = made?.shape ?? resolveShape(geometry, pose.scale, 'static', physics.shape, name)
-    const body = libraryBody(mesh, { pose, shape })
+    let body: ReturnType<typeof libraryBody>
+    try {
+      const shape = made?.shape ?? resolveShape(geometry, pose.scale, 'static', physics.shape, name)
+      body = libraryBody(mesh, { pose, shape })
+    } catch (error) {
+      // What the page's arrays hold now is no shape: the module keeps the last that was one.
+      if (!(error instanceof EngineError)) throw error
+    }
     if (body) running.addStatic(index, body)
     else unnamed.add(index)
   }

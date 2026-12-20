@@ -16,7 +16,8 @@ import { log } from '../../diagnostic/events/log.ts'
 import type { ParentsOnGpu } from '../../placement/compose/gpuParents.ts'
 import type { Bodied } from '../bodies/bodied.ts'
 import type { MadeBody } from '../bodies/bodies.ts'
-import { reachOf } from '../bodies/bodyFrame.ts'
+import { reachOf, worldPoseOf } from '../bodies/bodyFrame.ts'
+import { placeInWorld, poseQuietly } from '../nodePose.ts'
 import { atRest } from '../placer.ts'
 import type { SessionParts } from '../session/sessionParts.ts'
 import type { PhysicsTiming } from '../worldPhysicsOptions.ts'
@@ -40,12 +41,13 @@ export type DebrisWorld = {
   flooded(): boolean
 }
 
-/** A body the driver holds: how its row is drawn, what it was made of, the pose its mesh stands at
- *  since (`start`, 7 numbers), how it was launched (`debrisReach.ts`), and whether a look found it with no row already. */
+/** A body the driver holds: its row, what it was made of, its mesh's own pose as it was launched
+ *  (`own`, 7 numbers), how it was launched (`debrisReach.ts`), and whether a look found it with no row
+ *  already. */
 type Flying = FlyingLink & {
   shape: MadeBody['shape']
   scale: MadeBody['pose']['scale']
-  start: readonly number[]
+  own: readonly number[]
   launched: Launched
   seen: boolean
 }
@@ -96,35 +98,56 @@ function tell({ told }: Debris, why: string) {
 const refusal = ({ c, world, statics, tiles, flight }: Debris) =>
   worldRefusal(c, world) ?? statics.refusal() ?? tiles.refusal() ?? flight.stopped()
 
-/** Slot `index`'s body out of the driver, its mesh at `at`, else where the driver last knew it. */
-function land(d: Debris, index: number, one: Flying, driver: DebrisDriver, at?: readonly number[]) {
+/** A mesh's own pose as 7 numbers. */
+const ownPose = ({ position, quaternion }: Bodied) => [...position.elements, ...quaternion.elements]
+
+/** Whether `mesh` stands in the world where `pose` (7 numbers) says, but for the rounding of a change of
+ *  parent. */
+function standsAt(mesh: Bodied, pose: readonly number[]) {
+  const { position, quaternion } = worldPoseOf(mesh),
+    far = Math.max(1, ...pose.slice(0, 3).map(Math.abs)),
+    alike = quaternion.reduce((sum, v, k) => sum + v * pose[3 + k], 0)
+  return position.every((v, k) => Math.abs(v - pose[k]) < 1e-5 * far) && Math.abs(alike) > 1 - 1e-6
+}
+
+/** Slot `index`'s body out of the driver, its mesh where the driver last knew it, but for the place or
+ *  the turn the page wrote since it flies; how the driver left it. */
+function land(d: Debris, index: number, one: Flying, driver: DebrisDriver) {
   const { c, parents, flying } = d,
-    { mesh } = one
+    { mesh, own } = one
   const state = driver.state(index),
-    pose = at ?? [...state.position, ...state.rotation]
+    now = ownPose(mesh),
+    /** The page's numbers from `from` to `to` where it changed them, else the driver's. */
+    kept = (from: number, to: number, flown: readonly number[]) =>
+      sameValues(now.slice(from, to), own.slice(from, to)) ? flown : now.slice(from, to),
+    pose = [...kept(0, 3, state.position), ...kept(3, 7, state.rotation)]
   flying.delete(index)
   d.drawn = undefined
   driver.remove(index)
   unlinkRow(parents, one)
   if (!flying.size) parents?.move([], null)
-  if (mesh._link) c.poses.land(index, c.bodies, pose, [...state.linear, ...state.angular])
-  else {
-    mesh.position.set(pose[0], pose[1], pose[2])
-    mesh.quaternion.set(pose[3], pose[4], pose[5], pose[6])
-  }
-  return { state, pose }
+  // One the page moved under another node is no body's to draw.
+  const drawn = mesh._link && (mesh.parent === c.root || sameValues(now, own))
+  c.poses.land(index, c.bodies, drawn ? pose : null, [...state.linear, ...state.angular])
+  if (drawn) return state
+  // `attach` leaves a mesh where it reads it in the world, which as it flies is where it started.
+  if (mesh.parent && mesh.parent !== c.root && !sameValues(now, own) && standsAt(mesh, own))
+    placeInWorld(mesh, state.position, state.rotation, one.scale)
+  else poseQuietly(mesh, pose, pose.slice(3))
+  // The world alone hears of it: the physics would move a body the module does not hold yet.
+  mesh._link?.posed([mesh])
+  return state
 }
 
-/** Slot `index`'s body made in the module, at `at`, else where the driver last knew it, moving as it
+/** Slot `index`'s body made in the module where its mesh now stands in the world (`land`), moving as it
  *  moved; whether the driver held it. */
-function handOver(d: Debris, index: number, at?: readonly number[]) {
+function handOver(d: Debris, index: number) {
   const one = d.flying.get(index),
     driver = d.flight.driver()
   if (!one || !driver) return false
-  const { shape, scale } = one,
-    { state, pose } = land(d, index, one, driver, at)
-  const placed = { position: pose.slice(0, 3), quaternion: pose.slice(3, 7), scale }
-  d.c.bodies.intoModule(index, { pose: placed, shape, asleep: false }, state.linear, state.angular)
+  const { linear, angular } = land(d, index, one, driver),
+    pose = { ...worldPoseOf(one.mesh), scale: one.scale }
+  d.c.bodies.intoModule(index, { pose, shape: one.shape, asleep: false }, linear, angular)
   return true
 }
 const handAllOver = (d: Debris) => {
@@ -152,7 +175,9 @@ function linkAll(d: Debris, parents: ParentsOnGpu) {
   if (now === d.epoch) return
   d.epoch = now
   d.drawn = undefined
-  for (const [index, one] of d.flying) if (!linkRow(root, parents, one)) handOver(d, index)
+  for (const [index, one] of d.flying)
+    // A child the page gave it follows its mesh, which stands where it started.
+    if (one.mesh.children.length || !linkRow(root, parents, one)) handOver(d, index)
 }
 
 /** Ends the life of the bodies at rest, and hands over those no row draws. */
@@ -231,7 +256,7 @@ function take(d: Debris, mesh: Bodied, index: number, made: MadeBody) {
   const one: Flying = {
     ...flyingLink(mesh, position, quaternion, made.pose.scale),
     ...{ shape: made.shape, scale: { x, y, z }, seen: false, launched },
-    start: [...Array.from(position), ...Array.from(quaternion)],
+    own: ownPose(mesh),
   }
   if (!linkRow(c.root, parents, one)) return false
   driver.add(index, body)
@@ -300,15 +325,9 @@ export function createSessionDebris(c: SessionParts, world: DebrisWorld) {
       tiles.answered(answer)
       c.invalidate()
     },
-    /** The page moved or hid slot `index`'s mesh, which stands at `position` turned by `quaternion`:
-     *  whether the driver held its body, now the module's, there — or where it flew, where the page only
-     *  hid it, its mesh at the pose it started at. */
-    moved(index: number, position: ArrayLike<number>, quaternion: ArrayLike<number>) {
-      const one = flying.get(index)
-      if (!one) return (statics.touched(index), false)
-      const at = [...Array.from(position), ...Array.from(quaternion)]
-      return handOver(d, index, sameValues(at, one.start) ? undefined : at)
-    },
+    /** The page moved or hid slot `index`'s mesh, or moved the scene: whether the driver held its body,
+     *  now the module's. */
+    moved: (index: number) => handOver(d, index) || (statics.touched(index), false),
     /** The frame's debris (`fly`), drawn through `next`, the engine's composition. */
     frame(next: ParentsOnGpu | undefined, owed: number) {
       follow(d, next)

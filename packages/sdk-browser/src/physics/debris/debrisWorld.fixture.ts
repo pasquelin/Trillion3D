@@ -20,14 +20,19 @@ import { createTileTrees, type TreeAnswer, type TreeAsk } from './tileTrees.ts'
 
 const turn = () => new Promise((done) => setTimeout(done, 0))
 
-/** What the page told the module, in order: a command's name, then the slot it is for. */
-function listen(writer: object, log: string[]) {
+/** What the page told the module, in order: a command's name, then the slot it is for; and where each
+ *  body it made there stands. */
+function listen(writer: object, log: string[], added: { index: number; position: number[] }[]) {
   const asked = writer as Record<string, (...words: unknown[]) => unknown>
   for (const name of ['add', 'remove', 'teleport', 'velocity', 'impulse', 'wake', 'joint']) {
     const said = asked[name].bind(writer)
     asked[name] = (first, ...rest) => {
       const id = typeof first === 'object' ? (first as { id: number }).id : (first as number)
       log.push(`${name} ${id & BODY_INDEX}`)
+      if (name === 'add') {
+        const { position } = first as { position: ArrayLike<number> }
+        added.push({ index: id & BODY_INDEX, position: Array.from(position) })
+      }
       return said(first, ...rest)
     }
   }
@@ -95,8 +100,9 @@ export async function debrisWorld(options: WorldPhysicsOptions = { gpuDebris: tr
   const physics = worldPhysicsAlone(runtime, scene, () => camera, options)
   await loaded()
   ready()
-  const log: string[] = []
-  listen(physics.session()!.writer, log)
+  const log: string[] = [],
+    added: Parameters<typeof listen>[2] = []
+  listen(physics.session()!.writer, log, added)
   const frame = () => {
     physics.time(PHYSICS_STEP)
     const moving = physics.frame(),
@@ -114,7 +120,7 @@ export async function debrisWorld(options: WorldPhysicsOptions = { gpuDebris: tr
     for (let n = 0; n < 5; n++) await turn()
   }
   return {
-    ...{ scene, physics, fake, engine, drawn, log, workers, restore, rows, read },
+    ...{ scene, camera, physics, fake, engine, drawn, log, added, workers, restore, rows, read },
     frame,
     /** The worker answers the question `one`, its shape made of the triangles `corners`. */
     tell: (one: TreeAsk, corners: Float32Array) =>
@@ -147,6 +153,16 @@ export function floor() {
   mesh.position.y = -0.5
   mesh.physics = 'static'
   return mesh
+}
+
+/** A world over a floor, in `t`: its fake worker put back at the end. */
+export async function onFloor(t: { after(end: () => void): void }, ground = floor()) {
+  const world = await debrisWorld()
+  t.after(world.restore)
+  world.scene.add(ground)
+  world.frame()
+  world.log.length = 0
+  return { ...world, ground }
 }
 
 /** A ball of 20 cm, `y` up, decorative, `options` over it. */

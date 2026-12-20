@@ -50,6 +50,17 @@ export function poseQuietly(node: Object3D, p: ArrayLike<number>, q: ArrayLike<n
   node.setQuaternion(q[0], q[1], q[2], q[3])
 }
 
+/** Poses `node` in the world as `placeNode` does, alone: as quietly, its caller telling the world. */
+export function placeInWorld(
+  node: Object3D,
+  position: ArrayLike<number>,
+  quaternion: ArrayLike<number>,
+  { x, y, z }: { x: number; y: number; z: number },
+) {
+  const { inverse } = createParentInverses()
+  placeNode(node, position, 0, quaternion, 0, [x, y, z], inverse)
+}
+
 /** The inverse world matrix of each parent a batch placed a node under, however many siblings
  *  share it: its ancestors are placed before it (`order`), so it is final when first asked. */
 function createParentInverses() {

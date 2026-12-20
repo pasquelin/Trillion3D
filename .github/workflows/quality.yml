@@ -58,7 +58,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # The physics library, a submodule, and its pinned Jolt: the names gate tells their files' names
+      # from foreign ones (`check-own-names.ts`).
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: ./.github/actions/node
       # `format:check` covers the Rust sources too, and rustfmt alone needs no build cache.
       - uses: dtolnay/rust-toolchain@stable
@@ -78,6 +82,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # `sdk-browser` imports the physics library.
+          submodules: recursive
       - uses: ./.github/actions/node
       - run: pnpm run validate --group typescript
         env:

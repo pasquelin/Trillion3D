@@ -59,7 +59,10 @@ jobs:
     outputs:
       publish: ${{ steps.switch.outputs.publish }}
     steps:
+      # `sdk-browser` is built with the physics library, a submodule.
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: ./.github/actions/node
       # The switch, read once: only a push to `main` with `NPM_PUBLISH` on publishes.
       - id: switch

@@ -4,17 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cylinder } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { debrisWorld, floor, inModule, pebble } from './debrisWorld.fixture.ts'
-
-/** A world over a floor, in `t`: its fake worker put back at the end. */
-async function onFloor(t: { after(end: () => void): void }, ground = floor()) {
-  const world = await debrisWorld()
-  t.after(world.restore)
-  world.scene.add(ground)
-  world.frame()
-  world.log.length = 0
-  return { ...world, ground }
-}
+import { inModule, onFloor, pebble } from './debrisWorld.fixture.ts'
 
 test('a decorative ball flies on the GPU, the module told nothing of it, its row linked and drawn each frame', async (t) => {
   const world = await onFloor(t),

@@ -65,8 +65,10 @@ function createDebrisView(gravity: ArrayLike<number>) {
         seen.set(view)
         pull.set(gravity)
         // The driver reads its live gravity only as its view moves: one written is told it by a move.
-        if (pulled) driver.setView(eye, facing, seen[6], seen[7] + 1)
-        driver.setView(eye, facing, seen[6], seen[7])
+        // A camera that sees without end has no range, which the driver names 0.
+        const range = Number.isFinite(seen[7]) ? seen[7] : 0
+        if (pulled) driver.setView(eye, facing, seen[6], range + 1)
+        driver.setView(eye, facing, seen[6], range)
       }
       if (driver.origin().some((v, a) => Math.abs(eye[a] - v) > ORIGIN_REACH))
         driver.setOrigin(Array.from(eye, (v) => Math.fround(Math.round(v))))

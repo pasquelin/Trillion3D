@@ -118,14 +118,16 @@ function bindSlot(
   store.decorative[index] = physics?.decorative ? 1 : 0
 }
 
-/** The stamp of a state no tick wrote. */
-const NO_TICK = 0xffffffff
+/** The stamps of a state no tick wrote: each in turn, so that a body reads the state of its own
+ *  landing though its slot's last one ended by one too. */
+const NO_TICKS = [0xffffffff, 0xfffffffe]
 
-/** A slot, the bodies it is among, its pose (7 numbers) and its velocities (6). */
+/** A slot, the bodies it is among, its pose (7 numbers; none: its mesh is not drawn from here) and its
+ *  velocities (6). */
 type Landed = [
   index: number,
   bodies: PosedBodies,
-  pose: ArrayLike<number>,
+  pose: ArrayLike<number> | null,
   velocity: ArrayLike<number>,
 ]
 
@@ -136,7 +138,8 @@ function landAt(store: PoseStore, ...[index, bodies, pose, velocity]: Landed) {
     g = bodies.generation[index]
   state.velocity.set(velocity, index * 6)
   // No tick is this one: the page reads the velocity anew, and the body's next record after it.
-  state.stamp[index] = NO_TICK
+  state.stamp[index] = state.stamp[index] === NO_TICKS[0] ? NO_TICKS[1] : NO_TICKS[0]
+  if (!pose) return
   placer.begin()
   if (placer.bound[index] !== g)
     bindSlot(store, index, g, bodies.meshes[index], undefined, bodies.slots.physicsAt(index))
