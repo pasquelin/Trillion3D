@@ -162,6 +162,8 @@ let compiled: Promise<Compiled | null> | null = null
 
 /** The name the module's errors carry. */
 const MODULE_NAME = 'The SDK module (kernels.wasm)'
+/** The name a refused compile carries: the bytes it says are the module's it compiled. */
+const COMPILE_NAME = 'The compile of the SDK module (kernels.wasm)'
 
 /** `source`'s bytes compiled (`compiledUnderPolicy`: a compile the page's security policy refuses
  *  is `RESOURCE_BLOCKED_BY_POLICY`), through the engine's door to its stores (`madeAt`): a compile
@@ -172,13 +174,13 @@ async function compile(source: ByteSource): Promise<Compiled | null> {
   if (typeof WebAssembly === 'undefined') return null
   const bytes = await moduleBytes(source)
   try {
-    const module = await madeAt(MODULE_NAME, bytes.byteLength, 1, () =>
+    const module = await madeAt(COMPILE_NAME, bytes.byteLength, 1, () =>
       compiledUnderPolicy(MODULE_NAME, 'kernels.wasm', () => WebAssembly.compile(bytes)),
     )
     return { module, pages: ownMemoryPages(bytes) }
   } catch (error) {
-    if (error instanceof WebAssembly.CompileError) return null
-    throw error
+    if (error instanceof EngineError) throw error
+    return null
   }
 }
 

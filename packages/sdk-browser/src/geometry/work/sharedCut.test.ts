@@ -71,6 +71,20 @@ test('a cut led with no helper is the cut alone', async () => {
   assert.equal(state, await alone())
 })
 
+// A finish the arena refuses before it takes the handle rejects with the handle still open: the
+// leader drops it (#1677). Mutant: the finish returned unawaited, its rejection past the catch.
+test('a finish that rejects is dropped by the leader, once', async () => {
+  const climb = fakeClimb()
+  let drops = 0
+  climb.finish = () => Promise.reject(new Error('RUNTIME_CUT_MEMORY')) as never
+  climb.drop = () => void drops++
+  await assert.rejects(
+    leadSharedCut(() => climb, [], new ArrayBuffer(8)),
+    /RUNTIME_CUT_MEMORY/,
+  )
+  assert.equal(drops, 1)
+})
+
 test('helpers reduce some groups and the leader finishes the same cut', async () => {
   const leader = fakeClimb()
   const channels = [new MessageChannel(), new MessageChannel(), new MessageChannel()]
