@@ -10,6 +10,7 @@ import {
 import {
   resolveSettings,
   resolveSettingsStamped,
+  settingsRevision,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
@@ -176,10 +177,18 @@ export function screenReflectionsAsked(
   return landed && reflection.lit.held.valid
 }
 
+/** What each runtime last started the screen reflections' programs for (`startScreenReflectionPrograms`): its
+ *  device, the revision of its settings (`settingsRevision`) and whether the temporal filter was required. */
+const reflectionsStarted = new WeakMap<
+  WebgpuPagesRuntime,
+  { device: GPUDevice; revision: number; temporal: boolean }
+>()
+
 /** By prepare once the programs the first image binds landed, and by each frame entry (`startProgramsAhead`): the programs the screen
  *  reflections of the main view bind, started, no frame held (#1677). Started where the view reflects and the method names the screen
  *  while the scene's trace draws nothing — the first images' case, the scene's programs being started, never asked —: the image that
- *  first holds one finds them made (`screenReflectionsAsked`). */
+ *  first holds one finds them made (`screenReflectionsAsked`). Once a device, a revision of the settings and a temporal filter
+ *  (`reflectionsStarted`): an entry whose settings stand reads none of them, makes no plan and looks up no program. */
 export function startScreenReflectionPrograms(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
   if (
@@ -190,6 +199,16 @@ export function startScreenReflectionPrograms(rt: WebgpuPagesRuntime) {
     !reflects(rt.views.main.overrides)
   )
     return
+  const revision = settingsRevision(rt.context),
+    temporalActive = !!rt.gpu.temporal?.frame?.active,
+    at = reflectionsStarted.get(rt)
+  // A context nothing tracks has the revision `NaN`, equal to none: it is read at each entry.
+  if (at?.device === device && at.revision === revision && at.temporal === temporalActive) return
+  if (at) {
+    at.device = device
+    at.revision = revision
+    at.temporal = temporalActive
+  } else reflectionsStarted.set(rt, { device, revision, temporal: temporalActive })
   resolveSettingsStamped(SCREEN_SPACE_TRACING_RULES, rt.context, values)
   const method = resolveScreenSpaceMethod(
     values.reflectionTraceKind,
@@ -203,7 +222,7 @@ export function startScreenReflectionPrograms(rt: WebgpuPagesRuntime) {
     rt.run.gate,
     screenReflectionPlan(values),
     values.screenReflectionHalfResColor,
-    screenReflectionTemporalRequired(values, !!rt.gpu.temporal?.frame?.active),
+    screenReflectionTemporalRequired(values, temporalActive),
   )
 }
 
