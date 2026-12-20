@@ -155,24 +155,24 @@ const LATER_ROUNDS_HELD = 3
  * landed, holds till the seat that takes it and the joins then in flight are through — where the
  * view's test keeps it: the meadow's meshes behind hold nothing. The marks of what each round
  * read are the same for every call, whatever its test, so that each call of a frame answers as one
- * would. What is asked past those rounds, or a mesh read again, is
- * not waited for: a scene that changes at every frame — a page writing a
- * mesh's geometry each frame, a resolution that never runs dry, joins that follow one another —
- * holds the first image a bounded count of rounds, one seat and the joins then in flight, never
+ * would. What is asked past those rounds, or a mesh read again, is not waited for: a scene that
+ * changes at every frame — a page writing a mesh's geometry each frame, a resolution that never
+ * runs dry, joins that follow one another — holds the first image a bounded count of rounds, one seat and the joins then in flight, never
  * forever. Never a model still loading over the network: the indicator says that one, and the
  * image the scene holds is shown meanwhile. Given the view's test `holds` (`BoxHolds`), a round
  * waits only for the meshes it still reads in the view's band 1, or whose box is not known: those
  * beside, behind or out of the view land after the first image, which never held them. `standIn`
- * tells the error, in the mesh's units, of the coarse version a mesh still cut is drawn by meanwhile, none by
- * default (`NO_STAND_IN`): `readingHolds` weighs it. One answer per session: each opening asks its own.
+ * tells the error, in the mesh's units, of the coarse version a mesh still cut is drawn by
+ * meanwhile, none by default (`NO_STAND_IN`): `readingHolds` weighs it. One answer per session:
+ * each opening asks its own.
  *  @internal */
 export function contentsArriving(
   { state, resolves, contents }: WorldRuntimeParts,
   standIn: MeshStandIn = NO_STAND_IN,
 ) {
-  let round = -1,
-    seat = -1,
-    joined: boolean | undefined
+  let round = -1
+  // The seat and joins the first image waits for, read at the first call past the reads.
+  const first: Joins = { seat: -1, joined: undefined }
   // The round each mesh was first seen read in since the first ask: one read again holds no more.
   const firstRead = new WeakMap<Mesh, number>()
   const fresh = (mesh: Mesh) => firstRead.get(mesh) === state.rounds
@@ -202,9 +202,21 @@ export function contentsArriving(
     for (const mesh of readLater)
       if (!reading.has(mesh)) {
         readLater.delete(mesh)
-        seated ??= landedBy(state.seats + (state.seatWanted ? 1 : 0))
+        seated ??= landedBy(nextSeat())
         seated.meshes.add(mesh)
       }
+  }
+  /** The seat that takes what lands now: the one asked, or the next one. */
+  const nextSeat = () => state.seats + (state.seatWanted ? 1 : 0)
+  /** Whether the joins in flight once `group`'s seat was taken are through (`contents.joining`),
+   *  read at the first call that asks. */
+  const joinsThrough = (group: Joins) => {
+    if (group.joined === undefined) {
+      const joining = contents.joining
+      group.joined = !joining
+      void joining?.then(() => (group.joined = true))
+    }
+    return group.joined
   }
   /** The meshes landed that the seat `at` takes, filed once (`landed`). */
   const landedBy = (at: number) => {
@@ -219,13 +231,7 @@ export function contentsArriving(
   const settle = () => {
     for (let at = landed.length - 1; at >= 0; at--) {
       const group = landed[at]
-      if (state.seats < group.seat) continue
-      if (group.joined === undefined) {
-        const joining = contents.joining
-        group.joined = !joining
-        void joining?.then(() => (group.joined = true))
-      }
-      if (group.joined) landed.splice(at, 1)
+      if (state.seats >= group.seat && joinsThrough(group)) landed.splice(at, 1)
     }
   }
   /** Whether a later round of the pass reads, or asks for the next, a mesh new to it that holds. */
@@ -247,20 +253,18 @@ export function contentsArriving(
       if (laterHolds(holds)) return true
     }
     if (landedHolds(holds)) return true
-    if (seat < 0) seat = state.seats + (state.seatWanted ? 1 : 0)
-    if (state.seats < seat) return true
-    if (joined === undefined) {
-      const joining = contents.joining
-      joined = !joining
-      void joining?.then(() => (joined = true))
-    }
-    return !joined
+    if (first.seat < 0) first.seat = nextSeat()
+    return state.seats < first.seat || !joinsThrough(first)
   }
 }
 
-/** Meshes new to a later round of a pass that landed (`contentsArriving`): the seat that takes
- *  them, and whether the joins in flight once it was taken are through. */
-type Landed = { readonly seat: number; joined: boolean | undefined; meshes: Set<Mesh> }
+/** A seat waited for (`contentsArriving`), and whether the joins in flight once it was taken are
+ *  through; undefined till a call asks. */
+type Joins = { seat: number; joined: boolean | undefined }
+
+/** Meshes new to a later round of a pass that landed (`contentsArriving`), by the seat that takes
+ *  them and its joins. */
+type Landed = Joins & { readonly seat: number; meshes: Set<Mesh> }
 
 /** No mesh: what a list absent reads as past the first round (`contentsArriving`). */
 const EMPTY: ReadonlySet<Mesh> = new Set()
