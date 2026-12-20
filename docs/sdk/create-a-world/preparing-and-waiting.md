@@ -142,9 +142,8 @@ The first image waits for the view ahead to load: every cell and mesh ahead with
 reach in, or under a stand-in close enough to pass for it. `loadingVeil: false` shows each image as
 it is drawn instead, the world filling in on screen at the display's pace, and no image is held
 after the first either. `loadingVeil`, and `loadingMist`, `loadingDither` and `loadingRangeStore`
-below, are settings of
-`world.loadingDisplay`, options of `createWorld` too, which no quality level writes; `null` gives
-back each one's default, `true`.
+below, are settings of `world.loadingDisplay`, options of `createWorld` too, which no quality level
+writes; `null` gives back each one's default, `true`.
 
 While the world loads, the far world not loaded yet stands in a light mist (`loadingMist`, on by
 default): it starts at the nearest box still on its way past what the first image waited for, is

@@ -273,18 +273,16 @@ export function createPageCache(cpuBytes = DEFAULT_CACHED_BYTES) {
   const totals = cacheTotals(c)
   const fit = () => evictToFit(c, totals)
   const cache = joined(totals, cacheItems(c, totals, fit), cacheLevels(c, fit), cacheKeeps(c, fit))
-  const ranges: { rangeStore: () => RangeStore | undefined } = {
+  const out = Object.assign(cache, {
     /** Where the ranges read are kept across visits (`rangeStore.ts`): the origin's, by default;
      *  a world gives its own as its `loadingRangeStore` says (`session/world/worldParts.ts`). */
-    rangeStore: () => rangeStores.page(),
-  }
-  const out = Object.assign(cache, ranges)
-  return Object.assign(out, {
+    rangeStore: (): RangeStore | undefined => rangeStores.page(),
     /** Bytes `[offset, offset + length)` of the file at `url`, by an HTTP Range, for every load and
      *  session that reads through this cache: a file its server answers whole is read once and kept
      *  here, a range its server marks fresh in the range store (`createRangedReads`). */
-    readRange: createRangedReads(cache, () => out.rangeStore()),
+    readRange: createRangedReads(cache, (): RangeStore | undefined => out.rangeStore()),
   })
+  return out
 }
 
 /** The decoded-page cache a session reads through (`createPageCache`). */
