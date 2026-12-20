@@ -367,3 +367,23 @@ test('a stand-in a session holds is let go with its world, its own cut not lande
   assert.ok(first.released, 'let go with the world')
   for (const url of first.runtime.urls) await assert.rejects(served.read(url))
 })
+
+// A large mesh left the scene while it showed its stand-in: the stand-in was let go with it, and its
+// own cut, landing with no mesh to wear it, stayed named by the table, its pages served until the
+// world closed (#1677). Mutant, red: the cut not let go once its stand-in had no mesh left.
+test('a cut landing after every mesh left its stand-in is let go, no page of it served', async (t) => {
+  const page = t.mock.method(served, 'page')
+  const cuts = createWorldCuts()
+  const mesh = object.mesh(geometry.plane(10, 10, 182, 182), material.meshStandard())
+  const first = (await cuts.of(mesh))!
+  assert.ok(first.standIn! > 0, 'the stand-in is worn')
+  cuts.leave(mesh) // it left the scene (`forget`)
+  assert.ok(first.released, 'the stand-in let go with its mesh')
+  const shown = new Set(first.runtime.urls)
+  const own = () => page.mock.calls.filter(({ result }) => !shown.has(result!.url))
+  for (let turn = 0; turn < 2000 && !own().length; turn++) await turns(1)
+  assert.ok(own().length, 'its own cut landed')
+  await turns(4)
+  for (const { result } of own()) await assert.rejects(served.read(result!.url))
+  cuts.dispose()
+})
