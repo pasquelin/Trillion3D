@@ -80,6 +80,7 @@ export function createWorldCuts(notices?: WorldNotices, clock?: Float64Array) {
     reads: createReadTurns(),
     drawnBy: new Map(),
     superseded: new Set(),
+    standIns: new Set(),
     counts,
     dynamic: createWorldDynamic(notices, counts, clock),
     disposed: false,
@@ -117,6 +118,7 @@ function dispose(state: CutsState) {
   state.dynamic.dispose()
   for (const mesh of [...state.drawnBy.keys()]) leave(state, mesh)
   for (const cut of [...state.superseded]) hold(state, cut, false)
+  for (const cut of [...state.standIns]) hold(state, cut, false)
   for (const pending of state.byKey.values())
     void pending.then((cut) => {
       if (cut) hold(state, cut, false)
@@ -135,6 +137,9 @@ type CutsState = {
    *  its last hold (`release`) or with the world: merged cells' their cells undid
    *  (`releaseUnnamed`). */
   superseded: Set<Cut>
+  /** The stand-ins landed and not let go (`standInFor`): in no other table, a session's hold on
+   *  one is let go with the world (`dispose`). */
+  standIns: Set<Cut>
   counts: { duplicates: number; cuts: number }
   dynamic: ReturnType<typeof createWorldDynamic>
   /** The world is gone (`dispose`): nothing is cut nor worn any more. */
@@ -149,7 +154,8 @@ function release(state: CutsState, cut: Cut) {
   served.release(cut.runtime.urls)
   handOver(cut.runtime.urls, false)
   cut.geometry.dispose()
-  if (!state.superseded.delete(cut)) state.byKey.delete(cut.key)
+  if (cut.standIn !== undefined) state.standIns.delete(cut)
+  else if (!state.superseded.delete(cut)) state.byKey.delete(cut.key)
   state.dynamic.forget(cut)
 }
 
@@ -212,6 +218,12 @@ function standInFor(state: CutsState, cut: Promise<Cut | null>, shown: Promise<C
       for (const mesh of coarse.users) mesh.geometry._listeners.emit()
       release(state, coarse)
     })
+  })
+  // A stand-in landed is kept among the live ones, let go with the world; at once, landed after it.
+  void shown.then((coarse) => {
+    if (!coarse) return
+    state.standIns.add(coarse)
+    if (state.disposed) release(state, coarse)
   })
   const first = shown.then((coarse) => (coarse && !landed ? coarse : cut))
   return Promise.race([cut, first])
