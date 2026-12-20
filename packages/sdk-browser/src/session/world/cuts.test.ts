@@ -4,7 +4,7 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
-import { createWorldCuts, widenCutOrder } from './cuts.ts'
+import { createWorldCuts, newCutsState, standInFor, widenCutOrder, type Cut } from './cuts.ts'
 import { flatFaces, flatFacesOf } from '../../placement/coplanar/flatFaces.ts'
 import { readPoints } from '../../../../sdk-core/src/world/geometry/bounds.ts'
 import { everyTriangle } from '../../../../sdk-core/src/world/geometry/corners.ts'
@@ -386,4 +386,34 @@ test('a cut landing after every mesh left its stand-in is let go, no page of it 
   await turns(4)
   for (const { result } of own()) await assert.rejects(served.read(result!.url))
   cuts.dispose()
+})
+
+/** A resource of no page, a stand-in where `standIn` is given: for the table's turns alone. */
+const bare = (key: string, standIn?: number) =>
+  ({
+    ...{ key, geometry: { dispose() {} }, runtime: { urls: [] } },
+    ...{ users: new Set(), held: false, standIn },
+  }) as unknown as Cut
+
+// A large mesh whose own cut failed before its stand-in landed drew nothing: the race gave the
+// failed cut, and the stand-in, landing after, was worn by none and never let go (#1677). It stays
+// worn — nothing else of the mesh draws —, and one no read came to wear is let go. Mutants, each
+// red: the race given the failed cut (`made ?? first` as `made`); the stand-in not let go once the
+// cut failed (`afterReads` removed).
+test('a cut that fails before its stand-in lands leaves the stand-in worn, one no mesh wears let go', async () => {
+  const state = newCutsState()
+  for (const worn of [true, false]) {
+    let fail!: (cut: null) => void, land!: (cut: Cut) => void
+    const cut = new Promise<Cut | null>((settle) => (fail = settle))
+    const shown = new Promise<Cut | null>((settle) => (land = settle))
+    const first = standInFor(state, cut, shown)
+    fail(null)
+    await turns(1)
+    const coarse = bare('content#standIn', 0.5)
+    land(coarse)
+    assert.ok((await first) === coarse, 'the stand-in is worn')
+    if (worn) coarse.users.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
+    await turns(4)
+    assert.equal(coarse.released, worn ? undefined : true, worn ? 'kept: worn' : 'let go: unworn')
+  }
 })
