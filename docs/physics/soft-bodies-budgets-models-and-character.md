@@ -179,6 +179,18 @@ controller is the avatar module's ([Engine modules](../engine/modules.md), `avat
 the module off, `kind = 'character'` is kept but makes no character — no body in the simulation,
 no keys heard — and the camera stands where it stood, until the module runs again.
 
+**On a moving floor.** On its feet, the body moves at each step with the floor's velocity of that
+step — the kinematic moves just sent, read before it moves —, still or not, and once the bodies
+stepped it is brought down onto a floor that stepped away under it (`character.cpp`
+`followFloor`): it stands on a lift going down as on one going up, its speed changing or not. A
+kinematic body is drawn at its node, at the frame's time, which the simulation trails
+([Bodies](bodies-channels-and-joints.md#bodies)); feet on one are drawn where they stand on it,
+on the body as the frame draws it, its node carried on along its last move to the frame's time
+(`physicsCharacter.ts` `carried`, `kinematicMoves.ts` `drawnPose`), and the camera that follows
+them with them: they neither sink into a rising lift nor float over a falling one, at any speed
+and frame rate. Only a change of the floor's pace over the frame is off, under
+`1.5·a·frame²` for an acceleration `a` (`platformFeet.test.ts`).
+
 ### Movement modes
 
 Four `body.mode`s: `walking` on floor, `falling` in air, `swimming` in `world.physics.water`

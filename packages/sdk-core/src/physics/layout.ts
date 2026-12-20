@@ -6,7 +6,7 @@
  */
 import { TAU } from '../../../math/src/constants.ts'
 
-export const PHYSICS_LAYOUT_VERSION = 39
+export const PHYSICS_LAYOUT_VERSION = 41
 
 /** Command opcodes, the first word of each command. */
 export const OP = {
@@ -349,9 +349,23 @@ export const CHARACTER_WORDS = 13
 export const CHARACTER_MOVE_WORDS = 6
 /**
  * Words of the character's state after a step: `present, feet x, y, z, ground, ground velocity
- * x, y, z, crouched`; `ground` is `GROUND`, the ground velocity that of the point it stands on;
- * `crouched` is 1 while the capsule is the crouched one.
+ * x, y, z, crouched, carrier, feet x, y, z on it, carried x, y, z`; `ground` is `GROUND`, the
+ * ground velocity that of the point it stands on; `crouched` is 1 while the capsule is the crouched
+ * one; `carrier` the slot of the kinematic body it stands on, -1 for none, and the feet then in
+ * that body's frame; `carried` the floor's velocity the step moved the feet with, read before it
+ * (0 for a body in the air), where the ground velocity is read after it.
  */
-export const CHARACTER_STATE_WORDS = 9
+export const CHARACTER_STATE_WORDS = 16
+/** The word each part of the character's state starts at (`CHARACTER_STATE_WORDS`). */
+export const CHARACTER_STATE_AT = {
+  present: 0,
+  feet: 1,
+  ground: 4,
+  groundVelocity: 5,
+  crouched: 8,
+  carrier: 9,
+  onCarrier: 10,
+  carried: 13,
+} as const
 /** What the character stands on: a floor, a slope too steep, a touch that holds nothing, air. */
 export const GROUND = { floor: 0, steep: 1, unsupported: 2, air: 3 } as const
