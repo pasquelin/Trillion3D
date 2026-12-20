@@ -290,3 +290,35 @@ test('a list changed in place, its size kept, is read again', () => {
   listed += 2
   assert.equal(arriving(aheadOnly), true, 'a mesh ahead asked in its place holds')
 })
+
+// a-meadow-in-the-wind (#1677): a later round read 900 meshes new to the pass, all behind the
+// camera, and their seat and joins held the first image up to `LATER_ROUNDS_HELD` rounds, though no
+// view test kept one. Only a mesh a test keeps waits for its seat and joins. Mutant, red: the marks
+// let go for any mesh new to the pass (`news()` alone).
+test('new meshes a later round reads behind the view hold no first image, nor their seat', async () => {
+  const { world, parts, lists } = resolvingWorld()
+  const arriving = contentsArriving(parts)
+  lists.read.add(meshAt(0, 20))
+  assert.equal(arriving(aheadOnly), false, 'the round under way reads a mesh behind alone')
+  // A later round reads the meadow behind; what landed is seated and joins the session meanwhile.
+  world.state.rounds = 1
+  lists.read = new Set(Array.from({ length: 900 }, (_, at) => meshAt(at % 30, 20 + at)))
+  world.state.seatWanted = true
+  const join = flight()
+  world.flights.add(join.done)
+  assert.equal(arriving(aheadOnly), false, 'nothing a view test keeps is on its way')
+  assert.equal(arriving(), true, 'with no view test, the meadow holds')
+  // A mesh ahead read by that round, then landed: its seat and its join hold the image.
+  const ahead = meshAt(0, -20)
+  lists.read.add(ahead)
+  assert.equal(arriving(aheadOnly), true, 'read ahead')
+  lists.read.delete(ahead)
+  assert.equal(arriving(aheadOnly), true, 'landed ahead, not seated')
+  world.state.seatWanted = false
+  world.state.seats++
+  assert.equal(arriving(aheadOnly), true, 'seated, its join flies')
+  world.flights.delete(join.done)
+  join.land()
+  await turn()
+  assert.equal(arriving(aheadOnly), false, 'joined')
+})
