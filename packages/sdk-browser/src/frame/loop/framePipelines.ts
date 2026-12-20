@@ -142,27 +142,33 @@ function startImprintClasses(rt: WebgpuPagesRuntime) {
   for (const key of census.keys) imprints.of(key).start()
 }
 
-/** The class set and the census revision whose declared classes were last started (`startDeclaredClasses`). */
-const declaredStarted = new WeakMap<ShadeCensus, { classes: ShadeClasses; revision: number }>()
+/** The class set, the census revision and whether the session tessellated, whose declared classes
+ *  were last started (`startDeclaredClasses`). */
+const declaredStarted = new WeakMap<
+  ShadeCensus,
+  { classes: ShadeClasses; revision: number; displaced: boolean }
+>()
 
 /** By each frame entry, and by prepare once the programs the first image binds landed
  *  (`startProgramsAhead`): the classes the surfaces the scene declares and no page wears yet will
  *  draw under (`ShadeCensus.ahead`), and their displaced pipelines where the session tessellates,
  *  started in the set the frames switch to (`askShadeClasses`), no image holding on them (#1677): a
  *  session opened before its scene's cuts landed finds them made as each mesh joins
- *  (`../../placement/append/classGate.ts`). Once a census revision and a set, as
- *  `startImprintClasses`. */
+ *  (`../../placement/append/classGate.ts`). Once a census revision, a set and a tessellation switch,
+ *  as `startImprintClasses`: the tessellation turned on later starts the displaced ones. */
 function startDeclaredClasses(rt: WebgpuPagesRuntime) {
   const { vis } = rt,
     census = vis.shadeCensus,
     set = vis.shadeClasses
   if (!census || !set || !census.ahead.length) return
-  const classes = layerOwed(rt) ? set.withEmissiveAo() : set
+  const classes = layerOwed(rt) ? set.withEmissiveAo() : set,
+    displaced = displacementOn(rt)
   const at = declaredStarted.get(census)
-  if (at?.classes === classes && at.revision === census.revision) return
-  declaredStarted.set(census, { classes, revision: census.revision })
+  if (at?.classes === classes && at.revision === census.revision && at.displaced === displaced)
+    return
+  declaredStarted.set(census, { classes, revision: census.revision, displaced })
   for (const key of census.ahead) classes.of(key).start()
-  if (displacementOn(rt)) for (const key of census.aheadDisplaced) classes.displaced(key).start()
+  if (displaced) for (const key of census.aheadDisplaced) classes.displaced(key).start()
 }
 
 /** The engine's blue noise, asked of the device at a frame's entry once a lit image can read it
