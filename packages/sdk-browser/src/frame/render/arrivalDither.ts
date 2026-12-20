@@ -17,17 +17,19 @@ export const arrivalShown = (rt: WebgpuPagesRuntime) =>
   !rt.capture.capturing && rt.views.active === rt.views.main && readLoading(rt, 'loadingDither')
 
 /**
- * Whether page record `rec`, resident from now on, is stamped as it arrives: after the first image,
- * the switch on, an opaque or cutout record (`transparent` ones draw in the blend pass) of a root
- * cluster — no coarser level of its mesh stood for it, a flat cut's page too —, of no HLOD world
- * page (each takes over from actors or from another level), and of no mesh that takes over from
- * its stand-in (`handsOver`). A
- * row that replaces another appears at once: the dither would open a hole where the other stood. A
- * record is shared by every placement of its mesh: the decode drops its stamp for a placement a
- * world's switch draws (`PLACEMENT_WORLD_SWITCHED`), which shows as the switch hides its actor.
+ * Whether page record `rec`, resident from now on, is stamped as it arrives: once an image is on
+ * screen — after the first image, or during an unveiled load (`loadingVeil` off), whose images are
+ * shown as they are drawn (`../loop/firstImage.ts`), the first one still drawn whole —, the switch
+ * on, an opaque or cutout record (`transparent` ones draw in the blend pass) of a root cluster — no
+ * coarser level of its mesh stood for it, a flat cut's page too —, of no HLOD world page (each
+ * takes over from actors or from another level), and of no mesh that takes over from its stand-in
+ * (`handsOver`). A row that replaces another appears at once: the dither would open a hole where
+ * the other stood. A record is shared by every placement of its mesh: the decode drops its stamp
+ * for a placement a world's switch draws (`PLACEMENT_WORLD_SWITCHED`), which shows as the switch
+ * hides its actor.
  */
 export const stampsArrival = (rt: WebgpuPagesCore, rec: PageRec) =>
-  !rt.run.initialLoad &&
+  (!rt.run.initialLoad || !rt.run.imageWithheld) &&
   !rec.transparent &&
   rec.parentError == null &&
   rec.hlodLayer === undefined &&
