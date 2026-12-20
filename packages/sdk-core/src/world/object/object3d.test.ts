@@ -200,16 +200,22 @@ test('applyMatrix4 uses the current pose in automatic mode and the authored matr
 // a group, which holds one as a mesh does, makes it again the same way.
 test('a group or a mesh set again to the body it holds has it made again; another body, never', () => {
   for (const node of [new Group(), new Mesh(box(1, 1, 1), new Material('meshStandard'))]) {
-    const rebuilt: ObjectPhysics[] = []
+    const rebuilt: ObjectPhysics[] = [],
+      left: ObjectPhysics[] = []
     const body = new ObjectPhysics({
       type: 'static',
       shape: { type: 'heightField', sampleCount: 3, quad: 1, heights: new Float32Array(9) },
     })
     node.physics = body
-    body._host = { rebuild: (made: ObjectPhysics) => rebuilt.push(made) } as unknown as PhysicsHost
+    body._host = {
+      rebuild: (made: ObjectPhysics) => rebuilt.push(made),
+      left: (gone: ObjectPhysics) => left.push(gone),
+    } as unknown as PhysicsHost
     node.physics = body
     assert.deepEqual(rebuilt, [body], `${node.type}: the same body made again`)
+    assert.equal(left.length, 0, `${node.type}: it never left its node`)
     node.physics = { type: 'static', shape: { type: 'box', halfExtents: [1, 1, 1] } }
     assert.equal(rebuilt.length, 1, `${node.type}: another body is made as any new one is`)
+    assert.deepEqual(left, [body], `${node.type}: the first one left it`)
   }
 })

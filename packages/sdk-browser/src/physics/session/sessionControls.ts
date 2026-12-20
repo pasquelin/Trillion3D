@@ -7,6 +7,7 @@ import type { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysi
 import { hasBody } from '../bodies/bodied.ts'
 import { createNodeFollower } from '../followNode.ts'
 import type { AskQuery, SessionParts } from './sessionParts.ts'
+import type { SessionDebris } from '../debris/sessionDebris.ts'
 import { engineIdOf } from '../simulatedIds.ts'
 import { drawnBySoft } from '../soft/softVertices.ts'
 import { leaveAll } from '../contacts/contacts.ts'
@@ -130,7 +131,9 @@ function createClockControls(c: SessionParts) {
       worker.postMessage({ type: 'water', water, at: s.waterAt })
       // Each body as it was made: its mesh may hold no physics since, or another not made yet.
       for (let slot = 0; slot < bodies.meshes.length; slot++)
-        if (bodies.slots.physicsAt(slot)?.type === 'dynamic') writer.wake(slot)
+        // One the GPU debris hold is made awake in the module as they let go of it for the water.
+        if (bodies.slots.physicsAt(slot)?.type === 'dynamic' && !bodies.gpu.debris?.holds(slot))
+          writer.wake(slot)
       for (const slot of bodies.nested.keys()) writer.wake(slot)
     },
     /** The restitution threshold, m/s², from the worker's next step on: posted in order, after
@@ -167,6 +170,9 @@ export function createSessionControls(c: SessionParts) {
   const { s, writer, bodies, tiles } = c
   return {
     ...createClockControls(c),
+    /** The session's decorative bodies go to the GPU from now on, where they may, through the debris
+     *  `make` makes of its parts (`WorldPhysicsOptions.gpuDebris`). */
+    flyDebris: (make: (parts: SessionParts) => SessionDebris) => void (bodies.gpu.debris = make(c)),
     /** The scene's tree changed, or what joins its bodies: they are reconciled before the next frame. */
     structure: () => void (s.dirty = true),
     /** `node` came into the scene: a mesh with physics or a model is read at the next reconcile. */
@@ -227,6 +233,7 @@ function dispose(c: SessionParts, next: SessionParts['next'] = null) {
   c.vehicles.clear()
   c.ragdolls?.clear()
   c.bodies.clear()
+  c.bodies.gpu.debris?.dispose()
   c.poses.clear()
   c.writer.take()
   const carry = handed ? null : c.kept

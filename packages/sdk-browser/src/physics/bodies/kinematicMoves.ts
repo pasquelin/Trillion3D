@@ -24,7 +24,8 @@ const POSE = 7
  *  (`held`, `turnHeld`, `heldOver`); what of the move before it its node is taken to have held, its
  *  speed and its arc's rate (`speed`, m/s, `spin`, rad/s, 0 over no known seconds), what each
  *  gained per second of it on the move before, and the speed and arc's rate it went at as measured
- *  (`speedGain`, `spinGain`, `pace`, `turnPace`, `passMove`); that body's generation, and whether
+ *  (`speedGain`, `spinGain`, `pace`, `turnPace`, `passMove`), a leap's counted only as far as a pace
+ *  may gain over it (`steady`, `turnSteady`, `steadyOf`); that body's generation, and whether
  *  the frames' commands drive it (`listed`). The pose its last move sent drives its body to,
  *  then where its body stands when the moves sent before it ran out, for the body of generation
  *  `atBody`, -1 none — two poses of one array (`ends`), their turns' views (`sentTurn`,
@@ -52,6 +53,8 @@ type FollowedNode = {
   spinGain: number
   pace: number
   turnPace: number
+  steady: number
+  turnSteady: number
   generation: number
   listed: boolean
   ends: Float64Array
@@ -76,7 +79,7 @@ function followedNode(slot: number): FollowedNode {
     turn: poses.subarray(POSE + 3),
     ...{ moved: -1, late: false, span: 0, lag: 0, generation: -1, listed: false },
     ...{ covered: NaN, swept: NaN, speed: 0, spin: 0, speedGain: 0, spinGain: 0 },
-    ...{ held: 0, turnHeld: 0, pace: 0, turnPace: 0 },
+    ...{ held: 0, turnHeld: 0, pace: 0, turnPace: 0, steady: 0, turnSteady: 0 },
     ends,
     sentTurn: ends.subarray(3, POSE),
     atTurn: ends.subarray(POSE + 3),
@@ -245,16 +248,55 @@ function driveAlong(
   if (ahead === 0) sendMove(writer, velocities, node, node.now, node.turn)
   else {
     const u = ahead / span
-    node.covered = distanceVector3(node.now, node.was)
-    node.swept = slerpArc(alongArc, 0, node.wasTurn, 0, node.turn, 0)[1]
+    measureMove(node)
     const along = carried(u, node.held, node.covered),
       turning = carried(u, node.turnHeld, node.swept)
-    for (let k = 0; k < 3; k++) alongPlace[k] = lerp(node.was[k], node.now[k], along)
-    slerpOnArc(alongTurn, 0, node.wasTurn, 0, node.turn, 0, turning, alongArc, 0)
-    normalizeQuaternion(alongTurn)
+    poseOnMove(node, along, turning, alongPlace, alongTurn)
     sendMove(writer, velocities, node, alongPlace, alongTurn)
   }
 }
+
+/** What `node`'s last move covered and the arc of its turn (`covered`, `swept`), its arc left in
+ *  `alongArc` for `poseOnMove`. */
+function measureMove(node: FollowedNode) {
+  node.covered = distanceVector3(node.now, node.was)
+  node.swept = slerpArc(alongArc, 0, node.wasTurn, 0, node.turn, 0)[1]
+}
+
+/** `node`'s pose `along` its last move's line and `turning` along its arc (`alongArc`, written by
+ *  `measureMove` before): its place into `place`, its turn into `turn`. */
+function poseOnMove(
+  node: FollowedNode,
+  along: number,
+  turning: number,
+  place: Float64Array,
+  turn: Float64Array,
+) {
+  for (let k = 0; k < 3; k++) place[k] = lerp(node.was[k], node.now[k], along)
+  slerpOnArc(turn, 0, node.wasTurn, 0, node.turn, 0, turning, alongArc, 0)
+  normalizeQuaternion(turn)
+}
+
+/** The most a node's pace may gain over a move, per second squared — m/s² along it, rad/s² about
+ *  it, ten times the fall's —, before that move is a leap: a node set metres away. */
+const LEAP = 100
+
+/** What a move of `span` seconds is measured against: the faster of what its node is taken to
+ *  have held over it (`held`) and the move before's `steady` pace over its seconds. */
+const referenceOf = (held: number, steady: number, span: number) => Math.max(held, steady * span)
+
+/** What a move covering `moved` over `span` seconds counts of its pace (`steady`): no more than its
+ *  `reference` (`referenceOf`) and what a pace may gain over it (`LEAP`). A leap's whole length is
+ *  no pace a next move is measured against: two leaps running would be drawn as a pace held. */
+const steadyOf = (moved: number, reference: number, span: number) =>
+  Math.min(moved, reference + LEAP * span * span) / span
+
+/** The share of its node's last move of `span` seconds the frame draws a body at, `u` of that
+ *  move past its last pose (`drawnPose`): all of it as its node goes on, its pace changing as it
+ *  may; out of a leap — `moved` more than `LEAP` over `span` beyond its `reference` (`steadyOf`) —
+ *  only as far as its body is driven (`carried`, by `held`): none of a still node's. */
+const drawnShare = (u: number, held: number, reference: number, moved: number, span: number) =>
+  moved - reference > LEAP * span * span ? carried(u, held, moved) : 1 + u
 
 /** `node`'s last move made the move before its next (`framePose`): what of its speed and its arc's
  *  rate over its seconds its node is taken to have held (`heldOf`; 0 over none known), measured as
@@ -269,6 +311,8 @@ function passMove(node: FollowedNode) {
     node.spinGain = 0
     node.pace = 0
     node.turnPace = 0
+    node.steady = 0
+    node.turnSteady = 0
     return
   }
   const covered = node.covered >= 0 ? node.covered : distanceVector3(node.now, node.was)
@@ -282,6 +326,8 @@ function passMove(node: FollowedNode) {
   node.spin = turned / span
   node.pace = covered / span
   node.turnPace = swept / span
+  node.steady = steadyOf(covered, referenceOf(node.held, node.steady, span), span)
+  node.turnSteady = steadyOf(swept, referenceOf(node.turnHeld, node.turnSteady, span), span)
 }
 
 /** `node` written for the body of generation `body` in its slot, in frame `frame` simulating
@@ -423,7 +469,50 @@ export function createKinematicMoves(
      *  node's frame at its scale: the centre of mass of the shape the module built it on, told
      *  once it built it (`../joltModule.ts` `centred`). */
     centred: (slot: number, centre: ArrayLike<number>) => void centredNode(moves, slot, centre),
+    /** The pose the frame draws the body in slot `slot` at, false if none known (`drawnPose`). */
+    drawn: drawnPose.bind(null, moves),
   }
+}
+
+/**
+ * Where the frame draws the body in slot `slot` of `moves`: at its node, its place into `place`
+ * and its turn into `turn`. Read before the frame wrote the node — as the controller moves the
+ * character, the page's hooks and animations after it —, a node the frame before moved is carried
+ * on along that move, over the frame's simulated seconds, to where it stands at the frame's time
+ * if it goes on as it went (`drawnShare` past its last pose), out of a leap no faster than its
+ * body is driven: a node set far then left still is drawn on it; one written since, or still, is where it
+ * stands. False for a slot no frame moved the node of, or whose body left it: nothing is known of
+ * where it is drawn.
+ */
+function drawnPose(moves: Moves, slot: number, place: Float64Array, turn: Float64Array) {
+  const node = moves.followed[slot],
+    { current } = moves
+  if (!node || node.moved < 0 || node.generation !== moves.generation[slot]) return false
+  // eslint-disable-next-line no-restricted-syntax -- the physics' frames, its steps, no view's image
+  const u = node.moved === current.frames - 1 && node.span > 0 ? current.advanced / node.span : 0
+  if (u === 0) {
+    place.set(node.now)
+    turn.set(node.turn)
+    return true
+  }
+  measureMove(node)
+  const { span } = node
+  const along = drawnShare(
+      u,
+      node.held,
+      referenceOf(node.held, node.steady, span),
+      node.covered,
+      span,
+    ),
+    turning = drawnShare(
+      u,
+      node.turnHeld,
+      referenceOf(node.turnHeld, node.turnSteady, span),
+      node.swept,
+      span,
+    )
+  poseOnMove(node, along, turning, place, turn)
+  return true
 }
 
 /** A world's kinematic moves (`createKinematicMoves`): where they are written, each slot's

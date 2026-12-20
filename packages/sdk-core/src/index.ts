@@ -262,6 +262,7 @@ export type { Vec3Input } from './world/math/vector3.ts'
 export type { XYLike, XYZLike } from './world/math/likes.ts'
 export { Vector2 } from './world/math/vector2.ts'
 export type { CharacterMode } from './collision/characterModes.ts'
+export type { BodyFacing } from './collision/characterFacing.ts'
 export type { MaterialShadingModel } from './world/material/shadingModel.ts'
 export type {
   SubsurfaceImplementation,

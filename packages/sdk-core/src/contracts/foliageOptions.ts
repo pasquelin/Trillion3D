@@ -31,15 +31,12 @@ export const FOLIAGE_RULES = /* @__PURE__ */ (() =>
      *  (grass.DensityScale): 0 grows none. Takes a finite number of at least 0. @defaultValue 1 */
     grassDensityScale: nonNegativeSetting('grassDensityScale', 1),
     /** Scale of the distance a terrain's grass blades cast shadows to, times each variety's own
-     *  (blades.shadowDistance): 0 casts none. Their shadows reach the sun's clipmap level holding
-     *  that distance, then the contact shadows take over. Takes a number from 0 to 4.
-     *  @defaultValue 1 */
+     *  (blades.shadowDistance): 0 casts none. Takes a number from 0 to 4. @defaultValue 1 */
     grassShadowDistanceScale: numberSetting('grassShadowDistanceScale', 1, [0, 4]),
     /** Levels of the sun's clipmap, finer than the first whose texel spans the grass blades' sway
-     *  under the wind, from which their shadows stop moving with it: drawn once in their pose
-     *  under the wind's mean and kept, so the wind costs those levels nothing. 0 moves them
-     *  wherever the sway spans a texel; more keeps more of them still. Their shadows never move
-     *  past a third of their distance. Takes a whole number from 0 to 8. @defaultValue 3 */
+     *  under the wind, from which their shadows stop moving with it and are drawn once under the
+     *  wind's mean and kept: 0 moves them wherever the sway spans a texel, more keeps more of them
+     *  still and costs less. Takes a whole number from 0 to 8. @defaultValue 3 */
     grassWindShadowLevelBias: integerSetting('grassWindShadowLevelBias', 3, [0, 8]),
   }))()
 /** The field of one setting of the foliage. */

@@ -503,6 +503,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'WorldPhysicsOptions', field: 'step', default: 0.016666666666666666 },
     { type: 'WorldPhysicsOptions', field: 'restitutionThreshold', default: 10 },
     { type: 'WorldPhysicsOptions', field: 'penetrationSlop', default: 0.005 },
+    { type: 'WorldPhysicsOptions', field: 'gpuDebris', default: false },
     { type: 'PhysicsFields', field: 'enabled', default: false },
     { type: 'PhysicsFields', field: 'restitutionThreshold', default: 10 },
     { type: 'PhysicsFields', field: 'penetrationSlop', default: 0.005 },
@@ -706,6 +707,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'CharacterSettings', field: 'maxSlope', default: 0.7812981174487247 },
     { type: 'CharacterSettings', field: 'headBob', default: 0.035 },
     { type: 'CharacterSettings', field: 'landingDip', default: 0.06 },
+    { type: 'CharacterSettings', field: 'bodyFacing', default: 'wish' },
+    { type: 'CharacterSettings', field: 'bodyTurnSpeed', default: 6.283185307179586 },
     { type: 'CharacterSettings', field: 'mass', default: 100 },
     { type: 'CharacterSettings', field: 'pushStrength', default: 250 },
     { type: 'CharacterSettings', field: 'canCrouch', default: false },
@@ -2803,6 +2806,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         unit: 'metres',
         nullable: true,
       },
+      gpuDebris: {
+        type: 'boolean',
+        description:
+          'Whether decorative bodies (`PhysicsBodyOptions.decorative`) are simulated and drawn on the GPU where they can behave the same: a box, a sphere or a capsule that the page leaves alone. The others stay in the worker. Read once, as the world is made.',
+        nullable: true,
+      },
     },
     PhysicsFields: {
       enabled: {
@@ -3889,6 +3898,18 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "Character only: seconds from touch-down to the lowest point of the eye's landing dip, as deep as the impact is fast; 0.06 by default, 0 turns it off.",
         unit: 'seconds',
+      },
+      bodyFacing: {
+        type: 'string',
+        enum: ['wish', 'movement', 'look'],
+        description:
+          "Character only: what the body turns to face (`bodyYaw`): `wish`, the walk asked, turned by the head's yaw, never the way the body slides; `movement`, its horizontal velocity, as a ball or a vehicle; `look`, the head's yaw. Asked nothing, the body keeps its way; `wish` by default.",
+      },
+      bodyTurnSpeed: {
+        type: 'number',
+        description:
+          'Character only: fastest the body turns to face, radians per second; 2π (a turn a second) by default, 0 at once.',
+        unit: 'radiansPerSecond',
       },
       mass: {
         type: 'number',

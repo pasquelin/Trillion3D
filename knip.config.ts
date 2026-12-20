@@ -105,6 +105,8 @@ const config: KnipConfig = {
       ],
       project: [
         'packages/**/*.{ts,mts}',
+        // The physics library, a submodule: its own repository checks it.
+        '!packages/physics-jolt-wasm/**',
         'scripts/**/*.{ts,mts}',
         'tests/**/*.{ts,mts}',
         'bench/**/*.{ts,mts}',

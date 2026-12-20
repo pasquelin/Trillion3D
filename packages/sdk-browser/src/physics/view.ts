@@ -24,13 +24,14 @@ export function viewWorld(camera: Camera, drawn?: EngineCamera | null) {
  * (`camera.far`), the scene's own, never a constant —, the view cone decides what is sent back.
  * The pose is read through the camera contract (`camera/world.ts`), and written only when it
  * changed; the range in force is returned. An orthographic camera's view is the drawn one's, its origin
- * and far plane as its planes put them (`movedView`).
+ * and far plane as its planes put them (`movedView`). `sent` is the view as last sent: the eye (3),
+ * the facing (3), the half cone and the range.
  */
 export function createPhysicsView() {
   /** Eye (3), facing (3), half cone, range: as last sent. */
   const last = new Float64Array(8).fill(NaN),
     now = new Float64Array(8)
-  return (
+  const follow = (
     camera: Camera,
     writer: CommandWriter,
     range: number | null,
@@ -54,4 +55,5 @@ export function createPhysicsView() {
     writer.view(now.subarray(0, 3), now.subarray(3, 6), now[6], now[7])
     return now[7]
   }
+  return Object.assign(follow, { sent: last as Readonly<Float64Array> })
 }

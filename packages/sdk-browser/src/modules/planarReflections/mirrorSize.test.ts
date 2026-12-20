@@ -15,21 +15,37 @@ import { planarSide } from './mirror.ts'
 import { planarSession } from './planarSession.fixture.ts'
 import { loadPlanarReflectionsCode } from './kit.fixture.ts'
 
-test('after the render scale changes, each image’s mirror is drawn at that image’s size, from the first', async () => {
+type PlanarSession = ReturnType<typeof planarSession>
+
+/** `body` run over the floor mirror's session, its family served and prepared, given its runtime
+ *  and `sizes`: the mirror's size as it stands and the one its image's size asks. */
+async function mirrorRun(
+  body: (
+    session: PlanarSession,
+    rt: PlanarSession['rt'],
+    sizes: () => { mirror: number[]; image: number[] },
+  ) => Promise<void>,
+) {
   const served = servedFamily('planarReflections', loadPlanarReflectionsCode)
   const session = planarSession()
   await servedRun(served, session, async () => {
     await preparedOnArrival(session, served, 'planarReflections code')
     const { rt } = session
     const percentage = rt.context.scenePlanarReflection!.values[0]!.screenPercentage
-    // The mirror's size and the one its image's size asks, after an image.
-    const read = () => {
+    const sizes = () => {
       const view = rt.views.persistent.find(({ role }) => role === VIEW_ROLE.planarReflection)
       return {
         mirror: [...view!.viewport],
         image: [...rt.gpu.targetSize].map((side) => planarSide(side, percentage)),
       }
     }
+    await body(session, rt, sizes)
+  })
+}
+
+test('after the render scale changes, each image’s mirror is drawn at that image’s size, from the first', async () => {
+  // The mirror's size and the one its image's size asks, read after an image.
+  await mirrorRun(async (session, rt, read) => {
     setMainRenderScale(rt, 1)
     await draw(session.backend, 3)
     const whole = read()
@@ -53,12 +69,7 @@ test('after the render scale changes, each image’s mirror is drawn at that ima
 // an image. Mutants, each red: the main image counted at its entry alone (the mirror at the scale the controller wanted
 // before its tick); counted again at its entry after the frame counted it ahead (two ticks and two counts an image).
 test('under the automatic scale, each image’s mirror is drawn at the size its controller chose for it, the image counted once', async () => {
-  const served = servedFamily('planarReflections', loadPlanarReflectionsCode)
-  const session = planarSession()
-  await servedRun(served, session, async () => {
-    await preparedOnArrival(session, served, 'planarReflections code')
-    const { rt } = session
-    const percentage = rt.context.scenePlanarReflection!.values[0]!.screenPercentage
+  await mirrorRun(async (session, rt, sizes) => {
     setMainRenderScale(rt, { min: 0.25, max: 1 })
     const { scale } = rt.views.main,
       { tick, drew } = scale
@@ -89,10 +100,8 @@ test('under the automatic scale, each image’s mirror is drawn at the size its 
       entered: number
     }[] = []
     scale.drew = (...args) => {
-      const view = rt.views.persistent.find(({ role }) => role === VIEW_ROLE.planarReflection)
       drawn.push({
-        mirror: [...view!.viewport],
-        image: [...rt.gpu.targetSize].map((side) => planarSide(side, percentage)),
+        ...sizes(),
         counted: rt.views.mainImages,
         ticked: ticks,
         entered,

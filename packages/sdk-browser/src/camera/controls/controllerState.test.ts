@@ -14,7 +14,15 @@ test('a controller read through a proxy answers its live members, its state list
     fixtureSurface(400).element,
   )
   const seen = new Proxy(character, {})
-  for (const member of ['velocity', 'feet', 'onGround', 'mode', 'crouched', 'stride'] as const)
+  for (const member of [
+    'velocity',
+    'feet',
+    'onGround',
+    'mode',
+    'crouched',
+    'stride',
+    'bodyYaw',
+  ] as const)
     assert.equal(seen[member], character[member], member)
   assert.ok(Object.keys(character).includes('velocity'), 'listed as a member of its literal')
   assert.ok(!JSON.stringify(Object.keys(character)).includes('Symbol'))

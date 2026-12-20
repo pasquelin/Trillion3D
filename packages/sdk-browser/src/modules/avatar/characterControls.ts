@@ -74,6 +74,10 @@ export interface CharacterCameraControls
   input: CharacterControlInput | null
   /** Whether the feet are on a floor. */
   readonly onGround: boolean
+  /** The yaw the body faces, radians from −Z towards −X as the head's, live: turned at each update
+   *  toward what `bodyFacing` asks, at most `bodyTurnSpeed` a second; where a model of the
+   *  character is drawn turned. Asked nothing, the body keeps it. */
+  readonly bodyYaw: number
   /** How the body moves now: `walking`, `falling`, `swimming` or `flying`. */
   readonly mode: CharacterMode
   /** Whether the body is crouched. */
@@ -138,14 +142,14 @@ type CharacterApi = CharacterCameraControls &
 type CharacterParts = keyof ReturnType<typeof characterParts>
 
 /** The members a controller answers live (`CHARACTER_READS`), apart from its literal. */
-type LiveReads = 'velocity' | 'feet' | 'onGround' | 'mode' | 'crouched' | 'stride'
+type LiveReads = 'velocity' | 'feet' | 'onGround' | 'mode' | 'crouched' | 'stride' | 'bodyYaw'
 
 /** Each controller's rig: what its live reads read (`CHARACTER_READS`). */
 const rigs = controllerState<CharacterRig>()
 
-/** What a character controller answers live — its body's velocity, feet, floor, mode and crouch,
- *  its eye's stride, its physics —, by functions made once for every controller and reading its
- *  rig (`controllerState`). */
+/** What a character controller answers live — its body's velocity, feet, floor, mode, crouch and
+ *  facing, its eye's stride, its physics —, by functions made once for every controller and
+ *  reading its rig (`controllerState`). */
 const CHARACTER_READS: PropertyDescriptorMap = {
   velocity: live(function () {
     return rigs.of(this).slot.body.velocity
@@ -164,6 +168,9 @@ const CHARACTER_READS: PropertyDescriptorMap = {
   }),
   stride: live(function () {
     return rigs.of(this).eye.stride
+  }),
+  bodyYaw: live(function () {
+    return rigs.of(this).facing.yaw
   }),
   // Kept off the public type, and off `Object.keys`: what makes the body of the world's physics
   // when it runs (`world.controls` hands it over) — the physics worker's virtual character, which

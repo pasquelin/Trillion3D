@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import ts from 'typescript'
 import {
+  PHYSICS_LIBRARY,
   REPOSITORY_ROOT,
   filesUnder,
   readJson,
@@ -51,8 +52,12 @@ test('package metadata exposes one environment-aware root', () => {
 // carries the same, every internal package none — nothing reads it, and a second copy drifts.
 test('every manifest of the repository carries the root version or none', () => {
   const { version } = readJson(resolve(REPOSITORY_ROOT, 'package.json'))
-  const manifests = filesUnder(resolve(REPOSITORY_ROOT, 'packages'), (_path, name) =>
-    ['node_modules', 'target', 'src', 'bin'].includes(name),
+  const manifests = filesUnder(
+    resolve(REPOSITORY_ROOT, 'packages'),
+    // The physics library is published from its own repository, under its own version.
+    (path, name) =>
+      ['node_modules', 'target', 'src', 'bin'].includes(name) ||
+      underFolder(REPOSITORY_ROOT, path) === PHYSICS_LIBRARY,
   )
     .map((path) => underFolder(REPOSITORY_ROOT, path))
     .filter((path) => path.endsWith('/package.json'))

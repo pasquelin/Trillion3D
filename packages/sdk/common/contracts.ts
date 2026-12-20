@@ -26,6 +26,7 @@ export type {
   SceneTextureId,
   StencilCompare,
 } from '../../sdk-core/src/world/material/postProcessMaterial.ts'
+export type { BodyFacing } from '../../sdk-core/src/collision/characterFacing.ts'
 export { createSafetyPolicy } from '../../sdk-core/src/runtime/safety/safety.ts'
 export type {
   CapabilityTier,

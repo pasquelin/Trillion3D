@@ -44,6 +44,21 @@ export function repositoryFiles(directory = REPOSITORY_ROOT): string[] | null {
   ]
 }
 
+/** The physics library (Trillion3D-Physics), a submodule with Jolt Physics nested in it. Its files
+ *  are another repository's: its own CI gates them, and no list of maintained files holds them. */
+export const PHYSICS_LIBRARY = 'packages/physics-jolt-wasm'
+
+/** The physics library's folder, for a tool that reads or writes it. A clone without
+ *  `--recurse-submodules` leaves it or Jolt's empty: the tool stops with the command that fills
+ *  both. */
+export function physicsLibrary(): string {
+  const library = resolve(REPOSITORY_ROOT, PHYSICS_LIBRARY)
+  for (const folder of [library, resolve(library, 'JoltPhysics')])
+    if (!existsSync(resolve(folder, '.git')))
+      throw new Error(`${folder} is empty.\nRun: git submodule update --init --recursive`)
+  return library
+}
+
 /** The base a branch is compared with: the one the pre-push hook names, else `develop`. */
 const BASE_REF = process.env.TRILLION3D_BASE_REF ?? 'develop'
 

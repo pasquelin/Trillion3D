@@ -43,6 +43,7 @@ export function createSessionBodies(
     invalidate,
     pushes,
     fields,
+    () => bodies.gpu.debris,
   )
   const poses = createPhysicsPoses(budget.bodies, root, pace)
   const bodies = createPhysicsBodies(
