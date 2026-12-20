@@ -231,6 +231,7 @@ use groups::*;
 pub use grown::Grown;
 pub use input::{alpha_byte, srgb_byte};
 pub use input::{InputRules, SkinnedWeld};
+pub(crate) use levels::written::{read_words, words};
 use reduce::*;
 pub use tally::{DagStall, GroupOutcome, GroupTally, StallCause};
 pub use trim::{cut_finest, Trim};
