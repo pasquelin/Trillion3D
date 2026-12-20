@@ -23,9 +23,14 @@ import { encodeHeightFog } from './encodeHeightFog.ts'
 
 const box = (x: number) => [x, -1, -1, x + 2, 1, 1]
 
-/** What a world says arrives, over the boxes `boxes` still on their way. */
-const arrivingOf = (boxes: number[][]) => (holds?: (box: ArrayLike<number>) => boolean) =>
-  boxes.some((b) => !holds || holds(b))
+/** The geometric error, metres, of the stand-in each box on its way is shown by (`arrivingOf`):
+ *  fine, so band one holds it only within a few metres of the eye (`standInReach`). */
+const FINE = 0.01
+
+/** What a world says arrives, over the boxes `boxes` still on their way, each shown by a stand-in. */
+const arrivingOf =
+  (boxes: number[][]) => (holds?: (box: ArrayLike<number>, standIn?: number) => boolean) =>
+    boxes.some((b) => !holds || holds(b, FINE))
 
 test('the mist starts at the nearest box on its way past band one, none when none is', () => {
   const eye = [0, 0, 0]
@@ -82,13 +87,24 @@ test('the mist eases toward the box, draws back once nothing arrives, then stand
   assert.equal(mistStart(undefined, Infinity), undefined)
 })
 
-/** A runtime whose world has `boxes` on their way, its main view drawn at `frame`. */
-function rtOf(boxes: number[][], context: object = {}) {
+/** The camera of the last image (`gate.cam`): at the origin, looking down +X — its world matrix's
+ *  −Z —, in perspective (`perspective: 1`) or orthographic (`0`). */
+const camOf = (perspective: number) => ({
+  world: [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1],
+  eye: [0, 0, 0],
+  perspective,
+  fov: 60,
+  aspect: 4 / 3,
+})
+
+/** A runtime whose world has `boxes` on their way, its main view drawn at `frame` by a camera in
+ *  perspective, or orthographic (`perspective: 0`). */
+function rtOf(boxes: number[][], context: object = {}, perspective = 1) {
   const main = {}
   return {
     capture: { capturing: false },
     views: { main, active: main },
-    run: { frame: 1, clearColor: 0x336699, gate: {} },
+    run: { frame: 1, clearColor: 0x336699, gate: { cam: camOf(perspective) } },
     setup: { viewport: [800, 600] },
     context: { arriving: arrivingOf(boxes), ...context },
   } as unknown as WebgpuPagesRuntime & { run: { frame: number }; capture: { capturing: boolean } }
@@ -136,6 +152,14 @@ test('off, in a capture, in another view, or once drawn back past its end, no mi
   }
   assert.ok(!mistStands(loaded) && images > 1, 'it stands no more once past its end')
   assert.ok(MIST_GONE > 1e5)
+})
+
+test('an orthographic view, which has no band one, lays no mist: what is near is never veiled', () => {
+  // A box on its way next to the eye: past band one in a view in perspective, so a mist starts there.
+  assert.ok(loadingMistOf(rtOf([box(10)]), [0, 0, 0]), 'in perspective, a mist stands')
+  const ortho = rtOf([box(10)], {}, 0)
+  assert.equal(loadingMistOf(ortho, [0, 0, 0]), undefined, 'orthographic: none')
+  assert.equal(mistStands(ortho), false)
 })
 
 test("the fog pass's own program reads nothing of the mist; its mist program lays it", () => {

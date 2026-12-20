@@ -99,8 +99,9 @@ export function mistStart(start: number | undefined, target: number) {
 /**
  * The loading mist of this image of `rt`'s view seen from `eye`, as the fog's view block holds it
  * (`FOG_VIEW_SLOT.mist`, then `mistColour`: the view's background), or none where none stands: the
- * switch off, or the world loaded and the mist drawn back past `MIST_GONE`; none in a capture or a
- * view other than the page's. Moved once an image, however many times it is read.
+ * switch off, or the world loaded and the mist drawn back past `MIST_GONE`; none in a capture, a
+ * view other than the page's, or a view with no band one (`bandOne`: orthographic). Moved once an
+ * image, however many times it is read.
  */
 export function loadingMistOf(rt: WebgpuPagesRuntime, eye: ArrayLike<number>) {
   // A capture, and a view other than the page's, show none: the image as the page made it.
@@ -109,11 +110,11 @@ export function loadingMistOf(rt: WebgpuPagesRuntime, eye: ArrayLike<number>) {
   const frame = rt.run.frame
   if (held?.frame !== frame) {
     let start: number | undefined
-    if (readLoading(rt, 'loadingMist')) {
-      const inBand = bandOne(rt)
-      const target = nearestArriving(rt.context.arriving, eye, inBand, inBand && bandAhead)
-      start = mistStart(held?.start, target)
-    }
+    // No band one — an orthographic view, a slab with no cone, or no camera known yet — tells
+    // nothing of what is near: no mist, so none veils the foreground.
+    const inBand = readLoading(rt, 'loadingMist') ? bandOne(rt) : undefined
+    if (inBand)
+      start = mistStart(held?.start, nearestArriving(rt.context.arriving, eye, inBand, bandAhead))
     if (start === undefined) shown.delete(rt)
     else shown.set(rt, { start, frame })
   }
