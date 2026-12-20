@@ -324,8 +324,6 @@ function cutView(camera: AssemblyHooks['camera']) {
   return viewPerScan(() => cameraView(camera(), view))
 }
 
-/** The state of a world's contents: the cuts, materials, poses and ranks, and the batches, members
- *  and joins built over them; its assemblies ask the runtime by `hooks`. */
 /** A set of meshes whose every change, in place too, moves `lists.listed` (`contents.listed`). */
 class ListedSet<T> extends Set<T> {
   readonly lists: { listed: number }
@@ -349,6 +347,8 @@ class ListedSet<T> extends Set<T> {
   }
 }
 
+/** The state of a world's contents: the cuts, materials, poses and ranks, and the batches, members
+ *  and joins built over them; its assemblies ask the runtime by `hooks`. */
 function newContentsState(
   scene: Object3D,
   notices: WorldNotices,

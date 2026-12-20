@@ -28,6 +28,7 @@ import { createWorldDynamic, type DynamicHeld } from './dynamic/dynamic.ts'
 import { served } from '../../geometry/streaming/served.ts'
 import { handOver } from '../../geometry/streaming/handOver.ts'
 import { yieldToEventLoop } from '../../frame/scheduling.ts'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { noticeRefused, type WorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import {
   noticeCutFailed,
@@ -167,7 +168,7 @@ export type CutsState = {
   /** The fresh reads not handed their resource yet (`resourceFor`): one may bring the content of
    *  a cut no mesh wears (`afterReads`). `idle` settles once none is. */
   inFlight: number
-  idle?: { settled: Promise<void>; settle: () => void }
+  idle?: ReturnType<typeof createDeferred<void>>
 }
 
 /** `cut` let go once no mesh draws it and no session reads it — once: its key may name a newer
@@ -202,12 +203,7 @@ function afterReads(state: CutsState, cut: Cut) {
 /** Settles once no fresh read is in flight (`inFlight`). */
 function readsIdle(state: CutsState) {
   if (!state.inFlight) return Promise.resolve()
-  if (!state.idle) {
-    let settle!: () => void
-    const settled = new Promise<void>((resolve) => (settle = resolve))
-    state.idle = { settled, settle }
-  }
-  return state.idle.settled
+  return (state.idle ??= createDeferred<void>()).promise
 }
 
 /** `cut`, which the table does not name and no mesh draws any more, let go — or, a session still
@@ -447,7 +443,7 @@ async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => voi
     return content && !state.disposed ? resourceOf(state, content, fresh, mesh) : null
   } finally {
     if (fresh && !--state.inFlight) {
-      state.idle?.settle()
+      state.idle?.resolve()
       state.idle = undefined
     }
   }

@@ -81,9 +81,10 @@ function place(
 
 /** Whether a mesh of `reading` holds the first image: one of a `critical` load priority wherever it
  *  stands, none of a `deferred` one (`loadPriorityOf`), any other by its box kept by `holds` with
- *  its stand-in (`standIn`), scaled as it is placed, or not known; every one when no view test is given, and so does a read
- *  that lists none yet (`reading` absent: a round whose read has not begun). Given `only`, the
- *  meshes it refuses hold nothing, and a read with none it keeps holds nothing either. */
+ *  its stand-in (`standIn`), scaled as it is placed, or not known; every one when no view test is
+ *  given, and so does a read that lists none yet (`reading` absent: a round whose read has not
+ *  begun). Given `only`, the meshes it refuses hold nothing, and a read with none it keeps holds
+ *  nothing either. */
 export function readingHolds(
   reading: ReadonlySet<Mesh> | undefined,
   holds?: BoxHolds,
