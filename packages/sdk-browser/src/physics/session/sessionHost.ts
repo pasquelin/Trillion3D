@@ -31,6 +31,8 @@ export function createSessionHost(
       rebuild(meshes()[body._index] ?? null)
       invalidate()
     },
+    // The scene is reconciled at the next frame: the node may have moved by then.
+    left: (body) => void debris()?.handOver(body._index),
     velocity(body) {
       writer.velocity(body._index, asked(debris(), body, 'velocity'))
       invalidate()
