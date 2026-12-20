@@ -353,3 +353,17 @@ test("a static mesh's flat faces come made with its cut, the ones the detector w
   assert.deepEqual(fresh, { count: made.count, planes: made.planes, masks: made.masks })
   cuts.dispose()
 })
+
+// A large mesh showed its stand-in, a session held its batch, and the world closed before its own
+// cut landed: the stand-in, in none of the tables `dispose` lets go, kept its pages and its host
+// geometry until the page unloaded (#1677). Mutant, red: the live stand-ins not let go by `dispose`.
+test('a stand-in a session holds is let go with its world, its own cut not landed yet', async () => {
+  const cuts = createWorldCuts()
+  const mesh = object.mesh(geometry.plane(10, 10, 182, 182), material.meshStandard())
+  const first = (await cuts.of(mesh))!
+  assert.ok(first.standIn! > 0, 'the stand-in is worn')
+  cuts.hold(first, true) // the session's batch draws it
+  cuts.dispose()
+  assert.ok(first.released, 'let go with the world')
+  for (const url of first.runtime.urls) await assert.rejects(served.read(url))
+})
