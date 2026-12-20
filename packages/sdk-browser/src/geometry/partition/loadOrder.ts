@@ -59,7 +59,7 @@ function alwaysFirst(a: LoadingCell, b: LoadingCell) {
   if (first !== 0) return first
   if (a.step !== undefined && b.step !== undefined) {
     const rank = loadRank(a.step, a.source) - loadRank(b.step, b.source)
-    if (rank !== 0 || a.source === undefined || b.source === undefined) return rank
+    if (rank !== 0) return rank
   }
   if (a.source === undefined || b.source === undefined) return 0
   return a.source - b.source

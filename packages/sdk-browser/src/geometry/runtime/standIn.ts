@@ -67,11 +67,10 @@ export function standInOf(
   for (let c = 0; c < kept; c++) {
     for (let k = 0; k < 3; k++) out[c * 3 + k] = sums[c * 3 + k] / counts[c]
     if (!turned.length) continue
-    const [x, y, z] = [turned[c * 3], turned[c * 3 + 1], turned[c * 3 + 2]]
-    const length = Math.hypot(x, y, z)
+    const length = Math.hypot(turned[c * 3], turned[c * 3 + 1], turned[c * 3 + 2])
     // Normals that cancel out keep the first vertex's.
-    const from = length > 1e-6 ? [x / length, y / length, z / length] : undefined
-    for (let k = 0; k < 3; k++) outNormals[c * 3 + k] = from?.[k] ?? normals[first[c] * 3 + k]
+    for (let k = 0; k < 3; k++)
+      outNormals[c * 3 + k] = length > 1e-6 ? turned[c * 3 + k] / length : normals[first[c] * 3 + k]
   }
   const pick = (values: Float32Array | null, width: number) => {
     if (!values) return null

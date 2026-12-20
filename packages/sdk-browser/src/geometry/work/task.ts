@@ -102,20 +102,21 @@ async function cutOf(source: ArrayBuffer, transient?: boolean, share: readonly M
   const { unpackDrawn } = await import('../runtime/runtimePack.ts')
   const { cutDrawnTriangles, cutShareOf, sharesCut } = await cutting
   const { drawn, faces, blended, levels } = unpackDrawn(source)
-  const shared = share.length > 0 && sharesCut(drawn, faces, blended)
+  const statics = sharesCut(drawn, faces, blended)
+  const sharing = share.length > 0 && statics ? await import('./sharedCut.ts') : undefined
   // The helpers begin their own climbs while this one begins.
-  if (shared) (await import('./sharedCut.ts')).handSource(share, source)
-  const climb = shared ? await cutShareOf(drawn, levels) : undefined
-  const cut = climb
-    ? await (await import('./sharedCut.ts')).leadSharedCut(climb, share)
-    : await cutDrawnTriangles(drawn, faces, blended, levels)
+  sharing?.handSource(share, source)
+  const climb = sharing && (await cutShareOf(drawn, levels))
+  const cut =
+    sharing && climb
+      ? await sharing.leadSharedCut(climb, share)
+      : await cutDrawnTriangles(drawn, faces, blended, levels)
   // Rays meet the triangles of a mesh as they stand at rest: the faces of one that does not deform,
   // with its levels or not — a static surface is cut once (`session/world/cuts.ts`).
   const tree =
     faces && !drawn.deformation ? rayTracingTreeOf(drawn.positions, drawn.indices) : undefined
   if (tree) cut.rayTracing = transient ? tree : await digested(tree)
-  if (faces && !blended && !drawn.deformation && !transient)
-    cut.flatFaces = await flatFacesFor(drawn)
+  if (statics && !transient) cut.flatFaces = await flatFacesFor(drawn)
   return cut
 }
 
@@ -133,16 +134,18 @@ async function flatFacesFor(drawn: DrawnTriangles) {
 /** The stand-in of the drawn triangles `source` packs (`standInOf`), cut in one level with its
  *  error: no tree — rays meet the mesh once its own cut lands. */
 async function standInCutOf(source: ArrayBuffer) {
-  const { unpackDrawn } = await import('../runtime/runtimePack.ts')
-  const { standInOf } = await import('../runtime/standIn.ts')
-  const { cutDrawnTriangles } = await import('../runtime/runtimeCut.ts')
+  const [{ unpackDrawn }, { standInOf }, { cutDrawnTriangles, sharesCut }] = await Promise.all([
+    import('../runtime/runtimePack.ts'),
+    import('../runtime/standIn.ts'),
+    import('../runtime/runtimeCut.ts'),
+  ])
   const { drawn, faces, blended } = unpackDrawn(source)
   const shown = standInOf(drawn)
   if (!shown) throw new Error('RUNTIME_STAND_IN_EMPTY')
   const cut = await cutDrawnTriangles(shown.drawn, faces, blended, false)
   cut.standIn = shown.error
   // Its resource draws the mesh's own triangles (`session/world/cuts.ts`): their flat faces.
-  if (faces && !blended && !drawn.deformation) cut.flatFaces = await flatFacesFor(drawn)
+  if (sharesCut(drawn, faces, blended)) cut.flatFaces = await flatFacesFor(drawn)
   return cut
 }
 
