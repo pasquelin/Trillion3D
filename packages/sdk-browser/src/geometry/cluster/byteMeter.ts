@@ -8,12 +8,20 @@ export interface ByteMeter {
   plan(files: ReadonlyMap<string, number>): void
   /** Hands back `response` (read from `url`) with its body counted as it arrives. */
   read(response: Response, url: string): Response
+  /** Counts `bytes` of `url` the load holds already, read with no request — a range of the
+   *  engine's store (`rangeStore.ts`) —, as `read` counts a body that arrives whole at once. */
+  held(url: string, bytes: number): void
   /** Drops the planned files never read, so the last event has `loaded === total`. */
   settle(): void
 }
 
 /** The meter of a read nobody watches: the response itself. */
-export const unmetered: ByteMeter = { plan() {}, read: (response) => response, settle() {} }
+export const unmetered: ByteMeter = {
+  plan() {},
+  read: (response) => response,
+  held() {},
+  settle() {},
+}
 
 /**
  * One count over every response a load reads, `report(loaded, total)` at each chunk once the plan
@@ -33,6 +41,18 @@ export function byteMeter(report: (loaded: number, total: number) => void): Byte
   const tell = () => {
     if (planned) report(loaded, total)
   }
+  /** `url` read from now on: the length the plan declared for it, its share of the plan. */
+  const begin = (url: string) => {
+    read.add(url)
+    const expected = planned?.get(url) ?? 0
+    planned?.delete(url)
+    return expected
+  }
+  /** `bytes` of `url` counted, `seen` before them, against its `expected` length. */
+  const count = (expected: number, seen: number, bytes: number) => {
+    loaded += bytes
+    total += bytes - clamp(expected - seen, 0, bytes)
+  }
   return {
     plan(files) {
       // Nothing declared (an older cache): no share to report until the load settles.
@@ -43,17 +63,13 @@ export function byteMeter(report: (loaded: number, total: number) => void): Byte
     },
     read(response, url) {
       if (!response.body) return response
-      read.add(url)
-      const expected = planned?.get(url) ?? 0
+      const expected = begin(url)
       let seen = 0
-      planned?.delete(url)
       const counted = response.body.pipeThrough(
         new TransformStream<Uint8Array, Uint8Array>({
           transform(chunk, controller) {
-            const within = clamp(expected - seen, 0, chunk.byteLength)
+            count(expected, seen, chunk.byteLength)
             seen += chunk.byteLength
-            loaded += chunk.byteLength
-            total += chunk.byteLength - within
             tell()
             controller.enqueue(chunk)
           },
@@ -67,6 +83,13 @@ export function byteMeter(report: (loaded: number, total: number) => void): Byte
       )
       const { status, statusText, headers } = response
       return new Response(counted, { status, statusText, headers })
+    },
+    held(url, bytes) {
+      const expected = begin(url)
+      count(expected, 0, bytes)
+      // Shorter than declared, its shortfall is given back, as a body's.
+      if (bytes < expected) total -= expected - bytes
+      tell()
     },
     settle() {
       for (const bytes of planned?.values() ?? []) total -= bytes
