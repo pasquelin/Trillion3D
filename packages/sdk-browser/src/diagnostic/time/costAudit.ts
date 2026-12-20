@@ -3,6 +3,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { debugMode } from '../../session/host/debugMode.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { transparentCounts } from '../../frame/backend/state/transparentCounts.ts'
+import { timerSamples } from './gpu/cadence.ts'
 
 // The frame's cost snapshot, a debug-mode tool (`debugMode`: a world's `debug`, `?profile`): the
 // CPU profile carries it on the diagnostic channel (`cpuSteps.ts`), no console of its own.
@@ -21,7 +22,9 @@ const viewPose = (cam: EngineCamera) => ({
 export function gpuFrameCostSnapshot(rt: WebgpuPagesRuntime) {
   if (!debugMode()) return undefined
   const { blendState, run, timing } = rt,
-    blend = transparentCounts(rt)
+    blend = transparentCounts(rt),
+    // A timer its last reader closed holds a last sample no image of now took.
+    sampling = timerSamples(timing.gpuTiming?.stats())
   return {
     selection: 'gpu',
     // The published pose is the engine camera’s, which frame entry has just copied:
@@ -40,8 +43,8 @@ export function gpuFrameCostSnapshot(rt: WebgpuPagesRuntime) {
     pagedItems: blendState.table?.pagedItems.length ?? 0,
     compactionEntriesWithPadding: blendState.table?.length ?? 0,
     gpuCompactionAvailable: !!blendState.compaction?.encode,
-    gpuTiming: timing.lastGpuPassMs,
-    gpuFrameMs: timing.lastGpuFrameMs,
+    gpuTiming: sampling ? timing.lastGpuPassMs : null,
+    gpuFrameMs: sampling ? timing.lastGpuFrameMs : null,
     gpuTimingIsAsynchronous: true,
   }
 }
