@@ -293,7 +293,8 @@ function variantAsks(device: GPUDevice, variants: ContractVariants, onReady?: ()
      *  A pure read (`peek`): it asks and compiles nothing. The projection reads it before the bind (`projectsOnePass`). */
     perLightDraws: (direct: DirectLightResources, packed: boolean) =>
       !!variants.peek(...litKeyOf(direct)).program?.perLight.ready(packed),
-    /** Swaps in the per-light path's pipelines (`PerLightProgram.swappedIn`) of the one program a frame lit with these resources binds (the one it is lent, else the toon program about to be lent, else the exact one), once the exact program is compiled:
+    /** Swaps in the per-light path's pipelines (`PerLightProgram.swappedIn`) of the one program a frame lit with these resources binds (the one it is lent, else the toon program about to be lent, else the exact one);
+     *  while the exact program compiles, its own, made before its other passes (`Variant.early`), so they compile beside it, never after it (#1677):
      *  asked before the session's first image, which waits for them, started after it, no frame held — the frames meanwhile light every local light by the batched loop (`drawLights`) — and the view drawn again once they land (`landing`).
      *  Returns the compile of the program of the key itself while it is pending: the caller holds the frames on it before the first image, and its landing draws the view again after it (`onReady`).
      *  A bounce program is no image's to wait for, the first one included (#1677): none is returned for it — its compile is the bounce's ask's (`startBounce`) —, and its pipelines are started, never held. */
@@ -301,7 +302,10 @@ function variantAsks(device: GPUDevice, variants: ContractVariants, onReady?: ()
       const ahead = !!direct.bounceGrid
       // The path follows the program the image will bind once compiled, never the one lent while it compiles: what it compiles follows the lights' configuration, not which compile happened to land first.
       const { program, asking, exact } = variants.resolve(...litKeyOf(direct))
-      if (!exact.program) return ahead ? undefined : exact.pending
+      if (!exact.program) {
+        exact.early?.perLight?.swappedIn(packed, landing, ahead)
+        return ahead ? undefined : exact.pending
+      }
       // Its pipelines are asked for the one program the frame binds, once: the one it is lent (from another table where the toon or sky table is not ready), else a toon program about to be lent (`asking`), else this one. The other is
       // not asked (it waits for its turn, when it is the one lent), so that no stand-in's pipelines are compiled for nothing.
       ;(program ?? asking ?? exact.program).perLight.swappedIn(packed, landing, ahead)
