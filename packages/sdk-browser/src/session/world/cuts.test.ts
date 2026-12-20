@@ -276,10 +276,10 @@ test('a cut is ranked by the box of every mesh that asked it, read as the view s
   const order = widenCutOrder({ view: () => pose }, behind)
   assert.deepEqual(Array.from(order.box!), [0, 0, 10, 1, 1, 10])
   const rank = cutRank(order)
-  assert.equal(rank(), loadRank(2), 'behind the view alone')
+  assert.equal(rank(0), loadRank(2), 'behind the view alone')
   widenCutOrder(order, ahead)
   assert.deepEqual(Array.from(order.box!), [0, 0, -10, 1, 1, 10])
-  assert.equal(rank(), loadRank(0), 'a mesh ahead joined it: ahead')
+  assert.equal(rank(0), loadRank(0), 'a mesh ahead joined it: ahead')
 })
 
 // A mesh's load priority never reached the workers' queue: a critical one waited behind every band
@@ -298,7 +298,7 @@ test('a cut is ranked by the highest load priority of the meshes that asked it',
   player.position.set(0, 0, 10)
   player.updateMatrixWorld()
   widenCutOrder(order, player)
-  assert.equal(cutRank(order)(), loadRank(2, LOAD_PRIORITY.critical), 'behind, yet first')
+  assert.equal(cutRank(order)(0), loadRank(2, LOAD_PRIORITY.critical), 'behind, yet first')
 })
 
 // A large static surface showed nothing for the seconds of its cut: one tree, 6.2 s (#1677). Its
