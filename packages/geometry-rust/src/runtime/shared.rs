@@ -51,21 +51,31 @@ fn write_part(out: &mut Vec<u8>, Clustered { indices, ends }: &Clustered) {
     words(out, indices);
 }
 
-/// The clusters of `parts` parts written one after the other (`write_part`), every byte read.
+/// One part's clusters read from `written` (`write_part`), past them.
+fn read_part(written: &mut &[u8]) -> Result<Clustered> {
+    let ends = read_words(written)?;
+    Ok(Clustered {
+        ends: ends.into_iter().map(|end| end as usize).collect(),
+        indices: read_words(written)?,
+    })
+}
+
+/// The clusters of `parts` parts written one after the other (`write_part`), every byte read:
+/// each part joined as it is read, so no part is held twice.
 fn read_parts(mut written: &[u8], parts: usize) -> Result<Clustered> {
-    let read = (0..parts)
-        .map(|_| {
-            let ends = read_words(&mut written)?;
-            Ok(Clustered {
-                ends: ends.into_iter().map(|end| end as usize).collect(),
-                indices: read_words(&mut written)?,
-            })
-        })
-        .collect::<Result<Vec<_>>>()?;
+    let mut failed = None;
+    let clustered = joined((0..parts).map_while(|_| {
+        read_part(&mut written)
+            .map_err(|error| failed = Some(error))
+            .ok()
+    }));
+    if let Some(error) = failed {
+        return Err(error);
+    }
     if !written.is_empty() {
         return Err(invalid("more than the level's parts"));
     }
-    Ok(joined(read))
+    Ok(clustered)
 }
 
 /// `positions` carrying `attributes`, as a build reads its source, handed to `read`.
@@ -112,19 +122,19 @@ impl SharedCut {
     }
 
     /// The groups of the next level, planned: their count, 0 once every level is built.
-    pub fn plan(&mut self) -> Result<usize> {
+    pub fn plan(&mut self) -> usize {
         match &mut self.climb {
             Climb::Levels(Begun::Climbing(climbing)) => {
-                let planned = with_source(&self.positions, &self.attributes, |source| {
-                    climbing.climber.plan(source, &|| Ok(()))
-                })?;
-                Ok(planned.unwrap_or(0))
+                with_source(&self.positions, &self.attributes, |source| {
+                    climbing.climber.plan_next(source)
+                })
+                .unwrap_or(0)
             }
-            Climb::Levels(Begun::Built(_)) => Ok(0),
-            Climb::Flat(flat) if flat.taken.is_some() => Ok(0),
+            Climb::Levels(Begun::Built(_)) => 0,
+            Climb::Flat(flat) if flat.taken.is_some() => 0,
             Climb::Flat(flat) => {
                 flat.planned = true;
-                Ok(flat.parts.len())
+                flat.parts.len()
             }
         }
     }

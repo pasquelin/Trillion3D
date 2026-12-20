@@ -62,10 +62,7 @@ fn shared_as(
     let mut climbers: Vec<SharedCut> = (0..threads).map(|_| begin().expect("begin")).collect();
     let mut levels = 0;
     loop {
-        let counts: Vec<usize> = climbers
-            .iter_mut()
-            .map(|c| c.plan().expect("plan"))
-            .collect();
+        let counts: Vec<usize> = climbers.iter_mut().map(|c| c.plan()).collect();
         assert!(counts.windows(2).all(|w| w[0] == w[1]), "{counts:?}");
         if counts[0] == 0 {
             break;
@@ -112,7 +109,7 @@ fn a_cut_shared_by_threads_is_the_cut_of_one_to_the_bit() {
 fn a_level_is_taken_whole_and_finished_once_climbed() {
     let (positions, indices) = cylinder(64);
     let mut cut = SharedCut::begin(&indices, positions, Vec::new(), true).expect("begin");
-    let groups = cut.plan().expect("plan");
+    let groups = cut.plan();
     assert!(groups > 1);
     let first = cut.reduce(&[0]).expect("reduce");
     assert!(
@@ -150,7 +147,7 @@ fn a_large_cut_in_one_level_is_spread_over_threads_and_keeps_its_triangles() {
     assert_eq!(said(&cut), said(&one), "the cut of one thread, to the bit");
     let mut planned =
         SharedCut::begin(&indices, positions.clone(), Vec::new(), false).expect("begin");
-    assert_eq!(planned.plan().expect("plan"), 2, "two parts, one a thread");
+    assert_eq!(planned.plan(), 2, "two parts, one a thread");
     let drawn: Vec<u32> = (one.pages.iter())
         .flat_map(|page| page.cluster.indices.iter().copied())
         .collect();
@@ -170,7 +167,7 @@ fn a_part_of_a_level_cut_short_or_past_its_parts_is_refused() {
     let (positions, indices) = grid(130);
     let mut cut = SharedCut::begin(&indices, positions, Vec::new(), false).expect("begin");
     assert!(cut.reduce(&[0]).is_err(), "reduced before it is planned");
-    let parts = cut.plan().expect("plan");
+    let parts = cut.plan();
     let written: Vec<u8> = (0..parts)
         .flat_map(|g| cut.reduce(&[g]).expect("reduce"))
         .collect();
@@ -182,6 +179,6 @@ fn a_part_of_a_level_cut_short_or_past_its_parts_is_refused() {
     more.extend_from_slice(&[0; 8]);
     assert!(cut.take(&more).is_err(), "a part past the level's");
     cut.take(&written).expect("take");
-    assert_eq!(cut.plan().expect("plan"), 0, "one level");
+    assert_eq!(cut.plan(), 0, "one level");
     assert!(cut.finish().is_ok());
 }
