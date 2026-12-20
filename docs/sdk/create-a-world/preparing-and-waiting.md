@@ -161,12 +161,16 @@ dithers: a finer level of a mesh already drawn, an HLOD actor, and a mesh that t
 stand-in still appear at once. Once nothing arrives, no pixel pays for it.
 
 The byte ranges the world reads are kept in the origin's storage while their server marks them
-fresh (`loadingRangeStore`, on by default): an answer of `Cache-Control: max-age=…` or `immutable`
-is kept until it expires, so the next visit reads those ranges with no request. A ranged read goes
-past the browser's HTTP cache, whose lock on one address would send the ranges of a file one at a
-time; the store keeps each range under a key of its own instead. An answer of `no-cache`,
-`no-store` or no lifetime is never kept. The store holds 256 MB at most, the oldest ranges let go
-first. Off, nothing is kept or read from there.
+fresh (`loadingRangeStore`, on by default), so the next visit reads those ranges with no request. A
+ranged read goes past the browser's HTTP cache, whose lock on one address would send the ranges of
+a file one at a time; the store keeps each range under a key of its own instead. A range is kept
+until its `Cache-Control: max-age=…` runs out, past its `Age`; an answer of `no-cache`, `no-store`
+or no `max-age` is never kept, and neither is another origin's answer that hides its `Age`, unless
+it is `immutable`. Each range is kept with its file's `ETag` or `Last-Modified`, and one with
+neither only `immutable`: once the server answers a file with another validator, its old ranges
+are read again. The store holds 256 MB at most for the origin, its pages' indexes merged, the
+oldest ranges let go first; a load faster than the disk keeps no more than 32 MB waiting to be
+written. Off, nothing is kept or read from there.
 
 ```js
 const world = createWorld('viewer', { loadingVeil: false }) // the world fills in on screen

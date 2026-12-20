@@ -29,7 +29,7 @@ export const LOADING_RULES = /* @__PURE__ */ (() =>
      *  Takes `true` or `false`. @defaultValue true */
     loadingDither: flagSetting('loadingDither', true),
     /** Whether the byte ranges the world reads are kept in the origin's storage while their server
-     *  marks them fresh (`max-age`, `immutable`), so that the next visit reads them from there: a
+     *  marks them fresh (a `max-age`), so that the next visit reads them from there: a
      *  ranged read goes past the browser's HTTP cache, whose lock on one address would send the
      *  ranges of a file one at a time. Bounded, the oldest let go first; a range out of date is read
      *  again. Off, nothing is kept or read from there. Takes `true` or `false`. @defaultValue true */
