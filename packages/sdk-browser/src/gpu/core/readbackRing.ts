@@ -198,6 +198,16 @@ function createStagingPool<T>(
     staging.buffer.destroy()
   }
   const room = () => !state.destroyed && all.length < options.count
+  /** A held buffer taken out of the ring while a reference capture watches (`watchRingGrowth`):
+   *  put back at its release, the buffer made in its place let go then, so the ring holds again
+   *  what it held when the capture was taken; destroyed there if the ring was meanwhile. */
+  const setAside = (growth: RingGrowth, staging: Staging<T>) =>
+    growth.grown.push(() => {
+      if (state.destroyed) return staging.buffer.destroy()
+      free.push(staging)
+      all.push(staging)
+      sized.bytes += staging.buffer.size
+    })
   /** A free buffer of `bytes` at least: one held, made again when too small, or a new one. */
   const freeOf = (bytes: number) => {
     const staging = free.pop()
@@ -205,7 +215,8 @@ function createStagingPool<T>(
     if (staging.buffer.size >= bytes) return staging
     all.splice(all.indexOf(staging), 1)
     sized.bytes -= staging.buffer.size
-    staging.buffer.destroy()
+    if (watched?.device === device && !options.eager) setAside(watched, staging)
+    else staging.buffer.destroy()
     return make(bytes)
   }
   if (options.eager) {
