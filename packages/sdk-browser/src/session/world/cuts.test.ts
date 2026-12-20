@@ -447,3 +447,30 @@ test('a mesh back before its cut lands, its stand-in let go, waits for its own c
   assert.ok(!back.released, 'a live resource')
   cuts.dispose()
 })
+
+// A cut landing once every mesh left its stand-in was let go one task later, while a read of the
+// same content by another geometry still waited its turn: that read missed the table and cut it all
+// again, seconds and twice the pages (#1677). Mutant, red: the cut let go with a read in flight
+// (`afterReads` not waiting for `readsIdle`).
+test('a cut no mesh wears is kept while a read in flight may bring its content', async (t) => {
+  const page = t.mock.method(served, 'page')
+  const cuts = createWorldCuts()
+  const plane = () => object.mesh(geometry.plane(10, 10, 182, 182), material.meshStandard())
+  const mesh = plane()
+  const first = (await cuts.of(mesh))!
+  cuts.leave(mesh)
+  let open!: () => void
+  const held = new Promise<void>((resolve) => (open = resolve))
+  t.mock.method(served, 'turn', () => held) // the next read waits its turn
+  const twin = cuts.of(plane()) // another geometry, the same content
+  const shown = new Set(first.runtime.urls)
+  const own = () => page.mock.calls.filter(({ result }) => !shown.has(result!.url))
+  for (let turn = 0; turn < 2000 && !own().length; turn++) await turns(1)
+  assert.ok(own().length, 'its own cut landed')
+  await turns(8)
+  open()
+  const worn = (await twin)!
+  assert.equal(worn.standIn, undefined, 'the cut landed')
+  assert.equal(cuts.counts.cuts, 1, 'worn, never cut again')
+  cuts.dispose()
+})
