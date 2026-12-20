@@ -10,13 +10,13 @@
  *
  * The leader never waits for a helper to start: one that joins late is handed the levels already
  * taken and takes them again, one that never starts is never counted on, and one that fails hands
- * its group back. Where the thread shares memory (`crossOriginIsolated`), the leader copies the
- * source once into shared memory and hands it to every helper before its own level 0: a helper
- * that starts while the leader cuts begins at once, and the queue of one not yet started holds a
- * handle, not a copy; a flag in that memory says the cut is made, so a helper that starts after it
- * begins nothing. Elsewhere a helper asks for the source once it starts, and the leader copies it
- * only while it cuts — answered between its steps, after its level 0. The leader always ends by
- * dismissing every helper (`dismissHelpers`).
+ * its group back. A helper asks for the source once it starts, and the leader hands it only while
+ * it cuts, answered between its steps: the queue of a helper not yet started holds no source, and
+ * one started after the cut begins nothing. Where the thread shares memory (`crossOriginIsolated`),
+ * the source is copied once into shared memory at the first ask, every helper that asks given that
+ * one copy; a flag there says the cut is made, so a helper that reads it late begins nothing.
+ * Elsewhere each helper that asks is given a copy of its own. The leader always ends by dismissing
+ * every helper (`dismissHelpers`).
  */
 
 /** One worker's climb of a shared cut: the next level planned — its group count, 0 once every
@@ -105,8 +105,8 @@ type Level = { results: (Uint8Array | undefined)[]; next: number; returned: numb
  * Leads the shared cut of the packed `source`, its helpers on `ports`: its climb begun (`begin`),
  * every level's groups dealt to the helpers that ask, the rest reduced here, every level taken here
  * and by every helper joined; then the cut finished here and every helper dismissed, whatever
- * happened. `source` is copied here, on the leader's worker, never on the main thread: once into
- * shared memory handed to every helper at once where `shared`, else once for each helper that asks.
+ * happened. `source` is copied here, on the leader's worker, never on the main thread, for the
+ * helpers that ask: once into shared memory at the first ask where `shared`, else once each.
  * Undefined where `begin` gives no climb.
  */
 export async function leadSharedCut<T>(
@@ -135,17 +135,17 @@ export async function leadSharedCut<T>(
     helper.group = group
     if (group !== undefined) port.postMessage({ kind: 'reduce', group } satisfies ToHelper)
   }
-  const memory = shared && ports.length ? sharedCopy(source) : undefined
-  if (memory) {
-    const handed = { kind: 'shared', source: memory, bytes: source.byteLength } satisfies ToHelper
-    for (const port of ports) port.postMessage(handed)
-  }
+  let memory: SharedArrayBuffer | undefined
   ports.forEach((port, h) => {
     const helper = helpers[h]
     port.onmessage = ({ data }: MessageEvent<ToLeader>) => {
       if (helper.failed) return
       if (data.kind === 'ready') {
-        if (memory) return
+        if (shared) {
+          memory ??= sharedCopy(source)
+          const bytes = source.byteLength
+          return port.postMessage({ kind: 'shared', source: memory, bytes } satisfies ToHelper)
+        }
         const copy = source.slice(0)
         port.postMessage({ kind: 'source', source: copy } satisfies ToHelper, [copy])
         return
@@ -168,7 +168,7 @@ export async function leadSharedCut<T>(
   let climb: ShareClimb<T> | undefined
   try {
     // The helpers already started are handed the source before this climb cuts its level 0.
-    if (ports.length && !memory) await nextTurn()
+    if (ports.length) await nextTurn()
     climb = await begin()
     if (!climb) return undefined
     for (let count = climb.plan(); count; count = climb.plan()) {

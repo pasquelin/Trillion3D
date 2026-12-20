@@ -133,40 +133,62 @@ test('a helper begins over the source it is handed, and one dismissed first neve
   assert.equal(begun, false)
 })
 
-// Where the thread shares memory, the leader hands the source before its own level 0, which the
-// module cuts in one call that answers no message: a helper that starts meanwhile begins at once,
-// as it did before it asked (#1677). Mutant: the source handed only to a helper that asks — none
-// comes to a port that does not ask; a helper started after the cut begins all the same.
-test('sharing memory, the source goes to every helper before the leader begins, and one started after the cut begins nothing', async () => {
-  const { port1, port2 } = new MessageChannel()
-  const heard: { kind: string; source?: SharedArrayBuffer; bytes?: number }[] = []
-  const dismissed = new Promise<void>((resolve) => {
-    port2.onmessage = ({ data }) => {
-      heard.push(data)
-      if (data.kind === 'done') resolve()
-    }
-  })
+// Where the thread shares memory, the source is copied once into it at a helper's first ask and that
+// one copy given to every helper that asks; a port that never asks — a helper still queued — holds
+// no source while it waits, nor does a cut that never begins one (#1677). Mutant: the shared copy
+// handed to every port before the leader begins — it waits in the queues of helpers not started.
+test('sharing memory, the helpers that ask share one copy; a port that never asks holds none, and one started after the cut begins nothing', async () => {
   const source = new Uint8Array([4, 5, 6]).buffer
-  // A port that never asks: what it hears was handed unasked.
-  assert.equal(await leadSharedCut(fakeClimb, [port1], source, true), await alone())
-  await dismissed
-  port2.close()
-  const [first] = heard
-  assert.equal(first.kind, 'shared', 'handed without being asked')
-  assert.deepEqual([...new Uint8Array(first.source!, 4, first.bytes)], [4, 5, 6])
+  /** What `port` hears till it is dismissed. */
+  const hearing = (port: MessagePort) => {
+    const heard: { kind: string }[] = []
+    const done = new Promise<typeof heard>((resolve) => {
+      port.onmessage = ({ data }) => {
+        heard.push(data)
+        if (data.kind === 'done') resolve(heard)
+      }
+    })
+    return done.finally(() => port.close())
+  }
+  const quiet = new MessageChannel()
+  const heard = hearing(quiet.port2)
+  assert.equal(await leadSharedCut(fakeClimb, [quiet.port1], source, true), await alone())
+  assert.deepEqual(
+    (await heard).map(({ kind }) => kind),
+    ['done'],
+    'no source unasked',
+  )
+  const none = new MessageChannel()
+  const told = hearing(none.port2)
+  assert.equal(await leadSharedCut(() => undefined, [none.port1], source, true), undefined)
+  assert.deepEqual(
+    (await told).map(({ kind }) => kind),
+    ['done'],
+    'no climb, no copy',
+  )
 
-  const helped = new MessageChannel()
-  const helper = fakeClimb()
-  let got: ArrayBuffer | undefined
-  const helping = helpSharedCut((own) => ((got = own), helper), helped.port2)
-  const state = await leadSharedCut(fakeClimb, [helped.port1], source, true)
-  await helping
-  assert.equal(state, await alone())
-  assert.deepEqual([...new Uint8Array(got!)], [4, 5, 6], 'its own copy of the shared bytes')
+  const channels = [new MessageChannel(), new MessageChannel()]
+  const memories: SharedArrayBuffer[] = []
+  const got: number[][] = []
+  for (const { port2 } of channels)
+    port2.addEventListener('message', ({ data }) => {
+      if (data.kind === 'shared') memories.push(data.source)
+    })
+  const helping = channels.map(({ port2 }) =>
+    helpSharedCut((own) => (got.push([...new Uint8Array(own)]), fakeClimb()), port2),
+  )
+  const ports = channels.map(({ port1 }) => port1)
+  assert.equal(await leadSharedCut(fakeClimb, ports, source, true), await alone())
+  await Promise.all(helping)
+  assert.deepEqual(got, [
+    [4, 5, 6],
+    [4, 5, 6],
+  ])
+  assert.equal(memories.length, 2, 'shared memory, to each helper that asked')
 
   const late = new MessageChannel()
   assert.equal(await leadSharedCut(fakeClimb, [late.port1], source, true), await alone())
   let begun = false
   await helpSharedCut(() => ((begun = true), fakeClimb()), late.port2)
-  assert.equal(begun, false, 'the flag says the cut is made')
+  assert.equal(begun, false, 'started after the cut')
 })
