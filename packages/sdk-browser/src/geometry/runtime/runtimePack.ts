@@ -41,8 +41,8 @@ export function packDrawn(drawn: DrawnTriangles, blended: boolean, levels: boole
  *  levels asked or not; 0 for any other. */
 export function shareableTriangles(buffer: ArrayBuffer) {
   const header = new Uint32Array(buffer, 0, HEADER_WORDS)
-  const [faces, blended, influences, targets] = [5, 6, 7, 8].map((w) => header[w])
-  return faces && !blended && !influences && !targets ? header[4] / 3 : 0
+  // Faces, blended, influences, targets: the words `packDrawn` writes at 5 to 8.
+  return header[5] && !header[6] && !header[7] && !header[8] ? header[4] / 3 : 0
 }
 
 /** The triangles of what `packDrawn` wrote, where its cut takes the levels of a static surface

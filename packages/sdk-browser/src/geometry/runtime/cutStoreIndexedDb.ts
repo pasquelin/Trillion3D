@@ -194,7 +194,8 @@ export function indexedDbCutStore(): CutStore {
   }
   return {
     async get(key) {
-      if (!(await (await within(keysOf)).made).has(key)) return undefined
+      const { made: keys } = await within(keysOf)
+      if (!(await keys).has(key)) return undefined
       const { database, tx } = await transaction(CUTS, 'readonly')
       const cut: unknown = await done(tx.objectStore(CUTS).get(key))
       if (cut !== undefined) void touch(database, key).catch(() => {})
