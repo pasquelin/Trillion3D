@@ -13,6 +13,7 @@ import { geometryBox } from './meshRecords.ts'
 import { instanceWorld } from './poses/poseSeat.ts'
 import { loadPriorityOf } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { LOAD_PRIORITY } from '../../../../sdk-core/src/contracts/loadPriority.ts'
+import { maxStretch } from '../../../../math/src/projection/projectionOracles.ts'
 
 /** What a view keeps of a box (min x, y, z, max x, y, z): whether it holds the first image,
  *  `standIn` the geometric error, metres, of the simplified version of what it bounds shown — none,
@@ -61,6 +62,17 @@ export function meshWorldBox(mesh: Mesh, out: Float64Array) {
       if (mesh.getVisibleAt(at))
         growTurned(out, instanceWorld(composed, mesh, at), local.min, local.max)
   return out[0] <= out[3]
+}
+
+/** The largest stretch `mesh` is placed with in the world, every placement of an instanced one
+ *  shown (`maxStretch`): what turns a length in its units into metres at most; 0 where it shows no
+ *  placement. */
+export function meshWorldStretch(mesh: Mesh) {
+  if (!isInstancedNode(mesh)) return maxStretch(mesh.matrixWorld.elements)
+  let most = 0
+  for (let at = 0; at < mesh.count; at++)
+    if (mesh.getVisibleAt(at)) most = Math.max(most, maxStretch(instanceWorld(composed, mesh, at)))
+  return most
 }
 
 /** Whether a mesh of `reading` holds the first image: one of a `critical` load priority wherever it
