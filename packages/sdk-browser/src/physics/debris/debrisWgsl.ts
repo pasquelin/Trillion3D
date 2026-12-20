@@ -51,10 +51,10 @@ fn wide(value:f32)->vec2u{return fromF32(bitcast<u32>(value));}
 @compute @workgroup_size(${DEBRIS_PLACE_THREADS}) fn placeDebris(@builtin(global_invocation_id) id:vec3u){
  if(id.x>=placing.count){return;}
  let one=flying[id.x];
- let from=one.x*${DEBRIS_BODY_FLOATS}u;
+ let record=one.x*${DEBRIS_BODY_FLOATS}u;
  let into=one.y*${MATRIX_VALUES}u;
- let place=mix(three(from+${DEBRIS_AT.previousPosition}u),three(from+${DEBRIS_AT.position}u),placing.t);
- let rows=quaternionRows(turnAt(four(from+${DEBRIS_AT.previousRotation}u),four(from+${DEBRIS_AT.rotation}u),placing.t));
+ let place=mix(three(record+${DEBRIS_AT.previousPosition}u),three(record+${DEBRIS_AT.position}u),placing.t);
+ let rows=quaternionRows(turnAt(four(record+${DEBRIS_AT.previousRotation}u),four(record+${DEBRIS_AT.rotation}u),placing.t));
  for(var column=0u;column<3u;column++){
   for(var row=0u;row<3u;row++){parents[into+4u*column+row]=wide(rows[row][column]);}
   parents[into+4u*column+3u]=wide(0.0);
