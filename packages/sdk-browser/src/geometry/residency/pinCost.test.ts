@@ -84,7 +84,8 @@ test('the pin trace names the cover without walking the catalogue', () => {
     bootstrapKey,
     deferredDrops: new Set(),
     traceEnabled: true,
-    traceDiagnostic: (_phase, _message, details) => void traced.push(details()),
+    traceDiagnostic: (_phase, _message, details) =>
+      void traced.push(typeof details === 'function' ? details() : details),
   })
   const reads = { count: 0 }
   const holders = bootstrapKey.holders
