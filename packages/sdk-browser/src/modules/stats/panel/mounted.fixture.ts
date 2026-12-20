@@ -35,6 +35,10 @@ export function mounted(t: TestContext, held: boolean, options: Partial<PanelOpt
   /** The elements of class `name` under `root` (the page's body by default). */
   const byClass = (name: string, root = page.body) =>
     findAll(root, (element) => element.className.split(' ').includes(name))
+  // A panel first seen is folded to its header (`loadLayout`): the tests read its body, so it is
+  // unfolded as a viewer's click on its header does.
+  const [root] = byClass('t3s')
+  if (root?.hasAttribute('data-compact')) byClass('t3s-head')[0].dispatch('click')
   /** Opens the details window, closed, as its button's click does. */
   const openDetails = () => {
     if (byClass('t3x')[0].hidden) byClass('t3s-open')[0].dispatch('click')

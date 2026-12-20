@@ -17,6 +17,7 @@ import { breakHeldFrame, createWebgpuView, viewGpu, type WebgpuView } from './vi
 import { CAUSE, VIEW_ROLE } from '../../../diagnostic/why/names.ts'
 import { onView } from './viewSwitch.ts'
 import { registerViewRenderer } from './viewRenderer.ts'
+import { timerSamples } from '../../../diagnostic/time/gpu/cadence.ts'
 
 /** Where a view drawn beside the main one presents, and how it draws (`world.addView`). */
 export interface WebgpuViewOptions {
@@ -165,14 +166,15 @@ function drawView(rt: WebgpuPagesRuntime, camera: ViewCamera) {
 }
 
 /** The drawn view's image, written into the record the view keeps — no frame allocates one —: the
- *  index the world draws it at, its timer's last sample, its size and scale, what it drew and
- *  holds, what became of it and why. */
+ *  index the world draws it at, its timer's last sample (none once it is closed: `timerSamples`),
+ *  its size and scale, what it drew and holds, what became of it and why. */
 function viewMetrics(rt: WebgpuPagesRuntime, view: WebgpuView) {
   const { gpu, timing, run } = rt
   const metrics = (view.metrics ??= {} as ViewFrameMetrics)
   metrics.index = view.index
-  metrics.gpuFrameMs = timing.lastGpuFrameMs
-  metrics.gpuPassMs = timing.lastGpuPassMs
+  const sampling = timerSamples(timing.gpuTiming?.stats())
+  metrics.gpuFrameMs = sampling ? timing.lastGpuFrameMs : null
+  metrics.gpuPassMs = sampling ? timing.lastGpuPassMs : null
   metrics.renderWidth = gpu.targetSize[0]
   metrics.renderHeight = gpu.targetSize[1]
   metrics.renderScale = view.scale.drawn

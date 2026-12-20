@@ -239,6 +239,9 @@ void setView(View next);
 uint32_t characterCommand(const uint32_t *w);
 /// Moves the character by the velocity this step's CHARACTER_MOVE asked for, before the bodies.
 void moveCharacter(float dt);
+/// Brings the character on its feet down onto a floor that stepped away under it, once the
+/// bodies have stepped.
+void followFloor(float dt);
 /// Writes the character's state once the bodies have stepped.
 void writeCharacter();
 /// Whether `id` is the character's inner capsule.
