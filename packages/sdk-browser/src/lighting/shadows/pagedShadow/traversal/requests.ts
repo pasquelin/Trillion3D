@@ -17,7 +17,7 @@ import {
   type ListPeaks,
 } from '../../../../geometry/dag/lists/listFeedback.ts'
 
-const requests = descentRequests('pagedShadow.descent.requests')
+const requests = descentRequests('pagedShadow.descent.requests readback')
 /** The set each session's shadows draw with, by the session's `run`: what the streaming reads their
  *  requests from. */
 const sets = new WeakMap<object, PagedShadowResources>()
