@@ -48,6 +48,9 @@ export type LedgerBooks = {
   /** Each allocation counted, by its resource: its label, its bytes, and whether it is held by
    *  design between its holder's uses (`declareHeld`). */
   live: Map<object, { label: string; bytes: number; held?: boolean }>
+  /** The live allocations' bytes and count by label, kept as each is made and destroyed: what a
+   *  snapshot sums (`ledgerSnapshot`), never the allocations one by one. */
+  labels: Map<string, { bytes: number; count: number }>
   /** What the teardowns of the sessions over this ledger forgot, bytes by label, since it was
    *  installed (`ledgerSweep`): its own sessions' sweeps', and those of the ledgers it is the base
    *  of. */
@@ -118,12 +121,20 @@ function track<T extends { destroy(): void }>(
 ) {
   books.live.set(resource, { label, bytes })
   books.liveBytes += bytes
+  const sum = books.labels.get(label)
+  if (sum) {
+    sum.bytes += bytes
+    sum.count++
+  } else books.labels.set(label, { bytes, count: 1 })
   for (const transaction of books.transactions) transaction.add(resource)
   books.held = undefined
   const destroy = resource.destroy
   resource.destroy = function (this: T) {
     if (books.live.delete(resource)) {
       books.liveBytes -= bytes
+      const sum = books.labels.get(label)!
+      sum.bytes -= bytes
+      if (!--sum.count) books.labels.delete(label)
       books.held = undefined
     }
     return destroy.call(this)
@@ -219,17 +230,16 @@ export function ledgerTransaction(books: LedgerBooks) {
   }
 }
 
-/** The ledger's sums with its base's, rebuilt only when either moved. */
+/** The ledger's sums with its base's, rebuilt only when either moved: from the sums by label
+ *  (`LedgerBooks.labels`), so a snapshot after each allocation of a scene that makes thousands —
+ *  each mesh's tables as it lands (#1677) — costs the labels, never the allocations. */
 export function ledgerSnapshot(books: LedgerBooks): GpuDeviceLedgerSnapshot {
   const under = books.base?.snapshot()
   if (books.held && books.heldBase === under) return books.held
   books.heldBase = under
   const sums = new Map<string, number>(under ? Object.entries(under.byLabel) : [])
-  let bytes = under?.bytes ?? 0
-  for (const entry of books.live.values()) {
-    bytes += entry.bytes
-    sums.set(entry.label, (sums.get(entry.label) ?? 0) + entry.bytes)
-  }
+  const bytes = (under?.bytes ?? 0) + books.liveBytes
+  for (const [label, sum] of books.labels) sums.set(label, (sums.get(label) ?? 0) + sum.bytes)
   const byLabel = Object.fromEntries([...sums].sort((a, b) => b[1] - a[1]))
   return (books.held = {
     bytes,
