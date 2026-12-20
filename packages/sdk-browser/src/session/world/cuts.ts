@@ -302,7 +302,9 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean, mesh: Me
     // A mesh of the same content, asked while it is cut: the workers see where both stand.
     const order = orders.get(pending)
     if (order) widenCutOrder(order, mesh)
-    return firstWorn.get(pending) ?? pending
+    // Never a stand-in let go — its last mesh left before its cut landed —: the cut, awaited.
+    const first = firstWorn.get(pending)
+    return first ? first.then((cut) => (cut?.released ? pending : cut)) : pending
   }
   // A content read again after its resource was released packs its triangles again.
   counts.cuts++
