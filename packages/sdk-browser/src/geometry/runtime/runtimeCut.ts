@@ -395,7 +395,10 @@ export async function cutShareOf(
         module,
         0,
         none,
-        (_, meta) => ((open = false), entries.cut_share_finish(handle, meta)),
+        (_, meta) => {
+          open = false
+          return entries.cut_share_finish(handle, meta)
+        },
         (meta) => takeHeld(module, [meta[0]])[0],
       )
       return readCut(answer)

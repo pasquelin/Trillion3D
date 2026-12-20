@@ -160,6 +160,9 @@ const moduleBytes = (source: ByteSource) =>
 type Compiled = { module: WebAssembly.Module; pages: number }
 let compiled: Promise<Compiled | null> | null = null
 
+/** The name the module's errors carry. */
+const MODULE_NAME = 'The SDK module (kernels.wasm)'
+
 /** `source`'s bytes compiled (`compiledUnderPolicy`: a compile the page's security policy refuses
  *  is `RESOURCE_BLOCKED_BY_POLICY`), through the engine's door to its stores (`madeAt`): a compile
  *  the browser refuses memory is `MEMORY_REFUSED`, compiled again at the next ask (`held`). None
@@ -169,10 +172,8 @@ async function compile(source: ByteSource): Promise<Compiled | null> {
   if (typeof WebAssembly === 'undefined') return null
   const bytes = await moduleBytes(source)
   try {
-    const module = await madeAt('The SDK module (kernels.wasm)', bytes.byteLength, 1, () =>
-      compiledUnderPolicy('The SDK module (kernels.wasm)', 'kernels.wasm', () =>
-        WebAssembly.compile(bytes),
-      ),
+    const module = await madeAt(MODULE_NAME, bytes.byteLength, 1, () =>
+      compiledUnderPolicy(MODULE_NAME, 'kernels.wasm', () => WebAssembly.compile(bytes)),
     )
     return { module, pages: ownMemoryPages(bytes) }
   } catch (error) {
@@ -201,7 +202,7 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
   try {
     const door = 'The memory of the SDK module (kernels.wasm)'
     const instance = await madeAt(door, made.pages, PAGE_BYTES, () =>
-      compiledUnderPolicy('The SDK module (kernels.wasm)', 'kernels.wasm', () =>
+      compiledUnderPolicy(MODULE_NAME, 'kernels.wasm', () =>
         WebAssembly.instantiate(made.module, {}),
       ),
     )
