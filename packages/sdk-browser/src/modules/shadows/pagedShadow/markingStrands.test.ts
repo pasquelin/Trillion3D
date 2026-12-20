@@ -21,7 +21,7 @@ const surfaces = pagedShadowPixelPageMarkingWgsl(layout)
 const kernelOf = (code: string) => code.slice(code.indexOf('fn pagedShadowMarkPagesFromPixels'))
 const kernel = kernelOf(strands)
 
-test("a group marks a tile of the strands' list, at the pixels the stride picks and a strand holds the depth of", () => {
+test("a group marks a tile of the strands' list, at the pixels the stride picks and those whose depth a strand holds", () => {
   // a group is a tile of the list of all the tiles with strands, past the count it marks nothing
   {
     assert.ok(kernel.includes('if(rank>=hairTileCounts[0]){return;}'))

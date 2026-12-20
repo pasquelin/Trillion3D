@@ -7,6 +7,7 @@ import { SURFACE_VELOCITY_WGSL } from './surfaceVelocityWgsl.ts'
 import { PIXEL_ANIMATED, PIXEL_RESTARTS } from './velocityWgsl.ts'
 
 const entry = SURFACE_VELOCITY_WGSL.slice(SURFACE_VELOCITY_WGSL.indexOf('fn hairVelocity('))
+const walk = SURFACE_VELOCITY_WGSL.slice(SURFACE_VELOCITY_WGSL.indexOf('fn hairSamples('))
 
 test('the hair velocity entry writes the camera motion at the strand depth where the strands cover the pixel, by the mode its samples take', () => {
   // the hair velocity entry reads the strands depth in group 1 and leaves the texels no strand is nearer than
@@ -24,13 +25,11 @@ test('the hair velocity entry writes the camera motion at the strand depth where
   }
   // the hair velocity writes only where the strands cover the pixel to the coverage threshold
   {
-    const walk = SURFACE_VELOCITY_WGSL.slice(SURFACE_VELOCITY_WGSL.indexOf('fn hairSamples('))
     assert.match(walk, /textureLoad\(hairCoverage,p,0\)\.r<hairRule\.coverage/)
     assert.match(walk, /if\(samples\.count==0u\)\{return;\}/)
   }
   // the hair velocity modes take the nearest, the mean or the largest of the samples, and mark a fast sample for a resolve at once
   {
-    const walk = SURFACE_VELOCITY_WGSL.slice(SURFACE_VELOCITY_WGSL.indexOf('fn hairSamples('))
     assert.match(SURFACE_VELOCITY_WGSL, /override HAIR_VELOCITY_MAX:bool=false;/)
     assert.match(
       walk,

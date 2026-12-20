@@ -21,7 +21,7 @@ test('a pixel is a tile’s of the list of the tiles that hold water, valid wher
   assert.ok(water.includes('var<uniform> pagedShadowWaterCount:vec4u;'), 'the count a uniform')
 })
 
-test('the water’s program reads no surface flags, thin transmission or coat, moves the receiver like an opaque surface and writes a layer of the suns’ mask a sun', () => {
+test('the water’s program reads no surface flags, thin transmission or coat, moves the receiver like an opaque surface and writes a sun’s layer of the suns’ mask', () => {
   // the water reads no surface flags, thin transmission or coat
   {
     for (const name of [

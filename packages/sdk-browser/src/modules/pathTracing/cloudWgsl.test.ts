@@ -45,13 +45,13 @@ test('the programs where the clouds are not traced hold nothing of them', () => 
 })
 
 test('the cloud trace walks and marches the clouds in the way, and the cloud finish lights their events and ends an octave by its own rules', () => {
+  const trace = ptTraceProgram(undefined, true)
+  const finish = ptFinishProgram(undefined, true)
   // the trace walks the clouds in the way, and the finish lights their events with four lobes and shades a light that casts cloud shadows
   {
-    const trace = ptTraceProgram(undefined, true)
     assert.match(trace, /ptVolumeTrack\(path,ray,/)
     assert.doesNotMatch(trace, /\n {2}ptAirTrack\(path,ray,/)
     assert.match(trace, /fn ptCloudMarch\(/)
-    const finish = ptFinishProgram(undefined, true)
     assert.match(
       finish,
       /struct PtAirPhase\{rayleigh:vec3f,mie:vec3f,g:f32,first:vec3f,second:vec3f,angles:vec2f,\}/,
@@ -63,7 +63,6 @@ test('the cloud trace walks and marches the clouds in the way, and the cloud fin
   }
   // the march holds: voxel walk, slabs, spectral distance, reservoir events, octaves of the approximation
   {
-    const trace = ptTraceProgram(undefined, true)
     assert.match(trace, /ptAirSampleDistance\(ptRand1\(&\(\*path\)\.rand\),bar,thr\)/)
     assert.match(trace, /if\(t\+dist<stretchEnd\)\{/)
     assert.match(trace, /for\(var k=1u;k<=octaves;k\+\+\)/)
@@ -72,7 +71,6 @@ test('the cloud trace walks and marches the clouds in the way, and the cloud fin
   }
   // an octave of the multiple scattering lights and ends the path whatever share of the extinction it keeps, and the clouds scatter only for a path they are marched for
   {
-    const finish = ptFinishProgram(undefined, true)
     assert.doesNotMatch(finish, /ptCloudFactor<1\.0\)\{return false;\}/)
     assert.match(finish, /if\(medium&&\(\*path\)\.octave>0u\)\{return false;\}/)
     assert.match(finish, /fn ptAirPhaseAt\(position:vec3f,octave:u32,roughness:f32\)->PtAirPhase\{/)
