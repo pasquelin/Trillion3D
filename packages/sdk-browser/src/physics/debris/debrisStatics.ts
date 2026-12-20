@@ -14,6 +14,29 @@ const refusalOf = (moving: ReadonlySet<number>, unnamed: ReadonlySet<number>) =>
       ? 'a static body has a shape the GPU cannot meet (a tapered cylinder, or a height field with a height that is no number or materials with a friction of their own)'
       : undefined
 
+/** Static body `mesh`, slot `index`, given to the `running` driver, made as `made` says where it is
+ *  new; noted in `unnamed` where the library has no shape for it. */
+function giveStatic(
+  running: DebrisDriver,
+  index: number,
+  mesh: Bodied,
+  unnamed: Set<number>,
+  made?: Pick<MadeBody, 'pose' | 'shape'>,
+) {
+  const pose = made?.pose ?? worldPoseOf(mesh)
+  const { geometry, physics, name } = mesh
+  let body: ReturnType<typeof libraryBody>
+  try {
+    const shape = made?.shape ?? resolveShape(geometry, pose.scale, 'static', physics.shape, name)
+    body = libraryBody(mesh, { pose, shape })
+  } catch (error) {
+    // What the page's arrays hold now is no shape: the module keeps the last that was one.
+    if (!(error instanceof EngineError)) throw error
+  }
+  if (body) running.addStatic(index, body)
+  else unnamed.add(index)
+}
+
 /**
  * The page's bodies that stop debris, by slot: the static ones, given to the GPU driver as they stand,
  * and what the driver cannot meet — a body that moves, a shape it has no name for —, which keeps every
@@ -33,19 +56,7 @@ export function createDebrisStatics(
   const give = (index: number, made?: Pick<MadeBody, 'pose' | 'shape'>) => {
     const mesh = meshes[index],
       running = driver()
-    if (!mesh || !running) return
-    const pose = made?.pose ?? worldPoseOf(mesh)
-    const { geometry, physics, name } = mesh
-    let body: ReturnType<typeof libraryBody>
-    try {
-      const shape = made?.shape ?? resolveShape(geometry, pose.scale, 'static', physics.shape, name)
-      body = libraryBody(mesh, { pose, shape })
-    } catch (error) {
-      // What the page's arrays hold now is no shape: the module keeps the last that was one.
-      if (!(error instanceof EngineError)) throw error
-    }
-    if (body) running.addStatic(index, body)
-    else unnamed.add(index)
+    if (mesh && running) giveStatic(running, index, mesh, unnamed, made)
   }
   /** Slot `index` holds no body that stops debris any more; whether the driver met it. */
   const left = (index: number) => {
