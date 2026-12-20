@@ -8,6 +8,7 @@ import {
 import {
   CHARACTER_MOVE_WORDS,
   BUILT_IN_FILTER,
+  CHARACTER_STATE_AT as STATE_AT,
   CHARACTER_WORDS,
   GROUND,
   OP,
@@ -247,7 +248,7 @@ function settleContact(state: DriverState, floor: boolean, h: number, body: Floa
     if (!state.settling) state.landed = Math.max(state.landed, -v[1])
     ;[drive.grounded, v[1], state.settling] = [true, 0, false]
     resetJump(drive)
-    for (let k = 0; k < 3; k += 2) v[k] -= body[5 + k]
+    for (let k = 0; k < 3; k += 2) v[k] -= body[STATE_AT.groundVelocity + k]
   } else if (drive.grounded && !floor) {
     // Walked off: the floor's velocity carries the body into the air.
     drive.grounded = false
@@ -259,16 +260,20 @@ function settleContact(state: DriverState, floor: boolean, h: number, body: Floa
 /** Reads the module's state after a step of `h` seconds (`jolt_character`). */
 export function readState(state: DriverState, module: Float32Array, h: number) {
   const { settings, motion, velocity, feet, drive, ground } = state
-  if (!settings || !module[0]) return
-  const floor = module[4] === GROUND.floor
+  if (!settings || !module[STATE_AT.present]) return
+  const floor = module[STATE_AT.ground] === GROUND.floor
+  // A body on its feet moved with the floor's velocity the module read before this step
+  // (`character.cpp`, `carried`, 0 in the air): its own is what it moved less that one. Never the
+  // floor's after the step, another one on the step it walks onto a carrier or off it. A step
+  // ending in the air reads the body's velocity in the world, as the airborne steps after it do.
   for (let k = 0; k < 3; k++) {
-    motion[k] = h > 0 ? (module[1 + k] - feet[k]) / h : 0
-    velocity[k] = motion[k] - (drive.grounded ? ground[k] : 0)
+    motion[k] = h > 0 ? (module[STATE_AT.feet + k] - feet[k]) / h : 0
+    velocity[k] = motion[k] - (floor ? module[STATE_AT.carried + k] : 0)
   }
-  feet.set(module.subarray(1, 4))
-  drive.crouched = module[8] === 1
+  feet.set(module.subarray(STATE_AT.feet, STATE_AT.feet + 3))
+  drive.crouched = module[STATE_AT.crouched] === 1
   settleContact(state, floor, h, module)
-  ground.set(module.subarray(5, 8))
+  ground.set(module.subarray(STATE_AT.groundVelocity, STATE_AT.groundVelocity + 3))
   state.reported = false
 }
 

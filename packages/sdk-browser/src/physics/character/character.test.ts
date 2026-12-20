@@ -129,6 +129,35 @@ test('the module character stops over the movement model whatever the friction o
   assert.ok(Math.abs(glides[0] - glides[1]) < 0.02, glides.join(', '))
 })
 
+test('the module character stands on a lift setting off, going down, and swinging, at every step', async () => {
+  // A deck 0.2 m thick, its top at 5 m, moved each step; the character stands on it, still.
+  const scene = await world([block(1, 1, [0, 4.9, 0], [2, 0.1, 2])], [0, 5, 0])
+  live(scene, 0.5, STILL)
+  const writer = new CommandWriter()
+  const ways = {
+    down: (t: number) => -1.5 * t,
+    swinging: (t: number) => 0.75 * (1 - Math.cos(2 * t)) - 0.75 * Math.sin(2 * t),
+  }
+  let base = 4.9
+  for (const [name, way] of Object.entries(ways)) {
+    let worst = 0,
+      deck = base
+    for (let n = 1; n <= 90; n++) {
+      deck = base + way(n * PHYSICS_STEP)
+      writer.moveKinematic(1, [0, deck, 0], [0, 0, 0, 1])
+      const move = scene.driver.command(PHYSICS_STEP, true)
+      scene.jolt.step(joinedWords([writer.take(), move].filter((w) => w !== null)), PHYSICS_STEP)
+      scene.driver.read(scene.jolt.character(), PHYSICS_STEP)
+      const state = scene.jolt.character()
+      worst = Math.max(worst, Math.abs(state[2] - (deck + 0.1)))
+      // The deck carries the feet: its slot, and the feet on its top in its frame.
+      assert.deepEqual([state[9], Math.round(state[11] * 1e4) / 1e4], [1, 0.1], `${name} ${n}`)
+    }
+    assert.ok(worst < 1e-4, `${name}: the feet stand ${worst} m off the deck`)
+    base = deck
+  }
+})
+
 test('the module character pushes a crate lighter than its strength', async () => {
   // A 0.6 m cardboard box, too high to step onto: 32 kg, 160 N of friction under a 250 N push.
   const crate = { ...block(1, 2, [1.5, 0.3, 0], [0.3, 0.3, 0.3]), density: 150 }

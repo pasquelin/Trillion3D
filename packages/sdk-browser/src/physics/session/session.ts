@@ -82,6 +82,7 @@ export function createPhysicsSession(
       () => gravity.y,
       (query, answer) => controls.castTo(query, answer),
       budget.bodies,
+      bodies.kinematic.drawn,
     ),
     ...{ retire, carried, kept: null, next: null },
     ...readiness(),

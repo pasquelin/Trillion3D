@@ -9,6 +9,7 @@ import {
   releaseBladeShadowFrameView,
 } from './shadowFrame.ts'
 import { kit, ONE } from './shadowFrame.fixture.ts'
+import { quietCompute } from './quietCompute.fixture.ts'
 
 test("an image of the blades' shadows, the ground's windows stepping over the terrain, allocates nothing", async () => {
   // Quads of half a metre: the finest window's edge crosses the terrain as the eye walks, a texel
@@ -18,19 +19,8 @@ test("an image of the blades' shadows, the ground's windows stepping over the te
   const { device, rt, sown, image, res, sun } = await kit({}, true, 0.5)
   // The queue's writes and the pass's commands are the device's to record: the measure is the
   // shadows'.
-  device.queue.writeBuffer = () => {}
+  const encoder = quietCompute(device)
   device.queue.writeTexture = () => {}
-  const quiet = {
-    setPipeline() {},
-    setBindGroup() {},
-    dispatchWorkgroups() {},
-    dispatchWorkgroupsIndirect() {},
-    end() {},
-  }
-  const encoder = {
-    clearBuffer() {},
-    beginComputePass: () => quiet,
-  } as unknown as GPUCommandEncoder
   // The boxes told are kept, as the maps' list keeps what it reads: none made for the call.
   let told = 0
   ;(rt.lights as unknown as { changes: { worldChanged: () => void } }).changes.worldChanged = () =>
