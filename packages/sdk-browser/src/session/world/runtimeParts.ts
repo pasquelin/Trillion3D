@@ -175,30 +175,23 @@ export function contentsArriving(
   const firstRead = new WeakMap<Mesh, number>()
   const fresh = (mesh: Mesh) => firstRead.get(mesh) === state.rounds
   const unread = (mesh: Mesh) => !firstRead.has(mesh)
-  // The lists last marked, as they stood: a call that finds them so walks nothing again.
-  const last = { rounds: -1, reading: EMPTY, read: -1, toRead: EMPTY, asked: -1, news: false }
+  // The lists last marked, at their count of changes (`contents.listed`): a call that finds them
+  // unchanged walks nothing again. None counted (`undefined`), each call marks them.
+  const last = { rounds: -1, listed: undefined as number | undefined, news: false }
   /** Whether the lists hold a mesh new to the pass: one a later round reads for the first time,
    *  or one asked for the next round never read. Every mesh the round reads is marked first, whatever
    *  view test is asked after: every call of a round reads the same marks. */
   const news = () => {
     const reading = contents.reading ?? EMPTY,
       toRead = contents.toRead ?? EMPTY
-    if (
-      last.rounds === state.rounds &&
-      last.reading === reading &&
-      last.read === reading.size &&
-      last.toRead === toRead &&
-      last.asked === toRead.size
-    )
+    const listed = contents.listed
+    if (listed !== undefined && last.listed === listed && last.rounds === state.rounds)
       return last.news
     for (const mesh of reading) if (!firstRead.has(mesh)) firstRead.set(mesh, state.rounds)
     let found = false
     if (state.rounds >= round) for (const mesh of reading) if ((found = fresh(mesh))) break
     if (!found) for (const mesh of toRead) if ((found = unread(mesh))) break
-    Object.assign(last, {
-      ...{ rounds: state.rounds, reading, read: reading.size },
-      ...{ toRead, asked: toRead.size, news: found },
-    })
+    Object.assign(last, { rounds: state.rounds, listed, news: found })
     return found
   }
   /** Whether a later round of the pass reads, or asks for the next, a mesh new to it that holds. */

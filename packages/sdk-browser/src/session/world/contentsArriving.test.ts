@@ -270,3 +270,23 @@ test('the answers to the veil are the same whatever other tests ask the world ea
   assert.deepEqual(said([() => false, () => true]), alone, `alone: ${alone}`)
   assert.deepEqual(said([() => false, () => true, () => false]), alone)
 })
+
+// The marks of the lists were kept by each list's identity and size, and the next round's list is
+// changed in place: a mesh behind gone and one ahead added in one round kept its size, and the mesh
+// ahead held nothing (#1677). The world moves `listed` at each change of its lists. Mutant, red: the
+// marks kept by the lists' identity and size.
+test('a list changed in place, its size kept, is read again', () => {
+  const { world, parts, lists } = resolvingWorld()
+  let listed = 0
+  Object.defineProperty(world.contents, 'listed', { get: () => listed })
+  const behind = meshAt(0, 30)
+  lists.read.add(behind)
+  lists.asked.add(behind) // written again: asked for the next round
+  const arriving = contentsArriving(parts)
+  world.state.rounds = 1 // a later round of the pass
+  assert.equal(arriving(aheadOnly), false, 'only a mesh behind, read already, is asked')
+  lists.asked.delete(behind)
+  lists.asked.add(meshAt(0, -20))
+  listed += 2
+  assert.equal(arriving(aheadOnly), true, 'a mesh ahead asked in its place holds')
+})
