@@ -64,6 +64,7 @@ const POSE_LOCALE: Record<string, string> = {
     'the test cameras are posed once, by `aimed`: an eye turned to a target',
   'frame/backend/testScenes.fixture.ts': 'test scene builder: it poses the camera',
   'modules/terrain/terrainModule.fixture.ts': 'test scene builder: it poses the camera',
+  'physics/debris/debrisWorld.fixture.ts': 'test scene builder: it poses the camera',
 }
 
 /**
