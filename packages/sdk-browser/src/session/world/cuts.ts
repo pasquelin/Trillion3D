@@ -16,7 +16,7 @@ import { STAND_IN_TRIANGLES } from '../../geometry/runtime/standIn.ts'
 import type { CutOrder } from '../../geometry/work/host.ts'
 import { LOAD_PRIORITY } from '../../../../sdk-core/src/contracts/loadPriority.ts'
 import { loadPriorityOf } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
-import { meshWorldBox, type MeshStandIn } from './readingHolds.ts'
+import { meshWorldBox, meshWorldStretch, type MeshStandIn } from './readingHolds.ts'
 import {
   createReadTurns,
   readContent,
@@ -84,11 +84,12 @@ export function createWorldCuts(notices?: WorldNotices, clock?: Float64Array) {
      *  no triangle. The mesh is counted among its users until it leaves. */
     of: (mesh: Mesh): Promise<Cut | null> => cutOf(state, mesh, made),
     /** The error, metres, of the stand-in `mesh` shows while its own cut is on its way — a large
-     *  static surface's coarse version, cut at once (`standInFor`) —, scaled as the mesh is placed;
+     *  static surface's coarse version, cut at once (`standInFor`) —, scaled as the mesh is placed,
+     *  by its largest placement where it is instanced (`meshWorldStretch`);
      *  undefined while it shows none (`readingHolds.ts`, `MeshStandIn`). */
     standIn: ((mesh: Mesh) => {
       const error = state.drawnBy.get(mesh)?.standIn
-      return error === undefined ? undefined : error * mesh.matrixWorld.getMaxScaleOnAxis()
+      return error === undefined ? undefined : error * meshWorldStretch(mesh)
     }) satisfies MeshStandIn,
     /** The mesh no longer draws: its resource loses a user. */
     leave: (mesh: Mesh) => leave(state, mesh),
