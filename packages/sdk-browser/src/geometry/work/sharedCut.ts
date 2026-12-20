@@ -204,10 +204,13 @@ export async function helpSharedCut(
         tell({ kind: 'reduced', group: message.group, written }, [written.buffer])
         continue
       }
-      for (const written of message.kind === 'levels' ? message.written : [message.written]) {
-        climb.plan()
-        climb.take(written)
-      }
+      // The level a `take` closes is the one planned last; the levels joined late are planned here.
+      if (message.kind === 'take') climb.take(message.written)
+      else
+        for (const written of message.written) {
+          climb.plan()
+          climb.take(written)
+        }
       climb.plan()
     }
   } catch {
