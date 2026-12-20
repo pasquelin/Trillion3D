@@ -110,22 +110,29 @@ test('the ray generation alone draws a ray’s direction, from the blue noise at
   )
 })
 
-test('a mirror casts its reflection about its normal, and the roughness a ray is drawn at is the smooth-biased one', () => {
+test('the trace draws a ray about the normal or the drawn half vector at the smooth-biased roughness, and jitters a block of two by row and frame', () => {
   const program = reflectionTraceShader(false)
-  assert.ok(program.includes('if(own.top<0.001){ray.R=reflect(-own.V,own.topN);}'))
-  assert.ok(program.includes('reflectionTopRay(own.topN,own.V,own.top,u)'))
-  assert.ok(
-    program.includes('return r*x*x*(3.0-2.0*x);'),
-    'the smoothstep of the roughness up to the bias',
-  )
-  assert.ok(program.includes('if(!(bias>0.0)){return r;}'), 'none at a bias of zero')
-})
-
-test('the tile jitter of a block of two across and one down alternates by row and frame index, which is not the turn of the ray directions; a block one pixel across has none', () => {
-  const program = reflectionTraceShader(false)
-  assert.ok(program.includes('let turn=reflectionView.temporal.z;'))
-  assert.ok(program.includes('if(block.x<2u){return vec2u(0u);}'))
-  assert.ok(program.includes('if(block.y<2u){return vec2u((g.y+turn)%2u,0u);}'))
+  // a mirror casts its reflection about its normal, and the roughness a ray is drawn at is the smooth-biased one
+  {
+    assert.ok(program.includes('if(own.top<0.001){ray.R=reflect(-own.V,own.topN);}'))
+    assert.ok(program.includes('reflectionTopRay(own.topN,own.V,own.top,u)'))
+    assert.ok(
+      program.includes('return r*x*x*(3.0-2.0*x);'),
+      'the smoothstep of the roughness up to the bias',
+    )
+    assert.ok(program.includes('if(!(bias>0.0)){return r;}'), 'none at a bias of zero')
+  }
+  // the tile jitter of a block of two across and one down alternates by row and frame index, which is not the turn of the ray directions; a block one pixel across has none
+  {
+    assert.ok(program.includes('let turn=reflectionView.temporal.z;'))
+    assert.ok(program.includes('if(block.x<2u){return vec2u(0u);}'))
+    assert.ok(program.includes('if(block.y<2u){return vec2u((g.y+turn)%2u,0u);}'))
+  }
+  // a drawn lobe ray is the mirror of the view about the drawn half vector, no fold under the surface
+  {
+    assert.ok(program.includes('return reflect(-V,normalize(h.x*f.T+h.y*f.B+h.z*N));'))
+    assert.ok(!program.includes('min(dot(L,N),0.0)'))
+  }
 })
 
 test('the scene stage through the scene’s triangles holds the bindings its code reaches and no other (not the cut’s tables, which the trace of the triangles alone reads), and neither the field nor its grid', () => {
@@ -146,12 +153,6 @@ test('the scene stage through the scene’s triangles holds the bindings its cod
   assert.ok(!held.has(B.field) && !held.has(B.grid), 'neither the field nor its grid is bound')
   // The scene trace's own group holds its four bindings from 0.
   assert.match(program, /@group\(2\)\s*@binding\(0\)\s*var<uniform>\s+stParams/)
-})
-
-test('a drawn lobe ray is the mirror of the view about the drawn half vector, no fold under the surface', () => {
-  const program = reflectionTraceShader(false)
-  assert.ok(program.includes('return reflect(-V,normalize(h.x*f.T+h.y*f.B+h.z*N));'))
-  assert.ok(!program.includes('min(dot(L,N),0.0)'))
 })
 
 test('no kernel binds more storage textures than a stage holds (four): the ray’s depth, direction and cone angle are layers of one ray texture, not textures of their own', () => {

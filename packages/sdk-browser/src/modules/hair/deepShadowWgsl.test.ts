@@ -6,21 +6,24 @@ import {
   DEEP_SHADOW_RASTER_WGSL,
 } from './deepShadowWgsl.ts'
 
-test('a directional light is framed by an orthographic view of the box radius, a local one by a perspective view held to the widest angle', () => {
-  assert.match(
-    DEEP_SHADOW_ALLOCATE_WGSL,
-    /min\(params\.maxHalfFov,atan\(radius\/distanceToCentre\)\)/,
-  )
-  assert.match(DEEP_SHADOW_ALLOCATE_WGSL, /result\.zScale=-zScale;\n {2}result\.zOffset=1\.0;/)
-  assert.match(DEEP_SHADOW_ALLOCATE_WGSL, /result\.zScale=-minZ\/\(maxZ-minZ\)/)
-})
-
-test('the tiles are packed from the largest bin and halved until they fit the atlas', () => {
-  assert.match(DEEP_SHADOW_ALLOCATE_WGSL, /maxAllowed=maxActual\/2u/)
-  assert.match(
-    DEEP_SHADOW_ALLOCATE_WGSL,
-    /if\(offset\.y\+rowHeight<=params\.atlasResolution\)\{break;\}/,
-  )
+test('the allocation frames a light by its kind and halves the tiles until they fit the atlas', () => {
+  // a directional light is framed by an orthographic view of the box radius, a local one by a perspective view held to the widest angle
+  {
+    assert.match(
+      DEEP_SHADOW_ALLOCATE_WGSL,
+      /min\(params\.maxHalfFov,atan\(radius\/distanceToCentre\)\)/,
+    )
+    assert.match(DEEP_SHADOW_ALLOCATE_WGSL, /result\.zScale=-zScale;\n {2}result\.zOffset=1\.0;/)
+    assert.match(DEEP_SHADOW_ALLOCATE_WGSL, /result\.zScale=-minZ\/\(maxZ-minZ\)/)
+  }
+  // the tiles are packed from the largest bin and halved until they fit the atlas
+  {
+    assert.match(DEEP_SHADOW_ALLOCATE_WGSL, /maxAllowed=maxActual\/2u/)
+    assert.match(
+      DEEP_SHADOW_ALLOCATE_WGSL,
+      /if\(offset\.y\+rowHeight<=params\.atlasResolution\)\{break;\}/,
+    )
+  }
 })
 
 test('the layers add the coverage of the strands that lie within each layer behind the front depth', () => {

@@ -14,14 +14,24 @@ import { translucentBounceConeFormat } from '../../../lighting/translucentBounce
 
 const values = resolveSettings(TRANSLUCENT_BOUNCE_RULES, {})
 
-test('the trace reads the volume’s own cache numbers over the view probes’ parameters, copied to the thread', () => {
-  assert.match(
-    traceGiProgram('rgba16float', undefined, false),
-    /var<uniform> spBase:ViewProbeParams/,
-  )
-  assert.match(traceGiProgram('rgba16float', undefined, false), /var<private> sp:ViewProbeParams/)
-  assert.match(traceGiProgram('rgba16float', undefined, false), /sp=spBase;/)
-  assert.match(traceGiProgram('rgba16float', undefined, false), /sp\.cache=vec4f\(gi\.cache\.xyz/)
+test('the trace reads the volume’s own cache numbers over the view probes’ parameters and chooses the probe cache’s level with the number one half', () => {
+  // the trace reads the volume’s own cache numbers over the view probes’ parameters, copied to the thread
+  {
+    assert.match(
+      traceGiProgram('rgba16float', undefined, false),
+      /var<uniform> spBase:ViewProbeParams/,
+    )
+    assert.match(traceGiProgram('rgba16float', undefined, false), /var<private> sp:ViewProbeParams/)
+    assert.match(traceGiProgram('rgba16float', undefined, false), /sp=spBase;/)
+    assert.match(traceGiProgram('rgba16float', undefined, false), /sp\.cache=vec4f\(gi\.cache\.xyz/)
+  }
+  // the volume chooses the probe cache’s level for its cell with the number one half: it gathers the probes and takes the reach from the level whose edge fade is past a half
+  {
+    const program = traceGiProgram('rgba16float', undefined, false)
+    assert.match(program, /const GI_COVERAGE_RANDOM:f32=0\.5;/)
+    assert.match(program, /spCacheGatherOwnBiased\(giOrigin,bias,GI_COVERAGE_RANDOM\)/)
+    assert.match(program, /spLocalReachBiased\(giOrigin,bias,GI_COVERAGE_RANDOM\)/)
+  }
 })
 
 test('a cone’s light gets the sky light that leaks, the view probes’ own, at the end of its ray, before the pre-exposure and the intensity limit', () => {
@@ -140,13 +150,6 @@ test('the integration writes the fog’s volume before the history and the inten
     integrateGiProgram('rg11b10ufloat', 'rgba16float'),
     /var volume:texture_storage_3d<rgba16float,write>/,
   )
-})
-
-test('the volume chooses the probe cache’s level for its cell with the number one half: it gathers the probes and takes the reach from the level whose edge fade is past a half', () => {
-  const program = traceGiProgram('rgba16float', undefined, false)
-  assert.match(program, /const GI_COVERAGE_RANDOM:f32=0\.5;/)
-  assert.match(program, /spCacheGatherOwnBiased\(giOrigin,bias,GI_COVERAGE_RANDOM\)/)
-  assert.match(program, /spLocalReachBiased\(giOrigin,bias,GI_COVERAGE_RANDOM\)/)
 })
 
 test('a volume whose own format is global follows the shared lighting data format, and its own wins otherwise', () => {
