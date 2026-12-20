@@ -523,6 +523,7 @@ export function noteBodySet(
   after: ObjectPhysics | null | undefined,
 ) {
   if (before && before === after) before._host?.rebuild(before)
+  else before?._host?.left?.(before)
   if (bodyMoves(after) === bodyMoves(before)) return
   bodiesTurned++
   noteRowField(node)

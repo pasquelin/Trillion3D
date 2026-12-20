@@ -9,13 +9,16 @@ import { hasBody } from './bodies/bodied.ts'
 import type { createPhysicsBodies } from './bodies/bodies.ts'
 import { NO_INDEX } from '../../../math/src/constants.ts'
 
-/** The engine id of `node`'s body: `NO_INDEX` for no node (the world), -1 while it is not simulated. */
+/** The engine id of `node`'s body: `NO_INDEX` for no node (the world), -1 while it is not simulated.
+ *  The module holds the body an id names: one the GPU debris hold is handed to it. */
 export function engineIdOf(bodies: ReturnType<typeof createPhysicsBodies>, node: Object3D | null) {
   if (!node) return NO_INDEX
   const index = hasBody(node) ? node.physics._index : -1
   if (index < 0) return -1
   const id = engineId(index, bodies.generation[index])
-  return bodies.meshOf(id) === node ? id : -1
+  if (bodies.meshOf(id) !== node) return -1
+  bodies.gpu?.debris?.handOver(index)
+  return id
 }
 
 /**

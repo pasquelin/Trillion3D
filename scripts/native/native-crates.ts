@@ -2,7 +2,8 @@
 // `../check/check-changed.ts` through it), the commit hook's `../lint/check-staged-format.ts` checks
 // the format of their staged files, each alone, `../check/check-helpers.ts` reads each as a unit and
 // `../build/build-wasm.ts` compiles the WebAssembly one. `native-crates.test.ts` holds the list to
-// every `Cargo.toml` of `packages/` but the third-party Jolt sources and the vendored crates.
+// every `Cargo.toml` of `packages/` but the vendored crates; the physics library, a submodule,
+// gates its own.
 
 export interface NativeCrate {
   /** The crate's folder, from the repository root. */

@@ -43,6 +43,7 @@ export function createResidentTiles(
         ...{ gravityScale: 1, indices: [p.shape.handle] },
       })
       shapes.use(p.shape)
+      bodies.gpu.debris?.tileIn(p.id & BODY_INDEX, p)
       held.bodies++
     },
     /** Leaves tile `p` out, its body removed. */

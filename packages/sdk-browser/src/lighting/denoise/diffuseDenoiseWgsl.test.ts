@@ -39,24 +39,26 @@ test('every pass binds what its text declares: each binding it reaches is in its
   assertStagesMatchLayout(diffuseStagesOf, PROGRAMS)
 })
 
-test('the reconstruction reads the trace as it wrote it: the hit distance and the rays a pixel in the second texture, a miss far', () => {
+test('the reconstruction reads the trace as it wrote it and casts from the pixel of the cell the turn picks', () => {
   const code = PROGRAMS.reconstruct
-  assert.ok(code.includes('DfSample(b.g,a*b.g)'))
-  assert.ok(code.includes('select(b.r,1.0e20,b.r<0.0)'))
-  // The plane test of a tap is bound by the distance its own rays hit at.
-  assert.ok(code.includes('w=dfPlane(base,sdSurfaceAt(v.pixel),v.hit)'))
-})
-
-test('the reconstruction casts from the pixel of the cell the turn picks, visiting every pixel of a cell of any side', () => {
-  const code = PROGRAMS.reconstruct
-  assert.ok(
-    code.includes('fn dfTurn()->u32{return u32(dnParams.spread.w)%(dfUpscale()*dfUpscale());}'),
-  )
-  assert.ok(code.includes('vec2i(i32(turn%up),i32(turn/up))'))
-  // The cell the nearest ray is found in is a signed division: a pixel nearer the edge than half a cell has a cell before the first.
-  assert.ok(code.includes('floor((vec2f(id)-vec2f(f32(up/2u)))/f32(up))'))
-  // A pixel is whole in its own sample where it is the one cast this image, for any side.
-  assert.ok(code.includes('all(id%vec2u(up)==ray)'))
+  // the reconstruction reads the trace as it wrote it: the hit distance and the rays a pixel in the second texture, a miss far
+  {
+    assert.ok(code.includes('DfSample(b.g,a*b.g)'))
+    assert.ok(code.includes('select(b.r,1.0e20,b.r<0.0)'))
+    // The plane test of a tap is bound by the distance its own rays hit at.
+    assert.ok(code.includes('w=dfPlane(base,sdSurfaceAt(v.pixel),v.hit)'))
+  }
+  // the reconstruction casts from the pixel of the cell the turn picks, visiting every pixel of a cell of any side
+  {
+    assert.ok(
+      code.includes('fn dfTurn()->u32{return u32(dnParams.spread.w)%(dfUpscale()*dfUpscale());}'),
+    )
+    assert.ok(code.includes('vec2i(i32(turn%up),i32(turn/up))'))
+    // The cell the nearest ray is found in is a signed division: a pixel nearer the edge than half a cell has a cell before the first.
+    assert.ok(code.includes('floor((vec2f(id)-vec2f(f32(up/2u)))/f32(up))'))
+    // A pixel is whole in its own sample where it is the one cast this image, for any side.
+    assert.ok(code.includes('all(id%vec2u(up)==ray)'))
+  }
 })
 
 test('the temporal pass bounds the history by the neighbourhood’s box and keeps none where no sample weighed', () => {

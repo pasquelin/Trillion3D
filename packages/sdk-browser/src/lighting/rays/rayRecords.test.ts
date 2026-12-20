@@ -1,63 +1,58 @@
 // The records a ray decodes (`createRayRecords`): a cluster the pool holds is tested, drawn by a view
-// or not — no drawn cluster is read —; one the pool gives back is not; a line has no area; the records go up
-// as the runs the pool's moves wrote.
+// or not — no drawn cluster is read —; one the pool gives back is not; a line is met as its segments, a
+// sprite as its quad turned to the camera, its rule carried; the records go up as the runs the pool's
+// moves wrote.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { fromF32Bits } from '../../../../math/src/float/bits.ts'
 import { FLAG_CLUSTER_PAGE } from '../../visibility/types.ts'
-import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
-import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
+import { recordsRuntime, recordTables } from './rayRecords.fixture.ts'
 import {
   createRayRecords,
   RECORD_DEPTH_SHIFT,
   RECORD_DRAWABLE,
   RECORD_LINE,
-  RECORD_NO_AREA,
+  RECORD_ROTATION,
+  RECORD_SPRITE,
+  RECORD_SPRITE_FIXED,
   RECORD_WORDS,
 } from './rayRecords.ts'
 import { depthLayerUnits, LINE_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
+import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
+import type { PageSurface } from '../../geometry/pages/surface.ts'
+
+type Sprite = { rotation: number; sizeAttenuation: boolean }
 
 /** Two placements of one cluster each, the second a line's, one coplanar layer over the faces it
  *  lies on: their records 3 and 5, no cluster drawn. */
-function rig() {
+function rig(aSprite?: Sprite) {
   const slots = new Map<string, number>()
-  const record = (url: string, lineWidth = 0, depthLayer = 0) => ({
+  const record = (url: string, lineWidth = 0, depthLayer = 0, sprite?: Sprite) => ({
     url,
     depthLayer,
     attributes: {},
     geometryPage: { url, vertexCount: 3, indexCount: 3, flags: 0, bytes: 64 },
-    material: { version: 0, lineWidth },
+    material: { version: 0, lineWidth, sprite },
   })
-  const recs = [record('a'), record('b', 2, LINE_DEPTH_LAYER)]
-  const rt = {
-    layout: {
-      recordOf: (page: number) => recs[page],
-      clusters: {
-        offsetOf: (page: number) => slots.get(recs[page]?.url) ?? -1,
-        refusedFlag: () => 0,
-      },
-      placement: { baseOfRoot: [0, 1], packedCount: 2 },
-      packedPages: recs,
-    },
-    vis: { geometryBlocks: new Map() },
-  } as unknown as WebgpuPagesCore
-  const tables = {
-    views: undefined,
-    treeRoot: NO_INDEX,
-    placements: 2,
-    recordCount: 8,
-    cutLinks: [
+  const recs = [record('a', 0, 0, aSprite), record('b', 2, LINE_DEPTH_LAYER)]
+  const rt = recordsRuntime(recs, slots, [0, 1])
+  // Two page arrays, each its placement's, each its own surface: its cluster records' shift the same.
+  const tables = recordTables(
+    [
       { pageBase: 0, pageCount: 1 },
       { pageBase: 1, pageCount: 1 },
     ],
-    // Two page arrays, each its placement's.
-    shares: [0, 1],
-    recordShift: new Uint32Array([3, 4]),
-  } as unknown as CutTables
-  return { records: createRayRecords(rt), tables, slots }
+    [0, 1],
+    { record: [3, 4], info: [3, 4] },
+    8,
+  )
+  return { records: createRayRecords(rt), tables, slots, recs }
 }
 
 const flags = (words: Uint32Array, r: number) => words[r * RECORD_WORDS + 1]
+/** Record `r`'s rotation, read back as the float it was written. */
+const rotation = (words: Uint32Array, r: number) =>
+  fromF32Bits(words[r * RECORD_WORDS + RECORD_ROTATION]!)
 
 test('a cluster the pool holds is tested out of every view; one it gives back is not', () => {
   const { records, tables, slots } = rig()
@@ -68,13 +63,65 @@ test('a cluster the pool holds is tested out of every view; one it gives back is
   assert.equal(flags(words, 3), FLAG_CLUSTER_PAGE | RECORD_DRAWABLE, 'tested with no cluster drawn')
   assert.equal(flags(words, 5) & RECORD_DRAWABLE, 0, 'out of the pool, not tested')
   assert.ok(flags(words, 5) & RECORD_LINE, 'a line is met as its segments')
-  assert.equal(flags(words, 5) & RECORD_NO_AREA, 0, 'a line is not passed by')
+  assert.equal(flags(words, 5) & RECORD_SPRITE, 0, 'a line is no sprite')
   records.takeDirty()
   slots.delete('a')
   records.moved(0)
   assert.equal(flags(records.words, 3) & RECORD_DRAWABLE, 0, 'given back, not tested')
   assert.deepEqual([...records.takeDirty()], [3], 'one record to send')
   assert.equal(records.sync(tables), false, 'the table stands')
+})
+
+test("a sprite's record carries its rule as every raster reads it: its rotation, and whether it keeps its size on screen", () => {
+  for (const sizeAttenuation of [true, false]) {
+    const { records, tables, slots } = rig({ rotation: 0.75, sizeAttenuation })
+    slots.set('a', 40)
+    records.sync(tables)
+    const { words } = records
+    assert.ok(flags(words, 3) & RECORD_DRAWABLE, 'tested: its quad has an area')
+    assert.ok(flags(words, 3) & RECORD_SPRITE, 'turned to the camera')
+    assert.equal((flags(words, 3) & RECORD_SPRITE_FIXED) !== 0, !sizeAttenuation, 'its size rule')
+    assert.equal(rotation(words, 3), 0.75, 'its rotation, in radians')
+    assert.equal(flags(words, 5) & (RECORD_SPRITE | RECORD_SPRITE_FIXED), 0, 'none on a line')
+    assert.equal(words[5 * RECORD_WORDS + RECORD_ROTATION], 0, 'no rotation on a line')
+  }
+})
+
+test("a sprite's rotation written at run time reaches its record: the surface it wears, repainted in place", () => {
+  const sprite = { rotation: 0.75, sizeAttenuation: true }
+  const { records, tables, slots, recs } = rig(sprite)
+  slots.set('a', 40)
+  records.sync(tables)
+  records.takeDirty()
+  // The repaint writes the surface in place and journals it (`redeclareSurface`).
+  sprite.rotation = 1.5
+  surfaceWritten(recs[0]!.material as unknown as PageSurface)
+  assert.equal(records.sync(tables), false, 'the table stands')
+  assert.equal(rotation(records.words, 3), 1.5, 'its new rotation')
+  assert.deepEqual([...records.takeDirty()], [3], 'its record alone to send')
+  records.sync(tables)
+  assert.deepEqual([...records.takeDirty()], [], 'written once')
+  records.dispose()
+})
+
+test('a written line or sprite surface rewrites the records it was worn by alone, whatever it now draws', () => {
+  const { records, tables, slots, recs } = rig({ rotation: 0, sizeAttenuation: true })
+  slots.set('a', 40)
+  slots.set('b', 41)
+  records.sync(tables)
+  records.takeDirty()
+  // The line's width written to none in place: its record is no line now.
+  const line = recs[1]!.material as unknown as PageSurface & { lineWidth: number }
+  line.lineWidth = 0
+  surfaceWritten(line)
+  records.sync(tables)
+  assert.deepEqual([...records.takeDirty()], [5], 'the line’s record alone')
+  assert.equal(flags(records.words, 5) & RECORD_LINE, 0, 'a line no more')
+  // A surface no record of the table wears: nothing.
+  surfaceWritten({ version: 0, lineWidth: 2 } as unknown as PageSurface)
+  records.sync(tables)
+  assert.deepEqual([...records.takeDirty()], [], 'none written')
+  records.dispose()
 })
 
 test("a record's slot is the cache's, read when the log names its page", () => {
@@ -128,27 +175,13 @@ function siblingRig() {
     sphere: new Float64Array(4),
     roots: [1, 2],
   }
-  const rt = {
-    layout: {
-      recordOf: (page: number) => recs[page],
-      clusters: {
-        offsetOf: (page: number) => slots.get(recs[page]?.url) ?? -1,
-        refusedFlag: (page: number) => +refused.has(recs[page]?.url),
-      },
-      placement: { baseOfRoot: [0], packedCount: 3 },
-      packedPages: recs,
-    },
-    vis: { geometryBlocks: new Map() },
-  } as unknown as WebgpuPagesCore
-  const tables = {
-    views: undefined,
-    treeRoot: NO_INDEX,
-    placements: 1,
-    recordCount: 8,
-    cutLinks: [{ pageBase: 0, pageCount: 3, structure }],
-    shares: [0],
-    recordShift: new Uint32Array([2]),
-  } as unknown as CutTables
+  const rt = recordsRuntime(recs, slots, [0], refused)
+  const tables = recordTables(
+    [{ pageBase: 0, pageCount: 3, structure }],
+    [0],
+    { record: [2], info: [2] },
+    8,
+  )
   return { records: createRayRecords(rt), tables, slots, refused }
 }
 

@@ -6,78 +6,14 @@
 // beside three storage buffers whatever the world's size.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import type { FakeDeviceOptions } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import type { ComputeBind } from '../../../../../tests/kit/fakeDevice/fakeCompute.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { VIS_TRIANGLE_BITS } from '../../visibility/visWords.ts'
 import { RAY_PARAMS } from './deformIndexWgsl.ts'
 import { HIT_FOUND, RAY_HIT, RAY_RECORD } from './rayRecord.ts'
 import { rayFilterRanks } from './rayFilter.ts'
-import { NO_INDEX } from '../../../../math/src/constants.ts'
-import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { createRayQueue } from './rayQueue.ts'
 import { dagBindingOf } from '../../geometry/dag/shader/bindings.fixture.ts'
-
-/** A session's tables on the kit's device, as the queue reads them: `placements` placements, two
- *  rows, the cut's record tables one texel each; `kernel`, a test's double of a kernel. */
-function rig(
-  placements = 1,
-  {
-    kernel,
-    selectionRoots = [],
-    context = {},
-  }: Pick<FakeDeviceOptions, 'kernel'> & { selectionRoots?: unknown[]; context?: object } = {},
-) {
-  const gpu = fakeDevice({ kernel, deferred: true })
-  const buffer = (label: string) =>
-    gpu.device.createBuffer({
-      label,
-      size: 4096,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    })
-  // The culling's record tables, read where they lie.
-  const view = (label: string, format: GPUTextureFormat) =>
-    gpu.device
-      .createTexture({ label, size: [1, 1, 1], format, usage: GPUTextureUsage.TEXTURE_BINDING })
-      .createView({ dimension: '2d-array' })
-  const tables = {
-    views: {
-      nodes: view('nodes', 'rgba32uint'),
-      frames: view('frames', 'r32uint'),
-      worlds: view('worlds', 'rgba32uint'),
-      tree: view('tree', 'r32uint'),
-    },
-    treeRoot: NO_INDEX,
-    placements,
-    cutLinks: [],
-    shares: [],
-    recordShift: new Uint32Array(placements),
-    recordCount: 1,
-  }
-  const rt = {
-    run: {
-      lost: false,
-      gpuSelection: { cutTables: () => tables, visible: buffer('visible'), visibleCap: 2 },
-    },
-    gpu: { cache: { buffer: buffer('pool') } },
-    vis: { pageTable: buffer('pages'), concatPos: buffer('positions'), zeroRows: buffer('zero') },
-    layout: {
-      clusters: { offsetOf: () => -1 },
-      selectionRoots,
-      rootIndex: { revision: 0 },
-      packedPages: [],
-      recordOf: () => undefined,
-    },
-    blendState: {},
-    context,
-  } as unknown as WebgpuPagesRuntime
-  return { gpu, queue: createRayQueue(rt, gpu.device) }
-}
-
-const ray = (x: number) => new Ray(new Vector3(x, 0, 5), new Vector3(0, 0, -1))
+import { ray, rig } from './rayQueue.fixture.ts'
 
 /** The roots a filter is resolved over, as the session's layout holds them. */
 const layoutOf = (selectionRoots: unknown[]) =>
@@ -167,22 +103,41 @@ const traceDouble = (entry: string, bind: unknown) => {
   }
 }
 
-test('a cast hands the trace how near a line it meets one, and the cone a pointer’s pixels open', async () => {
+test('a cast hands the trace how near a line it meets one, the cone a pointer’s pixels open, and the view its sprites face', async () => {
   const seen: number[] = []
+  const facing = Array<number>(16).fill(2)
   const reading = (entry: string, bind: unknown) => {
     if (entry !== 'traceRays') return undefined
     return () => {
       const data = (binding: number) =>
         (bind as ComputeBind).entries.find((e) => e.binding === binding)!.resource.buffer.data
-      const [params, query] = [data(0), data(1)]
-      const floats = new Float32Array(query.buffer, query.byteOffset, query.byteLength / 4)
-      const at = new Uint32Array(params.buffer, params.byteOffset, 4)[RAY_PARAMS.at.rayWord]!
-      seen.push(floats[at + RAY_RECORD.at.lineReach]!, floats[at + RAY_RECORD.at.lineSlope]!)
+      const floats = new Float32Array(data(1).buffer, data(1).byteOffset, data(1).byteLength / 4)
+      const at = new Uint32Array(data(0).buffer, data(0).byteOffset, 4)[RAY_PARAMS.at.rayWord]!
+      for (const word of ['lineReach', 'lineSlope', 'facing'] as const)
+        seen.push(floats[at + RAY_RECORD.at[word]]!)
     }
   }
   const { queue } = rig(1, { kernel: reading })
-  await queue.cast(ray(0), undefined, { lineReach: 0.5, lineSlope: 0.25 })
-  assert.deepEqual(seen, [0.5, 0.25])
+  await queue.cast(ray(0), undefined, { lineReach: 0.5, lineSlope: 0.25, facing })
+  assert.deepEqual(seen, [0.5, 0.25, 2], 'and the view its sprites face')
+  queue.dispose()
+})
+
+test('a batch tells the trace the members the tree’s list holds as written', async () => {
+  let always = -1
+  const reading = (entry: string, bind: unknown) => {
+    if (entry !== 'traceRays') return undefined
+    return () => {
+      const params = (bind as ComputeBind).entries.find((e) => e.binding === 0)!.resource.buffer
+        .data
+      always = new Uint32Array(params.buffer, params.byteOffset, RAY_PARAMS.words)[
+        RAY_PARAMS.at.always
+      ]!
+    }
+  }
+  const { queue } = rig(1, { kernel: reading, always: 3 })
+  await queue.cast(ray(0))
+  assert.equal(always, 3)
   queue.dispose()
 })
 

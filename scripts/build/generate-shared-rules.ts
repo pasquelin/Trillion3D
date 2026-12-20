@@ -45,7 +45,7 @@ import { meshImprintsAbiRust } from './shared-rules/meshImprints.ts'
 import { objectDefaultsTs } from './shared-rules/objectDefaults.ts'
 import { physicsLayoutHeader } from './shared-rules/layout.ts'
 import { physicsCookRulesRust } from './shared-rules/physicsCook.ts'
-import { REPOSITORY_ROOT } from '../git/repository-files.ts'
+import { physicsLibrary, REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { pageEncoderAbiTs, pageFormatTs, runtimeCutAbiTs } from './shared-rules/pageFormat.ts'
 import { ragdollAbiRust } from './shared-rules/ragdoll.ts'
 import { ragdollTuningDocsTs } from './shared-rules/ragdollTuningDocs.ts'
@@ -72,9 +72,9 @@ async function formatted(path: string, text: string) {
 
 const outputs: Record<string, () => string> = {
   'packages/sdk-browser/src/modules/deformation/waveTermsWgsl.ts': waveTermsWgsl,
-  'packages/physics-jolt-wasm/src/waveModel.h': waveModelHeader,
-  'packages/physics-jolt-wasm/src/layout.h': physicsLayoutHeader,
-  'packages/physics-jolt-wasm/src/hypot.h': hypotHeader,
+  'packages/physics-jolt-wasm/drivers/jolt/water/waveModel.h': waveModelHeader,
+  'packages/physics-jolt-wasm/drivers/jolt/world/layout.h': physicsLayoutHeader,
+  'packages/physics-jolt-wasm/drivers/jolt/world/hypot.h': hypotHeader,
   'packages/sdk-core/src/page/format.ts': pageFormatTs,
   'packages/sdk-core/src/contracts/writtenFormats.ts': writtenFormatsTs,
   'packages/sdk-browser/src/wasm/encodeAbi.ts': pageEncoderAbiTs,
@@ -101,6 +101,8 @@ const outputs: Record<string, () => string> = {
   'packages/sdk-core/src/world/fields/worldOptionTables.ts': worldOptionTablesTs,
 }
 
+// Three of the printed files are the physics library's: none is written in an empty folder.
+physicsLibrary()
 const stale: string[] = []
 for (const [path, print] of Object.entries(outputs)) {
   const text = await formatted(path, print())

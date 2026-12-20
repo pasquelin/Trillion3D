@@ -1,22 +1,19 @@
 #!/usr/bin/env node
-// Compiles `packages/physics-jolt-wasm` (Jolt from its pinned submodule plus this repository's
-// flat C API) into two standalone WebAssembly modules, single-threaded and threaded (shared
-// memory, for cross-origin isolated pages), and deposits them next to their loader, in
+// Compiles `packages/physics-jolt-wasm` (the Trillion3D-Physics submodule: Jolt Physics, nested in
+// it, and its flat C API) into two standalone WebAssembly modules, single-threaded and threaded
+// (shared memory, for cross-origin isolated pages), and deposits them next to their loader, in
 // `packages/sdk-browser/src/physics/`. Outside of `pnpm run validate`: emscripten, CMake and Ninja
 // are a local setup, and the committed module is authoritative for every other consumer
 // (`pnpm install` alone is enough; the tracked-output rule is in CONTRIBUTING.md). Run
-// `git submodule update --init` first.
-import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
+// `git submodule update --init --recursive` first.
+import { copyFileSync, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { checkInstructionSet } from './build-wasm.ts'
-import { REPOSITORY_ROOT } from '../git/repository-files.ts'
+import { physicsLibrary, REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { runChecked } from '../check/run.ts'
 
-const SOURCE = join(REPOSITORY_ROOT, 'packages', 'physics-jolt-wasm')
+const SOURCE = physicsLibrary()
 const OUTPUT = join(REPOSITORY_ROOT, 'packages', 'sdk-browser', 'src', 'physics')
-
-if (!existsSync(join(SOURCE, 'JoltPhysics', 'Jolt', 'Jolt.h')))
-  throw new Error('Jolt submodule missing.\nRun: git submodule update --init')
 
 const llvm = runChecked('em-config', ['LLVM_ROOT']).trim()
 for (const [name, threads] of [

@@ -58,6 +58,38 @@ test('a repository’s own root is read as its files stand, its physics engine t
   assert.equal(sources.jolt, JOLT)
 })
 
+test('the physics library, a submodule, is read in its repository at the pinned commit', (t) => {
+  const { repo, first, outside } = repository(t)
+  const library = join(repo, 'packages/physics-jolt-wasm')
+  const user = ['-c', 'user.name=t', '-c', 'user.email=t@t']
+  mkdirSync(join(library, 'cook'), { recursive: true })
+  gitIn(library, 'init', '-q')
+  writeFileSync(join(library, 'cook/cook.cpp'), 'pinned')
+  gitIn(library, 'add', 'cook/cook.cpp')
+  gitIn(library, 'update-index', '--add', '--cacheinfo', `160000,${JOLT},JoltPhysics`)
+  gitIn(library, ...user, 'commit', '-q', '-m', 'library')
+  const pin = gitIn(library, 'rev-parse', 'HEAD')
+  gitIn(repo, 'update-index', '--force-remove', JOLT_PATH)
+  gitIn(repo, 'update-index', '--add', '--cacheinfo', `160000,${pin},packages/physics-jolt-wasm`)
+  gitIn(repo, ...user, 'commit', '-q', '-m', 'third')
+  const third = gitIn(repo, 'rev-parse', 'HEAD')
+  writeFileSync(join(library, 'cook/cook.cpp'), 'edited')
+  const cook = 'packages/physics-jolt-wasm/cook/cook.cpp'
+  const exported = engineSources(outside, third, repo)
+  assert.deepEqual(exported.read([cook, FILE, 'none.rs']).map(text), ['pinned', 'second', null])
+  assert.equal(exported.jolt, JOLT)
+  assert.equal(
+    engineSources(repo, third, repo).jolt,
+    JOLT,
+    'Jolt not checked out: the pin of the pin',
+  )
+  assert.deepEqual(engineSources(outside, first, repo).read([cook]), [null])
+  rmSync(library, { recursive: true })
+  const missing = engineSources(outside, third, repo)
+  assert.deepEqual(missing.read([cook, FILE]).map(text), [null, 'second'])
+  assert.equal(missing.jolt, null, 'no library to read its pin in')
+})
+
 test('a folder that is no repository’s root is read in the repository at the engine’s commit', (t) => {
   const { repo, first, second, outside } = repository(t)
   const exported = engineSources(outside, first, repo)

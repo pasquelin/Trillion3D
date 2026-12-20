@@ -2,8 +2,9 @@
 
 Part of [Physics](../PHYSICS.md).
 
-`createWorld(canvas, { physics: { gravity, budget, simulationRange, step, restitutionThreshold, penetrationSlop } })`;
-each is also a live `world.physics` property, `step` as `fixedStep`.
+`createWorld(canvas, { physics: { gravity, budget, simulationRange, step, restitutionThreshold, penetrationSlop, gpuDebris } })`;
+each is also a live `world.physics` property, `step` as `fixedStep`, but `gpuDebris`, read once
+([Debris on the GPU](soft-bodies-budgets-models-and-character.md#debris-on-the-gpu)).
 
 | `world.physics.`       | Type                                                                                                                                                                                  | Default                      | Refusal                                             |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------- |

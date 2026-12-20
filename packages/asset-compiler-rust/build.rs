@@ -7,8 +7,8 @@ use std::{
     process::Command,
 };
 
-/// The physics cook's C++ (`packages/physics-jolt-wasm`): the physics engine from the pinned submodule and
-/// `cook/cook.cpp`, built by the same CMake file as the web module (`-DCOOK=ON`).
+/// The physics cook's C++ (`packages/physics-jolt-wasm`): the physics engine from the submodule
+/// nested in it and `cook/cook.cpp`, built by the same CMake file as the web module (`-DCOOK=ON`).
 const PHYSICS: &str = "../physics-jolt-wasm";
 
 /// The cook's own sources, from `PHYSICS`: the one list the build watches, hashes and prints
@@ -18,11 +18,11 @@ const PHYSICS: &str = "../physics-jolt-wasm";
 const PHYSICS_INPUTS: [&str; 7] = [
     "CMakeLists.txt",
     "cook/cook.cpp",
-    "src/blob.h",
-    "src/layout.h",
-    "src/mesh.h",
-    "src/softSettings.h",
-    "src/words.h",
+    "drivers/jolt/soft/softSettings.h",
+    "drivers/jolt/world/blob.h",
+    "drivers/jolt/world/layout.h",
+    "drivers/jolt/world/mesh.h",
+    "drivers/jolt/world/words.h",
 ];
 
 /// The repository's cargo configuration, which sets the C++ flags the C++ simplifier is built with.
@@ -41,7 +41,7 @@ fn physics_cook(output: &Path) -> String {
     let jolt = Path::new(PHYSICS).join("JoltPhysics");
     assert!(
         jolt.join("Jolt/Jolt.h").exists(),
-        "Jolt submodule missing.\nRun: git submodule update --init"
+        "Jolt submodule missing.\nRun: git submodule update --init --recursive"
     );
     println!("cargo:rerun-if-changed={PHYSICS}/JoltPhysics/Jolt");
     let commit = Command::new("git")

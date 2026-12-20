@@ -54,6 +54,52 @@ stopped. Out of view or hidden it keeps falling, its pose and velocity read ever
 `decorative` bodies meet static world only, simulate only in range and view, leave once asleep (set
 `physics` again to resume), joints broken (`j.broken`, `'break'`).
 
+## Debris on the GPU
+
+`createWorld(canvas, { physics: { gpuDebris: true } })` (`false` by default; no boolean:
+`TypeError`) simulates `decorative` bodies on the GPU and draws them from there, with no read of
+their poses. Without it the page loads nothing of it (`debrisOff.test.ts`). The physics worker always
+carries the code that reads the tiles (`debris/tileTrees.ts`), and does not run it. Each body counts in the
+`decorative` budget, moves between two steps as any body, casts its shadow, and leaves once asleep,
+at its exact pose (`sessionDebris.test.ts`).
+
+A body goes there as it is made if it is a box, a sphere or a capsule with no sensor, sweep
+(`ccd`), channel, contact listener, push held, inertia or offset of its own, and its mesh has no
+children and no blended material. It stays in the worker otherwise. A body made before the GPU is
+ready, in the world's first frames, stays in the worker too.
+
+All debris stay in the worker, told once as a warning, while the world holds:
+
+- a compiled collider the physics module reads no triangle of;
+- compiled colliders in range of more than 1,048,576 triangles, every placement counted;
+- water, a `restitutionThreshold` or a `penetrationSlop` of its own, or a scene that is moved;
+- a body that moves and stops debris, or a static tapered cylinder.
+
+Debris meet the colliders of compiled models (`debrisTiles.test.ts`). Once the body of a tile is in,
+the worker reads the triangles of its shape, once for all its copies. It then builds the tree of each
+copy, where the copy stands, and transfers it to the page (`debris/tileTrees.ts`). The page gives the
+tree to the GPU and builds none itself. The worker builds between the page's messages, 4096 triangles at
+most in a turn: that is the largest tile. So the steps of a frame wait for one turn at most, however many
+tiles come at once. While a tile waits, the debris that could reach it are the worker's, so none falls
+through it. A tile that its model moves waits until it stands still for a frame.
+The GPU holds 80 bytes a triangle, for each placement: 80 MiB at most.
+
+Debris in flight go on in the worker, from the last state read, when one of these comes, when the
+device is lost, or when the page moves, pushes, tunes, wakes or joints the body. The same holds when
+the page gives the body a child in flight, and when the page moves the scene in flight. That state is
+up to 15 steps old. Until then `mesh.position` and `physics.velocity` stay those it was launched with,
+and scene queries do not see it.
+
+Limits:
+
+- A contact that a static body listens for is not announced for a debris in flight on the GPU.
+- The page may put a debris in flight back at exactly its start pose. The world does not hear it,
+  because `mesh.position` has not changed. To launch it again, give the mesh a new `physics`, let a
+  frame pass, then write its position.
+- A terrain that the page rewrites (`writeHeightField`) makes the page thread rebuild the whole tree
+  of that terrain.
+- A terrain with a height that is not a number keeps all debris in the worker.
+
 ## Budgets
 
 `world.budget.physics` (`world.physics.budget`, the same object), live: a key written that differs

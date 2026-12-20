@@ -58,11 +58,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      # The physics' pinned Jolt: the names gate tells its files' names from foreign ones
-      # (`check-own-names.ts`).
+      # The physics library, a submodule, and its pinned Jolt: the names gate tells their files' names
+      # from foreign ones (`check-own-names.ts`).
       - uses: actions/checkout@v7
         with:
-          submodules: true
+          submodules: recursive
       - uses: ./.github/actions/node
       # `format:check` covers the Rust sources too, and rustfmt alone needs no build cache.
       - uses: dtolnay/rust-toolchain@stable
@@ -82,6 +82,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # `sdk-browser` imports the physics library.
+          submodules: recursive
       - uses: ./.github/actions/node
       - run: pnpm run validate --group typescript
         env:
@@ -95,10 +97,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      # The compiler links native Jolt from the pinned submodule (`physics-cook`, `build.rs`).
+      # The compiler links native Jolt from the physics library, a submodule (`physics-cook`,
+      # `build.rs`).
       - uses: actions/checkout@v7
         with:
-          submodules: true
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         id: rust
         with:
@@ -149,7 +152,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true
+          submodules: recursive
       - uses: ./.github/actions/node
       - uses: dtolnay/rust-toolchain@stable
         id: rust

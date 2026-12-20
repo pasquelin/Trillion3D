@@ -2,6 +2,8 @@ node_modules/
 dist/
 .worktrees/
 **/target/
+# The physics library, a submodule: another repository, with its own CI.
+packages/physics-jolt-wasm/
 package-lock.json
 
 # Scene assets: compiled caches and generated sources.

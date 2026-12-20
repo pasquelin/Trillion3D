@@ -81,9 +81,49 @@ test('the traced trace binds clear of the cut’s tables, which keep the culling
   assert.match(RADIOSITY_TRACED_WGSL, /@group\(1\) @binding\(0\) var<uniform> stParams/)
 })
 
-test('the traced trace marches no field: nothing of the world field is declared', () => {
-  assert.doesNotMatch(RADIOSITY_TRACED_WGSL, /gdf|Gdf|scGlobalHit/)
-  assert.match(RADIOSITY_TRACE_WGSL, /gdfTraceRay/)
+test('the two radiosity traces share their kernel, and the traced one marches no field, avoids by the shared ray and keeps its hit distance', () => {
+  // the traced trace marches no field: nothing of the world field is declared
+  {
+    assert.doesNotMatch(RADIOSITY_TRACED_WGSL, /gdf|Gdf|scGlobalHit/)
+    assert.match(RADIOSITY_TRACE_WGSL, /gdfTraceRay/)
+  }
+  // the self-intersection modes are the shared avoiding ray’s (`sceneTraceAvoidWgsl`), over the scene’s group
+  {
+    const { group, first } = RADIOSITY_TRACED_SCENE
+    assert.ok(RADIOSITY_TRACED_WGSL.includes(sceneTraceAvoidWgsl(group, first).text))
+  }
+  // both traces share the kernel: the thread, the intensity clamp and the write
+  {
+    for (const text of [RADIOSITY_TRACE_WGSL, RADIOSITY_TRACED_WGSL]) {
+      assert.match(
+        text,
+        /if\(brightest>lp\.maxRayIntensity\)\{radiance\*=lp\.maxRayIntensity\/brightest;\}/,
+      )
+      assert.match(
+        text,
+        /textureStore\(outTrace,vec2i\(place\),vec4u\(packLight\(radiance\*lp\.preExposure\),0u,0u,0u\)\)/,
+      )
+    }
+  }
+  // the traced ray keeps the distance it met its surface at, from the texel, the longest trace where it met none, for the probes’ occlusion
+  {
+    const T = RADIOSITY_TRACED_WGSL
+    assert.match(T, /var outHits:texture_storage_2d<r32float,write>;/)
+    // Every thread starts at the longest trace, a texel with no surface and a ray that hit nothing included.
+    assert.match(T, /rayHitDistance=lp\.maxTrace;\n if\(texel\.valid\)\{/)
+    // A hit sets it before any of the early returns after: the length from the texel to the hit's point.
+    const radiance = T.slice(T.indexOf('fn rayRadiance('), T.indexOf('@compute'))
+    assert.ok(
+      radiance.indexOf('rayHitDistance=length(texel.position-(start+dir*hitCm));') <
+        radiance.indexOf('if(hitCm<lp.imprintMinDistance'),
+    )
+    // Stored beside the radiance only where the occlusion is on; the field’s trace has none.
+    assert.match(
+      T,
+      /if\(lgFlag\(FLAG_PROBE_OCCLUSION\)\)\{textureStore\(outHits,vec2i\(place\),vec4f\(rayHitDistance,0\.0,0\.0,0\.0\)\);\}/,
+    )
+    assert.doesNotMatch(RADIOSITY_TRACE_WGSL, /rayHitDistance|outHits/)
+  }
 })
 
 test('the traced ray starts off its texel along the normal alone, from the bias along the ray, ignoring the translucent', () => {
@@ -98,11 +138,6 @@ test('the traced ray starts off its texel along the normal alone, from the bias 
   // The shadow rule is the library's; the radiosity's ray never asks it.
   const radiance = T.slice(T.indexOf('fn rayRadiance('), T.indexOf('@compute'))
   assert.doesNotMatch(radiance, /ST_SHADOW/)
-})
-
-test('the self-intersection modes are the shared avoiding ray’s (`sceneTraceAvoidWgsl`), over the scene’s group', () => {
-  const { group, first } = RADIOSITY_TRACED_SCENE
-  assert.ok(RADIOSITY_TRACED_WGSL.includes(sceneTraceAvoidWgsl(group, first).text))
 })
 
 test('the hit is read: a stopped trace that met nothing is black, a whole one that met nothing reads the sky, a hit of a stopped trace is a hit with no light, a near or back-face hit brings nothing', () => {
@@ -133,38 +168,6 @@ test('the hit is read: a stopped trace that met nothing is black, a whole one th
     /scEvaluateMeshImprints\(imprints,start\+dir\*hitCm,hit\.normal,scConeTangent\(f32\(lp\.hemisphere\)\)\*hitCm,lp\.imprintDepthBias,false,vec2u\(0u\)\)/,
   )
   assert.match(body, /scPlacementMeshImprints\(scHitPlacement\(hit\.object\)\)/)
-})
-
-test('both traces share the kernel: the thread, the intensity clamp and the write', () => {
-  for (const text of [RADIOSITY_TRACE_WGSL, RADIOSITY_TRACED_WGSL]) {
-    assert.match(
-      text,
-      /if\(brightest>lp\.maxRayIntensity\)\{radiance\*=lp\.maxRayIntensity\/brightest;\}/,
-    )
-    assert.match(
-      text,
-      /textureStore\(outTrace,vec2i\(place\),vec4u\(packLight\(radiance\*lp\.preExposure\),0u,0u,0u\)\)/,
-    )
-  }
-})
-
-test('the traced ray keeps the distance it met its surface at, from the texel, the longest trace where it met none, for the probes’ occlusion', () => {
-  const T = RADIOSITY_TRACED_WGSL
-  assert.match(T, /var outHits:texture_storage_2d<r32float,write>;/)
-  // Every thread starts at the longest trace, a texel with no surface and a ray that hit nothing included.
-  assert.match(T, /rayHitDistance=lp\.maxTrace;\n if\(texel\.valid\)\{/)
-  // A hit sets it before any of the early returns after: the length from the texel to the hit's point.
-  const radiance = T.slice(T.indexOf('fn rayRadiance('), T.indexOf('@compute'))
-  assert.ok(
-    radiance.indexOf('rayHitDistance=length(texel.position-(start+dir*hitCm));') <
-      radiance.indexOf('if(hitCm<lp.imprintMinDistance'),
-  )
-  // Stored beside the radiance only where the occlusion is on; the field’s trace has none.
-  assert.match(
-    T,
-    /if\(lgFlag\(FLAG_PROBE_OCCLUSION\)\)\{textureStore\(outHits,vec2i\(place\),vec4f\(rayHitDistance,0\.0,0\.0,0\.0\)\);\}/,
-  )
-  assert.doesNotMatch(RADIOSITY_TRACE_WGSL, /rayHitDistance|outHits/)
 })
 
 test('the traced radiosity culls the back faces only where the self intersections are not avoided', () => {

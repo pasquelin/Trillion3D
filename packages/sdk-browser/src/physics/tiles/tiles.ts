@@ -123,14 +123,20 @@ function updateTiles(
   schedule.start()
 }
 
-/** The resident bodies of `placed` teleported where their model puts them now. */
-function teleportPlaced(writer: CommandWriter, placed: readonly Placed[]) {
+/** The resident bodies of `placed` teleported where their model puts them now, the GPU debris of
+ *  `gpu`, if any, told. */
+function teleportPlaced(
+  writer: CommandWriter,
+  { gpu }: ReturnType<typeof createPhysicsBodies>,
+  placed: readonly Placed[],
+) {
   for (let i = 0; i < placed.length; i++) {
     const p = placed[i]
     locate(p)
     if (p.id < 0) continue
     const { position, quaternion } = tilePose(p.model, p.instance)
     writer.teleport(p.id & BODY_INDEX, position, quaternion)
+    gpu.debris?.tileMoved(p.id & BODY_INDEX)
   }
 }
 
@@ -201,7 +207,7 @@ export function createTileStreamer(
       if (!isModel(node)) return
       declared.moved(node)
       const opening = models.get(node)
-      if (opening) teleportPlaced(writer, opening.placed)
+      if (opening) teleportPlaced(writer, bodies, opening.placed)
     },
     /** Every tile and cooked body out (physics turned off). */
     clear() {

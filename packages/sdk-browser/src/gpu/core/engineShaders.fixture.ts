@@ -8,6 +8,7 @@ import { integrateShader, tileShader } from '../../modules/bounce/kit.fixture.ts
 import { closureFlagsWgsl } from '../../lighting/reflections/closureFlags.ts'
 import { pagedShadowVariants } from './engineShaders.pagedShadow.fixture.ts'
 import { BLEND_SHADERS } from './engineShaders.blend.fixture.ts'
+import { DEBRIS_PLACE_WGSL } from '../../physics/debris/kit.fixture.ts'
 import { HAIR_SHADERS } from './engineShaders.hair.fixture.ts'
 import {
   BLADE_ARGS_WGSL,
@@ -144,6 +145,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   BLADE_SHADOW_PAGES_WGSL,
   BLADE_SHADOW_CELLS_WGSL,
   ...PREVIEW_SHADERS,
+  DEBRIS_PLACE_WGSL,
   BLEND_EXPAND_SHADER,
   BLEND_ORDER_SHADER,
   BLEND_VERDICT_SHADER,

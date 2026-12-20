@@ -195,7 +195,7 @@ export type PhysicsMaterialPreset = keyof typeof PHYSICS_MATERIALS
 /** Fresh water, kg/m³. */
 export const WATER_DENSITY = 1000
 /** kg/m³ the physics module weighs a shape by when a body declares no mass, and the compiler
- *  weighs a closed mesh by: printed into `physics-jolt-wasm/src/layout.h` and
+ *  weighs a closed mesh by: printed into `physics-jolt-wasm/drivers/jolt/world/layout.h` and
  *  `physics_cook/rules.rs`, which no TypeScript code reads. */
 export const SHAPE_DENSITY = 1000
 /** A shape's density, and a surface's friction and restitution: what a material that says nothing is made of, a hard

@@ -126,7 +126,13 @@ function pick(tree: Node[], nodes: Node[], layers: number[], units: number[]) {
         recordWord: 0,
         liftUnits,
       },
-      query: units.flatMap((u) => [1, (RECORD_DRAWABLE | (u << RECORD_DEPTH_SHIFT)) >>> 0, 0, 3]),
+      query: units.flatMap((u) => [
+        1,
+        (RECORD_DRAWABLE | (u << RECORD_DEPTH_SHIFT)) >>> 0,
+        0,
+        3,
+        0,
+      ]),
       rqPlacements: layers.map((layer) => ({ switches: layer << PLACEMENT_LAYER_SHIFT })),
       flatIndex: () => 0,
       rqRay: () => ({
@@ -155,7 +161,7 @@ function pick(tree: Node[], nodes: Node[], layers: number[], units: number[]) {
         [8, 1, 0],
         [8, 0, 1],
       ],
-      rayTriangleDistance: () => 8,
+      rayTriangleHit: () => [8, 0, 0, 1],
       faceNormal: () => [-1, 0, 0],
       rqAnswer: (_k: number, best: typeof named) => (named = best),
     },

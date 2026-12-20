@@ -28,8 +28,9 @@
 An application installs `trillion3d` from npm ([README](README.md)); this section is for working on
 the repository. Requirements: **Node.js 26** — the CI's, on which the engine's allocation measures
 and WebAssembly memories read as in the browsers; an installed package runs from Node 22.18 —,
-**pnpm**, and a Rust toolchain with Cargo; the physics cook also needs CMake, a C++17 compiler and
-`git submodule update --init`.
+**pnpm**, and a Rust toolchain with Cargo; the physics cook also needs CMake and a C++17 compiler.
+The physics library is a submodule, with Jolt Physics nested in it. Run
+`git submodule update --init --recursive` before the cook and before `pnpm test`.
 
 ```sh
 pnpm install
@@ -120,7 +121,13 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
 - Platform APIs (DOM, filesystem, React, Vite) stay out of the core contracts. `formatVersion`
   apart from `compilerVersion`; unknown formats and incompatible caches refused.
 - Build outputs are untracked, except the WebAssembly modules: a change under
-  `packages/page-codec-wasm` or `packages/physics-jolt-wasm` rebuilds and commits them.
+  `packages/page-codec-wasm`, or a new pin of `packages/physics-jolt-wasm`, rebuilds and commits
+  them.
+- `packages/physics-jolt-wasm` is the submodule
+  [Trillion3D-Physics](https://github.com/pasquelin/Trillion3D-Physics): change its code there,
+  under its own rules and CI. A shared rule reaches it in three steps. `pnpm run
+  generate:shared-rules` writes its headers in the submodule. Commit and push them in that
+  repository. Then commit the new pin here.
 - Every browser opens through `launchChrome`, never `chromium.launch`: Chrome for Testing headless,
   the system Chrome visible.
 - Personal tools, prompts, indexes and settings stay untracked (`pnpm run check:local`); nothing in

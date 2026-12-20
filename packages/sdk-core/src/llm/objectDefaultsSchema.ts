@@ -503,6 +503,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'WorldPhysicsOptions', field: 'step', default: 0.016666666666666666 },
     { type: 'WorldPhysicsOptions', field: 'restitutionThreshold', default: 10 },
     { type: 'WorldPhysicsOptions', field: 'penetrationSlop', default: 0.005 },
+    { type: 'WorldPhysicsOptions', field: 'gpuDebris', default: false },
     { type: 'PhysicsFields', field: 'enabled', default: false },
     { type: 'PhysicsFields', field: 'restitutionThreshold', default: 10 },
     { type: 'PhysicsFields', field: 'penetrationSlop', default: 0.005 },
@@ -2803,6 +2804,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minimum: 0,
         maximum: 0.1,
         unit: 'metres',
+        nullable: true,
+      },
+      gpuDebris: {
+        type: 'boolean',
+        description:
+          'Whether decorative bodies (`PhysicsBodyOptions.decorative`) are simulated and drawn on the GPU where they can behave the same: a box, a sphere or a capsule that the page leaves alone. The others stay in the worker. Read once, as the world is made.',
         nullable: true,
       },
     },

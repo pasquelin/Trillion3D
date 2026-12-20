@@ -64,6 +64,9 @@ export type DagRoot = {
   placement?: PlacementOf
   /** Its root mark (`ClusterRoot.mark`): one never culled takes planes no box leaves. */
   mark?: number
+  /** How far its vertices reach past its bounds (`ClusterRoot.reach`), packed in its mark's high
+   *  bits (`rootMark`). */
+  reach?: number
   /** The distances it is drawn at (`ClusterRoot.drawDistance`): none when absent. */
   drawDistance?: DrawDistance
   /** The group that replaces its root, when it is an instance of an assembly no row places
