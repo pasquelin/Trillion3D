@@ -19,8 +19,12 @@
 //! in that order (`strip::laid_in_order`), a vertex out of a strip's window laid again —, and a
 //! run that would reach across the mesh is cut where it jumps. The result is the same on every
 //! build.
+//!
+//! A large free cut is spread over spatial parts, each clustered alone (`spread.rs`): the run-time
+//! cut hands them to several workers.
 mod cut;
 mod links;
+pub mod spread;
 pub mod strip;
 
 use crate::edges::{position_key, weld_by};

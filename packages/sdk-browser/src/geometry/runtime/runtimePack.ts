@@ -36,14 +36,19 @@ export function packDrawn(drawn: DrawnTriangles, blended: boolean, levels: boole
   return packed.buffer
 }
 
-/** The triangles of what `packDrawn` wrote, where its cut takes the levels of a static surface —
- *  faces, neither blended nor deformed, its levels asked —, the one cut several workers share
- *  (`geometry/work/sharedCut.ts`); 0 for any other. */
-export function sharedTriangles(buffer: ArrayBuffer) {
+/** The triangles of what `packDrawn` wrote, where several workers may share its cut
+ *  (`geometry/work/sharedCut.ts`): a static surface's — faces, neither blended nor deformed —, its
+ *  levels asked or not; 0 for any other. */
+export function shareableTriangles(buffer: ArrayBuffer) {
   const header = new Uint32Array(buffer, 0, HEADER_WORDS)
-  const [faces, blended, influences, targets, levels] = [5, 6, 7, 8, 9].map((w) => header[w])
-  return faces && !blended && !influences && !targets && levels ? header[4] / 3 : 0
+  const [faces, blended, influences, targets] = [5, 6, 7, 8].map((w) => header[w])
+  return faces && !blended && !influences && !targets ? header[4] / 3 : 0
 }
+
+/** The triangles of what `packDrawn` wrote, where its cut takes the levels of a static surface
+ *  (`shareableTriangles`, its levels asked); 0 for any other. */
+export const sharedTriangles = (buffer: ArrayBuffer) =>
+  new Uint32Array(buffer, 0, HEADER_WORDS)[9] ? shareableTriangles(buffer) : 0
 
 /** The triangles `packDrawn` wrote, as views on its buffer, whether they are faces, whether a
  *  blended material wears them and whether their cut builds coarser levels. */

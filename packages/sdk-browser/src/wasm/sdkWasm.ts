@@ -55,12 +55,13 @@ export type SdkWasm = {
     answer: number,
   ): number
   /** A static surface's cut shared by the page workers (`geometry-rust/src/wasm/shared.rs`): each
-   *  begins its own over the request block (`cut_share_begin`, the handle in word 0 of `answer`),
+   *  begins its own over the request block under `flags` (`cut_share_begin`: `CUT_LEVELS` or not,
+   *  the handle in word 0 of `answer`),
    *  plans each level (its group count, 0 once climbed), reduces the groups it is dealt (their
    *  bytes held), takes every group's in order, and the leader finishes it, answered as
    *  `runtime_cut` answers; `cut_share_drop` lets a handle go. Absent from a module built before
    *  them: the cut then runs on one worker. */
-  cut_share_begin?(request: number, answer: number): number
+  cut_share_begin?(request: number, flags: number, answer: number): number
   cut_share_plan?(handle: number): number
   cut_share_reduce?(handle: number, groups: number, count: number, answer: number): number
   cut_share_take?(handle: number, written: number, length: number, answer: number): number

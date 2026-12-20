@@ -1,7 +1,7 @@
 // A failed page task is raised where it was asked as the failure contract says
 // (`PageTaskFailed.refusal`, `workCode.ts`): a named refusal by its code — a cut the browser refuses
 // the SDK module's memory for is `MEMORY_REFUSED` —, never its bare words.
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -14,7 +14,7 @@ import {
   SHARE_TRIANGLES,
   type FieldTaskRun,
 } from './workCode.ts'
-import { packDrawn, sharedTriangles } from '../runtime/runtimePack.ts'
+import { packDrawn, shareableTriangles, sharedTriangles } from '../runtime/runtimePack.ts'
 import { HeldWorker, postedNames, withHeldWorkers } from '../../session/host/workerPool.fixture.ts'
 import { ownMemoryPages } from '../../wasm/wasmMemory.ts'
 import type { PageWorkerGreeting } from './pool.ts'
@@ -105,13 +105,12 @@ test('a cut waits for the module compiled once here, and every worker of the poo
     code.closePool()
   }))
 
-// A mesh's cut ran on one worker, its levels' reductions in turn, the other workers idle: 6.2 s for
-// one tree (#1677). Mutants, each red: `start` never called (no helper is asked); the helpers
-// submitted before the cut (a helper takes the first worker).
-test('a static surface past the share size is cut first, then helped by one worker per share', (t) =>
+/** A static surface of `SHARE_TRIANGLES` × 2, packed with its `levels` or in one level, cut on a
+ *  pool of 8: the cut asked first with a port to each helper, then each helper. */
+const helpedCut = (t: TestContext, levels: boolean) =>
   withHeldWorkers(async () => {
     t.mock.method(globalThis, 'fetch', async () => new Response(MODULE))
-    const code = (await import('./workCode.ts?shared')) as typeof import('./workCode.ts')
+    const code = (await import(`./workCode.ts?shared-${levels}`)) as typeof import('./workCode.ts')
     code.admit(8)
     const triangles = code.SHARE_TRIANGLES * 2
     const drawn = {
@@ -121,7 +120,7 @@ test('a static surface past the share size is cut first, then helped by one work
       colors: null,
       indices: new Uint32Array(triangles * 3).map((_, i) => i % 3),
     }
-    void code.cutPagesOffThread('cut', packDrawn(drawn, false, true))
+    void code.cutPagesOffThread('cut', packDrawn(drawn, false, levels))
     for (let i = 0; i < 100 && postedNames().flat().length < 2; i++)
       await new Promise((resolve) => setTimeout(resolve, 5))
     const workers = code.poolWorkers()!
@@ -142,7 +141,18 @@ test('a static surface past the share size is cut first, then helped by one work
     )
     for (const one of asked) for (const port of one.share ?? []) port.close()
     code.closePool()
-  }))
+  })
+
+// A mesh's cut ran on one worker, its levels' reductions in turn, the other workers idle: 6.2 s for
+// one tree (#1677). Mutants, each red: `start` never called (no helper is asked); the helpers
+// submitted before the cut (a helper takes the first worker).
+test('a static surface past the share size is cut first, then helped by one worker per share', (t) =>
+  helpedCut(t, true))
+
+// A large surface its waves carry is cut in one level (`cutContent.ts`, `refinable`): its level 0
+// partition ran 1.3 to 2 s on one worker, the others idle (#1677). Its spatial parts are shared.
+test('a static surface cut in one level past the share size is helped as one with levels', (t) =>
+  helpedCut(t, false))
 
 test('a cut takes one helper per share size, every worker but its own at most, none for a cut no worker shares', () => {
   const share = SHARE_TRIANGLES
@@ -161,4 +171,7 @@ test('a cut takes one helper per share size, every worker but its own at most, n
   assert.equal(sharedTriangles(packDrawn(drawn, false, true)), share)
   assert.equal(sharedTriangles(packDrawn(drawn, true, true)), 0, 'blended')
   assert.equal(sharedTriangles(packDrawn(drawn, false, false)), 0, 'no levels')
+  // A cut in one level is shared too: its spatial parts (#1677).
+  assert.equal(shareableTriangles(packDrawn(drawn, false, false)), share, 'shareable, no levels')
+  assert.equal(shareableTriangles(packDrawn(drawn, true, false)), 0, 'blended')
 })

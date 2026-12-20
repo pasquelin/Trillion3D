@@ -1,5 +1,6 @@
 import { PAGE_TASK_PROTOCOL, pageWorkerCount } from '../../../../sdk-core/src/page/taskContracts.ts'
 import { createPageWorkPool } from './pool.ts'
+import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import type { WorkerLane } from '../../session/host/workerPool.ts'
 import { createWorkerLatch } from '../pages/workerLatch.ts'
 import { runPageTask } from './task.ts'
@@ -131,10 +132,11 @@ export async function patientTask(
  *  fewer than what reading the source and cutting level 0 again costs it. */
 export const SHARE_TRIANGLES = 32_768
 
-/** The workers that help a cut of `triangles` (`sharedTriangles`, 0 for a cut no worker shares)
- *  on a pool of `workers`: one per `SHARE_TRIANGLES`, every worker but the leader at most. */
+/** The workers that help a cut of `triangles` (`shareableTriangles`, 0 for a cut no worker
+ *  shares) on a pool of `workers`: one per `SHARE_TRIANGLES`, every worker but the leader at most —
+ *  a cut in one level spreads over one part more than that (`geometry-rust`'s `spread_count`). */
 export const cutHelpers = (triangles: number, workers: number) =>
-  Math.max(0, Math.min(workers - 1, Math.floor(triangles / SHARE_TRIANGLES)))
+  clampLowWins(Math.floor(triangles / SHARE_TRIANGLES), 0, workers - 1)
 
 /** The helpers of the cut `packed` asks, each a `cutHelp` task queued after the cut in the same
  *  `lane` once it was (`start`) and joined to it by a port each, on which the cut hands it the
@@ -145,8 +147,8 @@ async function sharedCut(
   asked: number | undefined,
   lane: WorkerLane,
 ): Promise<{ ports: MessagePort[]; start: () => void }> {
-  const { sharedTriangles } = await import('../runtime/runtimePack.ts')
-  const triangles = sharedTriangles(packed)
+  const { shareableTriangles } = await import('../runtime/runtimePack.ts')
+  const triangles = shareableTriangles(packed)
   if (!triangles) return { ports: [], start: () => {} }
   await share()
   const open = openPool(asked)
@@ -185,8 +187,8 @@ export async function decodeBlocksOffThread(
 
 /** Drawn triangles cut, or placements assembled, into pages (`patientTask`): `host.ts`'s, in
  *  the order `lane` ranks it; a `transient` cut asks no store, nor does a `standIn`'s, the coarse
- *  version of the triangles cut instead (`../runtime/standIn.ts`). A static surface's levels are
- *  shared by the workers that help it (`sharedCut`). **The caller yields its buffer.** */
+ *  version of the triangles cut instead (`../runtime/standIn.ts`). A static surface's levels, or
+ *  its one level's spatial parts, are shared by the workers that help it (`sharedCut`). **The caller yields its buffer.** */
 export async function cutPagesOffThread(
   op: 'cut' | 'assemble',
   packed: ArrayBuffer,
