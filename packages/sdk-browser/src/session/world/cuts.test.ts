@@ -4,6 +4,7 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
+import { readingHolds } from './readingHolds.ts'
 import { createWorldCuts, newCutsState, standInFor, widenCutOrder, type Cut } from './cuts.ts'
 import { flatFaces, flatFacesOf } from '../../placement/coplanar/flatFaces.ts'
 import { readPoints } from '../../../../sdk-core/src/world/geometry/bounds.ts'
@@ -322,7 +323,9 @@ test('a large static surface wears its stand-in first, then its own cut once it 
   )
   const first = (await cuts.of(mesh))!
   assert.ok(first.standIn! > 0, 'the stand-in is worn first')
-  assert.ok(Math.abs(cuts.standIn(mesh)! - first.standIn! * 2) < 1e-9, 'scaled as placed')
+  const said: (number | undefined)[] = []
+  readingHolds(new Set([mesh]), (_box, error) => (said.push(error), true), cuts.standIn)
+  assert.ok(Math.abs(said[0]! - first.standIn! * 2) < 1e-9, 'scaled as placed')
   assert.equal(first.runtime.flatFaces?.count, 1, 'the stand-in brings its plane')
   assert.equal(flatFacesOf(first.geometry), first.runtime.flatFaces, 'held: never made here')
   await read
@@ -417,8 +420,10 @@ test('a cut that fails before its stand-in lands leaves the stand-in worn, one n
 
 // A forest of one tree placed at several sizes weighed its stand-in by the mesh's own matrix alone:
 // the largest tree's error underestimated, the veil lifted while its stand-in strayed by more than a
-// pixel (#1677). Mutant, red: `standIn` scaled by `matrixWorld` alone.
-test("an instanced mesh's stand-in error is scaled by its largest placement", async () => {
+// pixel (#1677). Its placements were then walked twice for one mesh and one test, once for its box
+// and once for its stretch, several tests a frame while a stand-in shows. Mutants, each red:
+// `standIn` scaled by `matrixWorld` alone; the stretch read in a walk of its own.
+test("an instanced mesh's stand-in error is scaled by its largest placement, read in the walk of its box", async () => {
   const cuts = createWorldCuts()
   const trees = object.instanced(geometry.plane(10, 10, 182, 182), material.meshStandard(), 2)
   trees.scale.set(2, 2, 2)
@@ -427,7 +432,13 @@ test("an instanced mesh's stand-in error is scaled by its largest placement", as
   trees.setMatrixAt(1, new Matrix4().makeScale(3, 3, 3))
   const first = (await cuts.of(trees))!
   assert.ok(first.standIn! > 0, 'the stand-in is worn')
-  assert.ok(Math.abs(cuts.standIn(trees)! - first.standIn! * 6) < 1e-9, 'its largest placement')
+  let walked = 0
+  const visible = trees.getVisibleAt.bind(trees)
+  trees.getVisibleAt = (at: number) => (walked++, visible(at))
+  const said: (number | undefined)[] = []
+  readingHolds(new Set([trees]), (_box, error) => (said.push(error), true), cuts.standIn)
+  assert.equal(walked, 2, 'one walk of its placements')
+  assert.ok(Math.abs(said[0]! - first.standIn! * 6) < 1e-9, `its largest placement: ${said}`)
   cuts.dispose()
 })
 
