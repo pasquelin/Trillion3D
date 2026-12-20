@@ -73,13 +73,7 @@ export function encodeComposedRoots(rt: WebgpuPagesRuntime, device: GPUDevice, o
   // read the one list, sent before either is encoded. What the worlds pass writes anew is owed to
   // the passes that derive from it later: the roots composed since, every one into a worlds table
   // bound anew; a cut's worlds bound anew owe nothing.
-  const rebound = worldsBound || !!roots?.bound
-  if (rebound || fresh) {
-    const taken = takeMoved(state.composed)
-    sendFrame(device, gpu, state, rebound || !taken ? everyComposed(state) : taken)
-    if (worldsBound || (fresh && !taken)) oweComposed(state, undefined)
-    else if (fresh) oweComposed(state, taken)
-  }
+  listFrame(device, gpu, state, worldsBound, worldsBound || !!roots?.bound, fresh)
   writePassParams(device, gpu.params, state.roots, state.frameCount)
   const composed = fresh || worldsBound
   if (composed) {
@@ -89,6 +83,23 @@ export function encodeComposedRoots(rt: WebgpuPagesRuntime, device: GPUDevice, o
   }
   if (roots) encodeRootsPass(rt, open, gpu, roots.pipeline, roots.bound)
   return composed
+}
+
+/** The frame's list, taken and owed as `encodeComposedRoots` says: every composed root once a group
+ *  was bound anew (`rebound`), the roots composed since on a `fresh` frame; nothing otherwise. */
+function listFrame(
+  device: GPUDevice,
+  gpu: ComposeGpu,
+  state: ComposeState,
+  worldsBound: boolean,
+  rebound: boolean,
+  fresh: boolean,
+) {
+  if (!rebound && !fresh) return
+  const taken = takeMoved(state.composed)
+  sendFrame(device, gpu, state, rebound || !taken ? everyComposed(state) : taken)
+  if (worldsBound || (fresh && !taken)) oweComposed(state, undefined)
+  else if (fresh) oweComposed(state, taken)
 }
 
 /** The parents the GPU alone holds (`gpuParents.ts`), ahead of the worlds pass, which multiplies by what
