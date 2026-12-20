@@ -128,9 +128,10 @@ async function flatFacesFor(drawn: DrawnTriangles) {
 }
 
 /** The stand-in of the drawn triangles `source` packs (`standInOf`), cut in one level with its
- *  error: no tree — rays meet the mesh once its own cut lands. */
+ *  error, in milliseconds: no tree — rays meet the mesh once its own cut lands —, and no flat faces,
+ *  a pass over every triangle of the mesh that its own cut makes (`session/world/cuts.ts`). */
 async function standInCutOf(source: ArrayBuffer) {
-  const [{ unpackDrawn }, { standInOf }, { cutDrawnTriangles, sharesCut }] = await Promise.all([
+  const [{ unpackDrawn }, { standInOf }, { cutDrawnTriangles }] = await Promise.all([
     import('../runtime/runtimePack.ts'),
     import('../runtime/standIn.ts'),
     import('../runtime/runtimeCut.ts'),
@@ -140,8 +141,6 @@ async function standInCutOf(source: ArrayBuffer) {
   if (!shown) throw new Error('RUNTIME_STAND_IN_EMPTY')
   const cut = await cutDrawnTriangles(shown.drawn, faces, blended, false)
   cut.standIn = shown.error
-  // Its resource draws the mesh's own triangles (`session/world/cuts.ts`): their flat faces.
-  if (sharesCut(drawn, faces, blended)) cut.flatFaces = await flatFacesFor(drawn)
   return cut
 }
 

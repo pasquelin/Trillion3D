@@ -258,6 +258,13 @@ export function flatFaces(points: ArrayLike<number>, index: ArrayLike<number> | 
   return out
 }
 
+/** The table of no flat face: a geometry that holds it is laid by the detector on no face. */
+export const NO_FLAT_FACES: FlatFaces = Object.freeze({
+  count: 0,
+  planes: new Float64Array(0),
+  masks: new Uint32Array(0),
+})
+
 /** Each geometry's table, with the version it was made at. */
 const made = new WeakMap<Geometry, { version: number; faces: FlatFaces }>()
 
