@@ -44,6 +44,17 @@ function fakeClimb(fail?: number) {
 
 const alone = () => leadSharedCut(fakeClimb(), [])
 
+/** The helpers on the leader's `ports` that answered `failed`, by port, counted as they answer. */
+function failures(ports: readonly MessagePort[]) {
+  const failed: number[] = []
+  ports.forEach((port, h) =>
+    port.addEventListener('message', ({ data }: MessageEvent<{ kind: string }>) => {
+      if (data.kind === 'failed') failed.push(h)
+    }),
+  )
+  return failed
+}
+
 test('a cut led with no helper is the cut alone', async () => {
   const climb = fakeClimb()
   const state = await leadSharedCut(climb, [])
@@ -59,6 +70,7 @@ test('helpers reduce some groups and the leader finishes the same cut', async ()
   const channels = [new MessageChannel(), new MessageChannel(), new MessageChannel()]
   const helpers = channels.map(() => fakeClimb())
   const helping = channels.map(({ port2 }, h) => helpSharedCut(() => helpers[h], port2))
+  const failed = failures(channels.map(({ port1 }) => port1))
   handSource(
     channels.map(({ port1 }) => port1),
     new ArrayBuffer(8),
@@ -80,6 +92,7 @@ test('helpers reduce some groups and the leader finishes the same cut', async ()
     `no helper reduced a group: ${reduced}`,
   )
   assert.ok(helpers.every((climb) => climb.dropped()))
+  assert.deepEqual(failed, [], 'a helper failed')
 })
 
 test('a helper that joins late takes the levels already taken, one that fails hands its group back', async () => {
@@ -95,9 +108,11 @@ test('a helper that joins late takes the levels already taken, one that fails ha
     if (leader.reduced === LEVELS[0]) helping.push(helpSharedCut(() => lateClimb, late.port2))
     return reduce(group)
   }
+  const failed = failures([late.port1, failing.port1])
   handSource([late.port1, failing.port1], new ArrayBuffer(8))
   assert.equal(await leadSharedCut(leader, [late.port1, failing.port1]), await alone())
   await Promise.all(helping)
+  assert.deepEqual(failed, [1], 'only the failing helper failed')
   assert.equal(helping.length, 2)
   assert.ok(lateClimb.reduced > 0, 'the late helper reduced no group')
   assert.ok(failingClimb.dropped())
