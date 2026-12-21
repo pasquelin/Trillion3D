@@ -13,10 +13,12 @@ import type { Box3 } from '../math/box3.ts'
 import type { SceneLink } from './sceneLink.ts'
 import {
   defineOffsetSwitches,
+  loadPriorityAccessor,
   noteRowField,
   type ShadowCacheInvalidation,
 } from './offsetSwitches.ts'
 import type { GrassUnder, ObjectMobility } from '../../contracts/objectAbi.ts'
+import type { LoadPriority } from '../../contracts/loadPriority.ts'
 import { defineRenamedFields } from '../../contracts/renamedNames.ts'
 import type { LightGroups } from '../../contracts/lightGroupsAbi.ts'
 import type { MarkedDepthStencilWriteMask } from '../../contracts/markedDepthAbi.ts'
@@ -285,8 +287,14 @@ export class Object3D extends TransformNode {
    *  meshes of an imported model — unless they hold one of their own: `critical` loads before
    *  every view band and holds the session's first image wherever it stands (the player, a
    *  vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other
-   *  ranks within its band (ahead, beside, behind, past the reach), the lower first. @defaultValue 128 */
-  declare loadPriority: number
+   *  ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a
+   *  word or a number (`LoadPriority`), read its number. @defaultValue 128 */
+  get loadPriority(): number {
+    return LOAD_PRIORITY_ACCESSOR.get.call(this) as number
+  }
+  set loadPriority(priority: LoadPriority) {
+    LOAD_PRIORITY_ACCESSOR.set.call(this, priority)
+  }
   override get parent(): Object3D | null {
     return super.parent as Object3D | null
   }
@@ -501,6 +509,8 @@ export class Object3D extends TransformNode {
   }
 }
 
+/** The switch behind `Object3D.loadPriority`'s typed accessors (`loadPriorityAccessor`). */
+const LOAD_PRIORITY_ACCESSOR = loadPriorityAccessor()
 defineOffsetSwitches(Object3D.prototype)
 // A node's field written under the name it had before it was renamed (`mesh.renderMarkedDepth`) is
 // its field under the new one, said once.

@@ -112,15 +112,19 @@ type LevelSwitch<R> = R extends {
 /** What a DISTANCE rule (`distanceSetting`) takes besides its metres: a switch, `true` its default
  *  distance, `false` none, 0; none for any other. */
 type DistanceSwitch<R> = R extends { readonly distance: true } ? boolean : never
+/** What a rule that takes words besides its numbers (`words`, `prioritySetting`) takes: the words'
+ *  names, each read as its number; none for any other. */
+type RuleWord<R> = R extends { readonly words: infer W } ? Extract<keyof W, string> : never
 /** The settings of the rules by field `R` as a host writes them: each its value, or nothing for its
  *  default. */
 export type SettingOptions<R extends SettingRules> = {
-  [F in keyof R]?: R[F]['default'] | LevelSwitch<R[F]> | DistanceSwitch<R[F]> | null
+  [F in keyof R]?:
+    R[F]['default'] | LevelSwitch<R[F]> | DistanceSwitch<R[F]> | RuleWord<R[F]> | null
 }
 /** The settings of the rules `T` — by any names — as a host writes them, by their fields. */
 type FieldOptions<T extends SettingRules> = {
   [K in keyof T as T[K]['field']]?:
-    T[K]['default'] | LevelSwitch<T[K]> | DistanceSwitch<T[K]> | null
+    T[K]['default'] | LevelSwitch<T[K]> | DistanceSwitch<T[K]> | RuleWord<T[K]> | null
 }
 
 /** Any finite number. */
@@ -352,7 +356,7 @@ export function settingTakes(rule: SettingRule) {
  */
 export function resolveSetting<R extends SettingRule>(
   rule: R,
-  option?: R['default'] | LevelSwitch<R> | DistanceSwitch<R> | null,
+  option?: R['default'] | LevelSwitch<R> | DistanceSwitch<R> | RuleWord<R> | null,
   within?: string,
 ): R['default'] {
   if (option === undefined || option === null) return rule.default
