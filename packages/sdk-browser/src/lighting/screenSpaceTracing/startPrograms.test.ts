@@ -58,9 +58,9 @@ test('a camera’s context, read over the session’s and sharing its revision, 
     },
     views: { main: { overrides: { lighting: true, reflections: true, specular: [1, 1, 1] } } },
     context: base,
-  } as unknown as WebgpuPagesRuntime & { context: object }
+  } as unknown as WebgpuPagesRuntime
   startScreenReflectionPrograms(rt)
-  rt.context = camera
+  rt.context = camera as WebgpuPagesRuntime['context']
   startScreenReflectionPrograms(rt)
   assert.equal(asks, 2, 'the camera’s settings asked, the revision unchanged')
 })
