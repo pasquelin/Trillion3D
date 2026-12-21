@@ -115,6 +115,10 @@ test('an unshadowed program that fails holds the frame on its shadowed twin, nev
   await turns(1)
   const twin = lighting.awaited(direct)
   assert.ok(twin, 'the failed program hands the frame to its twin')
+  // The held frame's trace names the program it waits for: the twin, never the failed one.
+  const label = lighting.awaitedLabel()
+  assert.match(label ?? '', /^DIRECT/)
+  assert.doesNotMatch(label ?? '', /_UNSHADOWED/, 'the twin named, not the program that failed')
   release()
   await twin
   assert.equal(redrawn, 1, 'the twin landing redraws the frame')
