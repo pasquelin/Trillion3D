@@ -45,22 +45,14 @@ export function placementWords(
   switched: readonly boolean[] = [],
 ) {
   const info = createPlacementInfo()
-  const source: PlacementInfoSource = {
-    deformWord: () => 0,
-    offsets: (rank) => rows[rank],
-    hlod: () => 0,
-    switched: (rank) => switched[rank] === true,
-    infoShift: () => 0,
-    pageBase: () => 0,
-    outputs: () => undefined,
-    pageCount: () => 0,
-    row: (rank) => copies[rank],
-    centre: (rank, into) => into.set(centres[rank] ?? [0, 0, 0]),
-    drawsCopy: () => {},
-    cullMoved: () => {},
-    layer: (rank) => layers[rank] ?? 0,
-  }
-  info.bind(source)
+  info.bind(
+    copySource((rank) => copies[rank], {
+      offsets: (rank) => rows[rank],
+      switched: (rank) => switched[rank] === true,
+      centre: (rank, into) => into.set(centres[rank] ?? [0, 0, 0]),
+      layer: (rank) => layers[rank] ?? 0,
+    }),
+  )
   info.markAll(rows.length)
   const written: number[] = []
   const buffer = { size: rows.length * PLACEMENT_INFO_BYTES } as GPUBuffer
