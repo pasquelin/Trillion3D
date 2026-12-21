@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { moduleSpecifier, writeTree, plantedTree } from './plantedPackage.fixture.ts'
 import { basename, join } from 'node:path'
-import { build } from 'esbuild'
+import { build, type Metafile } from 'esbuild'
 import {
   CORE_ENTRY,
   FAMILY_MODULES,
@@ -14,6 +14,7 @@ import {
   linkedToCore,
   rendererMember,
   rendererModule,
+  sharedBeside,
   staticClosure,
 } from './bundle-fold.ts'
 import { BUNDLE_ENTRY, BUNDLE_PRELOAD, hostedBuild } from './build-bundle.ts'
@@ -181,6 +182,43 @@ test('the renderer is one file with what its families share, the core apart; a m
   assert.notEqual(holding('kept')[0], renderer, 'one it may not hold: a chunk of the rows')
   assert.notEqual(holding('t')[0], renderer, 'nor one that imports it')
   assert.notEqual(holding('p')[0], renderer, 'shared with physics: never the renderer’s')
+})
+
+test('a module in a cycle with one that imports a refused module is refused too, whichever is met first', (t) => {
+  // `a` imports `b` and `c`, `b` imports `a` back, and the host may not hold `c`: met first, `a`
+  // is still under way when `b` reads it, and `b` must not keep that unfinished answer.
+  const root = plantedTree(t, 't3d-cycle-', {
+    'host.js': '',
+    'member.js': '',
+    'a.js': '',
+    'b.js': '',
+    'c.js': '',
+  })
+  const statically = (...paths: string[]) =>
+    paths.map((path) => ({ path, kind: 'import-statement' as const }))
+  const metafile = {
+    inputs: {
+      'a.js': { imports: statically('b.js', 'c.js') },
+      'b.js': { imports: statically('a.js') },
+      'c.js': { imports: [] },
+    },
+    outputs: {
+      'out/host.js': { entryPoint: 'host.js', imports: [], inputs: { 'host.js': {} } },
+      'out/member.js': {
+        entryPoint: 'member.js',
+        imports: statically('out/chunk.js'),
+        inputs: { 'member.js': {} },
+      },
+      'out/chunk.js': { imports: [], inputs: { 'a.js': {}, 'b.js': {}, 'c.js': {} } },
+    },
+  } as unknown as Metafile
+  const hoisted = sharedBeside(metafile, {
+    root,
+    host: join(root, 'host.js'),
+    member: (entry) => entry === join(root, 'member.js'),
+    may: (path) => !path.endsWith('c.js'),
+  })
+  assert.deepEqual(hoisted, [], '`b` imports `a`, which brings `c`: none of the three is hoisted')
 })
 
 test("a page preloads the build's entry and every file it imports statically, none it imports on demand", async (t) => {
