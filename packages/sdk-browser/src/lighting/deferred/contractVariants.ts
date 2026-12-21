@@ -302,7 +302,7 @@ function resolveToon<P extends ToonProgram>(
   lend: (table: LitTable<P>) => P | undefined,
   slotOf: (table: LitTable<P>) => Variant<P>,
   awaitedOf: (table: LitTable<P>) => Variant<P>,
-  landed: false | (() => void) | undefined,
+  landed: (() => void) | undefined,
   watched: WeakSet<P>,
 ) {
   const exact = slotOf(own)
@@ -376,7 +376,8 @@ export function litResolver<P extends ToonProgram>(
       if (toon) {
         const own = tableFor(sky, capsule, true),
           base = tableFor(false, false, true)
-        const resolved = resolveToon(own, base, lend, slotOf, awaitedOf, asks && landed, watched)
+        const heard = asks ? landed : undefined
+        const resolved = resolveToon(own, base, lend, slotOf, awaitedOf, heard, watched)
         if (resolved) return resolved
       }
       const table = sky || capsule ? tableFor(sky, capsule, false) : plain,
