@@ -358,6 +358,36 @@ const recordBytes = (r: Records) =>
   r.shown.bytes +
   r.clusters.surfaces.hostBytes
 
+/** What the clusters' residency is made over (`createClusterResidency`). */
+export interface ClusterResidencyOptions {
+  clusters: ClusterState
+  packedPages: PageList
+  /** The roots the pages are placed by, in the packing's ranks: what each shows is read off them. */
+  roots: readonly ShownRoot[]
+  follower: { sync(): void; dirty: boolean }
+  cacheReady: () => boolean
+  target: () => InfoTarget | undefined
+  write: ReturnType<typeof createInfoWriter>
+  classes: PresentClasses
+  drawnClasses: PresentClasses
+  imprintClasses: PresentClasses
+  displacedClasses: PresentClasses
+  casterClocks: PresentClasses
+  /** Called when a page enters residency, leaves it or moves in its slot. */
+  onResidenceChange: (rec: PageRec, page: number) => void
+  /** Whether a page was given up for good — its bytes never come (`../residency/queue.ts`,
+   *  `refused`) —, read as the journal names it: whoever gives one up or takes it back names its
+   *  pages there (`touchPage`). None: no page is. */
+  refused?: (rec: PageRec) => boolean
+  /** Called when a page's refusal moved, once it is flagged. */
+  onRefused?: (page: number) => void
+  /** Whether a page record entering residency is stamped as it arrives (`../../visibility/arrival.ts`):
+   *  none where not given. */
+  arrives?: (rec: PageRec) => boolean
+  /** The image's own clock, seconds (`GraphClocks.realTime`): what a stamp is taken and cleared by. */
+  clock?: () => number
+}
+
 /**
  * THE RESIDENCY OF THE CLUSTERS THE CUT DRAWS. A packed page is resident for the cut once its bytes
  * are in their pool slot (`offsetOf`, `awaitsPageBytes`) and, for an opaque cluster or a blended
@@ -391,34 +421,7 @@ const recordBytes = (r: Records) =>
  * `refused` has it (`followRefusal`): a root whose bytes never come holds its sibling roots back no
  * longer in the cut (`../cut/readiness.ts`, `refuse`).
  */
-export function createClusterResidency(options: {
-  clusters: ClusterState
-  packedPages: PageList
-  /** The roots the pages are placed by, in the packing's ranks: what each shows is read off them. */
-  roots: readonly ShownRoot[]
-  follower: { sync(): void; dirty: boolean }
-  cacheReady: () => boolean
-  target: () => InfoTarget | undefined
-  write: ReturnType<typeof createInfoWriter>
-  classes: PresentClasses
-  drawnClasses: PresentClasses
-  imprintClasses: PresentClasses
-  displacedClasses: PresentClasses
-  casterClocks: PresentClasses
-  /** Called when a page enters residency, leaves it or moves in its slot. */
-  onResidenceChange: (rec: PageRec, page: number) => void
-  /** Whether a page was given up for good — its bytes never come (`../residency/queue.ts`,
-   *  `refused`) —, read as the journal names it: whoever gives one up or takes it back names its
-   *  pages there (`touchPage`). None: no page is. */
-  refused?: (rec: PageRec) => boolean
-  /** Called when a page's refusal moved, once it is flagged. */
-  onRefused?: (page: number) => void
-  /** Whether a page record entering residency is stamped as it arrives (`../../visibility/arrival.ts`):
-   *  none where not given. */
-  arrives?: (rec: PageRec) => boolean
-  /** The image's own clock, seconds (`GraphClocks.realTime`): what a stamp is taken and cleared by. */
-  clock?: () => number
-}) {
+export function createClusterResidency(options: ClusterResidencyOptions) {
   const { clusters } = options
   const r: Records = {
     ...options,
