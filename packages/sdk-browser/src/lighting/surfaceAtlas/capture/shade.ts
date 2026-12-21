@@ -127,13 +127,13 @@ const createShadeSurfaces = (device: GPUDevice, side: number): SurfaceBuffer =>
  *  @internal */
 export function shadeBinsAhead(
   device: GPUDevice,
-  create: (device: GPUDevice) => Promise<Pick<ShadeBins, 'dispose'>> = createShadeBins,
+  create: (device: GPUDevice) => Promise<ShadeBins> = createShadeBins,
 ) {
   const made: { bins?: ShadeBins; failure?: unknown; disposed?: boolean } = {}
   void create(device).then(
     (bins) => {
       if (made.disposed) bins.dispose()
-      else made.bins = bins as ShadeBins
+      else made.bins = bins
     },
     (error: unknown) => void (made.failure = error),
   )

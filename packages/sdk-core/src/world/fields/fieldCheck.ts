@@ -165,12 +165,12 @@ function checkRule(
   rule: SettingRule,
   named: string | undefined,
 ) {
-  const linear = kind === 'color'
-  if (!settingFits(rule, linear ? channels : value))
+  const colour = kind === 'color'
+  if (!settingFits(rule, colour ? channels : value))
     refuse(
       type,
       field,
-      `must be ${linear ? 'a colour whose linear channels are ' : ''}${settingTakes(rule)}, got ${String(value)}`,
+      `must be ${colour ? 'a colour whose linear channels are ' : ''}${settingTakes(rule)}, got ${String(value)}`,
       named,
     )
 }
