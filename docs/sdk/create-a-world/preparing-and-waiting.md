@@ -254,8 +254,9 @@ order by one load priority scale, from 0 (the highest) to 255 (the lowest), or o
 | `deferred` | 255  | Loads after everything; the first image never waits for it               |
 
 An object holds it as `loadPriority`, a word written read as its mark (`LOAD_PRIORITY`); the
-meshes under it read it unless they hold one of their own. A model takes it as it loads, a
-partition's source as it is added:
+meshes under it read it unless one was written on them, `normal` included: a trailer written
+`normal` under a `critical` vehicle loads normal. A model takes it as it loads, a partition's
+source as it is added:
 
 ```js
 const player = await world.scene.load('player/manifest.json', { priority: 'critical' })
