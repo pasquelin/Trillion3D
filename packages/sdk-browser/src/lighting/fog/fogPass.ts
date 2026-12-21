@@ -185,6 +185,25 @@ function behindWaterDrawing(
   }
 }
 
+/** The loading mist's pipeline of a blend, the holdout's or not (`createHeightFogPass`): its module
+ *  made at the first image the mist stands in, and its programs, one a blend: started, never asked
+ *  — no image waits for them —, bound only while the mist stands. A scene whose world loads with no
+ *  mist makes none. */
+function mistPipelines(
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  fogSphere: boolean,
+  failed: (error: unknown) => void,
+) {
+  let mistOf: ReturnType<typeof fogPipelineOf> | undefined
+  let mistOver: ReturnType<ReturnType<typeof fogPipelineOf>> | undefined
+  let mistHoldout: ReturnType<ReturnType<typeof fogPipelineOf>> | undefined
+  return (holdout: boolean) => {
+    mistOf ??= fogPipelineOf(device, layout, fogSphere, failed, false, true, false)
+    return holdout ? (mistHoldout ??= mistOf(FOG_HOLDOUT)) : (mistOver ??= mistOf(FOG_OVER))
+  }
+}
+
 /**
  * The fog pass of a device (`HEIGHT_FOG_ENTRY`): its pipeline asked now, off the frame, and the
  * frames waiting for it (`preparedPipeline`); its group made again when a resource it names is
@@ -203,16 +222,7 @@ export function createHeightFogPass(
   const pipeline = pipelineOf(FOG_OVER)
   // The holdout's blend, made at the first image that holds the fog out.
   let holdoutPipeline: ReturnType<typeof pipelineOf> | undefined
-  // The loading mist's module, made at the first image the mist stands in, and its programs, one a
-  // blend, the holdout's too: started, never asked — no image waits for them —, bound only while the
-  // mist stands. A scene whose world loads with no mist makes none.
-  let mistOf: typeof pipelineOf | undefined
-  let mistOver: ReturnType<typeof pipelineOf> | undefined
-  let mistHoldout: ReturnType<typeof pipelineOf> | undefined
-  const mistPipeline = (holdout: boolean) => {
-    mistOf ??= fogPipelineOf(device, layout, fogSphere, failed, false, true, false)
-    return holdout ? (mistHoldout ??= mistOf(FOG_HOLDOUT)) : (mistOver ??= mistOf(FOG_OVER))
-  }
+  const mistPipeline = mistPipelines(device, layout, fogSphere, failed)
   const group = createPassGroup(device, layout)
   const behind = behindWaterDrawing(device, fogSphere, failed, bindings, view)
   const { target: attachment, descriptor } = loadedColourTarget(HEIGHT_FOG_PASS)
