@@ -28,8 +28,8 @@ const UNHEARD: StillHearing = {
 }
 
 /**
- * Whether every pixel of this image speaks (`FEEDBACK_EVERY`): a barrier's images (`textureConverging`), and a still view's after a pass landed tiles
- * with none left to land (`hearsEveryPixel`). The barrier's rule on the live loop: an image hears its speaking pixels alone, one in 256, and a pixel
+ * Whether every pixel of this image speaks (`FEEDBACK_EVERY`): a barrier's images (`textureConverging`), and a still view's `ROWS_HEARD` images
+ * after a pass landed tiles (`hearsEveryPixel`, `sinceLanded`), tiles still on their way or not. The barrier's rule on the live loop: an image hears its speaking pixels alone, one in 256, and a pixel
  * names one missing pick at a time, so a still view that hears only them finds the second missing tile of a pixel a whole round of the rows after
  * its first, 512 images, and the verification each find restarts never ends — long-district at rest still found tiles 900 images on. The images
  * that hear every pixel name at once what each pixel misses next; a view that moves hears as before, a scene that moves under a still view does not (#1677).
