@@ -234,15 +234,27 @@ type PageTaskFailureCode = 'PAGE_TASK_FAILED' | 'PAGE_TASK_WORKER'
 /** A worker's answer to a page request: done or failed. */
 export type PageTaskAnswer = PageTaskDone | PageTaskFailed
 
+/** Page workers at least, on a machine that reports its cores: a world's first image waits for its
+ *  run-time meshes' cuts, and a single worker runs them one after the other — on two cores, the main
+ *  thread waits on the GPU meanwhile. */
+export const PAGE_WORKERS_MIN = 2
+/** Page workers at most: each holds its own instance of the page module, its memory with it, and the
+ *  cut shared out across the pool (`shared cut`) gains little beyond eight — 24 threads started 23
+ *  instances together. */
+export const PAGE_WORKERS_MAX = 8
+
 /**
  * Size of the page worker pool: every core the machine reports but the one the main thread draws
- * on, never more than the admission bound already in force on transfers, and at least one. A
- * world's first image waits for its run-time meshes' cuts, which the pool shares out: a fixed
- * ceiling below the cores left that wait longer on every larger machine. A missing or non-integer
- * value equals a single executor: on a platform that reports nothing, we do not invent parallelism.
+ * on, `PAGE_WORKERS_MIN` at least and `PAGE_WORKERS_MAX` at most, never more than the admission
+ * bound already in force on transfers, and at least one. A missing, non-integer or non-positive
+ * core count equals a single executor: on a platform that reports nothing, we do not invent
+ * parallelism.
  */
 export function pageWorkerCount(hardwareConcurrency: number | undefined, admissionLimit: number) {
-  const cores = Number.isSafeInteger(hardwareConcurrency) ? (hardwareConcurrency as number) : 1
   const admission = Number.isSafeInteger(admissionLimit) ? admissionLimit : 1
-  return Math.max(1, Math.min(cores - 1, admission))
+  const reported = Number.isSafeInteger(hardwareConcurrency) && (hardwareConcurrency as number) > 0
+  const wanted = reported
+    ? Math.max(PAGE_WORKERS_MIN, Math.min((hardwareConcurrency as number) - 1, PAGE_WORKERS_MAX))
+    : 1
+  return Math.max(1, Math.min(wanted, admission))
 }
