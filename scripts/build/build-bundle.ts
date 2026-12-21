@@ -44,7 +44,7 @@ export const BUNDLE_MODULES = 'trillion3d.module.js.modules.json'
 /** The file beside a module a build wrote, `module`, naming in load order the files a page fetches
  *  before that module runs (`entryPreload`), by their paths under the folder written: a page
  *  preloads each (`<link rel="modulepreload">`), so they download from its first bytes. */
-const preloadManifest = (module: string) => `${module}.preload.json`
+export const preloadManifest = (module: string) => `${module}.preload.json`
 
 /** Beside the CDN bundle, the files a page fetches before it runs (`preloadManifest`). */
 export const BUNDLE_PRELOAD = preloadManifest(BUNDLE_ENTRY)
