@@ -35,13 +35,13 @@ export const STREAMING_SOURCE_RULES = /* @__PURE__ */ (() =>
     name: text('name', ''),
     /** Whether it streams. @defaultValue true */
     enabled: flag('enabled', true),
-    /** Its load priority (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest), or a word of the
-     *  scale — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 —: a cell several
-     *  sources wish ranks by the highest of theirs: `critical` before every view band (ahead,
-     *  beside, behind within the reach, then past it) and held by the first image wherever it
-     *  stands, `deferred` after them all and held by nothing, any other within its band, before its
-     *  level and its distance. Takes one of 'critical', 'high', 'normal', 'low', 'deferred', or a
-     *  whole number from 0 (the highest) to 255 (the lowest). @defaultValue 128 */
+    /** Its load priority, 0 (the highest) to 255 (the lowest); a word of the scale written —
+     *  `critical`, `high`, `normal`, `low`, `deferred` (`LOAD_PRIORITY`) — is read as its mark: a
+     *  cell several sources wish ranks by the highest of theirs, `critical` before every view band
+     *  (ahead, beside, behind within the reach, then past it) and held by the first image wherever
+     *  it stands, `deferred` after them all and held by nothing, any other within its band, before
+     *  its level and its distance. Takes one of 'critical', 'high', 'normal', 'low', 'deferred', or
+     *  a whole number from 0 (the highest) to 255 (the lowest). @defaultValue 128 */
     priority: prioritySetting('priority'),
     /** What it asks of the cells it reaches. Takes one of 'activated', 'loaded'. @defaultValue
      *  "activated" */
@@ -117,11 +117,13 @@ export interface StreamingSourceOptions {
   name?: string
   /** Whether it streams. @defaultValue true */
   enabled?: boolean
-  /** Its load priority (`LOAD_PRIORITY`): a cell several sources wish ranks by the highest of
-   *  theirs, `critical` before every view band and held by the first image wherever it stands,
-   *  `deferred` after them all and held by nothing, any other within its band, before its level
-   *  and its distance. Takes one of 'critical', 'high', 'normal', 'low', 'deferred', or a whole
-   *  number from 0 (the highest) to 255 (the lowest). @defaultValue 128 */
+  /** Its load priority, 0 (the highest) to 255 (the lowest); a word of the scale written —
+   *  `critical`, `high`, `normal`, `low`, `deferred` (`LOAD_PRIORITY`) — is read as its mark: a
+   *  cell several sources wish ranks by the highest of theirs, `critical` before every view band
+   *  (ahead, beside, behind within the reach, then past it) and held by the first image wherever it
+   *  stands, `deferred` after them all and held by nothing, any other within its band, before its
+   *  level and its distance. Takes one of 'critical', 'high', 'normal', 'low', 'deferred', or a
+   *  whole number from 0 (the highest) to 255 (the lowest). @defaultValue 128 */
   priority?: LoadPriority
   /** What it asks of the cells it reaches. Takes one of 'activated', 'loaded'. @defaultValue
    *  "activated" */

@@ -194,16 +194,9 @@ export const OBJECT_SWITCH_RULES = /* @__PURE__ */ (() =>
      *  scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default,
      *  none. Takes a finite number of at least 0. @defaultValue 0 */
     maxDrawDistance: nonNegativeSetting('maxDrawDistance', 0),
-    /** Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the
-     *  lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 —
-     *  is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the
-     *  meshes of an imported model — unless they hold one of their own: `critical` loads before
-     *  every view band and holds the session's first image wherever it stands (the player, a
-     *  vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other
-     *  ranks within its band (ahead, beside, behind, past the reach), the lower first.
-     *  Takes one of 'critical', 'high', 'normal', 'low', 'deferred', or a whole number from 0 (the
-     *  highest) to 255 (the lowest). With no value written — never written, or unset by
-     *  `undefined` or `null` — the node follows its parent, read 128 at the root; a 128 written
-     *  holds as the node's own, whatever its parent's. @defaultValue 128 */
+    /** Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a
+     *  word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as
+     *  its mark. Takes one of 'critical', 'high', 'normal', 'low', 'deferred', or a whole number
+     *  from 0 (the highest) to 255 (the lowest). @defaultValue 128 */
     loadPriority: prioritySetting('loadPriority'),
   }))()
