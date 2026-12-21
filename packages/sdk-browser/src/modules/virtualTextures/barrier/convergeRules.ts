@@ -80,16 +80,17 @@ export const drainsAgain = (seen: unknown, now: unknown, unsettled: () => boolea
 export const verifyImages = (phases: number) => Math.max(phases, ROWS_HEARD) + 1
 
 /**
- * THE STILL VIEW'S HEARING: on a view whose camera stands (`still`, the view's revision: a scene that streams in moves it not), the `ROWS_HEARD` images after a pass that landed tiles or left
- * some on their way (`quiet`, which neither lets grow), hear every pixel, every other row naming its first missing pick, as a barrier's images do.
+ * THE STILL VIEW'S HEARING: on a view whose camera stands (`still`, the view's revision: a scene that streams in moves it not), the `ROWS_HEARD` images after a pass that landed tiles
+ * (`sinceLanded`, the heard passes since one served a tile), hear every pixel, every other row naming its first missing pick, as a barrier's images do.
  * Tiles still on their way do not stop it (#1677): a tile in flight named again starts no second read, and waiting for the slowest of a round
  * before hearing the next made the discovery serial — one pixel in 256 spoke meanwhile, and long-district trickled its textures for 40 s, ten a
- * second, never seven in flight. Once nothing lands and nothing is on its way, `quiet` grows and the images hear their speaking pixels alone. A
+ * second, never seven in flight. Nor do they hold it on: each landing hears every pixel again, but a tile that stays on its way — a slow network, a
+ * lost read — lands nothing, and the images after hear their speaking pixels alone until the next landing, never every pixel of every image. A
  * pool that refuses lands nothing, and nothing is heard again for it until it grows (`sinceGrown`, the images since the pool last changed): the
  * budget changed, and what it refused is asked again — the pool moves its budget only when the room changes and keeps the mips it budgeted until then.
  */
 export const hearsEveryPixel = (
   still: boolean,
-  { quiet }: { quiet: number },
+  { sinceLanded }: { sinceLanded: number },
   sinceGrown = Infinity,
-) => still && Math.min(quiet, sinceGrown) < ROWS_HEARD
+) => still && Math.min(sinceLanded, sinceGrown) < ROWS_HEARD
