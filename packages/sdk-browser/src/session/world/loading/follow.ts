@@ -67,7 +67,7 @@ function followLoading(
 /** A world's loading (`state.ts`), on what draws it: its `device` granted heard — a grant
  *  refused said as a failed opening —, whether it draws its frames now (`drawing`,
  *  `world.drawing`), its `frames` until its first image, the run-time `fields`
- *  that image waits for as its engine reads them (`Engine.firstImageFields`), and the engine's
+ *  its view's traces reached, which it does not wait for, as its engine reads them (`Engine.firstImageFields`), and the engine's
  *  indicator over its `canvas`, unless the page said no (`WorldOptions.loadingIndicator`). A
  *  headless world draws nothing, and waits for nothing but its loads. */
 export function worldLoadingOf(
