@@ -45,7 +45,12 @@ export interface FogPassResources {
   haze: GPUTextureView
 }
 
-/** The pipeline of the fog pass for a blend, asked now, off the frame. */
+/** What the loading mist's programs and module are named: their own word, so a trace of the
+ *  compiles tells them from the fog's. The pass that draws them is the fog's (`HEIGHT_FOG_PASS`). */
+export const LOADING_MIST_PROGRAM = 'Trillion3D height fog loading mist'
+
+/** The pipeline of the fog pass for a blend, compiled now, off the frame: asked — the frames wait
+ *  for it — where `asked` says so, else started, no frame held. */
 function fogPipelineOf(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
@@ -53,9 +58,11 @@ function fogPipelineOf(
   failed: (error: unknown) => void,
   behindWater = false,
   mist = false,
+  asked = true,
 ) {
+  const label = mist ? LOADING_MIST_PROGRAM : HEIGHT_FOG_PASS
   const module = device.createShaderModule({
-    label: HEIGHT_FOG_PASS,
+    label,
     code: wgslModule(behindWater ? fogBehindWaterWgsl(fogSphere) : heightFogWgsl(fogSphere, mist)),
   })
   return (blend: GPUBlendState) =>
@@ -65,9 +72,9 @@ function fogPipelineOf(
       layout,
       behindWater ? FOG_BEHIND_WATER_ENTRY : HEIGHT_FOG_ENTRY,
       [{ format: HDR_FORMAT, blend }],
-      HEIGHT_FOG_PASS,
+      label,
       failed,
-      true,
+      asked,
     )
 }
 
@@ -194,11 +201,12 @@ export function createHeightFogPass(
   const layout = device.createBindGroupLayout({ entries: heightFogLayoutEntries(fogSphere) })
   const pipelineOf = fogPipelineOf(device, layout, fogSphere, failed)
   const pipeline = pipelineOf(FOG_OVER)
-  // The loading mist's program, started with the pass's and bound only while the mist stands: the
-  // one the frame binds once the world has loaded reads nothing of it.
-  const mistPipeline = fogPipelineOf(device, layout, fogSphere, failed, false, true)(FOG_OVER)
   // The holdout's blend, made at the first image that holds the fog out.
   let holdoutPipeline: ReturnType<typeof pipelineOf> | undefined
+  // The loading mist's program, made at the first image the mist stands in: started, never asked
+  // — no image waits for it —, bound only while the mist stands. A scene whose world loads with no
+  // mist makes none.
+  let mistPipeline: ReturnType<typeof pipelineOf> | undefined
   const group = createPassGroup(device, layout)
   const behind = behindWaterDrawing(device, fogSphere, failed, bindings, view)
   const { target: attachment, descriptor } = loadedColourTarget(HEIGHT_FOG_PASS)
@@ -225,12 +233,20 @@ export function createHeightFogPass(
       holdout = false,
       mist = false,
     ) {
-      if (holdout) holdoutPipeline ??= pipelineOf(FOG_HOLDOUT)
-      const drawn = holdout
-        ? holdoutPipeline!
-        : mist && mistPipeline.ready
-          ? mistPipeline
-          : pipeline
+      const fog = holdout ? (holdoutPipeline ??= pipelineOf(FOG_HOLDOUT)) : pipeline
+      const misted =
+        mist && !holdout
+          ? (mistPipeline ??= fogPipelineOf(
+              device,
+              layout,
+              fogSphere,
+              failed,
+              false,
+              true,
+              false,
+            )(FOG_OVER))
+          : undefined
+      const drawn = misted?.ready ? misted : fog
       if (!drawn.ready) return
       const bound = groupOf(r)
       attachment.view = hdr

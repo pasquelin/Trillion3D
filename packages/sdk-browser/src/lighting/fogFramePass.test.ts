@@ -10,7 +10,8 @@ import { settledRt } from '../frame/loop/hold.fixture.ts'
 import { assertCalledInOrder } from '../frame/render/callOrder.fixture.ts'
 import { historyHorizon } from './fog/layout.ts'
 import { HEIGHT_FOG_PASS } from '../diagnostic/time/stage/passLabels.ts'
-import { createHeightFogPass } from './fog/fogPass.ts'
+import { createHeightFogPass, LOADING_MIST_PROGRAM } from './fog/fogPass.ts'
+import { heldCompiles } from './deferred/compileLedger.ts'
 import { encodeHeightFog } from '../frame/render/encodeHeightFog.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 
@@ -67,6 +68,27 @@ test('the fog pass keeps what lies in the image by the transmittance and adds th
     'the image’s alpha, the share of the background left visible, kept the same way',
   )
   assert.equal(pass.ready, false, 'a frame that finds the pipeline not compiled draws no fog')
+  pass.release()
+})
+
+test('the loading mist’s program is made at the first image the mist stands in, under its own name, and no image waits for it', () => {
+  const gpu = fakeDevice()
+  const pass = createHeightFogPass(gpu.device, {} as GPUBuffer, true, () => {})
+  const mists = () => gpu.renderPipelines.filter(({ label }) => label === LOADING_MIST_PROGRAM)
+  assert.equal(mists().length, 0, 'a fog with no mist makes no mist program')
+  assert.deepEqual(
+    heldCompiles(gpu.device),
+    [HEIGHT_FOG_PASS],
+    'the first image waits for the fog’s alone',
+  )
+  const encoder = {} as GPUCommandEncoder,
+    hdr = {} as GPUTextureView,
+    resources = {} as Parameters<typeof pass.draw>[2]
+  pass.draw(encoder, hdr, resources, 4, 4, false, true)
+  assert.equal(mists().length, 1, 'made at the first image the mist stands in')
+  assert.deepEqual(heldCompiles(gpu.device), [HEIGHT_FOG_PASS], 'started, never waited for')
+  pass.draw(encoder, hdr, resources, 4, 4, false, true)
+  assert.equal(mists().length, 1, 'made once')
   pass.release()
 })
 
