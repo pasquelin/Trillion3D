@@ -13,6 +13,7 @@ import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 import { owners } from './tiles/tileShapes.fixture.ts'
 import { cooked, landed, place, settle, streamedModel, tile } from './tiles/tiles.fixture.ts'
 import { worldPhysicsAlone } from './worldPhysics.fixture.ts'
+import { TILE_UPDATE_BYTES } from './tiles/tileReads.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 /** Tiles of the generated scene, 10 m apart along x, and the triangles of each: 15 M in all. */
@@ -67,7 +68,10 @@ test('a 15 M-triangle static scene is never refused: its tiles follow a moving b
     }
   }
   tiles.update([0, 0.5, 0], RANGE)
-  assert.equal(fetched.length, 1 + 2, 'two tiles an update at most, beside physics.json')
+  // An update reads the tiles its bytes let in, one at least (`TILE_UPDATE_BYTES`, #1677): each
+  // tile here is past them, so one tile an update.
+  assert.ok(TRIANGLES * TRIANGLE_BYTES > TILE_UPDATE_BYTES)
+  assert.equal(fetched.length, 1 + 1, 'one tile past the bytes an update, beside physics.json')
   for (let x = RANGE + 5; x < TILES * 10; x += 2500) {
     await settleAt(x)
     const held = resident()
