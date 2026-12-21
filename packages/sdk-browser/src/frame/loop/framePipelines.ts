@@ -117,7 +117,8 @@ function pruneLetGo(device: GPUDevice, classes: ShadeClasses) {
 const imprintsStarted = new WeakMap<ShadeCensus, { imprints: ShadeClasses; revision: number }>()
 
 /** The resolve classes the surface atlas's capture shades with (`ShadeClasses.imprints`), started for
- *  every class of the census before the cache stands, where the scene carries imprints
+ *  every class of the census — those the scene declares and no page wears yet too
+ *  (`ShadeCensus.ahead`) — before the cache stands, where the scene carries imprints
  *  (`sceneHoldsImprints`) and the options demand the cache — the bounce's probes read it at their hits
  *  (`demandSurfaceAtlas`), the atlas on (`atlasOn`) —, of the set the frames switch to (`askShadeClasses`): the cache's first
  *  capture finds them made, or starts what is not (`imprintClassesCompiled`). Once a census and a
@@ -140,6 +141,9 @@ function startImprintClasses(rt: WebgpuPagesRuntime) {
   if (at?.imprints === imprints && at.revision === census.revision) return
   imprintsStarted.set(census, { imprints, revision: census.revision })
   for (const key of census.keys) imprints.of(key).start()
+  // And those of the classes the scene declares and no page wears yet (`ShadeCensus.ahead`): a
+  // session prepared before its meshes' cuts landed finds them made as each joins (#1677).
+  for (const key of census.ahead) imprints.of(key).start()
 }
 
 /** The class set, the census revision and whether the session tessellated, whose declared classes
