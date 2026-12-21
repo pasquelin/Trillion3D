@@ -288,7 +288,9 @@ export class Object3D extends TransformNode {
    *  every view band and holds the session's first image wherever it stands (the player, a
    *  vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other
    *  ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a
-   *  word or a number (`LoadPriority`), read its number. @defaultValue 128 */
+   *  word or a number (`LoadPriority`), read its number. With no value written — never written,
+   *  or unset by `undefined` or `null` — the node follows its parent, read 128 at the root; a 128
+   *  written holds as the node's own, whatever its parent's. @defaultValue 128 */
   get loadPriority(): number {
     return LOAD_PRIORITY_ACCESSOR.get.call(this) as number
   }
