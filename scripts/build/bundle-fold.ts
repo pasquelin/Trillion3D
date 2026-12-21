@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
-import type { Metafile, Plugin } from 'esbuild'
+import type { Metafile, Plugin, PluginBuild } from 'esbuild'
 
 /** The module a page imports, under `dist/`: the core, from which every family is fetched. */
 export const CORE_ENTRY = 'sdk/browser.js'
@@ -215,7 +215,7 @@ export function foldDynamicImports(source: string, keep: (specifier: string) => 
 
 /** The module the core's entry and every family import (`linkedToCore`), which re-exports the
  *  entry: the plugin makes it. */
-const CORE_LINK = 'trillion3d:core'
+export const CORE_LINK = 'trillion3d:core'
 
 /**
  * `source`, the core entry's or a family module's, importing besides the module that re-exports the
@@ -412,21 +412,8 @@ export function foldPlugin(root: string, hoisted: readonly string[] = []): Plugi
   return {
     name: 'fold-dynamic-imports',
     setup(build) {
-      // Each link a module that re-exports the one it names.
-      for (const [link, module] of [
-        [CORE_LINK, core],
-        [RENDERER_LINK, renderer],
-      ] as const) {
-        build.onResolve({ filter: new RegExp(`^${link}$`) }, () => ({
-          path: link,
-          namespace: link,
-        }))
-        build.onLoad({ filter: /.*/, namespace: link }, () => ({
-          contents: `export * from ${JSON.stringify(`./${basename(module)}`)};`,
-          resolveDir: dirname(module),
-          loader: 'js',
-        }))
-      }
+      reExported(build, CORE_LINK, core)
+      reExported(build, RENDERER_LINK, renderer)
       build.onLoad({ filter: /\.js$/ }, async ({ path }) => {
         let contents = foldDynamicImports(await rebasedFile(path, root), (specifier) =>
           families.includes(resolve(dirname(path), specifier)),
@@ -435,6 +422,76 @@ export function foldPlugin(root: string, hoisted: readonly string[] = []): Plugi
         if (member(path)) contents = linkedTo(contents, RENDERER_LINK)
         if (path === core || families.includes(path)) contents = linkedToCore(contents)
         return { contents, loader: 'js' }
+      })
+    },
+  }
+}
+
+/** `link` resolved, in the build `build`, to a module that re-exports `module`, by its path. */
+function reExported(build: PluginBuild, link: string, module: string) {
+  build.onResolve({ filter: new RegExp(`^${link}$`) }, () => ({ path: link, namespace: link }))
+  build.onLoad({ filter: /.*/, namespace: link }, () => ({
+    contents: `export * from ${JSON.stringify(`./${basename(module)}`)};`,
+    resolveDir: dirname(module),
+    loader: 'js',
+  }))
+}
+
+/** Any dynamic import a source names, a type's `import('…')` among them. */
+const ANY_DYNAMIC_IMPORT = /\bimport\(/
+
+/** A host's build of the engine from its sources (`sourceFoldPlugin`). */
+export interface SourceFold {
+  /** The folder the build's paths are named from (esbuild's `absWorkingDir`). */
+  readonly root: string
+  /** The core's entry, by its path under `root`: the host's module that holds the engine. */
+  readonly entry: string
+  /** Whether a source is a family's module (`FAMILY_MODULES`), by its real path. */
+  readonly families: { has(path: string): boolean }
+  /** The engine's `packages/` folder, by its real path, as esbuild names a module. */
+  readonly packages: string
+  /** The modules several families share beside the core (`sharedBeside`), hoisted into its entry. */
+  readonly hoisted?: readonly string[]
+}
+
+/**
+ * The esbuild plugin of a host that builds the engine from its sources rather than its built
+ * modules, folded as `foldPlugin` folds them: every dynamic import of an engine module but a
+ * family's folded into the module (`foldDynamicImports`), its types stripped first, since a type
+ * may name a module by `import('…')`; the core's entry and each family linked to the core
+ * (`linkedToCore`); the modules of `hoisted` hoisted into the core's entry (`hoistedInto`), its
+ * types stripped first too, since TypeScript drops an import that binds no name.
+ */
+export function sourceFoldPlugin({
+  root,
+  entry,
+  families,
+  packages,
+  hoisted = [],
+}: SourceFold): Plugin {
+  const core = resolve(root, entry)
+  return {
+    name: 'source-fold',
+    setup(build) {
+      reExported(build, CORE_LINK, core)
+      build.onLoad({ filter: /\.ts$/ }, async ({ path }) => {
+        const linked = path === core || families.has(path)
+        const engine = !relative(packages, path).startsWith('..')
+        if (!linked && !engine) return undefined
+        let source = await readFile(path, 'utf8')
+        const folds = engine && ANY_DYNAMIC_IMPORT.test(source)
+        // TypeScript drops an import that binds no name, so a hoisting entry is JavaScript first.
+        const hoists = path === core && hoisted.length > 0
+        if (!linked && !folds) return undefined
+        if (folds || hoists)
+          source = (await build.esbuild.transform(source, { loader: 'ts', sourcefile: path })).code
+        if (folds)
+          source = foldDynamicImports(source, (specifier) =>
+            families.has(resolve(dirname(path), specifier)),
+          )
+        if (hoists) source = hoistedInto(source, hoisted)
+        if (linked) source = linkedToCore(source)
+        return { contents: source, loader: folds || hoists ? 'js' : 'ts' }
       })
     },
   }
