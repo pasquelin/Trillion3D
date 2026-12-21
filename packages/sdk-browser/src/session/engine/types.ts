@@ -254,8 +254,9 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   /** Whether the session still runs its initial load: its first image not shown yet
    *  (`../../frame/loop/firstImage.ts`). Meanwhile a partition holds no cell back from loading. */
   initialLoad(): boolean
-  /** The run-time fields the session's first image has waited for (`waited`): distinct meshes
-   *  made at run time whose field the view's traces reached while it was under way
+  /** The run-time fields the first view's traces reached while under way (`waited`) — no image
+   *  waits for them, they build at the load's pace —: distinct meshes made at run time whose field
+   *  the view's traces reached while it was under way
    *  (`reachesField`), and those of them built since (`built`), both forward only within
    *  the session, none once that image is shown — what a world's loading says
    *  (`../world/loading/state.ts`). It walks the roots: read at a person's pace, never each frame. */
