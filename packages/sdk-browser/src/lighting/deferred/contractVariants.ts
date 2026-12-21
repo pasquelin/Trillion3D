@@ -282,6 +282,57 @@ function litTable(
 /** The lit programs of one table. */
 type LitTable<P> = ReturnType<typeof createLitVariants<P>>
 
+/** What a lit program lent by the toon tables carries (`litResolver`). */
+type ToonProgram = {
+  toonReady: boolean
+  toonRefused: boolean
+  askToon: () => void
+  /** Settles once the program's toon pipelines, those not already refused, have each landed or been refused, asking no frame to wait (a retry that lands is heard by the device: `onRetryLanded`). */
+  toonLanded?: () => Promise<unknown>
+}
+
+/** The toon tables' resolution (`litResolver`): `own`'s program, else `base`'s, lent once its toon
+ *  pipelines are compiled, or the frame held on the first that can still light; none where neither
+ *  can, the non-toon tables' then lent. `landed` hears a program passed over, watched once in
+ *  `watched`; none where the resolution only reads. */
+function resolveToon<P extends ToonProgram>(
+  own: LitTable<P>,
+  base: LitTable<P>,
+  lend: (table: LitTable<P>) => P | undefined,
+  slotOf: (table: LitTable<P>) => Variant<P>,
+  awaitedOf: (table: LitTable<P>) => Variant<P>,
+  landed: false | (() => void) | undefined,
+  watched: WeakSet<P>,
+) {
+  const exact = slotOf(own)
+  let pending: Promise<unknown> | undefined,
+    awaiting: Variant<P> | undefined,
+    asking: P | undefined,
+    waiting = false
+  for (let i = 0; i < (own === base ? 1 : 2); i++) {
+    const table = i ? base : own,
+      program = lend(table),
+      compile = i ? slotOf(table) : exact
+    if (program?.toonReady)
+      return { program, exact, pending: undefined, asking: undefined, awaiting: undefined }
+    if (landed && program?.toonLanded && !watched.has(program)) {
+      watched.add(program)
+      void program.toonLanded().then(landed)
+    }
+    // Waited for while its compile, or its pipelines' first compile, is in flight; given up on once refused.
+    if (program ? program.toonRefused : compile.failed && !compile.program) continue
+    asking ??= program
+    if (pending === undefined) {
+      const awaited = awaitedOf(table)
+      pending = awaited.pending
+      // The program named is the one whose compile is returned, never a table waited for by none.
+      if (pending) awaiting = awaited
+    }
+    waiting = true
+  }
+  return waiting ? { program: undefined, exact, pending, asking, awaiting } : undefined
+}
+
 /**
  * @internal THE ONE RESOLVER of the lit program a frame asks for: `pick`, `awaited` and the asks of the per-light and bounce programs all read it, so that the frame is held for exactly
  * the program it will be lent. With `toon`, the toon table's program (that of the sky light's occlusion and the body shadows where one is ready, else the plain toon table's),
@@ -292,15 +343,7 @@ type LitTable<P> = ReturnType<typeof createLitVariants<P>>
  * them while another has them. `exact` is the program of this set itself in the first table `pick` reads: what the image will bind once compiled, never the one lent while it compiles. `peek` is the same rule as a pure read, for a question of whether a program is lent.
  * `awaiting` is the program whose compile `pending` is, its name (`Variant.label`) what a trace of the held frame says.
  */
-export function litResolver<
-  P extends {
-    toonReady: boolean
-    toonRefused: boolean
-    askToon: () => void
-    /** Settles once the program's toon pipelines, those not already refused, have each landed or been refused, asking no frame to wait (a retry that lands is heard by the device: `onRetryLanded`). */
-    toonLanded?: () => Promise<unknown>
-  },
->(
+export function litResolver<P extends ToonProgram>(
   plain: LitTable<P>,
   tableFor: (skyShadowing: boolean, capsule: boolean, toon: boolean) => LitTable<P>,
   /** Heard when the toon pipelines of a program the resolve passed over (another toon program is lent meanwhile) have first landed or been refused: the view redraws with the program it prefers, as a view at rest asks nothing again. The watch is made once a program, and a pipeline refused later lands on a retry heard by the device (`onRetryLanded`, the one path of a retry): nothing is re-armed here. */
@@ -331,34 +374,9 @@ export function litResolver<
       const sky = skyShadowing && !bounce
       if (toon) {
         const own = tableFor(sky, capsule, true),
-          base = tableFor(false, false, true),
-          exact = slotOf(own)
-        let pending: Promise<unknown> | undefined,
-          awaiting: Variant<P> | undefined,
-          asking: P | undefined,
-          waiting = false
-        for (let i = 0; i < (own === base ? 1 : 2); i++) {
-          const table = i ? base : own,
-            program = lend(table),
-            compile = i ? slotOf(table) : exact
-          if (program?.toonReady)
-            return { program, exact, pending: undefined, asking: undefined, awaiting: undefined }
-          if (asks && landed && program?.toonLanded && !watched.has(program)) {
-            watched.add(program)
-            void program.toonLanded().then(landed)
-          }
-          // Waited for while its compile, or its pipelines' first compile, is in flight; given up on once refused.
-          if (program ? program.toonRefused : compile.failed && !compile.program) continue
-          asking ??= program
-          if (pending === undefined) {
-            const awaited = awaitedOf(table)
-            pending = awaited.pending
-            // The program named is the one whose compile is returned, never a table waited for by none.
-            if (pending) awaiting = awaited
-          }
-          waiting = true
-        }
-        if (waiting) return { program: undefined, exact, pending, asking, awaiting }
+          base = tableFor(false, false, true)
+        const resolved = resolveToon(own, base, lend, slotOf, awaitedOf, asks && landed, watched)
+        if (resolved) return resolved
       }
       const table = sky || capsule ? tableFor(sky, capsule, false) : plain,
         own = table === plain ? undefined : lend(table),
