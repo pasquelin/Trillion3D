@@ -7,7 +7,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { gatedDevice, tellingGate } from '../deferred/gatedDevice.fixture.ts'
 import { settingsWritten, trackSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { startScreenReflectionPrograms } from './stage.ts'
+import { screenReflectionsAsked, startScreenReflectionPrograms } from './stage.ts'
 
 test('frame entries with unchanged settings start the screen reflections’ programs once, and again once a setting is written', () => {
   installGpuGlobals()
@@ -74,4 +74,36 @@ test('the main view’s camera context starts the programs of its own settings, 
     startScreenReflectionPrograms(rt)
   }
   assert.equal(asks, 2, 'alternating contexts ask nothing more')
+})
+
+test('an image whose settings stand, the screen reflections’ programs landed, looks up none of them, and again once a setting is written', async () => {
+  installGpuGlobals()
+  const { device, land } = gatedDevice()
+  const context: Record<string, unknown> = trackSettings({})
+  const gate = tellingGate()
+  let asks = 0
+  const rt = {
+    gpu: { device, reflection: { lit: { held: { valid: true } } }, surfaces: {} },
+    vis: { gpuHiz: { depth: () => ({}) } },
+    lights: { store: { unlit: false } },
+    run: {
+      diagnostic: 'beauty',
+      get gate() {
+        asks++
+        return gate
+      },
+    },
+    context,
+  } as unknown as WebgpuPagesRuntime
+  assert.equal(screenReflectionsAsked(rt, true, false), false, 'started, not landed')
+  for (let round = 0; round < 4 && !screenReflectionsAsked(rt, true, false); round++) await land()
+  assert.equal(screenReflectionsAsked(rt, true, false), true, 'landed')
+  const landedAsks = asks
+  for (let frame = 0; frame < 8; frame++)
+    assert.equal(screenReflectionsAsked(rt, true, false), true)
+  assert.equal(asks, landedAsks, 'no program looked up once landed')
+  context.screenReflectionTiles = true
+  settingsWritten(context)
+  screenReflectionsAsked(rt, true, false)
+  assert.ok(asks > landedAsks, 'looked up again for the settings written')
 })
