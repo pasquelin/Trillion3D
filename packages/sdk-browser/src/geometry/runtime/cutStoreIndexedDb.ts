@@ -145,7 +145,7 @@ function keyLists() {
 
 /**
  * The cuts kept in the origin's IndexedDB from one opening to the next, opened by the first ask,
- * whose keys it lists then, once per connection (`listed`): a key that list lacks reads nothing. A
+ * whose keys it lists then, once per connection (`keyLists`): a key that list lacks reads nothing. A
  * read-only transaction over the cuts waits for every write begun before it, and on a first visit
  * every cut is a miss: the page workers, cutting at once, each waited for the others' writes, which
  * made their cuts one at a time. A key kept since the list, by another worker or page, is cut again
