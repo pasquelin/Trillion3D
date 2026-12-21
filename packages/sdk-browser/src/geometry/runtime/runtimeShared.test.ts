@@ -5,6 +5,7 @@ import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts
 import type { SdkWasm } from '../../wasm/sdkWasm.ts'
 import { cutDrawnTriangles, cutShareOf, sharesCut } from './runtimeCut.ts'
 import { packDrawn, unpackDrawn } from './runtimePack.ts'
+import { flatGridDrawn } from './flatGrid.fixture.ts'
 import { helpSharedCut, leadSharedCut } from '../work/sharedCut.ts'
 import type { PageCutPayload } from '../../../../sdk-core/src/page/taskContracts.ts'
 
@@ -94,28 +95,11 @@ test('a climb whose finish the module refuses memory still frees its handle at i
   assert.equal(fault.drops, drops + 1, 'its source and levels freed, once')
 })
 
-/** A flat grid of `n` × `n` quads, two triangles each, facing up. */
-function gridDrawn(n: number) {
-  const row = n + 1
-  const positions = new Float32Array(row * row * 3)
-  const normals = new Float32Array(positions.length)
-  for (let v = 0; v < row * row; v++) {
-    positions.set([v % row, 0, Math.floor(v / row)], v * 3)
-    normals[v * 3 + 1] = 1
-  }
-  const indices = new Uint32Array(n * n * 6)
-  for (let q = 0; q < n * n; q++) {
-    const a = Math.floor(q / n) * row + (q % n)
-    indices.set([a, a + row, a + 1, a + 1, a + row, a + row + 1], q * 6)
-  }
-  return { positions, normals, uvs: null, colors: null, indices }
-}
-
 // A large static surface cut in one level — a sea its waves carry (`cutContent.ts`, `refinable`) —
 // ran on one worker, its level 0 partition 1.3 to 2 s alone (#1677). Its spatial parts are now its
 // one level's groups, each clustered by the worker dealt it.
 test('a large cut in one level is spread over its helpers and is the cut of one worker, to the bit', async () => {
-  const drawn = gridDrawn(182)
+  const drawn = flatGridDrawn(182)
   const triangles = drawn.indices.length / 3
   assert.ok(triangles > 2 * 32_768, 'three spatial parts')
   assert.ok(sharesCut(drawn, true, false))

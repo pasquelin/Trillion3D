@@ -7,6 +7,30 @@ import {
   PLACEMENT_INFO_WORDS,
 } from '../dag/info/placementInfoLayout.ts'
 
+/** A source of placements of no offsets, page, switch or layer, each reading the row `row` gives
+ *  for its rank, its bounds centred at the origin; `overrides` replaces any answer. */
+export function copySource(
+  row: PlacementInfoSource['row'],
+  overrides: Partial<PlacementInfoSource> = {},
+): PlacementInfoSource {
+  return {
+    deformWord: () => 0,
+    offsets: () => undefined,
+    hlod: () => 0,
+    switched: () => false,
+    infoShift: () => 0,
+    pageBase: () => 0,
+    outputs: () => undefined,
+    pageCount: () => 0,
+    row,
+    centre: (_, into) => into.fill(0),
+    drawsCopy: () => {},
+    cullMoved: () => {},
+    layer: () => 0,
+    ...overrides,
+  }
+}
+
 /** The `word` of the records the placements write for `rows`, by rank — the `offset`-th past it —:
  *  each placement reading the row `copies` names for its rank, none by default, its bounds centred
  *  at `centres[rank]` (the origin by default), on coplanar layer `layers[rank]` (0 by default), drawn

@@ -25,13 +25,12 @@ function loadingRt(veil?: boolean) {
   return { rt, arriving, clock, said }
 }
 
-test('veiled by default, the images are withheld while the view ahead loads, the loop given the whole frame', () => {
-  const { rt, arriving, clock, said } = loadingRt()
-  followFirstImage(rt)
-  assert.deepEqual(
-    [rt.run.imageWithheld, rt.run.initialLoad, clock, said],
-    [true, true, ['widen'], []],
-  )
+/** The view loaded, the first image said once; then slow streaming blocks, the image `withheld`. */
+function loadedThenBlocked(
+  { rt, arriving, said }: ReturnType<typeof loadingRt>,
+  withheld: boolean,
+  message: string,
+) {
   arriving.now = false
   followFirstImage(rt)
   assert.deepEqual(
@@ -40,24 +39,28 @@ test('veiled by default, the images are withheld while the view ahead loads, the
   )
   Object.assign(rt.run, { streamingBlocks: true })
   followFirstImage(rt)
-  assert.equal(rt.run.imageWithheld, true, 'withheld while slow streaming blocks')
+  assert.equal(rt.run.imageWithheld, withheld, message)
+}
+
+test('veiled by default, the images are withheld while the view ahead loads, the loop given the whole frame', () => {
+  const loading = loadingRt()
+  const { rt, clock, said } = loading
+  followFirstImage(rt)
+  assert.deepEqual(
+    [rt.run.imageWithheld, rt.run.initialLoad, clock, said],
+    [true, true, ['widen'], []],
+  )
+  loadedThenBlocked(loading, true, 'withheld while slow streaming blocks')
 })
 
 test('unveiled, every image is shown as it is drawn while the view loads, and after it', () => {
-  const { rt, arriving, clock, said } = loadingRt(false)
+  const loading = loadingRt(false)
+  const { rt, clock, said } = loading
   followFirstImage(rt)
   assert.deepEqual(
     [rt.run.imageWithheld, rt.run.initialLoad, clock, said],
     [false, true, ['narrow'], []],
     'shown, the load under way',
   )
-  arriving.now = false
-  followFirstImage(rt)
-  assert.deepEqual(
-    [rt.run.imageWithheld, rt.run.initialLoad, said],
-    [false, false, ['first-image']],
-  )
-  Object.assign(rt.run, { streamingBlocks: true })
-  followFirstImage(rt)
-  assert.equal(rt.run.imageWithheld, false, 'never withheld')
+  loadedThenBlocked(loading, false, 'never withheld')
 })

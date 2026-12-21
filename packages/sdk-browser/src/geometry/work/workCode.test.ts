@@ -21,6 +21,20 @@ import type { PageWorkerGreeting } from './pool.ts'
 
 const MODULE = readFileSync(join(import.meta.dirname, '../../wasm/kernels.wasm'))
 
+/** One triangle facing +z, packed for a cut. */
+const oneTriangle = () =>
+  packDrawn(
+    {
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      uvs: null,
+      colors: null,
+      indices: new Uint32Array([0, 1, 2]),
+    },
+    false,
+    false,
+  )
+
 test('a cut refused by name is raised by that name on the thread that asked', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response(MODULE))
   t.mock.method(WebAssembly, 'instantiate', () => {
@@ -28,15 +42,8 @@ test('a cut refused by name is raised by that name on the thread that asked', as
       'WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance',
     )
   })
-  const drawn = {
-    positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
-    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
-    uvs: null,
-    colors: null,
-    indices: new Uint32Array([0, 1, 2]),
-  }
   await assert.rejects(
-    cutPagesOffThread('cut', packDrawn(drawn, false, false)),
+    cutPagesOffThread('cut', oneTriangle()),
     (error: EngineError) => error.code === 'MEMORY_REFUSED' && /reload/.test(error.message),
   )
 })
@@ -82,14 +89,7 @@ test('a cut waits for the module compiled once here, and every worker of the poo
     const warmed = './workCode.ts?warmed'
     const code = (await import(warmed)) as typeof import('./workCode.ts')
     code.admit(8)
-    const drawn = {
-      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
-      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
-      uvs: null,
-      colors: null,
-      indices: new Uint32Array([0, 1, 2]),
-    }
-    void code.cutPagesOffThread('cut', packDrawn(drawn, false, false))
+    void code.cutPagesOffThread('cut', oneTriangle())
     for (let i = 0; i < 100 && !HeldWorker.made.length; i++)
       await new Promise((resolve) => setTimeout(resolve, 5))
     const workers = code.poolWorkers()!

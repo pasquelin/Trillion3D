@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { layoutOver } from './layout.fixture.ts'
-import type { PlacementInfoSource } from '../../geometry/cluster/placementInfo.ts'
+import { copySource } from '../../geometry/cluster/placementInfo.fixture.ts'
 import { PLACEMENT_INFO_BYTES } from '../../geometry/dag/info/placementInfoLayout.ts'
 import { INSTANCE_DATA_STRIDE, type PlacementOf } from '../../placement/rows/rows.ts'
 import { compactList, renumberHeld, renumberingOf } from '../../placement/ranks/rankMap.ts'
@@ -29,21 +29,7 @@ test('the placements’ records keep each record at its new rank, as it was last
     { rows: { instanceData }, index: 0 } as unknown as PlacementOf,
   ]
   const culled: number[] = []
-  info.bind({
-    deformWord: () => 0,
-    offsets: () => undefined,
-    hlod: () => 0,
-    switched: () => false,
-    infoShift: () => 0,
-    pageBase: () => 0,
-    outputs: () => undefined,
-    pageCount: () => 0,
-    row: (rank) => rows[rank],
-    centre: (_, into) => into.fill(0),
-    drawsCopy: () => {},
-    cullMoved: (rank) => void culled.push(rank),
-    layer: () => 0,
-  } satisfies PlacementInfoSource)
+  info.bind(copySource((rank) => rows[rank], { cullMoved: (rank) => void culled.push(rank) }))
   let bytes = 0
   const device = {
     queue: {
