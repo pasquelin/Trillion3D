@@ -180,7 +180,7 @@ export class Scene extends Object3D {
     const priority =
       options.priority === undefined
         ? undefined
-        : resolveSetting(MODEL_PRIORITY, options.priority as never, 'scene.load')
+        : resolveSetting(MODEL_PRIORITY, options.priority, 'scene.load')
     const address = model instanceof URL ? model.href : model
     let loaded: LoadedModel
     if (typeof address === 'string') loaded = await loader(address, options)

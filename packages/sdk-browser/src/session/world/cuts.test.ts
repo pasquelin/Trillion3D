@@ -295,7 +295,7 @@ test('a cut is ranked by the highest load priority of the meshes that asked it',
   const order = widenCutOrder({ view: () => ({ eye: [0.5, 0.5, 0], axis: [0, 0, -1] }) }, plain)
   assert.equal(order.priority, LOAD_PRIORITY.normal)
   const player = object.mesh(shape, material.meshStandard())
-  ;(player as { loadPriority: unknown }).loadPriority = 'critical'
+  player.loadPriority = 'critical'
   player.position.set(0, 0, 10)
   player.updateMatrixWorld()
   widenCutOrder(order, player)

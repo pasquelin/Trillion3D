@@ -44,8 +44,8 @@ test('a mesh beside or behind the view never holds the first image', () => {
 test('a critical mesh holds the first image wherever it stands; a deferred one never does', () => {
   const behind = crate(0, 50),
     ahead = crate(0, -5)
-  ;(behind as { loadPriority: unknown }).loadPriority = 'critical'
-  ;(ahead as { loadPriority: unknown }).loadPriority = 'deferred'
+  behind.loadPriority = 'critical'
+  ahead.loadPriority = 'deferred'
   assert.equal(readingHolds(new Set([behind]), holds), true, 'critical, behind the view')
   assert.equal(readingHolds(new Set([ahead]), holds), false, 'deferred, ahead')
 })

@@ -14,7 +14,7 @@ const mesh = () => new Mesh(box(), new Material('meshStandard'))
 test('an object holds a word of the scale as its mark, a number as itself', () => {
   const one = mesh()
   assert.equal(one.loadPriority, 128, 'normal by default')
-  ;(one as { loadPriority: unknown }).loadPriority = 'critical'
+  one.loadPriority = 'critical'
   assert.equal(one.loadPriority, 0)
   one.loadPriority = 200
   assert.equal(one.loadPriority, 200)
@@ -28,7 +28,7 @@ test('a mesh loads by the nearest priority written on it or above it, normal whe
     part = mesh(),
     own = mesh()
   model.add(part, own)
-  ;(model as { loadPriority: unknown }).loadPriority = 'deferred'
+  model.loadPriority = 'deferred'
   own.loadPriority = 64
   assert.equal(loadPriorityOf(part), 255, 'the model’s')
   assert.equal(loadPriorityOf(own), 64, 'its own')
@@ -40,8 +40,8 @@ test('a priority written normal is its node’s own, under a parent of another; 
     trailer = mesh(),
     wheel = mesh()
   vehicle.add(trailer, wheel)
-  ;(vehicle as { loadPriority: unknown }).loadPriority = 'critical'
-  ;(trailer as { loadPriority: unknown }).loadPriority = 'normal'
+  vehicle.loadPriority = 'critical'
+  trailer.loadPriority = 'normal'
   assert.equal(
     loadPriorityOf(trailer),
     128,
@@ -53,7 +53,7 @@ test('a priority written normal is its node’s own, under a parent of another; 
   const model = new Group(),
     piece = mesh()
   model.add(piece)
-  ;(model as { loadPriority: unknown }).loadPriority = 'deferred'
+  model.loadPriority = 'deferred'
   piece.loadPriority = 128
   assert.equal(
     loadPriorityOf(piece),

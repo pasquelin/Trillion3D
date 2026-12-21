@@ -485,28 +485,44 @@ export function offsetSwitchValues(
   )
 }
 
-/** Defines the switches as properties of `proto`, a scene node's prototype: each field a light or
- *  a mesh takes by name checked as a write by name of it checks it, with its very error
- *  (`nodeChecker`, its kinds read once) — any other node's as a mesh's, named `object` —; a switch
- *  no write by name takes (`shadowCapsules`, the stencil mask) by its own rule, with its
- *  `RangeError`. Each held as its unchecked store too (`defineStore`). */
+/** The accessor of the switch `property` held by `rule`: each field a light or a mesh takes by
+ *  name checked as a write by name of it checks it, with its very error (`nodeChecker`, its kinds
+ *  read once) — any other node's as a mesh's, named `object` —; a switch no write by name takes
+ *  (`shadowCapsules`, the stencil mask) by its own rule, with its `RangeError`. */
+function switchAccessor(property: string, rule: (typeof SWITCHES)[OffsetSwitchProperty]) {
+  const check = fieldKind('Mesh', property) === undefined ? undefined : nodeChecker(property)
+  return {
+    get(this: object) {
+      return rule.shown(offsetSwitchesOf(this))
+    },
+    set(this: SwitchNode, written: unknown) {
+      if (check === undefined) refuse(property, rule, written)
+      assignRule(this, rule, check === undefined ? written : check(this, written))
+    },
+  }
+}
+
+/** The accessor of the load priority's switch, for the typed accessors of its class
+ *  (`Object3D.loadPriority`: a word or a number written, its number read). */
+export const loadPriorityAccessor = () => switchAccessor('loadPriority', SWITCHES.loadPriority)
+
+/** Defines the switches as properties of `proto`, a scene node's prototype (`switchAccessor`),
+ *  each held as its unchecked store too (`defineStore`). A switch its class gives typed accessors of
+ *  its own keeps them, made enumerable as the others: they call its accessor
+ *  (`loadPriorityAccessor`). */
 export function defineOffsetSwitches(proto: object) {
   for (const [property, rule] of RULES) {
-    const check = fieldKind('Mesh', property) === undefined ? undefined : nodeChecker(property)
     defineStore(proto, property, function (this: SwitchNode, value: unknown) {
       assignRule(this, rule, value)
     })
-    Object.defineProperty(proto, property, {
-      configurable: true,
-      enumerable: true,
-      get(this: object) {
-        return rule.shown(offsetSwitchesOf(this))
-      },
-      set(this: SwitchNode, written: unknown) {
-        if (check === undefined) refuse(property, rule, written)
-        assignRule(this, rule, check === undefined ? written : check(this, written))
-      },
-    })
+    const typed = Object.getOwnPropertyDescriptor(proto, property)?.get !== undefined
+    Object.defineProperty(
+      proto,
+      property,
+      typed
+        ? { enumerable: true }
+        : { configurable: true, enumerable: true, ...switchAccessor(property, rule) },
+    )
   }
 }
 
