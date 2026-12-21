@@ -7,7 +7,7 @@
 // that draws none is the decode it ever was, binding no table more.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { placementWords } from './placementInfo.fixture.ts'
+import { copySource, placementWords } from './placementInfo.fixture.ts'
 import { createPlacementInfo } from './placementInfo.ts'
 import { createPlacementRows } from '../../placement/rows/rows.ts'
 import { seatInstanceData } from '../../session/world/models/copySeat.ts'
@@ -106,15 +106,7 @@ test('a record of a copy tells the session it draws copies; a record of none tel
   const rows = createPlacementRows(3)
   seatInstanceData(rows, 1, 0.25, 0)
   const placed = [undefined, { rows, index: 1 }, { rows, index: 2 }]
-  info.bind({
-    ...{ deformWord: () => 0, offsets: () => undefined, hlod: () => 0, infoShift: () => 0 },
-    switched: () => false,
-    ...{ pageBase: () => 0, outputs: () => undefined, pageCount: () => 0, centre: () => {} },
-    row: (rank) => placed[rank],
-    drawsCopy: () => void told++,
-    cullMoved: () => {},
-    layer: () => 0,
-  })
+  info.bind(copySource((rank) => placed[rank], { centre: () => {}, drawsCopy: () => void told++ }))
   info.markAll(3)
   const device = { queue: { writeBuffer() {} } } as unknown as GPUDevice
   const buffer = { size: 3 * PLACEMENT_INFO_BYTES } as GPUBuffer
@@ -131,21 +123,13 @@ test('a record tells whether its copy fades and when the point it is culled at m
     moved: number[] = []
   let centre = [0, 5, 0]
   const info = createPlacementInfo()
-  info.bind({
-    deformWord: () => 0,
-    offsets: () => undefined,
-    hlod: () => 0,
-    switched: () => false,
-    infoShift: () => 0,
-    pageBase: () => 0,
-    outputs: () => undefined,
-    pageCount: () => 0,
-    row: (rank) => placed[rank],
-    centre: (_rank, into) => into.set(centre),
-    drawsCopy: (fade) => void fades.push(fade),
-    cullMoved: (rank) => void moved.push(rank),
-    layer: () => 0,
-  })
+  info.bind(
+    copySource((rank) => placed[rank], {
+      centre: (_rank, into) => into.set(centre),
+      drawsCopy: (fade) => void fades.push(fade),
+      cullMoved: (rank) => void moved.push(rank),
+    }),
+  )
   const device = { queue: { writeBuffer() {} } } as unknown as GPUDevice
   const records = { size: 4 * PLACEMENT_INFO_BYTES } as GPUBuffer
   const flush = () => info.flush(device, records, { size: 0 } as GPUBuffer, false)
