@@ -22,7 +22,11 @@ import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { runtime } from '../../frame/slots/passSlotRun.fixture.ts'
 import { REFLECTIONS_SLOT } from './engine.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { pipelinesCompiling, programsAsked } from '../../lighting/deferred/compileLedger.ts'
+import {
+  pipelinesCompiling,
+  programsAsked,
+  swapsSettled,
+} from '../../lighting/deferred/compileLedger.ts'
 import { held, refusingTrace, TRACE, tracedWorld, until } from './tracedWorld.fixture.ts'
 import {
   openedAfterStop,
@@ -50,10 +54,13 @@ test('an image wants the code only where it would trace: the module on, a lit vi
   assert.equal(wanted(viewed(true, glassOff)), false, 'the module off: none traced, glass or not')
   const { passSlot } = await import('./reflectionsCode.ts')
   const { device } = fakeDevice()
+  // The kernels are asked swapped in (`askReflectionKernels`), which `programsAsked` never counts:
+  // an ask is seen by the swaps a page's read would wait for.
   passSlot.ask?.(viewed(false), device)
-  assert.equal(programsAsked(device), 0, 'a raw view asks no kernel')
+  assert.equal(swapsSettled(device), undefined, 'a raw view asks no kernel')
   passSlot.ask?.(viewed(true, glass), device)
-  assert.equal(programsAsked(device), 0, 'the see-through surfaces alone: none either')
+  assert.equal(swapsSettled(device), undefined, 'the see-through surfaces alone: none either')
+  assert.equal(programsAsked(device), 0, 'nor any program the next image would wait for')
 })
 
 test("the module off resolves the reflections' settings as `reflectionQuality: 'off'`, whatever the setting says; on, the setting decides", () => {
