@@ -62,11 +62,15 @@ const pool = createWorkerLatch(() => {
     ?.hardwareConcurrency
   return createPageWorkPool(pageWorkerCount(cores, admissionLimit), () => shared ?? undefined)
 })
-/** The pool opened for a task `asked` under its epoch, its module's compile asked (`share`). */
+/** The pool opened for a task `asked` under its epoch, its module's compile asked for its workers
+ *  (`share`). Where no pool opens — no `Worker`, a pool broken — nothing is compiled for them: a
+ *  task that runs the kernels on this thread asks the compile itself (`KERNEL_OPS`), and one that
+ *  runs none, as the acceleration structures' parse, reads no module. */
 function openPool(asked: number | undefined) {
-  void share()
   const open = pool.open(asked)
-  if (open && shared !== undefined) open.warm()
+  if (!open) return open
+  void share()
+  if (shared !== undefined) open.warm()
   return open
 }
 /** The pool opened and its workers started as a world asks to open, ahead of its first task — its
