@@ -170,97 +170,117 @@ export function contentsArriving(
   { state, resolves, contents }: WorldRuntimeParts,
   standIn: MeshStandIn = NO_STAND_IN,
 ) {
-  let round = -1
+  const marks = new ArrivalMarks(state, contents)
   // The seat and joins the first image waits for, read at the first call past the reads.
   const first: Joins = { seat: -1, joined: undefined }
+  /** Whether a later round of the pass reads, or asks for the next, a mesh new to it that holds. */
+  const laterHolds = (holds?: BoxHolds) =>
+    state.rounds < marks.round + LATER_ROUNDS_HELD &&
+    (readingHolds(contents.reading ?? EMPTY, holds, standIn, marks.fresh) ||
+      readingHolds(contents.toRead ?? EMPTY, holds, standIn, marks.unread))
+  /** Whether a mesh new to a later round, landed, that `holds` keeps waits for its seat or joins. */
+  const landedHolds = (holds?: BoxHolds) =>
+    marks.landed.some((group) => readingHolds(group.meshes, holds, standIn))
+  return (holds?: BoxHolds) => {
+    if (marks.round < 0) marks.round = state.rounds + (resolves.running ? 1 : 0)
+    marks.mark()
+    marks.settle()
+    // The round under way ended, or its pass did, by a throw too; till then, only the meshes it
+    // still reads that the view's band 1 holds, or whose box is not known (`readingHolds`).
+    if (resolves.running) {
+      if (state.rounds < marks.round && readingHolds(contents.reading, holds, standIn)) return true
+      if (laterHolds(holds)) return true
+    }
+    if (landedHolds(holds)) return true
+    if (first.seat < 0) first.seat = marks.nextSeat()
+    return state.seats < first.seat || !marks.joinsThrough(first)
+  }
+}
+
+/** What `contentsArriving` marks of a world's resolution, the same for every call whatever its view
+ *  test: the round each mesh was first seen read in, the meshes new to a later round, and those
+ *  landed, by the seat that takes them. */
+class ArrivalMarks {
+  /** The round under way at the first ask, or the next if a pass runs; -1 till then. */
+  round = -1
   // The round each mesh was first seen read in since the first ask: one read again holds no more.
-  const firstRead = new WeakMap<Mesh, number>()
-  const fresh = (mesh: Mesh) => firstRead.get(mesh) === state.rounds
-  const unread = (mesh: Mesh) => !firstRead.has(mesh)
+  readonly firstRead = new WeakMap<Mesh, number>()
   // The meshes new to a later round of the pass, still read or asked for the next round; and those
   // landed, by the seat that takes them and the joins then in flight (`Landed`), till both are
   // through.
-  const readLater = new Set<Mesh>(),
-    landed: Landed[] = []
+  readonly readLater = new Set<Mesh>()
+  readonly landed: Landed[] = []
   // The count of changes of the lists last marked (`contents.listed`), and the round: a call that
   // finds them unchanged marks nothing again. None counted (`undefined`), each call marks them.
-  const last = { rounds: -1, listed: undefined as number | undefined }
+  readonly last = { rounds: -1, listed: undefined as number | undefined }
+  readonly state: WorldRuntimeParts['state']
+  readonly contents: WorldRuntimeParts['contents']
+  constructor(state: WorldRuntimeParts['state'], contents: WorldRuntimeParts['contents']) {
+    this.state = state
+    this.contents = contents
+  }
+  /** Whether `mesh` was first seen read in the round under way. */
+  readonly fresh = (mesh: Mesh) => this.firstRead.get(mesh) === this.state.rounds
+  /** Whether `mesh` was never seen read since the first ask. */
+  readonly unread = (mesh: Mesh) => !this.firstRead.has(mesh)
   /** Every mesh the round reads marked with the round it was first seen read in; the meshes new to
    *  a later round, read or asked never read, kept — one asked may be read and land between two
    *  calls —; and those in neither list since, landed, filed by their seat. Whatever view test is
    *  asked after: every call reads the same marks. */
-  const mark = () => {
+  mark() {
+    const { state, contents, last, firstRead, readLater } = this
     const listed = contents.listed
     if (listed !== undefined && last.listed === listed && last.rounds === state.rounds) return
     Object.assign(last, { rounds: state.rounds, listed })
     const reading = contents.reading ?? EMPTY,
       toRead = contents.toRead ?? EMPTY
-    const window = state.rounds < round + LATER_ROUNDS_HELD,
-      later = state.rounds >= round && window
+    const window = state.rounds < this.round + LATER_ROUNDS_HELD,
+      later = state.rounds >= this.round && window
     for (const mesh of reading)
       if (!firstRead.has(mesh)) {
         firstRead.set(mesh, state.rounds)
         if (later) readLater.add(mesh)
       }
     // What is asked is read by a later round.
-    if (window) for (const mesh of toRead) if (unread(mesh)) readLater.add(mesh)
+    if (window) for (const mesh of toRead) if (this.unread(mesh)) readLater.add(mesh)
     let seated: Landed | undefined
     for (const mesh of readLater)
       if (!reading.has(mesh) && !toRead.has(mesh)) {
         readLater.delete(mesh)
-        seated ??= landedBy(nextSeat())
+        seated ??= this.landedBy(this.nextSeat())
         seated.meshes.add(mesh)
       }
   }
   /** The seat that takes what lands now: the one asked, or the next one. */
-  const nextSeat = () => state.seats + (state.seatWanted ? 1 : 0)
+  nextSeat() {
+    return this.state.seats + (this.state.seatWanted ? 1 : 0)
+  }
   /** Whether the joins in flight once `group`'s seat was taken are through (`contents.joining`),
    *  read at the first call that asks. */
-  const joinsThrough = (group: Joins) => {
+  joinsThrough(group: Joins) {
     if (group.joined === undefined) {
-      const joining = contents.joining
+      const joining = this.contents.joining
       group.joined = !joining
       void joining?.then(() => (group.joined = true))
     }
     return group.joined
   }
   /** The meshes landed that the seat `at` takes, filed once (`landed`). */
-  const landedBy = (at: number) => {
-    const found = landed.find((group) => group.seat === at)
+  landedBy(at: number) {
+    const found = this.landed.find((group) => group.seat === at)
     if (found) return found
     const group: Landed = { seat: at, joined: undefined, meshes: new Set() }
-    landed.push(group)
+    this.landed.push(group)
     return group
   }
   /** The groups landed whose seat and joins are through let go; the joins of each seat taken
    *  read as it is (`contents.joining`). Whatever view test is asked. */
-  const settle = () => {
+  settle() {
+    const { landed } = this
     for (let at = landed.length - 1; at >= 0; at--) {
       const group = landed[at]
-      if (state.seats >= group.seat && joinsThrough(group)) landed.splice(at, 1)
+      if (this.state.seats >= group.seat && this.joinsThrough(group)) landed.splice(at, 1)
     }
-  }
-  /** Whether a later round of the pass reads, or asks for the next, a mesh new to it that holds. */
-  const laterHolds = (holds?: BoxHolds) =>
-    state.rounds < round + LATER_ROUNDS_HELD &&
-    (readingHolds(contents.reading ?? EMPTY, holds, standIn, fresh) ||
-      readingHolds(contents.toRead ?? EMPTY, holds, standIn, unread))
-  /** Whether a mesh new to a later round, landed, that `holds` keeps waits for its seat or joins. */
-  const landedHolds = (holds?: BoxHolds) =>
-    landed.some((group) => readingHolds(group.meshes, holds, standIn))
-  return (holds?: BoxHolds) => {
-    if (round < 0) round = state.rounds + (resolves.running ? 1 : 0)
-    mark()
-    settle()
-    // The round under way ended, or its pass did, by a throw too; till then, only the meshes it
-    // still reads that the view's band 1 holds, or whose box is not known (`readingHolds`).
-    if (resolves.running) {
-      if (state.rounds < round && readingHolds(contents.reading, holds, standIn)) return true
-      if (laterHolds(holds)) return true
-    }
-    if (landedHolds(holds)) return true
-    if (first.seat < 0) first.seat = nextSeat()
-    return state.seats < first.seat || !joinsThrough(first)
   }
 }
 
