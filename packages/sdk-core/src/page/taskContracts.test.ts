@@ -6,8 +6,9 @@ import { pageWorkerCount } from './taskContracts.ts'
 
 test("the pool takes every core but the main thread's, two at least on two cores or more, one on one, and eight at most, within the admission", () => {
   assert.equal(pageWorkerCount(6, 128), 5) // cores, the main thread's left
-  assert.equal(pageWorkerCount(9, 128), 8) // the main thread's left, at the ceiling
-  assert.equal(pageWorkerCount(24, 128), 8) // eight at most: an instance's memory each, and a cut shared out gains little more
+  assert.equal(pageWorkerCount(12, 128), 11) // the main thread's left, under the ceiling: the 11 the load was measured with
+  assert.equal(pageWorkerCount(17, 128), 16) // the main thread's left, at the ceiling
+  assert.equal(pageWorkerCount(64, 128), 16) // sixteen at most: an instance's memory each
   assert.equal(pageWorkerCount(8, 2), 2) // tightest admission
   assert.equal(pageWorkerCount(24, 3), 3) // the admission under the ceiling
   assert.equal(pageWorkerCount(2, 10), 2) // two at least: a cut shared out on one worker waits on its slowest task
