@@ -309,24 +309,31 @@ export function sharedBeside(
       ? []
       : Object.keys(outputs[file]!.inputs).map((input) => resolve(root, input)),
   )
-  const named = new Map(Object.keys(metafile.inputs).map((input) => [resolve(root, input), input]))
-  const refused = new Map<string, boolean>()
-  const refuses = (path: string): boolean => {
-    const known = refused.get(path)
-    if (known !== undefined) return known
-    refused.set(path, false) // a cycle refuses nothing more than its members
-    const input = named.get(path)
-    const imports = input === undefined ? [] : metafile.inputs[input]!.imports
-    const verdict =
-      (existsSync(path) && !may(path)) ||
-      imports.some(
-        ({ path: next, kind }) => kind === 'import-statement' && refuses(resolve(root, next)),
-      )
-    refused.set(path, verdict)
-    return verdict
+  // A module refuses where it, or one it imports statically at any depth, is one `may` refuses:
+  // walked back from each refused module through its importers, so a cycle needs no answer of a
+  // module still under way.
+  const importers = new Map<string, string[]>()
+  for (const [input, { imports }] of Object.entries(metafile.inputs))
+    for (const { path: next, kind } of imports) {
+      if (kind !== 'import-statement') continue
+      const target = resolve(root, next)
+      const all = importers.get(target)
+      if (all) all.push(resolve(root, input))
+      else importers.set(target, [resolve(root, input)])
+    }
+  const modules = new Set([
+    ...Object.keys(metafile.inputs).map((input) => resolve(root, input)),
+    ...importers.keys(),
+  ])
+  const refused = new Set<string>()
+  const walk = [...modules].filter((path) => existsSync(path) && !may(path))
+  for (let path = walk.pop(); path !== undefined; path = walk.pop()) {
+    if (refused.has(path)) continue
+    refused.add(path)
+    walk.push(...(importers.get(path) ?? []))
   }
   return [...new Set(shared)].filter(
-    (path) => existsSync(path) && !entries.has(path) && !refuses(path),
+    (path) => existsSync(path) && !entries.has(path) && !refused.has(path),
   )
 }
 
