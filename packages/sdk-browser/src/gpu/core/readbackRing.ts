@@ -36,6 +36,8 @@ interface Staging<T> {
   range?: number
   /** What the frame that took the buffer says of its copy, given back to `read`. */
   tag: T
+  /** The reference capture's watch it was made under (`watchRingGrowth`), none outside one. */
+  grownUnder?: RingGrowth
   /** The mapping's callbacks, made once with the buffer: a frame allocates no closure. */
   mapped(): void
   failed(): void
@@ -144,6 +146,7 @@ function grownDuring<T>(
   letGo: (staging: Staging<T>) => void,
 ) {
   const { mapped, failed } = staging
+  staging.grownUnder = growth
   const after = () => void (growth.released && letGo(staging))
   staging.mapped = () => {
     try {
@@ -208,14 +211,17 @@ function createStagingPool<T>(
       all.push(staging)
       sized.bytes += staging.buffer.size
     })
-  /** A free buffer of `bytes` at least: one held, made again when too small, or a new one. */
+  /** A free buffer of `bytes` at least: one held, made again when too small, or a new one. One
+   *  outgrown while a reference capture watches is set aside, unless that watch made it: then it
+   *  was never the ring's before the capture, and goes now. */
   const freeOf = (bytes: number) => {
     const staging = free.pop()
     if (!staging) return room() ? make(bytes) : undefined
     if (staging.buffer.size >= bytes) return staging
     all.splice(all.indexOf(staging), 1)
     sized.bytes -= staging.buffer.size
-    if (watched?.device === device && !options.eager) setAside(watched, staging)
+    if (watched?.device === device && !options.eager && staging.grownUnder !== watched)
+      setAside(watched, staging)
     else staging.buffer.destroy()
     return make(bytes)
   }

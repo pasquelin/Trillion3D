@@ -230,3 +230,28 @@ test('a held buffer too small for a take while a reference capture draws is put 
   await turns(1)
   assert.equal(ring.bytes, held, 'the buffer put back serves the next take')
 })
+
+test('a buffer made during a reference capture and then too small for a later take of it is destroyed, never set aside: the ring holds at its release what it held before', async () => {
+  const { device, destroyed } = fakeDevice()
+  const ring = createReadbackRing(device, { label: 'r', bytes: 16, count: 1 }, () => {})
+  const frame = (bytes?: number) => void (ring.take(undefined, bytes) && ring.submitted())
+  frame()
+  await turns(1)
+  const held = ring.bytes
+  const release = watchRingGrowth(device)
+  frame(64)
+  await turns(1)
+  // The buffer made for the 64-byte take is outgrown by a larger take in the same capture.
+  frame(128)
+  await turns(1)
+  assert.equal(ring.bytes, 128)
+  release()
+  assert.deepEqual(
+    [ring.bytes, destroyed.length],
+    [held, 2],
+    'the one held put back alone, both made for the capture destroyed',
+  )
+  frame()
+  frame()
+  assert.equal(ring.held(), 1, 'the ring holds its count, no extra buffer')
+})
