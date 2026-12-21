@@ -58,32 +58,62 @@ export function createWorldContents(
 ) {
   const state = newContentsState(scene, notices, clock, hooks)
   const { materials, members, stale } = state
-  return joined({
-    ...contentsTables(state),
-    ...contentsMaterials(state),
-    moved: (node: Object3D) => moved(state, node),
-    get seatEpoch() {
-      return state.seatEpoch
+  return joined(
+    {
+      ...contentsTables(state),
+      ...contentsMaterials(state),
+      moved: (node: Object3D) => moved(state, node),
+      get seatEpoch() {
+        return state.seatEpoch
+      },
+      /** Resolves what changed (`resolve`); `landed` hears each mesh ready to seat, `counted` the
+       *  meshes read and landed. */
+      resolve: (landed?: () => void, counted?: Counted) => resolve(state, landed, counted),
+      seat: (session?: ModelSession) => seat(state, session),
+      handOver: (session?: ModelSession) => handOver(state, session),
+      /** A mesh's geometry or material was written: it is read again on the next resolve, its
+       *  geometry's change heard on this frame (`dynamic/dynamic.ts`, `heard`). */
+      stale(mesh: Mesh) {
+        members.retype(mesh)
+        stale.add(mesh)
+        state.cuts.dynamic.heard(mesh.geometry)
+      },
+      /** Whether an entry was repainted since the last take (`repainted`). */
+      get repaintPending() {
+        return materials.repaintPending
+      },
+      get staleCount() {
+        return stale.size
+      },
+      dispose: () => dispose(state),
+      /** `parent`'s children changed: read at the next resolve. */
+      changed: members.changed,
+      /** A node entered the scene (`SceneLink.entered`). */
+      entered: members.entered,
+      /** Whether the session draws `model`: joined and shown (`ModelJoins.shown`). */
+      modelDrawn: (model: object) => state.joins.shown(model as LoadedModel),
+      /** Settles once the batches and models handed to the session have been taken or refused. */
+      get joining() {
+        return joining(state)
+      },
+      plan: () => plan(state),
+      /** The surfaces of the meshes the last opening found on their way, read live by its session
+       *  (`MeasuredWorldOptions.declared`), until they joined. */
+      declared: state.declared.surfaces,
+      /** The revision of the scene's shape: it moves whenever a node, a loaded model among them,
+       *  entered or left (`members.ts`, `shape`). */
+      get shape() {
+        return members.shape
+      },
     },
-    /** Resolves what changed (`resolve`); `landed` hears each mesh ready to seat, `counted` the
-     *  meshes read and landed. */
-    resolve: (landed?: () => void, counted?: Counted) => resolve(state, landed, counted),
-    seat: (session?: ModelSession) => seat(state, session),
-    handOver: (session?: ModelSession) => handOver(state, session),
-    /** A mesh's geometry or material was written: it is read again on the next resolve, its
-     *  geometry's change heard on this frame (`dynamic/dynamic.ts`, `heard`). */
-    stale(mesh: Mesh) {
-      members.retype(mesh)
-      stale.add(mesh)
-      state.cuts.dynamic.heard(mesh.geometry)
-    },
-    /** Whether an entry was repainted since the last take (`repainted`). */
-    get repaintPending() {
-      return materials.repaintPending
-    },
-    get staleCount() {
-      return stale.size
-    },
+    contentsReading(state),
+  )
+}
+
+/** What a session's first image may wait for, mesh by mesh (`contentsArriving`): the meshes a
+ *  resolution reads, and the count of their changes. */
+function contentsReading(state: ContentsState) {
+  return {
     /** The meshes the resolution under way reads and has not landed yet: what a session's first
      *  image may wait for, mesh by mesh (`contentsArriving`); none listed outside a pass's read. */
     get reading(): ReadonlySet<Mesh> | undefined {
@@ -92,34 +122,14 @@ export function createWorldContents(
     /** The meshes the next resolve reads (`stale`): what a session's first image may wait for
      *  while the pass under way runs on (`contentsArriving`). */
     get toRead(): ReadonlySet<Mesh> {
-      return stale
+      return state.stale
     },
     /** Moves at each change of `reading` and `toRead`, in place too: what reads them keeps what it
      *  found while it stands (`contentsArriving`). */
     get listed() {
       return state.lists.listed
     },
-    dispose: () => dispose(state),
-    /** `parent`'s children changed: read at the next resolve. */
-    changed: members.changed,
-    /** A node entered the scene (`SceneLink.entered`). */
-    entered: members.entered,
-    /** Whether the session draws `model`: joined and shown (`ModelJoins.shown`). */
-    modelDrawn: (model: object) => state.joins.shown(model as LoadedModel),
-    /** Settles once the batches and models handed to the session have been taken or refused. */
-    get joining() {
-      return joining(state)
-    },
-    plan: () => plan(state),
-    /** The surfaces of the meshes the last opening found on their way, read live by its session
-     *  (`MeasuredWorldOptions.declared`), until they joined. */
-    declared: state.declared.surfaces,
-    /** The revision of the scene's shape: it moves whenever a node, a loaded model among them,
-     *  entered or left (`members.ts`, `shape`). */
-    get shape() {
-      return members.shape
-    },
-  })
+  }
 }
 
 /** The tables a world's contents hold, which its runtime, its link and its session read. */
@@ -347,6 +357,31 @@ class ListedSet<T> extends Set<T> {
   }
 }
 
+/** The models of a world's contents: their graphs and rows, the watch on their destroy, their
+ *  joins to the session and the materials their placements wear. */
+function contentsModels(
+  scene: Object3D,
+  notices: WorldNotices,
+  {
+    ranks,
+    poses,
+    materials,
+    refused,
+  }: Pick<ContentsState, 'ranks' | 'poses' | 'materials'> & {
+    refused: (what: string, reason: string) => void
+  },
+) {
+  const worldModels = createWorldModels(ranks)
+  const watch = createModelWatch()
+  const joins = createModelJoins({ scene, models: worldModels, poses, refused })
+  const dressing = createPlacedMaterials({
+    ...{ models: worldModels, materials, refused, record: joins.record },
+    write: (model) => poses.writeModel(worldModels, model, rootedUnder(model, scene, true)),
+    notDrawn: (what, reason) => noticeOverrideNotDrawn(notices, what, reason),
+  })
+  return { worldModels, watch, joins, dressing }
+}
+
 /** The state of a world's contents: the cuts, materials, poses and ranks, and the batches, members
  *  and joins built over them; its assemblies ask the runtime by `hooks`. */
 function newContentsState(
@@ -367,14 +402,8 @@ function newContentsState(
     })
   const ranks = createWorldRanks()
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)
-  const worldModels = createWorldModels(ranks)
-  const watch = createModelWatch()
-  const joins = createModelJoins({ scene, models: worldModels, poses, refused })
-  const dressing = createPlacedMaterials({
-    ...{ models: worldModels, materials, refused, record: joins.record },
-    write: (model) => poses.writeModel(worldModels, model, rootedUnder(model, scene, true)),
-    notDrawn: (what, reason) => noticeOverrideNotDrawn(notices, what, reason),
-  })
+  const models = { ranks, poses, materials, refused }
+  const { worldModels, watch, joins, dressing } = contentsModels(scene, notices, models)
   const letGone: Seat[] = []
   const batches = worldBatches({ poses, materials, ranks, letGone }, refused, hooks)
   const state: ContentsState = {
