@@ -3,13 +3,14 @@
 // whose resolution runs, and the view band 1 they test against.
 import assert from 'node:assert/strict'
 import type { contentsArriving } from './runtimeParts.ts'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 type Parts = Parameters<typeof contentsArriving>[0]
 
 /** A flight handed to the session, settled by `land`. */
 export function flight() {
-  let land!: () => void
-  const done = new Promise<void>((resolve) => (land = resolve))
+  const { promise: done, resolve: land } = createDeferred<void>()
   return { done, land }
 }
 
@@ -31,7 +32,7 @@ export function worldOf() {
 }
 
 /** The promise callbacks run: what a flight's landing settles. */
-export const turn = () => new Promise<void>((resolve) => setImmediate(resolve))
+export const turn = () => turns(1)
 
 /** A mesh as `meshWorldBox` reads it: a 2 m box at `(x, 0, z)`, its world matrix a translation. */
 export function meshAt(x: number, z: number) {

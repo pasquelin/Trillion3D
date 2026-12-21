@@ -402,8 +402,12 @@ function newContentsState(
     })
   const ranks = createWorldRanks()
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)
-  const models = { ranks, poses, materials, refused }
-  const { worldModels, watch, joins, dressing } = contentsModels(scene, notices, models)
+  const { worldModels, watch, joins, dressing } = contentsModels(scene, notices, {
+    ranks,
+    poses,
+    materials,
+    refused,
+  })
   const letGone: Seat[] = []
   const batches = worldBatches({ poses, materials, ranks, letGone }, refused, hooks)
   const state: ContentsState = {
