@@ -389,23 +389,27 @@ export function resolveNamed(
   return wire
 }
 
+/** Whether `value` is a vector `rule` takes: a list of its length, each a finite number in its
+ *  range. */
+function vectorFits(rule: Extract<SettingRule, { kind: 'vector' }>, value: unknown) {
+  // The bounds read by index: a destructuring walks an iterator, made at each check.
+  const range = rule.range ?? ANY_NUMBER,
+    low = range[0],
+    high = range[1]
+  return (
+    Array.isArray(value) &&
+    value.length === rule.default.length &&
+    value.every((n) => isFiniteNumber(n) && n >= low && n <= high)
+  )
+}
+
 /** Whether `value` is one `rule` takes: a switch a boolean, a number a finite one in its range,
  *  whole when it is, a choice one of its names, a text any string. */
 export function settingFits(rule: SettingRule, value: unknown) {
   if (rule.kind === 'flag') return typeof value === 'boolean'
   if (rule.kind === 'choice') return typeof value === 'string' && rule.choices.includes(value)
   if (rule.kind === 'text') return typeof value === 'string' && !(rule.nonEmpty && value === '')
-  // The bounds read by index: a destructuring walks an iterator, made at each check.
-  if (rule.kind === 'vector') {
-    const range = rule.range ?? ANY_NUMBER,
-      low = range[0],
-      high = range[1]
-    return (
-      Array.isArray(value) &&
-      value.length === rule.default.length &&
-      value.every((n) => isFiniteNumber(n) && n >= low && n <= high)
-    )
-  }
+  if (rule.kind === 'vector') return vectorFits(rule, value)
   if (typeof value === 'string')
     return rule.kind === 'int' && !!rule.words && Object.hasOwn(rule.words, value)
   const low = rule.range[0],
