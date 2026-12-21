@@ -2,12 +2,14 @@ import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { SharedShapes } from '../sharedShapes.ts'
 import type { TileShape } from './tilePlace.ts'
 
-/** Tile reads in flight at once. */
+/** Tile reads in flight at once.
+ *  @internal */
 export const TILE_FETCHES = 32
 /** The tile bytes one update starts reading at most: each tile lands as a restore in the worker's
  *  next step, whose cost follows its bytes. A budget in bytes, not in tiles: two tiles an update
  *  held a city's 2 200 small tiles (~3 KB each) a thousand frames; 128 KiB lets forty of them in at
- *  once, and a tile larger than the budget still starts, alone. */
+ *  once, and a tile larger than the budget still starts, alone.
+ *  @internal */
 export const TILE_UPDATE_BYTES = 128 * 1024
 
 /**

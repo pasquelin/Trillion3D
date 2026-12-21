@@ -143,8 +143,7 @@ export function newCutsState(
   }
 }
 
-/** What a world's geometry table holds (`createWorldCuts`).
- *  @internal */
+/** What a world's geometry table holds (`createWorldCuts`). */
 export type CutsState = {
   /** The world's view its cuts are ranked by (`CutOrder`); none, each ranks as the first band. */
   view?: CutOrder['view']

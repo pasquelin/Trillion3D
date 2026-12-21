@@ -9,6 +9,7 @@ import { clamp } from '../../../../../math/src/scalar/reals.ts'
  * made by code go side by side, each its own share; the session's steps then go one after another
  * (`OPENING_ORDER`), a step left out ended as a later one begins. The first image's share is
  * added only as it is shown: the opening is whole then, and only then.
+ * @internal
  */
 export const LOADING_SHARES = {
   device: 0.02,
@@ -33,7 +34,8 @@ export const LOADING_SHARES = {
   image: 0.02,
 } as const satisfies Partial<Record<WorldLoadingStep, number>>
 
-/** The session's steps in the order its opening takes them, the first image last. */
+/** The session's steps in the order its opening takes them, the first image last.
+ *  @internal */
 export const OPENING_ORDER = [
   'opening',
   'cache',

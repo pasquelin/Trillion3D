@@ -25,7 +25,8 @@ import { graphFrameWgsl } from './shader/graphFrameWgsl.ts'
  * `../frame/loop/everyImage.ts`).
  */
 
-/** Seconds a row that arrives takes to appear whole. */
+/** Seconds a row that arrives takes to appear whole.
+ *  @internal */
 export const ARRIVAL_SECONDS = 0.2
 /** Seconds after its stamp a record's stamp is cleared: the dither's time and a margin of a few
  *  images, the stamp taken an image before the raster reads it. */
@@ -34,10 +35,13 @@ export const ARRIVAL_HELD_SECONDS = ARRIVAL_SECONDS + 0.1
 export const ARRIVAL_MARK = 1 << 10
 /** The row's surface is opaque: past the dither, it is kept whole. */
 export const ARRIVAL_OPAQUE = 1 << 11
-/** Where the stamp's time lies in the word, and its steps a second. */
+/** Where the stamp's time lies in the word, and its steps a second.
+ *  @internal */
 export const ARRIVAL_SHIFT = 12
+/** @internal */
 export const ARRIVAL_TICKS = 128
-/** The stamp's time wraps at this many steps (20 bits): about two hours and a quarter. */
+/** The stamp's time wraps at this many steps (20 bits): about two hours and a quarter.
+ *  @internal */
 export const ARRIVAL_WRAP = 2 ** (32 - ARRIVAL_SHIFT)
 
 /** The stamp of a row arriving at `seconds` on the image's own clock (`GraphClocks.realTime`), its
@@ -49,7 +53,8 @@ export const arrivalWord = (seconds: number, masked: boolean) =>
   0
 
 /** The share of a row stamped `word` shown at `seconds`, as `arrivalKept` reads it: zero for a stamp
- *  ahead of the clock (taken an image early), one once `ARRIVAL_SECONDS` are gone. */
+ *  ahead of the clock (taken an image early), one once `ARRIVAL_SECONDS` are gone.
+ *  @internal */
 export function arrivalShare(word: number, seconds: number) {
   let age = ((seconds * ARRIVAL_TICKS) % ARRIVAL_WRAP) - (word >>> ARRIVAL_SHIFT)
   if (age < 0) age += ARRIVAL_WRAP

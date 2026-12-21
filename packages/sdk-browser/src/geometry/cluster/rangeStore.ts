@@ -28,14 +28,14 @@
  */
 
 /** The name of the origin's cache the ranges are kept in; another version is another cache. */
-export const RANGE_STORE_NAME = 'trillion3d-ranges-2'
+const RANGE_STORE_NAME = 'trillion3d-ranges-2'
 /** The bytes the store keeps at most. */
-export const RANGE_STORE_BYTES = 256 * 1024 * 1024
+const RANGE_STORE_BYTES = 256 * 1024 * 1024
 /** The ranges the store keeps at most. */
-export const RANGE_STORE_ENTRIES = 16_384
+const RANGE_STORE_ENTRIES = 16_384
 /** The bytes of the ranges written and not yet landed, at most: a load faster than the disk keeps
  *  no more copies than these. */
-export const RANGE_STORE_PENDING_BYTES = 32 * 1024 * 1024
+const RANGE_STORE_PENDING_BYTES = 32 * 1024 * 1024
 /** The key of the index: an address of its own, never asked of the network. */
 const INDEX_KEY = 'https://trillion3d.invalid/range-store-index'
 /** The version of the index's layout. */
@@ -46,7 +46,7 @@ const TRIMMED = 0.75
 const SAVE_MS = 1000
 /** How long after its first use the store drops the ranges no index names: time for every page of
  *  the origin to write its index. */
-export const RANGE_STORE_SWEEP_MS = 30_000
+const RANGE_STORE_SWEEP_MS = 30_000
 
 /** The directives of the `Cache-Control` of `headers`, lower case. */
 const directivesOf = (headers: Headers) =>
@@ -60,7 +60,8 @@ const immutableOf = (headers: Headers) => directivesOf(headers).includes('immuta
 
 /** How long the answer of `headers` stays fresh from now, in ms: its `max-age` past its `Age`; 0
  *  where it must not be kept. `ageKnown` false — another origin's answer, which may hide its `Age`
- *  —, a missing `Age` is unknown, and only an `immutable` answer is kept. */
+ *  —, a missing `Age` is unknown, and only an `immutable` answer is kept.
+ *  @internal */
 export function freshness(headers: Headers, ageKnown = true) {
   const directives = directivesOf(headers)
   if (directives.some((d) => d === 'no-store' || d === 'no-cache' || d.startsWith('no-cache=')))
@@ -76,7 +77,8 @@ export function freshness(headers: Headers, ageKnown = true) {
 const validatorOf = (headers: Headers) => headers.get('etag') ?? headers.get('last-modified')
 
 /** The key range `[offset, offset + length)` of the file at `url` is kept under: an address of its
- *  own, never asked of the network, the same string in the index and in the cache. */
+ *  own, never asked of the network, the same string in the index and in the cache.
+ *  @internal */
 export function rangeKey(url: string, offset: number, length: number) {
   const address = new URL(url)
   address.hash = ''
@@ -84,7 +86,8 @@ export function rangeKey(url: string, offset: number, length: number) {
   return address.href
 }
 
-/** What a range's answer tells the store: its headers, and whether it came from another origin. */
+/** What a range's answer tells the store: its headers, and whether it came from another origin.
+ *  @internal */
 export type RangeAnswer = { readonly headers: Headers; readonly crossOrigin: boolean }
 
 /** The ranges a page keeps and reads back. */
@@ -150,10 +153,12 @@ function indexFile(kept: Iterable<Kept>): IndexFile {
 }
 
 /** The bounds of a store: the bytes and the ranges it keeps, the bytes its writes hold, and how
- *  long after its first use it drops the ranges no index names. */
+ *  long after its first use it drops the ranges no index names.
+ *  @internal */
 export type RangeStoreLimits = { bytes: number; entries: number; pending: number; sweep: number }
 
-/** The range store over `storage`, bounded by `limits`, its clock `now`. */
+/** The range store over `storage`, bounded by `limits`, its clock `now`.
+ *  @internal */
 export function cacheRangeStore(
   storage: CacheStorage,
   limits: RangeStoreLimits = {

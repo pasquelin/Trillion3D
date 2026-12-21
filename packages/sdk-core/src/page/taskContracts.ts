@@ -242,11 +242,11 @@ export type PageTaskAnswer = PageTaskDone | PageTaskFailed
 /** Page workers at least, on a machine that reports two cores or more: a world's first image waits for its
  *  run-time meshes' cuts, and a single worker runs them one after the other — on two cores, the main
  *  thread waits on the GPU meanwhile. */
-export const PAGE_WORKERS_MIN = 2
+const PAGE_WORKERS_MIN = 2
 /** Page workers at most: each holds its own instance of the page module, its memory with it, so a
  *  machine of 64 threads would start 63 instances together. Sixteen leaves a 12-core machine the 11
  *  its load was measured with (#1677). */
-export const PAGE_WORKERS_MAX = 16
+const PAGE_WORKERS_MAX = 16
 
 /**
  * Size of the page worker pool: every core the machine reports but the one the main thread draws

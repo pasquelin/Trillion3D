@@ -25,7 +25,7 @@ const STAGING_GRAIN = 256
  *  — a capture's larger image among them — adds a few ranks: the ring's buffers take them, none is
  *  made again for each, and the ring holds the same buffers before and after. A copy lands read over
  *  its own words alone, whatever its buffer's size (`landCopy`). */
-export const stagingBytes = (bytes: number) => Math.max(STAGING_GRAIN, nextPow2(bytes))
+const stagingBytes = (bytes: number) => Math.max(STAGING_GRAIN, nextPow2(bytes))
 
 /** The uniforms of the readbacks a descent hands the streaming: a block no one writes. */
 const NO_UNIFORMS = createSelectionUniforms()

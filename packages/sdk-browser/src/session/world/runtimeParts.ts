@@ -382,8 +382,7 @@ export function worldChain(
 }
 
 /** Whether a device may be granted to the world (`WorldRuntimeInputs.offered`): none, nothing is
- *  fetched nor cut for a session — a browser refused downloads none of it (`../prepare.ts`).
- *  @internal */
+ *  fetched nor cut for a session — a browser refused downloads none of it (`../prepare.ts`). */
 export const offered = (inputs: WorldRuntimeParts['inputs']) => inputs.offered?.() ?? true
 
 /** What every opening loads whatever the scene — the session's code, the renderer's and its page
