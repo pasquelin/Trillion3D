@@ -275,8 +275,9 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
  *  for the timestamps' jitter. A shown image that goes with its frame — an explicit render between
  *  two ticks, an unpaced loop — is the newest on the canvas: the one still waiting for its slot is
  *  dropped, never put on after it. The step of the frame's world goes with the image
- *  (`../loop/imageDelay.ts` `stepShown`). */
-export function waitsForSlot(rt: WebgpuPagesCore) {
+ *  (`../loop/imageDelay.ts` `stepShown`). A debug view drawn onto the canvas in the image's place
+ *  waits for none (`mayWait` false): shown, it goes with its frame. */
+export function waitsForSlot(rt: WebgpuPagesCore, mayWait = true) {
   const { run, views, capture, context } = rt
   if (views.active !== views.main) return false
   const from = run.presentFrom,
@@ -284,10 +285,9 @@ export function waitsForSlot(rt: WebgpuPagesCore) {
   run.presentFrom = NaN
   const shown =
       !capture.capturing && !run.imageWithheld && !composesOffscreen(context.diagnosticGpuVariant),
-    paced = shown && Number.isFinite(from) && after > 0 && period !== null
+    paced = shown && mayWait && Number.isFinite(from) && after > 0 && period !== null
   stepShown(run.delay, shown, paced)
   if (!shown) return false
-  run.imagesShown++
   // One still due at its slot is dropped, never put on after this one (`owedDropped`).
   if (!paced) dropForSlot(rt, 'due')
   run.presentDue = paced ? from + (after - 0.5) * period : NaN

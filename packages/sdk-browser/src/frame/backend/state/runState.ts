@@ -182,7 +182,6 @@ function runGate(
   | 'drawnBecause'
   | 'imageAsked'
   | 'imageWithheld'
-  | 'imagesShown'
   | 'initialLoad'
   | 'streamingBlocks'
 > &
@@ -204,7 +203,6 @@ function runGate(
     imageAsked: { verdict: -1, because: -1, unsettled: 0, forSlot: false },
     // No image is shown before the view has loaded (`../../loop/firstImage.ts`).
     imageWithheld: true,
-    imagesShown: 0,
     initialLoad: true,
     streamingBlocks: false,
   }

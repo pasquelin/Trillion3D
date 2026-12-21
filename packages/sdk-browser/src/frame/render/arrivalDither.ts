@@ -18,7 +18,7 @@ export const arrivalShown = (rt: WebgpuPagesRuntime) =>
 
 /**
  * Whether page record `rec`, resident from now on, is stamped as it arrives: once an image was put
- * on the canvas (`WebgpuRunState.imagesShown`) — after the first image, or during an unveiled load
+ * on the canvas (`ImageDelay.put`) — after the first image, or during an unveiled load
  * (`loadingVeil` off), whose images are shown as they are drawn (`../loop/firstImage.ts`); a row
  * that arrives during the first shown image's work is no stamp, that image drawn whole —, the switch
  * on, an opaque or cutout record (`transparent` ones draw in the blend pass) of a root cluster — no
@@ -30,7 +30,7 @@ export const arrivalShown = (rt: WebgpuPagesRuntime) =>
  * hides its actor.
  */
 export const stampsArrival = (rt: WebgpuPagesCore, rec: PageRec) =>
-  rt.run.imagesShown > 0 &&
+  rt.run.delay.put > 0 &&
   !rec.transparent &&
   rec.parentError == null &&
   rec.hlodLayer === undefined &&
