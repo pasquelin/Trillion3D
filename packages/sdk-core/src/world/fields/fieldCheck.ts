@@ -151,14 +151,27 @@ export function checkValue(
   if (typeof kind === 'object' && 'brand' in kind && typeof value !== 'string') return value
   if (typeof kind === 'object' && 'switchOr' in kind && typeof value === 'boolean')
     return resolveSetting(rule!, value as never)
-  if (rule && !settingFits(rule, kind === 'color' ? channels : value))
+  if (rule) checkRule(type, field, kind, value, rule, named)
+  return Array.isArray(value) && kind !== 'color' ? value.slice() : value
+}
+
+/** Refuses `value` of `type`'s field `field` where `rule` does not take it (`settingFits`): a colour
+ *  by its linear channels, read into `channels` (`fits`). */
+function checkRule(
+  type: FieldOwner,
+  field: string,
+  kind: Kind,
+  value: unknown,
+  rule: SettingRule,
+  named: string | undefined,
+) {
+  if (!settingFits(rule, kind === 'color' ? channels : value))
     refuse(
       type,
       field,
       `must be ${kind === 'color' ? 'a colour whose linear channels are ' : ''}${settingTakes(rule)}, got ${String(value)}`,
       named,
     )
-  return Array.isArray(value) && kind !== 'color' ? value.slice() : value
 }
 
 /** The kind of `type`'s field `name`, none where `type` takes no field of that name. */
