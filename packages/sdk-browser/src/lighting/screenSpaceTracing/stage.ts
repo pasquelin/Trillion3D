@@ -9,7 +9,7 @@ import {
 } from '../../../../sdk-core/src/contracts/screenSpaceTracingOptions.ts'
 import {
   resolveSettings,
-  resolveSettingsStamped,
+  readSettingsStamped,
   settingsRevision,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -126,6 +126,14 @@ function heldPart(state: Held) {
 
 /** The view's settings, read by the stamped reader into this one object (an image where none was written costs a compare). */
 const values = resolveSettings(SCREEN_SPACE_TRACING_RULES, {})
+/** The reflections' plan of the settings in `values`, made again only where they were read again (`resolveValues`): an image makes none. */
+let plan = screenReflectionPlan(values)
+
+/** The settings of `context` read into `values`, and the plan made again of them where they were read again. */
+function resolveValues(context: WebgpuPagesRuntime['context']) {
+  if (readSettingsStamped(SCREEN_SPACE_TRACING_RULES, context, values))
+    plan = screenReflectionPlan(values)
+}
 
 const words = new Float32Array(SCREEN_SPACE_VIEW_WORDS)
 const unsigned = new Uint32Array(words.buffer)
@@ -146,7 +154,7 @@ export function screenReflectionsAsked(
   reflecting: boolean,
   sceneTraces: boolean,
 ) {
-  resolveSettingsStamped(SCREEN_SPACE_TRACING_RULES, rt.context, values)
+  resolveValues(rt.context)
   const reflection = rt.gpu.reflection,
     device = rt.gpu.device
   const ready =
@@ -168,8 +176,35 @@ export function screenReflectionsAsked(
     ) !== 'screen'
   )
     return false
-  const landed = valuesProgramsStarted(device, rt.run.gate, !!rt.gpu.temporal?.frame?.active)
-  return landed && reflection.lit.held.valid
+  return programsLanded(rt, device) && reflection.lit.held.valid
+}
+
+/** Where each runtime found the screen reflections' programs landed (`screenReflectionsAsked`): its device, the settings context the
+ *  frame reads, the revision of its settings (`settingsRevision`) and whether the temporal filter was required. A compiled program stays
+ *  compiled on its device: an image whose settings stand looks up none of them. */
+const reflectionsLanded = new WeakMap<
+  WebgpuPagesRuntime,
+  { device: GPUDevice; context: object; revision: number; temporal: boolean }
+>()
+
+/** Whether the screen reflections' programs of the settings of `rt.context`, resolved into `values`, landed: started till they did
+ *  (`valuesProgramsStarted`), then read from the latch while the device, the context, its revision and the temporal filter stand. A
+ *  context nothing tracks has the revision `NaN`, equal to none: it is looked up at each image. */
+function programsLanded(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const context = rt.context,
+    revision = settingsRevision(context),
+    temporal = !!rt.gpu.temporal?.frame?.active,
+    at = reflectionsLanded.get(rt)
+  if (
+    at?.device === device &&
+    at.context === context &&
+    at.revision === revision &&
+    at.temporal === temporal
+  )
+    return true
+  if (!valuesProgramsStarted(device, rt.run.gate, temporal)) return false
+  reflectionsLanded.set(rt, { device, context, revision, temporal })
+  return true
 }
 
 /** The screen reflections' programs of the settings last resolved into `values`, started
@@ -178,7 +213,7 @@ const valuesProgramsStarted = (device: GPUDevice, gate: LandingGate, temporalAct
   screenReflectionProgramsStarted(
     device,
     gate,
-    screenReflectionPlan(values),
+    plan,
     values.screenReflectionHalfResColor,
     screenReflectionTemporalRequired(values, temporalActive),
   )
@@ -222,7 +257,7 @@ export function startScreenReflectionPrograms(rt: WebgpuPagesRuntime) {
   )
     return
   reflectionsStarted.set(rt, { device, context, revision, temporal: temporalActive })
-  resolveSettingsStamped(SCREEN_SPACE_TRACING_RULES, context, values)
+  resolveValues(context)
   const method = resolveScreenSpaceMethod(
     values.reflectionTraceKind,
     false,
@@ -365,7 +400,6 @@ function viewFields(
 function prepare(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
   const reflection = rt.gpu.reflection!
   const [width, height] = rt.gpu.targetSize
-  const plan = screenReflectionPlan(values)
   const state = heldFor(rt, device, width, height, plan)
   const inputs = writeInputs(rt, device, cam, state.targets, plan, state.view, state.sampler)
   state.inputs = inputs
@@ -442,8 +476,7 @@ export function screenSpaceFrameInputs(
     mine = undefined
   }
   if (!mine) mine = sides[side] = { device, view: createScreenSpaceViewBuffer(device) }
-  resolveSettingsStamped(SCREEN_SPACE_TRACING_RULES, rt.context, values)
-  const plan = screenReflectionPlan(values)
+  resolveValues(rt.context)
   mine.frame = rt.run.frame
   return (mine.inputs = writeInputs(
     rt,
@@ -556,7 +589,7 @@ export interface ScreenIndirectOutput {
 
 /** Whether the view's indirect diffuse light is the screen's this image: the method names it and the last lit image and the depth it kept are held. */
 export function screenIndirectAsked(rt: WebgpuPagesRuntime, sceneOn: boolean) {
-  resolveSettingsStamped(SCREEN_SPACE_TRACING_RULES, rt.context, values)
+  resolveValues(rt.context)
   const reflection = rt.gpu.reflection
   return (
     !!reflection &&

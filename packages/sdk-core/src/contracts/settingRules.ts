@@ -676,6 +676,14 @@ export function resolveSettingsStamped<T extends SettingRules>(
   return into
 }
 
+/** `resolveSettingsStamped`, answering whether `into` was read again now: a reader that derives a
+ *  value from `into` makes it again only then. */
+export const readSettingsStamped: <T extends SettingRules>(
+  rules: T,
+  options: FieldOptions<T>,
+  into: SettingValues<T>,
+) => boolean = readStamped
+
 /** Whether any setting of `rules` differs between two readings of them (`resolveSettingsInto`),
  *  `used` the one a pass was drawn with and `settings` the one now: what a view that rests asks to
  *  know whether it is drawn again. Nothing is allocated. */
