@@ -1,4 +1,5 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import type { GpuBounceProbes } from '../../bounce/engine.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import type { ReflectionSettings } from '../../../../../sdk-core/src/contracts/reflectionOptions.ts'
@@ -96,8 +97,8 @@ function cacheGroup(
  *  and the world's cache of their light. */
 type CacheReads = {
   params: GPUBuffer
-  probes: NonNullable<WebgpuPagesRuntime['bounce']['probes']>
-  cache: NonNullable<NonNullable<WebgpuPagesRuntime['bounce']['probes']>['cache']['views']>
+  probes: GpuBounceProbes
+  cache: NonNullable<GpuBounceProbes['cache']['views']>
 }
 
 /**

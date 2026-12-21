@@ -77,7 +77,8 @@ test('the main view’s camera context starts the programs of its own settings, 
 })
 
 /** A runtime whose screen reflections' programs land on `device`, drawn in `context`; `asks()` counts
- *  its asks of the programs, each read of the gate their landing tells. */
+ *  its asks of the programs, each read of the gate their landing tells; `asked(context)` says
+ *  whether the screen reflections are asked of it drawn in `context`, landed. */
 function landingRt(device: GPUDevice, context: object) {
   const gate = tellingGate()
   let asks = 0
@@ -94,13 +95,11 @@ function landingRt(device: GPUDevice, context: object) {
     },
     context,
   } as unknown as WebgpuPagesRuntime
-  return { rt, asks: () => asks }
-}
-
-/** Whether the screen reflections are asked of `rt` drawn in `context`, landed. */
-function askedIn(rt: WebgpuPagesRuntime, context: object) {
-  rt.context = context as WebgpuPagesRuntime['context']
-  return screenReflectionsAsked(rt, true, false)
+  const asked = (drawn: object) => {
+    rt.context = drawn as WebgpuPagesRuntime['context']
+    return screenReflectionsAsked(rt, true, false)
+  }
+  return { rt, asks: () => asks, asked }
 }
 
 test('an image whose settings stand, the screen reflections’ programs landed, looks up none of them, and again once a setting is written', async () => {
@@ -135,8 +134,7 @@ test('two contexts drawn in turn, their settings standing, read none of them and
       }),
     )
   const [main, camera] = [counted(), counted()]
-  const { rt, asks } = landingRt(device, main)
-  const asked = (context: object) => askedIn(rt, context)
+  const { asks, asked } = landingRt(device, main)
   for (let round = 0; round < 8 && !(asked(main) && asked(camera)); round++) await land()
   assert.ok(asked(main) && asked(camera), 'both landed')
   const landed = { asks: asks(), reads }
@@ -154,8 +152,7 @@ test('a camera tracked over the session, sharing its revision, looks up its prog
   // A real camera's post-process over the session's settings (`cameraPost.ts`): one revision for both.
   const session: Record<string, unknown> = trackSettings({})
   const camera = trackSettings({ screenReflectionTiles: true }, session)
-  const { rt, asks } = landingRt(device, session)
-  const asked = (context: object) => askedIn(rt, context)
+  const { asks, asked } = landingRt(device, session)
   for (let round = 0; round < 8 && !(asked(session) && asked(camera)); round++) await land()
   assert.ok(asked(session) && asked(camera), 'both landed')
   // The session takes the camera's tiles: its programs are the camera's, landed already.

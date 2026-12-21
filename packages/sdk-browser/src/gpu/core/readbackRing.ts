@@ -167,14 +167,19 @@ type PoolBuffers<T> = {
   sized: { bytes: number }
 }
 
-/** A buffer made during a reference capture, once free: destroyed, the ring's bytes counted
- *  without it (`watchRingGrowth`). */
-function letGoOf<T>({ free, all, sized }: PoolBuffers<T>, staging: Staging<T>) {
-  const at = free.indexOf(staging)
-  if (at < 0) return
-  free.splice(at, 1)
+/** A buffer taken out of the ring's list, the ring's bytes counted without it. */
+function unlist<T>({ all, sized }: PoolBuffers<T>, staging: Staging<T>) {
   all.splice(all.indexOf(staging), 1)
   sized.bytes -= staging.buffer.size
+}
+
+/** A buffer made during a reference capture, once free: destroyed, the ring's bytes counted
+ *  without it (`watchRingGrowth`). */
+function letGoOf<T>(buffers: PoolBuffers<T>, staging: Staging<T>) {
+  const at = buffers.free.indexOf(staging)
+  if (at < 0) return
+  buffers.free.splice(at, 1)
+  unlist(buffers, staging)
   staging.buffer.destroy()
 }
 
@@ -235,8 +240,7 @@ function createStagingPool<T>(
     const staging = free.pop()
     if (!staging) return room() ? make(bytes) : undefined
     if (staging.buffer.size >= bytes) return staging
-    all.splice(all.indexOf(staging), 1)
-    sized.bytes -= staging.buffer.size
+    unlist(buffers, staging)
     if (watched?.device === device && !options.eager && staging.grownUnder !== watched)
       setAside(buffers, watched, staging)
     else staging.buffer.destroy()
