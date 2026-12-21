@@ -118,11 +118,11 @@ export interface RootTriangles {
   sphere: number[]
 }
 
-/** A message asking a worker to cut pages, or to read a partition's cells. */
 /** A message port as the host names it: the DOM's in a page or a worker, none where the core is
  *  checked alone, with no DOM (`tsconfig.core.json`). */
 type HostPort = typeof globalThis extends { MessagePort: { prototype: infer P } } ? P : never
 
+/** A message asking a worker to cut pages, or to read a partition's cells. */
 export interface PageTaskRequest {
   /** Message format version. */ protocol: number
   /** Request number. */ id: number
