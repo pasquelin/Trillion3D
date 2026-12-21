@@ -202,6 +202,8 @@ export const OBJECT_SWITCH_RULES = /* @__PURE__ */ (() =>
      *  vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other
      *  ranks within its band (ahead, beside, behind, past the reach), the lower first.
      *  Takes one of 'critical', 'high', 'normal', 'low', 'deferred', or a whole number from 0 (the
-     *  highest) to 255 (the lowest). @defaultValue 128 */
+     *  highest) to 255 (the lowest). With no value written — never written, or unset by
+     *  `undefined` or `null` — the node follows its parent, read 128 at the root; a 128 written
+     *  holds as the node's own, whatever its parent's. @defaultValue 128 */
     loadPriority: prioritySetting('loadPriority'),
   }))()
