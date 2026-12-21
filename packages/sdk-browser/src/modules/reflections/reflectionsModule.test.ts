@@ -23,7 +23,14 @@ import { runtime } from '../../frame/slots/passSlotRun.fixture.ts'
 import { REFLECTIONS_SLOT } from './engine.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { programsAsked, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
-import { held, refusingTrace, TRACE, tracedWorld, until } from './tracedWorld.fixture.ts'
+import {
+  held,
+  refusingTrace,
+  TRACE,
+  tracedWorld,
+  until,
+  type Session,
+} from './tracedWorld.fixture.ts'
 import {
   openedAfterStop,
   openedRunning,
@@ -148,15 +155,14 @@ test("a device that cannot make the trace's kernels no longer refuses the scene:
   )
 })
 
-test("opened running, the code on its way: the preparation ends without it, the images drawn as `reflectionQuality: 'off'` until the code is held and the kernels landed, no frame held, then traced", async (t) => {
-  const world = tracedWorld(t)
-  const session = openedRunning(world)
+/**
+ * Each image of `session` staged, unflushed (a page's read waits for the code and the kernels), the
+ * code on its way behind the test's gate, then let through, until an image is traced: whether the
+ * session held the code and the kernels as each was drawn, and whether its view was staged traced;
+ * the labels the frames waited for.
+ */
+async function drawnUntilTraced(world: ReturnType<typeof tracedWorld>, session: Session) {
   const { rt, backend } = session
-  // The code held back behind the test's gate: the preparation ends all the same (#1677).
-  let ended = false
-  void backend.prepare().then(() => (ended = true))
-  await stepUntil(() => ended, 50, turn)
-  assert.equal(ended, true, 'the preparation ends without the code')
   const drawn: [ready: boolean, traced: boolean][] = []
   const waited: string[] = []
   const image = () => {
@@ -168,6 +174,7 @@ test("opened running, the code on its way: the preparation ends without it, the 
     if (reflection && reflection.stagedFrame !== staged)
       drawn.push([ready, !!reflection.frame.settings?.enabled])
   }
+  // The code on its way behind the test's gate: the images drawn without it.
   image()
   image()
   world.served.open()
@@ -179,13 +186,12 @@ test("opened running, the code on its way: the preparation ends without it, the 
       image()
     },
   )
-  // Meanwhile the view's reflections fall back to the screen's trace, as with the module off
-  // (`resolveScreenSpaceMethod`): its programs are the module off's image's, none of the trace's.
-  assert.deepEqual(
-    waited.filter((label) => !label.startsWith('Trillion3D screen reflection')),
-    [],
-    'no frame waited for the code nor the kernels',
-  )
+  return { drawn, waited }
+}
+
+/** The images were drawn as `reflectionQuality: 'off'` until the code and the kernels landed, some
+ *  before, then traced. */
+function offUntilLanded(drawn: readonly [ready: boolean, traced: boolean][]) {
   assert.ok(
     drawn.some(([ready]) => !ready),
     'images drawn before the code and the kernels landed',
@@ -193,6 +199,26 @@ test("opened running, the code on its way: the preparation ends without it, the 
   const wrong = drawn.filter(([ready, traced]) => ready !== traced)
   assert.deepEqual(wrong, [], "drawn as 'off' until both landed, traced from the image after")
   assert.equal(drawn.at(-1)?.[1], true, 'then traced')
+}
+
+test("opened running, the code on its way: the preparation ends without it, the images drawn as `reflectionQuality: 'off'` until the code is held and the kernels landed, no frame held, then traced", async (t) => {
+  const world = tracedWorld(t)
+  const session = openedRunning(world)
+  const { backend } = session
+  // The code held back behind the test's gate: the preparation ends all the same (#1677).
+  let ended = false
+  void backend.prepare().then(() => (ended = true))
+  await stepUntil(() => ended, 50, turn)
+  assert.equal(ended, true, 'the preparation ends without the code')
+  const { drawn, waited } = await drawnUntilTraced(world, session)
+  // Meanwhile the view's reflections fall back to the screen's trace, as with the module off
+  // (`resolveScreenSpaceMethod`): its programs are the module off's image's, none of the trace's.
+  assert.deepEqual(
+    waited.filter((label) => !label.startsWith('Trillion3D screen reflection')),
+    [],
+    'no frame waited for the code nor the kernels',
+  )
+  offUntilLanded(drawn)
 })
 
 test("refused after the first image: the trace's program made once and told once, asked again only by the module's next start", async (t) => {
@@ -226,41 +252,11 @@ test('opened with the module off, turned on after its first image: no frame held
 test("turned on after the first image: drawn as `reflectionQuality: 'off'` until the code is held and the kernels landed, no frame held, then traced", async (t) => {
   const world = tracedWorld(t)
   const session = openedAfterStop(world, 'reflections')
-  const { rt, backend } = session
+  const { backend } = session
   await backend.prepare()
   await draw(backend, 2)
   world.modules.page.set('reflections', true)
-  // Each image staged, unflushed (a page's read waits for the code and the kernels): whether the
-  // session held the code and the kernels as it was drawn, and whether its view was staged traced.
-  const drawn: [ready: boolean, traced: boolean][] = []
-  const waited: string[] = []
-  const image = () => {
-    const ready = !!world.served.demand.held() && !!rt.vis.reflectionPipelines
-    const staged = rt.gpu.reflection?.stagedFrame
-    backend.render(cameraAt(0.1 + drawn.length * 0.02, 5))
-    for (const label of session.waitedFor()) waited.push(label)
-    const reflection = rt.gpu.reflection
-    if (reflection && reflection.stagedFrame !== staged)
-      drawn.push([ready, !!reflection.frame.settings?.enabled])
-  }
-  // The code on its way behind the test's gate: the images drawn without it.
-  image()
-  image()
-  world.served.open()
-  await stepUntil(
-    () => drawn.at(-1)?.[1],
-    50,
-    async () => {
-      await turn()
-      image()
-    },
-  )
+  const { drawn, waited } = await drawnUntilTraced(world, session)
   assert.deepEqual(waited, [], 'no frame waited for the code nor the kernels')
-  assert.ok(
-    drawn.some(([ready]) => !ready),
-    'images drawn before the code and the kernels landed',
-  )
-  const wrong = drawn.filter(([ready, traced]) => ready !== traced)
-  assert.deepEqual(wrong, [], "drawn as 'off' until both landed, traced from the image after")
-  assert.equal(drawn.at(-1)?.[1], true, 'then traced')
+  offUntilLanded(drawn)
 })

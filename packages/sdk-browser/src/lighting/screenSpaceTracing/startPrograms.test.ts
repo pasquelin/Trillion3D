@@ -76,10 +76,9 @@ test('the main view’s camera context starts the programs of its own settings, 
   assert.equal(asks, 2, 'alternating contexts ask nothing more')
 })
 
-test('an image whose settings stand, the screen reflections’ programs landed, looks up none of them, and again once a setting is written', async () => {
-  installGpuGlobals()
-  const { device, land } = gatedDevice()
-  const context: Record<string, unknown> = trackSettings({})
+/** A runtime whose screen reflections' programs land on `device`, drawn in `context`; `asks()` counts
+ *  its asks of the programs, each read of the gate their landing tells. */
+function landingRt(device: GPUDevice, context: object) {
   const gate = tellingGate()
   let asks = 0
   const rt = {
@@ -95,17 +94,31 @@ test('an image whose settings stand, the screen reflections’ programs landed, 
     },
     context,
   } as unknown as WebgpuPagesRuntime
+  return { rt, asks: () => asks }
+}
+
+/** Whether the screen reflections are asked of `rt` drawn in `context`, landed. */
+function askedIn(rt: WebgpuPagesRuntime, context: object) {
+  rt.context = context as WebgpuPagesRuntime['context']
+  return screenReflectionsAsked(rt, true, false)
+}
+
+test('an image whose settings stand, the screen reflections’ programs landed, looks up none of them, and again once a setting is written', async () => {
+  installGpuGlobals()
+  const { device, land } = gatedDevice()
+  const context: Record<string, unknown> = trackSettings({})
+  const { rt, asks } = landingRt(device, context)
   assert.equal(screenReflectionsAsked(rt, true, false), false, 'started, not landed')
   for (let round = 0; round < 4 && !screenReflectionsAsked(rt, true, false); round++) await land()
   assert.equal(screenReflectionsAsked(rt, true, false), true, 'landed')
-  const landedAsks = asks
+  const landedAsks = asks()
   for (let frame = 0; frame < 8; frame++)
     assert.equal(screenReflectionsAsked(rt, true, false), true)
-  assert.equal(asks, landedAsks, 'no program looked up once landed')
+  assert.equal(asks(), landedAsks, 'no program looked up once landed')
   context.screenReflectionTiles = true
   settingsWritten(context)
   screenReflectionsAsked(rt, true, false)
-  assert.ok(asks > landedAsks, 'looked up again for the settings written')
+  assert.ok(asks() > landedAsks, 'looked up again for the settings written')
 })
 
 test('two contexts drawn in turn, their settings standing, read none of them and look up no program once each landed', async () => {
@@ -122,30 +135,17 @@ test('two contexts drawn in turn, their settings standing, read none of them and
       }),
     )
   const [main, camera] = [counted(), counted()]
-  const gate = tellingGate()
-  let asks = 0
-  const rt = {
-    gpu: { device, reflection: { lit: { held: { valid: true } } }, surfaces: {} },
-    vis: { gpuHiz: { depth: () => ({}) } },
-    lights: { store: { unlit: false } },
-    run: {
-      diagnostic: 'beauty',
-      get gate() {
-        asks++
-        return gate
-      },
-    },
-    context: main,
-  } as unknown as WebgpuPagesRuntime
-  const asked = (context: object) => {
-    rt.context = context as WebgpuPagesRuntime['context']
-    return screenReflectionsAsked(rt, true, false)
-  }
+  const { rt, asks } = landingRt(device, main)
+  const asked = (context: object) => askedIn(rt, context)
   for (let round = 0; round < 8 && !(asked(main) && asked(camera)); round++) await land()
   assert.ok(asked(main) && asked(camera), 'both landed')
-  const landed = { asks, reads }
+  const landed = { asks: asks(), reads }
   for (let frame = 0; frame < 8; frame++) assert.equal(asked(frame % 2 ? camera : main), true)
-  assert.deepEqual({ asks, reads }, landed, 'no setting read, no plan made, no program looked up')
+  assert.deepEqual(
+    { asks: asks(), reads },
+    landed,
+    'no setting read, no plan made, no program looked up',
+  )
 })
 
 test('a camera tracked over the session, sharing its revision, looks up its programs once and the session once after a setting written in the session', async () => {
@@ -154,42 +154,25 @@ test('a camera tracked over the session, sharing its revision, looks up its prog
   // A real camera's post-process over the session's settings (`cameraPost.ts`): one revision for both.
   const session: Record<string, unknown> = trackSettings({})
   const camera = trackSettings({ screenReflectionTiles: true }, session)
-  const gate = tellingGate()
-  let asks = 0
-  const rt = {
-    gpu: { device, reflection: { lit: { held: { valid: true } } }, surfaces: {} },
-    vis: { gpuHiz: { depth: () => ({}) } },
-    lights: { store: { unlit: false } },
-    run: {
-      diagnostic: 'beauty',
-      get gate() {
-        asks++
-        return gate
-      },
-    },
-    context: session,
-  } as unknown as WebgpuPagesRuntime
-  const asked = (context: object) => {
-    rt.context = context as WebgpuPagesRuntime['context']
-    return screenReflectionsAsked(rt, true, false)
-  }
+  const { rt, asks } = landingRt(device, session)
+  const asked = (context: object) => askedIn(rt, context)
   for (let round = 0; round < 8 && !(asked(session) && asked(camera)); round++) await land()
   assert.ok(asked(session) && asked(camera), 'both landed')
   // The session takes the camera's tiles: its programs are the camera's, landed already.
   session.screenReflectionTiles = true
   settingsWritten(session)
-  const before = asks
+  const before = asks()
   assert.equal(asked(session), true, 'the session’s programs, landed')
-  const sessionAsks = asks - before
+  const sessionAsks = asks() - before
   assert.equal(sessionAsks, 1, 'the session looked its programs up again, once')
   assert.equal(asked(camera), true, 'the camera’s programs, landed')
-  const cameraAsks = asks - before - sessionAsks
+  const cameraAsks = asks() - before - sessionAsks
   assert.equal(
     cameraAsks,
     1,
     'the camera looked its programs up again, once, its revision the session’s',
   )
-  const looked = asks
+  const looked = asks()
   for (let frame = 0; frame < 8; frame++) assert.equal(asked(frame % 2 ? camera : session), true)
-  assert.equal(asks, looked, 'once each: contexts drawn in turn look up nothing more')
+  assert.equal(asks(), looked, 'once each: contexts drawn in turn look up nothing more')
 })

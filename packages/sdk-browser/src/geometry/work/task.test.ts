@@ -14,6 +14,7 @@ import { fileOf } from '../../../../sdk-core/src/lighting/rayTracingFile.fixture
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
 import { packAssembly, packDrawn } from '../runtime/runtimePack.ts'
+import { flatGridDrawn } from '../runtime/flatGrid.fixture.ts'
 import { memoryCutStore, withCutStore } from '../runtime/cutStore.fixture.ts'
 import { standInOf } from '../runtime/standIn.ts'
 import { flatFaces } from '../../placement/coplanar/flatFaces.ts'
@@ -71,30 +72,13 @@ test("a cut's answer carries the tree of its rays and its flat faces, their buff
   ])
 })
 
-/** A flat grid of `n` × `n` quads on y = 0, two triangles each, facing up. */
-function groundDrawn(n: number) {
-  const row = n + 1
-  const positions = new Float32Array(row * row * 3)
-  const normals = new Float32Array(positions.length)
-  for (let v = 0; v < row * row; v++) {
-    positions.set([v % row, 0, Math.floor(v / row)], v * 3)
-    normals[v * 3 + 1] = 1
-  }
-  const indices = new Uint32Array(n * n * 6)
-  for (let q = 0; q < n * n; q++) {
-    const a = Math.floor(q / n) * row + (q % n)
-    indices.set([a, a + row, a + 1, a + 1, a + row, a + row + 1], q * 6)
-  }
-  return { positions, normals, uvs: null, colors: null, indices }
-}
-
 // A stand-in answers in milliseconds: its flat faces are those of its own coarse triangles, never a
 // pass over every triangle of the mesh, which takes a second and more on a large one (#1677). A
 // ground stays one plane in its stand-in, so a quad lying on it is layered over it from the first
 // image: no fight. Mutants, each red: the mesh's faces made for the stand-in (other planes and masks
 // than its own triangles'); none made (the quad on layer 0, fighting the ground).
 test("a stand-in's flat faces are its own coarse triangles': a quad lying on its ground is layered over it", async () => {
-  const ground = groundDrawn(182)
+  const ground = flatGridDrawn(182)
   const { answer } = await runPageTask(
     requete({ op: 'cut', source: packDrawn(ground, false, false), standIn: true, transient: true }),
   )
