@@ -71,7 +71,7 @@ export interface RuntimeFields {
   /** Whether a build is queued or under way: a view is drawn till none is (`fieldsBuilding`, `../../../frame/loop/unsettled.ts`). */
   readonly building: boolean
   /** Held once every build asked so far ended — built, failed or let go —; one asked after this call is not waited for. */
-  endedSoFar(): Promise<void>
+  endedSoFar(): Promise<unknown>
   /** Held once no half of a build is in a worker and the build the device measures waits for an image's turn — `waiting`, held at once
    *  while it does, else told by its next ask (`VoxelPace.turn`) —, or every build queued so far ended: built, failed or let go. At the
    *  load's pace no build waits for an image (`VoxelPace.loading`): every one ends first. */
