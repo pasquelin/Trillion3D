@@ -147,3 +147,45 @@ test('two contexts drawn in turn, their settings standing, read none of them and
   for (let frame = 0; frame < 8; frame++) assert.equal(asked(frame % 2 ? camera : main), true)
   assert.deepEqual({ asks, reads }, landed, 'no setting read, no plan made, no program looked up')
 })
+
+test('a camera tracked over the session, sharing its revision, looks up its programs once and the session once after a setting written in the session', async () => {
+  installGpuGlobals()
+  const { device, land } = gatedDevice()
+  // A real camera's post-process over the session's settings (`cameraPost.ts`): one revision for both.
+  const session: Record<string, unknown> = trackSettings({})
+  const camera = trackSettings({ screenReflectionTiles: true }, session)
+  const gate = tellingGate()
+  let asks = 0
+  const rt = {
+    gpu: { device, reflection: { lit: { held: { valid: true } } }, surfaces: {} },
+    vis: { gpuHiz: { depth: () => ({}) } },
+    lights: { store: { unlit: false } },
+    run: {
+      diagnostic: 'beauty',
+      get gate() {
+        asks++
+        return gate
+      },
+    },
+    context: session,
+  } as unknown as WebgpuPagesRuntime
+  const asked = (context: object) => {
+    rt.context = context as WebgpuPagesRuntime['context']
+    return screenReflectionsAsked(rt, true, false)
+  }
+  for (let round = 0; round < 8 && !(asked(session) && asked(camera)); round++) await land()
+  assert.ok(asked(session) && asked(camera), 'both landed')
+  // The session takes the camera's tiles: its programs are the camera's, landed already.
+  session.screenReflectionTiles = true
+  settingsWritten(session)
+  const before = asks
+  assert.equal(asked(session), true, 'the session’s programs, landed')
+  const sessionAsks = asks - before
+  assert.ok(sessionAsks > 0, 'the session looked its programs up again')
+  assert.equal(asked(camera), true, 'the camera’s programs, landed')
+  const cameraAsks = asks - before - sessionAsks
+  assert.ok(cameraAsks > 0, 'the camera looked its programs up again, its revision the session’s')
+  const looked = asks
+  for (let frame = 0; frame < 8; frame++) assert.equal(asked(frame % 2 ? camera : session), true)
+  assert.equal(asks, looked, 'once each: contexts drawn in turn look up nothing more')
+})
