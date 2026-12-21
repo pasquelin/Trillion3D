@@ -109,11 +109,14 @@ export function installBrowser(
       return []
     }
   }
+  // One location, the window's and the document's, as a browser gives them both.
+  const location = new URL(address)
+  Object.assign(document, { location })
   Object.assign(scope, listeners(windowEvents), {
     window: scope,
     self: scope,
     document,
-    location: new URL(address),
+    location,
     devicePixelRatio: display.ratio,
     innerWidth: css.width,
     innerHeight: css.height,
