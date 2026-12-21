@@ -1,4 +1,4 @@
-import { own } from '../observed.ts'
+import { own, owned } from '../observed.ts'
 import type { TransformTree } from '../transform/transformTree.ts'
 import type { Object3D } from './object3d.ts'
 
@@ -59,18 +59,18 @@ export function bindPose(node: Object3D, tree: TransformTree) {
 }
 
 /** `node`'s position was written: its slot takes it, its world hears it. */
-function movedPosition(node: Object3D) {
+const movedPosition = owned((node: Object3D) => {
   const e = node.position.elements
   node.setPosition(e[0], e[1], e[2])
   node._link?.pose(node)
-}
+})
 
 /** `node`'s scale was written. */
-function movedScale(node: Object3D) {
+const movedScale = owned((node: Object3D) => {
   const e = node.scale.elements
   node.setScale(e[0], e[1], e[2])
   node._link?.pose(node)
-}
+})
 
 /** Written angles stay as written (`object3d.test.ts`); a quaternion write re-derives them. */
 function turned(node: Object3D, fromAngles: boolean) {
@@ -81,8 +81,8 @@ function turned(node: Object3D, fromAngles: boolean) {
   if (fromAngles) rotation._follow(q)
   node._link?.pose(node)
 }
-const turnedQuaternion = (node: Object3D) => turned(node, false)
-const turnedAngles = (node: Object3D) => turned(node, true)
+const turnedQuaternion = owned((node: Object3D) => turned(node, false))
+const turnedAngles = owned((node: Object3D) => turned(node, true))
 
 /** The nodes viewing `tree`'s slots, its growth hook set with the first. The hook is made in a
  *  scope of its own, which holds no node: made in `bindPose`'s, it shared the scope its listeners
