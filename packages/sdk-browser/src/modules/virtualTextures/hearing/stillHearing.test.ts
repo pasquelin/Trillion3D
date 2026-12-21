@@ -48,6 +48,7 @@ function settle(
     }
     counters.pending = pending
     counters.quiet = served || counters.pending ? 0 : counters.quiet + 1
+    counters.sinceLanded = served ? 0 : counters.sinceLanded + 1
     if (!counters.pending && !counters.verifying(verifyImages(phases)))
       return { images: image, dense }
     const every = hearing(counters)
@@ -67,30 +68,30 @@ function settle(
   return { images: bound, dense }
 }
 
-test('a still view hears every pixel on the images after a landing or while tiles are on their way; a view that moves hears as before', () => {
+test('a still view hears every pixel on the images after a landing, tiles on their way or not; a view that moves hears as before', () => {
   assert.equal(
-    hearsEveryPixel(true, { quiet: 0 }),
+    hearsEveryPixel(true, { sinceLanded: 0 }),
     true,
     'a pass landed tiles: this image hears every pixel',
   )
-  assert.equal(hearsEveryPixel(true, { quiet: 1 }), true, 'and the next, for the other rows')
+  assert.equal(hearsEveryPixel(true, { sinceLanded: 1 }), true, 'and the next, for the other rows')
   assert.equal(
-    hearsEveryPixel(true, { quiet: 2 }),
+    hearsEveryPixel(true, { sinceLanded: 2 }),
     false,
     'both rows heard: the verification goes on as ever',
   )
-  // Tiles on their way keep `quiet` at 0 (`closePass`): the pixels name what they miss next meanwhile, never waiting for the slowest (#1677).
+  // Tiles on their way stop no hearing after a landing (#1677), nor hold it on: `sinceLanded` grows while nothing lands (`closePass`).
   assert.equal(
-    hearsEveryPixel(true, { quiet: 0 }),
-    true,
-    'tiles on their way: every pixel names what it misses next',
+    hearsEveryPixel(true, { sinceLanded: 9 }),
+    false,
+    'tiles on their way, none landed for nine images: the speaking pixels alone',
   )
   assert.equal(
-    hearsEveryPixel(false, { quiet: 0 }),
+    hearsEveryPixel(false, { sinceLanded: 0 }),
     false,
     'a view that moves hears its speaking pixels alone',
   )
-  const grown = (since: number) => hearsEveryPixel(true, { quiet: 9 }, since)
+  const grown = (since: number) => hearsEveryPixel(true, { sinceLanded: 9 }, since)
   assert.equal(grown(0), true, 'the pool grew: what it refused is asked again')
   assert.equal(grown(1), true, 'and on the other rows')
   assert.equal(grown(2), false, 'then the view verifies as ever')
@@ -197,8 +198,9 @@ function settleLate(lag: () => number, missingOf: (pixel: number) => number, bou
     onTheirWay.delete(image)
     const heard = lists.take()
     const served = serveHeard(heard, missing)
-    counters.quiet =
-      served || counters.pending ? 0 : counters.quiet + (heard.length || !inFlight ? 1 : 0)
+    const quiet = heard.length || !inFlight ? 1 : 0
+    counters.quiet = served || counters.pending ? 0 : counters.quiet + quiet
+    counters.sinceLanded = served ? 0 : counters.sinceLanded + quiet
     if (!counters.pending && !counters.verifying(verifyImages(1)))
       return { image, short: missing.reduce((sum, picks) => sum + picks, 0) }
     const every = hearsEveryPixel(true, counters),
