@@ -122,11 +122,19 @@ const createShadeSurfaces = (device: GPUDevice, side: number): SurfaceBuffer =>
   createSurfaceBuffer(device, side, side, { emissiveAo: true, subsurface: true, lobes: true })
 
 /** The capture's bins, compiled off the frame: the capture shades once they are ready; what
- *  stopped them, none while they are or are being made. */
-function shadeBinsAhead(device: GPUDevice) {
-  const made: { bins?: ShadeBins; failure?: unknown } = {}
-  void createShadeBins(device).then(
-    (bins) => void (made.bins = bins),
+ *  stopped them, none while they are or are being made. Bins that land once the shading is
+ *  disposed (`dispose`), as an atlas remade while they compiled, are disposed as they land.
+ *  @internal */
+export function shadeBinsAhead(
+  device: GPUDevice,
+  create: (device: GPUDevice) => Promise<Pick<ShadeBins, 'dispose'>> = createShadeBins,
+) {
+  const made: { bins?: ShadeBins; failure?: unknown; disposed?: boolean } = {}
+  void create(device).then(
+    (bins) => {
+      if (made.disposed) bins.dispose()
+      else made.bins = bins as ShadeBins
+    },
     (error: unknown) => void (made.failure = error),
   )
   return made
@@ -185,7 +193,9 @@ export function createImprintShading(rt: WebgpuPagesRuntime, device: GPUDevice, 
     dispose() {
       surfaces.dispose()
       retire(device, uniform)
+      made.disposed = true
       made.bins?.dispose()
+      made.bins = undefined
     },
   })
 }
