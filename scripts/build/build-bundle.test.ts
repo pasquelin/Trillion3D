@@ -7,9 +7,12 @@ import { build } from 'esbuild'
 import {
   BUNDLE_ENTRY,
   BUNDLE_MODULES,
+  BUNDLE_PRELOAD,
   bundleModules,
   bundleOptions,
   entryChunks,
+  hostedBuild,
+  preloadManifest,
   stripShaderComments,
 } from './build-bundle.ts'
 import {
@@ -20,6 +23,7 @@ import {
   foldPlugin,
   type Family,
 } from './bundle-fold.ts'
+import { staticClosure } from './bundle-hoist.ts'
 import { ownUrlsPlugin } from './bundle-rewrite.ts'
 import { ENGINE_SHADERS } from '../../packages/sdk-browser/src/gpu/core/engineShaders.fixture.ts'
 import { withoutComments } from '../../packages/math/src/wgsl/comments.fixture.ts'
@@ -233,4 +237,50 @@ import('${moduleSpecifier(CORE_ENTRY, material)}')];`,
   for (const file of [gone!, `${gone!}.map`]) rmSync(join(root, file))
   assert.deepEqual(text('animationGraph'), ['no chunk'])
   assert.match(text('materialGraph')[0]!, /the material graph/)
+})
+
+test("a page preloads the build's entry and every file it imports statically, none it imports on demand", async (t) => {
+  const root = plantedTree(t, 't3d-preload-', {
+    'core.js': "import { a } from './a.js'; export const open = () => [a, import('./family.js')];",
+    'a.js': 'export const a = 1;',
+    'family.js': "import { a } from './a.js'; import { b } from './b.js'; export const f = a + b;",
+    'b.js': 'export const b = 2;',
+  })
+  const options = {
+    entryPoints: { core: 'core.js' },
+    absWorkingDir: root,
+    bundle: true,
+    format: 'esm',
+    splitting: true,
+    chunkNames: 'chunk-[hash]',
+    outdir: join(root, 'out'),
+    logLevel: 'silent',
+    metafile: true,
+  } as const
+  const { preload, result } = await hostedBuild(options, () => [], {
+    host: join(root, 'family.js'),
+    member: () => true,
+  })
+  const { outputs } = result.metafile
+  const files = Object.keys(outputs).filter((file) => file.endsWith('.js'))
+  const family = files.find((file) => outputs[file]!.entryPoint === 'family.js')!
+  const shared = files.filter((file) => file !== family && !outputs[file]!.entryPoint)
+  assert.equal(shared.length, 1, 'the module the entry shares with the family: one chunk')
+  assert.deepEqual(
+    preload,
+    ['core.js', basename(shared[0]!)],
+    'the family left out; each file by its path under the folder written',
+  )
+  assert.deepEqual(
+    staticClosure(outputs, family),
+    [family, shared[0]],
+    "a family's own closure: the family and what it imports statically",
+  )
+  assert.ok(BUNDLE_PRELOAD.startsWith(BUNDLE_ENTRY), 'removed with the bundle (`cleanBundle`)')
+  // A host that builds its own entry (the site's) names its list as the bundle names its own.
+  assert.equal(
+    preloadManifest('site.module.js'),
+    'site.module.js.preload.json',
+    'one name for the list, built or hosted',
+  )
 })

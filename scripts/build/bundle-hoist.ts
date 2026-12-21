@@ -49,11 +49,7 @@ export function sharedBeside(
     if (point === undefined) continue
     entries.add(point)
     if (file === hosting) continue
-    for (const one of reached(file)) {
-      const all = reachers.get(one)
-      if (all) all.push(point)
-      else reachers.set(one, [point])
-    }
+    for (const one of reached(file)) append(reachers, one, point)
   }
   const shared = files.flatMap((file) =>
     entry(file) !== undefined || held.has(file) || !reachers.get(file)?.every(member)
@@ -66,11 +62,7 @@ export function sharedBeside(
   const importers = new Map<string, string[]>()
   for (const [input, { imports }] of Object.entries(metafile.inputs))
     for (const { path: next, kind } of imports) {
-      if (kind !== 'import-statement') continue
-      const target = resolve(root, next)
-      const all = importers.get(target)
-      if (all) all.push(resolve(root, input))
-      else importers.set(target, [resolve(root, input)])
+      if (kind === 'import-statement') append(importers, resolve(root, next), resolve(root, input))
     }
   const modules = new Set([
     ...Object.keys(metafile.inputs).map((input) => resolve(root, input)),
@@ -86,6 +78,13 @@ export function sharedBeside(
   return [...new Set(shared)].filter(
     (path) => existsSync(path) && !entries.has(path) && !refused.has(path),
   )
+}
+
+/** Adds `value` to the list `map` holds under `key`, made on its first value. */
+function append(map: Map<string, string[]>, key: string, value: string) {
+  const all = map.get(key)
+  if (all) all.push(value)
+  else map.set(key, [value])
 }
 
 /** Where `sharedBeside` reads a build: the folder its paths are named from (esbuild's

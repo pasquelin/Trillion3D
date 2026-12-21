@@ -21,10 +21,9 @@ import {
   foldPlugin,
   rendererMember,
   rendererModule,
-  staticClosure,
   type Family,
 } from './bundle-fold.ts'
-import { sharedBeside, type SharedHost } from './bundle-hoist.ts'
+import { sharedBeside, staticClosure, type SharedHost } from './bundle-hoist.ts'
 import { ownUrlsPlugin } from './bundle-rewrite.ts'
 import { BUNDLE_SOURCES, bundleSources, covers } from './core-sources.ts'
 import { NOT_IN_RENDERER } from './not-in-renderer.ts'
