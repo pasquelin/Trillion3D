@@ -167,7 +167,7 @@ ranged read goes past the browser's HTTP cache, whose lock on one address would 
 a file one at a time; the store keeps each range under a key of its own instead. A range is kept
 until its `Cache-Control: max-age=…` runs out, past its `Age`; an answer of `no-cache`, `no-store`
 or no `max-age` is never kept, and neither is another origin's answer that hides its `Age`, unless
-it is `immutable`. Each range is kept with its file's `ETag` or `Last-Modified`, and one with
+it is `immutable`. Each range is kept with its file's ETag or Last-Modified, and one with
 neither only `immutable`: once the server answers a file with another validator, its old ranges
 are read again. The store holds 256 MB at most for the origin, its pages' indexes merged, the
 oldest ranges let go first; a load faster than the disk keeps no more than 32 MB waiting to be

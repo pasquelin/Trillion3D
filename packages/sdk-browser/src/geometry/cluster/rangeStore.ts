@@ -10,7 +10,7 @@
  * It keeps only what the server marks fresh — a `max-age` past the answer's age — and only until
  * then: an answer of `no-cache`, `no-store` or no `max-age` is never kept, nor one whose age is
  * unknown (another origin's that hides its `Age`) unless it is `immutable`. Each range is kept with
- * its file's validator (`ETag`, else `Last-Modified`); a range with none is kept only `immutable`.
+ * its file's validator (ETag, else Last-Modified); a range with none is kept only `immutable`.
  * Once the network answers a file with another validator — the file published again at the same
  * address —, its ranges kept under the old one are dropped and read again.
  *
@@ -72,7 +72,7 @@ export function freshness(headers: Headers, ageKnown = true) {
   return Math.max(0, (Number(maxAge.slice(8)) || 0) - (Number(age) || 0)) * 1000
 }
 
-/** The validator of a file the answer of `headers` names: its `ETag`, else its `Last-Modified`. */
+/** The validator of a file the answer of `headers` names: its ETag, else its Last-Modified. */
 const validatorOf = (headers: Headers) => headers.get('etag') ?? headers.get('last-modified')
 
 /** The key range `[offset, offset + length)` of the file at `url` is kept under: an address of its
