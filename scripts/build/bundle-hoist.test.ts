@@ -4,7 +4,7 @@ import { basename, join } from 'node:path'
 import type { Metafile } from 'esbuild'
 import { plantedTree } from './plantedPackage.fixture.ts'
 import { sharedBeside, staticClosure } from './bundle-hoist.ts'
-import { BUNDLE_ENTRY, BUNDLE_PRELOAD, hostedBuild } from './build-bundle.ts'
+import { BUNDLE_ENTRY, BUNDLE_PRELOAD, hostedBuild, preloadManifest } from './build-bundle.ts'
 
 test('a module in a cycle with one that imports a refused module is refused too, whichever is met first', (t) => {
   // `a` imports `b` and `c`, `b` imports `a` back, and the host may not hold `c`: met first, `a`
@@ -81,4 +81,10 @@ test("a page preloads the build's entry and every file it imports statically, no
     "a family's own closure: the family and what it imports statically",
   )
   assert.ok(BUNDLE_PRELOAD.startsWith(BUNDLE_ENTRY), 'removed with the bundle (`cleanBundle`)')
+  // A host that builds its own entry (the site's) names its list as the bundle names its own.
+  assert.equal(
+    BUNDLE_PRELOAD,
+    preloadManifest(BUNDLE_ENTRY),
+    'one name for the list, built or hosted',
+  )
 })
