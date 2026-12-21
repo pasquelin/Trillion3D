@@ -88,10 +88,10 @@ them:
 | `hidden`                | Waiting for the page to be shown           |
 
 A step counts the models' bytes, the meshes made by code read and cut, the first view's pages, or
-the distance fields built of those the first image waits for. The models' count adds up every load
-in flight together, only moves forward, and starts again once the last one ends; the meshes' and
-the fields' counts only move forward too; the pages' total is those loaded and those still on
-their way. A step said never goes back to the meshes once a later one was said. Whatever the step,
+the distance fields built of those the first view's traces reached while under way; the first
+image waits for none of those fields. The models' count adds up every load in flight together,
+only moves forward, and starts again once the last one ends; the meshes' and the fields' counts
+only move forward too; the pages' total is those loaded and those still on their way. A step said never goes back to the meshes once a later one was said. Whatever the step,
 while a read waits for the network — any world's or loader's, on the page or in one of the
 engine's workers (a mesh cut there reads the engine's module): a gate closed by failed requests
 (« Files over HTTP ») — the step said is `network`, its words the host waited on
@@ -115,28 +115,28 @@ is one from then on, through later loads and a session that opens again. A world
 nothing waits for nothing: its share is one. The shown percent is cut down, never rounded up, so
 `99 %` stands until the image.
 
-| Step                    | Share | Moves with                                                        |
-| ----------------------- | ----- | ----------------------------------------------------------------- |
-| `device`                | 2 %   | the device granted                                                |
-| `models`                | 20 %  | the bytes of the models loaded; whole once the last load ends     |
-| `meshes`                | 8 %   | the meshes made by code read and cut; whole as the session begins |
-| `opening`               | 2 %   | its end                                                           |
-| `cache`                 | 3 %   | the cache's count, where it says one                              |
-| `scene`                 | 5 %   | the scene's resources read, where it says a count                 |
-| `textures`              | 3 %   | its end                                                           |
-| `blendResources`        | 1 %   | its end                                                           |
-| `visibilityPrograms`    | 4 %   | its end                                                           |
-| `transparentCompaction` | 1 %   | its end                                                           |
-| `lightingPrograms`      | 4 %   | its end                                                           |
-| `directLights`          | 1 %   | its end                                                           |
-| `shadowPipelines`       | 3 %   | its end                                                           |
-| `globalPasses`          | 3 %   | its end                                                           |
-| `gpuCut`                | 3 %   | its end                                                           |
-| `coverageBootstrap`     | 2 %   | its end                                                           |
-| `firstImagePrograms`    | 4 %   | its end                                                           |
-| `pages`                 | 25 %  | the pages of the first view loaded, of those asked                |
-| `fields`                | 4 %   | the distance fields built, of those the first image waits for     |
-| `image`                 | 2 %   | the first image presented                                         |
+| Step                    | Share | Moves with                                                                          |
+| ----------------------- | ----- | ----------------------------------------------------------------------------------- |
+| `device`                | 2 %   | the device granted                                                                  |
+| `models`                | 20 %  | the bytes of the models loaded; whole once the last load ends                       |
+| `meshes`                | 8 %   | the meshes made by code read and cut; whole as the session begins                   |
+| `opening`               | 2 %   | its end                                                                             |
+| `cache`                 | 3 %   | the cache's count, where it says one                                                |
+| `scene`                 | 5 %   | the scene's resources read, where it says a count                                   |
+| `textures`              | 3 %   | its end                                                                             |
+| `blendResources`        | 1 %   | its end                                                                             |
+| `visibilityPrograms`    | 4 %   | its end                                                                             |
+| `transparentCompaction` | 1 %   | its end                                                                             |
+| `lightingPrograms`      | 4 %   | its end                                                                             |
+| `directLights`          | 1 %   | its end                                                                             |
+| `shadowPipelines`       | 3 %   | its end                                                                             |
+| `globalPasses`          | 3 %   | its end                                                                             |
+| `gpuCut`                | 3 %   | its end                                                                             |
+| `coverageBootstrap`     | 2 %   | its end                                                                             |
+| `firstImagePrograms`    | 4 %   | its end                                                                             |
+| `pages`                 | 25 %  | the pages of the first view loaded, of those asked                                  |
+| `fields`                | 4 %   | the distance fields built, of those the first view's traces reached while under way |
+| `image`                 | 2 %   | the first image presented                                                           |
 
 The first image waits for the view ahead to load: every cell and mesh ahead within the veil's
 reach in, or under a stand-in close enough to pass for it. `loadingVeil: false` shows each image as
