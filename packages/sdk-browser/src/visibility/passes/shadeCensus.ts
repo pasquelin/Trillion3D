@@ -150,7 +150,7 @@ function someWorn(
   declared?: ReadonlyMap<PageSurface, number>,
 ) {
   for (const surface of worn.keys()) if (test(surface)) return true
-  for (const surface of declared?.keys() ?? []) if (test(surface)) return true
+  if (declared) for (const surface of declared.keys()) if (test(surface)) return true
   return false
 }
 

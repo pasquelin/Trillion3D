@@ -36,6 +36,10 @@ export const pixelOffset = wgslFn(
   'fn pixelOffset(p:vec2u)->u32{return p.y*u32(uni.viewport.x)+p.x;}',
 )
 
+/** The most units the slope term adds a layer (`visLayerKey`): a plane seen nearly edge-on, whose depth leaps across one pixel,
+ *  stays within a sixteenth of the key's exponent step. */
+const LAYER_SLOPE_UNITS_MAX = 1 << 19
+
 /**
  * The depth key of a fragment: the depth saturated to [0, 1], as the write clamps it, then raised
  * by the row's coplanar layer units (`page.depthBias`): ADDING units in reversed depth brings it
@@ -43,10 +47,6 @@ export const pixelOffset = wgslFn(
  * depth in [0, 1] the IEEE-754 bits grow with the value, and the engine's depth is reversed (1 at
  * the near plane, 0 at infinity), so the greatest key is the nearest.
  */
-/** The most units the slope term adds a layer (\`visLayerKey\`): a plane seen nearly edge-on, whose depth leaps across one pixel,
- *  stays within a sixteenth of the key's exponent step. */
-const LAYER_SLOPE_UNITS_MAX = 1 << 19
-
 export const VIS_KEY_WGSL = wgslBlock(
   'VIS_KEY_WGSL',
   [],

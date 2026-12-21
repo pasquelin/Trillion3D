@@ -16,6 +16,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { reflects } from '../../frame/backend/state/viewOverrides.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
@@ -167,15 +168,20 @@ export function screenReflectionsAsked(
     ) !== 'screen'
   )
     return false
-  const landed = screenReflectionProgramsStarted(
-    device,
-    rt.run.gate,
-    screenReflectionPlan(values),
-    values.screenReflectionHalfResColor,
-    screenReflectionTemporalRequired(values, !!rt.gpu.temporal?.frame?.active),
-  )
+  const landed = valuesProgramsStarted(device, rt.run.gate, !!rt.gpu.temporal?.frame?.active)
   return landed && reflection.lit.held.valid
 }
+
+/** The screen reflections' programs of the settings last resolved into `values`, started
+ *  (`screenReflectionProgramsStarted`); `temporalActive`, whether the view runs a temporal filter. */
+const valuesProgramsStarted = (device: GPUDevice, gate: LandingGate, temporalActive: boolean) =>
+  screenReflectionProgramsStarted(
+    device,
+    gate,
+    screenReflectionPlan(values),
+    values.screenReflectionHalfResColor,
+    screenReflectionTemporalRequired(values, temporalActive),
+  )
 
 /** What each runtime last started the screen reflections' programs for (`startScreenReflectionPrograms`): its
  *  device, the main view's settings context — a camera's, read over the session's, shares its revision (`cameraPost.ts`) —,
@@ -215,12 +221,7 @@ export function startScreenReflectionPrograms(rt: WebgpuPagesRuntime) {
     at.temporal === temporalActive
   )
     return
-  if (at) {
-    at.device = device
-    at.context = context
-    at.revision = revision
-    at.temporal = temporalActive
-  } else reflectionsStarted.set(rt, { device, context, revision, temporal: temporalActive })
+  reflectionsStarted.set(rt, { device, context, revision, temporal: temporalActive })
   resolveSettingsStamped(SCREEN_SPACE_TRACING_RULES, context, values)
   const method = resolveScreenSpaceMethod(
     values.reflectionTraceKind,
@@ -228,14 +229,7 @@ export function startScreenReflectionPrograms(rt: WebgpuPagesRuntime) {
     screenReflectionsOn(values, true),
     true,
   )
-  if (method !== 'screen') return
-  screenReflectionProgramsStarted(
-    device,
-    rt.run.gate,
-    screenReflectionPlan(values),
-    values.screenReflectionHalfResColor,
-    screenReflectionTemporalRequired(values, temporalActive),
-  )
+  if (method === 'screen') valuesProgramsStarted(device, rt.run.gate, temporalActive)
 }
 
 /** What a runtime keeps for this image's size and plan: made where there is none or the size, the indirect light's ratio or the stencil changed.
