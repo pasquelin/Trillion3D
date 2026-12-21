@@ -2795,6 +2795,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'The sky light captures the sky meshes that moved: the view draws until it shows them.',
   ),
   'term.finishAnimated': word('animated finish', 'The image finish (grain, vignette…) animates.'),
+  'term.arrivalDither': word(
+    'arrival dither',
+    'A mesh that just arrived dithers in on the clock: the view draws until it is whole.',
+  ),
 
   'answer.device refusal': word(
     'device refusal',
