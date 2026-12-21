@@ -22,11 +22,7 @@ import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { runtime } from '../../frame/slots/passSlotRun.fixture.ts'
 import { REFLECTIONS_SLOT } from './engine.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import {
-  pipelinesCompiling,
-  programsAsked,
-  swapsSettled,
-} from '../../lighting/deferred/compileLedger.ts'
+import { programsAsked, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { held, refusingTrace, TRACE, tracedWorld, until } from './tracedWorld.fixture.ts'
 import {
   openedAfterStop,
