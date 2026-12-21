@@ -76,36 +76,18 @@ export async function prepareGeometryAndBlend(
   })
 }
 
-/** The deformation geometry, the cache, the targets and the material programs: a
- *  material step refused fails the image, said once. */
-export async function prepareMaterials(
-  rt: WebgpuPagesRuntime,
-  gpuDevice: GPUDevice,
-  step: PrepareStep,
-) {
-  const { vis, diag, blendState } = rt,
-    { allPages } = rt.setup
-  throwIfStopped(rt)
-  // A geometry the device refuses fails the image, told with the material steps below.
-  const geometryFailure = await prepareDeformationGeometry(rt, gpuDevice).then(
-    () => undefined,
-    (error: unknown) => ({ error }),
-  )
-  await grantWebgpuPagesCache(rt, gpuDevice)
-  // The textures the scene wears, counted before its targets: one that wears none makes no feedback
-  // target, and its pipelines write none (`feedbackVariant.ts`).
-  const census = takeMaterialTextures(rt)
-  vis.writesFeedback = wantsFeedback(rt)
-  // Nor an emission-and-occlusion layer for a scene none of whose surfaces emits or occludes: the
-  // census of the surfaces its opaque pages wear, on their geometry, says (`shadeCensus.ts`). It
-  // reads the classes the rows carry, as the material table holds them: a value written in place
-  // that moves a surface into a class not compiled yet leaves its rows and its record as they were
-  // until that class landed, no frame held on it (`materialHold.ts`); a slot the held record reads
-  // stays resident until then, given back after.
-  // The surfaces the scene declares and no page wears yet count too (`EngineContext.declared`): a
-  // session opened before its scene's cuts landed asks what their pages will need (#1677).
+/** The census of the surfaces the opaque pages wear, on their geometry (`shadeCensus.ts`), and the
+ *  material table's classes and slots taken by it. It reads the classes the rows carry, as the
+ *  material table holds them: a value written in place that moves a surface into a class not
+ *  compiled yet leaves its rows and its record as they were until that class landed, no frame held
+ *  on it (`materialHold.ts`); a slot the held record reads stays resident until then, given back
+ *  after. The surfaces the scene declares and no page wears yet count too
+ *  (`EngineContext.declared`): a session opened before its scene's cuts landed asks what their
+ *  pages will need (#1677). */
+function takeShadeCensus(rt: WebgpuPagesRuntime) {
+  const { vis } = rt
   vis.shadeCensus = createShadeCensus(
-    allPages,
+    rt.setup.allPages,
     vis.geometryBlocks,
     vis,
     tableRows(vis),
@@ -120,6 +102,30 @@ export async function prepareMaterials(
     }),
   )
   vis.materialTable.giveSlotsBackBy((kind, slot, texture) => releasePinned(rt, kind, slot, texture))
+}
+
+/** The deformation geometry, the cache, the targets and the material programs: a
+ *  material step refused fails the image, said once. */
+export async function prepareMaterials(
+  rt: WebgpuPagesRuntime,
+  gpuDevice: GPUDevice,
+  step: PrepareStep,
+) {
+  const { vis, diag, blendState } = rt
+  throwIfStopped(rt)
+  // A geometry the device refuses fails the image, told with the material steps below.
+  const geometryFailure = await prepareDeformationGeometry(rt, gpuDevice).then(
+    () => undefined,
+    (error: unknown) => ({ error }),
+  )
+  await grantWebgpuPagesCache(rt, gpuDevice)
+  // The textures the scene wears, counted before its targets: one that wears none makes no feedback
+  // target, and its pipelines write none (`feedbackVariant.ts`).
+  const census = takeMaterialTextures(rt)
+  vis.writesFeedback = wantsFeedback(rt)
+  // Nor an emission-and-occlusion layer for a scene none of whose surfaces emits or occludes: the
+  // census of the surfaces its opaque pages wear, on their geometry, says (`takeShadeCensus`).
+  takeShadeCensus(rt)
   vis.writesEmissiveAo = wantsEmissiveAo(rt)
   await grantFrameTargets(rt, gpuDevice)
   // The deformation stage's compute, its pipelines asked at the prepare's start
@@ -155,7 +161,7 @@ export async function finishPreparation(
   gpuDevice: GPUDevice,
   step: PrepareStep,
 ) {
-  const { gpu, run, diag, capabilities, services } = rt
+  const { gpu, services } = rt
   // What the first frame binds, asked as a frame entry asks it (`askFramePipelines`): compiled
   // beside the steps below, awaited at the end. What no frame waits for is started last, below.
   askFramePipelines(rt, true)
@@ -202,6 +208,12 @@ export async function finishPreparation(
   startProgramsAhead(rt)
   askEffectChain(rt, gpuDevice, false)
   startSlotsAhead(rt, gpuDevice)
+  sayRenderPaths(rt)
+}
+
+/** The render paths the prepare made ready, said to the diagnostic (`render-capabilities`). */
+function sayRenderPaths(rt: WebgpuPagesRuntime) {
+  const { gpu, run, diag, capabilities } = rt
   diag.engineDiagnostic('render-capabilities', 'Render paths ready', {
     surfaceVersion: gpu.surfaces?.version ?? null,
     deferredLighting: !!gpu.deferred,
