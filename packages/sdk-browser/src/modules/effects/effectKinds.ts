@@ -49,10 +49,8 @@ export type Stage = ReturnType<typeof createStage>
  * made, and the image stays without the chain.
  */
 export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
-  const { made, pending, flags, load, arrivalOf, anyArriving, release } = createKindLoads(
-    device,
-    fail,
-  )
+  const loads = createKindLoads(device, fail)
+  const { made, pending, flags, load, anyArriving, release } = loads
   return joined({
     made,
     /** True while programs compile, a kind's own after it was made included. */
@@ -77,20 +75,8 @@ export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
         }
       return ready
     },
-    /** Loads the kinds of `passes` not made yet, no stage's count touched (`askEffectChain`);
-     *  `held`, the frames of the device wait until each, its own programs too, arrived (`track`):
-     *  what the first image binds, asked at prepare. A kind no image waits for (`KindRules.ahead`) is
-     *  no held ask's: the ask that follows prepare's held ones starts it, on the ledger as a program
-     *  swapped in (`trackSwapped`), so a page's read waits for it and no frame does (#1677). */
-    ask(passes: readonly EffectPass[], held: boolean) {
-      for (const { kind } of passes) {
-        const ahead = !!KIND_RULES[kind].ahead
-        if (held && ahead) continue
-        if (!made[kind]) load(kind)
-        if (held) track(device, arrivalOf(kind), true, KIND_LABELS[kind])
-        else if (ahead) trackSwapped(device, arrivalOf(kind), KIND_LABELS[kind])
-      }
-    },
+    /** Loads the kinds of `passes` not made yet, no stage's count touched (`askKinds`). */
+    ask: (passes: readonly EffectPass[], held: boolean) => askKinds(device, loads, passes, held),
     /** Whether the passes of `kind` draw on the image as it stands: the kind made, and every program
      *  its passes bound at their last image landed (`landed`), where they wait for any. */
     draws(kind: EffectKind) {
@@ -110,6 +96,26 @@ export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
       for (const kind of EFFECT_KINDS) made[kind]?.dispose()
     },
   })
+}
+
+/** Loads the kinds of `passes` not made yet, no stage's count touched (`askEffectChain`);
+ *  `held`, the frames of the device wait until each, its own programs too, arrived (`track`):
+ *  what the first image binds, asked at prepare. A kind no image waits for (`KindRules.ahead`) is
+ *  no held ask's: the ask that follows prepare's held ones starts it, on the ledger as a program
+ *  swapped in (`trackSwapped`), so a page's read waits for it and no frame does (#1677). */
+function askKinds(
+  device: GPUDevice,
+  { made, load, arrivalOf }: ReturnType<typeof createKindLoads>,
+  passes: readonly EffectPass[],
+  held: boolean,
+) {
+  for (const { kind } of passes) {
+    const ahead = !!KIND_RULES[kind].ahead
+    if (held && ahead) continue
+    if (!made[kind]) load(kind)
+    if (held) track(device, arrivalOf(kind), true, KIND_LABELS[kind])
+    else if (ahead) trackSwapped(device, arrivalOf(kind), KIND_LABELS[kind])
+  }
 }
 
 /** The kinds `createKinds` made and those it loads, and how a kind is loaded and let go:
