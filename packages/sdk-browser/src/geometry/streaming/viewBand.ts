@@ -21,6 +21,8 @@
  * Cost: O(1) per box, no allocation.
  */
 import { LOAD_PRIORITY } from '../../../../sdk-core/src/contracts/loadPriority.ts'
+import { TAU } from '../../../../math/src/constants.ts'
+import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 
 export {
   LOAD_PRIORITY,
@@ -30,9 +32,9 @@ export {
 
 /** The half angle of the view's cone, in radians: a wide view's half diagonal, wider than a
  *  usual camera's so that what the image shows is always inside. */
-export const VIEW_CONE_HALF_ANGLE = Math.PI / 3
+export const VIEW_CONE_HALF_ANGLE = TAU / 6
 /** The angle off the view's axis past which a box is behind, in radians; beside up to it. */
-export const SIDE_ANGLE = (2 * Math.PI) / 3
+export const SIDE_ANGLE = TAU / 3
 /** The steps: three directions within the reach, three past it. */
 export const VIEW_STEPS = 6
 /** The squared length under which the view's axis is taken as none. */
@@ -80,7 +82,7 @@ export function viewStep(
   const distance = Math.sqrt(centre),
     radius = Math.sqrt(diagonal) / 2
   if (distance <= radius) return far
-  const off = Math.acos(Math.max(-1, Math.min(1, along / (distance * Math.sqrt(axisLength)))))
+  const off = Math.acos(clampLowWins(along / (distance * Math.sqrt(axisLength)), -1, 1))
   const angle = off - Math.asin(radius / distance)
   return far + (angle <= cone ? 0 : angle <= SIDE_ANGLE ? 1 : 2)
 }

@@ -1,4 +1,5 @@
 import type { NotedStep, WorldLoadingStep } from './steps.ts'
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
 
 /**
  * The share each step weighs in the whole opening of a world, from its creation to its first image
@@ -67,9 +68,7 @@ const SESSION_STEPS: ReadonlyMap<WorldLoadingStep, { start: number; share: numbe
 
 /** The share of a step done by its count; naught where it counts nothing. */
 const counted = ({ completed, total }: NotedStep) =>
-  completed !== null && total !== null && total > 0
-    ? Math.min(1, Math.max(0, completed / total))
-    : 0
+  completed !== null && total !== null && total > 0 ? clamp(completed / total, 0, 1) : 0
 
 /** The opening's progress as a world holds it: each part done, one each at most, forward only. */
 export type OpeningProgress = {

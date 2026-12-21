@@ -1,4 +1,5 @@
 import type { DrawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
+import { length3 } from '../../../../math/src/vector/vector.ts'
 
 /**
  * A LARGE MESH'S STAND-IN: a coarse version of its triangles made in a few milliseconds, shown
@@ -67,7 +68,7 @@ export function standInOf(
   for (let c = 0; c < kept; c++) {
     for (let k = 0; k < 3; k++) out[c * 3 + k] = sums[c * 3 + k] / counts[c]
     if (!turned.length) continue
-    const length = Math.hypot(turned[c * 3], turned[c * 3 + 1], turned[c * 3 + 2])
+    const length = length3(turned[c * 3], turned[c * 3 + 1], turned[c * 3 + 2])
     // Normals that cancel out keep the first vertex's.
     for (let k = 0; k < 3; k++)
       outNormals[c * 3 + k] = length > 1e-6 ? turned[c * 3 + k] / length : normals[first[c] * 3 + k]

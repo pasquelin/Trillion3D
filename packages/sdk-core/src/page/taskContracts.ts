@@ -6,6 +6,7 @@ import type { MeshField } from '../lighting/distanceFieldFile.ts'
 import type { RayTracingTree } from '../lighting/rayTracingTree.ts'
 import type { readCellPage } from '../scene/core/tablePartition.ts'
 import type { DrawnTriangles } from '../world/geometry/drawn.ts'
+import { clampLowWins } from '../../../math/src/scalar/reals.ts'
 
 /**
  * Off-main-thread page-task contract, version 21: `cut` turns drawn triangles into pages, which
@@ -259,6 +260,6 @@ export function pageWorkerCount(hardwareConcurrency: number | undefined, admissi
   const reported = Number.isSafeInteger(hardwareConcurrency) && (hardwareConcurrency as number) > 0
   const cores = reported ? (hardwareConcurrency as number) : 1
   // One core reported: one worker, as none reported. Two or more: the floor, then the ceiling.
-  const wanted = cores < 2 ? 1 : Math.max(PAGE_WORKERS_MIN, Math.min(cores - 1, PAGE_WORKERS_MAX))
-  return Math.max(1, Math.min(wanted, admission))
+  const wanted = cores < 2 ? 1 : clampLowWins(cores - 1, PAGE_WORKERS_MIN, PAGE_WORKERS_MAX)
+  return clampLowWins(wanted, 1, admission)
 }
