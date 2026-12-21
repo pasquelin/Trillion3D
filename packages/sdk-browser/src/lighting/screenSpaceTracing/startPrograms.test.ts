@@ -181,10 +181,14 @@ test('a camera tracked over the session, sharing its revision, looks up its prog
   const before = asks
   assert.equal(asked(session), true, 'the session’s programs, landed')
   const sessionAsks = asks - before
-  assert.ok(sessionAsks > 0, 'the session looked its programs up again')
+  assert.equal(sessionAsks, 1, 'the session looked its programs up again, once')
   assert.equal(asked(camera), true, 'the camera’s programs, landed')
   const cameraAsks = asks - before - sessionAsks
-  assert.ok(cameraAsks > 0, 'the camera looked its programs up again, its revision the session’s')
+  assert.equal(
+    cameraAsks,
+    1,
+    'the camera looked its programs up again, once, its revision the session’s',
+  )
   const looked = asks
   for (let frame = 0; frame < 8; frame++) assert.equal(asked(frame % 2 ? camera : session), true)
   assert.equal(asks, looked, 'once each: contexts drawn in turn look up nothing more')
