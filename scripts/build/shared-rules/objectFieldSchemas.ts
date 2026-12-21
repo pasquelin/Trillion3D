@@ -118,19 +118,11 @@ export function fieldSchema(
               : { type: field.kind, description }
   // A number that takes words too (a load priority): either, as the runtime takes it.
   const worded = wordsOrNumber(range)
-  if (worded) {
-    const { type: _number, ...described } = kind
-    return {
-      ...described,
-      ...worded,
-      ...(field.optional ? { nullable: true } : {}),
-      ...(field.readOnly ? { readOnly: true } : {}),
-    }
-  }
+  const { type: _number, ...described } = kind
   return {
-    ...kind,
-    ...bounds(range),
-    ...(field.unit ? { unit: field.unit } : {}),
+    ...(worded
+      ? { ...described, ...worded }
+      : { ...kind, ...bounds(range), ...(field.unit ? { unit: field.unit } : {}) }),
     ...(field.optional ? { nullable: true } : {}),
     ...(field.readOnly ? { readOnly: true } : {}),
   }
