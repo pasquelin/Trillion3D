@@ -10,6 +10,7 @@ import { Material } from '../material/material.ts'
 import { loadPriorityOf } from './offsetSwitches.ts'
 import { Light } from '../light/light.ts'
 import { writeField } from '../fields/fieldWrite.ts'
+import { OBJECT_DEFAULTS_SCHEMA } from '../../llm/objectDefaultsSchema.ts'
 
 const mesh = () => new Mesh(box(), new Material('meshStandard'))
 
@@ -96,4 +97,15 @@ test('a priority written is unset again by undefined or null, and the node follo
   const copy = trailer.clone()
   vehicle.add(copy)
   assert.equal(loadPriorityOf(copy), 0, 'a copy of a node unset follows its parent')
+})
+
+test('the schema says a node with no priority written follows its parent, 128 only at the root (#1677)', () => {
+  for (const type of ['Mesh', 'Light'] as const) {
+    const field = OBJECT_DEFAULTS_SCHEMA.fields[type].loadPriority
+    assert.match(
+      String(field?.description),
+      /no value written .*follows its parent, read 128 at the root/,
+    )
+    assert.equal(field?.nullable, true, `${type}: unset by null`)
+  }
 })
