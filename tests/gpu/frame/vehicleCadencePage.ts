@@ -284,10 +284,20 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         causes: totals.causes,
       }
     } finally {
-      opened.world?.dispose()
-      opened.display?.restore()
-      device.destroy()
-      opened.canvas?.remove()
+      // Each let go even when the one before threw: a world whose dispose throws keeps no device.
+      try {
+        opened.world?.dispose()
+      } finally {
+        try {
+          opened.display?.restore()
+        } finally {
+          try {
+            device.destroy()
+          } finally {
+            opened.canvas?.remove()
+          }
+        }
+      }
     }
   })
 }
