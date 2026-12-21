@@ -24,19 +24,15 @@ import { LOAD_PRIORITY } from '../../../../sdk-core/src/contracts/loadPriority.t
 import { TAU } from '../../../../math/src/constants.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 
-export {
-  LOAD_PRIORITY,
-  priorityValue,
-  type LoadPriority,
-} from '../../../../sdk-core/src/contracts/loadPriority.ts'
+export { LOAD_PRIORITY } from '../../../../sdk-core/src/contracts/loadPriority.ts'
 
 /** The half angle of the view's cone, in radians: a wide view's half diagonal, wider than a
  *  usual camera's so that what the image shows is always inside. */
 export const VIEW_CONE_HALF_ANGLE = TAU / 6
 /** The angle off the view's axis past which a box is behind, in radians; beside up to it. */
-export const SIDE_ANGLE = TAU / 3
+const SIDE_ANGLE = TAU / 3
 /** The steps: three directions within the reach, three past it. */
-export const VIEW_STEPS = 6
+const VIEW_STEPS = 6
 /** The squared length under which the view's axis is taken as none. */
 const NEARLY_NO_AXIS = 1e-12
 
@@ -98,20 +94,22 @@ export const FAR_AHEAD = 3
  * the reach, errs at half of it twice what it errs there — a pixel more where its build errs a pixel
  * at the reach —, and only while the detail is on its way.
  */
-export const VEIL_REACH_SHARE = 1 / 2
+const VEIL_REACH_SHARE = 1 / 2
 
 /** The veil's reach, metres, for what loads within `reach` (`VEIL_REACH_SHARE`). */
 export const veilReach = (reach: number) => reach * VEIL_REACH_SHARE
 
 /** The distance, metres, past which a stand-in whose geometric error is `error` metres strays from
  *  its detail by less than a pixel, `pixelsPerRadian` the view's pixels per radian: the veil's
- *  reach of a mesh whose stand-in says its error. */
+ *  reach of a mesh whose stand-in says its error.
+ *  @internal */
 export const standInReach = (error: number, pixelsPerRadian: number) => error * pixelsPerRadian
 
 /** Whether what stands at `step` — taken with the veil's reach — holds the session's first image,
  *  `standIn` whether a simplified version of it is shown: ahead within the veil's reach always;
  *  ahead past it only with no stand-in shown, never a hole where the view looks; beside and behind
- *  never — the veil falls once band 1 is ready (decision 3). */
+ *  never — the veil falls once band 1 is ready (decision 3).
+ *  @internal */
 export const veilHolds = (step: number, standIn: boolean) =>
   step === 0 || (step === FAR_AHEAD && !standIn)
 
@@ -134,7 +132,8 @@ export function veilHoldsBox(view: VeilView, box: ArrayLike<number>, standIn?: n
   return veilHolds(viewStep(view.eye, view.axis, box, 0, reach, view.cone), shown)
 }
 
-/** The band (1..4) of a step (`viewStep`). */
+/** The band (1..4) of a step (`viewStep`).
+ *  @internal */
 export const bandOf = (step: number) => Math.min(step, 3) + 1
 
 /**

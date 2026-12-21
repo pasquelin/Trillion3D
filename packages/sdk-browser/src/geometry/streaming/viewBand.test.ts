@@ -1,14 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  bandOf,
-  loadRank,
-  priorityValue,
-  standInReach,
-  veilHolds,
-  veilReach,
-  viewStep,
-} from './viewBand.ts'
+import { bandOf, loadRank, standInReach, veilHolds, veilReach, viewStep } from './viewBand.ts'
+import { priorityValue } from '../../../../sdk-core/src/contracts/loadPriority.ts'
 
 const eye = [0, 2, 0],
   ahead = [0, 0, -1]

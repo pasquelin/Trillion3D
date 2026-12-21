@@ -120,6 +120,7 @@ export function addRootUrls(
  * (`rootUrls`, `most`), the root cover's (`coverUrls`) and every HLOD cell's, which the region
  * grows to as the cells hold theirs (`../io/memory.ts`, `growWebgpuRootRegion`). It opens at
  * `least` within `most`, the root cover's at least.
+ * @internal
  */
 export function rootRegionOf(
   census: Pick<PageSlotCensus, 'units' | 'unitWidths'>,
@@ -201,5 +202,3 @@ export function createRootTally(
     region: () => regionOf(roots.slots(), cover.slots().slots),
   }
 }
-
-export type RootTally = ReturnType<typeof createRootTally>

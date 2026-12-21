@@ -44,7 +44,7 @@ export const BUNDLE_MODULES = 'trillion3d.module.js.modules.json'
 /** The file beside a module a build wrote, `module`, naming in load order the files a page fetches
  *  before that module runs (`entryPreload`), by their paths under the folder written: a page
  *  preloads each (`<link rel="modulepreload">`), so they download from its first bytes. */
-export const preloadManifest = (module: string) => `${module}.preload.json`
+const preloadManifest = (module: string) => `${module}.preload.json`
 
 /** Beside the CDN bundle, the files a page fetches before it runs (`preloadManifest`). */
 export const BUNDLE_PRELOAD = preloadManifest(BUNDLE_ENTRY)
@@ -176,7 +176,7 @@ export const coreOptions = (dist: string, hoisted: readonly string[] = []) =>
 /** The files a page fetches before the entries of `options` run: each entry's output and every file
  *  it imports statically (`staticClosure`), in the build `metafile` made, in load order, by their
  *  paths under the folder written (`outdir`). A family, imported on demand, is left out. */
-export function entryPreload(metafile: Pick<Metafile, 'outputs'>, options: BuildOptions) {
+function entryPreload(metafile: Pick<Metafile, 'outputs'>, options: BuildOptions) {
   const root = options.absWorkingDir ?? process.cwd()
   const outdir = resolve(root, options.outdir ?? '.')
   const entries = new Set(
@@ -213,7 +213,7 @@ export async function hostedBuild(
 
 /** Whether the renderer may hold `path`, a module under `dist`: no group of the sources it must
  *  never hold covers it (`NOT_IN_RENDERER`), but the sources a group lets it hold. */
-export function rendererMay(dist: string) {
+function rendererMay(dist: string) {
   return (path: string) => {
     const source = relative(dist, path).replaceAll('\\', '/')
     return NOT_IN_RENDERER.every(
@@ -225,7 +225,7 @@ export function rendererMay(dist: string) {
 /** The core's build at `dist`, its renderer holding what the renderer's families share beside it
  *  (`hostedBuild`): the renderer one file and the chunks it shares with the families no image
  *  asks, where each set of rows that shared a module made one. */
-export const coreBuild = (dist: string) =>
+const coreBuild = (dist: string) =>
   hostedBuild(coreOptions(dist), (hoisted) => coreOptions(dist, hoisted).plugins, {
     host: rendererModule(dist),
     member: rendererMember(dist),

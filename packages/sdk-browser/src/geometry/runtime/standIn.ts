@@ -12,7 +12,7 @@ import { length3 } from '../../../../math/src/vector/vector.ts'
  */
 
 /** Cells along the longest side of the mesh's box. */
-export const STAND_IN_CELLS = 48
+const STAND_IN_CELLS = 48
 
 /** Triangles past which a static surface's cut is worth a stand-in: below, the cut lands in about
  *  as little time as the stand-in would. */
