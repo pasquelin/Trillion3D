@@ -32,7 +32,8 @@ export interface CoplanarSource {
   world(rank: number): ArrayLike<number>
   /** Its object's `renderOrder`. */
   order(rank: number): number
-  /** The order its object was placed in by the scene (`placedOrder.ts`), which orders two placements of equal `renderOrder`;
+  /** The order its object was placed in by the scene (`placedOrder.ts`), which orders two placements of equal `renderOrder` —
+   *  two of one object, which share it, in the order placed here —;
    *  absent, the order the placements were placed in here (`place`). */
   placed?(rank: number): number
   /** Whether it is drawn over the faces it lies on, by a layer of its own (lines, `LINE_DEPTH_LAYER`): it takes the deepest
@@ -343,6 +344,7 @@ function settle(s: Detector, r: number, changed: Changed) {
   ranks.order[r] = Number.isFinite(order) ? order : 0
   if (ranks.nextSerial[r]) {
     ranks.serial[r] = s.source.placed?.(r) ?? ranks.nextSerial[r]
+    ranks.tie[r] = ranks.nextSerial[r]
     ranks.nextSerial[r] = 0
   }
   const placed = place(s, r)
@@ -581,6 +583,7 @@ function detectorOf(source: CoplanarSource): Detector {
     levelCount: new Int32Array(GRID_LEVELS),
     ranks: {
       serial: new Float64Array(0),
+      tie: new Float64Array(0),
       nextSerial: new Float64Array(0),
       order: new Float64Array(0),
       layer: new Uint8Array(0),
@@ -625,6 +628,7 @@ function detectorOf(source: CoplanarSource): Detector {
 function fitRanks(ranks: RankWords, r: number) {
   if (r < ranks.serial.length) return
   ranks.serial = grownWords(ranks.serial, r + 1)
+  ranks.tie = grownWords(ranks.tie, r + 1)
   ranks.nextSerial = grownWords(ranks.nextSerial, r + 1)
   ranks.order = grownWords(ranks.order, r + 1)
   ranks.layer = grownWords(ranks.layer, r + 1)
