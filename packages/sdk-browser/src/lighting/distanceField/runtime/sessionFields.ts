@@ -81,9 +81,7 @@ export function asksRuntimeFields(rt: Pick<WebgpuPagesRuntime, 'context' | 'layo
  *  the session's signal. */
 export function runtimeFieldsOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (rt.runtimeFields) return rt.runtimeFields
-  // The load's pace holds past the first image till the builds asked before it end: that image waits for none of them.
-  let warming = true
-  const loading = () => (warming &&= rt.run.initialLoad || !!rt.runtimeFields?.fields.building)
+  const loading = firstImageLoading(rt)
   const shareMs = () =>
     imageShareMs(
       rt.views.main.scale.refreshMs,
@@ -109,6 +107,24 @@ export function runtimeFieldsOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   )
   rt.signal.addEventListener('abort', fields.dispose, { once: true })
   return (rt.runtimeFields = { fields, pace })
+}
+
+/** Whether the builds of the run-time fields of `rt` go at the load's pace (`VoxelPace.loading`), read by fields made now: made while
+ *  the first image is not shown, till it is and every build asked before it ended — that image waits for none of them —; made after
+ *  it, never: a mesh added to a running world builds at an image's share, the device left to the images the person watches.
+ *  @internal */
+export function firstImageLoading(rt: Pick<WebgpuPagesRuntime, 'run' | 'runtimeFields'>) {
+  let warming = rt.run.initialLoad
+  let shown = false
+  return () => {
+    if (warming && !shown && !rt.run.initialLoad) {
+      shown = true
+      const fields = rt.runtimeFields?.fields
+      if (fields?.building) void fields.endedSoFar().then(() => (warming = false))
+      else warming = false
+    }
+    return warming
+  }
 }
 
 /** The fields of the meshes cut at run time that the session opens on, asked as its preparation starts, their kernel's program compiled

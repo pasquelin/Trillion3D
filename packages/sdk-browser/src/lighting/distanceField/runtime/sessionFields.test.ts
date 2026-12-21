@@ -22,7 +22,7 @@ import type { FieldBuildRecord } from './buildClock.ts'
 import type { RuntimeFieldTasks } from './fieldLine.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
 import { dropping, settle, tasksIn, treeOf } from './runtimeFields.fixture.ts'
-import { askRuntimeFieldsAhead, firstImageFieldWaits } from './sessionFields.ts'
+import { askRuntimeFieldsAhead, firstImageFieldWaits, firstImageLoading } from './sessionFields.ts'
 import { createImagePace, createVoxelKernel, imageShareMs } from './voxelKernel.ts'
 import { device } from './voxelKernel.fixture.ts'
 
@@ -153,4 +153,35 @@ test('while the first image is not shown the fields it waits for go first, plann
     assert.ok(fields.fieldOf(second), 'the second measured is the second built')
     fields.dispose()
   }
+})
+
+test('the builds go at the load’s pace till the first image is shown and those asked before it ended, never for fields made after it', async () => {
+  const { kernel, lands } = heldKernel()
+  const fields = createRuntimeFields(() => kernel, tasksIn(), assert.ifError, nothing)
+  const run = { initialLoad: true }
+  const rt = { run, runtimeFields: { fields } } as unknown as WebgpuPagesRuntime
+  const loading = firstImageLoading(rt)
+  const before = placed(treeOf(1), 0)
+  fields.fieldOf(before)
+  await settle()
+  run.initialLoad = false
+  assert.equal(loading(), true, 'shown, the build asked before it still under way')
+  const after = placed(treeOf(2), 0)
+  fields.fieldOf(after)
+  lands.shift()!()
+  for (let round = 0; !fields.fieldOf(before) && round < 64; round++) await settle()
+  await settle()
+  assert.equal(fields.building, true, 'the one asked after the first image still under way')
+  assert.equal(loading(), false, 'those asked before it ended: an image’s share')
+  // A session whose fields are first asked after its first image: a mesh added to a running world.
+  const later = {
+    run: { initialLoad: false },
+    runtimeFields: { fields },
+  } as unknown as WebgpuPagesRuntime
+  assert.equal(
+    firstImageLoading(later)(),
+    false,
+    'never at the load’s pace while the person watches',
+  )
+  fields.dispose()
 })
