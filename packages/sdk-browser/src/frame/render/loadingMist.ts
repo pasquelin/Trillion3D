@@ -22,15 +22,18 @@ import { boxPointDistance } from '../../../../math/src/geometry/boxDistance.ts'
  * otherwise.
  */
 
-/** The mist's opacity where it is full: light, the world behind it seen. */
+/** The mist's opacity where it is full: light, the world behind it seen.
+ *  @internal */
 export const MIST_OPACITY = 0.35
-/** How many times farther than its start the mist is full. */
+/** How many times farther than its start the mist is full.
+ *  @internal */
 export const MIST_SPAN = 2
 /** How many times farther the mist starts each image once nothing is on its way. */
-export const MIST_DRAWS_BACK = 1.25
+const MIST_DRAWS_BACK = 1.25
 /** The share of the way to the nearest box on its way the mist's start makes each image. */
-export const MIST_EASE = 0.2
-/** Metres past which the mist stands no more. */
+const MIST_EASE = 0.2
+/** Metres past which the mist stands no more.
+ *  @internal */
 export const MIST_GONE = 1e6
 /** Metres from the eye the nearest box on its way is searched between. */
 const SEARCH_NEAR = 1
@@ -58,6 +61,7 @@ export function mistStands(rt: WebgpuPagesRuntime) {
  * show of the far world —, searched by halving its logarithm between `SEARCH_NEAR` and `MIST_GONE`
  * metres; `Infinity` where none is on its way; `NaN` while a thing on its way has no box known yet,
  * which answers every test and so says nothing of where the far world stands.
+ * @internal
  */
 export function nearestArriving(
   arriving: ((holds?: BoxHolds) => boolean) | undefined,
@@ -86,7 +90,8 @@ export function nearestArriving(
 
 /** The next start of a mist that stood at `start` (`undefined`: none yet) toward the nearest box on
  *  its way, `target` metres away (`Infinity`: none; `NaN`: not known, the mist kept as it stands):
- *  eased toward it, or drawn back; `undefined` once it stands no more. */
+ *  eased toward it, or drawn back; `undefined` once it stands no more.
+ *  @internal */
 export function mistStart(start: number | undefined, target: number) {
   if (Number.isNaN(target)) return start
   if (Number.isFinite(target))

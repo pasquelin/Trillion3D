@@ -122,7 +122,8 @@ export function viewPerScan(read: () => WorkView) {
 }
 /** A cut's load rank as its world's view stands when it is read (`loadRank`): its view band —
  *  ahead, beside, behind, no reach — then its priority; with no box or no view, the first band's,
- *  as prudent as asked. */
+ *  as prudent as asked.
+ *  @internal */
 export const cutRank = (order: CutOrder) => (scan: number) => {
   const { box, priority = LOAD_PRIORITY.normal, view } = order
   const seen = box && view?.(scan)

@@ -132,7 +132,7 @@ const standIn = (narrow: boolean, set: number) =>
 /** The lit programs of one pass (`createLitVariants`), `variants[slotOf(narrow, cuts)][+bounce]`:
  *  each compiled once, a failed one replaced by its stand-in. */
 class LitVariantTable<P> {
-  /** By slot, each made at its first ask (#1677): of the `2 << CUT_COUNT` a pass could hold, a
+  /** By slot, each made at its first ask (#1677): of the `2 << CUTS.length` a pass could hold, a
    *  frame asks a handful, and a table made whole cost every build of the pass's programs. */
   readonly variants = new Map<number, Variant<P>[]>()
   /** The programs a frame asked for, a handful of a table of tens of thousands: what every frame
@@ -234,7 +234,8 @@ export type LitPrograms = ContractVariantOptions & {
   fogSphere?: boolean
 }
 /** THE NAME of a lit program, as its table compiles it: with or without bounce, its key's cuts, the
- *  sky light's occlusion and the indirect body shadows where its table holds them. */
+ *  sky light's occlusion and the indirect body shadows where its table holds them.
+ *  @internal */
 export const litProgramLabel = (
   bounce: boolean,
   key: ContractKey,

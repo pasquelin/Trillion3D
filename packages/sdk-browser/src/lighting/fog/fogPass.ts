@@ -46,7 +46,8 @@ export interface FogPassResources {
 }
 
 /** What the loading mist's programs and module are named: their own word, so a trace of the
- *  compiles tells them from the fog's. The pass that draws them is the fog's (`HEIGHT_FOG_PASS`). */
+ *  compiles tells them from the fog's. The pass that draws them is the fog's (`HEIGHT_FOG_PASS`).
+ *  @internal */
 export const LOADING_MIST_PROGRAM = 'Trillion3D height fog loading mist'
 
 /** The pipeline of the fog pass for a blend, compiled now, off the frame: asked — the frames wait
