@@ -354,7 +354,12 @@ export function litResolver<
           // Waited for while its compile, or its pipelines' first compile, is in flight; given up on once refused.
           if (program ? program.toonRefused : compile.failed && !compile.program) continue
           asking ??= program
-          if (pending === undefined) pending = (awaiting = awaitedOf(table)).pending
+          if (pending === undefined) {
+            const awaited = awaitedOf(table)
+            pending = awaited.pending
+            // The program named is the one whose compile is returned, never a table waited for by none.
+            if (pending) awaiting = awaited
+          }
           waiting = true
         }
         if (waiting) return { program: undefined, exact, pending, asking, awaiting }
@@ -405,6 +410,8 @@ export function createContractVariants(
     return table
   }
   const resolveLit = litResolver(plain, tableFor, onReady)
+  /** The name of the program the last `awaited` returned the compile of (`awaitedLabel`). */
+  let awaitedName: string | undefined
   return {
     ...plain,
     resolve: resolveLit,
@@ -418,10 +425,15 @@ export function createContractVariants(
     },
     /** The compile a frame asking for this program must wait for (`litResolver`). */
     awaited(...key: Parameters<typeof resolveLit>) {
-      const { pending, asking } = resolveLit(...key)
+      const { pending, asking, awaiting } = resolveLit(...key)
       asking?.askToon()
+      awaitedName = pending ? awaiting?.label : undefined
       return pending
     },
+    /** The name of the program whose compile the last `awaited` returned (`Variant.label`), read of
+     *  that one asking resolution — its stand-in's once the asked one failed —; none where it
+     *  returned none. */
+    awaitedLabel: () => awaitedName,
     /** Starts the first frame's program and its twin (`createLitVariants`), in the toon table where the scene is toon. */
     precompile(bounce: boolean, key: ContractKey, toon = false) {
       return tableFor(false, false, toon).precompile(bounce, key)

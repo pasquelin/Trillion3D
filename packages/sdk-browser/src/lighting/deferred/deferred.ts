@@ -276,10 +276,9 @@ function variantAsks(device: GPUDevice, variants: ContractVariants, onReady?: ()
     /** What a frame lit with these resources waits for: the lit program's compile while no ready
      *  one can light it, else nothing (`contractVariants.ts`). */
     awaited: (direct: DirectLightResources) => variants.awaited(...litKeyOf(direct)),
-    /** The name of the lit program a frame lit with these resources waits for (`litResolver`'s
-     *  `awaiting`), none while one lends itself: a pure read (`peek`), for a trace of a held frame. */
-    awaitedLabel: (direct: DirectLightResources) =>
-      variants.peek(...litKeyOf(direct)).awaiting?.label,
+    /** The name of the lit program the last `awaited` returned the compile of (`contractVariants.ts`),
+     *  none where it returned none: what a trace of the held frame says. */
+    awaitedLabel: () => variants.awaitedLabel(),
     /** Starts the compile of the bounce program of the key these resources ask, before the probes it reads exist: the bounce wants it, and it compiles beside the probes' rigging
      *  instead of after it. Always the program with no toon data, which the bounced light's view is lit with and `bounceReady` reads, and, where the one decision of the toon
      *  program (`toonUnifiedOf`) says toon, the toon table's too. No frame waits for it (`startBounce`): once the probes are there the one without bounce is lent while it compiles. */
