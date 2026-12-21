@@ -121,21 +121,26 @@ function dispatchClasses(
 const createShadeSurfaces = (device: GPUDevice, side: number): SurfaceBuffer =>
   createSurfaceBuffer(device, side, side, { emissiveAo: true, subsurface: true, lobes: true })
 
+/** The capture's bins, compiled off the frame: the capture shades once they are ready; what
+ *  stopped them, none while they are or are being made. */
+function shadeBinsAhead(device: GPUDevice) {
+  const made: { bins?: ShadeBins; failure?: unknown } = {}
+  void createShadeBins(device).then(
+    (bins) => void (made.bins = bins),
+    (error: unknown) => void (made.failure = error),
+  )
+  return made
+}
+
 /** The capture's shading, made for a capture atlas of `side` texels. */
 export function createImprintShading(rt: WebgpuPagesRuntime, device: GPUDevice, side: number) {
-  let bins: ShadeBins | undefined
-  let failure: unknown
+  const made = shadeBinsAhead(device)
   const surfaces = createShadeSurfaces(device, side)
   const uniform = createResolveUniform(device)
   const words = new Float32Array(SHADE_UNIFORM.words)
   const ints = new Uint32Array(words.buffer)
   const groupOf = createShadeGroup(rt, device, uniform, surfaces)
   const classesCompiled = imprintClassesCompiled(rt, device)
-  // The bins compile off the frame: the capture shades once they are ready.
-  void createShadeBins(device).then(
-    (made) => void (bins = made),
-    (error: unknown) => void (failure = error),
-  )
   return joined({
     /** The bytes the surfaces hold: what the budget is asked for beside the atlases. */
     bytes: surfaces.allocationBytes,
@@ -146,11 +151,11 @@ export function createImprintShading(rt: WebgpuPagesRuntime, device: GPUDevice, 
      *  on them. */
     get ready() {
       const landed = classesCompiled()
-      return !!bins && !!rt.vis.shadeBindGroupLayout && landed
+      return !!made.bins && !!rt.vis.shadeBindGroupLayout && landed
     },
     /** What stopped the bins from being made, none while they are or are being. */
     get failure() {
-      return failure
+      return made.failure
     },
     /**
      * Shades the texels of `image`, drawn into `ids` — the surfaces written where `ids` is not 0 —, as
@@ -158,7 +163,7 @@ export function createImprintShading(rt: WebgpuPagesRuntime, device: GPUDevice, 
      * cannot be shaded yet.
      */
     shade(open: OpenPass, image: ImprintImage, ids: GPUTextureView) {
-      const own = bins
+      const own = made.bins
       if (!own || !rt.vis.shadeClasses) return false
       const g = groupOf(image, ids)
       if (!g || !image.classKeys.length) return false
@@ -180,7 +185,7 @@ export function createImprintShading(rt: WebgpuPagesRuntime, device: GPUDevice, 
     dispose() {
       surfaces.dispose()
       retire(device, uniform)
-      bins?.dispose()
+      made.bins?.dispose()
     },
   })
 }

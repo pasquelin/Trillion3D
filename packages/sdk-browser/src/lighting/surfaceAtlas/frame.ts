@@ -896,8 +896,24 @@ function updateImage(
     imprintLimits(state.settings, orthographic, reach),
     rt.run.gate,
   )
+  const account = captureImage(rt, encoder, state, work, lights, preExposure, colorBoost)
+  closeImage(state, account, gate.heldBack())
+}
+
+/** The pages `work` planned captured (`updateImage`): the atlases cleared where it reset, the
+ *  pages resampled, then captured, the image's tables raised around them; the work it did. */
+function captureImage(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  state: SurfaceAtlasFrameState,
+  work: ReturnType<typeof updateSurfaceAtlas>,
+  lights: GPUBuffer,
+  preExposure: number,
+  colorBoost: number,
+) {
+  const { cache } = state
   const settings = captureSettingsOf(state, preExposure)
-  if (work.reset || !atlases.cleared) clearAtlases(encoder, state)
+  if (work.reset || !state.atlases!.cleared) clearAtlases(encoder, state)
   // The pages' copied texels and carried light read the imprints as they were, before the image's tables go up.
   resample(encoder, state, work.pages, state.tables.buffer!, settings)
   state.tables.update(cache, preExposure, colorBoost, encoder)
@@ -907,7 +923,7 @@ function updateImage(
   if (work.pages.length) readsCaptured(rt, state)
   // The pages the image confirmed read from now on (`confirmPages`).
   state.tables.update(cache, preExposure, colorBoost, encoder)
-  closeImage(state, account, gate.heldBack())
+  return account
 }
 
 /** Whether a placement is captured: ready to draw and wearing whole textures (`texturesPending`); counts the objects held back for their textures, each once however many pages ask. The classes the capture shades with (`imprints`) are
