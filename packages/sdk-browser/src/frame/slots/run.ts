@@ -137,12 +137,12 @@ export function startSlotsAhead(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** The code of each row fetched as the preparation of the session `rt` starts (`PassSlot.early`)
- *  that its image would draw (`PassSlot.wanted`) and that has not arrived, asked: on its way beside
- *  the preparation's steps, where it was asked only at their end (`askPassSlots`), a round trip
- *  after them (#1677). Nothing awaited: the preparation's end waits for it as for any row it wants. */
+ *  that its image would draw (`PassSlot.wanted`), asked: on its way beside the preparation's steps,
+ *  where it was asked only at their end (`askPassSlots`), a round trip after them (#1677). Asked
+ *  even once arrived, which costs nothing: each session that draws it asks it, as the frame census
+ *  records. Nothing awaited: the preparation's end waits for it as for any row it wants. */
 export function fetchSlotsEarly(rt: WebgpuPagesRuntime) {
-  for (const slot of PASS_SLOTS)
-    if (slot.early && wantedAbsent(slot, rt)) families[slot.family].get()
+  for (const slot of PASS_SLOTS) if (slot.early && slot.wanted(rt)) families[slot.family].get()
 }
 
 /** The rows whose code asks the programs the next image binds (`askSlotPrograms`), by rank, read
