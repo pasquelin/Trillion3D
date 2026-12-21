@@ -34,12 +34,11 @@ export const unmetered: ByteMeter = {
  * original.
  */
 export function byteMeter(report: (loaded: number, total: number) => void): ByteMeter {
-  let loaded = 0,
-    total = 0,
-    planned: Map<string, number> | null = null
+  const count: Count = { loaded: 0, total: 0 }
+  let planned: Map<string, number> | null = null
   const read = new Set<string>()
   const tell = () => {
-    if (planned) report(loaded, total)
+    if (planned) report(count.loaded, count.total)
   }
   /** `url` read from now on: the length the plan declared for it, its share of the plan. */
   const begin = (url: string) => {
@@ -53,44 +52,57 @@ export function byteMeter(report: (loaded: number, total: number) => void): Byte
       // Nothing declared (an older cache): no share to report until the load settles.
       if (!files.size) return
       planned = new Map([...files].filter(([url]) => !read.has(url)))
-      for (const bytes of planned.values()) total += bytes
+      for (const bytes of planned.values()) count.total += bytes
       tell()
     },
     read(response, url) {
       if (!response.body) return response
-      const expected = begin(url)
-      let seen = 0
-      const counted = response.body.pipeThrough(
-        new TransformStream<Uint8Array, Uint8Array>({
-          transform(chunk, controller) {
-            const within = clamp(expected - seen, 0, chunk.byteLength)
-            seen += chunk.byteLength
-            loaded += chunk.byteLength
-            total += chunk.byteLength - within
-            tell()
-            controller.enqueue(chunk)
-          },
-          flush() {
-            // A body shorter than declared gives its shortfall back: the share only rises.
-            if (seen >= expected) return
-            total -= expected - seen
-            tell()
-          },
-        }),
-      )
+      const counted = countedBody(response.body, begin(url), count, tell)
       const { status, statusText, headers } = response
       return new Response(counted, { status, statusText, headers })
     },
     held(url, bytes) {
       // Whole at once: its declared length swapped for its own, a shortfall given back as a body's.
-      loaded += bytes
-      total += bytes - begin(url)
+      count.loaded += bytes
+      count.total += bytes - begin(url)
       tell()
     },
     settle() {
-      for (const bytes of planned?.values() ?? []) total -= bytes
+      for (const bytes of planned?.values() ?? []) count.total -= bytes
       planned = new Map()
       tell()
     },
   }
+}
+
+/** The bytes a meter read (`loaded`) and the ones it waits for (`total`). */
+type Count = { loaded: number; total: number }
+
+/** `body` counted into `count` as each chunk arrives, `tell` at each: the bytes past the `expected`
+ *  length join `loaded` and `total` together. */
+function countedBody(
+  body: ReadableStream<Uint8Array>,
+  expected: number,
+  count: Count,
+  tell: () => void,
+) {
+  let seen = 0
+  return body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        const within = clamp(expected - seen, 0, chunk.byteLength)
+        seen += chunk.byteLength
+        count.loaded += chunk.byteLength
+        count.total += chunk.byteLength - within
+        tell()
+        controller.enqueue(chunk)
+      },
+      flush() {
+        // A body shorter than declared gives its shortfall back: the share only rises.
+        if (seen >= expected) return
+        count.total -= expected - seen
+        tell()
+      },
+    }),
+  )
 }

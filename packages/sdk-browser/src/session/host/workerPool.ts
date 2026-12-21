@@ -171,6 +171,39 @@ function withdraw<Q extends Request, A extends Request>(pool: Pool<Q, A>, id: nu
   next(pool)
 }
 
+/** `request` sent to `pool` under `id`, `transfer` handed over with it, as `lane` says: answered
+ *  `refusal` at once by a pool broken or retired, or once `lane.signal` aborted it. */
+function submitTo<Q extends Request, A extends Request>(
+  pool: Pool<Q, A>,
+  id: number,
+  request: Omit<Q, 'id'>,
+  transfer: Transferable[],
+  lane: WorkerLane,
+) {
+  const { long = false, signal, rank } = lane
+  if (!pool.alive || pool.retired || signal?.aborted) return Promise.resolve(pool.refusal(id))
+  return new Promise<A>((resolve) => {
+    const abort = () => withdraw(pool, id)
+    signal?.addEventListener('abort', abort, { once: true })
+    pool.answers.expect(id, (answer) => {
+      signal?.removeEventListener('abort', abort)
+      resolve(answer)
+    })
+    ;(long ? pool.longs : pool.queue).push({ request: { ...request, id } as Q, transfer, rank })
+    pump(pool)
+  })
+}
+
+/** The workers `pool` may hold, `size`, started ahead of any request (`createWorkerPool`, `warm`):
+ *  a worker the platform cannot start breaks the pool, as a request's would. */
+function warmPool<Q extends Request, A extends Request>(pool: Pool<Q, A>) {
+  try {
+    while (pool.alive && !pool.retired && pool.slots.length < pool.size) spawn(pool)
+  } catch {
+    breakPool(pool)
+  }
+}
+
 /**
  * THE ENGINE'S WORKER HOST: a bounded pool of module workers on `source`, the rest queued in send
  * order, the short requests before the long ones. Browser adapter: this is the only file of the
@@ -220,31 +253,12 @@ export function createWorkerPool<Q extends Request, A extends Request>(options: 
       return pool.queue.length + pool.longs.length
     },
     /** `request` sent under the next id, `transfer` handed over with it, as `lane` says. */
-    submit(request: Omit<Q, 'id'>, transfer: Transferable[] = [], lane: WorkerLane = {}) {
-      const id = nextId++
-      const { long = false, signal, rank } = lane
-      if (!pool.alive || pool.retired || signal?.aborted) return Promise.resolve(refusal(id))
-      return new Promise<A>((resolve) => {
-        const abort = () => withdraw(pool, id)
-        signal?.addEventListener('abort', abort, { once: true })
-        pool.answers.expect(id, (answer) => {
-          signal?.removeEventListener('abort', abort)
-          resolve(answer)
-        })
-        ;(long ? pool.longs : pool.queue).push({ request: { ...request, id } as Q, transfer, rank })
-        pump(pool)
-      })
-    },
+    submit: (request: Omit<Q, 'id'>, transfer: Transferable[] = [], lane: WorkerLane = {}) =>
+      submitTo(pool, nextId++, request, transfer, lane),
     /** Starts the workers the pool may hold, `size`, ahead of any request: a worker's code arrives
      *  and its greeting is read before its first task. A worker the platform cannot start breaks
      *  the pool, as a request's would. */
-    warm() {
-      try {
-        while (pool.alive && !pool.retired && pool.slots.length < pool.size) spawn(pool)
-      } catch {
-        breakPool(pool)
-      }
-    },
+    warm: () => warmPool(pool),
     /** Posts `greeting`'s message, now that it has one, to the workers started before it had:
      *  a worker started after reads it at its start. */
     greet() {

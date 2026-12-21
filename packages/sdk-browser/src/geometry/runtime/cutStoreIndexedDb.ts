@@ -122,6 +122,27 @@ async function touch(db: IDBDatabase, key: string) {
   if (use) uses.put({ ...use, used: Date.now() } satisfies Use, key)
 }
 
+/** The keys each connection's database held as it was first asked, and those written since, one
+ *  list per connection (`indexedDbCutStore`): a list that failed is asked again by the next ask. */
+function keyLists() {
+  const listed = new WeakMap<IDBDatabase, Promise<Set<IDBValidKey>>>()
+  return (database: IDBDatabase) => {
+    let keys = listed.get(database)
+    if (!keys) {
+      const all = database.transaction(CUTS, 'readonly').objectStore(CUTS).getAllKeys()
+      keys = done(all).then(
+        (held) => new Set(held),
+        (error: unknown) => {
+          listed.delete(database)
+          throw error
+        },
+      )
+      listed.set(database, keys)
+    }
+    return keys
+  }
+}
+
 /**
  * The cuts kept in the origin's IndexedDB from one opening to the next, opened by the first ask,
  * whose keys it lists then, once per connection (`listed`): a key that list lacks reads nothing. A
@@ -140,24 +161,7 @@ async function touch(db: IDBDatabase, key: string) {
  */
 export function indexedDbCutStore(): CutStore {
   let db: Promise<IDBDatabase> | undefined
-  /** The keys each connection's database held as it was first asked, and those written since: a
-   *  list that failed is asked again by the next ask. */
-  const listed = new WeakMap<IDBDatabase, Promise<Set<IDBValidKey>>>()
-  const keysOf = (database: IDBDatabase) => {
-    let keys = listed.get(database)
-    if (!keys) {
-      const all = database.transaction(CUTS, 'readonly').objectStore(CUTS).getAllKeys()
-      keys = done(all).then(
-        (held) => new Set(held),
-        (error: unknown) => {
-          listed.delete(database)
-          throw error
-        },
-      )
-      listed.set(database, keys)
-    }
-    return keys
-  }
+  const keysOf = keyLists()
   const opened = () => {
     if (db) return db
     // What this open stands for while it is the store's: its promise, then the connection it
