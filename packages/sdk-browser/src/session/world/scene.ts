@@ -36,8 +36,9 @@ export interface LoadOptions {
   /** Its load priority (`Object3D.loadPriority`, `LOAD_PRIORITY`), read by its meshes: `critical`
    *  holds the session's first image wherever it stands, `deferred` holds nothing. Takes one of
    *  'critical', 'high', 'normal', 'low', 'deferred', or a whole number from 0 (the highest) to 255
-   *  (the lowest); refused by name before anything is read. @defaultValue 128 */
-  priority?: LoadPriority
+   *  (the lowest); refused by name before anything is read. Absent or `null`, none is written: the
+   *  model follows its parent, read 128 at the root. */
+  priority?: LoadPriority | null
   /** Hears how far the load has got: `bytes` at each chunk of every file read, up to
    *  `completed === total`; `manifest` once the manifest is read, `tables` once the scene tables
    *  are, then `resources` as each file the scene reads lands (`completed` of `total` known so
