@@ -178,7 +178,8 @@ export class Scene extends Object3D {
         'This scene loads no model: it has no world',
       )
     const priority =
-      options.priority === undefined
+      // None given, `null` too: none written, the model follows its parent (read 128 at the root).
+      options.priority == null
         ? undefined
         : resolveSetting(MODEL_PRIORITY, options.priority, 'scene.load')
     const address = model instanceof URL ? model.href : model
