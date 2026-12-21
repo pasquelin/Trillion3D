@@ -85,10 +85,21 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
     // The world draws on a device of its own, handed in, so the page hears its submits: the
     // engine's shared device outlives a world a while, and a ratio after the first would find it.
     const device = await probeWorldDevice()
-    const display = played.playDisplay()
-    const canvas = proofCanvas(`vehicle-cadence-${pixelRatio}`)
-    const world = sdk.createWorld(canvas, { physics: true, pixelRatio, renderScale: 1, device })
+    // What the run opened, each let go once it is, whichever step of the opening threw.
+    const opened: {
+      display?: ReturnType<typeof played.playDisplay>
+      canvas?: HTMLCanvasElement
+      world?: ReturnType<typeof sdk.createWorld>
+    } = {}
     try {
+      const display = (opened.display = played.playDisplay())
+      const canvas = (opened.canvas = proofCanvas(`vehicle-cadence-${pixelRatio}`))
+      const world = (opened.world = sdk.createWorld(canvas, {
+        physics: true,
+        pixelRatio,
+        renderScale: 1,
+        device,
+      }))
       await world.ready
       const watch = watchSubmits(device, canvas, runtime)
       world.scene.background = sdk.math.color('#9cc3d9')
@@ -273,10 +284,10 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         causes: totals.causes,
       }
     } finally {
-      world.dispose()
-      display.restore()
+      opened.world?.dispose()
+      opened.display?.restore()
       device.destroy()
-      canvas.remove()
+      opened.canvas?.remove()
     }
   })
 }
