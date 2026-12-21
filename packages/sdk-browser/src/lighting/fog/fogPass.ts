@@ -203,10 +203,16 @@ export function createHeightFogPass(
   const pipeline = pipelineOf(FOG_OVER)
   // The holdout's blend, made at the first image that holds the fog out.
   let holdoutPipeline: ReturnType<typeof pipelineOf> | undefined
-  // The loading mist's program, made at the first image the mist stands in: started, never asked
-  // — no image waits for it —, bound only while the mist stands. A scene whose world loads with no
-  // mist makes none.
-  let mistPipeline: ReturnType<typeof pipelineOf> | undefined
+  // The loading mist's module, made at the first image the mist stands in, and its programs, one a
+  // blend, the holdout's too: started, never asked — no image waits for them —, bound only while the
+  // mist stands. A scene whose world loads with no mist makes none.
+  let mistOf: typeof pipelineOf | undefined
+  let mistOver: ReturnType<typeof pipelineOf> | undefined
+  let mistHoldout: ReturnType<typeof pipelineOf> | undefined
+  const mistPipeline = (holdout: boolean) => {
+    mistOf ??= fogPipelineOf(device, layout, fogSphere, failed, false, true, false)
+    return holdout ? (mistHoldout ??= mistOf(FOG_HOLDOUT)) : (mistOver ??= mistOf(FOG_OVER))
+  }
   const group = createPassGroup(device, layout)
   const behind = behindWaterDrawing(device, fogSphere, failed, bindings, view)
   const { target: attachment, descriptor } = loadedColourTarget(HEIGHT_FOG_PASS)
@@ -223,7 +229,7 @@ export function createHeightFogPass(
     },
     /** Lays the fog over the `width` × `height` pixels of `hdr`, holding its light out (`holdout`),
      *  the loading mist over it while one stands (`mist`, `../../frame/render/loadingMist.ts`): by the
-     *  mist's program once compiled, never waited for — till then, the fog's alone. */
+     *  mist's program of the same blend once compiled, never waited for — till then, the fog's alone. */
     draw(
       encoder: GPUCommandEncoder,
       hdr: GPUTextureView,
@@ -234,18 +240,7 @@ export function createHeightFogPass(
       mist = false,
     ) {
       const fog = holdout ? (holdoutPipeline ??= pipelineOf(FOG_HOLDOUT)) : pipeline
-      const misted =
-        mist && !holdout
-          ? (mistPipeline ??= fogPipelineOf(
-              device,
-              layout,
-              fogSphere,
-              failed,
-              false,
-              true,
-              false,
-            )(FOG_OVER))
-          : undefined
+      const misted = mist ? mistPipeline(holdout) : undefined
       const drawn = misted?.ready ? misted : fog
       if (!drawn.ready) return
       const bound = groupOf(r)
