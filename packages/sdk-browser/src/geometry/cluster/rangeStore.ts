@@ -27,8 +27,9 @@
  * storage, a full disk, a private window) keeps nothing.
  */
 
-/** The name of the origin's cache the ranges are kept in; another version is another cache. */
-const RANGE_STORE_NAME = 'trillion3d-ranges-2'
+/** The name of the origin's cache the ranges are kept in; another version is another cache.
+ *  @internal */
+export const RANGE_STORE_NAME = 'trillion3d-ranges-2'
 /** The bytes the store keeps at most. */
 const RANGE_STORE_BYTES = 256 * 1024 * 1024
 /** The ranges the store keeps at most. */
@@ -36,8 +37,8 @@ const RANGE_STORE_ENTRIES = 16_384
 /** The bytes of the ranges written and not yet landed, at most: a load faster than the disk keeps
  *  no more copies than these. */
 const RANGE_STORE_PENDING_BYTES = 32 * 1024 * 1024
-/** The key of the index: an address of its own, never asked of the network. */
-const INDEX_KEY = 'https://trillion3d.invalid/range-store-index'
+/** The key of the index: an address of its own, never asked of the network. @internal */
+export const INDEX_KEY = 'https://trillion3d.invalid/range-store-index'
 /** The version of the index's layout. */
 const INDEX_VERSION = 1
 /** What a trim leaves of each bound, so that a store at its bound does not trim at every write. */

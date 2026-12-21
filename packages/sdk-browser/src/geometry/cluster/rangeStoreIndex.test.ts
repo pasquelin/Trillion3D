@@ -3,7 +3,7 @@
 // background, after the first read, sparing what another page names (#1677).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cacheRangeStore, rangeKey } from './rangeStore.ts'
+import { INDEX_KEY, RANGE_STORE_NAME, cacheRangeStore, rangeKey } from './rangeStore.ts'
 import { FILE, LIMITS, answer, bytesOf, fresh, memoryStorage } from './rangeStore.fixture.ts'
 
 test('the next visit reads the index once, the oldest written trimmed first, a range counted once', async () => {
@@ -47,9 +47,7 @@ test('a range no index names is dropped as the next visit reads the index', asyn
 
 /** The ranges the index the origin holds names, by key. */
 async function indexed(storage: CacheStorage) {
-  const stored = await (
-    await storage.open('trillion3d-ranges-2')
-  ).match('https://trillion3d.invalid/range-store-index')
+  const stored = await (await storage.open(RANGE_STORE_NAME)).match(INDEX_KEY)
   const file = (await stored?.json()) as { urls: string[]; ranges: number[][] } | undefined
   return (file?.ranges ?? []).map(([at, offset, length]) =>
     rangeKey(file!.urls[at], offset, length),

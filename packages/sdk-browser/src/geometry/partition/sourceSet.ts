@@ -249,7 +249,6 @@ class PartitionSources {
   private readonly rankOf: Map<object, number>
   /** Each grid's loading range as the last revision read it: one written moves the wishes. */
   private readonly ranges: Float64Array
-  private members: Member[] = []
   private feedSeen = NaN
   private own = 0
   private moveCount = 0
@@ -293,7 +292,7 @@ class PartitionSources {
     this.grids = partition.hlod.grids
     this.rankOf = new Map<object, number>(this.grids.map((grid, at) => [grid, at]))
     this.ranges = Float64Array.from(this.grids, (grid) => grid.range)
-    this.all = { list: this.members, camera: true }
+    this.all = { list: [], camera: true }
     this.viewRank = { priority: 0, source: camera }
     this.every = {
       radius: this.reachAll(),
@@ -569,11 +568,15 @@ class PartitionSources {
     return moved
   }
 
+  /** The members of the page's sources, as `all` lists them. */
+  private get members() {
+    return this.all.list
+  }
+
   /** The members `next`, of `eyes` distinct eyes, made the set's: what moved counted. */
   private adoptMembers(next: Member[], eyes: number) {
     const { members, eyesBeside, grids } = this
     const same = next.length === members.length && next.every((one, at) => one === members[at])
-    this.members = next
     this.all.list = next
     if (eyesBeside.count !== eyes) eyesBeside.eyes = new Float64Array(3 * eyes)
     eyesBeside.count = eyes
