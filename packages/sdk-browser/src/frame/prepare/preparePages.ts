@@ -49,8 +49,6 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   }
   // The GPU cut's stages first: made late (`prepareGpuCut`), it finds them past the lighting's queue.
   dagStagesAhead(gpuDevice)
-  // The modules' codes fetched first, so their downloads run beside the material graph's
-  // compiler's, which they do not wait for (`fetchModulesAhead`).
   fetchModulesAhead(rt, gpuDevice)
   // The material graph's compiler, fetched as the session's preparation started where its scene wears
   // a graph (`../../session/prepare.ts`), is waited for before any program is asked, where any domain
