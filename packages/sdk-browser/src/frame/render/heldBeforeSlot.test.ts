@@ -66,3 +66,14 @@ test('an owed image its slot finds on a lost device is dropped, and the tick put
   assert.equal(presentAtSlot(rt, 2 * HZ120, true, true, true), false, 'nothing put')
   assert.equal(taken(), 0)
 })
+
+test('an image put on the canvas is counted shown, a withheld one is not: what the arrival dither waits for', async () => {
+  const { rt } = await paced(0)
+  const before = rt.run.imagesShown
+  rt.run.imageWithheld = true
+  waitsForSlot(rt)
+  assert.equal(rt.run.imagesShown, before, 'withheld: not shown')
+  rt.run.imageWithheld = false
+  waitsForSlot(rt)
+  assert.equal(rt.run.imagesShown, before + 1, 'shown')
+})

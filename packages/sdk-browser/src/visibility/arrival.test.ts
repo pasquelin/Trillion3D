@@ -168,33 +168,38 @@ test('a root moved in its slot while its dither runs keeps its stamp, its time u
 })
 
 test('the session stamps a root after the first image alone, the switch on, never one that takes over', () => {
-  const rt = (initialLoad: boolean, loadingDither?: boolean, imageWithheld = initialLoad) =>
+  // `imagesShown`: the images put on the canvas so far (`WebgpuRunState.imagesShown`).
+  const rt = (imagesShown: number, loadingDither?: boolean, initialLoad = imagesShown === 0) =>
     ({
-      run: { initialLoad, imageWithheld },
+      run: { initialLoad, imageWithheld: initialLoad, imagesShown },
       context: { loadingDither },
     }) as unknown as WebgpuPagesCore
   const root = page('a-root', { parentError: null })
-  assert.equal(stampsArrival(rt(false), root), true)
-  assert.equal(stampsArrival(rt(true), root), false, 'the first image is drawn whole')
-  // Unveiled (`loadingVeil` off), the load's images are shown as they are drawn: a row that arrives
-  // once one is on screen is dithered in, never popped, the first image itself still drawn whole.
-  assert.equal(stampsArrival(rt(true, undefined, false), root), true, 'an unveiled fill dithers')
-  assert.equal(stampsArrival(rt(false, false), root), false, 'the switch off')
-  assert.equal(stampsArrival(rt(false), page('a-leaf', { parentError: 0.5 })), false)
+  assert.equal(stampsArrival(rt(1), root), true)
+  assert.equal(stampsArrival(rt(0), root), false, 'the first image is drawn whole')
+  // Unveiled (`loadingVeil` off), the first image's entry shows it (`imageWithheld` false): a row
+  // that arrives during its work is no stamp, the first image drawn whole; once it is on screen,
+  // a row that arrives during the load is dithered in, never popped.
+  const unveiled = (imagesShown: number) => {
+    const during = rt(imagesShown, undefined, true)
+    during.run.imageWithheld = false
+    return during
+  }
+  assert.equal(stampsArrival(unveiled(0), root), false, 'the first image, unveiled, drawn whole')
+  assert.equal(stampsArrival(unveiled(1), root), true, 'an unveiled fill dithers')
+  assert.equal(stampsArrival(rt(1, false), root), false, 'the switch off')
+  assert.equal(stampsArrival(rt(1), page('a-leaf', { parentError: 0.5 })), false)
   assert.equal(
-    stampsArrival(rt(false), page('no-dag', {})),
+    stampsArrival(rt(1), page('no-dag', {})),
     true,
     'a page of a flat cut is its own root',
   )
-  assert.equal(stampsArrival(rt(false), page('hlod', { parentError: null, hlodLayer: 1 })), false)
-  assert.equal(
-    stampsArrival(rt(false), page('glass', { parentError: null, transparent: true })),
-    false,
-  )
+  assert.equal(stampsArrival(rt(1), page('hlod', { parentError: null, hlodLayer: 1 })), false)
+  assert.equal(stampsArrival(rt(1), page('glass', { parentError: null, transparent: true })), false)
   handOver(['a-root'], true)
-  assert.equal(stampsArrival(rt(false), root), false, 'a cut that takes over from its stand-in')
+  assert.equal(stampsArrival(rt(1), root), false, 'a cut that takes over from its stand-in')
   handOver(['a-root'], false)
-  assert.equal(stampsArrival(rt(false), root), true)
+  assert.equal(stampsArrival(rt(1), root), true)
 })
 
 test('the decode makes a stamped row a cutout one and carries its stamp, never for a placement a world’s switch draws; an unstamped row is as it was', () => {

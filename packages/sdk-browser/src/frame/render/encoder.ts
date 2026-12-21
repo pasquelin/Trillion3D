@@ -287,6 +287,7 @@ export function waitsForSlot(rt: WebgpuPagesCore) {
     paced = shown && Number.isFinite(from) && after > 0 && period !== null
   stepShown(run.delay, shown, paced)
   if (!shown) return false
+  run.imagesShown++
   // One still due at its slot is dropped, never put on after this one (`owedDropped`).
   if (!paced) dropForSlot(rt, 'due')
   run.presentDue = paced ? from + (after - 0.5) * period : NaN
