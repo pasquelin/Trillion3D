@@ -107,3 +107,43 @@ test('an image whose settings stand, the screen reflections’ programs landed, 
   screenReflectionsAsked(rt, true, false)
   assert.ok(asks > landedAsks, 'looked up again for the settings written')
 })
+
+test('two contexts drawn in turn, their settings standing, read none of them and look up no program once each landed', async () => {
+  installGpuGlobals()
+  const { device, land } = gatedDevice()
+  // The main view and a camera drawn beside it (`cameraPost.ts`): each read of a context's
+  // settings reads this one, and the reflections' plan is made again only of a reading.
+  let reads = 0
+  const counted = () =>
+    trackSettings(
+      Object.defineProperty({}, 'screenReflectionTiles', {
+        enumerable: true,
+        get: () => (reads++, true),
+      }),
+    )
+  const [main, camera] = [counted(), counted()]
+  const gate = tellingGate()
+  let asks = 0
+  const rt = {
+    gpu: { device, reflection: { lit: { held: { valid: true } } }, surfaces: {} },
+    vis: { gpuHiz: { depth: () => ({}) } },
+    lights: { store: { unlit: false } },
+    run: {
+      diagnostic: 'beauty',
+      get gate() {
+        asks++
+        return gate
+      },
+    },
+    context: main,
+  } as unknown as WebgpuPagesRuntime
+  const asked = (context: object) => {
+    rt.context = context as WebgpuPagesRuntime['context']
+    return screenReflectionsAsked(rt, true, false)
+  }
+  for (let round = 0; round < 8 && !(asked(main) && asked(camera)); round++) await land()
+  assert.ok(asked(main) && asked(camera), 'both landed')
+  const landed = { asks, reads }
+  for (let frame = 0; frame < 8; frame++) assert.equal(asked(frame % 2 ? camera : main), true)
+  assert.deepEqual({ asks, reads }, landed, 'no setting read, no plan made, no program looked up')
+})

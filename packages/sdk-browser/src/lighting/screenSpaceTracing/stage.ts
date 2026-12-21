@@ -124,15 +124,26 @@ function heldPart(state: Held) {
   return { bytes, dispose: () => releaseHeld(state) }
 }
 
-/** The view's settings, read by the stamped reader into this one object (an image where none was written costs a compare). */
-const values = resolveSettings(SCREEN_SPACE_TRACING_RULES, {})
-/** The reflections' plan of the settings in `values`, made again only where they were read again (`resolveValues`): an image makes none. */
+/** The view's settings, those of the context last read (`resolveValues`). */
+let values = resolveSettings(SCREEN_SPACE_TRACING_RULES, {})
+/** The reflections' plan of the settings in `values`. */
 let plan = screenReflectionPlan(values)
+/** Each context's settings, read by the stamped reader into its own object (an image where none was written costs a compare), and the
+ *  reflections' plan made of them: two contexts drawn in turn — the main view and a camera beside it — read and plan nothing again. */
+const readings = new WeakMap<object, { values: typeof values; plan: typeof plan }>()
 
-/** The settings of `context` read into `values`, and the plan made again of them where they were read again. */
+/** The settings of `context` read into its own `values`, and the plan made again of them where they were read again: an image makes none. */
 function resolveValues(context: WebgpuPagesRuntime['context']) {
-  if (readSettingsStamped(SCREEN_SPACE_TRACING_RULES, context, values))
-    plan = screenReflectionPlan(values)
+  let reading = readings.get(context)
+  if (!reading)
+    readings.set(
+      context,
+      (reading = { values: resolveSettings(SCREEN_SPACE_TRACING_RULES, {}), plan }),
+    )
+  if (readSettingsStamped(SCREEN_SPACE_TRACING_RULES, context, reading.values))
+    reading.plan = screenReflectionPlan(reading.values)
+  values = reading.values
+  plan = reading.plan
 }
 
 const words = new Float32Array(SCREEN_SPACE_VIEW_WORDS)
@@ -179,31 +190,27 @@ export function screenReflectionsAsked(
   return programsLanded(rt, device) && reflection.lit.held.valid
 }
 
-/** Where each runtime found the screen reflections' programs landed (`screenReflectionsAsked`): its device, the settings context the
- *  frame reads, the revision of its settings (`settingsRevision`) and whether the temporal filter was required. A compiled program stays
- *  compiled on its device: an image whose settings stand looks up none of them. */
+/** Where each runtime found the screen reflections' programs landed (`screenReflectionsAsked`), for each settings context the frame
+ *  reads: its device, the revision of the context's settings (`settingsRevision`) and whether the temporal filter was required. A
+ *  compiled program stays compiled on its device: an image whose settings stand looks up none of them, contexts drawn in turn included. */
 const reflectionsLanded = new WeakMap<
   WebgpuPagesRuntime,
-  { device: GPUDevice; context: object; revision: number; temporal: boolean }
+  WeakMap<object, { device: GPUDevice; revision: number; temporal: boolean }>
 >()
 
 /** Whether the screen reflections' programs of the settings of `rt.context`, resolved into `values`, landed: started till they did
- *  (`valuesProgramsStarted`), then read from the latch while the device, the context, its revision and the temporal filter stand. A
+ *  (`valuesProgramsStarted`), then read from the context's latch while the device, its revision and the temporal filter stand. A
  *  context nothing tracks has the revision `NaN`, equal to none: it is looked up at each image. */
 function programsLanded(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const context = rt.context,
     revision = settingsRevision(context),
-    temporal = !!rt.gpu.temporal?.frame?.active,
-    at = reflectionsLanded.get(rt)
-  if (
-    at?.device === device &&
-    at.context === context &&
-    at.revision === revision &&
-    at.temporal === temporal
-  )
-    return true
+    temporal = !!rt.gpu.temporal?.frame?.active
+  let latches = reflectionsLanded.get(rt)
+  const at = latches?.get(context)
+  if (at?.device === device && at.revision === revision && at.temporal === temporal) return true
   if (!valuesProgramsStarted(device, rt.run.gate, temporal)) return false
-  reflectionsLanded.set(rt, { device, context, revision, temporal })
+  if (!latches) reflectionsLanded.set(rt, (latches = new WeakMap()))
+  latches.set(context, { device, revision, temporal })
   return true
 }
 
