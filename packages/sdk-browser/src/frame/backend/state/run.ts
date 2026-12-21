@@ -205,6 +205,10 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  view's: until the main view has loaded once (`initialLoad`), and while a partition's load
    *  blocks on slow streaming (`streamingBlocks`). */
   imageWithheld: boolean
+  /** The main view's images put on the canvas since the session opened (`../../render/encoder.ts`
+   *  `waitsForSlot`): none withheld, captured or composed off-screen. Past 0, the first image is on
+   *  screen, and a row that arrives from then on is dithered in (`../../render/arrivalDither.ts`). */
+  imagesShown: number
   /** True until the main view has loaded once: the session's initial load (`Engine.initialLoad`). */
   initialLoad: boolean
   /** Whether a partition's load blocks on slow streaming (`Engine.streamingBlocks`). */
