@@ -254,12 +254,18 @@ function switchRule<K extends SwitchKey>(
   }
 }
 
-/** The switch `key` held to `rule`: a value the rule refuses is refused, in its words. */
-const ruledSwitch = <K extends SwitchKey>(key: K, rule: SettingRule) =>
+/** The switch `key` held to `rule`: a value the rule refuses is refused, in its words; one it takes
+ *  is held as `normalize` reads it. */
+const ruledSwitch = <K extends SwitchKey>(
+  key: K,
+  rule: SettingRule,
+  normalize?: (value: OffsetSwitches[K]) => OffsetSwitches[K],
+) =>
   switchRule(
     key,
     (value): value is OffsetSwitches[K] => settingFits(rule, value),
     settingTakes(rule),
+    normalize,
   )
 
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean'
@@ -339,12 +345,7 @@ const SWITCHES = {
   maxDrawDistance: ruledSwitch('maxDrawDistance', OBJECT_SWITCH_RULES.maxDrawDistance),
   grassUnder: switchRule('grassUnder', isGrassUnder, `one of ${GRASS_UNDER_MODES.join(', ')}`),
   // A word of the scale is held as its mark: one value, one meaning.
-  loadPriority: switchRule(
-    'loadPriority',
-    (value): value is number => settingFits(OBJECT_SWITCH_RULES.loadPriority, value),
-    settingTakes(OBJECT_SWITCH_RULES.loadPriority),
-    (value) => priorityValue(value),
-  ),
+  loadPriority: ruledSwitch('loadPriority', OBJECT_SWITCH_RULES.loadPriority, priorityValue),
 }
 
 /** The name of a switch as a node's property. */
