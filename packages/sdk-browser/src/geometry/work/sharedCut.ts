@@ -115,59 +115,9 @@ export async function leadSharedCut<T>(
   source: ArrayBuffer,
   shared = sharesMemory(),
 ): Promise<T | undefined> {
-  /** Every level taken so far, its reductions in its groups' order, for the helpers that may still
-   *  join: none once every helper joined or failed (`settled`). */
-  const log: Uint8Array[] = []
-  let level: Level = { results: [], next: 0, returned: [], left: 0 }
-  let wake: (() => void) | undefined
-  const woken = () => new Promise<void>((resolve) => (wake = resolve))
-  const claim = () =>
-    level.returned.pop() ?? (level.next < level.results.length ? level.next++ : undefined)
-  /** Group `group`'s reduction kept, counted once whoever reduced it. */
-  const record = (group: number, written: Uint8Array) => {
-    if (level.results[group] === undefined) level.left--
-    level.results[group] = written
-  }
-  const helpers = ports.map((): Helper => ({ joined: false, failed: false }))
-  /** Whether helper `h` joined and has not failed: it takes every level and may be dealt a group. */
-  const active = (h: number) => helpers[h].joined && !helpers[h].failed
-  /** Whether no helper may join any more: each joined or failed. */
-  const settled = () => helpers.every((helper) => helper.joined || helper.failed)
-  const deal = (helper: Helper, port: MessagePort) => {
-    const group = claim()
-    helper.group = group
-    if (group !== undefined) port.postMessage({ kind: 'reduce', group } satisfies ToHelper)
-  }
-  let memory: SharedArrayBuffer | undefined
+  const lead = new Lead(ports, source, shared)
   ports.forEach((port, h) => {
-    const helper = helpers[h]
-    port.onmessage = ({ data }: MessageEvent<ToLeader>) => {
-      if (helper.failed) return
-      if (data.kind === 'ready') {
-        if (shared) {
-          memory ??= sharedCopy(source)
-          const bytes = source.byteLength
-          return port.postMessage({ kind: 'shared', source: memory, bytes } satisfies ToHelper)
-        }
-        const copy = source.slice(0)
-        port.postMessage({ kind: 'source', source: copy } satisfies ToHelper, [copy])
-        return
-      }
-      if (data.kind === 'join') {
-        helper.joined = true
-        port.postMessage({ kind: 'levels', written: log } satisfies ToHelper)
-        deal(helper, port)
-      } else if (data.kind === 'reduced') {
-        record(data.group, data.written)
-        deal(helper, port)
-      } else if (data.kind === 'failed') {
-        helper.failed = true
-        if (helper.group !== undefined) level.returned.push(helper.group)
-        helper.group = undefined
-      }
-      if (settled()) log.length = 0
-      wake?.()
-    }
+    port.onmessage = ({ data }: MessageEvent<ToLeader>) => lead.hear(h, port, data)
   })
   let climb: ShareClimb<T> | undefined
   try {
@@ -175,27 +125,7 @@ export async function leadSharedCut<T>(
     if (ports.length) await nextTurn()
     climb = await begin()
     if (!climb) return undefined
-    for (let count = climb.plan(); count; count = climb.plan()) {
-      level = { results: new Array(count), next: 0, returned: [], left: count }
-      ports.forEach((port, h) => {
-        if (active(h)) deal(helpers[h], port)
-      })
-      while (level.left > 0) {
-        const group = claim()
-        if (group === undefined) {
-          await woken()
-          continue
-        }
-        record(group, climb.reduce(group))
-        await nextTurn()
-      }
-      const written = joined(level.results as Uint8Array[])
-      climb.take(written)
-      if (!settled()) log.push(written)
-      ports.forEach((port, h) => {
-        if (active(h)) port.postMessage({ kind: 'take', written } satisfies ToHelper)
-      })
-    }
+    await lead.climbLevels(climb)
     // A finish the arena refuses before it takes the handle drops it; unawaited, so the helpers
     // are dismissed as the finish's own reads run, not after them.
     const finished = climb
@@ -207,8 +137,116 @@ export async function leadSharedCut<T>(
     climb?.drop()
     throw error
   } finally {
-    if (memory) Atomics.store(new Int32Array(memory, 0, 1), 0, 1)
+    if (lead.memory) Atomics.store(new Int32Array(lead.memory, 0, 1), 0, 1)
     dismissHelpers(ports)
+  }
+}
+
+/** The leader's side of a shared cut (`leadSharedCut`): its helpers on `ports`, the level it
+ *  climbs, the levels taken so far, and the source it hands the helpers that ask. */
+class Lead {
+  /** Every level taken so far, its reductions in its groups' order, for the helpers that may still
+   *  join: none once every helper joined or failed (`settled`). */
+  readonly log: Uint8Array[] = []
+  level: Level = { results: [], next: 0, returned: [], left: 0 }
+  /** Wakes the leader waiting for a helper's word (`woken`). */
+  wake: (() => void) | undefined
+  /** The source in shared memory, copied at the first ask where `shared`. */
+  memory: SharedArrayBuffer | undefined
+  readonly helpers: Helper[]
+  readonly ports: readonly MessagePort[]
+  readonly source: ArrayBuffer
+  readonly shared: boolean
+  constructor(ports: readonly MessagePort[], source: ArrayBuffer, shared: boolean) {
+    this.ports = ports
+    this.source = source
+    this.shared = shared
+    this.helpers = ports.map((): Helper => ({ joined: false, failed: false }))
+  }
+  /** Settles at a helper's next word. */
+  woken() {
+    return new Promise<void>((resolve) => (this.wake = resolve))
+  }
+  /** The next group to reduce: one a failed helper handed back, else the next not dealt. */
+  claim() {
+    const { level } = this
+    return level.returned.pop() ?? (level.next < level.results.length ? level.next++ : undefined)
+  }
+  /** Group `group`'s reduction kept, counted once whoever reduced it. */
+  record(group: number, written: Uint8Array) {
+    if (this.level.results[group] === undefined) this.level.left--
+    this.level.results[group] = written
+  }
+  /** Whether helper `h` joined and has not failed: it takes every level and may be dealt a group. */
+  active(h: number) {
+    return this.helpers[h].joined && !this.helpers[h].failed
+  }
+  /** Whether no helper may join any more: each joined or failed. */
+  settled() {
+    return this.helpers.every((helper) => helper.joined || helper.failed)
+  }
+  /** The next group dealt to `helper` on `port`, if one is left. */
+  deal(helper: Helper, port: MessagePort) {
+    const group = this.claim()
+    helper.group = group
+    if (group !== undefined) port.postMessage({ kind: 'reduce', group } satisfies ToHelper)
+  }
+  /** The source handed to a helper that asks for it: the one shared copy, else a copy its own. */
+  handSource(port: MessagePort) {
+    const { source } = this
+    if (this.shared) {
+      this.memory ??= sharedCopy(source)
+      const bytes = source.byteLength
+      return port.postMessage({ kind: 'shared', source: this.memory, bytes } satisfies ToHelper)
+    }
+    const copy = source.slice(0)
+    port.postMessage({ kind: 'source', source: copy } satisfies ToHelper, [copy])
+  }
+  /** What helper `h` tells on `port`: it asks for the source, joins, reduced a group, or failed. */
+  hear(h: number, port: MessagePort, data: ToLeader) {
+    const helper = this.helpers[h]
+    if (helper.failed) return
+    if (data.kind === 'ready') return this.handSource(port)
+    if (data.kind === 'join') {
+      helper.joined = true
+      port.postMessage({ kind: 'levels', written: this.log } satisfies ToHelper)
+      this.deal(helper, port)
+    } else if (data.kind === 'reduced') {
+      this.record(data.group, data.written)
+      this.deal(helper, port)
+    } else if (data.kind === 'failed') {
+      helper.failed = true
+      if (helper.group !== undefined) this.level.returned.push(helper.group)
+      helper.group = undefined
+    }
+    if (this.settled()) this.log.length = 0
+    this.wake?.()
+  }
+  /** Every level of `climb`: its groups dealt to the helpers joined, the rest reduced here, then
+   *  taken here and by every helper joined. */
+  async climbLevels(climb: ShareClimb<unknown>) {
+    const { ports, helpers } = this
+    for (let count = climb.plan(); count; count = climb.plan()) {
+      this.level = { results: new Array(count), next: 0, returned: [], left: count }
+      ports.forEach((port, h) => {
+        if (this.active(h)) this.deal(helpers[h], port)
+      })
+      while (this.level.left > 0) {
+        const group = this.claim()
+        if (group === undefined) {
+          await this.woken()
+          continue
+        }
+        this.record(group, climb.reduce(group))
+        await nextTurn()
+      }
+      const written = joined(this.level.results as Uint8Array[])
+      climb.take(written)
+      if (!this.settled()) this.log.push(written)
+      ports.forEach((port, h) => {
+        if (this.active(h)) port.postMessage({ kind: 'take', written } satisfies ToHelper)
+      })
+    }
   }
 }
 
