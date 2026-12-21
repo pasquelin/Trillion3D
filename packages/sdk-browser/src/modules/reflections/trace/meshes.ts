@@ -58,42 +58,63 @@ export function reflectionMeshKernel(
     label: `${label} grid`,
     entries: traceMeshParamsEntries(),
   })
-  // Each half keeps its compiled stage itself: what it holds is read live (`started` turns true once it is compiled), never copied.
-  const half = (compaction: boolean) => {
-    const entry = compaction ? 'compactReflectionMeshes' : 'traceReflectionMeshes'
-    const list = device.createBindGroupLayout({
-      label: `${label} ${compaction ? 'written' : 'read'} list`,
-      entries: traceMeshListEntries(compaction),
-    })
-    const stages = startedComputeStages(
-      device,
-      `${label} ${compaction ? 'compaction' : 'trace'}`,
-      device.createPipelineLayout({
-        bindGroupLayouts: [
-          compaction ? layouts.meshCompact : layouts.meshTrace,
-          reflectionLayout(device),
-          compaction ? paramsGroup : group,
-          list,
-        ],
-      }),
-      module,
-      [entry],
-      { REFLECTION_LAYER: 0 },
-    )
-    return {
-      list,
-      started: (gate: LandingGate) => stages.started(gate),
-      pipeline: () => stages.pipelineOf(entry),
-    }
-  }
-  const compact = half(true),
-    trace = half(false)
+  const halves = { device, label, module, layouts, paramsGroup, group }
+  const compact = meshKernelHalf(halves, true),
+    trace = meshKernelHalf(halves, false)
   return {
     group,
     paramsGroup,
     compact,
     trace,
     started: (gate: LandingGate) => bothStarted(compact, trace, gate),
+  }
+}
+
+/** One half of the meshes' kernels (`reflectionMeshKernel`): the compaction, which writes the list
+ *  of the rays traced, or the trace, which reads it. Each half keeps its compiled stage itself: what
+ *  it holds is read live (`started` turns true once it is compiled), never copied. */
+function meshKernelHalf(
+  {
+    device,
+    label,
+    module,
+    layouts,
+    paramsGroup,
+    group,
+  }: {
+    device: GPUDevice
+    label: string
+    module: GPUShaderModule
+    layouts: TraceLayouts
+    paramsGroup: GPUBindGroupLayout
+    group: GPUBindGroupLayout
+  },
+  compaction: boolean,
+) {
+  const entry = compaction ? 'compactReflectionMeshes' : 'traceReflectionMeshes'
+  const list = device.createBindGroupLayout({
+    label: `${label} ${compaction ? 'written' : 'read'} list`,
+    entries: traceMeshListEntries(compaction),
+  })
+  const stages = startedComputeStages(
+    device,
+    `${label} ${compaction ? 'compaction' : 'trace'}`,
+    device.createPipelineLayout({
+      bindGroupLayouts: [
+        compaction ? layouts.meshCompact : layouts.meshTrace,
+        reflectionLayout(device),
+        compaction ? paramsGroup : group,
+        list,
+      ],
+    }),
+    module,
+    [entry],
+    { REFLECTION_LAYER: 0 },
+  )
+  return {
+    list,
+    started: (gate: LandingGate) => stages.started(gate),
+    pipeline: () => stages.pipelineOf(entry),
   }
 }
 
