@@ -30,17 +30,6 @@ export const LOAD_PRIORITY_RANGE = [LOAD_PRIORITY.critical, LOAD_PRIORITY.deferr
 export const LOAD_PRIORITY_TAKES =
   "one of 'critical', 'high', 'normal', 'low', 'deferred', or a whole number from 0 (the highest) to 255 (the lowest)"
 
-/** Whether `value` is a word of the scale. */
-export const isLoadPriorityWord = (value: unknown): value is LoadPriorityWord =>
-  typeof value === 'string' && Object.hasOwn(LOAD_PRIORITY, value)
-
-/** Whether `value` is a priority the scale takes: a word of it, or a whole number in its range. */
-export const isLoadPriority = (value: unknown): value is LoadPriority =>
-  isLoadPriorityWord(value) ||
-  (Number.isInteger(value) &&
-    (value as number) >= LOAD_PRIORITY_RANGE[0] &&
-    (value as number) <= LOAD_PRIORITY_RANGE[1])
-
 /** The number a priority stands for on the scale: a word its mark, a number clamped to 0..255,
  *  whole; none, `normal`. */
 export const priorityValue = (priority: LoadPriority = 'normal') =>

@@ -2,7 +2,7 @@
 // stands as itself, anything else is refused by name; a partition's source takes both.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LOAD_PRIORITY, isLoadPriority, priorityValue } from './loadPriority.ts'
+import { LOAD_PRIORITY, priorityValue } from './loadPriority.ts'
 import { prioritySetting, resolveSetting, settingFits } from './settingRules.ts'
 import { STREAMING_SOURCE_RULES } from './streamingSourceOptions.ts'
 
@@ -13,7 +13,7 @@ test('a word of the scale names its mark; a number stands as itself', () => {
   assert.equal(resolveSetting(rule, 'deferred' as never), 255)
   assert.equal(resolveSetting(rule, 64), 64)
   assert.equal(priorityValue('low'), 192)
-  assert.ok(isLoadPriority('high') && isLoadPriority(0) && !isLoadPriority(256))
+  assert.ok(settingFits(rule, 'high') && settingFits(rule, 0) && !settingFits(rule, 256))
 })
 
 test('a priority the scale does not take is refused by name, saying what it takes', () => {
