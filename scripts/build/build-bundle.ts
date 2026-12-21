@@ -19,14 +19,12 @@ import {
   chunkPlaceholders,
   familyChunks,
   foldPlugin,
-  ownUrlsPlugin,
   rendererMember,
   rendererModule,
-  sharedBeside,
-  staticClosure,
   type Family,
-  type SharedHost,
 } from './bundle-fold.ts'
+import { sharedBeside, staticClosure, type SharedHost } from './bundle-hoist.ts'
+import { ownUrlsPlugin } from './bundle-rewrite.ts'
 import { BUNDLE_SOURCES, bundleSources, covers } from './core-sources.ts'
 import { NOT_IN_RENDERER } from './not-in-renderer.ts'
 import { BUILT_RESOURCES } from './built-resources.ts'
