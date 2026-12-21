@@ -4,12 +4,9 @@ import { join } from 'node:path'
 import { build } from 'esbuild'
 import { plantedTree } from './plantedPackage.fixture.ts'
 import { staticClosure } from './bundle-hoist.ts'
-import {
-  foldDynamicImports,
-  hoistedInto,
-  linkedToCore,
-  sourceFoldPlugin,
-} from './bundle-rewrite.ts'
+import { foldDynamicImports, hoistedInto, linkedToCore } from './bundle-rewrite.ts'
+// Read where a host that builds the engine from its sources imports it.
+import { sourceFoldPlugin } from './bundle-fold.ts'
 
 test('an engine dynamic import folds into its module, a family one stays a chunk', () => {
   const source = [
