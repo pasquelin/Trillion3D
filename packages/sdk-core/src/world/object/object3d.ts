@@ -292,7 +292,7 @@ export class Object3D extends TransformNode {
   get loadPriority(): number {
     return LOAD_PRIORITY_ACCESSOR.get.call(this) as number
   }
-  set loadPriority(priority: LoadPriority) {
+  set loadPriority(priority: LoadPriority | null | undefined) {
     LOAD_PRIORITY_ACCESSOR.set.call(this, priority)
   }
   override get parent(): Object3D | null {

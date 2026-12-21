@@ -2009,11 +2009,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       loadPriority: {
         description:
-          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first.",
+          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a word or a number (`LoadPriority`), read its number.",
         anyOf: [
           { type: 'integer', minimum: 0, maximum: 255 },
           { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
         ],
+        nullable: true,
       },
       editorHelper: {
         type: 'boolean',
@@ -2241,11 +2242,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       loadPriority: {
         description:
-          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first.",
+          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a word or a number (`LoadPriority`), read its number.",
         anyOf: [
           { type: 'integer', minimum: 0, maximum: 255 },
           { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
         ],
+        nullable: true,
       },
       editorHelper: {
         type: 'boolean',
@@ -2426,11 +2428,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       loadPriority: {
         description:
-          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first.",
+          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a word or a number (`LoadPriority`), read its number.",
         anyOf: [
           { type: 'integer', minimum: 0, maximum: 255 },
           { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
         ],
+        nullable: true,
       },
       editorHelper: {
         type: 'boolean',
@@ -2632,11 +2635,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       loadPriority: {
         description:
-          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first.",
+          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a word or a number (`LoadPriority`), read its number.",
         anyOf: [
           { type: 'integer', minimum: 0, maximum: 255 },
           { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
         ],
+        nullable: true,
       },
       editorHelper: {
         type: 'boolean',
@@ -2971,7 +2975,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
     },
     PartitionSourceFields: {
-      enabled: { type: 'boolean', description: 'Whether it streams.' },
+      enabled: { type: 'boolean', description: 'Whether it streams.', nullable: true },
       priority: {
         description:
           'Its load priority, 0 (the highest) to 255 (the lowest); a word of the scale written — `critical`, `high`, `normal`, `low`, `deferred` (`LOAD_PRIORITY`) — is read as its mark: a cell several sources wish ranks by the highest of theirs, `critical` before every view band (ahead, beside, behind within the reach, then past it) and held by the first image wherever it stands, `deferred` after them all and held by nothing, any other within its band, before its level and its distance.',
@@ -2979,17 +2983,20 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           { type: 'integer', minimum: 0, maximum: 255 },
           { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
         ],
+        nullable: true,
       },
       targetState: {
         type: 'string',
         enum: ['activated', 'loaded'],
         description: 'What it asks of the cells it reaches.',
+        nullable: true,
       },
       targetBehavior: {
         type: 'string',
         enum: ['include', 'exclude'],
         description:
           'How `targetGrids` reads: `include` streams the grids it names, every grid where it names none; `exclude`, every grid but those.',
+        nullable: true,
       },
     },
     Sound: {
@@ -3224,11 +3231,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       loadPriority: {
         description:
-          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first.",
+          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a word or a number (`LoadPriority`), read its number.",
         anyOf: [
           { type: 'integer', minimum: 0, maximum: 255 },
           { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
         ],
+        nullable: true,
       },
       editorHelper: {
         type: 'boolean',
@@ -3802,11 +3810,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       loadPriority: {
         description:
-          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first.",
+          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a word or a number (`LoadPriority`), read its number.",
         anyOf: [
           { type: 'integer', minimum: 0, maximum: 255 },
           { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
         ],
+        nullable: true,
       },
       editorHelper: {
         type: 'boolean',
