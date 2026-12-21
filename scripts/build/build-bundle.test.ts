@@ -19,8 +19,8 @@ import {
   familyChunks,
   foldPlugin,
   type Family,
-  ownUrlsPlugin,
 } from './bundle-fold.ts'
+import { ownUrlsPlugin } from './bundle-rewrite.ts'
 import { ENGINE_SHADERS } from '../../packages/sdk-browser/src/gpu/core/engineShaders.fixture.ts'
 import { withoutComments } from '../../packages/math/src/wgsl/comments.fixture.ts'
 
