@@ -7,7 +7,8 @@
 // Mutants, each red: `askRuntimeFieldsAhead` asking every root (`root.runtime &&` dropped: a compiled mesh asked) or none; `reachOf`
 // answering `Infinity` (a field past the reach counted); `rootVisible(root)` dropped from `reachesField` (a hidden mesh counted);
 // `upNext` keeping the order asked
-// while loading; `takeNext` as `fields.line.shift()`; `plansAhead` answering 1 while loading, or the workers' room once shown.
+// while loading; `takeNext` as `fields.line.shift()`; `plansAhead` answering 1 while loading, or the workers' room once shown;
+// the pace's read dropped from `ask` (a mesh added after a first image no build was under way for, built at the load's pace).
 import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -183,5 +184,33 @@ test('the builds go at the load’s pace till the first image is shown and those
     false,
     'never at the load’s pace while the person watches',
   )
+  fields.dispose()
+})
+
+test('a mesh added after a first image no build was under way for, the pace not read since, builds at an image’s share', async () => {
+  const { kernel, lands } = heldKernel()
+  const run = { initialLoad: true }
+  const rt = { run } as unknown as WebgpuPagesRuntime
+  const loading = firstImageLoading(rt)
+  const fields = createRuntimeFields(() => kernel, tasksIn(), assert.ifError, nothing, undefined, {
+    loading,
+    reaches: () => true,
+  })
+  rt.runtimeFields = { fields } as WebgpuPagesRuntime['runtimeFields']
+  const before = placed(treeOf(1), 0)
+  fields.fieldOf(before)
+  await settle()
+  lands.shift()!()
+  for (let round = 0; !fields.fieldOf(before) && round < 64; round++) await settle()
+  assert.equal(
+    fields.building,
+    false,
+    'every build of the preparation ended before the first image',
+  )
+  // The first image shown; nothing reads the pace till a mesh is added.
+  run.initialLoad = false
+  fields.fieldOf(placed(treeOf(2), 0))
+  assert.equal(fields.building, true, 'the mesh added under way')
+  assert.equal(loading(), false, 'never at the load’s pace while the person watches')
   fields.dispose()
 })

@@ -210,6 +210,9 @@ async function measureLine(fields: Fields) {
 /** A build of `tree`, which `root` places, asked, its field going `into`: the page's field for its triangles, or in line for the device
  *  (`keptOrInLine`). */
 function ask(fields: Fields, tree: RayTracingTree, root: TrackedRoot, into: Build['into']) {
+  // The pace read before this build counts: a first image shown since the last read waits only for the builds asked before it
+  // (`firstImageLoading`), never for this one.
+  fields.order?.loading()
   fields.queued++
   let end!: () => void
   const over = new Promise<void>((done) => (end = done))
