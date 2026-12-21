@@ -8,6 +8,8 @@ import { Mesh } from './mesh.ts'
 import { box } from '../geometry/basic.ts'
 import { Material } from '../material/material.ts'
 import { loadPriorityOf } from './offsetSwitches.ts'
+import { Light } from '../light/light.ts'
+import { writeField } from '../fields/fieldWrite.ts'
 
 const mesh = () => new Mesh(box(), new Material('meshStandard'))
 
@@ -68,4 +70,30 @@ test('a priority written normal is its node’s own, under a parent of another; 
   const blank = mesh().clone()
   model.add(blank)
   assert.equal(loadPriorityOf(blank), 255, 'a copy of a node written nothing follows its parent')
+})
+
+test('a priority written is unset again by undefined or null, and the node follows its parent once more (#1677)', () => {
+  const vehicle = new Group(),
+    trailer = mesh(),
+    lamp = new Light('PointLight')
+  vehicle.add(trailer, lamp)
+  vehicle.loadPriority = 'critical'
+  trailer.loadPriority = 'normal'
+  assert.equal(loadPriorityOf(trailer), 128, 'written: its own')
+  trailer.loadPriority = undefined
+  assert.equal(loadPriorityOf(trailer), 0, 'undefined: the vehicle’s again')
+  assert.equal(trailer.loadPriority, 128, 'read normal while unset')
+  trailer.loadPriority = 64
+  trailer.loadPriority = null
+  assert.equal(loadPriorityOf(trailer), 0, 'null: the vehicle’s again')
+  trailer.loadPriority = 'low'
+  writeField(trailer, 'Mesh', 'loadPriority', null)
+  assert.equal(loadPriorityOf(trailer), 0, 'unset by name: the vehicle’s again')
+  lamp.loadPriority = 'deferred'
+  writeField(lamp, 'Light', 'loadPriority', null)
+  assert.equal(loadPriorityOf(lamp), 0, 'a light unset by name: the vehicle’s again')
+  assert.equal(trailer.clone().loadPriority, 128)
+  const copy = trailer.clone()
+  vehicle.add(copy)
+  assert.equal(loadPriorityOf(copy), 0, 'a copy of a node unset follows its parent')
 })
