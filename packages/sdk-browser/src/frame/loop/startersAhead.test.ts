@@ -1,6 +1,7 @@
 // What no frame waits for is started by the one list a frame entry and prepare's end run
 // (`startProgramsAhead`), once the asks the first image waits for were issued: each starter of the
-// list is reached, in a scene where each has something to start — the imprints' classes, the
+// list is reached, in a scene where each has something to start — the imprints' classes, those of
+// the classes declared ahead included, the
 // displaced classes, the classes of the surfaces the scene declares ahead of their pages and their
 // displaced pipelines (`startDeclaredClasses`, #1677), the lobed lit program, the front stage — again for the traced reflections'
 // front layer, which no image waits for (`askTraceFrontStage`, #1677) —, the object shadows' depth stage, the
@@ -83,6 +84,8 @@ function aheadScene() {
  *  traced reflections' front layer too (`askTraceFrontStage`). */
 const EVERY = [
   'imprint 5',
+  // The imprints' twin of the class the scene declares ahead of its pages too (#1677).
+  'imprint 6',
   'displaced 4',
   'declared 6',
   'displaced 7',
