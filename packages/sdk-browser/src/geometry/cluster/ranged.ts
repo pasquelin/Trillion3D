@@ -130,9 +130,12 @@ const readOf = async (
   length: number,
   asked: RangeAsk,
 ) => {
-  const kept = await store?.read(url, offset, length)
-  asked.signal?.throwIfAborted()
-  if (kept) return (asked.meter?.held(url, kept.byteLength), kept)
+  // No store, no wait: the request goes in the asker's own turn, as before the store came.
+  if (store) {
+    const kept = await store.read(url, offset, length)
+    asked.signal?.throwIfAborted()
+    if (kept) return (asked.meter?.held(url, kept.byteLength), kept)
+  }
   const origin = new URL(url).origin
   // Waiting on another range's answer, its own signal still lets it go at once.
   while (!ranged.has(origin) && file.asking)
