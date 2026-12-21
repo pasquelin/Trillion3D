@@ -178,7 +178,7 @@ export function screenReflectionsAsked(
 }
 
 /** What each runtime last started the screen reflections' programs for (`startScreenReflectionPrograms`): its
- *  device, the settings context read — a camera's, read over the session's, shares its revision (`cameraPost.ts`) —,
+ *  device, the main view's settings context — a camera's, read over the session's, shares its revision (`cameraPost.ts`) —,
  *  the revision of its settings (`settingsRevision`) and whether the temporal filter was required. */
 const reflectionsStarted = new WeakMap<
   WebgpuPagesRuntime,
@@ -200,7 +200,10 @@ export function startScreenReflectionPrograms(rt: WebgpuPagesRuntime) {
     !reflects(rt.views.main.overrides)
   )
     return
-  const context = rt.context,
+  // The programs serve the main view: its settings are the context it last drew in — its camera's
+  // post-process over the session's (`cameraPost.ts`) —, whichever context the entry runs in (the
+  // session's frame, the loop's entry, a view drawn beside); the session's before it drew.
+  const context = (rt.views.main.postContext ?? rt.context) as WebgpuPagesRuntime['context'],
     revision = settingsRevision(context),
     temporalActive = !!rt.gpu.temporal?.frame?.active,
     at = reflectionsStarted.get(rt)

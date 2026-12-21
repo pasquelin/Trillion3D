@@ -38,7 +38,7 @@ test('frame entries with unchanged settings start the screen reflections’ prog
   assert.equal(asks, 2, 'asked again once, for the settings written')
 })
 
-test('a camera’s context, read over the session’s and sharing its revision, starts the programs of its own settings', () => {
+test('the main view’s camera context starts the programs of its own settings, once, whichever context each entry runs in', () => {
   installGpuGlobals()
   const { device } = gatedDevice()
   const base = trackSettings({})
@@ -46,6 +46,9 @@ test('a camera’s context, read over the session’s and sharing its revision, 
   const camera = trackSettings({ screenReflectionTiles: true }, base)
   let asks = 0
   const gate = tellingGate()
+  const main: { overrides: object; postContext?: object } = {
+    overrides: { lighting: true, reflections: true, specular: [1, 1, 1] },
+  }
   const rt = {
     gpu: { device, reflection: {} },
     lights: { store: { unlit: false } },
@@ -56,11 +59,19 @@ test('a camera’s context, read over the session’s and sharing its revision, 
         return gate
       },
     },
-    views: { main: { overrides: { lighting: true, reflections: true, specular: [1, 1, 1] } } },
+    views: { main },
     context: base,
   } as unknown as WebgpuPagesRuntime
   startScreenReflectionPrograms(rt)
-  rt.context = camera as WebgpuPagesRuntime['context']
+  // The main view drawn from its camera: its settings are the camera's, the revision unchanged.
+  main.postContext = camera
   startScreenReflectionPrograms(rt)
-  assert.equal(asks, 2, 'the camera’s settings asked, the revision unchanged')
+  assert.equal(asks, 2, 'the camera’s settings asked')
+  // The entries run in the camera's context (the session's frame) or the session's (the loop's
+  // entry, a view drawn beside): the programs serve the main view, asked no more.
+  for (let frame = 0; frame < 8; frame++) {
+    rt.context = (frame % 2 ? camera : base) as WebgpuPagesRuntime['context']
+    startScreenReflectionPrograms(rt)
+  }
+  assert.equal(asks, 2, 'alternating contexts ask nothing more')
 })
