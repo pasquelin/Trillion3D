@@ -96,5 +96,7 @@ export function own(value: Observed, owner: object, told: (value: Observed) => v
  *  owner, calls nothing at a write again. */
 export function unlisten(value: Observed, listener: () => void) {
   value._changes?.unsubscribe(listener)
-  if (value._heard === tellListeners && !value._changes?.size) value._heard = null
+  if (value._changes?.size) return
+  value._changes = null
+  if (value._heard === tellListeners) value._heard = null
 }
