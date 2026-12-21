@@ -18,6 +18,8 @@ import { bitNames } from '../../diagnostic/why/naming.ts'
 import { litByLamps, litProbes } from '../prepare/lit.ts'
 import { layersGranting } from '../prepare/layerGrowth.ts'
 import { VIEW_CONE_HALF_ANGLE, veilHoldsBox, viewStep } from '../../geometry/streaming/viewBand.ts'
+import { DEG2RAD } from '../../../../math/src/constants.ts'
+import { length2 } from '../../../../math/src/vector/vector.ts'
 
 /** What can still change the frame, one bit each (`UNSETTLED_REASONS`); `unsettledReasons` names them. */
 const BIT = Object.fromEntries(
@@ -234,8 +236,8 @@ export function bandOne(rt: WebgpuPagesRuntime) {
   band.axis[0] = -w[8]
   band.axis[1] = -w[9]
   band.axis[2] = -w[10]
-  const half = Math.tan(((cam.fov || 0) * Math.PI) / 360)
-  band.cone = Math.max(VIEW_CONE_HALF_ANGLE, Math.atan(half * Math.hypot(1, cam.aspect || 1)))
+  const half = Math.tan((cam.fov || 0) * (DEG2RAD / 2))
+  band.cone = Math.max(VIEW_CONE_HALF_ANGLE, Math.atan(half * length2(1, cam.aspect || 1)))
   // A field of none sees no pixel apart: every stand-in strays, the bare test alone holds.
   band.pixelsPerRadian = half > 0 ? rt.setup.viewport[1] / (2 * half) : Infinity
   return inBandOne
