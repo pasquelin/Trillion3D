@@ -49,3 +49,18 @@ test('a critical mesh holds the first image wherever it stands; a deferred one n
   assert.equal(readingHolds(new Set([behind]), holds), true, 'critical, behind the view')
   assert.equal(readingHolds(new Set([ahead]), holds), false, 'deferred, ahead')
 })
+
+test('a mesh destroyed while it is read holds nothing, with a view test or none, and is never read', () => {
+  const gone = crate(0, -5),
+    kept = crate(0, -5)
+  gone.destroy()
+  assert.equal(readingHolds(new Set([gone]), holds), false, 'ahead, a view test given')
+  assert.equal(readingHolds(new Set([gone])), false, 'no view test')
+  assert.equal(
+    readingHolds(new Set([gone]), undefined, undefined, () => true),
+    false,
+    'no view test, kept by `only`',
+  )
+  assert.equal(readingHolds(new Set([gone, kept])), true, 'a live mesh beside it still holds')
+  assert.equal(readingHolds(new Set()), true, 'an empty read with no test holds, as before')
+})

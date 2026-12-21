@@ -83,7 +83,8 @@ function place(
  *  stands, none of a `deferred` one (`loadPriorityOf`), any other by its box kept by `holds` with
  *  its stand-in (`standIn`), scaled as it is placed, or not known; every one when no view test is
  *  given, and so does a read that lists none yet (`reading` absent: a round whose read has not
- *  begun). A mesh destroyed meanwhile holds nothing. Given `only`, the meshes it refuses hold nothing, and a read with none it keeps holds
+ *  begun), or an empty one with no test at all. A mesh destroyed meanwhile holds nothing, view test
+ *  or not. Given `only`, the meshes it refuses hold nothing, and a read with none it keeps holds
  *  nothing either. */
 export function readingHolds(
   reading: ReadonlySet<Mesh> | undefined,
@@ -91,13 +92,13 @@ export function readingHolds(
   standIn: MeshStandIn = NO_STAND_IN,
   only?: (mesh: Mesh) => boolean,
 ) {
-  if (!reading || (!holds && !only)) return true
+  if (!reading) return true
   for (const mesh of reading) {
-    if (only && !only(mesh)) continue
-    if (!holds) return true
     // A mesh destroyed while it was read is never drawn: it holds nothing, and its parent, which
     // its priority is read from, is no longer there to read.
     if (mesh._alive === false) continue
+    if (only && !only(mesh)) continue
+    if (!holds) return true
     const priority = loadPriorityOf(mesh)
     if (priority <= LOAD_PRIORITY.critical) return true
     if (priority >= LOAD_PRIORITY.deferred) continue
@@ -106,5 +107,5 @@ export function readingHolds(
       if (!meshWorldBox(mesh, box) || holds(box)) return true
     } else if (!meshWorldBox(mesh, box, stretch) || holds(box, error * stretch[0])) return true
   }
-  return false
+  return !holds && !only && reading.size === 0
 }
