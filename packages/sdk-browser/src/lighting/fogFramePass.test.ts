@@ -92,6 +92,28 @@ test('the loading mist’s program is made at the first image the mist stands in
   pass.release()
 })
 
+test('a view that holds the fog out gets the loading mist too, by a mist program of the holdout’s blend', () => {
+  const gpu = fakeDevice()
+  const pass = createHeightFogPass(gpu.device, {} as GPUBuffer, true, () => {})
+  pass.draw(
+    {} as GPUCommandEncoder,
+    {} as GPUTextureView,
+    {} as Parameters<typeof pass.draw>[2],
+    4,
+    4,
+    true,
+    true,
+  )
+  const mist = gpu.renderPipelines.find(({ label }) => label === LOADING_MIST_PROGRAM)
+  const blend = (mist?.fragment?.targets as GPUColorTargetState[] | undefined)?.[0]?.blend
+  assert.deepEqual(
+    blend?.alpha,
+    { operation: 'add', srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+    'the mist’s coverage punches the hole the holdout does',
+  )
+  pass.release()
+})
+
 test('the frame lays the fog pass over the lit image only where the image shows a fog, an atmosphere or a fog sphere', () => {
   const laid: GPUTextureView[] = []
   const hdr = {} as GPUTextureView
