@@ -128,8 +128,8 @@ export function firstImageLoading(rt: Pick<WebgpuPagesRuntime, 'run' | 'runtimeF
 }
 
 /** The fields of the meshes cut at run time that the session opens on, asked as its preparation starts, their kernel's program compiled
- *  from then on beside the preparation's (`startVoxelKernel`): they build beside its steps, the first image waiting for those its view's
- *  traces reach (`reachesField`). A placement a class move retired asks nothing, as the scene's reading of the roots. Nothing
+ *  from then on beside the preparation's (`startVoxelKernel`): they build beside its steps, the first image waiting for none of them, those
+ *  its view's traces reach first (`reachesField`). A placement a class move retired asks nothing, as the scene's reading of the roots. Nothing
  *  where no mesh made at run time gets a field (`asksRuntimeFields`). */
 export function askRuntimeFieldsAhead(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!asksRuntimeFields(rt)) return
@@ -178,8 +178,8 @@ function reachesField(
   return true
 }
 
-/** The run-time fields a session's first image has waited for (`firstImageFieldWaits`): each tree with the placement it was
- *  first waited through, and those of them whose field was since built. Kept by the session's fields, so a session opened anew
+/** The run-time fields a session's first view's traces reached while under way (`firstImageFieldWaits`): each tree with the placement it was
+ *  first reached through, and those of them whose field was since built. Kept by the session's fields, so a session opened anew
  *  starts with none. */
 type FirstImageWaited = { waited: Map<RayTracingTree, TrackedRoot>; built: Set<RayTracingTree> }
 const firstImageWaited = new WeakMap<RuntimeFields, FirstImageWaited>()
