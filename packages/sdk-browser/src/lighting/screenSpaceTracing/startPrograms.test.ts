@@ -37,3 +37,30 @@ test('frame entries with unchanged settings start the screen reflections’ prog
   startScreenReflectionPrograms(rt)
   assert.equal(asks, 2, 'asked again once, for the settings written')
 })
+
+test('a camera’s context, read over the session’s and sharing its revision, starts the programs of its own settings', () => {
+  installGpuGlobals()
+  const { device } = gatedDevice()
+  const base = trackSettings({})
+  // A camera's post-process over the session's settings (`cameraPost.ts`): one revision for both.
+  const camera = trackSettings({ screenReflectionTiles: true }, base)
+  let asks = 0
+  const gate = tellingGate()
+  const rt = {
+    gpu: { device, reflection: {} },
+    lights: { store: { unlit: false } },
+    run: {
+      diagnostic: 'beauty',
+      get gate() {
+        asks++
+        return gate
+      },
+    },
+    views: { main: { overrides: { lighting: true, reflections: true, specular: [1, 1, 1] } } },
+    context: base,
+  } as unknown as WebgpuPagesRuntime & { context: object }
+  startScreenReflectionPrograms(rt)
+  rt.context = camera
+  startScreenReflectionPrograms(rt)
+  assert.equal(asks, 2, 'the camera’s settings asked, the revision unchanged')
+})
