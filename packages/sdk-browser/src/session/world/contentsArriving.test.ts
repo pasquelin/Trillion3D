@@ -1,7 +1,7 @@
 // What a world tells its session is still on its way to it (`contentsArriving`, `EngineContext.arriving`), which the session's first
 // image waits for: the round of its resolution under way when the session first asks, the seat of what landed, then what was handed
 // to the session and not taken or refused yet — a terrain whose material's program compiles while the session opened among them
-// (#1682) —, and the band-1 meshes its pass asks as it runs, a bounded count of rounds (#1677); never more, so a scene that
+// (#1682) — (the band-1 meshes its pass asks as it runs: `contentsArrivingRounds.test.ts`); never more, so a scene that
 // changes at every frame shows its first image all the same; never a model still loading over the network, whose wait the
 // indicator says while the image the scene holds is shown.
 // Mutant: the round, the seat or the joins read live rather than as they stood (`seatWanted || running || joining`), red: the scene

@@ -175,16 +175,14 @@ export function contentsArriving(
   const first: Joins = { seat: -1, joined: undefined }
   /** Whether a later round of the pass reads, or asks for the next, a mesh new to it that holds. */
   const laterHolds = (holds?: BoxHolds) =>
-    state.rounds < marks.round + LATER_ROUNDS_HELD &&
+    marks.inWindow() &&
     (readingHolds(contents.reading ?? EMPTY, holds, standIn, marks.fresh) ||
       readingHolds(contents.toRead ?? EMPTY, holds, standIn, marks.unread))
   /** Whether a mesh new to a later round, landed, that `holds` keeps waits for its seat or joins. */
   const landedHolds = (holds?: BoxHolds) =>
     marks.landed.some((group) => readingHolds(group.meshes, holds, standIn))
   return (holds?: BoxHolds) => {
-    if (marks.round < 0) marks.round = state.rounds + (resolves.running ? 1 : 0)
-    marks.mark()
-    marks.settle()
+    marks.take(Boolean(resolves.running))
     // The round under way ended, or its pass did, by a throw too; till then, only the meshes it
     // still reads that the view's band 1 holds, or whose box is not known (`readingHolds`).
     if (resolves.running) {
@@ -219,6 +217,16 @@ class ArrivalMarks {
     this.state = state
     this.contents = contents
   }
+  /** The marks taken for this call: the round fixed at the first ask, then marked and settled. */
+  take(running: boolean) {
+    if (this.round < 0) this.round = this.state.rounds + (running ? 1 : 0)
+    this.mark()
+    this.settle()
+  }
+  /** Whether the round under way is one of those held past the first ask's. */
+  inWindow() {
+    return this.state.rounds < this.round + LATER_ROUNDS_HELD
+  }
   /** Whether `mesh` was first seen read in the round under way. */
   readonly fresh = (mesh: Mesh) => this.firstRead.get(mesh) === this.state.rounds
   /** Whether `mesh` was never seen read since the first ask. */
@@ -234,7 +242,7 @@ class ArrivalMarks {
     Object.assign(last, { rounds: state.rounds, listed })
     const reading = contents.reading ?? EMPTY,
       toRead = contents.toRead ?? EMPTY
-    const window = state.rounds < this.round + LATER_ROUNDS_HELD,
+    const window = this.inWindow(),
       later = state.rounds >= this.round && window
     for (const mesh of reading)
       if (!firstRead.has(mesh)) {
