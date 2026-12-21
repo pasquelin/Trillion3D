@@ -288,7 +288,7 @@ export function litProgramPending(rt: WebgpuPagesRuntime) {
   const pending = deferred.awaited(key)
   if (pending)
     heldAsks.set(rt, {
-      program: deferred.awaitedLabel(key) ?? null,
+      program: deferred.awaitedLabel() ?? null,
       toon: !!key.toonUnified,
       bounce: !!key.bounceGrid,
       narrow: !!key.narrow,
@@ -300,7 +300,7 @@ export function litProgramPending(rt: WebgpuPagesRuntime) {
 
 /** What the frame was last held on the lit program for (`litProgramPending`), by runtime, written
  *  only as a frame is held on it, once an ask (`askedKeys`): the name of the program it waits for
- *  as its table compiles it, read of the resolver (`awaitedLabel`, `Variant.label`) — the one
+ *  as its table compiles it, read of the one resolution that held it (`awaitedLabel`) — the one
  *  without the bounce where the frame asked the bounce (#1677) —, the toon program wanted, the
  *  bounce asked, the lists' width and the sampled cuts. */
 const heldAsks = new WeakMap<
