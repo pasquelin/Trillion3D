@@ -182,6 +182,9 @@ export interface PassSlot {
    *  first image binds landed (`startSlotsAhead`); the images are drawn without the row until its
    *  code and programs landed, as while its code is absent. */
   readonly ahead?: boolean
+  /** Whether its code is fetched as the preparation starts, where the image would draw it
+   *  (`fetchSlotsEarly`): beside the preparation's steps, not a round trip after them (#1677). */
+  readonly early?: boolean
   /** The term of a quiet view drawn again its code answers (`PassSlotCode.drawsAgain`): none
    *  while its code is absent, which holds no run. */
   readonly term?: EveryImageTerm
