@@ -39,7 +39,7 @@ test('a model loaded with no priority, or a null one, writes none: under a paren
   const vehicle = new Group()
   vehicle.loadPriority = 'critical'
   for (const priority of [undefined, null]) {
-    const model = await scene.load('a.json', { priority: priority as never })
+    const model = await scene.load('a.json', { priority })
     vehicle.add(model)
     assert.equal(loadPriorityOf(model), 0, `${priority}: the vehicle’s, never a 128 written`)
   }
