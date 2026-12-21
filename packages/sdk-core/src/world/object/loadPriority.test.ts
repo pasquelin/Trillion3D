@@ -23,7 +23,7 @@ test('an object holds a word of the scale as its mark, a number as itself', () =
   assert.equal(one.clone().loadPriority, 200, 'copied with its node')
 })
 
-test('a mesh loads by the nearest priority above it that is not normal', () => {
+test('a mesh loads by the nearest priority written on it or above it, normal where none is', () => {
   const model = new Group(),
     part = mesh(),
     own = mesh()
@@ -33,4 +33,39 @@ test('a mesh loads by the nearest priority above it that is not normal', () => {
   assert.equal(loadPriorityOf(part), 255, 'the model’s')
   assert.equal(loadPriorityOf(own), 64, 'its own')
   assert.equal(loadPriorityOf(mesh()), 128, 'none: normal')
+})
+
+test('a priority written normal is its node’s own, under a parent of another; one never written follows the parent (#1677)', () => {
+  const vehicle = new Group(),
+    trailer = mesh(),
+    wheel = mesh()
+  vehicle.add(trailer, wheel)
+  ;(vehicle as { loadPriority: unknown }).loadPriority = 'critical'
+  ;(trailer as { loadPriority: unknown }).loadPriority = 'normal'
+  assert.equal(
+    loadPriorityOf(trailer),
+    128,
+    'the trailer written normal: its own, never the first image’s hold',
+  )
+  assert.equal(loadPriorityOf(wheel), 0, 'the wheel written nothing: the vehicle’s')
+  wheel.maxDrawDistance = 50
+  assert.equal(loadPriorityOf(wheel), 0, 'another switch written: still the vehicle’s')
+  const model = new Group(),
+    piece = mesh()
+  model.add(piece)
+  ;(model as { loadPriority: unknown }).loadPriority = 'deferred'
+  piece.loadPriority = 128
+  assert.equal(
+    loadPriorityOf(piece),
+    128,
+    'a piece written normal under a deferred model loads normal',
+  )
+  assert.equal(piece.loadPriority, 128)
+  assert.equal(piece.clone().loadPriority, 128, 'copied written')
+  const copy = piece.clone()
+  model.add(copy)
+  assert.equal(loadPriorityOf(copy), 128, 'its copy holds its own too')
+  const blank = mesh().clone()
+  model.add(blank)
+  assert.equal(loadPriorityOf(blank), 255, 'a copy of a node written nothing follows its parent')
 })

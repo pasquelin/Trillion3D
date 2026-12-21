@@ -91,7 +91,9 @@ import {
  * and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears
  * them, `keep` never does. A blade is cleared only where the object comes lower than its tip.
  * `loadPriority` (128, `normal`) ranks what loads it and what lies under it within the view bands
- * (`LOAD_PRIORITY`): a word written is held as its mark.
+ * (`LOAD_PRIORITY`): a word written is held as its mark. A node that was written none holds
+ * `undefined` and loads by the nearest one above it (`loadPriorityOf`); one written `normal` holds
+ * its own, whatever lies above it.
  * And two that hide it by who looks: `ownerNoSee` (false) hides the object from the views that belong to
  * its owner, `onlyOwnerSee` (false) from every view but those (`Camera.owner`; a view with no owner
  * belongs to no one). The view that owns the object is the one whose camera's `owner` is the object
@@ -142,7 +144,8 @@ export interface OffsetSwitches {
   affectIndirectLighting: boolean
   maxDrawDistance: number
   grassUnder: GrassUnder
-  loadPriority: number
+  /** `undefined` where none was written (`loadPriorityOf`); the node's property reads it `normal`. */
+  loadPriority: number | undefined
   revision: number
 }
 
@@ -176,7 +179,7 @@ const DEFAULTS: Readonly<OffsetSwitches> = {
   affectIndirectLighting: true,
   maxDrawDistance: 0,
   grassUnder: 'auto',
-  loadPriority: OBJECT_SWITCH_RULES.loadPriority.default,
+  loadPriority: undefined,
   revision: 0,
 }
 
@@ -251,6 +254,8 @@ function switchRule<K extends SwitchKey>(
     /** The value `from` holds, and whether it is the default. */
     read: (from: Readonly<OffsetSwitches>) => from[key],
     isDefault: (from: Readonly<OffsetSwitches>) => from[key] === DEFAULTS[key],
+    /** The value the node's property reads of `from`: the one held. */
+    shown: (from: Readonly<OffsetSwitches>): unknown => from[key],
   }
 }
 
@@ -267,6 +272,22 @@ const ruledSwitch = <K extends SwitchKey>(
     settingTakes(rule),
     normalize,
   )
+
+/** The load priority's switch (`ruledSwitch` over its rule): a value written held as its number,
+ *  `undefined` — none written — taken where a node's own switches are copied or read back, and
+ *  read `normal` by the node's property. */
+function ownPriority() {
+  const rule = ruledSwitch('loadPriority', OBJECT_SWITCH_RULES.loadPriority, (value) =>
+    value === undefined ? undefined : priorityValue(value),
+  )
+  return {
+    ...rule,
+    refusal: (property: string, value: unknown) =>
+      value === undefined ? undefined : rule.refusal(property, value),
+    shown: (from: Readonly<OffsetSwitches>): unknown =>
+      from.loadPriority ?? OBJECT_SWITCH_RULES.loadPriority.default,
+  }
+}
 
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean'
 const isShadowCache = (value: unknown): value is ShadowCacheInvalidation =>
@@ -344,8 +365,9 @@ const SWITCHES = {
   affectIndirectLighting: switchRule('affectIndirectLighting', isBoolean, 'true or false'),
   maxDrawDistance: ruledSwitch('maxDrawDistance', OBJECT_SWITCH_RULES.maxDrawDistance),
   grassUnder: switchRule('grassUnder', isGrassUnder, `one of ${GRASS_UNDER_MODES.join(', ')}`),
-  // A word of the scale is held as its mark: one value, one meaning.
-  loadPriority: ruledSwitch('loadPriority', OBJECT_SWITCH_RULES.loadPriority, priorityValue),
+  // A word of the scale is held as its mark: one value, one meaning. None written is held
+  // `undefined`, which a copy and a saved node carry as such, and the property reads `normal`.
+  loadPriority: ownPriority(),
 }
 
 /** The name of a switch as a node's property. */
@@ -478,7 +500,7 @@ export function defineOffsetSwitches(proto: object) {
       configurable: true,
       enumerable: true,
       get(this: object) {
-        return rule.read(offsetSwitchesOf(this))
+        return rule.shown(offsetSwitchesOf(this))
       },
       set(this: SwitchNode, written: unknown) {
         if (check === undefined) refuse(property, rule, written)
@@ -501,13 +523,13 @@ export function copyOffsetSwitches(into: SwitchNode, source: object) {
 /** A scene node as the load priority walks it up. */
 type PriorityNode = { readonly parent?: PriorityNode | null }
 
-/** The load priority `node` loads by (`Object3D.loadPriority`): its own where it is not `normal`,
- *  else that of the nearest node above it that is not — a mesh of a model the model's —; `normal`
- *  where none is. O(depth), no allocation. */
+/** The load priority `node` loads by (`Object3D.loadPriority`): its own where one was written on
+ *  it, `normal` included, else that of the nearest node above it written one — a mesh of a model
+ *  the model's —; `normal` where none is. O(depth), no allocation. */
 export function loadPriorityOf(node: PriorityNode) {
   for (let at: PriorityNode | null | undefined = node; at; at = at.parent) {
     const own = held.get(at)?.loadPriority
-    if (own !== undefined && own !== DEFAULTS.loadPriority) return own
+    if (own !== undefined) return own
   }
-  return DEFAULTS.loadPriority
+  return OBJECT_SWITCH_RULES.loadPriority.default
 }
