@@ -238,7 +238,7 @@ type PageTaskFailureCode = 'PAGE_TASK_FAILED' | 'PAGE_TASK_WORKER'
 /** A worker's answer to a page request: done or failed. */
 export type PageTaskAnswer = PageTaskDone | PageTaskFailed
 
-/** Page workers at least, on a machine that reports its cores: a world's first image waits for its
+/** Page workers at least, on a machine that reports two cores or more: a world's first image waits for its
  *  run-time meshes' cuts, and a single worker runs them one after the other — on two cores, the main
  *  thread waits on the GPU meanwhile. */
 export const PAGE_WORKERS_MIN = 2
@@ -249,16 +249,16 @@ export const PAGE_WORKERS_MAX = 8
 
 /**
  * Size of the page worker pool: every core the machine reports but the one the main thread draws
- * on, `PAGE_WORKERS_MIN` at least and `PAGE_WORKERS_MAX` at most, never more than the admission
- * bound already in force on transfers, and at least one. A missing, non-integer or non-positive
- * core count equals a single executor: on a platform that reports nothing, we do not invent
- * parallelism.
+ * on, `PAGE_WORKERS_MIN` at least on two cores or more and `PAGE_WORKERS_MAX` at most, never more
+ * than the admission bound already in force on transfers, and at least one. A single core, or a
+ * missing, non-integer or non-positive core count, equals a single executor: on a platform that
+ * reports one core or none, we do not invent parallelism.
  */
 export function pageWorkerCount(hardwareConcurrency: number | undefined, admissionLimit: number) {
   const admission = Number.isSafeInteger(admissionLimit) ? admissionLimit : 1
   const reported = Number.isSafeInteger(hardwareConcurrency) && (hardwareConcurrency as number) > 0
-  const wanted = reported
-    ? Math.max(PAGE_WORKERS_MIN, Math.min((hardwareConcurrency as number) - 1, PAGE_WORKERS_MAX))
-    : 1
+  const cores = reported ? (hardwareConcurrency as number) : 1
+  // One core reported: one worker, as none reported. Two or more: the floor, then the ceiling.
+  const wanted = cores < 2 ? 1 : Math.max(PAGE_WORKERS_MIN, Math.min(cores - 1, PAGE_WORKERS_MAX))
   return Math.max(1, Math.min(wanted, admission))
 }

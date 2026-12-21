@@ -4,14 +4,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pageWorkerCount } from './taskContracts.ts'
 
-test("the pool takes every core but the main thread's, two at least and eight at most, within the admission", () => {
+test("the pool takes every core but the main thread's, two at least on two cores or more, one on one, and eight at most, within the admission", () => {
   assert.equal(pageWorkerCount(6, 128), 5) // cores, the main thread's left
   assert.equal(pageWorkerCount(9, 128), 8) // the main thread's left, at the ceiling
   assert.equal(pageWorkerCount(24, 128), 8) // eight at most: an instance's memory each, and a cut shared out gains little more
   assert.equal(pageWorkerCount(8, 2), 2) // tightest admission
   assert.equal(pageWorkerCount(24, 3), 3) // the admission under the ceiling
   assert.equal(pageWorkerCount(2, 10), 2) // two at least: a cut shared out on one worker waits on its slowest task
-  assert.equal(pageWorkerCount(1, 10), 2)
+  assert.equal(pageWorkerCount(1, 10), 1) // one core reported: one worker, no parallelism invented (#1677)
   assert.equal(pageWorkerCount(2, 1), 1) // never more than the admission
 })
 
