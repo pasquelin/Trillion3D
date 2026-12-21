@@ -35,7 +35,7 @@ function scene() {
     object.lineSegments(strip, material.line({ color: '#00ff00' })),
   ]
   meshes.forEach((mesh, at) => mesh.position.set(at * 3, 0, 0))
-  world.scene.add(...meshes)
+  for (const mesh of meshes) world.scene.add(mesh)
   return world
 }
 
