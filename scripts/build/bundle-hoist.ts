@@ -3,7 +3,6 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Metafile } from 'esbuild'
-import { appendTo } from '../../packages/math/src/sequence/counts.ts'
 
 /** `entry`, an output of a build, and every output it imports statically, at any depth, by their
  *  names in `outputs`, in the order a browser meets them: what it fetches before `entry` runs. A
@@ -50,7 +49,7 @@ export function sharedBeside(
     if (point === undefined) continue
     entries.add(point)
     if (file === hosting) continue
-    for (const one of reached(file)) appendTo(reachers, one, point)
+    for (const one of reached(file)) append(reachers, one, point)
   }
   const shared = files.flatMap((file) =>
     entry(file) !== undefined || held.has(file) || !reachers.get(file)?.every(member)
@@ -63,8 +62,7 @@ export function sharedBeside(
   const importers = new Map<string, string[]>()
   for (const [input, { imports }] of Object.entries(metafile.inputs))
     for (const { path: next, kind } of imports) {
-      if (kind === 'import-statement')
-        appendTo(importers, resolve(root, next), resolve(root, input))
+      if (kind === 'import-statement') append(importers, resolve(root, next), resolve(root, input))
     }
   const modules = new Set([
     ...Object.keys(metafile.inputs).map((input) => resolve(root, input)),
@@ -91,4 +89,13 @@ export interface SharedHost {
   readonly member: (entry: string) => boolean
   /** Whether the host may hold a module, by its path: any, unless told. */
   readonly may?: (path: string) => boolean
+}
+
+/** Adds `value` to the list `map` holds under `key`, made on its first value. Not the maths'
+ *  `appendTo`: another repository's build imports this module, which imports nothing outside its
+ *  folder. */
+function append(map: Map<string, string[]>, key: string, value: string) {
+  const all = map.get(key)
+  if (all) all.push(value)
+  else map.set(key, [value])
 }
