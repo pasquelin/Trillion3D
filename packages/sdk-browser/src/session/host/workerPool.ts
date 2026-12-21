@@ -32,7 +32,10 @@ function nextWaiting<Q>(queue: Waiting<Q>[], scan: number) {
     best = Infinity
   for (let i = 0; i < queue.length; i++) {
     const rank = queue[i].rank?.(scan) ?? UNRANKED
-    if (rank < best) ((best = rank), (at = i))
+    if (rank < best) {
+      best = rank
+      at = i
+    }
   }
   return at
 }

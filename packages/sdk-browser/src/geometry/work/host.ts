@@ -113,7 +113,10 @@ export function viewPerScan(read: () => WorkView) {
   let at = NaN,
     seen: WorkView
   return (scan: number) => {
-    if (scan !== at) ((at = scan), (seen = read()))
+    if (scan !== at) {
+      at = scan
+      seen = read()
+    }
     return seen
   }
 }
