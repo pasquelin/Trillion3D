@@ -321,17 +321,13 @@ export function litResolver<
     ) => {
       const lend = (table: LitTable<P>) =>
           asks ? table.pick(bounce, narrow, set, onFailure) : table.lent(bounce, narrow, set),
-        slotOf = (table: LitTable<P>) =>
-          asks ? table.exact(bounce, narrow, set) : table.slot(bounce, narrow, set),
-        // What a frame that asks for this program waits for where none lends itself: the program itself, or, asked with the
-        // bounce, the one without it, asked too — no image waits for the bounce's, the first one included (#1677): the one
-        // without lights the frame until it lands (`lending`).
-        awaitedOf = (table: LitTable<P>) =>
-          bounce
-            ? asks
-              ? table.exact(false, narrow, set)
-              : table.slot(false, narrow, set)
-            : slotOf(table)
+        slotAt = (table: LitTable<P>, withBounce: boolean) =>
+          asks ? table.exact(withBounce, narrow, set) : table.slot(withBounce, narrow, set),
+        slotOf = (table: LitTable<P>) => slotAt(table, bounce),
+        // What a frame that asks for this program waits for where none lends itself: always the program without bounce —
+        // itself, or, asked with the bounce, the one without it, asked too —: no image waits for the bounce's, the first one
+        // included (#1677), the one without lights the frame until it lands (`lending`).
+        awaitedOf = (table: LitTable<P>) => slotAt(table, false)
       const sky = skyShadowing && !bounce
       if (toon) {
         const own = tableFor(sky, capsule, true),
