@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { Scene } from './scene.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
+import { loadPriorityOf } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 
 /** A scene whose loader answers a bare model, counting its reads. */
 function sceneOf() {
@@ -31,4 +32,15 @@ test('a priority the scale does not take is refused by name before anything is r
     /scene\.load\.priority/,
   )
   assert.equal(reads(), 0)
+})
+
+test('a model loaded with no priority, or a null one, writes none: under a parent it follows that parent (#1677)', async () => {
+  const { scene } = sceneOf()
+  const vehicle = new Group()
+  vehicle.loadPriority = 'critical'
+  for (const priority of [undefined, null]) {
+    const model = await scene.load('a.json', { priority: priority as never })
+    vehicle.add(model)
+    assert.equal(loadPriorityOf(model), 0, `${priority}: the vehicle’s, never a 128 written`)
+  }
 })
