@@ -12,17 +12,17 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { inChrome } from '../../kit/device/onChrome.ts'
 import type { run } from './exposureMeanPage.ts'
-import { ADAPT_WGSL } from '../../../packages/sdk-browser/src/modules/autoExposure/meterWgsl.ts'
 import { METER_WORDS } from '../../../packages/sdk-browser/src/post/exposure/meterLayout.ts'
 import { EXPOSURE_CURVE_SAMPLES } from '../../../packages/sdk-core/src/contracts/exposureCurve.ts'
 import {
+  ADAPT_WGSL,
   NO_CURVE,
   settingsOf,
   startingExposure,
   uniformOf,
   update,
   within,
-} from '../../../packages/sdk-browser/src/modules/autoExposure/meter.fixture.ts'
+} from '../../../packages/sdk-browser/src/modules/autoExposure/kit.fixture.ts'
 
 const PAGE = resolve(import.meta.dirname, 'exposureMeanPage.ts')
 
