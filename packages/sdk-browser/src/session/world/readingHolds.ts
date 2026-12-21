@@ -92,7 +92,7 @@ export function readingHolds(
   standIn: MeshStandIn = NO_STAND_IN,
   only?: (mesh: Mesh) => boolean,
 ) {
-  if (!reading) return true
+  if (!reading || (!holds && !only && reading.size === 0)) return true
   for (const mesh of reading) {
     // A mesh destroyed while it was read is never drawn: it holds nothing, and its parent, which
     // its priority is read from, is no longer there to read.
@@ -107,5 +107,5 @@ export function readingHolds(
       if (!meshWorldBox(mesh, box) || holds(box)) return true
     } else if (!meshWorldBox(mesh, box, stretch) || holds(box, error * stretch[0])) return true
   }
-  return !holds && !only && reading.size === 0
+  return false
 }
