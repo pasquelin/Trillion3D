@@ -6,6 +6,7 @@
  * before every band and holds the session's first image wherever it stands; `deferred` loads after
  * every band and holds nothing; any other loads within its band, the lower first.
  */
+import { clampLowWins } from '../../../math/src/scalar/reals.ts'
 
 /** The marks of the scale, each a word: 0 the highest, 255 the lowest. */
 export const LOAD_PRIORITY = {
@@ -34,5 +35,5 @@ export const LOAD_PRIORITY_TAKES =
  *  whole; none, `normal`. */
 export const priorityValue = (priority: LoadPriority = 'normal') =>
   typeof priority === 'number'
-    ? Math.max(LOAD_PRIORITY_RANGE[0], Math.min(LOAD_PRIORITY_RANGE[1], Math.round(priority)))
+    ? clampLowWins(Math.round(priority), LOAD_PRIORITY_RANGE[0], LOAD_PRIORITY_RANGE[1])
     : LOAD_PRIORITY[priority]
