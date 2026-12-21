@@ -19,6 +19,7 @@ import {
   startWaking,
   untilRigged,
 } from './bouncedWorld.fixture.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 test("woken once the view probes' kernels answered: drawn as off while they compile, the probes standing", async (t) => {
   const world = bouncedWorld(t)
@@ -48,7 +49,7 @@ test("opened running, its code on its way: the preparation ends without it, the 
   const waited: (string | undefined)[] = []
   for (let image = 0; image < 2; image++) {
     session.backend.render(cameraAt(0.1 + image * 0.02, 5))
-    waited.push(...session.waitedFor())
+    appendAll(waited, session.waitedFor())
     assert.equal(held(session).wanted, false, 'drawn as off while the code is on its way')
   }
   world.served.open()

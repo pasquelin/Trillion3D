@@ -22,6 +22,7 @@ import { FLAG_DISPLACED } from '../types.ts'
 import type { GraphSurface } from '../../materials/graph/surfaceProgram.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { countBy } from '../../../../math/src/sequence/counts.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** What a resolve class reads of a row's geometry (`rowFlags`): the attributes its block holds
  *  — uv, normal, tangent, colour, a UV set past the first —, one bit each. */
@@ -216,8 +217,8 @@ function aheadKeys(census: Census, layers: MaterialLayers) {
     for (const key of scratch.keys) keys.add(key)
     for (const key of scratch.displaced) displaced.add(key)
   }
-  ahead.push(...keys)
-  aheadDisplaced.push(...displaced)
+  appendAll(ahead, keys)
+  appendAll(aheadDisplaced, displaced)
 }
 
 /**
