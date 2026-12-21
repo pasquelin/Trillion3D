@@ -81,7 +81,7 @@ export function sharedBeside(
   for (let path = walk.pop(); path !== undefined; path = walk.pop()) {
     if (refused.has(path)) continue
     refused.add(path)
-    walk.push(...(importers.get(path) ?? []))
+    for (const importer of importers.get(path) ?? []) walk.push(importer)
   }
   return [...new Set(shared)].filter(
     (path) => existsSync(path) && !entries.has(path) && !refused.has(path),
