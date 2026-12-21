@@ -23,6 +23,23 @@ import { markWebgpuLost } from '../io/lost.ts'
 import type { WebgpuPagesCore } from './runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
+/** The residency follower of the clusters' table: a page whose words moved is flagged for the
+ *  clusters' pass and its transparent span; one whose primitives changed, for the rays. */
+function clusterFollower(rt: WebgpuPagesCore) {
+  const { gpu } = rt,
+    { clusters } = rt.layout
+  return createResidencyFollower({
+    table: clusters,
+    getCache: () => gpu.cache,
+    onOffsetChange: (page, words) => (
+      clusters.touchPage(page),
+      updateTransparentSpan(rt, page, words)
+    ),
+    // A ray's record is one a share, a surface its placements wear: each share's named once.
+    onPrimitiveChange: (page) => rt.rays?.moved(page),
+  })
+}
+
 /** The clusters' residency: the residency follower, the writer of cluster records and the pass
  *  that brings them level with the pool (`../../geometry/cluster/clusterResidency.ts`), each page
  *  it names read given up for good or not as the streaming has it (`residency.refused`) — a ray's
@@ -33,16 +50,7 @@ export function createClusterSyncFor(
 ) {
   const { run, gpu } = rt,
     { clusters, packedPages } = rt.layout
-  const follower = createResidencyFollower({
-    table: clusters,
-    getCache: () => gpu.cache,
-    onOffsetChange: (page, words) => (
-      clusters.touchPage(page),
-      updateTransparentSpan(rt, page, words)
-    ),
-    // A ray's record is one a share, a surface its placements wear: each share's named once.
-    onPrimitiveChange: (page) => rt.rays?.moved(page),
-  })
+  const follower = clusterFollower(rt)
   // The placements' records are made from the session, bound now that it exists.
   clusters.placementInfo.bind(placementSource(rt))
   /** Where the records go: the cut's buffers, none before the cut exists. */

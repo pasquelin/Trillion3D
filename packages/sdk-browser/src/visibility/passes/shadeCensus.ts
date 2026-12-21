@@ -246,37 +246,58 @@ export function createShadeCensus(
   const census = censusOf(allPages, geometryBlocks, rowOf, declared)
   readDeclared(census)
   census.emits = someWorn(census.worn, surfaceEmitsOrOccludes, census.declared)
-  return joined(censusChanges(census, allPages, geometryBlocks, layers), {
-    /** How many times the census was taken again: what a reader of its surfaces keeps its answer for. */
-    get revision() {
-      return census.revision
+  return joined(
+    censusChanges(census, allPages, geometryBlocks, layers),
+    {
+      /** How many times the census was taken again: what a reader of its surfaces keeps its answer for. */
+      get revision() {
+        return census.revision
+      },
+      /** The classes of the last census, sorted. */
+      get keys(): readonly number[] {
+        countClasses(census, layers)
+        return census.keys
+      },
+      /** The classes of the last census a displaced surface draws under (`FLAG_DISPLACED`): those the
+       *  tessellation can take, whichever rows are resident (`startDisplacedClasses`). */
+      get displaced(): ReadonlySet<number> {
+        countClasses(census, layers)
+        return census.displaced
+      },
+      /** Whether a surface of the last census, or one the scene declares, can emit or occlude. */
+      get emits() {
+        return census.emits
+      },
+      /** Whether a surface of the last census gives light: what the bounce lights a world with that has no lamp (`bounceHasLight`),
+       *  which a world with a lamp or probes never asks: walked at its first read after a census, where a surface can emit, as one that gives light can. */
+      get lights() {
+        return (census.lights ??=
+          census.emits && someWorn(census.worn, surfaceEmitsLight, census.declared))
+      },
+      /** Whether a surface of the last census carries an anisotropic, clear-coat or cloth lobe: what the scene's
+       *  rows can come to wear, whichever are resident (`startLobedProgram`), walked at its first read after a census. */
+      get lobed() {
+        return (census.lobed ??= someWorn(census.worn, hasLightingLobes, census.declared))
+      },
+      /** The surfaces the last census counted as worn: what their graphs' cutouts and offsets are read
+       *  from (`graphRastersOf`). */
+      get surfaces(): Iterable<GraphSurface> {
+        return census.worn.keys()
+      },
+      /** The classes `row`, read ahead of a surface's rows, draws under, plain and displaced, on each
+       *  geometry the last census counted `surface` worn on, into `into` (`keysAsWorn`). */
+      keysAs: (surface: object, row: SurfaceRow, into: ClassKeys) =>
+        keysAsWorn(census, layers, surface, row, into),
     },
-    /** The classes of the last census, sorted. */
-    get keys(): readonly number[] {
-      countClasses(census, layers)
-      return census.keys
-    },
-    /** The classes of the last census a displaced surface draws under (`FLAG_DISPLACED`): those the
-     *  tessellation can take, whichever rows are resident (`startDisplacedClasses`). */
-    get displaced(): ReadonlySet<number> {
-      countClasses(census, layers)
-      return census.displaced
-    },
-    /** Whether a surface of the last census, or one the scene declares, can emit or occlude. */
-    get emits() {
-      return census.emits
-    },
-    /** Whether a surface of the last census gives light: what the bounce lights a world with that has no lamp (`bounceHasLight`),
-     *  which a world with a lamp or probes never asks: walked at its first read after a census, where a surface can emit, as one that gives light can. */
-    get lights() {
-      return (census.lights ??=
-        census.emits && someWorn(census.worn, surfaceEmitsLight, census.declared))
-    },
-    /** Whether a surface of the last census carries an anisotropic, clear-coat or cloth lobe: what the scene's
-     *  rows can come to wear, whichever are resident (`startLobedProgram`), walked at its first read after a census. */
-    get lobed() {
-      return (census.lobed ??= someWorn(census.worn, hasLightingLobes, census.declared))
-    },
+    censusDeclared(census, layers),
+  )
+}
+export type ShadeCensus = ReturnType<typeof createShadeCensus>
+
+/** What `census` reads of the surfaces the scene declares and no page wears yet
+ *  (`DeclaredSurfaces`): whether one blends, and the classes the opaque ones will draw under. */
+function censusDeclared(census: Census, layers: MaterialLayers) {
+  return {
     /** Whether a surface the scene declares and no page wears yet blends: what reads the
      *  translucent light volume ahead of its pages (`wantedAhead`). */
     get blended() {
@@ -299,18 +320,8 @@ export function createShadeCensus(
       aheadKeys(census, layers)
       return census.aheadDisplaced
     },
-    /** The surfaces the last census counted as worn: what their graphs' cutouts and offsets are read
-     *  from (`graphRastersOf`). */
-    get surfaces(): Iterable<GraphSurface> {
-      return census.worn.keys()
-    },
-    /** The classes `row`, read ahead of a surface's rows, draws under, plain and displaced, on each
-     *  geometry the last census counted `surface` worn on, into `into` (`keysAsWorn`). */
-    keysAs: (surface: object, row: SurfaceRow, into: ClassKeys) =>
-      keysAsWorn(census, layers, surface, row, into),
-  })
+  }
 }
-export type ShadeCensus = ReturnType<typeof createShadeCensus>
 
 /** What changes `census` (`createShadeCensus`): what it reads moved, records joined or left, the
  *  census taken again. */
