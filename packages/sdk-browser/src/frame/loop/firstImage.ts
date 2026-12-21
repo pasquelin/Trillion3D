@@ -14,13 +14,13 @@ const readLoading = contextReader(LOADING_RULES)
  * main view has loaded once — every cell wished ahead within the veil's reach visible, its content
  * placed and its roots resident, every one ahead past it visible or under a stand-in drawn
  * (`WorldCells.shown`, `veilHolds`), none beside or behind waited for, the root cover in, the cut
- * read back, the
- * view still, and the fields of the meshes made at run time that its traces reach built
- * (`viewLoading`) — each image is drawn whole, its cut read back, its pages and tiles asked,
- * but none is presented (`WebgpuRunState.imageWithheld`): the canvas keeps what it showed — the
- * page behind it, or the image of a session closed on it (`../../gpu/core/canvasHandover.ts`).
- * Those fields build meanwhile at the load's pace, asked as the preparation started
- * (`../../lighting/distanceField/runtime/sessionFields.ts`).
+ * read back, the view still and what the scene held joined (`viewLoading`) — each image is drawn
+ * whole, its cut read back, its pages and tiles asked, but none is presented
+ * (`WebgpuRunState.imageWithheld`): the canvas keeps what it showed — the page behind it, or the
+ * image of a session closed on it (`../../gpu/core/canvasHandover.ts`).
+ * The fields of the meshes made at run time are waited for by no image: asked as the preparation
+ * started, they build at the load's pace till those asked before the first image end, its traces
+ * meeting each mesh as its field lands (`../../lighting/distanceField/runtime/sessionFields.ts`).
  * Every view's images are withheld with the main view's. During it the partition holds no cell
  * back from loading and weighs no slow streaming (`Engine.initialLoad`), and no HLOD switch waits
  * on a warm-up; it ends with the first image (`WorldCells.firstImageShown`).
