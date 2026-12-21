@@ -10,10 +10,15 @@ import { clampLowWins } from '../../../math/src/scalar/reals.ts'
 
 /** The marks of the scale, each a word: 0 the highest, 255 the lowest. */
 export const LOAD_PRIORITY = {
+  /** Loads before every view band and holds the session's first image wherever it stands. */
   critical: 0,
+  /** Loads among the first of its view band. */
   high: 64,
+  /** Loads in the middle of its view band: what a load is given when nothing is written. */
   normal: 128,
+  /** Loads among the last of its view band. */
   low: 192,
+  /** Loads after every view band and holds no image. */
   deferred: 255,
 } as const
 
