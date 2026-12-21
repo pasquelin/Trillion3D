@@ -9,19 +9,25 @@ import { createListeners } from '../runtime/listeners.ts'
 export class Observed {
   /** Who hears every write, once an owner listens (`listen`); never the page. */
   _changes: ReturnType<typeof createListeners<[]>> | null = null
-  /** The owner the value is a part of, told first by `heard` (`own`): a scene node's pose, one
-   *  function for every node, where a listener of its own made a closure and a set per value. */
+  /** The owner the value is a part of (`own`): a scene node's pose, told by one function for every
+   *  node, where a listener of its own made a closure and a set per value. */
   _owner: object | null = null
-  _heard: ((owner: never) => void) | null = null
+  /** What a write calls, none while nobody hears the value: the owner's function (`owned`), which
+   *  tells the listeners after it, or the listeners alone (`listen`). One call, as small as the
+   *  listeners' own: a write is inlined in the code that makes it, whose numbers are then never
+   *  boxed — a larger one cost that code its inlining, and a pose 64 bytes (#1677). */
+  _heard: ((value: Observed) => void) | null = null
 
   /** Tells its owner, then the others, when there are any, making nothing (`notify`): a page writes
    *  values at each image. */
   protected _changed(): this {
-    this._heard?.(this._owner as never)
-    this._changes?.notify()
+    this._heard?.(this)
     return this
   }
 }
+
+/** The listeners of `value`, told (`listen`). */
+const tellListeners = (value: Observed) => value._changes?.notify()
 
 /** Numbers kept in `elements`, the first three read and written as `x`, `y`, `z`. */
 export class ObservedComponents extends Observed {
@@ -66,14 +72,24 @@ export class ObservedComponents extends Observed {
  *  listener already held is not held twice. */
 export function listen(value: Observed, listener: () => void) {
   ;(value._changes ??= createListeners()).subscribe(listener)
+  value._heard ??= tellListeners
 }
 
-/** `owner`, of which `value` is a part, is told every write first, by `heard` — one function for
- *  every owner of its kind, no closure made (#1677) —, before the listeners (`listen`). One owner
- *  a value: a scene node's position, quaternion, rotation and scale (`bindPose`). */
-export function own<O extends object>(value: Observed, owner: O, heard: (owner: O) => void) {
+/** What a value owned by a kind of owner calls at each write (`own`): `heard` told the owner, then
+ *  the listeners (`listen`). Made once for the kind, never per value. */
+export const owned =
+  <O extends object>(heard: (owner: O) => void) =>
+  (value: Observed) => {
+    heard(value._owner as O)
+    value._changes?.notify()
+  }
+
+/** `owner`, of which `value` is a part, is told every write first, by `told` (`owned`) — one
+ *  function for every owner of its kind, no closure made (#1677) —, before the listeners (`listen`).
+ *  One owner a value: a scene node's position, quaternion, rotation and scale (`bindPose`). */
+export function own(value: Observed, owner: object, told: (value: Observed) => void) {
   value._owner = owner
-  value._heard = heard as (owner: never) => void
+  value._heard = told
 }
 
 /** Takes `listener` off the value, the other owners kept. */
