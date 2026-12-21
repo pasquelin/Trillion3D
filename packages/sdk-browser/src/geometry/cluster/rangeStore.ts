@@ -164,27 +164,113 @@ export function cacheRangeStore(
   },
   now = () => Date.now(),
 ): RangeStore {
-  let opened: Promise<Cache> | undefined
-  const open = () => (opened ??= storage.open(RANGE_STORE_NAME))
+  return new CacheRangeStore(storage, limits, now)
+}
+
+/** The range store over the origin's Cache API (`cacheRangeStore`). */
+class CacheRangeStore implements RangeStore {
+  private opened: Promise<Cache> | undefined
   /** Every range known, by key, the oldest written first. */
-  let index = new Map<string, Kept>()
-  let total = 0
+  private index = new Map<string, Kept>()
+  private total = 0
   /** The keys this page dropped: an index another page wrote does not bring them back. */
-  const dropped = new Set<string>()
+  private readonly dropped = new Set<string>()
   /** The validator the network answered each file with on this visit. */
-  const seen = new Map<string, string>()
+  private readonly seen = new Map<string, string>()
   /** The writes of each key, in the order asked: the last, till it lands. */
-  const chains = new Map<string, Promise<unknown>>()
+  private readonly chains = new Map<string, Promise<unknown>>()
   /** The bytes of the ranges written and not yet landed. */
-  let pending = 0
-  let loading: Promise<void> | undefined
-  let sweeping: Promise<void> | undefined
-  let saving: Promise<unknown> = Promise.resolve()
-  let timer: ReturnType<typeof setTimeout> | undefined
+  private pending = 0
+  private loading: Promise<void> | undefined
+  private sweeping: Promise<void> | undefined
+  private saving: Promise<unknown> = Promise.resolve()
+  private timer: ReturnType<typeof setTimeout> | undefined
+  private readonly storage: CacheStorage
+  private readonly limits: RangeStoreLimits
+  private readonly now: () => number
+  constructor(storage: CacheStorage, limits: RangeStoreLimits, now: () => number) {
+    this.storage = storage
+    this.limits = limits
+    this.now = now
+  }
+
+  async read(url: string, offset: number, length: number) {
+    await this.load()
+    const key = rangeKey(url, offset, length)
+    const kept = this.index.get(key)
+    if (!kept) return undefined
+    const validator = this.seen.get(url)
+    if (kept.expires <= this.now() || (validator !== undefined && validator !== kept.validator))
+      return void this.drop(key)
+    try {
+      const response = await (await this.open()).match(key)
+      if (!response) return void (this.chains.has(key) || this.drop(key))
+      const bytes = await response.arrayBuffer()
+      return bytes.byteLength === length ? bytes : void this.drop(key)
+    } catch {
+      return undefined
+    }
+  }
+
+  keep(url: string, offset: number, length: number, bytes: ArrayBuffer, answer: RangeAnswer) {
+    const { headers, crossOrigin } = answer
+    const validator = validatorOf(headers)
+    if (validator !== null) this.answered(url, validator)
+    const fresh = freshness(headers, !crossOrigin)
+    if (fresh <= 0 || (validator === null && !immutableOf(headers))) return
+    if (bytes.byteLength !== length || length > this.limits.bytes * TRIMMED) return
+    if (this.pending + length > this.limits.pending) return
+    const key = rangeKey(url, offset, length),
+      at = this.now()
+    // Copied here, as the answer is made: the asker keeps `bytes`.
+    const response = new Response(bytes)
+    this.pending += length
+    this.forget(key)
+    this.dropped.delete(key)
+    this.index.set(key, { url, offset, length, expires: at + fresh, written: at, validator })
+    this.total += length
+    this.trim()
+    this.save()
+    void this.write(key, async (cache) => {
+      try {
+        await cache.put(key, response)
+      } catch {
+        if (this.index.get(key)?.written === at) this.drop(key)
+      }
+    }).then(() => (this.pending -= length))
+  }
+
+  /** The index written, the others' merged into it first. */
+  flush() {
+    clearTimeout(this.timer)
+    this.timer = undefined
+    this.saving = this.saving.then(async () => {
+      const cache = await this.open()
+      await this.mergeStored(cache)
+      await cache.put(INDEX_KEY, new Response(JSON.stringify(indexFile(this.index.values()))))
+    })
+    this.saving = this.saving.catch(() => {})
+    return this.saving
+  }
+
+  async idle() {
+    await this.sweeping
+    do {
+      while (this.chains.size) await Promise.all(this.chains.values())
+      if (this.timer !== undefined) await this.flush()
+      await this.saving
+    } while (this.chains.size || this.timer !== undefined)
+  }
+
+  private open() {
+    return (this.opened ??= this.storage.open(RANGE_STORE_NAME))
+  }
+
   /** `change` of `key` once the writes of that key asked before it landed. */
-  const write = (key: string, change: (cache: Cache) => Promise<unknown>) => {
+  private write(key: string, change: (cache: Cache) => Promise<unknown>) {
+    const { chains } = this
     const done = (chains.get(key) ?? Promise.resolve())
-      .then(open)
+      .then(() => this.open())
       .then(change)
       .catch(() => {})
     chains.set(key, done)
@@ -193,147 +279,97 @@ export function cacheRangeStore(
     })
     return done
   }
-  const forget = (key: string) => {
-    const kept = index.get(key)
+
+  private forget(key: string) {
+    const kept = this.index.get(key)
     if (!kept) return
-    index.delete(key)
-    total -= kept.length
-    save()
+    this.index.delete(key)
+    this.total -= kept.length
+    this.save()
   }
-  const drop = (key: string) => {
-    forget(key)
-    dropped.add(key)
-    void write(key, (cache) => cache.delete(key))
+
+  private drop(key: string) {
+    this.forget(key)
+    this.dropped.add(key)
+    void this.write(key, (cache) => cache.delete(key))
   }
+
   /** The ranges out of date dropped; then the oldest, till both bounds hold with room to spare. */
-  const trim = () => {
-    if (total <= limits.bytes && index.size <= limits.entries) return
-    const at = now()
-    for (const [key, kept] of index) if (kept.expires <= at) drop(key)
-    for (const key of index.keys()) {
-      if (total <= limits.bytes * TRIMMED && index.size <= limits.entries * TRIMMED) break
-      drop(key)
+  private trim() {
+    const { limits } = this
+    if (this.total <= limits.bytes && this.index.size <= limits.entries) return
+    const at = this.now()
+    for (const [key, kept] of this.index) if (kept.expires <= at) this.drop(key)
+    for (const key of this.index.keys()) {
+      if (this.total <= limits.bytes * TRIMMED && this.index.size <= limits.entries * TRIMMED) break
+      this.drop(key)
     }
   }
+
   /** The ranges `listed` names joined to those known, none this page dropped nor out of date, the
    *  whole in the order written; a key dropped that `listed` no longer names forgotten. */
-  const merge = (listed: Kept[]) => {
-    const at = now()
+  private merge(listed: Kept[]) {
+    const at = this.now()
     let added = false
     const named = new Set<string>()
     for (const kept of listed) {
       const key = rangeKey(kept.url, kept.offset, kept.length)
       named.add(key)
-      if (index.has(key) || dropped.has(key)) continue
+      if (this.index.has(key) || this.dropped.has(key)) continue
       if (kept.expires <= at) {
-        drop(key)
+        this.drop(key)
         continue
       }
-      index.set(key, kept)
-      total += kept.length
+      this.index.set(key, kept)
+      this.total += kept.length
       added = true
     }
-    if (added) index = new Map([...index].sort(([, a], [, b]) => a.written - b.written))
-    for (const key of dropped) if (!named.has(key)) dropped.delete(key)
-    trim()
+    if (added) this.index = new Map([...this.index].sort(([, a], [, b]) => a.written - b.written))
+    for (const key of this.dropped) if (!named.has(key)) this.dropped.delete(key)
+    this.trim()
   }
+
   /** The index the origin holds merged into the one known. */
-  const mergeStored = async (cache: Cache) => {
+  private async mergeStored(cache: Cache) {
     const stored = await cache.match(INDEX_KEY)
-    merge(readIndex(stored ? await stored.json() : null))
+    this.merge(readIndex(stored ? await stored.json() : null))
   }
+
   /** The index the origin holds, read again, then every range it and this page's index do not
    *  name dropped. */
-  const sweep = async () => {
-    const cache = await open()
-    await mergeStored(cache)
+  private async sweep() {
+    const cache = await this.open()
+    await this.mergeStored(cache)
     for (const request of await cache.keys())
-      if (request.url !== INDEX_KEY && !index.has(request.url) && !chains.has(request.url))
-        void write(request.url, (held) => held.delete(request))
+      if (
+        request.url !== INDEX_KEY &&
+        !this.index.has(request.url) &&
+        !this.chains.has(request.url)
+      )
+        void this.write(request.url, (held) => held.delete(request))
   }
+
   /** The index the origin holds, read once; the sweep (`sweep`) later, in the background. */
-  const load = () =>
-    (loading ??= (async () => {
-      await mergeStored(await open())
-      sweeping = new Promise<void>((resolve) => setTimeout(resolve, limits.sweep))
-        .then(sweep)
+  private load() {
+    return (this.loading ??= (async () => {
+      await this.mergeStored(await this.open())
+      this.sweeping = new Promise<void>((resolve) => setTimeout(resolve, this.limits.sweep))
+        .then(() => this.sweep())
         .catch(() => {})
     })().catch(() => {}))
-  /** The index written, the others' merged into it first. */
-  const flush = () => {
-    clearTimeout(timer)
-    timer = undefined
-    saving = saving.then(async () => {
-      const cache = await open()
-      await mergeStored(cache)
-      await cache.put(INDEX_KEY, new Response(JSON.stringify(indexFile(index.values()))))
-    })
-    saving = saving.catch(() => {})
-    return saving
   }
+
   /** The index written once the changes of this burst are in. */
-  const save = () => {
-    if (timer === undefined) timer = setTimeout(() => void flush(), SAVE_MS)
+  private save() {
+    if (this.timer === undefined) this.timer = setTimeout(() => void this.flush(), SAVE_MS)
   }
+
   /** The validator the network answered `url` with: its ranges kept under another one dropped. */
-  const answered = (url: string, validator: string) => {
-    if (seen.get(url) === validator) return
-    seen.set(url, validator)
-    for (const [key, kept] of index) if (kept.url === url && kept.validator !== validator) drop(key)
-  }
-  return {
-    async read(url, offset, length) {
-      await load()
-      const key = rangeKey(url, offset, length)
-      const kept = index.get(key)
-      if (!kept) return undefined
-      const validator = seen.get(url)
-      if (kept.expires <= now() || (validator !== undefined && validator !== kept.validator))
-        return void drop(key)
-      try {
-        const response = await (await open()).match(key)
-        if (!response) return void (chains.has(key) || drop(key))
-        const bytes = await response.arrayBuffer()
-        return bytes.byteLength === length ? bytes : void drop(key)
-      } catch {
-        return undefined
-      }
-    },
-    keep(url, offset, length, bytes, { headers, crossOrigin }) {
-      const validator = validatorOf(headers)
-      if (validator !== null) answered(url, validator)
-      const fresh = freshness(headers, !crossOrigin)
-      if (fresh <= 0 || (validator === null && !immutableOf(headers))) return
-      if (bytes.byteLength !== length || length > limits.bytes * TRIMMED) return
-      if (pending + length > limits.pending) return
-      const key = rangeKey(url, offset, length),
-        at = now()
-      // Copied here, as the answer is made: the asker keeps `bytes`.
-      const response = new Response(bytes)
-      pending += length
-      forget(key)
-      dropped.delete(key)
-      index.set(key, { url, offset, length, expires: at + fresh, written: at, validator })
-      total += length
-      trim()
-      save()
-      void write(key, async (cache) => {
-        try {
-          await cache.put(key, response)
-        } catch {
-          if (index.get(key)?.written === at) drop(key)
-        }
-      }).then(() => (pending -= length))
-    },
-    flush,
-    async idle() {
-      await sweeping
-      do {
-        while (chains.size) await Promise.all(chains.values())
-        if (timer !== undefined) await flush()
-        await saving
-      } while (chains.size || timer !== undefined)
-    },
+  private answered(url: string, validator: string) {
+    if (this.seen.get(url) === validator) return
+    this.seen.set(url, validator)
+    for (const [key, kept] of this.index)
+      if (kept.url === url && kept.validator !== validator) this.drop(key)
   }
 }
 

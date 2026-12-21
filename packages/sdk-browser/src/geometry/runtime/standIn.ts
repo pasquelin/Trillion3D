@@ -26,6 +26,28 @@ export function standInOf(
   cells = STAND_IN_CELLS,
 ): { drawn: DrawnTriangles; error: number } | undefined {
   const { positions, normals, uvs, colors, indices } = drawn
+  const grid = gridOf(positions, cells)
+  if (!grid) return undefined
+  const { cellOf, first } = grid
+  const triangles = keptTriangles(indices, cellOf)
+  if (!triangles) return undefined
+  const means = cellMeans(positions, normals, cellOf, first)
+  return {
+    drawn: {
+      positions: means.positions,
+      normals: means.normals,
+      uvs: firstOfCells(uvs, 2, first),
+      colors: firstOfCells(colors, 4, first),
+      indices: triangles,
+    },
+    error: grid.size * Math.sqrt(3),
+  }
+}
+
+/** The grid laid over the box of `positions`, `cells` along its longest side: the side of a cell,
+ *  the cell each vertex falls in, ranked as first met, and the first vertex of each cell. None for
+ *  a box with no extent. */
+function gridOf(positions: Float32Array, cells: number) {
   const vertices = positions.length / 3
   const low = [Infinity, Infinity, Infinity],
     high = [-Infinity, -Infinity, -Infinity]
@@ -51,7 +73,19 @@ export function standInOf(
     if (slot[key] < 0) slot[key] = first.push(v) - 1
     cellOf[v] = slot[key]
   }
-  const kept = first.length
+  return { size, cellOf, first }
+}
+
+/** Each cell's vertex: the mean of the positions it holds, and of their normals where `normals`
+ *  holds some, normalised. */
+function cellMeans(
+  positions: Float32Array,
+  normals: Float32Array,
+  cellOf: Uint32Array,
+  first: readonly number[],
+) {
+  const vertices = positions.length / 3,
+    kept = first.length
   const sums = new Float64Array(kept * 3),
     counts = new Uint32Array(kept),
     turned = new Float64Array(normals.length ? kept * 3 : 0)
@@ -73,13 +107,21 @@ export function standInOf(
     for (let k = 0; k < 3; k++)
       outNormals[c * 3 + k] = length > 1e-6 ? turned[c * 3 + k] / length : normals[first[c] * 3 + k]
   }
-  const pick = (values: Float32Array | null, width: number) => {
-    if (!values) return null
-    const picked = new Float32Array(kept * width)
-    for (let c = 0; c < kept; c++)
-      picked.set(values.subarray(first[c] * width, first[c] * width + width), c * width)
-    return picked
-  }
+  return { positions: out, normals: outNormals }
+}
+
+/** The `width` values of the first vertex of each cell, none where `values` holds none. */
+function firstOfCells(values: Float32Array | null, width: number, first: readonly number[]) {
+  if (!values) return null
+  const picked = new Float32Array(first.length * width)
+  for (let c = 0; c < first.length; c++)
+    picked.set(values.subarray(first[c] * width, first[c] * width + width), c * width)
+  return picked
+}
+
+/** The triangles of `indices` whose corners fall in three cells, by their cells; none where none
+ *  is left. */
+function keptTriangles(indices: Uint32Array, cellOf: Uint32Array) {
   const triangles = new Uint32Array(indices.length)
   let count = 0
   for (let t = 0; t + 2 < indices.length; t += 3) {
@@ -91,15 +133,5 @@ export function standInOf(
     triangles[count++] = b
     triangles[count++] = c
   }
-  if (!count) return undefined
-  return {
-    drawn: {
-      positions: out,
-      normals: outNormals,
-      uvs: pick(uvs, 2),
-      colors: pick(colors, 4),
-      indices: triangles.slice(0, count),
-    },
-    error: size * Math.sqrt(3),
-  }
+  return count ? triangles.slice(0, count) : undefined
 }
