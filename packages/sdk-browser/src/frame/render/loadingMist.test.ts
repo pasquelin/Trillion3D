@@ -81,7 +81,10 @@ test('the mist eases toward the box, draws back once nothing arrives, then stand
   assert.ok(eased > 100 && eased < 200)
   let start: number | undefined = 100,
     images = 0
-  while (start !== undefined && images < 200) ((start = mistStart(start, Infinity)), images++)
+  while (start !== undefined && images < 200) {
+    start = mistStart(start, Infinity)
+    images++
+  }
   assert.equal(start, undefined, 'gone')
   assert.ok(images > 10, `drawn back over ${images} images, not cut at once`)
   assert.equal(mistStart(undefined, Infinity), undefined)

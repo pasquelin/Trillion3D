@@ -19,14 +19,26 @@ test('the root pages counted as they change ask the region a walk of them asks',
   const same = (why: string) =>
     assert.deepEqual(tally.region(), rootRegionOf(census, cover, roots), why)
   same('as opened')
-  for (const address of ['p3', 'p10', 'p11']) (roots.add(address), tally.root(address))
+  for (const address of ['p3', 'p10', 'p11']) {
+    roots.add(address)
+    tally.root(address)
+  }
   same('HLOD root pages joined')
-  for (const address of ['p4', 'p0']) (cover.add(address), roots.add(address), tally.cover(address))
+  for (const address of ['p4', 'p0']) {
+    cover.add(address)
+    roots.add(address)
+    tally.cover(address)
+  }
   same('cover pages joined, one already there')
-  for (const address of ['p10', 'p0'])
-    (cover.delete(address), roots.delete(address), tally.leave(address))
+  for (const address of ['p10', 'p0']) {
+    cover.delete(address)
+    roots.delete(address)
+    tally.leave(address)
+  }
   same('one address of the widest page left: its page stays')
-  ;(cover.delete('p11'), roots.delete('p11'), tally.leave('p11'))
+  cover.delete('p11')
+  roots.delete('p11')
+  tally.leave('p11')
   same('the widest page left: the next widest bounds the grains')
   tally.leave('nowhere')
   same('an address none holds leaves nothing')

@@ -100,7 +100,7 @@ test('warm starts every worker ahead of a request, each greeted first, and a req
 
 test('a greeting known only after workers started is posted to them once, and read at start by those after', () =>
   withHeldWorkers(async () => {
-    let hello: Asked | undefined
+    let hello: Asked | undefined = undefined
     const pool = createWorkerPool<Asked, Answered>({
       source: 'file:///held.js',
       size: 2,
