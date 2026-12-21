@@ -45,23 +45,26 @@ import { MAIN_VIEW_WGSL } from './viewWgsl.ts'
  * is shaded from the triangle it was diced from (`../../visibility/tessellation/prismWgsl.ts`) — under the rule both
  * rasters write by (`visWriteWgsl`). `RASTER_PIXEL_WGSL`'s without its cutout: a masked row's is
  * read at the vertices of its micro-triangles (`diceGroup`), where the pixels of one are all alike.
+ * The depth slope is the triangle's alone (`triDepthSlope`): read once by `microTriangle`, before
+ * its pixels, and handed to each.
  */
 const microPixel = (wide: boolean) =>
   wgslBlock(
     `MICRO_PIXEL_WGSL(${wide ? 'wide' : 'split'})`,
     [RASTER_TRI_WGSL, visWriteWgsl(wide), pixelOffset, visTriangle],
-    `fn microPixel(t:Tri,pixel:vec2i,mode:u32){
+    `fn microPixel(t:Tri,pixel:vec2i,mode:u32,slope:f32){
  let c=edgesAt(t,pixel);
  if(min(c.x,min(c.y,c.z))<0.0){return;}
  let page=pages[t.row];
- let key=visLayerKey(t.depth.x+t.depth.y*c.y+t.depth.z*c.z,page.depthBias,triDepthSlope(t));
+ let key=visLayerKey(t.depth.x+t.depth.y*c.y+t.depth.z*c.z,page.depthBias,slope);
  let offset=pixelOffset(vec2u(pixel));
  let ids=mode==${MODE_ID}u;
  if(!visPasses(offset,key,ids)){return;}
  visWrite(offset,key,page.packedBase|visTriangle(t.triangle),ids);
 }
 fn microTriangle(t:Tri,mode:u32){
- for(var y=t.minPixel.y;y<=t.maxPixel.y;y++){for(var x=t.minPixel.x;x<=t.maxPixel.x;x++){microPixel(t,vec2i(x,y),mode);}}
+ let slope=triDepthSlope(t);
+ for(var y=t.minPixel.y;y<=t.maxPixel.y;y++){for(var x=t.minPixel.x;x<=t.maxPixel.x;x++){microPixel(t,vec2i(x,y),mode,slope);}}
 }`,
   )
 

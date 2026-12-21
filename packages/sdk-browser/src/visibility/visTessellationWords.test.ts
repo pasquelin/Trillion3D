@@ -226,3 +226,15 @@ test('the image lists a visible patch with one count; the shadow maps’ layers 
   assert.match(list, /atomicAdd\(&tess\[tu\.args\+listCounter\(layer\)\],1u\)/)
   assert.match(list, /storePatch\(tu\.visible\+listSlot\(layer,slot\)\*4u,p\)/)
 })
+
+test('a micro-triangle reads its depth slope once, before its pixels, and each covered pixel keys its depth by it', () => {
+  const code = diceSource()
+  const triangle = functionsOf(code, ['microTriangle']),
+    pixel = functionsOf(code, ['microPixel'])
+  // The slope is the triangle's alone (`triDepthSlope`): one read per triangle, as the raster's pixel reads it.
+  assert.equal(triangle.match(/triDepthSlope\(/g)?.length, 1, 'one read a triangle')
+  assert.match(triangle, /let slope=triDepthSlope\(t\);\s*for\(/, 'before its pixels')
+  assert.match(triangle, /microPixel\(t,vec2i\(x,y\),mode,slope\)/)
+  assert.doesNotMatch(pixel, /triDepthSlope\(/, 'none a pixel')
+  assert.match(pixel, /visLayerKey\([^;]*,page\.depthBias,slope\)/)
+})
