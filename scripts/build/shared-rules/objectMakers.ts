@@ -124,11 +124,11 @@ function materialMembers() {
 const resolveMobility: Maker['resolve'] = (object, field) =>
   field === 'mobility' ? resolvedMobility({ mark: nodeCasting(object as Object3D) }) : undefined
 
-/** A node of one kind made by `make`, given back by destroying it. */
 /** The rule of the load priority every node takes, a word or a number (`Object3D.loadPriority`):
  *  the range of a node whose kind reads no rule table of its own. */
 const NODE_PRIORITY = [{ loadPriority: OBJECT_SWITCH_RULES.loadPriority }]
 
+/** A node of one kind made by `make`, given back by destroying it. */
 const node = (make: () => Object3D): Omit<Maker, 'plain'> => ({
   resolve: resolveMobility,
   kinds: () => [],

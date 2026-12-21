@@ -403,21 +403,24 @@ export function foldPlugin(root: string, hoisted: readonly string[] = []): Plugi
   const core = resolve(root, CORE_ENTRY)
   const renderer = rendererModule(root)
   const member = rendererMember(root)
-  const linkModule = (link: string, module: string) => {
-    return (build: Parameters<Plugin['setup']>[0]) => {
-      build.onResolve({ filter: new RegExp(`^${link}$`) }, () => ({ path: link, namespace: link }))
-      build.onLoad({ filter: /.*/, namespace: link }, () => ({
-        contents: `export * from ${JSON.stringify(`./${basename(module)}`)};`,
-        resolveDir: dirname(module),
-        loader: 'js',
-      }))
-    }
-  }
   return {
     name: 'fold-dynamic-imports',
     setup(build) {
-      linkModule(CORE_LINK, core)(build)
-      linkModule(RENDERER_LINK, renderer)(build)
+      // Each link a module that re-exports the one it names.
+      for (const [link, module] of [
+        [CORE_LINK, core],
+        [RENDERER_LINK, renderer],
+      ] as const) {
+        build.onResolve({ filter: new RegExp(`^${link}$`) }, () => ({
+          path: link,
+          namespace: link,
+        }))
+        build.onLoad({ filter: /.*/, namespace: link }, () => ({
+          contents: `export * from ${JSON.stringify(`./${basename(module)}`)};`,
+          resolveDir: dirname(module),
+          loader: 'js',
+        }))
+      }
       build.onLoad({ filter: /\.js$/ }, async ({ path }) => {
         let contents = foldDynamicImports(await rebasedFile(path, root), (specifier) =>
           families.includes(resolve(dirname(path), specifier)),
