@@ -23,7 +23,8 @@ import {
 import { link } from '../../../geometry/cluster/connectivity.ts'
 import { pageHidden } from '../pageLeave.ts'
 
-/** The run-time fields a session's first image has waited for, and those of them built
+/** The run-time fields the first view's traces reached while under way, which no image waits for,
+ *  and those of them built
  *  (`Engine.firstImageFields`). */
 export type FirstImageFields = { readonly built: number; readonly waited: number }
 
@@ -79,11 +80,11 @@ const shown = (verdict: FrameVerdict | null | undefined) =>
     verdict !== 'drawnOwed' &&
     !HELD_EMPTY_VERDICTS.has(verdict))
 
-/** How often at most, ms, the run-time fields the first image waits for are read
+/** How often at most, ms, the run-time fields the first view reached are read
  *  (`LoadingInputs.fields`): a person's pace, never each frame — their read walks the world's roots. */
 const FIELDS_READ_MS = 250
 
-/** The run-time fields the first image waits for, as last read: those built since the first read
+/** The run-time fields the first view reached, as last read: those built since the first read
  *  and those in all, each forward only, whether a person is told them, and when they were read. */
 type FieldsHeld = { completed: number; total: number; told: boolean; at: number }
 
@@ -147,7 +148,7 @@ function openingStep(held: Held): NotedStep {
 }
 
 /** The step an image awaited waits in once a frame is drawn: the first view's pages, the run-time
- *  fields it waits for, the image itself. */
+ *  fields its traces reached (said, never waited for), the image itself. */
 function framedStep({ pages, fields }: Held): NotedStep {
   if (pages) return { step: 'pages', ...pages }
   if (fields.told) return { step: 'fields', completed: fields.completed, total: fields.total }

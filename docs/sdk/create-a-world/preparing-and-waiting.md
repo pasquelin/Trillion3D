@@ -91,7 +91,8 @@ A step counts the models' bytes, the meshes made by code read and cut, the first
 the distance fields built of those the first view's traces reached while under way; the first
 image waits for none of those fields. The models' count adds up every load in flight together,
 only moves forward, and starts again once the last one ends; the meshes' and the fields' counts
-only move forward too; the pages' total is those loaded and those still on their way. A step said never goes back to the meshes once a later one was said. Whatever the step,
+only move forward too; the pages' total is those loaded and those still on their way. A step
+said never goes back to the meshes once a later one was said. Whatever the step,
 while a read waits for the network — any world's or loader's, on the page or in one of the
 engine's workers (a mesh cut there reads the engine's module): a gate closed by failed requests
 (« Files over HTTP ») — the step said is `network`, its words the host waited on
