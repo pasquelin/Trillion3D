@@ -22,7 +22,6 @@ import type { LitPrograms } from '../../lighting/deferred/contractVariants.ts'
 import {
   FULL_CONTRACT,
   cutsIn,
-  keyOf,
   type ContractKey,
   type LitPass,
 } from '../../lighting/deferred/contractCuts.ts'
@@ -287,44 +286,46 @@ export function litProgramPending(rt: WebgpuPagesRuntime) {
   if (deferred.litProgram?.toon === !!key.toonUnified && askedKeys.get(rt) === asked) return
   askedKeys.set(rt, asked)
   const pending = deferred.awaited(key)
-  if (pending) heldAsks.set(rt, asked)
+  if (pending)
+    heldAsks.set(rt, {
+      program: deferred.awaitedLabel(key) ?? null,
+      toon: !!key.toonUnified,
+      bounce: !!key.bounceGrid,
+      narrow: !!key.narrow,
+      sampled: !!key.sampled,
+      sampledSun: !!key.sampledSun,
+    })
   return pending
 }
 
-/** The ask (`askedOf`) the frame was last held on the lit program with (`litProgramPending`), by
- *  runtime: a number, written only as a frame is held on it; its trace is made when read. */
-const heldAsks = new WeakMap<WebgpuPagesRuntime, number>()
+/** What the frame was last held on the lit program for (`litProgramPending`), by runtime, written
+ *  only as a frame is held on it, once an ask (`askedKeys`): the name of the program it waits for
+ *  as its table compiles it, read of the resolver (`awaitedLabel`, `Variant.label`) — the one
+ *  without the bounce where the frame asked the bounce (#1677) —, the toon program wanted, the
+ *  bounce asked, the lists' width and the sampled cuts. */
+const heldAsks = new WeakMap<
+  WebgpuPagesRuntime,
+  {
+    program: string | null
+    toon: boolean
+    bounce: boolean
+    narrow: boolean
+    sampled: boolean
+    sampledSun: boolean
+  }
+>()
 
-/** The lit program a frame waits for, said for a trace (`traceHeldOnAnswer`), made from the ask the
- *  frame was last held with (`heldAsks`): its name as its table compiles it, read of the resolver
- *  (`awaitedLabel`, `Variant.label`) — the one without the bounce where the frame asked the bounce
- *  (#1677) —, whether the toon decision holds the frame (a toon program wanted or bound), the
- *  bounce asked, the lists' width, the sampled cuts, and the program the frame is lit with. None
- *  before a frame was held on it. */
+/** The lit program a frame waits for, said for a trace (`traceHeldOnAnswer`): what it was held for
+ *  (`heldAsks`), whether the toon decision holds the frame (a toon program wanted or bound), and
+ *  the program the frame is lit with. None before a frame was held on it. */
 export function litProgramAwaitedWhy(rt: WebgpuPagesRuntime) {
-  const asked = heldAsks.get(rt)
-  if (asked === undefined) return null
-  // The fields of `askedOf`, read back: toon 1, capsule 4, sky 8, then bounce, narrow and the cuts.
-  const ask = Math.floor(asked / 16),
-    bounce = ask % 2 === 1,
-    narrow = Math.floor(ask / 2) % 2 === 1,
-    key: DirectLightResources = {
-      ...keyOf(narrow, Math.floor(ask / 4)),
-      bounceGrid: bounce ? ({} as GPUBuffer) : undefined,
-      skyPlanned: (asked & 8) !== 0,
-      capsulePlanned: (asked & 4) !== 0,
-      toonUnified: (asked & 1) !== 0,
-    },
-    deferred = rt.gpu.deferred,
+  const held = heldAsks.get(rt)
+  if (!held) return null
+  const deferred = rt.gpu.deferred,
     bound = deferred?.litProgram
   return {
-    program: deferred?.awaitedLabel(key) ?? null,
+    ...held,
     toonHold: toonDataOn(rt) || !!bound?.toon,
-    toon: !!key.toonUnified,
-    bounce,
-    narrow,
-    sampled: !!key.sampled,
-    sampledSun: !!key.sampledSun,
     boundToon: bound ? !!bound.toon : null,
     lit: !!deferred?.usesContract,
   }
