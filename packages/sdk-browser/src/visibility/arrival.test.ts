@@ -168,10 +168,10 @@ test('a root moved in its slot while its dither runs keeps its stamp, its time u
 })
 
 test('the session stamps a root after the first image alone, the switch on, never one that takes over', () => {
-  // `imagesShown`: the images put on the canvas so far (`WebgpuRunState.imagesShown`).
-  const rt = (imagesShown: number, loadingDither?: boolean, initialLoad = imagesShown === 0) =>
+  // `put`: the main images put on the canvas so far (`ImageDelay.put`).
+  const rt = (put: number, loadingDither?: boolean, initialLoad = put === 0) =>
     ({
-      run: { initialLoad, imageWithheld: initialLoad, imagesShown },
+      run: { initialLoad, imageWithheld: initialLoad, delay: { put } },
       context: { loadingDither },
     }) as unknown as WebgpuPagesCore
   const root = page('a-root', { parentError: null })
@@ -180,8 +180,8 @@ test('the session stamps a root after the first image alone, the switch on, neve
   // Unveiled (`loadingVeil` off), the first image's entry shows it (`imageWithheld` false): a row
   // that arrives during its work is no stamp, the first image drawn whole; once it is on screen,
   // a row that arrives during the load is dithered in, never popped.
-  const unveiled = (imagesShown: number) => {
-    const during = rt(imagesShown, undefined, true)
+  const unveiled = (put: number) => {
+    const during = rt(put, undefined, true)
     during.run.imageWithheld = false
     return during
   }
