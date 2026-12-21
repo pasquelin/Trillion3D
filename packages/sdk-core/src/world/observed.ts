@@ -92,7 +92,9 @@ export function own(value: Observed, owner: object, told: (value: Observed) => v
   value._heard = told
 }
 
-/** Takes `listener` off the value, the other owners kept. */
+/** Takes `listener` off the value, the other owners kept: a value its last listener left, with no
+ *  owner, calls nothing at a write again. */
 export function unlisten(value: Observed, listener: () => void) {
   value._changes?.unsubscribe(listener)
+  if (value._heard === tellListeners && !value._changes?.size) value._heard = null
 }
