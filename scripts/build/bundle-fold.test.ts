@@ -99,10 +99,7 @@ test('a module hoisted into another keeps every line in its place, and nothing h
   assert.equal(hoistedInto(source, []), source)
   const hoisted = hoistedInto(source, ['/a.js', '/b.js'])
   assert.deepEqual(hoisted.split('\n').slice(0, 2), source.split('\n'))
-  assert.match(
-    hoisted,
-    /import \* as __hoisted1 from "\/b\.js";\nexport const __trillion3dHoisted = \[__hoisted0, __hoisted1\];\n$/,
-  )
+  assert.match(hoisted, /\nimport \{\} from "\/a\.js";\nimport \{\} from "\/b\.js";\n$/)
 })
 
 test('every row of the pass slots is a renderer family', () => {
@@ -134,13 +131,13 @@ test('the renderer is one file with what its families share, the core apart; a m
       .join('')
   // `r` the renderer shares with both rows, `s` the rows share alone, `kept` too, which the
   // renderer may not hold, and `t`, which imports it; `p` a row shares with physics, which no
-  // image asks.
+  // image asks. `s` also exports `unread`, which no module imports.
   const dynamic = (to: string) => `import('${moduleSpecifier(CORE_ENTRY, to)}')`
   writeTree(root, {
     'sdk/package.json': '{ "sideEffects": false }',
     [CORE_ENTRY]: `export const open = () => [${[webgpu, ao, sky, physics].map(dynamic).join(', ')}];`,
     'sdk/r.js': 'export const r = () => "r";',
-    'sdk/s.js': 'export const s = () => "s";',
+    'sdk/s.js': 'export const s = () => "s";\nexport const unread = () => "unread by any row";',
     'sdk/kept.js': 'export const kept = () => "kept";',
     'sdk/p.js': 'export const p = () => "p";',
     'sdk/t.js': `${uses('sdk/t.js', ['kept'])}export const t = () => kept();`,
@@ -176,6 +173,11 @@ test('the renderer is one file with what its families share, the core apart; a m
   const [renderer] = holding('webgpuCode')
   assert.deepEqual(holding('r'), [renderer], 'shared with the renderer: the renderer’s file')
   assert.deepEqual(holding('s'), [renderer], 'shared by its rows alone: hoisted into it')
+  const written = readFileSync(join(out, renderer!), 'utf8')
+  assert.ok(
+    !written.includes('unread by any row'),
+    'an export of a hoisted module that no module imports: shaken off, never written in the renderer',
+  )
   assert.notEqual(holding('kept')[0], renderer, 'one it may not hold: a chunk of the rows')
   assert.notEqual(holding('t')[0], renderer, 'nor one that imports it')
   assert.notEqual(holding('p')[0], renderer, 'shared with physics: never the renderer’s')

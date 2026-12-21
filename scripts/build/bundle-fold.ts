@@ -238,20 +238,19 @@ const linkedTo = (source: string, link: string) => `${source}\nimport "${link}";
  *  writes into one chunk with the renderer's own, never one per set of rows that share it. */
 const RENDERER_LINK = 'trillion3d:renderer'
 
-/** The export of a module that keeps the modules hoisted into it (`hoistedInto`): read by none. */
-export const HOISTED = '__trillion3dHoisted'
-
 /**
- * `source` importing each module of `hoisted`, by its path, every namespace kept by one export
- * (`HOISTED`), so the bundle writes each into the file of `source`'s module, never into a chunk of
- * the modules that share it: what `sharedBeside` found. Appended, so no line moves; `source` as it
- * is where nothing is hoisted.
+ * `source` importing each module of `hoisted`, by its path, with no name (`import {} from`), so the
+ * bundle writes each into the file of `source`'s module, never into a chunk of the modules that
+ * share it: what `sharedBeside` found. esbuild places a whole module in the chunk of the entries
+ * that reach it, but keeps only the exports some module reads: a namespace kept by an export would
+ * keep every one, read or not, in the renderer the first image waits for. An import with no name
+ * is no bare import, which esbuild drops from a package that declares no effects. Appended, so no
+ * line moves; `source` as it is where nothing is hoisted.
  */
 export function hoistedInto(source: string, hoisted: readonly string[]) {
   if (!hoisted.length) return source
-  const names = hoisted.map((_, n) => `__hoisted${n}`)
-  const imports = hoisted.map((path, n) => `import * as ${names[n]} from ${JSON.stringify(path)};`)
-  return `${source}\n${imports.join('\n')}\nexport const ${HOISTED} = [${names.join(', ')}];\n`
+  const imports = hoisted.map((path) => `import {} from ${JSON.stringify(path)};`)
+  return `${source}\n${imports.join('\n')}\n`
 }
 
 /** `entry`, an output of a build, and every output it imports statically, at any depth, by their
