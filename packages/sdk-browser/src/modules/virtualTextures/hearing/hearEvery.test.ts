@@ -37,9 +37,9 @@ test('a still camera over a scene that moves — its pages streaming in — hear
     setup: {},
     vis: { textures: { counters, feedback: { hearEvery: () => {} } } },
   } as unknown as WebgpuPagesRuntime
-  // The first image sets the revisions it heard; a pass then lands tiles (`quiet` 0).
+  // The first image sets the revisions it heard; a pass then lands tiles (`sinceLanded` 0).
   texturesHearEvery(rt)
-  counters.quiet = 0
+  counters.sinceLanded = 0
   for (let frame = 2; frame < 4; frame++) {
     rt.run.frame = frame
     revisions.scene++
