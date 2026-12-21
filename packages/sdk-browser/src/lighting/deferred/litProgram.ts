@@ -98,6 +98,65 @@ async function passPipelines(
   return { modules, pipelines }
 }
 
+/** The features a lit program's key and sources ask (`createLitProgram`): the lobes, the
+ *  profiles, the cubes, the captures, the contact shadows, the sampled lights, the volume shadow,
+ *  and the closures of a program that bounces light. */
+function litFeatures({ bounce, key }: LitSources) {
+  return {
+    lobes: !key.lobeless,
+    profiled: !key.profileless,
+    cubed: !key.cubeless,
+    captured: !key.captureless,
+    contact: !key.contactless,
+    sampled: !!key.sampled,
+    volume: !!key.volumeShadow,
+    closures: bounce && !!key.closures,
+  }
+}
+
+/** The state of a lit program (`createLitProgram`): its sources, features, layouts and passes, its
+ *  per-light passes, the toon data's group where it writes it, and the groups of each pass. */
+function litState(
+  device: GPUDevice,
+  { bounce, key, skyShadowing, capsule, label }: LitSources,
+  bindings: DeferredBindings,
+  features: ReturnType<typeof litFeatures>,
+  {
+    layouts,
+    passes,
+    perLight,
+  }: {
+    layouts: LitLayouts
+    passes: Awaited<ReturnType<typeof litPasses>>
+    perLight: PerLightProgram
+  },
+): LitState {
+  const toonDataLayout = key.toonData
+    ? device.createBindGroupLayout({ entries: toonDataLayoutEntries() })
+    : undefined
+  return {
+    device,
+    uniform: bindings.uniform,
+    placeholders: bindings.placeholders,
+    bounce,
+    skyShadowing,
+    capsule,
+    ...features,
+    label,
+    toon: !!key.toonData,
+    toonDataLayout,
+    toonGroup: createPassGroup(device, () => toonDataLayout!),
+    key,
+    layouts,
+    ...passes,
+    perLight,
+    groups: litGroups(device, layouts, perLight),
+    // What the groups name, in a fixed order, so that a frame whose resources did not move allocates
+    // nothing (`createPassGroup`).
+    named: { sun: [], local: [], indirect: [], perLight: [], oneLight: [], hair: [] },
+  }
+}
+
 /**
  * A lit program: the passes that add the direct and the indirect light to the lit image, over the
  * tiles of the surfaces (`tileClass.ts`) — the sun's pass, the local lights', the indirect light's —,
@@ -115,28 +174,10 @@ export async function createLitProgram(
   bindings: DeferredBindings,
 ) {
   const { bounce, key, skyShadowing, capsule, label } = sources
-  const lobes = !key.lobeless,
-    profiled = !key.profileless,
-    cubed = !key.cubeless,
-    captured = !key.captureless,
-    contact = !key.contactless,
-    sampled = !!key.sampled,
-    volume = !!key.volumeShadow,
-    closures = bounce && !!key.closures
-  const layouts = litLayouts(device, {
-    bounce,
-    skyShadowing,
-    capsule,
-    lobes,
-    profiled,
-    cubed,
-    captured,
-    contact,
-    sampled,
-    volume,
-    closures,
-  })
+  const features = litFeatures(sources)
+  const layouts = litLayouts(device, { bounce, skyShadowing, capsule, ...features })
   // The per-light passes are made before the others compile, and told (`opened`): their pipelines compile beside the passes'.
+  const { lobes, profiled, contact, volume } = features
   const perLight = createPerLightProgram(device, {
     key,
     classes: classesOf(key),
@@ -149,37 +190,7 @@ export async function createLitProgram(
   })
   sources.opened?.({ perLight })
   const passes = await litPasses(device, sources, layouts)
-  const toonDataLayout = key.toonData
-    ? device.createBindGroupLayout({ entries: toonDataLayoutEntries() })
-    : undefined
-  const p: LitState = {
-    device,
-    uniform: bindings.uniform,
-    placeholders: bindings.placeholders,
-    bounce,
-    skyShadowing,
-    capsule,
-    lobes,
-    profiled,
-    cubed,
-    captured,
-    contact,
-    sampled,
-    volume,
-    closures,
-    label,
-    toon: !!key.toonData,
-    toonDataLayout,
-    toonGroup: createPassGroup(device, () => toonDataLayout!),
-    key,
-    layouts,
-    ...passes,
-    perLight,
-    groups: litGroups(device, layouts, perLight),
-    // What the groups name, in a fixed order, so that a frame whose resources did not move allocates
-    // nothing (`createPassGroup`).
-    named: { sun: [], local: [], indirect: [], perLight: [], oneLight: [], hair: [] },
-  }
+  const p = litState(device, sources, bindings, features, { layouts, passes, perLight })
   // A program that writes the toon data is lent only once the pipelines of the toon diffuse pass are compiled (`toonReady`): they start now, no frame waiting (a twin or the bounce pair
   // may never be lent); the frames wait for them (`askToon`) only when the variant table is about to lend this program (`litResolver`, `contractVariants.ts`). A refused compile
   // (`toonRefused`), for good or to be tried again by the pipeline's own policy, has the variant table lend the plain programs meanwhile.
