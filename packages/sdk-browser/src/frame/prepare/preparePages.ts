@@ -49,30 +49,9 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   }
   // The GPU cut's stages first: made late (`prepareGpuCut`), it finds them past the lighting's queue.
   dagStagesAhead(gpuDevice)
-  // The modules' codes below are fetched first, so their downloads run beside the material graph's
-  // compiler's, which they do not wait for: each only asks its family.
-  // The traced reflections' code fetched from now on, while their module runs: its row asks their
-  // kernels once the programs the first image binds landed (`startSlotsAhead`); no image waits for
-  // them, the first one included (#1677).
-  reflectionsAhead(rt)
-  // The bounce's code fetched from now on, where the image would run it: no image waits for it, the
-  // first one included; its row rigs the probes once the programs the first image binds landed
-  // (`startSlotsAhead`), or at the first frame entry after its arrival (#1677).
-  bounceAhead(rt)
-  // The shadows' code fetched from now on, where a light takes a shadow: the step that makes the
-  // maps' pipelines waits for it (`shadowsArriving`) and finds it there.
-  shadowsAhead(rt)
-  // The sky's code fetched from now on, where the world's sky module runs: the preparation's asks
-  // track it (`askPassSlots`), and its end waits for it, so the word the session is given after it
-  // (`Engine.applySky`) is drawn by the first image, as before it moved.
-  skyAhead(rt)
-  // The ambient occlusion's code fetched from now on, where the image would draw it: the
-  // preparation's end waits for it (`askPassSlots`) and finds it there (#1677).
-  ambientOcclusionAhead(rt)
-  // The distance fields of the meshes cut at run time it opens on build from now on, beside every
-  // step below and the graph compiler's download, which they do not wait for: the first image waits
-  // for those its view's traces reach.
-  askRuntimeFieldsAhead(rt, gpuDevice)
+  // The modules' codes fetched first, so their downloads run beside the material graph's
+  // compiler's, which they do not wait for (`fetchModulesAhead`).
+  fetchModulesAhead(rt, gpuDevice)
   // The material graph's compiler, fetched as the session's preparation started where its scene wears
   // a graph (`../../session/prepare.ts`), is waited for before any program is asked, where any domain
   // of the scene wears one (`sceneGraphs`): every graph's program, its rasters' first, its decals',
@@ -117,6 +96,33 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
     askFramePipelines(rt, true)
     await pipelinesSettled(gpuDevice, true)
   }
+}
+
+/** The modules' codes fetched from now on, so their downloads run beside the material graph's
+ *  compiler's, which they do not wait for: each only asks its family (`prepareWebgpuPages`). */
+function fetchModulesAhead(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
+  // The traced reflections' code fetched from now on, while their module runs: its row asks their
+  // kernels once the programs the first image binds landed (`startSlotsAhead`); no image waits for
+  // them, the first one included (#1677).
+  reflectionsAhead(rt)
+  // The bounce's code fetched from now on, where the image would run it: no image waits for it, the
+  // first one included; its row rigs the probes once the programs the first image binds landed
+  // (`startSlotsAhead`), or at the first frame entry after its arrival (#1677).
+  bounceAhead(rt)
+  // The shadows' code fetched from now on, where a light takes a shadow: the step that makes the
+  // maps' pipelines waits for it (`shadowsArriving`) and finds it there.
+  shadowsAhead(rt)
+  // The sky's code fetched from now on, where the world's sky module runs: the preparation's asks
+  // track it (`askPassSlots`), and its end waits for it, so the word the session is given after it
+  // (`Engine.applySky`) is drawn by the first image, as before it moved.
+  skyAhead(rt)
+  // The ambient occlusion's code fetched from now on, where the image would draw it: the
+  // preparation's end waits for it (`askPassSlots`) and finds it there (#1677).
+  ambientOcclusionAhead(rt)
+  // The distance fields of the meshes cut at run time it opens on build from now on, beside every
+  // step below and the graph compiler's download, which they do not wait for: the first image waits
+  // for those its view's traces reach.
+  askRuntimeFieldsAhead(rt, gpuDevice)
 }
 
 /** The scene's light buffer, then the lit and antialiasing programs, each kept as built. */
