@@ -72,8 +72,10 @@ on as they were (#1592; one ledger row each, `session/world/runtimeChangeHolds.t
   landed (`frame/prepare/lightPrograms.ts`).
 - **An object, or a value written in place**, stays out, or as it was, until its classes landed
   (`placement/append/classGate.ts`, `materials/table/materialHold.ts`), and the lit program of its
-  lobes, its shading model or its toon ramp with them (`frame/prepare/surfacePrograms.ts`). A
-  subsurface surface is lit as a plain one until the scattering's own passes landed
+  lobes, its shading model, its toon ramp or its several closures with them
+  (`frame/prepare/surfacePrograms.ts`). The first surface of several closures waits too for what reads
+  each closure: the list of their tiles, the view probes' gather, the traced reflections
+  (`PassSlotCode.closuresLanded`). A subsurface surface is lit as a plain one until the scattering's own passes landed
   (`modules/subsurface/frame.ts`).
 - **A surface that came to emit**, a shadowed lamp's per-light path, the front and object-shadow
   stages, the sorted translucency's combination, the particles, the bounce's probes and the view
@@ -88,11 +90,15 @@ meanwhile:
   a setting over lamps that wear one;
 - a subsurface setting that moves a view that scatters to another shape of programs: without them it
   would lose the scattering it shows;
+- a world opened with a toon surface alone, lit once by all lights: an image is drawn unlit, then a
+  frame held, as its first rows arrive, prepare asking no program for them;
 - a surface in the image that brings a lobe or a toon ramp none of the holds above saw, as one that
   wears a second UV set and gains a lobe in place: its class is the same, so its record is not held.
 
-`session/world/runtimeChangeHolds.test.ts` plays each change with every program late and reads that no
-frame is held and that the change comes; `runtimeResize.test.ts` plays the scale steps and the sizes.
+`session/world/runtimeChangeHolds.test.ts` plays the changes of its rows
+(`runtimeChangeRows.fixture.ts`) with every program late: no frame is held, the scene keeps its light,
+and the change comes. The cases of the list above are not among them, nor is the path traced
+reference. `runtimeResize.test.ts` plays the scale steps and the sizes, at the default settings.
 
 ## Join path
 
