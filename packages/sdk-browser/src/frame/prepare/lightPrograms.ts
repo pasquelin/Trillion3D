@@ -21,16 +21,15 @@ import { shadowsOn } from '../../lighting/shadows/pagedShadow/frame/pagedShadowG
 import { pagedShadowMapSettings } from '../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import { lightPatternLanding } from '../../modules/lightPatterns/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
 import { ended as sessionEnded } from './lateGraphs.ts'
 import { NEEDS } from './contractLight.ts'
 import { litNeedsPending } from './surfacePrograms.ts'
 
-/** The compiles a light or a setting waits on, each followed once. */
+/** The compiles a light waits on, each followed once. */
 const followed = new WeakSet<Promise<unknown>>()
 
 /** `ended`, called once `compile` landed or was refused — a refusal said to the ledger as one —, a
- *  page's read waiting for it, no frame. */
+ *  page's read waiting for it, no frame: a pattern's program is on the ledger by no other way. */
 function follow(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -85,12 +84,10 @@ export function followContactShadows(rt: WebgpuPagesRuntime) {
   store.setRangeView(pagedShadowMapSettings(rt).shadows)
 }
 
-/** Whether the lit program that casts contact rays still compiles past the first image, its landing
- *  asking the image that casts them. */
+/** Whether the lit program that casts contact rays still compiles past the first image. Its landing
+ *  draws the view again, one at rest too, as every lit program's asked does
+ *  (`LitVariantsOptions.onReady`). */
 function raysCompile(rt: WebgpuPagesRuntime) {
   const { device } = rt.gpu
-  if (!device || !firstImageShown(device)) return false
-  const compile = litNeedsPending(rt, NEEDS.contact)
-  if (compile) follow(rt, device, compile, () => rt.run.gate.resourcesChanged(CAUSE.programLanded))
-  return !!compile
+  return !!device && firstImageShown(device) && !!litNeedsPending(rt, NEEDS.contact)
 }
