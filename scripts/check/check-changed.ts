@@ -8,21 +8,26 @@ import {
   MATERIAL_READS_SCRIPT,
   MATERIAL_READS_TABLE,
   sourcePattern,
+  pushSteps,
 } from './changed-steps.ts'
 import { goldenChecks } from '../native/golden-checks.ts'
 import { heavyStep } from '../native/heavy-lock.ts'
 import { pnpmCommand } from '../lint/only-pnpm.ts'
-import { changedFiles, repositoryFiles } from '../git/repository-files.ts'
+import { changedFiles, repositoryFiles, REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { run } from './run.ts'
 import { compileCaches } from '../native/scene-caches.ts'
 import { changedTypeErrors, tsProjects } from './ts-projects.ts'
-import { runUnitTests } from './unit-tests.ts'
+import { readRecord, recordPath } from './green/record.ts'
+import { budgetFaults, leaveSlow } from './slow-tests.ts'
+import { keepsRecord, leaveGreen, runUnitTests } from './unit-tests.ts'
 
 // `pnpm run check:changed`, the one local gate: the gates of `validate` on the changed files, and
 // the unit tests the change can affect (`scripts/check/affected-tests.ts`), capped and run one heavy step
-// at a time on the machine. The whole `validate` is the CI's. `--push` runs only the gates that
-// answer in seconds — no scene caches, tests or Clippy, which wait for other worktrees' heavy steps
-// — since git holds the remote's connection open while its pre-push hook runs.
+// at a time on the machine; of them, those not yet green on the same inputs (`green/record.ts`), and
+// the slow ones only with `--slow` or when the branch changed them (`slow-tests.ts`).
+// The whole `validate` is the CI's. `--push` runs only the gates that read the changed files alone
+// (`pushSteps`), since git holds the remote's connection open while its pre-push hook runs, and the
+// remote closes it when the hook is long: the CI runs the others.
 
 export function existingChangedFiles(changed: Iterable<string>, root = process.cwd()): string[] {
   const maintained = new Set(repositoryFiles(root))
@@ -40,22 +45,26 @@ async function main(): Promise<void> {
       .map((file): [string, string] => [file, readFileSync(file, 'utf8')]),
   )
   const withTests = !process.argv.includes('--push')
-  // A push's one heavy step, the seconds-long build the type check may need, runs beside other
-  // worktrees' heavy steps rather than wait for them (`scripts/native/heavy-lock.ts`).
-  if (!withTests) process.env.TRILLION3D_HEAVY_LOCK = 'push'
   // A changed reference value runs the golden tests that read it, Rust and TypeScript: a reader
   // not yet added to the index (untracked, not ignored) is a candidate too.
   const golden = withTests ? goldenChecks(changed, paths) : { crates: [], tests: [] }
-  const testFiles = !withTests
-    ? []
-    : [...new Set([...relatedTests(files, changed), ...golden.tests])]
-  console.log(`Changed files: ${existing.length}; related tests: ${testFiles.length}`)
+  const related = !withTests ? [] : [...new Set([...relatedTests(files, changed), ...golden.tests])]
+  const { run: testFiles, left } = process.argv.includes('--slow')
+    ? { run: related, left: [] }
+    : leaveSlow(related, changed)
+  console.log(`Changed files: ${existing.length}; related tests: ${related.length}`)
+  if (left.length)
+    console.log(
+      `Slow tests left out (\`pnpm run check:changed --slow\` runs them): ${left.length}` +
+        left.map((file) => `\n  ${file}`).join(''),
+    )
   const linted = existing.filter((file) => sourcePattern.test(file))
   const probed =
     withTests &&
     code &&
     (changed.has(MATERIAL_READS_TABLE) || reachesChanged(files, changed, MATERIAL_READS_SCRIPT))
-  for (const step of changedSteps([...changed], existing, testFiles.length, probed))
+  const steps = changedSteps([...changed], existing, testFiles.length, probed)
+  for (const step of withTests ? steps : pushSteps(steps))
     switch (step) {
       // The tests read these untracked files: without a compiler the gate stops here, with its
       // message, as `pnpm test` does (`unit.ts`), rather than run tests that fail on the caches.
@@ -101,10 +110,10 @@ async function main(): Promise<void> {
         ])
         break
       case 'rust':
-        if (withTests) heavyStep('clippy', runRust)
+        heavyStep('clippy', runRust)
         break
       case 'golden':
-        if (withTests && golden.crates.length)
+        if (golden.crates.length)
           heavyStep('golden', () =>
             run('node', ['scripts/native/native.ts', 'golden-check', ...golden.crates]),
           )
@@ -114,14 +123,31 @@ async function main(): Promise<void> {
         heavyStep('material-reads', () => run('node', [MATERIAL_READS_SCRIPT, '--check']))
         break
       case 'tests':
-        runUnitTests(testFiles)
+        runTests(testFiles)
         break
       // Run directly: `pnpm run` would add a second to each.
       default:
         run('node', [gateScript(step)])
     }
   if (!code) console.log('Documentation only: no scene cache, type check or unit test.')
-  else if (!testFiles.length) console.log('No related unit test; the CI runs the whole suite.')
+  else if (!related.length) console.log('No related unit test; the CI runs the whole suite.')
+  if (left.length)
+    console.log(
+      `${left.length} slow test files were NOT run here: the pull request's CI runs them ` +
+        '(or `pnpm run check:changed --slow`).',
+    )
+}
+
+/** Runs the tests of `files` not yet green, and stops the gate when one of `files`, run now or
+ *  before, tells against the list of slow tests (`budgetFaults`). */
+function runTests(files: readonly string[]): void {
+  const faults = () => budgetFaults(files, readRecord(recordPath(REPOSITORY_ROOT)).times)
+  runUnitTests(files, (all) => leaveGreen(all, new Set(faults().keys())))
+  if (!keepsRecord(process.env)) return
+  const found = [...faults().values()]
+  if (!found.length) return
+  console.error(found.join('\n'))
+  process.exit(1)
 }
 
 // Every crate of `../native/native-crates.ts`, formatted and linted with its own flags (`../native/native.ts`): the
