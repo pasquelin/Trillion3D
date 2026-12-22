@@ -6,7 +6,7 @@ import { createHeap } from '../../../../math/src/sequence/heap.ts'
 type Queued = { priority: number; order: number; bytes: number; slot: number }
 
 /** Whether `a` leaves before `b`: the smaller priority, then the earlier arrival. */
-const before = (a: Queued, b: Queued) =>
+export const before = (a: Queued, b: Queued) =>
   a.priority < b.priority || (a.priority === b.priority && a.order < b.order)
 
 /** The jobs too large for the room left a search passes over before it finds none: past them, the
@@ -95,10 +95,19 @@ export function takeAdmissible<T extends Queued>(
   activeBytes: number,
   maxTransferBytes: number,
 ) {
-  const room = active === 0 ? Infinity : maxTransferBytes - activeBytes
-  // Not even the least a queued job may hold fits: none does, known at once.
-  if (heap.least() > room) return undefined
-  const job = heap.first(room)
+  const job = firstAdmissible(heap, active, activeBytes, maxTransferBytes)
   if (job) heap.remove(job)
   return job
+}
+
+/** The job `takeAdmissible` takes, left where it stands. */
+export function firstAdmissible<T extends Queued>(
+  heap: JobHeap<T>,
+  active: number,
+  activeBytes: number,
+  maxTransferBytes: number,
+) {
+  const room = active === 0 ? Infinity : maxTransferBytes - activeBytes
+  // Not even the least a queued job may hold fits: none does, known at once.
+  return heap.least() > room ? undefined : heap.first(room)
 }
