@@ -10,6 +10,7 @@ import type { ShadeClasses } from '../../visibility/passes/shadePipelines.ts'
 import { classLanded, classesLanded } from '../../lighting/deferred/fullscreen.ts'
 import { surfaceEmitsOrOccludes } from '../surface/surfaceEmission.ts'
 import { litNeedsOf, litNeedsPending } from '../../frame/prepare/surfacePrograms.ts'
+import { displacedKeys } from '../../visibility/tessellation/prismFrame.ts'
 import { displacementOn } from '../../modules/displacement/engine.ts'
 import type { TableClasses } from './materialHold.ts'
 import type { MaterialSurface } from './materialRecord.ts'
@@ -40,13 +41,19 @@ export type TableRasters = {
   refused(surfaces: readonly MaterialSurface[]): boolean
 }
 
-/** Whether the classes that write the emission-and-occlusion layer landed, where `waited` on: the set the frames switch
- *  to at the entry that finds it whole (`askShadeClasses`), where the image writes none. */
+/** Whether the classes that write the emission-and-occlusion layer landed, where `waited` on,
+ *  those of its displaced surfaces with them: the set the frames switch to at the entry that finds
+ *  it whole (`askShadeClasses`, `classSetLanded`), where the image writes none. */
 function layerLanded(rt: WebgpuPagesRuntime, classes: ShadeClasses, waited: boolean) {
   const keys = !waited || rt.vis.writesEmissiveAo ? undefined : rt.vis.shadeCensus?.keys
-  return (
-    !keys || classesLanded(classes.withEmissiveAo(), keys, undefined, rt.gpu.device, rt.run.gate)
-  )
+  if (!keys) return true
+  const layered = classes.withEmissiveAo(),
+    { device } = rt.gpu,
+    { gate } = rt.run
+  let landed = classesLanded(layered, keys, undefined, device, gate)
+  for (const key of displacedKeys(rt))
+    landed = classLanded(layered.displaced(key), device, gate) && landed
+  return landed
 }
 
 /**

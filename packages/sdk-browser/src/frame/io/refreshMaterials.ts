@@ -88,16 +88,22 @@ export function webgpuMaterialClassRefusal(rt: WebgpuPagesRuntime, alpha: AlphaC
  * (`moveWebgpuClasses`).
  */
 export function refreshWebgpuMaterials(rt: WebgpuPagesRuntime, values = true, alpha?: AlphaChange) {
+  // Held on what they wore, no image shows the writes until their programs land: the shadows and the
+  // scene follow then (`heldValuesTaken`, `../render/render.ts`). The next frame is drawn, to hold them.
+  const held = values && rt.vis.materialTable.holdsWrites(rt.vis)
   if (alpha) {
-    // The shadow pages over the clusters of the surfaces whose alpha moved are drawn again.
-    shadowsFollowSurfaces(rt, new Set(alpha.surfaces as readonly PageSurface[]))
-    // Every resident cluster's record is written again: it names its surface.
-    rt.layout.clusters.infoEpoch++
+    if (!held) {
+      // The shadow pages over the clusters of the surfaces whose alpha moved are drawn again.
+      shadowsFollowSurfaces(rt, new Set(alpha.surfaces as readonly PageSurface[]))
+      // Every resident cluster's record is written again: it names its surface.
+      rt.layout.clusters.infoEpoch++
+    }
     rt.vis.shadeCensus?.moved()
     moveWebgpuClasses(rt, alpha)
   }
   // The scene revision moved: the next image follows the rewritten surfaces' records.
-  if (values) rt.run.gate.movedInPlace(CAUSE.materialChanged)
+  if (held) rt.run.gate.resourcesChanged(CAUSE.materialChanged)
+  else if (values) rt.run.gate.movedInPlace(CAUSE.materialChanged)
 }
 
 /** The records of the assigned meshes point to the surface each wears now (`wearSurface`),

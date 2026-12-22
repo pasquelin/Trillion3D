@@ -14,6 +14,7 @@ import {
   hold,
   holdEnded,
   holdEnds,
+  holdsSurface,
   holdLanded,
   isHeld,
   recordWaits,
@@ -105,6 +106,10 @@ class Table {
    *  none where none is: what a source joining wearing them waits on before its classes are read
    *  (`../../placement/append/classGate.ts`). */
   holdEnds = (surfaces: Iterable<object>) => holdEnds(this.#p, surfaces)
+  /** Whether the writes since the last `follow` are all to be held (`holdsWrites`). */
+  holdsWrites = (layers: MaterialLayers) => holdsWrites(this.#p, layers)
+  /** Whether the record of `surface` is held (`holdsSurface`). */
+  holds = (surface: object) => holdsSurface(this.#p, surface)
   /** Whether a record is held from a write in place (`materialHold.ts`): its wearers' rows carry
    *  the programs they wore, which a set of graph outputs made meanwhile keeps
    *  (`../../frame/prepare/lateGraphs.ts`). */
@@ -361,6 +366,20 @@ function followLifted(p: MaterialRecords, layers: MaterialLayers) {
       if (!p.classes?.refused({ surfaces: [mat] })) rereadWearers(p, entry, layers)
       break
     }
+}
+
+/** Whether the next `follow` holds the record of every surface written since the last: its rows would
+ *  move into a class that compiles still. The image then shows none of the writes. */
+function holdsWrites(p: MaterialRecords, layers: MaterialLayers) {
+  if (!p.classes || !p.journal?.size) return false
+  for (const mat of p.journal) {
+    const entry = p.entries.get(variantPlain(mat)),
+      seen = p.seen.get(mat)
+    if (!entry || !seen) return false
+    const ahead = readAhead(p.ahead, mat, layers, entry.keepsProgram)
+    if (!writeMayHold(p, entry, seen, ahead, false) || !recordWaits(p, entry, layers)) return false
+  }
+  return true
 }
 
 /** The written surfaces' records, every one's after a census; whether a summary moved since. Those

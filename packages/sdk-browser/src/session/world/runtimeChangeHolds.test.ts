@@ -5,7 +5,8 @@
  */
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { LATE, opened } from './runtimeChange.fixture.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { LATE, opened, put } from './runtimeChange.fixture.ts'
 import { ROWS } from './runtimeChangeRows.fixture.ts'
 
 test('no change: no program asked, no frame held', async (t) => {
@@ -47,4 +48,26 @@ test('the program a contact shadow length of the view waits for lands once the i
   const { held, arrived } = await s.changed(change, shows)
   assert.deepEqual(held, [])
   assert.ok(arrived >= lateBy, `it came at frame ${arrived}`)
+})
+
+test('a cube taken out while its emission waits for its programs, then a session closed while one waits: no frame is held, nothing is thrown', async (t) => {
+  const { world, paint, cube, moving, changed } = await opened(t, {})
+  let frame = 0
+  moving.step = () => {
+    if (frame++ === 2) world.scene.remove(cube)
+  }
+  const { held, arrived } = await changed(
+    () => void paint.emissive.set('#ff8800'),
+    ROWS['a surface that comes to emit'].shows,
+  )
+  assert.deepEqual([held, arrived], [[], -1], 'gone before its programs land')
+  assert.ok(!world.draws(cube))
+  const other = material.meshStandard({ color: '#40c040' })
+  put({ world }, other)
+  await changed(() => {})
+  other.emissive.set('#ff8800')
+  world.runtime.render()
+  // Disposed at the test's end once more: a second time does nothing.
+  world.runtime.dispose()
+  await new Promise((resolve) => setTimeout(resolve, 50))
 })

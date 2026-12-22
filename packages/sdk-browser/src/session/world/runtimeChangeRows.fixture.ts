@@ -149,6 +149,11 @@ export const ROWS: Record<string, Row> = {
     },
     shows: binds(CLASS),
   },
+  'an emission beside a displaced surface': {
+    change: ({ paint }) => void paint.emissive.set('#ff8800'),
+    shows: binds(CLASS),
+    worn: [material.meshStandard({ displacementMap: picture(), displacementMagnitude: 0.1 })],
+  },
   'a surface cut out in place': {
     change: (s) => void (s.paint.alphaTest = 0.5),
     shows: binds(CLASS),
@@ -235,9 +240,9 @@ export const ROWS: Record<string, Row> = {
   // Systems turned on, sizes.
   'a pool of premultiplied particles': {
     change: (s) => particles(s, { blend: 'premultiplied' }),
-    shows: binds(/particle/i),
+    shows: binds(/particle draw/),
   },
-  'a particle pool': { change: (s) => particles(s), shows: binds(/particle/i) },
+  'a particle pool': { change: (s) => particles(s), shows: binds(/particle draw/) },
   'the bounce and its view probes': {
     change: (s) => s.world.runtime.explorer!.setBounce(true),
     shows: binds(/placeUniform/),

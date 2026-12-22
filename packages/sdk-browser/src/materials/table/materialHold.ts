@@ -226,6 +226,14 @@ export function holdEnds(p: MaterialRecords, surfaces: Iterable<object>) {
   return undefined
 }
 
+/** Whether the record `surface` reads is held: what is drawn of it is what it wore, not what it
+ *  says. Allocation-free. */
+export function holdsSurface(p: MaterialRecords, surface: object) {
+  if (!p.waiting.length) return false
+  const entry = p.entries.get(variantPlain(surface))
+  return !!entry && isHeld(p, entry)
+}
+
 /** The code of slot `slot` of the atlas `kind` among the pins: the colour atlas's slot, the data
  *  atlas's negative. */
 const codeOf = (kind: 'color' | 'data', slot: number) => (kind === 'color' ? slot : -slot)
