@@ -112,6 +112,14 @@ export const yieldToEventLoop = () =>
  *  (`runInSlices`): the frame's work goes on. */
 const SLICE_MS = 1
 
+/** What `steps` return, run to their end at once: where no frame waits on them. */
+export function atOnce<T>(steps: Iterator<unknown, T>): T {
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
+  }
+}
+
 /** Runs `steps` to their end across tasks, a task given back each `SLICE_MS`
  *  (`yieldToEventLoop`): work drawn off the frame — a reverb's tail, a vehicle's loops —, each
  *  step a small bounded piece of it, so no frame waits on the whole. A port of its own each slice,
