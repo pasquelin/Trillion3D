@@ -250,15 +250,18 @@ export function takeRefusals(device: GPUDevice) {
 /** The name of a compile tracked under none. */
 const UNNAMED = 'unnamed'
 
-/** The name a pipeline is tracked under: its descriptor's own label, else the label of the module it compiles (fragment, vertex or compute stage), else `UNNAMED`. */
+/** The name a pipeline is tracked under: its descriptor's own label, else the label of the module it compiles (fragment, vertex or
+ *  compute stage), else that stage's entry point, else `UNNAMED`. */
 export function pipelineLabel(descriptor: object) {
+  type Stage = { module: { label?: string }; entryPoint?: string }
   const { label, fragment, vertex, compute } = descriptor as {
     label?: string
-    fragment?: { module: { label?: string } }
-    vertex?: { module: { label?: string } }
-    compute?: { module: { label?: string } }
+    fragment?: Stage
+    vertex?: Stage
+    compute?: Stage
   }
-  return label || fragment?.module.label || vertex?.module.label || compute?.module.label || UNNAMED
+  const module = fragment?.module.label || vertex?.module.label || compute?.module.label
+  return label || module || (fragment ?? compute ?? vertex)?.entryPoint || UNNAMED
 }
 
 /** `compile`, in flight on `device` until it settles; its frames wait for it once `held` — a program
