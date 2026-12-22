@@ -40,10 +40,10 @@ export type TableRasters = {
   refused(surfaces: readonly MaterialSurface[]): boolean
 }
 
-/** Whether the classes that write the emission-and-occlusion layer landed: the set the frames switch
+/** Whether the classes that write the emission-and-occlusion layer landed, where `waited` on: the set the frames switch
  *  to at the entry that finds it whole (`askShadeClasses`), where the image writes none. */
-function layerLanded(rt: WebgpuPagesRuntime, classes: ShadeClasses) {
-  const keys = rt.vis.writesEmissiveAo ? undefined : rt.vis.shadeCensus?.keys
+function layerLanded(rt: WebgpuPagesRuntime, classes: ShadeClasses, waited: boolean) {
+  const keys = !waited || rt.vis.writesEmissiveAo ? undefined : rt.vis.shadeCensus?.keys
   return (
     !keys || classesLanded(classes.withEmissiveAo(), keys, undefined, rt.gpu.device, rt.run.gate)
   )
@@ -101,7 +101,7 @@ export const sessionClasses = (rt: WebgpuPagesRuntime, rasters: TableRasters): T
     if (displaced.length && displacementOn(rt))
       for (let at = 0; at < displaced.length; at++)
         if (!classLanded(classes.displaced(displaced[at]), device, gate)) landed = false
-    if (waits.layer && !layerLanded(rt, classes)) landed = false
+    if (!layerLanded(rt, classes, waits.layer)) landed = false
     return !litNeedsPending(rt, waits.lit) && landed
   },
   refused: ({ surfaces }) => surfaces.length > 0 && rasters.refused(surfaces),
