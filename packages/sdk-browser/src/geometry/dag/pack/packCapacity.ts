@@ -8,9 +8,10 @@ import {
   treeLevelCapacity,
   treeNodeCount,
 } from '../placement/placementTree.ts'
-import { cullingOf, emptyShared, levelSizesOf, type PackShared } from './packRoots.ts'
+import { cullingOf, levelSizesOf } from './packRoots.ts'
 import { newParents } from './packParents.ts'
-import { slotNodes, type SlotClass } from './packSlots.ts'
+import { slotted, type SlotRoom } from './packSlots.ts'
+import type { WorldChain } from '../worlds/worldLinks.ts'
 
 /** WHAT A PACKING HOLDS BEFORE ANY ROOT IS WRITTEN (`pack.ts`): its room, its live counts, its
  *  placement tree and its levels. */
@@ -99,7 +100,6 @@ export const roomFor = (held: number, absolute: number | undefined, room?: DagCa
  *  flat. A placement's levels lie `shift` below the placement tree's (`../placement/placementTree.ts`). */
 export function countRoots(
   roots: readonly DagRoot[],
-  shared: PackShared,
   shift = 0,
   holds: (nodes: Float64Array) => boolean = () => false,
   parentNodes: ReadonlyMap<string, number> = new Map(),
@@ -111,7 +111,7 @@ export function countRoots(
     seen = new Set<Float64Array>()
   for (const root of roots) {
     const culling = cullingOf(root),
-      sizes = levelSizesOf(root, shared),
+      sizes = levelSizesOf(root),
       count = culling.nodes.length / culling.stride
     pages += root.pages.length
     entries += count
@@ -124,16 +124,21 @@ export function countRoots(
   return { pages, entries, nodes: nodes + parents, parents, levels }
 }
 
-/** The nodes no placement holds a copy of where the actors of `roots` take slots: the actors'. */
-function actorNodes(roots: readonly DagRoot[]) {
-  const nodes = new Set(roots.flatMap((root) => (root.hlod ? [cullingOf(root).nodes] : [])))
+/** What a packing whose actors take slots keeps: the slots, and the chain of the actors that do. */
+export type KeptSlots = { slots: SlotRoom; chain: WorldChain }
+
+/** The nodes no placement holds a copy of where the actors of `roots` take slots: those actors'. */
+function actorNodes(roots: readonly DagRoot[], { chain }: KeptSlots) {
+  const nodes = new Set(
+    roots.flatMap((root) => (slotted(root, chain) ? [cullingOf(root).nodes] : [])),
+  )
   return (held: Float64Array) => nodes.has(held)
 }
 
 /** The pages, queue entries (`nodes`) and placements `roots` fill: what a growth's capacity starts
  *  from. */
 export function dagRootCounts(roots: readonly DagRoot[]): DagCapacity {
-  const { pages, entries } = countRoots(roots, emptyShared())
+  const { pages, entries } = countRoots(roots)
   return { pages, nodes: entries, worlds: roots.length }
 }
 
@@ -141,19 +146,14 @@ export function dagRootCounts(roots: readonly DagRoot[]): DagCapacity {
  * What a packing of `roots` at `capacity` holds before any is written: its live counts, the
  * placement tree over every placement, laid out for the capacity's placements and seated when its
  * rule asks (`treeAsked`), and its levels: a member's lie below a seated tree's. Where its actors take
- * `slots`, their nodes are the slots', every actor's entries and levels counted all the same.
+ * slots (`kept`), their nodes are the slots', every actor's entries and levels counted all the same.
  */
-export function packPlan(
-  roots: readonly DagRoot[],
-  shared: PackShared,
-  capacity?: DagCapacity,
-  slots?: readonly SlotClass[],
-) {
+export function packPlan(roots: readonly DagRoot[], capacity?: DagCapacity, kept?: KeptSlots) {
   const room = capacity,
     worlds = Math.max(roots.length, room?.worlds ?? 0)
   // The tree's nodes follow the primitives' shared ones: an append adds none of either.
-  const first = countRoots(roots, shared, 0, slots && actorNodes(roots))
-  if (slots) first.nodes += slotNodes(slots)
+  const first = countRoots(roots, 0, kept && actorNodes(roots, kept))
+  if (kept) first.nodes += kept.slots.count * kept.slots.nodes
   // A growth's room for a packing that names groups above instances' roots also keeps a node for
   // every placement it takes: the most distinct groups they can name, so that a placement seated
   // in the room finds its group's node and no cut is made again for the want of one.
@@ -167,7 +167,7 @@ export function packPlan(
   const tree = asked ? laid : undefined,
     roomTree = asked ? undefined : laid
   const shift = memberShift(tree)
-  const counted = shift ? countRoots(roots, shared, shift) : first
+  const counted = shift ? countRoots(roots, shift) : first
   tree?.levels.forEach(({ count }, l) => (counted.levels[l] = (counted.levels[l] ?? 0) + count))
   const treeNodes = treeNodeCount(laid),
     nodes = primitiveNodes + treeNodes

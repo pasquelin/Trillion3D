@@ -5,91 +5,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
-import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
-import { viewTexture } from '../../../../../../tests/kit/fakeDevice/fakeWorldPose.ts'
 import { seeded } from '../../../session/world/loading/state.fixture.ts'
-import { recordWordAt } from '../../../gpu/core/recordTexture.fixture.ts'
-import { rootOfPacked, UNSEATED } from '../../selection/placements.ts'
-import { childBase, CLUSTER_WORDS } from '../layout.ts'
-import { residentFlags } from '../layout.fixture.ts'
+import { UNSEATED } from '../../selection/placements.ts'
 import { ruleResidency } from '../readiness.fixture.ts'
-import { hostStretches } from '../hostStretches.fixture.ts'
-import { drawnBy, packings, residentPages, type Packings } from '../pack/packSlots.fixture.ts'
-import { FRAME_TABLE, INFO_SHIFT_WORD, RECORD_SHIFT_WORD, ROOT_WORD } from '../frameTable.ts'
-import { kernelUniforms } from '../selection/selectionHelpers.fixture.ts'
+import { packings, residentPages, type Packings } from '../pack/packSlots.fixture.ts'
 import { instanceOf } from '../worlds/worldLinks.ts'
 import type { DagRoot } from '../types.ts'
-import { CLUSTER_TABLE } from '../cut/cutTables.ts'
-import { createGpuDagSelection } from '../selection/selection.ts'
-import { mockDagDevice } from '../selection/selection.fixture.ts'
-
-/** Seed `seed`'s world, running on a cut of `count` slots, and the same packed whole. */
-async function seatsOf(seed: number, count: number) {
-  installGpuGlobals()
-  const world = packings(seed, count),
-    { cut, placementsOf } = world
-  const { device } = mockDagDevice(cut)
-  const selection = (await createGpuDagSelection(device, cut, { roots: hostStretches(cut) }))!
-  const seats = selection.seats!,
-    flags = residentPages(cut, world)
-  /** The next image's residency: a page reads resident while its placement is seated. */
-  const sync = () =>
-    selection.updateResidency({
-      length: cut.pageCount,
-      flag: (page) => Number(seats.seated(rootOfPacked(cut.pageIndex, page)) && flags[page]),
-    })
-  const bits = () =>
-    new Uint32Array(cut.coldWords.buffer, cut.coldWords.byteOffset, cut.coldWords.length)
-  const rule = () => ({
-    ready: residentFlags(bits(), cut, 0),
-    childReady: residentFlags(bits(), cut, childBase(cut.pageCount)),
-  })
-  sync()
-  return {
-    ...{ world, cut, placementsOf, cells: [...placementsOf.keys()], selection, seats, sync, rule },
-    /** The words that lead placement `w` to its slot, as the device's next cut reads them. */
-    shiftsOf(w: number) {
-      selection.dispatch(kernelUniforms(cut, world.roots, world.s.camera, 1e-2))
-      const texture = viewTexture(selection.cutTables()!.views.frames),
-        at = recordWordAt(FRAME_TABLE, texture, 'Row', w)
-      return [RECORD_SHIFT_WORD, INFO_SHIFT_WORD, ROOT_WORD].map((k) => texture.words![at + k])
-    },
-    drawn: () => drawnBy(cut, world, rule),
-    slotOf: (cell: number) => {
-      const w = placementsOf.get(cell)![0]
-      return cut.shares.indexOf(w) - cut.slots!.firstShare
-    },
-    /** The device's clusters words are the host's, record for record. */
-    sent() {
-      const texture = viewTexture(selection.cutTables()!.clusters)
-      const host = new Uint32Array(
-        cut.clusters.buffer,
-        cut.clusters.byteOffset,
-        cut.clusters.length,
-      )
-      for (const { recordBase, clusters } of cut.slots!.slots)
-        for (let n = recordBase; n < recordBase + clusters; n++) {
-          const at = recordWordAt(CLUSTER_TABLE, texture, 'Cluster', n)
-          for (let k = 0; k < CLUSTER_WORDS; k++)
-            if (texture.words![at + k] !== host[n * CLUSTER_WORDS + k]) return false
-        }
-      return true
-    },
-  }
-}
-
-/** What the world packed whole draws, the actors of the cells not among `sat` left out. */
-function wholeDrawn(world: Packings, sat: readonly number[]) {
-  const { whole, placementsOf } = world
-  for (const [cell, ws] of placementsOf)
-    for (const w of ws) whole.rootNodes[w] = sat.includes(cell) ? whole.rootBases[w] : NO_INDEX
-  return drawnBy(whole, world)
-}
-
-/** The first seed from `from` on whose world has `cells` cells of an actor at least. */
-function seedOf(cells: number, from = 1) {
-  for (let seed = from; ; seed++) if (packings(seed, 1).placementsOf.size >= cells) return seed
-}
+import { seatsOf, seedOf, wholeDrawn } from './runtimeSeats.fixture.ts'
 
 test('a cell loaded seats its actor, which draws; let go, its slot goes to another cell’s', async () => {
   const run = await seatsOf(seedOf(2), 1),
@@ -101,13 +23,13 @@ test('a cell loaded seats its actor, which draws; let go, its slot goes to anoth
   assert.equal(run.slotOf(a), 0)
   assert.ok(placementsOf.get(a)!.every(seats.seated))
   for (const w of placementsOf.get(a)!)
-    assert.equal(seats.carrier(instanceOf(cut.worldSources[w] as DagRoot)), w)
+    assert.equal(seats.carrier(instanceOf(cut.worldSources[w] as DagRoot)), run.always ?? w)
   assert.ok(run.sent(), 'its records are on the device')
   assert.deepEqual(run.drawn(), wholeDrawn(run.world, [a]))
   // Let go: drawn no more at once, its slot its own till its pages read resident nowhere.
   seats.release(a)
   assert.ok(placementsOf.get(a)!.every((w) => cut.rootNodes[w] === NO_INDEX && !seats.seated(w)))
-  assert.equal(seats.carrier(0), -1, 'nothing of it is met by a ray')
+  assert.equal(seats.carrier(0), run.always ?? -1, 'nothing of it is met by a ray')
   seats.hold(b)
   assert.equal(run.slotOf(a), 0, 'its slot not free yet')
   assert.equal(seats.waiting, 0, 'the other waits for a slot that is left: no larger cut is owed')
@@ -129,7 +51,7 @@ test('the device’s words lead each placement to its slot, and to none once it 
   seats.hold(a)
   run.sync()
   assert.deepEqual(run.shiftsOf(w), host())
-  assert.equal(cut.rootNodes[w], cut.slots!.slots[0].nodeBase)
+  assert.equal(cut.rootNodes[w], cut.slots!.nodeBase)
   seats.release(a)
   run.sync()
   assert.deepEqual(run.shiftsOf(w), [0, UNSEATED, NO_INDEX])
@@ -198,9 +120,9 @@ test('an actor let go then held again before its slot is free keeps it', async (
   assert.deepEqual(run.drawn(), wholeDrawn(run.world, [a]))
 })
 
-test('an actor waits while every slot is taken, or while none holds it', async () => {
+test('an actor waits while every slot is taken, till one leaves', async () => {
   const run = await seatsOf(seedOf(3), 1),
-    { cells, seats, cut } = run,
+    { cells, seats } = run,
     [a, b, c] = cells
   seats.hold(a)
   seats.hold(b)
@@ -210,16 +132,10 @@ test('an actor waits while every slot is taken, or while none holds it', async (
   assert.deepEqual(run.drawn(), wholeDrawn(run.world, [a]))
   seats.release(c)
   assert.equal(seats.waiting, 1, 'one let go waits no more')
-  // Its slot free, but too small for the one that waits.
-  const { nodes } = cut.slots!.slots[0]
-  cut.slots!.slots[0].nodes = 0
   seats.release(a)
   run.sync()
-  assert.equal(seats.waiting, 1)
-  assert.equal(run.slotOf(b) >= 0, false)
-  cut.slots!.slots[0].nodes = nodes
-  seats.hold(a)
-  assert.equal(run.slotOf(a), 0)
+  assert.equal(seats.waiting, 0)
+  assert.equal(run.slotOf(b), 0)
 })
 
 test('a placement parked while its actor had no slot stays parked in it, till it is put back', async () => {
@@ -234,7 +150,7 @@ test('a placement parked while its actor had no slot stays parked in it, till it
   assert.equal(cut.rootNodes[w], NO_INDEX)
   root.parked = false
   selection.parkWorld(w, false)
-  assert.equal(cut.rootNodes[w], cut.slots!.slots[0].nodeBase)
+  assert.equal(cut.rootNodes[w], cut.slots!.nodeBase)
   seats.release(a)
   selection.parkWorld(w, false)
   assert.equal(cut.rootNodes[w], NO_INDEX, 'put back without a slot, it draws nothing')

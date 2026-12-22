@@ -109,13 +109,9 @@ type DagShareFirst = {
   next?: DagShareFirst
 }
 
-/** What placing a root reads again for the next placement of its primitive (`pack/pack.ts`): per
- *  hierarchy's links — one of each shape among a world's actors (`../hlod/worldHlod.ts`) — its level
- *  sizes and its pages' depths, per node array its place, and per page array its shares. */
+/** What placing a root reads again for the next placement of its primitive (`pack/pack.ts`): per node
+ *  array its place, and per page array its shares. */
 export type DagPackShared = {
-  levelSizesOf: Map<CullingLinks, readonly number[]>
-  /** The levels the pages need reached once resident (`pageDepths`). */
-  depthsOf: Map<CullingLinks, Uint8Array>
   /** Per page array, its share on the first node array it is placed on, which leads to the others
    *  (`DagShareFirst.next`): every placement of both reads it (`PackedDag.shares`). */
   firstOf: Map<DagRoot['pages'], DagShareFirst>

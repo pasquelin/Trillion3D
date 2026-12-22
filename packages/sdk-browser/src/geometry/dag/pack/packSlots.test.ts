@@ -9,7 +9,7 @@ import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { CELL_DRAW } from '../worlds/worldLinks.ts'
 import type { DagRoot } from '../types.ts'
 import { drawnBy, packings } from './packSlots.fixture.ts'
-import { fitsSlot, seatActor, slotRoom, unseatActor } from './packSlots.ts'
+import { seatActor, slotRoom, slotsOf, unseatActor } from './packSlots.ts'
 
 test('whatever sat there before, an actor in a slot draws as packed whole; no base moves', () => {
   let [compared, swaps] = [0, 0]
@@ -55,19 +55,58 @@ test('whatever sat there before, an actor in a slot draws as packed whole; no ba
   assert.ok(compared > 20, `${compared} actors drawn`)
 })
 
-test('an actor too large for a slot is refused, and nothing is written', () => {
+test('actors of several slots take them in a row, and draw as packed whole', () => {
+  let [compared, wide] = [0, 0]
+  for (let seed = 1; compared < 60; seed++) {
+    const world = packings(seed, 40, 30),
+      { whole, cut, placementsOf } = world
+    if (placementsOf.size < 2) continue
+    const sat = new Set<number>()
+    // From the first to the last, then half let go and taken again elsewhere.
+    let at = 0
+    for (const [cell, ws] of placementsOf) {
+      const taken = slotsOf(cut.worldSources[ws[0]] as DagRoot)
+      if (at + taken > 40) break
+      seatActor(cut, at, ws)
+      for (const w of ws) cut.rootNodes[w] = cut.rootBases[w]
+      assert.deepEqual([...cut.slots!.heads.subarray(at, at + taken)], new Array(taken).fill(at))
+      sat.add(cell)
+      wide += Number(taken > 1)
+      at += taken
+    }
+    for (const [cell, ws] of placementsOf)
+      if (!sat.has(cell)) for (const w of ws) whole.rootNodes[w] = NO_INDEX
+    assert.deepEqual(drawnBy(cut, world), drawnBy(whole, world), `seed ${seed}`)
+    compared++
+  }
+  assert.ok(wide > 20, `${wide} actors of several slots`)
+})
+
+test('an actor its slots do not hold is refused, and nothing is written', () => {
   const { cut, placementsOf } = packings(2, 1),
     ws = placementsOf.values().next().value!,
-    slot = cut.slots!.slots[0],
-    root = cut.worldSources[ws[0]] as DagRoot
-  assert.equal(fitsSlot(slot, root), true)
-  assert.equal(fitsSlot({ ...slot, clusters: root.pages.length - 1 }, root), false)
-  assert.equal(fitsSlot({ ...slot, nodes: 0 }, root), false)
-  slot.nodes = 0
-  const before = cut.nodes.slice()
+    slots = cut.slots!
+  const before = cut.nodes.slice(),
+    { nodes } = slots
+  slots.nodes = 0
   assert.throws(() => seatActor(cut, 0, ws), /SLOT_TOO_SMALL/)
+  slots.nodes = nodes
+  assert.throws(() => seatActor(cut, 1, ws), /SLOT_TOO_SMALL/, 'past the last slot')
   assert.deepEqual(cut.nodes, before)
   assert.equal(cut.infoShift[ws[0]], UNSEATED)
+})
+
+test('an actor always loaded, which nothing coarser stands for, takes no slot and never waits', () => {
+  let tops = 0
+  for (let seed = 1; tops < 20; seed++) {
+    const { cut, roots } = packings(seed, 1),
+      { parent } = cut.world!
+    roots.forEach(({ hlod }, w) => {
+      if (!hlod) return
+      assert.equal(cut.infoShift[w] === UNSEATED, parent[hlod.cell] >= 0)
+      tops += Number(parent[hlod.cell] < 0)
+    })
+  }
 })
 
 /** Cell `cell`'s actor, of `clusters` clusters and as many nodes. */
@@ -77,27 +116,32 @@ const actorOf = (clusters: number, cell: number) =>
     pages: new Array(clusters).fill({}),
     culling: { nodes: new Float64Array(clusters), stride: 1 },
   }) as unknown as DagRoot
-
-test('a class holds the actors of up to 64, 128, 256 … clusters, at its largest', () => {
-  const roots = [1, 64, 65, 128, 129, 1000].map(actorOf)
-  assert.deepEqual(
-    slotRoom(roots, new Set(), 1)?.map(({ clusters }) => clusters),
-    [64, 128, 129, 1000],
-  )
+/** A chain of `cells` cells, each under another; `tops` under none. */
+const under = (cells: number, tops: readonly number[] = []) => ({
+  parent: Int32Array.from({ length: cells }, (_, cell) => (tops.includes(cell) ? -1 : cells)),
 })
+const none = new Set<number>()
 
 test('the slots kept follow the cells loaded, and a world as small as its slots is packed whole', () => {
-  const roots = Array.from({ length: 100 }, (_, cell) => actorOf(cell % 2 ? 60 : 200, cell))
+  // 50 actors of one slot, 50 of four.
+  const roots = Array.from({ length: 100 }, (_, cell) => actorOf(cell % 2 ? 60 : 200, cell)),
+    chain = under(100)
   // Placed twice: an actor counts once.
-  const twice = [...roots, ...roots]
-  assert.deepEqual(slotRoom(twice, new Set(), 1300), [
-    { clusters: 60, nodes: 60, count: 5 },
-    { clusters: 200, nodes: 200, count: 5 },
-  ])
-  assert.deepEqual(
-    slotRoom(twice, new Set([1, 3, 5, 7]), 1300)?.map(({ count }) => count),
-    [8, 5],
+  const twice = [...roots, ...roots],
+    countOf = (wanted: ReadonlySet<number>, room: number, ahead: boolean) =>
+      slotRoom(twice, chain, { wanted, room, ahead })?.count
+  assert.deepEqual(slotRoom(twice, chain, { wanted: none, room: 1280, ahead: true }), {
+    ...{ count: 20, nodes: 60 },
+  })
+  assert.equal(countOf(new Set([0, 1, 2, 3, 4, 5]), 1280, true), 30, 'twice those loaded')
+  assert.equal(countOf(new Set([0, 1, 2, 3, 4, 5]), 1280, false), 15, 'those loaded alone')
+  assert.equal(countOf(none, 1280, false), 20, 'none loaded yet: the least room')
+  assert.equal(countOf(none, 1, true), 4, 'the largest actor at least')
+  assert.equal(countOf(none, 1 << 16, true), undefined, 'the least room holds it whole')
+  assert.equal(countOf(new Set(roots.keys()), 1280, true), undefined, 'every cell loaded')
+  assert.equal(
+    slotRoom(twice, under(100, [...roots.keys()]), { wanted: none, room: 1280, ahead: true }),
+    undefined,
+    'every actor always loaded',
   )
-  assert.equal(slotRoom(twice), undefined, 'the least room holds it whole')
-  assert.equal(slotRoom(twice, new Set(roots.keys()), 1300), undefined, 'every cell loaded')
 })
