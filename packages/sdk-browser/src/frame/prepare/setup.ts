@@ -2,7 +2,7 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { DeformationOutput } from '../../geometry/selection/types.ts'
 import { indexSourceBytes } from '../io/catalogue.ts'
 import { describePageSlots } from '../../geometry/rows/page/pageSlots.ts'
-import { rootRegionOf } from './rootCover.ts'
+import { createRootTally } from './rootCover.ts'
 import { pageHomes } from '../../geometry/pages/pool/homes.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { WebgpuDiagnosticChannel } from '../../diagnostic/events/frameEvents.ts'
@@ -181,7 +181,8 @@ function setupSlots(
   const { maxResidentPages, gpuDevice } = context
   const limits = gpuDevice?.limits,
     homeBytes = homes?.bytes,
-    rootRegion = rootRegionOf(census, coverUrls, rootUrls)
+    rootTally = createRootTally(census, coverUrls, rootUrls),
+    rootRegion = rootTally.region()
   const geometry = sessionGeometryPool(
     {
       ...{ pageBytes, uniquePages, homeBytes, maxResidentPages, limits },
@@ -189,7 +190,7 @@ function setupSlots(
     },
     context.geometryPoolBytes,
   )
-  return { census, geometryUrls, pageBytes, homes, sourceBytes, geometry, rootRegion }
+  return { census, geometryUrls, pageBytes, homes, sourceBytes, geometry, rootRegion, rootTally }
 }
 
 /** The setup's fields of the page slots and the transfer budgets. */
@@ -201,9 +202,12 @@ function slotFields(slots: ReturnType<typeof setupSlots>, context: EngineContext
     census: slots.census,
     /** The catalogue the geometry pool is drawn for, read at each draw (`sessionGeometryPool`). */
     geometryShape: slots.geometry.shape,
-    /** The root region the catalogue asks (`rootRegionOf`), and its growth while one runs
+    /** The root region the catalogue asks (`createRootTally`), and its growth while one runs
      *  (`../io/memory.ts`, `growWebgpuRootRegion`). */
     rootRegion: slots.rootRegion,
+    /** The root pages counted by streaming page as they change: the region they ask, read at
+     *  each join (`../prepare/rootCover.ts`, `createRootTally`). */
+    rootTally: slots.rootTally,
     rootGrowth: undefined as Promise<void> | undefined,
     sourceBytes: slots.sourceBytes,
     // Geometry page url of every cluster drawn from one, by cluster address: what the pool reads

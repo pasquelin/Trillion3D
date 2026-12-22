@@ -2,6 +2,7 @@ import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { families } from '../../session/host/families.ts'
 import { DEFAULT_PAGE_WORKERS } from '../../session/engine/common.ts'
 import { sha256Hex } from '../streaming/sha256Hex.ts'
+import { LOAD_PRIORITY, loadRank, viewStep } from '../streaming/viewBand.ts'
 import type {
   PageCutPayload,
   PageTaskBlocks,
@@ -53,6 +54,12 @@ async function onPool<T>(
   return await task(await work(), asked)
 }
 
+/** The page tasks' code read and its pool's workers started, the SDK module compiled for them
+ *  (`WorkCode.warm`), as a world asks to open: its first cut found every worker cold, its code and
+ *  module read then. A failure is its first task's to say. */
+export function warmPageWorkers() {
+  void onPool((code, asked) => code.warm(asked)).catch(() => {})
+}
 /**
  * SHA-256 digest of freshly read page bytes, taken where they landed: `crypto.subtle` hashes off the
  * main thread, after a copy of the bytes on this one, which a page's size makes nothing and a large
@@ -88,15 +95,56 @@ export async function decodeBlocksOffThread(blocks: Uint8Array, surface: PageTas
   return onPool((code, asked) => code.decodeBlocksOffThread(blocks, surface, asked))
 }
 
+/** A world's view the page workers' queue is ordered by: its eye and unit axis. */
+export type WorkView = { readonly eye: ArrayLike<number>; readonly axis: ArrayLike<number> }
+/** Where a cut stands and how much it matters: its box in the world (min x, y, z, max x, y, z) where
+ *  known — read at each rank, so a mesh that joins the cut while it waits widens it —, its
+ *  priority on the one scale (`LOAD_PRIORITY`, normal by default), and the view of the world that
+ *  asked it, read as a worker frees: each world's cuts by its own camera, whatever other world
+ *  opens or closes meanwhile. */
+export type CutOrder = {
+  box?: ArrayLike<number>
+  priority?: number
+  view?: (scan: number) => WorkView
+}
+/** `read`, a world's view, read once per post of the workers' queue: every cut ranked under that
+ *  `scan` reads what it wrote (`WorkerLane.rank`), not the camera once per cut queued. */
+export function viewPerScan(read: () => WorkView) {
+  let at = NaN,
+    seen: WorkView
+  return (scan: number) => {
+    if (scan !== at) {
+      at = scan
+      seen = read()
+    }
+    return seen
+  }
+}
+/** A cut's load rank as its world's view stands when it is read (`loadRank`): its view band —
+ *  ahead, beside, behind, no reach — then its priority; with no box or no view, the first band's,
+ *  as prudent as asked.
+ *  @internal */
+export const cutRank = (order: CutOrder) => (scan: number) => {
+  const { box, priority = LOAD_PRIORITY.normal, view } = order
+  const seen = box && view?.(scan)
+  return loadRank(seen ? viewStep(seen.eye, seen.axis, box, 0, Infinity) : 0, priority)
+}
 /** Drawn triangles, packed by `packDrawn`, cut into pages (`cut`), or the roots and placements
- *  `packAssembly` packed, assembled (`assemble`) (`patientTask`); a `transient` cut — a dynamic
- *  geometry's — asks no store (`cutStore.ts`). **The caller yields its buffer.** */
+ *  `packAssembly` packed, assembled (`assemble`) (`patientTask`), queued by its rank as the view
+ *  stands when a worker frees (`cutRank`); a `transient` cut — a dynamic geometry's — asks no
+ *  store (`cutStore.ts`), nor does a `standIn`'s: a large mesh's coarse version, cut instead
+ *  (`../runtime/standIn.ts`). **The caller yields its buffer.** */
 export async function cutPagesOffThread(
   op: 'cut' | 'assemble',
   packed: ArrayBuffer,
   transient = false,
+  order: CutOrder = {},
+  standIn = false,
 ): Promise<PageCutPayload> {
-  return onPool((code, asked) => code.cutPagesOffThread(op, packed, transient, asked))
+  const rank = cutRank(order)
+  return onPool((code, asked) =>
+    code.cutPagesOffThread(op, packed, transient, asked, { rank }, standIn),
+  )
 }
 
 /** The acceleration structures in `buffer`, checked and parsed off the main thread where a worker lives. **The caller yields its buffer.**

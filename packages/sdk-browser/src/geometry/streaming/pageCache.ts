@@ -1,5 +1,6 @@
 import { MIB } from '../../../../math/src/constants.ts'
 import { createRangedReads } from '../cluster/ranged.ts'
+import { rangeStores, type RangeStore } from '../cluster/rangeStore.ts'
 import { createCacheEntries } from './cacheEntries.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { TextureLevel } from '../../materials/texture/levelReader.ts'
@@ -272,12 +273,16 @@ export function createPageCache(cpuBytes = DEFAULT_CACHED_BYTES) {
   const totals = cacheTotals(c)
   const fit = () => evictToFit(c, totals)
   const cache = joined(totals, cacheItems(c, totals, fit), cacheLevels(c, fit), cacheKeeps(c, fit))
-  return Object.assign(cache, {
+  const out = Object.assign(cache, {
+    /** Where the ranges read are kept across visits (`rangeStore.ts`): the origin's, by default;
+     *  a world gives its own as its `loadingRangeStore` says (`session/world/worldParts.ts`). */
+    rangeStore: (): RangeStore | undefined => rangeStores.page(),
     /** Bytes `[offset, offset + length)` of the file at `url`, by an HTTP Range, for every load and
      *  session that reads through this cache: a file its server answers whole is read once and kept
-     *  here (`createRangedReads`). */
-    readRange: createRangedReads(cache),
+     *  here, a range its server marks fresh in the range store (`createRangedReads`). */
+    readRange: createRangedReads(cache, (): RangeStore | undefined => out.rangeStore()),
   })
+  return out
 }
 
 /** The decoded-page cache a session reads through (`createPageCache`). */

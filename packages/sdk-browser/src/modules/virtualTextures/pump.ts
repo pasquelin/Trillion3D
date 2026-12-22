@@ -124,6 +124,7 @@ function closePass(
   p.tally.served += served
   const heard = at !== heardAt || !requests.awaiting
   counters.quiet = served || counters.pending ? 0 : counters.quiet + (heard ? 1 : 0)
+  counters.sinceLanded = served ? 0 : counters.sinceLanded + (heard ? 1 : 0)
   counters.deferred = requests.deferred
   counters.bytesLastFrame = bytes
   return at

@@ -55,6 +55,10 @@ export type WorldRuntimeInputs = {
   drawn: () => boolean
   /** Settles once the world's device is granted, a lost one asked again. */
   ready: () => Promise<unknown>
+  /** Whether a device may be granted at all: one the world holds, or a WebGPU the browser exposes.
+   *  None (`false`): nothing is fetched nor cut for a session before the refusal (`ready`) is said;
+   *  unset, one may. */
+  offered?: () => boolean
   /** The loads of models a session not yet opened waits for, none when none is (`loader.ts`). */
   loading?: () => Promise<unknown> | undefined
   /** Every model load in flight, until the scene holds its model; none when none is (`loader.ts`):
@@ -71,6 +75,9 @@ export type WorldRuntimeInputs = {
   named?: () => readonly Object3D[]
   /** Opens a session; stands for the engine's own. */
   open?: typeof openMeasuredWorld
+  /** Whether its sessions are handed their engine's factory (`MeasuredWorldOptions.engine`), read
+   *  without building `options`: an opening then warms no renderer family (`warmOpening`). */
+  ownEngine?: boolean
   /** A headless world's parts (`worldParts`): it opens no session and prepares nothing of its scene
    *  for one; a wait asked of it finds none, at once, and a frame is lived by them (`lived`). */
   headless?: HeadlessParts

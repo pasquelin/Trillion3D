@@ -4,6 +4,7 @@ import {
   soupIndices,
   type RayTracingTree,
 } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import type { DrawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import {
   PAGE_TASK_PROTOCOL,
@@ -91,20 +92,58 @@ async function digested(tree: RayTracingTree): Promise<RayTracingTree> {
   return digest ? { ...tree, digest } : tree
 }
 
-/** The drawn triangles `source` packs, cut, with the tree rays walk over them — its triangles'
- *  digest taken unless the cut is `transient`: geometry rewritten as it is drawn is not seen again. */
-async function cutOf(source: ArrayBuffer, transient?: boolean) {
+/** The drawn triangles `source` packs, cut — shared with the workers that help on `share`
+ *  (`sharedCut.ts`) where it is a static surface, with its levels or in one level —, with the tree rays walk over them —
+ *  its triangles' digest taken unless the cut is `transient`: geometry rewritten as it is drawn is
+ *  not seen again. */
+async function cutOf(source: ArrayBuffer, transient?: boolean, share: readonly MessagePort[] = []) {
   // Loaded on the first cut alone: a worker that only reads cells never loads the cutter.
   const cutting = import('../runtime/runtimeCut.ts')
   const { unpackDrawn } = await import('../runtime/runtimePack.ts')
-  const { cutDrawnTriangles } = await cutting
+  const { cutDrawnTriangles, cutShareOf, sharesCut } = await cutting
   const { drawn, faces, blended, levels } = unpackDrawn(source)
-  const cut = await cutDrawnTriangles(drawn, faces, blended, levels)
+  const statics = sharesCut(drawn, faces, blended)
+  const sharing = share.length > 0 && statics ? await import('./sharedCut.ts') : undefined
+  const cut =
+    (sharing && (await sharing.leadSharedCut(() => cutShareOf(drawn, levels), share, source))) ??
+    (await cutDrawnTriangles(drawn, faces, blended, levels))
   // Rays meet the triangles of a mesh as they stand at rest: the faces of one that does not deform,
   // with its levels or not — a static surface is cut once (`session/world/cuts.ts`).
   const tree =
     faces && !drawn.deformation ? rayTracingTreeOf(drawn.positions, drawn.indices) : undefined
   if (tree) cut.rayTracing = transient ? tree : await digested(tree)
+  if (statics && !transient) cut.flatFaces = await flatFacesFor(drawn)
+  return cut
+}
+
+/** The flat faces of `drawn` as the coplanar detector reads them from the geometry its resource
+ *  draws (`flatFacesOf` over `hostGeometry`): made here, a pass over every triangle — a second
+ *  and more for a large mesh — the main thread no longer takes. */
+async function flatFacesFor(drawn: DrawnTriangles) {
+  const [{ hostGeometry }, { flatFacesOf }] = await Promise.all([
+    import('../../session/world/geometry.ts'),
+    import('../../placement/coplanar/flatFaces.ts'),
+  ])
+  return flatFacesOf(hostGeometry(drawn))
+}
+
+/** The stand-in of the drawn triangles `source` packs (`standInOf`), cut in one level with its
+ *  error, in milliseconds: no tree — rays meet the mesh once its own cut lands. Its flat faces are
+ *  those of its own coarse triangles, the ones its pages draw: a pass over a few thousand triangles,
+ *  where the mesh's would hold it for seconds, and a mesh's plane stays its plane in it, so what
+ *  lies on that plane is layered over it from its first image (`placement/coplanar`). */
+async function standInCutOf(source: ArrayBuffer) {
+  const [{ unpackDrawn }, { standInOf }, { cutDrawnTriangles, sharesCut }] = await Promise.all([
+    import('../runtime/runtimePack.ts'),
+    import('../runtime/standIn.ts'),
+    import('../runtime/runtimeCut.ts'),
+  ])
+  const { drawn, faces, blended } = unpackDrawn(source)
+  const shown = standInOf(drawn)
+  if (!shown) throw new Error('RUNTIME_STAND_IN_EMPTY')
+  const cut = await cutDrawnTriangles(shown.drawn, faces, blended, false)
+  cut.standIn = shown.error
+  if (sharesCut(drawn, faces, blended)) cut.flatFaces = await flatFacesFor(shown.drawn)
   return cut
 }
 
@@ -117,14 +156,14 @@ async function assemblyOf(source: ArrayBuffer) {
 }
 
 /** The buffers a cut's answer hands over, each once: the one its pages are views on, its roots',
- *  its parents' and its tree's. */
-function cutTransfer({ pages, roots, parents, rayTracing }: PageCutPayload) {
+ *  its parents', its tree's and its flat faces'. */
+function cutTransfer({ pages, roots, parents, rayTracing, flatFaces }: PageCutPayload) {
   const buffers = new Set<ArrayBufferLike>()
   for (const page of pages) buffers.add(page.index.buffer).add(page.geometry.buffer)
   const { positions, normals, uvs, colors, indices } = roots?.drawn ?? {}
   const owned = [positions, normals, uvs, colors, indices, parents]
-  for (const array of [...owned, rayTracing?.nodes, rayTracing?.triangles])
-    if (array?.length) buffers.add(array.buffer)
+  const tables = [rayTracing?.nodes, rayTracing?.triangles, flatFaces?.planes, flatFaces?.masks]
+  for (const array of [...owned, ...tables]) if (array?.length) buffers.add(array.buffer)
   return [...buffers] as ArrayBuffer[]
 }
 
@@ -132,14 +171,38 @@ function cutTransfer({ pages, roots, parents, rayTracing }: PageCutPayload) {
  *  the same source (`cutStore.ts`); a transient one asks no store. */
 async function runCut(request: PageTaskRequest, started: number) {
   const { keptOrMade, cutStores } = await import('../runtime/cutStore.ts')
-  const { op, source, transient } = request
-  const cut = await keptOrMade(
-    op,
-    source,
-    () => (op === 'cut' ? cutOf(source, transient) : assemblyOf(source)),
-    transient ? null : cutStores.thread(),
-  )
-  return done(request, started, { cut }, cutTransfer(cut))
+  const { op, source, transient, share = [], standIn } = request
+  const made = () =>
+    op === 'assemble'
+      ? assemblyOf(source)
+      : standIn
+        ? standInCutOf(source)
+        : cutOf(source, transient, share)
+  try {
+    const cut = await keptOrMade(op, source, made, transient || standIn ? null : cutStores.thread())
+    return done(request, started, { cut }, cutTransfer(cut))
+  } finally {
+    // A cut the store kept, or one that failed, dismisses the helpers it was given all the same.
+    if (share.length) (await import('./sharedCut.ts')).dismissHelpers(share)
+  }
+}
+
+/** Helps the cut another worker leads on `request.share` (`sharedCut.ts`), over its own climb of
+ *  the same source: answered once dismissed, with nothing of its own. */
+async function runCutHelp(request: PageTaskRequest, started: number) {
+  const [port] = request.share ?? []
+  if (port) {
+    const { unpackDrawn } = await import('../runtime/runtimePack.ts')
+    const { cutShareOf } = await import('../runtime/runtimeCut.ts')
+    const { helpSharedCut } = await import('./sharedCut.ts')
+    await helpSharedCut(async (source) => {
+      const { drawn, levels } = unpackDrawn(source)
+      const climb = await cutShareOf(drawn, levels)
+      if (!climb) throw new Error('SDK_WASM_UNAVAILABLE')
+      return climb
+    }, port)
+  }
+  return done(request, started, {}, [])
 }
 
 /** The cell file `request` carries, decoded. */
@@ -244,6 +307,7 @@ export async function runPageTask(
   const started = cpuNow()
   try {
     if (request.op === 'cut' || request.op === 'assemble') return await runCut(request, started)
+    if (request.op === 'cutHelp') return await runCutHelp(request, started)
     if (request.op === 'cells') return await runCells(request, started)
     if (request.op === 'blocks') return await runBlocks(request, started)
     if (request.op === 'fieldPlan') return await runFieldPlan(request, started)

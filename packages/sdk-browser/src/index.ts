@@ -209,6 +209,7 @@ export {
   type CacheSession,
   type PageCache,
 } from './geometry/streaming/pageCache.ts'
+export type { RangeAnswer, RangeStore } from './geometry/cluster/rangeStore.ts'
 export type { RangeAsk, ReadRange } from './geometry/cluster/ranged.ts'
 export type { ByteMeter } from './geometry/cluster/byteMeter.ts'
 export { LOD_QUALITY } from '../../sdk-core/src/lod/policy.ts'

@@ -167,7 +167,6 @@ test('the indirect pass names the view probes result: a group is made for each r
   const h = gpuHarness(),
     lighting = await createDeferredLighting(h.device, undefined, {
       precompile: true,
-      bounce: true,
       key: { ...FULL_CONTRACT, lobeless: true },
     })
   const hdr = h.view(),

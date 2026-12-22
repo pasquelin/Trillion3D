@@ -1,41 +1,19 @@
 // What a world tells its session is still on its way to it (`contentsArriving`, `EngineContext.arriving`), which the session's first
 // image waits for: the round of its resolution under way when the session first asks, the seat of what landed, then what was handed
 // to the session and not taken or refused yet — a terrain whose material's program compiles while the session opened among them
-// (#1682) —; never what the scene asks after, so a scene that changes at every frame shows its first image all the same; never a
-// model still loading over the network, whose wait the indicator says while the image the scene holds is shown.
+// (#1682) —, and the band-1 meshes its pass asks as it runs (`contentsArrivingRounds.test.ts`); never more, so a scene that
+// changes at every frame shows its first image all the same; never a model still loading over the network, whose wait the
+// indicator says while the image the scene holds is shown.
 // Mutant: the round, the seat or the joins read live rather than as they stood (`seatWanted || running || joining`), red: the scene
 // that changes at every frame never shows its first image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { contentsArriving } from './runtimeParts.ts'
-
-type Parts = Parameters<typeof contentsArriving>[0]
-
-/** A flight handed to the session, settled by `land`. */
-function flight() {
-  let land!: () => void
-  const done = new Promise<void>((resolve) => (land = resolve))
-  return { done, land }
-}
-
-/** A world's parts as `contentsArriving` reads them, nothing on its way: `world` moves them as its scene would. */
-function worldOf() {
-  const world = {
-    state: { seatWanted: false, rounds: 0, seats: 0 },
-    resolves: { running: null as Promise<void> | null },
-    flights: new Set<Promise<void>>(),
-    contents: {
-      get joining() {
-        return world.flights.size ? Promise.all(world.flights) : undefined
-      },
-    },
-    inputs: { flying: () => assert.fail('a model loading is not read') },
-  }
-  return { world, parts: world as unknown as Parts }
-}
-
-/** The promise callbacks run: what a flight's landing settles. */
-const turn = () => new Promise<void>((resolve) => setImmediate(resolve))
+import { contentsArriving, worldArriving } from './runtimeParts.ts'
+import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
+import { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { veilHoldsBox, VIEW_CONE_HALF_ANGLE } from '../../geometry/streaming/viewBand.ts'
+import { flight, meshAt, turn, worldOf } from './contentsArriving.fixture.ts'
 
 test('a world with nothing on its way lets its session show its first image at once', () => {
   const { parts } = worldOf()
@@ -104,4 +82,58 @@ test('a resolution pass that ends by a throw, its round uncounted, holds the fir
   assert.equal(arriving(), true)
   world.resolves.running = null
   assert.equal(arriving(), false)
+})
+
+test('the round holds the first image only for the meshes it still reads in the view band 1, or of no box known', () => {
+  const { world, parts } = worldOf()
+  const reading = new Set<object>()
+  Object.defineProperty(world.contents, 'reading', {
+    get: () => (world.reading ? reading : undefined),
+  })
+  world.resolves.running = Promise.resolve()
+  const arriving = contentsArriving(parts)
+  // Band 1: a box ahead along −Z.
+  const ahead = (box: ArrayLike<number>) => box[2] < 0
+  assert.equal(arriving(ahead), true, 'its read not begun: nothing listed, everything holds')
+  world.reading = true
+  reading.add(meshAt(0, 20))
+  assert.equal(arriving(ahead), false, 'a mesh behind lands after the first image')
+  assert.equal(arriving(), true, 'with no view test, every mesh read holds')
+  reading.add(meshAt(0, -20))
+  assert.equal(arriving(ahead), true, 'a mesh ahead holds it')
+  reading.clear()
+  reading.add({
+    geometry: { boundingBox: { min: { x: 1, y: 1, z: 1 }, max: { x: 0, y: 0, z: 0 } } },
+  })
+  assert.equal(arriving(ahead), true, 'a mesh of no box known holds it')
+})
+
+// The world weighs the stand-in its cuts show (`worldArriving`, `cuts.standIn`): a large mesh ahead,
+// past the distance its coarse version strays by a pixel, holds no first image once that coarse
+// version is shown; bare, it holds it.
+// Mutant: `openSession` hands `contentsArriving(parts)`, no stand-in, red.
+test('a large mesh far ahead, its stand-in shown, holds no first image; bare, it holds it', () => {
+  const far = new Mesh(box(), new Material('meshStandard'))
+  far.position.set(0, 0, -300)
+  far.updateMatrixWorld(true)
+  const view = {
+    eye: [0, 0, 0],
+    axis: [0, 0, -1],
+    cone: VIEW_CONE_HALF_ANGLE,
+    pixelsPerRadian: 1000,
+  }
+  const holds = (b: ArrayLike<number>, standIn?: number) => veilHoldsBox(view, b, standIn)
+  const shown = { error: 0.01 as number | undefined }
+  const world = {
+    state: { seatWanted: false, rounds: 0, seats: 0 },
+    resolves: { running: new Promise<void>(() => {}) },
+    contents: {
+      reading: new Set([far]),
+      joining: undefined,
+      cuts: { standIn: (mesh: Mesh) => (mesh === far ? shown.error : undefined) },
+    },
+  } as unknown as Parameters<typeof worldArriving>[0]
+  assert.equal(worldArriving(world)(holds), false, 'its stand-in shown: the veil lifts')
+  shown.error = undefined
+  assert.equal(worldArriving(world)(holds), true, 'bare: it holds the veil')
 })

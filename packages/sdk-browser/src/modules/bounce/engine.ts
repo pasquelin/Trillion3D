@@ -54,9 +54,9 @@ export const bounceCodeRefused = () => families.bounce.resting()
 const bounceWanted = (rt: WebgpuPagesRuntime) => drawsLit(rt.run.diagnostic) && bounceAsked(rt)
 
 /** The bounce's code fetched as the preparation of the session `rt` starts, where the image would
- *  run it (`bounceWanted`): the code is on its way before the step whose frame entry rigs the
- *  probes, so the first image waits for it no longer than it waited for the probes before they
- *  moved. Nothing awaited: the preparation's asks track the round (`askPassSlots`). */
+ *  run it (`bounceWanted`): the code is on its way while the preparation makes what the first image
+ *  binds, and its row rigs the probes once those landed (`startSlotsAhead`). Nothing awaited: no
+ *  image waits for the bounce, the first one included (`BOUNCE_SLOT.ahead`, #1677). */
 export function bounceAhead(rt: WebgpuPagesRuntime) {
   if (bounceWanted(rt)) families.bounce.get()
 }
@@ -87,4 +87,7 @@ export const BOUNCE_SLOT: PassSlot = {
   points: [],
   wanted: bounceWanted,
   settles: 'viewProbes',
+  // No image waits for its code nor for what its ask rigs, the first one included (#1677): the
+  // images are the module off's until they landed (`followBounceCode`, `wakeBounce`).
+  ahead: true,
 }

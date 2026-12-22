@@ -2,17 +2,16 @@
  * THE CLASSES THE CAPTURE OF THE IMPRINTS SHADES WITH, LANDED BEFORE IT SHADES: the imprint twins
  * (`ShadeClasses.imprints`) of the classes its views carry (`presentClassKeys`, `imprintClasses`) and of
  * every class the session's census counts (`ShadeCensus.keys`), which its next views carry. Each
- * one not compiled is swapped in (`compiledOrSwapped`): asked while the session loads, its first
- * image waiting for it; after it started, no frame held on it — the cache waits, its clocks with it
- * (`../frame.ts`, `updateImage`) —, a barrier waiting for it (`swapsSettled`), its landing drawing
- * the view again. One the device refused counts as landed: the capture shades without it, its imprints
+ * one not compiled is started (`programStarted`), before the session's first image too: the surface
+ * atlas serves the bounce and the traced reflections, which no image waits for (#1677). No frame is
+ * held on it — the cache waits, its clocks with it (`../frame.ts`, `updateImage`) —, a barrier waits
+ * for it (`swapsSettled`), its landing draws the view again. One the device refused counts as landed: the capture shades without it, its imprints
  * unshaded, as the image's surfaces are (`shade.ts`, `dispatchClasses`). A class the capture shaded
  * without while it compiled would leave its imprints unshaded until they are captured again.
  */
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { presentClassKeys } from '../../../gpu/core/presentClasses.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
-import { compiledOrSwapped, type LandingGate } from '../../deferred/compileLedger.ts'
+import { programStarted, type LandingGate } from '../../deferred/compileLedger.ts'
 import type { ShadeCensus } from '../../../visibility/passes/shadeCensus.ts'
 import type { ShadeClasses } from '../../../visibility/passes/shadePipelines.ts'
 
@@ -24,7 +23,7 @@ type Landed = {
   presentAt: number
 }
 
-/** Whether no twin of `keys` in `imprints` still compiles on `device`, each not compiled swapped in —
+/** Whether no twin of `keys` in `imprints` still compiles on `device`, each not compiled started —
  *  every one, whatever the first answers —: one refused counts as landed. */
 function twinsLanded(
   device: GPUDevice,
@@ -35,7 +34,7 @@ function twinsLanded(
   let landed = true
   for (let at = 0; at < keys.length; at++) {
     const twin = imprints.of(keys[at]!)
-    if (!compiledOrSwapped(device, twin, gate, CAUSE.programLanded) && twin.pending) landed = false
+    if (!programStarted(device, twin, gate) && twin.pending) landed = false
   }
   return landed
 }
@@ -60,7 +59,7 @@ export function imprintClassesCompiled(rt: WebgpuPagesRuntime, device: GPUDevice
       return true
     const imprints = classes.imprints(),
       { gate } = rt.run
-    // Both lists swapped in, whatever the first answers.
+    // Both lists started, whatever the first answers.
     const views = twinsLanded(device, gate, imprints, present),
       counted = !census || twinsLanded(device, gate, imprints, census.keys)
     if (!views || !counted) return false

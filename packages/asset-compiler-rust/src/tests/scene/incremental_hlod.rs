@@ -7,6 +7,7 @@
 //! times, under three approximated layers (`chain`).
 use super::world_roots::grid_gltf;
 use super::*;
+use crate::tests::fixtures::ATLAS_SIDE;
 
 /// Every file of the key folder `directory`, by name, as its bytes.
 fn folder(directory: &Path) -> BTreeMap<String, Vec<u8>> {
@@ -39,11 +40,12 @@ fn keys(result: &Value) -> BTreeSet<String> {
 fn chain() -> crate::Hlod {
     let chain = json!({
         "layers": [
-            {"name": "hlod0", "builder": "approximate", "parent": "hlod1", "clusterDag": true},
+            {"name": "hlod0", "builder": "approximate", "parent": "hlod1", "clusterDag": true,
+                "textureSize": ATLAS_SIDE},
             {"name": "hlod1", "builder": "approximate", "parent": "hlod2", "cellSize": 512,
-                "loadingRange": 1024, "clusterDag": true},
+                "loadingRange": 1024, "clusterDag": true, "textureSize": ATLAS_SIDE},
             {"name": "hlod2", "builder": "approximate", "spatiallyLoaded": false,
-                "clusterDag": true}
+                "clusterDag": true, "textureSize": ATLAS_SIDE}
         ],
         "default": "hlod0"
     });

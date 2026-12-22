@@ -54,6 +54,7 @@ import type { WebgpuViewOptions } from '../../frame/backend/state/persistentView
 import type { TextureCaches } from '../../materials/texture/textureCaches.ts'
 import type { HdrViewsJob } from '../../frame/io/hdrCapture.ts'
 import type { JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
+import type { DeclaredSurfaces } from '../../visibility/passes/shadeCensus.ts'
 type ViewSize = { width: number; height: number }
 /** A view drawn beside the main one (`Engine.addView`). */
 export interface EngineView {
@@ -253,9 +254,10 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   /** Whether the session still runs its initial load: its first image not shown yet
    *  (`../../frame/loop/firstImage.ts`). Meanwhile a partition holds no cell back from loading. */
   initialLoad(): boolean
-  /** The run-time fields the session's first image has waited for (`waited`): distinct meshes
-   *  made at run time whose field the view's traces reached while it was under way
-   *  (`fieldsHoldFirstImage`), and those of them built since (`built`), both forward only within
+  /** The run-time fields the first view's traces reached while under way (`waited`) — no image
+   *  waits for them, they build at the load's pace —: distinct meshes made at run time whose field
+   *  the view's traces reached while it was under way
+   *  (`reachesField`), and those of them built since (`built`), both forward only within
    *  the session, none once that image is shown — what a world's loading says
    *  (`../world/loading/state.ts`). It walks the roots: read at a person's pace, never each frame. */
   firstImageFields(): { built: number; waited: number }
@@ -531,8 +533,13 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   /** Whether the world still has content on its way to the session (`MeasuredWorldOptions.arriving`):
    *  the first image waits while it answers `true` (`../../frame/loop/unsettled.ts`, `viewLoading`),
    *  so a scene made while the session opened — a terrain and its material's program — is in it.
+   *  Given the view's test `holds`, only what stands in its band 1 or has no box known waits.
    *  Absent: nothing is. */
-  arriving?: () => boolean
+  arriving?: (holds?: (box: ArrayLike<number>) => boolean) => boolean
+  /** The surfaces the host's scene declares that no page of the session wears yet
+   *  (`MeasuredWorldOptions.declared`): the shade census counts them ahead of their pages
+   *  (`../../visibility/passes/shadeCensus.ts`). Absent: none. */
+  declared?: DeclaredSurfaces
   /** Reader of the cache's geometry pages; absent from a cache that carries none, whose slots are
    *  written from the index pages the arrivals left in memory (`../../frame/backend/readPage.ts`). */
   readGeometryPage?: (url: string, signal?: AbortSignal, priority?: number) => Promise<Uint8Array>

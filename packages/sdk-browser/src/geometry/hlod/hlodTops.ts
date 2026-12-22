@@ -2,8 +2,8 @@
  * THE ACTORS ALWAYS LOADED OF AN HLOD CHAIN: those no cell holds — a chain's top, or an actor
  * built by a layer not spatially loaded (`src/hlod/cells.rs`). The actors always loaded of one
  * level lie together, so they make one unit of it, as the actors a cell holds do
- * (`hlodCells.ts`): it waits to load in the partition's one load order (`LoadSlots`), after every
- * cell a view reaches — none reaches it, so nothing else ranks it (`LoadingCell.always`) —, starts
+ * (`hlodCells.ts`): it waits to load in the partition's one load order (`LoadSlots`), before every
+ * cell a view reaches — the coarsest stand-ins of the world, shown first (`LoadingCell.always`) —, starts
  * while room is left and takes none, and is loading until the reads of every actor of it are
  * done, rows waiting for room in the pool or not; its actors are loaded from the moment it starts,
  * whatever the view. Its key lies past the chain's cells' (`unitKeys.ts`).

@@ -2,39 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { moduleSpecifier, writeTree, plantedTree } from './plantedPackage.fixture.ts'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { build } from 'esbuild'
 import {
   CORE_ENTRY,
   FAMILY_MODULES,
-  foldDynamicImports,
+  RENDERER_FAMILIES,
   foldPlugin,
-  linkedToCore,
+  rendererMember,
+  rendererModule,
 } from './bundle-fold.ts'
-
-test('an engine dynamic import folds into its module, a family one stays a chunk', () => {
-  const source = [
-    'const codec = await import("./sdkWasm.js");',
-    "loading ??= import('./session.js');",
-    'const other = import(variable);',
-  ].join('\n')
-  const folded = foldDynamicImports(source, (specifier) => specifier === './session.js')
-  // Every line keeps its place: the hoisted import is appended, the source map stays true.
-  assert.deepEqual(folded.split('\n').slice(0, 3), [
-    'const codec = await Promise.resolve(__folded0);',
-    "loading ??= import('./session.js');",
-    'const other = import(variable);',
-  ])
-  assert.match(folded, /\nimport \* as __folded0 from "\.\/sdkWasm\.js";\n$/)
-})
-
-test('a module without a dynamic import is left as it is', () => {
-  const source = 'export const x = 1;\n'
-  assert.equal(
-    foldDynamicImports(source, () => false),
-    source,
-  )
-})
+import { hostedBuild } from './build-bundle.ts'
 
 test("the bundle keeps as chunks exactly the engine's families, physics among them", () => {
   const registry = readFileSync('packages/sdk-browser/src/session/host/families.ts', 'utf8')
@@ -42,11 +20,6 @@ test("the bundle keeps as chunks exactly the engine's families, physics among th
     ([, path]) => `sdk-browser/src/${path}.js`,
   )
   assert.deepEqual(Object.values(FAMILY_MODULES).flat().sort(), loaded.sort())
-})
-
-test('a module linked to the core keeps every line in its place', () => {
-  const source = 'export const x = 1;\nexport const y = 2;'
-  assert.deepEqual(linkedToCore(source).split('\n').slice(0, 2), source.split('\n'))
 })
 
 test('the core is one chunk whichever families share its modules, and nothing warns', async (t) => {
@@ -88,11 +61,98 @@ import('${moduleSpecifier(CORE_ENTRY, webgpu)}'), import('${moduleSpecifier(CORE
   assert.equal(readdirSync(out).length, 4 + imported.length, readdirSync(out).join(', '))
 })
 
+test('every row of the pass slots is a renderer family', () => {
+  const slots = readdirSync('packages/sdk-browser/src/modules', {
+    recursive: true,
+    encoding: 'utf8',
+  })
+    .filter((file) => file.endsWith('engine.ts'))
+    .flatMap((file) => {
+      const source = readFileSync(join('packages/sdk-browser/src/modules', file), 'utf8')
+      return /: PassSlot = \{\s*family: '(\w+)'/.exec(source)?.[1] ?? []
+    })
+  assert.ok(slots.length > 20, `the rows found: ${slots.join(', ')}`)
+  assert.deepEqual(
+    slots.filter((family) => !(RENDERER_FAMILIES as readonly string[]).includes(family)),
+    [],
+  )
+})
+
+test('the renderer is one file with what its families share, the core apart; a module it may not hold stays a chunk', async (t) => {
+  const root = plantedTree(t, 't3d-host-')
+  const [webgpu] = FAMILY_MODULES.webgpu,
+    [ao] = FAMILY_MODULES.ambientOcclusion,
+    [sky] = FAMILY_MODULES.sky,
+    [physics] = FAMILY_MODULES.physics
+  const uses = (from: string, names: string[]) =>
+    names
+      .map((name) => `import { ${name} } from '${moduleSpecifier(from, `sdk/${name}.js`)}';`)
+      .join('')
+  // `r` the renderer shares with both rows, `s` the rows share alone, `kept` too, which the
+  // renderer may not hold, and `t`, which imports it; `p` a row shares with physics, which no
+  // image asks. `s` also exports `unread`, which no module imports.
+  const dynamic = (to: string) => `import('${moduleSpecifier(CORE_ENTRY, to)}')`
+  writeTree(root, {
+    'sdk/package.json': '{ "sideEffects": false }',
+    [CORE_ENTRY]: `export const open = () => [${[webgpu, ao, sky, physics].map(dynamic).join(', ')}];`,
+    'sdk/r.js': 'export const r = () => "r";',
+    'sdk/s.js': 'export const s = () => "s";\nexport const unread = () => "unread by any row";',
+    'sdk/kept.js': 'export const kept = () => "kept";',
+    'sdk/p.js': 'export const p = () => "p";',
+    'sdk/t.js': `${uses('sdk/t.js', ['kept'])}export const t = () => kept();`,
+    [webgpu]: `${uses(webgpu, ['r'])}export const draw = () => r();`,
+    [ao]: `${uses(ao, ['r', 's', 't', 'p'])}export const ao = () => r() + s() + t() + p();`,
+    [sky]: `${uses(sky, ['r', 's', 't'])}export const sky = () => r() + s() + t();`,
+    [physics]: `${uses(physics, ['p'])}export const step = () => p();`,
+  })
+  const out = join(root, 'out')
+  const options = {
+    entryPoints: { core: join(root, CORE_ENTRY) },
+    absWorkingDir: root,
+    bundle: true,
+    format: 'esm',
+    splitting: true,
+    outdir: out,
+    logLevel: 'silent',
+    metafile: true,
+  } as const
+  const { hoisted, result } = await hostedBuild(options, (shared) => [foldPlugin(root, shared)], {
+    host: rendererModule(root),
+    member: rendererMember(root),
+    may: (path) => !path.endsWith('kept.js'),
+  })
+  assert.deepEqual(result.warnings, [])
+  assert.deepEqual(hoisted, [join(root, 'sdk/s.js')])
+  const holding = (name: string) =>
+    Object.entries(result.metafile.outputs)
+      .filter(([, { inputs }]) =>
+        Object.keys(inputs).some((input) => input.endsWith(`/${name}.js`)),
+      )
+      .map(([file]) => basename(file))
+  const [renderer] = holding('webgpuCode')
+  assert.deepEqual(holding('r'), [renderer], 'shared with the renderer: the renderer’s file')
+  assert.deepEqual(holding('s'), [renderer], 'shared by its rows alone: hoisted into it')
+  const written = readFileSync(join(out, renderer!), 'utf8')
+  assert.ok(
+    !written.includes('unread by any row'),
+    'an export of a hoisted module that no module imports: shaken off, never written in the renderer',
+  )
+  assert.notEqual(holding('kept')[0], renderer, 'one it may not hold: a chunk of the rows')
+  assert.notEqual(holding('t')[0], renderer, 'nor one that imports it')
+  assert.notEqual(holding('p')[0], renderer, 'shared with physics: never the renderer’s')
+})
+
 // Another repository's build imports the build's lists alone, from a checkout of `packages/` and
 // `scripts/build/` (`module-files.ts`): their modules import only `node:` modules, types, and one
 // another.
 test("the build's lists import nothing outside the build's folder", () => {
-  for (const file of ['bundle-fold.ts', 'module-files.ts', 'workers.ts']) {
+  for (const file of [
+    'bundle-fold.ts',
+    'bundle-hoist.ts',
+    'bundle-rewrite.ts',
+    'module-files.ts',
+    'workers.ts',
+  ]) {
     const source = readFileSync(new URL(file, import.meta.url), 'utf8')
     const outside = [...source.matchAll(/^import (?!type )[^;]*?from '([^']+)'/gms)]
       .map(([, specifier]) => specifier!)
