@@ -12,6 +12,7 @@ import { segmentDetail } from './segmentText.ts'
 import type { Spread } from './summary.ts'
 import { truthRefusals, truthSection } from '../truth/truthText.ts'
 import { ghostSection } from './ghostText.ts'
+import { voidSection } from './voidPairs.ts'
 import type { GhostBlock } from './ghostRun.ts'
 
 /** A segment's census as its table cell: nodes · clusters · triangles · refused, `—` where none was
@@ -41,9 +42,11 @@ type Segment = BenchReport['segments'][number]
 export const sameImages = (segment: Segment) =>
   segment.sameImages.length === 0
     ? '—'
-    : segment.sameImages.every((d) => d && d.differentPixels === 0)
+    : segment.sameImages.every((d) => d && !('void' in d) && d.differentPixels === 0)
       ? 'identical'
-      : segment.sameImages.map((d) => (d ? `${d.differentPixels} px` : '?')).join(', ')
+      : segment.sameImages
+          .map((d) => (d ? ('void' in d ? 'void' : `${d.differentPixels} px`) : '?'))
+          .join(', ')
 
 /** A play's frames held empty (`heldEmpty`) in all, `0` with none, else with each answer's. */
 export function heldText(byAnswer: Readonly<Record<string, number>>) {
@@ -175,6 +178,7 @@ export function reportText(
     'Held empty: the frames, per play, that drew nothing while the device still owed an answer (`FrameMetrics.heldOn`), each paced at the display’s period as a browser calls frames; a segment with any is marked HELD EMPTY and its times are struck through: not to be read. Programs asked: the pipelines the engine asked the device during the segment, per play (their labels in the segment’s detail).',
     '',
     ...slowText(report),
+    ...voidSection(report.segments),
     ...truthRefusals(report.segments),
     ...truthSection(report.segments),
     ...ghostSection(report.ghost),

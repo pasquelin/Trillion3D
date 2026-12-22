@@ -139,13 +139,13 @@ const PROOF_CANVAS = [320, 240] as const
  *  proofs on it (`createWorld`): drawn when the proof draws, one image pixel a CSS pixel, no
  *  temporal pass, at a scale of one — `settings` beside, over them. `close` disposes of the world
  *  and removes the canvas. */
-export function proofWorld(
-  settings: WorldSettings = {},
-  [width, height]: readonly [number, number] = PROOF_CANVAS,
-) {
+export function proofWorld(settings: WorldSettings = {}, size?: readonly [number, number]) {
+  const [width, height] = size ?? PROOF_CANVAS
   const canvas = document.createElement('canvas')
   canvas.style.cssText = `width:${width}px;height:${height}px;display:block`
   document.body.append(canvas)
+  // The bench's page lays nothing out: a canvas has its display's size there until it is told its own.
+  if (size && 'css' in canvas) Object.assign(canvas.css as object, { width, height })
   const world = createWorld(canvas, {
     interactive: false,
     pixelRatio: 1,

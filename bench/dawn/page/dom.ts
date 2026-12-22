@@ -5,6 +5,7 @@
 import { FakeCanvas, animationFrameBegins } from './canvas.ts'
 import { FakeElement, FakeOption } from './elements.ts'
 import { BenchImage, BenchOffscreenCanvas, createImageBitmap } from '../capture/images.ts'
+import { countDigests } from '../../kit/digests.ts'
 import { installFileFetch } from '../../kit/fileFetch.ts'
 import { installWorker } from '../../kit/worker.ts'
 
@@ -55,6 +56,7 @@ export function installBrowser(
   elementIds: readonly string[],
 ) {
   installFileFetch()
+  countDigests()
   installWorker()
   const css = { width: display.width / display.ratio, height: display.height / display.ratio }
   const scope = globalThis as unknown as Record<string, unknown>
