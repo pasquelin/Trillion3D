@@ -148,27 +148,38 @@ export type DagViewFrames = {
 /** What the oracle reads of a packing. */
 type OraclePack = Pick<PackedDag, 'worlds' | 'worldCount'> & Partial<PackedDag>
 
-export function dagViewFrames(packed: OraclePack, uniforms: SelectionUniforms): DagViewFrames {
-  const perspective = uniforms.perspective ?? 1,
-    count = packed.worldCount
-  const planes: Float64Array[] = [],
-    views: Float64Array[] = [],
-    scales: number[] = []
-  // Every placement's planes and view·world in one block each, a view of it per placement: one
-  // allocation a frame, however many placements its table holds.
+/** Every placement's planes and view·world, in one block each, a view of it per placement: one
+ *  allocation, however many placements its table holds. */
+export type DagFrameRoom = { planes: Float64Array[]; views: Float64Array[] }
+export function dagFrameRoom(count: number): DagFrameRoom {
   const planeBlock = new Float64Array(count * 24),
     viewBlock = new Float64Array(count * 16)
+  return {
+    planes: Array.from({ length: count }, (_, w) => planeBlock.subarray(w * 24, w * 24 + 24)),
+    views: Array.from({ length: count }, (_, w) => viewBlock.subarray(w * 16, w * 16 + 16)),
+  }
+}
+
+/** The frames of `packed`'s placements, in a room of their own, or in `room`, made for as many
+ *  placements and written whole: a caller that hands the same one again reads the last frames
+ *  only. */
+export function dagViewFrames(
+  packed: OraclePack,
+  uniforms: SelectionUniforms,
+  room = dagFrameRoom(packed.worldCount),
+): DagViewFrames {
+  const perspective = uniforms.perspective ?? 1,
+    count = packed.worldCount
+  const { planes, views } = room,
+    scales: number[] = []
   const { view, world } = dagScratch
   copyMatrix4(view, uniforms.view)
   for (let w = 0; w < count; w++) {
     copyMatrix4(world, packed.worlds, 0, w * 16)
-    const object = planeBlock.subarray(w * 24, w * 24 + 24)
+    const object = planes[w]
     frustumPlanesToLocal(object, uniforms.planes, world)
     if (openMark(packed.mark?.[w])) object.set(OPEN_PLANES)
-    planes.push(object)
-    const viewWorld = viewBlock.subarray(w * 16, w * 16 + 16)
-    multiplyMatrix4(viewWorld, view, world)
-    views.push(viewWorld)
+    multiplyMatrix4(views[w], view, world)
     scales.push(largestAxisScale(world))
   }
   return {
