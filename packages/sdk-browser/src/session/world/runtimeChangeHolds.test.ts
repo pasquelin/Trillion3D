@@ -100,6 +100,24 @@ const ROWS: Row[] = [
   ['a depth of field', (s) => void s.effects.add(effect.depthOfField({ focusDistance: 2 })), true],
   ['an outline', (s) => void s.effects.add(effect.outline({ objects: [s.cube] })), true],
   ['a motion blur', (s) => void s.effects.add(effect.motionBlur()), true, { plain: true }],
+  [
+    'a bloom through a dirt mask',
+    (s) => {
+      const image = { width: 4, height: 4, data: new Uint8Array(64).fill(128) }
+      s.effects.add(effect.bloom({ dirtMask: { image, intensity: 1 } }))
+    },
+    true,
+    { plain: true },
+  ],
+  [
+    'a convolution bloom',
+    (s) => {
+      const kernel = { width: 4, height: 4, pixels: new Float32Array(64).fill(1) }
+      s.effects.add(effect.bloom({ method: 'convolution', convolution: { kernel } }))
+    },
+    true,
+    { plain: true },
+  ],
   // Lights.
   ['a shadowed lamp', (s) => add(s, light.point({ position: near, castShadow: true })), true],
   ['a rectangle light', (s) => add(s, light.rectArea({ position: near })), true],
