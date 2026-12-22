@@ -3,6 +3,7 @@ import { FEEDBACK_BYTES } from '../../materials/surface/surfaceBuffer.ts'
 import { createWebgpuBlendPipelines } from '../../blend/pipelines.ts'
 import { createWebgpuShadePipelines } from '../../visibility/passes/shadePipelines.ts'
 import { programsResponsive } from './responsiveTarget.ts'
+import { withLayerMarks } from './visibilitySteps.ts'
 import { blendContext, worldVariant } from './contractLight.ts'
 import { sameVariant, type BlendVariant } from '../../blend/variant.ts'
 import { makeFeedbackTarget } from './targets.ts'
@@ -151,18 +152,19 @@ async function feedbackPipelines(
     vis.writesEmissiveAo,
     () => vis.rasters,
   )
+  const items = blendState.blendGpu
   const blendMade =
     vis.blendPipelines &&
     createWebgpuBlendPipelines(
       device,
-      blendState.blendGpu,
+      items,
       undefined,
       feedback,
       vis.blendBindGroupLayout,
       programsResponsive(rt),
       // The transmissive stages in place have their twin in this variant, copies joined or not.
       { ...blendContext(rt), holdsTransmission: transmitsNow(rt) },
-    )
+    ).then((built) => withLayerMarks(rt, items, built))
   // Neither compile reads the other: both run at once.
   const [shade, blend] = await Promise.all([shadeMade, blendMade])
   return {

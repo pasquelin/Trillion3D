@@ -143,7 +143,7 @@ export async function prepareLayerStages(
  * once they joined (`startProgramsAhead`) and that image then asks — the front stages they make the
  * scene's transparents reach (`frontOutputsOf`), the water's cut set too, the depth stage of the
  * translucent object shadows where the programs cast them (`startObjectShadowStage`), the
- * translucent light volume's stages where one is lit from it, and the mark of the shadow pages they read (`joiningLayerMarks`) —, and the programs of the
+ * translucent light volume's stages where one is lit from it, and the mark of the shadow pages they read (`layerMarksReady`) —, and the programs of the
  * translucency targets that hold them, which the frame making those targets asks (both started
  * earlier, `prepareLayerStages`), compiled before they join (`layersCompiled`, `growth.ts`) and,
  * for a session's first layers, before their targets are granted: no frame waits, the old class is
@@ -168,7 +168,7 @@ export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly Bl
     read && pipelines.water?.exclusion && frontStageSet(pipelines, read, true).prepare(),
     pipelines.world.objectShadow && pipelines.objectShadow.prepare(),
     prepareLayerStages(rt, layers),
-    drawn.length && shadowsCode()?.joiningLayerMarks(rt),
+    drawn.length && shadowsCode()?.layerMarksReady(rt),
   ])
 }
 

@@ -28,7 +28,7 @@ import {
   pagedShadowMarkingPipes,
   type PagedShadowViewMarking,
 } from '../markingPass.ts'
-import { layerMarksCompiles } from '../layerMarks/layerMarksStage.ts'
+import { layerMarksCompiles, layerMarksThrottled } from '../layerMarks/layerMarksStage.ts'
 import { pagedShadowPageManagementPipes } from '../pageManagementPass.ts'
 import { pagedShadowOcclusionPipes } from '../occlusion/occlusionPass.ts'
 import {
@@ -194,6 +194,8 @@ export function throttleOn(
   // Compared in place: a frame whose programs stand as found makes no record.
   const marking = viewMarking(maps.shadows)
   const froxels = marking === 'froxels'
+  // Read at each image: the blend programs built again bring a stage of their own.
+  if (!layerMarksThrottled(rt, device, layout, maps.shadows)) return false
   if (throttleReadyFor.get(layout)?.froxels === froxels) return true
   if (!listSwapped(device, throttledPipelines(device, layout, marking), rt.run.gate)) return false
   throttleReadyFor.set(layout, { froxels })

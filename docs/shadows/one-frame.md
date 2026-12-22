@@ -51,8 +51,10 @@ lighting pass (`modules/shadows/pagedShadow/frame/enginePagedShadow.ts`, `pagedS
      map (`pagedShadowReceiverPoint`, the read's own); a sampled or thin surface is not pushed.
    - At the level the read starts at (`pagedShadowStartLevel`, the read's own), the depth of field's
      bias added for a traced read. So a read starts no coarser than the page marked at its pixel.
-   - Limits: a page that only pixels between two strides see is not asked, nor any page while the
-     pass's program compiles; a page the pool cannot hold is read coarser.
+   - The pass's program is compiled before the blend programs it goes with are put in place
+     (`layerMarksReady`): a layer on screen keeps its pages while they are built again, and no image waits.
+   - Limits: a page that only pixels between two strides see is not asked; a page the pool cannot hold
+     is read coarser.
    - Asked in excess: pages of a fully clear texel, of a back face the blend then drops, of the water inside an exclusion
      volume, and of a layer the sampled lighting lights.
 5. Page allocation (`modules/shadows/pagedShadow/pageManagementPass.ts:encodePagedShadowPageMapping`, `modules/shadows/pagedShadow/poolPagesWgsl.ts`).

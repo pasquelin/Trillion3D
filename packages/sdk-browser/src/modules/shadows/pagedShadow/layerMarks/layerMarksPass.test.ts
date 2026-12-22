@@ -5,9 +5,14 @@ import assert from 'node:assert/strict'
 import { recordedPasses } from '../../../../blend/recordedPasses.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
-import { noteFirstImage, pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  pipelinesSettled,
+} from '../../../../lighting/deferred/compileLedger.ts'
 import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { landShadows } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
+import { WATER_BASE } from '../../../../blend/plan/planCull.ts'
 import { radianceMarkBlendLayout } from '../../../../blend/radianceMarkStage.ts'
 import { checkStageLimits } from '../../../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { markingView, oneBinFrame, recordingMarking } from '../markingRecorder.fixture.ts'
@@ -16,8 +21,11 @@ import type { PagedShadowMarkingFrame } from '../markingPass.ts'
 import { encodeLayerMarks } from './layerMarksPass.ts'
 import {
   LAYER_MARKS_LABEL,
+  layerMarksCompiles,
   layerMarksLightsLayout,
+  layerMarksStage,
   layerMarksTablesLayout,
+  layerMarksThrottled,
   startLayerMarks,
 } from './layerMarksStage.ts'
 
@@ -84,7 +92,7 @@ function session({ lights = {}, blend = {}, context = {}, frame = {}, quality = 
     ...frame,
   } as unknown as PagedShadowMarkingFrame
   const draw = () => encodeLayerMarks(rt, device, steps, res, marking, image)
-  return { rt, device, fake, passes, groups, draw, view, landed }
+  return { rt, device, res, fake, passes, groups, draw, view, landed }
 }
 /** The same once its programs landed, its first image shown. */
 async function ready(more?: Parameters<typeof session>[0]) {
@@ -99,14 +107,45 @@ test('every layer of the image is drawn once, into no colour and a depth it only
   for (const quality of [0, 1]) {
     const { passes, draw, rt, view } = await ready({ quality })
     assert.equal(draw(), 2)
-    const [{ descriptor, draws, groups }] = passes
+    const [{ descriptor, draws, groups, viewport }] = passes
     assert.equal(passes.length, 1)
     assert.equal(draws.length, 2, 'the layer behind as the nearest')
     assert.deepEqual([...descriptor.colorAttachments], [])
     assert.deepEqual(descriptor.depthStencilAttachment, { view: view.depth, depthReadOnly: true })
+    assert.deepEqual(viewport, [0, 0, 64, 32, 0, 1], 'the image drawn, not the whole target')
     assert.deepEqual(groups, [1, 2, 0], 'the tables, the lights, then the items')
     assert.equal(rt.run.gpuDrawCalls, 2)
   }
+})
+
+test('the thin water is drawn with the layers where the water runs, and not where it does not', async () => {
+  const blend = { waterItems: [{}], slotPipelines: [0, WATER_BASE] }
+  assert.equal((await ready({ blend })).draw(), 2)
+  assert.equal((await ready({ blend, context: { thinWater: false } })).draw(), 1, 'the pane alone')
+})
+
+test('over throttled maps the layers are marked by the stage that reads the bias of each map', async () => {
+  const shadows = { ...PAGED_SHADOW_DEFAULT_SHADOWS, shadowDynamicResolutionLoadBudget: 1 }
+  for (const throttled of [false, true]) {
+    const { rt, device, res, passes, draw } = await ready({ frame: { throttled } })
+    const { layerMarks } = rt.vis.blendPipelines!
+    await Promise.all(layerMarksCompiles(rt, device, res.layout, shadows))
+    draw()
+    const stage = (over: boolean) => layerMarksStage(device, layerMarks, res.layout, over).at(0)
+    assert.equal(passes[0]!.programs[0], stage(throttled))
+    assert.notEqual(passes[0]!.programs[0], stage(!throttled))
+  }
+})
+
+test('the throttle waits for the stage that marks the layers over throttled maps, no image held; without a layer it waits for none', async () => {
+  const { rt, device, res } = await ready()
+  const runs = () => layerMarksThrottled(rt, device, res.layout, PAGED_SHADOW_DEFAULT_SHADOWS)
+  assert.equal(runs(), false)
+  assert.equal(pipelinesCompiling(device), false)
+  await pipelinesSettled(device)
+  assert.equal(runs(), true)
+  const none = session({ blend: { blendGpu: [] } })
+  assert.ok(layerMarksThrottled(none.rt, none.device, res.layout, PAGED_SHADOW_DEFAULT_SHADOWS))
 })
 
 test('the pages are marked from the layers under the pixels and the froxels alike, and never for maps that mark none from the view', async () => {
