@@ -42,6 +42,16 @@ changed TypeScript file (`scripts/check/ts-projects.ts`); a changed file no proj
 unless a `noEmit` project's `include` covers it and its `exclude` takes it back. A project reading
 `trillion3d` from `dist/` needs `pnpm run build` first.
 
+**A test already green on the same inputs is not run again** by `check:changed`
+(`scripts/check/green/`). Each local run, `pnpm test` included, watches what a test file reads: every
+module it loads, barrels and dynamic imports among them, every file, folder and environment variable
+it looks at. A file that ran whole and passed is recorded with the digest of all of it, of the
+lockfile, of Node.js and of the machine. The test runs again as soon as one of them differs. It also
+runs again, always, when its inputs cannot be known: it failed, skipped a test, has a test to do or
+unfinished, started another program, opened a network connection, or a file it read changed as it
+ran. The record is `node_modules/.cache/green-tests/record`, one per worktree; its `not green` lines
+say why. Delete it to run everything again. The CI neither reads nor writes it, and runs every test.
+
 The tests of behaviours not finished yet are named in `scripts/check/unfinished-tests.ts`, by the
 file that runs each. `pnpm test` and `check:changed` leave them out, each by its exact name;
 `pnpm run test:unfinished` (`scripts/check/test-unfinished.ts`), a step of `validate` after the
