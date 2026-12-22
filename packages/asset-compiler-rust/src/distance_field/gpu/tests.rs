@@ -1,8 +1,8 @@
 //! The GPU's field against the CPU's, on meshes of every kind: the same bytes, every one — the
 //! voxels the GPU measured in doubt measured again in double precision. Each test skips, saying
 //! why, where no device opens.
-use super::measure;
-use crate::distance_field::build::{assemble, grids, on_cpu, Field};
+use super::{emulated, measure};
+use crate::distance_field::build::{assemble, build, grids, on_cpu, Field};
 use crate::distance_field::samples::directions;
 use crate::distance_field::scene::Scene;
 use crate::distance_field::DistanceFieldSettings;
@@ -207,4 +207,31 @@ fn a_long_thin_beam_is_the_same_on_the_gpu() {
 #[test]
 fn a_random_triangle_soup_is_the_same_on_the_gpu() {
     assert_same("soup", &random_soup(150), false);
+}
+
+// Behaviour: a device the processor emulates measures no field, whose CPU walk is faster on the
+// same cores: the refusal names the adapter and leaves the job running. A GPU is not refused.
+#[test]
+fn a_device_the_processor_emulates_is_refused() {
+    assert!(emulated(None).is_ok());
+    let refused = emulated(Some("llvmpipe")).expect_err("an emulated device");
+    assert!(refused.to_string().contains("llvmpipe"), "{refused}");
+    assert!(!refused.stops_job(), "the field is built on the CPU");
+}
+
+// Behaviour: a field is built on the machine's device when it is a GPU, on the CPU when the
+// processor emulates it, and says so.
+#[test]
+fn a_field_is_built_on_a_gpu_alone() {
+    let Ok(device) = device() else {
+        eprintln!("skipped: no GPU device opens");
+        return;
+    };
+    let triangles = sphere(1.0);
+    let kept: Vec<usize> = (0..triangles.len()).collect();
+    let flags = vec![false; triangles.len()];
+    let scene = Scene::of_triangles(&soup(&triangles), flags, &kept, false).expect("triangles");
+    let never = std::sync::atomic::AtomicBool::new(false);
+    let field = build(&scene, &DistanceFieldSettings::default(), &never).expect("a field");
+    assert_eq!(field.on_cpu.is_some(), device.software().is_some());
 }
