@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -108,6 +108,9 @@ export function runUnitTests(
     const folder = dirname(recordPath(REPOSITORY_ROOT))
     if (keepsRecord(env)) {
       mkdirSync(folder, { recursive: true })
+      // The logs of a run that was killed: this one holds the machine alone.
+      for (const left of readdirSync(folder).filter((name) => name.startsWith('logs-')))
+        rmSync(join(folder, left), { recursive: true, force: true })
       env[LOG_FOLDER] = mkdtempSync(join(folder, 'logs-'))
     }
     let failed = 0

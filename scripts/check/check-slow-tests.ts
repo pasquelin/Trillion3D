@@ -1,5 +1,5 @@
-// `check:slow-tests`: the list of tests above the time budget only shrinks (`slow-tests.ts`). A step
-// of `check:changed`, which alone knows the list the branch started from.
+// `check:slow-tests`: the list of tests above the time budget only shrinks (`slow-tests.ts`), held
+// to the one the branch started from (`TRILLION3D_BASE_REF`). A step of `check:changed` and of the CI.
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { git } from '../git/git-paths.ts'
