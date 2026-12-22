@@ -9,6 +9,7 @@ import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { CELL_DRAW } from '../worlds/worldLinks.ts'
 import type { DagRoot } from '../types.ts'
 import { atOnce } from '../../../frame/scheduling.ts'
+import { fitsDagRoots } from './packAppend.ts'
 import { drawnBy, packings } from './packSlots.fixture.ts'
 import { seatActor, slotRoom, slotsOf, unseatActor } from './packSlots.ts'
 
@@ -108,6 +109,17 @@ test('an actor always loaded, which nothing coarser stands for, takes no slot an
       tops += Number(parent[hlod.cell] < 0)
     })
   }
+})
+
+test('the names kept for slots to come are no room for a root that joins', () => {
+  const { cut, whole, s } = packings(30, 8, 100)
+  assert.ok(cut.pageCount > whole.pageCount, 'names for the slots to come')
+  // A primitive of 64 pages, placed as often as the room holds.
+  const [object] = s.objects,
+    wide = { ...object, pages: new Array<(typeof object.pages)[0]>(64).fill(object.pages[0]) },
+    room = Math.floor((whole.pageCount - whole.live!.pages) / 64)
+  assert.ok(fitsDagRoots(cut, new Array<DagRoot>(room).fill(wide)))
+  assert.equal(fitsDagRoots(cut, new Array<DagRoot>(room + 1).fill(wide)), false)
 })
 
 /** Cell `cell`'s actor, of `clusters` clusters and as many nodes. */

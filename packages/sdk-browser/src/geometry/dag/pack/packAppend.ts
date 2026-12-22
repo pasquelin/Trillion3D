@@ -167,7 +167,7 @@ function fitsRoom(
   const tree = packed.placementTree
   if (tree && joinStart(tree) + roots.length > tree.capacity) return false
   return (
-    pages <= packed.pageCount &&
+    pages <= (packed.slots?.names ?? packed.pageCount) &&
     entries <= packed.entryCount - treeNodeCount(laid) &&
     live.worlds + roots.length <= packed.worldCount &&
     nodes <= packed.primitiveNodeCount &&

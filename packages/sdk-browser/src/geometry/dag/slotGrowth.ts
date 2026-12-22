@@ -6,6 +6,8 @@ import { cameraCutBuffers, makeDagBuffer, pastBinding } from './bufferTable.ts'
 import { admitBeside } from './cut/cutBuffers.ts'
 import { CLUSTER_INFO_BYTES } from './info/clusterInfoLayout.ts'
 import { CLUSTER_WORDS, COLD_WORDS, coldBase } from './layout.ts'
+import { dagFlagShape, sameFlagShape } from './flagSections.ts'
+import { makeDagFlags } from './lists/flagGrowth.ts'
 import { makeCutBuffers } from './lists/listGrowth.ts'
 import { addSlots, withSlots } from './pack/packSlots.ts'
 import { rebindCut } from './recordsFollow.ts'
@@ -181,6 +183,43 @@ async function makeRecords(
   }
 }
 
+/** The tables `count` slots more ask, empty, beside the `aside` bytes the growth made so far, and
+ *  `drop`, which frees them; none, and nothing left, where the device or the cut's share refuses one. */
+async function makeParts(resources: DagResources, count: number, aside: number) {
+  const { packed, device, cutTables } = resources,
+    sizes = withSlots(packed, count),
+    { rows } = cameraCutBuffers({ ...packed, infoCount: sizes.infos })
+  if (pastBinding(device.limits, { info: rows.info, edges: rows.edges })) return undefined
+  const records = await makeRecords(resources, rows, aside)
+  if (!records) return undefined
+  const lengths = [
+    sizes.nodes * DAG_NODE_FLOATS,
+    sizes.records * CLUSTER_WORDS,
+    coldBase(packed.pageCount) + sizes.records * COLD_WORDS,
+  ]
+  // What is made is freed whole where a part is refused or fails.
+  const made: Pick<PendingGrowth, 'bytes' | 'destroy'>[] = [records]
+  const drop = () => {
+    for (const growth of made) {
+      growth.destroy()
+      resources.beside.bytes -= growth.bytes
+    }
+    return undefined
+  }
+  let beside = aside + records.bytes - resources.info.size - resources.edges.size
+  const tables = await makeTables(resources, lengths, beside)
+  if (!tables) return drop()
+  made.push(tables)
+  beside += tables.bytes - TABLES.reduce((sum, { table }) => sum + cutTables[table].bytes, 0)
+  // The cut lists the pages of the slots: its flags hold them before a slot is taken.
+  const shape = dagFlagShape(packed, resources.listCaps, count),
+    listed = !sameFlagShape(shape, resources.flagShape),
+    flags = listed ? await makeDagFlags(resources, shape, beside) : undefined
+  if (listed && !flags) return drop()
+  if (flags) made.push(flags)
+  return { records, tables, flags, made, drop }
+}
+
 /**
  * The cut's tables made for `count` slots more, beside the `aside` bytes its growth made so far:
  * filled between the frames, put in place by `commit`, the slots then the packing's (`addSlots`) and
@@ -194,31 +233,19 @@ async function makeSlots(
   aside: number,
 ): Promise<PendingGrowth | undefined> {
   const { packed, device, cutTables } = resources,
-    sizes = withSlots(packed, count),
-    { rows } = cameraCutBuffers({ ...packed, infoCount: sizes.infos })
-  if (pastBinding(device.limits, { info: rows.info, edges: rows.edges })) return undefined
-  const records = await makeRecords(resources, rows, aside)
-  if (!records) return undefined
-  const lengths = [
-    sizes.nodes * DAG_NODE_FLOATS,
-    sizes.records * CLUSTER_WORDS,
-    coldBase(packed.pageCount) + sizes.records * COLD_WORDS,
-  ]
-  const tables = await makeTables(
-    resources,
-    lengths,
-    aside + records.bytes - resources.info.size - resources.edges.size,
-  )
-  if (!tables) {
-    records.destroy()
-    resources.beside.bytes -= records.bytes
-    return undefined
-  }
+    parts = await makeParts(resources, count, aside)
+  if (!parts) return undefined
+  const { records, tables, flags, made, drop } = parts
   const steps = (function* () {
     for (const part of [records.steps(), tables.steps()])
       for (; !state.disposed && !part.next().done;) yield
   })()
-  await runInSlices(steps)
+  try {
+    await runInSlices(steps)
+  } catch (error) {
+    drop()
+    throw error
+  }
   const adopted = pendingMade(device, [], 0, () => {
     const old = tables.put()
     for (const { table } of TABLES) resources.group[table] = cutTables[table].view
@@ -228,14 +255,18 @@ async function makeSlots(
     return old
   })
   return {
-    bytes: records.bytes + tables.bytes,
+    bytes: made.reduce((sum, { bytes }) => sum + bytes, 0),
     commit() {
       records.commit()
+      flags?.commit()
       adopted.commit()
+      // Caps the lists took meanwhile (`holdListCaps`), whose flags these slots ask larger.
+      const caps = resources.listCaps,
+        laid = dagFlagShape(packed, caps)
+      if (!sameFlagShape(laid, resources.flagShape)) state.reshape ??= { caps, shape: laid }
     },
     destroy() {
-      records.destroy()
-      tables.destroy()
+      for (const growth of made) growth.destroy()
     },
   }
 }
