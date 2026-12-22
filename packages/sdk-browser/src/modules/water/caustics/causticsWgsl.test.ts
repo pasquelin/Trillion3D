@@ -1,0 +1,170 @@
+// What the caustics' programs do of the sun's light (`causticsWgsl.ts`), the shipped text run in JavaScript: a flat surface
+// leaves it even, waves move it without losing any, and the lay reads 1 wherever there is nothing to change.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { wordsOf } from '../../../gpu/core/wordViews.ts'
+import { planCaustics } from './causticPlan.ts'
+import { causticDrawShader, causticLayShader } from './causticsWgsl.ts'
+import { CAUSTIC_MAP_AT as M, CAUSTIC_VIEW_AT as V, CAUSTIC_WINDOWS } from './layout.ts'
+import { emptyPlan, lookDown, sheet, wavesAt } from './plan.fixture.ts'
+
+type V2 = [number, number]
+type V4 = [number, number, number, number]
+const POOL = [-6, 0, -6, 6, 0, 6]
+
+/** The plan of a pool under `amplitude` metres of waves, and the uniform its programs read. */
+function planned(amplitude = 0.05) {
+  const plan = emptyPlan()
+  planCaustics(plan, lookDown([sheet(POOL, wavesAt(0, amplitude))]))
+  const { map, view } = plan,
+    words = wordsOf(view)
+  const vec = (from: Float32Array, at: number, n: number) => [...from.subarray(at, at + n)]
+  const causticMap = {
+    slices: vec(map, M.slices, 4),
+    windows: Array.from({ length: CAUSTIC_WINDOWS }, (_, k) => vec(map, M.windows + 4 * k, 4)),
+    sun: vec(map, M.sun, 4),
+    shear: vec(map, M.shear, 2),
+    waves: wordsOf(map)[M.waves]!,
+  }
+  const causticView = {
+    foot: vec(view, V.foot, 4),
+    eye: vec(view, V.eye, 2),
+    pixel: vec(view, V.pixel, 2),
+    level: view[V.level]!,
+    fade: view[V.fade]!,
+    layer: words[V.layer]!,
+  }
+  return { plan, causticMap, causticView }
+}
+
+/** Where the light that meets a rest point falls, and the rest point it would have crossed (`causticLanding`). */
+function landingOf({ plan, causticMap }: ReturnType<typeof planned>, waves = causticMap.waves) {
+  const { causticLanding } = shaderRun<{ causticLanding(at: V2, depth: number): V4 }>(
+    causticDrawShader(),
+    ['causticLanding'],
+    { causticMap: { ...causticMap, waves }, positions: plan.waves },
+  )
+  return causticLanding
+}
+
+const area = (a: V4, b: V4, c: V4, at: number) =>
+  ((b[at] - a[at]) * (c[at + 1] - a[at + 1]) - (b[at + 1] - a[at + 1]) * (c[at] - a[at])) / 2
+
+test('under a flat surface the light falls where it would have, at every depth', () => {
+  const landing = landingOf(planned(), 0)
+  for (const depth of [0, 0.5, 3, 12])
+    for (const at of [
+      [0, 0],
+      [1.25, -2.5],
+    ] as V2[]) {
+      const [x, z, sx, sz] = landing(at, depth)
+      assert.ok(Math.hypot(x - at[0], z - at[1]) < 1e-5 && sx === at[0] && sz === at[1], `${depth}`)
+    }
+})
+
+test('the light is what the drawn surface catches: its point carried back along the sun', () => {
+  const water = planned()
+  const landing = landingOf(water),
+    { waveModel } = wavesAt(0),
+    [sunX, sunY, sunZ] = water.causticMap.sun as V4,
+    { origin } = water.plan
+  const moved = [0, 0, 0]
+  for (const at of [
+    [0.3, 0.2],
+    [1.1, -0.7],
+    [-2, 1.9],
+  ] as V2[]) {
+    // The wave the physics and the drawn mesh read, at the same point of the world.
+    waveModel.offset(at[0] + origin[0]!, at[1] + origin[1]!, moved)
+    const [, , x, z] = landing(at, 2)
+    const back = moved[1]! / sunY
+    assert.ok(Math.abs(x - (at[0] + moved[0]! - sunX * back)) < 1e-5, `x at ${at.join()}`)
+    assert.ok(Math.abs(z - (at[1] + moved[2]! - sunZ * back)) < 1e-5, `z at ${at.join()}`)
+  }
+})
+
+test('waves gather the light on some of the floor and take it from the rest, none lost', () => {
+  const landing = landingOf(planned())
+  // A square both waves close over: what it catches of the sun is its own area, whatever they do.
+  const side = 6,
+    n = 48
+  for (const depth of [1, 4]) {
+    const points = Array.from({ length: (n + 1) ** 2 }, (_, k) =>
+      landing([((k % (n + 1)) * side) / n, (Math.floor(k / (n + 1)) * side) / n], depth),
+    )
+    let light = 0,
+      floor = 0,
+      brightest = 0,
+      darkest = Infinity
+    for (let row = 0; row < n; row++)
+      for (let column = 0; column < n; column++) {
+        const k = row * (n + 1) + column
+        for (const [a, b, c] of [
+          [k, k + 1, k + n + 1],
+          [k + 1, k + n + 2, k + n + 1],
+        ]) {
+          const caught = Math.abs(area(points[a!]!, points[b!]!, points[c!]!, 2)),
+            lit = area(points[a!]!, points[b!]!, points[c!]!, 0)
+          light += caught
+          floor += lit
+          brightest = Math.max(brightest, caught / Math.abs(lit))
+          darkest = Math.min(darkest, caught / Math.abs(lit))
+        }
+      }
+    assert.ok(Math.abs(light / side ** 2 - 1) < 1e-3, `depth ${depth}: ${light / side ** 2}`)
+    assert.ok(Math.abs(floor / side ** 2 - 1) < 1e-3, 'spread over the same floor')
+    assert.ok(brightest > 1.5 && darkest < 0.9, `depth ${depth}: ${darkest} to ${brightest}`)
+  }
+})
+
+/** The share of the sun a point from the eye receives (`causticShare`), over a map that holds `held` everywhere. */
+function shareOf(held: V4, water = planned()) {
+  const reads: { layer: number; level: number }[] = []
+  const { causticShare } = shaderRun<{ causticShare(P: number[]): number }>(
+    causticLayShader(),
+    ['causticShare'],
+    {
+      causticMap: water.causticMap,
+      causticView: water.causticView,
+      causticTexture: 0,
+      causticLinear: 0,
+      textureSampleLevel: (_t: unknown, _s: unknown, _uv: V2, layer: number, level: number) => {
+        reads.push({ layer, level })
+        return held
+      },
+    },
+  )
+  return { share: causticShare, reads }
+}
+
+test('the pattern is laid under the water alone, and fades out with the depth', () => {
+  const { share } = shareOf([2, 2, 2, 2])
+  // The eye is four metres over the water.
+  assert.equal(share([0, -3.9, 0]), 1, 'above the water')
+  assert.equal(share([7, -5, 0]), 1, 'beside it')
+  assert.equal(share([0, -16.1, 0]), 1, 'past the depth it fades out at')
+  assert.ok(share([0, -4.01, 0]) < 1.02, 'even at the surface')
+  const shallow = share([0, -6, 0]),
+    deep = share([0, -14, 0])
+  assert.ok(shallow > 1.9 && deep > 1 && deep < shallow, `${shallow}, ${deep}`)
+})
+
+test('a map of even light leaves the sun as it is at every depth', () => {
+  const { share } = shareOf([1, 1, 1, 1])
+  for (const y of [-4.2, -5, -9, -15]) assert.ok(Math.abs(share([0.3, y, 0.8]) - 1) < 1e-6)
+})
+
+test('a point farther from the camera or deeper reads a coarser level', () => {
+  const water = planned()
+  const levelAt = (P: number[], pixel = water.causticView.pixel) => {
+    const { share, reads } = shareOf([2, 2, 2, 2], {
+      ...water,
+      causticView: { ...water.causticView, pixel },
+    })
+    share(P)
+    return reads.at(-1)!.level
+  }
+  assert.ok(levelAt([0, -5, 0]) < levelAt([0, -14, 0]))
+  assert.ok(levelAt([0, -5, 0]) < levelAt([0, -5, 0], [0.1, 0]))
+})

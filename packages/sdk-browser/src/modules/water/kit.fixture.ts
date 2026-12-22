@@ -7,6 +7,7 @@ export { WATER_TILE_PIXELS } from './waterLayout.ts'
 export { waterCopyShader, waterMaskShader } from './passes/waterPassWgsl.ts'
 export { SUN_SHADOW_WGSL } from './passes/waterSunShadow.ts'
 export { waterTileKernels } from './passes/waterTileWgsl.ts'
+export { causticDrawShader, causticLayShader, causticLevelShader } from './caustics/causticsWgsl.ts'
 
 /** The water's code, loaded as its family loads it (`session/host/families.ts`): for a test that
  *  serves the family itself (`frame/slots/passSlot.fixture.ts`, `servedFamily`). */
