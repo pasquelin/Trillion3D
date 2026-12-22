@@ -53,7 +53,7 @@ export type Opened = {
  *  narrow and wide, and the motion blur's. Prepare waits for the wide one without the bounce. */
 const BEHIND_FIRST = /^BOUNCE_|motion blur/
 
-export type World = ReturnType<typeof engineWorld>
+type World = ReturnType<typeof engineWorld>
 /** What a change is made on. */
 export type Stage = Omit<Awaited<ReturnType<typeof opened>>, 'changed' | 'opening'>
 /** A change made on the stage; what it made, where a row reads it. */

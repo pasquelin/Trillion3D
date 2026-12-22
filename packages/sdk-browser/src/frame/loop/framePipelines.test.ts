@@ -22,7 +22,7 @@ test('a frame entry holds the image while a pipeline its frame binds compiles, a
   const pipeline = preparedPipeline(device, {
     label: 'test pipeline',
     layout: 'auto',
-    vertex: {} as never,
+    vertex: { module: {} as never },
   }).ask()
   assert.equal(holdWebgpuFrame(rt, device), true, 'held: the previous image shown')
   assert.equal(rt.run.frameHeld, false, 'on an answer, not as a still frame')
@@ -43,7 +43,7 @@ test('a stable scene whose pipelines are compiled stays held across the frame en
   const pipeline = preparedPipeline(device, {
     label: 'test pipeline',
     layout: 'auto',
-    vertex: {} as never,
+    vertex: { module: {} as never },
   }).ask()
   await land()
   assert.equal(pipeline.ready, true)
