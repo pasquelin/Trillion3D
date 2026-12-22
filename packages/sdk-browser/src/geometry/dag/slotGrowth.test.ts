@@ -2,38 +2,14 @@
 // between the frames, whatever takes, leaves or arrives meanwhile; put in place at a frame's entry for
 // the price of what was written since, whatever is resident; refused, the cut whole and not asked
 // again at each image.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { seeded } from '../../session/world/loading/state.fixture.ts'
-import { yieldToEventLoop } from '../../frame/scheduling.ts'
 import { CLUSTER_INFO_BYTES } from './info/clusterInfoLayout.ts'
-import { SLOT_CLUSTERS, slotsOf } from './pack/packSlots.ts'
+import { slotsOf } from './pack/packSlots.ts'
+import { made, refusing, slowly, type Run } from './slotGrowth.fixture.ts'
 import { seatsOf, seedOf, wholeDrawn } from './runtime/runtimeSeats.fixture.ts'
 import type { DagRoot } from './types.ts'
-
-type Run = Awaited<ReturnType<typeof seatsOf>>
-
-/** Every step of a growth takes a task of its own: the clock moves on at each read. */
-function slowly(t: TestContext) {
-  let now = performance.now()
-  t.mock.method(performance, 'now', () => (now += 2))
-}
-
-/** The next image asks the slots owed; `meanwhile` runs between each two steps of their making. The
- *  steps it ran between. */
-async function made({ dispatch, selection }: Run, meanwhile = () => {}) {
-  dispatch()
-  let steps = 0,
-    growing = true
-  void selection.growing?.then(() => (growing = false))
-  while (selection.growing && growing) {
-    meanwhile()
-    steps++
-    await yieldToEventLoop()
-  }
-  await yieldToEventLoop()
-  return steps
-}
 
 /** The words the device holds of the cluster records, and of their edges. */
 const infoWords = ({ selection }: Run) => wordsOf(selection.info)
@@ -148,23 +124,6 @@ test('the frame that takes the slots pays what was written since, whatever is re
   const wrote = await entryOf(1, 3)
   assert.deepEqual(wrote.sent, all.sent, 'records written meanwhile are copied by the same command')
 })
-
-/** The device takes no cluster records past `room` slots more than the cut holds, from now on; how
- *  many it was asked. */
-function refusing({ gpu, selection }: Run, room = 0) {
-  const { device } = gpu,
-    make = device.createBuffer.bind(device),
-    size = selection.info.size + room * SLOT_CLUSTERS * CLUSTER_INFO_BYTES,
-    asked = { count: 0 }
-  device.createBuffer = (descriptor) => {
-    if (descriptor.label === selection.info.label && descriptor.size > size) {
-      asked.count++
-      throw new Error('no room')
-    }
-    return make(descriptor)
-  }
-  return asked
-}
 
 test('a device that refuses more slots keeps the cut whole, and is asked again once 64 more are', async () => {
   // A world whose actors ask 64 slots more than most of the few held at first.

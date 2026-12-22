@@ -9,9 +9,12 @@ import { allocatePacking, emptyShared, placeRoot, type Packing } from './packRoo
 import { packPlan, roomFor, type DagCapacity, type PackPlan } from './packCapacity.ts'
 import { reserveSlots, SLOT_CLUSTERS, slotted, type SlotRoom } from './packSlots.ts'
 
+/** The pages the roots of a packing of `plan` name, at least the room's. */
+const namesOf = ({ pages, room }: PackPlan) => Math.max(pages, room?.pages ?? 0)
+
 /** What a packing of `plan` holds: its pages, at least the room's, its nodes and placements. */
 const sizeOf = (plan: PackPlan, slots?: SlotRoom): DagCapacity => ({
-  pages: Math.max(plan.pages, plan.room?.pages ?? 0, slots ? mostInfos(plan, slots) : 0),
+  pages: Math.max(namesOf(plan), slots ? mostInfos(plan, slots) : 0),
   nodes: plan.nodes,
   worlds: plan.worlds,
 })
@@ -64,7 +67,7 @@ export function* packSteps(
   const p = allocatePacking({ ...size, nodes: plan.primitiveNodes }, shared),
     records = createRecordTable()
   yield* placeRoots(p, roots, records, kept?.chain)
-  const slots = kept && reserveSlots(p, records, kept.slots)
+  const slots = kept && reserveSlots(p, records, kept.slots, namesOf(plan))
   shared.records = records
   const worldSources = [...roots]
   if (tree) packPlacementTree({ ...p, worldSources }, tree)

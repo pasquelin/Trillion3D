@@ -188,7 +188,10 @@ export function selectionWorlds(run: DagRun, live: () => boolean): WorldsFace {
   return joined({
     world: links,
     cellStates: packed.world && {
-      view: resources.group.cold,
+      // Another table once the packing took more slots (`../slotGrowth.ts`).
+      get view() {
+        return resources.group.cold
+      },
       get base() {
         return packed.world!.stateBase
       },
