@@ -10,7 +10,12 @@
  * Cost: one walk of the entries; held, the chain's columns and a list of ranks a cell.
  */
 import { CHAIN_ACTOR, refuseWorldRoots, type WorldRoots } from './worldRoots.ts'
-import { standingChildren, type WorldRootsEntry, type WorldRootsHeader } from './worldRootsIndex.ts'
+import {
+  standingChildren,
+  type readWorldActors,
+  type WorldRootsEntry,
+  type WorldRootsHeader,
+} from './worldRootsIndex.ts'
 import { newChain } from './worldRootsTable.ts'
 
 /** The entries of every cell of `header`'s world by its rank, those of `read`, or `INVALID_CACHE`: a
@@ -28,11 +33,23 @@ export function everyEntry(header: WorldRootsHeader, read: readonly WorldRootsEn
   return entries
 }
 
-/** The table of `header`'s world, `entries` its cells by rank (`everyEntry`). It holds no bundle, no
- *  page and no object: a cell's come with its head. */
+/** The world actors that poured each of the `cells` HLOD cells' objects, their lists run end to end
+ *  (`WorldRoots.objects`). */
+function actorsByCell(cells: number, worldActors: ReturnType<typeof readWorldActors>) {
+  const lists: number[][] = Array.from({ length: cells }, () => [])
+  worldActors.forEach((actor, rank) => actor.cells.forEach((cell) => lists[cell].push(rank)))
+  const actorStart = new Uint32Array(cells + 1)
+  lists.forEach((list, cell) => (actorStart[cell + 1] = actorStart[cell] + list.length))
+  return { actorStart, actors: Uint32Array.from(lists.flat()) }
+}
+
+/** The table of `header`'s world, `entries` its cells by rank (`everyEntry`), `worldActors` those its
+ *  section names (`readWorldActors`). It holds no bundle, no page and no node: a cell's come with its
+ *  head. */
 export function indexedWorldRoots(
   header: WorldRootsHeader,
   entries: readonly WorldRootsEntry[],
+  worldActors: ReturnType<typeof readWorldActors> = [],
 ): WorldRoots {
   const { version, payload, cells, clusters } = header,
     chain = newChain(cells),
@@ -61,13 +78,20 @@ export function indexedWorldRoots(
   const bundles: WorldRoots['bundles'] = []
   bundles.length = first
   return {
-    ...{ version, payload, bundles, hlod, chain, rows, worldActors: [] },
+    ...{
+      version,
+      payload,
+      bundles,
+      hlod,
+      chain,
+      rows,
+      worldActors: worldActors.map(({ id }) => id),
+    },
     pages: { count: clusters, at: (page) => refuseWorldRoots(`page ${page} before its head`) },
     objects: {
       nodeStart: new Uint32Array(cells + 1),
       nodes: new Uint32Array(0),
-      actorStart: new Uint32Array(cells + 1),
-      actors: new Uint32Array(0),
+      ...actorsByCell(cells, worldActors),
     },
   }
 }
