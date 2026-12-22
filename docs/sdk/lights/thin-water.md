@@ -32,6 +32,32 @@ targets and masks — its programs are kept —, and the first image after it is
 again. The settings stay as written. `world.modules.state('water').enabled` says whether the module
 runs.
 
+## Caustics
+
+`thinWaterCaustics` draws the moving lines of light that waves throw on the bottom of a pool or a
+shore. It is off by default.
+
+```js
+water.waves = world.physics.water // or a WaterSurface of your own, with waves of some amplitude
+world.scene.add(light.directional({ intensity: 3, position: [4, 9, 6], castShadow: true }))
+world.thinWater = { thinWaterCaustics: true, thinWaterCausticsDepth: 8 }
+```
+
+- The pattern is computed from `mesh.waves`: the sun's rays are bent where the waves tilt the
+  surface, and followed to the floor. It moves with the waves and has no tile to repeat.
+- It multiplies the sun's direct light alone. A floor in the shadow of a boat stays dark; the other
+  lights, the sky's light and the emission of a surface do not change.
+- The mean light of the floor stays the same: the light is moved, not added.
+- The contrast falls to zero at `thinWaterCausticsDepth`. The absorption of the water is seen
+  through its surface as without caustics.
+
+Four things are needed: a mesh with a thin water material and `waves`, some amplitude, a sun with
+`castShadow`, and that sun above the horizon. Without one of them, no pass runs.
+
+Limits: the first sun with a shadow draws the pattern; the nearest water in view receives it, over
+the box of its meshes; an exclusion volume does not cut it; translucent surfaces, fog and
+traced reflections do not receive it.
+
 ## Reflection hit shading
 
 Options (`packages/sdk-core/src/contracts/hitShadingOptions.ts`), reference defaults. A reflection
@@ -230,6 +256,8 @@ Distances in metres (reference: centimetres):
 | `thinWaterRefractionFresnelCullingFadeRange` | Fade-out Fresnel range | `0.2` |
 | `thinWaterRefractionDepthCulling` | Skip refraction below this water depth (m); 0 none | `0` |
 | `thinWaterRefractionDepthCullingFadeRange` | Fade-out depth range (m) | `1` |
+| `thinWaterCaustics` | Waves gather and spread the sun's light on what lies under the water | `false` |
+| `thinWaterCausticsDepth` | Water depth where that pattern has faded out (m); 0 none | `12` |
 
 Each image the camera is tested against the water bodies: a mesh with a thin water material
 is a body, a volume under its box's footprint, from its bottom (`depth` metres under the surface at

@@ -44,3 +44,19 @@ Exclusion volumes cut the surface: in a world holding one, the water programs ar
 rank, handed by the vertex stage in a spare lane of its extras, whatever else the program reads; the
 volumes' table is the water group's binding 10 and grows to what the world holds, no volume or body
 left out). The front pass draws the water's items apart in the same variant, with the table in its own group. The programs are rebuilt through the one blend rebuild (`followWaterExclusion`, `buildGranted`) when a volume appears or goes. No volume: the texts and layouts are the default's.
+
+Caustics (`thinWaterCaustics`, off by default; `modules/water/caustics/`) are a contributor to the
+suns' shadow mask (`MaskContributor`), lent to the shadow projection by the water's code
+(`waterCaustics`): no lighting program and no binding changes. `planCaustics` picks, on the CPU, the
+nearest `mesh.waves` the view shows, the box of its meshes and its rectangle of pixels. The map is
+two 512² windows of the rest surface round the camera (`rgba16float`, four levels), the far one four
+times wider, each with the pattern at four depths in its channels. A 160 × 160 grid is drawn once a
+depth and a window, additive, over four samples: `causticLanding` moves each vertex by `WAVE_TERMS`,
+refracts the sun at its normal and follows the ray down; a pixel receives the area its light crossed
+over the area it falls on. The first area is taken where the sun's rays cross the rest plane, so the
+mean stays 1. A floor point is carried back along the mean refracted ray before it is written or
+read: two depths then differ by the waves' slope alone, and blend without a double image. The map is
+drawn again only when a word it reads moved; the lay (`csCausticLay`) then multiplies the sun's layer
+of the mask in the water's rectangle, once the shadows are denoised, at the level the pixel's
+footprint and the sun's disk ask for. `holdKey` moves with every word, so a held projection never
+keeps an old pattern. The map and its samples weigh 14 MB a view, given back with the setting.
