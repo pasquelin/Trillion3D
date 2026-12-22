@@ -605,7 +605,7 @@ function builtParts(
   )
   const runtime = worldRuntimeOf({
     ...{ canvas, options, device, scene, state, frames, switches, pools, diagnostic, invalidate },
-    ...{ views, modules, partition, noted: loading.noted },
+    ...{ views, modules, partition, noted: loading.noted, loadingNow: loading.read },
     loading: loader.loading,
     flying: loader.flying,
     step: () => ahead(controls),
