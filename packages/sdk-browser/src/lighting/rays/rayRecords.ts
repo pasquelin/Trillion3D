@@ -42,6 +42,8 @@ type Primitive = {
   count: number
   readiness: CutReadiness
   sources: Int32Array | undefined
+  /** The taking of its slot it was read at (`DagSlots.takes`), 0 outside them. */
+  take: number
 }
 
 /** What the table of records holds between calls. */
@@ -152,12 +154,14 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   // A placement's records are its share's first placement's (`PackedDag.shares`): one a cluster
   // record, as the rasters read its surface (`infoShift`), never one a page residency, which the
   // placements of one geometry wearing other surfaces share.
-  for (const w of next.shares) if (w >= 0) addShare(rt, t, next, w)
+  next.shares.forEach((w, share) => {
+    if (w >= 0) addShare(rt, t, next, w, share)
+  })
   t.slotRevision = next.slots?.revision ?? 0
 }
 
-/** The records of the share whose first placement is `w`, from the pool as it stands. */
-function addShare(rt: WebgpuPagesCore, t: RecordTable, next: CutTables, w: number) {
+/** The records of share `share`, whose first placement is `w`, from the pool as it stands. */
+function addShare(rt: WebgpuPagesCore, t: RecordTable, next: CutTables, w: number, share: number) {
   const links = next.cutLinks[w],
     base = (links.pageBase + next.infoShift[w]) >>> 0
   if (t.prims.has(base) || !links.pageCount) return
@@ -168,6 +172,7 @@ function addShare(rt: WebgpuPagesCore, t: RecordTable, next: CutTables, w: numbe
     count: links.pageCount,
     readiness,
     sources: links.structure?.sources,
+    take: next.slots?.takes[share - next.slots.firstShare] ?? 0,
   }
   t.prims.set(base, prim)
   for (let p = 0; p < prim.count; p++) readPage(rt, prim, p)
@@ -192,7 +197,7 @@ function dropPrimitive(t: RecordTable, prim: Primitive) {
 }
 
 /** The slots whose actor changed since the last sync (`CutTables.slots`) hold the records of the one
- *  in each now: O(slots), and the clusters of the actors that came and went. */
+ *  in each now — the same one come back read again, its pages may have moved meanwhile —: O(slots), and the clusters of the actors that came and went. */
 function followSlots(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   const { slots } = next
   if (!slots || slots.revision === t.slotRevision) return
@@ -200,8 +205,8 @@ function followSlots(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   slots.slots.forEach(({ infoBase }, at) => {
     const w = next.shares[slots.firstShare + at]!,
       held = t.prims.get(infoBase)
-    if (held && (w < 0 || held.first !== next.cutLinks[w]!.pageBase)) dropPrimitive(t, held)
-    if (w >= 0) addShare(rt, t, next, w)
+    if (held && (w < 0 || held.take !== slots.takes[at])) dropPrimitive(t, held)
+    if (w >= 0) addShare(rt, t, next, w, slots.firstShare + at)
   })
 }
 

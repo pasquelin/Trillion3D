@@ -43,6 +43,9 @@ export type SlotClass = { clusters: number; nodes: number; count: number }
 export type DagSlots = {
   firstShare: number
   slots: readonly DagSlot[]
+  /** Per slot, how many actors took it: another number is another taking of it, the same actor's
+   *  come back among them. */
+  takes: Uint32Array
   revision: number
 }
 
@@ -121,7 +124,7 @@ export function reserveSlots(
       p.live.nodes += nodes
       p.live.infos += clusters
     }
-  return { firstShare, slots, revision: 0 }
+  return { firstShare, slots, takes: new Uint32Array(slots.length), revision: 0 }
 }
 
 /** Whether actor `root` fits slot `slot`. */
@@ -157,6 +160,7 @@ export function seatActor(packed: PackedDag, at: number, placements: readonly nu
     packed.rootBases[w] = slot.nodeBase
   }
   packed.shares[firstShare + at] = placements[0]
+  packed.slots!.takes[at]++
   packed.slots!.revision++
 }
 
