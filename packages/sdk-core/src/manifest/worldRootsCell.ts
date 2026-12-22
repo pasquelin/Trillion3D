@@ -68,6 +68,18 @@ export function copyCluster(
   for (let k = 0; k < M; k++) measures[M * at + k] = view.getFloat64(from + 32 + 8 * k, true)
 }
 
+/** Copies the measures of the group whose record lies at `from` of a file into the column `measures`,
+ *  at rank `at`: every version lays a group alike. */
+export function copyGroupMeasures(
+  { view }: Pick<WorldRootsDag, 'view'>,
+  from: number,
+  measures: Float64Array,
+  at: number,
+) {
+  const { measures: M } = CELL_GROUP
+  for (let k = 0; k < M; k++) measures[M * at + k] = view.getFloat64(from + 24 + 8 * k, true)
+}
+
 /** What one HLOD cell's actor is made of: every rank is the cell's own, from 0. */
 export type WorldRootsCell = {
   /** Its bundles in the binary's order, each needing only bundles of this list. */
@@ -190,8 +202,7 @@ function groupColumns(dag: WorldRootsDag, clusters: FiledByCell, cells: number) 
         words[W * at + 2 + 2 * k] = list.length
         for (const cluster of list) members[end++] = clusters.place[cluster] - clusters.start[cell]
       }
-      for (let k = 0; k < M; k++)
-        measures[M * at + k] = dag.view.getFloat64(from + 24 + 8 * k, true)
+      copyGroupMeasures(dag, from, measures, at)
     }
   }
   memberStart[cells] = end

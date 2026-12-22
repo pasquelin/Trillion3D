@@ -10,13 +10,23 @@
  * Cost: one walk of the records; held, what `worldRootsCell.ts` holds a cluster, a group and a node.
  */
 import { CULLING_STRIDE, WORLD_ROOTS_ROW_BYTES } from '../contracts/writtenFormats.ts'
-import { hexOfBytes } from '../../../math/src/scalar/hex.ts'
-import { uint64FromWords } from '../../../math/src/scalar/uint64.ts'
-import { CELL_CLUSTER, CELL_GROUP, copyCluster, type WorldRootsCell } from './worldRootsCell.ts'
+import {
+  CELL_CLUSTER,
+  CELL_GROUP,
+  copyCluster,
+  copyGroupMeasures,
+  type WorldRootsCell,
+} from './worldRootsCell.ts'
 import { nodeCells } from './worldRootsCellNodes.ts'
 import type { WorldRootsEntry, WorldRootsHeader } from './worldRootsIndex.ts'
 import { refuseWorldRoots, type WorldRootsBundle } from './worldRoots.ts'
-import { RECORD_BYTES, WORLD_HEADS_VERSION, below, openRecords } from './worldRootsTable.ts'
+import {
+  RECORD_BYTES,
+  WORLD_HEADS_VERSION,
+  below,
+  bundleRecord,
+  openRecords,
+} from './worldRootsTable.ts'
 
 /** Bytes of a cell's header, before its records (`cell_records.rs`). */
 const HEADER = 64
@@ -60,29 +70,25 @@ function openHead(bytes: Uint8Array, entry: WorldRootsEntry, { payload }: WorldR
 
 /** The cell's bundles, each laid where the last ended — its rows', the last record, first after the
  *  records —, its pages' needing only its pages'. */
-function readBundles({ records, word, list, entry, refuse, bundlesAt, binaryBytes }: Opened) {
-  const { bundles: count, rootBundles, rows, head, recordBytes } = entry,
+function readBundles(file: Opened) {
+  const { records, entry, refuse, bundlesAt, binaryBytes } = file,
+    { bundles: count, rootBundles, rows, head, recordBytes } = entry,
     pages = rows > 0 ? count - 1 : count,
     rowsEnd = recordBytes + rows * WORLD_ROOTS_ROW_BYTES
   let end = rowsEnd,
     clusters = 0
   const bundles = Array.from({ length: count }, (_, rank): WorldRootsBundle => {
-    const at = bundlesAt + rank * BUNDLE,
-      [bytes, held, dependencies] = [word(at + 8), word(at + 12), list(at + 16)],
-      from = uint64FromWords(word(at), word(at + 4))
+    const { start, needs, ...held } = bundleRecord(records, file, bundlesAt + rank * BUNDLE)
     if (rank < pages) {
-      if (from !== end) refuse(`bundle ${rank} is not the next range`)
-      if (held === 0) refuse(`bundle ${rank} of no page`)
-      end += bytes
+      if (start !== end) refuse(`bundle ${rank} is not the next range`)
+      if (held.count === 0) refuse(`bundle ${rank} of no page`)
+      end += held.bytes
       if (rank === rootBundles - 1 && end !== head.bytes) refuse('root bundles do not end its head')
-    } else if (from !== recordBytes || bytes !== rowsEnd - recordBytes || held !== 0)
+    } else if (start !== recordBytes || held.bytes !== rowsEnd - recordBytes || held.count !== 0)
       refuse('rows bundle')
-    if (!below(dependencies, pages)) refuse(`bundle ${rank} dependencies`)
-    clusters += held
-    return {
-      ...{ offset: head.offset + from, bytes, count: held, dependencies: [...dependencies] },
-      sha256: hexOfBytes(records.subarray(at + 24, at + BUNDLE)),
-    }
+    if (!below(needs, pages)) refuse(`bundle ${rank} dependencies`)
+    clusters += held.count
+    return { offset: head.offset + start, ...held, dependencies: [...needs] }
   })
   if (rootBundles === 0 && head.bytes !== rowsEnd) refuse('head past its rows')
   if (head.offset + end > binaryBytes) refuse('bundles past the binary')
@@ -129,7 +135,8 @@ function readClusters(file: Opened, bundles: readonly WorldRootsBundle[]) {
 }
 
 /** The groups' columns (`CELL_GROUP`) and the clusters they name. */
-function readGroups({ entry, clusters, word, view, list, zeros, groupAt, refuse }: Opened) {
+function readGroups(file: Opened) {
+  const { entry, clusters, word, list, zeros, groupAt, refuse } = file
   const { words: W, measures: M } = CELL_GROUP,
     { groups: count } = entry
   const words = new Uint32Array(W * count),
@@ -149,11 +156,9 @@ function readGroups({ entry, clusters, word, view, list, zeros, groupAt, refuse 
       members.set(ranks, end)
       end += ranks.length
     })
-    for (let k = 0; k < M; k++) {
-      const value = view.getFloat64(from + 24 + 8 * k, true)
-      if (!Number.isFinite(value)) refuse(`group ${group} error and sphere`)
-      measures[M * group + k] = value
-    }
+    copyGroupMeasures(file, from, measures, group)
+    if (!measures.subarray(M * group, M * (group + 1)).every(Number.isFinite))
+      refuse(`group ${group} error and sphere`)
   })
   return { count, words, measures, members }
 }
