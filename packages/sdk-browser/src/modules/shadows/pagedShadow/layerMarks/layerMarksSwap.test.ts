@@ -190,3 +190,23 @@ test('a set of maps that landed waits on for the marks of blend programs that to
   assert.ok(ready(), 'swapped in with its marks')
   forgetSetMove(rt.lights)
 })
+
+test('a set asked while no layer is held notes no programs as marked: a first layer that joins is waited for', async () => {
+  const { rt, device, land, ready } = await heldMarks()
+  Object.assign(sessionMapSettings(rt).shadows, PAGED_SHADOW_DEFAULT_SHADOWS)
+  const from = rt.lights.pagedShadow!,
+    asked = {} as PagedShadowAsked,
+    { blendGpu } = rt.blendState
+  const move = { from, maps: {} as never, asked, next: LAYOUT, marked: {}, landed: true }
+  holdSetMove(rt.lights, move)
+  const held = () => setMoveHeld(rt, device, [], from, asked, 0)
+  Object.assign(rt.blendState, { blendGpu: [] })
+  assert.equal(held(), false, 'nothing to wait for')
+  assert.equal(move.marked, undefined)
+  Object.assign(rt.blendState, { blendGpu })
+  assert.equal(held(), true, 'the first layer, of the programs in place')
+  land()
+  await stepUntil(() => !held(), 40, turns, 5)
+  assert.ok(ready())
+  forgetSetMove(rt.lights)
+})

@@ -28,7 +28,7 @@ import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../../lighting/shadows/pagedSha
 import { firstImageShown, trackOutcome } from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { layoutCompiles } from './pagedShadowPipelines.ts'
-import { layerMarksCompiles } from '../layerMarks/layerMarksStage.ts'
+import { layerMarksCompiles, sourceInPlace } from '../layerMarks/layerMarksStage.ts'
 import { pagedShadowVisualizeCompiles } from '../projection/visualizePass.ts'
 
 /** The name the next set's pipelines are tracked under while the set held stays. */
@@ -112,7 +112,7 @@ export function setMoveHeld(
   const view = pagedShadowVisualizeCompiles(device, rt.run.diagnostic, pagedShadow.res.layout, next)
   const compiles = set && view ? [...set, ...view] : (set ?? view)
   if (!compiles) return false
-  const marked = rt.vis.blendPipelines?.layerMarks
+  const marked = sourceInPlace(rt)
   const made: SetMove = { from: pagedShadow, maps, asked, next, marked, landed: false }
   holdSetMove(lights, made)
   trackMove(rt, device, made, compiles)
@@ -120,9 +120,10 @@ export function setMoveHeld(
 }
 
 /** Whether the set of `move`, its pipelines landed, waits on for the marks of the blended layers: blend programs that took the place of those
- *  drawn at the move have none compiled over its tables yet. Asked once for each such programs, so that a refused stage holds no set. */
+ *  drawn at the move, or a first layer that joined since, have none compiled over its tables yet. Asked once for each such programs, so that a
+ *  refused stage holds no set. */
 function awaitsLayerMarks(rt: WebgpuPagesRuntime, device: GPUDevice, move: SetMove) {
-  const source = rt.vis.blendPipelines?.layerMarks
+  const source = sourceInPlace(rt)
   if (source === move.marked) return false
   move.marked = source
   const late = layerMarksCompiles(rt, device, move.next, sessionMapSettings(rt).shadows)
