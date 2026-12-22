@@ -8,10 +8,11 @@ export function createJoinFlights() {
   return {
     fly(join: Promise<unknown>) {
       under.add(join)
-      void join.finally(() => {
+      const end = () => {
         under.delete(join)
         ended++
-      })
+      }
+      void join.then(end, end)
     },
     /** Settles once the joins in flight have; none, nothing. */
     get flying() {
