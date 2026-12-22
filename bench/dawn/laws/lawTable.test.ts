@@ -23,7 +23,7 @@ const report = (gpu: number, pass: number, triangles: number) =>
         passes: { passes: [{ name: 'temporal antialiasing', median: pass + 1 }] },
       },
     ],
-    engine: { selectedTriangles: triangles, clusters: 10 },
+    engine: { selectedTriangles: triangles, clusters: 10, worldGraphReadBytes: 5 * triangles },
     cpuSteps: { frames: 9, steps: { worldMs: { p50: 0.2 }, gateMs: { p50: Number.NaN } } },
   }) as unknown as BenchReport
 
@@ -37,6 +37,18 @@ test('a point reads its measured segment, its passes, its counters and its CPU s
   assert.equal(row.steps.worldMs, 0.2)
   assert.equal(row.steps.gateMs, null, 'an unmeasured bound')
   assert.equal(row.engineGpuMs, 4.5)
+})
+
+test('a law of world graphs reads their bytes and lays the cooked weight beside them', () => {
+  const rows = [1e3, 1e4].map((n) =>
+    pointRow(n, report(5, 3, n), { 'actor table bytes': 2 * n, 'most clusters in a cell': 128 }),
+  )
+  const text = lawTable(lawOf('world-hlod'), rows)
+  assert.match(text, /\| worldGraphReadBytes \| 5000 \| 50000 \| 1\.00 \| O\(N\) \|/)
+  assert.match(text, /\| worldGraphBytes \| — \| — \|/, 'a counter the frame lacks')
+  assert.match(text, /\| actor table bytes \| 2000 \| 20000 \| 1\.00 \| O\(N\) \|/)
+  assert.match(text, /\| most clusters in a cell \| 128 \| 128 \| 0\.00 \| O\(1\) \|/)
+  assert.doesNotMatch(lawTable(lawOf('world'), [pointRow(1, report(5, 3, 1))]), /actor table/)
 })
 
 test('without the bench’s timer, a point reads the engine’s own per pass', () => {

@@ -4,26 +4,28 @@
 import { pathToFileURL } from 'node:url'
 import { manifestOf } from './cook.ts'
 
-/** One point of a law: its abscissa, the run's options, and the cooked scene it reads — the world
- *  of that many objects, `object`, or none. */
-type LawPoint = { x: number; args: string[]; scene: number | 'object' | null }
+/** One point of a law: its abscissa, the run's options, and the key of the cooked scene it
+ *  reads (`cook.ts`, `lawJob`), or none. */
+type LawPoint = { x: number; args: string[]; scene: string | null }
 export type Law = { name: string; x: string; should: string; points: LawPoint[] }
 
 /** The engine's screen-error bound the laws hold the cut to, pixels. */
 const PIXEL_ERROR = 1
 /** The cooked world every law but the world's reads: ten thousand objects. */
-const BASE_WORLD = 10_000
+const BASE_WORLD = 'world-10000'
 
-const cacheOf = (scene: number | 'object') =>
-  pathToFileURL(manifestOf(scene === 'object' ? 'object' : `world-${scene}`)).href
 const switches = (values: Record<string, string | number>) =>
   Object.entries(values).flatMap(([key, value]) => ['--switch', `${key}=${value}`])
-const cooked = (scene: number | 'object', values: Record<string, string | number> = {}) =>
-  switches({ cache: cacheOf(scene), pe: PIXEL_ERROR, ...values })
+const cooked = (scene: string, values: Record<string, string | number> = {}) =>
+  switches({ cache: pathToFileURL(manifestOf(scene)).href, pe: PIXEL_ERROR, ...values })
 
-/** The points over the cooked worlds of a thousand to a million objects, each run with `values`. */
-const worldPoints = (values: Record<string, string | number> = {}) =>
-  [1e3, 1e4, 1e5, 3e5, 1e6].map((n) => ({ x: n, args: cooked(n, values), scene: n }))
+/** The points over the cooked worlds of `family`, a thousand to a million objects, each run with
+ *  `values`. */
+const worldPoints = (values: Record<string, string | number> = {}, family = 'world') =>
+  [1e3, 1e4, 1e5, 3e5, 1e6].map((n) => {
+    const scene = `${family}-${n}`
+    return { x: n, args: cooked(scene, values), scene }
+  })
 
 /** The display sizes of the pixel law: a quarter to the whole of the desktop's, at density 2. */
 const DISPLAYS = [
@@ -45,6 +47,12 @@ export const LAWS: Record<string, () => Law> = {
     x: 'objects N, far plane 300 m',
     should: 'O(1) in N once the world passes the far plane',
     points: worldPoints({ far: 300 }),
+  }),
+  'world-hlod': () => ({
+    name: 'world-hlod',
+    x: 'objects N, with HLOD layers',
+    should: 'O(1) in N once the world passes the widest layer’s range, its graph held and read too',
+    points: worldPoints({}, 'world-hlod'),
   }),
   runtime: () => ({
     name: 'runtime',
