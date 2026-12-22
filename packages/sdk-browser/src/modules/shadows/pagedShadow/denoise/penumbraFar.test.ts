@@ -43,6 +43,23 @@ for (const pair of PAIRS)
     assert.ok(mean(errors) < 25, `${mean(errors)} from the exact shares`)
   })
 
+// The near occluder's penumbra comes to a pixel the far one's holds: the search takes it in by its rim, not at once.
+test('a near occluder’s penumbra that comes to a pixel as it widens steps no share by 15 255ths', () => {
+  const steps: number[] = []
+  let last = NaN
+  for (let near = 4.7; near <= 6.2; near += 0.15) {
+    const { at } = penumbraOf({
+      share: (x) => (x < MIDDLE || x >= MIDDLE + 10 ? 0 : 1),
+      distance: (x) => (x < MIDDLE ? near * PIXEL : x >= MIDDLE + 10 ? 30 * PIXEL : -0.1) / 0.1,
+      size: SIZE,
+    })
+    const share = 255 * at(MIDDLE + 3, 66)
+    if (!Number.isNaN(last)) steps.push(Math.abs(share - last))
+    last = share
+  }
+  assert.ok(maxOf(steps) < 15, `${maxOf(steps)}`)
+})
+
 test('a shadow laid with no occluder’s distance is spread as dark as it is', () => {
   // The columns from 17 are dark with no distance, as a capsule's shadow leaves them; the wall's own shadow ends at 16.
   for (const none of [-1, 0]) {
