@@ -2,7 +2,7 @@
 //! voxels the GPU measured in doubt measured again in double precision. Each test skips, saying
 //! why, where no device opens.
 use super::measure;
-use crate::distance_field::build::{assemble, grids, on_cpu, Field};
+use crate::distance_field::build::{assemble, build, emulated, grids, on_cpu, Field};
 use crate::distance_field::samples::directions;
 use crate::distance_field::scene::Scene;
 use crate::distance_field::DistanceFieldSettings;
@@ -207,4 +207,32 @@ fn a_long_thin_beam_is_the_same_on_the_gpu() {
 #[test]
 fn a_random_triangle_soup_is_the_same_on_the_gpu() {
     assert_same("soup", &random_soup(150), false);
+}
+
+// Behaviour: a device the processor emulates measures no field, whose CPU walk is faster on the
+// same cores: the report's whole reason says so, and no failure. A GPU gives none.
+#[test]
+fn a_device_the_processor_emulates_gives_its_own_reason() {
+    assert_eq!(emulated(None), None);
+    assert_eq!(
+        emulated(Some("a software adapter")).as_deref(),
+        Some("the processor emulates the adapter a software adapter")
+    );
+}
+
+// Behaviour: a field is built on the machine's device when it is a GPU, on the CPU when the
+// processor emulates it, and says so.
+#[test]
+fn a_field_is_built_on_a_gpu_alone() {
+    let Ok(device) = device() else {
+        eprintln!("skipped: no GPU device opens");
+        return;
+    };
+    let triangles = sphere(1.0);
+    let kept: Vec<usize> = (0..triangles.len()).collect();
+    let flags = vec![false; triangles.len()];
+    let scene = Scene::of_triangles(&soup(&triangles), flags, &kept, false).expect("triangles");
+    let never = std::sync::atomic::AtomicBool::new(false);
+    let field = build(&scene, &DistanceFieldSettings::default(), &never).expect("a field");
+    assert_eq!(field.on_cpu, emulated(device.software()));
 }
