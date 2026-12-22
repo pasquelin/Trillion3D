@@ -19,6 +19,7 @@ export {
   encodeLightPatterns,
   followLightPatterns,
   lightPatternFormatOf,
+  lightPatternLanding,
   lightPatternContent,
   lightPatternResources,
   lightPatternRevision,

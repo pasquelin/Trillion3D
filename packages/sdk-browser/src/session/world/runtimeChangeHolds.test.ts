@@ -122,6 +122,25 @@ const ROWS: Row[] = [
   ['a shadowed lamp', (s) => add(s, light.point({ position: near, castShadow: true })), true],
   ['a rectangle light', (s) => add(s, light.rectArea({ position: near })), true],
   ['a first sun', (s) => add(s, sun()), true, { dark: true, bounce: false }],
+  [
+    'a lamp that casts contact shadows',
+    (s) => add(s, light.point({ position: near, castShadow: true, contactShadowLength: 0.1 })),
+    true,
+  ],
+  [
+    'a first lamp that casts contact shadows',
+    (s) => add(s, light.point({ position: near, castShadow: true, contactShadowLength: 0.1 })),
+    true,
+    { dark: true },
+  ],
+  [
+    'a lamp that wears a light pattern',
+    (s) => {
+      const lightPattern = material.lightPattern({ emissive: '#ff0000' })
+      add(s, light.spot({ position: near, lightPattern }))
+    },
+    true,
+  ],
   // Materials.
   [
     'a surface that comes to emit',
@@ -168,7 +187,22 @@ const ROWS: Row[] = [
     true,
   ],
   ['a glass object', (s) => put(s, material.meshPhysical({ transmission: 1 })), true],
+  [
+    'an additive object',
+    (s) => put(s, material.meshBasic({ transparent: true, blending: 'additive' })),
+    true,
+  ],
+  [
+    'a multiplying object',
+    (s) => put(s, material.meshBasic({ transparent: true, blending: 'multiply' })),
+    true,
+  ],
   // Systems turned on, sizes.
+  [
+    'a pool of premultiplied particles',
+    (s) => void s.particles.add({ capacity: 64, origin: [0, 1, 0], blend: 'premultiplied' }),
+    true,
+  ],
   ['a particle pool', (s) => void s.particles.add({ capacity: 64, origin: [0, 1, 0] }), true],
   ['the bounce', (s) => s.world.runtime.explorer!.setBounce(true), true, { bounce: false }],
   [
@@ -196,6 +230,14 @@ const ROWS: Row[] = [
     true,
   ],
   ['a resize', (s) => s.world.runtime.explorer!.resize(800, 450), false],
+  [
+    'a resize with a scale step',
+    (s) => {
+      s.world.runtime.explorer!.resize(1200, 700)
+      s.world.runtime.explorer!.setRenderScale(0.6)
+    },
+    false,
+  ],
   ['a scale step', (s) => s.world.runtime.explorer!.setRenderScale(0.5), false],
 ]
 
