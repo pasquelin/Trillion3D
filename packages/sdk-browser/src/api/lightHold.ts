@@ -12,6 +12,18 @@ import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 
 type Patch = Partial<Omit<SceneLight, 'id'>>
 
+/** What of a light decides the programs it brings (`lightProgramsLand`): a write that moves none of
+ *  it — a place, a strength — asks nothing. */
+const ASKS = [
+  'castsShadow',
+  'contactShadowLength',
+  'contactShadowCastingIntensity',
+  'contactShadowNonCastingIntensity',
+  'lightPattern',
+] as const satisfies readonly (keyof SceneLight)[]
+const movesAsks = (light: SceneLight, patch: Patch) =>
+  ASKS.some((field) => field in patch && patch[field] !== light[field])
+
 /** The writes of lights over `store`. `lands` starts the programs an image with a light binds: whether
  *  one still compiles, `written` then called once it ended. `notify`, told of each write that
  *  changed the store. */
@@ -77,7 +89,9 @@ export function createLightHold(
     set(id: string, patch: Patch) {
       // Unknown: the store's own refusal.
       if (!held.has(id) && !store().light(id)) store().set(id, patch)
-      put(id, patch)
+      const light = held.has(id) ? undefined : store().light(id)
+      if (!light || movesAsks(light, patch)) put(id, patch)
+      else if (store().set(id, patch)) notify()
     },
     /** The light of `light.id`, there already, given this record whole: no member of its former one
      *  survives. */

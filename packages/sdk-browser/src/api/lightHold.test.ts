@@ -15,8 +15,9 @@ const lamp = (id: string, more: Partial<SceneLight> = {}): SceneLight => ({
 function session() {
   const store = createSceneLightStore()
   const waits: (() => void)[] = []
-  const state = { compiling: true, told: 0 }
+  const state = { compiling: true, told: 0, asked: 0 }
   const lands = (light: SceneLight, ended: () => void) => {
+    state.asked++
     const held = state.compiling && !!light.contactShadowLength
     if (held) waits.push(ended)
     return held
@@ -101,4 +102,14 @@ test('a lit lamp given a field stays lit as it was until its program landed, the
   assert.throws(() => hold.replace(lamp('a', { intensity: Number.NaN })))
   assert.equal(store.count, 1, 'a refused record leaves the lamp lit')
   assert.throws(() => hold.replace(lamp('b')), /unknown light/)
+})
+
+test('a write that moves nothing a program is asked by asks none', () => {
+  const { store, hold, state } = session()
+  hold.add(lamp('a'))
+  const { asked } = state
+  hold.set('a', { ...lamp('a'), position: [3, 1, 0] })
+  assert.deepEqual([state.asked, store.light('a')!.position], [asked, [3, 1, 0]])
+  hold.set('a', { castsShadow: false })
+  assert.equal(state.asked, asked + 1)
 })
