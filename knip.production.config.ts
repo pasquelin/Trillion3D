@@ -15,7 +15,12 @@ const isTestCode = (pattern: string) =>
 const base = config as Exclude<KnipConfig, (...args: never[]) => unknown>
 const root = base.workspaces!['.']
 
+/** The reader of a world cooked one head a cell, ahead of the stream that will ask it (#1486): it
+ *  leaves this list with the import that wires it. */
+const AHEAD = ['Head', 'Index'].map((part) => `packages/sdk-core/src/manifest/worldRoots${part}.ts`)
+
 const entries = [
+  ...AHEAD,
   ...(root.entry as string[]).filter((pattern) => !isTestCode(pattern)),
   'bench/**/*.{ts,mts}',
   'scripts/**/*.{ts,mts}',

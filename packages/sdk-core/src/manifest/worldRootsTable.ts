@@ -11,21 +11,26 @@ import { uint64FromWords } from '../../../math/src/scalar/uint64.ts'
 import { hexOfBytes } from '../../../math/src/scalar/hex.ts'
 import { wordsOf } from '../runtime/ownBuffer.ts'
 import { CHAIN_ACTOR, WORLD_ROOTS_BIN, refuseWorldRoots, type WorldRoots } from './worldRoots.ts'
-// The products' version this reader knows, the compiler's: another is refused. A culling node is
-// `CULLING_STRIDE` `f64` (`page-codec-wasm/src/culling.rs`); an actor's row, `WORLD_ROOTS_ROW_BYTES`
-// bytes (`hlod/chain/builds/instanced.rs`).
+// A culling node is `CULLING_STRIDE` `f64` (`page-codec-wasm/src/culling.rs`); an actor's row,
+// `WORLD_ROOTS_ROW_BYTES` bytes (`hlod/chain/builds/instanced.rs`).
 import {
   CULLING_STRIDE,
   WORLD_ROOTS_ROW_BYTES,
   WORLD_ROOTS_VERSION,
 } from '../contracts/writtenFormats.ts'
 
-/** The versions this reader reads: the compiler's; 39, whose rows hang under the scene root
+/** The last version whose cells share one table and one DAG; from the next on, each has a head of
+ *  its own (`worldRootsHead.ts`). */
+export const SHARED_ROOTS_VERSION = WORLD_ROOTS_VERSION
+/** The first version laid by heads, the one `worldRootsIndex.ts` and `worldRootsHead.ts` read. */
+export const WORLD_HEADS_VERSION = 41
+
+/** The versions this reader reads: 40; 39, whose rows hang under the scene root
  *  (`rowLayout`); and 36 to 38, laid out as one another (37 only adds the fallback meshes an
  *  instanced layer without cluster DAG names, 38 only measures a closing's distances to long thin
  *  triangles as the CPU does), whose cells name no object: a cache cooked before them reads with
  *  none (`tableLayout`). */
-const WORLD_ROOTS_READABLE_VERSIONS: readonly number[] = [36, 37, 38, 39, WORLD_ROOTS_VERSION]
+const SHARED_VERSIONS: readonly number[] = [36, 37, 38, 39, SHARED_ROOTS_VERSION]
 
 /** Bytes of each record (`records.rs`, `dag_records.rs`). */
 const [BUNDLE, PAGE, WORLD_ACTOR] = [56, 24, 8]
@@ -54,12 +59,14 @@ type TableLayout = ReturnType<typeof tableLayout>
 const [DAG_HEADER, CLUSTER, GROUP, NODE] = [24, 188, 64, CULLING_STRIDE * 8]
 
 /** `bytes`' view, its `u32` words, and its pool from where `poolAt` reads it starts: `poolAt`
- *  refuses a file its records do not fill exactly. */
-function opened(
+ *  refuses a file its records do not fill exactly. Refused too: another magic than `magic`, fewer
+ *  bytes than its `header`, and a version `versions` does not list. */
+export function openRecords(
   bytes: Uint8Array,
   magic: string,
   header: number,
   poolAt: (word: (at: number) => number) => number,
+  versions: readonly number[] = SHARED_VERSIONS,
 ) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const word = (at: number) => view.getUint32(at, true)
@@ -68,7 +75,7 @@ function opened(
     String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== magic
   )
     refuseWorldRoots(`not a ${magic} file`)
-  if (!WORLD_ROOTS_READABLE_VERSIONS.includes(word(4))) refuseWorldRoots(`version ${word(4)}`)
+  if (!versions.includes(word(4))) refuseWorldRoots(`version ${word(4)}`)
   const poolStart = poolAt(word)
   // Aligned it is viewed in place; a caller's unaligned view is copied once.
   const pool = wordsOf(bytes, poolStart)
@@ -96,12 +103,12 @@ function opened(
 
 const utf8 = new TextDecoder('utf-8', { fatal: true })
 
-const below = (values: Uint32Array, end: number) => values.every((value) => value < end)
+export const below = (values: Uint32Array, end: number) => values.every((value) => value < end)
 
 /** A record's word as an index, `-1` for the word that names nothing (`NO_INDEX`). */
-const indexOf = (word: number) => (word === NO_INDEX ? -1 : word)
+export const indexOf = (word: number) => (word === NO_INDEX ? -1 : word)
 
-type Opened = ReturnType<typeof opened>
+type Opened = ReturnType<typeof openRecords>
 
 /** The table's bundles, each laid where the last ended from the binary's start and naming only
  *  bundles of the table, and the end of the last. */
@@ -245,7 +252,7 @@ function tableCounts(word: (at: number) => number, { objects }: TableLayout) {
  * dependency names one of the table, and every world actor a cell names one of its list.
  */
 export function readWorldRoots(bytes: Uint8Array): WorldRoots {
-  const file = opened(bytes, 'WRTB', tableLayout(0).header, (w) => {
+  const file = openRecords(bytes, 'WRTB', tableLayout(0).header, (w) => {
     const layout = tableLayout(w(4)),
       n = tableCounts(w, layout)
     const records = n.bundles * BUNDLE + n.pages * PAGE + n.cells * layout.cell
@@ -299,7 +306,7 @@ export function readWorldRoots(bytes: Uint8Array): WorldRoots {
  * source (`source`, 1), and its matrix there — its world under the scene root —, sixteen numbers
  * from `16 · row` (`matrix`).
  */
-export function actorRows(bytes: Uint8Array, count: number, version = WORLD_ROOTS_VERSION) {
+export function actorRows(bytes: Uint8Array, count: number, version = SHARED_ROOTS_VERSION) {
   const at = rowLayout(version)
   if (bytes.byteLength !== count * at.bytes) refuseWorldRoots(`${count} rows in ${bytes.length}`)
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -325,7 +332,7 @@ export function actorRows(bytes: Uint8Array, count: number, version = WORLD_ROOT
 /** `bytes` opened as the world DAG, or `INVALID_CACHE`: its counts, where each record lies, and its
  *  reads. */
 export function openWorldRootsDag(bytes: Uint8Array) {
-  const file = opened(bytes, 'WRTD', DAG_HEADER, (w) => {
+  const file = openRecords(bytes, 'WRTD', DAG_HEADER, (w) => {
     const records = DAG_HEADER + w(8) * CLUSTER + w(12) * GROUP + w(20) * NODE
     if (records + w(16) * 4 !== bytes.byteLength) refuseWorldRoots('DAG length')
     if (w(8) > 0 && w(20) === 0) refuseWorldRoots('a DAG without its culling hierarchy')
