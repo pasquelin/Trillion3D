@@ -118,6 +118,7 @@
     "check:tools-types": "node scripts/check/check-types.ts tsconfig.tools.json tsconfig.tests.browser.json tsconfig.tests.browser-systems.json",
     "check:joined": "node scripts/check/check-joined-spreads.ts",
     "check:held": "node scripts/check/check-held.ts",
+    "check:slow-tests": "node scripts/check/check-slow-tests.ts",
     "proof:package": "node scripts/release/prove-installed-package.ts",
     "perf:core": "node --experimental-strip-types --test --test-concurrency=1 bench/perf/core/*.perf.ts",
     "perf:all": "node --experimental-strip-types --test --test-concurrency=1 bench/perf/*/*.perf.ts && node bench/perf/aggregate.ts",

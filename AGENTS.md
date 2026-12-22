@@ -7,13 +7,13 @@ engine. The engine is the product; a scene only shows it, and a scene
 working is never the goal (CONTRIBUTING.md "The mission").
 
 [CONTRIBUTING.md](CONTRIBUTING.md) wins over this file; read only the sections your change touches.
-Its "Contribution workflow" is the GitHub path, which opens on the boss's word (rule 11).
+Its "Contribution workflow" is the GitHub path of every change (rule 11).
 Docs start at `docs/README.md`. SDK, ENGINE, SHADOWS, FORMAT and COMPILER are indexes of one file
 per section under `docs/<doc>/`: open only the section you need. In any long file (MATHS, PHYSICS,
 RESIDENCY, TESTS), `grep -n '^#'` first, then read just that part.
 
 What stands is written here; an order the boss gives in a session holds for that mission and wins
-over this file. He judges the image and its speed, and decides the missions, a push, a release.
+over this file. He judges the image and its speed, and decides the missions, a merge into `main`, a release.
 Every technical choice is the lead session's alone: take the best, say it in one line, go on.
 Speak to him in short, simple French: what he will see, what is proven and what is not; a step
 that did not run is never called done. The repository is English.
@@ -40,7 +40,8 @@ none stages, amends, stashes, resets, switches or rebases.
    the gain that pays for it.
 2. **Builds, tests, benches, the browser and timings are the lead's alone, and few.** Reading the
    code and the specification finds a cause; a run only confirms a change already built. While a
-   lot is written, its own test file is the only test run. Nothing is gated, proved on the GPU or
+   lot is written, its own test file is the only test run: **the other tests are GitHub's** (rule
+   11), never run here to prove a branch. Nothing is gated, proved on the GPU or
    timed on code that will still change: the lots written, reviewed and cured are stacked on one
    branch, which takes one gate, one launch of all their GPU proofs and one before/after measure
    on the scene they exercise, the minute it is ready; a red or a slower scene is bisected inside
@@ -49,7 +50,7 @@ none stages, amends, stashes, resets, switches or rebases.
    diff that cannot move the frame. The full suite and the full campaign are the release's
    (CONTRIBUTING.md "Measure before optimising").
 3. Kill only your own processes, by PID; never `pkill`, `killall` or a pattern.
-4. Branch `<issue>-<name>` from local `develop`, in `.worktrees/<branch>/`, logs in
+4. Branch `<issue>-<name>` from `origin/develop`, in `.worktrees/<branch>/`, logs in
    `.worktrees/logs/`; never commit on `develop` or `main`. The main checkout stays on `develop`,
    never switched, stashed or reset: the boss and the other sessions read it.
 5. An issue is opened on `.github/ISSUE_TEMPLATE/task.md`, for the boss's order or a defect no
@@ -66,11 +67,14 @@ none stages, amends, stashes, resets, switches or rebases.
 11. **Before a merge**, on the diff that merges: the `simplify` skill, then the `code-review` skill,
     the skills themselves, by agents that wrote none of it; cure and repeat until a round finds no
     high or medium defect in the code, then stop (a finding that only wants a test gets the test);
-    then the stack's one gate, `pnpm run check:changed` (rule 2). A clean stack, even of one lot,
-    merges onto `develop` at once, its branches deleted; a merge the boss asks for goes at once,
-    the unproven said in one line. Push, pull requests and releases wait for his word; a pull
-    request is then auto-merge on, assigned to `pasquelin`, merged within the hour (a release
-    excepted), never closed unmerged.
+    then the stack's one gate, **the CI of its pull request**, which runs the whole suite. An agent
+    pushes its issue's branch and opens its pull request as a draft without asking, then goes on
+    with other work: nobody waits in front of a run. A red is read in the CI's log, reproduced here
+    by its one test file, cured and pushed again. Reviewed, the pull request leaves its draft,
+    auto-merge on, assigned to `pasquelin`, never closed unmerged; GitHub merges it onto `develop`
+    once green, never before, and its branches are deleted. What the CI cannot run — the GPU, the
+    images, the timings — is proved here first (rule 2). A release and `main` wait for the boss's
+    word; a merge he asks for goes at once, the unproven said in one line.
 12. **A need is met in the engine, never in a page.** We build an engine, not examples: an
     example, a chart, the site only show it. What a person in front of a canvas must get — a load
     that says what it waits for, a fault said in words, a default that works — every user of the
