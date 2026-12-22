@@ -132,8 +132,8 @@ impl WorldDag {
 /// built as a primitive's (`build_culling_bvh`), and above them a tree built alike over one item
 /// per actor — its subtree root's box, ball and errors —, each of whose leaves is that actor's
 /// root, opening on its children. A node at or under an actor's root holds that actor's clusters
-/// alone, so its cell's switch closes the subtree at its root (`worldGateWgsl.ts`,
-/// `worldNodeHides`), as a scene without the actor would hold none of it. Returns the nodes: the
+/// alone, so its cell's switch closes the whole of it (`worldGateWgsl.ts`,
+/// `worldCovers`), as a scene without the actor would hold none of it. Returns the nodes: the
 /// tree's, the actors' roots among them, then each actor's other nodes, every node's children
 /// after it.
 fn actor_subtrees(

@@ -176,9 +176,9 @@ The tools beside it, each a command of its own under the same lock:
   this checkout's native compiler (`.mesure/out/law-scenes/`, deleted once the numbers are reported);
   `table.ts` prints a table again from its points' merged reports. The `world-hlod` law runs the same
   worlds compiled with HLOD layers sized to them (`laws/layers.ts`), scenes of its own beside the
-  `world` law's: its table adds the world graph's bytes held and read (`worldGraphBytes`,
-  `worldGraphReadBytes`) and, read off the cache (`laws/graphWeight.ts`), its cells, its clusters, its
-  heaviest cell and, apart, the scene-table bytes its actors wear.
+  `world` law's: its table adds the bytes of the world graph its actors stand for and those read
+  (`worldGraphBytes`, `worldGraphReadBytes`) and, read off the cache (`laws/graphWeight.ts`), its
+  cells, its clusters, its heaviest cell and, apart, the scene-table bytes its actors wear.
 - **The cost model** (`model/`): `run.ts` sets a measured frame (a bench report) against the floor of
   each pass on this machine's measured rates and ranks the passes by the milliseconds above their
   floor. The shares no counter holds (covered pixels, shadowed lights, rough reflection, placements)

@@ -123,10 +123,10 @@ function writePoolMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   out.texturePoolClamp = texturePools?.pool.clamp ?? null
 }
 
-/** The world HLOD's records, held and read (`worldRoots.ts`, `graph`). */
+/** The world HLOD's records, those its actors stand for and those read (`worldRoots.ts`, `graph`). */
 function writeWorldGraphMetrics({ context }: WebgpuPagesRuntime, out: PublishedMetrics) {
   const graph = context.worldRoots?.graph
-  out.worldGraphBytes = graph?.held ?? 0
+  out.worldGraphBytes = graph?.standing ?? 0
   out.worldGraphReadBytes = graph?.read ?? 0
 }
 
