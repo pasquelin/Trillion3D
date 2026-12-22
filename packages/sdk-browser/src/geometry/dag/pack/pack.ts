@@ -2,10 +2,16 @@ import { rootOfPacked, type PlacementIndex } from '../../selection/placements.ts
 import type { DagCutLinks, DagRoot, PackedDag } from '../types.ts'
 import { CLUSTER_WORDS, COLD_WORDS, coldBase } from '../layout.ts'
 import { createRecordTable } from './packRecords.ts'
-import { packWorldLinks, worldLinkWords, type WorldChain } from '../worlds/worldLinks.ts'
+import {
+  isWorldRoot,
+  packWorldLinks,
+  worldLinkWords,
+  type WorldChain,
+} from '../worlds/worldLinks.ts'
 import { packPlacementTree } from '../placement/placementTreePack.ts'
 import { allocatePacking, emptyShared, placeRoot, type Packing } from './packRoots.ts'
 import { packPlan, roomFor, type DagCapacity } from './packCapacity.ts'
+import { reserveSlots, type SlotClass } from './packSlots.ts'
 
 /** What a packing of `plan` holds: its pages, at least the room's, its nodes and placements. */
 const sizeOf = (plan: ReturnType<typeof packPlan>): DagCapacity => ({
@@ -25,21 +31,26 @@ const sizeOf = (plan: ReturnType<typeof packPlan>): DagCapacity => ({
  * placement tree's are named after them all, held in the tree (`../placement/placementTree.ts`). A packing with room past its roots (a growth's,
  * `grownLength`) takes later placements of its primitives in place (`appendDagRoots`), each a
  * member of its tree and linked to the world's HLOD as the others. `chain` is that of the session's
- * world HLOD, whose switch the cut follows whatever actors of it are among `roots`.
+ * world HLOD, whose switch the cut follows whatever actors of it are among `roots`. With slots of
+ * `classes` (`packSlots.ts`), those actors are packed in none, for the loaded cells' to take.
  */
 export function packDagSelection(
   roots: readonly DagRoot[],
   capacity?: DagCapacity,
   chain?: WorldChain,
+  classes?: readonly SlotClass[],
 ): PackedDag {
   const shared = emptyShared()
-  const plan = packPlan(roots, shared, capacity),
+  // An actor takes a slot after the packing: into its room, with what the room keeps to write one.
+  const kept = capacity && chain && classes
+  const plan = packPlan(roots, shared, capacity, kept),
     { tree, roomTree, room } = plan
   const size = sizeOf(plan)
   // The table holds the placements' own nodes; the tree's live in its own (`../tree/treeTable.ts`).
   const p = allocatePacking({ ...size, nodes: plan.primitiveNodes }, shared),
     records = createRecordTable()
-  placeRoots(p, roots, records)
+  placeRoots(p, roots, records, !!kept)
+  const slots = kept && reserveSlots(p, records, kept)
   shared.records = records
   const worldSources = [...roots]
   if (tree) packPlacementTree({ ...p, worldSources }, tree)
@@ -54,14 +65,9 @@ export function packDagSelection(
   return {
     kind: 'dag',
     clusters,
-    nodes: p.nodes,
+    ...placedTables(p),
     coldWords,
-    worlds: p.worlds,
     worldSources,
-    rootNodes: p.rootNodes,
-    rootBases: p.rootBases,
-    mark: p.mark,
-    drawDistance: p.drawDistance,
     levelSizes: paddedLevels(plan.levels, plan.levelsLaid),
     nodeCount: size.nodes,
     entryCount: plan.entries,
@@ -70,17 +76,8 @@ export function packDagSelection(
     recordCount: recordSlots,
     infoCount: infoSlots,
     primitiveNodeCount: plan.primitiveNodes,
-    pageIndex: p.pageIndex,
-    recordShift: p.recordShift,
-    infoShift: p.infoShift,
-    rootCount: p.rootClusters,
     pageUrlOf: pageUrlReader(worldSources, p.cutLinks, p.pageIndex),
-    cutLinks: p.cutLinks,
-    shares: p.shares,
-    live: p.live,
-    parentNodes: p.parentNodes,
-    ...(p.parentNode && { parentNode: p.parentNode }),
-    ...(p.standIn && { standIn: p.standIn }),
+    ...(slots && { slots }),
     ...(room && { shared }),
     ...(tree && { placementTree: tree }),
     ...(roomTree && { roomTree }),
@@ -88,19 +85,48 @@ export function packDagSelection(
   }
 }
 
+/** The tables of `p` its placements wrote, as the packing hands them over. */
+const placedTables = (p: Packing) => ({
+  nodes: p.nodes,
+  worlds: p.worlds,
+  rootNodes: p.rootNodes,
+  rootBases: p.rootBases,
+  mark: p.mark,
+  drawDistance: p.drawDistance,
+  pageIndex: p.pageIndex,
+  recordShift: p.recordShift,
+  infoShift: p.infoShift,
+  rootCount: p.rootClusters,
+  cutLinks: p.cutLinks,
+  shares: p.shares,
+  live: p.live,
+  parentNodes: p.parentNodes,
+  ...(p.parentNode && { parentNode: p.parentNode }),
+  ...(p.standIn && { standIn: p.standIn }),
+})
+
 /** Each level's node count, laid out for `laid` levels at least (`packPlan`, `levelsLaid`): the
  *  levels past the roots' empty. */
 const paddedLevels = (levels: readonly (number | undefined)[], laid: number) =>
   Uint32Array.from({ length: Math.max(levels.length, laid) }, (_, l) => levels[l] ?? 0)
 
-/** Every root placed in `p`, its records shared with an earlier placement's where they match. */
+/** Every root placed in `p`, its records shared with an earlier placement's where they match; an HLOD
+ *  actor in no slot, when they take some in turn (`slotted`). */
 function placeRoots(
   p: Packing,
   roots: readonly DagRoot[],
   records: ReturnType<typeof createRecordTable>,
+  slotted: boolean,
 ) {
   roots.forEach((root, w) =>
-    placeRoot(p, root, w, (nodes, leafOf) => records.place(root.pages, nodes, leafOf)),
+    placeRoot(
+      p,
+      root,
+      w,
+      slotted && isWorldRoot(root)
+        ? 'unseated'
+        : (nodes, leafOf) => records.place(root.pages, nodes, leafOf),
+    ),
   )
 }
 

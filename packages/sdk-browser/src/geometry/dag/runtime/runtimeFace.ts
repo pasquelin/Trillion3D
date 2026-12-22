@@ -42,6 +42,7 @@ type TablesFace = JoinedObject &
     | 'info'
     | 'edges'
     | 'infoShift'
+    | 'seats'
     | 'maskBuffer'
     | 'maskOffset'
     | 'postMaskOffset'
@@ -76,6 +77,7 @@ export function selectionTables(run: DagRun): TablesFace {
     info: resources.info,
     edges: resources.edges,
     infoShift: packed.infoShift,
+    seats: run.seats,
     maskBuffer: resources.work,
     maskOffset: resources.workLayout.drawMask,
     postMaskOffset: resources.workLayout.postMask,

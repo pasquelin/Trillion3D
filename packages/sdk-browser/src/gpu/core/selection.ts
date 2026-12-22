@@ -19,6 +19,7 @@ import type { DrawDistance, RootParent } from '../../geometry/selection/types.ts
 import type { CellLink, WorldCells } from '../../geometry/dag/worlds/worldCells.ts'
 import type { PlacementBoxes } from '../../geometry/dag/placement/placementBoxes.ts'
 import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
+import type { CutSeats } from '../../geometry/dag/runtime/runtimeSeats.ts'
 import type { CutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'
 import type { SelectionUniforms } from './selectionUniforms.ts'
 import type { JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
@@ -122,6 +123,9 @@ export type GpuSelection = JoinedObject & {
   readonly edges: GPUBuffer
   /** What a packed page's index adds to reach its cluster record, by placement (`PackedDag.infoShift`). */
   readonly infoShift: Uint32Array
+  /** The world's HLOD actors in the slots its packing keeps for them, which the loaded cells' take
+   *  (`../../geometry/dag/runtime/runtimeSeats.ts`); none where it holds every actor, or no world. */
+  readonly seats?: CutSeats
   /** The pages its roots hold, the ones appended included (`appendRoots`). */
   readonly pageCount: number
   /** The placements its tables are laid out for: `updateWorlds` takes sixteen floats each. */

@@ -8,6 +8,7 @@ import type { PlacementTree } from './placement/placementTree.ts'
 import type { PackedWorld } from './worlds/worldLinks.ts'
 import type { PlacementIndex } from '../selection/placements.ts'
 import type { createRecordTable } from './pack/packRecords.ts'
+import type { DagSlots } from './pack/packSlots.ts'
 import { CULLING_STRIDE } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
 
 /** Twenty words per node (`nodeLayout.ts`, `pack/packNodes.ts`): the manifest's box, ceiling,
@@ -204,6 +205,9 @@ export type PackedDag = {
    *  cluster records: every placement of a share reads its residency and its readiness
    *  (`readiness.ts`), held once for it. */
   shares: number[]
+  /** The slots the world's HLOD actors take in turn (`pack/packSlots.ts`), when the packing keeps
+   *  some: each a share, -1 in `shares` while it is empty. */
+  slots?: DagSlots
   /** The world's HLOD switch, when the session has one: each cell's actor placements, each
    *  placement's link to its HLOD cell and each cell's state (`worlds/worldLinks.ts`). */
   world?: PackedWorld
