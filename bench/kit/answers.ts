@@ -24,7 +24,7 @@ export const answerActivity = () => readsBegun() + workerActivity()
 function stuck(mostMs: number) {
   const named = filesReading().slice(0, 4).join(', ') || 'read by a worker'
   return new Error(
-    `BENCH_READS: the page's files still come ${mostMs / 1000} s after the frame that asked them: ${readsInFlight()} reads in flight (${named})`,
+    `BENCH_READS: the page's files or digests still come ${mostMs / 1000} s after the frame that asked them: ${readsInFlight()} reads in flight (${named})`,
   )
 }
 
