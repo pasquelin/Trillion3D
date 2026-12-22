@@ -54,9 +54,9 @@ type Upload = {
  *  state raises (`readiness.blankPages`) at its cluster records — the others are down, cleared at
  *  creation and never raised since: records only grow. Costs the shares and the bits raised, never
  *  the placements nor a readiness query per page. */
-function raiseBlankBits(u: Upload, from: number) {
+function raiseBlankBits(u: Upload, from: number, end = u.readiness.shareCount) {
   const { readiness, bits } = u
-  for (let s = from; s < readiness.shareCount; s++) {
+  for (let s = from; s < end; s++) {
     const base = readiness.shareBase(s),
       { ready, child } = readiness.blankPages(s)
     for (const offset of ready) setBit(bits, base + offset, u.sets[0].base)
@@ -64,18 +64,39 @@ function raiseBlankBits(u: Upload, from: number) {
   }
 }
 
+/** Slot `at` holds another actor, nothing of it resident: the bits of its records are its blank
+ *  state's, sent. */
+function reseat(u: Upload, at: number) {
+  const { readiness, bits, packed } = u,
+    { slots, firstShare } = packed.slots!,
+    { infoBase, clusters } = slots[at],
+    share = firstShare + at,
+    end = infoBase + clusters
+  readiness.reseat(share)
+  for (const { base } of u.sets)
+    for (let n = infoBase; n < end; n++) if (hasBit(bits, n, base)) flipBit(bits, n, base)
+  raiseBlankBits(u, share, share + 1)
+  sendBits(u, infoBase, end)
+}
+
 /** The words the bits of the shares from `from` on lie in, sent: one write per set, their records
  *  following each other. */
 function sendShareBits(u: Upload, from: number) {
-  const { readiness, packed } = u,
+  const { readiness } = u,
     end = readiness.shareCount
   if (from >= end) return
   const start = readiness.shareBase(from),
     records = readiness.shareBase(end - 1) + readiness.shareLinks(end - 1).pageCount
+  sendBits(u, start, records)
+}
+
+/** The words the bits of records `start` to `end` lie in, sent: one write per set. */
+function sendBits(u: Upload, start: number, end: number) {
   // Shares of no page bring no word.
-  if (records <= start) return
-  const first = start >>> 5,
-    last = (records - 1) >>> 5
+  if (end <= start) return
+  const { packed } = u,
+    first = start >>> 5,
+    last = (end - 1) >>> 5
   for (const { base } of u.sets)
     u.cold(
       (base + first) * 4,
@@ -181,10 +202,16 @@ export function createDagResidencyUpload(resources: { packed: PackedDag; cold: R
         sendShareBits(u, from)
       },
     },
+    /** Whether slot `at` still holds a page resident of the actor that leaves it, or one given up. */
+    slotHeld: { value: (at: number) => readiness.holds(packed.slots!.firstShare + at) },
+    /** The actor that took slot `at` reads nothing resident (`runtime/runtimeSeats.ts`). */
+    reseat: { value: (at: number) => reseat(u, at) },
   }) as typeof apply & {
     readonly hostBytes: number
     readonly isReady: (page: number) => boolean
     readonly isChildReady: (page: number) => boolean
     readonly append: () => void
+    readonly slotHeld: (at: number) => boolean
+    readonly reseat: (at: number) => void
   }
 }

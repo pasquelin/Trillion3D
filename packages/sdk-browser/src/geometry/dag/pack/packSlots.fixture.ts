@@ -1,0 +1,75 @@
+// Generated worlds (`worldScenario`) whose HLOD actors lie in the slots of a packing
+// (`packSlots.ts`), beside the same worlds packed whole, and what the kernel's oracle draws of each.
+import * as G from '../../../scene/host/graph/graph.fixture.ts'
+import { drawSourceOf } from '../../selection/drawSource.ts'
+import { sourceSurface } from '../../pages/surface.ts'
+import { hlodOf } from '../../hlod/worldHlod.fixture.ts'
+import { worldSelectionRoots } from '../../hlod/worldRecords.ts'
+import { worldScenario } from '../../hlod/worldScenario.fixture.ts'
+import { kernelUniforms } from '../selection/selectionHelpers.fixture.ts'
+import { evaluateDagSelectionKernel } from '../oracle/oracle.fixture.ts'
+import { ruleResidency } from '../readiness.fixture.ts'
+import { refitTree } from '../tree/treeRefitRun.fixture.ts'
+import type { DagRoot, PackedDag } from '../types.ts'
+import { packDagSelection } from './pack.ts'
+import { openCapacity } from './packCapacity.ts'
+
+const surface = sourceSurface(drawSourceOf(G.triangleMesh(G.standardSurface())))
+
+/** Seed `seed`'s world, its actors packed whole, and in none of `count` slots of its classes. */
+export function packings(seed: number, count: number) {
+  const s = worldScenario(seed),
+    { spec, clusters, ...cooked } = s.world,
+    dag = hlodOf(spec, { clusters, ...cooked })
+  const worn = clusters.reduce((most, { material }) => Math.max(most, material + 1), 1)
+  const actors = worldSelectionRoots(dag, new Array(worn).fill(surface), 1, s.pose)
+  for (const actor of actors) actor.parked = false
+  const roots = [...s.objects, ...(actors as unknown as DagRoot[])],
+    chain = { ...dag.chain, instances: s.instances },
+    room = openCapacity(roots)
+  const [clusterRoom, nodes] = [64, 129]
+  const pack = (classes?: Parameters<typeof packDagSelection>[3]) =>
+    packDagSelection(roots, room, chain, classes)
+  const placementsOf = new Map<number, number[]>()
+  roots.forEach(({ hlod }, w) => {
+    if (hlod) placementsOf.set(hlod.cell, [...(placementsOf.get(hlod.cell) ?? []), w])
+  })
+  return {
+    s,
+    roots,
+    placementsOf,
+    whole: pack(),
+    cut: pack([{ clusters: clusterRoom, nodes, count }]),
+  }
+}
+
+export type Packings = ReturnType<typeof packings>
+
+/** Whether each packed page of `cut` is resident, as the world says. */
+export function residentPages(cut: PackedDag, { s, roots }: Packings) {
+  const flags = new Uint8Array(cut.pageCount)
+  roots.forEach(({ pages }, w) =>
+    pages.forEach(({ url }, rank) => {
+      flags[cut.cutLinks[w].pageBase + rank] = Number(s.resident(url!))
+    }),
+  )
+  return flags
+}
+
+/** The packed pages the oracle draws of `cut`, the world's words as the scenario has them; `rule`,
+ *  the residency its records read (`ruleResidency`). */
+export function drawnBy(
+  cut: PackedDag,
+  world: Packings,
+  rule = () => ruleResidency(cut, residentPages(cut, world)),
+) {
+  const { s, roots } = world
+  const cold = new Uint32Array(cut.coldWords.buffer)
+  cut.world!.states.set(s.states)
+  cold.set(cut.world!.links, cut.world!.linkBase)
+  cold.set(cut.world!.states, cut.world!.stateBase)
+  if (cut.placementTree) refitTree(cut)
+  const uniforms = kernelUniforms(cut, roots, s.camera, 1e-2)
+  const drawn = evaluateDagSelectionKernel(cut, uniforms, [], rule())
+  return [...drawn.drawablePageIds!].sort((a, b) => a - b)
+}

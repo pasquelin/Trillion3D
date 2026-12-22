@@ -9,6 +9,7 @@ import { lastAtMost } from '../../../../math/src/scalar/search.ts'
 import { memberShift } from './placement/placementTree.ts'
 import { deepestLevel } from './hierarchy.ts'
 import { infoAt, rootOfPacked } from '../selection/placements.ts'
+import { NO_PAGES } from './pack/packSlots.ts'
 import type { PageResidency } from '../../gpu/core/selection.ts'
 
 /** The resident pages of every share by the level their descent must reach, counted in `levels`
@@ -70,6 +71,11 @@ export function createDagReadiness(packed: PackedDag) {
       followTree(r)
       return from
     },
+    /** Whether share `s` holds a state of its own: one of its pages is resident, or given up. */
+    holds: (s: number) => r.held[s],
+    /** Share `s`, a slot that holds no page resident, is the actor's that took it from now on, read
+     *  with nothing resident (`runtime/runtimeSeats.ts`). */
+    reseat: (s: number) => void (r.states[s] = blankOf(r, linksOf(packed, s))),
     /** The shares holding a state of their own: those a page of which is resident. */
     get heldShares() {
       return r.heldCount
@@ -115,8 +121,9 @@ type Readiness = {
   onPage: (rank: number) => void
 }
 
-/** Share `s`'s links: its first placement's, which every placement of it shares. */
-const linksOf = (packed: PackedDag, s: number) => packed.cutLinks[packed.shares[s]]
+/** Share `s`'s links: its first placement's, which every placement of it shares; those of no page
+ *  for a slot no actor holds (`PackedDag.slots`). */
+const linksOf = (packed: PackedDag, s: number) => packed.cutLinks[packed.shares[s]] ?? NO_PAGES
 
 /** Whether share `s` holds cluster record `n`. */
 const holds = (r: Readiness, s: number, n: number) =>
@@ -145,9 +152,10 @@ function appendShares(r: Readiness) {
   const { packed } = r,
     from = r.states.length
   for (let s = from; s < packed.shares.length; s++) {
-    const w = packed.shares[s]
-    r.bases.push(infoAt(packed.infoShift, w, packed.cutLinks[w].pageBase))
-    r.states.push(blankOf(r, packed.cutLinks[w]))
+    const w = packed.shares[s],
+      slot = packed.slots?.slots[s - packed.slots.firstShare]
+    r.bases.push(slot?.infoBase ?? infoAt(packed.infoShift, w, packed.cutLinks[w].pageBase))
+    r.states.push(blankOf(r, linksOf(packed, s)))
     r.held.push(false)
   }
   return from

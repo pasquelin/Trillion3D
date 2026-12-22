@@ -1,7 +1,7 @@
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { rootMark } from '../placement/rootReach.ts'
 import { parentErrorOf } from '../../selection/helpers.ts'
-import { openBuckets, type PlacementIndex } from '../../selection/placements.ts'
+import { openBuckets, UNSEATED, type PlacementIndex } from '../../selection/placements.ts'
 import {
   DAG_NODE_FLOATS,
   type DagCutLinks,
@@ -150,22 +150,27 @@ function placeMark(p: Packing, root: DagRoot, w: number) {
   }
 }
 
+/** What `placeRoot` packs an HLOD actor in, when the packing keeps slots for them: none yet. */
+type Unseated = 'unseated'
+
 /**
  * Root `root` packed as placement `w`, behind the live pages: its world, root node — its
  * primitive's, shared — and mark, its links, its pages' placement words, and the shifts that lead
  * its pages to their records, the first record `recordBase` gives for its leaves, and to their
- * cluster records, the first of its share's own (`PackedDag.shares`).
+ * cluster records, the first of its share's own (`PackedDag.shares`). An HLOD actor of a packing that
+ * keeps slots for them is packed in none (`packSlots.ts`): it has no node, no record, no share.
  */
 export function placeRoot(
   p: Packing,
   root: DagRoot,
   w: number,
-  recordBase: (nodes: Float64Array, leafOf: Int32Array) => number,
+  recordBase: ((nodes: Float64Array, leafOf: Int32Array) => number) | Unseated,
 ) {
   const culling = cullingOf(root),
     pageBase = p.live.pages,
-    count = root.pages.length
-  const { nodeBase, nodeCount } = nodeBlockOf(p, root, culling)
+    count = root.pages.length,
+    seated = recordBase !== 'unseated'
+  const { nodeBase, nodeCount } = seated ? nodeBlockOf(p, root, culling) : NO_NODES
   p.worlds.set(root.world.elements, w * 16)
   p.rootBases[w] = nodeBase
   p.rootNodes[w] = root.parked ? NO_INDEX : nodeBase
@@ -177,6 +182,17 @@ export function placeRoot(
     pageDepths(culling.nodes, culling.stride, links, structure),
   )
   p.cutLinks.push({ structure, links, depth, pageBase, pageCount: count, nodeBase, nodeCount })
+  p.pageIndex.baseOfRoot[w] = pageBase
+  p.live.pages += count
+  p.pageIndex.packedCount = p.live.pages
+  openBuckets(p.pageIndex, w, pageBase)
+  p.live.entries += culling.nodes.length / culling.stride
+  p.live.worlds = w + 1
+  if (!seated) {
+    placeUnseated(p, w)
+    p.rootClusters += rootClusterCount(root)
+    return
+  }
   // A page array placed before on the same nodes — a share — has its records and its cluster
   // records: one lookup, nothing written. On other nodes, it is a share of its own.
   let first = shareOf(p.shared, root.pages, culling.nodes)
@@ -194,13 +210,21 @@ export function placeRoot(
   }
   p.recordShift[w] = (first.recordBase - pageBase) >>> 0
   p.infoShift[w] = (first.infoBase - pageBase) >>> 0
-  p.pageIndex.baseOfRoot[w] = pageBase
   p.rootClusters += first.rootClusters
-  p.live.pages += count
-  p.pageIndex.packedCount = p.live.pages
-  openBuckets(p.pageIndex, w, pageBase)
-  p.live.entries += nodeCount
-  p.live.worlds = w + 1
+}
+
+/** The nodes of an actor in no slot. */
+const NO_NODES = { nodeBase: 0, nodeCount: 0 }
+
+/** Placement `w`, an HLOD actor, in no slot: no root node, no record, no cluster record. */
+export function placeUnseated(
+  p: Pick<PackedDag, 'rootBases' | 'rootNodes' | 'recordShift' | 'infoShift'>,
+  w: number,
+) {
+  p.rootBases[w] = NO_INDEX
+  p.rootNodes[w] = NO_INDEX
+  p.recordShift[w] = 0
+  p.infoShift[w] = UNSEATED
 }
 
 /** The pages of `root` whose parent error is not finite: the clusters a view starts a descent on. */

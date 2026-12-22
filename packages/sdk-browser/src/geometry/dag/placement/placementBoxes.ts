@@ -1,7 +1,8 @@
 /**
  * THE PLACEMENTS' WORLD BOXES the probes follow (`modules/bounce/probes/probeSync.ts`), kept from call to call: a placement's box is its
  * mesh's local box (`DagRoot.localBox`) through the world it stands at, made again for a row marked since (`mark`), the rows whose box
- * moved listed, the extent found when asked. A row that has no local box, or stands parked, holds the empty box.
+ * moved listed, the extent found when asked. A row that has no local box, or stands parked, holds the empty box; an HLOD actor in no
+ * slot (`../pack/packSlots.ts`) holds its own: the extent never follows the cells loaded.
  */
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { boxEmpty, boxTransform } from '../../../../../math/src/geometry/box.ts'
@@ -84,6 +85,10 @@ function growExtent(boxes: Float64Array, edges: number[], w: number) {
 /** The boxes held: which placements hold one, and how many. */
 type Held = { has: Uint8Array; count: number }
 
+/** Whether placement `w`'s row is parked: an HLOD actor in no slot has no root node either, whatever its row. */
+const parkedRow = ({ rootNodes, rootBases }: PackedDag, root: DagRoot, w: number) =>
+  rootNodes[w] === NO_INDEX && (rootBases[w] !== NO_INDEX || !!root.parked)
+
 /** Placement `w`'s box made again in `boxes`, `box` the scratch; whether it moved (a world that left
  *  the box in place moved none). */
 function rebox(
@@ -98,7 +103,7 @@ function rebox(
   const local = root?.localBox
   const at = w * 6
   const holds =
-    w < live() && !!root && !!local && local[3] >= local[0] && packed.rootNodes[w] !== NO_INDEX
+    w < live() && !!root && !!local && local[3] >= local[0] && !parkedRow(packed, root, w)
   if (!holds) {
     if (!held.has[w]) return false
     held.has[w] = 0
