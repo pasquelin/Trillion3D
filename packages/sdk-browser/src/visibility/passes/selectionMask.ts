@@ -1,6 +1,7 @@
 import {
   preparedPipeline,
   type PreparedPipeline,
+  stageSwapped,
   UNCULLED_TRIANGLES,
 } from '../../lighting/deferred/fullscreen.ts'
 import { clearedAttachment } from '../../gpu/core/passTargets.ts'
@@ -181,8 +182,8 @@ function heldOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return held
 }
 
-/** The selection's draw over the visibility group layout `vis`, asked: the frames wait for its
- *  compile, once a layout. Both faces; the nearest selected surface of a pixel kept. */
+/** The selection's draw over the visibility group layout `vis`, prepared once a layout. Both faces;
+ *  the nearest selected surface of a pixel kept. */
 function drawProgram(device: GPUDevice, held: Held, vis: GPUBindGroupLayout, clipping?: Clipping) {
   if (held.drawFor !== vis || held.drawClipping !== clipping || !held.draw) {
     const module = device.createShaderModule({ label: LABEL, code: visSelectionShader(clipping) })
@@ -201,7 +202,28 @@ function drawProgram(device: GPUDevice, held: Held, vis: GPUBindGroupLayout, cli
     held.drawFor = vis
     held.drawClipping = clipping
   }
-  return held.draw.ask()
+  return held.draw
+}
+
+/** The selection's draw once every program of the mask is compiled, none before: each missing one
+ *  is swapped in (`stageSwapped`), all of them at once, the image drawn without the outline until
+ *  they land. */
+function readyDraw(rt: WebgpuPagesRuntime, device: GPUDevice, vis: GPUBindGroupLayout) {
+  const { gate } = rt.run,
+    held = heldOf(rt, device),
+    draw = drawProgram(device, held, vis, rt.setup.clipping)
+  let ready = stageSwapped(device, draw, gate)
+  ready = stageSwapped(device, held.head, gate) && ready
+  ready = stageSwapped(device, held.rows, gate) && ready
+  ready = stageSwapped(device, held.clamp, gate) && ready
+  return ready ? draw.get() : undefined
+}
+
+/** At a frame's entry (`KIND_RULES.outline.ask`): the programs of the selection's mask started beside
+ *  the outline's own, not at the first image that draws it. */
+export function askSelectionMask(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const { visBindGroupLayout } = rt.vis
+  if (visBindGroupLayout) readyDraw(rt, device, visBindGroupLayout)
 }
 
 /** The mask's side for `asked` pixels: a step's multiple with room, the device's widest at most. */
@@ -368,8 +390,8 @@ function encodeDraw(
  * decode (`SELECTION_ROWS_WGSL`), drawn again over the rectangle `rect` of the display (its pixels,
  * `x0, y0, x1, y1`) with the camera's matrix, the jitter taken off (`selectionClip`), each pixel the
  * selection covers set, and whether the scene shows it. Returns the mask, its rectangle's corner at
- * its texel `(0, 0)`; none when the image drew no visibility, or while a program compiles (`ask`:
- * the frames wait for it).
+ * its texel `(0, 0)`; none when the image drew no visibility, or while a program compiles
+ * (`readyDraw`).
  */
 function drawSelectionMask(
   rt: WebgpuPagesRuntime,
@@ -385,10 +407,9 @@ function drawSelectionMask(
   if (!run.depthDrawn || !device || !depthView || !visible || !bins) return undefined
   if (!visView || !pageTable || !visBindGroupLayout) return undefined
   const held = heldOf(rt, device)
-  const ready = [held.head, held.rows, held.clamp].every((k) => k.ask().ready),
-    draw = drawProgram(device, held, visBindGroupLayout, rt.setup.clipping).get()
+  const draw = readyDraw(rt, device, visBindGroupLayout)
   const group = visGroupFor(rt, device, 0)
-  if (!ready || !draw || !group) return undefined
+  if (!draw || !group) return undefined
   const list = (held.list = sizedBuffer(
     device,
     held.list,

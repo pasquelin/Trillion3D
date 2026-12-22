@@ -98,6 +98,7 @@ const ROWS: Row[] = [
   ['no change', () => {}, false],
   // Effects.
   ['a depth of field', (s) => void s.effects.add(effect.depthOfField({ focusDistance: 2 })), true],
+  ['an outline', (s) => void s.effects.add(effect.outline({ objects: [s.cube] })), true],
   ['a motion blur', (s) => void s.effects.add(effect.motionBlur()), true, { plain: true }],
   // Lights.
   ['a shadowed lamp', (s) => add(s, light.point({ position: near, castShadow: true })), true],
