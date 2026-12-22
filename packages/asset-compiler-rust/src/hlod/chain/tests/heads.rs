@@ -132,7 +132,7 @@ fn a_root_page_after_a_finer_one_is_refused() {
     let last = own[0].bundles.end - 1;
     assert!(last > own[0].roots, "two finer pages");
     laid.root[last] = true;
-    let refused = (cell_records::cut(&world, &laid, tree.len()).err()).expect("refused");
+    let refused = cell_records::cut(&world, &laid, tree.len()).expect_err("refused");
     assert!(refused.message.contains("a root bundle after a finer one"));
 }
 
