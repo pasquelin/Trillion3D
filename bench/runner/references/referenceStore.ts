@@ -83,6 +83,7 @@ const IMAGE_SETTINGS = [
   'sun',
   'bounce',
   'importedLights',
+  'translucentShadows',
   'instances',
 ] as const satisfies readonly (keyof BenchSettings)[]
 export type ImageSettings = Pick<BenchSettings, (typeof IMAGE_SETTINGS)[number]>
@@ -121,9 +122,10 @@ export interface ReferenceRecord {
 export const imageSettings = (settings: BenchSettings): ImageSettings =>
   Object.fromEntries(IMAGE_SETTINGS.map((key) => [key, settings[key]])) as ImageSettings
 
-/** The image settings `settings` holds otherwise than `record`, by name; empty when comparable. */
+/** The image settings `settings` holds otherwise than `record`, by name; empty when comparable. A record older than a switch was drawn
+ *  with it off. */
 export const settingsMismatch = (record: ReferenceRecord, settings: BenchSettings) =>
-  IMAGE_SETTINGS.filter((key) => record.settings[key] !== settings[key])
+  IMAGE_SETTINGS.filter((key) => (record.settings[key] ?? false) !== (settings[key] ?? false))
 
 /** Whether the checkout at `root` holds uncommitted changes to tracked files, the records in
  *  `records` left out: a scene drawn before this one in the same run has just rewritten its own
