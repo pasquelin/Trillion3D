@@ -72,6 +72,10 @@ export async function changedFiles(directory = REPOSITORY_ROOT): Promise<Set<str
   return new Set([...diff, ...untracked])
 }
 
+/** The commit the branch left its base at: what the base gained since is not the branch's. */
+export const leftBaseAt = (directory = REPOSITORY_ROOT) =>
+  git(directory, 'merge-base', BASE_REF, 'HEAD')
+
 /** Lines of a file, first and last, both counted from 1. */
 export type LineRange = readonly [number, number]
 
@@ -110,7 +114,7 @@ export function addedLines(diff: string): Map<string, LineRange[]> {
  *  as moved adds nothing by moving: this answers which lines changed, where `changedFiles` answers
  *  which files did. A file the branch adds, untracked ones included, is changed whole: `'all'`. */
 export function changedLines(directory = REPOSITORY_ROOT): Map<string, LineRange[] | 'all'> {
-  const since = git(directory, 'merge-base', BASE_REF, 'HEAD')
+  const since = leftBaseAt(directory)
   const diff = git(
     directory,
     ...['-c', 'core.quotePath=false', 'diff', '-U0', '-M', '--no-color', '--no-ext-diff'],

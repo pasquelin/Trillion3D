@@ -52,6 +52,13 @@ unfinished, started another program, opened a network connection, or a file it r
 ran. The record is `node_modules/.cache/green-tests/record`, one per worktree; its `not green` lines
 say why. Delete it to run everything again. The CI neither reads nor writes it, and runs every test.
 
+**Slow tests are left to the CI.** `scripts/check/slow-tests.json` lists the test files above 5 s.
+`check:changed` names those it leaves; `pnpm run check:changed --slow` runs them. A listed file the
+branch changed runs all the same. The list only shrinks (`check:slow-tests`): a new name is refused,
+and a listed file seen under 5 s from start to end must leave it. A file not listed is refused above
+15 s of processor time: three times the budget, so that a loaded machine refuses none. The time spent
+waiting or in another program is not held.
+
 The tests of behaviours not finished yet are named in `scripts/check/unfinished-tests.ts`, by the
 file that runs each. `pnpm test` and `check:changed` leave them out, each by its exact name;
 `pnpm run test:unfinished` (`scripts/check/test-unfinished.ts`), a step of `validate` after the

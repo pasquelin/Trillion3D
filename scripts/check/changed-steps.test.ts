@@ -147,3 +147,10 @@ test('the scene caches the tests read come first, and only when tests run', () =
   assert.equal(changedSteps([file], [file], 3)[0], 'compile:caches')
   assert.ok(!changedSteps([file], [file], 0).includes('compile:caches'), 'no test, no cache')
 })
+
+test('the list of slow tests is checked when it or a test file changes, deleted ones included', () => {
+  const steps = (changed: string, existing = [changed]) => changedSteps([changed], existing, 0)
+  assert.ok(steps('scripts/check/slow-tests.json').includes('check:slow-tests'))
+  assert.ok(steps('packages/math/src/gone.test.ts', []).includes('check:slow-tests'))
+  assert.ok(!steps('packages/math/src/some.ts').includes('check:slow-tests'))
+})
