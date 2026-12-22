@@ -159,7 +159,7 @@ export function engineWorld(
     return image.drawn.some(within) && !image.missing.some(within)
   }
   const inImage = (mesh: Mesh) => seatInImage(seatOf(mesh))
-  return { gpu, canvas, scene, runtime, said, seatOf, draws, inImage, seatInImage }
+  return { gpu, scene, runtime, said, seatOf, draws, inImage, seatInImage }
 }
 
 /** The device of `world` (`engineWorld`) answering its validation scopes `ms` after it is asked,
