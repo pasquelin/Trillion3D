@@ -4,15 +4,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneLight } from '../../../sdk-core/src/scene/light/contracts.ts'
 import { createSceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
-import { light, type SpotLight } from '../../../sdk-core/src/world/light/light.ts'
+import { light, type Light } from '../../../sdk-core/src/world/light/light.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
 import { createWorldLights } from '../session/world/lights.ts'
 import { Scene } from '../session/world/scene.ts'
 import { createExplorerLightApi } from './lightApi.ts'
 
 for (const [field, give] of [
-  ['a contact shadow', (lamp: SpotLight) => void (lamp.contactShadowLength = 0.1)],
-  ['a light pattern', (lamp: SpotLight) => void (lamp.lightPattern = material.lightPattern({}))],
+  ['a contact shadow', (lamp: Light) => void (lamp.contactShadowLength = 0.1)],
+  ['a light pattern', (lamp: Light) => void (lamp.lightPattern = material.lightPattern({}))],
 ] as const)
   test(`a lit lamp of the world given ${field} never leaves the store while its program compiles`, () => {
     const store = createSceneLightStore()
