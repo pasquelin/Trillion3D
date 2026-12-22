@@ -25,7 +25,7 @@ const movesAsks = (light: SceneLight, patch: Patch) =>
   ASKS.some((field) => field in patch && patch[field] !== light[field])
 
 /** The writes of lights over `store`. `lands` starts the programs an image with a light binds: whether
- *  one still compiles, `written` then called once it ended. `notify`, told of each write that
+ *  one still compiles, `ended` then called once it landed or was refused. `notify`, told of each write that
  *  changed the store. */
 export function createLightHold(
   store: () => SceneLightStore,
