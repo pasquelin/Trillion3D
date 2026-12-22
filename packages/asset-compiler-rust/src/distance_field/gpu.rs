@@ -18,7 +18,8 @@
 //! The mesh's tree must fit one storage binding and the walk's stack: a mesh that does not has no
 //! GPU build — its rays would have to meet the nearest triangle over several bindings, each ray's
 //! first hit kept across them —, and neither has a device that does not open or a batch that fails.
-//! Any of them returns an error, and the field is built on the CPU (`build.rs`). One mesh runs on
+//! Any of them returns an error, and the field is built on the CPU (`build.rs`), as it is on a device
+//! the processor emulates, which runs the kernel far slower than the CPU's own walk (`worthwhile`). One mesh runs on
 //! the device at a time; a worker waiting for its turn takes the pool's other work (`turn.rs`).
 //!
 //! Precision: the GPU's field is the CPU's, byte for byte. Positions are taken about the box centre
@@ -103,6 +104,20 @@ fn source() -> Source {
         bindings: layout::bindings(),
         passes: &["field"],
     }
+}
+
+/// Whether the machine's device measures a field faster than the CPU: refused when none opens, or
+/// when the processor emulates the one that does (`emulated`).
+pub(super) fn worthwhile() -> crate::Result<()> {
+    emulated(device()?.software())
+}
+
+/// The refusal of a device the processor emulates, named `software`: it shares the cores of the
+/// CPU's walk and runs every voxel the slower way, to the same bytes.
+fn emulated(software: Option<&str>) -> crate::Result<()> {
+    software.map_or(Ok(()), |name| {
+        Err(failed(format!("the processor emulates the adapter {name}")))
+    })
 }
 
 /// The bricks of every mip that hold a triangle's reach, as `(mip, rank)`: mip after mip, rank

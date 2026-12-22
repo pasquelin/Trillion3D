@@ -121,6 +121,12 @@ impl Device {
         Checked::Compiled
     }
 
+    /// The name of the adapter where the processor emulates it: the device then runs on the cores
+    /// the CPU's own way would take, only slower.
+    pub(crate) fn software(&self) -> Option<&str> {
+        self.gpu.software()
+    }
+
     /// The largest page: one storage binding, in whole words.
     pub(crate) fn page_bytes(&self) -> u64 {
         let limits = self.gpu.limits();
