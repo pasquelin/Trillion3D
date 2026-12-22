@@ -5,11 +5,13 @@
 import { resolve } from 'node:path'
 import { measureOutput } from '../../../bench/core/paths.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import type { HlodOptions } from '../../../packages/sdk-core/src/contracts/hlodOptions.ts'
 import { box, compileModel, generatedModel, shapeSource } from './generatedShapes.ts'
 
 /** The compiled manifest of a crowd of `columns` × `rows` cubes 0.6 m a side named `name`, a metre
  *  apart on the ground plane, each the leaf node of one mesh, painted `color` and `surface`'s fields:
- *  positions and normals alone, no texture coordinates. Compiled again at each call. */
+ *  positions and normals alone, no texture coordinates; `hlod` the layers its far cells are cooked
+ *  in, none without. Compiled again at each call. */
 export function crowdModel(
   name: string,
   columns: number,
@@ -17,6 +19,7 @@ export function crowdModel(
   color: number[],
   simplification?: 'none' | 'qem-endpoints',
   surface?: Record<string, unknown>,
+  hlod?: HlodOptions,
 ) {
   const nodes = Array.from({ length: columns * rows }, (_, i) => ({
     mesh: 0,
@@ -26,7 +29,7 @@ export function crowdModel(
   return generatedModel(
     `append-models-${name}`,
     (source) => shapeSource(source, cube, color, { nodes, scene: nodes.map((_, i) => i), surface }),
-    { simplification },
+    { simplification, hlod },
   )
 }
 
