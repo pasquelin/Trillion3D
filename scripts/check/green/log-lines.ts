@@ -5,8 +5,9 @@ import type { Look } from './fs-calls.ts'
 export const LOG_FOLDER = 'TRILLION3D_GREEN_LOGS'
 
 /** One line of a test's log (`observe.ts`): when its process started and how it ended (its exit
- *  code, the milliseconds of processor it took, the milliseconds it lasted); each worker thread asked for (`worker`) and
- *  each that was watched (`thread`); what it looked at, a module loaded among it, made and read; what
+ *  code, the milliseconds of processor it took, the milliseconds it lasted); each worker thread
+ *  asked for (`worker`) and each that was watched (`thread`); what it looked at, a module loaded
+ *  among it, and what it looked at after having made it itself (`own`); the variables it read; what
  *  nobody could follow. */
 export type Line =
   | ['start', number]
@@ -14,8 +15,7 @@ export type Line =
   | ['worker', number, number]
   | ['thread', number]
   | ['look', Look, string]
-  | ['made', string]
-  | ['fresh', string]
+  | ['own', Look, string]
   | ['env', string]
   | ['unknown', string]
 

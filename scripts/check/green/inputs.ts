@@ -4,6 +4,7 @@ import { availableParallelism, release } from 'node:os'
 import { dirname, join, sep } from 'node:path'
 import type { Look } from './fs-calls.ts'
 import type { Line } from './log-lines.ts'
+import { RUNNER_FLAGS } from './runner-flags.ts'
 
 // The inputs of a test: what it read as it ran, named, and what each holds now. A test whose every
 // input holds what it held when it was last green does the same thing again: a program that reads
@@ -74,8 +75,9 @@ export function inputReader(env: NodeJS.ProcessEnv = process.env) {
     if (!stats.isFile()) return UNREADABLE
     const stamp = [stats.size, stats.ctimeMs, stats.mtimeMs, stats.ino].join()
     const known = contents.get(path)
-    const state = known?.stamp === stamp ? known.state : hash(fs.readFileSync(path))
-    if (state !== known?.state || stamp !== known.stamp) contents.set(path, { stamp, state })
+    if (known?.stamp === stamp) return { state: known.state, since: changedAt(path) }
+    const state = hash(fs.readFileSync(path))
+    contents.set(path, { stamp, state })
     return { state, since: changedAt(path) }
   }
   const times = ({ mtimeMs, size, mode }: fs.Stats) => [mtimeMs, size, mode].join()
@@ -123,8 +125,10 @@ export function foldDigest() {
 }
 
 /** The hash of `input` holding `state`, for `foldDigest`. */
-export const heldHash = (input: Input, state: string): Uint32Array =>
-  new Uint32Array(createHash('sha256').update(`${input}\n${state}`).digest().buffer.slice(0, 16))
+export function heldHash(input: Input, state: string): Uint32Array {
+  const bytes = createHash('sha256').update(`${input}\n${state}`).digest()
+  return Uint32Array.from([0, 4, 8, 12], (at) => bytes.readUInt32LE(at))
+}
 
 /** The packages installed for `root`: the lockfile stands for them (`environmentKey`). A link to
  *  one of the repository's own packages is no such file. */
@@ -156,24 +160,19 @@ export function runRead(root: string, lines: readonly Line[], read: InputReader)
   const [, code, cpuMs, wallMs] = exit
   const took = { cpuMs, wallMs }
   const unknown = (why: string) => ({ unknown: why, took })
-  if (code !== 0) return unknown(`its process ended with ${code}`)
+  if (code !== 0) return { unknown: `its process ended with ${code}` }
   const count = (kind: Line[0]) => lines.filter((line) => line[0] === kind).length
   if (count('worker') !== count('thread')) return unknown('a worker thread nobody watched')
-  // An input, and whether the test had made it before it looked: its own product then.
+  // An input, and whether the test had made it each time it looked: its own product then.
   const inputs = new Map<Input, boolean>()
-  const made = new Set<string>()
-  const folders: string[] = []
-  const add = (kind: Look, path: string) => {
-    if (installed(root, path) || inputs.has(`${kind} ${path}`)) return
-    const own = made.has(path) || folders.some((folder) => path.startsWith(folder + sep))
-    inputs.set(`${kind} ${path}`, own)
-  }
   for (const line of lines)
     if (line[0] === 'unknown') return unknown(line[1])
     else if (line[0] === 'env') inputs.set(`env ${line[1]}`, false)
-    else if (line[0] === 'made') made.add(line[1])
-    else if (line[0] === 'fresh') folders.push(line[1])
-    else if (line[0] === 'look') add(line[1], line[2])
+    else if (line[0] === 'look' || line[0] === 'own') {
+      const [seen, kind, path] = line
+      const input = `${kind} ${path}`
+      if (!installed(root, path)) inputs.set(input, seen === 'own' && inputs.get(input) !== false)
+    }
   const kept: Input[] = []
   const { add: fold, digest } = foldDigest()
   for (const [input, own] of inputs) {
@@ -191,18 +190,18 @@ export function runRead(root: string, lines: readonly Line[], read: InputReader)
 /** Variables Node.js itself reads before any program runs, so that no log names them. */
 const EARLY_VARIABLES = /^(?:NODE_|TZ$|LANG$|LC_)/
 
-/** What every test of a run stands on: Node.js, the machine, the installed packages, and the code
- *  that watches the tests, whose fix makes what it had recorded worthless. */
+/** What every test of a run stands on: Node.js and its flags, the machine, the installed packages,
+ *  and the code that watches the tests, whose fix makes what it had recorded worthless. */
 export function environmentKey(
   root: string,
   env: NodeJS.ProcessEnv = process.env,
-  node = process.version,
+  runner: readonly string[] = [process.version, ...RUNNER_FLAGS],
 ): string {
   const read = inputReader(env)
   const files = ['pnpm-lock.yaml', 'node_modules/.pnpm/lock.yaml', 'scripts/check/green']
   return hash(
     JSON.stringify([
-      [node, process.platform, process.arch, release(), availableParallelism()],
+      [...runner, process.platform, process.arch, release(), availableParallelism()],
       Object.entries(env)
         .filter(([name]) => EARLY_VARIABLES.test(name))
         .sort(([left], [right]) => (left < right ? -1 : 1)),

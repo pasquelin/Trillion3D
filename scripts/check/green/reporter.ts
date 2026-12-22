@@ -1,13 +1,13 @@
 // A reporter of `node --test` that prints nothing and keeps the record of green tests
 // (`record.ts`): beside the one a person reads, in the process that runs the test files.
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { TestEvent } from 'node:test/reporters'
 import { underFolder } from '../../git/repository-files.ts'
 import { UNFINISHED_TESTS } from '../unfinished-tests.ts'
 import { environmentKey, inputReader, runRead } from './inputs.ts'
 import { LOG_FOLDER, logName, type Line } from './log-lines.ts'
-import { openRecord, recordPath } from './record.ts'
+import { openRecord } from './record.ts'
 
 /** The counts `node --test` gives of one file. */
 type Counts = Extract<TestEvent, { type: 'test:summary' }>['data']['counts']
@@ -16,34 +16,57 @@ type Counts = Extract<TestEvent, { type: 'test:summary' }>['data']['counts']
 const ranWhole = (success: boolean, counts: Counts): boolean =>
   success && counts.passed > 0 && counts.passed === counts.tests
 
-/** The lines of the log at `path`, none for a file that wrote none. */
+/** The lines of the log at `path`; none for a file that wrote none, nor for one a killed process cut
+ *  short: a line half written is a run that did not finish. */
 function linesOf(path: string): Line[] {
-  if (!existsSync(path)) return []
-  return readFileSync(path, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as Line)
+  try {
+    return readFileSync(path, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Line)
+  } catch {
+    return []
+  }
+}
+
+/** Whether the log at `path` ends on its process's end, read from its last bytes alone: it may hold
+ *  thousands of lines, and is asked as each other file finishes. */
+function hasEnded(path: string): boolean {
+  if (!existsSync(path)) return false
+  const log = openSync(path, 'r')
+  try {
+    const last = Buffer.alloc(128)
+    const from = Math.max(0, fstatSync(log).size - last.length)
+    const text = last.toString('utf8', 0, readSync(log, last, 0, last.length, from))
+    return /\n\["exit",[\d,]+\]\n$/.test(text)
+  } finally {
+    closeSync(log)
+  }
 }
 
 /** Follows a run whose tests write their logs in `logs`, and records those of `root` it proves. */
 function recorder(root: string, logs: string, env: NodeJS.ProcessEnv = process.env) {
-  const record = openRecord(recordPath(root))
+  const record = openRecord(root)
   const environment = environmentKey(root, env)
   const read = inputReader(env)
   // The files whose tests are done, by whether they ran whole; the process of one may still run.
   const pending = new Map<string, boolean>()
   const settle = (file: string, whole: boolean, last: boolean): void => {
     const log = join(logs, logName(file))
-    const lines = linesOf(log)
-    if (!last && lines.at(-1)?.[0] !== 'exit') return
+    if (!last && !hasEnded(log)) return
     pending.delete(file)
+    const run = runRead(root, linesOf(log), read)
     rmSync(log, { force: true })
-    const run = runRead(root, lines, read)
     const test = underFolder(root, file)
-    if (run.took) record.took(test, run.took)
+    const partly = UNFINISHED_TESTS[test]
+      ? 'an unfinished test was left out'
+      : whole
+        ? undefined
+        : 'a test failed, was skipped or is to do'
+    // The time of a file that ran in part says nothing of the whole.
+    if (!partly && run.took) record.took(test, run.took)
     if ('unknown' in run) record.notGreen(test, run.unknown)
-    else if (!whole) record.notGreen(test, 'a test failed, was skipped or is to do')
-    else if (UNFINISHED_TESTS[test]) record.notGreen(test, 'an unfinished test was left out')
+    else if (partly) record.notGreen(test, partly)
     else record.green(test, environment, run.digest, run.inputs)
   }
   const settleAll = (last: boolean): void => {

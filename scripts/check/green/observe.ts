@@ -8,7 +8,8 @@ import childProcess from 'node:child_process'
 import { subscribe } from 'node:diagnostics_channel'
 import fs from 'node:fs'
 import { registerHooks, syncBuiltinESMExports } from 'node:module'
-import { dirname, join, resolve } from 'node:path'
+import os from 'node:os'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import workers from 'node:worker_threads'
@@ -18,11 +19,21 @@ import { LOG_FOLDER, logName, type Line } from './log-lines.ts'
 type Anything = (...args: unknown[]) => unknown
 
 /** Built-in modules that open files or processes without `node:fs` or `node:child_process`. */
-const UNFOLLOWED = new Set(['node:wasi', 'node:sqlite', 'node:cluster'])
+const UNFOLLOWED = new Set(
+  ['wasi', 'sqlite', 'cluster', 'dgram', 'dns', 'dns/promises'].map((name) => `node:${name}`),
+)
+
+/** What `node:os` reads of the environment by itself, by the function that does. */
+const OS_VARIABLES: Readonly<Record<string, readonly string[]>> = {
+  homedir: ['HOME', 'USERPROFILE'],
+  tmpdir: ['TMPDIR', 'TMP', 'TEMP'],
+}
+/** What `node:os` tells of the machine that differs from one moment to the next. */
+const OS_MOMENTS = ['freemem', 'loadavg', 'uptime', 'networkInterfaces', 'userInfo']
 
 function observe(folder: string): void {
   const { isMainThread, getEnvironmentData, setEnvironmentData } = workers
-  const { existsSync, openSync, writeSync } = fs
+  const { existsSync, openSync, realpathSync, statSync, writeSync } = fs
   if (isMainThread) setEnvironmentData(LOG_FOLDER, join(folder, logName(process.argv[1] ?? '')))
   const log = openSync(String(getEnvironmentData(LOG_FOLDER)), 'a')
   const written = new Set<string>()
@@ -36,15 +47,57 @@ function observe(folder: string): void {
     if (held) held.push(text)
     else writeSync(log, `${text}\n`)
   }
+  /** The path a call names, absolute; null for a number or a handle, opened by a call already
+   *  written down. */
   const pathOf = (path: unknown): string | null => {
     if (typeof path === 'string') return resolve(path)
     if (path instanceof URL) return fileURLToPath(path)
-    return Buffer.isBuffer(path) ? resolve(path.toString()) : null
+    if (path instanceof Uint8Array) return resolve(Buffer.from(path).toString())
+    if (typeof path !== 'number' && !(path as { fd?: unknown } | undefined)?.fd)
+      write('unknown', 'a path of an unknown kind')
+    return null
+  }
+  // What this thread made: a path; a folder of a fresh name, where nothing was before it. Each
+  // thread knows its own alone: between two, nobody can tell which came first.
+  const made = new Set<string>()
+  const folders: string[] = []
+  const inFresh = (path: string) =>
+    folders.some((folder) => path === folder || path.startsWith(folder + sep))
+  /** `path` with its links followed, as far as it exists. */
+  const followed = (path: string): string => {
+    if (existsSync(path)) return realpathSync(path)
+    return dirname(path) === path ? path : join(followed(dirname(path)), basename(path))
+  }
+  let looking = true
+  /** Runs `read`, which Node.js does by other calls of `fs`: what it reads is written down already,
+   *  and an open it makes on the way tells the test no times. */
+  const withoutLooks = <T>(read: () => T): T => {
+    const before = looking
+    looking = false
+    try {
+      return read()
+    } finally {
+      looking = before
+    }
   }
   const look = (kind: Look, path: unknown): void => {
+    if (!looking) return
+    let file = pathOf(path)
+    if (file === null) return
+    if (inFresh(file)) {
+      // A link in a fresh folder leads out of it: what is there is no work of the test.
+      file = kind === 'lstat' ? join(followed(dirname(file)), basename(file)) : followed(file)
+      if (inFresh(file)) return
+    }
+    const seen = kind === 'exists' && !existsSync(file) ? 'absent' : kind
+    write(made.has(file) ? 'own' : 'look', seen, file)
+  }
+  const make = (path: unknown): void => {
     const file = pathOf(path)
-    // A number or a `FileHandle` was opened by a call already written down.
-    if (file !== null) write('look', kind, file)
+    if (file === null) return
+    // A folder already there keeps what it held, whatever is done to it.
+    if (statSync(file, { throwIfNoEntry: false })?.isDirectory()) look('exists', file)
+    else made.add(inFresh(file) ? followed(file) : file)
   }
   const watch = (name: string, args: readonly unknown[]): void => {
     const effects = effectsOf(name, args)
@@ -52,14 +105,11 @@ function observe(folder: string): void {
     else
       for (const effect of effects)
         if (effect[0] === 'look') look(effect[1], effect[2])
-        else {
-          const file = pathOf(effect[1])
-          if (file !== null) write('made', file)
-        }
+        else make(effect[1])
   }
-  const fresh = (made: unknown): void => {
-    const path = typeof made === 'object' && made ? (made as { path?: unknown }).path : made
-    if (typeof path === 'string') write('fresh', resolve(path))
+  const fresh = (folder: unknown): void => {
+    const path = typeof folder === 'object' && folder ? (folder as { path?: unknown }).path : folder
+    if (typeof path === 'string') folders.push(resolve(path), realpathSync(path))
   }
   /** `original`, telling `before` its arguments and `after` what it made, its properties kept. */
   const wrapped = (original: Anything, before: Anything, after?: Anything): Anything => {
@@ -106,7 +156,14 @@ function observe(folder: string): void {
       // A class (`Stats`, `ReadStream`) is no call; what makes one is watched.
       if (typeof original !== 'function' || /^[A-Z]/.test(name)) continue
       const tell = (...args: unknown[]) => watch(name, args)
-      api[name] = wrapped(original, tell, FRESH_FOLDER.has(callName(name)) ? fresh : undefined)
+      const read = callName(name) === 'readFile'
+      const call: Anything = read
+        ? function (this: unknown, ...args) {
+            return withoutLooks(() => original.apply(this, args))
+          }
+        : original
+      if (read) Object.defineProperties(call, Object.getOwnPropertyDescriptors(original))
+      api[name] = wrapped(call, tell, FRESH_FOLDER.has(callName(name)) ? fresh : undefined)
     }
   const processes = childProcess as unknown as Record<string, Anything>
   for (const name of Object.keys(processes))
@@ -114,6 +171,30 @@ function observe(folder: string): void {
       processes[name] = wrapped(processes[name]!, (command) =>
         write('unknown', `the process ${String(command)}`),
       )
+  const system = os as unknown as Record<string, Anything>
+  for (const [name, variables] of Object.entries(OS_VARIABLES))
+    system[name] = wrapped(system[name]!, () => {
+      for (const variable of variables) write('env', variable)
+    })
+  for (const name of OS_MOMENTS)
+    system[name] = wrapped(system[name]!, () => write('unknown', `os.${name}`))
+  // The doors of `process` to a file, a built-in module or a native one.
+  const doors: Record<string, Anything> = {
+    loadEnvFile: (path) => look('content', path ?? '.env'),
+    getBuiltinModule: (name) => {
+      const url = `node:${String(name).replace(/^node:/, '')}`
+      if (UNFOLLOWED.has(url)) write('unknown', url)
+    },
+    binding: (name) => write('unknown', `process.binding ${String(name)}`),
+    dlopen: (_, path) => write('unknown', `the native module ${String(path)}`),
+  }
+  for (const [name, tell] of Object.entries(doors)) {
+    const original = Reflect.get(process, name) as Anything | undefined
+    if (original)
+      Object.defineProperty(process, name, {
+        ...{ configurable: true, writable: true, value: wrapped(original, tell) },
+      })
+  }
   let started = 0
   class Worker extends workers.Worker {
     constructor(...args: ConstructorParameters<typeof workers.Worker>) {
@@ -144,7 +225,7 @@ function observe(folder: string): void {
         lookAbove(dirname(file))
       }
       if (UNFOLLOWED.has(url)) write('unknown', url)
-      return next(url, context)
+      return withoutLooks(() => next(url, context))
     },
   })
 

@@ -7,7 +7,8 @@
 // on its first shard alone: the list is one, whatever share of the suite a job runs.
 import { run } from 'node:test'
 import { heavyStep } from '../native/heavy-lock.ts'
-import { TEST_TIMEOUT_MS, testConcurrency } from './unit-tests.ts'
+import { TEST_TIMEOUT_MS } from './green/runner-flags.ts'
+import { testConcurrency } from './unit-tests.ts'
 import { namedExactly, UNFINISHED_TESTS } from './unfinished-tests.ts'
 
 /** The first line of what a test failed by: its own error's, under the runner's. */

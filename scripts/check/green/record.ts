@@ -1,4 +1,11 @@
-import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
   environmentKey,
@@ -63,6 +70,25 @@ function* ranksOf(runs: readonly number[]): Generator<number> {
 const text = (entries: readonly Entry[]) =>
   entries.map((entry) => `${JSON.stringify(entry)}\n`).join('')
 
+/** The entry `line` holds; none where it holds anything else, cut short or damaged. */
+function entryOf(line: string): Entry | undefined {
+  let read: unknown
+  try {
+    read = JSON.parse(line)
+  } catch {
+    return undefined
+  }
+  if (!Array.isArray(read) || typeof read[1] !== 'string') return undefined
+  const [kind, , second, , last] = read as unknown[]
+  const took = second as Took | null | undefined
+  const whole =
+    kind === 'input' ||
+    kind === 'not green' ||
+    (kind === 'green' && Array.isArray(last)) ||
+    (kind === 'took' && typeof took?.cpuMs === 'number' && typeof took.wallMs === 'number')
+  return whole ? (read as Entry) : undefined
+}
+
 /** The record at `path`, empty where there is none. A line cut by a killed run ends the reading of
  *  that line alone. */
 export function readRecord(path: string): GreenRecord {
@@ -74,12 +100,8 @@ export function readRecord(path: string): GreenRecord {
     return record
   }
   for (const line of journal.split('\n')) {
-    let entry: Entry
-    try {
-      entry = JSON.parse(line) as Entry
-    } catch {
-      continue
-    }
+    const entry = entryOf(line)
+    if (!entry) continue
     if (entry[0] === 'input') record.inputs.push(entry[1])
     else if (entry[0] === 'took') record.times.set(entry[1], entry[2])
     else if (entry[0] === 'not green') record.tests.delete(entry[1])
@@ -91,10 +113,12 @@ export function readRecord(path: string): GreenRecord {
   return record
 }
 
-/** Opens the record at `path` for one run to write in: first written again whole, without the lines
- *  a later one replaced nor one cut short, on which the numbers of the inputs would slip. Were they
+/** Opens the record of `root` for one run to write in: first written again whole, without the lines
+ *  a later one replaced, those of a test file that is gone, nor one cut short, on which the numbers of the inputs would slip. Were they
  *  to slip even so, a digest of other inputs matches nothing: the test runs. */
-export function openRecord(path: string) {
+export function openRecord(root: string) {
+  const path = recordPath(root)
+  const isThere = (test: string) => existsSync(join(root, test))
   const { inputs, tests, times } = readRecord(path)
   mkdirSync(dirname(path), { recursive: true })
   const rank = new Map<Input, number>()
@@ -111,13 +135,14 @@ export function openRecord(path: string) {
     )
   const kept: Entry[] = []
   for (const [test, green] of tests) {
+    if (!isThere(test)) continue
     const ranks = numbered(
       kept,
       Array.from(ranksOf(green.inputs), (at) => inputs[at]!),
     )
     kept.push(['green', test, green.environment, green.digest, ranks])
   }
-  for (const [test, took] of times) kept.push(['took', test, took])
+  for (const [test, took] of times) if (isThere(test)) kept.push(['took', test, took])
   writeFileSync(`${path}.new`, text(kept))
   renameSync(`${path}.new`, path)
   const append = (entries: Entry[]) => appendFileSync(path, text(entries))
