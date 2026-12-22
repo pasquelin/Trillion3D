@@ -8,86 +8,47 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { waterSession } from './waterSession.fixture.ts'
 import { WATER_AT } from './waterLayout.ts'
+import { watchPasses } from './waterPasses.fixture.ts'
+import { WATER_MASK_PASS, WATER_TILES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { openWaterFrame } from './passes/waterFrame.ts'
+import {
+  encodeCloudsBehindWater,
+  encodeFogBehindWater,
+  encodeTileList,
+} from './passes/waterPassPhases.ts'
+import { waterViewOf, type WaterView } from './waterView.ts'
 
-/** The display, and the scale the image is drawn at in it: 46 × 38 in targets of 48 × 40, then 45 × 37. */
-const SHAPES = [
+/** A culling that has the refraction's mask drawn. */
+const MASKED = { thinWaterRefractionCulling: true, thinWaterRefractionFresnelCulling: 0.5 }
+interface Shape {
+  viewport: number[]
+  /** A half where it names none. */
+  scale?: number
+  drawn: number[]
+  /** `ALLOCATED` where it names none. */
+  targets?: number[]
+  settings: Record<string, unknown>
+}
+/** The display, and the scale the image is drawn at in it: 46 × 38 in targets of 48 × 40, then 45 × 37; and a display of odd sides the targets
+ *  stop at. */
+const SHAPES: readonly Shape[] = [
   { viewport: [92, 76], drawn: [46, 38], settings: {} },
   { viewport: [90, 74], drawn: [45, 37], settings: {} },
   { viewport: [90, 74], drawn: [45, 37], settings: { thinWaterRefractionDownsample: 2 } },
   { viewport: [90, 74], drawn: [45, 37], settings: { thinWaterDepthPrepass: false } },
-  { viewport: [90, 74], drawn: [45, 37], settings: { thinWaterRefractionFresnelCulling: 0.5 } },
-] as const
+  { viewport: [90, 74], drawn: [45, 37], settings: MASKED },
+  {
+    ...{ viewport: [45, 37], scale: 0.92, drawn: [42, 35], targets: [45, 37] },
+    settings: { ...MASKED, thinWaterRefractionDownsample: 2 },
+  },
+]
 const ALLOCATED = [48, 40]
 
-type Size = readonly [number, number]
-interface Pass {
-  label: string
-  sizes: Size[]
-  viewports: number[][]
-}
-
-/** Records on `device` the render passes, with each attachment's size and the viewports they set, and the copies
- *  of depth textures that leave a part of one out. */
-function watchPasses(device: GPUDevice) {
-  const passes: Pass[] = [],
-    partial: string[] = []
-  const sizes = new WeakMap<object, Size>()
-  const createTexture = device.createTexture.bind(device)
-  device.createTexture = (descriptor) => {
-    const texture = createTexture(descriptor),
-      createView = texture.createView.bind(texture)
-    texture.createView = (view) => {
-      const made = createView(view),
-        level = view?.baseMipLevel ?? 0
-      sizes.set(made, [Math.max(1, texture.width >> level), Math.max(1, texture.height >> level)])
-      return made
-    }
-    return texture
-  }
-  const createCommandEncoder = device.createCommandEncoder.bind(device)
-  device.createCommandEncoder = (descriptor) => {
-    const encoder = createCommandEncoder(descriptor)
-    const beginRenderPass = encoder.beginRenderPass.bind(encoder)
-    encoder.beginRenderPass = (asked) => {
-      const views = [...asked.colorAttachments, asked.depthStencilAttachment].map((a) => a?.view)
-      const pass: Pass = {
-        label: asked.label ?? '',
-        sizes: views.flatMap((view) => {
-          const size = view && sizes.get(view)
-          return size ? [size] : []
-        }),
-        viewports: [],
-      }
-      passes.push(pass)
-      const begun = beginRenderPass(asked),
-        setViewport = begun.setViewport.bind(begun)
-      begun.setViewport = (x, y, width, height, near, far) => {
-        pass.viewports.push([x, y, width, height])
-        setViewport(x, y, width, height, near, far)
-      }
-      return begun
-    }
-    const copy = encoder.copyTextureToTexture.bind(encoder)
-    encoder.copyTextureToTexture = (from, to, extent) => {
-      const [width, height] = extent as readonly number[]
-      for (const { texture } of [from, to])
-        if (
-          texture.format.startsWith('depth') &&
-          (texture.width !== width || texture.height !== height)
-        )
-          partial.push(`${texture.label}: ${width}×${height} of ${texture.width}×${texture.height}`)
-      copy(from, to, extent)
-    }
-    return encoder
-  }
-  return { passes, partial }
-}
-
-for (const { viewport, drawn, settings } of SHAPES)
-  test(`thin water drawn at ${drawn.join(' × ')} in targets of ${ALLOCATED.join(' × ')}: ${JSON.stringify(settings)}`, async () => {
+for (const { viewport, scale = 0.5, drawn, targets: made = ALLOCATED, settings } of SHAPES)
+  test(`thin water drawn at ${drawn.join(' × ')} in targets of ${made.join(' × ')}: ${JSON.stringify(settings)}`, async () => {
     const session = waterSession(settings, true, undefined, {
       viewport: [...viewport],
-      renderScale: 0.5,
+      renderScale: scale,
     })
     const { passes, partial } = watchPasses(session.gpu.device)
     try {
@@ -95,17 +56,22 @@ for (const { viewport, drawn, settings } of SHAPES)
       await session.draw(4)
       const { gpu, blendState } = session.rt
       assert.deepEqual([...gpu.targetSize], drawn)
-      assert.deepEqual([...gpu.allocatedSize], ALLOCATED)
+      assert.deepEqual([...gpu.allocatedSize], made)
       assert.deepEqual(partial, [], 'a depth texture is copied whole')
       const uneven = passes.filter(({ sizes }) => new Set(sizes.map(String)).size > 1)
       assert.deepEqual(uneven, [], 'the attachments of a pass have one size')
 
       const water = passes.filter(({ label }) => label.startsWith('Trillion3D water'))
       assert.ok(water.length > 3, 'the water is drawn')
+      assert.equal(
+        water.some(({ label }) => label === WATER_MASK_PASS),
+        !!settings.thinWaterRefractionCulling,
+        'the mask is drawn where a culling asks it',
+      )
       const targets = blendState.waterTargets!,
         copy = drawn.map((side) => Math.ceil(side / targets.factor))
       for (const { label, sizes, viewports } of water) {
-        const held = sizes[0]![0] === ALLOCATED[0] ? drawn : copy
+        const held = sizes[0]![0] === made[0] ? drawn : copy
         assert.deepEqual(viewports, [[0, 0, ...held]], `${label} is held to the image`)
       }
 
@@ -132,3 +98,50 @@ for (const { viewport, drawn, settings } of SHAPES)
       await session.close()
     }
   })
+
+test('what is laid on the copy of the scene, and the tiles, cover the image alone in targets a scale left larger', async () => {
+  const session = waterSession(
+    { thinWaterRefractionDownsample: 2, thinWaterUnderwaterFogWhenCameraIsAboveWater: true },
+    true,
+    undefined,
+    { viewport: [256, 160], renderScale: 1 / 2 },
+  )
+  const { dispatched } = watchPasses(session.gpu.device)
+  try {
+    await session.backend.prepare()
+    await session.draw(4)
+    const { rt } = session,
+      device = rt.gpu.device!
+    // The image of a lower scale in the targets in place: 128 × 80 made, 67 × 21 drawn.
+    rt.gpu.targetSize = [67, 21]
+    const laid: Record<string, unknown[]> = {}
+    const note =
+      (what: string) =>
+      (...args: unknown[]) =>
+        void (laid[what] = args)
+    Object.assign(rt.gpu.deferred!, { fogBehindWater: note('fog') })
+    Object.assign(rt.gpu, {
+      fogSphere: { plan: { count: 1 } },
+      clouds: { deferred: { stage: 'water', behindWater: note('clouds') }, dispose: () => {} },
+    })
+    const view = waterViewOf(rt) as WaterView
+    view.stage = 'after'
+    view.intersection = 'possibly'
+    const frame = openWaterFrame(rt, device, device.createCommandEncoder())!
+    assert.deepEqual([frame.targets.width, frame.targets.height], [128, 80])
+    assert.equal(encodeFogBehindWater(frame), 1)
+    assert.deepEqual(laid.fog!.slice(-2), [34, 11], 'the fog')
+    assert.equal(encodeCloudsBehindWater(frame), 1)
+    assert.deepEqual(laid.clouds!.slice(-3), [34, 11, 2], 'the clouds')
+    delete dispatched[WATER_TILES_PASS]
+    assert.equal(encodeTileList(frame), 3)
+    // 9 × 3 tiles of eight pixels, then 2 × 1 groups of eight tiles, then the arguments of the list.
+    assert.deepEqual(dispatched[WATER_TILES_PASS], [
+      [9, 3, 1],
+      [2, 1, 1],
+      [1, 1, 1],
+    ])
+  } finally {
+    await session.close()
+  }
+})
