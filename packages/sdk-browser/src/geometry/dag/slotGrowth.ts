@@ -283,9 +283,14 @@ export async function growSlots(
   const slots = state.slots!
   for (const count of slots.more()) {
     if (state.disposed) return undefined
-    const growth = await makeSlots(resources, state, count, aside)
+    let growth: PendingGrowth | undefined
+    try {
+      growth = await makeSlots(resources, state, count, aside)
+    } finally {
+      // Refused, or failed: not asked again at each image either way.
+      if (!growth) slots.refuse(asked)
+    }
     if (growth) return growth
-    slots.refuse(asked)
   }
   resources.listNote?.(
     'The device or the cut’s share holds no more slots for the loaded cells’ HLOD actors: those without one wait, the coarser drawn',
