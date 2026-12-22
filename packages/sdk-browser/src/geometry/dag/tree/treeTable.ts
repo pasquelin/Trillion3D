@@ -121,11 +121,17 @@ export function createTreeTable(
     /** Every node, the order and the members drawn whatever the view: a tree woken in place
      *  (`../pack/packWake.ts`). */
     writeWhole: whole,
-    /** The nodes `ids` names, increasing, as the tree holds them: a join's (`joinPlacementTree`). */
+    /** The nodes `ids` names, increasing, as the tree holds them: a join's (`joinPlacementTree`). A run
+     *  of neighbours is one write, and no write covers a node between two: the box the refit gave it
+     *  lies on the GPU alone. */
     writeNodes(ids: Int32Array) {
       if (!tree || !ids.length) return
       const source = { data: tree.nodes, sourceBase: 0, targetBase: 0, stride: DAG_NODE_FLOATS }
-      writeRanges(nodeTarget, ids, ids.length, source)
+      for (let from = 0, to = 1; to <= ids.length; to++) {
+        if (ids[to] === ids[to - 1] + 1) continue
+        writeRanges(nodeTarget, ids.subarray(from, to), to - from, source)
+        from = to
+      }
     },
     /** Member slots `[from, to)` of the tree's order. */
     writeMembers: (from: number, to: number) => writeMembers(table, tree, from, to),

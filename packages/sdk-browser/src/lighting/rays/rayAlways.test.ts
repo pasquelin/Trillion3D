@@ -8,7 +8,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
-import { NODE_CHILD_COUNT, NODE_FIRST_CHILD, NODE_KIND } from '../../geometry/dag/nodeLayout.ts'
+import {
+  NODE_CHILD_COUNT,
+  NODE_FIRST_CHILD,
+  NODE_KIND,
+  TREE_RAY_COUNT,
+} from '../../geometry/dag/nodeLayout.ts'
 import { TREE_GROUP } from '../../geometry/dag/placement/placementTree.ts'
 import { MARK_WORD } from '../../geometry/dag/frameTable.ts'
 import { MARK_BITS } from '../../visibility/shader/castingMark.ts'
@@ -24,11 +29,11 @@ const cells = [
   {
     low: [-200, -200, -200],
     high: [200, 200, 200],
-    words: { [NODE_CHILD_COUNT]: 1, [NODE_FIRST_CHILD]: 1 },
+    words: { [TREE_RAY_COUNT]: 1, [NODE_FIRST_CHILD]: 1 },
   },
   {
     ...{ low: [5, -1, -1], high: [6, 1, 1] },
-    words: { [NODE_KIND]: TREE_GROUP, [NODE_CHILD_COUNT]: 2, [NODE_FIRST_CHILD]: 0 },
+    words: { [NODE_KIND]: TREE_GROUP, [TREE_RAY_COUNT]: 2, [NODE_FIRST_CHILD]: 0 },
   },
 ]
 

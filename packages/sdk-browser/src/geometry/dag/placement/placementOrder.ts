@@ -31,9 +31,11 @@ export function seatKey(roots: readonly Ordered[], w: number) {
 }
 
 /** Whether placement `w` is a row of a partition (`PlacementRows.cells`, made with its rows by
- *  `placedMesh`): one a cell, an HLOD actor or a copy may hold, parked while none does. */
+ *  `placedMesh`): one a cell, an HLOD cell's instanced actor or a copy may hold, parked while none
+ *  does. Never an actor of the world's HLOD: its seat is last in the order, past what a ray walks
+ *  (`TREE_RAY_COUNT`), and no row may trade into it. */
 export const partitionRow = (roots: readonly Ordered[], w: number) =>
-  !!roots[w]?.placement?.rows.cells
+  !roots[w]?.hlod && !!roots[w]?.placement?.rows.cells
 
 /**
  * The tree's order of `members`, laid from a slot that starts a group of `span`: a partition's rows
