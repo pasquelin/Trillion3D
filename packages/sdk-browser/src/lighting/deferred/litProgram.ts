@@ -210,10 +210,7 @@ export async function createLitProgram(
       return p.toon && toonPipelines(p).some((pipeline) => pipeline?.refused)
     },
     /** Settles once each pipeline of the toon diffuse pass that is not refused has landed or been refused, no frame waiting for it. A pipeline already refused is not waited for: its retry, when it lands, is heard by the device (`onRetryLanded`), the one path of a retry. */
-    toonLanded: () =>
-      Promise.allSettled(
-        toonPipelines(p).map((pipeline) => (pipeline?.refused ? undefined : pipeline?.prepare())),
-      ),
+    toonLanded: () => (p.toonLanding ??= toonLandingOf(p)),
     /** The frames wait for the pipelines of the toon diffuse pass, not yet compiled nor refused: the program a frame is about to be lent. */
     askToon() {
       if (p.toon) for (const pipeline of toonPipelines(p)) pipeline?.ask()
@@ -477,6 +474,8 @@ interface LitState {
   visibility?: PreparedPipeline<GPURenderPipeline>[]
   /** The pipelines of the toon pixels' diffuse, applied once to the sum of the lights from the toon data (`toonMain`), for the tiles of the classes that hold toon pixels. */
   toonApply?: (PreparedPipeline<GPURenderPipeline> | undefined)[]
+  /** The landing of the toon pipelines in flight (`toonLandingOf`). */
+  toonLanding?: Promise<unknown>
   /** The layout of the toon data's group, where the program writes it. */
   readonly toonDataLayout?: GPUBindGroupLayout
   readonly toonGroup: ReturnType<typeof createPassGroup>
@@ -492,6 +491,15 @@ interface LitState {
 }
 
 /** The pipelines of the toon diffuse pass (`toonMain`, the program of the shadows' view), in a pass of its own that reads the toon data: for the tiles of every class that holds a model, none for the plain ones. */
+/** The landing of the toon pipelines of `p` in flight now: one promise until it settles, so who follows
+ *  it knows it. */
+function toonLandingOf(p: LitState) {
+  const landing: Promise<unknown> = Promise.allSettled(
+    toonPipelines(p).map((pipeline) => (pipeline?.refused ? undefined : pipeline?.prepare())),
+  ).finally(() => (p.toonLanding = undefined))
+  return landing
+}
+
 function toonPipelines(p: LitState) {
   return (p.toonApply ??= TILE_CLASSES.map((tileClass) =>
     tileClass === TILE_CLASS.simple
