@@ -13,7 +13,7 @@ import { waterTileVertexWgsl } from './waterTileVertexWgsl.ts'
  * so does one the mask says is no water. The weights are normalised; their sum too small, all
  * zero, which says the read found nothing. Depths are linear (the clip w), in metres, and held
  * finite so that a weight of zero kills the sky's. `uv` is a fraction of the view, which takes the corner of
- * the copy's texture (`water.scene`). `mask` is each texel's share of the refraction.
+ * the copy's texture (`water.scene`); the mask, at the image's own size, is read at the same place of it. `mask` is each texel's share of the refraction.
  * `waterBehindColor` reads the colour of the same texels by the same weights.
  */
 export const WATER_COMMON_WGSL = wgslBlock(
@@ -38,7 +38,7 @@ fn waterBehind(uv:vec2f,surfaceDepth:f32,slope:f32)->WaterBehind{
  var keep=select(vec4f(0.0),vec4f(1.0),(d4+vec4f(slope))>=vec4f(surfaceDepth));
  var share=vec4f(1.0);
  if(water.modes.y!=0u){
-  let packed=textureGather(0,waterMask,waterPoint,at);
+  let packed=textureGather(0,waterMask,waterPoint,texel*f32(water.modes.w)/vec2f(textureDimensions(waterMask)));
   let isWater=packed>=vec4f(WATER_MASK_IS_WATER);
   share=select(vec4f(0.0),(packed-vec4f(WATER_MASK_IS_WATER))/WATER_MASK_REFRACTION,isWater);
   keep*=select(vec4f(0.0),vec4f(1.0),isWater);
