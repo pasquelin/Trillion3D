@@ -46,6 +46,8 @@ type Primitive = {
   sources: Int32Array | undefined
   /** The taking of its slots it was read at (`DagSlots.takes`), 0 outside them. */
   take: number
+  /** The surfaces its records are indexed under (`RecordTable.worn`). */
+  worn: Set<PageSurface>
 }
 
 /** What the table of records holds between calls. */
@@ -65,9 +67,9 @@ interface RecordTable {
   slotRevision: number
   /** The surfaces written since the last sync (`surfaceJournals`), opened at the first. */
   written?: Set<PageSurface>
-  /** The records each sprite's or line's surface was worn by at the build: a primitive's base and
-   *  the page's rank in it, two numbers a record (`rewriteWorn`). */
-  readonly worn: Map<PageSurface, number[]>
+  /** The records each sprite's or line's surface was worn by at the build: per primitive, by its
+   *  base, the pages' ranks in it (`rewriteWorn`). */
+  readonly worn: Map<PageSurface, Map<number, number[]>>
 }
 
 /** The flags of a record whose surface draws a sprite, kept on screen or not (`neverCulled`): none
@@ -131,7 +133,7 @@ function rewriteWorn(t: RecordTable, written: Set<PageSurface>, rt: WebgpuPagesC
   for (const surface of written) {
     const at = t.worn.get(surface)
     if (!at) continue
-    for (let k = 0; k < at.length; k += 2) writeRecord(rt, t, t.prims.get(at[k]!)!, at[k + 1]!)
+    for (const [base, ranks] of at) for (const p of ranks) writeRecord(rt, t, t.prims.get(base)!, p)
   }
   written.clear()
 }
@@ -140,7 +142,9 @@ function rewriteWorn(t: RecordTable, written: Set<PageSurface>, rt: WebgpuPagesC
 function indexWorn(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: number) {
   const material = rt.layout.recordOf(prim.first + p)?.material
   if (!material || !(material.sprite || (material.lineWidth ?? 0) > 0)) return
-  entryOf(t.worn, material, () => []).push(prim.base, p)
+  const at = entryOf(t.worn, material, () => new Map<number, number[]>())
+  entryOf(at, prim.base, () => []).push(p)
+  prim.worn.add(material)
 }
 
 /** Every record, from the pool as it stands: at the first read, and once the packing moved. */
@@ -173,6 +177,7 @@ function addShare(rt: WebgpuPagesCore, t: RecordTable, next: CutTables, w: numbe
     readiness,
     sources: links.structure?.sources,
     take: next.slots?.takes[share - next.slots.firstShare] ?? 0,
+    worn: new Set<PageSurface>(),
   }
   t.prims.set(base, prim)
   for (let p = 0; p < prim.count; p++) readPage(rt, prim, p)
@@ -188,11 +193,10 @@ function dropPrimitive(t: RecordTable, prim: Primitive) {
   t.prims.delete(prim.base)
   t.words.fill(0, prim.base * RECORD_WORDS, (prim.base + prim.count) * RECORD_WORDS)
   for (let p = 0; p < prim.count; p++) t.dirty.mark(prim.base + p)
-  for (const [surface, at] of t.worn) {
-    const kept: number[] = []
-    for (let k = 0; k < at.length; k += 2) if (at[k] !== prim.base) kept.push(at[k]!, at[k + 1]!)
-    if (kept.length) t.worn.set(surface, kept)
-    else t.worn.delete(surface)
+  for (const surface of prim.worn) {
+    const at = t.worn.get(surface)!
+    at.delete(prim.base)
+    if (!at.size) t.worn.delete(surface)
   }
 }
 
