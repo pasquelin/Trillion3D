@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 // The stage a change made after the first image is played on, and the ledger of the frames after it
 // (`runtimeChangeHolds.test.ts`).
 import test from 'node:test'
@@ -15,6 +16,7 @@ import { BACKEND, passCommands } from '../../../../../tests/kit/fakeDevice/fakeR
 import { heldCompiles, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { createGuideSet, guidesGate } from '../../modules/guides/engine.ts'
 import { particleSetOf } from '../../modules/particles/kit.fixture.ts'
+import { shown } from './restyle.fixture.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { DESKTOP, ledFrames, ledgerOf } from './programsAhead.fixture.ts'
 
@@ -26,11 +28,18 @@ const AFTER = 90,
   SHOWN = 2 * LATE
 
 export type Opened = {
+  /** The change comes right after the first image, what prepare starts behind it (`BEHIND_FIRST`)
+   *  still compiling: it lands `LATE` frames after the change. */
+  early?: boolean
   dark?: boolean
   plain?: boolean
   /** Any setting the session opens with. */
   settings?: Record<string, unknown>
 }
+/** What a change right after the first image can meet compiling: the lit programs with the bounce,
+ *  narrow and wide, and the motion blur's. Prepare waits for the wide one without the bounce. */
+const BEHIND_FIRST = /^BOUNCE_|motion blur/
+
 export type World = ReturnType<typeof engineWorld>
 /** What a change is made on. */
 export type Stage = Omit<Awaited<ReturnType<typeof opened>>, 'changed'>
@@ -48,7 +57,7 @@ export type Seen = {
 
 /** A cube over a floor under a shadowed sun (none where `dark`), drawn past its first image; the
  *  world's own effects, or none where `plain`. */
-export async function opened(t: test.TestContext, { dark, plain, settings }: Opened) {
+export async function opened(t: test.TestContext, { dark, plain, early, settings }: Opened) {
   const camera = new Camera('perspective')
   camera.position.set(2.2, 1.8, 3.2)
   camera.lookAt(0, 0.4, 0)
@@ -70,11 +79,28 @@ export async function opened(t: test.TestContext, { dark, plain, settings }: Ope
   let late = false
   const due: { at: number; name: string; land: () => void }[] = []
   const { asked, at, names } = ledgerOf(t, world.gpu.device, (name) =>
-    late ? new Promise<void>((land) => due.push({ at: at.frame + LATE, name, land })) : undefined,
+    late || (early && BEHIND_FIRST.test(name))
+      ? new Promise<void>((land) => due.push({ at: at.frame + LATE, name, land }))
+      : undefined,
   )
   const led = ledFrames(world, at, () => world.draws(cube))
-  while (led.read.first < 0 && at.frame < 120) await led.frame()
-  for (let i = 0; i < 12; i++) await led.frame()
+  /** Draws a frame. Its work is left a while, not awaited: it waits for compiles only a later one lands. */
+  const next = async () => {
+    const metrics = world.runtime.render()
+    void world.runtime.settled()
+    await new Promise((resolve) => setTimeout(resolve, 8))
+    return metrics
+  }
+  if (early) {
+    assert.ok(await world.runtime.drawable())
+    let tries = 0
+    while (!(shown(await next()) && world.draws(cube))) assert.ok(tries++ < 200, 'a first image')
+    assert.ok(due.length, 'programs compile behind the first image')
+    for (const compile of due) compile.at = at.frame + LATE
+  } else {
+    while (led.read.first < 0 && at.frame < 120) await led.frame()
+    for (let i = 0; i < 12; i++) await led.frame()
+  }
   /** What each frame does first: a camera or an emitter that moves. */
   const moving = { step: () => {} }
   /** Makes `change` with every compile late, and draws `AFTER` frames: what held each frame held, how
