@@ -516,6 +516,35 @@ function encodeTilePass(
   }
 }
 
+/** The reduction to cells of the tiles about a wide penumbra (`penumbraCellsWgsl.ts`) on `pass`: the mask's shares and distances
+ *  read, the second image of `scratch` written. */
+function encodeCells(
+  device: GPUDevice,
+  pass: GPUComputePassEncoder,
+  groups: DenoiseGroups,
+  target: DenoiseTarget,
+  view: DenoiseView,
+  scratch: Scratch,
+  tiles: TileBuffers,
+  params: GPUBindGroupEntry,
+  offset: number,
+) {
+  const { layout, pipeline } = pipesOf(device, 'penumbra').cells!
+  const entries = [
+    params,
+    { binding: DENOISE_BINDING.depth, resource: view.depth },
+    { binding: DENOISE_BINDING.normals, resource: view.normals },
+    { binding: DENOISE_BINDING.source, resource: target.view },
+    { binding: CELLS_BINDING.cells, resource: scratch.views[1] },
+    bufferOf(CELLS_BINDING.sources, tiles.sources),
+  ]
+  const label = `${PAGED_SHADOW_DENOISE_TILES_PASS}.cells`
+  pass.setPipeline(pipeline.get()!)
+  pass.setBindGroup(0, groups.cells.over(device, layout, entries, label), [offset])
+  // Its arguments follow the filter's (`pagedShadowPenumbraSources`).
+  pass.dispatchWorkgroupsIndirect(tiles.args, TILE_ARGS_BYTES / 2)
+}
+
 /** The parameters of `count` passes written into the ring's next slots, the slots taken: returns the first. */
 function writeSlots(
   device: GPUDevice,
@@ -593,24 +622,8 @@ function dispatchPasses(
     tilesY,
   ])
 
-  const { cells } = pipesOf(device, target.kind)
-  if (cells) {
-    const cellPass = open(TILES_STEP)
-    const entries = [
-      params,
-      { binding: DENOISE_BINDING.depth, resource: view.depth },
-      { binding: DENOISE_BINDING.normals, resource: view.normals },
-      { binding: DENOISE_BINDING.source, resource: target.view },
-      { binding: CELLS_BINDING.cells, resource: scratch.views[1] },
-      bufferOf(CELLS_BINDING.sources, tiles.sources),
-    ]
-    const cellsLabel = `${PAGED_SHADOW_DENOISE_TILES_PASS}.cells`
-    cellPass.setPipeline(cells.pipeline.get()!)
-    cellPass.setBindGroup(0, groups.cells.over(device, cells.layout, entries, cellsLabel), [
-      offset(0),
-    ])
-    cellPass.dispatchWorkgroupsIndirect(tiles.args, TILE_ARGS_BYTES / 2)
-  }
+  if (target.kind === 'penumbra')
+    encodeCells(device, open(TILES_STEP), groups, target, view, scratch, tiles, params, offset(0))
 
   const filterPass = open(STEP)
   filterPass.setPipeline(pipeline.get()!)
