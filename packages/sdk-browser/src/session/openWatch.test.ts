@@ -27,9 +27,15 @@ test('what a first frame waits for is told, no warning; once nothing is on its w
     `${BEGAN} 10 s after the world began: it waits for: programs compiling: water`,
   ])
   waits = []
+  looks(1)
+  assert.deepEqual(
+    warned(),
+    [],
+    'its last program has just landed: the frame may be a moment behind',
+  )
   looks(3)
   assert.deepEqual(warned(), [
-    `${BEGAN} 30 s after the world began: its session is open and draws nothing`,
+    `${BEGAN} 40 s after the world began: its session is open and draws nothing`,
   ])
   assert.equal(told().length, 1)
 })
