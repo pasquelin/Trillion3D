@@ -64,7 +64,7 @@ function wornOn(
     imprints: (): unknown => shadeClasses,
   }
   const vis = { shadeClasses, shadeCensus: census, rasters: NO_RASTERS }
-  const rt = { vis, context } as unknown as WebgpuPagesRuntime
+  const rt = { vis, context, gpu: {} } as unknown as WebgpuPagesRuntime
   // The rasters hold every program unless the test says (`rasters`).
   return { classes: sessionClasses(rt, rasters), started }
 }
