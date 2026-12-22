@@ -40,7 +40,8 @@ none stages, amends, stashes, resets, switches or rebases.
    the gain that pays for it.
 2. **Builds, tests, benches, the browser and timings are the lead's alone, and few.** Reading the
    code and the specification finds a cause; a run only confirms a change already built. While a
-   lot is written, its own test file is the only test run. Nothing is gated, proved on the GPU or
+   lot is written, its own test file is the only test run: **the other tests are GitHub's** (rule
+   11), never run here to prove a branch. Nothing is gated, proved on the GPU or
    timed on code that will still change: the lots written, reviewed and cured are stacked on one
    branch, which takes one gate, one launch of all their GPU proofs and one before/after measure
    on the scene they exercise, the minute it is ready; a red or a slower scene is bisected inside
@@ -66,11 +67,14 @@ none stages, amends, stashes, resets, switches or rebases.
 11. **Before a merge**, on the diff that merges: the `simplify` skill, then the `code-review` skill,
     the skills themselves, by agents that wrote none of it; cure and repeat until a round finds no
     high or medium defect in the code, then stop (a finding that only wants a test gets the test);
-    then the stack's one gate, `pnpm run check:changed` (rule 2). A clean stack, even of one lot,
-    merges onto `develop` at once, its branches deleted; a merge the boss asks for goes at once,
-    the unproven said in one line. Push, pull requests and releases wait for his word; a pull
-    request is then auto-merge on, assigned to `pasquelin`, merged within the hour (a release
-    excepted), never closed unmerged.
+    then the stack's one gate, **the CI of its pull request**, which runs the whole suite. An agent
+    pushes its issue's branch and opens its pull request as a draft without asking, then goes on
+    with other work: nobody waits in front of a run. A red is read in the CI's log, reproduced here
+    by its one test file, cured and pushed again. Reviewed, the pull request leaves its draft,
+    auto-merge on, assigned to `pasquelin`, never closed unmerged; GitHub merges it onto `develop`
+    once green, never before, and its branches are deleted. What the CI cannot run — the GPU, the
+    images, the timings — is proved here first (rule 2). A release and `main` wait for the boss's
+    word; a merge he asks for goes at once, the unproven said in one line.
 12. **A need is met in the engine, never in a page.** We build an engine, not examples: an
     example, a chart, the site only show it. What a person in front of a canvas must get — a load
     that says what it waits for, a fault said in words, a default that works — every user of the
