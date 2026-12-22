@@ -163,6 +163,22 @@ test('a copy reads COPY_SRC into COPY_DST, rows 256-byte aligned; a write moves 
   device.queue.writeBuffer(target, 0, new Uint8Array(8))
 })
 
+test('a copy of a depth texture covers it whole, a colour one the part it names', () => {
+  const { device } = fakeDevice(BACKEND)
+  const encoder = device.createCommandEncoder()
+  const make = (format: GPUTextureFormat, usage: number) =>
+    device.createTexture({ size: [8, 6], format, usage })
+  const copy = (format: GPUTextureFormat, size: [number, number]) =>
+    encoder.copyTextureToTexture(
+      { texture: make(format, T().COPY_SRC) },
+      { texture: make(format, T().COPY_DST) },
+      size,
+    )
+  assertRefused(() => copy('depth32float', [8, 5]), /does not cover the entire subresource 8×6/)
+  copy('depth32float', [8, 6])
+  copy('rgba8unorm', [8, 5])
+})
+
 test('a resolve reads queries of its set into QUERY_RESOLVE at a multiple of 256 bytes, its bytes within: refused before it is recorded, whatever its set holds', () => {
   const f = fakeDevice()
   const set = f.device.createQuerySet({ type: 'timestamp', count: 4 })
