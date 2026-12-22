@@ -1,7 +1,8 @@
 //! Each HLOD cell's culling hierarchy in its records: the nodes after the groups, over the ranks its
 //! clusters take in its order (`../merge.rs`, `in_culling_order`).
 use super::decoded::decoded;
-use super::{cooked, covers, world};
+use super::{cooked, covers, merge, refusals, world};
+use trillion3d_page_codec::culling::CullingPart;
 
 /// Each cell's culling nodes, after its groups, name its clusters by their ranks in it: every cluster
 /// lies in exactly one leaf, and every node's box holds the boxes of the clusters below it.
@@ -35,4 +36,46 @@ fn each_cell_carries_a_culling_hierarchy_over_its_ranks() {
         }
     }
     assert!(owned.iter().all(|&n| n == 1), "every cluster in one leaf");
+}
+
+/// The nodes of a cell of `clusters` clusters in a row, cluster `n` of actor `actor(n)`, once the
+/// cook accepts them.
+fn nodes_of(clusters: usize, actor: impl Fn(usize) -> usize) -> usize {
+    let parts: Vec<CullingPart> = (0..clusters)
+        .map(|first| CullingPart {
+            min: [first as f64, 0.0, 0.0],
+            max: [first as f64 + 1.0, 1.0, 1.0],
+            level: 0,
+            sphere: [first as f64 + 0.5, 0.5, 0.5, 1.0],
+            min_error: 0.0,
+            parent_error: f64::INFINITY,
+            first,
+            count: 1,
+        })
+        .collect();
+    let bounded: Vec<refusals::Bounded> = (parts.iter())
+        .map(|part| refusals::Bounded {
+            min: part.min,
+            max: part.max,
+            sphere: part.sphere,
+            min_error: part.min_error,
+            parent_error: part.parent_error,
+        })
+        .collect();
+    let nodes = merge::actor_subtrees(&parts, &|part| actor(part.first));
+    refusals::check_nodes(0, &nodes, &bounded).expect("a cell as the cook builds it");
+    nodes.len()
+}
+
+/// Behaviour: a cell whose actors take turns, one cluster each — a node over every cluster beside
+/// the tree above them —, is written, whatever its size; two such clusters reach the bound.
+#[test]
+fn a_cell_of_actors_in_turn_is_no_fault() {
+    for clusters in 1..=130 {
+        nodes_of(clusters, |n| n % 2);
+        nodes_of(clusters, |n| n / 2);
+        nodes_of(clusters, |_| 0);
+    }
+    assert_eq!(nodes_of(100, |n| n % 2), 233);
+    assert_eq!(nodes_of(2, |n| n), 3 * 2 - 1);
 }

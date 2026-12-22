@@ -147,7 +147,8 @@ test('each cell’s nodes cover its clusters once, from a root that bounds them'
       }
       if (clusters.count) visit(0, [[-1e9, -1e9, -1e9], [1e9, 1e9, 1e9], -1, 0])
       assert.deepEqual([...covered], Array(clusters.count).fill(1), `cell ${c}`)
-      assert.ok(nodes.length / 16 <= 2 * clusters.count + 1)
+      // As the compiler bounds them (`hlod/chain/refusals.rs`), and one empty node for no cluster.
+      assert.ok(nodes.length / 16 <= Math.max(1, 3 * clusters.count - 1))
     }
   }
 })

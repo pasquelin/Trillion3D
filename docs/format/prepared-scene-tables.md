@@ -261,10 +261,15 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
   - World actors' section: magic `WRTA`, version, count, pool length, then per world actor its id (as
     version 40) and the HLOD 0 cells that hold an object it poured, in the pool.
   - The compiler refuses, `INVALID_WORLD_ROOTS`, a record that names anything outside its cell, a cluster
-    in no leaf or in two, a node that does not bound its content, more than twice the clusters plus one
-    nodes, a group under a member's error, a cell not before its parent, heads that overlap, a head or an
-    index that is not what its entry or slot says, and an actor of neither root bundle nor row
-    (`rust/hlod/chain/refusals.rs`).
+    in no leaf or in two, a node that does not bound its content, more nodes than three times the
+    clusters less one, a group under a member's error, a cell not before its parent, heads that
+    overlap, a head or an index that is not what its entry or slot says, and an actor of neither root
+    bundle nor row (`rust/hlod/chain/refusals.rs`).
+  - A node's ball bounds a ball under it to a tolerance: 32 `f32` epsilons of the largest number of
+    the node's ball, as the union is taken in `f32`, plus a tenth of a millimetre a child, as a union
+    keeps the larger of two balls that nearly match. Its box and its errors bound theirs exactly.
+  - The reader refuses a zero of the layout that holds another value, a root bundle past the bundles
+    of pages, and a bundle that ends past the binary's length.
 - Table layout of versions 36 to 40: a 68-byte header (magic, version, bundle, page, HLOD
   cell and world actor counts, pool length, the binary's length as two words, its 32-byte digest),
   56-byte bundles, 24-byte pages, 140-byte HLOD cells (HLOD 0 first), 8-byte world actors, then a
