@@ -2,6 +2,7 @@
 // the other, and must neither widen it at once nor smear its hard shadow over the light between the two.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../../../../math/src/sequence/lists.ts'
 import { litShare, mean, penumbraOf } from './penumbra.fixture.ts'
 
 const SIZE = 128
@@ -36,7 +37,7 @@ for (const pair of PAIRS)
     const steps = shares
       .slice(1)
       .flatMap((row, i) => row.map(({ share }, j) => Math.abs(share - shares[i]![j]!.share)))
-    assert.ok(Math.max(...steps) < 25, `${Math.max(...steps)}`)
+    assert.ok(maxOf(steps) < 25, `${maxOf(steps)}`)
     // Nor is the near shadow smeared over the light between the two.
     const errors = shares.flatMap((row) => row.map(({ share, exact }) => Math.abs(share - exact)))
     assert.ok(mean(errors) < 25, `${mean(errors)} from the exact shares`)
@@ -49,6 +50,6 @@ test('a shadow laid with no occluder’s distance is spread as dark as it is', (
       share: (x) => (x < 16 || x >= 17 ? 0 : 1),
       distance: (x) => (x < 16 ? 25 : none),
     }).row(17, 24)
-    assert.ok(Math.max(...shares) < 0.5, `${none}: ${shares}`)
+    assert.ok(maxOf(shares) < 0.5, `${none}: ${shares}`)
   }
 })

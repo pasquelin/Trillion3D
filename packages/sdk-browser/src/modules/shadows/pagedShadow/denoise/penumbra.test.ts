@@ -5,6 +5,7 @@
 // receiver's own surface; the occluder's distance is read past the suns' layers, each sun's own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../../../../math/src/sequence/lists.ts'
 import { EDGE, penumbraOf, softened } from './penumbra.fixture.ts'
 
 test('a hard edge spreads into a penumbra centred on it, its half width the occluder’s distance times the sun’s tangent', () => {
@@ -98,6 +99,6 @@ test('a pixel reads at most four textures at each of the search’s 17 pixels an
     [32, 32],
   ] as const) {
     const most = 3 + 4 * 17 + 4 * 1.35 * taps
-    assert.ok(Math.max(...readsOf(radius)) <= most, `${radius}: ${readsOf(radius)}`)
+    assert.ok(maxOf(readsOf(radius)) <= most, `${radius}: ${readsOf(radius)}`)
   }
 })
