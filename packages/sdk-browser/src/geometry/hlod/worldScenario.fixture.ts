@@ -9,8 +9,9 @@ import { objectPlacements } from '../dag/worlds/worldScene.fixture.ts'
 import { lookingAt } from '../selection/dag.fixture.ts'
 import { cellWorld, type CellShape } from './cellWorld.fixture.ts'
 
-/** A chain of one to seven leaf cells under parents of up to three of them, up to one top. */
-function shapeOf(next: () => number): CellShape {
+/** A chain of one to seven leaf cells under parents of up to three of them, up to one top, sections
+ *  of `scale` clusters to five times as many. */
+function shapeOf(next: () => number, scale: number): CellShape {
   const under = (n: number) => Math.floor(next() * n)
   const parent: number[] = new Array(1 + under(7)).fill(-1)
   for (let from = 0, to = parent.length; to - from > 1 && next() < 0.7;) {
@@ -23,18 +24,18 @@ function shapeOf(next: () => number): CellShape {
   const sections = parent.map(() =>
     next() < 0.2
       ? []
-      : Array.from({ length: 1 + under(4) }, () => (next() < 0.3 ? 0 : 1 + under(5))),
+      : Array.from({ length: 1 + under(4) }, () => (next() < 0.3 ? 0 : scale * (1 + under(5)))),
   )
   return { sections, rows: parent.map(() => (next() < 0.3 ? 1 + under(3) : 0)), parent }
 }
 
 /** Seed `seed`'s world, its placements' poses, what each of its cells draws in each of them
  *  (`states`, `CELL_DRAW`), whether page `url` is resident — for every placement: they share it —,
- *  the objects beside it and the view. */
-export function worldScenario(seed: number) {
+ *  the objects beside it and the view; `scale` times the clusters a section of its actors holds. */
+export function worldScenario(seed: number, scale = 1) {
   const next = seeded(seed)
   for (let k = 0; k < 8; k++) next()
-  const shape = shapeOf(next),
+  const shape = shapeOf(next, scale),
     world = cellWorld(next() < 0.5, shape),
     cells = shape.sections.length,
     instances = 1 + Math.floor(next() * 3)

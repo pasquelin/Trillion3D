@@ -65,7 +65,7 @@ export function appendDagRoots(
     placeRoot(p, root, live.worlds, (nodes, leafOf) =>
       shared.records!.place(root.pages, nodes, leafOf),
     )
-    const sizes = levelSizesOf(root, shared),
+    const sizes = levelSizesOf(root),
       shift = memberShift(tree)
     for (let level = 0; level < sizes.length; level++)
       packed.levelSizes[level + shift] += sizes[level]
@@ -82,7 +82,7 @@ export function appendDagRoots(
   shared.records!.finish(packed.clusters, packed.coldWords, coldBase(packed.pageCount), blocks)
   // Members of the tree from now on, in new groups (`joinPlacementTree`): their order words sent
   // with the tree nodes they rewrote. The tree the room woke seats every member at once.
-  if (wakes) wakeRoomTree(packed, shared)
+  if (wakes) wakeRoomTree(packed)
   const joined = tree ? joinPlacementTree(packed, tree, batch) : undefined
   return {
     pages: [from.pages, live.pages],
@@ -141,13 +141,7 @@ function fitsRoom(
   const live = packed.live!,
     laid = laidTree(packed),
     shift = memberShift(wakes ? laid : packed.placementTree),
-    added = countRoots(
-      roots,
-      shared,
-      shift,
-      (nodes) => shared.nodeBlocks.has(nodes),
-      packed.parentNodes,
-    )
+    added = countRoots(roots, shift, (nodes) => shared.nodeBlocks.has(nodes), packed.parentNodes)
   if (added.levels.length > packed.levelSizes.length) return false
   if (wakes && deepestLevel(packed.levelSizes) + shift > packed.levelSizes.length) return false
   const pages = live.pages + added.pages,

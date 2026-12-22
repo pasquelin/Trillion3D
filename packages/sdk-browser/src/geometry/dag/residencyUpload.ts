@@ -2,7 +2,8 @@ import type { ResidencyChanges, PageResidency } from '../../gpu/core/selection.t
 import { childBase, residentWords } from './layout.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { flipBit, hasBit, setBit } from '../../../../math/src/scalar/bits.ts'
-import type { PackedDag } from './types.ts'
+import type { DagRoot, PackedDag } from './types.ts'
+import { slotSpans } from './pack/packSlots.ts'
 import { createDagReadiness } from './readiness.ts'
 import { writeRanges, type RangeTarget } from './runWrites.ts'
 import { infoOfPacked } from '../selection/placements.ts'
@@ -64,19 +65,18 @@ function raiseBlankBits(u: Upload, from: number, end = u.readiness.shareCount) {
   }
 }
 
-/** Slot `at` holds another actor, nothing of it resident: the bits of its records are its blank
- *  state's, sent. */
+/** The slots from `at` on hold another actor, nothing of it resident: the bits of its records are
+ *  its blank state's, sent. */
 function reseat(u: Upload, at: number) {
   const { readiness, bits, packed } = u,
-    { slots, firstShare } = packed.slots!,
-    { infoBase, clusters } = slots[at],
-    share = firstShare + at,
-    end = infoBase + clusters
+    slots = packed.slots!,
+    share = slots.firstShare + at,
+    [first, end] = slotSpans(slots, at, packed.worldSources[packed.shares[share]] as DagRoot).infos
   readiness.reseat(share)
   for (const { base } of u.sets)
-    for (let n = infoBase; n < end; n++) if (hasBit(bits, n, base)) flipBit(bits, n, base)
+    for (let n = first; n < end; n++) if (hasBit(bits, n, base)) flipBit(bits, n, base)
   raiseBlankBits(u, share, share + 1)
-  sendBits(u, infoBase, end)
+  sendBits(u, first, end)
 }
 
 /** The words the bits of the shares from `from` on lie in, sent: one write per set, their records

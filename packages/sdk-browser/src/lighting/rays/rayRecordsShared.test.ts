@@ -4,6 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fromF32Bits } from '../../../../math/src/float/bits.ts'
+import { SLOT_CLUSTERS } from '../../geometry/dag/pack/packSlots.ts'
 import { recordsRuntime, recordTables } from './rayRecords.fixture.ts'
 import { createResidencyFollower } from '../../geometry/residency/residencyFollow.ts'
 import { createPackedInstances } from '../../geometry/rows/instances.ts'
@@ -162,55 +163,105 @@ test('a page the residency log moves under three surfaces reaches every record t
 
 // The actors of a world take the packing's slots in turn (`../../geometry/dag/pack/packSlots.ts`):
 // the records of a slot are those of the actor in it, and none of one that left it.
-test('the records of a slot follow the actor that takes it', () => {
-  const material = { version: 0, lineWidth: 0 }
-  const recs = ['root', 'near', 'far'].map((url) => ({
-    ...{ url, depthLayer: 0, attributes: {}, material },
-    geometryPage: { url, vertexCount: 4, indexCount: 6, flags: 0, bytes: 64 },
-  }))
-  const inPool = new Map([
-    ['root', 40],
-    ['near', 80],
-    ['far', 120],
-  ])
+
+/** A root of one page then actors of `counts` pages, over the packing's `count` slots, all empty; the
+ *  pages in the pool, by their packed rank; and `leave` and `take`, a slot moved. */
+function slotted(counts: readonly number[], count: number, material: object) {
+  const links = [1, ...counts].map((pageCount, w, all) => ({
+      ...{ pageCount, pageBase: all.slice(0, w).reduce((sum, n) => sum + n, 0) },
+    })),
+    pages = links.reduce((sum, { pageCount }) => sum + pageCount, 0),
+    recs = Array.from({ length: pages }, (_, page) => ({
+      ...{ url: `${page}`, depthLayer: 0, attributes: {}, material },
+      geometryPage: { url: `${page}`, vertexCount: 4, indexCount: 6, flags: 0, bytes: 64 },
+    })),
+    inPool = new Map(recs.map(({ url }, page) => [url, 1000 + page])),
+    shares: number[] = [0, ...new Array<number>(count).fill(-1)]
   const tables = recordTables(
-    recs.map((_, k) => ({ pageBase: k, pageCount: 1 })),
-    [0, -1],
-    { record: [0, 0, 0], info: [0, 0x80000000, 0x80000000] },
-    2,
+    links,
+    shares,
+    { record: links.map(() => 0), info: links.map((_, w) => (w ? 0x80000000 : 0)) },
+    1 + count * SLOT_CLUSTERS,
   )
-  const slots = {
-    ...{ firstShare: 1, revision: 0, slots: [{ infoBase: 1 }], takes: new Uint32Array(1) },
+  const slots = { firstShare: 1, infoBase: 1, count, revision: 0, takes: new Uint32Array(count) }
+  Object.assign(tables, { slots, shares })
+  const records = createRayRecords(
+    recordsRuntime(
+      recs,
+      inPool,
+      links.map(({ pageBase }) => pageBase),
+    ),
+  )
+  return {
+    ...{ records, inPool, links },
+    sync: () => records.sync(tables),
+    leave(at: number) {
+      tables.infoShift[shares[1 + at]] = 0x80000000
+      shares[1 + at] = -1
+      slots.revision++
+    },
+    take(at: number, w: number) {
+      tables.infoShift[w] = (1 + at * SLOT_CLUSTERS - links[w].pageBase) >>> 0
+      shares[1 + at] = w
+      slots.takes[at]++
+      slots.revision++
+    },
+    slotOf: (record: number) => records.words[record * RECORD_WORDS] - 1,
   }
-  Object.assign(tables, { slots })
-  const records = createRayRecords(recordsRuntime(recs, inPool, [0, 1, 2]))
-  /** Actor `w` takes the slot, none for -1. */
-  const seat = (w: number) => {
-    ;(tables.shares as number[])[1] = w
-    for (const k of [1, 2]) tables.infoShift[k] = k === w ? 1 - k : 0x80000000
-    if (w >= 0) slots.takes[0]++
-    slots.revision++
-    records.takeDirty()
-    return records.sync(tables)
-  }
-  assert.equal(records.sync(tables), true)
-  assert.deepEqual([records.words[0], records.words[RECORD_WORDS]], [41, 0], 'an empty slot')
-  assert.equal(seat(1), false, 'nothing else written again')
-  assert.equal(records.words[RECORD_WORDS], 81)
+}
+const plain = { version: 0, lineWidth: 0 }
+
+test('the records of a slot follow the actor that takes it', () => {
+  const { records, inPool, sync, take, leave, slotOf } = slotted([1, 1], 1, plain)
+  assert.equal(sync(), true)
+  assert.deepEqual([slotOf(0), slotOf(1)], [1000, -1], 'an empty slot')
+  records.takeDirty()
+  take(0, 1)
+  assert.equal(sync(), false, 'nothing else written again')
+  assert.equal(slotOf(1), 1001)
   assert.deepEqual([...records.takeDirty()], [1])
-  seat(2)
-  assert.equal(records.words[RECORD_WORDS], 121, 'another in its place')
+  leave(0)
+  take(0, 2)
+  sync()
+  assert.equal(slotOf(1), 1002, 'another in its place')
   // The one that left moves in the pool: no record of the slot is its own.
-  inPool.set('near', 160)
+  inPool.set('1', 1500)
   records.moved(1)
-  assert.equal(records.words[RECORD_WORDS], 121)
-  // It leaves and comes back between two syncs, its page out of the pool meanwhile.
-  slots.revision++
-  inPool.delete('far')
-  seat(2)
-  assert.equal(records.words[RECORD_WORDS], 0, 'read again')
-  seat(-1)
+  assert.equal(slotOf(1), 1002)
+  leave(0)
+  sync()
   assert.ok(records.words.subarray(RECORD_WORDS).every((word) => word === 0))
-  assert.equal(records.words[0], 41)
+  assert.equal(slotOf(0), 1000)
+  records.dispose()
+})
+
+test('an actor come back to its slot between two syncs is read again', () => {
+  const { records, inPool, sync, take, leave, slotOf } = slotted([1], 1, plain)
+  take(0, 1)
+  sync()
+  leave(0)
+  // Its page leaves the pool while no record of it is followed.
+  inPool.delete('1')
+  records.moved(1)
+  take(0, 1)
+  sync()
+  assert.equal(slotOf(1), -1)
+  assert.equal(records.words[RECORD_WORDS + 1] & RECORD_DRAWABLE, 0, 'no ray tests it')
+  records.dispose()
+})
+
+test('an actor of two slots keeps its records whole over those of the one that left the second', () => {
+  const line = { version: 0, lineWidth: 2 }
+  const { records, sync, take, leave, slotOf } = slotted([1, SLOT_CLUSTERS + 1], 2, line)
+  take(1, 1)
+  sync()
+  assert.equal(slotOf(1 + SLOT_CLUSTERS), 1001)
+  leave(1)
+  take(0, 2)
+  sync()
+  for (let p = 0; p <= SLOT_CLUSTERS; p++) assert.equal(slotOf(1 + p), 1002 + p)
+  leave(0)
+  sync()
+  assert.ok(records.words.subarray(RECORD_WORDS).every((word) => word === 0))
   records.dispose()
 })
