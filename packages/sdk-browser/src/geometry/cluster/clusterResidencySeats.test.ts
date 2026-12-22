@@ -22,7 +22,9 @@ function seated() {
     classes = createPresentClasses(),
     infoShift = Uint32Array.from([0, UNSEATED]),
     moved = new Map<number, number>()
-  let held = false
+  const bufferOf = () => ({ size: 4 * CLUSTER_INFO_BYTES }) as GPUBuffer
+  let held = false,
+    buffer = bufferOf()
   const written: number[] = []
   const residency = residencyOf(
     pages,
@@ -49,7 +51,7 @@ function seated() {
             },
           },
         } as unknown as GPUDevice,
-        buffer: { size: 4 * CLUSTER_INFO_BYTES } as GPUBuffer,
+        buffer,
         infoShift,
         placement: { baseOfRoot: new Int32Array([0, 1]), packedCount: 3 },
         seats: {
@@ -72,8 +74,16 @@ function seated() {
     infoShift[1] = shift
   }
   const flags = () => [0, 1, 2].map((p) => [clusters.residentFlag(p), clusters.refusedFlag(p)])
+  /** A cut made anew takes the running one's place, the actor in none of its slots: nothing of it
+   *  moved there. */
+  const remade = () => {
+    moved.clear()
+    held = false
+    infoShift[1] = UNSEATED
+    buffer = bufferOf()
+  }
   pages.forEach((_, p) => clusters.touchPage(p))
-  return { residency, clusters, classes, written, move, flags }
+  return { residency, clusters, classes, written, move, remade, flags }
 }
 
 test("an actor's pages read resident in its slot alone, its records where the slot lies", () => {
@@ -127,4 +137,17 @@ test("an actor's pages read resident in its slot alone, its records where the sl
   ])
   assert.ok(written.includes(2) && !written.includes(1), `${written}`)
   assert.deepEqual([...classes.counts], [[3, 2]])
+})
+
+test('an actor in no slot of a cut made anew reads resident, or given up, no more', () => {
+  const { residency, clusters, classes, move, remade, flags } = seated()
+  move(true, 0)
+  residency.sync()
+  assert.deepEqual(flags().flat(), [1, 0, 1, 0, 0, 1])
+  remade()
+  residency.sync()
+  assert.deepEqual(flags().flat(), [1, 0, 0, 0, 0, 0], 'its cell waits: the coarser actor draws on')
+  const { pages, count } = clusters.residencyChanges
+  assert.deepEqual([...pages.subarray(0, count)].sort(), [1, 2], 'the cut hears both')
+  assert.deepEqual([...classes.counts], [[3, 1]])
 })
