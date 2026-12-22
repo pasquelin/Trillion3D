@@ -13,16 +13,12 @@ test('the shares hold every test exactly once', () => {
   }
 })
 
-// Behaviour: the names are read from Cargo's listing, a documentation test's too, each once.
-test('the listing gives each test name once', () => {
-  const output = [
-    'a::first: test',
-    'src/lib.rs - scale (line 3): test',
-    'b::timing: benchmark',
-    '',
-    'a::first: test',
-  ].join('\n')
-  assert.deepEqual(listedTests(output), ['a::first', 'src/lib.rs - scale (line 3)'])
+// Behaviour: the names are read from Cargo's listing, each once; what would pass unrun is refused.
+test('the listing gives each test name once, and refuses what no share would run', () => {
+  const output = ['a::first: test', 'b::timing: benchmark', '', 'a::first: test'].join('\n')
+  assert.deepEqual(listedTests(output), ['a::first'])
+  assert.throws(() => listedTests('0 tests, 0 benchmarks'), /no test/)
+  assert.throws(() => listedTests('src/lib.rs - scale (line 3): test'), /cannot be shared/)
 })
 
 // Behaviour: no share asks for every test; a share that names no runner is refused.

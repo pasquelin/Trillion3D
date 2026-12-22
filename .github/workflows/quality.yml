@@ -102,6 +102,11 @@ jobs:
       fail-fast: false
       matrix:
         part: [lint, 1/4, 2/4, 3/4, 4/4]
+    # The same in every part: they read one key.
+    outputs:
+      hit: ${{ steps.native.outputs.hit }}
+      key: ${{ steps.native.outputs.key }}
+      path: ${{ steps.native.outputs.path }}
     steps:
       # The compiler links native Jolt from the physics library, a submodule (`physics-cook`,
       # `build.rs`).
@@ -121,16 +126,18 @@ jobs:
           lookup-only: true
       - if: steps.native.outputs.hit != 'true'
         uses: ./.github/actions/node
-      # Dependency crates of the three crates (`lint:native` runs Clippy on each, from its own
-      # `Cargo.lock` into its own `target/`). Clippy's artefacts are not the tests': one entry each.
+      # Dependency crates of our crates (`lint:native` runs Clippy on each, from its own `Cargo.lock`
+      # into its own `target/`). Clippy's artefacts are not the tests': one entry each, saved once.
       - uses: Swatinem/rust-cache@v2
         if: steps.native.outputs.hit != 'true'
         with:
           workspaces: |
             packages/asset-compiler-rust
+            packages/geometry-rust
             packages/page-codec-wasm
             packages/math/rust
           key: ${{ matrix.part == 'lint' && 'lint' || 'tests' }}
+          save-if: ${{ matrix.part == 'lint' || matrix.part == '1/4' }}
       # The compile's HLOD steps run on a GPU (`hlod/flatten/gpu.rs`), which the Rust tests drive: a
       # runner has none, Mesa's software Vulkan stands in for it, slower.
       - if: steps.native.outputs.hit != 'true' && matrix.part != 'lint'
@@ -146,41 +153,30 @@ jobs:
         with:
           name: native-compiler
           path: ${{ steps.native.outputs.path }}
-          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
 
   # Saves the compiler of sources whose every `native` part is green, for the runs that follow.
   native-save:
     needs: native
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      COMPILER: ${{ needs.native.outputs.path }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-      - uses: dtolnay/rust-toolchain@stable
-        id: rust
-        with:
-          components: clippy, rustfmt
-      - uses: ./.github/actions/native-cache
-        id: native
-        with:
-          rust: ${{ steps.rust.outputs.cachekey }}
-          lookup-only: true
       - uses: actions/download-artifact@v4
-        if: steps.native.outputs.hit != 'true'
+        if: needs.native.outputs.hit != 'true'
         with:
           name: native-compiler
-          path: packages/asset-compiler-rust/target/release
-      # An artifact keeps no file mode.
-      - if: steps.native.outputs.hit != 'true'
-        run: chmod +x "$COMPILER"
-        env:
-          COMPILER: ${{ steps.native.outputs.path }}
+      # An artifact keeps neither the folder nor the mode of a file alone.
+      - if: needs.native.outputs.hit != 'true'
+        run: install -D -m 755 "$(basename "$COMPILER")" "$COMPILER"
       - uses: actions/cache/save@v4
-        if: steps.native.outputs.hit != 'true'
+        if: needs.native.outputs.hit != 'true'
         with:
-          path: ${{ steps.native.outputs.path }}
-          key: ${{ steps.native.outputs.key }}
+          path: ${{ needs.native.outputs.path }}
+          key: ${{ needs.native.outputs.key }}
 
   # The unit suite, split into shards of the same file list (`node --test --test-shard`); it drives
   # the compiled compiler and reads `dist/`, so each shard has both (`scripts/check/validate-steps.ts`).
@@ -203,7 +199,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         id: rust
       # On a hit the restored binary replaces the release build; on a miss each shard builds it
-      # rather than wait for the `native` job, which alone publishes it once its gates pass: on a
+      # rather than wait for `native-save`, which alone publishes it once the gates pass: on a
       # Rust change, runner minutes (free on this public repository) bought for minutes of waiting.
       - uses: ./.github/actions/native-cache
         id: native
