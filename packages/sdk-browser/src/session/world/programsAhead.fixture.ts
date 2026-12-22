@@ -64,7 +64,9 @@ export function ledgerOf(
   device: GPUDevice,
   answer: (name: string) => Promise<unknown> | undefined = () => undefined,
 ) {
-  const asked: AskedProgram[] = []
+  const asked: AskedProgram[] = [],
+    /** The name of each pipeline made. */
+    names = new WeakMap<object, string>()
   const at = { frame: -1 }
   const session = handleOf(t, device)
   const creates = device as unknown as Record<string, (descriptor: never) => unknown>
@@ -80,10 +82,13 @@ export function ledgerOf(
       const name = `${capture}${label || stage?.module.label || '?'} ${stage?.entryPoint ?? ''}`
       asked.push({ frame: at.frame, name, held: pipelinesCompiling(session.handle) })
       const landed = answer(name) ?? pause(ANSWER_MS)
-      return Promise.resolve(create(descriptor)).then((made) => landed.then(() => made))
+      return Promise.resolve(create(descriptor)).then((made) => {
+        names.set(made as object, name)
+        return landed.then(() => made)
+      })
     }
   }
-  return { asked, at }
+  return { asked, at, names }
 }
 
 type World = ReturnType<typeof engineWorld>
@@ -93,13 +98,12 @@ type World = ReturnType<typeof engineWorld>
  *  `drawn` holds (`read.first`, -1 before it), each one held on an answer (`read.held`) —, `then`
  *  called once it is drawn, before the gap that holds the work it asked. */
 export function ledFrames(world: World, at: { frame: number }, drawn: () => boolean) {
-  const read = { first: -1, held: [] as number[], shown: false, last: null as FrameMetrics | null }
+  const read = { first: -1, held: [] as number[], shown: false }
   const frame = async (change: () => void = () => {}, then: () => void = () => {}) => {
     change()
     assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
     at.frame++
     const metrics = world.runtime.render() as FrameMetrics | null
-    read.last = metrics
     read.shown = shown(metrics)
     if (read.first < 0 && read.shown && drawn()) read.first = at.frame
     else if (metrics?.frameVerdict === 'heldOnAnswer') read.held.push(at.frame)
