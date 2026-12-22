@@ -41,12 +41,10 @@ export async function playScenario(options: BenchOptions, stem: string) {
   const { scenario } = options
   const opened = await openPlay(options, stem)
   const { busyBefore, gpu, page, browser, captures, errors, world, variants, baseline } = opened
-  const { clock, rig, device, calibration, machine, readySeconds, dispose } = opened
+  const { clock, rig, device, calibration, machine, readySeconds, scene, dispose } = opened
   let engine: Record<string, unknown> = {}
   // The reflections' census of the segment (`reflectionStatistics`): the last one read back while it plays.
   let census: unknown
-  // The programs compiling as the last image ended (`../report/voidPairs.ts`).
-  let compiling: readonly string[] = []
   // The internal sizes the segment's images were drawn at: what the page's own scale resolved to.
   const drawnSizes = new DrawnSizes()
   world.onFrame(({ metrics }) => {
@@ -54,7 +52,6 @@ export async function playScenario(options: BenchOptions, stem: string) {
     const read = (engine.reflections as { censusReads?: number } | null | undefined) ?? null
     if (read?.censusReads) census = read
     drawnSizes.add(metrics)
-    compiling = gpu.answers.programs.flying()
   })
   const unit: number[] = []
   for (let i = 0; i < 10; i++) unit.push(await calibration.time())
@@ -146,9 +143,8 @@ export async function playScenario(options: BenchOptions, stem: string) {
       const refusals = refusalsOf(world)
       const drawn = censusOf(engine, nodesOf(poses), refusals.count)
       if (phase) console.error(`[bench] phase ${shot}: ${phase}`)
-      // An object whose programs still compiled as this image ended may not be in it (#1710).
-      const image = compiling.length ? { compiling } : {}
-      if (compiling.length) console.error(`[bench] ${shot} captured, ${voidOf(image)}`)
+      // Why this image may miss an object (#1710); a reference's own is read as it ends.
+      const live = scene.incomplete
       const capture = options.truth
         ? await takeTruth(world, current, clock, options, {
             segment: segment.name,
@@ -156,7 +152,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
             poses,
             census: drawn,
             refusals: refusals.first,
-            compiling: gpu.answers.programs.flying,
+            incomplete: scene.aside(),
             ...(options.ghost && {
               camera: cameraRecord(world.camera, width / height, options.reference.factor),
             }),
@@ -164,6 +160,8 @@ export async function playScenario(options: BenchOptions, stem: string) {
           })
         : await captureCanvas(gpu, device, current, `${stem}-${shotName(label, frame)}.png`)
       if ('refused' in capture) return (refused.push({ shot, refused: capture.refused }), null)
+      const incomplete = options.truth ? (capture as { incomplete?: string }).incomplete : live
+      if (incomplete) console.error(`[bench] ${shot} captured, ${voidOf({ incomplete })}`)
       taken.push({
         shot,
         path: capture.path,
@@ -172,7 +170,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
         phase,
         census: drawn,
         refusals: refusals.first,
-        ...image,
+        ...(incomplete && { incomplete }),
       })
       return capture
     }
@@ -234,6 +232,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
        *  not draw (`refusalsOf`). */
       census: censusOf(engine, nodesOf(posesDigest(world)), refusalsOf(world).count),
       refusals: refusalsOf(world).first,
+      incomplete: scene.incomplete ?? undefined,
       taaFormats: { ...gpu.held.formats },
       /** What the segment ran at as the page resolved it: quality, render scale, internal sizes. */
       resolved: resolvedRun(world, canvasNow(), drawnSizes),

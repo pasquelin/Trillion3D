@@ -1,22 +1,22 @@
-// The captures taken while a program compiled (#1710): an object that waits for it may be missing
-// from the image, so no comparison with such an image says anything. The pair is void, said so and
-// left out of every number; the play goes on — `BENCH_LATE_PROGRAMS` photographs that very state.
-import { programsText } from '../capture/programWait.ts'
+// The captures an object may be missing from (#1710): a program compiled as the image ended or landed
+// just before, or an object still joined (`../capture/programWait.ts`), so no comparison with such an
+// image says anything. The pair is void, said so and left out of every number; the play goes on —
+// `BENCH_LATE_PROGRAMS` photographs that very state.
 
-/** An image as its record tells it: the programs compiling as it ended, none for a whole one or a
- *  record older than them. */
-export type Compiled = { compiling?: readonly string[] } | null | undefined
+/** An image as its record tells it: why it may miss an object (`SceneQuiet.incomplete`), nothing for
+ *  a whole one or a record older than it. */
+export type Judged = { incomplete?: string } | null | undefined
 
 /** Why a comparison of `sides` is void, `null` where every one is whole. */
-export function voidOf(...sides: Compiled[]) {
-  const flying = [...new Set(sides.flatMap((side) => side?.compiling ?? []))]
-  return flying.length ? `void: programs compiling ${programsText(flying)}` : null
+export function voidOf(...sides: Judged[]) {
+  const why = [...new Set(sides.flatMap((side) => side?.incomplete ?? []))]
+  return why.length ? `void: ${why.join('; ')}` : null
 }
 
 /** A segment's captures, play by play. */
 type Captured = {
   name: string
-  captures?: readonly (readonly ({ shot: string } & Compiled)[] | undefined)[]
+  captures?: readonly (readonly ({ shot: string } & Judged)[] | undefined)[]
 }
 
 /**
@@ -24,13 +24,13 @@ type Captured = {
  * `references` holds a moving one to —, taken out of every play; a segment left with none is out.
  * `voids` names each, with why.
  */
-export function wholeSegments<Taken extends { shot: string } & Compiled>(
+export function wholeSegments<Taken extends { shot: string } & Judged>(
   segments: readonly {
     name: string
     stand?: boolean
     captures: readonly (readonly Taken[] | undefined)[]
   }[],
-  references: ReadonlyMap<string, Compiled> | null,
+  references: ReadonlyMap<string, Judged> | null,
 ) {
   const voids: string[] = []
   const whole = segments.flatMap((segment) => {
@@ -49,8 +49,8 @@ export function wholeSegments<Taken extends { shot: string } & Compiled>(
   return { segments: whole, voids }
 }
 
-/** The Markdown lines of the captures of `segments` taken while a program compiled; none where
- *  every image is whole. */
+/** The Markdown lines of the captures of `segments` that may miss an object; none where every image
+ *  is whole. */
 export function voidSection(segments: readonly Captured[]) {
   const lines = segments.flatMap(({ name, captures = [] }) =>
     captures.flatMap((play, at) =>
@@ -62,9 +62,9 @@ export function voidSection(segments: readonly Captured[]) {
   )
   if (!lines.length) return []
   return [
-    '## Captured while programs compiled',
+    '## Captured before the scene was whole',
     '',
-    'An object waiting for one may be missing from the image: every comparison with it is void.',
+    'An object may be missing from the image: every comparison with it is void.',
     '',
     ...lines,
     '',

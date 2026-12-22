@@ -1,4 +1,4 @@
-// An image taken while programs compiled may miss an object (#1710): every comparison with it is
+// An image taken before the scene was whole may miss an object (#1710): every comparison with it is
 // void, said so by name and left out of every number, never failed.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,13 +10,12 @@ import type { BenchPlay } from '../runs/play.ts'
 import { judgeShots } from '../truth/judge.ts'
 import type { TruthRecord } from '../truth/record.ts'
 import { abPlayText } from './abLapsText.ts'
-import { abPairs, pairRows, refuseAbPhases } from './abPairs.ts'
-import { seenOf } from './ghostAnchor.ts'
+import { abPairs, pairRows, refuseAbCensus, refuseAbPhases, sideCensus } from './abPairs.ts'
 import { mergePlays } from './merge.ts'
 import { sameImages } from './reportText.ts'
 import { voidOf, voidSection, wholeSegments } from './voidPairs.ts'
 
-const compiling = ['resolve water']
+const incomplete = 'programs compiling 1 (resolve water)'
 const VOID = 'void: programs compiling 1 (resolve water)'
 
 /** The files of 2x2 images, each of one grey level. */
@@ -30,23 +29,27 @@ function images(t: TestContext) {
   }
 }
 
-test('a comparison is void by the programs of any side, each named once; whole sides give none', () => {
-  assert.equal(voidOf({ compiling }, { compiling }), VOID)
-  assert.equal(voidOf({}, null, undefined, { compiling: [] }), null)
+test('a comparison is void by any side, each reason said once; whole sides give none', () => {
+  assert.equal(voidOf({ incomplete }, { incomplete }), VOID)
+  assert.equal(
+    voidOf({ incomplete }, { incomplete: 'a program landed' }),
+    `${VOID}; a program landed`,
+  )
+  assert.equal(voidOf({}, null, undefined, { incomplete: undefined }), null)
 })
 
 test('an A/B pair with a void side says why in place of its numbers, and its phases end no run', () => {
   const grey = { width: 1, height: 1, rgba: new Uint8Array(4) }
   const pairs = abPairs(
     [{ shot: 's', path: 'a', phase: 'pages=3' }],
-    [{ shot: 's', path: 'b', phase: 'pages=4', compiling }],
+    [{ shot: 's', path: 'b', phase: 'pages=4', incomplete }],
     () => grey,
   )
   assert.deepEqual(pairRows(pairs), [['s', VOID, '—', '—', 'pages=3', 'pages=4']])
   assert.doesNotThrow(() => refuseAbPhases(pairs))
 })
 
-test('two plays of one image are not compared where one was taken while programs compiled', (t) => {
+test('two plays of one image are not compared where one may miss an object', (t) => {
   const image = images(t)
   const play = (path: string, extra = {}) =>
     ({
@@ -64,7 +67,7 @@ test('two plays of one image are not compared where one was taken while programs
   const [segment] = mergePlays([
     play(image('a', 9)),
     play(image('b', 9)),
-    play(image('c', 200), { compiling }),
+    play(image('c', 200), { incomplete }),
   ]).segments
   assert.deepEqual(segment.sameImages[1], { void: VOID })
   assert.equal(sameImages(segment), '0 px, void')
@@ -80,35 +83,41 @@ test('a void capture has no error against its truth, and moves neither the media
   const truth = { image: image('t', 9), commit: 'c', samples: 1 } as TruthRecord
   const plays = [
     [{ shot: 'still', path: image('a', 9) }],
-    [{ shot: 'still', path: image('b', 200), compiling }],
+    [{ shot: 'still', path: image('b', 200), incomplete }],
   ]
   const [judged] = judgeShots(plays, new Map([['still', truth]]))
   assert.deepEqual([judged.flip, judged.median, judged.spread], [[0, null], 0, null])
-  const [against] = judgeShots(plays, new Map([['still', { ...truth, compiling }]]))
+  const [against] = judgeShots(plays, new Map([['still', { ...truth, incomplete }]]))
   assert.deepEqual([against.flip, against.median], [[null, null], null], 'a void truth judges none')
 })
 
 test('a ghost path leaves a void capture out of every play, by the plays or by the reference it is held to', () => {
   const play = (extra = {}) => [{ shot: 'walk-f0' }, { shot: 'walk-f1', ...extra }]
-  const walk = { name: 'walk', captures: [play(), play({ compiling })] }
+  const walk = { name: 'walk', captures: [play(), play({ incomplete })] }
   const left = { name: 'walk', captures: [[{ shot: 'walk-f0' }], [{ shot: 'walk-f0' }]] }
   assert.deepEqual(wholeSegments([walk], null), { segments: [left], voids: [`walk-f1: ${VOID}`] })
   const sound = { name: 'walk', captures: [play(), play()] }
-  const references = new Map([['walk-f1', { compiling }]])
+  const references = new Map([['walk-f1', { incomplete }]])
   assert.deepEqual(wholeSegments([sound], references).segments, [left])
   assert.deepEqual(wholeSegments([{ ...sound, stand: true }], references).voids, [])
   assert.deepEqual(wholeSegments([sound], null), { segments: [sound], voids: [] })
 })
 
-test('an anchor is made of whole images alone', () => {
-  const seen = seenOf([
-    { shot: 'a', image: 'a.png' },
-    { shot: 'b', image: 'b.png', compiling },
-  ])
-  assert.deepEqual(seen, [{ shot: 'a', image: 'a.png' }])
+test('two sides whose census moved as one missed an object are said void, and refused as no two scenes', () => {
+  const drew = (clusters: number, extra = {}) => ({
+    segments: [{ name: 'walk', census: { objects: 40, clusters }, ...extra }],
+  })
+  const drawn = sideCensus(drew(9000), drew(4000, { incomplete }))
+  assert.equal(
+    drawn.lines[2],
+    `- walk: A objects 40, clusters 9000; B objects 40, clusters 4000 (${VOID})`,
+  )
+  assert.doesNotThrow(() => refuseAbCensus(drawn.moved))
+  const whole = sideCensus(drew(9000), drew(4000))
+  assert.throws(() => refuseAbCensus(whole.moved), /^Error: BENCH_AB_CENSUS/)
 })
 
-test('a pose read while programs compiled says so in the A/B of one play, its numbers unsaid', () => {
+test('a pose that may miss an object says so in the A/B of one play, its numbers unsaid', () => {
   const header = {
     ...{ page: 'p', scenario: 's', commit: 'c0ffee0000', setting: 'x', values: [0, 1] as [0, 1] },
     ...{ rounds: 1, readySeconds: 1, calibrationMs: 1, seconds: 1 },

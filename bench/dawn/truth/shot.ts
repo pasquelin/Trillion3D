@@ -80,8 +80,8 @@ type ShotExtra = {
    *  (`../ghost/census.ts`). */
   census?: Record<string, number>
   refusals?: string[]
-  /** The programs compiling now, read as the truth's own image ends (`../report/voidPairs.ts`). */
-  compiling?: () => readonly string[]
+  /** Why the truth's own image may miss an object, read as it ends (`SceneQuiet.aside`). */
+  incomplete?: () => string | null
   camera?: CameraRecord
   depth?: () => Promise<Float32Array>
 }
@@ -90,7 +90,7 @@ type ShotExtra = {
  * Takes the truth of the camera `shot` of `segment` of the world's camera, now: the clock stands for
  * the capture, which draws no frame of the world, and the image is written under
  * `options.truthDir`, opaque as a canvas capture is, with what `extra` holds. Resolves to the
- * image's path and size, as a canvas capture does. The world's poses — `extra.poses`, else read as
+ * image's path and size, as a canvas capture does, and why it may miss an object. The world's poses — `extra.poses`, else read as
  * it begins — are read again once the capture is over (`stoodStill`): a world it moved ends the
  * play by name, refused or not. A camera the engine refuses as its own (`CAMERA_REFUSALS`)
  * resolves to its refusal as it named it, its image and record of an older run taken out of the
@@ -124,7 +124,7 @@ export async function takeTruth(
     })
     stoodStill(world, shot, before)
     if ('refused' in taken) return taken
-    const compiling = extra.compiling?.() ?? []
+    const incomplete = extra.incomplete?.()
     const { data } = taken
     const seconds = Number(process.hrtime.bigint() - started) / 1e9
     for (let at = 3; at < data.length; at += 4) data[at] = 255
@@ -148,7 +148,7 @@ export async function takeTruth(
       ...(poses && { poses }),
       ...(census && { census }),
       ...(refusals && { refusals }),
-      ...(compiling.length && { compiling }),
+      ...(incomplete && { incomplete }),
       ...(camera && { camera }),
       ...(depth && { depth }),
     }
@@ -156,7 +156,7 @@ export async function takeTruth(
     console.error(
       `[bench] truth ${shot}: ${seconds.toFixed(1)} s, held in ${record.framesToHold} frames (${record.secondsToHold.toFixed(1)} s)`,
     )
-    return { path, width, height }
+    return { path, width, height, ...(incomplete && { incomplete }) }
   } finally {
     console.error(`[bench] truth ${shot}, the capture's images: ${holdReasons(why)}`)
     why?.close()

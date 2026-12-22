@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createClock, settleLoading } from './frames.ts'
 import { LOADING_TEXTURES_IMAGES } from './loadingTracker.ts'
-import { SCENE_QUIET_IMAGES } from './programWait.ts'
+import { SCENE_QUIET_IMAGES, createSceneQuiet } from './programWait.ts'
 import { warmUp } from './warmUp.ts'
 import { compilingRig, quietRig } from './quietRig.fixture.ts'
 
@@ -82,6 +82,13 @@ test('an object that never joins fails the loading, said', async () => {
     settleLoading(rig, createClock(), 30),
     /BENCH_LOADING: .*objects still joining/,
   )
+  const failing = compilingRig(landed, () => async () => {
+    throw new Error('the session was replaced')
+  })
+  await assert.rejects(
+    settleLoading(failing.rig, createClock(), 30),
+    /BENCH_LOADING: .*objects still joining \(the engine's word failed: Error: the session was replaced\)/,
+  )
 })
 
 test('the textures of an object that joins late hold the loading as long as the first ones, counted from its join', async (t) => {
@@ -130,4 +137,56 @@ test('a setting written mid-play is waited for: a program in flight, one landed 
   assert.equal(await warm(compilingRig(flying), 3), 9 + SCENE_QUIET_IMAGES)
   const joined = await warm(compilingRig(landed, joiningTill(9)), 3)
   assert.ok(joined >= 8 + SCENE_QUIET_IMAGES, `${joined} frames for an object in at 9`)
+})
+
+/** Lets what was asked be answered. */
+const heard = () => new Promise((next) => setImmediate(next))
+
+test('an image may miss an object while a program flies, lands or an object joins, and for the quiet images after; a calm scene’s never does', async () => {
+  const at = { flying: [] as string[], landed: 7 }
+  let join: Promise<void> = Promise.resolve()
+  const programs = { flying: () => at.flying, landed: () => at.landed }
+  const scene = createSceneQuiet(programs, () => join, 3)
+  const image = async () => {
+    await heard()
+    scene.push()
+    await heard()
+    return scene.incomplete
+  }
+  assert.deepEqual([await image(), await image()], [null, null])
+  at.flying = ['class']
+  assert.equal(await image(), 'programs compiling 1 (class)')
+  Object.assign(at, { flying: [], landed: 8 })
+  assert.equal(await image(), 'a program landed', 'the gap before the next program is asked')
+  assert.deepEqual(
+    [await image(), await image(), await image()],
+    ['a program landed 1 images before', 'a program landed 2 images before', null],
+  )
+  let through!: () => void
+  join = new Promise((done) => (through = done))
+  assert.equal(
+    await image(),
+    'objects still joining',
+    'asked as the image ended, out at its capture',
+  )
+  assert.equal(await image(), 'objects still joining')
+  through()
+  assert.equal(await image(), 'objects still joining 1 images before')
+})
+
+test('a reference is told by its own state as it ends, never by the live image before it', () => {
+  const at = { flying: [] as string[], landed: 7 }
+  const scene = createSceneQuiet({ flying: () => at.flying, landed: () => at.landed })
+  at.landed = 8
+  scene.push()
+  assert.equal(scene.incomplete, 'a program landed')
+  assert.equal(scene.aside()(), null, 'nothing under way while it drew')
+  const asked = scene.aside()
+  Object.assign(at, { landed: 9 })
+  assert.equal(asked(), null, 'a program of its own, landed before its samples')
+  at.flying = ['class']
+  const across = scene.aside()
+  assert.equal(across(), 'programs compiling 1 (class)')
+  Object.assign(at, { flying: [], landed: 10 })
+  assert.equal(across(), 'a program landed', 'some of its samples missed the object')
 })

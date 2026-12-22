@@ -15,7 +15,7 @@ import {
 import { countDeviceAnswers } from '../machine/deviceAnswers.ts'
 import { createClock, runFrames, settleLoading, type FrameRig } from './frames.ts'
 import { idleGpu } from './idleGpu.fixture.ts'
-import type { Programs } from './programWait.ts'
+import { SCENE_QUIET_IMAGES, createSceneQuiet, type Programs } from './programWait.ts'
 import { worldSettles } from './worldSettles.ts'
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
@@ -51,6 +51,7 @@ async function engineRig(t: TestContext, compileMs: number) {
     const mesh = object.mesh(geometry.box(1, 1, 1), surface)
     mesh.position.set(x, 0, 0)
     world.scene.add(mesh)
+    return mesh
   }
   add(0)
   const drawn = { images: 0 }
@@ -110,4 +111,47 @@ test('a deterministic play’s loading ends at the same image on a fast machine 
     })
   assert.ok(seen[0].programs > 0, 'the object asked programs of its own')
   assert.deepEqual(seen, [seen[0], seen[0], seen[0]])
+})
+
+test('an image of the engine is told incomplete from an object’s join to the last of its programs, in the gaps between them too; a calm scene or one that moves without end never', async (t) => {
+  const { rig, add, programs, settles } = await engineRig(t, 5)
+  const clock = createClock()
+  clock.frozen = true
+  await runFrames(rig, clock, 4)
+  const moving = add(3)
+  await settleLoading(rig, clock, 60_000)
+  const scene = createSceneQuiet(programs, settles)
+  rig.world.onFrame(() => scene.push())
+  /** Why each of `count` images may miss an object, read once it is drawn as a capture reads it. */
+  const images = async (count: number, before = (_: number) => {}) => {
+    const said: { why: string | null; flying: number }[] = []
+    for (let at = 0; at < count; at++) {
+      before(at)
+      await runFrames(rig, clock, 1)
+      said.push({ why: scene.incomplete, flying: programs.flying().length })
+    }
+    return said
+  }
+  const whole = (said: { why: string | null }[]) => said.every(({ why }) => why === null)
+  assert.ok(whole(await images(6)), 'calm')
+  const moved = await images(40, (at) => {
+    moving.position.set(3 + at / 10, 0, 0)
+    ;(moving.material as { color: { setRGB(r: number, g: number, b: number): void } }).color.setRGB(
+      at / 40,
+      0,
+      0,
+    )
+    rig.world.camera.position.set(at / 10, 0, 5)
+  })
+  assert.ok(whole(moved), `moving: ${JSON.stringify(moved.find(({ why }) => why))}`)
+  const joined = await images(3 * SCENE_QUIET_IMAGES, (at) => {
+    if (at === 0) add(2, material.meshPhysical({ clearcoat: 1 }))
+  })
+  const last = joined.findLastIndex(({ why }) => why !== null)
+  assert.ok(last >= SCENE_QUIET_IMAGES - 1 && last < joined.length - 1, `whole after ${last}`)
+  assert.ok(!whole(joined.slice(0, 1)) && joined.slice(0, last).every(({ why }) => why !== null))
+  assert.ok(
+    joined.slice(0, last).some(({ flying }) => flying === 0),
+    'no program in flight alone tells',
+  )
 })
