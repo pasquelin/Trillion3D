@@ -24,6 +24,8 @@ export const lightStore = () => {
     addLight: (record: SceneLight) => void (held.set(record.id, record), added.push(record.id)),
     setLight: (id: string, patch: Partial<SceneLight>) =>
       void held.set(id, { ...held.get(id)!, ...patch }),
+    replaceLight: (record: SceneLight) =>
+      void (held.delete(record.id), held.set(record.id, record), added.push(record.id)),
     removeLight: (id: string) => void held.delete(id),
   }
 }
