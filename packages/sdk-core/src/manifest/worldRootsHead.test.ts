@@ -3,12 +3,13 @@
 // index or a table that breaks its contract is refused, its field named.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 import { createHash } from 'node:crypto'
 import { headWorld, sharedWorld } from './worldRootsHead.fixture.ts'
 import { CHAIN_ACTOR } from './worldRoots.ts'
 import { cutWorldRoots, type WorldRootsCell } from './worldRootsCell.ts'
 import { readWorldRootsHead } from './worldRootsHead.ts'
-import { readWorldActors } from './worldRootsIndex.ts'
+import { readWorldActors, standingChildren } from './worldRootsIndex.ts'
 import { readWorldRoots } from './worldRootsTable.ts'
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
@@ -43,7 +44,7 @@ test('a world written one head a cell holds, cell for cell, what its one DAG is 
   assert.deepEqual([header.cells, entries.length], [cells.count, cells.count])
   let [clusters, bundles, several] = [0, 0, 0]
   for (const [rank, entry] of entries.entries()) {
-    const cell = readWorldRootsHead(bytesOf(entry.head), entry, header.worldActors),
+    const cell = readWorldRootsHead(bytesOf(entry.head), entry),
       stated = cells.at(rank)
     assert.deepEqual(contentOf(cell, bin), contentOf(stated, shared.bin), `cell ${rank}`)
     // The world's bundles are counted cell after cell.
@@ -109,9 +110,31 @@ test('every range is checked by its digest, and a head’s records decode withou
     assert.equal(sha256(bytesOf(range)), range.sha256)
   for (const entry of entries) {
     const read = (bytes: number) =>
-      readWorldRootsHead(bytesOf({ offset: entry.head.offset, bytes }), entry, header.worldActors)
+      readWorldRootsHead(bytesOf({ offset: entry.head.offset, bytes }), entry)
     assert.deepEqual(read(entry.recordBytes), read(entry.head.bytes))
   }
+})
+
+test('a cell says how many standing children it waits for, so that a late page is missed', () => {
+  const { header, entries } = headWorld()
+  const missing = (read: typeof entries) => {
+    const standing = standingChildren(read)
+    return entries.map(({ cell, children }) => children - (standing.get(cell) ?? 0))
+  }
+  // Cells 0 and 1 stand in cell 4, cells 2 and 4 in cell 5; cell 3 has no actor.
+  assert.deepEqual(
+    entries.map(({ children }) => children),
+    [0, 0, 0, 0, 2, 2],
+  )
+  assert.deepEqual(missing(entries), [0, 0, 0, 0, 0, 0])
+  assert.deepEqual(missing(entries.slice(1)), [0, 0, 0, 0, 1, 0], 'the page of cell 0 late')
+  // An actor of no cluster stands by its rows; one of neither is waited for by none.
+  assert.deepEqual(missing(entries.filter(({ cell }) => cell !== 2)), [0, 0, 0, 0, 0, 1])
+  assert.deepEqual(missing(entries.filter(({ cell }) => cell !== 3)), [0, 0, 0, 0, 0, 0])
+  assert.deepEqual(header.largest, {
+    clusters: maxOf(entries.map(({ clusters }) => clusters)),
+    nodes: maxOf(entries.map(({ nodes }) => nodes)),
+  })
 })
 
 test('a slot reaches as far as each actor under it may be drawn', () => {
