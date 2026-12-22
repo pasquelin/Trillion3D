@@ -366,8 +366,8 @@ export function startBounceLitPrograms(rt: WebgpuPagesRuntime) {
 }
 
 /** What a surface, or a light, asks of the lit program, a bit each: the lobes' code, the contact
- *  shadows' rays, the toon data. */
-export const NEEDS = { lobes: 1, contact: 2, toon: 4 } as const
+ *  shadows' rays, the toon data, the loop over a pixel's closures. */
+export const NEEDS = { lobes: 1, contact: 2, toon: 4, closures: 8 } as const
 
 const wide: DirectLightResources = frameRecord({})
 
@@ -380,6 +380,7 @@ export function wideKeyOf(rt: WebgpuPagesRuntime, needs: number) {
   imageSampledCuts(rt, wide)
   if (needs & NEEDS.lobes) wide.lobeless = false
   if (needs & NEEDS.contact) wide.contactless = false
+  if (needs & NEEDS.closures) wide.closures = true
   // After the sampled cuts, which decide the toon choice anew.
   if (needs & NEEDS.toon) wide.toonUnified = toonUnifiedOf(rt, litView(rt))
   widen(wide)
