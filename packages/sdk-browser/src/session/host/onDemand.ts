@@ -360,11 +360,9 @@ export function onDemand<M>(
     /** Whether its last round was refused and the pause before the next still runs: no wait is owed. */
     resting: () => module === undefined && refusals.pauseLeft() > 0,
     refused: () => refusals.refusal !== undefined,
-    /** Whether a round is in flight, the module not arrived: a read, no import started. */
     downloading: () => module === undefined && loading !== undefined,
     arrived: false,
-    /** `url`, the module's chunk in the CDN bundle, written there by the build: an import whose fetch
-     *  failed goes again to an address of that chunk's own (`importAddresses`). */
+    /** `url`, the module's chunk the build writes: where a failed fetch goes again (`importAddresses`). */
     at: (url: string) => targets.at(url),
     settled: () => loading ?? Promise.resolve(),
     async load(): Promise<M> {
