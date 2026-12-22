@@ -76,6 +76,9 @@ function assembleCut(parts: CutParts) {
     admit: rest.admit,
     /** What its growth made beside its tables, not in place yet (`cut/cutBuffers.ts`). */
     beside: { bytes: 0 },
+    /** Told the first and the count of the cluster records the host writes while wider ones are made
+     *  beside them (`slotGrowth.ts`); none, nothing is made. */
+    infoWritten: undefined as ((first: number, count: number) => void) | undefined,
     /** Where the cut says its lists' warnings — an overflow, caps refused —, set by the session
      *  that says them (`selection/selection.ts`); none, unsaid. */
     listNote: undefined as ListNote | undefined,

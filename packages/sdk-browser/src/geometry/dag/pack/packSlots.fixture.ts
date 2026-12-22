@@ -13,7 +13,7 @@ import { refitTree } from '../tree/treeRefitRun.fixture.ts'
 import type { DagRoot, PackedDag } from '../types.ts'
 import { packDagSelection } from './pack.ts'
 import { openCapacity } from './packCapacity.ts'
-import { SLOT_CLUSTERS, slotted, type SlotRoom } from './packSlots.ts'
+import { SLOT_CLUSTERS, slotsOf, slotted, type SlotRoom } from './packSlots.ts'
 
 const surface = sourceSurface(drawSourceOf(G.triangleMesh(G.standardSurface())))
 
@@ -42,7 +42,16 @@ export function packings(seed: number, count: number, scale = 1) {
     roots,
     placementsOf,
     whole: pack(),
-    cut: pack({ nodes: 3 * SLOT_CLUSTERS, count }),
+    cut: pack({ nodes: 3 * SLOT_CLUSTERS, count, ...takers(roots, placementsOf) }),
+  }
+}
+
+/** The clusters of the actors that take slots, and the most slots a packing takes for them. */
+function takers(roots: readonly DagRoot[], placementsOf: ReadonlyMap<number, number[]>) {
+  const actors = [...placementsOf.values()].map(([w]) => roots[w])
+  return {
+    clusters: actors.reduce((sum, { pages }) => sum + pages.length, 0),
+    most: 2 * actors.reduce((sum, root) => sum + slotsOf(root), 0),
   }
 }
 

@@ -9,7 +9,7 @@ import { lastAtMost } from '../../../../math/src/scalar/search.ts'
 import { memberShift } from './placement/placementTree.ts'
 import { deepestLevel } from './hierarchy.ts'
 import { infoAt, rootOfPacked } from '../selection/placements.ts'
-import { NO_PAGES, slotInfoBase } from './pack/packSlots.ts'
+import { NO_PAGES, slotInfoBase, slotOfShare, slotShare } from './pack/packSlots.ts'
 import type { PageResidency } from '../../gpu/core/selection.ts'
 
 /** The resident pages of every share by the level their descent must reach, counted in `levels`
@@ -125,12 +125,6 @@ type Readiness = {
  *  for a slot no actor holds (`PackedDag.slots`). */
 const linksOf = (packed: PackedDag, s: number) => packed.cutLinks[packed.shares[s]] ?? NO_PAGES
 
-/** The slot share `s` is (`PackedDag.slots`), -1 for any other share. */
-function slotAt({ slots }: PackedDag, s: number) {
-  const at = slots ? s - slots.firstShare : -1
-  return at >= 0 && at < slots!.count ? at : -1
-}
-
 /** Whether share `s` holds cluster record `n`. */
 const holds = (r: Readiness, s: number, n: number) =>
   n >= r.bases[s] && n - r.bases[s] < linksOf(r.packed, s).pageCount
@@ -141,9 +135,9 @@ function shareOf(r: Readiness, n: number) {
   for (let s = r.last, k = 0; k < 2 && s < r.bases.length; k++, s++)
     if (holds(r, s, n)) return (r.last = s)
   let s = lastAtMost(r.bases, n)
-  const at = slotAt(r.packed, s)
+  const at = slotOfShare(r.packed.slots, s)
   // A record past an actor's first slot is of the share of that one.
-  if (at >= 0) s = r.packed.slots!.firstShare + r.packed.slots!.heads[at]
+  if (at >= 0) s = slotShare(r.packed.slots!, r.packed.slots!.heads[at])
   return holds(r, s, n) ? (r.last = s) : -1
 }
 
@@ -162,7 +156,7 @@ function appendShares(r: Readiness) {
     from = r.states.length
   for (let s = from; s < packed.shares.length; s++) {
     const w = packed.shares[s],
-      at = slotAt(packed, s)
+      at = slotOfShare(packed.slots, s)
     r.bases.push(
       at < 0
         ? infoAt(packed.infoShift, w, packed.cutLinks[w].pageBase)

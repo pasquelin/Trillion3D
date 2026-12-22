@@ -189,9 +189,10 @@ export function createRecordTable() {
       return blocks.length
     },
     /** Copies every unique record into the final buffers, the cold ones from word `coldAt` — or,
-     *  from block `first` on, those a growth added. */
-    finish(clusters: Float32Array, coldWords: Float32Array, coldAt: number, first = 0) {
-      for (const block of blocks.slice(first)) copyBlock(block, { clusters, coldWords, coldAt })
+     *  from block `first` on, those a growth added. In steps, a block each. */
+    *finish(clusters: Float32Array, coldWords: Float32Array, coldAt: number, first = 0) {
+      for (const block of blocks.slice(first))
+        yield copyBlock(block, { clusters, coldWords, coldAt })
     },
     /** `records` records no placement holds, which none is found in: a slot's, written as an actor
      *  takes it (`packSlots.ts`). The first of them. */

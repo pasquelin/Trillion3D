@@ -8,6 +8,7 @@ import { admitBeside } from './cut/cutBuffers.ts'
 import { listCapFor } from './lists/listCap.ts'
 import { makeDagList } from './lists/listGrowth.ts'
 import { limitedCaps, sameListCaps, type CutListCaps } from './lists/cutListCaps.ts'
+import { growSlots } from './slotGrowth.ts'
 import { askVisibleCap, makeVisible } from './visible/visibleGrowth.ts'
 import { recutMain, recutView, type DagRuntimeState } from './runtime/runtimeState.ts'
 import type { CutTablesAt } from './uniforms.ts'
@@ -20,8 +21,8 @@ import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
  * in place at a frame's entry (`commitGrownTables`): its flags laid out anew for the lists' caps the
  * session asks (`holdListCaps`), its readout for the ranks its lists hold as what each readback
  * asked of them moves them (`askListCap`), its list of visible clusters for the room each
- * readback's peak asks (`../visible/visibleGrowth.ts`). No frame waits for them: every one cuts on
- * the tables in place, and no GPU list grows on demand — a cut past a cap draws what fits
+ * readback's peak asks (`../visible/visibleGrowth.ts`), its slots as the cells loaded ask more
+ * (`slotGrowth.ts`). No frame waits for them: every one cuts on the tables in place, and no GPU list grows on demand — a cut past a cap draws what fits
  * (`shader/listsWgsl.ts`).
  */
 
@@ -142,7 +143,8 @@ async function makeDagFlags(resources: DagResources, shape: FlagShape, aside: nu
 function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
   const reshape = state.reshape,
     visible = state.growVisible || resources.visibleCap
-  const ranks = state.growList || resources.listCap
+  const ranks = state.growList || resources.listCap,
+    slots = state.slots?.owed ?? 0
   state.reshape = undefined
   state.reshaping = reshape
   state.growList = 0
@@ -156,21 +158,25 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
   // process under the platform's default.
   const ended = createDeferred<void>()
   state.growing = ended.promise
-  // Every view's cut in hand stood on the old tables, or on none made: each cuts again.
   const settle = () => {
     state.growing = undefined
     state.reshaping = undefined
-    // What it made is the cut's own now, or freed.
+    // What it made is the cut's own now, or freed; every view's cut stood on the old tables.
     resources.beside.bytes = 0
     recutMain(resources.owner, state)
-    if (reshape || visible > resources.visibleCap)
+    if (reshape || visible > resources.visibleCap || slots)
       resources.owner.cuts.forEach((_, v) => recutView(resources.owner, v + 1))
   }
   const made: PendingGrowth[] = []
   void behind(state, async () => {
     let handed = false
     try {
-      const flagsMade = await makeGrownTables(resources, state, { reshape, visible, ranks }, made)
+      const flagsMade = await makeGrownTables(
+        resources,
+        state,
+        { reshape, visible, ranks, slots },
+        made,
+      )
       // `dispose` came meanwhile: nothing made outlives the growth.
       if (!made.length || state.disposed) return
       state.grown = {
@@ -196,13 +202,13 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
 }
 
 /** The tables a growth asks — the flags for `reshape`, the visible list of `visible` records, `out`
- *  of `ranks` — each made beside the cut's into `made`, within its share beside what was made
- *  before it; each refused said at once (`refusedCaps`, `refusedVisible`, `refusedList`). Whether
+ *  of `ranks`, the slots the `slots` asked owe — each made beside the cut's into `made`, within its
+ *  share beside what was made before it; each refused said at once (`refusedCaps`, `refusedVisible`, `refusedList`). Whether
  *  the flags were made. */
 async function makeGrownTables(
   resources: DagResources,
   state: DagRuntimeState,
-  { reshape, visible, ranks }: GrowthAsked,
+  { reshape, visible, ranks, slots }: GrowthAsked,
   made: PendingGrowth[],
 ) {
   // What the growth made so far, less what it replaces: the share each next table is made in.
@@ -230,15 +236,21 @@ async function makeGrownTables(
     ranks > resources.listCap
   )
     state.refusedList = ranks
+  if (slots) {
+    const growth = await growSlots(resources, state, slots, aside)
+    if (growth) made.push(growth)
+  }
   return flagsMade
 }
 
 /** What a growth asks of the cut's tables: its flags laid out anew for the caps `reshape` holds,
- *  its visible list of `visible` records, its readout of `ranks`. */
+ *  its visible list of `visible` records, its readout of `ranks`, its slots. */
 type GrowthAsked = {
   reshape: DagRuntimeState['reshape']
   visible: number
   ranks: number
+  /** The slots the loaded cells' actors ask, where more are owed; 0: none is. */
+  slots: number
 }
 
 /** The lists laid out for `asked` (`made`), its caps the cut's from now; or refused, their caps
@@ -262,9 +274,11 @@ function reshapeLists(
 }
 
 /** True when the flags must be laid out again, or the visible list must hold the room its peak
- *  asked, or `out` the ranks the cut's demand moved to — not the ones it holds. */
+ *  asked, or its tables the slots the loaded cells' actors ask, or `out` the ranks the cut's demand
+ *  moved to — not the ones it holds. */
 const growthAsked = (resources: DagResources, state: DagRuntimeState) =>
   !!state.reshape ||
+  !!state.slots?.owed ||
   state.growVisible > resources.visibleCap ||
   (state.growList > 0 && state.growList !== resources.listCap)
 

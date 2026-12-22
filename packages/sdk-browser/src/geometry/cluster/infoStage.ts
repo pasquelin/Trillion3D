@@ -30,8 +30,12 @@ export function createInfoStage(
     },
     /** Record `n` is a cluster the GPU has not measured. */
     measure: (n: number) => void toMeasure.add(n),
-    /** Every record staged sent, run by run, then the clusters to measure told to `measure`. */
-    flush(measure: (records: Uint32Array, count: number) => void) {
+    /** Every record staged sent, run by run, then the clusters to measure told to `measure`;
+     *  `wrote` is told each run. */
+    flush(
+      measure: (records: Uint32Array, count: number) => void,
+      wrote?: (first: number, count: number) => void,
+    ) {
       if (slots.size) {
         const ns = Uint32Array.from(slots.keys()).sort()
         for (let first = 0; first < ns.length;) {
@@ -51,6 +55,7 @@ export function createInfoStage(
               `Cluster records ${ns[first]}..${ns[end - 1]} lie past the info buffer (${buffer.size} bytes).`,
             )
           device.queue.writeBuffer(buffer, at, run, 0, length)
+          wrote?.(ns[first], end - first)
           first = end
         }
         slots.clear()

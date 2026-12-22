@@ -1,7 +1,8 @@
 // The world's HLOD actors seated in the slots of a camera cut's packing (`../pack/packSlots.ts`):
 // each loaded cell's actor takes one, and leaves it once the cell is let go.
 import { INFO_SHIFT_WORD, RECORD_SHIFT_WORD, ROOT_WORD } from '../frameTable.ts'
-import { seatActor, slotsOf, slotSpans, unseatActor } from '../pack/packSlots.ts'
+import { seatActor, slotsOf, slotSpans, unseatActor, type DagSlots } from '../pack/packSlots.ts'
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { UNSEATED } from '../../selection/placements.ts'
 import type { DagRoot } from '../types.ts'
@@ -26,7 +27,8 @@ export type CutSeats = {
   /** How many actors wait for slots that none leaves. */
   readonly waiting: number
   /** The slots the actors of the loaded cells ask, where they take most of the packing's
-   *  (`SLOTS_FULL`) or some wait for slots that none leaves; else 0: a cut of more slots is owed. */
+   *  (`SLOTS_FULL`) or some wait for slots that none leaves: more are owed (`../slotGrowth.ts`),
+   *  unless the packing holds the most it takes, or as many were refused (`RETRY_SLOTS`). Else 0. */
   readonly owed: number
   /** The cells whose actor is in slots it does not leave, or waits for some. */
   cells(): number[]
@@ -37,9 +39,13 @@ export type CutSeats = {
   takeMoved(visit: (w: number, was: number) => void): void
 }
 
-/** The part of its slots a packing's actors take before a cut of more is owed: made while the last
+/** The part of its slots a packing's actors take before more are owed: made while the last
  *  ones are still free, so the actors that load meanwhile wait for none. */
 const SLOTS_FULL = 3 / 4
+
+/** The slots more the loaded cells ask before those the device refused are asked again: an actor
+ *  loaded at a time asks no growth each. */
+const RETRY_SLOTS = 64
 
 /** An actor in slots, `at` the first: its placements, and whether it leaves it. */
 type Seat = { at: number; placements: readonly number[]; leaving: boolean }
@@ -51,6 +57,8 @@ type Seats = {
   taken: Uint8Array
   /** No slot before it is free. */
   firstFree: number
+  /** The slots asked as the device last refused more: none asked again before `RETRY_SLOTS` past. */
+  refused?: number
   waiting: Set<number>
   /** The slots the actors seated for good and those waiting ask. */
   asked: number
@@ -78,16 +86,20 @@ function placementsOf({ resources }: DagRun, cell: number) {
 const actorOf = ({ run }: Seats, placements: readonly number[]) =>
   run.resources.packed.worldSources[placements[0]] as DagRoot
 
-/** The first of `count` slots free in a row, -1 for none. */
+/** The first of `count` slots free in a row, of one block (`DagSlots.blocks`), -1 for none. */
 function freeSlots(s: Seats, count: number) {
   const { taken } = s
   while (taken[s.firstFree]) s.firstFree++
-  for (let at = s.firstFree, row = 0; at < taken.length; at++) {
-    row = taken[at] ? 0 : row + 1
-    if (row === count) return at + 1 - count
-  }
+  for (const block of slotsIn(s).blocks)
+    for (let at = Math.max(block.at, s.firstFree), row = 0; at < block.at + block.count; at++) {
+      row = taken[at] ? 0 : row + 1
+      if (row === count) return at + 1 - count
+    }
   return -1
 }
+
+/** The packing's slots. */
+const slotsIn = ({ run }: Seats): DagSlots => run.resources.packed.slots!
 
 /** Slots `at` on of actor `root` are taken, or free again. */
 function mark(s: Seats, at: number, root: DagRoot, taken: boolean) {
@@ -221,6 +233,11 @@ function settle(s: Seats) {
     mark(s, at, actorOf(s, placements), false)
     s.leaving--
   }
+  seatWaiting(s)
+}
+
+/** The actors that wait take the slots free. */
+function seatWaiting(s: Seats) {
   // Once so many in a row are not free, no actor that asks as many is tried.
   let refused = Infinity
   for (const cell of s.waiting) {
@@ -230,6 +247,43 @@ function settle(s: Seats) {
     if (seat(s, cell, placements)) s.waiting.delete(cell)
     else refused = count
   }
+}
+
+/** The slots the loaded cells' actors ask where more are owed (`CutSeats.owed`). Once the device
+ *  refused some, `RETRY_SLOTS` more are to be asked, and the room it gave instead near its end. */
+function owedOf(s: Seats) {
+  const { asked, refused, taken } = s,
+    waits = waitingOf(s) > 0
+  if (!waits && asked <= SLOTS_FULL * taken.length) return 0
+  if (taken.length >= slotsIn(s).most) return 0
+  if (refused === undefined) return asked
+  const full = waits || asked + RETRY_SLOTS > taken.length
+  return full && asked >= refused + RETRY_SLOTS ? asked : 0
+}
+
+/** How many slots more those owed take, the most first: as many again as are asked, half as many,
+ *  what is asked till a refusal is tried again and as much ahead (`RETRY_SLOTS`), else what is asked
+ *  alone — a row for the largest that waits at least —, within the most the packing takes. */
+function moreOf(s: Seats) {
+  const { asked, taken } = s,
+    held = taken.length
+  let largest = 0
+  for (const cell of s.waiting)
+    largest = Math.max(largest, slotsOf(actorOf(s, placementsOf(s.run, cell))))
+  const rooms = [2 * asked, Math.ceil(1.5 * asked), asked + 2 * RETRY_SLOTS, asked]
+  const counts = rooms.map((room, k) =>
+    clamp(Math.min(room, rooms[Math.max(0, k - 1)]) - held, largest, slotsIn(s).most - held),
+  )
+  return counts.filter((count, k) => count > 0 && (!k || count < counts[k - 1]))
+}
+
+/** The packing took more slots, empty (`../slotGrowth.ts`): the actors that wait take them. */
+function widen(s: Seats) {
+  const taken = new Uint8Array(slotsIn(s).count)
+  taken.set(s.taken)
+  s.taken = taken
+  s.run.uploadResidency.append()
+  seatWaiting(s)
 }
 
 /**
@@ -260,6 +314,14 @@ export function createSeats(run: DagRun): (CutSeats & { settle(): void }) | unde
     moved: new Map(),
     revision: 0,
   }
+  run.state.slots = {
+    get owed() {
+      return owedOf(s)
+    },
+    more: () => moreOf(s),
+    grown: () => widen(s),
+    refuse: (asked) => void (s.refused = asked),
+  }
   const live = () => !run.state.disposed && !run.state.dead
   return {
     hold: (cell) => live() && hold(s, cell),
@@ -273,7 +335,7 @@ export function createSeats(run: DagRun): (CutSeats & { settle(): void }) | unde
       return waitingOf(s)
     },
     get owed() {
-      return waitingOf(s) || s.asked > SLOTS_FULL * s.taken.length ? s.asked : 0
+      return owedOf(s)
     },
     cells: () => [
       ...s.waiting,

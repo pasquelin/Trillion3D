@@ -1,8 +1,8 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { createGpuDagSelection } from '../../geometry/dag/selection/selection.ts'
-import { packDagSelection, packSteps } from '../../geometry/dag/pack/pack.ts'
+import { packSteps } from '../../geometry/dag/pack/pack.ts'
 import type { PackedDag } from '../../geometry/dag/types.ts'
-import { runInSlices } from '../scheduling.ts'
+import { atOnce, runInSlices } from '../scheduling.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import { linkWorldCells, worldChain } from './worldRoot.ts'
@@ -119,17 +119,16 @@ async function packCut(
   capacity: DagCapacity | undefined,
   opening: boolean,
 ) {
-  const chain = worldChain(rt.context, roots),
-    slots = worldSlots(rt.context, roots, chain, !!capacity && capacity.ahead !== false),
-    // Slots are written after the packing: into its room, exact where none is asked.
-    asked = capacity ?? (slots && dagRootCounts(roots))
-  if (opening) return packDagSelection(roots, asked, chain, slots)
   let packed: PackedDag | undefined
-  await runInSlices(
-    (function* () {
-      packed = yield* packSteps(roots, asked, chain, slots)
-    })(),
-  )
+  const steps = (function* () {
+    const chain = worldChain(rt.context, roots),
+      slots = yield* worldSlots(rt.context, roots, chain, !!capacity && capacity.ahead !== false),
+      // Slots are written after the packing: into its room, exact where none is asked.
+      asked = capacity ?? (slots && dagRootCounts(roots))
+    packed = yield* packSteps(roots, asked, chain, slots)
+  })()
+  if (opening) atOnce(steps)
+  else await runInSlices(steps)
   return packed!
 }
 

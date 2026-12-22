@@ -1,9 +1,8 @@
 // The cells that hold their actor seat it in the session's cut, for the backend's life; a cut made to
-// replace it seats every one held, a step at a time; and more slots are owed as its seats say — asked
-// again after a device refusal once many more are, not at every image.
+// replace it seats every one held, a step at a time.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { followHeldCells, seatHeldCells, seatsDue, seatSteps } from './worldSeats.ts'
+import { followHeldCells, seatHeldCells, seatSteps } from './worldSeats.ts'
 
 type Rt = Parameters<typeof followHeldCells>[0]
 
@@ -12,12 +11,11 @@ function cutOf() {
   const told: [string, number][] = [],
     sat = new Set<number>(),
     seats = {
-      owed: 0,
       cells: () => [...sat],
       hold: (cell: number) => void (sat.add(cell), told.push(['hold', cell])),
       release: (cell: number) => void (sat.delete(cell), told.push(['release', cell])),
     }
-  return { told, seats, cut: { seats } as unknown as NonNullable<Rt['run']['gpuSelection']> }
+  return { told, cut: { seats } as unknown as NonNullable<Rt['run']['gpuSelection']> }
 }
 
 test('each cell that starts or stops holding its actor seats it in the running cut, till the end', () => {
@@ -73,20 +71,4 @@ test('a cut made beside seats the loaded cells one a step, then those that moved
   assert.deepEqual(told[0], ['release', 4], 'let go first: its slots serve the next')
   assert.ok(told.some(([what, cell]) => what === 'hold' && cell === 12))
   assert.deepEqual(cut.seats!.cells(), [7, 9, 12])
-})
-
-test('a cut of more slots is owed as its seats say; after a refusal, once 64 more are asked', () => {
-  const { cut, seats } = cutOf(),
-    rt = { run: { gpuSelection: cut }, growth: undefined } as unknown as Parameters<
-      typeof seatsDue
-    >[0]
-  assert.equal(seatsDue(rt), false)
-  seats.owed = 200
-  assert.equal(seatsDue(rt), true)
-  Object.assign(rt, { growth: { refusedSeats: 200 } })
-  assert.equal(seatsDue(rt), false)
-  seats.owed = 263
-  assert.equal(seatsDue(rt), false, 'one actor more asks no whole cut')
-  seats.owed = 264
-  assert.equal(seatsDue(rt), true)
 })
