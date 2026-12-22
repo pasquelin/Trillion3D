@@ -14,6 +14,7 @@ import { createSessionCut } from '../../frame/prepare/cut.ts'
 import { seatSteps, SLOT_FLOOR } from '../../frame/prepare/worldSeats.ts'
 import { runInSlices, yieldToEventLoop } from '../../frame/scheduling.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
+import { adoptGrownCut } from '../webgpuGrownCut.ts'
 import { startGrownCut } from './grownCutStart.ts'
 
 /** `cells` HLOD cells under a last one, of no actor, each of an actor of `clusters` clusters: one
@@ -124,6 +125,36 @@ function owing(rt: Awaited<ReturnType<typeof session>>['rt'], owed: number) {
   return seats
 }
 
+test('slots owed ask a cut beside, once; it seats the loaded cells before it takes its place', async () => {
+  const world = await session(2)
+  try {
+    const { rt } = world,
+      seats = owing(rt, 100),
+      said: unknown[][] = []
+    Object.assign(rt.context, { onContentRefused: (...words: unknown[]) => said.push(words) })
+    const { device } = rt.gpu
+    rt.gpu.device = undefined
+    assert.equal(startGrownCut(rt), false, 'made beside')
+    await rt.growth?.making
+    assert.equal(rt.growth?.ready, undefined, 'refused')
+    assert.match(String(said[0][0]), /HLOD actors/)
+    rt.gpu.device = device
+    startGrownCut(rt)
+    assert.equal(rt.growth?.making, undefined, 'none asked again for as many')
+    // None owed any more, then as many again: another day's need.
+    seats.owed = 0
+    startGrownCut(rt)
+    seats.owed = 100
+    startGrownCut(rt)
+    await rt.growth?.making
+    const made = rt.growth!.ready!.cut
+    assert.ok(adoptGrownCut(rt), 'adopted')
+    assert.equal(rt.run.gpuSelection, made)
+  } finally {
+    await world.dispose()
+  }
+})
+
 test('the cut made beside holds the loaded cells’ actors before it can take its place', async () => {
   const { world, rt, roots, load } = await worldSession(76),
     { selectionRoots } = rt.layout,
@@ -145,6 +176,29 @@ test('the cut made beside holds the loaded cells’ actors before it can take it
   } finally {
     SLOT_FLOOR.clusters = clusters
     selectionRoots.length = 2
+    await world.dispose()
+  }
+})
+
+test('a room past what is asked, refused, is asked again once much more is', async () => {
+  const world = await session(2)
+  try {
+    const { rt } = world
+    owing(rt, 100)
+    // The device refuses the first cut asked, the one with room ahead.
+    const device = rt.gpu.device!,
+      make = device.createBuffer.bind(device)
+    let refused = 0
+    device.createBuffer = (descriptor) => {
+      if (refused++ === 0) throw new Error('no room')
+      return make(descriptor)
+    }
+    startGrownCut(rt)
+    await rt.growth?.making
+    device.createBuffer = make
+    assert.ok(rt.growth!.ready, 'made at what is asked')
+    assert.equal(rt.growth!.refusedSeats, 100)
+  } finally {
     await world.dispose()
   }
 })
