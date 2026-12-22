@@ -72,6 +72,21 @@ export function firstOpening({ state }: WorldRuntimeParts, reopens: WorldReopens
 const onItsWay = (parts: WorldRuntimeParts, reopens: WorldReopens) =>
   ahead(parts, reopens, () => parts.contents.joining ?? parts.inputs.flying?.())
 
+/** What the world has on its way to its first frame, in words, empty with nothing: the steps
+ *  `onItsWay` waits for, then what its session says of its own (`MeasuredWorld.onItsWay`). A pure
+ *  read, for the report of a world that has drawn nothing (`../openWatch.ts`). */
+export function worldOnItsWay(
+  { resolves, contents, inputs, state }: WorldRuntimeParts,
+  reopens: Pick<WorldReopens, 'running'>,
+) {
+  const words: string[] = []
+  if (inputs.flying?.()) words.push('its models')
+  if (resolves.running) words.push('its meshes read and cut')
+  if (reopens.running) words.push('its session opening')
+  if (contents.joining) words.push('objects joining its session')
+  return words.concat(state.explorer?.onItsWay() ?? [])
+}
+
 /**
  * THE WORLD'S READINESS, which every wait for its image goes through (`world.awaitPages`, and
  * `capture` by it): settles on the session once it reflects every change made so far; null when

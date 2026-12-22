@@ -1,13 +1,17 @@
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { grantPending } from '../../gpu/core/errorScope.ts'
-import { pipelinesCompiling, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import {
+  compilingWords,
+  pipelinesCompiling,
+  pipelinesSettled,
+} from '../../lighting/deferred/compileLedger.ts'
 import { litProgramPending } from '../prepare/contractLight.ts'
 import { askFramePipelines, askFramePipelinesMoved } from './framePipelines.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { heldTargetGrant } from '../backend/state/gpu.ts'
 import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import { objectShadowTableAwaited } from '../../blend/objectShadow/objectShadowSelf.ts'
-import { DEVICE_ANSWER } from '../../diagnostic/why/names.ts'
+import { DEVICE_ANSWER, DEVICE_ANSWERS } from '../../diagnostic/why/names.ts'
 
 /** One answer the device may still owe the frame: its index in `DEVICE_ANSWERS` (`at`), whether it
  *  is pending, read without allocating (the held frame asks it every frame), and the promise it
@@ -75,6 +79,23 @@ export function deviceAnswering(rt: WebgpuPagesRuntime) {
     if (ANSWERS[i].pending(rt)) held = ANSWERS[i].at
   rt.run.heldOn = held
   return held >= 0
+}
+
+/** What a report says of pages on their way, the engine's queue's or a host's read's. */
+export const PAGES_LOADING = 'pages loading'
+
+/** What is on its way to the session's images from its device and its page queue, in words, for a
+ *  report of a load (`../../session/openWatch.ts`), empty with nothing: the programs in flight by
+ *  name, the lit one among them, the other answers in flight by theirs, the pages and the texture
+ *  tiles. A pure read, which asks no program: `litProgramPending`, which resolves one, is left out. */
+export function engineOnItsWay(rt: WebgpuPagesRuntime) {
+  const words = compilingWords(rt.gpu.device)
+  for (const { at, pending } of ANSWERS)
+    if (at !== DEVICE_ANSWER['lit program'] && at !== DEVICE_ANSWER.pipelines && pending(rt))
+      words.push(DEVICE_ANSWERS[at])
+  if (rt.services.residency.busy) words.push(PAGES_LOADING)
+  if (rt.vis.textures?.counters.pending) words.push('texture tiles loading')
+  return words
 }
 
 /** The answer a frame held on targets the device has not granted waits for
