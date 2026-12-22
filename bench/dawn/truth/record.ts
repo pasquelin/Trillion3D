@@ -59,6 +59,9 @@ export interface TruthRecord extends TruthSubject {
    *  (`../ghost/census.ts`); none in a record older than them. */
   census?: Record<string, number>
   refusals?: string[]
+  /** The programs compiling as its image ended, none for a whole one: a comparison with it is void
+   *  (`../report/voidPairs.ts`). */
+  compiling?: readonly string[]
   /** The camera it was drawn from, and its depth in metres where a window's mask reads it
    *  (`depthView.ts`). */
   camera?: CameraRecord

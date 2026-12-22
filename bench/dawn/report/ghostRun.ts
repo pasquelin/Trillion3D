@@ -29,6 +29,7 @@ import { poseMismatches, refuseOtherWorlds } from '../truth/samePoses.ts'
 import { refuseOtherPhases } from '../capture/phase.ts'
 import { shotName, type TruthRecord } from '../truth/record.ts'
 import { spread } from './summary.ts'
+import { wholeSegments } from './voidPairs.ts'
 
 /** The worst frames of a path kept as pictures: the first play's. */
 const KEPT_FRAMES = 4
@@ -66,6 +67,9 @@ export interface GhostBlock {
   floor: AaFloor | null
   /** The captures of another world than the one held to (`poseMismatches`). */
   poses: string[]
+  /** The captures left out, a picture of them taken while programs compiled (`wholeSegments`): with
+   *  any, no threshold is set, held or lowered. */
+  voids?: string[]
   thresholds: GhostThresholds | null
 }
 
@@ -135,7 +139,8 @@ export const judgedSegments = (report: { segments: readonly GhostSegment[] }) =>
 /**
  * The ghost block of `report`'s segments: held to `references` (`judged`), its plays refused by
  * name where one did not reach the references' world (`BENCH_GHOST_POSES`); or two live plays held
- * to each other (`aa`), a play of another world named in the block. Its captures are judged on
+ * to each other (`aa`), a play of another world named in the block. A capture taken while programs
+ * compiled is void: left out, said in the block (`voids`). Its captures are judged on
  * `threads` threads, each said by `say` as it is judged (`judgeGhost`).
  */
 export async function ghostBlock(
@@ -144,8 +149,8 @@ export async function ghostBlock(
   references: ReadonlyMap<string, TruthRecord> | null,
   { threads = judgeThreads(), say = (line: string) => console.error(line) } = {},
 ): Promise<GhostBlock> {
-  const segments = judgedSegments(report)
   const held = run.mode === 'judged' ? references : null
+  const { segments, voids } = wholeSegments(judgedSegments(report), held)
   if (held) for (const { captures } of segments) refuseOtherWorlds(captures, held)
   // Live plays drawn at two phases are refused by name before a capture is judged.
   for (const { captures } of segments) refuseOtherPhases(captures)
@@ -171,14 +176,16 @@ export async function ghostBlock(
     numbers,
     aa,
     floor: aaFloorOf(aa),
+    voids,
     poses: segments.flatMap(({ captures }) => poseMismatches(captures)),
-    thresholds: held
-      ? holdThresholds(
-          { page: run.page, path: run.path, numbers: medians },
-          run.thresholds,
-          run.tighten,
-        )
-      : null,
+    thresholds:
+      held && !voids.length
+        ? holdThresholds(
+            { page: run.page, path: run.path, numbers: medians },
+            run.thresholds,
+            run.tighten,
+          )
+        : null,
   }
 }
 

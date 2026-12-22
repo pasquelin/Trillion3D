@@ -171,3 +171,25 @@ test('plays of another world than the references’ are refused by name', async 
   const elsewhere = { segments: [{ name: 'walk', captures: moved }] }
   await assert.rejects(judge(elsewhere, ghost, references), { message: /^BENCH_GHOST_POSES/ })
 })
+
+test('a capture taken while programs compiled is left out, said, and sets nor holds no threshold (#1710)', async (t) => {
+  const { references, segments, ghost } = run(t)
+  const [sound, worse] = segments[0].captures
+  const late = worse.map((c) => (c.frame === 2 ? { ...c, compiling: ['resolve water'] } : c))
+  const walk = { name: 'walk', captures: [sound, late] }
+  const block = await judge({ segments: [walk] }, ghost, references)
+  assert.deepEqual(block.voids, ['walk-f00002: void: programs compiling 1 (resolve water)'])
+  assert.deepEqual(
+    block.paths[0].plays.map(({ frames }) => frames.map(({ error }) => error.mean)),
+    [
+      [0, 0],
+      [0, 0],
+    ],
+    'the image that misses an object weighs nowhere',
+  )
+  assert.deepEqual([block.thresholds, existsSync(ghost.thresholds)], [null, false])
+  assert.equal(ghostFails(block), false)
+  // Every capture void: a block with nothing judged.
+  const none = { name: 'walk', captures: [late.slice(2), late.slice(2)] }
+  assert.deepEqual((await judge({ segments: [none] }, ghost, references)).paths, [])
+})
