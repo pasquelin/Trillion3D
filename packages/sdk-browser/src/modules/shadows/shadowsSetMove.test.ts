@@ -49,7 +49,11 @@ test('a set made again with programs not compiled stays until they land: every i
   hold()
   Object.assign(rt.context, MOVED)
   const causes = heard(session)
+  // Programs in place, no layer held nor declared: none is noted as marked over the next set.
+  rt.vis.blendPipelines ??= { layerMarks: {} } as never
   await heldImages(session, held, 3)
+  assert.ok(rt.vis.blendPipelines!.layerMarks)
+  assert.equal(setMoveOf(rt.lights)!.marked, undefined)
   assert.equal(cache.times, 0, "the held set's cache kept: what its pages hold did not move")
   await landed(session, land, causes)
   const made = rt.lights.pagedShadow
