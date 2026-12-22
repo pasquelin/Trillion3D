@@ -28,6 +28,7 @@ import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../../lighting/shadows/pagedSha
 import { firstImageShown, trackOutcome } from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { layoutCompiles } from './pagedShadowPipelines.ts'
+import { layerMarksCompiles } from '../layerMarks/layerMarksStage.ts'
 import { pagedShadowVisualizeCompiles } from '../projection/visualizePass.ts'
 
 /** The name the next set's pipelines are tracked under while the set held stays. */
@@ -92,7 +93,8 @@ export function setMoveHeld(
   const { lights } = rt
   const move = setMoveOf(lights)
   const under = move?.from === pagedShadow ? move : undefined
-  if (under && sameAsk(under.asked, asked)) return !under.landed
+  if (under && sameAsk(under.asked, asked))
+    return !under.landed || awaitsLayerMarks(rt, device, under)
   if (!firstImageShown(device)) return false
   const maps = lastPlanMaps(rt, pagedShadow, move)
   if (!maps) return false
@@ -110,8 +112,33 @@ export function setMoveHeld(
   const view = pagedShadowVisualizeCompiles(device, rt.run.diagnostic, pagedShadow.res.layout, next)
   const compiles = set && view ? [...set, ...view] : (set ?? view)
   if (!compiles) return false
-  const made: SetMove = { from: pagedShadow, maps, asked, landed: false }
+  const marked = rt.vis.blendPipelines?.layerMarks
+  const made: SetMove = { from: pagedShadow, maps, asked, next, marked, landed: false }
   holdSetMove(lights, made)
+  trackMove(rt, device, made, compiles)
+  return true
+}
+
+/** Whether the set of `move`, its pipelines landed, waits on for the marks of the blended layers: blend programs that took the place of those
+ *  drawn at the move have none compiled over its tables yet. Asked once for each such programs, so that a refused stage holds no set. */
+function awaitsLayerMarks(rt: WebgpuPagesRuntime, device: GPUDevice, move: SetMove) {
+  const source = rt.vis.blendPipelines?.layerMarks
+  if (source === move.marked) return false
+  move.marked = source
+  const late = layerMarksCompiles(rt, device, move.next, sessionMapSettings(rt).shadows)
+  if (!late.length) return false
+  move.landed = false
+  trackMove(rt, device, move, late)
+  return true
+}
+
+/** The move `made` landed once `compiles` end, unless another took its place meanwhile. */
+function trackMove(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  made: SetMove,
+  compiles: Promise<undefined>[],
+) {
   // Each compile itself on the ledger, their end apart (`trackOutcome`): a refused one is no
   // landing, and owes a page's read no image.
   trackOutcome(
@@ -120,11 +147,10 @@ export function setMoveHeld(
     'swapped',
     MOVE_LABEL,
     () => {
-      if (setMoveOf(lights) !== made) return
+      if (setMoveOf(rt.lights) !== made) return
       made.landed = true
       rt.run.gate.resourcesChanged(CAUSE.programLanded)
     },
     (error: unknown) => rt.diag.diagnosticFailure(MOVE_FAILED, error),
   )
-  return true
 }
