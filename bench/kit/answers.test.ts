@@ -1,9 +1,9 @@
 // A bench frame begins once the files asked before it landed: a read is counted in flight from its
 // start to its end, on a counter a worker thread shares with the thread that started it; the wait
-// before a frame lasts until a round began no read — a digest the page asks among them —, and refuses by name a read still in flight
-// past its bound. Its workers are at rest once each says so, answering an ask behind the messages
-// posted to it: one held without spending any time — as a thread this machine does not serve —
-// is not.
+// before a frame lasts until a round began no read — a digest the page asks among them —, and
+// refuses by name a read still in flight past its bound. Its workers are at rest once each says so,
+// answering an ask behind the messages posted to it: one held without spending any time — as a
+// thread this machine does not serve — is not.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
