@@ -20,37 +20,50 @@ export function createLightHold(
   lands: (light: SceneLight, ended: () => void) => boolean,
   notify: () => void,
 ) {
-  /** What each held light was written with since the store took it, all of one it does not hold yet. */
-  const held = new Map<string, Patch>()
+  /** What each held light was written with since the store took it, all of one it does not hold yet;
+   *  `anew`, a record that takes the place of the store's whole. */
+  const held = new Map<string, { patch: Patch; anew: boolean }>()
   /** The light `id` as the host wrote it, `patch` over it. */
-  const written = (id: string, patch?: Patch) =>
-    ({ ...store().light(id), ...held.get(id), ...patch, id }) as SceneLight
+  const written = (id: string, patch?: Patch) => {
+    const waiting = held.get(id)
+    return {
+      ...(waiting?.anew ? {} : store().light(id)),
+      ...waiting?.patch,
+      ...patch,
+      id,
+    } as SceneLight
+  }
   /** The store given `patch` for the light `id`; whether it changed. */
-  const write = (id: string, patch: Patch) => {
-    if (store().light(id)) return store().set(id, patch)
-    store().add({ ...patch, id } as SceneLight)
+  const write = (id: string, patch: Patch, anew: boolean) => {
+    if (store().light(id)) {
+      if (!anew) return store().set(id, patch)
+      store().replace({ ...patch, id } as SceneLight)
+    } else store().add({ ...patch, id } as SceneLight)
     return true
   }
   /** Each held light whose programs landed, written. */
   const release = () => {
     let changed = false
-    for (const [id, patch] of held) {
+    for (const [id, { patch, anew }] of held) {
       if (lands(written(id), release)) continue
       held.delete(id)
-      changed = write(id, patch) || changed
+      changed = write(id, patch, anew) || changed
     }
     if (changed) notify()
   }
-  /** `patch` written to the light `id`, or held with what it was held from. */
-  const put = (id: string, patch: Patch) => {
-    const light = written(id, patch)
-    const whole = held.has(id) ? { ...held.get(id), ...patch } : patch
+  /** `patch` written to the light `id`, or held with what it was held from; `anew`, it takes the
+   *  place of the light's whole record. */
+  const put = (id: string, patch: Patch, anew = false) => {
+    const waiting = anew ? undefined : held.get(id),
+      light = anew ? ({ ...patch, id } as SceneLight) : written(id, patch),
+      whole = waiting ? { ...waiting.patch, ...patch } : patch,
+      replaces = anew || !!waiting?.anew
     if (lands(light, release)) {
       validateSceneLight(light)
-      held.set(id, structuredClone(whole))
+      held.set(id, { patch: structuredClone(whole), anew: replaces })
       return
     }
-    const changed = write(id, whole)
+    const changed = write(id, whole, replaces)
     held.delete(id)
     if (changed) notify()
   }
@@ -65,6 +78,14 @@ export function createLightHold(
       // Unknown: the store's own refusal.
       if (!held.has(id) && !store().light(id)) store().set(id, patch)
       put(id, patch)
+    },
+    /** The light of `light.id`, there already, given this record whole: no member of its former one
+     *  survives. */
+    replace(light: SceneLight) {
+      const { id } = light
+      // Unknown: the store's own refusal.
+      if (!held.has(id) && !store().light(id)) store().replace(light)
+      put(id, light, true)
     },
     remove(id: string) {
       if (held.delete(id) && !store().light(id)) return
