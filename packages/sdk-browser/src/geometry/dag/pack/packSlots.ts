@@ -173,13 +173,13 @@ function nextRecord({ shared, world, pageCount }: PackedDag) {
 }
 
 /** The pages a cut of `packed` lists at most, `more` slots taken: an actor's only while it lies in
- *  slots, so those of the slots and of what takes none, never each name the packing keeps. */
+ *  slots, so those of the slots and of what takes none, and never more than its roots name. */
 export const listedPages = (
   { pageCount, slots }: Pick<PackedDag, 'pageCount' | 'slots'>,
   more = 0,
 ) =>
   slots
-    ? Math.min(pageCount, slots.names - slots.clusters + (slots.count + more) * SLOT_CLUSTERS)
+    ? Math.min(slots.names, slots.names - slots.clusters + (slots.count + more) * SLOT_CLUSTERS)
     : pageCount
 
 /** What the tables of `packed` hold once it takes `count` slots more: its nodes, its records and its
