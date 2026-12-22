@@ -16,18 +16,17 @@ import { CULLING_STRIDE } from '../../../../sdk-core/src/contracts/writtenFormat
 export const DAG_NODE_FLOATS = 20,
   /** Numbers per node of the manifest's culling hierarchy (`page-codec-wasm/src/culling.rs`). */
   CULL_STRIDE = CULLING_STRIDE
-/** A culling node's fields in its manifest row of `CULL_STRIDE` numbers: its box (min, max), its
- *  LOD sphere, its error ceiling, its least own error, its first child and child count, its first
- *  page and page count. */
-export const CULL_MIN = 0,
-  CULL_MAX = 3,
-  CULL_SPHERE = 6,
-  CULL_CEIL = 10,
-  CULL_FLOOR = 11,
-  CULL_FIRST_CHILD = 12,
-  CULL_CHILD_COUNT = 13,
-  CULL_FIRST_PAGE = 14,
-  CULL_PAGE_COUNT = 15
+export {
+  CULL_MIN,
+  CULL_MAX,
+  CULL_SPHERE,
+  CULL_CEIL,
+  CULL_FLOOR,
+  CULL_FIRST_CHILD,
+  CULL_CHILD_COUNT,
+  CULL_FIRST_PAGE,
+  CULL_PAGE_COUNT,
+} from '../../../../sdk-core/src/manifest/cullingFields.ts'
 /** Words of a placement's row of `frames`, the host's words (`frameTable.ts`): nothing is derived
  *  into it (`shader/primitiveWgsl.ts`). */
 export const FRAME_ROW_WORDS = 10
