@@ -55,7 +55,7 @@ import {
  * THE PASSES. `thinWaterDepthPrepass` draws the water's depth first, `thinWaterTiledComposite`
  * and `thinWaterTiledSceneColorCopy` restrict the reflection composite and the scene copy to the
  * 8 by 8 tiles that hold water, `thinWaterWaveOps` lists those tiles with subgroup operations where the
- * device grants them, and `thinWaterOptimizedClear` copies the scene's depth over the view alone.
+ * device grants them, and `thinWaterOptimizedClear` changes nothing: WebGPU copies a depth texture whole.
  * `thinWaterUnderwaterFogWhenCameraIsAboveWater` lays the height fog on the scene copy behind the water, at the depths of the copy,
  * even when the camera is above the water.
  *

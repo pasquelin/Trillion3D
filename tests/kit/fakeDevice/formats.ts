@@ -63,9 +63,12 @@ export const isStorageFormat = (format: string, features: Features) =>
   STORAGE_FORMATS.has(format) ||
   (features.has('texture-formats-tier1') && TIER1_STORAGE_FORMATS.has(format))
 
+/** Whether `format` holds a depth or a stencil. */
+export const isDepthFormat = (format: string) => DEPTH_FORMATS.has(format)
+
 const isRenderable = (format: string, features: Features) =>
   RENDERABLE_COLOR.has(format) ||
-  DEPTH_FORMATS.has(format) ||
+  isDepthFormat(format) ||
   (format === 'rg11b10ufloat' && features.has('rg11b10ufloat-renderable'))
 
 /** The format a view of one aspect of `format` reads, when that aspect is a format of its own. */

@@ -74,8 +74,6 @@ export interface WaterFrame {
   /** The colour copy and the composite are drawn over the listed tiles alone. */
   tiledCopy: boolean
   tiledComposite: boolean
-  /** The extent the depth is copied over. */
-  extent: [number, number]
 }
 
 /** Which passes run over the tiles that hold water, listed from the water's depth (before the shading with the
@@ -207,9 +205,5 @@ function waterFrameOf(
     fieldSun,
     masked,
     ...tiling,
-    // The depth is copied over the view alone (`thinWaterOptimizedClear`), else over the whole texture.
-    extent: settings.thinWaterOptimizedClear
-      ? [width, height]
-      : [targets.waterDepth.width, targets.waterDepth.height],
   }
 }
