@@ -91,7 +91,7 @@ test('a void capture has no error against its truth, and moves neither the media
   assert.deepEqual([against.flip, against.median], [[null, null], null], 'a void truth judges none')
 })
 
-test('a ghost path leaves a void capture out of every play, by the plays or by the reference it is held to', () => {
+test('a ghost path leaves a void capture out of every play, by the plays or by a reference it is held to', () => {
   const play = (extra = {}) => [{ shot: 'walk-f0' }, { shot: 'walk-f1', ...extra }]
   const walk = { name: 'walk', captures: [play(), play({ incomplete })] }
   const left = { name: 'walk', captures: [[{ shot: 'walk-f0' }], [{ shot: 'walk-f0' }]] }
