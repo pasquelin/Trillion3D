@@ -97,7 +97,8 @@ export function installGpu(profile: {
   const frameTimer = process.env.BENCH_PASS_TIMER === 'off' ? closedTimer : timer
   const g = globals as unknown as Record<string, { prototype: Proto }>
   // The answers the device owes, which a frame lets land before the next (`settleDevice`).
-  const answers = countDeviceAnswers(g)
+  // `BENCH_LATE_PROGRAMS=<ms>`: each program compiled aside heard that late; off without it.
+  const answers = countDeviceAnswers(g, Number(process.env.BENCH_LATE_PROGRAMS ?? 0))
   counted(g.GPUQueue.prototype, 'submit', (_args, queue) => {
     if (quietNow) return
     add('submits')
