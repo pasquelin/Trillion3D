@@ -136,7 +136,7 @@ export function placementTreeShape(capacity: number, cellBase: number): Placemen
 }
 
 /** Every placement of `roots` seated in `tree`, in the order of the
- *  full build (`placementOrder`): a packing's, or a sleeping tree's as it wakes. */
+ *  full build (`orderSteps`): a packing's, or a sleeping tree's as it wakes. */
 export const seatMembers = (tree: PlacementTree, roots: readonly Ordered[]) =>
   atOnce(memberSteps(tree, roots))
 

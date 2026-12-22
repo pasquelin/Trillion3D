@@ -125,7 +125,7 @@ export const joinStart = (tree: PlacementTree) => ceilDiv(tree.count, TREE_SPAN)
 
 /**
  * Placements `batch`, appended to the packing in place, ordered as the full build orders its
- * members (`placementOrder`) and filling new groups from `joinStart`: each group's box covers its
+ * members (`orderSteps`) and filling new groups from `joinStart`: each group's box covers its
  * own members alone. Their order words, slots and groups' member counts; returns the tree nodes
  * whose words changed, increasing — the cells a ray now walks further, then the new groups, the
  * boxes of both left to the refit, which fits them again — and the member slots
