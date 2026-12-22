@@ -11,6 +11,7 @@ import { FINITE_SENTINEL, NO_INDEX } from '../../../../math/src/constants.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import {
   NODE_CHILD_COUNT,
+  TREE_RAY_COUNT,
   NODE_FIRST_CHILD,
   NODE_FIRST_PAGE,
   NODE_KIND,
@@ -52,7 +53,7 @@ function walk(
       treeWord: (node: number, word: number) => {
         read.add(node)
         const cell = cells[node]!
-        return word === NODE_CHILD_COUNT
+        return word === TREE_RAY_COUNT
           ? (cell.count ?? 0)
           : word === NODE_FIRST_CHILD
             ? (cell.first ?? 0)
@@ -173,9 +174,9 @@ function pick(tree: Node[], nodes: Node[], layers: number[], units: number[]) {
 test('of two placements of one plane, a pick names the one drawn over the other whichever cell the walk enters first', () => {
   // Each placement in a cell of its own, both met 8 along: of the tie, the walk enters the first cell first.
   const tree: Node[] = [
-    { ...ROOM, words: { [NODE_CHILD_COUNT]: 2, [NODE_FIRST_CHILD]: 1 } },
-    { ...FLAT, words: { [NODE_KIND]: TREE_GROUP, [NODE_CHILD_COUNT]: 1, [NODE_FIRST_CHILD]: 0 } },
-    { ...FLAT, words: { [NODE_KIND]: TREE_GROUP, [NODE_CHILD_COUNT]: 1, [NODE_FIRST_CHILD]: 1 } },
+    { ...ROOM, words: { [TREE_RAY_COUNT]: 2, [NODE_FIRST_CHILD]: 1 } },
+    { ...FLAT, words: { [NODE_KIND]: TREE_GROUP, [TREE_RAY_COUNT]: 1, [NODE_FIRST_CHILD]: 0 } },
+    { ...FLAT, words: { [NODE_KIND]: TREE_GROUP, [TREE_RAY_COUNT]: 1, [NODE_FIRST_CHILD]: 1 } },
   ]
   const own: Node = { ...FLAT, words: { [NODE_FIRST_PAGE]: 0, [NODE_PAGE_COUNT]: 1 } }
   for (const layers of [

@@ -6,7 +6,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
  *
  *  A word means what the node's kind says (`NODE_KIND`): the names below are a placement's own
  *  node's; the other kinds read some of the same words under names of their own (`NODE_PARENT`,
- *  `TREE_PARENT_ERROR`, `TREE_DRAW_NEAR`) and a reader of one never reads the name of another. */
+ *  `TREE_PARENT_ERROR`, `TREE_DRAW_NEAR`, `TREE_RAY_COUNT`) and a reader of one never reads the name of another. */
 export const NODE_MIN = 0,
   NODE_FIRST_CHILD = 3,
   NODE_MAX = 4,
@@ -58,6 +58,12 @@ export const TREE_PARENT_ERROR = 7,
  *  where they name several. `outsideGroupRootParent` culls the group whole only once the cut proves
  *  that one stand-in drawn (`shader/rootParentWgsl.ts`). */
 export const TREE_STAND_IN = 17
+
+/** On a node of the placement tree, in the word a placement's own node pads (`NODE_PAD`): how many of
+ *  its first children — members on a group — a ray walks. The HLOD actors, whose placements no ray
+ *  meets, lie last in the tree's order: the children past these hold them alone, or nothing
+ *  (`placement/placementTreePack.ts`, `tree/treeWalkWgsl.ts`). */
+export const TREE_RAY_COUNT = 19
 
 /** The low and high corners of node `n`'s box, `<name>Low(n)` and `<name>High(n)`, from the words
  *  `<name>Word(n,k)` of the table `name` names: the one corner reader of every walk, emitted by each
