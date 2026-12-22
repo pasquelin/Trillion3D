@@ -11,11 +11,13 @@ import { imagesPlayed } from './shots.ts'
 import { referenceEnvironment } from '../truth/settings.ts'
 import { watchDepth } from '../capture/depth.ts'
 import { warmUp } from '../capture/warmUp.ts'
+import { createSceneQuiet, createWaitLimit } from '../capture/programWait.ts'
+import { worldSettles } from '../capture/worldSettles.ts'
 import { gpuBusy } from '../machine/gpuBusy.ts'
 import { sessionFailure, worldFailure } from '../capture/sessionFailure.ts'
 import type { BenchOptions } from './options.ts'
 import { pageAddress, readPage, runPage } from '../page/page.ts'
-import { finishScript } from './finishScript.ts'
+import { loadPage } from './finishScript.ts'
 import { applyVariant, baselineOf, readVariants, type Variant } from './variants.ts'
 import { qualityLevels, type PlayQuality } from './benchQuality.ts'
 import { GHOST_STEP_MS } from './ghostOptions.ts'
@@ -112,17 +114,17 @@ export async function openPlay(options: BenchOptions, stem?: string) {
     applyVariant(world, baseline, previous, null)
   }
   // The device is the engine's own, asked when its session opens: frames run until it submits.
-  const deadline = performance.now() + options.timeoutS * 500
+  const unopened = () =>
+    `BENCH_DEVICE: the engine submitted nothing to a GPU device\n${worldFailure(world)}`
+  const holdLimit = createWaitLimit(gpu.answers.programs, options.timeoutS * 500, unopened)
   const held = {}
   // A deterministic play's world stands from its first frame: the frames its session takes to
   // open, as many as the machine's speed gives, live none of its time (#1598). They are counted.
   if (fixedStep()) standWorld(world, true)
   let opening = 0
   while (!gpu.held.device) {
-    if (performance.now() > deadline || sessionFailure(world, held))
-      throw new Error(
-        `BENCH_DEVICE: the engine submitted nothing to a GPU device\n${worldFailure(world)}`,
-      )
+    if (sessionFailure(world, held)) throw new Error(unopened())
+    holdLimit()
     browser.frame(clock.time)
     opening++
     await new Promise((done) => setTimeout(done, 1))
@@ -134,7 +136,10 @@ export async function openPlay(options: BenchOptions, stem?: string) {
   // and its loss prints the last.
   const log = options.childReport ? createFrameLog(framesLogOf(options.childReport)) : undefined
   if (log) console.error(`[bench] frame log: ${log.path}`)
-  const rig = { browser, gpu, world, log }
+  // The engine's own word on its joins: what a loading waits for beside the programs (#1710).
+  const settles = await worldSettles(options.engine.root, world)
+  if (!settles) console.error('[bench] the engine says nothing of its joins: programs alone')
+  const rig = { browser, gpu, world, log, settles }
   device.addEventListener('uncapturederror', (event) => {
     errors.push(String((event as GPUUncapturedErrorEvent).error.message).slice(0, 400))
     // A shader that does not compile never will: the play ends at the first such error.
@@ -164,20 +169,25 @@ export async function openPlay(options: BenchOptions, stem?: string) {
   clock.frozen = !pageClock
   log?.segment('warm-up')
   await warmUp(rig, clock, options.timeoutS * 500, 8)
-  log?.segment('loading')
-  await settleLoading(rig, clock, options.timeoutS * 500)
-  // A script that waits on its world's own time ends as the clock runs, a number of frames the same
-  // at every play (`finishScript`): the instant every play starts from is that many frames on.
-  log?.segment('script')
-  await finishScript(rig, clock, ran.script, options.name)
-  // The settings a run writes over the page's own, its script over (`--world`), said first; what
-  // they open anew lands at a standing clock, as the page's own loads did.
-  if (options.world) {
-    console.error(`[bench] ${applyOverride(world, options.world)}`)
+  /** What was asked lands at a standing clock. */
+  const load = async () => {
     clock.frozen = !pageClock
     log?.segment('loading')
     await settleLoading(rig, clock, options.timeoutS * 500)
   }
+  // A script that waits on its world's own time ends as the clock runs, a number of frames the same
+  // at every play: the instant every play starts from is that many frames on.
+  await loadPage(rig, clock, ran.script, options.name, load)
+  // The settings a run writes over the page's own, its script over (`--world`), said first; what
+  // they open anew loads as the page's own did.
+  if (options.world) {
+    console.error(`[bench] ${applyOverride(world, options.world)}`)
+    await load()
+  }
+  // The scene watched from its loading's end: what a capture may miss (#1710). The joins are asked for
+  // the images alone: a play that takes none keeps its main thread's time as it is.
+  const scene = createSceneQuiet(gpu.answers.programs, captures ? settles : undefined)
+  world.onFrame(() => scene.push())
   // A deterministic play's sequences restart here, as its view's first image finds them, and every
   // history then ages the same `warm` frames on every play, whatever its loading took (#1598).
   if (fixedStep()) world.diagnostic.restartSequences()
@@ -208,6 +218,7 @@ export async function openPlay(options: BenchOptions, stem?: string) {
     baseline,
     clock,
     rig,
+    scene,
     device,
     calibration,
     machine,
