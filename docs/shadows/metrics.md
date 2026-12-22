@@ -89,15 +89,21 @@ receiver's plane (depth with the normal), the normal, the shadow value. Pixels w
 Where the suns trace no ray (`shadowRayCountDirectional` 0, every level's default), their filtered read draws an
 edge one to two pixels wide; the penumbra their disk spreads (`angularRadius`) is drawn in the screen once the masks hold
 every shadow laid before the denoise, whatever `shadowDenoise` says (`pagedShadow/denoise/penumbraWgsl.ts`, the pass
-`pagedShadow.denoise` on the tiles of `pagedShadow.denoise.tiles`): its half width across the light the mean occluder distance of the
-shadowed pixels whose penumbra reaches the pixel times the tangent of the sun's angular radius, up to four
-tiles (32 pixels), hard at the contact. Its price: a 4-byte store a pixel a sun in the projection (the occluder's distance, a
-layer of the suns' mask past theirs: 4 bytes a pixel a sun of memory) and the two words of each tile of 8 × 8 pixels it writes with
-them: the suns that keep some light, and the widest penumbra of each in the tile. The tile pass lists by them the tiles a penumbra
-reaches, none under a shadow whose edge is hard, without a read of the mask (a frame of no penumbra writes none). On the
-pixels of the listed tiles, 17 shares read, with the distance, depth and normal of the shadowed ones, then 16
-to 32 shares, depths and normals, one a pixel of the penumbra's half width, a fifth more for the taps near the border between two
-pixels, about 1400 to 2100 operations; two scratch layers a sun.
+`pagedShadow.denoise` on the tiles of `pagedShadow.denoise.tiles`): each
+shadowed pixel spreads its shadow over the ellipse the sun's disk is on its surface, its occluder's distance times the tangent of the
+sun's angular radius across the light, each axis up to four tiles (32 pixels), hard at the contact. Past 32 pixels, as along a light
+that grazes the surface, the penumbra is narrower than the exact one. Its price: a 4-byte store a pixel a sun in the projection (the
+occluder's distance, a layer of the suns' mask past theirs: 4 bytes a pixel a sun of memory) and the two words of each tile of 8 × 8
+pixels it writes with them: for each sun, whether it keeps some light, and how far the widest penumbra of each of four bands (up to 4,
+8, 16 and 32 pixels) reaches. The tile pass lists by them the tiles a penumbra reaches with a light to spread, none under a shadow
+whose edge is hard, without a read of the mask (a frame of no penumbra writes none), and averages the tiles within the reach of a
+penumbra past 4 pixels into cells of 2, 4 and 8 pixels (`penumbraCellsWgsl.ts`), 4 reads a pixel.
+On the listed tiles, a group reads for its 64 pixels the pixels or the cells about its tile, once: some 16 texels a pixel by a narrow
+edge, 2 to 5 by a wide one. Each pixel then sums, of each band its tile holds, the 81 to 121 cells about it out of the group's memory, for the
+shadow and for the light. Memory: 4 bytes a pixel a sun for the filtered shares and 6 for the cells, 28 bytes a tile for the lists.
+
+On surfaces thinner than a cell (a branch before a far ground) the cells hold the surface most of their pixels lie on: a wide penumbra
+is not drawn there, and the pixel keeps its own share.
 
 ## The prefiltered distant shadow
 
