@@ -1,4 +1,16 @@
-import { createJobHeap, takeAdmissible } from './queueOrder.ts'
+import { createJobHeap, firstAdmissible } from './queueOrder.ts'
+
+/** What the heap orders a job by. */
+type AdmissionWord = { priority: number; order: number; bytes: number; slot: number }
+
+/** The job `firstAdmissible` finds, taken out of its heap as the queue takes it. */
+export function takeAdmissible<T extends AdmissionWord>(
+  ...[heap, ...room]: Parameters<typeof firstAdmissible<T>>
+) {
+  const job = firstAdmissible(heap, ...room)
+  if (job) heap.remove(job)
+  return job
+}
 
 /** A job as the heap and `takeAdmissible` read it, and the page it asks for. */
 type AdmissionJob = {
