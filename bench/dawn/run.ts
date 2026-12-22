@@ -211,12 +211,7 @@ const merged = truths && options.truthFrom ? withTruth(mergedPlays, truths) : me
 // (`BENCH_GHOST_ANCHOR`).
 const firstPlay = () =>
   judgedSegments(merged).flatMap(({ captures }) =>
-    (captures[0] ?? []).map(({ shot, path, census, refusals }) => ({
-      shot,
-      image: path,
-      census,
-      refusals,
-    })),
+    seenOf((captures[0] ?? []).map(({ path, ...capture }) => ({ ...capture, image: path }))),
   )
 const anchorLine = anchorRun
   ? holdRunToAnchor(anchorRun, truths ? seenOf(truths.values()) : firstPlay(), `${stem}-anchor`)

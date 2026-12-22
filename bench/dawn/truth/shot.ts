@@ -80,6 +80,8 @@ type ShotExtra = {
    *  (`../ghost/census.ts`). */
   census?: Record<string, number>
   refusals?: string[]
+  /** The programs compiling now, read as the truth's own image ends (`../report/voidPairs.ts`). */
+  compiling?: () => readonly string[]
   camera?: CameraRecord
   depth?: () => Promise<Float32Array>
 }
@@ -122,6 +124,7 @@ export async function takeTruth(
     })
     stoodStill(world, shot, before)
     if ('refused' in taken) return taken
+    const compiling = extra.compiling?.() ?? []
     const { data } = taken
     const seconds = Number(process.hrtime.bigint() - started) / 1e9
     for (let at = 3; at < data.length; at += 4) data[at] = 255
@@ -145,6 +148,7 @@ export async function takeTruth(
       ...(poses && { poses }),
       ...(census && { census }),
       ...(refusals && { refusals }),
+      ...(compiling.length && { compiling }),
       ...(camera && { camera }),
       ...(depth && { depth }),
     }

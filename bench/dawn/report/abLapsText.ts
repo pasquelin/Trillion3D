@@ -26,6 +26,8 @@ export type PoseImage = {
   differing: number
   largestStep: number
   held: [boolean, boolean]
+  /** Why the pair is void, a side read while programs compiled (`voidOf`): its numbers unsaid. */
+  void: string | null
 }
 
 /** What the A/B played: its switch, its sides' values, its rounds and segments. */
@@ -138,9 +140,9 @@ export function abPlayText(header: AbHeader, played: readonly Lap[], images: rea
           ['pose', 'differing pixels', 'of', 'largest step', 'held A', 'held B'],
           images.map((i) => [
             i.pose,
-            i.differing,
+            i.void ?? i.differing,
             i.pixels,
-            i.largestStep,
+            i.void ? '—' : i.largestStep,
             i.held[0] ? 'yes' : 'no',
             i.held[1] ? 'yes' : 'no',
           ]),

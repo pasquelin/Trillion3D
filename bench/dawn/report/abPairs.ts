@@ -7,9 +7,10 @@ import { readFileSync } from 'node:fs'
 import { decodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { firstDiffering } from '../capture/phase.ts'
 import { censusMoves, censusText, newRefusals, type Census } from '../ghost/census.ts'
+import { voidOf } from './voidPairs.ts'
 
 /** A capture as the pairs read it (`Capture`). */
-type Shot = { shot: string; path: string; phase?: string }
+type Shot = { shot: string; path: string; phase?: string; compiling?: readonly string[] }
 /** An image as decoded: RGBA8 rows, top first. */
 type Rgba = { width: number; height: number; rgba: Uint8Array }
 
@@ -32,7 +33,8 @@ export function pixelsApart(a: Rgba, b: Rgba) {
 }
 
 /** The images of `a` and `b` of one name, in `a`'s order, each pair apart (`pixelsApart`) with the
- *  two phases and the first index where they differ (`null` the same, or a side that read none). */
+ *  two phases and the first index where they differ (`null` the same, or a side that read none),
+ *  and why it is void where one was taken while programs compiled (`voidOf`). */
 export function abPairs(
   a: readonly Shot[],
   b: readonly Shot[],
@@ -46,6 +48,7 @@ export function abPairs(
     return [
       {
         shot: mine.shot,
+        void: voidOf(mine, other),
         ...pixelsApart(read(mine.path), read(other.path)),
         phases: { a: mine.phase ?? '—', b: other.phase ?? '—', differs: phases },
       },
@@ -54,13 +57,17 @@ export function abPairs(
 }
 
 /** The rows of the pairs' table: the image, its pixels apart, over 3 levels, the worst level, A's
- *  phase and B's (`=` where the same). */
+ *  phase and B's (`=` where the same); a void pair says why, and no number. */
 export const pairRows = (pairs: ReturnType<typeof abPairs>) =>
-  pairs.map(({ shot, differing, over3, worst, pixels, phases }) => [
+  pairs.map(({ shot, void: why, differing, over3, worst, pixels, phases }) => [
     shot,
-    `${differing} (${((100 * differing) / pixels).toFixed(2)} %)`,
-    String(over3),
-    String(worst),
+    ...(why
+      ? [why, '—', '—']
+      : [
+          `${differing} (${((100 * differing) / pixels).toFixed(2)} %)`,
+          String(over3),
+          String(worst),
+        ]),
     phases.a,
     phases.differs ? phases.b : '=',
   ])
@@ -110,9 +117,10 @@ export function refuseAbCensus(moved: readonly string[]) {
     )
 }
 
-/** Refuses by name sides drawn at two phases: the count, and the first pair with its first index. */
+/** Refuses by name sides drawn at two phases, a void pair aside: the count, and the first pair with
+ *  its first index. */
 export function refuseAbPhases(pairs: ReturnType<typeof abPairs>) {
-  const apart = pairs.filter(({ phases }) => phases.differs)
+  const apart = pairs.filter(({ phases, void: why }) => phases.differs && !why)
   if (!apart.length) return
   const [{ shot, phases }] = apart
   const { key, value, other } = phases.differs!

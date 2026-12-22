@@ -18,6 +18,7 @@ import {
   type Rgba,
 } from '../ghost/anchorGrid.ts'
 import { censusMoves, refuseNewRefusals, type Census } from '../ghost/census.ts'
+import { voidOf, type Compiled } from './voidPairs.ts'
 
 const ANCHOR_FORMAT = 'trillion3d-ghost-anchor/1'
 
@@ -40,14 +41,17 @@ export type Seen = { shot: string; image: string; census?: Census; refusals?: st
 
 const decodeFile = (image: string): Rgba => decodePng(readFileSync(image))
 
-/** References' records as an anchor reads them. */
-export const seenOf = (records: Iterable<Seen>): Seen[] =>
-  [...records].map(({ shot, image, census, refusals }) => ({
-    shot,
-    image,
-    ...(census && { census }),
-    ...(refusals && { refusals }),
-  }))
+/** References' records as an anchor reads them, those taken while programs compiled left out: what
+ *  an image may miss is no look to hold to (`voidOf`). */
+export const seenOf = (records: Iterable<Seen & Compiled>): Seen[] =>
+  [...records]
+    .filter((record) => !voidOf(record))
+    .map(({ shot, image, census, refusals }) => ({
+      shot,
+      image,
+      ...(census && { census }),
+      ...(refusals && { refusals }),
+    }))
 
 /** Every refusal `seen` holds, each once. */
 const refusalsIn = (seen: readonly { refusals?: string[] }[]) => [
