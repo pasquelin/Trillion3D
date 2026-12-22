@@ -53,7 +53,7 @@ export class Translator extends ExpressionTranslator {
     let returned = ''
     while (this.peek() !== '{') returned = this.next()
     this.integer = returned === 'u32' ? '>>>0' : returned === 'i32' ? '|0' : ''
-    return `function ${name}(${params}){${this.block().slice(1)}`
+    return `function${this.waiting.has(name) ? '*' : ''} ${name}(${params}){${this.block().slice(1)}`
   }
   block(): string {
     this.eat('{')
