@@ -1,7 +1,9 @@
 // A water body, its waves, a camera and a sun as the caustics' plan reads them, for the caustics' tests.
 import { WaterSurface } from '../../../../../sdk-core/src/fluids/waterSurface.ts'
-import type { CausticItem, CausticPlan, CausticView } from './causticPlan.ts'
+import type { CausticPlan, CausticView } from './causticPlan.ts'
 import { CAUSTIC_MAP_FLOATS, CAUSTIC_VIEW_FLOATS } from './layout.ts'
+
+type CausticItem = CausticView['items'][number]
 
 /** Waves about the level `level`, `amplitude` metres high at most; two, whose lengths divide 12 m. */
 export const wavesAt = (level: number, amplitude = 0.05) =>
