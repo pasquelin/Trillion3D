@@ -1,7 +1,7 @@
 /**
  * THE TRANSFER QUEUE: the jobs in their heap (`queueOrder.ts`), and those that read a range of a
  * file (`StreamPage.range`) indexed by where their range starts and ends in it. A transfer that
- * starts takes the first job its budget admits (`takeAdmissible`), and with it every queued range
+ * starts takes the first job its budget admits (`firstAdmissible`), and with it every queued range
  * end to end with its own in the same file, before and after, while their bytes fit what the budget
  * leaves: one request reads them all (`fetch.ts`). Ranges asked within a task are queued before
  * the pump runs (`queue.ts`), so the bundles a frame's cells ask side by side in the binary are one
@@ -69,29 +69,44 @@ function around(starts: Ends, ends: Ends, job: Job, room: number, heads: number)
   return { before, after }
 }
 
+/** The queued ranges by where they start and end in their file. */
+function createRangeIndex() {
+  const starts: Ends = new Map(),
+    ends: Ends = new Map()
+  return {
+    put(job: Job) {
+      if (!job.range) return
+      put(starts, job.range.file, job.range.offset, job)
+      put(ends, job.range.file, endOf(job), job)
+    },
+    remove(job: Job) {
+      if (!job.range) return
+      unput(starts, job.range.file, job.range.offset, job)
+      unput(ends, job.range.file, endOf(job), job)
+    },
+    around: (job: Job, room: number, heads: number) => around(starts, ends, job, room, heads),
+    clear() {
+      starts.clear()
+      ends.clear()
+    },
+  }
+}
+
 export function createTransferQueue() {
   const pages = createJobHeap<Job>(),
     heads = createJobHeap<Job>()
   const heapOf = (job: Job) => (job.head ? heads : pages)
   /** The heads on their way. */
   let reading = 0
-  const starts: Ends = new Map(),
-    ends: Ends = new Map()
-  const unindex = (job: Job) => {
-    if (!job.range) return
-    unput(starts, job.range.file, job.range.offset, job)
-    unput(ends, job.range.file, endOf(job), job)
-  }
-  const remove = (job: Job) => heapOf(job).remove(job) && (unindex(job), true)
+  const ranges = createRangeIndex()
+  const remove = (job: Job) => heapOf(job).remove(job) && (ranges.remove(job), true)
   return joined({
     get size() {
       return pages.size + heads.size
     },
     push(job: Job) {
       heapOf(job).push(job)
-      if (!job.range) return
-      put(starts, job.range.file, job.range.offset, job)
-      put(ends, job.range.file, endOf(job), job)
+      ranges.put(job)
     },
     /** Takes `job` out wherever it stands; false when it is not queued. */
     remove,
@@ -109,7 +124,7 @@ export function createTransferQueue() {
       reading += Number(job.head)
       if (!job.range) return [job]
       const room = Math.max(job.bytes, maxTransferBytes - activeBytes) - job.bytes
-      const { before, after } = around(starts, ends, job, room, HEADS_IN_FLIGHT - reading)
+      const { before, after } = ranges.around(job, room, HEADS_IN_FLIGHT - reading)
       const run = [...before.reverse(), job, ...after]
       for (const each of run)
         if (each !== job) {
@@ -125,8 +140,7 @@ export function createTransferQueue() {
     clear() {
       pages.clear()
       heads.clear()
-      starts.clear()
-      ends.clear()
+      ranges.clear()
     },
   })
 }
