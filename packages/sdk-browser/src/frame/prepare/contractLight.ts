@@ -387,27 +387,35 @@ export function wideKeyOf(rt: WebgpuPagesRuntime, needs: number) {
   return wide
 }
 
-/** The key of the lobed lit program: every code path before the first image, whose own key is not
- *  known whole; after it, that of the image with lobes (`wideKeyOf`), the one a surface that brings
- *  them waited for (`./surfacePrograms.ts`). */
-const lobedKeyOf = (rt: WebgpuPagesRuntime) =>
-  rt.gpu.device && firstImageShown(rt.gpu.device) ? wideKeyOf(rt, NEEDS.lobes) : FULL_CONTRACT
-
-/** By each frame entry (`startProgramsAhead`): the lobed lit program, started where the scene holds a
- *  lobed surface (`ShadeCensus.lobed`), whichever rows are resident, no frame held — the row a move
- *  streams in finds it made, and `askLobedPrograms` holds none. Prepare asked it already, held
- *  (`askLobedPrograms`): a session prepared finds it landed. */
-export function startLobedProgram(rt: WebgpuPagesRuntime) {
-  const { deferred } = rt.gpu
-  if (!deferred || lobedSettled.has(deferred)) return
-  if (!rt.vis.shadeCensus?.lobed || !wantsContractLighting(rt)) return
-  // Once nothing is left to wait for (landed, lent by a ready one or refused), the entries ask it
-  // no more.
-  if (!deferred.awaited(lobedKeyOf(rt))) lobedSettled.add(deferred)
+/** The key of the lobed lit program the frames wait for: every code path before the first image,
+ *  whose own key is not known whole; after it, the one the image binds, which any ready program that
+ *  lights it lends itself for — never the wide one, which no image asks (`startLobedProgram`). */
+function lobedKeyOf(rt: WebgpuPagesRuntime) {
+  if (!rt.gpu.device || !firstImageShown(rt.gpu.device)) return FULL_CONTRACT
+  const key = pickKeyOf(rt)
+  imageSampledCuts(rt, key)
+  key.lobeless = false
+  return key
 }
 
-/** The lightings whose lobed lit program a frame entry found settled (`startLobedProgram`). */
-const lobedSettled = new WeakSet<object>()
+/** By each frame entry (`startProgramsAhead`): the lit program with lobes whatever lights and objects
+ *  join (`wideKeyOf`), started where the scene holds a lobed surface (`ShadeCensus.lobed`), whichever
+ *  rows are resident, no frame held — the row a move streams in finds it made, and
+ *  `askLobedPrograms` holds none. Asked again where its key moved, never once it landed or was
+ *  refused. */
+export function startLobedProgram(rt: WebgpuPagesRuntime) {
+  const { deferred } = rt.gpu
+  if (!deferred || !rt.vis.shadeCensus?.lobed || !wantsContractLighting(rt)) return
+  const { device } = rt.gpu
+  const key = device && firstImageShown(device) ? wideKeyOf(rt, NEEDS.lobes) : FULL_CONTRACT,
+    asked = askedOf(key)
+  if (lobedSettled.get(deferred) === asked) return
+  if (!deferred.landing(key)) lobedSettled.set(deferred, asked)
+}
+
+/** The key, as one number (`askedOf`), whose lobed lit program each lighting's entries found settled
+ *  (`startLobedProgram`). */
+const lobedSettled = new WeakMap<object, number>()
 
 const contractResources: DirectLightResources = frameRecord({})
 
