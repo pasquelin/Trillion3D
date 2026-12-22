@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { headWorld, sharedWorld } from './worldRootsHead.fixture.ts'
 import { readWorldRootsHead } from './worldRootsHead.ts'
 import { everyEntry, indexedWorldRoots } from './worldRootsIndexed.ts'
+import { readWorldActors } from './worldRootsIndex.ts'
 import { readWorldRoots } from './worldRootsTable.ts'
 
 test('the index alone says of the chain what the table of the whole world does', () => {
@@ -23,6 +24,20 @@ test('the index alone says of the chain what the table of the whole world does',
   )
   assert.equal(bundles.length, table.bundles.length)
   assert.equal(pages.count, table.pages.count)
+})
+
+test('the world actors of the index are each cell’s, as the table of the whole world lists them', () => {
+  const { header, entries, bytesOf } = headWorld(),
+    table = readWorldRoots(sharedWorld().table)
+  const { objects, worldActors } = indexedWorldRoots(
+    header,
+    entries,
+    readWorldActors(bytesOf(header.actors), header),
+  )
+  assert.ok(worldActors.length > 0)
+  assert.deepEqual(worldActors, table.worldActors)
+  assert.deepEqual(objects.actorStart, table.objects.actorStart)
+  assert.deepEqual(objects.actors, table.objects.actors)
 })
 
 test('the world ranks the index gives a cell its bundles are those its head states', () => {
