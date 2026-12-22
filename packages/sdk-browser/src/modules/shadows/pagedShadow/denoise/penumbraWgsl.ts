@@ -28,6 +28,7 @@
  * those of the slanted box about the ellipses of all of them (`pnRegionOf`); a pixel then walks the cells of its own ellipse alone.
  */
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
+import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { PI } from '../../../../../../math/src/wgsl/constants.ts'
 import { DENOISE_BINDING, DENOISE_LIST_WGSL } from './denoiseWgsl.ts'
 import {
@@ -41,7 +42,7 @@ const PN_HELD = 1000
 
 /** `name`: what the cell of side `side` at the offset (x, y) takes of a disk whose axes reach `reach` pixels: the part of the cell
  *  under its ellipse, over the ellipse's area. The narrower axis is held to what a cell resolves. */
-const takenWgsl = (name: string, T: 'f32' | 'vec4f') => /* wgsl */ `
+const taken = (name: string, T: 'f32' | 'vec4f') => /* wgsl */ `
 fn ${name}(x:${T},y:${T},reach:vec2f,side:f32,along:vec3f)->${T}{
  let squares=max(reach*reach-(PN_FILTER_SPREAD+PN_CELL_SPREAD*side*side),vec2f(0.25*side*side));
  let far=x*x+y*y;
@@ -51,15 +52,25 @@ fn ${name}(x:${T},y:${T},reach:vec2f,side:f32,along:vec3f)->${T}{
  return saturate(rim/side+0.5)*(side*side/(PI*sqrt(squares.x*squares.y)+0.5*side*side));
 }`
 
-const PENUMBRA_WGSL = /* wgsl */ `
-@group(0) @binding(${DENOISE_BINDING.orig}) var pnCells:texture_2d_array<u32>;
-@group(0) @binding(${DENOISE_BINDING.result}) var dnOut:texture_storage_2d_array<${DENOISE_FORMAT.penumbra},write>;
+/** What the cells take of a disk, one at a time and the four pixels of a quad at once. */
+const PENUMBRA_TAKEN_WGSL = wgslBlock(
+  'PENUMBRA_TAKEN_WGSL',
+  [PI],
+  /* wgsl */ `
 /** The square of the radius, in pixels, of the disk that spreads an edge as the filtered read's own window did already, taken off
  *  the disk's: the two spreads add as squares. The window's variance is 10/12 of a texel's square, a disk's a quarter of its
  *  radius's: 0.4 to 1.5 for texels of a third to two thirds of a pixel, 0.9 on average. A cell, a pixel's too, spreads what it
  *  averages as well, by a third of its side's square: the narrow penumbras keep their exact width on average. */
 const PN_FILTER_SPREAD:f32=0.9;
 const PN_CELL_SPREAD:f32=1.0/3.0;
+${taken('pnTaken', 'f32')}
+${taken('pnTakenPixels', 'vec4f')}
+`,
+)
+
+const PENUMBRA_WGSL = /* wgsl */ `
+@group(0) @binding(${DENOISE_BINDING.orig}) var pnCells:texture_2d_array<u32>;
+@group(0) @binding(${DENOISE_BINDING.result}) var dnOut:texture_storage_2d_array<${DENOISE_FORMAT.penumbra},write>;
 /** The weight a pixel's own share keeps beside its cells': all of it where no cell holds its surface. */
 const PN_OWN:f32=0.002;
 const PN_HELD:i32=${PN_HELD};
@@ -156,8 +167,6 @@ fn pnGather(tile:vec2i,at:i32,r:PnRegion,band:u32,layer:i32){
  if(r.second){pnHeld[at+r.rows*r.columns]=second;}
  atomicMax(&pnLongest,u32(ceil(16.0*max(pnReachOf(first,band),pnReachOf(second,band)))));
 }
-${takenWgsl('pnTaken', 'f32')}
-${takenWgsl('pnTakenPixels', 'vec4f')}
 /** The pixel that gathers: its place, its surface's depth, normal, plane offset and ellipse. */
 struct PnEye{p:vec2i,z:f32,n:vec3f,plane:f32,shape:PnShape,}
 /** The weight, for the pixel's surface, of the surface \`w\` of the band's cell of first pixel q. */
@@ -362,4 +371,4 @@ fn pagedShadowDenoise(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation
 /** The program of the suns' penumbra (`PENUMBRA_WGSL`), on the denoise's bindings of a suns' array, the cells in the place of the mask as
  *  the projection wrote it (`denoisePass.ts`). */
 export const pagedShadowPenumbraWgsl = () =>
-  wgslProgram(PENUMBRA_WGSL, [DENOISE_LIST_WGSL, PENUMBRA_SURFACE_WGSL, PI])
+  wgslProgram(PENUMBRA_WGSL, [DENOISE_LIST_WGSL, PENUMBRA_SURFACE_WGSL, PENUMBRA_TAKEN_WGSL])
