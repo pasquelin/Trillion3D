@@ -325,11 +325,11 @@ const PAGED_SHADOW_TIGHT_BOX_WGSL = wgslBlock(
 
 /** A cluster's tight box where it has one (`pagedShadowTightBox`): a skin's cluster that deforms now — one at
  *  rest, cached as any still caster, weighs none and costs one test —, that wears no offset, no
- *  displacement and no voxels, of a placement of its own; in a session that draws copies of models'
+ *  displacement and no voxels; in a session that draws copies of models'
  *  instances, none (`copies`), each copy's cluster bounded as its whole box is. */
 const tightText = (copies: boolean) => `
  var tightBox=array<vec4f,2>(vec4f(0.0),vec4f(1.0));
- let tightened=${copies ? 'false' : `(flags&PAGED_SHADOW_RENDER_CAND_DEFORMING)!=0u&&!worldPlaced(w)&&record.wpo==0u&&!tessellated&&(record.flags&${FLAG_VOXEL}u)==0u&&pagedShadowTightBox(w,lo,hi,reach,high,low,axes,&tightBox)`};`
+ let tightened=${copies ? 'false' : `(flags&PAGED_SHADOW_RENDER_CAND_DEFORMING)!=0u&&record.wpo==0u&&!tessellated&&(record.flags&${FLAG_VOXEL}u)==0u&&pagedShadowTightBox(w,lo,hi,reach,high,low,axes,&tightBox)`};`
 
 /** The binding of the placements' records in the candidates of a session that draws copies of
  *  models' instances that fade (`copyCullWgsl.ts`): a session that draws none binds none. */
@@ -414,11 +414,9 @@ fn pagedShadowRenderCandidateFlags(word:u32)->u32{
 }
 /** The ball of the whole object a cluster of placement \`w\` belongs to, from the main view's eye
  *  (centre, then radius): the placement's world box, the instance's bounds, grown by its reach; the
- *  cluster's own ball (\`own\`) for a placement of the world DAG — its merged shells have no bounds
- *  of their own on the GPU — or one with no box. The object is what the draw distances judge whole,
+ *  cluster's own ball (\`own\`) for one with no box. The object is what the draw distances judge whole,
  *  all or nothing for every cluster of it. */
 fn pagedShadowRenderObject(w:u32,own:vec4f,reach:f32)->vec4f{
- if(worldPlaced(w)){return own;}
  let o=w*ROOT_BOX_DOUBLES;
  if(o+ROOT_BOX_DOUBLES>arrayLength(&rootBoxes)){return own;}
  var nonZero=false;
@@ -432,11 +430,10 @@ fn pagedShadowRenderObject(w:u32,own:vec4f,reach:f32)->vec4f{
 }
 /** The ball of the instance placement \`w\` is, from the main view's eye (centre, then radius): its
  *  local bounds' centre carried by its world and the half extent of those bounds scaled along each
- *  axis of the world (the roots pass's ball, \`composeRoot\`); \`other\` for a placement of the world
- *  DAG or one with no local bounds. What a map judges whether the instance stays out of the coarse
+ *  axis of the world (the roots pass's ball, \`composeRoot\`); \`other\` for one with no local
+ *  bounds. What a map judges whether the instance stays out of the coarse
  *  pages by, once for all its clusters. */
 fn pagedShadowRenderInstance(w:u32,other:vec4f)->vec4f{
- if(worldPlaced(w)){return other;}
  let o=w*ROOT_BOX_DOUBLES;
  if(o+ROOT_BOX_DOUBLES>arrayLength(&rootBoxes)){return other;}
  let radius=rootBoxes[o+10u];
@@ -483,7 +480,7 @@ fn pagedShadowRenderCaster(i:u32,w:u32){
  if(record.indexCount==0u||(record.flags&${FLAG_SPRITE}u)!=0u){return;}
  // An object that stands for a first-person one, or casts while hidden, is hidden by the view's filter and
  // casts all the same.
- if(!worldDraws(i,w)||(pagedShadowRenderFilteredOut(w)&&(roots.word&${MOBILITY_WORLD_SPACE | MOBILITY_HIDDEN_SHADOW}u)==0u)){return;}
+ if(worldCovers(w)||(pagedShadowRenderFilteredOut(w)&&(roots.word&${MOBILITY_WORLD_SPACE | MOBILITY_HIDDEN_SHADOW}u)==0u)){return;}
  let reach=casterReach(markReach(markOf(w)));
  var lo=boxMin(r);var hi=boxMax(r);
  if(hasBox(r)==0.0){

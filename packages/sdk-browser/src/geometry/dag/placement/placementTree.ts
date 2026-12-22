@@ -8,7 +8,7 @@
  * second traversal: an instance GROUP bounds up to `TREE_SPAN` placements, a CELL up to `TREE_SPAN`
  * nodes of the level below. Its top level starts the descent; a kept group deposits its placements,
  * each read where the descent reaches it (`placementTreeWgsl.ts`), and a rejected one costs its
- * members nothing. Every placement but the world DAG's is a member, wherever it sits in the packing, and
+ * members nothing. Every placement is a member, wherever it sits in the packing, and
  * the tree is laid out for the packing's capacity: the placements a growth appends in place fill
  * new groups in the order the full build gives them (`joinPlacementTree`). Its nodes, its order and
  * its list of members drawn whatever the view live in one record table of their own
@@ -16,7 +16,7 @@
  * placements' own nodes (`cellBase` on).
  * A group's members are consecutive in the tree's ORDER (`placementOrder.ts`): a partition's rows
  * by the cell they lie in, each cell's in groups of its own, else the placements on a Morton curve
- * of their positions, so a group is a patch of the world whatever order the scene lists its nodes
+ * of their positions, the HLOD actors last, layer by layer, so a group is a patch of the world whatever order the scene lists its nodes
  * in (`order`). A partition's rows are seated parked, before any cell places them, and the cells
  * take them from each mesh's free list in any order (`../../partition/rows.ts`): a row a cell
  * places takes a seat in a group its cell holds, whatever mesh it is of (`../tree/treeSeats.ts`).
@@ -62,7 +62,7 @@ type TreeLevel = { base: number; count: number }
  * from `cellBase` on; `depth` the levels it sets above a member's root. `order[k]` is the placement
  * member `k` names (`NO_INDEX` past the `count` live members, up to `capacity` — a member slot a
  * growth left before its new groups names none), `slot[w]` the member placement `w` is (`NO_INDEX`
- * for the world DAG). Its table on the device holds them (`../tree/treeTable.ts`).
+ * for one the room holds). Its table on the device holds them (`../tree/treeTable.ts`).
  */
 export type PlacementTree = {
   capacity: number
@@ -83,15 +83,14 @@ export type PlacementTree = {
 const groupsPlacements = (members: number) => members > TREE_SPAN
 
 /**
- * Whether `live` placements, `world` of them the world DAG's, take a tree once `held` were: when
+ * Whether `live` placements take a tree once `held` were: when
  * the slots a growth lays out for them — twice those held at least (`grownLength`) — are more
  * members than one group holds; at an open, none held, when the live members are. Decided from
  * the placements alone, as the GPU scene builds its instance hierarchy from the primitives it
  * holds, never from a room a packing keeps: a packing's tree waits asleep in its room until this
  * asks it (`PackedDag.roomTree`, `../pack/packAppend.ts`).
  */
-export const treeAsked = (held: number, live: number, world: number) =>
-  groupsPlacements(grownLength(held, live) - world)
+export const treeAsked = (held: number, live: number) => groupsPlacements(grownLength(held, live))
 
 /** The most members a tree holding `members` holds at its depth, two levels at least — the depth
  *  of any tree `treeAsked` asks of a growth within it —: laid out for more, it would set a level
@@ -118,38 +117,27 @@ function treeLevels(capacity: number) {
   })
 }
 
-/** The members a tree over `roots` holds: every placement but the world DAG's (`world`). */
-const membersOf = (roots: readonly unknown[], world: ReadonlySet<number>) =>
-  Array.from({ length: roots.length }, (_, w) => w).filter((w) => !world.has(w))
-
 /**
- * The tree laid out for `capacity` member slots and `worlds` placements, its nodes from `cellBase`
- * on, if they take one: no member seated yet (`seatMembers`).
+ * The tree laid out for `capacity` placements, a member slot each, its nodes from `cellBase` on, if
+ * they take one: no member seated yet (`seatMembers`).
  */
-export function placementTreeShape(
-  capacity: { members: number; worlds: number },
-  cellBase: number,
-): PlacementTree | undefined {
-  if (!groupsPlacements(capacity.members)) return undefined
-  const levels = treeLevels(capacity.members),
+export function placementTreeShape(capacity: number, cellBase: number): PlacementTree | undefined {
+  if (!groupsPlacements(capacity)) return undefined
+  const levels = treeLevels(capacity),
     nodes = new Float32Array(levels.reduce((sum, level) => sum + level.count, 0) * DAG_NODE_FLOATS)
   return {
-    ...{ capacity: capacity.members, count: 0, cellBase, levels, nodes },
-    order: new Uint32Array(capacity.members).fill(NO_INDEX),
-    slot: new Uint32Array(capacity.worlds).fill(NO_INDEX),
+    ...{ capacity, count: 0, cellBase, levels, nodes },
+    order: new Uint32Array(capacity).fill(NO_INDEX),
+    slot: new Uint32Array(capacity).fill(NO_INDEX),
     depth: levels.length,
     always: createMirroredKeys(),
   }
 }
 
-/** Every placement of `roots` but the world DAG's (`world`) seated in `tree`, in the order of the
+/** Every placement of `roots` seated in `tree`, in the order of the
  *  full build (`placementOrder`): a packing's, or a sleeping tree's as it wakes. */
-export function seatMembers(
-  tree: PlacementTree,
-  roots: readonly Ordered[],
-  world: ReadonlySet<number>,
-) {
-  const members = membersOf(roots, world)
+export function seatMembers(tree: PlacementTree, roots: readonly Ordered[]) {
+  const members = Array.from(roots.keys())
   tree.order.set(placementOrder(roots, members, TREE_SPAN))
   for (let k = 0; k < members.length; k++) tree.slot[tree.order[k]] = k
   tree.count = members.length

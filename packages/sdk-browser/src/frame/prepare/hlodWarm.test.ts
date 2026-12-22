@@ -41,19 +41,20 @@ test('a texture a graph reads is asked too, as the census lists it', () => {
 // actor's geometry again once the residency spent the ask, for the frames its count has left —
 // where it asked only as the count started and once at zero, the pages unasked in between.
 test('a warming actor asks its geometry again once its ask is spent, for the frames its count has left', () => {
-  // HLOD cell 0's actor: its root page, in no bundle, then a page in each of two bundles.
-  const dag = {
-    pages: [{ material: 0 }, { material: 0 }, { material: 0 }],
-    bundleOf: Int32Array.of(-1, 0, 1),
-    hlod: { cells: Int32Array.of(0, 0, 0), parent: Int32Array.of(-1) },
+  // HLOD cell 0's actor: its root page, held by its cell, then a page in each of two bundles.
+  const actor = {
+    hlod: { cell: 0, layer: 1 },
+    pages: [{ material: 0, holder: 0 }, { material: 0 }, { material: 0 }],
+    bundleOf: Int32Array.of(0, 1, 2),
   }
+  const dag = { chain: { parent: Int32Array.of(-1) }, actors: [actor] }
   // Its cell's content, 2 m to 3 m ahead of the eye.
   const content = Float64Array.of(-1, -1, -3, 1, 1, -2)
   const worldRoots = { dag, surfaces: [], table: { chain: { content } } }
   const { asked, asks, prefetch } = prefetchLog()
   let warmth: ActorWarmth | undefined
   const { setup, selectionUniforms, gate } = viewAhead()
-  const world = { warmWith: (given?: ActorWarmth) => void (warmth = given), pageBase: () => 100 }
+  const world = { warmWith: (given?: ActorWarmth) => void (warmth = given), actorBase: () => 100 }
   const rt = {
     context: { hlodWarmupFrames: 40, worldRoots },
     views: { mainImages: 0 },

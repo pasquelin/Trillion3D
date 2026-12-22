@@ -78,16 +78,10 @@ export type DagRoot = {
   localBox?: Float64Array
   /** Group links: what the cut rule's residency is derived from (`../cut/readiness.ts`). */
   structure?: ClusterStructureIndex
-  /** The world HLOD's alone (`geometry/hlod/worldHlod.ts`): each rank's HLOD cell, and each cell of the
-   *  chain's parent (-1 for a top cell), layer, actor's flags (`CHAIN_ACTOR`) and the rows its
-   *  actor places (`WorldRoots.rows`). */
-  hlod?: {
-    cells: Int32Array
-    parent: Int32Array
-    layer: Uint8Array
-    actor: Uint8Array
-    rows: Uint32Array
-  }
+  /** An HLOD actor's alone (`geometry/hlod/worldHlod.ts`): the HLOD cell of the world's chain it
+   *  stands for, and the HLOD level it draws as. Its row's index is the instance of the chain it lies
+   *  in (`worlds/worldLinks.ts`). */
+  hlod?: { cell: number; layer: number }
 }
 /** What a placement's cut residency is derived from, and where its pages sit in the packing and
  *  its primitive's shared nodes in the node table (`readiness.ts`). */
@@ -207,8 +201,8 @@ export type PackedDag = {
    *  cluster records: every placement of a share reads its residency and its readiness
    *  (`readiness.ts`), held once for it. */
   shares: number[]
-  /** The world DAG, when packed: its placements, each rank's HLOD cell, each placement's link to
-   *  its HLOD 0 cell and each cell's state (`worlds/worldLinks.ts`). */
+  /** The world's HLOD switch, when the session has one: each cell's actor placements, each
+   *  placement's link to its HLOD cell and each cell's state (`worlds/worldLinks.ts`). */
   world?: PackedWorld
   /** The cells and groups above the placements (`placement/placementTree.ts`), when they take one. */
   placementTree?: PlacementTree

@@ -216,13 +216,12 @@ test('a hit names the placement its row draws: a loaded model’s row its rank, 
     assert.deepEqual(hit?.hlod, hlod, 'the HLOD cell it lies in and the level it draws as')
     queue.dispose()
   }
-  // A world actor's page: its chain cell, at its actor's level — HLOD 3 of a cell of HLOD 2
+  // An HLOD actor's root: its chain cell, at its actor's level — HLOD 3 of a cell of HLOD 2
   // actors —, as the HLOD view paints it.
   const world = {
-    pages: [{ drawSource: { node: cell }, hlodLayer: 3 }],
+    pages: [{ drawSource: { node: cell } }],
     placement: { rows: { sources: [cell] }, index: 0 },
-    packedBase: 0,
-    hlod: { cells: Int32Array.of(4), layer: Uint8Array.of(0, 0, 0, 0, 2) },
+    hlod: { cell: 4, layer: 3 },
   }
   const { queue } = rig(1, { kernel: traceDouble, selectionRoots: [world] })
   assert.deepEqual((await queue.cast(ray(0)))?.hlod, { cell: 4, level: 3 })

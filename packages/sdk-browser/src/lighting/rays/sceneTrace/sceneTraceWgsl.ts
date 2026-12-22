@@ -56,10 +56,6 @@ const BLAS_STACK = RAY_TRACING_STACK
  *  slowest ray, and a ray that grazes a street walks the trees of every block along it, milliseconds on any machine. Past it the trace is incomplete: a nearer triangle may stay untested. */
 const ST_MOST_NODES = 512
 
-/** The bit of a placement's word in the table (`sceneTraceResources.ts`) that says it is a placement of the world DAG: the
- *  word then holds its instance in the bits under, and its structure is the world's directory. */
-export const SCENE_TRACE_WORLD_BIT = 0x80000000
-
 /** A cell's word in the table (`sceneTraceResources.ts`): the bit that says the cut draws the cell's actor, and under it
  *  (`SCENE_TRACE_CELL_OBJECT_MASK`) the object a hit on the actor is told to a hit table by (`StHit.object`), plus one: zero for an
  *  actor with none, which a hit then names `NO_INDEX`, as a miss does. */
@@ -222,7 +218,6 @@ const SCENE_TRACE_CONSTS = wgslConsts({
   ST_RECORD_BOX_MAX: R.boxMax,
   ST_RECORD_TRIANGLES: R.triangleCount,
   ST_RECORD_MASK_TRIANGLE: R.maskTriangle,
-  ST_WORLD_BIT: SCENE_TRACE_WORLD_BIT,
   ST_CELL_DRAWN: SCENE_TRACE_CELL_DRAWN,
   ST_OBJECT_MASK: SCENE_TRACE_CELL_OBJECT_MASK,
   ST_WIDTH: RAY_TRACING_WIDTH,
@@ -516,15 +511,23 @@ fn stPlacementEntry(w:u32,origin:vec3f,inverse:vec3f,limit:f32)->f32{
  if(all(low==high)){return stRay.tMin;}
  return rayBoxFrom(low,high,origin,inverse,stRay.tMin,limit);
 }
-/** The nearer of best and what the ray meets of placement w, its box met (stPlacementEntry): entered and taken into its primitive's space. A placement of the world DAG is entered as the world's directory, which enters the actors the cut draws (stActor). */
+/** Whether the ray may meet the HLOD actors of the instance placement w carries: it is there, kept from no ray, and not passed by as a mover (ST_SKIP_MOVING). Its box and its distance are its own cell's, never the directory's. */
+fn stCarries(w:u32)->bool{
+ if(w>=stParams.placements){return false;}
+ let at=stParams.cullWord+w*ST_CULL_WORDS;
+ let word=stTable[at];
+ if((word&ST_CULL_LEFT_OUT)==ST_UNDRAWN&&all(stVec3(at+ST_CULL_LOW)==stVec3(at+ST_CULL_HIGH))){return false;}
+ return (word&ST_CULL_MOVED)==0u||(stRay.flags&ST_SKIP_MOVING)==0u;
+}
+/** The nearer of best and what the ray meets of placement w, its box met (stPlacementEntry). */
 fn stEnter(w:u32,best:StHit)->StHit{
- if(stDone){return best;}
+ return stEnterRecord(w,stTable[stParams.placementWord+w],NO_INDEX,best);
+}
+/** The nearer of best and what the ray meets of record at placement w's pose: entered and taken into its primitive's space, or, where cells names the words of an instance's HLOD cells, as the world's directory, which enters the actors the cut draws (stActor). */
+fn stEnterRecord(w:u32,record:u32,cells:u32,best:StHit)->StHit{
+ if(stDone||record==NO_INDEX){return best;}
  // @cut members -> best keep: if(bitcast<f32>(w)<-1e30){stDone=true;}
- let slot=stTable[stParams.placementWord+w];
- if(slot==NO_INDEX){return best;}
- let world=(slot&ST_WORLD_BIT)!=0u;
- let record=select(slot,stParams.worldRecord,world);
- if(record==NO_INDEX){return best;}
+ let world=cells!=NO_INDEX;
  let at=record*ST_RECORD_WORDS;
  let nodes=stTable[at+ST_RECORD_NODES];
  if(nodes==0u){return best;}
@@ -535,7 +538,6 @@ fn stEnter(w:u32,best:StHit)->StHit{
  let entry=placementEnter(w,stParams.eyeXY,stParams.eyeZ,stRay.origin,stRay.direction);
  if(!entry.found||((stRay.flags&ST_SHADOW)!=0u&&(entry.mark&ST_CASTS_NO_SHADOW)!=0u)||((stRay.flags&ST_MEET_WORLD_SPACE)==0u&&(entry.mark&ST_WORLD_SPACE_ROOT)!=0u)){return best;}
  if(rayBoxFrom(stVec3(at+ST_RECORD_BOX_MIN),stVec3(at+ST_RECORD_BOX_MAX),entry.origin,rayInverseDirection(entry.direction),stRay.tMin,best.distance)>best.distance){return best;}
- let cells=select(NO_INDEX,stParams.cellsWord+(slot&~ST_WORLD_BIT)*stParams.cells,world);
  let inst=StInstance(w,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],entry.mirrored,(flags&ST_TWO_SIDED)!=0u,w,cells,!world&&stMasked(w,record,flags));
  // @cut triangles -> best keep: if(bitcast<f32>(inst.firstNode^inst.firstTriangle^inst.cells)+entry.origin.x+entry.direction.y<-1e30){stDone=true;}
  var hit:StHit;
@@ -583,12 +585,10 @@ ${placementTreeCast({
   cut: 'stComplete=false;',
 })}
  // @cut directory -> best keep: if(best.distance<-1e30){stDone=true;}
- // The tree holds no placement of the world DAG: a ray tries them past it, what the tree met already bounding them.
- if(stParams.treeRoot!=NO_INDEX){
-  for(var i=0u;i<stParams.worlds&&!stDone;i++){
-   let w=stTable[stParams.worldWord+i];
-   if(stPlacementEntry(w,origin,inverse,best.distance)<=best.distance){best=stEnter(w,best);}
-  }
+ // The HLOD actors' placements have no record: a ray enters the world's directory once an instance, what it met already bounding it.
+ for(var i=0u;i<stParams.worlds&&!stDone;i++){
+  let w=stTable[stParams.worldWord+i];
+  if(stCarries(w)){best=stEnterRecord(w,stParams.worldRecord,stParams.cellsWord+i*stParams.cells,best);}
  }
  if(best.hit&&(ray.flags&ST_ANY_HIT)==0u){
   // The triangle's normal in the world, the inverse transpose of the placement's linear part turning it,
@@ -629,19 +629,20 @@ ${placementTreeCast({
  * alone: its normal is not turned into the world. `ST_BARYCENTRIC` adds to a hit the weights of its triangle's second and third corners (`StHit.bary`), the point's coordinates in the triangle.
  *
  * Level 1 is the cast of the ray through the placement tree (`placementTreeCast`, as the ray query
- * casts its own), front to back; a packing too small for a tree tries its placements in turn, and the tree, which holds
- * every placement but the world DAG's, is followed by those (`stParams.worldWord`).
+ * casts its own), front to back; a packing too small for a tree tries its placements in turn. The world's HLOD actors follow,
+ * instance by instance (`stParams.worldWord`).
  * The members of a group are told apart by what the image's culling pass wrote of them once for the image
  * (`sceneCullWgsl.ts`: its word and its world box in the table, `stPlacementEntry`), in turn; a member the ray meets is
  * entered as the ray query enters its own (`placementEnter`). One the ray's line misses, one left out, or one without a record,
  * costs nothing more.
  *
- * A placement of the world DAG is entered as the file's directory of the world's HLOD actors, a tree over their boxes: each
+ * An instance of the world's HLOD is entered at the pose of the placement of one of its actors, which carries it (`stCarries`), as the
+ * file's directory of the actors, a tree over their boxes, whose nodes tell them apart at less cost than their placements: each
  * actor is a mesh of its own, as an instance of a scene is, with a structure of its own (its record), and is entered only
- * where the cut draws it this frame. The directory's entries name the actor and its HLOD cell, whose word in the placement's
+ * where the cut draws it this frame. The directory's entries name the actor and its HLOD cell, whose word in the
  * instance (`sceneTraceResources.ts`) says whether the cut draws the actor as its cell's (`CELL_DRAW.hlod`) — never when it
  * draws the cell as its placements, which are roots of their own — and the object a hit on it is told by. A hit names the
- * world's placement, the actor's record and the triangle in the file, whose cluster is the actor's cluster.
+ * placement that carries the instance, the actor's record and the triangle in the file, whose cluster is the actor's cluster.
  *
  * Level 2 walks the primitive's (or the actor's) structure, in the placement's space (a parameter along the ray
  * there is the world distance), by the engine's one wide traversal (`wideTraversal`), nearest child

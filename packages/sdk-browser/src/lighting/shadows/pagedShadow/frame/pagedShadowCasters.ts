@@ -1,7 +1,7 @@
 // Whether anything may cast into the shadow maps: the gate no set of them is made past
 // (`castingLights`, `pagedShadowPlan.ts`).
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { isWorldRoot } from '../../../../frame/prepare/worldRoot.ts'
+import { isWorldRoot } from '../../../../geometry/dag/worlds/worldLinks.ts'
 import {
   ANY_RANK,
   rootsRevision,
@@ -17,7 +17,7 @@ type CastersRead = { revision: number; roots: Roots; count: number; caster: numb
 const castersRead = new WeakMap<object, CastersRead>()
 
 /** Whether root `rank` of `roots` may cast into the shadow maps: in the scene (not parked) and not
- *  marked shadowless (`castShadow = false`), a world DAG's root always (its rows say it). */
+ *  marked shadowless (`castShadow = false`), an HLOD actor always (its rows say it). */
 function rootCasts(roots: Roots, rank: number) {
   const root = roots[rank]
   if (!root || root.parked) return false

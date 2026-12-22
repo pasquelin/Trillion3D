@@ -98,7 +98,7 @@ export function fitsDagRoots(packed: PackedDag, roots: readonly DagRoot[]) {
 /** Whether the tree asleep in `packed`'s room wakes with `count` placements more: when the
  *  placements, these with them, ask it (`treeAsked`). */
 const wakesWith = (packed: PackedDag, live: NonNullable<PackedDag['live']>, count: number) =>
-  !!packed.roomTree && treeAsked(live.worlds, live.worlds + count, packed.world?.roots.length ?? 0)
+  !!packed.roomTree && treeAsked(live.worlds, live.worlds + count)
 
 const newNodeSet = () => new Set<Float64Array>()
 
@@ -124,8 +124,8 @@ function fitsRoom(
   shared: PackShared,
   wakes: boolean,
 ) {
-  // The world DAG's links are laid out over every placement at once (`packWorldLinks`): it is
-  // packed with them all, never appended.
+  // An HLOD actor is its cell's in the tables the packing lays out (`packWorldLinks`): it is packed
+  // with every other root, never appended.
   if (roots.some((root) => root.hlod)) return false
   // The leaves of a tree that named no group hold no ball (`takesParents`): packed again, wide.
   if (!takesParents(packed) && roots.some((root) => rootParentOf(root))) return false
@@ -135,7 +135,7 @@ function fitsRoom(
     added = countRoots(
       roots,
       shared,
-      () => shift,
+      shift,
       (nodes) => shared.nodeBlocks.has(nodes),
       packed.parentNodes,
     )

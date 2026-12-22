@@ -8,7 +8,8 @@ import { WORLD_ROOTS_ROW_BYTES } from '../contracts/writtenFormats.ts'
 import { cellWorld } from '../../../sdk-browser/src/geometry/hlod/cellWorld.fixture.ts'
 import { cutWorldRoots, type WorldRootsCell } from './worldRootsCell.ts'
 import { encodeWorldRoots, encodeWorldRootsDag } from './worldRootsRecords.fixture.ts'
-import { readWorldRoots, readWorldRootsDag } from './worldRootsTable.ts'
+import { readWorldRootsDag } from './worldRootsDag.fixture.ts'
+import { readWorldRoots } from './worldRootsTable.ts'
 
 /** A cluster's and a group's columns, stated here again: where each number of a record lies. */
 const C = {

@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 import { createBlendCopyRecord } from '../../geometry/cluster/blendCopyRecord.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
-import { growRowItems, type Rebound } from './growth.ts'
+import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
+import { growRowItems, growRowRoots, type Rebound } from './growth.ts'
 import {
   createPlacementRows,
   growPlacementRows,
@@ -56,6 +57,28 @@ test('copies and items of a buffer read the larger one, on one view, and none is
     )
     assert.equal(items[index].matrix, copy.matrix, 'its item stands on the same view')
   })
+})
+
+test('a new row places a parked root of every HLOD actor its buffer places, one of any other', () => {
+  const from = createPlacementRows(1),
+    to = growPlacementRows(from, 3)
+  const root = (cell?: number) =>
+    ({
+      ...{ pages: [], world: placementWorld(from, 0), placement: { rows: from, index: 0 } },
+      ...(cell !== undefined && { hlod: { cell, layer: 0 } }),
+    }) as unknown as ClusterRoot<PageRec>
+  const grown = (roots: ClusterRoot<PageRec>[]) =>
+    growRowRoots(roots, from, to).map((one) => [one.hlod?.cell, one.placement!.index, one.parked])
+  assert.deepEqual(grown([root(4), root(7)]), [
+    [4, 1, true],
+    [4, 2, true],
+    [7, 1, true],
+    [7, 2, true],
+  ])
+  assert.deepEqual(grown([root()]), [
+    [undefined, 1, true],
+    [undefined, 2, true],
+  ])
 })
 
 test('the optional columns of the rows grow with them: copied where they exist, every new row unset', () => {

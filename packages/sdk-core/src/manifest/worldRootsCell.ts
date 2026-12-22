@@ -22,9 +22,10 @@ import { openWorldRootsDag, type WorldRootsDag } from './worldRootsTable.ts'
 
 /** A cell's cluster: its `words` — its level, its triangles, its actor's rank (the world's: the
  *  material it wears), its bundle inside the cell and its offset there, then its page's seven facts
- *  (`WorldRootsPageFacts`, in the DAG record's order) —, and its `measures` — its error and its
+ *  (its bytes on disk, vertex and index counts, attribute flags, decoded bytes, bytes in the pool
+ *  and place there) —, and its `measures` — its error and its
  *  replacement's (NaN for a root), its ball and its replacement's, its box. */
-const CELL_CLUSTER = {
+export const CELL_CLUSTER = {
   words: 12,
   level: 0,
   triangles: 1,
@@ -43,7 +44,7 @@ const CELL_CLUSTER = {
 
 /** A cell's group: its `words` — its level, then its children's and its outputs' first member and
  *  count in the cell's `members` —, and its `measures`, its error and its ball. */
-const CELL_GROUP = {
+export const CELL_GROUP = {
   words: 5,
   level: 0,
   children: 1,
@@ -57,6 +58,8 @@ const CELL_GROUP = {
 export type WorldRootsCell = {
   /** Its bundles in the binary's order, each needing only bundles of this list. */
   bundles: WorldRootsBundle[]
+  /** Each bundle's rank in the world's table: what a hold of the table's bundles names it by. */
+  bundleRanks: Uint32Array
   /** The bundles it holds while its actor is loaded, ascending (`WorldRoots.hlod`). */
   roots: number[]
   /** Its actor's rows: the bundle holding them, -1 for none, and their count. */
@@ -214,8 +217,10 @@ export function cutWorldRoots(table: WorldRoots, dag: Uint8Array) {
       const rows = table.rows.bundle[cell]
       const { words: clusterWords, measures: clusterMeasures } = CELL_CLUSTER,
         { words: groupWords, measures: groupMeasures } = CELL_GROUP
+      const bundleRanks = own([bundleAt, 1], bundleStart, cell)
       return {
-        bundles: Array.from(own([bundleAt, 1], bundleStart, cell), (bundle) => ({
+        bundleRanks,
+        bundles: Array.from(bundleRanks, (bundle) => ({
           ...table.bundles[bundle],
           dependencies: table.bundles[bundle].dependencies.map(local),
         })),

@@ -18,7 +18,7 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
  *  root cover. */
 export function setupPages(context: EngineContext, diag: WebgpuDiagnostics) {
   const { source, draws, metadata, indices } = context
-  // The world DAG beside the scene's pages as the cut's last root, when the scene streams one
+  // The world's HLOD actors beside the scene's pages, the cut's last roots, when the scene streams them
   // (`../../geometry/hlod/worldRecords.ts`).
   const scene = collectClusterPages(source, draws, metadata, indices, {
     allowMissing: true,

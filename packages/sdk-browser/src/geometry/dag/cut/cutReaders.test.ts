@@ -53,7 +53,7 @@ const shapeOf = (tree: PlacementTree) => {
 }
 
 test('a cut reads its placement tree’s shape as one object a tree, however often it is read', () => {
-  const tree = placementTreeShape({ members: 200, worlds: 200 }, 0)!
+  const tree = placementTreeShape(200, 0)!
   const packed: Packed = { placementTree: tree }
   const { cutTables } = readersOf(stubOf(packed))
   const first = cutTables()!.descent.tree
@@ -62,7 +62,7 @@ test('a cut reads its placement tree’s shape as one object a tree, however oft
   const other = readersOf(stubOf({ placementTree: tree }))
   assert.equal(other.cutTables()!.descent.tree, first, 'another cut over the tree too')
   // The packing takes a deeper tree: its own shape, made once in turn.
-  const grown = placementTreeShape({ members: 5000, worlds: 5000 }, 0)!
+  const grown = placementTreeShape(5000, 0)!
   packed.placementTree = grown
   const next = cutTables()!.descent.tree
   assert.deepEqual(next, shapeOf(grown))
@@ -84,7 +84,7 @@ test('a reading is one object while its tables hold, a new one from the read aft
     cold = table(),
     links: unknown[] = [],
     caps = {}
-  const tree = placementTreeShape({ members: 200, worlds: 200 }, 0)!
+  const tree = placementTreeShape(200, 0)!
   const moves: [string, () => void, (t: CutTables) => unknown, unknown][] = [
     ['a view made again', () => (stub.cutTables.nodes = view), (t) => t.views.nodes, view.view],
     ['the cold words', () => (stub.cutTables.cold = cold), (t) => t.cold, cold.view],

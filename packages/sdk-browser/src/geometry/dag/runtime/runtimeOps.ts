@@ -45,7 +45,7 @@ export type DagRun = ReturnType<typeof createDagDispatch> & {
   leaves: TreeLeaves | undefined
   /** The placements' world boxes (`../placement/placementBoxes.ts`). */
   boxes: PlacementBoxesTracker
-  /** The world cells' follower (`../worlds/worldFollow.ts`), none without a world DAG. */
+  /** The world cells' follower (`../worlds/worldFollow.ts`), none without a chain of cells. */
   links: LinkFollower | undefined
   /** The placements a send moved, each once, increasing (`posesMoved`). */
   moves: Int32Array

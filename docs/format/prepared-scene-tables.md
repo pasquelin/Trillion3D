@@ -310,4 +310,4 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
 - Writes `rust/hlod/chain/bundles.rs:pack_world`, `rust/hlod/chain/records.rs:encode_table`,
   `rust/hlod/chain/dag_records.rs:encode_dag`.
 - Reads `core/manifest/worldRootsTable.ts:readWorldRoots`,
-  `core/manifest/worldRootsTable.ts:readWorldRootsDag`, `core/manifest/worldRoots.ts:bundlePageRanges`.
+  `core/manifest/worldRootsCell.ts:cutWorldRoots`, `core/manifest/worldRoots.ts:bundlePageRanges`.

@@ -21,10 +21,10 @@ import type { PlacementOf } from '../../placement/rows/rows.ts'
 /** What the tracker reads of a cut's root. */
 export interface TrackedRoot {
   readonly mesh?: number
-  /** Set on the world DAG's root, which places no mesh itself (`hlodObjects.ts`). */
-  readonly hlod?: unknown
-  /** A stand-in for it (`hlodObjects.ts`): the field of an HLOD cell's actors it places, the instance
-   *  of the world DAG it lies in and the rank of the cut's root it stands for. */
+  /** An HLOD actor's cell (`DagRoot.hlod`): it places no mesh itself (`hlodObjects.ts`). */
+  readonly hlod?: { readonly cell: number; readonly layer: number }
+  /** A stand-in for it (`hlodObjects.ts`): the field of its HLOD cell it places, the instance
+   *  of the world's chain it lies in and the rank of the cut's root it stands for. */
   readonly field?: MeshField
   readonly instance?: number
   readonly standsFor?: number
@@ -41,7 +41,7 @@ export interface TrackedRoot {
   /** Set on a generation a class move replaced (`ClusterRoot.retired`): parked for good beside the
    *  live one, which places the same mesh at the same world — it places nothing. */
   readonly retired?: boolean
-  /** The root's mark (`MARK_BITS`): how it casts, whether it is the world DAG's. */
+  /** The root's mark (`MARK_BITS`): how it casts, whether it is an HLOD actor. */
   readonly mark?: number
   /** The distances it is drawn at, as its records take them (`ObjectSource.drawDistance`). */
   readonly drawDistance?: ObjectSource['drawDistance']
@@ -90,7 +90,7 @@ const MOST_NAMED = 4 * MAX_PARTIAL_REGIONS
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
 
 /** The instance the records of `root`'s placement at rank `rank` of the roots name: its rank, or for
- *  the stand-in of an HLOD cell's actors the rank of the world DAG's root it stands for. */
+ *  the stand-in of an HLOD actor the rank of the actor's root it stands for. */
 const instanceOf = (root: TrackedRoot, rank: number) => root.standsFor ?? rank
 
 const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark: number) =>

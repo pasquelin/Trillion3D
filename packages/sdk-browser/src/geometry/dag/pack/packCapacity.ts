@@ -77,11 +77,8 @@ export function openCapacity(roots: readonly DagRoot[]): DagCapacity {
  *  members, up to the most its placement tree holds at its depth. Each batch a growth appends fills
  *  groups of its own (`joinStart`), so a room of a few placements past its members would hold one
  *  join, and every join after it would wait for a cut made beside — out of the image that follows. */
-export function placementRoom(roots: readonly DagRoot[]) {
-  const world = roots.reduce((count, root) => count + (root.hlod ? 1 : 0), 0),
-    members = roots.length - world
-  return world + Math.min(members + OPEN_ROOM.placements, treeLevelCapacity(members))
-}
+export const placementRoom = ({ length }: readonly DagRoot[]) =>
+  Math.min(length + OPEN_ROOM.placements, treeLevelCapacity(length))
 
 /** The least primitive nodes and records a growth's room (`DagCapacity.ahead`) keeps past the
  *  live ones: a few primitives joining a large world pack nothing again. */
@@ -98,11 +95,11 @@ export const roomFor = (held: number, absolute: number | undefined, room?: DagCa
  *  an instance's root that no node holds yet (`packParents.ts`), and the nodes' total —, their
  *  levels summed level by level: pass
  *  `L`'s queue only holds entries of level `L`, so this total upper-bounds it, and the pass launches
- *  flat. Placement `w`'s levels lie `shift(w)` below the placement tree's (`../placement/placementTree.ts`). */
+ *  flat. A placement's levels lie `shift` below the placement tree's (`../placement/placementTree.ts`). */
 export function countRoots(
   roots: readonly DagRoot[],
   shared: PackShared,
-  shift: (w: number) => number = () => 0,
+  shift = 0,
   holds: (nodes: Float64Array) => boolean = () => false,
   parentNodes: ReadonlyMap<string, number> = new Map(),
 ) {
@@ -111,18 +108,17 @@ export function countRoots(
     nodes = 0
   const levels: number[] = [],
     seen = new Set<Float64Array>()
-  roots.forEach((root, w) => {
+  for (const root of roots) {
     const culling = cullingOf(root),
       sizes = levelSizesOf(culling, shared),
-      below = shift(w),
       count = culling.nodes.length / culling.stride
     pages += root.pages.length
     entries += count
     if (!seen.has(culling.nodes) && !holds(culling.nodes)) nodes += count
     seen.add(culling.nodes)
     for (let level = 0; level < sizes.length; level++)
-      levels[level + below] = (levels[level + below] ?? 0) + sizes[level]
-  })
+      levels[level + shift] = (levels[level + shift] ?? 0) + sizes[level]
+  }
   const parents = newParents(roots, parentNodes)
   return { pages, entries, nodes: nodes + parents, parents, levels }
 }
@@ -136,18 +132,12 @@ export function dagRootCounts(roots: readonly DagRoot[]): DagCapacity {
 
 /**
  * What a packing of `roots` at `capacity` holds before any is written: its live counts, the
- * placement tree over every placement but the world DAG's — wherever they sit, each starting its
- * own descent —, laid out for the capacity's placements and seated when its rule asks
- * (`treeAsked`), and its levels: a member's lie below a seated tree's. The world DAG's ranks are
- * named (`PackedWorld.roots`), so a packing that holds it keeps room as any other, its links laid
- * out for every placement the room takes.
+ * placement tree over every placement, laid out for the capacity's placements and seated when its
+ * rule asks (`treeAsked`), and its levels: a member's lie below a seated tree's.
  */
 export function packPlan(roots: readonly DagRoot[], shared: PackShared, capacity?: DagCapacity) {
-  const worldRoots = worldRanks(roots),
-    isWorld = new Set(worldRoots),
-    room = capacity,
-    worlds = Math.max(roots.length, room?.worlds ?? 0),
-    members = worlds - worldRoots.length
+  const room = capacity,
+    worlds = Math.max(roots.length, room?.worlds ?? 0)
   // The tree's nodes follow the primitives' shared ones: an append adds none of either.
   const first = countRoots(roots, shared)
   // A growth's room for a packing that names groups above instances' roots also keeps a node for
@@ -155,15 +145,15 @@ export function packPlan(roots: readonly DagRoot[], shared: PackShared, capacity
   // in the room finds its group's node and no cut is made again for the want of one.
   const parentRoom = room?.ahead && first.parents > 0 ? Math.max(0, worlds - roots.length) : 0
   const primitiveNodes = roomFor(first.nodes, room?.primitiveNodes, room) + parentRoom
-  // Laid out for the room's members, the tree is seated when the placements ask it, else it sleeps
+  // Laid out for the room's placements, the tree is seated when the placements ask it, else it sleeps
   // in the room (`roomTree`) and adds no level until an append wakes it (`packAppend.ts`).
-  const laid = placementTreeShape({ members, worlds }, primitiveNodes),
-    asked = laid && treeAsked(room?.held ?? 0, roots.length, worldRoots.length)
-  if (asked) seatMembers(laid, roots, isWorld)
+  const laid = placementTreeShape(worlds, primitiveNodes),
+    asked = laid && treeAsked(room?.held ?? 0, roots.length)
+  if (asked) seatMembers(laid, roots)
   const tree = asked ? laid : undefined,
     roomTree = asked ? undefined : laid
   const shift = memberShift(tree)
-  const counted = shift ? countRoots(roots, shared, (w) => (isWorld.has(w) ? 0 : shift)) : first
+  const counted = shift ? countRoots(roots, shared, shift) : first
   tree?.levels.forEach(({ count }, l) => (counted.levels[l] = (counted.levels[l] ?? 0) + count))
   const treeNodes = treeNodeCount(laid),
     nodes = primitiveNodes + treeNodes
@@ -175,13 +165,6 @@ export function packPlan(roots: readonly DagRoot[], shared: PackShared, capacity
   const levelsLaid = Math.max(room?.levels ?? 0, first.levels.length + memberShift(roomTree))
   return {
     ...{ ...counted, nodes, primitiveNodes, entries, tree, roomTree },
-    ...{ worldRoots, room, worlds, levelsLaid },
+    ...{ room, worlds, levelsLaid },
   }
 }
-
-/** The ranks of `roots` that place the world DAG (an `hlod`), by the row each is placed by —
- *  instance `k` the root of row `k`, the placement of its model it draws (`placeInCell`). */
-const worldRanks = (roots: readonly DagRoot[]) =>
-  roots
-    .flatMap((root, w) => (root.hlod ? [w] : []))
-    .sort((a, b) => (roots[a].placement?.index ?? 0) - (roots[b].placement?.index ?? 0))

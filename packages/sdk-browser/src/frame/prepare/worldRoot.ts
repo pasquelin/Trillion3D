@@ -3,8 +3,8 @@
  * through the one cut.
  *
  * The world the scene's manifest opened (`EngineContext.worldRoots`) and the stream it read at load
- * (`drawn`) give the cut its last roots, one per placement of its model
- * (`../../geometry/hlod/worldRecords.ts`), worn in its actors' flattened materials: their shared pages
+ * (`drawn`) give the cut its last roots, one per HLOD actor and placement of its model
+ * (`../../geometry/hlod/worldRecords.ts`), worn in the actors' flattened materials: their shared pages
  * join the catalogue — requested, held by
  * the pool and drawn as any page —, its geometry pages read as any geometry page
  * (`../../geometry/hlod/worldRuns.ts`), and each placed row links to the HLOD 0 cell it lies in
@@ -29,12 +29,14 @@ import {
   type RowCell,
 } from '../../geometry/partition/rowCells.ts'
 import type { CellLink } from '../../geometry/dag/worlds/worldCells.ts'
+import { isWorldRoot, type WorldChain } from '../../geometry/dag/worlds/worldLinks.ts'
 import type { GpuSelection } from '../../gpu/core/selection.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
 import type { WebgpuResidencySets } from '../../geometry/residency/sets.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 type Collected = {
   roots: ClusterRoot<PageRec>[]
@@ -42,38 +44,64 @@ type Collected = {
   requests: Map<string, number>
 }
 
-/** A root of the world DAG among the cut's: they share their pages and held roots. */
-export const isWorldRoot = <R extends object>(root: R): root is R & WorldHeld => 'hlod' in root
+/** The pages of `items`, roots or actors. */
+const pagesIn = (items: readonly { readonly pages: readonly unknown[] }[]) =>
+  items.reduce((sum, { pages }) => sum + pages.length, 0)
 
-/** Whether the world DAG's pages, once per placement of its model (`instances`), and the pages
+/** Whether the pages of `dag`'s actors, once per placement of its model (`instances`), and the pages
  *  every root places stay within the ids the cut keys its per-page state by (`SPARSE_IDS`):
  *  packed, each is one id. */
-export function worldFits(
-  dag: { readonly pages: readonly unknown[] },
+export const worldFits = (
+  dag: { readonly actors: readonly { readonly pages: readonly unknown[] }[] },
   roots: readonly ClusterRoot<PageRec>[],
   instances = 1,
-) {
-  const placed = roots.reduce((sum, root) => sum + root.pages.length, 0)
-  return placed + instances * dag.pages.length <= SPARSE_IDS
-}
+) => pagesIn(roots) + instances * pagesIn(dag.actors) <= SPARSE_IDS
 
-/** How many roots the world DAG `hold` draws takes: one per row of its pose, one without. */
+/** How many instances of its chain the world `hold` draws takes, and roots each of its actors: one
+ *  per row of its pose, one without. */
 export const worldInstances = (hold: WorldRootsHold) => hold.pose?.capacity ?? 1
 
+/** The chain of the world `context` draws, as a cut over `roots` follows it: none where its actors'
+ *  roots are not among them — a world refused, or whose actors wear no surface. One of no actor
+ *  with a page, its actors all rows, brings no root and is followed all the same. */
+export function worldChain(
+  { worldRoots: hold }: Pick<EngineContext, 'worldRoots'>,
+  roots: readonly object[],
+): WorldChain | undefined {
+  const dag = hold?.dag
+  if (!hold || !dag || (dag.actors.length && !roots.some(isWorldRoot))) return undefined
+  return { ...dag.chain, instances: worldInstances(hold) }
+}
+
+/** Whether the session's world is one of rows alone whose instances `cut` does not all follow: it
+ *  joined, or gained a placement, since the cut was packed. No root that joins tells it, and the
+ *  chain's words are the packing's: another cut is made (`startGrownCut`). */
+export function lacksWorldRows(
+  { worldRoots: hold }: Pick<EngineContext, 'worldRoots'>,
+  cut: GpuSelection | undefined,
+) {
+  if (!hold?.dag || hold.dag.actors.length) return false
+  return (cut?.cellStates?.instances ?? 0) < worldInstances(hold)
+}
+
 /**
- * The cut's roots of the world DAG `hold` draws, one per placement of its model: its pages worn in
- * its actors' flattened materials (`WorldRootsHold.surfaces`), drawn after every root of `roots`,
- * each at its placement's pose; none when no actor has a surface.
+ * The cut's roots of the world `hold` draws, one per actor and placement of its model: their pages
+ * worn in the actors' flattened materials (`WorldRootsHold.surfaces`), drawn after every root of
+ * `roots`, each at its placement's pose; none when no actor has a surface.
  */
 export function worldDagRoots(hold: WorldRootsHold, roots: readonly ClusterRoot<PageRec>[]) {
   const order = roots.reduce((most, root) => Math.max(most, root.pages[0]?.renderOrder ?? 0), 0)
   return worldSelectionRoots(hold.dag!, hold.surfaces, order + 1, hold.pose)
 }
 
+/** The pages of the actors' roots `placed`, once each: an actor's placements share theirs. */
+export const actorPages = (placed: readonly ClusterRoot<PageRec>[]) =>
+  [...new Set(placed.map((root) => root.pages))].flat()
+
 /**
- * `collected`, the host scene's roots and pages, with the world DAG's roots last — one per
- * placement of its model — and its pages, once, after every other, the request ranks indexed
- * again; as it was without a world to draw.
+ * `collected`, the host scene's roots and pages, with the actors' roots last — one per actor and
+ * placement of its model — and their pages, once, after every other, the request ranks indexed
+ * again; as it was without an actor to draw.
  */
 export function withWorldRoot<T extends Collected>(collected: T, context: EngineContext): T {
   const hold = context.worldRoots,
@@ -84,7 +112,7 @@ export function withWorldRoot<T extends Collected>(collected: T, context: Engine
   const placed = worldDagRoots(hold, roots)
   if (!placed.length) return collected
   appendAll(roots, placed)
-  for (const page of placed[0].pages) allPages.push(page)
+  appendAll(allPages, actorPages(placed))
   return { ...collected, requests: indexPageRequests(allPages) }
 }
 
@@ -96,7 +124,7 @@ const link: CellLink = [-1, 0, -1, false, false]
 
 /**
  * Where row `at` lies (`CellLink`, `../../geometry/partition/rowCells.ts`): its HLOD 0 cell, -1
- * for none — a node no cell placed (a core node, always loaded) —, the instance of the world DAG
+ * for none — a node no cell placed (a core node, always loaded) —, the instance of the chain
  * it lies in — the placement of its model whose cell placed it —, its cell file, and whether that
  * file's main cell is wished: drawn as the source mesh, not as its HLOD 0 actor; or the HLOD cell
  * whose instanced actor it is a row of (`RowCell.actor`).
@@ -120,7 +148,7 @@ function cellOfRoot(root: ClusterRoot<PageRec>): CellLink {
 
 /** Each placement of `roots` the new `cut` packs lies in the HLOD 0 cell and the cell file its row
  *  lies in now, as a row moved later tells it (`linkWorldCell`): a cut made at open, or for a
- *  growth. Nothing for a cut that packs no world DAG. */
+ *  growth. Nothing for a cut that follows no chain. */
 export function linkWorldCells(cut: GpuSelection, roots: readonly ClusterRoot<PageRec>[]) {
   if (!cut.world) return
   for (let rank = 0; rank < roots.length; rank++) cut.placeInCell(rank, ...cellOfRoot(roots[rank]))
@@ -129,7 +157,7 @@ export function linkWorldCells(cut: GpuSelection, roots: readonly ClusterRoot<Pa
 /** Row `index` of `rows`, whose root is `rank` (-1 for none yet), told to `rt`'s cut: a row whose
  *  root a growth will bring counts in its HLOD 0 cell — a row of an instanced actor in that actor
  *  — and its cell file as a placement not resident until then; one the blend pass draws never
- *  gets a root, and waits for none. Nothing when the cut packs no world DAG. */
+ *  gets a root, and waits for none. Nothing when the cut follows no chain. */
 export function waitWorldRow(
   rt: { run: { gpuSelection?: GpuSelection } },
   rows: PlacementRows,
@@ -169,7 +197,7 @@ export const rowSwitched = (roots: readonly ClusterRoot<PageRec>[], rank: number
 
 /** Placement `rank` of `rt`'s cut lies where its row lies now (`cellOfRoot`): told where its row's
  *  cell moved (`takeCellsMoved`) or the row was parked or taken (`flipWorld`); nothing when it
- *  packs no world DAG. A placement that turned to draw as another HLOD level — its cell's HLOD 0
+ *  follows no chain. A placement that turned to draw as another HLOD level — its cell's HLOD 0
  *  actor or back to its source mesh (`RowCell.proxy`) —, or into or out of a world's switch, has its
  *  record made again: the decode of its clusters names what draws in their diagnostic word
  *  (`diagnosticDrawnAs`), and dithers none a switch draws as it arrives (`PLACEMENT_WORLD_SWITCHED`). */
@@ -196,16 +224,31 @@ export function linkWorldCell(
   clusters.placementInfo.mark(rank)
 }
 
+/** The pages each bundle of the world's table holds for its cells, over the actors `roots` places. */
+function heldPages(roots: readonly ClusterRoot<PageRec>[]) {
+  const pagesOf = new Map<number, PageRec[]>(),
+    actors = new Set<WorldHeld['held']>()
+  // The placements of one actor share the map of the pages its cell holds.
+  for (const root of roots) if (isWorldRoot(root)) actors.add((root as unknown as WorldHeld).held)
+  for (const held of actors)
+    for (const [bundle, pages] of held)
+      appendAll(
+        entryOf(pagesOf, bundle, () => []),
+        pages,
+      )
+  return pagesOf
+}
+
 /**
  * Follows on `sets` the holders the world's held HLOD cells add to the root cover
  * (`../../geometry/residency/coverHolders.ts`): each HLOD cell's actor's roots (`pack.rs`) in each bundle
- * the cells start or stop holding (`../../geometry/hlod/worldBundles.ts`), as the packed world DAG names
+ * the cells start or stop holding (`../../geometry/hlod/worldBundles.ts`), as the packed actors name
  * them. Each move wakes the next image, which loads them. A cell let go takes its roots out with
  * it. A bundle whose read was refused for good takes them out too, and gives them up (`residency`,
  * `refuse`): they never come, so the readable roots of their cell's actor draw without them; a
  * cell holding that bundle anew takes them back, and its read is asked again. The backend gone, the
  * cover lets go of them all.
- * Nothing without a packed world DAG.
+ * Nothing without a packed actor.
  */
 export function coverHeldRoots(
   rt: Pick<WebgpuPagesCore, 'context' | 'layout' | 'signal' | 'run'>,
@@ -213,11 +256,11 @@ export function coverHeldRoots(
   residency: { refuse(pages: readonly PageRec[], value: boolean): void },
 ) {
   const world = rt.context.worldRoots,
-    root = rt.layout.selectionRoots.find(isWorldRoot)
-  if (!world || !root) return
+    pagesOf = heldPages(rt.layout.selectionRoots)
+  if (!world || !pagesOf.size) return
   const cover = (bundle: number, move: BundleMove) => {
-    const pages = root.pagesOf(bundle)
-    if (!pages.length) return
+    const pages = pagesOf.get(bundle)
+    if (!pages) return
     if (move !== 'released') residency.refuse(pages, move === 'failed')
     sets.holdCover(pages, move === 'held')
     rt.run.gate.resourcesChanged(CAUSE.worldCover)

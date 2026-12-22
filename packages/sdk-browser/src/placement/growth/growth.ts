@@ -86,23 +86,23 @@ function rowRoot(template: ClusterRoot<PageRec>, rows: PlacementRows, index: num
 }
 
 /** Steps 1 and 2 of the contract on a root list: the roots of `from` read `to`, and one parked
- *  root per new row, cloned from the first of them a class move left live, is returned for the
- *  engine to append to its tables. */
+ *  root per new row, cloned from the first of them a class move left live — one for each HLOD
+ *  actor the rows place —, is returned for the engine to append to its tables. */
 export function growRowRoots(
   roots: ClusterRoot<PageRec>[],
   from: PlacementRows,
   to: PlacementRows,
   rebound?: Rebound,
 ) {
-  let template: ClusterRoot<PageRec> | undefined
+  const templates = new Map<number | undefined, ClusterRoot<PageRec>>()
   for (const root of roots)
     if (root.placement?.rows === from) {
       pose(root, { rows: to, index: root.placement.index }, rebound)
       // A generation a class move replaced is cloned for no new row (`ClusterRoot.retired`).
-      if (!root.retired) template ??= root
+      if (!root.retired && !templates.has(root.hlod?.cell)) templates.set(root.hlod?.cell, root)
     }
   const added: ClusterRoot<PageRec>[] = []
-  if (template)
+  for (const template of templates.values())
     for (let index = from.capacity; index < to.capacity; index++)
       added.push(rowRoot(template, to, index))
   forgetRowRoots(roots)

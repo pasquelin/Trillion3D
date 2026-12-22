@@ -1,6 +1,6 @@
 // The worlds the oracle of the whole reads plays (`rereadOracle.test.ts`, `rereadTwins.test.ts`):
-// seeded roots of compiled meshes, of meshes cut at run time and of none, two roots of the world
-// DAG whose cells stand-ins place, and the list both tables read, as the world DAG's join makes it.
+// seeded roots of compiled meshes, of meshes cut at run time and of none, two roots of an
+// HLOD actor whose cell stand-ins place, and the list both tables read, as the actors' join makes it.
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
 import type { TrackedRoot } from '../distanceField/objectTable.ts'
@@ -51,14 +51,17 @@ export function rootOf(words: Words): Root {
   return root
 }
 
-/** A seeded world of roots: the cut's, two roots of the world DAG among them, the list both tables
+/** A seeded world of roots: the cut's, two roots of an HLOD actor among them, the list both tables
  *  read and what their syncs are given. */
 export function worldOf(seed: number) {
   const word = lcgWord(seed)
   const words: Words = { word, pick: (list) => list[word() % list.length] }
   const cut: Root[] = []
   for (let k = 0; k < 24 + (word() % 24); k++) cut.push(rootOf(words))
-  const hosts: Root[] = [0, 1].map(() => ({ world: { elements: placedAt(words) }, hlod: {} }))
+  const hosts: Root[] = [0, 1].map(() => ({
+    world: { elements: placedAt(words) },
+    hlod: { cell: CELL.mesh, layer: 1 },
+  }))
   for (const host of hosts) cut.push(host)
   return {
     ...words,
@@ -83,7 +86,7 @@ export function worldOf(seed: number) {
 
 export type World = ReturnType<typeof worldOf>
 
-/** A stand-in for cell 50 of the world DAG's root `host`, at rank `rank`: its root's world, flags
+/** A stand-in for cell 50 at its actor's root `host`, at rank `rank`: its root's world, flags
  *  and mark read as they stand. */
 const standIn = (host: Root, rank: number, instance: number | undefined): Root => ({
   field: CELL,
@@ -106,7 +109,7 @@ const standIn = (host: Root, rank: number, instance: number | undefined): Root =
   },
 })
 
-/** The list the tables read, as the world DAG's join makes it: the cut's roots, then the
+/** The list the tables read, as the actors' join makes it: the cut's roots, then the
  *  stand-ins of the cells drawn — another list, made again when the cut, its ranks or the cells
  *  drawn change —, the cut itself where none is drawn. */
 export function join(world: World) {
@@ -125,7 +128,7 @@ export function join(world: World) {
   const standIns: Root[] = []
   world.hosts.forEach((host, instance) => {
     const rank = cut.indexOf(host)
-    // The first instance names none, as the stand-ins of a lone placement of the world DAG.
+    // The first instance names none, as the stand-ins of a lone placement of the world.
     const named = instance || undefined
     if (rank >= 0 && world.drawn[instance]) standIns.push(standIn(host, rank, named))
   })

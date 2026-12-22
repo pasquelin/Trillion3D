@@ -4,6 +4,7 @@ import { adoptAppended, createSessionCut } from '../../frame/prepare/cut.ts'
 import { dagRootCounts, placementRoom } from '../../geometry/dag/pack/packCapacity.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { lacksWorldRows } from '../../frame/prepare/worldRoot.ts'
 import type { GrowthInFlight } from './webgpuGrowth.ts'
 import { stopped } from '../../frame/io/lost.ts'
 import { compactionOf } from '../ranks/compactSession.ts'
@@ -61,8 +62,10 @@ export function startGrownCut(rt: WebgpuPagesRuntime) {
   // leaves holding no ball — takes none in place: another is made, that can.
   if (!starved && takenBeside(rt, growth)) return true
   // Copies alone bring no root: the running cut holds what they join — unless its ranks are to be
-  // let go of the roots let go for good, which a cut made beside does.
-  if (cut && !starved && !compact && (!added.length || cut.appendRoots(added))) {
+  // let go of the roots let go for good, or a chain of cells is to be followed that it was not packed
+  // with, which a cut made beside does.
+  const beside = starved || compact || lacksWorldRows(rt.context, cut)
+  if (cut && !beside && (!added.length || cut.appendRoots(added))) {
     // Their words and worlds the rows', as an adoption writes them; the worlds the host sends hold
     // theirs at once, at their ranks.
     adoptAppended(rt, cut, added, rt.layout.selectionRoots.length + growth.appended)
@@ -93,8 +96,9 @@ export function cutAhead(rt: WebgpuPagesRuntime) {
     cut = rt.run.gpuSelection
   if (!growth || growth.making || !cut || stopped(rt)) return growth?.making
   const added = growth.roots.slice(growth.appended)
-  if (!added.length) return undefined
-  if (cut.fitsRoots(added)) return cut.growing
+  const lacking = lacksWorldRows(rt.context, cut)
+  if (!added.length && !lacking) return undefined
+  if (!lacking && cut.fitsRoots(added)) return cut.growing
   growth.making = makeCut(rt, growth).finally(() => (growth.making = undefined))
   return growth.making
 }
@@ -115,7 +119,7 @@ function takenBeside(rt: WebgpuPagesRuntime, growth: GrowthInFlight) {
     growth.spare = undefined
   }
   const { ready } = growth
-  if (!ready || ready.inPlace) return false
+  if (!ready || ready.inPlace || lacksWorldRows(rt.context, ready.cut)) return false
   const roots = heldBy(rt, ready) + growth.roots.length,
     missing = roots - ready.roots
   // The roots it lacks are the last that came: it packed every one before them.

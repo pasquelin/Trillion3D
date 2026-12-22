@@ -2,7 +2,7 @@ import { rootOfPacked, type PlacementIndex } from '../../selection/placements.ts
 import type { DagCutLinks, DagRoot, PackedDag } from '../types.ts'
 import { CLUSTER_WORDS, COLD_WORDS, coldBase } from '../layout.ts'
 import { createRecordTable } from './packRecords.ts'
-import { packWorldLinks, worldLinkWords } from '../worlds/worldLinks.ts'
+import { packWorldLinks, worldLinkWords, type WorldChain } from '../worlds/worldLinks.ts'
 import { packPlacementTree } from '../placement/placementTreePack.ts'
 import { allocatePacking, emptyShared, placeRoot, type Packing } from './packRoots.ts'
 import { packPlan, roomFor, type DagCapacity } from './packCapacity.ts'
@@ -24,12 +24,17 @@ const sizeOf = (plan: ReturnType<typeof packPlan>): DagCapacity => ({
  * placements — a queue entry names the placement beside the node (`../shader/levelWgsl.ts`) —, and the
  * placement tree's are named after them all, held in the tree (`../placement/placementTree.ts`). A packing with room past its roots (a growth's,
  * `grownLength`) takes later placements of its primitives in place (`appendDagRoots`), each a
- * member of its tree and linked to the world DAG as the others.
+ * member of its tree and linked to the world's HLOD as the others. `chain` is that of the session's
+ * world HLOD, whose switch the cut follows whatever actors of it are among `roots`.
  */
-export function packDagSelection(roots: readonly DagRoot[], capacity?: DagCapacity): PackedDag {
+export function packDagSelection(
+  roots: readonly DagRoot[],
+  capacity?: DagCapacity,
+  chain?: WorldChain,
+): PackedDag {
   const shared = emptyShared()
   const plan = packPlan(roots, shared, capacity),
-    { worldRoots, tree, roomTree, room } = plan
+    { tree, roomTree, room } = plan
   const size = sizeOf(plan)
   // The table holds the placements' own nodes; the tree's live in its own (`../tree/treeTable.ts`).
   const p = allocatePacking({ ...size, nodes: plan.primitiveNodes }, shared),
@@ -40,11 +45,11 @@ export function packDagSelection(roots: readonly DagRoot[], capacity?: DagCapaci
   if (tree) packPlacementTree({ ...p, worldSources }, tree)
   const infoSlots = roomFor(p.live.infos, plan.room?.records, plan.room)
   const { clusters, coldWords, cold, linkBase, recordSlots } = recordTables(
-    roots,
     p,
     records,
     size.pages,
     plan,
+    chain,
   )
   return {
     kind: 'dag',
@@ -79,11 +84,7 @@ export function packDagSelection(roots: readonly DagRoot[], capacity?: DagCapaci
     ...(room && { shared }),
     ...(tree && { placementTree: tree }),
     ...(roomTree && { roomTree }),
-    ...(worldRoots.length && {
-      world: packWorldLinks(roots, worldRoots, plan.worlds, {
-        ...{ cutLinks: p.cutLinks, cold, at: linkBase },
-      }),
-    }),
+    ...(chain && { world: packWorldLinks(chain, roots, plan.worlds, { cold, at: linkBase }) }),
   }
 }
 
@@ -109,30 +110,20 @@ function placeRoots(
  * The hot records and the cold table of a packing of `pages` pages. The hot record only holds what
  * all five passes of a frame reread; the owner node, the box and the triangles go to the cold. The
  * cold table opens on the residency bits, one word for thirty-two pages, written by delta, then the
- * cold records: no word per page. The placements' links to the world DAG follow the cold records
+ * cold records: no word per page. The placements' links to the world's HLOD cells follow the cold records
  * (`../worlds/worldLinks.ts`).
  */
 function recordTables(
-  roots: readonly DagRoot[],
   p: Packing,
   records: ReturnType<typeof createRecordTable>,
   pages: number,
-  { worldRoots, worlds, room }: ReturnType<typeof packPlan>,
+  { worlds, room }: ReturnType<typeof packPlan>,
+  chain?: WorldChain,
 ) {
   const recordSlots = roomFor(records.count, room?.records, room),
     coldAt = coldBase(pages)
   const linkBase = coldAt + Math.max(1, recordSlots) * COLD_WORDS
-  // Every instance of the world DAG shares its records and its cells, each its own states.
-  const world = worldRoots[0],
-    worldWords =
-      world === undefined
-        ? 0
-        : worldLinkWords(
-            worlds,
-            p.cutLinks[world],
-            roots[world].hlod!.parent.length,
-            worldRoots.length,
-          )
+  const worldWords = chain ? worldLinkWords(worlds, chain) : 0
   const clusters = new Float32Array(Math.max(1, recordSlots) * CLUSTER_WORDS),
     coldWords = new Float32Array(linkBase + worldWords),
     cold = new Uint32Array(coldWords.buffer)
