@@ -155,7 +155,7 @@ test('a device aligning at 512 lays the per-page slots 512 bytes apart', async (
   ])
 })
 
-test('the frame opens the marking pass: the stats cleared before it, the address update first', () => {
+test('the frame opens the marking pass: the stats cleared before it, the address update first, the layers marked before a page is allocated', () => {
   const encode = readFileSync(new URL('./frame/pagedShadowEncode.ts', import.meta.url), 'utf8')
   const at = (text: string) => encode.indexOf(text)
   const order = [
@@ -163,6 +163,7 @@ test('the frame opens the marking pass: the stats cleared before it, the address
     'const marking = steps.pass(MARKING_PASS)',
     'encodePagedShadowPageCarry(marking, res, pmFrame)',
     'pagedShadow.marking.encode(marking, markingFrame)',
+    'encodeLayerMarks(rt, device, steps, res, pagedShadow.marking, markingFrame)',
     'encodePagedShadowPageMapping(steps, res, pmFrame)',
   ].map(at)
   assert.ok(

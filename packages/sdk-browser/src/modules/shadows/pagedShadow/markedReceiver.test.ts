@@ -162,3 +162,17 @@ test('a surface no light lights marks nothing, a shadow catcher does', () => {
   assert.equal(marked({ flags: 1 | (1 << 16) }).pages.length, 0, 'lit by the volume')
   assert.ok(marked({ flags: 1 | (1 << 16) | (SURFACE_MODEL.shadow << MODEL_SHIFT) }).pages.length)
 })
+
+test("the depth of field coarsens the lamps' pages of a surface that traces them, never of one that samples them", () => {
+  const blurred = FRAMES['depth of field']!
+  let coarser = 0
+  for (const { P, N } of RECEIVERS) {
+    const mips = (frame: MarkedFrame, marks: number) => {
+      const { spot, point } = marksOf(frame, P, N, { shadow: ASKED, marks })
+      return [...spot, ...point].map(({ mip }) => mip)
+    }
+    assert.deepEqual(mips(blurred, 1), mips(PLAIN, 1), `sampled at ${P}`)
+    if (`${mips(blurred, 3)}` !== `${mips(PLAIN, 3)}`) coarser++
+  }
+  assert.ok(coarser > 100, `${coarser} traced receivers ask a coarser page`)
+})

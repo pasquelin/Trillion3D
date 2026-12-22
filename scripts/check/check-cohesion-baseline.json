@@ -73,7 +73,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/shadowMapOptions.ts::RAY_AND_RESOLUTION_RULES",
-    "lines": 250,
+    "lines": 248,
     "complexity": 1,
     "reason": "A table, one rule a shadow map ray and resolution setting: no logic to split, only entries."
   },
