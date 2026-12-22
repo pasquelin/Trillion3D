@@ -103,13 +103,17 @@ function createActors() {
     for (let rank = 0; rank < count; rank++)
       if (Number.isNaN(measures[CELL_CLUSTER.measures * rank + CELL_CLUSTER.parentError]))
         roots.push(rank)
-    const nodes = cullingNodesIn(records.nodes, CULLING_STRIDE, count),
+    const { nodes, stride } = cullingNodesIn(records.nodes, CULLING_STRIDE, count),
       groups = actorGroups(groupsOf(records), roots, count)
-    const { structure, links } = entryOf(shapes, shapeKey(count, nodes, roots, groups), () => ({
-      structure: groupIndex(groups, roots, count),
-      links: cullingLinks(nodes, count),
-    }))
-    return { hlod, clusters: count, structure, culling: { ...nodes, links } }
+    const { structure, links } = entryOf(
+      shapes,
+      shapeKey(count, { nodes, stride }, roots, groups),
+      () => ({
+        structure: groupIndex(groups, roots, count),
+        links: cullingLinks({ nodes, stride }, count),
+      }),
+    )
+    return { hlod, clusters: count, structure, culling: { nodes, stride, links } }
   }
 }
 
