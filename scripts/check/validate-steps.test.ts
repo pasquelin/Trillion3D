@@ -52,10 +52,9 @@ test('the unit suite runs where the compiled compiler and dist both exist', () =
     )
 })
 
-test('the scene caches, never tracked, are compiled between the compiler and the tests that read them', () => {
-  const native: readonly string[] = VALIDATE_GROUPS.native
-  assert.ok(native.indexOf('build:native') < native.indexOf('compile:caches'))
-  assert.ok(native.indexOf('compile:caches') < native.indexOf('test:native'), 'the colliders test')
+test('the scene caches, never tracked, are compiled by the compiler just built', () => {
+  assert.deepEqual(VALIDATE_GROUPS['native-build'], ['build:native', 'compile:caches'])
+  assert.ok(VALIDATE_STEPS.indexOf('compile:caches') < VALIDATE_STEPS.indexOf('test'))
 })
 
 test('an unknown group stops the run instead of silently checking nothing', () => {
@@ -102,8 +101,8 @@ test('the unit shards cover shards 1..n of the same file list', () => {
   )
 })
 
-test('the Rust test parts of the CI are shares 1..n of n, beside the lint', () => {
-  const [, list] = /^ +part: \[lint, ([^\]]+)\]$/m.exec(workflow) ?? []
+test('the Rust test parts of the CI are shares 1..n of n, beside the lint and the compiler', () => {
+  const [, list] = /^ +part: \[lint, build, ([^\]]+)\]$/m.exec(workflow) ?? []
   assert.ok(list, 'a part matrix')
   const parts = list.split(', ')
   assert.deepEqual(
