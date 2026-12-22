@@ -9,6 +9,7 @@ import {
   graphRastersJoined,
   graphsRefused,
 } from '../../frame/prepare/lateGraphs.ts'
+import { litNeedsOfPages, litNeedsPending } from '../../frame/prepare/surfacePrograms.ts'
 import { displacementOn } from '../../modules/displacement/engine.ts'
 import { programSwapped } from '../../lighting/deferred/compileLedger.ts'
 
@@ -36,6 +37,9 @@ import { programSwapped } from '../../lighting/deferred/compileLedger.ts'
  * record they wore drawn meanwhile
  * (`../../materials/table/materialHold.ts`); an object that joins wearing a record so held waits for
  * the hold to end, then reads the classes its rows carry from then on.
+ *
+ * The lit programs its surfaces bring beside their classes — a lobe's code, a shading model's, the
+ * toon's — are among them too (`litNeedsPending`): the image that shows it is lit by them.
  *
  * A class the device refuses to compile does not keep the object out for ever: it enters, its
  * surfaces unshaded (`dispatchClasses` skips a class that is not compiled), the refusal said
@@ -117,7 +121,10 @@ export async function objectClassesCompiled(
     // for them (`sessionClasses`).
     const own = displacementOn(rt) ? [...joining.displaced] : []
     const { classes, keys, displaced } = joiningClasses(vis, joining, displacedKeys(rt), own)
-    await compiledClasses(classes, keys, !!rt.surfaceAtlas, displaced)
+    const lit = litNeedsPending(rt, litNeedsOfPages(pages))
+    await Promise.allSettled([compiledClasses(classes, keys, !!rt.surfaceAtlas, displaced), lit])
+    // Asked again: one that failed leaves the wait to its stand-in's.
+    if (lit) continue
     if (!vis.materialTable.holdEnds(joining.surfaces)) return undefined
   }
 }

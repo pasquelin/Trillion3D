@@ -73,8 +73,9 @@ export function readAhead(
 /** Whether what a surface brings to its rows, read ahead (`ahead`), may draw them under another
  *  resolve class than `seen`'s, or displaced where they were not: the features of the class
  *  without geometry moved, what a geometry adds to it — the vertex colours, a second UV set —, the
- *  program of its graph (`sameProgram`: a graph built again to the same text moves none), or its
- *  displacement (`FLAG_DISPLACED`, no class feature). A colour or a factor moves none of these. */
+ *  program of its graph (`sameProgram`: a graph built again to the same text moves none), its
+ *  displacement (`FLAG_DISPLACED`, no class feature), or another shading model, whose class is the
+ *  same and whose lit program is not (`litNeedsOf`). A colour or a factor moves none of these. */
 export function classMayMove(seen: SurfaceSeen, ahead: Readonly<Ahead>) {
   const worn = seen.row,
     { row } = ahead
@@ -83,6 +84,7 @@ export function classMayMove(seen: SurfaceSeen, ahead: Readonly<Ahead>) {
     ((ahead.flags ^ seen.flags) & FLAG_DISPLACED) !== 0 ||
     row.vertexColors !== worn.vertexColors ||
     row.readsExtraUv !== worn.readsExtraUv ||
+    row.shadingCode !== worn.shadingCode ||
     !sameProgram(row.graph, worn.graph)
   )
 }
