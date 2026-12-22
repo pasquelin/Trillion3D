@@ -21,7 +21,7 @@ import {
 
 /** The last version whose cells share one table and one DAG; from the next on, each has a head of
  *  its own (`worldRootsHead.ts`). */
-export const SHARED_ROOTS_VERSION = WORLD_ROOTS_VERSION
+export const SHARED_ROOTS_VERSION = 40
 /** The first version laid by heads, the one `worldRootsIndex.ts` and `worldRootsHead.ts` read. */
 export const WORLD_HEADS_VERSION = 41
 
@@ -32,8 +32,10 @@ export const WORLD_HEADS_VERSION = 41
  *  none (`tableLayout`). */
 const SHARED_VERSIONS: readonly number[] = [36, 37, 38, 39, SHARED_ROOTS_VERSION]
 
-/** Bytes of each record (`records.rs`, `dag_records.rs`). */
-const [BUNDLE, PAGE, WORLD_ACTOR] = [56, 24, 8]
+/** Bytes of the records every version lays alike: a bundle, a cluster, a group, a culling node. */
+export const RECORD_BYTES = { bundle: 56, cluster: 188, group: 64, node: CULLING_STRIDE * 8 }
+/** Bytes of the table's own records: a bundle, a page, a world actor. */
+const [BUNDLE, PAGE, WORLD_ACTOR] = [RECORD_BYTES.bundle, 24, 8]
 /** Where a row's track lies, after its mesh: the item of the animation banks it plays (`NO_INDEX`
  *  for none). */
 const ROW_TRACK = 4
@@ -56,7 +58,8 @@ const tableLayout = (version: number) => ({
   row: rowLayout(version).bytes,
 })
 type TableLayout = ReturnType<typeof tableLayout>
-const [DAG_HEADER, CLUSTER, GROUP, NODE] = [24, 188, 64, CULLING_STRIDE * 8]
+const DAG_HEADER = 24,
+  { cluster: CLUSTER, group: GROUP, node: NODE } = RECORD_BYTES
 
 /** `bytes`' view, its `u32` words, and its pool from where `poolAt` reads it starts: `poolAt`
  *  refuses a file its records do not fill exactly. Refused too: another magic than `magic`, fewer
@@ -107,6 +110,15 @@ export const below = (values: Uint32Array, end: number) => values.every((value) 
 
 /** A record's word as an index, `-1` for the word that names nothing (`NO_INDEX`). */
 export const indexOf = (word: number) => (word === NO_INDEX ? -1 : word)
+
+/** What an HLOD cell's level word says: its level in the low 8 bits, whether its actor asks a
+ *  warm-up in the next, the level of its cell on its grid in the next 7, its grid in the high 16. */
+export const levelOf = (word: number) => ({
+  level: word & 0xff,
+  warmup: ((word >>> 8) & 1) === 1,
+  rung: (word >>> 9) & 0x7f,
+  grid: word >>> 16,
+})
 
 type Opened = ReturnType<typeof openRecords>
 
@@ -188,14 +200,10 @@ function readHlodCell(
   const sized = own === NO_INDEX ? rows.count[cell] === 0 : held.includes(own)
   if (!sized || (own !== NO_INDEX && bundles[own].bytes !== rows.count[cell] * rowBytes))
     refuseWorldRoots(`HLOD cell ${cell} rows`)
-  // The level in the low 8 bits, whether its actor asks a warm-up in the next bit, the level of
-  // its cell on its grid in the next 7, the grid in the high 16, then its actor's HLOD level
-  // (`records.rs`); an actor built is one whose bundles hold roots or that places rows.
+  // An actor built is one whose bundles hold roots or that places rows.
   const parent = word(at + 8),
-    level = word(at + 12) & 0xff,
-    warmup = (word(at + 12) >>> 8) & 1,
-    grid = word(at + 12) >>> 16
-  chain.rung[cell] = (word(at + 12) >>> 9) & 0x7f
+    { level, warmup, rung, grid } = levelOf(word(at + 12))
+  chain.rung[cell] = rung
   // A cell's actor lies in a cell of a coarser grid, after it in the chain.
   if (parent !== NO_INDEX && (parent <= cell || parent >= hlodCount))
     refuseWorldRoots(`HLOD cell ${cell} parent`)
@@ -204,7 +212,7 @@ function readHlodCell(
   chain.actorLevel[cell] = word(at + 16)
   chain.grid[cell] = grid
   const built = held.length > 0 || rows.count[cell] > 0
-  chain.actor[cell] = built ? CHAIN_ACTOR.built | (warmup && CHAIN_ACTOR.warmup) : 0
+  chain.actor[cell] = built ? CHAIN_ACTOR.built | (warmup ? CHAIN_ACTOR.warmup : 0) : 0
   for (let k = 0; k < 6; k++) {
     chain.bounds[6 * cell + k] = file.view.getFloat64(at + 28 + 8 * k, true)
     chain.content[6 * cell + k] = file.view.getFloat64(at + 76 + 8 * k, true)
@@ -306,7 +314,7 @@ export function readWorldRoots(bytes: Uint8Array): WorldRoots {
  * source (`source`, 1), and its matrix there — its world under the scene root —, sixteen numbers
  * from `16 · row` (`matrix`).
  */
-export function actorRows(bytes: Uint8Array, count: number, version = SHARED_ROOTS_VERSION) {
+export function actorRows(bytes: Uint8Array, count: number, version = WORLD_ROOTS_VERSION) {
   const at = rowLayout(version)
   if (bytes.byteLength !== count * at.bytes) refuseWorldRoots(`${count} rows in ${bytes.length}`)
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)

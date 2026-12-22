@@ -54,6 +54,20 @@ export const CELL_GROUP = {
   sphere: 1,
 } as const
 
+/** Copies the cluster whose record lies at `from` of `file` into the columns `words` and `measures`,
+ *  at rank `at`: every version lays a cluster alike. */
+export function copyCluster(
+  { word, view }: Pick<WorldRootsDag, 'word' | 'view'>,
+  from: number,
+  { words, measures }: Pick<WorldRootsCell['clusters'], 'words' | 'measures'>,
+  at: number,
+) {
+  const { words: W, measures: M, page: PAGE } = CELL_CLUSTER
+  for (let k = 0; k < PAGE; k++) words[W * at + k] = word(from + 4 * k)
+  for (let k = PAGE; k < W; k++) words[W * at + k] = word(from + 160 + 4 * (k - PAGE))
+  for (let k = 0; k < M; k++) measures[M * at + k] = view.getFloat64(from + 32 + 8 * k, true)
+}
+
 /** What one HLOD cell's actor is made of: every rank is the cell's own, from 0. */
 export type WorldRootsCell = {
   /** Its bundles in the binary's order, each needing only bundles of this list. */
@@ -71,10 +85,8 @@ export type WorldRootsCell = {
   /** Its culling hierarchy, `CULLING_STRIDE` numbers a node (`cullingFields.ts`), node 0 its root;
    *  none for a cell of no cluster. */
   nodes: Float64Array
-  /** The node ranks of the objects it holds itself, and the ranks of the world actors that poured
-   *  them (`WorldRoots.objects`): the world's ranks. */
+  /** The node ranks of the objects it holds itself (`WorldRoots.objects`). */
   objects: Uint32Array
-  worldActors: Uint32Array
 }
 
 /** Each cluster's cell, as its record names it. */
@@ -122,17 +134,14 @@ function bundleCells({ bundles, rows, hlod }: WorldRoots, dag: WorldRootsDag, ce
 
 /** The clusters' columns, each at its place, its bundle named inside its cell. */
 function clusterColumns(dag: WorldRootsDag, clusters: FiledByCell, bundles: FiledByCell) {
-  const { words: W, measures: M, bundle: BUNDLE, page: PAGE } = CELL_CLUSTER
+  const { words: W, measures: M, bundle: BUNDLE } = CELL_CLUSTER
   const words = new Uint32Array(W * dag.clusters),
     measures = new Float64Array(M * dag.clusters)
   for (let cluster = 0; cluster < dag.clusters; cluster++) {
-    const from = dag.clusterAt(cluster),
-      at = clusters.place[cluster]
-    for (let k = 0; k < PAGE; k++) words[W * at + k] = dag.word(from + 4 * k)
-    for (let k = PAGE; k < W; k++) words[W * at + k] = dag.word(from + 160 + 4 * (k - PAGE))
+    const at = clusters.place[cluster]
+    copyCluster(dag, dag.clusterAt(cluster), { words, measures }, at)
     const bundle = words[W * at + BUNDLE]
     words[W * at + BUNDLE] = bundles.place[bundle] - bundles.start[clusters.cellOf[cluster]]
-    for (let k = 0; k < M; k++) measures[M * at + k] = dag.view.getFloat64(from + 32 + 8 * k, true)
   }
   return { words, measures }
 }
@@ -239,7 +248,6 @@ export function cutWorldRoots(table: WorldRoots, dag: Uint8Array) {
         },
         nodes: own([nodes.nodes, CULLING_STRIDE], nodes.start, cell),
         objects: own([objects.nodes, 1], objects.nodeStart, cell),
-        worldActors: own([objects.actors, 1], objects.actorStart, cell),
       }
     },
   }

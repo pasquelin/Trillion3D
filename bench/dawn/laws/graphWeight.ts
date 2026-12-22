@@ -17,9 +17,12 @@ import {
 import {
   readWorldRootsHeader,
   readWorldRootsPage,
+  standingChildren,
+  type WorldRootsEntry,
   type WorldRootsRange,
 } from '../../../packages/sdk-core/src/manifest/worldRootsIndex.ts'
 import {
+  RECORD_BYTES,
   SHARED_ROOTS_VERSION,
   readWorldRoots,
 } from '../../../packages/sdk-core/src/manifest/worldRootsTable.ts'
@@ -28,16 +31,16 @@ import {
   type PreparedSceneTables,
 } from '../../../packages/sdk-core/src/scene/core/tableContracts.ts'
 
-/** The bytes `cell`'s records take, written alone as fixed-size records: 64 of header, 56 a bundle,
- *  188 a cluster, 64 a group, 128 a node, 4 a listed rank. */
-function recordBytes({ bundles, clusters, groups, nodes, objects, worldActors }: WorldRootsCell) {
+/** The bytes `cell`'s records take, written alone as fixed-size records: 64 of header, its records
+ *  (`RECORD_BYTES`), 4 a listed rank. */
+function recordBytes({ bundles, clusters, groups, nodes, objects }: WorldRootsCell) {
   const needed = bundles.reduce((sum, { dependencies }) => sum + dependencies.length, 0),
-    listed = needed + groups.members.length + objects.length + worldActors.length
+    listed = needed + groups.members.length + objects.length
   return (
     64 +
-    56 * bundles.length +
-    188 * clusters.count +
-    64 * groups.count +
+    RECORD_BYTES.bundle * bundles.length +
+    RECORD_BYTES.cluster * clusters.count +
+    RECORD_BYTES.group * groups.count +
     nodes.byteLength +
     4 * listed
   )
@@ -94,11 +97,13 @@ function headsWeight(
   tables: Parameters<typeof actorTableBytes>[0],
 ) {
   const header = readWorldRootsHeader(table),
-    slots = [...header.slots]
+    slots = [...header.slots],
+    entries: WorldRootsEntry[] = []
   let [bytes, largest, largestClusters] = [table.byteLength + header.actors.bytes, 0, 0]
   for (const slot of slots) {
     const page = readWorldRootsPage(read(slot), slot, header)
     appendAll(slots, page.slots)
+    appendAll(entries, page.entries)
     bytes += slot.bytes
     for (const { recordBytes, clusters } of page.entries) {
       bytes += recordBytes
@@ -106,6 +111,10 @@ function headsWeight(
       largestClusters = Math.max(largestClusters, clusters)
     }
   }
+  const standing = standingChildren(entries)
+  for (const { cell, children } of entries)
+    if (children !== (standing.get(cell) ?? 0))
+      throw new Error(`HLOD cell ${cell} states ${children} children, not those the index holds`)
   return weightOf({ ...header, bytes }, [largest, largestClusters], tables)
 }
 
