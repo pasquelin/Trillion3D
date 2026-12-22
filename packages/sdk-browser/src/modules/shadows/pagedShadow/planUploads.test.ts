@@ -98,6 +98,8 @@
 // here, the word 0), grew by it; the descent writes the word its own (`descentOcclusion`: the first rank its maps' pyramid did not see,
 // 0 here, which no pyramid is kept for), and every other buffer — the plan, the marking, the projections, the lights, the render
 // parameters, the next maps — kept, word for word, every frame.
+// Retaken when the marking's parameters lost the previous view and the front layer's words, which the layers' mark pass does without, and took
+// the eye, its direction, its projection and whether the water's sun is projected (#1411): 192 bytes for 240. Each buffer hashed alone, every other one is the same bit for bit in both seeds and all three frames.
 // Nothing else moves them: the throttle is off here.
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import test from 'node:test'
@@ -106,14 +108,14 @@ import { planFrames, randomWorld } from './planFrames.fixture.ts'
 
 const DIGESTS: Record<number, string[]> = {
   1: [
-    '72790923644cc6df762f74e54a4934f20f44af107862694b97b51f082aa3a20c',
-    '24c344060c6b04fc6547c3722e499cab1d1b5dd206f98d2b57bc3f101c01bd41',
-    'c3e1fb8f0236d502d1dc79a3f9fcddd6533672688409090361e3c1734612f59e',
+    '619c1670a8aea1d45cbd6641b2b7177699e0c152c2aefca7e95b2b6576f9bcf4',
+    'feb4ae9dc339d5e7f3bc37ea13b680a0fd79a94993dabfd796cd9d3abd8c9961',
+    'f18f4037d3222e351b9b5d92d6d1c095fd81e5952431bf78d253bfdb85da13eb',
   ],
   2: [
-    '932c4fe303fc8fce8af4e0767b0b733d8cc815e6ae036a1688afd6cce19c78ab',
-    'cbe6a15451cb2db77d845d955c0f80b47949ea4fab078d406ee07865a99ccfbd',
-    '45a8dbd153132c248c27b2652811862815d3f2ea5f1a369c43aeca36d33b6817',
+    '5eecbb5d908bd2cbfb1c494c53ee3bfeadda22098f9b93890d3629f937ee1d0c',
+    'c7d8fa3f0db4bb95433ccf0f4f96da110c6c5b7a55de1f321411af5c57deb2a9',
+    '9026c05c9ff1bc5c087dda55cb3f90dd326602039738ce23d28df78f35f5b3e1',
   ],
 }
 
