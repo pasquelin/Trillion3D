@@ -102,6 +102,9 @@ export function createExplorerApi(inputs: Inputs) {
     /** What the next frame waits for: the families it draws with still on their way, a wait for
      *  pages drawing its images (`../session/familyUse.ts`). */
     frameWaits: inputs.frameWaits,
+    /** @internal What is on its way to its images, in words: what a world that has drawn no frame
+     *  is said to wait for (`../session/openWatch.ts`). */
+    onItsWay: inputs.onItsWay,
     capture: inputs.capture,
     /** The composed image at a size of its own, drawn offscreen, bottom row first. */
     captureView: inputs.captureView,
