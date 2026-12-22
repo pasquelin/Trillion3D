@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
+import type { DenoiseHolder } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { fakeHizDepth } from '../../../../lighting/shadows/pagedShadow/hizDepth.fixture.ts'
 import { sunTilesFor } from '../denoise/denoisePass.ts'
 import { projectionKit } from '../projection/projectionKit.fixture.ts'
@@ -48,7 +49,7 @@ test('the front layer’s projection writes the tiles’ words where the image d
     usage: GPUTextureUsage.STORAGE_BINDING,
   })
   const gate = { resourcesChanged() {} }
-  const pagedShadow = { res }
+  const pagedShadow: DenoiseHolder & { res: typeof res } = { res }
   const front = {
     shadowRow: 0,
     views: Object.fromEntries(
