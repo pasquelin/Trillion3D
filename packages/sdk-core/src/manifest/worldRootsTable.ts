@@ -21,9 +21,9 @@ import {
 
 /** The last version whose cells share one table and one DAG; from the next on, each has a head of
  *  its own (`worldRootsHead.ts`). */
-export const SHARED_ROOTS_VERSION = 40
+export const SHARED_ROOTS_VERSION = WORLD_ROOTS_VERSION
 /** The first version laid by heads, the one `worldRootsIndex.ts` and `worldRootsHead.ts` read. */
-export const WORLD_HEADS_VERSION = WORLD_ROOTS_VERSION
+export const WORLD_HEADS_VERSION = 41
 
 /** The versions this reader reads: 40; 39, whose rows hang under the scene root
  *  (`rowLayout`); and 36 to 38, laid out as one another (37 only adds the fallback meshes an

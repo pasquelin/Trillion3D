@@ -20,7 +20,7 @@ use crate::*;
 mod lay;
 mod order;
 mod relative;
-pub(crate) use lay::{lay_bundles, Bundle, Laid, Laying};
+pub(crate) use lay::{lay_bundles, Bundle, Laying};
 use order::{along_diagonal, diagonals, walk_order, Walked};
 
 /// A ROOT PAGE's bounds: the bytes and the clusters it holds at most. The run-time pool holds a

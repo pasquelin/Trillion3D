@@ -145,7 +145,7 @@ fn the_cells_whose_atlas_was_lowered_are_gathered() {
 // its fallback where its layer asks it, its parent `u32::MAX` and its flags none.
 #[test]
 fn a_moving_object_stands_in_its_actors_on_a_row_following_its_node() {
-    use super::instanced::{actor_rows, row_bytes, ROW_BYTES};
+    use super::instanced::{actor_rows, lay_rows, ROW_BYTES};
     use crate::compiler::tables::partition::Follow;
     use trillion3d_math::matrix::translation;
     let covers = crate::hlod::chain::tests::covers();
@@ -185,8 +185,10 @@ fn a_moving_object_stands_in_its_actors_on_a_row_following_its_node() {
         source: true,
     };
     assert_eq!(rows, vec![still, moving]);
-    let payload = row_bytes(&rows).expect("laid");
-    assert_eq!(payload.len(), 2 * ROW_BYTES);
+    let (mut payload, mut bundles) = (Vec::new(), Vec::new());
+    let mut held = vec![BTreeSet::new()];
+    let laid = lay_rows(&[rows], (&mut payload, &mut bundles), &mut held).expect("laid");
+    assert_eq!((laid, payload.len()), (vec![(Some(0), 2)], 2 * ROW_BYTES));
     let word = |at: usize| u32::from_le_bytes(payload[at..at + 4].try_into().expect("a word"));
     let float = |at: usize| f64::from_le_bytes(payload[at..at + 8].try_into().expect("a float"));
     let words = |row: usize| [0, 4, 8, 12].map(|k| word(row * ROW_BYTES + k));

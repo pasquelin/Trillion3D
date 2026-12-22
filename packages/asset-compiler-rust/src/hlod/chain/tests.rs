@@ -9,10 +9,8 @@ mod coarser;
 pub(crate) mod culling;
 #[cfg(test)]
 pub(crate) mod decoded;
-mod decoded_index;
 #[cfg(test)]
 pub(crate) mod fallback;
-mod heads;
 #[cfg(test)]
 mod incremental;
 #[cfg(test)]
@@ -25,8 +23,6 @@ pub(crate) mod lowered;
 mod monotone;
 #[cfg(test)]
 mod seams;
-#[cfg(test)]
-mod stated;
 #[cfg(test)]
 pub(crate) mod tables;
 #[cfg(test)]

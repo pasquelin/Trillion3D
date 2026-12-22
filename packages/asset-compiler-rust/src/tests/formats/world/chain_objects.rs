@@ -2,7 +2,7 @@
 //! each HLOD 0 cell its own objects, by their published node ranks, and the actors that poured
 //! them; a cell above holds none of its own and stands for those of every cell under it.
 use super::*;
-use crate::hlod::chain::tests::decoded::world_in;
+use crate::hlod::chain::tests::decoded::table;
 use crate::hlod::chain::WORLD_ROOTS_FILE;
 
 /// The published rank of the node drawing a mesh under the actor named `actor`, in the node list
@@ -51,9 +51,8 @@ fn each_hlod_cell_names_the_objects_and_actors_it_stands_for() {
         {"name": "far", "builder": "merge"},
     ], "default": "near"})));
     let (result, directory) = compiled_folder(&options);
-    let written = directory.join(WORLD_ROOTS_FILE).exists();
-    assert!(written, "{}", result["worldRoots"]);
-    let table = world_in(&directory);
+    let bytes = fs::read(directory.join(WORLD_ROOTS_FILE));
+    let table = table(&bytes.unwrap_or_else(|e| panic!("{e}: {}", result["worldRoots"])));
     let listed = crate::list_nodes(&options, |_| {}).expect("the nodes list");
     assert_eq!(
         table["worldActors"],
