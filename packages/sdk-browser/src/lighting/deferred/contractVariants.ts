@@ -446,6 +446,13 @@ export function createContractVariants(
       awaitedName = pending ? awaiting?.label : undefined
       return pending
     },
+    /** What is still in flight before a frame asking for this program is lent it, for a caller no
+     *  frame waits on: started, never asked — `awaited` asks the toon pipelines, the frame held —;
+     *  none once lent, or refused. */
+    landing(...key: Parameters<typeof resolveLit>) {
+      const { pending, asking } = resolveLit(...key)
+      return pending ?? asking?.toonLanded?.()
+    },
     /** The name of the program whose compile the last `awaited` returned (`Variant.label`), read of
      *  that one asking resolution — its stand-in's once the asked one failed —; none where it
      *  returned none. */

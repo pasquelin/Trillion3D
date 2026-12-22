@@ -7,6 +7,7 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ClassKeys, RowOf } from '../../visibility/passes/shadeCensus.ts'
 import { classesLanded } from '../../lighting/deferred/fullscreen.ts'
+import { litNeedsOf, litNeedsPending } from '../../frame/prepare/surfacePrograms.ts'
 import { displacementOn } from '../../modules/displacement/engine.ts'
 import type { TableClasses } from './materialHold.ts'
 import type { MaterialSurface } from './materialRecord.ts'
@@ -57,6 +58,7 @@ export const sessionClasses = (rt: WebgpuPagesRuntime, rasters: TableRasters): T
     if (!census) return
     census.keysAs(mat, worn, WORN)
     census.keysAs(mat, ahead, AHEAD)
+    waits.lit |= litNeedsOf(mat)
     for (const key of AHEAD.keys) addOnce(waits.keys, WORN.keys, key)
     for (const key of AHEAD.displaced) addOnce(waits.displaced, WORN.displaced, key)
   },
@@ -78,7 +80,7 @@ export const sessionClasses = (rt: WebgpuPagesRuntime, rasters: TableRasters): T
     if (displaced.length && displacementOn(rt))
       for (let at = 0; at < displaced.length; at++)
         if (classes.displaced(displaced[at]).start().pending) landed = false
-    return landed
+    return !litNeedsPending(rt, waits.lit) && landed
   },
   refused: ({ surfaces }) => surfaces.length > 0 && rasters.refused(surfaces),
 })

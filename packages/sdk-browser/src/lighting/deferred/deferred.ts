@@ -276,6 +276,9 @@ function variantAsks(device: GPUDevice, variants: ContractVariants, onReady?: ()
     /** What a frame lit with these resources waits for: the lit program's compile while no ready
      *  one can light it, else nothing (`contractVariants.ts`). */
     awaited: (direct: DirectLightResources) => variants.awaited(...litKeyOf(direct)),
+    /** `awaited` for what draws without the program until it landed: no frame waits (`landing`,
+     *  `contractVariants.ts`). */
+    landing: (direct: DirectLightResources) => variants.landing(...litKeyOf(direct)),
     /** The name of the lit program the last `awaited` returned the compile of (`contractVariants.ts`),
      *  none where it returned none: what a trace of the held frame says. */
     awaitedLabel: () => variants.awaitedLabel(),

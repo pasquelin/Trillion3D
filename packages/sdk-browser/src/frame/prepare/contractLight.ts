@@ -16,6 +16,8 @@ import {
   ambientCubemapOn,
   ambientCubemapResources,
 } from '../../lighting/deferred/ambientCubemapFrame.ts'
+import { someRowSurface } from '../../geometry/pages/rowSurfaces.ts'
+import { isToonSurface } from '../../materials/surface/pixelModel.ts'
 import { LIGHT_SETTINGS } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import type { LitPrograms } from '../../lighting/deferred/contractVariants.ts'
@@ -405,7 +407,23 @@ export const bounceViewOf = (rt: WebgpuPagesRuntime, direct: DirectLightResource
 export function toonUnifiedOf(rt: WebgpuPagesRuntime, lit: boolean, direct?: DirectLightResources) {
   if (!lit || !toonDataOn(rt) || (direct && bounceViewOf(rt, direct))) return false
   const view = lightViewCode(rt.run.diagnostic)
-  return view === 0 || view === 3
+  return (view === 0 || view === 3) && !(direct && toonSwapping(rt, direct))
+}
+
+const rowsWearToon = someRowSurface(isToonSurface)
+
+/** Whether the toon program of the key `direct` still compiles, started now where it was not, over an image lit without it that shows
+ *  no toon surface: the program in place draws that image exactly, and goes on until the toon one landed. Once a row wears a toon
+ *  surface no other program lights it: the frame waits (`litProgramPending`). */
+function toonSwapping(rt: WebgpuPagesRuntime, direct: DirectLightResources) {
+  const { deferred } = rt.gpu
+  if (!deferred?.usesContract || deferred.litProgram?.toon || rowsWearToon(rt.layout.clusters))
+    return false
+  const held = direct.toonUnified
+  direct.toonUnified = true
+  const swapping = !!deferred.landing(direct)
+  direct.toonUnified = held
+  return swapping
 }
 
 const pickResources: DirectLightResources = frameRecord({})

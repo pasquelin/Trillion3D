@@ -26,19 +26,19 @@ const LATE = 6
 /** Frames drawn after the change: two rounds of compiles, one asked by what the other landed, end in them. */
 const AFTER = 30
 
-type Opened = { bounce?: boolean; dark?: boolean; plain?: boolean }
+type Opened = { bounce?: boolean; dark?: boolean; plain?: boolean; toonSingleDiffuse?: boolean }
 type Stage = Awaited<ReturnType<typeof stage>>
 
 /** A cube over a floor under a shadowed sun (none where `dark`), drawn past its first image; the
  *  world's own effects, or none where `plain`. */
-async function stage(t: test.TestContext, { bounce, dark, plain }: Opened) {
+async function stage(t: test.TestContext, { dark, plain, ...settings }: Opened) {
   const camera = new Camera('perspective')
   camera.position.set(2.2, 1.8, 3.2)
   camera.lookAt(0, 0.4, 0)
   const effects = plain ? new EffectChain() : createWorldEffects()
   const { pools, set: particles } = particleSetOf()
   const display: Record<string, unknown> = {}
-  const given = { effects, particles: pools, ...(bounce === undefined ? {} : { bounce }) }
+  const given = { effects, particles: pools, ...settings }
   const backend = { ...BACKEND, asyncPipelines: true, limits: DESKTOP }
   const world = engineWorld(t, undefined, backend, { given, camera, display })
   const paint = material.meshStandard({ color: '#3c8ce0' })
@@ -132,6 +132,32 @@ const ROWS: Row[] = [
     true,
   ],
   ['a surface cut out in place', (s) => void (s.paint.alphaTest = 0.5), true],
+  [
+    'a coat written in place',
+    (s) => void ((s.paint as unknown as { clearcoat: number }).clearcoat = 1),
+    true,
+  ],
+  ['a coated object', (s) => put(s, material.meshPhysical({ clearcoat: 1 })), true],
+  ['a toon object', (s) => put(s, material.meshToon({ color: '#fff' })), true],
+  [
+    'a toon object lit once by all lights',
+    (s) => put(s, material.meshToon({ color: '#fff' })),
+    true,
+    { toonSingleDiffuse: true },
+  ],
+  [
+    'a hair surface put on',
+    (s) => void (s.cube.material = material.meshStandard({ shadingModel: 'hair' } as never)),
+    true,
+  ],
+  [
+    'a scattering surface put on',
+    (s) =>
+      void (s.cube.material = material.meshStandard({
+        shadingModel: 'subsurfaceProfile',
+      } as never)),
+    true,
+  ],
   [
     'a displaced surface',
     (s) =>
