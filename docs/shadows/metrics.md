@@ -92,9 +92,10 @@ every shadow laid before the denoise, whatever `shadowDenoise` says (`pagedShado
 `pagedShadow.denoise` on the tiles of `pagedShadow.denoise.tiles`): its half width across the light the mean occluder distance of the
 shadowed pixels whose penumbra reaches the pixel times the tangent of the sun's angular radius, up to a tile (8
 pixels), hard at the contact. Its price: a 4-byte store a pixel a sun in the projection (the occluder's distance, a
-layer of the suns' mask past theirs: 4 bytes a pixel a sun of memory), the tile pass's read of the shares, and on the
+layer of the suns' mask past theirs: 4 bytes a pixel a sun of memory) and the two words of each tile of 8 × 8 pixels it writes with
+them, which the tile pass lists the tiles by without a read of the mask (a frame of no penumbra writes none), and on the
 pixels of the listed tiles 17 shares read, with the distance, depth and normal of the shadowed ones, then 16 shares,
-depths and normals, about 1300 operations; two scratch layers a sun.
+depths and normals, a fifth more for the taps near the border between two pixels, about 1400 operations; two scratch layers a sun.
 
 ## The prefiltered distant shadow
 

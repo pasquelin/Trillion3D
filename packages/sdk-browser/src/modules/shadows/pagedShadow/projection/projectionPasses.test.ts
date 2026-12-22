@@ -42,12 +42,12 @@ test('the suns’ pass stores a layer a sun under the uniform sun count, and its
   assert.match(entry, /let held=select\(1\.0,r\.shadowFactor,r\.rayCount>0u\);/)
   assert.match(entry, /textureStore\(pagedShadowSunMask,pixel\.pos,k,vec4f\(held\)\);/)
   // The share and the occluder the mask took are noted for the tile; its words are written once every lane is done, out of the
-  // rect's too, by one barrier past the lights: no lane waits for another between two of them.
+  // rect's too, by one barrier past the lights, where the frame draws a penumbra (`tiled`): no lane waits for another between two of them.
   assert.match(
     entry,
-    /pagedShadowTileNote\(k,held,r\.rayCount>0u&&r\.shadowFactor<1\.0\);\n \}\n \}\n/,
+    /if\(tiled\)\{pagedShadowTileNote\(k,held,r\.rayCount>0u&&r\.shadowFactor<1\.0\);\}\n \}\n \}\n/,
   )
-  assert.match(entry, /\}\n pagedShadowTileStore\(groupId\.xy,groupIndex\);\n\}$/)
+  assert.match(entry, /\}\n if\(tiled\)\{pagedShadowTileStore\(groupId\.xy,groupIndex\);\}\n\}$/)
   assert.doesNotMatch(entry, /return;/, 'every lane reaches the barrier')
   assert.equal(SUNS.match(/workgroupBarrier/g)?.length, 1)
   assert.match(SUNS, /texture_storage_2d_array<r32float,write>/)

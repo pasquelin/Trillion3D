@@ -546,9 +546,9 @@ function classicHairShadow(
   return hairSurfaceShadow(rt, device, steps, cam, hairLightIds, normals)
 }
 
-/** The projection's target: the masks it writes, the light grid, and what the one pass `variant` binds — the strands' shadow where
+/** @internal The projection's target: the masks it writes, the light grid, and what the one pass `variant` binds — the strands' shadow where
  *  its `hair`, the capsules' layers where its `capsule`. */
-function fillTarget(
+export function fillTarget(
   frame: PagedShadowFrame,
   steps: ComputeRun,
   scratch: PagedShadowFrameScratch,

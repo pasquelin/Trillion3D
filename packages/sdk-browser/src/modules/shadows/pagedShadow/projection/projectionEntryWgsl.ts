@@ -207,8 +207,10 @@ fn pagedShadowTileNote(k:u32,share:f32,blocked:bool){
  if(share>0.0){atomicOr(&pagedShadowTileLit,bit);}
  if(blocked){atomicOr(&pagedShadowTileBlocked,bit);}
 }
-/** Writes the words of the tile \`tile\`, once its lanes noted their pixels; none where the buffer holds no such tile (a frame of no
- *  penumbra binds a stand-in). */
+/** Whether the frame draws a penumbra: one of none binds a stand-in of one tile, where a view's buffer holds many
+ *  (\`tileCapacity\`). Its lanes then note nothing and wait for none. */
+fn pagedShadowTilesAsked()->bool{return arrayLength(&pagedShadowSunTiles)>1u;}
+/** Writes the words of the tile \`tile\`, once its lanes noted their pixels. */
 fn pagedShadowTileStore(tile:vec2u,lane:u32){
  workgroupBarrier();
  let rect=pagedShadowView.projectionRect;
@@ -242,14 +244,14 @@ export const pagedShadowSunsEntryWgsl = (
   return /* wgsl */ `${FIRST_PERSON_TRACE}${tiles ? SUN_TILE_WGSL : ''}
 @compute @workgroup_size(${PAGED_SHADOW_PROJECTION_GROUP_SIZE * PAGED_SHADOW_PROJECTION_GROUP_SIZE})
 fn pagedShadowProjectSuns(@builtin(workgroup_id) groupId:vec3u,${t.groups}@builtin(local_invocation_index) groupIndex:u32){
- let pixel=${t.pixel};
+${tiles ? ' let tiled=pagedShadowTilesAsked();\n' : ''} let pixel=${t.pixel};
  ${tiles ? 'if(pixel.inRect){' : 'if(!pixel.inRect){return;}'}${t.once}
  for(var k=0u;k<pagedShadowView.sunCount;k++){
   let inLight=pagedShadowLightParticipates(k,pixel.info,pixel.shifted);${t.each}
 ${prefiltered ? PREFILTERED_TRACE : '  let own=pagedShadowTraceLight(pagedShadowView.lights[k],pixel,receiver,inLight);'}
   let r=pagedShadowSubsurfaceShadow(pagedShadowFirstPersonTrace(own,k,pixel,receiver,inLight),pixel.info);
-${hair ? HAIR_SUN_STORE : SUN_STORE}${OCCLUDER_STORE}${tiles ? '\n  pagedShadowTileNote(k,held,r.rayCount>0u&&r.shadowFactor<1.0);' : ''}
- }${tiles ? '\n }\n pagedShadowTileStore(groupId.xy,groupIndex);' : ''}
+${hair ? HAIR_SUN_STORE : SUN_STORE}${OCCLUDER_STORE}${tiles ? '\n  if(tiled){pagedShadowTileNote(k,held,r.rayCount>0u&&r.shadowFactor<1.0);}' : ''}
+ }${tiles ? '\n }\n if(tiled){pagedShadowTileStore(groupId.xy,groupIndex);}' : ''}
 }
 `
 }

@@ -162,3 +162,101 @@ test('only the surfaces’ projection writes its tiles’ words: the strands’ 
   for (const input of ['strands', 'water'] as const)
     assert.doesNotMatch(pagedShadowSunsEntryWgsl(false, input), /pagedShadowTile|workgroupBarrier/)
 })
+
+/** The words the projection's own text writes of a view `width` × `height` in a buffer of `held` tiles, each group's lanes noting
+ *  their pixels of the view, then all past the barrier: `sun(x, y, k)` is the share the sun `k` keeps and whether it was blocked. */
+const projectedWords = (
+  width: number,
+  height: number,
+  suns: number,
+  sun: (x: number, y: number, k: number) => { share: number; blocked: boolean },
+  held = 1024,
+) => {
+  const words = Array.from({ length: held }, () => [0, 0])
+  for (let ty = 0; ty < Math.ceil(height / DENOISE_GROUP); ty++)
+    for (let tx = 0; tx < Math.ceil(width / DENOISE_GROUP); tx++) {
+      const run = shaderRun<{
+        pagedShadowTilesAsked: () => boolean
+        pagedShadowTileNote: (k: number, share: number, blocked: boolean) => void
+        pagedShadowTileStore: (tile: number[], lane: number) => void
+      }>(
+        pagedShadowSunsEntryWgsl(),
+        ['pagedShadowTilesAsked', 'pagedShadowTileNote', 'pagedShadowTileStore'],
+        {
+          pagedShadowSunTiles: words,
+          pagedShadowView: { projectionRect: [0, 0, width, height] },
+          pagedShadowTileLit: 0,
+          pagedShadowTileBlocked: 0,
+          workgroupBarrier: () => {},
+        },
+      )
+      if (!run.pagedShadowTilesAsked()) continue
+      const lanes = Array.from({ length: DENOISE_GROUP ** 2 }, (_, lane) => lane)
+      for (const lane of lanes) {
+        const x = tx * DENOISE_GROUP + (lane % DENOISE_GROUP)
+        const y = ty * DENOISE_GROUP + Math.floor(lane / DENOISE_GROUP)
+        if (x >= width || y >= height) continue
+        for (let k = 0; k < suns; k++) {
+          const { share, blocked } = sun(x, y, k)
+          run.pagedShadowTileNote(k, share, blocked)
+        }
+      }
+      for (const lane of lanes) run.pagedShadowTileStore([tx, ty], lane)
+    }
+  return words
+}
+
+test('the words the projection writes are the bits of the mask it writes, tile for tile and sun for sun', () => {
+  // A view of 37 × 21: 5 × 3 tiles, the last column and row cut. The first sun's edge leans; the second sun is dark but for a
+  // corner, and one pixel of a tile it lights keeps a part of its light.
+  const [W, H, SUNS] = [37, 21, 2]
+  const share = (x: number, y: number, k: number) => {
+    if (k === 0) return Math.max(0, Math.min(1, (x - y - 6) / 4))
+    if (x === 33 && y === 2) return 0.5
+    return x >= 24 && y < 8 ? 1 : 0
+  }
+  const words = projectedWords(W, H, SUNS, (x, y, k) => ({
+    share: share(x, y, k),
+    blocked: share(x, y, k) < 1,
+  }))
+  const { dnBits } = shaderRun<{ dnBits: (p: number[]) => number[] }>(
+    pagedShadowDenoiseTilesWgsl('sun'),
+    ['dnBits'],
+    {
+      dn: { rect: [0, 0, W, H], extra: [SUNS, 0, 0, 0] },
+      dnSrc: { load: ([x, y]: number[], layer: number) => [share(x!, y!, layer), 0, 0, 1] },
+    },
+  )
+  const [across, down] = [5, 3]
+  const mask = Array.from({ length: across * down }, () => [0, 0])
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const at = Math.floor(y / DENOISE_GROUP) * across + Math.floor(x / DENOISE_GROUP)
+      dnBits([x, y]).forEach((bits, i) => (mask[at]![i]! |= bits))
+    }
+  assert.deepEqual(words.slice(0, across * down), mask)
+  assert.ok(new Set(mask.map(String)).size > 4, 'tiles of many kinds')
+  assert.ok(
+    words.slice(across * down).every(([lit, blocked]) => lit === 0 && blocked === 0),
+    'no word past the view’s tiles',
+  )
+})
+
+test('a pixel blocked with no light lost to it, or dark with no occluder, is told as it is', () => {
+  const words = (share: number, blocked: boolean) =>
+    projectedWords(8, 8, 1, () => ({ share, blocked }))[0]
+  assert.deepEqual(words(0, false), [0, 0])
+  assert.deepEqual(words(0, true), [0, 1])
+  assert.deepEqual(words(0.01, false), [1, 0])
+  assert.deepEqual(words(0.01, true), [1, 1])
+})
+
+test('a frame of no penumbra, whose words are a stand-in of one tile, notes none and waits at no barrier', () => {
+  assert.deepEqual(
+    projectedWords(64, 64, 1, () => ({ share: 0.5, blocked: true }), 1),
+    [[0, 0]],
+  )
+  const entry = pagedShadowSunsEntryWgsl()
+  assert.match(entry, /if\(tiled\)\{pagedShadowTileNote\(/)
+  assert.match(entry, /if\(tiled\)\{pagedShadowTileStore\(/)
+})
