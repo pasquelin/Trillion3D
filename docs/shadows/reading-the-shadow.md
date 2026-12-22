@@ -68,6 +68,7 @@ edge stays its own as a far one nears it; the penumbra's half width across the l
 that mean times the tangent of the sun's angular radius, less the spread the filter gave the edge
 already, and the share is the mean over that disk across the light, its sixteen to thirty-two taps laid over the
 ellipse the disk is on the receiver's plane in the screen (`pnEllipse`), whichever way that plane
-leans from the eye and from the sun, a shadowed one shading no farther than its own occluder's penumbra reaches. A disk under half a pixel leaves the edge
+leans from the eye and from the sun, a shadowed one shading no farther than its own occluder's penumbra reaches; past it, it lights no dark pixel, and
+two shadows that touch stay dark between them. A disk under half a pixel leaves the edge
 as the filter drew it; nothing in it is random. Without it the jittered pixels read every edge, and a
 wire's or a branch's thin shadow, as sharp as the geometry's, a step that crawls along them.

@@ -16,7 +16,7 @@
  * near edge does not widen that edge as it enters the search; the penumbra's half width across the light is that mean times the tangent; and the share is the
  * mean of the shares over that disk across the light, read at a spiral of pixels over the ellipse that disk is on the receiver in the screen, each weighed by its
  * part of the disk, less the spread the filtered read gave the edge already. A shadowed tap shades the pixel no farther than its
- * own occluder's penumbra reaches: a wide disk does not smear the hard shadow of a near one. A disk that leaves under half a pixel keeps the
+ * own occluder's penumbra reaches: a wide disk does not smear the hard shadow of a near one over the light, nor lights a dark pixel by it. A disk that leaves under half a pixel keeps the
  * share as the filtered read gave it: the contact stays hard. Nothing
  * in it is random: the same image gives the same shadow, and a jittered one a shadow moved by its own jitter alone.
  *
@@ -252,13 +252,20 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
    let rim=pnRim(across,radius);
    let near=whole*part.x*part.y*rim*pnPlane(plane,z,n,q,zq);
    if(near<PN_LEAST_WEIGHT){continue;}
-   let w=near*pnFacing(n,q);
+   var w=near*pnFacing(n,q);
    if(w<PN_LEAST_WEIGHT){continue;}
    var share=dnLoad(q,layer);
    if(share.r<1.0){
-    // Shaded by its own occluder no farther than its penumbra reaches; a shadow laid with no occluder is shaded as it is.
+    // Shaded by its own occluder no farther than its penumbra reaches; a shadow laid with no occluder is shaded as it is. The
+    // rest of such a tap is light for a lit pixel; for a dark one it tells nothing and weighs nothing: two shadows that touch
+    // leave no light between them.
     let d=dnLoad(q,dn.extra.y+layer).r;
-    if(d>0.0){share=mix(vec4f(1.0),share,min(1.0,pnRim(across,d*sun.w)/rim));}
+    if(d>0.0){
+     let part=min(1.0,pnRim(across,d*sun.w)/rim);
+     let kept=max(mix(part,1.0,c.r),1e-6);
+     share=mix(vec4f(1.0),share,part/kept);
+     w*=kept;
+    }
    }
    sum+=share*w;
    total+=w;
