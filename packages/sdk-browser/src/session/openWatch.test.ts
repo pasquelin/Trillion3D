@@ -120,3 +120,20 @@ test('an opening done is watched no more', (t) => {
   looks(20)
   assert.deepEqual([warned(), told()], [[], []])
 })
+
+test('nothing on its way is warned of at two looks in a row only, the first look included; a wait that comes back is not told again', (t) => {
+  const { warned, told, looks } = led(t)
+  let waits: Waited[] = []
+  watchFirstFrame(() => ({ at: 'draws nothing', waits }))
+  for (let turn = 0; turn < 4; turn++) {
+    waits = []
+    looks(1)
+    waits = water(turn)
+    looks(1)
+  }
+  assert.deepEqual(warned(), [], 'its last program may have landed just before each look')
+  assert.equal(told().length, 1, 'the same wait, told once')
+  waits = []
+  looks(2)
+  assert.deepEqual(warned(), [`${BEGAN} 100 s after the world began: draws nothing`])
+})

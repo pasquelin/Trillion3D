@@ -28,7 +28,7 @@ function lines(delayMs: number) {
   let words = '',
     mark = '',
     still = 0,
-    idle = true,
+    idle = false,
     idleSaid = false,
     stillSaid = false
   return (found: Standing | null): Line | null => {
@@ -39,12 +39,11 @@ function lines(delayMs: number) {
       stands = waits.map(({ what, done }) => `${what} ${done}`).join('; '),
       other = now !== words
     still = stands === mark ? still + 1 : 0
-    words = now
+    if (!idle) words = now
     mark = stands
     if (!found) return null
     if (!waits.length) {
-      // A whole delay is given from the creation, from what begins to be awaited, and from the last
-      // thing that came: the frame it was awaited for may be a moment behind it.
+      // Two looks in a row: the frame may be a moment behind the last thing it waited for.
       if (!wasIdle || idleSaid) return null
       idleSaid = true
       return { text: found.at, warns: true }
