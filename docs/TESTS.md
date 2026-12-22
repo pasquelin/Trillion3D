@@ -63,8 +63,9 @@ and a listed file seen under 5 s from start to end must leave it. A file not lis
 waiting or in another program is not held. A file over the budget is refused on every launch, green or
 not, and measured again each time.
 
-**The last gate of a stack runs with `--slow`**, before the local merge onto `develop`. During the
-work, slow tests are left out; the gate's last lines say so.
+**The gate of a merge onto `develop` is the CI of its pull request**, which runs every test, the slow
+ones included (AGENTS.md rule 11). Here, `check:changed` leaves the slow tests out and its last lines
+say so.
 
 The tests of behaviours not finished yet are named in `scripts/check/unfinished-tests.ts`, by the
 file that runs each. `pnpm test` and `check:changed` leave them out, each by its exact name;
