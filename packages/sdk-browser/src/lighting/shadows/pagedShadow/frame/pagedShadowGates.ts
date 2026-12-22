@@ -92,7 +92,7 @@ const marksSunPages = (rt: WebgpuPagesRuntime) => marksPages(rt) && rt.lights.st
 
 /** Whether the translucent and water surfaces read a shadow of a local light: one casts, and the project's switch
  *  (`shadowTranslucentLocalLights`) or a surface of the scene (`translucentLocalLightShadow`) lets it reach them. */
-export const readsTranslucentLocals = (rt: WebgpuPagesRuntime) =>
+const readsTranslucentLocals = (rt: WebgpuPagesRuntime) =>
   rt.lights.store.shadowedLocals > 0 &&
   (rt.setup.translucentShadow.localShadows ||
     rt.vis.blendPipelines?.translucentShadow?.local === true)
