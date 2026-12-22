@@ -23,7 +23,7 @@ function truthOf(
   t: TestContext,
   buffer: (world: ReturnType<typeof referenceWorld>) => Promise<unknown>,
   older: string[] = [],
-  compiling?: () => string[],
+  incomplete?: () => string | null,
 ) {
   const said: string[] = []
   t.mock.method(console, 'error', (line: unknown) => void said.push(String(line)))
@@ -39,7 +39,7 @@ function truthOf(
     { width: 2, height: 2 },
     clock as never,
     { truthDir: dir, scenario: { name: 's' }, engine: { commit: 'c' } } as never,
-    { segment: 'still', shot: 'still', compiling },
+    { segment: 'still', shot: 'still', incomplete },
   )
   return { dir, clock, taken, said }
 }
@@ -116,12 +116,14 @@ test('any other failure of the capture ends the play, named: a capture busy, a c
   }
 })
 
-test('a truth drawn while programs compiled says which in its record, a whole one nothing (#1710)', async (t) => {
-  for (const flying of [['resolve water'], []]) {
-    const drawn = () => Promise.resolve({ data: new Uint8Array(16) })
-    const { dir, taken } = truthOf(t, drawn, [], () => flying)
-    await taken
-    const { compiling } = JSON.parse(readFileSync(join(dir, 'still.json'), 'utf8'))
-    assert.deepEqual(compiling, flying.length ? flying : undefined)
+test('a truth that may miss an object says why in its record and to its play, read as it ends; a whole one says nothing (#1710)', async (t) => {
+  for (const why of ['objects still joining', null]) {
+    let ended = false
+    const drawn = async () => ((ended = true), { data: new Uint8Array(16) })
+    const { dir, taken } = truthOf(t, drawn, [], () => (ended ? why : 'read too early'))
+    const { incomplete } = (await taken) as { incomplete?: string }
+    assert.equal(incomplete, why ?? undefined)
+    const record = JSON.parse(readFileSync(join(dir, 'still.json'), 'utf8'))
+    assert.equal(record.incomplete, why ?? undefined)
   }
 })

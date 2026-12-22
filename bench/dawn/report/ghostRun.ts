@@ -67,8 +67,8 @@ export interface GhostBlock {
   floor: AaFloor | null
   /** The captures of another world than the one held to (`poseMismatches`). */
   poses: string[]
-  /** The captures left out, a picture of them taken while programs compiled (`wholeSegments`): with
-   *  any, no threshold is set, held or lowered. */
+  /** The captures left out, a picture of them that may miss an object (`wholeSegments`): with any,
+   *   no threshold is set, held or lowered. */
   voids?: string[]
   thresholds: GhostThresholds | null
 }
@@ -139,8 +139,8 @@ export const judgedSegments = (report: { segments: readonly GhostSegment[] }) =>
 /**
  * The ghost block of `report`'s segments: held to `references` (`judged`), its plays refused by
  * name where one did not reach the references' world (`BENCH_GHOST_POSES`); or two live plays held
- * to each other (`aa`), a play of another world named in the block. A capture taken while programs
- * compiled is void: left out, said in the block (`voids`). Its captures are judged on
+ * to each other (`aa`), a play of another world named in the block. A capture that may miss an
+ * object is void: left out, said in the block (`voids`). Its captures are judged on
  * `threads` threads, each said by `say` as it is judged (`judgeGhost`).
  */
 export async function ghostBlock(
@@ -192,3 +192,17 @@ export async function ghostBlock(
 /** Whether the block fails its run: a threshold passed, or plays of another world. */
 export const ghostFails = (block: GhostBlock | null) =>
   !!block && (block.poses.length > 0 || (block.thresholds?.failures.length ?? 0) > 0)
+
+/** Refuses by name a judged run whose captures were all void (`BENCH_GHOST_VOID`): it held nothing to
+ *  anything, and is no success. Its report is written first. `late`: a run that photographs that
+ *  state on purpose (`BENCH_LATE_PROGRAMS`) is let through. */
+export function refuseNothingJudged(
+  block: Pick<GhostBlock, 'paths' | 'stills' | 'voids'> | null,
+  late = Number(process.env.BENCH_LATE_PROGRAMS ?? 0) > 0,
+) {
+  const { paths = [], stills = [], voids = [] } = block ?? {}
+  if (late || !voids.length || paths.length || stills.length) return
+  throw new Error(
+    `BENCH_GHOST_VOID: every capture is void, nothing was judged (${voids.length}):\n${voids.slice(0, 4).join('\n')}`,
+  )
+}

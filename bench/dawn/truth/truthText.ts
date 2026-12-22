@@ -40,7 +40,7 @@ export function truthSection(
       ]),
     ),
     '',
-    'Mean LDR-FLIP of each play’s capture against the camera’s truth image, 0 identical to 1; the spread is the most the plays’ means differ, n/a with one play. Void: an image taken while programs compiled. A camera whose spread passes 0.002 is frozen or replaced.',
+    'Mean LDR-FLIP of each play’s capture against the camera’s truth image, 0 identical to 1; the spread is the most the plays’ means differ, n/a with one play. Void: an image an object may be missing from. A camera whose spread passes 0.002 is frozen or replaced.',
     '',
   ]
 }

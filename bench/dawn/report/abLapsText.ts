@@ -26,7 +26,7 @@ export type PoseImage = {
   differing: number
   largestStep: number
   held: [boolean, boolean]
-  /** Why the pair is void, a side read while programs compiled (`voidOf`): its numbers unsaid. */
+  /** Why the pair is void, a side that may miss an object (`voidOf`): its numbers unsaid. */
   void: string | null
 }
 

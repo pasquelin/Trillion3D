@@ -58,7 +58,13 @@ import { slowSegments } from './report/slowPlays.ts'
 import { reportText } from './report/reportText.ts'
 import { loadTruths } from './truth/record.ts'
 import { withTruth } from './truth/judge.ts'
-import { ghostBlock, ghostFails, judgedSegments, thresholdsFile } from './report/ghostRun.ts'
+import {
+  ghostBlock,
+  ghostFails,
+  judgedSegments,
+  refuseNothingJudged,
+  thresholdsFile,
+} from './report/ghostRun.ts'
 import { judgeThreads } from './ghost/judgePool.ts'
 import { REFRESH_MS } from './capture/frames.ts'
 import { anchorFile, holdRunToAnchor, rewriteAnchor, seenOf } from './report/ghostAnchor.ts'
@@ -271,4 +277,5 @@ if (options.view)
   refuseNewRefusals(`the view ${options.view}`, null, [
     ...new Set(merged.segments.flatMap(({ refusals }) => refusals ?? [])),
   ])
+refuseNothingJudged(ghost)
 process.exit(merged.errors.length || ghostFails(ghost) ? 1 : 0)

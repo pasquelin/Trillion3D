@@ -20,7 +20,7 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
   const relative = gpu && gpu.n > 1 ? (gpu.max - gpu.min) / gpu.median : null
   const images = of.map((segment) => segment.image?.path)
   const first = images[0] ? pixels(images[0]) : null
-  // A pair with an image taken while programs compiled is void, never compared.
+  // A pair with an image that may miss an object is void, never compared.
   const sameImages = images.slice(1).map((path, at) => {
     const why = voidOf(of[0].captures?.[0], of[at + 1].captures?.[0])
     if (why) return { void: why }

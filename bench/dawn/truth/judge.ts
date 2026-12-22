@@ -20,9 +20,9 @@ export type Capture = {
    *  (`../ghost/census.ts`). */
   census?: Record<string, number>
   refusals?: string[]
-  /** The programs compiling as the image ended, none for a whole one: a comparison with it is void
+  /** Why the image may miss an object, nothing for a whole one: a comparison with it is void
    *  (`../report/voidPairs.ts`). */
-  compiling?: readonly string[]
+  incomplete?: string
 }
 
 /** A camera whose truth the engine refused, with the failure as it named it (`takeTruth`). */

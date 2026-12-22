@@ -11,13 +11,13 @@ import { imagesPlayed } from './shots.ts'
 import { referenceEnvironment } from '../truth/settings.ts'
 import { watchDepth } from '../capture/depth.ts'
 import { warmUp } from '../capture/warmUp.ts'
-import { createWaitLimit } from '../capture/programWait.ts'
+import { createSceneQuiet, createWaitLimit } from '../capture/programWait.ts'
 import { worldSettles } from '../capture/worldSettles.ts'
 import { gpuBusy } from '../machine/gpuBusy.ts'
 import { sessionFailure, worldFailure } from '../capture/sessionFailure.ts'
 import type { BenchOptions } from './options.ts'
 import { pageAddress, readPage, runPage } from '../page/page.ts'
-import { finishScript } from './finishScript.ts'
+import { loadPage } from './finishScript.ts'
 import { applyVariant, baselineOf, readVariants, type Variant } from './variants.ts'
 import { qualityLevels, type PlayQuality } from './benchQuality.ts'
 import { GHOST_STEP_MS } from './ghostOptions.ts'
@@ -175,18 +175,19 @@ export async function openPlay(options: BenchOptions, stem?: string) {
     log?.segment('loading')
     await settleLoading(rig, clock, options.timeoutS * 500)
   }
-  await load()
   // A script that waits on its world's own time ends as the clock runs, a number of frames the same
-  // at every play (`finishScript`): the instant every play starts from is that many frames on, what
-  // it added loaded as the page's own.
-  log?.segment('script')
-  if (await finishScript(rig, clock, ran.script, options.name)) await load()
+  // at every play: the instant every play starts from is that many frames on.
+  await loadPage(rig, clock, ran.script, options.name, load)
   // The settings a run writes over the page's own, its script over (`--world`), said first; what
   // they open anew loads as the page's own did.
   if (options.world) {
     console.error(`[bench] ${applyOverride(world, options.world)}`)
     await load()
   }
+  // The scene watched from its loading's end: what a capture may miss (#1710). The joins are asked for
+  // the images alone: a play that takes none keeps its main thread's time as it is.
+  const scene = createSceneQuiet(gpu.answers.programs, captures ? settles : undefined)
+  world.onFrame(() => scene.push())
   // A deterministic play's sequences restart here, as its view's first image finds them, and every
   // history then ages the same `warm` frames on every play, whatever its loading took (#1598).
   if (fixedStep()) world.diagnostic.restartSequences()
@@ -217,6 +218,7 @@ export async function openPlay(options: BenchOptions, stem?: string) {
     baseline,
     clock,
     rig,
+    scene,
     device,
     calibration,
     machine,

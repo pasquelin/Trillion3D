@@ -10,7 +10,7 @@ import { censusMoves, censusText, newRefusals, type Census } from '../ghost/cens
 import { voidOf } from './voidPairs.ts'
 
 /** A capture as the pairs read it (`Capture`). */
-type Shot = { shot: string; path: string; phase?: string; compiling?: readonly string[] }
+type Shot = { shot: string; path: string; phase?: string; incomplete?: string }
 /** An image as decoded: RGBA8 rows, top first. */
 type Rgba = { width: number; height: number; rgba: Uint8Array }
 
@@ -34,7 +34,7 @@ export function pixelsApart(a: Rgba, b: Rgba) {
 
 /** The images of `a` and `b` of one name, in `a`'s order, each pair apart (`pixelsApart`) with the
  *  two phases and the first index where they differ (`null` the same, or a side that read none),
- *  and why it is void where one was taken while programs compiled (`voidOf`). */
+ *  and why it is void where one may miss an object (`voidOf`). */
 export function abPairs(
   a: readonly Shot[],
   b: readonly Shot[],
@@ -73,12 +73,15 @@ export const pairRows = (pairs: ReturnType<typeof abPairs>) =>
   ])
 
 /** A play as the census check reads it: its segments and what each drew at its end. */
-type Drawn = { segments: readonly { name: string; census?: Census; refusals?: string[] }[] }
+type Drawn = {
+  segments: readonly { name: string; census?: Census; refusals?: string[]; incomplete?: string }[]
+}
 
 /**
  * What each side drew, segment by segment (`../ghost/census.ts`): the lines a report says — a frame
  * time or an image of an A/B is never read without the scene each side drew — and the segments
- * whose census moved from A to B. Two sides that both draw the page's scene draw one census.
+ * whose census moved from A to B; one whose last image may miss an object says why and moves
+ * nothing (`voidOf`). Two sides that both draw the page's scene draw one census.
  */
 export function sideCensus(a: Drawn, b: Drawn) {
   const lines = ['## What each side drew', '']
@@ -86,8 +89,12 @@ export function sideCensus(a: Drawn, b: Drawn) {
     refused: string[] = []
   for (const segment of a.segments) {
     const other = b.segments.find(({ name }) => name === segment.name)
-    const words = segment.census && other?.census ? censusMoves(segment.census, other.census) : []
-    lines.push(`- ${segment.name}: A ${censusText(segment.census)}; B ${censusText(other?.census)}`)
+    const why = voidOf(segment, other)
+    const words =
+      !why && segment.census && other?.census ? censusMoves(segment.census, other.census) : []
+    lines.push(
+      `- ${segment.name}: A ${censusText(segment.census)}; B ${censusText(other?.census)}${why ? ` (${why})` : ''}`,
+    )
     // What either side could not draw: no A/B has an anchor to excuse it, and two sides that both
     // miss a mesh compare alike a scene that is not the page's.
     for (const [side, said] of [
