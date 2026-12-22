@@ -31,9 +31,15 @@ export function cullingNodes(culling: CullingHierarchy | null | undefined, pageC
     return undefined
   if (culling.nodes.length !== culling.count * culling.stride)
     throw new Error('Inconsistent culling hierarchy')
-  const nodes = Float64Array.from(culling.nodes)
-  for (let node = 0; node < culling.count; node++) {
-    const base = node * culling.stride,
+  return cullingNodesIn(Float64Array.from(culling.nodes), culling.stride, pageCount)
+}
+
+/** `nodes`, a hierarchy laid flat, checked and its bounds and floors rounded in place as
+ *  `cullingNodes` says: the hierarchy the cut reads. */
+export function cullingNodesIn(nodes: Float64Array, stride: number, pageCount: number) {
+  const count = nodes.length / stride
+  for (let node = 0; node < count; node++) {
+    const base = node * stride,
       children = nodes[base + CULL_CHILD_COUNT]
     // -1 says the subtree holds a cluster nothing replaces; a bound is rounded, a sentinel is not.
     if (nodes[base + CULL_CEIL] >= 0) nodes[base + CULL_CEIL] = halfNearest(nodes[base + CULL_CEIL])
@@ -41,14 +47,14 @@ export function cullingNodes(culling: CullingHierarchy | null | undefined, pageC
     // holds a cluster no group produced.
     if (nodes[base + CULL_FLOOR] > 0) nodes[base + CULL_FLOOR] = halfFloor(nodes[base + CULL_FLOOR])
     if (children > 0) {
-      if (nodes[base + CULL_FIRST_CHILD] + children > culling.count)
+      if (nodes[base + CULL_FIRST_CHILD] + children > count)
         throw new Error('Inconsistent culling hierarchy')
       continue
     }
     if (nodes[base + CULL_FIRST_PAGE] + nodes[base + CULL_PAGE_COUNT] > pageCount)
       throw new Error('Inconsistent culling hierarchy')
   }
-  return { nodes, stride: culling.stride }
+  return { nodes, stride }
 }
 
 /** Only the fields a flat cut needs; a page without them keeps the hierarchy path.

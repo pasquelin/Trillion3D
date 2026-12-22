@@ -110,7 +110,7 @@ export function countRoots(
     seen = new Set<Float64Array>()
   for (const root of roots) {
     const culling = cullingOf(root),
-      sizes = levelSizesOf(culling, shared),
+      sizes = levelSizesOf(root, shared),
       count = culling.nodes.length / culling.stride
     pages += root.pages.length
     entries += count

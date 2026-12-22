@@ -34,10 +34,11 @@ test('an actor is a root of its own, each cluster a geometry page worn in its fl
     'one a cell, an actor of HLOD 1',
   )
   roots.forEach((root, cell) => {
-    const actor = world.actors[cell]
-    assert.equal(root.pages.length, actor.pages.length)
+    const actor = world.actors[cell],
+      named = world.pagesOf(actor.hlod)
+    assert.deepEqual([root.pages.length, actor.clusters], [named.length, named.length])
     root.pages.forEach((rec, rank) => {
-      const page = actor.pages[rank]
+      const page = named[rank]
       assert.equal(rec.material, surface)
       assert.equal(rec.renderOrder, 7)
       assert.equal(rec.url, page.url)
@@ -65,6 +66,16 @@ test('an actor is placed once a row of its model, its placements sharing its rec
   )
   assert.equal(roots[0].pages, roots[1].pages)
   assert.notEqual(roots[0].world, roots[2].world, 'a world each: its blended copies are kept by it')
+})
+
+test('the actors of one shape share its links, each its own clusters and bounds, their box made when read', () => {
+  const [one, other] = worldSelectionRoots(dag(), [actorSurface()], 7)
+  assert.equal(one.structure, other.structure)
+  assert.equal(one.culling!.links, other.culling!.links)
+  assert.notEqual(one.pages, other.pages)
+  assert.notDeepEqual(one.localBox, other.localBox)
+  assert.equal(one.worldBox, undefined, 'no box before a reader asks')
+  assert.equal(rootWorldBox(one), one.worldBox)
 })
 
 test('a world page lists one record of the bundle its bundle lists, its own cell\u2019s', () => {
@@ -115,11 +126,16 @@ test('an actor of no group — one cluster — is packed all the same: its page 
 
 test('an actor\u2019s root that wears no surface is no page: the cover and the floor take no slot for it, and a page wearing one that lists its bundle is refused by name', () => {
   const surface = actorSurface()
-  const world = dag(),
-    [actor] = world.actors,
-    top = actor.structure!.roots[0],
-    worn = actor.pages as { material: number }[]
-  worn[top].material = 1
+  const bare = new Set<number>()
+  const read = dag(),
+    top = read.actors[0].structure!.roots[0]
+  // The clusters `bare` names, of the first actor, wear a material the scene has no surface of.
+  const pagesOf: typeof read.pagesOf = (hlod) =>
+    read
+      .pagesOf(hlod)
+      .map((page, rank) => (hlod.cell === 0 && bare.has(rank) ? { ...page, material: 1 } : page))
+  const world = { ...read, pagesOf }
+  bare.add(top)
   // A page wearing a surface whose bundle lists the root's would name vertices of a page no
   // record reads.
   assert.throws(
@@ -127,11 +143,14 @@ test('an actor\u2019s root that wears no surface is no page: the cover and the f
     /BUNDLE_DEPENDENCY_UNRECORDED: bundle \d lists bundle \d/,
   )
   // Nor does that page wear one: the level 0 page.
-  worn[1 - top].material = 1
+  bare.add(1 - top)
   const [root] = worldSelectionRoots(world, [surface], 7)
   assert.equal(root.pages[top].url, '', 'the root no surface wears')
   const cover = rootCoverOf([root], createWebgpuPageTracking(root.pages))
-  assert.equal(root.held.size, 0, 'its cell holds it not')
+  assert.ok(
+    !root.pages.some(({ holder, url }) => holder !== undefined && url),
+    'its cell holds it not',
+  )
   assert.ok(
     !cover.bootstrap.some((page) => pageAddress(page) === ''),
     'no page read at an empty address',

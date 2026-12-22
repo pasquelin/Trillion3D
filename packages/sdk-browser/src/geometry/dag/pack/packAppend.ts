@@ -5,7 +5,15 @@ import { joinPlacementTree, joinStart } from '../placement/placementTreePack.ts'
 import { laidTree, memberShift, treeAsked, treeNodeCount } from '../placement/placementTree.ts'
 import { wakeRoomTree } from './packWake.ts'
 import { deepestLevel } from '../hierarchy.ts'
-import { cullingOf, levelSizesOf, placeRoot, type Packing, type PackShared } from './packRoots.ts'
+import { linksFor } from '../../cut/links.ts'
+import {
+  cullingOf,
+  levelSizesOf,
+  placeRoot,
+  shareOf,
+  type Packing,
+  type PackShared,
+} from './packRoots.ts'
 import { countRoots } from './packCapacity.ts'
 import { takesParents } from './packParents.ts'
 import { rootParentOf } from '../../../placement/rows/rows.ts'
@@ -54,10 +62,10 @@ export function appendDagRoots(
   }
   for (const root of roots) {
     // Its records are its template's, or new ones.
-    placeRoot(p, root, live.worlds, (culling, owner, nodeBase) =>
-      shared.records!.place(root.pages, culling.nodes, owner, nodeBase),
+    placeRoot(p, root, live.worlds, (nodes, leafOf) =>
+      shared.records!.place(root.pages, nodes, leafOf),
     )
-    const sizes = levelSizesOf(cullingOf(root), shared),
+    const sizes = levelSizesOf(root, shared),
       shift = memberShift(tree)
     for (let level = 0; level < sizes.length; level++)
       packed.levelSizes[level + shift] += sizes[level]
@@ -107,11 +115,12 @@ const newNodeSet = () => new Set<Float64Array>()
  *  are the same words — a source wearing another surface —; -1 when the packing holds none of
  *  them. */
 function recordsOf(root: DagRoot, shared: PackShared) {
-  const nodes = cullingOf(root).nodes,
-    first = shared.firstOf.get(root.pages)?.get(nodes)
+  const culling = cullingOf(root),
+    first = shareOf(shared, root.pages, culling.nodes)
   if (first) return first.recordBase
-  const block = shared.nodeBlocks.get(nodes)
-  return block ? (shared.records?.find(root.pages, nodes, block.owner, block.nodeBase) ?? -1) : -1
+  if (!shared.nodeBlocks.has(culling.nodes)) return -1
+  const { leafOfPage } = linksFor(culling, root.pages.length)
+  return shared.records?.find(root.pages, culling.nodes, leafOfPage) ?? -1
 }
 
 /** Whether `roots` fit the room `packed` kept: no deeper than its levels — below the tree they
@@ -155,7 +164,7 @@ function fitsRoom(
     if (seen.has(array)) continue
     seen.add(array)
     if (recordsOf(root, shared) < 0) records += root.pages.length
-    if (!shared.firstOf.get(root.pages)?.has(array)) infos += root.pages.length
+    if (!shareOf(shared, root.pages, array)) infos += root.pages.length
   }
   // Its member slots take the batch from a new group on (`joinStart`).
   const tree = packed.placementTree

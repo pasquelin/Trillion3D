@@ -18,11 +18,11 @@
  * keeps its parents while it stays.
  */
 import type { PageRec, ClusterRoot } from '../selection/types.ts'
-import type { DagRoot } from '../dag/types.ts'
 import type { PageSurface } from '../pages/surface.ts'
 import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import type { WorldActorDag, WorldDag } from './worldHlod.ts'
+import { CELL_CLUSTER } from '../../../../sdk-core/src/manifest/worldRootsCell.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 import { placementsOf } from '../../placement/roots/roots.ts'
 import { surfaceBlends } from '../selection/collectBlend.ts'
@@ -32,7 +32,7 @@ import { linkBundleDependencies } from '../selection/bundleDependencies.ts'
 /** A paged record reads its vertices from its page: it holds no host attribute. */
 const PAGED: PageRec['attributes'] = {}
 
-type WorldPage = WorldActorDag['pages'][number]
+type WorldPage = ReturnType<WorldDag['pagesOf']>[number]
 
 /** The record of cluster `rank` of cell `cell`'s actor, worn in `surface`, the group `owner`
  *  replacing it in its DAG's structure (-1: none, a root). */
@@ -48,7 +48,8 @@ function worldRecord(
   return {
     id: rank,
     url: facts ? page.url : '',
-    clusterId: `world-roots:${cell}:${rank}`,
+    // One flat string: a template's holds every piece it was glued from.
+    clusterId: ['world-roots', cell, rank].join(':'),
     // Without a page it draws none.
     triangles: facts ? page.triangles : 0,
     indexBytes: facts ? facts.bytes : 0,
@@ -100,8 +101,8 @@ function worldRecord(
  * The cut's roots of the world's actors `dag`: one per actor and row of `pose` — a placement of its
  * model at its own world, parked while its row is, as a mesh source's rows place it —, or one per
  * actor at the identity without it, all of them ranked `order` among the draws; none when their
- * pages wear no surface yet. The roots of one actor share its records, its hierarchy and its held
- * pages: a placement more adds roots, never a record. Rows a growth adds are cloned from them
+ * pages wear no surface yet. The roots of one actor share its records and its hierarchy: a
+ * placement more adds roots, never a record. Rows a growth adds are cloned from them
  * (`../../placement/growth/growth.ts`).
  */
 export function worldSelectionRoots(
@@ -109,17 +110,13 @@ export function worldSelectionRoots(
   surfaces: readonly PageSurface[],
   order: number,
   pose?: PlacementRows,
-): (ClusterRoot<PageRec> & WorldHeld)[] {
+): (ClusterRoot<PageRec> & Pick<WorldActorDag, 'hlod'>)[] {
   if (!surfaces.length) return []
   return dag.actors.flatMap((actor) => {
-    const shared = actorShared(actor, surfaces, order)
+    const shared = actorShared(dag, actor, surfaces, order)
     // Each root a world of its own, by which its blended copies are kept (`pagedBlendCopiesOf`).
     const placed = placementsOf(pose && { placements: pose }, () => ({ ...IDENTITY_WORLD }))
-    return placed.map((placement) => ({
-      ...shared,
-      ...placement,
-      worldBox: shared.localBox.slice(),
-    }))
+    return placed.map((placement) => ({ ...shared, ...placement }))
   })
 }
 
@@ -127,42 +124,36 @@ export function worldSelectionRoots(
  *  material, by the rank its clusters name), each listing the bundles its own is installed after
  *  — `BUNDLE_DEPENDENCY_UNRECORDED` for a page wearing a surface whose bundle lists one where no
  *  cluster wears any, a page never read (`linkBundleDependencies`) —, its group structure and
- *  culling hierarchy over them, and the pages its cell holds. */
-function actorShared(actor: WorldActorDag, surfaces: readonly PageSurface[], order: number) {
-  const { hlod, structure, culling } = actor,
-    owners = structure?.owners
-  const pages = actor.pages.map((page, rank) => {
+ *  culling hierarchy over them. */
+function actorShared(
+  dag: WorldDag,
+  { hlod, structure, culling }: WorldActorDag,
+  surfaces: readonly PageSurface[],
+  order: number,
+) {
+  const owners = structure?.owners,
+    { bundles, clusters } = dag.recordsOf(hlod.cell)
+  const pages = dag.pagesOf(hlod).map((page, rank) => {
     const surface = surfaces[page.material]
     // No surface: a record without a page, worn as any other only to stay a record.
     const worn = surface ? page : { ...page, url: '' }
     return worldRecord(worn, hlod.cell, rank, surface ?? surfaces[0], order, owners?.[rank] ?? -1)
   })
   // Each page after the bundles its own lists, in the cook's order.
-  linkBundleDependencies(actor.bundles, pages, (rank) => actor.bundleOf[rank])
-  // The pages each root page holds for its HLOD cell, those with a page alone: a record without
-  // one is not a page, never held nor covered.
-  const held = new Map<number, PageRec[]>()
-  for (const [bundle, ranks] of actor.held) {
-    const own = ranks.map((rank) => pages[rank]).filter((page) => page.url)
-    if (own.length) held.set(bundle, own)
-  }
+  linkBundleDependencies(
+    bundles,
+    pages,
+    (rank) => clusters.words[CELL_CLUSTER.words * rank + CELL_CLUSTER.bundle],
+  )
   return {
     pages,
     // Opaque and blended pages both, when a section wears a blended material (`rootBlends`).
     ...(pages.some((page) => page.transparent) && { mixed: true }),
     structure,
     culling,
-    // The local box: the root node's of the cook's hierarchy, as a primitive's; its world box its own.
-    localBox: culling.nodes.slice(0, BOX_VALUES),
+    // The local box: the root node's of the cook's hierarchy, as a primitive's.
+    localBox: culling.nodes.subarray(0, BOX_VALUES),
     boxes: true,
     hlod,
-    held,
   }
-}
-
-/** An actor's root as the cut packs it: its HLOD cell, and the pages each bundle of the world's
- *  table holds for that cell, which join the cover with it. */
-export type WorldHeld = {
-  hlod: NonNullable<DagRoot['hlod']>
-  held: ReadonlyMap<number, readonly PageRec[]>
 }

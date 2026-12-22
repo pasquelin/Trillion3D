@@ -173,7 +173,7 @@ export function followPlacementRows<T>(
     // Its rows and box follow the row all the same; a root without a box, or parked before and
     // after, draws nothing that moved.
     if (move === MOVE_NONE && !cast && !distant && !parented && !flipped && !reseated) return
-    if (root.worldBox && !(wasParked && parked)) any = true
+    if (root.localBox && !(wasParked && parked)) any = true
   }
   for (let index = Math.max(0, from); index <= last; index++) {
     const entry = list[index]
