@@ -134,8 +134,8 @@ async function main(): Promise<void> {
   else if (!related.length) console.log('No related unit test; the CI runs the whole suite.')
   if (left.length)
     console.log(
-      `${left.length} slow test files were NOT run. The last gate before a merge onto develop runs ` +
-        'them: `pnpm run check:changed --slow`.',
+      `${left.length} slow test files were NOT run here: the pull request's CI runs them ` +
+        '(or `pnpm run check:changed --slow`).',
     )
 }
 

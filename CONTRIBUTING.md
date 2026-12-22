@@ -101,8 +101,9 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
 - The pre-commit hook checks the format of the staged files and refuses the commit with the command
   that formats them, writing nothing itself; the pre-push hook runs the fast gates,
   `check:changed --push`.
-- `pnpm run check:changed` is the one local gate (changed-file format, lint, types, lines,
-  duplicates, and the unit tests the change can affect); the CI runs all of `validate`.
+- The pull request's CI is the gate: it runs all of `validate`, the whole suite included.
+  `pnpm run check:changed` (changed-file format, lint, types, lines, duplicates, and the unit
+  tests the change can affect) reproduces a red here; no merge asks for it.
 - Everything in English. Tests, scripts, bench and Rust: 300 lines a file at most; runtime
   modules: no function over 60 lines or a complexity of 20, unless
   `scripts/check/check-cohesion-baseline.json` names it with the reason it cannot be split: it may
@@ -126,7 +127,7 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
 - `packages/physics-jolt-wasm` is the submodule
   [Trillion3D-Physics](https://github.com/pasquelin/Trillion3D-Physics): change its code there,
   under its own rules and CI. A shared rule reaches it in three steps. `pnpm run
-  generate:shared-rules` writes its headers in the submodule. Commit and push them in that
+generate:shared-rules` writes its headers in the submodule. Commit and push them in that
   repository. Then commit the new pin here.
 - Every browser opens through `launchChrome`, never `chromium.launch`: Chrome for Testing headless,
   the system Chrome visible.
@@ -142,7 +143,7 @@ The path of a change through GitHub. A session on the maintainer's machine lands
    `origin/develop` in `.worktrees/<branch>/`, `pnpm install`.
 2. Deliver every To-do and Proof item, nothing beyond.
 3. Review the whole diff twice: simplification, then correctness against these rules; then
-   `pnpm run check:changed` once on the final head.
+   push: the CI of the pull request, opened as a draft, tests the head (AGENTS.md rule 11).
 4. Commit in English, push, add `in review`. Body from `.github/PULL_REQUEST_TEMPLATE.md`,
    `Closes #<issue>` first.
 5. Open the pull request, auto-merge on (AGENTS.md rule 11), "Verification" filled: one line per
