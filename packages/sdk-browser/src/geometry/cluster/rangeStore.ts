@@ -88,7 +88,12 @@ export function rangeKey(url: string, offset: number, length: number) {
 }
 
 /** What a range's answer tells the store: its headers, and whether it came from another origin. */
-export type RangeAnswer = { readonly headers: Headers; readonly crossOrigin: boolean }
+export type RangeAnswer = {
+  /** The answer's headers: how long its bytes stay fresh, and which version of the file they are. */
+  readonly headers: Headers
+  /** True when another origin answered: it may hide its `Age`. */
+  readonly crossOrigin: boolean
+}
 
 /** The ranges a page keeps and reads back. */
 export interface RangeStore {

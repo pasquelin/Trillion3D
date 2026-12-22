@@ -22,16 +22,16 @@ async function runCompiler(root: string, args: string[]) {
   await execFileAsync(compiler, args, { cwd: root, maxBuffer: Infinity })
 }
 
-/** How a source is cooked: its files' `name`, the job's memory budget in MB and its
- *  simplification. */
-type Cook = { name?: string; ramBudgetMb?: number; simplification?: string }
+/** How a source is cooked: its files' `name`, the job's memory budget in MB, its simplification
+ *  and its mesh build settings (`--mesh-build=`). */
+type Cook = { name?: string; ramBudgetMb?: number; simplification?: string; meshBuild?: object }
 
 /** Compiles `gltf` under `root` with this checkout's native compiler, as `cook` says; returns its
  *  pointer file. */
 export async function compiled(
   root: string,
   { gltf, bin }: { gltf: object; bin: Uint8Array },
-  { name = 'world', ramBudgetMb = 256, simplification = 'none' }: Cook = {},
+  { name = 'world', ramBudgetMb = 256, simplification = 'none', meshBuild }: Cook = {},
 ) {
   const source = join(root, 'source')
   await mkdir(source, { recursive: true })
@@ -47,6 +47,7 @@ export async function compiled(
     budget,
     '../../../../source/',
     simplification,
+    ...(meshBuild ? [`--mesh-build=${JSON.stringify(meshBuild)}`] : []),
   ]
   await runCompiler(root, args)
   return pathToFileURL(join(root, 'cache/native/full/manifest.json'))

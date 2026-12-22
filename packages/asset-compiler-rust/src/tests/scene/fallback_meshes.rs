@@ -22,7 +22,7 @@ fn an_instanced_layer_without_a_cluster_dag_stands_its_rows_on_fallback_meshes()
         "default": "hlod0"
     })))
     .expect("the chain reads");
-    let (_root, result, directory) = grid_world_with(48, json!([]), hlod);
+    let (_root, result, directory) = grid_world_with(48, json!([]), |o| o.hlod = Ok(hlod));
     // The fallback is a second mesh, its source the first.
     let primitives = result["primitives"].as_array().expect("primitives");
     assert_eq!(primitives.len(), 2, "the mesh and its fallback");
