@@ -96,10 +96,6 @@ export function createWorldContents(
       get joining() {
         return joining(state)
       },
-      /** The joins ended so far (`joinFlights.ts`). */
-      get joined() {
-        return state.batches.ended + state.joins.ended + state.dressing.ended
-      },
       plan: () => plan(state),
       /** The surfaces of the meshes the last opening found on their way, read live by its session
        *  (`MeasuredWorldOptions.declared`), until they joined. */
@@ -115,7 +111,7 @@ export function createWorldContents(
 }
 
 /** What a session's first image may wait for, mesh by mesh (`contentsArriving`): the meshes a
- *  resolution reads, and the count of their changes. */
+ *  resolution reads, and the count of their changes; and the joins ended. */
 function contentsReading(state: ContentsState) {
   return {
     /** The meshes the resolution under way reads and has not landed yet: what a session's first
@@ -132,6 +128,10 @@ function contentsReading(state: ContentsState) {
      *  found while it stands (`contentsArriving`). */
     get listed() {
       return state.lists.listed
+    },
+    /** The joins ended so far (`joinFlights.ts`). */
+    get joined() {
+      return state.batches.ended + state.joins.ended + state.dressing.ended
     },
   }
 }
