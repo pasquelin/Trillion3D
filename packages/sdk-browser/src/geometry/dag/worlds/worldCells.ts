@@ -10,7 +10,7 @@
 import type { ActorWarmth } from './worldWarm.ts'
 
 /** Where a placement lies (`GpuSelection.placeInCell`, `worldPlacements.ts`): its HLOD 0 cell, -1
- *  for none, the world DAG's instance it lies in (0 the first), its cell file and whether that
+ *  for none, the chain's instance it lies in (0 the first), its cell file and whether that
  *  file's main cell is wished — its row drawn as the source mesh —, or whether it is a row of
  *  `cell`'s own actor (`actor`, `../../hlod/hlodRows.ts`), in no file. */
 export type CellLink = [
@@ -45,9 +45,9 @@ export type WorldCells = {
   fileSlot(instance: number, file: number): number
   /** Advanced whenever a file takes a word slot or gives one back: what names a slot is stale. */
   readonly slotRevision: number
-  /** The packed page of world rank 0 in instance `instance`: its rank `r` is packed page
-   *  `pageBase(instance) + r`. */
-  pageBase(instance: number): number
+  /** The first packed page of the actor of cell slot `at` (`instance · cells + cell`): its rank `r`
+   *  is packed page `actorBase(at) + r`; -1 for a cell without an actor in the cut. */
+  actorBase(at: number): number
   /** Each cell of `instance` whose visibility moved since the last call for that instance, told to
    *  `visit`; every cell at the first call, or once more moved than it has cells. */
   moved(instance: number, visit: (cell: number) => void): void

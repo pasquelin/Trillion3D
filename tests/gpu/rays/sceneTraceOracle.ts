@@ -1,8 +1,8 @@
 // The scene trace's oracle: a brute force over the same triangles, in doubles. Every triangle of
 // every placement the cut holds is taken from the ray tracing file, carried to the world by the
 // placement's world matrix, and met by the engine's watertight test (`rayTriangle`), the nearest hit
-// found by trying them all. A placement of the world DAG holds the triangles of the HLOD actors
-// whose cell the cut draws as its actor in its instance, taken from the actors' records one by one,
+// found by trying them all. An HLOD actor holds the triangles of its own record while the cut draws
+// its cell as its actor in its instance, taken from the actors' records one by one,
 // never through the directory the trace walks: the directory's completeness is what the proof asks.
 import type { RayTracing } from '../../../packages/sdk-core/src/lighting/rayTracingFile.ts'
 import {
@@ -19,17 +19,20 @@ import { CASTS_NO_SHADOW } from '../../../packages/sdk-browser/src/visibility/sh
 import type { ClusterRoot } from '../../../packages/sdk-browser/src/geometry/selection/types.ts'
 import type { SceneTrace } from '../../../packages/sdk-browser/src/lighting/rays/sceneTrace/sceneTraceResources.ts'
 import { NO_INDEX } from '../../../packages/math/src/constants.ts'
-import { isWorldRoot } from '../../../packages/sdk-browser/src/lighting/distanceField/hlodObjects.ts'
+import {
+  instanceOf,
+  isWorldRoot,
+} from '../../../packages/sdk-browser/src/geometry/dag/worlds/worldLinks.ts'
 
 /** What the trace's table reads of a root: the roots `syncPlacements` is given. */
 type TracedRoot = Parameters<SceneTrace['syncPlacements']>[0][number]
 
-/** What the oracle reads of a root of the cut: where it is, which primitive it places (or, set on a
- *  placement of the world DAG, `hlod`), and the flags that take it out of a trace. */
+/** What the oracle reads of a root of the cut: where it is, which primitive it places (or which HLOD
+ *  actor in which instance, `hlod` and `placement`), and the flags that take it out of a trace. */
 export type OracleRoot = Pick<
   ClusterRoot<unknown>,
-  'world' | 'mesh' | 'primitive' | 'mark' | 'parked' | 'hidden'
-> & { readonly hlod?: unknown }
+  'world' | 'mesh' | 'primitive' | 'mark' | 'parked' | 'hidden' | 'hlod' | 'placement'
+>
 
 /** What the oracle reads of the cut's world: whether it draws the actor of HLOD cell `cell` in instance `instance`
  *  (`WorldCells.draws`). */
@@ -87,9 +90,9 @@ export interface PlacedTriangles {
   readonly grown: Float64Array
 }
 
-/** Every triangle of every placement of `roots` that has a record in `file`, in the world; for a placement of the
- *  world DAG, those of the actors of the cells `world` draws in its instance (the world DAG's placements, in order),
- *  told by the stand-in among `followed` — the roots the surface atlas follows, the cut's `roots` first — that stands for
+/** Every triangle of every placement of `roots` that has a record in `file`, in the world; for an HLOD actor,
+ *  those of its cell's record while `world` draws it in its instance, met at the first actor placed there (which carries
+ *  the directory) and told by the stand-in among `followed` — the roots the surface atlas follows, the cut's `roots` first — that stands for
  *  the cell in that instance.
  *  A parked or hidden root holds none, as the cut's tables name it no root. */
 export function placeTriangles(
@@ -135,16 +138,17 @@ export function placeTriangles(
     }
     return found
   }
-  let instance = 0
   roots.forEach((root, placement) => {
     if (isWorldRoot(root)) {
-      const k = instance++
+      const k = instanceOf(root)
+      const carrier = roots.findIndex((other) => isWorldRoot(other) && instanceOf(other) === k)
       if (root.parked || root.hidden || file.world === undefined || !world) return
       // The actors' records are the ones just before the directory's, one for each of its entries.
       const entries = file.records[file.world * RAY_TRACING_RECORD_WORDS + R.triangleCount]
       for (let record = file.world - entries; record < file.world; record++) {
         const cell = file.records[record * RAY_TRACING_RECORD_WORDS + R.cell]
-        if (world.draws(k, cell)) hold(placement, root, record, standIn(k, cell))
+        if (cell === root.hlod.cell && world.draws(k, cell))
+          hold(carrier, root, record, standIn(k, cell))
       }
       return
     }

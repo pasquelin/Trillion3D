@@ -78,7 +78,7 @@ const run = new Float64Array(6),
  * The world's cells that switched between their placements and their HLOD actors since the last
  * image (`GpuSelection.switchedPages`): the clusters of the representation a cell draws now cast
  * where they stand, those of the one it left no more — the casters obey the cut's switch
- * (`../../../geometry/dag/shader/worldGateWgsl.ts`, `worldDraws`) —, so the box of each is entered
+ * (`../../../geometry/dag/shader/worldGateWgsl.ts`, `worldCovers`) —, so the box of each is entered
  * into the world's changes, the boxes of a cell's clusters merged while they overlap: the pages it
  * covers are drawn again in the same image, as a primitive added or removed stales its bounds.
  */

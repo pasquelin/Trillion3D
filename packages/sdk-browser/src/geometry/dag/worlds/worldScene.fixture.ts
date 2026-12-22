@@ -1,4 +1,4 @@
-// The world DAG the cook publishes (`worldDag`) packed in the one cut after one placement per
+// The world's HLOD the cook publishes (`worldDag`), its actors packed in the one cut after one placement per
 // object, a unit-wide cluster at its unit placing it, seen by the strip camera: the scene the
 // world gate's proofs cut.
 import { worldDag } from '../../hlod/worldHlod.fixture.ts'
@@ -40,12 +40,12 @@ export function objectPlacements(leaves: number, offsets: readonly number[] = [0
   )
 }
 
-/** One placement per object of the world (`worldDag`), then the world DAG: the roots, their
- *  packing, the camera, and the world DAG's first packed page. */
-export function worldScene() {
-  const world = worldDag()
-  const roots = [...objectPlacements(world.leaves), world as unknown as DagRoot]
-  const packed = packDagSelection(roots)
+/** One placement per object of the world (`worldDag`), then each cell's actor: the roots, their
+ *  packing, the camera, and the actors' first packed page. */
+export function worldScene(merged = false) {
+  const world = worldDag(merged)
+  const roots = [...objectPlacements(world.leaves), ...(world.actors as unknown as DagRoot[])]
+  const packed = packDagSelection(roots, undefined, world.chain)
   // Placement `u` lies in HLOD 0 cell `u` of the world's one instance, as the cut is told it
   // (`placeInCell`): its link, in the cold table where the kernel reads it.
   const placed = packed.world!,

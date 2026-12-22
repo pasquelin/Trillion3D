@@ -1,4 +1,4 @@
-// A model placed twice is one world DAG placed twice (`worldLinks.ts`): each placement of the model
+// A model placed twice has each of its HLOD actors placed twice (`worldLinks.ts`): each placement of the model
 // links its objects to its own instance, each instance's HLOD 0 cells switched by their own states.
 // On a generated world — three HLOD 0 cells of one object each — placed near the strip camera and
 // 1 000 units past it: the near instance's cells draw their placements, the far one's their HLOD 1,
@@ -21,21 +21,26 @@ import { cameraSelectionUniforms } from '../../../gpu/core/selection.ts'
 import { createPlacementRows } from '../../../placement/rows/rows.ts'
 
 /** The world placed at `offsets` along the strip: per instance one placement per object, then the
- *  instances of the world DAG, each its placement's row; links as `placeInCell` writes them. */
+ *  actors at each instance, its placement's row; links as `placeInCell` writes them. */
 function placedTwice(offsets: readonly number[]) {
   const world = worldDag()
   const placements = objectPlacements(world.leaves, offsets)
   const pose = createPlacementRows(offsets.length)
-  const instances = offsets.map(
-    (offset, index) =>
-      ({
-        ...world,
-        world: { elements: translation(offset) },
-        placement: { rows: pose, index },
-      }) as unknown as DagRoot,
+  const instances = offsets.flatMap((offset, index) =>
+    world.actors.map(
+      (actor) =>
+        ({
+          ...actor,
+          world: { elements: translation(offset) },
+          placement: { rows: pose, index },
+        }) as unknown as DagRoot,
+    ),
   )
   const roots = [...placements, ...instances]
-  const packed = packDagSelection(roots)
+  const packed = packDagSelection(roots, undefined, {
+    ...world.chain,
+    instances: offsets.length,
+  })
   const placed = packed.world!,
     cold = new Uint32Array(packed.coldWords.buffer)
   offsets.forEach((_, k) => {
@@ -44,7 +49,8 @@ function placedTwice(offsets: readonly number[]) {
   cold.set(placed.links, placed.linkBase)
   const cam = stripCamera(world)
   packedWorldsToRenderOrigin(packed, roots, cam.eye)
-  const bases = placed.roots.map((w) => packed.cutLinks[w].pageBase)
+  // Each instance's actors follow one another: its pages, one run.
+  const bases = offsets.map((_, k) => packed.cutLinks[placed.actorAt[k * placed.cells]].pageBase)
   /** Every cell of instance `k` in `state`, written where the kernel reads it. */
   const switchTo = (k: number, state: number) => {
     placed.states.fill(state, k * placed.cells, (k + 1) * placed.cells)

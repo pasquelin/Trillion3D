@@ -44,7 +44,8 @@ type Serving = {
 /** A world served over HTTP ranges: the manifest that declares its files, the ranges asked and
  *  the files read whole. */
 export function served(t: TestContext, serving: Serving = {}) {
-  const world = serving.world ?? worldRootsFixture(sha),
+  // A DAG the cut reads has each cell's pages in bundles of its own.
+  const world = serving.world ?? worldRootsFixture(sha, !!serving.dag),
     { dag, ignoresRange, answer = async (_from, _to, respond) => respond() } = serving
   const records = { table: world.bytes, dag: dag && encodeWorldRootsDag(dag) }
   const held = serving.bin ?? world.bin,

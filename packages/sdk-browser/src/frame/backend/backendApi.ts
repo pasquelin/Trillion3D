@@ -95,7 +95,7 @@ function wakingWorld(world: WorldCells, wake: () => void) {
       get slotRevision() {
         return world.slotRevision
       },
-      pageBase: world.pageBase,
+      actorBase: world.actorBase,
       moved: world.moved,
       warmWith: world.warmWith,
       firstImageShown: world.firstImageShown,

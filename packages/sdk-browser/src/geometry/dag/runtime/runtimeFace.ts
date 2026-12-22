@@ -187,7 +187,7 @@ export function selectionWorlds(run: DagRun, live: () => boolean): WorldsFace {
         return packed.world!.cells
       },
       get instances() {
-        return packed.world!.roots.length
+        return packed.world!.instances
       },
       get files() {
         return packed.world!.fileBase
@@ -266,7 +266,7 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
     fitsRoots: (roots) => fitsDagRoots(resources.packed, roots),
     parkWorld: (w, parked) => live() && parkRoot(run, w, parked),
     askWorld: (w, asking, held) => (live() ? askRoot(run, w, asking, held) : undefined),
-    // A placement of the world DAG keeps its mark (`WORLD_ROOT_MARK`), one that names a draw
+    // An HLOD actor keeps its mark (`WORLD_ROOT_MARK`), one that names a draw
     // distance its bits (`DRAW_MARKS`, `drawDistanceWorld`) and an instance of an assembly its own
     // (`ROOT_PARENT_MARK`, `rootParentWorld`), whatever the root's bits.
     markWorld: (w, mark) =>

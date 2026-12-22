@@ -1,14 +1,15 @@
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { MARK_BITS } from '../../visibility/shader/castingMark.ts'
 import type { TrackedRoot } from './objectTracker.ts'
+import { instanceOf, isWorldRoot } from '../../geometry/dag/worlds/worldLinks.ts'
+import { appendTo } from '../../../../math/src/sequence/counts.ts'
 
 /**
  * THE HLOD CELLS' FIELDS AS PLACEMENTS. The compiler builds a distance field for the actors of an
  * HLOD cell where their layer allows one (`allowDistanceField`): the merged shell's own triangles,
- * in the space of the world DAG, which a compiled mesh's field never covers. The world DAG is one
- * root of the cut — or one for each placement of its model, an instance of it —, drawing every cell's
- * actor at once, so it places none of them as a mesh: a stand-in root is made for each field and each
- * instance. A stand-in is at its root's world, with its mark — the world DAG's: its shell casts
+ * in the space of the world, which a compiled mesh's field never covers. An actor's root names no
+ * mesh, so it places none: a stand-in root is made for each field and each of its cell's actor roots
+ * — one for each placement of its model. A stand-in is at its root's world, with its mark — an HLOD actor's: its shell casts
  * and the sun's far-shadow test reaches it (`objectTracker.ts`) —, and it is one of the roots the
  * tracker reads only while the cut draws the cell's actor (`WorldCells.draws`): an actor the view
  * does not draw — its cell shown instead, or not loaded — holds no placement and no room in the
@@ -22,24 +23,20 @@ export interface HlodDraws {
   draws(instance: number, cell: number): boolean
 }
 
-/** Whether `root` is a placement of the world DAG (the cut's root that carries the table of its cells, `hlod`): the
- *  one rule every reader of the cut's roots tells them by. */
-export const isWorldRoot = (root: { readonly hlod?: unknown }) => Boolean(root.hlod)
-
-/** A root of the world DAG among the cut's roots. */
+/** An HLOD actor's root among the cut's roots. */
 interface WorldRoot {
   readonly root: TrackedRoot
   readonly rank: number
 }
 
-/** The stand-in for `world` that places `field` in instance `instance`. It is listed only while
+/** The stand-in for actor `world` that places `field`, its cell's. It is listed only while
  *  the cut draws its cell's actor (`createHlodObjects`), so it is hidden as its root is; every
  *  value is read from the root as it stands. */
-function standIn(world: WorldRoot, instance: number, field: MeshField) {
+function standIn(world: WorldRoot, field: MeshField) {
   const { root, rank } = world
   return {
     field,
-    instance,
+    instance: instanceOf(root),
     standsFor: rank,
     get world() {
       return root.world
@@ -53,7 +50,7 @@ function standIn(world: WorldRoot, instance: number, field: MeshField) {
     get hidden() {
       return root.hidden
     },
-    // A placement of the world DAG: its host root does not carry the world's own bit, which the
+    // An HLOD actor: its host root does not carry the world's own bit, which the
     // packing adds (`packRoots.ts`), and the far-shadow test reaches its shells by it.
     get mark() {
       return (root.mark ?? 0) | MARK_BITS.worldRoot
@@ -95,20 +92,21 @@ function heldMovingOf() {
 /**
  * The stand-ins for the cells whose fields are `fields` (those flagged `hlodCell`; the others are
  * left alone). `join` returns the cut's roots as they are when there is nothing to place, else a
- * list of them with, after them, the stand-ins of the actors the cut draws now: the world DAG's
- * roots in order are its instances. The list is made again only when the cut's roots — the roots
+ * list of them with, after them, the stand-ins of the actors the cut draws now. The list is made again only when the cut's roots — the roots
  * their ranks name among them (`index`, the layout's `ranksEpoch`, which a compaction of the ranks
  * moves) —, its world cells or the actors it draws change, and then it is another list.
  */
 export function createHlodObjects(fields: readonly MeshField[]) {
-  const cells = fields.filter((field) => field.hlodCell)
+  const cells = fields.filter((field) => field.hlodCell),
+    fieldsOf = new Map<number, MeshField[]>()
+  for (const field of cells) appendTo(fieldsOf, field.mesh, field)
   let joined: readonly TrackedRoot[] = []
   let source: readonly TrackedRoot[] | undefined
   let length = -1,
     rootsAt = -1
   let cut: HlodDraws | undefined
   let worlds: WorldRoot[] = []
-  /** Every stand-in of the world DAG's roots, and whether each is drawn as `joined` holds them. */
+  /** The stand-in of every actor root whose cell has a field, and whether each is drawn as `joined` holds them. */
   let standIns: ReturnType<typeof standIn>[] = []
   let placed = new Uint8Array(0)
   /** Whether the stand-ins still stand for `roots`: the same list, as long, naming the same roots
@@ -137,10 +135,10 @@ export function createHlodObjects(fields: readonly MeshField[]) {
         cut = world
         worlds = []
         roots.forEach((root, rank) => {
-          if (isWorldRoot(root)) worlds.push({ root, rank })
+          if (isWorldRoot(root) && fieldsOf.has(root.hlod.cell)) worlds.push({ root, rank })
         })
-        standIns = worlds.flatMap((at, instance) =>
-          cells.map((field) => standIn(at, instance, field)),
+        standIns = worlds.flatMap((at) =>
+          fieldsOf.get(at.root.hlod!.cell)!.map((field) => standIn(at, field)),
         )
         placed = new Uint8Array(standIns.length)
       }

@@ -8,7 +8,7 @@
  * (`hold`, `worldBundles.ts`, `hlodCells.ts`), read through the
  * queue of the session drawing it (`bind`): an HLOD actor streams with the cell of its grid it
  * lies in, so its pages follow that cell's range; one always loaded is held always. A partitioned
- * world opens its DAG at load: the cut packs it as its last root (`dag`,
+ * world opens its DAG at load: the cut packs each cell's actor as a placement of its own (`dag`,
  * `../../frame/prepare/worldRoot.ts`). Every read — the table and the DAG whole, the bundles as
  * pages — goes through one page queue: the session's its load reads for, or — a world's model,
  * before any session — one of its own over the world's page cache; the table and the DAG are read
@@ -20,10 +20,7 @@ import {
   WORLD_ROOTS_FILE,
   type WorldRoots,
 } from '../../../../sdk-core/src/manifest/worldRoots.ts'
-import {
-  readWorldRoots,
-  readWorldRootsDag,
-} from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
+import { readWorldRoots } from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { PageSurface } from '../pages/surface.ts'
 import { families } from '../../session/host/families.ts'
@@ -45,8 +42,8 @@ function announcedFile(
   return announced && { url: new URL(name, base).href, ...announced }
 }
 
-/** The world DAG of `table`, its binary at the resolved `url`, its DAG file `dag` read whole by
- *  `read`, in the engine's own `DagRoot` shape (`worldRootDag`). */
+/** The world's HLOD of `table`, its binary at the resolved `url`, its DAG file `dag` read whole by
+ *  `read`: its cells' chain and each cell's actor in the engine's own shape (`worldRootDag`). */
 async function openDag(
   table: WorldRoots,
   url: string,
@@ -54,18 +51,7 @@ async function openDag(
   read: (page: StreamPage) => Promise<Uint8Array>,
 ) {
   const { worldRootPages } = await families.worldStream.load()
-  const records = readWorldRootsDag(await read(dag))
-  return worldRootDag(
-    {
-      ...records,
-      url,
-      chain: table.chain,
-      bundles: table.bundles,
-      hlod: table.hlod,
-      rows: table.rows,
-    },
-    worldRootPages,
-  )
+  return worldRootDag(table, url, await read(dag), worldRootPages)
 }
 
 /**
@@ -114,8 +100,8 @@ function worldRootsHold(
     worn: readonly PageSurface[] = []
   return {
     table,
-    /** The world DAG the cut packs and draws, and whose switch it follows — one of no cluster for
-     *  actors all rows (`worldRootDag`) —; `undefined` for a chain of no cell. */
+    /** The actors the cut packs and draws — none for actors all rows — and the chain of cells whose
+     *  switch it follows (`worldRootDag`); `undefined` for a chain of no cell. */
     dag,
     /** Each actor's flattened material, by the rank its clusters name: the scene's surfaces of
      *  the tables' `hlodMaterials` (`wear`), none before the scene that opened it is built. */
@@ -126,8 +112,8 @@ function worldRootsHold(
     wear(surfaces: readonly PageSurface[]) {
       worn = surfaces
     },
-    /** The rows that pose the world DAG: one per placement of its model, each its world — the
-     *  rows the poses hold now, grown with the model's sources. Absent, the DAG stands at the
+    /** The rows that pose the actors: one per placement of their model, each its world — the
+     *  rows the poses hold now, grown with the model's sources. Absent, the actors stand at the
      *  scene's origin, as a scene opened alone does. */
     get pose() {
       return posed?.rows

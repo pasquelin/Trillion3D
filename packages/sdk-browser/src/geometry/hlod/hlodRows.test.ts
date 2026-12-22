@@ -236,7 +236,7 @@ test('a moving object’s row in an actor draws while its cell draws that actor,
   // The cut's words: HLOD 0 cell 0, whose actor places rows, in HLOD 1 cell 1; cell file 0 at the
   // first file slot.
   const world = {
-    ...{ roots: [0], cells: 2, layer: Uint8Array.of(0, 1), rowsOf: Uint32Array.of(1, 0) },
+    ...{ instances: 1, cells: 2, layer: Uint8Array.of(0, 1), rows: Uint32Array.of(1, 0) },
     ...{ links: new Uint32Array(2 * LINK_WORDS).fill(NO_INDEX), states: new Uint32Array(2) },
     files: new Uint32Array(1),
   } as unknown as PackedWorld

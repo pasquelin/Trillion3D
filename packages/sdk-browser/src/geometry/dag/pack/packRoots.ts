@@ -69,7 +69,7 @@ export type Packing = Pick<
 }
 
 /** Every root descends the hierarchy its pages were built with, by the one builder
- *  (`page-codec-wasm/src/culling.rs`): a compiled primitive's manifest, the world DAG's, a run-time
+ *  (`page-codec-wasm/src/culling.rs`): a compiled primitive's manifest, an HLOD actor's, a run-time
  *  cut's. A root without one comes from a cache older than the cut it is packed for. */
 export function cullingOf(root: DagRoot) {
   if (root.culling) return root.culling
@@ -110,7 +110,7 @@ function nodeBlockOf(p: Packing, root: DagRoot, culling: Culling) {
 
 /**
  * Placement `w`'s mark — its reach in its high bits (`rootMark`) — and its columns, from its root.
- * A placement of the world DAG is marked so, whatever its root's own bits (`WORLD_ROOT_MARK`), one
+ * An HLOD actor's placement is marked so, whatever its root's own bits (`WORLD_ROOT_MARK`), one
  * that names a distance (`DRAW_DISTANCE_MARK`, `DRAW_INSTANCE_MARK`), and one that is an instance of
  * an assembly (`ROOT_PARENT_MARK`). The distances' column is made by the first placement that names some, the parents' likewise: the node
  * that holds the group above an instance's root — its row's, read where it lies (`rootParentOf`) —,

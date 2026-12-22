@@ -159,8 +159,8 @@ function writeListShape(ints: Uint32Array, packed: PackedDag, at: CutTablesAt) {
 function writePlacementWords(ints: Uint32Array, packed: PackedDag) {
   const W = viewWord
   // The placement tree (`placement/placementTree.ts`): its top level's nodes, which open the descent, the
-  // queue entry of its first node and the members drawn whatever the view — the world DAG's
-  // placements among them (`tree/treeTable.ts`); no top node, no tree.
+  // queue entry of its first node and the members drawn whatever the view
+  // (`tree/treeTable.ts`); no top node, no tree.
   const tree = packed.placementTree,
     world = packed.world
   ints[W('treeTop')] = tree?.levels[0].count ?? 0

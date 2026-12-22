@@ -109,9 +109,8 @@ export function markAll(marks: Follow['marks'], slots: number) {
 
 /** The follower's state over `world` of `packed`, every cell marked to be switched. */
 export function createFollowState(packed: PackedDag, world: PackedWorld): Follow {
-  const { parent, cells, actor } = world
-  const instances = world.roots.length,
-    slots = cells * instances
+  const { parent, cells, actor, instances } = world
+  const slots = cells * instances
   const below = cellChildren(parent)
   const told = new Uint8Array(slots),
     visible = new Uint8Array(slots)

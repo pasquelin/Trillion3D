@@ -3,7 +3,7 @@ import { createGpuDagSelection } from '../../geometry/dag/selection/selection.ts
 import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
-import { linkWorldCells } from './worldRoot.ts'
+import { linkWorldCells, worldChain } from './worldRoot.ts'
 import { openCapacity, type DagCapacity } from '../../geometry/dag/pack/packCapacity.ts'
 import { growing } from '../../placement/growth/growthOf.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
@@ -77,7 +77,7 @@ export async function createSessionCut(
     : undefined
   progress?.('pack, at 0.0 s')
   const packStart = cpuNow()
-  const packed = packDagSelection(roots, capacity)
+  const packed = packDagSelection(roots, capacity, worldChain(rt.context, roots))
   const pack = { step: 'pack', ms: Math.round(msSince(packStart)) }
   const cut = await createGpuDagSelection(gpuDevice, packed, {
     diagnosticGpuVariant: rt.context.diagnosticGpuVariant,

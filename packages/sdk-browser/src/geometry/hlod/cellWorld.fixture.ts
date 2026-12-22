@@ -8,24 +8,42 @@ import {
   WORLD_ROOTS_VERSION,
 } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
 import type { ClusterGroup } from '../../../../sdk-core/src/contracts/geometry.ts'
-import type { WorldRootsCluster } from '../../../../sdk-core/src/manifest/worldRoots.ts'
+import type { WorldRootsCluster } from '../../../../sdk-core/src/manifest/worldRootsDag.fixture.ts'
 import {
   noObjects,
   type WorldRootsSpec,
 } from '../../../../sdk-core/src/manifest/worldRootsRecords.fixture.ts'
 
-/** Each cell's sections: per actor, how many leaf clusters its root replaces, none for a lone
- *  root. Cell 1 has six actors, more than one node's children; cell 2 places rows alone; cell 3
- *  has no actor. */
-const SECTIONS = [[2, 3], [0, 1, 0, 2, 0, 1], [], []]
-/** The cell whose actor is rows, and how many. */
-const [ROWS_CELL, ROWS] = [2, 5]
+/** What a world's cells hold: `sections`, per cell and per section of its actor how many leaf
+ *  clusters its root replaces, none for a lone root; `rows`, how many rows each actor places; and
+ *  each cell's `parent`, laid after it, -1 for a top cell, every cell a top one without. */
+export type CellShape = {
+  sections: readonly (readonly number[])[]
+  rows: readonly number[]
+  parent?: readonly number[]
+}
 
-/** The world of `SECTIONS` in its cook ranks, the cells' clusters laid one cell after the other,
- *  or by turns when `mixed`: per cell a bundle of its actors' roots, then one of their leaves. */
-export function cellWorld(mixed = false) {
+/** Cell 1 has six sections, more than one node's children; cell 2 places rows alone; cell 3 has
+ *  no actor. */
+const SHAPE: CellShape = { sections: [[2, 3], [0, 1, 0, 2, 0, 1], [], []], rows: [0, 0, 5, 0] }
+
+/** The chain of `shape`'s cells: a cell one level above the highest of its children. */
+function chainOf({ sections, parent }: CellShape) {
+  const chain = flatChain(sections.length)
+  parent?.forEach((up, cell) => {
+    chain.parent[cell] = up
+    chain.actorLevel[cell] = chain.level[cell] + 1
+    if (up >= 0) chain.level[up] = Math.max(chain.level[up], chain.level[cell] + 1)
+  })
+  return chain
+}
+
+/** The world of `shape` in its cook ranks, the cells' clusters laid one cell after the other,
+ *  or by turns when `mixed`: per cell a bundle of its sections' roots, then one of their leaves. */
+export function cellWorld(mixed = false, shape = SHAPE) {
+  const { sections: SECTIONS, rows: placed } = shape
   const { bytes: size } = worldPage(0).facts
-  const chain = flatChain(SECTIONS.length)
+  const chain = chainOf(shape)
   const made: (WorldRootsCluster & { key: string; children: string[] })[] = []
   const bundles: WorldRootsSpec['bundles'] = [],
     hlod: number[][] = SECTIONS.map(() => [])
@@ -39,7 +57,7 @@ export function cellWorld(mixed = false) {
     if (!sections.length) return
     const leaves = sections.reduce((sum, n) => sum + n, 0)
     const [top, fine] = [bundleOf(sections.length, []), bundles.length]
-    bundleOf(leaves, [top])
+    if (leaves) bundleOf(leaves, [top])
     hlod[cell].push(top)
     let leaf = 0
     sections.forEach((count, section) => {
@@ -53,7 +71,8 @@ export function cellWorld(mixed = false) {
         ...{ min: [x, -1, k], max: [x + 1, 1, k + 1], key: `${bundle}:${at}` },
       })
       const own = Array.from({ length: count }, (_, k) => cluster(0, fine, leaf++, k))
-      const root = cluster(1, top, section, 0)
+      // A lone cluster is exact: its section's own geometry, nothing finer behind it.
+      const root = { ...cluster(1, top, section, 0), ...(!count && { lodError: 0 }) }
       appendAll(made, [...own, { ...root, children: own.map(({ key }) => key) }])
     })
   })
@@ -61,11 +80,15 @@ export function cellWorld(mixed = false) {
     bundle: new Int32Array(SECTIONS.length).fill(-1),
     count: new Uint32Array(SECTIONS.length),
   }
-  rows.bundle[ROWS_CELL] = bundleOf(0, [], ROWS * WORLD_ROOTS_ROW_BYTES)
-  rows.count[ROWS_CELL] = ROWS
-  hlod[ROWS_CELL].push(rows.bundle[ROWS_CELL])
+  placed.forEach((count, cell) => {
+    if (!count) return
+    rows.bundle[cell] = bundleOf(0, [], count * WORLD_ROOTS_ROW_BYTES)
+    rows.count[cell] = count
+    hlod[cell].push(rows.bundle[cell])
+  })
   // Cells by turns: a cell's records then lie in several runs.
-  const turn = (at: number) => (at * 7) % made.length
+  const step = [7, 11, 13].find((prime) => made.length % prime)!
+  const turn = (at: number) => (at * step) % made.length
   const ranked = mixed ? made.map((_, at) => made[turn(at)]) : made
   const rankOf = new Map(ranked.map(({ key }, rank) => [key, rank]))
   const groups: ClusterGroup[] = ranked.flatMap(({ key, children, sphere }) =>

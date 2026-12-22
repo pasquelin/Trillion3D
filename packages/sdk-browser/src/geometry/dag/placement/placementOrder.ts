@@ -5,14 +5,15 @@ import type { DagRoot } from '../types.ts'
 
 /** THE PLACEMENT TREE'S ORDER (`placementTree.ts`): a partition's rows by the cell they lie in,
  *  each cell's in groups of their own, then its rows no cell holds, then the Morton curve of the
- *  other placements' translations. */
+ *  other placements' translations, then the HLOD actors, layer by layer. */
 
 /** Bits a coordinate takes in a Morton code: three of them hold in a double's integer with the
  *  rank beside them, up to `2 ** (53 - 3 * MORTON_BITS)` placements. */
 const MORTON_BITS = 10
 
-/** What the order reads of a placement: its world and its row. */
-export type Ordered = Pick<DagRoot, 'world' | 'placement'>
+/** What the order reads of a placement: its world, its row, and for an HLOD actor its layer and its
+ *  box. */
+export type Ordered = Pick<DagRoot, 'world' | 'placement' | 'hlod' | 'localBox'>
 
 /**
  * The key a partition's row placement `w` gathers by in the tree (`../tree/treeSeats.ts`): the
@@ -39,7 +40,9 @@ export const partitionRow = (roots: readonly Ordered[], w: number) =>
  * by their key (`seatKey`), each key's run closed by spare rows — a partition's rows no one holds —
  * up to the end of its last group, so no group holds two keys while spare rows last; then the spare
  * rows left, whole groups a cell can claim (`../tree/treeSeats.ts`); then every other placement on
- * the Morton curve of its translation over the box that holds them, side by side as they stand.
+ * the Morton curve of its translation over the box that holds them, side by side as they stand; the
+ * HLOD actors last, whose boxes are a cell's, a layer after the other, each on the curve of its
+ * actors' centres — their pages are world-space, their translation their model's.
  */
 export function placementOrder(roots: readonly Ordered[], members: number[], span: number) {
   const rankBits = 53 - 3 * MORTON_BITS
@@ -47,8 +50,14 @@ export function placementOrder(roots: readonly Ordered[], members: number[], spa
   const keyed: number[] = [],
     keys: number[] = [],
     spare: number[] = [],
-    free: number[] = []
+    free: number[] = [],
+    actors: number[][] = []
   for (const w of members) {
+    const { hlod } = roots[w]
+    if (hlod) {
+      ;(actors[hlod.layer] ??= []).push(w)
+      continue
+    }
     const key = seatKey(roots, w)
     if (key !== undefined) {
       keyed.push(w)
@@ -70,25 +79,36 @@ export function placementOrder(roots: readonly Ordered[], members: number[], spa
     while (at % span && s < spare.length) order[at++] = spare[s++]
   })
   while (s < spare.length) order[at++] = spare[s++]
-  order.set(mortonOrder(roots, free, rankBits), at)
+  // A layer no actor is of leaves a hole in the list, which it skips.
+  actors.unshift(free)
+  actors.forEach((list) => {
+    order.set(mortonOrder(roots, list, rankBits), at)
+    at += list.length
+  })
   return order
 }
 
-/** `members` sorted on the Morton curve of their translations over the box that holds them. */
+/** Where placement `root` stands on axis `a`: its translation, or an HLOD actor's centre. */
+function standsAt({ world: { elements: e }, hlod, localBox }: Ordered, a: number) {
+  if (!hlod || !localBox) return e[12 + a]
+  let at = e[12 + a]
+  for (let k = 0; k < 3; k++) at += (e[4 * k + a] * (localBox[k] + localBox[3 + k])) / 2
+  return at
+}
+
+/** `members` sorted on the Morton curve of where they stand over the box that holds them. */
 function mortonOrder(roots: readonly Ordered[], members: number[], rankBits: number) {
   const box = new Float64Array(6)
   boxEmpty(box, 0)
-  for (const w of members) {
-    const e = roots[w].world.elements
-    boxExpandByPoint(box, 0, e[12], e[13], e[14])
-  }
+  for (const w of members)
+    boxExpandByPoint(box, 0, standsAt(roots[w], 0), standsAt(roots[w], 1), standsAt(roots[w], 2))
   const cells = 2 ** MORTON_BITS - 1,
     keys = new Float64Array(members.length)
   members.forEach((w, k) => {
     let code = 0
     for (let a = 0; a < 3; a++) {
       const span = box[3 + a] - box[a],
-        q = span > 0 ? Math.floor(((roots[w].world.elements[12 + a] - box[a]) / span) * cells) : 0
+        q = span > 0 ? Math.floor(((standsAt(roots[w], a) - box[a]) / span) * cells) : 0
       code += spread(clamp(q || 0, 0, cells)) * 2 ** a
     }
     keys[k] = code * 2 ** rankBits + w
