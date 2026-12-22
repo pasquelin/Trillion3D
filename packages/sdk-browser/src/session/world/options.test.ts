@@ -53,8 +53,18 @@ test('every option a session types reaches it; the world’s own and the explore
   assert.equal(given.ambientCubemap, cube)
   assert.equal(given.exposureMeterMask, mask)
   const explorers = { manifestUrl: 'a.json', scope: 'x', importedLights: true, replicaCount: 4 }
-  const opened = sessionOptions({ ...WORLD_ONLY, ...explorers, clearColor: 0 } as WorldOptions, {})
-  for (const name of [...Object.keys(WORLD_ONLY), 'scope', 'replicaCount', 'clearColor'])
+  const tests = { slotFloor: 1 }
+  const opened = sessionOptions(
+    { ...WORLD_ONLY, ...explorers, ...tests, clearColor: 0 } as WorldOptions,
+    {},
+  )
+  for (const name of [
+    ...Object.keys(WORLD_ONLY),
+    'scope',
+    'replicaCount',
+    'clearColor',
+    'slotFloor',
+  ])
     assert.ok(!(name in opened), name)
   assert.deepEqual([opened.manifestUrl, opened.importedLights], ['', false], 'the world’s own')
   assert.equal(sessionOptions({}, {}).interactive, true, 'a world draws its own loop')
