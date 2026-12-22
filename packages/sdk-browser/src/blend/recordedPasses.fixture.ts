@@ -1,6 +1,6 @@
 /** A render pass a mark of the blended layers encoded: its descriptor as it stood, the offsets of its indirect draws and the ranks of the
  *  groups it set. */
-export interface RecordedPass {
+interface RecordedPass {
   descriptor: GPURenderPassDescriptor
   draws: number[]
   groups: number[]
