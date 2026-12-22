@@ -5,8 +5,10 @@ import {
   noObjects,
   noRows,
 } from '../../../../sdk-core/src/manifest/worldRootsRecords.fixture.ts'
-import { readWorldRoots } from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
-import { WORLD_ROOTS_VERSION } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
+import {
+  SHARED_ROOTS_VERSION,
+  readWorldRoots,
+} from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
 import type { TableCell } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { opened, served, sha } from '../hlod/worldRoots.fixture.ts'
@@ -25,7 +27,7 @@ function gridRoots(count: number) {
     sha,
   )
   const bytes = encodeWorldRoots({
-    version: WORLD_ROOTS_VERSION,
+    version: SHARED_ROOTS_VERSION,
     payload: { url: 'world-roots.bin', sha256: sha(bin), bytes: bin.byteLength },
     bundles,
     pages: bundles.map(({ bytes }, bundle) => ({

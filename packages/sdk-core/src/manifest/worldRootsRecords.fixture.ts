@@ -7,7 +7,7 @@ import { uint64Words } from '../../../math/src/scalar/uint64.fixture.ts'
 import type { ClusterGroup, CullingHierarchy } from '../contracts/geometry.ts'
 import { CHAIN_ACTOR, type WorldRoots } from './worldRoots.ts'
 import type { WorldRootsCluster } from './worldRootsDag.fixture.ts'
-import { WORLD_ROOTS_VERSION } from '../contracts/writtenFormats.ts'
+import { SHARED_ROOTS_VERSION } from './worldRootsTable.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 /** A world-roots table stated plainly: its pages as a list. */
@@ -135,7 +135,7 @@ export function encodeWorldRootsDag(
     groups: readonly ClusterGroup[]
     culling?: CullingHierarchy
   },
-  version = WORLD_ROOTS_VERSION,
+  version = SHARED_ROOTS_VERSION,
 ) {
   const r = writer('WRTD')
   for (const c of clusters) {

@@ -1,10 +1,12 @@
 // What a cooked law scene's world graph weighs, read off its cache, beside the engine's own
 // counters: its cells, its clusters, the heaviest cell's records — what one region costs once each
 // streams alone (`worldRootsCell.ts`) —, and, apart, the part of the scene tables its actors wear.
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import { readJson } from '../../../scripts/git/repository-files.ts'
-import { existsSync, readFileSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readFileSync, readSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
+  WORLD_ROOTS_BIN,
   WORLD_ROOTS_DAG,
   WORLD_ROOTS_FILE,
 } from '../../../packages/sdk-core/src/manifest/worldRoots.ts'
@@ -12,7 +14,15 @@ import {
   cutWorldRoots,
   type WorldRootsCell,
 } from '../../../packages/sdk-core/src/manifest/worldRootsCell.ts'
-import { readWorldRoots } from '../../../packages/sdk-core/src/manifest/worldRootsTable.ts'
+import {
+  readWorldRootsHeader,
+  readWorldRootsPage,
+  type WorldRootsRange,
+} from '../../../packages/sdk-core/src/manifest/worldRootsIndex.ts'
+import {
+  SHARED_ROOTS_VERSION,
+  readWorldRoots,
+} from '../../../packages/sdk-core/src/manifest/worldRootsTable.ts'
 import {
   SCENE_TABLES_FILE,
   type PreparedSceneTables,
@@ -61,6 +71,44 @@ function actorTableBytes({
   return bytes
 }
 
+/** The weight of a world graph of `cells` cells and `clusters` clusters in `bytes` bytes, its
+ *  heaviest cell's records of `largest`, the most clusters in one `largestClusters`. */
+const weightOf = (
+  { cells, clusters, bytes }: { cells: number; clusters: number; bytes: number },
+  [largest, largestClusters]: [number, number],
+  tables: Parameters<typeof actorTableBytes>[0],
+) => ({
+  'graph cells': cells,
+  'graph clusters': clusters,
+  'graph file bytes': bytes,
+  'heaviest cell record bytes': largest,
+  'most clusters in a cell': largestClusters,
+  'actor table bytes': actorTableBytes(tables),
+})
+
+/** The weight of the world graph written one head a cell under `table`, read off its index alone,
+ *  `read` a range of its binary: the table, the index, the world actors and each cell's records. */
+function headsWeight(
+  table: Uint8Array,
+  read: (range: WorldRootsRange) => Uint8Array,
+  tables: Parameters<typeof actorTableBytes>[0],
+) {
+  const header = readWorldRootsHeader(table),
+    slots = [...header.slots]
+  let [bytes, largest, largestClusters] = [table.byteLength + header.actors.bytes, 0, 0]
+  for (const slot of slots) {
+    const page = readWorldRootsPage(read(slot), slot, header)
+    appendAll(slots, page.slots)
+    bytes += slot.bytes
+    for (const { recordBytes, clusters } of page.entries) {
+      bytes += recordBytes
+      largest = Math.max(largest, recordBytes)
+      largestClusters = Math.max(largestClusters, clusters)
+    }
+  }
+  return weightOf({ ...header, bytes }, [largest, largestClusters], tables)
+}
+
 /** The weight of the world graph `table` and `dag` hold, and of what its actors wear in `tables`. */
 export function graphWeight(
   table: Uint8Array,
@@ -75,14 +123,8 @@ export function graphWeight(
     largest = Math.max(largest, recordBytes(own))
     largestClusters = Math.max(largestClusters, own.clusters.count)
   }
-  return {
-    'graph cells': cells.count,
-    'graph clusters': clusters,
-    'graph file bytes': table.byteLength + dag.byteLength,
-    'heaviest cell record bytes': largest,
-    'most clusters in a cell': largestClusters,
-    'actor table bytes': actorTableBytes(tables),
-  }
+  const bytes = table.byteLength + dag.byteLength
+  return weightOf({ cells: cells.count, clusters, bytes }, [largest, largestClusters], tables)
 }
 
 /** The weight of the world graph of the cooked scene at `manifest`, whose `url` points into the
@@ -93,9 +135,19 @@ export function graphOf(manifest: string | null): Record<string, number> {
   const folder = join(dirname(manifest), dirname(url)),
     read = (file: string) => readFileSync(join(folder, file))
   if (!existsSync(join(folder, WORLD_ROOTS_FILE))) return {}
-  return graphWeight(
-    read(WORLD_ROOTS_FILE),
-    read(WORLD_ROOTS_DAG),
-    JSON.parse(read(SCENE_TABLES_FILE).toString('utf8')) as PreparedSceneTables,
-  )
+  const table = read(WORLD_ROOTS_FILE),
+    tables = JSON.parse(read(SCENE_TABLES_FILE).toString('utf8')) as PreparedSceneTables
+  if (table.readUInt32LE(4) <= SHARED_ROOTS_VERSION)
+    return graphWeight(table, read(WORLD_ROOTS_DAG), tables)
+  const bin = openSync(join(folder, WORLD_ROOTS_BIN), 'r')
+  try {
+    const range = ({ offset, bytes }: WorldRootsRange) => {
+      const held = new Uint8Array(bytes)
+      readSync(bin, held, 0, bytes, offset)
+      return held
+    }
+    return headsWeight(table, range, tables)
+  } finally {
+    closeSync(bin)
+  }
 }
