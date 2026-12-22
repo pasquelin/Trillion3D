@@ -8,6 +8,7 @@ use super::grid::{Grid, MipGrid};
 use super::samples::directions;
 use super::scene::Scene;
 use super::DistanceFieldSettings;
+use crate::hlod::flatten::gpu::{device, failed};
 use crate::plugins::scene::cancel;
 use rayon::prelude::*;
 use std::sync::atomic::AtomicBool;
@@ -144,6 +145,20 @@ pub(super) fn assemble(
     }
 }
 
+/// Whether the machine's device measures a field faster than the CPU: refused when none opens, or
+/// when the processor emulates the one that does (`emulated`).
+fn worthwhile() -> crate::Result<()> {
+    emulated(device()?.software())
+}
+
+/// The refusal of a device the processor emulates, named `software`: it shares the cores of the
+/// CPU's walk and runs every voxel the slower way, to the same bytes.
+pub(super) fn emulated(software: Option<&str>) -> crate::Result<()> {
+    software.map_or(Ok(()), |name| {
+        Err(failed(format!("the processor emulates the adapter {name}")))
+    })
+}
+
 /// The field of `scene` at the grid its box and `settings` give: its voxels measured on the GPU,
 /// or on the CPU when the GPU cannot (no adapter, one the processor emulates, a scene past one
 /// binding, a failed batch) — the same field, byte for byte (`gpu.rs`), the reason told when it is
@@ -169,7 +184,7 @@ pub(super) fn build_box(
     let (grid, mips) = grids_over(scene, (low, high), settings);
     let rays = directions();
     let (measured, reason, remeasured) =
-        match gpu::worthwhile().and_then(|()| gpu::measure(scene, &mips, &rays, cancelled)) {
+        match worthwhile().and_then(|()| gpu::measure(scene, &mips, &rays, cancelled)) {
             Ok((measured, remeasured)) => (measured, None, remeasured),
             Err(refused) if refused.stops_job() => return Err(refused),
             Err(refused) => (

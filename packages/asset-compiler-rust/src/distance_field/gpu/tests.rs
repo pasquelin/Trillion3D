@@ -1,8 +1,8 @@
 //! The GPU's field against the CPU's, on meshes of every kind: the same bytes, every one — the
 //! voxels the GPU measured in doubt measured again in double precision. Each test skips, saying
 //! why, where no device opens.
-use super::{emulated, measure};
-use crate::distance_field::build::{assemble, build, grids, on_cpu, Field};
+use super::measure;
+use crate::distance_field::build::{assemble, build, emulated, grids, on_cpu, Field};
 use crate::distance_field::samples::directions;
 use crate::distance_field::scene::Scene;
 use crate::distance_field::DistanceFieldSettings;
