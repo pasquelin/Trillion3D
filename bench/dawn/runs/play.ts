@@ -13,7 +13,8 @@ import { FED, REFRESH_MS, runFrames } from '../capture/frames.ts'
 import { takeTruth } from '../truth/shot.ts'
 import type { Capture, TruthRefusal } from '../truth/judge.ts'
 import { shotName } from '../truth/record.ts'
-import { warmUp } from '../capture/warmUp.ts'
+import { settlePrograms, warmUp } from '../capture/warmUp.ts'
+import { programsText } from '../capture/programWait.ts'
 import { gpuBusy, watchGpu } from '../machine/gpuBusy.ts'
 import type { BenchOptions } from './options.ts'
 import { openPlay } from './openPlay.ts'
@@ -94,6 +95,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
       player.end(segment)
       rig.log?.segment('warm-up')
       await warmUp(rig, clock, options.timeoutS * 500, 8)
+      await settlePrograms(rig, clock, options.timeoutS * 500)
     }
     const label = variant ? `${variant.name}:${segment.name}` : segment.name
     if (options.cpuProfile && !stopProfile && segment.measure !== false) {
@@ -141,6 +143,10 @@ export async function playScenario(options: BenchOptions, stem: string) {
       const refusals = refusalsOf(world)
       const drawn = censusOf(engine, nodesOf(poses), refusals.count)
       if (phase) console.error(`[bench] phase ${shot}: ${phase}`)
+      // An object whose programs a segment asked, still compiling, is not in this image (#1710).
+      const flying = gpu.answers.programs.flying()
+      if (flying.length)
+        console.error(`[bench] ${shot} captured, programs compiling: ${programsText(flying)}`)
       const capture = options.truth
         ? await takeTruth(world, current, clock, options, {
             segment: segment.name,

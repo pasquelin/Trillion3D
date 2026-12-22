@@ -14,6 +14,7 @@ import { settleDevice } from './settleDevice.ts'
 import { fixedStep, settleBefore, standWorld } from './stand.ts'
 import { engineNumbers, imageNumber, sampleOf, type EngineSample } from './imageNumbers.ts'
 import { createLoadingTracker } from './loadingTracker.ts'
+import { createWaitLimit } from './programWait.ts'
 import type { FrameEntry, FrameLog } from './frameLog.ts'
 import { tickClock, type BenchClock } from './clock.ts'
 import { PAGE, drawFrame, turn } from './drawFrame.ts'
@@ -52,11 +53,16 @@ const LOADING_TEXTURES_IMAGES = 720
 
 /**
  * Draws frames at a frozen clock until the loading is over (`createLoadingTracker`; past `LOADING_TEXTURES_MS` the texture tiles no longer count, said with their
- * rate), `timeoutMs` at most, then thaws the clock: the world's time starts at zero for the play, the same after every loading. Throws when the geometry pages keep
- * arriving past the time. One reader of the engine's frame time stays open across the frames, never one a frame.
+ * rate), `timeoutMs` at most from the last program that landed, then thaws the clock: the world's time starts at zero for the play, the same after every loading. Throws when the geometry pages keep
+ * arriving past the time, or by its name when a program never lands. One reader of the engine's frame time stays open across the frames, never one a frame.
  */
 export async function settleLoading(rig: FrameRig, clock: BenchClock, timeoutMs: number) {
-  const tracker = createLoadingTracker(LOADING_QUIET_IMAGES)
+  const tracker = createLoadingTracker(LOADING_QUIET_IMAGES, rig.gpu.answers.programs)
+  const holdLimit = createWaitLimit(
+    rig.gpu.answers.programs,
+    timeoutMs,
+    (seconds) => `BENCH_LOADING: pages still arriving after ${seconds} (${tracker.last})`,
+  )
   const start = performance.now()
   let over = false,
     images = 0,
@@ -69,10 +75,7 @@ export async function settleLoading(rig: FrameRig, clock: BenchClock, timeoutMs:
   })
   try {
     while (!over) {
-      if (performance.now() - start > timeoutMs)
-        throw new Error(
-          `BENCH_LOADING: pages still arriving after ${(timeoutMs / 1000).toFixed(0)} s (${tracker.last})`,
-        )
+      holdLimit()
       const graced = fixedStep()
         ? images >= LOADING_TEXTURES_IMAGES
         : performance.now() - start > LOADING_TEXTURES_MS

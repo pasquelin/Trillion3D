@@ -11,6 +11,7 @@ import { imagesPlayed } from './shots.ts'
 import { referenceEnvironment } from '../truth/settings.ts'
 import { watchDepth } from '../capture/depth.ts'
 import { warmUp } from '../capture/warmUp.ts'
+import { createWaitLimit } from '../capture/programWait.ts'
 import { gpuBusy } from '../machine/gpuBusy.ts'
 import { sessionFailure, worldFailure } from '../capture/sessionFailure.ts'
 import type { BenchOptions } from './options.ts'
@@ -112,17 +113,17 @@ export async function openPlay(options: BenchOptions, stem?: string) {
     applyVariant(world, baseline, previous, null)
   }
   // The device is the engine's own, asked when its session opens: frames run until it submits.
-  const deadline = performance.now() + options.timeoutS * 500
+  const unopened = () =>
+    `BENCH_DEVICE: the engine submitted nothing to a GPU device\n${worldFailure(world)}`
+  const holdLimit = createWaitLimit(gpu.answers.programs, options.timeoutS * 500, unopened)
   const held = {}
   // A deterministic play's world stands from its first frame: the frames its session takes to
   // open, as many as the machine's speed gives, live none of its time (#1598). They are counted.
   if (fixedStep()) standWorld(world, true)
   let opening = 0
   while (!gpu.held.device) {
-    if (performance.now() > deadline || sessionFailure(world, held))
-      throw new Error(
-        `BENCH_DEVICE: the engine submitted nothing to a GPU device\n${worldFailure(world)}`,
-      )
+    if (sessionFailure(world, held)) throw new Error(unopened())
+    holdLimit()
     browser.frame(clock.time)
     opening++
     await new Promise((done) => setTimeout(done, 1))
