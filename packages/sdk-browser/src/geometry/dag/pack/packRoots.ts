@@ -86,7 +86,11 @@ export function levelSizesOf(root: DagRoot, shared: PackShared) {
 }
 
 /** The share of `pages` on the hierarchy `nodes`, when one of its placements is packed. */
-export function shareOf({ firstOf }: PackShared, pages: DagRoot['pages'], nodes: Float64Array) {
+export function shareOf(
+  { firstOf }: PackShared,
+  pages: DagRoot['pages'],
+  nodes: Float64Array,
+): ReturnType<PackShared['firstOf']['get']> {
   let share = firstOf.get(pages)
   while (share && share.nodes !== nodes) share = share.next
   return share
