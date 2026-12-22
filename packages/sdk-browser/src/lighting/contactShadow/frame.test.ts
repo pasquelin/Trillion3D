@@ -10,7 +10,8 @@ import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/stor
 import { LIGHT_FIELD, baseOf } from '../../../../sdk-core/src/scene/light/fields.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { FULL_CONTRACT, cutsIn, keyOf, twinOf } from '../deferred/contractCuts.ts'
-import { castsContactShadows, followContactShadows, setContactShadowView } from './frame.ts'
+import { castsContactShadows, setContactShadowView } from './frame.ts'
+import { followContactShadows } from '../../frame/prepare/lightPrograms.ts'
 
 const LAMP: SceneLight = {
   id: 'lamp',
