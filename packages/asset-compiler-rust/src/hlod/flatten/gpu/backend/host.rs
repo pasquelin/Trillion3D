@@ -98,6 +98,11 @@ impl Gpu {
         self.limits
     }
 
+    /// The name of an adapter the processor emulates: the host names none.
+    pub(crate) fn software(&self) -> Option<&str> {
+        None
+    }
+
     /// A buffer of `size` bytes, a multiple of four.
     pub(crate) fn buffer(&self, label: &str, size: u64, usage: Usage) -> Buffer {
         // SAFETY: the host reads `label_len` bytes at `label`.
