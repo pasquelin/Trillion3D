@@ -49,6 +49,7 @@ export function measurePayload(
     trace: settings.trace === true,
     bounce: settings.bounce,
     importedLights: settings.importedLights,
+    translucentShadows: settings.translucentShadows,
     lights: lights ? lights.lights : [],
     moving: lights ? lights.moving : null,
     textureUploadMs: settings.textureUploadMs,

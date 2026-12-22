@@ -36,6 +36,7 @@ export interface MeasureViewOptions {
   trace: boolean
   bounce: boolean
   importedLights: boolean
+  translucentShadows: boolean
   lights: SceneLight[]
   moving: MovingLightPlan | null
   textureUploadMs: number | null
