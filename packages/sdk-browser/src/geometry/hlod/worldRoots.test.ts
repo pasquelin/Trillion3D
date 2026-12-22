@@ -130,7 +130,11 @@ test('the graph counter is the bytes of the records truly answered, their geomet
     })
     const { roots } = await opened(t, manifest)
     assert.ok(records > 0)
-    assert.deepEqual(roots.graph, { held: records, read: records }, dag ? 'table, DAG' : 'table')
+    assert.deepEqual(
+      roots.graph,
+      { standing: records, read: records },
+      dag ? 'table, DAG' : 'table',
+    )
     await roots.hold(0)
     assert.equal(roots.graph.read, records, 'a cell’s pages are no record')
   }
