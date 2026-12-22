@@ -5,7 +5,7 @@ export const SIZE = 96
 export const MIDDLE = SIZE / 2
 /** A pixel of the wall, ten away from the eye. */
 const PIXEL = 20 / SIZE
-export const within = (v: number) => Math.max(0, Math.min(1, v))
+const within = (v: number) => Math.max(0, Math.min(1, v))
 /** The occluder's distance whose penumbra is of `radius` pixels under a sun of tangent 0.1 that faces the wall. */
 export const away = (radius: number) => (radius * PIXEL) / 0.1
 /** A shadow's edge drawn by the filtered read: a pixel and a half wide, at the signed distance `d` of the pixel's centre. */
