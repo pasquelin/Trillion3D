@@ -8,7 +8,7 @@ import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import { packDoubles, PACKED_MATRIX_WORDS } from '../../../../math/src/float/splitDouble.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
-import { rootRankOfRow } from '../update.ts'
+import { eachRankOfRow } from '../update.ts'
 import { noteRootWorld } from '../roots/rootWorlds.ts'
 import { followTurn } from '../../frame/render/movedRoot.ts'
 import {
@@ -46,7 +46,8 @@ export function composeState(rt: WebgpuPagesRuntime) {
   return (rt.compose = createComposeState(roots))
 }
 
-/** The root rank of each link a root reads (`ranks`, with those links as `rooted`), and the links
+/** The rank of every root each link's row poses (`ranks`, with those links as `rooted`: every actor of
+ *  a world reads the row of its model's placement, each follows the link), and the links
  *  whose rows only a CPU reader holds — no root reads them, or a blended copy does too: composed for
  *  that reader (`composeReaders.ts`). A link is never refused for what reads its row: waves, a soft
  *  body or a skeleton read the root's world, which a composed root gives as it is read. */
@@ -54,13 +55,15 @@ export function linkedRanks(rt: WebgpuPagesRuntime, links: readonly PlacementLin
   const ranks: number[] = [],
     rooted: PlacementLink[] = [],
     readers: PlacementLink[] = []
-  for (const link of links) {
-    const rank = rootRankOfRow(rt.layout.selectionRoots, link.rows, link.index)
-    if (rank >= 0) {
-      ranks.push(rank)
-      rooted.push(link)
-    }
-    if (rank < 0 || link.rows.blended) readers.push(link)
+  let link: PlacementLink
+  const take = (rank: number) => {
+    ranks.push(rank)
+    rooted.push(link)
+  }
+  for (link of links) {
+    const held = ranks.length
+    eachRankOfRow(rt.layout.selectionRoots, link.rows, link.index, take)
+    if (ranks.length === held || link.rows.blended) readers.push(link)
   }
   return { ranks, rooted, readers }
 }
