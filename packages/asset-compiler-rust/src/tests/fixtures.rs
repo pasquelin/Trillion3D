@@ -74,8 +74,10 @@ pub(crate) fn options(source: PathBuf, cache: PathBuf) -> Options {
 }
 
 /// The mesh build settings `job` names, each mesh's distance field held to 32 voxels an axis unless
-/// it says otherwise: two bricks an axis, still a field of several bricks and mips. At the default,
-/// 256, the fields take most of the time of a compile that is about something else; a test about the
+/// it says otherwise: at most two bricks an axis for each field, still one of several bricks and
+/// mips, a mesh past 5.6 m cut into tiles of that size where 32 of them hold it
+/// (`distance_field::grid::tiles`). At the
+/// default, 256, the fields take most of the time of a compile that is about something else; a test about the
 /// fields takes `MeshBuildOptions::read`.
 pub(crate) fn mesh_build(mut job: Value) -> std::result::Result<crate::MeshBuildOptions, String> {
     let settings = job.as_object_mut().expect("the settings, an object");
