@@ -1,4 +1,3 @@
-import { prepareReflectionKernels } from '../../modules/reflections/engine.ts'
 import { closuresOf } from './closures.ts'
 import { createWebgpuVisibilityShaders } from '../../visibility/passes/shaders.ts'
 import { NO_RASTERS, graphRastersOf } from '../../materials/graph/graphRasters.ts'
@@ -27,11 +26,14 @@ import {
  * programs its surfaces' graphs wear (`graphRastersOf`), the device saying whether an offset may read
  * a texture (`grantsVertexTextures`), at the very start of the preparation, so
  * that the temporal pass, which is made before the visibility programs, holds the same ones
- * (`WebgpuVisState.rasters`).
+ * (`WebgpuVisState.rasters`). The surfaces the scene declares and no page wears yet count too
+ * (`EngineContext.declared`, #1677): a session opened before its scene's cuts landed makes its
+ * modules with the depth offsets and cutouts their pages will bring, never made again as they join.
  */
 export function holdGraphRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const declared = rt.context.declared?.surfaces ?? []
   rt.vis.rasters = graphRastersOf(
-    rt.setup.allPages.map((rec) => rec.material),
+    [...rt.setup.allPages.map((rec) => rec.material), ...declared.map(({ surface }) => surface)],
     {
       ...NO_RASTERS,
       textures: grantsVertexTextures(device),
@@ -105,9 +107,6 @@ async function createHizFor(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
     throw new Error('WEBGPU_HIZ_UNAVAILABLE')
   }
   rt.vis.gpuHiz = hiz
-  // The reflections march its pyramid, the whole depth: their kernels come with it, made by their
-  // code, or a device that cannot run the trace refuses the scene (`prepareReflectionKernels`).
-  await prepareReflectionKernels(rt, gpuDevice)
 }
 
 /** The decode and the bins are the one draw path: a device that refuses a stage of them refuses the

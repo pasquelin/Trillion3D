@@ -2,17 +2,13 @@
 // made anew, as each world's cut makes them, and sessions whose builds are counted.
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
-import { WORLD_FIELD_RULES } from '../../../../../sdk-core/src/contracts/worldFieldOptions.ts'
-import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import type { MeshField } from '../../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type {
   VoxelJob,
   VoxelKernel,
 } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import type { RayTracingTree } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
-import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { sha256Hex } from '../../../geometry/streaming/sha256Hex.ts'
-import type { TrackedRoot } from '../objectTable.ts'
 import type { FieldBuildRecord } from './buildClock.ts'
 import type { FieldCache } from './fieldCache.ts'
 import type { LineOrder, RuntimeFieldTasks } from './fieldLine.ts'
@@ -65,15 +61,6 @@ export function session(
   )
   return { fields, asked, planned, wholes, records, built: () => built }
 }
-
-/** The session `fields` holds, its first image at the camera, about the placements `roots`. */
-export const runtimeOf = (fields: ReturnType<typeof session>['fields'], roots: TrackedRoot[]) =>
-  ({
-    runtimeFields: { fields },
-    layout: { selectionRoots: roots },
-    distanceFields: { settings: resolveSettings(WORLD_FIELD_RULES, {}) },
-    run: { initialLoad: true, gate: { cam: { eye: new Float64Array(3) } } },
-  }) as unknown as WebgpuPagesRuntime
 
 /** `field` without its number: the bytes a build gives. */
 export const bytesOf = ({ mesh: _, ...rest }: MeshField) => rest

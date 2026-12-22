@@ -12,7 +12,7 @@ import {
   NO_GATE,
   tellingGate,
 } from '../../../lighting/deferred/gatedDevice.fixture.ts'
-import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
+import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
 import { landUntil, swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
@@ -70,5 +70,15 @@ test("the probe cache's kernels, compiling after the first image, hold no frame:
   const { stage } = cacheView(device, gate)
   assert.equal(stage(), undefined, 'compiling: the image drawn without the cache')
   await swappedAfterFirstImage(device, told, () => landUntil(land, () => told.length > 0), 1)
+  assert.ok(stage(), 'landed: the image reads the cache')
+})
+
+test("the probe cache's kernels, compiling before the session's first image, hold no frame: the traced reflections are no image's to wait for (#1677)", async () => {
+  const { device, land } = gatedDevice()
+  const gate = tellingGate()
+  const { stage } = cacheView(device, gate)
+  assert.equal(stage(), undefined, 'compiling: the image drawn without the cache')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them, the first one included')
+  await landUntil(land, () => gate.told.length > 0)
   assert.ok(stage(), 'landed: the image reads the cache')
 })

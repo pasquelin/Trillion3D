@@ -19,6 +19,7 @@ import { cachedBuild } from '../../gpu/core/pipelineCache.ts'
 import { sharedGpuDevice } from '../../gpu/core/sessionHandle.ts'
 import {
   pipelineLabel,
+  programStarted,
   programSwapped,
   refuse,
   retryAfter,
@@ -341,6 +342,20 @@ export const stageSwapped = (
   stage: Parameters<typeof programSwapped>[1] | undefined,
   gate: LandingGate,
 ) => !stage || programSwapped(device, stage, gate)
+
+/** `listSwapped` for a chain no image waits for, the first one included (#1677: the reflections', the bounce's): each missing one
+ *  started before the session's first image too (`programStarted`), no frame held, its landing told `gate`. Every one followed,
+ *  whatever the others answer; an absent one counts as compiled. Nothing allocated. */
+export function listStarted(
+  device: GPUDevice,
+  chain: readonly (PreparedPipeline<unknown> | undefined)[],
+  gate: LandingGate,
+) {
+  let ready = true
+  for (let at = 0; at < chain.length; at++)
+    if (chain[at] && !programStarted(device, chain[at]!, gate)) ready = false
+  return ready
+}
 
 /** Whether every pipeline of a chain is compiled, each started now where it was not (`PreparedPipeline.start`) and none asked: no frame waits for it. The chain a pass will bind later, compiled ahead of it. */
 export function chainCompiled(...chain: readonly (PreparedPipeline<unknown> | undefined)[]) {

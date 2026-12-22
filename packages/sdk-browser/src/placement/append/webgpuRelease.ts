@@ -81,6 +81,7 @@ function unpool(rt: WebgpuPagesRuntime, address: string) {
   // After the unload: the pool reads both sets (`../../frame/prepare/cache.ts`).
   coverUrls.delete(address)
   rootUrls.delete(address)
+  rt.setup.rootTally.leave(address)
 }
 
 /** Which sources other than `source` draw `source`'s primitive: `'drawn'`, one the session draws;

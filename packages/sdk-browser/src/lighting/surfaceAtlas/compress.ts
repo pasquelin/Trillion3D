@@ -87,8 +87,8 @@ export function createBlockClear(device: GPUDevice) {
     get ready() {
       return kernel.ready
     },
-    /** Whether the program is compiled, swapped in while it is not (`ComputeStages.swapped`). */
-    swapped: (gate: LandingGate) => kernel.swapped(gate),
+    /** Whether the program is compiled, started while it is not, no image held (`ComputeStages.started`). */
+    started: (gate: LandingGate) => kernel.started(gate),
     /**
      * Clears the compressed layers of `atlases` on `encoder`: the block of a cleared texel written in
      * every block of the staging buffer, in a compute pass, then copied over the atlas, a square of the

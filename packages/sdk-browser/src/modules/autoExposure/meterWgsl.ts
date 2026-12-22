@@ -90,7 +90,10 @@ fn measure(@builtin(workgroup_id) rowAt:vec3u,@builtin(local_invocation_index) l
  * at it (`curveScale`, left in the third `vec4f`; the contrast the local mean is taken with is multiplied by
  * them), and the log2 of the middle grey the local exposure pulls toward — 0.18 times the bias, the curve's
  * factor and two to the local bias — is left too, which the finishing copies. A pixel-less histogram asks the
- * lowest mean; a share of the low and the high alike gives a mean of 1.
+ * lowest mean; a share of the low and the high alike gives a mean of 1. The mean sums the buckets' places
+ * under their kept weights and reads the luminance of their mean place once, after the loop: Chrome 153 on
+ * Apple's Metal read each place 48 buckets too high where the loop took the luminance of each, and every view
+ * went black (`tests/gpu/post/exposure-mean.chrome.ts`, #1677).
  *
  * Where the method is the basic one (`meter.image.z`), the measure left the four sums of each of
  * its lanes (`laneSum`): the mean is the weighted mean of the grid's log luminance over all of
@@ -110,7 +113,7 @@ fn meanLuminance(total:f32)->f32{
  if(abs(meter.bounds.z-meter.bounds.w)<0.0001){return 1.0;}
  var below=total*meter.bounds.z;
  var above=total*meter.bounds.w;
- var logSum=0.0;
+ var placeSum=0.0;
  var kept=0.0;
  for(var i=0u;i<${BUCKETS}u;i++){
   var weight=weightOf(i);
@@ -120,12 +123,11 @@ fn meanLuminance(total:f32)->f32{
   above=above-leftOut;
   weight=min(weight,above);
   above=above-weight;
-  let logLuminance=(f32(i)/${wgslF32(LAST)}-meter.histogram.y)/meter.histogram.x;
-  logSum=logSum+logLuminance*weight;
+  placeSum=placeSum+f32(i)*weight;
   kept=kept+weight;
  }
  if(kept==0.0){return meter.bounds.x/${GREY};}
- return exp2(logSum/kept);
+ return exp2((placeSum/kept/${wgslF32(LAST)}-meter.histogram.y)/meter.histogram.x);
 }
 fn moved(old:f32,goal:f32)->f32{
  let logGoal=log2(goal);

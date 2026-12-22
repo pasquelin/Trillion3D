@@ -3,31 +3,22 @@
 // specifier, same file) so it does not inherit the others' cache.
 import test, { beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { QUICK_TRIES } from '../geometry/cluster/readBackoff.ts'
 import { shippedBytes } from '../geometry/cluster/shippedBytes.ts'
-import { platform, violation } from '../geometry/cluster/checked.fixture.ts'
+import { isProbe } from '../geometry/cluster/checked.fixture.ts'
 import { forgetPolicy } from '../geometry/cluster/policyRefusals.ts'
-import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
+import { ownMemoryPages } from './wasmMemory.ts'
+import { MODULE, fresh } from './sdkWasmLoader.fixture.ts'
 
 /** A request the network fails. */
 const network = () => {
   throw new TypeError('network down')
 }
-const MODULE = readFileSync(join(import.meta.dirname, 'kernels.wasm'))
 
 // Each test's page has heard no refusal of its policy: none leaks from the one before.
 beforeEach(forgetPolicy)
-
-type WasmModule = typeof import('./sdkWasm.ts')
-let counter = 0
-/** A fresh loader instance: its remembered `pending` has not decided anything yet. */
-function fresh(): Promise<WasmModule> {
-  return import(`./sdkWasm.ts?fresh=${counter++}`) as Promise<WasmModule>
-}
 
 test('valid bytes instantiate the module and its kernels', async () => {
   const { requireSdkWasm } = await fresh()
@@ -104,7 +95,7 @@ test('a read the network fails waits for it, no failure kept: the digest and the
   t.mock.method(Math, 'random', () => 0) // the connectivity gate's shortest waits
   t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit = {}) => {
     // Its gate's first probe finds the network down; it is back for the next.
-    if (init.cache === 'no-store') return down ? ((down = false), network()) : new Response(null)
+    if (isProbe(init)) return down ? ((down = false), network()) : new Response(null)
     reads++
     return down ? network() : new Response(MODULE)
   })
@@ -168,94 +159,29 @@ test("the module's digest is taken of its bytes, never by instantiating it", asy
   assert.equal(await sdkWasmIdentity(), named, 'the bytes it was instantiated from')
 })
 
-test('a memory the browser refuses is MEMORY_REFUSED, and the next ask instantiates again', async (t) => {
-  const original = WebAssembly.instantiate
-  let refusals = 1
-  // Refused with words no browser says: the door decides by where it asked, never by words.
-  t.mock.method(WebAssembly, 'instantiate', (...args: Parameters<typeof original>) => {
-    if (refusals-- > 0) return Promise.reject(new RangeError('any words'))
-    return original(...args)
-  })
-  const { requireSdkWasm } = await fresh()
-  const bytes = ownMemoryPages(MODULE) * PAGE_BYTES
-  assert.ok(bytes > 0, 'the module defines its memory')
-  await assert.rejects(
-    requireSdkWasm(MODULE),
-    (error: EngineError) =>
-      error.code === 'MEMORY_REFUSED' &&
-      error.details.bytes === bytes &&
-      error.message.startsWith(
-        `The memory of the SDK module (kernels.wasm): the browser refused its ${bytes} bytes;`,
-      ),
-  )
-  assert.equal(typeof (await requireSdkWasm(MODULE)).arena_alloc, 'function')
+test('the module is compiled once per thread, however many times it is instantiated', async (t) => {
+  const compile = t.mock.method(WebAssembly, 'compile')
+  const { requireSdkWasm, sharedSdkWasm } = await fresh()
+  await requireSdkWasm(MODULE)
+  await sharedSdkWasm(MODULE)
+  assert.equal(compile.mock.callCount(), 1)
 })
-
-test('a module that cannot run here is no refusal of memory', async (t) => {
-  t.mock.method(WebAssembly, 'instantiate', () =>
-    Promise.reject(new WebAssembly.CompileError('not a module')),
-  )
-  const { requireSdkWasm } = await fresh()
-  await assert.rejects(requireSdkWasm(MODULE), /SDK_WASM_UNAVAILABLE/)
+test('a worker handed the compiled module reads no byte, compiles nothing and hashes nothing', async (t) => {
+  const { sharedSdkWasm } = await fresh()
+  const shared = await sharedSdkWasm(MODULE)
+  assert.ok(shared)
+  assert.equal(shared.identity, await sha256Hex(MODULE))
+  assert.equal(shared.pages, ownMemoryPages(MODULE))
+  const worker = await fresh()
+  const fetched = t.mock.method(globalThis, 'fetch', network)
+  const compile = t.mock.method(WebAssembly, 'compile')
+  worker.adoptSdkWasm(shared)
+  assert.equal(typeof (await worker.requireSdkWasm()).arena_alloc, 'function')
+  assert.equal(await worker.sdkWasmIdentity(), shared.identity)
+  assert.equal(fetched.mock.callCount(), 0)
+  assert.equal(compile.mock.callCount(), 0)
 })
-
-test('a compile the page policy refuses is refused by that name, its violation heard after the throw', async (t) => {
-  const { fire } = platform(t)
-  const { requireSdkWasm } = await fresh()
-  // The browser throws first, then fires the violation in a task of its own.
-  t.mock.method(WebAssembly, 'instantiate', () => {
-    setTimeout(() => fire(violation('wasm-eval', 'enforce', 'script-src')), 0)
-    throw new WebAssembly.CompileError(
-      'WebAssembly.instantiate(): Wasm code generation disallowed by embedder',
-    )
-  })
-  const refused = (error: EngineError) =>
-    error.code === 'RESOURCE_BLOCKED_BY_POLICY' &&
-    error.details.directive === 'script-src' &&
-    /add 'wasm-unsafe-eval' to script-src/.test(error.message)
-  await assert.rejects(requireSdkWasm(MODULE), refused)
-  // Kept: it would fail again in this page, said at every ask without compiling again.
-  const asked = (WebAssembly.instantiate as unknown as { mock: { callCount(): number } }).mock
-  await assert.rejects(requireSdkWasm(MODULE), refused)
-  assert.equal(asked.callCount(), 1)
-})
-
-test('a compile refused in words that name the policy, no violation heard, is refused by that name too', async (t) => {
-  const { requireSdkWasm } = await fresh()
-  t.mock.method(WebAssembly, 'instantiate', () => {
-    throw new WebAssembly.CompileError(
-      "WebAssembly.instantiate(): Refused to compile or instantiate WebAssembly module because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"default-src 'self' https://unpkg.com\"",
-    )
-  })
-  // The words name the directive the policy wrote: the advice is to add the source there.
-  await assert.rejects(requireSdkWasm(MODULE), (error: EngineError) => {
-    assert.equal(error.code, 'RESOURCE_BLOCKED_BY_POLICY')
-    assert.deepEqual([error.details.blocked, error.details.directive], ['wasm-eval', 'default-src'])
-    assert.match(error.message, /add 'wasm-unsafe-eval' to default-src/)
-    return true
-  })
-})
-
-test('an eval of the page’s own the policy refused says nothing of a later compile’s failure', async (t) => {
-  const { fire } = platform(t)
-  const { requireSdkWasm } = await fresh()
-  fire(violation('eval', 'enforce', 'script-src')) // the page's own script, before any compile
-  t.mock.method(WebAssembly, 'instantiate', () => {
-    throw new WebAssembly.CompileError('simd absent')
-  })
-  await assert.rejects(requireSdkWasm(MODULE), /SDK_WASM_UNAVAILABLE/)
-})
-
-test('an eval refused just after a compile failed is that compile’s refusal: an engine that names no wasm-eval', async (t) => {
-  const { fire } = platform(t)
-  const { requireSdkWasm } = await fresh()
-  t.mock.method(WebAssembly, 'instantiate', () => {
-    setTimeout(() => fire(violation('eval', 'enforce', 'script-src')), 0)
-    throw new WebAssembly.CompileError('WebAssembly.instantiate(): code generation disallowed')
-  })
-  await assert.rejects(
-    requireSdkWasm(MODULE),
-    (error: EngineError) =>
-      error.code === 'RESOURCE_BLOCKED_BY_POLICY' && error.details.blocked === 'eval',
-  )
+test('a module that cannot run here is handed to no worker', async () => {
+  const { sharedSdkWasm } = await fresh()
+  assert.equal(await sharedSdkWasm(new Uint8Array([1, 2, 3, 4])), null)
 })

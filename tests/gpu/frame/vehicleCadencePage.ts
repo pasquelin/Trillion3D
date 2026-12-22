@@ -14,16 +14,16 @@
 // its programs compile), seconds of the page's own time, which the display plays at its
 // period and the run does not count (`OPENING`). The run lasts `seconds` past it, and on until
 // `JUDGED` images drawn under way were shown (`handedFrom`), at a heavy load as at a light one.
-import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
+import { probeWorldDevice } from '../../../packages/sdk-browser/src/api/capability/worldReady.ts'
 import * as played from './playedDisplay.ts'
 // The engine's own source modules: the same instances the measured world runs, so the ledger of compiles in flight is the world's.
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { playQueue, playRefresh, ruleOf, watchSubmits } from './playedQueue.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
-import { VEHICLE_MASSES } from '../../../packages/sdk-core/src/physics/vehicle/kit.fixture.ts'
+import { driveScene } from './vehicleCadenceScene.ts'
 
 // Diagnostic, removable: the runtime of the world, read for the device the compiles in flight are kept by.
 const runtime = keepWorldRuntime()
@@ -70,9 +70,6 @@ export type CadenceReading = {
   timer: unknown
 }
 
-/** The terrain's height at `x, z`: gentle rolls a car drives over. */
-const height = (x: number, z: number) => 0.4 * Math.sin(x / 13) * Math.sin(z / 17)
-
 /**
  * Drives the car on a canvas drawn at `pixelRatio` (the GPU's load: a ratio of 3 draws nine times
  * the pixels of 1) for `seconds` of the display's time, and on until `JUDGED` images drawn under
@@ -81,55 +78,27 @@ const height = (x: number, z: number) => 0.4 * Math.sin(x / 13) * Math.sin(z / 1
 export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: number }) {
   return runOnDevice<CadenceReading>(async (_device, _events, result) => {
     const sdk = await measurementSdk()
-    const { caught, restore } = played.catchDevice()
-    const display = played.playDisplay()
-    const canvas = proofCanvas(`vehicle-cadence-${pixelRatio}`)
-    const world = sdk.createWorld(canvas, { physics: true, pixelRatio, renderScale: 1 })
+    // The world draws on a device of its own, handed in, so the page hears its submits: the
+    // engine's shared device outlives a world a while, and a ratio after the first would find it.
+    const device = await probeWorldDevice()
+    // What the run opened, each let go once it is, whichever step of the opening threw.
+    const opened: {
+      display?: ReturnType<typeof played.playDisplay>
+      canvas?: HTMLCanvasElement
+      world?: ReturnType<typeof sdk.createWorld>
+    } = {}
     try {
+      const display = (opened.display = played.playDisplay())
+      const canvas = (opened.canvas = proofCanvas(`vehicle-cadence-${pixelRatio}`))
+      const world = (opened.world = sdk.createWorld(canvas, {
+        physics: true,
+        pixelRatio,
+        renderScale: 1,
+        device,
+      }))
       await world.ready
-      const watch = watchSubmits(caught.device!, canvas, runtime)
-      world.scene.background = sdk.math.color('#9cc3d9')
-      world.camera.far = 600
-      const sun = sdk.light.directional({ intensity: 3, color: '#fff4e2', castShadow: true })
-      sun.position.set(40, 60, -20)
-      world.scene.add(sun, sdk.light.hemisphere({ intensity: 1.2 }))
-      // The terrain: 400 m square, 160 cells a side, its height rolled, simulated as its triangles.
-      const ground = sdk.geometry.plane(400, 400, 160, 160).rotateX(-HALF_PI)
-      const place = ground.getAttribute('position')!
-      for (let i = 0; i < place.count; i++)
-        place.array[i * 3 + 1] = height(place.array[i * 3], place.array[i * 3 + 2])
-      place.needsUpdate = true
-      ground.computeVertexNormals()
-      const terrain = sdk.object.mesh(
-        ground,
-        sdk.material.meshStandard({ color: '#6f8f4f', roughness: 0.9, physics: 'stone' }),
-      )
-      terrain.physics = { type: 'static', shape: { type: 'triangles' } }
-      // The car: the body of `VEHICLE_SPECS`'s machine, four wheels at their rest, facing −z.
-      const paint = sdk.material.meshStandard({ color: '#c03020', metalness: 0.6, roughness: 0.3 })
-      const body = sdk.object.mesh(sdk.geometry.box(1.8, 0.5, 4.4), paint)
-      body.physics = { mass: VEHICLE_MASSES.car }
-      body.position.set(0, height(0, 0) + 0.33 + 0.3 + 0.05, 0)
-      const rubber = sdk.material.meshStandard({ color: '#202020', roughness: 0.8 })
-      const wheels = [-1, 1].flatMap((z) =>
-        [-0.8, 0.8].map((x) => {
-          const wheel = sdk.object.mesh(sdk.geometry.cylinder(0.33, 0.33, 0.25), rubber)
-          wheel.position.set(x, -0.3, z * 1.33)
-          wheel.rotation.z = HALF_PI
-          body.add(wheel)
-          return wheel
-        }),
-      )
-      world.scene.add(terrain, body)
-      const car = sdk.vehicle.car(body, { wheels })
-      world.physics.add(car)
-      car.drive({ throttle: 1, brake: 0, steer: 0, handbrake: false })
-      // The chase camera, ahead of each frame: the pose this frame draws (`docs/SDK.md`, Loop).
-      world.beforeFrame(() => {
-        world.camera.position.set(0, 2.5, 7).applyQuaternion(body.quaternion).add(body.position)
-        world.camera.lookAt(body.position)
-        world.invalidate()
-      })
+      const watch = watchSubmits(device, canvas, runtime)
+      const { body, car } = driveScene(sdk, world)
       /** The device the engine's ledgers are keyed by: the session's handle, not the world's device, none before a frame entered. */
       const engineDevice = () => runtime()?.gpu.device ?? undefined
       /** The frame the last refresh drew, if it drew one. */
@@ -235,7 +204,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         if (k - (first.at ?? k) >= refreshes && judged >= played.JUDGED) break
         if (display.waiting && images.free(k)) {
           last.frame = undefined
-          const parts = { display, watch, images, runtime: runtime(), device: caught.device }
+          const parts = { display, watch, images, runtime: runtime(), device }
           await playRefresh(k, parts, () => last.frame)
         }
         // Answers, physics ticks and pages land between refreshes; opening, the page's own time.
@@ -258,7 +227,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       result.opening = opening
       result.refreshes = k - opening
       result.speed = car.speed
-      result.timestampQuery = !!caught.device?.features.has('timestamp-query')
+      result.timestampQuery = device.features.has('timestamp-query')
       result.timer = {
         stats: timerStats,
         lastError: timerError,
@@ -270,10 +239,20 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         causes: totals.causes,
       }
     } finally {
-      world.dispose()
-      display.restore()
-      restore()
-      canvas.remove()
+      // Each let go even when the one before threw: a world whose dispose throws keeps no device.
+      try {
+        opened.world?.dispose()
+      } finally {
+        try {
+          opened.display?.restore()
+        } finally {
+          try {
+            device.destroy()
+          } finally {
+            opened.canvas?.remove()
+          }
+        }
+      }
     }
   })
 }

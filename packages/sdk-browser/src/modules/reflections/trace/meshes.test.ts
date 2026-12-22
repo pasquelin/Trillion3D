@@ -10,6 +10,7 @@ import { REFLECTION_MESH_ANSWERED } from './meshesWgsl.ts'
 import { reflectionTraceShader } from './trace.ts'
 import { traceLayouts } from '../../../lighting/reflections/trace/traceBindings.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { pipelinesCompiling, pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 import {
   device as layoutDevice,
   reached,
@@ -52,9 +53,18 @@ test('the stage’s kernels are ready once compiled, and say so live', async () 
   const gpu = fakeDevice({ limits: { maxStorageBuffersPerShaderStage: 16 } })
   const device = gpu.device as GPUDevice
   const kernel = reflectionMeshKernel(device, traceLayouts(device, false), WORD_LIGHT_FORMAT)
-  assert.equal(kernel.swapped(NO_GATE), false, 'nothing is compiled at the call')
-  await stepUntil(() => kernel.swapped(NO_GATE), 20, turns, 1)
-  assert.equal(kernel.compact.swapped(NO_GATE) && kernel.trace.swapped(NO_GATE), true)
-  assert.equal(kernel.swapped(NO_GATE), true)
+  assert.equal(kernel.started(NO_GATE), false, 'nothing is compiled at the call')
+  await stepUntil(() => kernel.started(NO_GATE), 20, turns, 1)
+  assert.equal(kernel.compact.started(NO_GATE) && kernel.trace.started(NO_GATE), true)
+  assert.equal(kernel.started(NO_GATE), true)
   assert.ok(kernel.compact.pipeline() && kernel.trace.pipeline())
+})
+
+test('read before the session’s first image, the stage’s kernels hold no frame: the traced reflections are no image’s to wait for (#1677)', async () => {
+  const device = fakeDevice({ limits: { maxStorageBuffersPerShaderStage: 16 } }).device as GPUDevice
+  const kernel = reflectionMeshKernel(device, traceLayouts(device, false), WORD_LIGHT_FORMAT)
+  assert.equal(kernel.started(NO_GATE), false, 'compiling')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
+  await pipelinesSettled(device)
+  assert.equal(kernel.started(NO_GATE), true, 'landed')
 })

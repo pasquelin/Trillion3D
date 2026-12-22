@@ -157,7 +157,7 @@ export interface EngineSceneUpdates extends PlacementGrowth {
   /** Rows `links` follow `parent`, whose world is `world`; the engine composes them on the
    *  GPU. `whole`: they are every row that follows it, none unlinks it; otherwise rows it holds,
    *  at a new local matrix. False where it took none: a parent holding none yet, while the kernels
-   *  that compose them compile after the session's first image — started, no frame held
+   *  that compose them compile, before the session's first image too — started, no frame held
    *  (`placement/compose/gpuComposeFrame.ts`, `takesLinks`) —; its rows are then the caller's to
    *  write, as with no composition, and a later call links them. */
   composePlacements(

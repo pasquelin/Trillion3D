@@ -1,7 +1,20 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { basename, dirname, join, relative, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import type { Plugin } from 'esbuild'
+import {
+  CORE_LINK,
+  RENDERER_LINK,
+  foldDynamicImports,
+  hoistedInto,
+  linkedTo,
+  linkedToCore,
+  reExported,
+  rebasedFile,
+} from './bundle-rewrite.ts'
+
+// The hosts that build the engine import these from here (`#engine/scripts/build/bundle-fold.ts`).
+export { sourceFoldPlugin } from './bundle-rewrite.ts'
+export { staticClosure } from './bundle-hoist.ts'
 
 /** The module a page imports, under `dist/`: the core, from which every family is fetched. */
 export const CORE_ENTRY = 'sdk/browser.js'
@@ -88,6 +101,41 @@ export const FAMILY_MODULES = {
 export type Family = keyof typeof FAMILY_MODULES
 
 /**
+ * The families only the renderer asks, once its code has arrived: the rows of its pass slots
+ * (`sdk-browser/src/frame/slots/table.ts`), each fetched by the first image that wants it, and the
+ * code its page cache, its blend pipelines and its effect chain ask. Each is linked to the
+ * renderer's module (`rendererFold`), as every family is to the core: what it shares with the
+ * renderer is the renderer's, one file, never a chunk per set of rows that share it.
+ */
+export const RENDERER_FAMILIES = [
+  'pageInstall',
+  'transmission',
+  'effects',
+  'ambientOcclusion',
+  'autoExposure',
+  'bounce',
+  'cubeCaptures',
+  'debugViews',
+  'decals',
+  'displacement',
+  'fog',
+  'grassBlades',
+  'hair',
+  'marks',
+  'pathTracing',
+  'planarReflections',
+  'reflections',
+  'sampledLights',
+  'shadows',
+  'sky',
+  'sortedTranslucency',
+  'subsurface',
+  'translucentLightVolume',
+  'volumes',
+  'water',
+] as const satisfies readonly Family[]
+
+/**
  * The chunk of each module of `family` in the bundle at `dist`, `undefined` where the build made
  * none: a module the core imports statically is folded into it. `entries`, the build's chunks by
  * the module each was made for (`entryChunks`, `build-bundle.ts`, from its metafile), names each
@@ -159,103 +207,46 @@ function mapLists(dist: string, file: string, source: string) {
   return (JSON.parse(map) as { sources: readonly string[] }).sources.includes(source)
 }
 
-const DYNAMIC_IMPORT = /\bimport\((["'])(\.{1,2}\/[^"']+)\1\)/g
+/** The renderer's module under `root`: the `webgpu` family's. */
+export const rendererModule = (root: string) => resolve(root, FAMILY_MODULES.webgpu[0])
 
-/**
- * `source` with every relative `import('…')` whose target `keep` refuses folded into the module: a
- * namespace import appended at the end — import declarations are hoisted, so no line moves and the
- * source map stays true — and the call resolved to it. esbuild makes a chunk of every dynamic
- * import; folded, the engine's own ones (the decoder's fallbacks) stay inside the core module.
- */
-export function foldDynamicImports(source: string, keep: (specifier: string) => boolean): string {
-  const hoisted: string[] = []
-  const body = source.replace(DYNAMIC_IMPORT, (call, _quote: string, specifier: string) => {
-    if (keep(specifier)) return call
-    const name = `__folded${hoisted.length}`
-    hoisted.push(`import * as ${name} from ${JSON.stringify(specifier)};`)
-    return `Promise.resolve(${name})`
-  })
-  return hoisted.length ? `${body}\n${hoisted.join('\n')}\n` : body
+/** Whether `entry`, a module's path under `root`, is a renderer family's (`RENDERER_FAMILIES`). */
+export function rendererMember(root: string) {
+  const members = new Set(
+    RENDERER_FAMILIES.flatMap((family) =>
+      FAMILY_MODULES[family].map((path) => resolve(root, path)),
+    ),
+  )
+  return (entry: string) => members.has(entry)
 }
 
-/** The module the core's entry and every family import (`linkedToCore`), which re-exports the
- *  entry: the plugin makes it. */
-const CORE_LINK = 'trillion3d:core'
-
 /**
- * `source`, the core entry's or a family module's, importing besides the module that re-exports the
- * core's entry (`CORE_LINK`). A family is fetched by the core, evaluated before it, so the import
- * evaluates nothing; but every module the core holds is then one each family reaches, and esbuild
- * writes them all into one chunk, where it splits them by the set of families that share each —
- * some hundred files a page fetches before its first image. The link is a module of its own, never
- * one the package declares free of effects, whose bare import esbuild would drop; the core's entry
- * imports it too, so that it lands in the core's chunk, not one of its own. Appended, as import
- * declarations are hoisted: no line moves, the source map stays true.
+ * The esbuild plugin folding every dynamic import under `root` but the families', the core's entry
+ * and each family linked to the core (`linkedToCore`), each renderer family linked to the renderer
+ * too (`RENDERER_LINK`), the modules of `hoisted` hoisted into the renderer's module (`hoistedInto`,
+ * what `sharedBeside` found its families share beside it), and naming every URL a module names by
+ * its own from `root`, where the bundle is written (`rebasedUrls`).
  */
-export const linkedToCore = (source: string) => `${source}\nimport "${CORE_LINK}";\n`
-
-/** A URL a module names by its own, `new URL('./x', import.meta.url)`, its first argument a
- *  relative string literal, over any lines. */
-export const OWN_URL = /new URL\(\s*(["'])(\.{1,2}\/[^"'\n]+)\1\s*,\s*import\.meta\.url\s*,?\s*\)/g
-
-/**
- * `source`, the module at `path`, with every URL it names by its own (`OWN_URL`) named from `root`,
- * the folder the bundle's files are written to: the file stays the one the module tree ships, its
- * one copy in the package (`./sdk-browser/src/wasm/kernels.wasm`). A call keeps its line.
- */
-function rebasedUrls(source: string, path: string, root: string) {
-  return source.replace(OWN_URL, (_call, quote: string, specifier: string) => {
-    const target = relative(root, resolve(dirname(path), specifier)).replaceAll('\\', '/')
-    return `new URL(${quote}./${target}${quote}, import.meta.url)`
-  })
-}
-
-/** The module at `path` as read, its own URLs named from `root` (`rebasedUrls`). */
-const rebasedFile = async (path: string, root: string) =>
-  rebasedUrls(await readFile(path, 'utf8'), path, root)
-
-/** The esbuild plugin of a bundle written to `root` whose modules are folded by none: every URL a
- *  module names by its own named from `root` (`rebasedUrls`). The workers' build takes it. */
-export function ownUrlsPlugin(root: string): Plugin {
-  return {
-    name: 'own-urls',
-    setup(build) {
-      build.onLoad({ filter: /\.js$/ }, async ({ path }) => ({
-        contents: await rebasedFile(path, root),
-        loader: 'js',
-      }))
-    },
-  }
-}
-
-/** The esbuild plugin folding every dynamic import under `root` but the families', the core's entry
- *  and each family linked to the core (`linkedToCore`), and naming every URL a module names by its
- *  own from `root`, where the bundle is written (`rebasedUrls`). */
-export function foldPlugin(root: string): Plugin {
+export function foldPlugin(root: string, hoisted: readonly string[] = []): Plugin {
   const families = Object.values(FAMILY_MODULES)
     .flat()
     .map((path) => resolve(root, path))
   const core = resolve(root, CORE_ENTRY)
+  const renderer = rendererModule(root)
+  const member = rendererMember(root)
   return {
     name: 'fold-dynamic-imports',
     setup(build) {
-      build.onResolve({ filter: new RegExp(`^${CORE_LINK}$`) }, () => ({
-        path: CORE_LINK,
-        namespace: CORE_LINK,
-      }))
-      build.onLoad({ filter: /.*/, namespace: CORE_LINK }, () => ({
-        contents: `export * from ${JSON.stringify(`./${basename(core)}`)};`,
-        resolveDir: dirname(core),
-        loader: 'js',
-      }))
+      reExported(build, CORE_LINK, core)
+      reExported(build, RENDERER_LINK, renderer)
       build.onLoad({ filter: /\.js$/ }, async ({ path }) => {
-        const folded = foldDynamicImports(await rebasedFile(path, root), (specifier) =>
+        let contents = foldDynamicImports(await rebasedFile(path, root), (specifier) =>
           families.includes(resolve(dirname(path), specifier)),
         )
-        return {
-          contents: path === core || families.includes(path) ? linkedToCore(folded) : folded,
-          loader: 'js',
-        }
+        if (path === renderer) contents = hoistedInto(contents, hoisted)
+        if (member(path)) contents = linkedTo(contents, RENDERER_LINK)
+        if (path === core || families.includes(path)) contents = linkedToCore(contents)
+        return { contents, loader: 'js' }
       })
     },
   }

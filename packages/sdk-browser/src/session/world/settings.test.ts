@@ -60,6 +60,7 @@ import { FOLIAGE_RULES } from '../../../../sdk-core/src/contracts/foliageOptions
 import { MARKS_RULES } from '../../../../sdk-core/src/contracts/marksOptions.ts'
 import { VEHICLE_SOUNDS_RULES } from '../../../../sdk-core/src/contracts/vehicleSoundsOptions.ts'
 import { WIND_RULES } from '../../../../sdk-core/src/contracts/windOptions.ts'
+import { LOADING_RULES } from '../../../../sdk-core/src/contracts/loadingOptions.ts'
 import { SAMPLED_LIGHTS_RULES } from '../../../../sdk-core/src/contracts/sampledLightsOptions.ts'
 import { PATH_TRACING_RULES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
 import { LIGHT_PROFILE_RULES } from '../../../../sdk-core/src/contracts/lightProfileOptions.ts'
@@ -176,6 +177,8 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   ...resolveSettings(VEHICLE_SOUNDS_RULES, {}),
   // The wind: toward +X at 3 m/s, a gust every five seconds adding up to half of it.
   ...resolveSettings(WIND_RULES, {}),
+  // The loading display: the first image waits for the view ahead.
+  ...resolveSettings(LOADING_RULES, {}),
   // The light patterns: their atlas defaults, the translucent layers off.
   ...resolveSettings(LIGHT_PATTERN_RULES, {}),
   // The light profiles' atlas.

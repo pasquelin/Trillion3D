@@ -7,7 +7,7 @@
  * reads the schema drops them.
  */
 import type { JsonSchemaProperty } from './types.ts'
-import { ruleBounds, ruleSchema } from './schemaParts.ts'
+import { ruleBounds, ruleSchema, wordsOrNumber } from './schemaParts.ts'
 import { contrastCurveProperty, exposureCurveProperty } from './exposureCurveSchema.ts'
 import {
   WORLD_STREAMING_RULES,
@@ -745,12 +745,16 @@ export function ruleProperties<F extends string>(
       properties[field] = { ...ruleSchema(rule, description), default: rule.default }
       continue
     }
-    properties[field] = {
-      type: rule.kind === 'int' ? 'integer' : 'number',
-      default: rule.default,
-      ...ruleBounds(rule), // what the runtime accepts
-      description,
-    }
+    // A number that takes words too (a load priority): either, as the runtime takes it.
+    const worded = wordsOrNumber(rule)
+    properties[field] = worded
+      ? { ...worded, default: rule.default, description }
+      : {
+          type: rule.kind === 'int' ? 'integer' : 'number',
+          default: rule.default,
+          ...ruleBounds(rule), // what the runtime accepts
+          description,
+        }
   }
   return properties
 }

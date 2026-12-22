@@ -70,7 +70,6 @@ export const CUTS: readonly Cut[] = [
   'captureless',
   'closures',
 ]
-export const CUT_COUNT = CUTS.length
 /** The bit of cut `name` in a set, read off `CUTS`'s order. */
 const cutBit = (name: Cut) => 1 << CUTS.indexOf(name)
 const UNSHADOWED = cutBit('unshadowed'),

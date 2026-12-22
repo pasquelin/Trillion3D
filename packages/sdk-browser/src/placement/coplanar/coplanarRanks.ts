@@ -39,6 +39,7 @@ export function renumberCoplanar(layers: CoplanarLayers, r: Renumbering) {
     held = Math.min(r.before, ranks.serial.length)
   for (let old = 0; old < held; old++) if (r.of(old) < 0 && ranks.serial[old]) leave(s, old)
   compactHeld(ranks.serial, r, held)
+  compactHeld(ranks.tie, r, held)
   compactHeld(ranks.nextSerial, r, held)
   compactHeld(ranks.order, r, held)
   compactHeld(ranks.layer, r, held)

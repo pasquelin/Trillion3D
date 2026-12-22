@@ -46,7 +46,7 @@ export function hairMarker(rt: WebgpuPagesRuntime): PoolMarker {
       if (!device || !strands || !view) return
       let kernel = kernels.get(device)
       if (!kernel) kernels.set(device, (kernel = startedKernel(device)))
-      if (!kernel.stages.swapped(rt.run.gate)) return
+      if (!kernel.stages.started(rt.run.gate)) return
       bound.next[0] = grid
       bound.next[1] = marks
       bound.next[2] = view

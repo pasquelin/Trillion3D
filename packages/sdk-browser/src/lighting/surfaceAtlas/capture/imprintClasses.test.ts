@@ -1,7 +1,7 @@
 // The capture of the imprints shades once the twins of the classes it shades with landed — those its
-// views carry and every one the census counts —, each swapped in (`imprintClassesCompiled`): asked
-// before the session's first image, which waits for them; started after it, no frame held, a
-// barrier waiting for them, their landing drawing the view again. One the device refused counts as
+// views carry and every one the census counts —, each started (`imprintClassesCompiled`), before the
+// session's first image too (#1677): no frame held, a barrier waiting for them, their landing drawing
+// the view again. One the device refused counts as
 // landed. Read again only once the class set, the census or the views' classes moved.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -18,7 +18,7 @@ async function session(keys: number[]) {
   return { ...kit, counted, imprints: kit.rt.vis.shadeClasses!.imprints() }
 }
 
-test('after the first image the twins the views carry and the census counts are swapped in: no frame held, a barrier waits for them, their landing draws the view again', async () => {
+test('after the first image the twins the views carry and the census counts are started: no frame held, a barrier waits for them, their landing draws the view again', async () => {
   const { rt, device, land, imprints } = await session([5, 9])
   noteClass(rt.vis.imprintClasses, 7, 1)
   noteFirstImage(device)
@@ -34,11 +34,12 @@ test('after the first image the twins the views carry and the census counts are 
   assert.equal(landed(), true, 'all landed: the capture shades')
 })
 
-test('before the first image the twins are asked: the image waits for them, as for every program known ahead', async () => {
+test('before the first image too the twins are started: no image waits for them, a barrier does (#1677)', async () => {
   const { rt, device, land } = await session([5])
   const landed = imprintClassesCompiled(rt, device)
   assert.equal(landed(), false)
-  assert.equal(pipelinesCompiling(device), true, 'the image waits for them')
+  assert.equal(pipelinesCompiling(device), false, 'no image waits for them')
+  assert.ok(swapsSettled(device), 'a barrier waits for them')
   await land()
   assert.equal(landed(), true)
 })

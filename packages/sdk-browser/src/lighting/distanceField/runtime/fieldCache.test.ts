@@ -7,15 +7,14 @@ import assert from 'node:assert/strict'
 import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
 import type { MeshField } from '../../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { createFieldCache, fieldKeyOf, pageFieldCache } from './fieldCache.ts'
-import { bytesOf, digested, runtimeOf, session } from './fieldCache.fixture.ts'
+import { bytesOf, digested, session } from './fieldCache.fixture.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
 import { dropping, root, settle, tasksIn, treeOf } from './runtimeFields.fixture.ts'
-import { fieldsHoldFirstImage } from './sessionFields.ts'
 
 // Mutants, each red: the page's field never looked up as a build is asked (`fields.cache.take` dropped from `keptOrInLine`) — the second
-// session plans, measures and assembles again, and its first image waits for it; a field taken whose record leaves its triangles unsaid
+// session plans, measures and assembles again, its field late; a field taken whose record leaves its triangles unsaid
 // (`record.triangles` not set in `landKept`).
-test('a second session asking the same triangles builds nothing, and its first image does not wait for the field', async () => {
+test('a second session asking the same triangles builds nothing, and its field is in a turn later', async () => {
   const cache = createFieldCache()
   const editor = session(cache)
   const first = await digested(1)
@@ -26,12 +25,10 @@ test('a second session asking the same triangles builds nothing, and its first i
   editor.fields.dispose()
   const game = session(cache)
   const placed = root(await digested(1))
-  const rt = runtimeOf(game.fields, [placed])
   assert.equal(game.fields.fieldOf(placed), undefined, 'none in the turn it is asked, as a build')
-  assert.equal(fieldsHoldFirstImage(rt), true)
+  assert.equal(game.fields.awaits(placed), true)
   await Promise.resolve()
-  assert.equal(fieldsHoldFirstImage(rt), false, 'a turn later, no build to wait for')
-  assert.equal(game.fields.awaits(placed), false)
+  assert.equal(game.fields.awaits(placed), false, 'a turn later, no build to wait for')
   assert.equal(game.fields.building, false)
   assert.equal(game.fields.version, 1, 'it ended as a build ends: the scene places it')
   assert.equal(game.built(), 1, 'told as a field built: a resource landed')

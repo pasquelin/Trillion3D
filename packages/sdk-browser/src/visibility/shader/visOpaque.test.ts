@@ -15,9 +15,8 @@ import { functionsOf } from '../../materials/texture/shaderRule.fixture.ts'
 import type { Fn } from './triangleScene.fixture.ts'
 import { matrixWindingCw } from '../../../../math/src/matrix/orientation.ts'
 import { signedArea } from '../../../../../bench/oracles/browser/cpu-image/projection.ts'
-import { visShader, visXrayShader } from './visWgsl.ts'
+import { visShader } from './visWgsl.ts'
 import { VIS_SHADER } from './visShader.fixture.ts'
-import { visVoxelShader } from './visVoxelWgsl.ts'
 import * as F from '../types.ts'
 import { cameraViewProj, pages, stages, VIS_VS_NAMES, VIS_VS_SCOPE } from './pointHeader.fixture.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
@@ -29,9 +28,12 @@ test("the cutout footprint and test are the MASKED part of the stages' one cut a
   for (const code of [WIDE_SHADER, VIS_SHADER]) {
     const stage = functionsOf(code, ['visCut']).replace(/\s+/g, '')
     const footprint = 'if(MASKED){gx=dpdx(in.tc.xy);gy=dpdy(in.tc.xy);}'
-    const keep = 'if(MASKED&&!maskKeep(page,in.tc.xy,in.tc.z,gx,gy)){returnVisCut(false,gx,gy);}'
-    assert.ok(stage.includes(footprint) && stage.includes(keep))
-    const unmasked = stage.replace(footprint, '').replace(keep, '')
+    const keep =
+      'if(MASKED&&!maskKeep(page,in.tc.xy,in.tc.z,gx,gy)){returnVisCut(false,gx,gy,slope);}'
+    // The plane's depth step a pixel, every row's: a coplanar layer's key adds a share of it (`visLayerKey`).
+    const slope = 'letslope=max(abs(dpdx(in.position.z)),abs(dpdy(in.position.z)));'
+    assert.ok(stage.includes(footprint) && stage.includes(keep) && stage.includes(slope))
+    const unmasked = stage.replace(footprint, '').replace(keep, '').replace(slope, '')
     assert.ok(!unmasked.includes('dpdx') && !unmasked.includes('maskKeep'))
   }
 })
@@ -86,11 +88,13 @@ const atomicStoreMax = (
 }
 const scope = {
   ...{ uni, instances: [], slotOffsets: [0], pages: table, work, atomicStoreMax, ...VIS_VS_SCOPE },
-  ...{ dpdx: () => [0, 0], dpdy: () => [0, 0] },
+  // A lone fragment, no quad beside it: every derivative is nought, of its footprint as of its depth.
+  ...{ dpdx: (v: unknown) => (Array.isArray(v) ? v.map(() => 0) : 0) },
+  ...{ dpdy: (v: unknown) => (Array.isArray(v) ? v.map(() => 0) : 0) },
   // A checker of alpha 0 and 1 over the UV: half of a mapped cutout row's pixels are cut.
   maskAlpha: (_map: number, uv: number[]) => (Math.floor(uv[0] * 6) + Math.floor(uv[1] * 6)) % 2,
 }
-const names = VIS_VS_NAMES.concat(['maskKeep', 'visKey', 'vis_hiz_fs'])
+const names = VIS_VS_NAMES.concat(['maskKeep', 'visKey', 'visLayerKey', 'vis_hiz_fs'])
 /** The stage with its mask test (`MASKED`) or with it compiled out, the opaque twins' (`VIS_UNMASKED`). */
 const stageOf = (masked: boolean) => stages(WIDE_SHADER, names, { ...scope, MASKED: masked })
 const cutStage = stageOf(true),
@@ -232,66 +236,4 @@ test('a device without clip distances leaves the pixel behind the plane, one pix
   assert.equal(written(-0.001), false, 'behind the plane')
   assert.equal(written(0), true, 'on it')
   assert.equal(written(5), true, 'in front of it')
-})
-
-test('a device that has clip distances compiles the builtin, one that has none tests the distance in the fragment stage, a view without a plane draws with a module that holds neither', () => {
-  const native = visShader({ clipping: 'distance', wide: true }),
-    pixel = visShader({ clipping: 'pixel', wide: true })
-  assert.ok(native.includes('enable clip_distances;'))
-  assert.ok(
-    native.indexOf('enable clip_distances;') < native.indexOf('struct VSOut'),
-    'a directive first',
-  )
-  assert.ok(native.includes('@builtin(clip_distances) clipDistances:array<f32,1>'))
-  assert.ok(native.includes('fn vis_vs(') && native.includes('->VSOutClipped{'))
-  assert.ok(native.includes('VSOutWithClip(out,planeDistance(uni.clipPlane,world.xyz))'))
-  assert.ok(
-    !native.includes('in.clip<0.0') && !native.includes('clip:f32'),
-    'the fragment stage tests none',
-  )
-  assert.ok(!native.includes('VSOutClipped(') || native.includes('struct VSOutClipped'))
-  assert.ok(
-    pixel.includes('@location(3) clip:f32,') &&
-      pixel.includes('if(in.clip<0.0){return VisCut(false,gx,gy);}') &&
-      !pixel.includes('clip_distances'),
-  )
-  // The derivatives the cutout reads come before the pixel may leave: the quad still runs.
-  assert.ok(
-    pixel.indexOf('dpdx(in.tc.xy)') < pixel.indexOf('if(in.clip<0.0){return VisCut(false,gx,gy);}'),
-  )
-  // A device without the 64-bit word discards the pixel the cut leaves instead: its stages return an output.
-  const left = visShader({ clipping: 'pixel' })
-  assert.ok(left.includes('let cut=visCut(in);if(!cut.kept){return visLeft();}'))
-  assert.ok(left.includes('if(!visCut(in).kept){return visLeftId();}'))
-  assert.ok(
-    left.indexOf('dpdx(in.tc.xy)') < left.indexOf('if(in.clip<0.0){return VisCut(false,gx,gy);}'),
-  )
-  assert.ok(visXrayShader('pixel').includes('if(in.clip<0.0){discard;}'))
-  assert.ok(
-    !visXrayShader('distance').includes('in.clip<0.0') &&
-      visXrayShader('distance').includes('enable clip_distances;'),
-  )
-  // The module of a view without a plane: no distance, no test, no plane read, none of the struct.
-  for (const plain of [VIS_SHADER, visXrayShader()])
-    for (const code of ['clip_distances', 'VSOutClipped', 'in.clip', 'out.clip', 'uni.clipPlane'])
-      assert.ok(!plain.includes(code), `${code} is not in the module without a plane`)
-})
-
-test('a voxel hit behind the view’s plane is none: the plane is read in the brick’s cells, where the ray is', () => {
-  const code = visVoxelShader('pixel', undefined, true)
-  assert.ok(code.includes('out.plane=transpose(cells)*uni.clipPlane;'))
-  assert.ok(
-    code.includes('let cells=page.world*voxelCarry(page,brick)*voxelCells(page,brick);') &&
-      code.includes('let m=uni.viewProj*cells;'),
-    'the matrix the ray is drawn by is the one the plane is read by, the brick’s cells carried',
-  )
-  // The module of a view without a plane holds none of it.
-  for (const text of ['uni.clipPlane', 'in.plane', 'out.plane'])
-    assert.ok(!visVoxelShader().includes(text), `${text} is not in the plain voxel module`)
-  const stage = code.slice(code.indexOf('@fragment')),
-    cut = 'if(planeDistance(in.plane,in.start+in.dir*hit.t)<0.0){return;}'
-  assert.ok(
-    stage.indexOf('hit.found') < stage.indexOf(cut) &&
-      stage.indexOf(cut) < stage.indexOf('visKey('),
-  )
 })

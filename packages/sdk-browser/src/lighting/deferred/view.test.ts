@@ -174,7 +174,6 @@ test('a lit frame draws its passes in order: classification, then one render pas
   const h = gpuHarness(),
     lighting = await createDeferredLighting(h.device, undefined, {
       precompile: true,
-      bounce: false,
       key: { ...FULL_CONTRACT, lobeless: true },
     })
   const hdr = h.view(),

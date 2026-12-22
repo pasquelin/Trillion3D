@@ -7,9 +7,34 @@ import {
   PLACEMENT_INFO_WORDS,
 } from '../dag/info/placementInfoLayout.ts'
 
+/** A source of placements of no offsets, page, switch or layer, each reading the row `row` gives
+ *  for its rank, its bounds centred at the origin; `overrides` replaces any answer. */
+export function copySource(
+  row: PlacementInfoSource['row'],
+  overrides: Partial<PlacementInfoSource> = {},
+): PlacementInfoSource {
+  return {
+    deformWord: () => 0,
+    offsets: () => undefined,
+    hlod: () => 0,
+    switched: () => false,
+    infoShift: () => 0,
+    pageBase: () => 0,
+    outputs: () => undefined,
+    pageCount: () => 0,
+    row,
+    centre: (_, into) => into.fill(0),
+    drawsCopy: () => {},
+    cullMoved: () => {},
+    layer: () => 0,
+    ...overrides,
+  }
+}
+
 /** The `word` of the records the placements write for `rows`, by rank — the `offset`-th past it —:
  *  each placement reading the row `copies` names for its rank, none by default, its bounds centred
- *  at `centres[rank]` (the origin by default), on coplanar layer `layers[rank]` (0 by default). */
+ *  at `centres[rank]` (the origin by default), on coplanar layer `layers[rank]` (0 by default), drawn
+ *  by a world's switch where `switched[rank]` says so (none by default). */
 export function placementWords(
   rows: (ReturnType<typeof objectOffsetRow> | undefined)[],
   word: keyof typeof PLACEMENT_INFO.at,
@@ -17,23 +42,17 @@ export function placementWords(
   centres: readonly (readonly number[] | undefined)[] = [],
   offset = 0,
   layers: readonly number[] = [],
+  switched: readonly boolean[] = [],
 ) {
   const info = createPlacementInfo()
-  const source: PlacementInfoSource = {
-    deformWord: () => 0,
-    offsets: (rank) => rows[rank],
-    hlod: () => 0,
-    infoShift: () => 0,
-    pageBase: () => 0,
-    outputs: () => undefined,
-    pageCount: () => 0,
-    row: (rank) => copies[rank],
-    centre: (rank, into) => into.set(centres[rank] ?? [0, 0, 0]),
-    drawsCopy: () => {},
-    cullMoved: () => {},
-    layer: (rank) => layers[rank] ?? 0,
-  }
-  info.bind(source)
+  info.bind(
+    copySource((rank) => copies[rank], {
+      offsets: (rank) => rows[rank],
+      switched: (rank) => switched[rank] === true,
+      centre: (rank, into) => into.set(centres[rank] ?? [0, 0, 0]),
+      layer: (rank) => layers[rank] ?? 0,
+    }),
+  )
   info.markAll(rows.length)
   const written: number[] = []
   const buffer = { size: rows.length * PLACEMENT_INFO_BYTES } as GPUBuffer

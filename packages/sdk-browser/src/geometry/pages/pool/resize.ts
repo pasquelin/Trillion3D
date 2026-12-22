@@ -211,6 +211,12 @@ export function resizeGpuPages(
   // The homes as a copy: a buffer the device refuses leaves the pool's homes as they were.
   const homes = joinedHomes(context.homes, grown?.widths, context.released)
   const { pageBytes, bytes } = layoutOf(context, slots, grown, roots, most, homes?.bytes)
+  if (joinsInPlace(context, homes, pageBytes, bytes)) {
+    context.homes = homes
+    context.slots = slots
+    context.roots = roots
+    return []
+  }
   const old = context.placement
   const { units, rootUrls } = context
   const placement = createPlacement({
@@ -246,6 +252,23 @@ export function resizeGpuPages(
   context.pageBytes = pageBytes
   return evicted
 }
+
+/** Whether a layout in `bytes` of the widest page `pageBytes` only joins the pages `homes` adds to
+ *  the pool's (`joinedHomes`, none let go): the buffer and the widest page kept, the catalogue held
+ *  before and after, so every streaming page keeps its home and none moves. The allocator then takes
+ *  `homes` in place (`Placement.grow`): a scene whose meshes land one after the other — a terrain's
+ *  ~1800 levels (#1677) — never places every page held again at each join. */
+const joinsInPlace = (
+  context: GpuPageContext,
+  homes: PageHomes | undefined,
+  pageBytes: number,
+  bytes: number,
+): homes is PageHomes =>
+  !!homes &&
+  !context.released.size &&
+  bytes === context.buffer.size &&
+  pageBytes === context.pageBytes &&
+  context.placement.grow(homes)
 
 /** The pool's `homes` with those of the streaming pages `released` names holes (`freeHomes`) and
  *  the homes of those `widths` names in them or behind (`extendHomes`), as a copy: `homes` itself is

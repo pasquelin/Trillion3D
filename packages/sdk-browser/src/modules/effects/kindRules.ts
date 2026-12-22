@@ -28,6 +28,10 @@ interface KindRules<K extends EffectKind> extends KindSwitch<K> {
   ) => void
   /** Whether a pass of the kind reads the motion the velocity stage measures. */
   readonly motion?: boolean
+  /** Whether no image waits for the kind, the first one included: prepare starts it once every
+   *  program the first image binds landed, the image drawn without its passes until it arrives, then
+   *  drawn again with them (`MadeKinds.ask`, #1677). */
+  readonly ahead?: boolean
 }
 
 /**
@@ -50,6 +54,9 @@ export const KIND_RULES: { readonly [K in EffectKind]: KindRules<K> } = {
     stage: 'after-resolve',
     bytes: motionBlurBytes,
     motion: true,
+    // The first image is drawn sharp, the blur joining once its programs landed: a still view shows no
+    // blur, and a load held on its programs showed nothing at all.
+    ahead: true,
   },
   bloom: {
     ...KIND_SWITCHES.bloom,

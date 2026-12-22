@@ -166,7 +166,7 @@ fn a_rule_telling_two_names_apart_keeps_their_copies_apart() {
         }),
         ("mesh builds", |o| {
             let rule = json!({"match": {"mesh": "rock.001"}, "storedTangents": true});
-            o.mesh_build = MeshBuildOptions::read(Some(&json!({"objects": [rule]})));
+            o.mesh_build = mesh_build(json!({"objects": [rule]}));
         }),
         ("HLOD assignment", |o| {
             let assign = json!([{"match": {"mesh": "rock.001"}, "layer": "near"}]);
@@ -192,7 +192,7 @@ fn a_rule_telling_two_names_apart_keeps_their_copies_apart() {
 
 /// A mesh build rule of objects `rule` for the job `o`.
 fn build(o: &mut Options, rule: Value) {
-    o.mesh_build = MeshBuildOptions::read(Some(&json!({"objects": [rule]})));
+    o.mesh_build = mesh_build(json!({"objects": [rule]}));
 }
 
 // Behaviour: what the job settles of a mesh from the nodes drawing it — its build, its

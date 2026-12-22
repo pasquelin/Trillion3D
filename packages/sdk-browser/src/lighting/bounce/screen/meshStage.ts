@@ -77,15 +77,16 @@ export function meshTraceSettingsOf(
 
 /** What the stage of either caller is drawn with (`meshStageOf`): the view probes' kernels
  *  (`meshStageKernel`, the bounce's code) or the reflections' (`reflectionMeshKernel`) — the layouts
- *  of the group 2 and of the grid, and the two stages, each read once `swapped`. */
+ *  of the group 2 and of the grid, and the two stages, each read once `started`. Both callers are rows
+ *  no image waits for, the first one included (`PassSlot.ahead`, #1677). */
 export interface MeshStageKernel {
   group: GPUBindGroupLayout
   paramsGroup: GPUBindGroupLayout
   compact: MeshStageHalf
   trace: MeshStageHalf
-  /** Whether both stages are compiled, each swapped in while it is not (`ComputeStages.swapped`): their landing tells
-   *  `gate`, a page's read waits for them. */
-  swapped(gate: LandingGate): boolean
+  /** Whether both stages are compiled, each started while it is not, no image held, the first one included
+   *  (`ComputeStages.started`): their landing tells `gate`, a page's read waits for them. */
+  started(gate: LandingGate): boolean
 }
 
 /** The compaction's and the trace's list groups over the rays buffer `rays`: what a ray list is
@@ -96,11 +97,18 @@ export const rayListGroups = (device: GPUDevice, kernel: MeshStageKernel, rays: 
   ) as [GPUBindGroup, GPUBindGroup]
 
 /** One stage of the meshes' kernels: the layout of its list of the rays traced and its pipeline,
- *  compiled off the frame and read once `swapped`. */
+ *  compiled off the frame and read once `started`. */
 interface MeshStageHalf {
   list: GPUBindGroupLayout
-  swapped(gate: LandingGate): boolean
+  started(gate: LandingGate): boolean
   pipeline(): GPUComputePipeline
+}
+
+/** Whether both halves of a meshes' stage are compiled, each started while it is not (`MeshStageKernel.started`): both asked,
+ *  whatever the first answers — they compile together —; nothing allocated. */
+export function bothStarted(compact: MeshStageHalf, trace: MeshStageHalf, gate: LandingGate) {
+  const compacted = compact.started(gate)
+  return trace.started(gate) && compacted
 }
 
 /** What the stage dispatches with: the pipelines of its first compaction and its trace, each with its group 2 (`TRACE_MESH_GROUP`) and the group of the list of the rays traced
@@ -211,7 +219,7 @@ export function meshStageOf(
 ): MeshStageRun | undefined {
   const scene = rt.distanceFields?.scene
   const depth = rt.vis.gpuHiz?.depth()
-  if (!scene || !depth || !kernel.swapped(rt.run.gate)) return undefined
+  if (!scene || !depth || !kernel.started(rt.run.gate)) return undefined
   const objects = scene.meshes
   const inputs = gridInputsOf(rt, viewProjection, depth, objects, settings)
   const lists = encodeMeshGrid(device, encoder, state.grid, inputs)

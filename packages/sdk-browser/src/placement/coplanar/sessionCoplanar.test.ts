@@ -38,7 +38,11 @@ test('a line reaches over the layer the compiler stacked a decal to on a face, i
 })
 
 /** A run-time primitive's root: a square of the plane y = 0 from (`from`, `from`) to (`to`, `to`), facing up. */
-function square(from: number, to: number) {
+function square(
+  from: number,
+  to: number,
+  node: object = { primitive: 'triangles', renderOrder: 0 },
+) {
   const geometry = new Geometry()
   geometry.setAttribute(
     'position',
@@ -48,7 +52,7 @@ function square(from: number, to: number) {
   const drawSource = {
     geometry,
     declaration: { side: 'front' },
-    node: { primitive: 'triangles', renderOrder: 0 },
+    node,
   }
   return {
     world: { elements: Array.from(IDENTITY_MATRIX4) },
@@ -79,5 +83,21 @@ test('a compaction keeps the later seated root above, and brings down the roots 
     [coplanar.layers.layerOf(0), coplanar.layers.layerOf(1)],
     [1, 0],
     'the seated poster still above the other, both down by the wall let go',
+  )
+})
+
+test('two overlapping coplanar placements of one object — two rows of an instanced mesh, two primitives of a mesh — take two layers', () => {
+  const node = { primitive: 'triangles', renderOrder: 0 }
+  const roots = [square(0, 2, node), square(1, 3, node)]
+  const rt = {
+    layout: { selectionRoots: roots, clusters: { placementInfo: { mark: () => {} } } },
+    vis: { drawLayerSlots: 16 },
+  } as unknown as WebgpuPagesRuntime
+  flushCoplanarLayers(rt, {} as GPUDevice)
+  const { layers } = rt.vis.coplanar!
+  assert.deepEqual(
+    [layers.layerOf(0), layers.layerOf(1)],
+    [0, 1],
+    'the one that joined later over the other, never both on layer 0 to fight in depth',
   )
 })
