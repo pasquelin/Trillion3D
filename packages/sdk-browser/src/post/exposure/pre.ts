@@ -7,6 +7,7 @@ import { UNIT_EXPOSURE } from '../../../../sdk-core/src/contracts/exposureOption
 import { heldExposureOf } from './applied.ts'
 import { exposureMeasured, exposureSettings } from './frame.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
+import { families } from '../../session/host/families.ts'
 import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
 
 /**
@@ -94,13 +95,15 @@ function preExposureNow(rt: WebgpuPagesRuntime, { exposure, held }: PreExposure)
 }
 
 /** The exposure held for this image (`heldExposureOf`). A view that comes to measure its exposure after
- *  images shown at one keeps that one while the measure's code is on its way, as while its programs
+ *  images shown at one keeps that one while the measure's code is on its way — no round of it
+ *  refused, which may never end: the stand-in is then held, as `heldExposureOf` says —, as while its programs
  *  compile (`PreExposure.shown`): the exposure that stands in for a measure is another number, and
  *  would light the image anew before the measure draws. A view that opens so has shown none. */
 function heldThisImage(rt: WebgpuPagesRuntime, state: PreState) {
   const held = heldExposureOf(rt)
   const waits = !!held && exposureMeasured(rt)
-  if (waits && !state.standsIn && rt.gpu.exposure?.last) return undefined
+  if (waits && !state.standsIn && rt.gpu.exposure?.last && !families.autoExposure.refused())
+    return undefined
   state.standsIn = waits
   return held
 }

@@ -828,6 +828,7 @@ function syncPlacements(rt: WebgpuPagesRuntime, state: SurfaceAtlasFrameState) {
     (rank) => placementChannelsOf(offsets.rowOf(rank)?.bits ?? 0),
     state.settings.runtimeMeshImprints,
     offsets.channelsRevision(),
+    rt.vis.materialTable.holds,
   )
 }
 
