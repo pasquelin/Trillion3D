@@ -62,7 +62,7 @@ test('a strand reads no surface: a hair whose shadow lets no light through', () 
 
 test('a strand is moved toward each light by the normal bias, light by light, and casts no screen ray', () => {
   const receiver = suns.slice(suns.indexOf('fn pagedShadowStrandReceiverOf'))
-  assert.ok(receiver.includes('r.P+=axis*pagedShadowNormalOffset(r.P-pagedShadowView.shiftedEye);'))
+  assert.ok(receiver.includes('r.P=pagedShadowPushedReceiver(r.P,axis);'))
   for (const code of [suns, locals]) {
     assert.ok(
       code.includes(
