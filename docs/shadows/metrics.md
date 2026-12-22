@@ -107,14 +107,22 @@ that faces the eye, the reduction counted, and 16 to 26 on a ground seen from lo
 holds, the cells of its own ellipse out of the group's memory, for the shadow then for the light. Turns of those loops, counted on
 the shipped text (`turnsAt`, `penumbraRun.fixture.ts`):
 
-| The tile                                   | Turns a pixel, on average | At most  |
-| ------------------------------------------ | ------------------------- | -------- |
-| A straight edge, penumbras of 2 pixels     | 13                        | 16       |
-| Of 4 pixels, two bands                     | 70                        | 84       |
-| Of 8 or 16 pixels, two bands               | 167                       | 170      |
-| Of 24 / 32 pixels                          | 77 / 127                  | 82 / 130 |
-| Penumbras of all four bands                | 283                       | 286      |
-| All four bands, two surfaces in every cell | 551                       | 604      |
+| The tile                                               | Turns a pixel, on average | At most  |
+| ------------------------------------------------------ | ------------------------- | -------- |
+| A straight edge, penumbras of 2 pixels                 | 13                        | 16       |
+| Of 4 pixels, two bands                                 | 70                        | 84       |
+| Of 8 or 16 pixels, two bands                           | 167                       | 170      |
+| Of 24 / 32 pixels                                      | 77 / 127                  | 82 / 130 |
+| Penumbras of all four bands                            | 283                       | 286      |
+| A ground seen from low, a penumbra of 20 pixels        | 193                       | 368      |
+| That ground under foliage, penumbras of 4 to 30 pixels | 332                       | 454      |
+| Foliage in the shadow, leaves of 3 to 8 pixels         | 656                       | 865      |
+
+The turns have no bound of their own: they grow with the bands a tile holds, with the length of the ellipses and with the surfaces in a
+cell. The taps they replaced took 33 to 49 a pixel, each with its reads of textures.
+
+A group holds 1000 cells of a band. Where the ellipses of its pixels lean every way, as on foliage, their box holds more: the second
+surfaces are left out past 500 cells, and the columns on the right past 1000. A part of the penumbra is then lost.
 
 Memory: 4 bytes a pixel a sun for the filtered shares and 12 for the cells; 16 bytes a tile for the lists, and 8 more once a penumbra
 is drawn. The time on a graphics card is not measured yet.
@@ -191,7 +199,7 @@ frames (`statsAccumulate.ts`). While not 0, each frame with shadow maps appends 
 requested, kept static and dynamic, cleared for maps drawn cached, newly granted, empty, left to the
 offset's cull, cleared for maps drawn uncached, overflow flags; `pagedShadowAccumulateStats`). Above 0 it stops after that many frames; negative goes on
 until set back to 0; a new value restarts. Rows (at most 524 288) are reported as a CSV in the
-engine diagnostic `shadow-stats`.
+engine diagnostic `shadow-stats`. 
 
 ```ts
 world.shadows = { shadowAccumulateStats: 600 } // ten seconds at 60 images a second, then the CSV
@@ -277,7 +285,7 @@ Froxel marking leaves one-page-map lights to the coarse marking, culls no pixel 
 light, takes no page dilation and marks no translucent front layer page. With
 `thinWaterDepthPrepass`, a second pass over the water's pixels (`pagedShadowBuildFroxels` over the
 water's depth, own grid and list) marks the suns' pages alone: the water takes no local-light
-shadow. A list takes at most a froxel per view pixel, held to the device's binding.
+shadow. A list takes at most a froxel per view pixel, held to the device's binding. 
 
 ## The projection is two passes
 
@@ -352,6 +360,8 @@ object casts no dynamic shadow of its own. The main camera's view does not draw 
 body (`hiddenFromViews`, `geometry/selection/viewFilter.ts`); shadow maps do. An object casting
 while hidden (`castHiddenShadow`) is likewise taken from every view's cut; cuts with no view filter
 (reflections', indirect light) know neither.
+
+
 
 ## The static layer is merged after the raster
 
