@@ -106,8 +106,9 @@ export const layerMarksShader = (
   const { clipping, graphs, offsets } = source
   return cutBlendByPixel(
     wgslModule(
+      // The lobed layout: the fragment reads a layer's lobes and its second UV set (`blendPhysicalBegin`).
       blendVertexWgsl(
-        false,
+        true,
         clipping,
         withCopies(NO_VERTEX_WORDS, graphs),
         offsets,

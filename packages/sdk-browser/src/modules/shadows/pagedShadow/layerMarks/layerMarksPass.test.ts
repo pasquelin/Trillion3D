@@ -195,3 +195,10 @@ test('the stage writes no colour and no depth, and holds the eight storage buffe
     )
   }
 })
+
+test('the vertex stage hands over the lanes the fragment reads its lobes from', () => {
+  const text = layerMarksText(TRACES)
+  assert.match(text, /materialLobesOf\(in\.ids\.w\)/)
+  assert.match(text, /flat\) ids:vec4u/)
+  assert.match(text, /\) uv:vec4f/)
+})
