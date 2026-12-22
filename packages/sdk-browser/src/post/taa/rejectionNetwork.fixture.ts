@@ -2,6 +2,7 @@
 // its lanes share, and the operators as one lane runs them over a tile of hashed texels.
 import { type WgslSource, wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { $cp } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
 import { REJECT_SHADING_TILE } from './rejectionNetworkWgsl.ts'
 
@@ -74,9 +75,8 @@ export const operatorsOf = <T = Operators>(
 const BLANK: Texel = [0, 0, 0, 0]
 /** The cells of one value of an exchange: the tile's texels. */
 const SLOT = TILE * TILE
-/** Thrown at a lane's barrier past the memory a run knows: the rest of its run is not the
- *  workgroup's. */
-const AHEAD = Symbol('ahead')
+/** Thrown in a lane's `call` where the function it runs waits for the other lanes. */
+const WAITING = Symbol('waiting')
 
 /** A workgroup memory whose reads of a cell are `read`'s, a cell never written blank, and whose
  *  writes go to `write`: the program reads and writes its cells alone (`network[i]`). */
@@ -93,18 +93,71 @@ const memoryOf = (
 /** A copy of a value a lane hands another: its vectors its own. */
 const copied = (value: unknown): unknown => (Array.isArray(value) ? value.map(copied) : value)
 
+/** What a lane hands at a meeting: a shuffle's value, nothing at a barrier. */
+type Handed = { value: unknown } | undefined
+/** A function of the program that waits, run up to its next meeting. */
+type Waiting = Generator<Handed, unknown, void>
+const waits = (value: unknown): value is Waiting =>
+  typeof (value as Waiting | undefined)?.next === 'function'
+
+/**
+ * `call` as one lane runs it over its `functions`, from one meeting to the next: a function that
+ * waits is held where it stopped and gone on with, never run again. `call` itself is no generator:
+ * where a function it called waits, it is left, and called again once the function has answered,
+ * given a copy of each answer its earlier calls had.
+ */
+function laneRun<F, T>(functions: F, call: (functions: F) => T) {
+  const answers: unknown[] = []
+  let held: Waiting | undefined,
+    asked = 0
+  const given = Object.fromEntries(
+    Object.entries(functions as Record<string, (...args: unknown[]) => unknown>).map(
+      ([name, run]) => [
+        name,
+        (...args: unknown[]) => {
+          if (asked === answers.length) {
+            const answer = run(...args)
+            if (waits(answer)) {
+              held = answer
+              throw WAITING
+            }
+            answers.push(answer)
+          }
+          return $cp(answers[asked++])
+        },
+      ],
+    ),
+  ) as F
+  /** Goes on to the lane's next meeting: what it hands there, or what `call` returned. */
+  return (): { met: Handed } | { found: T } => {
+    for (;;) {
+      if (held) {
+        const step = held.next()
+        if (!step.done) return { met: step.value }
+        answers.push(step.value)
+        held = undefined
+      }
+      asked = 0
+      try {
+        return { found: call(given) }
+      } catch (stop) {
+        if (stop !== WAITING) throw stop
+      }
+    }
+  }
+}
+
 /**
  * What `call` gives each lane of the tile when the lanes run the functions `names` of `program`
  * together, as a workgroup does: a lane's read after a barrier sees what every lane wrote before it,
  * a uniform load (`workgroupUniformLoad`) waits for the workgroup as a barrier does, and a shuffle
  * (`subgroupShuffle`) gives the value the lane at `source` of the lane's subgroup — its row of the
  * tile's lanes, as the wave network lays them (`rejectionNetworkWgsl.ts`) — hands it there.
- * A run in JavaScript can wait at neither, so the tile is run again for each meeting, a barrier or a
- * shuffle, in the order every lane meets them: a run knows the memory after each meeting and the
- * values handed at each shuffle up to the last one known, keeps what the lanes write after that one
- * (the memory after the next) or hand at the next, and stops each lane there; the run in which no
- * lane reaches a meeting past those known is the workgroup's. `scope` adds what the program names
- * beyond the lane's (`operatorsOf`); `lanes`, the tile's by default, are the places of the lanes run.
+ * Each function that reaches a meeting, a barrier or a shuffle, waits there (`shaderRun`'s
+ * generators), and the lanes go on in turn from one meeting to the next, met in the same order by
+ * all: between two, a lane reads the memory as it was at the last one, its own writes since unseen.
+ * `scope` adds what the program names beyond the lane's (`operatorsOf`); `lanes`, the tile's by
+ * default, are the places of the lanes run.
  */
 export function inLockstep<F, T>(
   program: WgslSource,
@@ -113,54 +166,52 @@ export function inLockstep<F, T>(
   call: (functions: F, x: number, row: number) => T,
   lanes: readonly { x: number; row: number }[] = LANES,
 ): T[] {
-  const after: Texel[][] = [[]]
-  /** The values the lanes handed at each meeting that is a shuffle, by their row and column. */
-  const handed: Map<string, unknown>[] = []
-  for (;;) {
-    const known = after.length
-    const next = [...after[known - 1]]
-    const hands = new Map<string, unknown>()
-    let passed = 0,
-      ahead = false
-    const network = memoryOf(
-      (at) => after[passed][at],
-      (at, value) => {
-        if (passed === known - 1) next[at] = value
+  /** The memory at the last meeting, and as the lanes write it for the next. */
+  let seen: Texel[] = []
+  const next: Texel[] = []
+  /** The values the lanes handed at the last meeting, if a shuffle, by their row and column. */
+  let handed = new Map<string, unknown>()
+  const network = memoryOf(
+    (at) => seen[at],
+    (at, value) => {
+      next[at] = value
+    },
+  )
+  const runs = lanes.map(({ x, row }) => {
+    const functions = operatorsOf<F>(network, x, row, program, names, {
+      ...scope,
+      *workgroupBarrier() {
+        yield
       },
-    )
-    const barrier = () => {
-      if (++passed === known) throw AHEAD
-    }
-    const found: T[] = []
-    for (const { x, row } of lanes) {
-      passed = 0
-      const subgroupShuffle = (value: unknown, source: number) => {
-        const at = passed
-        if (++passed === known) {
-          hands.set(`${row},${x}`, copied(value))
-          throw AHEAD
-        }
-        return copied(handed[at].get(`${row},${source}`))
-      }
-      try {
-        const run = operatorsOf<F>(network, x, row, program, names, {
-          ...scope,
-          workgroupBarrier: barrier,
-          workgroupUniformLoad: (pointer: { get(): Texel }) => (barrier(), pointer.get()),
-          subgroupShuffle,
-          // The wave network's half of its exchanges, the lane's own (`sharePhase`).
-          sharePhase: 0,
-        })
-        found.push(call(run, x, row))
-      } catch (stop) {
-        if (stop !== AHEAD) throw stop
-        ahead = true
-      }
-    }
-    if (!ahead) return found
-    after.push(next)
-    handed[known - 1] = hands
+      *workgroupUniformLoad(pointer: { get(): Texel }) {
+        yield
+        return pointer.get()
+      },
+      *subgroupShuffle(value: unknown, source: number) {
+        yield { value: copied(value) }
+        return copied(handed.get(`${row},${source}`))
+      },
+      // The wave network's half of its exchanges, the lane's own (`sharePhase`).
+      sharePhase: 0,
+    })
+    return laneRun(functions, (given: F) => call(given, x, row))
+  })
+  const found = Array<T>(lanes.length),
+    ended = new Set<number>()
+  while (ended.size < lanes.length) {
+    const hands = new Map<string, unknown>()
+    runs.forEach((run, lane) => {
+      if (ended.has(lane)) return
+      const step = run()
+      if ('found' in step) {
+        found[lane] = step.found
+        ended.add(lane)
+      } else if (step.met) hands.set(`${lanes[lane].row},${lanes[lane].x}`, step.met.value)
+    })
+    seen = next.slice()
+    handed = hands
   }
+  return found
 }
 
 /** The functions `names` of `program` as a lane runs them over a uniform tile: every cell of the
