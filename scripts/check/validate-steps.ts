@@ -18,7 +18,9 @@
 //              comes after `build`. `check:material-reads` belongs here too: it reads the
 //              TypeScript alone and its probe takes minutes, a lane no Rust waits on;
 //   native-lint  Clippy;
-//   native-build  the shipped compiler, then the engine's scene caches cooked with it;
+//   native-build  the shipped compiler, then the engine's scene caches cooked with it: in the CI
+//              nobody reads these caches, the step is a trial of the compiler just built, before
+//              it is published to the other jobs;
 //   native     the Rust tests, which cook what they read and build their own programs
 //              (`../native/native.ts`), so they need neither; the CI splits them over its
 //              runners (`TRILLION3D_TEST_SHARD`, `../native/test-share.ts`);
