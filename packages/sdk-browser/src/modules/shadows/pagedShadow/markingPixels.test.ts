@@ -11,6 +11,10 @@ import {
 } from '../../../../../math/src/projection/camera.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { AS_IS_FLAG, UNLIT_FLAG } from '../../../materials/surface/surfaceModelWord.ts'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
+import { fillMarkingView } from './frame/pagedShadowEncode.ts'
+import { recordingMarking } from './markingRecorder.fixture.ts'
 import { pagedShadowViewToShifted } from './froxel/froxelView.ts'
 import { wgslStructLayout } from '../../../lighting/shadows/pagedShadow/wgslStructLayout.fixture.ts'
 import {
@@ -107,3 +111,84 @@ for (const perspective of [true, false])
     fillMarkingParams(f, u, { view: marks, perspective, claimed: 0, singleMaps: 0 })
     assert.equal(u[at('waterSunProjected')], 0, 'a water that samples its sun')
   })
+
+test('the marking view of an image holds whether the projection lays the water’s sun, as the settings say', () => {
+  const { device, res } = recordingMarking()
+  const cam = { eye: [1, 2, 3], view: invertMatrix4(new Float64Array(16), [...TURNED, 1, 2, 3, 1]) }
+  for (const supported of [false, true])
+    for (const filtered of [false, true]) {
+      const rt = {
+        context: {
+          thinWaterShadersSupportPagedShadowFiltering: supported,
+          thinWaterPagedShadowFiltering: filtered,
+        },
+        gpu: { targetSize: [64, 32], depthView: {}, deferred: { uniform: {} } },
+        lights: { tiles: { worldStart: 0, tilesX: 1, tilesY: 1 } },
+      }
+      const markingView = {
+        viewSize: [0, 0],
+        originShift: [0, 0, 0],
+        viewToShifted: new Float32Array(16),
+      }
+      const frame = {
+        ...{ rt, device, cam, projection: new Float64Array(16) },
+        pagedShadow: { res, lightIds: {}, directionalIds: {} },
+      }
+      const view = fillMarkingView(
+        frame as never,
+        { markingView } as never,
+        [],
+        {} as GPUBuffer,
+        {} as GPUBuffer,
+        1,
+      )
+      assert.equal(view.waterSunProjected, supported && filtered, `${supported}, ${filtered}`)
+    }
+})
+
+test('a page or a cover cell already asked is read, and written no more', () => {
+  const writes: string[] = []
+  const words = { requests: [0, 0], cover: [0, 0] }
+  const { pagedShadowRequestPage, pagedShadowMarkCover } = shaderRun<{
+    pagedShadowRequestPage: (cell: object, flags: number) => void
+    pagedShadowMarkCover: (cell: object, texel: number[]) => void
+  }>(plain, ['pagedShadowRequestPage', 'pagedShadowMarkCover'], {
+    ...wgslConstants(plain),
+    pagedShadow: { pageTableSize: [2, 1] },
+    pagedShadowTableIndex: (t: number[]) => t[0],
+    pagedShadowCoverInBounds: () => true,
+    pagedShadowCoverIndex: (t: number[]) => t[0],
+    pagedShadowPageRequestsLoad: (i: number) => words.requests[i],
+    pagedShadowPageRequestsStore: (i: number, v: number) => (
+      writes.push('page'),
+      (words.requests[i] = v)
+    ),
+    pagedShadowReceiverCoverLoad: (i: number) => words.cover[i],
+    pagedShadowReceiverCoverOr: (i: number, v: number) => (
+      writes.push('cover'),
+      (words.cover[i]! |= v)
+    ),
+  })
+  const cell = { tableXY: [1, 0] }
+  // A coarse page's flags, then a pixel's: the page is written again, once.
+  for (const flags of [1, 3, 3, 3]) pagedShadowRequestPage(cell, flags)
+  assert.deepEqual(
+    [words.requests, writes.splice(0)],
+    [
+      [0, 3],
+      ['page', 'page'],
+    ],
+  )
+  pagedShadowRequestPage({ tableXY: [2, 0] }, 3)
+  assert.equal(writes.length, 0, 'past the table')
+  const first = { tableXY: [0, 0] }
+  for (const x of [0, 1, 16, 0, 17]) pagedShadowMarkCover(first, [x, 0])
+  assert.deepEqual(
+    [words.cover, writes],
+    [
+      [3, 0],
+      ['cover', 'cover'],
+    ],
+    'two cells of 16 texels',
+  )
+})

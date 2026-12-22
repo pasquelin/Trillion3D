@@ -353,7 +353,10 @@ const PAGED_SHADOW_MARK_PAGE_ADDRESS_WGSL = wgslBlock(
   `
 fn pagedShadowRequestPage(entryCell:PagedShadowTableCell,flags:u32){
  let t=entryCell.tableXY;
- if(all(t<pagedShadow.pageTableSize)){pagedShadowPageRequestsStore(pagedShadowTableIndex(t),flags);}
+ if(any(t>=pagedShadow.pageTableSize)){return;}
+ // Written where it differs alone: every thread of one marking asks the same flags, so what it reads is what they were or what they become.
+ let index=pagedShadowTableIndex(t);
+ if(pagedShadowPageRequestsLoad(index)!=flags){pagedShadowPageRequestsStore(index,flags);}
 }
 `,
 )
@@ -564,7 +567,10 @@ fn pagedShadowMarkCover(entryCell:PagedShadowTableCell,mapTexelAt:vec2u){
  let coverQuadrant=(mapTexelAt>>vec2u(PAGED_SHADOW_LOG2_PAGE-1u))&vec2u(1u);
  let t=entryCell.tableXY*2u+coverQuadrant;
  if(pagedShadowCoverInBounds(t,0u)){
-  _=pagedShadowReceiverCoverOr(pagedShadowCoverIndex(t,0u),1u<<(coverCell.y*4u+coverCell.x));
+  // A bit only sets: one set already is left as the OR would leave it.
+  let index=pagedShadowCoverIndex(t,0u);
+  let bit=1u<<(coverCell.y*4u+coverCell.x);
+  if((pagedShadowReceiverCoverLoad(index)&bit)==0u){_=pagedShadowReceiverCoverOr(index,bit);}
  }
 }`
 
