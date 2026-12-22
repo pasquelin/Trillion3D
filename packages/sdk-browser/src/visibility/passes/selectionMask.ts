@@ -1,9 +1,3 @@
-import {
-  preparedPipeline,
-  type PreparedPipeline,
-  stageSwapped,
-  UNCULLED_TRIANGLES,
-} from '../../lighting/deferred/fullscreen.ts'
 import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 import { OUTLINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -11,36 +5,21 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
 import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
-import {
-  bufferEntries,
-  computeBufferEntries,
-  sequentialEntries,
-} from '../../gpu/core/computeBindings.ts'
+import { bufferEntries, sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
+import {
+  readyDraw,
+  SELECTION_LABEL,
+  SELECTION_MASK_FORMAT,
+  selectionPrograms,
+} from './selectionPrograms.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
-import type { Clipping } from '../../gpu/core/clipDistances.ts'
-import { DEPTH_FORMAT, sceneDepthState } from '../../scene/targetFormats.ts'
+import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { visGroupFor } from './visGroup.ts'
-import {
-  SELECTION_ROWS_CLAMP,
-  SELECTION_ROWS_ENTRY,
-  SELECTION_ROWS_HEAD,
-  SELECTION_HEAD_WGSL,
-  SELECTION_ROWS_HEADER,
-  SELECTION_ROWS_WGSL,
-} from './selectionRowsWgsl.ts'
-import {
-  VIS_SELECTION_FRAGMENT,
-  VIS_SELECTION_VERTEX,
-  visSelectionShader,
-} from './selectionMaskWgsl.ts'
+import { SELECTION_ROWS_HEADER } from './selectionRowsWgsl.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
-import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
-
-/** The selection mask's format: nothing, hidden by the scene or shown (`SELECTION_HIDDEN`). */
-const SELECTION_MASK_FORMAT: GPUTextureFormat = 'r8unorm'
 
 /** Bytes of the selection's uniform, the `Selection` struct (`visSelectionWgsl`), which the row
  *  kernel reads too. */
@@ -106,124 +85,32 @@ interface Outlined {
   readonly drawInputs: unknown[]
 }
 
-/** What a runtime holds of its selection masks on its device `device`: the programs and their
- *  layouts, each outline's own, the list of rows (grown only) and the rows' dispatch, the image's
+/** What a runtime holds of its selection masks on its device `device`: the programs, each outline's own, the list of rows (grown only) and the rows' dispatch, the image's
  *  jitter. */
 interface Held {
   readonly device: GPUDevice
-  readonly headLayout: GPUBindGroupLayout
-  readonly rowsLayout: GPUBindGroupLayout
-  readonly drawLayout: GPUBindGroupLayout
-  readonly head: PreparedPipeline<GPUComputePipeline>
-  readonly rows: PreparedPipeline<GPUComputePipeline>
-  readonly clamp: PreparedPipeline<GPUComputePipeline>
+  readonly programs: ReturnType<typeof selectionPrograms>
   readonly outlines: Outlined[]
   readonly jitter: Float64Array
-  drawFor: GPUBindGroupLayout | undefined
-  drawClipping: Clipping | undefined
-  draw: PreparedPipeline<GPURenderPipeline> | undefined
   list: GPUBuffer | undefined
   args: GPUBuffer | undefined
 }
 const states = new WeakMap<WebgpuPagesRuntime, Held>()
 
-const LABEL = `${OUTLINE_PASS} selection`
-
-/** A compute layout of `types`, and a kernel of `module` at its entry `entryPoint` over it. */
-function kernelOf(device: GPUDevice, module: GPUShaderModule, types: GPUBufferBindingType[]) {
-  const group = device.createBindGroupLayout({ label: LABEL, entries: computeBufferEntries(types) })
-  const layout = device.createPipelineLayout({ bindGroupLayouts: [group] })
-  const kernel = (entryPoint: string) =>
-    preparedComputeStage(device, layout, module, entryPoint, undefined, LABEL)
-  return { group, kernel }
-}
-
 /** The runtime's hold, made again on a device that is not the one it was made on. */
 function heldOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   let held = states.get(rt)
   if (held?.device === device) return held
-  const fragment = GPUShaderStage.FRAGMENT
-  const head = kernelOf(
-    device,
-    device.createShaderModule({ label: LABEL, code: SELECTION_HEAD_WGSL }),
-    ['read-only-storage', 'storage', 'uniform', 'storage'],
-  )
-  const rows = kernelOf(
-    device,
-    device.createShaderModule({ label: LABEL, code: SELECTION_ROWS_WGSL }),
-    ['read-only-storage', 'read-only-storage', 'read-only-storage', 'storage', 'uniform'],
-  )
   held = {
     device,
-    headLayout: head.group,
-    rowsLayout: rows.group,
-    drawLayout: device.createBindGroupLayout({
-      label: LABEL,
-      entries: [
-        { binding: 0, visibility: GPUShaderStage.VERTEX | fragment, buffer: { type: 'uniform' } },
-        { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
-        { binding: 2, visibility: fragment, texture: { sampleType: 'depth' } },
-        { binding: 3, visibility: fragment, texture: { sampleType: 'uint' } },
-        { binding: 4, visibility: fragment, buffer: { type: 'read-only-storage' } },
-      ],
-    }),
-    head: head.kernel(SELECTION_ROWS_HEAD),
-    rows: rows.kernel(SELECTION_ROWS_ENTRY),
-    clamp: rows.kernel(SELECTION_ROWS_CLAMP),
+    programs: selectionPrograms(rt, device),
     outlines: [],
     jitter: new Float64Array(2),
-    drawFor: undefined,
-    drawClipping: undefined,
-    draw: undefined,
     list: undefined,
     args: undefined,
   }
   states.set(rt, held)
   return held
-}
-
-/** The selection's draw over the visibility group layout `vis`, prepared once a layout. Both faces;
- *  the nearest selected surface of a pixel kept. */
-function drawProgram(device: GPUDevice, held: Held, vis: GPUBindGroupLayout, clipping?: Clipping) {
-  if (held.drawFor !== vis || held.drawClipping !== clipping || !held.draw) {
-    const module = device.createShaderModule({ label: LABEL, code: visSelectionShader(clipping) })
-    held.draw = preparedPipeline(device, {
-      label: LABEL,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [vis, held.drawLayout] }),
-      vertex: { module, entryPoint: VIS_SELECTION_VERTEX },
-      fragment: {
-        module,
-        entryPoint: VIS_SELECTION_FRAGMENT,
-        targets: [{ format: SELECTION_MASK_FORMAT }],
-      },
-      primitive: UNCULLED_TRIANGLES,
-      depthStencil: sceneDepthState(true, 'greater'),
-    })
-    held.drawFor = vis
-    held.drawClipping = clipping
-  }
-  return held.draw
-}
-
-/** The selection's draw once every program of the mask is compiled, none before: each missing one
- *  is swapped in (`stageSwapped`), all of them at once, the image drawn without the outline until
- *  they land. */
-function readyDraw(rt: WebgpuPagesRuntime, device: GPUDevice, vis: GPUBindGroupLayout) {
-  const { gate } = rt.run,
-    held = heldOf(rt, device),
-    draw = drawProgram(device, held, vis, rt.setup.clipping)
-  let ready = stageSwapped(device, draw, gate)
-  ready = stageSwapped(device, held.head, gate) && ready
-  ready = stageSwapped(device, held.rows, gate) && ready
-  ready = stageSwapped(device, held.clamp, gate) && ready
-  return ready ? draw.get() : undefined
-}
-
-/** At a frame's entry (`KIND_RULES.outline.ask`): the programs of the selection's mask started beside
- *  the outline's own, not at the first image that draws it. */
-export function askSelectionMask(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  const { visBindGroupLayout } = rt.vis
-  if (visBindGroupLayout) readyDraw(rt, device, visBindGroupLayout)
 }
 
 /** The mask's side for `asked` pixels: a step's multiple with room, the device's widest at most. */
@@ -242,12 +129,12 @@ function targetsOf(device: GPUDevice, held: Outlined, width: number, height: num
   const size = { width: maskSide(width, widest), height: maskSide(height, widest) }
   const usage = GPUTextureUsage.RENDER_ATTACHMENT
   held.mask = device.createTexture({
-    label: LABEL,
+    label: SELECTION_LABEL,
     size,
     format: SELECTION_MASK_FORMAT,
     usage: usage | GPUTextureUsage.TEXTURE_BINDING,
   })
-  held.depth = device.createTexture({ label: LABEL, size, format: DEPTH_FORMAT, usage })
+  held.depth = device.createTexture({ label: SELECTION_LABEL, size, format: DEPTH_FORMAT, usage })
   held.maskView = held.mask.createView()
   held.depthView = held.depth.createView()
 }
@@ -255,7 +142,7 @@ function targetsOf(device: GPUDevice, held: Outlined, width: number, height: num
 /** The outline `nth`'s own uniform and groups. */
 const outlinedOf = (device: GPUDevice, held: Held, nth: number) =>
   (held.outlines[nth] ??= {
-    block: uniformBlock(device, LABEL, SELECTION_UNIFORM_BYTES),
+    block: uniformBlock(device, SELECTION_LABEL, SELECTION_UNIFORM_BYTES),
     mask: undefined,
     maskView: undefined,
     depth: undefined,
@@ -334,18 +221,18 @@ function encodeRows(
   const compute = encoder.beginComputePass(ROWS_PASS)
   compute.setBindGroup(
     0,
-    outlined.headGroup(device, held.headLayout, headed, () => bufferEntries(headed)),
+    outlined.headGroup(device, held.programs.headLayout, headed, () => bufferEntries(headed)),
   )
-  compute.setPipeline(held.head.get()!)
+  compute.setPipeline(held.programs.head.get()!)
   compute.dispatchWorkgroups(1)
   compute.setBindGroup(
     0,
-    outlined.rowsGroup(device, held.rowsLayout, inputs, () => bufferEntries(inputs)),
+    outlined.rowsGroup(device, held.programs.rowsLayout, inputs, () => bufferEntries(inputs)),
   )
-  compute.setPipeline(held.rows.get()!)
+  compute.setPipeline(held.programs.rows.get()!)
   compute.dispatchWorkgroupsIndirect(args!, 0)
   // The instances held to the list's room.
-  compute.setPipeline(held.clamp.get()!)
+  compute.setPipeline(held.programs.clamp.get()!)
   compute.dispatchWorkgroups(1)
   compute.end()
 }
@@ -377,7 +264,7 @@ function encodeDraw(
   pass.setBindGroup(0, group)
   pass.setBindGroup(
     1,
-    outlined.drawGroup(device, held.drawLayout, drawn, () =>
+    outlined.drawGroup(device, held.programs.drawLayout, drawn, () =>
       sequentialEntries([{ buffer }, { buffer: list }, depth, ids, { buffer: chosen }]),
     ),
   )
@@ -415,14 +302,14 @@ function drawSelectionMask(
     held.list,
     4 * (SELECTION_ROWS_HEADER + Math.min(bins.cap * bins.perRow, SELECTION_BATCHES)),
     GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
-    `${LABEL} rows`,
+    `${SELECTION_LABEL} rows`,
   ))
   const args = (held.args = sizedBuffer(
     device,
     held.args,
     ROWS_ARGS_BYTES,
     GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
-    `${LABEL} dispatch`,
+    `${SELECTION_LABEL} dispatch`,
   ))
   const outlined = outlinedOf(device, held, nth)
   targetsOf(device, outlined, rect[2]! - rect[0]!, rect[3]! - rect[1]!)
