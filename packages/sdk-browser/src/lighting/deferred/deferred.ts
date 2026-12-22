@@ -248,8 +248,8 @@ function viewSetters(state: LightingState, view: DeferredView) {
     setAmbientOcclusion: view.writeAmbientOcclusion,
     /** How the indirect pass reads the view probes' history of this image (`writeViewProbes`). */
     setViewProbes: view.writeViewProbes,
-    /** What the lit passes' contact shadows' rays read of the view (`writeContactShadows`). */
-    setContactShadows: view.writeContactShadows,
+    /** The view's projection and forward axis, which every pass that projects a point reads (`writeProjection`). */
+    setProjection: view.writeProjection,
     /** The look of the light a surface reflects (`writeReflectionLook`). */
     setReflectionLook: view.writeReflectionLook,
   }

@@ -24,7 +24,7 @@ import { reflects, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { encodeBendContactShadows } from './encodeBendContact.ts'
-import { setContactShadowView } from '../../lighting/contactShadow/frame.ts'
+import { setLightingProjection } from '../../lighting/contactShadow/frame.ts'
 
 /** The compute passes of the pre-light step that follow one another. */
 const compute = new ComputeRun()
@@ -43,9 +43,9 @@ export function encodePreLight(
   overrides: ViewOverrides,
 ) {
   // The view's matrix and forward axis, whatever the lights cast: the contact shadows' rays read them, and so do the fog behind
-  // the water and the fog drawn into textures of its own. Written when they change.
+  // the water, the fog drawn into textures of its own, thin layers, the probes' offsets and the traced occlusion. Written when they change.
   const { deferred } = rt.gpu
-  if (deferred) setContactShadowView(deferred, cam)
+  if (deferred) setLightingProjection(deferred, cam)
   // The depth's pyramid, complete with this image's transparents: the contact rays of the lights —
   // the shadows' projection, held until now — and the reflections march it.
   encodeDepthPyramid(rt, encoder)

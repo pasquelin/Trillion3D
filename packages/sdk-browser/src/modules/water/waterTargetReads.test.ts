@@ -44,7 +44,7 @@ function framedView() {
   viewProj.set([1.5, 0, 0, 0, 0, 0, 0, -1, 0, -2, 0, 0, 0, 0, 0.1, EYE[1]!])
   const staged = new Error('the view is staged')
   const rt = {
-    gpu: { deferred: { setContactShadows: view.writeContactShadows } },
+    gpu: { deferred: { setProjection: view.writeProjection } },
     lights: { store: { contacts: 0 } },
     // The depth's pyramid, the step after the view.
     vis: {

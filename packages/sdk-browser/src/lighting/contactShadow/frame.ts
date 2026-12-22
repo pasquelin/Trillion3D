@@ -26,9 +26,9 @@ export function contactViewOf(cam: EngineCamera): Readonly<typeof CONTACT> {
 
 /** Hands the lighting's view, at every image, the matrix the surfaces were drawn with, the camera's forward
  *  axis and the tangent of half its field: the contact shadows' rays read them, and other passes besides. */
-export function setContactShadowView(
-  deferred: Pick<NonNullable<WebgpuPagesRuntime['gpu']['deferred']>, 'setContactShadows'>,
+export function setLightingProjection(
+  deferred: Pick<NonNullable<WebgpuPagesRuntime['gpu']['deferred']>, 'setProjection'>,
   cam: EngineCamera,
 ) {
-  deferred.setContactShadows(viewProj, contactViewOf(cam))
+  deferred.setProjection(viewProj, contactViewOf(cam))
 }
