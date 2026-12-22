@@ -98,8 +98,8 @@ export const blendFrontLit = (mat: Pick<VisMaterial, 'lit'> & MediumFacts) =>
 export const ownLayerText = (graphs: readonly SurfaceProgram[]) =>
   `thin${waterOf(graphs) ? `||(g.graph.flags&${GRAPH_FLAG.water}u)!=0u` : ''}`
 
-/** The item flags the front stage reads: those a graph's per-pixel shading model makes where the module's items wear graphs. */
-const flagsOf = (graphs: readonly SurfaceProgram[]) =>
+/** The item flags the stages that light nothing read: those a graph's per-pixel shading model makes where the module's items wear graphs. */
+export const itemFlagsText = (graphs: readonly SurfaceProgram[]) =>
   graphs.length ? 'blendGraphFlags(in.ids.y,g.graph)' : 'in.ids.y'
 
 /** The front stage's outputs (`written`) and tests, before its fragment: whether a fragment reflects (`frontReflects`) and, with
@@ -141,7 +141,7 @@ const frontWritesText = (
   const lobes = outputs >= 2,
     lights = outputs === 3,
     based = written.some(({ name }) => name === 'base'),
-    flags = flagsOf(graphs),
+    flags = itemFlagsText(graphs),
     rough = waterOf(graphs)
       ? `select(s.rough,0.0,(g.graph.flags&${GRAPH_FLAG.water}u)!=0u)`
       : 's.rough'
@@ -195,7 +195,7 @@ const frontKeptText = (
  let thin=materialAt(in.${WORDS.material}&${FACING_MATERIAL_MASK}u).transmission>0.0;
  let own=${ownLayerText(graphs)};
  let covers=own||blendAlpha(in,base)>=REFLECTION_FRONT_COVERAGE;
- let reflects=${outputs > 0 ? `${outputs === 3 ? 'frontLit' : 'frontReflects'}(${flagsOf(graphs)},own)` : 'false'};
+ let reflects=${outputs > 0 ? `${outputs === 3 ? 'frontLit' : 'frontReflects'}(${itemFlagsText(graphs)},own)` : 'false'};
  if(!blendFragmentKept(in,base,thin,front)||!(covers||reflects)${cut ? '||waterCut(in)' : ''}){discard;return ${out}(${fragmentZeros(written)});}`
 
 /**

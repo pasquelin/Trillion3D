@@ -1,0 +1,209 @@
+// The pass that marks the shadow pages of the blended layers and the water (`layerMarksPass.ts`): what it draws and into what, when it
+// is encoded, and that no image is held for its programs. What a fragment marks is run in `../markedReceiver.test.ts`.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
+import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
+import { noteFirstImage, pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
+import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
+import { landShadows } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
+import { radianceMarkBlendLayout } from '../../../../blend/radianceMarkStage.ts'
+import { checkStageLimits } from '../../../../../../../tests/kit/fakeDevice/limitRules.ts'
+import { markingView, oneBinFrame, recordingMarking } from '../markingRecorder.fixture.ts'
+import { ASKED, layerMarksText, TRACES } from '../markedMaps.fixture.ts'
+import type { PagedShadowMarkingFrame } from '../markingPass.ts'
+import { encodeLayerMarks } from './layerMarksPass.ts'
+import {
+  LAYER_MARKS_LABEL,
+  layerMarksLightsLayout,
+  layerMarksTablesLayout,
+  startLayerMarks,
+} from './layerMarksStage.ts'
+
+/** A session of a lit view with two blended layers drawn by the main view, `more` laid over its lights, its blend state and its context. */
+function session({ lights = {}, blend = {}, context = {}, frame = {}, quality = 0 } = {}) {
+  const { device, res, marking, fake } = recordingMarking()
+  // The group of the items names a whole scene's resources: the runtime below holds none.
+  const groups: GPUBindGroupDescriptor[] = []
+  device.createBindGroup = ((d: GPUBindGroupDescriptor) => (groups.push(d), d)) as never
+  const passes: { descriptor: GPURenderPassDescriptor; draws: number[]; groups: number[] }[] = []
+  const encoder = {
+    beginRenderPass(descriptor: GPURenderPassDescriptor) {
+      const pass = { descriptor: { ...descriptor }, draws: [] as number[], groups: [] as number[] }
+      passes.push(pass)
+      return {
+        setViewport() {},
+        setBindGroup: (index: number) => void pass.groups.push(index),
+        setPipeline() {},
+        drawIndirect: (_: unknown, offset: number) => void pass.draws.push(offset),
+        end() {},
+      }
+    },
+  }
+  const steps = { apart: () => encoder } as unknown as ComputeRun
+  const viewKey = {},
+    landed: number[] = []
+  const rt = {
+    context,
+    setup: { translucentShadow: { quality, localShadows: false } },
+    gpu: { device, targetSize: [64, 32], viewKey },
+    run: { frame: 5, gpuDrawCalls: 0, gate: { resourcesChanged: () => void landed.push(1) } },
+    views: { mainImages: 1, active: { overrides: { lighting: true } } },
+    lights: {
+      store: { unlit: false, shadowedSuns: 1, shadowedLocals: 0 },
+      pagedShadow: { res },
+      buffer: {},
+      ...lights,
+    },
+    vis: {
+      materialTable: { viewFor() {} },
+      graphFrame: { bufferOn() {} },
+      blendPipelines: {
+        translucentShadow: {},
+        layerMarks: { graphs: [], translucentShadow: ASKED },
+      },
+    },
+    blendState: {
+      preparedFrame: 5,
+      waterItems: [],
+      blendGpu: [{}, {}],
+      runCount: 2,
+      argsBuffer: {},
+      slotPipelines: [0, 1],
+      planRegion: { args: 0 },
+      maxPlanEntries: 4,
+      viewGroups: new WeakMap([
+        [viewKey, { identity: { slot: 0 }, sharedGroups: [], filteredGroups: [] }],
+      ]),
+      slotOwns: [0, 1],
+      ownSeeds: [0, 1],
+      seeds: [0, 1],
+      drawsPacked: new Uint32Array(8),
+      frameViews: [{ exclude: 1 << 5, require: 0 }],
+      ...blend,
+    },
+  } as unknown as WebgpuPagesRuntime
+  landShadows(rt.lights)
+  const view = {
+    ...markingView(64, (label) => ({ label }) as GPUBuffer),
+    depth: { label: 'depth' },
+    view: { label: 'view' },
+  }
+  const image = {
+    ...oneBinFrame(),
+    settings: PAGED_SHADOW_DEFAULT_SHADOWS,
+    view,
+    ...frame,
+  } as unknown as PagedShadowMarkingFrame
+  const draw = () => encodeLayerMarks(rt, device, steps, res, marking, image)
+  return { rt, device, fake, passes, groups, draw, view, landed }
+}
+/** The same once its programs landed, its first image shown. */
+async function ready(more?: Parameters<typeof session>[0]) {
+  const made = session(more)
+  startLayerMarks(made.rt)
+  await pipelinesSettled(made.device)
+  noteFirstImage(made.device)
+  return made
+}
+
+test('every layer of the image is drawn once, into no colour and a depth it only reads, whatever the quality', async () => {
+  for (const quality of [0, 1]) {
+    const { passes, draw, rt, view } = await ready({ quality })
+    assert.equal(draw(), 2)
+    const [{ descriptor, draws, groups }] = passes
+    assert.equal(passes.length, 1)
+    assert.equal(draws.length, 2, 'the layer behind as the nearest')
+    assert.deepEqual([...descriptor.colorAttachments], [])
+    assert.deepEqual(descriptor.depthStencilAttachment, { view: view.depth, depthReadOnly: true })
+    assert.deepEqual(groups, [1, 2, 0], 'the tables, the lights, then the items')
+    assert.equal(rt.run.gpuDrawCalls, 2)
+  }
+})
+
+test('the pages are marked from the layers under the pixels and the froxels alike, and never for maps that mark none from the view', async () => {
+  const drawn = async (more: object) => {
+    const { draw } = await ready({
+      frame: { settings: { ...PAGED_SHADOW_DEFAULT_SHADOWS, ...more } },
+    })
+    return draw()
+  }
+  assert.equal(await drawn({ shadowMarkPagesUseFroxels: false }), 2, 'the pixels')
+  assert.equal(await drawn({ shadowMarkPagesUseFroxels: true }), 2, 'the froxels')
+  assert.equal(await drawn({ shadowMarkPixelPages: false }), 0)
+  assert.equal(await drawn({ shadowVirtualEnable: false }), 0)
+})
+
+test('nothing is encoded, bound nor asked without a layer, a light whose shadow they read, or a lit view', async () => {
+  const store = (shadowedSuns: number, shadowedLocals: number, unlit = false) => ({
+    lights: { store: { unlit, shadowedSuns, shadowedLocals } },
+  })
+  const without: Record<string, Parameters<typeof session>[0]> = {
+    'no layer drawn': { blend: { runCount: 0 } },
+    'no layer prepared for this image': { blend: { preparedFrame: 4 } },
+    'no arguments': { blend: { argsBuffer: undefined } },
+    'no light casts': store(0, 0),
+    'a local light whose shadow no layer reads': store(0, 1),
+    'an unlit view': store(1, 0, true),
+    'no paged shadow': { lights: { pagedShadow: undefined } },
+    'no shadow': { context: { shadowQuality: 0 } },
+    'no view marked': { frame: { view: undefined } },
+  }
+  for (const [name, more] of Object.entries(without)) {
+    const { draw, passes, groups } = await ready(more)
+    assert.equal(draw(), 0, name)
+    assert.deepEqual([passes.length, groups.length], [0, 0], name)
+  }
+  const none = session({ blend: { blendGpu: [] } })
+  startLayerMarks(none.rt)
+  assert.equal(none.fake.renderPipelines.length, 0, 'no program made for a scene without a layer')
+})
+
+test('a program still compiling holds no image: the layers are not marked until it lands', async () => {
+  const { draw, passes, device, landed } = session()
+  noteFirstImage(device)
+  assert.equal(draw(), 0)
+  assert.equal(passes.length, 0)
+  await pipelinesSettled(device)
+  assert.equal(landed.length, 1, 'its landing draws a still view again')
+  assert.equal(draw(), 2)
+})
+
+test('the groups are made once while nothing they name moves', async () => {
+  const { draw, groups } = await ready()
+  draw()
+  const made = groups.length
+  draw()
+  assert.equal(groups.length, made)
+  assert.equal(groups.filter(({ label }) => label === LAYER_MARKS_LABEL).length, 2)
+})
+
+test('the stage writes no colour and no depth, and holds the eight storage buffers a fragment stage is given at least', () => {
+  for (const shadow of [TRACES, ASKED]) {
+    const code = layerMarksText(shadow, { water: true })
+    const stage = code.slice(code.indexOf('@fragment fn fsLayerMarks'))
+    assert.ok(stage.length > 0)
+    assert.doesNotMatch(stage, /->|@location|frag_depth|textureStore/)
+  }
+  const recording = {
+    createBindGroupLayout: (descriptor: object) => descriptor,
+  } as unknown as GPUDevice
+  const layouts = [radianceMarkBlendLayout, layerMarksTablesLayout, layerMarksLightsLayout].map(
+    (layout) => layout(recording),
+  )
+  checkStageLimits('the layers’ mark stage', layouts)
+  const storage = (layouts as unknown as GPUBindGroupLayoutDescriptor[])
+    .flatMap(({ entries }) => [...entries])
+    .filter(({ visibility, buffer }) => visibility & 2 && buffer?.type?.includes('storage'))
+  assert.equal(storage.length, 8)
+  // Every variable the stage's text declares is one its layouts hold.
+  for (const [, group, binding] of layerMarksText(ASKED).matchAll(
+    /@group\((\d)\) @binding\((\d+)\)/g,
+  )) {
+    const { entries } = layouts[+group!] as unknown as GPUBindGroupLayoutDescriptor
+    assert.ok(
+      [...entries].some((entry) => entry.binding === +binding!),
+      `group ${group}, binding ${binding}`,
+    )
+  }
+})

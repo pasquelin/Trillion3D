@@ -461,11 +461,10 @@ function prepareLighting(
   // The transparents are selected and ordered first; light lists encode before resolve, its inputs —
   // every lighting resource the blend group names made with them.
   const blendRuns = prepareBlend(rt, encoder, cam)
-  // What the sun's page marking reads of the transparents, in the lights (`encodeDirectLights`): the
-  // water's depth, and the front layer where no image before left one.
   // The passes of the `lightingHead` point (`../slots/table.ts`): the change of each light's power
   // since the image before, measured at the head of the lighting for every sampling that follows.
   encodePoint(rt, 'lightingHead', device, encoder, cam)
+  // The front layer the sampled lighting marks shadow pages from, in the lights (`encodeDirectLights`).
   encodeMarkedLayers(rt, device, encoder, blendRuns)
   const air = encodeDirectLights(rt, device, encoder, cam, viewProj, inverseViewProj, blendRuns)
   // An image cut at its fills goes on in the part its last cut opened (`imageCut.ts`).

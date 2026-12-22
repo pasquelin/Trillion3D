@@ -4,7 +4,7 @@ import {
   CAST_ARGS_WGSL,
   castInvalidationWgsl,
   FROXEL_ARGS_WGSL,
-  froxelBuildWgsl,
+  FROXEL_BUILD_WGSL,
   PAGED_SHADOW_RENDER_ARGS_WGSL,
   PAGED_SHADOW_THROTTLE_CLEAR_WGSL,
   PAGED_SHADOW_THROTTLE_PROCESS_WGSL,
@@ -61,7 +61,24 @@ import {
 } from '../../modules/displacement/kit.fixture.ts'
 import { pagedShadowPruneLightGridWgsl } from '../../lighting/shadows/pagedShadow/projection/lightGridWgsl.ts'
 import { pagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
+import type { TranslucentShadow } from '../../lighting/direct/shadowWgsl.ts'
+import type { LayerMarkSource } from '../../blend/stagePipelines.ts'
+import { NO_WPO } from '../../materials/graph/wpoProgram.ts'
+import { layerMarksShader } from '../../modules/shadows/pagedShadow/layerMarks/layerMarksWgsl.ts'
+import { blendGraphPrograms, waterGraphPrograms } from './engineShaders.blend.fixture.ts'
 import { CAST_DIFF_WGSL } from '../../lighting/shadows/casters/castDiffWgsl.ts'
+
+/** A project that samples its translucent surfaces' shadow, its surfaces asking for the rest. */
+const ASKED_SHADOW: TranslucentShadow = {
+  quality: 0,
+  localShadows: false,
+  materials: { directionalTrace: true, localTrace: true, local: true },
+}
+const layerSource = (translucentShadow: TranslucentShadow): LayerMarkSource => ({
+  graphs: [],
+  offsets: NO_WPO,
+  translucentShadow,
+})
 
 /** Every paged shadow map module, for the layout the engine makes for one sun
  *  (`../../modules/shadows/pagedShadow/frame/pagedShadowEncode.ts`) at WebGPU's default binding size: the projection
@@ -78,24 +95,37 @@ export function pagedShadowVariants() {
     PAGED_SHADOW_MARKING_COARSE: pagedShadowCoarseMarkingWgsl(layout),
     PAGED_SHADOW_MARKING_DENSE: pagedShadowDenseMarkingWgsl(layout),
     PAGED_SHADOW_MARKING_PIXELS: pagedShadowPixelPageMarkingWgsl(layout),
-    PAGED_SHADOW_MARKING_PIXELS_FRONT: pagedShadowPixelPageMarkingWgsl(layout, true),
-    PAGED_SHADOW_MARKING_PIXELS_WATER: pagedShadowPixelPageMarkingWgsl(layout, false, true),
-    PAGED_SHADOW_MARKING_PIXELS_FRONT_WATER: pagedShadowPixelPageMarkingWgsl(layout, true, true),
-    FROXEL_BUILD_WGSL: froxelBuildWgsl(false),
-    FROXEL_WATER_BUILD_WGSL: froxelBuildWgsl(true),
+    FROXEL_BUILD_WGSL,
     FROXEL_ARGS_WGSL,
     PAGED_SHADOW_MARKING_FROXELS: pagedShadowFroxelPageMarkingWgsl(layout),
     // The compute throttle's programs: the marking reading each map's own bias, the cull counting the
     // clusters in each map, and the two kernels.
-    PAGED_SHADOW_MARKING_PIXELS_THROTTLED: pagedShadowPixelPageMarkingWgsl(
-      layout,
-      false,
-      false,
-      true,
-    ),
+    PAGED_SHADOW_MARKING_PIXELS_THROTTLED: pagedShadowPixelPageMarkingWgsl(layout, true),
     PAGED_SHADOW_MARKING_FROXELS_THROTTLED: pagedShadowFroxelPageMarkingWgsl(layout, true),
     PAGED_SHADOW_THROTTLE_PROCESS: PAGED_SHADOW_THROTTLE_PROCESS_WGSL,
     PAGED_SHADOW_THROTTLE_UPDATE: PAGED_SHADOW_THROTTLE_UPDATE_WGSL,
+    // The layers' mark: the project tracing, a surface's own word over graphs, a cut view, and the throttle's.
+    PAGED_SHADOW_LAYER_MARKS: layerMarksShader(
+      layerSource({ quality: 1, localShadows: true }),
+      layout,
+      false,
+    ),
+    PAGED_SHADOW_LAYER_MARKS_GRAPHS: layerMarksShader(
+      { ...layerSource(ASKED_SHADOW), graphs: [...blendGraphPrograms(), ...waterGraphPrograms()] },
+      layout,
+      false,
+    ),
+    PAGED_SHADOW_LAYER_MARKS_CLIP: layerMarksShader(
+      { ...layerSource(ASKED_SHADOW), clipping: 'distance' },
+      layout,
+      false,
+    ),
+    PAGED_SHADOW_LAYER_MARKS_CLIP_PIXEL: layerMarksShader(
+      { ...layerSource(ASKED_SHADOW), clipping: 'pixel' },
+      layout,
+      false,
+    ),
+    PAGED_SHADOW_LAYER_MARKS_THROTTLED: layerMarksShader(layerSource(ASKED_SHADOW), layout, true),
     PAGED_SHADOW_INVALIDATION: castInvalidationWgsl(layout),
     CAST_ARGS_WGSL,
     PAGED_SHADOW_RENDER_CANDIDATES: pagedShadowRenderCandidatesWgsl(),

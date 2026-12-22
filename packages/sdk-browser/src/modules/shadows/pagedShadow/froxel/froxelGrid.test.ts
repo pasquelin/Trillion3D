@@ -24,7 +24,6 @@ test('the grid’s slices are as deep as they are wide, the near plane read off 
     viewSize: [1600, 800],
     viewToShifted: Float32Array.from(IDENTITY_MATRIX4),
     capacity: 100,
-    markLocalLights: true,
   })
   const f = new Float32Array(data),
     u = new Uint32Array(data)
@@ -35,8 +34,6 @@ test('the grid’s slices are as deep as they are wide, the near plane read off 
   assert.ok(Math.abs(f[28]! - radius) < 1e-9, `radius ${f[28]}`)
   assert.ok(Math.abs(f[25]! - (1 + radius)) < 1e-7)
   assert.equal(u[31], 100, 'the room')
-  // After the room, the rect of the view (4 words) and the flag.
-  assert.equal(u[36], 1, 'the local lights are marked')
   const grid = {
     near: f[24]!,
     depthScale1: f[25]!,

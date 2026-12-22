@@ -23,17 +23,15 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  `overTransparents`: over the lit image once the transparents are on it; `beforeSky`: over the
  *  lit image once the hair is lit, the translucent light volume built first by the table's order,
  *  before the sky, the fog and the transparents (`encodeSurfaceLighting`); `overImage`: over the composed image, among the
- *  debug views (`encodeOverImage`); `lightingHead`: at the head of the lighting, before the
- *  shadow maps' layers are marked and the direct lights drawn (`prepareLighting`);
+ *  debug views (`encodeOverImage`); `lightingHead`: at the head of the lighting, before
+ *  the shadow maps' pages are marked and the direct lights drawn (`prepareLighting`);
  *  `beforeMarking`: the light lists made, before the shadow maps' pages are marked
  *  (`../render/encodeLights.ts`); `shadowPagesCleared`: the shadow maps' raster drawn into the
  *  pages the image cleared, before their list is let go and their static layer merged — a row
  *  casts its own casters into them (`PassFrame.shadowPages`); `beforeFog`: the indirect light
  *  composed, before the fog's volume is built (`../render/preLight.ts`); `litPass`: the lit image's resources resolved,
  *  before the lit pass is bound to them, its view written and drawn (`lightSurfaces`);
- *  `markedLayers`: among the transparents' layers the sun's page marking reads, their groups bound
- *  over the lights resolved ahead of it, before their front pass
- *  (`../render/composeLayers.ts`, `encodeMarkedLayers`); `inTransparents`: within the transparents,
+ *  `inTransparents`: within the transparents,
  *  after the layers drawn under the water and before those drawn over it (`../render/encodeBlend.ts`);
  *  `afterToneTable`: the tone table baked, before the transparents are selected
  *  (`../render/surfaceLighting.ts`, `encodeToneAndHair`); `afterSkyTraced`: the sky lit by rays added
@@ -63,7 +61,6 @@ export type PassPoint =
   | 'shadowPagesCleared'
   | 'beforeFog'
   | 'litPass'
-  | 'markedLayers'
   | 'inTransparents'
   | 'afterToneTable'
   | 'afterSkyTraced'

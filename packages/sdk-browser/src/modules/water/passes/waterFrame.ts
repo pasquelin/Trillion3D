@@ -4,11 +4,11 @@ import type { ContractKey } from '../../../lighting/deferred/contractCuts.ts'
 import type { WaterPipelines } from '../waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
+import { waterFiltersSun } from '../waterRuns.ts'
 import { shadowsCode, type ForwardFieldSun } from '../../shadows/engine.ts'
 import { waterExclusionsOf } from '../waterExclusions.ts'
 import {
   waterFiltersField,
-  waterFiltersSun,
   waterSceneGroups,
   waterSeparated,
   writeWaterParams,
@@ -116,7 +116,7 @@ function writeWaterSun(
   // The shadows' code projects them, none while it is absent: no light takes a shadow then.
   const shadows = shadowsCode()
   const sunLayer =
-    separated && waterFiltersSun(settings) ? (shadows?.waterSunLayer(rt, device) ?? -1) : -1
+    separated && waterFiltersSun(rt) ? (shadows?.waterSunLayer(rt, device) ?? -1) : -1
   const fieldSun =
     separated && waterFiltersField(settings, !!rt.distanceFields)
       ? shadows?.forwardFieldSun(rt, device)
@@ -171,7 +171,7 @@ function waterFrameOf(
   const targets = waterTargetsOf(rt, device)
   // The settings of the image, one reading; the sun kept apart where the programs hold it and a setting asks.
   const settings = targets.watch.read(rt.context)
-  const separated = pipelines.separate && !!waterSeparated(settings, !!rt.distanceFields)
+  const separated = pipelines.separate && waterSeparated(rt, settings)
   const prepass = settings.thinWaterDepthPrepass
   const masked = writeWaterSun(rt, device, targets, settings, separated)
   const { sunLayer, fieldSunLayer, fieldSun } = waterSun

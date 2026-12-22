@@ -1,7 +1,6 @@
 // THE THIN WATER'S CODE, the `water` family (`session/host/families.ts`): its passes,
-// encoded at the pass slots' points — its depth among the layers the sun's page marking reads
-// (`markedLayers`), then its copies, tiles, shading, sun and composite within the transparents,
-// before the layers drawn over it (`inTransparents`) —, the draws they encode counted with the
+// encoded at the pass slots' point — its depth, copies, tiles, shading, sun and composite within the
+// transparents, before the layers drawn over it (`inTransparents`) —, the draws they encode counted with the
 // transparents', the surface they shaded handed to what the image held back for it on the pass
 // frame (`PassFrame.water`), and their own programs asked for the image that binds them, as the
 // pass slots call them once the family arrived (`frame/slots/run.ts`), and what they hold given
@@ -11,22 +10,17 @@
 import type { PassSlotCode } from '../../../frame/slots/passSlot.ts'
 import { heldDirectLightResources, pickKeyOf } from '../../../frame/prepare/contractLight.ts'
 import { countBlendDraws, litBlendPipelines } from '../../../blend/draw.ts'
-import { encodeWater, encodeWaterDepth } from './waterPass.ts'
+import { encodeWater } from './waterPass.ts'
 import { startWaterWaved } from './waterFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import { waterTargetsOf, waterWanted } from '../waterTargets.ts'
 import { releaseWater } from './waterRelease.ts'
 
 export const passSlot: PassSlotCode = {
-  encode(rt, point, frame) {
+  encode(rt, _point, frame) {
     const { device, encoder } = frame
-    // The lights' key the transparents are lit with, as the frame resolved it just before either
-    // point: ahead of the marking (`encodeMarkedLayers`), or bound for the layers (`bindBlend`).
+    // The lights' key the transparents are lit with, as the frame resolved it bound for the layers (`bindBlend`).
     const key = heldDirectLightResources()
-    if (point === 'markedLayers') {
-      countBlendDraws(rt, encodeWaterDepth(rt, device, encoder, key))
-      return
-    }
     const drawn = encodeWater(rt, device, encoder, key)
     countBlendDraws(rt, drawn)
     if (drawn) frame.water = waterTargetsOf(rt, device).views.specular

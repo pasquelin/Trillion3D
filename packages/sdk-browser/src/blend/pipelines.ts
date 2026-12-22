@@ -20,6 +20,7 @@ import {
   startedRanked,
   type BlendModePipelines,
   type FilteredProgram,
+  type LayerMarkSource,
   type RankedPipelines,
   type TransmitPipelines,
 } from './stagePipelines.ts'
@@ -67,7 +68,7 @@ import { createOitPipelines } from './oit/oitPipelines.ts'
 import { oitProgramsWanted } from './oit/oitDevice.ts'
 import { createSkyFacePipelines } from './skyFace.ts'
 import { createWaterPipelines } from '../modules/water/engine.ts'
-import { waterTraces, waterWgsl } from '../modules/water/stage/engine.ts'
+import { waterWgsl } from '../modules/water/stage/engine.ts'
 import { createForwardVariants, type ForwardLit } from '../lighting/deferred/forwardVariants.ts'
 import { variantLabel, type ContractKey } from '../lighting/deferred/contractCuts.ts'
 import { blendGraphsAnimated, graphProgramsOf } from './graphWgsl.ts'
@@ -111,6 +112,7 @@ type BlendProgramSetup = {
   front: ReturnType<typeof createFrontStages>
   /** The stage that marks the probe cache's cells the transparents read (`createRadianceMarkStage`). */
   radianceMark: ReturnType<typeof createRadianceMarkStage>
+  layerMarks: LayerMarkSource
   objectShadow: ReturnType<typeof createObjectShadowStage>
   /** How the programs read their object's shadow in the volume read (`blendLayoutsFor`: the project switch `translucentObjectShadows` and a device that grants it), none else. */
   objectShadowRead?: ObjectShadowAtlasRead
@@ -386,6 +388,11 @@ function blendProgramSetup(
   } = options
   const graphs = graphProgramsOf(items, closures)
   const offsets = blendWpo(rasters, graphs)
+  const translucentShadow = {
+    ...projectShadow,
+    materials: translucentShadowOf(items, waterSunTrace),
+    ...(base.edges && { edges: BLEND_SHADOW_EDGES_BINDING }),
+  }
   return {
     ...base,
     layerMotion,
@@ -407,11 +414,8 @@ function blendProgramSetup(
       ? translucentReflectionLight(base.device)
       : undefined,
     translucentLightVolume: translucentLightVolumeOf(items),
-    translucentShadow: {
-      ...projectShadow,
-      materials: translucentShadowOf(items, waterSunTrace),
-      ...(base.edges && { edges: BLEND_SHADOW_EDGES_BINDING }),
-    },
+    translucentShadow,
+    layerMarks: { clipping, graphs, offsets, translucentShadow },
     scene: { rectLights: translucentRectLights, contact: contactShadowsOf(items), sampledFront },
   }
 }
@@ -456,7 +460,6 @@ function blendModuleCode(setup: BlendProgramSetup, key: ContractKey, pictures: b
           asksOfItsOwn(setup.translucentShadow.materials!),
           scene,
           setup.world.exclusion,
-          setup.translucentShadow,
         )
       : undefined,
   })
@@ -687,15 +690,7 @@ function catchUpReach(
 function waterOf(setup: BlendProgramSetup, module: GPUShaderModule) {
   const { device, layout, feedback } = setup
   return setup.water
-    ? createWaterPipelines(
-        device,
-        module,
-        layout,
-        feedback,
-        setup.waterSeparate,
-        setup.world,
-        waterTraces(setup.translucentShadow),
-      )
+    ? createWaterPipelines(device, module, layout, feedback, setup.waterSeparate, setup.world)
     : undefined
 }
 
@@ -749,6 +744,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     water,
     front: setup.front,
     radianceMark: setup.radianceMark,
+    layerMarks: setup.layerMarks,
     objectShadow: setup.objectShadow,
     objectShadowCut: cutsWater(setup.world.exclusion, setup.graphs),
     world: setup.world,

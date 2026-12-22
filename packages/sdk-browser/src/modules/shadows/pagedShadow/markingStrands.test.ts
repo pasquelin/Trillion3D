@@ -16,7 +16,7 @@ import { pagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.
 import { FROXEL_MARK_ENTRY } from './froxel/froxelMarkWgsl.ts'
 
 const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 })
-const strands = pagedShadowPixelPageMarkingWgsl(layout, false, false, false, 'strands')
+const strands = pagedShadowPixelPageMarkingWgsl(layout, false, 'strands')
 const surfaces = pagedShadowPixelPageMarkingWgsl(layout)
 const kernelOf = (code: string) => code.slice(code.indexOf('fn pagedShadowMarkPagesFromPixels'))
 const kernel = kernelOf(strands)
@@ -66,14 +66,14 @@ test('past the pixel, the strands’ kernel is the surfaces’ but for the back-
   assert.equal(pastPixel(strands), pastPixel(surfaces))
 })
 
-test('the strands’ pass holds the eight storage buffers a stage is given at least, the counts bound as a uniform', () => {
+test('the strands’ pass holds fewer storage buffers than the eight a stage is given at least, the counts and the suns’ ids bound as uniforms', () => {
   const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
   const pipes = pagedShadowMarkingPipes(device, layout)
   const storage = ({ groups }: { groups: readonly GPUBindGroupLayout[] }) =>
     storageBufferCount({ bindGroupLayouts: groups })
-  assert.equal(storage(pipes.pixels(false, false, false, 'strands')), 8)
-  assert.equal(storage(pipes.pixels(false, false, true, 'strands')), 8)
-  assert.equal(storage(pipes.pixels()), 7, 'the surfaces’')
+  assert.equal(storage(pipes.pixels(false, 'strands')), 7)
+  assert.equal(storage(pipes.pixels(true, 'strands')), 7)
+  assert.equal(storage(pipes.pixels()), 6, 'the surfaces’')
 })
 
 test('the strands are marked after the surfaces, from the pixels or the froxels: one indirect dispatch at the list of all the tiles', async () => {
@@ -88,6 +88,9 @@ test('the strands are marked after the surfaces, from the pixels or the froxels:
       .createView()
   const buffer = (label: string, usage: number) => device.createBuffer({ label, size: 256, usage })
   const storage = (label: string) => buffer(label, GPUBufferUsage.STORAGE)
+  // The suns' ids are a uniform, the other lists of the lights storage.
+  const ofView = (label: string) =>
+    label === 'suns' ? buffer(label, GPUBufferUsage.UNIFORM) : storage(label)
   const hair = {
     hairDepth: view('r32float'),
     // The tiles' counts, read as a uniform (`allocateHairTiles`).
@@ -104,7 +107,7 @@ test('the strands are marked after the surfaces, from the pixels or the froxels:
         shadowMarkPagesUseFroxels: froxels,
       },
       view: {
-        ...markingView(16, storage),
+        ...markingView(16, ofView),
         depth: view('depth32float'),
         normalRough: view('rgba16float'),
         flags: view('r32uint'),

@@ -1,11 +1,12 @@
-// No read of a translucent or water surface starts coarser than the page its marking asked for: over generated receivers — their
+// No read of a blended or water surface starts coarser than the page its marking asked for: over generated receivers — their
 // normals bent as a normal map bends them, the depth of field, the pool's pressure, the compute throttle, an orthographic view —, the
-// shipped marking and the shipped read of the same receiver (`markedReceiver.fixture.ts`) meet on the same map, level and page.
+// shipped stage that marks and the shipped read of the same receiver (`markedReceiver.fixture.ts`) meet on the same map, level and page.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
-import { FRONT_THIN_FLAG } from '../../../lighting/reflections/frontLayer.ts'
-import { marksOf, readOf, type MarkedFrame, type V3 } from './markedReceiver.fixture.ts'
+import { MODEL_SHIFT, SURFACE_MODEL } from '../../../materials/surface/surfaceModelWord.ts'
+import { marksOf, readOf, type MarkedSurface } from './markedReceiver.fixture.ts'
+import { ASKED, type MarkedFrame, type V3 } from './markedMaps.fixture.ts'
 
 const f = Math.fround
 const PLAIN: MarkedFrame = {
@@ -15,7 +16,7 @@ const PLAIN: MarkedFrame = {
   levelBias: () => 0.25,
   ortho: false,
 }
-/** The frames the marks and the reads are compared in. */
+/** The frames the marks and the reads are compared in. A throttled map holds its own bias: the first the largest, then the smallest. */
 const FRAMES: Record<string, MarkedFrame> = {
   plain: PLAIN,
   'depth of field': { ...PLAIN, dof: (depth) => (depth > 0 ? f(0.9 + depth / 9) : 0) },
@@ -26,6 +27,11 @@ const FRAMES: Record<string, MarkedFrame> = {
     pressure: 0.6,
     dof: () => f(0.35),
     levelBias: (index) => (index % 2 ? 0.1 : 1.7),
+  },
+  'throttled, the first map the finest': {
+    ...PLAIN,
+    throttled: true,
+    levelBias: (index) => (index ? 1.3 : 0.1),
   },
   orthographic: { ...PLAIN, ortho: true },
 }
@@ -43,28 +49,31 @@ function receivers(count: number) {
 }
 const RECEIVERS = receivers(400)
 
-/** The marks of every receiver against its read: how many of a kind of light were met. */
-function meets(
-  frame: MarkedFrame,
-  surface: 'front' | 'water',
-  marking: Parameters<typeof marksOf>[4] = {},
-  read: Parameters<typeof readOf>[4] = {},
-) {
+/** Which kinds of light the surface's own lighting traces. */
+interface Read {
+  sun?: boolean
+  locals?: boolean
+  thin?: boolean
+}
+
+/** The marks of every receiver of `surface` against its read: how many of a kind of light were met. */
+function meets(frame: MarkedFrame, surface: MarkedSurface, read: Read) {
   let suns = 0,
     lamps = 0
+  const { thin = false } = read
   for (const { P, N } of RECEIVERS) {
-    const marks = marksOf(frame, surface, P, N, marking),
-      at = `${surface} at ${P}, normal ${N}`
-    const sun = readOf(frame, 'sun', P, N, read)
-    if (marks.sun.length) {
-      const [mark] = marks.sun
-      assert.ok(sun.map <= mark!.map, `${at}: the read starts at ${sun.map}, marked ${mark!.map}`)
-      if (!frame.pressure) assert.equal(sun.map, mark!.map, `${at}: the level read`)
-      assert.deepEqual(sun.pageOn(mark!.map), mark!.page, `${at}: the sun's page`)
+    const marks = marksOf(frame, P, N, surface),
+      at = `at ${P}, normal ${N}`
+    const sun = readOf(frame, 'sun', P, N, { traced: !!read.sun, thin })
+    const [mark] = marks.sun
+    if (mark) {
+      assert.ok(sun.map <= mark.map, `${at}: the read starts at ${sun.map}, marked ${mark.map}`)
+      if (!frame.pressure) assert.equal(sun.map, mark.map, `${at}: the level read`)
+      assert.deepEqual(sun.pageOn(mark.map), mark.page, `${at}: the sun's page`)
       suns++
     }
     for (const kind of ['spot', 'point'] as const) {
-      const lamp = readOf(frame, kind, P, N, read)
+      const lamp = readOf(frame, kind, P, N, { traced: !!read.locals, thin })
       const [mark] = marks[kind]
       const page = mark && lamp.pageOn(mark.map, mark.mip)
       if (!page) continue
@@ -76,60 +85,80 @@ function meets(
   return { suns, lamps }
 }
 
-for (const [name, frame] of Object.entries(FRAMES)) {
-  test(`a pane's and a water's traced read start on the marked page, never coarser: ${name}`, () => {
-    for (const surface of ['front', 'water'] as const) {
-      const { suns, lamps } = meets(frame, surface)
+/** The surfaces and how their lighting reads: `marks` is the word of a surface's own reads (local, its trace, the suns'). */
+const SURFACES: Record<string, [MarkedSurface, Read]> = {
+  'a pane where the project traces': [{}, { sun: true, locals: true }],
+  'a thin pane, which its normal does not push': [
+    { subsurface: [0.5, 0.5, 0.5] },
+    { sun: true, locals: true, thin: true },
+  ],
+  'a pane at quality 0': [{ shadow: ASKED, marks: 1 }, {}],
+  "a pane that traces its suns' shadow alone at quality 0": [
+    { shadow: ASKED, marks: 5 },
+    { sun: true },
+  ],
+  "a pane that traces its lamps' shadow alone at quality 0": [
+    { shadow: ASKED, marks: 3 },
+    { locals: true },
+  ],
+  'a water where the project traces': [{ water: true }, { sun: true, locals: true }],
+  'a water at quality 0': [{ water: true, shadow: ASKED, marks: 1 }, {}],
+  'a water at quality 0 whose sun the projection lays': [
+    { water: true, shadow: ASKED, marks: 1, sunProjected: true },
+    { sun: true },
+  ],
+}
+for (const [name, frame] of Object.entries(FRAMES))
+  for (const [kind, [surface, read]] of Object.entries(SURFACES))
+    test(`${kind}: its read starts on the marked page, never coarser: ${name}`, () => {
+      const { suns, lamps } = meets(frame, surface, read)
       assert.ok(suns > 390, `${suns} suns met`)
       assert.ok(lamps > 390, `${lamps} local lights met`)
-    }
-  })
+    })
 
-  test(`a thin pane's read, which its normal does not push, starts on the marked page: ${name}`, () => {
-    const { suns } = meets(frame, 'front', { flags: 4 | FRONT_THIN_FLAG }, { thin: true })
-    assert.ok(suns > 390)
-  })
+const { P, N } = RECEIVERS[0]!
+const marked = (surface: MarkedSurface) => marksOf(PLAIN, P, N, surface)
 
-  test(`a water's one sample, at its raw point, starts on the marked page: ${name}`, () => {
-    // Its receivers written by a pass that traces no kind, or not written at all.
-    for (const marking of [{ traces: 0 }, { reads: 4 }]) {
-      const { suns, lamps } = meets(frame, 'water', marking, { traced: false })
-      assert.ok(suns > 390 && lamps > 390)
-    }
-  })
-}
-
-test('a water that traces its sun and samples its lamps marks each at its own point', () => {
-  const frame = FRAMES['depth of field']!
-  let apart = 0
-  for (const { P, N } of RECEIVERS) {
-    const marks = marksOf(frame, 'water', P, N, { traces: 1 })
-    const sun = readOf(frame, 'sun', P, N),
-      raw = readOf(frame, 'spot', P, N, { traced: false })
-    if (marks.sun[0]) assert.equal(marks.sun[0].map, sun.map)
-    const [spot] = marks.spot
-    const page = spot && raw.pageOn(spot.map, spot.mip)
-    if (!page) continue
-    assert.deepEqual(page, spot.page)
-    const traced = readOf(frame, 'spot', P, N)
-    if (`${traced.pageOn(spot.map, spot.mip)}` !== `${spot.page}`) apart++
-  }
-  assert.ok(apart > 0, 'the two points fall on two pages somewhere: the test tells them apart')
+test('a fragment the opaque surfaces hide marks nothing; every other does, whatever its opacity', () => {
+  assert.equal(marked({ opaqueZ: 0.6 }).pages.length, 0, 'hidden')
+  assert.ok(marked({ opaqueZ: 0.5 }).pages.length, 'on the opaque surface, as the layer is drawn')
+  const matte = marked({ alpha: 0.3 })
+  assert.equal(matte.sun.length, 1, 'a matte pane of 0.3 opacity')
+  assert.equal(matte.reads.base, 0, 'its opacity is not read')
 })
 
-test('no mark where nothing lies in front, where the surface is unlit, and none of a local light no fragment reads', () => {
-  const { P, N } = RECEIVERS[0]!
-  for (const surface of ['front', 'water'] as const) {
-    assert.equal(marksOf(PLAIN, surface, P, N, { opaqueZ: 0.5 }).pages.length, 0, surface)
-    const alone = marksOf(PLAIN, surface, P, N, { reads: 9 })
-    assert.equal(alone.sun.length, 1)
-    assert.equal(alone.pages.length, 1, `${surface}: the sun alone`)
+test('one pixel of each stride marks, before anything is read', () => {
+  for (const pixel of [
+    [9, 10],
+    [8, 11],
+  ] as [number, number][]) {
+    const { pages, reads } = marked({ pixel, cutout: 0.5 })
+    assert.deepEqual([pages.length, reads.base, reads.material], [0, 0, 0], `${pixel}`)
   }
-  assert.equal(marksOf(PLAIN, 'front', P, N, { flags: 0 }).pages.length, 0, 'an unlit pane')
-  // The stand-in stage of the front pass writes no surface for a lit pane that does not reflect: its raw point is marked.
-  const standIn = marksOf(PLAIN, 'front', P, N, { flags: 0, reads: 2 })
-  assert.deepEqual(
-    standIn.sun[0]!.page,
-    readOf(PLAIN, 'sun', P, N, { traced: false }).pageOn(standIn.sun[0]!.map),
-  )
+})
+
+test('a cutout marks where its base map keeps the fragment alone, a thin layer everywhere', () => {
+  assert.equal(marked({ cutout: 0.5, alpha: 0.4 }).pages.length, 0)
+  assert.ok(marked({ cutout: 0.5, alpha: 0.6 }).pages.length)
+  const thin = marked({ cutout: 0.5, alpha: 0.4, thin: true })
+  assert.ok(thin.pages.length)
+  assert.equal(thin.reads.base, 0)
+})
+
+test('the material is read only for a surface that traces: a sampled read needs no normal', () => {
+  assert.equal(marked({ shadow: ASKED, marks: 1 }).reads.material, 0)
+  for (const marks of [3, 4]) assert.equal(marked({ shadow: ASKED, marks }).reads.material, 1)
+  assert.equal(marked({ shadow: ASKED, marks: 2 }).reads.material, 0, 'a trace no read reaches')
+})
+
+test('local lights are marked only for a surface that reads their shadow', () => {
+  const alone = marked({ shadow: ASKED, marks: 4 })
+  assert.equal(alone.sun.length, 1)
+  assert.equal(alone.pages.length, 1, 'the sun alone')
+})
+
+test('a surface no light lights marks nothing, a shadow catcher does', () => {
+  assert.equal(marked({ flags: 0 }).pages.length, 0, 'unlit')
+  assert.equal(marked({ flags: 1 | (1 << 16) }).pages.length, 0, 'lit by the volume')
+  assert.ok(marked({ flags: 1 | (1 << 16) | (SURFACE_MODEL.shadow << MODEL_SHIFT) }).pages.length)
 })

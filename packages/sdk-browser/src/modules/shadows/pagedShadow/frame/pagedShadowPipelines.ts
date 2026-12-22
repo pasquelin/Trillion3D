@@ -23,7 +23,12 @@ import {
 import { pagedShadowCountersOn } from './enginePagedShadow.ts'
 import { pagedShadowSunOccluders } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
 import { pagedShadowCastPipes } from '../invalidation/castStale.ts'
-import { viewMarking, pagedShadowMarkingPipes } from '../markingPass.ts'
+import {
+  viewMarking,
+  pagedShadowMarkingPipes,
+  type PagedShadowViewMarking,
+} from '../markingPass.ts'
+import { layerMarksCompiles } from '../layerMarks/layerMarksStage.ts'
 import { pagedShadowPageManagementPipes } from '../pageManagementPass.ts'
 import { pagedShadowOcclusionPipes } from '../occlusion/occlusionPass.ts'
 import {
@@ -52,7 +57,6 @@ import {
   listSwapped,
   type PreparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
-import { marksWater, type PagedShadowViewMarking } from './pagedShadowFrontLayer.ts'
 import {
   localsPipeline,
   pipelinesFor,
@@ -137,7 +141,7 @@ function compilePagedShadowPipelines(
   return [
     ...framePipelines(rt, device, layout, pageLayout, false, marking).map(compileOf),
     ...(pagedShadowThrottled(shadows)
-      ? throttledPipelines(rt, device, layout, marking).map(compileOf)
+      ? throttledPipelines(device, layout, marking).map(compileOf)
       : []),
     // The suns' pass over the nearest translucent layer where its shadow is traced: compiled with the opaque one, never a frame's.
     ...pagedShadowProjectionStages(device, layout, maskFormat, tracesTranslucent(rt)).map(
@@ -145,37 +149,25 @@ function compilePagedShadowPipelines(
     ),
     // One call for every kind: the kernels the kinds share are asked once.
     ...(prepareDenoise(device, denoised) ?? []),
+    // The mark of the blended layers' pages, where the scene holds one.
+    ...layerMarksCompiles(rt, device, layout, shadows),
     // The diff's kernels are the frame's passes' (`castDiffStages`), asked with them.
     ...casterDecode(device).stages.map(compileOf),
   ].filter((compile): compile is Promise<undefined> => compile !== undefined)
 }
 
-/** The programs of the marking `marking` the image can run: with the translucent front layer's marks
- *  or not, with the water's or not (`waters`, the pixels' marking alone), and whether it is from the
- *  froxels. */
-function markingVariants(rt: WebgpuPagesRuntime, marking: PagedShadowViewMarking) {
-  const froxels = marking === 'froxels'
-  return {
-    fronts: tracesTranslucent(rt) ? [false, true] : [false],
-    waters: marksWater(rt, marking) && !froxels ? [false, true] : [false],
-    froxels,
-  }
-}
-
 /** The programs of a frame the compute throttle runs beside the plain ones: the marking that reads
  *  each map's own bias, the cull that counts the clusters per map, and the two kernels. */
 function throttledPipelines(
-  rt: WebgpuPagesRuntime,
   device: GPUDevice,
   layout: PagedShadowLayout,
   viewMarks: PagedShadowViewMarking,
 ) {
   const marking = pagedShadowMarkingPipes(device, layout),
     culls = pagedShadowRenderCullPipes(device, layout, true)
-  const { fronts, froxels, waters } = markingVariants(rt, viewMarks)
   return [
-    ...fronts.flatMap((front) => waters.map((water) => marking.pixels(front, water, true))),
-    ...(froxels ? [marking.froxelMark(true)] : []),
+    marking.pixels(true),
+    ...(viewMarks === 'froxels' ? [marking.froxelMark(true)] : []),
     culls.cull,
     ...(layout.occlusion ? [culls.cullFirst, culls.cullSecond, culls.cullPost] : []),
   ]
@@ -185,9 +177,7 @@ function throttledPipelines(
 
 /** What the throttle's programs were last found compiled for (`throttleOn`). */
 interface ThrottleReady {
-  translucent: boolean
   froxels: boolean
-  water: boolean
 }
 const throttleReadyFor = new WeakMap<PagedShadowLayout, ThrottleReady>()
 
@@ -203,20 +193,10 @@ export function throttleOn(
     return false
   // Compared in place: a frame whose programs stand as found makes no record.
   const marking = viewMarking(maps.shadows)
-  const translucent = tracesTranslucent(rt),
-    froxels = marking === 'froxels',
-    water = marksWater(rt, marking)
-  const known = throttleReadyFor.get(layout)
-  if (
-    known &&
-    known.translucent === translucent &&
-    known.froxels === froxels &&
-    known.water === water
-  )
-    return true
-  if (!listSwapped(device, throttledPipelines(rt, device, layout, marking), rt.run.gate))
-    return false
-  throttleReadyFor.set(layout, { translucent, froxels, water })
+  const froxels = marking === 'froxels'
+  if (throttleReadyFor.get(layout)?.froxels === froxels) return true
+  if (!listSwapped(device, throttledPipelines(device, layout, marking), rt.run.gate)) return false
+  throttleReadyFor.set(layout, { froxels })
   return true
 }
 
@@ -237,7 +217,6 @@ function framePipelines(
   const marking = pagedShadowMarkingPipes(device, layout),
     render = pagedShadowRenderComputePipes(device, layout)
   const casts = pagedShadowCastPipes(device, layout)
-  const { fronts, froxels, waters } = markingVariants(rt, viewMarks)
   const raster = pagedShadowRasterPipe(device, layout, pageLayout, rasters)
   const pipes = [
     casts.args,
@@ -249,10 +228,7 @@ function framePipelines(
     marking.clear('tables'),
     marking.prune(),
     marking.coarse(),
-    // The programs of the pixel pass the image can run: the one that also marks the translucent front
-    // layer, where the project traces their shadow, and the ones that mark the water's surface, drawn
-    // ahead of the lights where the scene has water.
-    ...fronts.flatMap((front) => waters.map((water) => marking.pixels(front, water))),
+    marking.pixels(),
     // The classic maps' marking of the pages their fixed resolutions take (`viewMarking` 'dense').
     ...(layout.classic ? [marking.dense()] : []),
     ...Object.values(
@@ -274,10 +250,10 @@ function framePipelines(
           ...Object.values(pagedShadowOcclusionPipes(device, layout)),
         ]
       : []),
-    // The froxels' marking, where the setting takes it, with the build over the water's surface where
-    // the scene has water drawn.
-    ...(froxels ? [marking.froxelBuild(), marking.froxelArgs(), marking.froxelMark()] : []),
-    ...(froxels && marksWater(rt, viewMarks) ? [marking.froxelBuild(true)] : []),
+    // The froxels' marking, where the setting takes it.
+    ...(viewMarks === 'froxels'
+      ? [marking.froxelBuild(), marking.froxelArgs(), marking.froxelMark()]
+      : []),
   ]
   const stages: (PreparedPipeline<unknown> | undefined)[] = [
     ...pipes.map((pipe) => pipe?.prepared),
@@ -299,7 +275,6 @@ interface CompiledFor {
   rasters: unknown
   translucent: boolean
   froxels: boolean
-  water: boolean
   counters: boolean
   maskFormat: MaskFormat
 }
@@ -333,7 +308,6 @@ export function framePipelinesCompiled(
     marking = viewMarking(shadows),
     translucent = tracesTranslucent(rt),
     froxels = marking === 'froxels',
-    water = marksWater(rt, marking),
     counters = pagedShadowCountersOn(device),
     maskFormat = onePassMaskFormat(shadows.shadowOnePassProjectionMaxLightsPerPixel)
   const known = compiledFor.get(layout)
@@ -343,7 +317,6 @@ export function framePipelinesCompiled(
     known.tiers.voxels === voxels &&
     known.translucent === translucent &&
     known.froxels === froxels &&
-    known.water === water &&
     known.counters === counters &&
     known.maskFormat === maskFormat
   ) {
@@ -360,7 +333,6 @@ export function framePipelinesCompiled(
     rasters,
     translucent,
     froxels,
-    water,
     counters,
     maskFormat,
   }
@@ -499,10 +471,12 @@ export function layoutCompiles(
   const marking = viewMarking(shadows)
   const voxels = voxelsPresent(rt)
   const variant = rt.lights.pagedShadow?.frameScratch?.variant
-  return compilesOf([
+  const compiles = compilesOf([
     ...layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat, rasters),
     ...maskFormatStages(rt, device, layout, variant, shadows, maskFormat),
   ])
+  const marks = layerMarksCompiles(rt, device, layout, shadows)
+  return marks.length ? [...(compiles ?? []), ...marks] : compiles
 }
 
 /** The compiles of every pipeline a frame of the session's maps waits for over the graph outputs

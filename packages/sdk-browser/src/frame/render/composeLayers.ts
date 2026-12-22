@@ -1,11 +1,9 @@
 // WHAT THE TRANSPARENTS OF AN IMAGE BIND AND WHERE THEIR LAYERS GO ON (`encodeBlend.ts`): the groups their draws bind
-// over the lights, the layers the sun's page marking reads ahead of the lights, and the one composition of the layers
+// over the lights, the front pass the samples' page marking reads ahead of the lights, and the one composition of the layers
 // onto the lit image.
 import { drawsFrontBeforeSampledMarking } from '../../modules/sampledLights/engine.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
-import { encodePoint } from '../slots/run.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
-import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { composeLateOnto, composeTranslucency } from '../../blend/translucencyCompose.ts'
 import { effectsShown } from '../../modules/effects/engine.ts'
 import { keepsLitImage } from '../../lighting/reflections/frame.ts'
@@ -30,15 +28,10 @@ export function bindBlendGroups(
 }
 
 /**
- * What the page marking reads of the transparents (`encodePagedShadowFrame`), drawn before the image's
- * lights, on the groups `bindBlend` makes again over the lights once they are made:
- *  - the thin water's depth (its pass slot's row, at the `markedLayers` point), where the
- *    scene has water drawn (`drawsWaterBeforeMarking`): the marking marks the pages of
- *    the water's surface;
- *  - the transparents' front pass (`encodeFrontPass`), where the translucent surfaces' shadow is traced
- *    (`drawsFrontBeforeMarking`): the marking marks the pages of the layer, and the pass is not drawn
- *    again after the lights.
- * `prepared`: the transparents were prepared (`prepareBlend`). Nothing where no page they read is marked.
+ * The transparents' front pass (`encodeFrontPass`) drawn before the image's lights, where the sampled lighting marks the shadow maps' pages
+ * from the samples of the nearest layer (`drawsFrontBeforeSampledMarking`), which stand on its depth: on the groups `bindBlend` makes again
+ * over the lights once they are made, the pass not drawn again after them. `prepared`: the transparents were prepared (`prepareBlend`).
+ * Every other mark of the layers comes from the pass that draws them (`encodeLayerMarks`).
  */
 export function encodeMarkedLayers(
   rt: WebgpuPagesRuntime,
@@ -46,19 +39,13 @@ export function encodeMarkedLayers(
   encoder: GPUCommandEncoder,
   prepared: boolean,
 ) {
-  if (!prepared) return
-  // The shadows' code draws them for its marking: none while it is absent, where no page is marked.
-  const shadows = shadowsCode()
-  const water = !!shadows?.drawsWaterBeforeMarking(rt),
-    front = !!shadows?.drawsFrontBeforeMarking(rt) || drawsFrontBeforeSampledMarking(rt)
-  if (!water && !front) return
+  if (!prepared || !drawsFrontBeforeSampledMarking(rt)) return
   const cpuStart = cpuNow()
   // Resolved here, ahead of the lights: what is held is the image before's.
   const contract = directLightResources(rt)
   bindBlendGroups(rt, device, contract)
   rt.timing.transparentPrepareMs += msSince(cpuStart)
-  if (water) encodePoint(rt, 'markedLayers', device, encoder, rt.run.gate.cam)
-  if (front) encodeFrontPass(rt, device, encoder)
+  encodeFrontPass(rt, device, encoder)
 }
 
 /**

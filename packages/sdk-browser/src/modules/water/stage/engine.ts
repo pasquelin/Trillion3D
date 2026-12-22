@@ -6,4 +6,4 @@
  * through that door, so the stage behind it would close a ring through the blend's shader. The
  * stage's file stands at the module's root.
  */
-export { waterTraces, waterWgsl } from '../waterStageWgsl.ts'
+export { waterWgsl } from '../waterStageWgsl.ts'
