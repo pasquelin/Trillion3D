@@ -85,9 +85,9 @@ const layerMarksStageWgsl = ({ graphs, translucentShadow }: LayerMarkSource) => 
  let reads=PagedShadowSurfaceReads(${reads.sun}||(water&&pagedShadowMarking.waterSunProjected!=0u),${reads.reachesLocal},${reads.local});
  var axis=vec3f(0.0);
  if(reads.tracesSuns||(reads.readsLocals&&reads.tracesLocals)){
-  blendPhysicalBegin(in,g);
-${graphs.length ? '  blendGraphLobes(g.graph);\n' : ''}  let s=blendSurface(in,front,g,base);
-  // A thin surface, lit through its back, is read at its raw point; the water's stage reads no such colour.
+  // Its lobes are not begun: they move neither the normal nor the colour through the back.
+  let s=blendSurface(in,front,g,base);
+  // A thin surface, lit through its back, is read at its raw point; the water's stage reads no such colour: pushed whatever its record holds.
   if(water||all(s.subsurface==vec3f(0.0))){axis=normalize(s.N);}
  }
  pagedShadowMarkSurface(in.view,axis,in.position,reads,pagedShadowMarginSide(strided.x/pagedShadowMarking.markStride.x));
@@ -106,7 +106,7 @@ export const layerMarksShader = (
   const { clipping, graphs, offsets } = source
   return cutBlendByPixel(
     wgslModule(
-      // The lobed layout: the fragment reads a layer's lobes and its second UV set (`blendPhysicalBegin`).
+      // The lobed layout: a normal map may read the second UV set (`blendUv`).
       blendVertexWgsl(
         true,
         clipping,
