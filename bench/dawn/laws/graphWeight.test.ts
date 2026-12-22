@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import type { PreparedSceneTables } from '../../../packages/sdk-core/src/scene/core/tableContracts.ts'
 import { cellWorld } from '../../../packages/sdk-browser/src/geometry/hlod/cellWorld.fixture.ts'
@@ -32,6 +35,21 @@ test('a world graph weighs its files, its heaviest cell alone, and what its acto
   )
 })
 
-test('a point of no cooked scene, or of one not cooked, has no graph', () => {
-  assert.deepEqual([graphOf(null), graphOf('world-hlod-7')], [{}, {}])
+test('a cooked scene is weighed in the folder its manifest points at; no manifest, no graph, no weight', () => {
+  const root = mkdtempSync(join(tmpdir(), 'graph-weight-')),
+    manifest = join(root, 'manifest.json')
+  try {
+    assert.deepEqual([graphOf(null), graphOf(manifest)], [{}, {}])
+    mkdirSync(join(root, 'key'))
+    writeFileSync(manifest, JSON.stringify({ url: 'key/clusters.json' }))
+    assert.deepEqual(graphOf(manifest), {}, 'a scene compiled without HLOD')
+    const { spec, ...dag } = cellWorld()
+    const tables = { materials: [], textures: [], hlodMaterials: [] }
+    writeFileSync(join(root, 'key', 'world-roots.table'), encodeWorldRoots(spec))
+    writeFileSync(join(root, 'key', 'world-roots.dag'), encodeWorldRootsDag(dag))
+    writeFileSync(join(root, 'key', 'scene-tables.json'), JSON.stringify(tables))
+    assert.equal(graphOf(manifest)['graph clusters'], dag.clusters.length)
+  } finally {
+    rmSync(root, { recursive: true })
+  }
 })

@@ -1,6 +1,7 @@
 // What a cooked law scene's world graph weighs, read off its cache, beside the engine's own
 // counters: its cells, its clusters, the heaviest cell's records — what one region costs once each
 // streams alone (`worldRootsCell.ts`) —, and, apart, the part of the scene tables its actors wear.
+import { readJson } from '../../../scripts/git/repository-files.ts'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
@@ -16,7 +17,6 @@ import {
   SCENE_TABLES_FILE,
   type PreparedSceneTables,
 } from '../../../packages/sdk-core/src/scene/core/tableContracts.ts'
-import { manifestOf } from './cook.ts'
 
 /** The bytes `cell`'s records take, written alone as fixed-size records: 64 of header, 56 a bundle,
  *  188 a cluster, 64 a group, 128 a node, 4 a listed rank. */
@@ -85,10 +85,12 @@ export function graphWeight(
   }
 }
 
-/** The weight of the cooked scene `scene`'s world graph, nothing for one without. */
-export function graphOf(scene: string | null): Record<string, number> {
-  if (scene === null) return {}
-  const folder = dirname(manifestOf(scene)),
+/** The weight of the world graph of the cooked scene at `manifest`, whose `url` points into the
+ *  cache's own folder; nothing for a scene without one. */
+export function graphOf(manifest: string | null): Record<string, number> {
+  if (manifest === null || !existsSync(manifest)) return {}
+  const { url } = readJson(manifest) as { url: string }
+  const folder = join(dirname(manifest), dirname(url)),
     read = (file: string) => readFileSync(join(folder, file))
   if (!existsSync(join(folder, WORLD_ROOTS_FILE))) return {}
   return graphWeight(
