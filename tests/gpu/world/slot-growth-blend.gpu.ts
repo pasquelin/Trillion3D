@@ -119,7 +119,7 @@ test('a transparent crowd is drawn whole while its cut takes more slots', async 
   const errors: string[] = []
   const grown = await runOnDawn(comeNear, 64, errors),
     whole = await runOnDawn(comeNear, undefined, errors)
-  assert.deepEqual(errors, [], 'no command names a table let go')
+  assert.deepEqual(errors, [], 'no page error')
   console.log(JSON.stringify({ slots: [grown.slots, whole.slots], growing: grown.growing }))
   assert.ok(grown.held && whole.held, 'both views held')
   assert.ok(grown.slots[0] > 0 && grown.slots[1] > grown.slots[0], 'the cut took more slots')
