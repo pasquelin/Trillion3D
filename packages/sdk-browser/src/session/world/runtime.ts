@@ -19,6 +19,7 @@ import {
   handingOf,
   openedOf,
   settledOf,
+  worldOnItsWay,
   type ImageWait,
 } from './readiness.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
@@ -84,7 +85,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   // A model destroyed is forgotten by the next reconcile, asked now.
   contents.watch.asked = schedule
   const frame = worldFrame(parts, apply)
-  const unwatch = watchDrawn(inputs, state)
+  const unwatch = watchDrawn(parts, reopens)
   scene._link = createWorldLink({
     ...{ contents, lights, invalidate, relight, repicture, schedule },
     sky: inputs.modules.scene,
@@ -95,18 +96,23 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   return Object.assign(handle, drawnOf(contents))
 }
 
-/** A scene holding something that has drawn nothing says why, once (`openWatch.ts`); a headless
- *  world, which draws nothing by its nature, says nothing, nor does one its page told not to draw
- *  (`world.drawing`) — behind a loading screen, by its page's word. Returns the watch's end, the
- *  world's disposal's: a disposed world is let go of at once, not once the watch's timer fired. */
-function watchDrawn(inputs: WorldRuntimeInputs, state: WorldRuntimeParts['state']) {
+/** A scene holding something that has drawn nothing says what it waits for, or that nothing is on
+ *  its way, once each (`openWatch.ts`); a headless world, which draws nothing by its nature, says
+ *  nothing, nor does one its page told not to draw (`world.drawing`) — behind a loading screen, by
+ *  its page's word. Returns the watch's end, the world's disposal's: a disposed world is let go of
+ *  at once, not once the watch's timer fired. */
+function watchDrawn(parts: WorldRuntimeParts, reopens: WorldReopens) {
+  const { inputs, state } = parts
   if (inputs.headless) return () => {}
   return watchFirstFrame(() => {
     if (inputs.drawn() || state.disposed || !inputs.scene.children.length) return null
     if (!inputs.drawing()) return null
-    return state.explorer
-      ? 'its session is open and draws nothing'
-      : `no session has opened, ${state.closed}`
+    return {
+      at: state.explorer
+        ? 'its session is open and draws nothing'
+        : `no session has opened, ${state.closed}`,
+      waits: worldOnItsWay(parts, reopens),
+    }
   })
 }
 

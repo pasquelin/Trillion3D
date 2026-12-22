@@ -266,6 +266,10 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  the session, none once that image is shown — what a world's loading says
    *  (`../world/loading/state.ts`). It walks the roots: read at a person's pace, never each frame. */
   firstImageFields(): { built: number; waited: number }
+  /** What is on its way to the session's images, in words, empty with nothing: its programs in
+   *  flight by name, its targets and tables, its pages, its texture tiles
+   *  (`../../frame/loop/deviceAnswer.ts`, `engineOnItsWay`). Read by a report, never by a frame. */
+  onItsWay(): string[]
   /** A partition's load blocks on slow streaming (`blocked`), or blocks no more
    *  (`../../geometry/partition/slowStreaming.ts`): meanwhile no image is presented
    *  (`../../frame/loop/firstImage.ts`). Told only as it moves. */

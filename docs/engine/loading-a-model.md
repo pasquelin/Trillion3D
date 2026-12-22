@@ -133,3 +133,10 @@ tab with Hero: the time from the page's navigation to the `first-image` diagnost
 (`sinceNavigationMs`), and from the last page read to it; then the same build again (Metal's cache
 warm). The trace of why each frame was held (`world.diagnostic.why`) names the compiles the frames
 waited for (`heldCompiles`).
+
+A world that has drawn no frame 10 s after it began says why (`session/openWatch.ts`): as an
+information, what is on its way — its programs that compile, by name, its pages, its texture tiles,
+its device's targets and tables, its objects joining (`worldOnItsWay`, `Engine.onItsWay`) —, once;
+as a warning only where nothing is on its way, looked at again every 10 s. A slow compile on a busy
+machine is a wait, not a fault. `tests/gpu/water/thin-water.gpu.ts` prints when each step of its
+worlds' loading began (`steps`) and what their programs took (`programs`).

@@ -426,6 +426,24 @@ export function heldCompiles(device: GPUDevice | undefined) {
   return labels
 }
 
+/** The names a line of the console says at most of the programs compiling (`compilingWords`). */
+const NAMED = 8
+
+/** The programs in flight on `device` — a session's handle its own, the device itself its sessions'
+ *  too (`beneath`) —, in the words of what a load waits for (`../../session/openWatch.ts`), whatever
+ *  waits for each: an object's classes, which no frame waits for, hold its joining the session
+ *  (`../../placement/append/classGate.ts`). Those the frames wait for first, a name once; none in an
+ *  empty list. Read as a load is reported, never by a frame. */
+export function compilingWords(device: GPUDevice | undefined): string[] {
+  if (!device) return []
+  const names = new Set(heldCompiles(device))
+  for (const compiles of [ledgers.get(device)?.compiles, beneath.get(device)])
+    for (const { label } of compiles?.values() ?? []) names.add(label)
+  if (!names.size) return []
+  const more = names.size > NAMED ? ` and ${names.size - NAMED} more` : ''
+  return [`programs compiling: ${[...names].slice(0, NAMED).join(', ')}${more}`]
+}
+
 /** Whether a compile the frames drawn on `device` wait for is in flight: the frame gate reads it at
  *  every frame (`deviceAnswering`), so it allocates nothing. */
 export const pipelinesCompiling = (device: GPUDevice | undefined) =>

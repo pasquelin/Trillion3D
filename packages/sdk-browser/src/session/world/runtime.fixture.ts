@@ -133,6 +133,8 @@ export function sessionStandIn() {
     /** No optional family on its way, no wait for pages drawing: every frame draws
      *  (`../familyUse.ts`). */
     frameWaits: (): Promise<void> | undefined => undefined,
+    /** Nothing on its way to its images. */
+    onItsWay: (): string[] => [],
     dispose() {},
   }
   return { session, written }
