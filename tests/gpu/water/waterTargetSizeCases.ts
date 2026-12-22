@@ -37,6 +37,9 @@ export interface TargetSizeCase {
 /** A culling that keeps the whole refraction: its mask is drawn, and the listed tiles alone are copied. */
 const MASKED = { thinWaterRefractionCulling: true, thinWaterRefractionDistanceCulling: 1000 }
 
+/** The fog laid on the scene seen through the water as well as on the water. */
+const FOG_BEHIND = { thinWaterUnderwaterFogWhenCameraIsAboveWater: true }
+
 /** The cases, the reflection off in all. */
 export const CASES: Readonly<Record<string, TargetSizeCase>> = {
   defaults: { settings: {} },
@@ -45,11 +48,30 @@ export const CASES: Readonly<Record<string, TargetSizeCase>> = {
   masked: { settings: MASKED },
   rescaled: { settings: MASKED, from: 0.584375 },
   fogged: { settings: { thinWaterRefractionDownsample: 2 }, fog: true },
+  'fogged behind': { settings: { ...FOG_BEHIND, thinWaterRefractionDownsample: 1 }, fog: true },
+  'halved, fogged behind': {
+    settings: { ...FOG_BEHIND, thinWaterRefractionDownsample: 2 },
+    fog: true,
+  },
   'odd targets': { settings: { ...MASKED, thinWaterRefractionDownsample: 2 }, view: 'odd' },
 }
 
 /** The fog of the case that has one: seen, and thin enough that the bars still show through it. */
 export const FOG = { color: [0.2, 0.3, 0.4], density: 0.1 }
+
+/** The light `light` seen through `distance` metres of the fog: `exp(−density · distance)` of it, the rest the fog's own. */
+const fogged = (light: readonly number[], distance: number) => {
+  const through = Math.exp(-FOG.density * distance)
+  return light.map((c, i) => c * through + FOG.color[i]! * (1 - through))
+}
+
+/** The floor's light (linear) at the centre of a case's image, straight under the eye: fogged over its own distance where the
+ *  case lays the fog behind the water, dimmed by the water, then fogged over the distance of the water. */
+export function floorSeen({ settings, fog }: TargetSizeCase) {
+  const behind = fog && settings.thinWaterUnderwaterFogWhenCameraIsAboveWater === true
+  const dimmed = (behind ? fogged(FLOOR, EYE) : FLOOR).map((c, i) => c * THROUGH[i]!)
+  return fog ? fogged(dimmed, EYE - WATER.height) : dimmed
+}
 
 /** Display levels a flat colour may round to, and display pixels an edge may move: the copy's bilinear read blurs
  *  one by half a texel of it. */
