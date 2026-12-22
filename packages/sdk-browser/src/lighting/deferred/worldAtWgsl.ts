@@ -25,7 +25,7 @@ import { pixelToNdc, unprojectPoint } from '../../../../math/src/wgsl/projection
  *  as-is pixel (`view.ts`, `writeSource`); `viewProjection` the matrix the surfaces were drawn with, the
  *  inverse of `inverseViewProjection`'s, which a point is projected by; `contact` the camera's
  *  forward axis (`xyz`, unit) and the tangent of half its vertical field (`w`, 1 under an orthographic
- *  camera) (`writeContactShadows`); `reflection` the look of the light a surface reflects, the contrast it is raised to about the mid grey (`x`) and the
+ *  camera) (`writeProjection`); `reflection` the look of the light a surface reflects, the contrast it is raised to about the mid grey (`x`) and the
  *  scale it is multiplied by (`y`), before the environment BRDF weighs it (`writeReflectionLook`; `zw` unused). The environment's irradiance and fog travel with the lights. */
 export const VIEW_LAYOUT = fieldLayout('View', [
   ['inverseViewProjection', 'mat4x4f'],
