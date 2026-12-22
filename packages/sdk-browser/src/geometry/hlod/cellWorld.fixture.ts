@@ -3,10 +3,8 @@
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { manifestCulling } from '../dag/culling.fixture.ts'
 import { flatChain, worldPage } from './worldRootsPages.fixture.ts'
-import {
-  WORLD_ROOTS_ROW_BYTES,
-  WORLD_ROOTS_VERSION,
-} from '../../../../sdk-core/src/contracts/writtenFormats.ts'
+import { WORLD_ROOTS_ROW_BYTES } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
+import { SHARED_ROOTS_VERSION } from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
 import type { ClusterGroup } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { WorldRootsCluster } from '../../../../sdk-core/src/manifest/worldRootsDag.fixture.ts'
 import {
@@ -108,7 +106,7 @@ export function cellWorld(mixed = false, shape = SHAPE) {
     (a, b) => a.bundle - b.bundle || a.offset - b.offset,
   )
   const spec: WorldRootsSpec = {
-    version: WORLD_ROOTS_VERSION,
+    version: SHARED_ROOTS_VERSION,
     payload: {
       url: 'world-roots.bin',
       sha256: 'd'.repeat(64),
