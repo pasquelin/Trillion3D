@@ -1,6 +1,7 @@
 // The played engine's word on its joins (`worldSettles.ts`, #1710), on a world of the engine itself
 // over the mock device, its frames driven by the bench: it settles while they go on, and a
-// deterministic play's loading ends at the same image however long the machine compiles.
+// deterministic play's loading ends at the same image however long the machine takes to compile a
+// program or to digest a geometry.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
@@ -12,6 +13,7 @@ import {
   pageWorld,
   quietPage,
 } from '../../../packages/sdk-browser/src/session/world/drawingWorld.fixture.ts'
+import { countDigests } from '../../kit/digests.ts'
 import { countDeviceAnswers } from '../machine/deviceAnswers.ts'
 import { createClock, runFrames, settleLoading, type FrameRig } from './frames.ts'
 import { idleGpu } from './idleGpu.fixture.ts'
@@ -22,9 +24,27 @@ const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 
 type Asks = Record<string, (descriptor: unknown) => Promise<unknown>>
 
+/** The digests asked until the end of `t` answered `lateMs` after the platform's own, counted as the
+ *  bench's page counts them. */
+function slowDigests(t: TestContext, lateMs: number) {
+  const { subtle } = crypto
+  const { digest } = subtle
+  const late: typeof digest = async (algorithm, data) => {
+    const answer = await digest.call(subtle, algorithm, data)
+    if (lateMs) await new Promise((done) => setTimeout(done, lateMs))
+    return answer
+  }
+  const set = (value: typeof digest) =>
+    Object.defineProperty(subtle, 'digest', { value, configurable: true, writable: true })
+  set(late)
+  countDigests()
+  t.after(() => set(digest))
+}
+
 /** A deterministic play's rig on a world of the engine holding a box, each program asked aside
- *  answered `compileMs` later; the images it drew. */
-async function engineRig(t: TestContext, compileMs: number) {
+ *  answered `compileMs` later and each digest `digestMs` later; the images it drew. */
+async function engineRig(t: TestContext, compileMs: number, digestMs = 0) {
+  slowDigests(t, digestMs)
   const env = process.env.BENCH_FIXED_STEP_MS
   process.env.BENCH_FIXED_STEP_MS = String(STEP_MS)
   const scope = globalThis as { requestAnimationFrame?: unknown; cancelAnimationFrame?: unknown }
@@ -88,9 +108,9 @@ test('the engine’s word on its joins settles while the bench drives the frames
 const JOINS_AT = 55
 
 /** The images of a loading, an object joining as it ends, on a machine that takes `compileMs`
- *  a program; the programs it compiled. */
-async function loadingImages(t: TestContext, compileMs: number) {
-  const { rig, add, drawn, programs } = await engineRig(t, compileMs)
+ *  a program and `digestMs` a digest; the programs it compiled. */
+async function loadingImages(t: TestContext, compileMs: number, digestMs = 0) {
+  const { rig, add, drawn, programs } = await engineRig(t, compileMs, digestMs)
   const clock = createClock()
   clock.frozen = true
   await runFrames(rig, clock, 4)
@@ -105,12 +125,20 @@ async function loadingImages(t: TestContext, compileMs: number) {
 
 test('a deterministic play’s loading ends at the same image on a fast machine and a slow one', async (t) => {
   const seen: { images: number; programs: number }[] = []
-  for (const compileMs of [0, 5, 40])
-    await t.test(`${compileMs} ms a program`, async (each) => {
-      seen.push(await loadingImages(each, compileMs))
+  for (const [compileMs, digestMs] of [
+    [0, 0],
+    [5, 0],
+    [40, 0],
+    [0, 40],
+  ])
+    await t.test(`${compileMs} ms a program, ${digestMs} ms a digest`, async (each) => {
+      seen.push(await loadingImages(each, compileMs, digestMs))
     })
   assert.ok(seen[0].programs > 0, 'the object asked programs of its own')
-  assert.deepEqual(seen, [seen[0], seen[0], seen[0]])
+  assert.deepEqual(
+    seen,
+    seen.map(() => seen[0]),
+  )
 })
 
 test('an image of the engine is told incomplete from an object’s join to the last of its programs, in the gaps between them too; a calm scene or one that moves without end never', async (t) => {
