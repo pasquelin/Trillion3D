@@ -86,8 +86,8 @@ function capturedPoses(scenario: Scenario) {
 /**
  * Draws frames, `pose` played before each, until the pages have landed (`settleLoading`) and the
  * engine calls the view settled `SETTLED_IMAGES` images in a row — held still where `held` asks it,
- * unless the engine never holds it in `HOLD_IMAGES` images. Resolves to whether it was held still,
- * and the programs compiling as its last image ended; throws past `timeoutMs`.
+ * unless the engine never holds it in `HOLD_IMAGES` images. Resolves to whether it was held still;
+ * throws past `timeoutMs`.
  */
 async function settleView(
   rig: FrameRig,
@@ -100,10 +100,8 @@ async function settleView(
   await settleLoading(rig, clock, timeoutMs)
   /** What the engine said of the last image: reset before each frame, written by its `onFrame`. */
   let last: { settled: boolean; still: boolean }
-  let compiling: readonly string[] = []
   const off = rig.world.onFrame(({ metrics }) => {
     last = { settled: settledImage(metrics), still: metrics.frameVerdict === 'still' }
-    compiling = rig.gpu.answers.programs.flying()
   })
   const time = await rig.world.diagnostic.time.open({ every: READER_EVERY })
   const start = performance.now()
@@ -116,9 +114,8 @@ async function settleView(
       await runFrames(rig, clock, 1, pose, time)
       settled = last.settled ? settled + 1 : 0
       still = last.still ? still + 1 : 0
-      if (still >= SETTLED_IMAGES) return { held: true, compiling }
-      if (settled >= SETTLED_IMAGES && (!held || image >= HOLD_IMAGES))
-        return { held: false, compiling }
+      if (still >= SETTLED_IMAGES) return true
+      if (settled >= SETTLED_IMAGES && (!held || image >= HOLD_IMAGES)) return false
     }
   } finally {
     off()
@@ -203,9 +200,10 @@ export async function abPlay(options: BenchOptions) {
     for (const side of sides) {
       apply(side)
       rig.log?.segment(`${side.name}:capture ${name}`)
-      const view = await settleView(rig, clock, timeoutMs, posedAt({ from: pose }), true)
+      const held = await settleView(rig, clock, timeoutMs, posedAt({ from: pose }), true)
       if (!canvas.current) throw new Error('BENCH_AB: the canvas holds no image to read')
-      read.push({ ...view, ...(await readRgba(gpu, device, canvas.current)) })
+      const incomplete = opened.scene.incomplete ?? undefined
+      read.push({ held, incomplete, ...(await readRgba(gpu, device, canvas.current)) })
     }
     const diff = compareImages(read[0].rgba, read[1].rgba, { alpha: false })
     images.push({

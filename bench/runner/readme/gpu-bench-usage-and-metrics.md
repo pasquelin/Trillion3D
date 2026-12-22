@@ -68,8 +68,10 @@ until its programs are compiled, and holds no frame, so no program compiles, the
 its joins are through (`settledOf`, `capture/worldSettles.ts`; an older one says nothing), and 20
 images were drawn since. The textures' grace counts from there too, and the settling of a variant
 waits for the same. Every such limit counts from the last program that landed; one that never lands
-ends the play by its name (`BENCH_PROGRAMS`). A capture taken while one compiles names it in its
-record and in the report, and every comparison with it is void (`report/voidPairs.ts`).
+ends the play by its name (`BENCH_PROGRAMS`). A capture an object may be missing from — a program
+in flight, one landed within 20 images, a join under way — says why in its record and in the report,
+and every comparison with it is void (`report/voidPairs.ts`): it sets no threshold and no anchor, and
+a ghost run whose captures are all void fails (`BENCH_GHOST_VOID`), unless it asks late programs.
 `BENCH_LATE_PROGRAMS` counts on the wall clock, on a deterministic play too: which image a late
 program reaches moves with the machine's speed. A ghost run's worlds play on the engine's deterministic mode,
 and so do those of a run drawn in a view (`--view`) (`fixedTimeStep` of the display's 8.33 ms, or

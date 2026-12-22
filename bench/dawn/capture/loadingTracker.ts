@@ -1,7 +1,7 @@
 // When the bench's loading is over (`settleLoading`, `./frames.ts`): the engine's counters of what
 // still arrives, read at each image drawn, quiet for so many images in a row with no page in flight,
 // and the scene whole (`./programWait.ts`): no program compiling, no object joining.
-import type { createSceneQuiet } from './programWait.ts'
+import type { SceneQuiet } from './programWait.ts'
 
 /** The engine counters that say the pages are still arriving: the geometry pages loaded and the
  *  texture tiles served, which only grow. */
@@ -12,7 +12,7 @@ const IN_FLIGHT = 'pagesLoading'
 /** After so long the texture tiles still arriving no longer hold the loading: the geometry alone
  *  does. A deterministic play counts it in images — about those 30 s draw at the bench's display —,
  *  so its loading ends at the same image whatever the machine's speed (#1598). */
-export const LOADING_TEXTURES_MS = 30_000
+const LOADING_TEXTURES_MS = 30_000
 export const LOADING_TEXTURES_IMAGES = 720
 
 /** One number of the metrics, or the named failure of a bench whose engine does not report it. */
@@ -32,7 +32,7 @@ function loadingMetric(metrics: Record<string, unknown> | null | undefined, key:
  * pixels read is found late, none is evicted). `push` takes the metrics of each image drawn and
  * answers whether the loading is over; a metric the engine does not report fails the bench by name.
  */
-export function createLoadingTracker(quiet: number, scene: ReturnType<typeof createSceneQuiet>) {
+export function createLoadingTracker(quiet: number, scene: SceneQuiet) {
   let geometry = '',
     tiles = 0,
     flying = 0,

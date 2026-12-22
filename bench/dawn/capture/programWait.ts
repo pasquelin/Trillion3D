@@ -27,7 +27,8 @@ export const programsText = (labels: readonly string[]) =>
     : '0'
 
 /** Asks `settles` again each time it answered: `joining` says, at each image, whether the last ask
- *  is still out. One that failed counts as out, and is asked again. */
+ *  is still out, `out` whether it is now. One that failed counts as out, and is asked again;
+ *  `text` says so, with its error. */
 function watchJoins(settles: Settles) {
   let out = false,
     failed: string | null = null
@@ -43,11 +44,21 @@ function watchJoins(settles: Settles) {
     )
   }
   ask()
+  let said: string | null = null
   return {
     joining() {
       const joining = out || failed !== null
+      said = failed
       if (!out) ask()
       return joining
+    },
+    get out() {
+      return out || failed !== null
+    },
+    /** The joins under way, with the error of an ask that failed. */
+    get text() {
+      const error = failed ?? said
+      return `objects still joining${error ? ` (the engine's word failed: ${error})` : ''}`
     },
   }
 }
@@ -62,15 +73,27 @@ export function createSceneQuiet(
   const joins = settles ? watchJoins(settles) : null
   let landed = programs.landed(),
     still = 0,
-    joining = false,
-    busy = false
+    busy = false,
+    /** What the last image that found the scene changing found, `null` before any. */
+    change: string | null = null
+  /** What still changes the scene, the programs `flying`, one landed since the last image
+   *  (`fresh`), an object that joins (`joining`); `null` for nothing. */
+  const changing = (flying: readonly string[], fresh: boolean, joining: boolean) => {
+    const found = [
+      ...(flying.length ? [`programs compiling ${programsText(flying)}`] : []),
+      ...(fresh && !flying.length ? ['a program landed'] : []),
+      ...(joining ? [joins!.text] : []),
+    ]
+    return found.length ? found.join(', ') : null
+  }
   return {
     push() {
       const now = programs.landed()
-      joining = joins?.joining() ?? false
-      busy = programs.flying().length > 0 || now !== landed || joining
+      const found = changing(programs.flying(), now !== landed, joins?.joining() ?? false)
+      busy = found !== null
       landed = now
       still = busy ? 0 : still + 1
+      change = found ?? change
     },
     get quiet() {
       return still >= images
@@ -81,10 +104,28 @@ export function createSceneQuiet(
     },
     /** What the last image waited for. */
     get text() {
-      return `programs compiling ${programsText(programs.flying())}${joining ? ', objects still joining' : ''}`
+      return (busy && change) || 'no program compiling'
+    },
+    /** Why the last image may miss an object — a program or a join under way, or through less than
+     *  `images` images before it —, `null` for a whole one: a scene no program nor join was seen
+     *  to change is whole from its first image, however much it moves. */
+    get incomplete() {
+      if (change && still < images) return still ? `${change} ${still} images before` : change
+      return joins?.out ? joins.text : null
+    },
+    /** For an image drawn aside from now, frame of no world (a reference): why it may miss an
+     *  object, read as it ends — a program or a join under way then, or a program that was in
+     *  flight as it began and landed among its samples —, `null` for a whole one. */
+    aside() {
+      const before = programs.landed(),
+        begun = programs.flying().length > 0
+      return () =>
+        changing(programs.flying(), begun && programs.landed() !== before, joins?.out ?? false)
     },
   }
 }
+
+export type SceneQuiet = ReturnType<typeof createSceneQuiet>
 
 /** A wait's limit, counted from the last program that landed, never from the start: a busy machine
  *  compiles a world's programs slowly, one after another. The call throws once past it — by the
