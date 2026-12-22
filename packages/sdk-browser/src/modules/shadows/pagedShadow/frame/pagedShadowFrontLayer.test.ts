@@ -6,7 +6,12 @@ import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { viewMarking } from '../markingPass.ts'
-import { marksWater, viewMarkingOf } from './pagedShadowFrontLayer.ts'
+import {
+  drawsFrontBeforeMarking,
+  drawsWaterBeforeMarking,
+  marksWater,
+  viewMarkingOf,
+} from './pagedShadowFrontLayer.ts'
 
 const runtime = (context: object, water = true) =>
   ({
@@ -41,3 +46,34 @@ for (const froxels of [false, true]) {
     assert.ok(!view({ shadowMarkPixelPages: false }), 'no page marked: no water depth ahead of it')
   })
 }
+
+test('the layers are drawn before the marking for a sun, and for a local light where the surfaces read its shadow', () => {
+  const draws = (
+    suns: number,
+    locals: number,
+    { quality = 1, localShadows = false, asked = false, buffer = {} as object | null } = {},
+  ) => {
+    const rt = Object.assign(runtime({}), {
+      gpu: { device: {} },
+      vis: { blendPipelines: { translucentShadow: { local: asked } } },
+      setup: { translucentShadow: { quality, localShadows } },
+      lights: {
+        store: { unlit: false, shadowedSuns: suns, shadowedLocals: locals },
+        pagedShadow: {},
+        buffer,
+      },
+    })
+    Object.assign(rt.views, { active: { overrides: { lighting: true } } })
+    return [drawsFrontBeforeMarking(rt), drawsWaterBeforeMarking(rt)]
+  }
+  const both = [true, true],
+    none = [false, false]
+  assert.deepEqual(draws(1, 0), both, 'a sun')
+  assert.deepEqual(draws(0, 1), none, 'a local light whose shadow no surface reads')
+  assert.deepEqual(draws(0, 1, { localShadows: true }), both, 'the project reads it')
+  assert.deepEqual(draws(0, 1, { asked: true }), both, 'a surface asks it')
+  assert.deepEqual(draws(0, 0, { localShadows: true }), none, 'no light casts')
+  // One sample of the map a fragment: the water alone is marked, at its raw point.
+  assert.deepEqual(draws(1, 1, { quality: 0, localShadows: true }), [false, true])
+  assert.deepEqual(draws(1, 1, { buffer: null, localShadows: true }), none, 'no light yet')
+})

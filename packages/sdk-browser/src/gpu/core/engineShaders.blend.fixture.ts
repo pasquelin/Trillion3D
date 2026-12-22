@@ -1,6 +1,7 @@
 // The blend passes' shaders of the engine's shader fixture (`engineShaders.fixture.ts`): the transparent pass's graphs, its transmissive stages, the clipped and the per-vertex
 // variants.
 
+import type { TranslucentShadow } from '../../lighting/direct/shadowWgsl.ts'
 import '../../materials/graph/compilerHeld.fixture.ts'
 import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWgsl.ts'
 import { blendFrontShader, blendFrontSplitShader } from '../../blend/frontStageWgsl.ts'
@@ -49,6 +50,24 @@ function waterGraphPrograms() {
   return [program]
 }
 
+/** The water's module where it reads its shadows as `translucentShadow`. */
+const waterReceivers = (translucentShadow: TranslucentShadow) =>
+  blendShader(
+    {},
+    {
+      translucentShadow,
+      water: waterWgsl(
+        {},
+        undefined,
+        undefined,
+        !!translucentShadow.materials,
+        undefined,
+        false,
+        translucentShadow,
+      ),
+    },
+  )
+
 export const BLEND_SHADERS: Record<string, string> = {
   // The transmissive stages (`../../blend/transmission/transmitWgsl.ts`), the dual blend where
   // the device grants it.
@@ -88,6 +107,13 @@ export const BLEND_SHADERS: Record<string, string> = {
   BLEND_DIAGNOSTIC: blendShader({}, { diagnostic: DIAGNOSTIC_BLEND_WGSL }),
   // The thin water's stage (`../../modules/water/waterStageWgsl.ts`) in the blend module.
   BLEND_WATER: blendShader({}, { water: waterWgsl({}) }),
+  // The depth pass that writes the receivers (`fsWaterReceiver`): the project traces, or a surface asks.
+  BLEND_WATER_RECEIVERS: waterReceivers({ quality: 1, localShadows: true }),
+  BLEND_WATER_RECEIVERS_ASKED: waterReceivers({
+    quality: 0,
+    localShadows: false,
+    materials: { directionalTrace: true, localTrace: true, local: true },
+  }),
   // And its variant for a world that holds an exclusion volume: the body's rank in the vertex stage's extras and the cut in the fragments.
   BLEND_WATER_EXCLUSION: blendShader(
     {},

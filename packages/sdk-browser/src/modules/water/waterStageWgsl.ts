@@ -1,7 +1,8 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { FLAG_DIAGNOSTIC_VIEW, FLAG_UNLIT_VIEW } from '../../visibility/types.ts'
 import { declaredLightingSplitWgsl } from '../../lighting/direct/declaredLightingWgsl.ts'
-import { translucentMarksFrom } from '../../lighting/direct/shadowWgsl.ts'
+import { translucentMarksFrom, type TranslucentShadow } from '../../lighting/direct/shadowWgsl.ts'
+import { WATER_RECEIVER } from '../../lighting/shadows/pagedShadow/waterReceiver.ts'
 import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import {
   DEFAULT_TRANSLUCENT_SCENE,
@@ -17,7 +18,12 @@ import {
   stageSurface,
   type StageOptions,
 } from '../../blend/stageOptions.ts'
-import { MODEL_FLAG, fogFreeFlag, modelFlag } from '../../materials/surface/surfaceModelWord.ts'
+import {
+  MODEL_FLAG,
+  TRANSLUCENT_SHADOW_MARK,
+  fogFreeFlag,
+  modelFlag,
+} from '../../materials/surface/surfaceModelWord.ts'
 import { LIT_VIEW } from '../../lighting/direct/litViewWgsl.ts'
 import { blendViewSurfaceWgsl } from '../../blend/litViewWgsl.ts'
 import { SURFACE_F0_WGSL } from '../../materials/surface/surfaceSpecular.ts'
@@ -241,6 +247,30 @@ const waterDepthWgsl = (
 }
 `
 
+/** Whether some water of a program that reads its shadows as `read` traces one: the project's switch, or a surface's own ask. The classic
+ *  shadow maps ask every page they draw, whatever the water reads. */
+export const waterTraces = ({ quality, materials, classic }: TranslucentShadow) =>
+  !classic && (quality > 0 || !!materials?.directionalTrace || !!materials?.localTrace)
+
+/** The entry `fsWaterReceiver`, the depth pass drawn ahead of the page marking in a program that traces its shadows: beside the depth, the
+ *  normal the shading shades with, after the normal map, and the kinds of light it traces (`WATER_RECEIVER`) — what its receiver is
+ *  pushed by, so that the pages marked are the ones it reads. */
+const waterReceiverWgsl = (shade: CloudVertexText, { quality }: TranslucentShadow) => `
+@fragment fn fsWaterReceiver(in:VSOut,@builtin(front_facing) front:bool)->@location(0) vec4f{${shade.entry}
+ let g=blendGrads(in);
+ let base=blendBase(in,g);
+ if(!waterKeeps(in,base,front)){discard;return vec4f(0.0);}
+ let s=blendLayerBegin(in,front,g,base);
+${
+  quality > 0
+    ? ` let traces=${WATER_RECEIVER.tracesSuns | WATER_RECEIVER.tracesLocals}u;`
+    : ` ${translucentMarksFrom('in.ids.y')}
+ let traces=select(0u,${WATER_RECEIVER.tracesSuns}u,(translucentShadowBits&${TRANSLUCENT_SHADOW_MARK.directionalTrace}u)!=0u)|select(0u,${WATER_RECEIVER.tracesLocals}u,(translucentShadowBits&${TRANSLUCENT_SHADOW_MARK.localTrace}u)!=0u);`
+}
+ return vec4f(s.N,f32(traces));
+}
+`
+
 /**
  * THE WATER'S FRAGMENT (`fsWater`), the colour of a pixel of thin water, written over the
  * scene (no blend: the scene behind is read from its copy, `waterVolume`): the surface lit by the
@@ -257,9 +287,9 @@ const waterDepthWgsl = (
  * lit image the water is lit as the view lights an opaque surface (`blendViewSurface`: the lighting view's grey, no specular, no
  * emission), and every view but the lighting one writes its term in place of the lit water (`waterViewText`).
  */
-const waterStage = (o: StageOptions, exclusion: boolean) =>
+const waterStage = (o: StageOptions, exclusion: boolean, traced?: TranslucentShadow) =>
   wgslBlock(
-    `WATER_STAGE_WGSL(${stageLabel(o)})`,
+    `WATER_STAGE_WGSL(${stageLabel(o)}${traced ? `, receivers${traced.quality > 0 ? '' : ' asked'}` : ''})`,
     [
       ...stageImports(o),
       WATER_VOLUME_WGSL,
@@ -282,7 +312,8 @@ const waterStage = (o: StageOptions, exclusion: boolean) =>
       waterLitWgsl(o) +
       waterFragmentTailWgsl(o.shade) +
       waterCompositeWgsl() +
-      waterDepthWgsl(o.shade),
+      waterDepthWgsl(o.shade) +
+      (traced ? waterReceiverWgsl(o.shade, traced) : ''),
   )
 
 /**
@@ -291,7 +322,8 @@ const waterStage = (o: StageOptions, exclusion: boolean) =>
  * module's text is otherwise what it was. The water casts no contact shadow ray of its own: its prologue is the
  * water's (`stagePrologue`), which sets no ask (`asksContact`), so its ray never marches, while its lights are
  * the module's (`scene`, as the transmissive stages' are, one text of the split term's functions in a module that holds
- * both); where the scene holds contact shadows, the water's light block holds the code.
+ * both); where the scene holds contact shadows, the water's light block holds the code. `shadow`, how the program reads its shadows:
+ * where its water traces some (`waterTraces`), it holds the depth pass that writes the receivers too (`fsWaterReceiver`).
  */
 export const waterWgsl = (
   key: Partial<ContractKey>,
@@ -300,12 +332,18 @@ export const waterWgsl = (
   marks = false,
   scene: TranslucentScene = DEFAULT_TRANSLUCENT_SCENE,
   exclusion = false,
+  shadow?: TranslucentShadow,
 ) => {
   const lit = translucentLitKey(key, scene)
-  const o = stageOptions(lit, graphs, reads, marks)
+  const o = stageOptions(lit, graphs, reads, marks),
+    traced = shadow && waterTraces(shadow) ? shadow : undefined
   return wgslBlock(
-    `waterWgsl(${stageLabel(o)}${exclusion ? ', exclusion volumes' : ''})`,
-    [stageSurface(stageLobes(o), graphs), declaredLightingSplitWgsl(lit), waterStage(o, exclusion)],
+    `waterWgsl(${stageLabel(o)}${exclusion ? ', exclusion volumes' : ''}${traced ? `, receivers${traced.quality > 0 ? '' : ' asked'}` : ''})`,
+    [
+      stageSurface(stageLobes(o), graphs),
+      declaredLightingSplitWgsl(lit),
+      waterStage(o, exclusion, traced),
+    ],
     '',
   )
 }

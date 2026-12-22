@@ -30,15 +30,15 @@ export function bindBlendGroups(
 }
 
 /**
- * What the sun's page marking reads of the transparents (`encodePagedShadowFrame`), drawn before the image's
+ * What the page marking reads of the transparents (`encodePagedShadowFrame`), drawn before the image's
  * lights, on the groups `bindBlend` makes again over the lights once they are made:
  *  - the thin water's depth (its pass slot's row, at the `markedLayers` point), where the
- *    scene has water drawn (`drawsWaterBeforeMarking`): the marking marks the sun's pages at the
- *    water's surface;
+ *    scene has water drawn (`drawsWaterBeforeMarking`): the marking marks the pages of
+ *    the water's surface;
  *  - the transparents' front pass (`encodeFrontPass`), where the translucent surfaces' shadow is traced
- *    and the image before left the marking no front layer to read (`drawsFrontBeforeMarking`): the
- *    marking reads this image's own, and the pass is not drawn again after the lights.
- * `prepared`: the transparents were prepared (`prepareBlend`). Nothing where no sun's pages are marked.
+ *    (`drawsFrontBeforeMarking`): the marking marks the pages of the layer, and the pass is not drawn
+ *    again after the lights.
+ * `prepared`: the transparents were prepared (`prepareBlend`). Nothing where no page they read is marked.
  */
 export function encodeMarkedLayers(
   rt: WebgpuPagesRuntime,

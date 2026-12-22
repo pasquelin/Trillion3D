@@ -15,7 +15,6 @@ import {
   pagedShadowPerPageFrame,
   pagedShadowForwardZViewToClip,
   type PagedShadowMarkingFrame,
-  type PagedShadowMarkingFront,
   type PagedShadowMarkingView,
   type PagedShadowPerPageFrame,
 } from '../markingPass.ts'
@@ -59,7 +58,8 @@ import {
 import { waterDepthMarked } from '../../../water/engine.ts'
 import type { OnePassVariant } from './pagedShadowAskProjection.ts'
 import type { ProjectionLightRecord } from './pagedShadowPlan.ts'
-import { frontSeenOf, markingFrontLayer, newMarkingFront } from './pagedShadowFrontLayer.ts'
+import { markingFrontLayer } from './pagedShadowFrontLayer.ts'
+import { readsTranslucentLocals } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { FLAGS_VIEW, viewOf } from '../../../../materials/surface/surfaceOutputs.ts'
 
@@ -108,9 +108,6 @@ export interface PagedShadowFrameScratch {
   /** The marking's frame and its view of the engine's frame, their fields set each frame, the view's let go at its end. */
   marking: PagedShadowMarkingFrame
   markingView: PagedShadowMarkingView
-  /** The translucent front layer the marking reads (`markingFrontLayer`); the image it last ran
-   *  for is the view's own (`frontSeenOf`). */
-  markingFront: PagedShadowMarkingFront
   /** The plan's lights the raster draws from its first entry, the fully cached ones left out (`rasterLights`, which
    *  counts them): never shortened. */
   raster: PagedShadowLightAllocation[]
@@ -150,6 +147,7 @@ const restingMarkingView = (): PagedShadowFrameScratch['markingView'] => ({
   originShift: [0, 0, 0],
   front: undefined,
   water: undefined,
+  translucentLocals: false,
   hair: undefined,
   samples: undefined,
   frontSamples: undefined,
@@ -192,7 +190,6 @@ const frameScratch = (pagedShadow: EnginePagedShadow) =>
       view: undefined,
     },
     markingView: restingMarkingView(),
-    markingFront: newMarkingFront(),
     raster: [],
     atlas: { plan: undefined as never, buffer: undefined, mapCount: 0, cached: false },
     holding: { frame: undefined as never, views: undefined as never },
@@ -510,6 +507,7 @@ function fillMarkingView(
   pagedShadowViewToShifted(view.viewToShifted as Float32Array, cam.view, view.originShift)
   view.front = front
   view.water = waterDepthMarked(rt)
+  view.translucentLocals = readsTranslucentLocals(rt)
   view.hair = gpu.hair?.visible?.shadow
   view.samples = sampledMarkingSamples(rt)
   view.frontSamples = sampledMarkingFrontSamples(rt)
@@ -551,7 +549,7 @@ function encodePagedShadowMarking(
   const views = gpu.surfaces!.views()
   const tiles = lights.tiles?.buffer
   const markingFrame = scratch.marking
-  const front = markingFrontLayer(rt, frame.encoder, cam, frontSeenOf(rt), scratch.markingFront)
+  const front = markingFrontLayer(rt)
   markingFrame.mapCount = plan.projectionCount
   markingFrame.claimed = plan.claimedCount
   markingFrame.singleMaps = plan.singleCount

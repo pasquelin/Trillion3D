@@ -59,6 +59,7 @@ test('past the pixel, the strands’ kernel is the surfaces’ but for the back-
     return k
       .slice(k.indexOf(' let sceneDepth='))
       .split('\n')
+      .map((line) => line.replace(',worldNormal,backfaceCull);', ');'))
       .filter((line) => !/backfaceCull|sourceRadius|source radius|let firstPersonPixel=/.test(line))
       .join('\n')
   }

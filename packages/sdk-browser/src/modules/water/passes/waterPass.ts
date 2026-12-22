@@ -75,7 +75,7 @@ export function encodeWater(
 
 /**
  * The water's depth pass (step 1 of `encodeWater`) drawn ahead of the image's lights, for the marking of
- * the sun's shadow pages (`waterDepthMarked`); `encodeWater` then goes on from it, the pass not drawn again.
+ * the shadow pages (`waterDepthMarked`), with the receivers it marks them at; `encodeWater` then goes on from it, the pass not drawn again.
  * Nothing where the image draws no water, draws it without the depth pass, or lacks a program of its
  * chain. Returns the draws encoded.
  */
@@ -88,5 +88,5 @@ export function encodeWaterDepth(
   const frame = openWaterFrame(rt, device, encoder, key)
   if (!frame?.prepass || !waterProgramsLanded(device, frame.pipelines, rt.run.gate)) return 0
   frame.targets.depthAheadFor = rt.run.frame
-  return encodeDepthPrepass(frame)
+  return encodeDepthPrepass(frame, true)
 }
