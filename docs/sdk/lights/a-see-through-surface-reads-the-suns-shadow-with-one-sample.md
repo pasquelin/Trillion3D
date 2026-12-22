@@ -7,8 +7,8 @@ one the world opened with. No quality level writes them:
 
 - `shadowTranslucentQuality` (`0`, or `1`): `0` is one sample of the light's map at the surface's
   point, no ray. `1` is the opaque surfaces' full trace (rays across the light, screen contact ray,
-  penumbra dither), costly per translucent pixel; the sun's pages it reads are also marked for the
-  nearest translucent surface of the previous image.
+  penumbra dither), costly per translucent pixel; the pages it reads, the sun's and
+  those of the local lights that reach it, are also marked for the nearest translucent surface.
 - `shadowTranslucentLocalLights` (`false`): whether a point, spot or rectangle light's shadow
   reaches the surface. Off, a local light lights it unshadowed; the sun's shadow always reaches it.
 - `translucentRectLights` (`false`): whether a rectangle light lights the surface as a rectangle.

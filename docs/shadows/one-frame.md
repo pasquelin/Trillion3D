@@ -39,10 +39,17 @@ lighting pass (`modules/shadows/pagedShadow/frame/enginePagedShadow.ts`, `pagedS
 
 3. Page address update, carrying last frame's pages to this frame's ids
    (`modules/shadows/pagedShadow/pageManagementPass.ts:encodePagedShadowPageCarry`).
-4. Page marking (`modules/shadows/pagedShadow/markingPass.ts`, `pagedShadow/markingWgsl.ts`). With `shadowTranslucentQuality` 1
-   and a front layer of translucent surfaces in the image before, it also marks, in every sun's
-   clipmap, the page of the nearest translucent surface of that layer in front of each pixel
-   (`modules/shadows/pagedShadow/frame/pagedShadowFrontLayer.ts`; page dilated as the pixel's own, no bias).
+4. Page marking (`modules/shadows/pagedShadow/markingPass.ts`, `pagedShadow/markingWgsl.ts`). It also marks the
+   pages the surfaces in front of the pixels read, drawn just before it
+   (`modules/shadows/pagedShadow/frame/pagedShadowFrontLayer.ts`): the nearest translucent surface with
+   `shadowTranslucentQuality` 1 and pixel marking, and the water. Rules:
+   - Every sun's clipmap, and the local lights' maps where these surfaces read them
+     (`readsTranslucentLocals`).
+   - At the point the read uses: a traced surface is pushed along its shading normal, after its normal
+     map (`pagedShadowReceiverPoint`, the read's own); a sampled water, or a thin surface, is not pushed.
+   - At the level the read starts at (`pagedShadowStartLevel`, the read's own), the depth of field's
+     bias added for a traced read. So no read starts coarser than the page marked.
+   - Only the nearest translucent layer is marked: a layer behind it reads what is mapped.
 5. Page allocation (`modules/shadows/pagedShadow/pageManagementPass.ts:encodePagedShadowPageMapping`, `modules/shadows/pagedShadow/poolPagesWgsl.ts`).
 6. The shadow raster: one cull over every caster and map view, each view selecting its own level
    of detail, then one raster (`render/renderPass.ts`).
