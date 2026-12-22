@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawnQuad } from '../../../../frame/backend/drawnQuad.fixture.ts'
 import { BACKEND } from '../../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { turns } from '../../../../../../../tests/kit/turns.ts'
+import { stepUntil, turns } from '../../../../../../../tests/kit/turns.ts'
 import { paneScene } from '../../../../blend/blendItems.fixture.ts'
 import { followBlendWorld } from '../../../../blend/growth.ts'
 import { BLEND_SAMPLED_TEXTURES_ALL } from '../../../../gpu/core/stageLimits.fixture.ts'
@@ -12,7 +12,21 @@ import { followFeedback } from '../../../../frame/prepare/feedbackVariant.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../../../lighting/deferred/compileLedger.ts'
 import { pagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { families } from '../../../../session/host/families.ts'
-import { layerMarksStage } from './layerMarksStage.ts'
+import {
+  forgetSetMove,
+  holdSetMove,
+  sessionMapSettings,
+} from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
+import type { PagedShadowAsked } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
+import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
+import { throttleOn } from '../frame/pagedShadowPipelines.ts'
+import { setMoveHeld } from '../frame/pagedShadowSetMove.ts'
+import {
+  layerMarksCompiles,
+  layerMarksReady,
+  layerMarksStage,
+  layerMarksThrottled,
+} from './layerMarksStage.ts'
 
 /** A device whose compiles are off the thread, and that grants the sorting of the layers. */
 const DEVICE = {
@@ -32,6 +46,9 @@ const LAYOUT = pagedShadowLayout({
   sunMapCapacity: 18,
   prefilteredDistant: true,
 })
+
+/** Another set, of another text. */
+const OTHER = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
 
 /** A pane drawn under shadow maps, whose layers' marks land once `land` is called: `asked` counts their compiles. */
 async function heldMarks() {
@@ -105,4 +122,71 @@ test('programs built again over the same surfaces compile no mark of their own',
   assert.notEqual(rt.vis.blendPipelines, opened)
   assert.ok(ready())
   assert.equal(counts.asked, asked)
+})
+
+const THROTTLED = { ...PAGED_SHADOW_DEFAULT_SHADOWS, shadowDynamicResolutionLoadBudget: 1 }
+
+test('the throttle runs once the mark of the layers over throttled maps landed with its own programs', async () => {
+  const { rt, device, land } = await heldMarks()
+  const runs = () => throttleOn(rt, device, LAYOUT, { shadows: THROTTLED } as never)
+  for (let k = 0; k < 8; k++) {
+    assert.equal(runs(), false, 'its layers\u2019 mark compiles')
+    await turns(10)
+  }
+  land()
+  await stepUntil(runs, 40, turns, 5)
+  assert.equal(runs(), true)
+})
+
+test('a mark over throttled maps the device refused stops no throttle', async () => {
+  const { rt, device } = await heldMarks()
+  device.createRenderPipelineAsync = async () => {
+    throw new GPUPipelineError('NO', { reason: 'validation' })
+  }
+  await Promise.all(layerMarksCompiles(rt, device, LAYOUT, THROTTLED))
+  const { layerMarks } = rt.vis.blendPipelines!
+  assert.equal(layerMarksStage(device, layerMarks, LAYOUT, true).ready, false)
+  assert.equal(layerMarksThrottled(rt, device, LAYOUT, THROTTLED), true)
+})
+
+test('the throttled mark is made ahead where the settings throttle, and where they count the clusters', async () => {
+  const { rt, device } = await heldMarks()
+  const asked = (shadows: object) =>
+    layerMarksCompiles(rt, device, LAYOUT, { ...PAGED_SHADOW_DEFAULT_SHADOWS, ...shadows }).length
+  assert.equal(asked({}), 1)
+  assert.equal(asked({ shadowDynamicResolutionLoadBudget: 1 }), 2)
+  assert.equal(asked({ shadowShowStats: 'clusters' }), 2)
+})
+
+test('programs waiting for their marks wait for those over the set of maps that came meanwhile', async () => {
+  const { rt, device, land } = await heldMarks()
+  // Programs of a text of their own, over either set.
+  const translucentShadow = { quality: 1, localShadows: true }
+  const source = { ...rt.vis.blendPipelines!.layerMarks, translucentShadow }
+  let made = false
+  void layerMarksReady(rt, source).then(() => (made = true))
+  await turns(10)
+  assert.equal(made, false)
+  // Another set, whose text is its own: held until the first landed.
+  rt.lights.pagedShadow = { res: { layout: OTHER } } as never
+  land()
+  await stepUntil(() => made, 40, turns, 5)
+  assert.ok(layerMarksStage(device, source, OTHER, false).ready, 'the set in place')
+})
+
+test('a set of maps that landed waits on for the marks of blend programs that took their place meanwhile, once', async () => {
+  const { rt, device, land, ready } = await heldMarks()
+  Object.assign(sessionMapSettings(rt).shadows, PAGED_SHADOW_DEFAULT_SHADOWS)
+  const from = rt.lights.pagedShadow!,
+    asked = {} as PagedShadowAsked
+  const move = { from, maps: {} as never, asked, next: LAYOUT, marked: {}, landed: true }
+  holdSetMove(rt.lights, move)
+  const held = () => setMoveHeld(rt, device, [], from, asked, 0)
+  assert.equal(held(), true, 'the set held draws on')
+  await turns(20)
+  assert.equal(held(), true)
+  land()
+  await stepUntil(() => !held(), 40, turns, 5)
+  assert.ok(ready(), 'swapped in with its marks')
+  forgetSetMove(rt.lights)
 })

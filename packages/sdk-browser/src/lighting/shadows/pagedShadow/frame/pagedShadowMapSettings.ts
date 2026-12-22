@@ -18,6 +18,7 @@ import type {
 } from '../mapSettings.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import type { PagedShadowAsked } from './pagedShadowLightMaps.ts'
+import type { PagedShadowLayout } from '../layout.ts'
 
 /** The watch of each session's shadow settings (`followShadowSettings`), how many readings it found
  *  differing from the one before — their revision, which moves at a change whether or not the
@@ -114,6 +115,9 @@ export interface SetMove {
   from: object
   readonly maps: HeldMapSettings
   readonly asked: PagedShadowAsked
+  /** The tables the set asked is made with, and the blend programs whose layers' marks were compiled over them last. */
+  readonly next: PagedShadowLayout
+  marked: object | undefined
   landed: boolean
 }
 
