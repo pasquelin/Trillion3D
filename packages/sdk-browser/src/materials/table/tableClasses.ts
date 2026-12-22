@@ -6,10 +6,8 @@
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ClassKeys, RowOf } from '../../visibility/passes/shadeCensus.ts'
-import { classesLanded } from '../../lighting/deferred/fullscreen.ts'
+import { classLanded, classesLanded } from '../../lighting/deferred/fullscreen.ts'
 import { litNeedsOf, litNeedsPending } from '../../frame/prepare/surfacePrograms.ts'
-import { trackSwapped } from '../../lighting/deferred/compileLedger.ts'
-import type { ShadeClasses } from '../../visibility/passes/shadePipelines.ts'
 import { displacementOn } from '../../modules/displacement/engine.ts'
 import type { TableClasses } from './materialHold.ts'
 import type { MaterialSurface } from './materialRecord.ts'
@@ -38,17 +36,6 @@ function addOnce(into: number[], worn: readonly number[], key: number) {
 export type TableRasters = {
   held(surfaces: readonly MaterialSurface[]): boolean
   refused(surfaces: readonly MaterialSurface[]): boolean
-}
-
-/** The classes `waits` still compiles, on the ledger as programs swapped in: a page's read waits for
- *  them, the image it takes holding the values written. */
-function followClasses(rt: WebgpuPagesRuntime, classes: ShadeClasses, waits: Readonly<ClassKeys>) {
-  const { device } = rt.gpu
-  if (!device) return
-  const swap = (program: ReturnType<ShadeClasses['of']>) =>
-    program.pending && trackSwapped(device, program.prepare())
-  for (const key of waits.keys) swap(classes.of(key))
-  for (const key of waits.displaced) swap(classes.displaced(key))
 }
 
 /**
@@ -85,16 +72,21 @@ export const sessionClasses = (rt: WebgpuPagesRuntime, rasters: TableRasters): T
       if (!rasters.held(surfaces)) return false
       waits.rastersFound = inPlace
     }
+    // On the ledger as programs swapped in: a page's read waits for them, the image it takes holding
+    // the values written.
+    const { device } = rt.gpu,
+      gate = rt.run.gate,
+      { displaced } = waits
     let landed = classesLanded(
       classes,
       waits.keys,
       rt.surfaceAtlas ? classes.imprints() : undefined,
+      device,
+      gate,
     )
-    const { displaced } = waits
     if (displaced.length && displacementOn(rt))
       for (let at = 0; at < displaced.length; at++)
-        if (classes.displaced(displaced[at]).start().pending) landed = false
-    if (!landed) followClasses(rt, classes, waits)
+        if (!classLanded(classes.displaced(displaced[at]), device, gate)) landed = false
     return !litNeedsPending(rt, waits.lit) && landed
   },
   refused: ({ surfaces }) => surfaces.length > 0 && rasters.refused(surfaces),

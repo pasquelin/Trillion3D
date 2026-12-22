@@ -10,6 +10,8 @@ import { sessionClasses, type TableRasters } from './tableClasses.ts'
 import { createMaterialTable } from './materialTable.ts'
 import { NO_RASTERS } from '../graph/graphRasters.ts'
 import type { MaterialSurface } from './materialRecord.ts'
+import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDeviceCore.ts'
 import { landWhenTold, layers, settledNow } from './materialTable.fixture.ts'
 import { programId } from './materialHeld.fixture.ts'
 import { noiseGraph } from '../graph/tinted.fixture.ts'
@@ -64,7 +66,7 @@ function wornOn(
     imprints: (): unknown => shadeClasses,
   }
   const vis = { shadeClasses, shadeCensus: census, rasters: NO_RASTERS }
-  const rt = { vis, context, gpu: {} } as unknown as WebgpuPagesRuntime
+  const rt = { vis, context, gpu: {}, run: {} } as unknown as WebgpuPagesRuntime
   // The rasters hold every program unless the test says (`rasters`).
   return { classes: sessionClasses(rt, rasters), started }
 }
@@ -229,4 +231,28 @@ test('a hold waiting on a program the device refused ends on the values its reco
   const asked = told.landedAsked
   table.follow(l)
   assert.equal(told.landedAsked, asked, 'never asked again')
+})
+
+test('a write held on its classes has each followed on the ledger, the imprints’ twin too: a page’s read waits for them', async () => {
+  const { device } = fakeDevice()
+  const land: (() => void)[] = []
+  const program = () => {
+    const compile = new Promise<void>((done) => land.push(done))
+    return { start() {}, ready: false, pending: true, prepare: () => compile }
+  }
+  const image = program(),
+    imprint = program()
+  const shadeClasses = { of: () => image, imprints: () => ({ of: () => imprint }) }
+  const run = { gate: { resourcesChanged() {} } }
+  const rt = { vis: { shadeClasses }, context: {}, gpu: { device }, surfaceAtlas: {}, run }
+  const { landed } = sessionClasses(rt as unknown as WebgpuPagesRuntime, HELD)
+  assert.equal(landed({ keys: [1], displaced: [], lit: 0, surfaces: [] }), false)
+  let read = false
+  void swapsSettled(device)!.then(() => (read = true))
+  land[0]()
+  await new Promise((done) => setImmediate(done))
+  assert.equal(read, false, 'the imprints’ class still compiles')
+  land[1]()
+  await swapsSettled(device)
+  assert.equal(read, true)
 })
