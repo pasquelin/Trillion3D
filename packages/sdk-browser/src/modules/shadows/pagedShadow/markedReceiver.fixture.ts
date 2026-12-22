@@ -47,6 +47,8 @@ export interface MarkedSurface {
   opaqueZ?: number
   cell?: [number, number]
   sunProjected?: boolean
+  /** The screen derivatives of the first map coordinate from a cell to the next: the shipped `blendGrads` is run, not stood for. */
+  derivatives?: { x: number[]; y: number[] }
 }
 /** The marks of the fragment of a surface at `P`, of shading normal `N`, by the shipped stage. */
 export function marksOf(frame: MarkedFrame, P: V3, N: V3, surface: MarkedSurface = {}) {
@@ -55,7 +57,9 @@ export function marksOf(frame: MarkedFrame, P: V3, N: V3, surface: MarkedSurface
   const reads = { base: 0, material: 0 }
   /** The pixels the opaque depth was read at, and those the local lights' cell was sought at. */
   const depths: number[][] = [],
-    cells: number[][] = []
+    cells: number[][] = [],
+    sides: number[] = [],
+    grads: { gradX: number[]; gradY: number[] }[] = []
   const run = shaderRun<{ fsLayerMarks: (input: object, front: boolean) => void }>(
     layerMarksText(shadow, { water, throttled: frame.throttled }),
     ['fsLayerMarks'],
@@ -68,9 +72,9 @@ export function marksOf(frame: MarkedFrame, P: V3, N: V3, surface: MarkedSurface
         isOrtho: +frame.ortho,
         waterSunProjected: +!!surface.sunProjected,
         sunMapCount: 1,
-        viewRectMin: [0, 0],
+        viewRectMin: [5, 7],
         viewSize: [1920, 1080],
-        markStride: [2, 2],
+        markStride: [3, 2],
         viewToClip: VIEW_TO_CLIP,
         depthFromDeviceZ: [0, 0, 0, 0],
         pageDilation: [0, 0],
@@ -100,13 +104,24 @@ export function marksOf(frame: MarkedFrame, P: V3, N: V3, surface: MarkedSurface
         depths.push([...pixel]),
         surface.opaqueZ ?? 0.1
       ),
-      blendGrads: () => ({ graph: { flags: water ? GRAPH_FLAG.water : 0 } }),
+      pagedShadowMarginSide: (index: number) => (sides.push(index), [0, 0]),
+      ...(surface.derivatives
+        ? {
+            dpdx: () => surface.derivatives!.x,
+            dpdy: () => surface.derivatives!.y,
+            extractBits: () => 0,
+          }
+        : { blendGrads: () => ({ graph: { flags: water ? GRAPH_FLAG.water : 0 } }) }),
       blendGraphFlags: (own: number) => own,
       materialAt: () => ({ transmission: +!!surface.thin }),
       blendBase: () => (reads.base++, [1, 1, 1, alpha]),
       blendKeeps: (input: { alphaAo: number[] }, base: number[]) => base[3]! >= input.alphaAo[0]!,
       lineDash: () => true,
-      blendSurface: () => (reads.material++, { N, subsurface: surface.subsurface ?? ZERO }),
+      blendSurface: (_in: unknown, _front: unknown, g: (typeof grads)[number]) => (
+        grads.push(g),
+        reads.material++,
+        { N, subsurface: surface.subsurface ?? ZERO }
+      ),
       pagedShadowViewDepthOfDeviceZ: () => P[2],
       pagedShadowTableEntryOf: (h: { id: number }, mip: number, page: number[]) => ({
         map: h.id,
@@ -124,6 +139,7 @@ export function marksOf(frame: MarkedFrame, P: V3, N: V3, surface: MarkedSurface
       alphaAo: [surface.cutout ?? 0, 1, 0, 0],
       uv: [0, 0, 0, 0],
       view: P,
+      normal: [...N, 0],
     },
     true,
   )
@@ -136,6 +152,8 @@ export function marksOf(frame: MarkedFrame, P: V3, N: V3, surface: MarkedSurface
     reads,
     depths,
     cells,
+    sides,
+    grads,
   }
 }
 
