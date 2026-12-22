@@ -43,7 +43,8 @@ lighting pass (`modules/shadows/pagedShadow/frame/enginePagedShadow.ts`, `pagedS
    pages, then those of the opaque pixels or froxels. Then one more pass draws the blended surfaces and
    the water, into no colour and no depth (`modules/shadows/pagedShadow/layerMarks/layerMarksPass.ts`),
    at either quality of `shadowTranslucentQuality`. Rules:
-   - Every layer marks, not the nearest alone, at one pixel of each marking stride. A fragment the
+   - Every layer marks, not the nearest alone, at one pixel of each marking stride. The pass is drawn
+     over one cell a stride, its centre on that pixel's: the other pixels run nothing. A fragment the
      opaque surfaces hide, one a cutout drops and one no light lights mark nothing.
    - Every sun's clipmap, and the local lights' maps for a surface that reads them
      (`translucentReadsOf`, the read's own rule).

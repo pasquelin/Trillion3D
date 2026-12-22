@@ -45,7 +45,7 @@ export interface MarkedSurface {
   cutout?: number
   alpha?: number
   opaqueZ?: number
-  pixel?: [number, number]
+  cell?: [number, number]
   sunProjected?: boolean
 }
 /** The marks of the fragment of a surface at `P`, of shading normal `N`, by the shipped stage. */
@@ -53,6 +53,9 @@ export function marksOf(frame: MarkedFrame, P: V3, N: V3, surface: MarkedSurface
   const { water = false, shadow = TRACES, flags = 1, marks = 0, alpha = 1 } = surface
   const pages: MarkedPage[] = []
   const reads = { base: 0, material: 0 }
+  /** The pixels the opaque depth was read at, and those the local lights' cell was sought at. */
+  const depths: number[][] = [],
+    cells: number[][] = []
   const run = shaderRun<{ fsLayerMarks: (input: object, front: boolean) => void }>(
     layerMarksText(shadow, { water, throttled: frame.throttled }),
     ['fsLayerMarks'],
@@ -89,11 +92,14 @@ export function marksOf(frame: MarkedFrame, P: V3, N: V3, surface: MarkedSurface
       isRect: () => false,
       localLightReaches: () => true,
       shadowSliceDistant: () => false,
-      pixelCell: () => 0,
+      pixelCell: (pixel: number[]) => (cells.push([...pixel]), 0),
       cellSlice: () => [0, 2],
       listedLight: (_slice: unknown, index: number) => index + 1,
       layerSceneDepth: 0,
-      textureLoad: () => surface.opaqueZ ?? 0.1,
+      textureLoad: (_: unknown, pixel: number[]) => (
+        depths.push([...pixel]),
+        surface.opaqueZ ?? 0.1
+      ),
       blendGrads: () => ({ graph: { flags: water ? GRAPH_FLAG.water : 0 } }),
       blendGraphFlags: (own: number) => own,
       materialAt: () => ({ transmission: +!!surface.thin }),
@@ -112,7 +118,7 @@ export function marksOf(frame: MarkedFrame, P: V3, N: V3, surface: MarkedSurface
   )
   run.fsLayerMarks(
     {
-      position: [...(surface.pixel ?? [8, 10]).map((x) => x + 0.5), 0.5, 1],
+      position: [...(surface.cell ?? [4, 5]).map((x) => x + 0.5), 0.5, 1],
       ids: [0, flags | (marks << TRANSLUCENT_SHADOW_FLAG_SHIFT)],
       words: [0, 0, 0],
       alphaAo: [surface.cutout ?? 0, 1, 0, 0],
@@ -122,7 +128,15 @@ export function marksOf(frame: MarkedFrame, P: V3, N: V3, surface: MarkedSurface
     true,
   )
   const of = (from: number, to: number) => pages.filter(({ map }) => map >= from && map < to)
-  return { sun: of(0, LEVELS), spot: of(SPOT, SPOT + 1), point: of(POINT, POINT + 6), pages, reads }
+  return {
+    sun: of(0, LEVELS),
+    spot: of(SPOT, SPOT + 1),
+    point: of(POINT, POINT + 6),
+    pages,
+    reads,
+    depths,
+    cells,
+  }
 }
 
 /** Where the shipped read of the surface at `P`, of normal `N`, starts in the map of `light`: the page it looks up — a sun's level; a

@@ -131,14 +131,11 @@ test('a fragment the opaque surfaces hide marks nothing; every other does, whate
   assert.equal(matte.reads.base, 0, 'its opacity is not read')
 })
 
-test('one pixel of each stride marks, before anything is read', () => {
-  for (const pixel of [
-    [9, 10],
-    [8, 11],
-  ] as [number, number][]) {
-    const { pages, reads } = marked({ pixel, cutout: 0.5 })
-    assert.deepEqual([pages.length, reads.base, reads.material], [0, 0, 0], `${pixel}`)
-  }
+test('a cell of the pass marks for the pixel the stride keeps: its depth read there, its light cell sought at its centre', () => {
+  const { depths, cells } = marked({ cell: [7, 3] })
+  assert.deepEqual(depths, [[14, 6]])
+  assert.ok(cells.length)
+  for (const at of cells) assert.deepEqual(at, [14.5, 6.5])
 })
 
 test('a cutout marks where its base map keeps the fragment alone, a thin layer everywhere', () => {
