@@ -14,6 +14,7 @@ import { takeTruth } from '../truth/shot.ts'
 import type { Capture, TruthRefusal } from '../truth/judge.ts'
 import { shotName } from '../truth/record.ts'
 import { warmUp } from '../capture/warmUp.ts'
+import { voidOf } from '../report/voidPairs.ts'
 import { gpuBusy, watchGpu } from '../machine/gpuBusy.ts'
 import type { BenchOptions } from './options.ts'
 import { openPlay } from './openPlay.ts'
@@ -40,7 +41,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
   const { scenario } = options
   const opened = await openPlay(options, stem)
   const { busyBefore, gpu, page, browser, captures, errors, world, variants, baseline } = opened
-  const { clock, rig, device, calibration, machine, readySeconds, dispose } = opened
+  const { clock, rig, device, calibration, machine, readySeconds, scene, dispose } = opened
   let engine: Record<string, unknown> = {}
   // The reflections' census of the segment (`reflectionStatistics`): the last one read back while it plays.
   let census: unknown
@@ -85,6 +86,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
   for (const { variant, segment } of rounds) {
     if (variant !== current) {
       // The previous variant's options go back, this one's are written; its frames settle unmeasured (histories, caches), then a warm-up waits for the pipelines it compiles to give timed images.
+      const landed = gpu.answers.programs.landed()
       applyVariant(world, baseline, current, variant)
       current = variant
       clock.step = REFRESH_MS
@@ -93,7 +95,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
       await runFrames(rig, clock, VARIANT_SETTLE, () => player.step(segment, 0))
       player.end(segment)
       rig.log?.segment('warm-up')
-      await warmUp(rig, clock, options.timeoutS * 500, 8)
+      await warmUp(rig, clock, options.timeoutS * 500, 8, landed)
     }
     const label = variant ? `${variant.name}:${segment.name}` : segment.name
     if (options.cpuProfile && !stopProfile && segment.measure !== false) {
@@ -141,6 +143,8 @@ export async function playScenario(options: BenchOptions, stem: string) {
       const refusals = refusalsOf(world)
       const drawn = censusOf(engine, nodesOf(poses), refusals.count)
       if (phase) console.error(`[bench] phase ${shot}: ${phase}`)
+      // Why this image may miss an object (#1710); a reference's own is read as it ends.
+      const live = scene.incomplete
       const capture = options.truth
         ? await takeTruth(world, current, clock, options, {
             segment: segment.name,
@@ -148,6 +152,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
             poses,
             census: drawn,
             refusals: refusals.first,
+            incomplete: scene.aside(),
             ...(options.ghost && {
               camera: cameraRecord(world.camera, width / height, options.reference.factor),
             }),
@@ -155,6 +160,8 @@ export async function playScenario(options: BenchOptions, stem: string) {
           })
         : await captureCanvas(gpu, device, current, `${stem}-${shotName(label, frame)}.png`)
       if ('refused' in capture) return (refused.push({ shot, refused: capture.refused }), null)
+      const incomplete = options.truth ? (capture as { incomplete?: string }).incomplete : live
+      if (incomplete) console.error(`[bench] ${shot} captured, ${voidOf({ incomplete })}`)
       taken.push({
         shot,
         path: capture.path,
@@ -163,6 +170,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
         phase,
         census: drawn,
         refusals: refusals.first,
+        ...(incomplete && { incomplete }),
       })
       return capture
     }
@@ -224,6 +232,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
        *  not draw (`refusalsOf`). */
       census: censusOf(engine, nodesOf(posesDigest(world)), refusalsOf(world).count),
       refusals: refusalsOf(world).first,
+      incomplete: scene.incomplete ?? undefined,
       taaFormats: { ...gpu.held.formats },
       /** What the segment ran at as the page resolved it: quality, render scale, internal sizes. */
       resolved: resolvedRun(world, canvasNow(), drawnSizes),
