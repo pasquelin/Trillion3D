@@ -2,8 +2,8 @@
 //! (`compiler/source/fallback.rs`): the fixture triangle placed 48 × 48 times, as `world_roots.rs`.
 use super::world_roots::grid_world_with;
 use super::*;
-use crate::hlod::chain::tests::decoded::table;
-use crate::hlod::chain::{WORLD_ROOTS_BIN, WORLD_ROOTS_FILE};
+use crate::hlod::chain::tests::decoded::world_in;
+use crate::hlod::chain::WORLD_ROOTS_BIN;
 
 // Behaviour: an instanced layer that disallows the cluster DAG keeps its objects as rows, each on the
 // fallback mesh of its source: a mesh the job publishes once beside its source (its `extras` name the
@@ -51,7 +51,7 @@ fn an_instanced_layer_without_a_cluster_dag_stands_its_rows_on_fallback_meshes()
         "no node, no row: {entry}"
     );
     // The actors' rows stand on it, none on the source.
-    let table = table(&fs::read(directory.join(WORLD_ROOTS_FILE)).expect("table"));
+    let table = world_in(&directory);
     let payload = fs::read(directory.join(WORLD_ROOTS_BIN)).expect("payload");
     let mut meshes = BTreeSet::new();
     for cell in table["hlod"].as_array().expect("hlod") {

@@ -11,8 +11,7 @@ use crate::distance_field::abi::{
     DISTANCE_FIELD_FILE, DISTANCE_FIELD_FLAG_HLOD_CELL, DISTANCE_FIELD_HEAD_BYTES,
     DISTANCE_FIELD_MESH_BYTES,
 };
-use crate::hlod::chain::tests::decoded::table;
-use crate::hlod::chain::WORLD_ROOTS_FILE;
+use crate::hlod::chain::tests::decoded::world_in;
 use crate::tests::fixtures::ATLAS_SIDE;
 
 /// The world under the layers `lower` (HLOD 1) and `upper` (HLOD 2), each named by its settings
@@ -35,7 +34,7 @@ fn compiled(lower: Value, upper: Value) -> (Value, Vec<(u64, u64)>) {
         options.hlod = Ok(hlod);
         options.mesh_build = crate::MeshBuildOptions::read(None);
     });
-    let table = table(&fs::read(directory.join(WORLD_ROOTS_FILE)).expect("table"));
+    let table = world_in(&directory);
     // The records of the file, as the runtime reads them: the first word names the mesh or the
     // cell, the second holds the flags.
     let file = fs::read(directory.join(DISTANCE_FIELD_FILE)).expect("the fields' file");
