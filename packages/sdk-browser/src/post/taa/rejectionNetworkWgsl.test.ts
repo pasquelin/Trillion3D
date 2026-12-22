@@ -51,3 +51,28 @@ test('the workgroup vote, its lanes run together, answers every lane alike: whet
     )
   }
 })
+
+test('a workgroup run together refuses what it cannot answer for: lanes at two kinds of meeting, a second function, a pointer given to one that waits', () => {
+  const program = wgslSource(`fn uneven(v:f32)->f32{
+  if(laneX==0){workgroupBarrier();return v;}
+  return subgroupShuffle(v,0u);
+}
+fn held(v:f32)->f32{workgroupBarrier();return v;}
+fn bump(p:ptr<function,f32>)->f32{*p=*p+1.0;workgroupBarrier();return *p;}`)
+  type Run = Record<'uneven' | 'held', (v: number) => number> & { bump: (p: object) => number }
+  const lanes = [
+    { x: 0, row: 0 },
+    { x: 1, row: 0 },
+  ]
+  const together = (call: (run: Run, x: number) => number) =>
+    inLockstep<Run, number>(program, ['uneven', 'held', 'bump'], {}, call, lanes)
+  assert.deepEqual(
+    together((run, x) => run.held(x + 1)),
+    [1, 2],
+  )
+  assert.throws(() => together((run, x) => run.uneven(x)), /at a barrier, another at a shuffle/)
+  assert.throws(() => together((run, x) => run.held(x) + run.held(x)), /one function, once/)
+  let v = 5
+  const pointer = { get: () => v, set: (to: number) => (v = to) }
+  assert.throws(() => together((run) => run.bump(pointer)), /given no pointer/)
+})
