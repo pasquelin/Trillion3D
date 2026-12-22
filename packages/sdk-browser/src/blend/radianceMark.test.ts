@@ -5,6 +5,7 @@ import type { TranslucentMarkSettings } from '../../../sdk-core/src/bounce/viewP
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { checkStageLimits } from '../../../../tests/kit/fakeDevice/limitRules.ts'
 import { blendLayoutEntries } from '../gpu/bind/blendBindEntries.ts'
+import { recordedPasses } from './recordedPasses.fixture.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { holdVolumeMarks, radianceMarker, releaseRadianceMark } from './radianceMark.ts'
 import { destroyAllRetired } from '../gpu/core/frameRetire.ts'
@@ -48,7 +49,7 @@ test('the stage is a fragment with no output, hidden fragments discarded before 
 
 /** A runtime with one run, and a device that records the passes it is asked. */
 function scene({ runs = 1, depth = true, ready = true } = {}) {
-  const passes: { draws: number[]; groups: number[] }[] = []
+  const { passes, encoder } = recordedPasses()
   const asked: string[] = []
   /** The labels of the buffers and textures destroyed. */
   const destroyed: string[] = []
@@ -65,19 +66,6 @@ function scene({ runs = 1, depth = true, ready = true } = {}) {
     createBindGroupLayout: () => ({}),
     createBindGroup: () => ({}),
   } as unknown as GPUDevice
-  const encoder = {
-    beginRenderPass() {
-      const pass = { draws: [] as number[], groups: [] as number[] }
-      passes.push(pass)
-      return {
-        setViewport() {},
-        setBindGroup: (index: number) => void pass.groups.push(index),
-        setPipeline() {},
-        drawIndirect: (_: unknown, offset: number) => void pass.draws.push(offset),
-        end() {},
-      }
-    },
-  } as unknown as GPUCommandEncoder
   const viewKey = {}
   const rt = {
     gpu: { targetSize: [64, 32], viewKey },

@@ -4,7 +4,7 @@ import type { TranslucentShadow } from '../../lighting/direct/shadowWgsl.ts'
 import type { PagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
 import type { LayerMarkSource } from '../../blend/stagePipelines.ts'
 import { NO_WPO } from '../../materials/graph/wpoProgram.ts'
-import { layerMarksShader } from '../../modules/shadows/pagedShadow/layerMarks/layerMarksWgsl.ts'
+import { layerMarksShader } from '../../modules/shadows/kit.fixture.ts'
 import { blendGraphPrograms, waterGraphPrograms } from './engineShaders.blend.fixture.ts'
 
 const TRACED: TranslucentShadow = { quality: 1, localShadows: true }

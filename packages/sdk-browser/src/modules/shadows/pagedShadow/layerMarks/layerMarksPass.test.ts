@@ -2,6 +2,7 @@
 // is encoded, and that no image is held for its programs. What a fragment marks is run in `../markedReceiver.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { recordedPasses } from '../../../../blend/recordedPasses.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { noteFirstImage, pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
@@ -26,20 +27,7 @@ function session({ lights = {}, blend = {}, context = {}, frame = {}, quality = 
   // The group of the items names a whole scene's resources: the runtime below holds none.
   const groups: GPUBindGroupDescriptor[] = []
   device.createBindGroup = ((d: GPUBindGroupDescriptor) => (groups.push(d), d)) as never
-  const passes: { descriptor: GPURenderPassDescriptor; draws: number[]; groups: number[] }[] = []
-  const encoder = {
-    beginRenderPass(descriptor: GPURenderPassDescriptor) {
-      const pass = { descriptor: { ...descriptor }, draws: [] as number[], groups: [] as number[] }
-      passes.push(pass)
-      return {
-        setViewport() {},
-        setBindGroup: (index: number) => void pass.groups.push(index),
-        setPipeline() {},
-        drawIndirect: (_: unknown, offset: number) => void pass.draws.push(offset),
-        end() {},
-      }
-    },
-  }
+  const { passes, encoder } = recordedPasses()
   const steps = { apart: () => encoder } as unknown as ComputeRun
   const viewKey = {},
     landed: number[] = []
