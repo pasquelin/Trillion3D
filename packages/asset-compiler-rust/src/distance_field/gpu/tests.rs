@@ -210,16 +210,14 @@ fn a_random_triangle_soup_is_the_same_on_the_gpu() {
 }
 
 // Behaviour: a device the processor emulates measures no field, whose CPU walk is faster on the
-// same cores: the refusal names the adapter and leaves the job running. A GPU is not refused.
+// same cores: the report's whole reason says so, and no failure. A GPU gives none.
 #[test]
-fn a_device_the_processor_emulates_is_refused() {
-    assert!(emulated(None).is_ok());
-    let refused = emulated(Some("a software adapter")).expect_err("an emulated device");
-    assert!(
-        refused.to_string().contains("a software adapter"),
-        "{refused}"
+fn a_device_the_processor_emulates_gives_its_own_reason() {
+    assert_eq!(emulated(None), None);
+    assert_eq!(
+        emulated(Some("a software adapter")).as_deref(),
+        Some("the processor emulates the adapter a software adapter")
     );
-    assert!(!refused.stops_job(), "the field is built on the CPU");
 }
 
 // Behaviour: a field is built on the machine's device when it is a GPU, on the CPU when the
@@ -236,5 +234,5 @@ fn a_field_is_built_on_a_gpu_alone() {
     let scene = Scene::of_triangles(&soup(&triangles), flags, &kept, false).expect("triangles");
     let never = std::sync::atomic::AtomicBool::new(false);
     let field = build(&scene, &DistanceFieldSettings::default(), &never).expect("a field");
-    assert_eq!(field.on_cpu.is_some(), device.software().is_some());
+    assert_eq!(field.on_cpu, emulated(device.software()));
 }
