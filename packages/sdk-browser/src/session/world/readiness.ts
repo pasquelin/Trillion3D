@@ -3,6 +3,8 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { pageHidden } from './pageLeave.ts'
 import { LIVE_MS } from './residentWait.ts'
+import { LOADING_WORDS } from './loading/steps.ts'
+import type { Waited } from '../openWatch.ts'
 import type { WorldReopens, WorldRuntimeParts } from './runtimeParts.ts'
 
 /** What one wait for the world's image (`world.awaitPages`) keeps across its passes: the meshes
@@ -72,19 +74,23 @@ export function firstOpening({ state }: WorldRuntimeParts, reopens: WorldReopens
 const onItsWay = (parts: WorldRuntimeParts, reopens: WorldReopens) =>
   ahead(parts, reopens, () => parts.contents.joining ?? parts.inputs.flying?.())
 
-/** What the world has on its way to its first frame, in words, empty with nothing: the steps
- *  `onItsWay` waits for, then what its session says of its own (`MeasuredWorld.onItsWay`). A pure
- *  read, for the report of a world that has drawn nothing (`../openWatch.ts`). */
+/** What the world has on its way to its first frame, empty with nothing (`../openWatch.ts`): the
+ *  step its loading says (`world.loading`) — of an open session, never the image itself, which is no
+ *  proof that one comes —, the meshes and objects that join it, then what its session says, opening
+ *  (`openingWaits`) or open (`MeasuredWorld.onItsWay`). A pure read. */
 export function worldOnItsWay(
   { resolves, contents, inputs, state }: WorldRuntimeParts,
   reopens: Pick<WorldReopens, 'running'>,
 ) {
-  const words: string[] = []
-  if (inputs.flying?.()) words.push('its models')
-  if (resolves.running) words.push('its meshes read and cut')
-  if (reopens.running) words.push('its session opening')
-  if (contents.joining) words.push('objects joining its session')
-  return words.concat(state.explorer?.onItsWay() ?? [])
+  const waits: Waited[] = [],
+    { explorer } = state,
+    said = inputs.loadingNow?.(),
+    under = reopens.running ?? resolves.running ?? inputs.flying?.()
+  if (explorer ? said?.step && said.step !== 'image' : under)
+    waits.push({ what: said?.words || state.closed, done: said?.completed ?? 0 })
+  if (explorer && resolves.running) waits.push({ what: LOADING_WORDS.meshes, done: state.rounds })
+  if (contents.joining) waits.push({ what: 'objects joining the session', done: state.seats })
+  return waits.concat(explorer?.onItsWay() ?? state.openingWaits?.() ?? [])
 }
 
 /**
