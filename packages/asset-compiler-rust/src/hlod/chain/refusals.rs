@@ -7,6 +7,7 @@ use super::cell_entry::{Entry, Reach};
 use super::records::invalid;
 use super::*;
 use crate::compiler::tables::partition::HlodNode;
+use trillion3d_page_codec::balls::NESTED_SLACK;
 use trillion3d_page_codec::culling::CullingNode;
 
 /// What a culling node must hold of a cluster or of a node under it.
@@ -19,16 +20,24 @@ pub(super) struct Bounded {
     pub parent_error: f64,
 }
 
+/// How far past the union of two balls either may stand, in metres: the union keeps the larger one
+/// when the other passes it by no more (`trillion3d_page_codec::balls`, `NESTED_SLACK`).
+fn nested_slack() -> f64 {
+    f64::from(NESTED_SLACK).sqrt()
+}
+
 /// The rounding a union of balls leaves, over the size of the numbers it adds: it is taken in `f32`
 /// (`trillion3d_page_codec::balls`), a few operations a ball, so a ball far from the origin is off
 /// by its distance's, not by its radius'.
 const BALL_ROUNDING: f64 = 32.0 * f32::EPSILON as f64;
 
-/// Whether ball `outer` holds ball `inner`, to `BALL_ROUNDING`.
-fn ball_holds(outer: &[f64; 4], inner: &[f64; 4]) -> bool {
+/// Whether ball `outer`, the union of `joined` balls, holds ball `inner`, one of them, to
+/// `BALL_ROUNDING` and to the slack of each union on the way: one ball may slip past the next, and
+/// that one past a third.
+fn ball_holds(outer: &[f64; 4], inner: &[f64; 4], joined: usize) -> bool {
     let apart = (0..3).map(|k| (outer[k] - inner[k]).powi(2)).sum::<f64>();
     let size = outer.iter().fold(0.0, |most: f64, v| most.max(v.abs()));
-    apart.sqrt() + inner[3] <= outer[3] + size * BALL_ROUNDING
+    apart.sqrt() + inner[3] <= outer[3] + size * BALL_ROUNDING + joined as f64 * nested_slack()
 }
 
 /// What of `under` `node` does not bound: its box, its ball or its errors; none when it bounds all.
@@ -36,7 +45,7 @@ fn past(node: &CullingNode, under: &Bounded) -> Option<&'static str> {
     if !(0..3).all(|k| node.min[k] <= under.min[k] && node.max[k] >= under.max[k]) {
         return Some("box");
     }
-    if !ball_holds(&node.sphere, &under.sphere) {
+    if !ball_holds(&node.sphere, &under.sphere, node.child_count) {
         return Some("ball");
     }
     let errors = node.min_error <= under.min_error && node.max_parent_error >= under.parent_error;

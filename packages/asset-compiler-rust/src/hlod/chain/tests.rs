@@ -3,6 +3,7 @@
 //! covers taken from their real DAG. The world is 2 × 2 tiles, one HLOD 0 cell per tile.
 #[cfg(test)]
 pub(crate) mod attributes;
+mod balls;
 #[cfg(test)]
 mod coarser;
 #[cfg(test)]
