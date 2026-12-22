@@ -20,39 +20,37 @@
  * identity, and the pages' `min`/`max`/`sphere` are their own world-space bounds.
  */
 
-import type { DagRoot } from '../dag/types.ts'
-import type { WorldChain } from '../dag/worlds/worldLinks.ts'
-import type { ClusterGroup } from '../../../../sdk-core/src/contracts/geometry.ts'
-import type { WorldRoots, WorldRootsBundle } from '../../../../sdk-core/src/manifest/worldRoots.ts'
 import {
+  CULL_CHILD_COUNT,
+  CULL_FIRST_CHILD,
+  CULL_FIRST_PAGE,
+  CULL_PAGE_COUNT,
+  type DagRoot,
+} from '../dag/types.ts'
+import type { WorldChain } from '../dag/worlds/worldLinks.ts'
+import type { WorldRoots } from '../../../../sdk-core/src/manifest/worldRoots.ts'
+import {
+  CELL_CLUSTER,
   CELL_GROUP,
   cutWorldRoots,
   type WorldRootsCell,
 } from '../../../../sdk-core/src/manifest/worldRootsCell.ts'
 import { CULLING_STRIDE } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
-import { structureIndex } from '../selection/structure.ts'
-import { cullingNodes } from '../selection/helpers.ts'
-import { cullingLinks } from '../cut/links.ts'
+import { groupIndex, type GroupLinks } from '../selection/structure.ts'
+import { cullingNodesIn } from '../selection/helpers.ts'
+import { cullingLinks, type CullingLinks } from '../cut/links.ts'
 import type { worldRootPages } from './worldRootPages.ts'
-import { sphereUnion } from '../../../../math/src/geometry/sphere.ts'
-import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
-/** An actor's clusters as `worldRootPages` names them: what the cut projects, the primitive each
- *  wears, its page and that page's facts. */
-type WorldPages = ReturnType<typeof worldRootPages>['pages']
-
-/** The actor of an HLOD cell as the one cut reads it: what its `DagRoot`s share, the roots each
- *  bundle of the world's table holds for the cell (`held`), each rank's bundle among the cell's
- *  own, and what each of these is installed after. */
+/** The actor of an HLOD cell as the one cut reads it: its cell, how many clusters it has, and what
+ *  its `DagRoot`s share. A world has tens of thousands of small actors: nothing else is held of
+ *  one, its clusters read where its world's columns lie (`WorldDag.recordsOf`). */
 export type WorldActorDag = {
   hlod: NonNullable<DagRoot['hlod']>
-  pages: WorldPages
+  clusters: number
   structure: DagRoot['structure']
   /** Its hierarchy with the bounds and links made once: every reader takes them. */
   culling: Required<NonNullable<DagRoot['culling']>>
-  held: ReadonlyMap<number, readonly number[]>
-  bundleOf: Int32Array
-  bundles: readonly Pick<WorldRootsBundle, 'dependencies'>[]
 }
 
 /** The world's HLOD: the chain of its cells and the actor of each cell that has clusters, by
@@ -60,6 +58,10 @@ export type WorldActorDag = {
 export type WorldDag = {
   chain: Omit<WorldChain, 'instances'>
   actors: readonly WorldActorDag[]
+  /** The records of an HLOD cell, views of its world's columns made at each call. */
+  recordsOf(cell: number): WorldRootsCell
+  /** The clusters of an actor as `worldRootPages` names them, made at each call. */
+  pagesOf(hlod: WorldActorDag['hlod']): ReturnType<typeof worldRootPages>
 }
 
 /** The world's HLOD of `table`, its binary at the resolved `url` — which every page address starts
@@ -74,65 +76,72 @@ export function worldRootDag(
   const { parent, level, actorLevel, actor } = table.chain
   if (!parent.length) return undefined
   const cells = cutWorldRoots(table, dag),
-    actors: WorldActorDag[] = []
+    actors: WorldActorDag[] = [],
+    make = createActors()
   for (let cell = 0; cell < cells.count; cell++) {
     const records = cells.at(cell)
-    if (records.clusters.count) actors.push(actorDag(cell, records, url, actorLevel[cell], pagesOf))
+    if (records.clusters.count) actors.push(make({ cell, layer: actorLevel[cell] }, records))
   }
-  return { chain: { parent, layer: level, actor, rows: table.rows.count }, actors }
-}
-
-/** The actor of cell `cell`, its records `records`. The clusters nothing replaces are the
- *  structure's roots; each lies in one of its actor's root pages — its roots, then its coarsest
- *  groups whole, the pages its cell lists —, whose every cluster is `held` by that bundle, its
- *  `holder`, resident while its HLOD cell holds it
- *  (`../../../../asset-compiler-rust/src/hlod/chain/bundles.rs`). */
-function actorDag(
-  cell: number,
-  records: WorldRootsCell,
-  url: string,
-  layer: number,
-  pagesOf: typeof worldRootPages,
-): WorldActorDag {
-  const { roots, held, pages, bundleOf } = pagesOf(records, url, layer)
-  const groups = actorGroups(groupsOf(records), roots, pages)
-  const nodes = cullingNodes(
-    {
-      stride: CULLING_STRIDE,
-      count: records.nodes.length / CULLING_STRIDE,
-      nodes: Array.from(records.nodes),
-    },
-    pages.length,
-  )
-  if (!nodes) throw new Error('WORLD_CULLING_MISSING')
   return {
-    hlod: { cell, layer },
-    pages,
-    structure: structureIndex({ version: 1, roots, groups }, pages.length),
-    culling: { ...nodes, links: cullingLinks(nodes, pages.length) },
-    held,
-    bundleOf,
-    bundles: records.bundles,
+    chain: { parent, layer: level, actor, rows: table.rows.count },
+    actors,
+    recordsOf: cells.at,
+    pagesOf: ({ cell, layer }) => pagesOf(cells.at(cell), url, layer),
   }
 }
 
-/** The groups of a cell's records (`CELL_GROUP`). */
-function groupsOf({ groups: { count, words, measures, members } }: WorldRootsCell) {
+/** Makes the actors of one world, each of an HLOD cell's records, its hierarchy where it lies in its
+ *  world's column. What only names nodes and clusters by rank — the hierarchy's links, the groups'
+ *  — is made once per shape, by which the few shapes of a world's many small actors are shared. */
+function createActors() {
+  const shapes = new Map<string, Pick<WorldActorDag, 'structure'> & { links: CullingLinks }>()
+  return (hlod: WorldActorDag['hlod'], records: WorldRootsCell): WorldActorDag => {
+    const { count, measures } = records.clusters,
+      roots: number[] = []
+    if (!records.nodes.length) throw new Error('WORLD_CULLING_MISSING')
+    // The clusters nothing replaces are the structure's roots.
+    for (let rank = 0; rank < count; rank++)
+      if (Number.isNaN(measures[CELL_CLUSTER.measures * rank + CELL_CLUSTER.parentError]))
+        roots.push(rank)
+    const nodes = cullingNodesIn(records.nodes, CULLING_STRIDE, count),
+      groups = actorGroups(groupsOf(records), roots, count)
+    const { structure, links } = entryOf(shapes, shapeKey(count, nodes, roots, groups), () => ({
+      structure: groupIndex(groups, roots, count),
+      links: cullingLinks(nodes, count),
+    }))
+    return { hlod, clusters: count, structure, culling: { ...nodes, links } }
+  }
+}
+
+/** Every rank an actor's hierarchy and groups name: two actors of one key link their nodes and
+ *  clusters alike. */
+function shapeKey(
+  count: number,
+  { nodes, stride }: { nodes: Float64Array; stride: number },
+  roots: readonly number[],
+  groups: readonly GroupLinks[],
+) {
+  const links: number[] = []
+  for (let at = 0; at < nodes.length; at += stride)
+    links.push(
+      nodes[at + CULL_FIRST_CHILD],
+      nodes[at + CULL_CHILD_COUNT],
+      nodes[at + CULL_FIRST_PAGE],
+      nodes[at + CULL_PAGE_COUNT],
+    )
+  const named = groups.map(({ children, outputs }) => `${children}>${outputs}`)
+  return [count, links, roots, ...named].join(';')
+}
+
+/** The links of the groups of a cell's records (`CELL_GROUP`). */
+function groupsOf({ groups: { count, words, members } }: WorldRootsCell) {
   const G = CELL_GROUP
-  return Array.from({ length: count }, (_, group): ClusterGroup => {
-    const word = G.words * group,
-      from = G.measures * group,
-      list = (at: number) => {
-        const first = words[word + at]
-        return Array.from(members.subarray(first, first + words[word + at + 1]))
-      }
-    return {
-      level: words[word + G.level],
-      error: measures[from + G.error],
-      sphere: Array.from(measures.subarray(from + G.sphere, from + G.sphere + 4)),
-      children: list(G.children),
-      outputs: list(G.outputs),
+  return Array.from({ length: count }, (_, group): GroupLinks => {
+    const list = (at: number) => {
+      const first = words[G.words * group + at]
+      return Array.from(members.subarray(first, first + words[G.words * group + at + 1]))
     }
+    return { children: list(G.children), outputs: list(G.outputs) }
   })
 }
 
@@ -147,39 +156,25 @@ function groupsOf({ groups: { count, words, measures, members } }: WorldRootsCel
  * bytes, an opaque one's only once it also holds a row (`../rows/slotOps.ts`): apart, a curtain wall
  * would be drawn before the core it wraps. Each root and each member keeps its own error, so each
  * still switches at its own threshold (`../cut/rule.ts`); a root no group produced draws as it
- * did once its group is ready, its own error alone.
+ * did once its group is ready, its own error alone. `count`: how many clusters the actor has.
  */
 function actorGroups(
-  groups: readonly ClusterGroup[],
+  groups: readonly GroupLinks[],
   roots: readonly number[],
-  pages: WorldPages,
-): ClusterGroup[] {
-  const owned = new Uint8Array(pages.length),
-    produced = new Uint8Array(pages.length)
+  count: number,
+): GroupLinks[] {
+  const owned = new Uint8Array(count),
+    produced = new Uint8Array(count)
   for (const group of groups) {
     for (const child of group.children) owned[child] = 1
     for (const output of group.outputs) produced[output] = 1
   }
-  const isTop = ({ outputs }: ClusterGroup) =>
-    outputs.length > 0 && outputs.every((at) => !owned[at])
+  const isTop = ({ outputs }: GroupLinks) => outputs.length > 0 && outputs.every((at) => !owned[at])
   const kept = groups.filter((group) => !isTop(group)),
     top = groups.filter(isTop),
     alone = roots.filter((root) => !produced[root])
   if (top.length + alone.length < 2) return [...kept, ...top]
-  return [...kept, joined(top, alone, pages)]
-}
-
-/** One group of the groups `top` and the roots `alone`: the groups' members, their outputs and the
- *  roots, the largest error and level, the ball around every group's and root's. */
-function joined(top: readonly ClusterGroup[], alone: readonly number[], pages: WorldPages) {
-  const sphere = new Float64Array([0, 0, 0, -1])
-  for (const group of top) sphereUnion(sphere, 0, group.sphere, 0)
-  for (const root of alone) sphereUnion(sphere, 0, pages[root].sphere, 0)
-  return {
-    level: Math.max(0, maxOf(top.map((group) => group.level))),
-    error: Math.max(0, maxOf(top.map((group) => group.error))),
-    sphere: Array.from(sphere),
-    children: top.flatMap((group) => group.children),
-    outputs: [...top.flatMap((group) => group.outputs), ...alone],
-  } satisfies ClusterGroup
+  const children = top.flatMap((group) => group.children),
+    outputs = [...top.flatMap((group) => group.outputs), ...alone]
+  return [...kept, { children, outputs }]
 }

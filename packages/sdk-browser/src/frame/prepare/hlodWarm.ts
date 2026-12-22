@@ -44,6 +44,8 @@ import {
 } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import { firstBundles } from './hlodWarmBundles.ts'
 import { createViewPixels } from './hlodWarmView.ts'
+import { CELL_CLUSTER } from '../../../../sdk-core/src/manifest/worldRootsCell.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /** A map of an actor's material: its atlas and its texture, its slot there read as it stands. */
 type ActorMap = { kind: 'color' | 'data'; texture: Texture }
@@ -78,11 +80,19 @@ export function settingsOf(rt: WebgpuPagesRuntime) {
 type Hold = NonNullable<WebgpuPagesRuntime['context']['worldRoots']>
 type Dag = NonNullable<Hold['dag']>
 
-/** Each cell's actor materials, by rank: the materials its clusters wear. */
-const materialsOfCells = (dag: Dag) =>
-  new Map(
-    dag.actors.map(({ hlod, pages }) => [hlod.cell, new Set(pages.map((page) => page.material))]),
-  )
+/** The word `at` (`CELL_CLUSTER`) of each cluster of cell `cell`'s actor, by its rank. */
+function clusterWords(dag: Dag, cell: number, at: number) {
+  const { count, words } = dag.recordsOf(cell).clusters
+  return Array.from({ length: count }, (_, rank) => words[CELL_CLUSTER.words * rank + at])
+}
+
+/** Each cell's actor materials, by rank: the materials its clusters wear, read at the cell's first
+ *  ask. */
+function createMaterialsOf(dag: Dag) {
+  const held = new Map<number, ReadonlySet<number>>()
+  return (cell: number) =>
+    entryOf(held, cell, () => new Set(clusterWords(dag, cell, CELL_CLUSTER.material)))
+}
 
 /** @internal The textures a surface wears and the atlas each is read through: the one census of the engine (`forEachMaterialTexture`), the sheen colour among the colours. */
 export function actorMaps(surface: PageSurface): readonly ActorMap[] {
@@ -147,20 +157,16 @@ function createWarmth(
  *  (`firstBundles`) — the coarsest: the bundles lie coarsest first —, made at the cell's first
  *  ask. */
 function createPrefetchOf(dag: Dag) {
-  const actorOf = new Map(dag.actors.map((actor) => [actor.hlod.cell, actor])),
-    ranksOf = new Map<number, readonly number[]>()
-  return (cell: number) => {
-    const known = ranksOf.get(cell)
-    if (known) return known
-    const actor = actorOf.get(cell),
-      bundle = (rank: number) => actor!.bundleOf[rank]
-    const streamed = (actor?.pages ?? [])
-      .flatMap((page, rank) => (page.holder === undefined ? [rank] : []))
-      .sort((a, b) => bundle(a) - bundle(b))
-    const { ranks } = firstBundles(streamed, bundle)
-    ranksOf.set(cell, ranks)
-    return ranks
-  }
+  const ranksOf = new Map<number, readonly number[]>()
+  return (cell: number) =>
+    entryOf(ranksOf, cell, () => {
+      const bundles = clusterWords(dag, cell, CELL_CLUSTER.bundle),
+        roots = new Set(dag.recordsOf(cell).roots)
+      const streamed = bundles
+        .flatMap((bundle, rank) => (roots.has(bundle) ? [] : [rank]))
+        .sort((a, b) => bundles[a] - bundles[b])
+      return firstBundles(streamed, (rank) => bundles[rank]).ranks
+    })
 }
 
 /** The actor of cell slot `slot`, in view, warming as `state` stands, asks its geometry once no
@@ -194,7 +200,7 @@ function createWarmUp(rt: WebgpuPagesRuntime): WarmUp {
   const hold = rt.context.worldRoots!,
     dag = hold.dag!,
     cells = dag.chain.parent.length
-  const materials = materialsOfCells(dag),
+  const materialsOf = createMaterialsOf(dag),
     maps = createMaps(hold),
     actors = new Map<number, Warming>(),
     warmth = createWarmth(rt, hold, cells, actors),
@@ -214,10 +220,10 @@ function createWarmUp(rt: WebgpuPagesRuntime): WarmUp {
       if (!(seen > 0)) continue
       // Its geometry, when the warm-up asks it (`HlodWarmup.geometry`).
       if (settings.geometry) prefetch(slot, state)
-      const own = materials.get(slot % cells)
-      if (!settings.textures || !own) continue
+      if (!settings.textures) continue
       const pixels = Math.min(seen * settings.textureScale, settings.textureClamp)
-      for (const material of own) sizes.set(material, Math.max(sizes.get(material) ?? 0, pixels))
+      for (const material of materialsOf(slot % cells))
+        sizes.set(material, Math.max(sizes.get(material) ?? 0, pixels))
     }
     if (!streamer) return
     for (const [material, pixels] of sizes)

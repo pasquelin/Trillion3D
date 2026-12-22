@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { actorMaps, warmWorldActors } from './hlodWarm.ts'
 import { prefetchLog, viewAhead } from './hlodWarmView.fixture.ts'
+import { CELL_CLUSTER } from '../../../../sdk-core/src/manifest/worldRootsCell.ts'
 import type { ActorWarmth } from '../../geometry/dag/worlds/worldWarm.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
@@ -42,12 +43,10 @@ test('a texture a graph reads is asked too, as the census lists it', () => {
 // where it asked only as the count started and once at zero, the pages unasked in between.
 test('a warming actor asks its geometry again once its ask is spent, for the frames its count has left', () => {
   // HLOD cell 0's actor: its root page, held by its cell, then a page in each of two bundles.
-  const actor = {
-    hlod: { cell: 0, layer: 1 },
-    pages: [{ material: 0, holder: 0 }, { material: 0 }, { material: 0 }],
-    bundleOf: Int32Array.of(0, 1, 2),
-  }
-  const dag = { chain: { parent: Int32Array.of(-1) }, actors: [actor] }
+  const words = new Uint32Array(3 * CELL_CLUSTER.words)
+  for (let rank = 0; rank < 3; rank++) words[CELL_CLUSTER.words * rank + CELL_CLUSTER.bundle] = rank
+  const recordsOf = () => ({ roots: [0], clusters: { count: 3, words } })
+  const dag = { chain: { parent: Int32Array.of(-1) }, recordsOf }
   // Its cell's content, 2 m to 3 m ahead of the eye.
   const content = Float64Array.of(-1, -1, -3, 1, 1, -2)
   const worldRoots = { dag, surfaces: [], table: { chain: { content } } }

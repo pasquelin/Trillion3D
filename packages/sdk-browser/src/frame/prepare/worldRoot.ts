@@ -17,7 +17,7 @@
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { PageRec, ClusterRoot } from '../../geometry/selection/types.ts'
 import { indexPageRequests } from '../../geometry/selection/requests.ts'
-import { worldSelectionRoots, type WorldHeld } from '../../geometry/hlod/worldRecords.ts'
+import { worldSelectionRoots } from '../../geometry/hlod/worldRecords.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import type { BundleMove } from '../../geometry/hlod/worldBundles.ts'
 import { SPARSE_IDS } from '../../geometry/cut/sparseInts.ts'
@@ -36,7 +36,7 @@ import type { WebgpuPagesCore } from '../backend/runtime.ts'
 import type { WebgpuResidencySets } from '../../geometry/residency/sets.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
-import { entryOf } from '../../../../math/src/sequence/counts.ts'
+import { appendTo } from '../../../../math/src/sequence/counts.ts'
 
 type Collected = {
   roots: ClusterRoot<PageRec>[]
@@ -44,18 +44,17 @@ type Collected = {
   requests: Map<string, number>
 }
 
-/** The pages of `items`, roots or actors. */
-const pagesIn = (items: readonly { readonly pages: readonly unknown[] }[]) =>
-  items.reduce((sum, { pages }) => sum + pages.length, 0)
-
 /** Whether the pages of `dag`'s actors, once per placement of its model (`instances`), and the pages
  *  every root places stay within the ids the cut keys its per-page state by (`SPARSE_IDS`):
  *  packed, each is one id. */
 export const worldFits = (
-  dag: { readonly actors: readonly { readonly pages: readonly unknown[] }[] },
+  dag: { readonly actors: readonly { readonly clusters: number }[] },
   roots: readonly ClusterRoot<PageRec>[],
   instances = 1,
-) => pagesIn(roots) + instances * pagesIn(dag.actors) <= SPARSE_IDS
+) =>
+  roots.reduce((sum, { pages }) => sum + pages.length, 0) +
+    instances * dag.actors.reduce((sum, { clusters }) => sum + clusters, 0) <=
+  SPARSE_IDS
 
 /** How many instances of its chain the world `hold` draws takes, and roots each of its actors: one
  *  per row of its pose, one without. */
@@ -224,18 +223,15 @@ export function linkWorldCell(
   clusters.placementInfo.mark(rank)
 }
 
-/** The pages each bundle of the world's table holds for its cells, over the actors `roots` places. */
+/** The pages each bundle of the world's table holds for its cells (`PageRec.holder`), over the
+ *  actors `roots` places. A record without a page is none: never held nor covered. */
 function heldPages(roots: readonly ClusterRoot<PageRec>[]) {
   const pagesOf = new Map<number, PageRec[]>(),
-    actors = new Set<WorldHeld['held']>()
-  // The placements of one actor share the map of the pages its cell holds.
-  for (const root of roots) if (isWorldRoot(root)) actors.add((root as unknown as WorldHeld).held)
-  for (const held of actors)
-    for (const [bundle, pages] of held)
-      appendAll(
-        entryOf(pagesOf, bundle, () => []),
-        pages,
-      )
+    // The placements of one actor share its records.
+    actors = new Set(roots.flatMap((root) => (isWorldRoot(root) ? [root.pages] : [])))
+  for (const pages of actors)
+    for (const page of pages)
+      if (page.holder !== undefined && page.url) appendTo(pagesOf, page.holder, page)
   return pagesOf
 }
 

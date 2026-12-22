@@ -85,7 +85,7 @@ function turnedBox(root: Pick<ClusterRoot<PageRec>, 'mark' | 'world'>, box: Floa
 }
 
 /** The local boxes of roots `[from, to)`, sent: a root's own, read and never written, and whether
- *  it has a world box at all — the root boxes pass carries the one by its world. */
+ *  it has a box at all — the root boxes pass carries the one by its world. */
 export function sendLocals(rt: WebgpuPagesRuntime, device: GPUDevice, from: number, to: number) {
   const held = rt.rootWorlds!,
     count = to - from
@@ -94,8 +94,8 @@ export function sendLocals(rt: WebgpuPagesRuntime, device: GPUDevice, from: numb
   held.localWords.fill(0, 0, count * ROOT_LOCAL_WORDS)
   for (let k = 0; k < count; k++) {
     const root = rootAt(rt, from + k),
-      { localBox, worldBox } = root
-    if (!localBox || !worldBox || !(localBox[3] >= localBox[0])) continue
+      { localBox } = root
+    if (!localBox || !(localBox[3] >= localBox[0])) continue
     packDoubles(held.localWords, k * ROOT_LOCAL_WORDS, turnedBox(root, localBox), 0, 6)
     held.localWords[k * ROOT_LOCAL_WORDS + (ROOT_LOCAL_DOUBLES - 1) * 2] = 1
   }

@@ -100,9 +100,7 @@ function placeRoots(
   records: ReturnType<typeof createRecordTable>,
 ) {
   roots.forEach((root, w) =>
-    placeRoot(p, root, w, (culling, owner, nodeBase) =>
-      records.place(root.pages, culling.nodes, owner, nodeBase),
-    ),
+    placeRoot(p, root, w, (nodes, leafOf) => records.place(root.pages, nodes, leafOf)),
   )
 }
 

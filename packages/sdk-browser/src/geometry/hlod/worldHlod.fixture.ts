@@ -25,16 +25,17 @@ export const hlodOf = (spec: WorldRootsSpec, cooked: Parameters<typeof encodeWor
  *  actor, whose pages, all of them in `pages` as the cut packs them, name their cell (`hlod`), the
  *  group that replaces them and the leaf units they cover, so a coverage check can read them. */
 export function worldDag(merged = false) {
-  const { chain, actors: read } = hlodOf(
-    worldRootsFixture(undefined, true).spec,
-    worldRootsDag(merged),
-  )
+  const {
+    chain,
+    actors: read,
+    pagesOf,
+  } = hlodOf(worldRootsFixture(undefined, true).spec, worldRootsDag(merged))
   const actors = read.map((actor) => {
     const { cell } = actor.hlod,
       owners = actor.structure!.owners
     // The cut's `RulePage` reads a world page as the runtime reads it: a cluster carries no manifest
     // `source`, and its `primitive` names the primitive it wears, not a surface.
-    const pages = actor.pages.map((page, at) => ({
+    const pages = pagesOf(actor.hlod).map((page, at) => ({
       ...page,
       hlod: cell,
       units: [cell, cell + 1],
