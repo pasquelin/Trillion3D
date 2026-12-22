@@ -1106,6 +1106,7 @@ const REMOVED_KEYS: ReadonlySet<string> = /* @__PURE__ */ new Set<string>([
   'viewProbeTemporalFilterProbes',
   'viewProbeTemporalFilterProbesHistoryWeight',
   'surfaceAtlasFeedbackResLevelBias',
+  'thinWaterOptimizedClear',
 ] satisfies RenamedFieldName[])
 
 /** Whether `written`, a field's name, names a field the engine removed (`REMOVED_KEYS`): under the name it last had, or
