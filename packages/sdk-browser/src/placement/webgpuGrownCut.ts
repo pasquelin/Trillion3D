@@ -17,6 +17,7 @@ import { adoptRootedReaders } from './compose/gpuCompose.ts'
 import { updateWebgpuPlacements } from './webgpuPlacements.ts'
 import { adoptCut, layOutWorlds } from '../frame/prepare/cut.ts'
 import { coverHeldRoots } from '../frame/prepare/worldRoot.ts'
+import { followHeldCells } from '../frame/prepare/worldSeats.ts'
 import { takeGrownCopies, type GrowthInFlight } from './growth/webgpuGrowth.ts'
 import { heldBy, startGrownCut } from './growth/grownCutStart.ts'
 import { compactSession } from './ranks/compactSession.ts'
@@ -98,8 +99,10 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
   if (!ready.inPlace) swapCut(rt, ready.cut, ready.map?.roots)
   // A world that joined with them is the session's (`append/webgpuAppendWorld.ts`): the roots its held
   // cells add follow the cells, as at the open.
-  if (!followed && ready.cut.world)
+  if (!followed && ready.cut.world) {
     coverHeldRoots(rt, rt.services.residencySets, rt.services.residency)
+    followHeldCells(rt)
+  }
   // The generations they replace leave in this very step, before any row follows again.
   if (landed) settleClassMoves(rt, landed, added, firstRank)
   // The new rows as their owner wrote them meanwhile: parked or taken, posed, casting or not.

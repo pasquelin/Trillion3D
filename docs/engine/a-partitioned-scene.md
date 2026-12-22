@@ -78,6 +78,11 @@ while its cell is visible and the cell it stands for is not.
 - Each built cell's actor = one root of the cut per placement of its model, its clusters in ranks of
   their own (`geometry/hlod/worldRecords.ts`, `worldSelectionRoots`): culled, refined and drawn as any
   object, gated by its cell's word as its rows are (`geometry/dag/shader/worldGateWgsl.ts`).
+- An actor's nodes and records lie on the device only while its cell holds it, in a slot another
+  cell's actor takes after it (`geometry/dag/pack/packSlots.ts`, `geometry/dag/runtime/runtimeSeats.ts`).
+  Slots hold twice what the loaded cells take, 65,536 clusters at least; a world no larger is packed
+  whole. An actor no slot is left for waits as one whose bytes are late, the coarser one drawing,
+  while a cut of more slots is made beside the running one.
 - Actor whose layer asks no cluster DAG (`clusterDag`, off by default for a merged, approximated
   or simplified mesh) = level 0 alone, drawn whole, no error cut (`geometry/hlod/worldHlod.ts`).
 - Objects standing as themselves in an actor (every `instanced` layer object, any other's marked
