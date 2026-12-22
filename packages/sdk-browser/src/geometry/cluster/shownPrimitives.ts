@@ -1,5 +1,6 @@
 import { ANY_RANK, rootsRevision, writtenRank } from '../selection/rootsRevision.ts'
 import { createSparseInts } from '../cut/sparseInts.ts'
+import { UNSEATED } from '../selection/placements.ts'
 import { CASTS_NO_SHADOW_MAP } from '../../visibility/shader/spriteWgsl.ts'
 
 /** What a placement shows of its primitive's cluster records, one bit each: drawn by the views
@@ -37,8 +38,15 @@ type Counts = {
 /** Root `rank` gives `shows` to the primitive whose first record is `base`. */
 function give(c: Counts, rank: number, base: number, shows: number) {
   c.gave.set(rank, shows + 1)
-  if (shows & VIEWS) c.views.add(base, 1)
-  if (shows & MAPS) c.maps.add(base, 1)
+  count(c, base, shows, 1)
+}
+
+/** The primitive whose first record is `base` shown `by` placements more as `shows` says: none is
+ *  counted while its placement has no record (`UNSEATED`). */
+function count(c: Counts, base: number, shows: number, by: 1 | -1) {
+  if (base >= UNSEATED) return
+  if (shows & VIEWS) c.views.add(base, by)
+  if (shows & MAPS) c.maps.add(base, by)
 }
 
 /** Every root of `roots` counted anew. */
@@ -67,6 +75,7 @@ function regive(
     now = showsOf(root)
   if (was === now) return
   c.gave.set(rank, now + 1)
+  if (base >= UNSEATED) return
   let moved = false
   if ((was ^ now) & VIEWS) moved = crosses(c.views, base, now & VIEWS ? 1 : -1) || moved
   if ((was ^ now) & MAPS) moved = crosses(c.maps, base, now & MAPS ? 1 : -1) || moved
@@ -116,6 +125,14 @@ export function createShownPrimitives() {
         if (rank < roots.length) regive(c, roots[rank], rank, baseOf(rank), crossed)
       }
       return false
+    },
+    /** Root `rank`'s primitive has its first record at `base`, where it was at `was`: what the root
+     *  showed there, it shows here (`../dag/runtime/runtimeSeats.ts`). */
+    move(rank: number, was: number, base: number) {
+      const shows = c.gave.get(rank) - 1
+      if (shows < 0 || was === base) return
+      count(c, was, shows, -1)
+      count(c, base, shows, 1)
     },
     get bytes() {
       return c.gave.byteLength + c.views.byteLength + c.maps.byteLength

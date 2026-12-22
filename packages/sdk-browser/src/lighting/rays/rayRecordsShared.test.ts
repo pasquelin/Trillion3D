@@ -159,3 +159,50 @@ test('a page the residency log moves under three surfaces reaches every record t
   assert.ok(writes <= 2 * 3, `${writes} record writes for three shares`)
   records.dispose()
 })
+
+// The actors of a world take the packing's slots in turn (`../../geometry/dag/pack/packSlots.ts`):
+// the records of a slot are those of the actor in it, and none of one that left it.
+test('the records of a slot follow the actor that takes it', () => {
+  const material = { version: 0, lineWidth: 0 }
+  const recs = ['root', 'near', 'far'].map((url) => ({
+    ...{ url, depthLayer: 0, attributes: {}, material },
+    geometryPage: { url, vertexCount: 4, indexCount: 6, flags: 0, bytes: 64 },
+  }))
+  const inPool = new Map([
+    ['root', 40],
+    ['near', 80],
+    ['far', 120],
+  ])
+  const tables = recordTables(
+    recs.map((_, k) => ({ pageBase: k, pageCount: 1 })),
+    [0, -1],
+    { record: [0, 0, 0], info: [0, 0x80000000, 0x80000000] },
+    2,
+  )
+  const slots = { firstShare: 1, revision: 0, slots: [{ infoBase: 1 }] }
+  Object.assign(tables, { slots })
+  const records = createRayRecords(recordsRuntime(recs, inPool, [0, 1, 2]))
+  /** Actor `w` takes the slot, none for -1. */
+  const seat = (w: number) => {
+    ;(tables.shares as number[])[1] = w
+    for (const k of [1, 2]) tables.infoShift[k] = k === w ? 1 - k : 0x80000000
+    slots.revision++
+    records.takeDirty()
+    return records.sync(tables)
+  }
+  assert.equal(records.sync(tables), true)
+  assert.deepEqual([records.words[0], records.words[RECORD_WORDS]], [41, 0], 'an empty slot')
+  assert.equal(seat(1), false, 'nothing else written again')
+  assert.equal(records.words[RECORD_WORDS], 81)
+  assert.deepEqual([...records.takeDirty()], [1])
+  seat(2)
+  assert.equal(records.words[RECORD_WORDS], 121, 'another in its place')
+  // The one that left moves in the pool: no record of the slot is its own.
+  inPool.set('near', 160)
+  records.moved(1)
+  assert.equal(records.words[RECORD_WORDS], 121)
+  seat(-1)
+  assert.ok(records.words.subarray(RECORD_WORDS).every((word) => word === 0))
+  assert.equal(records.words[0], 41)
+  records.dispose()
+})
