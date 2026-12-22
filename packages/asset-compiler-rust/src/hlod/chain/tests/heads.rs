@@ -73,8 +73,10 @@ fn a_world_that_would_not_read_back_is_refused() {
             p.world.culling[0][0].max_parent_error = 0.0;
         }),
         ("nodes over", |p| {
+            // Three nodes a cluster of the whole world: past any cell's bound.
             let more = p.world.culling[4][0].clone();
-            p.world.culling[4].extend([more.clone(), more]);
+            let count = 3 * p.world.clusters.len();
+            p.world.culling[4].extend(vec![more; count]);
         }),
         ("under a member's", |p| p.world.groups[0].error = -1.0),
         ("HLOD cell 0 before its parent", |p| {

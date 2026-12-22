@@ -54,10 +54,13 @@ fn past(node: &CullingNode, under: &Bounded) -> Option<&'static str> {
 
 /// The culling `nodes` of HLOD cell `cell` over its `clusters`: refused when they name a node or a
 /// cluster outside the cell, a node before its parent, a cluster in no leaf or in two, when one does
-/// not bound what lies under it, or when they pass twice the clusters plus one.
+/// not bound what lies under it, or when they pass three times the clusters less one. A tree of `n`
+/// leaves holds `2n - 1` nodes at most, two for one leaf (`build_culling_bvh`). Over `r` runs of one
+/// actor's clusters (`actor_subtrees`), the tree over the runs holds `2r - 1`, and a run of `p`
+/// clusters adds its own but its root, `2p - 1` at most: `2n + r - 1` in all, `r` at most `n`.
 pub(super) fn check_nodes(cell: usize, nodes: &[CullingNode], clusters: &[Bounded]) -> Result<()> {
     let refuse = |what: String| Err(invalid(&format!("HLOD cell {cell}: {what}")));
-    if nodes.len() > 2 * clusters.len() + 1 || nodes.is_empty() != clusters.is_empty() {
+    if nodes.len() >= 3 * clusters.len().max(1) || nodes.is_empty() != clusters.is_empty() {
         return refuse(format!("{} nodes over {}", nodes.len(), clusters.len()));
     }
     let (mut leaves, mut parents) = (vec![0u32; clusters.len()], vec![0u32; nodes.len()]);
