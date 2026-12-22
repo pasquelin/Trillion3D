@@ -6,6 +6,8 @@ import type { RuntimeEvent } from '../../../sdk-core/src/runtime/events.ts'
 import type { MeasuredWorldOptions } from './options.ts'
 import { createDiagnosticChannel } from '../diagnostic/events/channel.ts'
 import { watchOpening } from './openWatch.ts'
+import { sharedGpuDevice } from '../gpu/core/sessionHandle.ts'
+import { compilingWords } from '../lighting/deferred/compileLedger.ts'
 
 /** The two observer outlets every explorer module reports through. */
 export type ExplorerEmitters = {
@@ -86,7 +88,10 @@ export function createExplorerSession(options: MeasuredWorldOptions, label: stri
       /* Diagnostic observers cannot interrupt rendering. */
     }
   }
-  const opening = watchOpening(label, undefined, options.onOpeningStep)
+  // The programs its device compiles, another session's among them: they share its compiler.
+  const { gpuDevice } = options,
+    compiling = () => compilingWords(gpuDevice && sharedGpuDevice(gpuDevice))
+  const opening = watchOpening(label, undefined, options.onOpeningStep, compiling)
   const diagnose = (phase: string, message: string, context: Record<string, unknown> = {}) => {
     opening.note(phase, message, context)
     diagnosticChannel.emit({ phase, message, context })

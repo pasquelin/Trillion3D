@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { programOf, type SurfaceProgram } from '../../materials/graph/surfaceProgram.ts'
 import { graphClassKey } from '../../materials/graph/surfaceClasses.ts'
-import { deviceAnswer } from './deviceAnswer.ts'
+import { deviceAnswer, engineOnItsWay } from './deviceAnswer.ts'
 import { armed, census, classes } from './framePipelines.fixture.ts'
 
 test('a capture waits for the program of a graph material that joined: its class compiles before it draws', async () => {
@@ -31,4 +31,26 @@ test('a capture waits for the program of a graph material that joined: its class
   await answer
   assert.equal(rt.vis.shadeClasses!.of(key).ready, true)
   assert.equal(compiled.sync, 0, 'compiled off the frame')
+})
+
+test('what is on its way to the images is named: a class that compiles, the pages, the tiles; nothing once all landed', async () => {
+  const armedRt = armed(),
+    { rt } = armedRt
+  const scene = census([5])
+  Object.assign(rt.vis, { shadeCensus: scene, shadeClasses: await classes(armedRt, [5]) })
+  const residency = { busy: false },
+    counters = { pending: 0 }
+  Object.assign(rt, { services: { ...rt.services, residency } })
+  Object.assign(rt.vis, { textures: { counters } })
+  assert.deepEqual(engineOnItsWay(rt), [])
+  void rt.vis.shadeClasses!.of(6).prepare()
+  residency.busy = true
+  counters.pending = 3
+  const [programs, ...others] = engineOnItsWay(rt)
+  assert.match(programs, /^programs compiling: \S/)
+  assert.deepEqual(others, ['pages loading', 'texture tiles loading'])
+  await armedRt.land()
+  residency.busy = false
+  counters.pending = 0
+  assert.deepEqual(engineOnItsWay(rt), [])
 })
