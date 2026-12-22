@@ -14,10 +14,13 @@ const COUNTERS = [
   'residentPages',
   'shadowPagedMapPagesRequested',
   'gpuAllocatedBytes',
+  'worldGraphBytes',
+  'worldGraphReadBytes',
 ] as const
 
-/** One point's numbers: the measured segment's medians, and the counters. */
-export function pointRow(x: number, report: BenchReport) {
+/** One point's numbers: the measured segment's medians, the counters, and `graph`, what its cooked
+ *  world graph weighs (`graphWeight.ts`). */
+export function pointRow(x: number, report: BenchReport, graph: Record<string, number> = {}) {
   const segment = report.segments.find((s) => s.measured)!
   // The bench's timer — which reads the passes the engine times itself from the engine's own
   // timestamps (`../passes/passTimer.ts`) —, or the engine's own where the bench's read no frame of
@@ -47,6 +50,7 @@ export function pointRow(x: number, report: BenchReport) {
     passes,
     counters,
     steps,
+    graph,
   }
 }
 export type PointRow = ReturnType<typeof pointRow>
@@ -55,7 +59,7 @@ const cell = (value: number | null | undefined) =>
   value === null || value === undefined ? '—' : value >= 100 ? value.toFixed(0) : value.toFixed(2)
 
 /** The columns worth a line: the frame's, every pass above `minMs` at any point (marked `pass`),
- *  the counters. A pass a point's timer did not name reads none there (`—`), never a zero: the
+ *  the counters, the cooked graph's weight. A pass a point's timer did not name reads none there (`—`), never a zero: the
  *  bench's and the engine's name passes apart. */
 function columns(rows: readonly PointRow[], minMs: number) {
   const passes = [...new Set(rows.flatMap((row) => Object.keys(row.passes)))].filter((name) =>
@@ -64,6 +68,7 @@ function columns(rows: readonly PointRow[], minMs: number) {
   const steps = [...new Set(rows.flatMap((row) => Object.keys(row.steps)))].filter((name) =>
     rows.some((row) => (row.steps[name] ?? 0) >= minMs),
   )
+  const graph = [...new Set(rows.flatMap((row) => Object.keys(row.graph)))]
   return [
     ['GPU ms', (row: PointRow) => row.gpuMs],
     ['engine GPU ms', (row: PointRow) => row.engineGpuMs],
@@ -73,6 +78,7 @@ function columns(rows: readonly PointRow[], minMs: number) {
     ...passes.map((name) => [name, (row: PointRow) => row.passes[name], true]),
     ...steps.map((name) => [`cpu ${name}`, (row: PointRow) => row.steps[name]]),
     ...COUNTERS.map((key) => [key, (row: PointRow) => row.counters[key]]),
+    ...graph.map((name) => [name, (row: PointRow) => row.graph[name]]),
   ] as [string, (row: PointRow) => number | null | undefined, pass?: boolean][]
 }
 

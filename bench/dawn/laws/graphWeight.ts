@@ -1,0 +1,99 @@
+// What a cooked law scene's world graph weighs, read off its cache, beside the engine's own
+// counters: its cells, its clusters, the heaviest cell's records — what one region costs once each
+// streams alone (`worldRootsCell.ts`) —, and, apart, the part of the scene tables its actors wear.
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import {
+  WORLD_ROOTS_DAG,
+  WORLD_ROOTS_FILE,
+} from '../../../packages/sdk-core/src/manifest/worldRoots.ts'
+import {
+  cutWorldRoots,
+  type WorldRootsCell,
+} from '../../../packages/sdk-core/src/manifest/worldRootsCell.ts'
+import { readWorldRoots } from '../../../packages/sdk-core/src/manifest/worldRootsTable.ts'
+import {
+  SCENE_TABLES_FILE,
+  type PreparedSceneTables,
+} from '../../../packages/sdk-core/src/scene/core/tableContracts.ts'
+import { manifestOf } from './cook.ts'
+
+/** The bytes `cell`'s records take, written alone as fixed-size records: 64 of header, 56 a bundle,
+ *  188 a cluster, 64 a group, 128 a node, 4 a listed rank. */
+function recordBytes({ bundles, clusters, groups, nodes, objects, worldActors }: WorldRootsCell) {
+  const needed = bundles.reduce((sum, { dependencies }) => sum + dependencies.length, 0),
+    listed = needed + groups.members.length + objects.length + worldActors.length
+  return (
+    64 +
+    56 * bundles.length +
+    188 * clusters.count +
+    64 * groups.count +
+    nodes.byteLength +
+    4 * listed
+  )
+}
+
+const jsonBytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value))
+
+/** The textures' ranks a material names, whatever its slots. */
+function texturesOf(value: unknown, into: Set<number>) {
+  if (typeof value !== 'object' || value === null) return
+  for (const [key, held] of Object.entries(value))
+    if (key === 'texture' && typeof held === 'number') into.add(held)
+    else texturesOf(held, into)
+}
+
+/** The bytes of `tables` the world's actors wear: their list of materials, each material it names
+ *  and each texture those name, once. */
+function actorTableBytes({
+  hlodMaterials,
+  materials,
+  textures,
+}: Pick<PreparedSceneTables, 'hlodMaterials' | 'materials' | 'textures'>) {
+  const worn = new Set(hlodMaterials),
+    shown = new Set<number>()
+  let bytes = jsonBytes(hlodMaterials)
+  for (const rank of worn) {
+    bytes += jsonBytes(materials[rank])
+    texturesOf(materials[rank], shown)
+  }
+  for (const rank of shown) bytes += jsonBytes(textures[rank])
+  return bytes
+}
+
+/** The weight of the world graph `table` and `dag` hold, and of what its actors wear in `tables`. */
+export function graphWeight(
+  table: Uint8Array,
+  dag: Uint8Array,
+  tables: Parameters<typeof actorTableBytes>[0],
+) {
+  const cells = cutWorldRoots(readWorldRoots(table), dag)
+  let [clusters, largest, largestClusters] = [0, 0, 0]
+  for (let cell = 0; cell < cells.count; cell++) {
+    const own = cells.at(cell)
+    clusters += own.clusters.count
+    largest = Math.max(largest, recordBytes(own))
+    largestClusters = Math.max(largestClusters, own.clusters.count)
+  }
+  return {
+    'graph cells': cells.count,
+    'graph clusters': clusters,
+    'graph file bytes': table.byteLength + dag.byteLength,
+    'heaviest cell record bytes': largest,
+    'most clusters in a cell': largestClusters,
+    'actor table bytes': actorTableBytes(tables),
+  }
+}
+
+/** The weight of the cooked scene `scene`'s world graph, nothing for one without. */
+export function graphOf(scene: string | null): Record<string, number> {
+  if (scene === null) return {}
+  const folder = dirname(manifestOf(scene)),
+    read = (file: string) => readFileSync(join(folder, file))
+  if (!existsSync(join(folder, WORLD_ROOTS_FILE))) return {}
+  return graphWeight(
+    read(WORLD_ROOTS_FILE),
+    read(WORLD_ROOTS_DAG),
+    JSON.parse(read(SCENE_TABLES_FILE).toString('utf8')) as PreparedSceneTables,
+  )
+}
