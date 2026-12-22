@@ -1,133 +1,192 @@
-//! The tests' reading of the bytes the cook wrote (`../cell_records.rs`, `../cell_index.rs`): the
-//! table, the index it opens on and every cell's head, read as a reader does — each range checked by
-//! its digest, each head decoded alone — into one document whose keys name each field, every rank
-//! made the world's again, so a test reads what a load reads.
-use crate::hlod::chain::cell_records::{CELL_MAGIC, CELL_STRIDES};
-use crate::hlod::chain::tests::decoded_index::{filled, index_of, number, opened, ranged};
+//! The tests' reading of the records the cook wrote (`../records.rs`, `../dag_records.rs`): the table
+//! and the DAG decoded back from their bytes, as a reader views them, into one document whose keys
+//! name each field, so a test reads what a load reads. Every record's stride is named here once.
+use crate::hlod::chain::records::{DAG_MAGIC, TABLE_MAGIC};
 use crate::hlod::chain::*;
 use trillion3d_page_codec::culling::CULLING_STRIDE;
 
-/// `list` of ranks counted from `base`.
-fn moved(list: Value, base: usize) -> Value {
-    let ranks = list.as_array().expect("a list").iter();
-    json!(ranks.map(|rank| number(rank) + base).collect::<Vec<_>>())
+/// The table's header, bundle, page, HLOD cell and world actor strides (`encode_table`).
+const TABLE_STRIDES: [usize; 5] = [68, 56, 24, 140, 8];
+/// The DAG's header, cluster, group and culling-node strides (`encode_dag`).
+const DAG_STRIDES: [usize; 4] = [24, 188, 64, CULLING_STRIDE * 8];
+
+/// The byte after `counts` records of `strides` past its header: where the pool begins.
+fn pool_at(strides: &[usize], counts: &[usize]) -> usize {
+    strides[0]
+        + (strides[1..].iter().zip(counts))
+            .map(|(s, n)| s * n)
+            .sum::<usize>()
 }
 
-/// The records of the head `entry` names in `bin`, read alone, added to the document `out`: its
-/// ranks made the world's.
-fn add_head(entry: &Value, bin: &[u8], out: &mut Value) {
-    let at = |key: &str| number(&entry[key]);
-    let head = ranged(
-        bin,
-        (at("offset"), at("headBytes")),
-        entry["sha256"].as_str().expect("a digest"),
+/// The pool of `pool` words fills `bytes` exactly after its records at `at`.
+pub(crate) fn filled(bytes: &[u8], at: usize, pool: usize) {
+    assert_eq!(
+        bytes.len(),
+        at + pool * 4,
+        "records, then the pool, fill the file"
     );
-    let mut r = opened(&head[..at("recordBytes")], CELL_MAGIC);
-    assert_eq!(r.word() as usize, at("cell"));
-    let counts = [(); 6].map(|_| r.word() as usize);
-    let stated = [
-        "bundles",
-        "rootBundles",
-        "clusters",
-        "groups",
-        "nodes",
-        "rows",
-    ]
-    .map(at);
-    assert_eq!(counts, stated, "the counts of its entry");
-    let [bundles, roots, clusters, groups, nodes, rows] = counts;
-    let [objects, actors, pool, first] = [(); 4].map(|_| r.word() as usize);
-    let listed = |key: &str| out[key].as_array().expect("a list").len();
-    let (bundle_base, cluster_base) = (listed("bundles"), listed("clusters"));
-    assert_eq!(first, bundle_base, "the bundles counted cell after cell");
-    r.pool = CELL_STRIDES[0]
-        + (CELL_STRIDES[1..]
-            .iter()
-            .zip([bundles, clusters, groups, nodes]))
-        .map(|(stride, count)| stride * count)
-        .sum::<usize>();
-    filled(r.bytes, r.pool, pool);
-    r.at = CELL_STRIDES[0];
-    for _ in 0..bundles {
-        let bundle = json!({"offset":r.wide() + at("offset"),"bytes":r.word(),"count":r.word(),
-            "dependencies":moved(r.pooled(), bundle_base),"sha256":r.digest()});
-        let place = (number(&bundle["offset"]), number(&bundle["bytes"]));
-        ranged(bin, place, bundle["sha256"].as_str().expect("a digest"));
-        push(out, "bundles", bundle);
+}
+
+/// A cursor over little-endian records and the pool after them.
+struct Reader<'a> {
+    pub(crate) bytes: &'a [u8],
+    pub(crate) at: usize,
+    pool: usize,
+}
+impl Reader<'_> {
+    fn word(&mut self) -> u32 {
+        self.at += 4;
+        u32::from_le_bytes(self.bytes[self.at - 4..self.at].try_into().unwrap())
     }
-    for slot in cluster_base..cluster_base + clusters {
-        let mut cluster = r.cluster(slot, at("cell"));
-        cluster["bundle"] = json!(number(&cluster["bundle"]) + bundle_base);
-        push(
-            out,
-            "pages",
-            json!({"bundle":cluster["bundle"],"offset":cluster["offset"],"level":cluster["level"],
-                "bytes":cluster["page"]["pageBytes"],"lodError":cluster["lodError"]}),
-        );
-        push(out, "clusters", cluster);
+    pub(crate) fn index(&mut self) -> Value {
+        match self.word() {
+            u32::MAX => Value::Null,
+            n => json!(n),
+        }
     }
-    for _ in 0..groups {
-        let mut group = json!({"level":r.word(),"children":moved(r.pooled(), cluster_base),
-            "outputs":moved(r.pooled(), cluster_base)});
-        r.word();
-        group["error"] = r.float();
-        group["sphere"] = r.floats(4);
-        push(out, "groups", group);
+    pub(crate) fn f64(&mut self) -> f64 {
+        self.at += 8;
+        f64::from_le_bytes(self.bytes[self.at - 8..self.at].try_into().unwrap())
     }
+    fn float(&mut self) -> Value {
+        let value = self.f64();
+        if value.is_nan() {
+            Value::Null
+        } else {
+            json!(value)
+        }
+    }
+    pub(crate) fn floats(&mut self, count: usize) -> Value {
+        let values: Vec<Value> = (0..count).map(|_| self.float()).collect();
+        if values.iter().all(Value::is_null) {
+            Value::Null
+        } else {
+            json!(values)
+        }
+    }
+    fn digest(&mut self) -> String {
+        self.at += 32;
+        crate::hex_of(&self.bytes[self.at - 32..self.at])
+    }
+    /// A pooled text: its first word and length in bytes, its UTF-8 read in the pool.
+    fn text(&mut self) -> String {
+        let (first, length) = (self.word() as usize, self.word() as usize);
+        let at = self.pool + first * 4;
+        String::from_utf8(self.bytes[at..at + length].to_vec()).expect("a text")
+    }
+    /// A pooled list: its first word and length, read in the pool.
+    fn pooled(&mut self) -> Value {
+        let (first, count) = (self.word() as usize, self.word() as usize);
+        let at = self.pool + first * 4;
+        let mut list = Reader {
+            bytes: self.bytes,
+            at,
+            pool: 0,
+        };
+        json!((0..count).map(|_| list.index()).collect::<Vec<_>>())
+    }
+}
+
+/// The table's bundles, pages and HLOD cells, as `encode_table` lays them, with its pool's length
+/// in words.
+pub(crate) fn table(bytes: &[u8]) -> Value {
+    assert_eq!(&bytes[..4], TABLE_MAGIC);
+    let mut r = Reader {
+        bytes,
+        at: 4,
+        pool: 0,
+    };
+    let [version, bundles, pages, hlod, actors, pool] = [(); 6].map(|_| r.word() as usize);
+    let length = r.word() as u64 | (r.word() as u64) << 32;
+    let sha256 = r.digest();
+    r.pool = pool_at(&TABLE_STRIDES, &[bundles, pages, hlod, actors]);
+    filled(bytes, r.pool, pool);
+    let bundles: Vec<Value> = (0..bundles)
+        .map(|_| {
+            let offset = r.word() as u64 | (r.word() as u64) << 32;
+            json!({"offset":offset,"bytes":r.word(),"count":r.word(),"dependencies":r.pooled(),
+                "sha256":r.digest()})
+        })
+        .collect();
+    let pages: Vec<Value> = (0..pages)
+        .map(|_| {
+            json!({"bundle":r.word(),"offset":r.word(),"level":r.word(),"bytes":r.word(),
+                "lodError":r.float()})
+        })
+        .collect();
+    let hlod: Vec<Value> = (0..hlod)
+        .map(|_| {
+            let (bundles, parent, word) = (r.pooled(), r.index(), r.word());
+            // Its actor's rows: the bundle holding them and their count (`lay_rows`).
+            let (actor_level, rows) = (r.word(), json!({"bundle":r.index(),"count":r.word()}));
+            // The level in the low 8 bits, the warm-up in the next bit, the grid in the high 16
+            // (`encode_table`).
+            // Then the objects it holds itself and their world actors' ranks (`ChainObjects`).
+            json!({"bundles":bundles,"parent":parent,"level":word & 0xff,
+                "warmup":((word >> 8) & 1) == 1,"grid":word >> 16,"actorLevel":actor_level,
+                "rows":rows,"bounds":r.floats(6),"content":r.floats(6),"objects":r.pooled(),
+                "worldActors":r.pooled()})
+        })
+        .collect();
+    let actors: Vec<String> = (0..actors).map(|_| r.text()).collect();
+    json!({"version":version,"payload":{"bytes":length,"sha256":sha256},"bundles":bundles,
+        "pages":pages,"hlod":hlod,"worldActors":actors,"poolWords":pool})
+}
+
+/// The DAG's clusters, groups and culling nodes (each its `CULLING_STRIDE` `f64`, `CullingNode::flat`), as
+/// `encode_dag` lays them, with its pool's length in words.
+pub(crate) fn dag(bytes: &[u8]) -> Value {
+    assert_eq!(&bytes[..4], DAG_MAGIC);
+    let mut r = Reader {
+        bytes,
+        at: 4,
+        pool: 0,
+    };
+    let [version, clusters, groups, pool, nodes] = [(); 5].map(|_| r.word() as usize);
+    assert_eq!(version, WORLD_ROOTS_VERSION as usize);
+    r.pool = pool_at(&DAG_STRIDES, &[clusters, groups, nodes]);
+    filled(bytes, r.pool, pool);
+    let clusters: Vec<Value> = (0..clusters)
+        .map(|slot| {
+            let mut c = json!({"cluster":slot,"level":r.word(),"triangles":r.word(),
+                "material":r.index(),"bundle":r.index(),"offset":r.index(),"hlod":r.word(),
+                "pad":[r.word(), r.word()],"lodError":r.float(),"parentError":r.float(),"sphere":r.floats(4),
+                "parentSphere":r.floats(4),"min":r.floats(3),"max":r.floats(3)});
+            let facts = [(); 7].map(|_| r.word());
+            if facts[0] > 0 {
+                c["page"] = json!({"pageBytes":facts[0],"vertexCount":facts[1],
+                    "indexCount":facts[2],"flags":facts[3],"uncompressedBytes":facts[4],
+                    "residentBytes":facts[5],"residentOffset":facts[6]});
+            }
+            c
+        })
+        .collect();
+    let groups: Vec<Value> = (0..groups)
+        .map(|_| {
+            let group = json!({"level":r.word(),"children":r.pooled(),"outputs":r.pooled()});
+            r.word();
+            let mut group = group;
+            group["error"] = r.float();
+            group["sphere"] = r.floats(4);
+            group
+        })
+        .collect();
     let culling: Vec<Vec<f64>> = (0..nodes)
         .map(|_| (0..CULLING_STRIDE).map(|_| r.f64()).collect())
         .collect();
-    push(
-        out,
-        "culling",
-        json!({"cluster":cluster_base,"nodes":culling}),
-    );
-    r.at = r.pool + 4 * (pool - objects - actors);
-    let mut ranks = |count: usize| json!((0..count).map(|_| r.word()).collect::<Vec<_>>());
-    let mut cell = entry.clone();
-    cell["objects"] = ranks(objects);
-    cell["worldActors"] = ranks(actors);
-    // The rows' bundle is its last, held with its root pages.
-    let own = (rows > 0).then(|| bundle_base + bundles - 1);
-    let held = (bundle_base..bundle_base + roots).chain(own);
-    cell["bundles"] = json!(held.collect::<Vec<_>>());
-    cell["rows"] = json!({"bundle":own,"count":rows});
-    push(out, "hlod", cell);
+    json!({"clusters":clusters,"groups":groups,"culling":culling,"poolWords":pool})
 }
 
-/// `value` after the list `key` of `out`.
-fn push(out: &mut Value, key: &str, value: Value) {
-    out[key].as_array_mut().expect("a list").push(value);
-}
-
-/// The world of the table `table` over the binary `bin`: its `bundles`, `pages`, `clusters` and
-/// `groups` by the world's ranks, its `hlod` cells, each one's `culling` nodes with the rank of its
-/// first cluster, and its `worldActors`.
-pub(crate) fn world_of(table: &[u8], bin: &[u8]) -> Value {
-    let (told, mut out, index) = index_of(table, bin);
-    for key in ["bundles", "pages", "clusters", "groups", "culling", "hlod"] {
-        out[key] = json!([]);
-    }
-    for entry in index.entries.values() {
-        add_head(entry, bin, &mut out);
-    }
-    let clusters = out["clusters"].as_array().map(Vec::len);
-    assert_eq!(json!(clusters), told["clusters"]);
-    for key in ["version", "payload"] {
-        out[key] = told[key].clone();
-    }
-    out
-}
-
-/// The world a compile wrote in `directory` (`world_of`).
-pub(crate) fn world_in(directory: &Path) -> Value {
-    let read = |file: &str| fs::read(directory.join(file)).expect(file);
-    world_of(&read(WORLD_ROOTS_FILE), &read(WORLD_ROOTS_BIN))
-}
-
-/// What a load reads of `cooked` (`world_of`).
+/// What a load reads of `cooked`: its table, with the DAG's `clusters`, `groups`, `culling` nodes
+/// and `dagPoolWords`.
 pub(crate) fn decoded(cooked: &Cooked) -> Value {
-    world_of(&cooked.table, &cooked.payload)
+    let mut out = table(&cooked.table);
+    let mut dag = dag(&cooked.dag);
+    for key in ["clusters", "groups", "culling"] {
+        out[key] = dag[key].take();
+    }
+    out["dagPoolWords"] = dag["poolWords"].take();
+    out
 }
 
 /// The cluster of `table` (`decoded`) whose page lies at `offset` of bundle `bundle`.
@@ -142,6 +201,11 @@ fn world_bytes<'a>(table: &Value, payload: &'a [u8], cluster: &Value) -> &'a [u8
     let at = |value: &Value| value.as_u64().expect("a number") as usize;
     let start = at(&table["bundles"][at(&cluster["bundle"])]["offset"]) + at(&cluster["offset"]);
     &payload[start..start + at(&cluster["page"]["pageBytes"])]
+}
+
+/// A number of the decoded table.
+fn number(value: &Value) -> usize {
+    value.as_u64().expect("a number") as usize
 }
 
 /// The pages of a cooked world (`table` as `decoded` gives it, the pages in `payload`). A page is

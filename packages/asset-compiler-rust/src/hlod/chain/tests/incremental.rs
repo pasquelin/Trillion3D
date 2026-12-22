@@ -47,7 +47,7 @@ fn kept(
         .expect("the world cooks");
     let metrics = &cooked.report["metrics"];
     let count = |name: &str| metrics[name].as_u64().expect(name);
-    let mut bytes = vec![cooked.payload, cooked.table];
+    let mut bytes = vec![cooked.payload, cooked.table, cooked.dag];
     bytes.extend(actors.iter().map(actor_bytes));
     Made {
         bytes,

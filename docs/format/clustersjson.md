@@ -71,7 +71,7 @@ tree of the others hang under the root. Inner node: children's box, ball of thei
 error, largest ceiling below; children side by side after it (`rust/compiler/hierarchy.rs`,
 `codec/culling/tree.rs`).
 
-Simplified cooks differ from earlier ones in coarse pages (`objects/*.bin`, `world-roots.bin`,
+Simplified cooks differ from earlier ones in coarse pages (`objects/*.bin`, `world-roots.dag`,
 `WORLD_ROOTS_VERSION`): source-vertex positions are kept bit for bit (`rust/simplify/region.rs`).
 
 - Types: `core/contracts/geometry.ts` (`Page`, `ClusterStructure`, `StreamCatalogue`); the cut,
@@ -82,4 +82,4 @@ Simplified cooks differ from earlier ones in coarse pages (`objects/*.bin`, `wor
   and the levels above a cell of placements it merges,
   `geometry-rust/src/runtime/assembly.rs`), `rust/compiler/pages/bundles.rs:assign_pages`,
   `rust/compiler/pages/dependencies.rs`; culling tree `codec/culling.rs:build_culling_bvh` (primitive's,
-  world's (`world-roots.bin`) and run-time cut's hierarchy).
+  world's (`world-roots.dag`) and run-time cut's hierarchy).
