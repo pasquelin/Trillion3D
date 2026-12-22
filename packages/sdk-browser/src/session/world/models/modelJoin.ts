@@ -7,7 +7,7 @@ import { createModelFates } from './modelFates.ts'
 import type { WorldModels } from './models.ts'
 import type { createWorldPoses } from '../poses/poses.ts'
 import { rootedUnder } from '../../../scene/host/world/rooted.ts'
-import { settledAll } from '../../../../../sdk-core/src/runtime/deferred.ts'
+import { createJoinFlights, type JoinFlights } from '../joinFlights.ts'
 import { families } from '../../host/families.ts'
 import type { Arrival } from '../leaving.ts'
 import type { Walks } from './modelArrivalCode.ts'
@@ -113,7 +113,7 @@ export function createModelJoins(inputs: Inputs) {
   const { poses } = inputs
   const ctx = joinContext(inputs)
   /** The joins in flight. */
-  const flights = new Set<Promise<void>>()
+  const flights = createJoinFlights()
   const { held, records, fates } = ctx
   return {
     /** A session opens on `members`: every one of them is in it, a model destroyed meanwhile
@@ -140,7 +140,11 @@ export function createModelJoins(inputs: Inputs) {
     },
     /** Settles once the joins in flight have; none, nothing. */
     get flying() {
-      return settledAll(flights)
+      return flights.flying
+    },
+    /** The joins ended so far. */
+    get ended() {
+      return flights.ended
     },
     /** The models the scene holds now against those the session holds: a new one joins, one that
      *  left is parked — unless it `stays` drawn, what replaces it not drawn yet (`park`) —, one
@@ -228,7 +232,7 @@ function joinContext({ scene, models, poses, refused }: Inputs): JoinContext {
  *  `stays` keeps drawn. */
 function reconcileJoins(
   ctx: JoinContext,
-  flights: Set<Promise<void>>,
+  flights: JoinFlights,
   members: ReadonlySet<LoadedModel>,
   session?: ModelSession,
   stays?: (model: LoadedModel) => boolean,
@@ -248,8 +252,7 @@ function reconcileJoins(
     if (!entry) {
       const joining: Held = { state: 'joining' }
       held.set(model, joining)
-      const done = join(ctx, model, joining, session, members).finally(() => flights.delete(done))
-      flights.add(done)
+      flights.fly(join(ctx, model, joining, session, members))
     } else if (entry.state === 'parked') setParked(write, model, entry, session, false)
   }
   for (const [model, entry] of held)

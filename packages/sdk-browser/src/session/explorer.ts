@@ -1,3 +1,4 @@
+import { pagesOnTheirWay } from '../frame/schedule/onItsWay.ts'
 import { signalWith } from '../../../sdk-core/src/runtime/followSignal.ts'
 import { cpuNow, msSince } from '../diagnostic/time/stopwatch.ts'
 import { explorerSwitch } from '../../../sdk-core/src/runtime/explorerSwitches.ts'
@@ -144,6 +145,7 @@ export async function openMeasuredWorld(
     loadedBase: base,
   } = await readManifest(opened, manifestUrl, source)
   const resources: ExplorerResources = {}
+  opened.opening.awaits(() => pagesOnTheirWay(resources.streamer))
   const session: ExplorerSession = {
     ...{ canvas, options, metadata, scope, signal, diagnosticChannel },
     ...{ emit: opened.emit, diagnose },
@@ -154,6 +156,7 @@ export async function openMeasuredWorld(
   try {
     const { prepared, partitions } = await prepareExplorer(session, {
       ...{ manifestUrl, metadataUrl, base, resources, progress },
+      moved: opened.opening.moved,
       scene: source?.scene,
       placeCamera: source?.placeCamera,
       lights: source?.lights,
