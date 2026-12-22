@@ -72,7 +72,7 @@ export const sessionClasses = (rt: WebgpuPagesRuntime, rasters: TableRasters): T
     census.keysAs(mat, worn, WORN)
     census.keysAs(mat, ahead, AHEAD)
     // Opaque rows alone: a transparent page is lit by its blend program.
-    if (AHEAD.keys.length || AHEAD.displaced.length) waits.lit |= litNeedsOf(mat)
+    if (AHEAD.keys.length || AHEAD.displaced.length) waits.lit |= litNeedsOf(rt, mat)
     for (const key of AHEAD.keys) addOnce(waits.keys, WORN.keys, key)
     for (const key of AHEAD.displaced) addOnce(waits.displaced, WORN.displaced, key)
   },
