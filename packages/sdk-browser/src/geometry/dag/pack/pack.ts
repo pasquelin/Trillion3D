@@ -1,19 +1,26 @@
 import { rootOfPacked, type PlacementIndex } from '../../selection/placements.ts'
+import { atOnce } from '../../../frame/scheduling.ts'
 import type { DagCutLinks, DagRoot, PackedDag } from '../types.ts'
 import { CLUSTER_WORDS, COLD_WORDS, coldBase } from '../layout.ts'
 import { createRecordTable } from './packRecords.ts'
 import { packWorldLinks, worldLinkWords, type WorldChain } from '../worlds/worldLinks.ts'
 import { packPlacementTree } from '../placement/placementTreePack.ts'
 import { allocatePacking, emptyShared, placeRoot, type Packing } from './packRoots.ts'
-import { packPlan, roomFor, type DagCapacity } from './packCapacity.ts'
-import { reserveSlots, slotted, type SlotRoom } from './packSlots.ts'
+import { packPlan, roomFor, type DagCapacity, type PackPlan } from './packCapacity.ts'
+import { reserveSlots, SLOT_CLUSTERS, slotted, type SlotRoom } from './packSlots.ts'
 
 /** What a packing of `plan` holds: its pages, at least the room's, its nodes and placements. */
-const sizeOf = (plan: ReturnType<typeof packPlan>): DagCapacity => ({
-  pages: Math.max(plan.pages, plan.room?.pages ?? 0),
+const sizeOf = (plan: PackPlan, slots?: SlotRoom): DagCapacity => ({
+  pages: Math.max(plan.pages, plan.room?.pages ?? 0, slots ? mostInfos(plan, slots) : 0),
   nodes: plan.nodes,
   worlds: plan.worlds,
 })
+
+/** The most cluster records a packing of `slots` comes to hold, each a bit of its residency: its slots
+ *  taken to their most (`../slotGrowth.ts`), nothing it holds moves. */
+const mostInfos = ({ pages, room }: PackPlan, slots: SlotRoom) =>
+  roomFor(pages - slots.clusters + slots.count * SLOT_CLUSTERS, room?.records, room) +
+  (slots.most - slots.count) * SLOT_CLUSTERS
 
 /**
  * Pack the cluster bands, their box records and the per-primitive culling nodes, at
@@ -30,11 +37,7 @@ const sizeOf = (plan: ReturnType<typeof packPlan>): DagCapacity => ({
  * (`packSlots.ts`), the actors that take some are packed in none, for the loaded cells' to take.
  */
 export function packDagSelection(...asked: PackAsked): PackedDag {
-  const steps = packSteps(...asked)
-  for (;;) {
-    const step = steps.next()
-    if (step.done) return step.value
-  }
+  return atOnce(packSteps(...asked))
 }
 
 /** What a packing is asked over (`packDagSelection`). */
@@ -53,10 +56,10 @@ export function* packSteps(
   const shared = emptyShared()
   // An actor takes a slot after the packing: into its room, with what the room keeps to write one.
   const kept = capacity && chain && room && { slots: room, chain }
-  const plan = packPlan(roots, capacity, kept),
+  const plan = yield* packPlan(roots, capacity, kept),
     { tree, roomTree } = plan
   yield
-  const size = sizeOf(plan)
+  const size = sizeOf(plan, kept?.slots)
   // The table holds the placements' own nodes; the tree's live in its own (`../tree/treeTable.ts`).
   const p = allocatePacking({ ...size, nodes: plan.primitiveNodes }, shared),
     records = createRecordTable()
@@ -67,7 +70,7 @@ export function* packSteps(
   if (tree) packPlacementTree({ ...p, worldSources }, tree)
   yield
   const infoSlots = roomFor(p.live.infos, plan.room?.records, plan.room)
-  const { clusters, coldWords, cold, linkBase, recordSlots } = recordTables(
+  const { clusters, coldWords, cold, linkBase, recordSlots } = yield* recordTables(
     p,
     records,
     size.pages,
@@ -152,11 +155,11 @@ function* placeRoots(
  * cold records: no word per page. The placements' links to the world's HLOD cells follow the cold records
  * (`../worlds/worldLinks.ts`).
  */
-function recordTables(
+function* recordTables(
   p: Packing,
   records: ReturnType<typeof createRecordTable>,
   pages: number,
-  { worlds, room }: ReturnType<typeof packPlan>,
+  { worlds, room }: PackPlan,
   chain?: WorldChain,
 ) {
   const recordSlots = roomFor(records.count, room?.records, room),
@@ -166,7 +169,7 @@ function recordTables(
   const clusters = new Float32Array(Math.max(1, recordSlots) * CLUSTER_WORDS),
     coldWords = new Float32Array(linkBase + worldWords),
     cold = new Uint32Array(coldWords.buffer)
-  records.finish(clusters, coldWords, coldAt)
+  yield* records.finish(clusters, coldWords, coldAt)
   return { clusters, coldWords, cold, linkBase, recordSlots }
 }
 

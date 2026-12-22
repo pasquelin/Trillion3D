@@ -41,6 +41,7 @@ type TablesFace = JoinedObject &
     | 'visibleCap'
     | 'info'
     | 'edges'
+    | 'infoWritten'
     | 'infoShift'
     | 'seats'
     | 'maskBuffer'
@@ -74,8 +75,14 @@ export function selectionTables(run: DagRun): TablesFace {
     get visibleCap() {
       return resources.visibleCap
     },
-    info: resources.info,
-    edges: resources.edges,
+    // Made wider as the packing takes more slots (`../slotGrowth.ts`), as each table read here.
+    get info() {
+      return resources.info
+    },
+    get edges() {
+      return resources.edges
+    },
+    infoWritten: (first, count) => resources.infoWritten?.(first, count),
     infoShift: packed.infoShift,
     seats: run.seats,
     maskBuffer: resources.work,

@@ -1,5 +1,5 @@
 import type { DagCutLinks, DagRoot, PackedDag } from '../types.ts'
-import { coldBase } from '../layout.ts'
+import { COLD_WORDS, coldBase } from '../layout.ts'
 import { linksFor } from '../../cut/links.ts'
 import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
@@ -28,19 +28,28 @@ import type { WorldChain } from '../worlds/worldLinks.ts'
  * — takes none: it is packed whole, so it never waits (`slotted`).
  */
 
-/** The clusters a slot holds. @internal Read by the tests of the slots. */
+/** The clusters a slot holds. */
 export const SLOT_CLUSTERS = 64
 
-/** The slots a packing keeps: how many, and the nodes of each. */
-export type SlotRoom = { count: number; nodes: number }
+/** The slots a packing keeps: how many, the nodes of each, the most it takes as the cells loaded ask
+ *  more (`../slotGrowth.ts`), and the clusters of the actors that take some. */
+export type SlotRoom = { count: number; nodes: number; most: number; clusters: number }
 
-/** The slots of a packing, laid end to end: their first share, how many, the nodes of each, and
- *  where the first's nodes, records and cluster records start. */
-export type DagSlots = SlotRoom & {
+/** Slots laid end to end: the first and how many, and where the first's share, nodes, records and
+ *  cluster records lie. */
+type SlotBlock = {
+  at: number
+  count: number
   firstShare: number
   nodeBase: number
   recordBase: number
   infoBase: number
+}
+
+/** The slots of a packing: how many, the nodes of each, the most it takes, and the blocks they lie
+ *  in, a growth's behind whatever was packed before it. An actor's lie in one. */
+export type DagSlots = Omit<SlotRoom, 'clusters'> & {
+  blocks: SlotBlock[]
   /** Per slot, the first of the actor's that sits in it: its own rank while none does. */
   heads: Int32Array
   /** Per slot, how many actors took it as their first: another number is another taking of it, the
@@ -73,20 +82,21 @@ type SlotNeed = { wanted: ReadonlySet<number>; room: number; ahead: boolean }
  * The slots a packing keeps for the actors among `roots`: twice what those of the cells wanted take,
  * at least `room`, never more than the world's own nor less than its largest actor. None where they
  * would hold as much as the whole world: it is packed whole. Without `ahead`, what the cells wanted
- * take alone, where some are.
+ * take alone, where some are. In steps, a few roots each (`pack.ts`, `packSteps`).
  */
-export function slotRoom(
+export function* slotRoom(
   roots: readonly DagRoot[],
   chain: Pick<WorldChain, 'parent'>,
   { wanted, room, ahead }: SlotNeed,
-): SlotRoom | undefined {
+): Generator<void, SlotRoom | undefined> {
   const seen = new Set<number>()
-  let [whole, total, asked, largest, nodes] = [0, 0, 0, 1, 0]
-  for (const root of roots) {
+  let [clusters, total, asked, largest, nodes] = [0, 0, 0, 1, 0]
+  for (const [w, root] of roots.entries()) {
+    if (w % 256 === 255) yield
     if (!slotted(root, chain) || seen.has(root.hlod!.cell)) continue
     seen.add(root.hlod!.cell)
     const slots = slotsOf(root)
-    whole += root.pages.length
+    clusters += root.pages.length
     total += slots
     largest = Math.max(largest, slots)
     nodes = Math.max(nodes, ceilDiv(nodesOf(root), slots))
@@ -94,41 +104,131 @@ export function slotRoom(
   }
   const least = ahead || !asked ? ceilDiv(room, SLOT_CLUSTERS) : 0
   const count = Math.min(total, Math.max(ahead ? 2 * asked : asked, least, largest))
-  return count * SLOT_CLUSTERS < whole ? { count, nodes } : undefined
+  // Twice the world's own at most: every actor finds a row past the holes others leave.
+  return count * SLOT_CLUSTERS < clusters ? { count, nodes, most: 2 * total, clusters } : undefined
 }
 
 /** The slots of `room`, laid in `p` behind what it holds, each a share of its own, empty. */
 export function reserveSlots(
   p: Packing,
   records: ReturnType<typeof createRecordTable>,
-  { count, nodes }: SlotRoom,
+  { count, nodes, most }: SlotRoom,
 ): DagSlots {
-  const slots = {
-    ...{ count, nodes, firstShare: p.shares.length, nodeBase: p.live.nodes },
-    ...{ recordBase: records.reserve(count * SLOT_CLUSTERS), infoBase: p.live.infos },
-    ...{ heads: Int32Array.from({ length: count }, (_, at) => at), takes: new Uint32Array(count) },
-    revision: 0,
+  const slots: DagSlots = {
+    ...{ count: 0, nodes, most, blocks: [], revision: 0 },
+    ...{ heads: new Int32Array(0), takes: new Uint32Array(0) },
   }
-  for (let k = 0; k < count; k++) p.shares.push(-1)
-  p.live.nodes += count * nodes
-  p.live.infos += count * SLOT_CLUSTERS
+  laySlots(slots, count, p, records)
   return slots
 }
 
+/** `count` slots more in `slots`, empty, behind what the packing `p` holds: in the last block where
+ *  nothing was packed since, else a block of their own. */
+function laySlots(
+  slots: DagSlots,
+  count: number,
+  { shares, live }: Pick<PackedDag, 'shares'> & { live: NonNullable<PackedDag['live']> },
+  records: ReturnType<typeof createRecordTable>,
+) {
+  const at = slots.count,
+    last = slots.blocks.at(-1),
+    block: SlotBlock = {
+      ...{ at, count, firstShare: shares.length, nodeBase: live.nodes },
+      ...{ recordBase: records.reserve(count * SLOT_CLUSTERS), infoBase: live.infos },
+    }
+  if (last && follows(slots, last, block)) last.count += count
+  else slots.blocks.push(block)
+  slots.count += count
+  const { heads, takes } = slots
+  slots.heads = new Int32Array(slots.count)
+  slots.heads.set(heads)
+  for (let k = at; k < slots.count; k++) slots.heads[k] = k
+  slots.takes = new Uint32Array(slots.count)
+  slots.takes.set(takes)
+  for (let k = 0; k < count; k++) shares.push(-1)
+  live.nodes += count * slots.nodes
+  live.infos += count * SLOT_CLUSTERS
+}
+
+/** Whether `next` starts where `block` ends, in every table. */
+const follows = ({ nodes }: DagSlots, block: SlotBlock, next: SlotBlock) =>
+  block.firstShare + block.count === next.firstShare &&
+  block.nodeBase + block.count * nodes === next.nodeBase &&
+  block.recordBase + block.count * SLOT_CLUSTERS === next.recordBase &&
+  block.infoBase + block.count * SLOT_CLUSTERS === next.infoBase
+
+/** The first record `packed` lays its next slots at: its next one, or the first past the world's
+ *  links, which lie behind the records it was packed with (`pack.ts`, `recordTables`). */
+function nextRecord({ shared, world, pageCount }: PackedDag) {
+  const { count } = shared!.records!,
+    word = (at: number) => at - coldBase(pageCount)
+  return !world || count * COLD_WORDS > word(world.linkBase)
+    ? count
+    : Math.max(count, ceilDiv(word(world.fileBase + world.files.length), COLD_WORDS))
+}
+
+/** What the tables of `packed` hold once it takes `count` slots more: its nodes, its records and its
+ *  cluster records, the room it keeps past those its roots fill kept. */
+export function withSlots(packed: PackedDag, count: number) {
+  const { primitiveNodeCount, recordCount, infoCount, slots, shared } = packed
+  return {
+    nodes: primitiveNodeCount + count * slots!.nodes,
+    records: nextRecord(packed) + count * SLOT_CLUSTERS + (recordCount - shared!.records!.count),
+    infos: infoCount + count * SLOT_CLUSTERS,
+  }
+}
+
+/** `packed`, whose tables hold what `withSlots` says, takes `count` slots more, empty. Nothing it holds
+ *  moves: no actor in a slot, no placement, no record. */
+export function addSlots(packed: PackedDag, count: number) {
+  const sizes = withSlots(packed, count),
+    records = packed.shared!.records!
+  records.reserve(nextRecord(packed) - records.count)
+  laySlots(packed.slots!, count, { shares: packed.shares, live: packed.live! }, records)
+  packed.primitiveNodeCount = sizes.nodes
+  packed.recordCount = sizes.records
+  packed.infoCount = sizes.infos
+}
+
+/** The block slot `at` lies in. */
+function blockOf({ blocks }: DagSlots, at: number) {
+  let k = blocks.length - 1
+  while (blocks[k].at > at) k--
+  return blocks[k]
+}
+
+/** Slot `at`'s share. */
+export function slotShare(slots: DagSlots, at: number) {
+  const block = blockOf(slots, at)
+  return block.firstShare + at - block.at
+}
+
+/** The slot share `s` is, -1 for any other share. */
+export function slotOfShare(slots: DagSlots | undefined, s: number) {
+  if (slots)
+    for (const { at, count, firstShare } of slots.blocks)
+      if (s >= firstShare && s < firstShare + count) return at + s - firstShare
+  return -1
+}
+
 /** Slot `at`'s first cluster record. */
-export const slotInfoBase = ({ infoBase }: DagSlots, at: number) => infoBase + at * SLOT_CLUSTERS
+export function slotInfoBase(slots: DagSlots, at: number) {
+  const block = blockOf(slots, at)
+  return block.infoBase + (at - block.at) * SLOT_CLUSTERS
+}
 
 /** The nodes, the records and the cluster records of actor `root`'s slots from `at` on. */
 export function slotSpans(slots: DagSlots, at: number, root: DagRoot) {
   const taken = slotsOf(root),
+    block = blockOf(slots, at),
     span = (base: number, each: number): [number, number] => [
-      base + at * each,
-      base + (at + taken) * each,
+      base + (at - block.at) * each,
+      base + (at - block.at + taken) * each,
     ]
   return {
-    nodes: span(slots.nodeBase, slots.nodes),
-    records: span(slots.recordBase, SLOT_CLUSTERS),
-    infos: span(slots.infoBase, SLOT_CLUSTERS),
+    nodes: span(block.nodeBase, slots.nodes),
+    records: span(block.recordBase, SLOT_CLUSTERS),
+    infos: span(block.infoBase, SLOT_CLUSTERS),
   }
 }
 
@@ -170,7 +270,7 @@ export function seatActor(packed: PackedDag, at: number, placements: readonly nu
     packed.infoShift[w] = (infoBase - pageBase) >>> 0
     packed.rootBases[w] = nodeBase
   }
-  packed.shares[slots.firstShare + at] = placements[0]
+  packed.shares[slotShare(slots, at)] = placements[0]
   headSlots(slots, at, root, true)
   slots.takes[at]++
   slots.revision++
@@ -180,7 +280,7 @@ export function seatActor(packed: PackedDag, at: number, placements: readonly nu
 export function unseatActor(packed: PackedDag, at: number, placements: readonly number[]) {
   const slots = packed.slots!
   for (const w of placements) placeUnseated(packed, w)
-  packed.shares[slots.firstShare + at] = -1
+  packed.shares[slotShare(slots, at)] = -1
   headSlots(slots, at, packed.worldSources[placements[0]] as DagRoot, false)
   slots.revision++
 }

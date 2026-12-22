@@ -121,6 +121,9 @@ export type GpuSelection = JoinedObject & {
    *  the first as pages land (`../../geometry/cluster/clusterResidency.ts`), the GPU the second. */
   readonly info: GPUBuffer
   readonly edges: GPUBuffer
+  /** Told the cluster records the host wrote, `count` from `first` on: those the cut makes wider
+   *  meanwhile take them too (`../../geometry/dag/slotGrowth.ts`). */
+  infoWritten?(first: number, count: number): void
   /** What a packed page's index adds to reach its cluster record, by placement (`PackedDag.infoShift`). */
   readonly infoShift: Uint32Array
   /** The world's HLOD actors in the slots its packing keeps for them, which the loaded cells' take

@@ -28,12 +28,12 @@ export const takesParents = (packed: Pick<PackedDag, 'placementTree' | 'parentNo
   !packed.placementTree || !!packed.parentNode
 
 /** The distinct groups `roots` name that no node holds yet (`held`, `PackedDag.parentNodes`): the
- *  nodes a packing of them writes besides their primitives'. */
+ *  nodes a packing of them writes besides their primitives', counted with those `fresh` names already. */
 export function newParents(
   roots: Iterable<{ placement?: PlacementOf; rootParent?: RootParent }>,
   held: ReadonlyMap<string, number>,
+  fresh = new Set<string>(),
 ) {
-  const fresh = new Set<string>()
   for (const root of roots) {
     const rootParent = rootParentOf(root),
       key = rootParent && parentKey(rootParent)

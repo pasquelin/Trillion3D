@@ -67,6 +67,7 @@ export function createClusterSyncFor(
       measure.ask()
       measure.queue(records, count)
     },
+    wrote: (first: number, count: number) => run.gpuSelection!.infoWritten?.(first, count),
   }
   // Written where the cut reads them, when its pass flags the page: no cluster waits for a row.
   // Off the visibility state, read at each record: the atlases exist from the textures'

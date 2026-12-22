@@ -1,9 +1,10 @@
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
+import { atOnce } from '../../../frame/scheduling.ts'
 import type { DagRoot, PackedDag } from '../types.ts'
 import {
   memberShift,
   placementTreeShape,
-  seatMembers,
+  memberSteps,
   treeAsked,
   treeLevelCapacity,
   treeNodeCount,
@@ -98,18 +99,30 @@ export const roomFor = (held: number, absolute: number | undefined, room?: DagCa
  *  levels summed level by level: pass
  *  `L`'s queue only holds entries of level `L`, so this total upper-bounds it, and the pass launches
  *  flat. A placement's levels lie `shift` below the placement tree's (`../placement/placementTree.ts`). */
-export function countRoots(
+export const countRoots = (...asked: Parameters<typeof countSteps>) => atOnce(countSteps(...asked))
+
+/** The roots one step of a count reads. */
+const PIECE = 256
+
+/** `countRoots` in steps, a few roots each: for a cut packed between the frames. */
+function* countSteps(
   roots: readonly DagRoot[],
   shift = 0,
   holds: (nodes: Float64Array) => boolean = () => false,
   parentNodes: ReadonlyMap<string, number> = new Map(),
-) {
+): Generator<void, RootCounts> {
   let pages = 0,
     entries = 0,
-    nodes = 0
+    nodes = 0,
+    parents = 0
   const levels: number[] = [],
-    seen = new Set<Float64Array>()
-  for (const root of roots) {
+    seen = new Set<Float64Array>(),
+    groups = new Set<string>()
+  for (const [w, root] of roots.entries()) {
+    if (w % PIECE === 0) {
+      parents = newParents(roots.slice(w, w + PIECE), parentNodes, groups)
+      yield
+    }
     const culling = cullingOf(root),
       sizes = levelSizesOf(root),
       count = culling.nodes.length / culling.stride
@@ -120,18 +133,31 @@ export function countRoots(
     for (let level = 0; level < sizes.length; level++)
       levels[level + shift] = (levels[level + shift] ?? 0) + sizes[level]
   }
-  const parents = newParents(roots, parentNodes)
   return { pages, entries, nodes: nodes + parents, parents, levels }
+}
+
+/** What `countRoots` counts. */
+type RootCounts = {
+  pages: number
+  entries: number
+  nodes: number
+  parents: number
+  levels: number[]
 }
 
 /** What a packing whose actors take slots keeps: the slots, and the chain of the actors that do. */
 export type KeptSlots = { slots: SlotRoom; chain: WorldChain }
 
 /** The nodes no placement holds a copy of where the actors of `roots` take slots: those actors'. */
-function actorNodes(roots: readonly DagRoot[], { chain }: KeptSlots) {
-  const nodes = new Set(
-    roots.flatMap((root) => (slotted(root, chain) ? [cullingOf(root).nodes] : [])),
-  )
+function* actorNodes(
+  roots: readonly DagRoot[],
+  { chain }: KeptSlots,
+): Generator<void, (held: Float64Array) => boolean> {
+  const nodes = new Set<Float64Array>()
+  for (const [w, root] of roots.entries()) {
+    if (slotted(root, chain)) nodes.add(cullingOf(root).nodes)
+    if (w % PIECE === PIECE - 1) yield
+  }
   return (held: Float64Array) => nodes.has(held)
 }
 
@@ -146,13 +172,14 @@ export function dagRootCounts(roots: readonly DagRoot[]): DagCapacity {
  * What a packing of `roots` at `capacity` holds before any is written: its live counts, the
  * placement tree over every placement, laid out for the capacity's placements and seated when its
  * rule asks (`treeAsked`), and its levels: a member's lie below a seated tree's. Where its actors take
- * slots (`kept`), their nodes are the slots', every actor's entries and levels counted all the same.
+ * slots (`kept`), their nodes are the slots', every actor's entries and levels counted all the same. In
+ * steps, a few roots each.
  */
-export function packPlan(roots: readonly DagRoot[], capacity?: DagCapacity, kept?: KeptSlots) {
+export function* packPlan(roots: readonly DagRoot[], capacity?: DagCapacity, kept?: KeptSlots) {
   const room = capacity,
     worlds = Math.max(roots.length, room?.worlds ?? 0)
   // The tree's nodes follow the primitives' shared ones: an append adds none of either.
-  const first = countRoots(roots, 0, kept && actorNodes(roots, kept))
+  const first = yield* countSteps(roots, 0, kept && (yield* actorNodes(roots, kept)))
   if (kept) first.nodes += kept.slots.count * kept.slots.nodes
   // A growth's room for a packing that names groups above instances' roots also keeps a node for
   // every placement it takes: the most distinct groups they can name, so that a placement seated
@@ -161,16 +188,19 @@ export function packPlan(roots: readonly DagRoot[], capacity?: DagCapacity, kept
   const primitiveNodes = roomFor(first.nodes, room?.primitiveNodes, room) + parentRoom
   // Laid out for the room's placements, the tree is seated when the placements ask it, else it sleeps
   // in the room (`roomTree`) and adds no level until an append wakes it (`packAppend.ts`).
-  const laid = placementTreeShape(worlds, primitiveNodes),
+  // The queue names its nodes past those of every slot the packing may come to take.
+  const named =
+    primitiveNodes + (kept ? (kept.slots.most - kept.slots.count) * kept.slots.nodes : 0)
+  const laid = placementTreeShape(worlds, named),
     asked = laid && treeAsked(room?.held ?? 0, roots.length)
-  if (asked) seatMembers(laid, roots)
+  if (asked) yield* memberSteps(laid, roots)
   const tree = asked ? laid : undefined,
     roomTree = asked ? undefined : laid
   const shift = memberShift(tree)
-  const counted = shift ? countRoots(roots, shift) : first
+  const counted = shift ? yield* countSteps(roots, shift) : first
   tree?.levels.forEach(({ count }, l) => (counted.levels[l] = (counted.levels[l] ?? 0) + count))
   const treeNodes = treeNodeCount(laid),
-    nodes = primitiveNodes + treeNodes
+    nodes = named + treeNodes
   // Every placement's entry for each of its nodes — the room's included —, one at least for each
   // placement's root slot (`dagPrepare`), then the tree's.
   const entries = Math.max(first.entries, room?.nodes ?? 0, worlds) + treeNodes
@@ -182,3 +212,7 @@ export function packPlan(roots: readonly DagRoot[], capacity?: DagCapacity, kept
     ...{ room, worlds, levelsLaid },
   }
 }
+
+/** What `packPlan` lays out. */
+export type PackPlan =
+  ReturnType<typeof packPlan> extends Generator<unknown, infer Plan> ? Plan : never

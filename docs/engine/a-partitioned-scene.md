@@ -82,8 +82,10 @@ while its cell is visible and the cell it stands for is not.
   clusters another cell's actor takes after it (`geometry/dag/pack/packSlots.ts`,
   `geometry/dag/runtime/runtimeSeats.ts`); one always loaded takes none. Slots hold twice what the
   loaded cells take, 65,536 clusters at least; a world no larger is packed whole. Once three quarters
-  are taken, a cut of more is made beside the running one, in slices between its images. An actor no
-  slot is left for waits as one whose bytes are late, the coarser one drawing.
+  are taken, the running cut takes more: its tables are made wider beside it, in slices between its
+  images, and nothing it holds moves (`geometry/dag/slotGrowth.ts`). A device that refuses is asked
+  again once 64 slots more are. An actor no slot is left for waits as one whose bytes are late, the
+  coarser one drawing.
 - Actor whose layer asks no cluster DAG (`clusterDag`, off by default for a merged, approximated
   or simplified mesh) = level 0 alone, drawn whole, no error cut (`geometry/hlod/worldHlod.ts`).
 - Objects standing as themselves in an actor (every `instanced` layer object, any other's marked

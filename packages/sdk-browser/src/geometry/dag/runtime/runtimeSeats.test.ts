@@ -51,7 +51,7 @@ test('the device’s words lead each placement to its slot, and to none once it 
   seats.hold(a)
   run.sync()
   assert.deepEqual(run.shiftsOf(w), host())
-  assert.equal(cut.rootNodes[w], cut.slots!.nodeBase)
+  assert.equal(cut.rootNodes[w], cut.slots!.blocks[0].nodeBase)
   seats.release(a)
   run.sync()
   assert.deepEqual(run.shiftsOf(w), [0, UNSEATED, NO_INDEX])
@@ -150,7 +150,7 @@ test('a placement parked while its actor had no slot stays parked in it, till it
   assert.equal(cut.rootNodes[w], NO_INDEX)
   root.parked = false
   selection.parkWorld(w, false)
-  assert.equal(cut.rootNodes[w], cut.slots!.nodeBase)
+  assert.equal(cut.rootNodes[w], cut.slots!.blocks[0].nodeBase)
   seats.release(a)
   selection.parkWorld(w, false)
   assert.equal(cut.rootNodes[w], NO_INDEX, 'put back without a slot, it draws nothing')

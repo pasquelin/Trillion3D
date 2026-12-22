@@ -156,6 +156,7 @@ function optionContext(session: ExplorerSession) {
       options.diagnosticGpuVariant,
       diagnosticChannel.detail,
     ),
+    slotFloor: options.slotFloor,
     guides: options.guides,
     particles: options.particles,
     grassBlades: options.grassBlades,

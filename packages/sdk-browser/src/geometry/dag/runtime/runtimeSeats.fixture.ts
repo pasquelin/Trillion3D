@@ -2,20 +2,21 @@
 // same world packed whole draws.
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { BACKEND } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { viewTexture } from '../../../../../../tests/kit/fakeDevice/fakeWorldPose.ts'
 import { recordWordAt } from '../../../gpu/core/recordTexture.fixture.ts'
 import { rootOfPacked, UNSEATED } from '../../selection/placements.ts'
 import { childBase, CLUSTER_WORDS } from '../layout.ts'
 import { residentFlags } from '../layout.fixture.ts'
 import { hostStretches } from '../hostStretches.fixture.ts'
-import { SLOT_CLUSTERS } from '../pack/packSlots.ts'
+import { SLOT_CLUSTERS, slotOfShare } from '../pack/packSlots.ts'
 import { drawnBy, packings, residentPages, type Packings } from '../pack/packSlots.fixture.ts'
 import { FRAME_TABLE, INFO_SHIFT_WORD, RECORD_SHIFT_WORD, ROOT_WORD } from '../frameTable.ts'
 import { kernelUniforms } from '../selection/selectionHelpers.fixture.ts'
 import { instanceOf } from '../worlds/worldLinks.ts'
 import { CLUSTER_TABLE } from '../cut/cutTables.ts'
 import { createGpuDagSelection } from '../selection/selection.ts'
-import { mockDagDevice } from '../selection/selection.fixture.ts'
 
 /** Seed `seed`'s world, `scale` times as large (`packings`), running on a cut of `count` slots, and
  *  the same packed whole. */
@@ -23,8 +24,8 @@ export async function seatsOf(seed: number, count: number, scale = 1) {
   installGpuGlobals()
   const world = packings(seed, count, scale),
     { cut, placementsOf } = world
-  const { device } = mockDagDevice(cut)
-  const selection = (await createGpuDagSelection(device, cut, { roots: hostStretches(cut) }))!
+  const gpu = fakeDevice({ ...BACKEND, packed: cut })
+  const selection = (await createGpuDagSelection(gpu.device, cut, { roots: hostStretches(cut) }))!
   const seats = selection.seats!,
     flags = residentPages(cut, world)
   /** The next image's residency: a page reads resident while its placement is seated. */
@@ -33,6 +34,7 @@ export async function seatsOf(seed: number, count: number, scale = 1) {
       length: cut.pageCount,
       flag: (page) => Number(seats.seated(rootOfPacked(cut.pageIndex, page)) && flags[page]),
     })
+  const dispatch = () => selection.dispatch(kernelUniforms(cut, world.roots, world.s.camera, 1e-2))
   const bits = () =>
     new Uint32Array(cut.coldWords.buffer, cut.coldWords.byteOffset, cut.coldWords.length)
   const rule = () => ({
@@ -44,10 +46,23 @@ export async function seatsOf(seed: number, count: number, scale = 1) {
     (root, w) => root.hlod && instanceOf(root) === 0 && cut.infoShift[w] !== UNSEATED,
   )
   return {
-    ...{ world, cut, placementsOf, cells: [...placementsOf.keys()], selection, seats, sync, rule },
+    ...{
+      gpu,
+      flags,
+      world,
+      cut,
+      placementsOf,
+      cells: [...placementsOf.keys()],
+      selection,
+      seats,
+      sync,
+      rule,
+    },
+    /** The next image cuts: what its tables lack is made beside them from then on. */
+    dispatch,
     /** The words that lead placement `w` to its slot, as the device's next cut reads them. */
     shiftsOf(w: number) {
-      selection.dispatch(kernelUniforms(cut, world.roots, world.s.camera, 1e-2))
+      dispatch()
       const texture = viewTexture(selection.cutTables()!.views.frames),
         at = recordWordAt(FRAME_TABLE, texture, 'Row', w)
       return [RECORD_SHIFT_WORD, INFO_SHIFT_WORD, ROOT_WORD].map((k) => texture.words![at + k])
@@ -57,7 +72,7 @@ export async function seatsOf(seed: number, count: number, scale = 1) {
     always: always < 0 ? undefined : always,
     slotOf: (cell: number) => {
       const w = placementsOf.get(cell)![0]
-      return cut.shares.indexOf(w) - cut.slots!.firstShare
+      return slotOfShare(cut.slots, cut.shares.indexOf(w))
     },
     /** The device's clusters words are the host's, record for record. */
     sent() {
@@ -67,12 +82,12 @@ export async function seatsOf(seed: number, count: number, scale = 1) {
         cut.clusters.byteOffset,
         cut.clusters.length,
       )
-      const { recordBase, count } = cut.slots!
-      for (let n = recordBase; n < recordBase + count * SLOT_CLUSTERS; n++) {
-        const at = recordWordAt(CLUSTER_TABLE, texture, 'Cluster', n)
-        for (let k = 0; k < CLUSTER_WORDS; k++)
-          if (texture.words![at + k] !== host[n * CLUSTER_WORDS + k]) return false
-      }
+      for (const { recordBase, count } of cut.slots!.blocks)
+        for (let n = recordBase; n < recordBase + count * SLOT_CLUSTERS; n++) {
+          const at = recordWordAt(CLUSTER_TABLE, texture, 'Cluster', n)
+          for (let k = 0; k < CLUSTER_WORDS; k++)
+            if (texture.words![at + k] !== host[n * CLUSTER_WORDS + k]) return false
+        }
       return true
     },
   }

@@ -20,12 +20,14 @@ function seated() {
   const pages = ['root', 'actor0', 'actor1'].map(page),
     clusters = createClusterState(pages, undefined, (url) => (url === 'actor1' ? -1 : 0)),
     classes = createPresentClasses(),
-    infoShift = Uint32Array.from([0, UNSEATED]),
     moved = new Map<number, number>()
   const bufferOf = () => ({ size: 4 * CLUSTER_INFO_BYTES }) as GPUBuffer
   let held = false,
-    buffer = bufferOf()
-  const written: number[] = []
+    buffer = bufferOf(),
+    infoShift = Uint32Array.from([0, UNSEATED])
+  const written: number[] = [],
+    told = [] as number[],
+    into = new Set<GPUBuffer>()
   const residency = residencyOf(
     pages,
     clusters,
@@ -38,13 +40,14 @@ function seated() {
         device: {
           queue: {
             writeBuffer: (
-              _: unknown,
+              to: GPUBuffer,
               at: number,
               words: { byteLength: number },
               from = 0,
               n = 0,
             ) => {
               void from
+              into.add(to)
               const bytes = n * 4 || words.byteLength
               for (let k = 0; k < bytes; k += CLUSTER_INFO_BYTES)
                 written.push((at + k) / CLUSTER_INFO_BYTES)
@@ -65,6 +68,9 @@ function seated() {
           },
         },
         measure() {},
+        wrote(first: number, count: number) {
+          for (let k = 0; k < count; k++) told.push(first + k)
+        },
       }),
     },
   )
@@ -79,11 +85,13 @@ function seated() {
   const remade = () => {
     moved.clear()
     held = false
-    infoShift[1] = UNSEATED
+    infoShift = Uint32Array.from([0, UNSEATED])
     buffer = bufferOf()
   }
+  /** The running cut's records lie in a wider buffer, that holds them (`../dag/slotGrowth.ts`). */
+  const widened = () => (buffer = bufferOf())
   pages.forEach((_, p) => clusters.touchPage(p))
-  return { residency, clusters, classes, written, move, remade, flags }
+  return { residency, clusters, classes, written, told, into, move, remade, widened, flags }
 }
 
 test("an actor's pages read resident in its slot alone, its records where the slot lies", () => {
@@ -150,4 +158,26 @@ test('an actor in no slot of a cut made anew reads resident, or given up, no mor
   const { pages, count } = clusters.residencyChanges
   assert.deepEqual([...pages.subarray(0, count)].sort(), [1, 2], 'the cut hears both')
   assert.deepEqual([...classes.counts], [[3, 1]])
+})
+
+test('records made wider are written no more than before; the next go to the wider buffer', () => {
+  const { residency, classes, written, told, into, move, widened, flags } = seated()
+  residency.sync()
+  written.length = 0
+  told.length = 0
+  into.clear()
+  const buffer = widened()
+  residency.sync()
+  assert.equal(written.length, 0, 'nothing it holds is written again')
+  assert.deepEqual([...classes.counts], [[3, 1]])
+  move(true, 0)
+  residency.sync()
+  assert.deepEqual(flags().flat(), [1, 0, 1, 0, 0, 1])
+  assert.ok(written.includes(1))
+  assert.deepEqual([...into], [buffer])
+  assert.deepEqual(
+    told,
+    written,
+    'each record written is told: a wider buffer in the making has it',
+  )
 })

@@ -17,8 +17,8 @@ import {
   RECORD_ROTATION,
   RECORD_SPRITE,
   RECORD_SPRITE_FIXED,
-  RECORD_WORDS,
 } from './rayRecords.ts'
+import { RECORD_WORDS } from './recordWords.ts'
 import { SPRITE_WGSL } from '../../visibility/shader/spriteWgsl.ts'
 import { UNSEATED } from '../../geometry/selection/placements.ts'
 

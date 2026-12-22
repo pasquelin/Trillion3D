@@ -521,6 +521,9 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   drawConverged?: boolean
   /** DIAGNOSTIC variant kept by the host, checked (`../../diagnostic/experiments/gpuVariant.ts`); absent in production. */
   diagnosticGpuVariant?: import('../../diagnostic/experiments/gpuVariant.ts').DiagnosticGpuVariant
+  /** The clusters a cut keeps slots for at least (`../../frame/prepare/worldSeats.ts`), set by tests
+   *  (`MeasuredWorldOptions.slotFloor`); absent, the engine's own. */
+  slotFloor?: number
   readPage?: (url: string) => Promise<Uint32Array> // Validated reader of a page not yet in memory.
   /** Catalogues the pages of a primitive added to the manifest after the open, before they are
    *  read (`PageQueue.admit`). */
