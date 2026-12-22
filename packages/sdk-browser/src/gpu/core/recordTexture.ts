@@ -28,6 +28,13 @@ type RecordTable = {
   capacity: number
 }
 
+/** A record table as it stands, and the one made beside it while a growth fills it (`growBeside`):
+ *  `wrote` is told the bytes of the table's line each write covers. */
+type Holder = {
+  table: RecordTable
+  beside?: { table: RecordTable; wrote: (offset: number, size: number) => void }
+}
+
 /** The texture of `count` records, made by `make` in place of `old` when it replaces one. */
 const recordTableMaker =
   (layout: RecordLayout, usage: GPUTextureUsageFlags, bytes: number, make: TextureMaker) =>
@@ -45,12 +52,7 @@ const RELEASED = undefined as unknown as GPUTexture
 
 /** The host's writes of a record table's texels: one write's descriptors are held and filled again
  *  at each piece, the queue reads them when called, so a write allocates nothing. */
-function recordWriter(
-  device: GPUDevice,
-  layout: RecordLayout,
-  bytes: number,
-  holder: { table: RecordTable },
-) {
+function recordWriter(device: GPUDevice, layout: RecordLayout, bytes: number, holder: Holder) {
   const origin = [0, 0, 0],
     extent = [0, 0, 1],
     destination: GPUTexelCopyTextureInfo = { texture: RELEASED, origin },
@@ -81,6 +83,12 @@ function recordWriter(
     sending.dataOffset = dataOffset
     sending.first = first
     texelPieces(layout, field, first, count, send)
+    const { beside } = holder
+    if (beside) {
+      destination.texture = beside.table.texture
+      texelPieces(layout, field, first, count, send)
+      beside.wrote(first * bytes, count * bytes)
+    }
     // The caller's bytes are not held past its write, nor the table's texture: a growth destroys it.
     sending.data = none
     destination.texture = RELEASED
@@ -194,6 +202,58 @@ function holdRecords(
   return true
 }
 
+/** Bytes of a table one step of a growth beside copies (`growBeside`). */
+const COPY_BYTES = 1 << 23
+
+/** The texels of `old` copied into the same ones of `into`, a command buffer of `COPY_BYTES` at most
+ *  a step. */
+function* copySteps(device: GPUDevice, label: string, old: RecordTable, into: RecordTable) {
+  const [width, height, layers] = old.size,
+    rows = Math.max(1, Math.floor(COPY_BYTES / (old.held / (height * layers))))
+  for (let layer = 0; layer < layers; layer++)
+    for (let y = 0; y < height; y += rows) {
+      const origin = [0, y, layer]
+      grownByCopy(
+        device,
+        [],
+        (encoder) =>
+          encoder.copyTextureToTexture(
+            { texture: old.texture, origin },
+            { texture: into.texture, origin },
+            [width, Math.min(rows, height - y), 1],
+          ),
+        `${label} growth`,
+      )
+      yield
+    }
+}
+
+/**
+ * `holder`'s table made for `records` records beside the one in place, by `made`, for a growth that
+ * no frame pays: `steps` copies the texels held, a piece at a time between the frames, while each
+ * write of the host goes to both and is told to `wrote`; `put` then puts it in place, all it has to
+ * hold written, and gives the texture replaced, the caller's to retire; `drop` lets it go instead.
+ */
+function growBeside(
+  device: GPUDevice,
+  label: string,
+  holder: Holder,
+  table: RecordTable,
+  wrote: (offset: number, size: number) => void,
+) {
+  const old = holder.table
+  holder.beside = { table, wrote }
+  return {
+    steps: () => copySteps(device, label, old, table),
+    put() {
+      holder.table = table
+      holder.beside = undefined
+      return old.texture
+    },
+    drop: () => void (holder.beside = undefined),
+  }
+}
+
 /**
  * A record table made on `device` for `records` records — none still a row's worth —: its texture
  * and the view every pass binds (`2d-array`, whatever its layers), and the writes of the host — a
@@ -207,7 +267,8 @@ function holdRecords(
  * command the frame's encoder holds, so it grows before that encoder records a GPU write to it —,
  * the one replaced retired after the frame that may name it (`grownByCopy`). Its texture and view
  * are then new: every group that binds it follows the view's identity
- * (`createWebgpuBindIdentity`).
+ * (`createWebgpuBindIdentity`). One too large for a frame to copy is made beside it instead, filled
+ * between the frames (`growBeside`).
  */
 export function createRecordTexture(
   device: GPUDevice,
@@ -218,8 +279,15 @@ export function createRecordTexture(
 ) {
   const bytes = texelBytesOf(layout.format)
   const made = recordTableMaker(layout, usage, bytes, make)
-  const holder = { table: made(records) }
+  const holder: Holder = { table: made(records) }
   const { write, writeTexels } = recordWriter(device, layout, bytes, holder)
+  const follow = () => {
+    const grown = holder.table
+    table.texture = grown.texture
+    table.view = grown.view
+    table.bytes = grown.held
+    table.capacity = grown.capacity
+  }
   // The table's texture, view, bytes and capacity in data fields, written again as it grows
   // (`hold`), never an accessor: one would make the object a dictionary.
   const table = {
@@ -241,11 +309,20 @@ export function createRecordTexture(
       try {
         return holdRecords(device, layout, holder, made, wanted)
       } finally {
-        const grown = holder.table
-        table.texture = grown.texture
-        table.view = grown.view
-        table.bytes = grown.held
-        table.capacity = grown.capacity
+        follow()
+      }
+    },
+    /** The table made beside itself for `records` records (`growBeside`). */
+    beside(records: number, make: TextureMaker, wrote: (offset: number, size: number) => void) {
+      const wider = recordTableMaker(layout, usage, bytes, make)(records)
+      const growth = growBeside(device, layout.label, holder, wider, wrote)
+      return {
+        ...growth,
+        put() {
+          const old = growth.put()
+          follow()
+          return old
+        },
       }
     },
     copyTexels: recordCopier(layout, holder),
