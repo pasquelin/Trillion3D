@@ -86,8 +86,8 @@ const RUNS: BlendRuns = frameRecord({ reflected: false, water: undefined, group:
  * drawn, not the nearest alone, whatever its opacity and whatever the project's quality.
  *
  * Nothing is encoded without a layer prepared this image, without a page they read marked (`marksTranslucentPages`), nor for maps not
- * marked from the view (`marksFromView`). A stage still compiling is swapped in, no image held after the session's first: the layers read
- * coarser pages until it lands. Returns the draws encoded.
+ * marked from the view (`marksFromView`). The stage is compiled before the programs in place need it (`layerMarksReady`, `layerMarksCompiles`);
+ * one a setting comes to ask is swapped in, no image held after the session's first. Returns the draws encoded.
  */
 export function encodeLayerMarks(
   rt: WebgpuPagesRuntime,
