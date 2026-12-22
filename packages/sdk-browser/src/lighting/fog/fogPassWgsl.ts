@@ -126,7 +126,7 @@ fn loadingMistAt(pixel:vec4f)->f32{
  return vec4f(colour*m+preExposed(over.rgb)*(1.0-m),1.0-over.a*(1.0-m));
 }`
 
-/** The scene without the water, fogged: the copy's pixel (a block of the view's `factor` by `factor`, `factor` the ratio of the view's size to the copy's)
+/** The scene without the water, fogged: the copy's pixel (a block of the view's `factor` by `factor`, `factor` the ratio of the render targets' size to the copy's, rounded up as the copy's size is)
  *  holds the surface at the clip-w depth `waterLinearDepth` reads; its point is where its ray crosses that depth, and the fog along the way from the
  *  eye to it is laid as the pass lays it on the image. A pixel no surface drew (the depth at its furthest), one shown as it is and one that opts out of
  *  the fog are left. */
@@ -134,8 +134,8 @@ const behindWaterText = `
 @group(0) @binding(${DEFERRED_BINDINGS.waterLinearDepth}) var waterLinearDepth:texture_2d<f32>;
 @fragment fn ${FOG_BEHIND_WATER_ENTRY}(@builtin(position) pixel:vec4f)->@location(0) vec4f{
  let coord=vec2i(pixel.xy);
- let factor=view.viewport.x/f32(textureDimensions(waterLinearDepth).x);
- let full=(pixel.xy+0.5)*factor-0.5;
+ let factor=ceil(f32(textureDimensions(words).x)/f32(textureDimensions(waterLinearDepth).x));
+ let full=min((pixel.xy+0.5)*factor,view.viewport.xy)-0.5;
  let surfaceFlag=textureLoad(words,vec2i(full),${SURFACE_WORDS.flags},0).r;let flag=surfaceFlag&${SURFACE_MODEL_MASK}u;
  let linear=textureLoad(waterLinearDepth,coord,0).r;
  if(flag==0u||flag==${AS_IS_FLAG}u||(surfaceFlag&${FOG_FREE_SURFACE_FLAG}u)!=0u||linear>=1e29){discard;}

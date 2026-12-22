@@ -20,7 +20,9 @@ import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 export type WaterSettings = ThinWaterValues
 
 /**
- * THE WATER PASS'S TARGETS, made at the size of the render targets: the copy of the scene without the
+ * THE WATER PASS'S TARGETS, made at the size of the render targets (`allocatedSize`), the image drawn in their
+ * corner at its own size (`targetSize`): the passes set their viewport to it, and what reads a texture by a
+ * fraction of its size aims at it, never at the margin (`writeWaterParams`). They hold the copy of the scene without the
  * water at `1 / factor` of it (its colour, and its depth as the clip w), the depth the water is drawn
  * into before it is shaded (a copy of the scene's, written over where the water is nearest), the
  * mask of the refraction, the water's surface (its normal and roughness, its reflectance and its flag),
@@ -33,8 +35,8 @@ export interface WaterTargets {
   width: number
   height: number
   factor: number
-  tilesAcross: number
-  tilesDown: number
+  /** The whole of the depth, which a copy of a depth texture covers (`copySceneDepth`, `handOverDepth`). */
+  extent: [number, number]
   sceneColor: GPUTexture
   sceneDepth: GPUTexture
   waterDepth: GPUTexture
@@ -94,16 +96,13 @@ function createTargets(
   width: number,
   height: number,
   factor: number,
-  depth: { width: number; height: number },
   separate: boolean,
 ) {
-  const textures = waterTextures(device, width, height, factor, depth, separate)
-  const tilesAcross = ceilDiv(width, WATER_TILE_PIXELS),
-    tilesDown = ceilDiv(height, WATER_TILE_PIXELS)
+  const textures = waterTextures(device, width, height, factor, separate)
   const { tileMask, tileList, tileArgs, tileDispatch, tileCount } = waterTileBuffers(
     device,
-    tilesAcross,
-    tilesDown,
+    ceilDiv(width, WATER_TILE_PIXELS),
+    ceilDiv(height, WATER_TILE_PIXELS),
   )
   const params = uniformBuffer(device, 'Trillion3D water view', WATER_PARAMS_WORDS * 4)
   const paramWords = new Float32Array(WATER_PARAMS_WORDS)
@@ -112,8 +111,7 @@ function createTargets(
     width,
     height,
     factor,
-    tilesAcross,
-    tilesDown,
+    extent: [width, height],
     ...textures,
     views,
     tileMask,
@@ -218,32 +216,21 @@ export const waterSeparates = (rt: {
   readThinWaterSetting(rt, 'thinWaterShadersSupportFieldShadow') ||
   readThinWaterSetting(rt, 'thinWaterShadersSupportPagedShadowFiltering')
 
-/** The water targets of the image at the render size, made or remade for the setting's factor
- *  (`thinWaterRefractionDownsample`) and for the scene's depth whose whole extent the water's
- *  depth copies (`copySceneDepth`), its width and its height. */
+/** The water targets of the image, at the size of the scene's depth — the render targets' own, which the
+ *  water's passes attach beside theirs and whose whole extent the water's depth copies (`copySceneDepth`) —,
+ *  made or remade when it moves or the setting's factor does (`thinWaterRefractionDownsample`). */
 export function waterTargetsOf(rt: WebgpuPagesRuntime, device: GPUDevice): WaterTargets {
-  const [width, height] = rt.gpu.targetSize,
+  const { width, height } = rt.gpu.depthTexture!,
     factor = readThinWaterSetting(rt, 'thinWaterRefractionDownsample')
-  const { depthTexture } = rt.gpu
   const held = rt.blendState.waterTargets
-  if (
-    held &&
-    held.width === width &&
-    held.height === height &&
-    held.factor === factor &&
-    held.waterDepth.width === depthTexture!.width &&
-    held.waterDepth.height === depthTexture!.height
-  )
-    return held
+  if (held && held.width === width && held.height === height && held.factor === factor) return held
   // The targets of another size or factor given back as the module's stop gives them back.
   releaseWaterTargets(rt.blendState, device)
-  const depth = { width: depthTexture!.width, height: depthTexture!.height }
   return (rt.blendState.waterTargets = createTargets(
     device,
     width,
     height,
     factor,
-    depth,
     waterSeparates(rt),
   ))
 }
