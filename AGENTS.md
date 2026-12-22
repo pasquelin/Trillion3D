@@ -88,3 +88,15 @@ none stages, amends, stashes, resets, switches or rebases.
 Rule numbers are cited from other files: a rule keeps its number. Before you stop, nothing of
 yours is left: the worktree, merged branches, your processes, logs and measurement outputs go;
 unmerged work stays on its branch, named in your last word to the boss.
+
+## The way to write: ASD-STE100
+
+Every answer to the maintainer, every agent's report and every text of rules follows the principles
+of ASD-STE100 (Simplified Technical English, the aeronautics standard), applied to the text's language:
+- One sentence, one idea. An instruction: 20 words at most. An explanation: 25 words at most.
+- An instruction starts with its verb ("Run…", "Check…").
+- Active voice. The subject says who does what.
+- One word, one meaning. Always the same word for the same thing.
+- No more than 3 nouns in a row. No jargon and no acronym without an explanation.
+- A paragraph: 6 sentences at most. Steps go in a list or a table.
+- The result first, then the useful detail. Nothing superfluous.
