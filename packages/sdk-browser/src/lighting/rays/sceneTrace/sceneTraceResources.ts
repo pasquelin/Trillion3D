@@ -90,9 +90,9 @@ interface TracedRoot {
 }
 
 /** What the trace reads of the cut's world DAG: which HLOD actors the cut draws this frame
- *  (`WorldCells.draws`), and how many cells and instances of the world it packs
- *  (`GpuSelection.cellStates`). */
-export type TracedWorld = Pick<GpuSelection, 'world' | 'cellStates'>
+ *  (`WorldCells.draws`), how many cells and instances of the world it packs
+ *  (`GpuSelection.cellStates`), and which of its actors its slots hold (`GpuSelection.seats`). */
+export type TracedWorld = Pick<GpuSelection, 'world' | 'cellStates' | 'seats'>
 
 /** How the table is laid out past the file's records: the placements it has room for, then a word for each of `cells`
  *  HLOD cells of each of `instances` instances of the world DAG (`cellWordsWriter`), and the placements it holds copy words
@@ -427,21 +427,25 @@ function placementRecords(
   return carriers.subarray(0, instances)
 }
 
-/** The records of `roots` (`placementRecords`) written into `table` from `record` at `at.placementWord`, and the
- *  placements that carry the instances of the world's HLOD at `at.worldWord`. Returns how many those are. */
-function writePlacementRecords(
-  device: GPUDevice,
-  file: RayTracing,
-  table: GPUBuffer,
-  shape: TableShape,
-  at: { readonly placementWord: number; readonly worldWord: number },
-  roots: readonly TracedRoot[],
-  record: Uint32Array<ArrayBuffer>,
-) {
-  const carriers = placementRecords(file, shape, roots, record)
-  device.queue.writeBuffer(table, at.placementWord * 4, record)
-  if (carriers.length > 0) device.queue.writeBuffer(table, at.worldWord * 4, carriers)
-  return carriers.length
+/** The writer, at word `at` of `table`, of the placement that carries each instance of the world's HLOD: the `first` of its
+ *  actors (`placementRecords`), or, where the cut's slots hold them in turn (`TracedWorld.seats`), one in a slot — a placement in
+ *  none is met by no ray, and no actor of the instance with it. Written again as `first` changes, or as an actor takes or leaves
+ *  a slot. */
+function carriersWriter(device: GPUDevice, table: GPUBuffer, at: number) {
+  let last: Uint32Array | undefined,
+    lastSeats: TracedWorld['seats'],
+    revision = 0
+  return (first: Uint32Array, seats: TracedWorld['seats']) => {
+    if (first === last && seats === lastSeats && (seats?.revision ?? 0) === revision) return
+    last = first
+    lastSeats = seats
+    revision = seats?.revision ?? 0
+    const carriers = Uint32Array.from(first, (rank, instance) => {
+      const seated = seats?.carrier(instance) ?? -1
+      return seated < 0 ? rank : seated
+    })
+    if (carriers.length > 0) device.queue.writeBuffer(table, at * 4, carriers)
+  }
 }
 
 /** What the any-hit test and the path tracer read beside each placement, written into `table` from the words `at` names: the
@@ -479,6 +483,14 @@ function cutoutWriters(
   }
 }
 
+/** Refuses `placements` past the `room` a table was made for. */
+function refusePast(room: number, placements: number) {
+  if (placements > room)
+    throw new Error(
+      `${SCENE_TRACE_LABEL}: ${placements} placements past the table's room for ${room}`,
+    )
+}
+
 /** The table from a placement to its record, in `table` after what the file sizes, with room for `shape.placements`
  *  placements, then the cells' words: `sync` brings them level with the cut's roots and its world, `placements` is the count
  *  it was last written for. What the rays read beside each placement is written with it (`cutoutWriters`). */
@@ -486,9 +498,10 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
   const words = tableAt(file, shape)
   const { placementWord, cellsWord, cullWord, worldWord, materialWord } = words
   const writeCells = cellWordsWriter(device, table, cellsWord, shape)
-  const cutouts = cutoutWriters(device, file, table, shape, words)
+  const cutouts = cutoutWriters(device, file, table, shape, words),
+    writeCarriers = carriersWriter(device, table, worldWord)
   let synced = 0,
-    worlds = 0,
+    carriers = new Uint32Array(0),
     rootsAt = 0,
     scratch = new Uint32Array(0),
     lastRoots: readonly TracedRoot[] | undefined
@@ -509,7 +522,7 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
     },
     /** The instances of the world's HLOD whose carriers the table lists at `worldWord`. */
     get worlds() {
-      return worlds
+      return carriers.length
     },
     sync<Root extends TracedRoot, Actor extends TracedRoot = Root>(
       roots: readonly Root[],
@@ -525,18 +538,18 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
       // The cut's roots grow by appending, each with its mesh and primitive fixed: the list, its length and the roots its ranks
       // name (`index`) name the table. Ranks naming other roots — a compaction of the ranks — are placements the rays meet
       // otherwise: what an accumulation over the traced image restarts at (`moved`).
-      if (roots === lastRoots && roots.length === synced && index === rootsAt) return
+      if (roots === lastRoots && roots.length === synced && index === rootsAt)
+        return writeCarriers(carriers, world?.seats)
       if (lastRoots && index !== rootsAt) cutouts.moved()
       rootsAt = index
-      if (roots.length > shape.placements)
-        throw new Error(
-          `${SCENE_TRACE_LABEL}: ${roots.length} placements past the table's room for ${shape.placements}`,
-        )
+      refusePast(shape.placements, roots.length)
       lastRoots = roots
       synced = roots.length
       if (scratch.length < synced) scratch = new Uint32Array(synced)
       const record = scratch.subarray(0, synced).fill(NO_INDEX)
-      worlds = writePlacementRecords(device, file, table, shape, words, roots, record)
+      carriers = placementRecords(file, shape, roots, record)
+      device.queue.writeBuffer(table, placementWord * 4, record)
+      writeCarriers(carriers, world?.seats)
     },
   }
 }

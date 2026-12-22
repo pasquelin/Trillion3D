@@ -21,6 +21,7 @@ import {
 } from '../../geometry/rows/page/pageSlots.ts'
 import { markWebgpuLost } from '../io/lost.ts'
 import type { WebgpuPagesCore } from './runtime.ts'
+import type { CutSeats } from '../../geometry/dag/runtime/runtimeSeats.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** The residency follower of the clusters' table: a page whose words moved is flagged for the
@@ -59,6 +60,7 @@ export function createClusterSyncFor(
     buffer: undefined as unknown as GPUBuffer,
     infoShift: undefined as unknown as Uint32Array,
     placement: rt.layout.placement,
+    seats: undefined as CutSeats | undefined,
     /** The clusters never measured are listed for the GPU's measure of their longest edge. */
     measure(records: Uint32Array, count: number) {
       const measure = (rt.vis.clusterMeasure ??= createClusterMeasure(target.device))
@@ -81,6 +83,7 @@ export function createClusterSyncFor(
       target.device = gpu.device
       target.buffer = cut.info
       target.infoShift = cut.infoShift
+      target.seats = cut.seats
       return target
     },
     write: createInfoWriter(rt.vis),

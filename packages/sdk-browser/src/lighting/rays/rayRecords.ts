@@ -57,6 +57,8 @@ interface RecordTable {
   /** What the table was built over beside the links: its records and the packing's pages. */
   infoCount: number
   packedCount: number
+  /** The moves of the slots' actors read so far (`DagSlots.revision`). */
+  slotRevision: number
   /** The surfaces written since the last sync (`surfaceJournals`), opened at the first. */
   written?: Set<PageSurface>
   /** The records each sprite's or line's surface was worn by at the build: a primitive's base and
@@ -150,26 +152,57 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   // A placement's records are its share's first placement's (`PackedDag.shares`): one a cluster
   // record, as the rasters read its surface (`infoShift`), never one a page residency, which the
   // placements of one geometry wearing other surfaces share.
-  for (const w of next.shares) {
-    const links = next.cutLinks[w],
-      base = (links.pageBase + next.infoShift[w]) >>> 0
-    if (t.prims.has(base) || !links.pageCount) continue
-    const readiness = createCutReadiness(links.structure)
-    const prim = {
-      base,
-      first: links.pageBase,
-      count: links.pageCount,
-      readiness,
-      sources: links.structure?.sources,
-    }
-    t.prims.set(base, prim)
-    for (let p = 0; p < prim.count; p++) readPage(rt, prim, p)
-    readiness.settle()
-    for (let p = 0; p < prim.count; p++) {
-      writeRecord(rt, t, prim, p)
-      indexWorn(rt, t, prim, p)
-    }
+  for (const w of next.shares) if (w >= 0) addShare(rt, t, next, w)
+  t.slotRevision = next.slots?.revision ?? 0
+}
+
+/** The records of the share whose first placement is `w`, from the pool as it stands. */
+function addShare(rt: WebgpuPagesCore, t: RecordTable, next: CutTables, w: number) {
+  const links = next.cutLinks[w],
+    base = (links.pageBase + next.infoShift[w]) >>> 0
+  if (t.prims.has(base) || !links.pageCount) return
+  const readiness = createCutReadiness(links.structure)
+  const prim = {
+    base,
+    first: links.pageBase,
+    count: links.pageCount,
+    readiness,
+    sources: links.structure?.sources,
   }
+  t.prims.set(base, prim)
+  for (let p = 0; p < prim.count; p++) readPage(rt, prim, p)
+  readiness.settle()
+  for (let p = 0; p < prim.count; p++) {
+    writeRecord(rt, t, prim, p)
+    indexWorn(rt, t, prim, p)
+  }
+}
+
+/** The records of `prim`, which left its slot, let go: a ray meets none of them. */
+function dropPrimitive(t: RecordTable, prim: Primitive) {
+  t.prims.delete(prim.base)
+  t.words.fill(0, prim.base * RECORD_WORDS, (prim.base + prim.count) * RECORD_WORDS)
+  for (let p = 0; p < prim.count; p++) t.dirty.mark(prim.base + p)
+  for (const [surface, at] of t.worn) {
+    const kept: number[] = []
+    for (let k = 0; k < at.length; k += 2) if (at[k] !== prim.base) kept.push(at[k]!, at[k + 1]!)
+    if (kept.length) t.worn.set(surface, kept)
+    else t.worn.delete(surface)
+  }
+}
+
+/** The slots whose actor changed since the last sync (`CutTables.slots`) hold the records of the one
+ *  in each now: O(slots), and the clusters of the actors that came and went. */
+function followSlots(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
+  const { slots } = next
+  if (!slots || slots.revision === t.slotRevision) return
+  t.slotRevision = slots.revision
+  slots.slots.forEach(({ infoBase }, at) => {
+    const w = next.shares[slots.firstShare + at]!,
+      held = t.prims.get(infoBase)
+    if (held && (w < 0 || held.first !== next.cutLinks[w]!.pageBase)) dropPrimitive(t, held)
+    if (w >= 0) addShare(rt, t, next, w)
+  })
 }
 
 /** The table over `next` (`RayRecords.sync`), built again when the packing or its pages were laid
@@ -182,6 +215,7 @@ function syncTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
     next.infoCount === t.infoCount &&
     packedPages.length === t.packedCount
   ) {
+    followSlots(rt, t, next)
     if (written.size) rewriteWorn(t, written, rt)
     return false
   }
@@ -232,6 +266,7 @@ export function createRayRecords(rt: WebgpuPagesCore) {
     tables: undefined,
     infoCount: -1,
     packedCount: -1,
+    slotRevision: 0,
   }
   return {
     /** The table over `next`, built again when the packing or its pages were laid anew. True when it

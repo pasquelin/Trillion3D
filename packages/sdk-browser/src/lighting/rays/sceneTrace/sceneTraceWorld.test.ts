@@ -229,3 +229,23 @@ test('the cells’ words are made again only when the cut’s draws, its cells, 
   trace.syncPlacements(roots, world, [...roots])
   assert.equal(asked, 18)
 })
+
+// The cut's slots hold the actors in turn (`../../../geometry/dag/runtime/runtimeSeats.ts`): one in none has no root, so
+// a ray that entered the directory at it would meet no actor of the instance.
+test('the placement that carries an instance is one of its actors in a slot, written again as the slots change', (t) => {
+  const { device } = fakeDevice()
+  const carrying = [-1, -1],
+    seats = { revision: 0, carrier: (instance: number) => carrying[instance] }
+  const world = { ...worldOf(3, 2, () => true), seats } as unknown as TracedWorld
+  const trace = ensureTrace(testHold(t), undefined, device, worldFileOf(), 4, world).sceneTrace!
+  const roots = [actor(0), actor(1), actor(0, 1), actor(1, 1)]
+  const carriers = () => (trace.syncPlacements(roots, world), tableOf(trace).slice(-2))
+  assert.deepEqual(carriers(), [0, 2], 'none in a slot: the first of each')
+  carrying.splice(0, 2, 1, 3)
+  seats.revision++
+  assert.deepEqual(carriers(), [1, 3])
+  // A cut made beside takes the place of the running one, its slots as many times moved.
+  const grown = { ...world, seats: { revision: 1, carrier: () => -1 } } as unknown as TracedWorld
+  trace.syncPlacements(roots, grown)
+  assert.deepEqual(tableOf(trace).slice(-2), [0, 2])
+})
