@@ -66,11 +66,9 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   translucency's figures, the clouds' maps, the light grid, the translucent light volume's table, the
   global field's page statistics, the two atlases, the surface atlas's and the probes' views), the
   session's store of the view probes' settings made right after it where no image made it before,
-  as those views made it before they moved; `markedLayers` among the transparents'
-  layers the sun's page marking reads, their groups
-  bound over the lights resolved ahead of it, before their front pass (`encodeMarkedLayers`), and
+  as those views made it before they moved;
   `inTransparents` within the transparents, after the layers drawn under the water and before those
-  drawn over it (`encodeBlend`) — at both the lights' key the transparents are lit with resolved
+  drawn over it (`encodeBlend`) — the lights' key the transparents are lit with resolved
   just before (`heldDirectLightResources`); `afterToneTable` once the tone table is baked, before
   the transparents are selected, the bounce's added stage cleared ahead of it
   (`encodeToneAndHair`); `afterSkyTraced` once the sky lit by rays is added to the lit image, before
