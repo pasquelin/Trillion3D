@@ -12,18 +12,21 @@
  * pass listed — those the penumbra of a shadowed pixel reaches, by the reach the projection kept of each tile
  * (`dnPenumbraReach`, `denoiseTilesWgsl.ts`) —, a blocker search over the ellipse the disk of that reach is on the receiver
  * averages the distances of the shadowed pixels of its plane whose own penumbra reaches it — across the light, at most their distance times the tangent of the
- * sun's angular radius —; the penumbra's half width across the light is that mean times the tangent; and the share is the
- * mean of the shares over that disk across the light, read at a spiral of pixels over the ellipse that disk is on the receiver in the screen, each an equal
- * share of the disk, less the spread the filtered read gave the edge already. A disk that leaves under half a pixel keeps the
+ * sun's angular radius —, each by the light it takes there: its penumbra's rim, over its area, so that an occluder far behind a
+ * near edge does not widen that edge as it enters the search; the penumbra's half width across the light is that mean times the tangent; and the share is the
+ * mean of the shares over that disk across the light, read at a spiral of pixels over the ellipse that disk is on the receiver in the screen, each weighed by its
+ * part of the disk, less the spread the filtered read gave the edge already. A shadowed tap shades the pixel no farther than its
+ * own occluder's penumbra reaches: a wide disk does not smear the hard shadow of a near one. A disk that leaves under half a pixel keeps the
  * share as the filtered read gave it: the contact stays hard. Nothing
  * in it is random: the same image gives the same shadow, and a jittered one a shadow moved by its own jitter alone.
  *
  * The taps are weighed by the plane of the pixel's surface and its normal (`DENOISE_GEOMETRY_WGSL`), so a penumbra never
  * spreads onto another surface. One filter pass and the copy of the listed tiles back into the mask, as the denoise's
- * (`denoisePass.ts`); a sun past `PENUMBRA_SUNS`, or of no disk, keeps its edge. Per listed pixel: the search's
- * `PN_SEARCH` + 1 shares, and the distance, depth and normal of each shadowed one; the filter's `PN_TAPS` shares, depths
- * and normals, up to `PN_MOST_TAPS` as the penumbra widens, a fifth more for the taps near the border between two pixels
- * (`PN_SNAP`); a tile whose shadows are all hard is not listed.
+ * (`denoisePass.ts`); a sun past `PENUMBRA_SUNS`, or of no disk, keeps its edge. Per listed pixel and sun: the search reads
+ * `PN_SEARCH` + 1 shares, and the distance, depth and normal of each shadowed one; the filter lays `PN_TAPS` to
+ * `PN_MOST_TAPS` taps as the penumbra widens, a fifth more reads for the taps near the border between two pixels
+ * (`PN_SNAP`): each its depth, then its normal where it is on the plane and in the disk, then its share where the normal agrees,
+ * then its occluder's distance where it is shadowed. A tile whose shadows are all hard is not listed.
  */
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { GOLDEN_ANGLE } from '../../../../../../math/src/wgsl/constants.ts'
@@ -39,8 +42,13 @@ import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/
 /** The blocker search's taps beyond the pixel's own, and the filter's. */
 const PN_SEARCH = 16
 const PN_TAPS = 16
-/** The filter's taps in the widest penumbra: one a pixel of its half width past the first ones. */
+/** The filter's taps in the widest penumbras, and how many it lays a pixel of half width between the two: a strip of a few
+ *  pixels keeps some of them in a penumbra wider than it. */
 const PN_MOST_TAPS = 32
+const PN_PIXEL_TAPS = 2
+/** The search's first taps, and the pixels they stay within however far the tile's penumbras reach: a far occluder that widens the
+ *  search moves none of them, and the near edge they find stays found. */
+const PN_NEAR = 6
 /** The most pixels a penumbra reaches from a pixel, four tiles; the marks' window follows it (`dn.phase.w`). */
 export const PN_REACH = 4 * DENOISE_GROUP
 
@@ -51,6 +59,12 @@ const PENUMBRA_WGSL = /* wgsl */ `
 const PN_SEARCH:u32=${PN_SEARCH}u;
 const PN_TAPS:f32=${PN_TAPS}.0;
 const PN_MOST_TAPS:f32=${PN_MOST_TAPS}.0;
+const PN_PIXEL_TAPS:f32=${PN_PIXEL_TAPS}.0;
+const PN_NEAR:f32=${PN_NEAR}.0;
+/** The weight under which a tap is none. */
+const PN_LEAST_WEIGHT:f32=0.002;
+/** The inverse of the mean weight of the taps on a surface that fills the disk: a quarter of them lie on its rim. */
+const PN_FULL:f32=1.35;
 const PN_SUNS:i32=${PENUMBRA_SUNS};
 /** The least cosine of the light on the receiver its disk is laid by: across the light, it lies on the receiver's plane
  *  stretched by the inverse of the cosine. */
@@ -154,12 +168,20 @@ fn pnTap(i:u32,far:f32,e:vec4f)->vec2f{
  let o=pnTurn(i)*far;
  return e.xy*o.x+e.zw*o.y;
 }
-/** The weight of the plane and the normal of the pixel (plane offset \`plane\`, depth z, view normal n) for the tap q at view
- *  depth zq: 1 on its own plane, nothing on another surface. */
-fn pnGeometry(plane:f32,z:f32,n:vec3f,q:vec2i,zq:f32)->f32{
- let facing=pow(max(dot(n,dnNormalView(q)),0.0),DN_NORMAL_POWER);
- return exp(-dnPlaneError(plane,z,n,q,zq)*DN_DEPTH_SHARPNESS)*facing;
+/** How far out of the field of \`reach\` pixels tap i of the search lies, of 1 to \`PN_SEARCH\`: even steps, the first
+ *  \`PN_NEAR\` of them within as many pixels. */
+fn pnSearchFar(i:u32,reach:f32)->f32{
+ let near=PN_NEAR/f32(PN_SEARCH);
+ let inner=min(PN_NEAR/reach,near);
+ let t=f32(i)/f32(PN_SEARCH);
+ return select(mix(inner,1.0,(t-near)/(1.0-near)),inner*t/near,t<=near);
 }
+/** The weight of a disk of radius \`radius\` at the distance \`across\` of its centre: 1, falling to 0 over its rim. */
+fn pnRim(across:f32,radius:f32)->f32{return saturate(0.5+PN_RIM*(1.0-across/radius));}
+/** The weight of the plane of the pixel (plane offset \`plane\`, depth z, view normal n) for the tap q at view depth zq: 1 on it. */
+fn pnPlane(plane:f32,z:f32,n:vec3f,q:vec2i,zq:f32)->f32{return exp(-dnPlaneError(plane,z,n,q,zq)*DN_DEPTH_SHARPNESS);}
+/** The weight of the view normal n of the pixel for the tap q: nothing on another surface. */
+fn pnFacing(n:vec3f,q:vec2i)->f32{return pow(max(dot(n,dnNormalView(q)),0.0),DN_NORMAL_POWER);}
 /** The share of the sun of \`layer\` at pixel p under the penumbra its disk spreads (\`PENUMBRA_WGSL\`); the copy pass's
  *  pixel as it reads it. */
 fn pnSoften(p:vec2i,layer:i32)->vec4f{
@@ -177,7 +199,7 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
  let at=pnPoint(p,z);
  let l=normalize(vec3f(dot(dn.row0.xyz,sun.xyz),dot(dn.row1.xyz,sun.xyz),dot(dn.row2.xyz,sun.xyz)));
  // The blocker search, over the ellipse the disk of the tile's reach is on the receiver: the shadowed pixels of the plane whose
- // penumbra reaches this one, their distances averaged.
+ // penumbra reaches this one, their distances averaged by the light each takes from it.
  let unit=pnEllipse(p,at,n,l,1.0);
  let lengths=pnAxes(unit);
  let field=unit*(reach/lengths.x);
@@ -185,14 +207,15 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
  var found=0.0;
  for(var i=0u;i<=PN_SEARCH;i++){
   var q=p;
-  if(i>0u){q=dnClampTo(p+vec2i(round(pnTap(i-1u,f32(i)/f32(PN_SEARCH),field))));}
+  if(i>0u){q=dnClampTo(p+vec2i(round(pnTap(i-1u,pnSearchFar(i,reach),field))));}
   if(dnLoad(q,layer).r>=1.0){continue;}
   let d=dnLoad(q,dn.extra.y+layer).r;
   let qDepth=textureLoad(dnDepth,q,0);
   if(!(d>0.0)||qDepth<=0.0){continue;}
   let zq=dnViewZ(qDepth);
-  if(pnAcross(at,pnPoint(q,zq),l)>d*sun.w){continue;}
-  let g=pnGeometry(plane,z,n,q,zq);
+  let inside=1.0-pnAcross(at,pnPoint(q,zq),l)/(d*sun.w);
+  if(inside<=0.0){continue;}
+  let g=pnPlane(plane,z,n,q,zq)*pnFacing(n,q)*saturate(PN_RIM*inside)/(d*d);
   distances+=g*d;
   found+=g;
  }
@@ -208,11 +231,13 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
  var sum=c;
  var total=1.0;
  // The taps grow with the penumbra, the last one's share with them: none appears at once.
- let count=clamp(axes.x,PN_TAPS,PN_MOST_TAPS);
+ let count=clamp(PN_PIXEL_TAPS*axes.x,PN_TAPS,PN_MOST_TAPS);
  for(var i=0u;f32(i)<count;i++){
-  let whole=min(count-f32(i),1.0);
+  // Closer together near the pixel, where a small surface keeps them, and each weighed by the part of the disk it stands for.
+  let out=sqrt((f32(i)+1.5)/(count+1.0));
+  let whole=min(count-f32(i),1.0)*1.5*out;
   // The tap's pixel; and, within PN_SNAP of the border between two, both, their shares of it going from one to the other.
-  let o=pnTap(i,sqrt((f32(i)+1.5)/(count+1.0)),taps);
+  let o=pnTap(i,out*sqrt(out),taps);
   let first=floor(o);
   let next=saturate((o-first-0.5)/(2.0*PN_SNAP)+0.5);
   for(var k=0u;k<4u;k++){
@@ -223,12 +248,25 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
    let qDepth=textureLoad(dnDepth,q,0);
    if(qDepth<=0.0){continue;}
    let zq=dnViewZ(qDepth);
-   let w=whole*part.x*part.y*pnGeometry(plane,z,n,q,zq)*saturate(0.5+PN_RIM*(1.0-pnAcross(at,pnPoint(q,zq),l)/radius));
-   sum+=dnLoad(q,layer)*w;
+   let across=pnAcross(at,pnPoint(q,zq),l);
+   let rim=pnRim(across,radius);
+   let near=whole*part.x*part.y*rim*pnPlane(plane,z,n,q,zq);
+   if(near<PN_LEAST_WEIGHT){continue;}
+   let w=near*pnFacing(n,q);
+   if(w<PN_LEAST_WEIGHT){continue;}
+   var share=dnLoad(q,layer);
+   if(share.r<1.0){
+    // Shaded by its own occluder no farther than its penumbra reaches; a shadow laid with no occluder is shaded as it is.
+    let d=dnLoad(q,dn.extra.y+layer).r;
+    if(d>0.0){share=mix(vec4f(1.0),share,min(1.0,pnRim(across,d*sun.w)/rim));}
+   }
+   sum+=share*w;
    total+=w;
   }
  }
- return sum/total;
+ // What the surface is too small to tell, the pixel's own share answers for: nothing of it on one that fills the disk.
+ let lack=saturate(1.0-PN_FULL*total/(count+1.0));
+ return (sum+c*lack)/(total+lack);
 }
 @compute @workgroup_size(${DENOISE_GROUP},${DENOISE_GROUP},1)
 fn pagedShadowDenoise(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation_id) lid:vec3u){
