@@ -52,8 +52,8 @@ import type { KernelLine } from './voxelLine.ts'
  * A placement asks (`fieldOf`) and gets none until its field is built, when `version` moves and the scene places the placements of
  * that tree (`endedSince`). A build that
  * fails is said (`failed`) and not tried again. While the session's first image is not shown (`LineOrder`), the builds whose meshes its
- * view's traces reach go first, and the workers plan as many ahead as they have room for: that image waits for those fields
- * (`sessionFields.ts`), so their plans run side by side, the device never idle behind one.
+ * view's traces reach go first, and the workers plan as many ahead as they have room for: their plans run side by side, the device
+ * never idle behind one. That image waits for none of them (`sessionFields.ts`).
  */
 export interface RuntimeFields {
   /** The field built for the primitive `root` places, none while it is being built or when it gets none; starts the build the first time. */
@@ -70,6 +70,8 @@ export interface RuntimeFields {
   readTo(version: number): void
   /** Whether a build is queued or under way: a view is drawn till none is (`fieldsBuilding`, `../../../frame/loop/unsettled.ts`). */
   readonly building: boolean
+  /** Held once every build asked so far ended — built, failed or let go —; one asked after this call is not waited for. */
+  endedSoFar(): Promise<unknown>
   /** Held once no half of a build is in a worker and the build the device measures waits for an image's turn — `waiting`, held at once
    *  while it does, else told by its next ask (`VoxelPace.turn`) —, or every build queued so far ended: built, failed or let go. At the
    *  load's pace no build waits for an image (`VoxelPace.loading`): every one ends first. */
@@ -208,6 +210,9 @@ async function measureLine(fields: Fields) {
 /** A build of `tree`, which `root` places, asked, its field going `into`: the page's field for its triangles, or in line for the device
  *  (`keptOrInLine`). */
 function ask(fields: Fields, tree: RayTracingTree, root: TrackedRoot, into: Build['into']) {
+  // The pace read before this build counts: a first image shown since the last read waits only for the builds asked before it
+  // (`firstImageLoading`), never for this one.
+  fields.order?.loading()
   fields.queued++
   let end!: () => void
   const over = new Promise<void>((done) => (end = done))
@@ -279,6 +284,7 @@ export function createRuntimeFields(
     get building() {
       return fields.queued > 0
     },
+    endedSoFar: () => fields.ended,
     settled: (waiting) => settledOf(fields, waiting),
     dispose: () => abort.abort(ABANDONED),
   }

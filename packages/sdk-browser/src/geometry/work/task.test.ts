@@ -14,7 +14,11 @@ import { fileOf } from '../../../../sdk-core/src/lighting/rayTracingFile.fixture
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
 import { packAssembly, packDrawn } from '../runtime/runtimePack.ts'
+import { flatGridDrawn } from '../runtime/flatGrid.fixture.ts'
 import { memoryCutStore, withCutStore } from '../runtime/cutStore.fixture.ts'
+import { standInOf } from '../runtime/standIn.ts'
+import { flatFaces } from '../../placement/coplanar/flatFaces.ts'
+import { placedWorld, quad, type Placed } from '../../placement/coplanar/coplanar.fixture.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
 function requete(overrides: Partial<PageTaskRequest>): PageTaskRequest {
@@ -41,7 +45,7 @@ test('an arbitrary request identifier comes back unchanged in every form of answ
   assert.equal(refusals.id, 778)
 })
 
-test("a cut's answer carries the tree of its rays, its buffers transferred with the pages'", async () => {
+test("a cut's answer carries the tree of its rays and its flat faces, their buffers transferred with the pages'", async () => {
   const drawn = drawnTriangles(geometry.sphere(1, 16, 8), 'triangles')!
   const { answer, transfer } = await runPageTask(
     requete({ op: 'cut', source: packDrawn(drawn, false, false) }),
@@ -56,7 +60,37 @@ test("a cut's answer carries the tree of its rays, its buffers transferred with 
   const buffers = new Set(pages.flatMap((page) => [page.index.buffer, page.geometry.buffer]))
   assert.ok(pages.length > 1)
   assert.equal(buffers.size, 1)
-  assert.deepEqual(transfer, [...buffers, tree.nodes.buffer, tree.triangles.buffer])
+  // Its flat faces too, made here for the coplanar detector (#1677).
+  const faces = answer.ok ? answer.cut!.flatFaces : undefined
+  assert.ok(faces, 'a static opaque cut holds its flat faces')
+  assert.deepEqual(transfer, [
+    ...buffers,
+    tree.nodes.buffer,
+    tree.triangles.buffer,
+    faces.planes.buffer,
+    faces.masks.buffer,
+  ])
+})
+
+// A stand-in answers in milliseconds: its flat faces are those of its own coarse triangles, never a
+// pass over every triangle of the mesh, which takes a second and more on a large one (#1677). A
+// ground stays one plane in its stand-in, so a quad lying on it is layered over it from the first
+// image: no fight. Mutants, each red: the mesh's faces made for the stand-in (other planes and masks
+// than its own triangles'); none made (the quad on layer 0, fighting the ground).
+test("a stand-in's flat faces are its own coarse triangles': a quad lying on its ground is layered over it", async () => {
+  const ground = flatGridDrawn(182)
+  const { answer } = await runPageTask(
+    requete({ op: 'cut', source: packDrawn(ground, false, false), standIn: true, transient: true }),
+  )
+  assert.ok(answer.ok && answer.cut!.standIn !== undefined, 'a stand-in')
+  const faces = answer.ok ? answer.cut!.flatFaces : undefined
+  assert.ok(faces && faces.count === 1, 'the ground, one plane')
+  const coarse = standInOf(ground)!.drawn
+  assert.deepEqual(faces, flatFaces(coarse.positions, coarse.indices), 'of its own triangles')
+  const placed: Placed[] = [{ faces }, { faces: quad(40, 40, 60, 60) }]
+  const w = placedWorld(placed)
+  placed.forEach((_, r) => w.layers.place(r))
+  assert.deepEqual(w.flush(), [0, 1], 'the quad over the ground')
 })
 
 // A static surface is cut once, with its levels (`session/world/cuts.ts`): that cut makes its tree,

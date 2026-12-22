@@ -103,7 +103,7 @@ fn writePixel(t:Tri,pixel:vec2i,c:vec3f,mode:u32){
  if(!(plane>0.0&&plane<=1.0)){return;}
  let page=pages[t.row];
  // The row's coplanar layer lifts its key as the camera's raster does (\`visKey\`): coplanar surfaces show one winner.
- let key=visKey(plane,imprintRowUnits(page.depthBias));
+ let key=visLayerKey(plane,imprintRowUnits(page.depthBias),triDepthSlope(t));
  let offset=pixelOffset(vec2u(pixel)+imprintRowView.rect.xy);
  let ids=mode==${MODE_ID}u;
  if(!visPasses(offset,key,ids)){return;}

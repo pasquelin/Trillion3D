@@ -19,6 +19,7 @@ import {
 } from './maskGraphWgsl.ts'
 import type { MaskAlphaDecl } from '../../materials/virtual/wgsl.ts'
 import { GRAPH_INSTANCE_WGSL, INSTANCE_FADE_WGSL } from '../../materials/graph/instanceWgsl.ts'
+import { ARRIVAL_MARK, ARRIVAL_OPAQUE, arrivalWgsl } from '../arrival.ts'
 
 /**
  * Geometry of a page as the GPU reads it: the description of a cluster, the uniform of its draw
@@ -144,17 +145,24 @@ export const normalAtlasWgsl = (binding: number) =>
  * pass's pool): the camera's colour read or the shadow's finest tap. The fragment is named after
  * it, so two variants never share a name. The host shader declares `uvs`, the colour pool and its
  * page table.
+ *
+ * A row that arrives (`../arrival.ts`) is a cutout row while its dither runs: a camera's raster
+ * (`arrives`, where the module has the blue noise and the pixel) cuts it by `arrivalKept` first;
+ * every pass then keeps an opaque one whole (`ARRIVAL_OPAQUE`) and cuts a cutout one by its mask.
  */
 export const maskKeepWgsl = (
   maskAlpha: MaskAlphaDecl,
   masks: MaskSet = NO_MASKS,
   dices = false,
+  camera = false,
 ) => {
   const graphs = masks.programs.length > 0,
-    dither = masks.noise !== undefined
+    dither = masks.noise !== undefined,
+    arrives = camera && dither
   const key = masksKey(masks)
-  const name = `maskKeepWgsl(${maskAlpha.name}${key ? `, ${key}` : ''}${dices ? ', dicing' : ''})`
+  const name = `maskKeepWgsl(${maskAlpha.name}${key ? `, ${key}` : ''}${dices ? ', dicing' : ''}${arrives ? ', arrives' : ''})`
   const deps = [maskAlpha, LINE_DASH_WGSL, materialTableWgsl(VIS_BINDINGS.material)]
+  if (arrives) deps.push(arrivalWgsl(masks))
   if (graphs) deps.push(maskGraphWgsl(masks))
   // A graph that displaces is read where the dicing reads a height (`diceHeight`): in the modules that dice (`dices`) alone, the
   // rasters that only cut by the mask holding no displacement record to read it by.
@@ -163,7 +171,7 @@ export const maskKeepWgsl = (
   if (maskAlpha.readsPixel) deps.push(dither ? maskNoiseWgsl(masks) : NO_MASK_NOISE_WGSL)
   const copies = graphs && masksReadCopies(masks)
   if (copies) deps.push(INSTANCE_MASK_WGSL, maskReadsCopyWgsl(masks))
-  return wgslBlock(name, deps, maskKeepText(graphs, dither, maskAlpha.readsPixel, copies))
+  return wgslBlock(name, deps, maskKeepText(graphs, dither, maskAlpha.readsPixel, copies, arrives))
 }
 
 /** A copy's random number and the share its fade takes away, set from the drawn cluster's record
@@ -183,8 +191,15 @@ const INSTANCE_MASK_WGSL = wgslBlock(
  *  (`maskGraphWgsl.ts`) before the map's alpha is looked at (`graphs`); a surface that asks for a
  *  dither (`dither`) is cut at its value plus the blue noise (`maskDithered`). In a module that does
  *  either, `maskKeepAt` is the test given the pixel the dither needs (a raster that knows it) and
- *  `maskKeep` the one without. */
-const maskKeepText = (graphs: boolean, dither: boolean, readsPixel: boolean, copies: boolean) => {
+ *  `maskKeep` the one without. A row that arrives is cut by its dither first where the module
+ *  `arrives`, then kept whole where it is opaque. */
+const maskKeepText = (
+  graphs: boolean,
+  dither: boolean,
+  readsPixel: boolean,
+  copies: boolean,
+  arrives: boolean,
+) => {
   // The pixel the camera's read strays across, none where the raster does not know it.
   const pixel = readsPixel ? (graphs || dither ? ',pixel' : ',vec2f(-1.0)') : ''
   // The test of an alpha against the surface's threshold, and of a graph's value (its mask less the clip).
@@ -198,6 +213,7 @@ const maskKeepText = (graphs: boolean, dither: boolean, readsPixel: boolean, cop
       : 'maskKeep(page:PageInfo,uv:vec2f,vertexAlpha:f32,ddx:vec2f,ddy:vec2f)'
   }->bool{
  if((page.flags&${FLAG_MASK}u)==0u){return true;}
+ if(page.marks>=${ARRIVAL_MARK}u){${arrives ? 'if(!arrivalKept(page.marks,pixel)){return false;}' : ''}if((page.marks&${ARRIVAL_OPAQUE}u)!=0u){return true;}}
  let m=materialAt(page.material);
  // A dashed line's gap (\`lineDash\`): its distance along the line rides the first coordinate.
  // Without an alpha test, its threshold is zero and the gaps are all it cuts.

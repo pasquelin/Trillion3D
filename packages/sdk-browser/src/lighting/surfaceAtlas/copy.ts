@@ -9,7 +9,7 @@ import {
   sequentialEntries,
 } from '../../gpu/core/computeBindings.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
-import { allSwapped } from '../../gpu/core/computeStages.ts'
+import { allStarted } from '../../gpu/core/computeStages.ts'
 import { SHADING_ENERGY_ALONG_NORMAL } from '../../../../sdk-core/src/lighting/shadingEnergy.ts'
 import type { OpenPass } from '../../gpu/core/lazyComputePass.ts'
 import type { SurfaceAtlases } from './atlases.ts'
@@ -666,9 +666,10 @@ export function createCaptureKernels(
     get ready() {
       return all.every((k) => k.ready)
     },
-    /** Whether every kernel is compiled, each swapped in while it is not (`allSwapped`): the session's first image waits
-     *  for them, a page's read too, and their landing tells `gate`. */
-    swapped: (gate: LandingGate) => allSwapped(all, gate),
+    /** Whether every kernel is compiled, each started while it is not (`allStarted`), before the session's first image too: the
+     *  surface atlas serves the bounce and the traced reflections, which no image waits for (#1677). A page's read waits for
+     *  them, and their landing tells `gate`. */
+    started: (gate: LandingGate) => allStarted(all, gate),
     ...stagesOf(ctx),
     /**
      * Copies the blocks the last `encode` wrote into the compressed layers of `atlases`, on `encoder`: a

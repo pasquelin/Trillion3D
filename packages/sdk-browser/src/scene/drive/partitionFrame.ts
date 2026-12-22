@@ -10,8 +10,7 @@ import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import type { FrameBudget } from '../../geometry/integration/frameBudget.ts'
-import { resolveCameraWorld, type ViewCamera } from '../../camera/world.ts'
-import { writeNormalizedVector3 } from '../../../../math/src/vector/vector.ts'
+import { cameraView, type ViewCamera } from '../../camera/world.ts'
 import { sum } from '../../../../math/src/scalar/quantile.ts'
 import type { PartitionCells } from '../../geometry/partition/cells.ts'
 import type { PageStreaming } from '../../geometry/streaming/pageStreamer.ts'
@@ -23,23 +22,6 @@ import type { WorldStreaming } from '../../../../sdk-core/src/contracts/worldStr
 import type { HlodCellView } from '../../geometry/hlod/hlodCellView.ts'
 import type { CellPrimeIo } from '../../geometry/partition/cellsPrime.ts'
 import type { PartitionFeed, SourceRecord } from '../../geometry/partition/sourceFeed.ts'
-
-/** The streaming source a camera is, written into `view`: where its eye stands in the world — the
- *  source's location the grids' ranges are read from — and where it looks, unit, its `-z`: the
- *  source's axis the cells are sorted by, weighed by their distance and their angle to it; and its
- *  up, unit, its `y`: where a view looking straight down heads. */
-function viewOf(
-  camera: ViewCamera,
-  view = { eye: new Float64Array(3), axis: new Float64Array(3), up: new Float64Array(3) },
-) {
-  const elements = resolveCameraWorld(camera).matrixWorld.elements
-  view.eye[0] = elements[12]
-  view.eye[1] = elements[13]
-  view.eye[2] = elements[14]
-  writeNormalizedVector3(view.axis, 0, -elements[8], -elements[9], -elements[10])
-  writeNormalizedVector3(view.up, 0, elements[4], elements[5], elements[6])
-  return view
-}
 
 /** The file of the partition at `url` read by the page worker pool, off the main thread (#575): `cells`,
  *  a cell file into its rows; `cellPage`, a page of the cell index. A refusal keeps its code — a page
@@ -74,7 +56,7 @@ export async function primePartitions(
   signal?: AbortSignal,
   { streaming, running, partition }: Pick<CellPrimeIo, 'streaming' | 'running' | 'partition'> = {},
 ) {
-  const { eye } = viewOf(camera)
+  const { eye } = cameraView(camera)
   const io = {
     read: (url: string, priority?: number) =>
       streamer.readBytes(url, signal ?? streamer.signal, priority),
@@ -345,7 +327,7 @@ function streamedAll(
   const failed = (url: string) => streamer.failed(url)
   // The camera where it stands now, and the settings as they stand: one moved or written since the
   // frame waits for one.
-  const view = records ? undefined : viewOf(camera)
+  const view = records ? undefined : cameraView(camera)
   const settings = inputs.streaming?.()
   for (const one of cells)
     if (!one.streamed(partition!.revision, records, failed, view, settings)) return false
@@ -395,7 +377,7 @@ export function createPartitionFrame(inputs: Inputs) {
     backend.updatePlacements(...range)
   const io = cellIos({ inputs, request, update })
   // The view is written in place each step: the cells read it as it stands.
-  const seen = viewOf(camera)
+  const seen = cameraView(camera)
   const visit = visiting(followed.cells, run, (cells) =>
     cells.frame(seen.eye, io(cells), budget, seen.axis, seen.up),
   )
@@ -407,7 +389,7 @@ export function createPartitionFrame(inputs: Inputs) {
     run.reads.length = 0
     run.later.clear()
     run.blocks = false
-    if (live.cells.size) viewOf(camera, seen)
+    if (live.cells.size) cameraView(camera, seen)
     let walked = false
     try {
       // One stepped then left within the step blocks no more; none joining was weighed.

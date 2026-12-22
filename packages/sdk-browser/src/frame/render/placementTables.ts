@@ -1,7 +1,7 @@
 import { HLOD_INDEX } from '../../diagnostic/see/colors.ts'
 import type { PlacementInfoSource } from '../../geometry/cluster/placementInfo.ts'
 import { PLACEMENT_INFO_BYTES } from '../../geometry/dag/info/placementInfoLayout.ts'
-import { rowWrittenAs } from '../prepare/worldRoot.ts'
+import { rowSwitched, rowWrittenAs } from '../prepare/worldRoot.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
@@ -12,7 +12,8 @@ import { rowCopyCentre } from '../../placement/rows/rows.ts'
 /**
  * What the placements' records are made from (`../../geometry/cluster/placementInfo.ts`), read
  * off the runtime when a record is made: the session's deformation, what each root's object says of
- * its surfaces' offsets, the HLOD level the placement draws as, the cut's pages, the deformed results
+ * its surfaces' offsets, the HLOD level the placement draws as and whether a world's switch draws
+ * it, the cut's pages, the deformed results
  * of the root's pages and the placement's coplanar layer. Bound once, at the services' making.
  */
 export function placementSource(rt: WebgpuPagesCore): PlacementInfoSource {
@@ -24,6 +25,7 @@ export function placementSource(rt: WebgpuPagesCore): PlacementInfoSource {
       const drawn = rowWrittenAs(layout.selectionRoots, rank)
       return drawn >= 0 ? HLOD_INDEX.level0 + drawn : HLOD_INDEX.none
     },
+    switched: (rank) => rowSwitched(layout.selectionRoots, rank),
     infoShift: (rank) => rt.run.gpuSelection?.infoShift[rank] ?? 0,
     pageBase: (rank) => layout.placement.baseOfRoot[rank] ?? 0,
     outputs: (rank) => layout.selectionRoots[rank]?.deformationOutputs,

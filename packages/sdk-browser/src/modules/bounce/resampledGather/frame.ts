@@ -2,7 +2,7 @@ import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { followsLast } from '../../../frame/loop/imageNumber.ts'
 import {
   isPending,
-  isSwapped,
+  isStarted,
   type MaskHold,
 } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
@@ -386,7 +386,7 @@ function dispatch(
 /** The kernel the reservoirs' rays are cast with, over the graph programs `hold` holds (`MaskHold.use`) for a surface atlas
  *  stored in `light`: the gather's, and the one asked ahead of it (`askResampledGather`). */
 const traceOf = (hold: MaskHold, device: GPUDevice, light: LightAtlasFormat) =>
-  hold.use('resampled gather', light, traceMaker(device, light), isSwapped, isPending)?.kernel
+  hold.use('resampled gather', light, traceMaker(device, light), isStarted, isPending)?.kernel
 
 /** Whether a kernel compiled off the frame has answered: compiled, or refused (no compile of its own in flight). */
 const answered = (kernel: { readonly ready: boolean; readonly pending: boolean }) =>
@@ -536,9 +536,10 @@ function gatherReady(rt: WebgpuPagesRuntime, device: GPUDevice, state: Held) {
   const pixels = imageKernel(device)
   if (!surfaces || !reflection || !reflectionGroup || !rays || !noise) return false
   const trace = traceOf(rays.sceneTrace.maskHold, device, light)
-  // Swapped in, each asked whatever the others answer: their landing draws the view again, a page's read waits for them.
-  const resampled = resample.swapped(rt.run.gate),
-    lit = pixels.swapped(rt.run.gate)
+  // Started, no image held, the first one included (#1677), each whatever the others answer: their landing draws the view again,
+  // a page's read waits for them.
+  const resampled = resample.started(rt.run.gate),
+    lit = pixels.started(rt.run.gate)
   if (!trace?.ready || !resampled || !lit) return false
   const resources = reservoirResourcesOf(rt, device, state, values.resampledGatherDownsampleFactor)
   if (!resources) return false

@@ -22,7 +22,8 @@ import { grantWebgpuPagesCache } from './cache.ts'
 import { type WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { askFramePipelines, startProgramsAhead } from '../loop/framePipelines.ts'
-import { askSlotPrograms, slotsAsking } from '../slots/run.ts'
+import { askEffectChain } from '../render/effectsFrame.ts'
+import { askSlotPrograms, slotsAsking, startSlotsAhead } from '../slots/run.ts'
 import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { sessionClasses, tableRows } from '../../materials/table/tableClasses.ts'
 import { graphRastersHeld, graphsRefused } from './lateGraphs.ts'
@@ -75,6 +76,34 @@ export async function prepareGeometryAndBlend(
   })
 }
 
+/** The census of the surfaces the opaque pages wear, on their geometry (`shadeCensus.ts`), and the
+ *  material table's classes and slots taken by it. It reads the classes the rows carry, as the
+ *  material table holds them: a value written in place that moves a surface into a class not
+ *  compiled yet leaves its rows and its record as they were until that class landed, no frame held
+ *  on it (`materialHold.ts`); a slot the held record reads stays resident until then, given back
+ *  after. The surfaces the scene declares and no page wears yet count too
+ *  (`EngineContext.declared`): a session opened before its scene's cuts landed asks what their
+ *  pages will need (#1677). */
+function takeShadeCensus(rt: WebgpuPagesRuntime) {
+  const { vis } = rt
+  vis.shadeCensus = createShadeCensus(
+    rt.setup.allPages,
+    vis.geometryBlocks,
+    vis,
+    tableRows(vis),
+    rt.context.declared,
+  )
+  // A graph written in place waits for the rasters that hold its program too (`graphRastersHeld`),
+  // unless the device refused it (`graphsRefused`): its record keeps the values it wore.
+  vis.materialTable.takeClassesBy(
+    sessionClasses(rt, {
+      held: (surfaces) => graphRastersHeld(rt, surfaces),
+      refused: (surfaces) => graphsRefused(rt, surfaces),
+    }),
+  )
+  vis.materialTable.giveSlotsBackBy((kind, slot, texture) => releasePinned(rt, kind, slot, texture))
+}
+
 /** The deformation geometry, the cache, the targets and the material programs: a
  *  material step refused fails the image, said once. */
 export async function prepareMaterials(
@@ -82,8 +111,7 @@ export async function prepareMaterials(
   gpuDevice: GPUDevice,
   step: PrepareStep,
 ) {
-  const { vis, diag, blendState } = rt,
-    { allPages } = rt.setup
+  const { vis, diag, blendState } = rt
   throwIfStopped(rt)
   // A geometry the device refuses fails the image, told with the material steps below.
   const geometryFailure = await prepareDeformationGeometry(rt, gpuDevice).then(
@@ -96,21 +124,8 @@ export async function prepareMaterials(
   const census = takeMaterialTextures(rt)
   vis.writesFeedback = wantsFeedback(rt)
   // Nor an emission-and-occlusion layer for a scene none of whose surfaces emits or occludes: the
-  // census of the surfaces its opaque pages wear, on their geometry, says (`shadeCensus.ts`). It
-  // reads the classes the rows carry, as the material table holds them: a value written in place
-  // that moves a surface into a class not compiled yet leaves its rows and its record as they were
-  // until that class landed, no frame held on it (`materialHold.ts`); a slot the held record reads
-  // stays resident until then, given back after.
-  vis.shadeCensus = createShadeCensus(allPages, vis.geometryBlocks, vis, tableRows(vis))
-  // A graph written in place waits for the rasters that hold its program too (`graphRastersHeld`),
-  // unless the device refused it (`graphsRefused`): its record keeps the values it wore.
-  vis.materialTable.takeClassesBy(
-    sessionClasses(rt, {
-      held: (surfaces) => graphRastersHeld(rt, surfaces),
-      refused: (surfaces) => graphsRefused(rt, surfaces),
-    }),
-  )
-  vis.materialTable.giveSlotsBackBy((kind, slot, texture) => releasePinned(rt, kind, slot, texture))
+  // census of the surfaces its opaque pages wear, on their geometry, says (`takeShadeCensus`).
+  takeShadeCensus(rt)
   vis.writesEmissiveAo = wantsEmissiveAo(rt)
   await grantFrameTargets(rt, gpuDevice)
   // The deformation stage's compute, its pipelines asked at the prepare's start
@@ -146,16 +161,25 @@ export async function finishPreparation(
   gpuDevice: GPUDevice,
   step: PrepareStep,
 ) {
-  const { gpu, run, diag, capabilities, services } = rt
+  const { gpu, services } = rt
   // What the first frame binds, asked as a frame entry asks it (`askFramePipelines`): compiled
   // beside the steps below, awaited at the end. What no frame waits for is started last, below.
   askFramePipelines(rt, true)
-  await step('direct lights', () => prepareDirectLights(rt, gpuDevice))
+  // The lights' lists compile beside the cut (#1677): one wave, not two in turn. What reads them
+  // waits for them alone — the shadow maps' pipelines and the global passes, and the asks beside
+  // the adopted cut, which key the lit program by the lists (`pickKeyOf`).
+  const lights = step('direct lights', () => prepareDirectLights(rt, gpuDevice))
   await sideBySide([
-    () => step('shadow pipelines', () => prepareShadowPipelines(rt, gpuDevice)),
-    () => step('global passes', () => askGlobalPasses(rt, gpuDevice)),
+    async () => {
+      await lights
+      await sideBySide([
+        () => step('shadow pipelines', () => prepareShadowPipelines(rt, gpuDevice)),
+        () => step('global passes', () => askGlobalPasses(rt, gpuDevice)),
+      ])
+    },
     async () => {
       await prepareGpuCut(rt, gpuDevice, step)
+      await lights.catch(() => undefined)
       // The passes beside the cut, asked once it is adopted: compiled behind it, awaited at the end.
       askFramePipelines(rt, true)
       await step('coverage bootstrap', () => services.bootstrapState.ensure())
@@ -175,10 +199,21 @@ export async function finishPreparation(
   // A row's code that arrived during that wait, after the last ask, asks the programs the first
   // image binds of it now, waited for as those were (`askSlotPrograms`): its round was among them.
   // A row that asked at the last ask asks nothing again: no wait more for it.
-  if (askSlotPrograms(rt, gpuDevice, asked)) await pipelinesSettled(gpuDevice, true)
+  if (askSlotPrograms(rt, gpuDevice, asked, true)) await pipelinesSettled(gpuDevice, true)
   // Then what no frame waits for (`startProgramsAhead`), issued once every program the first image
-  // binds landed: it never shares the compiler with them.
+  // binds landed: it never shares the compiler with them. With them, what no image waits for, the
+  // first one included (#1677): the effect kinds of that sort (the motion blur, `KindRules.ahead`)
+  // and the programs of the pass slots' rows of that sort (the traced reflections, the bounce,
+  // `PassSlot.ahead`). The first image is drawn without them; they join once they landed.
   startProgramsAhead(rt)
+  askEffectChain(rt, gpuDevice, false)
+  startSlotsAhead(rt, gpuDevice)
+  sayRenderPaths(rt)
+}
+
+/** The render paths the prepare made ready, said to the diagnostic (`render-capabilities`). */
+function sayRenderPaths(rt: WebgpuPagesRuntime) {
+  const { gpu, run, diag, capabilities } = rt
   diag.engineDiagnostic('render-capabilities', 'Render paths ready', {
     surfaceVersion: gpu.surfaces?.version ?? null,
     deferredLighting: !!gpu.deferred,

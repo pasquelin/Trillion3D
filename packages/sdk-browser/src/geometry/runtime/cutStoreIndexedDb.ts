@@ -122,9 +122,35 @@ async function touch(db: IDBDatabase, key: string) {
   if (use) uses.put({ ...use, used: Date.now() } satisfies Use, key)
 }
 
+/** The keys each connection's database held as it was first asked, and those written since, one
+ *  list per connection (`indexedDbCutStore`): a list that failed is asked again by the next ask. */
+function keyLists() {
+  const listed = new WeakMap<IDBDatabase, Promise<Set<IDBValidKey>>>()
+  return (database: IDBDatabase) => {
+    let keys = listed.get(database)
+    if (!keys) {
+      const all = database.transaction(CUTS, 'readonly').objectStore(CUTS).getAllKeys()
+      keys = done(all).then(
+        (held) => new Set(held),
+        (error: unknown) => {
+          listed.delete(database)
+          throw error
+        },
+      )
+      listed.set(database, keys)
+    }
+    return keys
+  }
+}
+
 /**
- * The cuts kept in the origin's IndexedDB from one opening to the next, opened by the first ask: a
- * read, in a read-only transaction, then marks the cut used; a write keeps the sum of the weights
+ * The cuts kept in the origin's IndexedDB from one opening to the next, opened by the first ask,
+ * whose keys it lists then, once per connection (`keyLists`): a key that list lacks reads nothing. A
+ * read-only transaction over the cuts waits for every write begun before it, and on a first visit
+ * every cut is a miss: the page workers, cutting at once, each waited for the others' writes, which
+ * made their cuts one at a time. A key kept since the list, by another worker or page, is cut again
+ * here, as a cut met by two workers at once already was. A read, in a read-only transaction, then
+ * marks the cut used; a write keeps the sum of the weights
  * and evicts the least recently used past `CUT_STORE_BYTES` in the same transaction, oldest first by
  * the index of uses; a cut heavier than the whole budget is not kept. `put` hands IndexedDB the cut,
  * which copies it then and there, and returns without waiting for the disk. A database the platform
@@ -135,6 +161,7 @@ async function touch(db: IDBDatabase, key: string) {
  */
 export function indexedDbCutStore(): CutStore {
   let db: Promise<IDBDatabase> | undefined
+  const keysOf = keyLists()
   const opened = () => {
     if (db) return db
     // What this open stands for while it is the store's: its promise, then the connection it
@@ -152,20 +179,27 @@ export function indexedDbCutStore(): CutStore {
     mine.catch(() => {})
     return (db = mine)
   }
-  /** The connection and a transaction of it over `stores`: a connection that can no longer make
-   *  one — closed with no word heard — is dropped, the next ask opening the database again. */
-  const transaction = async (stores: string | string[], mode: IDBTransactionMode) => {
+  /** What `make` asks of the connection, with it: a connection that can no longer answer — closed
+   *  with no word heard — is dropped, the next ask opening the database again. */
+  const within = async <T>(make: (database: IDBDatabase) => T) => {
     const held = opened()
     const database = await held
     try {
-      return { database, tx: database.transaction(stores, mode) }
+      return { database, made: make(database) }
     } catch (error) {
       if (db === held) db = undefined
       throw error
     }
   }
+  /** The connection and a transaction of it over `stores` (`within`). */
+  const transaction = async (stores: string | string[], mode: IDBTransactionMode) => {
+    const { database, made } = await within((database) => database.transaction(stores, mode))
+    return { database, tx: made }
+  }
   return {
     async get(key) {
+      const { made: keys } = await within(keysOf)
+      if (!(await keys).has(key)) return undefined
       const { database, tx } = await transaction(CUTS, 'readonly')
       const cut: unknown = await done(tx.objectStore(CUTS).get(key))
       if (cut !== undefined) void touch(database, key).catch(() => {})
@@ -174,8 +208,10 @@ export function indexedDbCutStore(): CutStore {
     async put(key, kept) {
       const bytes = weight(kept.cut)
       if (bytes > CUT_STORE_BYTES) return
+      const { made: keys } = await within(keysOf)
       const { tx } = await transaction([CUTS, USES, TOTAL], 'readwrite')
       tx.objectStore(CUTS).put(kept, key)
+      void keys.then((held) => held.add(key)).catch(() => {})
       void account(tx, key, bytes).catch(() => {})
     },
   }

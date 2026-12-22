@@ -9,7 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checked } from './checked.ts'
 import { link } from './connectivity.ts'
-import { outcome, platform, server } from './checked.fixture.ts'
+import { outcome, platform, server, isProbe } from './checked.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The address a probe asked, its own query (`t3d-probe`) set apart. */
@@ -78,7 +78,7 @@ test('a gate’s probe is a GET of the first byte in cors, past every cache, to 
   const { fetched, run } = server(t, ['network', 'network', 'network', 200], 0)
   const reads = ['a', 'b', 'c'].map((name) => outcome(checked(`http://probe/${name}.bin`)))
   await run(400, () => reads.every((read) => read.done))
-  const probe = fetched.mock.calls.find(({ arguments: [, init] }) => init?.cache === 'no-store')!
+  const probe = fetched.mock.calls.find(({ arguments: [, init] }) => isProbe(init))!
   const [url, init] = probe.arguments
   // A single Range is safelisted: no preflight. Redirects followed: the Fetch standard's main fetch
   // fails a cross-origin no-cors request of another redirect mode — the HEAD after it would.
@@ -115,7 +115,7 @@ test('an ordinary answer opens no gate — a cache may have given it —: its pr
   const read = outcome(checked(`${origin}/a.bin`))
   await run(400, () => read.done)
   assert.deepEqual([probes, read.value?.ok], [[375], true], 'opened by its probe')
-  const probe = fetched.mock.calls.find(({ arguments: [, init] }) => init?.cache === 'no-store')!
+  const probe = fetched.mock.calls.find(({ arguments: [, init] }) => isProbe(init))!
   assert.equal(asked(probe.arguments[0]).address, `${origin}/x.bin`, 'the last that answered')
   assert.equal(probe.arguments[1]?.mode, 'cors', 'a CORS read reached it: a HEAD asks no preflight')
 })
@@ -206,7 +206,7 @@ test('the address an origin answered before any failure is its gate’s neutral 
   burst('http://known')
   const read = outcome(checked('http://known/a.bin'))
   await run(400, () => read.done)
-  const probe = fetched.mock.calls.find(({ arguments: [, init] }) => init?.cache === 'no-store')!
+  const probe = fetched.mock.calls.find(({ arguments: [, init] }) => isProbe(init))!
   assert.equal(asked(probe.arguments[0]).address, 'http://known/x.bin')
 })
 
@@ -227,7 +227,7 @@ async function probed(
   const read = outcome(checked(`${origin}/a.bin`))
   await run(2_000, () => read.done)
   const modes = fetched.mock.calls
-    .filter(({ arguments: [, init] }) => init?.cache === 'no-store')
+    .filter(({ arguments: [, init] }) => isProbe(init))
     .map(({ arguments: [, init] }) => init?.mode)
   return { went: read.done, modes }
 }
@@ -267,7 +267,7 @@ test('on a page isolated cross-origin, a signed address its probe’s own query 
   // require-corp the no-cors HEAD; the address as it is answers its 403 with CORS.
   const signed = 'http://signed/a.bin?X-Amz-Signature=f00'
   const reply = (url: string, init: RequestInit) => {
-    if (init.cache === 'no-store' && asked(url).own) throw new TypeError('Failed to fetch')
+    if (isProbe(init) && asked(url).own) throw new TypeError('Failed to fetch')
     return new Response(null, { status: 403 })
   }
   const { fetched } = server(t, [reply], 0)

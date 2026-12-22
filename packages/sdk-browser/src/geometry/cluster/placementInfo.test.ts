@@ -10,6 +10,7 @@ import {
   PLACEMENT_EVALUATE,
   PLACEMENT_FIRST_PERSON,
   PLACEMENT_HLOD_SHIFT,
+  PLACEMENT_WORLD_SWITCHED,
   PLACEMENT_HOLDOUT,
   PLACEMENT_INFO_BYTES,
   PLACEMENT_INFO_WORDS,
@@ -98,6 +99,7 @@ test('a placement more in the room the records hold is sent at the next flush', 
     deformWord: () => 0,
     offsets: () => undefined,
     hlod: () => 0,
+    switched: () => false,
     infoShift: (rank) => rank,
     pageBase: (rank) => rank,
     outputs: () => undefined,
@@ -151,5 +153,16 @@ test('a placement carries its coplanar layer in bits of its switches, between th
     words.map((word) => word >>> PLACEMENT_HLOD_SHIFT),
     [0, 0, 0],
     'the HLOD index untouched',
+  )
+})
+
+test('a placement a world’s switch draws carries its bit, under the HLOD index, the other switches as they were', () => {
+  const words = placementWords([undefined, undefined], 'switches', [], [], 0, [], [false, true])
+  const base = PLACEMENT_EVALUATE | PLACEMENT_VELOCITY
+  assert.deepEqual(words, [base, base | PLACEMENT_WORLD_SWITCHED])
+  assert.ok(PLACEMENT_WORLD_SWITCHED < 2 ** PLACEMENT_HLOD_SHIFT, 'under the HLOD index')
+  assert.ok(
+    PLACEMENT_WORLD_SWITCHED > PLACEMENT_LAYER_MASK << PLACEMENT_LAYER_SHIFT,
+    'above the coplanar layer',
   )
 })

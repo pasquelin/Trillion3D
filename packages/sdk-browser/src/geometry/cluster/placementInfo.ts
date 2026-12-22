@@ -8,6 +8,7 @@ import {
   PLACEMENT_EVALUATE,
   PLACEMENT_FADE_SHIFT,
   PLACEMENT_HLOD_SHIFT,
+  PLACEMENT_WORLD_SWITCHED,
   PLACEMENT_INFO,
   PLACEMENT_INFO_BYTES,
   PLACEMENT_INFO_WORDS,
@@ -33,6 +34,8 @@ export type PlacementInfoSource = {
   offsets(rank: number): RootOffsetRow | undefined
   /** The HLOD index placement `rank` draws as (`drawnAsHlod`). */
   hlod(rank: number): number
+  /** Whether placement `rank` draws by a world's switch (`PLACEMENT_WORLD_SWITCHED`). */
+  switched(rank: number): boolean
   /** What a page's index adds to reach its cluster record, and the placement's first page. */
   infoShift(rank: number): number
   pageBase(rank: number): number
@@ -120,6 +123,7 @@ const make = (s: InfoTables, rank: number) => {
     (velocity ? PLACEMENT_VELOCITY : 0) |
     ((object?.bits ?? 0) & PLACEMENT_OBJECT_BITS) |
     ((source.layer(rank) & PLACEMENT_LAYER_MASK) << PLACEMENT_LAYER_SHIFT) |
+    (source.switched(rank) ? PLACEMENT_WORLD_SWITCHED : 0) |
     (source.hlod(rank) << PLACEMENT_HLOD_SHIFT)
   floats[base + at.wpoDisableSq] = (object?.disable ?? 0) ** 2
   floats[base + at.wpoMost] = object?.most ?? 0

@@ -29,10 +29,13 @@
  * cells entering or leaving a grid's range alone told again; a cell whose word, whose turn or
  * whose parent's visibility moved has its children's loads weighed again, and nothing else. Each
  * frame the cut is told what each cell that moved is (`WorldCells.show`) and switches its
- * visibility (`../dag/worlds/worldFollow.ts`).
+ * visibility (`../dag/worlds/worldFollow.ts`). Each wished cell is told too where it stands to the
+ * camera (`bandOf`) — beside or behind, ahead past the veil's reach, or ahead within it —, told
+ * again once the view moved: what the session's first image waits for of it (`holdsVeil`).
  *
  * Cost, for C cells of the chain, G grids and n cells within a grid's range: O(C) once at
- * creation, then per eye move O(G · n), per moved cell O(its children), per hold landed O(1), per
+ * creation, then per eye move O(G · n) and O(C) to band the wished cells again, per moved cell
+ * O(its children), per hold landed O(1), per
  * frame O(cells wished) reading the flags the moves kept; nothing more while nothing moved.
  */
 import type { WorldRootsHold } from './worldRoots.ts'
@@ -55,6 +58,7 @@ import { CELL_DRAW, cellChildren } from '../dag/worlds/worldLinks.ts'
 import { standInDraw } from './hlodSolo.ts'
 import type { HlodCellView } from './hlodCellView.ts'
 import { CHAIN_ACTOR, type WorldRoots } from '../../../../sdk-core/src/manifest/worldRoots.ts'
+import { FAR_AHEAD, LOAD_PRIORITY, veilReach } from '../streaming/viewBand.ts'
 
 /** What `createHlodCells` follows: the per-cell flags and the work queues its steps share. */
 interface ChainState {
@@ -65,6 +69,13 @@ interface ChainState {
   tops: ReturnType<typeof createTops>
   order: ReturnType<typeof createHoldOrder> | undefined
   slots: Pick<LoadSlots, 'loads' | 'priorityOf'>
+  /** The view the cells are wished and banded from, the partition's grids, and the source's
+   *  revision the wished cells were last banded at (`bandOf`). */
+  source: Pick<StreamingSource, 'radius' | 'viewStep' | 'revision' | 'ranked'> | undefined
+  /** The record a cell's sources' priority is read into (`bandOf`). */
+  ranks: LoadingCell
+  grids: readonly PartitionGrid[]
+  bandedAt: number
   /** The cells above HLOD 0 the view wishes (`hlodWishes.ts`). */
   wishes: ReturnType<typeof createWishes> | undefined
   /** Per cell: wished, only loaded, every cell file of an HLOD 0 cell placed, one of them refused
@@ -77,7 +88,7 @@ interface ChainState {
   loadedNow: Uint8Array
   started: Uint8Array
   landedNow: Uint8Array
-  toldWords: Uint8Array
+  toldWords: Uint16Array
   /** Each cell's children: the cells whose actors lie in it. */
   below: readonly (readonly number[])[]
   /** The cell whose actor the view shows (`solo`), loaded wherever the view stands; -1 none. */
@@ -169,7 +180,35 @@ const load = (s: ChainState, cell: number) => {
 }
 
 /** No word a cell is told (`CELL_TOLD`'s flags): what `retell` leaves, so each cell is told. */
-const UNTOLD = 0xff
+const UNTOLD = 0x100
+
+/** Where wished `cell` stands to the camera, as the first image reads it (`veilHolds`): beside or
+ *  behind (`CELL_TOLD.aside`), ahead past the veil's reach (`far`) — a share of its grid's reach
+ *  (`veilReach`) —, or ahead within it (none); its content's box, or the bounds it streams by when
+ *  it holds none. A cell the sources that wish it rank `critical` stands as ahead wherever it is, one
+ *  they rank `deferred` as aside (`LOAD_PRIORITY`). A cell not wished, or no view, is told none. */
+const bandOf = (s: ChainState, cell: number) => {
+  const { source, chain } = s
+  if (!source || !s.wished[cell]) return 0
+  const grid = s.grids[chain!.grid[cell]],
+    at = BOX_VALUES * cell
+  s.ranks.source = undefined
+  const priority = source.ranked(chain!.bounds, at, grid.range, s.ranks, grid).source
+  if (priority !== undefined && priority <= LOAD_PRIORITY.critical) return 0
+  if (priority !== undefined && priority >= LOAD_PRIORITY.deferred) return CELL_TOLD.aside
+  const filled = chain!.content[at] <= chain!.content[at + 3]
+  const reach = veilReach(source.radius(grid))
+  const step = source.viewStep(filled ? chain!.content : chain!.bounds, at, reach)
+  return step === 0 ? 0 : step === FAR_AHEAD ? CELL_TOLD.far : CELL_TOLD.aside
+}
+
+/** Every wished cell told again once the view moved since they were banded (`bandOf`). */
+const bandAll = (s: ChainState) => {
+  const revision = s.source?.revision ?? 0
+  if (revision === s.bandedAt) return
+  s.bandedAt = revision
+  for (let cell = 0; cell < s.count; cell++) if (s.wished[cell]) tell(s, cell)
+}
 
 /** The cut the cells were told, while its session lives, hears nothing of them any more at the
  *  instance they were told under: what a retell to another cut or instance, and a close, leave. */
@@ -190,6 +229,7 @@ const told = (s: ChainState, cell: number) => {
   if (s.lost[cell]) word |= CELL_TOLD.lost
   if (s.holds.failed(cell) || s.actorRows?.roomless(cell)) word |= CELL_TOLD.failed
   if (s.actorRows?.seated(cell)) word |= CELL_TOLD.rows
+  word |= bandOf(s, cell)
   if (s.toldWords[cell] === word) return
   s.toldWords[cell] = word
   s.cut?.show(s.instance, cell, word)
@@ -289,6 +329,7 @@ const followFrame = (
   if (stale(s, cells, at)) retell(s, cells, at)
   s.wishes!.measure(eye)
   readLeaves(s, leaves)
+  bandAll(s)
   // A cell whose visibility moved moves its children's loads.
   cells?.moved(at, s.weigh)
   // A hold landed or failed ends its cell's reads.
@@ -366,6 +407,7 @@ const closeAll = (s: ChainState) => {
   s.tops.clear()
   s.toldTo = undefined
   s.weighed = false
+  s.bandedAt = -1
 }
 
 /** The state of the chain of `world`'s table: every flag clear, every queue empty. */
@@ -390,6 +432,10 @@ function createChainState(
     tops,
     order: chain && createHoldOrder(chain, grids, slots, tops, holds, actorRows),
     slots,
+    source: undefined,
+    grids,
+    ranks: { key: 0, extent: 0, level: 0, priority: 0, distance: 0, raw: 0 },
+    bandedAt: -1,
     wishes: undefined,
     wished: new Uint8Array(count),
     dormant: new Uint8Array(count),
@@ -398,7 +444,7 @@ function createChainState(
     loadedNow: new Uint8Array(count),
     started: new Uint8Array(count),
     landedNow: new Uint8Array(count),
-    toldWords: new Uint8Array(count),
+    toldWords: new Uint16Array(count),
     below: chain ? cellChildren(chain.parent) : [],
     soloed: -1,
     unlanded: new Uint32Array(count),
@@ -434,6 +480,7 @@ export function createHlodCells(
 ) {
   const s = createChainState(world, holds, grids, slots, actorRows)
   const { chain } = s
+  s.source = source
   s.wishes =
     chain &&
     createWishes(chain, grids, source, pulls, {

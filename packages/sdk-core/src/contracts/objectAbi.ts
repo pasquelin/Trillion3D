@@ -5,7 +5,7 @@
  * `compilerAbi.ts` (`objectOptions.ts` reads them).
  */
 import { HLOD_INCLUDE_MARK, HLOD_INSTANCE_MARK, type HlodWireMatch } from './hlodAbi.ts'
-import { nonNegativeSetting, rulesOf } from './settingRules.ts'
+import { nonNegativeSetting, prioritySetting, rulesOf } from './settingRules.ts'
 import { MARKED_DEPTH_STENCIL_VALUE_RULE } from './markedDepthAbi.ts'
 
 /** The job field setting each object's settings (`resolveObjectSettings`): the settings of
@@ -194,4 +194,9 @@ export const OBJECT_SWITCH_RULES = /* @__PURE__ */ (() =>
      *  scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default,
      *  none. Takes a finite number of at least 0. @defaultValue 0 */
     maxDrawDistance: nonNegativeSetting('maxDrawDistance', 0),
+    /** Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a
+     *  word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as
+     *  its mark. Takes one of 'critical', 'high', 'normal', 'low', 'deferred', or a whole number
+     *  from 0 (the highest) to 255 (the lowest). @defaultValue 128 */
+    loadPriority: prioritySetting('loadPriority'),
   }))()
