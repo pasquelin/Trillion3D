@@ -214,8 +214,11 @@ fn a_random_triangle_soup_is_the_same_on_the_gpu() {
 #[test]
 fn a_device_the_processor_emulates_is_refused() {
     assert!(emulated(None).is_ok());
-    let refused = emulated(Some("llvmpipe")).expect_err("an emulated device");
-    assert!(refused.to_string().contains("llvmpipe"), "{refused}");
+    let refused = emulated(Some("a software adapter")).expect_err("an emulated device");
+    assert!(
+        refused.to_string().contains("a software adapter"),
+        "{refused}"
+    );
     assert!(!refused.stops_job(), "the field is built on the CPU");
 }
 
