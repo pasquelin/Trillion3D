@@ -36,3 +36,14 @@ test('the native cache is keyed on every script that decides what the native par
   const missing = [...deciding].filter((file) => !globs.some((glob) => matchesGlob(file, glob)))
   assert.deepEqual(missing, [])
 })
+
+// Behaviour: a red part leaves nothing for the runs that follow. The one step that saves the
+// compiler sits in a job that needs every part of `native` and carries no condition of its own.
+test('the compiler is saved by a job alone that waits for every native part', () => {
+  const workflow = read('.github/workflows/quality.yml')
+  const save = /^ {2}native-save:\n((?: {4}.*\n|\n)*)/m.exec(workflow)?.[1] ?? ''
+  assert.match(save, /^ {4}needs: native$/m)
+  assert.doesNotMatch(save, /^ {4}if:/m)
+  assert.match(save, /uses: actions\/cache\/save@/)
+  assert.equal(workflow.match(/uses: actions\/cache\/save@/g)?.length, 1)
+})
