@@ -65,8 +65,11 @@ The shadow pages of transparent and water surfaces (#1411) have two references:
     # Blended surfaces: a glTF scene, a sun and four lamps.
     node bench/runner/assets/assets.ts --only alpha-blend-mode-test
     node bench/runner/references/reference.ts --scene alpha-blend-mode-test --lights 4 --translucent-shadows on
-    # Water and a normal-mapped pane: a bench scene (no glTF carries a water), its truth on Dawn.
-    node bench/dawn/run.ts translucent-shadow-pages --scenario still --truth
+    # Water, two panes one behind the other and a matte one: a bench scene (no glTF carries a water), its truth on Dawn.
+    node bench/dawn/run.ts bench/kit/scenes/translucent-shadow-pages.html --scenario still --truth
+    # The same at `shadowTranslucentQuality` 0, the default: a folder of its own, the switch names none.
+    node bench/dawn/run.ts bench/kit/scenes/translucent-shadow-pages.html --switch quality=0 --scenario still \
+      --truth --truth-dir .mesure/truth/translucent-shadow-pages-quality-0
 
 Hold a side to the first with `bench.ts --reference` and the arguments of the drawing
 (`REFERENCE_ARGS`, `--lights 4 --translucent-shadows on`); to the second with `--truth-from <dir>`.
