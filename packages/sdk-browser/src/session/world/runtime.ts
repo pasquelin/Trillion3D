@@ -38,6 +38,7 @@ import {
 } from './runtimeParts.ts'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 import { forgetScene } from './session.ts'
+import { pageHidden } from './pageLeave.ts'
 
 /** The session drawing a world, fed by a per-frame change list: what the scene asks is resolved
  *  off the frame (`contents.ts`), applied once before each frame — rows taken, parked or grown
@@ -97,22 +98,20 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
 }
 
 /** A scene holding something that has drawn nothing says what it waits for, or that nothing is on
- *  its way, once each (`openWatch.ts`); a headless world, which draws nothing by its nature, says
- *  nothing, nor does one its page told not to draw (`world.drawing`) — behind a loading screen, by
- *  its page's word. Returns the watch's end, the world's disposal's: a disposed world is let go of
- *  at once, not once the watch's timer fired. */
+ *  its way (`openWatch.ts`), till its first frame. None is awaited of an empty scene, of a world its
+ *  page told not to draw (`world.drawing`) — behind a loading screen, by its page's word — or of a
+ *  hidden page, which draws none: looked at again. A headless world draws nothing by its nature.
+ *  Returns the watch's end, the world's disposal's: a disposed world is let go of at once. */
 function watchDrawn(parts: WorldRuntimeParts, reopens: WorldReopens) {
   const { inputs, state } = parts
   if (inputs.headless) return () => {}
   return watchFirstFrame(() => {
-    if (inputs.drawn() || state.disposed || !inputs.scene.children.length) return null
-    if (!inputs.drawing()) return null
-    return {
-      at: state.explorer
-        ? 'its session is open and draws nothing'
-        : `no session has opened, ${state.closed}`,
-      waits: worldOnItsWay(parts, reopens),
-    }
+    if (inputs.drawn() || state.disposed) return 'over'
+    if (!inputs.scene.children.length || !inputs.drawing() || pageHidden()) return null
+    const at = state.explorer
+      ? 'its session is open and draws nothing'
+      : `no session has opened, ${state.closed}`
+    return { at, waits: worldOnItsWay(parts, reopens) }
   })
 }
 

@@ -9,6 +9,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import type { openMeasuredWorld, MeasuredWorld } from '../explorer.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import type { OpeningHeard } from '../openWatch.ts'
+import type { WorldLoading } from './loading/state.ts'
 import type { Scene } from './scene.ts'
 import type { worldDiagnostic } from './handles.ts'
 import type { WorldModules } from './worldModules.ts'
@@ -68,6 +69,8 @@ export type WorldRuntimeInputs = {
    *  meshes read and cut (`contents`), the session about to open (`opening`) — its loading
    *  (`loading/steps.ts`, `stepOfNote`). */
   noted?: OpeningHeard
+  /** What a person waits for now (`world.loading`): the words of a world that has drawn nothing. */
+  loadingNow?: () => WorldLoading
   /** The world's notices; each opening, tried or not; a session or a scene that failed, kept. */
   diagnostic: Pick<ReturnType<typeof worldDiagnostic>, 'notices' | 'failed' | 'opening'>
   /** The objects the world names one by one — an outline's, a camera's hidden or only shown ones —:

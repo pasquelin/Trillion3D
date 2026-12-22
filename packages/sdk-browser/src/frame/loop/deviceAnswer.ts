@@ -1,7 +1,7 @@
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { grantPending } from '../../gpu/core/errorScope.ts'
 import {
-  compilingWords,
+  compilingNow,
   pipelinesCompiling,
   pipelinesSettled,
 } from '../../lighting/deferred/compileLedger.ts'
@@ -81,21 +81,22 @@ export function deviceAnswering(rt: WebgpuPagesRuntime) {
   return held >= 0
 }
 
-/** What a report says of pages on their way, the engine's queue's or a host's read's. */
-export const PAGES_LOADING = 'pages loading'
-
-/** What is on its way to the session's images from its device and its page queue, in words, for a
- *  report of a load (`../../session/openWatch.ts`), empty with nothing: the programs in flight by
- *  name, the lit one among them, the other answers in flight by theirs, the pages and the texture
- *  tiles. A pure read, which asks no program: `litProgramPending`, which resolves one, is left out. */
+/** What is on its way to the session's images from its engine, for a load's report
+ *  (`../../session/openWatch.ts`), empty with nothing: its programs, its targets and tables, its
+ *  page queue, its texture tiles, a capture drawing. A pure read: the lit program is named by the
+ *  ledger, never by `litProgramPending`, which resolves one, and a capture is read in place, its
+ *  slot never marked wanted (`captureDrawing`). */
 export function engineOnItsWay(rt: WebgpuPagesRuntime) {
-  const words = compilingWords(rt.gpu.device)
+  const waits = compilingNow(rt.gpu.device),
+    { residency } = rt.services,
+    tiles = rt.vis.textures?.counters.pending
   for (const { at, pending } of ANSWERS)
     if (at !== DEVICE_ANSWER['lit program'] && at !== DEVICE_ANSWER.pipelines && pending(rt))
-      words.push(DEVICE_ANSWERS[at])
-  if (rt.services.residency.busy) words.push(PAGES_LOADING)
-  if (rt.vis.textures?.counters.pending) words.push('texture tiles loading')
-  return words
+      waits.push({ what: DEVICE_ANSWERS[at], done: 0 })
+  if (residency.busy) waits.push({ what: 'pages entering the pool', done: residency.arrivals })
+  if (tiles) waits.push({ what: 'texture tiles loading', done: tiles })
+  if (rt.capture.drawing) waits.push({ what: 'a capture drawing', done: 0 })
+  return waits
 }
 
 /** The answer a frame held on targets the device has not granted waits for
