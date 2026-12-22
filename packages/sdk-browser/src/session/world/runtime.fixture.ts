@@ -3,6 +3,7 @@ import { after } from 'node:test'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { createWorldNotices, worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
+import type { Waited } from '../openWatch.ts'
 import type { Scene } from './scene.ts'
 import { createWorldRuntime } from './runtime.ts'
 import { createWorldModules } from './worldModules.ts'
@@ -133,6 +134,8 @@ export function sessionStandIn() {
     /** No optional family on its way, no wait for pages drawing: every frame draws
      *  (`../familyUse.ts`). */
     frameWaits: (): Promise<void> | undefined => undefined,
+    /** Nothing on its way to its images. */
+    onItsWay: (): Waited[] => [],
     dispose() {},
   }
   return { session, written }
