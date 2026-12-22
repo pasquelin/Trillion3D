@@ -159,7 +159,7 @@ fn cell_hierarchies(
 /// root's box, ball and errors —, each of whose leaves is that run's root, opening on its children.
 /// Returns the nodes: the tree's, the runs' roots among them, then each run's other nodes, every
 /// node's children after it.
-fn actor_subtrees(
+pub(super) fn actor_subtrees(
     parts: &[CullingPart],
     actor: &dyn Fn(&CullingPart) -> usize,
 ) -> Vec<CullingNode> {

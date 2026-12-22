@@ -243,5 +243,22 @@ fn a_graph_no_layer_bakes_is_never_checked() {
     assert!(result["worldRoots"].get("graphWarnings").is_none());
 }
 
+// Behaviour: a merged cell of five materials, one cluster each, compiles: twelve nodes over five
+// clusters, a node over each material's beside the tree above them.
+#[test]
+fn a_merged_cell_of_a_cluster_a_material_compiles() {
+    let colours = [0.1, 0.3, 0.5, 0.7, 0.9].map(|red| [red, 0.2, 0.4, 1.0]);
+    let names = [MATERIAL, "second", "third", "fourth", "fifth"];
+    let worn: Vec<_> = names.into_iter().zip(colours).collect();
+    let kept = json!([{"name": "plain", "builder": "merge"}]);
+    let (_, result) = compiled_in("five", &worn, None, (kept, "plain"));
+    assert_eq!(
+        result["worldRoots"]["pages"],
+        json!(5),
+        "{}",
+        result["worldRoots"]
+    );
+}
+
 mod edits;
 mod refused;
