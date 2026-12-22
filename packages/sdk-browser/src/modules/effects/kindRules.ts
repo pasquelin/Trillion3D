@@ -3,6 +3,7 @@ import { bloomBytes } from './bloom/bloomFilter.ts'
 import { motionBlurBytes } from './motionBlur/motionBlurLayout.ts'
 import { outlineBytes } from './outline/outlineTarget.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { askSelectionMask } from '../../visibility/passes/selectionPrograms.ts'
 import { askBloomPrograms } from './bloom/bloomAsk.ts'
 import { KIND_SWITCHES, type EffectPassOf, type KindSwitch } from './world/kindSwitches.ts'
 
@@ -64,7 +65,12 @@ export const KIND_RULES: { readonly [K in EffectKind]: KindRules<K> } = {
     bytes: bloomBytes,
     ask: askBloomPrograms,
   },
-  outline: { ...KIND_SWITCHES.outline, stage: 'after-tone-mapping', bytes: outlineBytes },
+  outline: {
+    ...KIND_SWITCHES.outline,
+    stage: 'after-tone-mapping',
+    bytes: outlineBytes,
+    ask: (_, device, rt) => askSelectionMask(rt, device),
+  },
 }
 
 /** Every kind, read off the one table typed by all of them. */

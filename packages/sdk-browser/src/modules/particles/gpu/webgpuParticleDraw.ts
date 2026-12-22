@@ -10,6 +10,7 @@ import {
   writePlaceDraw,
   writeViewAxes,
 } from '../drawWords.ts'
+import { translucencyPassBit } from '../../../blend/translucencyPasses.ts'
 import { drawOrder } from '../drawOrder.ts'
 import type { DisplayFilter } from '../../../blend/display/displayFilter.ts'
 import type { DrawModules } from './moduleSet.ts'
@@ -227,6 +228,29 @@ function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: Parti
   return draws
 }
 
+/** Runs `asking` on the pipelines of each look of `pools` that has a state: nothing made. */
+function askLooks(
+  { device, stateOf, madeOf }: DrawScope,
+  pools: readonly ParticlePool[],
+  asking: (device: GPUDevice, made: Made, pool: ParticlePool) => void,
+) {
+  for (let at = 0; at < pools.length; at++) {
+    const kept = stateOf(pools[at])
+    if (kept) asking(device, madeOf(kept), pools[at])
+  }
+}
+
+/** The passes of `pools` with one that can be drawn, `routed` through the display layers or not:
+ *  its look's pipeline landed, started by its first pool. */
+function landedPasses(scope: DrawScope, pools: readonly ParticlePool[], routed: boolean) {
+  let passes = 0
+  askLooks(scope, pools, (_, { plain, routed: through }, { spawn }) => {
+    if (routed ? through.of(spawn.blend).ready : plain[spawn.blend])
+      passes |= translucencyPassBit(spawn.translucencyPass)
+  })
+  return passes
+}
+
 /** The WebGPU particle draw: one pass over the translucency target, one indirect instanced draw
  *  per live pool — its instances the window of live slots its step wrote, its member's of its
  *  arena's (`arena.ts`) —, the opaque depth read for the soft edge. Its pipelines compile in the
@@ -252,13 +276,6 @@ export function createWebgpuParticleDraw(
       looks.set(kept.lookKey, (made = buildPipelines(device, layout, kept.look, fail, clipping)))
     return made
   }
-  /** Runs `asking` on the pipelines of each look of `pools` that has a state: nothing made. */
-  const ask = (pools: readonly ParticlePool[], asking: (device: GPUDevice, made: Made) => void) => {
-    for (let at = 0; at < pools.length; at++) {
-      const kept = stateOf(pools[at])
-      if (kept) asking(device, madeOf(kept))
-    }
-  }
   const scope: DrawScope = {
     device,
     layout,
@@ -270,15 +287,16 @@ export function createWebgpuParticleDraw(
     order: [],
   }
   return {
+    landed: (pools: readonly ParticlePool[], routed: boolean) => landedPasses(scope, pools, routed),
     /** Draws `pools` as `view` says (`ParticleView`). Returns the draws encoded, none without a
      *  live particle. */
     draw: (pools: readonly ParticlePool[], view: ParticleView) => drawPools(scope, pools, view),
     /** The routed pipelines of the looks of `pools`, known ahead (`askLookRouted`): the frame
      *  entry's, before an image routes a pool through the display layers. */
-    askRouted: (pools: readonly ParticlePool[]) => ask(pools, askLookRouted),
+    askRouted: (pools: readonly ParticlePool[]) => askLooks(scope, pools, askLookRouted),
     /** The alpha holdout's accumulation of the looks of `pools`, known ahead as `askRouted` knows
      *  the routed ones. */
-    askHoldout: (pools: readonly ParticlePool[]) => ask(pools, askLookHoldout),
+    askHoldout: (pools: readonly ParticlePool[]) => askLooks(scope, pools, askLookHoldout),
     /** Brings a pool's picture to its flipbook's, its levels drawn in the encoder ahead of any
      *  pass of the image's particles: the step's, before its pass, their program swapped in under
      *  the image's frame gate `gate` (`pictures.ts`). */

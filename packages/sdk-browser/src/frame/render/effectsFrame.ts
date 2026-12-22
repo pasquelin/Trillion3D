@@ -156,9 +156,10 @@ export function fuseMotionBlur(rt: WebgpuPagesRuntime, cam: EngineCamera, veloci
 }
 
 /** The plan of the motion blur the chain draws on the resolved image — the passes of its stage —,
- *  none where it holds none or the image shows the chain's passes no more. */
+ *  none where it holds none, the image shows the chain's passes no more, or the blur's programs have
+ *  not landed (`WebgpuEffects.drawsKind`): the temporal pass writes its half-size image until then. */
 const motionBlurPlan = (rt: WebgpuPagesRuntime) => {
-  if (!rt.gpu.effects || !effectsShown(rt)) return undefined
+  if (!rt.gpu.effects?.drawsKind('motionBlur') || !effectsShown(rt)) return undefined
   const plan = stagePlan(rt, 'after-resolve')
   return plan?.motion ? plan : undefined
 }

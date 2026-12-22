@@ -16,12 +16,15 @@ import {
   ambientCubemapOn,
   ambientCubemapResources,
 } from '../../lighting/deferred/ambientCubemapFrame.ts'
+import { someRowSurface } from '../../geometry/pages/rowSurfaces.ts'
+import { isToonSurface } from '../../materials/surface/pixelModel.ts'
 import { LIGHT_SETTINGS } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import type { LitPrograms } from '../../lighting/deferred/contractVariants.ts'
 import {
   FULL_CONTRACT,
   cutsIn,
+  widen,
   type ContractKey,
   type LitPass,
 } from '../../lighting/deferred/contractCuts.ts'
@@ -61,7 +64,7 @@ import type { BlendVariant } from '../../blend/variant.ts'
 import { oitProgramsAsked } from '../../blend/oit/oitDevice.ts'
 import { settingsRevision } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { readOrderIndependentTranslucencySetting as readOitSetting } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
-import { track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { firstImageShown, track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { drawsLit, lightViewCode } from '../../visibility/shader/shadeMode.ts'
 import { unlitLights } from '../render/captureLights.ts'
 import { fogReadOf } from '../render/fogSphereGpu.ts'
@@ -334,8 +337,9 @@ export function litProgramAwaitedWhy(rt: WebgpuPagesRuntime) {
 /**
  * At prepare and a frame's entry, the lobe code its lit passes need — the opaque lit passes' where a row wears a
  * lobed surface, the translucent layers' where their items carry a lobe —, asked off the frame, the frame held while none can light it (`track`):
- * never an image of a lobed surface drawn without its lobes (#1483). A pass waits for its program
- * with every code path, which lights any lobed frame (`servingOf`); its own, asked by the frame, then
+ * never an image of a lobed surface drawn without its lobes (#1483). After the first image that is the last
+ * resort: an object or a value that brings a lobe joins once its program landed (`surfacePrograms.ts`). A pass waits for its program
+ * with every code path (`lobedKeyOf`), which lights any lobed frame (`servingOf`); its own, asked by the frame, then
  * takes over. Where the scene holds a lobed surface that no resident row wears yet (`ShadeCensus.lobed`),
  * prepare (`preparing`) asks that program too, held as the first image's programs are: the rows that
  * stream in with the first images wear it, and the image they join binds it (#1677). After prepare it
@@ -348,7 +352,7 @@ export function askLobedPrograms(rt: WebgpuPagesRuntime, device: GPUDevice, prep
   // The fog pass is asked now, the frames waiting for its compile, not at the first image it lays fog on.
   deferred?.askFog()
   if (deferred && (rowsWearLobes(rt) || (preparing && rt.vis.shadeCensus?.lobed)))
-    track(device, deferred.awaited(FULL_CONTRACT), true, 'lobed lit program')
+    track(device, deferred.awaited(lobedKeyOf(rt)), true, 'lobed lit program')
 }
 
 /** By each frame entry, and by prepare once the programs the first image binds landed
@@ -361,21 +365,57 @@ export function startBounceLitPrograms(rt: WebgpuPagesRuntime) {
   if (wantsContractLighting(rt) && bounceRigOwed(rt)) rt.gpu.deferred?.askBounce(pickKeyOf(rt))
 }
 
-/** By each frame entry (`startProgramsAhead`): the lobed lit program, started where the scene holds a
- *  lobed surface (`ShadeCensus.lobed`), whichever rows are resident, no frame held — the row a move
- *  streams in finds it made, and `askLobedPrograms` holds none. Prepare asked it already, held
- *  (`askLobedPrograms`): a session prepared finds it landed. */
-export function startLobedProgram(rt: WebgpuPagesRuntime) {
-  const { deferred } = rt.gpu
-  if (!deferred || lobedSettled.has(deferred)) return
-  if (!rt.vis.shadeCensus?.lobed || !wantsContractLighting(rt)) return
-  // Its key is the whole contract, the same at every entry: once nothing is left to wait for
-  // (landed, lent by a ready one or refused), the entries ask it no more.
-  if (!deferred.awaited(FULL_CONTRACT)) lobedSettled.add(deferred)
+/** What a surface, or a light, asks of the lit program, a bit each: the lobes' code, the contact
+ *  shadows' rays, the toon data, the loop over a pixel's closures. */
+export const NEEDS = { lobes: 1, contact: 2, toon: 4, closures: 8 } as const
+
+const wide: DirectLightResources = frameRecord({})
+
+/** The key of the program that lights the image as it is and with what `needs` ask besides, whatever
+ *  lights and objects join it (`widen`): one program lights the whole image, so the needs are
+ *  written over the key of the one in place, the toon data and the several closures a pixel holds
+ *  with it. One object, rewritten at each call. */
+export function wideKeyOf(rt: WebgpuPagesRuntime, needs: number) {
+  Object.assign(wide, pickKeyOf(rt))
+  imageSampledCuts(rt, wide)
+  if (needs & NEEDS.lobes) wide.lobeless = false
+  if (needs & NEEDS.contact) wide.contactless = false
+  if (needs & NEEDS.closures) wide.closures = true
+  // After the sampled cuts, which decide the toon choice anew.
+  if (needs & NEEDS.toon) wide.toonUnified = toonUnifiedOf(rt, litView(rt))
+  widen(wide)
+  return wide
 }
 
-/** The lightings whose lobed lit program a frame entry found settled (`startLobedProgram`). */
-const lobedSettled = new WeakSet<object>()
+/** The key of the lobed lit program the frames wait for: every code path before the first image,
+ *  whose own key is not known whole; after it, the one the image binds, which any ready program that
+ *  lights it lends itself for — never the wide one, which no image asks (`startLobedProgram`). */
+function lobedKeyOf(rt: WebgpuPagesRuntime) {
+  if (!rt.gpu.device || !firstImageShown(rt.gpu.device)) return FULL_CONTRACT
+  const key = pickKeyOf(rt)
+  imageSampledCuts(rt, key)
+  key.lobeless = false
+  return key
+}
+
+/** By each frame entry (`startProgramsAhead`): the lit program with lobes whatever lights and objects
+ *  join (`wideKeyOf`), started where the scene holds a lobed surface (`ShadeCensus.lobed`), whichever
+ *  rows are resident, no frame held — the row a move streams in finds it made, and
+ *  `askLobedPrograms` holds none. Asked again where its key moved, never once it landed or was
+ *  refused. */
+export function startLobedProgram(rt: WebgpuPagesRuntime) {
+  const { deferred } = rt.gpu
+  if (!deferred || !rt.vis.shadeCensus?.lobed || !wantsContractLighting(rt)) return
+  const { device } = rt.gpu
+  const key = device && firstImageShown(device) ? wideKeyOf(rt, NEEDS.lobes) : FULL_CONTRACT,
+    asked = askedOf(key)
+  if (lobedSettled.get(deferred) === asked) return
+  if (!deferred.landing(key)) lobedSettled.set(deferred, asked)
+}
+
+/** The key, as one number (`askedOf`), whose lobed lit program each lighting's entries found settled
+ *  (`startLobedProgram`). */
+const lobedSettled = new WeakMap<object, number>()
 
 const contractResources: DirectLightResources = frameRecord({})
 
@@ -405,7 +445,23 @@ export const bounceViewOf = (rt: WebgpuPagesRuntime, direct: DirectLightResource
 export function toonUnifiedOf(rt: WebgpuPagesRuntime, lit: boolean, direct?: DirectLightResources) {
   if (!lit || !toonDataOn(rt) || (direct && bounceViewOf(rt, direct))) return false
   const view = lightViewCode(rt.run.diagnostic)
-  return view === 0 || view === 3
+  return (view === 0 || view === 3) && !(direct && toonSwapping(rt, direct))
+}
+
+const rowsWearToon = someRowSurface(isToonSurface)
+
+/** Whether the toon program of the key `direct` still compiles, started now where it was not, over an image lit without it that shows
+ *  no toon surface: the program in place draws that image exactly, and goes on until the toon one landed. Once a row wears a toon
+ *  surface no other program lights it: the frame waits (`litProgramPending`). */
+function toonSwapping(rt: WebgpuPagesRuntime, direct: DirectLightResources) {
+  const { deferred } = rt.gpu
+  if (!deferred?.usesContract || deferred.litProgram?.toon || rowsWearToon(rt.layout.clusters))
+    return false
+  const held = direct.toonUnified
+  direct.toonUnified = true
+  const swapping = !!deferred.landing(direct)
+  direct.toonUnified = held
+  return swapping
 }
 
 const pickResources: DirectLightResources = frameRecord({})
