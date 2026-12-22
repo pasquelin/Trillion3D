@@ -183,20 +183,24 @@ class LitVariantTable<P> {
    *  first, else without —: each step serves more scenes than the one before, the last the one
    *  with every code path; for a narrow frame the narrow programs, then the wide ones, which walk
    *  the same lists over a light array of any length (the wide twin a narrow program compiles
-   *  beside it lights a narrow scene whose light comes to take a shadow, never the unlit view). */
+   *  beside it lights a narrow scene whose light comes to take a shadow, never the unlit view).
+   *  A program whose toon pipelines still compile is lent only where no other serves (`lights`). */
   lending(bounce: boolean, narrow: boolean, set: number) {
-    return (
-      this.lendingOf(bounce, narrow, set) ??
-      (narrow ? this.lendingOf(bounce, false, set) : undefined)
-    )
+    const closest = this.lendingOf(bounce, narrow, set)
+    if (!narrow || (closest && lights(closest))) return closest
+    const wide = this.lendingOf(bounce, false, set)
+    return closest && !(wide && lights(wide)) ? closest : wide
   }
   /** The best program of one width ready to serve a frame of cuts `set` (`lending`). */
   private lendingOf(bounce: boolean, narrow: boolean, set: number) {
+    let closest: P | undefined
     for (const own of servingOf(set)) {
       const slot = this.variants.get(slotOf(narrow, own))
       const program = slot && (slot[+bounce].program ?? slot[0].program)
-      if (program) return program
+      if (program && lights(program)) return program
+      closest ??= program
     }
+    return closest
   }
   /** A frame asks for this program: it compiles, and its arrival redraws (`onReady`). A failed one
    *  asks for its stand-in in its place, which the frame then waits for. */
@@ -279,6 +283,10 @@ function litTable(
     { onReady, onFailure, dispose: (program) => program.release(), labelOf },
   )
 }
+
+/** Whether a compiled program lights a frame at once: one that writes the toon data waits for its toon
+ *  pipelines (`ToonProgram.toonReady`). */
+const lights = (program: object) => (program as Partial<ToonProgram>).toonReady !== false
 
 /** The lit programs of one table. */
 type LitTable<P> = ReturnType<typeof createLitVariants<P>>
