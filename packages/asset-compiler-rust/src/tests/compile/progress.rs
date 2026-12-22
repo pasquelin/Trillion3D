@@ -142,8 +142,7 @@ fn assembly_scene(tag: &str, shared_key: bool) -> (Scratch, Options) {
     ]);
     gltf["scenes"] = json!([{"nodes": [0]}]);
     let (root, options) = gltf_fixture(tag, &gltf, &bin);
-    let allowed = json!({"allowMeshAssemblies": true});
-    let mesh_build = crate::MeshBuildOptions::read(Some(&allowed));
+    let mesh_build = mesh_build(json!({"allowMeshAssemblies": true}));
     (
         root,
         Options {
