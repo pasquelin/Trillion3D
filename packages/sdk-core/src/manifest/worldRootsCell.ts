@@ -11,8 +11,8 @@
  * copying no cluster and making no object for one. Held, on a world of any size: 176 bytes a
  * cluster, 60 a group and 4 a member of it, 128 a node, 8 a bundle; the DAG's bytes are free once
  * cut. While it cuts, 9 bytes a cluster, 9 a node, 8 a group and 8 a bundle more. At 10⁶ objects of
- * two clusters each, no group and 0.2 node a cluster, that is 2·10⁶ · (176 + 0.2 · 128) = 403 MB
- * held, cut out of 427 MB of DAG.
+ * two clusters each, no group and 1.33 nodes a cluster — a cooked district of actors without a
+ * cluster DAG —, that is 2·10⁶ · (176 + 1.33 · 128) = 692 MB held, cut out of 716 MB of DAG.
  */
 import { CULLING_STRIDE } from '../contracts/writtenFormats.ts'
 import { filedByCell, type FiledByCell } from './filedByCell.ts'
