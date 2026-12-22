@@ -59,6 +59,9 @@ const RETRY_SLOTS = 64
 /** An actor in slots, `at` the first: its placements, and whether it leaves it. */
 type Seat = { at: number; placements: readonly number[]; leaving: boolean }
 
+/** The bytes the device holds. */
+type Memory = { bytes: number }
+
 type Seats = {
   run: DagRun
   /** The seat of each cell's actor, the slots taken, and the cells whose actor waits for one. */
@@ -66,9 +69,11 @@ type Seats = {
   taken: Uint8Array
   /** No slot before it is free. */
   firstFree: number
-  /** The slots asked as the device last refused more, and the bytes it held: none asked again before
-   *  `RETRY_SLOTS` past, or as much memory let go (`freedSince`). */
-  refused?: { asked: number; bytes: number }
+  /** The memory as the growth on its way was asked (`memoryOf`). */
+  asking?: Memory
+  /** The slots asked as the device last refused more, and the memory then: none asked again before
+   *  `RETRY_SLOTS` past, or room for as many (`roomSince`). */
+  refused?: Memory & { asked: number }
   waiting: Set<number>
   /** The slots the actors seated for good and those waiting ask. */
   asked: number
@@ -259,13 +264,22 @@ function seatWaiting(s: Seats) {
   }
 }
 
-/** The bytes the device holds (`GpuDeviceLedger.bytes`); none known without a ledger. */
-const heldBytes = ({ run }: Seats) => gpuDeviceLedgerOf(run.resources.device)?.bytes ?? 0
+/** The memory now (`GpuDeviceLedger`); without a ledger none is known. */
+const memoryOf = ({ run }: Seats): Memory => ({
+  bytes: gpuDeviceLedgerOf(run.resources.device)?.bytes ?? 0,
+})
 
-/** Whether the device holds less than the `bytes` of a refusal by the cluster records of
- *  `RETRY_SLOTS` slots: what lets some be made. */
-const freedSince = (s: Seats, bytes: number) =>
-  heldBytes(s) <= bytes - RETRY_SLOTS * SLOT_CLUSTERS * CLUSTER_INFO_BYTES
+/** The growth asked was refused: the memory noted is the least held since it was asked, so that what
+ *  comes and goes meanwhile never reads as memory let go. */
+function refuse(s: Seats, asked: number) {
+  const { bytes } = memoryOf(s)
+  s.refused = { asked, bytes: Math.min(s.asking?.bytes ?? bytes, bytes) }
+}
+
+/** Whether the device holds less than at the refusal `was` by the cluster records of `RETRY_SLOTS`
+ *  slots: what lets some be made. */
+const roomSince = (s: Seats, was: Memory) =>
+  memoryOf(s).bytes <= was.bytes - RETRY_SLOTS * SLOT_CLUSTERS * CLUSTER_INFO_BYTES
 
 /** The slots the loaded cells' actors ask where more are owed (`CutSeats.owed`). Once the device
  *  refused some, `RETRY_SLOTS` more are to be asked, and the room it gave instead near its end. */
@@ -276,7 +290,7 @@ function owedOf(s: Seats) {
   if (taken.length >= slotsIn(s).most) return 0
   if (refused === undefined) return asked
   const full = waits || asked + RETRY_SLOTS > taken.length
-  return freedSince(s, refused.bytes) || (full && asked >= refused.asked + RETRY_SLOTS) ? asked : 0
+  return roomSince(s, refused) || (full && asked >= refused.asked + RETRY_SLOTS) ? asked : 0
 }
 
 /** How many slots more those owed take, the most first: as many again as are asked, half as many,
@@ -336,9 +350,13 @@ export function createSeats(run: DagRun): (CutSeats & { settle(): void }) | unde
     get owed() {
       return owedOf(s)
     },
+    ask() {
+      s.asking = memoryOf(s)
+      return owedOf(s)
+    },
     more: () => moreOf(s),
     grown: () => widen(s),
-    refuse: (asked) => void (s.refused = { asked, bytes: heldBytes(s) }),
+    refuse: (asked) => refuse(s, asked),
   }
   const live = () => !run.state.disposed && !run.state.dead
   return {
