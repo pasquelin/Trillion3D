@@ -336,7 +336,8 @@ export function litProgramAwaitedWhy(rt: WebgpuPagesRuntime) {
 /**
  * At prepare and a frame's entry, the lobe code its lit passes need — the opaque lit passes' where a row wears a
  * lobed surface, the translucent layers' where their items carry a lobe —, asked off the frame, the frame held while none can light it (`track`):
- * never an image of a lobed surface drawn without its lobes (#1483). A pass waits for its program
+ * never an image of a lobed surface drawn without its lobes (#1483). After the first image that is the last
+ * resort: an object or a value that brings a lobe joins once its program landed (`surfacePrograms.ts`). A pass waits for its program
  * with every code path, which lights any lobed frame (`servingOf`); its own, asked by the frame, then
  * takes over. Where the scene holds a lobed surface that no resident row wears yet (`ShadeCensus.lobed`),
  * prepare (`preparing`) asks that program too, held as the first image's programs are: the rows that
