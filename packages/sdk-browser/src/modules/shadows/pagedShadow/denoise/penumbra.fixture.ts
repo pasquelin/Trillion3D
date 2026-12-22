@@ -5,6 +5,7 @@ import { cross, unit, type Vec3 } from '../../../../../../math/src/vector/vector
 import { dotVector3 } from '../../../../../../math/src/vector/vector.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { PN_REACH, pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
+import { PENUMBRA_BEFORE } from './penumbraBefore.fixture.ts'
 import { depthAt, wallParams } from './denoise.fixture.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { penumbraFlags, projectedWords } from './penumbraTiles.fixture.ts'
@@ -21,12 +22,14 @@ export interface World {
   distance?: (x: number, y: number, layer: number) => number
   /** The wall's distance from the eye at a pixel. */
   wall?: (x: number, y: number) => number
-  /** The surface's normal, the view's. */
-  normal?: Vec3
+  /** The surface's normal, the view's, at every pixel or at each. */
+  normal?: Vec3 | ((x: number, y: number) => Vec3)
   suns?: Sun[]
   copy?: boolean
   /** The view's pixels a side. */
   size?: number
+  /** Whether the filter is the one the pass drew before (`penumbraBefore.fixture.ts`). */
+  before?: boolean
 }
 
 /** The penumbra's program over `world`: the suns' shares in their layers, their occluders' distances past them. */
@@ -38,10 +41,13 @@ export function penumbraOf({
   suns = [[0, 0, 1, 0.1]],
   copy = false,
   size = SIZE,
+  before = false,
 }: World) {
+  const reach = before ? DENOISE_GROUP : PN_REACH
+  const normalAt = typeof normal === 'function' ? normal : () => normal
   const layers = suns.length
   const dn = {
-    ...wallParams(size, [copy ? 0 : PN_REACH, copy ? 1 : 0, 0, PN_REACH / DENOISE_GROUP]),
+    ...wallParams(size, [reach, copy ? 1 : 0, 0, reach / DENOISE_GROUP]),
     extra: [layers, layers, 0, 0],
     suns: [...suns, [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]].slice(0, 4),
   }
@@ -57,32 +63,54 @@ export function penumbraOf({
     (x, y, k) => {
       const z = wall(x, y)
       const at = [(((x + 0.5) * 2) / size - 1) * z, (1 - ((y + 0.5) * 2) / size) * z, -z]
-      return { share: share(x, y, k), distance: distance(x, y, k), at, normal }
+      return { share: share(x, y, k), distance: distance(x, y, k), at, normal: normalAt(x, y) }
     },
   )
-  const run = shaderRun<{ pnSoften: (p: number[], layer: number) => number[] }>(
-    pagedShadowPenumbraWgsl(),
-    ['pnSoften'],
+  // The filter as it was drew every tile the words list within a tile: here, all of them.
+  const flags = before ? words.map(() => 1) : penumbraFlags(words, dn)
+  const across = size / DENOISE_GROUP
+  const listed = Array.from({ length: across ** 2 }, (_, i) => i).filter((i) => flags[i] !== 0)
+  const reads = { count: 0 }
+  const read =
+    <T>(texel: (at: number[], layer: number) => T) =>
+    (at: number[], layer: number) => {
+      reads.count++
+      return texel(at, layer)
+    }
+  const mask = (x: number, y: number, layer: number) =>
+    layer < layers ? share(x, y, layer) : distance(x, y, layer - layers)
+  let stored = NaN
+  type Lane = (wid: number[], lid: number[]) => void
+  const { pagedShadowDenoise } = shaderRun<{ pagedShadowDenoise: Lane }>(
+    before ? PENUMBRA_BEFORE : pagedShadowPenumbraWgsl(),
+    ['pagedShadowDenoise'],
     {
       dn,
-      dnFlags: penumbraFlags(words, dn),
-      dnDepth: { load: ([x, y]: number[]) => depthAt(wall(x!, y!)) },
-      dnNormals: { load: () => [...normal, 0] },
-      dnSrc: {
-        load: ([x, y]: number[], layer: number) => [
-          layer < layers ? share(x!, y!, layer) : distance(x!, y!, layer - layers),
-          0,
-          0,
-          1,
-        ],
+      dnFlags: flags,
+      dnList: [listed.length, ...listed],
+      dnDepth: { load: read(([x, y]) => depthAt(wall(x!, y!))) },
+      dnNormals: { load: read(([x, y]) => [...normalAt(x!, y!), 0]) },
+      dnSrc: { load: read(([x, y], layer) => [mask(x!, y!, layer), 0, 0, 1]) },
+      dnDst: {
+        store: (_at: number[], _layer: number, [v]: number[]) => {
+          stored = v!
+        },
       },
     },
   )
+  /** The share the mask holds of the pixel once the pass has run over the listed tiles: its lane's, or as it was. */
+  const at = (x: number, y: number, layer = 0) => {
+    const tile = listed.indexOf(
+      Math.floor(y / DENOISE_GROUP) * across + Math.floor(x / DENOISE_GROUP),
+    )
+    if (tile < 0) return share(x, y, layer)
+    pagedShadowDenoise([tile, 0, layer], [x % DENOISE_GROUP, y % DENOISE_GROUP, 0])
+    return stored
+  }
   /** The shares of row 16 from column `from` to `to`, sun `layer`'s. */
   const row = (from: number, to: number, layer = 0) =>
-    Array.from({ length: to - from + 1 }, (_, i) => run.pnSoften([from + i, 16], layer)[0]!)
-  const at = (x: number, y: number) => run.pnSoften([x, y], 0)[0]!
-  return { run, row, at }
+    Array.from({ length: to - from + 1 }, (_, i) => at(from + i, 16, layer))
+  return { row, at, reads, listed }
 }
 
 /** The pixels of `shares` strictly inside the penumbra. */

@@ -29,6 +29,7 @@ test('at the contact the edge stays as the filtered read drew it: a penumbra und
 test('a sun of no disk, and the copy pass, leave every share as it is', () => {
   const sharp = penumbraOf({ suns: [[0, 0, 1, 0]] }).row(10, 22)
   assert.deepEqual(sharp, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1])
+  // The copy's parameters but its own flag are the filter's, whose tiles it runs over.
   const copied = penumbraOf({ copy: true }).row(10, 22)
   assert.deepEqual(copied, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1])
 })
@@ -71,4 +72,32 @@ test('a lit pixel near no shadowed one, and a share the projection never shadowe
   // A shadow laid after the projection, with no occluder's distance: kept as it was laid.
   const laid = penumbraOf({ distance: () => -1 }).row(10, 22)
   assert.deepEqual(laid, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1])
+})
+
+// The pass's time follows its reads: a search of 17 taps and a filter of 32 at most, whatever the penumbra's width.
+test('a pixel reads at most four textures at each of the search’s 17 pixels and of the filter’s taps', () => {
+  const size = 128
+  const pixel = 20 / size
+  const readsOf = (radius: number) => {
+    const { at, reads } = penumbraOf({
+      share: (x) => (x < 64 ? 0 : 1),
+      distance: (x) => (x < 64 ? (radius * pixel) / 0.1 : -1),
+      size,
+    })
+    return Array.from({ length: 41 }, (_, i) => {
+      reads.count = 0
+      at(44 + i, 66)
+      return reads.count
+    })
+  }
+  // The pixel's own three; a tap near the border between two pixels reads both, about one in five.
+  for (const [radius, taps] of [
+    [4, 16],
+    [12, 24],
+    [16, 32],
+    [32, 32],
+  ] as const) {
+    const most = 3 + 4 * 17 + 4 * 1.35 * taps
+    assert.ok(Math.max(...readsOf(radius)) <= most, `${radius}: ${readsOf(radius)}`)
+  }
 })
