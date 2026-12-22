@@ -59,8 +59,8 @@ const RETRY_SLOTS = 64
 /** An actor in slots, `at` the first: its placements, and whether it leaves it. */
 type Seat = { at: number; placements: readonly number[]; leaving: boolean }
 
-/** The bytes the device holds. */
-type Memory = { bytes: number }
+/** The bytes the device holds, and those its budget still admits. */
+type Memory = { bytes: number; room: number }
 
 type Seats = {
   run: DagRun
@@ -264,22 +264,28 @@ function seatWaiting(s: Seats) {
   }
 }
 
-/** The memory now (`GpuDeviceLedger`); without a ledger none is known. */
-const memoryOf = ({ run }: Seats): Memory => ({
-  bytes: gpuDeviceLedgerOf(run.resources.device)?.bytes ?? 0,
-})
-
-/** The growth asked was refused: the memory noted is the least held since it was asked, so that what
- *  comes and goes meanwhile never reads as memory let go. */
-function refuse(s: Seats, asked: number) {
-  const { bytes } = memoryOf(s)
-  s.refused = { asked, bytes: Math.min(s.asking?.bytes ?? bytes, bytes) }
+/** The memory now (`GpuDeviceLedger`): without a ledger none is known, without a budget its room has
+ *  no end. */
+function memoryOf({ run }: Seats): Memory {
+  const { bytes = 0, room = Infinity } = gpuDeviceLedgerOf(run.resources.device) ?? {}
+  return { bytes, room }
 }
 
-/** Whether the device holds less than at the refusal `was` by the cluster records of `RETRY_SLOTS`
- *  slots: what lets some be made. */
-const roomSince = (s: Seats, was: Memory) =>
-  memoryOf(s).bytes <= was.bytes - RETRY_SLOTS * SLOT_CLUSTERS * CLUSTER_INFO_BYTES
+/** The growth asked was refused: the memory noted is the least held and the most room since it was
+ *  asked, so that what comes and goes meanwhile never reads as memory let go. */
+function refuse(s: Seats, asked: number) {
+  const now = memoryOf(s),
+    { bytes, room } = s.asking ?? now
+  s.refused = { asked, bytes: Math.min(bytes, now.bytes), room: Math.max(room, now.room) }
+}
+
+/** Whether the device holds less than at the refusal `was`, or its budget admits more, by the cluster
+ *  records of `RETRY_SLOTS` slots: what lets some be made. */
+function roomSince(s: Seats, was: Memory) {
+  const { bytes, room } = memoryOf(s),
+    step = RETRY_SLOTS * SLOT_CLUSTERS * CLUSTER_INFO_BYTES
+  return bytes <= was.bytes - step || (was.room < Infinity && room >= was.room + step)
+}
 
 /** The slots the loaded cells' actors ask where more are owed (`CutSeats.owed`). Once the device
  *  refused some, `RETRY_SLOTS` more are to be asked, and the room it gave instead near its end. */
