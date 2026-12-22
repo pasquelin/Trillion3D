@@ -40,13 +40,13 @@ const colour = (view: GPUTextureView, clear = true): GPURenderPassColorAttachmen
 const velocityRun = new ComputeRun()
 const sunShadowRun = new ComputeRun()
 
+/** Copies depth `from` into `to`, of the same size, whole: WebGPU refuses a part of a depth texture, and the
+ *  view may cover a part of its own (`gpu.targetSize` in `gpu.allocatedSize`). */
+const copyDepth = (f: WaterFrame, from: GPUTexture, to: GPUTexture) =>
+  f.encoder.copyTextureToTexture({ texture: from }, { texture: to }, [to.width, to.height])
+
 /** Copies the scene's depth into the water's depth texture. */
-const copySceneDepth = (f: WaterFrame) =>
-  f.encoder.copyTextureToTexture(
-    { texture: f.depthTexture },
-    { texture: f.targets.waterDepth },
-    f.extent,
-  )
+const copySceneDepth = (f: WaterFrame) => copyDepth(f, f.depthTexture, f.targets.waterDepth)
 
 /** The water's velocity (`thinWaterVelocityOutputPass`): the vectors of the texels it covers, and their
  *  identifiers cleared so that the temporal pass reads them as a surface that moves with the camera alone.
@@ -361,9 +361,5 @@ export function encodeComposite(f: WaterFrame) {
 /** The water's depth is the scene's from here on, so that every layer drawn after is hidden by it. */
 export function handOverDepth(f: WaterFrame) {
   if (!f.prepass) return
-  f.encoder.copyTextureToTexture(
-    { texture: f.targets.waterDepth },
-    { texture: f.depthTexture },
-    f.extent,
-  )
+  copyDepth(f, f.targets.waterDepth, f.depthTexture)
 }

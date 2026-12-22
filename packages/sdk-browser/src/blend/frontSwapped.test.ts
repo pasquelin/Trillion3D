@@ -13,6 +13,8 @@ import { gatedDevice, NO_GATE } from '../lighting/deferred/gatedDevice.fixture.t
 import { triangle } from '../lighting/deferred/fullscreen.fixture.ts'
 import { stageOfCulls } from './radianceMarkStage.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { createFrontLayer } from '../lighting/reflections/frontLayer.ts'
+import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import { encodeFrontPass } from './frontPass.ts'
 import { unusedEncoder } from './blendItems.fixture.ts'
 import { turns } from '../../../../tests/kit/turns.ts'
@@ -116,4 +118,29 @@ test('while the stage of a sun that comes to project compiles, the front pass dr
   encodeFrontPass(rt as unknown as WebgpuPagesRuntime, device, unusedEncoder())
   assert.equal(shaded.started, 1, 'the shaded set started')
   assert.equal(drawn, 1, 'the pass goes on with the plain set')
+})
+
+test('the front layer takes the whole depth of the scene, whatever part of it the view covers', () => {
+  const { device } = fakeDevice()
+  const front = createFrontLayer(device, 64, 48, true)
+  const rt = frontRt({ ...compilingSet().set, ready: true }, NO_GATE)
+  const depthTexture = device.createTexture({
+    size: [64, 48],
+    format: DEPTH_FORMAT,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  })
+  // The pass ends where the layer begins, after the copy.
+  const begin = () => {
+    throw new Error('begun')
+  }
+  const drawn = { depth: front.depth, wanted: true, begin }
+  Object.assign(rt.gpu, { depthTexture, targetSize: [64, 43], allocatedSize: [64, 48] })
+  Object.assign(rt.gpu.reflection!, { front: drawn })
+  Object.assign(rt.vis, { gpuHiz: { front: () => ({}) } })
+  const encoder = device.createCommandEncoder(),
+    sizes: unknown[] = [],
+    copy = encoder.copyTextureToTexture.bind(encoder)
+  encoder.copyTextureToTexture = (from, to, size) => (sizes.push(size), copy(from, to, size))
+  assert.throws(() => encodeFrontPass(rt, device, encoder), /begun/)
+  assert.deepEqual(sizes, [[64, 48]])
 })

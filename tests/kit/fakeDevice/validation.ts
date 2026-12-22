@@ -102,8 +102,8 @@ function guardEncoder(encoder: Owner, features: Features, limits: () => Limits) 
       false,
     ),
   )
-  guard(encoder, 'copyTextureToTexture', (from: TextureAt, to: TextureAt) =>
-    checkCopyTextures(known(textures, from?.texture), known(textures, to?.texture)),
+  guard(encoder, 'copyTextureToTexture', (from: TextureAt, to: TextureAt, size: Extent) =>
+    checkCopyTextures(from, to, size, known(textures, from?.texture), known(textures, to?.texture)),
   )
   guard(
     encoder,

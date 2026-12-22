@@ -34,7 +34,7 @@ export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
   thinWaterUnderwaterPreciseTraceDistance:
     "Metres of the sphere at the camera that verifies the camera overlaps a body once it is under the body's surface; 0.1 by default.",
   thinWaterOptimizedClear:
-    "Whether the water's depth is cleared over the view alone, not the whole target; true by default.",
+    'No effect: the scene depth the water starts from is always copied whole, as WebGPU requires; true by default.',
   thinWaterVelocityOutputPass:
     "When the water writes its velocity, the vector the temporal pass and the motion blur read of a pixel: 'depthPrepass' (the default) right after the water's depth is drawn (without the depth pass, with the shading), 'basePass' with the shading, 'none' never, the pixel then moving as the surface behind it. A water pixel moves with the camera alone.",
   thinWaterShadersSupportFieldShadow:
