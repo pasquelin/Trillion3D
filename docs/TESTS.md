@@ -51,13 +51,20 @@ runs again, always, when its inputs cannot be known: it failed, skipped a test, 
 unfinished, started another program, opened a network connection, or a file it read changed as it
 ran. The record is `node_modules/.cache/green-tests/record`, one per worktree; its `not green` lines
 say why. Delete it to run everything again. The CI neither reads nor writes it, and runs every test.
+The record cannot see three things: what a native addon reads by itself, the clock and chance (a test
+that depends on the date or on `Math.random` stays green until an input changes), and a file changed
+and put back while the test runs.
 
 **Slow tests are left to the CI.** `scripts/check/slow-tests.json` lists the test files above 5 s.
 `check:changed` names those it leaves; `pnpm run check:changed --slow` runs them. A listed file the
 branch changed runs all the same. The list only shrinks (`check:slow-tests`): a new name is refused,
 and a listed file seen under 5 s from start to end must leave it. A file not listed is refused above
 15 s of processor time: three times the budget, so that a loaded machine refuses none. The time spent
-waiting or in another program is not held.
+waiting or in another program is not held. A file over the budget is refused on every launch, green or
+not, and measured again each time.
+
+**The last gate of a stack runs with `--slow`**, before the local merge onto `develop`. During the
+work, slow tests are left out; the gate's last lines say so.
 
 The tests of behaviours not finished yet are named in `scripts/check/unfinished-tests.ts`, by the
 file that runs each. `pnpm test` and `check:changed` leave them out, each by its exact name;
@@ -69,7 +76,8 @@ finishes it. Nothing is added to the list but on the boss's word; a file run by 
 
 CI ([`quality.yml`](../.github/workflows/quality.yml)) runs `validate` as one parallel job per group
 of `scripts/check/validate-steps.ts`; the `unit` group is sharded (`TRILLION3D_TEST_SHARD=i/n`, passed to `node --test --test-shard`). Required check
-`validate` runs on every pull request, on `develop` and on pushes of `<issue>-<name>` branches.
+`validate` runs on every pull request to `develop` or `main`, on pushes to `develop`, and by hand. A
+push of an `<issue>-<name>` branch without a pull request runs nothing.
 
 ### Unit and Integration Tests
 

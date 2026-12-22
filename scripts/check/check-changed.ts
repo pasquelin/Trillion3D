@@ -57,7 +57,7 @@ async function main(): Promise<void> {
   console.log(`Changed files: ${existing.length}; related tests: ${related.length}`)
   if (left.length)
     console.log(
-      `Slow tests left to the CI (\`pnpm run check:changed --slow\` runs them): ${left.length}` +
+      `Slow tests left out (\`pnpm run check:changed --slow\` runs them): ${left.length}` +
         left.map((file) => `\n  ${file}`).join(''),
     )
   const linted = existing.filter((file) => sourcePattern.test(file))
@@ -124,7 +124,7 @@ async function main(): Promise<void> {
         heavyStep('material-reads', () => run('node', [MATERIAL_READS_SCRIPT, '--check']))
         break
       case 'tests':
-        holdBudget(runUnitTests(testFiles, leaveGreen))
+        runTests(testFiles)
         break
       // Run directly: `pnpm run` would add a second to each.
       default:
@@ -132,18 +132,22 @@ async function main(): Promise<void> {
     }
   if (!code) console.log('Documentation only: no scene cache, type check or unit test.')
   else if (!related.length) console.log('No related unit test; the CI runs the whole suite.')
+  if (left.length)
+    console.log(
+      `${left.length} slow test files were NOT run. The last gate before a merge onto develop runs ` +
+        'them: `pnpm run check:changed --slow`.',
+    )
 }
 
-/** Stops the gate when a test file of `ran` tells against the list of slow tests. */
-function holdBudget(ran: readonly string[]): void {
-  if (!ran.length || !keepsRecord(process.env)) return
-  const { times } = readRecord(recordPath(REPOSITORY_ROOT))
-  const measured = new Map(
-    ran.flatMap((file) => (times.has(file) ? [[file, times.get(file)!]] : [])),
-  )
-  const faults = budgetFaults(measured)
-  if (!faults.length) return
-  console.error(faults.join('\n'))
+/** Runs the tests of `files` not yet green, and stops the gate when one of `files`, run now or
+ *  before, tells against the list of slow tests (`budgetFaults`). */
+function runTests(files: readonly string[]): void {
+  const faults = () => budgetFaults(files, readRecord(recordPath(REPOSITORY_ROOT)).times)
+  runUnitTests(files, (all) => leaveGreen(all, new Set(faults().keys())))
+  if (!keepsRecord(process.env)) return
+  const found = [...faults().values()]
+  if (!found.length) return
+  console.error(found.join('\n'))
   process.exit(1)
 }
 
