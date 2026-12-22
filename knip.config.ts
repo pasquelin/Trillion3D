@@ -48,6 +48,8 @@ const config: KnipConfig = {
         'scripts/build/{build-witnesses,copy-resources}.ts',
         // Run by git through the one-line shims of `.githooks/`.
         'scripts/git/hooks/{delegate,pre-commit,pre-push}.ts',
+        // Loaded by `node --test` in each test process, and as its reporter (`unit-tests.ts`).
+        'scripts/check/green/{observe,reporter}.ts',
         // Run by the pre-commit hook.
         'scripts/lint/check-staged-format.ts',
         'bench/runner/bench.ts',

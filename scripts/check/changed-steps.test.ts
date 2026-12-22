@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { changedSteps, gateScript, MATERIAL_READS_SCRIPT } from './changed-steps.ts'
+import { changedSteps, gateScript, MATERIAL_READS_SCRIPT, pushSteps } from './changed-steps.ts'
 import { TREE_GATES } from './validate-steps.ts'
 import { goldenChecks } from '../native/golden-checks.ts'
 
@@ -146,4 +146,23 @@ test('the scene caches the tests read come first, and only when tests run', () =
   const file = 'packages/sdk-core/src/x.ts'
   assert.equal(changedSteps([file], [file], 3)[0], 'compile:caches')
   assert.ok(!changedSteps([file], [file], 0).includes('compile:caches'), 'no test, no cache')
+})
+
+test('a push runs the gates of the changed files alone, never one that builds or reads the whole tree', () => {
+  // A push of one commit held the machine more than half an hour, and the remote closed its
+  // connection before the hook ended: the build, the types, the duplicates are the CI's.
+  const files = ['packages/sdk-core/src/x.ts', 'packages/math/rust/src/x.rs']
+  assert.deepEqual(pushSteps(changedSteps(files, files, 3, true)), [
+    'check:lines',
+    'format',
+    'lint',
+    'check:cohesion',
+  ])
+})
+
+test('the list of slow tests is checked when it or a test file changes, deleted ones included', () => {
+  const steps = (changed: string, existing = [changed]) => changedSteps([changed], existing, 0)
+  assert.ok(steps('scripts/check/slow-tests.json').includes('check:slow-tests'))
+  assert.ok(steps('packages/math/src/gone.test.ts', []).includes('check:slow-tests'))
+  assert.ok(!steps('packages/math/src/some.ts').includes('check:slow-tests'))
 })
