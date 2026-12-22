@@ -37,3 +37,14 @@ for (const [name, only] of [
     const { awaited } = await (await opened(t, { only })).changed(change, shows)
     assert.ok(awaited)
   })
+
+test('the program a contact shadow length of the view waits for lands once the image rests: it wakes the image', async (t) => {
+  // More frames than the image takes to come to rest after the setting is written.
+  const lateBy = 120
+  const { first, change, shows } = ROWS['the contact shadow length of the view set over a lit lamp']
+  const s = await opened(t, { lateBy })
+  await s.changed(first!)
+  const { held, arrived } = await s.changed(change, shows)
+  assert.deepEqual(held, [])
+  assert.ok(arrived >= lateBy, `it came at frame ${arrived}`)
+})

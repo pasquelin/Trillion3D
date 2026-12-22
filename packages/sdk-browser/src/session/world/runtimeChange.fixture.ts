@@ -35,6 +35,8 @@ type Paint = Parameters<typeof object.mesh>[1]
 export type Opened = {
   /** The programs that land late, by name; each one without it. */
   only?: RegExp
+  /** How many frames late they land, `LATE` without it. */
+  lateBy?: number
   /** The change comes right after the first image, what prepare starts behind it (`BEHIND_FIRST`)
    *  still compiling: it lands `LATE` frames after the change. */
   early?: boolean
@@ -70,7 +72,7 @@ export type Seen = {
  *  world's own effects, or none where `plain`. */
 export async function opened(
   t: test.TestContext,
-  { dark, plain, early, only, slow, worn = [], settings }: Opened,
+  { dark, plain, early, only, lateBy = LATE, slow, worn = [], settings }: Opened,
 ) {
   const camera = new Camera('perspective')
   camera.position.set(2.2, 1.8, 3.2)
@@ -95,7 +97,7 @@ export async function opened(
   const due: { at: number; name: string; land: () => void }[] = []
   const { asked, at, names } = ledgerOf(t, world.gpu.device, (name) =>
     (late && (!only || only.test(name))) || (early && BEHIND_FIRST.test(name))
-      ? new Promise<void>((land) => due.push({ at: at.frame + LATE, name, land }))
+      ? new Promise<void>((land) => due.push({ at: at.frame + lateBy, name, land }))
       : !late && slow?.test(name)
         ? new Promise<void>((land) => setTimeout(land, SLOW_MS))
         : undefined,
@@ -141,7 +143,7 @@ export async function opened(
     const made = change(stage)
     let arrived = -1,
       awaited = false
-    for (let i = 0; i < (arrived < 0 ? AFTER : arrived + SHOWN); i++) {
+    for (let i = 0; i < (arrived < 0 ? AFTER + lateBy : arrived + SHOWN); i++) {
       at.frame++
       for (let k = due.length - 1; k >= 0; k--)
         if (due[k].at <= at.frame) {
