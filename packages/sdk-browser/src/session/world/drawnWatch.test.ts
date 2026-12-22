@@ -187,10 +187,12 @@ test('a world whose scene is filled past the first look is watched still', (t) =
 
 test('objects added while a join stands still do not hush its warning', async (t) => {
   const { session } = sessionStandIn()
-  const opened = Object.assign(session, { addPlacements: () => new Promise(() => {}) })
+  let joining = false
+  const addPlacements = () => ((joining = true), new Promise(() => {}))
+  const opened = Object.assign(session, { addPlacements })
   const scene = new Scene(() => Promise.reject(new Error('no loader')))
-  // One geometry, prepared before the session opens: what is added is prepared at once, however
-  // slow the machine, and the join alone is on its way at each look.
+  // One geometry, prepared before the first look: what is added is prepared at once, however slow
+  // the machine, and the join alone is on its way at each look.
   const box = geometry.box()
   const add = () => scene.add(object.mesh(box))
   add()
@@ -198,6 +200,11 @@ test('objects added while a join stands still do not hush its warning', async (t
   const warned = t.mock.method(console, 'warn', () => {})
   t.mock.method(console, 'info', () => {})
   const runtime = await openedRuntime(scene, opened)
+  // The geometry is prepared in real time, which no count of turns bounds.
+  add()
+  const late = performance.now() + 30_000
+  while (!joining && performance.now() < late) await turns(1)
+  assert.ok(joining, 'a mesh joins the open session')
   for (let look = 0; look < 12; look++) {
     if (look % 3 === 0) add()
     await turns(20)
