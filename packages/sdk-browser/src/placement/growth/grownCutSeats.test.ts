@@ -1,20 +1,21 @@
 // The world's HLOD actors in the slots of a session's cuts, on the kit's device: a cut made over a
-// world larger than the room keeps slots for some of its actors, sized by the cells loaded; before
-// they run out, a cut of more is made beside the running one — once a refusal, not at each image —,
-// packed and its actors seated between the frames.
+// world larger than the room keeps slots for some of its actors, sized by the cells loaded; one
+// made beside the running one is packed, and its actors seated, between the frames.
 import test from 'node:test'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import assert from 'node:assert/strict'
-import { session } from '../append/appendSession.fixture.ts'
+import { primitive, session } from '../append/appendSession.fixture.ts'
 import { cellWorld } from '../../geometry/hlod/cellWorld.fixture.ts'
 import { hlodOf } from '../../geometry/hlod/worldHlod.fixture.ts'
 import { worldSelectionRoots } from '../../geometry/hlod/worldRecords.ts'
 import { dagRootCounts, openCapacity } from '../../geometry/dag/pack/packCapacity.ts'
 import { createSessionCut } from '../../frame/prepare/cut.ts'
-import { seatSteps, SLOT_FLOOR } from '../../frame/prepare/worldSeats.ts'
+import { seatSteps } from '../../frame/prepare/worldSeats.ts'
 import { runInSlices, yieldToEventLoop } from '../../frame/scheduling.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
+import { releaseWebgpuPlacements } from '../append/webgpuRelease.ts'
 import { adoptGrownCut } from '../webgpuGrownCut.ts'
+import { askNodeRoom, growing } from './growthOf.ts'
 import { startGrownCut } from './grownCutStart.ts'
 
 /** `cells` HLOD cells under a last one, of no actor, each of an actor of `clusters` clusters: one
@@ -49,7 +50,9 @@ async function worldSession(cells: number) {
     objects = rt.layout.selectionRoots,
     { dag, roots } = flatWorld(cells, 60, objects[0].pages[0].material),
     loaded = new Set<number>()
-  Object.assign(rt.context, { worldRoots: { dag, cells: () => loaded.values() } })
+  const none = () => () => {},
+    hold = { dag, cells: () => loaded.values(), held: () => [], watch: none, watchCells: none }
+  Object.assign(rt.context, { worldRoots: hold })
   return {
     ...{ world, rt, loaded, roots: [...objects, ...roots] },
     load(from: number, to: number) {
@@ -118,53 +121,15 @@ test('a cut beside is packed, and its actors seated, between tasks: no frame wai
   }
 })
 
-/** The running cut's seats, `owed` slots of them asked. */
-function owing(rt: Awaited<ReturnType<typeof session>>['rt'], owed: number) {
-  const seats = { owed, hold() {}, cells: () => [] }
-  Object.defineProperty(rt.run.gpuSelection!, 'seats', { value: seats })
-  return seats
-}
-
-test('slots owed ask a cut beside, once; it seats the loaded cells before it takes its place', async () => {
-  const world = await session(2)
-  try {
-    const { rt } = world,
-      seats = owing(rt, 100),
-      said: unknown[][] = []
-    Object.assign(rt.context, { onContentRefused: (...words: unknown[]) => said.push(words) })
-    const { device } = rt.gpu
-    rt.gpu.device = undefined
-    assert.equal(startGrownCut(rt), false, 'made beside')
-    await rt.growth?.making
-    assert.equal(rt.growth?.ready, undefined, 'refused')
-    assert.match(String(said[0][0]), /HLOD actors/)
-    rt.gpu.device = device
-    startGrownCut(rt)
-    assert.equal(rt.growth?.making, undefined, 'none asked again for as many')
-    // None owed any more, then as many again: another day's need.
-    seats.owed = 0
-    startGrownCut(rt)
-    seats.owed = 100
-    startGrownCut(rt)
-    await rt.growth?.making
-    const made = rt.growth!.ready!.cut
-    assert.ok(adoptGrownCut(rt), 'adopted')
-    assert.equal(rt.run.gpuSelection, made)
-  } finally {
-    await world.dispose()
-  }
-})
-
 test('the cut made beside holds the loaded cells’ actors before it can take its place', async () => {
   const { world, rt, roots, load } = await worldSession(76),
-    { selectionRoots } = rt.layout,
-    { clusters } = SLOT_FLOOR
+    { selectionRoots } = rt.layout
   try {
     // A small world takes slots once the least room is lowered to 4,096 clusters.
-    SLOT_FLOOR.clusters = 4096
+    rt.context.slotFloor = 4096
     load(0, 10)
     appendAll(selectionRoots, roots.slice(selectionRoots.length))
-    owing(rt, 100)
+    askNodeRoom(rt)
     startGrownCut(rt)
     await rt.growth?.making
     const { seats } = rt.growth!.ready!.cut
@@ -174,30 +139,68 @@ test('the cut made beside holds the loaded cells’ actors before it can take it
     )
     assert.equal(seats!.waiting, 0)
   } finally {
-    SLOT_FLOOR.clusters = clusters
     selectionRoots.length = 2
     await world.dispose()
   }
 })
 
-test('a room past what is asked, refused, is asked again once much more is', async () => {
-  const world = await session(2)
+test('a row whose geometry changes, an actor that leaves and one that arrives while a cut is packed', async (t) => {
+  const { world, rt, roots, loaded, load } = await worldSession(76),
+    { selectionRoots } = rt.layout
   try {
-    const { rt } = world
-    owing(rt, 100)
-    // The device refuses the first cut asked, the one with room ahead.
-    const device = rt.gpu.device!,
-      make = device.createBuffer.bind(device)
-    let refused = 0
-    device.createBuffer = (descriptor) => {
-      if (refused++ === 0) throw new Error('no room')
-      return make(descriptor)
-    }
+    rt.context.slotFloor = 4096
+    load(0, 10)
+    // The world's actors join as the rows a scene gains.
+    appendAll(growing(rt).roots, roots.slice(selectionRoots.length))
+    const [opened] = rt.context.draws,
+      rows = selectionRoots.slice(0, 2)
+    askNodeRoom(rt)
+    // Each step of the packing gives a task back.
+    let now = performance.now()
+    const clock = t.mock.method(performance, 'now', () => (now += 2))
     startGrownCut(rt)
-    await rt.growth?.making
-    device.createBuffer = make
-    assert.ok(rt.growth!.ready, 'made at what is asked')
-    assert.equal(rt.growth!.refusedSeats, 100)
+    let steps = 0,
+      making = true
+    const made = rt.growth!.making!.then(() => (making = false))
+    const joining: ReturnType<typeof world.add>[] = []
+    while (making) {
+      await yieldToEventLoop()
+      if (++steps !== 5) continue
+      // The opened row wears another geometry: it is let go, and one of the new geometry joins.
+      releaseWebgpuPlacements(rt, opened)
+      joining.push(world.add(1, primitive(8, 'other'), true))
+      loaded.delete(0)
+      loaded.add(10)
+    }
+    assert.ok(steps > 20, `${steps} tasks`)
+    clock.mock.restore()
+    await made
+    for (const { refused } of await Promise.all(joining)) assert.equal(refused, undefined)
+    startGrownCut(rt)
+    await rt.growth!.making
+    startGrownCut(rt)
+    // One more of each once its actors are seated, before it takes its place.
+    loaded.delete(1)
+    loaded.add(11)
+    assert.ok(adoptGrownCut(rt), 'adopted')
+    const cut = rt.run.gpuSelection!,
+      { seats } = cut,
+      tables = cut.cutTables()!,
+      cells = [...loaded].sort((a, b) => a - b)
+    assert.deepEqual(
+      seats!.cells().sort((a, b) => a - b),
+      cells,
+    )
+    assert.equal(seats!.waiting, 0)
+    selectionRoots.forEach((root, w) => {
+      assert.equal(tables.cutLinks[w].pageCount, root.pages.length, `rank ${w}'s own pages`)
+      const cell = root.hlod?.cell
+      if (cell !== undefined) assert.equal(seats!.seated(w), loaded.has(cell), `cell ${cell}`)
+    })
+    // The row is drawn of its new geometry, at the rank its root took; the old one of none.
+    const [joined] = selectionRoots.filter((root) => root.pages[0].url === 'other')
+    assert.ok(joined && !joined.left, 'the new geometry has its rank')
+    assert.ok(rows.every((root) => root.left))
   } finally {
     await world.dispose()
   }

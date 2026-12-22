@@ -1,6 +1,6 @@
 import { createCutReadiness, type CutReadiness } from '../../geometry/cut/readiness.ts'
 import { rootOfPacked } from '../../geometry/selection/placements.ts'
-import { slotInfoBase } from '../../geometry/dag/pack/packSlots.ts'
+import { slotInfoBase, slotOfShare, slotShare } from '../../geometry/dag/pack/packSlots.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
 import { FLAG_CLUSTER_PAGE } from '../../visibility/types.ts'
@@ -12,14 +12,10 @@ import { surfaceJournals } from '../../geometry/pages/surfaceWrites.ts'
 import type { WebgpuPagesCore } from '../../frame/backend/runtime.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import { f32Bits } from '../../../../math/src/float/bits.ts'
+import { createRecordWords, RECORD_WORDS, type RecordWords } from './recordWords.ts'
 import { neverCulled } from '../../visibility/shader/spriteWgsl.ts'
 import { depthLayerUnits, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 
-/** Words of a record of the table: its pool slot plus one (zero out of the pool), its flags and its
- *  coplanar layer's depth units (`RECORD_DEPTH_SHIFT`), the first vertex of its float geometry, its
- *  corners, and a sprite's rotation in radians, the bits of an f32 (`RECORD_ROTATION`, 0 on any
- *  other surface). */
-export const RECORD_WORDS = 5
 /** The word of a record holding a sprite's rotation (`writeSpriteWords`'s first). */
 export const RECORD_ROTATION = 4
 /** A record's flags beside `FLAG_CLUSTER_PAGE`: a ray tests it — the finest the pool holds of its
@@ -56,12 +52,11 @@ interface RecordTable {
   readonly prims: Map<number, Primitive>
   readonly block: ReturnType<typeof emptyGeometryBlock>
   readonly dirty: ReturnType<typeof createChangedRuns>
-  words: Uint32Array<ArrayBuffer>
+  readonly words: RecordWords
   /** The most depth units a record's coplanar layer carries since the table was built. */
   deepestUnits: number
   tables: CutTables | undefined
-  /** What the table was built over beside the links: its records and the packing's pages. */
-  infoCount: number
+  /** The packing's pages the table was built over, beside the links. */
   packedCount: number
   /** The moves of the slots' actors read so far (`DagSlots.revision`). */
   slotRevision: number
@@ -77,34 +72,38 @@ interface RecordTable {
 const spriteFlags = (surface: Pick<VisMaterial, 'sprite'>) =>
   !surface.sprite ? 0 : RECORD_SPRITE | (neverCulled(surface) ? RECORD_SPRITE_FIXED : 0)
 
+/** The words of the record being written, and those of one let go. */
+const written = new Uint32Array(RECORD_WORDS),
+  NONE = new Uint32Array(RECORD_WORDS)
+
 /** Record `first + p`'s words from page `page`, its `p`th, of a primitive. */
 function writeRecord(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: number) {
-  const { words } = t
   const page = prim.first + p,
     rec = rt.layout.recordOf(page),
-    r = (prim.base + p) >>> 0,
-    at = r * RECORD_WORDS
-  if (!rec || at + RECORD_WORDS > words.length) return
+    r = (prim.base + p) >>> 0
+  if (!rec || r >= t.words.count) return
   const geo = rowGeometry(rec, rt.vis.geometryBlocks, t.block),
     slot = rt.layout.clusters.offsetOf(page),
     // The cut rule at a zero threshold: a cluster of the finest level stands for itself, a coarser
     // one only while the finer group replacing it is not ready.
     finest = !prim.sources || prim.sources[p] < 0,
     ready = prim.readiness.isReady(p) && (finest || !prim.readiness.isChildReady(p))
-  words[at] = geo && slot >= 0 ? slot + 1 : 0
   const units = depthLayerUnits(rec.depthLayer)
   t.deepestUnits = Math.max(t.deepestUnits, units)
   // A voxel page draws its bricks' boxes, no triangle of the surface: a ray takes the finer
   // clusters it stands for, never it — a far-field drawing, not a surface to hit.
-  words[at + 1] =
+  const flags =
     (geo?.quantized ? FLAG_CLUSTER_PAGE : 0) |
     (geo && slot >= 0 && ready && !geo.voxel ? RECORD_DRAWABLE : 0) |
     spriteFlags(rec.material) |
     ((rec.material.lineWidth ?? 0) > 0 ? RECORD_LINE : 0) |
     (units << RECORD_DEPTH_SHIFT)
-  words[at + 2] = geo?.vertexBase ?? 0
-  words[at + 3] = rowIndexCount(rec)
-  words[at + RECORD_ROTATION] = f32Bits(rec.material.sprite?.rotation ?? 0)
+  written[0] = geo && slot >= 0 ? slot + 1 : 0
+  written[1] = flags
+  written[2] = geo?.vertexBase ?? 0
+  written[3] = rowIndexCount(rec)
+  written[RECORD_ROTATION] = f32Bits(rec.material.sprite?.rotation ?? 0)
+  t.words.put(r, written)
   t.dirty.mark(r)
 }
 
@@ -153,7 +152,7 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   t.prims.clear()
   t.worn.clear()
   t.dirty.clear()
-  t.words = new Uint32Array(Math.max(1, next.infoCount) * RECORD_WORDS)
+  t.words.make(Math.max(1, next.infoCount))
   t.deepestUnits = 0
   // A placement's records are its share's first placement's (`PackedDag.shares`): one a cluster
   // record, as the rasters read its surface (`infoShift`), never one a page residency, which the
@@ -176,7 +175,7 @@ function addShare(rt: WebgpuPagesCore, t: RecordTable, next: CutTables, w: numbe
     count: links.pageCount,
     readiness,
     sources: links.structure?.sources,
-    take: next.slots?.takes[share - next.slots.firstShare] ?? 0,
+    take: next.slots?.takes[slotOfShare(next.slots, share)] ?? 0,
     worn: new Set<PageSurface>(),
   }
   t.prims.set(base, prim)
@@ -191,8 +190,10 @@ function addShare(rt: WebgpuPagesCore, t: RecordTable, next: CutTables, w: numbe
 /** The records of `prim`, which left its slot, let go: a ray meets none of them. */
 function dropPrimitive(t: RecordTable, prim: Primitive) {
   t.prims.delete(prim.base)
-  t.words.fill(0, prim.base * RECORD_WORDS, (prim.base + prim.count) * RECORD_WORDS)
-  for (let p = 0; p < prim.count; p++) t.dirty.mark(prim.base + p)
+  for (let r = prim.base; r < prim.base + prim.count; r++) {
+    t.words.put(r, NONE)
+    t.dirty.mark(r)
+  }
   for (const surface of prim.worn) {
     const at = t.worn.get(surface)!
     at.delete(prim.base)
@@ -208,33 +209,31 @@ function followSlots(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   const { slots } = next
   if (!slots || slots.revision === t.slotRevision) return
   t.slotRevision = slots.revision
-  const { firstShare, count, takes } = slots
+  const { count, takes } = slots
   for (let at = 0; at < count; at++) {
     const held = t.prims.get(slotInfoBase(slots, at))
-    if (held && (next.shares[firstShare + at]! < 0 || held.take !== takes[at]))
+    if (held && (next.shares[slotShare(slots, at)]! < 0 || held.take !== takes[at]))
       dropPrimitive(t, held)
   }
   for (let at = 0; at < count; at++) {
-    const w = next.shares[firstShare + at]!
-    if (w >= 0) addShare(rt, t, next, w, firstShare + at)
+    const share = slotShare(slots, at),
+      w = next.shares[share]!
+    if (w >= 0) addShare(rt, t, next, w, share)
   }
 }
 
 /** The table over `next` (`RayRecords.sync`), built again when the packing or its pages were laid
- *  anew, else the records of the surfaces written since rewritten. True when it was built. */
+ *  anew — one that took more slots (`../../geometry/dag/slotGrowth.ts`) holds more records, none of
+ *  those it held moved —, else the records of the surfaces written since rewritten. True when it was built. */
 function syncTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   const { packedPages } = rt.layout
   const written = (t.written ??= surfaceJournals.open())
-  if (
-    next.cutLinks === t.tables?.cutLinks &&
-    next.infoCount === t.infoCount &&
-    packedPages.length === t.packedCount
-  ) {
+  if (next.cutLinks === t.tables?.cutLinks && packedPages.length === t.packedCount) {
+    t.words.hold(next.infoCount)
     followSlots(rt, t, next)
     if (written.size) rewriteWorn(t, written, rt)
     return false
   }
-  t.infoCount = next.infoCount
   t.packedCount = packedPages.length
   buildTable(rt, t, next)
   // Every record read its surface as it stands.
@@ -276,10 +275,9 @@ export function createRayRecords(rt: WebgpuPagesCore) {
     worn: new Map(),
     block: emptyGeometryBlock(),
     dirty: createChangedRuns(),
-    words: new Uint32Array(0),
+    words: createRecordWords(),
     deepestUnits: 0,
     tables: undefined,
-    infoCount: -1,
     packedCount: -1,
     slotRevision: 0,
   }
@@ -298,7 +296,7 @@ export function createRayRecords(rt: WebgpuPagesCore) {
      *  `onRefused`): the record of the share it names, and of it alone, reads the slot again on the
      *  cache (`followMoved`). */
     moved: (page: number) => followMoved(rt, t, page),
-    /** The words. */
+    /** The words (`recordWords.ts`). */
     get words() {
       return t.words
     },

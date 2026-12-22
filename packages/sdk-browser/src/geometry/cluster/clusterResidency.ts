@@ -30,7 +30,8 @@ import { MAPS, VIEWS, createShownPrimitives, type ShownRoot } from './shownPrimi
  *  tables, none before the cut exists (`GpuSelection.cutTables`, `GpuSelection.info`). */
 export type InfoTarget = {
   device: GPUDevice
-  /** The records' buffer (`../dag/info/clusterInfoLayout.ts`): another once the cut is made again. */
+  /** The records' buffer (`../dag/info/clusterInfoLayout.ts`): another once the cut is made again, or
+   *  its slots grow (`../dag/slotGrowth.ts`). */
   buffer: GPUBuffer
   /** What a packed page's index adds to reach its record, and the packing's placements. */
   infoShift: Uint32Array
@@ -41,6 +42,9 @@ export type InfoTarget = {
   /** The records of the clusters never measured, told to the GPU's measure (`../dag/info/measureWgsl.ts`)
    *  once written. */
   measure(records: Uint32Array, count: number): void
+  /** Told the records written, `count` from `first` on, as wider ones may be made beside them
+   *  (`GpuSelection.infoWritten`). */
+  wrote?(first: number, count: number): void
 }
 
 /** What the pass keeps per cluster record that is written: a page that names it (plus one), the
@@ -76,6 +80,8 @@ interface Records {
   baseOf: (rank: number) => number
   crossed: (base: number, length: number) => void
   bufferHeld: GPUBuffer | undefined
+  /** The shifts of the packing the records are written for: another cut's are its own. */
+  shiftHeld: Uint32Array | undefined
   epochHeld: number
   stage: ReturnType<typeof createInfoStage> | undefined
   follower: { sync(): void; dirty: boolean }
@@ -212,6 +218,7 @@ const expireArrivals = (r: Records, target: InfoTarget) => {
       n * CLUSTER_INFO_BYTES + CLUSTER_INFO.at.arrival * 4,
       NO_ARRIVAL,
     )
+    target.wrote?.(n, 1)
   }
 }
 
@@ -368,7 +375,12 @@ const syncRecords = (r: Records) => {
   r.at = target
   clusters.clearResidencyChanges()
   follower.sync()
-  const rebuilt = target.buffer !== r.bufferHeld
+  const rebuilt = target.infoShift !== r.shiftHeld
+  if (target.buffer !== r.bufferHeld) {
+    // Another cut's, or this one's made wider (`../dag/slotGrowth.ts`), which holds the records written.
+    r.bufferHeld = target.buffer
+    r.stage = createInfoStage(target.device, target.buffer, CLUSTER_INFO_BYTES, CLUSTER_INFO_WORDS)
+  }
   // A cut made again writes every record anew, unstamped (`rebuild`).
   if (!rebuilt) expireArrivals(r, target)
   followSeats(r, target, rebuilt)
@@ -379,14 +391,13 @@ const syncRecords = (r: Records) => {
     return false
   follower.dirty = false
   if (rebuilt) {
-    r.bufferHeld = target.buffer
-    r.stage = createInfoStage(target.device, target.buffer, CLUSTER_INFO_BYTES, CLUSTER_INFO_WORDS)
+    r.shiftHeld = target.infoShift
     rebuild(r, target)
   }
   followTouched(r, target)
   if (!rebuilt && r.epochHeld !== clusters.infoEpoch) rewriteAll(r)
   r.epochHeld = clusters.infoEpoch
-  r.stage!.flush(target.measure)
+  r.stage!.flush(target.measure, target.wrote)
   clusters.clearTouched()
   return true
 }
@@ -451,7 +462,7 @@ export interface ClusterResidencyOptions {
  * held it, or once its source let it go for good (`PageRec.left`), the page named by that source
  * (`../../placement/append/classMoveParked.ts`): its classes leave every count, though its slot
  * stays for the source that shares it. Written in runs, one `writeBuffer` for every record that
- * touches the next (`./infoStage.ts`). A cut made again (another buffer) has every record of the pool written anew.
+ * touches the next (`./infoStage.ts`). A cut made again (`infoShift`, its own) has every record of the pool written anew.
  * The classes the records wear are counted for the material pass (`PresentClasses`), apart those a capture
  * of the imprints shades, the blended clusters the imprints draw among them (`drawsIntoImprints`), and apart the
  * classes of those the tessellation takes — displaced, and none a line, a sprite or a voxel brick
@@ -487,6 +498,7 @@ export function createClusterResidency(options: ClusterResidencyOptions) {
     baseOf: (rank) => baseOf(r.at!, rank),
     crossed: (base, length) => crossedAt(r, base, length),
     bufferHeld: undefined,
+    shiftHeld: undefined,
     epochHeld: 0,
     stage: undefined,
     stamped: new Map(),

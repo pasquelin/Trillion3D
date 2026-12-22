@@ -8,6 +8,7 @@ import { seeded } from '../../../session/world/loading/state.fixture.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { CELL_DRAW } from '../worlds/worldLinks.ts'
 import type { DagRoot } from '../types.ts'
+import { atOnce } from '../../../frame/scheduling.ts'
 import { drawnBy, packings } from './packSlots.fixture.ts'
 import { seatActor, slotRoom, slotsOf, unseatActor } from './packSlots.ts'
 
@@ -129,9 +130,10 @@ test('the slots kept follow the cells loaded, and a world as small as its slots 
   // Placed twice: an actor counts once.
   const twice = [...roots, ...roots],
     countOf = (wanted: ReadonlySet<number>, room: number, ahead: boolean) =>
-      slotRoom(twice, chain, { wanted, room, ahead })?.count
-  assert.deepEqual(slotRoom(twice, chain, { wanted: none, room: 1280, ahead: true }), {
-    ...{ count: 20, nodes: 60 },
+      atOnce(slotRoom(twice, chain, { wanted, room, ahead }))?.count
+  assert.deepEqual(atOnce(slotRoom(twice, chain, { wanted: none, room: 1280, ahead: true })), {
+    // The actors' clusters, and twice their 250 slots at most.
+    ...{ count: 20, nodes: 60, clusters: 13000, most: 500 },
   })
   assert.equal(countOf(new Set([0, 1, 2, 3, 4, 5]), 1280, true), 30, 'twice those loaded')
   assert.equal(countOf(new Set([0, 1, 2, 3, 4, 5]), 1280, false), 15, 'those loaded alone')
@@ -140,7 +142,9 @@ test('the slots kept follow the cells loaded, and a world as small as its slots 
   assert.equal(countOf(none, 1 << 16, true), undefined, 'the least room holds it whole')
   assert.equal(countOf(new Set(roots.keys()), 1280, true), undefined, 'every cell loaded')
   assert.equal(
-    slotRoom(twice, under(100, [...roots.keys()]), { wanted: none, room: 1280, ahead: true }),
+    atOnce(
+      slotRoom(twice, under(100, [...roots.keys()]), { wanted: none, room: 1280, ahead: true }),
+    ),
     undefined,
     'every actor always loaded',
   )

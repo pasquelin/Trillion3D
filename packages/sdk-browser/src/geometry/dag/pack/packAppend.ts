@@ -1,3 +1,4 @@
+import { atOnce } from '../../../frame/scheduling.ts'
 import type { DagRoot, PackedDag } from '../types.ts'
 import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import { coldBase } from '../layout.ts'
@@ -79,7 +80,9 @@ export function appendDagRoots(
   packed.parentNode = p.parentNode
   packed.standIn = p.standIn
   const recordsTo = shared.records!.count
-  shared.records!.finish(packed.clusters, packed.coldWords, coldBase(packed.pageCount), blocks)
+  atOnce(
+    shared.records!.finish(packed.clusters, packed.coldWords, coldBase(packed.pageCount), blocks),
+  )
   // Members of the tree from now on, in new groups (`joinPlacementTree`): their order words sent
   // with the tree nodes they rewrote. The tree the room woke seats every member at once.
   if (wakes) wakeRoomTree(packed)
