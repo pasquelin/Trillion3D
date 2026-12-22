@@ -14,11 +14,15 @@ const ASKED: TranslucentShadow = {
   materials: { directionalTrace: true, localTrace: true, local: true },
 }
 
-export function layerMarkVariants(layout: PagedShadowLayout): Record<string, string> {
-  const program = (more: Partial<LayerMarkSource> = {}, throttled = false) =>
+/** The marks over the tables of `layout`, and over those of `prefiltered`, a set of maps read prefiltered far away. */
+export function layerMarkVariants(
+  layout: PagedShadowLayout,
+  prefiltered: PagedShadowLayout,
+): Record<string, string> {
+  const program = (more: Partial<LayerMarkSource> = {}, throttled = false, over = layout) =>
     layerMarksShader(
       { graphs: [], offsets: NO_WPO, translucentShadow: ASKED, ...more },
-      layout,
+      over,
       throttled,
     )
   return {
@@ -29,5 +33,6 @@ export function layerMarkVariants(layout: PagedShadowLayout): Record<string, str
     PAGED_SHADOW_LAYER_MARKS_CLIP: program({ clipping: 'distance' }),
     PAGED_SHADOW_LAYER_MARKS_CLIP_PIXEL: program({ clipping: 'pixel' }),
     PAGED_SHADOW_LAYER_MARKS_THROTTLED: program({}, true),
+    PAGED_SHADOW_LAYER_MARKS_PREFILTERED: program({}, false, prefiltered),
   }
 }

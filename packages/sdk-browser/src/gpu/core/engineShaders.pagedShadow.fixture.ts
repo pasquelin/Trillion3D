@@ -89,7 +89,7 @@ export function pagedShadowVariants() {
     PAGED_SHADOW_THROTTLE_PROCESS: PAGED_SHADOW_THROTTLE_PROCESS_WGSL,
     PAGED_SHADOW_THROTTLE_UPDATE: PAGED_SHADOW_THROTTLE_UPDATE_WGSL,
     // The mark of the blended layers' pages.
-    ...layerMarkVariants(layout),
+    ...layerMarkVariants(layout, pagedShadowLayout({ ...layoutOptions, prefilteredDistant: true })),
     PAGED_SHADOW_INVALIDATION: castInvalidationWgsl(layout),
     CAST_ARGS_WGSL,
     PAGED_SHADOW_RENDER_CANDIDATES: pagedShadowRenderCandidatesWgsl(),
