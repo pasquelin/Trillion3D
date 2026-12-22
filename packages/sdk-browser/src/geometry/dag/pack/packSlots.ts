@@ -48,8 +48,11 @@ type SlotBlock = {
 
 /** The slots of a packing: how many, the nodes of each, the most it takes, and the blocks they lie
  *  in, a growth's behind whatever was packed before it. An actor's lie in one. */
-export type DagSlots = Omit<SlotRoom, 'clusters'> & {
+export type DagSlots = SlotRoom & {
   blocks: SlotBlock[]
+  /** The pages its roots name, every actor's, and the room it keeps past them; the packing names
+   *  more, for the slots it comes to take. */
+  names: number
   /** Per slot, the first of the actor's that sits in it: its own rank while none does. */
   heads: Int32Array
   /** Per slot, how many actors took it as their first: another number is another taking of it, the
@@ -108,14 +111,16 @@ export function* slotRoom(
   return count * SLOT_CLUSTERS < clusters ? { count, nodes, most: 2 * total, clusters } : undefined
 }
 
-/** The slots of `room`, laid in `p` behind what it holds, each a share of its own, empty. */
+/** The slots of `room`, laid in `p` behind what it holds, each a share of its own, empty; `names`,
+ *  the pages its roots name and its room's. */
 export function reserveSlots(
   p: Packing,
   records: ReturnType<typeof createRecordTable>,
-  { count, nodes, most }: SlotRoom,
+  { count, nodes, most, clusters }: SlotRoom,
+  names: number,
 ): DagSlots {
   const slots: DagSlots = {
-    ...{ count: 0, nodes, most, blocks: [], revision: 0 },
+    ...{ count: 0, nodes, most, blocks: [], revision: 0, names, clusters },
     ...{ heads: new Int32Array(0), takes: new Uint32Array(0) },
   }
   laySlots(slots, count, p, records)
@@ -166,6 +171,16 @@ function nextRecord({ shared, world, pageCount }: PackedDag) {
     ? count
     : Math.max(count, ceilDiv(word(world.fileBase + world.files.length), COLD_WORDS))
 }
+
+/** The pages a cut of `packed` lists at most, `more` slots taken: an actor's only while it lies in
+ *  slots, so those of the slots and of what takes none, never each name the packing keeps. */
+export const listedPages = (
+  { pageCount, slots }: Pick<PackedDag, 'pageCount' | 'slots'>,
+  more = 0,
+) =>
+  slots
+    ? Math.min(pageCount, slots.names - slots.clusters + (slots.count + more) * SLOT_CLUSTERS)
+    : pageCount
 
 /** What the tables of `packed` hold once it takes `count` slots more: its nodes, its records and its
  *  cluster records, the room it keeps past those its roots fill kept. */

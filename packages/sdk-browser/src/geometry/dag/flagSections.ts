@@ -1,3 +1,4 @@
+import { listedPages } from './pack/packSlots.ts'
 import { cutListCaps, type CutListCaps } from './lists/cutListCaps.ts'
 import type { PackedDag } from './types.ts'
 import { laidTree } from './placement/placementTree.ts'
@@ -108,17 +109,22 @@ export const flagShapeWords = (shape: FlagShape) => flagSectionStart(FLAG_SECTIO
  * packing can ever hold — a pure saving, no cut asks past it: a pass opens each placement's node
  * once at most (`PackedDag.entryCount`), the descent array holding them beside the entries no
  * budget bounds (`instanceEntries`); a cut lists each page once a pass and holds back for the post
- * pass only pages it listed, so its candidates never pass twice its pages. The flags are a record
+ * pass only pages it listed, so its candidates never pass twice the pages it lists at most, `more`
+ * slots taken (`listedPages`). The flags are a record
  * table (`cut/cutTables.ts`): no section is held to a binding.
  */
 export function dagFlagShape(
   packed: Pick<PackedDag, 'pageCount'> &
     Partial<
-      Pick<PackedDag, 'entryCount' | 'nodeCount' | 'worldCount' | 'placementTree' | 'roomTree'>
+      Pick<
+        PackedDag,
+        'entryCount' | 'nodeCount' | 'worldCount' | 'placementTree' | 'roomTree' | 'slots'
+      >
     >,
   caps: CutListCaps = cutListCaps(),
+  more = 0,
 ): FlagShape {
-  const pages = Math.max(1, packed.pageCount),
+  const pages = Math.max(1, listedPages(packed, more)),
     nodeBudget = clamp(packed.entryCount ?? packed.nodeCount ?? 0, 1, caps.nodes)
   return {
     queueWords: 2 * (nodeBudget + instanceEntries(packed)),
