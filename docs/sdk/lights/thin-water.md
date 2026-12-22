@@ -216,7 +216,7 @@ Distances in metres (reference: centimetres):
 | `thinWaterTiledSceneColorCopy` | Scene colour copied for those tiles only (refraction culling on, copy not downsampled) | `true` |
 | `thinWaterWaveOps` | Tiles listed with subgroup ops where granted | `true` |
 | `thinWaterDepthPrepass` | Water depth drawn first (tiles, refraction mask need it) | `true` |
-| `thinWaterOptimizedClear` | Scene depth copied over the view only | `true` |
+| `thinWaterOptimizedClear` | No effect: WebGPU copies a depth texture whole | `true` |
 | `thinWaterVelocityOutputPass` | Velocity written: `'depthPrepass'` (after depth), `'basePass'` (with shading), `'none'` | `'depthPrepass'` |
 | `thinWaterShadersSupportFieldShadow` | Programs keep sun apart; decided when the world opens (a later write is refused by name) | `true` |
 | `thinWaterFieldShadow` | Sun kept apart, shadowed by the classic distance-field cascade (`shadowVirtualEnable` off): traced on water depth, upsampled over water tiles, multiplied into the sun before composite (needs setting above) | `true` |

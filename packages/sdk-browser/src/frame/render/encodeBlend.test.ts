@@ -127,7 +127,7 @@ test('the layers after the motion blur are drawn apart into their own targets, c
 
 // `surfaceLighting.ts` encodes the whole lit image (every lighting resource, the lights, the sky): no
 // fake in this suite drives it, so its order of calls is read from its text.
-test("the water's depth and the front layer the sun's marking reads are drawn before the lights", () => {
+test("the front layer the samples' marking reads is drawn before the lights", () => {
   const source = readFileSync(new URL('./surfaceLighting.ts', import.meta.url), 'utf8')
   const prepared = source.indexOf('prepareBlend(rt, encoder, cam)'),
     marked = source.indexOf('encodeMarkedLayers(rt, device, encoder, blendRuns)'),

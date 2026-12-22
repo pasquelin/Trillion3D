@@ -17,7 +17,10 @@ import type { ReachedBy } from './reach.ts'
 import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
 import type { SwappedProgram } from '../lighting/deferred/forwardVariants.ts'
 import type { LandingGate } from '../lighting/deferred/compileLedger.ts'
-import type { TranslucentMaterialShadow } from '../lighting/direct/shadowWgsl.ts'
+import type { TranslucentMaterialShadow, TranslucentShadow } from '../lighting/direct/shadowWgsl.ts'
+import type { Clipping } from '../gpu/core/clipDistances.ts'
+import type { SurfaceProgram } from '../materials/graph/surfaceProgram.ts'
+import type { WpoSet } from '../materials/graph/wpoProgram.ts'
 import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import {
   CULL_MODES,
@@ -139,6 +142,16 @@ export type FrontStagePipelines = RankedPipelines & {
   readonly base?: FrontStagePipelines
 }
 
+/** What the layers' mark of the shadow pages is made of, the same for every program of a pass
+ *  (`../modules/shadows/pagedShadow/layerMarks/layerMarksStage.ts`, which holds its stages by this record): how the programs cut, the graphs
+ *  their items wear, those that move their vertices, and how they read their shadows. */
+export type LayerMarkSource = {
+  readonly clipping?: Clipping
+  readonly graphs: readonly SurfaceProgram[]
+  readonly offsets: WpoSet
+  readonly translucentShadow: TranslucentShadow
+}
+
 /** What a transparent pass compiles per blend variant (`variantOf`: a blending mode in a lighting program): each
  *  variant's pipelines, one per descriptor its `describe` gives, prepared off the frame (`preparedPipeline`).
  *  `precompile` compiles variants without blocking the thread, `ask` compiles them with the frames
@@ -240,6 +253,8 @@ export interface BlendModePipelines extends RankedPipelines {
   front(outputs: FrontOutputs, cut?: boolean, shaded?: boolean): FrontStagePipelines
   /** The radiance mark stage's, every program's the same (`radianceMark.ts`). */
   readonly radianceMark: FrontStagePipelines
+  /** What the mark of the shadow pages the layers read is made of (`LayerMarkSource`), every program's the same. */
+  readonly layerMarks: LayerMarkSource
   /** The translucent object shadows' depth stage's, every program's the same (`../modules/shadows/perObject/objectShadowDepths.ts`). */
   readonly objectShadow: FrontStagePipelines
   /** Whether that stage is the variant that does not draw the water's surface inside an exclusion volume (its pass binds the volumes' table in the water group). */

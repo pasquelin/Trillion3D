@@ -4,7 +4,7 @@ import {
   CAST_ARGS_WGSL,
   castInvalidationWgsl,
   FROXEL_ARGS_WGSL,
-  froxelBuildWgsl,
+  FROXEL_BUILD_WGSL,
   PAGED_SHADOW_RENDER_ARGS_WGSL,
   PAGED_SHADOW_THROTTLE_CLEAR_WGSL,
   PAGED_SHADOW_THROTTLE_PROCESS_WGSL,
@@ -61,6 +61,7 @@ import {
 } from '../../modules/displacement/kit.fixture.ts'
 import { pagedShadowPruneLightGridWgsl } from '../../lighting/shadows/pagedShadow/projection/lightGridWgsl.ts'
 import { pagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
+import { layerMarkVariants } from './engineShaders.layerMarks.fixture.ts'
 import { CAST_DIFF_WGSL } from '../../lighting/shadows/casters/castDiffWgsl.ts'
 
 /** Every paged shadow map module, for the layout the engine makes for one sun
@@ -78,24 +79,17 @@ export function pagedShadowVariants() {
     PAGED_SHADOW_MARKING_COARSE: pagedShadowCoarseMarkingWgsl(layout),
     PAGED_SHADOW_MARKING_DENSE: pagedShadowDenseMarkingWgsl(layout),
     PAGED_SHADOW_MARKING_PIXELS: pagedShadowPixelPageMarkingWgsl(layout),
-    PAGED_SHADOW_MARKING_PIXELS_FRONT: pagedShadowPixelPageMarkingWgsl(layout, true),
-    PAGED_SHADOW_MARKING_PIXELS_WATER: pagedShadowPixelPageMarkingWgsl(layout, false, true),
-    PAGED_SHADOW_MARKING_PIXELS_FRONT_WATER: pagedShadowPixelPageMarkingWgsl(layout, true, true),
-    FROXEL_BUILD_WGSL: froxelBuildWgsl(false),
-    FROXEL_WATER_BUILD_WGSL: froxelBuildWgsl(true),
+    FROXEL_BUILD_WGSL,
     FROXEL_ARGS_WGSL,
     PAGED_SHADOW_MARKING_FROXELS: pagedShadowFroxelPageMarkingWgsl(layout),
     // The compute throttle's programs: the marking reading each map's own bias, the cull counting the
     // clusters in each map, and the two kernels.
-    PAGED_SHADOW_MARKING_PIXELS_THROTTLED: pagedShadowPixelPageMarkingWgsl(
-      layout,
-      false,
-      false,
-      true,
-    ),
+    PAGED_SHADOW_MARKING_PIXELS_THROTTLED: pagedShadowPixelPageMarkingWgsl(layout, true),
     PAGED_SHADOW_MARKING_FROXELS_THROTTLED: pagedShadowFroxelPageMarkingWgsl(layout, true),
     PAGED_SHADOW_THROTTLE_PROCESS: PAGED_SHADOW_THROTTLE_PROCESS_WGSL,
     PAGED_SHADOW_THROTTLE_UPDATE: PAGED_SHADOW_THROTTLE_UPDATE_WGSL,
+    // The mark of the blended layers' pages.
+    ...layerMarkVariants(layout, pagedShadowLayout({ ...layoutOptions, prefilteredDistant: true })),
     PAGED_SHADOW_INVALIDATION: castInvalidationWgsl(layout),
     CAST_ARGS_WGSL,
     PAGED_SHADOW_RENDER_CANDIDATES: pagedShadowRenderCandidatesWgsl(),

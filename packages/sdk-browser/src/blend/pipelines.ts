@@ -20,6 +20,7 @@ import {
   startedRanked,
   type BlendModePipelines,
   type FilteredProgram,
+  type LayerMarkSource,
   type RankedPipelines,
   type TransmitPipelines,
 } from './stagePipelines.ts'
@@ -111,6 +112,7 @@ type BlendProgramSetup = {
   front: ReturnType<typeof createFrontStages>
   /** The stage that marks the probe cache's cells the transparents read (`createRadianceMarkStage`). */
   radianceMark: ReturnType<typeof createRadianceMarkStage>
+  layerMarks: LayerMarkSource
   objectShadow: ReturnType<typeof createObjectShadowStage>
   /** How the programs read their object's shadow in the volume read (`blendLayoutsFor`: the project switch `translucentObjectShadows` and a device that grants it), none else. */
   objectShadowRead?: ObjectShadowAtlasRead
@@ -386,6 +388,11 @@ function blendProgramSetup(
   } = options
   const graphs = graphProgramsOf(items, closures)
   const offsets = blendWpo(rasters, graphs)
+  const translucentShadow = {
+    ...projectShadow,
+    materials: translucentShadowOf(items, waterSunTrace),
+    ...(base.edges && { edges: BLEND_SHADOW_EDGES_BINDING }),
+  }
   return {
     ...base,
     layerMotion,
@@ -407,11 +414,8 @@ function blendProgramSetup(
       ? translucentReflectionLight(base.device)
       : undefined,
     translucentLightVolume: translucentLightVolumeOf(items),
-    translucentShadow: {
-      ...projectShadow,
-      materials: translucentShadowOf(items, waterSunTrace),
-      ...(base.edges && { edges: BLEND_SHADOW_EDGES_BINDING }),
-    },
+    translucentShadow,
+    layerMarks: { clipping, graphs, offsets, translucentShadow },
     scene: { rectLights: translucentRectLights, contact: contactShadowsOf(items), sampledFront },
   }
 }
@@ -740,6 +744,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     water,
     front: setup.front,
     radianceMark: setup.radianceMark,
+    layerMarks: setup.layerMarks,
     objectShadow: setup.objectShadow,
     objectShadowCut: cutsWater(setup.world.exclusion, setup.graphs),
     world: setup.world,

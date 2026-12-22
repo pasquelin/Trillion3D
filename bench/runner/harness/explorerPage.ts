@@ -46,6 +46,10 @@ export function explorerOptions(
     bounce: options.bounce === true,
     // Lights the source file carried: the engine declares them alone, the bench can silence them.
     importedLights: options.importedLights !== false,
+    // The translucent surfaces' shadow traced, for every light: two switches a world is opened with.
+    ...(options.translucentShadows
+      ? { shadowTranslucentQuality: 1, shadowTranslucentLocalLights: true }
+      : {}),
     // The tile pass's millisecond budget: without the option, the engine keeps its own default.
     ...(typeof options.textureUploadMs === 'number'
       ? { maxTextureUploadMsPerFrame: options.textureUploadMs }

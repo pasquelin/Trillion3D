@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Translucent shadow pages</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #cfd8e6;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <script type="module">
+      import {
+        createWorld,
+        geometry,
+        light,
+        material,
+        math,
+        object,
+        texture,
+        wrap,
+      } from '../runtime/engine.js'
+
+      // THE SHADOW PAGES OF THE SURFACES SEEN THROUGH (#1411): a still pool of water, two blended panes one behind the
+      // other, all with a strong normal map, and a matte pane of 0.3 opacity, under the fine shadow of a grille, a sun,
+      // a spot and a point light all casting. What the opaque pixels ask holds none of these surfaces' places: a page
+      // not marked for them shows as a coarser shadow on the water or on a pane. The surfaces trace their shadow; with
+      // `quality=0` in the address (`--switch quality=0`) they take the default, one sample of it, but for the pane
+      // behind, whose material traces the sun's. The switches are read as the world opens; nothing moves.
+      const quality = new URLSearchParams(location.search).get('quality') === '0' ? 0 : 1
+      const world = createWorld('view', {
+        controls: 'orbit',
+        shadowTranslucentQuality: quality,
+        shadowTranslucentLocalLights: true,
+      })
+      world.scene.background = math.color('#cfd8e6')
+      world.camera.position.set(0, 3.2, 7.5)
+      world.controls.target.set(0, 0.9, 0)
+
+      // Ripples in both directions, tiled: their slope reaches about 40 degrees.
+      const SIZE = 256
+      const pixels = new Uint8Array(SIZE * SIZE * 4)
+      for (let y = 0; y < SIZE; y++)
+        for (let x = 0; x < SIZE; x++) {
+          const turn = (Math.PI * 2 * 4) / SIZE
+          const dx = 0.6 * Math.cos(x * turn + Math.sin(y * turn)),
+            dy = 0.6 * Math.cos(y * turn)
+          const length = Math.hypot(dx, dy, 1),
+            k = (y * SIZE + x) * 4
+          pixels[k] = Math.round((0.5 - dx / length / 2) * 255)
+          pixels[k + 1] = Math.round((0.5 - dy / length / 2) * 255)
+          pixels[k + 2] = Math.round((0.5 + 1 / length / 2) * 255)
+          pixels[k + 3] = 255
+        }
+      const ripples = texture.data(pixels, SIZE, SIZE, 'rgba')
+      ripples.wrapS = ripples.wrapT = wrap.repeat
+
+      const matte = material.meshStandard({ color: '#b9b2a6', roughness: 0.9 })
+      const dark = material.meshStandard({ color: '#5a3c28', roughness: 0.8 })
+      const block = (size, at, matter) => {
+        const mesh = object.mesh(geometry.box(...size), matter)
+        mesh.position.set(...at)
+        mesh.castShadow = mesh.receiveShadow = true
+        world.scene.add(mesh)
+      }
+      // The pool's floor 0.6 m under its water, the ground round it.
+      block([12, 0.1, 12], [0, -0.65, 0], matte)
+      for (const x of [-4.5, 4.5]) block([3, 0.7, 12], [x, -0.25, 0], matte)
+      block([6, 0.7, 3], [0, -0.25, -4.5], matte)
+      // The grille: bars 4 cm wide, whose shadow a coarse page loses.
+      for (let k = 0; k < 24; k++) block([0.04, 2.6, 0.04], [-2.3 + k * 0.2, 1.4, -1.6], dark)
+      for (let k = 0; k < 6; k++) block([5, 0.04, 0.04], [0, 0.4 + k * 0.42, -1.6], dark)
+
+      // The water: a graph wired to a water output, its normal read in the ripples.
+      const g = material.graph('surface')
+      const slope = g.channel(g.textureSample(ripples, { uv: g.texCoord(0, 3, 3) }), 'rgb')
+      g.output('baseColor', g.constant(0.05, 0.08, 0.1))
+      g.output('opacity', g.constant(0.35))
+      g.output('normal', g.subtract(g.multiply(slope, 2), 1))
+      g.output('scatteringCoefficients', g.constant(0.004, 0.006, 0.008))
+      g.output('absorptionCoefficients', g.constant(0.004, 0.0015, 0.001))
+      g.output('roughness', g.constant(0.3))
+      const water = object.mesh(geometry.plane(6, 6), material.meshStandard({ graph: g }))
+      water.rotation.x = -Math.PI / 2
+      water.position.set(0, 0, 0)
+
+      const pane = (at, look) => {
+        const mesh = object.mesh(
+          geometry.plane(2, 1.8),
+          material.meshStandard({ color: '#e8f0ff', roughness: 0.6, transparent: true, ...look }),
+        )
+        mesh.position.set(...at)
+        mesh.rotation.y = -0.3
+        world.scene.add(mesh)
+      }
+      pane([1.4, 1.1, 1], { opacity: 0.6, normalMap: ripples })
+      pane([0.9, 1.4, -0.4], {
+        opacity: 0.6,
+        normalMap: ripples,
+        translucentDirectionalLightShadowQuality: 1,
+      })
+      pane([-1.5, 1.1, 1], { opacity: 0.3, roughness: 1 })
+
+      const sun = light.directional({ intensity: 2.5, color: '#fff1dc', castShadow: true })
+      sun.position.set(-3, 6, -7)
+      const spot = light.spot({
+        intensity: 60,
+        color: '#ffb45e',
+        distance: 14,
+        outerConeAngle: 0.7,
+        innerConeAngle: 0.4,
+        castShadow: true,
+      })
+      spot.position.set(3, 4, -4.5)
+      spot.target.position.set(0, 0, 0.5)
+      const lamp = light.point({ intensity: 20, color: '#8ec5ff', distance: 9, castShadow: true })
+      lamp.position.set(-1.2, 1.6, -2.6)
+      world.scene.add(
+        water,
+        sun,
+        spot,
+        spot.target,
+        lamp,
+        light.hemisphere({ intensity: 0.4, color: '#cfe0ff', groundColor: '#8a7456' }),
+      )
+    </script>
+  </body>
+</html>

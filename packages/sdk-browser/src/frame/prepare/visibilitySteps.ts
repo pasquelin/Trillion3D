@@ -16,13 +16,25 @@ import { families } from '../../session/host/families.ts'
 import { programsResponsive } from './responsiveTarget.ts'
 import { blendContext } from './contractLight.ts'
 import type { BlendVariant } from '../../blend/variant.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { stageVariant } from '../../diagnostic/experiments/gpuVariant.ts'
 
 type Shaders = Awaited<ReturnType<typeof createWebgpuVisibilityShaders>>
 type Variant = WebgpuPagesRuntime['context']['diagnosticGpuVariant']
 
+/** The blend programs `built` over `items`, once the mark of the shadow pages those layers read is compiled for them (`layerMarksReady`): put
+ *  in place, their first image asks the pages the programs they replace asked. None waited for without a layer or a set of maps. */
+export async function withLayerMarks(
+  rt: WebgpuPagesRuntime,
+  items: readonly BlendedSurface[],
+  built: Awaited<ReturnType<typeof createWebgpuBlendPipelines>>,
+) {
+  if (items.length) await shadowsCode()?.layerMarksReady(rt, built.blendPipelines.layerMarks)
+  return built
+}
+
 /** The blend pipelines of `items`, the transmissive stages among them, on `layout` when the
- *  session has one; a refusal is said and builds none. */
+ *  session has one, their layers' mark compiled (`withLayerMarks`); a refusal is said and builds none. */
 export async function buildBlendPipelines(
   rt: WebgpuPagesRuntime,
   gpuDevice: GPUDevice,
@@ -33,7 +45,7 @@ export async function buildBlendPipelines(
 ) {
   const { vis, diag } = rt
   try {
-    return await createWebgpuBlendPipelines(
+    const built = await createWebgpuBlendPipelines(
       gpuDevice,
       items,
       stageVariant(rt.context.diagnosticGpuVariant),
@@ -46,6 +58,7 @@ export async function buildBlendPipelines(
         ...(world === undefined ? undefined : { world }),
       },
     )
+    return await withLayerMarks(rt, items, built)
   } catch (error) {
     diag.diagnosticFailure('forward-material-pipeline-failed', error)
     return undefined

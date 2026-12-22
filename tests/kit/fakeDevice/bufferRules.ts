@@ -1,5 +1,5 @@
 import { textureExtent } from '../../../packages/sdk-browser/src/gpu/core/textureExtent.ts'
-import { BUFFER, TEXTURE, srgbPair } from './formats.ts'
+import { BUFFER, TEXTURE, isDepthFormat, srgbPair } from './formats.ts'
 import type { TextureInfo } from './textureRules.ts'
 
 /**
@@ -125,12 +125,33 @@ export function checkTextureBufferCopy(
     throw new Error(`${where}: bytesPerRow ${perRow} is not a multiple of 256`)
 }
 
-export function checkCopyTextures(from: TextureInfo | undefined, to: TextureInfo | undefined) {
+/** A copy of `size` between two textures. Of a depth or stencil texture, or a multisampled one, it covers the whole
+ *  mip of both: the device refuses a part. */
+export function checkCopyTextures(
+  source: GPUTexelCopyTextureInfo,
+  target: GPUTexelCopyTextureInfo,
+  size: GPUExtent3D,
+  from: TextureInfo | undefined,
+  to: TextureInfo | undefined,
+) {
   const where = `[CopyTextureToTexture ${name(from)} -> ${name(to)}]`
   needs(where, from, TEXTURE.COPY_SRC, 'CopySrc')
   needs(where, to, TEXTURE.COPY_DST, 'CopyDst')
   if (from && to && !srgbPair(from.format, to.format))
     throw new Error(`${where}: ${from.format} and ${to.format} do not copy into one another`)
+  const [width, height] = textureExtent(size)
+  for (const [at, info] of [
+    [source, from],
+    [target, to],
+  ] as const) {
+    if (!info || (!isDepthFormat(info.format) && info.sampleCount === 1)) continue
+    const mip = at.mipLevel ?? 0,
+      whole = [Math.max(1, info.width >> mip), Math.max(1, info.height >> mip)]
+    if (width !== whole[0] || height !== whole[1])
+      throw new Error(
+        `${where}: ${width}×${height} does not cover the entire subresource ${whole.join('×')} of ${name(info)} in ${info.format}`,
+      )
+  }
 }
 
 /** `count` queries of a query set from `first` resolved into a buffer: its first query and its range

@@ -10,12 +10,8 @@
  * The light grid is pruned (`pagedShadowPruneLightGrid`, `projection/lightGridWgsl.ts`) into the shadowed
  * lights' grid after the clears: the pixel and froxel passes walk only the lights that have a map, and stop at
  * the first single-page light, which the coarse marking marks; the projection reads the same grid.
- * Where the project traces the translucent surfaces' shadow (`shadowTranslucentQuality`) and a
- * translucent front layer is in hand (`PagedShadowMarkingFront`), and where the thin water drew a depth
- * before the marking (`PagedShadowMarkingView.water`), that pass is the program that also marks the suns'
- * pages of the surface that layer holds in front of each pixel, and of the water's surface.
- * The froxel marking marks the water's surface in a second pass of its own, the suns' pages alone
- * (`froxel/froxelMarking.ts`).
+ * The blended surfaces and the water, which the deferred buffers do not hold, are marked after it by a render pass that draws them
+ * (`encodeLayerMarks`, `layerMarks/layerMarksPass.ts`), whichever of the pixels or the froxels marks the others.
  *
  * Per-page passes (the page table clears) go through a per-page dispatcher: ids
  * binned by their finest mip level (`pagedShadowCachePerPageBins`), uploaded into `res.perPageIds`, one dispatch per
@@ -74,9 +70,8 @@ import {
   PAGED_SHADOW_COARSE_SPECS,
   PAGED_SHADOW_INIT_RECT_SPECS,
   PAGED_SHADOW_MARK_PIXELS_GROUP_XY,
-  PAGED_SHADOW_FRONT_DEPTH_BINDING,
+  PAGED_SHADOW_MARKING_BINDING,
   PAGED_SHADOW_STRANDS_MARKING_BINDING,
-  PAGED_SHADOW_WATER_DEPTH_BINDING,
   PAGED_SHADOW_PER_PAGE_GROUP_XY,
   PAGED_SHADOW_PIXELS_SPECS,
   pagedShadowResetPageTableWgsl,
@@ -111,19 +106,19 @@ import {
   FROXEL_ARGS_ENTRY,
   FROXEL_ARGS_WGSL,
   FROXEL_BUILD_ENTRY,
-  FROXEL_SCENE_BINDING,
-  froxelBuildWgsl,
+  FROXEL_BUILD_WGSL,
 } from './froxel/froxelBuildWgsl.ts'
 import {
   createFroxelMarking,
   type FroxelMarking,
   FROXEL_ARGS_LABEL,
   FROXEL_MARK_LABEL,
-  froxelBuildLabel,
+  FROXEL_BUILD_LABEL,
   type FroxelMarkContext,
   type FroxelPipes,
   type TablesGroup,
 } from './froxel/froxelMarking.ts'
+import { releaseSized, sizedTexture, type SizedTexture } from '../../../gpu/core/sizedTexture.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 import { FROXEL_MARK_ENTRY, pagedShadowFroxelPageMarkingWgsl } from './froxel/froxelMarkWgsl.ts'
 
@@ -336,12 +331,8 @@ export interface PagedShadowMarkingView {
   viewToShifted: ArrayLike<number>
   /** The map view's origin shift (−camera position), double precision, split high/low. */
   originShift: [number, number, number]
-  /** The translucent front layer, where the pass marks from it (`pagedShadowPixelPageMarkingWgsl` `front`);
-   *  none: the program without it runs. */
-  front?: PagedShadowMarkingFront
-  /** The scene's depth with the thin water drawn into it, where the pass marks the water's
-   *  surface (`pagedShadowPixelPageMarkingWgsl` `water`); none: the program without it runs. */
-  water?: GPUTextureView
+  /** Whether the suns' shadow on the water is the projection's (`thinWaterPagedShadowFiltering`), a trace at the pushed point. */
+  waterSunProjected?: boolean
   /** The hair strands of the view, where it holds valid ones: their pages are marked after the
    *  surfaces', from either the pixels or the froxels (`pagedShadowPixelPageMarkingWgsl` input `strands`). */
   hair?: HairShadowSource
@@ -364,20 +355,6 @@ export interface PagedShadowMarkingSamples {
 /** The samples of the nearest translucent layer, and the depth of the layer they stand on. */
 export interface PagedShadowMarkingFrontSamples extends PagedShadowMarkingSamples {
   depth: GPUTextureView
-}
-
-/** The translucent front layer, as the marking reads it: the image before's, or the image's own. */
-export interface PagedShadowMarkingFront {
-  /** The Hi-Z's level 0, both layers (`HIZ_FRONT_LAYER`): zero depth where no translucent surface lay. */
-  depth: GPUTextureView
-  /** Whether the layer is this image's own, drawn before the marking: read at the pixel, with no
-   *  reprojection; else the image before's. */
-  sameImage: boolean
-  /** The view-projection of the image before, referred to this image's eye (`matrixAtRenderOrigin`),
-   *  column-major. */
-  previousViewProjection: Float64Array
-  /** The size that image drew its layer at. */
-  size: [number, number]
 }
 
 export interface PagedShadowMarkingFrame {
@@ -420,42 +397,13 @@ const RECT_LABEL = 'pagedShadow.initPageRects',
   DENSE_LABEL = 'pagedShadow.markDense',
   PRUNE_LABEL = 'pagedShadow.pruneLightGrid',
   PIXELS_LABEL = 'pagedShadow.markPagesFromPixels'
-/** The pixel pass's programs, by the layers they mark (the translucent front layer's marks bit 0, the
- *  water's bit 1), or none, over the surfaces; and the one over the hair strands (input `strands`). */
-const PIXELS_VARIANTS = ['pixels', 'pixelsFront', 'pixelsWater', 'pixelsFrontWater'] as const
-type PixelsVariant = (typeof PIXELS_VARIANTS)[number] | 'pixelsStrands'
-/** The index of the variant that marks the `front` layer and the `water`. */
-const pixelsIndex = (front: boolean, water: boolean) => (front ? 1 : 0) | (water ? 2 : 0)
-/** The variant of the pixel pass of `input` that marks the `front` layer and the `water` (the
- *  strands' marks neither). */
-const pixelsVariant = (
-  front: boolean,
-  water: boolean,
-  input: PagedShadowInputType = 'gbuffer',
-): PixelsVariant =>
-  input === 'strands' ? 'pixelsStrands' : PIXELS_VARIANTS[pixelsIndex(front, water)]
-/** The label of that variant's pipe and groups: the pass's, the variant's name past `pixels` (a
- *  suffix for each layer it marks, or the strands'); made where a pipe or group is, not each frame. */
-const pixelsLabel = (
-  front: boolean,
-  water: boolean,
-  throttled = false,
-  input: PagedShadowInputType = 'gbuffer',
-) =>
-  PIXELS_LABEL +
-  pixelsVariant(front, water, input).slice('pixels'.length) +
-  (throttled ? 'Throttled' : '')
-/** The key of a variant's pipe in `held`: the compute throttle's programs (`throttled`) are pipes of their
- *  own, the frame picks the pair it runs; their bind groups are the plain ones' (same bindings). */
-const pixelsPipeKey = (
-  front: boolean,
-  water: boolean,
-  throttled: boolean,
-  input: PagedShadowInputType,
-) =>
-  throttled
-    ? (`${pixelsVariant(front, water, input)}Throttled` as const)
-    : pixelsVariant(front, water, input)
+/** The pixel pass's programs, by the pixels they mark: the surfaces', or the hair strands' (input `strands`). */
+type PixelsVariant = 'pixels' | 'pixelsStrands'
+const pixelsVariant = (input: PagedShadowInputType): PixelsVariant =>
+  input === 'strands' ? 'pixelsStrands' : 'pixels'
+/** The label of that program's pipe and groups; made where a pipe or group is, not each frame. */
+const pixelsLabel = (input: PagedShadowInputType, throttled = false) =>
+  PIXELS_LABEL + pixelsVariant(input).slice('pixels'.length) + (throttled ? 'Throttled' : '')
 
 /** The bind group layouts of the marking's kernels, the entries of the group past the tables'. */
 const clearGroups = (tables: GPUBindGroupLayoutEntry[], written: readonly unknown[]) => [
@@ -465,36 +413,29 @@ const clearGroups = (tables: GPUBindGroupLayoutEntry[], written: readonly unknow
     ...written.map((_, n) => computeBufferEntry(4 + n, 'storage')),
   ],
 ]
-const froxelBuildGroups = (water: boolean) => [
-  [
-    computeTextureEntry(0, 'depth'),
-    computeUniformEntry(1),
-    computeBufferEntry(2, 'storage'),
-    ...(water ? [computeTextureEntry(FROXEL_SCENE_BINDING, 'depth')] : []),
-  ],
+const froxelBuildGroups = () => [
+  [computeTextureEntry(0, 'depth'), computeUniformEntry(1), computeBufferEntry(2, 'storage')],
 ]
 const froxelArgsGroups = () => [
   [computeUniformEntry(0), computeBufferEntry(1, 'storage'), computeBufferEntry(2, 'storage')],
 ]
-/** The layout entries the froxel and pixel marking passes share past their own: the view (3), the lights' buffers (4 to 7) and the marking's parameters (8). */
-const lightsLayout = () => [
-  computeUniformEntry(3),
-  computeBufferEntry(4, 'read-only-storage'),
-  computeBufferEntry(5, 'read-only-storage'),
-  computeBufferEntry(6, 'read-only-storage'),
-  computeBufferEntry(7, 'read-only-storage'),
-  computeUniformEntry(8),
-]
+/** The layout entries every pass that marks a position shares past its own (`PAGED_SHADOW_MARKING_BINDING`), seen by `stage`. */
+export const markingLightsLayout = (stage: GPUShaderStageFlags = COMPUTE) => {
+  const at = PAGED_SHADOW_MARKING_BINDING
+  return [
+    computeUniformEntry(at.view, {}, stage),
+    computeBufferEntry(at.directLights, 'read-only-storage', stage),
+    computeBufferEntry(at.tileLights, 'read-only-storage', stage),
+    computeBufferEntry(at.lightIds, 'read-only-storage', stage),
+    computeUniformEntry(at.sunIds, {}, stage),
+    computeUniformEntry(at.params, {}, stage),
+  ]
+}
 const froxelMarkGroups = (tables: GPUBindGroupLayoutEntry[]) => [
   tables,
-  [computeUniformEntry(0), computeBufferEntry(1, 'read-only-storage'), ...lightsLayout()],
+  [computeUniformEntry(0), computeBufferEntry(1, 'read-only-storage'), ...markingLightsLayout()],
 ]
-const pixelsGroups = (
-  tables: GPUBindGroupLayoutEntry[],
-  front: boolean,
-  water: boolean,
-  input: PagedShadowInputType,
-) => [
+const pixelsGroups = (tables: GPUBindGroupLayoutEntry[], input: PagedShadowInputType) => [
   tables,
   [
     ...(input === 'strands'
@@ -510,11 +451,7 @@ const pixelsGroups = (
           computeTextureEntry(1, 'unfilterable-float'),
           computeTextureEntry(2, 'uint'),
         ]),
-    ...lightsLayout(),
-    ...(front
-      ? [computeTextureEntry(PAGED_SHADOW_FRONT_DEPTH_BINDING, 'unfilterable-float', '2d-array')]
-      : []),
-    ...(water ? [computeTextureEntry(PAGED_SHADOW_WATER_DEPTH_BINDING, 'depth')] : []),
+    ...markingLightsLayout(),
   ],
 ]
 
@@ -527,12 +464,10 @@ type HeldPipes = Partial<
     | 'rect'
     | 'coarse'
     | 'dense'
-    | PixelsVariant
     | `${PixelsVariant}${'' | 'Throttled'}${'' | 'NoLocals'}`
     | 'samples'
     | 'samplesThrottled'
     | 'froxelBuild'
-    | 'froxelWaterBuild'
     | 'froxelArgs'
     | 'froxelMark'
     | 'froxelMarkThrottled',
@@ -540,24 +475,20 @@ type HeldPipes = Partial<
   >
 >
 
-/** The key of the froxel build of the scene's froxels, or of the water's, in `held`. */
-const froxelBuildVariant = (water: boolean) => (water ? 'froxelWaterBuild' : 'froxelBuild')
-
-/** The froxels' build — the scene's and, over the water's depth, the water's —, the arguments of the
- *  marking over them and the marking itself (`froxel/`), where the view marks the pages from the
- *  froxels; each made when first asked, into `held`. */
+/** The froxels' build, the arguments of the marking over them and the marking itself (`froxel/`), where the view marks the pages from
+ *  the froxels; each made when first asked, into `held`. */
 const froxelMarkingPipes = (
   device: GPUDevice,
   layout: PagedShadowLayout,
   held: HeldPipes,
 ): FroxelPipes => ({
-  froxelBuild: (water = false) =>
-    (held[froxelBuildVariant(water)] ??= pagedShadowComputePipe(
+  froxelBuild: () =>
+    (held.froxelBuild ??= pagedShadowComputePipe(
       device,
-      froxelBuildLabel(water),
-      froxelBuildWgsl(water),
+      FROXEL_BUILD_LABEL,
+      FROXEL_BUILD_WGSL,
       FROXEL_BUILD_ENTRY,
-      froxelBuildGroups(water),
+      froxelBuildGroups(),
     )),
   froxelArgs: () =>
     (held.froxelArgs ??= pagedShadowComputePipe(
@@ -664,23 +595,17 @@ function pixelPipes(
   entries: MarkingEntries,
 ) {
   return {
-    /** The pixel pass; `front`, `water`, `throttled` and the `input` (`inputType.ts`) pick its program. */
-    pixels: (
-      front = false,
-      water = false,
-      throttled = false,
-      input: PagedShadowInputType = 'gbuffer',
-      locals = true,
-    ) =>
-      (held[
-        `${pixelsPipeKey(front, water, throttled, input)}${locals ? '' : 'NoLocals'}` as keyof HeldPipes
-      ] ??= pagedShadowComputePipe(
-        device,
-        pixelsLabel(front, water, throttled, input) + (locals ? '' : 'NoLocals'),
-        pagedShadowPixelPageMarkingWgsl(layout, front, water, throttled, input, locals),
-        'pagedShadowMarkPagesFromPixels',
-        pixelsGroups(entries(PAGED_SHADOW_PIXELS_SPECS), front, water, input),
-      )),
+    /** The pixel pass; `throttled`, the `input` (`inputType.ts`) and `locals` pick its program. The compute throttle's are pipes of their
+     *  own; their bind groups are the plain ones' (same bindings). */
+    pixels: (throttled = false, input: PagedShadowInputType = 'gbuffer', locals = true) =>
+      (held[`${pixelsVariant(input)}${throttled ? 'Throttled' : ''}${locals ? '' : 'NoLocals'}`] ??=
+        pagedShadowComputePipe(
+          device,
+          pixelsLabel(input, throttled) + (locals ? '' : 'NoLocals'),
+          pagedShadowPixelPageMarkingWgsl(layout, throttled, input, locals),
+          'pagedShadowMarkPagesFromPixels',
+          pixelsGroups(entries(PAGED_SHADOW_PIXELS_SPECS), input),
+        )),
     /** The marks of the local lights' pages from the sampled lighting's samples. */
     samples: (throttled = false) =>
       (held[throttled ? 'samplesThrottled' : 'samples'] ??= pagedShadowComputePipe(
@@ -698,7 +623,7 @@ function pixelPipes(
               'read-only-storage',
             ),
             computeBufferEntry(PAGED_SHADOW_SAMPLE_MARKING_BINDING.lightIds, 'read-only-storage'),
-            computeBufferEntry(PAGED_SHADOW_SAMPLE_MARKING_BINDING.sunIds, 'read-only-storage'),
+            computeUniformEntry(PAGED_SHADOW_SAMPLE_MARKING_BINDING.sunIds),
             computeUniformEntry(PAGED_SHADOW_SAMPLE_MARKING_BINDING.marking),
             computeUniformEntry(SAMPLED_BINDINGS.params),
             computeTextureEntry(PAGED_SHADOW_SAMPLE_MARKING_BINDING.samples, 'uint'),
@@ -740,13 +665,26 @@ export function pagedShadowMarkingPipes(device: GPUDevice, layout: PagedShadowLa
 export interface PagedShadowMarking {
   /** Records the marking's dispatches into `pass` (uniform/id uploads go through the queue). */
   encode(pass: GPUComputePassEncoder, frame: PagedShadowMarkingFrame): void
+  /** The marking's parameters, those of the frame encoded last: what the blended surfaces' marks read (`layerMarks/layerMarksPass.ts`). */
+  readonly params: GPUBuffer
+  /** The target of the blended layers' marks, of `size` cells at least: the largest asked is kept, so that a view and a capture that
+   *  alternate make none again — nothing is read of it, and each draws within its own viewport. None past the device's texture edge. */
+  layerCells(size: readonly [number, number]): GPUTextureView | undefined
   /** The atlas buffer of the classic shadow maps' tiles (`ATLAS_MAP_WORDS` a map), written by the dense marking; none while the maps are virtual or the marking did not run this frame (its pipeline compiling). */
   atlasBuffer(): GPUBuffer | undefined
   destroy(): void
 }
 
 /** A pixel stride of the marking, held to [1, 128] as the setting's own range. */
-const markStride = (stride: number) => clamp(stride, 1, 128)
+export const markStride = (stride: number) => clamp(stride, 1, 128)
+
+/** The target the blended layers' marks are drawn over, a texel a cell of the marking's stride (`layerMarks/layerMarksPass.ts`). */
+export const LAYER_CELLS_FORMAT: GPUTextureFormat = 'r8unorm'
+const layerCellsSpec = () => ({
+  label: 'pagedShadow.marking.layerCells',
+  format: LAYER_CELLS_FORMAT,
+  usage: GPUTextureUsage.RENDER_ATTACHMENT,
+})
 /** The marking's groups over the tables of a frame set (`pagedShadowPerFrameSet`), made as asked. */
 interface TableGroups {
   clear: Partial<Record<PagedShadowClearStep, GPUBindGroup>>
@@ -760,19 +698,26 @@ interface TableGroups {
 }
 const newTableGroups = (): TableGroups => ({ clear: {}, pixels: {} })
 
-/** The marking's parameters of `frame`, laid as the uniform: `f` and `u` are the two views of its
+/** @internal The marking's parameters of `frame`, laid as the uniform: `f` and `u` are the two views of its
  *  words. */
-function fillMarkingParams(f: Float32Array, u: Uint32Array, frame: PagedShadowMarkingFrame) {
+export function fillMarkingParams(
+  f: Float32Array,
+  u: Uint32Array,
+  frame: Pick<
+    PagedShadowMarkingFrame,
+    'view' | 'settings' | 'perspective' | 'claimed' | 'singleMaps'
+  >,
+) {
   f.fill(0)
   const v = frame.view
   const s = frame.settings ?? PAGED_SHADOW_DEFAULT_SHADOWS
-  f[50] = s.shadowPageDilationBorderSizeDirectional
-  f[51] = s.shadowPageDilationBorderSizeLocal
-  u[52] = markStride(s.shadowPageMarkingPixelStrideX)
-  u[53] = markStride(s.shadowPageMarkingPixelStrideY)
-  u[54] = s.shadowCullBackfacingPixels ? 1 : 0
-  f[55] = s.shadowFirstPersonPixelRequestBias
-  u[56] = s.shadowFirstPersonRequestMinLevelClamp
+  f[40] = s.shadowPageDilationBorderSizeDirectional
+  f[41] = s.shadowPageDilationBorderSizeLocal
+  u[42] = markStride(s.shadowPageMarkingPixelStrideX)
+  u[43] = markStride(s.shadowPageMarkingPixelStrideY)
+  u[44] = s.shadowCullBackfacingPixels ? 1 : 0
+  f[45] = s.shadowFirstPersonPixelRequestBias
+  u[46] = s.shadowFirstPersonRequestMinLevelClamp
   if (v) {
     copyMatrix4(f, v.viewToClip)
     pagedShadowWriteDepthFromDeviceZ(f, 16, f, frame.perspective)
@@ -782,17 +727,17 @@ function fillMarkingParams(f: Float32Array, u: Uint32Array, frame: PagedShadowMa
     u[30] = v.viewSize[0]
     u[31] = v.viewSize[1]
     u[23] = v.sunMapCount
-    const front = v.front
-    if (front) {
-      copyMatrix4(f, front.previousViewProjection, 32)
-      f[48] = front.size[0]
-      f[49] = front.size[1]
-      u[57] = front.sameImage ? 1 : 0
+    // The eye and the forward axis in the shifted space: the view's origin and its +z.
+    for (let k = 0; k < 3; k++) {
+      f[32 + k] = v.viewToShifted[12 + k]
+      f[36 + k] = v.viewToShifted[8 + k]
     }
+    u[35] = frame.perspective ? 0 : 1
+    u[39] = v.waterSunProjected ? 1 : 0
   }
   // The number of page rects to clear, and where the claimed maps lie.
   u[27] = frame.claimed * PAGED_SHADOW_MIPS
-  u[58] = frame.singleMaps
+  u[47] = frame.singleMaps
 }
 
 /** One dispatch of `p` in `pass`: its tables' group `g0`, the view's `g1` when it has one,
@@ -811,34 +756,40 @@ function dispatch(
   dispatchRows(pass, groups)
 }
 
+/** The entries of `PAGED_SHADOW_MARKING_BINDING` over the view `of` answers and the marking's `params`. */
+export const markingLightEntries = (
+  of: () => PagedShadowMarkingView | undefined,
+  params: () => GPUBuffer | undefined,
+) => {
+  const at = PAGED_SHADOW_MARKING_BINDING
+  return [
+    bufferEntry(at.view, () => of()?.view),
+    bufferEntry(at.directLights, () => of()?.directLights),
+    // The light grid pruned (`pagedShadowPruneLightGrid`): the walk reads it as the engine's, `tileLights`.
+    bufferEntry(at.tileLights, () => of()?.lightGrid),
+    bufferEntry(at.lightIds, () => of()?.lightPagedShadowIds),
+    bufferEntry(at.sunIds, () => of()?.sunMapIds),
+    bufferEntry(at.params, params),
+  ]
+}
+
 /** The pixel pass's view group (group 1): its entries read the frame's `view` (its strands for the
  *  input `strands`), the group made again when a resource they name moved (`entriesMoved`). A view
  *  marking both inputs holds one of these for each. */
 function createPixelsView(device: GPUDevice, params: GPUBuffer) {
   let view: PagedShadowMarkingView | undefined, viewGroup: GPUBindGroup | undefined
   const viewBound = createWebgpuBindIdentity()
-  const lightEntries = [
-    bufferEntry(3, () => view?.view),
-    bufferEntry(4, () => view?.directLights),
-    // The light grid pruned (`pagedShadowPruneLightGrid`): the walk reads it as the engine's, `tileLights`.
-    bufferEntry(5, () => view?.lightGrid),
-    bufferEntry(6, () => view?.lightPagedShadowIds),
-    bufferEntry(7, () => view?.sunMapIds),
-    bufferEntry(8, () => params),
-  ]
-  const viewEntries = [
-    resourceEntry(0, () => view?.depth),
-    resourceEntry(1, () => view?.normalRough),
-    resourceEntry(2, () => view?.flags),
-    ...lightEntries,
-  ]
-  const frontEntry = resourceEntry(PAGED_SHADOW_FRONT_DEPTH_BINDING, () => view?.front?.depth),
-    waterEntry = resourceEntry(PAGED_SHADOW_WATER_DEPTH_BINDING, () => view?.water)
+  const lightEntries = markingLightEntries(
+    () => view,
+    () => params,
+  )
   const entriesOf = {
-    pixels: viewEntries,
-    pixelsFront: [...viewEntries, frontEntry],
-    pixelsWater: [...viewEntries, waterEntry],
-    pixelsFrontWater: [...viewEntries, frontEntry, waterEntry],
+    pixels: [
+      resourceEntry(0, () => view?.depth),
+      resourceEntry(1, () => view?.normalRough),
+      resourceEntry(2, () => view?.flags),
+      ...lightEntries,
+    ],
     pixelsStrands: [
       resourceEntry(PAGED_SHADOW_STRANDS_MARKING_BINDING.hairDepth, () => view?.hair?.hairDepth),
       ...lightEntries,
@@ -847,19 +798,17 @@ function createPixelsView(device: GPUDevice, params: GPUBuffer) {
     ],
   } satisfies Record<PixelsVariant, GPUBindGroupEntry[]>
   return {
-    /** The pixel pass's group 1 over `v` for `input`: with the front layer's depth and the water's
-     *  where `v` holds them, or over its strands. */
+    /** The pixel pass's group 1 over `v` for `input`: its surfaces, or its strands. */
     group(
       p: PagedShadowComputePipe,
       v: PagedShadowMarkingView,
       input: PagedShadowInputType = 'gbuffer',
     ) {
       view = v
-      const variant = pixelsVariant(!!v.front, !!v.water, input)
-      const entries = (viewBound.entries[0] = entriesOf[variant])
+      const entries = (viewBound.entries[0] = entriesOf[pixelsVariant(input)])
       if (viewBound.entriesMoved(p.groups[1])) viewGroup = undefined
       return (viewGroup ??= device.createBindGroup({
-        label: pixelsLabel(!!v.front, !!v.water, false, input),
+        label: pixelsLabel(input),
         layout: p.groups[1],
         entries,
       }))
@@ -1018,6 +967,7 @@ function resetPageTables(
 /** What the marking holds past its buffers: the kernels' pipes, their groups and the parts that
  *  mark. */
 interface MarkingState {
+  layerCells?: SizedTexture | undefined
   device: GPUDevice
   res: PagedShadowResources
   params: GPUBuffer
@@ -1056,9 +1006,8 @@ const tablesGroup =
 
 /** What the marking marks past the coarse pages: nothing where `shadowMarkPixelPages` is off (the
  *  pages of the view are not asked), else the pages from the pixels or, with
- *  `shadowMarkPagesUseFroxels`, from the froxels, which read the water's depth (the suns' pages of
- *  its surface) but not the front layer. */
-export const viewMarking = (shadows: ShadowValues): 'none' | 'pixels' | 'froxels' | 'dense' =>
+ *  `shadowMarkPagesUseFroxels`, from the froxels. */
+export const viewMarking = (shadows: ShadowValues) =>
   !shadows.shadowVirtualEnable
     ? 'dense'
     : !shadows.shadowMarkPixelPages
@@ -1066,6 +1015,9 @@ export const viewMarking = (shadows: ShadowValues): 'none' | 'pixels' | 'froxels
       : shadows.shadowMarkPagesUseFroxels
         ? 'froxels'
         : 'pixels'
+
+/** What a marking marks past the coarse pages (`viewMarking`). */
+export type PagedShadowViewMarking = ReturnType<typeof viewMarking>
 
 /** The marks from the pixels of the view `v`, one group a tile. */
 function markFromPixels(
@@ -1078,17 +1030,14 @@ function markFromPixels(
 ) {
   const stridedX = ceilDiv(v.viewSize[0], markStride(s.shadowPageMarkingPixelStrideX)),
     stridedY = ceilDiv(v.viewSize[1], markStride(s.shadowPageMarkingPixelStrideY))
-  const front = !!v.front,
-    water = !!v.water
   // With the samples marking the local lights' pages, the pixel pass leaves those out.
   const locals = !v.samples
-  const pixels = state.pipes.pixels(front, water, throttled, 'gbuffer', locals)
-  const key = pixelsVariant(front, water)
-  groups.pixels[key] ??= state.group(pixelsLabel(front, water), pixels, PAGED_SHADOW_PIXELS_SPECS)
+  const pixels = state.pipes.pixels(throttled, 'gbuffer', locals)
+  groups.pixels.pixels ??= state.group(pixelsLabel('gbuffer'), pixels, PAGED_SHADOW_PIXELS_SPECS)
   dispatch(
     pass,
     pixels,
-    groups.pixels[key],
+    groups.pixels.pixels,
     state.pixelsView.group(pixels, v),
     // A group a tile, in rows: the kernel reads its tile back (`pagedShadowMarkPagesFromPixels`).
     ceilDiv(stridedX, PAGED_SHADOW_MARK_PIXELS_GROUP_XY) *
@@ -1128,10 +1077,10 @@ function markFromStrands(
   groups: TableGroups,
   throttled: boolean,
 ) {
-  const strands = state.pipes.pixels(false, false, throttled, 'strands')
+  const strands = state.pipes.pixels(throttled, 'strands')
   if (!strands.pipeline) return
   groups.pixels.pixelsStrands ??= state.group(
-    pixelsLabel(false, false, false, 'strands'),
+    pixelsLabel('strands'),
     strands,
     PAGED_SHADOW_PIXELS_SPECS,
   )
@@ -1202,32 +1151,14 @@ function releaseDense(held: MarkingState['dense']) {
   held.buffer = held.rects = held.group = undefined
 }
 
-/** The marking's dispatches of `frame` into `pass`. */
-function encodeMarking(
+/** The raster marks cleared, the page rects set to empty, the compute throttle where it runs, then the page table and its flags cleared. */
+function clearMarks(
   state: MarkingState,
   pass: GPUComputePassEncoder,
   frame: PagedShadowMarkingFrame,
+  groups: TableGroups,
 ) {
-  const { device, params, pipes, clears } = state
-  const mapCount = frame.mapCount
-  const s = frame.settings ?? PAGED_SHADOW_DEFAULT_SHADOWS
-  const marking = viewMarking(s)
-  // The froxels' buffers (the water's with the scene's) are held while the marking is from them, a
-  // frame without a map included.
-  if (marking !== 'froxels') state.froxels.destroy()
-  state.dense.marked = false
-  // The atlas buffer is held while the maps are classic.
-  if (marking !== 'dense') releaseDense(state.dense)
-  // No shadow map: nothing to mark.
-  if (mapCount === 0) return
-  fillMarkingParams(state.paramF32, state.paramU32, frame)
-  writeChanged(device, params, state.paramU32, 0, state.paramU32.length)
-  writePerPage(clears, frame.perPage)
-  // The page requests, the receiver cover and the raster marks cleared, the page rects set to empty,
-  // then the page table and its flags cleared.
-  resetPageTables(clears, pass, 'requests', frame.perPage)
-  resetPageTables(clears, pass, 'receiver', frame.perPage)
-  const groups = clears.tableGroups()
+  const { pipes, clears } = state
   const rasterMarks = pipes.rasterMarks()
   groups.rasterMarks ??= state.group(
     RASTER_MARKS_LABEL,
@@ -1252,6 +1183,34 @@ function encodeMarking(
   )
   frame.afterRects?.(pass)
   resetPageTables(clears, pass, 'tables', frame.perPage)
+}
+
+/** The marking's dispatches of `frame` into `pass`. */
+function encodeMarking(
+  state: MarkingState,
+  pass: GPUComputePassEncoder,
+  frame: PagedShadowMarkingFrame,
+) {
+  const { device, params, pipes, clears } = state
+  const mapCount = frame.mapCount
+  const s = frame.settings ?? PAGED_SHADOW_DEFAULT_SHADOWS
+  const marking = viewMarking(s)
+  // The froxels' buffers are held while the marking is from them, a
+  // frame without a map included.
+  if (marking !== 'froxels') state.froxels.destroy()
+  state.dense.marked = false
+  // The atlas buffer is held while the maps are classic.
+  if (marking !== 'dense') releaseDense(state.dense)
+  // No shadow map: nothing to mark.
+  if (mapCount === 0) return
+  fillMarkingParams(state.paramF32, state.paramU32, frame)
+  writeChanged(device, params, state.paramU32, 0, state.paramU32.length)
+  writePerPage(clears, frame.perPage)
+  // The page requests and the receiver cover cleared, then the rest (`clearMarks`).
+  resetPageTables(clears, pass, 'requests', frame.perPage)
+  resetPageTables(clears, pass, 'receiver', frame.perPage)
+  const groups = clears.tableGroups()
+  clearMarks(state, pass, frame, groups)
   // The shadowed lights' grid: the marking and the projection both read it, whatever the projection holds.
   if (frame.view?.gridCells) state.prune.encode(pass, pipes.prune(), frame.view)
   // The coarse pages after the clears: pixel marks must be able to overwrite its plain stores.
@@ -1272,6 +1231,28 @@ function encodeMarking(
   }
   // The strands' pages after the surfaces', whichever marked them.
   if (v.hair) markFromStrands(state, pass, v, v.hair, groups, !!frame.throttled)
+}
+
+/** Destroys what the marking holds; nothing of the last frame's view stays held past it. */
+function releaseMarking(state: MarkingState) {
+  state.params.destroy()
+  state.clears.perPage.destroy()
+  state.froxels.destroy()
+  releaseDense(state.dense)
+  state.pixelsView.release()
+  state.strandsView.release()
+  state.samplesView.release()
+  state.frontSamplesView.release()
+  state.prune.release()
+  state.layerCells = releaseSized(state.device, state.layerCells)
+}
+
+/** The target of the layers' marks, grown to `width` by `height` cells where it is smaller. */
+function layerCellsOf(state: MarkingState, [width, height]: readonly [number, number]) {
+  const [heldWidth, heldHeight] = state.layerCells?.size ?? [0, 0]
+  const size = [Math.max(width, heldWidth), Math.max(height, heldHeight)] as const
+  state.layerCells = sizedTexture(state.device, state.layerCells, size, layerCellsSpec())
+  return state.layerCells?.view
 }
 
 export function createPagedShadowMarking(
@@ -1325,18 +1306,9 @@ export function createPagedShadowMarking(
   }
   return {
     encode: (pass, frame) => encodeMarking(state, pass, frame),
+    params,
+    layerCells: (size) => layerCellsOf(state, size),
     atlasBuffer: () => (state.dense.marked ? state.dense.rects : undefined),
-    destroy() {
-      params.destroy()
-      perPage.destroy()
-      state.froxels.destroy()
-      releaseDense(state.dense)
-      // Nothing of the last frame's view held past the marking.
-      state.pixelsView.release()
-      state.strandsView.release()
-      state.samplesView.release()
-      state.frontSamplesView.release()
-      state.prune.release()
-    },
+    destroy: () => releaseMarking(state),
   }
 }

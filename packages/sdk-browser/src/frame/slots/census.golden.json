@@ -72,67 +72,67 @@
     "full blend": {
       "bindGroupLayouts": "7mGTfdlE42YB 4",
       "pipelineLayouts": "bJrqZxDQYLWx 3",
-      "pipelines": "kiTCoeZxQv8S 6"
+      "pipelines": "AVpSZgtQwUtu 6"
     },
     "full opaque": {
       "bindGroupLayouts": "PdfVEHR6roq8 4",
       "pipelineLayouts": "YP8tTB8CecAS 9",
-      "pipelines": "vr-_3UZedCNu 9"
+      "pipelines": "9vCfHOWc2OyP 9"
     },
     "full opaque with the bounce": {
       "bindGroupLayouts": "09F3tkU3sq0D 4",
       "pipelineLayouts": "s0sRTK4vYiSy 9",
-      "pipelines": "i1p1FiZ3BDWW 9"
+      "pipelines": "dzvvT2OGFX5V 9"
     },
     "lobeless blend": {
       "bindGroupLayouts": "7mGTfdlE42YB 4",
       "pipelineLayouts": "bJrqZxDQYLWx 3",
-      "pipelines": "iSR6y9QOjber 6"
+      "pipelines": "JGZxhNk7o0na 6"
     },
     "lobeless opaque": {
       "bindGroupLayouts": "GjFksOdCYKCX 4",
       "pipelineLayouts": "elbSnn3ssdxg 9",
-      "pipelines": "qP4xyzvm7C4T 9"
+      "pipelines": "7tWGpIyTQzLl 9"
     },
     "lobeless opaque with the bounce": {
       "bindGroupLayouts": "J0B1Nvf4NRHG 4",
       "pipelineLayouts": "dsObmfMvH2c0 9",
-      "pipelines": "8CRpOXHddX6h 9"
+      "pipelines": "OJ7rJNh1yruZ 9"
     },
     "sampled blend": {
       "bindGroupLayouts": "7mGTfdlE42YB 4",
       "pipelineLayouts": "bJrqZxDQYLWx 3",
-      "pipelines": "kiTCoeZxQv8S 6"
+      "pipelines": "AVpSZgtQwUtu 6"
     },
     "sampled opaque": {
       "bindGroupLayouts": "KUW6JdzmPS_O 4",
       "pipelineLayouts": "75l9vOVJ4H0T 9",
-      "pipelines": "o3jJtlXEByLm 9"
+      "pipelines": "uGhZjA8ZN-h0 9"
     },
     "sampled opaque with the bounce": {
       "bindGroupLayouts": "81dGILnuB-KA 4",
       "pipelineLayouts": "6HwoJUamJGM0 9",
-      "pipelines": "0NPePTDjMvpT 9"
+      "pipelines": "QrFRpckNIFBA 9"
     },
     "volumeShadow blend": {
       "bindGroupLayouts": "7mGTfdlE42YB 4",
       "pipelineLayouts": "bJrqZxDQYLWx 3",
-      "pipelines": "kiTCoeZxQv8S 6"
+      "pipelines": "AVpSZgtQwUtu 6"
     },
     "volumeShadow opaque": {
       "bindGroupLayouts": "kqQzCskGtqKO 8",
       "pipelineLayouts": "F9WrvtbFsIR9 18",
-      "pipelines": "aPT2xS-GZDDj 18"
+      "pipelines": "ks2JYWUgbOWK 18"
     },
     "volumeShadow opaque with the bounce": {
       "bindGroupLayouts": "VbbzxSLa_RS_ 8",
       "pipelineLayouts": "Tn3S7K_trHPf 18",
-      "pipelines": "3TZBnEH8qyeH 18"
+      "pipelines": "J4kiAmr7c-V3 18"
     }
   },
   "scenes": {
     "S1 the lit view: a sun, its shadows, every default but the bounce": {
-      "bindGroupLayouts": "_2eNVDCyuj69 234",
+      "bindGroupLayouts": "8cGKhF0cWcgi 234",
       "bindGroups": "mJaE1CNVi0Oo 233",
       "familiesAsked": "KRlxYqgBfUaa 5",
       "frames[0].commands": "k53_VYHxh6T7 1",
@@ -147,7 +147,7 @@
       "frames[1].draws": "-gXE90xAc9WL 195",
       "frames[1].textureWrites": "cJkfrLVGTGDm 4",
       "frames[1].unsettled": "VtvJ54y_1vSN 2",
-      "frames[1].writes": "BoIO49LvbESB 264",
+      "frames[1].writes": "6wrYYGSHGmG- 264",
       "frames[1]": "wOVHhJ6V-T3c 4",
       "frames[2].commands": "Cl5eZ4KoeLUn 52",
       "frames[2].dispatches": "LdCooMw4pC1p 128",
@@ -170,14 +170,14 @@
       "frames[4].unsettled": "VtvJ54y_1vSN 2",
       "frames[4].writes": "jC-0vl-wXq7W 44",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "DCSiYdnd6xT8 375",
+      "live": "RFryxPW6PXOY 375",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "PFM2zQWWDC2F 102",
-      "pipelineLayouts": "5cGtq0zotQOh 184",
-      "pipelines": "waEmYU6xuK2m 258"
+      "metrics": "Qn_N5KvN5zAC 102",
+      "pipelineLayouts": "23a9rbDX_WZB 184",
+      "pipelines": "KSODiVFR1hbZ 258"
     },
     "S2 the lit view with the bounce, the engine's default": {
-      "bindGroupLayouts": "CqEzszPB_Laz 267",
+      "bindGroupLayouts": "3Jv4JxyYpOUI 267",
       "bindGroups": "LhFh1hrVTDvm 287",
       "familiesAsked": "1R3FeMqFmOvm 5",
       "frames[0].commands": "k53_VYHxh6T7 1",
@@ -192,7 +192,7 @@
       "frames[1].draws": "aFc0OKr1ErRZ 193",
       "frames[1].textureWrites": "cJkfrLVGTGDm 4",
       "frames[1].unsettled": "Q8PO8zCdwa0D 3",
-      "frames[1].writes": "xclmQ9AxaQFz 302",
+      "frames[1].writes": "lqbjRkMh0olG 302",
       "frames[1]": "wOVHhJ6V-T3c 4",
       "frames[2].commands": "awFFKRNhljLD 57",
       "frames[2].dispatches": "mpTOVBrcUrUR 174",
@@ -215,14 +215,14 @@
       "frames[4].unsettled": "Q8PO8zCdwa0D 3",
       "frames[4].writes": "4Cja7pSX2O_8 45",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "v7WAmWZ2VyFc 440",
+      "live": "5PN-aJDZqJce 440",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "y39vYpuHFrw- 102",
-      "pipelineLayouts": "nyEa9xnbqirG 230",
-      "pipelines": "1dXE3l8iux9u 314"
+      "metrics": "KM9TWRfcVc-f 102",
+      "pipelineLayouts": "xvlwEtX2FV80 230",
+      "pipelines": "GrZsIboAhIIn 314"
     },
     "S3 the lit view, the ambient occlusion off": {
-      "bindGroupLayouts": "RyjPoo6w89ji 233",
+      "bindGroupLayouts": "bfX7e4gjAVFP 233",
       "bindGroups": "d1IoG7flCe0w 230",
       "familiesAsked": "o79spRWxnydD 4",
       "frames[0].commands": "k53_VYHxh6T7 1",
@@ -237,7 +237,7 @@
       "frames[1].draws": "n14ANNYduad1 171",
       "frames[1].textureWrites": "cJkfrLVGTGDm 4",
       "frames[1].unsettled": "VtvJ54y_1vSN 2",
-      "frames[1].writes": "nhvu_mGTHl6n 239",
+      "frames[1].writes": "BHrRCb-1ycvZ 239",
       "frames[1]": "wOVHhJ6V-T3c 4",
       "frames[2].commands": "fVpGPYErFzfv 51",
       "frames[2].dispatches": "LdCooMw4pC1p 128",
@@ -260,14 +260,14 @@
       "frames[4].unsettled": "VtvJ54y_1vSN 2",
       "frames[4].writes": "p_sQg_6zTDH0 41",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "j0udsYs-4rED 369",
+      "live": "nEk2Tgd-2_wD 369",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "g4S4EWDdZFTn 102",
-      "pipelineLayouts": "jglHiegXR2P2 183",
-      "pipelines": "pjtfEYkOgDiq 255"
+      "metrics": "UtnA7iM5s0ca 102",
+      "pipelineLayouts": "AJIOwaElJss6 183",
+      "pipelines": "16TBacesolhF 255"
     },
     "S4 a raw diagnostic view": {
-      "bindGroupLayouts": "_2eNVDCyuj69 234",
+      "bindGroupLayouts": "8cGKhF0cWcgi 234",
       "bindGroups": "E6wylsEFBctW 156",
       "familiesAsked": "KRlxYqgBfUaa 5",
       "frames[0].commands": "k53_VYHxh6T7 1",
@@ -282,7 +282,7 @@
       "frames[1].draws": "DDCXrWg9DcRe 147",
       "frames[1].textureWrites": "cJkfrLVGTGDm 4",
       "frames[1].unsettled": "wyAdFQJG-_pc 1",
-      "frames[1].writes": "Ndq5wd_Xxu4V 176",
+      "frames[1].writes": "33ubvHO6jhqb 176",
       "frames[1]": "wOVHhJ6V-T3c 4",
       "frames[2].commands": "0K8nWjHB6Ab6 34",
       "frames[2].dispatches": "xUb06VH8hPiv 107",
@@ -305,14 +305,14 @@
       "frames[4].unsettled": "T1PNoYwrqgwD 0",
       "frames[4].writes": "Hc7iGpU-gQxh 36",
       "frames[4]": "TMchn4IV0nwA 4",
-      "live": "octkwZdUW2kl 310",
+      "live": "M7VvjDuqWTwn 310",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "u-aU8aS14IbB 102",
-      "pipelineLayouts": "7jxxlTLtRHiZ 184",
-      "pipelines": "yaOJ9xMK-j79 258"
+      "metrics": "JBvX29lGj-pq 102",
+      "pipelineLayouts": "sr72KexNbBna 184",
+      "pipelines": "P365ucVJuTzg 258"
     },
     "S5 the lit view with a view beside the main one": {
-      "bindGroupLayouts": "FlKM-55my4fn 246",
+      "bindGroupLayouts": "Lv6FsSzuu4_1 246",
       "bindGroups": "i-j-GUllLYLm 428",
       "familiesAsked": "KRlxYqgBfUaa 5",
       "frames[0].commands": "k53_VYHxh6T7 1",
@@ -327,7 +327,7 @@
       "frames[1].draws": "prx0i4vx8Poq 195",
       "frames[1].textureWrites": "Jqd0Tt965sKq 5",
       "frames[1].unsettled": "VtvJ54y_1vSN 2",
-      "frames[1].writes": "_ww4vEO8UGLD 275",
+      "frames[1].writes": "S0YH-UoYfnL1 275",
       "frames[1]": "wOVHhJ6V-T3c 4",
       "frames[2].commands": "o_6felrIixbl 104",
       "frames[2].dispatches": "M34Vq-EChIbK 256",
@@ -350,14 +350,14 @@
       "frames[4].unsettled": "VtvJ54y_1vSN 2",
       "frames[4].writes": "GIF7oxW84D0J 62",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "mahq3WkuBDdj 494",
+      "live": "WrkSVx7Y54c0 494",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "421mla8IaNcb 102",
-      "pipelineLayouts": "NBxZqZD7N82d 199",
-      "pipelines": "eI03x2ULQPLc 258"
+      "metrics": "dhrTHy3Pj-D9 102",
+      "pipelineLayouts": "9PbQpKTuqikl 199",
+      "pipelines": "DDK-ZM3dxM5s 258"
     },
     "S6 the lit view with the sampled lighting": {
-      "bindGroupLayouts": "LpE1E8m3HJUk 274",
+      "bindGroupLayouts": "jOnZPlguSrTn 274",
       "bindGroups": "zBVIzjR1Is5q 280",
       "familiesAsked": "KRlxYqgBfUaa 5",
       "frames[0].commands": "k53_VYHxh6T7 1",
@@ -372,7 +372,7 @@
       "frames[1].draws": "ImwIA4vNWN4z 246",
       "frames[1].textureWrites": "cJkfrLVGTGDm 4",
       "frames[1].unsettled": "VtvJ54y_1vSN 2",
-      "frames[1].writes": "E7t_oT6fQDw4 349",
+      "frames[1].writes": "s2VH_nTzKIjp 349",
       "frames[1]": "wOVHhJ6V-T3c 4",
       "frames[2].commands": "5sGyZSIyntOn 57",
       "frames[2].dispatches": "3Z6vhQVtz1gT 152",
@@ -395,14 +395,14 @@
       "frames[4].unsettled": "VtvJ54y_1vSN 2",
       "frames[4].writes": "dksTpc5iD0F1 48",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "s1XOHSVCJtLI 431",
+      "live": "w-lh78swbhto 431",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "oMIsKx7bApHS 102",
-      "pipelineLayouts": "2ijzqv2XwRvY 247",
-      "pipelines": "M-dnh0taFYsG 309"
+      "metrics": "kbZV1gThxJh4 102",
+      "pipelineLayouts": "ZLZ5lclAo7aW 247",
+      "pipelines": "Ir44rFr2WroE 309"
     },
     "S7 the lit view under a sky word with its sky light and clouds": {
-      "bindGroupLayouts": "vkHBwwxVsyRH 259",
+      "bindGroupLayouts": "KBVj9vG_tBU9 259",
       "bindGroups": "mj9iXnFXjqB9 385",
       "familiesAsked": "KRlxYqgBfUaa 5",
       "frames[0].commands": "k53_VYHxh6T7 1",
@@ -417,7 +417,7 @@
       "frames[1].draws": "aTkMbSI4T_Le 567",
       "frames[1].textureWrites": "ZuzBQPmvTnk4 7",
       "frames[1].unsettled": "L3Olyy4BpKWc 1",
-      "frames[1].writes": "wW2qdaM4lomm 763",
+      "frames[1].writes": "sSTxnxkfzHnd 763",
       "frames[1]": "lBhFiptQWfNG 4",
       "frames[2].commands": "XQtjv91PyuDk 57",
       "frames[2].dispatches": "gfQexaAnSS_w 129",
@@ -440,14 +440,14 @@
       "frames[4].unsettled": "L3Olyy4BpKWc 1",
       "frames[4].writes": "UIbMBbE8G3Xd 57",
       "frames[4]": "FBrmdfgQVTBM 4",
-      "live": "_CzrUm9pln0g 425",
+      "live": "-7Lb-VMAm8GX 425",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "Ra6rzHql5iH6 102",
-      "pipelineLayouts": "ccdmol8GMWAH 203",
-      "pipelines": "ufC5de7Lb6rM 279"
+      "metrics": "CYcB5IYdmgW_ 102",
+      "pipelineLayouts": "6XSFPKzuRsmq 203",
+      "pipelines": "EqOmA1Z4H1Kk 279"
     },
     "S8 a debug view of the lit image": {
-      "bindGroupLayouts": "5cI9Jb_z3-gA 238",
+      "bindGroupLayouts": "3HIqG99SxIEX 238",
       "bindGroups": "E62-GLaCt1Aa 268",
       "familiesAsked": "KRlxYqgBfUaa 5",
       "frames[0].commands": "k53_VYHxh6T7 1",
@@ -462,7 +462,7 @@
       "frames[1].draws": "rCjkGN6Sq7xu 207",
       "frames[1].textureWrites": "cJkfrLVGTGDm 4",
       "frames[1].unsettled": "VtvJ54y_1vSN 2",
-      "frames[1].writes": "9E7ACZSr1KJS 299",
+      "frames[1].writes": "2-6Dc28bzMGH 299",
       "frames[1]": "wOVHhJ6V-T3c 4",
       "frames[2].commands": "Gam4LMZ_zs-9 56",
       "frames[2].dispatches": "rHQsifoKHkeF 129",
@@ -485,14 +485,14 @@
       "frames[4].unsettled": "VtvJ54y_1vSN 2",
       "frames[4].writes": "rrPg_uvMbPgX 50",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "KHoK479IxthS 395",
+      "live": "KUvtWewrXjsS 395",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "WDpy4ZJPuI7z 102",
-      "pipelineLayouts": "m9zaBbcDCoX9 185",
-      "pipelines": "4xktq-BTdnul 262"
+      "metrics": "MFBjL5Vwzalk 102",
+      "pipelineLayouts": "-7OXdebD8k7f 185",
+      "pipelines": "EWZ9nXXPWwXs 262"
     },
     "S9 the bounce with the ambient occlusion over the view probes' light": {
-      "bindGroupLayouts": "0xyJacoPVNZS 268",
+      "bindGroupLayouts": "OddX1-TVD_Jb 268",
       "bindGroups": "8fTxKYXjrVhj 290",
       "familiesAsked": "ZklvhG2u5Ltp 6",
       "frames[0].commands": "k53_VYHxh6T7 1",
@@ -507,7 +507,7 @@
       "frames[1].draws": "B1TIFPl_AvAb 220",
       "frames[1].textureWrites": "cJkfrLVGTGDm 4",
       "frames[1].unsettled": "Q8PO8zCdwa0D 3",
-      "frames[1].writes": "PBz5C0Z1WaqT 330",
+      "frames[1].writes": "0tnZDPYPojr4 330",
       "frames[1]": "wOVHhJ6V-T3c 4",
       "frames[2].commands": "C4dA8M_veFID 58",
       "frames[2].dispatches": "mUoB2mXoho5E 173",
@@ -530,11 +530,11 @@
       "frames[4].unsettled": "Q8PO8zCdwa0D 3",
       "frames[4].writes": "hijihn5uOZn_ 48",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "0-Lcu3knTaus 446",
+      "live": "q0_Nx3zcbTD0 446",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "Sul2GKBHSkYO 102",
-      "pipelineLayouts": "G91ylbSfCyK6 231",
-      "pipelines": "v36axNVQhekb 317"
+      "metrics": "5akyssQV6778 102",
+      "pipelineLayouts": "jpsn0w2BPgEG 231",
+      "pipelines": "j0tslbNc4m0h 317"
     }
   }
 }

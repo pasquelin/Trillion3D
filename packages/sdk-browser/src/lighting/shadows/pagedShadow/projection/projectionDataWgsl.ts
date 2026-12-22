@@ -121,6 +121,10 @@ fn pagedShadowShiftedCentre(high:vec3f,low:vec3f,pd:PagedShadowProjectionData)->
 fn pagedShadowLevelOfDistanceSq(distSqToOrigin:f32)->f32{
  return log2(distSqToOrigin*(PAGED_SHADOW_CM_PER_UNIT*PAGED_SHADOW_CM_PER_UNIT))*0.5;
 }
+/** The level a receiver's distance asks before its map's own bias, \`extraBias\` levels coarser (the depth of
+ *  field's): the one sum of the marking and of the read, in one order, so that a mark is never a rounding
+ *  finer than the read that follows it. */
+fn pagedShadowStartLevel(distSqToOrigin:f32,extraBias:f32)->f32{return pagedShadowLevelOfDistanceSq(distSqToOrigin)+extraBias;}
 /** The index, from the first map of a clipmap whose first level is \`mapLevel\`, of the map the biased level
  *  \`level\` falls in: the first for a level before it. */
 fn pagedShadowClipmapIndexOfLevel(mapLevel:i32,level:f32)->i32{return i32(max(0.0,level-f32(mapLevel)));}

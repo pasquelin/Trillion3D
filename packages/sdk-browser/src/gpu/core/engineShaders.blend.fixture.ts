@@ -19,7 +19,7 @@ const CLOUDS_AND_FOG = { clouds: true, fog: true }
 /** The program of a translucent surface's graph for the transparent pass: a tinted, panned texture
  *  at a set past the first, its opacity from the time, a normal, a thin transmission, the lobes, the
  *  specular and a refraction wired. */
-function blendGraphPrograms() {
+export function blendGraphPrograms() {
   const g = material.graph('surface')
   const uv = g.panner({ speed: [0.05, 0], coordinate: g.texCoord(2, 2, 2) })
   const read = g.textureSample(new Texture(), { uv })
@@ -40,7 +40,7 @@ function blendGraphPrograms() {
 }
 
 /** The program of a thin water's graph: a colour and the scattering of its volume wired. */
-function waterGraphPrograms() {
+export function waterGraphPrograms() {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(0.1, 0.3, 0.5))
   g.output('scatteringCoefficients', g.constant(0.01, 0.02, 0.03))

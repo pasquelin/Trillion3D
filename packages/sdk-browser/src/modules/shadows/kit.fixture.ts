@@ -58,12 +58,13 @@ export { PAGED_SHADOW_VIEW_PROGRAM } from './pagedShadow/debug/visualizeViewWgsl
 export { pagedShadowFilterableKernels } from './pagedShadow/filterableWgsl.ts'
 export { shadowLodScale, shadowSelectionPixelError } from './pagedShadow/frame/shadowLodScale.ts'
 export { createProjectionLight, writeProjectionLight } from './pagedShadow/frame/pagedShadowPlan.ts'
-export { FROXEL_ARGS_WGSL, froxelBuildWgsl } from './pagedShadow/froxel/froxelBuildWgsl.ts'
+export { FROXEL_ARGS_WGSL, FROXEL_BUILD_WGSL } from './pagedShadow/froxel/froxelBuildWgsl.ts'
 export { pagedShadowFroxelPageMarkingWgsl } from './pagedShadow/froxel/froxelMarkWgsl.ts'
 export {
   CAST_ARGS_WGSL,
   castInvalidationWgsl,
 } from './pagedShadow/invalidation/castInvalidationWgsl.ts'
+export { layerMarksShader } from './pagedShadow/layerMarks/layerMarksWgsl.ts'
 export { PAGED_SHADOW_INVALIDATION_SPECS } from './pagedShadow/invalidationWgsl.ts'
 export { keepOcclusionTables } from './pagedShadow/occlusion/occlusionPass.ts'
 export {

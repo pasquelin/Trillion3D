@@ -73,7 +73,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/shadowMapOptions.ts::RAY_AND_RESOLUTION_RULES",
-    "lines": 254,
+    "lines": 248,
     "complexity": 1,
     "reason": "A table, one rule a shadow map ray and resolution setting: no logic to split, only entries."
   },
@@ -127,7 +127,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/thinWaterOptions.ts::THIN_WATER_RULES",
-    "lines": 152,
+    "lines": 126,
     "complexity": 1,
     "reason": "A table, one rule a thin water setting: no logic to split, only entries."
   },
@@ -313,7 +313,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/shadowMapOptions.ts::FILTERING_AND_LOD_RULES",
-    "lines": 82,
+    "lines": 85,
     "complexity": 1,
     "reason": "A table, one rule a shadow map filtering and level of detail setting: no logic to split, only entries."
   },
