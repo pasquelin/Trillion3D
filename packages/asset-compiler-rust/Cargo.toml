@@ -146,9 +146,6 @@ sha2 = "0.10"
 [profile.dev]
 debug = "line-tables-only"
 incremental = false
-# The tests cook whole scenes: unoptimised, a few of them take minutes. Overflow checks and debug
-# assertions stay on, and no level changes the result of an arithmetic operation.
-opt-level = 1
 # The BC7 encoder searches every mode of every block: unoptimised, a test's atlas takes minutes.
 # Its arithmetic is the same at any level, so the bytes the tests compare do not change.
 [profile.dev.package.block_compression]
