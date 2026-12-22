@@ -42,6 +42,8 @@ export type Opened = {
   early?: boolean
   dark?: boolean
   plain?: boolean
+  /** The clock moves by the frames drawn, never by the machine's time: two plays read the same one. */
+  stepped?: boolean
   /** The programs that answer `SLOW_MS` late while the world opens, by name. */
   slow?: RegExp
   /** Paints the world opens with, each on a cube of its own. */
@@ -72,7 +74,7 @@ export type Seen = {
  *  world's own effects, or none where `plain`. */
 export async function opened(
   t: test.TestContext,
-  { dark, plain, early, only, lateBy = LATE, slow, worn = [], settings }: Opened,
+  { dark, plain, early, only, lateBy = LATE, slow, stepped, worn = [], settings }: Opened,
 ) {
   const camera = new Camera('perspective')
   camera.position.set(2.2, 1.8, 3.2)
@@ -102,6 +104,7 @@ export async function opened(
         ? new Promise<void>((land) => setTimeout(land, SLOW_MS))
         : undefined,
   )
+  if (stepped) t.mock.method(performance, 'now', () => 1000 + 16 * at.frame)
   const led = ledFrames(world, at, () => world.draws(cube))
   /** Draws a frame. Its work is left a while, not awaited: it waits for compiles only a later one lands. */
   const next = async () => {
@@ -126,12 +129,17 @@ export async function opened(
    *  many programs it asked, and the frame its image first shows the change in (`arrived`), whether a page's
    *  read waits for it meanwhile (`awaited`), read of
    *  the programs the images since bound for the first time and of what `change` made. */
-  const changed = async (change: Change, shows: (seen: Seen) => boolean = () => false) => {
+  const changed = async (
+    change: Change,
+    shows: (seen: Seen) => boolean = () => false,
+    note: (frame: number) => void = () => {},
+  ) => {
     late = true
     const { passes, computePasses } = world.gpu
     const held: string[] = [],
       bound: string[] = [],
       landed: string[] = [],
+      lands: number[] = [],
       before = asked.length,
       known = new Set<unknown>()
     const binds = (from: readonly number[]) =>
@@ -148,6 +156,7 @@ export async function opened(
       for (let k = due.length - 1; k >= 0; k--)
         if (due[k].at <= at.frame) {
           landed.push(due[k].name)
+          if (arrived < 0) lands.push(i)
           due.splice(k, 1)[0].land()
         }
       moving.step()
@@ -162,10 +171,12 @@ export async function opened(
       // Not awaited: it waits for compiles only the frames below land.
       void world.runtime.settled()
       await new Promise((resolve) => setTimeout(resolve, 8))
+      // An image asked while code of its own is on its way is drawn once it came, in this wait.
+      note(i)
     }
-    return { held, arrived, awaited, bound, asked: asked.length - before }
+    return { held, arrived, awaited, lands, bound, asked: asked.length - before }
   }
-  const stage = { world, camera, effects, particles, guides, display, paint, cube, moving }
+  const stage = { world, names, camera, effects, particles, guides, display, paint, cube, moving }
   /** The first image's frame, and the frames held until the world was at rest. */
   const opening = { first: led.read.first, held: [...led.read.held] }
   return { ...stage, opening, changed }
