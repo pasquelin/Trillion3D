@@ -64,7 +64,7 @@ reach, so that no pass reads the mask back and a hard shadow lists no tile): eac
 shadowed pixel spreads its shadow by its own occluder's distance, over the ellipse the sun's disk is on the
 receiver's plane in the screen (`pnEllipse`), whichever way that plane leans from the eye and from the sun,
 each axis held to 32 pixels, less the spread the filter gave the edge already; a pixel's share is the light
-about it over that light and the shadow spread onto it. The penumbras are gathered in four bands by their reach
+about it over that light and the shadow spread onto it. The penumbras are gathered in four bands by their size
 (`denoise/penumbraBandsWgsl.ts`), the narrow over the pixels, each wider one over cells that average them
 (`denoise/penumbraCellsWgsl.ts`), so that no thin occluder falls between two reads. A disk under half a pixel leaves the edge
 as the filter drew it; nothing in it is random. Without it the jittered pixels read every edge, and a

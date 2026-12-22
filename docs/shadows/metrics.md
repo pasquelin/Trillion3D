@@ -94,16 +94,30 @@ shadowed pixel spreads its shadow over the ellipse the sun's disk is on its surf
 sun's angular radius across the light, each axis up to four tiles (32 pixels), hard at the contact. Past 32 pixels, as along a light
 that grazes the surface, the penumbra is narrower than the exact one. Its price: a 4-byte store a pixel a sun in the projection (the
 occluder's distance, a layer of the suns' mask past theirs: 4 bytes a pixel a sun of memory) and the two words of each tile of 8 × 8
-pixels it writes with them: for each sun, whether it keeps some light, and how far the widest penumbra of each of four bands (up to 4,
-8, 16 and 32 pixels) reaches. The tile pass lists by them the tiles a penumbra reaches with a light to spread, none under a shadow
-whose edge is hard, without a read of the mask (a frame of no penumbra writes none), and averages the tiles within the reach of a
-penumbra past 4 pixels into cells of 2, 4 and 8 pixels (`penumbraCellsWgsl.ts`), 4 reads a pixel.
-On the listed tiles, a group reads for its 64 pixels the pixels or the cells about its tile, once: some 16 texels a pixel by a narrow
-edge, 2 to 5 by a wide one. Each pixel then sums, of each band its tile holds, the 81 to 121 cells about it out of the group's memory, for the
-shadow and for the light. Memory: 4 bytes a pixel a sun for the filtered shares and 6 for the cells, 28 bytes a tile for the lists.
+pixels it writes with them: for each sun, whether it keeps some light, and how far the widest penumbra of each of four bands reaches.
+The bands go by size (up to 4, 8, 16 and 32 pixels): the major axis of the ellipse, or 1.25 times its minor one where that is less, so
+that a long and narrow ellipse, on a ground seen from low, is gathered over cells finer than it is narrow. The tile pass lists by
+them the tiles a penumbra reaches with a light to spread, none under a shadow whose edge is hard, without a read of the mask (a frame
+of no penumbra writes none), and averages the tiles within that reach into cells of 2, 4 and 8 pixels (`penumbraCellsWgsl.ts`); a cell
+of 2 keeps its four pixels' shares apart, for the first band. A cell keeps two surfaces: a branch before a far ground has its wide
+penumbra wherever it falls in the grid. Of three in a cell of 8 pixels, the third is left out.
 
-On surfaces thinner than a cell (a branch before a far ground) the cells hold the surface most of their pixels lie on: a wide penumbra
-is not drawn there, and the pixel keeps its own share.
+On the listed tiles, a group reads for its 64 pixels the cells about its tile, once: 10 to 15 texels a pixel by a straight edge on a wall
+that faces the eye, the reduction counted, and 16 to 26 on a ground seen from low. Each pixel then walks, of each band its tile
+holds, the cells of its own ellipse out of the group's memory, for the shadow then for the light. Turns of those loops, counted on
+the shipped text (`turnsAt`, `penumbraRun.fixture.ts`):
+
+| The tile                                   | Turns a pixel, on average | At most  |
+| ------------------------------------------ | ------------------------- | -------- |
+| A straight edge, penumbras of 2 pixels     | 13                        | 16       |
+| Of 4 pixels, two bands                     | 70                        | 84       |
+| Of 8 or 16 pixels, two bands               | 167                       | 170      |
+| Of 24 / 32 pixels                          | 77 / 127                  | 82 / 130 |
+| Penumbras of all four bands                | 283                       | 286      |
+| All four bands, two surfaces in every cell | 551                       | 604      |
+
+Memory: 4 bytes a pixel a sun for the filtered shares and 12 for the cells; 16 bytes a tile for the lists, and 8 more once a penumbra
+is drawn. The time on a graphics card is not measured yet.
 
 ## The prefiltered distant shadow
 
@@ -177,7 +191,7 @@ frames (`statsAccumulate.ts`). While not 0, each frame with shadow maps appends 
 requested, kept static and dynamic, cleared for maps drawn cached, newly granted, empty, left to the
 offset's cull, cleared for maps drawn uncached, overflow flags; `pagedShadowAccumulateStats`). Above 0 it stops after that many frames; negative goes on
 until set back to 0; a new value restarts. Rows (at most 524 288) are reported as a CSV in the
-engine diagnostic `shadow-stats`. 
+engine diagnostic `shadow-stats`.
 
 ```ts
 world.shadows = { shadowAccumulateStats: 600 } // ten seconds at 60 images a second, then the CSV
@@ -263,7 +277,7 @@ Froxel marking leaves one-page-map lights to the coarse marking, culls no pixel 
 light, takes no page dilation and marks no translucent front layer page. With
 `thinWaterDepthPrepass`, a second pass over the water's pixels (`pagedShadowBuildFroxels` over the
 water's depth, own grid and list) marks the suns' pages alone: the water takes no local-light
-shadow. A list takes at most a froxel per view pixel, held to the device's binding. 
+shadow. A list takes at most a froxel per view pixel, held to the device's binding.
 
 ## The projection is two passes
 
@@ -338,8 +352,6 @@ object casts no dynamic shadow of its own. The main camera's view does not draw 
 body (`hiddenFromViews`, `geometry/selection/viewFilter.ts`); shadow maps do. An object casting
 while hidden (`castHiddenShadow`) is likewise taken from every view's cut; cuts with no view filter
 (reflections', indirect light) know neither.
-
-
 
 ## The static layer is merged after the raster
 
