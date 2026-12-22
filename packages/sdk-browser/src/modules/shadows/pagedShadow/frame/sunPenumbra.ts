@@ -1,8 +1,7 @@
 // The penumbra the suns' disk spreads their shadow by where they trace no ray (`../denoise/penumbraWgsl.ts`): what the
 // frame hands its pass of each of its first suns — the direction toward it and the tangent of its angular radius.
 import { length3 } from '../../../../../../math/src/vector/vector.ts'
-import { PENUMBRA_MOST_SINE } from '../denoise/denoiseWgsl.ts'
-import { PENUMBRA_SUNS } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
+import { PENUMBRA_MOST_SINE, PENUMBRA_SUNS } from '../denoise/denoiseWgsl.ts'
 import { PENUMBRA_SUN_WORDS, type DenoisePenumbra } from '../denoise/denoisePass.ts'
 import type { PagedShadowProjectionLight } from '../projection/projectionPass.ts'
 

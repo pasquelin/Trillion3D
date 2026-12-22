@@ -1,14 +1,14 @@
 // The tiles of a view of the denoise's proofs under the suns' penumbra, by the shaders' own texts run in JavaScript: the words the
-// projection writes of them (`SUN_TILE_WGSL`), and the bands' own functions; the marks are `markPenumbra`'s (`penumbraRun.fixture.ts`).
-import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
-import { PENUMBRA_BANDS_WGSL, PENUMBRA_LIT_BIT } from './penumbraBandsWgsl.ts'
+// projection writes of them (`SUN_TILE_WGSL`), and the reach of each sun's penumbra the marks flag them with (`dnPenumbraReach`).
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { pagedShadowSunsEntryWgsl } from '../projection/projectionEntryWgsl.ts'
+import { pagedShadowDenoiseMarkWgsl } from './denoiseTilesWgsl.ts'
 
-const PROJECTION = wgslProgram(pagedShadowSunsEntryWgsl(), [PENUMBRA_BANDS_WGSL])
+const PROJECTION = pagedShadowSunsEntryWgsl()
+const MARKS = pagedShadowDenoiseMarkWgsl()
 
 /** What the projection found at a pixel under a sun: the share it keeps, its occluder's distance (0 or less for none), the point of
  *  its receiver and its normal, in the space of `WALL_CLIP`. */
@@ -40,7 +40,7 @@ export const STALE_WORDS = [0xffffffff, 0xffffffff]
 export function projectedWords(
   { width, height, pixels, suns }: ProjectedView,
   pixel: (x: number, y: number, k: number) => ProjectedPixel,
-  held = Math.max(1024, ceilDiv(width, DENOISE_GROUP) * ceilDiv(height, DENOISE_GROUP)),
+  held = 1024,
 ) {
   const words = Array.from({ length: held }, () => [...STALE_WORDS])
   const pagedShadowView = {
@@ -62,8 +62,8 @@ export function projectedWords(
           distance: number,
           at: readonly number[],
           normal: readonly number[],
-        ) => number[]
-        pagedShadowTileNote: (k: number, share: number, reach: number[]) => void
+        ) => number
+        pagedShadowTileNote: (k: number, share: number, reach: number) => void
         pagedShadowTileStore: (tile: number[], lane: number) => void
       }>(
         PROJECTION,
@@ -77,7 +77,7 @@ export function projectedWords(
           pagedShadowSunTiles: words,
           pagedShadowView,
           pagedShadowTileLit: 0,
-          pagedShadowTileReach: Array<number>(16).fill(0),
+          pagedShadowTileReach: [0, 0, 0, 0],
           workgroupBarrier: () => {},
         },
       )
@@ -88,8 +88,7 @@ export function projectedWords(
         if (x >= width || y >= height) continue
         for (let k = 0; k < suns.length; k++) {
           const { share, distance, at, normal } = pixel(x, y, k)
-          const reach =
-            distance > 0 ? run.pagedShadowPenumbraReach(k, distance, at, normal) : [0, 0]
+          const reach = distance > 0 ? run.pagedShadowPenumbraReach(k, distance, at, normal) : 0
           run.pagedShadowTileNote(k, share, reach)
         }
       }
@@ -98,43 +97,15 @@ export function projectedWords(
   return words
 }
 
-/** The bands' own functions (`PENUMBRA_BANDS_WGSL`). */
-export const BANDS = shaderRun<{
-  pnSize: (reach: number[]) => number
-  pnBandPart: (size: number, band: number) => number
-  pnReachStep: (major: number, band: number) => number
-  pnStepReach: (step: number, band: number) => number
-  pnStepAt: (band: number) => number
-  pnFlagBands: (flag: number, sun: number) => number
-  pnFlagReach: (flag: number, sun: number) => number
-}>(
-  wgslProgram('', [PENUMBRA_BANDS_WGSL]),
-  [
-    ...['pnSize', 'pnBandPart', 'pnReachStep', 'pnStepReach', 'pnStepAt'],
-    ...['pnFlagBands', 'pnFlagReach'],
-  ],
-  {},
-)
-
-/** The bit of a sun's sixteen that says a pixel keeps some light. */
-export const LIT = 2 ** PENUMBRA_LIT_BIT
-
-/** The sixteen bits a tile keeps of a sun whose penumbra reaches `reach` pixels, `minor` along its minor axis, `lit` where a pixel
- *  keeps some light. */
-export const sunBits = (reach: number, lit: boolean, minor = reach) =>
-  [0, 1, 2, 3].reduce(
-    (bits, band) =>
-      bits +
-      (reach >= 0.5 && BANDS.pnBandPart(BANDS.pnSize([reach, minor]), band) > 0
-        ? BANDS.pnReachStep(reach, band) * 2 ** BANDS.pnStepAt(band)
-        : 0),
-    lit ? LIT : 0,
+/** The flags the marks give the tiles of the words `words`, of the parameters `dn`: a byte a sun, 0 for a tile left out. */
+export function penumbraFlags(words: number[][], dn: { rect: number[]; phase: number[] }) {
+  const { dnPenumbraReach } = shaderRun<{ dnPenumbraReach: (t: number[], d: number) => number }>(
+    MARKS,
+    ['dnPenumbraReach'],
+    { dn, dnStats: words },
   )
-
-/** A pixel of a wall that faces the eye, ten away, of a square view of `size` pixels: its point and its normal. */
-export const wallPixel = (size: number, x: number, y: number) => ({
-  at: [(((x + 0.5) * 2) / size - 1) * 10, (1 - ((y + 0.5) * 2) / size) * 10, -10],
-  normal: [0, 0, 1],
-})
-/** The sine of a sun whose disk is of tangent 0.1. */
-export const SINE = 0.1 / Math.hypot(1, 0.1)
+  const [across, down] = [dn.rect[2], dn.rect[3]].map((side) => ceilDiv(side!, DENOISE_GROUP))
+  return Array.from({ length: across! * down! }, (_, i) =>
+    dnPenumbraReach([i % across!, Math.floor(i / across!)], dn.phase[3]!),
+  )
+}

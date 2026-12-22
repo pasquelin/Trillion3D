@@ -261,10 +261,6 @@ export const builtins = {
     Math.max(((n(word as Scalar) << 16) >> 16) / 32767, -1),
     Math.max((n(word as Scalar) >> 16) / 32767, -1),
   ],
-  // Four values of 0 to 1 a byte each, the first in the low bits, and back.
-  pack4x8unorm: (v: Value) =>
-    vec(v).reduce((w, x, i) => w + Math.round(Math.min(Math.max(x, 0), 1) * 255) * 256 ** i, 0),
-  unpack4x8unorm: (w: Value) => [0, 8, 16, 24].map((at) => ((n(w as Scalar) >>> at) & 255) / 255),
   log: numeric(Math.log),
   log2: numeric(Math.log2),
   exp: numeric(Math.exp),

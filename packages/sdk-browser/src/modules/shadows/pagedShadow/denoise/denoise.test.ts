@@ -15,13 +15,11 @@ import {
   writeDenoiseParams,
 } from './denoisePass.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { PN_REACH } from './penumbraBandsWgsl.ts'
+import { PN_REACH } from './penumbraWgsl.ts'
 import { pagedShadowDenoiseWgsl } from './denoiseWgsl.ts'
 import {
   denoiseGrowth,
   DENOISE_PARAM_WORDS,
-  PENUMBRA_SUNS,
-  scratchDescriptor,
   TILE_STAT_WORDS,
   type DenoiseHolder,
   type DenoiseKind,
@@ -50,8 +48,8 @@ test('the kernels of the kinds compiled ahead are each asked once: the marking a
   const compiles = prepareDenoise(device, kinds)
   assert.equal(
     kernels.length,
-    10,
-    'a filter a kind and a tile pass but for the penumbra, whose projection writes its tiles and whose marks, cells and cells’ arguments are its own; the marking and the arguments shared',
+    8,
+    'a filter a kind and a tile pass but for the penumbra, whose projection writes its tiles and whose marks are its own; the marking and the arguments shared',
   )
   assert.equal(compiles?.length, kernels.length, 'one compile a kernel')
   assert.deepEqual(
@@ -127,7 +125,7 @@ test('the penumbra’s parameters carry its reach, its marks’ tiles, its suns 
     suns,
     occluders: 2,
   })
-  assert.deepEqual([into[24], into[25], into[26], into[27]], [0, 0, 0, PN_REACH / 8])
+  assert.deepEqual([into[24], into[25], into[26], into[27]], [PN_REACH, 0, 0, PN_REACH / 8])
   assert.deepEqual(
     [...new Int32Array(into.buffer, 112, 2)],
     [2, 2],
@@ -233,7 +231,7 @@ test('the suns going from one to three ask their images made again over three la
   installGpuGlobals()
   const sun = { width: SIZE, height: SIZE, layers: 1 }
   const held = {
-    denoise: { scratch: new Map([['sun', sun]]), tiles: { capacity: 1024, sourced: 0 } },
+    denoise: { scratch: new Map([['sun', sun]]), tiles: { capacity: 1024 } },
   } as unknown as DenoiseHolder
   const limits = {} as GPUSupportedLimits
   const suns = (sunLayers: number): DenoiseKinds => ({ suns: 'sun', sunLayers, locals: undefined })
@@ -249,50 +247,13 @@ test('the tile lists are asked over the mask every view shares, the most tiles a
   const LARGE = 264
   const light = { width: LARGE, height: LARGE, layers: 1 }
   const held = {
-    denoise: { scratch: new Map([['light', light]]), tiles: { capacity: 1024, sourced: 0 } },
+    denoise: { scratch: new Map([['light', light]]), tiles: { capacity: 1024 } },
   } as unknown as DenoiseHolder
   const kinds: DenoiseKinds = { suns: undefined, sunLayers: 0, locals: 'light' }
-  // Its images held at the mask's size: the lists alone grow (the stats, the flags, the list), from 1024 tiles to 33 × 33.
-  const grown = 33 * 33 - 1024
+  // Its images held at the mask's size: the lists alone grow, from 1024 tiles to 33 × 33.
   const perTile = TILE_STAT_WORDS * 4 + 4 + 4
-  const asked = (kinds: DenoiseKinds) =>
-    denoiseGrowth(held, {} as GPUSupportedLimits, kinds, LARGE, LARGE)
-  assert.equal(asked(kinds), grown * perTile)
-})
-
-// The list of the penumbra's cells was made, 8 bytes a tile, for the denoise that never reads it.
-test('the list of the cells’ tiles is asked by a penumbra alone, and kept once made', () => {
-  const image = { width: SIZE, height: SIZE, layers: 1 }
-  const scratch = new Map([
-    ['penumbra', image],
-    ['light', image],
-  ])
-  const held = (sourced: number) =>
-    ({ denoise: { scratch, tiles: { capacity: 1024, sourced } } }) as unknown as DenoiseHolder
-  const asked = (sourced: number, suns?: 'penumbra') =>
-    denoiseGrowth(
-      held(sourced),
-      {} as GPUSupportedLimits,
-      {
-        ...{ suns, sunLayers: suns ? 1 : 0, locals: suns ? undefined : 'light' },
-      },
-      SIZE,
-      SIZE,
-    )
-  assert.equal(asked(0), 0)
-  assert.equal(asked(0, 'penumbra'), 1024 * 8)
-  assert.equal(asked(1024, 'penumbra'), 0)
-})
-
-// The cells had two layers for every sun of the frame, where the penumbra draws the first four.
-test('the cells have layers for the suns whose penumbra is drawn alone', () => {
-  installGpuGlobals()
-  const layersOf = (suns: number, name: 'a' | 'b') =>
-    (scratchDescriptor('penumbra', SIZE, SIZE, suns, name).size as number[])[2]
-  assert.deepEqual(
-    [1, PENUMBRA_SUNS, PENUMBRA_SUNS + 3].map((suns) => layersOf(suns, 'b')),
-    [2, 2 * PENUMBRA_SUNS, 2 * PENUMBRA_SUNS],
+  assert.equal(
+    denoiseGrowth(held, {} as GPUSupportedLimits, kinds, LARGE, LARGE),
+    (33 * 33 - 1024) * perTile,
   )
-  // The filtered shares keep every sun: one past them is copied back as it is.
-  assert.equal(layersOf(PENUMBRA_SUNS + 3, 'a'), PENUMBRA_SUNS + 3)
 })

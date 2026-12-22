@@ -24,7 +24,6 @@ import {
   pagedShadowFroxelPageMarkingWgsl,
   pagedShadowLocalsProjectionWgsl,
   pagedShadowPageManagementKernels,
-  pagedShadowPenumbraCellsWgsl,
   pagedShadowPenumbraWgsl,
   pagedShadowPerLightProjectionWgsl,
   pagedShadowPoolPageKernels,
@@ -230,7 +229,6 @@ export function pagedShadowVariants() {
   variants.PAGED_SHADOW_DENOISE_MARK = pagedShadowDenoiseMarkWgsl()
   // The penumbra of the suns of no ray, on the suns' denoise bindings.
   variants.PAGED_SHADOW_PENUMBRA = pagedShadowPenumbraWgsl()
-  variants.PAGED_SHADOW_PENUMBRA_CELLS = pagedShadowPenumbraCellsWgsl()
   variants.PAGED_SHADOW_VISUALIZE_SUNS = pagedShadowVisualizeSunsWgsl(layout)
   variants.PAGED_SHADOW_VISUALIZE_LOCALS = pagedShadowVisualizeLocalsWgsl(layout)
   variants.PAGED_SHADOW_VISUALIZE_PER_LIGHT = pagedShadowVisualizePerLightWgsl(layout)

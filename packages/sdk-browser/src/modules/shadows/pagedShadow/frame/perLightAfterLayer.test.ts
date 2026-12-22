@@ -65,11 +65,11 @@ test('no local pass, no denoise or no mask: the denoise takes no layer', () => {
 test('what the denoise made for its set — its ring, its tile buffers, its scratch images — is destroyed with the set, each once', async () => {
   const { f, held, made } = await filteredLayer()
   const all = made()
-  assert.equal(all.length, 9, 'the ring, the six tile buffers and the two scratch images')
+  assert.equal(all.length, 8, 'the ring, the five tile buffers and the two scratch images')
   releasePagedShadowDenoise(held)
   assert.equal(held.denoise, undefined, 'the set holds none')
   const times = (resource: object) => f.destroyed.filter((gone) => gone === resource).length
-  assert.deepEqual(all.map(times), Array(9).fill(1), 'each destroyed once')
+  assert.deepEqual(all.map(times), Array(8).fill(1), 'each destroyed once')
 })
 
 // One list of what the denoise holds (`membersOf`): what its bytes count is what its set's retirement destroys, the tile lists

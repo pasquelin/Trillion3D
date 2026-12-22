@@ -53,7 +53,6 @@ export {
   pagedShadowDenoiseTilesWgsl,
 } from './pagedShadow/denoise/denoiseTilesWgsl.ts'
 export { pagedShadowDenoiseWgsl } from './pagedShadow/denoise/denoiseWgsl.ts'
-export { pagedShadowPenumbraCellsWgsl } from './pagedShadow/denoise/penumbraCellsWgsl.ts'
 export { pagedShadowPenumbraWgsl } from './pagedShadow/denoise/penumbraWgsl.ts'
 export { PAGED_SHADOW_VIEW_PROGRAM } from './pagedShadow/debug/visualizeViewWgsl.ts'
 export { pagedShadowFilterableKernels } from './pagedShadow/filterableWgsl.ts'
