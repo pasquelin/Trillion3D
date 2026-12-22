@@ -10,9 +10,16 @@ import { listedTests, readShare, type Share, shareOf } from './test-share.ts'
 
 const features = (crate: NativeCrate) => (crate.allFeatures ? ['--all-features'] : [])
 const manifest = (crate: NativeCrate) => ['--manifest-path', `${crate.path}/Cargo.toml`]
+/** The tests' profile: the shipped compiler's optimisation without what only its size and its last
+ *  few per cent gain from, the optimisation across crates and in one piece, which took most of the
+ *  tests' build. The results do not change: no level lets the compiler reorder an arithmetic
+ *  operation. Named here once, for every crate. */
+const TEST_PROFILE = ['inherits="release"', 'lto=false', 'codegen-units=16']
 const test = (crate: NativeCrate) => [
   'test',
-  '--release',
+  '--profile',
+  'native-test',
+  ...TEST_PROFILE.flatMap((setting) => ['--config', `profile.native-test.${setting}`]),
   '--locked',
   ...features(crate),
   ...manifest(crate),
