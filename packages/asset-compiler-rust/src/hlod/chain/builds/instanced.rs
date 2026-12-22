@@ -7,9 +7,10 @@
 //! world matrix (`ActorRow`) — a moving one's core node and its pose there, as its cell row hangs —,
 //! a row the runtime places on that mesh's rows as a cell file's node, its own pages instanced, and
 //! draws while its cell draws the actor. Each cell's rows are one
-//! bundle of the binary its cell holds with its actor's root pages (`row_bytes`): they stream with
+//! bundle of the binary its cell holds with its actor's root pages (`lay_rows`): they stream with
 //! the actor, never whole.
 use super::*;
+use crate::compiler::pages::bundles::Bundle;
 use crate::compiler::source::node_transform::Mat4;
 use crate::hlod::chain::records::{index, nullable};
 use crate::HlodBuilder;
@@ -91,7 +92,7 @@ pub(super) fn actor_rows(
     by_node.into_values().collect()
 }
 
-/// Bytes a row takes in its cell's rows bundle (`row_bytes`), little-endian: its mesh's published
+/// Bytes a row takes in its cell's rows bundle (`lay_rows`), little-endian: its mesh's published
 /// rank, the item of the animation banks it plays and the core node it hangs under (`u32::MAX` for
 /// none: the scene root, its matrix its world), and its flags (bit 0: that node's host mesh is its
 /// animation source), as `u32`s, then its matrix as sixteen `f64`.
@@ -99,24 +100,48 @@ pub(crate) const ROW_BYTES: usize = 4 * 4 + 16 * 8;
 /// A row's flag: the node it hangs under is its animation source (`ActorRow::source`).
 const ROW_SOURCE: u32 = 1;
 
-/// The bytes of a cell's `rows`, its rows bundle, none for none: they lie in its head, between its
-/// records and its root bundles, so an actor's instances stream with it, as its pages do.
-pub(in crate::hlod::chain) fn row_bytes(rows: &[ActorRow]) -> Result<Vec<u8>> {
-    let mut bytes = Vec::with_capacity(ROW_BYTES * rows.len());
-    for row in rows {
-        let flags = if row.source { ROW_SOURCE } else { 0 };
-        let words = [
-            index(row.mesh as usize)?,
-            nullable(row.track)?,
-            nullable(row.parent)?,
-            flags,
-        ];
-        for word in words {
-            bytes.extend_from_slice(&word.to_le_bytes());
+/// Each cell's rows laid after the world's pages in `payload`, one bundle of no page per cell
+/// placing rows, pushed on `bundles` and held by its cell with its actor's root pages (`hlod`): an
+/// actor's instances stream with it, as its pages do, and no row is read while its actor is not
+/// loaded. Returns each cell's rows bundle, `None` for a cell placing none, and its row count.
+pub(in crate::hlod::chain) fn lay_rows(
+    rows: &[Vec<ActorRow>],
+    (payload, bundles): (&mut Vec<u8>, &mut Vec<Bundle>),
+    hlod: &mut [BTreeSet<usize>],
+) -> Result<Vec<(Option<usize>, usize)>> {
+    let mut laid = Vec::with_capacity(rows.len());
+    for (cell, placed) in rows.iter().enumerate() {
+        if placed.is_empty() {
+            laid.push((None, 0));
+            continue;
         }
-        for value in row.matrix {
-            bytes.extend_from_slice(&value.to_le_bytes());
+        let start = payload.len();
+        payload.reserve(ROW_BYTES * placed.len());
+        for row in placed {
+            let flags = if row.source { ROW_SOURCE } else { 0 };
+            let words = [
+                index(row.mesh as usize)?,
+                nullable(row.track)?,
+                nullable(row.parent)?,
+                flags,
+            ];
+            for word in words {
+                payload.extend_from_slice(&word.to_le_bytes());
+            }
+            for value in row.matrix {
+                payload.extend_from_slice(&value.to_le_bytes());
+            }
         }
+        bundles.push(Bundle {
+            start,
+            bytes: payload.len() - start,
+            count: 0,
+            dependencies: Vec::new(),
+            sha256: digest_bytes(&payload[start..]),
+            band: None,
+        });
+        hlod[cell].insert(bundles.len() - 1);
+        laid.push((Some(bundles.len() - 1), placed.len()));
     }
-    Ok(bytes)
+    Ok(laid)
 }

@@ -1,5 +1,5 @@
-//! The clusters and groups of the world roots, each cell's in its head: every world cluster and
-//! group, published for the runtime's cut.
+//! The `clusters` and `groups` of the world roots, written as `world-roots.dag`: every world
+//! cluster and the group list, published for the runtime's cut.
 use super::decoded::decoded;
 use super::{cooked, covers, tree, world};
 use crate::hlod::chain::builds::world_dag;
@@ -57,29 +57,43 @@ fn the_table_publishes_every_cluster_and_its_groups_for_the_runtime_cut() {
     }
 }
 
-/// The decoded reader views each record at its rank on the bytes, and checks each header's counts,
-/// its records and its pool fill each cell's records exactly, each range its digest.
 #[test]
-fn the_binary_holds_a_head_a_cell_then_their_index() {
+fn the_table_and_its_dag_are_fixed_size_records_and_their_pools() {
     let covers = covers();
     let instances = world(&covers, 2);
     let cooked = cooked(&instances, 4).expect("cooked");
     let table = decoded(&cooked);
+    let lists =
+        |values: Vec<&Value>| -> usize { values.iter().map(|v| v.as_array().unwrap().len()).sum() };
     let hlod = table["hlod"].as_array().expect("hlod");
-    let listed: usize = (hlod.iter())
-        .map(|h| h["objects"].as_array().expect("objects").len())
-        .sum();
-    assert!(listed > 0, "each object listed in its cell");
+    let bundles = table["bundles"].as_array().expect("bundles");
+    // The decoded reader views each record at its rank on the bytes and checks the records, then
+    // the pool of the header's length, fill each file exactly: the pools hold every list.
+    let cell_lists = ["bundles", "objects", "worldActors"]
+        .map(|key| lists(hlod.iter().map(|h| &h[key]).collect()));
+    let pool = lists(bundles.iter().map(|b| &b["dependencies"]).collect())
+        + cell_lists.iter().sum::<usize>();
+    assert!(cell_lists[1] > 0, "each object listed in its cell");
     assert_eq!(
         table["worldActors"],
         json!([]),
         "no world actor poured them"
     );
+    assert_eq!(table["poolWords"], json!(pool));
+    assert_eq!(table["version"], json!(WORLD_ROOTS_VERSION));
     assert_eq!(
         table["payload"],
         json!({"bytes": cooked.payload.len(), "sha256": crate::hex_of(digest_bytes(&cooked.payload))}),
         "the binary's 64-bit length and its digest, as bytes"
     );
+    let groups = table["groups"].as_array().expect("groups");
+    let pool = lists(
+        groups
+            .iter()
+            .flat_map(|g| [&g["children"], &g["outputs"]])
+            .collect(),
+    );
+    assert_eq!(table["dagPoolWords"], json!(pool));
     // A root's parent error is NaN, read as none.
     let clusters = table["clusters"].as_array().expect("clusters");
     assert!(

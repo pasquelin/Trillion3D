@@ -60,11 +60,12 @@ const ATLAS_LOWERED: &str = "hlod-atlas-lowered";
 /// The world report's field naming the key of every job of its HLOD cells (`builds::Prepared`).
 pub(crate) const CELL_KEYS: &str = "cellKeys";
 
-/// The binary — each HLOD cell's head and finer bundles, then their index (`cell_records.rs`,
-/// `cell_index.rs`) — and the table over it, with the cook report.
+/// The HLOD bundles end to end, and the table and the DAG records that describe them
+/// (`records.rs`), with the cook report.
 pub(crate) struct Cooked {
     pub payload: Vec<u8>,
     pub table: Vec<u8>,
+    pub dag: Vec<u8>,
     pub report: Value,
     /// The world's trees for ray tracing (`traced.rs`), none when no actor holds a triangle.
     pub ray_tracing: Option<crate::ray_tracing::WorldTrees>,
@@ -75,7 +76,7 @@ pub(crate) struct Cooked {
 }
 
 /// The world's HLOD layers of `instances` over the chain of HLOD cells `tree`, built by `builder`,
-/// and their actors, each cell's head naming the `objects` it holds; `materials` are the published
+/// and their actors, the table naming the `objects` each cell holds; `materials` are the published
 /// scene's, those the actors of a merged layer wear. The jobs are `prepared`'s, each one the
 /// compile cache keeps read back (`builds::Prepared`); the report names every job's key
 /// (`cellKeys`), which the cache's prune keeps.

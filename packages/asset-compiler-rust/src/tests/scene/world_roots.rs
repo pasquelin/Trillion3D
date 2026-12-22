@@ -7,7 +7,7 @@
 use super::partition::{cells, grid};
 use super::scene_tables::with_bounds;
 use super::*;
-use crate::hlod::chain::tests::decoded::world_in;
+use crate::hlod::chain::tests::decoded::table;
 use crate::hlod::chain::{WORLD_ROOTS_BIN, WORLD_ROOTS_FILE};
 
 /// The fixture triangle placed `side` × `side` times, wearing `materials` — its first, if any —,
@@ -54,7 +54,7 @@ fn a_partitioned_world_publishes_its_hlod_cell_by_cell() {
     let (_root, result, directory) = grid_world(side, json!([]));
     // The table as a load reads it (`hlod/chain/tests/decoded.rs`): its header, then each
     // HLOD cell's bundles, its parent, layer and bounds.
-    let table = world_in(&directory);
+    let table = table(&fs::read(directory.join(WORLD_ROOTS_FILE)).expect("table"));
     let report = &result["worldRoots"];
     let partition = cells(&directory);
     assert!(partition.len() > 1, "the world is split");
