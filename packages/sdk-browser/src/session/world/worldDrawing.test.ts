@@ -14,7 +14,6 @@ import { drawingWorld, framed } from './drawingWorld.fixture.ts'
 import { fakePage } from './fakePage.fixture.ts'
 import { HIDDEN_RELEASE_MS } from './pageLeave.ts'
 import { sessionOf, worldPartsOf } from './session.ts'
-import { warningsAbout } from '../../../../../tests/kit/assert/warnings.ts'
 
 /** A millisecond of the test's wait: what an opening runs meanwhile. */
 const pause = () => new Promise((next) => setTimeout(next, 1))
@@ -65,10 +64,14 @@ test('a world told not to draw says nothing of the frames it does not draw; one 
   const told = heardWorld(t).world
   heardWorld(t)
   told.drawing = false
-  const about = 'no frame drawn'
-  const warned = warningsAbout(t, about),
-    info = t.mock.method(console, 'info', () => {}),
-    informed = () => info.mock.calls.map(([line]) => String(line)).filter((l) => l.includes(about))
+  /** The lines of the console's `method` about the first frame. */
+  const linesOf = (method: 'warn' | 'info') => {
+    const { mock } = t.mock.method(console, method, () => {})
+    const lines = () => mock.calls.map((call) => String(call.arguments[0]))
+    return () => lines().filter((line) => line.includes('no frame drawn'))
+  }
+  const warned = linesOf('warn'),
+    informed = linesOf('info')
   // Past the first frame's watch, both scenes holding a box: no turn of the event loop runs, so the
   // reading of each scene, begun as its box was added, is on its way and goes no further.
   t.mock.timers.tick(60_000)
