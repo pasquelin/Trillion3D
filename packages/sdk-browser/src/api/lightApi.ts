@@ -100,6 +100,11 @@ function lightWrites(
       check()
       hold.set(id, patch)
     },
+    /** Gives the light of `light.id` this record whole, no member of its former one kept. */
+    replaceLight(light: SceneLight) {
+      check()
+      hold.replace(light)
+    },
     removeLight(id: string) {
       check()
       hold.remove(id)

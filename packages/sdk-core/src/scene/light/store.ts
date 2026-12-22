@@ -11,6 +11,7 @@ import type { LightShadowView } from './shadowedBits.ts'
 import type { LightRangeView } from './drawRange.ts'
 import { LIGHT_FIELD, baseOf, type RectAtlasSlot } from './fields.ts'
 import { createSunBlocks } from './sunBlocks.ts'
+import { validateSceneLight } from './validate.ts'
 import { joined } from '../../runtime/joined.ts'
 import { createSimpleLights, type SimpleLights } from './simpleLights.ts'
 import {
@@ -195,6 +196,13 @@ function writers(table: LightTable, simple: SimpleLights) {
     add: (light: SceneLight) => addLight(table, light),
     /** Changes the light `id` by the fields of `patch`. */
     set: (id: string, patch: Partial<Omit<SceneLight, 'id'>>) => setLight(table, id, patch),
+    /** Gives the light of `light.id` this record whole, no member of its former one kept; refused,
+     *  the former stays. */
+    replace(light: SceneLight) {
+      validateSceneLight(light)
+      removeLight(table, light.id)
+      addLight(table, light)
+    },
     /** Removes the light `id`; the last light takes its slot. */
     remove: (id: string) => removeLight(table, id),
     /** Sets the scene's environment. */
