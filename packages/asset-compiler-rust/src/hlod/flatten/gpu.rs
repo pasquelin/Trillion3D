@@ -16,7 +16,8 @@
 //! Without an adapter no HLOD can be built: the compile fails with `GPU_UNAVAILABLE`. The device
 //! is opened once per process and never again: lost, every later bake or query of the process
 //! fails with `GPU_BAKE_FAILED`, as does a program that does not compile. A distance field is the
-//! one step that does not need it: its build falls back to the CPU's (`distance_field/build.rs`).
+//! one step that does not need it: its build falls back to the CPU's when the device is missing or
+//! fails, and goes there at once when the processor emulates it (`distance_field/build.rs`).
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 pub(crate) mod backend;
@@ -119,6 +120,12 @@ impl Device {
         let mut keyed = self.keyed.lock().unwrap_or_else(PoisonError::into_inner);
         keyed.keep(key, Arc::new(passes));
         Checked::Compiled
+    }
+
+    /// The name of the adapter where the processor emulates it: the device then runs on the cores
+    /// the CPU's own way would take, only slower.
+    pub(crate) fn software(&self) -> Option<&str> {
+        self.gpu.software()
     }
 
     /// The largest page: one storage binding, in whole words.
