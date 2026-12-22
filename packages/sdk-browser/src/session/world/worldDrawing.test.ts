@@ -72,14 +72,18 @@ test('a world told not to draw says nothing of the frames it does not draw; one 
   }
   const warned = linesOf('warn'),
     informed = linesOf('info')
+  /** `count` looks of the watch, ten seconds each: a mocked timer set within a tick waits for the next. */
+  const looks = (count: number) => {
+    for (let look = 0; look < count; look++) t.mock.timers.tick(10_000)
+  }
   // Past the first frame's watch, both scenes holding a box: no turn of the event loop runs, so the
   // reading of each scene, begun as its box was added, is on its way and goes no further.
-  t.mock.timers.tick(60_000)
+  looks(6)
   const waits = informed()
   assert.equal(waits.length, 1, `the world that draws alone says it: ${waits.join(' | ')}`)
   assert.match(waits[0], /it waits for: \S/)
   assert.deepEqual(warned(), [], 'its scene is being read: no fault yet')
-  t.mock.timers.tick(60_000)
+  looks(6)
   assert.equal(informed().length, 1)
   assert.equal(warned().length, 1, `it alone, standing still: ${warned().join(' | ')}`)
   assert.match(warned()[0], /still waits, unchanged for 60 s/)
