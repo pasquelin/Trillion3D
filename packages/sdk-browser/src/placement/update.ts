@@ -13,23 +13,24 @@ export const MOVE_NONE = 0,
   MOVE_MOVING = 1,
   MOVE_PROMOTED = 2
 
-/** A root that reads a row, its rank among the roots the cut walks, and the owner its row had at
- *  the last follow (`PlacementRows.sources`); the next root that reads the same row, for the rows a
- *  model's placements pose its world by: every HLOD actor of the world reads each. */
-export type RowRoot<T> = {
+/** The root that reads a row, its rank among the roots the cut walks, and the owner its row had at
+ *  the last follow (`PlacementRows.sources`); the ranks of the others that read the same row, for the
+ *  rows a model's placements pose its world by: every HLOD actor of the world reads each. Every
+ *  root of a row is walked by `eachRankOf`. */
+type RowRoot<T> = {
   root: ClusterRoot<T>
   rank: number
   owner?: object | null
-  beside?: RowRoot<T>
+  others?: number[]
 }
 
 /** The roots of each instance buffer, by row: built once per root list, which a session keeps. */
 const indexes = new WeakMap<readonly object[], Map<PlacementRows, RowRoot<unknown>[]>>()
 const NO_ROOTS: readonly RowRoot<unknown>[] = []
 
-/** The root that reads each row of `rows` — the last, for one several read (`RowRoot.beside`) —, by row — none at a row no root reads —: the index the
+/** The root that reads each row of `rows`, by row — none at a row no root reads —: the index the
  *  session's root list holds, read at once. */
-export function rowRoots<T>(roots: readonly ClusterRoot<T>[], rows: PlacementRows) {
+function rowRoots<T>(roots: readonly ClusterRoot<T>[], rows: PlacementRows) {
   let index = indexes.get(roots)
   if (!index) {
     index = new Map()
@@ -39,14 +40,31 @@ export function rowRoots<T>(roots: readonly ClusterRoot<T>[], rows: PlacementRow
       if (!placement || roots[rank].retired) continue
       let list = index.get(placement.rows)
       if (!list) index.set(placement.rows, (list = []))
-      const beside = isWorldRoot(roots[rank]) ? list[placement.index] : undefined
-      list[placement.index] = { root: roots[rank], rank, ...(beside && { beside }) }
+      const held = isWorldRoot(roots[rank]) ? list[placement.index] : undefined
+      if (held) (held.others ??= []).push(rank)
+      else list[placement.index] = { root: roots[rank], rank }
     }
     indexes.set(roots, index)
   }
   // Rows no root reads are those of a blended surface: its copies read them (`PlacementRows.blended`).
   return (index.get(rows) ?? NO_ROOTS) as RowRoot<T>[]
 }
+
+/** The rank of every root that reads the row of `entry` handed to `visit`, ascending: the one walk
+ *  of a row several roots read. */
+function eachRankOf(entry: RowRoot<unknown> | undefined, visit: (rank: number) => void) {
+  if (!entry) return
+  visit(entry.rank)
+  if (entry.others) for (const rank of entry.others) visit(rank)
+}
+
+/** The rank of every root that reads row `index` of `rows` handed to `visit` (`eachRankOf`). */
+export const eachRankOfRow = <T>(
+  roots: readonly ClusterRoot<T>[],
+  rows: PlacementRows,
+  index: number,
+  visit: (rank: number) => void,
+) => eachRankOf(rowRoots(roots, rows)[index], visit)
 
 /** `root` drawn at the distances its row names now (`PlacementRows.drawDistance`): true when that
  *  changed them. */
@@ -57,7 +75,8 @@ function followDrawDistance(root: ClusterRoot<unknown>) {
   return true
 }
 
-/** Whether `entry`'s row was seated on another mesh since its last follow, `seated` its owner now:
+/** Whether `entry`'s row was seated on another mesh since its last follow, `seated` its owner now,
+ *  asked once a follow for every root that reads the row:
  *  the owner kept for the next (`RowRoot.owner`). A row re-seated renames its root (`rootSource`):
  *  the roots' index by node, `owner`'s, is built again at its next read. */
 function followOwner<T>(
@@ -79,7 +98,8 @@ function followRootParent(root: ClusterRoot<unknown>) {
   return !!rows.parentMoved?.delete(index)
 }
 
-/** The rank of the root that reads row `index` of `rows`, or -1 when none does. */
+/** The rank of the root that reads row `index` of `rows` — the first, for a row every actor of a
+ *  world reads (`eachRankOfRow` walks them) —, or -1 when none does. */
 export const rootRankOfRow = <T>(
   roots: readonly ClusterRoot<T>[],
   rows: PlacementRows,
@@ -88,9 +108,9 @@ export const rootRankOfRow = <T>(
 
 /** The roots that read each row of `rows` a root reads, with their ranks, in row order. */
 export function rootsOfRows<T>(roots: readonly ClusterRoot<T>[], rows: PlacementRows) {
-  const read: RowRoot<T>[] = []
-  for (const head of rowRoots(roots, rows))
-    for (let entry: RowRoot<T> | undefined = head; entry; entry = entry.beside) read.push(entry)
+  const read: { root: ClusterRoot<T>; rank: number }[] = []
+  const take = (rank: number) => void read.push({ root: roots[rank], rank })
+  for (const entry of rowRoots(roots, rows)) eachRankOf(entry, take)
   return read
 }
 
@@ -131,11 +151,11 @@ export function followPlacementRows<T>(
   owner?: { rootIndex: NodeIndex; viewHidden: ViewHidden },
 ) {
   const list = rowRoots(roots, rows)
-  let any = false
+  let any = false,
+    reseated = false
   const last = Math.min(to, rows.capacity - 1)
-  const follows = (entry: RowRoot<T>, index: number) => {
-    const { root, rank } = entry
-    const reseated = followOwner(entry, rows.sources?.[index] ?? null, owner)
+  const follows = (rank: number) => {
+    const root = roots[rank]
     const cast = markCasting(root, rowCasting(root.placement!), rank)
     // Its distances and its parent too: written before the flip that hands them to the cut.
     const distant = followDrawDistance(root),
@@ -155,8 +175,11 @@ export function followPlacementRows<T>(
     if (move === MOVE_NONE && !cast && !distant && !parented && !flipped && !reseated) return
     if (root.worldBox && !(wasParked && parked)) any = true
   }
-  for (let index = Math.max(0, from); index <= last; index++)
-    for (let entry: RowRoot<T> | undefined = list[index]; entry; entry = entry.beside)
-      follows(entry, index)
+  for (let index = Math.max(0, from); index <= last; index++) {
+    const entry = list[index]
+    if (!entry) continue
+    reseated = followOwner(entry, rows.sources?.[index] ?? null, owner)
+    eachRankOf(entry, follows)
+  }
   return any
 }
