@@ -92,6 +92,9 @@ export type GrowthInFlight = {
    *  (`makeCut`): none is asked again to let them go until `LEFT_ROOTS_MIN` more are
    *  (`compactionDue`); a cut the device makes since lifts the wait. */
   refusedLeft?: number
+  /** The world's actors that waited for a slot when the device refused the last cut made beside:
+   *  none is asked again for them until more wait (`../../frame/prepare/worldSeats.ts`). */
+  refusedSeats?: number
 }
 /** Whether the session grows the rows in place, asked before any is (`growth.ts`): while it takes
  *  content (`shut`), its first cut on its way included. */
