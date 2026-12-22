@@ -66,10 +66,14 @@ function poseMatrix(
   item.placement = placement
 }
 
-/** A parked root for row `index` of `rows`, cloned from `template`: shared clusters and tables,
+/** A parked root for the row `placement` names, `world` the view on it, cloned from `template`: shared clusters and tables,
  *  its own world and box; its local box is the template's. Its box is taken when read. */
-function rowRoot(template: ClusterRoot<PageRec>, rows: PlacementRows, index: number) {
-  const root: ClusterRoot<PageRec> = {
+function rowRoot(
+  template: ClusterRoot<PageRec>,
+  placement: PlacementOf,
+  world: MatrixElements,
+): ClusterRoot<PageRec> {
+  return {
     ...template,
     // The primitive's pages are shared by every placement of it: the new row reads the
     // same records as the root it was cloned from, never a copy.
@@ -78,10 +82,9 @@ function rowRoot(template: ClusterRoot<PageRec>, rows: PlacementRows, index: num
     boxAt: undefined,
     stretch: undefined,
     parked: true,
+    world,
+    placement,
   }
-  root.world = placementWorld(rows, index)
-  root.placement = { rows, index }
-  return root
 }
 
 /** Steps 1 and 2 of the contract on a root list: the roots of `from` read `to`, and one parked
@@ -100,10 +103,15 @@ export function growRowRoots(
       // A generation a class move replaced is cloned for no new row (`ClusterRoot.retired`).
       if (!root.retired && !templates.has(root.hlod?.cell)) templates.set(root.hlod?.cell, root)
     }
-  const added: ClusterRoot<PageRec>[] = []
+  const added: ClusterRoot<PageRec>[] = [],
+    // One view a new row, shared by its actors as an open shares it (`worldSelectionRoots`).
+    worlds = Array.from({ length: to.capacity - from.capacity }, (_, k) =>
+      placementWorld(to, from.capacity + k),
+    )
   for (const template of templates.values())
-    for (let index = from.capacity; index < to.capacity; index++)
-      added.push(rowRoot(template, to, index))
+    worlds.forEach((world, k) =>
+      added.push(rowRoot(template, { rows: to, index: from.capacity + k }, world)),
+    )
   forgetRowRoots(roots)
   return added
 }

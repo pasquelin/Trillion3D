@@ -27,13 +27,12 @@ function actorSession(placements: number) {
     worldAt?: number
     hlod?: object
   }[] = [{ placement: { rows: mesh, index: 0 }, world: placementWorld(mesh, 0) }]
+  // One view a placement, its actors' all (`worldSelectionRoots`).
+  const worlds = Array.from({ length: placements }, (_, index) => placementWorld(rows, index))
   for (let cell = 0; cell < ACTORS; cell++)
-    for (let index = 0; index < placements; index++)
-      roots.push({
-        placement: { rows, index },
-        world: placementWorld(rows, index),
-        hlod: { cell },
-      })
+    worlds.forEach((world, index) =>
+      roots.push({ placement: { rows, index }, world, hlod: { cell } }),
+    )
   const moved: number[] = [],
     told: number[][] = []
   // What the frame hears of the roots: each whose rows are written again, each kept pose handed on.
@@ -152,20 +151,17 @@ test('a placement no longer linked leaves its every actor at its last world', ()
   }
 })
 
-test('a blended copy on any actor’s own view keeps the composition of that actor', () => {
+test('a blended copy on the view of a placement’s actors keeps their composition', () => {
   const { rt, rows, roots, ranksOf } = actorSession(1)
   rows.blended = true
-  const items = ranksOf(0).map((rank) => ({
-    matrix: roots[rank].world,
-    placement: roots[rank].placement,
-  }))
-  rt.blendState.blendGpu = items as unknown as typeof rt.blendState.blendGpu
+  const [first] = ranksOf(0),
+    { world, placement } = roots[first]
+  rt.blendState.blendGpu = [
+    { matrix: world, placement },
+  ] as unknown as typeof rt.blendState.blendGpu
   composeWebgpuPlacements(rt, {}, turn(0), [{ rows, index: 0, local: turn(1) }], true)
-  // Each view is composed by its actor's own rank — its local there —, never by the row's reader.
-  const { localMats } = rt.compose!
-  for (const rank of ranksOf(0)) {
-    localMats.set(MOVES.scaled, rank * MATRIX_VALUES)
-    worldMoved(roots[rank], rank)
-    assert.deepEqual(Array.from(roots[rank].world.elements), product(turn(0), MOVES.scaled))
-  }
+  // The view is composed by an actor's rank — its local there —, never by the row's reader.
+  rt.compose!.localMats.set(MOVES.scaled, first * MATRIX_VALUES)
+  worldMoved(roots[first], first)
+  assert.deepEqual(Array.from(world.elements), product(turn(0), MOVES.scaled))
 })

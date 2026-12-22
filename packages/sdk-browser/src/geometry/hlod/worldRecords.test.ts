@@ -65,7 +65,8 @@ test('an actor is placed once a row of its model, its placements sharing its rec
     ]),
   )
   assert.equal(roots[0].pages, roots[1].pages)
-  assert.notEqual(roots[0].world, roots[2].world, 'a world each: its blended copies are kept by it')
+  assert.equal(roots[0].world, roots[2].world, 'one world a row: its blended copies are kept by it')
+  assert.notEqual(roots[0].world, roots[1].world)
 })
 
 test('the actors of one shape share its links, each its own clusters and bounds, their box made when read', () => {
