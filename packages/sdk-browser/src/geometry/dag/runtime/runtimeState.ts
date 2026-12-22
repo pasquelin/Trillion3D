@@ -7,6 +7,8 @@ import type { CutListCaps } from '../lists/cutListCaps.ts'
 type SlotNeeds = {
   /** The slots the loaded cells' actors ask, where more are owed (`CutSeats.owed`); else 0. */
   readonly owed: number
+  /** `owed`, a growth asking them now: a refusal is told against the memory at this call. */
+  ask(): number
   /** How many more to make, the most first, each tried where the one before is refused. */
   more(): number[]
   /** The packing took more: the actors that wait take them. */
