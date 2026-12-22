@@ -8,15 +8,18 @@ import { readJson } from '../git/repository-files.ts'
 /** What a lock's holder writes in it: its process, and what its policy adds. */
 type Holder = { pid: number }
 
-/** The holder written in the lock at `path`, or `null` for none or an unreadable one. */
-export function lockHolder<T extends Holder>(path: string): T | null {
+/** The lock at `path` in one read: its holder, `null` for an unreadable one, `undefined` for none. */
+function readLock<T extends Holder>(path: string): T | null | undefined {
   try {
     const holder = readJson(path) as T
     return Number.isInteger(holder.pid) ? holder : null
-  } catch {
-    return null
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : null
   }
 }
+
+/** The holder written in the lock at `path`, or `null` for none or an unreadable one. */
+export const lockHolder = <T extends Holder>(path: string): T | null => readLock<T>(path) ?? null
 
 /** Whether process `pid` runs: one another user owns still does (`EPERM`). */
 export function processAlive(pid: number): boolean {
@@ -67,7 +70,9 @@ function clearDead<T extends Holder>(path: string, alive: (pid: number) => boole
     return null
   }
   try {
-    const current = lockHolder<T>(path)
+    const current = readLock<T>(path)
+    // Released meanwhile: a removal could only take the lock another process has linked since.
+    if (current === undefined) return null
     if (current && current.pid !== process.pid && alive(current.pid)) return current
     rmSync(path, { force: true })
     return null
