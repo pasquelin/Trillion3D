@@ -32,7 +32,11 @@ import { createSunBlocks } from './sunBlocks.ts'
 import { validateSceneLight } from './validate.ts'
 import { lightRecordOf } from './lightRecord.ts'
 import { createLightKinds } from './kinds.ts'
-import { NO_CONTACT_SHADOW_VIEW, type ContactShadowView } from './contactShadowView.ts'
+import {
+  castsContactShadow,
+  NO_CONTACT_SHADOW_VIEW,
+  type ContactShadowView,
+} from './contactShadowView.ts'
 import { NO_LIGHT_SHADOW_VIEW, type LightShadowView } from './shadowedBits.ts'
 import { contactShadowOfLight, sameLightContactShadow } from './lightContactShadow.ts'
 import { createLightRanks } from './lightRanks.ts'
@@ -366,6 +370,25 @@ export function removeLight(table: LightTable, id: string) {
   table.membersEpoch++
 }
 
+/** Whether every field `held` carries is `view`'s: what the lights are folded with. */
+const folded = <V extends object>(held: V, view: V) => {
+  for (const field in held) if (held[field] !== view[field]) return false
+  return true
+}
+
+/** Whether a light would cast a contact ray under `view` and `shadows` (`castsContactShadow`). */
+export function contactsUnder(
+  table: LightTable,
+  view: ContactShadowView,
+  shadows: LightShadowView,
+) {
+  if (folded(table.contactView, view) && folded(table.shadowView, shadows))
+    return table.kinds.counts.contacts > 0
+  for (const light of table.records.values())
+    if (castsContactShadow(light, view, shadows)) return true
+  return false
+}
+
 /**
  * Folds the lights with the view's settings `view`, the fields `held` carries (the others of `view` are not the lights'): when any differs
  * from what the lights were folded with, `held` takes them, `rewrite` writes the lanes that depend on them again for every light, `after`
@@ -382,7 +405,7 @@ function foldView<V extends object>(
   after?: () => void,
 ) {
   const fields = Object.keys(held) as (keyof V)[]
-  if (fields.every((field) => held[field] === view[field])) return
+  if (folded(held, view)) return
   for (const field of fields) held[field] = view[field]
   for (const [slot, id] of table.ids.entries()) rewrite(slot, table.records.get(id)!)
   after?.()
