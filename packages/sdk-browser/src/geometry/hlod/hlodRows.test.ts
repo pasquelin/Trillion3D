@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
-import { WORLD_ROOTS_VERSION } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
+import { SHARED_ROOTS_VERSION } from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
 import { hasCode } from '../../../../sdk-core/src/scene/core/tableContracts.fixture.ts'
 import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { PlacementLink } from '../../placement/compose/gpuCompose.ts'
@@ -50,7 +50,7 @@ const STILL: Row = { mesh: 2, y: 5 },
   RIDER: Row = { mesh: 7, parent: 0, y: 2 }
 
 test('a row of a moving object hangs under the core node its row names, drawn from its host mesh where it says so', () => {
-  const rows = cellRowsOf(laid([STILL, MOVING, SKINNED], 4), 3, WORLD_ROOTS_VERSION)
+  const rows = cellRowsOf(laid([STILL, MOVING, SKINNED], 4), 3, SHARED_ROOTS_VERSION)
   assert.deepEqual([...rows.ranks], [-1, 2, 3, 7, 1, 4], 'each its parent then its mesh')
   assert.deepEqual([...rows.sources], [0, 1, 0])
   assert.deepEqual([...rows.tracks], [-1, -1, 6])
@@ -71,7 +71,7 @@ test('a table of 39 lays its rows under the scene root, at their world, drawn fr
 
 test('rows of another length than their table lays are refused', () => {
   const refused = hasCode('INVALID_CACHE', 'rows in')
-  assert.throws(() => cellRowsOf(laid([STILL], 2), 1, WORLD_ROOTS_VERSION), refused)
+  assert.throws(() => cellRowsOf(laid([STILL], 2), 1, SHARED_ROOTS_VERSION), refused)
   assert.throws(() => cellRowsOf(laid([STILL], 4), 1, 39), refused)
 })
 
@@ -126,7 +126,7 @@ function scene() {
  *  0, under core node 0 as its file hangs it — and HLOD cell 0's actor's, a still object's beside. */
 async function moverPlaced(s: ReturnType<typeof scene>) {
   assert.ok(s.rows.place(0, cellRowsOf(laid([RIDER], 4), 1), 'cell 0', 0), 'its cell placed')
-  const actors = createActorRows(actorOf(WORLD_ROOTS_VERSION, 2, laid([STILL, RIDER], 4)), s.rows)
+  const actors = createActorRows(actorOf(SHARED_ROOTS_VERSION, 2, laid([STILL, RIDER], 4)), s.rows)
   actors.hold(0)
   await turns(1)
   const moved: number[] = []
@@ -181,7 +181,7 @@ test('a moving object’s row in an actor hangs under its node and follows it at
 test('an actor’s rows short past the growth asked for them wait for refused room, till placed', async () => {
   let room = false
   const placer = { placeActor: () => room, leaveActor() {} }
-  const actors = createActorRows(actorOf(WORLD_ROOTS_VERSION, 1, laid([STILL], 4)), placer)
+  const actors = createActorRows(actorOf(SHARED_ROOTS_VERSION, 1, laid([STILL], 4)), placer)
   actors.hold(0)
   await turns(1)
   const moved: number[] = []

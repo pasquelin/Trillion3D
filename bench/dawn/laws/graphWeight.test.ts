@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -49,6 +49,28 @@ test('a cooked scene is weighed in the folder its manifest points at; no manifes
     writeFileSync(join(root, 'key', 'world-roots.dag'), encodeWorldRootsDag(dag))
     writeFileSync(join(root, 'key', 'scene-tables.json'), JSON.stringify(tables))
     assert.equal(graphOf(manifest)['graph clusters'], dag.clusters.length)
+  } finally {
+    rmSync(root, { recursive: true })
+  }
+})
+
+test('a scene cooked one head a cell weighs its table, its index and its records, not its pages', () => {
+  const root = mkdtempSync(join(tmpdir(), 'graph-weight-')),
+    manifest = join(root, 'manifest.json')
+  try {
+    cpSync(join(import.meta.dirname, '../../../tests/fixtures/world-roots/v41'), root, {
+      recursive: true,
+    })
+    writeFileSync(manifest, JSON.stringify({ url: 'clusters.json' }))
+    const tables = { materials: [], textures: [], hlodMaterials: [] }
+    writeFileSync(join(root, 'scene-tables.json'), JSON.stringify(tables))
+    const weight = graphOf(manifest)
+    assert.deepEqual([weight['graph cells'], weight['graph clusters']], [6, 72])
+    assert.equal(weight['most clusters in a cell'], 56)
+    const records = weight['heaviest cell record bytes']
+    assert.ok(records > 188 * 56 && records < weight['graph file bytes'])
+    const files = ['table', 'bin'].map((kind) => statSync(join(root, `world-roots.${kind}`)).size)
+    assert.ok(weight['graph file bytes'] < files[0] + files[1], 'the pages are left out')
   } finally {
     rmSync(root, { recursive: true })
   }
