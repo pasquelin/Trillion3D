@@ -96,6 +96,10 @@ export function createWorldContents(
       get joining() {
         return joining(state)
       },
+      /** The joins ended so far (`joinFlights.ts`). */
+      get joined() {
+        return state.batches.ended + state.joins.ended + state.dressing.ended
+      },
       plan: () => plan(state),
       /** The surfaces of the meshes the last opening found on their way, read live by its session
        *  (`MeasuredWorldOptions.declared`), until they joined. */

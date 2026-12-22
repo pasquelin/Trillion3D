@@ -1,6 +1,6 @@
 // The watch for a world's first frame (`runtime.ts`, `watchDrawn`) while the world opens: it says the
-// step its loading says (`world.loading`) and the programs its session compiles, and nothing on a
-// hidden page, which draws none (#1702).
+// step its loading says (`world.loading`), and nothing while its session opens, which has its own
+// watch, nor on a hidden page, which draws none (#1702).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
@@ -28,26 +28,27 @@ function filled() {
   return scene
 }
 
-test('a session that opens says its programs to the watch of its world', async (t) => {
+test('a session that opens under its own watch hushes the watch of its world, till it opened or failed', async (t) => {
   const { said, look } = led(t)
-  let opening = false
+  let opening = false,
+    fail!: (error: Error) => void
   const open = (_canvas: unknown, options: MeasuredWorldOptions) => {
     opening = true
-    options.onOpeningWaits?.(() => [{ what: 'programs compiling: water', done: 0 }])
-    return new Promise(() => {})
+    options.onOpeningStep?.('preparation', 'Reading the cache')
+    return new Promise((_, reject) => (fail = reject))
   }
-  const runtime = runtimeOf(
-    filled(),
-    Promise.resolve(),
-    (error) => assert.fail(String(error)),
-    open as unknown as Open,
-  )
+  const runtime = runtimeOf(filled(), Promise.resolve(), () => {}, open as unknown as Open)
   runtime.ask()
   for (let turn = 0; turn < 200 && !opening; turn++) await turns(1)
   assert.ok(opening, 'its session opens')
+  for (let looks = 0; looks < 20; looks++) look()
+  assert.deepEqual(said, [])
+  fail(new Error('refused'))
+  await turns(5)
+  look()
   look()
   assert.equal(said.length, 1)
-  assert.match(said[0], /^info .*waits for: .*programs compiling: water$/)
+  assert.match(said[0], /^warn .*no session has opened, its session failed to open$/)
   runtime.dispose()
 })
 

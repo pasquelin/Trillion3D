@@ -8,6 +8,7 @@
  * the camera asks of it resident (`handOver`, `draws`), the row it leaves parked in the same write.
  * A page that rebuilds a mesh every frame thus draws, at worst, the one the session joined last.
  */
+import type { JoinFlights } from './joinFlights.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { clearRootParents, seatRowSources, type PlacementRows } from '../../placement/rows/rows.ts'
 import type { EngineSceneUpdates, PlacementGrowth } from '../../placement/engineSceneUpdates.ts'
@@ -79,7 +80,7 @@ export type BatchState = {
   /** The batches the session refused and said, until the next opening. */
   refusals: Set<Batch>
   /** The batches handed to the session, not yet taken or refused. */
-  flights: Set<Promise<unknown>>
+  flights: JoinFlights
   /** Batches made so far: the next one's `order`. */
   made: number
   /** Each resource's batches, by the way its meshes wear it: a resource cut anew under the key of

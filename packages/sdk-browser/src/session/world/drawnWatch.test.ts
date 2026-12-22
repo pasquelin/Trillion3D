@@ -87,7 +87,6 @@ function saidOf({
   joining,
   resolving,
   opening,
-  openingWaits,
 }: {
   explorer?: unknown
   loading?: Partial<WorldLoading>
@@ -95,30 +94,24 @@ function saidOf({
   joining?: Promise<unknown>
   resolving?: Promise<void>
   opening?: Promise<void>
-  openingWaits?: () => { what: string; done: number }[]
 }) {
   const parts = {
     resolves: { running: resolving ?? null },
-    contents: { joining },
+    contents: { joining, joined: 3 },
     inputs: { flying: () => flying, loadingNow: () => loading },
-    state: { explorer, closed: 'closed', rounds: 2, seats: 3, openingWaits },
+    state: { explorer, closed: 'closed', prepared: 2 },
   }
   return worldOnItsWay(parts as unknown as Parameters<typeof worldOnItsWay>[0], {
     running: opening ?? null,
   })
 }
 
-test('a world says the step of its loading while it opens, with the programs its session compiles', () => {
+test('a world says the step of its loading while it opens', () => {
   const under = Promise.resolve(),
     loading = { step: 'models', words: 'Loading the models', completed: 7 } as const
   assert.deepEqual(saidOf({ loading }), [], 'nothing under way: a step is no proof')
   for (const way of [{ opening: under }, { resolving: under }, { flying: under }])
     assert.deepEqual(saidOf({ loading, ...way }), [{ what: 'Loading the models', done: 7 }])
-  const programs = { what: 'programs compiling: water', done: 1 }
-  assert.deepEqual(saidOf({ loading, opening: under, openingWaits: () => [programs] }), [
-    { what: 'Loading the models', done: 7 },
-    programs,
-  ])
 })
 
 test('a world whose session is open says what joins it and what its session says, never the image itself', () => {
@@ -181,5 +174,33 @@ test('a world whose scene is filled past the first look is watched still', (t) =
   t.mock.timers.tick(WATCH_MS)
   t.mock.timers.tick(WATCH_MS)
   assert.equal(told.mock.callCount() + warned.mock.callCount(), 1, 'awaited now: said')
+  runtime.dispose()
+})
+
+test('objects added while a join stands still do not hush its warning', async (t) => {
+  const { session } = sessionStandIn()
+  const opened = Object.assign(session, { addPlacements: () => new Promise(() => {}) })
+  const scene = new Scene(() => Promise.reject(new Error('no loader')))
+  const add = () => scene.add(object.mesh(geometry.box()))
+  add()
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const warned = t.mock.method(console, 'warn', () => {})
+  t.mock.method(console, 'info', () => {})
+  const runtime = runtimeOf(
+    scene,
+    Promise.resolve(),
+    (error) => assert.fail(String(error)),
+    (async () => opened) as unknown as Open,
+  )
+  runtime.ask()
+  for (let turn = 0; turn < 200 && !runtime.explorer; turn++) await turns(1)
+  for (let look = 0; look < 12; look++) {
+    if (look % 3 === 0) add()
+    await turns(20)
+    t.mock.timers.tick(WATCH_MS)
+  }
+  const lines = warned.mock.calls.map((call) => String(call.arguments[0]))
+  assert.equal(lines.length, 1, lines.join())
+  assert.match(lines[0], /unchanged for 60 s, for: objects joining the session$/)
   runtime.dispose()
 })

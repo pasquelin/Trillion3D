@@ -50,7 +50,7 @@ test('what is on its way to the images is said: a class that compiles, the pages
   assert.deepEqual(engineOnItsWay(rt), [])
   void rt.vis.shadeClasses!.of(6).prepare()
   residency.busy = true
-  counters.pending = 3
+  Object.assign(counters, { pending: 3, served: 5 })
   capture.drawing = Promise.resolve()
   Object.assign(rt.gpu, { targetGrant: { mode: 'held', settled: false, done: Promise.resolve() } })
   const [programs, ...others] = engineOnItsWay(rt)
@@ -58,7 +58,7 @@ test('what is on its way to the images is said: a class that compiles, the pages
   assert.deepEqual(others, [
     { what: 'targets in flight', done: 0 },
     { what: 'pages entering the pool', done: 4 },
-    { what: 'texture tiles loading', done: 3 },
+    { what: 'texture tiles loading', done: 5 },
     { what: 'a capture drawing', done: 0 },
   ])
   assert.equal(capture.slotWanted, false, 'read, never asked for')

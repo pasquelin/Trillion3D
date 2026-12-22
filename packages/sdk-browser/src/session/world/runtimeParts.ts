@@ -15,7 +15,6 @@ import type { followPageCamera } from './camera.ts'
 import type { namedMove } from './sceneMethods.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
-import type { Waited } from '../openWatch.ts'
 import { NO_STAND_IN, readingHolds, type BoxHolds, type MeshStandIn } from './readingHolds.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { DYNAMIC_UPLOAD_BUDGET_BYTES } from './dynamic/dynamic.ts'
@@ -33,6 +32,7 @@ export const startingRuntimeState = (): WorldRuntimeState => ({
   seatWanted: false,
   rounds: 0,
   seats: 0,
+  prepared: 0,
   lightsChanged: true,
   picturesChanged: false,
   ending: new AbortController(),
@@ -42,7 +42,7 @@ export const startingRuntimeState = (): WorldRuntimeState => ({
   closed: 'the scene has not been read yet',
   asked: false,
   settingsRead: false,
-  openingWaits: undefined,
+  openingWatched: false,
 })
 
 /** What a world runtime holds between frames: its session, the mirror it was opened on, and what
@@ -54,6 +54,8 @@ export type WorldRuntimeState = {
    *  made (`seatContents`): what a session's first image counts its waits by (`contentsArriving`). */
   rounds: number
   seats: number
+  /** The meshes whose resource landed, over the world's life (`contents.resolve`, `counted`). */
+  prepared: number
   lightsChanged: boolean
   /** Only a picture the lights hold was written: handed again alone, the lights as they were. */
   picturesChanged: boolean
@@ -68,8 +70,9 @@ export type WorldRuntimeState = {
   /** A session read the world's settings: the one open, or one opening past its read
    *  (`openSession`); none once it closes or fails. What it read once is decided from then. */
   settingsRead: boolean
-  /** The programs compiling for the session opening (`onOpeningWaits`), none once it opened. */
-  openingWaits: (() => readonly Waited[]) | undefined
+  /** A session opens under its own watch (`../openWatch.ts`, `watchOpening`): from the first step
+   *  it notes till it opened or failed, the first-frame watch says nothing. */
+  openingWatched: boolean
 }
 
 /** What the steps of a world runtime share (`runtime.ts`). */
@@ -338,14 +341,18 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
     await inputs.ready()
     // Read here, once: a switch decided at the open is taken until this line, refused after.
     state.settingsRead = true
+    const asked = inputs.options()
     const options: MeasuredWorldOptions = {
-      ...inputs.options(),
+      ...asked,
       scope,
       onContentRefused: (what, reason) => noticeRefused(inputs.diagnostic.notices, what, reason),
       placedTargets: parts.contents.placed,
       arriving: worldArriving(parts),
       declared: parts.contents.declared,
-      onOpeningWaits: (compiling) => void (state.openingWaits = compiling),
+      onOpeningStep: (...step) => {
+        state.openingWatched = true
+        asked.onOpeningStep?.(...step)
+      },
       onPartitionOutgrown: () =>
         noticeRefused(
           inputs.diagnostic.notices,
@@ -367,7 +374,7 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
     if (!state.disposed) inputs.diagnostic.failed(error) // cut short by disposal, it failed nothing
     return undefined
   } finally {
-    state.openingWaits = undefined
+    state.openingWatched = false
   }
 }
 

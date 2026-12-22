@@ -102,9 +102,6 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
   /** @internal Each step the session's opening notes (`openWatch.ts`), until it opened: set by
    *  the world, whose loading says it (`world.loading`). */
   onOpeningStep?: import('./openWatch.ts').OpeningHeard
-  /** @internal Handed, as the session begins to open, what reads the programs compiling on its
-   *  device: what its world's opening goes on by (`world/readiness.ts`, `worldOnItsWay`). */
-  onOpeningWaits?: (compiling: () => readonly import('./openWatch.ts').Waited[]) => void
   /** Measurement seam (`../measurement/measurement.ts`), never a host's: the engine's own
    *  factory (`webgpuPagesEngine`) or a test's stand-in, handed in so a bench page builds it
    *  without loading the renderer family. Absent, the session loads that family. */

@@ -14,22 +14,16 @@ import { familiesOnTheirWay } from './familyUse.ts'
 import { sessionOnItsWay } from '../frame/schedule/onItsWay.ts'
 import { families } from './host/families.ts'
 import { engineWorld } from './world/engineWorld.fixture.ts'
-import type { Waited } from './openWatch.ts'
 
-test('a session opening says the programs that compile on its device, to the console and to its world', (t) => {
+test('a session opening says the programs that compile on its device, to the console', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const told = t.mock.method(console, 'info', () => {})
   const { device } = fakeDevice()
   track(sessionHandle(device, '@t3d:1').device, new Promise(() => {}), false, 'water')
-  let read: (() => readonly Waited[]) | undefined
-  const { opening } = createExplorerSession(
-    { manifestUrl: '', gpuDevice: device, onOpeningWaits: (compiling) => void (read = compiling) },
-    'world',
-  )
+  const { opening } = createExplorerSession({ manifestUrl: '', gpuDevice: device }, 'world')
   t.mock.timers.tick(10_000)
   opening.done()
   assert.match(String(told.mock.calls[0]?.arguments[0]), /programs compiling: water$/)
-  assert.deepEqual(read?.(), [{ what: 'programs compiling: water', done: 0 }])
 })
 
 test('a family’s code is said while it downloads, and reading it starts none', (t) => {

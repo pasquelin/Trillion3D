@@ -76,8 +76,8 @@ const onItsWay = (parts: WorldRuntimeParts, reopens: WorldReopens) =>
 
 /** What the world has on its way to its first frame, empty with nothing (`../openWatch.ts`): the
  *  step its loading says (`world.loading`) — of an open session, never the image itself, which is no
- *  proof that one comes —, the meshes and objects that join it, then what its session says, opening
- *  (`openingWaits`) or open (`MeasuredWorld.onItsWay`). A pure read. */
+ *  proof that one comes —, the meshes and objects that join it, then what its open session says
+ *  (`MeasuredWorld.onItsWay`): one that opens is watched apart (`watchOpening`). A pure read. */
 export function worldOnItsWay(
   { resolves, contents, inputs, state }: WorldRuntimeParts,
   reopens: Pick<WorldReopens, 'running'>,
@@ -88,9 +88,9 @@ export function worldOnItsWay(
     under = reopens.running ?? resolves.running ?? inputs.flying?.()
   if (explorer ? said?.step && said.step !== 'image' : under)
     waits.push({ what: said?.words || state.closed, done: said?.completed ?? 0 })
-  if (explorer && resolves.running) waits.push({ what: LOADING_WORDS.meshes, done: state.rounds })
-  if (contents.joining) waits.push({ what: 'objects joining the session', done: state.seats })
-  return waits.concat(explorer?.onItsWay() ?? state.openingWaits?.() ?? [])
+  if (explorer && resolves.running) waits.push({ what: LOADING_WORDS.meshes, done: state.prepared })
+  if (contents.joining) waits.push({ what: 'objects joining the session', done: contents.joined })
+  return waits.concat(explorer?.onItsWay() ?? [])
 }
 
 /**

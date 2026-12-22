@@ -97,8 +97,9 @@ const NONE: readonly Waited[] = []
 
 /**
  * Watches one session's opening: `note` records each step it reports, told to `heard` until `done`;
- * while `done` has not been called, the console is told the step it waits in and the programs that
- * compile on its device (`compiling`), and warned once neither moved for a while (`watch`).
+ * while `done` has not been called, the console is told the step it waits in, what it reads
+ * (`awaits`) and the programs that compile on its device (`compiling`), and warned once none moved
+ * for a while (`watch`).
  */
 export function watchOpening(
   manifestUrl: string,
@@ -107,10 +108,11 @@ export function watchOpening(
   compiling: () => readonly Waited[] = () => NONE,
 ) {
   let step = 'start',
-    notes = 0,
+    moves = 0,
+    reads: () => readonly Waited[] = () => NONE,
     open = true
   const end = watch(
-    () => ({ at: step, waits: [{ what: step, done: notes }, ...compiling()] }),
+    () => ({ at: step, waits: [{ what: step, done: moves }, ...reads(), ...compiling()] }),
     (after, text) =>
       `[trillion3d] ${manifestUrl || 'world'}: the session has not opened after ${after}: ${text}`,
     delayMs,
@@ -118,9 +120,13 @@ export function watchOpening(
   return {
     note(phase: string, message: string, context?: Record<string, unknown>) {
       step = `${phase} (${message})`
-      notes++
+      moves++
       if (open) heard?.(phase, message, context)
     },
+    /** The step under way advanced, with nothing to say of it: bytes of its files arrived. */
+    moved: () => void moves++,
+    /** What else the opening waits for, read at each look: the pages its queue reads. */
+    awaits: (more: () => readonly Waited[]) => void (reads = more),
     done() {
       open = false
       end()
