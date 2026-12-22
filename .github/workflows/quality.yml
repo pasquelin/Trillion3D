@@ -5,8 +5,8 @@ on:
     branches: [develop, main]
     types: [opened, synchronize, reopened]
   # `develop` only: an issue's branch is proved by its pull request's run, which proves the merge
-  # with `develop` and reads `develop`'s caches; the pre-push hook already ran the gates but the
-  # tests (`scripts/git/hooks/pre-push.ts`), so a run on the branch's own push would prove it twice.
+  # with `develop` and reads `develop`'s caches; a run on the branch's own push would
+  # prove it twice. The pre-push hook runs the light gates alone (`scripts/git/hooks/pre-push.ts`).
   push:
     branches: [develop]
   workflow_dispatch:
