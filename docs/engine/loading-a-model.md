@@ -75,7 +75,9 @@ on as they were (#1592; one ledger row each, `session/world/runtimeChangeHolds.t
   lobes, its shading model, its toon ramp or its several closures with them
   (`frame/prepare/surfacePrograms.ts`). The first surface of several closures waits too for what reads
   each closure: the list of their tiles, the view probes' gather, the traced reflections
-  (`PassSlotCode.closuresLanded`). A subsurface surface is lit as a plain one until the scattering's own passes landed
+  (`PassSlotCode.closuresLanded`). A program the device refuses counts as landed: the object comes in
+  all the same, and where its lit program of several closures is the one refused, the scene is drawn
+  unlit. A subsurface surface is lit as a plain one until the scattering's own passes landed
   (`modules/subsurface/frame.ts`).
 - **A surface that came to emit**, a shadowed lamp's per-light path, the front and object-shadow
   stages, the sorted translucency's combination, the particles, the bounce's probes and the view
@@ -90,8 +92,9 @@ meanwhile:
   a setting over lamps that wear one;
 - a subsurface setting that moves a view that scatters to another shape of programs: without them it
   would lose the scattering it shows;
-- a world opened with a toon surface alone, lit once by all lights: an image is drawn unlit, then a
-  frame held, as its first rows arrive, prepare asking no program for them;
+- a world opened with a toon surface alone, lit once by all lights: an image is drawn unlit as
+  its first rows arrive, then the frames are held until its program landed, prepare asking none for
+  them;
 - a surface in the image that brings a lobe or a toon ramp none of the holds above saw, as one that
   wears a second UV set and gains a lobe in place: its class is the same, so its record is not held.
 
