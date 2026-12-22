@@ -45,8 +45,8 @@ type LitVariantsOptions<P> = {
  * scene that passes `TILE_LIGHTS` lights, or whose light takes a shadow or is a rectangle, finds
  * its program ready as soon as a single program would have been, and never falls back to the
  * unlit view where one program would not. A scene whose surfaces carry no lobe never compiles the
- * lobe code: a lobe that appears later asks for its program then, its frames held meanwhile, never
- * lit by a lobeless one (`askLobedPrograms`). No frame waits for that twin (`settle`) nor is
+ * lobe code: a lobe that appears later waits off the image for its program (`landing`), and a row
+ * that wears one all the same holds the frames, never lit by a lobeless one (`askLobedPrograms`). No frame waits for that twin (`settle`) nor is
  * redrawn at its arrival (`onReady`) until one asks for it. A failed compile is said (`onFailure`) once, never retried; a failed twin stands in
  * for by the program with every code path, compiled then.
  *

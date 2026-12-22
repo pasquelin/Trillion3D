@@ -14,6 +14,11 @@ without the pass until each landed (`arriving`), then with it on the next image;
 depth of field beside the image (the shadows' bias, the translucency's split) follows the same image
 (`drawnDepthOfField`, `WebgpuEffects.drawsKind`).
 
+A pass added after the first image holds no image while its programs compile. The frame entry that
+sees it starts every program it binds (`askEffectPrograms`), each kind naming its own
+(`KindRules.ask`): the image is drawn without the pass until all of them landed, then with it
+(`programSwapped`). [Loading a model](loading-a-model.md) lists the other changes made at run time.
+
 The passes are the effects module's, a part a kind ([modules](modules.md)): `KindSettings.drawn`
 passes by a pass of a kind the world's gate switches off (`EngineContext.effectsGate`) as an idle
 one, and a frame asks the passes' code (the `effects` family) only while a pass can draw
