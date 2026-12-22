@@ -193,15 +193,15 @@ export async function ghostBlock(
 export const ghostFails = (block: GhostBlock | null) =>
   !!block && (block.poses.length > 0 || (block.thresholds?.failures.length ?? 0) > 0)
 
-/** Refuses by name a judged run whose captures were all void (`BENCH_GHOST_VOID`): it held nothing to
+/** Refuses by name a run whose captures were all void (`BENCH_GHOST_VOID`): it held nothing to
  *  anything, and is no success. Its report is written first. `late`: a run that photographs that
  *  state on purpose (`BENCH_LATE_PROGRAMS`) is let through. */
 export function refuseNothingJudged(
-  block: Pick<GhostBlock, 'paths' | 'stills' | 'voids'> | null,
+  block: Pick<GhostBlock, 'paths' | 'stills' | 'aa' | 'voids'> | null,
   late = Number(process.env.BENCH_LATE_PROGRAMS ?? 0) > 0,
 ) {
-  const { paths = [], stills = [], voids = [] } = block ?? {}
-  if (late || !voids.length || paths.length || stills.length) return
+  const { paths = [], stills = [], aa = [], voids = [] } = block ?? {}
+  if (late || !voids.length || paths.length || stills.length || aa.length) return
   throw new Error(
     `BENCH_GHOST_VOID: every capture is void, nothing was judged (${voids.length}):\n${voids.slice(0, 4).join('\n')}`,
   )

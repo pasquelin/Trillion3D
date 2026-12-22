@@ -90,11 +90,11 @@ type ShotExtra = {
  * Takes the truth of the camera `shot` of `segment` of the world's camera, now: the clock stands for
  * the capture, which draws no frame of the world, and the image is written under
  * `options.truthDir`, opaque as a canvas capture is, with what `extra` holds. Resolves to the
- * image's path and size, as a canvas capture does, and why it may miss an object. The world's poses — `extra.poses`, else read as
- * it begins — are read again once the capture is over (`stoodStill`): a world it moved ends the
- * play by name, refused or not. A camera the engine refuses as its own (`CAMERA_REFUSALS`)
- * resolves to its refusal as it named it, its image and record of an older run taken out of the
- * folder, and the play goes on; any other failure ends the play, named.
+ * image's path and size, as a canvas capture does, and why it may miss an object. The world's poses
+ * — `extra.poses`, else read as it begins — are read again once the capture is over (`stoodStill`):
+ * a world it moved ends the play by name, refused or not. A camera the engine refuses as its own
+ * (`CAMERA_REFUSALS`) resolves to its refusal as it named it, its image and record of an older run
+ * taken out of the folder, and the play goes on; any other failure ends the play, named.
  */
 export async function takeTruth(
   world: World,
