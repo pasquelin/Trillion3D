@@ -24,6 +24,8 @@ export {
 } from './growth.ts'
 export { deformsAny, type SessionDeformation } from './session.ts'
 export { deformCountWord, deformOutputWord, writeSpanDeformation } from './outputs.ts'
+export { WAVE_FLOATS } from './layout.ts'
+export { WAVE_TERMS } from './waveTermsWgsl.ts'
 export type { DeformationCompute } from './compute.ts'
 export type { DeformedEntries } from './blendedRows.ts'
 export type { PooledTable, pooledDeformationRows } from './pooledRows.ts'

@@ -69,6 +69,7 @@ import {
   type MaskDenoise,
 } from './maskContributors.ts'
 import { hairSurfaceShadow } from '../../../hair/engine.ts'
+import { waterCaustics } from '../../../water/engine.ts'
 import { beginPerLightFrame } from '../projection/perLightPass.ts'
 import {
   followPagedShadowDescentPeak,
@@ -459,8 +460,11 @@ function translucentShadows(
   if (translucent) encodeObjectShadowDepths(rt, device, steps.apart(), translucent)
   // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
   // next write made one, at each image.
-  if (translucent) contributors[0] = objectShadowContributor(translucent)
-  if (contributors.length !== (translucent ? 1 : 0)) contributors.length = translucent ? 1 : 0
+  const caustics = waterCaustics(rt, device, cam, frame.projection, lights)
+  let count = 0
+  if (translucent) contributors[count++] = objectShadowContributor(translucent)
+  if (caustics) contributors[count++] = caustics
+  if (contributors.length !== count) contributors.length = count
 }
 
 /** The ranks, in the light buffer, of the context's lights, indexed as they are (`takePerLightPath`). */

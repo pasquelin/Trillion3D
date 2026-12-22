@@ -40,6 +40,9 @@ import {
   SUN_SHADOW_WGSL,
   waterCopyShader,
   waterMaskShader,
+  causticDrawShader,
+  causticLayShader,
+  causticLevelShader,
   waterTileKernels,
 } from '../../modules/water/kit.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -115,6 +118,9 @@ export const ENGINE_SHADERS: Record<string, string> = {
   WATER_SUN_SHADOW: wgslModule(SUN_SHADOW_WGSL),
   WATER_TILES: waterTileKernels(false),
   WATER_TILES_WAVED: waterTileKernels(true),
+  WATER_CAUSTIC_DRAW: causticDrawShader(),
+  WATER_CAUSTIC_LEVEL: causticLevelShader(),
+  WATER_CAUSTIC_LAY: causticLayShader(),
   DISPLAY_FILTER_SHADER,
   ...BLEND_SHADERS,
   ...HAIR_SHADERS,
