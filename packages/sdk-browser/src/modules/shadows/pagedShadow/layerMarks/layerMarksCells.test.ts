@@ -28,15 +28,30 @@ test('the centre of each cell drawn is that of a pixel the stride keeps, every o
     }
 })
 
-test('the target is kept for the size of the targets, made again with them and given back with the marking', async () => {
+test('the target is kept for the size of the targets, grown with them alone and given back with the marking', async () => {
   const { rt, fake, draw, marking } = await ready()
   const made = () => fake.textures.filter(({ label }) => label === 'pagedShadow.marking.layerCells')
   draw()
   rt.gpu.targetSize = [48, 24]
   draw()
   assert.equal(made().length, 1, 'a scale within the targets makes none')
-  rt.gpu.allocatedSize = [96, 48]
+  rt.gpu.allocatedSize = [96, 32]
   draw()
+  const grown = made().at(-1)!
+  assert.deepEqual(
+    [made().length, grown.width, grown.height],
+    [2, 49, 21],
+    'the largest of each side',
+  )
+  // A capture's size and the view's, in turn: each within the target held.
+  for (const size of [
+    [16, 16],
+    [72, 40],
+    [96, 40],
+  ]) {
+    rt.gpu.allocatedSize = size as [number, number]
+    draw()
+  }
   assert.equal(made().length, 2)
   marking.destroy()
   destroyRetired(rt.gpu.device!)
