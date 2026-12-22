@@ -375,6 +375,12 @@ export function createLightPatternAtlas(device: GPUDevice, clocks: GraphClocks) 
     ask(material: Material, at: AtlasShape, format: AtlasFormat) {
       programOf(atlas.programs, material, at, format).ask()
     },
+    /** The compile of the program of `material` while it is in flight, started where it was not; no
+     *  frame waits for it. */
+    landing(material: Material, at: AtlasShape, format: AtlasFormat) {
+      const program = programOf(atlas.programs, material, at, format)
+      return program.start().pending ? program.prepare() : undefined
+    },
     /**
      * Fits the atlas to `plan` and draws the slots that need it: new ones, those whose material was
      * written, those whose textures are not yet read at the detail the slot shows, and those that

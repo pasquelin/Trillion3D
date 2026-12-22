@@ -9,20 +9,21 @@ import { hasLightingLobes } from '../../materials/surface/physicalLobes.ts'
 import { holdsPixelModels, isToonSurface } from '../../materials/surface/pixelModel.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import type { VisMaterial } from '../../visibility/materialType.ts'
-import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
+import { FULL_CONTRACT, widen } from '../../lighting/deferred/contractCuts.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameRecord } from '../frameRecord.ts'
 import { imageSampledCuts, pickKeyOf, toonUnifiedOf } from './contractLight.ts'
 import { litView, wantsContractLighting } from './lit.ts'
 
-/** What a surface asks of the lit program, a bit each. */
-const NEEDS = { lobes: 1, models: 2, toon: 4 } as const
+/** What a surface, or a light, asks of the lit program, a bit each: the lobes' code, the contact
+ *  shadows' rays, the toon data. */
+export const NEEDS = { lobes: 1, contact: 2, toon: 4 } as const
 
 /** What `surface` asks of the lit program (`NEEDS`), 0 for a plain one. */
 export const litNeedsOf = (surface: VisMaterial) =>
   (hasLightingLobes(surface) ? NEEDS.lobes : 0) |
-  (holdsPixelModels(surface) ? NEEDS.models : 0) |
+  (holdsPixelModels(surface) ? NEEDS.contact : 0) |
   (isToonSurface(surface) ? NEEDS.toon : 0)
 
 /** The needs of the opaque of `pages` together: a transparent page is lit by its blend program. */
@@ -41,11 +42,12 @@ export function litNeedsPending(rt: WebgpuPagesRuntime, needs: number) {
   const { deferred } = rt.gpu
   if (!deferred || !wantsContractLighting(rt)) return undefined
   const lobes = needs & NEEDS.lobes ? deferred.landing(FULL_CONTRACT) : undefined
-  if (!(needs & (NEEDS.models | NEEDS.toon))) return lobes
+  if (!(needs & (NEEDS.contact | NEEDS.toon))) return lobes
   Object.assign(wanted, pickKeyOf(rt))
   imageSampledCuts(rt, wanted)
   // After the sampled cuts, which decide the toon choice anew.
-  if (needs & NEEDS.models) wanted.contactless = false
+  if (needs & NEEDS.contact) wanted.contactless = false
   if (needs & NEEDS.toon) wanted.toonUnified = toonUnifiedOf(rt, litView(rt))
+  widen(wanted)
   return deferred.landing(wanted) ?? lobes
 }
