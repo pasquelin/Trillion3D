@@ -213,6 +213,6 @@ test('two plays held to each other judge something though one capture is void (#
     { ...ghost, mode: 'aa' },
     null,
   )
-  assert.deepEqual([block.aa.length, block.paths.length, block.voids.length], [2, 0, 1])
+  assert.deepEqual([block.aa.length, block.paths.length, block.voids?.length], [2, 0, 1])
   assert.doesNotThrow(() => refuseNothingJudged(block, false))
 })

@@ -20,7 +20,7 @@ type Captured = {
 }
 
 /**
- * `segments` without the captures whose comparison is void — in a play, or in the reference
+ * `segments` without the captures whose comparison is void — in a play, or in the one
  * `references` holds a moving one to —, taken out of every play; a segment left with none is out.
  * `voids` names each, with why.
  */
