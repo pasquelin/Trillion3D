@@ -113,7 +113,7 @@ const mayThrottle = (rt: WebgpuPagesRuntime, shadows: ShadowValues) =>
 
 /** The source of the blend programs in place, where a layer is held or the scene declares one whose pages have not joined yet: none in a scene
  *  without one. */
-const sourceInPlace = ({ blendState, vis }: WebgpuPagesRuntime) =>
+export const sourceInPlace = ({ blendState, vis }: WebgpuPagesRuntime) =>
   blendState.blendGpu.length || vis.shadeCensus?.blendedSurfaces.length
     ? vis.blendPipelines?.layerMarks
     : undefined
