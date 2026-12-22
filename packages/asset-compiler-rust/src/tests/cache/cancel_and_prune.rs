@@ -10,6 +10,26 @@ fn cancelled_import_reports_cancelled() {
     );
 }
 
+// Behaviour: a cancel raised once the last mesh is converted — its cut may have stopped halfway —
+// is refused before the scene is written: the next compilation finds nothing truncated to reuse.
+#[test]
+fn a_cancel_during_the_last_mesh_leaves_no_scene_in_the_cache() {
+    let (_root, options) = obj_fixture("quad.obj", false);
+    let raise = |event: Value| {
+        if event["step"] == "meshes" && event["completed"] == event["total"] {
+            options.cancelled.store(true, Ordering::Relaxed);
+        }
+    };
+    let refusal = compile(&options, raise).expect_err("cancelled");
+    assert_eq!(refusal.code, "CANCELLED");
+    assert!(
+        options.cancelled.load(Ordering::Relaxed),
+        "the last mesh was reached"
+    );
+    let scenes = fs::read_dir(crate::imports_dir(&options.cache)).map_or(0, Iterator::count);
+    assert_eq!(scenes, 0, "no scene in the cache");
+}
+
 fn objects_on_disk(cache: &Path) -> BTreeSet<String> {
     fs::read_dir(objects_dir(cache))
         .expect("objects")
