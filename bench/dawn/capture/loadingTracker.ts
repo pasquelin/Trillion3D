@@ -1,5 +1,12 @@
 // When the bench's loading is over (`settleLoading`, `./frames.ts`): the engine's counters of what
-// still arrives, read at each image drawn, quiet for so many images in a row with no page in flight.
+// still arrives, read at each image drawn, quiet for so many images in a row with no page in flight,
+// and no program compiling (`./programWait.ts`): an object joins the scene once its programs landed.
+import {
+  PROGRAM_QUIET_IMAGES,
+  createProgramQuiet,
+  programsText,
+  type Programs,
+} from './programWait.ts'
 
 /** The engine counters that say the pages are still arriving: the geometry pages loaded and the texture tiles served, which only grow. */
 const LOADING_COUNTERS = ['pageLoads', 'textureTilesServed'] as const
@@ -19,9 +26,10 @@ function loadingMetric(metrics: Record<string, unknown> | null | undefined, key:
 /**
  * Says when the loading is over: no page in flight and the counters of `LOADING_COUNTERS` not moved for `quiet` images in a row — the texture tiles left out once
  * `texturesIgnored` (their discovery by the feedback trickles on in a still view: a tile a few pixels read is found late, none is evicted). `push` takes the metrics of
- * each image drawn and answers whether the loading is over; a metric the engine does not report fails the bench by name.
+ * each image drawn, reads `programs` — none in flight, and none landed for `PROGRAM_QUIET_IMAGES` images — and answers whether the loading is over; a metric the engine does not report fails the bench by name.
  */
-export function createLoadingTracker(quiet: number) {
+export function createLoadingTracker(quiet: number, programs: Programs) {
+  const programQuiet = createProgramQuiet(programs)
   let geometry = '',
     tiles = 0,
     flying = 0,
@@ -36,7 +44,8 @@ export function createLoadingTracker(quiet: number) {
       still = stillGeometry && served === tiles ? still + 1 : 0
       geometry = now
       tiles = served
-      return (texturesIgnored ? stillGeometry : still) >= quiet
+      const compiled = programQuiet.push() >= Math.min(quiet, PROGRAM_QUIET_IMAGES)
+      return compiled && (texturesIgnored ? stillGeometry : still) >= quiet
     },
     /** The texture tiles served by the last image. */
     get tiles() {
@@ -44,7 +53,7 @@ export function createLoadingTracker(quiet: number) {
     },
     /** The counters of the last image, named: what a loading that never ends was still doing. */
     get last() {
-      return `${geometry}, ${LOADING_COUNTERS[1]} ${tiles}, ${IN_FLIGHT} ${flying}`
+      return `${geometry}, ${LOADING_COUNTERS[1]} ${tiles}, ${IN_FLIGHT} ${flying}, programs compiling ${programsText(programs.flying())}`
     },
   }
 }
