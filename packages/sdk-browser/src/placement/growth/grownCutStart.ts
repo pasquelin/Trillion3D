@@ -5,6 +5,7 @@ import { dagRootCounts, placementRoom } from '../../geometry/dag/pack/packCapaci
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { lacksWorldRows } from '../../frame/prepare/worldRoot.ts'
+import { seatsDue } from '../../frame/prepare/worldSeats.ts'
 import type { GrowthInFlight } from './webgpuGrowth.ts'
 import { stopped } from '../../frame/io/lost.ts'
 import { compactionOf } from '../ranks/compactSession.ts'
@@ -41,13 +42,14 @@ export function compactionDue({ layout, growth }: Pick<WebgpuPagesRuntime, 'layo
 /** At frame entry: the roots the growths since the last image brought, appended in place into the
  *  room of a cut made beside the running one for fewer roots (`takenBeside`), or of the running
  *  one, or a cut over every root made beside it at a grown capacity — one asked too where the
- *  roots let go for good come to outnumber those that stay (`compactionDue`). True when they wait
+ *  roots let go for good come to outnumber those that stay (`compactionDue`), or where the world's
+ *  actors wait for more slots than the running one holds (`seatsDue`). True when they wait
  *  in a cut's room for this image's adoption (`adoptGrownCut`). */
 export function startGrownCut(rt: WebgpuPagesRuntime) {
-  const compact = compactionDue(rt)
-  if (compact) growing(rt)
+  const due = compactionDue(rt) || seatsDue(rt)
+  if (due) growing(rt)
   const growth = rt.growth
-  if (!growth || (!growth.asked && !compact)) return false
+  if (!growth || (!growth.asked && !due)) return false
   const cut = rt.run.gpuSelection
   // A list growing between two frames takes no root: asked again at the next frame entry, rather
   // than a whole cut packed for a growth that ends within a frame or two. Nor while a cut is made
@@ -62,9 +64,9 @@ export function startGrownCut(rt: WebgpuPagesRuntime) {
   // leaves holding no ball — takes none in place: another is made, that can.
   if (!starved && takenBeside(rt, growth)) return true
   // Copies alone bring no root: the running cut holds what they join — unless its ranks are to be
-  // let go of the roots let go for good, or a chain of cells is to be followed that it was not packed
-  // with, which a cut made beside does.
-  const beside = starved || compact || lacksWorldRows(rt.context, cut)
+  // let go of the roots let go for good, a chain of cells is to be followed that it was not packed
+  // with, or an actor waits for a slot, which a cut made beside does.
+  const beside = starved || due || lacksWorldRows(rt.context, cut)
   if (cut && !beside && (!added.length || cut.appendRoots(added))) {
     // Their words and worlds the rows', as an adoption writes them; the worlds the host sends hold
     // theirs at once, at their ranks.
@@ -198,6 +200,7 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
     growth.asked = false
     // Nor is a cut asked again to let the roots let go for good go until more of them are.
     growth.refusedLeft = rt.layout.rootsLeft
+    growth.refusedSeats = rt.run.gpuSelection?.seats?.waiting
     const cause = error === undefined ? refused : `${refused}: ${String(error)}`
     return rt.context.onContentRefused?.(
       'the rows the scene gained',
@@ -212,6 +215,7 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
   dropLanded(rt, growth)
   // The device holds a cut again: the roots let go are let go at the count that asks it.
   growth.refusedLeft = undefined
+  growth.refusedSeats = undefined
   growth.ready = { cut, roots: roots.length, map: compactionFor(rt, roots) }
 }
 
