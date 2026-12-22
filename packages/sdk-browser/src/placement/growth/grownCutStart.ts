@@ -47,6 +47,8 @@ export function compactionDue({ layout, growth }: Pick<WebgpuPagesRuntime, 'layo
  *  actors wait for more slots than the running one holds (`seatsDue`). True when they wait
  *  in a cut's room for this image's adoption (`adoptGrownCut`). */
 export function startGrownCut(rt: WebgpuPagesRuntime) {
+  // No slot is owed any more: the next ones owed ask a cut, whatever was refused before.
+  if (rt.growth && !rt.run.gpuSelection?.seats?.owed) rt.growth.refusedSeats = undefined
   const due = compactionDue(rt) || seatsDue(rt)
   if (due) growing(rt)
   const growth = rt.growth
@@ -187,12 +189,14 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
     createSessionCut(rt, rt.gpu.device!, roots, grownCutCapacity(kept, roots, ahead))
       .then((result) => ({ ...result, error: undefined as unknown }))
       .catch((failure: unknown) => ({ cut: undefined, refused: 'creation failed', error: failure }))
-  let attempt = await make(true)
+  const first = await make(true)
+  let attempt = first
   // The room kept for the primitives, sources and joins to come is an advance, not a need: a device
   // that cannot hold the cut with it is asked for the cut over the roots at the grown pages and
   // placements alone.
   if (!attempt.cut && !stopped(rt)) attempt = await make(false)
-  const { cut, refused, error } = attempt
+  const { cut, refused, error } = attempt,
+    advanced = attempt === first
   // The loaded cells' actors take its slots before it takes its place, between the images the running
   // one draws: its adoption seats those of the cells that moved since alone (`adoptCut`).
   if (cut && !stopped(rt)) await runInSlices(seatSteps(rt.context, cut))
@@ -208,7 +212,7 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
     growth.refusedSeats = owed
     const cause = error === undefined ? refused : `${refused}: ${String(error)}`
     return rt.context.onContentRefused?.(
-      'the rows the scene gained',
+      owed && !growth.roots.length ? "the loaded cells' HLOD actors" : 'the rows the scene gained',
       `the device refused the cut over them (${cause})`,
     )
   }
@@ -220,7 +224,8 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
   dropLanded(rt, growth)
   // The device holds a cut again: the roots let go are let go at the count that asks it.
   growth.refusedLeft = undefined
-  growth.refusedSeats = undefined
+  // Slots past what the loaded cells ask, refused, are asked again once those ask more.
+  growth.refusedSeats = advanced ? undefined : owed
   growth.ready = { cut, roots: roots.length, map: compactionFor(rt, roots) }
 }
 
