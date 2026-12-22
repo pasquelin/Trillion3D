@@ -9,9 +9,9 @@
 //! actor is its own mesh, a cluster DAG where its layer asks for one and its level 0 alone, drawn
 //! whole, where it does not (`builds.rs`); its clusters
 //! wear its flattened material, a material of the published scene like any other, named by the
-//! actor's rank (`dag_records.rs`, the scene tables' `hlodMaterials`). Each cluster names
-//! its HLOD cell, whose switch shows it in place of the cells below once the view is far enough,
-//! and its layer. Nothing is pinned: each HLOD cell holds its own roots' pages (`bundles.rs`). An
+//! actor's rank (`cell_records.rs`, the scene tables' `hlodMaterials`). Its HLOD cell's switch shows
+//! it in place of the cells below once the view is far enough. Nothing is pinned: each HLOD cell has
+//! a head of its own — its records, its rows, its roots' pages —, read alone (`bundles.rs`). An
 //! HLOD page is a `WGP3` page (`pages.rs`), drawn as any page.
 //! An instance, its merge screen size and its cooking live in `cook`.
 use crate::compiler::source::node_transform::Mat4;
@@ -23,8 +23,10 @@ use crate::*;
 
 mod builds;
 mod bundles;
+mod cell_entry;
+mod cell_index;
+mod cell_records;
 pub(crate) mod cover;
-mod dag_records;
 pub(crate) mod graphs;
 mod instances;
 pub(crate) mod merge;
@@ -33,6 +35,7 @@ mod pages;
 pub(crate) mod place;
 mod published;
 mod records;
+mod refusals;
 #[cfg(test)]
 pub(crate) mod tests;
 mod traced;
@@ -48,12 +51,11 @@ pub(crate) use cook::{cook, merged_lods, Cooked, Instance, CELL_KEYS};
 
 /// Version of the world-roots products; what each version changed is told in `docs/FORMAT.md`
 /// (World HLOD).
-pub(crate) const WORLD_ROOTS_VERSION: u32 = 40;
-/// The table a load reads: bundles, pages and HLOD cells, as records (`records.rs`).
+pub(crate) const WORLD_ROOTS_VERSION: u32 = 41;
+/// The table a load reads: a header and the top of the cells' index (`cell_index.rs`).
 pub(crate) const WORLD_ROOTS_FILE: &str = "world-roots.table";
-/// The world clusters and groups the world stream reads on its first use, as records.
-pub(crate) const WORLD_ROOTS_DAG: &str = "world-roots.dag";
-/// The HLOD bundles, end to end: each bundle's range and digest is in the table.
+/// The cells' heads and finer bundles, end to end, then their index: the table and the index name
+/// each range and its digest.
 pub(crate) const WORLD_ROOTS_BIN: &str = "world-roots.bin";
 
 /// What the world stage hands back: its products, its report, the published scene with the
@@ -108,12 +110,12 @@ fn take_imprints(
 /// published nodes of each cell, its HLOD 0 cell and the chain, `placement` their transforms and
 /// the primitives of each mesh, computed once for the job; `source` the input scene, its binary
 /// and its image root, whose materials the actors the layers build flatten. Written as
-/// `world-roots.bin`, `world-roots.table` and `world-roots.dag`, an atlas image a PNG only where
-/// its chain is not whole (`flatten::publish`); the report goes to the manifest, its measures to
-/// the job's metrics. The builds run on the job's `pool`: its threads, its phase counters, in the
-/// job's RAM allowance less the `reserved` bytes the geometry holds, each actor's job told to
-/// `progress` as it ends. A cell's job the compile cache keeps under its key is read back, never
-/// built (`builds::CellStore`); when the cache keeps every one, no texture of the scene is decoded.
+/// `world-roots.bin` and `world-roots.table`, an atlas image a PNG only where its chain is not
+/// whole (`flatten::publish`); the report goes to the manifest, its measures to the job's metrics.
+/// The builds run on the job's `pool`: its threads, its phase counters, in the job's RAM allowance
+/// less the `reserved` bytes the geometry holds, each actor's job told to `progress` as it ends. A
+/// cell's job the compile cache keeps under its key is read back, never built (`builds::CellStore`);
+/// when the cache keeps every one, no texture of the scene is decoded.
 pub(crate) fn stage_world_roots(
     (o, pool, reserved, progress): (&Options, &rayon::ThreadPool, usize, &(dyn Fn(Value) + Sync)),
     (published, directory): (&Value, &Path),
@@ -168,9 +170,13 @@ pub(crate) fn stage_world_roots(
     let worn = (&instances[..], &cooked.graphs_left_out);
     graphs::tell(&mut report, (o, hlod), scene, worn)?;
     let mut products = vec![
-        product(directory, WORLD_ROOTS_BIN, &cooked.payload)?,
+        product_of(
+            directory,
+            WORLD_ROOTS_BIN,
+            &cooked.payload,
+            &cooked.payload_sha256,
+        )?,
         product(directory, WORLD_ROOTS_FILE, &cooked.table)?,
-        product(directory, WORLD_ROOTS_DAG, &cooked.dag)?,
     ];
     let (materials, previews) =
         published_materials(actors, (cells, published, directory), &mut products)?;
