@@ -19,7 +19,7 @@ const middle = (values: readonly (number | null | undefined)[]) =>
 
 /** What the run was held to, and whether its plays reached one world. */
 function heldTo(block: GhostBlock) {
-  const { reference, poses } = block
+  const { reference, poses, voids = [] } = block
   return [
     reference
       ? `Held to the references of \`${reference.dir}\` (commit ${reference.commit.slice(0, 10)}, ${reference.samples} samples a pixel, quality ${reference.quality ?? 'the page’s'}): the same instant, the world standing, no history of the image.`
@@ -27,6 +27,11 @@ function heldTo(block: GhostBlock) {
     poses.length
       ? `**The plays did not reach one world** at ${poses.length} captures: ${poses.slice(0, 6).join('; ')}`
       : 'The plays reached the same world at every capture (poses digest).',
+    ...(voids.length
+      ? [
+          `**${voids.length} captures void**, left out, and no threshold held: ${voids.slice(0, 6).join('; ')}`,
+        ]
+      : []),
     '',
   ]
 }
