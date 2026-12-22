@@ -155,6 +155,8 @@ interface Pipes {
   /** The tile pass's reduction of this kind's mask to the stats of its tiles; none for the suns' penumbra, whose stats their
    *  projection wrote (`sunTilesFor`). */
   stats?: { layout: GPUBindGroupLayout; pipeline: PreparedPipeline<GPUComputePipeline> }
+  /** The marks of its tiles: every kind's, or the penumbra's own. */
+  mark: PreparedPipeline<GPUComputePipeline>
   /** The kernels this kind runs, held for the device (`denoiseStages`): its filter and its tile
    *  pass, and the marking and the arguments every kind shares. */
   stages: readonly PreparedPipeline<GPUComputePipeline>[]
@@ -164,6 +166,8 @@ interface Pipes {
 interface MarkPipes {
   layout: GPUBindGroupLayout
   mark: PreparedPipeline<GPUComputePipeline>
+  /** The marks of the suns' penumbra, by the reach its projection wrote (`pagedShadowPenumbraMark`). */
+  penumbra: PreparedPipeline<GPUComputePipeline>
   args: PreparedPipeline<GPUComputePipeline>
 }
 
@@ -205,7 +209,12 @@ function markPipesOf(device: GPUDevice): MarkPipes {
       undefined,
       `${PAGED_SHADOW_DENOISE_TILES_PASS}.${entryPoint}`,
     )
-  held.made = { layout, mark: make('pagedShadowDenoiseMark'), args: make('pagedShadowDenoiseArgs') }
+  held.made = {
+    layout,
+    mark: make('pagedShadowDenoiseMark'),
+    penumbra: make('pagedShadowPenumbraMark'),
+    args: make('pagedShadowDenoiseArgs'),
+  }
   return held.made
 }
 
@@ -264,12 +273,14 @@ function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
     `${PAGED_SHADOW_DENOISE_PASS}.${kind}`,
   )
   const stats = kind === 'penumbra' ? undefined : statsPipe(device, kind)
-  const { mark, args } = markPipesOf(device)
+  const marks = markPipesOf(device)
+  const mark = kind === 'penumbra' ? marks.penumbra : marks.mark
   made = {
     layout,
     pipeline,
     stats,
-    stages: [pipeline, ...(stats ? [stats.pipeline] : []), mark, args],
+    stages: [pipeline, ...(stats ? [stats.pipeline] : []), mark, marks.args],
+    mark,
   }
   byKind.set(kind, made)
   return made
@@ -419,7 +430,7 @@ function encodeTilePass(
   offset: number,
   [tilesX, tilesY]: readonly [number, number],
 ) {
-  const { stats } = pipesOf(device, target.kind)
+  const { stats, mark: marking } = pipesOf(device, target.kind)
   const marks = markPipesOf(device)
   if (stats) {
     pass.setPipeline(stats.pipeline.get()!)
@@ -446,7 +457,7 @@ function encodeTilePass(
     markEntries,
     `${PAGED_SHADOW_DENOISE_TILES_PASS}.mark`,
   )
-  pass.setPipeline(marks.mark.get()!)
+  pass.setPipeline(marking.get()!)
   pass.setBindGroup(0, mark, [offset])
   pass.dispatchWorkgroups(ceilDiv(tilesX, DENOISE_GROUP), ceilDiv(tilesY, DENOISE_GROUP))
   pass.setPipeline(marks.args.get()!)

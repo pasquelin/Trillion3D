@@ -59,11 +59,13 @@ tree, hard at the contact. The projection keeps each sun's occluder distance
 past its layer of the mask (`projection/projectionEntryWgsl.ts`, `frame/pagedShadowMask.ts` `occluders`), and
 before the lighting reads the mask a pass draws that penumbra in the screen
 (`denoise/penumbraWgsl.ts`, on the denoise's tile list, whatever `shadowDenoise` says; the projection writes
-the words the list is made from, a tile a workgroup, so that no pass reads the mask back): for each
-pixel near an edge, a search over a spiral out to a tile's width averages the distances of the
+the words the list is made from, a tile a workgroup: the suns that light it and how far their penumbras
+reach, so that no pass reads the mask back and a hard shadow lists no tile): for each
+pixel near an edge, a search out to the widest penumbra that
+reaches its tile, 32 pixels at most, averages the distances of the
 shadowed pixels of its plane whose penumbra reaches it, the penumbra's half width across the light is
 that mean times the tangent of the sun's angular radius, less the spread the filter gave the edge
-already, and the share is the mean over that disk across the light, its sixteen taps laid over the
+already, and the share is the mean over that disk across the light, its sixteen to thirty-two taps laid over the
 ellipse the disk is on the receiver's plane in the screen (`pnEllipse`), whichever way that plane
 leans from the eye and from the sun. A disk under half a pixel leaves the edge
 as the filter drew it; nothing in it is random. Without it the jittered pixels read every edge, and a

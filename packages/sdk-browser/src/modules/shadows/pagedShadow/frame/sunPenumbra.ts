@@ -1,15 +1,12 @@
 // The penumbra the suns' disk spreads their shadow by where they trace no ray (`../denoise/penumbraWgsl.ts`): what the
 // frame hands its pass of each of its first suns — the direction toward it and the tangent of its angular radius.
 import { length3 } from '../../../../../../math/src/vector/vector.ts'
-import { PENUMBRA_SUNS } from '../denoise/denoiseWgsl.ts'
+import { PENUMBRA_MOST_SINE, PENUMBRA_SUNS } from '../denoise/denoiseWgsl.ts'
 import { PENUMBRA_SUN_WORDS, type DenoisePenumbra } from '../denoise/denoisePass.ts'
 import type { PagedShadowProjectionLight } from '../projection/projectionPass.ts'
 
 /** The one record every frame writes in place. */
 const penumbra: DenoisePenumbra = { suns: new Float32Array(PENUMBRA_SUN_WORDS), occluders: 0 }
-
-/** The largest sine of a sun's angular radius read: a disk of a half turn would take an infinite tangent. */
-const MOST_SINE = 0.999
 
 /**
  * The frame's suns' penumbra: of the first `suns` lights of `lights` (the suns, `sunCount`), the first `PENUMBRA_SUNS` each
@@ -30,7 +27,7 @@ export function sunPenumbraOf(
   let any = false
   for (let k = 0; k < Math.min(suns, PENUMBRA_SUNS); k++) {
     const light = lights[k]!
-    const sine = Math.min(light.sourceRadius ?? 0, MOST_SINE)
+    const sine = Math.min(light.sourceRadius ?? 0, PENUMBRA_MOST_SINE)
     if (!(sine > 0)) continue
     const d = light.direction
     const length = length3(d[0]!, d[1]!, d[2]!) || 1

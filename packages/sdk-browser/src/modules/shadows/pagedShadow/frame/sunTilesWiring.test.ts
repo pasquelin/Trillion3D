@@ -31,7 +31,7 @@ test('the opaque projection is handed the tiles’ words where the image draws a
       [],
     ).sunTiles
   const words = fill(PENUMBRA)
-  assert.ok(words, 'the words of an image of a penumbra')
+  assert.equal(words?.label, 'pagedShadow.denoise.tiles.stats', 'the words the marks read')
   assert.equal(words, sunTilesFor(device, pagedShadow, WIDTH, HEIGHT), 'its tile list’s own')
   // The target is kept from an image to the next: the words go with the penumbra.
   assert.equal(fill(undefined), undefined)

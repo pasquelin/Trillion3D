@@ -31,6 +31,10 @@ export const PACKED_WORDS = { r32uint: 1, rg32uint: 2, rgba32uint: 4 } as const
 
 /** The suns whose penumbra the uniform carries (`DenoiseParams.suns`): a sun past them keeps the filtered read's edge. */
 export const PENUMBRA_SUNS = 4
+/** The steps of a pixel a tile's words and its flag keep the reach of a sun's penumbra in, a byte a sun: 36 pixels at most. */
+export const PENUMBRA_REACH_STEPS = 7
+/** The largest sine of a sun's angular radius read: a disk of a half turn would take an infinite tangent. */
+export const PENUMBRA_MOST_SINE = 0.999
 
 /** The tiles of a row of the dispatch the marked tiles are dispatched in (the indirect arguments split a long list into rows). */
 const DENOISE_LIST_ROW = 1024
