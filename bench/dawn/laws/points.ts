@@ -107,6 +107,9 @@ export const LAWS: Record<string, () => Law> = {
   }),
 }
 
+/** Where the cooked scene `point` reads has its manifest, `null` for a point that reads none. */
+export const cookedAt = ({ scene }: LawPoint) => scene && manifestOf(scene)
+
 /** The law `name`, or a refusal naming the laws. */
 export function lawOf(name: string) {
   const law = LAWS[name]
