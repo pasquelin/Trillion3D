@@ -2,7 +2,7 @@
 import { table } from '../../core/table.ts'
 import type { ShotTruth, TruthRefusal } from './judge.ts'
 
-const digits = (value: number) => value.toFixed(5)
+const digits = (value: number | null) => (value === null ? 'void' : value.toFixed(5))
 
 /** The Markdown lines of the truths `segments` were judged against, under `title`; none for a run
  *  given none. A spread of one play is none: `n/a`, never a 0 that would read as stable. */
@@ -40,7 +40,7 @@ export function truthSection(
       ]),
     ),
     '',
-    'Mean LDR-FLIP of each play’s capture against the camera’s truth image, 0 identical to 1; the spread is the most the plays’ means differ, n/a with one play. A camera whose spread passes 0.002 is frozen or replaced.',
+    'Mean LDR-FLIP of each play’s capture against the camera’s truth image, 0 identical to 1; the spread is the most the plays’ means differ, n/a with one play. Void: an image taken while programs compiled. A camera whose spread passes 0.002 is frozen or replaced.',
     '',
   ]
 }

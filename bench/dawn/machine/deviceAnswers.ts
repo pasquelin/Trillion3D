@@ -36,7 +36,7 @@ export function countDeviceAnswers(
     asked = 0,
     landed = 0
   /** The programs asked and not heard of yet, by ask. */
-  const flying = new Map<symbol, string>()
+  const flying = new Map<number, string>()
   for (const [name, method] of ASKS) {
     const proto = g[name]?.prototype as Record<string, Ask> | undefined
     const ask = proto?.[method]
@@ -44,9 +44,8 @@ export function countDeviceAnswers(
     proto[method] = function (this: unknown, ...args: unknown[]) {
       const answer = ask.apply(this, args)
       owed++
-      asked++
+      const key = asked++
       const program = name === 'GPUDevice'
-      const key = Symbol(method)
       if (program) flying.set(key, pipelineLabel((args[0] ?? {}) as object))
       /** The engine hears of the program now. */
       const heard = () => void (flying.delete(key) && landed++)
@@ -64,7 +63,7 @@ export function countDeviceAnswers(
       )
     }
   }
-  /** `asked`: the asks ever made, which tell a round of waits that asked nothing more. */
   const programs: Programs = { flying: () => [...flying.values()], landed: () => landed }
+  /** `asked`: the asks ever made, which tell a round of waits that asked nothing more. */
   return { owed: () => owed, asked: () => asked, programs }
 }

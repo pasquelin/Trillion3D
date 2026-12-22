@@ -13,8 +13,8 @@ import { watchedOf } from '../page/watched.ts'
 import { settleDevice } from './settleDevice.ts'
 import { fixedStep, settleBefore, standWorld } from './stand.ts'
 import { engineNumbers, imageNumber, sampleOf, type EngineSample } from './imageNumbers.ts'
-import { createLoadingTracker } from './loadingTracker.ts'
-import { createWaitLimit } from './programWait.ts'
+import { createLoadingTracker, createTextureGrace } from './loadingTracker.ts'
+import { createSceneQuiet, createWaitLimit, type Settles } from './programWait.ts'
 import type { FrameEntry, FrameLog } from './frameLog.ts'
 import { tickClock, type BenchClock } from './clock.ts'
 import { PAGE, drawFrame, turn } from './drawFrame.ts'
@@ -31,13 +31,15 @@ type FrameRun = FrameRecord[] & { time: TimeWindow | null }
 
 /** The parts of a bench run the frames use. `between`: what a measured segment does between two
  *  frames, before the next one's window opens, where no frame counts its cost (`watchGpu`). `log`:
- *  the play's frame log, a line written as each frame ends (`frameLog.ts`). */
+ *  the play's frame log, a line written as each frame ends (`frameLog.ts`). `settles`: the engine's
+ *  word that its joins are through, where the played one has it (`worldSettles.ts`). */
 export type FrameRig = {
   browser: BenchBrowser
   gpu: CaptureGpu
   world: World
   between?: () => void
   log?: FrameLog
+  settles?: Settles
 }
 
 /** Every so many images of a loading, the bench prints its counters: a loading that never ends shows what still moves. */
@@ -45,30 +47,27 @@ const LOADING_REPORT_IMAGES = 120
 /** The images in a row with nothing arriving that end the loading. */
 const LOADING_QUIET_IMAGES = 60
 
-/** After so long the texture tiles still arriving no longer hold the loading: the geometry alone
- *  does. A deterministic play counts it in images — about those 30 s draw at the bench's display —,
- *  so its loading ends at the same image whatever the machine's speed (#1598). */
-const LOADING_TEXTURES_MS = 30_000
-const LOADING_TEXTURES_IMAGES = 720
-
 /**
- * Draws frames at a frozen clock until the loading is over (`createLoadingTracker`; past `LOADING_TEXTURES_MS` the texture tiles no longer count, said with their
- * rate), `timeoutMs` at most from the last program that landed, then thaws the clock: the world's time starts at zero for the play, the same after every loading. Throws when the geometry pages keep
- * arriving past the time, or by its name when a program never lands. One reader of the engine's frame time stays open across the frames, never one a frame.
+ * Draws frames at a frozen clock until the loading is over (`createLoadingTracker`; the texture
+ * tiles no longer count past their grace, said with their rate), `timeoutMs` at most from the last
+ * program that landed, then thaws the clock: the world's time starts at zero for the play, the same
+ * after every loading. Throws when the geometry pages keep arriving or an object joining past the
+ * time, or by its name when a program never lands. One reader of the engine's frame time stays open
+ * across the frames, never one a frame.
  */
 export async function settleLoading(rig: FrameRig, clock: BenchClock, timeoutMs: number) {
-  const tracker = createLoadingTracker(LOADING_QUIET_IMAGES, rig.gpu.answers.programs)
+  const { programs } = rig.gpu.answers
+  const scene = createSceneQuiet(programs, rig.settles)
+  const tracker = createLoadingTracker(LOADING_QUIET_IMAGES, scene)
+  const grace = createTextureGrace(tracker, scene, fixedStep())
   const holdLimit = createWaitLimit(
-    rig.gpu.answers.programs,
+    programs,
     timeoutMs,
-    (seconds) => `BENCH_LOADING: pages still arriving after ${seconds} (${tracker.last})`,
+    (seconds) => `BENCH_LOADING: the world still arriving after ${seconds} (${tracker.last})`,
   )
-  const start = performance.now()
   let over = false,
     images = 0,
-    texturesIgnored = false,
-    tilesAtGrace = 0,
-    imageAtGrace = 0
+    texturesIgnored = false
   const time = await rig.world.diagnostic.time.open({ every: READER_EVERY })
   const off = rig.world.onFrame(({ metrics }) => {
     over = tracker.push(metrics as unknown as Record<string, unknown>, texturesIgnored)
@@ -76,24 +75,13 @@ export async function settleLoading(rig: FrameRig, clock: BenchClock, timeoutMs:
   try {
     while (!over) {
       holdLimit()
-      const graced = fixedStep()
-        ? images >= LOADING_TEXTURES_IMAGES
-        : performance.now() - start > LOADING_TEXTURES_MS
-      if (!texturesIgnored && graced) {
-        texturesIgnored = true
-        tilesAtGrace = tracker.tiles
-        imageAtGrace = images
-      }
+      texturesIgnored = grace.ignored()
       await runFrames(rig, clock, 1, undefined, time)
       if (++images % LOADING_REPORT_IMAGES === 0)
         console.error(`[bench] loading, image ${images}: ${tracker.last}`)
     }
-    if (texturesIgnored) {
-      const tiles = tracker.tiles - tilesAtGrace
-      console.error(
-        `[bench] loading over on the geometry; texture tiles still arriving: ${tiles} in ${images - imageAtGrace} images`,
-      )
-    }
+    const said = grace.said()
+    if (said) console.error(`[bench] ${said}`)
   } finally {
     off()
     time.close()

@@ -5,53 +5,14 @@
 // its image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  REFRESH_MS,
-  createClock,
-  runFrames,
-  settleLoading,
-  tickClock,
-  type FrameRig,
-} from './frames.ts'
+import { REFRESH_MS, createClock, runFrames, settleLoading, tickClock } from './frames.ts'
 import { createLoadingTracker } from './loadingTracker.ts'
-import { PROGRAM_QUIET_IMAGES, type Programs } from './programWait.ts'
-import { settlePrograms } from './warmUp.ts'
+import { createSceneQuiet } from './programWait.ts'
 import { idleGpu } from './idleGpu.fixture.ts'
+import { quietRig } from './quietRig.fixture.ts'
 
-/** No program asked, none landed. */
-const NONE = idleGpu().answers.programs
-
-/** A rig whose world draws a quiet image at each frame — the k-th held empty on `heldOn[k]` when
- *  given, its metrics carrying `shown[k]` besides —, the calls its readers of the frame time
- *  heard, in order, and when each frame began. */
-function quietRig(heldOn: (string | null)[] = [], shown: Record<string, unknown>[] = []) {
-  const heard: string[] = []
-  const began: number[] = []
-  const listeners = new Set<(frame: { metrics: Record<string, unknown> }) => void>()
-  const metrics = { pageLoads: 1, textureTilesServed: 1, pagesLoading: 0 }
-  const reader = {
-    read: () => (heard.push('read'), null),
-    flush: async () => void heard.push('flush'),
-    close: () => void heard.push('close'),
-  }
-  const world = {
-    onFrame: (listener: (frame: { metrics: Record<string, unknown> }) => void) => (
-      listeners.add(listener),
-      () => listeners.delete(listener)
-    ),
-    diagnostic: { time: { open: async () => (heard.push('open'), reader) } },
-  }
-  const gpu = idleGpu()
-  const browser = {
-    frame: () => {
-      began.push(performance.now())
-      const k = began.length - 1
-      const frame = { ...metrics, heldOn: heldOn[k] ?? null, ...shown[k] }
-      listeners.forEach((listener) => listener({ metrics: frame }))
-    },
-  }
-  return { rig: { browser, gpu, world } as unknown as FrameRig, heard, began }
-}
+/** A scene no program nor object is on its way to. */
+const whole = () => createSceneQuiet(idleGpu().answers.programs, undefined, 0)
 
 test('a frozen clock gives the page the same time at every frame; a thawed one moves a refresh', () => {
   const clock = createClock()
@@ -66,7 +27,7 @@ test('a frozen clock gives the page the same time at every frame; a thawed one m
 })
 
 test('the loading is over once no page is in flight and the counters were quiet for the images asked', () => {
-  const tracker = createLoadingTracker(3, NONE)
+  const tracker = createLoadingTracker(3, whole())
   const loads = (pageLoads: number, pagesLoading = 0) => ({
     pageLoads,
     textureTilesServed: 7,
@@ -81,7 +42,7 @@ test('the loading is over once no page is in flight and the counters were quiet 
 })
 
 test('a page still in flight keeps the loading open, however still the counters', () => {
-  const tracker = createLoadingTracker(2, NONE)
+  const tracker = createLoadingTracker(2, whole())
   const answers = [0, 0, 0, 2, 2, 2, 0, 0, 0].map((pagesLoading) =>
     tracker.push({ pageLoads: 5, textureTilesServed: 1, pagesLoading }),
   )
@@ -89,7 +50,7 @@ test('a page still in flight keeps the loading open, however still the counters'
 })
 
 test('a metric the engine does not report fails the bench by name, never reads as quiet', () => {
-  const tracker = createLoadingTracker(1, NONE)
+  const tracker = createLoadingTracker(1, whole())
   assert.throws(
     () => tracker.push({ pageLoads: 1, textureTilesServed: 1 }),
     /BENCH_LOADING.*pagesLoading/,
@@ -190,64 +151,4 @@ test("a frame keeps the engine's last sample with the device's idle the engine p
     records.map(({ sample }) => sample && [sample.frame, sample.idleMs]),
     [[12, null], [13, 0.4], null],
   )
-})
-
-/** A quiet rig whose programs `at` describes at its k-th image: those in flight, those landed. */
-function compilingRig(at: (image: number) => { flying: string[]; landed: number }) {
-  const { rig, heard, began } = quietRig()
-  const programs: Programs = {
-    flying: () => at(began.length).flying,
-    landed: () => at(began.length).landed,
-  }
-  Object.assign(rig.gpu.answers, { programs })
-  return { rig, heard, began }
-}
-
-test('quiet pages with a program in flight do not end the loading: the object it draws is not in yet (#1710)', async () => {
-  const { rig, began } = compilingRig((image) =>
-    image < 100 ? { flying: ['water'], landed: 0 } : { flying: [], landed: 1 },
-  )
-  await settleLoading(rig, createClock(), 60_000)
-  assert.equal(began.length, 100 + PROGRAM_QUIET_IMAGES, 'a few quiet images after it landed')
-})
-
-test('a program asked by the one that landed holds the loading too', async () => {
-  const { rig, began } = compilingRig((image) => {
-    if (image < 70) return { flying: ['raster'], landed: 0 }
-    if (image < 75) return { flying: [], landed: 1 }
-    return image < 120 ? { flying: ['class'], landed: 1 } : { flying: [], landed: 2 }
-  })
-  await settleLoading(rig, createClock(), 60_000)
-  assert.equal(began.length, 120 + PROGRAM_QUIET_IMAGES)
-})
-
-test('programs landed while the pages settle cost the loading no image', async () => {
-  const calm = quietRig()
-  await settleLoading(calm.rig, createClock(), 60_000)
-  const { rig, began } = compilingRig((image) =>
-    image < 30 ? { flying: ['water'], landed: 0 } : { flying: [], landed: 1 },
-  )
-  await settleLoading(rig, createClock(), 60_000)
-  assert.equal(calm.began.length, 61)
-  assert.equal(began.length, calm.began.length)
-})
-
-test('a program that never lands fails the loading by its name, its reader closed', async () => {
-  const { rig, heard } = compilingRig(() => ({ flying: ['resolve water'], landed: 3 }))
-  await assert.rejects(
-    settleLoading(rig, createClock(), 30),
-    /BENCH_PROGRAMS: .*none landed for 0\.03 s: 1 \(resolve water\)/,
-  )
-  assert.deepEqual(heard, ['open', 'close'])
-})
-
-test('programs a setting asks mid-play are waited for; a play with none in flight draws no frame more', async () => {
-  const calm = quietRig()
-  await settlePrograms(calm.rig, createClock(), 60_000)
-  assert.equal(calm.began.length, 0)
-  const { rig, began } = compilingRig((image) =>
-    image < 5 ? { flying: ['class'], landed: 0 } : { flying: [], landed: 1 },
-  )
-  await settlePrograms(rig, createClock(), 60_000)
-  assert.equal(began.length, 5 + PROGRAM_QUIET_IMAGES)
 })

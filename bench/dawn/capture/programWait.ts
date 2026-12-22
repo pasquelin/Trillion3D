@@ -1,15 +1,21 @@
-// The programs a play waits for (#1710): the engine keeps an object out of its scene until the
-// programs of its classes are compiled, and holds no frame meanwhile, so an image drawn while one
-// compiles can miss the object. The bench reads the device's own answers
-// (`../machine/deviceAnswers.ts`), so any commit's engine is watched the same way.
+// What a play waits for beside its pages and tiles (#1710): the engine keeps an object out of its
+// scene until the programs of its classes are compiled, and holds no frame meanwhile, so an image
+// drawn while one compiles, or while an object still joins, can miss the object. The programs are
+// read in the device's own answers (`../machine/deviceAnswers.ts`), the same way for any commit's
+// engine; the joins are the played engine's word, where it has one (`./worldSettles.ts`).
 
 /** The programs (pipelines) asked aside: the labels of those the engine has not heard of yet, and
  *  how many it has heard of, refused ones included. */
 export type Programs = { flying(): readonly string[]; landed(): number }
 
-/** The images drawn after the last program landed before a view counts as whole: the object that
- *  waited for it joins, and may ask another program or a page, over a few images. */
-export const PROGRAM_QUIET_IMAGES = 20
+/** Settles once the world reflects every change made so far, its joins through: called beside the
+ *  frames, never awaited in their place. */
+export type Settles = () => Promise<unknown>
+
+/** The images drawn since a program last flew or landed, or an object last joined, before a view
+ *  counts as whole: what landed is drawn, and an engine that says nothing of its joins may ask
+ *  another program or a page over a few images. */
+export const SCENE_QUIET_IMAGES = 20
 
 /** The labels a line names at most. */
 const NAMED = 6
@@ -20,17 +26,62 @@ export const programsText = (labels: readonly string[]) =>
     ? `${labels.length} (${labels.slice(0, NAMED).join(', ')}${labels.length > NAMED ? ', …' : ''})`
     : '0'
 
-/** Counts the images drawn since a program last flew or landed: `push` at each image, 0 while one
- *  flies. */
-export function createProgramQuiet(programs: Programs) {
+/** Asks `settles` again each time it answered: `joining` says, at each image, whether the last ask
+ *  is still out. One that failed counts as out, and is asked again. */
+function watchJoins(settles: Settles) {
+  let out = false,
+    failed: string | null = null
+  const ask = () => {
+    out = true
+    failed = null
+    settles().then(
+      () => (out = false),
+      (error: unknown) => {
+        out = false
+        failed = String(error)
+      },
+    )
+  }
+  ask()
+  return {
+    joining() {
+      const joining = out || failed !== null
+      if (!out) ask()
+      return joining
+    },
+  }
+}
+
+/** Counts the images drawn since the scene last changed: `push` at each image, 0 while a program
+ *  flies or an object joins. `quiet` once `images` of them are counted. */
+export function createSceneQuiet(
+  programs: Programs,
+  settles?: Settles,
+  images = SCENE_QUIET_IMAGES,
+) {
+  const joins = settles ? watchJoins(settles) : null
   let landed = programs.landed(),
-    still = 0
+    still = 0,
+    joining = false,
+    busy = false
   return {
     push() {
       const now = programs.landed()
-      still = programs.flying().length || now !== landed ? 0 : still + 1
+      joining = joins?.joining() ?? false
+      busy = programs.flying().length > 0 || now !== landed || joining
       landed = now
-      return still
+      still = busy ? 0 : still + 1
+    },
+    get quiet() {
+      return still >= images
+    },
+    /** Whether the last image was drawn as a program flew or landed, or an object joined. */
+    get busy() {
+      return busy
+    },
+    /** What the last image waited for. */
+    get text() {
+      return `programs compiling ${programsText(programs.flying())}${joining ? ', objects still joining' : ''}`
     },
   }
 }

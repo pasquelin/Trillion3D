@@ -13,8 +13,8 @@ import { FED, REFRESH_MS, runFrames } from '../capture/frames.ts'
 import { takeTruth } from '../truth/shot.ts'
 import type { Capture, TruthRefusal } from '../truth/judge.ts'
 import { shotName } from '../truth/record.ts'
-import { settlePrograms, warmUp } from '../capture/warmUp.ts'
-import { programsText } from '../capture/programWait.ts'
+import { warmUp } from '../capture/warmUp.ts'
+import { voidOf } from '../report/voidPairs.ts'
 import { gpuBusy, watchGpu } from '../machine/gpuBusy.ts'
 import type { BenchOptions } from './options.ts'
 import { openPlay } from './openPlay.ts'
@@ -45,6 +45,8 @@ export async function playScenario(options: BenchOptions, stem: string) {
   let engine: Record<string, unknown> = {}
   // The reflections' census of the segment (`reflectionStatistics`): the last one read back while it plays.
   let census: unknown
+  // The programs compiling as the last image ended (`../report/voidPairs.ts`).
+  let compiling: readonly string[] = []
   // The internal sizes the segment's images were drawn at: what the page's own scale resolved to.
   const drawnSizes = new DrawnSizes()
   world.onFrame(({ metrics }) => {
@@ -52,6 +54,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
     const read = (engine.reflections as { censusReads?: number } | null | undefined) ?? null
     if (read?.censusReads) census = read
     drawnSizes.add(metrics)
+    compiling = gpu.answers.programs.flying()
   })
   const unit: number[] = []
   for (let i = 0; i < 10; i++) unit.push(await calibration.time())
@@ -86,6 +89,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
   for (const { variant, segment } of rounds) {
     if (variant !== current) {
       // The previous variant's options go back, this one's are written; its frames settle unmeasured (histories, caches), then a warm-up waits for the pipelines it compiles to give timed images.
+      const landed = gpu.answers.programs.landed()
       applyVariant(world, baseline, current, variant)
       current = variant
       clock.step = REFRESH_MS
@@ -94,8 +98,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
       await runFrames(rig, clock, VARIANT_SETTLE, () => player.step(segment, 0))
       player.end(segment)
       rig.log?.segment('warm-up')
-      await warmUp(rig, clock, options.timeoutS * 500, 8)
-      await settlePrograms(rig, clock, options.timeoutS * 500)
+      await warmUp(rig, clock, options.timeoutS * 500, 8, landed)
     }
     const label = variant ? `${variant.name}:${segment.name}` : segment.name
     if (options.cpuProfile && !stopProfile && segment.measure !== false) {
@@ -143,10 +146,9 @@ export async function playScenario(options: BenchOptions, stem: string) {
       const refusals = refusalsOf(world)
       const drawn = censusOf(engine, nodesOf(poses), refusals.count)
       if (phase) console.error(`[bench] phase ${shot}: ${phase}`)
-      // An object whose programs a segment asked, still compiling, is not in this image (#1710).
-      const flying = gpu.answers.programs.flying()
-      if (flying.length)
-        console.error(`[bench] ${shot} captured, programs compiling: ${programsText(flying)}`)
+      // An object whose programs still compiled as this image ended may not be in it (#1710).
+      const image = compiling.length ? { compiling } : {}
+      if (compiling.length) console.error(`[bench] ${shot} captured, ${voidOf(image)}`)
       const capture = options.truth
         ? await takeTruth(world, current, clock, options, {
             segment: segment.name,
@@ -154,6 +156,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
             poses,
             census: drawn,
             refusals: refusals.first,
+            compiling: gpu.answers.programs.flying,
             ...(options.ghost && {
               camera: cameraRecord(world.camera, width / height, options.reference.factor),
             }),
@@ -169,6 +172,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
         phase,
         census: drawn,
         refusals: refusals.first,
+        ...image,
       })
       return capture
     }

@@ -62,11 +62,16 @@ too — programs compiled aside, maps, work done (`bench/dawn/machine/deviceAnsw
 `BENCH_DEVICE_ANSWERS` past 120 s) —, in rounds until one asked nothing more, its workers as long
 as its reads (`BENCH_WORKERS` past 30 s), its image as long as its answers move, the same frame
 seeing the same answers on every play; a timed play keeps the device's own latency, a program
-compiled aside still holding frames. On either, the loading ends once no page arrives and no
-program compiles, the last one landed 20 images before (`bench/dawn/capture/programWait.ts`): the
-engine keeps an object out of its scene until its programs are compiled, and holds no frame. Every
-such limit counts from the last program that landed; one that never lands ends the play by its name
-(`BENCH_PROGRAMS`), and a capture taken while one compiles says which. A ghost run's worlds play on the engine's deterministic mode,
+compiled aside still holding frames. On either, the loading ends once no page arrives and the
+scene is whole (`bench/dawn/capture/programWait.ts`): the engine keeps an object out of its scene
+until its programs are compiled, and holds no frame, so no program compiles, the played engine says
+its joins are through (`settledOf`, `capture/worldSettles.ts`; an older one says nothing), and 20
+images were drawn since. The textures' grace counts from there too, and the settling of a variant
+waits for the same. Every such limit counts from the last program that landed; one that never lands
+ends the play by its name (`BENCH_PROGRAMS`). A capture taken while one compiles names it in its
+record and in the report, and every comparison with it is void (`report/voidPairs.ts`).
+`BENCH_LATE_PROGRAMS` counts on the wall clock, on a deterministic play too: which image a late
+program reaches moves with the machine's speed. A ghost run's worlds play on the engine's deterministic mode,
 and so do those of a run drawn in a view (`--view`) (`fixedTimeStep` of the display's 8.33 ms, or
 of `--step-ms`, `BENCH_FIXED_STEP_MS`, said on the play's first lines), standing from their first
 frame while the bench's clock stands: a cell's merge, a geometry turned static, the distance field's
