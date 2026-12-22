@@ -1,7 +1,9 @@
 import { filedCell, placementCell } from '../../partition/rowCells.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { boxEmpty, boxExpandByPoint } from '../../../../../math/src/geometry/box.ts'
+import { atOnce } from '../../../frame/scheduling.ts'
 import type { DagRoot } from '../types.ts'
+import { sortSteps } from './sortSteps.ts'
 
 /** THE PLACEMENT TREE'S ORDER (`placementTree.ts`): a partition's rows by the cell they lie in,
  *  each cell's in groups of their own, then its rows no cell holds, then the Morton curve of the
@@ -46,7 +48,18 @@ export const partitionRow = (roots: readonly Ordered[], w: number) =>
  * HLOD actors last, whose boxes are a cell's, a layer after the other, each on the curve of its
  * actors' centres — their pages are world-space, their translation their model's.
  */
-export function placementOrder(roots: readonly Ordered[], members: number[], span: number) {
+export const placementOrder = (...asked: Parameters<typeof orderSteps>) =>
+  atOnce(orderSteps(...asked))
+
+/** The members one step of the order reads. */
+const PIECE = 512
+
+/** `placementOrder` in steps, a few members read or sorted each: for a cut packed between the frames. */
+export function* orderSteps(
+  roots: readonly Ordered[],
+  members: number[],
+  span: number,
+): Generator<void, Uint32Array> {
   const rankBits = 53 - 3 * MORTON_BITS
   if (roots.length > 2 ** rankBits) return Uint32Array.from(members)
   const keyed: number[] = [],
@@ -54,7 +67,9 @@ export function placementOrder(roots: readonly Ordered[], members: number[], spa
     spare: number[] = [],
     free: number[] = [],
     actors: number[][] = []
+  let read = 0
   for (const w of members) {
+    if (++read % PIECE === 0) yield
     const { hlod } = roots[w]
     if (hlod) {
       ;(actors[hlod.layer] ??= []).push(w)
@@ -69,8 +84,10 @@ export function placementOrder(roots: readonly Ordered[], members: number[], spa
     else (partitionRow(roots, w) && !placementCell(roots[w].placement) ? spare : free).push(w)
   }
   // Positions in `keyed` by key, then placement.
-  const ranked = Uint32Array.from(keyed.keys()).sort(
-    (a, b) => keys[a] - keys[b] || keyed[a] - keyed[b],
+  const ranked = Uint32Array.from(keyed.keys())
+  yield* sortSteps(
+    ranked,
+    (a, b) => keys[a] < keys[b] || (keys[a] === keys[b] && keyed[a] < keyed[b]),
   )
   const order = new Uint32Array(members.length)
   let at = 0,
@@ -83,10 +100,11 @@ export function placementOrder(roots: readonly Ordered[], members: number[], spa
   while (s < spare.length) order[at++] = spare[s++]
   // A layer no actor is of leaves a hole in the list, which it skips.
   actors.unshift(free)
-  actors.forEach((list) => {
-    order.set(mortonOrder(roots, list, rankBits), at)
+  for (const list of actors) {
+    if (!list) continue
+    order.set(yield* mortonOrder(roots, list, rankBits), at)
     at += list.length
-  })
+  }
   return order
 }
 
@@ -99,14 +117,21 @@ function standsAt({ world: { elements: e }, hlod, localBox }: Ordered, a: number
 }
 
 /** `members` sorted on the Morton curve of where they stand over the box that holds them. */
-function mortonOrder(roots: readonly Ordered[], members: number[], rankBits: number) {
+function* mortonOrder(
+  roots: readonly Ordered[],
+  members: number[],
+  rankBits: number,
+): Generator<void, number[]> {
   const box = new Float64Array(6)
   boxEmpty(box, 0)
-  for (const w of members)
+  for (const [k, w] of members.entries()) {
+    if (k % PIECE === PIECE - 1) yield
     boxExpandByPoint(box, 0, standsAt(roots[w], 0), standsAt(roots[w], 1), standsAt(roots[w], 2))
+  }
   const cells = 2 ** MORTON_BITS - 1,
     keys = new Float64Array(members.length)
-  members.forEach((w, k) => {
+  for (const [k, w] of members.entries()) {
+    if (k % PIECE === PIECE - 1) yield
     let code = 0
     for (let a = 0; a < 3; a++) {
       const span = box[3 + a] - box[a],
@@ -114,8 +139,8 @@ function mortonOrder(roots: readonly Ordered[], members: number[], rankBits: num
       code += spread(clamp(q || 0, 0, cells)) * 2 ** a
     }
     keys[k] = code * 2 ** rankBits + w
-  })
-  keys.sort()
+  }
+  yield* sortSteps(keys)
   return Array.from(keys, (key) => key % 2 ** rankBits)
 }
 
