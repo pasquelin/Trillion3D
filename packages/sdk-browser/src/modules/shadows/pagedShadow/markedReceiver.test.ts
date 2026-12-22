@@ -131,11 +131,24 @@ test('a fragment the opaque surfaces hide marks nothing; every other does, whate
   assert.equal(matte.reads.base, 0, 'its opacity is not read')
 })
 
-test('a cell of the pass marks for the pixel the stride keeps: its depth read there, its light cell sought at its centre', () => {
-  const { depths, cells } = marked({ cell: [7, 3] })
-  assert.deepEqual(depths, [[14, 6]])
+test('a cell of the pass marks for the pixel the stride keeps: its depth read there, its light cell sought at its centre, its margin by the cell', () => {
+  // The view begins at the pixel (5, 7), a cell is 3 by 2 pixels.
+  const { depths, cells, sides } = marked({ cell: [7, 3] })
+  assert.deepEqual(depths, [[5 + 7 * 3, 7 + 3 * 2]])
   assert.ok(cells.length)
-  for (const at of cells) assert.deepEqual(at, [14.5, 6.5])
+  for (const at of cells) assert.deepEqual(at, [21.5, 6.5], 'within the view')
+  assert.deepEqual(sides, [7], 'one cell in two, and in four, takes the other side')
+})
+
+test('a derivative taken between two cells is read as a pixel’s, along each axis by its own stride', () => {
+  const { grads } = marked({ derivatives: { x: [6, 12], y: [6, 12] } })
+  assert.equal(grads.length, 1)
+  const [{ gradX, gradY }] = grads as [(typeof grads)[number]]
+  for (const [got, wanted] of [
+    [gradX, [2, 4]],
+    [gradY, [3, 6]],
+  ] as const)
+    for (const k of [0, 1]) assert.ok(Math.abs(got[k]! - wanted[k]!) < 1e-5, `${got}`)
 })
 
 test('a cutout marks where its base map keeps the fragment alone, a thin layer everywhere', () => {
