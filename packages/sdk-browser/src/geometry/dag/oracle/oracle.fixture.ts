@@ -1,5 +1,5 @@
 import { dagRecords, worldOf, trianglesOf, flagsOf, ownerOf } from '../records.fixture.ts'
-import { dagViewFrames } from './math.fixture.ts'
+import { dagFrameRoom, dagViewFrames } from './math.fixture.ts'
 import { dagOracleDescent } from './descent.fixture.ts'
 import { oracleWorldCovers, oracleWorldHides } from './worldGate.fixture.ts'
 import { createDagOraclePredicates } from './predicates.fixture.ts'
@@ -13,6 +13,9 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { dagWorkLayout } from '../shader/floorWgsl.ts'
 import { viewWord } from '../viewLayout.ts'
+
+/** The frames of the cut being evaluated, rewritten whole by the next: none leaves the oracle. */
+let room = dagFrameRoom(0)
 
 /**
  * Node oracle for the kernel, in the same shape the shader uses. Not called by the renderer.
@@ -51,7 +54,8 @@ export function evaluateDagSelectionKernel(
   const livePages = packed.live?.pages ?? packed.pageCount
   // The per-primitive prologue and per-node verdict are those of `math.fixture.ts`,
   // written once: frontier counting rereads them, and neither it nor the oracle can drift alone.
-  const frames = dagViewFrames(packed, uniforms)
+  if (room.planes.length !== packed.worldCount) room = dagFrameRoom(packed.worldCount)
+  const frames = dagViewFrames(packed, uniforms, room)
   // Descent, mirror of `../shader/levelWgsl.ts`: each node's verdict, a leaf open by its child bits.
   const covers = oracleWorldCovers(packed)
   const nodeFlags = dagOracleDescent(packed, frames, covers, levels, asking, resident?.childReady)

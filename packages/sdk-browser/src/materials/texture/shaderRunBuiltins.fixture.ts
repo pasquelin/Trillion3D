@@ -19,28 +19,60 @@ import { resources } from './shaderRunResources.fixture.ts'
 const LETTERS = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 } as Record<string, number>
 
 /** `f` applied component by component, scalars broadcast to the vectors' size: plain loops, so a
- *  kernel run as JavaScript makes one array a result and nothing a component. */
+ *  kernel run as JavaScript makes one array a result and nothing a component. `numbers` is what `f`
+ *  gives where every part is a number: one, two or three of them, the most of what a kernel calls,
+ *  go straight to it, with no list made for the call. */
 export const each =
-  (f: (...parts: Scalar[]) => Scalar) =>
+  (f: (...parts: Scalar[]) => Scalar, numbers: (...parts: number[]) => Scalar = f) =>
   (...args: Value[]): Value => {
+    const count = args.length
     let size = -1
-    for (const arg of args)
+    for (let k = 0; k < count; k++) {
+      const arg = args[k]
       if (Array.isArray(arg)) {
         size = arg.length
         break
       }
-    if (size < 0) return f(...(args as Scalar[]))
-    const out = new Array<Scalar>(size)
-    const parts = new Array<Scalar>(args.length)
-    for (let i = 0; i < size; i++) {
-      for (let k = 0; k < args.length; k++) {
-        const arg = args[k]
-        parts[k] = Array.isArray(arg) ? (arg[i] as Scalar) : (arg as Scalar)
+    }
+    const [a, b, c] = args
+    if (size < 0) {
+      if (typeof a === 'number') {
+        if (count === 1) return numbers(a)
+        if (typeof b === 'number') {
+          if (count === 2) return numbers(a, b)
+          if (count === 3 && typeof c === 'number') return numbers(a, b, c)
+        }
       }
-      out[i] = f(...parts)
+      return f(...(args as Scalar[]))
+    }
+    const out = new Array<Scalar>(size)
+    for (let i = 0; i < size; i++) {
+      const x = partOf(a, i)
+      if (typeof x === 'number') {
+        if (count === 1) {
+          out[i] = numbers(x)
+          continue
+        }
+        const y = partOf(b, i)
+        if (typeof y === 'number') {
+          if (count === 2) {
+            out[i] = numbers(x, y)
+            continue
+          }
+          const z = partOf(c, i)
+          if (count === 3 && typeof z === 'number') {
+            out[i] = numbers(x, y, z)
+            continue
+          }
+        }
+      }
+      out[i] = f(...args.map((arg) => partOf(arg, i)))
     }
     return out
   }
+
+/** Component `i` of `value`, a scalar the same at each. */
+const partOf = (value: Value, i: number) => (Array.isArray(value) ? value[i] : value) as Scalar
 
 const n = (value: Scalar) => Number(value)
 
@@ -74,7 +106,8 @@ function operate(op: string, a: Value, b: Value): Value {
   if (typeof a === 'number' && typeof b === 'number') return apply(a, b)
   const left = Array.isArray(a),
     right = Array.isArray(b)
-  if (isMatrix(a) || isMatrix(b)) {
+  // Neither a number nor a vector: a matrix, else a scalar of another kind.
+  if ((!left && isMatrix(a)) || (!right && isMatrix(b))) {
     // A matrix takes part in the products `matrixProduct` makes alone — a 4×4 by a 4×4, a matrix
     // by a vector and a vector by a matrix —: anything else on one is refused, not run.
     const vector = left || right
@@ -132,12 +165,14 @@ export const $cp = <T>(value: T): T => {
   }
   if (value instanceof Mat) return new Mat(value.m) as T
   if (value instanceof Mat3) return new Mat3(value.columns) as T
-  return value.constructor === Object
-    ? (Object.fromEntries(Object.entries(value).map(([k, v]) => [k, $cp(v)])) as T)
-    : value
+  if (value.constructor !== Object) return value
+  const members = value as Record<string, unknown>,
+    out: Record<string, unknown> = {}
+  for (const name of Object.keys(members)) out[name] = $cp(members[name])
+  return out as T
 }
 
-const numeric = (f: (...x: number[]) => number) => each((...x) => f(...x.map(n)))
+const numeric = (f: (...x: number[]) => number) => each((...x) => f(...x.map(n)), f)
 /** WGSL's `round`: to the nearest whole number, a half to the even one (2.5 to 2, −1.5 to −2),
  *  where `Math.round` takes a half up. */
 const roundHalfEven = (x: number) => {
