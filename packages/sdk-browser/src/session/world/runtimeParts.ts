@@ -132,7 +132,8 @@ function closeForPlan(parts: WorldRuntimeParts) {
  */
 function declareLights({ inputs, lights }: WorldRuntimeParts, store: SceneLightStore) {
   store.setView('lit')
-  const api = { addLight: store.add, setLight: store.set, removeLight: store.remove }
+  const { add, set, replace, remove } = store
+  const api = { addLight: add, setLight: set, replaceLight: replace, removeLight: remove }
   store.setEnvironment({ ...inputs.display(), irradiance: lights.sync(api) })
 }
 
