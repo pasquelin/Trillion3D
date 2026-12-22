@@ -490,7 +490,6 @@ interface LitState {
   }
 }
 
-/** The pipelines of the toon diffuse pass (`toonMain`, the program of the shadows' view), in a pass of its own that reads the toon data: for the tiles of every class that holds a model, none for the plain ones. */
 /** The landing of the toon pipelines of `p` in flight now: one promise until it settles, so who follows
  *  it knows it. */
 function toonLandingOf(p: LitState) {
@@ -500,6 +499,7 @@ function toonLandingOf(p: LitState) {
   return landing
 }
 
+/** The pipelines of the toon diffuse pass (`toonMain`, the program of the shadows' view), in a pass of its own that reads the toon data: for the tiles of every class that holds a model, none for the plain ones. */
 function toonPipelines(p: LitState) {
   return (p.toonApply ??= TILE_CLASSES.map((tileClass) =>
     tileClass === TILE_CLASS.simple
