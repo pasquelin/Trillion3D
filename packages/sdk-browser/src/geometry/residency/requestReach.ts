@@ -136,7 +136,7 @@ function heldGroup(
  *  closure holds: one it does not hold is no request's, and neither is any below it, so the walk
  *  follows the requests, never the primitive's whole DAG. `g` holds a member, its first the key it
  *  is marked by: a group of none — an HLOD actor's roots joined alone (`../hlod/worldHlod.ts`,
- *  `cellTopGroups`), an assembly's over its instances' roots — is no request's closure, which
+ *  `actorGroups`), an assembly's over its instances' roots — is no request's closure, which
  *  enters a group through a member, so no request reaches a page through it. */
 function markDown(
   r: Reach,

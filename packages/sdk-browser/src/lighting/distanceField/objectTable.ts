@@ -54,7 +54,7 @@ export interface TrackedRoot {
 export interface TrackedObject {
   root: TrackedRoot
   rank: number
-  /** The instance its records name (`ObjectSource.instance`, `instanceOf`), as they last took it: the
+  /** The instance its records name (`ObjectSource.instance`, `gridInstance`), as they last took it: the
    *  object grid of the global field names the placement by it. */
   instance: number
   readonly field: MeshField
@@ -91,7 +91,7 @@ const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
 
 /** The instance the records of `root`'s placement at rank `rank` of the roots name: its rank, or for
  *  the stand-in of an HLOD actor the rank of the actor's root it stands for. */
-const instanceOf = (root: TrackedRoot, rank: number) => root.standsFor ?? rank
+const gridInstance = (root: TrackedRoot, rank: number) => root.standsFor ?? rank
 
 const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark: number) =>
   !(parked || hidden) && !(mark & NO_DISTANCE_FIELD_ROOT)
@@ -201,7 +201,7 @@ export function addObject(
   const entry: TrackedObject = {
     root,
     rank,
-    instance: instanceOf(root, rank),
+    instance: gridInstance(root, rank),
     field,
     box,
     moving,
@@ -276,7 +276,7 @@ export function updateObject(
   if (!measureInto(measured, root, entry.field, maxRadius)) return false
   const visible = rootVisible(root)
   const parked = !!root.parked
-  const instance = instanceOf(root, rank)
+  const instance = gridInstance(root, rank)
   noteChange(table, entry, measured, visible, parked, moving, instance)
   entry.world.set(root.world.elements)
   entry.box.set(measured)
