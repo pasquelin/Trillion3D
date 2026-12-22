@@ -125,7 +125,7 @@ test('the penumbra’s parameters carry its reach, its marks’ tiles, its suns 
     suns,
     occluders: 2,
   })
-  assert.deepEqual([into[24], into[25], into[26], into[27]], [PN_REACH, 0, 0, PN_REACH / 8])
+  assert.deepEqual([into[24], into[25], into[26], into[27]], [0, 0, 0, PN_REACH / 8])
   assert.deepEqual(
     [...new Int32Array(into.buffer, 112, 2)],
     [2, 2],
@@ -231,7 +231,7 @@ test('the suns going from one to three ask their images made again over three la
   installGpuGlobals()
   const sun = { width: SIZE, height: SIZE, layers: 1 }
   const held = {
-    denoise: { scratch: new Map([['sun', sun]]), tiles: { capacity: 1024 } },
+    denoise: { scratch: new Map([['sun', sun]]), tiles: { capacity: 1024, sourced: 0 } },
   } as unknown as DenoiseHolder
   const limits = {} as GPUSupportedLimits
   const suns = (sunLayers: number): DenoiseKinds => ({ suns: 'sun', sunLayers, locals: undefined })
@@ -247,13 +247,37 @@ test('the tile lists are asked over the mask every view shares, the most tiles a
   const LARGE = 264
   const light = { width: LARGE, height: LARGE, layers: 1 }
   const held = {
-    denoise: { scratch: new Map([['light', light]]), tiles: { capacity: 1024 } },
+    denoise: { scratch: new Map([['light', light]]), tiles: { capacity: 1024, sourced: 0 } },
   } as unknown as DenoiseHolder
   const kinds: DenoiseKinds = { suns: undefined, sunLayers: 0, locals: 'light' }
-  // Its images held at the mask's size: the lists alone grow (the stats, the flags, the list, and the cells' list with its stamps), from 1024 tiles to 33 × 33.
-  const perTile = TILE_STAT_WORDS * 4 + 4 + 4 + 2 * 4
-  assert.equal(
-    denoiseGrowth(held, {} as GPUSupportedLimits, kinds, LARGE, LARGE),
-    (33 * 33 - 1024) * perTile,
-  )
+  // Its images held at the mask's size: the lists alone grow (the stats, the flags, the list), from 1024 tiles to 33 × 33.
+  const grown = 33 * 33 - 1024
+  const perTile = TILE_STAT_WORDS * 4 + 4 + 4
+  const asked = (kinds: DenoiseKinds) =>
+    denoiseGrowth(held, {} as GPUSupportedLimits, kinds, LARGE, LARGE)
+  assert.equal(asked(kinds), grown * perTile)
+})
+
+// The list of the penumbra's cells was made, 8 bytes a tile, for the denoise that never reads it.
+test('the list of the cells’ tiles is asked by a penumbra alone, and kept once made', () => {
+  const image = { width: SIZE, height: SIZE, layers: 1 }
+  const scratch = new Map([
+    ['penumbra', image],
+    ['light', image],
+  ])
+  const held = (sourced: number) =>
+    ({ denoise: { scratch, tiles: { capacity: 1024, sourced } } }) as unknown as DenoiseHolder
+  const asked = (sourced: number, suns?: 'penumbra') =>
+    denoiseGrowth(
+      held(sourced),
+      {} as GPUSupportedLimits,
+      {
+        ...{ suns, sunLayers: suns ? 1 : 0, locals: suns ? undefined : 'light' },
+      },
+      SIZE,
+      SIZE,
+    )
+  assert.equal(asked(0), 0)
+  assert.equal(asked(0, 'penumbra'), 1024 * 8)
+  assert.equal(asked(1024, 'penumbra'), 0)
 })

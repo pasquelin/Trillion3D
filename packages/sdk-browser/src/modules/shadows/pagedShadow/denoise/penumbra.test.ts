@@ -26,11 +26,25 @@ test('at the contact the edge stays as the filtered read drew it: a penumbra und
   assert.deepEqual(contact, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1])
 })
 
-test('a sun of no disk, and the copy pass, leave every share as it is', () => {
+test('a sun of no disk leaves every share as it is', () => {
   const sharp = penumbraOf({ suns: [[0, 0, 1, 0]] }).row(10, 22)
   assert.deepEqual(sharp, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1])
-  const copied = penumbraOf({ copy: true }).row(10, 22)
-  assert.deepEqual(copied, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1])
+})
+
+// The copy runs over the same tiles, their flags as the filter read them: were it to gather (`dn.phase.y`), it would spread them twice.
+test('the copy pass puts the filtered shares back in the mask as they are, over the tiles whose flags ask to gather', () => {
+  const [filtered, copied] = [false, true].map((copy) => penumbraOf({ copy }))
+  assert.ok(filtered!.flags.some((flag) => flag !== 0))
+  assert.deepEqual(copied!.row(4, 28), filtered!.row(4, 28))
+  assert.ok(softened(filtered!.row(4, 28)) >= 5)
+})
+
+// The proofs run the lane of the pixel they ask alone past the last barrier: here every lane of the groups gathers, as on a device.
+test('a pixel’s share is the same whether its group’s other lanes gather or not', () => {
+  const wall = (x: number, y: number) => (Math.abs(x - y) < 3 ? 6 : 10)
+  const [one, all] = [false, true].map((whole) => penumbraOf({ whole, wall }))
+  for (let y = 8; y < 16; y++)
+    for (let x = 8; x < 24; x++) assert.equal(one!.at(x, y), all!.at(x, y), `${x}, ${y}`)
 })
 
 test('the penumbra keeps to the receiver’s surface: a shadow on a farther wall does not spread onto the near one', () => {

@@ -7,12 +7,12 @@
  *   1. `pagedShadowDenoiseTiles`: a group a tile reads its pixels (every layer of a suns' array) and writes two words, the
  *      bit of each layer (or lane) that holds a value above 0 (`nz`) and the bit of each that holds a value below 1
  *      (`nl`) — but for the suns' penumbra, whose projection writes the two words as it writes the mask (for
- *      each sun, how far the widest penumbra of each band reaches, and whether it lights a pixel), so that nothing reads the mask back;
+ *      each sun, how far the longest penumbra of each band reaches, and whether it lights a pixel), so that nothing reads the mask back;
  *   2. `pagedShadowDenoiseMark`: a thread a tile ORs the words of the tiles within `dn.phase.w` tiles of it (the reach, rounded
  *      up to whole tiles) and marks the tile when some layer has both bits (a value above 0 and one below 1 in the
  *      reach: a penumbra, or a hard edge between 0 and 1): it sets the tile's flag and appends it to the list. The suns'
  *      penumbra's marks are `pagedShadowPenumbraMark`: a tile is listed where the penumbra of a tile of the window reaches it,
- *      with a light to spread, its flag is the bands that do, and the tiles whose cells it reads are listed too;
+ *      with a light to spread, its flag is the bands that do and how far they reach, and the tiles whose cells it reads are listed too;
  *   3. `pagedShadowDenoiseArgs`: a thread writes the count in the list's first word, the indirect dispatch arguments of the
  *      filter (a row of `DENOISE_LIST_ROW` groups at most, the layers in z) and zeroes the counter for the next use.
  * The sky and the pixels past the rect are not read; the marks are a superset of the pixels the filter changes.
@@ -21,8 +21,8 @@ import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { ONE_PASS_MASK_WGSL } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
-import { PENUMBRA_BANDS_WGSL, PN_REACH } from './penumbraBandsWgsl.ts'
-import { DENOISE_PARAMS_WGSL, PACKED_WORDS, TILE_BINDING } from './denoiseWgsl.ts'
+import { PENUMBRA_BANDS_WGSL, PENUMBRA_LIT_BIT, PN_REACH } from './penumbraBandsWgsl.ts'
+import { DENOISE_PARAMS_WGSL, PACKED_WORDS, PENUMBRA_SUNS, TILE_BINDING } from './denoiseWgsl.ts'
 import {
   DENOISE_GROUP,
   type DenoiseKind,
@@ -47,7 +47,6 @@ const DENOISE_MARK_WGSL = wgslBlock(
 @group(0) @binding(${TILE_BINDING.counter}) var<storage,read_write> dnCounter:atomic<u32>;
 @group(0) @binding(${TILE_BINDING.sources}) var<storage,read_write> dnSources:array<atomic<u32>>;
 const DN_WINDOW:u32=${(2 * PENUMBRA_WINDOW + 1) ** 2}u;
-fn dnTilesY()->i32{return (dn.rect.w-dn.rect.y+DN_TILE-1)/DN_TILE;}
 /** Whether the tile t is to be filtered: some layer (lane) holds a value above 0 and a value below 1 within d tiles of it. */
 fn dnWindowMarked(t:vec2i,d:i32)->bool{
  let last=vec2i(dnTilesX()-1,dnTilesY()-1);
@@ -75,17 +74,19 @@ fn pagedShadowDenoiseMark(@builtin(global_invocation_id) gid:vec3u){
 }
 /** The pixels between the nearest two of a tile and of one \`apart\` tiles from it. */
 fn dnGap(apart:vec2i)->f32{return length(vec2f(max((abs(apart)-vec2i(1))*DN_TILE+vec2i(1),vec2i(0))));}
-/** The sixteen bits of the sun k in a tile's two words: three a band, how far its widest penumbra there reaches, then one, whether a
- *  pixel keeps some of its light. */
+/** The sixteen bits of the sun k in a tile's two words: of each band, how far its longest penumbra there reaches (\`pnReachStep\`), then
+ *  one, whether a pixel keeps some of its light. */
 fn dnSunBits(words:vec2u,k:u32)->u32{return (words[k>>1u]>>(16u*(k&1u)))&0xffffu;}
-/** The bands of each sun's penumbras that reach the tile t from within d tiles of it, with a light no farther to spread: four bits a sun. */
-fn dnPenumbraBands(t:vec2i,d:i32)->u32{
+const DN_LIT:u32=${1 << PENUMBRA_LIT_BIT}u;
+/** The flag of the tile t (\`pnFlagOf\`): of each sun, the bands whose penumbras reach it from within d tiles of it, with a light no farther
+ *  to spread, and how far the longest of them reaches. */
+fn dnPenumbraFlag(t:vec2i,d:i32)->u32{
  let last=vec2i(dnTilesX()-1,dnTilesY()-1);
  let low=max(t-vec2i(d),vec2i(0));
  let high=min(t+vec2i(d),last);
  // The words of the window, read once: the bands that reach the tile, then the light within the reach of each.
  var held:array<vec2u,DN_WINDOW>;
- var reach:array<vec4f,4>;
+ var reach:array<vec4f,${PENUMBRA_SUNS}>;
  var any=0u;
  var at=0;
  for(var y=low.y;y<=high.y;y++){
@@ -93,12 +94,12 @@ fn dnPenumbraBands(t:vec2i,d:i32)->u32{
    let words=dnStats[u32(y*dnTilesX()+x)];
    held[at]=words;
    at++;
-   if(((words.x|words.y)&0x0fff0fffu)==0u){continue;}
+   if(((words.x|words.y)&(0x10001u*(DN_LIT-1u)))==0u){continue;}
    let gap=dnGap(vec2i(x,y)-t);
-   for(var k=0u;k<4u;k++){
+   for(var k=0u;k<${PENUMBRA_SUNS}u;k++){
     let bits=dnSunBits(words,k);
     for(var b=0u;b<PN_BANDS;b++){
-     let step=(bits>>(3u*b))&7u;
+     let step=(bits>>pnStepAt(b))&pnSteps(b);
      if(step==0u){continue;}
      let r=pnStepReach(step,b)+0.5;
      if(r>=gap){reach[k][b]=max(reach[k][b],r);any|=1u;}
@@ -107,29 +108,33 @@ fn dnPenumbraBands(t:vec2i,d:i32)->u32{
   }
  }
  if(any==0u){return 0u;}
- var bands=0u;
+ var bands=vec4u(0u);
  at=0;
  for(var y=low.y;y<=high.y;y++){
   for(var x=low.x;x<=high.x;x++){
    let words=held[at];
    at++;
    let gap=dnGap(vec2i(x,y)-t);
-   for(var k=0u;k<4u;k++){
-    if((dnSunBits(words,k)&0x1000u)==0u){continue;}
-    for(var b=0u;b<PN_BANDS;b++){if(reach[k][b]>=gap&&reach[k][b]>0.0){bands|=1u<<(4u*k+b);}}
+   for(var k=0u;k<${PENUMBRA_SUNS}u;k++){
+    if((dnSunBits(words,k)&DN_LIT)==0u){continue;}
+    for(var b=0u;b<PN_BANDS;b++){if(reach[k][b]>=gap&&reach[k][b]>0.0){bands[k]|=1u<<b;}}
    }
   }
  }
- return bands;
+ var flag=0u;
+ for(var k=0u;k<${PENUMBRA_SUNS}u;k++){
+  var longest=0.0;
+  for(var b=0u;b<PN_BANDS;b++){if((bands[k]&(1u<<b))!=0u){longest=max(longest,reach[k][b]-0.5);}}
+  flag|=pnFlagOf(bands[k],longest,k);
+ }
+ return flag;
 }
-/** The tiles whose cells the tile t reads, listed once each for the reduction (\`penumbraCellsWgsl.ts\`; in \`dnSources\` the counter,
- *  the count the reduction reads, the list, the tiles' stamps): those within the widest
- *  reach of the widest of its bands past the narrow one, which reads the pixels. A tile listed already holds this pass's stamp. */
-fn dnListSources(t:vec2i,bands:u32){
- var widest=0u;
- for(var b=1u;b<PN_BANDS;b++){if((bands&(0x1111u<<b))!=0u){widest=b;}}
- if(widest==0u){return;}
- let r=pnBandRange(widest).y+0.5;
+/** The tiles whose cells the tile t of flag \`flag\` reads, listed once each for the reduction (\`penumbraCellsWgsl.ts\`; in \`dnSources\` the
+ *  counter, the count the reduction reads, the list, the tiles' stamps): those within the reach of the longest penumbra that comes to t.
+ *  A tile listed already holds this pass's stamp. */
+fn dnListSources(t:vec2i,flag:u32){
+ var r=0.0;
+ for(var k=0u;k<${PENUMBRA_SUNS}u;k++){r=max(r,pnFlagReach(flag,k)+0.5);}
  let d=(i32(r)+DN_TILE-1)/DN_TILE;
  let low=max(t-vec2i(d),vec2i(0));
  let high=min(t+vec2i(d),vec2i(dnTilesX()-1,dnTilesY()-1));
@@ -144,18 +149,18 @@ fn dnListSources(t:vec2i,bands:u32){
   }
  }
 }
-/** The marks of the suns' penumbra: a tile is listed where a penumbra reaches it, and its flag is the bands to gather there. */
+/** The marks of the suns' penumbra: a tile is listed where a penumbra reaches it, and its flag says what to gather there. */
 @compute @workgroup_size(${DENOISE_GROUP},${DENOISE_GROUP},1)
 fn pagedShadowPenumbraMark(@builtin(global_invocation_id) gid:vec3u){
  let t=vec2i(gid.xy);
  if(t.x>=dnTilesX()||t.y>=dnTilesY()){return;}
  let index=u32(t.y*dnTilesX()+t.x);
- let bands=dnPenumbraBands(t,i32(dn.phase.w));
- dnFlags[index]=bands;
- if(bands!=0u){
+ let flag=dnPenumbraFlag(t,i32(dn.phase.w));
+ dnFlags[index]=flag;
+ if(flag!=0u){
   let slot=atomicAdd(&dnCounter,1u);
   dnList[1u+slot]=index;
-  dnListSources(t,bands);
+  dnListSources(t,flag);
  }
 }
 /** The arguments of the reduction, past the filter's: its tiles are dispatched in rows as the filter's are. */

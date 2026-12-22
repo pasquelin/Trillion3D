@@ -7,7 +7,7 @@ import { PN_REACH } from './penumbraBandsWgsl.ts'
 import { drawPenumbra } from './penumbraRun.fixture.ts'
 import { depthAt, wallParams } from './denoise.fixture.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
-import { penumbraFlags, projectedWords } from './penumbraTiles.fixture.ts'
+import { projectedWords } from './penumbraTiles.fixture.ts'
 
 export const SIZE = 32
 /** The column the shadow ends at: the pixels left of it are in umbra. A pixel of the wall 10 from the eye is 20 / 32 wide. */
@@ -22,11 +22,14 @@ export interface World {
   /** The wall's distance from the eye at a pixel. */
   wall?: (x: number, y: number) => number
   /** The surface's normal, the view's. */
-  normal?: Vec3
+  normal?: Vec3 | ((x: number, y: number) => Vec3)
   suns?: Sun[]
+  /** Whether the share asked is the one the copy pass leaves in the mask. */
   copy?: boolean
   /** The view's pixels a side. */
   size?: number
+  /** Whether every lane of a group gathers (`PenumbraInputs.whole`). */
+  whole?: boolean
 }
 
 /** The penumbra's program over `world`: the suns' shares in their layers, their occluders' distances past them. */
@@ -38,11 +41,13 @@ export function penumbraOf({
   suns = [[0, 0, 1, 0.1]],
   copy = false,
   size = SIZE,
+  whole = false,
 }: World) {
+  const normalOf = typeof normal === 'function' ? normal : () => normal
   const layers = suns.length
   const dn = {
-    ...wallParams(size, [copy ? 0 : PN_REACH, copy ? 1 : 0, 0, PN_REACH / DENOISE_GROUP]),
-    extra: [layers, layers, 0, 0],
+    ...wallParams(size, [0, 0, 0, PN_REACH / DENOISE_GROUP]),
+    extra: [layers, layers, 1, 0],
     suns: [...suns, [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]].slice(0, 4),
   }
   const words = projectedWords(
@@ -57,16 +62,14 @@ export function penumbraOf({
     (x, y, k) => {
       const z = wall(x, y)
       const at = [(((x + 0.5) * 2) / size - 1) * z, (1 - ((y + 0.5) * 2) / size) * z, -z]
-      return { share: share(x, y, k), distance: distance(x, y, k), at, normal }
+      return { share: share(x, y, k), distance: distance(x, y, k), at, normal: normalOf(x, y) }
     },
   )
-  const flags = penumbraFlags(words, dn)
   const drawn = drawPenumbra({
     dn,
-    // The copy pass gathers nothing (`dn.phase.y`).
-    flags: copy ? flags.map(() => 0) : flags,
+    words,
     dnDepth: { load: ([x, y]: number[]) => depthAt(wall(x!, y!)) },
-    dnNormals: { load: () => [...normal, 0] },
+    dnNormals: { load: ([x, y]: number[]) => [...normalOf(x!, y!), 0] },
     dnSrc: {
       load: ([x, y]: number[], layer: number) => [
         layer < layers ? share(x!, y!, layer) : distance(x!, y!, layer - layers),
@@ -75,12 +78,13 @@ export function penumbraOf({
         1,
       ],
     },
+    whole,
   })
-  const { at } = drawn
+  const at = copy ? drawn.copied : drawn.at
   /** The shares of row 16 from column `from` to `to`, sun `layer`'s. */
   const row = (from: number, to: number, layer = 0) =>
     Array.from({ length: to - from + 1 }, (_, i) => at(from + i, 16, layer))
-  return { row, at, flags, readsAt: drawn.readsAt }
+  return { ...drawn, row, at }
 }
 
 /** The pixels of `shares` strictly inside the penumbra. */

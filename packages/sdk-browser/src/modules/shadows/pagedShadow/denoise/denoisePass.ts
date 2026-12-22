@@ -36,6 +36,7 @@ import {
   scratchDescriptor,
   scratchFits,
   sunsArray,
+  sourcesCapacity,
   tileCapacity,
   tilesAcross,
   type DenoiseGroups,
@@ -66,6 +67,7 @@ import {
   pagedShadowDenoiseWgsl,
 } from './denoiseWgsl.ts'
 import {
+  PENUMBRA_WINDOW,
   denoiseTileReach,
   pagedShadowDenoiseMarkWgsl,
   pagedShadowDenoiseTilesWgsl,
@@ -109,7 +111,7 @@ export interface DenoisePenumbra {
 /** The words of the penumbra's suns (`DenoisePenumbra.suns`). */
 export const PENUMBRA_SUN_WORDS = 4 * PENUMBRA_SUNS
 
-/** @internal The words of one slot of the uniform: `DenoiseParams` (`denoiseWgsl.ts`), for the pass `pass` of `iterations` over `rect` (the pass `iterations` is the last copy), `layers` the layers of a suns' array; with `penumbra`, the suns' penumbra's (`penumbraWgsl.ts`): its reach in pixels and its marks' in tiles, its suns and their occluders' layer. */
+/** @internal The words of one slot of the uniform: `DenoiseParams` (`denoiseWgsl.ts`), for the pass `pass` of `iterations` over `rect` (the pass `iterations` is the last copy), `layers` the layers of a suns' array; with `penumbra`, the suns' penumbra's (`penumbraWgsl.ts`): its marks' reach in tiles, its suns and their occluders' layer. */
 export function writeDenoiseParams(
   into: Float32Array,
   view: DenoiseView,
@@ -139,11 +141,11 @@ export function writeDenoiseParams(
     into[15 + 4 * r] = 0
   }
   const copy = pass === iterations
-  into[24] = copy ? 0 : penumbra ? PN_REACH : 2 ** pass
+  into[24] = copy || penumbra ? 0 : 2 ** pass
   into[25] = copy ? 1 : 0
   // Past the first pass the source is a scratch, which holds the listed tiles alone.
   into[26] = pass > 0 && !copy ? 1 : 0
-  into[27] = penumbra ? ceilDiv(PN_REACH, DENOISE_GROUP) : denoiseTileReach(iterations)
+  into[27] = penumbra ? PENUMBRA_WINDOW : denoiseTileReach(iterations)
   new Int32Array(into.buffer, into.byteOffset + 112, 4).set([
     layers,
     penumbra?.occluders ?? 0,
@@ -266,10 +268,15 @@ function statsPipe(device: GPUDevice, kind: Exclude<DenoiseKind, 'penumbra'>) {
       computeStorageEntry(TILE_BINDING.stats, true),
     ],
   })
-  const code = pagedShadowDenoiseTilesWgsl(kind)
   return {
     layout,
-    pipeline: stageOver(device, [layout], code, 'pagedShadowDenoiseTiles', label),
+    pipeline: stageOver(
+      device,
+      [layout],
+      pagedShadowDenoiseTilesWgsl(kind),
+      'pagedShadowDenoiseTiles',
+      label,
+    ),
   }
 }
 
@@ -292,8 +299,16 @@ function cellsPipe(device: GPUDevice) {
       computeStorageEntry(CELLS_BINDING.sources, false),
     ],
   })
-  const code = pagedShadowPenumbraCellsWgsl()
-  return { layout, pipeline: stageOver(device, [layout], code, 'pagedShadowPenumbraCells', label) }
+  return {
+    layout,
+    pipeline: stageOver(
+      device,
+      [layout],
+      pagedShadowPenumbraCellsWgsl(),
+      'pagedShadowPenumbraCells',
+      label,
+    ),
+  }
 }
 
 function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
@@ -376,14 +391,33 @@ export function beginDenoiseFrame(held: DenoiseHolder) {
   if (held.denoise) held.denoise.slot = 0
 }
 
+/** A buffer of the tile lists. */
+const tileBuffer = (
+  device: GPUDevice,
+  label: string,
+  size: number,
+  usage: number = GPUBufferUsage.STORAGE,
+) => device.createBuffer({ label: `${PAGED_SHADOW_DENOISE_TILES_PASS}.${label}`, size, usage })
+
 /** The tile buffers for at least `tiles` tiles. One set serves every filter of a frame: their dispatches run in order, each list used before the next is written. */
-function tilesOf(device: GPUDevice, state: DenoiseState, tiles: number) {
+function tilesOf(device: GPUDevice, state: DenoiseState, tiles: number, penumbra: boolean) {
   const held = state.tiles
-  if (held && held.capacity >= tiles) return held
+  if (held?.capacity && held.capacity >= tiles) {
+    const sourced = sourcesCapacity(held, held.capacity, penumbra)
+    if (sourced === held.sourced) return held
+    // The first penumbra of lists made without one.
+    retire(device, held.sources)
+    return (state.tiles = {
+      ...held,
+      sourced,
+      sources: tileBuffer(device, 'sources', TILE_LIST_BYTES.sources(sourced)),
+    })
+  }
   if (held?.capacity) retireTiles(device, held)
-  const make = (label: string, size: number, usage = GPUBufferUsage.STORAGE) =>
-    device.createBuffer({ label: `${PAGED_SHADOW_DENOISE_TILES_PASS}.${label}`, size, usage })
+  const make = (label: string, size: number, usage?: number) =>
+    tileBuffer(device, label, size, usage)
   const capacity = tileCapacity(tiles, held?.capacity ?? 0)
+  const sourced = sourcesCapacity(held, capacity, penumbra)
   const made: TileBuffers = {
     capacity,
     stats: make('stats', TILE_LIST_BYTES.stats(capacity)),
@@ -391,7 +425,8 @@ function tilesOf(device: GPUDevice, state: DenoiseState, tiles: number) {
     list: make('list', TILE_LIST_BYTES.list(capacity)),
     args:
       held?.args ?? make('args', TILE_ARGS_BYTES, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT),
-    sources: make('sources', TILE_LIST_BYTES.sources(capacity)),
+    sources: make('sources', TILE_LIST_BYTES.sources(sourced)),
+    sourced,
     counter: held?.counter ?? make('counter', TILE_COUNTER_BYTES),
   }
   state.tiles = made
@@ -462,7 +497,7 @@ export const sunTilesFor = (
   held: DenoiseHolder,
   width: number,
   height: number,
-) => tilesOf(device, stateOf(device, held), tilesAcross(width) * tilesAcross(height)).stats
+) => tilesOf(device, stateOf(device, held), tilesAcross(width) * tilesAcross(height), true).stats
 
 /** The tile pass of `target`'s denoise on `pass`, its parameters' slot at `offset`: each tile's
  *  statistics over the mask (but the penumbra's, written with it), the tiles marked and listed, the filter's indirect
@@ -591,7 +626,7 @@ function dispatchPasses(
   const { layout, pipeline } = pipesOf(device, target.kind)
   const tilesX = tilesAcross(rect[2] - rect[0]),
     tilesY = tilesAcross(rect[3] - rect[1])
-  const tiles = tilesOf(device, state, tilesX * tilesY)
+  const tiles = tilesOf(device, state, tilesX * tilesY, target.kind === 'penumbra')
   const scratch = scratchOf(device, state, target.kind, target.width, target.height, target.layers)
   const layers = sunsArray(target.kind) ? target.layers : 1
   const label = `${PAGED_SHADOW_DENOISE_PASS}.${target.kind}`

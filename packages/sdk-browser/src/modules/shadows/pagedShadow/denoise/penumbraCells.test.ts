@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { unit, type Vec3 } from '../../../../../../math/src/vector/vectorTuple.ts'
 import { maxOf } from '../../../../../../math/src/sequence/lists.ts'
 import { litShare, mean, penumbraOf, type World } from './penumbra.fixture.ts'
-import { BANDS, penumbraSources } from './penumbraTiles.fixture.ts'
+import { BANDS } from './penumbraTiles.fixture.ts'
 
 const SIZE = 96
 const MIDDLE = SIZE / 2
@@ -129,48 +129,34 @@ test('the bands part every penumbra among them whole, and a tile’s words keep 
   }
 })
 
-// A cell read past the tiles listed for the reduction would be a frame's before.
-test('every cell a pixel may gather lies on a tile whose cells were made', () => {
-  const across = 13
-  const TILE = 6
-  for (const band of [1, 2, 3]) {
-    const flags = Array.from({ length: across ** 2 }, (_, i) =>
-      i === TILE * across + TILE ? 1 << band : 0,
-    )
-    const made = new Set(penumbraSources(flags, { rect: [0, 0, across * 8, across * 8] }))
-    const side = 1 << band
-    const widest = BANDS.pnBandRange(band)[1]! + side / 2
-    let read = 0
-    for (const [px, py] of [
-      [48, 48],
-      [55, 48],
-      [51, 52],
-      [48, 55],
-      [55, 55],
-    ])
-      // prettier-ignore
-      for (let y = 0; y < across * 8; y += side)
-        for (let x = 0; x < across * 8; x += side) {
-          // The centre of the cell from the pixel's, as `pnAddBand` culls it.
-          if (Math.hypot(x + side / 2 - px! - 0.5, y + side / 2 - py! - 0.5) >= widest) continue
-          read++
-          assert.ok(made.has((y >> 3) * across + (x >> 3)), `band ${band}, cell ${x}, ${y}`)
-        }
-    assert.ok(read > 300, `band ${band}: ${read}`)
-  }
-})
-
 // The taps read a hundred texels a pixel; the group reads those about its tile once for its 64 pixels.
 test('a pixel by an edge reads some twenty texels, the reduction of the tiles about it counted', () => {
   for (const radius of [1.5, 3, 6, 12, 24, 30]) {
     const share = (x: number) => drawn(x + 0.5 - MIDDLE)
     const distance = (x: number) => (share(x) < 1 ? away(radius) : -1)
-    const { flags, readsAt } = penumbraOf({ size: SIZE, share, distance })
-    const listed = flags.flatMap((flag, i) => (flag ? [i] : []))
-    const filtered = mean(listed.map((i) => readsAt(i % 12, Math.floor(i / 12))))
-    // A tile reduced reads a share, a distance, a depth and a normal a pixel.
-    const sources = penumbraSources(flags, { rect: [0, 0, SIZE, SIZE] }).length
-    const reads = filtered + (4 * sources) / listed.length
-    assert.ok(reads < 32, `${radius} pixels: ${reads}`)
+    const reads = penumbraOf({ size: SIZE, share, distance }).readsAPixel()
+    assert.ok(reads < 20, `${radius} pixels: ${reads}`)
+  }
+})
+
+// Each pixel walked the whole square of cells of every band twice: up to 890 turns in a tile four bands reach.
+test('a pixel walks the cells of its own ellipses alone, in a tile every band reaches too', () => {
+  // Bars of shadow four pixels wide, their occluders farther from a pair of rows to the next.
+  const reaches = [3, 6, 12, 28]
+  const share = (x: number) => (x % 8 < 4 ? 0 : 1)
+  const distance = (x: number, y: number) => (share(x) < 1 ? away(reaches[(y >> 1) % 4]!) : -1)
+  const mixed = penumbraOf({ size: SIZE, share, distance })
+  assert.equal(BANDS.pnFlagBands(mixed.flags[6 * 12 + 6]!, 0), 15)
+  const turns = (at: (x: number, y: number) => number) =>
+    [0, 1, 2, 3, 4, 5, 6, 7].map((k) => at(MIDDLE + k, MIDDLE + ((3 * k) % 8)))
+  assert.ok(maxOf(turns(mixed.turnsAt)) < 320, `${turns(mixed.turnsAt)}`)
+  for (const radius of [3, 6, 12, 28]) {
+    const shade = (x: number) => drawn(x + 0.5 - MIDDLE)
+    const one = penumbraOf({
+      ...{ size: SIZE, share: shade },
+      distance: (x) => (shade(x) < 1 ? away(radius) : -1),
+    })
+    const each = turns(one.turnsAt)
+    assert.ok(maxOf(each) < 160, `${radius} pixels: ${each}`)
   }
 })

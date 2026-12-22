@@ -7,22 +7,20 @@ import { pagedShadowSunsEntryWgsl } from '../projection/projectionEntryWgsl.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
 import { PN_REACH } from './penumbraBandsWgsl.ts'
-import { drawPenumbra } from './penumbraRun.fixture.ts'
+import { drawPenumbra, markPenumbra } from './penumbraRun.fixture.ts'
 import { depthAt, wallParams } from './denoise.fixture.ts'
-import {
-  BANDS,
-  STALE_WORDS,
-  penumbraFlags,
-  penumbraSources,
-  projectedWords,
-  sunBits,
-} from './penumbraTiles.fixture.ts'
+import { BANDS, LIT, STALE_WORDS, projectedWords, sunBits } from './penumbraTiles.fixture.ts'
 import { pagedShadowDenoiseTilesWgsl } from './denoiseTilesWgsl.ts'
 
 /** A pixel of a wall that faces the eye, ten away, of a square view of `size` pixels: its point and its normal. */
 const wallPixel = (size: number, x: number, y: number) => ({
   at: [(((x + 0.5) * 2) / size - 1) * 10, (1 - ((y + 0.5) * 2) / size) * 10, -10],
   normal: [0, 0, 1],
+})
+/** The parameters the marks read of a view of `size` pixels, one sun's. */
+const markParams = (size: number) => ({
+  ...wallParams(size, [0, 0, 0, PN_REACH / DENOISE_GROUP]),
+  extra: [1, 1, 1, 0],
 })
 /** The sine of a sun whose disk is of tangent 0.1. */
 const SINE = 0.1 / Math.hypot(1, 0.1)
@@ -34,8 +32,8 @@ for (const radius of [4, 12, 20])
     const SIZE = 64
     const occluder = (radius * 20) / SIZE / 0.1
     const dn = {
-      ...wallParams(SIZE, [PN_REACH, 0, 0, PN_REACH / DENOISE_GROUP]),
-      extra: [1, 1, 0, 0],
+      ...wallParams(SIZE, [0, 0, 0, PN_REACH / DENOISE_GROUP]),
+      extra: [1, 1, 1, 0],
       suns: [[0, 0, 1, 0.1], ...Array.from({ length: 3 }, () => [0, 0, 0, 0])],
     }
     // The projection: a shadow over the first eight columns; a laid one over a block far from it, and across the shadow's edge.
@@ -51,11 +49,11 @@ for (const radius of [4, 12, 20])
         ...wallPixel(SIZE, x, y),
       }),
     )
-    const flags = penumbraFlags(words, dn)
+    const { flags } = markPenumbra(words, dn)
     // Gathered as though every band reached every tile: what a tile left out would have lost.
     const { at } = drawPenumbra({
       dn,
-      flags: flags.map(() => 15),
+      words: flags.map(() => [0xffff, 0]),
       dnDepth: { load: () => depthAt(10) },
       dnNormals: { load: () => [0, 0, 1, 0] },
       dnSrc: {
@@ -86,10 +84,9 @@ for (const radius of [4, 12, 20])
   })
 
 test('a shadow hard at its contact lists no tile, however long its edge', () => {
-  const dn = wallParams(64, [PN_REACH, 0, 0, PN_REACH / DENOISE_GROUP])
   // The occluder stands so near that its penumbra is under half a pixel; one of twice the distance lists the tiles by the edge.
   const listed = (radius: number, edge = 20) =>
-    penumbraFlags(
+    markPenumbra(
       projectedWords(
         { width: 64, height: 64, suns: [{ direction: [0, 0, 1], sine: SINE }] },
         (x, y) => ({
@@ -98,8 +95,8 @@ test('a shadow hard at its contact lists no tile, however long its edge', () => 
           ...wallPixel(64, x, y),
         }),
       ),
-      dn,
-    ).filter((flag) => flag > 0).length
+      markParams(64),
+    ).listed.length
   assert.equal(listed(0.45), 0)
   assert.ok(listed(0.9) > 0)
   // Nor does a view wholly in the shadow, whose penumbras have no light to spread.
@@ -108,9 +105,8 @@ test('a shadow hard at its contact lists no tile, however long its edge', () => 
 
 // A penumbra hardly wider than a pixel reached every tile of the window that held a light, and four columns were gathered for one.
 test('a tile in full shadow is listed where a penumbra brings it a light, not where one is in the window', () => {
-  const dn = wallParams(96, [PN_REACH, 0, 0, PN_REACH / DENOISE_GROUP])
   // The shadow ends inside the seventh column of tiles: its own tile alone holds both, and the next ones a pixel from it.
-  const flags = penumbraFlags(
+  const { flags, reduced } = markPenumbra(
     projectedWords(
       { width: 96, height: 96, suns: [{ direction: [0, 0, 1], sine: SINE }] },
       (x, y) => ({
@@ -119,22 +115,55 @@ test('a tile in full shadow is listed where a penumbra brings it a light, not wh
         ...wallPixel(96, x, y),
       }),
     ),
-    dn,
+    markParams(96),
   )
   const listed = flags.slice(0, 12).flatMap((flag, i) => (flag ? [i] : []))
   assert.deepEqual(listed, [5, 6, 7])
-  assert.deepEqual(penumbraSources(flags, dn), [], 'the narrow band reads no cell')
+  // Its quads are read no farther than the narrowest reach: a tile more on each side.
+  assert.deepEqual([...new Set(reduced.map((tile) => tile % 12))].sort(), [4, 5, 6, 7, 8])
 })
 
-test('the tiles whose cells a wide penumbra reads are listed once each, all those within its reach', () => {
-  const dn = { rect: [0, 0, 96, 96] }
-  const flags = Array.from({ length: 144 }, (_, i) => (i === 65 || i === 66 ? 0b0100 : 0))
-  const sources = penumbraSources(flags, dn)
-  assert.equal(new Set(sources).size, sources.length)
-  // A penumbra of 17 pixels: three tiles on each side of 5 and 6 on row 5, but for the corners past it.
-  for (const tile of [65, 66, 62, 69, 65 - 36, 66 + 36])
-    assert.ok(sources.includes(tile), `${tile}`)
-  for (const tile of [61, 70, 62 - 36, 69 + 36]) assert.ok(!sources.includes(tile), `${tile}`)
+test('the tiles whose cells the penumbras read are listed once each, all those within the reach of one, and dispatched', () => {
+  // A block of shadow in the view's midst, its penumbra of 14 pixels, and a pixel's far from it.
+  const block = (x: number, y: number) => x >= 60 && x < 76 && y >= 64 && y < 72
+  const speck = (x: number, y: number) => x === 100 && y === 20
+  const size = 128
+  const { flags, listed, reduced, args } = markPenumbra(
+    projectedWords(
+      { width: size, height: size, suns: [{ direction: [0, 0, 1], sine: SINE }] },
+      (x, y) => ({
+        share: block(x, y) || speck(x, y) ? 0 : 1,
+        distance: block(x, y) ? (14 * 20) / size / 0.1 : speck(x, y) ? 20 / size / 0.1 : -1,
+        ...wallPixel(size, x, y),
+      }),
+    ),
+    markParams(size),
+  )
+  assert.equal(new Set(reduced).size, reduced.length)
+  const gap = (a: number, b: number) =>
+    Math.hypot(
+      ...[a % 16, a >> 4].map((v, k) => Math.max(0, 8 * Math.abs(v - [b % 16, b >> 4][k]!) - 7)),
+    )
+  const within = flags.flatMap((_, tile) =>
+    listed.some((from) => gap(from, tile) <= BANDS.pnFlagReach(flags[from]!, 0) + 0.5)
+      ? [tile]
+      : [],
+  )
+  assert.deepEqual(
+    [...reduced].sort((a, b) => a - b),
+    within,
+  )
+  assert.ok(listed.length > 20 && listed.length < within.length && within.length < 160)
+  // The filter's dispatch, then the reduction's, in rows of 1024 groups.
+  assert.deepEqual(args, [listed.length, 1, 1, 0, reduced.length, 1, 1, 0])
+})
+
+test('a list past a row of the dispatch goes on in the next', () => {
+  const size = 320
+  const words = Array.from({ length: 1600 }, () => [0xffff, 0])
+  const { args, reduced } = markPenumbra(words, markParams(size))
+  assert.equal(reduced.length, 1600)
+  assert.deepEqual(args, [1024, 2, 1, 0, 1024, 2, 1, 0])
 })
 
 test('the words of a sun past the widest reach are its own: the next sun’s are as they were', () => {
@@ -155,7 +184,11 @@ test('the words of a sun past the widest reach are its own: the next sun’s are
   for (const radius of [31, 36, 60, 900]) {
     const [first] = words(radius)
     assert.equal(first! >>> 16, sunBits(6, false), `${radius} pixels`)
-    assert.equal((first! >>> 9) & 7, 7, `${radius} pixels, the widest of the widest band`)
+    assert.equal(
+      (first! >>> BANDS.pnStepAt(3)) & 7,
+      7,
+      `${radius} pixels, the widest of the widest band`,
+    )
   }
 })
 
@@ -173,20 +206,25 @@ test('the reach the projection writes is the major axis of the ellipse the filte
           pnEllipse: (p: number[], at: number[], n: number[], l: number[], r: number) => number[]
           pnAxes: (e: number[]) => number[]
         }>(pagedShadowPenumbraWgsl(), ['pnEllipse', 'pnAxes'], {
-          dn: wallParams(SIZE, [32, 0, 0, 4]),
+          dn: wallParams(SIZE, [0, 0, 0, 4]),
         })
-        const [major] = run.pnAxes(run.pnEllipse([x!, y!], at, normal, direction, 0.3))
+        const axes = run.pnAxes(run.pnEllipse([x!, y!], at, normal, direction, 0.3))
         const [[bits]] = projectedWords(
           { width: 8, height: 8, pixels: SIZE, suns: [{ direction, sine: SINE }] },
           () => ({ share: 0.5, distance: 3, at, normal }),
         ) as [number[]]
-        assert.equal(bits! >>> 12, 1)
-        const reach = Math.min(PN_REACH, major!)
-        // The widest band noted, its step rounded up.
-        const band = Math.floor((31 - Math.clz32(bits! & 0xfff)) / 3)
-        const kept = BANDS.pnStepReach((bits! >>> (3 * band)) & 7, band)
-        const step = BANDS.pnStepReach(2, band) - BANDS.pnStepReach(1, band)
-        assert.ok(kept > reach - 1e-3 && kept < reach + step + 1e-3, `${kept} for ${reach}`)
+        assert.equal(bits! & 0xffff & LIT, LIT)
+        const reach = Math.min(PN_REACH, axes[0]!)
+        const size = BANDS.pnSize(axes)
+        for (const band of [0, 1, 2, 3]) {
+          const step = (bits! >>> BANDS.pnStepAt(band)) & (band < 3 ? 15 : 7)
+          // The bands of the size its two axes give, each with the major axis, its step rounded up.
+          assert.equal(step > 0, BANDS.pnBandPart(size, band) > 0, `${axes}: band ${band}`)
+          if (!step) continue
+          const kept = BANDS.pnStepReach(step, band)
+          const under = step > 1 ? BANDS.pnStepReach(step - 1, band) : 0
+          assert.ok(kept > reach - 1e-3 && under < reach + 1e-3, `${kept} for ${reach}`)
+        }
       }
 })
 
@@ -230,17 +268,22 @@ test('the words the projection writes are its mask’s own, tile for tile and su
   )
   const [across, down] = [5, 3]
   const mask = Array.from({ length: across * down }, () => [0, 0])
-  const steps = (bits: number) => [0, 3, 6, 9].map((at) => (bits >>> at) & 7)
+  const places = [0, 1, 2, 3].map(BANDS.pnStepAt)
+  const steps = (bits: number) => places.map((at, b) => (bits >>> at) & (b < 3 ? 15 : 7))
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const at = Math.floor(y / DENOISE_GROUP) * across + Math.floor(x / DENOISE_GROUP)
       const lit = dnBits([x, y])[0]!
-      // Facing, ten away, a unit of the wall is W / 20 pixels across, the wider side of the view.
+      // Facing, ten away, a unit of the wall is W / 20 pixels across, and H / 20 down.
       for (let k = 0; k < SUNS; k++) {
-        const own = sunBits(distance(x, y, k) * 0.1 * (W / 20), ((lit >>> k) & 1) > 0)
+        const across = distance(x, y, k) * 0.1
+        const own = sunBits(across * (W / 20), ((lit >>> k) & 1) > 0, across * (H / 20))
         const held = (mask[at]![0]! >>> (16 * k)) & 0xffff
         const widest = steps(held).map((step, b) => Math.max(step, steps(own)[b]!))
-        const bits = widest.reduce((sum, step, b) => sum + step * 8 ** b, (held | own) & 0x1000)
+        const bits = widest.reduce(
+          (sum, step, b) => sum + step * 2 ** places[b]!,
+          (held | own) & LIT,
+        )
         mask[at]![0]! += (bits - held) * 65536 ** k
       }
     }
@@ -263,12 +306,12 @@ test('a pixel blocked with no light lost to it, or dark with no occluder, is tol
       () => ({ share, distance, at: [0, 0, -10], normal: [0, 0, 1] }),
     )[0]!
   // 20 away, 0.1 of tangent: 2 across of a wall of 20 in 8 pixels, 0.8 of one.
-  const [DARK, LIT] = [sunBits(0.8, false), sunBits(0.8, true)]
+  const [DARK, BOTH] = [sunBits(0.8, false), sunBits(0.8, true)]
   assert.deepEqual(words(0, 0), [0, 0])
   assert.deepEqual(words(0, 20), [DARK, 0])
-  assert.deepEqual(words(0.01, 0), [0x1000, 0])
-  assert.deepEqual(words(0.01, 20), [LIT, 0])
-  assert.deepEqual(words(0.01, 20, 6), [LIT * 0x10001, LIT * 0x10001])
+  assert.deepEqual(words(0.01, 0), [LIT, 0])
+  assert.deepEqual(words(0.01, 20), [BOTH, 0])
+  assert.deepEqual(words(0.01, 20, 6), [BOTH * 0x10001, BOTH * 0x10001])
 })
 
 test('a frame of no penumbra, whose words are a stand-in of one tile, notes none and waits at no barrier', () => {
@@ -281,6 +324,6 @@ test('a frame of no penumbra, whose words are a stand-in of one tile, notes none
     [STALE_WORDS],
   )
   const entry = pagedShadowSunsEntryWgsl()
-  assert.match(entry, /if\(tiled\)\{\n {3}var reach=0\.0;/)
+  assert.match(entry, /if\(tiled\)\{\n {3}var reach=vec2f\(0\.0\);/)
   assert.match(entry, /if\(tiled\)\{pagedShadowTileStore\(/)
 })
