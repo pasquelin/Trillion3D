@@ -9,7 +9,7 @@ import {
   type DagRoot,
   type PackedDag,
 } from '../types.ts'
-import { linksFor } from '../../cut/links.ts'
+import { linksFor, type CullingLinks } from '../../cut/links.ts'
 import { packCullingNodes } from './packNodes.ts'
 import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers.ts'
 import { hierarchyLevelSizes, pageDepths } from '../hierarchy.ts'
@@ -37,8 +37,6 @@ export type Culling = NonNullable<DagRoot['culling']>
 
 export type PackShared = DagPackShared
 export const emptyShared = (): PackShared => ({
-  levelSizesOf: new Map(),
-  depthsOf: new Map(),
   firstOf: new Map(),
   nodeBlocks: new Map(),
 })
@@ -77,10 +75,16 @@ export function cullingOf(root: DagRoot) {
   })
 }
 
+/** Per hierarchy's links — one of each shape among a world's actors (`../../hlod/worldHlod.ts`) —,
+ *  its level sizes and its pages' depths, for every packing: a cut made beside the running one walks
+ *  no hierarchy again. */
+const levelSizes = new WeakMap<CullingLinks, readonly number[]>(),
+  depths = new WeakMap<CullingLinks, Uint8Array>()
+
 /** The level sizes of `root`'s hierarchy, walked once per shape: every placement shares it. */
-export function levelSizesOf(root: DagRoot, shared: PackShared) {
+export function levelSizesOf(root: DagRoot) {
   const culling = cullingOf(root)
-  return entryOf(shared.levelSizesOf, linksFor(culling, root.pages.length), () =>
+  return entryOf(levelSizes, linksFor(culling, root.pages.length), () =>
     hierarchyLevelSizes(culling.nodes, culling.stride),
   )
 }
@@ -178,7 +182,7 @@ export function placeRoot(
   const links = linksFor(culling, count)
   const { structure } = root
   // The levels its pages need reached once resident: walked once per shape.
-  const depth = entryOf(p.shared.depthsOf, links, () =>
+  const depth = entryOf(depths, links, () =>
     pageDepths(culling.nodes, culling.stride, links, structure),
   )
   p.cutLinks.push({ structure, links, depth, pageBase, pageCount: count, nodeBase, nodeCount })

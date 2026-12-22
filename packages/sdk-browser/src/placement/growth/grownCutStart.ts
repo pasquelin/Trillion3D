@@ -5,7 +5,8 @@ import { dagRootCounts, placementRoom } from '../../geometry/dag/pack/packCapaci
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { lacksWorldRows } from '../../frame/prepare/worldRoot.ts'
-import { seatsDue } from '../../frame/prepare/worldSeats.ts'
+import { seatsDue, seatSteps } from '../../frame/prepare/worldSeats.ts'
+import { runInSlices } from '../../frame/scheduling.ts'
 import type { GrowthInFlight } from './webgpuGrowth.ts'
 import { stopped } from '../../frame/io/lost.ts'
 import { compactionOf } from '../ranks/compactSession.ts'
@@ -192,7 +193,11 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
   // placements alone.
   if (!attempt.cut && !stopped(rt)) attempt = await make(false)
   const { cut, refused, error } = attempt
+  // The loaded cells' actors take its slots before it takes its place, between the images the running
+  // one draws: its adoption seats those of the cells that moved since alone (`adoptCut`).
+  if (cut && !stopped(rt)) await runInSlices(seatSteps(rt.context, cut))
   if (stopped(rt)) return cut?.dispose()
+  const owed = rt.run.gpuSelection?.seats?.owed || undefined
   // The scene's roots no longer fit a cut this device holds: as an open would be, it is refused.
   // The running cut goes on and the roots wait parked, as for any content the session cannot take:
   // said by name by the owner (`onContentRefused`), never a lost device.
@@ -200,7 +205,7 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
     growth.asked = false
     // Nor is a cut asked again to let the roots let go for good go until more of them are.
     growth.refusedLeft = rt.layout.rootsLeft
-    growth.refusedSeats = rt.run.gpuSelection?.seats?.waiting
+    growth.refusedSeats = owed
     const cause = error === undefined ? refused : `${refused}: ${String(error)}`
     return rt.context.onContentRefused?.(
       'the rows the scene gained',

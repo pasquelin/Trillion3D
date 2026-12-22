@@ -13,12 +13,14 @@ import { refitTree } from '../tree/treeRefitRun.fixture.ts'
 import type { DagRoot, PackedDag } from '../types.ts'
 import { packDagSelection } from './pack.ts'
 import { openCapacity } from './packCapacity.ts'
+import { SLOT_CLUSTERS, slotted, type SlotRoom } from './packSlots.ts'
 
 const surface = sourceSurface(drawSourceOf(G.triangleMesh(G.standardSurface())))
 
-/** Seed `seed`'s world, its actors packed whole, and in none of `count` slots of its classes. */
-export function packings(seed: number, count: number) {
-  const s = worldScenario(seed),
+/** Seed `seed`'s world, its actors packed whole, and in none of `count` slots but those always loaded;
+ *  `scale` times the clusters of its actors (`worldScenario`). */
+export function packings(seed: number, count: number, scale = 1) {
+  const s = worldScenario(seed, scale),
     { spec, clusters, ...cooked } = s.world,
     dag = hlodOf(spec, { clusters, ...cooked })
   const worn = clusters.reduce((most, { material }) => Math.max(most, material + 1), 1)
@@ -27,19 +29,20 @@ export function packings(seed: number, count: number) {
   const roots = [...s.objects, ...(actors as unknown as DagRoot[])],
     chain = { ...dag.chain, instances: s.instances },
     room = openCapacity(roots)
-  const [clusterRoom, nodes] = [64, 129]
-  const pack = (classes?: Parameters<typeof packDagSelection>[3]) =>
-    packDagSelection(roots, room, chain, classes)
+  const pack = (slots?: SlotRoom) => packDagSelection(roots, room, chain, slots)
+  /** The placements of each cell's actor that takes slots. */
   const placementsOf = new Map<number, number[]>()
-  roots.forEach(({ hlod }, w) => {
-    if (hlod) placementsOf.set(hlod.cell, [...(placementsOf.get(hlod.cell) ?? []), w])
+  roots.forEach((root, w) => {
+    const { hlod } = root
+    if (hlod && slotted(root, chain))
+      placementsOf.set(hlod.cell, [...(placementsOf.get(hlod.cell) ?? []), w])
   })
   return {
     s,
     roots,
     placementsOf,
     whole: pack(),
-    cut: pack([{ clusters: clusterRoom, nodes, count }]),
+    cut: pack({ nodes: 3 * SLOT_CLUSTERS, count }),
   }
 }
 

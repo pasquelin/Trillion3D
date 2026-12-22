@@ -1,7 +1,7 @@
 // The world's HLOD actors seated in the slots of a camera cut's packing (`../pack/packSlots.ts`):
 // each loaded cell's actor takes one, and leaves it once the cell is let go.
 import { INFO_SHIFT_WORD, RECORD_SHIFT_WORD, ROOT_WORD } from '../frameTable.ts'
-import { fitsSlot, seatActor, unseatActor } from '../pack/packSlots.ts'
+import { seatActor, slotsOf, slotSpans, unseatActor } from '../pack/packSlots.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { UNSEATED } from '../../selection/placements.ts'
 import type { DagRoot } from '../types.ts'
@@ -23,8 +23,13 @@ export type CutSeats = {
   carrier(instance: number): number
   /** Moves each time a placement takes or leaves a slot. */
   readonly revision: number
-  /** How many actors wait for a slot that none leaves: what a cut of more slots seats. */
+  /** How many actors wait for slots that none leaves. */
   readonly waiting: number
+  /** The slots the actors of the loaded cells ask, where they take most of the packing's
+   *  (`SLOTS_FULL`) or some wait for slots that none leaves; else 0: a cut of more slots is owed. */
+  readonly owed: number
+  /** The cells whose actor is in slots it does not leave, or waits for some. */
+  cells(): number[]
   /** Whether a placement took or left a slot since `takeMoved`. */
   readonly moved: boolean
   /** Each placement that took or left a slot since the last call, told once with the shift of its
@@ -32,7 +37,11 @@ export type CutSeats = {
   takeMoved(visit: (w: number, was: number) => void): void
 }
 
-/** An actor in a slot: its placements, and whether it leaves it. */
+/** The part of its slots a packing's actors take before a cut of more is owed: made while the last
+ *  ones are still free, so the actors that load meanwhile wait for none. */
+const SLOTS_FULL = 3 / 4
+
+/** An actor in slots, `at` the first: its placements, and whether it leaves it. */
 type Seat = { at: number; placements: readonly number[]; leaving: boolean }
 
 type Seats = {
@@ -40,8 +49,14 @@ type Seats = {
   /** The seat of each cell's actor, the slots taken, and the cells whose actor waits for one. */
   seatOf: Map<number, Seat>
   taken: Uint8Array
+  /** No slot before it is free. */
+  firstFree: number
   waiting: Set<number>
+  /** The slots the actors seated for good and those waiting ask. */
+  asked: number
   leaving: number
+  /** Per instance of the chain, an actor of it packed in no slot: one always loaded. */
+  fixed: ReadonlyMap<number, number>
   away: Uint8Array
   moved: Map<number, number>
   revision: number
@@ -59,9 +74,26 @@ function placementsOf({ resources }: DagRun, cell: number) {
   return placements
 }
 
-/** The least slot free that holds actor `root`, -1 for none: they are laid the least first. */
-const freeSlot = ({ run, taken }: Seats, root: DagRoot) =>
-  run.resources.packed.slots!.slots.findIndex((slot, at) => !taken[at] && fitsSlot(slot, root))
+/** The actor `placements` place. */
+const actorOf = ({ run }: Seats, placements: readonly number[]) =>
+  run.resources.packed.worldSources[placements[0]] as DagRoot
+
+/** The first of `count` slots free in a row, -1 for none. */
+function freeSlots(s: Seats, count: number) {
+  const { taken } = s
+  while (taken[s.firstFree]) s.firstFree++
+  for (let at = s.firstFree, row = 0; at < taken.length; at++) {
+    row = taken[at] ? 0 : row + 1
+    if (row === count) return at + 1 - count
+  }
+  return -1
+}
+
+/** Slots `at` on of actor `root` are taken, or free again. */
+function mark(s: Seats, at: number, root: DagRoot, taken: boolean) {
+  s.taken.fill(Number(taken), at, at + slotsOf(root))
+  if (!taken) s.firstFree = Math.min(s.firstFree, at)
+}
 
 /** The words that lead placement `w` to its slot, sent. */
 function sendShifts({ resources }: DagRun, w: number) {
@@ -73,9 +105,10 @@ function sendShifts({ resources }: DagRun, w: number) {
 /** `seat`'s placements are walked again, but those whose row is parked. */
 function draw(s: Seats, { at, placements }: Seat) {
   const { run } = s,
-    { packed, frames } = run.resources
+    { packed, frames } = run.resources,
+    [nodeBase] = slotSpans(packed.slots!, at, actorOf(s, placements)).nodes
   for (const w of placements) {
-    packed.rootBases[w] = packed.slots!.slots[at].nodeBase
+    packed.rootBases[w] = nodeBase
     if (!(packed.worldSources[w] as DagRoot).parked) {
       packed.rootNodes[w] = packed.rootBases[w]
       frames.writeWord(w, ROOT_WORD, packed.rootNodes[w])
@@ -95,23 +128,19 @@ function note(s: Seats, placements: readonly number[]) {
   for (const w of placements) if (!s.moved.has(w)) s.moved.set(w, infoShift[w])
 }
 
-/** Cell `cell`'s actor seated; false while no slot holds it. */
+/** Cell `cell`'s actor seated; false while too few slots in a row are free. */
 function seat(s: Seats, cell: number, placements: readonly number[]) {
   const { run } = s,
-    { packed } = run.resources
-  const at = freeSlot(s, packed.worldSources[placements[0]] as DagRoot)
+    { packed } = run.resources,
+    root = actorOf(s, placements)
+  const at = freeSlots(s, slotsOf(root))
   if (at < 0) return false
   note(s, placements)
   seatActor(packed, at, placements)
-  s.taken[at] = 1
+  mark(s, at, root, true)
   // Its records read nothing resident before any kernel reads them.
   run.uploadResidency.reseat(at)
-  const slot = packed.slots!.slots[at],
-    { pageCount } = packed.cutLinks[placements[0]]
-  sendPrimitives(run.resources, {
-    nodes: [slot.nodeBase, slot.nodeBase + slot.nodes],
-    records: [slot.recordBase, slot.recordBase + pageCount],
-  })
+  sendPrimitives(run.resources, slotSpans(packed.slots!, at, root))
   for (const w of placements) sendShifts(run, w)
   const taken = { at, placements, leaving: false }
   s.seatOf.set(cell, taken)
@@ -125,18 +154,37 @@ function hold(s: Seats, cell: number) {
     if (!held.leaving) return
     held.leaving = false
     s.leaving--
+    s.asked += slotsOf(actorOf(s, held.placements))
     note(s, held.placements)
     return draw(s, held)
   }
   const placements = placementsOf(s.run, cell)
-  // An actor a growth appended is packed whole, in no slot.
+  // An actor always loaded is packed whole, in no slot (`../pack/packSlots.ts`, `slotted`).
   if (!placements.length || s.run.resources.packed.infoShift[placements[0]] !== UNSEATED) return
+  if (s.waiting.has(cell)) return
+  s.asked += slotsOf(actorOf(s, placements))
   if (!seat(s, cell, placements)) s.waiting.add(cell)
 }
 
-/** The first placement of instance `instance` in a slot it does not leave: found at the first seat,
- *  but for an actor the instance does not hold. */
-function carrierOf({ run, seatOf }: Seats, instance: number) {
+/** The actors that wait for slots none leaves. */
+const waitingOf = ({ leaving, waiting }: Seats) => (leaving ? 0 : waiting.size)
+
+/** Per instance of the chain, its first actor packed in no slot. */
+function fixedOf({ worldSources, infoShift, live }: DagRun['resources']['packed']) {
+  const fixed = new Map<number, number>()
+  for (let w = 0; w < live!.worlds; w++) {
+    const root = worldSources[w] as DagRoot
+    if (root.hlod && infoShift[w] !== UNSEATED && !fixed.has(instanceOf(root)))
+      fixed.set(instanceOf(root), w)
+  }
+  return fixed
+}
+
+/** A placement of instance `instance` that stays readable: its actor always loaded, else the first in
+ *  slots it does not leave — found at the first seat, but for an actor the instance does not hold. */
+function carrierOf({ run, seatOf, fixed }: Seats, instance: number) {
+  const always = fixed.get(instance)
+  if (always !== undefined) return always
   const { worldSources } = run.resources.packed
   for (const { placements, leaving } of seatOf.values())
     for (const w of placements)
@@ -145,10 +193,11 @@ function carrierOf({ run, seatOf }: Seats, instance: number) {
 }
 
 function release(s: Seats, cell: number) {
-  s.waiting.delete(cell)
   const held = s.seatOf.get(cell)
+  if (s.waiting.delete(cell)) s.asked -= slotsOf(actorOf(s, placementsOf(s.run, cell)))
   if (!held || held.leaving) return
   held.leaving = true
+  s.asked -= slotsOf(actorOf(s, held.placements))
   s.leaving++
   note(s, held.placements)
   for (const w of held.placements) {
@@ -169,10 +218,18 @@ function settle(s: Seats) {
     unseatActor(packed, at, placements)
     for (const w of placements) sendShifts(s.run, w)
     s.seatOf.delete(cell)
-    s.taken[at] = 0
+    mark(s, at, actorOf(s, placements), false)
     s.leaving--
   }
-  for (const cell of s.waiting) if (seat(s, cell, placementsOf(s.run, cell))) s.waiting.delete(cell)
+  // Once so many in a row are not free, no actor that asks as many is tried.
+  let refused = Infinity
+  for (const cell of s.waiting) {
+    const placements = placementsOf(s.run, cell),
+      count = slotsOf(actorOf(s, placements))
+    if (count >= refused) continue
+    if (seat(s, cell, placements)) s.waiting.delete(cell)
+    else refused = count
+  }
 }
 
 /**
@@ -193,8 +250,11 @@ export function createSeats(run: DagRun): (CutSeats & { settle(): void }) | unde
   const s: Seats = {
     run,
     seatOf: new Map(),
-    taken: new Uint8Array(packed.slots.slots.length),
+    taken: new Uint8Array(packed.slots.count),
+    firstFree: 0,
     waiting: new Set(),
+    asked: 0,
+    fixed: fixedOf(packed),
     leaving: 0,
     away: Uint8Array.from(packed.infoShift, (shift) => Number(shift === UNSEATED)),
     moved: new Map(),
@@ -210,8 +270,15 @@ export function createSeats(run: DagRun): (CutSeats & { settle(): void }) | unde
       return s.revision
     },
     get waiting() {
-      return s.leaving ? 0 : s.waiting.size
+      return waitingOf(s)
     },
+    get owed() {
+      return waitingOf(s) || s.asked > SLOTS_FULL * s.taken.length ? s.asked : 0
+    },
+    cells: () => [
+      ...s.waiting,
+      ...[...s.seatOf].flatMap(([cell, { leaving }]) => (leaving ? [] : [cell])),
+    ],
     get moved() {
       return s.moved.size > 0
     },

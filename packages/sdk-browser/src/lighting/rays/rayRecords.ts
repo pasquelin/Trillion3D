@@ -1,5 +1,7 @@
 import { createCutReadiness, type CutReadiness } from '../../geometry/cut/readiness.ts'
 import { rootOfPacked } from '../../geometry/selection/placements.ts'
+import { slotInfoBase } from '../../geometry/dag/pack/packSlots.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
 import { FLAG_CLUSTER_PAGE } from '../../visibility/types.ts'
 import { rowIndexCount } from '../../geometry/rows/page/pageRow.ts'
@@ -42,7 +44,7 @@ type Primitive = {
   count: number
   readiness: CutReadiness
   sources: Int32Array | undefined
-  /** The taking of its slot it was read at (`DagSlots.takes`), 0 outside them. */
+  /** The taking of its slots it was read at (`DagSlots.takes`), 0 outside them. */
   take: number
 }
 
@@ -138,9 +140,7 @@ function rewriteWorn(t: RecordTable, written: Set<PageSurface>, rt: WebgpuPagesC
 function indexWorn(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: number) {
   const material = rt.layout.recordOf(prim.first + p)?.material
   if (!material || !(material.sprite || (material.lineWidth ?? 0) > 0)) return
-  let at = t.worn.get(material)
-  if (!at) t.worn.set(material, (at = []))
-  at.push(prim.base, p)
+  entryOf(t.worn, material, () => []).push(prim.base, p)
 }
 
 /** Every record, from the pool as it stands: at the first read, and once the packing moved. */
@@ -196,18 +196,24 @@ function dropPrimitive(t: RecordTable, prim: Primitive) {
   }
 }
 
-/** The slots whose actor changed since the last sync (`CutTables.slots`) hold the records of the one
- *  in each now — the same one come back read again, its pages may have moved meanwhile —: O(slots), and the clusters of the actors that came and went. */
+/** The slots taken or left since the last sync (`CutTables.slots`) hold the records of the actor in
+ *  each now — the same actor's come back read again, its pages may have moved meanwhile. Every one
+ *  that left goes first: another's records may lie across its slots. O(slots), and the clusters of
+ *  the actors that came and went. */
 function followSlots(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   const { slots } = next
   if (!slots || slots.revision === t.slotRevision) return
   t.slotRevision = slots.revision
-  slots.slots.forEach(({ infoBase }, at) => {
-    const w = next.shares[slots.firstShare + at]!,
-      held = t.prims.get(infoBase)
-    if (held && (w < 0 || held.take !== slots.takes[at])) dropPrimitive(t, held)
-    if (w >= 0) addShare(rt, t, next, w, slots.firstShare + at)
-  })
+  const { firstShare, count, takes } = slots
+  for (let at = 0; at < count; at++) {
+    const held = t.prims.get(slotInfoBase(slots, at))
+    if (held && (next.shares[firstShare + at]! < 0 || held.take !== takes[at]))
+      dropPrimitive(t, held)
+  }
+  for (let at = 0; at < count; at++) {
+    const w = next.shares[firstShare + at]!
+    if (w >= 0) addShare(rt, t, next, w, firstShare + at)
+  }
 }
 
 /** The table over `next` (`RayRecords.sync`), built again when the packing or its pages were laid
