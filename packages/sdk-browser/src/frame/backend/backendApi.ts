@@ -65,6 +65,7 @@ import {
   pendingWebgpuFrame,
   skipsWebgpuFrame,
 } from '../loop/interactiveFrame.ts'
+import { engineOnItsWay } from '../loop/deviceAnswer.ts'
 import { dropOwed } from '../loop/slot.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { setMainRenderScale } from './state/renderScale.ts'
@@ -293,6 +294,7 @@ export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera
     drawsApart: () => drawsApartWebgpuFrame(rt),
     initialLoad: () => run.initialLoad,
     firstImageFields: () => firstImageFieldWaits(rt),
+    onItsWay: () => engineOnItsWay(rt),
     streamingBlocks: (blocked) => void (run.streamingBlocks = blocked),
     flush: (options?: { image?: boolean }) => flushWebgpuPages(rt, options),
     captureSurfaceView(camera, options) {

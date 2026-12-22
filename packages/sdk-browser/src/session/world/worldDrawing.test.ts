@@ -14,7 +14,6 @@ import { drawingWorld, framed } from './drawingWorld.fixture.ts'
 import { fakePage } from './fakePage.fixture.ts'
 import { HIDDEN_RELEASE_MS } from './pageLeave.ts'
 import { sessionOf, worldPartsOf } from './session.ts'
-import { warningsAbout } from '../../../../../tests/kit/assert/warnings.ts'
 
 /** A millisecond of the test's wait: what an opening runs meanwhile. */
 const pause = () => new Promise((next) => setTimeout(next, 1))
@@ -60,15 +59,34 @@ test('a world told not to draw while its session opens, past its read of the opt
   assert.equal(sessionOf(world).drawing, false, 'written into the session once open')
 })
 
-test('a world told not to draw says nothing of the frames it does not draw; one that draws and drew none says why, as ever', (t) => {
+test('a world told not to draw says nothing of the frames it does not draw; one that draws and drew none says what it waits for, then that it stands still', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const told = heardWorld(t).world
   heardWorld(t)
   told.drawing = false
-  const warned = warningsAbout(t, 'no frame drawn')
-  t.mock.timers.tick(60_000) // past the first frame's watch, both scenes holding a box
-  const said = warned()
-  assert.equal(said.length, 1, `the world that draws alone says it: ${said.join(' | ')}`)
+  /** The lines of the console's `method` about the first frame. */
+  const linesOf = (method: 'warn' | 'info') => {
+    const { mock } = t.mock.method(console, method, () => {})
+    const lines = () => mock.calls.map((call) => String(call.arguments[0]))
+    return () => lines().filter((line) => line.includes('no frame drawn'))
+  }
+  const warned = linesOf('warn'),
+    informed = linesOf('info')
+  /** `count` looks of the watch, ten seconds each: a mocked timer set within a tick waits for the next. */
+  const looks = (count: number) => {
+    for (let look = 0; look < count; look++) t.mock.timers.tick(10_000)
+  }
+  // Past the first frame's watch, both scenes holding a box: no turn of the event loop runs, so the
+  // reading of each scene, begun as its box was added, is on its way and goes no further.
+  looks(6)
+  const waits = informed()
+  assert.equal(waits.length, 1, `the world that draws alone says it: ${waits.join(' | ')}`)
+  assert.match(waits[0], /it waits for: \S/)
+  assert.deepEqual(warned(), [], 'its scene is being read: no fault yet')
+  looks(6)
+  assert.equal(informed().length, 1)
+  assert.equal(warned().length, 1, `it alone, standing still: ${warned().join(' | ')}`)
+  assert.match(warned()[0], /still waits, unchanged for 60 s/)
 })
 
 test('a page left hidden while its world does not draw gives the session back after its delay, as ever; shown, the one opened again does not draw either', async (t) => {

@@ -133,3 +133,16 @@ tab with Hero: the time from the page's navigation to the `first-image` diagnost
 (`sinceNavigationMs`), and from the last page read to it; then the same build again (Metal's cache
 warm). The trace of why each frame was held (`world.diagnostic.why`) names the compiles the frames
 waited for (`heldCompiles`).
+
+A world that has drawn no frame says why every 10 s, where that changed (`session/openWatch.ts`). As
+an information, what is on its way: the step of its loading (`world.loading`), the programs that
+compile, by name, its pages, its texture tiles, its device's targets and tables, the code of a
+family, a capture, its objects joining (`worldOnItsWay`, `sessionOnItsWay`, `engineOnItsWay`). As a
+warning, once each: nothing is on its way at two looks in a row, or what is stood still for 60 s —
+no program ended, no page landed, no step noted. A slow compile on a busy machine is a wait, not a
+fault, while others end. An empty scene, a world told not to draw and a hidden page await no image:
+they are looked at again. The opening of a session is watched by the same rule, from its first step
+till it opened: the pages its queue reads and the bytes of its scene's files count beside its steps
+and its programs (`watchOpening`). Its world's watch says nothing meanwhile: one failure is said
+once. `tests/gpu/water/thin-water.gpu.ts` prints when each step of its worlds' loading began
+(`steps`) and what their programs took (`programs`).
