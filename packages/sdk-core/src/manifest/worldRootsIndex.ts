@@ -11,11 +11,11 @@ import { hexOfBytes } from '../../../math/src/scalar/hex.ts'
 import { NO_INDEX } from '../../../math/src/constants.ts'
 import { uint64FromWords } from '../../../math/src/scalar/uint64.ts'
 import { WORLD_ROOTS_BIN, refuseWorldRoots } from './worldRoots.ts'
-import { WORLD_HEADS_VERSION, below, indexOf, openRecords } from './worldRootsTable.ts'
+import { WORLD_HEADS_VERSION, below, indexOf, levelOf, openRecords } from './worldRootsTable.ts'
 
 /** Bytes of the table's header, of a slot, of a page's or the world actors' header, of a cell's
  *  entry and of a world actor (`cell_index.rs`), and the least a cell's records take. */
-const [TABLE_HEADER, SLOT, HEADER, ENTRY, ACTOR, LEAST_RECORDS] = [112, 112, 16, 184, 16, 64]
+const [TABLE_HEADER, SLOT, HEADER, ENTRY, ACTOR, LEAST_RECORDS] = [120, 112, 16, 192, 16, 64]
 /** The slots the table holds. */
 const TOP_SLOTS = 8
 const [KIND_INDEX, KIND_CELLS] = [1, 2]
@@ -54,6 +54,10 @@ export type WorldRootsEntry = {
   rootBundles: number
   bundles: number
   rows: number
+  /** How many cells whose actor stands lie in it, itself their `parent`. It is shown in its actor's
+   *  place once that many are read (`standingChildren`) and each one's actor is resident: a child
+   *  whose index page is late misses as one whose head is. */
+  children: number
   /** Its head: its range in the binary and its digest; its first `recordBytes` are its records. */
   head: WorldRootsRange
   recordBytes: number
@@ -68,6 +72,8 @@ export type WorldRootsHeader = {
   cells: number
   worldActors: number
   clusters: number
+  /** The most clusters, and the most culling nodes, one cell holds. */
+  largest: { clusters: number; nodes: number }
   payload: { url: string; sha256: string; bytes: number }
   /** The world actors' section (`readWorldActors`). */
   actors: WorldRootsRange
@@ -129,13 +135,15 @@ export function readWorldRootsHeader(bytes: Uint8Array): WorldRootsHeader {
     readSlot(bytes, file, TABLE_HEADER + k * SLOT, payload.bytes),
   )
   if (cellsUnder(slots) !== cells) refuseWorldRoots(`top slots over ${cells} cells`)
-  return { version: word(4), cells, worldActors, clusters, payload, actors, slots }
+  const largest = { clusters: word(112), nodes: word(116) }
+  if (largest.clusters > clusters) refuseWorldRoots(`a cell of ${largest.clusters} clusters`)
+  return { version: word(4), cells, worldActors, clusters, largest, payload, actors, slots }
 }
 
 /** The entry at `at` of a page of cells, of a table of `header`. */
 function readEntry(bytes: Uint8Array, file: Records, at: number, header: WorldRootsHeader) {
   const { word } = file
-  const [cell, parent, level, actorLevel] = [0, 4, 8, 12].map((k) => word(at + k)),
+  const [cell, parent, level, actorLevel, children] = [0, 4, 8, 12, 184].map((k) => word(at + k)),
     [clusters, groups, nodes, rootBundles, bundles, rows] = [16, 20, 24, 28, 32, 36].map((k) =>
       word(at + k),
     )
@@ -154,9 +162,12 @@ function readEntry(bytes: Uint8Array, file: Records, at: number, header: WorldRo
   if (clusters > 0 !== rootBundles > 0 || clusters > 0 !== nodes > 0 || rootBundles > bundles)
     refuseWorldRoots(`${what} counts`)
   if (bundles > 0 !== (clusters > 0 || rows > 0)) refuseWorldRoots(`${what} counts`)
+  if (clusters > header.largest.clusters || nodes > header.largest.nodes)
+    refuseWorldRoots(`${what} past the largest`)
+  // A child's rank is below its parent's.
+  if (children > cell) refuseWorldRoots(`${what} children`)
   const entry: WorldRootsEntry = {
-    ...{ cell, parent: indexOf(parent), level: level & 0xff, actorLevel, grid: level >>> 16 },
-    ...{ rung: (level >>> 9) & 0x7f, warmup: ((level >>> 8) & 1) === 1 },
+    ...{ cell, parent: indexOf(parent), ...levelOf(level), actorLevel, children },
     ...{ clusters, groups, nodes, rootBundles, bundles, rows, head, recordBytes },
     bounds: boxAt(file, at + 56, what),
     content: boxAt(file, at + 104, `${what} content`),
@@ -164,8 +175,22 @@ function readEntry(bytes: Uint8Array, file: Records, at: number, header: WorldRo
   return entry
 }
 
+/** How many of `entries` whose actor stands lie in each cell, by the cell's rank. Refused: a cell of
+ *  `entries` in which more lie than it states. Over every entry read so far, a cell whose number is
+ *  its `children` misses none. */
+export function standingChildren(entries: readonly WorldRootsEntry[]) {
+  const standing = new Map<number, number>()
+  for (const { parent, bundles } of entries)
+    if (parent >= 0 && bundles > 0) standing.set(parent, (standing.get(parent) ?? 0) + 1)
+  for (const { cell, children } of entries)
+    if ((standing.get(cell) ?? 0) > children) refuseWorldRoots(`HLOD cell ${cell} children`)
+  return standing
+}
+
 /** `bytes`, the page of the index `slot` names in a table of `header`, or `INVALID_CACHE`: the slots
- *  of the pages under it, or the entries of its cells, each needed no farther than `slot` says. */
+ *  of the pages under it, each box and range inside `slot`'s, or the entries of its cells, each
+ *  one's bounds inside `slot`'s box. That `slot`'s range covers an entry is not checked: an entry
+ *  states no range, its grid does. */
 export function readWorldRootsPage(
   bytes: Uint8Array,
   slot: WorldRootsSlot,
@@ -188,6 +213,7 @@ export function readWorldRootsPage(
       refuseWorldRoots('index page past its slot')
   for (const { cell, bounds } of entries)
     if (!holds(slot.bounds, bounds)) refuseWorldRoots(`HLOD cell ${cell} past its index slot`)
+  standingChildren(entries)
   return { slots, entries }
 }
 

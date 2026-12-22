@@ -163,7 +163,7 @@ test('a cell of rows alone holds their bundle and no cluster; one without an act
   assert.deepEqual([none.bundles, none.roots, none.rows], [[], [], { bundle: -1, count: 0 }])
 })
 
-test('a cell names the objects it holds and their world actors', () => {
+test('a cell names the objects it holds', () => {
   const world = cellWorld()
   world.spec.worldActors = ['west', 'east']
   world.spec.objects = {
@@ -174,7 +174,7 @@ test('a cell names the objects it holds and their world actors', () => {
   }
   const { cells } = cut(world)
   assert.deepEqual([...cells.at(0).objects], [4, 9])
-  assert.deepEqual([...cells.at(2).objects, ...cells.at(2).worldActors], [6, 0])
+  assert.deepEqual([...cells.at(2).objects], [6])
 })
 
 test('a record that reaches two cells, or none, is refused by name', () => {
