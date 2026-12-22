@@ -44,7 +44,7 @@ test('a world written one head a cell holds, cell for cell, what its one DAG is 
   assert.deepEqual([header.cells, entries.length], [cells.count, cells.count])
   let [clusters, bundles, several] = [0, 0, 0]
   for (const [rank, entry] of entries.entries()) {
-    const cell = readWorldRootsHead(bytesOf(entry.head), entry),
+    const cell = readWorldRootsHead(bytesOf(entry.head), entry, header),
       stated = cells.at(rank)
     assert.deepEqual(contentOf(cell, bin), contentOf(stated, shared.bin), `cell ${rank}`)
     // The world's bundles are counted cell after cell.
@@ -110,7 +110,7 @@ test('every range is checked by its digest, and a head’s records decode withou
     assert.equal(sha256(bytesOf(range)), range.sha256)
   for (const entry of entries) {
     const read = (bytes: number) =>
-      readWorldRootsHead(bytesOf({ offset: entry.head.offset, bytes }), entry)
+      readWorldRootsHead(bytesOf({ offset: entry.head.offset, bytes }), entry, header)
     assert.deepEqual(read(entry.recordBytes), read(entry.head.bytes))
   }
 })
