@@ -17,6 +17,19 @@ import { turns } from '../../../../../tests/kit/turns.ts'
 /** The watch's delay (`../openWatch.ts`, `OPENING_REPORT_MS`). */
 const WATCH_MS = 10_000
 
+/** The runtime of a scene whose session, `opened`, has opened. */
+async function openedRuntime(scene: Scene, opened: unknown) {
+  const runtime = runtimeOf(
+    scene,
+    Promise.resolve(),
+    (error) => assert.fail(String(error)),
+    (async () => opened) as unknown as Open,
+  )
+  runtime.ask()
+  for (let turn = 0; turn < 200 && !runtime.explorer; turn++) await turns(1)
+  return runtime
+}
+
 test('a world told not to draw says nothing past its watch, and builds no session options for it', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const warned = t.mock.method(console, 'warn', () => {})
@@ -52,14 +65,7 @@ test('a session whose programs compile is said to compile them, by name; one wit
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const warned = t.mock.method(console, 'warn', () => {}),
     told = t.mock.method(console, 'info', () => {})
-  const runtime = runtimeOf(
-    scene,
-    Promise.resolve(),
-    (error) => assert.fail(String(error)),
-    (async () => opened) as unknown as Open,
-  )
-  runtime.ask()
-  for (let turn = 0; turn < 200 && !runtime.explorer; turn++) await turns(1)
+  const runtime = await openedRuntime(scene, opened)
   assert.ok(runtime.explorer, 'its session is open')
   await runtime.settled()
   t.mock.timers.tick(WATCH_MS)
@@ -74,6 +80,8 @@ test('a session whose programs compile is said to compile them, by name; one wit
   )
   land()
   await turns(1)
+  t.mock.timers.tick(WATCH_MS)
+  assert.equal(warned.mock.callCount(), 0, 'its frame may be a moment behind its last program')
   t.mock.timers.tick(WATCH_MS)
   assert.match(String(warned.mock.calls[0].arguments[0]), /its session is open and draws nothing$/)
   runtime.dispose()
@@ -186,14 +194,7 @@ test('objects added while a join stands still do not hush its warning', async (t
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const warned = t.mock.method(console, 'warn', () => {})
   t.mock.method(console, 'info', () => {})
-  const runtime = runtimeOf(
-    scene,
-    Promise.resolve(),
-    (error) => assert.fail(String(error)),
-    (async () => opened) as unknown as Open,
-  )
-  runtime.ask()
-  for (let turn = 0; turn < 200 && !runtime.explorer; turn++) await turns(1)
+  const runtime = await openedRuntime(scene, opened)
   for (let look = 0; look < 12; look++) {
     if (look % 3 === 0) add()
     await turns(20)
