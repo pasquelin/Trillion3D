@@ -141,10 +141,11 @@ The path of a change through GitHub.
 1. Claim the issue (`in progress`, assignee `pasquelin`); branch `<issue>-<name>` from
    `origin/develop` in `.worktrees/<branch>/`, `pnpm install`.
 2. Deliver every To-do and Proof item, nothing beyond.
-3. Review the whole diff twice: simplification, then correctness against these rules.
-4. Commit in English, push, open the pull request as a draft, add `in review`: its CI tests the
+3. Commit in English, push, open the pull request as a draft, add `in review`: its CI tests the
    head (AGENTS.md rule 11). Body from `.github/PULL_REQUEST_TEMPLATE.md`, `Closes #<issue>` first.
-5. Mark it ready, auto-merge on (AGENTS.md rule 11), "Verification" filled: one line per To-do and Proof item, `- <item>: delivered in <file:line>, proved by <test>` (the CI checks it).
+4. Meanwhile, review the whole diff twice: simplification, then correctness against these rules.
+5. Mark it ready, auto-merge on (AGENTS.md rule 11), "Verification" filled: one line per To-do and
+   Proof item, `- <item>: delivered in <file:line>, proved by <test>` (the CI checks it).
 6. Merged: remove the worktree and branch, set the labels below, check the issue is closed.
 
 **Labels.** Priority `🔴 critical` … `🟢 low`; `in progress` (claimed); `in review` (pushed);

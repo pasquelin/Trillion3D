@@ -50,7 +50,7 @@ none stages, amends, stashes, resets, switches or rebases.
    diff that cannot move the frame. The full suite and the full campaign are the release's
    (CONTRIBUTING.md "Measure before optimising").
 3. Kill only your own processes, by PID; never `pkill`, `killall` or a pattern.
-4. Branch `<issue>-<name>` from local `develop`, in `.worktrees/<branch>/`, logs in
+4. Branch `<issue>-<name>` from `origin/develop`, in `.worktrees/<branch>/`, logs in
    `.worktrees/logs/`; never commit on `develop` or `main`. The main checkout stays on `develop`,
    never switched, stashed or reset: the boss and the other sessions read it.
 5. An issue is opened on `.github/ISSUE_TEMPLATE/task.md`, for the boss's order or a defect no
