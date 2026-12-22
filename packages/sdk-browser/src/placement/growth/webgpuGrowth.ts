@@ -122,7 +122,17 @@ function growWebgpuPlacements(rt: WebgpuPagesRuntime, from: PlacementRows, to: P
   rebindDeformedWorlds(rt, rebound)
   appendAll(setup.blendCopies, copies)
   appendAll(growth.copies, copies)
-  if (growth.roots.length || copies.length || lacksWorldRows(rt.context, rt.run.gpuSelection))
+  askCut(rt, growth)
+}
+
+/** Another cut is asked where `growth` holds roots or copies waiting to join it, or where the running
+ *  one lacks a row of the world (`lacksWorldRows`). */
+function askCut(rt: WebgpuPagesRuntime, growth: ReturnType<typeof growing>) {
+  if (
+    growth.roots.length ||
+    growth.copies.length ||
+    lacksWorldRows(rt.context, rt.run.gpuSelection)
+  )
     growth.asked = true
 }
 
@@ -137,12 +147,7 @@ export function joinGrownRoots(
   const growth = growing(rt)
   appendAll(growth.roots, roots)
   appendAll(growth.copies, copies)
-  if (
-    growth.roots.length ||
-    growth.copies.length ||
-    lacksWorldRows(rt.context, rt.run.gpuSelection)
-  )
-    growth.asked = true
+  askCut(rt, growth)
 }
 
 /** The blended copies waiting to join the pass, taken. */

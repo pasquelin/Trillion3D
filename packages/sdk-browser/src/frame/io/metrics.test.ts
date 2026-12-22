@@ -234,7 +234,7 @@ test('metricsOf publishes the world graph’s record bytes, none for a session w
   const rt = runtimeOver(createWebgpuRunState())
   const none = metricsOf(rt)
   assert.deepEqual([none.worldGraphBytes, none.worldGraphReadBytes], [0, 0])
-  Object.assign(rt.context, { worldRoots: { graph: { held: 700, read: 900 } } })
+  Object.assign(rt.context, { worldRoots: { graph: { standing: 700, read: 900 } } })
   const held = metricsOf(rt)
   assert.deepEqual([held.worldGraphBytes, held.worldGraphReadBytes], [700, 900])
 })

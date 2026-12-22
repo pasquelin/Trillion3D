@@ -140,9 +140,10 @@ function worldRootsHold(
     /** What the session reserves off the page cache's total for it: the DAG — the bundles held
      *  are the cache's own entries, never counted twice. */
     reserved: () => dagBytes,
-    /** The bytes of its records — the table's and the DAG's, as the cache writes them — the session
-     *  holds, and those read for them: every record read at open stays held. */
-    graph: { held: read, read },
+    /** The bytes of its records, the table's and the DAG's, as the cache writes them: those its actors
+     *  stand for, and those read so far. Every record read at open has its actor; the DAG's own bytes
+     *  are let go once cut (`cutWorldRoots`). */
+    graph: { standing: read, read },
   }
 }
 

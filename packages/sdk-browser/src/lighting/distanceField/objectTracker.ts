@@ -41,7 +41,7 @@ export { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes, type TrackedRoot } from '
  * (`takeModified`): the box of the placement added or removed; of one that moved, the box that
  * holds both its places if they are near, else both; of one that began or stopped moving, its box
  * in both kinds of cache; of one whose instance changed — its rank among the roots, which the field's
- * object grid names it by (`instanceOf`) —, its box. A world or a box that is not exactly the one the
+ * object grid names it by (`gridInstance`) —, its box. A world or a box that is not exactly the one the
  * record last took names its regions, however small the change; a root written again unchanged names
  * none. A placement larger than the radius the scene allows, or with a scale under 0.0001, is left
  * out.
