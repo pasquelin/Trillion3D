@@ -61,6 +61,11 @@ function failuresOf(wet: Shown, dry: Shown) {
   }
   const { fog } = CASES[wet.name]!
   if (!fog) expect(width! >> 1, height! >> 1, flat, 'the centre')
+  else {
+    const got = pixelOf(wet, width! >> 1, height! >> 1)
+    if (got.every((value, i) => Math.abs(value - flat[i]!) <= TOLERANCE.levels))
+      failures.push(`${wet.name}: the centre shows ${got}, the water's colour without a fog`)
+  }
   // The outermost pixels show the floor past the bars, dimmed: every one of them is the dry image's, or, under a
   // fog, the pixel's four further in.
   const inward = (at: number, count: number) => Math.min(Math.max(at, 4), count - 5)
@@ -89,6 +94,10 @@ function failuresOf(wet: Shown, dry: Shown) {
   })
   return failures
 }
+
+/** The most a channel of `a` differs from the same of `b`, in display levels. */
+const farthest = (a: Shown, b: Shown) =>
+  a.pixels!.reduce((most, value, i) => Math.max(most, Math.abs(value - b.pixels![i]!)), 0)
 
 test('thin water drawn at a size that is no multiple of eight lies on its floor to the edges of the image', async () => {
   const result = (await runPageProof(
@@ -128,4 +137,9 @@ test('thin water drawn at a size that is no multiple of eight lies on its floor 
     ),
     [],
   )
+  // The scale changed inside the same targets leaves the image a world opened at that scale draws: a size kept from
+  // before the change would move it by less than an edge's tolerance.
+  const shownAs = (name: string) => wet.find((shown) => shown.name === name)!
+  const moved = farthest(shownAs('rescaled'), shownAs('masked'))
+  assert.ok(moved <= 1, `the rescaled image is ${moved} levels off the one opened at its scale`)
 })
