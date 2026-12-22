@@ -28,6 +28,8 @@
 // engine (`page/sitePage.ts`). `--scenario chase` plays a game's Play, skips its film and drives its
 // car (`runs/chaseScenario.ts`); `--cpu-profile` adds each engine area's CPU per image. One bench at a time on the
 // machine (`runs/lock.ts`). The report, JSON and Markdown, lands in `.mesure/out/bench-gpu/`.
+// `BENCH_LATE_PROGRAMS=400` hands the engine each program compiled aside 400 ms late, the frames
+// playing on meanwhile (`machine/deviceAnswers.ts`): what a slow compiler shows.
 // `--ab <setting>` flips one setting of the world inside one play, A B B A (`runs/abPlay.ts`).
 // `--engine` (and each side of `--ab`): an existing directory is a checkout, read as it is on disk;
 // anything else a commit of this repository, its engine and the bench's kit exported out of git
