@@ -461,8 +461,8 @@ export function uploadLightIds(
   return directional
 }
 
-/** The marking's view of the image: its depth, normals and flags, the light lists and grid, the size and the shifts, and the strands'. */
-function fillMarkingView(
+/** @internal The marking's view of the image: its depth, normals and flags, the light lists and grid, the size and the shifts, and the strands'. */
+export function fillMarkingView(
   frame: PagedShadowFrame,
   scratch: PagedShadowFrameScratch,
   views: GPUTextureView[],
