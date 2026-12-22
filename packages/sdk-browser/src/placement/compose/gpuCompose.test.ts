@@ -47,14 +47,16 @@ test('a parent unlinked and linked anew starts from its new world: no motion fro
   assert.equal(frame(), linked + 1, 'linked at its new world: the cut is told once')
 })
 
-test('before the first image a parent’s first links are taken and ask the compose kernels, the frames held until they compiled off the thread', async () => {
+test('before the first image too, a parent’s first links are refused while the compose kernels compile, started and never asked, no frame held, and taken once both landed (#1677)', async () => {
   const { rt, rows, frame, device, compiled } = session()
   Object.assign(rt.gpu, { device })
-  const links = [0, 1].map((index) => ({ rows, index, local: turn(0) }))
-  assert.equal(composeWebgpuPlacements(rt, {}, turn(0), links, true), true, 'taken')
-  assert.equal(pipelinesCompiling(device), true, 'the next frame is held on them, as the image is')
-  await pipelinesSettled(device, true)
-  assert.equal(pipelinesCompiling(device), false)
+  const parent = {},
+    links = [0, 1].map((index) => ({ rows, index, local: turn(0) }))
+  assert.equal(composeWebgpuPlacements(rt, parent, turn(0), links, true), false, 'refused')
+  assert.equal(rt.compose?.parentIds.size ?? 0, 0, 'no slot taken: the rows are the caller’s')
+  assert.equal(pipelinesCompiling(device), false, 'no frame held on them, the first one included')
+  await pipelinesSettled(device)
+  assert.equal(composeWebgpuPlacements(rt, parent, turn(0), links, true), true, 'taken')
   frame()
   // Two kernels since the velocity reads the linked roots' motion from the kept poses
   // (`previousPoses.ts`): the motion pass is gone.
@@ -63,6 +65,7 @@ test('before the first image a parent’s first links are taken and ask the comp
     { sync: 0, async: 2 },
     'the worlds and roots kernels, off the frame, once',
   )
+  assert.equal(pipelinesCompiling(device), false, 'none ever asked')
 })
 
 test('after the first image a parent’s first links are refused while the compose kernels compile, started and never asked, and taken once both landed', async () => {

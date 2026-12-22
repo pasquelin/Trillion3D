@@ -11,6 +11,18 @@ import { CLUSTER_TRANSPARENT } from '../../../packages/sdk-browser/src/geometry/
 import { VISIBLE_RECORD_WORDS } from '../../../packages/sdk-browser/src/geometry/dag/visible/layout.ts'
 import { VISIBLE_HEADER_WORDS } from '../../../packages/sdk-browser/src/geometry/dag/visible/layout.fixture.ts'
 import { indexOfRanks } from '../../../packages/sdk-browser/src/geometry/selection/placements.fixture.ts'
+import { fakeDevice } from './fakeDevice.ts'
+import { hasBit } from '../../../packages/math/src/scalar/bits.ts'
+import { lcgRandom } from '../../../packages/math/src/sequence/random.ts'
+import { COLD_TABLE } from '../../../packages/sdk-browser/src/geometry/dag/cut/cutTables.ts'
+import { CELL_DRAW } from '../../../packages/sdk-browser/src/geometry/dag/worlds/worldLinks.ts'
+import { createRecordTexture } from '../../../packages/sdk-browser/src/gpu/core/recordTexture.ts'
+import { FRAME_HEAD } from '../../../packages/sdk-browser/src/blend/frame/frameHead.ts'
+import { KEY_RECORD_WORDS, KEY_WORD } from '../../../packages/sdk-browser/src/blend/keyLayout.ts'
+import { writeKeyRecords } from '../../../packages/sdk-browser/src/blend/keyRecords.ts'
+import { VERDICT_WORDS } from '../../../packages/sdk-browser/src/blend/verdict/verdictLayout.ts'
+import { VERDICT_BINDING } from '../../../packages/sdk-browser/src/blend/verdict/verdictWgsl.ts'
+import { axisScene } from '../../../packages/sdk-browser/src/blend/verdict/verdictScene.fixture.ts'
 
 const GROUPS = 100
 /** Sitting in every group count before the pass: a count it did not write. */
@@ -78,4 +90,48 @@ test('the double’s descent reads the levels the cut dispatches', () => {
   assert.equal(descentLevels(dag([4, 3, 2])), 3, 'the count of its levels')
   assert.equal(descentLevels(dag([4, 3, 2], 2)), 2, 'held to the deepest a resident page needs')
   assert.equal(descentLevels(dag([])), undefined, 'a DAG that counts none reads them all')
+})
+
+/** The items the verdict's dispatch keeps among three in view: the first in cell 0, the second in
+ *  cell 1, the third in none; the cells' words in the bound table, or no cell states named. */
+function keptOfCells(cells?: readonly [number, number]) {
+  const box = () => new Float64Array([-1, -1, -1, 1, 1, 1])
+  const blendState = axisScene(lcgRandom(3), [box(), box(), box()])
+  const { device } = fakeDevice()
+  const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
+  const table = createRecordTexture(device, COLD_TABLE, 8, usage)
+  const keyed = Uint32Array.from(writeKeyRecords(blendState)),
+    frame = Uint32Array.from(blendState.frameWords),
+    keep = new Uint32Array(1)
+  for (const cell of [0, 1]) {
+    keyed[cell * KEY_RECORD_WORDS + KEY_WORD.cell] = cell
+    keyed[cell * KEY_RECORD_WORDS + KEY_WORD.instance] = 0
+  }
+  if (cells) {
+    frame[FRAME_HEAD.cellStates] = 5
+    frame[FRAME_HEAD.cellCount] = 2
+    table.write('Word', 5, 2, Uint32Array.from(cells).buffer, 0)
+  }
+  const buffer = (data: Uint32Array) => ({ buffer: { data: new Uint8Array(data.buffer) } })
+  const resources = {
+    keyed: buffer(keyed),
+    draws: buffer(new Uint32Array(blendState.drawsPacked.length)),
+    counts: buffer(new Uint32Array(4)),
+    frame: buffer(frame),
+    keep: buffer(keep),
+    verdict: buffer(new Uint32Array(VERDICT_WORDS)),
+    cells: table.texture.createView(),
+  }
+  const entries = Object.entries(resources).map(([name, resource]) => ({
+    binding: VERDICT_BINDING[name as keyof typeof resources],
+    resource,
+  }))
+  simulateComputeDispatch({ entryPoint: 'judgeBlendItems' } as never, { entries } as never)
+  return [0, 1, 2].filter((item) => hasBit(keep, item))
+}
+
+test('the double’s frustum verdict reads the cells’ words from the table the dispatch binds', () => {
+  assert.deepEqual(keptOfCells(), [0, 1, 2])
+  assert.deepEqual(keptOfCells([CELL_DRAW.placements, 0]), [0, 2])
+  assert.deepEqual(keptOfCells([0, CELL_DRAW.placements]), [1, 2])
 })

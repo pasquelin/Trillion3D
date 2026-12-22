@@ -114,6 +114,7 @@ export function engineWorld(
     clock,
     viewport: () => undefined,
     options: () => ({ manifestUrl: '', interactive: false, ...given }),
+    ownEngine: given.engine !== undefined,
     drawing: () => given.drawing !== false,
     ...{ opened() {}, frame, drawn: () => false },
     display: () => ({ exposure: 1, toneMapping: 'filmic' }),

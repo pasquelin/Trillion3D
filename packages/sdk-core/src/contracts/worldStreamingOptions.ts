@@ -4,6 +4,7 @@ import {
   flagSetting as flag,
   INT32_RANGE,
   integerSetting as integer,
+  prioritySetting,
   nonNegativeSetting as nonNegative,
   numberSetting as number,
   resolveSettingsInto,
@@ -130,11 +131,15 @@ export const WORLD_STREAMING_RULES = /* @__PURE__ */ (() =>
       'activated',
       'loaded',
     ]),
-    /** The view's priority as a streaming source, a whole number from 0 (the highest) to 255 (the
-     *  lowest), 128 by default: a cell wished by several sources ranks by the highest of their
-     *  priorities, before its level and its distance, so the cells of the source of the highest
-     *  priority load first. Takes a whole number from 0 to 255. @defaultValue 128 */
-    worldStreamingPriority: integer('worldStreamingPriority', 128, [0, 255]),
+    /** The view's load priority as a streaming source, a whole number from 0 (the highest) to 255
+     *  (the lowest), or a word of the scale read as its mark (critical 0, high 64, normal 128, low
+     *  192, deferred 255), 128 by default: a cell wished by several sources ranks by the highest of
+     *  their priorities: critical before every view band (ahead, beside, behind within the reach,
+     *  then past it) and held by the first image wherever it stands, deferred after them all and
+     *  held by nothing, any other within its band, before its level and its distance. Takes one of
+     *  'critical', 'high', 'normal', 'low', 'deferred', or a whole number from 0 (the highest) to
+     *  255 (the lowest). @defaultValue 128 */
+    worldStreamingPriority: prioritySetting('worldStreamingPriority'),
     /** Whether the view's average velocity — over its last frames, none after a jump of more than
      *  100 m or an idle of more than 5 s — is added to the axis a loose grid's cells are sorted
      *  along: a cell ahead of where the view is going loads before one ahead of where it looks;
@@ -254,10 +259,14 @@ const WORLD_STREAMING_SETTINGS = /* @__PURE__ */ (() =>
      *  either, and none holds the images back. Takes one of 'activated', 'loaded'. @defaultValue
      *  "activated" */
     targetState: WORLD_STREAMING_RULES.worldStreamingTargetState,
-    /** The view's priority as a streaming source, a whole number from 0 (the highest) to 255 (the
-     *  lowest), 128 by default: a cell wished by several sources ranks by the highest of their
-     *  priorities, before its level and its distance, so the cells of the source of the highest
-     *  priority load first. Takes a whole number from 0 to 255. @defaultValue 128 */
+    /** The view's load priority as a streaming source, a whole number from 0 (the highest) to 255
+     *  (the lowest), or a word of the scale read as its mark (critical 0, high 64, normal 128, low
+     *  192, deferred 255), 128 by default: a cell wished by several sources ranks by the highest of
+     *  their priorities: critical before every view band (ahead, beside, behind within the reach,
+     *  then past it) and held by the first image wherever it stands, deferred after them all and
+     *  held by nothing, any other within its band, before its level and its distance. Takes one of
+     *  'critical', 'high', 'normal', 'low', 'deferred', or a whole number from 0 (the highest) to
+     *  255 (the lowest). @defaultValue 128 */
     priority: WORLD_STREAMING_RULES.worldStreamingPriority,
     /** Whether the view's average velocity — over its last frames, none after a jump of more than
      *  100 m or an idle of more than 5 s — is added to the axis a loose grid's cells are sorted

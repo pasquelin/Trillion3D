@@ -15,6 +15,9 @@ import { families } from '../../host/families.ts'
 test('a world’s assemblies ask its session a frame once quiet, and leave out what it names', async () => {
   // The merge's code there before the first seat, its family's (`../worldAssemblies.ts`).
   await families.assemblies.load()
+  // The renderer's code, which the opening asks at once (`warmOpening`): read here, its parse does
+  // not fall between a frame and the catch of the ask it was followed by, the ask then missed.
+  await families.webgpu.load()
   const { session } = sessionStandIn()
   let asked = () => {}
   session.invalidate = () => asked()

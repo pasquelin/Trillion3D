@@ -22,7 +22,8 @@ import {
 import { runVerdict } from '../../../packages/sdk-browser/src/blend/verdict/verdictRun.fixture.ts'
 import { VERDICT_BINDING } from '../../../packages/sdk-browser/src/blend/verdict/verdictWgsl.ts'
 import type { ComputeBind } from './fakeCompute.ts'
-import { boundWords, vectors } from './fakeBuffers.ts'
+import { boundResource, boundWords, vectors } from './fakeBuffers.ts'
+import { viewTexels } from './fakeWorldPose.ts'
 import { WORKGROUP_THREADS } from '../../../packages/sdk-browser/src/gpu/dispatch/grid.ts'
 
 /** The compaction's three entry points. */
@@ -179,7 +180,8 @@ function simulateBlendOrder(
 }
 
 /** Runs the frustum verdict (`judgeBlendItems`): its shipped WGSL (`runVerdict`) over the words
- *  the dispatch binds, every workgroup the frame's item count asks. */
+ *  the dispatch binds and the texels of the cells' table it binds, every workgroup the frame's item
+ *  count asks. */
 function simulateBlendVerdict(bind: ComputeBind) {
   const at = (binding: number) => boundWords(bind.entries, binding)
   runVerdict({
@@ -189,6 +191,7 @@ function simulateBlendVerdict(bind: ComputeBind) {
     frame: at(VERDICT_BINDING.frame),
     keep: at(VERDICT_BINDING.keep),
     verdict: at(VERDICT_BINDING.verdict),
+    cells: viewTexels(boundResource(bind.entries, VERDICT_BINDING.cells)),
   })
 }
 

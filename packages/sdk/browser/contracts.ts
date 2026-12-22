@@ -84,6 +84,8 @@ export type {
   LightmapBakeVolume,
   LightmapBakeWire,
 } from '../../sdk-core/src/contracts/lightmapBakeAbi.ts'
+export { LOAD_PRIORITY } from '../../sdk-core/src/contracts/loadPriority.ts'
+export type { LoadPriority, LoadPriorityWord } from '../../sdk-core/src/contracts/loadPriority.ts'
 export type {
   MaterialSettings,
   MaterialsOption,

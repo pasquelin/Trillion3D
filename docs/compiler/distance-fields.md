@@ -13,6 +13,10 @@ the manifest's `distanceFields` section.
 - A voxel is one byte: distance to the surface in a band of four voxels either side, 0 the farthest
   inside, 255 the farthest outside. Inside = more than a quarter of 98 rays (49 per hemisphere,
   fixed seed) hit a back face of a one-sided material. Blended triangles are left out.
+- The voxels are measured on the GPU. The CPU measures them, to the same bytes, when no adapter
+  opens, when the processor emulates the adapter (a software Vulkan), when the mesh's tree passes one
+  GPU binding, or when a batch fails. The `distanceFields` progress
+  event counts these fields (`onCpu`) and gives the first one's reason (`onCpuReason`).
 - A brick of only 0 or only 255 is not stored: its indirection cell holds `0xffffffff`.
 - `distanceFields.bin` also holds one field per HLOD cell whose layer allows one
   (`layers[].allowDistanceField`, [HLOD](hlod.md#hlod)), built from the level-0 triangles of all the

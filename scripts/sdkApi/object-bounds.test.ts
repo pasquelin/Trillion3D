@@ -25,6 +25,7 @@ import {
   bounded,
   passes,
   PASSES,
+  numberOf,
   probes,
   switchTakes,
   wrongProbes,
@@ -180,7 +181,7 @@ test('every bound a field is held to, by its maker or by name, is published: its
     for (const [field, rule] of Object.entries(mergedRules(FIELD_RANGES[type]))) {
       const schema = OBJECT_DEFAULTS_SCHEMA.fields[type][field]
       if (!schema) continue // a pair's own number: the field is the pair (`petzvalExclusionBox`)
-      const said = rule.kind === 'vector' ? schema.items! : schema
+      const said = rule.kind === 'vector' ? schema.items! : numberOf(schema)
       const range = rule.kind === 'vector' ? rule.range : 'range' in rule ? rule.range : undefined
       const [low, high] = range ?? [-Number.MAX_VALUE, Number.MAX_VALUE]
       const ends = [
@@ -190,7 +191,12 @@ test('every bound a field is held to, by its maker or by name, is published: its
           (rule.kind === 'float' && rule.excluding === high
             ? said.exclusiveMaximum
             : said.maximum) !== high,
-        rule.kind === 'int' && schema.type !== 'integer',
+        rule.kind === 'int' && said.type !== 'integer',
+        // A number that takes words too publishes them beside it (`wordsOrNumber`).
+        rule.kind === 'int' &&
+          rule.words !== undefined &&
+          JSON.stringify(schema.anyOf?.find((one) => one.enum)?.enum) !==
+            JSON.stringify(Object.keys(rule.words)),
         rule.kind === 'choice' && JSON.stringify(schema.enum) !== JSON.stringify(rule.choices),
       ]
       if (ends.some(Boolean)) unsaid.push(`${type}.${field}: ${JSON.stringify(schema)}`)

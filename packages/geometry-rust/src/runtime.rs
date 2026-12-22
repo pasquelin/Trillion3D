@@ -23,6 +23,7 @@ use crate::dag::{
 use crate::Result;
 use trillion3d_page_codec::balls::points_ball;
 use trillion3d_page_codec::bits::grid::{Extent, PageGrid, Precision};
+use trillion3d_page_codec::clusters::spread::cluster_spread;
 use trillion3d_page_codec::clusters::{cluster, Caps, Clustered};
 use trillion3d_page_codec::culling::{build_culling_bvh, CullingNode, CullingPart};
 use trillion3d_page_codec::cut::reach::{drawn_balls, target_radius, Balls};
@@ -69,7 +70,9 @@ pub struct Reach {
 }
 
 mod assembly;
+mod shared;
 pub use assembly::{assemble, Assembled, Part};
+pub use shared::SharedCut;
 
 /// The cut of `drawn`: with its levels for a static surface drawn in no order of its own, which
 /// asks for them; one level otherwise.
@@ -150,14 +153,31 @@ fn paged(
     })
 }
 
-/// A cut of one level: the compiler's clusters, each a root drawn as it is, its first corner where
-/// the one before it ended.
+/// The caps of every run-time cluster: the compiler's.
+const CAPS: Caps = Caps {
+    triangles: DAG_CLUSTER_TRIANGLES,
+    vertices: DAG_CLUSTER_VERTICES,
+};
+
+/// A cut of one level: the compiler's clusters — a large free cut's spread over spatial parts
+/// (`cluster_spread`), as several workers share it (`SharedCut`) —, each a root drawn as it is.
 fn cut_flat(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
-    let caps = Caps {
-        triangles: DAG_CLUSTER_TRIANGLES,
-        vertices: DAG_CLUSTER_VERTICES,
+    let clustered = if drawn.ordered {
+        cluster(drawn.positions, drawn.indices, CAPS, true)
+    } else {
+        cluster_spread(drawn.positions, drawn.indices, CAPS)
     };
-    let Clustered { indices, ends } = cluster(drawn.positions, drawn.indices, caps, drawn.ordered);
+    let deformed = (drawn.deformation, &[][..]);
+    flat_pages((drawn.positions, carried), deformed, clustered)
+}
+
+/// The pages of one level's clusters `clustered` over `positions` carrying `carried`, deformed by
+/// `deformed`: each cluster a root drawn as it is, its first corner where the one before it ended.
+fn flat_pages(
+    (positions, carried): (&[f32], &[&Attribute]),
+    deformed: (&Deformation, &[u32]),
+    Clustered { indices, ends }: Clustered,
+) -> Result<Cut> {
     // One start per cluster: where the one before it ended.
     let starts: Vec<usize> = std::iter::once(0)
         .chain(ends[..ends.len().saturating_sub(1)].iter().copied())
@@ -165,16 +185,16 @@ fn cut_flat(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
     let clusters: Vec<DagCluster> = (starts.iter().zip(&ends))
         .map(|(&from, &to)| {
             let corners = indices[from..to].to_vec();
-            let sphere = points_ball(drawn.positions, &corners);
+            let sphere = points_ball(positions, &corners);
             DagCluster::leaf(corners, 0.0, sphere, 0)
         })
         .collect();
     let written = Written {
-        positions: drawn.positions,
+        positions,
         carried,
-        deformed: (drawn.deformation, &[]),
+        deformed,
     };
-    let extents = page_extents(drawn.positions, &clusters);
+    let extents = page_extents(positions, &clusters);
     let starts = starts.iter().map(|&start| start as u32).collect();
     let (pages, reach) = written.pages(clusters, &extents, starts)?;
     Ok(Cut {

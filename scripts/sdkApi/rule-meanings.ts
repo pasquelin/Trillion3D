@@ -40,7 +40,7 @@ import {
   unpublishedReasons,
 } from './rule-sources.ts'
 import { MATERIAL_PARAMETERS, objectFields } from './object-fields.ts'
-import type { Maker } from '../build/shared-rules/objectMakers.ts'
+import type { Maker } from '../build/shared-rules/objectMakerShapes.ts'
 import { writeGenerated } from './sdk-api-model.ts'
 import type { SettingRule } from '../../packages/sdk-core/src/contracts/settingRules.ts'
 

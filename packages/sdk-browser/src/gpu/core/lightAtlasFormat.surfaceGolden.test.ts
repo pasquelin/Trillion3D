@@ -224,12 +224,15 @@ test('the word format makes the layouts and the atlases’ textures the surface 
   // way to the passes' of `fieldShadowWgsl.ts` (`layoutsField`, 30/10); the traced shadows' layouts (`layoutsShadow`) and the traced radiosity's
   // bind the distance field's control block, one word longer (30/10). The shaped lights' layouts and the capture's (`layoutsShaped`,
   // `layoutsCapture`) bind the capture atlas's normal and the lights' block: an imprint's texel sends back the environment's light (16/11).
+  // The traced shadows' and the traced radiosity's any-hit test binds the graph frame (`graphFrameEntry`), whose uniform took the word
+  // that says whether the rows that arrive are dithered (`GRAPH_FRAME_BYTES`, 48 to 64, its buffer with it): the same bindings, one
+  // binding size alone (#1677).
   assert.deepEqual(recorded(), {
     layoutsFixedGrey: 'e4010dec0611a24a',
     layoutsFixedColour: 'e4010dec0611a24a',
     layoutsField: 'c8a19d87e4b66a9d',
-    layoutsShadow: 'ef257a0b5bbe8268',
-    layoutsRadiosityTraced: '04e144a3739a50ce',
+    layoutsShadow: '1b7ccea7431ec599',
+    layoutsRadiosityTraced: '6e97c00d20e2a27e',
     layoutsShaped: 'bf3803f32988f395',
     layoutsStochastic: '1896c80f0db5a6a6',
     layoutsCapture: '48d0e72b170ce83a',

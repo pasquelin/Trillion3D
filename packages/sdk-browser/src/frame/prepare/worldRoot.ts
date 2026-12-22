@@ -22,6 +22,7 @@ import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import type { BundleMove } from '../../geometry/hlod/worldBundles.ts'
 import { SPARSE_IDS } from '../../geometry/cut/sparseInts.ts'
 import {
+  filedCell,
   placementCell,
   rowCell,
   rowDrawnAs,
@@ -143,26 +144,35 @@ export function waitWorldRow(
   cut.waitRow(rows, index, cell, instance, file, actor)
 }
 
-/** The HLOD level each placement root drew as when its record was last made: set by the making
- *  alone (`rowWrittenAs`). */
-const drawnBefore = new WeakMap<object, number>()
+/** What a placement's record says of where its row lies `at`, one number: the HLOD level it draws
+ *  as (`rowDrawnAs`) and, in its low bit, whether a world's switch draws it (`filedCell`). */
+const writtenKey = (at: RowCell | undefined) => (rowDrawnAs(at) + 1) * 2 + (filedCell(at) ? 1 : 0)
+
+/** What each placement root's record said of its row when it was last made (`writtenKey`): set by
+ *  the making alone (`rowWrittenAs`). */
+const writtenBefore = new WeakMap<object, number>()
 
 /** The HLOD level placement root `rank` of `roots` draws as (`rowDrawnAs`), read as its record is
- *  made, and kept: what `linkWorldCell` compares a move with. It names the clusters' diagnostic word
- *  alone (`diagnosticDrawnAs`), never what draws. */
+ *  made, and kept with whether a switch draws it: what `linkWorldCell` compares a move with. It
+ *  names the clusters' diagnostic word alone (`diagnosticDrawnAs`), never what draws. */
 export function rowWrittenAs(roots: readonly ClusterRoot<PageRec>[], rank: number) {
   const root = roots[rank],
-    placement = root?.placement
-  const level = rowDrawnAs(placementCell(placement))
-  if (root) drawnBefore.set(root, level)
-  return level
+    at = placementCell(root?.placement)
+  if (root) writtenBefore.set(root, writtenKey(at))
+  return rowDrawnAs(at)
 }
+
+/** Whether placement root `rank` of `roots` draws by a world's switch: its row lies in a cell file
+ *  or is a row of an HLOD cell's actor (`filedCell`, `PLACEMENT_WORLD_SWITCHED`). */
+export const rowSwitched = (roots: readonly ClusterRoot<PageRec>[], rank: number) =>
+  filedCell(placementCell(roots[rank]?.placement)) !== undefined
 
 /** Placement `rank` of `rt`'s cut lies where its row lies now (`cellOfRoot`): told where its row's
  *  cell moved (`takeCellsMoved`) or the row was parked or taken (`flipWorld`); nothing when it
  *  packs no world DAG. A placement that turned to draw as another HLOD level — its cell's HLOD 0
- *  actor or back to its source mesh (`RowCell.proxy`) —, has its record made again: the decode
- *  of its clusters names what draws in their diagnostic word (`diagnosticDrawnAs`). */
+ *  actor or back to its source mesh (`RowCell.proxy`) —, or into or out of a world's switch, has its
+ *  record made again: the decode of its clusters names what draws in their diagnostic word
+ *  (`diagnosticDrawnAs`), and dithers none a switch draws as it arrives (`PLACEMENT_WORLD_SWITCHED`). */
 export function linkWorldCell(
   rt: {
     layout: {
@@ -180,9 +190,9 @@ export function linkWorldCell(
   const placement = root.placement,
     clusters = rt.layout.clusters
   if (!clusters || !placement) return
-  const level = rowDrawnAs(placementCell(placement))
   // Against what its record was made with: made again until it says it.
-  if ((drawnBefore.get(root) ?? -1) === level) return
+  if ((writtenBefore.get(root) ?? writtenKey(undefined)) === writtenKey(placementCell(placement)))
+    return
   clusters.placementInfo.mark(rank)
 }
 

@@ -5,6 +5,7 @@
  * (`parseDagOutput`), and the streaming takes it beside the views' readbacks (`./queue.ts`, `queueCuts`, `behind`).
  */
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { ownedReadbacks } from '../../gpu/core/ownedReadback.ts'
 import { createSelectionUniforms, type GpuCut } from '../../gpu/core/selection.ts'
 import { OUT_COUNT, stagedOutputBytes } from '../dag/layout.ts'
@@ -15,6 +16,16 @@ import { copyRanks } from '../cut/adoption/copyRanks.ts'
 
 /** Copies in flight at most: one a frame, each read a few frames late. */
 export const REQUESTS_IN_FLIGHT = 3
+
+/** The smallest staging buffer a copy takes, bytes. */
+const STAGING_GRAIN = 256
+
+/** The staging buffer a copy of `bytes` takes: the next power of two, `STAGING_GRAIN` at least. The
+ *  readout's ranks follow the geometry pages the cut holds, and a view that streams a few finer ones
+ *  — a capture's larger image among them — adds a few ranks: the ring's buffers take them, none is
+ *  made again for each, and the ring holds the same buffers before and after. A copy lands read over
+ *  its own words alone, whatever its buffer's size (`landCopy`). */
+const stagingBytes = (bytes: number) => Math.max(STAGING_GRAIN, nextPow2(bytes))
 
 /** The uniforms of the readbacks a descent hands the streaming: a block no one writes. */
 const NO_UNIFORMS = createSelectionUniforms()
@@ -192,7 +203,7 @@ export function descentRequests(label: string, holdImages = 0) {
       copy.listCap = listCap
       copy.frame = frame
       copy.ranks = own.ranks
-      const staging = own.ring.take(copy, bytes)
+      const staging = own.ring.take(copy, stagingBytes(bytes))
       if (!staging) return void appendAll(own.asked, marks)
       copyRanks(copy.marks, marks)
       heldCopy(own, staging, copy)

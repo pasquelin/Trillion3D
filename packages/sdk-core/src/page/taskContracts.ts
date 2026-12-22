@@ -6,6 +6,7 @@ import type { MeshField } from '../lighting/distanceFieldFile.ts'
 import type { RayTracingTree } from '../lighting/rayTracingTree.ts'
 import type { readCellPage } from '../scene/core/tablePartition.ts'
 import type { DrawnTriangles } from '../world/geometry/drawn.ts'
+import { clampLowWins } from '../../../math/src/scalar/reals.ts'
 
 /**
  * Off-main-thread page-task contract, version 21: `cut` turns drawn triangles into pages, which
@@ -32,17 +33,27 @@ import type { DrawnTriangles } from '../world/geometry/drawn.ts'
  * synchronous fallback) returns exactly the same values: the contract does not say how the work
  * travels, only what it returns.
  */
-export const PAGE_TASK_PROTOCOL = 21
+export const PAGE_TASK_PROTOCOL = 22
 
 /** `assemble`: the roots of parts and the placements of them (`packAssembly`), merged into the
  *  levels above them. `cut`: drawn triangles, packed as five lengths, whether they are faces, whether a blended
- *  material wears them, then five four-byte arrays (`packDrawn`), cut into pages. `cells`:
+ *  material wears them, then five four-byte arrays (`packDrawn`), cut into pages.
+ *  `cutHelp`: no source of its own — the worker that leads the cut on `share`'s port hands it the
+ *  packed triangles —; this worker reduces the groups it is dealt (`geometry/work/sharedCut.ts`). `cells`:
  *  a partition's cell file, read into each node's parent, mesh, local matrix, track and whether it
  *  is drawn from its parent's own mesh. `cellPage`: a page
  *  of its cell index, read into the pages it lists or its cells. `blocks`: a tile record's BC7
  *  blocks — BC5 when `blocks.twoChannel` —, decoded to RGBA8. */
 export type PageTaskOp =
-  'cut' | 'assemble' | 'cells' | 'cellPage' | 'blocks' | 'fieldPlan' | 'fieldFinish' | 'rayTracing'
+  | 'cut'
+  | 'cutHelp'
+  | 'assemble'
+  | 'cells'
+  | 'cellPage'
+  | 'blocks'
+  | 'fieldPlan'
+  | 'fieldFinish'
+  | 'rayTracing'
 
 /** One page a `cut` wrote: its index and geometry bytes, their digests, and its descriptor — its
  *  cluster's level, errors, balls and groups as the compiler records a page's (`Page`). */
@@ -92,6 +103,12 @@ export interface PageCutPayload {
    *  its pages as the compiler leaves them out (`DrawnDeformation.skinJoints`,
    *  `SKIN_JOINT_UNKNOWN`): the highest such joint and how many weights went. */
   unknownJoints?: { joint: number; weights: number }
+  /** A stand-in's cut (`PageTaskRequest.standIn`): the error of its triangles, in the mesh's
+   *  units — no point of them farther from the mesh's own. */
+  standIn?: number
+  /** The flat faces of a static opaque surface's triangles — the coplanar detector's table
+   *  (`placement/coplanar/flatFaces.ts`) —, made where they were cut, off the main thread. */
+  flatFaces?: { count: number; planes: Float64Array; masks: Uint32Array }
 }
 
 /** The triangles a level cut's roots draw — static: no deformation —, the error they were made at
@@ -101,6 +118,10 @@ export interface RootTriangles {
   error: number
   sphere: number[]
 }
+
+/** A message port as the host names it: the DOM's in a page or a worker, none where the core is
+ *  checked alone, with no DOM (`tsconfig.core.json`). */
+type HostPort = typeof globalThis extends { MessagePort: { prototype: infer P } } ? P : never
 
 /** A message asking a worker to cut pages, or to read a partition's cells. */
 export interface PageTaskRequest {
@@ -120,6 +141,12 @@ export interface PageTaskRequest {
   /** `cut`: geometry rewritten as it is drawn — a dynamic one's, cut again whenever its corners
    *  outgrow its pages —, whose cut no store keeps nor is asked for (`cutStore.ts`). */
   transient?: boolean
+  /** `cut`: the ports of the workers that help it (`cutHelp`), a static surface's levels shared
+   *  with them; `cutHelp`: the one port to the worker that leads it. Transferred with the request. */
+  share?: HostPort[]
+  /** `cut`: the stand-in of the packed triangles cut instead (`geometry/runtime/standIn.ts`), one
+   *  level, no tree, kept by no store: shown while their own cut is on its way. */
+  standIn?: boolean
 }
 /** A sidecar file's fingerprint and format, as its manifest announces them. */
 export type PageTaskSidecar = {
@@ -212,18 +239,27 @@ type PageTaskFailureCode = 'PAGE_TASK_FAILED' | 'PAGE_TASK_WORKER'
 /** A worker's answer to a page request: done or failed. */
 export type PageTaskAnswer = PageTaskDone | PageTaskFailed
 
+/** Page workers at least, on a machine that reports two cores or more: a world's first image waits for its
+ *  run-time meshes' cuts, and a single worker runs them one after the other — on two cores, the main
+ *  thread waits on the GPU meanwhile. */
+const PAGE_WORKERS_MIN = 2
+/** Page workers at most: each holds its own instance of the page module, its memory with it, so a
+ *  machine of 64 threads would start 63 instances together. Sixteen leaves a 12-core machine the 11
+ *  its load was measured with (#1677). */
+const PAGE_WORKERS_MAX = 16
+
 /**
- * Size of the page worker pool: never more than the cores the machine reports, never more than
- * the package ceiling, never more than the admission bound already in force on transfers, and
- * at least one. A missing or non-integer value equals a single executor: on a platform that
- * reports nothing, we do not invent parallelism.
+ * Size of the page worker pool: every core the machine reports but the one the main thread draws
+ * on, `PAGE_WORKERS_MIN` at least on two cores or more and `PAGE_WORKERS_MAX` at most, never more
+ * than the admission bound already in force on transfers, and at least one. A single core, or a
+ * missing, non-integer or non-positive core count, equals a single executor: on a platform that
+ * reports one core or none, we do not invent parallelism.
  */
-export function pageWorkerCount(
-  hardwareConcurrency: number | undefined,
-  admissionLimit: number,
-  ceiling = 4,
-) {
-  const cores = Number.isSafeInteger(hardwareConcurrency) ? (hardwareConcurrency as number) : 1
+export function pageWorkerCount(hardwareConcurrency: number | undefined, admissionLimit: number) {
   const admission = Number.isSafeInteger(admissionLimit) ? admissionLimit : 1
-  return Math.max(1, Math.min(cores, ceiling, admission))
+  const reported = Number.isSafeInteger(hardwareConcurrency) && (hardwareConcurrency as number) > 0
+  const cores = reported ? (hardwareConcurrency as number) : 1
+  // One core reported: one worker, as none reported. Two or more: the floor, then the ceiling.
+  const wanted = cores < 2 ? 1 : clampLowWins(cores - 1, PAGE_WORKERS_MIN, PAGE_WORKERS_MAX)
+  return clampLowWins(wanted, 1, admission)
 }

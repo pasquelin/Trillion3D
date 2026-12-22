@@ -11,8 +11,9 @@ export type LlmToolFormat = 'openai' | 'anthropic' | 'gemini' | 'mcp' | 'json-sc
 export interface JsonSchemaProperty {
   /** The value's kind; left out where `anyOf` names the kinds it may take. */
   type?: 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object'
-  /** The shapes the value may take, one of them. */
-  anyOf?: readonly JsonSchemaProperty[]
+  /** The shapes the value may take, one of them: each a kind, which the value's own description
+   *  means, so its own is optional. */
+  anyOf?: readonly (Omit<JsonSchemaProperty, 'description'> & { description?: string })[]
   /** What it means. */
   description: string
   /** The allowed values. */

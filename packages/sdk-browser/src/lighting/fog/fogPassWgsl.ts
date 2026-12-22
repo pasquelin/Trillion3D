@@ -14,6 +14,8 @@ import { PIXEL_TILE_CLASS_WGSL } from '../deferred/tileClass.ts'
 import { WORLD_AT_WGSL } from '../deferred/worldAtWgsl.ts'
 import { directLightWgsl } from '../direct/lightWgsl.ts'
 import { AIR_SHOWN } from '../fogBlockAccess.ts'
+import { FOG_VIEW_SLOT } from './viewSlots.ts'
+import { VIEW_SLOT } from '../atmosphere/layout.ts'
 import { fogBlockOf, type FogResourceBindings } from './readWgsl.ts'
 
 /**
@@ -60,11 +62,11 @@ export const fogOverModules = (fogSphere: boolean) => [
   fogBlockOf(FOG_PASS_BINDINGS(fogSphere)),
 ]
 
-const heightFogBody = (fogSphere: boolean, behindWater: boolean) =>
+const heightFogBody = (fogSphere: boolean, behindWater: boolean, mist = false) =>
   wgslBlock(
-    `heightFogWgsl(${fogSphere},${behindWater})`,
+    `heightFogWgsl(${fogSphere},${behindWater},${mist})`,
     [...fogOverModules(fogSphere), FULLSCREEN_VERTEX],
-    behindWater ? behindWaterText : `${fogOverText}${heightFogText}`,
+    behindWater ? behindWaterText : `${fogOverText}${mist ? loadingMistText : heightFogText}`,
   )
 
 /** The fog of a pixel: the light it scatters toward the eye and, in the alpha, the transmittance of the
@@ -100,6 +102,30 @@ const heightFogText = `
  return vec4f(preExposed(over.rgb),1.0-over.a);
 }`
 
+/**
+ * The fog pass while the world loads (`../../frame/render/loadingMist.ts`): the fog of a pixel, and
+ * over it the loading mist, which hides a surface the more the farther it lies past the mist's start
+ * (`FOG_VIEW_SLOT.mist`), up to the mist's opacity, in the sky's mean colour where an atmosphere is
+ * shown, else in the view's background (`FOG_VIEW_SLOT.mistColour`). A pixel no surface drew keeps
+ * its fog alone. Its own program: the one bound once the world has loaded reads nothing of it.
+ */
+const loadingMistText = `
+fn loadingMistAt(pixel:vec4f)->f32{
+ let coord=vec2i(pixel.xy);
+ let flag=textureLoad(words,coord,${SURFACE_WORDS.flags},0).r&${SURFACE_MODEL_MASK}u;
+ if(flag==0u){return 0.0;}
+ let m=directLights.fogView[${FOG_VIEW_SLOT.mist}];
+ let d=length(worldAt(pixel.xy,textureLoad(depth,coord,0))-view.display.yzw);
+ return m.z*clamp((d-m.x)/max(m.y-m.x,1e-3),0.0,1.0);
+}
+@fragment fn ${HEIGHT_FOG_ENTRY}(@builtin(position) pixel:vec4f)->@location(0) vec4f{
+ let over=fogOverPixel(pixel);
+ let m=loadingMistAt(pixel);
+ let sky=preExposed(directLights.atmosphereView[${VIEW_SLOT.haze}].xyz);
+ let colour=select(directLights.fogView[${FOG_VIEW_SLOT.mistColour}].rgb,sky,${AIR_SHOWN});
+ return vec4f(colour*m+preExposed(over.rgb)*(1.0-m),1.0-over.a*(1.0-m));
+}`
+
 /** The scene without the water, fogged: the copy's pixel (a block of the view's `factor` by `factor`, `factor` the ratio of the view's size to the copy's)
  *  holds the surface at the clip-w depth `waterLinearDepth` reads; its point is where its ray crosses that depth, and the fog along the way from the
  *  eye to it is laid as the pass lays it on the image. A pixel no surface drew (the depth at its furthest), one shown as it is and one that opts out of
@@ -125,5 +151,6 @@ const behindWaterText = `
 }`
 
 /** The fog pass's program. */
-export const heightFogWgsl = (fogSphere: boolean) => heightFogBody(fogSphere, false)
+export const heightFogWgsl = (fogSphere: boolean, mist = false) =>
+  heightFogBody(fogSphere, false, mist)
 export const fogBehindWaterWgsl = (fogSphere: boolean) => heightFogBody(fogSphere, true)

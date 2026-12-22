@@ -139,20 +139,40 @@ export function checkValue(
       refuse(type, field, 'is never unset: write a value', named)
     return undefined
   }
-  if (!fits(kind, value)) refuse(type, field, `must be ${takes(kind)}, got ${shown(value)}`, named)
   const rule = rulesOf(type)[field]
+  // A word a number's rule names (a load priority's `critical`): held as its number.
+  if (typeof value === 'string' && rule?.kind === 'int' && rule.words) {
+    if (!Object.hasOwn(rule.words, value))
+      refuse(type, field, `must be ${settingTakes(rule)}, got ${value}`, named)
+    return rule.words[value]
+  }
+  if (!fits(kind, value)) refuse(type, field, `must be ${takes(kind)}, got ${shown(value)}`, named)
   // The object of a brand its member takes beside its word, as it came; the word held to its rule.
   if (typeof kind === 'object' && 'brand' in kind && typeof value !== 'string') return value
   if (typeof kind === 'object' && 'switchOr' in kind && typeof value === 'boolean')
     return resolveSetting(rule!, value as never)
-  if (rule && !settingFits(rule, kind === 'color' ? channels : value))
+  if (rule) checkRule(type, field, kind, value, rule, named)
+  return Array.isArray(value) && kind !== 'color' ? value.slice() : value
+}
+
+/** Refuses `value` of `type`'s field `field` where `rule` does not take it (`settingFits`): a colour
+ *  by its linear channels, read into `channels` (`fits`). */
+function checkRule(
+  type: FieldOwner,
+  field: string,
+  kind: Kind,
+  value: unknown,
+  rule: SettingRule,
+  named: string | undefined,
+) {
+  const colour = kind === 'color'
+  if (!settingFits(rule, colour ? channels : value))
     refuse(
       type,
       field,
-      `must be ${kind === 'color' ? 'a colour whose linear channels are ' : ''}${settingTakes(rule)}, got ${String(value)}`,
+      `must be ${colour ? 'a colour whose linear channels are ' : ''}${settingTakes(rule)}, got ${String(value)}`,
       named,
     )
-  return Array.isArray(value) && kind !== 'color' ? value.slice() : value
 }
 
 /** The kind of `type`'s field `name`, none where `type` takes no field of that name. */

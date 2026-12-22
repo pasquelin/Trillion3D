@@ -7,12 +7,20 @@ import { createHash } from 'node:crypto'
 import { pageWorkerCount } from '../../../../sdk-core/src/page/taskContracts.ts'
 import {
   configurePageWorkers,
+  cutRank,
+  viewPerScan,
   pageWorkStats,
   patientTask,
   releasePageWorkers,
   verifyPageBytes,
+  warmPageWorkers,
   work,
 } from './host.ts'
+import { readFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
+import { join } from 'node:path'
+import { LOAD_PRIORITY, loadRank } from '../streaming/viewBand.ts'
+import { HeldWorker, withHeldWorkers } from '../../session/host/workerPool.fixture.ts'
 import { NodeWorker } from '../../../../../bench/kit/worker.ts'
 import {
   DeadNodeWorker,
@@ -33,6 +41,29 @@ function withCores<T>(n: number, run: () => Promise<T>) {
     if (previous) Object.defineProperty(globalThis, 'navigator', previous)
   })
 }
+
+// First of the file: a task before it reads the module in vain here, Node fetching no file URL, which the loader keeps.
+// A world's first cut found every page worker cold: its code, then the SDK module read and compiled, 100 to 300 ms each (#1677).
+// Mutant, red: `warm` left out of `workCode.ts`'s `share` (no worker before a task).
+test('a world asking to open starts the page workers, each greeted with the compiled module, before any task', (t) =>
+  withHeldWorkers(async () => {
+    const module = readFileSync(join(import.meta.dirname, '../../wasm/kernels.wasm'))
+    t.mock.method(globalThis, 'fetch', async () => new Response(module))
+    releasePageWorkers()
+    configurePageWorkers(2)
+    warmPageWorkers()
+    const greeted = () =>
+      HeldWorker.made.length && HeldWorker.made.every((one) => one.posted.length)
+    for (let i = 0; i < 100 && !greeted(); i++)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    assert.equal(HeldWorker.made.length, pageWorkerCount(availableParallelism(), 2))
+    for (const worker of HeldWorker.made)
+      assert.deepEqual(
+        worker.posted.map((one) => Object.keys(one)),
+        [['sdkWasm']],
+      )
+    releasePageWorkers()
+  }))
 
 test('with no check, the counts are null, not zero, and no pool is open', () => {
   releasePageWorkers()
@@ -101,3 +132,45 @@ test("a task its world's release overtook opens no pool: the main thread reads i
     assert.equal(pageWorkStats().workers, 0, 'a task asked after opens one (here, broken)')
     releasePageWorkers()
   }))
+
+// A cut carried no place in the view: the pool took them first asked, first served (#1677). One view
+// for the page then: the last world made set it, and its close took it from the others, whose cuts
+// ranked by another camera, then all as the first band (#1677). Mutants, each red: `viewStep` read
+// with no view (`view?.()` as a fixed view); the order's view not read (`view` from a global).
+test("a cut ranks by its view band as its own world's view stands when read, the first band with no box or no view", () => {
+  const ahead = [-1, -1, -11, 1, 1, -9],
+    behind = [-1, -1, 9, 1, 1, 11]
+  const pose = { eye: [0, 0, 0], axis: [0, 0, -1] },
+    other = { eye: [0, 0, 0], axis: [0, 0, 1] }
+  const view = () => pose
+  const later = cutRank({ box: behind, view })
+  assert.equal(cutRank({ box: ahead, view })(0), loadRank(0))
+  assert.equal(later(0), loadRank(2))
+  assert.equal(
+    cutRank({ box: behind, view: () => other })(0),
+    loadRank(0),
+    'another world, its own',
+  )
+  assert.equal(later(0), loadRank(2), 'kept by its world, whatever the other')
+  assert.equal(cutRank({ view })(0), loadRank(0), 'no box: the first band, prudent')
+  assert.equal(cutRank({ box: behind, priority: LOAD_PRIORITY.critical, view })(0), loadRank(2, 0))
+  pose.axis = [0, 0, 1]
+  assert.equal(later(0), loadRank(0), 'read again as the view turned')
+  assert.equal(cutRank({ box: ahead })(0), loadRank(0), 'no view: the first band')
+})
+
+// Each worker freed ranked every cut queued, each rank reading the camera anew: N² reads of the view
+// with a meadow's 1800 cuts queued (#1677). Mutant, red: the view read at each rank (`viewPerScan`
+// reading whatever the scan).
+test("a world's view is read once per post of the queue, whatever the number of cuts ranked", () => {
+  let reads = 0
+  const view = viewPerScan(() => (reads++, { eye: [0, 0, 0], axis: [0, 0, -1] }))
+  const ranks = [-11, 9, -11].map((z) => cutRank({ box: [-1, -1, z, 1, 1, z + 2], view }))
+  assert.deepEqual(
+    ranks.map((rank) => rank(1)),
+    [loadRank(0), loadRank(2), loadRank(0)],
+  )
+  assert.equal(reads, 1, 'once for the post')
+  ranks[1](2)
+  assert.equal(reads, 2, 'again at the next')
+})

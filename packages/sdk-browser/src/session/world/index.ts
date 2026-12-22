@@ -10,6 +10,11 @@ export type {
 } from './loading/state.ts'
 export { setLoadingWords } from './loading/pageWords.ts'
 export { LOADING_WORDS, type WorldLoadingStep } from './loading/steps.ts'
+export {
+  LOAD_PRIORITY,
+  type LoadPriority,
+  type LoadPriorityWord,
+} from '../../../../sdk-core/src/contracts/loadPriority.ts'
 export type { FrameInfo, BeforeFrameInfo } from './frames/frames.ts'
 export type { WorldClock } from './frames/worldClock.ts'
 export type { WorldTarget } from './target.ts'

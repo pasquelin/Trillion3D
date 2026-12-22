@@ -54,9 +54,9 @@ walk leaves alone, and the placement's compose slot is the parent's.
 - The two kernels that compose are started with what no frame waits for, in every session
   (`compose/gpuComposeFrame.ts`, `startComposeKernels`): the first parent that moves — at load, or
   brought after the first image — finds them made. A parent takes its first links only once both
-  landed, or before the session's first image, which waits for them (`takesLinks`); after it, a link
-  made while they compile is refused (`Engine.composePlacements` answers false), no frame held, and
-  its owner writes the rows as any row until a later write links them.
+  landed (`takesLinks`): a link made while they compile is refused (`Engine.composePlacements`
+  answers false), no frame held, the first image included, and its owner writes the rows as any row
+  until a later write links them.
 - Only the pose a session opens on, and the rows of a refused link, are written by an owner
   (`partition/follow.ts`, `world/models/models.ts`, `world/poses/poseLinks.ts`); every CPU product
   of a parent's world and a local matrix is the one `multiplyMatrix4`
