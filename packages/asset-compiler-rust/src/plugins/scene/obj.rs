@@ -5,7 +5,7 @@ use super::ufbx::UfbxDriver;
 /// OBJ is a headerless text format: no magic number recognises it, only the extension.
 pub(super) static OBJ: UfbxDriver = UfbxDriver {
     name: "obj",
-    version: "obj-ufbx-0.11.3-gltf-7",
+    version: "obj-ufbx-0.11.3-gltf-8",
     extensions: &["obj"],
     magic: b"",
 };
