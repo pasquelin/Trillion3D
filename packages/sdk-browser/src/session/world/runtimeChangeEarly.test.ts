@@ -12,7 +12,7 @@ for (const name of [
   'a coated object',
   'a depth of field',
   'a motion blur',
-  'the bounce and its screen probes',
+  'the bounce and its view probes',
 ])
   test(`${name}, made right after the first image: no frame is held`, async (t) => {
     const { change, shows, ...world } = ROWS[name]

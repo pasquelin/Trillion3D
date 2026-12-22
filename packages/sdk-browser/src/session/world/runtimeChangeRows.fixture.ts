@@ -215,7 +215,7 @@ export const ROWS: Record<string, Row> = {
     shows: binds(/particle/i),
   },
   'a particle pool': { change: (s) => particles(s), shows: binds(/particle/i) },
-  'the bounce and its screen probes': {
+  'the bounce and its view probes': {
     change: (s) => s.world.runtime.explorer!.setBounce(true),
     shows: binds(/placeUniform/),
     settings: { bounce: false },

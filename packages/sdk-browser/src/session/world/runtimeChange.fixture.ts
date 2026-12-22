@@ -28,6 +28,8 @@ const AFTER = 90,
   SHOWN = 2 * LATE
 
 export type Opened = {
+  /** The programs that land late, by name; each one without it. */
+  only?: RegExp
   /** The change comes right after the first image, what prepare starts behind it (`BEHIND_FIRST`)
    *  still compiling: it lands `LATE` frames after the change. */
   early?: boolean
@@ -57,7 +59,7 @@ export type Seen = {
 
 /** A cube over a floor under a shadowed sun (none where `dark`), drawn past its first image; the
  *  world's own effects, or none where `plain`. */
-export async function opened(t: test.TestContext, { dark, plain, early, settings }: Opened) {
+export async function opened(t: test.TestContext, { dark, plain, early, only, settings }: Opened) {
   const camera = new Camera('perspective')
   camera.position.set(2.2, 1.8, 3.2)
   camera.lookAt(0, 0.4, 0)
@@ -79,7 +81,7 @@ export async function opened(t: test.TestContext, { dark, plain, early, settings
   let late = false
   const due: { at: number; name: string; land: () => void }[] = []
   const { asked, at, names } = ledgerOf(t, world.gpu.device, (name) =>
-    late || (early && BEHIND_FIRST.test(name))
+    (late && (!only || only.test(name))) || (early && BEHIND_FIRST.test(name))
       ? new Promise<void>((land) => due.push({ at: at.frame + LATE, name, land }))
       : undefined,
   )
