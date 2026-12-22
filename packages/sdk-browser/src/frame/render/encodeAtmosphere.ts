@@ -122,8 +122,6 @@ export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
     takeNextAirShape(state)
   }
   airSwapped(rt, state.requests, gpu.atmosphere, gate)
-  // Landed: the lights are written through the air in the image that first draws it.
-  atmosphereShown(rt)
 }
 
 /** Whether every program of `air` this image draws with is compiled, each not swapped in: its own

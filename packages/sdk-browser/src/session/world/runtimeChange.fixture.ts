@@ -46,6 +46,8 @@ export type Opened = {
   stepped?: boolean
   /** The programs that answer `SLOW_MS` late while the world opens, by name. */
   slow?: RegExp
+  /** The programs a change asks land at once, before the image after it. */
+  soon?: boolean
   /** Paints the world opens with, each on a cube of its own. */
   worn?: readonly Paint[]
   /** Any setting the session opens with. */
@@ -74,7 +76,7 @@ export type Seen = {
  *  world's own effects, or none where `plain`. */
 export async function opened(
   t: test.TestContext,
-  { dark, plain, early, only, lateBy = LATE, slow, stepped, worn = [], settings }: Opened,
+  { dark, plain, early, only, lateBy = LATE, slow, stepped, soon, worn = [], settings }: Opened,
 ) {
   const camera = new Camera('perspective')
   camera.position.set(2.2, 1.8, 3.2)
@@ -134,7 +136,7 @@ export async function opened(
     shows: (seen: Seen) => boolean = () => false,
     note: (frame: number) => void = () => {},
   ) => {
-    late = true
+    late = !soon
     const { passes, computePasses } = world.gpu
     const held: string[] = [],
       bound: string[] = [],
@@ -149,6 +151,10 @@ export async function opened(
       )
     for (const pipeline of binds([0, 0])) known.add(pipeline)
     const made = change(stage)
+    if (soon) {
+      world.runtime.beforeFrame()
+      await new Promise((resolve) => setTimeout(resolve, 8))
+    }
     let arrived = -1,
       awaited = false
     for (let i = 0; i < (arrived < 0 ? AFTER + lateBy : arrived + SHOWN); i++) {

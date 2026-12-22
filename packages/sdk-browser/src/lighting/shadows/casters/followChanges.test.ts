@@ -117,7 +117,7 @@ test('an alpha move is taken in place under a casting light, the shadow over its
   const { rt, boxes } = forest()
   const runtime = Object.assign(rt, {
     layout: Object.assign(rt.layout, { clusters: { ...rt.layout.clusters, infoEpoch: 1 } }),
-    vis: { materialTable: { holdsWrites: () => false } },
+    vis: { materialTable: { deferWrites: () => false } },
     run: { gate: { movedInPlace() {} } },
   }) as unknown as WebgpuPagesRuntime
   const alpha = { surfaces: [bark], from: 'mask', to: 'mask' } as const

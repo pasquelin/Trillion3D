@@ -39,8 +39,8 @@ type Twin = {
    *  next asks its programs of the image the one before is in, which is another image then. */
   staged?: true
 }
-/** The record of the surface written. */
-const RECORD = /^write .*material records .*origin: \[0,0,0\]/
+/** The record of the surface written, whichever slot the opening gave it. */
+const RECORD = /^write .*material records /
 const ambient: Change = (s) => add(s, light.ambient({ intensity: 0.1 }))
 const joins = (slot = 22): Twin => ({
   beside: [BESIDE.record(slot), BESIDE.toon, BESIDE.field],
@@ -87,7 +87,13 @@ const APART: Record<string, string> = {
 }
 
 const untouched: Change = () => {}
-type Play = { frames: Work[][]; arrived: number; lands: number[] }
+type Play = {
+  /** The work handed before the change, counted: what two plays of one world must share. */
+  start: string
+  frames: Work[][]
+  arrived: number
+  lands: number[]
+}
 async function play(
   t: test.TestContext,
   { first, ...world }: Opened & { first?: Change },
@@ -101,10 +107,12 @@ async function play(
     await s.changed(untouched)
   }
   s.moving.step = () => void (s.camera.position.x += 0.02)
+  const { passes, computePasses, writes } = s.world.gpu
+  const start = [passes.length, computePasses.length, writes.length].join()
   const take = workOf(s.world.gpu, s.names)
   const frames: Work[][] = []
   const { arrived, lands } = await s.changed(change, shows, () => void frames.push(take()))
-  return { frames, arrived, lands }
+  return { start, frames, arrived, lands }
 }
 
 /** The plays without a change, one for all the rows that open the same world, but a world of paints
@@ -115,11 +123,24 @@ function plainOf(
   name: string,
   world: Opened & { first?: Change },
   plain = untouched,
+  anew = false,
 ) {
   const { worn, ...said } = world
   const key = [JSON.stringify(said), worn && name, world.first, plain].join()
-  if (!plains.has(key)) plains.set(key, play(t, world, plain))
+  if (anew || !plains.has(key)) plains.set(key, play(t, world, plain))
   return plains.get(key)!
+}
+
+/** The play of a row and its twin's, opened on the same work: on a loaded machine an answer of the
+ *  opening may land a frame later, and the two then start on other images. Both are played again. */
+async function pairOf(t: test.TestContext, name: string) {
+  const { change, shows, ahead: _, ...world } = ROWS[name]
+  for (let tries = 0; ; tries++) {
+    const without = await plainOf(t, name, world, TWINS[name]?.plain, tries > 0)
+    const changed = await play(t, world, change, shows)
+    if (without.start === changed.start) return { without, changed }
+    assert.ok(tries < 4, `two openings differ: ${without.start} and ${changed.start}`)
+  }
 }
 
 /** The table of a capture's views names each primitive by its rank in the cut, given in the order the
@@ -138,13 +159,12 @@ function missing(one: readonly string[], other: readonly string[]) {
   })
 }
 
-for (const [name, row] of Object.entries(ROWS))
+for (const name of Object.keys(ROWS))
   if (!(name in APART))
     test(`${name}: the images before its programs landed are those of the world without it`, async (t) => {
-      const { change, shows, ahead: _, ...world } = row
-      const { plain, beside = [], halves = [], staged } = TWINS[name] ?? {}
-      const without = await plainOf(t, name, world, plain)
-      const { frames, arrived, lands } = await play(t, world, change, shows)
+      const { beside = [], halves = [], staged } = TWINS[name] ?? {}
+      const { without, changed } = await pairOf(t, name)
+      const { frames, arrived, lands } = changed
       const until = staged ? lands[0] : arrived
       assert.ok(until > 0, `images before the swap: ${until}`)
       const kept = (said: string[]) =>
