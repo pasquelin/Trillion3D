@@ -234,8 +234,8 @@ casters (static and dynamic merged).
 ## Marking off
 
 With `shadowMarkPixelPages` (true) off, the view marks nothing past the coarse
-pages: no pixel or froxel marking (`encodeMarking`, `viewMarking`), no water depth or transparents'
-front pass ahead of it (`pagedShadowFrontLayer.ts`). A profiling and debugging switch.
+pages: no pixel or froxel marking (`encodeMarking`, `viewMarking`), no pass of the blended layers and
+the water (`encodeLayerMarks`). A profiling and debugging switch.
 
 ## Marking from froxels
 
@@ -251,10 +251,8 @@ froxels, not pixel by pixel (`pagedShadow/froxel/`): 8-pixel screen tiles, depth
   grid cell at its centre that it reaches, the face its centre lies in, at the mip it asks.
 
 Froxel marking leaves one-page-map lights to the coarse marking, culls no pixel facing away from a
-light, takes no page dilation and marks no translucent front layer page. With
-`thinWaterDepthPrepass`, a second pass over the water's pixels (`pagedShadowBuildFroxels` over the
-water's depth, own grid and list) marks the suns' pages, and the local lights' where the water reads
-them (`readsTranslucentLocals`). A list takes at most a froxel per view pixel, held to the device's binding.
+light and takes no page dilation. The blended layers and the water are marked fragment by fragment, as
+under the pixel marking (`layerMarks/layerMarksPass.ts`). A list takes at most a froxel per view pixel, held to the device's binding.
 
 ## The projection is two passes
 

@@ -94,8 +94,8 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   device granting 23 sampled textures per stage (`grantsTranslucentReflection`), environment alone
   otherwise. Its front pass writes covering depth alone.
 - Front pass draws only where a feature reads what it writes: `reflectionFrontLayer`, depth
-  pyramid's transparents fold (`hizFoldTransparents`) or shadow pages translucent surfaces mark
-  (`shadowTranslucentQuality` 1, `markingFrontLayer`).
+  pyramid's transparents fold (`hizFoldTransparents`) or the suns' shadow projected on the
+  layer (`shadowTranslucentQuality` 1, `projectsFrontSuns`).
 - Front layer lit by the sampled lighting (`sampledLightsFrontLayer`) writes five targets, 40 colour
   bytes a sample. A device holding fewer (WebGPU's default 32) draws it in two passes over the same
   runs: covering depth, flags, normal and lobes first, depth written; then base colour alone, depth

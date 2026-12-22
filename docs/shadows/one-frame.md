@@ -39,17 +39,22 @@ lighting pass (`modules/shadows/pagedShadow/frame/enginePagedShadow.ts`, `pagedS
 
 3. Page address update, carrying last frame's pages to this frame's ids
    (`modules/shadows/pagedShadow/pageManagementPass.ts:encodePagedShadowPageCarry`).
-4. Page marking (`modules/shadows/pagedShadow/markingPass.ts`, `pagedShadow/markingWgsl.ts`). It also marks the
-   pages the surfaces in front of the pixels read, drawn just before it
-   (`modules/shadows/pagedShadow/frame/pagedShadowFrontLayer.ts`): the nearest translucent surface with
-   `shadowTranslucentQuality` 1 and pixel marking, and the water. Rules:
-   - Every sun's clipmap, and the local lights' maps where these surfaces read them
-     (`readsTranslucentLocals`).
+4. Page marking (`modules/shadows/pagedShadow/markingPass.ts`, `pagedShadow/markingWgsl.ts`): the coarse
+   pages, then those of the opaque pixels or froxels. Then one more pass draws the blended surfaces and
+   the water, into no colour and no depth (`modules/shadows/pagedShadow/layerMarks/layerMarksPass.ts`),
+   at either quality of `shadowTranslucentQuality`. Rules:
+   - Every layer marks, not the nearest alone, at one pixel of each marking stride. A fragment the
+     opaque surfaces hide, one a cutout drops and one no light lights mark nothing.
+   - Every sun's clipmap, and the local lights' maps for a surface that reads them
+     (`translucentReadsOf`, the read's own rule).
    - At the point the read uses: a traced surface is pushed along its shading normal, after its normal
-     map (`pagedShadowReceiverPoint`, the read's own); a sampled water, or a thin surface, is not pushed.
+     map (`pagedShadowReceiverPoint`, the read's own); a sampled or thin surface is not pushed.
    - At the level the read starts at (`pagedShadowStartLevel`, the read's own), the depth of field's
-     bias added for a traced read. So no read starts coarser than the page marked.
-   - Only the nearest translucent layer is marked: a layer behind it reads what is mapped.
+     bias added for a traced read. So a read starts no coarser than the page marked at its pixel.
+   - Limits: a page that only pixels between two strides see is not asked, nor any page while the
+     pass's program compiles; a page the pool cannot hold is read coarser.
+   - Asked in excess: pages of a fully clear texel, of a back face the blend then drops, of the water inside an exclusion
+     volume, and of a layer the sampled lighting lights.
 5. Page allocation (`modules/shadows/pagedShadow/pageManagementPass.ts:encodePagedShadowPageMapping`, `modules/shadows/pagedShadow/poolPagesWgsl.ts`).
 6. The shadow raster: one cull over every caster and map view, each view selecting its own level
    of detail, then one raster (`render/renderPass.ts`).
