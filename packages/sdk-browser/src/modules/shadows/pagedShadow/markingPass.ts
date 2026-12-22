@@ -667,7 +667,8 @@ export interface PagedShadowMarking {
   encode(pass: GPUComputePassEncoder, frame: PagedShadowMarkingFrame): void
   /** The marking's parameters, those of the frame encoded last: what the blended surfaces' marks read (`layerMarks/layerMarksPass.ts`). */
   readonly params: GPUBuffer
-  /** The target of the blended layers' marks at `size` cells, kept for that size; none past the device's texture edge. */
+  /** The target of the blended layers' marks, of `size` cells at least: the largest asked is kept, so that a view and a capture that
+   *  alternate make none again — nothing is read of it, and each draws within its own viewport. None past the device's texture edge. */
   layerCells(size: readonly [number, number]): GPUTextureView | undefined
   /** The atlas buffer of the classic shadow maps' tiles (`ATLAS_MAP_WORDS` a map), written by the dense marking; none while the maps are virtual or the marking did not run this frame (its pipeline compiling). */
   atlasBuffer(): GPUBuffer | undefined
@@ -1298,8 +1299,12 @@ export function createPagedShadowMarking(
   return {
     encode: (pass, frame) => encodeMarking(state, pass, frame),
     params,
-    layerCells: (size) =>
-      (state.layerCells = sizedTexture(device, state.layerCells, size, layerCellsSpec()))?.view,
+    layerCells([width, height]) {
+      const [heldWidth, heldHeight] = state.layerCells?.size ?? [0, 0]
+      const size = [Math.max(width, heldWidth), Math.max(height, heldHeight)] as const
+      return (state.layerCells = sizedTexture(device, state.layerCells, size, layerCellsSpec()))
+        ?.view
+    },
     atlasBuffer: () => (state.dense.marked ? state.dense.rects : undefined),
     destroy: () => releaseMarking(state),
   }
