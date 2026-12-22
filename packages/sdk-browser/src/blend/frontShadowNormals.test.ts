@@ -19,13 +19,7 @@ installGpuGlobals()
  *  `frontLayer` says, the translucent surfaces' shadow traced (`quality`), a sun casting (`suns`),
  *  and the stages it starts — `shaded` the variant whose lit fragments that do not reflect write their
  *  normal too. */
-function session(
-  quality: number,
-  suns: number,
-  frontLayer = false,
-  frontOutputs = 0,
-  { locals = 0, localShadows = false } = {},
-) {
+function session(quality: number, suns: number, frontLayer = false, frontOutputs = 0) {
   const started: string[] = []
   const rt = {
     gpu: { reflection: { front: { wanted: true }, settings: () => ({ frontLayer }) } },
@@ -44,12 +38,8 @@ function session(
       frontOutputs,
       waterItems: [],
     },
-    setup: { translucentShadow: { quality, localShadows } },
-    lights: {
-      store: { unlit: false, shadowedSuns: suns, shadowedLocals: locals },
-      pagedShadow: {},
-      buffer: {},
-    },
+    setup: { translucentShadow: { quality } },
+    lights: { store: { unlit: false, shadowedSuns: suns }, pagedShadow: {}, buffer: {} },
     views: { active: { overrides: { lighting: true } } },
     run: {},
     context: {},
@@ -70,14 +60,6 @@ test("the front pass writes the layer's normals where the translucent surfaces' 
   // A reflecting layer's pass: the shaded variant where the sun's shadow is traced, the plain one ahead for the sun that stops.
   assert.deepEqual(session(1, 1, true), ['1 shaded', '1'])
   assert.deepEqual(session(0, 1, true), ['1'])
-})
-
-test("the front pass writes the layer's normals for the marks of the local lights its fragments read, without a sun", () => {
-  const lamp = { locals: 1, localShadows: true }
-  assert.deepEqual(session(1, 0, false, 0, lamp), ['1 shaded', '0'])
-  // The project and its surfaces read no shadow of a local light: none is marked, the layer keeps its depth alone.
-  assert.deepEqual(session(1, 0, false, 0, { locals: 1 }), ['0', '1 shaded'])
-  assert.deepEqual(session(0, 0, false, 0, lamp), [])
 })
 
 test("the shaded front stage writes a lit fragment's normal under the diffuse flag where it does not reflect", () => {

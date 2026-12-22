@@ -118,9 +118,6 @@ export const waterGroupLayout = (device: GPUDevice, pass: WaterBlendPass, exclus
 export interface WaterPipelines {
   /** Each, none until it is compiled: the draw that needs it is skipped. */
   depth(rank: number): GPURenderPipeline | undefined
-  /** The depth and the receivers beside it (`fsWaterReceiver`), drawn ahead of the page marking in a program whose water traces its
-   *  shadows (`receivers`); none in another. */
-  readonly receivers: ((rank: number) => GPURenderPipeline | undefined) | undefined
   shade(rank: number, writesDepth: boolean): GPURenderPipeline | undefined
   composite(tiled: boolean): GPURenderPipeline | undefined
   /** Whether the shading writes the separated sun beside. */
@@ -171,8 +168,7 @@ function compositePipelines(device: GPUDevice, module: GPUShaderModule, blend: G
 }
 
 /** The water pipelines of the blend program `module`, whose bind group is `layout`; `feedback`
- *  whether its pipelines write the virtual textures' request, `separate` whether the program keeps the sun apart, `traces` whether its
- *  water traces its shadows (`waterTraces`): the depth pass that writes the receivers is then made too. */
+ *  whether its pipelines write the virtual textures' request, `separate` whether the program keeps the sun apart. */
 export function createWaterPipelines(
   device: GPUDevice,
   module: GPUShaderModule,
@@ -180,7 +176,6 @@ export function createWaterPipelines(
   feedback: boolean,
   separate: boolean,
   world: BlendVariant = PLAIN_VARIANT,
-  traces = false,
 ): WaterPipelines {
   const { exclusion } = world
   const prepared = (
@@ -199,11 +194,13 @@ export function createWaterPipelines(
       groups,
     ).map((descriptor) => preparedPipeline(device, descriptor))
   // The depth pass runs before the lights: it binds no reflection group, an empty one holds its place before the volumes' table.
-  const depthGroups = exclusion ? [emptyLayout(device), waterTableLayout(device)] : []
-  const depth = prepared('fsWaterDepth', [], true, layout, depthGroups)
-  const receivers = traces
-    ? prepared('fsWaterReceiver', [{ format: WATER_NORMALS_FORMAT }], true, layout, depthGroups)
-    : []
+  const depth = prepared(
+    'fsWaterDepth',
+    [],
+    true,
+    layout,
+    exclusion ? [emptyLayout(device), waterTableLayout(device)] : [],
+  )
   const colour = waterShadeTargets(feedback, separate)
   // The shading on the part of the blend group it reads (`waterBlendLayout`), the reflection's group and its part of the water's.
   const shadeBlend = waterBlendLayout(device, layout, 'shade')
@@ -213,12 +210,11 @@ export function createWaterPipelines(
     prepared('fsWater', colour, true, shadeBlend, groups),
   ]
   const composite = compositePipelines(device, module, layout)
-  const programs = [...depth, ...receivers, ...shade.flat(), ...composite]
+  const programs = [...depth, ...shade.flat(), ...composite]
   return {
     separate,
     exclusion,
     depth: (rank) => depth[cullOf(rank)].get(),
-    receivers: traces ? (rank) => receivers[cullOf(rank)].get() : undefined,
     shade: (rank, writesDepth) => shade[+writesDepth][cullOf(rank)].get(),
     composite: (tiled) => composite[+tiled].get(),
     programs,

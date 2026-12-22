@@ -40,14 +40,11 @@ const GRID = fieldLayout('PagedShadowFroxelGrid', [
   ['capacity', 'u32'],
   ['viewRectMin', 'vec2u'],
   ['viewSize', 'vec2u'],
-  ['markLocalLights', 'u32'],
 ] as const)
 export const PAGED_SHADOW_FROXEL_GRID_BYTES = 4 * GRID.words
 
 /** What the grid is made from: the view's +z-forward view-to-clip (column-major, `pagedShadowForwardZViewToClip`),
- *  its size and rect, the matrix that takes its space to the shifted one, the room the list has and
- *  whether its froxels mark the local lights' pages beside the suns' (the thin water's marks
- *  the suns' alone: the water takes no shadow from a local light). */
+ *  its size and rect, the matrix that takes its space to the shifted one and the room the list has. */
 export interface FroxelGridInputs {
   viewToClip: ArrayLike<number>
   perspective: boolean
@@ -55,7 +52,6 @@ export interface FroxelGridInputs {
   viewSize: readonly [number, number]
   viewToShifted: ArrayLike<number>
   capacity: number
-  markLocalLights: boolean
 }
 
 /** Writes the grid into `out` (`PAGED_SHADOW_FROXEL_GRID_BYTES`): a froxel a tile
@@ -90,7 +86,6 @@ export function writeFroxelGrid(out: ArrayBuffer, input: FroxelGridInputs) {
   u[at.viewRectMin + 1] = input.viewRectMin[1]
   u[at.viewSize] = width
   u[at.viewSize + 1] = height
-  u[at.markLocalLights] = input.markLocalLights ? 1 : 0
 }
 
 /**

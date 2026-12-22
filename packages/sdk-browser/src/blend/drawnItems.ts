@@ -20,7 +20,7 @@ export const drawnBlendItems = ({
  * take from then on is what a session that never held a blend leaves them, set once, at the turn:
  * no run (`runCount`, which the water and the translucent light volume read besides the pass), and a
  * front layer no image's pass drew — its stamps zero, as before any (`frontStamp`) —, so that
- * neither this image nor the page marking that reads the image before's (`markingFrontLayer`) takes
+ * neither this image nor one that reads the image before's takes
  * the last blended front depth; every other reader of the layer takes it only where this very
  * image's pass drew it. Its textures stay at the size the scene's blends asked (`sceneBlends`) for
  * the move back, which draws at the next image: sized down, the frame's whole set of targets would

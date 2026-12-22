@@ -1,29 +1,12 @@
-// The water depth drawn ahead of the lights (`encodeWaterDepth`) is the page marking's to read for the
-// image it was drawn for, and no other; targets remade hold none. The targets follow the scene's depth
-// whose whole extent the water's depth copies, its height as its width.
+// The water's targets follow the scene's depth, whose whole extent the water's depth copies, its height as its width.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { waterDepthMarked, waterTargetsOf, type WaterTargets } from './waterTargets.ts'
+import { waterTargetsOf } from './waterTargets.ts'
 
 installGpuGlobals()
-
-const waterDepth = {} as GPUTextureView,
-  targetsOf = () => ({ depthAheadFor: 0, views: { waterDepth } }) as unknown as WaterTargets
-const runtime = (frame: number, waterTargets?: WaterTargets) =>
-  ({ run: { frame }, blendState: { waterTargets } }) as unknown as WebgpuPagesRuntime
-
-test('the water depth drawn ahead is read for its image alone', () => {
-  const targets = targetsOf()
-  assert.equal(waterDepthMarked(runtime(1)), undefined, 'no targets yet')
-  assert.equal(waterDepthMarked(runtime(1, targets)), undefined, 'nothing drawn yet')
-  targets.depthAheadFor = 4
-  assert.equal(waterDepthMarked(runtime(4, targets)), targets)
-  assert.equal(waterDepthMarked(runtime(5, targets)), undefined, 'the next image draws again')
-  assert.equal(waterDepthMarked(runtime(4, targetsOf())), undefined, 'remade targets hold none')
-})
 
 test("the targets are remade when the scene's depth changes its height alone, the render size kept", () => {
   const device = fakeDevice().device as unknown as GPUDevice

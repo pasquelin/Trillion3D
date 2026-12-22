@@ -90,6 +90,28 @@ const blendReadWgsl = (sun: string, local: string, localAny: boolean, localShado
   return `\n let channel=shadowSliceRecord(slice);${directional}${gate}\n if(shadowSkipSun&&pagedShadowView.lights[channel].kind==LIGHT_KIND_DIRECTIONAL){return 1.0;}${read}`
 }
 
+/**
+ * How a fragment of a program that reads its shadows as `read` reads each kind of light, as WGSL expressions over the surface's marks
+ * `bits`: whether the suns' shadow (`sun`) and the local lights' (`local`) is the trace, whether a local light's reaches it at all
+ * (`reachesLocal`). Always where the project's switch says, where the surface's mark does, else never: one sample. The one rule of the read
+ * (`blendShadowWgsl`) and of the marks of the pages it reads (`../../modules/shadows/pagedShadow/layerMarks/layerMarksWgsl.ts`).
+ */
+export function translucentReadsOf(
+  { quality, localShadows, classic, materials: asked }: TranslucentShadow,
+  bits = 'translucentShadowBits',
+) {
+  const materials = asked ?? NO_TRANSLUCENT_MATERIAL_SHADOW,
+    always = classic || quality > 0
+  const where = (on: boolean, asks: boolean, mark: number) =>
+    on ? 'true' : asks ? `(${bits}&${mark}u)!=0u` : 'false'
+  const { directionalTrace, localTrace, local } = TRANSLUCENT_SHADOW_MARK
+  return {
+    sun: where(always, materials.directionalTrace, directionalTrace),
+    local: where(always, materials.localTrace, localTrace),
+    reachesLocal: where(localShadows, materials.local, local),
+  }
+}
+
 /** The shadow read of a blend pass: one sample or the trace of its fragment. */
 const blendShadowWgsl = (options: BlendShadowOptions) => {
   const {
@@ -110,12 +132,7 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
   const kinds =
     (options.kinds ?? PAGED_SHADOW_TRACE_KINDS_BOTH) &
     (localAny ? PAGED_SHADOW_TRACE_KINDS_BOTH : PAGED_SHADOW_TRACE_KINDS_SUN)
-  // Whether each kind of light is read by the trace, as an expression of the fragment: always
-  // where the project's switch says, where the surface's mark does, else never (one sample).
-  const traceOf = (asks: boolean, mark: number) =>
-    classic || quality > 0 ? 'true' : asks ? `(translucentShadowBits&${mark}u)!=0u` : 'false'
-  const sun = traceOf(materials.directionalTrace, TRANSLUCENT_SHADOW_MARK.directionalTrace)
-  const local = traceOf(materials.localTrace, TRANSLUCENT_SHADOW_MARK.localTrace)
+  const { sun, local } = translucentReadsOf({ quality, localShadows, classic, materials })
   const reads = localAny ? [sun, local] : [sun]
   const label = `directShadowWgsl(${pagedShadowBindingsLabel(pagedShadow)}, ${pagedShadowTraceBindingsLabel(trace)}, ${kinds}, ${quality > 0}, ${localShadows}${classic ? ', classic' : ''}${materialsLabel(materials)}${edges === undefined ? '' : `, edges ${edges}`})`
   if (!kinds) {

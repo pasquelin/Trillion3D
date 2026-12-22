@@ -135,7 +135,7 @@ function letGoImageInputs(scratch: NonNullable<EnginePagedShadow['frameScratch']
   view.depth = view.normalRough = view.flags = undefined as never
   view.view = view.directLights = view.tileLights = view.lightGrid = undefined as never
   view.lightPagedShadowIds = view.sunMapIds = undefined as never
-  view.front = view.water = view.hair = view.samples = view.frontSamples = undefined
+  view.hair = view.samples = view.frontSamples = undefined
   marking.view = undefined
 }
 
