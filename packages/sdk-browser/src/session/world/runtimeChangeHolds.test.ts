@@ -23,13 +23,16 @@ for (const [name, { change, shows, ahead, first, ...world }] of Object.entries(R
     assert.equal(arrived < LATE, !!ahead, `the change came at frame ${arrived}`)
   })
 
-for (const name of [
-  'a surface that comes to emit',
-  'a surface cut out in place',
-  'a coat written in place',
-])
-  test(`${name}: a page's read waits for its programs, never taking the former surface`, async (t) => {
+const LIT = /^(DIRECT|BOUNCE)_/
+for (const [name, only] of [
+  ['a surface that comes to emit'],
+  ['a surface cut out in place'],
+  ['a coat written in place'],
+  // Its classes made, its lit program alone still compiling.
+  ['a coat written in place', LIT],
+] as const)
+  test(`${name}: a page's read waits for its ${only ? 'lit program' : 'programs'}, never taking the former surface`, async (t) => {
     const { change, shows } = ROWS[name]
-    const { awaited } = await (await opened(t, {})).changed(change, shows)
+    const { awaited } = await (await opened(t, { only })).changed(change, shows)
     assert.ok(awaited)
   })
