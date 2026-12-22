@@ -87,8 +87,7 @@ export function rangeKey(url: string, offset: number, length: number) {
   return address.href
 }
 
-/** What a range's answer tells the store: its headers, and whether it came from another origin.
- *  @internal */
+/** What a range's answer tells the store: its headers, and whether it came from another origin. */
 export type RangeAnswer = { readonly headers: Headers; readonly crossOrigin: boolean }
 
 /** The ranges a page keeps and reads back. */
