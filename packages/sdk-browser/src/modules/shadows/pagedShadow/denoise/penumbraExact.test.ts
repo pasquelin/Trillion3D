@@ -1,11 +1,11 @@
 // The penumbra a sun's disk spreads its shadow by (`penumbraWgsl.ts`) held to the exact share of the disk a straight edge leaves:
-// its width, on every lean of the surface and at every size, and no step of it from a tile to the next (as the light turns:
+// its width, on every lean of the surface and at every size, and no step of it from a tile to the next (facing the eye and leaning:
+// `penumbraFacing.fixture.ts`, `penumbraLeaning.test.ts`; as the light turns:
 // `penumbraTurned.fixture.ts`; at the narrowest: `penumbraNarrow.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { unit, type Vec3 } from '../../../../../../math/src/vector/vectorTuple.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
-import { EDGE, penumbraOf, breadth, mean, litShare, penumbraError } from './penumbra.fixture.ts'
+import { EDGE, penumbraOf, breadth, mean, litShare } from './penumbra.fixture.ts'
 
 test('the penumbra is the disk across the light: an oblique light stretches it over the wall', () => {
   // The light at 45° in the plane of the row: a step along the wall is 0.71 of one across the light.
@@ -25,30 +25,6 @@ test('the penumbra is the disk across the light: an oblique light stretches it o
     const exact = breadth(Array.from({ length: 25 }, (_, i) => litShare(4.5 + i - EDGE, radius)))
     assert.ok(broad > 0.85 * exact && broad < 1.1 * exact, `${light}: ${broad} against ${exact}`)
   }
-})
-
-// The disk was read a quarter of its radius short, its rim softened inward alone.
-test('facing the eye and the sun, a straight edge’s penumbra is the exact one within 7.5 255ths on average', () => {
-  for (const ramp of [1.5, 2]) {
-    const errors = [4, 5, 6, 7, 8].map((radius) => penumbraError(radius, ramp))
-    assert.ok(mean(errors) < 7.5, `edge ${ramp}: ${errors}`)
-  }
-})
-
-// A ground seen from a person's height, under a low sun: the disk is a thin ellipse in the screen. Read over a circle, most
-// of what is read is off it and weighs nothing.
-test('on a surface leaning from the eye and the sun, the shadow spreads over the disk’s own ellipse', () => {
-  const errors: number[] = []
-  // Leaning up, then along a diagonal of the screen, whose ellipse a mirrored axis would lay across.
-  const leans: [Vec3, number[]][] = [
-    [unit([0, 1, 1]), [0, 1, -1.8]],
-    [unit([0, 1, 0.4]), [0, 1, -1.8]],
-    [unit([0.7, 0.7, 0.5]), [0, 1]],
-  ]
-  for (const [normal, sides] of leans)
-    for (const side of sides)
-      errors.push(penumbraError(4, 1.5, normal, unit([normal[0] + side, normal[1], normal[2]])))
-  assert.ok(mean(errors) < 11, `${errors}`)
 })
 
 // A penumbra wider than a tile is gathered over its whole width (`dnPenumbraFlag`), where a reach of a tile cut it.

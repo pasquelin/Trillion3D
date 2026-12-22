@@ -12,14 +12,21 @@ const edge = (x: number, y: number) =>
 const distance = (x: number, y: number) => (edge(x, y) < 1 ? (4 * pixel) / 0.1 : -1)
 const FACING: Vec3 = [0, 0, 1]
 
-/** One proof for the light, or the surface, that `turned`. */
-export const turnedProofs = (turned: 'light' | 'surface') => {
-  for (const [normal, light] of [
+/** The surfaces and their light: those that face the eye, and those that lean. */
+const SURFACES = {
+  facing: [
     [FACING, FACING],
     [FACING, unit([0.5, 0.5, 1])],
+  ],
+  leaning: [
     [unit([0.2, 0.2, 1]), unit([0.2, 0.2, 1])],
     [unit([0, 1, 0.4]), unit([0, 1, 0.4])],
-  ] as const)
+  ],
+} as const
+
+/** A proof for each of the `surfaces`, for the light, or the surface, that `turned`. */
+export const turnedProofs = (turned: 'light' | 'surface', surfaces: keyof typeof SURFACES) => {
+  for (const [normal, light] of SURFACES[surfaces])
     test(`the ${turned} turned by a twentieth of a degree moves no share by more than two 255ths: ${normal.map((v) => v.toFixed(1))} under ${light.map((v) => v.toFixed(1))}`, () => {
       const worst = { step: 0, at: '' }
       for (const toward of [0, 0.8, 1.6, 2.4]) {

@@ -133,17 +133,20 @@ export function drawPenumbra(inputs: PenumbraInputs) {
     }
     return cells.get(`${at},${layer}`) ?? [0, 0, 0, 0]
   }
-  const passOf = (phase: number[], dnSrc: PenumbraInputs['dnSrc']) => {
+  const passOf = (phase: number[], dnSrc: PenumbraInputs['dnSrc'], counting = false) => {
     const out = new Map<string, number>()
-    let asked = -1
+    let asked = (_lane: number) => false
     // The group's cells, their reads counted: each is one turn of a pixel's loops.
     let turns = 0
-    const pnHeld = new Proxy(zeros(1000, 4), {
-      get: (held, at) => {
-        if (typeof at === 'string' && at !== 'length') turns++
-        return Reflect.get(held, at)
-      },
-    })
+    const plain = zeros(1000, 4)
+    const pnHeld = !counting
+      ? plain
+      : new Proxy(plain, {
+          get: (held, at) => {
+            if (typeof at === 'string' && at !== 'length') turns++
+            return Reflect.get(held, at)
+          },
+        })
     const { pagedShadowDenoise } = shaderRun<{ pagedShadowDenoise: Entry }>(
       inputs.whole ? FILTER : ASKED,
       ['pagedShadowDenoise'],
@@ -157,11 +160,11 @@ export function drawPenumbra(inputs: PenumbraInputs) {
         },
         ...{ pnHeld, pnDown: 0, pnAcross: 0, pnLean: 0, pnBeside: 0, pnLongest: 0 },
         pnTwofold: 0,
-        pnAsked: (lane: number) => lane === asked,
+        pnAsked: (lane: number) => asked(lane),
       },
     )
-    /** Runs the group of the listed tile of place `i` for its lane `of`: the reads its lanes made, a pixel. */
-    const group = (i: number, layer: number, of = -1) => {
+    /** Runs the group of the listed tile of place `i` for the lanes `of`: the reads its lanes made, a pixel. */
+    const group = (i: number, layer: number, of = asked) => {
       const from = reads.filter
       const wid = [i % 1024, i >> 10, layer]
       asked = of
@@ -174,7 +177,7 @@ export function drawPenumbra(inputs: PenumbraInputs) {
       turnsAt: (x: number, y: number, layer = 0) => {
         turns = 0
         const i = listed.indexOf(Math.floor(y / 8) * across + Math.floor(x / 8))
-        if (i >= 0) group(i, layer, (y % 8) * 8 + (x % 8))
+        if (i >= 0) group(i, layer, (lane) => lane === (y % 8) * 8 + (x % 8))
         return turns
       },
       at: (x: number, y: number, layer = 0) => {
@@ -183,13 +186,20 @@ export function drawPenumbra(inputs: PenumbraInputs) {
         const key = `${[x, y]},${layer}`
         const held = inputs.whole ? out.get(key) : drawn.get(key)
         if (held !== undefined) return held
-        group(i, layer, (y % 8) * 8 + (x % 8))
-        drawn.set(key, out.get(key)!)
+        // Of the group's lanes, those of the pixel's row and column: a proof reads along one.
+        const lined = (lane: number) => lane % 8 === x % 8 || lane >> 3 === y % 8
+        group(i, layer, lined)
+        for (let lane = 0; lane < PIXELS; lane++) {
+          const [px, py] = [x - (x % 8) + (lane % 8), y - (y % 8) + (lane >> 3)]
+          const its = `${[px, py]},${layer}`
+          if (lined(lane) && out.has(its)) drawn.set(its, out.get(its)!)
+        }
         return out.get(key)!
       },
     }
   }
   const filter = passOf(dn.phase, dnSrc)
+  const counting = passOf(dn.phase, dnSrc, true)
   /** The share the copy pass leaves in the mask, of the filter's own. */
   const copied = passOf([0, 1, 0, 0], {
     load: ([x, y]: number[], layer: number) => [filter.at(x!, y!, layer), 0, 0, 1],
@@ -199,7 +209,7 @@ export function drawPenumbra(inputs: PenumbraInputs) {
     listed.reduce((sum, _, i) => sum + filter.group(i, 0), 0) / listed.length +
     (4 * reduced.length) / listed.length
   return {
-    ...{ at: filter.at, copied: copied.at, turnsAt: filter.turnsAt, readsAPixel },
+    ...{ at: filter.at, copied: copied.at, turnsAt: counting.turnsAt, readsAPixel },
     ...{ flags, listed, reduced, args, across },
   }
 }
