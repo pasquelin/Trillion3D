@@ -203,3 +203,16 @@ test('a capture that may miss an object is left out, said, and sets nor holds no
   assert.doesNotThrow(() => refuseNothingJudged(nothing, true))
   assert.doesNotThrow(() => refuseNothingJudged(null, false))
 })
+
+test('two plays held to each other judge something though one capture is void (#1710)', async (t) => {
+  const { segments, ghost } = run(t)
+  const [sound, other] = segments[0].captures
+  const holed = other.map((c) => (c.frame === 2 ? { ...c, incomplete: 'an object joining' } : c))
+  const block = await judge(
+    { segments: [{ name: 'walk', captures: [sound, holed] }] },
+    { ...ghost, mode: 'aa' },
+    null,
+  )
+  assert.deepEqual([block.aa.length, block.paths.length, block.voids.length], [2, 0, 1])
+  assert.doesNotThrow(() => refuseNothingJudged(block, false))
+})
