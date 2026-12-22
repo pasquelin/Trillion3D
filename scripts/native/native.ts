@@ -4,10 +4,9 @@
 // `golden-check`, which `../check/check-changed.ts` runs; crate folders named after the command run those
 // crates alone. `TRILLION3D_TEST_SHARD=<index>/<count>` makes `test` run that share of each crate's
 // tests (`test-share.ts`): the CI splits them over its runners.
-import { spawnSync } from 'node:child_process'
 import { NATIVE_CRATES, type NativeCrate } from './native-crates.ts'
-import { run } from '../check/run.ts'
-import { listedTests, readShare, shareOf } from './test-share.ts'
+import { run, runChecked } from '../check/run.ts'
+import { listedTests, readShare, type Share, shareOf } from './test-share.ts'
 
 const features = (crate: NativeCrate) => (crate.allFeatures ? ['--all-features'] : [])
 const manifest = (crate: NativeCrate) => ['--manifest-path', `${crate.path}/Cargo.toml`]
@@ -67,14 +66,9 @@ for (const crate of named.length ? named : NATIVE_CRATES) {
 
 /** Runs one share of `crate`'s tests. An empty share runs nothing: with no name, Cargo would run
  *  every test. */
-function runShare(crate: NativeCrate, share: { index: number; count: number }) {
-  const listing = spawnSync('cargo', [...test(crate), '--', '--list', '--format', 'terse'], {
-    encoding: 'utf8',
-    maxBuffer: 1 << 26,
-    stdio: ['ignore', 'pipe', 'inherit'],
-  })
-  if (listing.status !== 0) process.exit(listing.status ?? 1)
-  const all = listedTests(listing.stdout)
+function runShare(crate: NativeCrate, share: Share) {
+  const list = [...test(crate), '--', '--list', '--format', 'terse']
+  const all = listedTests(runChecked('cargo', list, { stdio: ['ignore', 'pipe', 'inherit'] }))
   const names = shareOf(all, share)
   console.log(`${crate.path}: ${names.length} of ${all.length} tests, share ${share.index}`)
   if (names.length) run('cargo', [...test(crate), '--', '--exact', ...names], env)

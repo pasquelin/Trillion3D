@@ -1,4 +1,4 @@
-// The gates of `pnpm run validate`, in four groups. The CI runs one job per group, in parallel (the
+// The gates of `pnpm run validate`, in five groups. The CI runs one job per group, in parallel (the
 // unit group once per shard of the suite), and reports their outcome under a single `validate`
 // check (`.github/workflows/quality.yml`); `pnpm run validate` runs the same gates in order, so the
 // local gate and the CI cannot drift.
@@ -17,8 +17,7 @@
 //              reads the types of the whole tree, the tools' `trillion3d` from the build, so it
 //              comes after `build`. `check:material-reads` belongs here too: it reads the
 //              TypeScript alone and its probe takes minutes, a lane no Rust waits on;
-//   native-lint  Clippy, and the rules printed from TypeScript into the other languages
-//              (`check:shared-rules`), whose Rust it formats with the toolchain's `rustfmt`;
+//   native-lint  Clippy;
 //   native    the Rust tests, which read the scene caches the compiled compiler cooks
 //              (`committed_colliders_hold_their_published_tolerance`); the CI splits them over its
 //              runners (`TRILLION3D_TEST_SHARD`, `../native/test-share.ts`);
@@ -66,6 +65,7 @@ export const VALIDATE_GROUPS = {
     'check:webgpu-only',
     'check:sdk-facade',
     'check:rule-meanings',
+    'check:shared-rules',
     ...TREE_GATES,
   ],
   typescript: [
@@ -80,7 +80,7 @@ export const VALIDATE_GROUPS = {
     'check:slow-tests',
     'check:material-reads',
   ],
-  'native-lint': ['lint:native', 'check:shared-rules'],
+  'native-lint': ['lint:native'],
   native: ['build:native', 'compile:caches', 'test:native'],
   unit: ['build:native', 'build', 'test', 'test:unfinished'],
 } as const satisfies Record<string, readonly string[]>
