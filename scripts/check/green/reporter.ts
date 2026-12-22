@@ -63,11 +63,12 @@ function recorder(root: string, logs: string, env: NodeJS.ProcessEnv = process.e
       : whole
         ? undefined
         : 'a test failed, was skipped or is to do'
-    // The time of a file that ran in part says nothing of the whole.
-    if (!partly && run.took) record.took(test, run.took)
     if ('unknown' in run) record.notGreen(test, run.unknown)
     else if (partly) record.notGreen(test, partly)
     else record.green(test, environment, run.digest, run.inputs)
+    // After `notGreen`, which drops the time held so far. The time of a file that ran in part says
+    // nothing of the whole.
+    if (!partly && run.took) record.took(test, run.took)
   }
   const settleAll = (last: boolean): void => {
     for (const [file, whole] of pending) settle(file, whole, last)

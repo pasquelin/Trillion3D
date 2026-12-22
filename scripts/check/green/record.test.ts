@@ -146,8 +146,11 @@ test('a test red on inputs it was green on leaves the record, and a line cut sho
     'null\n1\n[]\n["green","reads.test.ts"]\n["took","a"]\n["green","reads.te',
   )
   write('reads.test.ts', `${HEAD}test('fails', () => { throw new Error('no') })`)
+  assert.ok(readRecord(recordPath(root)).times.has('reads.test.ts'))
   run(['reads.test.ts'])
-  assert.deepEqual([...readRecord(recordPath(root)).tests.keys()], ['writes.test.ts'])
+  const { tests, times } = readRecord(recordPath(root))
+  assert.deepEqual([...tests.keys()], ['writes.test.ts'])
+  assert.ok(!times.has('reads.test.ts'), 'its time of before says nothing of the file as it is')
   assert.deepEqual(green(), ['writes.test.ts'])
 })
 

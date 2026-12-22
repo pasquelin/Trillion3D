@@ -48,11 +48,10 @@ module it loads, barrels and dynamic imports among them, every file, folder and 
 it looks at. A file that ran whole and passed is recorded with the digest of all of it, of the
 lockfile, of Node.js and of the machine. The test runs again as soon as one of them differs. It also
 runs again, always, when its inputs cannot be known: it failed, skipped a test, has a test to do or
-unfinished, started another program, opened a network connection, or a file it read changed as it
+unfinished, started another program, opened a network connection, loaded a native addon, or a file it read changed as it
 ran. The record is `node_modules/.cache/green-tests/record`, one per worktree; its `not green` lines
 say why. Delete it to run everything again. The CI neither reads nor writes it, and runs every test.
-The record cannot see three things: what a native addon reads by itself, the clock and chance (a test
-that depends on the date or on `Math.random` stays green until an input changes), and a file changed
+The record cannot see two things: the clock and chance (a test that depends on the date or on `Math.random` stays green until an input changes), and a file changed
 and put back while the test runs.
 
 **Slow tests are left to the CI.** `scripts/check/slow-tests.json` lists the test files above 5 s.
@@ -61,7 +60,8 @@ branch changed runs all the same. The list only shrinks (`check:slow-tests`): a 
 and a listed file seen under 5 s from start to end must leave it. A file not listed is refused above
 15 s of processor time: three times the budget, so that a loaded machine refuses none. The time spent
 waiting or in another program is not held. A file over the budget is refused on every launch, green or
-not, and measured again each time.
+not, and measured again each time. The CI holds the list, never the time: a test over the budget is
+refused by the local runs alone.
 
 **The gate of a merge onto `develop` is the CI of its pull request**, which runs every test, the slow
 ones included (AGENTS.md rule 11). Here, `check:changed` leaves the slow tests out and its last lines

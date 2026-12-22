@@ -7,13 +7,13 @@ engine. The engine is the product; a scene only shows it, and a scene
 working is never the goal (CONTRIBUTING.md "The mission").
 
 [CONTRIBUTING.md](CONTRIBUTING.md) wins over this file; read only the sections your change touches.
-Its "Contribution workflow" is the GitHub path, which opens on the boss's word (rule 11).
+Its "Contribution workflow" is the GitHub path of every change (rule 11).
 Docs start at `docs/README.md`. SDK, ENGINE, SHADOWS, FORMAT and COMPILER are indexes of one file
 per section under `docs/<doc>/`: open only the section you need. In any long file (MATHS, PHYSICS,
 RESIDENCY, TESTS), `grep -n '^#'` first, then read just that part.
 
 What stands is written here; an order the boss gives in a session holds for that mission and wins
-over this file. He judges the image and its speed, and decides the missions, a push, a release.
+over this file. He judges the image and its speed, and decides the missions, a merge into `main`, a release.
 Every technical choice is the lead session's alone: take the best, say it in one line, go on.
 Speak to him in short, simple French: what he will see, what is proven and what is not; a step
 that did not run is never called done. The repository is English.

@@ -104,8 +104,10 @@ export function readRecord(path: string): GreenRecord {
     if (!entry) continue
     if (entry[0] === 'input') record.inputs.push(entry[1])
     else if (entry[0] === 'took') record.times.set(entry[1], entry[2])
-    else if (entry[0] === 'not green') record.tests.delete(entry[1])
-    else {
+    else if (entry[0] === 'not green') {
+      record.tests.delete(entry[1])
+      record.times.delete(entry[1])
+    } else {
       const [, test, environment, digest, inputs] = entry
       record.tests.set(test, { environment, digest, inputs })
     }
@@ -114,8 +116,9 @@ export function readRecord(path: string): GreenRecord {
 }
 
 /** Opens the record of `root` for one run to write in: first written again whole, without the lines
- *  a later one replaced, those of a test file that is gone, nor one cut short, on which the numbers of the inputs would slip. Were they
- *  to slip even so, a digest of other inputs matches nothing: the test runs. */
+ *  a later one replaced, those of a test file that is gone, nor one cut short, on which the numbers
+ *  of the inputs would slip. Were they to slip even so, a digest of other inputs matches nothing:
+ *  the test runs. */
 export function openRecord(root: string) {
   const path = recordPath(root)
   const isThere = (test: string) => existsSync(join(root, test))
