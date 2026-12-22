@@ -22,6 +22,7 @@ import type { RayTracing } from '../../../../sdk-core/src/lighting/rayTracingFil
 import type { RayTracingReader } from '../../lighting/rays/sceneTrace/rayTracingLoad.ts'
 import type { BakedLightVolumeData } from '../../../../sdk-core/src/lighting/bakedLightVolumeFile.ts'
 import type { ReadLightmap, BakedLightVolumeReader } from '../../modules/bakedLight/file/engine.ts'
+import type { Waited } from '../openWatch.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import type { SceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
@@ -266,6 +267,9 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  the session, none once that image is shown — what a world's loading says
    *  (`../world/loading/state.ts`). It walks the roots: read at a person's pace, never each frame. */
   firstImageFields(): { built: number; waited: number }
+  /** What is on its way to the session's images from its engine, empty with nothing: read by a
+   *  load's report, never by a frame (`engineOnItsWay`). */
+  onItsWay(): Waited[]
   /** A partition's load blocks on slow streaming (`blocked`), or blocks no more
    *  (`../../geometry/partition/slowStreaming.ts`): meanwhile no image is presented
    *  (`../../frame/loop/firstImage.ts`). Told only as it moves. */
