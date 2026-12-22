@@ -13,7 +13,17 @@ import { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { canvasImage } from '../../kit/device/patternImage.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { flatWorld, frame, type World } from '../world/appendProof.ts'
-import { BAR, BARS, CASES, DRAWN, EYE, FLOOR, WATER } from './waterTargetSizeCases.ts'
+import {
+  BAR,
+  BARS,
+  CASES,
+  EYE,
+  FLOOR,
+  FOG,
+  VIEWS,
+  WATER,
+  type TargetSizeCase,
+} from './waterTargetSizeCases.ts'
 
 /** A horizontal rectangle of `width` by `depth` metres centred on (`x`, `y`, `z`), facing up, worn with `paint`. */
 function flat(width: number, depth: number, [x, y, z]: readonly number[], paint: Material) {
@@ -34,8 +44,8 @@ function waterMaterial() {
   return material.meshStandard({ graph: g })
 }
 
-/** The floor and its bars in `world`, under the water of `settings`, none where it has none. */
-function build(world: World, settings: Record<string, unknown> | undefined) {
+/** The floor and its bars in `world`, under the water and the fog of `kase`, dry and clear where it is none. */
+function build(world: World, kase: TargetSizeCase | undefined) {
   const bar = material.meshBasic({ color: BAR }),
     middle = BARS.thick / 2
   world.scene.add(
@@ -44,8 +54,13 @@ function build(world: World, settings: Record<string, unknown> | undefined) {
     flat(BARS.thick, 80, [BARS.right + middle, 0.01, 0], bar),
     flat(80, BARS.thick, [0, 0.01, BARS.bottom + middle], bar),
   )
-  if (!settings) return
-  world.thinWater = { thinWaterReflection: 'disabled', ...settings }
+  if (!kase) return
+  if (kase.fog)
+    world.scene.sky = {
+      ...{ sun: false, atmosphere: false, clouds: false, skyLight: false },
+      heightFog: FOG as { color: [number, number, number]; density: number },
+    }
+  world.thinWater = { thinWaterReflection: 'disabled', ...kase.settings }
   world.scene.add(flat(40, 40, [0, WATER.height, 0], waterMaterial()))
 }
 
@@ -61,21 +76,30 @@ export interface Shown {
   pixels?: number[]
 }
 
+/** The world of `kase` on the display `view`, the dry floor where there is none, drawn until its image is held, at the
+ *  scale it starts from then at the display's own where the case names one. */
 async function show(
   name: string,
-  settings: Record<string, unknown> | undefined,
+  view: keyof typeof VIEWS,
+  kase: TargetSizeCase | undefined,
   watch: ReturnType<typeof watchDevices>,
 ): Promise<Shown> {
-  const { world, canvas, ready } = flatWorld('#000000', { renderScale: DRAWN.scale })
+  const { scale, canvas: size } = VIEWS[view],
+    look = { eye: [0, EYE, 0], at: [0, 0, 0] }
+  const { world, canvas, ready } = flatWorld('#000000', { renderScale: kase?.from ?? scale }, size)
   const heard = () => {
     const { errors, passes } = watch.take()
     return { errors, passes: passes.filter((label) => label.startsWith('Trillion3D water')) }
   }
   try {
     await ready
-    build(world, settings)
+    build(world, kase)
     world.camera.up.set(0, 0, -1)
-    await frame(world, { eye: [0, EYE, 0], at: [0, 0, 0] })
+    await frame(world, look)
+    if (kase?.from) {
+      world.renderScale = scale
+      await frame(world, look)
+    }
     const pixels = [...(await canvasImage(world))],
       { width, height } = world.canvas,
       last = lastFrameOf(world)
@@ -89,11 +113,13 @@ async function show(
   }
 }
 
-/** The dry floor, then each case, one world each. */
+/** The dry floor of each display, then each case, one world each. */
 export async function run() {
   const watch = watchDevices(() => false)
   return {
-    dry: await show('dry', undefined, watch),
-    wet: await inTurn(Object.entries(CASES), ([name, settings]) => show(name, settings, watch)),
+    dry: await inTurn(['corner', 'odd'] as const, (view) => show(view, view, undefined, watch)),
+    wet: await inTurn(Object.entries(CASES), ([name, kase]) =>
+      show(name, kase.view ?? 'corner', kase, watch),
+    ),
   }
 }

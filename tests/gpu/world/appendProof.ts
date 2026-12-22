@@ -145,9 +145,13 @@ export const HELD_LIGHT = {
  *  no temporal pass, at a scale of one, and nothing of the display chain that would change a flat
  *  colour — exposure of one, no film curve, vignette, local exposure nor bloom —, set once `ready`
  *  resolves, which the caller awaits in the `try` whose `finally` disposes of the world and removes
- *  the canvas. `settings` are the world's besides. */
-export function flatWorld(background: string, settings: WorldSettings = {}) {
-  const { world, canvas } = proofWorld(settings)
+ *  the canvas. `settings` are the world's besides, `size` the canvas's where it is another. */
+export function flatWorld(
+  background: string,
+  settings: WorldSettings = {},
+  size?: readonly [number, number],
+) {
+  const { world, canvas } = proofWorld(settings, size)
   const ready = world.ready.then(() => {
     flat(world)
     world.scene.background = math.color(background)
