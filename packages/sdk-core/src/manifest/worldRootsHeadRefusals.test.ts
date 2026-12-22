@@ -8,7 +8,7 @@ import { readWorldActors, readWorldRootsHeader, readWorldRootsPage } from './wor
 import { readWorldRoots } from './worldRootsTable.ts'
 
 test('a head that breaks its contract is refused, its cell and its field named', () => {
-  const { entries, bytesOf } = headWorld()
+  const { entries, bytesOf, header } = headWorld()
   const [first, second, rowsOnly] = entries
   // Where cell 0's records lie: its bundles, clusters, groups and nodes.
   const clusters = 64 + 56 * first.bundles,
@@ -22,6 +22,8 @@ test('a head that breaks its contract is refused, its cell and its field named',
     ...[12, 16, 20, 24, 28, 32].map((at): [RegExp, Edit] => [/head counts/, word(at, 7)]),
     [/objects past its pool/, word(36, 1e6)],
     [/records length/, word(40, 1)],
+    [/word at 48 not zero/, word(48, 1)],
+    [/word at 60 not zero/, word(60, 1)],
     [/bundle 0 is not the next range/, word(64, 1)],
     [/bundle 1 is not the next range/, word(64 + 56, 1)],
     [/root bundles do not end its head/, word(64 + 8, 1)],
@@ -30,6 +32,7 @@ test('a head that breaks its contract is refused, its cell and its field named',
     [/a list at 80 past the pool/, word(64 + 20, 1e6)],
     [/bundle 1 dependencies/, word(pool, first.bundles)],
     [/cluster 0 bundle/, word(clusters + 12, 1)],
+    ...[20, 24, 28].map((at): [RegExp, Edit] => [/word at \d+ not zero/, word(clusters + at, 1)]),
     [/cluster 0 page/, word(clusters + 16, 4)],
     [/cluster 0 page/, word(clusters + 160, 0)],
     [/cluster 1 page/, word(clusters + 160, 1)],
@@ -42,6 +45,7 @@ test('a head that breaks its contract is refused, its cell and its field named',
     [/cluster 0 bounds/, float(clusters + 112, 1e9)],
     [/a list at \d+ past the pool/, word(groups + 8, 1e6)],
     [/group 0 members/, word(groups + 8, 0)],
+    [/word at \d+ not zero/, word(groups + 20, 1)],
     [/group 0 error and sphere/, float(groups + 24, NaN)],
     [/culling node 0 range/, float(nodes + 8 * 13, 1e6)],
     [/culling node 0 range/, float(nodes + 8 * 12, 1.5)],
@@ -51,25 +55,25 @@ test('a head that breaks its contract is refused, its cell and its field named',
   const bytes = bytesOf(first.head)
   for (const [pattern, edit] of cases)
     assert.throws(
-      () => readWorldRootsHead(edited(bytes, edit), first),
+      () => readWorldRootsHead(edited(bytes, edit), first, header),
       refused(pattern),
       String(pattern),
     )
   // A member outside the cell: the first the pool lists after the bundles' dependencies.
   const member = pool + 4 * new DataView(bytes.buffer).getUint32(groups + 4, true)
   assert.throws(
-    () => readWorldRootsHead(edited(bytes, word(member, first.clusters)), first),
+    () => readWorldRootsHead(edited(bytes, word(member, first.clusters)), first, header),
     refused(/group 0 members/),
   )
   assert.throws(
-    () => readWorldRootsHead(bytes.subarray(0, bytes.length - 4), first),
+    () => readWorldRootsHead(bytes.subarray(0, bytes.length - 4), first, header),
     refused(/head length/),
   )
   for (const entry of [second, rowsOnly]) {
     const rows = 64 + 56 * (entry.bundles - 1)
     for (const at of [0, 8, 12])
       assert.throws(
-        () => readWorldRootsHead(edited(bytesOf(entry.head), word(rows + at, 9)), entry),
+        () => readWorldRootsHead(edited(bytesOf(entry.head), word(rows + at, 9)), entry, header),
         refused(/rows bundle/),
       )
   }
@@ -79,14 +83,31 @@ test('a head that breaks its contract is refused, its cell and its field named',
   ] as const) {
     const entry = { ...(pattern.source.includes('rows') ? rowsOnly : first), head }
     const records = bytesOf({ offset: head.offset, bytes: entry.recordBytes })
-    assert.throws(() => readWorldRootsHead(records, entry), refused(pattern))
+    assert.throws(() => readWorldRootsHead(records, entry, header), refused(pattern))
   }
+})
+
+test('a head whose finer bundles end past the binary is refused', () => {
+  const { entries, bytesOf, header } = headWorld()
+  const first = entries[0],
+    bytes = bytesOf(first.head),
+    end = readWorldRootsHead(bytes, first, header).bundles.reduce(
+      (most, bundle) => Math.max(most, bundle.offset + bundle.bytes),
+      0,
+    )
+  const over = (length: number) => ({ ...header, payload: { ...header.payload, bytes: length } })
+  assert.ok(readWorldRootsHead(bytes, first, over(end)))
+  assert.throws(
+    () => readWorldRootsHead(bytes, first, over(end - 1)),
+    refused(/HLOD cell 0 bundles past the binary/),
+  )
 })
 
 test('a page of the index that breaks its contract is refused, its field named', () => {
   const { header, bytesOf, pages } = headWorld()
   const { slot, entries } = pages.find(({ entries }) => entries.length > 1)!,
-    at = 16
+    at = 16,
+    entryAt = (rank: number) => at + 192 * entries.findIndex(({ cell }) => cell === rank)
   const cases: [RegExp, Edit][] = [
     [/not a WRTI file/, (v) => v.setUint8(3, 0)],
     [/version 40/, word(4, 40)],
@@ -100,7 +121,10 @@ test('a page of the index that breaks its contract is refused, its field named',
     [/HLOD cell \d counts/, word(at + 28, 0)],
     [/HLOD cell \d counts/, word(at + 32, 0)],
     // The cell of rows alone, without its rows.
-    [/HLOD cell 2 counts/, word(at + 192 * entries.findIndex(({ cell }) => cell === 2) + 36, 0)],
+    [/HLOD cell 2 counts/, word(entryAt(2) + 36, 0)],
+    // Every bundle of a cell of rows a root one: its rows' is none.
+    [/HLOD cell 1 counts/, word(entryAt(1) + 28, entries.find(({ cell }) => cell === 1)!.bundles)],
+    [/word at \d+ not zero/, word(at + 188, 7)],
     [/HLOD cell \d head range/, word(at + 44, 1)],
     [/HLOD cell \d records/, word(at + 48, 60)],
     [/HLOD cell \d records/, word(at + 52, 60)],
@@ -109,7 +133,7 @@ test('a page of the index that breaks its contract is refused, its field named',
     [/HLOD cell \d content bounds/, float(at + 104, NaN)],
     [/HLOD cell \d past its index slot/, float(at + 56, -1e9)],
     // Cell 5 states two children that stand, both in this page.
-    [/HLOD cell 5 children/, word(at + 192 * entries.findIndex(({ cell }) => cell === 5) + 184, 1)],
+    [/HLOD cell 5 children/, word(entryAt(5) + 184, 1)],
     [/HLOD cell \d children/, word(at + 184, 9)],
   ]
   for (const [pattern, edit] of cases)
@@ -165,6 +189,10 @@ test('a table or world actors’ section that breaks its contract is refused, it
     [/index slot loading range/, float(136, NaN)],
     [/index slot bounds/, float(144, 1e9)],
     [/index slot of no cell/, word(224, 0)],
+    [/word at 76 not zero/, word(76, 1)],
+    [/word at 228 not zero/, word(228, 1)],
+    // A slot past those used.
+    [/word at 1012 not zero/, word(1012, 1)],
   ]
   for (const [pattern, edit] of cases)
     assert.throws(
@@ -180,6 +208,8 @@ test('a table or world actors’ section that breaks its contract is refused, it
     [/world actors length/, word(12, 0)],
     [/a list at 24 past the pool/, word(28, 99)],
     [/a text at 16 past the pool/, word(20, 999)],
+    // The first id, « west », cut to three bytes: its last word's fourth is then no zero.
+    [/world actor 0 id past its end/, word(20, 3)],
     [/world actor 1 cells/, word(actors.length - 4, 6)],
   ]
   for (const [pattern, edit] of sections)

@@ -8,6 +8,7 @@
  * the field named.
  */
 import { hexOfBytes } from '../../../math/src/scalar/hex.ts'
+import { alignUp } from '../../../math/src/scalar/integers.ts'
 import { NO_INDEX } from '../../../math/src/constants.ts'
 import { uint64FromWords } from '../../../math/src/scalar/uint64.ts'
 import { WORLD_ROOTS_BIN, refuseWorldRoots } from './worldRoots.ts'
@@ -106,6 +107,7 @@ function readSlot(bytes: Uint8Array, file: Records, at: number, end: number): Wo
   if (size <= HEADER || offset + size > end) refuseWorldRoots('index slot range in the binary')
   if (!(range >= 0)) refuseWorldRoots(`index slot loading range ${range}`)
   if (cells === 0) refuseWorldRoots('index slot of no cell')
+  file.zeros(at + 108, at + SLOT)
   return {
     ...{ offset, bytes: size, sha256: digestAt(bytes, at + 72) },
     ...{ lists: kind === KIND_CELLS ? 'cells' : 'pages', cells, range },
@@ -135,6 +137,8 @@ export function readWorldRootsHeader(bytes: Uint8Array): WorldRootsHeader {
     readSlot(bytes, file, TABLE_HEADER + k * SLOT, payload.bytes),
   )
   if (cellsUnder(slots) !== cells) refuseWorldRoots(`top slots over ${cells} cells`)
+  file.zeros(76, 80)
+  file.zeros(TABLE_HEADER + used * SLOT, bytes.byteLength)
   const largest = { clusters: word(112), nodes: word(116) }
   if (largest.clusters > clusters) refuseWorldRoots(`a cell of ${largest.clusters} clusters`)
   return { version: word(4), cells, worldActors, clusters, largest, payload, actors, slots }
@@ -158,14 +162,17 @@ function readEntry(bytes: Uint8Array, file: Records, at: number, header: WorldRo
     recordBytes = word(at + 48)
   if (recordBytes < LEAST_RECORDS || recordBytes > head.bytes) refuseWorldRoots(`${what} records`)
   if (head.offset + head.bytes > header.payload.bytes) refuseWorldRoots(`${what} head range`)
-  // An actor of clusters has a root bundle and a node, and no cell has either without one.
-  if (clusters > 0 !== rootBundles > 0 || clusters > 0 !== nodes > 0 || rootBundles > bundles)
+  // An actor of clusters has a root bundle and a node, and no cell has either without one; the rows'
+  // bundle is no root one.
+  const pageBundles = bundles - (rows > 0 ? 1 : 0)
+  if (clusters > 0 !== rootBundles > 0 || clusters > 0 !== nodes > 0 || rootBundles > pageBundles)
     refuseWorldRoots(`${what} counts`)
   if (bundles > 0 !== (clusters > 0 || rows > 0)) refuseWorldRoots(`${what} counts`)
   if (clusters > header.largest.clusters || nodes > header.largest.nodes)
     refuseWorldRoots(`${what} past the largest`)
   // A child's rank is below its parent's.
   if (children > cell) refuseWorldRoots(`${what} children`)
+  file.zeros(at + 188, at + ENTRY)
   const entry: WorldRootsEntry = {
     ...{ cell, parent: indexOf(parent), ...levelOf(level), actorLevel, children },
     ...{ clusters, groups, nodes, rootBundles, bundles, rows, head, recordBytes },
@@ -221,15 +228,15 @@ export function readWorldRootsPage(
  *  id (`WorldRoots.worldActors`) and the HLOD 0 cells that hold an object it poured. */
 export function readWorldActors(bytes: Uint8Array, header: WorldRootsHeader) {
   const { worldActors: count, cells } = header
-  const { list, text } = openRecords(
+  const pool = HEADER + count * ACTOR
+  const { word, list, text } = openRecords(
     bytes,
     'WRTA',
     HEADER,
     (w) => {
-      const end = HEADER + count * ACTOR
       if (w(8) !== count) refuseWorldRoots(`${w(8)} world actors of ${count}`)
-      if (end + w(12) * 4 !== bytes.byteLength) refuseWorldRoots('world actors length')
-      return end
+      if (pool + w(12) * 4 !== bytes.byteLength) refuseWorldRoots('world actors length')
+      return pool
     },
     VERSIONS,
   )
@@ -237,6 +244,11 @@ export function readWorldActors(bytes: Uint8Array, header: WorldRootsHeader) {
     const at = HEADER + rank * ACTOR,
       held = list(at + 8)
     if (!below(held, cells)) refuseWorldRoots(`world actor ${rank} cells`)
-    return { id: text(at), cells: held }
+    const id = text(at),
+      end = pool + word(at) * 4 + word(at + 4)
+    // The bytes the id leaves unused in its last word.
+    if (bytes.subarray(end, alignUp(end, 4)).some((byte) => byte !== 0))
+      refuseWorldRoots(`world actor ${rank} id past its end`)
+    return { id, cells: held }
   })
 }
