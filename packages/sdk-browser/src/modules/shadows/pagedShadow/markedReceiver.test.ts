@@ -102,6 +102,10 @@ const SURFACES: Record<string, [MarkedSurface, Read]> = {
     { locals: true },
   ],
   'a water where the project traces': [{ water: true }, { sun: true, locals: true }],
+  'a water whose record holds a colour through its back, which its stage does not read': [
+    { water: true, subsurface: [0.5, 0.5, 0.5] },
+    { sun: true, locals: true },
+  ],
   'a water at quality 0': [{ water: true, shadow: ASKED, marks: 1 }, {}],
   'a water at quality 0 whose sun the projection lays': [
     { water: true, shadow: ASKED, marks: 1, sunProjected: true },

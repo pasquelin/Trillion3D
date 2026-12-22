@@ -100,9 +100,7 @@ export function marksOf(frame: MarkedFrame, P: V3, N: V3, surface: MarkedSurface
       blendBase: () => (reads.base++, [1, 1, 1, alpha]),
       blendKeeps: (input: { alphaAo: number[] }, base: number[]) => base[3]! >= input.alphaAo[0]!,
       lineDash: () => true,
-      blendPhysicalBegin: () => void reads.material++,
-      blendGraphLobes: () => {},
-      blendSurface: () => ({ N, subsurface: surface.subsurface ?? ZERO }),
+      blendSurface: () => (reads.material++, { N, subsurface: surface.subsurface ?? ZERO }),
       pagedShadowViewDepthOfDeviceZ: () => P[2],
       pagedShadowTableEntryOf: (h: { id: number }, mip: number, page: number[]) => ({
         map: h.id,
