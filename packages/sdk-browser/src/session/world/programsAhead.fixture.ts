@@ -93,12 +93,13 @@ type World = ReturnType<typeof engineWorld>
  *  `drawn` holds (`read.first`, -1 before it), each one held on an answer (`read.held`) —, `then`
  *  called once it is drawn, before the gap that holds the work it asked. */
 export function ledFrames(world: World, at: { frame: number }, drawn: () => boolean) {
-  const read = { first: -1, held: [] as number[], shown: false }
+  const read = { first: -1, held: [] as number[], shown: false, last: null as FrameMetrics | null }
   const frame = async (change: () => void = () => {}, then: () => void = () => {}) => {
     change()
     assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
     at.frame++
     const metrics = world.runtime.render() as FrameMetrics | null
+    read.last = metrics
     read.shown = shown(metrics)
     if (read.first < 0 && read.shown && drawn()) read.first = at.frame
     else if (metrics?.frameVerdict === 'heldOnAnswer') read.held.push(at.frame)
