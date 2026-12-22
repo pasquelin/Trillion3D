@@ -12,16 +12,14 @@ const edge = (x: number, y: number) =>
 const distance = (x: number, y: number) => (edge(x, y) < 1 ? (4 * pixel) / 0.1 : -1)
 const FACING: Vec3 = [0, 0, 1]
 
-/** The surfaces and their light: those that face the eye, and those that lean. */
+/** The surfaces and their light: those that face the eye, one that leans, and a ground seen from low. */
 const SURFACES = {
   facing: [
     [FACING, FACING],
     [FACING, unit([0.5, 0.5, 1])],
   ],
-  leaning: [
-    [unit([0.2, 0.2, 1]), unit([0.2, 0.2, 1])],
-    [unit([0, 1, 0.4]), unit([0, 1, 0.4])],
-  ],
+  leaning: [[unit([0.2, 0.2, 1]), unit([0.2, 0.2, 1])]],
+  low: [[unit([0, 1, 0.4]), unit([0, 1, 0.4])]],
 } as const
 
 /** A proof for each of the `surfaces`, for the light, or the surface, that `turned`. */

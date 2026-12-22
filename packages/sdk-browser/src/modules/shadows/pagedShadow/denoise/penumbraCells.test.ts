@@ -1,5 +1,5 @@
 // The penumbras gathered over cells (`penumbraWgsl.ts`, `penumbraCellsWgsl.ts`) where taps spread over the reach missed what lay between
-// them: an occluder far behind an edge, a light that grazes the surface, a post thinner than their spacing.
+// them: an occluder far behind an edge, a light that grazes the surface (a post: `penumbraPost.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { unit, type Vec3 } from '../../../../../../math/src/vector/vectorTuple.ts'
@@ -49,19 +49,4 @@ test('under a light that grazes the wall no share steps by twice the exact’s, 
     const [most, held] = [maxOf(steps(row)), maxOf(steps(exact))]
     assert.ok(most < 2 * held, `turned ${turn}: ${most} against ${held}`)
   }
-})
-
-// Sixteen taps over a disk of 32 pixels: some met the post, their neighbours none, and its shadow was drawn in stripes.
-test('the shadow of a post of two pixels is within ten 255ths of the exact one, whatever the penumbra’s width', () => {
-  for (const radius of [8, 16, 28])
-    for (const left of [48, 48.5, 49, 50, 51.3]) {
-      const share = (x: number) => 1 - Math.max(0, Math.min(x + 1, left + 2) - Math.max(x, left))
-      const distance = (x: number) => (share(x) < 1 ? away(radius) : -1)
-      const from = Math.round(left) - radius
-      across({ share, distance }, from, from + 2 * radius).forEach((v, i) => {
-        const d = from + i + 0.5
-        const exact = 255 * (1 - litShare(left + 2 - d, radius) + litShare(left - d, radius))
-        assert.ok(Math.abs(v - exact) <= 10, `${radius} pixels, column ${from + i}: ${v}, ${exact}`)
-      })
-    }
 })
