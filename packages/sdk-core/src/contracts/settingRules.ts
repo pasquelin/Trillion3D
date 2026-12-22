@@ -1,6 +1,7 @@
 import { refusal } from './nameMatch.ts'
 import { isFiniteNumber } from '../../../math/src/scalar/reals.ts'
 import { sameValues } from '../../../math/src/matrix/matrixElements.ts'
+import { LOAD_PRIORITY, LOAD_PRIORITY_RANGE, LOAD_PRIORITY_TAKES } from './loadPriority.ts'
 
 /**
  * The one typing and the one reading of the engine's run-time settings a family declares by rule:
@@ -63,6 +64,9 @@ export type SettingRule =
       readonly excluding?: number
       readonly distance?: true
       readonly takes?: string
+      /** The words it takes too, each naming a number of its range (`prioritySetting`): a word
+       *  written is read as its number. */
+      readonly words?: Readonly<Record<string, number>>
     }
   | {
       readonly kind: 'choice'
@@ -108,15 +112,19 @@ type LevelSwitch<R> = R extends {
 /** What a DISTANCE rule (`distanceSetting`) takes besides its metres: a switch, `true` its default
  *  distance, `false` none, 0; none for any other. */
 type DistanceSwitch<R> = R extends { readonly distance: true } ? boolean : never
+/** What a rule that takes words besides its numbers (`words`, `prioritySetting`) takes: the words'
+ *  names, each read as its number; none for any other. */
+type RuleWord<R> = R extends { readonly words: infer W } ? Extract<keyof W, string> : never
 /** The settings of the rules by field `R` as a host writes them: each its value, or nothing for its
  *  default. */
 export type SettingOptions<R extends SettingRules> = {
-  [F in keyof R]?: R[F]['default'] | LevelSwitch<R[F]> | DistanceSwitch<R[F]> | null
+  [F in keyof R]?:
+    R[F]['default'] | LevelSwitch<R[F]> | DistanceSwitch<R[F]> | RuleWord<R[F]> | null
 }
 /** The settings of the rules `T` — by any names — as a host writes them, by their fields. */
 type FieldOptions<T extends SettingRules> = {
   [K in keyof T as T[K]['field']]?:
-    T[K]['default'] | LevelSwitch<T[K]> | DistanceSwitch<T[K]> | null
+    T[K]['default'] | LevelSwitch<T[K]> | DistanceSwitch<T[K]> | RuleWord<T[K]> | null
 }
 
 /** Any finite number. */
@@ -187,6 +195,17 @@ export const numberSetting = <F extends string>(field: F, value: number, range: 
 /** A whole number of field `field`, default `value`, within `range`. */
 export const integerSetting = <F extends string>(field: F, value: number, range: SettingRange) =>
   heldAsGiven({ kind: 'int', field, default: value, range } as const)
+/** A load priority of field `field` (`loadPriority.ts`): a whole number from 0 (the highest) to
+ *  255 (the lowest), `normal` (128) by default, or a word of the scale, read as its mark. */
+export const prioritySetting = <F extends string>(field: F) =>
+  heldAsGiven({
+    kind: 'int',
+    field,
+    default: LOAD_PRIORITY.normal as number,
+    range: LOAD_PRIORITY_RANGE,
+    takes: LOAD_PRIORITY_TAKES,
+    words: LOAD_PRIORITY,
+  } as const)
 /** The range of a finite number of at least zero. */
 const FROM_ZERO = /* @__PURE__ */ atLeast(0)
 /** A number of field `field` and default `value`, whole when `kind` is `int`, within `range` —
@@ -337,7 +356,7 @@ export function settingTakes(rule: SettingRule) {
  */
 export function resolveSetting<R extends SettingRule>(
   rule: R,
-  option?: R['default'] | LevelSwitch<R> | DistanceSwitch<R> | null,
+  option?: R['default'] | LevelSwitch<R> | DistanceSwitch<R> | RuleWord<R> | null,
   within?: string,
 ): R['default'] {
   if (option === undefined || option === null) return rule.default
@@ -349,6 +368,8 @@ export function resolveSetting<R extends SettingRule>(
     refusal(within ? `${within}.${rule.field}` : rule.field)(
       `must be ${settingTakes(rule)}, got ${String(option)}`,
     )
+  if (typeof option === 'string' && rule.kind === 'int' && rule.words)
+    return rule.words[option] as R['default']
   return Array.isArray(option) ? ([...option] as R['default']) : (option as R['default'])
 }
 
@@ -368,23 +389,29 @@ export function resolveNamed(
   return wire
 }
 
+/** Whether `value` is a vector `rule` takes: a list of its length, each a finite number in its
+ *  range. */
+function vectorFits(rule: Extract<SettingRule, { kind: 'vector' }>, value: unknown) {
+  // The bounds read by index: a destructuring walks an iterator, made at each check.
+  const range = rule.range ?? ANY_NUMBER,
+    low = range[0],
+    high = range[1]
+  return (
+    Array.isArray(value) &&
+    value.length === rule.default.length &&
+    value.every((n) => isFiniteNumber(n) && n >= low && n <= high)
+  )
+}
+
 /** Whether `value` is one `rule` takes: a switch a boolean, a number a finite one in its range,
  *  whole when it is, a choice one of its names, a text any string. */
 export function settingFits(rule: SettingRule, value: unknown) {
   if (rule.kind === 'flag') return typeof value === 'boolean'
   if (rule.kind === 'choice') return typeof value === 'string' && rule.choices.includes(value)
   if (rule.kind === 'text') return typeof value === 'string' && !(rule.nonEmpty && value === '')
-  // The bounds read by index: a destructuring walks an iterator, made at each check.
-  if (rule.kind === 'vector') {
-    const range = rule.range ?? ANY_NUMBER,
-      low = range[0],
-      high = range[1]
-    return (
-      Array.isArray(value) &&
-      value.length === rule.default.length &&
-      value.every((n) => isFiniteNumber(n) && n >= low && n <= high)
-    )
-  }
+  if (rule.kind === 'vector') return vectorFits(rule, value)
+  if (typeof value === 'string')
+    return rule.kind === 'int' && !!rule.words && Object.hasOwn(rule.words, value)
   const low = rule.range[0],
     high = rule.range[1]
   return (
@@ -656,6 +683,14 @@ export function resolveSettingsStamped<T extends SettingRules>(
   readStamped(rules, options, into)
   return into
 }
+
+/** `resolveSettingsStamped`, answering whether `into` was read again now: a reader that derives a
+ *  value from `into` makes it again only then. */
+export const readSettingsStamped: <T extends SettingRules>(
+  rules: T,
+  options: FieldOptions<T>,
+  into: SettingValues<T>,
+) => boolean = readStamped
 
 /** Whether any setting of `rules` differs between two readings of them (`resolveSettingsInto`),
  *  `used` the one a pass was drawn with and `settings` the one now: what a view that rests asks to

@@ -98,9 +98,13 @@ const PLACEMENT_LAYER_BITS = 32 - Math.clz32(MAX_DEPTH_LAYER)
  *  the record does not grow —, and the mask of its value. */
 export const PLACEMENT_LAYER_SHIFT = PLACEMENT_CHANNELS_SHIFT + LIGHT_GROUP_COUNT + 2,
   PLACEMENT_LAYER_MASK = (1 << PLACEMENT_LAYER_BITS) - 1
-/** The HLOD index the placement draws as, from the bit above the coplanar layer's: the last field of
+/** The placement draws by a world's switch — its row lies in a cell file or is a row of an HLOD
+ *  cell's actor (`filedCell`) —, the bit above the coplanar layer's: it shows in the image its switch
+ *  hides what stood for it, so the decode never dithers it as it arrives (`../../../visibility/arrival.ts`). */
+export const PLACEMENT_WORLD_SWITCHED = 1 << (PLACEMENT_LAYER_SHIFT + PLACEMENT_LAYER_BITS)
+/** The HLOD index the placement draws as, from the bit above the world switch's: the last field of
  *  the word, read by a shift alone. */
-export const PLACEMENT_HLOD_SHIFT = PLACEMENT_LAYER_SHIFT + PLACEMENT_LAYER_BITS
+export const PLACEMENT_HLOD_SHIFT = PLACEMENT_LAYER_SHIFT + PLACEMENT_LAYER_BITS + 1
 /** The coplanar layer a placement's switches hold (`PLACEMENT_LAYER_SHIFT`): what the decode adds to
  *  its clusters' layers, and the ray query to its hits' distances. */
 export const PLACEMENT_LAYER_WGSL = wgslFn(

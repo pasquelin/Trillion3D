@@ -55,8 +55,17 @@ export class TransformNode extends SceneNode {
       this.holdName(value)
     })
   }
-  private readonly local = this.owned(new Matrix4())
-  private readonly world = this.owned(new Matrix4())
+  // The two matrices handed out, each made at its first read (#1677): a node never read through
+  // them — the thousands a page builds and places by their pose — makes neither, nor its owner's
+  // entry. Their elements are views of the tree's slot from that read on.
+  #local: Matrix4 | undefined
+  #world: Matrix4 | undefined
+  private get local() {
+    return (this.#local ??= this.owned(new Matrix4()))
+  }
+  private get world() {
+    return (this.#world ??= this.owned(new Matrix4()))
+  }
   /** The tree's view `matrix` last followed: a caller that re-pointed `elements` keeps its own. */
   private localView: Float64Array | null = null
   /** Local matrix, a view of this node's slot of the transform tree. */
@@ -94,7 +103,7 @@ export class TransformNode extends SceneNode {
   }
   /** The storage a caller pointed `matrix.elements` at, or `null` while it is the tree's. */
   private get adopted() {
-    return this.localView && this.local.elements !== this.localView ? this.local.elements : null
+    return this.localView && this.#local!.elements !== this.localView ? this.#local!.elements : null
   }
   /** World matrix as last composed (`updateMatrixWorld`), a view of the tree. */
   get matrixWorld(): Matrix4 {

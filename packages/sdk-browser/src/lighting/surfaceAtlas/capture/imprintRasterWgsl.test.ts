@@ -39,7 +39,14 @@ test('a page flagged as a cutout writes its pixel in the capture raster, and is 
       pages: [{ flags: FLAG_MASK, depthBias: 0, packedBase: 0 }],
       ...scope,
     })
-    const tri = { maxPixel: [3, 3], depth: [0.5, 0, 0], row: 0, triangle: 7 }
+    const tri = {
+      maxPixel: [3, 3],
+      e20: [0, 0],
+      e01: [0, 0],
+      depth: [0.5, 0, 0],
+      row: 0,
+      triangle: 7,
+    }
     run.writePixel(tri, [1, 1], [1, 0, 0], MODE_DEPTH)
     return work[1 * 4 + 1]
   }

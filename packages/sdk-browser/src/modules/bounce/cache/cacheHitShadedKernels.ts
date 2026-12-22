@@ -7,7 +7,7 @@ import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/scen
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { groupWidth, groupWidthConstants } from '../../../gpu/dispatch/grid.ts'
-import { allSwapped, startedComputeStagesOver } from '../../../gpu/core/computeStages.ts'
+import { allStarted, startedComputeStagesOver } from '../../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import {
   litHostLayoutOf,
@@ -68,7 +68,7 @@ const directStages = oncePerDeviceOverPrograms((device: GPUDevice, _: string, pr
 /**
  * THE KERNELS OF A PROBE HOST'S HIT SHADING as the list's passes read them (`LitListKernels`) — the probe cache's and the view
  * probes': the trace that marks the hits to light (`startedTracedKernel`) and the passes that light them (`litListKernels`),
- * ready, pending and swapped in together; the passes' pipelines read as every host's are (`litPipelinesOf`).
+ * ready, pending and started together (`started`, #1677); the passes' pipelines read as every host's are (`litPipelinesOf`).
  */
 export function tracedLitKernels<C extends string, D extends string, F extends string>(
   traced: ReturnType<typeof startedTracedKernel>,
@@ -84,8 +84,9 @@ export function tracedLitKernels<C extends string, D extends string, F extends s
     get pending() {
       return traced.pending || passes.pending
     },
-    /** Whether the trace and the passes are compiled, each swapped in while it is not (`allSwapped`): what the hold asks (`isSwapped`). */
-    swapped: (gate: LandingGate) => allSwapped(parts, gate),
+    /** Whether the trace and the passes are compiled, each started while it is not, no image held (`allStarted`): what the
+     *  bounce's holds ask (`isStarted`, #1677). */
+    started: (gate: LandingGate) => allStarted(parts, gate),
   })
 }
 

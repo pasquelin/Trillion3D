@@ -169,7 +169,8 @@ const keeps = (key: Float64Array) => {
 }
 
 /** The cell `out` ranks by, of the bounds `bounds` at `at` of `grid`, merged over the sources of
- *  `ranks` that meet it, else over every one of them: their highest priority, and their least
+ *  `ranks` that meet it, else over every one of them: their highest priority, their nearest view
+ *  band (`viewStep`), and their least
  *  distance — on a square grid the merge of priority-weighted distances. */
 function merge(
   loose: boolean,
@@ -185,6 +186,7 @@ function merge(
   let best = 256,
     distance = Infinity,
     raw = Infinity,
+    step = Infinity,
     total = 0,
     weighted = 0,
     heaviest = 0,
@@ -195,6 +197,7 @@ function merge(
     source.ranked(bounds, at, grid.range, scratch, grid)
     best = Math.min(best, priority)
     raw = Math.min(raw, scratch.raw)
+    step = Math.min(step, scratch.step ?? Infinity)
     if (loose) {
       distance = Math.min(distance, scratch.distance)
       continue
@@ -212,6 +215,7 @@ function merge(
   out.source = best
   out.distance = distance
   out.raw = raw
+  out.step = step === Infinity ? undefined : step
   return out
 }
 
@@ -223,274 +227,364 @@ function merge(
 export function createSourceSet(
   camera: StreamingSource,
   streaming: WorldStreaming,
-  partition: Pick<TablePartition, 'scheme' | 'flat'> & { hlod: { grids: readonly Grid[] } },
+  partition: SetPartition,
 ) {
-  const loose = partition.scheme === 'hashSet'
-  const { grids } = partition.hlod
-  const rankOf = new Map<object, number>(grids.map((grid, at) => [grid, at]))
+  return new PartitionSources(camera, streaming, partition)
+}
+
+export type SourceSet = ReturnType<typeof createSourceSet>
+
+/** The partition a source set streams: its scheme, whether its grids lie flat, and its grids. */
+type SetPartition = Pick<TablePartition, 'scheme' | 'flat'> & { hlod: { grids: readonly Grid[] } }
+
+/** The sources of a partition (`createSourceSet`). Its tests and reaches (`radius`, `farthest`,
+ *  `turns`, `meets`) are fields, the camera's own functions while it is the one source (`wire`). */
+class PartitionSources {
+  /** The camera's own source, and whether it streams (`cameraOn`). */
+  readonly camera: StreamingSource
+  private readonly streaming: WorldStreaming
+  private readonly partition: SetPartition
+  private readonly loose: boolean
+  private readonly grids: readonly Grid[]
+  private readonly rankOf: Map<object, number>
   /** Each grid's loading range as the last revision read it: one written moves the wishes. */
-  const ranges = Float64Array.from(grids, (grid) => grid.range)
-  let members: Member[] = [],
-    seen = NaN,
-    own = 0,
-    moves = 0,
-    views = 0,
-    viewActivates = true,
-    activating = true,
-    splits = false
+  private readonly ranges: Float64Array
+  private feedSeen = NaN
+  private own = 0
+  private moveCount = 0
+  private viewCount = 0
+  private viewActivates = true
+  private activatingNow = true
+  private splitting = false
   /** Every source: the camera while on, and the members. */
-  const all: Among = { list: members, camera: true }
-  const others: SourceEyes = { view: true, eyes: new Float64Array(0), count: 0 }
+  private readonly all: Among
+  private readonly eyesBeside: SourceEyes = { view: true, eyes: new Float64Array(0), count: 0 }
   /** The sources that rank a cell of `grid`: the camera while on, and the members that target it. */
-  const ranks: Rank[] = [],
-    viewRank: Rank = { priority: 0, source: camera }
-  /** Whether `member` streams `grid`: every grid not the partition's. */
-  const streams = (member: Member, grid: object) => {
-    const rank = rankOf.get(grid)
-    return rank === undefined || member.grids[rank] === 1
-  }
-  const ranking = (grid: Grid) => {
-    ranks.length = 0
-    viewRank.priority = streaming.priority
-    if (all.camera) ranks.push(viewRank)
-    for (let k = 0; k < members.length; k++) if (streams(members[k], grid)) ranks.push(members[k])
-    return ranks
-  }
-  /** How far the sources reach on a grid: the farthest that streams it. */
-  const radius = (grid: Reached, covered?: boolean) => {
-    let reach = all.camera ? camera.radius(grid, covered) : 0
-    for (let k = 0; k < members.length; k++)
-      if (streams(members[k], grid))
-        reach = Math.max(reach, members[k].source.radius(grid, covered))
-    return reach
-  }
-  /** The farthest the sources of `among` that stream a grid reach on any cell of it
-   *  (`StreamingSource.farthest`). */
-  const farthestAmong = (among: Among) => (grid: Reached) => {
-    const { list } = among
-    let reach = among.camera ? camera.farthest(grid) : 0
-    for (let k = 0; k < list.length; k++)
-      if (streams(list[k], grid)) reach = Math.max(reach, list[k].source.farthest(grid))
-    return reach
-  }
+  private readonly ranks: Rank[] = []
+  private readonly viewRank: Rank
+  /** Every source's tests and reaches, as `wire` sets them when the camera is not alone. */
+  private readonly every: Pick<PartitionSources, 'radius' | 'farthest' | 'turns' | 'meets'>
+  /** How far the sources reach on a grid: the farthest that streams it (`wire`). */
+  radius: StreamingSource['radius']
+  /** The farthest any source reaches on any cell of a grid (`StreamingSource.farthest`). */
+  farthest: StreamingSource['farthest']
   /** Whether a source's shape turns with its pose. */
-  const turns = () => {
-    if (all.camera && camera.turns()) return true
-    for (let k = 0; k < members.length; k++) if (members[k].source.turns()) return true
+  turns: StreamingSource['turns']
+  /** The camera's view step of bounds (`StreamingSource.viewStep`): the view the session's
+   *  first image is drawn from, whatever the page's sources. */
+  readonly viewStep: StreamingSource['viewStep']
+  /** Whether a source that streams `grid` meets the bounds `bounds` at `at`. */
+  meets: (bounds: ArrayLike<number>, at: number, grid: Grid, covered?: boolean) => boolean
+  /** Whether a source that streams `grid` and asks the cells activated meets the bounds `bounds`
+   *  at `at`: what a cell is activated by, read while the sources split (`splits`). */
+  readonly activates: (
+    bounds: ArrayLike<number>,
+    at: number,
+    grid: Grid,
+    covered?: boolean,
+  ) => boolean
+
+  constructor(camera: StreamingSource, streaming: WorldStreaming, partition: SetPartition) {
+    this.camera = camera
+    this.streaming = streaming
+    this.partition = partition
+    this.loose = partition.scheme === 'hashSet'
+    this.grids = partition.hlod.grids
+    this.rankOf = new Map<object, number>(this.grids.map((grid, at) => [grid, at]))
+    this.ranges = Float64Array.from(this.grids, (grid) => grid.range)
+    this.all = { list: [], camera: true }
+    this.viewRank = { priority: 0, source: camera }
+    this.every = {
+      radius: this.reachAll(),
+      farthest: this.farthestAmong(this.all),
+      turns: this.turnsAll(),
+      meets: this.meetsAmong(this.all, false),
+    }
+    this.radius = camera.radius
+    this.farthest = camera.farthest
+    this.turns = camera.turns
+    this.viewStep = camera.viewStep
+    this.meets = camera.meets
+    this.activates = this.meetsAmong(this.all, true)
+  }
+
+  /** The camera's pose (`StreamingSource.set`), and each member set where it stands now. */
+  set(at: ArrayLike<number>, axis: ArrayLike<number>, aim = axis, velocity?: ArrayLike<number>) {
+    this.camera.set(at, axis, aim, velocity)
+    const { members } = this
+    for (let k = 0; k < members.length; k++) {
+      const { source, eye, axis: toward, slot } = members[k]
+      const before = source.revision
+      source.set(eye, toward)
+      if (source.revision !== before) this.own++
+      this.eyesBeside.eyes.set(eye, 3 * slot)
+    }
+  }
+
+  /** Advances whenever what `meets` or `activates` reads moved: the camera's, a member's, the
+   *  sources, or the state they ask (`weigh`). */
+  get revision() {
+    return this.camera.revision + this.own
+  }
+
+  /** Whether some source asks the cells activated and some only loaded: each cell is then
+   *  activated by those that meet it (`activates`); else every cell the sources wish is in the
+   *  one state they ask (`activating`). */
+  get splits() {
+    return this.splitting
+  }
+
+  /** Whether a source that streams asks the cells activated, as `weigh` read it. */
+  get activating() {
+    return this.activatingNow
+  }
+
+  /** What ranks the bounds `bounds` at `at` of `grid` (of loading range `range`) by its sources
+   *  (`merge`); the camera's own rank, its priority, while it is the one source. */
+  ranked(bounds: ArrayLike<number>, at: number, range: number, out: LoadingCell, grid: Grid) {
+    if (!this.members.length) {
+      out.source = this.streaming.priority
+      return this.camera.ranked(bounds, at, range, out, grid)
+    }
+    return merge(this.loose, this.ranking(grid), bounds, at, grid, out)
+  }
+
+  /** The distinct eyes the walks read besides the camera's: none while the camera is the one
+   *  source. */
+  get others(): SourceEyes | undefined {
+    return this.all.camera && !this.members.length ? undefined : this.eyesBeside
+  }
+
+  /** How many eyes hold the main grids' cells: the camera's while on, and each distinct eye of
+   *  the members that stream a main grid — what the rows are sized by (`sizing.ts`). */
+  get views() {
+    return (this.all.camera ? 1 : 0) + this.viewCount
+  }
+
+  /** How many times a source moved enough, the sources changed or a grid's loading range was
+   *  written: what the update reads beside the camera's pose (`streamingUpdate.ts`). */
+  get moves() {
+    return this.moveCount
+  }
+
+  /** The camera on or off as the settings say; once `feed` moved, the members of the page's
+   *  sources made again where theirs changed, the cells wished again once they or a grid's
+   *  loading range moved. */
+  adopt(feed: PartitionFeed | undefined) {
+    const { all, streaming } = this
+    if (all.camera !== streaming.cameraSource) {
+      this.own++
+      all.camera = this.eyesBeside.view = streaming.cameraSource
+      this.wire()
+    }
+    const revision = feed?.revision ?? NaN
+    if (Object.is(revision, this.feedSeen)) return
+    this.feedSeen = revision
+    const made = membersOf(feed?.sources, streaming, this.partition, this.members)
+    const changed = this.adoptMembers(made.members, made.eyes),
+      ranged = this.rangesMoved()
+    if (changed || ranged) {
+      this.own++
+      this.moveCount++
+    }
+  }
+
+  /** Each member posed where its shape stands, in the cells' frame of the root's world `at`, its
+   *  key cut in the world as the update cuts the camera's; one that moved enough counted
+   *  (`moves`). */
+  pose(at: ArrayLike<number>) {
+    const threeD = keyIn3D(this.streaming, this.partition.scheme)
+    const { members } = this
+    for (let k = 0; k < members.length; k++) {
+      const member = members[k]
+      if (!this.cutKey(member, this.streaming, threeD)) {
+        member.key.set(probe)
+        this.moveCount++
+      }
+      pointInCellFrame(at, point[0], point[1], point[2], member.eye)
+      directionInCellFrame(at, way, member.axis)
+    }
+  }
+
+  /** What the sources ask of the cells this frame, the camera asking the settings' target state:
+   *  whether one that streams asks them activated; the camera's own while it is the one. Whether they split is read here
+   *  (`splits`); once that or the camera's state moved, so did what `activates` and the cells'
+   *  states read, and `revision` with them: a still view tests its cells again. */
+  weigh() {
+    const viewed = this.viewActivates,
+      split = this.splitting
+    const { members } = this
+    this.viewActivates = this.activatingNow = activatesCells(this.streaming)
+    this.splitting = false
+    if (members.length) {
+      let lit = this.all.camera && this.viewActivates,
+        loading = this.all.camera && !this.viewActivates
+      for (let k = 0; k < members.length; k++)
+        if (activatesCells(members[k])) lit = true
+        else loading = true
+      this.splitting = lit && loading
+      this.activatingNow = lit
+    }
+    if (this.viewActivates !== viewed || this.splitting !== split) this.own++
+    return this.activatingNow
+  }
+
+  /** Whether a page's source — one of `records`, every one when none are given — stands, under
+   *  the settings `settings`, past the key the last frame cut for it (`writePose`): what that
+   *  frame streamed is not what it wishes now. Nothing kept. */
+  stale(records: readonly SourceRecord[] | undefined, settings: WorldStreaming) {
+    const threeD = keyIn3D(settings, this.partition.scheme)
+    for (const member of this.members) {
+      if (records && !records.includes(member.record)) continue
+      if (!this.cutKey(member, settings, threeD)) return true
+    }
     return false
   }
+
+  /** The feed revision the members were last made from. */
+  get seen() {
+    return this.feedSeen
+  }
+
+  /** The page's sources `records` alone, as the frame last set them: the eyes of their members,
+   *  whether one meets the bounds of a grid's cell, whether one asking the cells activated does,
+   *  and how far they reach on a grid — what a query of the streaming's completion tests
+   *  (`cellsStreamed.ts`). */
+  only(records: readonly SourceRecord[]) {
+    const chosen: Among = {
+      list: this.members.filter((member) => records.includes(member.record)),
+      camera: false,
+    }
+    return {
+      eyes: chosen.list.map(({ eye }) => eye),
+      meets: this.meetsAmong(chosen, false),
+      activates: this.meetsAmong(chosen, true),
+      farthest: this.farthestAmong(chosen),
+    }
+  }
+
+  get cameraOn() {
+    return this.all.camera
+  }
+
+  /** Whether `member` streams `grid`: every grid not the partition's. */
+  private streams(member: Member, grid: object) {
+    const rank = this.rankOf.get(grid)
+    return rank === undefined || member.grids[rank] === 1
+  }
+
+  /** The sources that rank a cell of `grid` (`ranks`), filled again. */
+  private ranking(grid: Grid) {
+    const { ranks, members } = this
+    ranks.length = 0
+    this.viewRank.priority = this.streaming.priority
+    if (this.all.camera) ranks.push(this.viewRank)
+    for (let k = 0; k < members.length; k++)
+      if (this.streams(members[k], grid)) ranks.push(members[k])
+    return ranks
+  }
+
+  /** How far the sources reach on a grid: the farthest that streams it. */
+  private reachAll() {
+    return (grid: Reached, covered?: boolean) => {
+      const { members } = this
+      let reach = this.all.camera ? this.camera.radius(grid, covered) : 0
+      for (let k = 0; k < members.length; k++)
+        if (this.streams(members[k], grid))
+          reach = Math.max(reach, members[k].source.radius(grid, covered))
+      return reach
+    }
+  }
+
+  /** The farthest the sources of `among` that stream a grid reach on any cell of it
+   *  (`StreamingSource.farthest`). */
+  private farthestAmong(among: Among) {
+    return (grid: Reached) => {
+      const { list } = among
+      let reach = among.camera ? this.camera.farthest(grid) : 0
+      for (let k = 0; k < list.length; k++)
+        if (this.streams(list[k], grid)) reach = Math.max(reach, list[k].source.farthest(grid))
+      return reach
+    }
+  }
+
+  /** Whether a source's shape turns with its pose. */
+  private turnsAll() {
+    return () => {
+      if (this.all.camera && this.camera.turns()) return true
+      const { members } = this
+      for (let k = 0; k < members.length; k++) if (members[k].source.turns()) return true
+      return false
+    }
+  }
+
   /** Whether a source of `among` that streams `grid` — one that asks the cells activated when
    *  `activating` — meets the bounds `bounds` at `at`. */
-  const meetsAmong =
-    (among: Among, activating: boolean) =>
-    (bounds: ArrayLike<number>, at: number, grid: Grid, covered = true) => {
-      if (among.camera && (!activating || viewActivates) && camera.meets(bounds, at, grid, covered))
+  private meetsAmong(among: Among, activating: boolean) {
+    return (bounds: ArrayLike<number>, at: number, grid: Grid, covered = true) => {
+      if (
+        among.camera &&
+        (!activating || this.viewActivates) &&
+        this.camera.meets(bounds, at, grid, covered)
+      )
         return true
       const { list } = among
       for (let k = 0; k < list.length; k++) {
         const member = list[k]
         if (activating && !activatesCells(member)) continue
-        if (streams(member, grid) && member.source.meets(bounds, at, grid, covered)) return true
+        if (this.streams(member, grid) && member.source.meets(bounds, at, grid, covered))
+          return true
       }
       return false
     }
-  const meets = meetsAmong(all, false),
-    farthest = farthestAmong(all)
+  }
+
   /** The set's tests and reaches: the camera's own functions while it is the one source, every
    *  source's otherwise. */
-  const wire = () => {
-    const alone = all.camera && !members.length
-    set.radius = alone ? camera.radius : radius
-    set.farthest = alone ? camera.farthest : farthest
-    set.turns = alone ? camera.turns : turns
-    set.meets = alone ? camera.meets : meets
+  private wire() {
+    const alone = this.all.camera && !this.members.length,
+      { camera, every } = this
+    this.radius = alone ? camera.radius : every.radius
+    this.farthest = alone ? camera.farthest : every.farthest
+    this.turns = alone ? camera.turns : every.turns
+    this.meets = alone ? camera.meets : every.meets
   }
+
   /** `member`'s pose cut under the settings `settings` — its key 3D when `threeD` — into `probe`
    *  (`writePose`): whether it is the key the member holds. */
-  const cutKey = (member: Member, settings: WorldStreaming, threeD: boolean) => {
-    shapePose(member.record.object, member.shape, partition.flat, point, way)
+  private cutKey(member: Member, settings: WorldStreaming, threeD: boolean) {
+    shapePose(member.record.object, member.shape, this.partition.flat, point, way)
     writePose(probe, 0, angles, settings, threeD, point, way, way)
     return keeps(member.key)
   }
+
   /** Whether a grid's loading range moved since the last revision, each kept. */
-  const rangesMoved = () => {
+  private rangesMoved() {
     let moved = false
-    grids.forEach((grid, at) => {
-      moved ||= ranges[at] !== grid.range
-      ranges[at] = grid.range
+    this.grids.forEach((grid, at) => {
+      moved ||= this.ranges[at] !== grid.range
+      this.ranges[at] = grid.range
     })
     return moved
   }
+
+  /** The members of the page's sources, as `all` lists them. */
+  private get members() {
+    return this.all.list
+  }
+
   /** The members `next`, of `eyes` distinct eyes, made the set's: what moved counted. */
-  const adoptMembers = (next: Member[], eyes: number) => {
+  private adoptMembers(next: Member[], eyes: number) {
+    const { members, eyesBeside, grids } = this
     const same = next.length === members.length && next.every((one, at) => one === members[at])
-    members = next
-    all.list = next
-    if (others.count !== eyes) others.eyes = new Float64Array(3 * eyes)
-    others.count = eyes
+    this.all.list = next
+    if (eyesBeside.count !== eyes) eyesBeside.eyes = new Float64Array(3 * eyes)
+    eyesBeside.count = eyes
     const viewing = new Set<number>()
     for (const member of next)
       if (grids.some((grid, at) => grid.main && member.grids[at])) viewing.add(member.slot)
-    views = viewing.size
-    wire()
+    this.viewCount = viewing.size
+    this.wire()
     return !same
   }
-  const set = {
-    /** The camera's pose (`StreamingSource.set`), and each member set where it stands now. */
-    set(at: ArrayLike<number>, axis: ArrayLike<number>, aim = axis, velocity?: ArrayLike<number>) {
-      camera.set(at, axis, aim, velocity)
-      for (let k = 0; k < members.length; k++) {
-        const { source, eye, axis: toward, slot } = members[k]
-        const before = source.revision
-        source.set(eye, toward)
-        if (source.revision !== before) own++
-        others.eyes.set(eye, 3 * slot)
-      }
-    },
-    /** Advances whenever what `meets` or `activates` reads moved: the camera's, a member's, the
-     *  sources, or the state they ask (`weigh`). */
-    get revision() {
-      return camera.revision + own
-    },
-    /** How far the sources reach on a grid: the farthest that streams it (`wire`). */
-    radius: camera.radius,
-    /** The farthest any source reaches on any cell of a grid (`StreamingSource.farthest`). */
-    farthest: camera.farthest,
-    /** Whether a source's shape turns with its pose. */
-    turns: camera.turns,
-    /** Whether a source that streams `grid` meets the bounds `bounds` at `at`. */
-    meets: camera.meets,
-    /** Whether a source that streams `grid` and asks the cells activated meets the bounds `bounds`
-     *  at `at`: what a cell is activated by, read while the sources split (`splits`). */
-    activates: meetsAmong(all, true),
-    /** Whether some source asks the cells activated and some only loaded: each cell is then
-     *  activated by those that meet it (`activates`); else every cell the sources wish is in the
-     *  one state they ask (`activating`). */
-    get splits() {
-      return splits
-    },
-    /** Whether a source that streams asks the cells activated, as `weigh` read it. */
-    get activating() {
-      return activating
-    },
-    /** What ranks the bounds `bounds` at `at` of `grid` (of loading range `range`) by its sources
-     *  (`merge`); the camera's own rank, its priority, while it is the one source. */
-    ranked(bounds: ArrayLike<number>, at: number, range: number, out: LoadingCell, grid: Grid) {
-      if (!members.length) {
-        out.source = streaming.priority
-        return camera.ranked(bounds, at, range, out, grid)
-      }
-      return merge(loose, ranking(grid), bounds, at, grid, out)
-    },
-    /** The distinct eyes the walks read besides the camera's: none while the camera is the one
-     *  source. */
-    get others(): SourceEyes | undefined {
-      return all.camera && !members.length ? undefined : others
-    },
-    /** How many eyes hold the main grids' cells: the camera's while on, and each distinct eye of
-     *  the members that stream a main grid — what the rows are sized by (`sizing.ts`). */
-    get views() {
-      return (all.camera ? 1 : 0) + views
-    },
-    /** How many times a source moved enough, the sources changed or a grid's loading range was
-     *  written: what the update reads beside the camera's pose (`streamingUpdate.ts`). */
-    get moves() {
-      return moves
-    },
-    /** The camera on or off as the settings say; once `feed` moved, the members of the page's
-     *  sources made again where theirs changed, the cells wished again once they or a grid's
-     *  loading range moved. */
-    adopt(feed: PartitionFeed | undefined) {
-      if (all.camera !== streaming.cameraSource) {
-        own++
-        all.camera = others.view = streaming.cameraSource
-        wire()
-      }
-      const revision = feed?.revision ?? NaN
-      if (Object.is(revision, seen)) return
-      seen = revision
-      const made = membersOf(feed?.sources, streaming, partition, members)
-      const changed = adoptMembers(made.members, made.eyes),
-        ranged = rangesMoved()
-      if (changed || ranged) {
-        own++
-        moves++
-      }
-    },
-    /** Each member posed where its shape stands, in the cells' frame of the root's world `at`, its
-     *  key cut in the world as the update cuts the camera's; one that moved enough counted
-     *  (`moves`). */
-    pose(at: ArrayLike<number>) {
-      const threeD = keyIn3D(streaming, partition.scheme)
-      for (let k = 0; k < members.length; k++) {
-        const member = members[k]
-        if (!cutKey(member, streaming, threeD)) {
-          member.key.set(probe)
-          moves++
-        }
-        pointInCellFrame(at, point[0], point[1], point[2], member.eye)
-        directionInCellFrame(at, way, member.axis)
-      }
-    },
-    /** What the sources ask of the cells this frame, the camera asking the settings' target state:
-     *  whether one that streams asks them activated; the camera's own while it is the one. Whether they split is read here
-     *  (`splits`); once that or the camera's state moved, so did what `activates` and the cells'
-     *  states read, and `revision` with them: a still view tests its cells again. */
-    weigh() {
-      const viewed = viewActivates,
-        split = splits
-      viewActivates = activating = activatesCells(streaming)
-      splits = false
-      if (members.length) {
-        let lit = all.camera && viewActivates,
-          loading = all.camera && !viewActivates
-        for (let k = 0; k < members.length; k++)
-          if (activatesCells(members[k])) lit = true
-          else loading = true
-        splits = lit && loading
-        activating = lit
-      }
-      if (viewActivates !== viewed || splits !== split) own++
-      return activating
-    },
-    /** Whether a page's source — one of `records`, every one when none are given — stands, under
-     *  the settings `settings`, past the key the last frame cut for it (`writePose`): what that
-     *  frame streamed is not what it wishes now. Nothing kept. */
-    stale(records: readonly SourceRecord[] | undefined, settings: WorldStreaming) {
-      const threeD = keyIn3D(settings, partition.scheme)
-      for (const member of members) {
-        if (records && !records.includes(member.record)) continue
-        if (!cutKey(member, settings, threeD)) return true
-      }
-      return false
-    },
-    /** The feed revision the members were last made from. */
-    get seen() {
-      return seen
-    },
-    /** The page's sources `records` alone, as the frame last set them: the eyes of their members,
-     *  whether one meets the bounds of a grid's cell, whether one asking the cells activated does,
-     *  and how far they reach on a grid — what a query of the streaming's completion tests
-     *  (`cellsStreamed.ts`). */
-    only(records: readonly SourceRecord[]) {
-      const chosen: Among = {
-        list: members.filter((member) => records.includes(member.record)),
-        camera: false,
-      }
-      return {
-        eyes: chosen.list.map(({ eye }) => eye),
-        meets: meetsAmong(chosen, false),
-        activates: meetsAmong(chosen, true),
-        farthest: farthestAmong(chosen),
-      }
-    },
-    /** The camera's own source, and whether it streams. */
-    camera,
-    get cameraOn() {
-      return all.camera
-    },
-  }
-  return set
 }
-
-export type SourceSet = ReturnType<typeof createSourceSet>

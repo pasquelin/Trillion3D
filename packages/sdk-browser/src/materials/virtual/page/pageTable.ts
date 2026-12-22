@@ -310,16 +310,27 @@ function clearTile(table: Table, key: TileKey) {
 export function createWebgpuTilePageTable(
   device: Pick<GPUDevice, 'createBuffer' | 'queue'>,
   layouts: TileLayout[],
-  options: { kind: 'color' | 'data'; feedbackOffset: number; upload?: boolean },
+  options: { kind: 'color' | 'data'; feedbackOffset: number; upload?: boolean; lazy?: boolean },
 ): WebgpuTilePageTable {
   const table = pageTable(layouts, options.feedbackOffset),
     { words, entries, entriesAt } = table
-  const buffer = storageBuffer(device, `Trillion3D texture pages ${options.kind}`, words.byteLength)
-  if (options.upload !== false) device.queue.writeBuffer(buffer, 0, words)
+  // `lazy`: its buffer made, and sent whole, at its first read or flush (#1677) — a table laid out
+  // again by each texture a burst appends before any image reads it (`regrownPageTable`) makes one
+  // buffer and sends it once, never one a texture.
+  let made: GPUBuffer | undefined
+  const bufferOf = () => {
+    if (made) return made
+    made = storageBuffer(device, `Trillion3D texture pages ${options.kind}`, words.byteLength)
+    if (options.upload !== false || options.lazy) device.queue.writeBuffer(made, 0, words)
+    return made
+  }
+  if (!options.lazy) bufferOf()
   return {
     words,
     entries,
-    buffer,
+    get buffer() {
+      return bufferOf()
+    },
     entryOf: (key) => words[wordIndex(table, key)],
     feedbackIndexOf: (key) => wordIndex(table, key) - entriesAt + options.feedbackOffset,
     tileOf(feedbackIndex, into = { slot: 0, level: 0, tx: 0, ty: 0 }) {
@@ -344,9 +355,11 @@ export function createWebgpuTilePageTable(
     },
     setTile: (key, place) => setTile(table, key, place),
     clearTile: (key) => clearTile(table, key),
-    flush: (target) => table.uploads.flush(target.queue, buffer, words),
+    // A buffer not made yet sends every word whole as it is made: no change of before is sent.
+    flush: (target) =>
+      made ? table.uploads.flush(target.queue, made, words) : table.uploads.discard(),
     destroy() {
-      buffer.destroy()
+      made?.destroy()
     },
   }
 }

@@ -163,8 +163,10 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
   const { capabilities, gpuDevice } = await probeExplorerCapabilities(session)
   resources.gpuDevice = gpuDevice
   // The material graph's compiler loads beside the scene where the scene handed in wears a graph
-  // (`drawnGraphs`), once a device is granted: a browser refused downloads none of it.
+  // (`drawnGraphs`), or a surface its world declares and has not cut yet (`declared`, #1677), once
+  // a device is granted: a browser refused downloads none of it.
   void graphsArriving(drawnGraphs(inputs.scene?.draws ?? []))
+  void graphsArriving((options.declared?.surfaces ?? []).map(({ surface }) => surface.graph))
   // The WebGPU page raster on the device granted above: its renderer, its own chunk (#1353), and
   // the SDK module load beside the scene; a page's own factory carries its code (`loadEngineCode`).
   const factory = options.engine ?? webgpuEngine

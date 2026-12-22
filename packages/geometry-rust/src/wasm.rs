@@ -31,6 +31,7 @@ use trillion3d_page_codec::wasm::held::hold;
 use trillion3d_page_codec::wasm::math::{view, view_mut};
 
 mod answer;
+mod shared;
 
 /// The cut keeps its source order (`runtime::Drawn::ordered`).
 pub const CUT_ORDERED: u32 = 1;

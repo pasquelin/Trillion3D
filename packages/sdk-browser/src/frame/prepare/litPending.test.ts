@@ -11,6 +11,7 @@ import { surface, view } from '../loop/deferredHarness.fixture.ts'
 import {
   bounceViewOf,
   directLightResources,
+  litProgramAwaitedWhy,
   litProgramPending,
   pickKeyOf,
   planLitTables,
@@ -23,7 +24,6 @@ test('the toon leaving a session that compiled the toon table alone holds the fr
   Object.assign(rt.run, { diagnostic: 'beauty' })
   const lighting = await createDeferredLighting(device, undefined, {
     precompile: true,
-    bounce: false,
     key: { ...FULL_CONTRACT, lobeless: true },
     toon: true,
   })
@@ -40,11 +40,26 @@ test('the toon leaving a session that compiled the toon table alone holds the fr
   bindFrame()
   assert.equal(lighting.litProgram?.toon, true, 'lit with the toon table’s program')
   assert.equal(litProgramPending(rt), undefined)
+  assert.equal(
+    litProgramAwaitedWhy(rt),
+    null,
+    'no frame held on the lit program yet: nothing to say',
+  )
   // The toon leaves: the plain table was never compiled, the frame waits for it.
   for (const hook of record.released) hook()
   assert.equal(pickKeyOf(rt).toonUnified, false)
   const waiting = litProgramPending(rt)
   assert.ok(waiting, 'held for the plain program, not drawn unlit')
+  // The trace of the held frame names the program it waits for and why (`traceHeldOnAnswer`).
+  const why = litProgramAwaitedWhy(rt)!
+  assert.ok(why.program, 'the program awaited named')
+  assert.match(why.program, /^DIRECT/, 'the program named as its table compiles it')
+  assert.doesNotMatch(why.program, /_TOON_DATA/, 'the plain table’s')
+  assert.deepEqual(
+    [why.toonHold, why.toon, why.boundToon, why.bounce],
+    [true, false, true, false],
+    'held by the toon bound, the plain one wanted, no bounce',
+  )
   assert.ok(litProgramPending(rt), 'and held on the next frame too')
   await waiting
   assert.equal(litProgramPending(rt), undefined, 'the plain program is lent')

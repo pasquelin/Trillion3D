@@ -72,8 +72,18 @@ type Inputs = {
  */
 export function preparedImages(inputs: Inputs) {
   const { document, documentUrl, binary, skipped, signal, track, meter } = inputs
+  /** The placeholder every baked image stands on: one read and one decode for all of them — a
+   *  city bakes thousands —, forgotten if it fails, so the next need reads it again. */
+  let baked: Promise<unknown> | undefined
+  const placeholder = () =>
+    (baked ??= track(BAKED_IMAGE, fetchDecoded(BAKED_IMAGE, signal, meter)).catch(
+      (error: unknown) => {
+        baked = undefined
+        throw error
+      },
+    ))
   const read = async (rank: number): Promise<unknown> => {
-    if (skipped.has(rank)) return track(BAKED_IMAGE, fetchDecoded(BAKED_IMAGE, signal, meter))
+    if (skipped.has(rank)) return placeholder()
     const image = document.images[rank]
     if (image.uri !== null) {
       const url = imageUrl(image.uri, documentUrl)

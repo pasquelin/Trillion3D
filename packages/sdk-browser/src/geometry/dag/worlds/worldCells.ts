@@ -55,9 +55,10 @@ export type WorldCells = {
   warmWith(warmth?: ActorWarmth): void
   /** Whether a switch waits on an actor's warm-up: the view keeps drawing till it is done. */
   readonly warming: boolean
-  /** Whether every cell and cell file wished is visible, but a lost cell, and no cell waits to be
-   *  switched again: what the session's first image waits for
-   *  (`../../../frame/loop/firstImage.ts`). */
+  /** Whether every cell and cell file wished that holds the first image is visible — ahead within
+   *  the veil's reach, or ahead past it with no stand-in drawn over it (`CELL_TOLD.aside`, `far`) —,
+   *  but a lost cell, and no cell waits to be switched again: what the session's first image waits
+   *  for (`../../../frame/loop/firstImage.ts`). */
   readonly shown: boolean
   /** The first image is shown: the initial load is over, and a switch waits on a warm-up from now
    *  on. */

@@ -2,7 +2,8 @@
 // and a toon program that can never light gives way to the plain one.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createLitVariants, litResolver } from './contractVariants.ts'
+import { createLitVariants, litProgramLabel, litResolver } from './contractVariants.ts'
+import { keyOf } from './contractCuts.ts'
 
 type Fake = { id: string; toonReady: boolean; toonRefused: boolean; askToon: () => void }
 
@@ -239,4 +240,59 @@ test('the toon pipelines of a program passed over redraw the view when they land
   await landing
   await Promise.resolve()
   assert.equal(redraws, 1, 'the landing redraws the view')
+})
+
+/** A table whose program without the bounce compiles at once and whose bounce program never lands, as a long compile. */
+function bounceNeverLands(id: string, state: Partial<Fake> = {}) {
+  return createLitVariants<Fake & { bounce: boolean }>(
+    (bounce) =>
+      bounce
+        ? new Promise(() => {})
+        : Promise.resolve({
+            id,
+            bounce,
+            toonReady: true,
+            toonRefused: false,
+            askToon() {},
+            ...state,
+          }),
+    { twins: false },
+  )
+}
+
+for (const toon of [false, true])
+  test(`a frame asked with the bounce (${toon ? 'toon' : 'plain'}) waits for the program without it, never for the bounce's: no image waits for the bounce (#1677)`, async () => {
+    const plain = bounceNeverLands('plain'),
+      toonTable = bounceNeverLands('toon')
+    const resolve = litResolver(plain, (_sky, _capsule, isToon) => (isToon ? toonTable : plain))
+    const asked = resolve(true, false, 0, undefined, false, false, toon)
+    assert.equal(asked.program, undefined, 'nothing compiled yet')
+    assert.ok(asked.pending, 'the frame waits for a compile')
+    // Bounded: a frame held on the bounce's compile would wait for ever.
+    await Promise.race([asked.pending, new Promise((done) => setTimeout(done, 50))])
+    const lit = resolve(true, false, 0, undefined, false, false, toon)
+    assert.equal(lit.program?.bounce, false, 'lent the program without the bounce')
+    assert.equal(lit.program?.id, toon ? 'toon' : 'plain')
+    assert.equal(lit.pending, undefined, 'nothing left to wait for')
+    assert.ok(lit.exact.pending, 'the bounce program compiles on, no frame held')
+  })
+
+test('a held frame’s trace names the program it waits for as its table compiles it: the plain one while the sky one compiles, never with the bounce', () => {
+  const named = (id: string, sky: boolean) =>
+    createLitVariants<Fake>(
+      async () => ({ id, toonReady: true, toonRefused: false, askToon() {} }),
+      { twins: false, labelOf: (bounce, key) => litProgramLabel(bounce, key, sky, false) },
+    )
+  const plain = named('plain', false),
+    sky = named('sky', true)
+  const resolve = litResolver(plain, (skyShadowing) => (skyShadowing ? sky : plain))
+  // The sky light's occlusion planned, nothing compiled: the frame waits for the plain program,
+  // the sky one lent once it lands.
+  const held = resolve(false, false, 0, undefined, true, false, false)
+  assert.ok(held.pending)
+  assert.equal(held.awaiting?.label, litProgramLabel(false, keyOf(false, 0), false, false))
+  assert.doesNotMatch(held.awaiting!.label!, /_SKY_SHADOWING/)
+  // The bounce asked: the frame waits for the program without it (#1677).
+  const bounced = resolve(true, false, 0, undefined, true, false, false)
+  assert.match(bounced.awaiting!.label!, /^DIRECT/)
 })

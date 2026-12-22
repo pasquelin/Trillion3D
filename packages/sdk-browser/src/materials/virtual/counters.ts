@@ -44,6 +44,9 @@ class TileCountsHeld {
   scratches = 0
   /** The passes in a row that served no tile and left none pending. */
   quiet = 0
+  /** The heard passes in a row that served no tile, whatever is left pending: what bounds a still view's hearing of every pixel while a tile
+   *  stays on its way (`hearsEveryPixel`). */
+  sinceLanded = 0
   /** Whether the image's speaking pixels name what is missing and the view waits for the answer: a tile was served or left pending in the last `images` passes (`verifyImages`). */
   verifying(images: number) {
     return this.quiet < images
@@ -80,7 +83,7 @@ class TileCountsHeld {
     this.clearMissing()
     this.deferred = 0
     this.requested = this.atLevel = this.missingAverage = this.bytesLastFrame = 0
-    this.quiet = 0
+    this.quiet = this.sinceLanded = 0
     this.worked = false
     this.lastMs = null
   }

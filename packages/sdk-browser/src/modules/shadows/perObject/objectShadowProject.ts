@@ -306,8 +306,9 @@ function groupOf(
 }
 
 /** A draw's slot in its uniforms or its draws' buffer, written at each draw by every pass of the object shadows, the depths'
- *  (`objectShadowDepths.ts`) and the projection's: a pass's bind takes its offsets at the call. */
-export const drawOffset = new Uint32Array(1)
+ *  (`objectShadowDepths.ts`) and the projection's: a pass's bind takes its offsets at the call. A list, as every other bind's
+ *  offsets: a typed array is the call's other form, which asks where its offsets start and how many, and Dawn refuses it without. */
+export const drawOffset = [0]
 
 /** The suns' pass, the same at every draw. */
 const SUN_PASS: GPUComputePassDescriptor = { label: 'Trillion3D translucent object shadow sun' }

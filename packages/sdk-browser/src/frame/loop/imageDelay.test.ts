@@ -8,6 +8,7 @@ import { awayCamera } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { slottedQuad } from './slot.fixture.ts'
+import { createImageDelay, imageSent, stepPut, stepShown } from './imageDelay.ts'
 
 /** How far back the test dates a frame's step, ms: past any time a test process has run. */
 const AGE = 1e6
@@ -83,4 +84,23 @@ test("an image whose submit throws once the queue took it still files its step: 
   assert.throws(() => renderWebgpuPages(rt, awayCamera()), /readback failed/)
   await rt.run.submittedDone
   readFrom(rt.run.delay.toDone, AGE, since, "the device's answer")
+})
+
+test('an image is counted on the canvas once it is put there, never as it is composed: one composed and never sent counts none', () => {
+  const d = createImageDelay()
+  stepShown(d, true, false)
+  assert.equal(d.put, 0, 'composed, its frame not sent (an abandoned frame)')
+  imageSent(d, 1, false)
+  assert.equal(d.put, 0, 'the queue took none')
+  stepShown(d, true, false)
+  imageSent(d, 2, true)
+  assert.equal(d.put, 1, 'sent with its frame: on the canvas')
+  stepShown(d, true, true)
+  imageSent(d, 3, true)
+  assert.equal(d.put, 1, 'paced: it waits for its slot')
+  stepPut(d, 3)
+  assert.equal(d.put, 2, 'put on at its slot')
+  stepShown(d, false, false)
+  imageSent(d, 4, true)
+  assert.equal(d.put, 2, 'withheld: never on the canvas')
 })

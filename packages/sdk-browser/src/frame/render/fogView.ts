@@ -9,6 +9,7 @@ import type { SkyLightFog } from './skyLightFog.ts'
 import { writeViewClipPlaneAtEye } from './viewClip.ts'
 import { fogHoldout } from '../prepare/alphaHoldout.ts'
 import { frameRecord } from '../frameRecord.ts'
+import { loadingMistOf } from './loadingMist.ts'
 
 /** The view block this image writes, and what it takes of the camera and the fog, rewritten in place. */
 const viewBlock = new Float32Array(FOG_VIEW_FLOATS)
@@ -29,8 +30,8 @@ export const fogHiddenIn = (rt: Pick<WebgpuPagesRuntime, 'views'>, fog: Resolved
  *  where none was built (`writeFogViewBlock`) — and the plane the view clips at, which the fog
  *  starts from (`FOG_VIEW_SLOT.clipPlane`, zero for a view without one), its offset taken to the eye
  *  in double precision, as the shader reads it. It tells whether the view shows the height fog
- *  (`fogHiddenIn`) and the sky light that lights it (`skyLight`, `skyLightFogOf`). Written once it
- *  differs from what the buffer holds. */
+ *  (`fogHiddenIn`) and the sky light that lights it (`skyLight`, `skyLightFogOf`), and the loading
+ *  mist while one stands (`loadingMistOf`). Written once it differs from what the buffer holds. */
 export function publishFogView(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -47,6 +48,7 @@ export function publishFogView(
   look.hidden = !!fog && fogHiddenIn(rt, fog)
   look.holdout = fogHoldout(rt, fog)
   look.skyLight = skyLight
+  look.mist = loadingMistOf(rt, cam.eye)
   writeFogViewBlock(viewBlock, frame, settings, look)
   writeViewClipPlaneAtEye(rt, cam, viewBlock, FOG_VIEW_SLOT.clipPlane * 4)
   const last = published.get(buffer) ?? new Float32Array(FOG_VIEW_FLOATS)

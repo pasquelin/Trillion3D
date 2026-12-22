@@ -60,9 +60,19 @@ function fragment(flags: number, mode: number, work: number[], final = work[AT]!
       triCutout: () => ({ at: [0, 0, 0], ddx: [0, 0], ddy: [0, 0] }),
     },
   )
-  const tri = { maxPixel: [3, 3], depth: [0.5, 0, 0], row: 0, triangle: ID }
-  run.writePixel(tri, [1, 1], [1, 0, 0], mode)
+  writeCentre(run, 0.5, ID, mode)
   return counted
+}
+/** `run`'s pixel stage writes pixel (1, 1) of triangle `triangle`, which covers the 4 x 4 frame at
+ *  `depth`, in phase `mode`. */
+function writeCentre(
+  run: { writePixel: (...args: unknown[]) => void },
+  depth: number,
+  triangle: number,
+  mode: number,
+) {
+  const tri = { maxPixel: [3, 3], e20: [0, 0], e01: [0, 0], depth: [depth, 0, 0], row: 0, triangle }
+  run.writePixel(tri, [1, 1], [1, 0, 0], mode)
 }
 /** The words of a 4 x 4 frame, both planes, pixel (1, 1) holding the key `held`. */
 const frame = (held = 0) => Object.assign(new Array<number>(32).fill(0), { [AT]: held })
@@ -144,8 +154,7 @@ function softwarePixel(f: Fragment, mode: number, work: number[], final: number)
       triCutout: () => ({ at: [0, 0, 0], ddx: [0, 0], ddy: [0, 0] }),
     },
   )
-  const tri = { maxPixel: [3, 3], depth: [floatOf(f.key), 0, 0], row: 0, triangle: f.id }
-  run.writePixel(tri, [1, 1], [1, 0, 0], mode)
+  writeCentre(run, floatOf(f.key), f.id, mode)
 }
 
 /** The shipped functions a pixel's way runs beside the pixel stage: the seed, the export's. */

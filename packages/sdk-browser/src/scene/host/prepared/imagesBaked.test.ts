@@ -91,3 +91,26 @@ test('an embedded image with no baked twin still decodes its view of the binary'
   const expected = document.images.map((_, rank) => (rank === embedded ? view.length : size))
   assert.deepEqual(sizes, expected, 'the embedded bytes are decoded, the others spared')
 })
+
+test('every baked image shares one read and one decode of the placeholder, however many', async (t) => {
+  decodingImages(t)
+  const { document, binary, previews } = await fixture
+  const metadata = { textures: { url: 'x' }, texturePreviews: previews } as ClusterManifest
+  const tracked: string[] = []
+  const read = preparedImages({
+    document,
+    documentUrl: folder.href,
+    binary: rangesOf(binary),
+    signal: undefined,
+    meter: unmetered,
+    skipped: bakedImages(metadata, document.images.length),
+    track: (resource, image) => (tracked.push(resource), image),
+  })
+  const images = await Promise.all(document.images.map((_, rank) => read(rank)))
+  assert.ok(images.length > 1, 'the fixture bakes more than one image')
+  assert.ok(
+    images.every((image) => image === images[0]),
+    'one decoded placeholder for all',
+  )
+  assert.deepEqual(tracked, [BAKED_IMAGE], 'read once')
+})

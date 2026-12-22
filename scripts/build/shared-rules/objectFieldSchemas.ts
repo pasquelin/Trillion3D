@@ -5,7 +5,12 @@
 // object may leave it unset, whether it is only read, its meaning, and the bounds of the rule the
 // object's own code holds it to where it has one (`Maker.ranges`): a number's, or each of a list's.
 import type { SettingRule } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
-import { num, numberTuple, ruleBounds } from '../../../packages/sdk-core/src/llm/schemaParts.ts'
+import {
+  num,
+  numberTuple,
+  ruleBounds,
+  wordsOrNumber,
+} from '../../../packages/sdk-core/src/llm/schemaParts.ts'
 import type {
   JsonSchemaProperty,
   ObjectFieldSchema,
@@ -111,10 +116,13 @@ export function fieldSchema(
             : field.choices
               ? { type: 'string', enum: field.choices, description }
               : { type: field.kind, description }
+  // A number that takes words too (a load priority): either, as the runtime takes it.
+  const worded = wordsOrNumber(range)
+  const { type: _number, ...described } = kind
   return {
-    ...kind,
-    ...bounds(range),
-    ...(field.unit ? { unit: field.unit } : {}),
+    ...(worded
+      ? { ...described, ...worded }
+      : { ...kind, ...bounds(range), ...(field.unit ? { unit: field.unit } : {}) }),
     ...(field.optional ? { nullable: true } : {}),
     ...(field.readOnly ? { readOnly: true } : {}),
   }

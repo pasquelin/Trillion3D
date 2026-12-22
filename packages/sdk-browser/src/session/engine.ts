@@ -206,6 +206,7 @@ function engineContext(
     onContentRefused: session.options.onContentRefused,
     placedTargets: session.options.placedTargets,
     arriving: session.options.arriving,
+    declared: session.options.declared,
     readGeometryPage: (url, own, priority) =>
       streamer.readBytes(url, own ?? streamer.signal, priority),
     geometryPageFailed: streamer.failed,

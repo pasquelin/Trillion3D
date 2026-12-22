@@ -1,4 +1,5 @@
 import { SAMPLED_LIGHTS_RULES } from '../contracts/sampledLightsOptions.ts'
+import { LOADING_RULES } from '../contracts/loadingOptions.ts'
 import { RECT_LIGHT_ATLAS_RULES } from '../contracts/rectLightAtlasOptions.ts'
 import { SIMPLE_LIGHT_RULES } from '../contracts/simpleLightOptions.ts'
 import { PATH_TRACING_RULES } from '../contracts/pathTracingOptions.ts'
@@ -190,6 +191,7 @@ test('a switch the host leaves out is set in the engine as the schema advertises
     ...EXPOSURE_RULES,
     ...SKY_QUALITY_RULES,
     ...SHADING_RULES,
+    ...LOADING_RULES,
   }
   const advertised = Object.entries(EXPLORER_OPTIONS_SCHEMA.properties).filter(
     ([, property]) => property.type === 'boolean' && property.default !== undefined,

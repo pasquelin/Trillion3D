@@ -16,7 +16,10 @@ import { worldTimeMoved } from '../../materials/graph/clocks.ts'
 import { ALL_ASKS, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
 import { litByLamps, litProbes } from '../prepare/lit.ts'
-import { fieldsHoldFirstImage } from '../../lighting/distanceField/runtime/sessionFields.ts'
+import { layersGranting } from '../prepare/layerGrowth.ts'
+import { VIEW_CONE_HALF_ANGLE, veilHoldsBox, viewStep } from '../../geometry/streaming/viewBand.ts'
+import { DEG2RAD } from '../../../../math/src/constants.ts'
+import { length2 } from '../../../../math/src/vector/vector.ts'
 
 /** What can still change the frame, one bit each (`UNSETTLED_REASONS`); `unsettledReasons` names them. */
 const BIT = Object.fromEntries(
@@ -106,8 +109,10 @@ function loadMask(rt: WebgpuPagesRuntime) {
   // Pending cut pages must land before holding; the cut difference keeps this count.
   if (services.cutPending.count) mask |= BIT.cutPending
   // Placements placed or moved past what one flush looks at wait for the next (`FLUSH_COST`,
-  // `../../placement/coplanar/coplanarLayers.ts`): a still view keeps drawing till every one is layered.
-  if (vis.coplanar?.layers.pending) mask |= BIT.coplanarPending
+  // `../../placement/coplanar/coplanarLayers.ts`), and those lifted to a layer whose slots are being
+  // granted draw on layer 0 meanwhile (`layersGranting`): a still view keeps drawing till every one
+  // is layered and drawn on its layer.
+  if (vis.coplanar?.layers.pending || layersGranting(rt)) mask |= BIT.coplanarPending
   // An HLOD switch waiting on its actor's warm-up switches on a later cut: a still view keeps
   // drawing till it has (`../prepare/hlodWarm.ts`).
   if (run.gpuSelection?.world?.warming) mask |= BIT.hlodWarming
@@ -182,24 +187,64 @@ export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
 /**
  * Whether the active view still loads: one of its loading bits set (`LOADING`), a world's cell
  * wished and not visible yet — its content not loaded, its placements' roots not resident
- * (`WorldCells.shown`) —, or the field of a mesh made at run time that the view's traces reach
- * still building (`fieldsHoldFirstImage`), which the image would show missing, then popping in; or
+ * (`WorldCells.shown`) —, or
  * content the world still has on its way to the session (`EngineContext.arriving`): a scene made
  * while the session opened — a terrain whose material's program compiles seconds — joins the
  * session after its opening, outside the image until its classes compiled (`classGate.ts`), and its
  * first image would show the sky's ground where it stands.
  * What the session's first image waits for (`firstImage.ts`): the streaming of the cells
- * completed, what the scene held joined, and what its traces meet built. Textures, shadows, the finer pages and the temporal
- * histories refine an image already whole, and wait for nothing here.
+ * completed and what the scene held joined. The fields of the meshes made at run time, textures, shadows, the finer pages and the
+ * temporal histories refine an image already shown, and wait for nothing here: a world of blocks showed nothing for 7 s while its
+ * fields built (`../../lighting/distanceField/runtime/sessionFields.ts`).
  */
 export function viewLoading(rt: WebgpuPagesRuntime) {
   const world = rt.run.gpuSelection?.world
   return (
     ((runMask(rt) | loadMask(rt)) & LOADING) !== 0 ||
     (!!world && !world.shown) ||
-    fieldsHoldFirstImage(rt) ||
-    rt.context.arriving?.() === true
+    rt.context.arriving?.(bandOne(rt)) === true
   )
 }
+
+/** The view's eye, its axis, its cone's half angle and its pixels per radian as `bandOne` last
+ *  read them. */
+const band = {
+  eye: new Float64Array(3),
+  axis: new Float64Array(3),
+  cone: VIEW_CONE_HALF_ANGLE,
+  pixelsPerRadian: 0,
+}
+/** Whether the box `box` holds the first image (`veilHoldsBox`): in the view's cone or under the
+ *  eye, bare — what the world holds beside its partitions has no loading radius, all of it loads —,
+ *  or nearer than its stand-in, of error `standIn` metres, strays by a pixel. */
+const inBandOne = (box: ArrayLike<number>, standIn?: number) => veilHoldsBox(band, box, standIn)
+
+/**
+ * The test of the boxes that hold the first image (`veilHoldsBox`), for the camera of the last
+ * image (`gate.cam`):
+ * its eye, the way it looks — its world matrix's −Z —, its cone at least `VIEW_CONE_HALF_ANGLE`
+ * and at least its field's half diagonal, so the image is always inside, and its pixels per
+ * radian, the viewport's height over twice its half field's tangent; none before a camera is
+ * known, or under an orthographic projection, when everything holds.
+ */
+export function bandOne(rt: WebgpuPagesRuntime) {
+  const cam = rt.run.gate.cam
+  // An orthographic view sees a slab, no cone: everything holds.
+  if (!cam?.world || cam.perspective !== 1) return undefined
+  const w = cam.world
+  band.eye.set(cam.eye)
+  band.axis[0] = -w[8]
+  band.axis[1] = -w[9]
+  band.axis[2] = -w[10]
+  const half = Math.tan((cam.fov || 0) * (DEG2RAD / 2))
+  band.cone = Math.max(VIEW_CONE_HALF_ANGLE, Math.atan(half * length2(1, cam.aspect || 1)))
+  // A field of none sees no pixel apart: every stand-in strays, the bare test alone holds.
+  band.pixelsPerRadian = half > 0 ? rt.setup.viewport[1] / (2 * half) : Infinity
+  return inBandOne
+}
+/** Whether the box `box` stands ahead in the view `bandOne` last read — in its cone, however far:
+ *  what that view can show. */
+export const bandAhead = (box: ArrayLike<number>) =>
+  viewStep(band.eye, band.axis, box, 0, Infinity, band.cone) === 0
 /** Names of the bits that are set: what the barrier publishes when the pose does not settle. */
 export const unsettledReasons = (mask: number) => bitNames(UNSETTLED_REASONS, [mask])

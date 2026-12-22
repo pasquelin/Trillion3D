@@ -189,7 +189,8 @@ function targetOf(rt: WebgpuPagesRuntime, device: GPUDevice, guided: boolean) {
   const onCanvas = composesOnCanvas(rt, guided),
     difference = onCanvas ? differenceOf(rt, device) : undefined,
     atlas = onCanvas && atlasViewReady(rt)
-  target.slot = !difference && !atlas && waitsForSlot(rt)
+  // Asked for every image, the debug views' too: a shown one goes on the canvas with its frame.
+  target.slot = waitsForSlot(rt, !difference && !atlas)
   target.keeps = onCanvas && target.slot
   target.presentation = target.slot ? undefined : presentationOf(rt, guided)
   target.difference = target.presentation && difference

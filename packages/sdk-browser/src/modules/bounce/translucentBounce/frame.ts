@@ -39,6 +39,7 @@ import {
   translucentBounceFormatSetting,
   translucentBounceSettings,
   wanted,
+  wantedAhead,
 } from '../../../lighting/translucentBounce/settings.ts'
 import { cacheReadOf, type CacheRead } from './cache.ts'
 import { viewProbeStoreHeld } from '../../../lighting/bounce/screen/storeOf.ts'
@@ -46,7 +47,7 @@ import { viewProbeStoreHeld } from '../../../lighting/bounce/screen/storeOf.ts'
 /** Asks the volume's kernels of the device off the frame once the scene's surfaces could read it: the frames are drawn without it while they compile. */
 export function askTranslucentBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const v = translucentBounceSettings(rt)
-  if (!wanted(rt, v)) return
+  if (!wantedAhead(rt, v)) return
   const format = translucentBounceConeFormat(device.features, translucentBounceFormatSetting(rt, v))
   const light = translucencyCacheLight(rt, device, v)
   translucentBounceKernels(device, format, light)

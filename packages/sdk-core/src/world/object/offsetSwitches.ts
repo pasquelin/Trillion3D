@@ -12,6 +12,7 @@ import {
   type MarkedDepthStencilWriteMask,
 } from '../../contracts/markedDepthAbi.ts'
 import { defineStore, fieldKind, nodeChecker } from '../fields/fieldCheck.ts'
+import { priorityValue } from '../../contracts/loadPriority.ts'
 import { currentKeys } from '../../contracts/renamedNames.ts'
 import { OBJECT_TRANSLUCENT_SHADOW_RULES } from '../../contracts/translucentObjectShadowOptions.ts'
 import {
@@ -89,6 +90,10 @@ import {
  * dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —,
  * and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears
  * them, `keep` never does. A blade is cleared only where the object comes lower than its tip.
+ * `loadPriority` (128, `normal`) ranks what loads it and what lies under it within the view bands
+ * (`LOAD_PRIORITY`): a word written is held as its mark. A node that was written none holds
+ * `undefined` and loads by the nearest one above it (`loadPriorityOf`); one written `normal` holds
+ * its own, whatever lies above it.
  * And two that hide it by who looks: `ownerNoSee` (false) hides the object from the views that belong to
  * its owner, `onlyOwnerSee` (false) from every view but those (`Camera.owner`; a view with no owner
  * belongs to no one). The view that owns the object is the one whose camera's `owner` is the object
@@ -139,6 +144,8 @@ export interface OffsetSwitches {
   affectIndirectLighting: boolean
   maxDrawDistance: number
   grassUnder: GrassUnder
+  /** `undefined` where none was written (`loadPriorityOf`); the node's property reads it `normal`. */
+  loadPriority: number | undefined
   revision: number
 }
 
@@ -172,6 +179,7 @@ const DEFAULTS: Readonly<OffsetSwitches> = {
   affectIndirectLighting: true,
   maxDrawDistance: 0,
   grassUnder: 'auto',
+  loadPriority: undefined,
   revision: 0,
 }
 
@@ -246,16 +254,40 @@ function switchRule<K extends SwitchKey>(
     /** The value `from` holds, and whether it is the default. */
     read: (from: Readonly<OffsetSwitches>) => from[key],
     isDefault: (from: Readonly<OffsetSwitches>) => from[key] === DEFAULTS[key],
+    /** The value the node's property reads of `from`: the one held. */
+    shown: (from: Readonly<OffsetSwitches>): unknown => from[key],
   }
 }
 
-/** The switch `key` held to `rule`: a value the rule refuses is refused, in its words. */
-const ruledSwitch = <K extends SwitchKey>(key: K, rule: SettingRule) =>
+/** The switch `key` held to `rule`: a value the rule refuses is refused, in its words; one it takes
+ *  is held as `normalize` reads it. */
+const ruledSwitch = <K extends SwitchKey>(
+  key: K,
+  rule: SettingRule,
+  normalize?: (value: OffsetSwitches[K]) => OffsetSwitches[K],
+) =>
   switchRule(
     key,
     (value): value is OffsetSwitches[K] => settingFits(rule, value),
     settingTakes(rule),
+    normalize,
   )
+
+/** The load priority's switch (`ruledSwitch` over its rule): a value written held as its number,
+ *  `undefined` — none written — taken where a node's own switches are copied or read back, and
+ *  read `normal` by the node's property. */
+function ownPriority() {
+  const rule = ruledSwitch('loadPriority', OBJECT_SWITCH_RULES.loadPriority, (value) =>
+    value === undefined ? undefined : priorityValue(value),
+  )
+  return {
+    ...rule,
+    refusal: (property: string, value: unknown) =>
+      value === undefined ? undefined : rule.refusal(property, value),
+    shown: (from: Readonly<OffsetSwitches>): unknown =>
+      from.loadPriority ?? OBJECT_SWITCH_RULES.loadPriority.default,
+  }
+}
 
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean'
 const isShadowCache = (value: unknown): value is ShadowCacheInvalidation =>
@@ -333,6 +365,9 @@ const SWITCHES = {
   affectIndirectLighting: switchRule('affectIndirectLighting', isBoolean, 'true or false'),
   maxDrawDistance: ruledSwitch('maxDrawDistance', OBJECT_SWITCH_RULES.maxDrawDistance),
   grassUnder: switchRule('grassUnder', isGrassUnder, `one of ${GRASS_UNDER_MODES.join(', ')}`),
+  // A word of the scale is held as its mark: one value, one meaning. None written is held
+  // `undefined`, which a copy and a saved node carry as such, and the property reads `normal`.
+  loadPriority: ownPriority(),
 }
 
 /** The name of a switch as a node's property. */
@@ -450,28 +485,44 @@ export function offsetSwitchValues(
   )
 }
 
-/** Defines the switches as properties of `proto`, a scene node's prototype: each field a light or
- *  a mesh takes by name checked as a write by name of it checks it, with its very error
- *  (`nodeChecker`, its kinds read once) — any other node's as a mesh's, named `object` —; a switch
- *  no write by name takes (`shadowCapsules`, the stencil mask) by its own rule, with its
- *  `RangeError`. Each held as its unchecked store too (`defineStore`). */
+/** The accessor of the switch `property` held by `rule`: each field a light or a mesh takes by
+ *  name checked as a write by name of it checks it, with its very error (`nodeChecker`, its kinds
+ *  read once) — any other node's as a mesh's, named `object` —; a switch no write by name takes
+ *  (`shadowCapsules`, the stencil mask) by its own rule, with its `RangeError`. */
+function switchAccessor(property: string, rule: (typeof SWITCHES)[OffsetSwitchProperty]) {
+  const check = fieldKind('Mesh', property) === undefined ? undefined : nodeChecker(property)
+  return {
+    get(this: object) {
+      return rule.shown(offsetSwitchesOf(this))
+    },
+    set(this: SwitchNode, written: unknown) {
+      if (check === undefined) refuse(property, rule, written)
+      assignRule(this, rule, check === undefined ? written : check(this, written))
+    },
+  }
+}
+
+/** The accessor of the load priority's switch, for the typed accessors of its class
+ *  (`Object3D.loadPriority`: a word or a number written, its number read). */
+export const loadPriorityAccessor = () => switchAccessor('loadPriority', SWITCHES.loadPriority)
+
+/** Defines the switches as properties of `proto`, a scene node's prototype (`switchAccessor`),
+ *  each held as its unchecked store too (`defineStore`). A switch its class gives typed accessors of
+ *  its own keeps them, made enumerable as the others: they call its accessor
+ *  (`loadPriorityAccessor`). */
 export function defineOffsetSwitches(proto: object) {
   for (const [property, rule] of RULES) {
-    const check = fieldKind('Mesh', property) === undefined ? undefined : nodeChecker(property)
     defineStore(proto, property, function (this: SwitchNode, value: unknown) {
       assignRule(this, rule, value)
     })
-    Object.defineProperty(proto, property, {
-      configurable: true,
-      enumerable: true,
-      get(this: object) {
-        return rule.read(offsetSwitchesOf(this))
-      },
-      set(this: SwitchNode, written: unknown) {
-        if (check === undefined) refuse(property, rule, written)
-        assignRule(this, rule, check === undefined ? written : check(this, written))
-      },
-    })
+    const typed = Object.getOwnPropertyDescriptor(proto, property)?.get !== undefined
+    Object.defineProperty(
+      proto,
+      property,
+      typed
+        ? { enumerable: true }
+        : { configurable: true, enumerable: true, ...switchAccessor(property, rule) },
+    )
   }
 }
 
@@ -483,4 +534,18 @@ export function copyOffsetSwitches(into: SwitchNode, source: object) {
     into,
     RULES.map(([property, rule]) => [property, rule, rule.read(from)] as const),
   )
+}
+
+/** A scene node as the load priority walks it up. */
+type PriorityNode = { readonly parent?: PriorityNode | null }
+
+/** The load priority `node` loads by (`Object3D.loadPriority`): its own where one was written on
+ *  it, `normal` included, else that of the nearest node above it written one — a mesh of a model
+ *  the model's —; `normal` where none is. O(depth), no allocation. */
+export function loadPriorityOf(node: PriorityNode) {
+  for (let at: PriorityNode | null | undefined = node; at; at = at.parent) {
+    const own = held.get(at)?.loadPriority
+    if (own !== undefined) return own
+  }
+  return OBJECT_SWITCH_RULES.loadPriority.default
 }

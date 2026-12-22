@@ -54,7 +54,7 @@ test('the veil is not lifted while a model loads before any frame, nor while the
   assert.equal(loading.read().step, 'image', 'a frame held empty is no image, and withholds none')
   frame('drawn')
   assert.deepEqual(loading.read(), {
-    ...{ step: null, words: '', completed: null, total: null },
+    ...{ step: null, words: '', completed: null, total: null, progress: 1 },
     ...{ waiting: false, opening: false, fault: null },
   })
   assert.equal(hooks.size, 0, 'no frame is heard once the first image is shown')

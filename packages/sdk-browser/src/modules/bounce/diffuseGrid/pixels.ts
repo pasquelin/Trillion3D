@@ -4,7 +4,7 @@ import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { startedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { storageTexture } from '../../../gpu/core/storageTexture.ts'
-import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
+import { programStarted } from '../../../lighting/deferred/compileLedger.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
@@ -57,7 +57,7 @@ export interface FieldPixels {
   /** The bytes its textures and parameters hold: what a retire of it whole gives back (`retireDisposable`). */
   readonly bytes: number
   /** Encodes the gather over the image, for the probes `probes` and the maps `maps`; whether it did (none while the kernel compiles or the frame lacks the surfaces or the cache).
-   *  The kernel is swapped in while it compiles (`programSwapped`): asked for the session's first image, which waits for it, started after it, no frame held — the
+   *  The kernel is swapped in while it compiles (`programStarted`): started, no image waiting for it, the first one included (#1677) — the
    *  lighting takes the sky light's irradiance meanwhile —, a page's read waiting for it and its landing drawing a view at rest again. */
   encode(
     rt: WebgpuPagesRuntime,
@@ -178,7 +178,7 @@ export function createFieldPixels(
       if (!surfaces || !cache || !reflection) return false
       const final = cache.final
       const kernel = gatherKernel(device, cache.light)
-      if (!programSwapped(device, kernel.stage, rt.run.gate)) return false
+      if (!programStarted(device, kernel.stage, rt.run.gate)) return false
       writeGatherWords(words, settings, reduction, frame)
       device.queue.writeBuffer(params, 0, words)
       const frames = surfaces.views()

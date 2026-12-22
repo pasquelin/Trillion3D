@@ -42,11 +42,13 @@ cells found around every source's eye:
   (weight `1 - priority / 255`).
 
 At most `worldStreamingMaxLoadingCells` load at once. Always-loaded actors (no cell) make one unit
-per level; it ranks after every reached cell, starts only while room is left, takes none
+per level; it ranks before every reached cell — the coarsest stand-ins, shown first —, takes no room
 (`geometry/hlod/hlodTops.ts`). A starting cell's reads ask the session queue in a lane ahead of cut
 pages (`geometry/streaming/priority.ts`, `geometry/partition/loadOrder.ts`, `geometry/partition/loadSlots.ts`). Unstarted cells are
-re-ranked every frame. Initial load holds none back; the first image waits for it: every cell wished
-visible, content placed, roots resident (`frame/loop/firstImage.ts`). Nor does a camera put
+re-ranked every frame. Initial load holds none back; the first image waits for the cells wished
+ahead of the camera within half their grid's reach (`veilReach`) visible, content placed, roots
+resident; one ahead past it only while no HLOD actor stands in for it; none beside or behind
+(`frame/loop/firstImage.ts`, `holdsVeil`). The ground under the camera is always ahead. Nor does a camera put
 elsewhere, its eye past 100 m from the last frame's (`sourceVelocity.ts` `jumped`, the distance that
 cuts the view), till the place it was put in has started every cell it wishes — the index's pages
 in reach read, no cell waiting for a slot (`cells.ts` `admitCells`) —; no image is held.

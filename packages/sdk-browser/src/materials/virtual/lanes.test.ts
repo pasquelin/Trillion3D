@@ -151,3 +151,52 @@ test('the colour atlas holds its half-float lane in its third binding', () => {
   assert.equal(encoding.tapOf('hdr'), 4)
   atlas.destroy()
 })
+
+// A burst of textures appended before an image reads the atlas lays its table out again at each,
+// but makes and sends one buffer of it, at its first read (#1677): a city's catalogue made one, and
+// sent the whole table, a texture.
+test('textures appended in a burst make the table one buffer, sent whole at its first read', () => {
+  const { gpu } = textureDevice()
+  const layout = tileLayout(1024, 1024),
+    queue = { writeTexture() {} } as never
+  const atlas = createWebgpuTileAtlas(gpu, {
+    kind: 'data',
+    encoding: poolEncoding('bc7'),
+    layers: { lossless: 0, rgba: 4, 'two-channel': 0, hdr: 0 },
+    feedbackOffset: 0,
+    clock: () => 1,
+    textures: [bytesTexture(layout, 'rgba', 1)],
+  })
+  atlas.pinTails(queue, () => {})
+  const made: GPUBufferDescriptor[] = [],
+    sent: number[] = []
+  const createBuffer = gpu.createBuffer.bind(gpu),
+    writeBuffer = gpu.queue.writeBuffer.bind(gpu.queue)
+  gpu.createBuffer = (descriptor: GPUBufferDescriptor) => (
+    made.push(descriptor),
+    createBuffer(descriptor)
+  )
+  gpu.queue.writeBuffer = ((
+    buffer: GPUBuffer,
+    offset: number,
+    data: BufferSource,
+    ...rest: number[]
+  ) => {
+    if ((buffer as { label?: string }).label?.includes('texture pages'))
+      sent.push(rest[1] ?? (data as Uint32Array).length)
+    return writeBuffer(buffer, offset, data as never, ...rest)
+  }) as never
+  for (let n = 1; n <= 3; n++) {
+    assert.equal(atlas.append(bytesTexture(layout, 'rgba', 1 + n)), n)
+    atlas.pinTails(queue, () => {}, n)
+    atlas.pages.flush(gpu)
+  }
+  const pages = made.filter((descriptor) => descriptor.label?.includes('texture pages'))
+  assert.equal(pages.length, 0, 'no buffer made before a read')
+  const buffer = atlas.pages.buffer
+  assert.equal(made.filter((d) => d.label?.includes('texture pages')).length, 1, 'one, at its read')
+  assert.equal(buffer.size, atlas.pages.words.byteLength)
+  assert.deepEqual(sent, [atlas.pages.words.length], 'sent whole, once')
+  assert.equal(atlas.pages.buffer, buffer, 'the same at the next read')
+  atlas.destroy()
+})

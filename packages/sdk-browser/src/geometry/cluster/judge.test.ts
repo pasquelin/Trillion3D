@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { link } from './connectivity.ts'
 import { checked } from './checked.ts'
-import { outcome, platform, server, violation } from './checked.fixture.ts'
+import { outcome, platform, server, violation, isProbe } from './checked.fixture.ts'
 import { forgetPolicy } from './policyRefusals.ts'
 import { hungAddress } from './hungAddress.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
@@ -44,7 +44,7 @@ test('reads of an origin an import closed go again once the network is back, tho
   const up = { now: false }
   fetched.mock.mockImplementation(async (asked: string, init: RequestInit = {}) => {
     const allowed = new URL(String(asked)).pathname.startsWith('/data/')
-    if (!allowed && init.cache === 'no-store') setTimeout(() => fire(violation(String(asked))), 0)
+    if (!allowed && isProbe(init)) setTimeout(() => fire(violation(String(asked))), 0)
     if (!allowed || !up.now) throw new TypeError('Failed to fetch')
     return new Response(new Uint8Array([1]))
   })

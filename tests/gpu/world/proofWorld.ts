@@ -22,7 +22,7 @@ import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
  *  settles over `settleImages` images after its last capture (255 at the defaults), its captures
  *  confirmed a few images after they are drawn — twice when its light begins again after the first
  *  captures (a transmissive surface whose light arrives late), so two countdowns. */
-const SETTLE_FRAMES = 640
+export const SETTLE_FRAMES = 640
 
 /** The measurement SDK as a URL, for the bench helpers that import it themselves. */
 export const SDK_URL = pathToFileURL(

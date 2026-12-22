@@ -31,6 +31,10 @@ export function createImageDelay() {
     /** The last main image put on the canvas: ms from its step to its put; NaN before one, or where
      *  its step is not known (an image drawn outside a session's frame). */
     toCanvas: Number.NaN,
+    /** The main images put on the canvas since the session opened (`stepPut`): with their frame's
+     *  submit, or at their slot; none composed and never sent, withheld or dropped. Past 0, the
+     *  first image is on screen (`../render/arrivalDither.ts`). */
+    put: 0,
     /** The last main image the device answered for: ms from its step to the answer, which comes in
      *  a task of the page some time after the work ends — a bound above the device's own end. */
     toDone: Number.NaN,
@@ -63,6 +67,7 @@ export function stepShown(d: ImageDelay, shown: boolean, paced: boolean) {
 
 /** An image of step `step` put on the canvas now: the delay read (`toCanvas`). */
 export function stepPut(d: ImageDelay, step: number) {
+  d.put++
   d.toCanvas = cpuNow() - step
 }
 

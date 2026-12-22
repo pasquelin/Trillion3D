@@ -22,6 +22,7 @@ import {
 } from './controls/controlsHandle.ts'
 import { worldDiagnostic } from './handles.ts'
 import { worldPools } from './budget.ts'
+import { rangeStores } from '../../geometry/cluster/rangeStore.ts'
 import { createWorldPhysics } from '../../physics/engine.ts'
 import { worldSwitches, type WorldSwitches } from './switches.ts'
 import { benchmarkLife, worldBenchmark as benchmarkOf } from '../../modules/benchmark/engine.ts'
@@ -546,6 +547,27 @@ function bindModules(
   modules.bindAvatar(controlsAvatarSwitch(controls))
 }
 
+/** The ranges the world reads, kept across visits while its `loadingRangeStore` says so. */
+function keepRanges(pools: WorldParts['pools'], switches: WorldSwitches) {
+  const loadingDisplay = switches.families.loadingDisplay
+  pools.pageCache.rangeStore = () =>
+    loadingDisplay.get('loadingRangeStore') ? rangeStores.page() : undefined
+}
+
+/** The camera's adopter, the world's camera adopted and the mixer's view of it: a camera outside
+ *  the scene redraws when it moves. */
+function viewedCamera(
+  scene: Scene,
+  canvas: HTMLCanvasElement,
+  state: WorldParts['state'],
+  invalidate: () => void,
+) {
+  const adopt = cameraAdopter(invalidate)
+  adopt(state.camera)
+  worldMixerView(scene, canvas, () => state.camera)
+  return adopt
+}
+
 /** `worldParts` on its canvas, each part that holds something once made filed in `taken`. */
 function builtParts(
   { canvas, releaseCanvas }: Pick<WorldParts, 'canvas' | 'releaseCanvas'>,
@@ -575,6 +597,7 @@ function builtParts(
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
   const switches: WorldSwitches = switchesOf(options, { frames, loading }, lateRuntime, benchmark)
   taken.push(switches)
+  keepRanges(pools, switches)
   const { particles, listener, modules, partition, vehicleSounds } = modulesWithLives(
     { canvas, switches, frames, state, headless, scene, physics: () => physics, benchmark },
     () => runtime,
@@ -592,9 +615,7 @@ function builtParts(
   taken.push(runtime)
   const physics = worldPhysicsOf({ runtime, scene, state, modules, headless }, options)
   followSettings({ switches, modules, scene, frames, vehicleSounds })
-  const adopt = cameraAdopter(invalidate) // a camera outside the scene redraws when it moves
-  adopt(state.camera)
-  worldMixerView(scene, canvas, () => state.camera)
+  const adopt = viewedCamera(scene, canvas, state, invalidate)
   const controls = worldControlsOf(options, state, canvas, invalidate, physics, guides, diagnostic)
   const loop = controlsLoop(controls)
   bindModules(modules, physics, controls, runtime)

@@ -1,8 +1,13 @@
 //! The build of a DAG (`build_dag`): the source read as a mesh build reads it (`input.rs`), its
 //! level 0 cut, every level above it built (`levels.rs`), then every cluster stripped of its
 //! degenerate triangles and laid in strips.
+mod source;
+
 use super::clusters::first_uses;
+use super::levels::{Climb, Climber};
 use super::*;
+pub use source::laid_source;
+use source::read_source;
 
 impl DagCluster {
     /// A level-0 cluster in no group yet: a root of its own, `sphere` bounding both its error and
@@ -83,6 +88,53 @@ pub(super) fn build_levels(
     settings: DagSettings<'_>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<DagBuild> {
+    match begin_levels(positions, attributes, indices, settings, checkpoint)? {
+        Begun::Built(build) => Ok(*build),
+        Begun::Climbing(climbing) => climbing.climbed((positions, attributes), checkpoint),
+    }
+}
+
+/// A build once level 0 is cut (`begin_levels`): built already where no coarser level is made, or
+/// the climb above level 0 still to run, each boxed: a climber is twice a build's size.
+pub(crate) enum Begun {
+    Built(Box<DagBuild>),
+    Climbing(Box<Climbing>),
+}
+
+/// The climb of a build above its level 0 (`levels::Climber`), with the source's triangles as the
+/// build read them and their source ranks, which the DAG it builds hands on.
+pub(crate) struct Climbing {
+    pub climber: Climber,
+    pub indices: Vec<u32>,
+    pub triangle_source: Vec<u32>,
+}
+
+impl Climbing {
+    /// Every level climbed on this thread, each level's groups reduced on the pool.
+    pub(crate) fn climbed(
+        self,
+        source: (&[f32], DagAttributes),
+        checkpoint: &(dyn Fn() -> Result<()> + Sync),
+    ) -> Result<DagBuild> {
+        let Self {
+            mut climber,
+            indices,
+            triangle_source,
+        } = self;
+        climber.climb(source, checkpoint)?;
+        Ok(climber.built(indices, triangle_source))
+    }
+}
+
+/// `build_levels` up to the climb: the source read and level 0 cut — the steps one thread runs —,
+/// the levels above it left to `Climbing`, which several may share (`runtime::shared`).
+pub(crate) fn begin_levels(
+    positions: &[f32],
+    attributes: DagAttributes,
+    indices: &[u32],
+    settings: DagSettings<'_>,
+    checkpoint: &(dyn Fn() -> Result<()> + Sync),
+) -> Result<Begun> {
     checkpoint()?;
     // The seam weld's key holds the texture sets a page can carry, no more.
     if attributes.uv_sets().len() > trillion3d_page_codec::MAX_UV_SETS {
@@ -102,8 +154,8 @@ pub(super) fn build_levels(
     let grown = input::finished(built, &indices, (positions, attributes));
     let (drawn, carried) = Grown::level(&grown, positions, attributes);
     let (dag, identities) = leaves(level0, drawn, &first_use);
-    let build = if settings.strategy == DagStrategy::ExactClusters || dag.len() < 2 {
-        DagBuild {
+    if settings.strategy == DagStrategy::ExactClusters || dag.len() < 2 {
+        return Ok(Begun::Built(Box::new(DagBuild {
             clusters: dag,
             groups: Vec::new(),
             tallies: Vec::new(),
@@ -111,45 +163,22 @@ pub(super) fn build_levels(
             grown,
             indices,
             triangle_source,
-        }
-    } else {
-        let read = (&indices[..], &triangle_source[..]);
-        let welds = climbing_welds((drawn, &carried), read, (settings.pieces, settings.cell));
-        let source = (positions, attributes, indices, triangle_source);
-        let level0 = (dag, identities, outer);
-        super::levels::coarsen(source, (welds, grown), level0, settings, checkpoint)?
-    };
-    Ok(build)
-}
-
-/// The source `indices` over `positions` and `attributes` as a mesh build reads it under
-/// `settings` (`input.rs`): its vertices built, then its corners welded and its triangles kept — a
-/// mesh with bones within the rules' skinned weld (`input::welded_skinned`), any other as
-/// `kept_and_welded` keeps them —, with each kept triangle's rank among the source's. `Err` where
-/// no triangle is left.
-fn read_source(
-    positions: &[f32],
-    attributes: DagAttributes,
-    indices: &[u32],
-    settings: &DagSettings<'_>,
-) -> Result<(input::Built, Vec<u32>, Vec<u32>)> {
-    let mut built = input::built(positions, attributes, indices, &settings.input);
-    let skin = trillion3d_page_codec::FLAG_SKIN;
-    let skinned = attributes.carried.iter().any(|a| a.flag == skin);
-    let (indices, triangle_source) = {
-        let _t = Timer::new(Phase::Weld);
-        match skinned {
-            true => input::welded_skinned(&mut built, settings.input.skinned_weld),
-            false => kept_and_welded(&built, settings.drop_near_collapsed),
-        }
-    };
-    if indices.is_empty() {
-        return Err(CompilerError::new(
-            "INVALID_TRIANGLES",
-            "Every triangle has two corners at one point",
-        ));
+        })));
     }
-    Ok((built, indices, triangle_source))
+    let read = (&indices[..], &triangle_source[..]);
+    let welds = climbing_welds((drawn, &carried), read, (settings.pieces, settings.cell));
+    let climb = Climb::above(dag.len());
+    let climber = Climber::new(
+        (welds, grown),
+        (dag, identities, outer),
+        climb,
+        settings.rules,
+    );
+    Ok(Begun::Climbing(Box::new(Climbing {
+        climber,
+        indices,
+        triangle_source,
+    })))
 }
 
 /// The level-0 clusters `level0` over `drawn` as leaves, and each one's identity, its range among
@@ -202,52 +231,10 @@ fn climbing_welds(
 /// The encoder's steps, once every level is built: the triangles with two equal corners go, then
 /// the strips and the vertex cap, which the partition never read, and the vertices the pages read
 /// are held within range. `positions` are the source's, which a build that placed nothing draws.
-pub(super) fn finish(build: &mut DagBuild, positions: &[f32]) {
+pub(crate) fn finish(build: &mut DagBuild, positions: &[f32]) {
     remove_degenerate(&mut build.clusters);
     let drawn = build.grown.as_ref().map_or(positions, |g| &g.positions[..]);
     constrain_wide(drawn, &mut build.clusters, &mut build.groups);
     // What the pages read, the vertices the solves placed with the source's, within range.
     input::held(&mut build.grown);
-}
-
-/// A mesh without bones as built, its triangles kept — those two of whose corners meet dropped
-/// where `drop_near_collapsed` — and welded: the corners of the triangles kept, and each one's rank
-/// among the source's triangles. The one reading of these steps, a build's (`build_levels`) and a
-/// displacement's (`laid_source`).
-fn kept_and_welded(built: &input::Built, drop_near_collapsed: bool) -> (Vec<u32>, Vec<u32>) {
-    let (kept, ranks) =
-        input::kept_triangles(&built.positions, &built.indices, drop_near_collapsed);
-    let source = ranks.iter().map(|&t| built.source[t as usize]).collect();
-    (input::welded(built, &kept), source)
-}
-
-/// A mesh without bones as the build's input lays it (`laid_source`): its positions, its
-/// attributes and the corners of its triangles, each at the vertex it is welded to.
-pub struct Laid {
-    pub positions: Vec<f32>,
-    pub attributes: Vec<trillion3d_page_codec::encode::Attribute>,
-    pub indices: Vec<u32>,
-}
-
-/// The first steps of `build_dag` for a mesh without bones, and no more: the source read as a mesh
-/// build reads it (`input.rs`) by `rules` — each vertex built, a triangle two of whose corners meet
-/// dropped (`drop_near_collapsed`), every corner welded to the first vertex at its position that
-/// matches it, every value held within its range and corrected — and returned, the vertices a
-/// weld left alone among them. The mesh a displacement is baked into is this one
-/// (`displace::bake`), its build then reading the result as made (`InputRules::as_made`).
-pub fn laid_source(
-    positions: &[f32],
-    attributes: DagAttributes,
-    indices: &[u32],
-    (rules, drop_near_collapsed): (&InputRules, bool),
-) -> Laid {
-    let built = input::built(positions, attributes, indices, rules);
-    let (welded, _) = kept_and_welded(&built, drop_near_collapsed);
-    let grown = input::finished(built, &welded, (positions, attributes));
-    let (laid, carried) = Grown::level(&grown, positions, attributes);
-    Laid {
-        positions: laid.to_vec(),
-        attributes: carried.into_iter().cloned().collect(),
-        indices: welded,
-    }
 }

@@ -46,22 +46,18 @@ renderer's chunk holds none of it (`scripts/build/not-in-renderer-lighting.ts`) 
 reading of its code, which the pre-light step (the trace and the grids' keeping windows), the
 transparents (the see-through surfaces drawn by rays) and the view's staging (the kernels following
 the light format) call where they called it before it moved. The row stands at no point of an
-image. The trace's kernels are made by the preparation where it made them before the module, beside
-the depth pyramid they march and the visibility programs (`prepareReflectionKernels`,
-`frame/prepare/visibility.ts`), by the code on its way since the preparation started, so they
-compile side by side with the visibility programs as they did: a device that cannot make them
-(`WEBGPU_REFLECTIONS_UNAVAILABLE`) refuses the scene as it always did — the device's verdict, read by
-the preparation; a session prepared while the module is off reads none. Where the preparation did not
-make them — the module turned on, or its code arrived, after the pyramid — they are the code's ask
-(`askReflectionKernels`, `PassSlotCode.ask`), at each entry and once more at the preparation's end:
-before the first image the frames wait for them; after it no frame waits. A device that refuses
-them then is told once to the session (`reflection-kernels-refused`) and the refusal kept: no ask
-compiles them again — nor does the following of the light format, its own kept the same way — until
-the format of the surface atlas's final light moves or the module starts again. Until the code is held
-and the kernels landed — and, where the settings trace the transparents' front layer over a view
-that holds transparents, the front stage its reflecting surface is drawn with too, asked by each
-frame's entry (`askTraceFrontStage`), so the preparation waits for it beside the kernels and no
-first image is held on it, swapped in after the first image —, the one reader of the session's views resolves the settings as `reflectionQuality: 'off'`
+image. No image waits for the trace, the first one included (#1677): the row is `ahead`
+(`PassSlot.ahead`). The preparation fetches its code as it starts and swaps its round in, held by no
+frame; the trace's kernels are the code's ask (`askReflectionKernels`, `PassSlotCode.ask`), made once
+the programs the first image binds landed (`startSlotsAhead`), and at each frame entry after the
+code's arrival, swapped in. A device that cannot make them (`WEBGPU_REFLECTIONS_UNAVAILABLE`) no
+longer refuses the scene: it is told once to the session (`reflection-kernels-refused`) and the
+refusal kept: no ask compiles them again — nor does the following of the light format, its own kept
+the same way — until the format of the surface atlas's final light moves or the module starts again.
+Until the code is held and the kernels landed — and, where the settings trace the transparents' front
+layer over a view that holds transparents, the front stage its reflecting surface is drawn with too,
+started by each frame entry and by the preparation's end (`askTraceFrontStage`,
+`startProgramsAhead`), never held —, the one reader of the session's views resolves the settings as `reflectionQuality: 'off'`
 as well (`reflectionsTraceReady`, read with the module's word): the image of the module off, never
 a view lit from a reflection no ray traced nor traced behind glass with no covering depth, then the
 trace swapped in at the last landing, told once. What the lighting, the view probes, the forward programs and the
@@ -115,14 +111,17 @@ draws light after one that drew none, a lamp, a sky light or a surface that give
 ask of the code a later round brings, which rigs the probes (`askBounce`); the probes then
 converge as after a first rig. Its code is the `bounce` family
 (`modules/bounce/bounceCode.ts`), fetched as the preparation of a session starts where an image
-would run it (`bounceAhead`), so the first image waits for it no longer than it waited for the
-probes before they moved; the renderer's chunk holds none of it
+would run it (`bounceAhead`). No image waits for the bounce, the first one included (#1677): the
+row is `ahead` (`PassSlot.ahead`), its code's round swapped in at the preparation too, its ask (the
+probes' rig, the view probes' kernels) made once the programs the first image binds landed
+(`startSlotsAhead`); the bounce's lit programs are started then too (`startBounceLitPrograms`), the
+program without bounce lent meanwhile, and the diffuse grid's gather and the indirect words' writer
+are started, never held (`programStarted`). The images are the module off's until all landed; the renderer's chunk holds none of it
 (`scripts/build/not-in-renderer-lighting.ts`) but the row and the reading of its code, which the
 probes' rig, the lights' encode, the pre-light step, the surface atlas's lighting and the frame's
-asks call where they called it before it moved. The translucent light volume's kernels are asked in the
-frame's asks at the place they always were (`askTranslucentBounce`, `frame/loop/framePipelines.ts`),
-once the code is there: the preparation fetched it ahead, so a world that says nothing compiles
-them in the same order. What the lighting, the translucent pass, the fog, the reflections and the
+asks call where they called it before it moved. The translucent light volume's kernels are started
+with what no frame waits for (`askTranslucentBounce`, `startProgramsAhead`,
+`frame/loop/framePipelines.ts`), once the code is there. What the lighting, the translucent pass, the fog, the reflections and the
 debug views read of the bounce whatever it does stays outside (`lighting/bounce/`: the settings,
 the rules of what casts, the marks' shapes, the words the lighting reads and the sky light's
 stand-in, the view probes' store, stand-ins and meshes' grid, the holds' releases;
