@@ -179,13 +179,16 @@ test('the records of a slot follow the actor that takes it', () => {
     { record: [0, 0, 0], info: [0, 0x80000000, 0x80000000] },
     2,
   )
-  const slots = { firstShare: 1, revision: 0, slots: [{ infoBase: 1 }] }
+  const slots = {
+    ...{ firstShare: 1, revision: 0, slots: [{ infoBase: 1 }], takes: new Uint32Array(1) },
+  }
   Object.assign(tables, { slots })
   const records = createRayRecords(recordsRuntime(recs, inPool, [0, 1, 2]))
   /** Actor `w` takes the slot, none for -1. */
   const seat = (w: number) => {
     ;(tables.shares as number[])[1] = w
     for (const k of [1, 2]) tables.infoShift[k] = k === w ? 1 - k : 0x80000000
+    if (w >= 0) slots.takes[0]++
     slots.revision++
     records.takeDirty()
     return records.sync(tables)
@@ -201,6 +204,11 @@ test('the records of a slot follow the actor that takes it', () => {
   inPool.set('near', 160)
   records.moved(1)
   assert.equal(records.words[RECORD_WORDS], 121)
+  // It leaves and comes back between two syncs, its page out of the pool meanwhile.
+  slots.revision++
+  inPool.delete('far')
+  seat(2)
+  assert.equal(records.words[RECORD_WORDS], 0, 'read again')
   seat(-1)
   assert.ok(records.words.subarray(RECORD_WORDS).every((word) => word === 0))
   assert.equal(records.words[0], 41)
