@@ -4,6 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
+import { yieldToEventLoop } from '../../frame/scheduling.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
 import { heldRecords } from '../../gpu/core/recordLayout.ts'
 import { viewTexture } from '../../../../../tests/kit/fakeDevice/fakeWorldPose.ts'
@@ -156,6 +157,25 @@ test('a refusal is forgotten once the device holds less memory', async () => {
   assert.ok(asked.count > count)
   assert.equal(seats.owed, 0, 'refused again, once')
   run.selection.dispose()
+})
+
+test('memory that comes and goes between two images asks no growth again', async () => {
+  const run = await seatsOf(seedOf(5), 4),
+    { gpu, seats, cells, selection, dispatch } = run
+  installGpuDeviceLedger(gpu.device)
+  refusing(run)
+  for (const cell of cells.slice(0, 4)) seats.hold(cell)
+  let growths = 0
+  for (let image = 0; image < 20; image++) {
+    dispatch()
+    growths += Number(!!selection.growing)
+    // Held as the growth is refused, let go before the next image asks.
+    const other = gpu.device.createBuffer({ size: 1 << 24, usage: GPUBufferUsage.COPY_DST })
+    while (selection.growing) await yieldToEventLoop()
+    other.destroy()
+  }
+  assert.equal(growths, 1)
+  selection.dispose()
 })
 
 test('a growth that fails as it is filled frees every table it made', async () => {

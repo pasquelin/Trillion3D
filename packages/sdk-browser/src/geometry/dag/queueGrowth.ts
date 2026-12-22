@@ -90,7 +90,7 @@ function takeAsked(resources: DagResources, state: DagRuntimeState): GrowthAsked
   state.reshaping = reshape
   state.growList = 0
   state.growVisible = 0
-  return { reshape, visible, ranks, slots: reshape ? 0 : (state.slots?.owed ?? 0) }
+  return { reshape, visible, ranks, slots: reshape ? 0 : (state.slots?.ask() ?? 0) }
 }
 
 /**
