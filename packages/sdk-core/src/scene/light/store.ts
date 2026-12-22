@@ -6,7 +6,7 @@ import {
   type SceneLightingView,
 } from './contracts.ts'
 import type { SceneEnvironment } from '../core/environment.ts'
-import type { ContactShadowView } from './contactShadowView.ts'
+import { castsContactShadow, type ContactShadowView } from './contactShadowView.ts'
 import type { LightShadowView } from './shadowedBits.ts'
 import type { LightRangeView } from './drawRange.ts'
 import { LIGHT_FIELD, baseOf, type RectAtlasSlot } from './fields.ts'
@@ -15,6 +15,7 @@ import { validateSceneLight } from './validate.ts'
 import { joined } from '../../runtime/joined.ts'
 import { createSimpleLights, type SimpleLights } from './simpleLights.ts'
 import {
+  contactsUnder,
   addLight,
   assignDrawn,
   assignFade,
@@ -147,6 +148,14 @@ function lightReaders(table: LightTable, simple: SimpleLights) {
   const { suns, records, indexOf, ids } = table
   const unlitAsked = () => table.view === 'unlit'
   return {
+    /** Whether `light` casts a contact ray under the view's settings as last folded, in the store or
+     *  not (`contacts` counts those in it). */
+    castsContact: (light: SceneLight) =>
+      castsContactShadow(light, table.contactView, table.shadowView),
+    /** Whether a light of the store would cast a contact ray under `view` and `shadows`, settings not
+     *  folded yet: the counted answer, no light walked, where they are the ones folded. */
+    castsContactUnder: (view: ContactShadowView, shadows: LightShadowView) =>
+      contactsUnder(table, view, shadows),
     /** The scene's environment. */
     get environment() {
       return table.environment.current
