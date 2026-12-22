@@ -118,6 +118,7 @@ import {
   type FroxelPipes,
   type TablesGroup,
 } from './froxel/froxelMarking.ts'
+import { releaseSized, sizedTexture, type SizedTexture } from '../../../gpu/core/sizedTexture.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 import { FROXEL_MARK_ENTRY, pagedShadowFroxelPageMarkingWgsl } from './froxel/froxelMarkWgsl.ts'
 
@@ -666,13 +667,23 @@ export interface PagedShadowMarking {
   encode(pass: GPUComputePassEncoder, frame: PagedShadowMarkingFrame): void
   /** The marking's parameters, those of the frame encoded last: what the blended surfaces' marks read (`layerMarks/layerMarksPass.ts`). */
   readonly params: GPUBuffer
+  /** The target of the blended layers' marks at `size` cells, kept for that size; none past the device's texture edge. */
+  layerCells(size: readonly [number, number]): GPUTextureView | undefined
   /** The atlas buffer of the classic shadow maps' tiles (`ATLAS_MAP_WORDS` a map), written by the dense marking; none while the maps are virtual or the marking did not run this frame (its pipeline compiling). */
   atlasBuffer(): GPUBuffer | undefined
   destroy(): void
 }
 
 /** A pixel stride of the marking, held to [1, 128] as the setting's own range. */
-const markStride = (stride: number) => clamp(stride, 1, 128)
+export const markStride = (stride: number) => clamp(stride, 1, 128)
+
+/** The target the blended layers' marks are drawn over, a texel a cell of the marking's stride (`layerMarks/layerMarksPass.ts`). */
+export const LAYER_CELLS_FORMAT: GPUTextureFormat = 'r8unorm'
+const layerCellsSpec = () => ({
+  label: 'pagedShadow.marking.layerCells',
+  format: LAYER_CELLS_FORMAT,
+  usage: GPUTextureUsage.RENDER_ATTACHMENT,
+})
 /** The marking's groups over the tables of a frame set (`pagedShadowPerFrameSet`), made as asked. */
 interface TableGroups {
   clear: Partial<Record<PagedShadowClearStep, GPUBindGroup>>
@@ -955,6 +966,7 @@ function resetPageTables(
 /** What the marking holds past its buffers: the kernels' pipes, their groups and the parts that
  *  mark. */
 interface MarkingState {
+  layerCells?: SizedTexture | undefined
   device: GPUDevice
   res: PagedShadowResources
   params: GPUBuffer
@@ -1231,6 +1243,7 @@ function releaseMarking(state: MarkingState) {
   state.samplesView.release()
   state.frontSamplesView.release()
   state.prune.release()
+  state.layerCells = releaseSized(state.device, state.layerCells)
 }
 
 export function createPagedShadowMarking(
@@ -1285,6 +1298,8 @@ export function createPagedShadowMarking(
   return {
     encode: (pass, frame) => encodeMarking(state, pass, frame),
     params,
+    layerCells: (size) =>
+      (state.layerCells = sizedTexture(device, state.layerCells, size, layerCellsSpec()))?.view,
     atlasBuffer: () => (state.dense.marked ? state.dense.rects : undefined),
     destroy: () => releaseMarking(state),
   }

@@ -18,11 +18,14 @@ import { programSwapped } from '../../../../lighting/deferred/compileLedger.ts'
 import { planMapSettings } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { PAGED_SHADOW_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
-import { markingLightsLayout, viewMarking } from '../markingPass.ts'
+import { LAYER_CELLS_FORMAT, markingLightsLayout, viewMarking } from '../markingPass.ts'
 import { LAYER_MARKS_DEPTH_BINDING, layerMarksShader } from './layerMarksWgsl.ts'
 
 /** The label of the pass, its groups and its stage. */
 export const LAYER_MARKS_LABEL = `${PAGED_SHADOW_PASS_PREFIX}markLayers`
+
+/** The one attachment of the pass, which WebGPU asks of any: a byte a cell, never written, cleared and let go within the pass. */
+const LAYER_MARKS_TARGET: GPUColorTargetState = { format: LAYER_CELLS_FORMAT, writeMask: 0 }
 
 /** The layout of the tables the marks write, once a device. With the items' group and the lights', the fragment stage holds eight storage
  *  buffers — two of the items, three tables, three of the lights —, what WebGPU grants a stage at least. */
@@ -71,10 +74,10 @@ function makeStage(
         device,
         module,
         radianceMarkBlendLayout(device),
-        { module, entryPoint: 'fsLayerMarks', targets: [] },
+        { module, entryPoint: 'fsLayerMarks', targets: [LAYER_MARKS_TARGET] },
         false,
         [layerMarksTablesLayout(device), layerMarksLightsLayout(device)],
-      )
+      ).map((descriptor) => ({ ...descriptor, depthStencil: undefined }))
     },
     LAYER_MARKS_LABEL,
   )
@@ -108,9 +111,12 @@ export function marksFromView(shadows: ShadowValues) {
 const mayThrottle = (rt: WebgpuPagesRuntime, shadows: ShadowValues) =>
   pagedShadowThrottled(shadows) || pagedShadowCountsClusters(rt, shadows)
 
-/** The source of the blend programs in place, where a layer is held: none in a scene without one. */
-const sourceInPlace = (rt: WebgpuPagesRuntime) =>
-  rt.blendState.blendGpu.length ? rt.vis.blendPipelines?.layerMarks : undefined
+/** The source of the blend programs in place, where a layer is held or the scene declares one whose pages have not joined yet: none in a scene
+ *  without one. */
+const sourceInPlace = ({ blendState, vis }: WebgpuPagesRuntime) =>
+  blendState.blendGpu.length || vis.shadeCensus?.blendedSurfaces.length
+    ? vis.blendPipelines?.layerMarks
+    : undefined
 
 /** The compiles of the layers' mark of `source` over `layout` under `shadows` not compiled yet, beside the maps' own: at the preparation, and
  *  for a set about to replace the one held. None for maps not marked from the view. Whatever light casts: the first whose shadow the layers
@@ -155,9 +161,11 @@ export async function layerMarksReady(
  *  image a light comes to cast in finds it made. */
 export function startLayerMarks(rt: WebgpuPagesRuntime) {
   const { device } = rt.gpu,
-    layout = rt.lights.pagedShadow?.res.layout,
     source = sourceInPlace(rt)
-  if (!device || !layout || !source) return
+  // No layer held: the maps are not even read, which a capture may enter with no plan of.
+  if (!device || !source) return
+  const layout = rt.lights.pagedShadow?.res.layout
+  if (!layout) return
   const { shadows } = planMapSettings(rt)
   if (!marksFromView(shadows)) return
   layerMarksStage(device, source, layout, false).start()

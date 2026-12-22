@@ -17,6 +17,7 @@ import {
 import { marksTranslucentPages } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import {
   markingLightEntries,
+  markStride,
   type PagedShadowMarking,
   type PagedShadowMarkingFrame,
   type PagedShadowMarkingView,
@@ -70,17 +71,42 @@ function lightsGroup(device: GPUDevice, state: ReturnType<typeof keep>) {
   }))
 }
 
-/** The pass's descriptor and what its runs are drawn with, rewritten by each image: no colour, the depth read. */
-const DEPTH = { view: undefined as unknown as GPUTextureView, depthReadOnly: true }
+/** The pass's descriptor and what its runs are drawn with, rewritten by each image: a target nothing is written to nor kept of. */
+const CELLS: GPURenderPassColorAttachment = {
+  view: undefined as unknown as GPUTextureView,
+  loadOp: 'clear',
+  storeOp: 'discard',
+}
 const PASS: GPURenderPassDescriptor = frameRecord({
   label: LAYER_MARKS_LABEL,
-  colorAttachments: [],
-  depthStencilAttachment: DEPTH,
+  colorAttachments: [CELLS],
 })
 const RUNS: BlendRuns = frameRecord({ reflected: false, water: undefined, group: undefined })
 
+/** Where the image is drawn along one axis, in cells of `stride` pixels, so that the centre of cell `k` is that of pixel `k × stride`, the
+ *  one the marking keeps: its first texel, and its extent for `pixels`. */
+const cellsFrom = (stride: number) => 0.5 - 0.5 / stride
+/** @internal The viewport of an image of `size` pixels at `stride`. */
+export const layerMarksViewport = (
+  size: ArrayLike<number>,
+  stride: readonly [number, number],
+): [number, number, number, number] => [
+  cellsFrom(stride[0]),
+  cellsFrom(stride[1]),
+  size[0]! / stride[0],
+  size[1]! / stride[1],
+]
+/** @internal The cells a target of `size` pixels takes at `stride`: the whole viewport within it. */
+export const layerMarksCells = (
+  size: ArrayLike<number>,
+  stride: readonly [number, number],
+): [number, number] => {
+  const [x, y, width, height] = layerMarksViewport(size, stride)
+  return [Math.ceil(x + width), Math.ceil(y + height)]
+}
+
 /**
- * THE LAYERS' MARK OF THE SHADOW PAGES: every blended surface and the thin water of the image drawn once more, into no colour and no depth, each fragment the opaque
+ * THE LAYERS' MARK OF THE SHADOW PAGES: every blended surface and the thin water of the image drawn once more, into no colour and no depth, a fragment a cell of the marking's stride, each the opaque
  * surfaces do not hide marking the pages its own lighting reads (`layerMarksWgsl.ts`). Encoded into the marking's run `steps`, after the marks
  * from the pixels or the froxels and before the pages are allocated, over the parameters `marking` wrote for the frame. Every layer is
  * drawn, not the nearest alone, whatever its opacity and whatever the project's quality.
@@ -101,18 +127,25 @@ export function encodeLayerMarks(
     source = rt.vis.blendPipelines?.layerMarks
   if (!source || !frame.view || blendState.preparedFrame !== run.frame) return 0
   if (!blendState.runCount || !blendState.argsBuffer) return 0
-  if (!marksFromView(frame.settings ?? PAGED_SHADOW_DEFAULT_SHADOWS) || !marksTranslucentPages(rt))
-    return 0
+  const settings = frame.settings ?? PAGED_SHADOW_DEFAULT_SHADOWS
+  if (!marksFromView(settings) || !marksTranslucentPages(rt)) return 0
   const stage = layerMarksStage(device, source, res.layout, !!frame.throttled)
   if (!programSwapped(device, stage, run.gate)) return 0
+  const stride: [number, number] = [
+    markStride(settings.shadowPageMarkingPixelStrideX),
+    markStride(settings.shadowPageMarkingPixelStrideY),
+  ]
+  // At the size the image's targets are made at: a scale that moves within them makes none again.
+  const cells = marking.layerCells(layerMarksCells(gpu.allocatedSize, stride))
+  if (!cells) return 0
+  CELLS.view = cells
   let state = kept.get(marking)
   if (!state) kept.set(marking, (state = keep(marking.params)))
   state.view = frame.view
-  DEPTH.view = frame.view.depth
   RUNS.water = waterWanted(rt) ? 'with' : undefined
   RUNS.group = blendItemsGroup(rt, device)
   const pass = steps.apart().beginRenderPass(PASS)
-  pass.setViewport(0, 0, gpu.targetSize[0], gpu.targetSize[1], 0, 1)
+  pass.setViewport(...layerMarksViewport(gpu.targetSize, stride), 0, 1)
   pass.setBindGroup(
     LAYER_MARKS_GROUP,
     pagedShadowPerFrameSet(state.tables, res, tablesGroup, device),
