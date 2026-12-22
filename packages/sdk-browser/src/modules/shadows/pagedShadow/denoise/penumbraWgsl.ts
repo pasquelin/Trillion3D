@@ -13,8 +13,9 @@
  * spiral dense near the pixel and out to the pass's reach (`dn.phase.x` pixels) averages the distances of the shadowed
  * pixels of its plane whose own penumbra reaches it — across the light, at most their distance times the tangent of the
  * sun's angular radius —; the penumbra's half width across the light is that mean times the tangent; and the share is the
- * mean of the shares over that disk across the light, read at a spiral of pixels of the receiver's plane, each an equal
- * share of the disk. A disk under half a pixel leaves the share as the filtered read gave it: the contact stays hard. Nothing
+ * mean of the shares over that disk across the light, read at a spiral of pixels over the ellipse that disk is on the receiver in the screen, each an equal
+ * share of the disk, less the spread the filtered read gave the edge already. A disk that leaves under half a pixel keeps the
+ * share as the filtered read gave it: the contact stays hard. Nothing
  * in it is random: the same image gives the same shadow, and a jittered one a shadow moved by its own jitter alone.
  *
  * The taps are weighed by the plane of the pixel's surface and its normal (`DENOISE_GEOMETRY_WGSL`), so a penumbra never
@@ -43,28 +44,69 @@ const PENUMBRA_WGSL = /* wgsl */ `
 const PN_SEARCH:u32=${PN_SEARCH}u;
 const PN_TAPS:u32=${PN_TAPS}u;
 const PN_SUNS:i32=${PENUMBRA_SUNS};
-/** The least cosine of the light on the receiver the screen's reach is widened by: the disk across the light lies on the
- *  receiver's plane stretched by the inverse of the cosine. */
+/** The least cosine of the light on the receiver its disk is laid by: across the light, it lies on the receiver's plane
+ *  stretched by the inverse of the cosine. */
 const PN_LEAST_COSINE:f32=0.25;
-/** The disk's rim, softened over its last quarter: a tap's weight falls from 1 to 0 there. */
+/** The disk's rim, softened over a quarter of its radius centred on it: a tap's weight falls from 1 to 0 there, a half at the
+ *  rim itself, so that the disk keeps its area; its taps reach \`PN_RIM_REACH\` times the radius, where the weight ends. */
 const PN_RIM:f32=4.0;
+const PN_RIM_REACH:f32=1.0+0.5/PN_RIM;
+/** The square of the pixels the filtered read's own window spreads an edge by already, taken off the disk's: the two
+ *  spreads add as squares, and the edge would else be wider than the sun's disk makes it. */
+const PN_FILTER_SPREAD:f32=0.5;
 /** The view-space point of pixel p at view depth z. */
 fn pnPoint(p:vec2i,z:f32)->vec3f{
  let ndc=dnNdc(p);
  let w=dn.depthMap.z*z+dn.depthMap.w;
  return vec3f(ndc.x*w/dn.scale.x,ndc.y*w/dn.scale.y,z);
 }
+/** The disk across the light of view-space direction l, of radius 1, laid along the light on the plane of normal n at the point
+ *  \`at\` of pixel p: the ellipse it is in the screen, by its major axis (xy, in pixels) and the length of its minor one (z).
+ *  The taps of the disk then lie on it whole, whichever way the receiver leans from the eye and from the light. */
+fn pnEllipse(p:vec2i,at:vec3f,n:vec3f,l:vec3f)->vec3f{
+ let facing=dot(n,l);
+ let lean=select(-1.0,1.0,facing>=0.0)*max(abs(facing),PN_LEAST_COSINE);
+ let u=normalize(cross(l,select(vec3f(1.0,0.0,0.0),vec3f(0.0,1.0,0.0),abs(l.x)>0.7)));
+ let v=cross(l,u);
+ let a=pnPixels(p,at.z,u-l*(dot(n,u)/lean));
+ let b=pnPixels(p,at.z,v-l*(dot(n,v)/lean));
+ // The ellipse's axes are the eigenvectors of M Mᵀ, M of columns a and b; their lengths the roots of its eigenvalues.
+ let xx=a.x*a.x+b.x*b.x;
+ let yy=a.y*a.y+b.y*b.y;
+ let xy=a.x*a.y+b.x*b.y;
+ let half=0.5*(xx-yy);
+ let spread=sqrt(half*half+xy*xy);
+ let major=sqrt(0.5*(xx+yy)+spread);
+ let along=select(vec2f(xy,spread-half),vec2f(spread+half,xy),half>=0.0);
+ let turned=select(vec2f(1.0,0.0),along/max(length(along),1e-20),spread>1e-6*(xx+yy));
+ return vec3f(turned*major,abs(a.x*b.y-a.y*b.x)/major);
+}
+/** The pixels the small view-space move d of the point at pixel p and view depth z crosses. */
+fn pnPixels(p:vec2i,z:f32,d:vec3f)->vec2f{
+ let w=dn.depthMap.z*z+dn.depthMap.w;
+ let moved=(d.xy*dn.scale.xy-dnNdc(p)*dn.depthMap.z*d.z)/(w*dn.scale.zw);
+ return vec2f(moved.x,-moved.y);
+}
 /** The distance between the points a and b across the light of view-space direction l. */
 fn pnAcross(a:vec3f,b:vec3f,l:vec3f)->f32{
  let v=b-a;
  return length(v-l*dot(v,l));
 }
-/** Tap i of a spiral of n taps out to r pixels, turned by the golden angle: at (i+1)/n squared of r (\`dense\`, the search:
- *  the near pixels read first), or at the square root of (i+½)/n of r, each tap an equal share of the disk (the filter). */
-fn pnSpiral(i:u32,n:u32,r:f32,dense:bool)->vec2i{
- let t=(f32(i)+select(0.5,1.0,dense))/f32(n);
+/** The direction of tap i of a spiral, turned by the golden angle from one tap to the next. */
+fn pnTurn(i:u32)->vec2f{
  let a=f32(i)*GOLDEN_ANGLE;
- return vec2i(round(vec2f(cos(a),sin(a))*r*select(sqrt(t),t*t,dense)));
+ return vec2f(cos(a),sin(a));
+}
+/** Tap i of the search, out to r pixels: at (i+1)/n squared of r, the near pixels read first. */
+fn pnSearchTap(i:u32,r:f32)->vec2i{
+ let t=f32(i+1u)/f32(PN_SEARCH);
+ return vec2i(round(pnTurn(i)*r*t*t));
+}
+/** Tap i of the filter over the ellipse of axes \`major\` and \`minor\` (pixels): at the square root of (i+1½)/(n+1) of the
+ *  disk, each tap an equal share of it, the pixel's own at its centre one too. */
+fn pnDiskTap(i:u32,major:vec2f,minor:vec2f)->vec2i{
+ let o=pnTurn(i)*sqrt((f32(i)+1.5)/f32(PN_TAPS+1u));
+ return vec2i(round(major*o.x+minor*o.y));
 }
 /** The weight of the plane and the normal of the pixel (plane offset \`plane\`, depth z, view normal n) for the tap q at view
  *  depth zq: 1 on its own plane, nothing on another surface. */
@@ -91,7 +133,7 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
  var found=0.0;
  for(var i=0u;i<=PN_SEARCH;i++){
   var q=p;
-  if(i>0u){q=dnClampTo(p+pnSpiral(i-1u,PN_SEARCH,dn.phase.x,true));}
+  if(i>0u){q=dnClampTo(p+pnSearchTap(i-1u,dn.phase.x));}
   if(dnLoad(q,layer).r>=1.0){continue;}
   let d=dnLoad(q,dn.extra.y+layer).r;
   let qDepth=textureLoad(dnDepth,q,0);
@@ -103,19 +145,24 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
   found+=g;
  }
  if(!(found>0.0)){return c;}
- // The penumbra's half width across the light, and the pixels it spans on the receiver's plane at most.
- let radius=distances/found*sun.w;
+ // The penumbra's half width across the light, less the filtered read's own spread, and the ellipse of pixels it is on the receiver.
+ let disk=distances/found*sun.w;
  let pixel=dn.scale.w*(dn.depthMap.z*z+dn.depthMap.w)/dn.scale.y;
- let reach=min(dn.phase.x,radius/(pixel*max(abs(dot(n,l)),PN_LEAST_COSINE)));
- if(reach<0.5){return c;}
+ let radius=sqrt(max(0.0,disk*disk-PN_FILTER_SPREAD*pixel*pixel));
+ let ellipse=pnEllipse(p,at,n,l)*radius;
+ let wide=length(ellipse.xy);
+ if(!(wide>=0.5)){return c;}
+ let axis=ellipse.xy/wide;
+ let major=axis*min(dn.phase.x,wide*PN_RIM_REACH);
+ let minor=vec2f(-axis.y,axis.x)*min(dn.phase.x,ellipse.z*PN_RIM_REACH);
  var sum=c;
  var total=1.0;
  for(var i=0u;i<PN_TAPS;i++){
-  let q=dnClampTo(p+pnSpiral(i,PN_TAPS,reach,false));
+  let q=dnClampTo(p+pnDiskTap(i,major,minor));
   let qDepth=textureLoad(dnDepth,q,0);
   if(qDepth<=0.0){continue;}
   let zq=dnViewZ(qDepth);
-  let w=pnGeometry(plane,z,n,q,zq)*saturate(PN_RIM*(1.0-pnAcross(at,pnPoint(q,zq),l)/radius));
+  let w=pnGeometry(plane,z,n,q,zq)*saturate(0.5+PN_RIM*(1.0-pnAcross(at,pnPoint(q,zq),l)/radius));
   sum+=dnLoad(q,layer)*w;
   total+=w;
  }

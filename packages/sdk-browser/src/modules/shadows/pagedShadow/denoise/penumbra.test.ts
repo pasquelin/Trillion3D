@@ -5,6 +5,8 @@
 // receiver's own surface; the occluder's distance is read past the suns' layers, each sun's own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { cross, unit, type Vec3 } from '../../../../../../math/src/vector/vectorTuple.ts'
+import { dotVector3 } from '../../../../../../math/src/vector/vector.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { PN_REACH, pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
 import { depthAt, wallParams } from './denoise.fixture.ts'
@@ -21,6 +23,8 @@ interface World {
   distance?: (x: number, y: number, layer: number) => number
   /** The wall's distance from the eye at a pixel. */
   wall?: (x: number, y: number) => number
+  /** The surface's normal, the view's. */
+  normal?: Vec3
   suns?: Sun[]
   copy?: boolean
 }
@@ -30,6 +34,7 @@ function penumbraOf({
   share = (x) => (x < EDGE ? 0 : 1),
   distance = (x) => (x < EDGE ? 25 : -1),
   wall = () => 10,
+  normal = [0, 0, 1],
   suns = [[0, 0, 1, 0.1]],
   copy = false,
 }: World) {
@@ -45,7 +50,7 @@ function penumbraOf({
     {
       dn,
       dnDepth: { load: ([x, y]: number[]) => depthAt(wall(x!, y!)) },
-      dnNormals: { load: () => [0, 0, 1, 0] },
+      dnNormals: { load: () => [...normal, 0] },
       dnSrc: {
         load: ([x, y]: number[], layer: number) => [
           layer < layers ? share(x!, y!, layer) : distance(x!, y!, layer - layers),
@@ -64,6 +69,9 @@ function penumbraOf({
 
 /** The pixels of `shares` strictly inside the penumbra. */
 const softened = (shares: number[]) => shares.filter((v) => v > 0.02 && v < 0.98).length
+
+/** The breadth of the penumbra `shares` cross, in pixels up to a factor: proportional to its width for one profile. */
+const breadth = (shares: number[]) => shares.reduce((sum, v) => sum + v * (1 - v), 0)
 
 test('a hard edge spreads into a penumbra centred on it, its half width the occluder’s distance times the sun’s tangent', () => {
   // 25 × 0.1 = 2.5 across the light, four pixels of the wall.
@@ -93,11 +101,11 @@ test('a sun of no disk, and the copy pass, leave every share as it is', () => {
 
 test('the penumbra is the disk across the light: an oblique light stretches it over the wall', () => {
   // The light at 45° in the plane of the row: a step along the wall is 0.71 of one across the light.
-  const square = softened(penumbraOf({}).row(4, 28))
-  const oblique = softened(penumbraOf({ suns: [[Math.SQRT1_2, 0, Math.SQRT1_2, 0.1]] }).row(4, 28))
-  // At 45°, 2.5 across the light spans 5.7 pixels of the wall: eight soft pixels or more, where the square light's
-  // half width of four gives six, and a reach left unwidened by the cosine seven.
-  assert.ok(oblique >= square + 2, `oblique ${oblique} against ${square}`)
+  const square = breadth(penumbraOf({}).row(4, 28))
+  const oblique = breadth(penumbraOf({ suns: [[Math.SQRT1_2, 0, Math.SQRT1_2, 0.1]] }).row(4, 28))
+  // At 45°, 2.5 across the light spans 5.7 pixels of the wall where the square light's spans 4: √2 as broad.
+  const ratio = oblique / square
+  assert.ok(ratio > 1.2 && ratio < 1.6, `oblique ${oblique} against ${square}`)
 })
 
 test('the penumbra keeps to the receiver’s surface: a shadow on a farther wall does not spread onto the near one', () => {
@@ -138,4 +146,81 @@ test('a lit pixel near no shadowed one, and a share the projection never shadowe
   // A shadow laid after the projection, with no occluder's distance: kept as it was laid.
   const laid = penumbraOf({ distance: () => -1 }).row(10, 22)
   assert.deepEqual(laid, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1])
+})
+
+/** The share of a disk of radius `r` an edge at the signed distance `d` of its centre leaves lit: the exact penumbra of a
+ *  straight edge under a round sun. */
+const litShare = (d: number, r: number) => {
+  const u = Math.max(-1, Math.min(1, d / r))
+  return 1 - (Math.acos(u) - u * Math.sqrt(1 - u * u)) / Math.PI
+}
+
+/** The mean error, in 255ths, of the pass against the exact penumbra a straight edge `radius` pixels of half width away casts
+ *  on the plane of normal `normal`, 10 from the eye at the image's centre, under a sun toward `light`: over edges of several
+ *  turns and places in the pixel, their filtered edge `ramp` pixels wide before the pass. */
+function penumbraError(
+  radius: number,
+  ramp: number,
+  normal: Vec3 = [0, 0, 1],
+  light: Vec3 = normal,
+) {
+  const pixel = 20 / SIZE
+  const half = radius * pixel
+  const pointAt = (x: number, y: number): Vec3 => {
+    const ray: Vec3 = [((x + 0.5) * 2) / SIZE - 1, 1 - ((y + 0.5) * 2) / SIZE, -1]
+    const t = (-10 * normal[2]) / dotVector3(normal, ray)
+    return [ray[0] * t, ray[1] * t, -t]
+  }
+  const u = unit(cross(normal, [1, 0, 0]))
+  const v = cross(normal, u)
+  let sum = 0
+  let count = 0
+  for (const turn of [0, 0.3, 0.7, 1.2, 1.9, 2.6])
+    for (const place of [0, 0.37, 0.7]) {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)]
+      const edge: Vec3 = [u[0] * c + v[0] * s, u[1] * c + v[1] * s, u[2] * c + v[2] * s]
+      const side = unit(cross(light, edge))
+      const from = dotVector3(side, pointAt(EDGE + place, 16))
+      const across = (x: number, y: number) => dotVector3(side, pointAt(x, y)) - from
+      const share = (x: number, y: number) =>
+        Math.max(0, Math.min(1, across(x, y) / (ramp * pixel) + 0.5))
+      const shares = penumbraOf({
+        share,
+        distance: (x, y) => (share(x, y) < 1 ? half / 0.1 : -1),
+        wall: (x, y) => -pointAt(x, y)[2],
+        normal,
+        suns: [[...light, 0.1]],
+      }).row(EDGE - 10, EDGE + 10)
+      shares.forEach((lit, i) => {
+        const d = across(EDGE - 10 + i, 16)
+        if (Math.abs(d) >= half) return
+        sum += Math.abs(lit - litShare(d, half))
+        count++
+      })
+    }
+  return (255 * sum) / count
+}
+
+const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
+
+// The disk was read a quarter of its radius short, its rim softened inward alone.
+test('facing the eye and the sun, a straight edge’s penumbra is the exact one within 7.5 255ths on average', () => {
+  for (const ramp of [1.5, 2]) {
+    const errors = [4, 5, 6, 7, 8].map((radius) => penumbraError(radius, ramp))
+    assert.ok(mean(errors) < 7.5, `edge ${ramp}: ${errors}`)
+  }
+})
+
+// A ground seen from a person's height, under a low sun: the disk is a thin ellipse in the screen. Read over a circle, most
+// of its taps fell off it and weighed nothing.
+test('on a surface leaning from the eye and the sun, the taps lie on the disk’s own ellipse', () => {
+  const errors: number[] = []
+  for (const normal of [unit([0, 1, 1]), unit([0, 1, 0.4])])
+    for (const light of [
+      normal,
+      unit([1, normal[1], normal[2]]),
+      unit([-1.8, normal[1], normal[2]]),
+    ])
+      errors.push(penumbraError(4, 1.5, normal, light))
+  assert.ok(mean(errors) < 11, `${errors}`)
 })

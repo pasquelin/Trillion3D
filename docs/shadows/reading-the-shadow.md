@@ -61,7 +61,9 @@ before the lighting reads the mask a pass draws that penumbra in the screen
 (`denoise/penumbraWgsl.ts`, on the denoise's tile list, whatever `shadowDenoise` says): for each
 pixel near an edge, a search over a spiral out to a tile's width averages the distances of the
 shadowed pixels of its plane whose penumbra reaches it, the penumbra's half width across the light is
-that mean times the tangent of the sun's angular radius, and the share is the mean over that disk
-across the light, read on the receiver's plane alone. A disk under half a pixel leaves the edge as
-the filter drew it; nothing in it is random. Without it the jittered pixels read every edge, and a
+that mean times the tangent of the sun's angular radius, less the spread the filter gave the edge
+already, and the share is the mean over that disk across the light, its sixteen taps laid over the
+ellipse the disk is on the receiver's plane in the screen (`pnEllipse`), whichever way that plane
+leans from the eye and from the sun. A disk under half a pixel leaves the edge
+as the filter drew it; nothing in it is random. Without it the jittered pixels read every edge, and a
 wire's or a branch's thin shadow, as sharp as the geometry's, a step that crawls along them.
