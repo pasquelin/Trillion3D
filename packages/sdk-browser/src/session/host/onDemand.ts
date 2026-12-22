@@ -302,7 +302,8 @@ async function imported<M>(
  * starts nothing, for a reader that must never fetch it; `waitArrival` tells a holder once it has,
  * whichever round brings it, and starts nothing either; `resting` says its last round was refused
  * and the pause before the next still runs — what a caller that may go on without it waits not
- * for —; `arrived` says it has;
+ * for —, `refused` that it was, until the module arrives: no wait for it is known to end —;
+ * `arrived` says it has;
  * `settled` answers the round in flight — one promise for the whole round, never rejected — and
  * `load` waits for the module itself, refused as the round was. A frame never reads a module that
  * has not arrived: what uses it waits for it first (`families.ts`).
@@ -358,7 +359,7 @@ export function onDemand<M>(
     },
     /** Whether its last round was refused and the pause before the next still runs: no wait is owed. */
     resting: () => module === undefined && refusals.pauseLeft() > 0,
-    /** Whether the module is here. */
+    refused: () => refusals.refusal !== undefined,
     arrived: false,
     /** `url`, the module's chunk in the CDN bundle, written there by the build: an import whose fetch
      *  failed goes again to an address of that chunk's own (`importAddresses`). */

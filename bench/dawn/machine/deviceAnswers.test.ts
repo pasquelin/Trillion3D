@@ -66,3 +66,26 @@ test('a wait past its bound ends the play by name', async () => {
     message: 'BENCH_DEVICE_ANSWERS: the device still owes 1 answers after 0.005 s',
   })
 })
+
+test('late programs: the engine hears a compile late, owed no more; a map is heard at once', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { g, settle } = standIn()
+  const answers = countDeviceAnswers(g, 400)
+  const proto = g.GPUBuffer.prototype as unknown as { mapAsync(): Promise<unknown> }
+  const device = g.GPUDevice.prototype as unknown as {
+    createRenderPipelineAsync(): Promise<unknown>
+  }
+  const heard: string[] = []
+  void device.createRenderPipelineAsync().then(() => heard.push('program'))
+  void proto.mapAsync().then(() => heard.push('map'))
+  const turns = () => new Promise((done) => setImmediate(done))
+  for (const answer of settle) answer(true)
+  await turns()
+  assert.deepEqual([heard, answers.owed()], [['map'], 0], 'no frame waits for the late one')
+  t.mock.timers.tick(399)
+  await turns()
+  assert.deepEqual(heard, ['map'])
+  t.mock.timers.tick(1)
+  await turns()
+  assert.deepEqual(heard, ['map', 'program'])
+})
