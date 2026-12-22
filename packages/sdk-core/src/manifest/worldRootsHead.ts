@@ -14,7 +14,7 @@ import { hexOfBytes } from '../../../math/src/scalar/hex.ts'
 import { uint64FromWords } from '../../../math/src/scalar/uint64.ts'
 import { CELL_CLUSTER, CELL_GROUP, copyCluster, type WorldRootsCell } from './worldRootsCell.ts'
 import { nodeCells } from './worldRootsCellNodes.ts'
-import type { WorldRootsEntry } from './worldRootsIndex.ts'
+import type { WorldRootsEntry, WorldRootsHeader } from './worldRootsIndex.ts'
 import { refuseWorldRoots, type WorldRootsBundle } from './worldRoots.ts'
 import { RECORD_BYTES, WORLD_HEADS_VERSION, below, openRecords } from './worldRootsTable.ts'
 
@@ -25,7 +25,7 @@ const { bundle: BUNDLE, cluster: CLUSTER, group: GROUP, node: NODE } = RECORD_BY
 /** A cell's records opened: where each lies, how many, and the refusal that names the cell. */
 type Opened = ReturnType<typeof openHead>
 
-function openHead(bytes: Uint8Array, entry: WorldRootsEntry) {
+function openHead(bytes: Uint8Array, entry: WorldRootsEntry, { payload }: WorldRootsHeader) {
   const refuse = (what: string): never => refuseWorldRoots(`HLOD cell ${entry.cell} ${what}`)
   const { bundles, rootBundles, clusters, groups, nodes, rows, recordBytes, head } = entry
   const bundlesAt = HEADER,
@@ -48,9 +48,10 @@ function openHead(bytes: Uint8Array, entry: WorldRootsEntry) {
     },
     [WORLD_HEADS_VERSION],
   )
+  file.zeros(48, HEADER)
   return {
     ...file,
-    ...{ records, entry, refuse, clusters, nodes, bundlesAt },
+    ...{ records, entry, refuse, clusters, nodes, bundlesAt, binaryBytes: payload.bytes },
     clusterAt: (cluster: number) => clustersAt + cluster * CLUSTER,
     groupAt: (group: number) => groupsAt + group * GROUP,
     nodeAt: (node: number) => nodesAt + node * NODE,
@@ -59,7 +60,7 @@ function openHead(bytes: Uint8Array, entry: WorldRootsEntry) {
 
 /** The cell's bundles, each laid where the last ended — its rows', the last record, first after the
  *  records —, its pages' needing only its pages'. */
-function readBundles({ records, word, list, entry, refuse, bundlesAt }: Opened) {
+function readBundles({ records, word, list, entry, refuse, bundlesAt, binaryBytes }: Opened) {
   const { bundles: count, rootBundles, rows, head, recordBytes } = entry,
     pages = rows > 0 ? count - 1 : count,
     rowsEnd = recordBytes + rows * WORLD_ROOTS_ROW_BYTES
@@ -84,6 +85,7 @@ function readBundles({ records, word, list, entry, refuse, bundlesAt }: Opened) 
     }
   })
   if (rootBundles === 0 && head.bytes !== rowsEnd) refuse('head past its rows')
+  if (head.offset + end > binaryBytes) refuse('bundles past the binary')
   if (clusters !== entry.clusters) refuse(`bundles of ${clusters} clusters`)
   return bundles
 }
@@ -113,6 +115,7 @@ function readClusters(file: Opened, bundles: readonly WorldRootsBundle[]) {
   for (let cluster = 0; cluster < count; cluster++) {
     const at = W * cluster
     copyCluster(file, file.clusterAt(cluster), { words, measures }, cluster)
+    file.zeros(file.clusterAt(cluster) + 20, file.clusterAt(cluster) + 32)
     if (held === bundles[bundle].count) [bundle, held, end] = [bundle + 1, 0, 0]
     if (words[at + BUNDLE_WORD] !== bundle) refuse(`cluster ${cluster} bundle`)
     if (words[at + OFFSET] !== end || words[at + PAGE] === 0) refuse(`cluster ${cluster} page`)
@@ -126,7 +129,7 @@ function readClusters(file: Opened, bundles: readonly WorldRootsBundle[]) {
 }
 
 /** The groups' columns (`CELL_GROUP`) and the clusters they name. */
-function readGroups({ entry, clusters, word, view, list, groupAt, refuse }: Opened) {
+function readGroups({ entry, clusters, word, view, list, zeros, groupAt, refuse }: Opened) {
   const { words: W, measures: M } = CELL_GROUP,
     { groups: count } = entry
   const words = new Uint32Array(W * count),
@@ -139,6 +142,7 @@ function readGroups({ entry, clusters, word, view, list, groupAt, refuse }: Open
   lists.forEach((named, group) => {
     const from = groupAt(group)
     words[W * group] = word(from)
+    zeros(from + 20, from + 24)
     named.forEach((ranks, k) => {
       if (ranks.length === 0 || !below(ranks, clusters)) refuse(`group ${group} members`)
       words.set([end, ranks.length], W * group + 1 + 2 * k)
@@ -168,15 +172,19 @@ function readNodes(file: Opened) {
 }
 
 /**
- * The records of the HLOD cell `entry` names (`readWorldRootsPage`), out of `bytes`: its head, or
- * the records that open it. Its bundles are placed in the binary, and `bundleRanks` names them in the
+ * The records of the HLOD cell `entry` names (`readWorldRootsPage`) in a table of `header`, out of
+ * `bytes`: its head, or the records that open it. Its bundles are placed in the binary, and `bundleRanks` names them in the
  * world, counted cell after cell.
  *
  * The bytes' digest is the caller's to check first (`entry.head`): wrong words that still name the
  * cell's own ranks read as records.
  */
-export function readWorldRootsHead(bytes: Uint8Array, entry: WorldRootsEntry): WorldRootsCell {
-  const file = openHead(bytes, entry),
+export function readWorldRootsHead(
+  bytes: Uint8Array,
+  entry: WorldRootsEntry,
+  header: WorldRootsHeader,
+): WorldRootsCell {
+  const file = openHead(bytes, entry, header),
     { word, pool, refuse } = file,
     { rows, rootBundles } = entry
   const bundles = readBundles(file),

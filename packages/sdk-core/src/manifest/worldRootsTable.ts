@@ -101,7 +101,12 @@ export function openRecords(
       return refuseWorldRoots(`a text at ${at} is not UTF-8`)
     }
   }
-  return { view, word, pool, list, text }
+  /** Refuses a word from byte `from` to byte `to` that is not the zero the format writes there. */
+  const zeros = (from: number, to: number) => {
+    for (let at = from; at < to; at += 4)
+      if (word(at) !== 0) refuseWorldRoots(`word at ${at} not zero`)
+  }
+  return { view, word, pool, list, text, zeros }
 }
 
 const utf8 = new TextDecoder('utf-8', { fatal: true })
