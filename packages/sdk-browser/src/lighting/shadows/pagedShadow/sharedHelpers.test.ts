@@ -12,6 +12,7 @@ import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 
 const SHARED = [
   'pagedShadowLevelOfDistanceSq',
+  'pagedShadowStartLevel',
   'pagedShadowDistanceSqToOrigin',
   'pagedShadowCubeFace',
   'pagedShadowViewDepthOfDeviceZ',
@@ -20,7 +21,7 @@ const SHARED = [
 ]
 /** A pass's own copy of a shared helper would be a function of the same role under another name. */
 const COPY =
-  /fn (\w*(?:CubeFace|LevelOfDistance|DistanceSqToOrigin|ViewDepthOf|PixelFootprint|FacesAway)\w*)\(/g
+  /fn (\w*(?:CubeFace|LevelOfDistance|StartLevel|DistanceSqToOrigin|ViewDepthOf|PixelFootprint|FacesAway)\w*)\(/g
 
 test('one text of each shared helper, in every pass that declares it', () => {
   for (const name of SHARED)

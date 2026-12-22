@@ -22,28 +22,21 @@ import {
   pagedShadowTraceLightWgsl,
   pagedShadowTraceWgsl,
 } from './traceWgsl.ts'
+import { pagedShadowReceiverPoint } from './receiverPointWgsl.ts'
 import { PAGED_SHADOW_TRACE_RESULT_WGSL } from './traceCommonWgsl.ts'
 
 /**
- * THE NORMAL BIAS OF A RECEIVER, the one reading of its length: the projection's trace and a blend
- * fragment's push a receiver along its shading normal by the same length. Its inverse tangent is the
- * projection's own (`inverseHalfFovTangent`, 1 under an orthographic view), its distance along the view
- * axis under an orthographic view. The host declares `pagedShadowView` and `pagedShadow`.
+ * THE NORMAL BIAS OF A RECEIVER over the projection's view (`pagedShadowReceiverPoint`): the projection's
+ * trace and a blend fragment's push a receiver along its shading normal by the same length. The host
+ * declares `pagedShadowView` and `pagedShadow`.
  */
 export const PAGED_SHADOW_NORMAL_OFFSET_WGSL = wgslBlock(
   'PAGED_SHADOW_NORMAL_OFFSET_WGSL',
-  [PAGED_SHADOW_CONSTANTS_WGSL],
+  [pagedShadowReceiverPoint],
   /* wgsl */ `
-/** The distance to the camera from a view vector (along the view axis for an orthographic view). */
-fn pagedShadowCameraDistance(v:vec3f)->f32{
- var d=length(v);
- if(pagedShadowView.isOrtho!=0u){d*=d/dot(v,pagedShadowView.viewForward);}
- return d;
-}
-/** The normal bias length of a receiver fromEye from the eye (0.02 cm floor =
- *  PAGED_SHADOW_NORMAL_OFFSET_FLOOR). */
-fn pagedShadowNormalOffset(fromEye:vec3f)->f32{
- return pagedShadowNormalOffsetLength(pagedShadow.normalBias,pagedShadowCameraDistance(fromEye),pagedShadowView.inverseHalfFovTangent);
+/** The receiver \`shifted\` pushed along \`axis\` by the normal bias of the projection's view. */
+fn pagedShadowPushedReceiver(shifted:vec3f,axis:vec3f)->vec3f{
+ return pagedShadowReceiverPoint(shifted,axis,pagedShadow.normalBias,pagedShadowView.shiftedEye,pagedShadowView.isOrtho!=0u,pagedShadowView.viewForward,pagedShadowView.inverseHalfFovTangent);
 }
 `,
 )
@@ -86,7 +79,7 @@ fn pagedShadowReceiverOf(pixel:PagedShadowPixel,participating:bool)->PagedShadow
  var r:PagedShadowReceiver;
  r.P=pixel.shifted;
  if(participating&&!pixel.info.subsurface){
-  r.P+=pixel.info.worldNormal*pagedShadowNormalOffset(r.P-pagedShadowView.shiftedEye);
+  r.P=pagedShadowPushedReceiver(r.P,pixel.info.worldNormal);
   if(pixel.screenRayWorld>0.0){r.screen=pagedShadowScreenRayStart(r.P);}
  }
  return r;
