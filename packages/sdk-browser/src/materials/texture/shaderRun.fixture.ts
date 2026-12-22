@@ -21,6 +21,26 @@ const compiled = new Map<
   { run: (...values: unknown[]) => unknown; zero: unknown; makers: object }
 >()
 
+/** A generator function's constructor: what a scope's function that may wait is made by. */
+const Generator = Object.getPrototypeOf(function* () {}).constructor as FunctionConstructor
+
+/** The names of `scope` bound to a function that may wait: one written `function*`. */
+const waitsOf = (scope: object) =>
+  Object.entries(scope).flatMap(([name, value]) => (value instanceof Generator ? [name] : []))
+
+/** The names `waits` and every function of `functions`, each its name and its text, that calls one,
+ *  through any other. */
+function waitingFunctions(waits: readonly string[], functions: readonly (readonly string[])[]) {
+  const waiting = new Set(waits)
+  for (let size = 0; size < waiting.size;) {
+    size = waiting.size
+    const calls = new RegExp(`\\b(?:${[...waiting].join('|')})\\(`)
+    for (const [name, text] of functions)
+      if (calls.test(text.slice(text.indexOf(')')))) waiting.add(name)
+  }
+  return waiting
+}
+
 /** `values` with no zero signed: the sign of a zero a run answers is the device's own — WGSL's
  *  negation of 0.0 is −0.0, which an implementation may drop —, so a test compares none. */
 export const unsignedZeros = (values: readonly number[]) => values.map((value) => value + 0)
@@ -28,10 +48,13 @@ export const unsignedZeros = (values: readonly number[]) => values.map((value) =
 /** The functions `names` of a shipped WGSL text, run in JavaScript: vectors as arrays, matrices
  *  as `Mat`, arithmetic by component, scalars broadcast, built-ins by `shaderRunBuiltins.fixture`,
  *  a structure's constructor by its declaration, bindings by `scope`, constants by it or the text
- *  — an override at its literal default, a private variable at its initial value. */
+ *  — an override at its literal default, a private variable at its initial value. A scope's
+ *  function written `function*` may wait: each function that reaches it is a generator too, whose
+ *  caller drives it from one `yield` to the next (`inLockstep`, `rejectionNetwork.fixture.ts`). */
 export function shaderRun<T>(input: WgslSource, names: string[], scope: object): T {
   const source = wgslSource(input)
-  const key = `${names.join(',')}\n${Object.keys(scope).join(',')}\n${source}`
+  const waits = waitsOf(scope)
+  const key = `${names.join(',')}\n${Object.keys(scope).join(',')}\n${waits.join(',')}\n${source}`
   let held = compiled.get(key)
   if (!held) {
     const zero = structZero(source),
@@ -45,10 +68,12 @@ export function shaderRun<T>(input: WgslSource, names: string[], scope: object):
       ...scope,
     }
     const text = reachedFunctions(source, names, all).replace(/bitcast<(\w+)>/g, 'bitcast_$1')
-    const js = [...text.matchAll(/(?:@\w+(?:\([^)]*\))?\s*)*fn \w+\(/g)]
-      .map((header, i, all) =>
-        new Translator(tokens(text.slice(header.index, all[i + 1]?.index)), types).functionText(),
-      )
+    const functions = [...text.matchAll(/(?:@\w+(?:\([^)]*\))?\s*)*fn (\w+)\(/g)].map(
+      (header, i, all) => [header[1], text.slice(header.index, all[i + 1]?.index)] as const,
+    )
+    const waiting = waits.length ? waitingFunctions(waits, functions) : undefined
+    const js = functions
+      .map(([, written]) => new Translator(tokens(written), types, waiting).functionText())
       .join('\n')
     // A private variable with an initial value is a variable the functions may write, its own. A
     // constant is taken where the functions name it or a constant taken names it (`const LV_LOBE_L0 = PI`),

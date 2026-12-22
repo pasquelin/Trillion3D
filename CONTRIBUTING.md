@@ -101,8 +101,9 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
 - The pre-commit hook checks the format of the staged files and refuses the commit with the command
   that formats them, writing nothing itself; the pre-push hook runs the fast gates,
   `check:changed --push`.
-- `pnpm run check:changed` is the one local gate (changed-file format, lint, types, lines,
-  duplicates, and the unit tests the change can affect); the CI runs all of `validate`.
+- The pull request's CI is the gate: it runs all of `validate`, the whole suite included.
+  `pnpm run check:changed` (changed-file format, lint, types, lines, duplicates, and the unit
+  tests the change can affect) reproduces a red here; no merge asks for it.
 - Everything in English. Tests, scripts, bench and Rust: 300 lines a file at most; runtime
   modules: no function over 60 lines or a complexity of 20, unless
   `scripts/check/check-cohesion-baseline.json` names it with the reason it cannot be split: it may
@@ -125,8 +126,8 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
   them.
 - `packages/physics-jolt-wasm` is the submodule
   [Trillion3D-Physics](https://github.com/pasquelin/Trillion3D-Physics): change its code there,
-  under its own rules and CI. A shared rule reaches it in three steps. `pnpm run
-  generate:shared-rules` writes its headers in the submodule. Commit and push them in that
+  under its own rules and CI. A shared rule reaches it in three steps. The command
+  `pnpm run generate:shared-rules` writes its headers in the submodule. Commit and push them in that
   repository. Then commit the new pin here.
 - Every browser opens through `launchChrome`, never `chromium.launch`: Chrome for Testing headless,
   the system Chrome visible.
@@ -135,18 +136,16 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
 
 ## Contribution workflow
 
-The path of a change through GitHub. A session on the maintainer's machine lands its work on local
-`develop` instead, as AGENTS.md rules 4 and 11 say.
+The path of a change through GitHub.
 
 1. Claim the issue (`in progress`, assignee `pasquelin`); branch `<issue>-<name>` from
    `origin/develop` in `.worktrees/<branch>/`, `pnpm install`.
 2. Deliver every To-do and Proof item, nothing beyond.
-3. Review the whole diff twice: simplification, then correctness against these rules; then
-   `pnpm run check:changed` once on the final head.
-4. Commit in English, push, add `in review`. Body from `.github/PULL_REQUEST_TEMPLATE.md`,
-   `Closes #<issue>` first.
-5. Open the pull request, auto-merge on (AGENTS.md rule 11), "Verification" filled: one line per
-   To-do and Proof item, `- <item>: delivered in <file:line>, proved by <test>` (the CI checks it).
+3. Commit in English, push, open the pull request as a draft, add `in review`: its CI tests the
+   head (AGENTS.md rule 11). Body from `.github/PULL_REQUEST_TEMPLATE.md`, `Closes #<issue>` first.
+4. Meanwhile, review the whole diff twice: simplification, then correctness against these rules.
+5. Mark it ready, auto-merge on (AGENTS.md rule 11), "Verification" filled: one line per To-do and
+   Proof item, `- <item>: delivered in <file:line>, proved by <test>` (the CI checks it).
 6. Merged: remove the worktree and branch, set the labels below, check the issue is closed.
 
 **Labels.** Priority `🔴 critical` … `🟢 low`; `in progress` (claimed); `in review` (pushed);
