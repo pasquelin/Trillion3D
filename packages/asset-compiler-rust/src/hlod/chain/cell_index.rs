@@ -132,20 +132,19 @@ impl<'a> Pager<'a> {
             r.word(WORLD_ROOTS_VERSION);
             r.word(kind);
             r.word(count as u32);
-            kind
         };
         let kind = if ids.len() <= self.capacity {
-            let kind = header(&mut r, KIND_CELLS, ids.len());
+            header(&mut r, KIND_CELLS, ids.len());
             for &id in ids.iter() {
                 self.entries[id].record(&mut r, &self.tree[id])?;
             }
-            kind
+            KIND_CELLS
         } else {
             let slots = self.slots(ids)?;
             under = slots.iter().map(|slot| slot.reach).collect();
-            let kind = header(&mut r, KIND_INDEX, slots.len());
+            header(&mut r, KIND_INDEX, slots.len());
             slots.iter().try_for_each(|slot| slot.record(&mut r))?;
-            kind
+            KIND_INDEX
         };
         let first = under[0];
         let reach = under.iter().fold(first, |all, one| all.with(one));
