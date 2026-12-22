@@ -1247,6 +1247,14 @@ function releaseMarking(state: MarkingState) {
   state.layerCells = releaseSized(state.device, state.layerCells)
 }
 
+/** The target of the layers' marks, grown to `width` by `height` cells where it is smaller. */
+function layerCellsOf(state: MarkingState, [width, height]: readonly [number, number]) {
+  const [heldWidth, heldHeight] = state.layerCells?.size ?? [0, 0]
+  const size = [Math.max(width, heldWidth), Math.max(height, heldHeight)] as const
+  state.layerCells = sizedTexture(state.device, state.layerCells, size, layerCellsSpec())
+  return state.layerCells?.view
+}
+
 export function createPagedShadowMarking(
   device: GPUDevice,
   res: PagedShadowResources,
@@ -1299,12 +1307,7 @@ export function createPagedShadowMarking(
   return {
     encode: (pass, frame) => encodeMarking(state, pass, frame),
     params,
-    layerCells([width, height]) {
-      const [heldWidth, heldHeight] = state.layerCells?.size ?? [0, 0]
-      const size = [Math.max(width, heldWidth), Math.max(height, heldHeight)] as const
-      return (state.layerCells = sizedTexture(device, state.layerCells, size, layerCellsSpec()))
-        ?.view
-    },
+    layerCells: (size) => layerCellsOf(state, size),
     atlasBuffer: () => (state.dense.marked ? state.dense.rects : undefined),
     destroy: () => releaseMarking(state),
   }
