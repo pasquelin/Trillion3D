@@ -19,6 +19,7 @@ import {
   WATER_REFLECTION_CODE,
   WATER_SHADOW_BINDINGS as H,
   WATER_TILE_BINDINGS as T,
+  WATER_TILE_PIXELS,
 } from '../waterLayout.ts'
 import { waterGroupLayout } from '../waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
@@ -231,7 +232,7 @@ export const waterSeparated = (v: WaterSettings, distanceFields: boolean) =>
   waterFiltersField(v, distanceFields) || waterFiltersSun(v)
 
 /** Writes the water's view uniform for this image (`WaterParams`): the inverse of the render matrix and
- *  its last row, the eye, the copy's size and safe range and the tiles' counts, each image, and the words the
+ *  its last row, the eye, the image's size in the copy, its safe range and its tiles, each image, and the words the
  *  settings give it when they moved, and the forward sun's layer of the masks (`sun.layer`) with whether the water's own shadow of that sun is
  *  left to the projection (`sun.projected`). Returns whether the refraction mask is made this image. */
 export function writeWaterParams(
@@ -249,20 +250,24 @@ export function writeWaterParams(
   words[WATER_AT.eye] = eye[0]
   words[WATER_AT.eye + 1] = eye[1]
   words[WATER_AT.eye + 2] = eye[2]
-  const copyWidth = ceilDiv(targets.width, targets.factor),
-    copyHeight = ceilDiv(targets.height, targets.factor)
-  words[WATER_AT.scene] = copyWidth
-  words[WATER_AT.scene + 1] = copyHeight
-  words[WATER_AT.scene + 2] = 1 / copyWidth
-  words[WATER_AT.scene + 3] = 1 / copyHeight
-  words[WATER_AT.bounds] = GUARD_BAND / copyWidth
-  words[WATER_AT.bounds + 1] = GUARD_BAND / copyHeight
-  words[WATER_AT.bounds + 2] = 1 - GUARD_BAND / copyWidth
-  words[WATER_AT.bounds + 3] = 1 - GUARD_BAND / copyHeight
-  ints[WATER_AT.tiles] = targets.tilesAcross
-  ints[WATER_AT.tiles + 1] = targets.tilesDown
-  ints[WATER_AT.tiles + 2] = targets.width
-  ints[WATER_AT.tiles + 3] = targets.height
+  // The image lies in the corner of the targets: its size places the reads, the texture's own turns them into fractions of it.
+  const [width, height] = rt.gpu.targetSize
+  // The image's sides in texels of the copy, a fraction where the factor does not divide them: the passes that draw the copy
+  // cover them rounded up (`WaterFrame.copyWidth`).
+  const acrossInCopy = width / targets.factor,
+    downInCopy = height / targets.factor
+  words[WATER_AT.scene] = acrossInCopy
+  words[WATER_AT.scene + 1] = downInCopy
+  words[WATER_AT.scene + 2] = 1 / targets.sceneColor.width
+  words[WATER_AT.scene + 3] = 1 / targets.sceneColor.height
+  words[WATER_AT.bounds] = GUARD_BAND / acrossInCopy
+  words[WATER_AT.bounds + 1] = GUARD_BAND / downInCopy
+  words[WATER_AT.bounds + 2] = 1 - GUARD_BAND / acrossInCopy
+  words[WATER_AT.bounds + 3] = 1 - GUARD_BAND / downInCopy
+  ints[WATER_AT.tiles] = ceilDiv(width, WATER_TILE_PIXELS)
+  ints[WATER_AT.tiles + 1] = ceilDiv(height, WATER_TILE_PIXELS)
+  ints[WATER_AT.tiles + 2] = width
+  ints[WATER_AT.tiles + 3] = height
   // The water leaves its own shadow of the forward sun to the projection of the shadow maps where the image projects it; the distance-field
   // mask only multiplies on top of the water's own cascades. `sun.layer` is the forward sun's layer in either mask (−1 none).
   ints[WATER_AT.filters] = sun.projected ? 1 : 0

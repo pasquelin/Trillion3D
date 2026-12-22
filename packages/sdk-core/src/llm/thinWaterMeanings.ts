@@ -33,8 +33,6 @@ export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
     'Metres of the sphere swept from the camera up by the same distance to find the water bodies near it; 1 by default. It is inflated to account for waves, which the sweep does not hit.',
   thinWaterUnderwaterPreciseTraceDistance:
     "Metres of the sphere at the camera that verifies the camera overlaps a body once it is under the body's surface; 0.1 by default.",
-  thinWaterOptimizedClear:
-    "Whether the water's depth is cleared over the view alone, not the whole target; true by default.",
   thinWaterVelocityOutputPass:
     "When the water writes its velocity, the vector the temporal pass and the motion blur read of a pixel: 'depthPrepass' (the default) right after the water's depth is drawn (without the depth pass, with the shading), 'basePass' with the shading, 'none' never, the pixel then moving as the surface behind it. A water pixel moves with the camera alone.",
   thinWaterShadersSupportFieldShadow:

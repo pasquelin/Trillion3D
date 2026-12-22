@@ -73,7 +73,9 @@ test('a frame lists the tiles with the plain list while the subgroup one compile
     listed: true,
     prepass: true,
     scene: { kernels: {} as GPUBindGroup },
-    targets: { tileMask: buffer, tileArgs: buffer, tilesAcross: 2, tilesDown: 2 },
+    width: 16,
+    height: 16,
+    targets: { tileMask: buffer, tileArgs: buffer },
   } as unknown as WaterFrame
   assert.equal(encodeTileList(frame), 3, 'the tiles are listed')
   assert.equal(stages.waved()!.pending, true, 'the subgroup list compiles')

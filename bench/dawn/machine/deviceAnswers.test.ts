@@ -73,19 +73,63 @@ test('late programs: the engine hears a compile late, owed no more; a map is hea
   const answers = countDeviceAnswers(g, 400)
   const proto = g.GPUBuffer.prototype as unknown as { mapAsync(): Promise<unknown> }
   const device = g.GPUDevice.prototype as unknown as {
-    createRenderPipelineAsync(): Promise<unknown>
+    createRenderPipelineAsync(descriptor: object): Promise<unknown>
   }
   const heard: string[] = []
-  void device.createRenderPipelineAsync().then(() => heard.push('program'))
+  void device.createRenderPipelineAsync({ label: 'water' }).then(() => heard.push('program'))
   void proto.mapAsync().then(() => heard.push('map'))
   const turns = () => new Promise((done) => setImmediate(done))
   for (const answer of settle) answer(true)
   await turns()
   assert.deepEqual([heard, answers.owed()], [['map'], 0], 'no frame waits for the late one')
+  assert.deepEqual(answers.programs.flying(), ['water'], 'in flight until the engine hears it')
   t.mock.timers.tick(399)
   await turns()
   assert.deepEqual(heard, ['map'])
   t.mock.timers.tick(1)
   await turns()
   assert.deepEqual(heard, ['map', 'program'])
+  assert.deepEqual([answers.programs.flying(), answers.programs.landed()], [[], 1])
+})
+
+test('the programs in flight are named, a refused one landed too, a map none of them (#1710)', async () => {
+  const { g, settle } = standIn()
+  const { programs } = countDeviceAnswers(g)
+  const device = g.GPUDevice.prototype as unknown as Record<string, (d: object) => Promise<unknown>>
+  const compute = device.createComputePipelineAsync({ label: 'cull' })
+  const render = device.createRenderPipelineAsync({ label: 'water' })
+  void (g.GPUBuffer.prototype as unknown as { mapAsync(): Promise<unknown> }).mapAsync()
+  assert.deepEqual([programs.flying(), programs.landed()], [['cull', 'water'], 0])
+  settle[0](true)
+  await compute
+  assert.deepEqual([programs.flying(), programs.landed()], [['water'], 1])
+  settle[1](false)
+  await assert.rejects(render)
+  assert.deepEqual([programs.flying(), programs.landed()], [[], 2])
+})
+
+test('the wait for the device counts from its last answer, and names the program that never lands', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  let owed = 2
+  const programs = { flying: () => ['water'], landed: () => 0 }
+  const waited = settleDevice({ owed: () => owed, programs }, 100)
+  const refused = assert.rejects(waited, {
+    message:
+      'BENCH_DEVICE_ANSWERS: the device still owes 1 answers after 0.1 s, programs compiling: 1 (water)',
+  })
+  const at = async (ms: number) => {
+    now = ms
+    t.mock.timers.tick(1)
+    await new Promise((done) => setImmediate(done))
+  }
+  let ended = false
+  void refused.then(() => (ended = true))
+  owed = 1
+  await at(90)
+  await at(180)
+  assert.equal(ended, false, 'an answer at 90 gave the next its whole time')
+  await at(191)
+  await refused
 })

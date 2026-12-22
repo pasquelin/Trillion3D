@@ -5,6 +5,7 @@ import { decodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { flipMean } from '../../runner/references/flip.ts'
 import type { BenchReport } from '../report/merge.ts'
 import { spread } from '../report/summary.ts'
+import { voidOf } from '../report/voidPairs.ts'
 import type { TruthRecord } from './record.ts'
 
 /** A capture a play took, under its camera's name (`shotName`): along a segment, the frame it is
@@ -19,6 +20,9 @@ export type Capture = {
    *  (`../ghost/census.ts`). */
   census?: Record<string, number>
   refusals?: string[]
+  /** Why the image may miss an object, nothing for a whole one: a comparison with it is void
+   *  (`../report/voidPairs.ts`). */
+  incomplete?: string
 }
 
 /** A camera whose truth the engine refused, with the failure as it named it (`takeTruth`). */
@@ -33,11 +37,12 @@ export interface ShotTruth {
   samples: number
   seconds: number
   framesToHold: number
-  /** Mean LDR-FLIP error of each play's capture, 0 identical to 1. */
-  flip: number[]
-  median: number
-  /** The most the plays' means differ, none with one play: the camera is frozen or replaced past
-   *  0.002. */
+  /** Mean LDR-FLIP error of each play's capture, 0 identical to 1; `null` where the pair is void
+   *  (`voidOf`), left out of the median (`null` with none left) and of the spread. */
+  flip: (number | null)[]
+  median: number | null
+  /** The most the plays' means differ, none with one play judged: the camera is frozen or replaced
+   *  past 0.002. */
   spread: number | null
 }
 
@@ -70,9 +75,10 @@ export function judgeShots(
       const capture = play?.find((taken) => taken.shot === shot)
       if (!capture)
         throw new Error(`BENCH_TRUTH_UNJUDGED: play ${at + 1} took no capture of ${shot}`)
-      return flipAgainst(truth, read(capture.path))
+      return voidOf(capture, record) ? null : flipAgainst(truth, read(capture.path))
     })
-    const found = spread(flip)!
+    const judged = flip.filter((mean) => mean !== null)
+    const found = spread(judged)
     return {
       shot,
       commit: record.commit,
@@ -80,8 +86,8 @@ export function judgeShots(
       seconds: record.seconds,
       framesToHold: record.framesToHold,
       flip,
-      median: found.median,
-      spread: flip.length > 1 ? found.max - found.min : null,
+      median: found?.median ?? null,
+      spread: found && judged.length > 1 ? found.max - found.min : null,
     }
   })
 }

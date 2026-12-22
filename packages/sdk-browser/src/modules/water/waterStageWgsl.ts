@@ -212,7 +212,8 @@ const waterCompositeWgsl =
 // pixel that is no water, or whose scene without the water is not behind it, draws nothing.
 @fragment fn fsWaterComposite(@builtin(position) position:vec4f)->@location(0) vec4f{
  let size=uni.viewport;
- let at=vec2i(position.xy);
+ // Held to the view: a derivative at its last pixel reads the texel past it.
+ let at=min(vec2i(position.xy),vec2i(size)-1);
  let z=textureLoad(waterDepthTexture,at,0);
  let surfaceDepth=waterLinearDepth(position.xy,size,z);
  let slope=max(abs(dpdxFine(surfaceDepth)),abs(dpdyFine(surfaceDepth)));
