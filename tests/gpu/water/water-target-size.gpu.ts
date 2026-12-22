@@ -3,7 +3,7 @@
 // water is the one without it, dimmed by the water's absorption: each flat part of its colour, the two bars near its right and
 // bottom edges where they stand on the dry floor — a read that took the targets for the image would move them — and its
 // outermost rows and columns, where the targets' margin would show. So does it after a change of scale that keeps the targets,
-// under a fog, and in targets of odd sides.
+// under a fog, whose law gives the floor's colour, laid behind the water or not, and in targets of odd sides.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -11,7 +11,7 @@ import { runPageProof, type PageProofResult } from '../../kit/device/enginePageP
 import { linearToSrgb8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { rgbAt } from '../rgba.fixture.ts'
-import { CASES, VIEWS, FLOOR, THROUGH, TOLERANCE } from './waterTargetSizeCases.ts'
+import { CASES, VIEWS, THROUGH, TOLERANCE, floorSeen } from './waterTargetSizeCases.ts'
 import type { Shown } from './waterTargetSizePage.ts'
 
 interface Result extends PageProofResult {
@@ -53,19 +53,14 @@ function failuresOf(wet: Shown, dry: Shown) {
   if (wet.failed) return [`${wet.name}: no image: ${wet.failed}`]
   if (!wet.passes.length) failures.push(`${wet.name}: no water pass was encoded`)
   const [width, height] = wet.canvas!
-  const flat = FLOOR.map((c, i) => linearToSrgb8(c * THROUGH[i]!))
   const expect = (x: number, y: number, want: readonly number[], what: string) => {
     const got = pixelOf(wet, x, y)
     if (got.some((value, i) => Math.abs(value - want[i]!) > TOLERANCE.levels))
       failures.push(`${wet.name}: ${what} (${x}, ${y}) shows ${got}, not ${want}`)
   }
-  const { fog } = CASES[wet.name]!
-  if (!fog) expect(width! >> 1, height! >> 1, flat, 'the centre')
-  else {
-    const got = pixelOf(wet, width! >> 1, height! >> 1)
-    if (got.every((value, i) => Math.abs(value - flat[i]!) <= TOLERANCE.levels))
-      failures.push(`${wet.name}: the centre shows ${got}, the water's colour without a fog`)
-  }
+  const kase = CASES[wet.name]!,
+    { fog } = kase
+  expect(width! >> 1, height! >> 1, floorSeen(kase).map(linearToSrgb8), 'the centre')
   // The outermost pixels show the floor past the bars, dimmed: every one of them is the dry image's, or, under a
   // fog, the pixel's four further in.
   const inward = (at: number, count: number) => Math.min(Math.max(at, 4), count - 5)
