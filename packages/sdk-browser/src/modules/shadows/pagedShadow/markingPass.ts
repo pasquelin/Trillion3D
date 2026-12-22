@@ -1138,32 +1138,14 @@ function releaseDense(held: MarkingState['dense']) {
   held.buffer = held.rects = held.group = undefined
 }
 
-/** The marking's dispatches of `frame` into `pass`. */
-function encodeMarking(
+/** The raster marks cleared, the page rects set to empty, the compute throttle where it runs, then the page table and its flags cleared. */
+function clearMarks(
   state: MarkingState,
   pass: GPUComputePassEncoder,
   frame: PagedShadowMarkingFrame,
+  groups: TableGroups,
 ) {
-  const { device, params, pipes, clears } = state
-  const mapCount = frame.mapCount
-  const s = frame.settings ?? PAGED_SHADOW_DEFAULT_SHADOWS
-  const marking = viewMarking(s)
-  // The froxels' buffers are held while the marking is from them, a
-  // frame without a map included.
-  if (marking !== 'froxels') state.froxels.destroy()
-  state.dense.marked = false
-  // The atlas buffer is held while the maps are classic.
-  if (marking !== 'dense') releaseDense(state.dense)
-  // No shadow map: nothing to mark.
-  if (mapCount === 0) return
-  fillMarkingParams(state.paramF32, state.paramU32, frame)
-  writeChanged(device, params, state.paramU32, 0, state.paramU32.length)
-  writePerPage(clears, frame.perPage)
-  // The page requests, the receiver cover and the raster marks cleared, the page rects set to empty,
-  // then the page table and its flags cleared.
-  resetPageTables(clears, pass, 'requests', frame.perPage)
-  resetPageTables(clears, pass, 'receiver', frame.perPage)
-  const groups = clears.tableGroups()
+  const { pipes, clears } = state
   const rasterMarks = pipes.rasterMarks()
   groups.rasterMarks ??= state.group(
     RASTER_MARKS_LABEL,
@@ -1188,6 +1170,34 @@ function encodeMarking(
   )
   frame.afterRects?.(pass)
   resetPageTables(clears, pass, 'tables', frame.perPage)
+}
+
+/** The marking's dispatches of `frame` into `pass`. */
+function encodeMarking(
+  state: MarkingState,
+  pass: GPUComputePassEncoder,
+  frame: PagedShadowMarkingFrame,
+) {
+  const { device, params, pipes, clears } = state
+  const mapCount = frame.mapCount
+  const s = frame.settings ?? PAGED_SHADOW_DEFAULT_SHADOWS
+  const marking = viewMarking(s)
+  // The froxels' buffers are held while the marking is from them, a
+  // frame without a map included.
+  if (marking !== 'froxels') state.froxels.destroy()
+  state.dense.marked = false
+  // The atlas buffer is held while the maps are classic.
+  if (marking !== 'dense') releaseDense(state.dense)
+  // No shadow map: nothing to mark.
+  if (mapCount === 0) return
+  fillMarkingParams(state.paramF32, state.paramU32, frame)
+  writeChanged(device, params, state.paramU32, 0, state.paramU32.length)
+  writePerPage(clears, frame.perPage)
+  // The page requests and the receiver cover cleared, then the rest (`clearMarks`).
+  resetPageTables(clears, pass, 'requests', frame.perPage)
+  resetPageTables(clears, pass, 'receiver', frame.perPage)
+  const groups = clears.tableGroups()
+  clearMarks(state, pass, frame, groups)
   // The shadowed lights' grid: the marking and the projection both read it, whatever the projection holds.
   if (frame.view?.gridCells) state.prune.encode(pass, pipes.prune(), frame.view)
   // The coarse pages after the clears: pixel marks must be able to overwrite its plain stores.
@@ -1208,6 +1218,19 @@ function encodeMarking(
   }
   // The strands' pages after the surfaces', whichever marked them.
   if (v.hair) markFromStrands(state, pass, v, v.hair, groups, !!frame.throttled)
+}
+
+/** Destroys what the marking holds; nothing of the last frame's view stays held past it. */
+function releaseMarking(state: MarkingState) {
+  state.params.destroy()
+  state.clears.perPage.destroy()
+  state.froxels.destroy()
+  releaseDense(state.dense)
+  state.pixelsView.release()
+  state.strandsView.release()
+  state.samplesView.release()
+  state.frontSamplesView.release()
+  state.prune.release()
 }
 
 export function createPagedShadowMarking(
@@ -1263,17 +1286,6 @@ export function createPagedShadowMarking(
     encode: (pass, frame) => encodeMarking(state, pass, frame),
     params,
     atlasBuffer: () => (state.dense.marked ? state.dense.rects : undefined),
-    destroy() {
-      params.destroy()
-      perPage.destroy()
-      state.froxels.destroy()
-      releaseDense(state.dense)
-      // Nothing of the last frame's view held past the marking.
-      state.pixelsView.release()
-      state.strandsView.release()
-      state.samplesView.release()
-      state.frontSamplesView.release()
-      state.prune.release()
-    },
+    destroy: () => releaseMarking(state),
   }
 }
