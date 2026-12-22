@@ -189,7 +189,10 @@ test('objects added while a join stands still do not hush its warning', async (t
   const { session } = sessionStandIn()
   const opened = Object.assign(session, { addPlacements: () => new Promise(() => {}) })
   const scene = new Scene(() => Promise.reject(new Error('no loader')))
-  const add = () => scene.add(object.mesh(geometry.box()))
+  // One geometry, prepared before the session opens: what is added is prepared at once, however
+  // slow the machine, and the join alone is on its way at each look.
+  const box = geometry.box()
+  const add = () => scene.add(object.mesh(box))
   add()
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const warned = t.mock.method(console, 'warn', () => {})
