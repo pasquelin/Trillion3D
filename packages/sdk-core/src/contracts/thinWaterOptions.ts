@@ -198,6 +198,13 @@ export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
       'thinWaterRefractionDepthCullingFadeRange',
       1,
     ),
+    /** Whether the waves of the water gather and spread the sun's light on what lies under it, a
+     *  pattern that moves with them and leaves the mean light as it is; false by default. It needs
+     *  a sun that casts a shadow and a mesh whose `waves` have an amplitude. @defaultValue false */
+    thinWaterCaustics: flag('thinWaterCaustics', false),
+    /** Metres of water past which that pattern has faded out, from 0; 12 by default, 0 draws none.
+     *  Takes a finite number of at least 0. @defaultValue 12 */
+    thinWaterCausticsDepth: nonNegative('thinWaterCausticsDepth', 12),
   }))()
 /** The field of one setting of the water. */
 export type ThinWaterField = keyof typeof THIN_WATER_RULES

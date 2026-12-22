@@ -60,4 +60,8 @@ export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
     'Metres of water depth below which the refraction is skipped, from 0; 0 by default, no depth culling.',
   thinWaterRefractionDepthCullingFadeRange:
     'Metres of depth over which the refraction fades out before the depth culling, from 0; 1 by default.',
+  thinWaterCaustics:
+    "Whether the waves of the water gather and spread the sun's light on what lies under it, a pattern that moves with them and leaves the mean light as it is; false by default. It needs a sun that casts a shadow and a mesh whose waves have an amplitude.",
+  thinWaterCausticsDepth:
+    'Metres of water past which the light pattern of the waves has faded out, from 0; 12 by default, 0 draws none.',
 }
