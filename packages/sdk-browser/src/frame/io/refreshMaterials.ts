@@ -88,9 +88,9 @@ export function webgpuMaterialClassRefusal(rt: WebgpuPagesRuntime, alpha: AlphaC
  * (`moveWebgpuClasses`).
  */
 export function refreshWebgpuMaterials(rt: WebgpuPagesRuntime, values = true, alpha?: AlphaChange) {
-  // Held on what they wore, no image shows the writes until their programs land: the shadows and the
-  // scene follow then (`heldValuesTaken`, `../render/render.ts`). The next frame is drawn, to hold them.
-  const held = values && rt.vis.materialTable.holdsWrites(rt.vis)
+  // No image shows the writes until their programs land: the shadows and the scene follow then
+  // (`heldValuesTaken`, `../render/render.ts`). The next frame is drawn, to hold them.
+  const held = values && rt.vis.materialTable.deferWrites(rt.vis)
   if (alpha) {
     if (!held) {
       // The shadow pages over the clusters of the surfaces whose alpha moved are drawn again.

@@ -103,6 +103,9 @@ export const createHolds = () => ({
   /** The surfaces whose rows took the values they were held from since the last
    *  `followReleased`, which clears it. */
   released: new Set<MaterialSurface>(),
+  /** The records whose write no one followed yet (`deferWrites`): the write of one, held first or
+   *  not, hands its wearers to `followReleased`, once. */
+  deferred: new Set<MaterialEntry>(),
   /** The records of the surfaces read wearing a graph while the material graph's compiler was absent
    *  (`awaitCompiler`), their wearers written again once it arrived; a record the collector took
    *  leaves it, so no surface let go is kept for it. */
@@ -351,6 +354,7 @@ export function dropHolds(p: MaterialRecords) {
   p.pinned.clear()
   p.letGo.clear()
   p.released.clear()
+  p.deferred.clear()
   p.compiling.clear()
   for (const entry of p.accepted) {
     entry.keepsProgram = undefined
