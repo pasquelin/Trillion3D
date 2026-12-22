@@ -131,7 +131,7 @@ export function createWebgpuParticles(
     /** The image that stepped the pools is submitted: their counts map. */
     submitted: counts.submitted,
     draw: drawn.draw,
-    askRouted: drawn.askRouted,
+    ...{ landed: drawn.landed, askRouted: drawn.askRouted },
     askHoldout: drawn.askHoldout,
     askPictures: drawn.askPictures,
     /** The programs of the keys the pools sort by, known ahead (`PoolSorts.ask`). */

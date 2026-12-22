@@ -124,7 +124,7 @@ export function followGraphRasters(
 }
 
 /** Whether `rt`'s session closed, or `device` was lost: nothing is made again. */
-const ended = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
+export const ended = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
   isCancelled(rt.signal) || deviceLost(device)
 
 /**

@@ -40,7 +40,8 @@ function atmosphereShown(rt: WebgpuPagesRuntime) {
   const air = store.environment?.atmosphere
   if (!air) return undefined
   const on = airStateOf(rt).quality.atmosphereOn
-  store.setAirOn(on)
+  // While its programs compile the image shows no air: its lights are not seen through it either.
+  store.setAirOn(on && !!rt.gpu.atmosphere?.ready)
   return on && litImageShown(rt) ? air : undefined
 }
 

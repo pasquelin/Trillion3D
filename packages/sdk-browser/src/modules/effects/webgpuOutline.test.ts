@@ -10,6 +10,7 @@ import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
+import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { OUTLINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { drawn, loaded, recorder } from './webgpuEffects.fixture.ts'
@@ -244,6 +245,7 @@ test('both passes are scissored to where the roots may show; off screen, none ru
   ])
   passes.length = 0
   box.set([5, 5, 0.5, 6, 6, 0.5])
+  worldMoved(roots[2])
   frame.revisions.scene++ // the root moved
   assert.equal(effects.overlay(encoder, [outline], frame), 0, 'past the display')
   assert.equal(passes.length, 0)

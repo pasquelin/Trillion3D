@@ -91,6 +91,8 @@ interface Held {
   /** The list of surfaces it was last told it wears, by its share number (`shareOf`): none before, or for no number. */
   share: ShareNode | undefined
   surfaceVersion: number
+  /** Whether it was last told it lights the scene (`emitsLight`). */
+  emissive: boolean
   shown: number
   channels: number
 }
@@ -124,6 +126,10 @@ export interface PlacementState {
   /** A root a placement stands for was retired by a class move since the roots were last read: the
    *  next sync reads them again, the generation drawn now standing for it (`pollEntry`). */
   stale: boolean
+  /** Whether the record of a surface is held on what it wore (`MaterialTable.holds`), and whether a
+   *  placement of the last poll wears one: polled again until its hold ends. */
+  holds: (surface: object) => boolean
+  holding: boolean
 }
 
 /** A number for each surface met, from 0. */
@@ -172,6 +178,15 @@ function surfacesVersion(roots: readonly ImprintRoot[]) {
   let version = 0
   for (let at = 0; at < roots.length; at++) version += roots[at].worn?.surface.version ?? 0
   return version
+}
+
+/** Whether `roots` wear a surface whose record is held: the captures would show it as it was. */
+function wearsHeld(state: PlacementState, roots: readonly ImprintRoot[]) {
+  for (let at = 0; at < roots.length; at++) {
+    const { worn } = roots[at]
+    if (worn && state.holds(worn.surface)) return true
+  }
+  return false
 }
 
 /** The share numbers of the placements of a mesh by the surfaces its shown primitives wear, in their order: a node a
@@ -298,7 +313,10 @@ function tell(
   const share = shareOf(state, entry.imprints, entry.roots, hardware)
   holdShare(state, entry, share)
   TOLD.shareId = share?.id ?? -1
-  TOLD.emissive = emitsLight(entry.roots, hardware)
+  // A held surface lights the scene as it did.
+  if (!entry.live || !wearsHeld(state, entry.roots))
+    entry.emissive = emitsLight(entry.roots, hardware)
+  TOLD.emissive = entry.emissive
   TOLD.opaqueOrMasked = opaqueOrMasked(entry.roots, hardware)
   TOLD.lightGroups = channels
   const followed = setPlacement(cache, entry.id, TOLD)
@@ -350,6 +368,7 @@ export function hold(
     followed: false,
     share: undefined,
     surfaceVersion: surfacesVersion(sharing),
+    emissive: false,
     shown: shownOf(sharing, hardwareRayTracing()),
     channels: DEFAULT_LIGHT_GROUPS_MASK,
   }
@@ -412,7 +431,7 @@ function anyRetired(roots: readonly ImprintRoot[]) {
 /** @internal Brings the placement `entry` to the state of its roots: moved, shown or hidden, its
  *  object's light groups changed (`channelsOf`, by the placement), its material written — told
  *  again what it wears, which a write in place may change (its emission, its alpha mode), and its
- *  pages captured again. A placement none of whose roots was written since it was last brought
+ *  pages captured again, once the write is drawn: never while its record is held. A placement none of whose roots was written since it was last brought
  *  there, its channels, the rays and the surfaces as they were, is left as it is. */
 export function pollEntry(
   state: PlacementState,
@@ -438,7 +457,9 @@ export function pollEntry(
   }
   const version = entry.root.worldAt ?? 0
   const channels = channelsOf(entry.rank)
-  const surfaceVersion = surfacesVersion(entry.roots)
+  const held = wearsHeld(state, entry.roots)
+  state.holding ||= held
+  const surfaceVersion = held ? entry.surfaceVersion : surfacesVersion(entry.roots)
   const worn = surfaceVersion !== entry.surfaceVersion || shown !== entry.shown
   if (worn || !entry.live || version !== entry.version || channels !== entry.channels)
     tell(state, cache, entry, channels, hardware)
@@ -447,6 +468,9 @@ export function pollEntry(
   entry.shown = shown
   invalidatePlacement(cache, entry.id)
 }
+
+/** The holds of a sync told of none. */
+const NONE_HELD = () => false
 
 /** The masks of no object's light groups: what a poll of them all reads between two polls. */
 const NO_CHANNELS = () => DEFAULT_LIGHT_GROUPS_MASK
@@ -542,7 +566,8 @@ export function createPolls(
       channelsRevision: number,
     ) {
       state.polled = 0
-      const due = reading.due(reread, channelsRevision)
+      const due = reading.due(reread || state.holding, channelsRevision)
+      state.holding = false
       if (due === POLL_NONE) return
       if (due === POLL_ALL || !pollWritten(cache, channelsOf)) pollAll(cache, channelsOf)
       reading.polled(channelsRevision)
@@ -599,6 +624,8 @@ export function emptyPlacementState(imprints: readonly MeshImprints[]): Placemen
     nextId: 0,
     version: 0,
     stale: false,
+    holds: () => false,
+    holding: false,
   }
 }
 
@@ -713,7 +740,9 @@ export function createImprintPlacements(imprints: readonly MeshImprints[]) {
         channelsOfRank: (rank: number) => number,
         runtimeImprints: boolean,
         channelsRevision: number,
+        holds: (surface: object) => boolean = NONE_HELD,
       ) {
+        state.holds = holds
         const reread = relist(syncing, cache, roots, epoch, runtimeImprints)
         polls.due(cache, channelsOfRank, reread, channelsRevision)
       },

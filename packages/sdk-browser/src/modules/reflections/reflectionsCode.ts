@@ -13,6 +13,8 @@
 // view, its target, its lit image, the depth pyramid, the front layer, the trace's records — is the
 // lighting's (`lighting/reflections/`): while this is absent the view is staged and traced by none.
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
+import { closureFlagsLanded } from '../../lighting/reflections/closureFlags.ts'
+import { closureClassifyLanded } from './trace/closureClassify.ts'
 import { askReflectionKernels } from './reflectionStages.ts'
 import { releaseReflections } from './release.ts'
 
@@ -25,6 +27,14 @@ export const passSlot: PassSlotCode = {
   // programs the first image binds landed (`startSlotsAhead`): no image waits for them, the first
   // one included — it draws untraced until they landed (#1677).
   ask: askReflectionKernels,
+  // What the trace runs for the closures past the first (`closuresTraced`): none until its own
+  // kernels landed, nor for an image that traces none.
+  closuresLanded({ vis, run }, device) {
+    const stages = vis.reflectionPipelines
+    if (!stages) return true
+    const flagged = closureFlagsLanded(device, run.gate)
+    return closureClassifyLanded(device, stages.group, run.gate) && flagged
+  },
   // The module's stop and the session's close: every view's grids and traced translucency given
   // back, retired.
   release: releaseReflections,
