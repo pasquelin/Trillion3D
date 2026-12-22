@@ -15,8 +15,14 @@ export class Observed {
   /** What a write calls, none while nobody hears the value: the owner's function (`owned`), which
    *  tells the listeners after it, or the listeners alone (`listen`). One call, as small as the
    *  listeners' own: a write is inlined in the code that makes it, whose numbers are then never
-   *  boxed — a larger one cost that code its inlining, and a pose 64 bytes (#1677). */
-  _heard: ((value: Observed) => void) | null = null
+   *  boxed — a larger one cost that code its inlining, and a pose 64 bytes (#1677). It names what
+   *  it reads of the value, not this class, which no entry of the package publishes. */
+  _heard:
+    | ((value: {
+        readonly _owner: object | null
+        readonly _changes: { notify(): void } | null
+      }) => void)
+    | null = null
 
   /** Tells its owner, then the others, when there are any, making nothing (`notify`): a page writes
    *  values at each image. */
@@ -26,8 +32,11 @@ export class Observed {
   }
 }
 
+/** What a write calls (`Observed._heard`). */
+type Heard = NonNullable<Observed['_heard']>
+
 /** The listeners of `value`, told (`listen`). */
-const tellListeners = (value: Observed) => value._changes?.notify()
+const tellListeners: Heard = (value) => value._changes?.notify()
 
 /** Numbers kept in `elements`, the first three read and written as `x`, `y`, `z`. */
 export class ObservedComponents extends Observed {
@@ -78,8 +87,8 @@ export function listen(value: Observed, listener: () => void) {
 /** What a value owned by a kind of owner calls at each write (`own`): `heard` told the owner, then
  *  the listeners (`listen`). Made once for the kind, never per value. */
 export const owned =
-  <O extends object>(heard: (owner: O) => void) =>
-  (value: Observed) => {
+  <O extends object>(heard: (owner: O) => void): Heard =>
+  (value) => {
     heard(value._owner as O)
     value._changes?.notify()
   }
@@ -87,7 +96,7 @@ export const owned =
 /** `owner`, of which `value` is a part, is told every write first, by `told` (`owned`) — one
  *  function for every owner of its kind, no closure made (#1677) —, before the listeners (`listen`).
  *  One owner a value: a scene node's position, quaternion, rotation and scale (`bindPose`). */
-export function own(value: Observed, owner: object, told: (value: Observed) => void) {
+export function own(value: Observed, owner: object, told: Heard) {
   value._owner = owner
   value._heard = told
 }
