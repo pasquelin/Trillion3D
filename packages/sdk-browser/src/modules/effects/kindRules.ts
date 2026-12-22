@@ -3,7 +3,7 @@ import { bloomBytes } from './bloom/bloomFilter.ts'
 import { motionBlurBytes } from './motionBlur/motionBlurLayout.ts'
 import { outlineBytes } from './outline/outlineTarget.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { askSelectionMask } from '../../visibility/passes/selectionMask.ts'
+import { askSelectionMask } from '../../visibility/passes/selectionPrograms.ts'
 import { askBloomPrograms } from './bloom/bloomAsk.ts'
 import { KIND_SWITCHES, type EffectPassOf, type KindSwitch } from './world/kindSwitches.ts'
 
