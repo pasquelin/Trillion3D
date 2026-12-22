@@ -58,7 +58,7 @@ function framedView() {
     () => encodePreLight(rt as never, device, {} as never, cam as never, [], {} as never),
     staged,
   )
-  const direct = [...ZERO_DIRECT]
+  const direct: number[] = [...ZERO_DIRECT]
   EYE.forEach((at, i) => (direct[5 + i] = at))
   const inverse = invertMatrix4(new Float64Array(16), viewProj)
   const clear = { r: 0, g: 0, b: 0, a: 0 }
