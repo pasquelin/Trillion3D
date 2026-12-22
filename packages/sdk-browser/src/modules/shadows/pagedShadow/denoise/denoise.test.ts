@@ -20,6 +20,8 @@ import { pagedShadowDenoiseWgsl } from './denoiseWgsl.ts'
 import {
   denoiseGrowth,
   DENOISE_PARAM_WORDS,
+  PENUMBRA_SUNS,
+  scratchDescriptor,
   TILE_STAT_WORDS,
   type DenoiseHolder,
   type DenoiseKind,
@@ -280,4 +282,17 @@ test('the list of the cells’ tiles is asked by a penumbra alone, and kept once
   assert.equal(asked(0), 0)
   assert.equal(asked(0, 'penumbra'), 1024 * 8)
   assert.equal(asked(1024, 'penumbra'), 0)
+})
+
+// The cells had two layers for every sun of the frame, where the penumbra draws the first four.
+test('the cells have layers for the suns whose penumbra is drawn alone', () => {
+  installGpuGlobals()
+  const layersOf = (suns: number, name: 'a' | 'b') =>
+    (scratchDescriptor('penumbra', SIZE, SIZE, suns, name).size as number[])[2]
+  assert.deepEqual(
+    [1, PENUMBRA_SUNS, PENUMBRA_SUNS + 3].map((suns) => layersOf(suns, 'b')),
+    [2, 2 * PENUMBRA_SUNS, 2 * PENUMBRA_SUNS],
+  )
+  // The filtered shares keep every sun: one past them is copied back as it is.
+  assert.equal(layersOf(PENUMBRA_SUNS + 3, 'a'), PENUMBRA_SUNS + 3)
 })

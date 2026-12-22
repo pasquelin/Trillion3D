@@ -22,10 +22,11 @@ import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { ONE_PASS_MASK_WGSL } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import { PENUMBRA_BANDS_WGSL, PENUMBRA_LIT_BIT, PN_REACH } from './penumbraBandsWgsl.ts'
-import { DENOISE_PARAMS_WGSL, PACKED_WORDS, PENUMBRA_SUNS, TILE_BINDING } from './denoiseWgsl.ts'
+import { DENOISE_PARAMS_WGSL, PACKED_WORDS, TILE_BINDING } from './denoiseWgsl.ts'
 import {
   DENOISE_GROUP,
   type DenoiseKind,
+  PENUMBRA_SUNS,
 } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 
 /** The tiles on each side of its own a penumbra's reach takes in: the marks' window. */

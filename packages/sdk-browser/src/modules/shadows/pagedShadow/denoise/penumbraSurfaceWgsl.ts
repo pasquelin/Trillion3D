@@ -3,7 +3,8 @@
 // two forms a cell is kept in between them, a texel of four words: a quad's, whose pixels are kept apart, and a wider cell's.
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { octDecode, octEncode } from '../../../../../../math/src/wgsl/octahedral.ts'
-import { DENOISE_GEOMETRY_WGSL, DENOISE_BINDING, PENUMBRA_SUNS } from './denoiseWgsl.ts'
+import { DENOISE_GEOMETRY_WGSL, DENOISE_BINDING } from './denoiseWgsl.ts'
+import { PENUMBRA_SUNS } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { PENUMBRA_BANDS_WGSL, PN_LEAST_COSINE } from './penumbraBandsWgsl.ts'
 
 export const PENUMBRA_SURFACE_WGSL = wgslBlock(

@@ -45,6 +45,7 @@ import {
   type DenoiseState,
   type Scratch,
   type TileBuffers,
+  PENUMBRA_SUNS,
 } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
@@ -62,7 +63,6 @@ import type { LandingGate } from '../../../../lighting/deferred/compileLedger.ts
 import {
   CELLS_BINDING,
   DENOISE_BINDING,
-  PENUMBRA_SUNS,
   TILE_BINDING,
   pagedShadowDenoiseWgsl,
 } from './denoiseWgsl.ts'

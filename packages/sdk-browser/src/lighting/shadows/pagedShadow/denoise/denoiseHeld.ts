@@ -36,6 +36,9 @@ export const DENOISE_FORMAT: Record<DenoiseKind, GPUTextureFormat> = {
  *  image of its two. */
 export const PENUMBRA_CELLS_FORMAT: GPUTextureFormat = 'rgba32uint'
 
+/** The suns whose penumbra the uniform carries (`DenoiseParams.suns`): a sun past them keeps the filtered read's edge. */
+export const PENUMBRA_SUNS = 4
+
 /** Whether a kind's mask is the suns' array, a layer a sun. */
 export const sunsArray = (kind: DenoiseKind) => kind === 'sun' || kind === 'penumbra'
 
@@ -150,8 +153,8 @@ export const scratchDescriptor = (
   kind === 'penumbra' && name === 'b'
     ? storageTextureDescriptor(
         `${PAGED_SHADOW_DENOISE_PASS}.scratch.${kind}.cells`,
-        // Of a tile's 8 × 8 pixels, 4 × 4 cells, and under them 2 × 2 and one (`pnCellOrigin`), a layer a surface.
-        [4 * tilesAcross(width), 6 * tilesAcross(height), 2 * layers],
+        // Of a tile's 8 × 8 pixels, 4 × 4 cells, and under them 2 × 2 and one (`pnCellOrigin`), a layer a surface of each sun whose penumbra is drawn.
+        [4 * tilesAcross(width), 6 * tilesAcross(height), 2 * Math.min(layers, PENUMBRA_SUNS)],
         PENUMBRA_CELLS_FORMAT,
       )
     : storageTextureDescriptor(

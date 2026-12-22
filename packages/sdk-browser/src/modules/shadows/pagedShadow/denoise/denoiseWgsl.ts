@@ -23,14 +23,13 @@ import { ONE_PASS_MASK_WGSL } from '../../../../lighting/shadows/pagedShadow/pro
 import {
   DENOISE_FORMAT,
   DENOISE_GROUP,
+  PENUMBRA_SUNS,
   type DenoiseKind,
 } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 
 /** The words of a packed mask's texel, by its kind. */
 export const PACKED_WORDS = { r32uint: 1, rg32uint: 2, rgba32uint: 4 } as const
 
-/** The suns whose penumbra the uniform carries (`DenoiseParams.suns`): a sun past them keeps the filtered read's edge. */
-export const PENUMBRA_SUNS = 4
 /** The largest sine of a sun's angular radius read: a disk of a half turn would take an infinite tangent. */
 export const PENUMBRA_MOST_SINE = 0.999
 
