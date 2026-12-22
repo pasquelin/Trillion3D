@@ -26,7 +26,7 @@ import {
 } from './layout.ts'
 
 /** A water item as the plan reads it. */
-export type CausticItem = Pick<BlendGpuItem, 'bounds' | 'drawSource' | 'placement' | 'hidden'>
+type CausticItem = Pick<BlendGpuItem, 'bounds' | 'drawSource' | 'placement' | 'hidden'>
 
 /** What the image gives the plan. */
 export interface CausticView {
@@ -77,9 +77,9 @@ function waterBox(from: ArrayLike<number>, level: number, depth: number) {
   box[4] = level
 }
 
-/** @internal The pixels `box` may cover, into `rect` (first column and row, one past the last); none where it is out of the
+/** The pixels `box` may cover, into `rect` (first column and row, one past the last); none where it is out of the
  *  view. A box that reaches behind the camera may cover any. */
-export function causticRect(
+function causticRect(
   box: Float64Array,
   eye: ArrayLike<number>,
   toClip: ArrayLike<number>,
