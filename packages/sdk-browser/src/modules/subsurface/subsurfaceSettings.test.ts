@@ -10,16 +10,29 @@ import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { draw, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { subsurfaceTransmittanceDistance } from '../../lighting/subsurfaceProfile/viewProfiles.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { NO_GATE, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { MODEL_SWITCH } from '../../materials/surface/pixelModel.ts'
 import { subsurfaceSwitches } from './frame.ts'
 import { loadSubsurfaceCode } from './kit.fixture.ts'
 import { scatteredUntilDrawn, scatterings, sheetSession } from './subsurfaceSession.fixture.ts'
 
+installGpuGlobals()
+const { device } = fakeDevice()
+
 /** A view no image read yet, whose surfaces carry the model, under the session's settings `context`. */
 const freshView = (context: object) =>
-  ({ context, gpu: { surfaces: { hasSubsurface: true } } }) as unknown as WebgpuPagesRuntime
+  ({
+    context,
+    gpu: { surfaces: { hasSubsurface: true }, device, allocatedSize: [32, 32] },
+    run: { gate: NO_GATE },
+  }) as unknown as WebgpuPagesRuntime
 
-test("a view's first reading is the session's settings, never the defaults", () => {
+test("a view's first reading is the session's settings, never the defaults", async () => {
+  // The programs of the two shapes read below, compiled first: none is switched on before.
+  for (const context of [{}, { subsurfaceCheckerboard: 1 }]) subsurfaceSwitches(freshView(context))
+  await pipelinesSettled(device)
   assert.equal(subsurfaceSwitches(freshView({ subsurfaceScattering: false })), 0, 'off at once')
   assert.equal(
     subsurfaceSwitches(freshView({ subsurfaceCheckerboard: 1 })),
