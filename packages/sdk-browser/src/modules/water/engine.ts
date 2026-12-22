@@ -13,6 +13,7 @@
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import { waterWanted } from './waterTargets.ts'
 
+export { waterCaustics } from './caustics/causticsLent.ts'
 export { waterBytes } from './waterBytes.ts'
 export { programAsks, withWaterBody } from './waterBodyLane.ts'
 export {

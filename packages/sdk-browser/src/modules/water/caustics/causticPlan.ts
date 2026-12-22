@@ -1,0 +1,277 @@
+import { TAU } from '../../../../../math/src/constants.ts'
+import { boxUnionBox } from '../../../../../math/src/geometry/box.ts'
+import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
+import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
+import { nextPow2 } from '../../../../../math/src/scalar/integers.ts'
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
+import { wordsOf } from '../../../gpu/core/wordViews.ts'
+import { blendNodeOf, notDrawn } from '../../../placement/hidden.ts'
+import type { BlendGpuItem } from '../../../blend/state.ts'
+import type { EngineCamera } from '../../../camera/engineCamera.ts'
+import type { WaterSurface } from '../../../../../sdk-core/src/fluids/waterSurface.ts'
+import type { WaterBodyOptions } from '../../../../../sdk-core/src/fluids/waterBody.ts'
+import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { WAVE_FIELDS } from '../../../../../sdk-core/src/fluids/waves.ts'
+import { WAVE_FLOATS } from '../../deformation/engine.ts'
+import {
+  CAUSTIC_DOMAIN,
+  CAUSTIC_FAR_SCALE,
+  CAUSTIC_MAP_AT as M,
+  CAUSTIC_NEAR_WIDTH,
+  CAUSTIC_QUADS,
+  CAUSTIC_SLICES,
+  CAUSTIC_VIEW_AT as V,
+  CAUSTIC_WINDOWS,
+  WATER_INDEX,
+} from './layout.ts'
+
+/** A water item as the plan reads it. */
+export type CausticItem = Pick<BlendGpuItem, 'bounds' | 'drawSource' | 'placement' | 'hidden'>
+
+/** What the image gives the plan. */
+export interface CausticView {
+  readonly items: readonly CausticItem[]
+  readonly cam: Pick<EngineCamera, 'eye' | 'view' | 'perspective'>
+  /** The projection the depth was drawn with. */
+  readonly projection: Float64Array
+  /** The way the sun's light travels, unit. */
+  readonly sun: ArrayLike<number>
+  /** The sun's layer in the suns' mask. */
+  readonly layer: number
+  /** The image's size, pixels. */
+  readonly width: number
+  readonly height: number
+  /** Metres of water past which the pattern has faded out (`thinWaterCausticsDepth`). */
+  readonly fadeDepth: number
+}
+
+/** The least the sun's light must fall, a metre of its way, for its rays to enter the water. */
+const LEAST_FALL = 0.05
+/** Metres from the camera to the middle of the water under which the near window keeps its least width. */
+const NEAR_DISTANCE = 6
+/** The share of its width a window is pushed ahead of the camera. */
+const AHEAD = 0.35
+
+/** The union of the boxes of the meshes the waves carry, down to the pattern's end; the matrices. */
+const box = new Float64Array(6),
+  turned = new Float64Array(16),
+  toClip = new Float64Array(16),
+  toScene = new Float64Array(16),
+  rect = new Uint32Array(4)
+
+const bodyOf = (item: CausticItem) =>
+  blendNodeOf(item) as
+    (Object3D & { waves?: WaterSurface | null; waterBody?: WaterBodyOptions | null }) | undefined
+
+/** The waves of a drawn item, none for one that lies still, which bends no light. */
+function wavesOf(item: CausticItem) {
+  if (!item.bounds || notDrawn(item)) return undefined
+  const waves = bodyOf(item)?.waves
+  return waves && waves.crest > 0 ? waves : undefined
+}
+
+/** `from`'s box from the rest surface down `depth` metres, into `box`. */
+function waterBox(from: ArrayLike<number>, level: number, depth: number) {
+  for (let k = 0; k < 6; k++) box[k] = from[k]!
+  box[1] = level - depth
+  box[4] = level
+}
+
+/** @internal The pixels `box` may cover, into `rect` (first column and row, one past the last); none where it is out of the
+ *  view. A box that reaches behind the camera may cover any. */
+export function causticRect(
+  box: Float64Array,
+  eye: ArrayLike<number>,
+  toClip: ArrayLike<number>,
+  width: number,
+  height: number,
+  rect: Uint32Array,
+) {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity,
+    behind = 0
+  for (let corner = 0; corner < 8; corner++) {
+    const x = box[corner & 1 ? 3 : 0]! - eye[0]!,
+      y = box[corner & 2 ? 4 : 1]! - eye[1]!,
+      z = box[corner & 4 ? 5 : 2]! - eye[2]!
+    const w = toClip[3]! * x + toClip[7]! * y + toClip[11]! * z + toClip[15]!
+    if (w <= 1e-6) {
+      behind++
+      continue
+    }
+    const px = (toClip[0]! * x + toClip[4]! * y + toClip[8]! * z + toClip[12]!) / w,
+      py = (toClip[1]! * x + toClip[5]! * y + toClip[9]! * z + toClip[13]!) / w
+    x0 = Math.min(x0, px)
+    x1 = Math.max(x1, px)
+    y0 = Math.min(y0, py)
+    y1 = Math.max(y1, py)
+  }
+  if (behind === 8) return false
+  if (behind) {
+    x0 = y0 = -1
+    x1 = y1 = 1
+  }
+  rect[0] = Math.floor((clamp(x0, -1, 1) * 0.5 + 0.5) * width)
+  rect[1] = Math.floor((0.5 - clamp(y1, -1, 1) * 0.5) * height)
+  rect[2] = Math.ceil((clamp(x1, -1, 1) * 0.5 + 0.5) * width)
+  rect[3] = Math.ceil((0.5 - clamp(y0, -1, 1) * 0.5) * height)
+  return rect[2] > rect[0] && rect[3] > rect[1]
+}
+
+/** The camera's matrices with the eye at the origin: a floor far from the world's origin keeps its millimetres. */
+function writeMatrices({ cam, projection }: CausticView) {
+  turned.set(cam.view)
+  turned[12] = turned[13] = turned[14] = 0
+  multiplyMatrix4(toClip, projection, turned)
+  invertMatrix4(toScene, toClip)
+}
+
+/** The nearest waves of the view whose water it shows, none where it shows none. */
+function nearestWaves(view: CausticView) {
+  const { items, cam, fadeDepth } = view
+  let nearest = Infinity,
+    waves: WaterSurface | undefined
+  for (let k = 0; k < items.length; k++) {
+    const found = wavesOf(items[k]!)
+    if (!found) continue
+    waterBox(items[k]!.bounds!, found.level, fadeDepth)
+    let away = 0
+    for (let axis = 0; axis < 3; axis++) {
+      const at = cam.eye[axis]!
+      away += Math.max(box[axis]! - at, at - box[axis + 3]!, 0) ** 2
+    }
+    if (away >= nearest || !causticRect(box, cam.eye, toClip, view.width, view.height, rect))
+      continue
+    nearest = away
+    waves = found
+  }
+  return waves
+}
+
+/** The box of every drawn mesh `waves` carry, into `box`; the depth of the deepest of them, the pattern's end where one
+ *  declares none or lies deeper. */
+function gatherBody({ items, fadeDepth }: CausticView, waves: WaterSurface) {
+  let depth = 0,
+    found = false
+  for (let k = 0; k < items.length; k++) {
+    const item = items[k]!
+    if (wavesOf(item) !== waves) continue
+    depth = Math.max(depth, bodyOf(item)?.waterBody?.depth ?? Infinity)
+    if (found) boxUnionBox(box, 0, item.bounds!)
+    else for (let axis = 0; axis < 6; axis++) box[axis] = item.bounds![axis]!
+    found = true
+  }
+  box[1] = waves.level - fadeDepth
+  box[4] = waves.level
+  return depth > 0 ? Math.min(depth, fadeDepth) : fadeDepth
+}
+
+/** Writes the light's way through the flat surface: the sun's direction and what the refracted ray goes across a metre down. */
+function writeSun(map: Float32Array, sun: ArrayLike<number>) {
+  const eta = 1 / WATER_INDEX,
+    fall = -sun[1]!
+  const down = Math.sqrt(1 - eta * eta * (1 - fall * fall))
+  map[M.sun] = sun[0]!
+  map[M.sun + 1] = sun[1]!
+  map[M.sun + 2] = sun[2]!
+  map[M.shear] = (eta * sun[0]!) / down
+  map[M.shear + 1] = (eta * sun[2]!) / down
+}
+
+/** Writes the windows round the eye, each centre on its own grid, so that a moving camera never makes the pattern swim; the
+ *  near one's centre, which the map's coordinates start from, into `origin`. */
+function writeWindows(
+  map: Float32Array,
+  { cam }: CausticView,
+  level: number,
+  depth: number,
+  origin: Float64Array,
+) {
+  const away = Math.abs(cam.eye[1]! - level) + depth / 2
+  const near = CAUSTIC_NEAR_WIDTH * nextPow2(away / NEAR_DISTANCE)
+  for (let window = 0; window < CAUSTIC_WINDOWS; window++) {
+    const width = near * CAUSTIC_FAR_SCALE ** window,
+      quad = (width * CAUSTIC_DOMAIN) / CAUSTIC_QUADS,
+      at = M.windows + window * 4
+    for (let axis = 0; axis < 2; axis++) {
+      // The camera looks down its own −z: the third row of its view.
+      const middle =
+        cam.eye[axis * 2]! -
+        cam.view[2 + axis * 8]! * AHEAD * width -
+        (map[M.shear + axis]! * depth) / 2
+      const centre = Math.round(middle / quad) * quad
+      if (!window) origin[axis] = centre
+      map[at + axis] = centre - origin[axis]!
+    }
+    map[at + 2] = width
+    map[at + 3] = width * CAUSTIC_DOMAIN
+  }
+}
+
+/** The waves as the draw reads them, their phases carried to `origin`: numbers small wherever the water lies. */
+function writeWaves(plan: CausticPlan, waves: WaterSurface, origin: Float64Array) {
+  const model = waves.waveModel,
+    floats = model.count * WAVE_FLOATS
+  if (plan.waves.length !== floats) plan.waves = new Float32Array(floats)
+  for (let w = 0; w < model.count; w++) {
+    const at = w * WAVE_FLOATS
+    for (let c = 0; c < WAVE_FIELDS.length; c++) plan.waves[at + c] = model[WAVE_FIELDS[c]!][w]!
+    const along = model.dirX[w]! * origin[0]! + model.dirZ[w]! * origin[1]!
+    plan.waves[at + WAVE_FIELDS.indexOf('phase')] = (model.phase[w]! - model.k[w]! * along) % TAU
+  }
+  wordsOf(plan.map)[M.waves] = model.count
+}
+
+/** Writes what the lay reads of the view. */
+function writeView(out: Float32Array, view: CausticView, level: number, origin: Float64Array) {
+  const { cam, projection, width, height } = view,
+    { eye } = cam,
+    words = wordsOf(out)
+  for (let k = 0; k < 16; k++) out[V.toScene + k] = toScene[k]!
+  out[V.foot] = box[0]! - eye[0]!
+  out[V.foot + 1] = box[2]! - eye[2]!
+  out[V.foot + 2] = box[3]! - eye[0]!
+  out[V.foot + 3] = box[5]! - eye[2]!
+  out[V.eye] = eye[0]! - origin[0]!
+  out[V.eye + 1] = eye[2]! - origin[1]!
+  // The metres a pixel spans: a metre away under a perspective, anywhere under an orthographic projection.
+  const span = 2 / (projection[5]! * height)
+  out[V.pixel] = cam.perspective ? span : 0
+  out[V.pixel + 1] = cam.perspective ? 0 : span
+  out[V.level] = level - eye[1]!
+  out[V.fade] = 1 / view.fadeDepth
+  out[V.size] = width
+  out[V.size + 1] = height
+  for (let k = 0; k < 4; k++) words[V.rect + k] = rect[k]!
+  words[V.layer] = view.layer
+}
+
+/** The plan of an image, filled in place: the two uniforms' floats and the waves'. */
+export interface CausticPlan {
+  readonly map: Float32Array<ArrayBuffer>
+  readonly view: Float32Array<ArrayBuffer>
+  waves: Float32Array<ArrayBuffer>
+  readonly origin: Float64Array
+}
+
+/**
+ * Plans the caustics of an image into `plan`: the nearest waves the view shows, over every mesh they carry. False, nothing
+ * to draw, where the view shows no water that moves, or the sun does not fall into it.
+ */
+export function planCaustics(plan: CausticPlan, view: CausticView) {
+  if (!(view.fadeDepth > 0) || -view.sun[1]! < LEAST_FALL) return false
+  writeMatrices(view)
+  const waves = nearestWaves(view)
+  if (!waves) return false
+  const depth = gatherBody(view, waves)
+  if (!causticRect(box, view.cam.eye, toClip, view.width, view.height, rect)) return false
+  const { map, origin } = plan
+  for (let k = 0; k < CAUSTIC_SLICES.length; k++) map[M.slices + k] = CAUSTIC_SLICES[k]! * depth
+  writeSun(map, view.sun)
+  writeWindows(map, view, waves.level, depth, origin)
+  writeWaves(plan, waves, origin)
+  writeView(plan.view, view, waves.level, origin)
+  return true
+}

@@ -16,6 +16,10 @@ import { startWaterWaved } from './waterFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import { waterTargetsOf, waterWanted } from '../waterTargets.ts'
 import { releaseWater } from './waterRelease.ts'
+import { lendWaterCaustics } from '../caustics/causticsLent.ts'
+import { causticContributor } from '../caustics/causticsPass.ts'
+
+lendWaterCaustics(causticContributor)
 
 export const passSlot: PassSlotCode = {
   encode(rt, point, frame) {

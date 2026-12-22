@@ -3,12 +3,13 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { releaseEveryView } from '../../../frame/backend/state/view.ts'
 import { shadowsCode } from '../../shadows/engine.ts'
 import { releaseWaterTargets } from '../waterTargets.ts'
+import { releaseCaustics } from '../caustics/causticsPass.ts'
 import { forgetWaterStandIn } from './waterGroups.ts'
 
 /**
  * The water module stopped: what the session holds of the water's passes given back at once — in
  * each of its views, the drawn one, the main one and those drawn beside it, the mask of the sun's
- * field shadow on the water; the water's targets (its copies, depths, surface, separated
+ * field shadow on the water and the caustics' map; the water's targets (its copies, depths, surface, separated
  * sun, tiles and uniform, with the groups made on them); the mask of the sun projected onto the
  * water; the separated sun's stand-in, made once on the session's handle of the device
  * (`waterGroups.ts`) —, each texture and buffer retired with the image that may still name it
@@ -25,6 +26,7 @@ export function releaseWater(rt: WebgpuPagesRuntime) {
   let held = !!shadows && releaseEveryView(rt, shadows.releaseFieldWaterMask)
   const device = rt.gpu.device
   if (!device) return held
+  held = releaseEveryView(rt, releaseCaustics) || held
   held = releaseWaterTargets(rt.blendState, device) || held
   held = !!shadows?.releaseWaterSunProjection(rt.lights.pagedShadow?.res, device) || held
   return forgetWaterStandIn(device) || held
