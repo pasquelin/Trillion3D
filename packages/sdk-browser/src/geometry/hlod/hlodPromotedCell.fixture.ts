@@ -13,7 +13,7 @@ import { hlodOf } from './worldHlod.fixture.ts'
 import { packBundles, worldPage } from './worldRootsPages.fixture.ts'
 import { inCullingOrder } from './worldCulling.fixture.ts'
 import { noObjects, noRows } from '../../../../sdk-core/src/manifest/worldRootsRecords.fixture.ts'
-import { WORLD_ROOTS_VERSION } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
+import { SHARED_ROOTS_VERSION } from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
 import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
 import { createCellHolds } from '../partition/cellHolds.ts'
 import { createStreamingSource, type StreamingSource } from '../partition/source.ts'
@@ -109,7 +109,7 @@ function worldOf(chain: ReturnType<typeof chainOf>, built: readonly boolean[]) {
   const hlod = CELLS.map((_, cell) => (built[cell] ? [actors.indexOf(cell)] : []))
   const root = hlodOf(
     {
-      version: WORLD_ROOTS_VERSION,
+      version: SHARED_ROOTS_VERSION,
       payload: { url: 'world-roots.bin', sha256: '0', bytes: bin.byteLength },
       pages: actors.map((_, bundle) => ({
         ...{ bundle, offset: 0, bytes: pages[bundle][0].byteLength, level: 1, lodError: 1 },
