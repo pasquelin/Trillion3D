@@ -283,7 +283,9 @@ const followRefusal = (r: Records, page: number, rec: PageRec, seated: boolean) 
 
 /** The cut was made anew: its packing may rank the records otherwise, and its buffer holds none.
  *  Every record held is let go and every resident page walked, so each cluster in the pool has
- *  its record written in the new buffer — none of a page left (`PageRec.left`). */
+ *  its record written in the new buffer — none of a page left (`PageRec.left`). The pages of an actor
+ *  in a slot of the old packing and in none of this one read resident, or given up, no more: no
+ *  cell waits on a flag its cut draws nothing of. */
 const rebuild = (r: Records, target: InfoTarget) => {
   const { clusters } = r
   for (const [classes, of] of [
@@ -299,11 +301,16 @@ const rebuild = (r: Records, target: InfoTarget) => {
   for (const map of [r.pageOf, r.slotOf, r.epochOf, r.clocksOf]) map.clear()
   r.stamped.clear()
   clusters.surfaces.clear()
-  const { pages, count } = clusters.residentPages()
+  const { pages, count } = clusters.flaggedPages()
   for (let i = 0; i < count; i++) {
     const page = pages[i],
       rec = r.recordOf(page)
-    if (!rec || !drawsFromRecord(rec) || rec.left || !seatedAt(target, page)) continue
+    if (rec && !seatedAt(target, page)) {
+      setResident(r, page, rec, false)
+      followRefusal(r, page, rec, false)
+      continue
+    }
+    if (!rec || !drawsFromRecord(rec) || rec.left) continue
     const offset = clusters.offsetOf(page),
       n = infoOf(target, page)
     // A page no placement holds — room a growth has not filled — has no cluster record.
