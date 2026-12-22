@@ -265,3 +265,25 @@ test('an actor of two slots keeps its records whole over those of the one that l
   assert.ok(records.words.subarray(RECORD_WORDS).every((word) => word === 0))
   records.dispose()
 })
+
+test('an actor that leaves costs its own clusters, however many records its surface has', () => {
+  const line = { version: 0, lineWidth: 2 },
+    { records, sync, take, leave } = slotted(new Array(50).fill(1), 50, line)
+  for (let at = 0; at < 50; at++) take(at, 1 + at)
+  sync()
+  leave(7)
+  // What the others' ranks cost, copied into a list of those kept.
+  let copied = 0
+  const { push } = Array.prototype
+  Array.prototype.push = function (this: unknown[], ...values) {
+    copied += values.length
+    return push.apply(this, values)
+  }
+  try {
+    sync()
+  } finally {
+    Array.prototype.push = push
+  }
+  assert.ok(copied <= 2, `${copied} copied`)
+  records.dispose()
+})
