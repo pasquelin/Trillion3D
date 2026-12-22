@@ -53,6 +53,20 @@ export type ChangedStep =
   | 'check:material-reads'
   | 'tests'
 
+/** The steps a push runs (`check:changed --push`): those that read the changed files alone, so that
+ *  their time follows the change, never the size of the repository. Every other step builds, types
+ *  or reads the whole tree: the pull request's CI runs it, away from the shared machine. */
+const PUSH_STEPS: ReadonlySet<ChangedStep> = new Set([
+  'check:lines',
+  'format',
+  'lint',
+  'check:cohesion',
+])
+
+/** `steps`, those a push runs alone (`PUSH_STEPS`). */
+export const pushSteps = (steps: readonly ChangedStep[]) =>
+  steps.filter((step) => PUSH_STEPS.has(step))
+
 /** The script that prints what each kind of material reads, and the table it prints:
  *  `check:changed` runs its check where a change reaches the script or touches the table
  *  (`probed`). */
