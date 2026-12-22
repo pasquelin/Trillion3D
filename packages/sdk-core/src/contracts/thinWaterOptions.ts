@@ -114,8 +114,8 @@ export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
     /** Whether the water's depth is drawn first, ahead of its shading; true by default.
      *  @defaultValue true */
     thinWaterDepthPrepass: flag('thinWaterDepthPrepass', true),
-    /** Whether the water's depth is cleared over the view alone, not the whole target; true by
-     *  default. @defaultValue true */
+    /** No effect: the scene depth the water starts from is always copied whole, as WebGPU requires;
+     *  true by default. @defaultValue true */
     thinWaterOptimizedClear: flag('thinWaterOptimizedClear', true),
     /** Whether the height fog is also laid on the scene seen through the water, at the depth of
      *  what lies behind it, when the camera is above the water; false by default. @defaultValue
