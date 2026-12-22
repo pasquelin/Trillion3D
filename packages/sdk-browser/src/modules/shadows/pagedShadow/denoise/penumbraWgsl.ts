@@ -22,7 +22,7 @@
  * spreads onto another surface. One filter pass and the copy of the listed tiles back into the mask, as the denoise's
  * (`denoisePass.ts`); a sun past `PENUMBRA_SUNS`, or of no disk, keeps its edge. Per listed pixel: the search's
  * `PN_SEARCH` + 1 shares, and the distance, depth and normal of each shadowed one; the filter's `PN_TAPS` shares, depths
- * and normals.
+ * and normals, a fifth more for the taps near the border between two pixels (`PN_SNAP`).
  */
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { GOLDEN_ANGLE } from '../../../../../../math/src/wgsl/constants.ts'
@@ -51,35 +51,51 @@ const PN_LEAST_COSINE:f32=0.25;
  *  rim itself, so that the disk keeps its area; its taps reach \`PN_RIM_REACH\` times the radius, where the weight ends. */
 const PN_RIM:f32=4.0;
 const PN_RIM_REACH:f32=1.0+0.5/PN_RIM;
-/** The square of the pixels the filtered read's own window spreads an edge by already, taken off the disk's: the two
- *  spreads add as squares, and the edge would else be wider than the sun's disk makes it. */
+/** The square of the radius, in pixels, of the disk that spreads an edge as the filtered read's own window did already, taken off
+ *  the disk's: the two spreads add as squares, and the edge would else be wider than the sun's disk makes it. The window's
+ *  variance is 10/12 of a texel's square, a disk's a quarter of its radius's: 0.4 to 1.5 for texels of a third to two thirds of
+ *  a pixel, and half a pixel's square leaves the narrow penumbras their exact width on average (\`penumbra.test.ts\`). */
 const PN_FILTER_SPREAD:f32=0.5;
+/** How near the border between two pixels a tap reads both, in pixels: elsewhere it reads its own alone. Its weight goes from
+ *  one to the other there, and no share steps as the ellipse moves; about a tap in five reads one pixel more. */
+const PN_SNAP:f32=0.05;
 /** The view-space point of pixel p at view depth z. */
 fn pnPoint(p:vec2i,z:f32)->vec3f{
  let ndc=dnNdc(p);
  let w=dn.depthMap.z*z+dn.depthMap.w;
  return vec3f(ndc.x*w/dn.scale.x,ndc.y*w/dn.scale.y,z);
 }
-/** The disk across the light of view-space direction l, of radius 1, laid along the light on the plane of normal n at the point
- *  \`at\` of pixel p: the ellipse it is in the screen, by its major axis (xy, in pixels) and the length of its minor one (z).
- *  The taps of the disk then lie on it whole, whichever way the receiver leans from the eye and from the light. */
-fn pnEllipse(p:vec2i,at:vec3f,n:vec3f,l:vec3f)->vec3f{
+/** The disk across the light of view-space direction l, of radius \`radius\`, laid along the light on the plane of normal n at
+ *  the point \`at\` of pixel p: the ellipse it is in the screen, as the symmetric matrix that takes the unit disk to it — its
+ *  axes' lengths stretch along its own axes —, in the columns xy and zw. The matrix moves smoothly with the light, the plane and
+ *  the eye, where the axes themselves turn at once on an ellipse near a circle: the taps it lays never jump. */
+fn pnEllipse(p:vec2i,at:vec3f,n:vec3f,l:vec3f,radius:f32)->vec4f{
  let facing=dot(n,l);
  let lean=select(-1.0,1.0,facing>=0.0)*max(abs(facing),PN_LEAST_COSINE);
  let u=normalize(cross(l,select(vec3f(1.0,0.0,0.0),vec3f(0.0,1.0,0.0),abs(l.x)>0.7)));
  let v=cross(l,u);
- let a=pnPixels(p,at.z,u-l*(dot(n,u)/lean));
- let b=pnPixels(p,at.z,v-l*(dot(n,v)/lean));
- // The ellipse's axes are the eigenvectors of M Mᵀ, M of columns a and b; their lengths the roots of its eigenvalues.
+ let a=pnPixels(p,at.z,u-l*(dot(n,u)/lean))*radius;
+ let b=pnPixels(p,at.z,v-l*(dot(n,v)/lean))*radius;
+ // The symmetric root of M Mᵀ, M of columns a and b: (M Mᵀ + |det M| I) over the sum of the axes' lengths.
  let xx=a.x*a.x+b.x*b.x;
  let yy=a.y*a.y+b.y*b.y;
  let xy=a.x*a.y+b.x*b.y;
- let half=0.5*(xx-yy);
- let spread=sqrt(half*half+xy*xy);
- let major=sqrt(0.5*(xx+yy)+spread);
- let along=select(vec2f(xy,spread-half),vec2f(spread+half,xy),half>=0.0);
- let turned=select(vec2f(1.0,0.0),along/max(length(along),1e-20),spread>1e-6*(xx+yy));
- return vec3f(turned*major,abs(a.x*b.y-a.y*b.x)/major);
+ let area=abs(a.x*b.y-a.y*b.x);
+ return vec4f(xx+area,xy,xy,yy+area)/max(sqrt(xx+yy+2.0*area),1e-20);
+}
+/** The lengths of the axes of the ellipse \`e\` (\`pnEllipse\`), the longer first. */
+fn pnAxes(e:vec4f)->vec2f{
+ let mean=0.5*(e.x+e.w);
+ let apart=length(vec2f(0.5*(e.x-e.w),e.y));
+ return vec2f(mean+apart,mean-apart);
+}
+/** The ellipse \`e\` of axes \`axes\`, each held to \`most\` pixels: a sum of the matrix and of the identity, as smooth as it is. */
+fn pnHeld(e:vec4f,axes:vec2f,most:f32)->vec4f{
+ let held=min(axes,vec2f(most));
+ let apart=axes.x-axes.y;
+ let kept=select(1.0,(held.x-held.y)/max(apart,1e-6),apart>1e-6);
+ let round=held.x-kept*axes.x;
+ return e*kept+vec4f(round,0.0,0.0,round);
 }
 /** The pixels the small view-space move d of the point at pixel p and view depth z crosses. */
 fn pnPixels(p:vec2i,z:f32,d:vec3f)->vec2f{
@@ -102,11 +118,11 @@ fn pnSearchTap(i:u32,r:f32)->vec2i{
  let t=f32(i+1u)/f32(PN_SEARCH);
  return vec2i(round(pnTurn(i)*r*t*t));
 }
-/** Tap i of the filter over the ellipse of axes \`major\` and \`minor\` (pixels): at the square root of (i+1½)/(n+1) of the
- *  disk, each tap an equal share of it, the pixel's own at its centre one too. */
-fn pnDiskTap(i:u32,major:vec2f,minor:vec2f)->vec2i{
+/** Tap i of the filter over the ellipse \`e\` (pixels): at the square root of (i+1½)/(n+1) of the disk, each tap an equal
+ *  share of it, the pixel's own at its centre one too. */
+fn pnDiskTap(i:u32,e:vec4f)->vec2f{
  let o=pnTurn(i)*sqrt((f32(i)+1.5)/f32(PN_TAPS+1u));
- return vec2i(round(major*o.x+minor*o.y));
+ return e.xy*o.x+e.zw*o.y;
 }
 /** The weight of the plane and the normal of the pixel (plane offset \`plane\`, depth z, view normal n) for the tap q at view
  *  depth zq: 1 on its own plane, nothing on another surface. */
@@ -149,22 +165,29 @@ fn pnSoften(p:vec2i,layer:i32)->vec4f{
  let disk=distances/found*sun.w;
  let pixel=dn.scale.w*(dn.depthMap.z*z+dn.depthMap.w)/dn.scale.y;
  let radius=sqrt(max(0.0,disk*disk-PN_FILTER_SPREAD*pixel*pixel));
- let ellipse=pnEllipse(p,at,n,l)*radius;
- let wide=length(ellipse.xy);
- if(!(wide>=0.5)){return c;}
- let axis=ellipse.xy/wide;
- let major=axis*min(dn.phase.x,wide*PN_RIM_REACH);
- let minor=vec2f(-axis.y,axis.x)*min(dn.phase.x,ellipse.z*PN_RIM_REACH);
+ let ellipse=pnEllipse(p,at,n,l,radius);
+ let axes=pnAxes(ellipse);
+ if(!(axes.x>=0.5)){return c;}
+ let taps=pnHeld(ellipse*PN_RIM_REACH,axes*PN_RIM_REACH,dn.phase.x);
  var sum=c;
  var total=1.0;
  for(var i=0u;i<PN_TAPS;i++){
-  let q=dnClampTo(p+pnDiskTap(i,major,minor));
-  let qDepth=textureLoad(dnDepth,q,0);
-  if(qDepth<=0.0){continue;}
-  let zq=dnViewZ(qDepth);
-  let w=pnGeometry(plane,z,n,q,zq)*saturate(0.5+PN_RIM*(1.0-pnAcross(at,pnPoint(q,zq),l)/radius));
-  sum+=dnLoad(q,layer)*w;
-  total+=w;
+  // The tap's pixel; and, within PN_SNAP of the border between two, both, their shares of it going from one to the other.
+  let o=pnDiskTap(i,taps);
+  let first=floor(o);
+  let next=saturate((o-first-0.5)/(2.0*PN_SNAP)+0.5);
+  for(var k=0u;k<4u;k++){
+   let side=vec2f(f32(k&1u),f32(k>>1u));
+   let part=mix(1.0-next,next,side);
+   if(part.x*part.y<=0.0){continue;}
+   let q=dnClampTo(p+vec2i(first+side));
+   let qDepth=textureLoad(dnDepth,q,0);
+   if(qDepth<=0.0){continue;}
+   let zq=dnViewZ(qDepth);
+   let w=part.x*part.y*pnGeometry(plane,z,n,q,zq)*saturate(0.5+PN_RIM*(1.0-pnAcross(at,pnPoint(q,zq),l)/radius));
+   sum+=dnLoad(q,layer)*w;
+   total+=w;
+  }
  }
  return sum/total;
 }

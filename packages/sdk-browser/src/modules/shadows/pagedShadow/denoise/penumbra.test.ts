@@ -73,6 +73,8 @@ const softened = (shares: number[]) => shares.filter((v) => v > 0.02 && v < 0.98
 /** The breadth of the penumbra `shares` cross, in pixels up to a factor: proportional to its width for one profile. */
 const breadth = (shares: number[]) => shares.reduce((sum, v) => sum + v * (1 - v), 0)
 
+const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
+
 test('a hard edge spreads into a penumbra centred on it, its half width the occluder’s distance times the sun’s tangent', () => {
   // 25 × 0.1 = 2.5 across the light, four pixels of the wall.
   const shares = penumbraOf({}).row(4, 28)
@@ -101,11 +103,22 @@ test('a sun of no disk, and the copy pass, leave every share as it is', () => {
 
 test('the penumbra is the disk across the light: an oblique light stretches it over the wall', () => {
   // The light at 45° in the plane of the row: a step along the wall is 0.71 of one across the light.
-  const square = breadth(penumbraOf({}).row(4, 28))
-  const oblique = breadth(penumbraOf({ suns: [[Math.SQRT1_2, 0, Math.SQRT1_2, 0.1]] }).row(4, 28))
-  // At 45°, 2.5 across the light spans 5.7 pixels of the wall where the square light's spans 4: √2 as broad.
-  const ratio = oblique / square
-  assert.ok(ratio > 1.2 && ratio < 1.6, `oblique ${oblique} against ${square}`)
+  // At 45°, 2.5 across the light spans 5.7 pixels of the wall where the square light's spans 4: each as broad as the exact one.
+  for (const [light, radius] of [
+    [[0, 0, 1], 4],
+    [[Math.SQRT1_2, 0, Math.SQRT1_2], 4 * Math.SQRT2],
+  ] as const) {
+    const broad = mean(
+      [0, 0.25, 0.5, 0.75].map((place) => {
+        const across = (x: number) => x + 0.5 - EDGE - place
+        const share = (x: number) => Math.max(0, Math.min(1, across(x) / 1.5 + 0.5))
+        const distance = (x: number) => (share(x) < 1 ? 25 : -1)
+        return breadth(penumbraOf({ share, distance, suns: [[...light, 0.1]] }).row(4, 28))
+      }),
+    )
+    const exact = breadth(Array.from({ length: 25 }, (_, i) => litShare(4.5 + i - EDGE, radius)))
+    assert.ok(broad > 0.85 * exact && broad < 1.1 * exact, `${light}: ${broad} against ${exact}`)
+  }
 })
 
 test('the penumbra keeps to the receiver’s surface: a shadow on a farther wall does not spread onto the near one', () => {
@@ -155,6 +168,13 @@ const litShare = (d: number, r: number) => {
   return 1 - (Math.acos(u) - u * Math.sqrt(1 - u * u)) / Math.PI
 }
 
+/** The point of pixel (x, y) on the plane of normal `n`, 10 from the eye at the image's centre. */
+const planePoint = (n: Vec3, x: number, y: number): Vec3 => {
+  const ray: Vec3 = [((x + 0.5) * 2) / SIZE - 1, 1 - ((y + 0.5) * 2) / SIZE, -1]
+  const t = (-10 * n[2]) / dotVector3(n, ray)
+  return [ray[0] * t, ray[1] * t, -t]
+}
+
 /** The mean error, in 255ths, of the pass against the exact penumbra a straight edge `radius` pixels of half width away casts
  *  on the plane of normal `normal`, 10 from the eye at the image's centre, under a sun toward `light`: over edges of several
  *  turns and places in the pixel, their filtered edge `ramp` pixels wide before the pass. */
@@ -166,11 +186,7 @@ function penumbraError(
 ) {
   const pixel = 20 / SIZE
   const half = radius * pixel
-  const pointAt = (x: number, y: number): Vec3 => {
-    const ray: Vec3 = [((x + 0.5) * 2) / SIZE - 1, 1 - ((y + 0.5) * 2) / SIZE, -1]
-    const t = (-10 * normal[2]) / dotVector3(normal, ray)
-    return [ray[0] * t, ray[1] * t, -t]
-  }
+  const pointAt = (x: number, y: number) => planePoint(normal, x, y)
   const u = unit(cross(normal, [1, 0, 0]))
   const v = cross(normal, u)
   let sum = 0
@@ -201,8 +217,6 @@ function penumbraError(
   return (255 * sum) / count
 }
 
-const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
-
 // The disk was read a quarter of its radius short, its rim softened inward alone.
 test('facing the eye and the sun, a straight edge’s penumbra is the exact one within 7.5 255ths on average', () => {
   for (const ramp of [1.5, 2]) {
@@ -215,12 +229,86 @@ test('facing the eye and the sun, a straight edge’s penumbra is the exact one 
 // of its taps fell off it and weighed nothing.
 test('on a surface leaning from the eye and the sun, the taps lie on the disk’s own ellipse', () => {
   const errors: number[] = []
-  for (const normal of [unit([0, 1, 1]), unit([0, 1, 0.4])])
-    for (const light of [
-      normal,
-      unit([1, normal[1], normal[2]]),
-      unit([-1.8, normal[1], normal[2]]),
-    ])
-      errors.push(penumbraError(4, 1.5, normal, light))
+  // Leaning up, then along a diagonal of the screen, whose ellipse a mirrored axis would lay across.
+  const leans: [Vec3, number[]][] = [
+    [unit([0, 1, 1]), [0, 1, -1.8]],
+    [unit([0, 1, 0.4]), [0, 1, -1.8]],
+    [unit([0.7, 0.7, 0.5]), [0, 1]],
+  ]
+  for (const [normal, sides] of leans)
+    for (const side of sides)
+      errors.push(penumbraError(4, 1.5, normal, unit([normal[0] + side, normal[1], normal[2]])))
   assert.ok(mean(errors) < 11, `${errors}`)
+})
+
+// The filtered read's window: four texels of weights 1 − f, 1, 1, f over 3, their place in the pixel anywhere.
+const filteredEdge = (d: number, texel: number) =>
+  mean(
+    Array.from({ length: 20 }, (_, k) => {
+      const at = d + ((k + 0.5) / 20 - 0.5) * texel
+      return Math.max(0, Math.min(1, at / (3 * texel) + 0.5))
+    }),
+  )
+
+test('a narrow penumbra is as broad as the exact one: the spread the filtered read gave the edge is taken off, no more', () => {
+  const ratios: number[] = []
+  for (const radius of [1.5, 2])
+    for (const texel of [1 / 3, 1 / 2, 2 / 3]) {
+      let broad = 0
+      let exact = 0
+      for (const turn of [0, 0.3, 0.6, 0.9, 1.2, 1.8, 2.2, 2.7])
+        for (const place of [0, 0.25, 0.5, 0.75]) {
+          const across = (x: number, y: number) =>
+            (x - 16 - place) * Math.cos(turn) + (y - 16) * Math.sin(turn)
+          const share = (x: number, y: number) => filteredEdge(across(x, y), texel)
+          const distance = (x: number, y: number) =>
+            share(x, y) < 1 ? (radius * 20) / SIZE / 0.1 : -1
+          broad += breadth(penumbraOf({ share, distance }).row(10, 23))
+          exact += breadth(
+            Array.from({ length: 14 }, (_, i) => litShare(across(10 + i, 16), radius)),
+          )
+        }
+      ratios.push(broad / exact)
+    }
+  assert.ok(Math.abs(mean(ratios) - 1) < 0.05, `${ratios}`)
+})
+
+// The taps follow the ellipse of the disk in the screen, whose axes turn at once where it is nearly a circle, and whose moves
+// carry a tap from a pixel to the next: neither may show, the shadow flickering as the light or the eye turns.
+test('a light or a surface turned by a twentieth of a degree moves no share by more than two 255ths', () => {
+  const pixel = 20 / SIZE
+  const edge = (x: number, y: number) =>
+    Math.max(0, Math.min(1, ((x - 16) * 0.88 + (y - 16) * 0.48) / 1.5 + 0.5))
+  const distance = (x: number, y: number) => (edge(x, y) < 1 ? (4 * pixel) / 0.1 : -1)
+  const worst = { step: 0, at: '' }
+  const FACING: Vec3 = [0, 0, 1]
+  for (const [normal, light] of [
+    [FACING, FACING],
+    [FACING, unit([0.5, 0.5, 1])],
+    [unit([0.2, 0.2, 1]), unit([0.2, 0.2, 1])],
+    [unit([0, 1, 0.4]), unit([0, 1, 0.4])],
+  ] as const)
+    for (const turned of ['light', 'surface'])
+      for (const toward of [0, 0.8, 1.6, 2.4]) {
+        let last: number[] | undefined
+        for (let step = -10; step <= 10; step++) {
+          const turn = (v: Vec3): Vec3 =>
+            unit([
+              v[0] + step * 0.0009 * Math.cos(toward),
+              v[1] + step * 0.0009 * Math.sin(toward),
+              v[2],
+            ])
+          const n = turned === 'surface' ? turn(normal) : normal
+          const wall = (x: number, y: number) => -planePoint(n, x, y)[2]
+          const suns: Sun[] = [[...(turned === 'light' ? turn(light) : light), 0.1]]
+          const now = penumbraOf({ share: edge, distance, wall, normal: n, suns }).row(14, 18)
+          now.forEach((v, i) => {
+            const moved = 255 * Math.abs(v - (last?.[i] ?? v))
+            if (moved > worst.step)
+              Object.assign(worst, { step: moved, at: `${normal} ${light} ${turned} ${toward}` })
+          })
+          last = now
+        }
+      }
+  assert.ok(worst.step < 2, `${worst.step} at ${worst.at}`)
 })
