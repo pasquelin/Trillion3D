@@ -15,6 +15,7 @@ import type { followPageCamera } from './camera.ts'
 import type { namedMove } from './sceneMethods.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
+import type { Waited } from '../openWatch.ts'
 import { NO_STAND_IN, readingHolds, type BoxHolds, type MeshStandIn } from './readingHolds.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { DYNAMIC_UPLOAD_BUDGET_BYTES } from './dynamic/dynamic.ts'
@@ -41,6 +42,7 @@ export const startingRuntimeState = (): WorldRuntimeState => ({
   closed: 'the scene has not been read yet',
   asked: false,
   settingsRead: false,
+  openingWaits: undefined,
 })
 
 /** What a world runtime holds between frames: its session, the mirror it was opened on, and what
@@ -66,6 +68,8 @@ export type WorldRuntimeState = {
   /** A session read the world's settings: the one open, or one opening past its read
    *  (`openSession`); none once it closes or fails. What it read once is decided from then. */
   settingsRead: boolean
+  /** The programs compiling for the session opening (`onOpeningWaits`), none once it opened. */
+  openingWaits: (() => readonly Waited[]) | undefined
 }
 
 /** What the steps of a world runtime share (`runtime.ts`). */
@@ -341,6 +345,7 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
       placedTargets: parts.contents.placed,
       arriving: worldArriving(parts),
       declared: parts.contents.declared,
+      onOpeningWaits: (compiling) => void (state.openingWaits = compiling),
       onPartitionOutgrown: () =>
         noticeRefused(
           inputs.diagnostic.notices,
@@ -361,6 +366,8 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
     state.closed = 'its session failed to open'
     if (!state.disposed) inputs.diagnostic.failed(error) // cut short by disposal, it failed nothing
     return undefined
+  } finally {
+    state.openingWaits = undefined
   }
 }
 

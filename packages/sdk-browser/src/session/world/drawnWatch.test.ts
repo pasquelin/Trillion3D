@@ -9,7 +9,9 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { Scene } from './scene.ts'
 import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
-import { compilingWords, track } from '../../lighting/deferred/compileLedger.ts'
+import { compilingNow, track } from '../../lighting/deferred/compileLedger.ts'
+import { worldOnItsWay } from './readiness.ts'
+import type { WorldLoading } from './loading/state.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** The watch's delay (`../openWatch.ts`, `OPENING_REPORT_MS`). */
@@ -44,7 +46,7 @@ test('a session whose programs compile is said to compile them, by name; one wit
   let land!: () => void
   track(device, new Promise<void>((resolve) => (land = resolve)), false, 'water class')
   const { session } = sessionStandIn()
-  const opened = Object.assign(session, { onItsWay: () => compilingWords(device) })
+  const opened = Object.assign(session, { onItsWay: () => compilingNow(device) })
   const scene = new Scene(() => Promise.reject(new Error('no loader')))
   scene.add(object.mesh(geometry.box()))
   t.mock.timers.enable({ apis: ['setTimeout'] })
@@ -68,11 +70,116 @@ test('a session whose programs compile is said to compile them, by name; one wit
   )
   assert.match(
     String(told.mock.calls[0].arguments[0]),
-    /waits for programs compiling: water class$/,
+    /waits for: programs compiling: water class$/,
   )
   land()
   await turns(1)
   t.mock.timers.tick(WATCH_MS)
   assert.match(String(warned.mock.calls[0].arguments[0]), /its session is open and draws nothing$/)
+  runtime.dispose()
+})
+
+/** What `worldOnItsWay` says of a world standing as `more` says, nothing on its way else. */
+function saidOf({
+  explorer = null,
+  loading = {},
+  flying,
+  joining,
+  resolving,
+  opening,
+  openingWaits,
+}: {
+  explorer?: unknown
+  loading?: Partial<WorldLoading>
+  flying?: Promise<unknown>
+  joining?: Promise<unknown>
+  resolving?: Promise<void>
+  opening?: Promise<void>
+  openingWaits?: () => { what: string; done: number }[]
+}) {
+  const parts = {
+    resolves: { running: resolving ?? null },
+    contents: { joining },
+    inputs: { flying: () => flying, loadingNow: () => loading },
+    state: { explorer, closed: 'closed', rounds: 2, seats: 3, openingWaits },
+  }
+  return worldOnItsWay(parts as unknown as Parameters<typeof worldOnItsWay>[0], {
+    running: opening ?? null,
+  })
+}
+
+test('a world says the step of its loading while it opens, with the programs its session compiles', () => {
+  const under = Promise.resolve(),
+    loading = { step: 'models', words: 'Loading the models', completed: 7 } as const
+  assert.deepEqual(saidOf({ loading }), [], 'nothing under way: a step is no proof')
+  for (const way of [{ opening: under }, { resolving: under }, { flying: under }])
+    assert.deepEqual(saidOf({ loading, ...way }), [{ what: 'Loading the models', done: 7 }])
+  const programs = { what: 'programs compiling: water', done: 1 }
+  assert.deepEqual(saidOf({ loading, opening: under, openingWaits: () => [programs] }), [
+    { what: 'Loading the models', done: 7 },
+    programs,
+  ])
+})
+
+test('a world whose session is open says what joins it and what its session says, never the image itself', () => {
+  const under = Promise.resolve(),
+    pages = { what: 'pages loading', done: 1 },
+    explorer = { onItsWay: () => [pages] },
+    image = { step: 'image', words: 'Drawing the first image' } as const
+  assert.deepEqual(saidOf({ explorer, loading: image }), [pages])
+  assert.deepEqual(saidOf({ explorer, loading: image, resolving: under }), [
+    { what: 'Preparing the meshes', done: 2 },
+    pages,
+  ])
+  assert.deepEqual(saidOf({ explorer, loading: image, joining: under }), [
+    { what: 'objects joining the session', done: 3 },
+    pages,
+  ])
+  const network = { step: 'network', words: 'Waiting for the network' } as const
+  assert.deepEqual(saidOf({ explorer, loading: network }), [
+    { what: 'Waiting for the network', done: 0 },
+    pages,
+  ])
+})
+
+test('a world whose opening never ends is told, then warned of once', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const warned = t.mock.method(console, 'warn', () => {}),
+    told = t.mock.method(console, 'info', () => {})
+  const scene = new Scene(() => Promise.reject(new Error('no loader')))
+  scene.add(object.mesh(geometry.box()))
+  const runtime = runtimeOf(scene, new Promise(() => {}), (error) => assert.fail(String(error)))
+  runtime.ask()
+  await turns(1)
+  for (let look = 0; look < 60; look++) t.mock.timers.tick(WATCH_MS)
+  assert.equal(told.mock.callCount(), 1)
+  assert.equal(warned.mock.callCount(), 1)
+  assert.match(String(warned.mock.calls[0].arguments[0]), /still waits, unchanged for 60 s/)
+  runtime.dispose()
+})
+
+test('a world whose scene is filled past the first look is watched still', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const warned = t.mock.method(console, 'warn', () => {}),
+    told = t.mock.method(console, 'info', () => {})
+  const scene = new Scene(() => Promise.reject(new Error('no loader')))
+  let drawing = false
+  const runtime = runtimeOf(
+    scene,
+    new Promise(() => {}),
+    (error) => assert.fail(String(error)),
+    undefined,
+    undefined,
+    undefined,
+    { drawing: () => drawing },
+  )
+  t.mock.timers.tick(WATCH_MS)
+  scene.add(object.mesh(geometry.box()))
+  t.mock.timers.tick(WATCH_MS)
+  assert.equal(told.mock.callCount(), 0, 'told not to draw')
+  drawing = true
+  t.mock.timers.tick(WATCH_MS)
+  t.mock.timers.tick(WATCH_MS)
+  assert.equal(told.mock.callCount() + warned.mock.callCount(), 1, 'awaited now: said')
   runtime.dispose()
 })

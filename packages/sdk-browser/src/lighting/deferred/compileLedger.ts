@@ -10,6 +10,7 @@
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { deviceLost } from '../../gpu/core/deviceOwners.ts'
 import { sharedGpuDevice } from '../../gpu/core/sessionHandle.ts'
+import type { Waited } from '../../session/openWatch.ts'
 
 /** What waits for a compile in flight, raised as it is tracked again, never lowered: nothing — a
  *  program started ahead (`track` unheld) —, a page's read — a program swapped in, the image drawn
@@ -32,6 +33,9 @@ type Ledger = {
   refusals: string[]
   /** The compiles ever tracked, each once (`programsAsked`), and the label of the last. */
   asked: number
+  /** The compiles that ended, landed or refused, its sessions' too on a device: what tells a long
+   *  compiling that goes on from one that stands still (`compilingNow`). */
+  ended: number
   lastAsked: string | null
   /** Whether the session drawing on the device showed its first image (`noteFirstImage`). */
   shown: boolean
@@ -52,6 +56,7 @@ const ledgerOf = (device: GPUDevice) => {
         landings: new Set(),
         refusals: [],
         asked: 0,
+        ended: 0,
         lastAsked: null,
         shown: false,
         landed: false,
@@ -387,7 +392,10 @@ function untrack(device: GPUDevice, compile: Promise<unknown>, landed: boolean) 
     known = ledger?.compiles.get(compile)
   if (!ledger || !known) return
   ledger.compiles.delete(compile)
-  beneath.get(sharedGpuDevice(device))?.delete(compile)
+  ledger.ended++
+  const shared = sharedGpuDevice(device)
+  beneath.get(shared)?.delete(compile)
+  if (shared !== device) ledgerOf(shared).ended++
   if (landed && known.waits >= SWAPPED) ledger.landed = true
   if (known.waits < HELD) return
   ledger.held--
@@ -426,22 +434,24 @@ export function heldCompiles(device: GPUDevice | undefined) {
   return labels
 }
 
-/** The names a line of the console says at most of the programs compiling (`compilingWords`). */
+/** The names a line of the console says at most of the programs compiling (`compilingNow`). */
 const NAMED = 8
 
 /** The programs in flight on `device` — a session's handle its own, the device itself its sessions'
- *  too (`beneath`) —, in the words of what a load waits for (`../../session/openWatch.ts`), whatever
- *  waits for each: an object's classes, which no frame waits for, hold its joining the session
- *  (`../../placement/append/classGate.ts`). Those the frames wait for first, a name once; none in an
- *  empty list. Read as a load is reported, never by a frame. */
-export function compilingWords(device: GPUDevice | undefined): string[] {
+ *  too (`beneath`) —, as a load's report says them (`../../session/openWatch.ts`), whatever waits for
+ *  each: an object's classes, which no frame waits for, hold its joining the session
+ *  (`../../placement/append/classGate.ts`). Those the frames wait for first, a name once, `done` the
+ *  compiles ended; none in an empty list. Never read by a frame. */
+export function compilingNow(device: GPUDevice | undefined): Waited[] {
   if (!device) return []
-  const names = new Set(heldCompiles(device))
-  for (const compiles of [ledgers.get(device)?.compiles, beneath.get(device)])
+  const own = ledgers.get(device),
+    names = new Set(heldCompiles(device))
+  for (const compiles of [own?.compiles, beneath.get(device)])
     for (const { label } of compiles?.values() ?? []) names.add(label)
   if (!names.size) return []
-  const more = names.size > NAMED ? ` and ${names.size - NAMED} more` : ''
-  return [`programs compiling: ${[...names].slice(0, NAMED).join(', ')}${more}`]
+  const more = names.size > NAMED ? ` and ${names.size - NAMED} more` : '',
+    what = `programs compiling: ${[...names].slice(0, NAMED).join(', ')}${more}`
+  return [{ what, done: own?.ended ?? 0 }]
 }
 
 /** Whether a compile the frames drawn on `device` wait for is in flight: the frame gate reads it at

@@ -58,7 +58,12 @@ const PIPELINE_MAKERS = [
 /** Watches every device granted from now on; `named` picks the pipelines whose every stage's counts are kept. */
 export function watchDevices(named: (pipeline: string) => boolean) {
   const fresh = (): Heard => ({
-    ...{ limits: {}, errors: [], passes: [], pastLimits: [], stages: {}, compiles: [] },
+    limits: {},
+    errors: [],
+    passes: [],
+    pastLimits: [],
+    stages: {},
+    compiles: [],
   })
   let heard = fresh()
   const labelSets: Set<string>[] = [],

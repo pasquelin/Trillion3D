@@ -1,5 +1,5 @@
 import { debugMode } from './host/debugMode.ts'
-import { familiesArriving } from './host/families.ts'
+import { families, familiesArriving } from './host/families.ts'
 import { frameFamilies, type Held } from './frameFamilies.ts'
 import type { MeasuredWorldOptions } from './options.ts'
 import type { PageBarrier } from './pageBarrier.ts'
@@ -13,6 +13,13 @@ import type { PageBarrier } from './pageBarrier.ts'
  */
 export const frameWaits = (held: Held, barrier?: Pick<PageBarrier, 'running'>) =>
   familiesArriving(frameFamilies(held)) ?? barrier?.running
+
+/** The code of the families the next frame draws with that is downloading, in words: a pure read,
+ *  which starts none, where `frameWaits` does. */
+export const familiesOnTheirWay = (held: Held) =>
+  frameFamilies(held)
+    .filter((name) => families[name].downloading())
+    .map((name) => `the code of the ${name} family`)
 
 /**
  * The families a session opening on `options` loads with its scene (`prepare.ts`): those its

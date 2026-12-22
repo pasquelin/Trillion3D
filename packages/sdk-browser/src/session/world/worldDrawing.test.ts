@@ -60,15 +60,26 @@ test('a world told not to draw while its session opens, past its read of the opt
   assert.equal(sessionOf(world).drawing, false, 'written into the session once open')
 })
 
-test('a world told not to draw says nothing of the frames it does not draw; one that draws and drew none says why, as ever', (t) => {
+test('a world told not to draw says nothing of the frames it does not draw; one that draws and drew none says what it waits for, then that it stands still', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const told = heardWorld(t).world
   heardWorld(t)
   told.drawing = false
-  const warned = warningsAbout(t, 'no frame drawn')
-  t.mock.timers.tick(60_000) // past the first frame's watch, both scenes holding a box
-  const said = warned()
-  assert.equal(said.length, 1, `the world that draws alone says it: ${said.join(' | ')}`)
+  const about = 'no frame drawn'
+  const warned = warningsAbout(t, about),
+    info = t.mock.method(console, 'info', () => {}),
+    informed = () => info.mock.calls.map(([line]) => String(line)).filter((l) => l.includes(about))
+  // Past the first frame's watch, both scenes holding a box: no turn of the event loop runs, so the
+  // reading of each scene, begun as its box was added, is on its way and goes no further.
+  t.mock.timers.tick(60_000)
+  const waits = informed()
+  assert.equal(waits.length, 1, `the world that draws alone says it: ${waits.join(' | ')}`)
+  assert.match(waits[0], /it waits for: \S/)
+  assert.deepEqual(warned(), [], 'its scene is being read: no fault yet')
+  t.mock.timers.tick(60_000)
+  assert.equal(informed().length, 1)
+  assert.equal(warned().length, 1, `it alone, standing still: ${warned().join(' | ')}`)
+  assert.match(warned()[0], /still waits, unchanged for 60 s/)
 })
 
 test('a page left hidden while its world does not draw gives the session back after its delay, as ever; shown, the one opened again does not draw either', async (t) => {
