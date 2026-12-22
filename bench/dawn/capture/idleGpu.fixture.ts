@@ -8,7 +8,7 @@ export function idleGpu() {
     counts: {},
     take: () => ({}),
     takeAsked: () => [],
-    answers: { owed: () => 0 },
+    answers: { owed: () => 0, programs: { flying: () => [] as string[], landed: () => 0 } },
     timer: { open() {}, close: async () => null },
   }
 }
