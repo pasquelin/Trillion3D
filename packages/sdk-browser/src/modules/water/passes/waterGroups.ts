@@ -252,16 +252,18 @@ export function writeWaterParams(
   words[WATER_AT.eye + 2] = eye[2]
   // The image lies in the corner of the targets: its size places the reads, the texture's own turns them into fractions of it.
   const [width, height] = rt.gpu.targetSize
-  const copyWidth = width / targets.factor,
-    copyHeight = height / targets.factor
-  words[WATER_AT.scene] = copyWidth
-  words[WATER_AT.scene + 1] = copyHeight
+  // The image's sides in texels of the copy, a fraction where the factor does not divide them: the passes that draw the copy
+  // cover them rounded up (`WaterFrame.copyWidth`).
+  const acrossInCopy = width / targets.factor,
+    downInCopy = height / targets.factor
+  words[WATER_AT.scene] = acrossInCopy
+  words[WATER_AT.scene + 1] = downInCopy
   words[WATER_AT.scene + 2] = 1 / targets.sceneColor.width
   words[WATER_AT.scene + 3] = 1 / targets.sceneColor.height
-  words[WATER_AT.bounds] = GUARD_BAND / copyWidth
-  words[WATER_AT.bounds + 1] = GUARD_BAND / copyHeight
-  words[WATER_AT.bounds + 2] = 1 - GUARD_BAND / copyWidth
-  words[WATER_AT.bounds + 3] = 1 - GUARD_BAND / copyHeight
+  words[WATER_AT.bounds] = GUARD_BAND / acrossInCopy
+  words[WATER_AT.bounds + 1] = GUARD_BAND / downInCopy
+  words[WATER_AT.bounds + 2] = 1 - GUARD_BAND / acrossInCopy
+  words[WATER_AT.bounds + 3] = 1 - GUARD_BAND / downInCopy
   ints[WATER_AT.tiles] = ceilDiv(width, WATER_TILE_PIXELS)
   ints[WATER_AT.tiles + 1] = ceilDiv(height, WATER_TILE_PIXELS)
   ints[WATER_AT.tiles + 2] = width

@@ -7,7 +7,9 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { fogBehindWaterWgsl } from '../../lighting/fog/fogPassWgsl.ts'
 import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
-import { waterCopyShader } from './kit.fixture.ts'
+import { waterCopyShader, waterMaskShader } from './kit.fixture.ts'
+import { blendShader } from '../../blend/shader.ts'
+import { waterWgsl } from './waterStageWgsl.ts'
 
 /** The image, whose sides are no multiple of eight, and the targets it lies in the corner of. */
 const VIEW = [45, 37],
@@ -114,3 +116,70 @@ for (const factor of [1, 2]) {
     )
   })
 }
+
+test("the refraction's mask is read at the pixel's own place, in targets of odd sides under a halved copy", () => {
+  const view = [42, 35],
+    size = [45, 37],
+    maskAt: number[][] = []
+  const waterMask = {},
+    halved = size.map((side) => ceilDiv(side, 2))
+  const { waterBehind } = shaderRun<{
+    waterBehind: (uv: number[], d: number, s: number) => object
+  }>(WATER_COMMON_WGSL, ['waterBehind'], {
+    water: {
+      scene: [...view.map((side) => side / 2), ...halved.map((side) => 1 / side)],
+      modes: [0, 1, 0, 2],
+    },
+    ...{ waterDepth: {}, waterMask, waterPoint: null },
+    textureDimensions: () => size,
+    textureGather: (_: number, from: object, __: unknown, uv: number[]) => {
+      if (from === waterMask) maskAt.push(uv)
+      return [1, 1, 1, 1]
+    },
+  })
+  for (let pixel = 1; pixel < view[0]! - 1; pixel++) {
+    const place = [pixel + 0.5, 17.5]
+    waterBehind(
+      place.map((at, i) => at / view[i]!),
+      0,
+      0,
+    )
+    maskAt.at(-1)!.forEach((at, i) => {
+      const read = at * size[i]!
+      assert.ok(Math.abs(read - place[i]! - 2 * SHIFT) < 1e-6, `${read} for ${place[i]}`)
+    })
+  }
+})
+
+for (const [entry, text] of [
+  ['fsWaterMask', waterMaskShader()],
+  ['fsWaterComposite', blendShader({}, { water: waterWgsl({}) })],
+] as const)
+  test(`${entry} reads the image's last pixel for a derivative taken past it, never the margin`, () => {
+    let read: number[] = []
+    const enough = new Error('read')
+    const run = shaderRun<Record<string, (position: number[]) => unknown>>(text, [entry], {
+      water: { tiles: [6, 5, ...VIEW], modes: [0, 0, 0, 1] },
+      uni: { viewport: VIEW },
+      ...{ waterDepthTexture: null, discard: undefined },
+      dpdxFine: () => [0, 0, 0],
+      dpdyFine: () => [0, 0, 0],
+      textureLoad: (_: unknown, at: number[]) => {
+        read = at
+        throw enough
+      },
+    })
+    for (const [at, want] of [
+      [
+        [3.5, 7.5],
+        [3, 7],
+      ],
+      [
+        [45.5, 37.5],
+        [44, 36],
+      ],
+    ] as const) {
+      assert.throws(() => run[entry]!([...at, 0, 1]), enough)
+      assert.deepEqual([...read], want)
+    }
+  })
