@@ -10,14 +10,13 @@ import {
 import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 import { bindableBuffer } from '../../gpu/core/storageBuffer.ts'
 
-/** The textures of the water pass at the size of the render targets: the copy of the scene at `1 / factor`,
- *  the water's depth at the size `depth`, the mask, the water's surface, and the separated sun when `separate`. */
+/** The textures of the water pass at the size of the render targets, which the passes attach beside them: the copy of
+ *  the scene at `1 / factor`, the water's depth, the mask, the water's surface, and the separated sun when `separate`. */
 export function waterTextures(
   device: GPUDevice,
   width: number,
   height: number,
   factor: number,
-  depth: { width: number; height: number },
   separate: boolean,
 ) {
   const render = attachmentUsage()
@@ -32,7 +31,6 @@ export function waterTextures(
       'depth',
       DEPTH_FORMAT,
       render | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
-      depth,
     ),
     mask: texture('refraction mask', WATER_MASK_FORMAT, render),
     normals: texture('normals', WATER_NORMALS_FORMAT, render),

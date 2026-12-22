@@ -1,0 +1,56 @@
+// What the proof of the water's targets draws and predicts from: shared by its page, which builds the worlds, and the
+// test, which holds the image with the water to the one without it.
+type Rgb = readonly [number, number, number]
+
+/** The displays the proof draws on, the scale each is drawn at, and what that makes of it (`renderExtent`,
+ *  `renderAllocation`): an image whose sides are no multiple of eight, in the corner of targets seven columns wider and
+ *  five rows taller; and one in targets whose sides are odd, those of the display they stop at. */
+export const VIEWS = {
+  corner: { canvas: [320, 240], scale: 0.578, image: [185, 139] },
+  odd: { canvas: [325, 243], scale: 0.99, image: [322, 241] },
+} as const
+
+/** The unlit floor (linear), and two bars laid on it, one toward the image's right edge, one toward its bottom: their
+ *  near edges, in metres from the centre, and how far they reach. A read that takes the targets for the image
+ *  moves the first by ten display pixels and the second by seven. */
+export const FLOOR: Rgb = [0.6, 0.5, 0.4]
+export const BAR: Rgb = [0.1, 0.1, 0.1]
+export const BARS = { right: 3.6, bottom: 2.4, thick: 0.6 }
+
+/** The height of the camera, of the water over the floor, and what a centimetre of the water absorbs. */
+export const EYE = 8
+export const WATER = { height: 2, absorption: [0.002, 0.001, 0.0005] as Rgb }
+
+/** What is left of the floor's light through the water: its depth along the view, then the fall from the floor to its
+ *  surface (`waterVolume`). */
+export const THROUGH = WATER.absorption.map((a) => Math.exp(-2 * a * WATER.height * 100))
+
+/** A case: the water's settings, the display it is drawn on (`corner` where it names none), the scale the world is held
+ *  at first — one whose targets are the same, 192 × 144 — and whether a fog lies over the scene. */
+export interface TargetSizeCase {
+  settings: Record<string, unknown>
+  view?: keyof typeof VIEWS
+  from?: number
+  fog?: boolean
+}
+
+/** A culling that keeps the whole refraction: its mask is drawn, and the listed tiles alone are copied. */
+const MASKED = { thinWaterRefractionCulling: true, thinWaterRefractionDistanceCulling: 1000 }
+
+/** The cases, the reflection off in all. */
+export const CASES: Readonly<Record<string, TargetSizeCase>> = {
+  defaults: { settings: {} },
+  halved: { settings: { thinWaterRefractionDownsample: 2 } },
+  'no depth pass': { settings: { thinWaterDepthPrepass: false } },
+  masked: { settings: MASKED },
+  rescaled: { settings: MASKED, from: 0.584375 },
+  fogged: { settings: { thinWaterRefractionDownsample: 2 }, fog: true },
+  'odd targets': { settings: { ...MASKED, thinWaterRefractionDownsample: 2 }, view: 'odd' },
+}
+
+/** The fog of the case that has one: seen, and thin enough that the bars still show through it. */
+export const FOG = { color: [0.2, 0.3, 0.4], density: 0.1 }
+
+/** Display levels a flat colour may round to, and display pixels an edge may move: the copy's bilinear read blurs
+ *  one by half a texel of it. */
+export const TOLERANCE = { levels: 3, pixels: 2.5 }
