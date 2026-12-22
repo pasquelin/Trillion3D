@@ -84,21 +84,31 @@ export async function openWorldRoots(
   const tableFile = announcedFile(files, WORLD_ROOTS_FILE, base)
   const dagFile = announcedFile(files, WORLD_ROOTS_DAG, base)
   if (!tableFile) return undefined
-  const table = readWorldRoots(await readWhole(queue, tableFile, signal ?? queue.signal))
+  const tableBytes = await readWhole(queue, tableFile, signal ?? queue.signal)
+  const table = readWorldRoots(tableBytes)
+  let read = tableBytes.byteLength
   const url = new URL(table.payload.url, base).href
   const bundles = createWorldBundles(table, url)
   // Bound first: the queue's catalogue takes every bundle and page once.
   bundles.bind(queue)
-  const dag = dagFile && (await openDag(table, url, dagFile, (page) => bundles.file(page, signal)))
-  return worldRootsHold(table, bundles, dag, dag ? dagFile.bytes : 0)
+  const dag =
+    dagFile &&
+    (await openDag(table, url, dagFile, async (page) => {
+      const bytes = await bundles.file(page, signal)
+      read += bytes.byteLength
+      return bytes
+    }))
+  return worldRootsHold(table, bundles, dag, dag ? dagFile.bytes : 0, read)
 }
 
-/** The hold of `table` over its `bundles` and its DAG `dag`, of `dagBytes`. */
+/** The hold of `table` over its `bundles` and its DAG `dag`, of `dagBytes`, `read` bytes of records
+ *  read for the two. */
 function worldRootsHold(
   table: WorldRoots,
   bundles: ReturnType<typeof createWorldBundles>,
   dag: Awaited<ReturnType<typeof openDag>>,
   dagBytes: number,
+  read: number,
 ) {
   let posed: { readonly rows: PlacementRows } | undefined,
     worn: readonly PageSurface[] = []
@@ -144,6 +154,9 @@ function worldRootsHold(
     /** What the session reserves off the page cache's total for it: the DAG — the bundles held
      *  are the cache's own entries, never counted twice. */
     reserved: () => dagBytes,
+    /** The bytes of its records — the table's and the DAG's, as the cache writes them — the session
+     *  holds, and those read for them: every record read at open stays held. */
+    graph: { held: read, read },
   }
 }
 

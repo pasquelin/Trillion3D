@@ -104,6 +104,7 @@ export function metricsOf(rt: WebgpuPagesRuntime, held: PublishedMetrics[] = [])
   writeGpuTimes(rt, out)
   writeLedgerMetrics(rt.gpu, out)
   writePoolMetrics(rt, out)
+  writeWorldGraphMetrics(rt, out)
   writeLightMetrics(rt, steps, out)
   if (tiles) writeTileMetrics(tiles.poolMetrics(), out)
   pagedShadowFrameMetrics(rt, out.gpuPassMs, out)
@@ -120,6 +121,13 @@ function writePoolMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   out.geometryPoolClamp = geometryPool.clamp
   out.geometryPoolSaturated = Math.max(0, rt.services.residencySets.keepCount - geometryPool.slots)
   out.texturePoolClamp = texturePools?.pool.clamp ?? null
+}
+
+/** The world HLOD's records, held and read (`worldRoots.ts`, `graph`). */
+function writeWorldGraphMetrics({ context }: WebgpuPagesRuntime, out: PublishedMetrics) {
+  const graph = context.worldRoots?.graph
+  out.worldGraphBytes = graph?.held ?? 0
+  out.worldGraphReadBytes = graph?.read ?? 0
 }
 
 /** What the device's ledger counts: the bytes allocated, in all and by label, the allocations of a

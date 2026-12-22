@@ -114,6 +114,25 @@ test('the world DAG names its pages through the one source, from what is held', 
   assert.deepEqual(roots.held(), [1, 3], 'a page read is not a cell hold')
 })
 
+test('the graph counter is the bytes of the records truly answered, their geometry left out', async (t) => {
+  const { clusters, groups, culling } = worldRootsDag()
+  for (const dag of [undefined, { clusters, groups, culling }]) {
+    const { manifest } = served(t, { dag })
+    const serve = globalThis.fetch
+    let records = 0
+    t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
+      const response = await serve(input, init)
+      if (/\.(table|dag)$/.test(input)) records += (await response.clone().arrayBuffer()).byteLength
+      return response
+    })
+    const { roots } = await opened(t, manifest)
+    assert.ok(records > 0)
+    assert.deepEqual(roots.graph, { held: records, read: records }, dag ? 'table, DAG' : 'table')
+    await roots.hold(0)
+    assert.equal(roots.graph.read, records, 'a cell’s pages are no record')
+  }
+})
+
 test('a cache without its DAG file opens with no DAG', async (t) => {
   const { manifest } = served(t)
   const roots = (await modelOpened(manifest))!

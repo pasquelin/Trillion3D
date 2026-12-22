@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { exponentOf, lawName, linearFit } from './fit.ts'
+import { lawJob } from './cook.ts'
 import { sceneGltf } from './gltf.ts'
 import { tower, ground, sphere, trianglesOf } from './meshes.ts'
+import type { LAW_HLOD } from './layers.ts'
 import { LAWS, lawOf } from './points.ts'
 import { DENSITY, KINDS, scatter, sideOf } from './scatter.ts'
 
@@ -83,6 +85,30 @@ test('a curve reads its exponent: flat, linear, a square root, and a line throug
   assert.equal(exponentOf([1, 2], [0, 0]), null, 'no positive point, no law')
   const { a, b } = linearFit([0, 1, 2], [1, 3, 5])
   assert.ok(Math.abs(a - 1) < 1e-12 && Math.abs(b - 2) < 1e-12)
+})
+
+test('the world-hlod law’s scenes are the world’s with HLOD layers; no other law’s scene has any', () => {
+  const scenesOf = (name: string) => lawOf(name).points.map((point) => point.scene!)
+  assert.deepEqual(
+    scenesOf('world-hlod'),
+    scenesOf('world').map((key) => key.replace('world-', 'world-hlod-')),
+  )
+  for (const key of scenesOf('world-hlod')) {
+    const { hlod, partitionGrid } = lawJob(key).hlod as typeof LAW_HLOD
+    assert.equal(hlod.layers.length, 3)
+    // Each level's grid doubles the last's, the main grid's first.
+    const grids = [partitionGrid, ...hlod.layers]
+    grids.slice(1).forEach((grid, at) => {
+      assert.equal(grid.cellSize, 2 * grids[at].cellSize)
+      assert.equal(grid.loadingRange, 2 * grids[at].loadingRange)
+    })
+  }
+  for (const name of Object.keys(LAWS).filter((name) => name !== 'world-hlod'))
+    for (const { scene } of lawOf(name).points)
+      if (scene !== null) assert.deepEqual(lawJob(scene).hlod, {}, scene)
+  const [plain, layered] = ['world-100', 'world-hlod-100'].map((key) => lawJob(key).build())
+  assert.deepEqual(layered, plain, 'the same objects at the same places')
+  assert.throws(() => lawJob('world-many'), /LAW_SCENE: world-many/)
 })
 
 test('every law has its points, each cooked point reading its manifest at the 1 px bound', () => {
