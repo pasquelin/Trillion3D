@@ -102,9 +102,17 @@ pixels of the listed tiles, for each sun, the pass lays 49 taps at most:
   on the pixel's plane, its normal; where the normal agrees, its share; and a shadowed one, its distance. A tap within 0.05 of
   the border between two pixels reads both, about one in five.
 
-Counted by the shader's own text run on the CPU over a straight edge on a wall, the reads of textures of a pixel of the penumbra
-are 94 to 103 on average up to 8 pixels of half width, 123 at 12, and 150 to 165 past it, 227 at most; on leaves of a few pixels,
-whose planes refuse most taps at their depth, 70 to 94. Two scratch layers a sun.
+Counted by the shader's own text run on the CPU over a wall, a straight edge upright or leaning, the reads of textures of a pixel
+within the penumbra are, on average and at most:
+
+| Half width of the penumbra | Average, by the lean of the edge | Most |
+| -------------------------- | -------------------------------- | ---- |
+| 4 to 8 pixels              | 95 to 107                        | 143  |
+| 12 pixels                  | 123 to 133                       | 174  |
+| 16 pixels                  | 165 to 177                       | 227  |
+| 24 to 32 pixels            | 150 to 168                       | 218  |
+
+On leaves of a few pixels, whose planes refuse most taps at their depth, the average is 70 to 94. Two scratch layers a sun.
 
 ## The prefiltered distant shadow
 
