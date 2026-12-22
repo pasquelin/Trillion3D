@@ -893,8 +893,12 @@ const cacheLightOf = (rt: WebgpuPagesRuntime, device: GPUDevice, settings: ViewP
  *  with the near occlusion's kernel where the diffuse grid or the reservoirs gather in their place, whose own
  *  are asked beside (`askGatherAhead`) —, so the image that wakes it casts them. Answers whether the kernels the image's
  *  gather reads have answered — made, or refused (`ViewProbeStore.reason`) —, or none is owed: what the waking waits
- *  for (`wakeBounce`). */
-export function askViewProbes(rt: WebgpuPagesRuntime, device: GPUDevice) {
+ *  for (`wakeBounce`). `closures`, whether for pixels of several closures: the record's, or a surface's to come. */
+export function askViewProbes(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  closures = (rt.gpu.surfaces?.closures ?? 1) > 1,
+) {
   const { waking } = rt.bounce
   if (!bounceLitAhead(rt)) return true
   const source = indirectSourceOf(rt)
@@ -904,7 +908,6 @@ export function askViewProbes(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const settings = store.read(rt.context)
   const kernels = viewProbeKernelsOf(store)
   if (source === 'probes') {
-    const closures = (rt.gpu.surfaces?.closures ?? 1) > 1
     const made = kernels.kernelsFor(device, settings, cacheLightOf(rt, device, settings), closures)
     return !!made || store.reason !== null
   }

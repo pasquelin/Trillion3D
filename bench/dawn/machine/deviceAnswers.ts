@@ -19,8 +19,16 @@ type Ask = (this: unknown, ...args: unknown[]) => Promise<unknown>
  * Counts the answers owed on the interfaces of `g` (WebGPU's globals): each ask's promise is
  * handed back as one that settles as it does, the count taken down first — the engine hears the
  * same answer, a rejection it leaves unheard still unheard. Returns the count.
+ *
+ * `lateMs` (`BENCH_LATE_PROGRAMS`): the engine hears of each program compiled aside this many
+ * milliseconds after the device made it, as on a machine whose compiler is slow. The count is
+ * taken down at the device's own answer, so frames play on meanwhile: what a frame shows without
+ * the program, or whether it is held, is what such a play reads.
  */
-export function countDeviceAnswers(g: Record<string, { prototype: object } | undefined>) {
+export function countDeviceAnswers(
+  g: Record<string, { prototype: object } | undefined>,
+  lateMs = 0,
+) {
   let owed = 0,
     asked = 0
   for (const [name, method] of ASKS) {
@@ -34,7 +42,8 @@ export function countDeviceAnswers(g: Record<string, { prototype: object } | und
       return answer.then(
         (value) => {
           owed--
-          return value
+          if (!(lateMs > 0) || name !== 'GPUDevice') return value
+          return new Promise((heard) => setTimeout(heard, lateMs, value))
         },
         (error: unknown) => {
           owed--

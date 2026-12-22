@@ -11,6 +11,7 @@ import type { BasicLightEntry } from '../../../sdk-core/src/scene/light/simpleLi
 import { cloneSceneLight } from '../../../sdk-core/src/scene/light/clone.ts'
 import type { ResolvedSky } from '../../../sdk-core/src/modules/sky/engine.ts'
 import type { Engine } from '../session/engine/types.ts'
+import { createLightHold } from './lightHold.ts'
 import { requiredStore } from './namedStoreApi.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 
@@ -24,6 +25,8 @@ type Inputs = {
   moveNamed?: (nodeName: string, matrix: Float32Array) => void
 }
 
+type LightHold = ReturnType<typeof createLightHold>
+
 /** What the engine does with the contract's lights: it rereads the store at the next frame, so
  *  the lights and the view apply; its shadows and their limits it declares itself. */
 function lightingOf(engine: Engine): LightingCapabilities {
@@ -33,7 +36,7 @@ function lightingOf(engine: Engine): LightingCapabilities {
 
 /** The reads of lights, the sky and what the engine does with them: detached copies, each call
  *  reading the store again. */
-function lightReads(inputs: Inputs, required: () => SceneLightStore) {
+function lightReads(inputs: Inputs, hold: LightHold) {
   const { check, imported, engine } = inputs
   return {
     /**
@@ -43,8 +46,7 @@ function lightReads(inputs: Inputs, required: () => SceneLightStore) {
      */
     lights(): SceneLight[] {
       check()
-      const lights = required()
-      return lights.ids.map((id) => cloneSceneLight(lights.light(id)!))
+      return hold.ids.map((id) => cloneSceneLight(hold.light(id)!))
     },
     /**
      * Lights the scene file carried, declared at open, as the same detached copies. The host
@@ -54,9 +56,8 @@ function lightReads(inputs: Inputs, required: () => SceneLightStore) {
      */
     importedLights(): SceneLight[] {
       check()
-      const lights = required()
       return imported.flatMap((id) => {
-        const light = lights.light(id)
+        const light = hold.light(id)
         return light ? [cloneSceneLight(light)] : []
       })
     },
@@ -71,9 +72,13 @@ function lightReads(inputs: Inputs, required: () => SceneLightStore) {
 
 /** The writes of lights, view, environment and node poses: each one the engine takes at the
  *  next frame. */
-function lightWrites(inputs: Inputs, required: () => SceneLightStore) {
+function lightWrites(
+  inputs: Inputs,
+  required: () => SceneLightStore,
+  hold: LightHold,
+  notify: () => void,
+) {
   const { check, engine } = inputs
-  const notify = () => engine.refreshSceneLights()
   // A light, the view or the environment written as the store holds them changes nothing (the
   // store's answer) and asks the engine nothing: a page that writes them each frame rests.
   return {
@@ -83,8 +88,7 @@ function lightWrites(inputs: Inputs, required: () => SceneLightStore) {
     },
     addLight(light: SceneLight) {
       check()
-      required().add(light)
-      notify()
+      hold.add(light)
     },
     /** Hands the renderer the simple lights of the images to come (`BasicLightEntry`): particle and effect lights the scene does not hold.
      *  The list replaces the one before it and lasts until another is given; one that holds what the last did changes nothing, and the held images stay. */
@@ -94,12 +98,16 @@ function lightWrites(inputs: Inputs, required: () => SceneLightStore) {
     },
     setLight(id: string, patch: Partial<Omit<SceneLight, 'id'>>) {
       check()
-      if (required().set(id, patch)) notify()
+      hold.set(id, patch)
+    },
+    /** Gives the light of `light.id` this record whole, no member of its former one kept. */
+    replaceLight(light: SceneLight) {
+      check()
+      hold.replace(light)
     },
     removeLight(id: string) {
       check()
-      required().remove(id)
-      notify()
+      hold.remove(id)
     },
     setEnvironment(environment: SceneEnvironment) {
       check()
@@ -127,7 +135,8 @@ function lightWrites(inputs: Inputs, required: () => SceneLightStore) {
 
 /**
  * Public API of lights and environment. The store is the session's: the engine rereads it at the
- * next frame (`refreshSceneLights`).
+ * next frame (`refreshSceneLights`); a light that brings a program still compiling reaches the store
+ * once it landed (`./lightHold.ts`).
  *
  * `setTransform` goes to the engine, which moves the node by its name. It draws
  * nothing: it marks the scene modified, and the next render — the host's `render()`, or the already
@@ -138,12 +147,18 @@ function lightWrites(inputs: Inputs, required: () => SceneLightStore) {
 export function createExplorerLightApi(inputs: Inputs) {
   const { store } = inputs
   const required = () => requiredStore(store, 'light')
+  const notify = () => inputs.engine.refreshSceneLights()
+  const hold = createLightHold(
+    required,
+    (light, ended) => inputs.engine.lightProgramsLand(light, ended),
+    notify,
+  )
   return {
     /** Published bounds of direct lighting, as the runtime applies them. */
     lightSettings: LIGHT_SETTINGS,
     /** Published bounds of bounced light: proxy threshold, grid, ray budget. */
     bounceSettings: BOUNCE_SETTINGS,
-    ...lightReads(inputs, required),
+    ...lightReads(inputs, hold),
     get environment(): SceneEnvironment | undefined {
       return store?.environment ? { ...store.environment } : undefined
     },
@@ -157,6 +172,6 @@ export function createExplorerLightApi(inputs: Inputs) {
     get lightingView(): SceneLightingView {
       return store?.lightingView ?? 'auto'
     },
-    ...lightWrites(inputs, required),
+    ...lightWrites(inputs, required, hold, notify),
   }
 }

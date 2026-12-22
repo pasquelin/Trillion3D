@@ -136,6 +136,17 @@ export function startSlotsAhead(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
 }
 
+/** Whether each row the image wants ended compiling what it runs for pixels of several closures
+ *  (`PassSlotCode.closuresLanded`), every one asked whatever the first answers. */
+export function slotsClosuresLanded(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  let landed = true
+  for (const slot of PASS_SLOTS) {
+    const code = slotCode(slot)
+    if (code?.closuresLanded && slot.wanted(rt) && !code.closuresLanded(rt, device)) landed = false
+  }
+  return landed
+}
+
 /** The code of each row fetched as the preparation of the session `rt` starts (`PassSlot.early`)
  *  that its image would draw (`PassSlot.wanted`), asked: on its way beside the preparation's steps,
  *  where it was asked only at their end (`askPassSlots`), a round trip after them (#1677). Asked

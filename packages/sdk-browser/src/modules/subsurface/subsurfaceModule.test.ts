@@ -12,6 +12,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PassFrame } from '../../frame/slots/passSlot.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import { slotSwitches } from '../../frame/slots/run.ts'
+import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { viewStateBytes } from '../../frame/backend/state/viewState.ts'
 import { MODEL_SWITCH } from '../../materials/surface/pixelModel.ts'
@@ -71,11 +72,13 @@ function texturesOn(gpu: ReturnType<typeof fakeDevice>) {
 test("the scattering's word turns its world's gate and tells the world; a session opened while off is told too", (t) =>
   wordTurnsGate(t, 'subsurface'))
 
-test('off, a surface of the model is lit as a plain one: no switch of the scattering, no image wants its code', () => {
+test('off, a surface of the model is lit as a plain one: no switch of the scattering, no image wants its code', async () => {
   const gate = createSubsurfaceGate()
   const { rt } = runtimeOf(fakeDevice().device, gate)
   followSubsurfaceSettings(rt)
   const scatters = MODEL_SWITCH.subsurfaceScattering
+  assert.equal(passSlot.switches!(rt), 0, 'its programs compiling: lit as a plain one')
+  await pipelinesSettled(rt.gpu.device)
   assert.equal(passSlot.switches!(rt) & scatters, scatters)
   assert.equal(SUBSURFACE_SLOT.wanted(rt), true)
   gate.drawn = false
@@ -141,7 +144,9 @@ test("the lit program's switch of the scattering is on exactly while its code is
     assert.equal(scatters(), false, 'its code absent: lit as a plain surface')
     served.open()
     await served.demand.load()
-    assert.equal(scatters(), true, 'its code there, the module running')
+    assert.equal(scatters(), false, 'its programs compiling: lit as a plain surface still')
+    await pipelinesSettled(rt.gpu.device)
+    assert.equal(scatters(), true, 'its programs there, the module running')
     gate.drawn = false
     assert.equal(scatters(), false, 'the module off')
     gate.drawn = true
