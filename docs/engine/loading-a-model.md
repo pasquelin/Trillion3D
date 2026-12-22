@@ -67,7 +67,9 @@ on as they were (#1592; one ledger row each, `session/world/runtimeChangeHolds.t
   it.
 - **A light** is lit at once by the wide lit program compiled beside the image's own. One that
   brings what that program leaves out — the first contact shadow, a light pattern — stays out of the
-  light store, or as it was there, until its programs landed (`api/lightHold.ts`).
+  light store, or as it was there, until its programs landed (`api/lightHold.ts`). A setting of
+  the view that makes the lights cast the first contact rays is folded into them once that program
+  landed (`frame/prepare/lightPrograms.ts`).
 - **An object, or a value written in place**, stays out, or as it was, until its classes landed
   (`placement/append/classGate.ts`, `materials/table/materialHold.ts`), and the lit program of its
   lobes, its shading model or its toon ramp with them (`frame/prepare/surfacePrograms.ts`). A
@@ -80,14 +82,17 @@ on as they were (#1592; one ledger row each, `session/world/runtimeChangeHolds.t
 Still asked, the frames held, as the last resort where no lesser program draws the same image
 meanwhile:
 
-- a setting that turns the contact shadows of every light on (the view's override length): the lights
-  are in the store already;
+- the nearest velocity that also flattens the motion of a blur, where the image needs it before it
+  landed (#1591);
 - the light pattern's own graph rewritten on a lamp in the image, and the light patterns turned on by
   a setting over lamps that wear one;
 - a subsurface setting that moves a view that scatters to another shape of programs: without them it
   would lose the scattering it shows;
-- a surface that wears a second UV set and gains a lobe in place: its class is the same, so its
-  record is not held.
+- a surface in the image that brings a lobe or a toon ramp none of the holds above saw, as one that
+  wears a second UV set and gains a lobe in place: its class is the same, so its record is not held.
+
+`session/world/runtimeChangeHolds.test.ts` plays each change with every program late and reads that no
+frame is held and that the change comes; `runtimeResize.test.ts` plays the scale steps and the sizes.
 
 ## Join path
 
