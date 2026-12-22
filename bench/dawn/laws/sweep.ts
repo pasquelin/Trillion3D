@@ -17,7 +17,7 @@ import { stamp } from '../runs/options.ts'
 import { cookPoint } from './cook.ts'
 import { graphOf } from './graphWeight.ts'
 import { lawTable, pointRow, type PointRow } from './lawTable.ts'
-import { lawOf, type Law } from './points.ts'
+import { cookedAt, lawOf, type Law } from './points.ts'
 import { readJson } from '../../../scripts/git/repository-files.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
@@ -65,7 +65,9 @@ async function measure(law: Law) {
       failed.push(`${point.x}: ended ${child.status ?? child.signal}`)
       continue
     }
-    rows.push(pointRow(point.x, readJson(`${report}.json`) as BenchReport, graphOf(point.scene)))
+    rows.push(
+      pointRow(point.x, readJson(`${report}.json`) as BenchReport, graphOf(cookedAt(point))),
+    )
     if (child.status !== 0) failed.push(`${point.x}: GPU errors`)
   }
   const out = measureOutput('laws')
