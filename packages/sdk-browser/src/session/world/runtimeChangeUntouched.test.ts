@@ -24,13 +24,6 @@ const BESIDE = {
   /** The image shown through a target of its own, 8 bits a channel as the canvas is, copied texel for texel. */
   apart:
     /^render Trillion3D (HDR composition|direct present)|^copy .*deferred view v1 to .*deferred view copy/,
-  /** The shadow pages under a written surface drawn again, and its rows sent again with the same
-   *  words: its record is held, so they hold what they held. */
-  pages: /^write undefined to (pagedShadow\.invalidateCastPages\.|Trillion3D DAG cluster records)/,
-  /** The captures the bounce lights the scene by, taken a frame apart: a surface that will light it
-   *  asks for its own sooner. Of its held record, they show it as it was; the order the bounce
-   *  gathers them in can move its light, the one difference here that is not nil. */
-  captures: /surface atlas|imprint capture|^clear undefined to undefined/,
   /** The exposure copied from the meter's buffer, or written by the CPU: one number, in the same word. */
   exposure: /^copy .*exposure meter v1 to .*deferred view v1/,
 }
@@ -40,10 +33,14 @@ type Twin = {
    *  of the change that waits for no program. */
   plain?: Change
   beside?: readonly RegExp[]
-  /** The change comes by stages, each drawn as its programs land: untouched until the first landed. */
+  /** What the image it arrives in shows of it, each half with the other. */
+  halves?: readonly RegExp[]
+  /** The change comes by stages, each drawn as its programs land: compared until the first landed. The
+   *  next asks its programs of the image the one before is in, which is another image then. */
   staged?: true
 }
-const sameValue: Change = ({ paint }) => void (paint.emissiveIntensity = 2)
+/** The record of the surface written. */
+const RECORD = /^write .*material records .*origin: \[0,0,0\]/
 const ambient: Change = (s) => add(s, light.ambient({ intensity: 0.1 }))
 const joins = (slot = 22): Twin => ({
   beside: [BESIDE.record(slot), BESIDE.toon, BESIDE.field],
@@ -55,9 +52,6 @@ const TWINS: Record<string, Twin> = {
   'the contact shadow length of the view set over a lit lamp': {
     plain: (s) => s.world.runtime.explorer!.setShadows('contactShadowOverrideLength', 1e-7),
   },
-  'a surface that comes to emit': { plain: sameValue, beside: [BESIDE.captures] },
-  'a surface cut out in place': { plain: sameValue, beside: [BESIDE.pages] },
-  'a coat written in place': { plain: sameValue },
   'a coated object': joins(),
   'a toon object': joins(),
   'a toon object lit once by all lights': joins(),
@@ -71,8 +65,15 @@ const TWINS: Record<string, Twin> = {
   'an additive object': staged,
   'a multiplying object': staged,
   'an object whose translucent surfaces cast': staged,
+  'a surface that comes to emit': { halves: [RECORD, /shade_cs/] },
+  'an emission beside a displaced surface': { halves: [RECORD, /shade_cs/] },
+  'a surface cut out in place': { halves: [RECORD, /shade_cs/] },
+  'a coat written in place': { halves: [RECORD, /<(DIRECT|BOUNCE)_(?![^>]*LOBELESS)/] },
+  'a motion blur': { halves: [/TAA/, /motion blur/] },
+  'a pool of premultiplied particles': { halves: [/particle draw/, /translucency compose/] },
+  'a particle pool': { halves: [/particle draw/, /translucency compose/] },
   'the fog': { plain: ambient },
-  'the atmosphere': { plain: ambient },
+  'the atmosphere': { plain: ambient, halves: [/^write .*direct lights v1/, /skyMain/] },
   'the automatic exposure': { plain: ambient, beside: [BESIDE.exposure] },
 }
 
@@ -81,9 +82,6 @@ const APART: Record<string, string> = {
   'a motion blur whose projection changes':
     'the projection changes at once, under the blur of the other',
   'a displaced surface': 'its picture fills the texture pool, bound then in place of its stand-in',
-  'a pool of premultiplied particles':
-    'the translucency targets are made, and the reflections start again',
-  'a particle pool': 'the translucency targets are made, and the reflections start again',
   'a resize': 'the change is in the first image',
   'a scale step': 'the change is in the first image',
 }
@@ -109,10 +107,17 @@ async function play(
   return { frames, arrived, lands }
 }
 
-/** The plays without a change, one for all the rows that open the same world. */
+/** The plays without a change, one for all the rows that open the same world, but a world of paints
+ *  of its own (`worn`), its row's alone. */
 const plains = new Map<string, Promise<Play>>()
-function plainOf(t: test.TestContext, world: Opened & { first?: Change }, plain = untouched) {
-  const key = [JSON.stringify(world), world.first, plain].join()
+function plainOf(
+  t: test.TestContext,
+  name: string,
+  world: Opened & { first?: Change },
+  plain = untouched,
+) {
+  const { worn, ...said } = world
+  const key = [JSON.stringify(said), worn && name, world.first, plain].join()
   if (!plains.has(key)) plains.set(key, play(t, world, plain))
   return plains.get(key)!
 }
@@ -123,26 +128,42 @@ const RANKS = /^write undefined to Trillion3D imprint capture views /
 const imageOf = (frames: Work[][], until: number) =>
   reachingImage(frames.slice(0, until)).map((said) => said.filter((words) => !RANKS.test(words)))
 
-/** What `one` hands that `other` does not, `beside` left out. */
-const missing = (one: string[], other: string[], beside: readonly RegExp[]) =>
-  one.filter((said) => !other.includes(said) && !beside.some((words) => words.test(said)))
+/** What `one` hands that `other` does not, as many times as it hands it more. */
+function missing(one: readonly string[], other: readonly string[]) {
+  const left = [...other]
+  return one.filter((said) => {
+    const at = left.indexOf(said)
+    if (at >= 0) left.splice(at, 1)
+    return at < 0
+  })
+}
 
 for (const [name, row] of Object.entries(ROWS))
   if (!(name in APART))
     test(`${name}: the images before its programs landed are those of the world without it`, async (t) => {
       const { change, shows, ahead: _, ...world } = row
-      const { plain, beside = [], staged } = TWINS[name] ?? {}
-      const without = await plainOf(t, world, plain)
+      const { plain, beside = [], halves = [], staged } = TWINS[name] ?? {}
+      const without = await plainOf(t, name, world, plain)
       const { frames, arrived, lands } = await play(t, world, change, shows)
       const until = staged ? lands[0] : arrived
       assert.ok(until > 0, `images before the swap: ${until}`)
-      const [a, b] = [without.frames, frames].map((all) => imageOf(all, until))
+      const kept = (said: string[]) =>
+        said.filter((one) => !beside.some((words) => words.test(one)))
+      const upTo = (count: number) =>
+        [without.frames, frames].map((all) => imageOf(all, count).map(kept))
+      const [a, b] = upTo(until)
       for (let i = 0; i < until; i++) {
         assert.ok(b[i].length, `frame ${i} draws`)
-        assert.deepEqual(missing(a[i], b[i], beside), [], `frame ${i}: gone`)
-        assert.deepEqual(missing(b[i], a[i], beside), [], `frame ${i}: come`)
-        if (!beside.length) assert.deepEqual(b[i], a[i], `frame ${i}`)
+        // Said first by what differs, then in the order it is handed.
+        assert.deepEqual([missing(a[i], b[i]), missing(b[i], a[i])], [[], []], `frame ${i}`)
+        assert.deepEqual(b[i], a[i], `frame ${i}, in order`)
       }
-      const [c, d] = [without.frames, frames].map((all) => imageOf(all, arrived + 1))
-      assert.ok(missing(d[arrived], c[arrived], beside).length, 'the change is then in the image')
+      const [c, d] = upTo(arrived + 1),
+        come = missing(d[arrived], c[arrived])
+      assert.ok(come.length, 'the change is then in the image')
+      for (const half of halves)
+        assert.ok(
+          come.some((one) => half.test(one)),
+          `with it: ${half}`,
+        )
     })
