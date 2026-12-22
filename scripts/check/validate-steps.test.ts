@@ -81,7 +81,9 @@ const workflow = readFileSync(
 )
 
 test('the CI gives each group a job, and no gate is left unrun', () => {
-  const run = [...workflow.matchAll(/pnpm run validate --group (\w+)/g)].map(([, group]) => group)
+  const run = [...workflow.matchAll(/pnpm run validate --group ([\w-]+)/g)].map(
+    ([, group]) => group,
+  )
   assert.deepEqual(run.sort(), Object.keys(VALIDATE_GROUPS).sort())
 })
 
@@ -98,6 +100,17 @@ test('the unit shards cover shards 1..n of the same file list', () => {
     workflow,
     /TRILLION3D_TEST_SHARD: \$\{\{ matrix\.shard \}\}\/\$\{\{ strategy\.job-total \}\}$/m,
   )
+})
+
+test('the Rust test parts of the CI are shares 1..n of n, beside the lint', () => {
+  const [, list] = /^ +part: \[lint, ([^\]]+)\]$/m.exec(workflow) ?? []
+  assert.ok(list, 'a part matrix')
+  const parts = list.split(', ')
+  assert.deepEqual(
+    parts,
+    parts.map((_, i) => `${i + 1}/${parts.length}`),
+  )
+  assert.match(workflow, /TRILLION3D_TEST_SHARD: \$\{\{ matrix\.part \}\}$/m)
 })
 
 test('the one required check needs every job of the workflow', () => {

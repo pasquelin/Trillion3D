@@ -2,9 +2,12 @@
 // flags; the first failure stops the run. `node scripts/native/native.ts test|lint|fmt|fmt-check|golden`
 // (`pnpm run test:native`, `lint:native`, `format`, `format:check`, `golden:write`), and
 // `golden-check`, which `../check/check-changed.ts` runs; crate folders named after the command run those
-// crates alone.
+// crates alone. `TRILLION3D_TEST_SHARD=<index>/<count>` makes `test` run that share of each crate's
+// tests (`test-share.ts`): the CI splits them over its runners.
+import { spawnSync } from 'node:child_process'
 import { NATIVE_CRATES, type NativeCrate } from './native-crates.ts'
 import { run } from '../check/run.ts'
+import { listedTests, readShare, shareOf } from './test-share.ts'
 
 const features = (crate: NativeCrate) => (crate.allFeatures ? ['--all-features'] : [])
 const manifest = (crate: NativeCrate) => ['--manifest-path', `${crate.path}/Cargo.toml`]
@@ -56,6 +59,23 @@ if (unknown !== undefined) {
   process.exit(2)
 }
 const named = NATIVE_CRATES.filter((crate) => arguments_.includes(crate.path))
+const share = name === 'test' ? readShare(process.env.TRILLION3D_TEST_SHARD) : undefined
 for (const crate of named.length ? named : NATIVE_CRATES) {
-  run('cargo', command(crate), env)
+  if (share) runShare(crate, share)
+  else run('cargo', command(crate), env)
+}
+
+/** Runs one share of `crate`'s tests. An empty share runs nothing: with no name, Cargo would run
+ *  every test. */
+function runShare(crate: NativeCrate, share: { index: number; count: number }) {
+  const listing = spawnSync('cargo', [...test(crate), '--', '--list', '--format', 'terse'], {
+    encoding: 'utf8',
+    maxBuffer: 1 << 26,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  if (listing.status !== 0) process.exit(listing.status ?? 1)
+  const all = listedTests(listing.stdout)
+  const names = shareOf(all, share)
+  console.log(`${crate.path}: ${names.length} of ${all.length} tests, share ${share.index}`)
+  if (names.length) run('cargo', [...test(crate), '--', '--exact', ...names], env)
 }

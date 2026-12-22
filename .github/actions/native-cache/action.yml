@@ -1,7 +1,7 @@
 name: Native binary cache
 description: >-
   Restores the release compiler built from these exact Rust sources by an earlier green run, shared
-  by the `native` job, which alone saves it, and the unit shards.
+  by the `native` job, the unit shards, and `native-save`, which alone saves it.
 
 inputs:
   rust:
