@@ -1,3 +1,4 @@
+import { lightProgramsLand } from '../prepare/lightPrograms.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { WEBGPU_ENGINE_ID, type EngineFactory } from '../../session/engine/factory.ts'
 import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from './runtime.ts'
@@ -115,6 +116,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
       run.gate.sceneChanged(CAUSE.diagnosticView)
     },
     setMeshEdges: (edges) => setWebgpuMeshEdges(rt, edges),
+    lightProgramsLand: (light, ended) => lightProgramsLand(rt, light, ended),
     refreshSceneLights: () => refreshSceneLights(rt),
     refreshSimpleLights: () => refreshSimpleLights(rt),
     refreshLightPictures: () => refreshLightPictures(rt),

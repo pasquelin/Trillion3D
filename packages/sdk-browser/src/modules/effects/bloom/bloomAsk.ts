@@ -9,7 +9,7 @@ import { askConvolutionPrograms } from './convolution/convolutionPrograms.ts'
  * kernel's, the input's, and the transform's for the lines it makes at the sizes the view draws at
  * — the frames held until they landed where `held` (prepare's), else started, the image drawn
  * without the glow until they land —, and the program of the dirt mask's levels where it shows,
- * held: its draw asks it (`drawImageLevels`). Nothing else for the Gaussian glow: it costs nothing
+ * swapped in: the glow drawn without its mask until it lands (`askDirtMask`). Nothing else for the Gaussian glow: it costs nothing
  * then. The view's resolution is read apart (`KindSettings.peek`), as the frame reads it.
  */
 export function askBloomPrograms(
@@ -18,7 +18,7 @@ export function askBloomPrograms(
   rt: WebgpuPagesRuntime,
   held: boolean,
 ) {
-  if (dirtShows(bloom.dirtMask, bloom.intensity)) askDirtMask(device)
+  if (dirtShows(bloom.dirtMask, bloom.intensity)) askDirtMask(device, rt.run.gate)
   if (bloom.method !== 'convolution') return
   const { gpu } = rt
   const { bloomResolutionShare } = gpu.kindSettings.peek('bloom', rt.context)

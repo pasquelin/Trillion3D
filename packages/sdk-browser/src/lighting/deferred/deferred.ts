@@ -255,10 +255,8 @@ function viewSetters(state: LightingState, view: DeferredView) {
   }
 }
 
-/** The lighting's calls that ask the lit programs of a variant table for what a frame lit with some resources needs; `onReady`, told
- *  once a pipeline swapped in lands, as when a lit program does. */
-function variantAsks(device: GPUDevice, variants: ContractVariants, onReady?: () => void) {
-  const landing: LandingGate = { resourcesChanged: () => onReady?.() }
+/** The lighting's calls that ask the lit programs of a variant table for what a frame lit with some resources needs. */
+function variantAsks(device: GPUDevice, variants: ContractVariants) {
   // The program a frame is lent with the probes named, as the bind will pick it (`litResolver`): the table of its body shadows and of the toon choice, no sky occlusion with a bounce.
   const bounceOf = (
     direct: DirectLightResources,
@@ -276,6 +274,9 @@ function variantAsks(device: GPUDevice, variants: ContractVariants, onReady?: ()
     /** What a frame lit with these resources waits for: the lit program's compile while no ready
      *  one can light it, else nothing (`contractVariants.ts`). */
     awaited: (direct: DirectLightResources) => variants.awaited(...litKeyOf(direct)),
+    /** `awaited` for what draws without the program until it landed: no frame waits (`landing`,
+     *  `contractVariants.ts`). */
+    landing: (direct: DirectLightResources) => variants.landing(...litKeyOf(direct)),
     /** The name of the lit program the last `awaited` returned the compile of (`contractVariants.ts`),
      *  none where it returned none: what a trace of the held frame says. */
     awaitedLabel: () => variants.awaitedLabel(),
@@ -291,6 +292,14 @@ function variantAsks(device: GPUDevice, variants: ContractVariants, onReady?: ()
      *  are `awaited` and `bind`). */
     bounceReady: (direct: DirectLightResources) =>
       !!direct.bounceGrid && !!bounceProgram(direct, false, variants.peek)?.bounce,
+  }
+}
+
+/** The lighting's calls over the per-light path of the lit programs; `onReady` is called once a
+ *  pipeline swapped in lands, as when a lit program does. */
+function perLightAsks(variants: ContractVariants, onReady?: () => void) {
+  const landing: LandingGate = { resourcesChanged: () => onReady?.() }
+  return {
     /** Whether a frame lit with these resources draws its shadowed local lights one by one (`drawLights`): the program its bind will pick
      *  has the per-light path's pipelines compiled — those that read the packed mask where `packed`, else those of masks of their own.
      *  A pure read (`peek`): it asks and compiles nothing. The projection reads it before the bind (`projectsOnePass`). */
@@ -377,10 +386,9 @@ const volumetricLightCalls = (statics: Statics) => ({
 /** The name the bounce program's compile is tracked under on the compile ledger (`askBounce`). */
 const BOUNCE_LABEL = 'bounce lit program'
 
-/** The lighting's calls over its parts (`LightingParts`). */
-function lightingOf(parts: LightingParts) {
-  const { device, view, placeholders, tone, variants, statics, litReady, onReady } = parts
-  const state: LightingState = {
+/** The state of a lighting no frame was bound with yet. */
+function newLightingState(): LightingState {
+  return {
     active: undefined,
     resting: createRestingPrograms<LitProgram>(),
     direct: {},
@@ -388,6 +396,12 @@ function lightingOf(parts: LightingParts) {
     lightView: 0,
     drawn: [1, 1],
   }
+}
+
+/** The lighting's calls over its parts (`LightingParts`). */
+function lightingOf(parts: LightingParts) {
+  const { device, view, placeholders, tone, variants, statics, litReady, onReady } = parts
+  const state = newLightingState()
   /** The composition of the program the frame is lit with: the lit chain's once a lit program is
    *  picked (it awaited it), else the unlit view's. */
   const composerOf = (): Composer =>
@@ -419,7 +433,8 @@ function lightingOf(parts: LightingParts) {
     /** Select and lazily compile the active lighting program. */
     bind: programBind(state, variants, statics, composerOf),
     settle: () => variants.settle(),
-    ...variantAsks(device, variants, onReady),
+    ...variantAsks(device, variants),
+    ...perLightAsks(variants, onReady),
     /** Asks for the fog pass, made at the first lit image: its compile holds the frames. */
     askFog: () => statics.askFog(),
     /** Draws the lit image's light (`lightPass`). */

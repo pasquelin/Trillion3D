@@ -12,7 +12,11 @@ import { anyDrawn } from '../drawOrder.ts'
 import { holdoutOn, holdoutPassOn } from '../../../frame/prepare/alphaHoldout.ts'
 import type { SeenView } from './webgpuParticles.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
-import { NO_GATE } from '../../../lighting/deferred/compileLedger.ts'
+import { firstImageShown, NO_GATE } from '../../../lighting/deferred/compileLedger.ts'
+import { poolPasses } from '../../../blend/translucencyPasses.ts'
+import { showPoolPasses, shownPoolPasses } from '../../../blend/shownPools.ts'
+import { prepareGrantedTranslucency } from '../../../frame/prepare/translucencyPrograms.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 
 /** True while one of the world's pools moves: the image changes, and is not held. */
 export const particlesMoved = (rt: WebgpuPagesRuntime) => anyMoving(rt.context.particles)
@@ -70,7 +74,41 @@ export function releaseParticles(gpu: Pick<WebgpuPagesRuntime['gpu'], 'particles
  *  after it they are started, no frame held, the image that draws with them swapping them in
  *  (`webgpuParticleDraw.ts`, `pictures.ts`). */
 export function askParticles(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (!rt.context.particles?.length || rt.views.active !== rt.views.main) return
+  if (rt.views.active !== rt.views.main) return
+  askPrograms(rt, device)
+  showLanded(rt, device)
+}
+
+/** The passes whose pools this image and its targets count (`shownPoolPasses`): each one before the
+ *  session's first image, which waits for its pools' programs; after it those with a pool whose
+ *  look landed, the programs of the targets that hold them landed too. One shown stays while it has
+ *  a pool: a pool culled gives its state back, never its targets. */
+function showLanded(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const pools = rt.context.particles,
+    made = rt.gpu.particles
+  if (!firstImageShown(device)) return showPoolPasses(rt, poolPasses(pools))
+  const kept = shownPoolPasses(rt)
+  if (!pools?.length || !made) return showPoolPasses(rt, kept)
+  const waited = poolPasses(pools) & ~kept
+  let granting = grants.get(made)
+  if (waited && (waited & (granting?.passes ?? 0)) !== waited) {
+    const next = { passes: waited, settled: false }
+    grants.set(made, (granting = next))
+    const settle = () => {
+      next.settled = true
+      rt.run.gate.resourcesChanged(CAUSE.programLanded)
+    }
+    prepareGrantedTranslucency(rt, waited)?.then(settle, settle)
+  }
+  const come = waited && granting?.settled ? made.landed(pools, opensDisplayFilter(rt)) : 0
+  showPoolPasses(rt, kept | (come & waited))
+}
+/** The passes whose targets' programs a session's pools asked, and whether they settled. */
+const grants = new WeakMap<object, { passes: number; settled: boolean }>()
+
+/** The programs the pools' step and draw want at a frame's entry (`askParticles`). */
+function askPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (!rt.context.particles?.length) return
   if (!rt.gpu.particles) {
     // The step's code, which the frame waited for (`../../../session/host/families.ts`).
     const fail = (error: unknown) => rt.diag.diagnosticFailure('particles-unavailable', error)

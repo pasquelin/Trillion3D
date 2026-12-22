@@ -219,6 +219,7 @@ test('a world light’s contact shadow edits reach the store, whether the record
   const api = {
     addLight: store.add,
     setLight: store.set,
+    replaceLight: store.replace,
     removeLight: store.remove,
   }
   const lanes = () => contactLanes(store, 'world-light-1')

@@ -1,3 +1,4 @@
+import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import {
   lightPatternAtlasShape,
   readLightPatternSetting as read,
@@ -140,7 +141,8 @@ function nameRefusal(rt: Rt, material: Material) {
 }
 
 /** At the frame's entry: starts the compile of the program of every material a light wears, so that
- *  the frames wait for it and none draws a slot before its program is there. */
+ *  the frames wait for it and none draws a slot before its program is there. A light that joins or
+ *  changes at run time waited for it before (`lightPatternLanding`): the frames find it made. */
 export function askLightPatternPrograms(rt: Rt, device: GPUDevice) {
   if (!lightPatternsWanted(rt)) return
   const frame = frameOf(rt, device),
@@ -154,6 +156,15 @@ export function askLightPatternPrograms(rt: Rt, device: GPUDevice) {
     nameRefusal(rt, material)
     frame.atlas.ask(material, shape, format)
   }
+}
+
+/** The compile in flight of the program of the pattern `light` wears, a light the image does not hold
+ *  yet, where the image would draw it: started, no frame waiting (`lightProgramsLand`). */
+export function lightPatternLanding(rt: Rt, device: GPUDevice, { lightPattern }: SceneLight) {
+  if (lightPattern === undefined || !read(rt, 'lightPatternAtlas')) return undefined
+  const material = lightPatternMaterialOf(lightPattern)
+  if (!material || !lightPatternsDrawn(rt) || !consumerAsks(rt)) return undefined
+  return frameOf(rt, device).atlas.landing(material, shapeOf(rt, device), lightPatternFormatOf(rt))
 }
 
 /** Whether a map of a material a light wears is not yet read at the detail its slot shows, or a

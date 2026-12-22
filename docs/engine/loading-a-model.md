@@ -31,9 +31,7 @@ Metal's, and lasts seconds for the large programs. So:
   it lands, as a texture streams in.
 - **After the first image, a change swaps in, never holds**: the programs a run-time change needs
   are started, the images going on without it, and the first image after they landed draws it — an
-  effect pass added (a depth of field's plan, `modules/effects/webgpuDepthOfField.ts`; a bloom's
-  convolution, `modules/effects/bloom/convolution/convolutionPrograms.ts`), a surface that came to
-  emit (the classes writing the emission layer, `frame/loop/framePipelines.ts`). A pipeline the
+  effect pass added, a light, an object or a material that brings a program of its own. A pipeline the
   device refuses leaves the image without that change, said once (`pipeline-refused`), never asked
   again by an image. What still holds a frame after the first image is listed below the steps.
 
@@ -62,15 +60,48 @@ The traced reflections, the bounce and the motion blur hold no image, the first 
 (#1677): the first image is drawn with its direct lights and shadows, and they join once landed.
 
 After the first image, a change whose programs compile is drawn once they landed, the images going
-on without it: an effect pass added, a bloom's convolution, a surface that came to emit (#1592); so
-are a value written in place that moves a surface into a class not compiled yet
-(`materials/table/materialHold.ts`), a shadowed lamp's per-light path, the first blended
-drawable's front and object-shadow stages, the sorted translucency's combination, the bounce's
-probes and the view probes' kernels. Still asked, the frames held, as the last resort where no
-lesser program draws the same image meanwhile: a class a drawable came to wear anew, a displaced
-class streamed in before it landed, the lit programs of a light of a new key that no ready program
-lends for, a particle pool's routed draws, the fog, atmosphere and exposure passes, a scale step's
-temporal and pyramid programs, a guide, the bloom's dirt mask.
+on as they were (#1592; one ledger row each, `session/world/runtimeChangeHolds.test.ts`):
+
+- **An effect pass**: every program it binds is started by the frame entry that sees it — an
+  outline's selection mask, a bloom's convolution and dirt mask with it —, the image drawn without
+  it.
+- **A light** is lit at once by the wide lit program compiled beside the image's own. One that
+  brings what that program leaves out — the first contact shadow, a light pattern — stays out of the
+  light store, or as it was there, until its programs landed (`api/lightHold.ts`). A setting of
+  the view that makes the lights cast the first contact rays is folded into them once that program
+  landed (`frame/prepare/lightPrograms.ts`).
+- **An object, or a value written in place**, stays out, or as it was, until its classes landed
+  (`placement/append/classGate.ts`, `materials/table/materialHold.ts`), and the lit program of its
+  lobes, its shading model, its toon ramp or its several closures with them
+  (`frame/prepare/surfacePrograms.ts`). The first surface of several closures waits too for what reads
+  each closure: the list of their tiles, the view probes' gather, the traced reflections
+  (`PassSlotCode.closuresLanded`). A program the device refuses counts as landed: the object comes in
+  all the same, and where its lit program of several closures is the one refused, the scene is drawn
+  unlit. A subsurface surface is lit as a plain one until the scattering's own passes landed
+  (`modules/subsurface/frame.ts`).
+- **A surface that came to emit**, a shadowed lamp's per-light path, the front and object-shadow
+  stages, the sorted translucency's combination, the particles, the bounce's probes and the view
+  probes' kernels: swapped in the same way, or compiled ahead.
+
+Still asked, the frames held, as the last resort where no lesser program draws the same image
+meanwhile:
+
+- the nearest velocity that also flattens the motion of a blur, where the image needs it before it
+  landed (#1591);
+- the light pattern's own graph rewritten on a lamp in the image, and the light patterns turned on by
+  a setting over lamps that wear one;
+- a subsurface setting that moves a view that scatters to another shape of programs: without them it
+  would lose the scattering it shows;
+- a world opened with a toon surface alone, lit once by all lights: an image is drawn unlit as
+  its first rows arrive, then the frames are held until its program landed, prepare asking none for
+  them;
+- a surface in the image that brings a lobe or a toon ramp none of the holds above saw, as one that
+  wears a second UV set and gains a lobe in place: its class is the same, so its record is not held.
+
+`session/world/runtimeChangeHolds.test.ts` plays the changes of its rows
+(`runtimeChangeRows.fixture.ts`) with every program late: no frame is held, the scene keeps its light,
+and the change comes. The cases of the list above are not among them, nor is the path traced
+reference. `runtimeResize.test.ts` plays the scale steps and the sizes, at the default settings.
 
 ## Join path
 

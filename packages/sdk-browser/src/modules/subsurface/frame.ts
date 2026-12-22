@@ -161,6 +161,32 @@ function planOf(
   })
 }
 
+/** The plan of this image of `rt` (`planOf`), the same at its lighting and at its passes. */
+const framePlan = (
+  { gpu }: WebgpuPagesRuntime,
+  state: SubsurfaceScattering,
+  { settings }: SubsurfaceReading,
+) =>
+  planOf(
+    state,
+    settings,
+    subsurfacePrograms(state.device),
+    gpu.allocatedSize,
+    !!gpu.temporal?.frame.active,
+  )
+
+/** Whether the programs of the state's plan are compiled. A view that never scattered has them swapped in: its surfaces are lit as
+ *  plain ones until all landed, as while the pass's code is absent. One that scatters already, its settings moved to another shape,
+ *  holds the frame on them: no lesser image keeps the scattering it shows. */
+const planReady = ({ run }: WebgpuPagesRuntime, state: SubsurfaceScattering) =>
+  subsurfaceReady(
+    state.plan!.shape,
+    state.plan!.pipelines,
+    state.device,
+    run.gate,
+    state.view !== undefined,
+  )
+
 /** What an image needs of the frame, or nothing while it lacks any of it: the device, the G-buffer with the data of a profile pixel,
  *  the depth pyramid the image drew and a lit view. */
 function neededOf(rt: WebgpuPagesRuntime, state: SubsurfaceScattering, table: ProfileTable) {
@@ -275,15 +301,8 @@ export function encodeSubsurfaceScattering(
   const { device } = state
   const { settings } = reading
   const needed = neededOf(rt, state, refreshProfileTable(device, state, reading))
-  const programs = subsurfacePrograms(device)
-  const { shape, spec, pipelines } = planOf(
-    state,
-    settings,
-    programs,
-    gpu.allocatedSize,
-    !!gpu.temporal?.frame.active,
-  )
-  if (!needed || !subsurfaceReady(shape, pipelines)) return
+  const { programs, shape, spec, pipelines } = framePlan(rt, state, reading)
+  if (!needed || !planReady(rt, state)) return
   if (state.refusal?.key === spec.key && ledgerRoom(device) < state.refusal.bytes) return
   const view = ensureSubsurfaceView(state, device, spec)
   state.refusal = view ? undefined : { key: spec.key, bytes: subsurfaceViewBytes(spec) }
@@ -348,12 +367,16 @@ function fillImage(
 /**
  * The switches the lighting's view uniform holds of the pass this image (`MODEL_SWITCH`, `PassSlotCode.switches`): whether it runs —
  * the lit image's alpha is then the diffuse light's luminance, the surface's colour multiplied back after the scattering — and whether
- * the lit image holds the checkerboard (`SSS_LIT_WGSL`). None while the module is off, as none while the code is absent: a
- * subsurface-profile pixel is then lit as a plain surface, the image the settings' switch off draws.
+ * the lit image holds the checkerboard (`SSS_LIT_WGSL`). None while the module is off, as none while the code is absent or its
+ * programs compile (`planReady`): a subsurface-profile pixel is then lit as a plain surface, the image the settings' switch off
+ * draws.
  */
 export function subsurfaceSwitches(rt: WebgpuPagesRuntime) {
   const reading = subsurfaceReadingOf(rt)
-  if (!scatters(rt, reading)) return 0
+  const state = scatteringState(rt, reading)
+  if (!state) return 0
+  framePlan(rt, state, reading)
+  if (!planReady(rt, state)) return 0
   return (
     MODEL_SWITCH.subsurfaceScattering |
     (subsurfaceCheckerboardOn(reading.settings) ? MODEL_SWITCH.subsurfaceCheckerboard : 0)

@@ -9,6 +9,8 @@ import { createSceneLightStore } from './store.ts'
 import { SCENE_LIGHT_HEADER_FLOATS } from './contracts.ts'
 import { DEFAULT_VIGNETTE, environmentVignette } from '../core/environment.ts'
 import { LIGHT, sunLight } from './store.fixture.ts'
+import { NO_CONTACT_SHADOW_VIEW } from './contactShadowView.ts'
+import { NO_LIGHT_SHADOW_VIEW } from './shadowedBits.ts'
 
 test('a light reset identically raises neither its revision nor the epoch', () => {
   const store = createSceneLightStore()
@@ -193,4 +195,24 @@ test('the store counts its shadowed suns, shadowed local lights and rectangles a
   store.remove('panel')
   assert.deepEqual(kinds(), [0, 0, 0])
   assert.deepEqual([store.suns, store.locals], [0, 1])
+})
+
+test('the store tells which lights cast a contact ray, under the settings folded and under others', () => {
+  const store = createSceneLightStore()
+  const plain = { ...LIGHT, castsShadow: true },
+    rayed = { ...plain, contactShadowLength: 0.1 }
+  const own = { ...NO_CONTACT_SHADOW_VIEW },
+    forced = { ...own, contactShadowOverrideLength: 0.1 },
+    lit = { ...NO_LIGHT_SHADOW_VIEW, dynamicShadows: true },
+    dim = { ...lit, dynamicShadows: false }
+  store.setShadowView(lit)
+  assert.deepEqual([store.castsContact(plain), store.castsContact(rayed)], [false, true])
+  store.add(plain)
+  assert.equal(store.castsContactUnder(own, lit), false)
+  assert.equal(store.castsContactUnder(forced, lit), true, 'the view’s length')
+  assert.equal(store.castsContactUnder(forced, dim), false, 'no dynamic shadow, no ray')
+  store.setContactShadowView(forced)
+  assert.equal(store.castsContact(plain), true, 'a light to come, under what is folded')
+  store.setShadowView(dim)
+  assert.equal(store.castsContact(rayed), false)
 })
