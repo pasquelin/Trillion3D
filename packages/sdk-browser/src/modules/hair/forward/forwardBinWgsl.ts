@@ -151,7 +151,7 @@ var<workgroup> allocTiles:array<u32,${BATCH}>;
      }
     }
     if(walkDone(w)){break;}
-    gridWalkAdvance(&w.coord,&w.side,w.delta,w.step);
+    let next=gridWalkAdvance(vec4f(w.coord,w.side),w.delta,w.step);w.coord=next.xy;w.side=next.zw;
    }
   }
   groupSync();
@@ -201,7 +201,7 @@ var<workgroup> allocTiles:array<u32,${BATCH}>;
      }
     }
     if(walkDone(w)){break;}
-    gridWalkAdvance(&w.coord,&w.side,w.delta,w.step);
+    let next=gridWalkAdvance(vec4f(w.coord,w.side),w.delta,w.step);w.coord=next.xy;w.side=next.zw;
    }
   }
   groupSync();
