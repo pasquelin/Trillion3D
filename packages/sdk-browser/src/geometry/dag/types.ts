@@ -135,7 +135,7 @@ export type PackedDag = {
   coldWords: Float32Array
   worlds: Float32Array
   /** Live double-precision placements; light selection reads them before camera rebasing rounds. */
-  worldSources: readonly Pick<DagRoot, 'world'>[]
+  worldSources: readonly Pick<DagRoot, 'world' | 'hlod'>[]
   /** Root node of each primitive, from which the level descent starts; `NO_INDEX` without. */
   rootNodes: Uint32Array
   /** Root node of each primitive, parked or not: what `rootNodes` takes back when a row returns. */

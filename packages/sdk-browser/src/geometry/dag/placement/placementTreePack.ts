@@ -11,6 +11,7 @@ import {
   NODE_MIN,
   NODE_WORLD,
   TREE_PARENT_ERROR,
+  TREE_RAY_COUNT,
 } from '../nodeLayout.ts'
 import {
   TREE_CELL,
@@ -34,6 +35,39 @@ type TreeSource = Pick<PackedDag, 'mark' | 'worldSources'>
 /** The members group `g` holds now: from its first, up to the live members. */
 const groupMembers = (tree: PlacementTree, g: number) =>
   clampLowWins(tree.count - g * TREE_SPAN, 0, TREE_SPAN)
+
+/** How many of the first members of group `g` a ray walks: up to its last that is no HLOD actor. */
+function rayMembers({ worldSources }: TreeSource, tree: PlacementTree, g: number) {
+  let count = groupMembers(tree, g)
+  while (count && worldSources[tree.order[g * TREE_SPAN + count - 1]]?.hlod) count--
+  return count
+}
+
+/**
+ * The children a ray walks (`TREE_RAY_COUNT`) written on groups `[from, to)` and on every cell above
+ * them: up to the last child that holds something a ray may meet. An actor never trades its seat
+ * (`partitionRow`), so no trade moves a count. Returns the cells it changed.
+ */
+function writeRayCounts(packed: TreeSource, tree: PlacementTree, from: number, to: number) {
+  const ints = new Uint32Array(tree.nodes.buffer, tree.nodes.byteOffset),
+    word = (node: number, at: number) => node * DAG_NODE_FLOATS + at,
+    changed: number[] = []
+  const { base } = groupLevel(tree)
+  for (let g = from; g < to; g++) ints[word(base + g, TREE_RAY_COUNT)] = rayMembers(packed, tree, g)
+  for (let l = tree.levels.length - 2; l >= 0; l--) {
+    from = Math.floor(from / TREE_SPAN)
+    to = ceilDiv(to, TREE_SPAN)
+    for (let node = tree.levels[l].base + from; node < tree.levels[l].base + to; node++) {
+      const first = ints[word(node, NODE_FIRST_CHILD)]
+      let count = ints[word(node, NODE_CHILD_COUNT)]
+      while (count && !ints[word(first + count - 1, TREE_RAY_COUNT)]) count--
+      if (ints[word(node, TREE_RAY_COUNT)] === count) continue
+      ints[word(node, TREE_RAY_COUNT)] = count
+      changed.push(node)
+    }
+  }
+  return changed
+}
 
 /**
  * Writes every tree node into `tree.nodes`: children, kind, the world it is read under (the
@@ -65,6 +99,7 @@ export function packPlacementTree(packed: TreeSource, tree: PlacementTree) {
     if (drawnAlways(packed.mark[w])) mirrorKey(tree.always, w, true)
   }
   tree.always.moves.clear()
+  writeRayCounts(packed, tree, 0, groupLevel(tree).count)
   for (let n = 0; n < treeNodeCount(tree); n++) wholeNode(tree.nodes, n)
 }
 
@@ -92,7 +127,8 @@ export const joinStart = (tree: PlacementTree) => ceilDiv(tree.count, TREE_SPAN)
  * Placements `batch`, appended to the packing in place, ordered as the full build orders its
  * members (`placementOrder`) and filling new groups from `joinStart`: each group's box covers its
  * own members alone. Their order words, slots and groups' member counts; returns the tree nodes
- * whose words changed — the new groups, their boxes left to the refit — and the member slots
+ * whose words changed, increasing — the cells a ray now walks further, then the new groups, the
+ * boxes of both left to the refit, which fits them again — and the member slots
  * taken, `[from, to)`, whose words the tree's table receives (`../tree/treeTable.ts`).
  */
 export function joinPlacementTree(packed: TreeSource, tree: PlacementTree, batch: number[]) {
@@ -108,9 +144,13 @@ export function joinPlacementTree(packed: TreeSource, tree: PlacementTree, batch
   tree.count = from + batch.length
   const groups = groupLevel(tree).base,
     nodes: number[] = []
+  const cells = writeRayCounts(packed, tree, from / TREE_SPAN, ceilDiv(tree.count, TREE_SPAN))
   for (let g = from / TREE_SPAN; g * TREE_SPAN < tree.count; g++) {
     nodeInts[(groups + g) * DAG_NODE_FLOATS + NODE_CHILD_COUNT] = groupMembers(tree, g)
     nodes.push(groups + g)
   }
-  return { nodes: Int32Array.from(nodes), members: [from, tree.count] as const }
+  return {
+    nodes: Int32Array.from([...cells.sort((a, b) => a - b), ...nodes]),
+    members: [from, tree.count] as const,
+  }
 }

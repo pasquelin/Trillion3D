@@ -3,7 +3,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { doubleAsSingle } from '../../../../../math/src/wgsl/f32.ts'
 import { rayBoxFrom, rayInverseDirection } from '../../../../../math/src/wgsl/geometry.ts'
 import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
-import { NODE_CHILD_COUNT, NODE_FIRST_CHILD, NODE_KIND } from '../nodeLayout.ts'
+import { NODE_FIRST_CHILD, NODE_KIND, TREE_RAY_COUNT } from '../nodeLayout.ts'
 import { TREE_GROUP } from '../placement/placementTree.ts'
 
 /** Tree levels a ray walks down at most: a tree of 64-way nodes holds 2⁴² members in seven. */
@@ -54,7 +54,7 @@ export const PLACEMENT_TREE_WALK_WGSL = wgslBlock(
     WALK_DEPTH: TREE_DEPTH,
     WALK_LIST,
     WALK_HELD: TREE_DEPTH * WALK_LIST,
-    WALK_NODE_COUNT: NODE_CHILD_COUNT,
+    WALK_NODE_COUNT: TREE_RAY_COUNT,
     WALK_NODE_FIRST: NODE_FIRST_CHILD,
     WALK_NODE_KIND: NODE_KIND,
     WALK_GROUP: TREE_GROUP,
@@ -187,6 +187,9 @@ const walkEnterWgsl = (t: TreeWalk) => `   let slot=level*WALK_LIST+taken[level]
  * goes to the surfaces nearest it: in index order, a long ray across a dense field spent it on the far
  * patches it met first. A group's members are entered in turn, once each, the ones a host's box test (`entry`) misses
  * passed by: a ray that crosses the many boxes of a dense group would scan it again for each list of them.
+ *
+ * A node's children are those a ray walks (`TREE_RAY_COUNT`): the groups of HLOD actors, whose
+ * placements no ray meets, cost it no box.
  *
  * A level holds its node, its list (`WALK_LIST` indices and entries), how many it holds and has entered,
  * the last kept and whether the scan left any out: `2 · WALK_LIST + 6` words, `WALK_DEPTH` levels. Cost: a

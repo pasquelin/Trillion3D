@@ -7,8 +7,20 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { FINITE_SENTINEL, NO_INDEX } from '../../../../../math/src/constants.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { NODE_CHILD_COUNT, NODE_FIRST_CHILD, NODE_KIND } from '../../../geometry/dag/nodeLayout.ts'
-import { TREE_CELL, TREE_GROUP } from '../../../geometry/dag/placement/placementTree.ts'
+import { NODE_FIRST_CHILD, NODE_KIND, TREE_RAY_COUNT } from '../../../geometry/dag/nodeLayout.ts'
+import {
+  placementTreeShape,
+  seatMembers,
+  TREE_CELL,
+  TREE_GROUP,
+  treeNodeCount,
+} from '../../../geometry/dag/placement/placementTree.ts'
+import {
+  joinPlacementTree,
+  packPlacementTree,
+} from '../../../geometry/dag/placement/placementTreePack.ts'
+import { partitionRow } from '../../../geometry/dag/placement/placementOrder.ts'
+import { DAG_NODE_FLOATS, type DagRoot } from '../../../geometry/dag/types.ts'
 import { SCENE_TRACE_PROBE } from './sceneTraceProbe.fixture.ts'
 import type { Hit } from './sceneTraceHit.fixture.ts'
 
@@ -36,7 +48,7 @@ function walk(nodes: TreeNode[]) {
     treeWord: (n: number, word: number) => {
       read.add(n)
       const node = nodes[n]!
-      return word === NODE_CHILD_COUNT
+      return word === TREE_RAY_COUNT
         ? node.count
         : word === NODE_FIRST_CHILD
           ? node.first
@@ -94,4 +106,55 @@ test('a cell of empty groups is passed by whole, and the empty groups of a cell 
     [0, 2, 79],
     'the top, the cell on the ray’s way and its one group that holds something',
   )
+})
+
+test('the groups of HLOD actors cost a ray nothing, at the packing and once objects joined behind them', () => {
+  const root = (at: number, hlod?: { cell: number; layer: number }) => ({
+    world: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, at, 0, 0, 1] },
+    ...(hlod && { hlod }),
+  })
+  // Seventy objects, five thousand actors, then ten objects a growth brings.
+  const worldSources = [
+    ...Array.from({ length: 70 }, (_, k) => root(k)),
+    ...Array.from({ length: 5000 }, (_, cell) => root(cell, { cell, layer: 1 })),
+  ] as unknown as DagRoot[]
+  const packed = { worldSources, mark: new Uint32Array(8000) },
+    tree = placementTreeShape(8000, 0)!
+  seatMembers(tree, worldSources)
+  packPlacementTree(packed, tree)
+  const words = new Uint32Array(tree.nodes.buffer)
+  const met = () => {
+    const nodes = Array.from({ length: treeNodeCount(tree) }, (_, n): TreeNode => {
+      const word = (at: number) => words[n * DAG_NODE_FLOATS + at]
+      return {
+        low: [-1, -1, -1],
+        high: [1, 1, 1],
+        kind: word(NODE_KIND),
+        count: word(TREE_RAY_COUNT),
+        first: word(NODE_FIRST_CHILD),
+      }
+    })
+    const { entered, read } = walk(nodes)
+    return { met: entered.map((slot) => tree.order[slot]).sort((a, b) => a - b), read: read.size }
+  }
+  const objects = Array.from({ length: 70 }, (_, w) => w)
+  // The top, the one cell that holds objects and their two groups.
+  assert.deepEqual(met(), { met: objects, read: 4 })
+  const joined = Array.from({ length: 10 }, (_, k) => 5070 + k)
+  for (const w of joined) worldSources.push(root(w) as unknown as DagRoot)
+  const { nodes } = joinPlacementTree(packed, tree, joined)
+  const after = met()
+  assert.deepEqual(
+    after.met.filter((w) => w < 70 || w >= 5070),
+    [...objects, ...joined],
+  )
+  assert.ok(after.met.length === 80, 'no actor')
+  // The top and the cell of the new group walk further, and the group: written again, increasing.
+  assert.deepEqual([...nodes], [0, 2, tree.levels[2].base + 80])
+})
+
+test('an HLOD actor is no row a cell may seat: what trades keeps the seats a ray walks', () => {
+  const placement = { rows: { cells: [] }, index: 0 }
+  const roots = [{ placement }, { placement, hlod: { cell: 0, layer: 1 } }] as unknown as DagRoot[]
+  assert.deepEqual([partitionRow(roots, 0), partitionRow(roots, 1)], [true, false])
 })
