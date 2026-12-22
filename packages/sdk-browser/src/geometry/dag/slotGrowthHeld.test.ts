@@ -178,6 +178,22 @@ test('memory that comes and goes between two images asks no growth again', async
   selection.dispose()
 })
 
+test('a refusal is forgotten once the budget admits more', async () => {
+  const run = await seatsOf(seedOf(5), 4),
+    { gpu, seats, cells } = run
+  let limit = 1 << 28
+  installGpuDeviceLedger(gpu.device, { limit: () => limit })
+  refusing(run)
+  for (const cell of cells.slice(0, 4)) seats.hold(cell)
+  await made(run)
+  assert.equal(seats.owed, 0, 'refused')
+  limit += 1 << 10
+  assert.equal(seats.owed, 0, 'no room for more')
+  limit += 1 << 24
+  assert.ok(seats.owed > 0, 'asked again')
+  run.selection.dispose()
+})
+
 test('a growth that fails as it is filled frees every table it made', async () => {
   const run = await seatsOf(seedOf(5), 4),
     { gpu, seats, cells, selection } = run,
