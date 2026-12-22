@@ -12,7 +12,7 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { growPlacementRows, seatRowSources, seatSourceColumn } from '../../placement/rows/rows.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
-import { settledAll } from '../../../../sdk-core/src/runtime/deferred.ts'
+import { createJoinFlights } from './joinFlights.ts'
 import {
   refusalOf,
   type EngineSceneUpdates,
@@ -85,10 +85,9 @@ function joinBatches(state: BatchState, seated: (mesh: Mesh) => void, grow?: Pla
     const done = grow.addPlacements!(batch, state.ranks.primitive(batch.cut)).then(said, (error) =>
       said(String(error)),
     )
-    state.flights.add(done)
+    state.flights.fly(done)
     state.joining.add(batch)
     void done.finally(() => {
-      state.flights.delete(done)
       state.joining.delete(batch)
       if (state.short.has(batch)) state.landed()
     })
@@ -105,7 +104,13 @@ const newBatchState = (
   ...{ touched, wear, ranks, refused: refused ?? (() => {}), landed: landed ?? (() => {}) },
   hidden: hidden ?? (() => {}),
   released: released ?? (() => {}),
-  ...{ refusals: new Set(), flights: new Set(), made: 0, batches: new Map(), seats: new Map() },
+  ...{
+    refusals: new Set(),
+    flights: createJoinFlights(),
+    made: 0,
+    batches: new Map(),
+    seats: new Map(),
+  },
   ...{ next: new Map(), short: new Set(), joining: new Set(), emptied: new Set() },
 })
 
@@ -166,7 +171,11 @@ export function createWorldBatches(
     waitsOnHandOver: (mesh: Mesh) => waitsOnHandOver(state, mesh),
     /** Settles once the batches handed to the session have been taken or refused; none, nothing. */
     get flying() {
-      return settledAll(state.flights)
+      return state.flights.flying
+    },
+    /** The batches taken or refused so far. */
+    get ended() {
+      return state.flights.ended
     },
     reopen: () => reopenBatches(state),
     /** The material entries the batches in the table are worn with. */

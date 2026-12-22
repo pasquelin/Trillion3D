@@ -141,6 +141,8 @@ family, a capture, its objects joining (`worldOnItsWay`, `sessionOnItsWay`, `eng
 warning, once each: nothing is on its way, or what is stood still for 60 s — no program ended, no
 page landed, no step noted. A slow compile on a busy machine is a wait, not a fault, while others
 end. An empty scene, a world told not to draw and a hidden page await no image: they are looked at
-again. The opening of a session is watched by the same rule. `tests/gpu/water/thin-water.gpu.ts`
-prints when each step of its worlds' loading began (`steps`) and what their programs took
-(`programs`).
+again. The opening of a session is watched by the same rule, from its first step till it opened: the
+pages its queue reads and the bytes of its scene's files count beside its steps and its programs
+(`watchOpening`). Its world's watch says nothing meanwhile: one failure is said once.
+`tests/gpu/water/thin-water.gpu.ts` prints when each step of its worlds' loading began (`steps`) and
+what their programs took (`programs`).

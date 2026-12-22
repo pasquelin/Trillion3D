@@ -89,12 +89,12 @@ export function deviceAnswering(rt: WebgpuPagesRuntime) {
 export function engineOnItsWay(rt: WebgpuPagesRuntime) {
   const waits = compilingNow(rt.gpu.device),
     { residency } = rt.services,
-    tiles = rt.vis.textures?.counters.pending
+    tiles = rt.vis.textures?.counters
   for (const { at, pending } of ANSWERS)
     if (at !== DEVICE_ANSWER['lit program'] && at !== DEVICE_ANSWER.pipelines && pending(rt))
       waits.push({ what: DEVICE_ANSWERS[at], done: 0 })
   if (residency.busy) waits.push({ what: 'pages entering the pool', done: residency.arrivals })
-  if (tiles) waits.push({ what: 'texture tiles loading', done: tiles })
+  if (tiles?.pending) waits.push({ what: 'texture tiles loading', done: tiles.served })
   if (rt.capture.drawing) waits.push({ what: 'a capture drawing', done: 0 })
   return waits
 }

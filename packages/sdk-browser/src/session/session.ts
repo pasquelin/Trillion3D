@@ -91,7 +91,6 @@ export function createExplorerSession(options: MeasuredWorldOptions, label: stri
   // The programs its device compiles, another session's among them: they share its compiler.
   const { gpuDevice } = options,
     compiling = () => compilingNow(gpuDevice && sharedGpuDevice(gpuDevice))
-  options.onOpeningWaits?.(compiling)
   const opening = watchOpening(label, undefined, options.onOpeningStep, compiling)
   const diagnose = (phase: string, message: string, context: Record<string, unknown> = {}) => {
     opening.note(phase, message, context)
