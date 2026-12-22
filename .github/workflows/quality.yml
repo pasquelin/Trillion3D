@@ -89,10 +89,9 @@ jobs:
         env:
           TRILLION3D_BASE_REF: origin/${{ github.base_ref || github.ref_name }}
 
-  # Clippy and the Rust tests, beside the unit shards. The tests take an hour on one runner: four
-  # share them (`scripts/native/test-share.ts`), and Clippy has its own. The Rust tests read the
-  # scene caches the release compiler cooks, so each share builds both too
-  # (`scripts/check/validate-steps.ts`).
+  # Clippy, the shipped compiler and the Rust tests, beside the unit shards. Four runners share the
+  # tests (`scripts/native/test-share.ts`); Clippy and the compiler, which no Rust test reads, have
+  # their own (`scripts/check/validate-steps.ts`).
   native:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -101,7 +100,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [lint, 1/4, 2/4, 3/4, 4/4]
+        part: [lint, build, 1/4, 2/4, 3/4, 4/4]
     # The same in every part: they read one key.
     outputs:
       hit: ${{ steps.native.outputs.hit }}
@@ -127,7 +126,8 @@ jobs:
       - if: steps.native.outputs.hit != 'true'
         uses: ./.github/actions/node
       # Dependency crates of our crates (`lint:native` runs Clippy on each, from its own `Cargo.lock`
-      # into its own `target/`). Clippy's artefacts are not the tests': one entry each, saved once.
+      # into its own `target/`). Clippy's artefacts are neither the compiler's nor the tests': one
+      # entry each, saved once.
       - uses: Swatinem/rust-cache@v2
         if: steps.native.outputs.hit != 'true'
         with:
@@ -136,20 +136,22 @@ jobs:
             packages/geometry-rust
             packages/page-codec-wasm
             packages/math/rust
-          key: ${{ matrix.part == 'lint' && 'lint' || 'tests' }}
-          save-if: ${{ matrix.part == 'lint' || matrix.part == '1/4' }}
+          key: ${{ contains(matrix.part, '/') && 'tests' || matrix.part }}
+          save-if: ${{ !contains(matrix.part, '/') || matrix.part == '1/4' }}
       # The compile's HLOD steps run on a GPU (`hlod/flatten/gpu.rs`), which the Rust tests drive: a
       # runner has none, Mesa's software Vulkan stands in for it, slower.
-      - if: steps.native.outputs.hit != 'true' && matrix.part != 'lint'
+      - if: steps.native.outputs.hit != 'true' && contains(matrix.part, '/')
         run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
       - if: steps.native.outputs.hit != 'true' && matrix.part == 'lint'
         run: pnpm run validate --group native-lint
-      - if: steps.native.outputs.hit != 'true' && matrix.part != 'lint'
+      - if: steps.native.outputs.hit != 'true' && matrix.part == 'build'
+        run: pnpm run validate --group native-build
+      - if: steps.native.outputs.hit != 'true' && contains(matrix.part, '/')
         run: pnpm run validate --group native
         env:
           TRILLION3D_TEST_SHARD: ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
-        if: steps.native.outputs.hit != 'true' && matrix.part == '1/4'
+        if: steps.native.outputs.hit != 'true' && matrix.part == 'build'
         with:
           name: native-compiler
           path: ${{ steps.native.outputs.path }}
