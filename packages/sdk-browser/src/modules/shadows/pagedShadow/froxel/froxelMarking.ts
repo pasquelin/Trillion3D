@@ -3,8 +3,8 @@
  * froxels' buffers made when a view first marks from them, their groups kept until a resource they
  * name moves. A view whose thin water drew its depth before the marking marks the water's
  * surface after the scene: the build over the water's depth, keeping the pixels the water drew
- * over, then the same marking over a list and a grid of their own, the suns' pages alone — a second
- * pass of the same kernels.
+ * over, then the same marking over a list and a grid of their own — a second pass of the same
+ * kernels —, the local lights' pages only where the water reads their shadows.
  */
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { clampLowWins } from '../../../../../../math/src/scalar/reals.ts'
@@ -32,7 +32,9 @@ export const froxelBuildLabel = (water: boolean) =>
 interface FroxelMarkView {
   depth: GPUTextureView
   /** The depth with the thin water drawn into it, where the water's surface is marked. */
-  water?: GPUTextureView
+  water?: { readonly views: { readonly waterDepth: GPUTextureView } }
+  /** Whether the water's fragments read the local lights' shadows: their pages are then marked at its surface too. */
+  translucentLocals?: boolean
   view: GPUBuffer
   directLights: GPUBuffer
   /** The shadowed lights' grid the marking pruned (`../../../../lighting/shadows/pagedShadow/projection/lightGridWgsl.ts`), walked as the
@@ -207,7 +209,7 @@ function uploadFroxelGrid(
     viewSize: v.viewSize,
     viewToShifted: v.viewToShifted,
     capacity: st.capacity,
-    markLocalLights: !water,
+    markLocalLights: !water || !!v.translucentLocals,
   })
   device.queue.writeBuffer(st.grid, 0, gridData)
   device.queue.writeBuffer(st.list, 0, countZero)
@@ -238,7 +240,7 @@ function releaseFroxelPass(passes: FroxelPasses, pass: number) {
 
 /** One pass over the froxels of the view `v`: the scene's, or the water's (`water`), whose froxels
  *  are the pixels the water drew over (`v.water` over the scene's depth `v.depth`) and whose pages
- *  are the suns' alone. The grid and the count written, the froxels built tile by tile, the marking's
+ *  are the suns' and, where it reads their shadows (`v.translucentLocals`), the local lights'. The grid and the count written, the froxels built tile by tile, the marking's
  *  arguments sized on the GPU from their count, then the marking over them. */
 function markFroxelPass(
   device: GPUDevice,
@@ -258,7 +260,7 @@ function markFroxelPass(
     sizing = pipes.froxelArgs(),
     mark = pipes.froxelMark(ctx.throttled)
   const buildBound = water
-    ? buildGroup(device, st, build, v.water!, v.depth)
+    ? buildGroup(device, st, build, v.water!.views.waterDepth, v.depth)
     : buildGroup(device, st, build, v.depth)
   const argsBound = argsGroup(device, st, sizing)
   const markBound = markGroup(device, params, st, v, mark)
@@ -301,7 +303,7 @@ export function createFroxelMarking(
       if (passes[SCENE]?.capacity !== capacity) releaseFroxelPass(passes, SCENE)
       if (passes[WATER]?.capacity !== capacity) releaseFroxelPass(passes, WATER)
       markFroxelPass(device, pipes, params, passes, scratch, pass, v, ctx, false)
-      // The water's surface after the scene's: the water takes no shadow from a local light. Its
+      // The water's surface after the scene's. Its
       // buffers are held while the marking is on, whether or not this image drew water.
       if (v.water) markFroxelPass(device, pipes, params, passes, scratch, pass, v, ctx, true)
     },

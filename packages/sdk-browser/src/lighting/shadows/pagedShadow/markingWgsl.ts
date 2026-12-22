@@ -29,6 +29,7 @@ import {
 } from './projection/projectionDataWgsl.ts'
 import { prefilteredDeps } from './prefilteredWgsl.ts'
 import { pagedShadowLocalMipAt } from './trace/traceMapWgsl.ts'
+import { pagedShadowReceiverPoint } from './trace/receiverPointWgsl.ts'
 import { PAGED_SHADOW_UNIFORMS_WGSL } from './uniforms.ts'
 import { pagedShadowBindingsWgsl, type PagedShadowBindingSpec } from './resources.ts'
 import { VIEW_WGSL, WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
@@ -40,6 +41,7 @@ import { pagedShadowSubsurfaceModel } from './subsurfaceModelWgsl.ts'
 import { AS_IS_FLAG, SURFACE_MODEL_MASK } from '../../../materials/surface/surfaceModelWord.ts'
 import { isFirstPerson } from '../../../materials/surface/surfaceModel.ts'
 import type { PagedShadowLayout } from './layout.ts'
+import { WATER_RECEIVER } from './waterReceiver.ts'
 import type { PagedShadowInputType } from './inputType.ts'
 import { hairTilePixel } from '../../../modules/hair/view/engine.ts'
 import { HAIR_TILE_ALL, HAIR_TILE_LISTS } from '../../../modules/hair/visibility/engine.ts'
@@ -47,9 +49,9 @@ import { FLAT_INDEX_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, wgslFn, wgslVariants } from '../../../../../math/src/wgsl/decl.ts'
 import { ceilDivWgsl } from '../../../../../math/src/wgsl/integer.ts'
-import { clipToFramebuffer, perspectiveDivide } from '../../../../../math/src/wgsl/projection.ts'
+import { perspectiveDivide } from '../../../../../math/src/wgsl/projection.ts'
 import { ATLAS_MAP_WORDS } from '../classic/atlas/atlasPlan.ts'
-import { HIZ_FRONT_LAYER } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
+import { FRONT_THIN_FLAG } from '../../reflections/frontLayer.ts'
 
 /** The level below which a sun's marks never go: none (a first-person pixel's marks are clamped to
  *  `shadowFirstPersonRequestMinLevelClamp`). */
@@ -64,14 +66,13 @@ export const PAGED_SHADOW_PER_PAGE_GROUP_XY = 8
  * The marking passes' own parameters (the page marks generation, coarse marking and page rect
  * bounds scalars) and the map view.
  * Offsets: 0 viewToClip, 64 depthFromDeviceZ, 80 originShiftHigh, 92 sunMapCount,
- * 96 originShiftLow, 108 rectsToClear, 112 viewRectMin, 120 viewSize, 128 previousViewProjection,
- * 192 historySize, 200 pageDilation (the sun's, the local lights'), 208 markStride, 216
- * cullBackfacing, 220 firstPersonBias (a negative one marks nothing for the pixels of first-person objects),
- * 224 firstPersonLevelClamp, 228 frontSameImage (1: the front layer is the image's own), 232 singleMaps (the maps of one
- * page claimed, at the ids from 0). historySize,
- * frontSameImage and the matrix before them are read by the pass that marks from the translucent
- * front layer alone (`pagedShadowPixelPageMarkingWgsl` `front`). The rest the marking never varies is
- * constants of the shader (`constants.ts`).
+ * 96 originShiftLow, 108 rectsToClear, 112 viewRectMin, 120 viewSize, 128 shiftedEye, 140 isOrtho,
+ * 144 viewForward, 156 surfaceReads (`MARKED_SURFACE_READS`), 160 pageDilation (the sun's, the local
+ * lights'), 168 markStride, 176 cullBackfacing, 180 firstPersonBias (a negative one marks nothing for the
+ * pixels of first-person objects), 184 firstPersonLevelClamp, 188 singleMaps (the maps of one page
+ * claimed, at the ids from 0). shiftedEye to surfaceReads are read by the passes that mark a translucent
+ * or water surface alone (`pagedShadowPixelPageMarkingWgsl` `front`, `water`): the receiver's push. The rest
+ * the marking never varies is constants of the shader (`constants.ts`).
  */
 export const PAGED_SHADOW_MARKING_PARAMS_WGSL = wgslBlock(
   'PAGED_SHADOW_MARKING_PARAMS_WGSL',
@@ -86,19 +87,30 @@ struct PagedShadowMarkingParams{
  rectsToClear:u32,
  viewRectMin:vec2u,
  viewSize:vec2u,
- previousViewProjection:mat4x4f,
- historySize:vec2f,
+ shiftedEye:vec3f,
+ isOrtho:u32,
+ viewForward:vec3f,
+ surfaceReads:u32,
  pageDilation:vec2f,
  markStride:vec2u,
  cullBackfacing:u32,
  firstPersonBias:f32,
  firstPersonLevelClamp:i32,
- frontSameImage:u32,
  singleMaps:u32,
 }
 `,
 )
 
+/** What the translucent and water surfaces of the image read, a bit each in the parameters' `surfaceReads`: `frontSurface`, the front
+ *  pass wrote every lit fragment's surface (a texel of none is an unlit one's, which reads no shadow); `frontLocals` and `waterLocals`, the
+ *  layer's, the water's fragments read the local lights' shadows; `waterReceivers`, the water's depth pass wrote its receivers
+ *  (`WATER_RECEIVER`). */
+export const MARKED_SURFACE_READS = {
+  frontSurface: 1,
+  frontLocals: 2,
+  waterLocals: 4,
+  waterReceivers: 8,
+} as const
 // ---- Page table reset ------------------------------------------------------------------------
 
 /** What a page table clear variant clears: one of the 2D tables, its mip count and sample stride. */
@@ -539,23 +551,16 @@ export const PAGED_SHADOW_PIXELS_SPECS: readonly PagedShadowBindingSpec[] = [
   { resource: 'receiverCover', binding: 3, access: 'atomic' },
 ]
 
-/** `pagedShadowMarkedLevel`: the first map's bias for every level of a clipmap or, `throttled`, the bias of
- *  the map the level falls in (`pagedShadowClipmapLevelBias`). */
-const markedLevelText = (throttled: boolean) => {
-  const firstBias = throttled ? '' : 'base.levelBias+'
-  const mapBias = throttled
-    ? `
- biasedLevel+=pagedShadowClipmapLevelBias(base,biasedLevel);`
-    : ''
-  return `/** The biased clipmap level of a position, against the marking view's origin shift. */
+/** `pagedShadowMarkedLevel`: the level the read starts at (`pagedShadowStartLevel`, then its map's bias: the first map's for every level
+ *  of a clipmap or, `throttled`, that of the map the level falls in, `pagedShadowClipmapLevelBias`), and the pool's pressure over it: never
+ *  finer than the read's start (`pagedShadowSampledLevel`). */
+const markedLevelText = (throttled: boolean) =>
+  `/** The biased clipmap level of a position, against the marking view's origin shift. */
 fn pagedShadowMarkedLevel(base:PagedShadowProjectionData,shiftedPosition:vec3f,extraBias:f32)->i32{
- ${throttled ? 'var' : 'let'} biasedLevel=pagedShadowLevelOfDistanceSq(pagedShadowDistanceSqToOrigin(base,shiftedPosition,pagedShadowMarking.originShiftHigh,pagedShadowMarking.originShiftLow))
-  +${firstBias}pagedShadow.pressureBias+extraBias;${mapBias}
- return i32(floor(biasedLevel));
+ let start=pagedShadowStartLevel(pagedShadowDistanceSqToOrigin(base,shiftedPosition,pagedShadowMarking.originShiftHigh,pagedShadowMarking.originShiftLow),extraBias);
+ return i32(floor(start+${throttled ? 'pagedShadowClipmapLevelBias(base,start)' : 'base.levelBias'}+pagedShadow.pressureBias));
 }`
-}
 
-/** The marking's functions past `pagedShadowMarkedLevel`, the one text of the plain and the throttled block. */
 /** The mip level a local light's page is marked at, and the receiver cover's mark. */
 const markingLevelText = `
 /** The mip level a local light's page is marked at. */
@@ -676,65 +681,90 @@ export const pagedShadowPageMarkingBlock = (throttled: boolean, prefiltered = fa
     prefiltered,
   )
 
-/** The binding of the translucent front layer's depth in group 1 of the pass that marks from it. */
-export const PAGED_SHADOW_FRONT_DEPTH_BINDING = 9
-/** The binding of the water's depth in group 1 of the pass that marks the water's surface. */
-export const PAGED_SHADOW_WATER_DEPTH_BINDING = 10
+/** The bindings of the translucent front layer in group 1 of the pass that marks from it: its depth, its flags and its normals. */
+export const PAGED_SHADOW_FRONT_BINDING = { depth: 9, flags: 11, normals: 12 } as const
+/** The bindings of the water in group 1 of the pass that marks its surface: its depth and its receivers. */
+export const PAGED_SHADOW_WATER_BINDING = { depth: 10, receivers: 13 } as const
 
-/** The front layer's depth, the Hi-Z's level 0 with its two layers (`HIZ_FRONT_LAYER`). */
-const FRONT_DEPTH_WGSL = `@group(1) @binding(${PAGED_SHADOW_FRONT_DEPTH_BINDING}) var frontDepth:texture_2d_array<f32>;`
-/** The scene's depth with the water drawn into it (`WaterTargets.waterDepth`). */
-const WATER_DEPTH_WGSL = `@group(1) @binding(${PAGED_SHADOW_WATER_DEPTH_BINDING}) var waterDepth:texture_depth_2d;`
+/** The front layer as its front pass wrote it (`FrontLayer.views`): the opaque depth where no translucent surface lies in front. */
+const FRONT_LAYER_WGSL = `@group(1) @binding(${PAGED_SHADOW_FRONT_BINDING.depth}) var frontDepth:texture_depth_2d;
+@group(1) @binding(${PAGED_SHADOW_FRONT_BINDING.flags}) var frontFlags:texture_2d<u32>;
+@group(1) @binding(${PAGED_SHADOW_FRONT_BINDING.normals}) var frontNormals:texture_2d<f32>;`
+/** The scene's depth with the water drawn into it (`WaterTargets.waterDepth`), and the water's receivers beside it. */
+const WATER_LAYER_WGSL = `@group(1) @binding(${PAGED_SHADOW_WATER_BINDING.depth}) var waterDepth:texture_depth_2d;
+@group(1) @binding(${PAGED_SHADOW_WATER_BINDING.receivers}) var waterReceivers:texture_2d<f32>;`
 
-/** Marks the page of a position, translated, in every sun's clipmap: the pixel's page dilation, no
- *  extra bias, no minimum level. */
-const MARK_SUNS_WGSL = `
-fn pagedShadowMarkSunsAt(position:vec3f,marginSide:vec2f){
+/** What the marks of a surface in front of the opaque one share: the place its depth has at the pixel, the point a traced receiver
+ *  there reads its maps at (`pagedShadowReceiverPoint`, the read's own), and the marks of a position in every sun's clipmap. */
+const SURFACE_MARKS_WGSL = `
+fn pagedShadowSurfaceAt(svPosition:vec2f,deviceZ:f32)->vec3f{
+ return (worldAt(svPosition,deviceZ)+pagedShadowMarking.originShiftHigh)+pagedShadowMarking.originShiftLow;
+}
+fn pagedShadowMarkedReceiver(shifted:vec3f,normal:vec3f)->vec3f{
+ let ortho=pagedShadowMarking.isOrtho!=0u;
+ return pagedShadowReceiverPoint(shifted,normal,pagedShadow.normalBias,pagedShadowMarking.shiftedEye,ortho,pagedShadowMarking.viewForward,select(pagedShadowMarking.viewToClip[0][0],1.0,ortho));
+}
+fn pagedShadowMarkSunsAt(position:vec3f,marginSide:vec2f,extraBias:f32){
  let hasMargin=pagedShadowMarking.pageDilation.x>0.0;
  let marginOffset=pagedShadowMarking.pageDilation.x*marginSide;
  for(var index=0u;index<pagedShadowMarking.sunMapCount;index++){
-  pagedShadowMarkPageDirectional(pagedShadowHandleFromId(pagedShadowDirectionalLightIds[index]),position,hasMargin,marginOffset,0.0,${NO_MIN_LEVEL});
+  pagedShadowMarkPageDirectional(pagedShadowHandleFromId(pagedShadowDirectionalLightIds[index]),position,hasMargin,marginOffset,extraBias,${NO_MIN_LEVEL});
  }
 }`
 
 /**
- * The marks of the nearest translucent surface in front of the place a pixel stands in: the layer's
- * depth there (zero for no translucent surface), and the position that depth has at the pixel's own
- * place, marked in every sun's clipmap. The layer is the image's own where the front pass was drawn
- * before the marking (`frontSameImage`: the pixel's own texel); else the image before's
- * (`historySize` its drawn size): the pixel's position, reprojected by the camera of that image
- * into the layer it drew; a point behind that camera or out of the layer has none.
+ * The marks of the nearest translucent surface in front of a pixel: where the front pass drew nearer than the opaque depth, the point
+ * its fragment's trace reads its maps at — that depth's, pushed along the normal the fragment shades with, after its normal map, unless
+ * the surface is thin —, with the depth of field's bias at its own depth, in every sun's clipmap and, where the layer reads them, the
+ * local lights' maps. A texel with no surface is an unlit fragment's, which reads no shadow, but while the front pass's stand-in
+ * stage draws, which writes none for a lit surface that does not reflect: its raw point is then marked.
  */
 const FRONT_MARKING_WGSL = `
-fn pagedShadowMarkTranslucent(svPosition:vec2f,shiftedPosition:vec3f,marginSide:vec2f){
- var texel=vec2i(svPosition);
- if(pagedShadowMarking.frontSameImage==0u){
-  let previous=pagedShadowMarking.previousViewProjection*vec4f(shiftedPosition,1.0);
-  if(!(previous.w>0.0)){return;}
-  let there=clipToFramebuffer(previous,pagedShadowMarking.historySize).xy;
-  if(any(there<vec2f(0.5))||any(there>pagedShadowMarking.historySize-0.5)){return;}
-  texel=vec2i(there);
- }
- let frontZ=textureLoad(frontDepth,texel,${HIZ_FRONT_LAYER},0).r;
- if(!(frontZ>0.0)){return;}
- pagedShadowMarkSunsAt((worldAt(svPosition,frontZ)+pagedShadowMarking.originShiftHigh)+pagedShadowMarking.originShiftLow,marginSide);
+fn pagedShadowMarkTranslucent(coord:vec2i,svPosition:vec2f,deviceZ:f32,marginSide:vec2f){
+ let frontZ=textureLoad(frontDepth,coord,0);
+ if(frontZ==deviceZ){return;}
+ let surface=textureLoad(frontFlags,coord,0).r;
+ let written=(surface&${SURFACE_MODEL_MASK}u)>1u;
+ if(!written&&(pagedShadowMarking.surfaceReads&${MARKED_SURFACE_READS.frontSurface}u)!=0u){return;}
+ var position=pagedShadowSurfaceAt(svPosition,frontZ);
+ if(written&&(surface&${FRONT_THIN_FLAG}u)==0u){position=pagedShadowMarkedReceiver(position,normalize(textureLoad(frontNormals,coord,0).xyz));}
+ let depthHere=pagedShadowViewDepthOfDeviceZ(frontZ,pagedShadowMarking.depthFromDeviceZ);
+ let extraBias=pagedShadowDofResolutionBias(depthHere);
+ pagedShadowMarkSunsAt(position,marginSide,extraBias);
+ if((pagedShadowMarking.surfaceReads&${MARKED_SURFACE_READS.frontLocals}u)!=0u){pagedShadowMarkLocalsAt(position,svPosition,frontZ,depthHere,marginSide,extraBias,vec3f(0.0),false);}
 }`
 
 /**
- * The marks of the water's surface: where the water drew over the pixel, its depth there differs
- * from the scene's, and the position that depth has is marked in every sun's clipmap.
+ * The marks of the water's surface: where the water drew over the pixel, its depth there differs from the scene's. Each kind of light is
+ * marked at the point the water's fragment reads it at: traced (`WATER_RECEIVER`), the point pushed along its shading normal, after its
+ * normal map, with the depth of field's bias; else the raw point its one sample reads, with none.
  */
 const WATER_MARKING_WGSL = `
 fn pagedShadowMarkWater(coord:vec2i,svPosition:vec2f,deviceZ:f32,marginSide:vec2f){
  let waterZ=textureLoad(waterDepth,coord,0);
  if(waterZ==deviceZ){return;}
- pagedShadowMarkSunsAt((worldAt(svPosition,waterZ)+pagedShadowMarking.originShiftHigh)+pagedShadowMarking.originShiftLow,marginSide);
+ let shifted=pagedShadowSurfaceAt(svPosition,waterZ);
+ let depthHere=pagedShadowViewDepthOfDeviceZ(waterZ,pagedShadowMarking.depthFromDeviceZ);
+ var traces=0u;
+ var pushed=shifted;
+ if((pagedShadowMarking.surfaceReads&${MARKED_SURFACE_READS.waterReceivers}u)!=0u){
+  let receiver=textureLoad(waterReceivers,coord,0);
+  traces=u32(receiver.w);
+  pushed=pagedShadowMarkedReceiver(shifted,normalize(receiver.xyz));
+ }
+ let tracedBias=pagedShadowDofResolutionBias(depthHere);
+ let suns=(traces&${WATER_RECEIVER.tracesSuns}u)!=0u;
+ pagedShadowMarkSunsAt(select(shifted,pushed,suns),marginSide,select(0.0,tracedBias,suns));
+ if((pagedShadowMarking.surfaceReads&${MARKED_SURFACE_READS.waterLocals}u)!=0u){
+  let locals=(traces&${WATER_RECEIVER.tracesLocals}u)!=0u;
+  pagedShadowMarkLocalsAt(select(shifted,pushed,locals),svPosition,waterZ,depthHere,marginSide,select(0.0,tracedBias,locals),vec3f(0.0),false);
+ }
 }`
 
 /** The pass's calls of them, before a pixel that is not lit leaves: it marks the surfaces in front
  *  of it all the same. */
 const marksBeforeLit = (front: boolean, water: boolean) =>
-  `${front ? ' pagedShadowMarkTranslucent(svPosition,shiftedPosition,marginSide);\n' : ''}${
+  `${front ? ' pagedShadowMarkTranslucent(coord,svPosition,deviceZ,marginSide);\n' : ''}${
     water ? ' pagedShadowMarkWater(coord,svPosition,deviceZ,marginSide);\n' : ''
   } if(!lit){return;}
 `
@@ -798,6 +828,7 @@ const pixelMarkingHead = (
   front: boolean,
   water: boolean,
   strands: boolean,
+  locals: boolean,
 ) => /* wgsl */ `${strands ? STRANDS_BINDINGS_WGSL : SURFACE_BINDINGS_WGSL}
 @group(1) @binding(3) var<uniform> view:View;
 @group(1) @binding(4) var<storage,read> directLights:DirectLights;
@@ -805,13 +836,14 @@ const pixelMarkingHead = (
 @group(1) @binding(6) var<storage,read> pagedShadowLightIds:array<i32>;
 @group(1) @binding(7) var<storage,read> pagedShadowDirectionalLightIds:array<u32>;
 @group(1) @binding(8) var<uniform> pagedShadowMarking:PagedShadowMarkingParams;
-${front ? FRONT_DEPTH_WGSL : ''}
-${water ? WATER_DEPTH_WGSL : ''}
+${front ? FRONT_LAYER_WGSL : ''}
+${water ? WATER_LAYER_WGSL : ''}
 /** The engine's light \`light\`'s position, translated, as the loop reads it. */
 fn pagedShadowLightShiftedPosition(light:DirectLight)->vec3f{
  return (light.positionRange.xyz+pagedShadowMarking.originShiftHigh)+pagedShadowMarking.originShiftLow;
 }
-${front || water ? MARK_SUNS_WGSL : ''}
+${locals || front || water ? markLocalsText(strands) : ''}
+${front || water ? SURFACE_MARKS_WGSL : ''}
 ${front ? FRONT_MARKING_WGSL : ''}
 ${water ? WATER_MARKING_WGSL : ''}
 @compute @workgroup_size(${PAGED_SHADOW_MARK_PIXELS_GROUP_XY},${PAGED_SHADOW_MARK_PIXELS_GROUP_XY}) fn pagedShadowMarkPagesFromPixels(
@@ -851,38 +883,44 @@ ${strands ? '' : '   if(backfaceCull&&pagedShadowFacesAwayFromSun(worldNormal,pd
   }
  }`
 
-const pixelMarkingLocal = (strands: boolean) => /* wgsl */ `
- // Local lights, over the shadowed lights of the engine's light grid cell (the pruned grid): the pixels
- // of first-person objects where their bias is negative walk none.
- if(!firstPersonPixel||marksFirstPerson){
-  let hasMargin=pagedShadowMarking.pageDilation.y>0.0;
-  let marginOffset=pagedShadowMarking.pageDilation.y*marginSide;
-  let localPosition=pixelPos-pagedShadowMarking.viewRectMin;
-  // The pruned list of the cell (\`pagedShadowPruneLightGrid\`, read as the engine's): the shadowed lights, those with a map of one page last; a pixel without a grid walks every light.
-  let slice=cellSlice(pixelCell(vec2f(localPosition)+0.5,deviceZ));
-  for(var index=0u;index<slice.y;index++){
-   let lightIndex=listedLight(slice,index);
-   // The simple lights follow the scene's in rank and hold no shadow map: none is marked, and a walk of every light ends at the first.
-   if(lightIndex>=directLights.count){if(slice.x==TILE_NO_SLICE){break;}continue;}
-   let light=directLights.items[lightIndex];
-   // A distant light's page is marked by the coarse marking: those come last and end the walk.
-   if(shadowSliceDistant(i32(light.params.y))){if(slice.x==TILE_NO_SLICE){continue;}break;}
-   let handle=pagedShadowHandleFromId(bitcast<u32>(pagedShadowLightIds[lightIndex]));
-   if(!pagedShadowHandleIsValid(handle)){continue;}
-   if(isSun(light)){continue;}
-   let lightShiftedPosition=pagedShadowLightShiftedPosition(light);
-   let d=lightShiftedPosition-shiftedPosition;
-   let rect=isRect(light);
-   if(!localLightReaches(d,light.positionRange.w,light.directionCone.w,light.directionCone.xyz,rect)){continue;}
+/** The marks of a position in the maps of the local lights that reach it, over the shadowed lights of the light grid's cell (the pruned
+ *  grid) at the pixel `svPosition` and the depth `deviceZ`: the opaque pixels', the strands', the translucent layer's and the water's
+ *  one walk. With `backfaceCull`, a light the normal faces away from is left out (never a strand's). */
+const markLocalsText = (strands: boolean) => /* wgsl */ `
+fn pagedShadowMarkLocalsAt(shiftedPosition:vec3f,svPosition:vec2f,deviceZ:f32,sceneDepth:f32,marginSide:vec2f,extraBias:f32${strands ? '' : ',worldNormal:vec3f,backfaceCull:bool'}){
+ let hasMargin=pagedShadowMarking.pageDilation.y>0.0;
+ let marginOffset=pagedShadowMarking.pageDilation.y*marginSide;
+ // The pruned list of the cell (\`pagedShadowPruneLightGrid\`, read as the engine's): the shadowed lights, those with a map of one page last; a pixel without a grid walks every light.
+ let slice=cellSlice(pixelCell(svPosition-vec2f(pagedShadowMarking.viewRectMin),deviceZ));
+ for(var index=0u;index<slice.y;index++){
+  let lightIndex=listedLight(slice,index);
+  // The simple lights follow the scene's in rank and hold no shadow map: none is marked, and a walk of every light ends at the first.
+  if(lightIndex>=directLights.count){if(slice.x==TILE_NO_SLICE){break;}continue;}
+  let light=directLights.items[lightIndex];
+  // A distant light's page is marked by the coarse marking: those come last and end the walk.
+  if(shadowSliceDistant(i32(light.params.y))){if(slice.x==TILE_NO_SLICE){continue;}break;}
+  let handle=pagedShadowHandleFromId(bitcast<u32>(pagedShadowLightIds[lightIndex]));
+  if(!pagedShadowHandleIsValid(handle)){continue;}
+  if(isSun(light)){continue;}
+  let lightShiftedPosition=pagedShadowLightShiftedPosition(light);
+  let d=lightShiftedPosition-shiftedPosition;
+  let rect=isRect(light);
+  if(!localLightReaches(d,light.positionRange.w,light.directionCone.w,light.directionCone.xyz,rect)){continue;}
 ${
   strands
     ? ''
-    : `   // The source radius: a point/spot's emitter radius, a rect's half width.
-   let sourceRadius=select(light.shape.x,length(light.shape.xyz),rect);
-   if(backfaceCull&&pagedShadowFacesAwayFromLocal(d,worldNormal,sourceRadius)){continue;}
+    : `  // The source radius: a point/spot's emitter radius, a rect's half width.
+  let sourceRadius=select(light.shape.x,length(light.shape.xyz),rect);
+  if(backfaceCull&&pagedShadowFacesAwayFromLocal(d,worldNormal,sourceRadius)){continue;}
 `
-}   pagedShadowMarkPageLocal(lightShiftedPosition,!isSpot(light),handle,shiftedPosition,sceneDepth,hasMargin,marginOffset,localExtraBias);
-  }
+}  pagedShadowMarkPageLocal(lightShiftedPosition,!isSpot(light),handle,shiftedPosition,sceneDepth,hasMargin,marginOffset,extraBias);
+ }
+}`
+
+/** The local lights' marks of the pass's own pixel: the pixels of first-person objects where their bias is negative walk none. */
+const pixelMarkingLocal = (strands: boolean) => /* wgsl */ `
+ if(!firstPersonPixel||marksFirstPerson){
+  pagedShadowMarkLocalsAt(shiftedPosition,svPosition,deviceZ,sceneDepth,marginSide,localExtraBias${strands ? '' : ',worldNormal,backfaceCull'});
  }
 }`
 
@@ -892,16 +930,13 @@ ${
  * 3 the engine's deferred `View`, 4 directLights, 5 tileLights (the light grid pruned to the shadowed lights, `pagedShadowPruneLightGrid`), 6 per-light paged shadow map id (i32, -1 none,
  * indexed like `directLights.items`: the light's paged shadow map id), 7 directional paged shadow map ids, 8 `PagedShadowMarkingParams`.
  *
- * `front`, the project switch `shadowTranslucentQuality` above 0 with a front layer in hand: the pass
- * also marks, in every sun's clipmap, the page of the nearest translucent surface that layer holds
- * over the place this pixel stands in. Binding 9 is the layer's depth, the Hi-Z's level 0
- * (`PAGED_SHADOW_FRONT_DEPTH_BINDING`, layer `HIZ_FRONT_LAYER`, zero for none). The image before's layer
- * is reprojected by `previousViewProjection` to its `historySize` and read at the pixel's own place in
- * this image, as the temporal history is; the image's own, drawn before the marking
- * (`frontSameImage`), is read at the pixel. `water`, an image whose thin water drew a depth
- * before the marking: binding 10 is the scene's depth with the water drawn into it
- * (`PAGED_SHADOW_WATER_DEPTH_BINDING`), and where it differs from the pixel's, the water's surface is marked in
- * every sun's clipmap, the suns alone. A pixel that is not lit marks those surfaces alone. Without
+ * `front`, the project switch `shadowTranslucentQuality` above 0 and this image's front pass drawn before
+ * the marking: the pass also marks the pages of the nearest translucent surface over the pixel
+ * (`FRONT_MARKING_WGSL`), read in the layer's depth, flags and normals (`PAGED_SHADOW_FRONT_BINDING`). `water`,
+ * an image whose thin water drew a depth before the marking: it also marks the water's surface
+ * (`WATER_MARKING_WGSL`), read in the scene's depth with the water drawn into it and in the water's
+ * receivers (`PAGED_SHADOW_WATER_BINDING`). Both in the suns' clipmaps and, where those surfaces read them
+ * (`MARKED_SURFACE_READS`), the local lights' maps. A pixel that is not lit marks those surfaces alone. Without
  * them the program has neither the binding nor the code. `throttled`, the compute throttle is on this
  * frame: a sun's clipmap level takes the bias of its own map (`markedLevelText`).
  *
@@ -912,7 +947,7 @@ ${
  * spared the back-face cull and the first-person rules, and reading no surface. Neither the front layer
  * nor the water is marked from them. The pixels are the tile's own.
  *
- * `locals` false leaves the local lights' marks out: the pages of their maps are then marked from the sampled lighting's samples alone
+ * `locals` false leaves the pixels' own local lights' marks out: the pages of their maps are then marked from the sampled lighting's samples alone
  * (`lightSampling/pagedShadowSampleMarkingWgsl.ts`).
  */
 export const pagedShadowPixelPageMarkingWgsl = (
@@ -926,7 +961,7 @@ export const pagedShadowPixelPageMarkingWgsl = (
   const strands = input === 'strands'
   return wgslProgram(
     `${strands ? '@group(1) @binding(0) var hairDepth:texture_2d<f32>;' : '@group(1) @binding(0) var depth:texture_depth_2d;'}
-${pixelMarkingHead(front, water, strands)}${pixelMarkingDirectional(front, water, strands)}${locals ? pixelMarkingLocal(strands) : '\n}'}
+${pixelMarkingHead(front, water, strands, locals)}${pixelMarkingDirectional(front, water, strands)}${locals ? pixelMarkingLocal(strands) : '\n}'}
 `,
     [
       PAGED_SHADOW_HANDLE_WGSL,
@@ -946,7 +981,7 @@ ${pixelMarkingHead(front, water, strands)}${pixelMarkingDirectional(front, water
       WORLD_AT_WGSL,
       FLAT_INDEX_WGSL,
       ceilDivWgsl,
-      ...(front ? [clipToFramebuffer] : []),
+      ...(front || water ? [pagedShadowReceiverPoint] : []),
     ],
   )
 }
