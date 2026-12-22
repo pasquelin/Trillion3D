@@ -47,8 +47,8 @@ pub(super) fn write_fixture(
 }
 
 /// The options a test compiles `source` into `cache` with, a field it needs changed by struct
-/// update: the full scope, simplification off, a budget of one triangle, one thread, 64 MiB and
-/// the BC family.
+/// update: the full scope, simplification off, a budget of one triangle, one thread, 64 MiB, the BC
+/// family and coarse distance fields (`mesh_build`).
 pub(crate) fn options(source: PathBuf, cache: PathBuf) -> Options {
     Options {
         source,
@@ -64,7 +64,7 @@ pub(crate) fn options(source: PathBuf, cache: PathBuf) -> Options {
         materials: crate::MaterialOptions::read(None, None, None),
         voxelize: crate::VoxelizeOptions::read(None),
         partition_grid: crate::PartitionGrid::read(&serde_json::Map::new()),
-        mesh_build: crate::MeshBuildOptions::read(None),
+        mesh_build: mesh_build(json!({})),
         object_settings: crate::ObjectSettings::read(None),
         lightmap_bake: crate::LightmapBakeOptions::read(None),
         hair_strands: crate::HairOptions::read(None, None),
@@ -72,6 +72,22 @@ pub(crate) fn options(source: PathBuf, cache: PathBuf) -> Options {
         cancelled: Arc::new(AtomicBool::new(false)),
     }
 }
+
+/// The mesh build settings `job` names, each mesh's distance field held to 32 voxels an axis unless
+/// it says otherwise: two bricks an axis, still a field of several bricks and mips. At the default,
+/// 256, the fields take most of the time of a compile that is about something else; a test about the
+/// fields takes `MeshBuildOptions::read`.
+pub(crate) fn mesh_build(mut job: Value) -> std::result::Result<crate::MeshBuildOptions, String> {
+    let settings = job.as_object_mut().expect("the settings, an object");
+    let resolution = crate::distance_field::abi::DISTANCE_FIELD_MAX_RESOLUTION_SETTING;
+    settings.entry(resolution).or_insert(json!(32));
+    crate::MeshBuildOptions::read(Some(&job))
+}
+
+/// The side of the atlases the test chains bake, texels: at the default, 1024, the views and the
+/// atlas of each actor take longer than all the rest of a compile on a device the processor
+/// emulates, the CI's.
+pub(crate) const ATLAS_SIDE: usize = 128;
 
 /// The chain the world tests build: HLOD 0 instanced, then three approximated layers whose meshes
 /// get a cluster DAG (`clusterDag`, off by default), each building the next's actors on a grid
@@ -81,10 +97,11 @@ pub(crate) fn hlod_chain() -> crate::Hlod {
         "layers": [
             {"name": "hlod0", "builder": "instanced", "parent": "hlod1"},
             {"name": "hlod1", "builder": "approximate", "parent": "hlod2", "cellSize": 512,
-                "loadingRange": 1024, "clusterDag": true},
+                "loadingRange": 1024, "clusterDag": true, "textureSize": ATLAS_SIDE},
             {"name": "hlod2", "builder": "approximate", "parent": "hlod3", "cellSize": 1024,
-                "loadingRange": 2048, "clusterDag": true},
-            {"name": "hlod3", "builder": "approximate", "spatiallyLoaded": false, "clusterDag": true}
+                "loadingRange": 2048, "clusterDag": true, "textureSize": ATLAS_SIDE},
+            {"name": "hlod3", "builder": "approximate", "spatiallyLoaded": false, "clusterDag": true,
+                "textureSize": ATLAS_SIDE}
         ],
         "default": "hlod0"
     });
