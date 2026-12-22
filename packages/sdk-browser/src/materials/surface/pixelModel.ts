@@ -86,6 +86,10 @@ export const holdsPixelModels = (
   (surface.modelFromGraph !== false && !!surface.graph?.outputs.shadingModel) ||
   (surface.shadingModel !== undefined && surface.shadingModel !== GRAPH_SHADING_MODELS.unlit)
 
+/** Whether `surface` is of the toon model, which no graph picks. */
+export const isToonSurface = (surface: Pick<VisMaterial, 'shadingModel'>) =>
+  surface.shadingModel === PIXEL_MODEL.toon
+
 /** Whether a pixel of shading model `shading` (none: the physical one) reflects: neither the hair, whose fibres have no specular lobe
  *  (`surfaceReflects`), nor the unlit model, which no light, bounce or reflection reaches. The CPU's twin of the forward programs' rule
  *  (`blendUnreflecting`, `frontReflects`). */

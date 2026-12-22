@@ -5,8 +5,9 @@ import { filmSettings } from '../finish/settings.ts'
 import type { HeldExposure } from '../../../../sdk-core/src/contracts/exposureManual.ts'
 import { UNIT_EXPOSURE } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import { heldExposureOf } from './applied.ts'
-import { exposureSettings } from './frame.ts'
+import { exposureMeasured, exposureSettings } from './frame.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
+import { families } from '../../session/host/families.ts'
 import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
 
 /**
@@ -48,8 +49,9 @@ const LEAST = 1e-6
 
 /** A view's pre-exposure: its image's (`PreExposure`), and the number of its last image submitted
  *  (`drawn`), which the next image's `previous` is — a frame dropped wrote nothing what is kept
- *  holds —, kept by `keep` once that image is submitted (`commitOnSubmit`). */
-type PreState = PreExposure & { drawn: number; keep: () => void }
+ *  holds —, kept by `keep` once that image is submitted (`commitOnSubmit`); `standsIn`, whether the
+ *  exposure held is the one of a measure whose code is not there yet (`heldThisImage`). */
+type PreState = PreExposure & { drawn: number; keep: () => void; standsIn: boolean }
 const states = new WeakMap<object, PreState>()
 
 /** The pre-exposure state of the view keyed `key`, made at its first image. */
@@ -63,6 +65,7 @@ function stateOf(key: object) {
     exposure: 1,
     held: undefined,
     drawn: 1,
+    standsIn: false,
     keep: () => void (state.drawn = state.now),
   }
   states.set(key, state)
@@ -91,6 +94,20 @@ function preExposureNow(rt: WebgpuPagesRuntime, { exposure, held }: PreExposure)
   return Math.max(exposure * Math.max(tintLuminance(rt), 1e-4) * local, LEAST)
 }
 
+/** The exposure held for this image (`heldExposureOf`). A view that comes to measure its exposure after
+ *  images shown at one keeps that one while the measure's code is on its way — no round of it
+ *  refused, which may never end: the stand-in is then held, as `heldExposureOf` says —, as while its programs
+ *  compile (`PreExposure.shown`): the exposure that stands in for a measure is another number, and
+ *  would light the image anew before the measure draws. A view that opens so has shown none. */
+function heldThisImage(rt: WebgpuPagesRuntime, state: PreState) {
+  const held = heldExposureOf(rt)
+  const waits = !!held && exposureMeasured(rt)
+  if (waits && !state.standsIn && rt.gpu.exposure?.last && !families.autoExposure.refused())
+    return undefined
+  state.standsIn = waits
+  return held
+}
+
 /** The pre-exposure of the view's image: the one `beginPreExposure` fixed, 1 before it. */
 export const preExposureOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>): PreExposure =>
   states.get(viewKey(rt.gpu)) ?? UNIT
@@ -106,7 +123,7 @@ export function beginPreExposure(rt: WebgpuPagesRuntime, encoder: GPUCommandEnco
   state.previous = state.drawn
   // A reference's samples keep the pre-exposure and the exposure their first was drawn at (`ViewOverrides.mean`).
   if (rt.views.active.overrides.mean) return state
-  state.held = heldExposureOf(rt)
+  state.held = heldThisImage(rt, state)
   state.exposure = state.held ? state.held.exposure : rt.gpu.exposure?.last || UNIT_EXPOSURE
   state.now = preExposureNow(rt, state)
   state.shown = state.exposure / state.now

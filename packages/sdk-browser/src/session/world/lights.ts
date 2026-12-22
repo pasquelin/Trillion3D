@@ -17,6 +17,8 @@ import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 type LightApi = {
   addLight(light: SceneLight): void
   setLight(id: string, patch: Partial<Omit<SceneLight, 'id'>>): void
+  /** Gives the light of `light.id`, there already, this record whole. */
+  replaceLight(light: SceneLight): void
   removeLight(id: string): void
 }
 
@@ -210,12 +212,10 @@ function sync(
       state.pictures.set(record.sourceTexture, pictureOf(light)!)
     if (last && sameLightRecord(last.record, record)) continue
     // A lamp keeping its members is written in its slot; one gaining or losing one is
-    // written anew, so no member of its former record survives.
+    // given its record whole, so no member of the former one survives.
     if (last && sameKeys(last.record, record)) api.setLight(id, record)
-    else {
-      if (last) api.removeLight(id)
-      api.addLight(record)
-    }
+    else if (last) api.replaceLight(record)
+    else api.addLight(record)
     stored.set(light, { id, record })
   }
   return state.surrounding ? sh : undefined

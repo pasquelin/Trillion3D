@@ -118,6 +118,16 @@ export function viewClosureMax(rt: WebgpuPagesRuntime) {
  */
 export const supportsMultipleClosures = (rt: WebgpuPagesRuntime) => viewClosureMax(rt) > 1
 
+/** Whether `surface` makes the view's pixels hold several closures as it comes, by the count
+ *  `viewClosureMax` takes of it: never where the settings alone say how many they hold. */
+export function bringsClosures(rt: WebgpuPagesRuntime, surface: Parameters<typeof programOf>[0]) {
+  if (surface.graph?.closureRoot === undefined) return false
+  const { limit, countFromMaterial } = closuresOf(rt)
+  if (!countFromMaterial || limit < 2) return false
+  const program = programOf(surface, undefined, limit)
+  return isProgram(program) && closureSlotsOf(program.compiled) > 1
+}
+
 /** The most closures any surface of the scene has: below two, no pixel holds several, whatever the record is sized for. */
 export function mostClosures(rt: WebgpuPagesRuntime) {
   viewClosureMax(rt)
