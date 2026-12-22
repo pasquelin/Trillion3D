@@ -8,7 +8,7 @@ use super::grid::{Grid, MipGrid};
 use super::samples::directions;
 use super::scene::Scene;
 use super::DistanceFieldSettings;
-use crate::hlod::flatten::gpu::{device, failed};
+use crate::hlod::flatten::gpu::device;
 use crate::plugins::scene::cancel;
 use rayon::prelude::*;
 use std::sync::atomic::AtomicBool;
@@ -145,18 +145,11 @@ pub(super) fn assemble(
     }
 }
 
-/// Whether the machine's device measures a field faster than the CPU: refused when none opens, or
-/// when the processor emulates the one that does (`emulated`).
-fn worthwhile() -> crate::Result<()> {
-    emulated(device()?.software())
-}
-
-/// The refusal of a device the processor emulates, named `software`: it shares the cores of the
-/// CPU's walk and runs every voxel the slower way, to the same bytes.
-pub(super) fn emulated(software: Option<&str>) -> crate::Result<()> {
-    software.map_or(Ok(()), |name| {
-        Err(failed(format!("the processor emulates the adapter {name}")))
-    })
+/// Why a field is measured on the CPU although a device opened, none when the device is a GPU: the
+/// processor emulates the adapter named `software`, so its kernel shares the cores of the CPU's walk
+/// and runs every voxel the slower way, to the same bytes.
+pub(super) fn emulated(software: Option<&str>) -> Option<String> {
+    software.map(|name| format!("the processor emulates the adapter {name}"))
 }
 
 /// The field of `scene` at the grid its box and `settings` give: its voxels measured on the GPU,
@@ -183,19 +176,23 @@ pub(super) fn build_box(
 ) -> crate::Result<Field> {
     let (grid, mips) = grids_over(scene, (low, high), settings);
     let rays = directions();
-    let (measured, reason, remeasured) =
-        match worthwhile().and_then(|()| gpu::measure(scene, &mips, &rays, cancelled)) {
-            Ok((measured, remeasured)) => (measured, None, remeasured),
+    let slower = device().ok().and_then(|open| emulated(open.software()));
+    let refused = match slower {
+        Some(reason) => reason,
+        None => match gpu::measure(scene, &mips, &rays, cancelled) {
+            Ok((measured, remeasured)) => {
+                return Ok(Field {
+                    remeasured,
+                    ..assemble((&grid, &mips), measured, scene.mostly_two_sided)
+                })
+            }
             Err(refused) if refused.stops_job() => return Err(refused),
-            Err(refused) => (
-                on_cpu(scene, &mips, &rays, cancelled)?,
-                Some(refused.to_string()),
-                0,
-            ),
-        };
+            Err(refused) => refused.to_string(),
+        },
+    };
+    let measured = on_cpu(scene, &mips, &rays, cancelled)?;
     Ok(Field {
-        on_cpu: reason,
-        remeasured,
+        on_cpu: Some(refused),
         ..assemble((&grid, &mips), measured, scene.mostly_two_sided)
     })
 }
