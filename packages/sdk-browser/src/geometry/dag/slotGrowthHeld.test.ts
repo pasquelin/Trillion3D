@@ -75,6 +75,17 @@ const flagWords = ({ gpu }: Run) =>
     ],
   )
 
+test('a cut lists no more pages than its roots name, whatever slots it takes', async () => {
+  const { cut, selection } = await seatsOf(30, 8, 100),
+    { names } = cut.slots!
+  assert.ok(names < cut.pageCount, 'names kept for the slots to come')
+  assert.equal(
+    dagFlagShape(cut, undefined, cut.slots!.most).candCap,
+    dagFlagShape({ ...cut, slots: undefined, pageCount: names }).candCap,
+  )
+  selection.dispose()
+})
+
 test('the flags hold the pages a cut lists, not each name kept, and grow with the slots', async () => {
   const run = await seatsOf(30, 8, 100),
     { cut, seats, cells } = run,
