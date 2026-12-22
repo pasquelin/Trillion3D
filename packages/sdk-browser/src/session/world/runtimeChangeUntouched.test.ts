@@ -117,6 +117,12 @@ function plainOf(t: test.TestContext, world: Opened & { first?: Change }, plain 
   return plains.get(key)!
 }
 
+/** The table of a capture's views names each primitive by its rank in the cut, given in the order the
+ *  meshes answered as the world opened: two plays of one world may number the same two either way. */
+const RANKS = /^write undefined to Trillion3D imprint capture views /
+const imageOf = (frames: Work[][], until: number) =>
+  reachingImage(frames.slice(0, until)).map((said) => said.filter((words) => !RANKS.test(words)))
+
 /** What `one` hands that `other` does not, `beside` left out. */
 const missing = (one: string[], other: string[], beside: readonly RegExp[]) =>
   one.filter((said) => !other.includes(said) && !beside.some((words) => words.test(said)))
@@ -130,13 +136,13 @@ for (const [name, row] of Object.entries(ROWS))
       const { frames, arrived, lands } = await play(t, world, change, shows)
       const until = staged ? lands[0] : arrived
       assert.ok(until > 0, `images before the swap: ${until}`)
-      const [a, b] = [without.frames, frames].map((all) => reachingImage(all.slice(0, until)))
+      const [a, b] = [without.frames, frames].map((all) => imageOf(all, until))
       for (let i = 0; i < until; i++) {
         assert.ok(b[i].length, `frame ${i} draws`)
         assert.deepEqual(missing(a[i], b[i], beside), [], `frame ${i}: gone`)
         assert.deepEqual(missing(b[i], a[i], beside), [], `frame ${i}: come`)
         if (!beside.length) assert.deepEqual(b[i], a[i], `frame ${i}`)
       }
-      const [c, d] = [without.frames, frames].map((all) => reachingImage(all.slice(0, arrived + 1)))
+      const [c, d] = [without.frames, frames].map((all) => imageOf(all, arrived + 1))
       assert.ok(missing(d[arrived], c[arrived], beside).length, 'the change is then in the image')
     })
