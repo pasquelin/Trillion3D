@@ -76,7 +76,7 @@ fn baking(options: Options) -> Options {
     let job = json!({"trimmedError":1.0,"displacementMaps":maps});
     Options {
         ram_budget_mb: crate::DEFAULT_RAM_BUDGET_MB,
-        mesh_build: crate::MeshBuildOptions::read(Some(&job)),
+        mesh_build: mesh_build(job),
         ..options
     }
 }

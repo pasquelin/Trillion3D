@@ -89,13 +89,23 @@ jobs:
         env:
           TRILLION3D_BASE_REF: origin/${{ github.base_ref || github.ref_name }}
 
-  # Clippy and the Rust tests, beside the unit shards. The Rust tests read the scene caches the
-  # release compiler cooks, so this job builds both too (`scripts/check/validate-steps.ts`).
+  # Clippy, the shipped compiler and the Rust tests, beside the unit shards. Four runners share the
+  # tests (`scripts/native/test-share.ts`); Clippy and the compiler, which no Rust test reads, have
+  # their own (`scripts/check/validate-steps.ts`).
   native:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [lint, build, 1/4, 2/4, 3/4, 4/4]
+    # The same in every part: they read one key.
+    outputs:
+      hit: ${{ steps.native.outputs.hit }}
+      key: ${{ steps.native.outputs.key }}
+      path: ${{ steps.native.outputs.path }}
     steps:
       # The compiler links native Jolt from the physics library, a submodule (`physics-cook`,
       # `build.rs`).
@@ -107,7 +117,7 @@ jobs:
         with:
           components: clippy, rustfmt
       # A hit means a green run already linted, built and tested these exact sources: nothing left
-      # to run. The save is a separate step after the gates, so a red run never publishes it.
+      # to run. `native-save` publishes it once every part is green, so a red run never does.
       - uses: ./.github/actions/native-cache
         id: native
         with:
@@ -115,26 +125,60 @@ jobs:
           lookup-only: true
       - if: steps.native.outputs.hit != 'true'
         uses: ./.github/actions/node
-      # Dependency crates of the three crates (`lint:native` runs Clippy on each, from its own
-      # `Cargo.lock` into its own `target/`).
+      # Dependency crates of our crates (`lint:native` runs Clippy on each, from its own `Cargo.lock`
+      # into its own `target/`). Clippy's artefacts are neither the compiler's nor the tests': one
+      # entry each, saved once.
       - uses: Swatinem/rust-cache@v2
         if: steps.native.outputs.hit != 'true'
         with:
           workspaces: |
             packages/asset-compiler-rust
+            packages/geometry-rust
             packages/page-codec-wasm
             packages/math/rust
+          key: ${{ contains(matrix.part, '/') && 'tests' || matrix.part }}
+          save-if: ${{ !contains(matrix.part, '/') || matrix.part == '1/4' }}
       # The compile's HLOD steps run on a GPU (`hlod/flatten/gpu.rs`), which the Rust tests drive: a
-      # runner has none, Mesa's software Vulkan stands in for it, slower: two hours for the job.
-      - if: steps.native.outputs.hit != 'true'
+      # runner has none, Mesa's software Vulkan stands in for it, slower.
+      - if: steps.native.outputs.hit != 'true' && contains(matrix.part, '/')
         run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
-      - if: steps.native.outputs.hit != 'true'
+      - if: steps.native.outputs.hit != 'true' && matrix.part == 'lint'
+        run: pnpm run validate --group native-lint
+      - if: steps.native.outputs.hit != 'true' && matrix.part == 'build'
+        run: pnpm run validate --group native-build
+      - if: steps.native.outputs.hit != 'true' && contains(matrix.part, '/')
         run: pnpm run validate --group native
-      - uses: actions/cache/save@v4
-        if: steps.native.outputs.hit != 'true'
+        env:
+          TRILLION3D_TEST_SHARD: ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: steps.native.outputs.hit != 'true' && matrix.part == 'build'
         with:
+          name: native-compiler
           path: ${{ steps.native.outputs.path }}
-          key: ${{ steps.native.outputs.key }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  # Saves the compiler of sources whose every `native` part is green, for the runs that follow.
+  native-save:
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      COMPILER: ${{ needs.native.outputs.path }}
+    steps:
+      - uses: actions/download-artifact@v4
+        if: needs.native.outputs.hit != 'true'
+        with:
+          name: native-compiler
+      # An artifact keeps neither the folder nor the mode of a file alone.
+      - if: needs.native.outputs.hit != 'true'
+        run: install -D -m 755 "$(basename "$COMPILER")" "$COMPILER"
+      - uses: actions/cache/save@v4
+        if: needs.native.outputs.hit != 'true'
+        with:
+          path: ${{ needs.native.outputs.path }}
+          key: ${{ needs.native.outputs.key }}
 
   # The unit suite, split into shards of the same file list (`node --test --test-shard`); it drives
   # the compiled compiler and reads `dist/`, so each shard has both (`scripts/check/validate-steps.ts`).
@@ -157,7 +201,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         id: rust
       # On a hit the restored binary replaces the release build; on a miss each shard builds it
-      # rather than wait for the `native` job, which alone publishes it once its gates pass: on a
+      # rather than wait for `native-save`, which alone publishes it once the gates pass: on a
       # Rust change, runner minutes (free on this public repository) bought for minutes of waiting.
       - uses: ./.github/actions/native-cache
         id: native
@@ -177,7 +221,7 @@ jobs:
   # jobs above are split into. A group that failed, was cancelled or never ran fails it; a code
   # group may be skipped only when `changes` found a documentation-only change.
   validate:
-    needs: [changes, quick, typescript, native, unit]
+    needs: [changes, quick, typescript, native, native-save, unit]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

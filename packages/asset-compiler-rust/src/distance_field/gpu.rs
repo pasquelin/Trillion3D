@@ -18,8 +18,10 @@
 //! The mesh's tree must fit one storage binding and the walk's stack: a mesh that does not has no
 //! GPU build — its rays would have to meet the nearest triangle over several bindings, each ray's
 //! first hit kept across them —, and neither has a device that does not open or a batch that fails.
-//! Any of them returns an error, and the field is built on the CPU (`build.rs`). One mesh runs on
-//! the device at a time; a worker waiting for its turn takes the pool's other work (`turn.rs`).
+//! Any of them returns an error, and the field is built on the CPU (`build.rs`), as it is on a device
+//! the processor emulates, which runs the kernel far slower than the CPU's own walk
+//! (`build::emulated`). One mesh runs on the device at a time; a worker waiting for its turn takes
+//! the pool's other work (`turn.rs`).
 //!
 //! Precision: the GPU's field is the CPU's, byte for byte. Positions are taken about the box centre
 //! in single precision, about `6·10⁻⁸ R` of rounding for a box of half size `R`; a triangle's unit
