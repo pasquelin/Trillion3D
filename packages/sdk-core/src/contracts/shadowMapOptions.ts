@@ -1157,7 +1157,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * does; a write after the open is refused by name, the value left) and written by no quality level.
  * `shadowTranslucentQuality` is 0, a single sample of the light's map at the surface's point, or 1,
  * the receiver's full trace the opaque projection runs and a dither on the share in a penumbra, and
- * the sun's pages marked as well for the nearest translucent surface the image before drew in front of
+ * the pages of the lights it reads marked as well for the nearest translucent surface in front of
  * each pixel (the pages the opaque pixels ask do not hold a translucent surface's place); any value
  * past 1 is refused.
  * `shadowTranslucentLocalLights` says whether a point, spot or rectangle light's shadow reaches a
