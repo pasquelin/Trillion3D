@@ -85,22 +85,10 @@ export function createJobHeap<T extends Queued>() {
 export type JobHeap<T extends Queued> = ReturnType<typeof createJobHeap<T>>
 
 /**
- * The first job of `heap` the transfer budget lets go, taken out, or `undefined`: those it passes
+ * The first job of `heap` the transfer budget lets go, left where it stands, or `undefined`: those it passes
  * over stay where they are. The first transfer always leaves: without it nothing would move when a
  * single page exceeds the budget.
  */
-export function takeAdmissible<T extends Queued>(
-  heap: JobHeap<T>,
-  active: number,
-  activeBytes: number,
-  maxTransferBytes: number,
-) {
-  const job = firstAdmissible(heap, active, activeBytes, maxTransferBytes)
-  if (job) heap.remove(job)
-  return job
-}
-
-/** The job `takeAdmissible` takes, left where it stands. */
 export function firstAdmissible<T extends Queued>(
   heap: JobHeap<T>,
   active: number,
