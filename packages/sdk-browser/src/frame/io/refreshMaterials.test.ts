@@ -17,10 +17,12 @@ import { materialRecordsSent } from '../../materials/table/materialRecordsSent.f
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND, writtenBytes } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 import { backendOf, quadScene, camera, disposeQuadRun } from '../backend/testScenes.fixture.ts'
 import { PAGE_INFO } from '../../visibility/pageInfo.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { landWhenTold } from '../../materials/table/materialTable.fixture.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { failures, world } from '../prepare/sharedPages.fixture.ts'
@@ -102,6 +104,7 @@ test('an opaque surface turned masked cuts every cluster of its material', async
   installGpuGlobals()
   const fixture = quadScene(),
     { device, buffers } = fakeDevice(BACKEND)
+  gateCompiles(device, { auto: true })
   const backend = backendOf({
     ...fixture,
     gpuDevice: device,
@@ -119,19 +122,27 @@ test('an opaque surface turned masked cuts every cluster of its material', async
     await backend.prepare()
     backend.render(camera())
     assert.equal(masked(), false)
+    await pipelinesSettled(device)
+    // From here a compile lands when the test says.
+    const { land } = gateCompiles(device)
     fixture.material.alphaTest = 0.5
     surfaceWritten(fixture.material)
     backend.refreshMaterials?.(true, { surfaces: [fixture.material], from: 'opaque', to: 'mask' })
-    // The masked class compiles off the frame, never asked by it: the image is drawn with the
-    // class and the record the clusters wore (`materialHold.ts`), and the image after the class
-    // landed cuts them.
-    backend.render(camera())
-    await backend.flush()
+    // The masked class compiles off the frame, never asked by it: the images are drawn with the
+    // class and the record the clusters wore (`materialHold.ts`).
+    for (let image = 0; image < 3; image++) {
+      backend.render(camera())
+      await turns(1)
+    }
+    assert.equal(pipelinesSettled(device, true), undefined, 'no frame waits for the class')
     assert.equal(masked(), false, 'drawn as it was while the masked class compiles')
-    // Every compile the device was asked landed, the masked class's among them.
-    await pipelinesSettled(device)
-    backend.render(camera())
-    await backend.flush()
+    // A page's read waits for the class (`barrierAnswer`): the image it takes cuts them.
+    let read = false
+    const flushed = backend.flush().then(() => (read = true))
+    await turns(5)
+    assert.equal(read, false, 'the read waits for the class')
+    await land()
+    await flushed
     assert.equal(masked(), true, 'every cluster of the material cuts at its cutoff')
   } finally {
     disposeQuadRun(backend, fixture)
