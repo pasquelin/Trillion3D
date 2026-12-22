@@ -114,6 +114,10 @@ export interface PassSlotCode {
    *  arrived by the preparation's end has them made for the first image, one after it holds the
    *  frame that binds them on them, as any program a frame binds. */
   ask?(rt: WebgpuPagesRuntime, device: GPUDevice): void
+  /** Whether its programs for pixels that hold several closures ended compiling, landed or refused:
+   *  each started where it was not, swapped in, no frame held. What the first surface of several
+   *  closures waits for, before the view's pixels hold them (`../prepare/surfacePrograms.ts`). */
+  closuresLanded?(rt: WebgpuPagesRuntime, device: GPUDevice): boolean
   /** Whether the image it prepared at its `litImage` point stands in for the lit image
    *  (`slotsReplaceLighting`): the lighting is set up all the same, and not drawn. */
   replacesLighting?(rt: WebgpuPagesRuntime): boolean

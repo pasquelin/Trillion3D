@@ -1,4 +1,6 @@
 // The changes the run-time ledger plays (`runtimeChangeHolds.test.ts`, `runtimeChangeEarly.test.ts`).
+import '../../materials/graph/compilerHeld.fixture.ts'
+import { slabOf } from '../../materials/graph/tinted.fixture.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -33,6 +35,13 @@ const CLASS = /shade_cs/,
   LOBED = /^(DIRECT|BOUNCE)_(?!.*LOBELESS)/,
   RAYS = /^(DIRECT|BOUNCE)_(?!.*CONTACTLESS)/,
   WIDE = /^(DIRECT|BOUNCE)_(?!NARROW)/
+
+/** A graph whose surface mixes two closures side by side. */
+const closures = () => {
+  const graph = material.graph('surface')
+  graph.closures(graph.horizontalMix(slabOf(graph, 1), slabOf(graph, 2), graph.constant(0.3)))
+  return graph
+}
 
 /**
  * A change, and what tells it is in the image: not before its programs landed, and there at the end.
@@ -175,6 +184,20 @@ export const ROWS: Record<string, Row> = {
     change: (s) =>
       (s.cube.material = material.meshStandard({ shadingModel: 'subsurfaceProfile' } as never)),
     shows: binds(/subsurface/i),
+  },
+  'a surface of several closures': {
+    change: (s) => put(s, material.meshStandard({ graph: closures() })),
+    shows: (seen) =>
+      drawn(seen) && binds(/_CLOSURES_/)(seen) && binds(/classifyClosureTiles/)(seen),
+  },
+  'a graph of several closures put on in place': {
+    change: (s) => void (s.paint.graph = closures()),
+    shows: (seen) => binds(/_CLOSURES_/)(seen) && binds(/classifyClosureTiles/)(seen),
+  },
+  'a coated object beside one of several closures': {
+    first: (s) => put(s, material.meshStandard({ graph: closures() })),
+    change: (s) => put(s, material.meshPhysical({ clearcoat: 1 })),
+    shows: drawn,
   },
   'a displaced surface': {
     change: (s) =>

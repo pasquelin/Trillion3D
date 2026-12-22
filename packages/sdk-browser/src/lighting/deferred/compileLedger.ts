@@ -194,6 +194,14 @@ export const programStarted = (
   gate: LandingGate,
 ) => compiledOrStarted(device, pipeline, gate, CAUSE.programLanded)
 
+/** Whether `pipeline`'s compile ended, landed or refused; one that did not is started and swapped in
+ *  (`programStarted`): what a hold no frame waits on reads of each program it waits for. */
+export const programEnded = (
+  device: GPUDevice,
+  pipeline: Parameters<typeof compiledOrStarted>[1],
+  gate: LandingGate,
+) => programStarted(device, pipeline, gate) || !pipeline.pending
+
 /** `compiledOrSwapped` for a program an image is drawn without while it compiles, its landing told
  *  `gate` as such (`CAUSE.programLanded`): one function, no closure made at each image's ask. */
 export const programSwapped = (

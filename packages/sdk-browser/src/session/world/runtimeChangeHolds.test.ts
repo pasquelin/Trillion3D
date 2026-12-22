@@ -19,6 +19,7 @@ for (const [name, { change, shows, ahead, first, ...world }] of Object.entries(R
     if (first) await s.changed(first)
     const { held, arrived, bound } = await s.changed(change, shows)
     assert.deepEqual(held, [])
+    assert.ok(!bound.some((name) => /unlitSurfaceMain/.test(name)), 'the scene keeps its light')
     assert.ok(arrived >= 0, `the change never came; bound since: ${bound.join(', ')}`)
     assert.equal(arrived < LATE, !!ahead, `the change came at frame ${arrived}`)
   })

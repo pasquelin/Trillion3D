@@ -121,7 +121,7 @@ export async function objectClassesCompiled(
     // for them (`sessionClasses`).
     const own = displacementOn(rt) ? [...joining.displaced] : []
     const { classes, keys, displaced } = joiningClasses(vis, joining, displacedKeys(rt), own)
-    const lit = litNeedsPending(rt, litNeedsOfPages(pages))
+    const lit = litNeedsPending(rt, litNeedsOfPages(rt, pages))
     await Promise.allSettled([compiledClasses(classes, keys, !!rt.surfaceAtlas, displaced), lit])
     // Asked again: one that failed leaves the wait to its stand-in's.
     if (lit) continue
