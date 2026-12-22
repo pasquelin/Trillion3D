@@ -127,26 +127,28 @@ export const levelOf = (word: number) => ({
 
 type Opened = ReturnType<typeof openRecords>
 
+/** The record of a bundle at `at` of `bytes`, which every version lays alike: where its bytes start,
+ *  counted as its version does, their length and digest, how many pages it holds and the bundles it
+ *  needs. */
+export function bundleRecord(bytes: Uint8Array, { word, list }: Opened, at: number) {
+  return {
+    start: uint64FromWords(word(at), word(at + 4)),
+    ...{ bytes: word(at + 8), count: word(at + 12) },
+    needs: list(at + 16),
+    sha256: hexOfBytes(bytes.subarray(at + 24, at + BUNDLE)),
+  }
+}
+
 /** The table's bundles, each laid where the last ended from the binary's start and naming only
  *  bundles of the table, and the end of the last. */
-function tableBundles(bytes: Uint8Array, { word, list }: Opened, count: number, header: number) {
+function tableBundles(bytes: Uint8Array, file: Opened, count: number, header: number) {
   let end = 0
   const bundles = Array.from({ length: count }, (_, rank) => {
-    const at = header + rank * BUNDLE,
-      dependencies = list(at + 16)
-    if (uint64FromWords(word(at), word(at + 4)) !== end)
-      refuseWorldRoots(`bundle ${rank} is not the next range`)
-    if (!below(dependencies, count)) refuseWorldRoots(`bundle ${rank} dependencies`)
-    const offset = end
-    end += word(at + 8)
-    const sha256 = hexOfBytes(bytes.subarray(at + 24, at + BUNDLE))
-    return {
-      offset,
-      bytes: word(at + 8),
-      sha256,
-      count: word(at + 12),
-      dependencies: [...dependencies],
-    }
+    const { start, needs, ...held } = bundleRecord(bytes, file, header + rank * BUNDLE)
+    if (start !== end) refuseWorldRoots(`bundle ${rank} is not the next range`)
+    if (!below(needs, count)) refuseWorldRoots(`bundle ${rank} dependencies`)
+    end += held.bytes
+    return { offset: start, ...held, dependencies: [...needs] }
   })
   return { bundles, end }
 }
