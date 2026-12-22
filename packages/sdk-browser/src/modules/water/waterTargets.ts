@@ -61,6 +61,8 @@ export interface WaterTargets {
   paramInts: Uint32Array<ArrayBuffer>
   /** The image (`WebgpuRun.frame`) the water's depth was drawn ahead of the lights for, or 0 (`encodeWaterDepth` notes it). */
   depthAheadFor: number
+  /** Whether that depth pass wrote the water's receivers into `normals` (`fsWaterReceiver`). */
+  receiversAhead: boolean
   /** Whether the words the settings give the uniform were written, and for which separation. */
   written: boolean
   separate: boolean
@@ -125,6 +127,7 @@ function createTargets(
     paramWords,
     paramInts: new Uint32Array(paramWords.buffer),
     depthAheadFor: NEVER_SEEN,
+    receiversAhead: false,
     written: false,
     separate: false,
     masked: false,
@@ -248,10 +251,10 @@ export function waterTargetsOf(rt: WebgpuPagesRuntime, device: GPUDevice): Water
   ))
 }
 
-/** The scene's depth with the water drawn into it, where the water's depth pass was drawn ahead of this
- *  image's lights, so that the sun's page marking reads it (`pagedShadowPixelPageMarkingWgsl` `water`). Targets
+/** The water's targets, the scene's depth with the water drawn into it and its receivers among them, where the water's depth pass was drawn ahead of this
+ *  image's lights, so that the page marking reads them (`pagedShadowPixelPageMarkingWgsl` `water`). Targets
  *  remade since hold none. */
 export function waterDepthMarked(rt: WebgpuPagesRuntime) {
   const targets = rt.blendState.waterTargets
-  return targets?.depthAheadFor === rt.run.frame ? targets.views.waterDepth : undefined
+  return targets?.depthAheadFor === rt.run.frame ? targets : undefined
 }

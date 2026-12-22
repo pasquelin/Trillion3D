@@ -12,10 +12,10 @@
  * the first single-page light, which the coarse marking marks; the projection reads the same grid.
  * Where the project traces the translucent surfaces' shadow (`shadowTranslucentQuality`) and a
  * translucent front layer is in hand (`PagedShadowMarkingFront`), and where the thin water drew a depth
- * before the marking (`PagedShadowMarkingView.water`), that pass is the program that also marks the suns'
- * pages of the surface that layer holds in front of each pixel, and of the water's surface.
- * The froxel marking marks the water's surface in a second pass of its own, the suns' pages alone
- * (`froxel/froxelMarking.ts`).
+ * before the marking (`PagedShadowMarkingView.water`), that pass is the program that also marks the pages
+ * of the surface that layer holds in front of each pixel, and of the water's surface: the suns', and the
+ * local lights' where those surfaces read them (`PagedShadowMarkingView.translucentLocals`).
+ * The froxel marking marks the water's surface in a second pass of its own (`froxel/froxelMarking.ts`).
  *
  * Per-page passes (the page table clears) go through a per-page dispatcher: ids
  * binned by their finest mip level (`pagedShadowCachePerPageBins`), uploaded into `res.perPageIds`, one dispatch per
@@ -74,9 +74,10 @@ import {
   PAGED_SHADOW_COARSE_SPECS,
   PAGED_SHADOW_INIT_RECT_SPECS,
   PAGED_SHADOW_MARK_PIXELS_GROUP_XY,
-  PAGED_SHADOW_FRONT_DEPTH_BINDING,
+  MARKED_SURFACE_READS,
+  PAGED_SHADOW_FRONT_BINDING,
   PAGED_SHADOW_STRANDS_MARKING_BINDING,
-  PAGED_SHADOW_WATER_DEPTH_BINDING,
+  PAGED_SHADOW_WATER_BINDING,
   PAGED_SHADOW_PER_PAGE_GROUP_XY,
   PAGED_SHADOW_PIXELS_SPECS,
   pagedShadowResetPageTableWgsl,
@@ -339,9 +340,11 @@ export interface PagedShadowMarkingView {
   /** The translucent front layer, where the pass marks from it (`pagedShadowPixelPageMarkingWgsl` `front`);
    *  none: the program without it runs. */
   front?: PagedShadowMarkingFront
-  /** The scene's depth with the thin water drawn into it, where the pass marks the water's
-   *  surface (`pagedShadowPixelPageMarkingWgsl` `water`); none: the program without it runs. */
-  water?: GPUTextureView
+  /** The thin water, where the pass marks its surface (`pagedShadowPixelPageMarkingWgsl` `water`); none: the program without it
+   *  runs. */
+  water?: PagedShadowMarkingWater
+  /** Whether the translucent layer's and the water's fragments read the local lights' shadows: their pages are then marked too. */
+  translucentLocals?: boolean
   /** The hair strands of the view, where it holds valid ones: their pages are marked after the
    *  surfaces', from either the pixels or the froxels (`pagedShadowPixelPageMarkingWgsl` input `strands`). */
   hair?: HairShadowSource
@@ -366,18 +369,22 @@ export interface PagedShadowMarkingFrontSamples extends PagedShadowMarkingSample
   depth: GPUTextureView
 }
 
-/** The translucent front layer, as the marking reads it: the image before's, or the image's own. */
+/** The translucent front layer the image drew before the marking (`FrontLayer`): what its front pass wrote, and whether its shaded
+ *  stage drew it (every lit fragment's surface written). */
 export interface PagedShadowMarkingFront {
-  /** The Hi-Z's level 0, both layers (`HIZ_FRONT_LAYER`): zero depth where no translucent surface lay. */
-  depth: GPUTextureView
-  /** Whether the layer is this image's own, drawn before the marking: read at the pixel, with no
-   *  reprojection; else the image before's. */
-  sameImage: boolean
-  /** The view-projection of the image before, referred to this image's eye (`matrixAtRenderOrigin`),
-   *  column-major. */
-  previousViewProjection: Float64Array
-  /** The size that image drew its layer at. */
-  size: [number, number]
+  readonly views: {
+    readonly depth: GPUTextureView
+    readonly flags: GPUTextureView
+    readonly normals: GPUTextureView
+  }
+  readonly drawnShaded: boolean
+}
+
+/** The thin water the image drew before the marking (`WaterTargets`): the scene's depth with the water drawn into it, and its receivers
+ *  where its depth pass wrote them. */
+interface PagedShadowMarkingWater {
+  readonly views: { readonly waterDepth: GPUTextureView; readonly normals: GPUTextureView }
+  readonly receiversAhead: boolean
 }
 
 export interface PagedShadowMarkingFrame {
@@ -512,9 +519,18 @@ const pixelsGroups = (
         ]),
     ...lightsLayout(),
     ...(front
-      ? [computeTextureEntry(PAGED_SHADOW_FRONT_DEPTH_BINDING, 'unfilterable-float', '2d-array')]
+      ? [
+          computeTextureEntry(PAGED_SHADOW_FRONT_BINDING.depth, 'depth'),
+          computeTextureEntry(PAGED_SHADOW_FRONT_BINDING.flags, 'uint'),
+          computeTextureEntry(PAGED_SHADOW_FRONT_BINDING.normals, 'unfilterable-float'),
+        ]
       : []),
-    ...(water ? [computeTextureEntry(PAGED_SHADOW_WATER_DEPTH_BINDING, 'depth')] : []),
+    ...(water
+      ? [
+          computeTextureEntry(PAGED_SHADOW_WATER_BINDING.depth, 'depth'),
+          computeTextureEntry(PAGED_SHADOW_WATER_BINDING.receivers, 'unfilterable-float'),
+        ]
+      : []),
   ],
 ]
 
@@ -760,19 +776,32 @@ interface TableGroups {
 }
 const newTableGroups = (): TableGroups => ({ clear: {}, pixels: {} })
 
+/** What the translucent layer's and the water's fragments of `v` read, the parameters' `surfaceReads`: the layer's local lights are
+ *  left out where its own samples mark them (`frontSamples`). */
+const surfaceReadsOf = ({
+  front,
+  water,
+  translucentLocals,
+  frontSamples,
+}: PagedShadowMarkingView) =>
+  (front?.drawnShaded ? MARKED_SURFACE_READS.frontSurface : 0) |
+  (translucentLocals && !frontSamples ? MARKED_SURFACE_READS.frontLocals : 0) |
+  (translucentLocals ? MARKED_SURFACE_READS.waterLocals : 0) |
+  (water?.receiversAhead ? MARKED_SURFACE_READS.waterReceivers : 0)
+
 /** The marking's parameters of `frame`, laid as the uniform: `f` and `u` are the two views of its
  *  words. */
 function fillMarkingParams(f: Float32Array, u: Uint32Array, frame: PagedShadowMarkingFrame) {
   f.fill(0)
   const v = frame.view
   const s = frame.settings ?? PAGED_SHADOW_DEFAULT_SHADOWS
-  f[50] = s.shadowPageDilationBorderSizeDirectional
-  f[51] = s.shadowPageDilationBorderSizeLocal
-  u[52] = markStride(s.shadowPageMarkingPixelStrideX)
-  u[53] = markStride(s.shadowPageMarkingPixelStrideY)
-  u[54] = s.shadowCullBackfacingPixels ? 1 : 0
-  f[55] = s.shadowFirstPersonPixelRequestBias
-  u[56] = s.shadowFirstPersonRequestMinLevelClamp
+  f[40] = s.shadowPageDilationBorderSizeDirectional
+  f[41] = s.shadowPageDilationBorderSizeLocal
+  u[42] = markStride(s.shadowPageMarkingPixelStrideX)
+  u[43] = markStride(s.shadowPageMarkingPixelStrideY)
+  u[44] = s.shadowCullBackfacingPixels ? 1 : 0
+  f[45] = s.shadowFirstPersonPixelRequestBias
+  u[46] = s.shadowFirstPersonRequestMinLevelClamp
   if (v) {
     copyMatrix4(f, v.viewToClip)
     pagedShadowWriteDepthFromDeviceZ(f, 16, f, frame.perspective)
@@ -782,17 +811,17 @@ function fillMarkingParams(f: Float32Array, u: Uint32Array, frame: PagedShadowMa
     u[30] = v.viewSize[0]
     u[31] = v.viewSize[1]
     u[23] = v.sunMapCount
-    const front = v.front
-    if (front) {
-      copyMatrix4(f, front.previousViewProjection, 32)
-      f[48] = front.size[0]
-      f[49] = front.size[1]
-      u[57] = front.sameImage ? 1 : 0
+    // The eye and the forward axis in the shifted space: the view's origin and its +z.
+    for (let k = 0; k < 3; k++) {
+      f[32 + k] = v.viewToShifted[12 + k]
+      f[36 + k] = v.viewToShifted[8 + k]
     }
+    u[35] = frame.perspective ? 0 : 1
+    u[39] = surfaceReadsOf(v)
   }
   // The number of page rects to clear, and where the claimed maps lie.
   u[27] = frame.claimed * PAGED_SHADOW_MIPS
-  u[58] = frame.singleMaps
+  u[47] = frame.singleMaps
 }
 
 /** One dispatch of `p` in `pass`: its tables' group `g0`, the view's `g1` when it has one,
@@ -810,6 +839,20 @@ function dispatch(
   if (g1) pass.setBindGroup(1, g1)
   dispatchRows(pass, groups)
 }
+
+/** The entries of the layers the pixel pass marks beside the pixels, the transparents' front layer and the water, read on the view `of`
+ *  answers. */
+const layerEntries = (of: () => PagedShadowMarkingView | undefined) => ({
+  frontEntries: [
+    resourceEntry(PAGED_SHADOW_FRONT_BINDING.depth, () => of()?.front?.views.depth),
+    resourceEntry(PAGED_SHADOW_FRONT_BINDING.flags, () => of()?.front?.views.flags),
+    resourceEntry(PAGED_SHADOW_FRONT_BINDING.normals, () => of()?.front?.views.normals),
+  ],
+  waterEntries: [
+    resourceEntry(PAGED_SHADOW_WATER_BINDING.depth, () => of()?.water?.views.waterDepth),
+    resourceEntry(PAGED_SHADOW_WATER_BINDING.receivers, () => of()?.water?.views.normals),
+  ],
+})
 
 /** The pixel pass's view group (group 1): its entries read the frame's `view` (its strands for the
  *  input `strands`), the group made again when a resource they name moved (`entriesMoved`). A view
@@ -832,13 +875,12 @@ function createPixelsView(device: GPUDevice, params: GPUBuffer) {
     resourceEntry(2, () => view?.flags),
     ...lightEntries,
   ]
-  const frontEntry = resourceEntry(PAGED_SHADOW_FRONT_DEPTH_BINDING, () => view?.front?.depth),
-    waterEntry = resourceEntry(PAGED_SHADOW_WATER_DEPTH_BINDING, () => view?.water)
+  const { frontEntries, waterEntries } = layerEntries(() => view)
   const entriesOf = {
     pixels: viewEntries,
-    pixelsFront: [...viewEntries, frontEntry],
-    pixelsWater: [...viewEntries, waterEntry],
-    pixelsFrontWater: [...viewEntries, frontEntry, waterEntry],
+    pixelsFront: [...viewEntries, ...frontEntries],
+    pixelsWater: [...viewEntries, ...waterEntries],
+    pixelsFrontWater: [...viewEntries, ...frontEntries, ...waterEntries],
     pixelsStrands: [
       resourceEntry(PAGED_SHADOW_STRANDS_MARKING_BINDING.hairDepth, () => view?.hair?.hairDepth),
       ...lightEntries,
@@ -847,7 +889,7 @@ function createPixelsView(device: GPUDevice, params: GPUBuffer) {
     ],
   } satisfies Record<PixelsVariant, GPUBindGroupEntry[]>
   return {
-    /** The pixel pass's group 1 over `v` for `input`: with the front layer's depth and the water's
+    /** The pixel pass's group 1 over `v` for `input`: with the front layer's surfaces and the water's
      *  where `v` holds them, or over its strands. */
     group(
       p: PagedShadowComputePipe,

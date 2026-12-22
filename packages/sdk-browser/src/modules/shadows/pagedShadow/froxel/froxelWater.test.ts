@@ -1,6 +1,7 @@
 // The froxel marking also marks the thin water's surface (`froxelMarking.ts`): once the
 // scene's froxels are marked, a second pass of the same kernels runs over the froxels of the pixels the
-// water drew over, a grid and a list of its own, the suns' pages alone (`markLocalLights` off). The pass
+// water drew over, a grid and a list of its own; it marks the local lights' pages too where the water reads
+// them (`PagedShadowMarkingView.translucentLocals`). The pass
 // runs where the view drew the water's depth before the marking (`PagedShadowMarkingView.water`). Its buffers
 // are held while the marking is from the froxels and the view keeps its size.
 import test from 'node:test'
@@ -18,7 +19,7 @@ const FROXEL_STEPS = [FROXEL_BUILD_ENTRY, FROXEL_ARGS_ENTRY, FROXEL_MARK_ENTRY]
  *  tile scale and bias, the depth words, the room and the rect (36 words in). */
 const MARK_LOCAL_LIGHTS_WORD = 36
 
-async function marking(settings: Partial<typeof PAGED_SHADOW_DEFAULT_SHADOWS>) {
+async function marking(settings: Partial<typeof PAGED_SHADOW_DEFAULT_SHADOWS>, locals = false) {
   const { fake, device, marking: marked, steps, passWith } = recordingMarking()
   const depth = () =>
     device
@@ -47,7 +48,8 @@ async function marking(settings: Partial<typeof PAGED_SHADOW_DEFAULT_SHADOWS>) {
       view: {
         ...markingView(size, storage),
         depth: scene,
-        water: withWater ? water : undefined,
+        water: withWater ? { views: { waterDepth: water } } : undefined,
+        translucentLocals: locals,
         view: uniform,
       },
     }) as unknown as PagedShadowMarkingFrame
@@ -79,7 +81,7 @@ async function marking(settings: Partial<typeof PAGED_SHADOW_DEFAULT_SHADOWS>) {
   return { fake, marked, encode, grids, localLights, scene }
 }
 
-test('with froxels on and a water depth drawn, the water’s froxel pass is encoded once, after the scene’s, the suns’ pages alone', async () => {
+test('with froxels on and a water depth drawn, the water’s froxel pass is encoded once, after the scene’s, the local lights’ pages where it reads them', async () => {
   const m = await marking({ shadowMarkPagesUseFroxels: true })
   assert.deepEqual(await m.encode(false), FROXEL_STEPS, 'the scene alone')
   assert.equal(m.grids().length, 1)
@@ -88,6 +90,9 @@ test('with froxels on and a water depth drawn, the water’s froxel pass is enco
   assert.equal(m.grids().length, 2, 'a grid and a list of its own')
   assert.equal(m.localLights(sceneGrid), 1, 'the scene marks the local lights')
   assert.equal(m.localLights(waterGrid), 0, 'the water marks the suns alone')
+  const lit = await marking({ shadowMarkPagesUseFroxels: true }, true)
+  await lit.encode(true)
+  assert.equal(lit.localLights(lit.grids()[1]), 1, 'the water reads the local lights: marked too')
   // The water's build reads the water's depth and the scene's, to keep the pixels the water drew over.
   const group = m.fake.bindGroups.find((g) => g.label === 'pagedShadow.buildWaterFroxels')!
   assert.deepEqual(

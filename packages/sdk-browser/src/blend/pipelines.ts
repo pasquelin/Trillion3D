@@ -67,7 +67,7 @@ import { createOitPipelines } from './oit/oitPipelines.ts'
 import { oitProgramsWanted } from './oit/oitDevice.ts'
 import { createSkyFacePipelines } from './skyFace.ts'
 import { createWaterPipelines } from '../modules/water/engine.ts'
-import { waterWgsl } from '../modules/water/stage/engine.ts'
+import { waterTraces, waterWgsl } from '../modules/water/stage/engine.ts'
 import { createForwardVariants, type ForwardLit } from '../lighting/deferred/forwardVariants.ts'
 import { variantLabel, type ContractKey } from '../lighting/deferred/contractCuts.ts'
 import { blendGraphsAnimated, graphProgramsOf } from './graphWgsl.ts'
@@ -456,6 +456,7 @@ function blendModuleCode(setup: BlendProgramSetup, key: ContractKey, pictures: b
           asksOfItsOwn(setup.translucentShadow.materials!),
           scene,
           setup.world.exclusion,
+          setup.translucentShadow,
         )
       : undefined,
   })
@@ -686,7 +687,15 @@ function catchUpReach(
 function waterOf(setup: BlendProgramSetup, module: GPUShaderModule) {
   const { device, layout, feedback } = setup
   return setup.water
-    ? createWaterPipelines(device, module, layout, feedback, setup.waterSeparate, setup.world)
+    ? createWaterPipelines(
+        device,
+        module,
+        layout,
+        feedback,
+        setup.waterSeparate,
+        setup.world,
+        waterTraces(setup.translucentShadow),
+      )
     : undefined
 }
 

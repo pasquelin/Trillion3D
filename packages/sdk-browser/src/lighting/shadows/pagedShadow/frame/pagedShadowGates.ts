@@ -74,16 +74,34 @@ export const tracesTranslucent = (rt: WebgpuPagesRuntime) => rt.setup.translucen
 export const projectsFrontSuns = (rt: WebgpuPagesRuntime) =>
   tracesTranslucent(rt) && marksSunPages(rt)
 
-/** Whether a sun's shadow pages are marked in this image: a lit view, the shadow maps' plan of an
- *  earlier image in place, a sun that casts. */
-export const marksSunPages = (rt: WebgpuPagesRuntime) => {
+/** Whether the view's shadow pages are marked in this image: a lit view, the shadow maps' plan of an
+ *  earlier image in place. */
+const marksPages = (rt: WebgpuPagesRuntime) => {
   const { lights, views } = rt
   return (
     wantsContractLighting(rt) &&
     views.active.overrides.lighting &&
     shadowsOn(rt) &&
     !!lights.pagedShadow &&
-    !!lights.buffer &&
-    lights.store.shadowedSuns > 0
+    !!lights.buffer
   )
 }
+
+/** Whether a sun's shadow pages are marked in this image: the view's are (`marksPages`), and a sun casts. */
+const marksSunPages = (rt: WebgpuPagesRuntime) => marksPages(rt) && rt.lights.store.shadowedSuns > 0
+
+/** Whether the translucent and water surfaces read a shadow of a local light: one casts, and the project's switch
+ *  (`shadowTranslucentLocalLights`) or a surface of the scene (`translucentLocalLightShadow`) lets it reach them. */
+export const readsTranslucentLocals = (rt: WebgpuPagesRuntime) =>
+  rt.lights.store.shadowedLocals > 0 &&
+  (rt.setup.translucentShadow.localShadows ||
+    rt.vis.blendPipelines?.translucentShadow?.local === true)
+
+/** Whether this image marks shadow pages the translucent and water surfaces read: a sun's, or a local light's that reaches them. */
+export const marksTranslucentPages = (rt: WebgpuPagesRuntime) =>
+  marksPages(rt) && (rt.lights.store.shadowedSuns > 0 || readsTranslucentLocals(rt))
+
+/** Whether the front layer's surfaces are written for the marks of the pages its fragments read: some are marked (`marksTranslucentPages`),
+ *  and the translucent surfaces' shadow is traced. */
+export const marksFrontPages = (rt: WebgpuPagesRuntime) =>
+  tracesTranslucent(rt) && marksTranslucentPages(rt)
