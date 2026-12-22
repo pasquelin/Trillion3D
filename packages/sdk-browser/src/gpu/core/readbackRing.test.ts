@@ -208,14 +208,19 @@ test('an eager ring made while a capture draws keeps what it made at its release
   assert.equal(ring.bytes, 32)
 })
 
-test('a held buffer too small for a take while a reference capture draws is put back at its release, the larger one made for it let go: the ring holds what it held', async () => {
+/** A ring of `count` 16-byte buffers that has read one frame, then a reference capture begun: what
+ *  it held before, and `release`, the capture's end. */
+async function capturedRing(count: number) {
   const { device, destroyed } = fakeDevice()
-  const ring = createReadbackRing(device, { label: 'r', bytes: 16, count: 2 }, () => {})
+  const ring = createReadbackRing(device, { label: 'r', bytes: 16, count }, () => {})
   const frame = (bytes?: number) => void (ring.take(undefined, bytes) && ring.submitted())
   frame()
   await turns(1)
-  const held = ring.bytes
-  const release = watchRingGrowth(device)
+  return { ring, frame, held: ring.bytes, release: watchRingGrowth(device), destroyed }
+}
+
+test('a held buffer too small for a take while a reference capture draws is put back at its release, the larger one made for it let go: the ring holds what it held', async () => {
+  const { ring, frame, held, release, destroyed } = await capturedRing(2)
   // The capture's larger image asks a larger read: the free buffer is too small for it.
   frame(64)
   await turns(1)
@@ -232,13 +237,7 @@ test('a held buffer too small for a take while a reference capture draws is put 
 })
 
 test('a buffer made during a reference capture and then too small for a later take of it is destroyed, never set aside: the ring holds at its release what it held before', async () => {
-  const { device, destroyed } = fakeDevice()
-  const ring = createReadbackRing(device, { label: 'r', bytes: 16, count: 1 }, () => {})
-  const frame = (bytes?: number) => void (ring.take(undefined, bytes) && ring.submitted())
-  frame()
-  await turns(1)
-  const held = ring.bytes
-  const release = watchRingGrowth(device)
+  const { ring, frame, held, release, destroyed } = await capturedRing(1)
   frame(64)
   await turns(1)
   // The buffer made for the 64-byte take is outgrown by a larger take in the same capture.

@@ -2,12 +2,8 @@
 // as its page lands after the first image, the share its dither shows, cleared once it ran; the
 // decode that makes the row a cutout one, the camera's rasters that cut it, the other passes that
 // keep it whole, and no work for an opaque row once nothing arrives (#1677).
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import {
   ARRIVAL_HELD_SECONDS,
   ARRIVAL_MARK,
@@ -21,6 +17,7 @@ import {
 } from './arrival.ts'
 import { PLACEMENT_PAGE_MARKS } from '../geometry/dag/info/placementInfoLayout.ts'
 import { CLUSTER_INFO, CLUSTER_INFO_WORDS } from '../geometry/dag/info/clusterInfoLayout.ts'
+import { assertNagaValid } from '../../../../tests/kit/assert/naga.ts'
 import { ENGINE_SHADERS } from '../gpu/core/engineShaders.fixture.ts'
 import { decodeSource } from './decode/decodeWgsl.ts'
 import { VIS_UNMASKED } from './shader/visWgsl.ts'
@@ -236,22 +233,6 @@ test('the camera’s rasters cut a row that arrives in their cutout slots alone;
     assert.ok(source.includes(guard), `${name} keeps an opaque row whole`)
   }
 })
-
-/** Asserts each program is valid WGSL to naga; skipped where naga is not installed. */
-function assertNagaValid(t: TestContext, programs: Record<string, string>) {
-  if (spawnSync('naga', ['--version']).error) return t.skip('naga is not installed')
-  const dir = mkdtempSync(join(tmpdir(), 'arrival-naga-'))
-  try {
-    for (const [name, text] of Object.entries(programs)) {
-      const file = join(dir, `${name}.wgsl`)
-      writeFileSync(file, text)
-      const run = spawnSync('naga', [file], { encoding: 'utf8' })
-      assert.equal(run.status, 0, `${name}: ${run.stderr}`)
-    }
-  } finally {
-    rmSync(dir, { recursive: true })
-  }
-}
 
 test('the programs that read a stamp are valid WGSL', (t) => {
   assertNagaValid(t, {
