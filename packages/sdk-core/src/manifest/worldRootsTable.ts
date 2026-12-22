@@ -166,7 +166,7 @@ function tablePages({ view, word }: Opened, at: number, count: number): WorldRoo
 }
 
 /** The columns the HLOD chain is read into, one entry a cell. */
-const newChain = (hlodCount: number) => ({
+export const newChain = (hlodCount: number) => ({
   parent: new Int32Array(hlodCount),
   level: new Uint8Array(hlodCount),
   actorLevel: new Uint16Array(hlodCount),

@@ -178,8 +178,8 @@ function readNodes(file: Opened) {
 
 /**
  * The records of the HLOD cell `entry` names (`readWorldRootsPage`) in a table of `header`, out of
- * `bytes`: its head, or the records that open it. Its bundles are placed in the binary, and `bundleRanks` names them in the
- * world, counted cell after cell.
+ * `bytes`: its head, or the records that open it. Its bundles are placed in the binary, and
+ * `bundleRanks` names them in the world, counted cell after cell.
  *
  * The bytes' digest is the caller's to check first (`entry.head`): wrong words that still name the
  * cell's own ranks read as records.
