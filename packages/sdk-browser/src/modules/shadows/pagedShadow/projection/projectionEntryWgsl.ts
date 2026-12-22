@@ -84,7 +84,7 @@ fn pagedShadowStrandReceiverOf(pixel:PagedShadowPixel,light:PagedShadowProjectio
  if(participating){
   let toLight=light.shiftedPosition-pixel.shifted;
   let axis=select(normalize(toLight),light.direction,light.kind==LIGHT_KIND_DIRECTIONAL);
-  r.P+=axis*pagedShadowNormalOffset(r.P-pagedShadowView.shiftedEye);
+  r.P=pagedShadowPushedReceiver(r.P,axis);
  }
  return r;
 }`,
