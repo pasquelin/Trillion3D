@@ -4,7 +4,7 @@ import { viewWord } from '../../../packages/sdk-browser/src/geometry/dag/viewLay
 import { CLUSTER_WORDS } from '../../../packages/sdk-browser/src/geometry/dag/layout.ts'
 import { CLUSTER_INFO_BYTES } from '../../../packages/sdk-browser/src/geometry/dag/info/clusterInfoLayout.ts'
 import { floats, words } from './fakeBuffers.ts'
-import { recordWord, viewTexture, worldsAtEye } from './fakeWorldPose.ts'
+import { recordWords, viewTexture, worldsAtEye } from './fakeWorldPose.ts'
 import {
   FRAME_TABLE,
   INFO_SHIFT_WORD,
@@ -25,10 +25,10 @@ export const DAG_SLOT = dagBindingOf()
 /** A bound record table: the view at its binding (`DAG_SLOT.worlds`, `.frames`). */
 type View = Parameters<typeof viewTexture>[0]
 
-/** Word `k` of placement `w`'s frame words in the bound frame table `frames`, as the kernels read
- *  it (`frameTable.ts`). */
-export const frameWord = (frames: View, w: number, k: number) =>
-  recordWord(frames, FRAME_TABLE, 'Row', w, k)
+/** Word `k` of the frame words of each of the first `count` placements in the bound frame table
+ *  `frames`, as the kernels read it (`frameTable.ts`). */
+export const frameWords = (frames: View, count: number, k: number) =>
+  recordWords(frames, FRAME_TABLE, 'Row', count, k)
 
 /** The DAG selection uniform block as the shader reads it: the camera. */
 export function readDagUniforms(data: Uint8Array) {
@@ -77,8 +77,7 @@ export function packedFromBindings(byBinding: Bound, worlds: View, frames: View)
     nodeCount = views[viewWord('nodeCount')],
     worldCount = views[viewWord('worldCount')]
   /** Word `at` of each primitive's frame row. */
-  const intsAt = (at: number) =>
-    Uint32Array.from({ length: worldCount }, (_, w) => frameWord(frames, w, at))
+  const intsAt = (at: number) => frameWords(frames, worldCount, at)
   const rootNodes = intsAt(ROOT_WORD)
   // Each page's placement, from each placement's first page and page count (`worlds.ts`): the
   // kernels read it from the entries that carry it, the double indexes the placements.
