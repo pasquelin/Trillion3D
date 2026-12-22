@@ -154,8 +154,8 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
 
 /** The tables a growth asks — the flags for `reshape`, the visible list of `visible` records, `out`
  *  of `ranks`, the slots the `slots` asked owe — each made beside the cut's into `made`, within its
- *  share beside what was made before it; each refused said at once (`refusedCaps`, `refusedVisible`, `refusedList`). Whether
- *  the flags were made. */
+ *  share beside what was made before it; each refused said at once (`refusedCaps`, `refusedVisible`,
+ *  `refusedList`, `SlotNeeds.refuse`). Whether the flags were made. */
 async function makeGrownTables(
   resources: DagResources,
   state: DagRuntimeState,
