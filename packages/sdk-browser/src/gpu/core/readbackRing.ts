@@ -36,6 +36,8 @@ interface Staging<T> {
   range?: number
   /** What the frame that took the buffer says of its copy, given back to `read`. */
   tag: T
+  /** The reference capture's watch it was made under (`watchRingGrowth`), none outside one. */
+  grownUnder?: RingGrowth
   /** The mapping's callbacks, made once with the buffer: a frame allocates no closure. */
   mapped(): void
   failed(): void
@@ -144,6 +146,7 @@ function grownDuring<T>(
   letGo: (staging: Staging<T>) => void,
 ) {
   const { mapped, failed } = staging
+  staging.grownUnder = growth
   const after = () => void (growth.released && letGo(staging))
   staging.mapped = () => {
     try {
@@ -154,6 +157,46 @@ function grownDuring<T>(
   }
   staging.failed = () => (failed(), after())
   growth.grown.push(after)
+}
+
+/** The buffers of a ring's pool: the free ones, all made, its state and the bytes they count. */
+type PoolBuffers<T> = {
+  free: Staging<T>[]
+  all: Staging<T>[]
+  state: RingState
+  sized: { bytes: number }
+}
+
+/** A buffer taken out of the ring's list, the ring's bytes counted without it. */
+function unlist<T>({ all, sized }: PoolBuffers<T>, staging: Staging<T>) {
+  all.splice(all.indexOf(staging), 1)
+  sized.bytes -= staging.buffer.size
+}
+
+/** A buffer made during a reference capture, once free: destroyed, the ring's bytes counted
+ *  without it (`watchRingGrowth`). */
+function letGoOf<T>(buffers: PoolBuffers<T>, staging: Staging<T>) {
+  const at = buffers.free.indexOf(staging)
+  if (at < 0) return
+  buffers.free.splice(at, 1)
+  unlist(buffers, staging)
+  staging.buffer.destroy()
+}
+
+/** A held buffer taken out of the ring while a reference capture watches (`watchRingGrowth`):
+ *  put back at its release, the buffer made in its place let go then, so the ring holds again
+ *  what it held when the capture was taken; destroyed there if the ring was meanwhile. */
+function setAside<T>(
+  { free, all, state, sized }: PoolBuffers<T>,
+  growth: RingGrowth,
+  staging: Staging<T>,
+) {
+  growth.grown.push(() => {
+    if (state.destroyed) return staging.buffer.destroy()
+    free.push(staging)
+    all.push(staging)
+    sized.bytes += staging.buffer.size
+  })
 }
 
 /** The buffers of a ring: the free ones, all made, how a mapping lands, and how a free buffer of a
@@ -187,25 +230,20 @@ function createStagingPool<T>(
     if (watched?.device === device && !options.eager) grownDuring(watched, staging, letGo)
     return staging
   }
-  /** A buffer made during a reference capture, once free: destroyed, the ring's bytes counted
-   *  without it (`watchRingGrowth`). */
-  const letGo = (staging: Staging<T>) => {
-    const at = free.indexOf(staging)
-    if (at < 0) return
-    free.splice(at, 1)
-    all.splice(all.indexOf(staging), 1)
-    sized.bytes -= staging.buffer.size
-    staging.buffer.destroy()
-  }
+  const buffers: PoolBuffers<T> = { free, all, state, sized }
+  const letGo = (staging: Staging<T>) => letGoOf(buffers, staging)
   const room = () => !state.destroyed && all.length < options.count
-  /** A free buffer of `bytes` at least: one held, made again when too small, or a new one. */
+  /** A free buffer of `bytes` at least: one held, made again when too small, or a new one. One
+   *  outgrown while a reference capture watches is set aside, unless that watch made it: then it
+   *  was never the ring's before the capture, and goes now. */
   const freeOf = (bytes: number) => {
     const staging = free.pop()
     if (!staging) return room() ? make(bytes) : undefined
     if (staging.buffer.size >= bytes) return staging
-    all.splice(all.indexOf(staging), 1)
-    sized.bytes -= staging.buffer.size
-    staging.buffer.destroy()
+    unlist(buffers, staging)
+    if (watched?.device === device && !options.eager && staging.grownUnder !== watched)
+      setAside(buffers, watched, staging)
+    else staging.buffer.destroy()
     return make(bytes)
   }
   if (options.eager) {

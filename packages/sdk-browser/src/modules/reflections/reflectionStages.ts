@@ -26,6 +26,10 @@ import { startMoverList } from '../../lighting/movers/moverList.ts'
  *  (`light`): a format that moved brings kernels of its own. */
 const kernelsOf = (statistics: boolean) =>
   oncePerDeviceKey(async (device: GPUDevice, light: LightAtlasFormat) => {
+    // The movers' list the accumulation reads where it traces with its history (`moverListRun`),
+    // started with them, before their scope: a stage the reflections run without never refuses them,
+    // and it is asked as they are, not by the image they first land at.
+    startMoverList(device)
     // Why the module did not compile, by the compiler's own words.
     let failed: string | undefined
     const made = await validatedOrWhy(device, async () => {
@@ -65,15 +69,14 @@ const kernelsOf = (statistics: boolean) =>
     // The meshes' fields stage, on by default, started beside them and not waited for: out of the scope, a stage the reflections run without
     // never refuses them.
     startReflectionMeshes(device, made.value.layouts, light)
-    // The movers' list the accumulation reads where it traces with its history (`moverListRun`), started beside them the same way.
-    startMoverList(device)
     return made.value
   })
 const counting = kernelsOf(true),
   silent = kernelsOf(false)
 /** @internal The trace's kernels on `device`, with the counting of the rays where `statistics`
  *  asks it, for the format `light`: what a session asks (`sessionKernels`), and the tests and the
- *  GPU rig alone besides. */
+ *  GPU rig alone besides. A device that cannot make them rejects them
+ *  (`WEBGPU_REFLECTIONS_UNAVAILABLE`). */
 export const createReflectionPipelines = (
   device: GPUDevice,
   statistics = false,
@@ -89,14 +92,6 @@ const sessionKernels = (
   device: GPUDevice,
   light = surfaceAtlasLightOf(rt, device),
 ) => createReflectionPipelines(device, rt.setup.reflectionStatistics, light)
-
-/** The trace's kernels of the session `rt` made on `device` by its preparation, beside the depth
- *  pyramid they march (`prepareReflectionKernels`, which awaits them): its first image finds them
- *  made; a device that cannot make them rejects them (`WEBGPU_REFLECTIONS_UNAVAILABLE`), and the
- *  preparation, refused, refuses the scene. */
-export async function makeReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  rt.vis.reflectionPipelines = await sessionKernels(rt, device)
-}
 
 /** The name the kernels' compile is tracked under on the compile ledger. */
 const KERNELS_LABEL = 'Trillion3D reflection trace kernels'
@@ -125,18 +120,16 @@ const KERNELS_REFUSED = 'reflection-kernels-refused'
 
 /**
  * The trace's kernels of the session `rt` asked of `device` where it holds none
- * (`vis.reflectionPipelines`) and its image would trace the reflections (`reflectionKernelsWanted`): the traced reflections' row's ask (`PassSlotCode.ask`), at each frame's
- * entry once their code arrived and at the preparation's end — where the preparation did not make
- * them (`makeReflectionKernels`): the module turned on, or its code arrived, after the depth
- * pyramid was made. Asked before the session's first image,
- * the frames wait for them (`trackOutcome`, held) — the preparation's end waits, so its first image traces
- * as when the preparation made them —; after it, the image draws on as with the module off (its
- * settings read `reflectionQuality: 'off'` until they landed, `reflectionsTraceReady`), the compile a
- * program swapped in (`trackSwapped`), and its landing, told once, draws the view again, traced
- * (`CAUSE.programLanded`). A refusal (`WEBGPU_REFLECTIONS_UNAVAILABLE`, a device that cannot run the
- * trace) after the preparation leaves the view staged and traced by none, told once (`rt.diag`), and
- * is kept (`kernelsRefused`): no ask compiles them again until the format of the surface atlas's
- * final light moves or the module starts again.
+ * (`vis.reflectionPipelines`) and its image would trace the reflections (`reflectionKernelsWanted`):
+ * the traced reflections' row's ask (`PassSlotCode.ask`), at each frame's entry once their code
+ * arrived, and at the preparation's end once the programs the first image binds landed
+ * (`startSlotsAhead`). No image waits for them, the first one included (#1677): the image draws on
+ * as with the module off (its settings read `reflectionQuality: 'off'` until they landed,
+ * `reflectionsTraceReady`), the compile a program swapped in (`trackSwapped`), and its landing, told
+ * once, draws the view again, traced (`CAUSE.programLanded`). A refusal
+ * (`WEBGPU_REFLECTIONS_UNAVAILABLE`, a device that cannot run the trace) leaves the view staged and
+ * traced by none, told once (`rt.diag`), and is kept (`kernelsRefused`): no ask compiles them again
+ * until the format of the surface atlas's final light moves or the module starts again.
  */
 export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
@@ -144,18 +137,17 @@ export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) 
   const light = surfaceAtlasLightOf(rt, device)
   if (kernelsRefusedFor(vis, light)) return
   kernelsAsked.add(vis)
-  const swapped = firstImageShown(device)
   // The compile itself on the ledger as asked now, its taking and its refusal apart: a refusal is
   // no landing (`trackOutcome`).
   trackOutcome(
     device,
     sessionKernels(rt, device, light),
-    'whileLoading',
+    'swapped',
     KERNELS_LABEL,
     (made) => {
       kernelsRefused.delete(vis)
       vis.reflectionPipelines ??= made
-      if (swapped) rt.run.gate.resourcesChanged(CAUSE.programLanded)
+      rt.run.gate.resourcesChanged(CAUSE.programLanded)
     },
     kernelsRefusal(rt, light),
   )

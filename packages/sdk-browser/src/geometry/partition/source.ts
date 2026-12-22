@@ -161,6 +161,9 @@ export function createStreamingSource(streaming: WorldStreaming, { scheme, hlod 
     turns: () => (pose.headed || !ground()) && shape.sectored(),
     /** Whether the view's shape for a grid meets the bounds `bounds` at `at` stream by. */
     meets,
+    /** The camera's view step (`viewStep`) of the bounds `bounds` at `at`, with the reach `reach`
+     *  metres: where they stand to the view as the session's first image reads it. */
+    viewStep: rank.step,
     /** What ranks the bounds `bounds` at `at` stream by, of a grid of loading range `range` —
      *  `grid`, if named —, by distance (`LoadingCell`), as the scheme says (`sourceRank.ts`): a
      *  loose cell measured as it is wished (`ground`); its arguments named, never a rest. */

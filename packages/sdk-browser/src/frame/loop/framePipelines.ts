@@ -13,7 +13,12 @@ import { startObjectShadowStage } from '../../blend/objectShadow/objectShadowDra
 import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import { askEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import { wantsEmissiveAo } from '../prepare/emissiveAoLayer.ts'
-import { askLobedPrograms, planLitTables, startLobedProgram } from '../prepare/contractLight.ts'
+import {
+  askLobedPrograms,
+  planLitTables,
+  startBounceLitPrograms,
+  startLobedProgram,
+} from '../prepare/contractLight.ts'
 import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { wantsContractLighting } from '../prepare/lit.ts'
 import { askAtmosphere } from '../render/encodeAtmosphere.ts'
@@ -41,9 +46,11 @@ import {
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { atlasOn, sceneHoldsImprints } from '../../lighting/surfaceAtlas/frame.ts'
+import { startScreenReflectionPrograms } from '../../lighting/screenSpaceTracing/stage.ts'
 import { startDistanceFieldPrograms } from '../../lighting/distanceField/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { askPassSlots, pruneSlots } from '../slots/run.ts'
+import { displacementOn } from '../../modules/displacement/engine.ts'
 
 /** The class set each census last asked its classes of. */
 const asked = new WeakMap<ShadeCensus, ShadeClasses>()
@@ -110,10 +117,11 @@ function pruneLetGo(device: GPUDevice, classes: ShadeClasses) {
 const imprintsStarted = new WeakMap<ShadeCensus, { imprints: ShadeClasses; revision: number }>()
 
 /** The resolve classes the surface atlas's capture shades with (`ShadeClasses.imprints`), started for
- *  every class of the census before the cache stands, where the scene carries imprints
+ *  every class of the census — those the scene declares and no page wears yet too
+ *  (`ShadeCensus.ahead`) — before the cache stands, where the scene carries imprints
  *  (`sceneHoldsImprints`) and the options demand the cache — the bounce's probes read it at their hits
  *  (`demandSurfaceAtlas`), the atlas on (`atlasOn`) —, of the set the frames switch to (`askShadeClasses`): the cache's first
- *  capture finds them made, or swaps in what is not (`imprintClassesCompiled`). Once a census and a
+ *  capture finds them made, or starts what is not (`imprintClassesCompiled`). Once a census and a
  *  set: an entry that moved neither walks no class, as `startDisplacedClasses`. */
 function startImprintClasses(rt: WebgpuPagesRuntime) {
   const { vis } = rt,
@@ -133,6 +141,38 @@ function startImprintClasses(rt: WebgpuPagesRuntime) {
   if (at?.imprints === imprints && at.revision === census.revision) return
   imprintsStarted.set(census, { imprints, revision: census.revision })
   for (const key of census.keys) imprints.of(key).start()
+  // And those of the classes the scene declares and no page wears yet (`ShadeCensus.ahead`): a
+  // session prepared before its meshes' cuts landed finds them made as each joins (#1677).
+  for (const key of census.ahead) imprints.of(key).start()
+}
+
+/** The class set, the census revision and whether the session tessellated, whose declared classes
+ *  were last started (`startDeclaredClasses`). */
+const declaredStarted = new WeakMap<
+  ShadeCensus,
+  { classes: ShadeClasses; revision: number; displaced: boolean }
+>()
+
+/** By each frame entry, and by prepare once the programs the first image binds landed
+ *  (`startProgramsAhead`): the classes the surfaces the scene declares and no page wears yet will
+ *  draw under (`ShadeCensus.ahead`), and their displaced pipelines where the session tessellates,
+ *  started in the set the frames switch to (`askShadeClasses`), no image holding on them (#1677): a
+ *  session opened before its scene's cuts landed finds them made as each mesh joins
+ *  (`../../placement/append/classGate.ts`). Once a census revision, a set and a tessellation switch,
+ *  as `startImprintClasses`: the tessellation turned on later starts the displaced ones. */
+function startDeclaredClasses(rt: WebgpuPagesRuntime) {
+  const { vis } = rt,
+    census = vis.shadeCensus,
+    set = vis.shadeClasses
+  if (!census || !set || !census.ahead.length) return
+  const classes = layerOwed(rt) ? set.withEmissiveAo() : set,
+    displaced = displacementOn(rt)
+  const at = declaredStarted.get(census)
+  if (at?.classes === classes && at.revision === census.revision && at.displaced === displaced)
+    return
+  declaredStarted.set(census, { classes, revision: census.revision, displaced })
+  for (const key of census.ahead) classes.of(key).start()
+  if (displaced) for (const key of census.aheadDisplaced) classes.displaced(key).start()
 }
 
 /** The engine's blue noise, asked of the device at a frame's entry once a lit image can read it
@@ -155,14 +195,14 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * lobe code of a lobed surface (`askLobedPrograms`), the per-light path's projection and lit pipelines (`askPerLightLights`), the transparent pass's responsiveness,
  * refraction, display-filter and holdout pipelines (`askBlendReach`), the atmosphere's passes once the scene
  * declares one (`askAtmosphere`), the scene's volume objects its fog shows nowhere named
- * (`noticeVolumesUnseen`; the fog's volume is its code's, asked with the pass slots', and so is the translucent light volume's; and the bounce's probes once a lamp, a sky light or a surface that gives light rigs them, with the view probes' kernels once the level casts them, the bounce's code's ask), the blue noise the shadows and the probes read (`askBlueNoise`; the automatic exposure's measure is its code's, asked with the pass slots'), the local exposure's passes once its settings
+ * (`noticeVolumesUnseen`; the fog's volume is its code's, asked with the pass slots', and so are the bounce's probes once a lamp, a sky light or a surface that gives light rigs them, with the view probes' kernels once the level casts them, the bounce's code's ask, asked once the first image's programs landed: `PassSlot.ahead`), the blue noise the shadows and the probes read (`askBlueNoise`; the automatic exposure's measure is its code's, asked with the pass slots'), the local exposure's passes once its settings
  * ask them and the compositions that finish the image (`askFinish`), the programs an effect pass that
  * draws needs — the bloom's convolution (`askEffectPrograms`) —, the velocity stage's program once a pass reads the motion
  * (`askVelocity`), the visibility raster once the targets it spans are made —,
  * each compiled off the thread (`PreparedPipeline.ask`): the frame is held while one compiles
  * (`deviceAnswering`), showing the previous image, never compiling one itself. At prepare
- * (`preparing`) the first image waits for the kinds of the effect chain and the compositions that
- * finish it too, drawn whole; one that a stand-in draws the same image without, or that only a later
+ * (`preparing`) the first image waits for the kinds of the effect chain — the motion blur's aside,
+ * started once those landed (`KindRules.ahead`) — and the compositions that finish it too, drawn whole; one that a stand-in draws the same image without, or that only a later
  * image binds, is started by each frame entry, no frame held, and by prepare once every program the
  * first image binds landed (`startProgramsAhead`). After the first image the classes writing the
  * emission layer are swapped in (`compiledOrSwapped`), and so are the particles' routed, holdout and
@@ -290,15 +330,10 @@ function askEach(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) 
     // The per-light path's pipelines (`askPerLightLights`), beside the cut's: asked once the cut is adopted too.
     shadowsCode()?.askPerLightLights(rt, device)
   }
-  askLobedPrograms(rt, device)
+  askLobedPrograms(rt, device, preparing)
   askBlendReach(rt)
-  // The front stage the trace's front layer is drawn with: the preparation waits for it, as the
-  // trace's readiness and the front pass read it (`askTraceFrontStage`).
-  askTraceFrontStage(rt)
   askAtmosphere(rt, device)
   noticeVolumesUnseen(rt)
-  // The translucent light volume's kernels, the bounce's code's: none asked while it is absent.
-  bounceCode(rt)?.askTranslucentBounce(rt, device)
   askBlueNoise(rt, device)
   askFinish(rt, device, preparing)
   askEffectPrograms(rt, device, preparing)
@@ -320,7 +355,9 @@ function askEach(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) 
 /**
  * The programs no frame waits for that the options and the scene's content reach — the classes the
  * surface atlas's capture shades with, the displaced classes of the scene's displaced surfaces, the
- * lobed lit program of its lobed surfaces, the front stages of its transparents and the depth stage
+ * lobed lit program of its lobed surfaces, the bounce's lit programs and its translucent light
+ * volume's kernels (`startBounceLitPrograms`, `askTranslucentBounce`), the front stages of its transparents — the traced
+ * reflections' front layer's among them (`askTraceFrontStage`) — and the depth stage
  * of their object shadows, the sorted translucency's combination where the project sorts it, the
  * temporal pass's steps over smaller translucency, the kernels of the tree the cut follows, the
  * root boxes kernel and the composition's kernels whatever the scene
@@ -340,8 +377,18 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   startComposeKernels(device)
   startImprintClasses(rt)
   startDisplacedClasses(rt)
+  startDeclaredClasses(rt)
   startLobedProgram(rt)
+  // The bounce's, which no image waits for, the first one included (#1677): its lit programs, and the
+  // translucent light volume's kernels, its code's (none asked while it is absent).
+  startBounceLitPrograms(rt)
+  bounceCode(rt)?.askTranslucentBounce(rt, device)
   startFrontStages(rt)
+  // The front stage the trace's front layer is drawn with: no image waits for it, the trace read
+  // ready once it landed (`askTraceFrontStage`, #1677).
+  askTraceFrontStage(rt)
+  // The screen reflections' programs, which no image waits for: the first image the method names the screen in finds them made (#1677).
+  startScreenReflectionPrograms(rt)
   startObjectShadowStage(rt)
   sortedTranslucencyCode()?.startOitStages(rt, device)
   startTaaReach(rt, device)

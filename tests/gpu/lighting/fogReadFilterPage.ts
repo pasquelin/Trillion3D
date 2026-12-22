@@ -125,6 +125,9 @@ async function scene(angle: number, distance: number) {
     world.exposure = exposure
     world.volumetricFog = { volumetricFogQuality: 'low' }
     build(world, angle, distance)
+    // The session opens on the scene once it holds something to draw: its first image waited for
+    // before `held` reads the session that draws it.
+    await world.awaitPages()
     const out: Record<string, unknown> = { angle, distance }
     for (const filter of ['default', 'trilinear'] as const) {
       if (filter !== 'default') world.volumetricFog = { volumetricFogReadFilter: filter }

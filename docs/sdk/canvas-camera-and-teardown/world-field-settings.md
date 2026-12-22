@@ -66,15 +66,13 @@ centimetres.
   - Read when the scene's page records are made and each image after; set with the other options
     before the scene opens.
   - The meshes a world opens on have their fields asked as the engine's preparation starts, built
-    beside it, and the first image waits for the fields its view's traces reach: those of the
-    meshes, shown, within the outermost clipmap's box about the camera (with half a page for its
-    snap and its influence range), the only fields that image's traces read. Before the first
-    image no image is watched: the builds go as fast as the GPU lands their chunks, four in flight,
-    each within a 60 Hz frame, the refresh measured or not, the meshes the first image waits for
-    first and their plans side by side in the workers. A field past that reach, or of a hidden
-    mesh, never holds the first image, which waits only for the work of the fields it shows; it
-    builds on after it, at the images' pace.
-  - Once the first image is shown, one build per distinct mesh, one chunk an image, each within the
+    beside it. The first image waits for none of them: the scene is shown at once, its traces
+    meeting each mesh as its field lands. Till the builds asked before that image end, no image is
+    watched: they go as fast as the GPU lands their chunks, four in flight, each within a 60 Hz
+    frame, the meshes the view's traces reach first — those shown within the outermost clipmap's
+    box about the camera, with half a page for its snap and its influence range — and their plans
+    side by side in the workers.
+  - Once those builds ended, one build per distinct mesh, one chunk an image, each within the
     share of the frame the render scale leaves free (`dynamicResolutionHeadroomPercent` of the
     refresh, 1.7 ms at 60 Hz) of the GPU and of the page's thread, a chunk at most twice the last;
     none before the refresh is measured: a mesh added to a running world costs no frame a hitch.

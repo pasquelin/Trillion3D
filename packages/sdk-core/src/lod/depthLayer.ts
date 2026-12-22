@@ -30,6 +30,17 @@
 
 /** Hardware depth units one layer moves a cluster towards the camera. See the calibration above. */
 export const DEPTH_LAYER_BIAS_UNITS = 16
+/**
+ * The share of a pixel's depth step one layer adds to its units, the slope term of a hardware depth
+ * bias: two triangulations of one plane reach the same pixel at depths a rasterizer interpolates from
+ * corners snapped to its subpixel grid (8 bits, 1/256 of a pixel), so on a tilted plane their depths
+ * part by up to the depth the plane moves over a few 256ths of a pixel — measured on two sheets
+ * crossed in one plane at 0.2 and 0.4 rad (`tests/gpu/visibility/coplanar-order.gpu.ts`): up to 21
+ * units at a step of 5779 units a pixel, 1/275 of it, past the 16 units alone. Twice the grid's step,
+ * 1/128 of the pixel's depth step: never a visible lift (a 128th of what the plane moves across one
+ * pixel), and none on a face seen square-on, whose step is nought.
+ */
+export const DEPTH_LAYER_SLOPE_SHARE = 1 / 128
 /** The layer a line draws on: its segments lie in the faces they outline (a wireframe, the edges of
  *  a shape), and one layer step lifts them over those faces — a step the calibration above set to
  *  dominate float rounding, never enough to reach a surface that sits above. Where the engine

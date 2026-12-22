@@ -19,6 +19,7 @@ import {
 import { marksProperties } from './marksMeanings.ts'
 import { vehicleSoundsProperties } from './vehicleSoundsMeanings.ts'
 import { windProperties } from './windMeanings.ts'
+import { loadingProperties } from './loadingMeanings.ts'
 
 /** The exact mode: the image a rendering technique is held to. */
 const REFERENCE_OPTION: JsonSchemaProperty = {
@@ -128,6 +129,7 @@ const QUALITY_OPTIONS = /* @__PURE__ */ (() =>
     ...marksProperties(),
     ...vehicleSoundsProperties(),
     ...windProperties(),
+    ...loadingProperties(),
     bounce: {
       type: 'boolean',
       default: explorerSwitchDefault('bounce'),

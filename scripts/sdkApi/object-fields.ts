@@ -190,9 +190,12 @@ function drawnField(checker: ts.TypeChecker, symbol: ts.Symbol): DrawnField | nu
   if (!kind) return null
   const tag = symbol.getJsDocTags(checker).find((t) => t.name === 'defaultValue')
   const unit = unitOf(checker, symbol)
-  // A field its declaration lets hold nothing — `| null` or `| undefined` — may be unset.
+  // A field its declaration lets hold nothing — `| null` or `| undefined` — may be unset; an
+  // accessor by what its setter takes (`Object3D.loadPriority`, read a number, unset by `null`).
   const unset = ts.TypeFlags.Null | ts.TypeFlags.Undefined
-  const nullable = type.isUnion() && type.types.some((t) => t.flags & unset)
+  const setter = symbol.declarations?.find(ts.isSetAccessorDeclaration)?.parameters[0]
+  const written = setter ? checker.getTypeAtLocation(setter) : type
+  const nullable = written.isUnion() && written.types.some((t) => t.flags & unset)
   // A getter alone gives a value only read, but a colour it holds, set in place (`color.set`), is
   // written as a readonly colour field is (`light.sunDiskTint`, `light.color`).
   const getter = symbol.flags & ts.SymbolFlags.GetAccessor && kind.kind !== 'color'

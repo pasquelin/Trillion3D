@@ -97,7 +97,7 @@ function setParked(
 /**
  * THE MODELS OF A WORLD AND ITS RUNNING SESSION. A model the scene gained joins the session by the
  * functions the open runs on its content (`modelJoinSteps.ts`): its primitives enter the manifest,
- * its meshes — each a source with rows — are handed to the engine one after the other
+ * its meshes — each a source with rows — are handed to the engine all at once
  * (`PlacementGrowth.addPlacements`, the function a batch joins by), its partitions are placed for
  * the view and followed from then on (`ModelSession.preparePartitions`, `followPartitions`: the
  * pages catalogued, the roots bound, the first cells placed, as the open does), its world DAG is

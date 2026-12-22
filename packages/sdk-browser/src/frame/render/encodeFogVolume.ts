@@ -1,4 +1,5 @@
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
+import { loadingMistOf } from './loadingMist.ts'
 import { retireDisposable, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import type { VolumetricFogValues } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import type { ResolvedHeightFog } from '../../../../sdk-core/src/scene/core/fogHeight.ts'
@@ -155,8 +156,9 @@ export function encodeFogVolume(
   const { gpu } = rt
   const fog = shownFog(rt)
   if (!fog) {
-    // The air's haze lies over the surfaces with no fog: the fog's switches reach it all the same.
-    if (rt.lights.buffer && airShown(rt))
+    // The air's haze lies over the surfaces with no fog: the fog's switches reach it all the same,
+    // and so does the loading mist where one stands.
+    if (rt.lights.buffer && (airShown(rt) || loadingMistOf(rt, cam.eye)))
       publishFogView(rt, device, rt.lights.buffer, cam, undefined, fogSettingsOf(rt), undefined)
     return void (gpu.fogVolume && disposeFogVolume(gpu, device))
   }

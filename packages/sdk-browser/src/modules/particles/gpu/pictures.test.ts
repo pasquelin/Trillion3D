@@ -118,11 +118,13 @@ test('the frame entry asks the levels’ program where a pool has a picture: the
   await gpu.land()
   assert.equal(halves().length, 1)
   assert.equal(gpu.compiled.sync, 0, 'compiled off the frame')
-  // The frame entry asks them for the world's pools.
+  // The frame entry asks them for the world's pools, after the sorts' programs of the keys the
+  // pools sort by, which the step runs whatever the view shows (`askSorts`, #1677).
   const asked: string[] = [],
     main = {}
   const ask = (name: string) => () => void asked.push(name)
   const particles = {
+    askSorts: ask('sorts'),
     askPictures: ask('pictures'),
     askRouted: ask('routed'),
     askHoldout: ask('holdout'),
@@ -135,7 +137,7 @@ test('the frame entry asks the levels’ program where a pool has a picture: the
     blendState: { filtersDisplay: false, planModes: [] },
   }
   askParticles(rt as never, gpu.device)
-  assert.deepEqual(asked, ['pictures'])
+  assert.deepEqual(asked, ['sorts', 'pictures'])
 })
 
 test("the levels' program compiling after the session's first image holds no frame: the pool has no picture, a page's read waits for it, its landing draws the view again", async () => {

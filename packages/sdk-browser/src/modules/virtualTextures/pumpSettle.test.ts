@@ -88,3 +88,34 @@ test('a pass that heard no feedback is no quiet pass: the verification waits for
   pump(7)
   assert.equal(counters.quiet, 2, 'no feedback on its way: nothing to wait for')
 })
+
+test('a still view whose tile stays on its way, nothing landing, hears every pixel a few images only; a landing hears every pixel again (#1677)', () => {
+  let bytesIn = false
+  const { pump, counters, wanted } = pumpOf(2, (tx, _, held) =>
+    tx === 1 || bytesIn ? (held.add(tx), 'served') : 'waiting',
+  )
+  pump(1)
+  assert.equal(hearsEveryPixel(true, counters), true, 'a tile landed, the other on its way')
+  let frame = 2
+  for (; frame < 34 && hearsEveryPixel(true, counters); frame++) {
+    wanted.from = wanted.to = 0
+    pump(frame)
+  }
+  assert.equal(counters.pending, 1, 'the other tile still on its way')
+  assert.ok(
+    frame <= 4,
+    `a tile on its way and nothing landing: every pixel heard until image ${frame}`,
+  )
+  for (; frame < 34; frame++) {
+    pump(frame)
+    assert.equal(
+      hearsEveryPixel(true, counters),
+      false,
+      `image ${frame}: the speaking pixels alone`,
+    )
+  }
+  bytesIn = true
+  pump(frame)
+  assert.equal(counters.pending, 0, 'its bytes came: it lands')
+  assert.equal(hearsEveryPixel(true, counters), true, 'a landing: every pixel heard again')
+})

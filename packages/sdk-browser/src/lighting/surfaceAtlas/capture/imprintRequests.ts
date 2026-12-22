@@ -29,7 +29,7 @@ const ASKED_IMAGES = 60
 /** A run's image, what a copy's age is counted in. */
 type Run = { readonly frame: number }
 
-const requests = descentRequests('imprint capture requests', ASKED_IMAGES)
+const requests = descentRequests('imprint capture requests readback', ASKED_IMAGES)
 
 /** The copy of the descent's readout `out` of `listCap` ranks, for the runtime's `run`, over a capture of the cache's pages `pages`:
  *  copied with it, the caller's list is its own to write again. */

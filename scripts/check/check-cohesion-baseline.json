@@ -157,7 +157,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/worldStreamingOptions.ts::WORLD_STREAMING_RULES",
-    "lines": 126,
+    "lines": 130,
     "complexity": 1,
     "reason": "A table, one rule a world streaming setting: no logic to split, only entries."
   },
@@ -205,7 +205,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/worldStreamingOptions.ts::WORLD_STREAMING_SETTINGS",
-    "lines": 102,
+    "lines": 106,
     "complexity": 1,
     "reason": "A table, one entry a world streaming setting, beside the rules that bound it: no logic to split, only entries."
   },
