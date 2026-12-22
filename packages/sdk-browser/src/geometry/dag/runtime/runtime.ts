@@ -12,6 +12,7 @@ import { liveWorlds } from '../pack/packCapacity.ts'
 import { followRecords } from '../recordsFollow.ts'
 import { createChangedRuns } from '../../residency/ranges.ts'
 import { rewriteUnlinked } from './runtimeWorlds.ts'
+import { createSeats } from './runtimeSeats.ts'
 import {
   selectionCut,
   selectionPlacements,
@@ -44,6 +45,7 @@ export function createDagRuntime(
     moves: new Int32Array(8),
     unlinked: createChangedRuns(),
   }
+  run.seats = createSeats(run)
   return selectionOver(run, roots)
 }
 

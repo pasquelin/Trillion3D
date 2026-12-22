@@ -118,6 +118,30 @@ function matchBlock(block: Block | undefined, { hotBits, coldBits }: ReturnType<
   return -1
 }
 
+/** `words`, those of `count` records, copied into the final buffers from record `base` on, the cold
+ *  ones from word `coldAt`. */
+function copyWords(
+  { hot, cold }: { hot: Uint32Array; cold: Uint32Array },
+  base: number,
+  { clusters, coldWords, coldAt }: FinalRecords,
+) {
+  const hotInts = new Uint32Array(clusters.buffer, clusters.byteOffset),
+    coldInts = new Uint32Array(coldWords.buffer, coldWords.byteOffset)
+  hotInts.set(hot, base * CLUSTER_WORDS)
+  coldInts.set(cold, coldAt + base * COLD_WORDS)
+}
+
+/** The final buffers of the records: the hot ones, and the cold table, its records from word
+ *  `coldAt` on. */
+type FinalRecords = { clusters: Float32Array; coldWords: Float32Array; coldAt: number }
+
+/** The records of `block`, copied into the final buffers at their place. */
+function copyBlock({ base, count, run, at }: Block, into: FinalRecords) {
+  const cold = at + count * CLUSTER_WORDS,
+    hot = run.subarray(at, cold)
+  copyWords({ hot, cold: run.subarray(cold, at + count * RECORD_WORDS) }, base, into)
+}
+
 /**
  * The unique records of a packing. Each placement writes its records into a scratch, then takes
  * those of an earlier placement of the same culling shape when they match TO THE BIT, or keeps
@@ -167,13 +191,18 @@ export function createRecordTable() {
     /** Copies every unique record into the final buffers, the cold ones from word `coldAt` — or,
      *  from block `first` on, those a growth added. */
     finish(clusters: Float32Array, coldWords: Float32Array, coldAt: number, first = 0) {
-      const hotInts = new Uint32Array(clusters.buffer, clusters.byteOffset),
-        coldInts = new Uint32Array(coldWords.buffer, coldWords.byteOffset)
-      for (const { base, count: records, run: from, at } of blocks.slice(first)) {
-        const cold = at + records * CLUSTER_WORDS
-        hotInts.set(from.subarray(at, cold), base * CLUSTER_WORDS)
-        coldInts.set(from.subarray(cold, at + records * RECORD_WORDS), coldAt + base * COLD_WORDS)
-      }
+      for (const block of blocks.slice(first)) copyBlock(block, { clusters, coldWords, coldAt })
+    },
+    /** `records` records no placement holds, which none is found in: a slot's, written as an actor
+     *  takes it (`packSlots.ts`). The first of them. */
+    reserve(records: number) {
+      count += records
+      return count - records
+    },
+    /** The records of `pages` written into `into` from record `base` on, reserved. */
+    write(base: number, pages: DagRoot['pages'], leafOf: Int32Array, into: FinalRecords) {
+      const { hotBits, coldBits } = written(pages, leafOf)
+      copyWords({ hot: hotBits, cold: coldBits }, base, into)
     },
   }
 }

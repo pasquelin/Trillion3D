@@ -1,5 +1,6 @@
 import type { CutListCaps } from '../lists/cutListCaps.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
+import type { DagSlots } from '../pack/packSlots.ts'
 import type { DagCutLinks } from '../types.ts'
 import type { DagReadTables } from '../shader/bindings.ts'
 import type { DagResources } from '../resources.ts'
@@ -34,6 +35,9 @@ export type CutTables = {
    *  (`../layout.ts`, `recordOf`). */
   cutLinks: readonly DagCutLinks[]
   shares: readonly number[]
+  /** The slots the world's HLOD actors take in turn, shares of their own (`PackedDag.slots`): what a
+   *  reader that keeps what it read of the shares reads them again by, once `revision` moved. */
+  slots?: DagSlots
   recordShift: Uint32Array
   /** What a page's index adds to reach its cluster record (`../info/clusterInfoLayout.ts`), and the
    *  records the packing holds room for. */
@@ -95,6 +99,7 @@ function writeTables(resources: DagResources, block: Uint32Array, into: CutTable
   into.placements = packed.live?.worlds ?? packed.worldCount
   into.cutLinks = packed.cutLinks
   into.shares = packed.shares
+  into.slots = packed.slots
   into.recordShift = packed.recordShift
   into.infoShift = packed.infoShift
   into.infoCount = packed.infoCount

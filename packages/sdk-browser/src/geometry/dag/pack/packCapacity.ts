@@ -10,6 +10,7 @@ import {
 } from '../placement/placementTree.ts'
 import { cullingOf, emptyShared, levelSizesOf, type PackShared } from './packRoots.ts'
 import { newParents } from './packParents.ts'
+import { slotNodes, type SlotClass } from './packSlots.ts'
 
 /** WHAT A PACKING HOLDS BEFORE ANY ROOT IS WRITTEN (`pack.ts`): its room, its live counts, its
  *  placement tree and its levels. */
@@ -123,6 +124,12 @@ export function countRoots(
   return { pages, entries, nodes: nodes + parents, parents, levels }
 }
 
+/** The nodes no placement holds a copy of where the actors of `roots` take slots: the actors'. */
+function actorNodes(roots: readonly DagRoot[]) {
+  const nodes = new Set(roots.flatMap((root) => (root.hlod ? [cullingOf(root).nodes] : [])))
+  return (held: Float64Array) => nodes.has(held)
+}
+
 /** The pages, queue entries (`nodes`) and placements `roots` fill: what a growth's capacity starts
  *  from. */
 export function dagRootCounts(roots: readonly DagRoot[]): DagCapacity {
@@ -133,13 +140,20 @@ export function dagRootCounts(roots: readonly DagRoot[]): DagCapacity {
 /**
  * What a packing of `roots` at `capacity` holds before any is written: its live counts, the
  * placement tree over every placement, laid out for the capacity's placements and seated when its
- * rule asks (`treeAsked`), and its levels: a member's lie below a seated tree's.
+ * rule asks (`treeAsked`), and its levels: a member's lie below a seated tree's. Where its actors take
+ * `slots`, their nodes are the slots', every actor's entries and levels counted all the same.
  */
-export function packPlan(roots: readonly DagRoot[], shared: PackShared, capacity?: DagCapacity) {
+export function packPlan(
+  roots: readonly DagRoot[],
+  shared: PackShared,
+  capacity?: DagCapacity,
+  slots?: readonly SlotClass[],
+) {
   const room = capacity,
     worlds = Math.max(roots.length, room?.worlds ?? 0)
   // The tree's nodes follow the primitives' shared ones: an append adds none of either.
-  const first = countRoots(roots, shared)
+  const first = countRoots(roots, shared, 0, slots && actorNodes(roots))
+  if (slots) first.nodes += slotNodes(slots)
   // A growth's room for a packing that names groups above instances' roots also keeps a node for
   // every placement it takes: the most distinct groups they can name, so that a placement seated
   // in the room finds its group's node and no cut is made again for the want of one.
