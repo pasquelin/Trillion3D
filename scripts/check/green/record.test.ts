@@ -1,30 +1,20 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import {
-  appendFileSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { appendFileSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import { setTimeout as delay } from 'node:timers/promises'
-import { keepsRecord, unitTestArgs } from '../unit-tests.ts'
+import { keepsRecord, leaveGreen, unitTestRuns } from '../unit-tests.ts'
+import { UNFINISHED_TESTS } from '../unfinished-tests.ts'
+import { checkout, HEAD } from './checkout.fixture.ts'
 import { environmentKey } from './inputs.ts'
 import { LOG_FOLDER } from './log-lines.ts'
-import { greenAmong, readRecord, recordPath } from './record.ts'
+import { readRecord, recordPath } from './record.ts'
 
-// A small checkout of its own, whose tests are run once, really, by the command `check:changed`
-// uses; then one thing changes at a time, and the record is asked which tests still stand.
+// A checkout whose tests are run once; then one thing changes at a time, and the record is asked
+// which tests still stand.
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'green-record-')))
-after(() => rmSync(root, { recursive: true, force: true }))
+const { root, env, write, fill, run, green: greenOf, remove } = checkout()
+after(remove)
 
-const HEAD = "import { test } from 'node:test'\nimport fs from 'node:fs'\n"
 const FILES: Record<string, string> = {
   'pnpm-lock.yaml': 'one: 1',
   'node_modules/tool/index.js': '',
@@ -71,6 +61,11 @@ test('asks a server', async () => {
   server.closeAllConnections()
   server.close()
 })`,
+  // Its log ends on half a line, as a killed process leaves it.
+  'cut.test.ts': `${HEAD}import { logName } from ${JSON.stringify(import.meta.resolve('./log-lines.ts'))}
+test('passes', () => {})
+const log = process.env.${LOG_FOLDER} + '/' + logName(process.argv[1])
+process.on('exit', () => fs.appendFileSync(log, '["look","con'))`,
   'edited.test.ts': `${HEAD}test('its fixture changes under it', () => {
   fs.readFileSync('fixtures/edited.txt')
   fs.writeFileSync('fixtures/edited.txt', '2')
@@ -79,32 +74,10 @@ test('asks a server', async () => {
 }
 const TESTS = Object.keys(FILES).filter((file) => file.endsWith('.test.ts'))
 
-const write = (file: string, text: string) => {
-  mkdirSync(dirname(join(root, file)), { recursive: true })
-  writeFileSync(join(root, file), text)
-}
-
-const env: NodeJS.ProcessEnv = { ...process.env, TRILLION3D_TEST_CONCURRENCY: '4' }
-// This test is itself run by `node --test`, watched or not, on a machine or on the CI.
-for (const name of ['CI', 'TRILLION3D_TEST_SHARD', 'NODE_TEST_CONTEXT', LOG_FOLDER])
-  delete env[name]
-
-const run = (tests: readonly string[], under = env) => {
-  const logs = mkdtempSync(join(root, 'logs-'))
-  const args = unitTestArgs(tests, under)
-  const { stdout } = spawnSync(process.execPath, args, {
-    cwd: root,
-    env: { ...under, [LOG_FOLDER]: logs },
-    encoding: 'utf8',
-  })
-  return stdout
-}
-const green = (under = env) => [...greenAmong(root, TESTS, under)].sort()
+const green = (under = env) => greenOf(TESTS, under)
 
 before(async () => {
-  for (const [file, text] of Object.entries(FILES)) write(file, text)
-  // A file written as a run begins counts as changed under it.
-  await delay(200)
+  await fill(FILES)
   run(TESTS)
 })
 
@@ -114,6 +87,7 @@ test('a test that ran whole and passed is green; failed, skipped, killed or unkn
   assert.match(why, /"spawns.test.ts","the process /)
   assert.match(why, /"evals.test.ts","a worker thread nobody watched"/)
   assert.match(why, /"connects.test.ts","a network connection"/)
+  assert.match(why, /"cut.test.ts","its process did not end by itself"/)
   assert.match(why, /"edited.test.ts","changed as it ran: content .*edited.txt"/)
 })
 
@@ -143,7 +117,8 @@ test('a change of any input makes the test run again, and its return makes it gr
 
 test('another Node.js, lockfile or Node.js option makes every test run again', () => {
   const key = environmentKey(root, env)
-  assert.notEqual(environmentKey(root, env, 'v0.0.0'), key)
+  assert.notEqual(environmentKey(root, env, ['v0.0.0']), key)
+  assert.notEqual(environmentKey(root, env, [process.version, '--test-timeout=1']), key)
   assert.deepEqual(green({ ...env, NODE_OPTIONS: '--no-warnings' }), [])
   write('pnpm-lock.yaml', 'one: 2')
   assert.deepEqual(green(), [])
@@ -154,23 +129,54 @@ test('another Node.js, lockfile or Node.js option makes every test run again', (
 test('the CI starts the same command as ever, on every test, and leaves the record alone', () => {
   const files = ['a.test.ts', 'b.test.ts']
   const flags = ['--experimental-strip-types', '--test', '--test-timeout=300000']
-  assert.deepEqual(unitTestArgs(files, { CI: 'true' }), [...flags, ...files])
-  assert.deepEqual(unitTestArgs(files, { TRILLION3D_TEST_SHARD: '2/5' }), [
-    ...flags,
-    '--test-shard=2/5',
-    ...files,
+  assert.deepEqual(unitTestRuns(files, { CI: 'true' }), [[...flags, ...files]])
+  assert.deepEqual(unitTestRuns(files, { TRILLION3D_TEST_SHARD: '2/5' }), [
+    [...flags, '--test-shard=2/5', ...files],
   ])
   assert.ok(!keepsRecord({ CI: 'true' }) && !keepsRecord({ TRILLION3D_TEST_SHARD: '2/5' }))
   const record = readFileSync(recordPath(root), 'utf8')
   // Already green, and run all the same.
-  assert.match(run(['writes.test.ts'], { ...env, CI: 'true' }), /pass 1/)
+  assert.match(run(['writes.test.ts'], { ...env, CI: 'true' }).stdout, /pass 1/)
   assert.equal(readFileSync(recordPath(root), 'utf8'), record)
 })
 
 test('a test red on inputs it was green on leaves the record, and a line cut short costs itself alone', () => {
-  appendFileSync(recordPath(root), '["green","reads.te')
+  appendFileSync(
+    recordPath(root),
+    'null\n1\n[]\n["green","reads.test.ts"]\n["took","a"]\n["green","reads.te',
+  )
   write('reads.test.ts', `${HEAD}test('fails', () => { throw new Error('no') })`)
   run(['reads.test.ts'])
   assert.deepEqual([...readRecord(recordPath(root)).tests.keys()], ['writes.test.ts'])
   assert.deepEqual(green(), ['writes.test.ts'])
+})
+
+test('a red test is never taken for one left out of another file under the same name', () => {
+  const [unfinished, names] = Object.entries(UNFINISHED_TESTS)[0]!
+  const same = JSON.stringify(names[0])
+  write(
+    unfinished,
+    `${HEAD}test(${same}, () => { throw new Error('to do') })\ntest('passes', () => {})`,
+  )
+  write(
+    'same.test.ts',
+    `${HEAD}test(${same}, () => { throw new Error('no') })\ntest('passes', () => {})`,
+  )
+  const { passed } = run([unfinished, 'same.test.ts'])
+  assert.ok(!passed)
+  assert.deepEqual(greenOf([unfinished, 'same.test.ts']), [])
+  // Neither ran whole: their time says nothing of the budget.
+  const { times } = readRecord(recordPath(root))
+  assert.ok(!times.has(unfinished) && !times.has('same.test.ts') && times.has('writes.test.ts'))
+})
+
+test('a green test is asked again on demand, and one whose file is gone leaves the record', () => {
+  assert.deepEqual(leaveGreen(['writes.test.ts'], new Set(), env, root), [])
+  assert.deepEqual(leaveGreen(['writes.test.ts'], new Set(['writes.test.ts']), env, root), [
+    'writes.test.ts',
+  ])
+  rmSync(join(root, 'writes.test.ts'))
+  run(['fails.test.ts'])
+  const { tests, times } = readRecord(recordPath(root))
+  assert.ok(!tests.has('writes.test.ts') && !times.has('writes.test.ts'))
 })
