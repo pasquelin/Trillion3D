@@ -13,10 +13,12 @@ export function residentFlags(
   packed: Pick<PackedDag, 'pageCount' | 'pageIndex' | 'infoShift'>,
   base = 0,
 ) {
-  return Uint32Array.from({ length: packed.pageCount }, (_, page) => {
+  const flags = new Uint32Array(packed.pageCount)
+  for (let page = 0; page < flags.length; page++) {
     const n = infoOfPacked(packed.pageIndex, packed.infoShift, page)
-    return n >= 0 && residentBit(bits, base, n) ? 1 : 0
-  })
+    flags[page] = n >= 0 && residentBit(bits, base, n) ? 1 : 0
+  }
+  return flags
 }
 
 /**
