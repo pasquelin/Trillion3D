@@ -22,6 +22,7 @@ import type { RayTracing } from '../../../../sdk-core/src/lighting/rayTracingFil
 import type { RayTracingReader } from '../../lighting/rays/sceneTrace/rayTracingLoad.ts'
 import type { BakedLightVolumeData } from '../../../../sdk-core/src/lighting/bakedLightVolumeFile.ts'
 import type { ReadLightmap, BakedLightVolumeReader } from '../../modules/bakedLight/file/engine.ts'
+import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import type { SceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
 import type { SceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
@@ -87,6 +88,10 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   /** Restarts them as the view's first image finds them, on a fixed time step alone
    *  (`world.diagnostic.restartSequences`, `restartImageSequences`). */
   restartSequences(): void
+  /** Starts the programs an image with `light` binds and the session has not: whether one still
+   *  compiles, `ended` then called once it landed or was refused, no frame waiting
+   *  (`../../frame/prepare/lightPrograms.ts`). */
+  lightProgramsLand(light: SceneLight, ended: () => void): boolean
   /** The contract light store has changed: the next frame will reread it. */
   refreshSceneLights(): void
   /** The simple lights of the store have changed (`SceneLightStore.setSimpleLights`): the next frame is drawn again with them, and nothing of the

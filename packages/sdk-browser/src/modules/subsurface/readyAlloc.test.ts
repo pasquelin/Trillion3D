@@ -3,7 +3,8 @@
 import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { subsurfaceReady, type ShapePipelines } from './pipelines.ts'
+import { subsurfaceReady as readyOf, type ShapePipelines } from './pipelines.ts'
+import { NO_GATE } from '../../lighting/deferred/compileLedger.ts'
 import type { SubsurfaceShape } from './shape.ts'
 
 // Each image that may scatter asks whether the programs of its shape are compiled, asking each one
@@ -35,6 +36,10 @@ const pipelinesOf = (ready: boolean, late: string) =>
 const sampled = { forceSeparable: false } as SubsurfaceShape
 const separable = { forceSeparable: true } as SubsurfaceShape
 
+const device = {} as GPUDevice
+const subsurfaceReady = (shape: SubsurfaceShape, p: ShapePipelines) =>
+  readyOf(shape, p, device, NO_GATE, true)
+
 test('the readiness of the programs of a shape is asked of each, allocating nothing', () => {
   const compiled = pipelinesOf(true, '')
   assert.equal(subsurfaceReady(sampled, compiled), true)
@@ -47,7 +52,7 @@ test('the readiness of the programs of a shape is asked of each, allocating noth
   let late = 0
   const bytes = grown(() => {
     if (!subsurfaceReady(sampled, compiled)) late++
-  }, [subsurfaceReady])
+  }, [readyOf])
   assert.equal(late, 0)
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
 })

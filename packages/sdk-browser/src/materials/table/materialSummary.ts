@@ -50,7 +50,13 @@ const blendedSurface = (mat: MaterialSurface) =>
  *  a table (`MaterialRecords.ahead`), refilled by each read: valid until the next. The table's own,
  *  not the module's: its row names the program of the last surface read (`SurfaceRow.graph`), its
  *  world's graph and textures with it, which a closed session lets go. */
-export const aheadRecord = () => ({ row: emptySurfaceRow(), flags: 0, features: 0 })
+export const aheadRecord = () => ({
+  row: emptySurfaceRow(),
+  flags: 0,
+  features: 0,
+  /** Whether it needs the emission-and-occlusion layer (`surfaceEmitsOrOccludes`). */
+  emits: false,
+})
 export type Ahead = ReturnType<typeof aheadRecord>
 
 /** What `mat` brings to its rows now, read ahead of them into the table's one row ahead
@@ -67,14 +73,18 @@ export function readAhead(
     { flags, features } = rowFeatures(row, undefined, layers.textures)
   ahead.flags = flags
   ahead.features = features
+  ahead.emits = surfaceEmitsOrOccludes(mat)
   return ahead
 }
 
 /** Whether what a surface brings to its rows, read ahead (`ahead`), may draw them under another
  *  resolve class than `seen`'s, or displaced where they were not: the features of the class
  *  without geometry moved, what a geometry adds to it — the vertex colours, a second UV set —, the
- *  program of its graph (`sameProgram`: a graph built again to the same text moves none), or its
- *  displacement (`FLAG_DISPLACED`, no class feature). A colour or a factor moves none of these. */
+ *  program of its graph (`sameProgram`: a graph built again to the same text moves none), its
+ *  displacement (`FLAG_DISPLACED`, no class feature), or another shading model, whose class is the
+ *  same and whose lit program is not (`litNeedsOf`), or an emission or an occlusion where it had
+ *  none: the image's classes may not write that layer yet (`withEmissiveAo`). A colour or a factor
+ *  moves none of these. */
 export function classMayMove(seen: SurfaceSeen, ahead: Readonly<Ahead>) {
   const worn = seen.row,
     { row } = ahead
@@ -83,6 +93,8 @@ export function classMayMove(seen: SurfaceSeen, ahead: Readonly<Ahead>) {
     ((ahead.flags ^ seen.flags) & FLAG_DISPLACED) !== 0 ||
     row.vertexColors !== worn.vertexColors ||
     row.readsExtraUv !== worn.readsExtraUv ||
+    row.shadingCode !== worn.shadingCode ||
+    (ahead.emits && (seen.facts & FACT.emits) === 0) ||
     !sameProgram(row.graph, worn.graph)
   )
 }

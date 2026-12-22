@@ -6,14 +6,16 @@ import {
   type SceneLightingView,
 } from './contracts.ts'
 import type { SceneEnvironment } from '../core/environment.ts'
-import type { ContactShadowView } from './contactShadowView.ts'
+import { castsContactShadow, type ContactShadowView } from './contactShadowView.ts'
 import type { LightShadowView } from './shadowedBits.ts'
 import type { LightRangeView } from './drawRange.ts'
 import { LIGHT_FIELD, baseOf, type RectAtlasSlot } from './fields.ts'
 import { createSunBlocks } from './sunBlocks.ts'
+import { validateSceneLight } from './validate.ts'
 import { joined } from '../../runtime/joined.ts'
 import { createSimpleLights, type SimpleLights } from './simpleLights.ts'
 import {
+  contactsUnder,
   addLight,
   assignDrawn,
   assignFade,
@@ -146,6 +148,14 @@ function lightReaders(table: LightTable, simple: SimpleLights) {
   const { suns, records, indexOf, ids } = table
   const unlitAsked = () => table.view === 'unlit'
   return {
+    /** Whether `light` casts a contact ray under the view's settings as last folded, in the store or
+     *  not (`contacts` counts those in it). */
+    castsContact: (light: SceneLight) =>
+      castsContactShadow(light, table.contactView, table.shadowView),
+    /** Whether a light of the store would cast a contact ray under `view` and `shadows`, settings not
+     *  folded yet: the counted answer, no light walked, where they are the ones folded. */
+    castsContactUnder: (view: ContactShadowView, shadows: LightShadowView) =>
+      contactsUnder(table, view, shadows),
     /** The scene's environment. */
     get environment() {
       return table.environment.current
@@ -186,7 +196,7 @@ function lightReaders(table: LightTable, simple: SimpleLights) {
   }
 }
 
-/** What changes the table. */
+/** What the host and the view change of the table: its lights, its scene, the view's settings. */
 function writers(table: LightTable, simple: SimpleLights) {
   return {
     /** Sets what the host asks to see; whether it changed. */
@@ -195,6 +205,13 @@ function writers(table: LightTable, simple: SimpleLights) {
     add: (light: SceneLight) => addLight(table, light),
     /** Changes the light `id` by the fields of `patch`. */
     set: (id: string, patch: Partial<Omit<SceneLight, 'id'>>) => setLight(table, id, patch),
+    /** Gives the light of `light.id` this record whole, no member of its former one kept; refused,
+     *  the former stays. */
+    replace(light: SceneLight) {
+      validateSceneLight(light)
+      removeLight(table, light.id)
+      addLight(table, light)
+    },
     /** Removes the light `id`; the last light takes its slot. */
     remove: (id: string) => removeLight(table, id),
     /** Sets the scene's environment. */
@@ -224,6 +241,12 @@ function writers(table: LightTable, simple: SimpleLights) {
     /** Folds the lights' draw ranges with the view's settings: the draw lanes of every light are written again
      *  when they differ from the last fold (`setTableRangeView`). */
     setRangeView: (view: LightRangeView) => setTableRangeView(table, view),
+  }
+}
+
+/** What each part of the frame records in the lanes of a light's slot, changing nothing else of it. */
+function slotWriters(table: LightTable) {
+  return {
     /** Records whether the view draws the light of `slot` (`lightDrawn`) in its kind word, without a change of the lights: whether it
      *  changed (`assignDrawn`). */
     assignDrawn: (slot: number, drawn: boolean) => assignDrawn(table, slot, drawn),
@@ -262,6 +285,7 @@ export function createSceneLightStore() {
       setSimpleLights: simple.set,
     },
     writers(table, simple),
+    slotWriters(table),
     table.kinds.counts,
     airReads(table.suns.air),
   )

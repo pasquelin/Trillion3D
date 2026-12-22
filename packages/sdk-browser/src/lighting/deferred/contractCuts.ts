@@ -136,6 +136,14 @@ export function keyOf(narrow: boolean, set: number) {
  *  to the stand-in cube and a black colour where the image sets none. */
 export const twinOf = (set: number) => set & (LOBELESS | CONTACTLESS | SAMPLED | CLOSURES)
 
+/** Writes `key` as its twin's (`twinOf`): the program that lights the same frame whatever lights and
+ *  objects it holds by the time it landed. */
+export function widen(key: Partial<ContractKey>) {
+  const set = twinOf(cutsIn(key))
+  key.narrow = false
+  for (let bit = 0; bit < CUTS.length; bit++) key[CUTS[bit]] = !!(set & (1 << bit))
+}
+
 /** Whether `key` is a twin's: it leaves out no code but, maybe, the lobes' and the contact shadows'. */
 export const isTwin = (key: Partial<ContractKey>) =>
   !(cutsIn(key) & ~(LOBELESS | CONTACTLESS | SAMPLED | CLOSURES))

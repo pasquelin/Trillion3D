@@ -194,6 +194,14 @@ export const programStarted = (
   gate: LandingGate,
 ) => compiledOrStarted(device, pipeline, gate, CAUSE.programLanded)
 
+/** Whether `pipeline`'s compile ended, landed or refused; one that did not is started and swapped in
+ *  (`programStarted`): what a hold no frame waits on reads of each program it waits for. */
+export const programEnded = (
+  device: GPUDevice,
+  pipeline: Parameters<typeof compiledOrStarted>[1],
+  gate: LandingGate,
+) => programStarted(device, pipeline, gate) || !pipeline.pending
+
 /** `compiledOrSwapped` for a program an image is drawn without while it compiles, its landing told
  *  `gate` as such (`CAUSE.programLanded`): one function, no closure made at each image's ask. */
 export const programSwapped = (
@@ -250,15 +258,18 @@ export function takeRefusals(device: GPUDevice) {
 /** The name of a compile tracked under none. */
 const UNNAMED = 'unnamed'
 
-/** The name a pipeline is tracked under: its descriptor's own label, else the label of the module it compiles (fragment, vertex or compute stage), else `UNNAMED`. */
+/** The name a pipeline is tracked under: its descriptor's own label, else the label of the module it compiles (fragment, vertex or
+ *  compute stage), else that stage's entry point, else `UNNAMED`. */
 export function pipelineLabel(descriptor: object) {
+  type Stage = { module: { label?: string }; entryPoint?: string }
   const { label, fragment, vertex, compute } = descriptor as {
     label?: string
-    fragment?: { module: { label?: string } }
-    vertex?: { module: { label?: string } }
-    compute?: { module: { label?: string } }
+    fragment?: Stage
+    vertex?: Stage
+    compute?: Stage
   }
-  return label || fragment?.module.label || vertex?.module.label || compute?.module.label || UNNAMED
+  const module = fragment?.module.label || vertex?.module.label || compute?.module.label
+  return label || module || (fragment ?? compute ?? vertex)?.entryPoint || UNNAMED
 }
 
 /** `compile`, in flight on `device` until it settles; its frames wait for it once `held` — a program

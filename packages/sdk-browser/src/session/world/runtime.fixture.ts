@@ -116,6 +116,8 @@ export function sessionStandIn() {
       void (written.irradiance = environment.irradiance),
     addLight: (record: SceneLight) => void written.lights.push(record),
     setLight() {},
+    replaceLight: (record: SceneLight) =>
+      void (written.lights = [...written.lights.filter(({ id }) => id !== record.id), record]),
     removeLight: (id: string) =>
       void (written.lights = written.lights.filter((record) => record.id !== id)),
     /** The background, written before the first frame (`./background.ts`). */

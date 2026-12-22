@@ -26,6 +26,7 @@ import {
 } from '../../visibility/closureTiles/closureTilesWgsl.ts'
 import { labelledProgramParts, preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { clearView } from '../../gpu/core/passTargets.ts'
+import { programEnded, type LandingGate } from '../deferred/compileLedger.ts'
 
 /**
  * @internal THE SURFACE FLAGS OF A CLOSURE PAST THE FIRST, the pixel data the reflections read of it: a kernel over the overflow
@@ -103,6 +104,10 @@ const programOf = oncePerDevice((device: GPUDevice) => {
     kernel: preparedComputeStage(device, pipelineLayout, module, CLOSURE_FLAGS_ENTRY),
   }
 })
+
+/** Whether the kernel ended compiling, started where it was not, no frame held (`programEnded`). */
+export const closureFlagsLanded = (device: GPUDevice, gate: LandingGate) =>
+  programEnded(device, programOf(device).kernel, gate)
 
 /** The kernel of a device, once it is compiled; asked (started) until then. */
 function closureFlagsKernel(device: GPUDevice) {
