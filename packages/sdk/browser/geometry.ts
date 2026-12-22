@@ -53,6 +53,7 @@ export type { PageStreamer, WorldPageSource } from '../../sdk-browser/src/geomet
 export type { PageCacheStats } from '../../sdk-browser/src/geometry/pages/pool/cacheOps.ts'
 export type { PageMaterials, PageMesh } from '../../sdk-browser/src/geometry/pages/pageMesh.ts'
 export type { PageSurface, SurfaceFacts } from '../../sdk-browser/src/geometry/pages/surface.ts'
+export type { RangeAnswer, RangeStore } from '../../sdk-browser/src/geometry/cluster/rangeStore.ts'
 export type { RangeAsk, ReadRange } from '../../sdk-browser/src/geometry/cluster/ranged.ts'
 export type { ResidentPage } from '../../sdk-browser/src/geometry/pages/pool/types.ts'
 export type { RootSlots } from '../../sdk-browser/src/geometry/pages/pool/placement.ts'
