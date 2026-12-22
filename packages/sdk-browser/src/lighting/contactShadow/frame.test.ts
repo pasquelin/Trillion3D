@@ -10,7 +10,7 @@ import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/stor
 import { LIGHT_FIELD, baseOf } from '../../../../sdk-core/src/scene/light/fields.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { FULL_CONTRACT, cutsIn, keyOf, twinOf } from '../deferred/contractCuts.ts'
-import { castsContactShadows, setContactShadowView } from './frame.ts'
+import { castsContactShadows, setLightingProjection } from './frame.ts'
 import { followContactShadows } from '../../frame/prepare/lightPrograms.ts'
 
 const LAMP: SceneLight = {
@@ -95,16 +95,16 @@ test('a surface of the eye or hair model asks for the code, with the switch off 
 
 test('the camera hands over its forward axis, unit, and the tangent of half its field', () => {
   const written: unknown[][] = []
-  const deferred = { setContactShadows: (...args: unknown[]) => void written.push(args) }
+  const deferred = { setProjection: (...args: unknown[]) => void written.push(args) }
   // A camera whose third axis is +x looks along −x.
   const world = new Float64Array(16)
   world[8] = 2
   const projection = new Float64Array(16)
   projection[5] = 2
   const cam = { world, projection, perspective: 1 } as unknown as EngineCamera
-  setContactShadowView(deferred as never, cam)
+  setLightingProjection(deferred as never, cam)
   assert.deepEqual([...(written[0][1] as number[])], [-1, -0, -0, 0.5])
-  setContactShadowView(deferred as never, { ...cam, perspective: 0 } as EngineCamera)
+  setLightingProjection(deferred as never, { ...cam, perspective: 0 } as EngineCamera)
   assert.equal((written[1][1] as number[])[3], 1, 'an orthographic camera’s tangent is 1')
 })
 
