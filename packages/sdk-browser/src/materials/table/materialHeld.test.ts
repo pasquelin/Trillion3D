@@ -239,7 +239,7 @@ test('a hold moved onto the program worn ends once its classes landed, though a 
   })
   const shadeClasses = { of: pipe, displaced: pipe }
   const vis = { shadeClasses, shadeCensus: census, rasters: NO_RASTERS }
-  const rt = { vis, context: {}, gpu: {} } as unknown as WebgpuPagesRuntime
+  const rt = { vis, context: {}, gpu: {}, run: {} } as unknown as WebgpuPagesRuntime
   // Rasters that hold every program but the refused one, and the programs they were asked of.
   const asked: number[] = []
   const wears = (surface: object) => programId(surface as GraphSurface)
