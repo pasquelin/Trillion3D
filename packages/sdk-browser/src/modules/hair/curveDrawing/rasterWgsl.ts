@@ -82,7 +82,7 @@ fn segmentBits(origin:vec2u,begin:vec2f,finish:vec2f,z0:f32,z1:f32,test:bool)->v
    if(bit<32u){bits.x|=1u<<bit;}else{bits.y|=1u<<(bit-32u);}
   }
   if(all(cell==end)){break;}
-  gridWalkAdvance(&dda.coord,&dda.side,dda.delta,dda.step);
+  let next=gridWalkAdvance(vec4f(dda.coord,dda.side),dda.delta,dda.step);dda.coord=next.xy;dda.side=next.zw;
  }
  return bits;
 }
