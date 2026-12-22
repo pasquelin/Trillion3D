@@ -406,6 +406,35 @@ export function litResolver<P extends ToonProgram>(
   })
 }
 
+type ContractTable = ReturnType<typeof litTable>
+
+/** The tables of the lit programs a lighting makes (`litTable`), `tableOf` making one: the plain one
+ *  at once, each other at its first ask; all settled and given back together. */
+function litTables(
+  tableOf: (skyShadowing: boolean, capsule: boolean, toon: boolean) => ContractTable,
+) {
+  const plain = tableOf(false, false, false)
+  // The tables that hold the code of the sky light's occlusion, of the indirect body shadows and of the toon data, by which of the three they hold, each made at the first image that asks.
+  const others = new Map<string, ContractTable>()
+  const tableFor = (skyShadowing: boolean, capsule: boolean, toon: boolean) => {
+    if (!skyShadowing && !capsule && !toon) return plain
+    const key = `${skyShadowing}${capsule}${toon}`
+    let table = others.get(key)
+    if (!table) others.set(key, (table = tableOf(skyShadowing, capsule, toon)))
+    return table
+  }
+  return {
+    plain,
+    tableFor,
+    settle: () =>
+      Promise.all([plain.settle(), ...[...others.values()].map((t) => t.settle())]).then(() => {}),
+    release() {
+      plain.release()
+      for (const table of others.values()) table.release()
+    },
+  }
+}
+
 /**
  * The lighting passes' lit programs (`createLitVariants`): the sun's, the local lights' and the
  * indirect light's passes (`createLitProgram`) at each key. The program without bounce has a
@@ -423,16 +452,7 @@ export function createContractVariants(
 ) {
   const tableOf = (skyShadowing: boolean, capsule: boolean, toon: boolean) =>
     litTable(device, bindings, { skyShadowing, capsule, toon }, { onReady, onFailure }, ready)
-  const plain = tableOf(false, false, false)
-  // The tables that hold the code of the sky light's occlusion, of the indirect body shadows and of the toon data, by which of the three they hold, each made at the first image that asks.
-  const others = new Map<string, ReturnType<typeof tableOf>>()
-  const tableFor = (skyShadowing: boolean, capsule: boolean, toon: boolean) => {
-    if (!skyShadowing && !capsule && !toon) return plain
-    const key = `${skyShadowing}${capsule}${toon}`
-    let table = others.get(key)
-    if (!table) others.set(key, (table = tableOf(skyShadowing, capsule, toon)))
-    return table
-  }
+  const { plain, tableFor, settle, release } = litTables(tableOf)
   const resolveLit = litResolver(plain, tableFor, onReady)
   /** The name of the program the last `awaited` returned the compile of (`awaitedLabel`). */
   let awaitedName: string | undefined
@@ -469,11 +489,7 @@ export function createContractVariants(
     precompile(bounce: boolean, key: ContractKey, toon = false) {
       return tableFor(false, false, toon).precompile(bounce, key)
     },
-    settle: () =>
-      Promise.all([plain.settle(), ...[...others.values()].map((t) => t.settle())]).then(() => {}),
-    release() {
-      plain.release()
-      for (const table of others.values()) table.release()
-    },
+    settle,
+    release,
   }
 }

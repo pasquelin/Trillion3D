@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { LIGHT_PATTERN_ATLAS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { loadedView } from '../../gpu/core/passTargets.ts'
@@ -360,6 +361,37 @@ function newAtlas(device: GPUDevice, clocks: GraphClocks): Atlas {
   }
 }
 
+/** What the frame reads of the atlas as its last image left it. */
+function atlasReads(atlas: Parameters<typeof encodeAtlas>[0]) {
+  return {
+    get view() {
+      return atlas.texture.view
+    },
+    /** Whether a texture of a material a light wears was not read at the detail its slot shows at the
+     *  last image, or a slot was left undrawn: such an image is drawn again, never held. */
+    get waiting() {
+      return atlas.waiting
+    },
+    /** The clocks the slots of the last image's plan read (`timeReadOf`), 0 for none: the hold draws
+     *  the view again where one moved since its last image (`clockMoves`). */
+    get animated() {
+      return atlas.animated
+    },
+    /** How many times the atlas changed — its table written, a slot drawn —: what caches the light it gave
+     *  (the bounce's probes) is traced again when it moved. */
+    get changes() {
+      return atlas.changes
+    },
+    /** How many times a slot was drawn with other content than it held — new, another material, one
+     *  written, another format or other maps' slots —, never for a clock that moved nor a detail read:
+     *  what caches the light of the slots settles again when it moves (the surface atlas), an animated
+     *  function costing it nothing. */
+    get drawnAnew() {
+      return atlas.anew
+    },
+  }
+}
+
 /**
  * THE LIGHT PATTERN ATLAS: one texture of slots in a square, one slot a material, drawn by the
  * material's own program — its graph's emission, else its colour and map — when it is new, has been
@@ -370,7 +402,7 @@ function newAtlas(device: GPUDevice, clocks: GraphClocks): Atlas {
  */
 export function createLightPatternAtlas(device: GPUDevice, clocks: GraphClocks) {
   const atlas = newAtlas(device, clocks)
-  return {
+  return joined(atlasReads(atlas), {
     /** Starts the compile of the program of `material`; the frames wait for it. */
     ask(material: Material, at: AtlasShape, format: AtlasFormat) {
       programOf(atlas.programs, material, at, format).ask()
@@ -398,38 +430,13 @@ export function createLightPatternAtlas(device: GPUDevice, clocks: GraphClocks) 
     ) {
       encodeAtlas(atlas, encoder, plan, at, format, maps, rt)
     },
-    get view() {
-      return atlas.texture.view
-    },
-    /** Whether a texture of a material a light wears was not read at the detail its slot shows at the
-     *  last image, or a slot was left undrawn: such an image is drawn again, never held. */
-    get waiting() {
-      return atlas.waiting
-    },
-    /** The clocks the slots of the last image's plan read (`timeReadOf`), 0 for none: the hold draws
-     *  the view again where one moved since its last image (`clockMoves`). */
-    get animated() {
-      return atlas.animated
-    },
-    /** How many times the atlas changed — its table written, a slot drawn —: what caches the light it gave
-     *  (the bounce's probes) is traced again when it moved. */
-    get changes() {
-      return atlas.changes
-    },
-    /** How many times a slot was drawn with other content than it held — new, another material, one
-     *  written, another format or other maps' slots —, never for a clock that moved nor a detail read:
-     *  what caches the light of the slots settles again when it moves (the surface atlas), an animated
-     *  function costing it nothing. */
-    get drawnAnew() {
-      return atlas.anew
-    },
     /** Gives its texture and its parameters back, retired with the image that may still name them:
      *  the session's close, or the module's stop (`releaseLightPatterns`). */
     release() {
       if (atlas.texture.texture) retire(atlas.device, atlas.texture.texture)
       if (atlas.given) retire(atlas.device, atlas.given)
     },
-  }
+  })
 }
 
 /** The atlas of a device. */
