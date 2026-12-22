@@ -8,6 +8,7 @@ import {
   MATERIAL_READS_SCRIPT,
   MATERIAL_READS_TABLE,
   sourcePattern,
+  pushSteps,
 } from './changed-steps.ts'
 import { goldenChecks } from '../native/golden-checks.ts'
 import { heavyStep } from '../native/heavy-lock.ts'
@@ -24,9 +25,9 @@ import { keepsRecord, leaveGreen, runUnitTests } from './unit-tests.ts'
 // the unit tests the change can affect (`scripts/check/affected-tests.ts`), capped and run one heavy step
 // at a time on the machine; of them, those not yet green on the same inputs (`green/record.ts`), and
 // the slow ones only with `--slow` or when the branch changed them (`slow-tests.ts`).
-// The whole `validate` is the CI's. `--push` runs only the gates that answer in seconds — no scene
-// caches, tests or Clippy, which wait for other worktrees' heavy steps — since git holds the
-// remote's connection open while its pre-push hook runs.
+// The whole `validate` is the CI's. `--push` runs only the gates that read the changed files alone
+// (`pushSteps`), since git holds the remote's connection open while its pre-push hook runs, and the
+// remote closes it when the hook is long: the CI runs the others.
 
 export function existingChangedFiles(changed: Iterable<string>, root = process.cwd()): string[] {
   const maintained = new Set(repositoryFiles(root))
@@ -44,9 +45,6 @@ async function main(): Promise<void> {
       .map((file): [string, string] => [file, readFileSync(file, 'utf8')]),
   )
   const withTests = !process.argv.includes('--push')
-  // A push's one heavy step, the seconds-long build the type check may need, runs beside other
-  // worktrees' heavy steps rather than wait for them (`scripts/native/heavy-lock.ts`).
-  if (!withTests) process.env.TRILLION3D_HEAVY_LOCK = 'push'
   // A changed reference value runs the golden tests that read it, Rust and TypeScript: a reader
   // not yet added to the index (untracked, not ignored) is a candidate too.
   const golden = withTests ? goldenChecks(changed, paths) : { crates: [], tests: [] }
@@ -65,7 +63,8 @@ async function main(): Promise<void> {
     withTests &&
     code &&
     (changed.has(MATERIAL_READS_TABLE) || reachesChanged(files, changed, MATERIAL_READS_SCRIPT))
-  for (const step of changedSteps([...changed], existing, testFiles.length, probed))
+  const steps = changedSteps([...changed], existing, testFiles.length, probed)
+  for (const step of withTests ? steps : pushSteps(steps))
     switch (step) {
       // The tests read these untracked files: without a compiler the gate stops here, with its
       // message, as `pnpm test` does (`unit.ts`), rather than run tests that fail on the caches.
@@ -111,10 +110,10 @@ async function main(): Promise<void> {
         ])
         break
       case 'rust':
-        if (withTests) heavyStep('clippy', runRust)
+        heavyStep('clippy', runRust)
         break
       case 'golden':
-        if (withTests && golden.crates.length)
+        if (golden.crates.length)
           heavyStep('golden', () =>
             run('node', ['scripts/native/native.ts', 'golden-check', ...golden.crates]),
           )
