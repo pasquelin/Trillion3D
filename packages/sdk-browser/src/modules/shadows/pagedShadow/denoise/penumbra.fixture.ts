@@ -3,8 +3,8 @@
 // disk behind a straight edge its proofs hold it to.
 import { cross, unit, type Vec3 } from '../../../../../../math/src/vector/vectorTuple.ts'
 import { dotVector3 } from '../../../../../../math/src/vector/vector.ts'
-import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { PN_REACH, pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
+import { PN_REACH } from './penumbraBandsWgsl.ts'
+import { drawPenumbra } from './penumbraRun.fixture.ts'
 import { depthAt, wallParams } from './denoise.fixture.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { penumbraFlags, projectedWords } from './penumbraTiles.fixture.ts'
@@ -60,29 +60,27 @@ export function penumbraOf({
       return { share: share(x, y, k), distance: distance(x, y, k), at, normal }
     },
   )
-  const run = shaderRun<{ pnSoften: (p: number[], layer: number) => number[] }>(
-    pagedShadowPenumbraWgsl(),
-    ['pnSoften'],
-    {
-      dn,
-      dnFlags: penumbraFlags(words, dn),
-      dnDepth: { load: ([x, y]: number[]) => depthAt(wall(x!, y!)) },
-      dnNormals: { load: () => [...normal, 0] },
-      dnSrc: {
-        load: ([x, y]: number[], layer: number) => [
-          layer < layers ? share(x!, y!, layer) : distance(x!, y!, layer - layers),
-          0,
-          0,
-          1,
-        ],
-      },
+  const flags = penumbraFlags(words, dn)
+  const drawn = drawPenumbra({
+    dn,
+    // The copy pass gathers nothing (`dn.phase.y`).
+    flags: copy ? flags.map(() => 0) : flags,
+    dnDepth: { load: ([x, y]: number[]) => depthAt(wall(x!, y!)) },
+    dnNormals: { load: () => [...normal, 0] },
+    dnSrc: {
+      load: ([x, y]: number[], layer: number) => [
+        layer < layers ? share(x!, y!, layer) : distance(x!, y!, layer - layers),
+        0,
+        0,
+        1,
+      ],
     },
-  )
+  })
+  const { at } = drawn
   /** The shares of row 16 from column `from` to `to`, sun `layer`'s. */
   const row = (from: number, to: number, layer = 0) =>
-    Array.from({ length: to - from + 1 }, (_, i) => run.pnSoften([from + i, 16], layer)[0]!)
-  const at = (x: number, y: number) => run.pnSoften([x, y], 0)[0]!
-  return { run, row, at }
+    Array.from({ length: to - from + 1 }, (_, i) => at(from + i, 16, layer))
+  return { row, at, flags, readsAt: drawn.readsAt }
 }
 
 /** The pixels of `shares` strictly inside the penumbra. */

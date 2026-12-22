@@ -32,6 +32,10 @@ export const DENOISE_FORMAT: Record<DenoiseKind, GPUTextureFormat> = {
   penumbra: 'r32float',
 }
 
+/** The format of the cells the penumbra's reduction writes (`modules/shadows/pagedShadow/denoise/penumbraCellsWgsl.ts`), the second
+ *  image of its two. */
+export const PENUMBRA_CELLS_FORMAT: GPUTextureFormat = 'rgba32uint'
+
 /** Whether a kind's mask is the suns' array, a layer a sun. */
 export const sunsArray = (kind: DenoiseKind) => kind === 'sun' || kind === 'penumbra'
 
@@ -60,6 +64,7 @@ export interface TileBuffers {
   stats: GPUBuffer
   flags: GPUBuffer
   list: GPUBuffer
+  sources: GPUBuffer
   args: GPUBuffer
   counter: GPUBuffer
 }
@@ -70,6 +75,8 @@ export interface DenoiseState {
   ring: GPUBuffer
   stride: number
   slot: number
+  /** The number of the penumbra filter encoded last, which tells the tiles it listed for its cells. */
+  stamp: number
   scratch: Map<DenoiseKind, Scratch>
   tiles?: TileBuffers
   groups: WeakMap<GPUTextureView, DenoiseGroups>
@@ -79,7 +86,7 @@ export interface DenoiseState {
  *  (`createCachedGroup`): the tile statistics', the marks', and the filter passes', which take turns
  *  between the mask and the two scratch images — never one a frame. */
 export type DenoiseGroups = Record<
-  'tiles' | 'mark' | 'filter',
+  'tiles' | 'mark' | 'cells' | 'filter',
   ReturnType<typeof createCachedGroup>
 >
 
@@ -97,7 +104,7 @@ export const ringStride = (limits: GPUSupportedLimits) => {
 
 /** The tile buffers a larger list makes again: the arguments and the counter are kept, the counter
  *  0 between uses. */
-const listsOf = (held: TileBuffers) => [held.stats, held.flags, held.list]
+const listsOf = (held: TileBuffers) => [held.stats, held.flags, held.list, held.sources]
 
 export const retireTiles = (device: GPUDevice, held: TileBuffers) => {
   for (const buffer of listsOf(held)) retire(device, buffer)
@@ -109,14 +116,19 @@ export const TILE_LIST_BYTES = {
   stats: (capacity: number) => capacity * TILE_STAT_WORDS * 4,
   flags: (capacity: number) => capacity * 4,
   list: (capacity: number) => (capacity + 1) * 4,
+  // The tiles of the penumbra's cells: the counter, the count, the list and a stamp a tile.
+  sources: (capacity: number) => (2 * capacity + 2) * 4,
 }
 /** The bytes of the three lists for `capacity` tiles. */
 const tileListBytes = (capacity: number) =>
-  TILE_LIST_BYTES.stats(capacity) + TILE_LIST_BYTES.flags(capacity) + TILE_LIST_BYTES.list(capacity)
+  TILE_LIST_BYTES.stats(capacity) +
+  TILE_LIST_BYTES.flags(capacity) +
+  TILE_LIST_BYTES.list(capacity) +
+  TILE_LIST_BYTES.sources(capacity)
 /** The capacity lists for `tiles` tiles are made at, past one of `held` tiles: never under 1024. */
 export const tileCapacity = (tiles: number, held: number) => Math.max(tiles, held, 1024)
 /** The bytes of the indirect arguments and of the counter (`tilesOf`), kept while the lists are made again. */
-export const TILE_ARGS_BYTES = 16,
+export const TILE_ARGS_BYTES = 32,
   TILE_COUNTER_BYTES = 4
 /** The 8 × 8 tiles of a span of `pixels`. */
 export const tilesAcross = (pixels: number) => ceilDiv(pixels, DENOISE_GROUP)
@@ -130,14 +142,22 @@ export const scratchDescriptor = (
   layers: number,
   name: 'a' | 'b',
 ) =>
-  storageTextureDescriptor(
-    `${PAGED_SHADOW_DENOISE_PASS}.scratch.${kind}.${name}`,
-    [width, height, sunsArray(kind) ? layers : 1],
-    DENOISE_FORMAT[kind],
-  )
+  kind === 'penumbra' && name === 'b'
+    ? storageTextureDescriptor(
+        `${PAGED_SHADOW_DENOISE_PASS}.scratch.${kind}.cells`,
+        // Of a tile's 8 × 8 pixels, 4 × 4 cells, and under them 2 × 2 and one (`pnCellOrigin`).
+        [4 * tilesAcross(width), 6 * tilesAcross(height), layers],
+        PENUMBRA_CELLS_FORMAT,
+      )
+    : storageTextureDescriptor(
+        `${PAGED_SHADOW_DENOISE_PASS}.scratch.${kind}.${name}`,
+        [width, height, sunsArray(kind) ? layers : 1],
+        DENOISE_FORMAT[kind],
+      )
 /** The bytes of a kind's two images over a mask of `width` × `height`, `layers` of a suns' array. */
 const scratchBytes = (kind: DenoiseKind, width: number, height: number, layers: number) =>
-  2 * textureBytesOf(scratchDescriptor(kind, width, height, layers, 'a'))!
+  textureBytesOf(scratchDescriptor(kind, width, height, layers, 'a'))! +
+  textureBytesOf(scratchDescriptor(kind, width, height, layers, 'b'))!
 
 /** Every kind a denoise keeps images of: what its walks take, no map's iterator made. */
 const KINDS = Object.keys(DENOISE_FORMAT) as DenoiseKind[]
@@ -155,7 +175,7 @@ function membersOf(state: DenoiseState) {
   const { tiles } = state
   if (tiles) {
     // The lists (`listsOf`), named one by one: no list made a walk.
-    if (tiles.capacity) members.push(tiles.stats, tiles.flags, tiles.list)
+    if (tiles.capacity) members.push(tiles.stats, tiles.flags, tiles.list, tiles.sources)
     members.push(tiles.args, tiles.counter)
   }
   for (const kind of KINDS) {

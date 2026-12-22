@@ -26,6 +26,7 @@ import {
   DENOISE_FORMAT,
   DENOISE_GROUP,
   DENOISE_PARAM_WORDS,
+  PENUMBRA_CELLS_FORMAT,
   RING_SLOTS,
   TILE_ARGS_BYTES,
   TILE_COUNTER_BYTES,
@@ -58,6 +59,7 @@ import {
 } from '../../../../lighting/deferred/fullscreen.ts'
 import type { LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import {
+  CELLS_BINDING,
   DENOISE_BINDING,
   PENUMBRA_SUNS,
   TILE_BINDING,
@@ -68,7 +70,9 @@ import {
   pagedShadowDenoiseMarkWgsl,
   pagedShadowDenoiseTilesWgsl,
 } from './denoiseTilesWgsl.ts'
-import { PN_REACH, pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
+import { pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
+import { pagedShadowPenumbraCellsWgsl } from './penumbraCellsWgsl.ts'
+import { PN_REACH } from './penumbraBandsWgsl.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 import { preparedComputeStage, stageOver } from '../../../../gpu/core/computeStages.ts'
 
@@ -114,6 +118,7 @@ export function writeDenoiseParams(
   pass: number,
   layers = 1,
   penumbra?: DenoisePenumbra,
+  stamp = 0,
 ) {
   const { projection: P, view: V } = view
   const ints = new Int32Array(into.buffer, into.byteOffset, 4)
@@ -142,7 +147,7 @@ export function writeDenoiseParams(
   new Int32Array(into.buffer, into.byteOffset + 112, 4).set([
     layers,
     penumbra?.occluders ?? 0,
-    0,
+    stamp,
     0,
   ])
   if (penumbra) into.set(penumbra.suns.subarray(0, PENUMBRA_SUN_WORDS), 32)
@@ -157,6 +162,8 @@ interface Pipes {
   stats?: { layout: GPUBindGroupLayout; pipeline: PreparedPipeline<GPUComputePipeline> }
   /** The marks of its tiles: every kind's, or the penumbra's own. */
   mark: PreparedPipeline<GPUComputePipeline>
+  /** The reduction to cells of the tiles about a wide penumbra (`penumbraCellsWgsl.ts`), the penumbra's alone. */
+  cells?: { layout: GPUBindGroupLayout; pipeline: PreparedPipeline<GPUComputePipeline> }
   /** The kernels this kind runs, held for the device (`denoiseStages`): its filter and its tile
    *  pass, and the marking and the arguments every kind shares. */
   stages: readonly PreparedPipeline<GPUComputePipeline>[]
@@ -168,6 +175,8 @@ interface MarkPipes {
   mark: PreparedPipeline<GPUComputePipeline>
   /** The marks of the suns' penumbra, by the reach its projection wrote (`pagedShadowPenumbraMark`). */
   penumbra: PreparedPipeline<GPUComputePipeline>
+  /** The arguments of the penumbra's reduction to cells (`pagedShadowPenumbraSources`). */
+  sources: PreparedPipeline<GPUComputePipeline>
   args: PreparedPipeline<GPUComputePipeline>
 }
 
@@ -193,6 +202,7 @@ function markPipesOf(device: GPUDevice): MarkPipes {
       computeStorageEntry(TILE_BINDING.list, true),
       computeStorageEntry(TILE_BINDING.args, true),
       computeStorageEntry(TILE_BINDING.counter, true),
+      computeStorageEntry(TILE_BINDING.sources, true),
     ],
   })
   const module = device.createShaderModule({
@@ -213,6 +223,7 @@ function markPipesOf(device: GPUDevice): MarkPipes {
     layout,
     mark: make('pagedShadowDenoiseMark'),
     penumbra: make('pagedShadowPenumbraMark'),
+    sources: make('pagedShadowPenumbraSources'),
     args: make('pagedShadowDenoiseArgs'),
   }
   return held.made
@@ -229,7 +240,9 @@ function denoiseLayout(device: GPUDevice, kind: DenoiseKind) {
       computeTextureEntry(DENOISE_BINDING.depth, 'depth'),
       computeTextureEntry(DENOISE_BINDING.normals, 'unfilterable-float'),
       sourceEntry(DENOISE_BINDING.source, kind),
-      sourceEntry(DENOISE_BINDING.orig, kind),
+      kind === 'penumbra'
+        ? computeTextureEntry(DENOISE_BINDING.orig, 'uint', dimension)
+        : sourceEntry(DENOISE_BINDING.orig, kind),
       computeStorageTextureEntry(
         DENOISE_BINDING.result,
         DENOISE_FORMAT[kind],
@@ -260,6 +273,29 @@ function statsPipe(device: GPUDevice, kind: Exclude<DenoiseKind, 'penumbra'>) {
   }
 }
 
+/** The reduction to cells of the tiles about a wide penumbra. */
+function cellsPipe(device: GPUDevice) {
+  const label = `${PAGED_SHADOW_DENOISE_TILES_PASS}.cells`
+  const layout = device.createBindGroupLayout({
+    label,
+    entries: [
+      computeUniformEntry(DENOISE_BINDING.params, { hasDynamicOffset: true }),
+      computeTextureEntry(DENOISE_BINDING.depth, 'depth'),
+      computeTextureEntry(DENOISE_BINDING.normals, 'unfilterable-float'),
+      sourceEntry(DENOISE_BINDING.source, 'penumbra'),
+      computeStorageTextureEntry(
+        CELLS_BINDING.cells,
+        PENUMBRA_CELLS_FORMAT,
+        'write-only',
+        '2d-array',
+      ),
+      computeStorageEntry(CELLS_BINDING.sources, false),
+    ],
+  })
+  const code = pagedShadowPenumbraCellsWgsl()
+  return { layout, pipeline: stageOver(device, [layout], code, 'pagedShadowPenumbraCells', label) }
+}
+
 function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
   const byKind = pipelines(device)
   let made = byKind.get(kind)
@@ -275,11 +311,19 @@ function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
   const stats = kind === 'penumbra' ? undefined : statsPipe(device, kind)
   const marks = markPipesOf(device)
   const mark = kind === 'penumbra' ? marks.penumbra : marks.mark
+  const cells = kind === 'penumbra' ? cellsPipe(device) : undefined
   made = {
     layout,
     pipeline,
     stats,
-    stages: [pipeline, ...(stats ? [stats.pipeline] : []), mark, marks.args],
+    cells,
+    stages: [
+      pipeline,
+      ...(stats ? [stats.pipeline] : []),
+      mark,
+      marks.args,
+      ...(cells ? [marks.sources, cells.pipeline] : []),
+    ],
     mark,
   }
   byKind.set(kind, made)
@@ -300,6 +344,7 @@ function groupsOf(state: DenoiseState, view: GPUTextureView) {
       (groups = {
         tiles: createCachedGroup(),
         mark: createCachedGroup(),
+        cells: createCachedGroup(),
         filter: createCachedGroup(FILTER_GROUPS),
       }),
     )
@@ -317,6 +362,7 @@ function stateOf(device: GPUDevice, held: DenoiseHolder) {
       ring: uniformBuffer(device, `${PAGED_SHADOW_DENOISE_PASS}.params`, stride * RING_SLOTS),
       stride,
       slot: 0,
+      stamp: 0,
       scratch: new Map(),
       groups: new WeakMap(),
     }
@@ -345,6 +391,7 @@ function tilesOf(device: GPUDevice, state: DenoiseState, tiles: number) {
     list: make('list', TILE_LIST_BYTES.list(capacity)),
     args:
       held?.args ?? make('args', TILE_ARGS_BYTES, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT),
+    sources: make('sources', TILE_LIST_BYTES.sources(capacity)),
     counter: held?.counter ?? make('counter', TILE_COUNTER_BYTES),
   }
   state.tiles = made
@@ -450,6 +497,7 @@ function encodeTilePass(
     bufferOf(TILE_BINDING.list, tiles.list),
     bufferOf(TILE_BINDING.args, tiles.args),
     bufferOf(TILE_BINDING.counter, tiles.counter),
+    bufferOf(TILE_BINDING.sources, tiles.sources),
   ]
   const mark = groups.mark.over(
     device,
@@ -462,6 +510,10 @@ function encodeTilePass(
   pass.dispatchWorkgroups(ceilDiv(tilesX, DENOISE_GROUP), ceilDiv(tilesY, DENOISE_GROUP))
   pass.setPipeline(marks.args.get()!)
   pass.dispatchWorkgroups(1)
+  if (target.kind === 'penumbra') {
+    pass.setPipeline(marks.sources.get()!)
+    pass.dispatchWorkgroups(1)
+  }
 }
 
 /** The parameters of `count` passes written into the ring's next slots, the slots taken: returns the first. */
@@ -476,8 +528,10 @@ function writeSlots(
   penumbra: DenoisePenumbra | undefined,
 ) {
   const first = state.slot
+  // A tile is listed for the reduction once a filter, told by this number (`dnListSources`).
+  if (penumbra) state.stamp = (state.stamp + 1) & 0x3fffffff || 1
   for (let k = 0; k < count; k++) {
-    writeDenoiseParams(words, view, rect, iterations, k, layers, penumbra)
+    writeDenoiseParams(words, view, rect, iterations, k, layers, penumbra, state.stamp)
     device.queue.writeBuffer(state.ring, (first + k) * state.stride, words)
   }
   state.slot += count
@@ -539,6 +593,25 @@ function dispatchPasses(
     tilesY,
   ])
 
+  const { cells } = pipesOf(device, target.kind)
+  if (cells) {
+    const cellPass = open(TILES_STEP)
+    const entries = [
+      params,
+      { binding: DENOISE_BINDING.depth, resource: view.depth },
+      { binding: DENOISE_BINDING.normals, resource: view.normals },
+      { binding: DENOISE_BINDING.source, resource: target.view },
+      { binding: CELLS_BINDING.cells, resource: scratch.views[1] },
+      bufferOf(CELLS_BINDING.sources, tiles.sources),
+    ]
+    const cellsLabel = `${PAGED_SHADOW_DENOISE_TILES_PASS}.cells`
+    cellPass.setPipeline(cells.pipeline.get()!)
+    cellPass.setBindGroup(0, groups.cells.over(device, cells.layout, entries, cellsLabel), [
+      offset(0),
+    ])
+    cellPass.dispatchWorkgroupsIndirect(tiles.args, TILE_ARGS_BYTES / 2)
+  }
+
   const filterPass = open(STEP)
   filterPass.setPipeline(pipeline.get()!)
   encodeFilters(filterPass, count, iterations, target, scratch, tiles.args, group, offset)
@@ -563,7 +636,8 @@ function encodeFilters(
     // The first pass reads the mask; the others the scratch the pass before wrote (the copy: the last one, whose
     // neighbours it reads from itself, the mask being the pass's target).
     const from = k === 0 ? target.view : scratch.views[(k - 1) & 1]
-    const orig = last ? from : target.view
+    // The penumbra reads its cells there, in the place of a second scratch.
+    const orig = target.kind === 'penumbra' ? scratch.views[1] : last ? from : target.view
     const into = last ? target.view : scratch.views[k & 1]
     filterPass.setBindGroup(0, group(from, orig, into), [offset(k)])
     filterPass.dispatchWorkgroupsIndirect(args, 0)

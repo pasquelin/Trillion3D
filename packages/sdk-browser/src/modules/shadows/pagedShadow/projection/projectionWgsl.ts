@@ -28,6 +28,7 @@
  * screen ray (`PagedShadowTraceHost.input`), reads no thin transmission, and is moved toward each light by the normal bias, the light's
  * direction its normal (`pagedShadowStrandReceiverOf`).
  */
+import { PENUMBRA_BANDS_WGSL } from '../denoise/penumbraBandsWgsl.ts'
 import { SUBSURFACE_FORMAT } from '../../../../materials/surface/subsurface.ts'
 import {
   pagedShadowSubsurfaceModel,
@@ -303,6 +304,7 @@ fn pagedShadowFilterableMergedLoad(i:u32)->u32{return pagedShadowFilterableMerge
     [
       ...projectionCommon(layout, pixelOfInput(input)),
       ...traceDeps(layout, PAGED_SHADOW_TRACE_KINDS_SUN, input),
+      ...(input === 'gbuffer' ? [PENUMBRA_BANDS_WGSL] : []),
       ...(surfaces ? [] : [FLAT_INDEX_WGSL]),
       ...(prefiltered
         ? [

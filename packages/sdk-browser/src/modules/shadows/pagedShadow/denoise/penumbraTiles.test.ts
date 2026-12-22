@@ -1,14 +1,22 @@
 // The tiles the suns' penumbra lists (`penumbraTiles.fixture.ts`): the words the projection's own text writes of them, and the
-// tiles its marks list by them, each with the reach it is searched to; run in JavaScript (`shaderRun.fixture.ts`).
+// tiles its marks list by them, each with the bands gathered there; run in JavaScript (`shaderRun.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { pagedShadowSunsEntryWgsl } from '../projection/projectionEntryWgsl.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
-import { PN_REACH, pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
+import { pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
+import { PN_REACH } from './penumbraBandsWgsl.ts'
+import { drawPenumbra } from './penumbraRun.fixture.ts'
 import { depthAt, wallParams } from './denoise.fixture.ts'
-import { PENUMBRA_REACH_STEPS } from './denoiseWgsl.ts'
-import { STALE_WORDS, penumbraFlags, projectedWords } from './penumbraTiles.fixture.ts'
+import {
+  BANDS,
+  STALE_WORDS,
+  penumbraFlags,
+  penumbraSources,
+  projectedWords,
+  sunBits,
+} from './penumbraTiles.fixture.ts'
 import { pagedShadowDenoiseTilesWgsl } from './denoiseTilesWgsl.ts'
 
 /** A pixel of a wall that faces the eye, ten away, of a square view of `size` pixels: its point and its normal. */
@@ -44,31 +52,27 @@ for (const radius of [4, 12, 20])
       }),
     )
     const flags = penumbraFlags(words, dn)
-    // Searched as though every tile were listed: what a tile left out would have lost.
-    const all = flags.map(() => PN_REACH * PENUMBRA_REACH_STEPS)
-    const run = shaderRun<{ pnSoften: (p: number[], layer: number) => number[] }>(
-      pagedShadowPenumbraWgsl(),
-      ['pnSoften'],
-      {
-        dn,
-        dnFlags: all,
-        dnDepth: { load: () => depthAt(10) },
-        dnNormals: { load: () => [0, 0, 1, 0] },
-        dnSrc: {
-          load: ([x, y]: number[], layer: number) => [
-            layer ? (projected(x!) < 1 ? occluder : -1) : share(x!, y!),
-            0,
-            0,
-            1,
-          ],
-        },
+    // Gathered as though every band reached every tile: what a tile left out would have lost.
+    const { at } = drawPenumbra({
+      dn,
+      flags: flags.map(() => 15),
+      dnDepth: { load: () => depthAt(10) },
+      dnNormals: { load: () => [0, 0, 1, 0] },
+      dnSrc: {
+        load: ([x, y]: number[], layer: number) => [
+          layer ? (projected(x!) < 1 ? occluder : -1) : share(x!, y!),
+          0,
+          0,
+          1,
+        ],
       },
-    )
+    })
     let softened = 0
-    for (let y = 0; y < SIZE; y++)
+    // Rows across the laid shadows and clear of them.
+    for (const y of [0, 3, 12, 41, 63])
       for (let x = 0; x < SIZE; x++) {
         const tile = Math.floor(y / DENOISE_GROUP) * 8 + Math.floor(x / DENOISE_GROUP)
-        const changed = run.pnSoften([x, y], 0)[0] !== share(x, y)
+        const changed = at(x, y) !== share(x, y)
         if (flags[tile]) softened += Number(changed)
         else assert.ok(!changed, `pixel ${x}, ${y} of a tile left out`)
       }
@@ -102,7 +106,60 @@ test('a shadow hard at its contact lists no tile, however long its edge', () => 
   assert.equal(listed(12, 64), 0)
 })
 
-test('the reach the projection writes is the major axis of the ellipse the filter lays its taps on', () => {
+// A penumbra hardly wider than a pixel reached every tile of the window that held a light, and four columns were gathered for one.
+test('a tile in full shadow is listed where a penumbra brings it a light, not where one is in the window', () => {
+  const dn = wallParams(96, [PN_REACH, 0, 0, PN_REACH / DENOISE_GROUP])
+  // The shadow ends inside the seventh column of tiles: its own tile alone holds both, and the next ones a pixel from it.
+  const flags = penumbraFlags(
+    projectedWords(
+      { width: 96, height: 96, suns: [{ direction: [0, 0, 1], sine: SINE }] },
+      (x, y) => ({
+        share: x < 52 ? 0 : 1,
+        distance: x < 52 ? 20 / 96 / 0.1 : -1,
+        ...wallPixel(96, x, y),
+      }),
+    ),
+    dn,
+  )
+  const listed = flags.slice(0, 12).flatMap((flag, i) => (flag ? [i] : []))
+  assert.deepEqual(listed, [5, 6, 7])
+  assert.deepEqual(penumbraSources(flags, dn), [], 'the narrow band reads no cell')
+})
+
+test('the tiles whose cells a wide penumbra reads are listed once each, all those within its reach', () => {
+  const dn = { rect: [0, 0, 96, 96] }
+  const flags = Array.from({ length: 144 }, (_, i) => (i === 65 || i === 66 ? 0b0100 : 0))
+  const sources = penumbraSources(flags, dn)
+  assert.equal(new Set(sources).size, sources.length)
+  // A penumbra of 17 pixels: three tiles on each side of 5 and 6 on row 5, but for the corners past it.
+  for (const tile of [65, 66, 62, 69, 65 - 36, 66 + 36])
+    assert.ok(sources.includes(tile), `${tile}`)
+  for (const tile of [61, 70, 62 - 36, 69 + 36]) assert.ok(!sources.includes(tile), `${tile}`)
+})
+
+test('the words of a sun past the widest reach are its own: the next sun’s are as they were', () => {
+  const words = (radius: number) =>
+    projectedWords(
+      {
+        width: 8,
+        height: 8,
+        pixels: 64,
+        suns: Array.from({ length: 2 }, () => ({ direction: [0, 0, 1], sine: SINE })),
+      },
+      (x, y, k) => ({
+        share: 0,
+        distance: ((k ? 6 : radius) * 20) / 64 / 0.1,
+        ...wallPixel(64, x, y),
+      }),
+    )[0]!
+  for (const radius of [31, 36, 60, 900]) {
+    const [first] = words(radius)
+    assert.equal(first! >>> 16, sunBits(6, false), `${radius} pixels`)
+    assert.equal((first! >>> 9) & 7, 7, `${radius} pixels, the widest of the widest band`)
+  }
+})
+
+test('the reach the projection writes is the major axis of the ellipse the filter lays the disk on', () => {
   const SIZE = 64
   const unit = (v: number[]) => v.map((c) => c / Math.hypot(...v))
   for (const normal of [[0, 0, 1], unit([0, 1, 0.4]), unit([0.7, -0.4, 0.5])])
@@ -119,13 +176,17 @@ test('the reach the projection writes is the major axis of the ellipse the filte
           dn: wallParams(SIZE, [32, 0, 0, 4]),
         })
         const [major] = run.pnAxes(run.pnEllipse([x!, y!], at, normal, direction, 0.3))
-        const [[lit, reach]] = projectedWords(
+        const [[bits]] = projectedWords(
           { width: 8, height: 8, pixels: SIZE, suns: [{ direction, sine: SINE }] },
           () => ({ share: 0.5, distance: 3, at, normal }),
         ) as [number[]]
-        assert.equal(lit, 1)
-        const steps = Math.min(PN_REACH, major!) * PENUMBRA_REACH_STEPS
-        assert.ok(reach! >= steps - 0.01 && reach! < steps + 1.01, `${reach} steps for ${steps}`)
+        assert.equal(bits! >>> 12, 1)
+        const reach = Math.min(PN_REACH, major!)
+        // The widest band noted, its step rounded up.
+        const band = Math.floor((31 - Math.clz32(bits! & 0xfff)) / 3)
+        const kept = BANDS.pnStepReach((bits! >>> (3 * band)) & 7, band)
+        const step = BANDS.pnStepReach(2, band) - BANDS.pnStepReach(1, band)
+        assert.ok(kept > reach - 1e-3 && kept < reach + step + 1e-3, `${kept} for ${reach}`)
       }
 })
 
@@ -169,16 +230,18 @@ test('the words the projection writes are its mask’s own, tile for tile and su
   )
   const [across, down] = [5, 3]
   const mask = Array.from({ length: across * down }, () => [0, 0])
+  const steps = (bits: number) => [0, 3, 6, 9].map((at) => (bits >>> at) & 7)
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const at = Math.floor(y / DENOISE_GROUP) * across + Math.floor(x / DENOISE_GROUP)
-      mask[at]![0]! |= dnBits([x, y])[0]!
+      const lit = dnBits([x, y])[0]!
       // Facing, ten away, a unit of the wall is W / 20 pixels across, the wider side of the view.
       for (let k = 0; k < SUNS; k++) {
-        const steps = Math.ceil(distance(x, y, k) * 0.1 * (W / 20) * PENUMBRA_REACH_STEPS - 1e-4)
-        const widest = (mask[at]![1]! >>> (8 * k)) & 255
-        if (steps >= PENUMBRA_REACH_STEPS / 2 && steps > widest)
-          mask[at]![1]! += (steps - widest) * 256 ** k
+        const own = sunBits(distance(x, y, k) * 0.1 * (W / 20), ((lit >>> k) & 1) > 0)
+        const held = (mask[at]![0]! >>> (16 * k)) & 0xffff
+        const widest = steps(held).map((step, b) => Math.max(step, steps(own)[b]!))
+        const bits = widest.reduce((sum, step, b) => sum + step * 8 ** b, (held | own) & 0x1000)
+        mask[at]![0]! += (bits - held) * 65536 ** k
       }
     }
   assert.deepEqual(words.slice(0, across * down), mask)
@@ -200,12 +263,12 @@ test('a pixel blocked with no light lost to it, or dark with no occluder, is tol
       () => ({ share, distance, at: [0, 0, -10], normal: [0, 0, 1] }),
     )[0]!
   // 20 away, 0.1 of tangent: 2 across of a wall of 20 in 8 pixels, 0.8 of one.
-  const REACH = Math.ceil(0.8 * PENUMBRA_REACH_STEPS)
+  const [DARK, LIT] = [sunBits(0.8, false), sunBits(0.8, true)]
   assert.deepEqual(words(0, 0), [0, 0])
-  assert.deepEqual(words(0, 20), [0, REACH])
-  assert.deepEqual(words(0.01, 0), [1, 0])
-  assert.deepEqual(words(0.01, 20), [1, REACH])
-  assert.deepEqual(words(0.01, 20, 6), [0b1111, REACH * 0x1010101])
+  assert.deepEqual(words(0, 20), [DARK, 0])
+  assert.deepEqual(words(0.01, 0), [0x1000, 0])
+  assert.deepEqual(words(0.01, 20), [LIT, 0])
+  assert.deepEqual(words(0.01, 20, 6), [LIT * 0x10001, LIT * 0x10001])
 })
 
 test('a frame of no penumbra, whose words are a stand-in of one tile, notes none and waits at no barrier', () => {

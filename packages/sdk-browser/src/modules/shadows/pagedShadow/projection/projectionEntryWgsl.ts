@@ -10,8 +10,8 @@ import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { zOrderDecode } from '../../../../../../math/src/wgsl/integer.ts'
 import { hairTilePixel } from '../../../hair/view/engine.ts'
 import { HAIR_TILE_ALL } from '../../../hair/visibility/engine.ts'
-import { PENUMBRA_MOST_SINE, PENUMBRA_REACH_STEPS, PENUMBRA_SUNS } from '../denoise/denoiseWgsl.ts'
-import { PN_LEAST_COSINE, PN_REACH } from '../denoise/penumbraWgsl.ts'
+import { PENUMBRA_MOST_SINE, PENUMBRA_SUNS } from '../denoise/denoiseWgsl.ts'
+import { PENUMBRA_BANDS, PN_LEAST_COSINE } from '../denoise/penumbraBandsWgsl.ts'
 import type { PagedShadowInputType } from '../../../../lighting/shadows/pagedShadow/inputType.ts'
 
 /** The binding of the words of the view's tiles in the suns' pass over the surfaces (`SUN_TILE_WGSL`; `PAGED_SHADOW_PROJECTION_BINDING.sunTiles`). */
@@ -195,15 +195,15 @@ const OCCLUDER_STORE = `
   }`
 
 /** What the suns' pass over the surfaces tells of its tile, a group's 8×8 pixels, for the penumbra's tile list
- *  (`../denoise/denoiseTilesWgsl.ts`): a bit a sun in the first word where a pixel keeps some of its light, in the second a byte a
- *  sun, the most pixels the penumbra of a pixel that stopped at an occluder reaches (`../denoise/penumbraWgsl.ts`), in steps of
- *  `PENUMBRA_REACH_STEPS` a pixel: the tiles a penumbra reaches are listed, and searched, no farther. The shares are in the lanes'
+ *  (`../denoise/denoiseTilesWgsl.ts`): sixteen bits a sun, a bit where a pixel keeps some of its light, and for each band of
+ *  penumbras (`../denoise/penumbraBandsWgsl.ts`) three, how far the widest of a pixel that stopped at an occluder reaches: the tiles a
+ *  penumbra reaches are listed, and gathered, by them. The shares are in the lanes'
  *  registers here: a pass of its own read the whole mask back for them. A shadow laid into the mask after the projection only
  *  lowers shares, and holds no occluder's distance: a tile these words leave out is one the penumbra leaves as it is. */
 const SUN_TILE_WGSL = /* wgsl */ `
 @group(1) @binding(${PAGED_SHADOW_SUN_TILES_BINDING}) var<storage,read_write> pagedShadowSunTiles:array<vec2u>;
 var<workgroup> pagedShadowTileLit:atomic<u32>;
-var<workgroup> pagedShadowTileReach:array<atomic<u32>,${PENUMBRA_SUNS}>;
+var<workgroup> pagedShadowTileReach:array<atomic<u32>,${PENUMBRA_SUNS * PENUMBRA_BANDS}>;
 /** The half width in the screen, in pixels, of the penumbra the disk of the sun \`k\` spreads over the receiver of an occluder
  *  \`distance\` away: the major axis of the ellipse the penumbra's filter lays its taps on (\`pnEllipse\`), from the gradients of
  *  the screen's two axes at the point \`at\`, taken along the light onto the plane of normal \`n\`. */
@@ -232,7 +232,10 @@ fn pagedShadowPenumbraReach(k:u32,distance:f32,at:vec3f,n:vec3f)->f32{
 fn pagedShadowTileNote(k:u32,share:f32,reach:f32){
  if(k>=${PENUMBRA_SUNS}u){return;}
  if(share>0.0){atomicOr(&pagedShadowTileLit,1u<<k);}
- if(reach>=0.5){atomicMax(&pagedShadowTileReach[k],u32(ceil(min(reach,${PN_REACH}.0)*${PENUMBRA_REACH_STEPS}.0)));}
+ if(reach<0.5){return;}
+ for(var b=0u;b<PN_BANDS;b++){
+  if(pnBandPart(reach,b)>0.0){atomicMax(&pagedShadowTileReach[k*PN_BANDS+b],pnReachStep(reach,b));}
+ }
 }
 /** Whether the frame draws a penumbra: one of none binds a stand-in of one tile, where a view's buffer holds many
  *  (\`tileCapacity\`). Its lanes then note nothing and wait for none. */
@@ -244,9 +247,14 @@ fn pagedShadowTileStore(tile:vec2u,lane:u32){
  let across=(u32(rect.z-rect.x)+${PAGED_SHADOW_PROJECTION_GROUP_SIZE - 1}u)/${PAGED_SHADOW_PROJECTION_GROUP_SIZE}u;
  let at=tile.y*across+tile.x;
  if(lane==0u&&at<arrayLength(&pagedShadowSunTiles)){
-  var reach=0u;
-  for(var k=0u;k<${PENUMBRA_SUNS}u;k++){reach|=atomicLoad(&pagedShadowTileReach[k])<<(8u*k);}
-  pagedShadowSunTiles[at]=vec2u(atomicLoad(&pagedShadowTileLit),reach);
+  let lit=atomicLoad(&pagedShadowTileLit);
+  var words=vec2u(0u);
+  for(var k=0u;k<${PENUMBRA_SUNS}u;k++){
+   var bits=((lit>>k)&1u)<<12u;
+   for(var b=0u;b<PN_BANDS;b++){bits|=atomicLoad(&pagedShadowTileReach[k*PN_BANDS+b])<<(3u*b);}
+   words[k>>1u]|=bits<<(16u*(k&1u));
+  }
+  pagedShadowSunTiles[at]=words;
  }
 }
 `

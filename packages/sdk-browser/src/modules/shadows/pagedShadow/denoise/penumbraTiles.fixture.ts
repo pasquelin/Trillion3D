@@ -1,5 +1,7 @@
 // The tiles of a view of the denoise's proofs under the suns' penumbra, by the shaders' own texts run in JavaScript: the words the
 // projection writes of them (`SUN_TILE_WGSL`), and the reach of each sun's penumbra the marks flag them with (`dnPenumbraReach`).
+import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
+import { PENUMBRA_BANDS_WGSL } from './penumbraBandsWgsl.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
@@ -7,7 +9,7 @@ import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { pagedShadowSunsEntryWgsl } from '../projection/projectionEntryWgsl.ts'
 import { pagedShadowDenoiseMarkWgsl } from './denoiseTilesWgsl.ts'
 
-const PROJECTION = pagedShadowSunsEntryWgsl()
+const PROJECTION = wgslProgram(pagedShadowSunsEntryWgsl(), [PENUMBRA_BANDS_WGSL])
 const MARKS = pagedShadowDenoiseMarkWgsl()
 
 /** What the projection found at a pixel under a sun: the share it keeps, its occluder's distance (0 or less for none), the point of
@@ -77,7 +79,7 @@ export function projectedWords(
           pagedShadowSunTiles: words,
           pagedShadowView,
           pagedShadowTileLit: 0,
-          pagedShadowTileReach: [0, 0, 0, 0],
+          pagedShadowTileReach: Array<number>(16).fill(0),
           workgroupBarrier: () => {},
         },
       )
@@ -97,15 +99,55 @@ export function projectedWords(
   return words
 }
 
-/** The flags the marks give the tiles of the words `words`, of the parameters `dn`: a byte a sun, 0 for a tile left out. */
+/** The bands' own functions (`PENUMBRA_BANDS_WGSL`). */
+export const BANDS = shaderRun<{
+  pnBandPart: (reach: number, band: number) => number
+  pnReachStep: (reach: number, band: number) => number
+  pnStepReach: (step: number, band: number) => number
+  pnBandRange: (band: number) => number[]
+}>(
+  wgslProgram('', [PENUMBRA_BANDS_WGSL]),
+  ['pnBandPart', 'pnReachStep', 'pnStepReach', 'pnBandRange'],
+  {},
+)
+
+/** The sixteen bits a tile keeps of a sun whose penumbra reaches `reach` pixels, `lit` where a pixel keeps some light. */
+export const sunBits = (reach: number, lit: boolean) =>
+  [0, 1, 2, 3].reduce(
+    (bits, band) =>
+      bits +
+      (reach >= 0.5 && BANDS.pnBandPart(reach, band) > 0
+        ? BANDS.pnReachStep(reach, band) * 8 ** band
+        : 0),
+    lit ? 0x1000 : 0,
+  )
+
+/** The flags the marks give the tiles of the words `words`, of the parameters `dn`: four bits a sun, the bands to gather there; 0
+ *  for a tile left out. */
 export function penumbraFlags(words: number[][], dn: { rect: number[]; phase: number[] }) {
-  const { dnPenumbraReach } = shaderRun<{ dnPenumbraReach: (t: number[], d: number) => number }>(
+  const { dnPenumbraBands } = shaderRun<{ dnPenumbraBands: (t: number[], d: number) => number }>(
     MARKS,
-    ['dnPenumbraReach'],
+    ['dnPenumbraBands'],
     { dn, dnStats: words },
   )
-  const [across, down] = [dn.rect[2], dn.rect[3]].map((side) => ceilDiv(side!, DENOISE_GROUP))
-  return Array.from({ length: across! * down! }, (_, i) =>
-    dnPenumbraReach([i % across!, Math.floor(i / across!)], dn.phase[3]!),
+  const [across, down] = tilesOf(dn)
+  return Array.from({ length: across * down }, (_, i) =>
+    dnPenumbraBands([i % across, Math.floor(i / across)], dn.phase[3]!),
   )
 }
+
+/** The tiles the marks list for the reduction, in the order they do, under the tiles' flags `flags`. */
+export function penumbraSources(flags: number[], dn: { rect: number[] }) {
+  const [across, down] = tilesOf(dn)
+  const sources = Array<number>(2 + 2 * across * down).fill(0)
+  const { dnListSources } = shaderRun<{ dnListSources: (t: number[], bands: number) => void }>(
+    MARKS,
+    ['dnListSources'],
+    { dn: { ...dn, extra: [1, 1, 1, 0] }, dnSources: sources },
+  )
+  flags.forEach((bands, i) => dnListSources([i % across, Math.floor(i / across)], bands))
+  return sources.slice(2, 2 + sources[0]!)
+}
+
+const tilesOf = (dn: { rect: number[] }) =>
+  [dn.rect[2], dn.rect[3]].map((side) => ceilDiv(side!, DENOISE_GROUP)) as [number, number]

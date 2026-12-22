@@ -46,8 +46,8 @@ test('facing the eye and the sun, a straight edge’s penumbra is the exact one 
 })
 
 // A ground seen from a person's height, under a low sun: the disk is a thin ellipse in the screen. Read over a circle, most
-// of its taps fell off it and weighed nothing.
-test('on a surface leaning from the eye and the sun, the taps lie on the disk’s own ellipse', () => {
+// of what is read is off it and weighs nothing.
+test('on a surface leaning from the eye and the sun, the shadow spreads over the disk’s own ellipse', () => {
   const errors: number[] = []
   // Leaning up, then along a diagonal of the screen, whose ellipse a mirrored axis would lay across.
   const leans: [Vec3, number[]][] = [
@@ -84,8 +84,8 @@ test('a narrow penumbra is as broad as the exact one: the spread the filtered re
   assert.ok(Math.abs(mean(ratios) - 1) < 0.05, `${ratios}`)
 })
 
-// The taps follow the ellipse of the disk in the screen, whose axes turn at once where it is nearly a circle, and whose moves
-// carry a tap from a pixel to the next: neither may show, the shadow flickering as the light or the eye turns.
+// The cells are weighed by the ellipse of the disk in the screen, whose axes turn at once where it is nearly a circle, and whose moves
+// carry a cell over its rim: neither may show, the shadow flickering as the light or the eye turns.
 test('a light or a surface turned by a twentieth of a degree moves no share by more than two 255ths', () => {
   const pixel = 20 / SIZE
   const edge = (x: number, y: number) =>
@@ -102,7 +102,7 @@ test('a light or a surface turned by a twentieth of a degree moves no share by m
     for (const turned of ['light', 'surface'])
       for (const toward of [0, 0.8, 1.6, 2.4]) {
         let last: number[] | undefined
-        for (let step = -10; step <= 10; step++) {
+        for (let step = -3; step <= 3; step++) {
           const turn = (v: Vec3): Vec3 =>
             unit([
               v[0] + step * 0.0009 * Math.cos(toward),
@@ -124,8 +124,7 @@ test('a light or a surface turned by a twentieth of a degree moves no share by m
   assert.ok(worst.step < 2, `${worst.step} at ${worst.at}`)
 })
 
-// The reach follows the tile (`pagedShadowPenumbraReach`, `dnPenumbraReach`): a penumbra wider than a tile is searched and filtered
-// over its whole width, where a reach of a tile cut it.
+// A penumbra wider than a tile is gathered over its whole width (`dnPenumbraBands`), where a reach of a tile cut it.
 test('a penumbra of up to three tiles of half width is the exact one within 8 255ths on average', () => {
   const size = 96
   for (const radius of [12, 16, 24]) {

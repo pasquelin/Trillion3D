@@ -15,7 +15,7 @@ import {
   writeDenoiseParams,
 } from './denoisePass.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { PN_REACH } from './penumbraWgsl.ts'
+import { PN_REACH } from './penumbraBandsWgsl.ts'
 import { pagedShadowDenoiseWgsl } from './denoiseWgsl.ts'
 import {
   denoiseGrowth,
@@ -48,8 +48,8 @@ test('the kernels of the kinds compiled ahead are each asked once: the marking a
   const compiles = prepareDenoise(device, kinds)
   assert.equal(
     kernels.length,
-    8,
-    'a filter a kind and a tile pass but for the penumbra, whose projection writes its tiles and whose marks are its own; the marking and the arguments shared',
+    10,
+    'a filter a kind and a tile pass but for the penumbra, whose projection writes its tiles and whose marks, cells and cells’ arguments are its own; the marking and the arguments shared',
   )
   assert.equal(compiles?.length, kernels.length, 'one compile a kernel')
   assert.deepEqual(
@@ -250,8 +250,8 @@ test('the tile lists are asked over the mask every view shares, the most tiles a
     denoise: { scratch: new Map([['light', light]]), tiles: { capacity: 1024 } },
   } as unknown as DenoiseHolder
   const kinds: DenoiseKinds = { suns: undefined, sunLayers: 0, locals: 'light' }
-  // Its images held at the mask's size: the lists alone grow, from 1024 tiles to 33 × 33.
-  const perTile = TILE_STAT_WORDS * 4 + 4 + 4
+  // Its images held at the mask's size: the lists alone grow (the stats, the flags, the list, and the cells' list with its stamps), from 1024 tiles to 33 × 33.
+  const perTile = TILE_STAT_WORDS * 4 + 4 + 4 + 2 * 4
   assert.equal(
     denoiseGrowth(held, {} as GPUSupportedLimits, kinds, LARGE, LARGE),
     (33 * 33 - 1024) * perTile,
