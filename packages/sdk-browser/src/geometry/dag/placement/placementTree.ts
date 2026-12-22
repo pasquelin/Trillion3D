@@ -37,6 +37,7 @@
  * or a mark moved, over the leaves the GPU writes from the worlds it holds
  * (`../../../placement/tree/treeLeaves.ts`), bottom up. The CPU holds no box of it.
  */
+import { atOnce } from '../../../frame/scheduling.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
@@ -44,7 +45,7 @@ import { SPRITE_UNCULLED } from '../../../visibility/shader/spriteWgsl.ts'
 import { DAG_NODE_FLOATS } from '../types.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { createMirroredKeys, type MirroredKeys } from '../../cut/adoption/denseKeys.ts'
-import { placementOrder, type Ordered } from './placementOrder.ts'
+import { orderSteps, type Ordered } from './placementOrder.ts'
 
 /** Placements a group bounds, and nodes of the level below a cell bounds: one workgroup's lanes. */
 export const TREE_SPAN = WORKGROUP_THREADS
@@ -136,9 +137,13 @@ export function placementTreeShape(capacity: number, cellBase: number): Placemen
 
 /** Every placement of `roots` seated in `tree`, in the order of the
  *  full build (`placementOrder`): a packing's, or a sleeping tree's as it wakes. */
-export function seatMembers(tree: PlacementTree, roots: readonly Ordered[]) {
+export const seatMembers = (tree: PlacementTree, roots: readonly Ordered[]) =>
+  atOnce(memberSteps(tree, roots))
+
+/** `seatMembers` in the steps of the order (`orderSteps`). */
+export function* memberSteps(tree: PlacementTree, roots: readonly Ordered[]) {
   const members = Array.from(roots.keys())
-  tree.order.set(placementOrder(roots, members, TREE_SPAN))
+  tree.order.set(yield* orderSteps(roots, members, TREE_SPAN))
   for (let k = 0; k < members.length; k++) tree.slot[tree.order[k]] = k
   tree.count = members.length
 }
