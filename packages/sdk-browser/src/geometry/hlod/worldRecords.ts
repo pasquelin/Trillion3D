@@ -112,10 +112,11 @@ export function worldSelectionRoots(
   pose?: PlacementRows,
 ): (ClusterRoot<PageRec> & Pick<WorldActorDag, 'hlod'>)[] {
   if (!surfaces.length) return []
+  // One world a placement, its actors' all: their blended pages are drawn by one copy a surface,
+  // kept by it (`pagedBlendCopiesOf`).
+  const placed = placementsOf(pose && { placements: pose }, () => ({ ...IDENTITY_WORLD }))
   return dag.actors.flatMap((actor) => {
     const shared = actorShared(dag, actor, surfaces, order)
-    // Each root a world of its own, by which its blended copies are kept (`pagedBlendCopiesOf`).
-    const placed = placementsOf(pose && { placements: pose }, () => ({ ...IDENTITY_WORLD }))
     return placed.map((placement) => ({ ...shared, ...placement }))
   })
 }
