@@ -87,6 +87,7 @@ async function show(
   const { scale, canvas: size } = VIEWS[view],
     look = { eye: [0, EYE, 0], at: [0, 0, 0] }
   const { world, canvas, ready } = flatWorld('#000000', { renderScale: kase?.from ?? scale }, size)
+  ;(canvas as unknown as { readable: boolean }).readable = true
   const heard = () => {
     const { errors, passes } = watch.take()
     return { errors, passes: passes.filter((label) => label.startsWith('Trillion3D water')) }

@@ -44,18 +44,12 @@ export const CASES: Readonly<Record<string, TargetSizeCase>> = {
   'no depth pass': { settings: { thinWaterDepthPrepass: false } },
   masked: { settings: MASKED },
   rescaled: { settings: MASKED, from: 0.584375 },
-  fogged: {
-    settings: {
-      thinWaterRefractionDownsample: 2,
-      thinWaterUnderwaterFogWhenCameraIsAboveWater: true,
-    },
-    fog: true,
-  },
+  fogged: { settings: { thinWaterRefractionDownsample: 2 }, fog: true },
   'odd targets': { settings: { ...MASKED, thinWaterRefractionDownsample: 2 }, view: 'odd' },
 }
 
-/** The fog of the case that has one: thin, so that the bars still show through it. */
-export const FOG = { color: [0.2, 0.3, 0.4], density: 0.02 }
+/** The fog of the case that has one: seen, and thin enough that the bars still show through it. */
+export const FOG = { color: [0.2, 0.3, 0.4], density: 0.1 }
 
 /** Display levels a flat colour may round to, and display pixels an edge may move: the copy's bilinear read blurs
  *  one by half a texel of it. */
