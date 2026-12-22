@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { availableParallelism, tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { REPOSITORY_ROOT, underFolder } from '../git/repository-files.ts'
 import { heavyStep } from '../native/heavy-lock.ts'
@@ -95,7 +95,10 @@ export function runUnitTests(
       run(process.execPath, unitTestArgs(chosen, process.env))
       return chosen
     }
-    const logs = mkdtempSync(join(tmpdir(), 'trillion3d-green-'))
+    // Beside the record, out of git's sight.
+    const folder = dirname(recordPath(REPOSITORY_ROOT))
+    mkdirSync(folder, { recursive: true })
+    const logs = mkdtempSync(join(folder, 'logs-'))
     const removed = () => rmSync(logs, { recursive: true, force: true })
     // `run` ends this process when a test fails.
     process.once('exit', removed)
