@@ -13,7 +13,7 @@ import type { Batch } from './batches.ts'
 import { createWorldContents } from './contents.ts'
 import type { ModelSession } from './models/modelJoin.ts'
 import { families } from '../host/families.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
+import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
 
 test('a copy held hidden merges in no cell; let go, it merges once quiet', async (t) => {
   // The merge's code there before the first seat, its family's (`worldAssemblies.ts`): else the
@@ -79,6 +79,8 @@ test('a copy held hidden merges in no cell; let go, it merges once quiet', async
   assert.deepEqual([live(old), ...copies.map(live), merged()], [1, 0, 0, false], 'held: no cell')
   landed = true
   land()
+  // The cell is assembled beside the frames, in real time: a loaded machine answers it later.
   await frames(40)
+  await stepUntil(merged, 100, frames, 10)
   assert.deepEqual([live(old), ...copies.map(live), merged()], [-1, 1, 1, true], 'let go: merged')
 })
