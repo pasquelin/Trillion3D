@@ -4,15 +4,17 @@
 // the same cut by an exclusion volume over its right side, under a blended pane with the volume in the world and the
 // front pass drawn, and beside a blended pane whose fog is laid per vertex (`thinWaterCases.ts`). Each case's held
 // image is read at three pixels of its middle row, and what the devices said while it was drawn is kept (`watchDevices`),
-// with when the world was ready, drew its first frame and held its image.
+// with when the world was ready, drew its first frame and held its image, and what that took: each step its loading
+// said, the programs its device compiled, what the engine told it waited for (`waited`).
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import type { Material } from '../../../packages/sdk-core/src/world/material/material.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
-import { watchDevices, type Heard } from '../../kit/device/deviceWatch.ts'
+import { watchDevices, type Compile, type Heard } from '../../kit/device/deviceWatch.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { flatWorld, frame, imageOf, type World } from '../world/appendProof.ts'
 import { rgbAt } from '../rgba.fixture.ts'
@@ -68,14 +70,40 @@ function build(world: World, kase: WaterCase) {
 /** What a case read: its three pixels (a quarter, a half and three quarters across the middle row), or why none was
  *  read; what the engine and the bench wrote on the console's warnings and errors; what the devices said; and when, in
  *  milliseconds from the world's creation, it was ready, drew its first frame and held its image (`ms`). */
-export type CaseReading = Heard & {
+export type CaseReading = Omit<Heard, 'compiles'> & {
   name: string
   left?: number[]
   centre?: number[]
   right?: number[]
   failed?: string
   said: string[]
+  /** What the engine told on the console as an information: what the first frame waited for. */
+  waited: string[]
   ms: Timings
+  steps: { step: string; at: number }[]
+  programs: Programs
+}
+
+/** The programs compiled for a world, in milliseconds from its creation: how many, when the first was asked and the last
+ *  landed, and the longest, each with when it was asked and what it took. */
+type Programs = {
+  count: number
+  from: number
+  to: number
+  longest: { pipeline: string; at: number; ms: number }[]
+}
+
+/** `compiles` as `Programs`, a world created at `began`. */
+function programsOf(compiles: readonly Compile[], began: number): Programs {
+  const all = compiles.map(({ pipeline, asked, ms = performance.now() - asked }) => ({
+    ...{ pipeline, at: Math.round(asked - began), ms: Math.round(ms) },
+  }))
+  return {
+    count: all.length,
+    from: all.length ? minOf(all.map(({ at }) => at)) : 0,
+    to: all.length ? maxOf(all.map(({ at, ms }) => at + ms)) : 0,
+    longest: all.sort((a, b) => b.ms - a.ms).slice(0, 12),
+  }
 }
 
 /** When a world got there, in milliseconds from its creation: ready (`world.ready`), its first frame drawn (none before its
@@ -92,22 +120,24 @@ function watchFirstFrame(world: World, since: () => number, ms: Timings) {
   return () => clearInterval(timer)
 }
 
-/** Runs `work` with the console's warnings and errors kept in `said` as well. */
-async function hearingConsole<T>(said: string[], work: () => Promise<T>) {
-  const { warn, error } = console
+/** Runs `work` with the console's warnings and errors kept in `said` as well, its informations in `waited`. */
+async function hearingConsole<T>(said: string[], waited: string[], work: () => Promise<T>) {
+  const { warn, error, info } = console
   const keep =
-    (write: (...args: unknown[]) => void) =>
+    (write: (...args: unknown[]) => void, kept = said) =>
     (...args: unknown[]) => {
-      said.push(args.map(String).join(' '))
+      kept.push(args.map(String).join(' '))
       write(...args)
     }
   console.warn = keep(warn)
   console.error = keep(error)
+  console.info = keep(info, waited)
   try {
     return await work()
   } finally {
     console.warn = warn
     console.error = error
+    console.info = info
   }
 }
 
@@ -120,10 +150,19 @@ async function drawCase(
     ms: Timings = {},
     since = () => Math.round(performance.now() - began)
   const { world, canvas, ready } = flatWorld(BACKGROUND),
-    said: string[] = []
+    said: string[] = [],
+    waited: string[] = [],
+    steps: CaseReading['steps'] = []
+  const stopSteps = world.onLoading(({ step }) => {
+    if (step !== (steps.at(-1)?.step ?? null)) steps.push({ step: step ?? 'none', at: since() })
+  })
+  const reading = () => {
+    const { compiles, ...heard } = watch.take()
+    return { said, waited, ms, steps, programs: programsOf(compiles, began), ...heard }
+  }
   const stopWatch = watchFirstFrame(world, since, ms)
   try {
-    const read = await hearingConsole(said, async () => {
+    const read = await hearingConsole(said, waited, async () => {
       await ready
       ms.ready = since()
       build(world, kase)
@@ -134,11 +173,12 @@ async function drawCase(
       const at = (across: number) => rgbAt(body, w, Math.round(across * (w - 1)), h >> 1)
       return { left: at(0.25), centre: at(0.5), right: at(0.75) }
     })
-    return { name: kase.name, ...read, said, ms, ...watch.take() }
+    return { name: kase.name, ...read, ...reading() }
   } catch (error) {
-    return { name: kase.name, failed: String(error), said, ms, ...watch.take() }
+    return { name: kase.name, failed: String(error), ...reading() }
   } finally {
     stopWatch()
+    stopSteps()
     world.dispose()
     canvas.remove()
   }

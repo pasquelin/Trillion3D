@@ -10,14 +10,19 @@ type PastLimit = { pipeline: string; kind: string; count: number; limit: number 
 
 /** What the watch heard since it was last read (`take`): the devices' limits it counted against, the uncaptured errors,
  *  the labels of the render passes encoded, the stages past their device's limits and, for the pipelines `named`
- *  picks, each stage's count of each kind. */
+ *  picks, each stage's count of each kind; and each compile off the thread, timed. */
 export type Heard = {
   limits: Record<string, number>
   errors: string[]
   passes: string[]
   pastLimits: PastLimit[]
   stages: Record<string, Record<string, number>>
+  compiles: Compile[]
 }
+
+/** A pipeline compiled off the thread: its name, when it was asked (`performance.now`) and the milliseconds till it landed
+ *  or was refused, none while it compiles. */
+export type Compile = { pipeline: string; asked: number; ms?: number }
 
 type Descriptor = { label?: string; layout?: unknown } & Record<string, unknown>
 
@@ -52,7 +57,9 @@ const PIPELINE_MAKERS = [
 
 /** Watches every device granted from now on; `named` picks the pipelines whose every stage's counts are kept. */
 export function watchDevices(named: (pipeline: string) => boolean) {
-  const fresh = (): Heard => ({ limits: {}, errors: [], passes: [], pastLimits: [], stages: {} })
+  const fresh = (): Heard => ({
+    ...{ limits: {}, errors: [], passes: [], pastLimits: [], stages: {}, compiles: [] },
+  })
   let heard = fresh()
   const labelSets: Set<string>[] = [],
     groups = new WeakMap<object, GPUBindGroupLayoutDescriptor>(),
@@ -85,7 +92,18 @@ export function watchDevices(named: (pipeline: string) => boolean) {
           heard.pastLimits.push({ pipeline: name, kind, count, limit: limits[limit] })
       }
     }
-    for (const method of PIPELINE_MAKERS) hearing(device, method, count)
+    const time = (d: Descriptor, made: object) => {
+      if (!(made instanceof Promise)) return
+      const compile: Compile = { pipeline: nameOf(d), asked: performance.now() }
+      heard.compiles.push(compile)
+      const ended = () => void (compile.ms = performance.now() - compile.asked)
+      made.then(ended, ended)
+    }
+    for (const method of PIPELINE_MAKERS)
+      hearing(device, method, (d, made) => {
+        count(d)
+        time(d, made)
+      })
   })
   return {
     /** What was heard since the last take; the watch starts again from nothing. */
