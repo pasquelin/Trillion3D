@@ -54,6 +54,8 @@ type Held = {
 export type BundleMove = 'held' | 'released' | 'failed'
 /** Told what became of `bundle` (`BundleMove`). */
 type Watcher = (bundle: number, move: BundleMove) => void
+/** Told that `cell` holds its actor (`held`), by a first hold, or that its last let it go. */
+type CellWatcher = (cell: number, held: boolean) => void
 
 /** The bundles of `table` the cells hold, each counted once whatever the cells sharing it; and
  *  each cell's bundles, listed on its first hold. Its `watchers` hear each bundle the cells start
@@ -62,6 +64,7 @@ function createBundleCounts(
   table: WorldRoots,
   url: string,
   watchers: Listeners<Parameters<Watcher>>,
+  cellWatchers: Listeners<Parameters<CellWatcher>>,
   cellBundles: (cell: number) => readonly number[],
 ) {
   const held = new Map<number, Held>()
@@ -69,6 +72,7 @@ function createBundleCounts(
   const cells = new Map<number, number>()
   const counts = {
     held,
+    cells: cells as ReadonlyMap<number, number>,
     /** `bundle` held by one more cell. */
     take(bundle: number) {
       let own = held.get(bundle)
@@ -102,10 +106,13 @@ function createBundleCounts(
       if (!holds) return
       for (const bundle of cellBundles(cell)) counts.letGo(bundle)
       countBy(cells, cell, -1)
+      if (holds === 1) cellWatchers.emit(cell, false)
     },
     /** `cell`'s bundles, counted once more. */
     listed(cell: number) {
+      const first = !cells.has(cell)
       countBy(cells, cell, 1)
+      if (first) cellWatchers.emit(cell, true)
       return cellBundles(cell)
     },
   }
@@ -222,7 +229,8 @@ export function createWorldBundles(table: WorldRoots, url: string) {
   // Per HLOD cell, the bundles of its actor's roots: the table's own list.
   const cellBundles = (cell: number): readonly number[] => table.hlod[cell] ?? []
   const watchers = createListeners<Parameters<Watcher>>(),
-    counts = createBundleCounts(table, url, watchers, cellBundles),
+    cellWatchers = createListeners<Parameters<CellWatcher>>(),
+    counts = createBundleCounts(table, url, watchers, cellWatchers, cellBundles),
     { held, take, listed } = counts
   const { binding, onBound, read } = createBundleReads(table, url, counts)
   return {
@@ -266,6 +274,11 @@ export function createWorldBundles(table: WorldRoots, url: string) {
       for (const [bundle, own] of held) watcher(bundle, own.failed ? 'failed' : 'held')
       return stop
     },
+    /** The cells that hold their actor now, whoever holds them. */
+    cells: () => counts.cells.keys(),
+    /** Tells `watcher` each cell that starts or stops holding its actor from now on; returns what
+     *  stops it. */
+    watchCells: (watcher: CellWatcher) => cellWatchers.subscribe(watcher),
     /** The session's queue the bundles are read through: they join its catalogue, once. */
     bind: binding.bind,
   }

@@ -135,6 +135,9 @@ function worldRootsHold(
     held: bundles.held,
     /** Tells a watcher each bundle the cells start or stop holding (`worldBundles.ts`). */
     watch: bundles.watch,
+    /** The cells that hold their actor now, and each that starts or stops (`worldSeats.ts`). */
+    cells: bundles.cells,
+    watchCells: bundles.watchCells,
     /** The session's queue the bundles are read through, bound by each session. */
     bind: bundles.bind,
     /** What the session reserves off the page cache's total for it: the DAG — the bundles held
