@@ -2,18 +2,20 @@
 // targets a few texels wider and taller (`waterTargetSizePage.ts`). No device error, the water drawn, and the image with the
 // water is the one without it, dimmed by the water's absorption: each flat part of its colour, the two bars near its right and
 // bottom edges where they stand on the dry floor — a read that took the targets for the image would move them — and its
-// outermost rows and columns, where the targets' margin would show.
+// outermost rows and columns, where the targets' margin would show. So does it after a change of scale that keeps the targets,
+// under a fog, and in targets of odd sides.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { runPageProof, type PageProofResult } from '../../kit/device/enginePageProof.ts'
 import { linearToSrgb8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
+import { minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { rgbAt } from '../rgba.fixture.ts'
-import { CASES, DRAWN, FLOOR, THROUGH, TOLERANCE } from './waterTargetSizeCases.ts'
+import { CASES, VIEWS, FLOOR, THROUGH, TOLERANCE } from './waterTargetSizeCases.ts'
 import type { Shown } from './waterTargetSizePage.ts'
 
 interface Result extends PageProofResult {
-  dry?: Shown
+  dry?: Shown[]
   wet?: Shown[]
 }
 
@@ -23,11 +25,12 @@ function pixelOf({ pixels, canvas }: Shown, x: number, y: number) {
   return rgbAt(Uint8Array.from(pixels!), width!, x, height! - 1 - y)
 }
 
-/** Where the light of the line of pixels `at(0)`, `at(1)`…, `count` of them, first falls to half of what it starts at, in
- *  pixels and fractions of one: a bar's near edge. */
+/** Where the light of the line of pixels `at(0)`, `at(1)`…, `count` of them, first falls halfway from what it starts at to
+ *  its least, in pixels and fractions of one: a bar's near edge, the same under a fog that adds its own light. */
 function edgeOf(at: (k: number) => number[], count: number) {
   const green = Array.from({ length: count }, (_, k) => srgbToLinear(at(k)[1]! / 255)),
-    half = green[0]! / 2
+    half = (green[0]! + minOf(green)) / 2
+  assert.ok(half < 0.95 * green[0]!, 'the bar is darker than the floor')
   const k = green.findIndex((value) => value < half)
   assert.ok(k > 0, 'the bar is seen')
   return k - (half - green[k]!) / (green[k - 1]! - green[k]!)
@@ -56,8 +59,11 @@ function failuresOf(wet: Shown, dry: Shown) {
     if (got.some((value, i) => Math.abs(value - want[i]!) > TOLERANCE.levels))
       failures.push(`${wet.name}: ${what} (${x}, ${y}) shows ${got}, not ${want}`)
   }
-  expect(width! >> 1, height! >> 1, flat, 'the centre')
-  // The outermost pixels show the floor past the bars, dimmed: every one of them is the dry image's.
+  const { fog } = CASES[wet.name]!
+  if (!fog) expect(width! >> 1, height! >> 1, flat, 'the centre')
+  // The outermost pixels show the floor past the bars, dimmed: every one of them is the dry image's, or, under a
+  // fog, the pixel's four further in.
+  const inward = (at: number, count: number) => Math.min(Math.max(at, 4), count - 5)
   for (const [x, y] of [
     [width! - 1, height! >> 1],
     [width! >> 1, height! - 1],
@@ -69,7 +75,9 @@ function failuresOf(wet: Shown, dry: Shown) {
     expect(
       x,
       y,
-      pixelOf(dry, x, y).map((c, i) => linearToSrgb8(srgbToLinear(c / 255) * THROUGH[i]!)),
+      fog
+        ? pixelOf(wet, inward(x, width!), inward(y, height!))
+        : pixelOf(dry, x, y).map((c, i) => linearToSrgb8(srgbToLinear(c / 255) * THROUGH[i]!)),
       'the outermost pixel',
     )
   const stood = edgesOf(dry)
@@ -90,9 +98,14 @@ test('thin water drawn at a size that is no multiple of eight lies on its floor 
   )) as Result
   assert.equal(result.unavailable ?? null, null, String(result.unavailable))
   assert.equal(result.error ?? null, null, String(result.error))
-  const { dry, wet = [] } = result
-  assert.ok(dry && !dry.failed, `the dry floor: ${dry?.failed}`)
-  const all = [dry, ...wet]
+  const { dry = [], wet = [] } = result
+  assert.deepEqual(
+    dry.map(({ name, failed }) => failed ?? name),
+    Object.keys(VIEWS),
+    'the dry floors',
+  )
+  const all = [...dry, ...wet]
+  const viewOf = (name: string) => CASES[name]?.view ?? (name === 'odd' ? 'odd' : 'corner')
   console.log(JSON.stringify(all.map(({ pixels: _, ...said }) => said)))
   assert.deepEqual(
     all.flatMap(({ name, errors }) => errors.map((error) => `${name}: ${error}`)),
@@ -104,9 +117,15 @@ test('thin water drawn at a size that is no multiple of eight lies on its floor 
     wet.map(({ name }) => name),
     Object.keys(CASES),
   )
-  for (const { drawn, failed } of all) if (!failed) assert.deepEqual(drawn, DRAWN.image)
+  for (const { name, drawn, failed } of all)
+    if (!failed) assert.deepEqual(drawn, VIEWS[viewOf(name)].image, name)
   assert.deepEqual(
-    wet.flatMap((shown) => failuresOf(shown, dry)),
+    wet.flatMap((shown) =>
+      failuresOf(
+        shown,
+        dry.find(({ name }) => name === viewOf(shown.name))!,
+      ),
+    ),
     [],
   )
 })
