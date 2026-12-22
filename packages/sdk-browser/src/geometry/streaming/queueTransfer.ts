@@ -47,7 +47,7 @@ function settle(context: StreamContext, job: Job, landed: Landed, own: Transfers
 /** Admits `jobs` to one transfer and starts its read; once it settles each job is settled, the
  *  transfer released, the cache trimmed and the queue pumped again. */
 function startTransfer(context: StreamContext, jobs: Job[], own: Transfers, pump: () => void) {
-  const { state, maxTransferBytes, emit, abort } = context
+  const { state, maxTransferBytes, emit, abort, queue } = context
   let bytes = 0
   for (const job of jobs) {
     job.state = 'active'
@@ -67,6 +67,7 @@ function startTransfer(context: StreamContext, jobs: Job[], own: Transfers, pump
       (cause: unknown) => jobs.forEach((job) => settle(context, job, { cause }, own)),
     )
     .finally(() => {
+      queue.ended(jobs)
       state.active--
       state.activeBytes -= bytes
       emit?.('page-transfer-end', 'Page transfer finished', () => ({
