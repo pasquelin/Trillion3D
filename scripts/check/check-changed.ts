@@ -16,13 +16,14 @@ import { changedFiles, repositoryFiles } from '../git/repository-files.ts'
 import { run } from './run.ts'
 import { compileCaches } from '../native/scene-caches.ts'
 import { changedTypeErrors, tsProjects } from './ts-projects.ts'
-import { runUnitTests } from './unit-tests.ts'
+import { leaveGreen, runUnitTests } from './unit-tests.ts'
 
 // `pnpm run check:changed`, the one local gate: the gates of `validate` on the changed files, and
 // the unit tests the change can affect (`scripts/check/affected-tests.ts`), capped and run one heavy step
-// at a time on the machine. The whole `validate` is the CI's. `--push` runs only the gates that
-// answer in seconds — no scene caches, tests or Clippy, which wait for other worktrees' heavy steps
-// — since git holds the remote's connection open while its pre-push hook runs.
+// at a time on the machine; of them, those not yet green on the same inputs (`green/record.ts`).
+// The whole `validate` is the CI's. `--push` runs only the gates that answer in seconds — no scene
+// caches, tests or Clippy, which wait for other worktrees' heavy steps — since git holds the
+// remote's connection open while its pre-push hook runs.
 
 export function existingChangedFiles(changed: Iterable<string>, root = process.cwd()): string[] {
   const maintained = new Set(repositoryFiles(root))
@@ -114,7 +115,7 @@ async function main(): Promise<void> {
         heavyStep('material-reads', () => run('node', [MATERIAL_READS_SCRIPT, '--check']))
         break
       case 'tests':
-        runUnitTests(testFiles)
+        runUnitTests(testFiles, leaveGreen)
         break
       // Run directly: `pnpm run` would add a second to each.
       default:
