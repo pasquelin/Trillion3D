@@ -74,7 +74,6 @@ import {
 } from './denoiseTilesWgsl.ts'
 import { pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
 import { pagedShadowPenumbraCellsWgsl } from './penumbraCellsWgsl.ts'
-import { PN_REACH } from './penumbraBandsWgsl.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 import { preparedComputeStage, stageOver } from '../../../../gpu/core/computeStages.ts'
 

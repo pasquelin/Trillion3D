@@ -130,3 +130,11 @@ export const sunBits = (reach: number, lit: boolean, minor = reach) =>
         : 0),
     lit ? LIT : 0,
   )
+
+/** A pixel of a wall that faces the eye, ten away, of a square view of `size` pixels: its point and its normal. */
+export const wallPixel = (size: number, x: number, y: number) => ({
+  at: [(((x + 0.5) * 2) / size - 1) * 10, (1 - ((y + 0.5) * 2) / size) * 10, -10],
+  normal: [0, 0, 1],
+})
+/** The sine of a sun whose disk is of tangent 0.1. */
+export const SINE = 0.1 / Math.hypot(1, 0.1)

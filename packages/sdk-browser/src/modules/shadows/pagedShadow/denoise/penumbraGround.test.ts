@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Vec3 } from '../../../../../../math/src/vector/vectorTuple.ts'
 import { dotVector3 } from '../../../../../../math/src/vector/vector.ts'
+import { maxOf, minOf } from '../../../../../../math/src/sequence/lists.ts'
 import { litShare, mean, penumbraOf } from './penumbra.fixture.ts'
 
 const within = (v: number) => Math.max(0, Math.min(1, v))
@@ -94,11 +95,10 @@ for (const radius of [6, 12, 24])
       })
       rows.forEach((y, i) => {
         const exact = 255 * litShare(y + 0.5 - 64, radius)
-        const [least, most] = [0, 1].map((k) =>
-          (k ? Math.max : Math.min)(...drawn.map((v) => v[i]!)),
-        )
+        const got = drawn.map((v) => v[i]!)
+        const [least, most] = [minOf(got), maxOf(got)]
         const at = `${wide} wide, row ${y}: ${least} to ${most}, ${exact}`
-        assert.ok(most! - least! < 6 && exact - least! < 14 && most! - exact < 14, at)
+        assert.ok(most - least < 6 && exact - least < 14 && most - exact < 14, at)
       })
     }
   })
