@@ -19,18 +19,24 @@ export const animationFrame = () => new Promise<number>((done) => requestAnimati
  * draws no image while a program compiles — a program landing between two images at
  * a wall-clock instant would draw another history in each run. Refused once none has ended for
  * `COMPILES_WITHIN_MS`: a busy machine compiles a world's programs slowly, one after another, and
- * one that never settles is still named.
+ * one that never settles is still named. The ends are read every `COMPILES_STEP_MS`, so the refusal
+ * comes that much late at most.
  */
 export async function compilesFlushed(device: GPUDevice | undefined) {
-  const ended = () => compilingNow(device)[0]?.done
+  let ended = compilingNow(device)[0]?.done,
+    waited = 0
   for (let pending = pipelinesSettled(device); pending; pending = pipelinesSettled(device)) {
-    const before = ended()
-    let late: ReturnType<typeof setTimeout> | undefined
-    const timeout = new Promise<'late'>((done) => {
-      late = setTimeout(() => done('late'), COMPILES_WITHIN_MS)
+    let step: ReturnType<typeof setTimeout> | undefined
+    const stepped = new Promise<'step'>((done) => {
+      step = setTimeout(() => done('step'), COMPILES_STEP_MS)
     })
-    const first = await Promise.race([pending, timeout]).finally(() => clearTimeout(late))
-    if (first === 'late' && ended() === before) throw new Error('A pipeline compile never settled')
+    const first = await Promise.race([pending, stepped]).finally(() => clearTimeout(step))
+    const [now] = compilingNow(device)
+    if (first !== 'step' || now?.done !== ended) {
+      ended = now?.done
+      waited = 0
+    } else if ((waited += COMPILES_STEP_MS) >= COMPILES_WITHIN_MS)
+      throw new Error(`A pipeline compile never settled: ${now?.what}`)
   }
 }
 
@@ -48,6 +54,9 @@ export async function compiledFrame(device: GPUDevice | undefined) {
 /** How long a proof waits for compiles with none ending: a compile that never settles fails the
  *  proof by name rather than holding it to the runner's timeout. */
 const COMPILES_WITHIN_MS = 60_000
+
+/** How often a wait for compiles looks whether one has ended. */
+const COMPILES_STEP_MS = 1000
 
 /** The instant the compiles a proof waits for from now have settled by (`COMPILES_WITHIN_MS`): a
  *  proof that draws while the engine compiles — a material moved into another pass, its old class

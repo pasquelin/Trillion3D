@@ -20,3 +20,13 @@ test('a join in flight is waited for, and counted once it ended, never as it is 
   await flights.flying
   assert.deepEqual([flights.ended, flights.flying], [2, undefined])
 })
+
+test('a join refused has ended too: counted, waited for no more, its refusal thrown to no one', async () => {
+  const flights = createJoinFlights(),
+    join = createDeferred<void>()
+  flights.fly(join.promise)
+  const { flying } = flights
+  join.reject(new Error('the class did not compile'))
+  await flying
+  assert.deepEqual([flights.ended, flights.flying], [1, undefined])
+})
