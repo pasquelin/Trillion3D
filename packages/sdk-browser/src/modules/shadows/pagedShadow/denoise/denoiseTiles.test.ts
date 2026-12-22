@@ -3,6 +3,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
+import { pagedShadowSunsEntryWgsl } from '../projection/projectionEntryWgsl.ts'
+import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
+import { PN_REACH, pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
+import { depthAt, wallParams } from './denoise.fixture.ts'
 import {
   denoiseTileReach,
   pagedShadowDenoiseMarkWgsl,
@@ -92,4 +96,69 @@ test('a penumbra pixel marks its tile and the tiles within the reach', () => {
     markedTiles((x, y, l) => (l === 1 && x === 3 && y === 3 ? 0.5 : 1), 2, 0),
     ['0,0'],
   )
+})
+
+// The suns' projection writes its tiles' words itself: a share above 0, a pixel an occluder blocks. A shadow laid into the
+// mask after it (a body's, a ray traced one) lowers shares the words do not tell of.
+test('the penumbra leaves every pixel of a tile the projection’s words leave out as it is, a laid shadow’s too', () => {
+  const SIZE = 32
+  const TILES = SIZE / DENOISE_GROUP
+  const dn = {
+    ...wallParams(SIZE, [PN_REACH, 0, 0, 1]),
+    extra: [1, 1, 0, 0],
+    suns: [[0, 0, 1, 0.1], ...Array.from({ length: 3 }, () => [0, 0, 0, 0])],
+  }
+  // The projection: a shadow over the first eight columns; a laid one over a block far from it, and across the shadow's edge.
+  const projected = (x: number) => (x < 8 ? 0 : 1)
+  const laid = (x: number, y: number) =>
+    (x >= 20 && x < 30 && y >= 20 && y < 30) || (y < 4 && x < 12) ? 0.25 : 1
+  const share = (x: number, y: number) => Math.min(projected(x), laid(x, y))
+  const words = Array.from({ length: TILES * TILES }, () => [0, 0])
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) {
+      const w = words[Math.floor(y / DENOISE_GROUP) * TILES + Math.floor(x / DENOISE_GROUP)]!
+      if (projected(x) > 0) w[0] = 1
+      if (projected(x) < 1) w[1] = 1
+    }
+  const mark = shaderRun<{ dnWindowMarked: (t: number[], d: number) => boolean }>(
+    pagedShadowDenoiseMarkWgsl(),
+    ['dnWindowMarked'],
+    { dn, dnStats: words },
+  )
+  const run = shaderRun<{ pnSoften: (p: number[], layer: number) => number[] }>(
+    pagedShadowPenumbraWgsl(),
+    ['pnSoften'],
+    {
+      dn,
+      dnDepth: { load: () => depthAt(10) },
+      dnNormals: { load: () => [0, 0, 1, 0] },
+      dnSrc: {
+        load: ([x, y]: number[], layer: number) => [
+          layer ? (projected(x!) < 1 ? 25 : -1) : share(x!, y!),
+          0,
+          0,
+          1,
+        ],
+      },
+    },
+  )
+  let listed = 0
+  let softened = 0
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) {
+      const tile = [Math.floor(x / DENOISE_GROUP), Math.floor(y / DENOISE_GROUP)]
+      const changed = run.pnSoften([x, y], 0)[0] !== share(x, y)
+      if (mark.dnWindowMarked(tile, 1)) {
+        listed++
+        if (changed) softened++
+      } else assert.ok(!changed, `pixel ${x}, ${y} of a tile left out`)
+    }
+  assert.ok(softened > 0, 'the shadow’s own edge is softened')
+  assert.equal(listed, 2 * DENOISE_GROUP * SIZE, 'the two columns of tiles by the edge')
+})
+
+test('only the surfaces’ projection writes its tiles’ words: the strands’ and the water’s run over lists of tiles', () => {
+  assert.match(pagedShadowSunsEntryWgsl(), /pagedShadowTileStore\(groupId\.xy,groupIndex\)/)
+  for (const input of ['strands', 'water'] as const)
+    assert.doesNotMatch(pagedShadowSunsEntryWgsl(false, input), /pagedShadowTile|workgroupBarrier/)
 })

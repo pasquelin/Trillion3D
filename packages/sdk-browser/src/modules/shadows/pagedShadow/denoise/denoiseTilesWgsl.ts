@@ -6,7 +6,8 @@
  * n passes, 6 for the default 2). Three dispatches find the others:
  *   1. `pagedShadowDenoiseTiles`: a group a tile reads its pixels (every layer of a suns' array) and writes two words, the
  *      bit of each layer (or lane) that holds a value above 0 (`nz`) and the bit of each that holds a value below 1
- *      (`nl`);
+ *      (`nl`) — but for the suns' penumbra, whose projection writes the two words as it writes the mask (`nl` there: a
+ *      value an occluder's distance goes with), so that nothing reads the mask back;
  *   2. `pagedShadowDenoiseMark`: a thread a tile ORs the words of the tiles within `dn.phase.w` tiles of it (the reach, rounded
  *      up to whole tiles) and marks the tile when some layer has both bits (a value above 0 and one below 1 in the
  *      reach: a penumbra, or a hard edge between 0 and 1): it sets the tile's flag and appends it to the list;
@@ -143,7 +144,7 @@ fn pagedShadowDenoiseTiles(@builtin(workgroup_id) wid:vec3u,@builtin(local_invoc
 `
 }
 
-/** The program that reduces the mask `kind` to the stats of its tiles (the suns' penumbra's are the suns'). */
+/** The program that reduces the mask `kind` to the stats of its tiles (the suns' penumbra's are their projection's). */
 export function pagedShadowDenoiseTilesWgsl(kind: Exclude<DenoiseKind, 'penumbra'>) {
   return wgslProgram(statsKernel(kind), [
     DENOISE_PARAMS_WGSL,

@@ -17,7 +17,7 @@ import { encodeFrontShadowPack } from '../projection/frontShadowPack.ts'
 import type { PagedShadowFrame } from './pagedShadowProject.ts'
 import type { ProjectionImage } from './projectionImage.ts'
 import type { MaskDenoise } from './maskContributors.ts'
-import { denoiseProjected } from '../denoise/denoisePass.ts'
+import { denoiseProjected, sunTilesFor } from '../denoise/denoisePass.ts'
 import {
   frontDenoise,
   frontNow,
@@ -127,6 +127,7 @@ function projectFront(
     image.context,
     frontSource,
     image.mask.suns,
+    image.penumbra && sunTilesFor(device, pagedShadow, image.context.width, image.context.height),
   )
   if (made && image.denoise)
     denoiseFrontSuns(device, pagedShadow, steps, image.denoise, views, made, image.suns)

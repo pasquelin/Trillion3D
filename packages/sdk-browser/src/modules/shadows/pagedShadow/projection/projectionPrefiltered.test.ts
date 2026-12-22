@@ -37,7 +37,8 @@ test('off, the suns’ pass is the text it was: no merged pool, no sample, the t
   let inLight=pagedShadowLightParticipates(k,pixel.info,pixel.shifted);
   let own=pagedShadowTraceLight(pagedShadowView.lights[k],pixel,receiver,inLight);
   let r=pagedShadowSubsurfaceShadow(pagedShadowFirstPersonTrace(own,k,pixel,receiver,inLight),pixel.info);
-  textureStore(pagedShadowSunMask,pixel.pos,k,vec4f(select(1.0,r.shadowFactor,r.rayCount>0u)));
+  let held=select(1.0,r.shadowFactor,r.rayCount>0u);
+  textureStore(pagedShadowSunMask,pixel.pos,k,vec4f(held));
   if(pagedShadowView.sunCount+k<textureNumLayers(pagedShadowSunMask)){`),
   )
   // The local lights’ pass is the same text with the feature or without.
@@ -65,9 +66,9 @@ test('on, each sun is sampled at the receiver’s biased point before its trace,
 
 const storageBuffers = (code: string) => storageBufferCount(wgslComputeLayout(code))
 
-test('the suns’ pass binds the merged pool in its own group: six storage buffers, the locals’ pass eight as ever', () => {
-  assert.equal(storageBuffers(pagedShadowSunsProjectionWgsl(OFF)), 5)
-  assert.equal(storageBuffers(CODE), 6)
+test('the suns’ pass binds the merged pool in its own group: seven storage buffers, the tiles’ words among them, the locals’ pass eight as ever', () => {
+  assert.equal(storageBuffers(pagedShadowSunsProjectionWgsl(OFF)), 6)
+  assert.equal(storageBuffers(CODE), 7)
   assert.equal(storageBuffers(pagedShadowLocalsProjectionWgsl(ON, 'rg32uint')), 8)
 })
 

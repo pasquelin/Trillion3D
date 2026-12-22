@@ -48,8 +48,8 @@ test('the kernels of the kinds compiled ahead are each asked once: the marking a
   const compiles = prepareDenoise(device, kinds)
   assert.equal(
     kernels.length,
-    8,
-    'a filter and a tile pass a kind, the marking and the arguments shared',
+    7,
+    'a filter a kind and a tile pass but for the penumbra, whose projection writes its tiles; the marking and the arguments shared',
   )
   assert.equal(compiles?.length, kernels.length, 'one compile a kernel')
   assert.deepEqual(

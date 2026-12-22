@@ -58,7 +58,8 @@ ray draws an edge one to two pixels wide at every distance from its occluder; th
 tree, hard at the contact. The projection keeps each sun's occluder distance
 past its layer of the mask (`projection/projectionEntryWgsl.ts`, `frame/pagedShadowMask.ts` `occluders`), and
 before the lighting reads the mask a pass draws that penumbra in the screen
-(`denoise/penumbraWgsl.ts`, on the denoise's tile list, whatever `shadowDenoise` says): for each
+(`denoise/penumbraWgsl.ts`, on the denoise's tile list, whatever `shadowDenoise` says; the projection writes
+the words the list is made from, a tile a workgroup, so that no pass reads the mask back): for each
 pixel near an edge, a search over a spiral out to a tile's width averages the distances of the
 shadowed pixels of its plane whose penumbra reaches it, the penumbra's half width across the light is
 that mean times the tangent of the sun's angular radius, less the spread the filter gave the edge

@@ -19,7 +19,7 @@ import {
   PER_LIGHT_MASK_LAYERS,
   onePassMaskFormat,
 } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
-import { beginDenoiseFrame, denoiseProjected } from '../denoise/denoisePass.ts'
+import { beginDenoiseFrame, denoiseProjected, sunTilesFor } from '../denoise/denoisePass.ts'
 import { encodeFrontSunShadow } from './pagedShadowFrontShadow.ts'
 import { releaseDenoise } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import {
@@ -563,6 +563,10 @@ function fillTarget(
   target.locals = mask.localsView
   target.localFormat = mask.localFormat
   target.lightGrid = image.grid
+  // The tiles' words, where the suns' disk spreads a penumbra over them once projected.
+  target.sunTiles = image.penumbra
+    ? sunTilesFor(frame.device, frame.pagedShadow, context.width, context.height)
+    : undefined
   target.onePass = onePass
   // The strands' shadow where the variant binds it: a one pass turned to the plain variant while its own compiles draws none.
   target.hairShadow = variant.hair ? image.hairShadow : undefined

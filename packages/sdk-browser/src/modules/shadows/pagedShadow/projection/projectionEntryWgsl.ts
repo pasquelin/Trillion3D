@@ -12,6 +12,9 @@ import { hairTilePixel } from '../../../hair/view/engine.ts'
 import { HAIR_TILE_ALL } from '../../../hair/visibility/engine.ts'
 import type { PagedShadowInputType } from '../../../../lighting/shadows/pagedShadow/inputType.ts'
 
+/** The binding of the words of the view's tiles in the suns' pass over the surfaces (`SUN_TILE_WGSL`; `PAGED_SHADOW_PROJECTION_BINDING.sunTiles`). */
+export const PAGED_SHADOW_SUN_TILES_BINDING = 24
+
 /** The tail of every kernel's pixel, valid at the depth `deviceZ`: its view depth, its point, its screen
  *  ray's length and its noise. */
 const PIXEL_TAIL = /* wgsl */ ` p.sceneDepth=pagedShadowViewDepthOfDeviceZ(deviceZ,pagedShadowView.depthFromDeviceZ);
@@ -175,6 +178,10 @@ const HAIR_SUN_STORE = `  var held=select(1.0,r.shadowFactor,r.rayCount>0u);
   if(i32(k)<i32(textureNumLayers(pagedShadowHairShadow))){held=min(held,textureLoad(pagedShadowHairShadow,pixel.pos,i32(k),0).x);}
   textureStore(pagedShadowSunMask,pixel.pos,k,vec4f(held));`
 
+/** The suns' store of the light's own share, 1 where nothing shades it. */
+const SUN_STORE = `  let held=select(1.0,r.shadowFactor,r.rayCount>0u);
+  textureStore(pagedShadowSunMask,pixel.pos,k,vec4f(held));`
+
 /** The occluder's distance of each sun at the pixel, in the layer past the suns' that a mask of suns of no ray holds
  *  (`../../../../lighting/shadows/pagedShadow/frame/pagedShadowMask.ts`, `occluders`): what the trace stopped at where it shadowed, −1 where it shadowed nothing; the
  *  penumbra the sun's disk spreads its shadow by reads it (`../denoise/penumbraWgsl.ts`). Every pixel is written, so that
@@ -185,6 +192,34 @@ const OCCLUDER_STORE = `
    textureStore(pagedShadowSunMask,pixel.pos,pagedShadowView.sunCount+k,vec4f(select(-1.0,r.occluderDistance,r.rayCount>0u&&r.shadowFactor<1.0)));
   }`
 
+/** What the suns' pass over the surfaces tells of its tile, a group's 8×8 pixels, for the penumbra's tile list
+ *  (`../denoise/denoiseTilesWgsl.ts`): a bit a sun in the first word where a pixel keeps some of its light, in the second where one
+ *  stopped at an occluder, whose distance alone spreads a penumbra (`../denoise/penumbraWgsl.ts`). The shares are in the lanes'
+ *  registers here: a pass of its own read the whole mask back for them. A shadow laid into the mask after the projection only
+ *  lowers shares, and holds no occluder's distance: a tile these words leave out is one the penumbra leaves as it is. */
+const SUN_TILE_WGSL = /* wgsl */ `
+@group(1) @binding(${PAGED_SHADOW_SUN_TILES_BINDING}) var<storage,read_write> pagedShadowSunTiles:array<vec2u>;
+var<workgroup> pagedShadowTileLit:atomic<u32>;
+var<workgroup> pagedShadowTileBlocked:atomic<u32>;
+/** Notes a pixel of the tile under the sun \`k\`: the share it keeps, and whether it stopped at an occluder. */
+fn pagedShadowTileNote(k:u32,share:f32,blocked:bool){
+ let bit=1u<<(k&31u);
+ if(share>0.0){atomicOr(&pagedShadowTileLit,bit);}
+ if(blocked){atomicOr(&pagedShadowTileBlocked,bit);}
+}
+/** Writes the words of the tile \`tile\`, once its lanes noted their pixels; none where the buffer holds no such tile (a frame of no
+ *  penumbra binds a stand-in). */
+fn pagedShadowTileStore(tile:vec2u,lane:u32){
+ workgroupBarrier();
+ let rect=pagedShadowView.projectionRect;
+ let across=(u32(rect.z-rect.x)+${PAGED_SHADOW_PROJECTION_GROUP_SIZE - 1}u)/${PAGED_SHADOW_PROJECTION_GROUP_SIZE}u;
+ let at=tile.y*across+tile.x;
+ if(lane==0u&&at<arrayLength(&pagedShadowSunTiles)){
+  pagedShadowSunTiles[at]=vec2u(atomicLoad(&pagedShadowTileLit),atomicLoad(&pagedShadowTileBlocked));
+ }
+}
+`
+
 /** The local lights' share under the strands' shadow (the `hair` cut), as the capsules' is. */
 const HAIR_LOCAL_SHARE = `
    if(i32(k)<i32(textureNumLayers(pagedShadowHairShadow))){
@@ -193,8 +228,8 @@ const HAIR_LOCAL_SHARE = `
 
 /** The suns' kernel: every sun of the frame (the first `sunCount` records), a layer of the suns' mask a
  *  sun, each pixel of the rect written (a pixel no sun shades, 1), and its occluder's distance in the layer `sunCount` past
- *  where the mask holds one (`OCCLUDER_STORE`). A thread out of the rect writes nothing and returns once its pixel is read; one out of a sun's
- *  region traces as a no-op. With `prefiltered`, each sun is first sampled in its prefiltered distant
+ *  where the mask holds one (`OCCLUDER_STORE`). A thread out of the rect writes no pixel; one out of a sun's
+ *  region traces as a no-op. Over the surfaces, each group writes the words of its tile (`SUN_TILE_WGSL`). With `prefiltered`, each sun is first sampled in its prefiltered distant
  *  shadow (`PREFILTERED_TRACE`). */
 export const pagedShadowSunsEntryWgsl = (
   prefiltered = false,
@@ -202,17 +237,19 @@ export const pagedShadowSunsEntryWgsl = (
   hair = false,
 ) => {
   const t = KERNEL_INPUT[input]
-  return /* wgsl */ `${FIRST_PERSON_TRACE}
+  // The surfaces' groups are the view's own tiles; the strands' and the water's are those of a list, whose masks spread no penumbra.
+  const tiles = input === 'gbuffer'
+  return /* wgsl */ `${FIRST_PERSON_TRACE}${tiles ? SUN_TILE_WGSL : ''}
 @compute @workgroup_size(${PAGED_SHADOW_PROJECTION_GROUP_SIZE * PAGED_SHADOW_PROJECTION_GROUP_SIZE})
 fn pagedShadowProjectSuns(@builtin(workgroup_id) groupId:vec3u,${t.groups}@builtin(local_invocation_index) groupIndex:u32){
  let pixel=${t.pixel};
- if(!pixel.inRect){return;}${t.once}
+ ${tiles ? 'if(pixel.inRect){' : 'if(!pixel.inRect){return;}'}${t.once}
  for(var k=0u;k<pagedShadowView.sunCount;k++){
   let inLight=pagedShadowLightParticipates(k,pixel.info,pixel.shifted);${t.each}
 ${prefiltered ? PREFILTERED_TRACE : '  let own=pagedShadowTraceLight(pagedShadowView.lights[k],pixel,receiver,inLight);'}
   let r=pagedShadowSubsurfaceShadow(pagedShadowFirstPersonTrace(own,k,pixel,receiver,inLight),pixel.info);
-${hair ? HAIR_SUN_STORE : '  textureStore(pagedShadowSunMask,pixel.pos,k,vec4f(select(1.0,r.shadowFactor,r.rayCount>0u)));'}${OCCLUDER_STORE}
- }
+${hair ? HAIR_SUN_STORE : SUN_STORE}${OCCLUDER_STORE}${tiles ? '\n  pagedShadowTileNote(k,held,r.rayCount>0u&&r.shadowFactor<1.0);' : ''}
+ }${tiles ? '\n }\n pagedShadowTileStore(groupId.xy,groupIndex);' : ''}
 }
 `
 }

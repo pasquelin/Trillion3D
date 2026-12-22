@@ -7,7 +7,8 @@
  * lists the 8 x 8 tiles with a penumbra within the reach of the filter, and the filter passes dispatch
  * indirectly over those alone: mask → scratch A → scratch B → ..., then a last pass copies the listed tiles back
  * into the mask. Every other pixel is never written, so it stays the mask the projection wrote, and a filter
- * pass reads such a neighbour from the mask itself (`dnOrig`).
+ * pass reads such a neighbour from the mask itself (`dnOrig`). The suns' penumbra's tiles take their stats from the projection
+ * itself (`sunTilesFor`): no pass reads the mask back for them.
  * The suns' and the local lights' masks are filtered once the projection and the shadows laid into them are
  * written (`denoiseProjected`); each per-light layer, once its light's projection and the shadows added to it are
  * (`denoiseLayer`).
@@ -151,9 +152,9 @@ export function writeDenoiseParams(
 interface Pipes {
   layout: GPUBindGroupLayout
   pipeline: PreparedPipeline<GPUComputePipeline>
-  /** The tile pass's reduction of this kind's mask to the stats of its tiles. */
-  statsLayout: GPUBindGroupLayout
-  stats: PreparedPipeline<GPUComputePipeline>
+  /** The tile pass's reduction of this kind's mask to the stats of its tiles; none for the suns' penumbra, whose stats their
+   *  projection wrote (`sunTilesFor`). */
+  stats?: { layout: GPUBindGroupLayout; pipeline: PreparedPipeline<GPUComputePipeline> }
   /** The kernels this kind runs, held for the device (`denoiseStages`): its filter and its tile
    *  pass, and the marking and the arguments every kind shares. */
   stages: readonly PreparedPipeline<GPUComputePipeline>[]
@@ -232,19 +233,29 @@ function denoiseLayout(device: GPUDevice, kind: DenoiseKind) {
   })
 }
 
-function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
-  const byKind = pipelines(device)
-  let made = byKind.get(kind)
-  if (made) return made
-  const layout = denoiseLayout(device, kind)
-  const statsLayout = device.createBindGroupLayout({
-    label: `${PAGED_SHADOW_DENOISE_TILES_PASS}.${kind}`,
+/** The tile pass's reduction of a `kind`'s mask to the stats of its tiles. */
+function statsPipe(device: GPUDevice, kind: Exclude<DenoiseKind, 'penumbra'>) {
+  const label = `${PAGED_SHADOW_DENOISE_TILES_PASS}.${kind}`
+  const layout = device.createBindGroupLayout({
+    label,
     entries: [
       computeUniformEntry(TILE_BINDING.params, { hasDynamicOffset: true }),
       sourceEntry(TILE_BINDING.source, kind),
       computeStorageEntry(TILE_BINDING.stats, true),
     ],
   })
+  const code = pagedShadowDenoiseTilesWgsl(kind)
+  return {
+    layout,
+    pipeline: stageOver(device, [layout], code, 'pagedShadowDenoiseTiles', label),
+  }
+}
+
+function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
+  const byKind = pipelines(device)
+  let made = byKind.get(kind)
+  if (made) return made
+  const layout = denoiseLayout(device, kind)
   const pipeline = stageOver(
     device,
     [layout],
@@ -252,16 +263,14 @@ function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
     'pagedShadowDenoise',
     `${PAGED_SHADOW_DENOISE_PASS}.${kind}`,
   )
-  const stats = stageOver(
-    device,
-    [statsLayout],
-    // The penumbra's tiles are those of the suns' shares.
-    pagedShadowDenoiseTilesWgsl(kind === 'penumbra' ? 'sun' : kind),
-    'pagedShadowDenoiseTiles',
-    `${PAGED_SHADOW_DENOISE_TILES_PASS}.${kind}`,
-  )
+  const stats = kind === 'penumbra' ? undefined : statsPipe(device, kind)
   const { mark, args } = markPipesOf(device)
-  made = { layout, statsLayout, pipeline, stats, stages: [pipeline, stats, mark, args] }
+  made = {
+    layout,
+    pipeline,
+    stats,
+    stages: [pipeline, ...(stats ? [stats.pipeline] : []), mark, args],
+  }
   byKind.set(kind, made)
   return made
 }
@@ -387,8 +396,19 @@ type OpenPass = (descriptor: GPUComputePassDescriptor) => GPUComputePassEncoder
 /** A buffer's whole range at `binding`. */
 const bufferOf = (binding: number, buffer: GPUBuffer) => ({ binding, resource: { buffer } })
 
+/** The words of the tiles of a view of `width` × `height` the suns' projection writes for their penumbra (`SUN_TILE_WGSL`,
+ *  `../projection/projectionEntryWgsl.ts`), of what `held` keeps: the stats its tile list is marked from, in the place of a pass
+ *  that read the whole mask back. Asked before the projection, whose penumbra is the next filter of `held`. */
+export const sunTilesFor = (
+  device: GPUDevice,
+  held: DenoiseHolder,
+  width: number,
+  height: number,
+) => tilesOf(device, stateOf(device, held), tilesAcross(width) * tilesAcross(height)).stats
+
 /** The tile pass of `target`'s denoise on `pass`, its parameters' slot at `offset`: each tile's
- *  statistics over the mask, the tiles marked and listed, the filter's indirect arguments. */
+ *  statistics over the mask (but the penumbra's, written with it), the tiles marked and listed, the filter's indirect
+ *  arguments. */
 function encodeTilePass(
   device: GPUDevice,
   pass: GPUComputePassEncoder,
@@ -399,17 +419,19 @@ function encodeTilePass(
   offset: number,
   [tilesX, tilesY]: readonly [number, number],
 ) {
-  const { statsLayout, stats } = pipesOf(device, target.kind)
+  const { stats } = pipesOf(device, target.kind)
   const marks = markPipesOf(device)
-  pass.setPipeline(stats.get()!)
-  const statsEntries = [
-    params,
-    { binding: TILE_BINDING.source, resource: target.view },
-    bufferOf(TILE_BINDING.stats, tiles.stats),
-  ]
-  const label = `${PAGED_SHADOW_DENOISE_TILES_PASS}.${target.kind}`
-  pass.setBindGroup(0, groups.tiles.over(device, statsLayout, statsEntries, label), [offset])
-  pass.dispatchWorkgroups(tilesX, tilesY)
+  if (stats) {
+    pass.setPipeline(stats.pipeline.get()!)
+    const statsEntries = [
+      params,
+      { binding: TILE_BINDING.source, resource: target.view },
+      bufferOf(TILE_BINDING.stats, tiles.stats),
+    ]
+    const label = `${PAGED_SHADOW_DENOISE_TILES_PASS}.${target.kind}`
+    pass.setBindGroup(0, groups.tiles.over(device, stats.layout, statsEntries, label), [offset])
+    pass.dispatchWorkgroups(tilesX, tilesY)
+  }
   const markEntries = [
     params,
     bufferOf(TILE_BINDING.stats, tiles.stats),
