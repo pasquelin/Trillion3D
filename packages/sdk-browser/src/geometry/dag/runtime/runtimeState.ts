@@ -11,7 +11,7 @@ type SlotNeeds = {
   more(): number[]
   /** The packing took more: the actors that wait take them. */
   grown(): void
-  /** The device or the cut's share refused what `asked` slots owed. */
+  /** The device or the cut's share refused what `asked` slots owed, or their making failed. */
   refuse(asked: number): void
 }
 

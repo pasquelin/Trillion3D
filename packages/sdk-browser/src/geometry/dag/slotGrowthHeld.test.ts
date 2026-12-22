@@ -178,5 +178,6 @@ test('a growth that fails as it is filled frees every table it made', async () =
   for (const table of beside) assert.ok(gpu.destroyed.includes(table), `${table.label} freed`)
   assert.equal(selection.commitGrownTables(), false)
   assert.equal(selection.gpuBytes, bytes)
+  assert.equal(seats.owed, 0, 'not asked again at the next image')
   selection.dispose()
 })
