@@ -38,22 +38,26 @@ function nodesOver(roots: number) {
   return nodes
 }
 
-/** The number `k` of the DAG's node `node`. */
-const field = (dag: WorldRootsDag, node: number, k: number) =>
+/** What the checks of a hierarchy read of its records: a world DAG's or one cell's. */
+type NodeRecords = Pick<WorldRootsDag, 'view' | 'nodes' | 'clusters' | 'nodeAt'>
+
+/** The number `k` of the records' node `node`. */
+const field = (dag: NodeRecords, node: number, k: number) =>
   dag.view.getFloat64(dag.nodeAt(node) + 8 * k, true)
 
 /** The range node `node` names, its first and its end: `first` and `count` its two fields. */
-function rangeOf(dag: WorldRootsDag, node: number, [first, count]: [number, number], end: number) {
+function rangeOf(dag: NodeRecords, node: number, [first, count]: [number, number], end: number) {
   const from = field(dag, node, first),
     to = from + field(dag, node, count)
-  if (!(from >= 0 && to > from && to <= end)) refuseWorldRoots(`culling node ${node} range`)
+  if (!(Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to > from && to <= end))
+    refuseWorldRoots(`culling node ${node} range`)
   return [from, to]
 }
 
 /** Each node's cell, `SEVERAL` for one over several, read children first. Refused: a node its
  *  parent does not precede, one two nodes name or none does, a leaf of two cells, and a cluster in
  *  two leaves or none. */
-function nodeCells(dag: WorldRootsDag, cellOf: Int32Array) {
+export function nodeCells(dag: NodeRecords, cellOf: Int32Array) {
   const cells = new Int32Array(dag.nodes).fill(UNSEEN),
     named = new Uint8Array(dag.nodes),
     covered = new Uint8Array(dag.clusters)

@@ -7,8 +7,10 @@ import {
   noRows,
   type WorldRootsSpec,
 } from '../../../../sdk-core/src/manifest/worldRootsRecords.fixture.ts'
-import { readWorldRoots } from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
-import { WORLD_ROOTS_VERSION } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
+import {
+  SHARED_ROOTS_VERSION,
+  readWorldRoots,
+} from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
 import { encodePage } from '../codec/encodePage.fixture.ts'
 import { inCullingOrder } from './worldCulling.fixture.ts'
 
@@ -99,7 +101,7 @@ export function worldRootsFixture(
   const needs = (at: number) => (at < CELLS ? [] : apart ? [rootBundle(at - CELLS)] : [0, 1, 2])
   const { bin, bundles } = packBundles(pages, sha256, needs)
   const spec: WorldRootsSpec = {
-    version: WORLD_ROOTS_VERSION,
+    version: SHARED_ROOTS_VERSION,
     payload: { url: 'world-roots.bin', sha256: sha256(bin), bytes: bin.byteLength },
     bundles,
     pages: pages.flatMap((list, bundle) =>
