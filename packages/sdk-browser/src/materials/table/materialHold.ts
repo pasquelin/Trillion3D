@@ -39,8 +39,12 @@ import type { MaterialEntry, MaterialRecords, SurfaceSeen } from './materialStat
 /** What a held record waits on (`MaterialEntry.waits`): the classes its wearers' rows move into
  *  (`TableClasses.added`), and the wearers whose rows move onto another program, which the rasters
  *  must hold before the rows carry it (`TableClasses.landed`), with the set last found holding them
- *  (`RastersFound`); and the lit programs its wearers ask (`litNeedsOf`, their bits together). */
-export type HoldWaits = ClassKeys & RastersFound & { surfaces: MaterialSurface[]; lit: number }
+ *  (`RastersFound`); and the lit programs its wearers ask (`litNeedsOf`, their bits together);
+ *  and, where one comes to emit or occlude, the classes that write that layer (`layer`): the record's
+ *  emission is read by the bounce's captures, which would light the scene by a surface not seen to
+ *  glow yet. */
+export type HoldWaits = ClassKeys &
+  RastersFound & { surfaces: MaterialSurface[]; lit: number; layer: boolean }
 
 /** The rasters last found holding the programs of a hold's wearers (`TableClasses.landed`), none
  *  since its waits were gathered anew (`recordWaits`): read again only once another set is in
@@ -55,7 +59,7 @@ export type TableClasses = {
     mat: MaterialSurface,
     worn: SurfaceRow,
     ahead: SurfaceRow,
-    waits: ClassKeys & Pick<HoldWaits, 'lit'>,
+    waits: ClassKeys & Pick<HoldWaits, 'lit' | 'layer'>,
   ): void
   /** Whether the rasters the frames draw with hold the programs of the graphs `waits.surfaces`
    *  wear — a row that carried one they lack would be drawn without its cutout or its offset —, and
@@ -65,7 +69,11 @@ export type TableClasses = {
    *  as an object's entry does not wait on it. */
   landed(
     waits: Readonly<ClassKeys> &
-      RastersFound & { readonly surfaces: readonly MaterialSurface[]; readonly lit: number },
+      RastersFound & {
+        readonly surfaces: readonly MaterialSurface[]
+        readonly lit: number
+        readonly layer: boolean
+      },
   ): boolean
   /** Whether a graph `waits.surfaces` wear brings a program the device refused to make the rasters'
    *  modules of, which no set will hold: the hold ends on the program its wearers wore, every other
@@ -154,6 +162,7 @@ export function recordWaits(p: MaterialRecords, entry: MaterialEntry, layers: Ma
     waits.keys.length = waits.displaced.length = waits.surfaces.length = 0
     waits.rastersFound = undefined
     waits.lit = 0
+    waits.layer = false
   }
   for (let at = wornBy.length - 1; at >= 0; at--) {
     const mat = wornBy[at].deref()
@@ -165,7 +174,7 @@ export function recordWaits(p: MaterialRecords, entry: MaterialEntry, layers: Ma
     if (seen?.version === undefined) continue
     const ahead = readAhead(p.ahead, mat, layers, entry.keepsProgram)
     if (!classMayMove(seen, ahead)) continue
-    waits ??= entry.waits = { keys: [], displaced: [], surfaces: [], lit: 0 }
+    waits ??= entry.waits = { keys: [], displaced: [], surfaces: [], lit: 0, layer: false }
     classes.added(mat, seen.row, ahead.row, waits)
     // A wearer whose program stays wears one the rasters in place hold: asked of them alone where it
     // moves. Never where its record keeps a program worn, its graph's own refused: its rows move
@@ -175,7 +184,8 @@ export function recordWaits(p: MaterialRecords, entry: MaterialEntry, layers: Ma
     if (!entry.keepsProgram && !sameProgram(seen.row.graph, ahead.row.graph))
       waits.surfaces.push(mat)
   }
-  if (!waits || !(waits.keys.length || waits.displaced.length || waits.lit)) return false
+  if (!waits || !(waits.keys.length || waits.displaced.length || waits.lit || waits.layer))
+    return false
   return !classes.landed(waits)
 }
 

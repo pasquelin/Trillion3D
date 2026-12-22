@@ -136,13 +136,25 @@ test('a surface whose rows move in place waits on the classes they take on each 
       const { surface, worn, ahead } = move(l)
       const block = blockWith(attributes)
       const { classes, started } = wornOn(surface, block, l)
-      const waits = { keys: [] as number[], displaced: [] as number[], lit: 0, surfaces: [] }
+      const waits = {
+        keys: [] as number[],
+        displaced: [] as number[],
+        lit: 0,
+        layer: false,
+        surfaces: [],
+      }
       classes.added(surface, worn, ahead, waits)
       const key = rowFlags(ahead, block, undefined).classKey,
         named = `${what} on ${JSON.stringify(attributes)}`
       assert.deepEqual(
         waits,
-        { keys: moves ? [key] : [], displaced: displaced ? [key] : [], lit: 0, surfaces: [] },
+        {
+          keys: moves ? [key] : [],
+          displaced: displaced ? [key] : [],
+          lit: 0,
+          layer: false,
+          surfaces: [],
+        },
         named,
       )
       assert.equal(classes.landed(waits), !moves && !displaced, `${named}: landed`)
@@ -159,7 +171,7 @@ test('a class the rows draw under already is not waited on, nor one waited on al
   const l = layers()
   const { surface, worn, ahead } = MOVES[0].move(l)
   const { classes } = wornOn(surface, blockWith({ hasColor: true }), l)
-  const waits = { keys: [] as number[], displaced: [] as number[], lit: 0 }
+  const waits = { keys: [] as number[], displaced: [] as number[], lit: 0, layer: false }
   classes.added(surface, worn, worn, waits)
   assert.deepEqual(waits.keys, [], 'rows that keep their class wait on none')
   classes.added(surface, worn, ahead, waits)
@@ -172,7 +184,13 @@ test('the displacement module off, a displaced class is waited on and started by
   const { surface, worn, ahead } = MOVES.find(({ what }) => what === 'a displacement')!.move(l)
   const context = { displacementGate: { drawn: false } }
   const { classes, started } = wornOn(surface, blockWith({}), l, context)
-  const waits = { keys: [] as number[], displaced: [] as number[], lit: 0, surfaces: [] }
+  const waits = {
+    keys: [] as number[],
+    displaced: [] as number[],
+    lit: 0,
+    layer: false,
+    surfaces: [],
+  }
   classes.added(surface, worn, ahead, waits)
   assert.equal(waits.displaced.length, 1, 'the class the rows ahead take, noted')
   assert.equal(classes.landed(waits), true, 'off: no displaced pipeline waited on')
@@ -195,6 +213,7 @@ test('a surface whose graphâ€™s program the rasters lack waits for them, no clas
     keys: [] as number[],
     displaced: [] as number[],
     lit: 0,
+    layer: false,
     surfaces: [surface as unknown as MaterialSurface],
   }
   classes.added(surface, worn, ahead, waits)
@@ -246,7 +265,7 @@ test('a write held on its classes has each followed on the ledger, the imprintsâ
   const run = { gate: { resourcesChanged() {} } }
   const rt = { vis: { shadeClasses }, context: {}, gpu: { device }, surfaceAtlas: {}, run }
   const { landed } = sessionClasses(rt as unknown as WebgpuPagesRuntime, HELD)
-  assert.equal(landed({ keys: [1], displaced: [], lit: 0, surfaces: [] }), false)
+  assert.equal(landed({ keys: [1], displaced: [], lit: 0, layer: false, surfaces: [] }), false)
   let read = false
   void swapsSettled(device)!.then(() => (read = true))
   land[0]()
