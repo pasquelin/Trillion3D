@@ -46,7 +46,7 @@ async function heldAt(t: TestContext, first: number, transfers?: number, dag?: D
 
 /** Cell 1's HLOD 1 root, the page of bundle 2. */
 const rootPage = (roots: Awaited<ReturnType<typeof heldAt>>['roots']) =>
-  roots.dag!.actors[1].pages.find((page) => page.holder === 2)!
+  roots.dag!.pagesOf(roots.dag!.actors[1].hlod).find((page) => page.holder === 2)!
 
 test("a cell's bundles contiguous in the binary are one ranged read", async (t) => {
   const { manifest, ranges, table } = served(t)

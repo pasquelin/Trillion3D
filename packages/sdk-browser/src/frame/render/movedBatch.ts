@@ -83,7 +83,7 @@ function passMoves(rt: WebgpuPagesRuntime, announce: boolean) {
     rt.vis.coplanar?.looked(i)
     // A node moved: each root under it moved, at the pose it now reads; its first move takes it
     // out of the static slice (`../../lighting/shadows/casters/mobility.ts`), which its rows' change then stales.
-    if (!root.worldBox) continue
+    if (!root.localBox) continue
     lights.mobility.move(i, root.world.elements, true)
   }
   // Origin of the scene change: these subtrees' world matrices have just been rewritten. Only

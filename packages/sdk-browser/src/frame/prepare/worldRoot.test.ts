@@ -29,7 +29,7 @@ test("the world's actors join the catalogue as the last roots, its requests rank
   const actors = collected.roots.slice(1)
   assert.deepEqual(
     actors.map((root) => [root.hlod!.cell, root.pages.length]),
-    hold.dag!.actors.map(({ hlod, pages }) => [hlod.cell, pages.length]),
+    hold.dag!.actors.map(({ hlod, clusters }) => [hlod.cell, clusters]),
     'each cell\u2019s actor, packed last',
   )
   assert.equal(collected.allPages.length, 1 + actors.reduce((n, { pages }) => n + pages.length, 0))

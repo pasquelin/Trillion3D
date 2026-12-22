@@ -128,8 +128,6 @@ export type ClusterStructureIndex = {
   outputs: Int32Array
   sources: Int32Array
   owners: Int32Array
-  error: Float64Array
-  sphere: Float64Array
   roots: readonly number[]
 }
 /**
@@ -184,7 +182,7 @@ export type ClusterRoot<T> = {
     stride: number
     links?: CullingLinks
   }
-  /** Root world box, six bounds flat (`packages/math/src/geometry/box.ts`), taken when read
+  /** Root world box, six bounds flat (`packages/math/src/geometry/box.ts`), made and taken when read
    *  (`rootWorldBox`, `rootWorld.ts`): read through it, never directly. */
   worldBox?: Float64Array
   /** The local box of which `worldBox` is the image. Shared by every placement of the primitive,

@@ -16,7 +16,6 @@
  *      number of times.
  * The rows then follow through `updatePlacements`, as any row does. Nothing is prepared again.
  */
-import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import type { PageRec, ClusterRoot } from '../../geometry/selection/types.ts'
 import { forgetRowRoots } from '../update.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
@@ -68,14 +67,14 @@ function poseMatrix(
 }
 
 /** A parked root for row `index` of `rows`, cloned from `template`: shared clusters and tables,
- *  its own world and box; its local box is the template's. Its box is set when its row is taken. */
+ *  its own world and box; its local box is the template's. Its box is taken when read. */
 function rowRoot(template: ClusterRoot<PageRec>, rows: PlacementRows, index: number) {
   const root: ClusterRoot<PageRec> = {
     ...template,
     // The primitive's pages are shared by every placement of it: the new row reads the
     // same records as the root it was cloned from, never a copy.
     pages: template.pages,
-    worldBox: template.worldBox && new Float64Array(BOX_VALUES),
+    worldBox: undefined,
     boxAt: undefined,
     stretch: undefined,
     parked: true,

@@ -100,16 +100,16 @@ test('the world\u2019s actors name their pages through the one source, from what
     [false, false, false, false],
     'decoded, neither is kept in the page cache nor stays catalogued',
   )
-  const actors = roots.dag!.actors,
-    urls = actors.flatMap(({ pages }) => pages.map(({ url }) => url))
+  const { actors, pagesOf } = roots.dag!,
+    urls = actors.flatMap(({ hlod }) => pagesOf(hlod).map(({ url }) => url))
   assert.equal(urls.length, clusters.length, 'the cook\u2019s clusters')
   await roots.hold(0) // cell 0 holds bundles 1 and 3
   const before = ranges.length
   const pages = await Promise.all(urls.map((url) => queue.readBytes(url, queue.signal)))
   assert.deepEqual(
     pages.map((page) => decodeGeometryPage(page).attributes.position[0]),
-    actors.flatMap(({ hlod: { cell }, pages: own }) =>
-      own.map(({ level }) => (level ? (cell + 1) % 3 : 3 + cell)),
+    actors.flatMap(({ hlod }) =>
+      pagesOf(hlod).map(({ level }) => (level ? (hlod.cell + 1) % 3 : 3 + hlod.cell)),
     ),
     'each cluster reads the page at its bundle and offset',
   )

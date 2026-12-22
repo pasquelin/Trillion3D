@@ -32,7 +32,7 @@ test("a held cell's roots gain a holder while it holds them, until the backend e
   // Cell 0 holds root pages 1 and 3 (the table's `hlod`): every cluster of each joins the cover with
   // its cell — bundle 1's HLOD 1 root, and bundle 3's level 0 cluster beside it.
   const copiesOf = (bundle: number) =>
-    hold.dag!.actors[0].held.get(bundle)!.map((rank) => selectionRoots[1].pages[rank].url)
+    selectionRoots[1].pages.filter(({ holder }) => holder === bundle).map(({ url }) => url)
   const [one, three] = [copiesOf(1), copiesOf(3)]
   assert.deepEqual([one.length, three.length], [1, 1])
   await hold.hold(0)
@@ -69,8 +69,12 @@ test('a bundle refused for good leaves the cover and is given up; held anew, it 
     watch: (watcher: typeof tell) => ((tell = watcher), () => {}),
     held: () => [],
   }
-  const pages = [{ url: 'r0' }, { url: 'r1' }] as unknown as PageRec[]
-  const root = { hlod: { cell: 0, layer: 1 }, held: new Map([[5, pages]]) }
+  const pages = [
+    { url: 'r0', holder: 5 },
+    { url: 'r1', holder: 5 },
+    { url: '', holder: 5 }, // a cluster no surface wears: no page to hold
+  ] as unknown as PageRec[]
+  const root = { hlod: { cell: 0, layer: 1 }, pages }
   const rt = {
     ...{ context: { worldRoots: world }, layout: { selectionRoots: [root] } },
     ...{ signal: new AbortController().signal, run: { gate: { resourcesChanged() {} } } },
@@ -82,7 +86,9 @@ test('a bundle refused for good leaves the cover and is given up; held anew, it 
     { holdCover: (_pages, held) => void covered.push(held) },
     {
       refuse: (given, value) =>
-        void refused.push(given.every((page, at) => page === pages[at]) && value),
+        void refused.push(
+          given.length === 2 && given.every((page, at) => page === pages[at]) && value,
+        ),
     },
   )
   for (const move of ['held', 'failed', 'held', 'released'] as const) tell(5, move)

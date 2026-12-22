@@ -41,8 +41,8 @@ export function cullingLinks(
   { nodes, stride }: { nodes: Float64Array; stride: number },
   pages: number,
 ): CullingLinks {
-  const nodeCount = (nodes.length / stride) | 0
-  const leafOfPage = new Int32Array(pages).fill(-1)
+  const nodeCount = (nodes.length / stride) | 0,
+    leafOfPage = new Int32Array(pages).fill(-1)
   for (let node = 0; node < nodeCount; node++) {
     const base = node * stride
     if (nodes[base + CULL_CHILD_COUNT] > 0) continue

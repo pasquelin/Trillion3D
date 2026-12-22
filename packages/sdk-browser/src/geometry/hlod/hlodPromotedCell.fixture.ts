@@ -120,7 +120,10 @@ function worldOf(chain: ReturnType<typeof chainOf>, built: readonly boolean[]) {
     dag,
   )
   const packed = packDagSelection(
-    root.actors.map((actor) => ({ ...actor, world: IDENTITY_WORLD }) as unknown as DagRoot),
+    root.actors.map((actor) => {
+      const own = root.pagesOf(actor.hlod)
+      return { ...actor, pages: own, world: IDENTITY_WORLD } as unknown as DagRoot
+    }),
     undefined,
     { ...root.chain, instances: 1 },
   )

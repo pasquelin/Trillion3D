@@ -19,7 +19,6 @@ import {
   streamBundleAddress,
 } from '../../../../sdk-core/src/page/contracts.ts'
 import { halfNearest } from '../../../../math/src/float/half.ts'
-import { appendTo } from '../../../../math/src/sequence/counts.ts'
 
 /** Cluster `rank` of `cell` as its columns state it (`CELL_CLUSTER`), its page's facts apart. */
 function clusterOf({ clusters: { words, measures } }: WorldRootsCell, rank: number) {
@@ -57,38 +56,30 @@ function clusterOf({ clusters: { words, measures } }: WorldRootsCell, rank: numb
  * The clusters of one HLOD cell's actor (`cutWorldRoots`) in their cook rank, each the fields the
  * cut projects, the primitive it wears, its HLOD layer — the actor's HLOD level, `layer`, what the
  * HLOD view paints — and its page named in the binary at `url`, where its bundle lies, with its
- * facts; the clusters nothing replaces, the structure's `roots`; every cluster of one of the
- * actor's ROOT PAGES — the bundles its cell holds (`WorldRootsCell.roots`): its roots and the
- * coarsest groups the cook packed beside them, as many pages as its layer's always-resident size
- * asks (`compiler/pages/bundles.rs`, `root_pages`) — naming that bundle, by its rank in the world's
- * table, as its `holder` and `held` by it — its HLOD cell holds it while its actor is loaded,
- * joining the cover (`frame/prepare/worldRoot.ts`), in a grain of the pool's root region —; and
- * each cluster's bundle inside the cell (`bundleOf`), whose order a warm-up asks an actor's pages
- * in (`frame/prepare/hlodWarm.ts`). Every band is the cook's, the build's own error.
+ * facts; every cluster of one of the actor's ROOT PAGES — the bundles its cell holds
+ * (`WorldRootsCell.roots`): its roots and the coarsest groups the cook packed beside them, as many
+ * pages as its layer's always-resident size asks (`compiler/pages/bundles.rs`, `root_pages`) —
+ * naming that bundle, by its rank in the world's table, as its `holder` — its HLOD cell holds it
+ * while its actor is loaded, joining the cover (`frame/prepare/worldRoot.ts`), in a grain of the
+ * pool's root region. The clusters of one bundle share its name. Every band is the cook's, the
+ * build's own error.
  */
 export function worldRootPages(cell: WorldRootsCell, url: string, layer: number) {
-  const roots: number[] = [],
-    held = new Map<number, number[]>(),
-    bundleOf = new Int32Array(cell.clusters.count),
-    rootPages = new Set(cell.roots)
-  const pages = Array.from(bundleOf, (_, rank) => {
+  const rootPages = new Set(cell.roots),
+    streams = cell.bundles.map(({ offset }) => streamBundleAddress(url, offset))
+  return Array.from({ length: cell.clusters.count }, (_, rank) => {
     const at = CELL_CLUSTER.words * rank,
       bundle = cell.clusters.words[at + CELL_CLUSTER.bundle],
       offset = cell.clusters.words[at + CELL_CLUSTER.offset],
       { offset: from } = cell.bundles[bundle],
       holder = rootPages.has(bundle) ? cell.bundleRanks[bundle] : undefined
-    const cluster = clusterOf(cell, rank)
-    bundleOf[rank] = bundle
-    if (cluster.parentError === null) roots.push(rank)
-    if (holder !== undefined) appendTo(held, holder, rank)
     return {
-      ...cluster,
+      ...clusterOf(cell, rank),
       layer,
       url: geometryPageAddress(url, from + offset),
       // The streaming page it lies in, by its catalogue name (`worldRuns.ts`), and where.
-      stream: { url: streamBundleAddress(url, from), offset },
+      stream: { url: streams[bundle], offset },
       ...(holder !== undefined && { holder }),
     }
   })
-  return { roots, held, pages, bundleOf }
 }
