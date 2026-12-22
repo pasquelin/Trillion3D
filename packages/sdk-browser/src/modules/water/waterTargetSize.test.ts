@@ -21,7 +21,7 @@ import { waterViewOf, type WaterView } from './waterView.ts'
 /** A culling that has the refraction's mask drawn. */
 const MASKED = { thinWaterRefractionCulling: true, thinWaterRefractionFresnelCulling: 0.5 }
 interface Shape {
-  viewport: number[]
+  viewport: [number, number]
   /** A half where it names none. */
   scale?: number
   drawn: number[]
@@ -38,7 +38,10 @@ const SHAPES: readonly Shape[] = [
   { viewport: [90, 74], drawn: [45, 37], settings: { thinWaterDepthPrepass: false } },
   { viewport: [90, 74], drawn: [45, 37], settings: MASKED },
   {
-    ...{ viewport: [45, 37], scale: 0.92, drawn: [42, 35], targets: [45, 37] },
+    viewport: [45, 37],
+    scale: 0.92,
+    drawn: [42, 35],
+    targets: [45, 37],
     settings: { ...MASKED, thinWaterRefractionDownsample: 2 },
   },
 ]
@@ -47,7 +50,7 @@ const ALLOCATED = [48, 40]
 for (const { viewport, scale = 0.5, drawn, targets: made = ALLOCATED, settings } of SHAPES)
   test(`thin water drawn at ${drawn.join(' × ')} in targets of ${made.join(' × ')}: ${JSON.stringify(settings)}`, async () => {
     const session = waterSession(settings, true, undefined, {
-      viewport: [...viewport],
+      viewport,
       renderScale: scale,
     })
     const { passes, partial } = watchPasses(session.gpu.device)
