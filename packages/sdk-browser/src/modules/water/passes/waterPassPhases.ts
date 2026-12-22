@@ -40,12 +40,12 @@ const colour = (view: GPUTextureView, clear = true): GPURenderPassColorAttachmen
 const velocityRun = new ComputeRun()
 const sunShadowRun = new ComputeRun()
 
-/** Copies the scene's depth into the water's depth texture. */
+/** Copies the scene's depth into the water's depth texture, whole: a depth texture is copied no other way. */
 const copySceneDepth = (f: WaterFrame) =>
   f.encoder.copyTextureToTexture(
     { texture: f.depthTexture },
     { texture: f.targets.waterDepth },
-    f.extent,
+    f.targets.extent,
   )
 
 /** The water's velocity (`thinWaterVelocityOutputPass`): the vectors of the texels it covers, and their
@@ -107,6 +107,7 @@ export function encodeSceneDepth(f: WaterFrame) {
     label: WATER_COPY_PASS,
     colorAttachments: [colour(f.targets.views.sceneDepth)],
   })
+  pass.setViewport(0, 0, f.copyWidth, f.copyHeight, 0, 1)
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, f.scene.copy)
   pass.draw(3)
@@ -137,17 +138,16 @@ function listTiles(f: WaterFrame, kernels: GPUBindGroup) {
     lists = (waved?.ready ? waved : stages.lists).get()
   const dispatchArgs = stages.dispatch.get()
   if (!marks || !lists || !dispatchArgs) return 0
+  const across = ceilDiv(f.width, WATER_TILE_PIXELS),
+    down = ceilDiv(f.height, WATER_TILE_PIXELS)
   encoder.clearBuffer(targets.tileMask)
   encoder.clearBuffer(targets.tileArgs, 4, 4)
   const tiles = encoder.beginComputePass(WATER_TILES_PASS_DESCRIPTOR)
   tiles.setBindGroup(0, kernels)
   tiles.setPipeline(marks)
-  tiles.dispatchWorkgroups(targets.tilesAcross, targets.tilesDown)
+  tiles.dispatchWorkgroups(across, down)
   tiles.setPipeline(lists)
-  tiles.dispatchWorkgroups(
-    ceilDiv(targets.tilesAcross, WATER_TILE_PIXELS),
-    ceilDiv(targets.tilesDown, WATER_TILE_PIXELS),
-  )
+  tiles.dispatchWorkgroups(ceilDiv(across, WATER_TILE_PIXELS), ceilDiv(down, WATER_TILE_PIXELS))
   // The list's count becomes the arguments of the indirect dispatch the passes over the listed tiles run by.
   tiles.setPipeline(dispatchArgs)
   tiles.dispatchWorkgroups(1)
@@ -155,7 +155,7 @@ function listTiles(f: WaterFrame, kernels: GPUBindGroup) {
   return 3
 }
 
-/** The scene's colour, over the target or over the listed tiles alone. Returns the draws encoded. */
+/** The scene's colour, over the image or over the listed tiles alone. Returns the draws encoded. */
 export function encodeColourCopy(f: WaterFrame) {
   const { stages, targets } = f
   const { tiledCopy } = f
@@ -165,6 +165,7 @@ export function encodeColourCopy(f: WaterFrame) {
     label: WATER_COPY_PASS,
     colorAttachments: [colour(targets.views.sceneColor, !tiledCopy)],
   })
+  pass.setViewport(0, 0, f.copyWidth, f.copyHeight, 0, 1)
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, f.scene.copy)
   if (tiledCopy) pass.drawIndirect(targets.tileArgs, 0)
@@ -190,8 +191,8 @@ export function encodeFogBehindWater(f: WaterFrame) {
     f.encoder,
     targets.views.sceneColor,
     targets.views.sceneDepth,
-    targets.width / targets.factor,
-    targets.height / targets.factor,
+    f.copyWidth,
+    f.copyHeight,
   )
   return 1
 }
@@ -208,8 +209,8 @@ export function encodeCloudsBehindWater(f: WaterFrame) {
   held.behindWater(
     targets.views.sceneColor,
     targets.views.sceneDepth,
-    targets.sceneColor.width,
-    targets.sceneColor.height,
+    f.copyWidth,
+    f.copyHeight,
     targets.factor,
   )
   return 1
@@ -223,6 +224,7 @@ export function encodeRefractionMask(f: WaterFrame) {
     label: WATER_MASK_PASS,
     colorAttachments: [colour(f.targets.views.mask)],
   })
+  pass.setViewport(0, 0, f.width, f.height, 0, 1)
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, f.scene.mask)
   pass.draw(3)
@@ -336,7 +338,7 @@ export function encodeSunShadow(f: WaterFrame) {
   return drawn
 }
 
-/** The reflection of the water's surface added over the water, over the target or the listed tiles.
+/** The reflection of the water's surface added over the water, over the image or the listed tiles.
  *  Returns the draws encoded. */
 export function encodeComposite(f: WaterFrame) {
   if (!(f.reflects || f.separated)) return 0
@@ -364,6 +366,6 @@ export function handOverDepth(f: WaterFrame) {
   f.encoder.copyTextureToTexture(
     { texture: f.targets.waterDepth },
     { texture: f.depthTexture },
-    f.extent,
+    f.targets.extent,
   )
 }

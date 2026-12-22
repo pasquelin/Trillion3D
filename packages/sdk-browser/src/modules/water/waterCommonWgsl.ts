@@ -12,7 +12,8 @@ import { waterTileVertexWgsl } from './waterTileVertexWgsl.ts'
  * surface's slope across the pixel belongs to something in front of the water and weighs nothing, and
  * so does one the mask says is no water. The weights are normalised; their sum too small, all
  * zero, which says the read found nothing. Depths are linear (the clip w), in metres, and held
- * finite so that a weight of zero kills the sky's. `mask` is each texel's share of the refraction.
+ * finite so that a weight of zero kills the sky's. `uv` is a fraction of the view, which takes the corner of
+ * the copy's texture (`water.scene`). `mask` is each texel's share of the refraction.
  * `waterBehindColor` reads the colour of the same texels by the same weights.
  */
 export const WATER_COMMON_WGSL = wgslBlock(
@@ -29,9 +30,10 @@ export const WATER_COMMON_WGSL = wgslBlock(
 @group(${WATER_GROUP}) @binding(${WATER_BINDINGS.sun}) var waterSun:texture_2d<f32>;
 struct WaterBehind{depth:f32,weights:vec4f,mask:vec4f,}
 fn waterBehind(uv:vec2f,surfaceDepth:f32,slope:f32)->WaterBehind{
- let at=uv+(0.5/256.0)*water.scene.zw;
+ let texel=uv*water.scene.xy+0.5/256.0;
+ let at=texel*water.scene.zw;
  let d4=min(textureGather(0,waterDepth,waterPoint,at),vec4f(WATER_FAR));
- let t=fract(at*water.scene.xy-0.5);
+ let t=fract(texel-0.5);
  let bilinear=vec4f((1.0-t.x)*t.y,t.x*t.y,t.x*(1.0-t.y),(1.0-t.x)*(1.0-t.y));
  var keep=select(vec4f(0.0),vec4f(1.0),(d4+vec4f(slope))>=vec4f(surfaceDepth));
  var share=vec4f(1.0);
@@ -47,7 +49,7 @@ fn waterBehind(uv:vec2f,surfaceDepth:f32,slope:f32)->WaterBehind{
  return WaterBehind(dot(d4,w),w,share);
 }
 fn waterBehindColor(uv:vec2f,weights:vec4f)->vec3f{
- let at=uv+(0.5/256.0)*water.scene.zw;
+ let at=(uv*water.scene.xy+0.5/256.0)*water.scene.zw;
  return vec3f(
   dot(textureGather(0,waterColor,waterPoint,at),weights),
   dot(textureGather(1,waterColor,waterPoint,at),weights),

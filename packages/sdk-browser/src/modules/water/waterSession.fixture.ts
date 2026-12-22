@@ -6,6 +6,7 @@
 // The device first: the kit's device loads the SDK module before any engine module.
 import { memberSession } from '../../frame/restGridModuleSession.fixture.ts'
 import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
+import type { EngineContext } from '../../session/engine/types.ts'
 import type { SlotGate } from '../../session/world/worldModules.ts'
 
 /** A command of the water's passes as the kit's device records it (`render <label>`,
@@ -13,13 +14,15 @@ import type { SlotGate } from '../../session/world/worldModules.ts'
 const WATER_COMMAND = /^(render|compute) Trillion3D water/
 
 /** The session of the grid's water scene (or of the same scene without its water, `water` false),
- *  opened with `settings` and, where given, a world's word on its water (`gate`), not prepared. */
+ *  opened with `settings` and, where given, a world's word on its water (`gate`) and what `context` says of the
+ *  session (its display, its render scale), not prepared. */
 export function waterSession(
   settings: Record<string, unknown> = {},
   water = true,
   gate?: SlotGate,
+  context: Partial<EngineContext> = {},
 ) {
-  const session = memberSession(MEMBERS.water, water, settings, { waterGate: gate })
+  const session = memberSession(MEMBERS.water, water, settings, { waterGate: gate, ...context })
   const { gpu, rules } = session
   return {
     ...session,

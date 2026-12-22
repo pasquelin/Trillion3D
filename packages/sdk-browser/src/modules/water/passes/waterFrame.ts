@@ -19,6 +19,7 @@ import {
   type WaterSettings,
   type WaterTargets,
 } from '../waterTargets.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** Whether the image draws water: the setting is on, the plan holds a water item and the program
@@ -51,8 +52,11 @@ export interface WaterFrame {
   stages: ReturnType<typeof waterScenePipelines>
   scene: ReturnType<typeof waterSceneGroups>
   settings: WaterSettings
+  /** The image's size, in the corner of the targets, and that of the copy of the scene at `1 / factor` of it. */
   width: number
   height: number
+  copyWidth: number
+  copyHeight: number
   /** The water's depth is drawn before the shading (`thinWaterDepthPrepass`). */
   prepass: boolean
   /** The reflection composite is drawn: the water reflects something. */
@@ -74,8 +78,6 @@ export interface WaterFrame {
   /** The colour copy and the composite are drawn over the listed tiles alone. */
   tiledCopy: boolean
   tiledComposite: boolean
-  /** The extent the depth is copied over. */
-  extent: [number, number]
 }
 
 /** Which passes run over the tiles that hold water, listed from the water's depth (before the shading with the
@@ -199,6 +201,8 @@ function waterFrameOf(
     settings,
     width,
     height,
+    copyWidth: ceilDiv(width, targets.factor),
+    copyHeight: ceilDiv(height, targets.factor),
     prepass,
     reflects,
     separated,
@@ -207,9 +211,5 @@ function waterFrameOf(
     fieldSun,
     masked,
     ...tiling,
-    // The depth is copied over the view alone (`thinWaterOptimizedClear`), else over the whole texture.
-    extent: settings.thinWaterOptimizedClear
-      ? [width, height]
-      : [targets.waterDepth.width, targets.waterDepth.height],
   }
 }
