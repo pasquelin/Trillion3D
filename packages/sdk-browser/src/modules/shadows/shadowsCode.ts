@@ -7,10 +7,8 @@
 // (`planPagedShadowFrame`, `encodePagedShadowFrame`), the projection held for the pre-light step and the indirect
 // body shadows before it (`encodeHeldPagedShadowProjection`, `encodeCapsuleIndirectFactors`), the sky
 // light's body shadow over the occlusion (`capsuleSkyShadows`), the contact shadows' marches
-// (`bendStages`, `bendSettingsOf`, `encodeBendContactShadow`), the transparents' and the water's
-// layers drawn before the marking (`drawsFrontBeforeMarking`, `drawsWaterBeforeMarking`), the frame's
-// end, an image submitted or dropped (`finishPagedShadowFrame`, `pagedShadowSubmitted`, `pagedShadowImageDropped`), the
-// programs asked ahead (`askPerLightLights`, `startOnePassVariants`), the maps' raster compiled over
+// (`bendStages`, `bendSettingsOf`, `encodeBendContactShadow`), the frame's end, an image submitted or dropped (`finishPagedShadowFrame`, `pagedShadowSubmitted`, `pagedShadowImageDropped`), the
+// programs asked ahead (`askPerLightLights`, `startOnePassVariants`, `startLayerMarks`, `joiningLayerMarks`), the maps' raster compiled over
 // a set of graph outputs made aside (`rastersCompiles`) and the maps' debug view
 // (`encodePagedShadowVisualizeView`) —, the maps' programs a session asks after its first image and all a
 // session holds given back at the module's stop (`./life.ts`) —, the water's and the strands' share of the suns' shadows — the
@@ -38,10 +36,6 @@ export {
   pagedShadowImageDropped,
   pagedShadowSubmitted,
 } from './pagedShadow/frame/pagedShadowFrameEnd.ts'
-export {
-  drawsFrontBeforeMarking,
-  drawsWaterBeforeMarking,
-} from './pagedShadow/frame/pagedShadowFrontLayer.ts'
 export { planPagedShadowFrame } from './pagedShadow/frame/pagedShadowPlan.ts'
 export {
   prepareReservePagedShadowPipelines,
@@ -50,6 +44,7 @@ export {
 } from './pagedShadow/frame/pagedShadowPipelines.ts'
 export { encodeHeldPagedShadowProjection } from './pagedShadow/frame/pagedShadowProject.ts'
 export { encodeWaterSun, waterSunLayer } from './pagedShadow/frame/pagedShadowWaterSun.ts'
+export { joiningLayerMarks, startLayerMarks } from './pagedShadow/layerMarks/layerMarksStage.ts'
 export { pagedShadowHairMasks } from './pagedShadow/projection/hairProjectionPass.ts'
 export { releaseWaterSunProjection } from './pagedShadow/projection/waterSunProjection.ts'
 

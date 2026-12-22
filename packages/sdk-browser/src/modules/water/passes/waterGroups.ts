@@ -22,6 +22,7 @@ import {
 } from '../waterLayout.ts'
 import { waterGroupLayout } from '../waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
+import { waterFiltersSun } from '../waterRuns.ts'
 import type { WaterSettings, WaterTargets } from '../waterTargets.ts'
 
 /** The guard band, in texels of the copy, the safe range of texture coordinates leaves at the view's
@@ -215,11 +216,6 @@ function putSettings(targets: WaterTargets, v: WaterSettings, separate: boolean)
   return masked
 }
 
-/** Whether the sun's shadow on the water is the projection's (`thinWaterPagedShadowFiltering`, with the programs that
- *  support it): the sun is kept apart and its tiles known from the water's depth pass. */
-export const waterFiltersSun = (v: WaterSettings) =>
-  v.thinWaterShadersSupportPagedShadowFiltering && v.thinWaterPagedShadowFiltering
-
 /** Whether the sun's shadow on the water is the classic distance-field cascade's (`thinWaterFieldShadow`, with the programs that
  *  support it and a scene whose meshes have fields). */
 export const waterFiltersField = (v: WaterSettings, distanceFields: boolean) =>
@@ -227,8 +223,8 @@ export const waterFiltersField = (v: WaterSettings, distanceFields: boolean) =>
 
 /** Whether the water keeps its sun apart this image (the separated sun): the programs hold the term and the
  *  field shadow (support, switch, and a scene whose meshes have fields) or the filtering is on. */
-export const waterSeparated = (v: WaterSettings, distanceFields: boolean) =>
-  waterFiltersField(v, distanceFields) || waterFiltersSun(v)
+export const waterSeparated = (rt: WebgpuPagesRuntime, v: WaterSettings) =>
+  waterFiltersField(v, !!rt.distanceFields) || waterFiltersSun(rt)
 
 /** Writes the water's view uniform for this image (`WaterParams`): the inverse of the render matrix and
  *  its last row, the eye, the copy's size and safe range and the tiles' counts, each image, and the words the

@@ -1,57 +1,28 @@
-// The marking pixel pass: the translucent front layer, the unlit pixels and the water, each in a program of its own. What the marks are
-// against the reads is run in `markedReceiver.test.ts`.
+// The marking pixel pass: the opaque pixels, their unlit ones left out; the uniform its programs and the layers' mark read, as the processor
+// writes it, against the view the reads take. What the marks are against the reads is run in `markedReceiver.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  PAGED_SHADOW_FRONT_BINDING,
-  PAGED_SHADOW_WATER_BINDING,
-  pagedShadowPixelPageMarkingWgsl,
-} from '../../../lighting/shadows/pagedShadow/markingWgsl.ts'
-import { frontStamp } from '../../../lighting/reflections/frontLayer.ts'
-import { markingFrontLayer } from './frame/pagedShadowFrontLayer.ts'
-import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { pagedShadowPixelPageMarkingWgsl } from '../../../lighting/shadows/pagedShadow/markingWgsl.ts'
+import { PAGED_SHADOW_PROJECTION_VIEW_WORD } from '../../../lighting/shadows/pagedShadow/projection/projectionView.ts'
 import { pagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
+import {
+  orthographicProjection,
+  perspectiveProjection,
+} from '../../../../../math/src/projection/camera.ts'
+import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { AS_IS_FLAG, UNLIT_FLAG } from '../../../materials/surface/surfaceModelWord.ts'
+import { pagedShadowViewToShifted } from './froxel/froxelView.ts'
+import { wgslStructLayout } from '../../../lighting/shadows/pagedShadow/wgslStructLayout.fixture.ts'
+import {
+  fillMarkingParams,
+  pagedShadowForwardZViewToClip,
+  type PagedShadowMarkingView,
+} from './markingPass.ts'
+import { writePagedShadowProjectionView } from './projection/projectionViewWrite.ts'
 
 const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 })
-const plain = pagedShadowPixelPageMarkingWgsl(layout),
-  front = pagedShadowPixelPageMarkingWgsl(layout, true),
-  water = pagedShadowPixelPageMarkingWgsl(layout, false, true),
-  both = pagedShadowPixelPageMarkingWgsl(layout, true, true)
+const plain = pagedShadowPixelPageMarkingWgsl(layout)
 const kernelOf = (code: string) => code.slice(code.indexOf('fn pagedShadowMarkPagesFromPixels'))
-/** The names of the textures a program binds. */
-const texturesOf = (code: string) =>
-  [...code.matchAll(/@group\(\d+\) @binding\(\d+\) var (\w+):texture_/g)].map(([, name]) => name)
-
-test('a program binds the layers it marks and no other: a scene without a transparent nor a water reads neither', () => {
-  const layers = ['frontDepth', 'frontFlags', 'frontNormals'],
-    waters = ['waterDepth', 'waterReceivers']
-  const own = texturesOf(plain)
-  for (const name of [...layers, ...waters, 'pagedShadowMarkSunsAt', 'pagedShadowReceiverPoint('])
-    assert.ok(!plain.includes(name), `the plain program has no ${name}`)
-  assert.deepEqual(texturesOf(front), [...own, ...layers])
-  assert.deepEqual(texturesOf(water), [...own, ...waters])
-  assert.deepEqual(texturesOf(both), [...own, ...layers, ...waters])
-  const bindings = [
-    ...Object.values(PAGED_SHADOW_FRONT_BINDING),
-    ...Object.values(PAGED_SHADOW_WATER_BINDING),
-  ]
-  assert.equal(new Set(bindings).size, bindings.length)
-})
-
-test('the marks write no colour and no depth: the program is a compute pass with no texture to write', () => {
-  assert.doesNotMatch(both, /texture_storage|textureStore|@fragment|frag_depth/)
-})
-
-test('the surfaces in front are marked before an unlit pixel leaves, the front layer first', () => {
-  const kernel = kernelOf(both)
-  const layer = kernel.indexOf('pagedShadowMarkTranslucent(coord,svPosition,deviceZ,marginSide);'),
-    surface = kernel.indexOf('pagedShadowMarkWater(coord,svPosition,deviceZ,marginSide);'),
-    leaves = kernel.indexOf('if(!lit){return;}')
-  assert.ok(kernel.indexOf('let deviceZ=') < layer, 'the pixel depth is read first')
-  assert.ok(layer > 0 && surface > layer && leaves > surface)
-  assert.ok(kernel.indexOf('textureLoad(normalRough') < leaves)
-})
 
 test('an unlit or as-is pixel marks no page, as the deferred format leaves unlit pixels out', () => {
   const kernel = kernelOf(plain)
@@ -62,25 +33,77 @@ test('an unlit or as-is pixel marks no page, as the deferred format leaves unlit
     kernel.indexOf('textureLoad(normalRough') < kernel.indexOf(skip),
     'after the depth and the normal are read',
   )
-  // The programs with a front layer or water mark those surfaces first, then leave the same pixels.
-  assert.ok(both.includes(`let lit=surfaceModel>1u&&surfaceModel!=${AS_IS_FLAG}u;`))
 })
 
-test('the marking reads the front layer drawn in its own image, and only that', () => {
-  const layer = { drawn: 0 }
-  const setup = { translucentShadow: { quality: 1 } },
-    run = { frame: 5 }
-  const rt = { gpu: { reflection: { front: layer } }, run, setup } as unknown as WebgpuPagesRuntime
-  assert.equal(markingFrontLayer(rt), undefined, 'no front pass drawn yet')
-  layer.drawn = frontStamp(5)
-  assert.equal(markingFrontLayer(rt), layer)
-  run.frame = 6
-  assert.equal(
-    markingFrontLayer(rt),
-    undefined,
-    'the layer of the image before is not what this one reads',
-  )
-  layer.drawn = frontStamp(6)
-  setup.translucentShadow.quality = 0
-  assert.equal(markingFrontLayer(rt), undefined, 'the project traces no translucent shadow')
+test("the pixel program marks the opaque surfaces alone: it holds no text of the layers'", () => {
+  for (const name of ['pagedShadowMarkSurface', 'pagedShadowReceiverPoint(', 'layerSceneDepth'])
+    assert.ok(!plain.includes(name), name)
 })
+
+/** The projection's view word each word of the marks stands for: the reads take theirs from it. */
+const READ_WORDS = {
+  viewToClip: 16,
+  depthFromDeviceZ: 4,
+  originShiftHigh: 3,
+  originShiftLow: 3,
+  shiftedEye: 3,
+  viewForward: 3,
+} as const
+
+/** A camera's axes, turned about all three: unit columns, each at a right angle to the others. */
+const TURNED = [2, 3, 6, 0, 3, -6, 2, 0, 6, 2, -3, 0].map((x) => x / 7)
+
+for (const perspective of [true, false])
+  test(`the marks and the reads take one eye, axis, projection and shift from the camera, ${perspective ? 'perspective' : 'orthographic'}`, () => {
+    // A camera turned and moved: no word of it is a zero, nor equal to another.
+    const eye = [1234.567, -89.25, 45.125] as const
+    const view = invertMatrix4(new Float64Array(16), [...TURNED, ...eye, 1])
+    const projection = new Float64Array(16)
+    if (perspective) perspectiveProjection(projection, 50, 1.6, 0.05, 1)
+    else orthographicProjection(projection, -8, 8, -5, 5, 0.1, 100)
+    // The shift the frame gives the marks is not to the bit the eye: the shifted eye is what the pushed point starts from.
+    const originShift = eye.map((x, k) => -x + 0.25 * (k + 1)) as [number, number, number]
+    const marks = {
+      viewToClip: pagedShadowForwardZViewToClip(projection, new Float32Array(16)),
+      viewToShifted: pagedShadowViewToShifted(new Float32Array(16), view, originShift),
+      originShift,
+      viewRectMin: [3, 5],
+      viewSize: [640, 400],
+      sunMapCount: 2,
+      waterSunProjected: true,
+    } as unknown as PagedShadowMarkingView
+    const params = new ArrayBuffer(4 * 48)
+    const f = new Float32Array(params),
+      u = new Uint32Array(params)
+    fillMarkingParams(f, u, { view: marks, perspective, claimed: 0, singleMaps: 0 })
+    const words = new ArrayBuffer(4 * 512)
+    const read = { f: new Float32Array(words), u: new Uint32Array(words), i: new Int32Array(words) }
+    const camera = { view, projection, perspective, originShift }
+    writePagedShadowProjectionView(
+      read,
+      { width: 640, height: 400, camera, frameIndex: 0, integrates: false } as never,
+      [],
+    )
+    const { offsets, size } = wgslStructLayout(plain, 'PagedShadowMarkingParams')
+    assert.equal(size, params.byteLength)
+    const at = (name: string) => offsets[name]! / 4
+    for (const [name, count] of Object.entries(READ_WORDS)) {
+      const from = PAGED_SHADOW_PROJECTION_VIEW_WORD[name as keyof typeof READ_WORDS]
+      for (let k = 0; k < count; k++) {
+        const own = f[at(name) + k]!,
+          theirs = read.f[from + k]!
+        const near = 1e-5 * Math.max(1, Math.abs(theirs))
+        assert.ok(Math.abs(own - theirs) < near, `${name}[${k}]: ${own} marked, ${theirs} read`)
+      }
+    }
+    const forward = [0, 1, 2].map((k) => f[at('viewForward') + k]!)
+    assert.ok(Math.abs(Math.hypot(...forward) - 1) < 1e-6, 'a unit axis')
+    assert.equal(u[at('isOrtho')], read.u[PAGED_SHADOW_PROJECTION_VIEW_WORD.isOrtho])
+    assert.equal(u[at('isOrtho')], +!perspective)
+    assert.equal(u[at('sunMapCount')], 2)
+    assert.deepEqual([...u.subarray(at('viewRectMin'), at('viewRectMin') + 4)], [3, 5, 640, 400])
+    assert.equal(u[at('waterSunProjected')], 1)
+    marks.waterSunProjected = false
+    fillMarkingParams(f, u, { view: marks, perspective, claimed: 0, singleMaps: 0 })
+    assert.equal(u[at('waterSunProjected')], 0, 'a water that samples its sun')
+  })

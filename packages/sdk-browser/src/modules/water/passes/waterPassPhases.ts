@@ -73,24 +73,14 @@ const velocityInPrepass = (f: WaterFrame) =>
 
 /** The depth pass's descriptor, held: the copy of the scene's depth loaded and stored, its view the image's. */
 const DEPTH_PREPASS = frameRecord(depthOnlyPass(WATER_DEPTH_PASS))
-/** The same with the receivers beside (`fsWaterReceiver`), in the target of the water's surface, which the shading writes again. */
-const RECEIVERS_PREPASS = frameRecord({
-  ...depthOnlyPass(WATER_DEPTH_PASS),
-  colorAttachments: [colour(undefined as never)],
-})
 
-/** The water's depth: the scene's copied, the water drawn into the copy; with `ahead`, drawn for the page marking, its receivers beside
- *  where its fragments trace their shadows (`WaterPipelines.receivers`). Returns the draws encoded. */
-export function encodeDepthPrepass(f: WaterFrame, ahead = false) {
+/** The water's depth: the scene's copied, the water drawn into the copy. Returns the draws encoded. */
+export function encodeDepthPrepass(f: WaterFrame) {
   if (!f.prepass) return 0
   const { encoder, rt, device, width, height } = f
   copySceneDepth(f)
-  const receivers = ahead ? f.pipelines.receivers : undefined
-  const descriptor = receivers ? RECEIVERS_PREPASS : DEPTH_PREPASS
-  descriptor.depthStencilAttachment.view = f.targets.views.waterDepth
-  if (receivers) RECEIVERS_PREPASS.colorAttachments[0]!.view = f.targets.views.normals
-  if (ahead) f.targets.receiversAhead = !!receivers
-  const pass = encoder.beginRenderPass(descriptor)
+  DEPTH_PREPASS.depthStencilAttachment.view = f.targets.views.waterDepth
+  const pass = encoder.beginRenderPass(DEPTH_PREPASS)
   pass.setViewport(0, 0, width, height, 0, 1)
   // The variant for a world with exclusion volumes reads the table in the depth pass: the table's group alone at the water's place, an
   // empty one at the reflection's (the depth runs before the lights, the reflection may not be made).
@@ -102,7 +92,7 @@ export function encodeDepthPrepass(f: WaterFrame, ahead = false) {
     rt,
     device,
     pass,
-    { at: receivers ?? f.pipelines.depth },
+    { at: (rank) => f.pipelines.depth(rank) },
     { water: 'only', reflected: false },
   )
   pass.end()

@@ -7,11 +7,10 @@ import { readHizSetting } from '../../../sdk-core/src/contracts/hizOptions.ts'
 import { blendItemsGroup } from './itemsGroup.ts'
 import { waterFrontOf } from '../modules/water/engine.ts'
 import { encodeFrontRuns } from './frontRuns.ts'
+import { shadowsCode } from '../modules/shadows/engine.ts'
 import { lightsFrontLayer } from '../modules/sampledLights/engine.ts'
 import {
-  marksFrontPages,
   projectsFrontSuns,
-  readsTranslucentLocals,
   tracesTranslucent,
 } from '../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { tracedTranslucencyTraced } from '../lighting/reflections/wanted.ts'
@@ -29,8 +28,6 @@ const frontRead = {
   traced: false,
   normalsOnly: false,
   shaded: false,
-  /** Whether the suns' shadow is projected onto the layer (`projectsFrontSuns`): its band of the traced radiance. */
-  banded: false,
   /** The outputs of the other variant compiled ahead (`otherAhead`); −1 where none is. */
   otherOutputs: -1,
 }
@@ -54,10 +51,6 @@ function frontOutputsOf(rt: WebgpuPagesRuntime, items = drawnBlendItems(rt.blend
   return frontOutputsFor(rt, blendState.frontLit, blendState.frontOutputs)
 }
 
-/** Whether a light whose shadow the translucent surfaces read casts one: a sun, or a local light that reaches them. */
-const castsOnTranslucents = (rt: WebgpuPagesRuntime) =>
-  rt.lights.store.shadowedSuns > 0 || readsTranslucentLocals(rt)
-
 /** What the front pass writes (`frontOutputsOf`) for transparents of which one is lit by the
  *  sampled lighting where `lit`, whose front stage writes `stage` (`frontStageOf`), as the settings
  *  read now — with a water surface counted where layers about to join bring one (`water`); none
@@ -74,10 +67,8 @@ function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutpu
   )
     return
   frontRead.traced = frontLayer
-  // The suns' shadow projected onto the layer (`projectsFrontSuns`): its band of the traced radiance, and its normals. The marks of
-  // the pages the layer's fragments read, a local light's too (`marksFrontPages`), take the same normals.
-  frontRead.banded = projectsFrontSuns(rt)
-  frontRead.shaded = marksFrontPages(rt)
+  // The suns' shadow projected onto the layer (`projectsFrontSuns`): its band of the traced radiance, and its normals.
+  frontRead.shaded = projectsFrontSuns(rt)
   const own = (lit && sampledFront) || frontLayer || tracedTranslucencyTraced(rt)
   // The layer's own outputs; where the translucent layer's sun shadow alone reads its surface, its normals alone (outputs 1): the
   // receiver's and the denoise's, none of the reflecting surface's other targets, no lobes (the projection reads no coat on the layer:
@@ -88,8 +79,8 @@ function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutpu
   // The other variant, compiled ahead where the shadow is traced: the shaded one where a sun comes to project, the plain one where
   // it stops. A layer the shadow alone reads has no plain set to fall back on (its pass draws nothing else): its shaded set is
   // compiled ahead whatever the suns; a layer of its own falls back on the other variant while one compiles (`drawnSet`), and
-  // compiles it ahead only where a light whose shadow it reads casts (one that comes to cast starts it then).
-  const ahead = tracesTranslucent(rt) && (!own || castsOnTranslucents(rt))
+  // compiles it ahead only where a sun of the scene casts (a sun that comes to cast starts it then).
+  const ahead = tracesTranslucent(rt) && (!own || rt.lights.store.shadowedSuns > 0)
   frontRead.otherOutputs = !ahead ? -1 : frontRead.shaded ? (own ? outputs : 0) : outputs
   return frontRead
 }
@@ -151,8 +142,8 @@ export async function prepareLayerStages(
  * What the first image of the blended `layers` about to join the pass binds that a frame starts only
  * once they joined (`startProgramsAhead`) and that image then asks — the front stages they make the
  * scene's transparents reach (`frontOutputsOf`), the water's cut set too, the depth stage of the
- * translucent object shadows where the programs cast them (`startObjectShadowStage`), and the
- * translucent light volume's stages where one is lit from it —, and the programs of the
+ * translucent object shadows where the programs cast them (`startObjectShadowStage`), the
+ * translucent light volume's stages where one is lit from it, and the mark of the shadow pages they read (`joiningLayerMarks`) —, and the programs of the
  * translucency targets that hold them, which the frame making those targets asks (both started
  * earlier, `prepareLayerStages`), compiled before they join (`layersCompiled`, `growth.ts`) and,
  * for a session's first layers, before their targets are granted: no frame waits, the old class is
@@ -177,6 +168,7 @@ export function prepareJoiningStages(rt: WebgpuPagesRuntime, layers: readonly Bl
     read && pipelines.water?.exclusion && frontStageSet(pipelines, read, true).prepare(),
     pipelines.world.objectShadow && pipelines.objectShadow.prepare(),
     prepareLayerStages(rt, layers),
+    drawn.length && shadowsCode()?.joiningLayerMarks(rt),
   ])
 }
 
@@ -227,10 +219,10 @@ function drawnSet(
  * too — with its lobes where one carries them —, the store's front cells held from then on
  * (`holdFront`). None without transparents or a depth pyramid, and none unless a feature reads the layer it
  * writes: the front layer's reflections (`reflectionFrontLayer`), the depth pyramid's fold of the transparents
- * (`hizFoldTransparents`), the shadow pages the translucent surfaces mark (`shadowTranslucentQuality` 1,
- * `markingFrontLayer`) or the traced translucency, which casts its rays where the layer covers the opaque depth (`tracedTranslucencyTraced`); a stage still compiling is swapped in (`compiledOrSwapped`): asked before the session's first image, the
+ * (`hizFoldTransparents`), the projection of the suns' shadow on the layer (`shadowTranslucentQuality` 1,
+ * `projectsFrontSuns`) or the traced translucency, which casts its rays where the layer covers the opaque depth (`tracedTranslucencyTraced`); a stage still compiling is swapped in (`compiledOrSwapped`): asked before the session's first image, the
  * frames held for it, and started after it, no frame held, no front pass drawn until it lands, its landing drawing the view again.
- * Drawn once an image: before the lights where the marking reads the layer (`drawsFrontBeforeMarking`,
+ * Drawn once an image: before the lights where the samples' marking reads the layer (`drawsFrontBeforeSampledMarking`,
  * `encodeMarkedLayers`), the call after them then draws nothing. A
  * device that holds fewer colour bytes a sample than the lit layer's targets take draws that layer in
  * two render passes, the same image (`encodeFrontRuns`).
@@ -247,7 +239,7 @@ export function encodeFrontPass(
   if (reflection?.front.drawn === frontStamp(run.frame)) return
   const read = frontOutputsOf(rt)
   if (!read || !reflection || !vis.blendPipelines) return
-  const { outputs, traced, normalsOnly, shaded, banded } = read
+  const { outputs, traced, normalsOnly, shaded } = read
   // Started ahead with the scene's transparents (`startFrontStages`); one that still compiles is
   // swapped in (`compiledOrSwapped`): asked, the frames held, before the session's first image, and
   // after it started with no frame held — no front pass until it lands, as while none is wanted —,
@@ -274,7 +266,7 @@ export function encodeFrontPass(
     !!set.base,
     normalsOnly,
     // The band of the suns' shadow on the layer, which the shadow projection writes after this pass (`projectsFrontSuns`).
-    banded,
+    shaded,
   )
   // The surface written only for the sampled lighting is not one the reflections trace.
   if (!traced) front.reflected = 0

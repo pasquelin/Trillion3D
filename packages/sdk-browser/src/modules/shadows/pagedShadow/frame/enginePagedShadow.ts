@@ -184,7 +184,7 @@ export function createEnginePagedShadow(
     const directionalIds = device.createBuffer({
       label: 'pagedShadow.engine.directionalIds',
       size: DIRECTIONAL_IDS_BYTES,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
     const stats = createPagedShadowEngineStats()
     const overflow = new PagedShadowOverflowLog()

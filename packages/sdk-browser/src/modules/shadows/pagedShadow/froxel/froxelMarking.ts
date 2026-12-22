@@ -1,10 +1,7 @@
 /**
  * The page marking from the froxels of the depth (`froxelGrid.ts`), in place of the pixel pass: the
  * froxels' buffers made when a view first marks from them, their groups kept until a resource they
- * name moves. A view whose thin water drew its depth before the marking marks the water's
- * surface after the scene: the build over the water's depth, keeping the pixels the water drew
- * over, then the same marking over a list and a grid of their own — a second pass of the same
- * kernels —, the local lights' pages only where the water reads their shadows.
+ * name moves.
  */
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { clampLowWins } from '../../../../../../math/src/scalar/reals.ts'
@@ -12,7 +9,6 @@ import { storageBufferCap } from '../../../../session/memory/pools.ts'
 import type { PagedShadowBindingSpec } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowComputePipe } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
 import { bufferEntries } from '../../../../gpu/core/computeBindings.ts'
-import { FROXEL_SCENE_BINDING } from './froxelBuildWgsl.ts'
 import {
   FROXEL_LIST_HEADER_WORDS,
   FROXEL_TILE_SIZE,
@@ -22,19 +18,13 @@ import {
 } from './froxelGrid.ts'
 
 /** The labels of the froxel kernels, their pipes' and groups' alike. */
-export const FROXEL_ARGS_LABEL = 'pagedShadow.froxelArgs',
+export const FROXEL_BUILD_LABEL = 'pagedShadow.buildFroxels',
+  FROXEL_ARGS_LABEL = 'pagedShadow.froxelArgs',
   FROXEL_MARK_LABEL = 'pagedShadow.markPagesFromFroxels'
-/** The label of the build of the scene's froxels, or of the water's. */
-export const froxelBuildLabel = (water: boolean) =>
-  water ? 'pagedShadow.buildWaterFroxels' : 'pagedShadow.buildFroxels'
 
 /** What the froxel marking reads of the engine's frame (a part of `PagedShadowMarkingView`). */
 interface FroxelMarkView {
   depth: GPUTextureView
-  /** The depth with the thin water drawn into it, where the water's surface is marked. */
-  water?: { readonly views: { readonly waterDepth: GPUTextureView } }
-  /** Whether the water's fragments read the local lights' shadows: their pages are then marked at its surface too. */
-  translucentLocals?: boolean
   view: GPUBuffer
   directLights: GPUBuffer
   /** The shadowed lights' grid the marking pruned (`../../../../lighting/shadows/pagedShadow/projection/lightGridWgsl.ts`), walked as the
@@ -48,10 +38,9 @@ interface FroxelMarkView {
   viewToShifted: ArrayLike<number>
 }
 
-/** The froxel pipes — the build of the scene's froxels and of the water's, the arguments' kernel and
- *  the marking —, made when first asked. */
+/** The froxel pipes — the build of the froxels, the arguments' kernel and the marking —, made when first asked. */
 export interface FroxelPipes {
-  froxelBuild(water?: boolean): PagedShadowComputePipe
+  froxelBuild(): PagedShadowComputePipe
   froxelArgs(): PagedShadowComputePipe
   /** The marking over the froxels; `throttled`, the program of a frame the compute throttle is on. */
   froxelMark(throttled?: boolean): PagedShadowComputePipe
@@ -72,8 +61,8 @@ interface FroxelState {
   args: GPUBuffer
   grid: GPUBuffer
   build?: GPUBindGroup
-  /** The depths the build's group was made over: the scene's alone, or the water's and the scene's. */
-  buildKey: unknown[]
+  /** The depth the build's group was made over. */
+  buildKey?: GPUTextureView
   argsGroup?: GPUBindGroup
   mark?: GPUBindGroup
   markKey: unknown[]
@@ -94,8 +83,7 @@ export interface FroxelMarkContext {
 export interface FroxelMarking {
   /** The marks from the froxels of the depth: the grid and the count written, the froxels built tile
    *  by tile, the marking's arguments sized on the GPU from their count, then the marking over
-   *  them; then, where the view's water drew its depth (`v.water`), the same over the water's
-   *  surface. */
+   *  them. */
   mark(pass: GPUComputePassEncoder, v: FroxelMarkView, ctx: FroxelMarkContext): void
   /** Gives back the buffers the passes hold: the marking from the froxels is off, or released. */
   destroy(): void
@@ -118,31 +106,26 @@ function makeFroxelState(device: GPUDevice, capacity: number): FroxelState {
       PAGED_SHADOW_FROXEL_GRID_BYTES,
       GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     ),
-    buildKey: [],
     markKey: [],
   }
 }
 
-/** The build's group over the depth `depth` (and, for the water's, the scene's depth `scene`), made
- *  again when a depth moved. */
+/** The build's group over the depth `depth`, made again when it moved. */
 function buildGroup(
   device: GPUDevice,
   st: FroxelState,
   build: PagedShadowComputePipe,
   depth: GPUTextureView,
-  scene?: GPUTextureView,
 ) {
-  const key = [depth, scene]
-  if (st.build && !key.some((resource, k) => resource !== st.buildKey[k])) return st.build
-  st.buildKey = key
+  if (st.build && st.buildKey === depth) return st.build
+  st.buildKey = depth
   return (st.build = device.createBindGroup({
-    label: froxelBuildLabel(!!scene),
+    label: FROXEL_BUILD_LABEL,
     layout: build.groups[0],
     entries: [
       { binding: 0, resource: depth },
       { binding: 1, resource: { buffer: st.grid } },
       { binding: 2, resource: { buffer: st.list } },
-      ...(scene ? [{ binding: FROXEL_SCENE_BINDING, resource: scene }] : []),
     ],
   }))
 }
@@ -200,7 +183,6 @@ function uploadFroxelGrid(
   st: FroxelState,
   v: FroxelMarkView,
   ctx: FroxelMarkContext,
-  water: boolean,
 ) {
   writeFroxelGrid(gridData, {
     viewToClip: v.viewToClip,
@@ -209,15 +191,10 @@ function uploadFroxelGrid(
     viewSize: v.viewSize,
     viewToShifted: v.viewToShifted,
     capacity: st.capacity,
-    markLocalLights: !water || !!v.translucentLocals,
   })
   device.queue.writeBuffer(st.grid, 0, gridData)
   device.queue.writeBuffer(st.list, 0, countZero)
 }
-
-/** The passes of the marking, the scene's and the water's, each with froxel buffers of its own. */
-const SCENE = 0,
-  WATER = 1
 
 /** The froxels a view holds at most: a froxel a pixel. */
 function froxelCapacity(device: GPUDevice, v: FroxelMarkView) {
@@ -228,40 +205,27 @@ function froxelCapacity(device: GPUDevice, v: FroxelMarkView) {
   )
 }
 
-/** What the passes of the marking hold: the froxel state of the scene's and of the water's. */
-type FroxelPasses = (FroxelState | undefined)[]
-
-function releaseFroxelPass(passes: FroxelPasses, pass: number) {
-  const held = passes[pass]
-  if (!held) return
-  for (const buffer of [held.list, held.args, held.grid]) buffer.destroy()
-  passes[pass] = undefined
+const releaseFroxels = (held: FroxelState | undefined) => {
+  if (held) for (const buffer of [held.list, held.args, held.grid]) buffer.destroy()
 }
 
-/** One pass over the froxels of the view `v`: the scene's, or the water's (`water`), whose froxels
- *  are the pixels the water drew over (`v.water` over the scene's depth `v.depth`) and whose pages
- *  are the suns' and, where it reads their shadows (`v.translucentLocals`), the local lights'. The grid and the count written, the froxels built tile by tile, the marking's
- *  arguments sized on the GPU from their count, then the marking over them. */
+/** The pass over the froxels of the view `v`, in the buffers `st`: the grid and the count written, the froxels built tile by tile, the
+ *  marking's arguments sized on the GPU from their count, then the marking over them. */
 function markFroxelPass(
   device: GPUDevice,
   pipes: FroxelPipes,
   params: GPUBuffer,
-  passes: FroxelPasses,
+  st: FroxelState,
   scratch: { gridData: ArrayBuffer; countZero: Uint32Array<ArrayBuffer> },
   pass: GPUComputePassEncoder,
   v: FroxelMarkView,
   ctx: FroxelMarkContext,
-  water: boolean,
 ) {
-  const which = water ? WATER : SCENE
-  const st = (passes[which] ??= makeFroxelState(device, froxelCapacity(device, v)))
-  uploadFroxelGrid(device, scratch.gridData, scratch.countZero, st, v, ctx, water)
-  const build = pipes.froxelBuild(water),
+  uploadFroxelGrid(device, scratch.gridData, scratch.countZero, st, v, ctx)
+  const build = pipes.froxelBuild(),
     sizing = pipes.froxelArgs(),
     mark = pipes.froxelMark(ctx.throttled)
-  const buildBound = water
-    ? buildGroup(device, st, build, v.water!.views.waterDepth, v.depth)
-    : buildGroup(device, st, build, v.depth)
+  const buildBound = buildGroup(device, st, build, v.depth)
   const argsBound = argsGroup(device, st, sizing)
   const markBound = markGroup(device, params, st, v, mark)
   // Each asked, so that the three compile together, not one after the other.
@@ -291,25 +255,24 @@ export function createFroxelMarking(
   pipes: FroxelPipes,
   params: GPUBuffer,
 ): FroxelMarking {
-  const passes: FroxelPasses = [undefined, undefined]
+  let held: FroxelState | undefined
   const scratch = {
     gridData: new ArrayBuffer(PAGED_SHADOW_FROXEL_GRID_BYTES),
     countZero: new Uint32Array(4),
   }
   return {
     mark(pass, v, ctx) {
-      // A view resized holds the buffers of the size before no longer, the water's included.
+      // A view resized holds the buffers of the size before no longer.
       const capacity = froxelCapacity(device, v)
-      if (passes[SCENE]?.capacity !== capacity) releaseFroxelPass(passes, SCENE)
-      if (passes[WATER]?.capacity !== capacity) releaseFroxelPass(passes, WATER)
-      markFroxelPass(device, pipes, params, passes, scratch, pass, v, ctx, false)
-      // The water's surface after the scene's. Its
-      // buffers are held while the marking is on, whether or not this image drew water.
-      if (v.water) markFroxelPass(device, pipes, params, passes, scratch, pass, v, ctx, true)
+      if (held?.capacity !== capacity) {
+        releaseFroxels(held)
+        held = makeFroxelState(device, capacity)
+      }
+      markFroxelPass(device, pipes, params, held, scratch, pass, v, ctx)
     },
     destroy() {
-      releaseFroxelPass(passes, SCENE)
-      releaseFroxelPass(passes, WATER)
+      releaseFroxels(held)
+      held = undefined
     },
   }
 }

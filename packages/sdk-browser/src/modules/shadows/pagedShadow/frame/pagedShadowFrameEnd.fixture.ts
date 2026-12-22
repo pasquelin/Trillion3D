@@ -22,7 +22,7 @@ const OF_OPAQUE = [
 const OF_TARGET = ['suns', 'locals', 'lightGrid', 'capsule', 'hairShadow']
 const OF_MARKING_VIEW = [
   ...['depth', 'normalRough', 'flags', 'view', 'directLights', 'tileLights', 'lightGrid'],
-  ...['lightPagedShadowIds', 'sunMapIds', 'front', 'water', 'hair', 'samples', 'frontSamples'],
+  ...['lightPagedShadowIds', 'sunMapIds', 'hair', 'samples', 'frontSamples'],
 ]
 
 /** A set's frame scratch as an image that drew into `encoder` leaves it (`pagedShadowFrameOf`,

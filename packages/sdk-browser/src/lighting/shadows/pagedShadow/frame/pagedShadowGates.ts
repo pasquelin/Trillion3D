@@ -100,8 +100,3 @@ export const readsTranslucentLocals = (rt: WebgpuPagesRuntime) =>
 /** Whether this image marks shadow pages the translucent and water surfaces read: a sun's, or a local light's that reaches them. */
 export const marksTranslucentPages = (rt: WebgpuPagesRuntime) =>
   marksPages(rt) && (rt.lights.store.shadowedSuns > 0 || readsTranslucentLocals(rt))
-
-/** Whether the front layer's surfaces are written for the marks of the pages its fragments read: some are marked (`marksTranslucentPages`),
- *  and the translucent surfaces' shadow is traced. */
-export const marksFrontPages = (rt: WebgpuPagesRuntime) =>
-  tracesTranslucent(rt) && marksTranslucentPages(rt)

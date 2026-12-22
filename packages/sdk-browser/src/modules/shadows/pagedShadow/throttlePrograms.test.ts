@@ -22,7 +22,7 @@ const PLAIN: PagedShadowLayout = SUNS_LAYOUT
 function markedLevel(throttled: boolean, distanceLevel: number, base: object) {
   const own: Record<number, number> = { 7: 0, 8: 1.5, 9: 3 }
   const run = shaderRun<{ pagedShadowMarkedLevel(...a: unknown[]): number }>(
-    pagedShadowPixelPageMarkingWgsl(PLAIN, false, false, throttled),
+    pagedShadowPixelPageMarkingWgsl(PLAIN, throttled),
     ['pagedShadowMarkedLevel'],
     {
       pagedShadow: { pressureBias: 0.5 },
