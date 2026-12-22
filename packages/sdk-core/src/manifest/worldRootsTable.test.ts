@@ -9,7 +9,8 @@ import {
   worldRootsFixture,
 } from '../../../sdk-browser/src/geometry/hlod/worldRootsPages.fixture.ts'
 import { encodeWorldRoots, encodeWorldRootsDag } from './worldRootsRecords.fixture.ts'
-import { readWorldRoots, readWorldRootsDag } from './worldRootsTable.ts'
+import { readWorldRootsDag } from './worldRootsDag.fixture.ts'
+import { readWorldRoots } from './worldRootsTable.ts'
 import { WORLD_ROOTS_VERSION } from '../contracts/writtenFormats.ts'
 
 const refused = coded('INVALID_CACHE')

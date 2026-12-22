@@ -42,6 +42,7 @@ import {
 } from '../webgpuPlacements.ts'
 import { growRowItems, growRowRoots, rekeyRebound, type Rebound } from './growth.ts'
 import { pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
+import { lacksWorldRows } from '../../frame/prepare/worldRoot.ts'
 import { rebindDeformedWorlds } from '../../modules/deformation/engine.ts'
 import { type PlacementRows } from '../rows/rows.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
@@ -121,7 +122,8 @@ function growWebgpuPlacements(rt: WebgpuPagesRuntime, from: PlacementRows, to: P
   rebindDeformedWorlds(rt, rebound)
   appendAll(setup.blendCopies, copies)
   appendAll(growth.copies, copies)
-  if (growth.roots.length || copies.length) growth.asked = true
+  if (growth.roots.length || copies.length || lacksWorldRows(rt.context, rt.run.gpuSelection))
+    growth.asked = true
 }
 
 /** Roots of a source added to the session in place wait beside those a growth brought, to be
@@ -135,7 +137,12 @@ export function joinGrownRoots(
   const growth = growing(rt)
   appendAll(growth.roots, roots)
   appendAll(growth.copies, copies)
-  if (growth.roots.length || growth.copies.length) growth.asked = true
+  if (
+    growth.roots.length ||
+    growth.copies.length ||
+    lacksWorldRows(rt.context, rt.run.gpuSelection)
+  )
+    growth.asked = true
 }
 
 /** The blended copies waiting to join the pass, taken. */

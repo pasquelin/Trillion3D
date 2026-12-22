@@ -15,7 +15,7 @@ import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
 
 /** The entries queue 0 holds as a cut starts, one `dagPrepare` thread each: without a placement
  *  tree, every placement's root; with one, the tree's top nodes, then each member drawn whatever
- *  the view and each placement of the world DAG (`shader/placementTreeWgsl.ts`). */
+ *  the view (`shader/placementTreeWgsl.ts`). */
 function queueZeroEntries(packed: Partial<Pick<PackedDag, 'worldCount' | 'placementTree'>>) {
   const tree = packed.placementTree
   if (!tree) return Math.max(1, packed.worldCount ?? 0)

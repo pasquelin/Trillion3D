@@ -190,7 +190,7 @@ function writeDescent(rt: WebgpuPagesRuntime, { casters, scene, untested }: Page
 }
 
 /** The cut's tables the casters are judged by, into `world`: a cluster the view does not draw casts
- *  nothing (`worldDraws`); its frame words, where the objects' draw distances lie, a cut without a
+ *  nothing (`worldCovers`); its frame words, where the objects' draw distances lie, a cut without a
  *  world has as well. */
 function writeWorld(
   rt: WebgpuPagesRuntime,

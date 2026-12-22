@@ -391,7 +391,7 @@
   },
   {
     "function": "packages/sdk-browser/src/modules/shadows/pagedShadow/render/renderCandidatesWgsl.ts::pagedShadowRenderCastersWgsl",
-    "lines": 215,
+    "lines": 212,
     "complexity": 4,
     "reason": "A shader assembled in one piece: the shadow maps' casters' candidates in one block text (the records it binds, a caster's object, instance and edge, and `pagedShadowRenderCaster`, which judges a page and keeps a skin's cluster's tight box beside it), its functions sharing the bindings it declares; a session that draws copies changes one expression of it, the copy's centre a block of its own as a skin's tight box is (`pagedShadowTightBox`, its test the one line `tightText` writes), and a piece apart would only cut one program's text in two."
   },

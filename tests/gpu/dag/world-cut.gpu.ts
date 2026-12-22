@@ -30,7 +30,7 @@ function frameOf(s: WorldScene, states: readonly number[]) {
   states.forEach((state, u) => {
     if (state & CELL_DRAW.placements) resident[u] = 1
     if (state & CELL_DRAW.hlod)
-      s.world.pages.forEach((_, rank) => world.hlod[rank] === u && (resident[s.base + rank] = 1))
+      s.world.pages.forEach(({ hlod }, rank) => hlod === u && (resident[s.base + rank] = 1))
   })
   return resident
 }

@@ -5,7 +5,8 @@
  */
 import { uint64Words } from '../../../math/src/scalar/uint64.fixture.ts'
 import type { ClusterGroup, CullingHierarchy } from '../contracts/geometry.ts'
-import { CHAIN_ACTOR, type WorldRoots, type WorldRootsCluster } from './worldRoots.ts'
+import { CHAIN_ACTOR, type WorldRoots } from './worldRoots.ts'
+import type { WorldRootsCluster } from './worldRootsDag.fixture.ts'
 import { WORLD_ROOTS_VERSION } from '../contracts/writtenFormats.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
 

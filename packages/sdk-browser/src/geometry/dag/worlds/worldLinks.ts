@@ -3,11 +3,10 @@
  *
  * The cook builds the world's HLOD chain (`world-roots.dag`, `hlod/chain.rs`): per HLOD
  * cell of each layer, the actor of the next — HLOD 1 per HLOD 0 cell, HLOD 2 per HLOD 1 cell, HLOD 3
- * per HLOD 2 cell —, each its own DAG with its true errors and its own subtree of the world's
- * culling hierarchy (`hlod/chain/merge.rs`). Packed in the one cut as its last root
- * (`geometry/hlod/worldHlod.ts`) — one per placement of its model, each at its pose, all sharing the
- * records and the culling hierarchy, each with its own pages —, it is cut by the one rule at the one
- * threshold, as any primitive.
+ * per HLOD 2 cell —, each its own DAG with its true errors and its own culling hierarchy. An actor
+ * is a placement of the one cut like any object's (`geometry/hlod/worldHlod.ts`) — one per
+ * placement of its model, sharing its records and its hierarchy —, cut by the one rule at the one
+ * threshold.
  *
  * What draws a cell is the HLOD switch: an HLOD actor is
  * visible while it is loaded and the cell its sources stream in is not visible. Per HLOD cell and
@@ -20,27 +19,17 @@
  * wished no more, an HLOD cell each after the warm-up of the actors it is about to draw.
  *
  * Behind the cold records: `LINK_HEADER` words (`LINK_HEADER_AT`), then per placement slot its
- * link — its HLOD 0 cell, or the HLOD cell whose instanced actor it is a row of with `ACTOR_ROW`
- * set (`../../hlod/hlodRows.ts`), the instance of the world DAG it lies in and its file's word,
- * `NO_INDEX` for none; a placement of the world DAG itself names its instance alone —, then per
- * world rank its HLOD cell, read by its rank in any instance, then the states, cell after cell for
- * each instance, then a file word per placement slot, then per node of the world's culling
- * hierarchy the HLOD cell whose actor's subtree holds it, `NO_INDEX` for a node over several actors
- * (`nodeCells`). The descent reads them (`../shader/worldGateWgsl.ts`): a placement neither its
- * file nor its HLOD 0 cell draws opens nothing, an actor's row opens while its cell draws that
- * actor, and a node of an actor whose cell does not draw it is not opened.
+ * link — its HLOD 0 cell, or the HLOD cell whose actor it is, or an instanced row of it, with
+ * `ACTOR_ROW` set (`../../hlod/hlodRows.ts`), the instance of the chain it lies in and its file's
+ * word, `NO_INDEX` for none —, then the states, cell after cell for each instance, then a file word
+ * per placement slot. The descent reads them (`../shader/worldGateWgsl.ts`): a placement neither its
+ * file nor its HLOD 0 cell draws opens nothing, and an actor, like its rows, opens while its cell
+ * draws it.
  *
- * Cost a frame: one word read per placement prepared and per world node tested, and the words that
- * moved written; nothing scans the world.
+ * Cost a frame: one word read per placement prepared, and the words that moved written; nothing
+ * scans the world.
  */
-import {
-  CULL_CHILD_COUNT,
-  CULL_FIRST_CHILD,
-  CULL_FIRST_PAGE,
-  CULL_PAGE_COUNT,
-  type DagCutLinks,
-  type DagRoot,
-} from '../types.ts'
+import type { DagRoot } from '../types.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { chainChildren } from '../../../../../sdk-core/src/manifest/worldRoots.ts'
 import { MARK_BITS } from '../../../visibility/shader/castingMark.ts'
@@ -58,9 +47,8 @@ export function cellChildren(parent: Int32Array) {
   return below
 }
 
-/** The root mark's bit on each placement of the world DAG (`ClusterRoot.mark`): a ray meets none
- *  of it, and the placement tree opens it from queue 0 (`../placement/placementTreePack.ts`), never through a
- *  group. */
+/** The root mark's bit on each HLOD actor's placement (`ClusterRoot.mark`): a ray meets none
+ *  of it, its objects standing in their own placements. */
 export const WORLD_ROOT_MARK = MARK_BITS.worldRoot
 
 /** What an HLOD cell's word draws, bit by bit (`worldFollow.ts`): a visible HLOD 0 cell's
@@ -68,45 +56,47 @@ export const WORLD_ROOT_MARK = MARK_BITS.worldRoot
  *  word is `placements` while its main cell is visible, else zero (`worldFiles.ts`). */
 export const CELL_DRAW = { placements: 1, hlod: 2 } as const
 
-/** The bit of a placement's cell word (`setLink`) that says it is a row of that cell's actor — an
- *  object standing as itself in it (`../../hlod/hlodRows.ts`) —: it draws while the cell draws its
+/** The bit of a placement's cell word (`setLink`) that says it is that cell's actor, or a row of it
+ *  — an object standing as itself in it (`../../hlod/hlodRows.ts`) —: it draws while the cell draws its
  *  actor (`CELL_DRAW.hlod`), and its readiness counts in the actor's. A cell's rank stays below
  *  it. */
 export const ACTOR_ROW = 0x80000000
 
-/** The header's words, before the links, by rank: the first per-rank cell word, the first state
- *  word, the cell count, the first file word, and the word node `c`'s cell lies at less `c` — node
- *  `c` named by its rank in the cut's node table. */
-export const LINK_HEADER_AT = { ranks: 0, states: 1, cells: 2, files: 3, nodes: 4 } as const
+/** The header's words, before the links, by rank: the first state word, the cell count and the
+ *  first file word. */
+export const LINK_HEADER_AT = { states: 0, cells: 1, files: 2 } as const
 /** Words before the links. */
-export const LINK_HEADER = 5
-/** Words a placement's link takes: its HLOD 0 cell, its instance of the world DAG, its file's
- *  word. */
+export const LINK_HEADER = 3
+/** Words a placement's link takes: its HLOD cell, its instance of the chain, its file's word. */
 export const LINK_WORDS = 3
 
-/** The world DAG's placements — one per placement of its model, instance `k` the `k`-th —, each
- *  world rank's HLOD cell, the chain of cells, the links of every placement slot at `linkBase`, the
- *  state words at `stateBase`, `cells` per instance, their host copy `states`, and the file words
- *  at `fileBase`, one per placement slot, their host copy `files`. */
-export type PackedWorld = {
-  /** The placements of the world DAG, instance by instance: every one shares its records, each its
-   *  own pages, pose and residency. */
-  roots: readonly number[]
-  /** Each world rank's HLOD cell. */
-  hlod: Int32Array
-  /** How many HLOD cells the chain holds, the HLOD 0 cells first, each layer after the one below. */
-  cells: number
-  /** Each cell's parent in the chain, -1 for a top cell, its level, and its actor's flags
-   *  (`CHAIN_ACTOR`: built, and whether it asks a warm-up; none for an actor not built). */
+/** The chain of HLOD cells a session switches, whatever actors of it a cut packs: the HLOD 0 cells
+ *  first, each layer after the one below. */
+export type WorldChain = {
+  /** Each cell's parent, -1 for a top cell, its level, and its actor's flags (`CHAIN_ACTOR`: built,
+   *  and whether it asks a warm-up; none for an actor not built). */
   parent: Int32Array
   layer: Uint8Array
   actor: Uint8Array
-  /** Per HLOD cell, the world ranks nothing replaces that wear a page: what must be resident
-   *  before its actor is ready. */
-  rootsOf: readonly number[][]
-  /** Per HLOD cell, the rows its actor places (`WorldRoots.rows`): each must be covered before
-   *  its actor is ready, as a root page must be resident. */
-  rowsOf: Uint32Array
+  /** The rows each cell's actor places (`WorldRoots.rows`): each must be covered before its actor
+   *  is ready, as a root page must be resident. */
+  rows: Uint32Array
+  /** The placements of its model, each its own states: one per row of its pose, one without. */
+  instances: number
+}
+
+/** The chain packed in a cut, each cell's actor placements, the links of every placement slot at
+ *  `linkBase`, the state words at `stateBase`, `cells` per instance, their host copy `states`, and
+ *  the file words at `fileBase`, one per placement slot, their host copy `files`. */
+export type PackedWorld = WorldChain & {
+  /** How many HLOD cells the chain holds. */
+  cells: number
+  /** The placement that is the actor of cell `h` of instance `k` at `k · cells + h`, -1 for none
+   *  packed. */
+  actorAt: Int32Array
+  /** Per HLOD cell, how many ranks of its actor nothing replaces that wear a page: what must be
+   *  resident before its actor is ready. */
+  roots: Uint32Array
   /** `LINK_WORDS` per placement slot (`setLink`). */
   links: Uint32Array
   linkBase: number
@@ -119,106 +109,80 @@ export type PackedWorld = {
   fileBase: number
 }
 
-/** The words the world takes behind the cold records for `worldCount` placement slots, its
- *  `pageCount` ranks and `nodeCount` nodes, `cells` HLOD cells and `instances` placements of its
- *  model. */
-export const worldLinkWords = (
-  worldCount: number,
-  { pageCount, nodeCount }: Pick<DagCutLinks, 'pageCount' | 'nodeCount'>,
-  cells: number,
-  instances: number,
-) => LINK_HEADER + (LINK_WORDS + 1) * worldCount + pageCount + cells * instances + nodeCount
+/** Whether `root` is an HLOD actor: the one rule every reader of the cut's roots tells them by. */
+export const isWorldRoot = <R extends object>(
+  root: R,
+): root is R & Required<Pick<DagRoot, 'hlod'>> => !!(root as Pick<DagRoot, 'hlod'>).hlod
 
-/** Per node of `culling`, the HLOD cell of every rank under it — the cell of the actor whose
- *  subtree holds it (`hlod/chain/merge.rs`) —, `NO_INDEX` for a node over ranks of several cells,
- *  or over none. A node's children lie after it (`page-codec-wasm/src/culling.rs`): one sweep from
- *  the last rolls the cells up. */
-function nodeCells({ nodes, stride }: NonNullable<DagRoot['culling']>, cells: Int32Array) {
-  const count = nodes.length / stride,
-    out = new Uint32Array(count)
-  for (let node = count - 1; node >= 0; node--) {
-    const at = node * stride,
-      children = nodes[at + CULL_CHILD_COUNT],
-      first = children ? nodes[at + CULL_FIRST_CHILD] : nodes[at + CULL_FIRST_PAGE],
-      size = children || nodes[at + CULL_PAGE_COUNT]
-    let cell = size ? (children ? out[first] : cells[first]) : NO_INDEX
-    for (let k = 1; k < size && cell !== NO_INDEX; k++)
-      if ((children ? out[first + k] : cells[first + k]) !== cell) cell = NO_INDEX
-    out[node] = cell
-  }
-  return out
-}
+/** The instance of the chain HLOD actor `root` lies in: the row that places it, 0 without one. */
+export const instanceOf = (root: { readonly placement?: { readonly index: number } }) =>
+  root.placement?.index ?? 0
 
-/** Per HLOD cell of `root`'s `cells`, the ranks nothing replaces that wear a page — its
- *  structure's roots; a world of no group, every actor one cluster, has no structure
- *  (`../../selection/structure.ts`'s `structureIndex`), and each of its pages no parent replaces
- *  is a root —: a root no surface wears is no page (`../../hlod/worldRecords.ts`), never resident,
- *  and nothing to wait for. */
-function cellRoots(root: DagRoot, cells: number) {
-  const rootsOf: number[][] = Array.from({ length: cells }, () => [])
+/** The words `chain` takes behind the cold records for `slots` placement slots. */
+export const worldLinkWords = (slots: number, { parent, instances }: WorldChain) =>
+  LINK_HEADER + (LINK_WORDS + 1) * slots + parent.length * instances
+
+/** The ranks of actor `root` nothing replaces that wear a page — its structure's roots; an actor of
+ *  no group, one cluster, has no structure (`../../selection/structure.ts`'s `structureIndex`), and
+ *  each of its pages no parent replaces is a root —: a root no surface wears is no page
+ *  (`../../hlod/worldRecords.ts`), never resident, and nothing to wait for. */
+export function actorRoots(root: DagRoot) {
   const roots =
     root.structure?.roots ??
     root.pages.flatMap((page, rank) => (page.parentError == null ? [rank] : []))
-  for (const rank of roots) if (root.pages[rank].url) rootsOf[root.hlod!.cells[rank]].push(rank)
-  return rootsOf
+  return Array.from(roots).filter((rank) => root.pages[rank].url)
 }
 
 /**
- * The world DAG of `roots`, packed at its placements `worlds` with `cutLinks`, its words written
- * into the cold table `cold` from `at` for `slots` placement slots — those a growth appends
- * included —: the header, no link until a placement says which cell and file it lies in
- * (`GpuSelection.placeInCell`, `worldFollow.ts`) — a placement of the world DAG naming its
- * instance —, each rank's cell, every state and file word drawing nothing until the host walks
- * them, then each node's cell.
+ * The world's `chain`, packed with its actors among `roots`, its words written into the cold table
+ * `cold` from `at` for `slots` placement slots — those a growth appends included —: the header, each
+ * actor linked to its cell and instance (`linkActors`), no other link until a placement says which
+ * cell and file it lies in (`GpuSelection.placeInCell`, `worldFollow.ts`), then every state and file
+ * word drawing nothing until the host walks them.
  */
 export function packWorldLinks(
+  chain: WorldChain,
   roots: readonly DagRoot[],
-  worlds: readonly number[],
   slots: number,
-  { cutLinks, cold, at }: { cutLinks: readonly DagCutLinks[]; cold: Uint32Array; at: number },
+  { cold, at }: { cold: Uint32Array; at: number },
 ): PackedWorld {
-  const root = roots[worlds[0]],
-    { cells: hlod, parent, layer, actor, rows: rowsOf } = root.hlod!,
-    cells = parent.length,
-    { pageCount, nodeBase } = cutLinks[worlds[0]]
-  const linkBase = at + LINK_HEADER
-  const links = new Uint32Array(LINK_WORDS * Math.max(slots, roots.length)).fill(NO_INDEX)
-  worlds.forEach((w, k) => (links[w * LINK_WORDS + 1] = k))
+  const cells = chain.parent.length,
+    linkBase = at + LINK_HEADER
   // Every word is resolved before the first cut (`worldFollow.ts`, `sync`).
-  const states = new Uint32Array(cells * worlds.length),
+  const links = new Uint32Array(LINK_WORDS * slots).fill(NO_INDEX),
+    states = new Uint32Array(cells * chain.instances),
     files = new Uint32Array(slots)
-  const hlodBase = linkBase + links.length,
-    stateBase = hlodBase + pageCount,
-    fileBase = stateBase + states.length,
-    nodeCellBase = fileBase + files.length
-  cold[at + LINK_HEADER_AT.ranks] = hlodBase
+  const stateBase = linkBase + links.length,
+    fileBase = stateBase + states.length
+  const world: PackedWorld = {
+    ...chain,
+    cells,
+    actorAt: new Int32Array(states.length).fill(-1),
+    roots: new Uint32Array(cells),
+    ...{ links, linkBase, states, stateBase, files, fileBase },
+  }
+  linkActors(world, roots)
   cold[at + LINK_HEADER_AT.states] = stateBase
   cold[at + LINK_HEADER_AT.cells] = cells
   cold[at + LINK_HEADER_AT.files] = fileBase
-  // The cell of node `c` of the cut's node table — the world's from `nodeBase` — at
-  // `nodeCellBase + c - nodeBase`: the word wraps as the shader's sum does.
-  cold[at + LINK_HEADER_AT.nodes] = (nodeCellBase - nodeBase) >>> 0
   cold.set(links, linkBase)
-  cold.set(hlod, hlodBase)
-  cold.set(states, stateBase)
-  cold.set(files, fileBase)
-  cold.set(nodeCells(root.culling!, hlod), nodeCellBase)
-  return {
-    roots: worlds,
-    hlod,
-    cells,
-    parent,
-    layer,
-    actor,
-    rootsOf: cellRoots(root, cells),
-    rowsOf,
-    links,
-    linkBase,
-    states,
-    stateBase,
-    files,
-    fileBase,
-  }
+  return world
+}
+
+/** Each HLOD actor of `roots` is the actor of its cell in the instance its row places. */
+function linkActors(world: PackedWorld, roots: readonly DagRoot[]) {
+  const { links, actorAt, cells, instances } = world
+  roots.forEach((root, w) => {
+    if (!isWorldRoot(root)) return
+    const { cell } = root.hlod,
+      instance = instanceOf(root)
+    if (cell >= cells || instance >= instances)
+      throw new Error(`WORLD_CELL_RANGE: actor of cell ${cell}, instance ${instance}`)
+    world.roots[cell] ||= actorRoots(root).length
+    actorAt[instance * cells + cell] = w
+    links[w * LINK_WORDS] = (cell | ACTOR_ROW) >>> 0
+    links[w * LINK_WORDS + 1] = instance
+  })
 }
 
 /** Placement `w` of `world` linked to cell `cell` (`-1` none), refused when that is no cell of the
@@ -227,7 +191,7 @@ export function packWorldLinks(
  *  cell. */
 export function checkLinkCell(world: PackedWorld, w: number, cell: number, actor = false) {
   if (cell < 0) return
-  if (cell < world.cells && (actor ? world.rowsOf[cell] > 0 : world.layer[cell] === 0)) return
+  if (cell < world.cells && (actor ? world.rows[cell] > 0 : world.layer[cell] === 0)) return
   const kind = actor ? 'cell placing rows' : 'HLOD 0 cell'
   throw new Error(`WORLD_CELL_RANGE: placement ${w} in cell ${cell}, no ${kind} of the chain`)
 }
@@ -249,7 +213,7 @@ export function setLink(
   checkLinkCell(world, w, cell, actor)
   const at = w * LINK_WORDS,
     { links } = world,
-    packed = instance < world.roots.length
+    packed = instance < world.instances
   const h = cell < 0 ? NO_INDEX : actor ? (cell | ACTOR_ROW) >>> 0 : packed ? cell : NO_INDEX,
     f = packed ? file : NO_INDEX,
     k = packed && (h !== NO_INDEX || f !== NO_INDEX) ? instance : NO_INDEX
@@ -260,15 +224,15 @@ export function setLink(
   return true
 }
 
-/** Whether placement `w` is in no cell and no file (a node always loaded, a placement of the world
- *  DAG): it draws whatever the words say. */
+/** Whether placement `w` is in no cell and no file (a node always loaded): it draws whatever the
+ *  words say. */
 export const isUnlinked = ({ links }: PackedWorld, w: number) =>
   links[w * LINK_WORDS] === NO_INDEX && links[w * LINK_WORDS + 2] === NO_INDEX
 
 /** Whether a placement draws, given its link's cell word `h` (`NO_INDEX` for none, `ACTOR_ROW` set
- *  for a row of a cell's actor), the word of that cell in its instance — `cellWord`, zero without a
+ *  for a cell's actor and its rows), the word of that cell in its instance — `cellWord`, zero without a
  *  cell or an instance packed — and the word of its file — `fileWord`, zero without one
- *  (`CELL_DRAW`). A row of a cell's actor draws while its cell draws that actor; any other while its
+ *  (`CELL_DRAW`). An actor and its rows draw while its cell draws it; any other while its
  *  file or its HLOD 0 cell draws its placements. The host's twin of the shaders' `linkDraws`
  *  (`../shader/worldGateWgsl.ts`). */
 const linkDraws = (h: number, cellWord: number, fileWord: number) =>

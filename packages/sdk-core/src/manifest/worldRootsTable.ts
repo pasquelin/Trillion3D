@@ -10,15 +10,7 @@ import { NO_INDEX } from '../../../math/src/constants.ts'
 import { uint64FromWords } from '../../../math/src/scalar/uint64.ts'
 import { hexOfBytes } from '../../../math/src/scalar/hex.ts'
 import { wordsOf } from '../runtime/ownBuffer.ts'
-import type { ClusterGroup, CullingHierarchy } from '../contracts/geometry.ts'
-import {
-  CHAIN_ACTOR,
-  WORLD_ROOTS_BIN,
-  refuseWorldRoots,
-  type WorldRoots,
-  type WorldRootsCluster,
-  type WorldRootsPageFacts,
-} from './worldRoots.ts'
+import { CHAIN_ACTOR, WORLD_ROOTS_BIN, refuseWorldRoots, type WorldRoots } from './worldRoots.ts'
 // The products' version this reader knows, the compiler's: another is refused. A culling node is
 // `CULLING_STRIDE` `f64` (`page-codec-wasm/src/culling.rs`); an actor's row, `WORLD_ROOTS_ROW_BYTES`
 // bytes (`hlod/chain/builds/instanced.rs`).
@@ -330,20 +322,6 @@ export function actorRows(bytes: Uint8Array, count: number, version = WORLD_ROOT
   return { mesh, track, parent, source, matrix }
 }
 
-/** The page facts a cluster record holds at `at`. */
-function pageFacts(view: DataView, at: number): WorldRootsPageFacts {
-  const word = (k: number) => view.getUint32(at + k * 4, true)
-  return {
-    bytes: word(0),
-    vertexCount: word(1),
-    indexCount: word(2),
-    flags: word(3),
-    uncompressedBytes: word(4),
-    residentBytes: word(5),
-    residentOffset: word(6),
-  }
-}
-
 /** `bytes` opened as the world DAG, or `INVALID_CACHE`: its counts, where each record lies, and its
  *  reads. */
 export function openWorldRootsDag(bytes: Uint8Array) {
@@ -366,51 +344,3 @@ export function openWorldRootsDag(bytes: Uint8Array) {
 }
 
 export type WorldRootsDag = ReturnType<typeof openWorldRootsDag>
-
-/**
- * `bytes` as the world DAG, or `INVALID_CACHE`: every world cluster in the cook's rank, in the
- * shape the world stream reads (`WorldRootsCluster`), the group list, its children and outputs
- * naming clusters of the DAG, and the world's culling hierarchy, its nodes naming ranges of those
- * ranks (the cook ranks the clusters in its order, `chain/merge.rs`).
- */
-export function readWorldRootsDag(bytes: Uint8Array) {
-  const dag = openWorldRootsDag(bytes),
-    { view, word, list, clusters: clusterCount } = dag
-  const floats = (at: number, count: number) =>
-    Array.from({ length: count }, (_, i) => view.getFloat64(at + i * 8, true))
-  const clusters: WorldRootsCluster[] = Array.from({ length: clusterCount }, (_, cluster) => {
-    const at = dag.clusterAt(cluster),
-      parentError = view.getFloat64(at + 40, true),
-      parentSphere = floats(at + 80, 4)
-    return {
-      cluster,
-      level: word(at),
-      lodError: view.getFloat64(at + 32, true),
-      sphere: floats(at + 48, 4),
-      parentError: Number.isNaN(parentError) ? null : parentError,
-      parentSphere: Number.isNaN(parentSphere[0]) ? null : parentSphere,
-      min: floats(at + 112, 3),
-      max: floats(at + 136, 3),
-      triangles: word(at + 4),
-      material: word(at + 8),
-      bundle: word(at + 12),
-      offset: word(at + 16),
-      hlod: word(at + 20),
-      page: pageFacts(view, at + 160),
-    }
-  })
-  const groups: ClusterGroup[] = Array.from({ length: dag.groups }, (_, group) => {
-    const at = dag.groupAt(group)
-    const [children, outputs] = [list(at + 4), list(at + 12)]
-    if (!below(children, clusterCount) || !below(outputs, clusterCount))
-      refuseWorldRoots(`group ${group}`)
-    const [error, ...sphere] = floats(at + 24, 5)
-    return { level: word(at), error, sphere, children: [...children], outputs: [...outputs] }
-  })
-  const culling: CullingHierarchy = {
-    stride: CULLING_STRIDE,
-    count: dag.nodes,
-    nodes: floats(dag.nodeAt(0), dag.nodes * CULLING_STRIDE),
-  }
-  return { clusters, groups, culling }
-}

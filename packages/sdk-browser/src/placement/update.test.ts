@@ -249,3 +249,18 @@ test('a row that names the group above its root hands its root the parent it nam
   assert.equal(write([], flip), true)
   assert.deepEqual(seen, [[1, exact]])
 })
+
+// Every HLOD actor of a model's world reads the row that poses it: a move of the row moves each.
+test('a row several HLOD actors read moves every one of them', () => {
+  const rows = createPlacementRows(1)
+  rows.matrices.set(IDENTITY_MATRIX4)
+  rows.live[0] = 1
+  const roots = [0, 1, 2].map((cell) => ({
+    ...{ pages: [], world: placementWorld(rows, 0), placement: { rows, index: 0 } },
+    ...{ parked: true, hlod: { cell, layer: 0 } },
+  })) as unknown as ClusterRoot<unknown>[]
+  const flipped: number[] = []
+  followPlacementRows(roots, rows, 0, 0, (rank) => void flipped.push(rank))
+  assert.deepEqual(flipped.sort(), [0, 1, 2])
+  assert.ok(roots.every(({ parked }) => !parked))
+})

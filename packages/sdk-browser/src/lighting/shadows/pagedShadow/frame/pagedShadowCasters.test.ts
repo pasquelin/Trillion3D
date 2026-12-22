@@ -117,5 +117,5 @@ test('castsIntoMaps reads the roots once one may read otherwise', () => {
   rootWritten(0)
   assert.equal(castsIntoMaps(rt), false)
   selectionRoots.push({ hlod: {}, mark: SHADOWLESS_ROOT })
-  assert.equal(castsIntoMaps(rt), true, "a world DAG's root: its rows say how they cast")
+  assert.equal(castsIntoMaps(rt), true, 'an HLOD actor: its rows say how they cast')
 })

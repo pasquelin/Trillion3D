@@ -75,6 +75,9 @@ while its cell is visible and the cell it stands for is not.
   nearest —, 16 bundles asked at once at most for all held files), so the swap draws them finer
   than their roots.
 - HLOD 0 cell of a non-instanced layer = its main cell's own.
+- Each built cell's actor = one root of the cut per placement of its model, its clusters in ranks of
+  their own (`geometry/hlod/worldRecords.ts`, `worldSelectionRoots`): culled, refined and drawn as any
+  object, gated by its cell's word as its rows are (`geometry/dag/shader/worldGateWgsl.ts`).
 - Actor whose layer asks no cluster DAG (`clusterDag`, off by default for a merged, approximated
   or simplified mesh) = level 0 alone, drawn whole, no error cut (`geometry/hlod/worldHlod.ts`).
 - Objects standing as themselves in an actor (every `instanced` layer object, any other's marked

@@ -89,7 +89,7 @@ test("a server that ignores the Range is read whole once through the page cache:
   assert.equal(roots.reserved(), 0, 'never counted twice')
 })
 
-test('the world DAG names its pages through the one source, from what is held', async (t) => {
+test('the world\u2019s actors name their pages through the one source, from what is held', async (t) => {
   const { clusters, groups, culling } = worldRootsDag()
   const { manifest, ranges, whole } = served(t, { dag: { clusters, groups, culling } })
   const { roots, queue } = await opened(t, manifest)
@@ -100,17 +100,20 @@ test('the world DAG names its pages through the one source, from what is held', 
     [false, false, false, false],
     'decoded, neither is kept in the page cache nor stays catalogued',
   )
-  const dag = roots.dag!
-  assert.equal(dag.pages.length, clusters.length, 'the cook\u2019s clusters, in rank')
+  const actors = roots.dag!.actors,
+    urls = actors.flatMap(({ pages }) => pages.map(({ url }) => url))
+  assert.equal(urls.length, clusters.length, 'the cook\u2019s clusters')
   await roots.hold(0) // cell 0 holds bundles 1 and 3
   const before = ranges.length
-  const pages = await Promise.all(dag.pages.map((page) => queue.readBytes(page.url, queue.signal)))
+  const pages = await Promise.all(urls.map((url) => queue.readBytes(url, queue.signal)))
   assert.deepEqual(
     pages.map((page) => decodeGeometryPage(page).attributes.position[0]),
-    clusters.map(({ level, hlod }) => (level ? (hlod + 1) % 3 : 3 + hlod)),
+    actors.flatMap(({ hlod: { cell }, pages: own }) =>
+      own.map(({ level }) => (level ? (cell + 1) % 3 : 3 + cell)),
+    ),
     'each cluster reads the page at its bundle and offset',
   )
-  assert.ok(ranges.length > before, 'bundles 0 and 2, not held, are read')
+  assert.ok(ranges.length > before, 'the other cells\u2019 bundles, not held, are read')
   assert.deepEqual(roots.held(), [1, 3], 'a page read is not a cell hold')
 })
 

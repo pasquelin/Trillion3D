@@ -57,21 +57,22 @@ test('every page lands in a WebGPU page slot as cooked', async (t) => {
   }
 })
 
-test("a world page is installed after the bundles its bundle lists, their places read in the cook's order", async (t) => {
+test("a world page is installed after the bundle its bundle lists, its own cell's", async (t) => {
   installGpuGlobals()
   const { clusters, groups, culling } = worldRootsDag()
   const { manifest } = served(t, { dag: { clusters, groups, culling } })
   const { roots: hold, queue } = await opened(t, manifest)
   const dag = hold.dag!,
     surface = sourceSurface(drawSourceOf(G.triangleMesh(G.standardSurface())))
-  const [{ pages }] = worldSelectionRoots(dag, [surface], 0)
-  const ofBundle = (bundle: number) => pages.filter((_, rank) => dag.bundleOf[rank] === bundle)
-  // Bundle 3 holds every cell's level 0 page, and lists the root bundles 0, 1 and 2.
-  const children = ofBundle(3)
+  const pages = worldSelectionRoots(dag, [surface], 0).flatMap((root) => root.pages)
+  const ofLevel = (level: number) => pages.filter((page) => page.level === level)
+  // Each cell's level 0 page, whose bundle lists the one of the cell's root.
+  const children = ofLevel(0),
+    roots = ofLevel(1)
   const gpu = fakeDevice(),
     cache = createGpuPageCache(gpu.device, readerOf(queue), { pageBytes: 1024, slots: 6 })
   await cache.prepare()
-  // The streaming's install of bundle 3's pages, its own bookkeeping another pool's (`s.cache`
+  // The streaming's install of those pages, its own bookkeeping another pool's (`s.cache`
   // none): the loads alone, each with its record's list.
   const s = { o: {}, loads: new Set<Promise<void>>() } as unknown as QueueState
   const installed = async () => {
@@ -80,13 +81,12 @@ test("a world page is installed after the bundles its bundle lists, their places
     return children.filter((page) => cache.get(pageAddress(page)))
   }
   assert.deepEqual(await installed(), [], 'none before the bundles it is installed after')
-  // The roots land in their cells' order — bundles 1, 2, then 0 —, a slot each.
-  for (const bundle of [1, 2, 0]) await cache.load(pageAddress(ofBundle(bundle)[0]))
+  // The roots land last cell first, a slot each.
+  for (const root of [...roots].reverse()) await cache.load(pageAddress(root))
   assert.deepEqual(await installed(), children)
-  const starts = [0, 1, 2].map((bundle) => cache.slotWords(pageAddress(ofBundle(bundle)[0])))
   assert.deepEqual(
     dependencyWords(gpu),
-    children.flatMap(() => starts),
-    "each page's list: where bundles 0, 1 and 2 start in the pool, in that order",
+    roots.map((root) => cache.slotWords(pageAddress(root))),
+    "each page's list: where its own cell's root page starts in the pool",
   )
 })

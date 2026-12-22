@@ -6,6 +6,7 @@ import { settleRoot } from './hidden.ts'
 import { markCasting } from '../visibility/shader/castingMark.ts'
 import type { NodeIndex } from '../frame/render/movedNode.ts'
 import type { ViewHidden } from '../frame/render/viewHidden.ts'
+import { isWorldRoot } from '../geometry/dag/worlds/worldLinks.ts'
 
 /** What a pose did to a placement: nothing, a move of one already moving, a first move. */
 export const MOVE_NONE = 0,
@@ -13,14 +14,20 @@ export const MOVE_NONE = 0,
   MOVE_PROMOTED = 2
 
 /** A root that reads a row, its rank among the roots the cut walks, and the owner its row had at
- *  the last follow (`PlacementRows.sources`). */
-export type RowRoot<T> = { root: ClusterRoot<T>; rank: number; owner?: object | null }
+ *  the last follow (`PlacementRows.sources`); the next root that reads the same row, for the rows a
+ *  model's placements pose its world by: every HLOD actor of the world reads each. */
+export type RowRoot<T> = {
+  root: ClusterRoot<T>
+  rank: number
+  owner?: object | null
+  beside?: RowRoot<T>
+}
 
 /** The roots of each instance buffer, by row: built once per root list, which a session keeps. */
 const indexes = new WeakMap<readonly object[], Map<PlacementRows, RowRoot<unknown>[]>>()
 const NO_ROOTS: readonly RowRoot<unknown>[] = []
 
-/** The root that reads each row of `rows`, by row — none at a row no root reads —: the index the
+/** The root that reads each row of `rows` — the last, for one several read (`RowRoot.beside`) —, by row — none at a row no root reads —: the index the
  *  session's root list holds, read at once. */
 export function rowRoots<T>(roots: readonly ClusterRoot<T>[], rows: PlacementRows) {
   let index = indexes.get(roots)
@@ -32,7 +39,8 @@ export function rowRoots<T>(roots: readonly ClusterRoot<T>[], rows: PlacementRow
       if (!placement || roots[rank].retired) continue
       let list = index.get(placement.rows)
       if (!list) index.set(placement.rows, (list = []))
-      list[placement.index] = { root: roots[rank], rank }
+      const beside = isWorldRoot(roots[rank]) ? list[placement.index] : undefined
+      list[placement.index] = { root: roots[rank], rank, ...(beside && { beside }) }
     }
     indexes.set(roots, index)
   }
@@ -78,9 +86,13 @@ export const rootRankOfRow = <T>(
   index: number,
 ) => rowRoots(roots, rows)[index]?.rank ?? -1
 
-/** The root that reads each row of `rows` a root reads, with its rank, in row order. */
-export const rootsOfRows = <T>(roots: readonly ClusterRoot<T>[], rows: PlacementRows) =>
-  rowRoots(roots, rows).filter((entry) => !!entry)
+/** The roots that read each row of `rows` a root reads, with their ranks, in row order. */
+export function rootsOfRows<T>(roots: readonly ClusterRoot<T>[], rows: PlacementRows) {
+  const read: RowRoot<T>[] = []
+  for (const head of rowRoots(roots, rows))
+    for (let entry: RowRoot<T> | undefined = head; entry; entry = entry.beside) read.push(entry)
+  return read
+}
 
 /** A root list's rows were rebound or extended (`growth/growth.ts`): its index is built again
  *  at the next follow. */
@@ -121,9 +133,7 @@ export function followPlacementRows<T>(
   const list = rowRoots(roots, rows)
   let any = false
   const last = Math.min(to, rows.capacity - 1)
-  for (let index = Math.max(0, from); index <= last; index++) {
-    const entry = list[index]
-    if (!entry) continue
+  const follows = (entry: RowRoot<T>, index: number) => {
     const { root, rank } = entry
     const reseated = followOwner(entry, rows.sources?.[index] ?? null, owner)
     const cast = markCasting(root, rowCasting(root.placement!), rank)
@@ -142,8 +152,11 @@ export function followPlacementRows<T>(
     follow?.(rank, distant, reseated, wasParked && !parked)
     // Its rows and box follow the row all the same; a root without a box, or parked before and
     // after, draws nothing that moved.
-    if (move === MOVE_NONE && !cast && !distant && !parented && !flipped && !reseated) continue
+    if (move === MOVE_NONE && !cast && !distant && !parented && !flipped && !reseated) return
     if (root.worldBox && !(wasParked && parked)) any = true
   }
+  for (let index = Math.max(0, from); index <= last; index++)
+    for (let entry: RowRoot<T> | undefined = list[index]; entry; entry = entry.beside)
+      follows(entry, index)
   return any
 }

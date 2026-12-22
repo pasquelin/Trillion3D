@@ -659,7 +659,7 @@ export function lookupsOf(state: PlacementState, rankOfRoot: ReturnType<typeof c
     /**
      * The ranks, in the cut's tables, the roots of placement `id` stand as, in `roots` — the list the
      * placements follow (`cacheRootsOf`): a root of the cut is its place in the list, a stand-in for an
-     * actor of the world DAG (`TrackedRoot.standsFor`) the world DAG's. One for each primitive of its mesh
+     * HLOD actor (`TrackedRoot.standsFor`) the actor's root. One for each primitive of its mesh
      * that is shown, so that a capture draws them all; none for a number that names none.
      */
     ranksOf: (id: number, roots: readonly TrackedRoot[]) =>
