@@ -10,7 +10,8 @@ import { firstImageShown, trackSwapped } from '../../lighting/deferred/compileLe
 import { lightPatternLanding } from '../../modules/lightPatterns/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { ended as sessionEnded } from './lateGraphs.ts'
-import { litNeedsPending, NEEDS } from './surfacePrograms.ts'
+import { NEEDS } from './contractLight.ts'
+import { litNeedsPending } from './surfacePrograms.ts'
 
 /** The compiles a light waits on, each followed once. */
 const followed = new WeakSet<Promise<unknown>>()
