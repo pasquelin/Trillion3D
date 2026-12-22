@@ -20,16 +20,26 @@ import { assertOpensUnderCap } from './view-rows-load.fixture.ts'
 /** The renderer's memory cap, in MB: under the per-placement rows' peak. */
 const CAP_MB = 450
 
-/** Cooks #410's aerial scene under `root`; returns its manifest. */
+/** The most voxels along an axis of a mesh's distance field. The opening reads each field's record,
+ *  never its voxels, and without a GPU those of the 64 ground tiles at the default 256 take about
+ *  twenty minutes of processor time, against half a minute for the rest of the cook. */
+const FIELD_VOXELS = 16
+
+/** Cooks #410's aerial scene under `root`, its distance fields coarse; returns its manifest. */
 async function cookedAerial(root: string) {
   const { gltf, binary } = aerialScene(410, 3600, 600)
-  const cook = { name: 'aerial', ramBudgetMb: 4096, simplification: 'qem-endpoints' }
+  const cook = {
+    name: 'aerial',
+    ramBudgetMb: 4096,
+    simplification: 'qem-endpoints',
+    meshBuild: { distanceFieldMaxResolution: FIELD_VOXELS },
+  }
   return fileURLToPath(await compiled(root, { gltf, bin: binary }, cook))
 }
 
 test(
   'a world of thousands of placements opens and draws under a cap the per-placement rows passed',
-  // Cooked without a GPU on the CI's four cores, its HLOD on the CPU: past five minutes there.
+  // Kept far above what it takes: a loaded machine's wall time says nothing.
   { skip: !existsSync(compiler), timeout: 900_000 },
   async (t) => {
     const root = await mkdtemp(join(tmpdir(), 'view-rows-load-'))
