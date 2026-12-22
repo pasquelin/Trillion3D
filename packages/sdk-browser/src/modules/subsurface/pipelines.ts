@@ -16,6 +16,7 @@ import { hizDepthEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { VECTOR_FORMAT } from '../../post/taa/velocityWgsl.ts'
 import { SUBSURFACE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import {
   SSS_ARGUMENTS,
   SSS_BINDINGS,
@@ -178,23 +179,40 @@ export const subsurfacePrograms = oncePerDevice((device: GPUDevice) => {
 /** The pipelines of a shape. */
 export type ShapePipelines = ReturnType<ReturnType<typeof subsurfacePrograms>['shapes']['of']>
 
-/** 1 where `stage` is not compiled yet, asking for it (the frame is held until it is), 0 where it is. */
-const missing = (stage: { ask(): { readonly ready: boolean } }) => (stage.ask().ready ? 0 : 1)
+/** The programs every shape draws with, and those the sampled scattering adds. */
+const EVERY = [
+  'mark',
+  'lists',
+  'clear',
+  'setupMain',
+  'setupPass',
+  'argsTiles',
+  'recombineTile',
+  'copyTile',
+  'horizontal',
+  'vertical',
+] as const satisfies readonly (keyof ShapePipelines)[]
+const SAMPLED = [
+  'mip',
+  'sampled',
+  'variance',
+  'argsScatter',
+] as const satisfies readonly (keyof ShapePipelines)[]
 
-/** Whether the programs of `shape` are compiled, asking for each of them (the frame is held until they are); a frame's ask makes
- *  nothing. */
-export function subsurfaceReady(shape: SubsurfaceShape, p: ShapePipelines) {
-  let left =
-    missing(p.mark) +
-    missing(p.lists) +
-    missing(p.clear) +
-    missing(p.setupMain) +
-    missing(p.setupPass) +
-    missing(p.argsTiles) +
-    missing(p.recombineTile) +
-    missing(p.copyTile)
-  if (!shape.forceSeparable)
-    left += missing(p.mip) + missing(p.sampled) + missing(p.variance) + missing(p.argsScatter)
-  left += missing(p.horizontal) + missing(p.vertical)
-  return left === 0
+/** Whether the programs of `shape` are compiled, each missing one asked: `held`, the frame waits for it; else it is swapped in
+ *  (`programSwapped`), its landing told `gate`. All of them at once; a frame's ask makes nothing. */
+export function subsurfaceReady(
+  shape: SubsurfaceShape,
+  p: ShapePipelines,
+  device: GPUDevice,
+  gate: LandingGate,
+  held: boolean,
+) {
+  let ready = true
+  const count = EVERY.length + (shape.forceSeparable ? 0 : SAMPLED.length)
+  for (let at = 0; at < count; at++) {
+    const stage = p[at < EVERY.length ? EVERY[at] : SAMPLED[at - EVERY.length]]
+    if (!(held ? stage.ask().ready : programSwapped(device, stage, gate))) ready = false
+  }
+  return ready
 }

@@ -45,8 +45,8 @@ type LitVariantsOptions<P> = {
  * scene that passes `TILE_LIGHTS` lights, or whose light takes a shadow or is a rectangle, finds
  * its program ready as soon as a single program would have been, and never falls back to the
  * unlit view where one program would not. A scene whose surfaces carry no lobe never compiles the
- * lobe code: a lobe that appears later asks for its program then, its frames held meanwhile, never
- * lit by a lobeless one (`askLobedPrograms`). No frame waits for that twin (`settle`) nor is
+ * lobe code: a lobe that appears later waits off the image for its program (`landing`), and a row
+ * that wears one all the same holds the frames, never lit by a lobeless one (`askLobedPrograms`). No frame waits for that twin (`settle`) nor is
  * redrawn at its arrival (`onReady`) until one asks for it. A failed compile is said (`onFailure`) once, never retried; a failed twin stands in
  * for by the program with every code path, compiled then.
  *
@@ -183,20 +183,24 @@ class LitVariantTable<P> {
    *  first, else without —: each step serves more scenes than the one before, the last the one
    *  with every code path; for a narrow frame the narrow programs, then the wide ones, which walk
    *  the same lists over a light array of any length (the wide twin a narrow program compiles
-   *  beside it lights a narrow scene whose light comes to take a shadow, never the unlit view). */
+   *  beside it lights a narrow scene whose light comes to take a shadow, never the unlit view).
+   *  A program whose toon pipelines still compile is lent only where no other serves (`lights`). */
   lending(bounce: boolean, narrow: boolean, set: number) {
-    return (
-      this.lendingOf(bounce, narrow, set) ??
-      (narrow ? this.lendingOf(bounce, false, set) : undefined)
-    )
+    const closest = this.lendingOf(bounce, narrow, set)
+    if (!narrow || (closest && lights(closest))) return closest
+    const wide = this.lendingOf(bounce, false, set)
+    return closest && !(wide && lights(wide)) ? closest : wide
   }
   /** The best program of one width ready to serve a frame of cuts `set` (`lending`). */
   private lendingOf(bounce: boolean, narrow: boolean, set: number) {
+    let closest: P | undefined
     for (const own of servingOf(set)) {
       const slot = this.variants.get(slotOf(narrow, own))
       const program = slot && (slot[+bounce].program ?? slot[0].program)
-      if (program) return program
+      if (program && lights(program)) return program
+      closest ??= program
     }
+    return closest
   }
   /** A frame asks for this program: it compiles, and its arrival redraws (`onReady`). A failed one
    *  asks for its stand-in in its place, which the frame then waits for. */
@@ -279,6 +283,10 @@ function litTable(
     { onReady, onFailure, dispose: (program) => program.release(), labelOf },
   )
 }
+
+/** Whether a compiled program lights a frame at once: one that writes the toon data waits for its toon
+ *  pipelines (`ToonProgram.toonReady`). */
+const lights = (program: object) => (program as Partial<ToonProgram>).toonReady !== false
 
 /** The lit programs of one table. */
 type LitTable<P> = ReturnType<typeof createLitVariants<P>>
@@ -398,6 +406,35 @@ export function litResolver<P extends ToonProgram>(
   })
 }
 
+type ContractTable = ReturnType<typeof litTable>
+
+/** The tables of the lit programs a lighting makes (`litTable`), `tableOf` making one: the plain one
+ *  at once, each other at its first ask; all settled and given back together. */
+function litTables(
+  tableOf: (skyShadowing: boolean, capsule: boolean, toon: boolean) => ContractTable,
+) {
+  const plain = tableOf(false, false, false)
+  // The tables that hold the code of the sky light's occlusion, of the indirect body shadows and of the toon data, by which of the three they hold, each made at the first image that asks.
+  const others = new Map<string, ContractTable>()
+  const tableFor = (skyShadowing: boolean, capsule: boolean, toon: boolean) => {
+    if (!skyShadowing && !capsule && !toon) return plain
+    const key = `${skyShadowing}${capsule}${toon}`
+    let table = others.get(key)
+    if (!table) others.set(key, (table = tableOf(skyShadowing, capsule, toon)))
+    return table
+  }
+  return {
+    plain,
+    tableFor,
+    settle: () =>
+      Promise.all([plain.settle(), ...[...others.values()].map((t) => t.settle())]).then(() => {}),
+    release() {
+      plain.release()
+      for (const table of others.values()) table.release()
+    },
+  }
+}
+
 /**
  * The lighting passes' lit programs (`createLitVariants`): the sun's, the local lights' and the
  * indirect light's passes (`createLitProgram`) at each key. The program without bounce has a
@@ -415,16 +452,7 @@ export function createContractVariants(
 ) {
   const tableOf = (skyShadowing: boolean, capsule: boolean, toon: boolean) =>
     litTable(device, bindings, { skyShadowing, capsule, toon }, { onReady, onFailure }, ready)
-  const plain = tableOf(false, false, false)
-  // The tables that hold the code of the sky light's occlusion, of the indirect body shadows and of the toon data, by which of the three they hold, each made at the first image that asks.
-  const others = new Map<string, ReturnType<typeof tableOf>>()
-  const tableFor = (skyShadowing: boolean, capsule: boolean, toon: boolean) => {
-    if (!skyShadowing && !capsule && !toon) return plain
-    const key = `${skyShadowing}${capsule}${toon}`
-    let table = others.get(key)
-    if (!table) others.set(key, (table = tableOf(skyShadowing, capsule, toon)))
-    return table
-  }
+  const { plain, tableFor, settle, release } = litTables(tableOf)
   const resolveLit = litResolver(plain, tableFor, onReady)
   /** The name of the program the last `awaited` returned the compile of (`awaitedLabel`). */
   let awaitedName: string | undefined
@@ -446,6 +474,13 @@ export function createContractVariants(
       awaitedName = pending ? awaiting?.label : undefined
       return pending
     },
+    /** What is still in flight before a frame asking for this program is lent it, for a caller no
+     *  frame waits on: started, never asked — `awaited` asks the toon pipelines, the frame held —;
+     *  none once lent, or refused. */
+    landing(...key: Parameters<typeof resolveLit>) {
+      const { pending, asking } = resolveLit(...key)
+      return pending ?? asking?.toonLanded?.()
+    },
     /** The name of the program whose compile the last `awaited` returned (`Variant.label`), read of
      *  that one asking resolution — its stand-in's once the asked one failed —; none where it
      *  returned none. */
@@ -454,11 +489,7 @@ export function createContractVariants(
     precompile(bounce: boolean, key: ContractKey, toon = false) {
       return tableFor(false, false, toon).precompile(bounce, key)
     },
-    settle: () =>
-      Promise.all([plain.settle(), ...[...others.values()].map((t) => t.settle())]).then(() => {}),
-    release() {
-      plain.release()
-      for (const table of others.values()) table.release()
-    },
+    settle,
+    release,
   }
 }
