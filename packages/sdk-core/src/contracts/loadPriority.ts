@@ -29,8 +29,10 @@ export type LoadPriorityWord = keyof typeof LOAD_PRIORITY
  *  lowest). */
 export type LoadPriority = LoadPriorityWord | number
 
-/** The range of the scale, both ends included. */
-export const LOAD_PRIORITY_RANGE = [LOAD_PRIORITY.critical, LOAD_PRIORITY.deferred] as const
+/** The range of the scale, both ends included; made in a call marked pure, so that a bundle that
+ *  never reads it drops the scale. */
+export const LOAD_PRIORITY_RANGE = /* @__PURE__ */ (() =>
+  [LOAD_PRIORITY.critical, LOAD_PRIORITY.deferred] as const)()
 
 /** What a priority takes, in words: the one refusal's text. */
 export const LOAD_PRIORITY_TAKES =
