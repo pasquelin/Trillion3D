@@ -344,6 +344,29 @@ function pageFacts(view: DataView, at: number): WorldRootsPageFacts {
   }
 }
 
+/** `bytes` opened as the world DAG, or `INVALID_CACHE`: its counts, where each record lies, and its
+ *  reads. */
+export function openWorldRootsDag(bytes: Uint8Array) {
+  const file = opened(bytes, 'WRTD', DAG_HEADER, (w) => {
+    const records = DAG_HEADER + w(8) * CLUSTER + w(12) * GROUP + w(20) * NODE
+    if (records + w(16) * 4 !== bytes.byteLength) refuseWorldRoots('DAG length')
+    if (w(8) > 0 && w(20) === 0) refuseWorldRoots('a DAG without its culling hierarchy')
+    return records
+  })
+  const [clusters, groups, nodes] = [8, 12, 20].map(file.word)
+  const groupsAt = DAG_HEADER + clusters * CLUSTER,
+    nodesAt = groupsAt + groups * GROUP
+  return {
+    ...file,
+    ...{ clusters, groups, nodes },
+    clusterAt: (cluster: number) => DAG_HEADER + cluster * CLUSTER,
+    groupAt: (group: number) => groupsAt + group * GROUP,
+    nodeAt: (node: number) => nodesAt + node * NODE,
+  }
+}
+
+export type WorldRootsDag = ReturnType<typeof openWorldRootsDag>
+
 /**
  * `bytes` as the world DAG, or `INVALID_CACHE`: every world cluster in the cook's rank, in the
  * shape the world stream reads (`WorldRootsCluster`), the group list, its children and outputs
@@ -351,17 +374,12 @@ function pageFacts(view: DataView, at: number): WorldRootsPageFacts {
  * ranks (the cook ranks the clusters in its order, `chain/merge.rs`).
  */
 export function readWorldRootsDag(bytes: Uint8Array) {
-  const { view, word, list } = opened(bytes, 'WRTD', DAG_HEADER, (w) => {
-    const records = DAG_HEADER + w(8) * CLUSTER + w(12) * GROUP + w(20) * NODE
-    if (records + w(16) * 4 !== bytes.byteLength) refuseWorldRoots('DAG length')
-    if (w(8) > 0 && w(20) === 0) refuseWorldRoots('a DAG without its culling hierarchy')
-    return records
-  })
-  const clusterCount = word(8)
+  const dag = openWorldRootsDag(bytes),
+    { view, word, list, clusters: clusterCount } = dag
   const floats = (at: number, count: number) =>
     Array.from({ length: count }, (_, i) => view.getFloat64(at + i * 8, true))
   const clusters: WorldRootsCluster[] = Array.from({ length: clusterCount }, (_, cluster) => {
-    const at = DAG_HEADER + cluster * CLUSTER,
+    const at = dag.clusterAt(cluster),
       parentError = view.getFloat64(at + 40, true),
       parentSphere = floats(at + 80, 4)
     return {
@@ -381,21 +399,18 @@ export function readWorldRootsDag(bytes: Uint8Array) {
       page: pageFacts(view, at + 160),
     }
   })
-  const groupsAt = DAG_HEADER + clusterCount * CLUSTER
-  const groups: ClusterGroup[] = Array.from({ length: word(12) }, (_, group) => {
-    const at = groupsAt + group * GROUP
+  const groups: ClusterGroup[] = Array.from({ length: dag.groups }, (_, group) => {
+    const at = dag.groupAt(group)
     const [children, outputs] = [list(at + 4), list(at + 12)]
     if (!below(children, clusterCount) || !below(outputs, clusterCount))
       refuseWorldRoots(`group ${group}`)
     const [error, ...sphere] = floats(at + 24, 5)
     return { level: word(at), error, sphere, children: [...children], outputs: [...outputs] }
   })
-  const nodesAt = groupsAt + word(12) * GROUP,
-    count = word(20)
   const culling: CullingHierarchy = {
     stride: CULLING_STRIDE,
-    count,
-    nodes: floats(nodesAt, count * CULLING_STRIDE),
+    count: dag.nodes,
+    nodes: floats(dag.nodeAt(0), dag.nodes * CULLING_STRIDE),
   }
   return { clusters, groups, culling }
 }
