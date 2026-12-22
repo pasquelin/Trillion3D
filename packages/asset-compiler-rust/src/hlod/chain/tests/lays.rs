@@ -47,7 +47,7 @@ fn laid(shared: bool) -> (Vec<Vec<u8>>, (usize, usize)) {
         let classes = crate::hlod::flatten::merge::classes(source.0, &materials, (&[], &[]));
         let building = builder((&library, &classes), (&o, &hlod), None);
         let (cooked, actors) = cooked_by(&instances, &chain, &building)?;
-        let mut bytes = vec![cooked.payload, cooked.table, cooked.dag];
+        let mut bytes = vec![cooked.payload, cooked.table];
         bytes.extend(actors.iter().map(actor_bytes));
         Ok::<_, crate::CompilerError>((bytes, library.lays.counts()))
     });
