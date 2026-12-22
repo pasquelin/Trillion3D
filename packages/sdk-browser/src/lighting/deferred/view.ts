@@ -204,8 +204,8 @@ function termWrites({ device, buffer, packed }: ViewBuffer) {
       QUAD[3] = mode
       writeWords(device, buffer, packed, AT.viewProbes, QUAD)
     },
-    /** What the lit passes' contact shadows' rays read of the view (`VIEW_LAYOUT`): the matrix the surfaces
-     *  were drawn with, and the camera's forward axis with the tangent of half its vertical field (1
+    /** What the contact shadows' rays, and every pass that takes a point's clip w or its depth along the view, read of
+     *  the view (`VIEW_LAYOUT`): the matrix the surfaces were drawn with, and the camera's forward axis with the tangent of half its vertical field (1
      *  under an orthographic camera). Their words alone are written, when they change. */
     writeContactShadows(viewProjection: ArrayLike<number>, contact: ArrayLike<number>) {
       writeWords(device, buffer, packed, AT.viewProjection, viewProjection)

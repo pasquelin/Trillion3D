@@ -23,7 +23,7 @@ import { pixelToNdc, unprojectPoint } from '../../../../math/src/wgsl/projection
  *  lighting then leaves as it is; `writeViewProbes`); `surface` the surfaces' render pixels per display
  *  pixel on each axis (`xy`) and their last pixel (`zw`), where the composition reads a debug view's
  *  as-is pixel (`view.ts`, `writeSource`); `viewProjection` the matrix the surfaces were drawn with, the
- *  inverse of `inverseViewProjection`'s, which the contact shadows' rays project by; `contact` the camera's
+ *  inverse of `inverseViewProjection`'s, which a point is projected by; `contact` the camera's
  *  forward axis (`xyz`, unit) and the tangent of half its vertical field (`w`, 1 under an orthographic
  *  camera) (`writeContactShadows`); `reflection` the look of the light a surface reflects, the contrast it is raised to about the mid grey (`x`) and the
  *  scale it is multiplied by (`y`), before the environment BRDF weighs it (`writeReflectionLook`; `zw` unused). The environment's irradiance and fog travel with the lights. */

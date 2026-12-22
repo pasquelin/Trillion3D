@@ -13,12 +13,6 @@ import { viewProj } from '../../frame/backend/helpers.ts'
 export const castsContactShadows = (rt: WebgpuPagesRuntime) =>
   rt.lights.store.contacts > 0 || (!!rt.gpu.surfaces?.hasSubsurface && wantsPixelModels(rt))
 
-/** Whether the lit passes' view carries what the contact shadows' rays project by: the opaque passes cast rays
- *  (`castsContactShadows`), or the translucent programs hold the code for the surfaces that ask
- *  (`BlendModePipelines.scene`). */
-export const readsContactView = (rt: WebgpuPagesRuntime) =>
-  castsContactShadows(rt) || !!rt.vis.blendPipelines?.scene?.contact
-
 /** The camera's forward axis and the tangent of half its vertical field, a vec4 (`View.contact`). */
 const CONTACT: [number, number, number, number] = [0, 0, -1, 1]
 
@@ -30,8 +24,8 @@ export function contactViewOf(cam: EngineCamera): Readonly<typeof CONTACT> {
   return CONTACT
 }
 
-/** Hands the lit passes what their contact shadows' rays read of the view: the matrix the surfaces were
- *  drawn with, the camera's forward axis and the tangent of half its field. */
+/** Hands the lighting's view, at every image, the matrix the surfaces were drawn with, the camera's forward
+ *  axis and the tangent of half its field: the contact shadows' rays read them, and other passes besides. */
 export function setContactShadowView(
   deferred: Pick<NonNullable<WebgpuPagesRuntime['gpu']['deferred']>, 'setContactShadows'>,
   cam: EngineCamera,
