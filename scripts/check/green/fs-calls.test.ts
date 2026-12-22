@@ -31,14 +31,24 @@ test('a call tells what it learns of a file before what it makes of it', () => {
   ])
   assert.deepEqual(effectsOf('appendFile', ['a']), [
     ['look', 'content', 'a'],
+    ['look', 'stat', 'a'],
     ['made', 'a'],
   ])
-  assert.deepEqual(effectsOf('open', ['a', () => {}]), [['look', 'content', 'a']])
+  assert.deepEqual(effectsOf('open', ['a', () => {}]), [
+    ['look', 'content', 'a'],
+    ['look', 'stat', 'a'],
+  ])
   assert.deepEqual(effectsOf('openSync', ['a', 'r+']), [
     ['look', 'content', 'a'],
+    ['look', 'stat', 'a'],
     ['made', 'a'],
   ])
   assert.equal(effectsOf('openSync', ['a', 2]), null)
+  assert.deepEqual(effectsOf('mkdir', ['a', { recursive: true }]), [
+    ['look', 'exists', 'a'],
+    ['made', 'a'],
+  ])
+  assert.deepEqual(effectsOf('symlinkSync', ['a', 'b']), [['look', 'exists', 'b']])
   assert.deepEqual(effectsOf('readdirSync', ['a', { recursive: true }]), [['look', 'tree', 'a']])
   assert.equal(effectsOf('glob', ['a']), null)
 })

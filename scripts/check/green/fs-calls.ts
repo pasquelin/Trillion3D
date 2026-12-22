@@ -3,8 +3,8 @@
 // and the test that calls it is never recorded green: a new Node.js version cannot open a hole.
 
 /** What a program learns of a path: the bytes under it, its times and size (`stat` follows a link,
- *  `lstat` does not), whether it is there, that it is not (`absent`), the names in a folder or in a whole tree, the path a link
- *  leads to. */
+ *  `lstat` does not), whether it is there, that it is not (`absent`), the names in a folder or in a
+ *  whole tree, the path a link leads to. */
 export type Look = 'content' | 'stat' | 'lstat' | 'exists' | 'absent' | 'names' | 'tree' | 'real'
 
 /** What one call does to a path, in order: it learns something of it, or it makes it (writes,
@@ -16,7 +16,11 @@ type Call = (args: readonly unknown[]) => readonly Effect[] | null
 const look =
   (kind: Look): Call =>
   ([path]) => [['look', kind, path]]
-const make: Call = ([path]) => [['made', path]]
+/** Makes or removes a path, which works or not by what is there. */
+const make: Call = ([path]) => [
+  ['look', 'exists', path],
+  ['made', path],
+]
 const nothing: Call = () => []
 
 const option = (options: unknown, name: string): unknown =>
@@ -26,12 +30,14 @@ const option = (options: unknown, name: string): unknown =>
  *  the others on its bytes. Flags given as a number are not read: unknown. */
 function opened(path: unknown, flags: unknown): readonly Effect[] | null {
   if (typeof flags !== 'string') return null
-  if (flags.startsWith('r') && !flags.includes('+')) return [['look', 'content', path]]
   if (flags === 'w' || flags === 'w+') return [['made', path]]
-  return [
-    ['look', flags.startsWith('w') ? 'exists' : 'content', path],
-    ['made', path],
-  ]
+  if (flags.startsWith('w')) return make([path])
+  // An open file tells its times too, through its number or its handle.
+  const read = [
+    ['look', 'content', path],
+    ['look', 'stat', path],
+  ] as const
+  return flags.startsWith('r') && !flags.includes('+') ? read : [...read, ['made', path]]
 }
 
 const listed: Call = ([path, options]) => [
@@ -43,6 +49,12 @@ const copied: Call = ([from, to]) => [
   ['made', to],
 ]
 
+/** A copy that may refuse to replace what is there (`COPYFILE_EXCL`, `errorOnExist`, `force`). */
+const copiedUnless: Call = ([from, to, how]) => [
+  ...(typeof how === 'number' || typeof how === 'object' ? make([to])!.slice(0, 1) : []),
+  ...copied([from, to])!,
+]
+
 const CALLS: Readonly<Record<string, Call>> = {
   readFile: look('content'),
   createReadStream: look('content'),
@@ -50,7 +62,8 @@ const CALLS: Readonly<Record<string, Call>> = {
   stat: look('stat'),
   lstat: look('lstat'),
   exists: look('exists'),
-  access: look('exists'),
+  // What may be done with a file is in its mode.
+  access: ([path, mode]) => [['look', typeof mode === 'number' && mode ? 'stat' : 'exists', path]],
   readlink: look('real'),
   realpath: look('real'),
   readdir: listed,
@@ -60,11 +73,12 @@ const CALLS: Readonly<Record<string, Call>> = {
   createWriteStream: ([path, options]) => opened(path, option(options, 'flags') ?? 'w'),
   appendFile: ([path]) => opened(path, 'a'),
   truncate: ([path]) => opened(path, 'a'),
-  copyFile: copied,
-  cp: copied,
-  link: copied,
+  copyFile: copiedUnless,
+  cp: copiedUnless,
+  link: ([from, to]) => copiedUnless([from, to, {}]),
   rename: ([from, to]) => [...copied([from, to])!, ['made', from]],
-  symlink: ([, path]) => [['made', path]],
+  // Never the test's own: what is read through a link is what it leads to.
+  symlink: ([, path]) => [['look', 'exists', path]],
   mkdir: make,
   rm: make,
   rmdir: make,
