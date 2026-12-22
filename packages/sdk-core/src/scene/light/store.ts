@@ -196,7 +196,7 @@ function lightReaders(table: LightTable, simple: SimpleLights) {
   }
 }
 
-/** What changes the table. */
+/** What the host and the view change of the table: its lights, its scene, the view's settings. */
 function writers(table: LightTable, simple: SimpleLights) {
   return {
     /** Sets what the host asks to see; whether it changed. */
@@ -241,6 +241,12 @@ function writers(table: LightTable, simple: SimpleLights) {
     /** Folds the lights' draw ranges with the view's settings: the draw lanes of every light are written again
      *  when they differ from the last fold (`setTableRangeView`). */
     setRangeView: (view: LightRangeView) => setTableRangeView(table, view),
+  }
+}
+
+/** What each part of the frame records in the lanes of a light's slot, changing nothing else of it. */
+function slotWriters(table: LightTable) {
+  return {
     /** Records whether the view draws the light of `slot` (`lightDrawn`) in its kind word, without a change of the lights: whether it
      *  changed (`assignDrawn`). */
     assignDrawn: (slot: number, drawn: boolean) => assignDrawn(table, slot, drawn),
@@ -279,6 +285,7 @@ export function createSceneLightStore() {
       setSimpleLights: simple.set,
     },
     writers(table, simple),
+    slotWriters(table),
     table.kinds.counts,
     airReads(table.suns.air),
   )

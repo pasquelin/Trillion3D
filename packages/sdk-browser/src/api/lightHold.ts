@@ -24,10 +24,9 @@ const ASKS = [
 const movesAsks = (light: SceneLight, patch: Patch) =>
   ASKS.some((field) => field in patch && patch[field] !== light[field])
 
-/** The writes of lights over `store`. `lands` starts the programs an image with a light binds: whether
- *  one still compiles, `ended` then called once it landed or was refused. `notify`, told of each write that
- *  changed the store. */
-export function createLightHold(
+/** The lights held and how a write goes to the store or waits: `held`, `written`, `put`
+ *  (`createLightHold`, whose arguments these are). */
+function heldWrites(
   store: () => SceneLightStore,
   lands: (light: SceneLight, ended: () => void) => boolean,
   notify: () => void,
@@ -79,6 +78,18 @@ export function createLightHold(
     held.delete(id)
     if (changed) notify()
   }
+  return { held, written, put }
+}
+
+/** The writes of lights over `store`. `lands` starts the programs an image with a light binds: whether
+ *  one still compiles, `ended` then called once it landed or was refused. `notify`, told of each write that
+ *  changed the store. */
+export function createLightHold(
+  store: () => SceneLightStore,
+  lands: (light: SceneLight, ended: () => void) => boolean,
+  notify: () => void,
+) {
+  const { held, written, put } = heldWrites(store, lands, notify)
   return {
     add(light: SceneLight) {
       const { id } = light
