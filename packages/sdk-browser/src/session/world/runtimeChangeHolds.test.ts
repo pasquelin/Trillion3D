@@ -17,7 +17,7 @@ import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
-import { particleSetOf } from '../../modules/particles/particleSet.fixture.ts'
+import { particleSetOf } from '../../modules/particles/kit.fixture.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { DESKTOP, ledFrames, ledgerOf } from './programsAhead.fixture.ts'
 
