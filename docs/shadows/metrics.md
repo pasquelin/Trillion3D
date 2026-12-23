@@ -87,14 +87,15 @@ receiver's plane (depth with the normal), the normal, the shadow value. Pixels w
 ## The penumbra of a sun of no ray
 
 Where the suns trace no ray (`shadowRayCountDirectional` 0, every level's default), their filtered read draws an
-edge one to two pixels wide; the penumbra their disk spreads (`angularRadius`) is drawn in the screen once the masks hold
-every shadow laid before the denoise, whatever `shadowDenoise` says (`pagedShadow/denoise/penumbraWgsl.ts`, the pass
-`pagedShadow.denoise` on the tiles of `pagedShadow.denoise.tiles`): its half width across the light the mean occluder distance of the
-shadowed pixels whose penumbra reaches the pixel times the tangent of the sun's angular radius, up to a tile (8
-pixels), hard at the contact. Its price: a 4-byte store a pixel a sun in the projection (the occluder's distance, a
-layer of the suns' mask past theirs: 4 bytes a pixel a sun of memory), the tile pass's read of the shares, and on the
-pixels of the listed tiles 17 shares read, with the distance, depth and normal of the shadowed ones, then 16 shares,
-depths and normals, about 1300 operations; two scratch layers a sun.
+edge one to two pixels wide. Where their disk (`angularRadius`) spreads a penumbra, the share is read again as the part
+of the disk the map hides (`trace/traceDiskWgsl.ts`), whatever `shadowDenoise` says: pass `pagedShadow.projection.disks`,
+on the tiles `pagedShadow.denoise.tiles` lists from the words the projection wrote of them, each with the reach of its
+widest penumbra, 32 pixels at most. Eight half lines of the disk, six texels of the map each: every texel hides the rings
+its own height covers, and the share is what their union leaves. Two occluders of different heights over one pixel so keep
+a penumbra each. The half lines turn with the pixel's blue noise where the temporal antialiasing averages the images,
+and stay still elsewhere. Its price, on the pixels of the listed tiles alone: 48 texels of the pool a sun, and a word of the
+page table where a half line leaves its page; no layer of the mask, no scratch image, no copy. The map keeps the occluder
+nearest the sun: one wholly under another is not seen past it.
 
 ## The prefiltered distant shadow
 
@@ -168,7 +169,7 @@ frames (`statsAccumulate.ts`). While not 0, each frame with shadow maps appends 
 requested, kept static and dynamic, cleared for maps drawn cached, newly granted, empty, left to the
 offset's cull, cleared for maps drawn uncached, overflow flags; `pagedShadowAccumulateStats`). Above 0 it stops after that many frames; negative goes on
 until set back to 0; a new value restarts. Rows (at most 524 288) are reported as a CSV in the
-engine diagnostic `shadow-stats`. 
+engine diagnostic `shadow-stats`.
 
 ```ts
 world.shadows = { shadowAccumulateStats: 600 } // ten seconds at 60 images a second, then the CSV
@@ -254,7 +255,7 @@ Froxel marking leaves one-page-map lights to the coarse marking, culls no pixel 
 light, takes no page dilation and marks no translucent front layer page. With
 `thinWaterDepthPrepass`, a second pass over the water's pixels (`pagedShadowBuildFroxels` over the
 water's depth, own grid and list) marks the suns' pages alone: the water takes no local-light
-shadow. A list takes at most a froxel per view pixel, held to the device's binding. 
+shadow. A list takes at most a froxel per view pixel, held to the device's binding.
 
 ## The projection is two passes
 
@@ -329,8 +330,6 @@ object casts no dynamic shadow of its own. The main camera's view does not draw 
 body (`hiddenFromViews`, `geometry/selection/viewFilter.ts`); shadow maps do. An object casting
 while hidden (`castHiddenShadow`) is likewise taken from every view's cut; cuts with no view filter
 (reflections', indirect light) know neither.
-
-
 
 ## The static layer is merged after the raster
 
