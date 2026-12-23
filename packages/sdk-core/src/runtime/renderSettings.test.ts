@@ -77,6 +77,20 @@ test('a hook runs once per change of the resolved value, never for a hidden writ
   assert.deepEqual(seen, [false, true], 'a removed hook hears nothing')
 })
 
+test('a source hook runs as the source changes, the value the same', () => {
+  const settings = createRenderSettings(TABLE)
+  let heard = 0
+  settings.watchSource('glow', () => void heard++)
+  settings.set('glow', false, 'quality')
+  settings.set('glow', false, 'page')
+  assert.equal(heard, 2)
+  settings.set('glow', true, 'page')
+  settings.set('glow', true, 'quality')
+  assert.equal(heard, 2, 'the page’s still')
+  settings.clear('glow', 'page')
+  assert.equal(heard, 3)
+})
+
 test('a value out of its entry is refused, and an editor setting is the editor’s alone', () => {
   const settings = createRenderSettings(TABLE)
   assert.throws(() => settings.set('rays', 0, 'page'), /RENDER_SETTING_VALUE/)

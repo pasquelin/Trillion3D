@@ -4,7 +4,7 @@
 // by the module's stop and wake tests and the set's move's (`shadowsStop.test.ts`,
 // `shadowsWake.test.ts`, `shadowsSetMove.test.ts`).
 import type { TestContext } from 'node:test'
-import type { litSession } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, type litSession } from '../../frame/slots/passSlot.fixture.ts'
 import { rootSource } from '../../placement/hidden.ts'
 import { litSlotWorld } from '../../session/world/slotWorld.fixture.ts'
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -107,4 +107,17 @@ export function heard({ rt }: Pick<Session, 'rt'>) {
     told(cause)
   }
   return causes
+}
+
+/** A session of `world` opened while its shadows module is off, its first images drawn, the compiles
+ *  asked from then on held (`compilesHeld`): the session, and the calls that end those compiles. */
+export async function firstImageDrawnOff(world: ReturnType<typeof shadowedWorld>) {
+  world.modules.page.set('shadows', false)
+  const session = world.open()
+  const { hold, land, refuse } = compilesHeld(session)
+  world.served.open()
+  await session.backend.prepare()
+  await draw(session.backend, 2)
+  hold()
+  return { session, land, refuse }
 }
