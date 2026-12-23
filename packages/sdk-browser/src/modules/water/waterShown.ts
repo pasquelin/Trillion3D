@@ -18,11 +18,9 @@ export function surfaceInView(item: WaterItem, planes: Float64Array) {
   if (notDrawn(item)) return false
   const box = item.bounds
   if (!box) return true
-  const waves = carriedBy(item),
+  const waves = carriedBy(item)?.waveModel,
     up = waves?.crest ?? 0,
-    lateral = waves?.waveModel.lateral
-  let aside = 0
-  if (lateral) for (let k = 0; k < lateral.length; k++) aside += lateral[k]!
+    aside = waves?.aside ?? 0
   return !frustumExcludesBox(
     planes,
     box[0]! - aside,
