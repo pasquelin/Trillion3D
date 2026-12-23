@@ -34,6 +34,13 @@ export function carriedBy(item: WaterItem) {
   return node?.waves ?? flatOf(item, node)
 }
 
-/** Whether `a` and `b` are one water: the same surface, or two flat ones at one level. */
+/** Whether the water of `item`, which `water` carries, runs on its world's time: the sea the page set, or a flat water
+ *  of its own; not a surface the page made. */
+export function onWorldTime(item: WaterItem, water: WaterSurface) {
+  const world = waterNodeOf(item)?._link?.flatWater
+  return !!world && (water === world.sea || water === flats.get(item))
+}
+
+/** Whether `a` and `b` are one water where they touch: the same surface, or two flat ones at one level. */
 export const sameWater = (a: WaterSurface, b: WaterSurface) =>
   a === b || (!a.waveModel.count && !b.waveModel.count && a.level === b.level)

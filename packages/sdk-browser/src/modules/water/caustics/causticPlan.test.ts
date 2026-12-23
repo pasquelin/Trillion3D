@@ -46,7 +46,9 @@ test('the meshes one water carries are one body; the nearest water of the view i
 })
 
 test('waters no waves carry bend the light by their ripples, one body at one level', () => {
-  const link = { flatWater: { surface: new WaterSurface({ level: 0, waves: [] }), hold() {} } }
+  const link = {
+    flatWater: { surface: new WaterSurface({ level: 0, waves: [] }), sea: null, hold() {} },
+  }
   const flat = (bounds: readonly number[]) => {
     const item = sheet(bounds, null)
     return (
@@ -60,6 +62,20 @@ test('waters no waves carry bend the light by their ripples, one body at one lev
   assert.equal(planCaustics(plan, lookDown(parts, undefined, { ripples })), true)
   assert.deepEqual([...plan.view.subarray(V.foot, V.foot + 4)], [-3, -3, 8, 3])
   assert.equal(plan.view[V.level], -4)
+  // A third basin at that level, a dry metre away, and one beside it that touches it.
+  const apart = [flat([14, 0, -3, 16, 0, 3]), flat([9, 0, -3, 14, 0, 3])]
+  assert.equal(planCaustics(plan, lookDown([...apart, ...parts], undefined, { ripples })), true)
+  assert.deepEqual(
+    [...plan.view.subarray(V.foot, V.foot + 4)],
+    [-3, -3, 8, 3],
+    'none of the dry ground',
+  )
+  assert.equal(planCaustics(plan, lookDown([...apart, ...parts], [15, 4, 0], { ripples })), true)
+  assert.deepEqual(
+    [...plan.view.subarray(V.foot, V.foot + 4)],
+    [-6, -3, 1, 3],
+    'the other body, from the eye',
+  )
 })
 
 test('a camera out in space plans windows of a bounded width', () => {
