@@ -227,13 +227,15 @@ four:
   cluster's error is told nothing (`pagedShadowAsksFiner`). Any other page keeps its cache; a still
   view, its load over, draws nothing again. `shadowDeferredInvalidationBudget` bounds the
   pages a frame (-1 all, 0 none), those drawn again whole for another reason apart. Turning the
-  setting empties the cache. A one-page map takes its turn instead (`distantWorld.ts`). More
-  than `FINER_PAGES` boxes a frame are joined by zones, a grid widened until they fit
-  (`lighting/shadows/casters/finerList.ts`): never the world for a forest. A model placed more than
-  `ZONES` times keeps its zones from one arrival to the next (`casters/finerZones.ts`): an arrival
-  reads the zones, not the placements, and only the placements that changed are read again. The first
-  reading is spread, `VISITS` placements a frame; the arrival is told, and a still view drawn, once it
-  ends. The zones go with the cut that holds the model. This is the one streaming
+  setting empties the cache. A one-page map takes its turn instead (`distantWorld.ts`). A frame is
+  told `FINER_PAGES` boxes at most: the clusters of a model that do not fit are joined in two boxes a
+  placement, the coarser ones' and the finer shapes'; what still does not fit waits for the next frame.
+  A model placed more than `ZONES` times is told by zones of a grid (`casters/placementZones.ts`), never
+  the world for a forest, kept from one arrival to the next (`casters/finerZones.ts`): an arrival reads
+  the zones, and only the placements that changed are read again. The first reading is spread, `VISITS`
+  placements a frame, and so are the placements of smaller models; the arrival is told, and a still view
+  drawn, once it ends. A model that casts nothing is not read. The zones go with the cut that holds the
+  model. This is the one streaming
   channel: no box for a cluster leaving residency or a colour tile arriving. Off: a cached page
   keeps the coarser shadow, dark patches on the finer surface among them, until redrawn.
 

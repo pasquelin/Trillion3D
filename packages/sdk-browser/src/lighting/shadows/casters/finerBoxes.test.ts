@@ -3,110 +3,12 @@
 // the world's —, and the pages of a ground under them, sixteen metres a side.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dagFixture } from '../../../geometry/selection/dag.fixture.ts'
-import { packed } from '../../../geometry/dag/selection/selectionHelpers.fixture.ts'
-import { packDagSelection } from '../../../geometry/dag/pack/pack.ts'
-import { appendDagRoots } from '../../../geometry/dag/pack/packAppend.ts'
-import { dagRootCounts } from '../../../geometry/dag/pack/packCapacity.ts'
-import { createDagResidencyUpload } from '../../../geometry/dag/residencyUpload.ts'
-import { pageResidency } from '../../../geometry/dag/readiness.fixture.ts'
 import { FINER_PAGES } from '../../../geometry/dag/finerPages.ts'
-import { dagPageUrls } from '../../../geometry/dag/pack/pack.fixture.ts'
 import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
-import { worldMoved } from '../../../geometry/selection/rootWorld.ts'
-import { createFinerBoxes, shadowsFollowFiner } from './finerBoxes.ts'
-import { ZONES } from './finerZones.ts'
+import { SHADOWLESS_ROOT } from '../../../visibility/shader/castingMark.ts'
+import { VISITS, ZONES } from './finerZones.ts'
+import { forest, pagesOf, type Boxes, GAP } from './finerForest.fixture.ts'
 
-import type { FollowRuntime } from './followChanges.ts'
-
-/** The placements a frame may read. */
-const VISITS = 1024
-const PAGE = 16
-/** Metres between two trees of a copse. */
-const APART = 8
-
-/** Metres of meadow between the two copses. */
-const GAP = 4096
-/** Two square copses of `trees` trees in all, of `models` models in turn, the first `held` of them packed:
- *  `append` has the others join. */
-function forest(trees: number, { held = trees, models = 1 } = {}) {
-  const made = Array.from({ length: models }, () => packed(dagFixture()).roots[0])
-  const roots = [made[0]]
-  const side = Math.ceil(Math.sqrt(trees / 2))
-  const placed = Array.from({ length: trees }, (_, k) => {
-    const world = { elements: Array.from(roots[0].world.elements) },
-      east = k % 2,
-      at = k >> 1
-    world.elements[12] = (at % side) * APART + east * (side * APART + GAP)
-    world.elements[14] = Math.floor(at / side) * APART
-    const localBox = Float64Array.of(-2, -0.5, 0, 2, 0.5, 0)
-    return { ...made[k % models], world, localBox, worldBox: new Float64Array(6), boxAt: undefined }
-  })
-  const dag = packDagSelection(placed.slice(0, held), { ...dagRootCounts(placed), ahead: true })
-  const upload = createDagResidencyUpload({ packed: dag, cold: () => {} })
-  const names = dagPageUrls(dag)
-  const finer = createFinerBoxes()
-  // Each placement a frame reads is asked once whether it moves.
-  let everyFrame = () => {}
-  const onFrame = (each: () => void) => (everyFrame = each)
-  const read = { visits: 0, most: 0, frames: 0 }
-  const asked = () => {
-    read.visits++
-    return false
-  }
-  const rt = {
-    lights: { store: { count: 1 }, mobility: { cachedDynamic: asked, moves: asked }, finer },
-    layout: {
-      selectionRoots: placed,
-      placement: dag.pageIndex,
-      recordOf: (page: number) => roots[0].pages[page % roots[0].pages.length],
-    },
-    run: { gpuSelection: { finer: upload.finer } },
-  } as unknown as FollowRuntime
-  const land = (...urls: string[]) => {
-    finer.settled()
-    upload(pageResidency(Uint32Array.from(names, (url) => (urls.includes(url) ? 1 : 0))))
-    Object.assign(read, { visits: 0, most: 0, frames: 0 })
-    do {
-      const before = read.visits
-      everyFrame()
-      shadowsFollowFiner(rt, 0.001)
-      read.frames++
-      read.most = Math.max(read.most, read.visits - before)
-    } while (finer.owed)
-    return Array.from({ length: finer.count() }, (_, k) => {
-      const { min, max, ...facts } = finer.read(k)
-      return { ...facts, min: [...min], max: [...max] }
-    })
-  }
-  /** Tree `w` stands at `x`. */
-  const move = (w: number, x: number) => {
-    placed[w].world.elements[12] = x
-    worldMoved(placed[w], w)
-  }
-  /** The boxes declared since, consumed. */
-  const told = () => {
-    const boxes = finer.count()
-    finer.settled()
-    return boxes
-  }
-  const append = () => {
-    assert.ok(appendDagRoots(dag, placed.slice(held)))
-    upload.append()
-  }
-  return { placed, land, read, move, append, onFrame, told, pages: upload.finer }
-}
-type Boxes = ReturnType<ReturnType<typeof forest>['land']>
-
-/** The ground's pages under boxes. */
-function pagesOf(boxes: Pick<Boxes[number], 'min' | 'max'>[]) {
-  const pages = new Set<string>()
-  for (const { min, max } of boxes)
-    for (let x = Math.floor(min[0] / PAGE); x <= Math.floor(max[0] / PAGE); x++)
-      for (let z = Math.floor(min[2] / PAGE); z <= Math.floor(max[2] / PAGE); z++)
-        pages.add(`${x},${z}`)
-  return pages
-}
 const MIDS = ['root', 'mid-left', 'mid-right']
 
 test('a few placements are boxed cluster by cluster', () => {
@@ -237,17 +139,104 @@ test('a placement that never rests holds back no arrival for good', () => {
 })
 
 test('the zones kept are bounded, and go with their model', () => {
-  const { placed, land, pages } = forest(100_000)
+  const { placed, land, read, pages } = forest(100_000)
   const bare = pages.hostBytes
   land('root')
   assert.equal(pages.zones?.hostBytes ?? 0, 0, 'nothing kept before an arrival needs it')
   land(...MIDS)
   const kept = pages.zones!.hostBytes
-  assert.ok(kept > 0 && kept <= 80 * ZONES, `${kept} bytes`)
+  assert.ok(kept > 0 && kept <= 210 * ZONES, `${kept} bytes`)
   assert.ok(pages.hostBytes >= bare + kept, 'counted with the cut')
-  // The model leaves the scene: its next arrival keeps nothing.
+  // The model leaves the scene: its next arrival keeps nothing, and the ones after read nothing.
   for (const root of placed) Object.assign(root, { parked: true })
   rootWritten()
   assert.equal(land(...MIDS, 'leaf0', 'leaf1').length, 0)
   assert.equal(pages.zones!.hostBytes, 0)
+  assert.equal(land(...MIDS, 'leaf0', 'leaf1', 'leaf2', 'leaf3').length, 0)
+  assert.equal(read.frames, 1, 'a hidden model is not read again at each arrival')
+})
+
+test('what else moves has no placement of the forest read again', () => {
+  const { placed, land, read, move } = forest(5000)
+  land('root')
+  land(...MIDS)
+  // An object of another model that moved on 3000 frames, then a tree that did.
+  for (let k = 0; k < 3000; k++) rootWritten(1e6)
+  for (let k = 0; k < 3000; k++) move(3, -900 - k)
+  const boxes = land(...MIDS, 'leaf0', 'leaf1')
+  assert.deepEqual([read.visits, read.frames], [1, 1])
+  assertTold(boxes, placed)
+})
+
+test('trees that move on every frame hold back no arrival', () => {
+  const trees = 5000
+  const { placed, land, read, move, onFrame } = forest(trees)
+  land('root')
+  onFrame(() => {
+    for (let w = 0; w < VISITS; w++) move(w, placed[w].world.elements[12] + 1)
+  })
+  const boxes = land(...MIDS)
+  assert.equal(read.frames, Math.ceil(trees / VISITS))
+  assertTold(boxes, placed)
+})
+
+test('many small models that come in at once are read a few a frame, each told once', () => {
+  const trees = 60 * 100
+  const { land, read, onFrame, told } = forest(trees, { models: 60 })
+  land('root')
+  let boxes = 0
+  onFrame(() => (boxes += told()))
+  const last = land(...MIDS).length
+  boxes += last
+  assert.ok(read.most <= VISITS, `${read.most} placements read in a frame`)
+  assert.deepEqual([read.visits, boxes], [trees, trees])
+})
+
+test('a list no plan consumed joins nothing: what finds no room waits', () => {
+  const { land, frame, finer } = forest(5 * 1000, { models: 5 })
+  land('root')
+  frame(MIDS)
+  for (let k = 0; k < 9; k++) frame(MIDS)
+  assert.deepEqual([finer.count(), finer.owed], [4000, true])
+  for (let k = 0; k < finer.count(); k++) assert.ok(finer.read(k).max[0] - finer.read(k).min[0] < 5)
+  finer.settled()
+  frame(MIDS)
+  assert.deepEqual([finer.count(), finer.owed], [1000, false])
+})
+
+test('the boxes that reach out are the finer shapes’ alone, of a few trees or of a forest', () => {
+  for (const trees of [8, FINER_PAGES + 1]) {
+    const { land, move } = forest(trees, { reaching: true })
+    // One tree stands alone, in a zone of its own.
+    move(0, -5000)
+    land('root', 'mid-left', 'mid-right')
+    const boxes = land(...MIDS, 'leaf0', 'leaf1').filter(({ min }) => min[0] < -4000)
+    const spans = boxes.map(({ min, max, reach }) => [reach, min[0] + 5000, max[0] + 5000])
+    assert.deepEqual(
+      spans.map((span) => span.map((v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v))),
+      [
+        [false, -2, 0],
+        [true, -1, 0.6],
+      ],
+      `of ${trees} trees`,
+    )
+  }
+})
+
+test('a model that casts no shadow declares none, and one of no casting surface is not read', () => {
+  const trees = FINER_PAGES + 1
+  const shadowless = forest(trees)
+  for (const root of shadowless.placed) Object.assign(root, { mark: SHADOWLESS_ROOT })
+  shadowless.land('root')
+  assert.equal(shadowless.land(...MIDS).length, 0)
+  shadowless.land(...MIDS, 'leaf0', 'leaf1')
+  assert.deepEqual([shadowless.read.visits, shadowless.read.frames], [0, 1])
+  // One tree of it casts again: it is told, alone.
+  Object.assign(shadowless.placed[5], { mark: 0 })
+  rootWritten(5)
+  assert.equal(shadowless.land(...MIDS, 'leaf0', 'leaf1', 'leaf2', 'leaf3').length, 1)
+  const leaves = forest(trees, { surface: { transparent: true } })
+  leaves.land('root')
+  assert.equal(leaves.land(...MIDS).length, 0)
+  assert.deepEqual([leaves.read.visits, leaves.read.frames], [0, 1])
 })

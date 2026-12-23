@@ -7,30 +7,39 @@
  * leave that error, which ask no finer level, keep every page (`pagedShadowAsksFiner`,
  * `../../../modules/shadows/pagedShadow/invalidationWgsl.ts`).
  *
- * At most `FINER_PAGES` boxes a frame (`finerList.ts`). The placements of a share past `ZONES` — a forest —
- * are told by zones kept from one arrival to the next (`finerZones.ts`): an arrival reads those, never
- * the placements. The groups of small shares that are more than fit are told by zones too, made at once.
+ * At most `FINER_PAGES` boxes a frame (`finerList.ts`): the parts of a share that do not fit are joined in
+ * two, the coarser clusters' and the finer shapes', and what still does not fit waits for the next frame.
+ * The placements of a share past `ZONES` — a forest — are told by zones kept from one arrival to the next
+ * (`finerZones.ts`): an arrival reads those, never the placements. Those of smaller shares are read one
+ * by one, `VISITS` a frame.
  */
-import { boxEmpty, boxTransform, boxUnion } from '../../../../../math/src/geometry/box.ts'
-import { length3, transformAffinePoint } from '../../../../../math/src/vector/vector.ts'
+import { boxEmpty, boxUnion } from '../../../../../math/src/geometry/box.ts'
+import { length3 } from '../../../../../math/src/vector/vector.ts'
 import { FINER_PAGES, type FinerShare } from '../../../geometry/dag/finerPages.ts'
 import { finerGroup } from '../../../geometry/cut/links.ts'
-import { rootOf } from '../../../geometry/selection/placements.ts'
-import { worldStretch } from '../../../geometry/selection/rootWorld.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
 import { castsIntoMaps } from '../../../materials/surface/transparentShadow.ts'
 import { rowBox, rowGrowth } from '../../../visibility/hiz/corners.ts'
 import type { FollowRuntime } from './followChanges.ts'
 import { ANY_ERROR, createFinerList, type FinerList } from './finerList.ts'
-import { createFinerZones, placementBox, ZONES } from './finerZones.ts'
-import { growClusterBox } from './spheres.ts'
+import { createFinerZones, pivotOf, VISITS, zonePlacement, ZONES } from './finerZones.ts'
+import {
+  createPlacementZones,
+  ZONE_LINES,
+  ZONE_PIVOT,
+  type PlacementZones,
+} from './placementZones.ts'
 
-/** What a share's boxes are made of, in its own space: the coarser clusters, and per finer group whose
- *  shapes reach out of every coarser cluster it replaces, their box and one of those clusters. */
-interface FinerShapes {
-  share: FinerShare
-  coarser: PageRec[]
-  reaching: { box: Float64Array; from: PageRec }[]
+/** A part of a model that came in, in the model's space. */
+interface FinerPart {
+  /** Its box, and whether a deformation's reach grows it (`rowGrowth`). */
+  readonly box: Float64Array
+  grows: boolean
+  /** The error the coarser clusters are judged by, in the ball `sphere`. */
+  error: number
+  sphere: ArrayLike<number>
+  /** The finer shapes that reach out of the coarser ones. */
+  readonly reach: boolean
 }
 
 /** Whether the box of `inner` lies in that of `outer`. */
@@ -41,202 +50,183 @@ const holdsBox = (outer: PageRec, inner: PageRec) => {
   return true
 }
 
-/** The shapes of `share`, none where no cluster of it that casts was drawn for want of a finer one. */
-function shapesOf({ layout }: FollowRuntime, share: FinerShare): FinerShapes | null {
-  const { structure, pageCount, ranks } = share
-  if (!structure) return null
-  const recordAt = (rank: number) =>
-    layout.recordOf(layout.placement.baseOfRoot[share.first] + rank)
-  const shapes: FinerShapes = { share, coarser: [], reaching: [] },
+/** The record of cluster `rank` of `share`. */
+const recordOf = ({ layout }: FollowRuntime, share: FinerShare, rank: number) =>
+  layout.recordOf(layout.placement.baseOfRoot[share.first] + rank)
+
+/** Coarser cluster `rank` of `share` where a map may have drawn it for want of its finer group: it casts, and
+ *  has an error to show. */
+function coarserAt(rt: FollowRuntime, share: FinerShare, rank: number) {
+  if (finerGroup(share.structure!, rank) < 0) return undefined
+  const rec = recordOf(rt, share, rank)
+  return rec && castsIntoMaps(rec) && rec.lodError ? rec : undefined
+}
+
+/** The ranks `share` names. */
+const namedRanks = ({ ranks, pageCount }: FinerShare) =>
+  ranks ?? Array.from({ length: pageCount }, (_, rank) => rank)
+
+/** The part of box `box` judged as `rec` is. */
+const partOf = (rec: PageRec, box: Float64Array, reach: boolean): FinerPart => ({
+  ...{ box, reach, grows: rowGrowth(rec, 1) > 0 },
+  ...{ error: rec.sphere ? rec.lodError! : ANY_ERROR, sphere: rec.sphere ?? [0, 0, 0, 0] },
+})
+
+/** The finer shapes of group `group` that reach out of every coarser cluster it makes, one part each. */
+function reachingOf(rt: FollowRuntime, share: FinerShare, group: number, from: PageRec) {
+  const { outputs, outputOffsets, children, childOffsets } = share.structure!,
+    parts: FinerPart[] = []
+  const coarser = Array.from(
+    outputs.subarray(outputOffsets[group], outputOffsets[group + 1]),
+    (rank) => recordOf(rt, share, rank),
+  )
+  for (let c = childOffsets[group]; c < childOffsets[group + 1]; c++) {
+    const finer = recordOf(rt, share, children[c])
+    if (!finer || coarser.some((by) => by && holdsBox(by, finer))) continue
+    const { min, max } = rowBox(finer)
+    parts.push(partOf(from, Float64Array.of(min[0], min[1], min[2], max[0], max[1], max[2]), true))
+  }
+  return parts
+}
+
+/** The parts of `share` that came in: each coarser cluster, and each finer shape that reaches out. */
+function partsOf(rt: FollowRuntime, share: FinerShare) {
+  const parts: FinerPart[] = [],
     groups = new Set<number>()
-  for (let i = 0, n = ranks?.length ?? pageCount; i < n; i++) {
-    const rank = ranks ? ranks[i] : i,
-      group = finerGroup(structure, rank),
-      rec = group < 0 ? undefined : recordAt(rank)
-    // A cluster of no error shows none: no map draws it for want of a finer one.
-    if (!rec || !castsIntoMaps(rec) || !rec.lodError) continue
-    shapes.coarser.push(rec)
+  for (const rank of namedRanks(share)) {
+    const rec = coarserAt(rt, share, rank)
+    if (!rec) continue
+    const { min, max } = rowBox(rec)
+    parts.push(partOf(rec, Float64Array.of(min[0], min[1], min[2], max[0], max[1], max[2]), false))
+    const group = finerGroup(share.structure!, rank)
     if (groups.has(group)) continue
     groups.add(group)
-    const { outputs, outputOffsets, children, childOffsets } = structure
-    const coarser = Array.from(
-      outputs.subarray(outputOffsets[group], outputOffsets[group + 1]),
-      recordAt,
-    )
-    const box = new Float64Array(6)
-    boxEmpty(box, 0)
-    let reaches = false
-    for (let c = childOffsets[group]; c < childOffsets[group + 1]; c++) {
-      const finer = recordAt(children[c])
-      if (!finer || coarser.some((from) => from && holdsBox(from, finer))) continue
-      const { min, max } = rowBox(finer)
-      boxUnion(box, 0, min[0], min[1], min[2], max[0], max[1], max[2])
-      reaches = true
-    }
-    if (reaches) shapes.reaching.push({ box, from: rec })
+    for (const part of reachingOf(rt, share, group, rec)) parts.push(part)
   }
-  return shapes.coarser.length ? shapes : null
+  return parts
+}
+
+/** The parts that `reach`, or those that do not, as one: the box of theirs, the largest error, in a ball
+ *  that holds each of theirs. None of none. */
+function joined(parts: readonly FinerPart[], reach: boolean): FinerPart[] {
+  const of = parts.filter((part) => part.reach === reach)
+  if (!of.length) return []
+  const box = new Float64Array(6),
+    c = of[0].sphere
+  boxEmpty(box, 0)
+  let error = 0,
+    radius = 0
+  for (const { box: b, sphere: s, error: e } of of) {
+    boxUnion(box, 0, b[0], b[1], b[2], b[3], b[4], b[5])
+    error = Math.max(error, e)
+    radius = Math.max(radius, length3(s[0] - c[0], s[1] - c[1], s[2] - c[2]) + s[3])
+  }
+  const sphere = [c[0], c[1], c[2], radius]
+  return [{ box, grows: of.some((part) => part.grows), error, sphere, reach }]
+}
+
+const world = new Float64Array(6),
+  ball = new Float64Array(6),
+  apart = new Float64Array(3)
+
+/** The world box of the model's box `[low, high]` — `at` where its high corner starts — grown by `grown`, under
+ *  every matrix zone `k` bounds, into `out`: exact under one placement alone. */
+function boxUnder(
+  out: Float64Array,
+  { low, high }: PlacementZones,
+  k: number,
+  box: ArrayLike<number>,
+  at: number,
+  pivot: ArrayLike<number>,
+  grown: number,
+) {
+  const o = k * ZONE_LINES
+  for (let a = 0; a < 3; a++) {
+    let from = low[o + ZONE_PIVOT + a],
+      to = high[o + ZONE_PIVOT + a]
+    for (let c = 0; c < 3; c++) {
+      const near = low[o + c * 3 + a],
+        far = high[o + c * 3 + a],
+        p = box[c] - pivot[c] - grown,
+        q = box[at + c] - pivot[c] + grown
+      from += Math.min(near * p, near * q, far * p, far * q)
+      to += Math.max(near * p, near * q, far * p, far * q)
+    }
+    out[a] = from
+    out[3 + a] = to
+  }
+}
+
+/** Each of `parts` under each of `zones`, told to `finer`. */
+function tell(
+  finer: FinerList,
+  parts: readonly FinerPart[],
+  zones: PlacementZones,
+  pivot: ArrayLike<number>,
+  tolerance: number,
+) {
+  for (let k = 0; k < zones.count(); k++)
+    for (const { box, grows, error, sphere, reach } of parts) {
+      const stretch = zones.stretch[k]
+      boxUnder(world, zones, k, box, 3, pivot, grows ? zones.reach[k] : 0)
+      boxUnder(ball, zones, k, sphere, 0, pivot, 0)
+      // The farthest from the box's middle the ball's centre lies.
+      for (let a = 0; a < 3; a++) {
+        const middle = (world[a] + world[3 + a]) / 2
+        apart[a] = Math.max(middle - ball[a], ball[3 + a] - middle)
+      }
+      const radius = length3(apart[0], apart[1], apart[2]) + sphere[3] * stretch
+      finer.enter(world, (error * stretch) / tolerance, radius, reach)
+    }
 }
 
 /** The boxes a frame's plan reads (`shadowsFollowFiner`). */
 export const createFinerBoxes = (): FinerList => createFinerList(FINER_PAGES)
 
-const world = new Float64Array(6),
-  ball = new Float64Array(3),
-  middle = new Float64Array(3)
-
-/** The farthest from the centre of the flat box `box` the ball `rec`'s error is judged in lies, under
- *  the placement of matrix `e` and stretch `stretch`. */
-function judgedWithin(
-  rec: Pick<PageRec, 'sphere'>,
-  box: ArrayLike<number>,
-  e: ArrayLike<number>,
-  stretch: number,
-) {
-  const s = rec.sphere
-  if (!s) return 0
-  transformAffinePoint(ball, e, s[0], s[1], s[2], 0)
-  for (let a = 0; a < 3; a++) middle[a] = (box[a] + box[3 + a]) / 2
-  return length3(ball[0] - middle[0], ball[1] - middle[1], ball[2] - middle[2]) + s[3] * stretch
-}
-
-/** Each placement of the shares, its clusters boxed one by one. */
-function boxApart(rt: FollowRuntime, shapes: FinerShapes[], tolerance: number) {
-  const { finer, mobility } = rt.lights,
-    roots = rt.layout.selectionRoots
-  for (const { share, coarser, reaching } of shapes)
-    share.visit((w) => {
-      const root = rootOf(roots, w)
-      if (root.parked) return
-      const stretch = worldStretch(root),
-        moving = mobility.cachedDynamic(w),
-        e = root.world.elements
-      const enter = (rec: PageRec, reach: boolean) => {
-        const error = ((rec.sphere ? rec.lodError! : ANY_ERROR) * stretch) / tolerance
-        const radius = judgedWithin(rec, world, e, stretch)
-        finer.enter(world, { error, radius, moving, reach, byZone: false })
-      }
-      for (const rec of coarser) {
-        boxEmpty(world, 0)
-        growClusterBox(rec, roots, world, w)
-        enter(rec, false)
-      }
-      for (const { box, from } of reaching) {
-        boxTransform(world, 0, box, 0, e)
-        const reach = rowGrowth(from, root.reach) * stretch
-        for (let a = 0; a < 3; a++) {
-          world[a] -= reach
-          world[3 + a] += reach
-        }
-        enter(from, true)
-      }
-    })
-}
-
-/** The largest error of `recs`, judged in one ball that holds each of theirs. */
-function judgedTogether(recs: readonly PageRec[]) {
-  let lodError = 0,
-    radius = 0
-  const centre = recs[0].sphere ?? [0, 0, 0, 0]
-  for (const { sphere: s, lodError: error } of recs) {
-    lodError = Math.max(lodError, s ? error! : ANY_ERROR)
-    if (s)
-      radius = Math.max(
-        radius,
-        length3(s[0] - centre[0], s[1] - centre[1], s[2] - centre[2]) + s[3],
-      )
-  }
-  return { lodError, sphere: [centre[0], centre[1], centre[2], radius] }
-}
-
-/** The placements of the shares boxed whole, those of a zone together. */
-function boxTogether(rt: FollowRuntime, shapes: FinerShapes[], tolerance: number) {
-  const { finer, mobility } = rt.lights,
-    roots = rt.layout.selectionRoots
-  for (const { share, coarser, reaching } of shapes) {
-    const judged = judgedTogether(coarser)
-    share.visit((w) => {
-      const root = rootOf(roots, w),
-        box = placementBox(root)
-      if (!box) return
-      const stretch = worldStretch(root)
-      finer.enter(box, {
-        error: (judged.lodError * stretch) / tolerance,
-        radius: judgedWithin(judged, box, root.world.elements, stretch),
-        moving: mobility.cachedDynamic(w),
-        reach: reaching.length > 0,
-        byZone: true,
-      })
-    })
-  }
-}
-
-const zoned = new Float64Array(6)
-
-/** The zones a share's placements are kept in, one box each. */
-function boxZones(
-  rt: FollowRuntime,
-  { share, coarser, reaching }: FinerShapes,
-  zones: FinerList,
-  tolerance: number,
-) {
-  if (!zones.count()) return
-  const { lodError, sphere: s } = judgedTogether(coarser),
-    local = rootOf(rt.layout.selectionRoots, share.first).localBox!
-  // From the centre of a placement's box to the far side of its ball, before its stretch.
-  const across = length3(
-    s[0] - (local[0] + local[3]) / 2,
-    s[1] - (local[1] + local[4]) / 2,
-    s[2] - (local[2] + local[5]) / 2,
-  )
-  for (let k = 0; k < zones.count(); k++) {
-    // A zone's error is the largest stretch of its placements (`finerZones.ts`).
-    const { min, max, error: stretch, radius, moving } = zones.read(k)
-    zoned.set(min)
-    zoned.set(max, 3)
-    rt.lights.finer.enter(zoned, {
-      error: (lodError * stretch) / tolerance,
-      radius: radius + (across + s[3]) * stretch,
-      ...{ moving, reach: reaching.length > 0, byZone: false },
-    })
-  }
-}
+/** The one placement of a small share being told. */
+const alone = /* @__PURE__ */ createPlacementZones(1)
 
 /**
  * The boxes of the clusters whose finer group came in since the last image, entered into
  * `lights.finer`; `tolerance`: the pixels an error may span in the maps (`shadowSelectionPixelError`).
- * Nothing named, nothing is walked. A frame no shadow is planned in keeps them named, and so does one
- * that has not read all the placements of a large share (`finerZones.ts`), or has no room left for its
- * zones: whether one is (`FinerList.owed`), the next frame tells it.
+ * Nothing named, nothing is walked but what moved, for the zones kept. A frame no shadow is planned in
+ * keeps them named, and so does one that has not read the placements of a share, or has no room left for
+ * its boxes: whether one is (`FinerList.owed`), the next frame tells it.
  */
 export function shadowsFollowFiner(rt: FollowRuntime, tolerance: number) {
   const pages = rt.run?.gpuSelection?.finer,
-    { finer, store, mobility } = rt.lights
-  finer.owed = false
+    { finer, store } = rt.lights
+  pages?.zones?.follow()
   if (!pages?.waiting || !store.count) return
-  const zones = (pages.zones ??= createFinerZones(pages, {
-    root: (w) => rootOf(rt.layout.selectionRoots, w),
-    moves: mobility.moves,
-  }))
-  zones.follow()
-  const shapes: FinerShapes[] = []
-  let apart = 0
-  const all = pages.take((share) => {
-    const large = share.placements > ZONES,
-      list = large ? zones.of(share) : undefined
-    if (large && (!list || (finer.count() && finer.count() + list.count() > FINER_PAGES)))
-      return false
-    const found = shapesOf(rt, share)
-    if (!found) return true
-    if (list) boxZones(rt, found, list, tolerance)
+  const roots = rt.layout.selectionRoots
+  let visits = 0
+  /** Whether `share` is told whole, or has nothing to tell. */
+  const told = (share: FinerShare) => {
+    const { placements } = share,
+      large = placements > ZONES
+    if (!large && visits && visits + placements > VISITS) return false
+    // Nothing of it casts: its placements are not read.
+    if (!share.structure || !namedRanks(share).some((rank) => coarserAt(rt, share, rank)))
+      return true
+    const zones = large ? (pages.zones ??= createFinerZones(pages)).of(share, roots) : undefined
+    if (large && !zones) return false
+    const many = zones?.count() ?? placements
+    let parts = partsOf(rt, share)
+    if (many * parts.length > finer.room()) {
+      parts = [...joined(parts, false), ...joined(parts, true)]
+      if (many * parts.length > finer.room()) return false
+    }
+    const pivot = pivotOf(roots[share.first])
+    if (zones) tell(finer, parts, zones, pivot.middle, tolerance)
     else {
-      shapes.push(found)
-      apart += share.placements * (found.coarser.length + found.reaching.length)
+      visits += placements
+      share.visit((w) => {
+        alone.settled()
+        zonePlacement(alone, roots, w, pivot)
+        tell(finer, parts, alone, pivot.middle, tolerance)
+      })
     }
     return true
-  })
-  finer.owed = !all
-  // Those of the zones before, and of a plan dropped since, stand in the list.
-  if (finer.count() + apart <= FINER_PAGES) boxApart(rt, shapes, tolerance)
-  else boxTogether(rt, shapes, tolerance)
+  }
+  finer.owed = !pages.take(told)
 }

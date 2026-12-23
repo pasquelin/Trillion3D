@@ -115,7 +115,7 @@ export function pagedShadowCastBoxes(
   for (let b = changed; b < count; b++) {
     const box = finer!.read(b - changed),
       at = b * CAST_BOX_WORDS
-    writeBox(at, box.min, box.max, box.moving, CAST_FINER | (box.reach ? CAST_REACH : 0))
+    writeBox(at, box.min, box.max, false, CAST_FINER | (box.reach ? CAST_REACH : 0))
     boxes.words[at + 7] = f32Up(box.radius)
     boxes.words[at + 15] = f32Up(box.error)
   }
