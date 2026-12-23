@@ -23,15 +23,17 @@ export const WIDE_SUN: SceneLight = {
 /** The receiver's plane, and the camera's height above it, looking straight down. */
 const RECEIVER_Z = 0.2
 const CAMERA_Z = 1
+/** The pane's height: between the receiver and the camera. */
+const PANE_Z = 0.5
 
 /** The blended receiver. Only the forward lighting reads the shadow maps, and a material made in code is
  *  lit from the translucent light volume by default, so it names the forward one. */
-export const blendReceiverSurface = () =>
+export const blendReceiverSurface = (opacity = 1) =>
   G.standardSurface({
     color: 0xbbbbbb,
     roughness: 0.8,
     transparent: true,
-    opacity: 1,
+    opacity,
     side: G.DOUBLE_SIDE,
     litFrom: 'lights',
   })
@@ -41,10 +43,12 @@ export const blendReceiverSurface = () =>
  *  same estimator, for the two receivers. With `floorLit` false the floor is unlit: it asks no page of the sun's maps (the marking
  *  leaves an unlit pixel out, `markingWgsl.ts`). Seen under a blended receiver, a lit floor asks the pages of its own footprint, wider
  *  than the receiver's (it lies further from the eye), which an opaque receiver hides: the rays of the two receivers then march maps
- *  of other pages (#1679). Unlit, the two scenes ask the receiver's pages alone. */
+ *  of other pages (#1679). Unlit, the two scenes ask the receiver's pages alone. With `pane`, a thin blended pane stands between the eye
+ *  and a blended receiver: the pane is then the front layer, whose suns' shadow is projected for it (`frontShadowWgsl.ts`), and the
+ *  receiver's fragments trace their own. */
 export function penumbraScene(
   receiver: Receiver,
-  { open = false, half = 2, receiverCasts = true, floorLit = true } = {},
+  { open = false, half = 2, receiverCasts = true, floorLit = true, pane = false } = {},
 ) {
   const builder = batisseur()
   const add = squareAdder(builder)
@@ -62,6 +66,7 @@ export function penumbraScene(
     add(RECEIVER_Z, 0, half, half, grey(), 'exact-clusters').castShadow = receiverCasts
   if (receiver === 'blend')
     add(RECEIVER_Z, 0, half, half, blendReceiverSurface(), 'clustered-blend')
+  if (pane) add(PANE_Z, 0, half, half, blendReceiverSurface(0.1), 'clustered-blend')
   return builder.fini()
 }
 
