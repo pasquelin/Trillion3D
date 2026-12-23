@@ -27,7 +27,7 @@ import { LIGHT, SIZE, denoise, filteredLayer, perLightMask } from './denoisedLay
 /** The pixels the light reaches: all of them. */
 const RECT = [0, 0, SIZE, SIZE] as const
 /** What a frame of the per-light path filters: each light's layer. */
-const LAYERS: DenoiseKinds = { suns: undefined, sunLayers: 0, locals: 'light' }
+const LAYERS: DenoiseKinds = { suns: undefined, sunLayers: 0, locals: 'light', penumbra: false }
 
 test('a light’s layer is denoised once its shadow is complete, with the local lights’ passes, before the contributors lay theirs', async () => {
   const { f, mask } = perLightMask()

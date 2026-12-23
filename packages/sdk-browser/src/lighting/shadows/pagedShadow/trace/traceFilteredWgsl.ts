@@ -24,7 +24,7 @@
  * tiles its texels lie in (`pagedShadowPcfEdge`). Where every texel it reads compares lit, the share is 1 without a tap; where every
  * one compares blocked, the weights are summed as the taps sum them without a read — for a receiver whose share alone is
  * read, its occluder's depth the mean of the tiles' farthest depths from the light (`pagedShadowPcfUmbraDepth`), the occluder's side
- * nearest the receiver, which the penumbra a sun's disk spreads reads (`../../../../modules/shadows/pagedShadow/denoise/penumbraWgsl.ts`); a subsurface receiver
+ * nearest the receiver, which tells how far a sun's penumbra reaches (`SUN_TILE_WGSL`, `../../../../modules/shadows/pagedShadow/projection/projectionEntryWgsl.ts`); a subsurface receiver
  * takes the taps' own. The test is conservative: its share is the taps', to the bit, and it leaves every other window to
  * them. A local light's window is the taps' at once, whatever the host: its
  * windows, receivers near their light and often lit at a grazing angle, are seldom decided, and the test read before each
@@ -163,27 +163,36 @@ ${WINDOW_PRELUDE}${tapsText(edge)}
 `
 
 /** The sun's and a local light's filtered reads through the window. */
-const READS_TEXT = /* wgsl */ `/** A sun's filtered read: the level that maps its receiver (\`m.handle\`) around \`startInMap\`, the receiver moved along the
+const READS_TEXT = /* wgsl */ `/** What a sun's read of map \`m\` starts from: the receiver's place in the map's UV and depth, the slope of its plane there, the map's
+ *  UV a unit across the light, and the ray its texels are read through, the page \`m\` was found at kept. */
+struct PagedShadowSunRead{start:vec3f,slope:vec2f,uvPerUnit:f32,ray:PagedShadowRay,}
+fn pagedShadowSunRead(m:PagedShadowLightMap,startInMap:vec3f,normal:vec3f)->PagedShadowSunRead{
+ let pd=pagedShadowProjectionOf(m.handle);
+ var r:PagedShadowSunRead;
+ r.start=(pd.shiftedToMapUv*vec4f(startInMap,1.0)).xyz;
+ // The plane's slope held to \`PAGED_SHADOW_PCF_STEEPEST\`: depth per unit along the light over UV per unit across it.
+ r.uvPerUnit=length(vec3f(pd.shiftedToMapUv[0][0],pd.shiftedToMapUv[1][0],pd.shiftedToMapUv[2][0]));
+ let steepest=PAGED_SHADOW_PCF_STEEPEST*pagedShadowMapDepthScale(m)/r.uvPerUnit;
+ r.slope=clamp(pagedShadowDepthGradientUv(pd,m.pInMap,normal),vec2f(-steepest),vec2f(steepest));
+ r.ray.clipmap=true;
+ r.ray.mip=0u;
+ r.ray.pages.map=NO_INDEX;
+ // Keyed as it was read (\`pagedShadowClipmapBasePage\`): on the map's last edge the window's key differs, and reads its page again.
+ if(m.level.id==m.handle.id){r.ray.pages=PagedShadowPageCache(m.handle.id,pagedShadowClipmapBasePage(m.levelPoint.xy),m.page);}
+ return r;
+}
+/** A sun's filtered read: the level that maps its receiver (\`m.handle\`) around \`startInMap\`, the receiver moved along the
  *  light by its screen segment, under the plane of \`normal\`. The page its level was read at (\`m.page\`) is kept for the window.
  *  \`shareAlone\`: the caller reads the share alone (\`pagedShadowPcfWindow\`'s \`umbra\`). */
 fn pagedShadowSunFiltered(m:PagedShadowLightMap,startInMap:vec3f,normal:vec3f,shareAlone:bool)->PagedShadowTraceResult{
+ let read=pagedShadowSunRead(m,startInMap,normal);
+ var ray=read.ray;
  let pd=pagedShadowProjectionOf(m.handle);
- let start=(pd.shiftedToMapUv*vec4f(startInMap,1.0)).xyz;
- // The plane's slope held to \`PAGED_SHADOW_PCF_STEEPEST\`: depth per unit along the light over UV per unit across it.
- let uvPerUnit=length(vec3f(pd.shiftedToMapUv[0][0],pd.shiftedToMapUv[1][0],pd.shiftedToMapUv[2][0]));
- let steepest=PAGED_SHADOW_PCF_STEEPEST*pagedShadowMapDepthScale(m)/uvPerUnit;
- let slope=clamp(pagedShadowDepthGradientUv(pd,m.pInMap,normal),vec2f(-steepest),vec2f(steepest));
- var ray:PagedShadowRay;
- ray.clipmap=true;
- ray.mip=0u;
- ray.pages.map=NO_INDEX;
- // Keyed as it was read (\`pagedShadowClipmapBasePage\`): on the map's last edge the window's key differs, and reads its page again.
- if(m.level.id==m.handle.id){ray.pages=PagedShadowPageCache(m.handle.id,pagedShadowClipmapBasePage(m.levelPoint.xy),m.page);}
- let w=pagedShadowPcfWindow(&ray,m.handle,start,slope,shareAlone);
+ let w=pagedShadowPcfWindow(&ray,m.handle,read.start,read.slope,shareAlone);
  var result=pagedShadowEmptyTrace();
  result.rayCount=1u;
  result.shadowFactor=1.0-w.x/max(w.z,1.0);
- if(w.x>0.0){result.occluderDistance=pagedShadowOrthoOccluderDistance(pd.lightViewToClip,w.y/w.x,start.z);}
+ if(w.x>0.0){result.occluderDistance=pagedShadowOrthoOccluderDistance(pd.lightViewToClip,w.y/w.x,read.start.z);}
  return result;
 }
 /** A local light's filtered read: its map at the mip the receiver's footprint at \`sceneDepth\` asks (\`pagedShadowLocalMipAt\`; the

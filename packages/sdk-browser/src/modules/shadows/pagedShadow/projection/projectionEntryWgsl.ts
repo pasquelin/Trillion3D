@@ -10,7 +10,20 @@ import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { zOrderDecode } from '../../../../../../math/src/wgsl/integer.ts'
 import { hairTilePixel } from '../../../hair/view/engine.ts'
 import { HAIR_TILE_ALL } from '../../../hair/visibility/engine.ts'
+import {
+  PENUMBRA_LEAST_COSINE,
+  PENUMBRA_MOST_SINE,
+  PENUMBRA_REACH,
+  PENUMBRA_REACH_STEPS,
+  PENUMBRA_SUNS,
+} from '../denoise/denoiseWgsl.ts'
 import type { PagedShadowInputType } from '../../../../lighting/shadows/pagedShadow/inputType.ts'
+
+/** The binding of the words of the view's tiles in the suns' pass over the surfaces (`SUN_TILE_WGSL`; `PAGED_SHADOW_PROJECTION_BINDING.sunTiles`). */
+export const PAGED_SHADOW_SUN_TILES_BINDING = 24
+/** The bindings of the tile list and of its flags in the suns' disks' pass (`SUN_DISK_WGSL`; `PAGED_SHADOW_PROJECTION_BINDING`). */
+export const PAGED_SHADOW_DISK_LIST_BINDING = 25
+export const PAGED_SHADOW_DISK_FLAGS_BINDING = 26
 
 /** The tail of every kernel's pixel, valid at the depth `deviceZ`: its view depth, its point, its screen
  *  ray's length and its noise. */
@@ -175,15 +188,94 @@ const HAIR_SUN_STORE = `  var held=select(1.0,r.shadowFactor,r.rayCount>0u);
   if(i32(k)<i32(textureNumLayers(pagedShadowHairShadow))){held=min(held,textureLoad(pagedShadowHairShadow,pixel.pos,i32(k),0).x);}
   textureStore(pagedShadowSunMask,pixel.pos,k,vec4f(held));`
 
-/** The occluder's distance of each sun at the pixel, in the layer past the suns' that a mask of suns of no ray holds
- *  (`../../../../lighting/shadows/pagedShadow/frame/pagedShadowMask.ts`, `occluders`): what the trace stopped at where it shadowed, −1 where it shadowed nothing; the
- *  penumbra the sun's disk spreads its shadow by reads it (`../denoise/penumbraWgsl.ts`). Every pixel is written, so that
- *  none keeps a distance of an earlier image under a shadow laid into the mask after the projection. A mask of no such
- *  layer (the strands', the water's) takes none. */
-const OCCLUDER_STORE = `
-  if(pagedShadowView.sunCount+k<textureNumLayers(pagedShadowSunMask)){
-   textureStore(pagedShadowSunMask,pixel.pos,pagedShadowView.sunCount+k,vec4f(select(-1.0,r.occluderDistance,r.rayCount>0u&&r.shadowFactor<1.0)));
-  }`
+/** The suns' store of the light's own share, 1 where nothing shades it. */
+const SUN_STORE = `  let held=select(1.0,r.shadowFactor,r.rayCount>0u);
+  textureStore(pagedShadowSunMask,pixel.pos,k,vec4f(held));`
+
+/** How far the penumbra of a sun reaches in the screen, which the suns' pass tells of its tiles and their disks' pass reads back. */
+const PENUMBRA_REACH_WGSL = /* wgsl */ `
+/** The half width in the screen, in pixels, of the penumbra the disk of the sun \`k\` spreads over the receiver of an occluder
+ *  \`distance\` away: the major axis of the ellipse the disk's cone cuts there, from the gradients of
+ *  the screen's two axes at the point \`at\`, taken along the light onto the plane of normal \`n\`. */
+fn pagedShadowPenumbraReach(k:u32,distance:f32,at:vec3f,n:vec3f)->f32{
+ let sine=min(bitcast<f32>(pagedShadowView.lights[k].sourceWord),${PENUMBRA_MOST_SINE});
+ if(!(sine>0.0)){return 0.0;}
+ let l=normalize(pagedShadowView.lights[k].direction);
+ let facing=dot(n,l);
+ let lean=select(-1.0,1.0,facing>=0.0)*max(abs(facing),${PENUMBRA_LEAST_COSINE});
+ let m=pagedShadowView.shiftedToClip;
+ let clip=m*vec4f(at,1.0);
+ let half=0.5*pagedShadowView.viewPixels.xy/clip.w;
+ var x=(vec4f(1.0,0.0,0.0,-clip.x/clip.w)*m).xyz*half.x;
+ var y=(vec4f(0.0,1.0,0.0,-clip.y/clip.w)*m).xyz*half.y;
+ x-=n*(dot(l,x)/lean);
+ y-=n*(dot(l,y)/lean);
+ x-=l*dot(l,x);
+ y-=l*dot(l,y);
+ let xx=dot(x,x);
+ let yy=dot(y,y);
+ let major=sqrt(0.5*(xx+yy)+length(vec2f(0.5*(xx-yy),dot(x,y))));
+ return distance*sine/sqrt(1.0-sine*sine)*major;
+}
+`
+
+/** What the suns' pass over the surfaces tells of its tile, a group's 8×8 pixels, for the penumbra's tile list
+ *  (`../denoise/denoiseTilesWgsl.ts`): a bit a sun in the first word where a pixel keeps some of its light, in the second a byte a
+ *  sun, the most pixels the penumbra of a pixel that stopped at an occluder reaches (`PENUMBRA_REACH_WGSL`), in steps of
+ *  `PENUMBRA_REACH_STEPS` a pixel: the tiles a penumbra reaches are listed, and their disks read, no farther. The shares are in the lanes'
+ *  registers here: a pass of its own read the whole mask back for them. */
+const SUN_TILE_WGSL = /* wgsl */ `
+@group(1) @binding(${PAGED_SHADOW_SUN_TILES_BINDING}) var<storage,read_write> pagedShadowSunTiles:array<vec2u>;
+var<workgroup> pagedShadowTileLit:atomic<u32>;
+var<workgroup> pagedShadowTileReach:array<atomic<u32>,${PENUMBRA_SUNS}>;
+/** Notes a pixel of the tile under the sun \`k\`: the share it keeps, and the pixels its penumbra reaches (0 where it stopped at no
+ *  occluder); one of under half a pixel is left hard, and lists nothing. */
+fn pagedShadowTileNote(k:u32,share:f32,reach:f32){
+ if(k>=${PENUMBRA_SUNS}u){return;}
+ if(share>0.0){atomicOr(&pagedShadowTileLit,1u<<k);}
+ if(reach>=0.5){atomicMax(&pagedShadowTileReach[k],u32(ceil(min(reach,${PENUMBRA_REACH}.0)*${PENUMBRA_REACH_STEPS}.0)));}
+}
+/** Whether the frame draws a penumbra: one of none binds a stand-in of one tile, where a view's buffer holds many
+ *  (\`tileCapacity\`). Its lanes then note nothing and wait for none. */
+fn pagedShadowTilesAsked()->bool{return arrayLength(&pagedShadowSunTiles)>1u;}
+/** Writes the words of the tile \`tile\`, once its lanes noted their pixels. */
+fn pagedShadowTileStore(tile:vec2u,lane:u32){
+ workgroupBarrier();
+ let rect=pagedShadowView.projectionRect;
+ let across=(u32(rect.z-rect.x)+${PAGED_SHADOW_PROJECTION_GROUP_SIZE - 1}u)/${PAGED_SHADOW_PROJECTION_GROUP_SIZE}u;
+ let at=tile.y*across+tile.x;
+ if(lane==0u&&at<arrayLength(&pagedShadowSunTiles)){
+  var reach=0u;
+  for(var k=0u;k<${PENUMBRA_SUNS}u;k++){reach|=atomicLoad(&pagedShadowTileReach[k])<<(8u*k);}
+  pagedShadowSunTiles[at]=vec2u(atomicLoad(&pagedShadowTileLit),reach);
+ }
+}
+`
+
+/** THE SUNS' DISKS OVER THE TILES A PENUMBRA REACHES: the suns' projection run once more over the penumbra's tile list
+ *  (`../denoise/denoiseTilesWgsl.ts`, an indirect dispatch), each listed sun of a tile read over its disk (`pagedShadowSunDisk`,
+ *  `../../../../lighting/shadows/pagedShadow/trace/traceDiskWgsl.ts`) in the place of the filtered read, out to the tile's flag: the
+ *  same receiver, bias, first-person, distant and strands' shadows, its share written over the filtered one. Every other pixel, and a
+ *  sun the flag does not name, keeps the share the projection wrote. */
+const SUN_DISK_WGSL = /* wgsl */ `
+@group(1) @binding(${PAGED_SHADOW_DISK_LIST_BINDING}) var<storage,read> pagedShadowDiskList:array<u32>;
+@group(1) @binding(${PAGED_SHADOW_DISK_FLAGS_BINDING}) var<storage,read> pagedShadowDiskFlags:array<u32>;
+/** The tile of rank \`rank\` of the list (xy) and its flag, a byte a sun (z): 0 past the list. */
+fn pagedShadowDiskTile(rank:u32)->vec3u{
+ if(rank>=pagedShadowDiskList[0]){return vec3u(0u);}
+ let rect=pagedShadowView.projectionRect;
+ let across=(u32(rect.z-rect.x)+${PAGED_SHADOW_PROJECTION_GROUP_SIZE - 1}u)/${PAGED_SHADOW_PROJECTION_GROUP_SIZE}u;
+ let tile=pagedShadowDiskList[1u+rank];
+ return vec3u(tile%across,tile/across,pagedShadowDiskFlags[tile]);
+}
+/** The disk of the sun \`k\` at a pixel its penumbra's reach \`steps\` (the tile's flag) comes to, on the plane of normal \`n\` at
+ *  \`at\`, its half lines turned and slid by \`noise\` (\`pagedShadowDisk\`). */
+fn pagedShadowDiskOf(k:u32,steps:u32,at:vec3f,n:vec3f,noise:vec2f)->vec4f{
+ let sine=min(bitcast<f32>(pagedShadowView.lights[k].sourceWord),${PENUMBRA_MOST_SINE});
+ let pixels=max(pagedShadowPenumbraReach(k,1.0,at,n),1e-6);
+ return vec4f(f32(steps)/${PENUMBRA_REACH_STEPS}.0/pixels,sine/sqrt(1.0-sine*sine),noise);
+}
+`
 
 /** The local lights' share under the strands' shadow (the `hair` cut), as the capsules' is. */
 const HAIR_LOCAL_SHARE = `
@@ -191,10 +283,18 @@ const HAIR_LOCAL_SHARE = `
     share=min(share,textureLoad(pagedShadowHairShadow,pixel.pos,i32(k),0).x);
    }`
 
+/** A sun's share at the pixel: its trace under the prefiltered distant shadow and the first-person one, let through a thin receiver. */
+const sunTraceText = (prefiltered: boolean) => `${
+  prefiltered
+    ? PREFILTERED_TRACE
+    : '  let own=pagedShadowTraceLight(pagedShadowView.lights[k],pixel,receiver,inLight);'
+}
+  let r=pagedShadowSubsurfaceShadow(pagedShadowFirstPersonTrace(own,k,pixel,receiver,inLight),pixel.info);
+`
+
 /** The suns' kernel: every sun of the frame (the first `sunCount` records), a layer of the suns' mask a
- *  sun, each pixel of the rect written (a pixel no sun shades, 1), and its occluder's distance in the layer `sunCount` past
- *  where the mask holds one (`OCCLUDER_STORE`). A thread out of the rect writes nothing and returns once its pixel is read; one out of a sun's
- *  region traces as a no-op. With `prefiltered`, each sun is first sampled in its prefiltered distant
+ *  sun, each pixel of the rect written (a pixel no sun shades, 1). A thread out of the rect writes no pixel; one out of a sun's
+ *  region traces as a no-op. Over the surfaces, each group writes the words of its tile (`SUN_TILE_WGSL`). With `prefiltered`, each sun is first sampled in its prefiltered distant
  *  shadow (`PREFILTERED_TRACE`). */
 export const pagedShadowSunsEntryWgsl = (
   prefiltered = false,
@@ -202,20 +302,44 @@ export const pagedShadowSunsEntryWgsl = (
   hair = false,
 ) => {
   const t = KERNEL_INPUT[input]
-  return /* wgsl */ `${FIRST_PERSON_TRACE}
+  // The surfaces' groups are the view's own tiles; the strands' and the water's are those of a list, whose masks spread no penumbra.
+  const tiles = input === 'gbuffer'
+  return /* wgsl */ `${FIRST_PERSON_TRACE}${tiles ? PENUMBRA_REACH_WGSL + SUN_TILE_WGSL : ''}
 @compute @workgroup_size(${PAGED_SHADOW_PROJECTION_GROUP_SIZE * PAGED_SHADOW_PROJECTION_GROUP_SIZE})
 fn pagedShadowProjectSuns(@builtin(workgroup_id) groupId:vec3u,${t.groups}@builtin(local_invocation_index) groupIndex:u32){
- let pixel=${t.pixel};
- if(!pixel.inRect){return;}${t.once}
+${tiles ? ' let tiled=pagedShadowTilesAsked();\n' : ''} let pixel=${t.pixel};
+ ${tiles ? 'if(pixel.inRect){' : 'if(!pixel.inRect){return;}'}${t.once}
  for(var k=0u;k<pagedShadowView.sunCount;k++){
   let inLight=pagedShadowLightParticipates(k,pixel.info,pixel.shifted);${t.each}
-${prefiltered ? PREFILTERED_TRACE : '  let own=pagedShadowTraceLight(pagedShadowView.lights[k],pixel,receiver,inLight);'}
-  let r=pagedShadowSubsurfaceShadow(pagedShadowFirstPersonTrace(own,k,pixel,receiver,inLight),pixel.info);
-${hair ? HAIR_SUN_STORE : '  textureStore(pagedShadowSunMask,pixel.pos,k,vec4f(select(1.0,r.shadowFactor,r.rayCount>0u)));'}${OCCLUDER_STORE}
- }
+${sunTraceText(prefiltered)}${hair ? HAIR_SUN_STORE : SUN_STORE}${tiles ? '\n  if(tiled){\n   var reach=0.0;\n   if(r.rayCount>0u&&r.shadowFactor<1.0){reach=pagedShadowPenumbraReach(k,r.occluderDistance,pixel.shifted,pixel.info.worldNormal);}\n   pagedShadowTileNote(k,held,reach);\n  }' : ''}
+ }${tiles ? '\n }\n if(tiled){pagedShadowTileStore(groupId.xy,groupIndex);}' : ''}
 }
 `
 }
+
+/** The kernel of the suns' disks (`SUN_DISK_WGSL`), over the tiles listed; the still half lines where the frame averages no image over
+ *  time (`integrates`): its noise would stay in the image as a grain. */
+export const pagedShadowSunDisksEntryWgsl = (
+  prefiltered = false,
+  hair = false,
+) => /* wgsl */ `${FIRST_PERSON_TRACE}${PENUMBRA_REACH_WGSL}${SUN_DISK_WGSL}
+@compute @workgroup_size(${PAGED_SHADOW_PROJECTION_GROUP_SIZE * PAGED_SHADOW_PROJECTION_GROUP_SIZE})
+fn pagedShadowProjectSunDisks(@builtin(workgroup_id) groupId:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_index) groupIndex:u32){
+ let tile=pagedShadowDiskTile(flatIndex(groupId,groups,1u));
+ if(tile.z==0u){return;}
+ let pixel=pagedShadowPixelOf(tile.xy,groupIndex);
+ if(!pixel.info.valid){return;}
+ let receiver=pagedShadowReceiverOf(pixel,true);
+ let noise=select(vec2f(0.0,0.5),blueNoiseVec2(pixel.pos,pagedShadowView.frameIndex),pagedShadowView.integrates!=0u);
+ for(var k=0u;k<min(pagedShadowView.sunCount,${PENUMBRA_SUNS}u);k++){
+  let steps=(tile.z>>(8u*k))&255u;
+  if(steps==0u){continue;}
+  let inLight=pagedShadowLightParticipates(k,pixel.info,pixel.shifted);
+  pagedShadowDisk=pagedShadowDiskOf(k,steps,pixel.shifted,pixel.info.worldNormal,noise);
+${sunTraceText(prefiltered)}${hair ? HAIR_SUN_STORE : SUN_STORE}
+ }
+}
+`
 
 /** The pixel's own count of local lights to trace (`own`: its list's, held to the mask's lanes), from its list `list`; each lane walks its own list, no lane waits for another's. */
 export const LOCALS_OWN = ` let own=min(list.y,pagedShadow.onePassMaxLights);`

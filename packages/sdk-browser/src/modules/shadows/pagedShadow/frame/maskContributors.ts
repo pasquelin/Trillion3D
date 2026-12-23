@@ -1,4 +1,4 @@
-import { denoiseLayer, type DenoisePenumbra, type DenoiseView } from '../denoise/denoisePass.ts'
+import { denoiseLayer, type DenoiseView } from '../denoise/denoisePass.ts'
 import type { DenoiseHolder } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import type { PerLightInputs } from '../projection/perLightPass.ts'
 import type { PagedShadowProjectionLight } from '../projection/projectionPass.ts'
@@ -39,12 +39,10 @@ export interface MaskContributor {
 }
 
 /** The shadow mask denoise of a frame (`shadowDenoise`): the camera and target its filter reconstructs pixels with, and its passes
- *  over the suns' masks and over the local lights' (none for a kind of light that takes no ray); and the penumbra the suns' disk
- *  spreads where they take none (`sunPenumbraOf`), which no denoise is. */
+ *  over the suns' masks and over the local lights' (none for a kind of light that takes no ray). */
 export type MaskDenoise = {
   view: DenoiseView
   iterations: { suns: number; locals: number }
-  penumbra?: DenoisePenumbra
 }
 
 /** The callback the per-light path takes once a light's layer of `mask` is complete (`PerLightInputs.afterLayer`): the shadow mask

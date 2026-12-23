@@ -184,10 +184,9 @@ test("the masks of the set held follow the settings of its last plan: none made 
   await heldImages(session, held, 2)
   assert.equal(masks(), made, 'no mask made again while the set held stays')
   const needs = maskNeedsFor(rt, [])
-  assert.equal(needs.occluders, true, "the suns' occluders of its last plan, which traced no ray")
   assert.equal(needs.localLights, 16, 'the lights a pixel keeps of its last plan')
   await landed(session, land, causes)
-  assert.equal(maskNeedsFor(rt, []).occluders, false, 'the settings asked, once swapped')
+  assert.notEqual(maskNeedsFor(rt, []).localLights, 16, 'the settings asked, once swapped')
 })
 
 test('a move is one record: the set held, the settings it is planned with, what the next set is asked, its landing', async (t) => {

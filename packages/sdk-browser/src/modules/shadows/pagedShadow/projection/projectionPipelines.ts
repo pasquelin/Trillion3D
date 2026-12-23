@@ -8,6 +8,7 @@
 import {
   COMPUTE,
   computeBufferEntry,
+  computeStorageEntry,
   computeStorageTextureEntry,
   computeTextureEntry,
   computeUniformEntry,
@@ -69,8 +70,12 @@ interface InputPipelines {
   sunsFront?: PreparedPipeline<GPUComputePipeline>
   /** The suns' pass of the `hair` cut: a pass that reads the strands' shadow on the surfaces (`PAGED_SHADOW_PROJECTION_BINDING.hairShadow`), made at its first ask. */
   sunsHair?: LocalsPass
+  /** The passes of the suns' disks over the tiles a penumbra reaches (`sunDisksPass`), by their cut. */
+  sunDisks?: Partial<Record<SunDisksCut, LocalsPass>>
   locals: Map<string, LocalsPass>
 }
+/** The cuts of the suns' disks' pass: the opaque surfaces', theirs under the strands' shadow, the nearest translucent layer's. */
+export type SunDisksCut = 'opaque' | 'hair' | 'front'
 export interface LocalsPass {
   groupLayout: GPUBindGroupLayout
   pipeline: PreparedPipeline<GPUComputePipeline>
@@ -133,16 +138,17 @@ const inputLabel = (label: string, input: PagedShadowInputType) =>
   input === 'gbuffer' ? label : `${label}.${input}`
 
 /** The suns' pass group of `input`: the shared bindings, the suns' mask the pass writes and, where the
- *  set holds the prefiltered distant shadow (`prefiltered`), its merged pool. */
+ *  set holds the prefiltered distant shadow (`prefiltered`), its merged pool; the surfaces', the words of its tiles, or for the pass of the suns' disks (`disk`) the tiles' list and flags. */
 const sunsLayoutOf = (
   device: GPUDevice,
   prefiltered: boolean,
   input: PagedShadowInputType,
   hair = false,
+  disk = false,
 ) =>
   device.createBindGroupLayout({
     label: inputLabel(
-      hair ? 'pagedShadow.projection.suns.hair' : 'pagedShadow.projection.suns',
+      `pagedShadow.projection.suns${disk ? '.disks' : ''}${hair ? '.hair' : ''}`,
       input,
     ),
     entries: [
@@ -162,6 +168,14 @@ const sunsLayoutOf = (
           ]
         : []),
       ...(hair ? [hairShadowEntry()] : []),
+      ...(input !== 'gbuffer'
+        ? []
+        : disk
+          ? [
+              computeStorageEntry(PAGED_SHADOW_PROJECTION_BINDING.diskList, false),
+              computeStorageEntry(PAGED_SHADOW_PROJECTION_BINDING.diskFlags, false),
+            ]
+          : [computeStorageEntry(PAGED_SHADOW_PROJECTION_BINDING.sunTiles, true)]),
     ],
   })
 
@@ -265,6 +279,30 @@ export function sunsHairPass(p: Pipelines, input: PagedShadowInputType = 'gbuffe
   })
 }
 
+/** The pass of the suns' disks of `p` for `cut` (its group layout and its pipeline), made at its first ask. */
+export function sunDisksPass(p: Pipelines, cut: SunDisksCut): LocalsPass {
+  const passes = (p.sunDisks ??= {})
+  const made = passes[cut]
+  if (made) return made
+  const hair = cut === 'hair'
+  const groupLayout = sunsLayoutOf(p.device, p.layout.prefilteredDistant, 'gbuffer', hair, true)
+  const label = `pagedShadow.projection.suns.disks${cut === 'opaque' ? '' : `.${cut}`}`
+  return (passes[cut] = {
+    groupLayout,
+    pipeline: preparedComputeStage(
+      p.device,
+      p.device.createPipelineLayout({ bindGroupLayouts: [p.pagedShadowLayout, groupLayout] }),
+      p.device.createShaderModule({
+        label,
+        code: pagedShadowSunsProjectionWgsl(p.layout, 'gbuffer', hair, true),
+      }),
+      'pagedShadowProjectSunDisks',
+      cut === 'front' ? PAGED_SHADOW_FRONT_CONSTANTS : undefined,
+      PAGED_SHADOW_PROJECTION_PASS,
+    ),
+  })
+}
+
 /** The suns' module of `p` over the pixels of `input`, made at its first ask. */
 function sunsModuleOf(p: Pipelines, input: PagedShadowInputType) {
   const passes = passesOf(p, input)
@@ -360,17 +398,21 @@ export const tablesGroup = (res: PagedShadowResources, p: Pipelines) =>
 /** The projection's pipelines for `layout` over the image's pixels: the suns' and the local lights'
  *  of the mask's `format` — prepared by the prepare step (`preparePagedShadowPipelines`), asked with the
  *  rest of a set's frame (`../frame/pagedShadowPipelines.ts`) —, and with `front` the suns' over the nearest translucent layer
- *  (`frontSunProjection.ts`), which the prepare step compiles where the translucent surfaces' shadow is traced. */
+ *  (`frontSunProjection.ts`), which the prepare step compiles where the translucent surfaces' shadow is traced; with `disks`, the pass
+ *  of the suns' disks over each. */
 export const pagedShadowProjectionStages = (
   device: GPUDevice,
   layout: PagedShadowLayout,
   format: MaskFormat,
   front = false,
+  disks = false,
 ) => {
   const p = pipelinesFor(device, layout)
   return [
     sunsPipeline(p),
     localsPipeline(p, format).pipeline,
     ...(front ? [sunsPipeline(p, 'gbuffer', true)] : []),
+    ...(disks ? [sunDisksPass(p, 'opaque').pipeline] : []),
+    ...(disks && front ? [sunDisksPass(p, 'front').pipeline] : []),
   ]
 }

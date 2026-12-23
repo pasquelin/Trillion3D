@@ -10,16 +10,15 @@ import {
   denoisePasses,
   denoiseProjected,
   denoiseStages,
-  PENUMBRA_SUN_WORDS,
   prepareDenoise,
   writeDenoiseParams,
 } from './denoisePass.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { PN_REACH } from './penumbraWgsl.ts'
-import { pagedShadowDenoiseWgsl } from './denoiseWgsl.ts'
+import { PENUMBRA_REACH, pagedShadowDenoiseWgsl } from './denoiseWgsl.ts'
 import {
   denoiseGrowth,
   DENOISE_PARAM_WORDS,
+  RING_SLOTS,
   TILE_STAT_WORDS,
   type DenoiseHolder,
   type DenoiseKind,
@@ -27,17 +26,11 @@ import {
 } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { NEAR, SHADOW_MAP_DEFAULTS_FOR_TEST, SIZE, depthAt, filterOf } from './denoise.fixture.ts'
 
-const KINDS: Exclude<DenoiseKind, 'penumbra'>[] = [
-  'sun',
-  'light',
-  'r32uint',
-  'rg32uint',
-  'rgba32uint',
-]
+const KINDS: DenoiseKind[] = ['sun', 'light', 'r32uint', 'rg32uint', 'rgba32uint']
 
 test('the kernels of the kinds compiled ahead are each asked once: the marking and the arguments every kind shares, a kind listed twice', (t) => {
   const { device } = fakeDevice()
-  const kinds = ['sun', 'light', 'penumbra', 'sun'] as const
+  const kinds = ['sun', 'light', 'sun'] as const
   const kernels = [...new Set(kinds.flatMap((kind) => denoiseStages(device, kind)))]
   const asked = new Map<object, number>()
   for (const kernel of kernels)
@@ -48,8 +41,8 @@ test('the kernels of the kinds compiled ahead are each asked once: the marking a
   const compiles = prepareDenoise(device, kinds)
   assert.equal(
     kernels.length,
-    8,
-    'a filter and a tile pass a kind, the marking and the arguments shared',
+    6,
+    'a filter a kind and its tile pass, the marking and the arguments shared',
   )
   assert.equal(compiles?.length, kernels.length, 'one compile a kernel')
   assert.deepEqual(
@@ -111,32 +104,12 @@ test('the pass parameters carry the projection, the rect, the step and the copy 
   assert.deepEqual([into[24], into[25], into[26]], [0, 1, 0], 'the last copies')
   writeDenoiseParams(into, view, [0, 0, 8, 8], 2, 1)
   assert.deepEqual([into[24], into[25], into[26], into[27]], [2, 0, 1, 1])
-  assert.ok(
-    into.subarray(32).every((v) => v === 0),
-    'no penumbra, no sun',
-  )
 })
 
-test('the penumbra’s parameters carry its reach, its marks’ tiles, its suns and the layer of their occluders', () => {
+test('the marks of the suns’ penumbra reach the tiles its widest does', () => {
   const into = new Float32Array(DENOISE_PARAM_WORDS)
-  const suns = new Float32Array(PENUMBRA_SUN_WORDS)
-  suns.set([0, 0.6, 0.8, 0.0064], 4)
-  writeDenoiseParams(into, SHADOW_MAP_DEFAULTS_FOR_TEST.view, [0, 0, 8, 8], 1, 0, 2, {
-    suns,
-    occluders: 2,
-  })
-  assert.deepEqual([into[24], into[25], into[26], into[27]], [PN_REACH, 0, 0, 1])
-  assert.deepEqual(
-    [...new Int32Array(into.buffer, 112, 2)],
-    [2, 2],
-    'the layers, then the occluders',
-  )
-  assert.deepEqual([...into.subarray(36, 40)], [...suns.subarray(4, 8)], 'the second sun')
-  writeDenoiseParams(into, SHADOW_MAP_DEFAULTS_FOR_TEST.view, [0, 0, 8, 8], 1, 1, 2, {
-    suns,
-    occluders: 2,
-  })
-  assert.deepEqual([into[24], into[25], into[26]], [0, 1, 0], 'the copy')
+  writeDenoiseParams(into, SHADOW_MAP_DEFAULTS_FOR_TEST.view, [0, 0, 8, 8], 1, 0, 1, true)
+  assert.equal(into[27], PENUMBRA_REACH / 8)
 })
 
 test('a pixel whose 3x3 neighbourhood is wholly lit or wholly shadowed is left as it is', () => {
@@ -234,7 +207,12 @@ test('the suns going from one to three ask their images made again over three la
     denoise: { scratch: new Map([['sun', sun]]), tiles: { capacity: 1024 } },
   } as unknown as DenoiseHolder
   const limits = {} as GPUSupportedLimits
-  const suns = (sunLayers: number): DenoiseKinds => ({ suns: 'sun', sunLayers, locals: undefined })
+  const suns = (sunLayers: number): DenoiseKinds => ({
+    suns: 'sun',
+    sunLayers,
+    locals: undefined,
+    penumbra: false,
+  })
   const asked = (sunLayers: number) => denoiseGrowth(held, limits, suns(sunLayers), SIZE, SIZE)
   assert.equal(asked(1), 0, 'one sun, as held')
   // Two images of four bytes a texel (`r32float`), two layers more.
@@ -249,11 +227,28 @@ test('the tile lists are asked over the mask every view shares, the most tiles a
   const held = {
     denoise: { scratch: new Map([['light', light]]), tiles: { capacity: 1024 } },
   } as unknown as DenoiseHolder
-  const kinds: DenoiseKinds = { suns: undefined, sunLayers: 0, locals: 'light' }
+  const kinds: DenoiseKinds = {
+    suns: undefined,
+    sunLayers: 0,
+    locals: 'light',
+    penumbra: false,
+  }
   // Its images held at the mask's size: the lists alone grow, from 1024 tiles to 33 × 33.
   const perTile = TILE_STAT_WORDS * 4 + 4 + 4
   assert.equal(
     denoiseGrowth(held, {} as GPUSupportedLimits, kinds, LARGE, LARGE),
     (33 * 33 - 1024) * perTile,
   )
+})
+
+// The suns' disks are read over a list of tiles: they take the lists and the ring, and no image of their own.
+test('the suns’ penumbra asks the tile lists alone, at the first image as at the next', () => {
+  const kinds: DenoiseKinds = { suns: undefined, sunLayers: 1, locals: undefined, penumbra: true }
+  const limits = { minUniformBufferOffsetAlignment: 256 } as GPUSupportedLimits
+  const lists = 1024 * (TILE_STAT_WORDS * 4 + 4) + 1025 * 4 + 16 + 4
+  assert.equal(denoiseGrowth(undefined, limits, kinds, SIZE, SIZE), RING_SLOTS * 256 + lists)
+  const held = {
+    denoise: { scratch: new Map(), tiles: { capacity: 1024 } },
+  } as unknown as DenoiseHolder
+  assert.equal(denoiseGrowth(held, limits, kinds, SIZE, SIZE), 0)
 })

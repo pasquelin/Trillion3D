@@ -28,6 +28,9 @@ export interface PagedShadowProjectionState {
    *  (`passGroupFor`). */
   suns: HeldGroup
   locals: HeldGroup
+  /** The groups of the suns' disks' pass (`sunDisksProjection.ts`), the opaque surfaces' and the nearest translucent layer's, made at their first frame. */
+  sunDisks?: HeldGroup
+  frontSunDisks?: HeldGroup
   /** The view uniform's image, uploaded each frame, and its words. */
   staging: ArrayBuffer
   words: ViewWords
@@ -125,6 +128,10 @@ export const pagedShadowSunMaskState = (
   state: PagedShadowProjectionState,
   key: PagedShadowSunMaskKey,
 ) => (state[key] ??= { group: heldGroup() })
+
+/** The group of the suns' disks' pass of `state` over the opaque surfaces, or over the nearest translucent layer (`front`), made at its first ask. */
+export const pagedShadowSunDisksGroup = (state: PagedShadowProjectionState, front: boolean) =>
+  front ? (state.frontSunDisks ??= heldGroup()) : (state.sunDisks ??= heldGroup())
 
 function projectionState(res: PagedShadowResources) {
   if (res.projection) return res.projection

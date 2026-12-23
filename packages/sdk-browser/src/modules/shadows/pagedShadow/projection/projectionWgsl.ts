@@ -4,7 +4,8 @@
  *
  * THE SUNS' PASS (`pagedShadowSunsEntryWgsl`). 8×8 groups, pixels in Z-order inside a group (group index →
  * Z-order decode). Every lane traces exactly its ray count (`../../../../lighting/shadows/pagedShadow/trace/traceWgsl.ts`): no vote stops a
- * half of the group early, and no barrier ties the lanes. A thread out of the rect or out of the light
+ * half of the group early, and no barrier ties the lanes between two lights: the one there is lies past them, where the group
+ * writes its tile's words for the penumbra (`SUN_TILE_WGSL`, `projectionEntryWgsl.ts`). A thread out of the rect or out of the light
  * traces as a no-op. Every sun of the frame is a layer of the suns' mask (`r32float`): its shadow
  * factor at each pixel.
  *
@@ -46,9 +47,13 @@ import {
 } from './projectionRegionWgsl.ts'
 import {
   PAGED_SHADOW_PROJECTION_PIXEL_OF_WGSL,
+  PAGED_SHADOW_DISK_FLAGS_BINDING,
+  PAGED_SHADOW_DISK_LIST_BINDING,
+  PAGED_SHADOW_SUN_TILES_BINDING,
   PAGED_SHADOW_STRANDS_PIXEL_OF_WGSL,
   PAGED_SHADOW_WATER_PIXEL_OF_WGSL,
   pagedShadowLocalsEntryWgsl,
+  pagedShadowSunDisksEntryWgsl,
   pagedShadowSunsEntryWgsl,
 } from './projectionEntryWgsl.ts'
 import type { PagedShadowInputType } from '../../../../lighting/shadows/pagedShadow/inputType.ts'
@@ -159,6 +164,11 @@ export const PAGED_SHADOW_PROJECTION_BINDING = {
   visualize: 21,
   visualizeIn: 22,
   visualizeOut: 23,
+  /** The suns' pass over the surfaces alone: the words of the view's tiles (`SUN_TILE_WGSL`), which the penumbra's tile list reads. */
+  sunTiles: PAGED_SHADOW_SUN_TILES_BINDING,
+  /** The suns' disks' pass alone (`SUN_DISK_WGSL`): the penumbra's tile list and its flags. */
+  diskList: PAGED_SHADOW_DISK_LIST_BINDING,
+  diskFlags: PAGED_SHADOW_DISK_FLAGS_BINDING,
 } as const
 
 /** The declaration of the strands' shadow layers, which a pass of the `hair` cut reads. */
@@ -216,6 +226,7 @@ export const traceDeps = (
   input: PagedShadowInputType = 'gbuffer',
   visualize = false,
   specs: readonly PagedShadowBindingSpec[] = PAGED_SHADOW_PROJECTION_PAGED_SHADOW_SPECS,
+  disk = false,
 ) => [
   pagedShadowTraceLightWgsl(kinds),
   blueNoiseWgsl(1, PAGED_SHADOW_PROJECTION_BINDING.blueNoise),
@@ -232,6 +243,7 @@ export const traceDeps = (
     input,
     classic: layout.classic,
     edge: !visualize,
+    disk,
   }),
 ]
 
@@ -271,11 +283,12 @@ export const projectionCommon = (
 
 /** The suns' pass for the pool `layout` over the pixels of `input` (`../../../../lighting/shadows/pagedShadow/inputType.ts`); With the prefiltered distant shadow
  *  (`layout.prefilteredDistant`), it binds the merged pool and samples each sun's clipmap in it before the
- *  trace. */
+ *  trace. With `disk`, the pass of their disks over the tiles a penumbra reaches (`pagedShadowSunDisksEntryWgsl`), the surfaces' alone. */
 export function pagedShadowSunsProjectionWgsl(
   layout: PagedShadowLayout,
   input: PagedShadowInputType = 'gbuffer',
   hair = false,
+  disk = false,
 ) {
   const prefiltered = layout.prefilteredDistant
   const surfaces = input === 'gbuffer'
@@ -294,12 +307,14 @@ fn pagedShadowFilterableMergedLoad(i:u32)->u32{return pagedShadowFilterableMerge
       ...(surfaces ? [PAGED_SHADOW_PROJECTION_OPAQUE_WGSL] : []),
       pagedShadowProjectionRegionWgsl(input),
       PAGED_SHADOW_PROJECTION_SUBSURFACE_WGSL,
-      pagedShadowSunsEntryWgsl(prefiltered, input, hair),
+      disk
+        ? pagedShadowSunDisksEntryWgsl(prefiltered, hair)
+        : pagedShadowSunsEntryWgsl(prefiltered, input, hair),
     ].join('\n'),
     [
       ...projectionCommon(layout, pixelOfInput(input)),
-      ...traceDeps(layout, PAGED_SHADOW_TRACE_KINDS_SUN, input),
-      ...(surfaces ? [] : [FLAT_INDEX_WGSL]),
+      ...traceDeps(layout, PAGED_SHADOW_TRACE_KINDS_SUN, input, false, undefined, disk),
+      ...(surfaces && !disk ? [] : [FLAT_INDEX_WGSL]),
       ...(prefiltered
         ? [
             pagedShadowProjectionPrefilteredWgsl(

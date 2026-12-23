@@ -29,8 +29,16 @@ import {
 /** The words of a packed mask's texel, by its kind. */
 export const PACKED_WORDS = { r32uint: 1, rg32uint: 2, rgba32uint: 4 } as const
 
-/** The suns whose penumbra the uniform carries (`DenoiseParams.suns`): a sun past them keeps the filtered read's edge. */
+/** The suns whose penumbra a tile's words carry, a byte each: a sun past them keeps the filtered read's edge. */
 export const PENUMBRA_SUNS = 4
+/** The steps of a pixel a tile's words and its flag keep the reach of a sun's penumbra in, a byte a sun: 36 pixels at most. */
+export const PENUMBRA_REACH_STEPS = 7
+/** The largest sine of a sun's angular radius read: a disk of a half turn would take an infinite tangent. */
+export const PENUMBRA_MOST_SINE = 0.999
+/** The most pixels a penumbra reaches from its shadow's edge: a wider one is drawn that wide. Four tiles, the marks' window. */
+export const PENUMBRA_REACH = 4 * DENOISE_GROUP
+/** The least cosine of the light on the receiver the reach in the screen is widened by. */
+export const PENUMBRA_LEAST_COSINE = 0.25
 
 /** The tiles of a row of the dispatch the marked tiles are dispatched in (the indirect arguments split a long list into rows). */
 const DENOISE_LIST_ROW = 1024
@@ -63,10 +71,8 @@ export const TILE_BINDING = {
  * weights. The uniform: `rect` the pixels filtered (first column and row, one past the last), `depthMap`
  * the view depth of a depth value (`clip.z = a z + b`, `clip.w = c z + e`, as (a, b, c, e)), `scale` the
  * projection's x and y scales and the target's two pixel sizes in clip units, `row0..2` the rotation of
- * world to view, `phase` the pass's step in pixels (the penumbra's reach), whether it only copies, whether it reads a
- * scratch and the tiles its marks reach, `extra` the layers of a suns' array (the dispatch's z) and the first layer of
- * their occluders' distances, and `suns` the penumbra's suns (`penumbraWgsl.ts`): the direction toward each, world, and the
- * tangent of its angular radius.
+ * world to view, `phase` the pass's step in pixels, whether it only copies, whether it reads a
+ * scratch and the tiles its marks reach, `extra` the layers of a suns' array (the dispatch's z).
  */
 export const DENOISE_PARAMS_WGSL = wgslBlock(
   'DENOISE_PARAMS_WGSL',
@@ -81,7 +87,6 @@ struct DenoiseParams{
  row2:vec4f,
  phase:vec4f,
  extra:vec4i,
- suns:array<vec4f,${PENUMBRA_SUNS}>,
 };
 @group(0) @binding(${DENOISE_BINDING.params}) var<uniform> dn:DenoiseParams;
 const DN_TILE:i32=${DENOISE_GROUP};
@@ -100,7 +105,7 @@ fn dnTileIndex(p:vec2i)->u32{
 
 /** The geometry the filters weigh their taps by: the view of a pixel's depth and normal, the plane through it, a tap's
  *  distance to that plane and their weights. */
-export const DENOISE_GEOMETRY_WGSL = wgslBlock(
+const DENOISE_GEOMETRY_WGSL = wgslBlock(
   'DENOISE_GEOMETRY_WGSL',
   [DENOISE_PARAMS_WGSL],
   /* wgsl */ `
@@ -160,7 +165,7 @@ fn dnValueWeight(dv:f32)->f32{return exp(-DN_VALUE_SHARPNESS*dv*dv);}
 )
 
 /** What the filters share of the tile list: the flag of each tile (marked or not), the list of the marked ones, and the pixel a thread of the indirect dispatch filters (outside the rect where its group is past the list). */
-export const DENOISE_LIST_WGSL = wgslBlock(
+const DENOISE_LIST_WGSL = wgslBlock(
   'DENOISE_LIST_WGSL',
   [DENOISE_PARAMS_WGSL],
   /* wgsl */ `
@@ -202,9 +207,8 @@ fn ${rooted ? 'dnTexel' : 'dnLoad'}(p:vec2i,layer:i32)->vec4f{
 fn dnStore(p:vec2i,layer:i32,v:vec4f){${array ? `textureStore(dnDst,p,layer,${stored});` : `textureStore(dnDst,p,${stored});`}}`
 }
 
-/** The suns' array's bindings and its texels, read and written as they are (`scalarTexels`): the suns' filter's and their
- *  penumbra's (`penumbraWgsl.ts`), which lists them; the texels of a tile no pass wrote read from the list's flags. */
-export const SUN_TEXELS_WGSL = /* @__PURE__ */ wgslBlock(
+/** The suns' array's bindings and its texels, read and written as they are (`scalarTexels`); the texels of a tile no pass wrote read from the list's flags. */
+const SUN_TEXELS_WGSL = /* @__PURE__ */ wgslBlock(
   'SUN_TEXELS_WGSL',
   [DENOISE_LIST_WGSL],
   scalarTexels(true, DENOISE_FORMAT.sun, 'r', false),
@@ -397,8 +401,8 @@ fn pagedShadowDenoise(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation
 }
 `
 
-/** The filter's program for the mask `kind` (the suns' penumbra's is `pagedShadowPenumbraWgsl`). */
-export function pagedShadowDenoiseWgsl(kind: Exclude<DenoiseKind, 'penumbra'>) {
+/** The filter's program for the mask `kind`. */
+export function pagedShadowDenoiseWgsl(kind: DenoiseKind) {
   const own =
     kind === 'sun'
       ? scalarKernel(true, DENOISE_FORMAT.sun, 'r')

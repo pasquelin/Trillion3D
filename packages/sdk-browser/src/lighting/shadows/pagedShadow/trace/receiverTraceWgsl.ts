@@ -52,7 +52,7 @@ fn pagedShadowNormalOffset(fromEye:vec3f)->f32{
  *  pixels a group, a translucent surface's fragment alone. */
 export const pagedShadowReceiverTraceWgsl = (host: PagedShadowTraceHost) =>
   wgslBlock(
-    `pagedShadowReceiverTraceWgsl(${host.hiz.join(', ')}, ${host.lone}, ${host.kinds}${host.input === 'strands' ? ', strands' : ''}${host.rays === undefined ? '' : `, ${host.rays} rays`}${host.classic ? ', classic' : ''}${host.visualize ? ', visualize' : ''}${host.edge ? ', edge' : ''})`,
+    `pagedShadowReceiverTraceWgsl(${host.hiz.join(', ')}, ${host.lone}, ${host.kinds}${host.input === 'strands' ? ', strands' : ''}${host.rays === undefined ? '' : `, ${host.rays} rays`}${host.classic ? ', classic' : ''}${host.visualize ? ', visualize' : ''}${host.edge ? ', edge' : ''}${host.disk ? ', disk' : ''})`,
     [
       PAGED_SHADOW_CONSTANTS_WGSL,
       PAGED_SHADOW_PROJECTION_DATA_WGSL,

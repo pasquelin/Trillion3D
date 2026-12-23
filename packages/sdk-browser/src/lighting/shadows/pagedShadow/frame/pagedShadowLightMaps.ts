@@ -69,14 +69,12 @@ export function castingCount(lights: readonly PagedShadowFrameLight[]) {
 }
 
 /** Whether the suns trace no ray (`shadowRayCountDirectional` 0 in `shadows`, the settings the maps are planned with:
- *  `planMapSettings`): their filtered read holds no penumbra of their disk, which the screen spreads from the occluder's
- *  distance of each (`../../../../modules/shadows/pagedShadow/denoise/penumbraWgsl.ts`), kept in their mask past their shares
- *  (`PagedShadowMaskNeeds.occluders`). */
-export const pagedShadowSunOccluders = (shadows: Pick<ShadowValues, 'shadowRayCountDirectional'>) =>
+ *  `planMapSettings`): their disk is then read in their map, over the tiles its penumbra reaches
+ *  (`../../../../modules/shadows/pagedShadow/projection/sunDisksProjection.ts`). */
+export const pagedShadowSunsRayless = (shadows: Pick<ShadowValues, 'shadowRayCountDirectional'>) =>
   shadows.shadowRayCountDirectional === 0
 
-/** What the frame's masks are made for (`PagedShadowMaskNeeds`), as the projection makes them: a layer for each sun it shadows, and
- *  one for its occluder's distance where the suns trace no ray (`pagedShadowSunOccluders`); by the path of the local lights the
+/** What the frame's masks are made for (`PagedShadowMaskNeeds`), as the projection makes them: a layer for each sun it shadows; by the path of the local lights the
  *  lighting reads (`shadowOnePassProjection`, the session's), the most local lights a pixel keeps
  *  (`shadowOnePassProjectionMaxLightsPerPixel`) or a layer for each shadowed local light, up to `PER_LIGHT_MASK_LAYERS`. The
  *  rays and the lights a pixel keeps are those of the settings the maps are planned and projected with (`planMapSettings`:
@@ -95,7 +93,6 @@ export function maskNeedsFor(
     }
   return {
     suns,
-    occluders: pagedShadowSunOccluders(shadows),
     onePass: shadowsOnePass(rt),
     localLights: shadows.shadowOnePassProjectionMaxLightsPerPixel,
     perLightLayers: Math.min(locals, PER_LIGHT_MASK_LAYERS),

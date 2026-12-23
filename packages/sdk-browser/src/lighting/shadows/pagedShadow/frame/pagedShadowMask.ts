@@ -1,5 +1,4 @@
-// The projection's masks (`enginePagedShadow.ts`), the opaque surfaces': the suns' array, a layer a sun (and, for suns of no ray,
-// a layer of the occluder's distance of each after them), and,
+// The projection's masks (`enginePagedShadow.ts`), the opaque surfaces': the suns' array, a layer a sun, and,
 // by the path the local lights take (`shadowOnePassProjection`), their texture, a texel a pixel, or the
 // per-light path's array, a layer a light (`perLightPass.ts`): made whole or not at all at the targets'
 // size, and the bytes they take.
@@ -23,9 +22,6 @@ import { viewGpu, type WebgpuView } from '../../../../frame/backend/state/view.t
  *  the per-light path's mask (`perLightLayers`, none for a frame with no shadowed local light). */
 export interface PagedShadowMaskNeeds {
   suns: number
-  /** The suns trace no ray (`pagedShadowSunOccluders`): their array holds past their layers the occluder's distance of each, which the
-   *  penumbra their disk spreads reads (`../../../../modules/shadows/pagedShadow/denoise/penumbraWgsl.ts`); absent, it holds their shares alone. */
-  occluders?: boolean
   onePass: boolean
   localLights: number
   perLightLayers: number
@@ -56,9 +52,8 @@ export interface PagedShadowMask {
   perLight?: PagedShadowPerLightMask
 }
 
-/** The layers of the suns' array: a share a sun (one at least), and as many occluders' distances after them where `needs` ask. */
-const sunLayers = ({ suns, occluders }: Pick<PagedShadowMaskNeeds, 'suns' | 'occluders'>) =>
-  Math.max(1, suns) * (occluders ? 2 : 1)
+/** The layers of the suns' array: a share a sun, one at least. */
+const sunLayers = ({ suns }: Pick<PagedShadowMaskNeeds, 'suns'>) => Math.max(1, suns)
 
 const sunsDescriptor = (width: number, height: number, needs: PagedShadowMaskNeeds) =>
   storageTextureDescriptor(
