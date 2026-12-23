@@ -1,4 +1,5 @@
 import type { PackedDag } from './types.ts'
+import type { FinerZones } from '../../lighting/shadows/casters/finerZones.ts'
 import type { ClusterStructureIndex } from '../selection/types.ts'
 import { infoAt } from '../selection/placements.ts'
 import { lastAtMost } from '../../../../math/src/scalar/search.ts'
@@ -9,6 +10,9 @@ import { grownLength, resized } from '../../../../math/src/sequence/resized.ts'
  *  named whole, and their placements boxed by zones (`shadowsFollowFiner`). */
 export const FINER_PAGES = 4096
 
+/** The placements linked to their share a take at most: a few hundredths of a microsecond each. */
+const LINKED = 1 << 14
+
 /** A share with clusters whose finer group came in: its links, the ranks of those clusters — null when
  *  any of them may be —, the count of its placements and a walk of them. */
 export interface FinerShare {
@@ -17,6 +21,9 @@ export interface FinerShare {
   readonly pageCount: number
   ranks: number[] | null
   readonly placements: number
+  /** The last placement of the share, and the one packed before placement `w`; -1: none. */
+  readonly last: number
+  before(w: number): number
   visit(each: (world: number) => void): void
 }
 
@@ -31,17 +38,22 @@ function placementsByShare(packed: PackedDag) {
     linked = 0
   return {
     bases,
-    /** The shares and the placements packed since the last call, linked. */
-    follow() {
+    /** The shares packed since the last call, by their first record. */
+    name() {
       const { cutLinks, shares, infoShift } = packed
       for (let s = bases.length; s < shares.length; s++) {
         bases.push(infoAt(infoShift, shares[s], cutLinks[shares[s]].pageBase))
         lastOf.push(-1)
         counts.push(0)
       }
+    },
+    /** The placements packed since the last call linked, `LINKED` at most; whether all are. */
+    follow() {
+      const { cutLinks, infoShift } = packed
       if (before.length < cutLinks.length)
         before = resized(before, grownLength(before.length, cutLinks.length))
-      for (; linked < cutLinks.length; linked++) {
+      const end = Math.min(cutLinks.length, linked + LINKED)
+      for (; linked < end; linked++) {
         const { pageBase, pageCount } = cutLinks[linked]
         // A placement of no page has no cluster, and may share its base with another share's.
         if (!pageCount) continue
@@ -50,13 +62,21 @@ function placementsByShare(packed: PackedDag) {
         lastOf[s] = linked
         counts[s]++
       }
+      return linked === cutLinks.length
+    },
+    /** The first placement of the share placement `w` reads (`FinerShare.first`); -1: none. */
+    firstOf(w: number) {
+      const link = w < linked ? packed.cutLinks[w] : undefined
+      if (!link?.pageCount) return -1
+      return packed.shares[lastAtMost(bases, infoAt(packed.infoShift, w, link.pageBase))]
     },
     /** Share `s`, named by `ranks`. */
     share(s: number, ranks: number[] | null): FinerShare {
       const first = packed.shares[s],
         { structure, pageCount } = packed.cutLinks[first]
       return {
-        ...{ first, structure, pageCount, ranks, placements: counts[s] },
+        ...{ first, structure, pageCount, ranks, placements: counts[s], last: lastOf[s] },
+        before: (w) => before[w],
         visit(each) {
           for (let w = lastOf[s]; w >= 0; w = before[w]) each(w)
         },
@@ -75,7 +95,7 @@ function placementsByShare(packed: PackedDag) {
  *
  * The residency upload names them by cluster record (`note`), one for every placement of a share
  * (`PackedDag.shares`); a take hands the shares over. The placements are linked by share as the packing places
- * them, once.
+ * them, once, `LINKED` a take at most.
  */
 export function createFinerPages(packed: PackedDag) {
   const placements = placementsByShare(packed)
@@ -86,7 +106,7 @@ export function createFinerPages(packed: PackedDag) {
     /** Every share is: a cut this one replaces named some. */
     every = false
   const fold = () => {
-    placements.follow()
+    placements.name()
     for (let i = 0; i < count; i++) whole.add(lastAtMost(placements.bases, records[i]))
     count = 0
   }
@@ -98,9 +118,11 @@ export function createFinerPages(packed: PackedDag) {
         records = resized(records, grownLength(records.length, count + 1))
       records[count++] = n
     },
-    /** The shares named since the last take. */
-    take(): FinerShare[] {
-      placements.follow()
+    /** The shares named since the last take, each handed to `told`: one it answers false for stays named.
+     *  Whether none stays: before every placement is linked, all of them do. */
+    take(told: (share: FinerShare) => boolean) {
+      placements.name()
+      if (!placements.follow()) return false
       const named = new Map<number, FinerShare>()
       if (every) for (let s = 0; s < placements.bases.length; s++) whole.add(s)
       for (const s of whole) named.set(s, placements.share(s, null))
@@ -113,8 +135,18 @@ export function createFinerPages(packed: PackedDag) {
       whole.clear()
       count = 0
       every = false
-      return [...named.values()]
+      for (const [s, share] of named) {
+        if (told(share)) continue
+        if (!share.ranks) whole.add(s)
+        // Named before, so the list has the room.
+        else for (const rank of share.ranks) records[count++] = placements.bases[s] + rank
+      }
+      return !whole.size && !count
     },
+    firstOf: placements.firstOf,
+    /** The zones the placements of its large shares are kept in, made by the first arrival that needs
+     *  them (`shadowsFollowFiner`): they go with the cut. */
+    zones: undefined as FinerZones | undefined,
     /** This cut replaces the one that kept `older`: what was named there and not taken yet is not
      *  lost, its records ranked otherwise here. */
     adopt(older: { readonly waiting: boolean }) {
@@ -125,7 +157,7 @@ export function createFinerPages(packed: PackedDag) {
       return every || whole.size > 0 || count > 0
     },
     get hostBytes() {
-      return records.byteLength + placements.hostBytes
+      return records.byteLength + placements.hostBytes + (this.zones?.hostBytes ?? 0)
     },
   }
 }

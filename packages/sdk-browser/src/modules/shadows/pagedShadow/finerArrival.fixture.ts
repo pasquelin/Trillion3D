@@ -81,7 +81,7 @@ export function ground({ moving = false, reaching = false } = {}) {
   const rt = {
     lights: {
       store: { count: 1 },
-      mobility: { cachedDynamic: () => moving },
+      mobility: { cachedDynamic: () => moving, moves: () => moving },
       finer,
       changes: createShadowChanges(4),
     },

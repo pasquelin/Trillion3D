@@ -10,7 +10,14 @@ import { packDagSelection } from './pack/pack.ts'
 import { dagPageUrls } from './pack/pack.fixture.ts'
 import { createDagResidencyUpload } from './residencyUpload.ts'
 import { pageResidency } from './readiness.fixture.ts'
-import { createFinerPages, FINER_PAGES } from './finerPages.ts'
+import { createFinerPages, FINER_PAGES, type FinerPages, type FinerShare } from './finerPages.ts'
+
+/** The shares a take hands over, all of them told. */
+function taking(finer: Pick<FinerPages, 'take'>) {
+  const shares: FinerShare[] = []
+  finer.take((share) => shares.push(share) > 0)
+  return shares
+}
 
 /** The test DAG placed `copies` times, its residency upload, and the pages a take names after the
  *  pages of urls `urls` are resident: `placement:url`. */
@@ -21,7 +28,7 @@ function placed(copies = 1) {
   const names = dagPageUrls(dag)
   const take = () => {
     const taken: string[] = []
-    for (const share of upload.finer.take())
+    for (const share of taking(upload.finer))
       share.visit((w) => {
         const { pageBase } = dag.cutLinks[w]
         for (const rank of share.ranks!) taken.push(`${w}:${names[pageBase + rank]}`)
@@ -65,10 +72,10 @@ test('more clusters than the list holds name their share whole, never the others
   const finer = createFinerPages(dag)
   for (let k = 0; k <= FINER_PAGES; k++) finer.note(k % 2)
   assert.equal(finer.waiting, true)
-  const [share, ...others] = finer.take()
+  const [share, ...others] = taking(finer)
   assert.deepEqual([share.ranks, share.placements, others.length], [null, 3, 0])
   assert.equal(finer.waiting, false)
-  assert.deepEqual(finer.take(), [])
+  assert.deepEqual(taking(finer), [])
 })
 
 test('a cut made again loses nothing the one it replaces named', () => {
@@ -80,8 +87,27 @@ test('a cut made again loses nothing the one it replaces named', () => {
   older.note(0)
   cut.adopt(older)
   assert.deepEqual(
-    cut.take().map((share) => share.ranks),
+    taking(cut).map((share) => share.ranks),
     [null],
     'any cluster may be concerned',
   )
+})
+
+test('a share a take does not tell stays named, by its clusters or whole', () => {
+  const { dag } = placed(3)
+  const finer = createFinerPages(dag)
+  finer.note(1)
+  finer.take(() => false)
+  assert.equal(finer.waiting, true)
+  assert.deepEqual(
+    taking(finer).map((share) => share.ranks),
+    [[1]],
+  )
+  for (let k = 0; k <= FINER_PAGES; k++) finer.note(0)
+  finer.take(() => false)
+  assert.deepEqual(
+    taking(finer).map((share) => share.ranks),
+    [null],
+  )
+  assert.equal(finer.waiting, false)
 })

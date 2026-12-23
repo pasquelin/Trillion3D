@@ -229,7 +229,11 @@ four:
   pages a frame (-1 all, 0 none), those drawn again whole for another reason apart. Turning the
   setting empties the cache. A one-page map takes its turn instead (`distantWorld.ts`). More
   than `FINER_PAGES` boxes a frame are joined by zones, a grid widened until they fit
-  (`lighting/shadows/casters/finerBoxes.ts`): never the world for a forest. This is the one streaming
+  (`lighting/shadows/casters/finerList.ts`): never the world for a forest. A model placed more than
+  `ZONES` times keeps its zones from one arrival to the next (`casters/finerZones.ts`): an arrival
+  reads the zones, not the placements, and only the placements that changed are read again. The first
+  reading is spread, `VISITS` placements a frame; the arrival is told, and a still view drawn, once it
+  ends. The zones go with the cut that holds the model. This is the one streaming
   channel: no box for a cluster leaving residency or a colour tile arriving. Off: a cached page
   keeps the coarser shadow, dark patches on the finer surface among them, until redrawn.
 

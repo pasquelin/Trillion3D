@@ -156,7 +156,9 @@ export function shadowsUnsettled(lights: WebgpuLightState) {
   // The paged shadow maps: pages drawn, invalidated or uncached since the last count read back,
   // the budget feedback moving the resolution (`pagedShadowSettle.ts`).
   const pagedShadow = mapsWaitedFor(lights)
-  return !!pagedShadow && pagedShadowUnsettled(pagedShadow.settle, pagedShadow.countersOn)
+  if (!pagedShadow) return false
+  // An arrival of finer clusters not told to them yet (`shadowsFollowFiner`) stales pages at a later frame.
+  return lights.finer.owed || pagedShadowUnsettled(pagedShadow.settle, pagedShadow.countersOn)
 }
 
 /** True once the shadows have arrived (`pagedShadowArrived`): the maps drawn as the image asks them,

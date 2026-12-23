@@ -138,6 +138,14 @@ test('view probes follow a change by blending: a view changed (a tile landed) is
   assert.equal(unsettledMask(rt), 0, 'the history has taken the change in')
 })
 
+test('an arrival of finer clusters still owed to the shadow pages keeps the frame drawn, where a lamp plans them', () => {
+  const { rt } = casterRt()
+  Object.assign(rt.lights, { lampsOn: true, finer: { owed: true } })
+  assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['shadowsPending'])
+  ;(rt.lights.store as { count: number }).count = 0
+  assert.equal(unsettledMask(rt), 0)
+})
+
 test('a caster that moved keeps the frame drawn until the frames without a move have turned it static', () => {
   const { rt, mobility, moved } = casterRt()
   assert.equal(unsettledMask(rt), 0, 'a scene that never moved holds')
