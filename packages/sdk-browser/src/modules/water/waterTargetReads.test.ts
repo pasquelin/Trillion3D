@@ -94,7 +94,12 @@ for (const factor of [1, 2]) {
   const inCopy = VIEW.map((side) => side / factor)
 
   test(`every pixel of the image reads its own place in the copy at 1/${factor}, never the margin`, () => {
-    for (const axis of [0, 1]) {
+    // The plane below rises by a metre a texel of the copy: a 45° slope where a texel covers a metre (an orthographic view), whatever
+    // the water's; or four times the water's own slope, given a pixel of the image, where a texel covers nothing.
+    for (const [axis, slope, refraction] of [0, 1].flatMap((axis) => [
+      [axis, 0, [0, 0, 1, 0]] as const,
+      [axis, 0.25 / factor, [0, 0, 0, 0]] as const,
+    ])) {
       const plane: Plane = { size, filled: copied, axis }
       const low = inCopy.map((side) => GUARD / side)
       const run = shaderRun<{
@@ -103,8 +108,7 @@ for (const factor of [1, 2]) {
       }>(WATER_COMMON_WGSL, ['waterBehind', 'waterBehindColor'], {
         water: {
           scene: [...inCopy, ...size.map((side) => 1 / side)],
-          // An orthographic view whose texel covers a metre: the plane below slopes by 45°.
-          ...{ modes: [0, 0, 0, factor], eye: [0, 1, 0, 0], refraction: [0, 0, 1, 0] },
+          ...{ modes: [0, 0, 0, factor], eye: [0, 1, 0, 0], refraction },
         },
         ...{ waterDepth: plane, waterColor: plane, waterMask: plane, waterPoint: null },
         textureGather: (_: number, from: Plane, __: unknown, uv: number[]) => gather(from, uv),
@@ -114,7 +118,7 @@ for (const factor of [1, 2]) {
           const at = (i === axis ? pixel + 0.5 : side / 2) / side
           return Math.min(Math.max(at, low[i]!), 1 - low[i]!)
         })
-        const behind = run.waterBehind(uv, 0, 0)
+        const behind = run.waterBehind(uv, 0, slope)
         const want = uv[axis]! * inCopy[axis]! + SHIFT + 0.5
         assert.ok(Math.abs((behind.depth as number) - want) < 1e-6, `${behind.depth} at ${pixel}`)
         for (const channel of run.waterBehindColor(uv, behind.weights))

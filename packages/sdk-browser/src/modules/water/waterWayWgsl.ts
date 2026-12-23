@@ -8,11 +8,13 @@ const LOOK_LEAST = 3
 
 const WATER_CLEAR_TEXT = `// The share of the way from \`along\`, at \`start\`, to \`to\`, at \`end\` (both in pixels), over which the ray lies before the nearest thing the image
 // shows about it: the depth pyramid's cells the way crosses, one to four of the first level whose cells are wider than it. No share of it where
-// the pyramid holds the see-through surfaces too, the water among them, or lacks the hair strands whose depth the scene holds.
+// the pyramid holds the see-through surfaces too, the water among them, or where the way crosses the pixels hair strands may have
+// drawn after it was built (\`water.strands\`).
 fn waterClear(e:WaterEye,ray:WaterRay,along:f32,start:vec2f,to:f32,aim:WaterWay)->f32{
  let top=hizLevelCount()-1;
- if(top<1||hizLevels.count.y!=0u||water.refraction.w!=0.0){return 0.0;}
+ if(top<1||hizLevels.count.y!=0u){return 0.0;}
  let end=(e.uv+aim.offset)*e.size;
+ if(all(min(start,end)<=water.strands.zw)&&all(max(start,end)>=water.strands.xy)){return 0.0;}
  let across=abs(end-start);
  let level=clamp(i32(firstLeadingBit(u32(max(across.x,across.y))))+1,1,top);
  let a=vec2i(floor(start/exp2(f32(level))));
