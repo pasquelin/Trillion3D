@@ -75,15 +75,17 @@ type HardwareHold = {
  *  hidden page does its CPU work (its meshes cut, its reads) before it is shown. One refused as it
  *  is asked (the module off) leaves the levels as they stand. `MEASURING_LEVEL` is drawn from its
  *  ask until a result is known — a run stopped or failed leaves it —, the result's levels once it
- *  lands. Answers whether a run measures. */
+ *  lands; one landing after the run the page asked changes nothing: the page's holds. Answers
+ *  whether a run measures. */
 function measure(hold: HardwareHold) {
   if (hold.result) return false
-  const run = hold.benchmark.run(undefined, true)
+  const run = hold.benchmark.run(undefined, () => hold.result)
   hold.measured = true
   hold.found()
   void run
     .then(
       (kept) => {
+        if (hold.result) return
         hold.result = kept
         hold.found()
       },
@@ -93,7 +95,8 @@ function measure(hold: HardwareHold) {
   return true
 }
 
-/** Reads the result kept for the world's adapter, else starts the run (`measure`). */
+/** Reads the result kept for the world's adapter, else — none, or one an earlier visit left to
+ *  confirm (`nextRecord`) — starts the run (`measure`). */
 async function lookOnce(hold: HardwareHold) {
   let measuring = false
   try {
@@ -121,8 +124,9 @@ function hardwareAccessors(hold: HardwareHold, chosen: () => void) {
     get hardware(): QualityHardware | null {
       return view()
     },
-    /** Runs the hardware benchmark, keeps its result for this adapter and draws it: the preset
-     *  becomes `'auto'`. Answers what it found. Refused while the benchmark module is off, before
+    /** Runs the hardware benchmark, keeps its result for this adapter — read by the next visits, or
+     *  once a second one confirmed it where the processor index alone takes the shadows away — and
+     *  draws it: the preset becomes `'auto'`. Answers what it found. Refused while the benchmark module is off, before
      *  its code is fetched, and ended by its stop, nothing kept (`MODULE_OFF`). */
     async benchmark(asked?: HardwareBenchmarkOptions): Promise<QualityHardware> {
       hold.result = await hold.benchmark.run(asked)
@@ -163,6 +167,8 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
         : hold.measured
           ? MEASURING_LEVEL
           : 'max',
+    /** The indices of the known result, which its levels are read from; none without one. */
+    indices: () => ({ cpuIndex: hold.result?.cpuIndex, gpuIndex: hold.result?.gpuIndex }),
     /** Reads the result kept for the world's adapter; where none is kept, starts the run — which
      *  measures once the first image is shown —, and keeps its answer for the adapter — or takes
      *  what the measure of the adapter it waited for, another world's on another device, just
