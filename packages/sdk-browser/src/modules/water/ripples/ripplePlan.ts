@@ -23,8 +23,8 @@ export function rippleTime(items: readonly WaterItem[]) {
   for (let k = 0; k < items.length; k++) {
     const water = carriedBy(items[k]!)
     if (!water) continue
-    if (world === undefined && onWorldTime(items[k]!, water)) world = water.time
-    if (!(water.time <= time!)) time = water.time
+    if (world === undefined && onWorldTime(items[k]!, water)) world = water._drawnTime
+    if (!(water._drawnTime <= time!)) time = water._drawnTime
   }
   return world ?? time
 }
@@ -90,6 +90,9 @@ const WAVED = 1e15
 const KEPT_SHARE = 0.75,
   KEPT_NEARER = 0.5
 
+/** The rank of a water `away` metres from the eye that has a place. */
+export const keptRank = (away: number) => away * KEPT_SHARE - KEPT_NEARER
+
 /** The waters an image ranks, nearest first (`rankWaters`). */
 const ranked = rippleWaters(),
   ranks = new Float64Array(RIPPLE_WATERS),
@@ -146,7 +149,7 @@ function placeWaters(
     const level = Math.fround(water.level),
       reach = Math.fround(far)
     let rank = boxPointDistance(box, 0, eye[0]!, eye[1]!, eye[2]!)
-    if (placeOf(held, level, reach) >= 0) rank = rank * KEPT_SHARE - KEPT_NEARER
+    if (placeOf(held, level, reach) >= 0) rank = keptRank(rank)
     rankWater(level, reach, water.crest > 0 ? rank - WAVED : rank)
   }
   kept.fill(0)
