@@ -1,4 +1,4 @@
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { alignUp, ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 
 /**
@@ -51,6 +51,11 @@ export const HAIR_NODE_OFFSET_BITS = 26
 export const HAIR_NODE_OFFSET_MASK = 2 ** HAIR_NODE_OFFSET_BITS - 1
 /** The most compacted samples an image places: as many as a descriptor's first rank names. */
 export const HAIR_NODE_ROOM_MAX = HAIR_NODE_OFFSET_MASK + 1
+/** The room for compacted samples is made by whole multiples of this step, so that a view that grows a little does not make it
+ *  anew every image. */
+export const HAIR_NODE_STEP = 1 << 16
+/** The room for compacted samples an image of `needed` takes: whole steps. */
+export const hairNodeRoom = (needed: number) => alignUp(needed, HAIR_NODE_STEP)
 /** The bits of a compacted sample's depth and of its coverage of the pixel's samples: its word holds
  *  the depth above and the coverage, a whole number below `HAIR_COVERAGE_STEPS`, below. */
 const HAIR_DEPTH_BITS = 24

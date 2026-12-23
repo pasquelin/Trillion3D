@@ -48,7 +48,7 @@ function sampledStrands(capacity: number) {
   const fibre = { lut, sampler: device.createSampler(), components: 0 }
   const newView = () =>
     ({
-      told: new Map(),
+      drawsTold: Infinity,
       record: { nodes, needed: capacity },
       viewBlock: { buffer: buffer(1024) },
     }) as unknown as Parameters<typeof encodeSampledHair>[3]
@@ -101,6 +101,18 @@ test('two views past the binding by turns are each told once', () => {
     strands.image(4_000_000, beside)
   }
   assert.equal(strands.told.length, 2)
+})
+
+test('a view that goes past the binding and back is told at its fewest lights alone', () => {
+  const strands = sampledStrands(6_000_000)
+  const draws = [4_000_000, 1_000_000, 4_000_000, 1_000_000, 6_000_000, 4_000_000, 6_000_000].map(
+    (needed) => strands.image(needed).draws,
+  )
+  assert.deepEqual(draws, [2, 4, 2, 4, 1, 2, 1])
+  assert.deepEqual(
+    strands.told.map((why) => /draw (\d) lights/.exec(why)?.[1]),
+    ['2', '1'],
+  )
 })
 
 test('a sample and its four draws take 48 bytes', () => {
