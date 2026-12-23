@@ -120,6 +120,10 @@ export function wantedPagedShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDe
   return compilePagedShadowPipelines(rt, device, layout)
 }
 
+/** Whether the suns' disks are read at `shadows`: over the virtual maps, where the suns trace no ray. */
+const readsSunDisks = (shadows: ShadowValues) =>
+  shadows.shadowVirtualEnable && pagedShadowSunsRayless(shadows)
+
 /** The compiles of every shadow pipeline over `layout` not compiled yet (`compileOf`), under the
  *  settings the maps are planned with (`planMapSettings`), the projection's mask format among them:
  *  none where every one is, nor without the shadow page group. */
@@ -140,7 +144,7 @@ function compilePagedShadowPipelines(
   if (passes.suns) denoised.push('sun')
   if (passes.locals) denoised.push('light', maskFormat)
   // The suns' disks, read where they trace no ray, whatever the denoise's switch says.
-  const disks = shadows.shadowVirtualEnable && pagedShadowSunsRayless(shadows)
+  const disks = readsSunDisks(shadows)
   return [
     ...framePipelines(rt, device, layout, pageLayout, false, marking).map(compileOf),
     ...(pagedShadowThrottled(shadows)
@@ -310,6 +314,7 @@ interface CompiledFor {
   water: boolean
   counters: boolean
   maskFormat: MaskFormat
+  disks: boolean
 }
 const compiledFor = new WeakMap<PagedShadowLayout, CompiledFor>()
 
@@ -343,6 +348,7 @@ export function framePipelinesCompiled(
     froxels = marking === 'froxels',
     water = marksWater(rt, marking),
     counters = pagedShadowCountersOn(device),
+    disks = readsSunDisks(shadows),
     maskFormat = onePassMaskFormat(shadows.shadowOnePassProjectionMaxLightsPerPixel)
   const known = compiledFor.get(layout)
   if (
@@ -353,12 +359,13 @@ export function framePipelinesCompiled(
     known.froxels === froxels &&
     known.water === water &&
     known.counters === counters &&
-    known.maskFormat === maskFormat
+    known.maskFormat === maskFormat &&
+    known.disks === disks
   ) {
     known.tiers.twoSided = twoSided
     return known.tiers
   }
-  const stages = layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat)
+  const stages = layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat, shadows)
   let ready = true
   for (const stage of stages)
     ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
@@ -371,6 +378,7 @@ export function framePipelinesCompiled(
     water,
     counters,
     maskFormat,
+    disks,
   }
   compiledFor.set(layout, made)
   return made.tiers
@@ -399,24 +407,22 @@ export function followMaskLights(
   const hold = maskLightsOf(rt.lights, asked)
   const { planned } = hold
   const atOnce = !firstImageShown(device)
-  let moved = false
   let waits = false
   for (const count of MASK_COUNTS) {
     if (asked[count] === planned[count]) continue
     if (atOnce || countLanded(rt, device, pagedShadow, asked, planned, count)) {
       planned[count] = asked[count]
-      moved = true
     } else waits = true
   }
   if (!waits) {
     hold.maps = hold.from = undefined
     return
   }
-  // Made once a hold and a landing, at the counts compiled: the frames plan with it until the last landing.
-  if (moved || hold.from !== pagedShadow || !hold.maps) {
-    hold.maps = { ...session, shadows: { ...asked, ...planned } }
-    hold.from = pagedShadow
-  }
+  // Made once a hold, then rewritten each frame from the session's: a setting changed meanwhile that no pipeline waits for is
+  // taken at once, the counts alone kept at those compiled.
+  hold.maps ??= { ...session, shadows: { ...asked } }
+  Object.assign(hold.maps.shadows, asked, planned)
+  hold.from = pagedShadow
 }
 
 /** The mask's counts, in the order they are followed: the format before the rays whose filter reads it. */
@@ -469,7 +475,7 @@ function rayStages(
       ? [...denoiseStages(device, 'light'), ...denoiseStages(device, format)]
       : []
   if (passes.suns) return denoiseStages(device, 'sun')
-  if (!shadows.shadowVirtualEnable || !pagedShadowSunsRayless(shadows)) return []
+  if (!readsSunDisks(shadows)) return []
   return [
     ...pagedShadowProjectionStages(device, layout, format, tracesTranslucent(rt), true),
     ...penumbraStages(device),
@@ -549,11 +555,12 @@ function layoutStages(
   voxels: boolean,
   marking: PagedShadowViewMarking,
   maskFormat: MaskFormat,
+  shadows: ShadowValues,
   rasters?: GraphRasters,
 ) {
   return [
     ...framePipelines(rt, device, layout, pageLayout, voxels, marking, rasters),
-    ...setStages(rt, device, layout, pageLayout, voxels, maskFormat, rasters),
+    ...setStages(rt, device, layout, pageLayout, voxels, maskFormat, shadows, rasters),
   ]
 }
 
@@ -579,7 +586,7 @@ export function layoutCompiles(
   const voxels = voxelsPresent(rt)
   const variant = rt.lights.pagedShadow?.frameScratch?.variant
   return compilesOf([
-    ...layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat, rasters),
+    ...layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat, shadows, rasters),
     ...maskFormatStages(rt, device, layout, variant, shadows, maskFormat),
   ])
 }
@@ -606,9 +613,15 @@ function setStages(
   pageLayout: GPUBindGroupLayout,
   voxels: boolean,
   maskFormat: MaskFormat,
+  shadows: ShadowValues,
   rasters: GraphRasters = rt.vis.rasters,
 ) {
-  const projection = pagedShadowProjectionStages(device, layout, maskFormat, tracesTranslucent(rt))
+  const disks = readsSunDisks(shadows)
+  const front = tracesTranslucent(rt)
+  const projection = [
+    ...pagedShadowProjectionStages(device, layout, maskFormat, front, disks),
+    ...(disks ? penumbraStages(device) : []),
+  ]
   if (!layout.classic) return projection
   const layers = layout.cacheEnabled ? 2 : 1
   const tiers = atlasTiers(pagedShadowRenderTiersDrawn({ twoSided: true, voxels }))
