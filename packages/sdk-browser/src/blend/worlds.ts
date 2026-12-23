@@ -54,6 +54,20 @@ export function refreshBlendBounds(
   item.bounds = !boxIsEmpty(box, 0) && allFinite(box) ? box : undefined
 }
 
+/** Whether more than its waves may move an item past its box at rest: bones, a morph, a soft body, vertices the page rewrites, or
+ *  its material's offset. The frustum rejects none by its box; its order is still measured to the box's centre. */
+export function outgrowsBox(item: Pick<BlendGpuItem, 'drawSource' | 'placement' | 'surface'>) {
+  const node = blendNodeOf(item) as
+    { skeleton?: object; morphTargetInfluences?: number[]; softSource?: object } | undefined
+  return (
+    !!item.drawSource?.dynamic ||
+    !!node?.skeleton ||
+    !!node?.morphTargetInfluences?.length ||
+    !!node?.softSource ||
+    item.surface?.graph?.outputs.worldPositionOffset !== undefined
+  )
+}
+
 /** The world box of an item where its waves may carry it (`mesh.waves`), six bounds into `out` from `at`: its box at rest grown by the
  *  highest they reach up and down and the farthest they push a point aside, whatever their clock; false, `out` untouched, without a box. */
 export function readWavedBox(

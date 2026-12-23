@@ -2,6 +2,7 @@ import {
   KEY_DRAWN,
   KEY_FILED,
   KEY_HAS_BOX,
+  KEY_OUTGROWS,
   KEY_RECORD_WORDS,
   KEY_TRANSMITS,
   KEY_WORD,
@@ -12,7 +13,7 @@ import { resized } from '../../../math/src/sequence/resized.ts'
 import { filedCell, placementCell, type RowCell } from '../geometry/partition/rowCells.ts'
 import { NO_INDEX } from '../../../math/src/constants.ts'
 import { ACTOR_ROW } from '../geometry/dag/worlds/worldLinks.ts'
-import { readWavedBox } from './worlds.ts'
+import { outgrowsBox, readWavedBox } from './worlds.ts'
 import type { BlendGpuItem, WebgpuBlendState } from './state.ts'
 
 const RECORD_DOUBLES = KEY_RECORD_WORDS / 2
@@ -23,8 +24,8 @@ export type FileSlots = (instance: number, file: number) => number
 
 /**
  * WHAT THE KERNELS KNOW OF AN ITEM (`keyLayout.ts`): the six doubles of its world box, its waves included (`readWavedBox`), or the three
- * of its world origin when it has none, then its flags — a box, drawn, transmissive, in a cell file
- * —, its sort priority, the HLOD 0 cell its row lies in with its world instance, and the slot of its
+ * of its world origin when it has none, then its flags — a box, drawn, transmissive, in a cell file,
+ * moved past its box —, its sort priority, the HLOD 0 cell its row lies in with its world instance, and the slot of its
  * cell file's word as `slots` gives it, `NO_INDEX` for none. Drawn as `notDrawn` reads it; whether
  * its file or its HLOD 0 cell draws its placements is their words, read by the verdict on the GPU
  * (`verdict/verdictWgsl.ts`). The doubles are copied bit for bit: the order and the frustum verdict
@@ -70,13 +71,14 @@ function writeKeyBounds(packed: Float64Array, at: number, item: BlendGpuItem) {
   packed[at + 2] = m[14]
 }
 
-/** The flag word of a record: a box, drawn, transmissive, `filed` in a cell file. */
+/** The flag word of a record: a box, drawn, transmissive, `filed` in a cell file, moved past its box. */
 function keyFlags(item: BlendGpuItem, filed: boolean) {
   return (
     (item.bounds ? KEY_HAS_BOX : 0) |
     (notDrawn(item) ? 0 : KEY_DRAWN) |
     (item.transmissive ? KEY_TRANSMITS : 0) |
-    (filed ? KEY_FILED : 0)
+    (filed ? KEY_FILED : 0) |
+    (outgrowsBox(item) ? KEY_OUTGROWS : 0)
   )
 }
 
