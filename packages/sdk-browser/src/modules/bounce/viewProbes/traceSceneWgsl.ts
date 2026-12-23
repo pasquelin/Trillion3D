@@ -118,6 +118,28 @@ export const traceMeshSceneLayout = (device: GPUDevice, fog: boolean, light: Lig
 
 const C = TRACE_SCENE_BINDINGS.at
 
+/** The bindings of the scene stage's group 0 a stage a pass adds reads (`screenStageShader`): the parameters, the cascades and the cache's maps. */
+const ADDED_STAGE_READS: readonly number[] = [
+  ...[C.params, C.bounceGrid, TRACE_SCENE_PROBES],
+  ...[C.cacheFinal, C.cacheRaw, C.cacheSky],
+]
+
+/** @internal The layout of an added stage's group 0, read by `hairStageLimits.test.ts`: of the scene stage's, what its program reads and no storage
+ *  buffer, so that the stage's own group has all a device grants a stage. */
+export const addedStageSceneEntries = (light: LightAtlasFormat) =>
+  sceneStageEntries(false, light, [], []).filter(({ binding }) =>
+    ADDED_STAGE_READS.includes(binding),
+  )
+
+/** That layout, once a device and a light: what the kernel is compiled over and its group is made on. */
+export const addedStageSceneLayout = oncePerDeviceKey(
+  (device: GPUDevice, light: LightAtlasFormat) =>
+    device.createBindGroupLayout({
+      label: 'Trillion3D VIEW_PROBE_STAGE scene',
+      entries: addedStageSceneEntries(light),
+    }),
+)
+
 /**
  * ONE RAY MARCHED THROUGH THE WORLD FIELD (`spMarchRay`), from `start` (metres) along a direction over `[begin, reach]`, its
  * light read where it meets a surface: the march is the field's (`gdfTrace`: its step the distance read, its surface expanded by the
