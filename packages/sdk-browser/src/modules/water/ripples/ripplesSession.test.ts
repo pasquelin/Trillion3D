@@ -115,6 +115,10 @@ test('no water drawn any more, by the world or by the setting: a quiet view is n
     blendState.waterItems = []
     assert.equal(ripplesMoving(session.rt), false, 'the last water gone')
     blendState.waterItems = items
+    const node = blendNodeOf(items[0]!) as { waves?: unknown }
+    node.waves = undefined
+    assert.equal(ripplesMoving(session.rt), false, 'no water left that ripples')
+    node.waves = water
     session.switchWater(false)
     assert.equal(ripplesMoving(session.rt), false, 'the water turned off')
   })
