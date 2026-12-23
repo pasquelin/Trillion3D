@@ -378,10 +378,10 @@ const followTurned =
 /** The lives of the world's slot modules over their gates on its sessions (`createSlotLife`,
  *  `SLOT_MODULES`): those behind a row of the pass slots, each turn told as a slot module's
  *  (`slotTurned`, the instruments' row being the debug views') — off also as a session opens after
- *  the stop (`SlotLife.opened`), the shadows' told to the quality too (`shadowsTurned`) —, and those the renderer's own frame fills for — the light
- *  profiles, the light patterns, the rect light pictures, the virtual textures' streaming and the
- *  baked light —, each turn followed by the open session (`followTurned`). One for every module of
- *  the table, in its order. */
+ *  the stop (`SlotLife.opened`), the shadows' told to the quality too (`shadowsTurned`) —, and
+ *  those the renderer's own frame fills for — the light profiles, the light patterns, the rect light
+ *  pictures, the virtual textures' streaming and the baked light —, each turn followed by the open
+ *  session (`followTurned`). One for every module of the table, in its order. */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],

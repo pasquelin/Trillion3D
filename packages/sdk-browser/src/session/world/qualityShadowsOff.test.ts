@@ -65,6 +65,21 @@ test('no shadow asked by the page, then none found by the measure: told once the
   assert.equal(named.said(), 1, 'the page’s own value')
 })
 
+test('no shadow by a bound of the page’s, whatever the measure finds: nothing said (#1720)', async (t) => {
+  const { quality: q, casts, said } = await slowWorld(t, { groups: { shadows: { max: 'smooth' } } })
+  assert.deepEqual([casts(), said()], [0, 0])
+  q.set('shadows', { max: 'fine' })
+  assert.deepEqual([casts(), said()], [0, 1], 'the bound no longer decides')
+})
+
+test('the page’s shadowQuality 0 given back where the measure finds none: said (#1720)', async (t) => {
+  const { settings, casts, said } = await slowWorld(t, { groups: { shadows: 'fine' } })
+  settings.set('shadowQuality', 0, 'page')
+  assert.deepEqual([casts(), said()], [0, 0])
+  settings.clear('shadowQuality', 'page')
+  assert.deepEqual([casts(), said()], [0, 1])
+})
+
 test('shadows the page switches off itself, or whose module is off, are not said (#1720)', async (t) => {
   const asked = await slowWorld(t, { groups: { shadows: 'fine' } })
   asked.quality.set('shadows', 'smooth')
