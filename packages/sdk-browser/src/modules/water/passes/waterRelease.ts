@@ -13,17 +13,13 @@ import { forgetWaterStandIn } from './waterGroups.ts'
 interface Life {
   wanted: boolean
   readonly idle: ReturnType<typeof holdIdle>
-  readonly giveBack: () => void
 }
 const lives = new WeakMap<WebgpuPagesRuntime, Life>()
 
-function lifeOf(rt: WebgpuPagesRuntime): Life {
-  const giveBack = () => {
-    releaseWater(rt)
-    // Outside any frame: no later submit is waited for, which a view at rest never makes.
-    if (rt.gpu.device) destroyRetired(rt.gpu.device)
-  }
-  return { wanted: false, idle: holdIdle(), giveBack }
+/** The idle time over: all that is held goes, outside any frame, waiting for no later submit, which a view at rest never makes. */
+function giveBack(rt: WebgpuPagesRuntime) {
+  releaseWater(rt)
+  if (rt.gpu.device) destroyRetired(rt.gpu.device)
 }
 
 /**
@@ -37,12 +33,12 @@ export function followWater(rt: WebgpuPagesRuntime) {
   let life = lives.get(rt)
   if (!life) {
     if (!wanted) return false
-    lives.set(rt, (life = lifeOf(rt)))
+    lives.set(rt, (life = { wanted: false, idle: holdIdle() }))
   }
   if (life.wanted !== wanted) {
     life.wanted = wanted
     if (wanted) life.idle.stop()
-    else life.idle.restart(life.giveBack)
+    else life.idle.restart(() => giveBack(rt))
   }
   return wanted
 }
