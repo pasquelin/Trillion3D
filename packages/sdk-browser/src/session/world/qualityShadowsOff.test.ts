@@ -51,6 +51,20 @@ test("a page that gives the shadows back to the preset is told under 'auto' alon
   assert.deepEqual([casts(), said()], [0, 2], 'a preset the page named')
 })
 
+test('no shadow asked by the page, then none found by the measure: told once the measure decides (#1720)', async (t) => {
+  const level = await slowWorld(t, { groups: { shadows: 'smooth' } })
+  assert.deepEqual([level.casts(), level.said()], [0, 0], 'the page’s level')
+  level.quality.set('shadows', 'preset')
+  assert.deepEqual([level.casts(), level.said()], [0, 1], 'a group given back')
+  const named = await slowWorld(t, { preset: 'smooth' })
+  assert.deepEqual([named.casts(), named.said()], [0, 0], 'the preset it named')
+  await named.quality.benchmark()
+  assert.deepEqual([named.casts(), named.said()], [0, 1], 'auto asked by its run')
+  named.settings.set('shadowQuality', 0, 'page')
+  named.quality.preset = 'auto'
+  assert.equal(named.said(), 1, 'the page’s own value')
+})
+
 test('shadows the page switches off itself, or whose module is off, are not said (#1720)', async (t) => {
   const asked = await slowWorld(t, { groups: { shadows: 'fine' } })
   asked.quality.set('shadows', 'smooth')
