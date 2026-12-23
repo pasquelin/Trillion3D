@@ -326,6 +326,8 @@ export function createWorldBundles(table: WorldRoots, url: string, heads?: World
     },
     /** The cells that hold their actor now, whoever holds them. */
     cells: () => counts.cells.keys(),
+    /** Whether `cell` is one of them. */
+    holdsCell: (cell: number) => counts.cells.has(cell),
     /** Tells `watcher` each cell that starts or stops holding its actor from now on; returns what
      *  stops it. */
     watchCells: (watcher: CellWatcher) => cellWatchers.subscribe(watcher),
