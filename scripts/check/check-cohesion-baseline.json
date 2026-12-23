@@ -319,7 +319,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/meshFieldTraceOptions.ts::MESH_FIELD_TRACE_RULES",
-    "lines": 80,
+    "lines": 64,
     "complexity": 1,
     "reason": "A table, one rule a mesh field trace setting: no logic to split, only entries."
   },
@@ -331,7 +331,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/fieldSkyOcclusionOptions.ts::FIELD_SKY_OCCLUSION_RULES",
-    "lines": 77,
+    "lines": 61,
     "complexity": 1,
     "reason": "A table, one rule a field sky occlusion setting: no logic to split, only entries."
   },
