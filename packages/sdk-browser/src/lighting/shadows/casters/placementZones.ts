@@ -82,8 +82,8 @@ function zoneOf(rows: ZoneRows) {
   return k
 }
 
-/** The bytes the arrays of `capacity` zones take. */
-export const placementZonesBytes = (capacity: number) => (capacity + 1) * (2 * ZONE_LINES + 2) * 8
+/** The bytes an entry of a map or a set of numbers takes, about. */
+export const ENTRY_BYTES = 40
 
 /** `capacity` zones at most. */
 export function createPlacementZones(capacity: number) {
@@ -100,6 +100,9 @@ export function createPlacementZones(capacity: number) {
   return {
     ...{ low, high, stretch, reach },
     count: () => rows.count,
+    get hostBytes() {
+      return (capacity + 1) * (2 * ZONE_LINES + 2) * 8 + rows.cells.size * ENTRY_BYTES
+    },
     /** The placement of matrix `e` entered: its pivot `pivot`, its stretch, how far its vertices reach out of
      *  their boxes, and the model's `size`, a cell's side at first. */
     enter(
