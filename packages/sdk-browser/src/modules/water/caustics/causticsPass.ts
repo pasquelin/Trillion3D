@@ -26,7 +26,8 @@ import { encodeWaterLevels, waterLevelGroups } from '../levels.ts'
 import { imageRipples } from '../ripples/ripples.ts'
 import { causticKit, type CausticKit } from './causticKit.ts'
 import { waterCausticsOn } from './causticsLent.ts'
-import { planCaustics, type CausticPlan, type CausticView } from './causticPlan.ts'
+import { planCaustics, type CausticPlan } from './causticPlan.ts'
+import { noFeet, type CausticView } from './causticBasins.ts'
 import {
   CAUSTIC_DRAW_BINDINGS as D,
   CAUSTIC_MAP_FLOATS,
@@ -185,6 +186,7 @@ function makeHeld(device: GPUDevice, kit: CausticKit): Held {
     view: planned,
     waves: new Float32Array(0),
     origin: new Float64Array(2),
+    feet: noFeet(),
     sent: {
       map: new Float32Array(CAUSTIC_MAP_FLOATS),
       view: new Float32Array(CAUSTIC_VIEW_FLOATS),

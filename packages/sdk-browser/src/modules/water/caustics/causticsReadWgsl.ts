@@ -1,5 +1,6 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import {
+  CAUSTIC_FEET,
   CAUSTIC_MAP_SIDE,
   CAUSTIC_REACH_AT as R,
   CAUSTIC_REACH_WORDS,
@@ -31,14 +32,17 @@ export const causticPlaceWgsl = (map: number, view: number) =>
   wgslBlock(
     `causticPlaceWgsl(${map}, ${view})`,
     [causticMapWgsl(map)],
-    `struct CausticView{toScene:mat4x4f,foot:vec4f,eye:vec2f,pixel:vec2f,level:f32,fade:f32,size:vec2f,rect:vec4u,camera:vec3f,}
+    `struct CausticView{toScene:mat4x4f,foot:vec4f,eye:vec2f,pixel:vec2f,level:f32,fade:f32,size:vec2f,rect:vec4u,camera:vec3f,feet:array<vec4f,${CAUSTIC_FEET}>,}
 @group(0) @binding(${view}) var<uniform> causticView:CausticView;
-/** The depth of the point P under the water the pattern reaches, 0 out of it. */
+/** Whether the point at, from the eye, lies in the basin k. */
+fn causticWithin(k:u32,at:vec2f)->bool{let foot=causticView.feet[k];return all(at>=foot.xy)&&all(at<=foot.zw);}
+/** The depth of the point P under the water the pattern reaches, 0 out of it: the box of the basins, then each. */
 fn causticDepthOf(P:vec3f)->f32{
  let depth=causticView.level-P.y;
  let faded=depth*causticView.fade;
  let out=faded<=0.0||faded>=1.0||any(P.xz<causticView.foot.xy)||any(P.xz>causticView.foot.zw);
- return select(depth,0.0,out);
+ if(out){return 0.0;}
+ return select(0.0,depth,${Array.from({ length: CAUSTIC_FEET }, (_, k) => `causticWithin(${k}u,P.xz)`).join('||')});
 }
 /** The point P at depth carried back to the rest surface along the mean refracted ray. */
 fn causticAt(P:vec3f,depth:f32)->vec2f{return P.xz+causticView.eye-causticMap.shear*depth;}
