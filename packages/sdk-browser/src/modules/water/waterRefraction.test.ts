@@ -3,21 +3,17 @@
 // angles alone (Snell's law), at every display size, render scale, downsample of the copy and projection.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { engineCameraAt, type EngineCamera } from '../../camera/engineCamera.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { clipPixelX, clipPixelY } from '../../../../math/src/projection/clip.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
-import { writeWaterParams } from './passes/waterGroups.ts'
-import { WATER_AT, WATER_PARAMS_WORDS } from './waterLayout.ts'
+import { waterCamera, waterWords } from './waterCamera.fixture.ts'
 import { WATER_VOLUME_WGSL } from './waterVolumeWgsl.ts'
 
-/** The water's index, and the camera's height over its surface, which lies at height zero. */
-const IOR = 1.33,
-  EYE = 4
+/** The water's index. */
+const IOR = 1.33
 /** The shift the gather's place takes, in texels of the copy. */
 const SHIFT = 0.5 / 256
 type Vec = readonly number[]
@@ -30,8 +26,9 @@ interface Shot {
   /** How far down the camera looks, in degrees. */
   pitch: number
   ior?: number
-  /** How far the normal leans to the image's right, in degrees. */
+  /** How far the normal leans, in degrees, and to where about the vertical: 0 to the image's right, 90 toward the eye. */
   lean?: number
+  turn?: number
   display?: readonly [number, number]
   scale?: number
   factor?: number
@@ -40,17 +37,8 @@ interface Shot {
   at?: Vec
   /** A nearer object over the whole copy but the pixel itself. */
   hidden?: boolean
-}
-
-/** The camera of `shot`: over the origin, turned down by its pitch, a perspective or an orthographic view. */
-function cameraOf({ pitch, display = [640, 360], flat }: Shot): EngineCamera {
-  const [cos, sin] = [Math.cos(pitch * DEG2RAD), Math.sin(pitch * DEG2RAD)]
-  // The columns: right, up, back, the place.
-  const world = [1, 0, 0, 0, 0, cos, -sin, 0, 0, sin, cos, 0, 0, EYE, 0, 1]
-  const aspect = display[0] / display[1],
-    box = { left: -2 * aspect, right: 2 * aspect, top: 2, bottom: -2 }
-  const optics = { fov: 50, aspect, near: 0.1, far: 100, zoom: 1 }
-  return engineCameraAt(world, { ...optics, orthographic: flat ? box : null })
+  /** The bed stands only from this column of the copy on: nothing lies behind the water before it. */
+  bedFrom?: number
 }
 
 /** The place of the image the world point `point` falls on, as a fraction of it. */
@@ -64,25 +52,13 @@ function placeOf(point: Vec) {
 /** What the volume makes of `shot`: the pixels of the display the bed is read from its place without the water by, those
  *  Snell's law gives, and the water's path in centimetres with that of the law. */
 function seen(shot: Shot) {
-  const { depth, ior = IOR, lean = 0, display = [640, 360], scale = 1, factor = 1 } = shot,
-    camera = cameraOf(shot),
+  const { depth, ior = IOR, display = [640, 360], scale = 1, factor = 1 } = shot,
+    [lean, turn] = [shot.lean ?? 0, shot.turn ?? 0].map((degrees) => degrees * DEG2RAD),
+    camera = waterCamera(shot.pitch, display, shot.flat),
     at = shot.at ?? [0.5, 0.5]
-  viewProj.set(camera.viewProjection)
-  const size = display.map((side) => side * scale) as [number, number],
-    copy = size.map((side) => ceilDiv(side, factor))
-  const paramWords = new Float32Array(WATER_PARAMS_WORDS)
-  const targets = {
-    ...{ paramWords, paramInts: new Uint32Array(paramWords.buffer), factor },
-    ...{ sceneColor: { width: copy[0], height: copy[1] }, params: {}, watch: { moved: false } },
-    ...{ written: true, separate: false, masked: false },
-  }
-  const rt = { run: { gate: { cam: camera } }, gpu: { targetSize: size, displaySize: display } }
-  const device = { queue: { writeBuffer: () => {} } }
-  const sun = { layer: 0, projected: false }
-  writeWaterParams(rt as never, device as never, targets as never, {} as never, false, sun)
-  const word = (from: number, count: number) => [...paramWords.subarray(from, from + count)]
-  const depthRow = word(WATER_AT.depthRow, 4),
-    scene = word(WATER_AT.scene, 4)
+  const size = display.map((side) => side * scale) as [number, number]
+  const { water, copy } = waterWords(camera, size, factor),
+    { depthRow, scene } = water
 
   // The ray of the image's place `uv`, and where it meets the height `y`.
   const { world, projection, eye } = camera
@@ -102,7 +78,8 @@ function seen(shot: Shot) {
   const depthOf = (point: Vec) => dot(depthRow, [...point, 1])
   const P = meets(at, 0),
     toEye = rayOf(at).by.map((c) => -c),
-    N = [Math.sin(lean * DEG2RAD), Math.cos(lean * DEG2RAD), 0]
+    tilt = Math.sin(lean!),
+    N = [tilt * Math.cos(turn!), Math.cos(lean!), tilt * Math.sin(turn!)]
 
   // The surface's depth across the pixel, as the fragment's derivatives give it.
   const slope = maxOf(
@@ -123,13 +100,7 @@ function seen(shot: Shot) {
         viewport: size,
         preExposure: 1,
       },
-      water: {
-        inverseViewProjection: new Mat(word(WATER_AT.inverseViewProjection, 16)),
-        depthRow,
-        scene,
-        bounds: word(WATER_AT.bounds, 4),
-        modes: [0, 0, 0, factor],
-      },
+      water,
       ...{ waterDepth, waterColor: {}, waterMask: {}, waterPoint: null },
       textureGather: (_: number, from: object, __: unknown, uv: number[]) => {
         if (from !== waterDepth) return [1, 1, 1, 1]
@@ -142,12 +113,14 @@ function seen(shot: Shot) {
           [x + 1, y],
           [x, y],
         ].map((texel) =>
-          depthOf(
-            meets(
-              texel.map((c, i) => ((c + 0.5) * factor) / size[i]!),
-              -depth,
-            ),
-          ),
+          texel[0]! < (shot.bedFrom ?? -Infinity)
+            ? 1e30
+            : depthOf(
+                meets(
+                  texel.map((c, i) => ((c + 0.5) * factor) / size[i]!),
+                  -depth,
+                ),
+              ),
         )
       },
     },
@@ -159,7 +132,7 @@ function seen(shot: Shot) {
     ...[pixel, depthOf(P), slope, N, toEye, 0.5, ior],
     ...[none, none, 0, [1, 1, 1], light, none, none, 1, false],
   )
-  const read = places[1]!.map((c, i) => (c / scene[2 + i]! - SHIFT) / scene[i]!)
+  const read = places.at(-1)!.map((c, i) => (c / scene[2 + i]! - SHIFT) / scene[i]!)
 
   // Snell's law by angles: in the plane of the eye's ray and the normal, the angle to the normal shrinks.
   const cosine = dot(toEye, N),
@@ -174,7 +147,13 @@ function seen(shot: Shot) {
   const length = -depth / ray[1]!,
     want = placeOf(along(P, ray, length))
   const pixels = (uv: Vec) => uv.map((c, i) => (c - at[i]!) * display[i]!)
-  return { got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 }
+  const to = along(meets(read, -depth), P, -1)
+  return {
+    ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
+    ...{ read, reads: places.length },
+    /** The way from the surface to the bed where it is read, in centimetres. */
+    way: Math.sqrt(dot(to, to)) * 100,
+  }
 }
 
 /** Holds the bed read in `shot` to Snell's law, by half a pixel of the display; returns where it is read. */
@@ -255,4 +234,66 @@ test('a ray that grazes the water stays bounded, and an object before the water 
   // The moved read finds the object alone: the water's path is the pixel's own, along the eye's ray.
   const { path } = seen({ depth: 0.5, pitch: 45, hidden: true })
   assert.ok(Math.abs(path - 50 * Math.SQRT2) < 0.5, `${path} cm`)
+})
+
+// Straight down in an orthographic view, a wave's normal alone takes the read to each side; still water takes it down a slanted one.
+for (const [side, how] of [
+  ['left', { pitch: 90, flat: true, lean: 25, turn: 0 }],
+  ['right', { pitch: 90, flat: true, lean: 25, turn: 180 }],
+  ['top', { pitch: 90, flat: true, lean: 25, turn: 90 }],
+  ['bottom', { pitch: 90, flat: true, lean: 25, turn: 270 }],
+  ['bottom', { pitch: 45 }],
+] as const)
+  test(`up to the ${side} edge of the image, seen from ${how.pitch}°, each pixel reads a place of its own, inside it`, () => {
+    const axis = side === 'left' || side === 'right' ? 0 : 1,
+      last = side === 'right' || side === 'bottom'
+    let before: number | undefined
+    for (let k = 60; k >= 0; k--) {
+      const place = [320.5, 180.5]
+      place[axis] = last ? [640, 360][axis]! - 0.5 - k : k + 0.5
+      const at = [place[0]! / 640, place[1]! / 360],
+        shot: Shot = { depth: 2, ...how, at },
+        { read, path, way } = seen(shot)
+      // How far inside the image the bed is read, in pixels: ever nearer the edge, by a share of a pixel at least.
+      const inside = (last ? 1 - read[axis]! : read[axis]!) * [640, 360][axis]!
+      assert.ok(inside >= 0.5, `${inside} pixels inside at ${k}`)
+      if (k > 0 && before !== undefined) {
+        const step = before - inside
+        assert.ok(step > 0.15 && step < 1.2, `a step of ${step} pixels at ${k}`)
+      }
+      before = inside
+      // The water's path is that of the light which was read.
+      assert.ok(Math.abs(path / way - 1) < 0.01, `${path} cm, not ${way}`)
+    }
+  })
+
+test('water with no bed behind the pixel shows the pixel itself, by one read, though a bed lies beside', () => {
+  // The bed begins right of the pixel's column, then at the next texel, which weighs a hair in the pixel's own read.
+  for (const bedFrom of [340, 321]) {
+    const { got, reads } = seen({ depth: 0.5, pitch: 45, at: [320.5 / 640, 180.5 / 360], bedFrom })
+    assert.equal(reads, 1)
+    for (const c of got) assert.ok(Math.abs(c) < 1e-3, `${c} pixels`)
+  }
+})
+
+test('a bed ever deeper is read ever nearer one place, with no jump', () => {
+  let before: readonly number[] | undefined
+  for (let depth = 100; depth < 1e7; depth *= 1.5) {
+    const { got } = seen({ depth, pitch: 45, display: [1920, 1080] })
+    if (before)
+      assert.ok(Math.abs(got[1]! - before[1]!) < 8, `${got} after ${before} at ${depth} m`)
+    before = got
+  }
+})
+
+test('the bed moves without a jump as a wave turns its back to the eye', () => {
+  let before: readonly number[] | undefined
+  for (let lean = 6; lean < 20; lean += 0.05) {
+    const { got } = seen({ depth: 0.5, pitch: 12, lean, turn: 270 })
+    if (before) {
+      const step = Math.hypot(got[0]! - before[0]!, got[1]! - before[1]!)
+      assert.ok(step < 0.3, `${step} pixels at a lean of ${lean}`)
+    }
+    before = got
+  }
 })
