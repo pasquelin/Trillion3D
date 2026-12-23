@@ -77,3 +77,15 @@ test("the waves' phases are carried to the windows' origin, kilometres from the 
     assert.ok(Math.abs(Math.sin(here) - Math.sin(there)) < 1e-4, `wave ${w}`)
   }
 })
+
+test('a wave too short for the grid of a window is left out of it, and whole in the finer one', () => {
+  const waves = wavesAt(0),
+    plan = emptyPlan()
+  // From sixty metres up: the near window's quad spans a metre, the far one's three.
+  planCaustics(plan, lookDown([sheet([-80, 0, -80, 80, 0, 80], waves)], [0, 60, 0]))
+  const [near, far] = [0, 1].map((window) => plan.waves[window * 2 * WAVE_FLOATS + 3]!)
+  assert.ok(near! < waves.waveModel.amplitude[0]!)
+  assert.equal(far, 0)
+  planCaustics(plan, lookDown([sheet(POOL, waves)]))
+  assert.equal(plan.waves[3], Math.fround(waves.waveModel.amplitude[0]!))
+})

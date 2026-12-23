@@ -5,8 +5,13 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wordsOf } from '../../../gpu/core/wordViews.ts'
 import { planCaustics } from './causticPlan.ts'
-import { causticDrawShader, causticLayShader } from './causticsWgsl.ts'
-import { CAUSTIC_MAP_AT as M, CAUSTIC_VIEW_AT as V, CAUSTIC_WINDOWS } from './layout.ts'
+import { causticDrawShader, causticLayShader, causticReachShader } from './causticsWgsl.ts'
+import {
+  CAUSTIC_MAP_AT as M,
+  CAUSTIC_QUADS,
+  CAUSTIC_VIEW_AT as V,
+  CAUSTIC_WINDOWS,
+} from './layout.ts'
 import { emptyPlan, lookDown, sheet, wavesAt } from './plan.fixture.ts'
 
 type V2 = [number, number]
@@ -40,12 +45,14 @@ function planned(amplitude = 0.05) {
 
 /** Where the light that meets a rest point falls, and the rest point it would have crossed (`causticLanding`). */
 function landingOf({ plan, causticMap }: ReturnType<typeof planned>, waves = causticMap.waves) {
-  const { causticLanding } = shaderRun<{ causticLanding(at: V2, depth: number): V4 }>(
-    causticDrawShader(),
-    ['causticLanding'],
-    { causticMap: { ...causticMap, waves }, positions: plan.waves },
-  )
-  return causticLanding
+  const { causticLanding } = shaderRun<{
+    causticLanding(layer: number, at: V2, depth: number): V4
+  }>(causticDrawShader(), ['causticLanding'], {
+    causticMap: { ...causticMap, waves },
+    positions: plan.waves,
+  })
+  // Through the near window's waves.
+  return (at: V2, depth: number) => causticLanding(0, at, depth)
 }
 
 const area = (a: V4, b: V4, c: V4, at: number) =>
@@ -119,7 +126,7 @@ test('waves gather the light on some of the floor and take it from the rest, non
 })
 
 /** The share of the sun a point from the eye receives (`causticShare`), over a map that holds `held` everywhere. */
-function shareOf(held: V4, water = planned()) {
+function shareOf(held: V4, water = planned(), used = 15) {
   const reads: { layer: number; level: number }[] = []
   const { causticShare } = shaderRun<{ causticShare(P: number[]): number }>(
     causticLayShader(),
@@ -127,6 +134,7 @@ function shareOf(held: V4, water = planned()) {
     {
       causticMap: water.causticMap,
       causticView: water.causticView,
+      causticReach: Uint32Array.from({ length: 18 }, (_, k) => (k < 16 ? 0 : used)),
       causticTexture: 0,
       causticLinear: 0,
       textureSampleLevel: (_t: unknown, _s: unknown, _uv: V2, layer: number, level: number) => {
@@ -167,4 +175,48 @@ test('a point farther from the camera or deeper reads a coarser level', () => {
   }
   assert.ok(levelAt([0, -5, 0]) < levelAt([0, -14, 0]))
   assert.ok(levelAt([0, -5, 0]) < levelAt([0, -5, 0], [0.1, 0]))
+})
+
+test('two slices blended keep the contrast a single one shows; a slice not drawn reads even light', () => {
+  const water = planned()
+  // Between the first slice and the second, 1.5 and 3 m down under a pattern that fades out at 12 m.
+  const P = [0, -6.25, 0]
+  const fade = 1 - (2.25 / 12) ** 2
+  const { share } = shareOf([1.5, 1.5, 1, 1], water)
+  const boost = (share(P) - 1) / (0.5 * fade)
+  assert.ok(boost > 1.1 && boost < 1.2, `${boost}`)
+  assert.equal(shareOf([0, 0, 0, 0], water, 0).share(P), 1)
+})
+
+test('an image draws the slices its floor lies between, in the window it reads, and no other', () => {
+  const water = planned()
+  const marked = (depth: number, x = 0) => {
+    const reach = new Uint32Array(18)
+    const { csCausticMark, csCausticList } = shaderRun<{
+      csCausticMark(id: number[]): void
+      csCausticList(): void
+    }>(causticReachShader(), ['csCausticMark', 'csCausticList'], {
+      causticMap: water.causticMap,
+      causticView: {
+        ...water.causticView,
+        rect: [0, 0, 8, 8],
+        size: [8, 8],
+        toScene: 0,
+      },
+      causticReach: reach,
+      causticPoint: () => [x, -4 - depth, 0, 1],
+      causticDepth: 0,
+    })
+    csCausticMark([0, 0, 0])
+    csCausticList()
+    return [0, 1].map((window) => {
+      const count = reach[window * 4 + 1]! / CAUSTIC_QUADS
+      return [...reach.subarray(8 + window * 4, 8 + window * 4 + count)]
+    })
+  }
+  assert.deepEqual(marked(2), [[0, 1], []])
+  assert.deepEqual(marked(8), [[2, 3], []])
+  assert.deepEqual(marked(1), [[0], []], 'over the first slice, the surface is the other')
+  assert.deepEqual(marked(-1), [[], []], 'out of the water')
+  assert.deepEqual(marked(2, 5.9)[1], [0, 1], 'past the near window, the far one')
 })

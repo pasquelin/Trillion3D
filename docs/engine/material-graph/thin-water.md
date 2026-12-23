@@ -49,14 +49,20 @@ Caustics (`thinWaterCaustics`, off by default; `modules/water/caustics/`) are a 
 suns' shadow mask (`MaskContributor`), lent to the shadow projection by the water's code
 (`waterCaustics`): no lighting program and no binding changes. `planCaustics` picks, on the CPU, the
 nearest `mesh.waves` the view shows, the box of its meshes and its rectangle of pixels. The map is
-two 512² windows of the rest surface round the camera (`rgba16float`, four levels), the far one four
-times wider, each with the pattern at four depths in its channels. A 160 × 160 grid is drawn once a
-depth and a window, additive, over four samples: `causticLanding` moves each vertex by `WAVE_TERMS`,
-refracts the sun at its normal and follows the ray down; a pixel receives the area its light crossed
-over the area it falls on. The first area is taken where the sun's rays cross the rest plane, so the
-mean stays 1. A floor point is carried back along the mean refracted ray before it is written or
-read: two depths then differ by the waves' slope alone, and blend without a double image. The map is
-drawn again only when a word it reads moved; the lay (`csCausticLay`) then multiplies the sun's layer
+two 512² windows of the rest surface round the camera (`rgba16float`, four levels), the far one three
+times wider, each with room for the pattern at four depths in its channels. The near one is 12 m wide
+and doubles its area in steps as the eye leaves the water, so its texels follow the pixels.
+`csCausticMark` reads one pixel in 64 of the rectangle and marks the depths and the windows the floor
+in view lies between; `csCausticList` writes them as two indirect draws, so an image pays for the
+depths it shows. Each is one strip grid of 128 × 128, additive, over four samples: `causticLanding`
+moves each vertex by `WAVE_TERMS`, refracts the sun at its normal and follows the ray down; a pixel
+receives the area its light crossed over the area it falls on. A wave under four quads long fades out
+of a window, and is gone at two and a half: the grid would show as facets. The first area is taken
+where the sun's rays cross the rest plane, so the mean stays 1. A floor point is carried back along
+the mean refracted ray before it is written or read: two depths then differ by the waves' slope
+alone, and blend without a double image; the contrast two blended depths lose is given back. Waves
+that stand still draw every depth once, and the map is kept; a map is drawn again only when a word it
+reads moved. The lay (`csCausticLay`) then multiplies the sun's layer
 of the mask in the water's rectangle, once the shadows are denoised, at the level the pixel's
 footprint and the sun's disk ask for. `holdKey` moves with every word, so a held projection never
 keeps an old pattern. The map and its samples weigh 14 MB a view, given back with the setting.
