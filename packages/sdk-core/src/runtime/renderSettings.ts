@@ -108,6 +108,13 @@ function layeredValues(table: Readonly<Record<string, RenderSettingEntry>>) {
   return { layers, entryOf, resolve, sourceOf }
 }
 
+/** `hook` added to those of `name` in `hooks`; returns its remover. */
+function hear<H>(hooks: Map<string, Set<H>>, name: string, hook: H) {
+  const set = hooks.get(name) ?? new Set()
+  hooks.set(name, set.add(hook))
+  return () => void set.delete(hook)
+}
+
 /** The hooks of a registry and its write: `write(name, change)` runs `change` on a layer, then the
  *  hooks of `name` if its resolved value moved, and its `sourceHooks` if the source it resolves
  *  from did (`sourceOf`), the value the same or not. */
@@ -194,17 +201,16 @@ export function createRenderSettings<T extends Readonly<Record<string, RenderSet
       count(source, name)
       write(name, () => layers[source].delete(name))
     },
-    /** Calls `hook` each time the source `name` resolves from (`source`) changes. */
+    /** Calls `hook` each time the source `name` resolves from (`source`) changes; returns its
+     *  remover. */
     watchSource(name: Name, hook: () => void) {
       entryOf(name)
-      sourceHooks.set(name, (sourceHooks.get(name) ?? new Set()).add(hook))
+      return hear(sourceHooks, name, hook)
     },
     /** Calls `hook` with each new resolved value of `name`; returns its remover. */
     watch<N extends Name>(name: N, hook: (value: ValueOf<T[N]>) => void) {
       entryOf(name)
-      const set = hooks.get(name) ?? new Set()
-      hooks.set(name, set.add(hook as (value: never) => void))
-      return () => void set.delete(hook as (value: never) => void)
+      return hear(hooks, name, hook as (value: never) => void)
     },
   }
 }
