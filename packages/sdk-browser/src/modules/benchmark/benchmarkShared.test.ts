@@ -1,12 +1,14 @@
 // The worlds of a page share the benchmark's measure: one at a time on an adapter, a stopped one
 // included until it ends; worlds on one device wait on one measure, each under its own stop, the
 // measure going on while one of them still waits on it; a world on another device of the adapter
-// measures on its own, after it. A run asked again once its stop ended measures anew.
+// measures on its own, after it. A run asked again once its stop ended measures anew. The run
+// 'auto' makes, which waits for the first image, measures nothing once a result is kept.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { KEPT } from './benchmark.fixture.ts'
-import { ADAPTER, INFO, OFF, keptLoad, settle, worldOf } from './benchmarkModule.fixture.ts'
+import { ADAPTER, INFO, OFF, keptLoad, worldOf, type Made } from './benchmarkModule.fixture.ts'
+import { settle } from '../../session/world/quality.fixture.ts'
 import { createPageStore } from './benchmarkSource.ts'
 
 test('a run its stop ended is asked again: a measure of its own, started once the stopped one ended', async (t) => {
@@ -108,4 +110,77 @@ test('two worlds on two devices of the adapter, in auto with nothing kept, measu
   // Asked by the page in one turn: the second waits for the first and measures all the same.
   await Promise.all([first.quality.benchmark(), second.quality.benchmark()])
   assert.deepEqual([first.asked.loads, second.asked.loads], [2, 1])
+})
+
+test('a run the page asks before the first image answers auto: no second measure once it is shown (#1720)', async (t) => {
+  // Kept for the adapter; then nowhere: a store that refuses, an adapter the device does not state.
+  const refuses = () => {
+    throw new Error('SecurityError')
+  }
+  const refused = () => ({ visit: 'refused', getItem: refuses, setItem: refuses })
+  const queue = { onSubmittedWorkDone: async () => {} }
+  const unnamed = { features: new Set(), queue }
+  for (const made of [{}, { store: refused }, { device: unnamed }]) await answersAuto(t, made)
+})
+
+/** A world under 'auto' made as `made`, whose page runs the benchmark before its first image: that
+ *  run answers the one 'auto' asked. */
+async function answersAuto(t: TestContext, made: Made) {
+  const shown = createDeferred<void>()
+  const { quality: q, decided, asked } = worldOf(t, 'auto', { ...made, shown: shown.promise })
+  await decided() // auto's run asked, waiting for the first image
+  const found = await q.benchmark()
+  assert.equal(asked.loads, 1)
+  shown.resolve()
+  await settle()
+  assert.equal(asked.loads, 1, 'the machine, now drawing, is not measured again')
+  assert.equal(q.hardware?.cpuIndex, found.cpuIndex)
+}
+
+/** The page's visits over one local storage, a page's store each: what a visit's next world reads
+ *  once its page measured `cpuIndex` and `gpuIndex`, and what a visit reads before any measure. */
+function visits(t: TestContext) {
+  const items = new Map<string, string>()
+  const localStorage = {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+  }
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: localStorage })
+  t.after(() => Reflect.deleteProperty(globalThis, 'localStorage'))
+  const saved = async (store = createPageStore()) =>
+    (await worldOf(t, 'max', { store }).source.saved())?.cpuIndex
+  const measured = async (cpuIndex: number, gpuIndex: number | null, store = createPageStore()) => {
+    const result = { ...KEPT, cpuIndex, gpuIndex }
+    const load = async () => async () => ({ result, adapter: ADAPTER })
+    await worldOf(t, 'max', { store, load }).source.run()
+    return saved(store)
+  }
+  return { saved, measured }
+}
+
+test('a processor index that alone switches the shadows off is read at the next visits once a second visit found it so (#1720)', async (t) => {
+  const { saved, measured } = visits(t)
+  const first = createPageStore()
+  assert.equal(await measured(5, 200, first), 5, 'the page’s own worlds read it')
+  assert.equal(await measured(5, 200, first), 5, 'the same visit confirms nothing')
+  assert.equal(await saved(), undefined, 'to confirm: the next visit opens as with nothing kept')
+  assert.equal(await measured(5, 200), 5)
+  assert.equal(await saved(), 5, 'confirmed: the third visit reads it')
+  assert.equal(await measured(5, 200), 5)
+  assert.equal(await saved(), 5, 'and stays so')
+})
+
+test('a second visit that finds the processor fast keeps what it found (#1720)', async (t) => {
+  const { saved, measured } = visits(t)
+  await measured(5, 200)
+  await measured(60, 200)
+  assert.equal(await saved(), 60)
+})
+
+test('a low processor index that decides nothing is kept at once (#1720)', async (t) => {
+  const { saved, measured } = visits(t)
+  await measured(5, null)
+  assert.equal(await saved(), 5, 'no graphics index: no level read')
+  await measured(4, 10)
+  assert.equal(await saved(), 4, 'the graphics index as low')
 })

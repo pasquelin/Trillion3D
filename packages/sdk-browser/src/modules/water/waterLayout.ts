@@ -3,7 +3,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 
 /**
  * THE WATER PASS'S OWN BIND GROUP (after the blend's and the reflection's): the uniform `water`, the
- * copy of the scene without the water (colour, then depth as the linear clip-w depth `depth`
+ * copy of the scene without the water (colour, then depth as the linear depth `depth`
  * keeps), the refraction mask (read where a culling is on), and a non-filtering sampler (`point`) the
  * colour, depth and mask are read by gather with; then, for the reflection composite, the water's own
  * surface — its normal and roughness (`normals`), its reflectance and the flag that it is water
@@ -69,7 +69,7 @@ export const WATER_REFLECTION_CODE = {
 
 /**
  * The water pass's view uniform: `inverseViewProjection` takes a pixel and a depth back to the world;
- * `clipW` is the render matrix's last row (a point's linear depth is its dot with the point), `eye`
+ * `depthRow` gives a point's linear depth, metres along the view, by its dot with the point (`writeDepthRow`), `eye`
  * the camera's place;
  * `scene` the view's size in texels of the copy (`xy`) and the reciprocal of the copy's texture's own, whose
  * corner the view takes (`zw`): a fraction of the view times both is one of the texture; `bounds` the safe
@@ -84,7 +84,7 @@ export const WATER_REFLECTION_CODE = {
  */
 const FIELDS = [
   ['inverseViewProjection', 'mat4x4f'],
-  ['clipW', 'vec4f'],
+  ['depthRow', 'vec4f'],
   ['eye', 'vec4f'],
   ['scene', 'vec4f'],
   ['bounds', 'vec4f'],

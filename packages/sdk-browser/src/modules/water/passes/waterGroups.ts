@@ -9,6 +9,7 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { viewProj } from '../../../frame/backend/helpers.ts'
+import { writeDepthRow } from '../../../camera/depthRow.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import {
   WATER_AT,
@@ -232,7 +233,7 @@ export const waterSeparated = (v: WaterSettings, distanceFields: boolean) =>
   waterFiltersField(v, distanceFields) || waterFiltersSun(v)
 
 /** Writes the water's view uniform for this image (`WaterParams`): the inverse of the render matrix and
- *  its last row, the eye, the image's size in the copy, its safe range and its tiles, each image, and the words the
+ *  its depth's row, the eye, the image's size in the copy, its safe range and its tiles, each image, and the words the
  *  settings give it when they moved, and the forward sun's layer of the masks (`sun.layer`) with whether the water's own shadow of that sun is
  *  left to the projection (`sun.projected`). Returns whether the refraction mask is made this image. */
 export function writeWaterParams(
@@ -245,7 +246,7 @@ export function writeWaterParams(
 ) {
   const { paramWords: words, paramInts: ints } = targets
   words.set(invertMatrix4(invertTo, viewProj), WATER_AT.inverseViewProjection)
-  for (let i = 0; i < 4; i++) words[WATER_AT.clipW + i] = viewProj[i * 4 + 3]
+  writeDepthRow(words, WATER_AT.depthRow, viewProj)
   const eye = rt.run.gate.cam.eye
   words[WATER_AT.eye] = eye[0]
   words[WATER_AT.eye + 1] = eye[1]
