@@ -23,6 +23,7 @@ import type { ConvolutionTargets } from './convolutionTargets.ts'
 import { applyConstants, type ApplyConstants, type KernelStats, type Vec4 } from './kernelStats.ts'
 import { planConvolution, type ConvolutionPlan } from './plan.ts'
 import { writeTransformWords } from './transformShape.ts'
+import { createFactors } from './twiddles.ts'
 import { spliceAll } from '../../../../../../math/src/sequence/lists.ts'
 
 const PASS: GPUComputePassDescriptor = { label: BLOOM_PASS }
@@ -182,7 +183,8 @@ function createTransformPass(device: GPUDevice, programs: Programs, targets: Con
     run(
       encoder: GPUCommandEncoder,
       plan: ConvolutionPlan,
-      { stages: transform, twiddles }: ConvolutionTransform,
+      { stages: transform }: ConvolutionTransform,
+      twiddles: GPUBuffer,
       image: GPUTextureView,
       kernel: GPUBuffer,
       scale: Vec4,
@@ -237,14 +239,16 @@ function createTransformPass(device: GPUDevice, programs: Programs, targets: Con
 /**
  * ONE BLOOM'S CONVOLUTION, over the images its chain shares (`ConvolutionTargets`): the plan of the
  * transform for the image and the settings (`planConvolution`), the kernel's transform
- * (`createConvolutionKernel`), then, each image, the passes that read the image and write the glow
- * (`createInputPass`, `createTransformPass`). An image allocates nothing.
+ * (`createConvolutionKernel`), the table of factors both transforms read (`createFactors`), then,
+ * each image, the passes that read the image and write the glow (`createInputPass`,
+ * `createTransformPass`). An image allocates nothing.
  */
 export function createConvolution(device: GPUDevice, targets: ConvolutionTargets) {
   const programs = convolutionPrograms(device)
   const kernel = createConvolutionKernel(device)
   const input = createInputPass(device, programs, targets)
   const transform = createTransformPass(device, programs, targets)
+  const factors = createFactors(device)
   const planFor = createPlanner(device, programs)
   const constants = createConstants()
   // What `encode` returns, rewritten by each image: an image allocates none.
@@ -268,16 +272,29 @@ export function createConvolution(device: GPUDevice, targets: ConvolutionTargets
       // frame held on them, the kind's `arriving` told. The kernel's, the input's and the
       // transform's run whole or not at all, no glow drawn meanwhile: a kernel made by a missing
       // program would be kept.
-      const line = programs.transforms.of(transformLineOf(plan), false)
+      const length = transformLineOf(plan)
+      const line = programs.transforms.of(length, false)
       if (!startConvolution(device, programs, line)) return undefined
       // The method requires the kernel (`resolveBloom`).
-      const spectrum = kernel.ensure(encoder, plan, conv.kernel!, settings.bloomKeptKernel)
+      const table = factors.of(length)
+      const kept = settings.bloomKeptKernel
+      const spectrum = kernel.ensure(encoder, plan, conv.kernel!, kept, table)
       if (!spectrum.buffer) return undefined
       const source = levelOf(post, plan, image)
       const scatter = conv.scatterDispersion * bloom.intensity * conv.intensity
       const { sceneTint, multiply } = constants(spectrum.stats, scatter)
       const read = input.view(encoder, plan, post, settings, source)
-      result.glow = transform.run(encoder, plan, line, read, spectrum.buffer, multiply, conv, post)
+      result.glow = transform.run(
+        encoder,
+        plan,
+        line,
+        table,
+        read,
+        spectrum.buffer,
+        multiply,
+        conv,
+        post,
+      )
       result.sceneTint = sceneTint
       result.passes = spectrum.passes + (read === source ? 1 : 2)
       return result
@@ -288,6 +305,7 @@ export function createConvolution(device: GPUDevice, targets: ConvolutionTargets
     },
     dispose() {
       kernel.dispose()
+      factors.dispose()
       input.dispose()
       transform.dispose()
     },
