@@ -177,6 +177,8 @@ const WRITES = [
   'sdk-browser/src/modules/planarReflections/encodePlanarReflection.ts held.view.parked',
   'sdk-browser/src/modules/planarReflections/encodePlanarReflection.ts view.parked',
   'sdk-browser/src/modules/planarReflections/encodePlanarReflection.ts view.parked',
+  // The objects a mirror's view leaves out, handed to its reader: they name no root.
+  'sdk-browser/src/modules/planarReflections/mirrorSight.ts seen.hidden',
   'sdk-browser/src/frame/render/fogView.ts look.hidden',
   'sdk-browser/src/geometry/dag/pack/packRoots.ts p.mark[w]',
   'sdk-browser/src/geometry/dag/pack/packRoots.ts p.mark[w]',
