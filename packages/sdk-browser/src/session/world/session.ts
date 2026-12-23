@@ -248,3 +248,25 @@ export async function awaitViewPages(
     if (session() === current && !runtime.handing(wait)) return
   }
 }
+
+/**
+ * Asks the world's cube captures again (`recaptureCubeCaptures`) and waits for the image drawn with
+ * them all, on the session that reflects every change made so far (`drawableOf`), a capture just
+ * placed in the scene among them. A session that closes for another captures its scene anew: the ask
+ * is made of the next one, as `awaitViewPages` waits. A world disposed ends it, as one that opens none.
+ */
+export async function recaptureWorldCubes(
+  runtime: Pick<Parameters<typeof awaitViewPages>[0], 'drawable' | 'untilEnded'>,
+  session: () => MeasuredWorld | null,
+  invalidate: () => void,
+) {
+  for (;;) {
+    await runtime.drawable()
+    const current = session()
+    if (!current) return
+    const shown = current.recaptureCubeCaptures()
+    invalidate()
+    await runtime.untilEnded(current, shown)
+    if (session() === current) return
+  }
+}

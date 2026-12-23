@@ -18,7 +18,7 @@ const host = (refusal?: string): SceneCaptureHost => ({
 })
 
 test('a capture made between two images draws the views again once, lit with it; one refused draws nothing', async () => {
-  const { captures, told, failures } = await landedCaptures()
+  const { captures, told, failures, rests } = await landedCaptures()
   assert.equal(captures.due(run), true, 'due once its programs are compiled')
   assert.deepEqual(told, [], 'nothing made yet')
   await captures.run(host())
@@ -30,6 +30,7 @@ test('a capture made between two images draws the views again once, lit with it;
   assert.equal(captures.due(run), true, 'asked again')
   await captures.run(host('SURFACE_PAGES_NOT_RESIDENT: a page the host does not give'))
   assert.deepEqual(told, ['captured'], 'refused, none due after it: nothing drawn again')
+  assert.equal(rests.length, 1, 'whoever waits for the ask is told')
   assert.equal(captures.due(run), false, 'refused for good: not due again, at rest')
   captures.dispose((held) => held.destroy())
 })
@@ -75,5 +76,18 @@ test('a run asks its host to draw in the step that starts it, before any await',
   const drawing = captures.run({ captureHdrViews: async () => void asked++ })
   assert.equal(asked, 1, 'asked in the step of the look that found the slot free')
   await drawing
+  captures.dispose((held) => held.destroy())
+})
+
+test('an ask made while a capture is drawn, which shows the scene before it, draws it once more', async () => {
+  const { captures } = await landedCaptures()
+  captures.due(run)
+  await captures.run({ captureHdrViews: async () => void captures.recapture() })
+  assert.equal(captures.made, 1, 'the cube read meanwhile')
+  assert.equal(captures.due(run), true, 'due once more')
+  assert.equal(captures.whole, false)
+  await captures.run(host())
+  assert.equal(captures.due(run), false)
+  assert.equal(captures.whole, true)
   captures.dispose((held) => held.destroy())
 })

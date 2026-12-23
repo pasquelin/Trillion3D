@@ -1,5 +1,7 @@
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
+import type { numberSetting } from '../../contracts/settingRules.ts'
 import { EngineError } from '../../contracts/cache.ts'
 import type { EngineErrorCode } from '../../contracts/errorCodes.ts'
 
@@ -35,6 +37,14 @@ export function finiteNumber(
     refuse(id, `${name} expects a finite number`)
   return value
 }
+
+/** `value` held to the range of `rule`, its default where it names none; else refused by the rule's field, as `finiteNumber` does. */
+export const heldNumber = (
+  refuse: VolumeRefusal,
+  id: string,
+  { field, default: fallback, range }: ReturnType<typeof numberSetting>,
+  value: unknown,
+) => clamp(finiteNumber(refuse, id, field, value === undefined ? fallback : value), ...range)
 
 /** Refuses a `matrix` that is not sixteen finite numbers, in a list or a typed array. */
 export function checkMatrix(refuse: VolumeRefusal, id: string, matrix: readonly number[]) {

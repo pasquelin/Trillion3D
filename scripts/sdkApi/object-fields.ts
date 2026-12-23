@@ -1,7 +1,7 @@
 // The fields a form draws of the engine's objects — a material, a light, a camera, a mesh, a spline
 // mesh, a physics body, the physics world, a page's streaming source, a sound and its settings, an
 // audio volume, the listener, a sound class's mix, the world's clock, a character's body, head and
-// arm camera, each effect pass —, read from their declarations: a colour (`Color`, or `ColorInput` a parameter takes), or a writable switch,
+// arm camera, a planar reflection, a cube capture, each effect pass —, read from their declarations: a colour (`Color`, or `ColorInput` a parameter takes), or a writable switch,
 // number, word, fixed list of numbers or set of switches (`lightGroups`), each as `DrawnField`
 // holds it. The objects' defaults (`../build/shared-rules/objectDefaults.ts`) publish a default and
 // a schema for each, held by `object-defaults.test.ts`; the fields a material, a light, a mesh and
@@ -46,6 +46,8 @@ export const OBJECT_DECLARATIONS = {
   HeadSettings: 'packages/sdk-browser/src/camera/controls/look.ts',
   CharacterArmSettings: 'packages/sdk-browser/src/camera/controls/characterArm.ts',
   ArmCameraSettings: 'packages/sdk-core/src/collision/armCameraSettings.ts',
+  PlanarReflectionSettings: 'packages/sdk-core/src/world/object/placedObjects.ts',
+  CubeCaptureSettings: 'packages/sdk-core/src/world/object/placedObjects.ts',
   Bloom: 'packages/sdk-core/src/world/effect/bloom.ts',
   DepthOfField: 'packages/sdk-core/src/world/effect/depthOfField.ts',
   MotionBlur: 'packages/sdk-core/src/world/effect/motionBlur.ts',

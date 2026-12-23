@@ -1,13 +1,13 @@
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
-import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { Object3D } from '../../world/object/object3d.ts'
 import {
   IDENTITY_MATRIX,
   checkPlaced,
-  finiteNumber,
+  heldNumber,
   volumeRefusal,
   type VolumeRefusal,
 } from '../volume/objectFields.ts'
+import { PLANAR_REFLECTION_RULES } from './rules.ts'
 
 /**
  * A PLANAR REFLECTION (`ScenePlanarReflection`): a mirror the scene is drawn in again. The scene is drawn from the main view's camera
@@ -22,19 +22,6 @@ import {
  * columns the factors of the 20 metres. Shear is left out.
  */
 
-/** The defaults of a planar reflection's fields, in metres (5, 100, 0.6 and 1 m). */
-const PLANAR_REFLECTION_DEFAULTS = {
-  normalDistortionStrength: 5,
-  prefilterRoughness: 0.01,
-  prefilterRoughnessDistance: 100,
-  screenPercentage: 50,
-  extraFov: 0,
-  distanceFromPlaneFadeoutStart: 0.6,
-  distanceFromPlaneFadeoutEnd: 1,
-  angleFromPlaneFadeStart: 20,
-  angleFromPlaneFadeEnd: 30,
-} as const
-
 /** How far a planar reflection reaches along its local x and z before the lengths of those columns, metres. */
 export const PLANAR_REFLECTION_EXTENT = 20
 
@@ -45,23 +32,32 @@ export interface ScenePlanarReflection {
   /** Its place: sixteen numbers, column-major, its own space to the world's, metres. The identity by default (the plane y = 0, facing up). */
   matrix?: readonly number[]
   /** How far along the mirrored reflection direction the image is read, metres, 0 or more (held to it); 5 by default: the larger, the more the
-   *  surface's normal distorts the image. */
+   *  surface's normal distorts the image.
+   *  @defaultValue 5 @unit metres */
   normalDistortionStrength?: number
-  /** The roughness the image is blurred with to hide its low resolution, from 0 to 0.04 (held to it); 0.01 by default. Larger values cost more. */
+  /** The roughness the image is blurred with to hide its low resolution, from 0 to 0.04 (held to it); 0.01 by default. Larger values cost more.
+   *  @defaultValue 0.01 */
   prefilterRoughness?: number
-  /** The distance of the reflected surface, metres, at which the blur reaches the prefilter roughness; 100 by default. */
+  /** The distance of the reflected surface, metres, at which the blur reaches the prefilter roughness; 100 by default.
+   *  @defaultValue 100 @unit metres */
   prefilterRoughnessDistance?: number
-  /** The size of the image as a percentage of the main view's, from 25 to 100 (held to it); 50 by default. */
+  /** The size of the image as a percentage of the main view's, from 25 to 100 (held to it); 50 by default.
+   *  @defaultValue 50 @unit percent */
   screenPercentage?: number
-  /** The field the image is drawn with beyond the main view's, degrees, 0 or more (held to it); 0 by default. It keeps the normal distortion from reading outside the image. */
+  /** The field the image is drawn with beyond the main view's, degrees, 0 or more (held to it); 0 by default. It keeps the normal distortion from reading outside the image.
+   *  @defaultValue 0 @unit degrees */
   extraFov?: number
-  /** The distance from the plane, metres, at which a surface starts to fade out its reflection, 0 or more (held to it); 0.6 by default. */
+  /** The distance from the plane, metres, at which a surface starts to fade out its reflection, 0 or more (held to it); 0.6 by default.
+   *  @defaultValue 0.6 @unit metres */
   distanceFromPlaneFadeoutStart?: number
-  /** The distance from the plane, metres, at which a surface's reflection has faded out, 0 or more (held to it); 1 by default. */
+  /** The distance from the plane, metres, at which a surface's reflection has faded out, 0 or more (held to it); 1 by default.
+   *  @defaultValue 1 @unit metres */
   distanceFromPlaneFadeoutEnd?: number
-  /** The angle between a surface's normal and the plane's, degrees, from 0.1 to 89.9 (held to it), at which its reflection starts to fade out; 20 by default. */
+  /** The angle between a surface's normal and the plane's, degrees, from 0.1 to 89.9 (held to it), at which its reflection starts to fade out; 20 by default.
+   *  @defaultValue 20 @unit degrees */
   angleFromPlaneFadeStart?: number
-  /** The angle between a surface's normal and the plane's, degrees, from 0.1 to 89.9 (held to it), at which its reflection has faded out; 30 by default. */
+  /** The angle between a surface's normal and the plane's, degrees, from 0.1 to 89.9 (held to it), at which its reflection has faded out; 30 by default.
+   *  @defaultValue 30 @unit degrees */
   angleFromPlaneFadeEnd?: number
   /** The objects the mirrored view does not draw, each with everything under it (the water plane itself, usually); none by default. */
   hidden?: readonly Object3D[]
@@ -97,21 +93,20 @@ export function resolvePlanarReflection(
   const { id, matrix = IDENTITY_MATRIX, hidden = [] } = reflection
   checkPlaced(refuse, id, matrix)
   if (!Array.isArray(hidden)) refuse(id, 'hidden expects a list of objects')
-  const d = PLANAR_REFLECTION_DEFAULTS
-  const given = <K extends keyof typeof d>(name: K): number =>
-    finiteNumber(refuse, id, name, reflection[name] === undefined ? d[name] : reflection[name])
+  const given = (name: keyof typeof PLANAR_REFLECTION_RULES) =>
+    heldNumber(refuse, id, PLANAR_REFLECTION_RULES[name], reflection[name])
   return {
     id,
     matrix: [...matrix],
-    normalDistortionStrength: Math.max(given('normalDistortionStrength'), 0),
-    prefilterRoughness: clamp(given('prefilterRoughness'), 0, 0.04),
+    normalDistortionStrength: given('normalDistortionStrength'),
+    prefilterRoughness: given('prefilterRoughness'),
     prefilterRoughnessDistance: given('prefilterRoughnessDistance'),
-    screenPercentage: clamp(given('screenPercentage'), 25, 100),
-    extraFov: Math.max(given('extraFov'), 0),
-    distanceFromPlaneFadeoutStart: Math.max(given('distanceFromPlaneFadeoutStart'), 0),
-    distanceFromPlaneFadeoutEnd: Math.max(given('distanceFromPlaneFadeoutEnd'), 0),
-    angleFromPlaneFadeStart: clamp(given('angleFromPlaneFadeStart'), 0.1, 89.9),
-    angleFromPlaneFadeEnd: clamp(given('angleFromPlaneFadeEnd'), 0.1, 89.9),
+    screenPercentage: given('screenPercentage'),
+    extraFov: given('extraFov'),
+    distanceFromPlaneFadeoutStart: given('distanceFromPlaneFadeoutStart'),
+    distanceFromPlaneFadeoutEnd: given('distanceFromPlaneFadeoutEnd'),
+    angleFromPlaneFadeStart: given('angleFromPlaneFadeStart'),
+    angleFromPlaneFadeEnd: given('angleFromPlaneFadeEnd'),
     hidden: [...hidden],
   }
 }

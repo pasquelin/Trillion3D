@@ -1,6 +1,6 @@
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
 import { worldSceneMethods } from './sceneMethods.ts'
-import { awaitViewPages } from './session.ts'
+import { awaitViewPages, recaptureWorldCubes } from './session.ts'
 import { worldBudget } from './budget.ts'
 import { worldTelemetry } from './telemetry.ts'
 import { worldMaterialMethods } from './materials/materialMethods.ts'
@@ -101,6 +101,14 @@ export function worldMethods(parts: WorldParts) {
      *  @param options - `onProgress` hears `pages`, `completed` of `total`, as they land. */
     awaitPages: (options?: { onProgress?: (event: JobProgress) => void }) =>
       awaitViewPages(runtime, live, options?.onProgress),
+    /** Captures again every cube capture of the scene (`object.cubeCapture`), once: after a change
+     *  the engine does not follow by itself, or to be sure of the image. A planar reflection is
+     *  drawn at each image and asks none.
+     *  @returns Kept once an image was drawn with every new cube; with nothing to capture — no
+     *  capture placed, the captures or their module off —, at once. A page hidden draws nothing: it
+     *  waits until the page is shown.
+     *  @example await world.recaptureCubeCaptures() */
+    recaptureCubeCaptures: () => recaptureWorldCubes(runtime, live, invalidate),
     /** Stops the world and gives back all it took: GPU memory, loop, controls. */ dispose,
   }
 }
