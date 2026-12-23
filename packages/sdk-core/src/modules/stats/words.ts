@@ -1579,6 +1579,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'paged shadow map projection',
     'Projects the shadow pages onto the image: the shadow mask of each light; rises with the render size and the shadowed lights.',
   ),
+  'pass.pagedShadow projection disks': word(
+    'paged shadow map sun penumbra',
+    "Reads the part of the sun's disk hidden from each pixel, where its shadow is soft and it traces no ray; rises with the penumbras on screen.",
+  ),
   'pass.pagedShadow projection hair': word(
     'paged shadow map hair projection',
     'Projects the shadow pages onto the hair strands; rises with the strands on screen.',
@@ -1657,7 +1661,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'pass.pagedShadow denoise tiles': word(
     'paged shadow map denoise tiles',
-    'Finds the tiles of the image where the shadows are soft, the only ones the denoise filters; rises with the penumbras on screen.',
+    'Finds the tiles of the image where the shadows are soft, the only ones the denoise filters and the sun penumbra pass reads; rises with the penumbras on screen.',
   ),
   'pass.pagedShadow firstPersonSelfShadow': word(
     'first-person self shadow',
