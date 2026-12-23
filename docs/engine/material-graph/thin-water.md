@@ -56,7 +56,9 @@ times wider, each with room for the pattern at four depths in its channels. The 
 and doubles its area in steps as the eye leaves the water, so its texels follow the pixels.
 `csCausticMark` reads one pixel in 64 of the rectangle, another at each image, and marks the depths
 and the windows the floor in view lies between; `csCausticList` writes them as two indirect draws,
-each depth kept for 128 images once seen, so a thin object's pattern does not blink. Each is one strip grid of 256 × 256, additive, over four samples: `causticLanding`
+each depth kept for 128 images once seen, so a thin object's pattern does not blink. Each
+is one strip grid of 256 × 256, 131,072 triangles, additive, over four samples; a floor that crosses
+every depth in both windows takes all eight, one of a single depth two in each window. `causticLanding`
 moves each vertex by `WAVE_TERMS`, refracts the sun at its normal and follows the ray down; a pixel
 receives the area its light crossed over the area it falls on. A wave under four quads long fades out
 of a window, and is gone at two and a half: the grid would show as facets. The first area is taken

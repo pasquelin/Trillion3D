@@ -13,6 +13,11 @@ import {
   runPageProof,
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
+import {
+  CAUSTIC_QUADS,
+  CAUSTIC_SLICES,
+  CAUSTIC_WINDOWS,
+} from '../../../packages/sdk-browser/src/modules/water/kit.fixture.ts'
 import type { Image } from '../world/appendProof.ts'
 import { failuresOf, readInstants } from './causticsReading.ts'
 import type { run as alone } from './causticsAlonePage.ts'
@@ -22,6 +27,8 @@ const PAGE = resolve(import.meta.dirname, 'causticsPage.ts')
 const ALONE = resolve(import.meta.dirname, 'causticsAlonePage.ts')
 /** The most the caustics may take of an image, milliseconds. */
 const BUDGET = 0.3
+/** The same over a floor that crosses every depth the map is drawn at. */
+const BUDGET_EVERY_DEPTH = 0.6
 
 /** The images of a run written to the folder asked for, none without one. */
 function shoot(name: string, { body, w, h }: Image) {
@@ -71,8 +78,17 @@ test('alone on the device, the caustics of an image keep to their budget', async
     Awaited<ReturnType<typeof alone>>
   assertSoundProof(result)
   console.log(JSON.stringify({ alone: result }, null, 2))
-  for (const [of, { median }] of Object.entries({ waves: result.waves!, rippled: result.rippled! }))
-    assert.ok(median > 0 && median <= BUDGET, `${of}: ${median} ms`)
+  const { waves, rippled, everyDepth } = result
+  // The least of many short series: another program on the device can only lengthen one, never shorten it.
+  for (const [of, { least }] of Object.entries({ waves: waves!, rippled: rippled! }))
+    assert.ok(least > 0 && least <= BUDGET, `${of}: ${least} ms`)
+  assert.equal(
+    everyDepth!.triangles,
+    2 * CAUSTIC_QUADS ** 2 * CAUSTIC_SLICES.length * CAUSTIC_WINDOWS,
+    'every slice of both windows drawn',
+  )
+  const { least } = everyDepth!
+  assert.ok(least > 0 && least <= BUDGET_EVERY_DEPTH, `every depth: ${least} ms`)
 })
 
 test('what the caustics cost at 4112 × 2288, with and without', async () => {
