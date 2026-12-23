@@ -23,6 +23,10 @@ import {
 } from './shadowedWorld.fixture.ts'
 import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 
+/** The session's settings where a test counts the landings its frame gate is told: the reflections
+ *  off, whose kernels tell the same cause as they land, whenever the machine compiles them. */
+const SHADOWS_ALONE = { reflectionQuality: 'off' }
+
 /** Whether the shadows' code's ask of the maps' programs of `session` is under way. */
 const asksPrograms = (session: Session) => session.waitedFor().includes('shadows maps programs')
 
@@ -44,7 +48,7 @@ async function firstImageAsking(world: ReturnType<typeof shadowedWorld>) {
 }
 
 test("started after the first image: drawn as off, never held, while the maps' programs compile; swapped in once, told once", async (t) => {
-  const world = shadowedWorld(t)
+  const world = shadowedWorld(t, SHADOWS_ALONE)
   const { session, land } = await firstImageDrawnOff(world)
   assert.equal(world.served.asked(), 0, 'no code fetched while the module is off')
   world.modules.page.set('shadows', true)
@@ -87,7 +91,7 @@ test("turned on while the session loads, its code arrived before the first image
 })
 
 test("an ask under way when the preparation lands the maps' programs lands nothing more: told once", async (t) => {
-  const { session, land } = await firstImageAsking(shadowedWorld(t))
+  const { session, land } = await firstImageAsking(shadowedWorld(t, SHADOWS_ALONE))
   assert.equal(asksPrograms(session), true, "the code's ask under way")
   // As a preparation that made them lands them (`prepareShadowPipelines`).
   landShadows(session.rt.lights)
@@ -99,7 +103,7 @@ test("an ask under way when the preparation lands the maps' programs lands nothi
 })
 
 test('turned off and on again after the first image, every program compiled: its first image after is shadowed, nothing told', async (t) => {
-  const world = shadowedWorld(t)
+  const world = shadowedWorld(t, SHADOWS_ALONE)
   const session = world.open()
   world.served.open()
   await session.backend.prepare()
