@@ -6,13 +6,13 @@
  * n passes, 6 for the default 2). Three dispatches find the others:
  *   1. `pagedShadowDenoiseTiles`: a group a tile reads its pixels (every layer of a suns' array) and writes two words, the
  *      bit of each layer (or lane) that holds a value above 0 (`nz`) and the bit of each that holds a value below 1
- *      (`nl`) — but for the suns' penumbra, whose projection writes the two words as it writes the mask (the second
- *      there: a byte a sun, how far its widest penumbra in the tile reaches), so that nothing reads the mask back;
+ *      (`nl`) — but for the suns' penumbra, whose projection writes the two words as it writes the mask (there
+ *      the size of each sun's widest penumbra beside the bits of its light, and, a byte a sun, how far it reaches), so that nothing reads the mask back;
  *   2. `pagedShadowDenoiseMark`: a thread a tile ORs the words of the tiles within `dn.phase.w` tiles of it (the reach, rounded
  *      up to whole tiles) and marks the tile when some layer has both bits (a value above 0 and one below 1 in the
  *      reach: a penumbra, or a hard edge between 0 and 1): it sets the tile's flag and appends it to the list. The suns'
  *      penumbra's marks are `pagedShadowPenumbraMark`: a tile is listed where the penumbra of a tile of the window reaches it,
- *      with a light to hide, and its flag is that reach, a byte a sun, which the suns' disks are read out to
+ *      with a light to hide, and its flag is the size of that penumbra, a byte a sun, which the suns' disks are read by
  *      (`../projection/projectionEntryWgsl.ts`, `SUN_DISK_WGSL`);
  *   3. `pagedShadowDenoiseArgs`: a thread writes the count in the list's first word, the indirect dispatch arguments of the
  *      filter (a row of `DENOISE_LIST_ROW` groups at most, the layers in z) and zeroes the counter for the next use.
@@ -90,6 +90,8 @@ fn dnSizeOf(w:u32,k:u32)->u32{return (w>>(${PENUMBRA_SUNS}u+${PENUMBRA_SIZE_BITS
  *  one reaches anywhere: a tile's own window holds 81 of them, a group's 256 for its 64 tiles. */
 const DN_REACH_TILES:i32=${PENUMBRA_REACH / DENOISE_GROUP};
 const DN_WINDOW:i32=${WINDOW};
+/** The pixels from a tile's centre to that of the farthest of its window. */
+const DN_WINDOW_FAR:f32=${(PENUMBRA_REACH * Math.SQRT2).toFixed(2)};
 var<workgroup> dnWindow:array<vec2u,${WINDOW ** 2}>;
 var<workgroup> dnWindowReach:atomic<u32>;
 /** The lane's part of the window of the group \`group\`: a tile past the view keeps no light and spreads no penumbra. */
@@ -102,19 +104,33 @@ fn dnWindowLoad(group:vec2i,lane:u32){
   if(words.y!=0u){atomicOr(&dnWindowReach,words.y);}
  }
 }
-/** The reach of the penumbras over the group's tile \`tile\`, a byte a sun: the largest of the tiles of its window whose own comes to
+/** The light's direction in the screen at the tile \`at\` for its sun \`k\`, of a length that takes a distance across it to the pixels a disk
+ *  facing the eye would cover there. The lens stretches the disk toward the view's sides, by the root of one and the
+ *  square of the eye ray's slope across the light; and the shadows spread from the light's vanishing point, wider at the far end
+ *  of the window than here. None at that point: every tile about is in the strip. */
+fn dnStripWay(k:u32,at:vec2i)->vec2f{
+ let sun=dn.suns[k];
+ let pixel=(vec2f(at)+0.5)*f32(DN_TILE);
+ let way=sun.xy-pixel*sun.z;
+ let far=length(way);
+ if(!(far>0.0)){return vec2f(0.0);}
+ let across=vec2f(way.y*dn.scale.x*dn.scale.w/(dn.scale.y*dn.scale.z),-way.x)/far;
+ let ray=(pixel*dn.scale.zw-1.0)/dn.scale.xy*dn.depthMap.z;
+ let slope=dot(across,ray);
+ return way/((far+DN_WINDOW_FAR*abs(sun.z))*sqrt(dot(across,across)+slope*slope));
+}
+/** The size of the penumbras over the group's tile \`tile\`, a byte a sun: the largest of the tiles of its window whose reach comes to
  *  it, over the pixels between the two; none for a sun of which no tile within that reach keeps a light to spread. A penumbra lies
  *  in the strip its disk sweeps along the light (\`dn.suns\`), as wide each way as the size its tile keeps: a sun low over the ground
  *  lists no tile beside it. */
-fn dnPenumbraReach(tile:vec2i,at:vec2i)->u32{
+fn dnPenumbraSize(tile:vec2i,at:vec2i)->u32{
  var size=vec4u(0u);
  var reach=vec4f(0.0);
  var light=vec4f(1e9);
  // The light's direction in the screen at the tile, a sun, and how far the tile and another span across it.
  var ways:array<vec2f,${PENUMBRA_SUNS}>;
  for(var k=0u;k<${PENUMBRA_SUNS}u;k++){
-  let way=dn.suns[k].xy-(vec2f(at)+0.5)*f32(DN_TILE)*dn.suns[k].z;
-  ways[k]=way/max(length(way),1e-6);
+  ways[k]=dnStripWay(k,at);
  }
  for(var y=-DN_REACH_TILES;y<=DN_REACH_TILES;y++){
   for(var x=-DN_REACH_TILES;x<=DN_REACH_TILES;x++){
@@ -145,10 +161,10 @@ fn pagedShadowPenumbraMark(@builtin(workgroup_id) group:vec3u,@builtin(local_inv
  let t=vec2i(group.xy*${DENOISE_GROUP}u+lane.xy);
  if(t.x>=dnTilesX()||t.y>=dnTilesY()){return;}
  let at=u32(t.y*dnTilesX()+t.x);
- var reach=0u;
- if(atomicLoad(&dnWindowReach)!=0u){reach=dnPenumbraReach(vec2i(lane.xy),t);}
- dnFlags[at]=reach;
- if(reach!=0u){
+ var size=0u;
+ if(atomicLoad(&dnWindowReach)!=0u){size=dnPenumbraSize(vec2i(lane.xy),t);}
+ dnFlags[at]=size;
+ if(size!=0u){
   let slot=atomicAdd(&dnCounter,1u);
   dnList[1u+slot]=at;
  }

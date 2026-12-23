@@ -1,5 +1,5 @@
 // The tiles of a view of the denoise's proofs under the suns' penumbra, by the shaders' own texts run in JavaScript: the words the
-// projection writes of them (`SUN_TILE_WGSL`), and the size of each sun's penumbra the marks flag them with (`dnPenumbraReach`).
+// projection writes of them (`SUN_TILE_WGSL`), and the size of each sun's penumbra the marks flag them with (`dnPenumbraSize`).
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
@@ -111,17 +111,31 @@ export const firstWord = (lit: number, sizes: readonly number[]) =>
 const NO_SUNS = Array.from({ length: PENUMBRA_SUNS }, () => [0, 0, 0, 0])
 
 /** The flags the marks give the tiles of the words `words`, of the parameters `dn`: a byte a sun, 0 for a tile left out. */
-export function penumbraFlags(words: number[][], dn: { rect: number[]; suns?: number[][] }) {
+export function penumbraFlags(
+  words: number[][],
+  dn: { rect: number[]; suns?: number[][]; depthMap?: number[]; scale?: number[] },
+) {
   const [across, down] = [dn.rect[2], dn.rect[3]].map((side) => ceilDiv(side!, DENOISE_GROUP))
   const flags = new Array<number>(across! * down!)
   for (let gy = 0; gy * DENOISE_GROUP < down!; gy++)
     for (let gx = 0; gx * DENOISE_GROUP < across!; gx++) {
+      // The kernel's own early out: no penumbra in the window of the group, no tile listed.
+      const near = (t: number, g: number) =>
+        t >= (g - 1) * DENOISE_GROUP && t < (g + 2) * DENOISE_GROUP
+      const reached = words.some(
+        (w, i) => w[1] && near(i % across!, gx) && near(Math.floor(i / across!), gy),
+      )
       // A group's own window, filled by its lanes before one reads it.
       const run = shaderRun<{
         dnWindowLoad: (group: number[], lane: number) => void
-        dnPenumbraReach: (tile: number[], at: number[]) => number
-      }>(MARKS, ['dnWindowLoad', 'dnPenumbraReach'], {
-        dn: { ...dn, suns: dn.suns ?? NO_SUNS },
+        dnPenumbraSize: (tile: number[], at: number[]) => number
+      }>(MARKS, ['dnWindowLoad', 'dnPenumbraSize'], {
+        dn: {
+          depthMap: [0, 0.1, -1, 0],
+          scale: [1, 1, 2 / dn.rect[2]!, 2 / dn.rect[3]!],
+          ...dn,
+          suns: dn.suns ?? NO_SUNS,
+        },
         dnStats: words,
         dnWindow: [],
         dnWindowReach: 0,
@@ -131,7 +145,7 @@ export function penumbraFlags(words: number[][], dn: { rect: number[]; suns?: nu
         const [x, y] = [lane % DENOISE_GROUP, Math.floor(lane / DENOISE_GROUP)]
         const [tx, ty] = [gx * DENOISE_GROUP + x, gy * DENOISE_GROUP + y]
         if (tx < across! && ty < down!)
-          flags[ty * across! + tx] = run.dnPenumbraReach([x, y], [tx, ty])
+          flags[ty * across! + tx] = !reached ? 0 : run.dnPenumbraSize([x, y], [tx, ty])
       }
     }
   return flags
