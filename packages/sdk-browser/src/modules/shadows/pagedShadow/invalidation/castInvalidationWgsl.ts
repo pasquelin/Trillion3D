@@ -94,6 +94,19 @@ fn pagedShadowHzbPageSeen(h:PagedShadowHandle,mipLevel:u32,r:PagedShadowHzbRect,
 `,
 )
 
+/** What a record's fourth words say of its box. */
+const CAST_FACTS_TEXT = /* wgsl */ `  if((axes[1].w&CAST_FINER)!=0u){
+   // A cluster's whose finer group came in, in every view: the words of the views and of the offset are its error's.
+   inst.flags|=select(0u,PAGED_SHADOW_BOX_REACH,(axes[1].w&CAST_REACH)!=0u);
+   inst.finerRadius=bitcast<f32>(axes[0].w);
+   inst.finerError=bitcast<f32>(axes[2].w);
+  }else{
+   inst.views=axes[0].w;
+   inst.offsetBits=axes[1].w;
+   inst.offsetDisableSq=bitcast<f32>(axes[2].w);
+  }
+`
+
 /** The stale of the list's records, then the CPU's boxes, over the previous frame's maps
  *  (`pagedShadowStaleBoxPages`), the pages tested against the pyramid where the layout holds it. */
 export const castInvalidationWgsl = (layout: PagedShadowLayout) =>
@@ -134,17 +147,7 @@ fn ${CAST_INVALIDATION_ENTRY}(@builtin(workgroup_id) wid:vec3u,@builtin(num_work
   inst.axisY=bitcast<vec3f>(axes[1].xyz);
   inst.axisZ=bitcast<vec3f>(axes[2].xyz);
   inst.flags=select(0u,PAGED_SHADOW_BOX_MOVING,bitcast<f32>(record.w)<0.0)|select(0u,PAGED_SHADOW_BOX_TRAIL,(axes[1].w&CAST_TRAIL)!=0u)|select(0u,PAGED_SHADOW_BOX_FINER,(axes[1].w&CAST_FINER)!=0u);
-  if((axes[1].w&CAST_FINER)!=0u){
-   // A cluster's whose finer group came in, in every view: the words of the views and of the offset are its error's.
-   inst.flags|=select(0u,PAGED_SHADOW_BOX_REACH,(axes[1].w&CAST_REACH)!=0u);
-   inst.finerRadius=bitcast<f32>(axes[0].w);
-   inst.finerError=bitcast<f32>(axes[2].w);
-  }else{
-   inst.views=axes[0].w;
-   inst.offsetBits=axes[1].w;
-   inst.offsetDisableSq=bitcast<f32>(axes[2].w);
-  }
- }
+${CAST_FACTS_TEXT} }
  let mapId=pagedShadowCastMaps[thread%maps];
  if(mapId>=arrayLength(&pagedShadowProjectionData)){return;}
  pagedShadowStaleBoxPages(pagedShadowProjectionOf(pagedShadowHandleFromId(mapId)),inst);

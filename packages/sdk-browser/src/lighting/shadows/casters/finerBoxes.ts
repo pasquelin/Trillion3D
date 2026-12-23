@@ -46,56 +46,94 @@ function cellOf(box: ArrayLike<number>, side: number) {
   return (x * 2 * CELLS + y) * 2 * CELLS + z
 }
 
+/** What the list holds, shared by the functions below and the object `createFinerBoxes` returns. */
+interface FinerStore {
+  readonly capacity: number
+  count: number
+  /** The side of a zone's cell (0: none yet), and the box of each cell. */
+  side: number
+  readonly zones: Map<number, number>
+  readonly boxes: Float64Array
+  /** Of each box: its error, the radius it is judged in, and the boxes joined in it. */
+  readonly facts: Float64Array
+  readonly flags: Uint8Array
+  /** The box and the facts `widen` moves. */
+  readonly held: Float64Array
+  readonly heldFacts: Float64Array
+}
+
+/** The flat box `b` and its facts `f` joined to box `k`, a new one where it is the count. */
+function grow(
+  store: FinerStore,
+  k: number,
+  b: ArrayLike<number>,
+  f: ArrayLike<number>,
+  flag: number,
+) {
+  const { boxes, facts, flags } = store
+  if (k === store.count) {
+    store.count++
+    boxEmpty(boxes, k * 6)
+    facts.fill(0, k * 3, k * 3 + 3)
+    flags[k] = MOVING
+  }
+  boxUnion(boxes, k * 6, b[0], b[1], b[2], b[3], b[4], b[5])
+  facts[k * 3] = Math.max(facts[k * 3], f[0])
+  facts[k * 3 + 1] = Math.max(facts[k * 3 + 1], f[1])
+  facts[k * 3 + 2] += f[2]
+  flags[k] = (flags[k] & flag & MOVING) | ((flags[k] | flag) & REACH)
+}
+
+/** The zones made twice as wide, each box joined to the first of its zone. */
+function widen(store: FinerStore) {
+  const { zones, boxes, facts, flags, held, heldFacts, count } = store
+  store.side *= 2
+  zones.clear()
+  store.count = 0
+  for (let k = 0; k < count; k++) {
+    held.set(boxes.subarray(k * 6, k * 6 + 6))
+    heldFacts.set(facts.subarray(k * 3, k * 3 + 3))
+    const cell = cellOf(held, store.side),
+      to = zones.get(cell) ?? store.count
+    zones.set(cell, to)
+    grow(store, to, held, heldFacts, flags[k])
+  }
+}
+
+/** The rank the flat box `box` takes: that of its zone's, else a new one, the zones widened until the grid
+ *  holds it and the list has a place. */
+function zoneOf(store: FinerStore, box: ArrayLike<number>) {
+  const { zones } = store
+  let cell = cellOf(box, store.side)
+  // A box that is not finite lies in no cell, however wide.
+  const finite = cell >= 0 || Number.isFinite(box[0] + box[1] + box[2] + box[3] + box[4] + box[5])
+  for (; finite && cell < 0; cell = cellOf(box, store.side)) widen(store)
+  const held = zones.get(cell)
+  if (held !== undefined) return held
+  for (; store.count === store.capacity; cell = cellOf(box, store.side)) widen(store)
+  const k = zones.get(cell) ?? store.count
+  zones.set(cell, k)
+  return k
+}
+
 /** The boxes declared since the last plan, `capacity` at most, read then consumed as the world's changes
  *  are (`sdk-core/src/scene/light/shadow/changes.ts`). */
 export function createFinerBoxes(capacity = FINER_PAGES) {
-  const boxes = new Float64Array(capacity * 6),
-    /** Of each box: its error, the radius it is judged in, and the boxes joined in it. */
-    facts = new Float64Array(capacity * 3),
-    flags = new Uint8Array(capacity),
-    /** The box of each cell of the zones, and the side of a cell (0: none yet). */
-    zones = new Map<number, number>()
-  let count = 0,
-    side = 0
+  const store: FinerStore = {
+    ...{ capacity, count: 0, side: 0, zones: new Map() },
+    boxes: new Float64Array(capacity * 6),
+    facts: new Float64Array(capacity * 3),
+    flags: new Uint8Array(capacity),
+    ...{ held: new Float64Array(6), heldFacts: new Float64Array(3) },
+  }
+  const { boxes, facts, flags } = store,
+    entered = new Float64Array(3)
   const read = {
     ...{ min: boxes.subarray(0, 3), max: boxes.subarray(3, 6) },
     ...{ moving: false, reach: false, error: 0, radius: 0 },
   }
-  /** The flat box `b` and its facts `f` joined to box `k`, a new one where it is `count`. */
-  const grow = (k: number, b: ArrayLike<number>, f: ArrayLike<number>, flag: number) => {
-    if (k === count) {
-      count++
-      boxEmpty(boxes, k * 6)
-      facts.fill(0, k * 3, k * 3 + 3)
-      flags[k] = MOVING
-    }
-    boxUnion(boxes, k * 6, b[0], b[1], b[2], b[3], b[4], b[5])
-    facts[k * 3] = Math.max(facts[k * 3], f[0])
-    facts[k * 3 + 1] = Math.max(facts[k * 3 + 1], f[1])
-    facts[k * 3 + 2] += f[2]
-    flags[k] = (flags[k] & flag & MOVING) | ((flags[k] | flag) & REACH)
-  }
-  /** The box and the facts `widen` moves. */
-  const held = new Float64Array(6),
-    heldFacts = new Float64Array(3)
-  /** The zones made twice as wide, each box joined to the first of its zone. */
-  const widen = () => {
-    side *= 2
-    zones.clear()
-    const before = count
-    count = 0
-    for (let k = 0; k < before; k++) {
-      held.set(boxes.subarray(k * 6, k * 6 + 6))
-      heldFacts.set(facts.subarray(k * 3, k * 3 + 3))
-      const cell = cellOf(held, side),
-        to = zones.get(cell) ?? count
-      zones.set(cell, to)
-      grow(to, held, heldFacts, flags[k])
-    }
-  }
-  const entered = new Float64Array(3)
   const list = {
-    count: () => count,
+    count: () => store.count,
     /** The flat box `box` entered: its error over the maps' tolerance, judged within `radius` of its
      *  centre; its casters all `moving`; the finer shapes that `reach` out of the coarser. Apart, or joined
      *  `byZone` to those of its zone: a cell of a grid as fine as the list holds. */
@@ -103,24 +141,10 @@ export function createFinerBoxes(capacity = FINER_PAGES) {
       entered[0] = Math.min(error, ANY_ERROR)
       entered[1] = radius
       entered[2] = 1
-      side ||= Math.max(1, box[3] - box[0], box[4] - box[1], box[5] - box[2])
-      const flag = (moving ? MOVING : 0) | (reach ? REACH : 0)
-      if (!byZone) {
-        while (count === capacity) widen()
-        return grow(count, box, entered, flag)
-      }
-      let cell = cellOf(box, side)
-      // A box that is not finite lies in no cell, however wide.
-      const finite =
-        cell >= 0 || Number.isFinite(box[0] + box[1] + box[2] + box[3] + box[4] + box[5])
-      for (; finite && cell < 0; cell = cellOf(box, side)) widen()
-      let k = zones.get(cell)
-      if (k === undefined) {
-        for (; count === capacity; cell = cellOf(box, side)) widen()
-        k = zones.get(cell) ?? count
-        zones.set(cell, k)
-      }
-      grow(k, box, entered, flag)
+      store.side ||= Math.max(1, box[3] - box[0], box[4] - box[1], box[5] - box[2])
+      if (!byZone) while (store.count === capacity) widen(store)
+      const k = byZone ? zoneOf(store, box) : store.count
+      grow(store, k, box, entered, (moving ? MOVING : 0) | (reach ? REACH : 0))
     },
     /** Box `k`: its bounds, and its facts as `enter` took them. */
     read(k: number) {
@@ -135,8 +159,8 @@ export function createFinerBoxes(capacity = FINER_PAGES) {
       return read
     },
     settled() {
-      count = side = 0
-      zones.clear()
+      store.count = store.side = 0
+      store.zones.clear()
     },
   }
   return list as Readonly<typeof list>
