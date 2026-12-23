@@ -25,7 +25,7 @@ import { causticMapWgsl, causticPlaceWgsl } from './causticsReadWgsl.ts'
 const N = CAUSTIC_SLICES.length
 
 /** The slope the ripples add at the point at of window layer's surface: the images the water's fragments read, at the level whose
- *  texel two quads of the grid hold, where what is left of them spans the quads a wave needs (`CAUSTIC_WAVE_QUADS`). */
+ *  texel is a quad of the grid: what is left of them is as fine as the grid draws without a facet. */
 const CAUSTIC_RIPPLES_WGSL = wgslBlock(
   'CAUSTIC_RIPPLES_WGSL',
   [causticMapWgsl(D.map), RIPPLE_SLOPE_WGSL],
@@ -33,7 +33,7 @@ const CAUSTIC_RIPPLES_WGSL = wgslBlock(
 @group(0) @binding(${D.sampler}) var rippleSampler:sampler;
 fn causticRipple(layer:u32,at:vec2f)->vec2f{
  let p=rippleFrames(at)*causticMap.perMetre+causticMap.slide;
- let level=log2(causticMap.windows[layer].w*causticMap.perMetre*${(2 * RIPPLE_SIDE) / CAUSTIC_QUADS}.0);
+ let level=log2(causticMap.windows[layer].w*causticMap.perMetre*${wgslF32(RIPPLE_SIDE / CAUSTIC_QUADS)});
  let near=textureSampleLevel(rippleImages,rippleSampler,p.xy,0,level).xy;
  let wide=textureSampleLevel(rippleImages,rippleSampler,p.zw,1,level${wgslF32(Math.log2(RIPPLE_RATIO))}).xy;
  return rippleSlope(near,wide)*causticMap.strength;
