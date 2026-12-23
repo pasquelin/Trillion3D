@@ -7,6 +7,7 @@ import {
   WATER_RIPPLES_PASS,
 } from '../../../diagnostic/time/stage/passLabels.ts'
 import { drawnUntil, servedFamily, servedRun } from '../../../frame/slots/passSlot.fixture.ts'
+import { HOLD_IDLE_MS } from '../../../frame/scheduling.ts'
 import { WaterSurface } from '../../../../../sdk-core/src/fluids/waterSurface.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { blendNodeOf } from '../../../placement/hidden.ts'
@@ -157,7 +158,9 @@ test('the water stopped, the ripples left on: the programs drop them, and their 
     await drawnUntil(session, () => made(session) === 1, 60)
     session.switchWater(false)
     await drawnUntil(session, () => !rt.vis.blendPipelines?.world.ripples, 60)
-    await session.draw(3)
+    // Kept a second for a water that is back (`followWater`), its programs gone or not.
+    await new Promise((done) => setTimeout(done, HOLD_IDLE_MS + 50))
+    await session.draw(1)
     destroyRetired(rt.gpu.device!)
     assert.equal(madeAlive(gpu, (label) => label === WATER_RIPPLES_PASS).length, 0)
   })

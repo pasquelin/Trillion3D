@@ -11,15 +11,18 @@ import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { STAGE } from '../waterLayout.ts'
 import { waterRuns } from '../waterRuns.ts'
 import { RIPPLE_BINDINGS as B } from './layout.ts'
-import type { ripplesFrontGroup } from './ripples.ts'
+import type { ripplesFrontGroup, ripplesHeld } from './ripples.ts'
 
 type Group = typeof ripplesFrontGroup
 
 /** What the code lent, none before it arrived. */
-let lent: Group | undefined
+let lent: { readonly group: Group; readonly held: typeof ripplesHeld } | undefined
 
-/** Lends the code's group: told once, by the code as its family loads it. */
-export const lendWaterRipples = (group: Group) => void (lent = group)
+/** Lends the code's group, and what says whether a session holds the images: told once, by the code as its family loads it. */
+export const lendWaterRipples = (code: NonNullable<typeof lent>) => void (lent = code)
+
+/** Whether the session holds the ripples' images. */
+export const waterRipplesHeld = (rt: WebgpuPagesRuntime) => !!lent?.held(rt)
 
 /** Whether the programs of the water and of the front layer hold the ripples: asked for, the water drawn
  *  (`waterRuns`), and their code here to give the group. */
@@ -49,4 +52,4 @@ export const frontRipplesLayout = oncePerDevice((device: GPUDevice) =>
 
 /** The group the front layer's stage reads the image's ripples from (`ripplesFrontGroup`), for programs that hold them: made while
  *  the code was here. */
-export const frontRipplesGroup: Group = (rt, device) => lent!(rt, device)
+export const frontRipplesGroup: Group = (rt, device) => lent!.group(rt, device)
