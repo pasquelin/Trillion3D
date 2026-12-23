@@ -93,8 +93,8 @@ The pattern lives in the sun's shadow: where the quality draws no shadow, it dra
 `smooth` level of the `shadows` group is such a level, and `'auto'` may choose it on a slow machine.
 `world.quality.set('shadows', { min: 'balanced' })` keeps both.
 
-Limits: the first sun with a shadow draws the pattern; the nearest water in view receives it, over
-the box of its meshes; an exclusion volume does not cut it; translucent surfaces, fog and
+Limits: the first sun with a shadow draws the pattern; the four nearest basins in view of one
+height receive it; an exclusion volume does not cut it; translucent surfaces, fog and
 traced reflections do not receive it. A sun lit by the sampled lighting
 (`sampledLightsDirectional`) draws no pattern: no caustics pass runs then. A floor in view that runs
 from the shallows to `thinWaterCausticsDepth` draws the most, up to four times the triangles of one
@@ -120,16 +120,17 @@ world.thinWater = {
   never come back to the same picture.
 - Four waters of a view, each a level of its own, take the ripples: those with waves first, then the
   nearest.
-- A mesh of a loaded model (`scene.load`) takes no ripple and no light pattern: draw that water with
-  a mesh of your page.
+- Known limit: the water of a loaded model (`scene.load`) takes no ripple and no light pattern yet
+  (#1759).
 - They need no `waves`: on a mesh without them they lie flat at the top of its box, on the time of the
   world's water. Where that time stands still, the ripples do too, and the view costs nothing.
 - Far away, a pixel holds many ripples: their slope turns into roughness, so the sun's glint grows
   wide and nothing flickers.
 - They move no vertex: a boat floats on the waves alone, and the outline of the water stays smooth.
 
-Limits: at most four heights of water in one world; all the water shares the latest of their times.
-On a device of sixteen textures a stage, a world with an exclusion volume draws no ripple.
+Limits: at most four heights of water with ripples in one view. All the water runs on
+one time, the world's water's (`world.physics.water`). On a device of sixteen textures a stage, a
+world with an exclusion volume draws no ripple.
 
 ## Reflection hit shading
 
