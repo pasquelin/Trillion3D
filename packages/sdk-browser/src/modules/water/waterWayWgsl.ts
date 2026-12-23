@@ -6,15 +6,15 @@ import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
 /** The fewest places of a way that make a look at the pyramid worth it: a look takes two cells of it on the mean. */
 const LOOK_LEAST = 3
 
-const WATER_CLEAR_TEXT = `// The share of the way from \`along\`, at \`from\`, to \`to\`, at \`end\` (both in pixels), over which the ray lies before the nearest thing the image
+const WATER_CLEAR_TEXT = `// The share of the way from \`along\`, at \`start\`, to \`to\`, at \`end\` (both in pixels), over which the ray lies before the nearest thing the image
 // shows about it: the depth pyramid's cells the way crosses, one to four of the first level whose cells are wider than it. No share of it where
 // the pyramid holds the see-through surfaces too, the water among them.
-fn waterClear(e:WaterEye,ray:WaterRay,along:f32,from:vec2f,to:f32,end:vec2f)->f32{
+fn waterClear(e:WaterEye,ray:WaterRay,along:f32,start:vec2f,to:f32,end:vec2f)->f32{
  let top=hizLevelCount()-1;
  if(top<1||hizLevels.count.y!=0u){return 0.0;}
- let across=abs(end-from);
+ let across=abs(end-start);
  let level=clamp(i32(firstLeadingBit(u32(max(across.x,across.y))))+1,1,top);
- let a=vec2i(floor(from/exp2(f32(level))));
+ let a=vec2i(floor(start/exp2(f32(level))));
  let b=vec2i(floor(end/exp2(f32(level))));
  var z=hizCellNearest(a,level);
  if(any(a!=b)){z=max(z,hizCellNearest(b,level));}
