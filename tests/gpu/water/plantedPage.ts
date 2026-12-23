@@ -1,5 +1,5 @@
-// Page of the proofs of an object standing in still, clear thin water (`water-reflection.gpu.ts`, `water-pole.gpu.ts`): an unlit
-// red box and an unlit red wall, their reflection traced or off, and a leaning pole of one colour above the water and another under it.
+// Page of the proofs of an object standing in still, clear thin water (`water-reflection.gpu.ts`, `water-pole.gpu.ts`): a
+// red box and a red wall that give their own light, their reflection traced or off, and a leaning pole of one colour above the water and another under it.
 import { camera } from '../../../packages/sdk-core/src/world/camera/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
@@ -23,9 +23,13 @@ import { flat, shown, waterMaterial } from './waterTargetSizePage.ts'
 
 const paint = (color: readonly [number, number, number]) => material.meshBasic({ color })
 
+/** A black surface that gives the light `color`: what the scene's own trace of a ray finds of it off the screen too. */
+const glow = (color: readonly [number, number, number]) =>
+  material.meshStandard({ color: 0x000000, roughness: 1, emissive: color })
+
 /** A block standing on the bed, a metre deep behind its front face. */
 function standing({ color, half, top, front }: typeof BOX) {
-  const mesh = object.mesh(geometry.box(2 * half, top + DEPTH, 1), paint(color))
+  const mesh = object.mesh(geometry.box(2 * half, top + DEPTH, 1), glow(color))
   mesh.position.set(0, (top - DEPTH) / 2, front - 0.5)
   return mesh
 }
