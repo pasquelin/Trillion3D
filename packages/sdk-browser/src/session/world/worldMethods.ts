@@ -104,7 +104,8 @@ export function worldMethods(parts: WorldParts) {
     /** Captures again every cube capture of the scene (`object.cubeCapture`), once: after a change
      *  the engine does not follow by itself, or to be sure of the image. A planar reflection is
      *  drawn at each image and asks none.
-     *  @returns Kept once an image was drawn with every new cube; with nothing to capture — no
+     *  @returns Kept once an image was drawn with every new cube, or once none will be made: the last
+     *  capture removed, their code's load refused, the world disposed; with nothing to capture — no
      *  capture placed, the captures or their module off —, at once. A page hidden draws nothing: it
      *  waits until the page is shown.
      *  @example await world.recaptureCubeCaptures() */

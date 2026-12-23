@@ -68,6 +68,7 @@ function engineApis(inputs: Inputs, onDispose: (release: () => void) => void) {
       engine,
       store: context.sceneCubeCapture,
       wanted: () => cubeCapturesWanted(context),
+      onDispose,
     }),
     ...createExplorerPlanarReflectionApi({
       check,
@@ -84,7 +85,7 @@ function engineApis(inputs: Inputs, onDispose: (release: () => void) => void) {
 
 export function createExplorerApi(inputs: Inputs) {
   const { options, camera, center, canvas, state } = inputs
-  const materialReleases: (() => void)[] = []
+  const releases: (() => void)[] = []
   return joined({
     ...{ capabilities: inputs.capabilities, preparationMs: inputs.preparationMs },
     ...{ camera, center, bounds: inputs.bounds, metadata: inputs.metadata, canvas },
@@ -113,11 +114,11 @@ export function createExplorerApi(inputs: Inputs) {
     /** The WebGPU device the session draws on: a world reopening keeps it. */
     gpuDevice: inputs.gpuDevice,
     dispose() {
-      releaseAll(materialReleases)
+      releaseAll(releases)
       inputs.dispose()
     },
     ...{ setPose: inputs.setPose, awaitPages: inputs.awaitPages, flush: inputs.flush },
-    ...engineApis(inputs, (release) => materialReleases.push(release)),
+    ...engineApis(inputs, (release) => releases.push(release)),
     ...createExplorerCameraApi({ options, camera, center }),
     get diagnostic() {
       return state.diagnostic

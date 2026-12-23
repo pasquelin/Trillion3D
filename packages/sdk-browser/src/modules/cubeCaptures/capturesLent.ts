@@ -1,6 +1,6 @@
 // The cube captures' look at an image submitted and their start of the one due, as the
 // renderer's sky light step calls them between two images (`frame/render/encodeSkyLight.ts`,
-// `skyLightSubmitted`, through `cubeCapturesLooked` and `cubeCaptureStarted`): lent by
+// `skyLightSubmitted`, through `engine.ts`' `cubeCapturesLooked` and `cubeCaptureStarted`): lent by
 // the `cubeCaptures` family's code as it loads (`./cubeCapturesCode.ts`), none before.
 // Read side, always loaded: while the code is absent the runtime holds no capture, so the image
 // finds none due and the lighting reads none (`ContractKey.captureless`), as one whose setting
@@ -22,8 +22,8 @@ let lent: CapturesLent | undefined
 export const lendCubeCaptures = (code: CapturesLent) => void (lent = code)
 
 /** The main view's image of `rt` was submitted: the captures looked at by their code
- *  (`cubeCapturesSubmitted`), whether one is due; none while the code is absent. */
-export const cubeCapturesLooked = (rt: WebgpuPagesRuntime) => lent?.submitted(rt) ?? false
+ *  (`cubeCapturesSubmitted`), whether one is due; `undefined` while the code is absent. */
+export const capturesLookedByCode = (rt: WebgpuPagesRuntime) => lent?.submitted(rt)
 
 /** The capture the last look found due drawn aside by the code (`startCubeCapture`); nothing
  *  while the code is absent, whose look finds none due. */
