@@ -17,21 +17,22 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { breakHeldFrame } from '../../frame/backend/state/view.ts'
+import type { EngineContext } from '../../session/engine/types.ts'
 import { cubeCapturesRun } from './world/gate.ts'
 
 export type { CubeCaptures } from './capture.ts'
 export { cubeCapturesLooked, cubeCaptureStarted } from './capturesLent.ts'
 
-/** Whether the session of `rt` may make cube captures: the cube captures module runs
+/** Whether the session of `context` may make cube captures: the cube captures module runs
  *  (`cubeCapturesRun`, the world's word read live — on where no world opened the session), its
  *  scene holds one (`sceneCubeCapture`) and the settings make them (`cubeCaptures`).
  *  Read from the module's word, the scene's store and the settings alone, allocation-free: a
  *  SUPERSET of what the code makes — a capture is made only once the main view's image is submitted
  *  on a device, none while the module is off. */
-const cubeCapturesWanted = (rt: WebgpuPagesRuntime) =>
-  cubeCapturesRun(rt.context) &&
-  (rt.context.sceneCubeCapture?.count ?? 0) > 0 &&
-  readSetting(CUBE_CAPTURE_RULES, rt.context, 'cubeCaptures')
+export const cubeCapturesWanted = (context: EngineContext) =>
+  cubeCapturesRun(context) &&
+  (context.sceneCubeCapture?.count ?? 0) > 0 &&
+  readSetting(CUBE_CAPTURE_RULES, context, 'cubeCaptures')
 
 /** The cube captures' row of the pass slots: wanted where the module runs and the session may
  *  make them (`cubeCapturesWanted`). It stands at no point: the captures are looked at and
@@ -41,7 +42,7 @@ const cubeCapturesWanted = (rt: WebgpuPagesRuntime) =>
 export const CUBE_CAPTURES_SLOT: PassSlot = {
   family: 'cubeCaptures',
   points: [],
-  wanted: cubeCapturesWanted,
+  wanted: (rt) => cubeCapturesWanted(rt.context),
 }
 
 /** The page asked the cube captures again (`recaptureCubeCaptures`): the main view

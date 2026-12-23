@@ -200,6 +200,9 @@ export async function capture(
   // from here on asks this one again (`settleDrawn`).
   s.redo = undefined
   const begun = beginDrawing(at, s.look)
+  const { asks } = at
+  // The key it is made with, none where the host asked it again meanwhile: it is due once more.
+  const drawnKey = () => (at.asks === asks ? key : '')
   try {
     const cameras = Array.from({ length: CUBE_FACES }, (_, face) => faceViewCamera(face, eye, near))
     await drawnAside(s, host, run, t, cameras, 0)
@@ -207,12 +210,12 @@ export async function capture(
     if (s.disposed || s.targets !== t || s.held.get(c.id) !== at) return 'moved'
     // Seen from another point, or with other faces: what it saw before says nothing of it.
     if (at.key !== key) at.seen = undefined
-    at.key = key
+    at.key = drawnKey()
     at.done = true
     return made(s, t, c, at, begun, run)
   } catch (error) {
     if (retryable(error)) return 'waits'
-    at.key = key
+    at.key = drawnKey()
     settleDrawn(at, begun.look)
     drawingRefused(at, s.look, c, s.latest?.captures ?? [c], begun.drawing)
     s.version++

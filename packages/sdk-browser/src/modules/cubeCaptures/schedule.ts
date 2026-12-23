@@ -52,10 +52,13 @@ export interface CaptureHeld {
   unseen?: Touched
   carried?: Touched
   drawing: number
+  /** How many times the host asked it again (`recaptureAll`): a drawing under way at an ask shows the scene before it, so it leaves the
+   *  capture due. */
+  asks: number
 }
 
 /** What a capture no change reached holds. */
-const UNTOUCHED = { stale: false, staleSince: 0, touchedAt: 0, seenAsked: 0, drawing: 0 }
+const UNTOUCHED = { stale: false, staleSince: 0, touchedAt: 0, seenAsked: 0, drawing: 0, asks: 0 }
 
 /** The point a capture is captured from, metres. */
 export const captureEye = (capture: ResolvedCubeCapture): readonly [number, number, number] =>
@@ -122,7 +125,10 @@ const firstDue = (
 
 /** The host asks every capture again. */
 export function recaptureAll(held: Map<string, CaptureHeld>) {
-  for (const h of held.values()) h.key = ''
+  for (const h of held.values()) {
+    h.key = ''
+    h.asks++
+  }
 }
 
 /** The change `t`, seen at look `look`, reached each held capture of `captures` it may show in

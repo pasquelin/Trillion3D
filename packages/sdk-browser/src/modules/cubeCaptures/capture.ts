@@ -17,7 +17,13 @@ import {
 import { packCubeCaptures, cubeCaptureSorted } from './records.ts'
 import { captureKey, lookAtCaptures, markReached, nextToDraw, recaptureAll } from './schedule.ts'
 import { createCaptureTargets, type CaptureTargets } from './targets.ts'
-import { captureState, isCompiled, type CaptureRun, type CaptureState } from './captureState.ts'
+import {
+  captureState,
+  isCompiled,
+  isRefused,
+  type CaptureRun,
+  type CaptureState,
+} from './captureState.ts'
 import { capture, redoFace } from './captureDraw.ts'
 import type { Touched } from './reach.ts'
 
@@ -203,6 +209,10 @@ export function createCubeCaptures(device: GPUDevice, told: CubeCaptureHearers) 
     run: (host: SceneCaptureHost) => runFirstDue(s, host),
     /** Asks every capture again at the next look. */
     recapture: () => (recaptureAll(s.held), s.version++),
+    /** Whether none is due whole after the last look (`lookAtScene`): each was made as last asked, or refused, or their programs are for good. */
+    get whole() {
+      return s.dueCount === 0 || s.own.all.some(isRefused)
+    },
     /** What a change of the scene touched (`Touched`): each of `captures` it reaches is drawn again, a face per image. */
     touched: (t: Touched, captures: readonly ResolvedCubeCapture[]) =>
       markReached(s.held, captures, t, ++s.look),

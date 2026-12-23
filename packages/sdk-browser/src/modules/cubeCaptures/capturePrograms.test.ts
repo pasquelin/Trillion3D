@@ -23,6 +23,7 @@ function telling(device: GPUDevice) {
     landed: () => void said.told.push(CAUSE.reflectionPrograms),
     captured: () => {},
     due: () => {},
+    rested: () => {},
   })
   return { captures, said }
 }

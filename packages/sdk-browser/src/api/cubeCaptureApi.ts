@@ -9,7 +9,12 @@ import { createNamedStoreApi, requiredStore, type NamedStoreApiInputs } from './
  * Public API of the cube captures (`SceneCubeCapture`), the shape of the fog spheres' API
  * (`fogSphereApi.ts`): the engine reads the store at the next frame and captures again the ones that changed.
  */
-export function createExplorerCubeCaptureApi(inputs: NamedStoreApiInputs<SceneCubeCaptureStore>) {
+export function createExplorerCubeCaptureApi(
+  inputs: NamedStoreApiInputs<SceneCubeCaptureStore> & {
+    /** Whether the session may make the captures of its scene (`cubeCapturesWanted`). */
+    wanted: () => boolean
+  },
+) {
   const api = createNamedStoreApi<SceneCubeCapture, ResolvedCubeCapture, SceneCubeCaptureStore>(
     inputs,
     'cube capture',
@@ -24,14 +29,18 @@ export function createExplorerCubeCaptureApi(inputs: NamedStoreApiInputs<SceneCu
     /** Removes a capture. */
     removeCubeCapture: api.remove,
     /** Asks every capture to be drawn again at the next images: after the scene changed. Where the
-     *  store holds one, the ask draws the main view once (`recaptureReflections`), whose look reads
+     *  session makes some, the ask draws the main view once (`recaptureReflections`), whose look reads
      *  it and starts the captures: a still view is captured again, its reflection then drawn once
-     *  with the new cubes. */
-    recaptureCubeCaptures() {
+     *  with the new cubes.
+     *  @returns Kept once an image was drawn with every capture made again — one the device refused
+     *  left with the image it had —, or the session closed; at once where it makes none. */
+    recaptureCubeCaptures(): Promise<void> {
       inputs.check()
       const store = requiredStore(inputs.store, 'cube capture')
-      store.recapture()
-      if (store.count > 0) inputs.engine.recaptureReflections()
+      const shown = store.recapture()
+      if (inputs.wanted()) inputs.engine.recaptureReflections()
+      else store.recaptured()
+      return shown
     },
   }
 }
