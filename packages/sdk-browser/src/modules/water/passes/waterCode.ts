@@ -16,10 +16,15 @@ import { startWaterWaved } from './waterFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import { waterTargetsOf, waterWanted } from '../waterTargets.ts'
 import { releaseWater } from './waterRelease.ts'
-import { ripplesFrontGroup, ripplesMoving } from '../ripples/ripples.ts'
+import { ripplesFrontGroup, ripplesMoving, settleRipples } from '../ripples/ripples.ts'
 import { lendWaterRipples } from '../ripples/ripplesLent.ts'
 import { lendWaterCaustics } from '../caustics/causticsLent.ts'
-import { encodeCaustics, imageCaustics, planImageCaustics } from '../caustics/causticsPass.ts'
+import {
+  encodeCaustics,
+  imageCaustics,
+  planImageCaustics,
+  settleCaustics,
+} from '../caustics/causticsPass.ts'
 
 lendWaterCaustics(planImageCaustics)
 lendWaterRipples(ripplesFrontGroup)
@@ -40,7 +45,10 @@ export const passSlot: PassSlotCode = {
     if (drawn) frame.water = waterTargetsOf(rt, device).views.specular
   },
   drawsAgain: ripplesMoving,
+  // Read each image, water in the plan or not: what a setting turned off left held goes here.
   resources(rt, into, lit) {
+    settleCaustics(rt)
+    settleRipples(rt)
     into.waterCaustics = lit ? imageCaustics(rt) : undefined
   },
   // Where the scene may draw water with the programs that cut it, the water's programs made as one
@@ -58,7 +66,7 @@ export const passSlot: PassSlotCode = {
     if (water && waterProgramsLanded(device, water, rt.run.gate)) startWaterWaved(rt, device)
   },
   // The module stopped, or the session closing: all the passes hold of the session given back
-  // (`releaseWater`). A view keeps no share of its own but the field shadow's mask, which the
-  // cascade gives back with the view.
+  // (`releaseWater`). What a view keeps of its own goes with it: the field shadow's mask by the
+  // cascade, the caustics by their own state (`viewState`).
   release: releaseWater,
 }
