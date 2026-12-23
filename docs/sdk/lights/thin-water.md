@@ -57,10 +57,14 @@ water.waves = world.physics.waterSurface
   else stops. In a world with physics, the bodies stop too.
 - To draw a flat lake, leave the mesh without `waves`: a thin water stays flat, and its ripples and
   their light patterns slide on the same time, where they are on. With no `world.physics.water`
-  either, that time runs while a view shows them. `thinWaterRipplesSpeed: 0` holds them.
+  either, that time runs from the first image that draws them. `thinWaterRipplesSpeed: 0` holds them.
 - Water that moves asks an image each frame, only while a view of the world shows it, or a planar
-  reflection the main view sees. Out of view,
-  hidden, or with nothing that moves it, it stands and the still view costs nothing.
+  reflection the main view sees. Out of view, hidden, or with nothing that moves it, it asks none:
+  the still view costs nothing. Its time still advances at each image the world draws, so
+  `waterSurface.height(x, z)` stays right for a boat your page places.
+- A mesh with `waves` that casts a shadow asks its images out of view too: its shadow may be in view.
+  A thin water casts none.
+- The water of an `object.instanced` mesh counts as in view while it has a placement drawn.
 
 ## Caustics
 
@@ -114,6 +118,10 @@ world.thinWater = {
 
 - Two layers of slopes slide in two directions, one 2.6 times wider than the other. Together they
   never come back to the same picture.
+- Four waters of a view, each a level of its own, take the ripples: those with waves first, then the
+  nearest.
+- A mesh of a loaded model (`scene.load`) takes no ripple and no light pattern: draw that water with
+  a mesh of your page.
 - They need no `waves`: on a mesh without them they lie flat at the top of its box, on the time of the
   world's water. Where that time stands still, the ripples do too, and the view costs nothing.
 - Far away, a pixel holds many ripples: their slope turns into roughness, so the sun's glint grows
