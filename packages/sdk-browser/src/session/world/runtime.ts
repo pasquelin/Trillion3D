@@ -54,11 +54,15 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     invalidate()
   }
   // The world's cells merge ahead of the camera it draws from (`assemblies/ahead.ts`).
-  const { contents, lights, volumes, decals, background } = worldServices(inputs, {
-    wake,
-    named: inputs.named,
-    camera,
-  })
+  const { contents, lights, volumes, decals, background } = worldServices(
+    inputs,
+    {
+      wake,
+      named: inputs.named,
+      camera,
+    },
+    (id) => state.explorer?.engine.lightSlot(id) ?? -1,
+  )
   const placeCamera = followPageCamera(camera, canvas, inputs.viewport)
   const track = worldReopens(
     canvas,
@@ -94,7 +98,10 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   })
   // What the world draws now (`drawnOf`), beside what it reads of its runtime.
   const handle = runtimeHandle(parts, reopens, frame, { relight, unwatch })
-  return Object.assign(handle, drawnOf(contents), { sunFall: lights.sunFall })
+  return Object.assign(handle, drawnOf(contents), {
+    sunFall: lights.sunFall,
+    lightCasts: lights.casts,
+  })
 }
 
 /** A scene holding something that has drawn nothing says what it waits for, or that nothing is on
@@ -128,10 +135,14 @@ const drawnOf = (contents: WorldRuntimeParts['contents']) => ({
 
 /** The scene's contents, lights, volumes, decals and background, each fed by the one scene; its
  *  assemblies ask the runtime by `hooks`. */
-function worldServices(inputs: WorldRuntimeInputs, hooks: AssemblyHooks) {
+function worldServices(
+  inputs: WorldRuntimeInputs,
+  hooks: AssemblyHooks,
+  slotOf: (id: string) => number,
+) {
   const { scene } = inputs
   const contents = createWorldContents(scene, inputs.diagnostic.notices, inputs.clock, hooks),
-    lights = createWorldLights(scene, () => inputs.modules.sky),
+    lights = createWorldLights(scene, () => inputs.modules.sky, slotOf),
     volumes = createWorldVolumes(contents.volumes, (_mesh, error) =>
       noticeRefused(
         inputs.diagnostic.notices,
