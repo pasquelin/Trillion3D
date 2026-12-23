@@ -16,7 +16,10 @@ import type { PagedShadowCameraInput } from '../clipmap.ts'
 import { viewOriginTarget } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowViewOrigin.ts'
 import type { PagedShadowProjectionLight } from '../projection/projectionPass.ts'
 import { pagedShadowCastBoxes } from '../invalidation/castBoxes.ts'
-import { shadowsFollowCells } from '../../../../lighting/shadows/casters/followChanges.ts'
+import {
+  shadowsFollowCells,
+  shadowsFollowFiner,
+} from '../../../../lighting/shadows/casters/followChanges.ts'
 import { assignChannels, heldPagedShadow } from './pagedShadowPlanSteps.ts'
 import {
   forgetSetMove,
@@ -303,8 +306,9 @@ export function planPagedShadowFrame(rt: WebgpuPagesRuntime, device: GPUDevice, 
   const { state } = pagedShadow
   followDepthOfField(rt, cam, state.maps.shadows.shadowMaxDofResolutionBias, state.maps.dof)
   // The world's cells that switched between their placements and their HLOD actors are declared
-  // here; a cluster entering or leaving residency is the cull's (`lodDeltaInvalidates`).
+  // here, and the clusters whose finer group came in, for the pages that wait for one.
   shadowsFollowCells(rt)
+  if (state.maps.shadows.shadowInvalidateOnLodDelta) shadowsFollowFiner(rt)
   // The placements that moved, came or went: the diff of their boxes, encoded before the stale.
   const diff = followRoots(rt, device, state.maps.shadows)
   // What the distant lights' maps are drawn from, read before the plan's stamp moves.
@@ -317,7 +321,7 @@ export function planPagedShadowFrame(rt: WebgpuPagesRuntime, device: GPUDevice, 
   // changed.
   const changes = lights.changes
   noteShadowMoves(rt, diff)
-  const boxes = pagedShadowCastBoxes(state.cache, changes),
+  const boxes = pagedShadowCastBoxes(state.cache, changes, lights.finer),
     castMaps = pagedShadowCastMaps(state.cache, boxes, lights.casts)
   changes.settled()
   const prevSlots = state.cache.prevFrame?.mapCount ?? 0
@@ -342,6 +346,8 @@ export function planPagedShadowFrame(rt: WebgpuPagesRuntime, device: GPUDevice, 
   }
   applyCascades(rt, cam, plan, state.maps.shadows, device.limits.maxTextureDimension2D)
   commitPagedShadowMaps(state, plan)
+  // A plan dropped above leaves them for the next: named once, a waiting page would wait for good.
+  lights.finer.settled()
   keepFramePlan(
     pagedShadow,
     plan,

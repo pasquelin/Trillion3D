@@ -309,6 +309,7 @@ export function selectionBoxes(run: DagRun, live: () => boolean): BoxesFace {
 type CutFace = Pick<
   GpuSelection,
   | 'updateResidency'
+  | 'finer'
   | 'isReady'
   | 'isChildReady'
   | 'recut'
@@ -328,6 +329,7 @@ export function selectionCut(run: DagRun, live: () => boolean, syncTables: () =>
   const { resources, state, uploadResidency } = run
   return {
     updateResidency: (next, changes) => updateRuntimeResidency(run, next, changes),
+    finer: uploadResidency.finer,
     isReady: (page) => uploadResidency.isReady(page),
     isChildReady: (page) => uploadResidency.isChildReady(page),
     recut() {

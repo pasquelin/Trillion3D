@@ -14,7 +14,8 @@
  * a sign (floats), negative for casters already moving, then its three half axes (floats, one a
  * vector; the first's fourth word the bits of the views whose maps it stales, the second's the bits of
  * its placement's word that say its offset invalidates its shadows or always evaluates, or that it
- * casts no shadow (such a box stales nothing), and whether it is a mover's trail (`CAST_TRAIL`), the third's
+ * casts no shadow (such a box stales nothing), whether it is a mover's trail (`CAST_TRAIL`) and whether
+ * it is a cluster's whose finer group came in (`CAST_FINER`), the third's
  * the square of the distance past which its object stops evaluating it: the CPU's boxes hold none).
  * A list that overflowed reads as one box holding the world: every page goes stale, never fewer.
  *
@@ -32,7 +33,7 @@ import { UNBOUNDED_EXTENT_WGSL } from '../../../../geometry/dag/placement/rootRe
 import { PAGED_SHADOW_OCCLUSION_PAGES_WGSL } from '../occlusion/occlusionTestWgsl.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { MOBILITY_SHADOWLESS } from '../../../../lighting/shadows/mobilityBits.ts'
-import { CAST_TRAIL } from '../../../../lighting/shadows/casters/castChanges.ts'
+import { CAST_FINER, CAST_TRAIL } from '../../../../lighting/shadows/casters/castChanges.ts'
 
 /** Whether a list of `records` records whose header is `header` overflowed, and the boxes the stale
  *  reads: the list's then the CPU's `boxes`; one, the world's, once the list overflowed. The two
@@ -93,7 +94,7 @@ export const castInvalidationWgsl = (layout: PagedShadowLayout) =>
   pagedShadowInvalidationProgram(
     layout,
     /* wgsl */ `
-${wgslConsts({ MOBILITY_SHADOWLESS, CAST_TRAIL })}
+${wgslConsts({ MOBILITY_SHADOWLESS, CAST_TRAIL, CAST_FINER })}
 @group(1) @binding(0) var<uniform> pagedShadowCast:PagedShadowCastParams;
 @group(1) @binding(1) var<storage,read> pagedShadowCastMaps:array<u32>;
 @group(1) @binding(2) var<storage,read> pagedShadowCasts:array<vec4u>;
@@ -127,7 +128,7 @@ fn ${CAST_INVALIDATION_ENTRY}(@builtin(workgroup_id) wid:vec3u,@builtin(num_work
   inst.axisY=bitcast<vec3f>(axes[1].xyz);
   inst.axisZ=bitcast<vec3f>(axes[2].xyz);
   inst.views=axes[0].w;
-  inst.flags=select(0u,PAGED_SHADOW_BOX_MOVING,bitcast<f32>(record.w)<0.0)|select(0u,PAGED_SHADOW_BOX_TRAIL,(axes[1].w&CAST_TRAIL)!=0u);
+  inst.flags=select(0u,PAGED_SHADOW_BOX_MOVING,bitcast<f32>(record.w)<0.0)|select(0u,PAGED_SHADOW_BOX_TRAIL,(axes[1].w&CAST_TRAIL)!=0u)|select(0u,PAGED_SHADOW_BOX_FINER,(axes[1].w&CAST_FINER)!=0u);
   inst.offsetBits=axes[1].w;
   inst.offsetDisableSq=bitcast<f32>(axes[2].w);
  }
