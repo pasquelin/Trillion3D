@@ -69,73 +69,82 @@ function read(source: ZoneSource, { list }: ShareZones, w: number) {
   )
 }
 
-/** The zones of the large shares of `finer`, a cut's finer pages (`firstOf`: the share a placement reads),
- *  their placements read from `source`. */
-export function createFinerZones(finer: { firstOf(w: number): number }, source: ZoneSource) {
-  /** The zones by the share's first placement. */
-  const kept = new Map<number, ShareZones>()
-  let revision = 0,
-    left = VISITS
+/** The placements a frame may still read. */
+interface Reading {
+  readonly source: ZoneSource
+  left: number
+}
 
-  /** Placement `w`, changed, read again where its share is zoned. */
-  const reread = (zones: ShareZones | undefined, w: number) => {
-    if (!zones) return
-    left--
-    if (read(source, zones, w) && ++zones.widened > VISITS) zones.stale = true
-  }
-  /** The placements that joined `share` since it was last seen. */
-  const join = (zones: ShareZones, share: FinerShare) => {
-    if (share.placements - zones.placements > left) zones.stale = true
-    else for (let w = share.last; w !== zones.last; w = share.before(w)) reread(zones, w)
-    zones.last = share.last
-    zones.placements = share.placements
-  }
-  /** The first reading of a share, or another: from its last placement down. */
-  const begin = (zones: ShareZones, share: FinerShare) => {
+/** Placement `w`, changed, read again where its share is zoned. */
+function reread(reading: Reading, zones: ShareZones | undefined, w: number) {
+  if (!zones) return
+  reading.left--
+  if (read(reading.source, zones, w) && ++zones.widened > VISITS) zones.stale = true
+}
+
+/** The placements that joined `share` since it was last seen. */
+function join(reading: Reading, zones: ShareZones, share: FinerShare) {
+  if (share.placements - zones.placements > reading.left) zones.stale = true
+  else for (let w = share.last; w !== zones.last; w = share.before(w)) reread(reading, zones, w)
+  zones.last = share.last
+  zones.placements = share.placements
+}
+
+/** The placements of `share` read from its last down, all again where one changed unread; whether all are.
+ *  What changed unread during a reading asks another, and one only: a placement that never rests has its
+ *  pages drawn again by its moves. */
+function readAll(reading: Reading, zones: ShareZones, share: FinerShare) {
+  if (zones.at < 0) {
+    if (!zones.stale) return true
     zones.list.settled()
     zones.at = share.last
     zones.stale = false
     zones.widened = 0
   }
+  for (; zones.at >= 0 && reading.left > 0; reading.left--) {
+    read(reading.source, zones, zones.at)
+    zones.at = share.before(zones.at)
+  }
+  if (zones.at >= 0) return false
+  zones.again = zones.stale && !zones.again
+  return !zones.again
+}
+
+/** The zones of `share`, none of its placements read. */
+const unread = ({ last, placements }: FinerShare): ShareZones => ({
+  ...{ list: createFinerList(ZONES), at: -1, last, placements },
+  ...{ stale: true, again: false, widened: 0 },
+})
+
+/** The zones of the large shares of `finer`, a cut's finer pages (`firstOf`: the share a placement reads),
+ *  their placements read from `source`. */
+export function createFinerZones(finer: { firstOf(w: number): number }, source: ZoneSource) {
+  /** The zones by the share's first placement. */
+  const kept = new Map<number, ShareZones>(),
+    reading: Reading = { source, left: VISITS }
+  let revision = 0
   return {
     /** A frame's reading starts: what the journal names since the last one, all of it read again where
      *  it names no one placement or too many. */
     follow() {
-      left = VISITS
+      reading.left = VISITS
       const from = revision
       revision = rootsRevision()
       if (!kept.size) return
-      let every = revision - from > left
+      let every = revision - from > VISITS
       for (let write = from; !every && write < revision; write++) {
         const w = writtenRank(write)
         if (w === ANY_RANK) every = true
-        else reread(kept.get(finer.firstOf(w)), w)
+        else reread(reading, kept.get(finer.firstOf(w)), w)
       }
       if (every) for (const zones of kept.values()) zones.stale = true
     },
-    /** The zones of `share`, once all its placements are read; undefined while some are not. What was
-     *  changed unread during a reading asks another, and one only: a placement that never rests has its
-     *  pages drawn again by its moves. */
+    /** The zones of `share`, once all its placements are read; undefined while some are not. */
     of(share: FinerShare): FinerList | undefined {
-      let zones = kept.get(share.first)
-      if (!zones) {
-        const { last, placements } = share
-        zones = {
-          ...{ list: createFinerList(ZONES), at: -1, last, placements },
-          ...{ stale: true, again: false, widened: 0 },
-        }
-        kept.set(share.first, zones)
-      }
-      join(zones, share)
-      if (zones.at < 0 && !zones.stale) return zones.list
-      if (zones.at < 0) begin(zones, share)
-      for (; zones.at >= 0 && left > 0; left--) {
-        read(source, zones, zones.at)
-        zones.at = share.before(zones.at)
-      }
-      if (zones.at >= 0) return undefined
-      zones.again = zones.stale && !zones.again
-      if (zones.again) return undefined
+      const zones = kept.get(share.first) ?? unread(share)
+      kept.set(share.first, zones)
+      join(reading, zones, share)
+      if (!readAll(reading, zones, share)) return undefined
       // None of its placements stands in the scene: nothing is kept of it.
       if (!zones.list.count()) kept.delete(share.first)
       return zones.list

@@ -88,6 +88,23 @@ function placementsByShare(packed: PackedDag) {
   }
 }
 
+/** The shares `whole` names whole, and those the cluster records `records` name, by share. */
+function sharesNamed(
+  placements: ReturnType<typeof placementsByShare>,
+  whole: ReadonlySet<number>,
+  records: Int32Array,
+) {
+  const named = new Map<number, FinerShare>()
+  for (const s of whole) named.set(s, placements.share(s, null))
+  for (const record of records) {
+    const s = lastAtMost(placements.bases, record)
+    let share = named.get(s)
+    if (!share) named.set(s, (share = placements.share(s, [])))
+    share.ranks?.push(record - placements.bases[s])
+  }
+  return named
+}
+
 /**
  * THE CLUSTERS WHOSE FINER GROUP CAME IN SINCE THE LAST TAKE, for what holds an image of them: a
  * shadow page a cluster was drawn into for want of its finer group is drawn again once that group is
@@ -123,15 +140,8 @@ export function createFinerPages(packed: PackedDag) {
     take(told: (share: FinerShare) => boolean) {
       placements.name()
       if (!placements.follow()) return false
-      const named = new Map<number, FinerShare>()
       if (every) for (let s = 0; s < placements.bases.length; s++) whole.add(s)
-      for (const s of whole) named.set(s, placements.share(s, null))
-      for (let i = 0; i < count; i++) {
-        const s = lastAtMost(placements.bases, records[i])
-        let share = named.get(s)
-        if (!share) named.set(s, (share = placements.share(s, [])))
-        share.ranks?.push(records[i] - placements.bases[s])
-      }
+      const named = sharesNamed(placements, whole, records.subarray(0, count))
       whole.clear()
       count = 0
       every = false
