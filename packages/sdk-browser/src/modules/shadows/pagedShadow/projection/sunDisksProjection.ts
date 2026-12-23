@@ -47,7 +47,7 @@ export function encodeSunDisks(
   const swapped = stageSwapped(device, pipeline, frame.gate)
   if (!(listSwapped(device, penumbraStages(device), frame.gate) && swapped)) return false
   const compiled = pipeline.get()
-  const tiles = compiled && encodePenumbraTiles(device, held, steps, view, mask)
+  const tiles = compiled && encodePenumbraTiles(device, held, steps, view, mask, frame.lights)
   if (!tiles) return false
   const state = pagedShadowProjectionReserve(device, res)
   const asked = groupExtras()

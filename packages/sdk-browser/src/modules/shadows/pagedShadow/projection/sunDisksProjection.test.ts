@@ -10,7 +10,9 @@ import { fakeHizDepth } from '../../../../lighting/shadows/pagedShadow/hizDepth.
 import { pagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { f32Bits } from '../../../../../../math/src/float/bits.ts'
 import { SHADOW_MAP_DEFAULTS_FOR_TEST } from '../denoise/denoise.fixture.ts'
-import { PENUMBRA_REACH_STEPS } from '../denoise/denoiseWgsl.ts'
+import { PENUMBRA_REACH } from '../denoise/denoiseWgsl.ts'
+import { sizeOf } from '../denoise/penumbraTiles.fixture.ts'
+import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { projectionKit } from './projectionKit.fixture.ts'
 import { camera, sun } from './projectionScene.fixture.ts'
 import { encodeSunDisks } from './sunDisksProjection.ts'
@@ -83,40 +85,59 @@ test('with every cut, the kernel binds no more storage buffers than a stage is g
   }
 })
 
-test('a tile’s flag gives each of its suns the distance its disk is read out to; a tile past the list, none', () => {
+test('a tile’s flag gives each of its suns the distance its disk is read out to, held to the pixels listed along the light alone; a tile past the list, none', () => {
   const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
-  const SINE = 0.1
+  const SINE = Math.sin((0.2678 * Math.PI) / 180)
+  const TANGENT = SINE / Math.sqrt(1 - SINE * SINE)
+  const LOW = (5 * Math.PI) / 180
   const run = shaderRun<{
     pagedShadowDiskTile: (rank: number) => number[]
     pagedShadowDiskOf: (
       k: number,
-      steps: number,
+      size: number,
       at: number[],
       n: number[],
       noise: number[],
-    ) => number[]
+    ) => { farthest: number; tangent: number; noise: number[]; axis: number[]; held: number[] }
   }>(
     pagedShadowSunsProjectionWgsl(layout, 'gbuffer', false, true),
     ['pagedShadowDiskTile', 'pagedShadowDiskOf'],
     {
       pagedShadowDiskList: [2, 9, 4],
       pagedShadowDiskFlags: Array.from({ length: 16 }, (_, i) => i * 0x100),
-      pagedShadowView: { projectionRect: [0, 0, 60, 24], lights: [{ sourceWord: f32Bits(SINE) }] },
-      // Twelve pixels a unit of distance.
-      pagedShadowPenumbraReach: (_k: number, distance: number) => 12 * distance,
+      // A wall that faces the eye, ten away, a hundred pixels a unit; the second sun is five degrees over it.
+      pagedShadowView: {
+        projectionRect: [0, 0, 60, 24],
+        shiftedToClip: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0]),
+        viewPixels: [2000, 2000, 1 / 2000, 1 / 2000],
+        lights: [
+          { direction: [0, 0, 1], sourceWord: f32Bits(SINE) },
+          { direction: [0, Math.cos(LOW), Math.sin(LOW)], sourceWord: f32Bits(SINE) },
+        ],
+      },
     },
   )
   assert.deepEqual(run.pagedShadowDiskTile(0), [1, 1, 0x900], 'eight tiles across')
   assert.deepEqual(run.pagedShadowDiskTile(1), [4, 0, 0x400])
   assert.deepEqual(run.pagedShadowDiskTile(2), [0, 0, 0])
-  const [reach, tangent, ...noise] = run.pagedShadowDiskOf(
-    0,
-    6 * PENUMBRA_REACH_STEPS,
-    [],
-    [],
-    [0.25, 0.75],
-  )
-  assert.ok(Math.abs(reach! - 0.5) < 1e-6, 'six pixels, at twelve a unit')
-  assert.ok(Math.abs(tangent! - SINE / Math.sqrt(1 - SINE * SINE)) < 1e-6)
-  assert.deepEqual(noise, [0.25, 0.75])
+  // An occluder twenty away: nine pixels across the light, a hundred along the low sun's, held to 32.
+  const across = 20 * TANGENT * 100
+  const along = across / Math.sin(LOW)
+  for (const [k, share] of [
+    [0, 1],
+    [1, PENUMBRA_REACH / along],
+  ] as const) {
+    const size = sizeOf(across)
+    const disk = run.pagedShadowDiskOf(k, size, [0, 0, -10], [0, 0, 1], [0.25, 0.75])
+    const far = disk.farthest / 20
+    assert.ok(far >= 0.999 && far < 1.1, `sun ${k}: ${disk.farthest} for 20`)
+    assert.ok(Math.abs(disk.tangent - TANGENT) < 1e-6)
+    assert.deepEqual(disk.noise, [0.25, 0.75])
+    assert.ok(Math.abs(disk.held[0]! * far - share) < 0.1, `sun ${k}: ${disk.held}`)
+    assert.equal(disk.held[1], 1, 'whole across the light')
+    // Along the low sun's lean, across its light.
+    const axis = k ? [0, -Math.sin(LOW), Math.cos(LOW)] : [0, 0, 0]
+    const off = Math.abs(axis.reduce((sum, c, i) => sum + c * disk.axis[i]!, 0))
+    assert.ok(Math.abs(off - k) < 1e-5, `${disk.axis}`)
+  }
 })

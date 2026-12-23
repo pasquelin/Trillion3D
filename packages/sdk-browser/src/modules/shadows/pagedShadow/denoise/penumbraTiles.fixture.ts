@@ -1,11 +1,12 @@
 // The tiles of a view of the denoise's proofs under the suns' penumbra, by the shaders' own texts run in JavaScript: the words the
-// projection writes of them (`SUN_TILE_WGSL`), and the reach of each sun's penumbra the marks flag them with (`dnPenumbraReach`).
+// projection writes of them (`SUN_TILE_WGSL`), and the size of each sun's penumbra the marks flag them with (`dnPenumbraReach`).
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { pagedShadowSunsEntryWgsl } from '../projection/projectionEntryWgsl.ts'
 import { pagedShadowDenoiseMarkWgsl } from './denoiseTilesWgsl.ts'
+import { PENUMBRA_SIZE_OCTAVES, PENUMBRA_SIZE_STEPS, PENUMBRA_SUNS } from './denoiseWgsl.ts'
 
 const PROJECTION = pagedShadowSunsEntryWgsl()
 const MARKS = pagedShadowDenoiseMarkWgsl()
@@ -57,19 +58,18 @@ export function projectedWords(
     for (let tx = 0; tx < ceilDiv(width, DENOISE_GROUP); tx++) {
       const run = shaderRun<{
         pagedShadowTilesAsked: () => boolean
-        pagedShadowPenumbraReach: (
+        pagedShadowPenumbraOf: (
           k: number,
-          distance: number,
           at: readonly number[],
           normal: readonly number[],
-        ) => number
-        pagedShadowTileNote: (k: number, share: number, reach: number) => void
+        ) => { major: number; facing: number }
+        pagedShadowTileNote: (k: number, share: number, reach: number, facing: number) => void
         pagedShadowTileStore: (tile: number[], lane: number) => void
       }>(
         PROJECTION,
         [
           'pagedShadowTilesAsked',
-          'pagedShadowPenumbraReach',
+          'pagedShadowPenumbraOf',
           'pagedShadowTileNote',
           'pagedShadowTileStore',
         ],
@@ -78,6 +78,7 @@ export function projectedWords(
           pagedShadowView,
           pagedShadowTileLit: 0,
           pagedShadowTileReach: [0, 0, 0, 0],
+          pagedShadowTileSize: [0, 0, 0, 0],
           workgroupBarrier: () => {},
         },
       )
@@ -88,8 +89,9 @@ export function projectedWords(
         if (x >= width || y >= height) continue
         for (let k = 0; k < suns.length; k++) {
           const { share, distance, at, normal } = pixel(x, y, k)
-          const reach = distance > 0 ? run.pagedShadowPenumbraReach(k, distance, at, normal) : 0
-          run.pagedShadowTileNote(k, share, reach)
+          const { major, facing } = run.pagedShadowPenumbraOf(k, at, normal)
+          const far = Math.max(distance, 0)
+          run.pagedShadowTileNote(k, share, far * major, far * facing)
         }
       }
       for (const lane of lanes) run.pagedShadowTileStore([tx, ty], lane)
@@ -97,8 +99,19 @@ export function projectedWords(
   return words
 }
 
+/** The size the words and the flags keep of a penumbra of `pixels` facing the eye, rounded up to its step. */
+export const sizeOf = (pixels: number) =>
+  Math.ceil((Math.log2(pixels) + PENUMBRA_SIZE_OCTAVES) * PENUMBRA_SIZE_STEPS - 1e-4)
+
+/** The first word of a tile: its suns' bits of light, and the size of each one's penumbra. */
+export const firstWord = (lit: number, sizes: readonly number[]) =>
+  sizes.reduce((word, size, k) => (word | (size << (4 + 7 * k))) >>> 0, lit)
+
+/** The suns of a view whose light runs along its eye: no direction in the screen. */
+const NO_SUNS = Array.from({ length: PENUMBRA_SUNS }, () => [0, 0, 0, 0])
+
 /** The flags the marks give the tiles of the words `words`, of the parameters `dn`: a byte a sun, 0 for a tile left out. */
-export function penumbraFlags(words: number[][], dn: { rect: number[] }) {
+export function penumbraFlags(words: number[][], dn: { rect: number[]; suns?: number[][] }) {
   const [across, down] = [dn.rect[2], dn.rect[3]].map((side) => ceilDiv(side!, DENOISE_GROUP))
   const flags = new Array<number>(across! * down!)
   for (let gy = 0; gy * DENOISE_GROUP < down!; gy++)
@@ -106,9 +119,9 @@ export function penumbraFlags(words: number[][], dn: { rect: number[] }) {
       // A group's own window, filled by its lanes before one reads it.
       const run = shaderRun<{
         dnWindowLoad: (group: number[], lane: number) => void
-        dnPenumbraReach: (tile: number[]) => number
+        dnPenumbraReach: (tile: number[], at: number[]) => number
       }>(MARKS, ['dnWindowLoad', 'dnPenumbraReach'], {
-        dn,
+        dn: { ...dn, suns: dn.suns ?? NO_SUNS },
         dnStats: words,
         dnWindow: [],
         dnWindowReach: 0,
@@ -117,7 +130,8 @@ export function penumbraFlags(words: number[][], dn: { rect: number[] }) {
       for (let lane = 0; lane < DENOISE_GROUP ** 2; lane++) {
         const [x, y] = [lane % DENOISE_GROUP, Math.floor(lane / DENOISE_GROUP)]
         const [tx, ty] = [gx * DENOISE_GROUP + x, gy * DENOISE_GROUP + y]
-        if (tx < across! && ty < down!) flags[ty * across! + tx] = run.dnPenumbraReach([x, y])
+        if (tx < across! && ty < down!)
+          flags[ty * across! + tx] = run.dnPenumbraReach([x, y], [tx, ty])
       }
     }
   return flags

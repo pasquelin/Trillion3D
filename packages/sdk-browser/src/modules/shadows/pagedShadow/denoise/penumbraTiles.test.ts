@@ -5,9 +5,17 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { pagedShadowSunsEntryWgsl } from '../projection/projectionEntryWgsl.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
-import { wallParams } from './denoise.fixture.ts'
+import { SHADOW_MAP_DEFAULTS_FOR_TEST, wallParams } from './denoise.fixture.ts'
+import { writePenumbraSuns } from './denoisePass.ts'
+import { DENOISE_PARAM_WORDS } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { PENUMBRA_REACH, PENUMBRA_REACH_STEPS } from './denoiseWgsl.ts'
-import { STALE_WORDS, penumbraFlags, projectedWords } from './penumbraTiles.fixture.ts'
+import {
+  STALE_WORDS,
+  firstWord,
+  penumbraFlags,
+  projectedWords,
+  sizeOf,
+} from './penumbraTiles.fixture.ts'
 import { pagedShadowDenoiseTilesWgsl } from './denoiseTilesWgsl.ts'
 
 /** A pixel of a wall that faces the eye, ten away, of a square view of `size` pixels: its point and its normal. */
@@ -31,18 +39,20 @@ for (const radius of [4, 12, 20])
     )
     const reach = PENUMBRA_REACH / DENOISE_GROUP
     const flags = penumbraFlags(words, wallParams(SIZE, [0, 0, 0, reach]))
-    // The columns of tiles from the shadow's to the last a pixel of its penumbra lies in.
-    const columns = 3 + Math.ceil(radius / DENOISE_GROUP)
-    const steps = Math.ceil(radius * PENUMBRA_REACH_STEPS - 1e-4)
+    // The columns of tiles, on either side of the shadow's edge, a pixel of its penumbra lies in: none deeper in the shadow.
+    const columns = Math.ceil(radius / DENOISE_GROUP)
+    const size = sizeOf(radius)
     assert.deepEqual(
       flags,
-      flags.map((_, i) => (i % 8 < columns ? steps : 0)),
+      flags.map((_, i) => (i % 8 >= 3 - columns && i % 8 < 3 + columns ? size : 0)),
     )
   })
 
 test('a penumbra crosses the marks’ groups, each of which reads a tile’s words once for all its tiles', () => {
   // 20 x 3 tiles, in three groups across: the ninth, the first of its group, alone has a penumbra, of 20 pixels.
-  const words = Array.from({ length: 60 }, (_, i) => [1, i === 28 ? 20 * PENUMBRA_REACH_STEPS : 0])
+  const words = Array.from({ length: 60 }, (_, i) =>
+    i === 28 ? [firstWord(1, [sizeOf(20)]), 20 * PENUMBRA_REACH_STEPS] : [1, 0],
+  )
   let reads = 0
   const counted = new Proxy(words, {
     get(of, at) {
@@ -56,6 +66,57 @@ test('a penumbra crosses the marks’ groups, each of which reads a tile’s wor
     [5, 6, 7, 8, 9, 10, 11],
   )
   assert.ok(reads <= 3 * 16 * 3, `${reads} for 60 tiles`)
+})
+
+test('a sun low over the ground lists the tiles its long penumbra lies in along its light, none beside it', () => {
+  // 20 x 20 tiles, one of a penumbra of 30 pixels along the light and 3 across it, the light along the rows of the screen.
+  const [across, at] = [20, 10 * 20 + 10]
+  const words = Array.from({ length: across * across }, (_, i) =>
+    i === at ? [firstWord(1, [sizeOf(3)]), 30 * PENUMBRA_REACH_STEPS] : [1, 0],
+  )
+  const listed = (suns?: number[][]) =>
+    penumbraFlags(words, { rect: [0, 0, across * 8, across * 8], suns }).flatMap((flag, i) =>
+      flag ? [[(i % across) - 10, Math.floor(i / across) - 10]] : [],
+    )
+  const none = [0, 0, 0, 0]
+  const along = listed([[1, 0, 0, 0], none, none, none])
+  assert.deepEqual(
+    along.filter(([, y]) => y === 0).map(([x]) => x),
+    [-4, -3, -2, -1, 0, 1, 2, 3, 4],
+  )
+  assert.ok(
+    along.every(([, y]) => Math.abs(y!) <= 1),
+    `${along}`,
+  )
+  assert.ok(listed().length > 2 * along.length, 'a disk of no direction, all about')
+})
+
+test('the suns’ directions the marks read are those their shadows run along in the screen', () => {
+  const [width, height] = [320, 180]
+  // The eye turned a quarter about, at a field of its own each way.
+  const view = {
+    ...SHADOW_MAP_DEFAULTS_FOR_TEST.view,
+    ...{ width, height },
+    view: [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1],
+    projection: [1.2, 0, 0, 0, 0, 2.1, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0],
+  }
+  const direction = [0.3, -0.5, 0.81]
+  const into = new Float32Array(DENOISE_PARAM_WORDS)
+  writePenumbraSuns(into, view, [{ direction: [0, 1, 0] }, { direction }])
+  const times = (m: number[], v: number[]) =>
+    [0, 1, 2, 3].map((r) => v.reduce((sum, c, i) => sum + c * m[4 * i + r]!, 0))
+  const pixel = (p: number[]) => {
+    const [x, y, , w] = times(view.projection, times(view.view, [...p, 1]))
+    return [(x! / w! / 2 + 0.5) * width, (0.5 - y! / w! / 2) * height]
+  }
+  const from = [-8, 0.7, 1.4]
+  const [a, b] = [pixel(from), pixel(from.map((c, i) => c + 1e-4 * direction[i]!))]
+  const moved = [b[0]! - a[0]!, b[1]! - a[1]!]
+  const [x, y, z] = into.subarray(36, 39)
+  const said = [x! - a[0]! * z!, y! - a[1]! * z!]
+  const cross =
+    (moved[0]! * said[1]! - moved[1]! * said[0]!) / Math.hypot(...moved) / Math.hypot(...said)
+  assert.ok(Math.abs(cross) < 1e-3, `${said} for ${moved}`)
 })
 
 test('a shadow hard at its contact lists no tile, however long its edge', () => {
@@ -122,7 +183,7 @@ test('the reach the projection writes is the farthest a point of the disk’s co
           { width: 8, height: 8, pixels: SIZE, suns: [{ direction, sine: SINE }] },
           () => ({ share: 0.5, distance: 3, at, normal }),
         ) as [number[]]
-        assert.equal(lit, 1)
+        assert.equal(lit! & 15, 1)
         const steps = Math.min(PENUMBRA_REACH, major) * PENUMBRA_REACH_STEPS
         assert.ok(reach! >= steps - 0.01 && reach! < steps + 1.01, `${reach} steps for ${steps}`)
       }
@@ -170,19 +231,27 @@ test('the words the projection writes are its mask’s own, tile for tile and su
   )
   const [across, down] = [5, 3]
   const mask = Array.from({ length: across * down }, () => [0, 0])
+  const sizes = mask.map(() => new Array<number>(SUNS).fill(0))
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const at = Math.floor(y / DENOISE_GROUP) * across + Math.floor(x / DENOISE_GROUP)
       mask[at]![0]! |= dnBits([x, y])[0]!
       // Facing, ten away, a unit of the wall is W / 20 pixels across, the wider side of the view.
       for (let k = 0; k < SUNS; k++) {
-        const steps = Math.ceil(distance(x, y, k) * 0.1 * (W / 20) * PENUMBRA_REACH_STEPS - 1e-4)
+        const pixels = distance(x, y, k) * 0.1 * (W / 20)
+        const steps = Math.ceil(pixels * PENUMBRA_REACH_STEPS - 1e-4)
+        // The size is told down the view, a pixel of it H / 20 of a unit.
+        if (pixels >= 0.5)
+          sizes[at]![k] = Math.max(sizes[at]![k]!, sizeOf(distance(x, y, k) * 0.1 * (H / 20)))
         const widest = (mask[at]![1]! >>> (8 * k)) & 255
         if (steps >= PENUMBRA_REACH_STEPS / 2 && steps > widest)
           mask[at]![1]! += (steps - widest) * 256 ** k
       }
     }
-  assert.deepEqual(words.slice(0, across * down), mask)
+  assert.deepEqual(
+    words.slice(0, across * down),
+    mask.map(([lit, reach], i) => [firstWord(lit!, sizes[i]!), reach]),
+  )
   assert.ok(new Set(mask.map(String)).size > 4, 'tiles of many kinds')
   assert.ok(
     words.slice(across * down).every((word) => String(word) === String(STALE_WORDS)),
@@ -203,10 +272,14 @@ test('a pixel blocked with no light lost to it, or dark with no occluder, is tol
   // 20 away, 0.1 of tangent: 2 across of a wall of 20 in 8 pixels, 0.8 of one.
   const REACH = Math.ceil(0.8 * PENUMBRA_REACH_STEPS)
   assert.deepEqual(words(0, 0), [0, 0])
-  assert.deepEqual(words(0, 20), [0, REACH])
+  const size = sizeOf(0.8)
+  assert.deepEqual(words(0, 20), [firstWord(0, [size]), REACH])
   assert.deepEqual(words(0.01, 0), [1, 0])
-  assert.deepEqual(words(0.01, 20), [1, REACH])
-  assert.deepEqual(words(0.01, 20, 6), [0b1111, REACH * 0x1010101])
+  assert.deepEqual(words(0.01, 20), [firstWord(1, [size]), REACH])
+  assert.deepEqual(words(0.01, 20, 6), [
+    firstWord(0b1111, [size, size, size, size]),
+    REACH * 0x1010101,
+  ])
 })
 
 test('a frame of no penumbra, whose words are a stand-in of one tile, notes none and waits at no barrier', () => {
@@ -219,6 +292,6 @@ test('a frame of no penumbra, whose words are a stand-in of one tile, notes none
     [STALE_WORDS],
   )
   const entry = pagedShadowSunsEntryWgsl()
-  assert.match(entry, /if\(tiled\)\{\n {3}var reach=0\.0;/)
+  assert.match(entry, /if\(tiled\)\{\n {3}var reach=vec2f\(0\.0\);/)
   assert.match(entry, /if\(tiled\)\{pagedShadowTileStore\(/)
 })

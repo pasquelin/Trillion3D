@@ -33,6 +33,11 @@ export const PACKED_WORDS = { r32uint: 1, rg32uint: 2, rgba32uint: 4 } as const
 export const PENUMBRA_SUNS = 4
 /** The steps of a pixel a tile's words and its flag keep the reach of a sun's penumbra in, a byte a sun: 36 pixels at most. */
 export const PENUMBRA_REACH_STEPS = 7
+/** How a tile keeps the size of a sun's penumbra whose reach may pass `PENUMBRA_REACH`: the pixels its disk would cover there facing the
+ *  eye, as a power of two in `PENUMBRA_SIZE_STEPS` steps an octave from `2 ^ -PENUMBRA_SIZE_OCTAVES`, seven bits a sun (0 for none). */
+export const PENUMBRA_SIZE_STEPS = 8
+export const PENUMBRA_SIZE_OCTAVES = 6
+export const PENUMBRA_SIZE_BITS = 7
 /** The largest sine of a sun's angular radius read: a disk of a half turn would take an infinite tangent. */
 export const PENUMBRA_MOST_SINE = 0.999
 /** The most pixels a penumbra reaches from its shadow's edge: a wider one is drawn that wide. Four tiles, the marks' window. */
@@ -87,6 +92,7 @@ struct DenoiseParams{
  row2:vec4f,
  phase:vec4f,
  extra:vec4i,
+ suns:array<vec4f,${PENUMBRA_SUNS}>,
 };
 @group(0) @binding(${DENOISE_BINDING.params}) var<uniform> dn:DenoiseParams;
 const DN_TILE:i32=${DENOISE_GROUP};

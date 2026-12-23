@@ -58,7 +58,12 @@ import {
   type PreparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
 import type { LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
-import { DENOISE_BINDING, TILE_BINDING, pagedShadowDenoiseWgsl } from './denoiseWgsl.ts'
+import {
+  DENOISE_BINDING,
+  TILE_BINDING,
+  pagedShadowDenoiseWgsl,
+  PENUMBRA_SUNS,
+} from './denoiseWgsl.ts'
 import {
   denoiseTileReach,
   pagedShadowDenoiseMarkWgsl,
@@ -124,6 +129,30 @@ export function writeDenoiseParams(
   into[27] = denoiseTileReach(iterations)
   new Int32Array(into.buffer, into.byteOffset + 112, 4).set([layers, 0, 0, 0])
 }
+
+/** The screen's directions of the suns `lights` toward `into`'s penumbra (`dn.suns`), a sun each: at the pixel `p` a sun's shadows
+ *  run along `xy - p z`, the direction of its light through the view's projection. */
+export function writePenumbraSuns(
+  into: Float32Array,
+  { view: V, projection: P, width, height }: DenoiseView,
+  lights: readonly { readonly direction: ArrayLike<number> }[],
+) {
+  into.fill(0, PENUMBRA_SUNS_AT, PENUMBRA_SUNS_AT + 4 * PENUMBRA_SUNS)
+  for (let k = 0; k < Math.min(lights.length, PENUMBRA_SUNS); k++) {
+    const d = lights[k]!.direction
+    const a = V[0]! * d[0]! + V[4]! * d[1]! + V[8]! * d[2]!
+    const b = V[1]! * d[0]! + V[5]! * d[1]! + V[9]! * d[2]!
+    const c = V[2]! * d[0]! + V[6]! * d[1]! + V[10]! * d[2]!
+    const w = P[3]! * a + P[7]! * b + P[11]! * c
+    const at = PENUMBRA_SUNS_AT + 4 * k
+    into[at] = (width / 2) * (P[0]! * a + P[4]! * b + P[8]! * c + w)
+    into[at + 1] = (height / 2) * (w - P[1]! * a - P[5]! * b - P[9]! * c)
+    into[at + 2] = w
+  }
+}
+
+/** The word of the parameters the suns' directions start at (`writePenumbraSuns`). */
+const PENUMBRA_SUNS_AT = 32
 
 interface Pipes {
   layout: GPUBindGroupLayout
@@ -462,7 +491,7 @@ const paramsOf = (state: DenoiseState) => ({
 
 /**
  * The tiles the penumbra of the suns reaches, listed from the words their projection onto `mask` wrote (`sunTilesFor`), over the
- * whole of `view`, with what `held` keeps: the list, each tile's flag (its reach, a byte a sun) and the indirect arguments over it, which
+ * whole of `view`, along the suns' directions (`lights`, the frame's), with what `held` keeps: the list, each tile's flag (the size of its penumbra, a byte a sun) and the indirect arguments over it, which
  * the suns' disks' pass reads next. None, and nothing encoded, where the
  * ring is full; its kernels (`penumbraStages`) compiled, as the caller asked them.
  */
@@ -472,9 +501,11 @@ export function encodePenumbraTiles(
   steps: ComputeRun,
   view: DenoiseView,
   mask: GPUTextureView,
+  lights: readonly { readonly direction: ArrayLike<number> }[],
 ) {
   const state = stateOf(device, held)
   if (state.slot >= RING_SLOTS) return undefined
+  writePenumbraSuns(words, view, lights)
   const across = [tilesAcross(view.width), tilesAcross(view.height)] as const
   const tiles = tilesOf(device, state, across[0] * across[1])
   // One group a tile for every sun: the dispatch is one layer deep.
