@@ -53,9 +53,9 @@ const LEAN_SINE = 0.866
  *
  * The sky's image knows no wall. Where the view probes gathered the light at the pixel, the sky — it alone, never the captures — is weighed by what they
  * found of it (`planarSkySeen`): the irradiance they give over the open sky's (`planarOpenSky`), half of it counting as a whole sky, as a wall over an open
- * ground sees half of it. What the sky loses is left to the rough light, so a metal in a closed room reflects its walls' light. Three rooms still show the
+ * ground sees half of it. What the sky loses is left to the rough light, so a metal in a closed room reflects its walls' light. Four rooms still show the
  * sky, a cube capture placed in them the remedy: one lit as strongly as the open sky would, one whose walls and sky both pass the intensity a ray is held to
- * (a world in real lux), and any while the global illumination is the screen's.
+ * (a world in real lux), one under a sky lit from one side, on the few normals turned from it, and any while the global illumination is the screen's.
  */
 export const PLANAR_ENVIRONMENT_CODE = wgslProgram(
   `@group(0) @binding(${E.words}) var indirectWords:texture_2d<u32>;
