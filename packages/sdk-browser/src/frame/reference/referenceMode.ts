@@ -21,7 +21,8 @@ import { REFERENCE_APPROXIMATIONS } from './referenceApproximations.ts'
  * view's own, converged before the first sample and kept through them; each sample is a new image of
  * the still view, its noise one image on; the effect chain is drawn. What fades in on the image's own
  * clock — a mesh that arrives, the light shapes — is whole at once in every image of the session
- * (`EngineContext.reference`): that clock stands while a capture draws, and would hold the fade. The capture is of a held view,
+ * (`EngineContext.reference`): that clock stands while a capture draws, and would hold the fade. No
+ * loading mist stands in them either. The capture is of a held view,
  * refused while it does not hold.
  */
 
