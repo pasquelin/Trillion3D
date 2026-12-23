@@ -181,6 +181,18 @@ function putRange(words: Float32Array, at: number, begin: number, end: number, o
   words[at + 2] = on ? 1 : 0
 }
 
+/** Pixels the strands' rectangle is widened by: a read of the copy, half the image's size at the least, weighs the texels beside its place. */
+const STRANDS_ROUND = 4
+
+/** Writes where the hair strands wrote the scene's depth after its pyramid was built, `rect` in pixels; none where they wrote none. */
+function putStrands(words: Float32Array, rect: ArrayLike<number> | undefined) {
+  const at = WATER_AT.strands
+  words[at] = rect ? rect[0]! - STRANDS_ROUND : 0
+  words[at + 1] = rect ? rect[1]! - STRANDS_ROUND : 0
+  words[at + 2] = rect ? rect[2]! + STRANDS_ROUND : -1
+  words[at + 3] = rect ? rect[3]! + STRANDS_ROUND : -1
+}
+
 /** The words the settings give the uniform, written when they moved (`watch`): the reflection technique, the
  *  mask, the clouds' shade, the copy's factor, how the bent ray is followed, the cullings' ranges and the sun's switches. Returns
  *  whether the refraction mask is made. */
@@ -271,7 +283,7 @@ export function writeWaterParams(
   // The projection's own scale down the image, whatever way the camera looks: the image is two of its units high.
   const down = length3(viewProj[1]!, viewProj[5]!, viewProj[9]!)
   words[WATER_AT.refraction + 2] = 2 / (down * downInCopy)
-  words[WATER_AT.refraction + 3] = rt.gpu.hair?.visible ? 1 : 0
+  putStrands(words, rt.gpu.hair?.depthRect)
   ints[WATER_AT.tiles] = ceilDiv(width, WATER_TILE_PIXELS)
   ints[WATER_AT.tiles + 1] = ceilDiv(height, WATER_TILE_PIXELS)
   ints[WATER_AT.tiles + 2] = width

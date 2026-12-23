@@ -63,7 +63,7 @@ for (const flat of [false, true]) {
 
 /** How far the pyramid clears the way of the ray bent straight down from the pixel (`px`, `py`), over a scene whose nearest thing lies
  *  `under` metres deeper than the surface, along `to` metres of it: the share of it, and the ray's depth past the surface at that share. */
-function cleared(px: number, py: number, under: number, to: number, strands = false) {
+function cleared(px: number, py: number, under: number, to: number, strands?: number[]) {
   const { water } = waterWords(waterCamera(30, SIZE, false, EYE), SIZE, 1, {}, strands),
     { depthRow, eye, bounds } = water
   const run = shaderRun<{
@@ -113,9 +113,23 @@ test('the pyramid clears the ray no farther than the nearest thing, at the edge 
   assert.ok(held > 0, 'the ray is held inside the view at some of these places')
 })
 
-test('where hair strands wrote the depth of the scene after its pyramid, the pyramid clears nothing', () => {
-  assert.ok(cleared(320.5, 200.5, 0.2, 2).share > 0)
-  assert.equal(cleared(320.5, 200.5, 0.2, 2, true).share, 0)
+test('the pyramid clears nothing of a way that crosses the pixels hair strands wrote their depth in, and all it did elsewhere', () => {
+  const free = cleared(320.5, 200.5, 0.2, 2).share
+  assert.ok(free > 0)
+  const share = (rect: number[]) => cleared(320.5, 200.5, 0.2, 2, rect).share
+  // The way goes down the image from the pixel (320, 200).
+  for (const rect of [
+    [300, 180, 340, 220],
+    [300, 210, 340, 215],
+    [322, 190, 330, 210],
+  ])
+    assert.equal(share(rect), 0, `strands over ${rect}`)
+  for (const rect of [
+    [0, 0, 640, 190],
+    [0, 0, 300, 360],
+    [340, 0, 640, 360],
+  ])
+    assert.equal(share(rect), free, `strands over ${rect}`)
 })
 
 test('where the bed ends beside the pixel, the bent ray shows what lies past it where it was aimed, not the far end of the image', () => {

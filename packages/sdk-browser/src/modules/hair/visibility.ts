@@ -717,7 +717,7 @@ export function encodeHairVisibility(
   macroGroups: readonly MacroGroup<HairInstance>[],
   fail: (error: unknown) => void,
 ): HairVisibilityView | undefined {
-  gpu.visible = undefined
+  gpu.visible = gpu.depthRect = undefined
   // The curve raster is the scene's, not the strands': it runs whatever they show, and reads the scene's depth before they write theirs.
   if (gpu.inputs.depthView) encodeCurveRaster(device, encoder, gpu, gpu.inputs.depthView)
   const record = acquire(device, gpu, macroGroups, fail)
@@ -746,6 +746,7 @@ export function encodeHairVisibility(
     if (programs.gbuffer.depth) {
       // The surfaces the strands cover wholly were emptied: their depth becomes the strands'.
       gpu.depthPass.depthStencilAttachment.view = depthView
+      gpu.depthRect = rect
       const depth = encoder.beginRenderPass(gpu.depthPass)
       encodeHairDepth(
         device,

@@ -35,13 +35,13 @@ export function waterCamera(
 }
 
 /** The words of `water` (`WaterParams`), its `tiles` and `modes` written by hand, for an image of `size` seen by `camera`, its copy `factor` times smaller, and the copy's size, under the
- *  water's settings `options`, in an image where hair `strands` are drawn or not. */
+ *  water's settings `options`, in an image whose hair strands wrote their depth in the pixels `strands`. */
 export function waterWords(
   camera: EngineCamera,
   size: readonly [number, number],
   factor: number,
   options: ThinWaterOptions = {},
-  strands = false,
+  strands?: readonly number[],
 ) {
   viewProj.set(camera.viewProjection)
   const copy = size.map((side) => ceilDiv(side, factor)),
@@ -54,7 +54,7 @@ export function waterWords(
   const rt = {
     run: { gate: { cam: camera } },
     vis: {},
-    gpu: { targetSize: size, displaySize: size, hair: strands ? { visible: {} } : undefined },
+    gpu: { targetSize: size, displaySize: size, hair: strands && { depthRect: strands } },
   }
   const device = { queue: { writeBuffer: () => {} } }
   const sun = { layer: 0, projected: false }
@@ -73,6 +73,7 @@ export function waterWords(
     scene: word(WATER_AT.scene),
     bounds: word(WATER_AT.bounds),
     refraction: word(WATER_AT.refraction),
+    strands: word(WATER_AT.strands),
     tiles: [0, 0, ...size],
     modes: [0, 0, 0, factor],
   }
