@@ -6,6 +6,10 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { askedPipelines } from '../../lighting/deferred/askedPipelines.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
+import { moduleStageOver } from '../../gpu/core/computeStages.ts'
+import { reflectionLayout } from '../../lighting/rays/view/layouts.ts'
+import { planarEnvironmentLayouts } from './environment.ts'
+import { PLANAR_ENVIRONMENT_CODE, PLANAR_ENVIRONMENT_ENTRY } from './environmentWgsl.ts'
 import { inputEntries } from '../../lighting/screenSpaceTracing/pipelines.ts'
 import {
   PLANAR_COMPOSITE_BINDING,
@@ -29,10 +33,11 @@ const compositeTarget = (alpha: 'scene' | 'screen'): GPUColorTargetState => ({
 })
 
 /** The groups of the prefilter — the mirrored view's lit image, its sampler and depth, the block, the layers composed over the image and the
- *  late ones — and of the composite — the screen's inputs, the block. */
+ *  late ones —, of the composite — the screen's inputs, the block — and of the environment's pass (`planarEnvironmentLayouts`). */
 function planarLayouts(device: GPUDevice) {
   const FRAGMENT = GPUShaderStage.FRAGMENT
   return {
+    ...planarEnvironmentLayouts(device),
     prefilter: device.createBindGroupLayout({
       label: 'Trillion3D planar reflection prefilter',
       entries: [
@@ -59,8 +64,8 @@ function planarLayouts(device: GPUDevice) {
 }
 
 /**
- * THE PIPELINES OF THE PLANAR REFLECTIONS, compiled off the frame, a compile that fails handed to `failed`: the prefilter into the reflection image and the composite
- * over the reflection target, in its two blends (`compositeTarget`). Made while the session loads, they are asked — its first image waits for them —; made after
+ * THE PIPELINES OF THE PLANAR REFLECTIONS, compiled off the frame, a compile that fails handed to `failed`: what a mirrored view's surfaces reflect (`environmentWgsl.ts`),
+ * the prefilter into the reflection image and the composite over the reflection target, in its two blends (`compositeTarget`). Made while the session loads, they are asked — its first image waits for them —; made after
  * it, a mirror added later, they are started, no frame held (`askedPipelines`' `swaps`): the passes are skipped while they compile, the image showing no mirror
  * meanwhile (`./held.ts`), and `landed` is called once they all settled (`askedPipelines`' `settled`), the views drawn again with them.
  */
@@ -69,7 +74,7 @@ export function createPlanarPipelines(
   failed: (error: unknown) => void,
   landed: () => void,
 ) {
-  const { draw } = askedPipelines(device, failed, true, landed)
+  const { draw, compiled } = askedPipelines(device, failed, true, landed)
   const layouts = planarLayouts(device)
   const prefilterModule = device.createShaderModule({
     label: 'Trillion3D planar reflection prefilter',
@@ -78,6 +83,10 @@ export function createPlanarPipelines(
   const compositeModule = device.createShaderModule({
     label: 'Trillion3D planar reflection composite',
     code: PLANAR_COMPOSITE_CODE,
+  })
+  const environmentModule = device.createShaderModule({
+    label: 'Trillion3D planar reflection environment',
+    code: PLANAR_ENVIRONMENT_CODE,
   })
   const composite = (alpha: 'scene' | 'screen') =>
     draw(
@@ -89,6 +98,15 @@ export function createPlanarPipelines(
     )
   return {
     layouts,
+    environment: compiled(
+      moduleStageOver(
+        device,
+        [layouts.environment, reflectionLayout(device), layouts.environmentCaptures],
+        environmentModule,
+        PLANAR_ENVIRONMENT_ENTRY,
+        'Trillion3D planar reflection environment',
+      ),
+    ),
     prefilter: draw(
       prefilterModule,
       [layouts.prefilter],

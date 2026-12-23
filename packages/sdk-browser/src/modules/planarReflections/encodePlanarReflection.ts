@@ -17,6 +17,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { screenSpaceFrameInputs } from '../../lighting/screenSpaceTracing/stage.ts'
 import { releaseShadowDenoise } from '../../lighting/denoise/shadowDenoiseFrame.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
+import { createPlanarEnvironmentGroups, encodePlanarEnvironment } from './environment.ts'
 import {
   createPlanarGpu,
   destroyPlanarGpu,
@@ -47,7 +48,7 @@ import { releaseClipped } from '../../frame/render/clippedRelease.ts'
  * frustum draws the scene again from the camera reflected across its plane, in a view of its own beside the main one (`persistentView.ts`), clipped to the viewer's
  * side of the plane (`Camera.clipPlane`, in every world) and without the temporal jitter — a reference capture, which lends the main view one, refuses
  * a frame with a mirror in view —, at its percentage of the main view's size,
- * lit by the lights and the sky light, with no reflection, shaft or effect of its own. The lit image it hands over (`ViewOverrides.readLit`) is prefiltered
+ * lit by the lights and the sky light, its surfaces reflecting the sky light and the cube captures (`encodePlanarEnvironment`), with no traced reflection, shaft or effect of its own. The lit image it hands over (`ViewOverrides.readLit`) is prefiltered
  * into the reflection image (`encodePlanarPrefilter`). Once the main view has traced its reflections, each reflection's image is laid over them
  * (`encodePlanarReflections`), the one reflection the opaque surfaces read, in the order the reflections were added. The main view alone reads them.
  */
@@ -82,10 +83,15 @@ interface PlanarState {
 }
 const states = new WeakMap<WebgpuPagesRuntime, PlanarState>()
 
-/** The overrides of a mirrored view: lit by the lights and the sky light, no traced reflection nor light shaft, no effect, exposure nor finishing. */
-const mirroredOverrides = (readLit: ViewOverrides['readLit']): ViewOverrides => ({
+/** The overrides of a mirrored view: lit by the lights and the sky light, its reflections those of its `environment`, no traced one nor light shaft, no effect,
+ *  exposure nor finishing. */
+const mirroredOverrides = (
+  environment: ViewOverrides['environment'],
+  readLit: ViewOverrides['readLit'],
+): ViewOverrides => ({
   ...NO_OVERRIDES,
   reflections: false,
+  environment,
   lightShafts: false,
   post: false,
   readLit,
@@ -103,11 +109,14 @@ function createHeld(
   camera.matrixAutoUpdate = false
   const plane = planarPlane(reflection)
   setViewSet(camera, plane, reflection.hidden)
+  const environmentGroups = createPlanarEnvironmentGroups()
+  const environment = (encoder: GPUCommandEncoder) =>
+    encodePlanarEnvironment(rt, device, encoder, state.pipelines, environmentGroups)
   const view = createWebgpuView(1, 1, {
     role: VIEW_ROLE.planarReflection,
     scale: createViewScale(1, rt.views.main.scale),
     own: true,
-    overrides: mirroredOverrides((encoder, lit, drawn, allocated, depth) => {
+    overrides: mirroredOverrides(environment, (encoder, lit, drawn, allocated, depth) => {
       const held = state.held.get(id)
       if (!held) return
       encodePlanarPrefilter(
