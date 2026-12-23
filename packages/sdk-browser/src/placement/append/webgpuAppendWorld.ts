@@ -30,6 +30,11 @@ import { appendSurfaceTextures, closed, joinCatalogued } from './webgpuAppend.ts
 import { SESSION_CLOSED as CLOSED } from '../engineSceneUpdates.ts'
 import { shut } from '../growth/growthOf.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import type { MatrixElements } from '../../session/host/matrixElements.ts'
+import type { BlendCopy } from '../../geometry/cluster/blendCopyContract.ts'
+import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
+import { prepareBlendGrowth } from '../../blend/growth.ts'
+import { byRenderOrder, pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
 import { graphsArriving } from '../../materials/graph/graphCompiler.ts'
 
 /** The join of a world DAG in flight on each session, settled whatever it answers: a second DAG
@@ -62,6 +67,36 @@ export async function addWebgpuWorldRoots(
   }
 }
 
+/** The copies the actors of `roots` draw blended or transmissive, one per surface and placement, as an
+ *  open makes them, held by the session beside those a placement has of its own meshes; `undefined`
+ *  when the device refuses what they are drawn by. */
+async function worldCopies(
+  rt: WebgpuPagesRuntime,
+  roots: ClusterRoot<PageRec>[],
+  pages: readonly PageRec[],
+) {
+  const made = new Map<MatrixElements, BlendCopy[]>(),
+    copies = pagedBlendCopiesOf(roots, made).sort(byRenderOrder)
+  if (!copies.length) return copies
+  if (!(await prepareBlendGrowth(rt, rt.gpu.device!, copies, pages))) return undefined
+  const { pagedBlendCopies: held } = rt.setup
+  for (const [world, own] of made) held.set(world, [...(held.get(world) ?? []), ...own])
+  return copies
+}
+
+/** `copies`, of a join refused, held no more: the next makes its own. */
+function dropCopies(
+  { setup: { pagedBlendCopies: held } }: WebgpuPagesRuntime,
+  copies: BlendCopy[],
+) {
+  const gone = new Set(copies)
+  for (const [world, own] of held) {
+    const kept = own.filter((copy) => !gone.has(copy))
+    if (kept.length) held.set(world, kept)
+    else if (own.length) held.delete(world)
+  }
+}
+
 /** `addWebgpuWorldRoots` once the place is the DAG's: nothing else joins one meanwhile. */
 async function joinWorldRoots(
   rt: WebgpuPagesRuntime,
@@ -88,24 +123,31 @@ async function joinWorldRoots(
   if (!placed.length && dag.actors.length) return undefined
   const into = collectedSink()
   appendAll(into.roots, placed)
-  appendAll(into.allPages, actorPages([...placed, ...wornRoots(placed, hold.surfaces)]))
+  const worn = wornRoots(placed, hold.surfaces)
+  appendAll(into.allPages, actorPages([...placed, ...worn]))
   const full = catalogueRefusal(rt, into.allPages)
   if (full) return full
   // Its actors' flattened materials read their atlases from its model's cache, as a source's do.
   for (const surface of hold.surfaces) await appendSurfaceTextures(rt, surface)
   if (closed(rt)) return CLOSED
+  const copies = await worldCopies(rt, [...placed, ...worn], into.allPages)
+  if (closed(rt)) return CLOSED
+  if (!copies) return 'the device refused the transparent pass'
   // The cut its join makes packs its chain and links the placements to it (`worldChain`).
   context.worldRoots = hold
-  const unfollow = followLateActors(rt)
-  let joined = false
+  let coming = true,
+    joined = false
+  const unfollow = followLateActors(rt, () => coming)
   try {
-    const refused = await joinCatalogued(rt, into, [])
+    const refused = await joinCatalogued(rt, into, copies)
     joined = !refused
     return refused
   } finally {
+    coming = false
     if (!joined) {
       context.worldRoots = undefined
       unfollow?.()
+      dropCopies(rt, copies)
     }
   }
 }
