@@ -114,10 +114,15 @@ async function openOnIndex(
     entries.filter(({ parent, clusters }) => parent < 0 && clusters > 0).map(({ cell }) => cell),
     signal,
   )
-  const poured = pouredInSection(opened, bundles.file)
+  let named = 0
+  const poured = pouredInSection(opened, async (page) => {
+    const bytes = await bundles.file(page)
+    named += bytes.byteLength
+    return bytes
+  })
   return worldRootsHold(table, bundles, dag, 0, poured, () => ({
-    standing: read + heads.recordBytes.standing,
-    read: read + heads.recordBytes.read,
+    standing: read + named + heads.recordBytes.standing,
+    read: read + named + heads.recordBytes.read,
   }))
 }
 
