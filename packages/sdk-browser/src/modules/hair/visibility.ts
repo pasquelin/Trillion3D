@@ -35,8 +35,8 @@ import { clearHairTiles, encodeHairTiles, tilePipelines } from './tilesPass.ts'
 import { encodeTransmittance, transmittancePipelines } from './transmittancePass.ts'
 import { writeHairInstanceBlock, writeHairViewBlock, type HairRadii } from './visibilityBlocks.ts'
 import {
-  HAIR_MAX_DRAWN,
   HAIR_NODE_ROOM_MAX,
+  HAIR_MAX_DRAWN,
   hairMeanSampleCount,
   hairMinRadiusAtDepth1,
   hairNodeCapacity,
@@ -48,6 +48,7 @@ import {
 import {
   ensureHairResources,
   instanceGpu,
+  hairNodeRoomMost,
   tellHairOnce,
   writeHairWindows,
   type HairViewGpu,
@@ -211,27 +212,14 @@ function ensureRasterBinned(
   return resources
 }
 
-/**
- * Takes what an image of the strands needs, or nothing: the instances drawn (those the macro groups
- * hold that the view sees, each with the rank of its macro group, the first `HAIR_MAX_DRAWN` alone),
- * every program (all are asked at once, the frame is held until they are all there), and the
- * resources, made when the image asks for more than they hold, as their record. None when no pixel
- * holds a strand, a program is still compiling, a group's tangents are not written, or the device
- * cannot hold the buffers (`fail` is told once for a size).
- *
- * Two bounds are told once to `fail` and held: the instances past the materials a sample's identifier
- * names (`HAIR_MAX_DRAWN`) are not drawn, and the compacted samples past the ranks a pixel's descriptor
- * names (`HAIR_NODE_ROOM_MAX`) are not placed (the pixels whose lists find no room hold none), so that
- * neither wraps onto another's.
- */
-function acquire(
-  device: GPUDevice,
+/** Lists in `gpu.members` the instances the macro groups hold that the view sees, each with the rank of its macro group
+ *  (`gpu.macroGroups`), the first `HAIR_MAX_DRAWN` alone, and their rectangle; whether a pixel may hold a strand. */
+function drawnMembers(
   gpu: HairViewGpu,
   macroGroups: readonly MacroGroup<HairInstance>[],
   fail: (error: unknown) => void,
 ) {
   const { inputs, members, rect } = gpu
-  const { size, depthView } = inputs
   hairUnionRect(rect, macroGroups)
   // Both written in place, cut to their count: emptied by `length = 0`, each gave its store back
   // and the next write made one, at each image.
@@ -244,8 +232,8 @@ function acquire(
     }
   }
   if (members.length !== n) members.length = gpu.macroGroups.length = n
-  if (!depthView || !members.length || (rect[2] - rect[0]) * (rect[3] - rect[1]) <= 0)
-    return undefined
+  if (!inputs.depthView || !members.length || (rect[2] - rect[0]) * (rect[3] - rect[1]) <= 0)
+    return false
   if (members.length > HAIR_MAX_DRAWN) {
     tellHairOnce(
       gpu,
@@ -255,6 +243,43 @@ function acquire(
     )
     members.length = gpu.macroGroups.length = HAIR_MAX_DRAWN
   }
+  return true
+}
+
+/** @internal Why an image has no room for every sample it asks, `most` at the most: past what a pixel's descriptor names where that is the
+ *  bound, past one binding of the device below it. */
+export function hairRoomRefusal(most: number, forward: boolean) {
+  const bound =
+    most === HAIR_NODE_ROOM_MAX
+      ? `the ${most} samples a pixel's descriptor names`
+      : `the ${most} samples one binding of the device holds`
+  return forward
+    ? `the instances drawn hold more control points than ${bound}: the pieces of strands past them are not drawn`
+    : `the image asks room for more than ${bound}: the pixels past them hold none`
+}
+
+/**
+ * Takes what an image of the strands needs, or nothing: the instances drawn (those the macro groups
+ * hold that the view sees, each with the rank of its macro group, the first `HAIR_MAX_DRAWN` alone),
+ * every program (all are asked at once, the frame is held until they are all there), and the
+ * resources, made when the image asks for more than they hold, as their record. None when no pixel
+ * holds a strand, a program is still compiling, a group's tangents are not written, or the device
+ * cannot hold the buffers (`fail` is told once for a size).
+ *
+ * Two bounds are told once to `fail` and held: the instances past the materials a sample's identifier
+ * names (`HAIR_MAX_DRAWN`) are not drawn, and the compacted samples past the ranks a pixel's descriptor
+ * names or past one binding of the device (`hairNodeRoomMost`) are not placed (the pixels whose lists find no room hold none), so that
+ * neither wraps onto another's.
+ */
+function acquire(
+  device: GPUDevice,
+  gpu: HairViewGpu,
+  macroGroups: readonly MacroGroup<HairInstance>[],
+  fail: (error: unknown) => void,
+) {
+  const { inputs, members, rect } = gpu
+  const { size } = inputs
+  if (!drawnMembers(gpu, macroGroups, fail)) return undefined
   // The forward raster keeps no sample a pixel (the least count holds the unused bands) and has a sample for each control point.
   const forward = !!inputs.forwardRaster
   const samples = forward ? 2 : hairSampleCount(inputs.samplesPerPixel)
@@ -280,13 +305,8 @@ function acquire(
     return undefined
   for (const member of members) if (!member.group.tangentsWritten) return undefined
   const asked = forward ? forwardNodeCount(members) : hairNodeCapacity(rect, mean)
-  if (asked > HAIR_NODE_ROOM_MAX)
-    tellHairOnce(
-      gpu,
-      'room',
-      `the image asks room for ${asked} compacted samples, past the ${HAIR_NODE_ROOM_MAX} a pixel's descriptor names: the pixels past them hold none`,
-      fail,
-    )
+  const most = hairNodeRoomMost(device.limits)
+  if (asked > most) tellHairOnce(gpu, 'room', hairRoomRefusal(most, forward), fail)
   const demand = imageDemand
   demand.size = size
   demand.allocated = inputs.allocated
@@ -295,7 +315,7 @@ function acquire(
   demand.hardware = programs.hardware
   demand.mapped = programs.mapped
   demand.forward = programs.forward
-  demand.needed = Math.min(asked, HAIR_NODE_ROOM_MAX)
+  demand.needed = Math.min(asked, most)
   return ensureHairResources(device, gpu, demand, fail)
 }
 
