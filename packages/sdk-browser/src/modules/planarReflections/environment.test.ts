@@ -140,10 +140,10 @@ const PROBES = [0.03, 0.02, 0.01]
 const between = (seen: number) => SKY.map((c, k) => c * seen + PROBES[k]! * (1 - seen))
 
 test('in a closed room the probes’ rough light takes what the sky loses, in a metal and in a coat', () => {
-  // Lit by its lamps up to a quarter of what the open sky would give, no sky; half way to a half, half of it.
-  near(reflected({ gathered: 0.25 * Math.PI }), [...PROBES, 1], 'its lamps’ light alone')
+  // Lit by its lamps up to a fifth of what the open sky would give, no sky; half way to two fifths, half of it.
+  near(reflected({ gathered: 0.2 * Math.PI }), [...PROBES, 1], 'its lamps’ light alone')
   const seen = 0.5
-  const gathered = 0.375 * Math.PI
+  const gathered = 0.3 * Math.PI
   near(reflected({ gathered }), [...between(seen), 1], 'metal')
   near(reflected({ gathered: 0 }), [...PROBES, 1], 'dark: the probes’ alone')
   const { texel, coatLeft } = answered({ coated: true, gathered })
@@ -220,13 +220,14 @@ test('the weights of the captures, the sky and the probes sum to one, in a metal
   for (const coated of [false, true])
     for (const rough of coated ? [0] : [0, 0.35])
       for (const open of [0, 0.001, 0.25, 0.5, 0.75, 1])
-        for (const seen of [0, 0.1, 0.5, 1]) {
+        // From no sky to a whole one, and three shares between the two.
+        for (const share of [0, 0.25, 0.3, 0.35, 0.5]) {
           const captured = [1 - open, 1 - open, 1 - open, open]
-          const gathered = (seen * Math.PI) / 2
+          const gathered = share * Math.PI
           near(
             shown({ captured, rough, coated, gathered, probes: one, background: one }),
             one,
-            `coat ${coated}, rough ${rough}, ${open} open, ${seen} seen`,
+            `coat ${coated}, rough ${rough}, ${open} open, ${share} of the sky's light`,
           )
         }
 })
