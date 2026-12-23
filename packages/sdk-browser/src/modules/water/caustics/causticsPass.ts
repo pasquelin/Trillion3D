@@ -230,7 +230,8 @@ function sendPlan(held: Held) {
   if (waves || map) held.mapRevision++
 }
 
-/** A map drawn whole: every slice of every window, each kept for the images that then look for theirs. */
+/** A map drawn whole: every slice of every window; then, for a view's first image alone, each kept for the images that look for
+ *  theirs. */
 const WHOLE = (() => {
   const words = new Uint32Array(CAUSTIC_REACH_WORDS),
     slices = CAUSTIC_SLICES.length,
@@ -283,7 +284,8 @@ function drawMap(encoder: GPUCommandEncoder, kit: CausticKit, held: Held, depth:
   const still = held.seen === mapRevision
   held.seen = mapRevision
   if (held.drawn === mapRevision && (held.whole || !still)) return
-  if (still) device.queue.writeBuffer(held.reachBuffer, 0, WHOLE)
+  // How long each slice is kept stays: an image between two steps of the waves would else keep them all.
+  if (still) device.queue.writeBuffer(held.reachBuffer, 0, WHOLE, 0, CAUSTIC_REACH_AT.kept)
   else findReach(encoder, kit, held, depth)
   const { ripples } = held,
     named = [held.mapBuffer, held.waveBuffer, ripples?.images]
@@ -328,14 +330,15 @@ export function planImageCaustics(
   const sun = lights[0],
     depth = rt.gpu.depthView
   if (sun?.type !== 'directional' || !depth) return
+  const landed = ({ programs }: CausticKit) =>
+    compiledOrSwapped(device, programs, rt.run.gate, CAUSE.programLanded)
   let ripples = imageRipples(rt, device),
     kit = causticKit(device, !!ripples),
     held = views.get(rt.gpu)
-  if (!compiledOrSwapped(device, kit.programs, rt.run.gate, CAUSE.programLanded)) {
-    // The waves alone, as the images before drew them, while the programs that add the ripples compile.
-    const plain = causticKit(device)
-    if (!ripples || held?.kit !== plain) return
-    kit = plain
+  if (!landed(kit)) {
+    // The waves alone while the programs that add the ripples compile, asked with them.
+    kit = causticKit(device)
+    if (!ripples || !landed(kit)) return
     ripples = undefined
   }
   if (held?.device !== device) {
