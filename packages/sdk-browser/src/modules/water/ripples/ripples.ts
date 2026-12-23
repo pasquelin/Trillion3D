@@ -195,13 +195,15 @@ export function imageRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
 /** Whether a quiet view is drawn again for its ripples: the water's time moved since that view was drawn, and
  *  slides them. */
 export function ripplesMoving(rt: WebgpuPagesRuntime) {
-  const time = drawnAt.get(rt.gpu)?.time
+  const time = drawnAt.get(rt.gpu)?.time,
+    now = rippleTime(rt.blendState.waterItems)
   return (
     time !== undefined &&
+    now !== undefined &&
     waterWanted(rt) &&
     ripplesShown(rt) &&
     readThinWaterSetting(rt, 'thinWaterRipplesSpeed') > 0 &&
-    rippleTime(rt.blendState.waterItems) !== time
+    now !== time
   )
 }
 
