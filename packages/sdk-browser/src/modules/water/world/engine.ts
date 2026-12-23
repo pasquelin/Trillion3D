@@ -6,3 +6,4 @@
  * side through `../engine.ts`.
  */
 export { createWaterGate } from './gate.ts'
+export { CAUSTIC_LEAST_FALL } from './causticSun.ts'

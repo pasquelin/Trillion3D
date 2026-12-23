@@ -23,7 +23,14 @@ import {
   RIPPLE_TEXTURE,
   WATER_LEVELS_FORMAT,
 } from './layout.ts'
-import { rippleTime, writeRipples, type RipplePlaces, type Ripples } from './ripplePlan.ts'
+import {
+  rippleTime,
+  rippleWaters,
+  type RippleWaters,
+  writeRipples,
+  type RipplePlaces,
+  type Ripples,
+} from './ripplePlan.ts'
 import { waterWanted } from '../waterTargets.ts'
 import { frontRipplesLayout, waterRipplesLayout, waterRipplesOn } from './ripplesLent.ts'
 import { rippleImageShader } from './ripplesWgsl.ts'
@@ -78,7 +85,7 @@ interface Held {
 const NO_WATER: readonly WaterItem[] = []
 const sessions = new WeakMap<WebgpuPagesRuntime, Held>()
 /** The water's time each view was last drawn at, none where it showed no ripple: a session's views are not drawn at once. */
-const drawnAt = viewState<{ time: number | undefined }>(() => {})
+const drawnAt = viewState<{ time: number | undefined; readonly waters: RippleWaters }>(() => {})
 
 function makeHeld(device: GPUDevice): Held {
   const texture = device.createTexture({
@@ -135,6 +142,13 @@ function makeImages({ device, texture }: Held) {
 const ripplesShown = (rt: WebgpuPagesRuntime) =>
   rt.vis.blendPipelines?.world.ripples === true && waterRipplesOn(rt)
 
+/** What the view drawn now keeps of its ripples. */
+function drawnOf(rt: WebgpuPagesRuntime) {
+  let drawn = drawnAt.get(rt.gpu)
+  if (!drawn) drawnAt.set(rt.gpu, (drawn = { time: undefined, waters: rippleWaters() }))
+  return drawn
+}
+
 /** The session's ripples as the image wants them, followed once an image: the settings, and the time of the water. */
 function followRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
   let held = sessions.get(rt)
@@ -156,9 +170,7 @@ function followRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
   ripples.speed = readThinWaterSetting(rt, 'thinWaterRipplesSpeed')
   ripples.time = time ?? 0
   held.shown = held.made && time !== undefined && ripples.strength > 0
-  let drawn = drawnAt.get(rt.gpu)
-  if (!drawn) drawnAt.set(rt.gpu, (drawn = { time: undefined }))
-  drawn.time = held.shown ? time : undefined
+  drawnOf(rt).time = held.shown ? time : undefined
   return held
 }
 
@@ -170,7 +182,14 @@ export function writeImageRipples(
   at: RipplePlaces,
 ) {
   const { read, shown } = followRipples(rt, device)
-  writeRipples(out, at, read.ripples, shown ? rt.blendState.waterItems : NO_WATER)
+  writeRipples(
+    out,
+    at,
+    read.ripples,
+    shown ? rt.blendState.waterItems : NO_WATER,
+    drawnOf(rt).waters,
+    rt.run.gate.cam,
+  )
 }
 
 /** The group the water's shading reads the ripples' images from (`RIPPLE_GROUP`). */
