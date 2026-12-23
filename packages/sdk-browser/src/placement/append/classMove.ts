@@ -100,8 +100,9 @@ const waiting = (rt: WebgpuPagesRuntime, move: ClassMove) =>
 /**
  * The new generation of `source` joins (`joinWebgpuSource`), told whether a later write overtook it
  * or its source left. Landed, its settle takes it (`classMoveSettle.ts`). Else it leaves the moves,
- * the copies it made gone with its join (`joinCopied`): a close says nothing; let go, its source is moved again where the last
- * write asks it; refused or thrown, the old class stays and the refusal is said by name.
+ * the copies it made gone with its join (`joinCopied`): a close says nothing; let go, its source is
+ * moved again where the last write asks it; refused or thrown, the old class stays and the refusal
+ * is said by name.
  */
 async function joinGeneration(
   rt: WebgpuPagesRuntime,
