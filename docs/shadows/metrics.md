@@ -168,7 +168,7 @@ frames (`statsAccumulate.ts`). While not 0, each frame with shadow maps appends 
 requested, kept static and dynamic, cleared for maps drawn cached, newly granted, empty, left to the
 offset's cull, cleared for maps drawn uncached, overflow flags; `pagedShadowAccumulateStats`). Above 0 it stops after that many frames; negative goes on
 until set back to 0; a new value restarts. Rows (at most 524 288) are reported as a CSV in the
-engine diagnostic `shadow-stats`. 
+engine diagnostic `shadow-stats`.
 
 ```ts
 world.shadows = { shadowAccumulateStats: 600 } // ten seconds at 60 images a second, then the CSV
@@ -217,12 +217,16 @@ four:
   `casters/rootWords.ts`), arrives cached as dynamic. `shadowCacheMovedVertexPrimitives` (false) has them arrive cached as still ones, their offset invalidating as
   before; `shadowCacheInvalidation` `static` keeps a placement out of the dynamic layer either way.
   Turning the option makes every placement arrive anew, with no cache state in any view.
-- `shadowInvalidateOnLodDelta` (false) marks the pages of a cluster drawn behind the level the view
-  asks (finer one not resident); invalidation waits for the page's turn,
-  `shadowDeferredInvalidationBudget` a frame (-1 all, 0 none; `pagedShadowKeepPages`). A one-page map
-  ignores both, as do coarse pages keeping their dynamic layer. This is the one streaming channel:
-  no box is declared for a cluster entering or leaving residency or a colour tile arriving. Off
-  (default): a cached page keeps its old data (maybe darker patches along page edges) until redrawn.
+- `shadowInvalidateOnLodDelta` (true) marks the pages of a cluster drawn behind the level the view
+  asks (finer one not resident). Such a page waits. The finer group comes in: the residency upload
+  names the coarser cluster (`geometry/dag/finerPages.ts`), its box is declared
+  (`shadowsFollowFiner`), and the waiting pages it touches are drawn again, both layers, once
+  (`pagedShadowCarryPages`, `pagedShadowKeepPages`). A page that waits for nothing keeps its cache; a
+  still view, its load over, draws nothing again. `shadowDeferredInvalidationBudget` bounds the
+  pages a frame (-1 all, 0 none). A one-page map takes its turn instead (`distantWorld.ts`). More
+  than `FINER_PAGES` clusters a frame are one box holding the world. This is the one streaming
+  channel: no box for a cluster leaving residency or a colour tile arriving. Off: a cached page
+  keeps the coarser shadow, dark patches on the finer surface among them, until redrawn.
 
 ## Depth of field lowers the maps' resolution
 
@@ -254,7 +258,7 @@ Froxel marking leaves one-page-map lights to the coarse marking, culls no pixel 
 light, takes no page dilation and marks no translucent front layer page. With
 `thinWaterDepthPrepass`, a second pass over the water's pixels (`pagedShadowBuildFroxels` over the
 water's depth, own grid and list) marks the suns' pages alone: the water takes no local-light
-shadow. A list takes at most a froxel per view pixel, held to the device's binding. 
+shadow. A list takes at most a froxel per view pixel, held to the device's binding.
 
 ## The projection is two passes
 
@@ -329,8 +333,6 @@ object casts no dynamic shadow of its own. The main camera's view does not draw 
 body (`hiddenFromViews`, `geometry/selection/viewFilter.ts`); shadow maps do. An object casting
 while hidden (`castHiddenShadow`) is likewise taken from every view's cut; cuts with no view filter
 (reflections', indirect light) know neither.
-
-
 
 ## The static layer is merged after the raster
 

@@ -23,7 +23,7 @@ import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts
 import { createPagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dispatchedEntries } from '../../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { CAST_TRAIL } from '../../../../lighting/shadows/casters/castChanges.ts'
+import { CAST_FINER, CAST_TRAIL } from '../../../../lighting/shadows/casters/castChanges.ts'
 import { castInvalidationWgsl } from './castInvalidationWgsl.ts'
 import { pagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
@@ -164,8 +164,9 @@ test('the stale reads the CPU boxes after the list, from their own buffer: the l
 })
 
 // A record the diff flags as a mover's trail (`CAST_TRAIL`) reaches the stale of its pages as one
-// (`PAGED_SHADOW_BOX_TRAIL`), beside the layer its sign names; a CPU box is never one.
-test('a record of the list flagged as a trail reaches the stale as a trail, a CPU box never', () => {
+// (`PAGED_SHADOW_BOX_TRAIL`), beside the layer its sign names; a CPU box of a cluster whose finer group
+// came in (`CAST_FINER`) as one of those (`PAGED_SHADOW_BOX_FINER`).
+test('a record flagged as a trail or as a finer group’s reaches the stale as such', () => {
   const text = castInvalidationWgsl(
     pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63, occlusion: false }),
   )
@@ -184,10 +185,10 @@ test('a record of the list flagged as a trail reaches the stale as a trail, a CP
     ['pagedShadowStaleCasts'],
     {
       ...C,
-      pagedShadowCast: { mapCount: 1, boxCount: 1, useHzb: 0 },
+      pagedShadowCast: { mapCount: 1, boxCount: 2, useHzb: 0 },
       pagedShadowCastMaps: [0],
       pagedShadowCasts: [[2, 0, 0, 0], ...record(1, CAST_TRAIL), ...record(-1, 0)],
-      pagedShadowCastBoxes: record(1, 0),
+      pagedShadowCastBoxes: [...record(1, 0), ...record(1, CAST_FINER)],
       pagedShadowProjectionData: [{}],
       arrayLength: (pointer: { get: () => unknown[] }) => pointer.get().length,
       pagedShadowHandleFromId: (id: number) => ({ id }),
@@ -196,6 +197,22 @@ test('a record of the list flagged as a trail reaches the stale as a trail, a CP
         void handed.push(inst.flags),
     },
   )
-  for (let thread = 0; thread < 3; thread++) pagedShadowStaleCasts([0, 0, 0], [1, 1, 1], thread)
-  assert.deepEqual(handed, [C.PAGED_SHADOW_BOX_TRAIL, C.PAGED_SHADOW_BOX_MOVING, 0])
+  for (let thread = 0; thread < 4; thread++) pagedShadowStaleCasts([0, 0, 0], [1, 1, 1], thread)
+  assert.deepEqual(handed, [
+    C.PAGED_SHADOW_BOX_TRAIL,
+    C.PAGED_SHADOW_BOX_MOVING,
+    0,
+    C.PAGED_SHADOW_BOX_FINER,
+  ])
+})
+
+test('the boxes of the clusters whose finer group came in follow the changes, told apart by their facts', () => {
+  const box = { min: [0, 0, 0], max: [1, 1, 1], moving: false }
+  const source = { count: () => 1, read: () => box }
+  const { words, count } = pagedShadowCastBoxes(cache(true), source, source)!
+  const facts = new Uint32Array(words.buffer)
+  assert.deepEqual([count, facts[11], facts[CAST_BOX_WORDS + 11]], [2, 0, CAST_FINER])
+  const none = { count: () => 0, read: () => box }
+  assert.equal(pagedShadowCastBoxes(cache(true), none, source)!.count, 1, 'alone, they are read')
+  assert.equal(pagedShadowCastBoxes(cache(true), none, none), null)
 })

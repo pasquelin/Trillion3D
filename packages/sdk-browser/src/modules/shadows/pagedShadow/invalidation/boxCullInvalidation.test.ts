@@ -76,6 +76,8 @@ const {
   LIGHT_KIND_DIRECTIONAL,
   PAGED_SHADOW_BOX_MOVING,
   PAGED_SHADOW_BOX_TRAIL,
+  PAGED_SHADOW_BOX_FINER,
+  PAGED_SHADOW_META_FINER,
   PAGED_SHADOW_PAGE_FINE,
 } = wgslConstants(INVALIDATION)
 
@@ -271,4 +273,30 @@ test('a mover’s trail stales the coarse pages a static box stales, in the maps
     )
   }
   assert.ok(coarse > 0 && fine > 0, `coarse pages ${coarse}, fine pages ${fine} left out`)
+})
+
+// A cluster whose finer group came in touches the pages it would stale, and tells them that alone: the
+// carry draws again those that wait for a finer level (`../finerArrival.test.ts`). A distant light's one page
+// takes its turn instead.
+test('the box of a cluster whose finer group came in tells the pages it touches, and stales none', () => {
+  const is = run(INVALIDATION, STALE_NAMES, logged(INVALIDATION))
+  let told = 0,
+    local = 0
+  for (let k = 0; k < CASES / 4; k++) {
+    const { pd, inst } = invalidationCase(k)
+    const writes = (flags: number) => {
+      const now = use(tables(k, inputs(k)))
+      is.pagedShadowStaleBoxPages(pd, { ...inst, flags })
+      return now.writes.filter((entry) => typeof entry[0] === 'number') as number[][]
+    }
+    for (const layer of [0, PAGED_SHADOW_BOX_MOVING]) {
+      const expected = pd.distant
+        ? []
+        : writes(layer).map(([x, y]) => [x, y, PAGED_SHADOW_META_FINER])
+      assert.deepEqual(writes(layer | PAGED_SHADOW_BOX_FINER), expected, `case ${k}`)
+      told += expected.length
+      if (pd.lightKind !== LIGHT_KIND_DIRECTIONAL) local += expected.length
+    }
+  }
+  assert.ok(told > local && local > 0, `${told} pages told, ${local} of a local light's maps`)
 })
