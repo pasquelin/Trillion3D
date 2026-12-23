@@ -23,7 +23,7 @@ export type WaterSettings = ThinWaterValues
  * THE WATER PASS'S TARGETS, made at the size of the render targets (`allocatedSize`), the image drawn in their
  * corner at its own size (`targetSize`): the passes set their viewport to it, and what reads a texture by a
  * fraction of its size aims at it, never at the margin (`writeWaterParams`). They hold the copy of the scene without the
- * water at `1 / factor` of it (its colour, and its depth as the clip w), the depth the water is drawn
+ * water at `1 / factor` of it (its colour, and its depth in metres along the view), the depth the water is drawn
  * into before it is shaded (a copy of the scene's, written over where the water is nearest), the
  * mask of the refraction, the water's surface (its normal and roughness, its reflectance and its flag),
  * the separated sun where the programs keep it apart, the tiles that hold water (a bit a tile, the

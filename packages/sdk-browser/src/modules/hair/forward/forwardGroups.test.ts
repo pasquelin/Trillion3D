@@ -8,10 +8,10 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import type { HairNodes } from '../compactionPass.ts'
 import { HAIR_RASTER_DEFAULTS } from '../rasterModes.ts'
 import type { HairImageTargets } from '../transmittancePass.ts'
-import type { HairViewGpu } from '../viewGpu.ts'
+import type { HairViewGpu, HairViewRecord } from '../viewGpu.ts'
 import { encodeForwardVisibility, forwardPipelines, type Sources } from './forwardPass.ts'
 import { forwardLayout } from './forwardMath.ts'
-import { forwardSetOf } from './forwardVisibility.ts'
+import { ensureForwardResources, forwardSetOf } from './forwardVisibility.ts'
 import { boundFor } from '../boundGroup.fixture.ts'
 import { compiledThen } from '../../../lighting/deferred/swapIn.fixture.ts'
 
@@ -69,4 +69,20 @@ test("the forward raster's groups are kept by what they name, made again for the
     assert.ok(bound.includes(sources.targets.transmittanceView), `${entryPoint}: the new targets`)
     assert.ok(bound.includes(sources.targets.coverageView), `${entryPoint}: the new coverage`)
   }
+})
+
+test('the samples a smaller image is given room for are its own, not those of the larger one before it', () => {
+  const { device } = fakeDevice()
+  const view = { inputs: { size, fullCoverage: 1 }, told: new Map() } as unknown as HairViewGpu
+  // The buffers a larger image left hold more than the image after it asks.
+  const capacity = 131_072
+  const given = (needed: number) => {
+    const record = { nodes: { capacity }, needed } as unknown as HairViewRecord
+    return ensureForwardResources(device as unknown as GPUDevice, view, record, assert.ifError)!
+  }
+  const large = given(100_000)
+  assert.equal(large.paramWords.u[9], 100_000)
+  const small = given(1000)
+  assert.equal(small.params, large.params, 'the resources of the larger image are kept')
+  assert.equal(small.paramWords.u[9], 1000)
 })

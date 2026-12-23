@@ -26,21 +26,22 @@ import {
 } from './waterTargetSizeCases.ts'
 
 /** A horizontal rectangle of `width` by `depth` metres centred on (`x`, `y`, `z`), facing up, worn with `paint`. */
-function flat(width: number, depth: number, [x, y, z]: readonly number[], paint: Material) {
+export function flat(width: number, depth: number, [x, y, z]: readonly number[], paint: Material) {
   const mesh = object.mesh(geometry.plane(width, depth), paint)
   mesh.rotation.x = -HALF_PI
   mesh.position.set(x!, y!, z!)
   return mesh
 }
 
-/** Pure water, absorbing and nothing else, polished. */
-function waterMaterial() {
+/** Pure water of index `index`, absorbing `absorption` per centimetre and nothing else, polished. */
+export function waterMaterial(absorption: readonly [number, number, number], index: number) {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(0, 0, 0))
   g.output('opacity', g.constant(0))
   g.output('scatteringCoefficients', g.constant(0, 0, 0))
-  g.output('absorptionCoefficients', g.constant(...WATER.absorption))
+  g.output('absorptionCoefficients', g.constant(...absorption))
   g.output('roughness', g.constant(0.05))
+  g.output('refraction', g.constant(index))
   return material.meshStandard({ graph: g })
 }
 
@@ -61,7 +62,7 @@ function build(world: World, kase: TargetSizeCase | undefined) {
       heightFog: FOG as { color: [number, number, number]; density: number },
     }
   world.thinWater = { thinWaterReflection: 'disabled', ...kase.settings }
-  world.scene.add(flat(40, 40, [0, WATER.height, 0], waterMaterial()))
+  world.scene.add(flat(40, 40, [0, WATER.height, 0], waterMaterial(WATER.absorption, WATER.index)))
 }
 
 /** What a world showed: its canvas (RGBA, bottom row first), the size its image was drawn at, the water's passes and
@@ -78,22 +79,15 @@ export interface Shown {
 
 /** The world of `kase` on the display `view`, the dry floor where there is none, drawn until its image is held, at the
  *  scale it starts from then at the display's own where the case names one. */
-async function show(
+function show(
   name: string,
   view: keyof typeof VIEWS,
   kase: TargetSizeCase | undefined,
   watch: ReturnType<typeof watchDevices>,
 ): Promise<Shown> {
-  const { scale, canvas: size } = VIEWS[view],
+  const { scale, canvas } = VIEWS[view],
     look = { eye: [0, EYE, 0], at: [0, 0, 0] }
-  const { world, canvas, ready } = flatWorld('#000000', { renderScale: kase?.from ?? scale }, size)
-  ;(canvas as unknown as { readable: boolean }).readable = true
-  const heard = () => {
-    const { errors, passes } = watch.take()
-    return { errors, passes: passes.filter((label) => label.startsWith('Trillion3D water')) }
-  }
-  try {
-    await ready
+  return shown(name, canvas, kase?.from ?? scale, watch, async (world) => {
     build(world, kase)
     world.camera.up.set(0, 0, -1)
     await frame(world, look)
@@ -101,6 +95,27 @@ async function show(
       world.renderScale = scale
       await frame(world, look)
     }
+  })
+}
+
+/** A world of its own on a display of `size`, at the scale `renderScale`, that `draw` fills and draws until its image is held:
+ *  what it shows then. */
+export async function shown(
+  name: string,
+  size: readonly [number, number],
+  renderScale: number,
+  watch: ReturnType<typeof watchDevices>,
+  draw: (world: World) => Promise<void>,
+): Promise<Shown> {
+  const { world, canvas, ready } = flatWorld('#000000', { renderScale }, size)
+  ;(canvas as unknown as { readable: boolean }).readable = true
+  const heard = () => {
+    const { errors, passes } = watch.take()
+    return { errors, passes: passes.filter((label) => label.startsWith('Trillion3D water')) }
+  }
+  try {
+    await ready
+    await draw(world)
     const pixels = [...(await canvasImage(world))],
       { width, height } = world.canvas,
       last = lastFrameOf(world)

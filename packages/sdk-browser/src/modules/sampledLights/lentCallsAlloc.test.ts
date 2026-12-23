@@ -10,14 +10,13 @@ import assert from 'node:assert/strict'
 import { encodeHairSamples, sampledTranslucencyCells } from './sampledOutputs.ts'
 
 test('the lent calls asked each image pass their arguments on, allocating nothing', () => {
-  const args = Array.from({ length: 8 }, () => ({})) as unknown as Parameters<
+  const args = Array.from({ length: 7 }, () => ({})) as unknown as Parameters<
     typeof encodeHairSamples
   >
   const cells = [{}, {}, {}, [], 4] as unknown as Parameters<typeof sampledTranslucencyCells>
   let answered = 0
   const bytes = grown(() => {
-    if (encodeHairSamples(args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7]))
-      answered++
+    if (encodeHairSamples(args[0], args[1], args[2], args[3], args[4], args[5], args[6])) answered++
     if (sampledTranslucencyCells(cells[0], cells[1], cells[2], cells[3], cells[4])) answered++
   }, [encodeHairSamples, sampledTranslucencyCells])
   assert.equal(answered, 0, 'none while the code is absent')

@@ -518,6 +518,10 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
    *  fixed time step (`MeasuredWorldOptions.fixedTimeStep`, set by tests), which lives the step each frame whatever the wall clock, and in
    *  reference mode (`MeasuredWorldOptions.reference`), where it stands while a capture draws; else the wall clock. */
   worldImageClock?: boolean
+  /** Whether the session is in reference mode (`MeasuredWorldOptions.reference`): what fades in on the image's own clock is drawn whole at
+   *  once, since that clock stands while a capture draws and the fade would stay at its start in every sample; and no
+   *  loading mist stands, a capture's samples being the main view's own frames. */
+  reference?: boolean
   stageProfile?: boolean // Off by default; the bench and harness time the frame steps.
   feedbackTargetAB?: boolean
   /** A still view's temporal pass drawn every frame once its history is whole, never held on the

@@ -3,7 +3,7 @@ import { cubeCaptureReadOf } from '../cubeCapture/captureRead.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
-import { namedEntries } from '../../gpu/core/computeBindings.ts'
+import { namedEntries, withoutBindings } from '../../gpu/core/computeBindings.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { cloudShadowBindEntries } from '../atmosphere/cloudShadowRead.ts'
 import { cloudShadowStandIn } from '../atmosphere/cloudShadowStandIn.ts'
@@ -913,7 +913,7 @@ function bindLitGroups(
 }
 
 /** The group of the pass that lights the strands' samples: the local lights' resources with the strands' masks at the ranks
- *  of the surfaces' (the sun's mask and the local lights' mask the shadows are read at), and the clouds' shade. */
+ *  of the surfaces' (the sun's mask and the local lights' mask the shadows are read at), and the clouds' shade, without the toon buffer (`hairLayoutEntries`). */
 function hairGroup(
   p: LitState,
   shared: SharedBindings,
@@ -938,11 +938,14 @@ function hairGroup(
   named[n++] = cloudShadow.sampler
   if (named.length !== n) named.length = n
   return p.groups.hair.get(named, () => [
-    ...localEntries(
-      p,
-      { ...shared, shadows: { ...shared.shadows, pagedShadowSunMask: suns } },
-      { ...r, mask: locals },
-      fallback,
+    ...withoutBindings(
+      localEntries(
+        p,
+        { ...shared, shadows: { ...shared.shadows, pagedShadowSunMask: suns } },
+        { ...r, mask: locals },
+        fallback,
+      ),
+      [DEFERRED_BINDINGS.toonTables],
     ),
     ...cloudShadowBindEntries(DEFERRED_CLOUD_SHADOW_BINDINGS, cloudShadow),
   ])
