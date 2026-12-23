@@ -4,8 +4,8 @@
  * actor, a root drawn at other distances. The diff of the instances' boxes (`castDiff.ts`) sees a placement move, appear or leave; it cannot see a cluster's shadow
  * change where it stands, so the cluster's sphere is boxed here (`growClusterBox`) and entered into
  * the world's changes (`WebgpuLightState.changes`), which the invalidation reads beside the diff's
- * list. Streaming declares one thing, apart (`shadowsFollowFiner`): a cluster whose finer group came
- * in, for the pages it was drawn into for want of that group. A cluster that leaves, or a colour tile
+ * list. Streaming declares one thing, apart (`shadowsFollowFiner`, `finerBoxes.ts`): a cluster whose
+ * finer group came in, for the pages that lack that group. A cluster that leaves, or a colour tile
  * that arrives, declares nothing.
  */
 import { boxEmpty, boxesOverlap, boxUnion } from '../../../../../math/src/geometry/box.ts'
@@ -22,14 +22,10 @@ export type FollowRuntime = Pick<WebgpuPagesRuntime, 'lights' | 'layout'> & {
   run?: Pick<WebgpuPagesRuntime['run'], 'gpuSelection'>
 }
 
-/** Enters the flat box `box` into `list` — the world's changes (`WebgpuLightState.changes`) or the
- *  finer groups' (`WebgpuLightState.finer`) —, for the moving casters' layer alone where `movingOnly`. */
-function enterBox(
-  list: FollowRuntime['lights']['changes'],
-  box: Float64Array,
-  movingOnly: boolean,
-) {
-  list.worldChanged(box.subarray(0, 3), box.subarray(3, 6), movingOnly)
+/** Enters the flat box `box` into the world's changes (`WebgpuLightState.changes`), for the moving
+ *  casters' layer alone where `movingOnly`. */
+function changeBox(lights: FollowRuntime['lights'], box: Float64Array, movingOnly: boolean) {
+  lights.changes.worldChanged(box.subarray(0, 3), box.subarray(3, 6), movingOnly)
 }
 
 /** The box of the resident clusters of each root that `wants` names, one a root: scratch, rewritten
@@ -60,8 +56,7 @@ function declareResident(rt: FollowRuntime, wants: (rec: PageRec) => boolean) {
     }
     growClusterBox(rec, layout.selectionRoots, box, rank)
   }
-  for (const [rank, box] of perRoot)
-    enterBox(lights.changes, box, lights.mobility.cachedDynamic(rank))
+  for (const [rank, box] of perRoot) changeBox(lights, box, lights.mobility.cachedDynamic(rank))
   perRoot.clear()
 }
 
@@ -95,7 +90,7 @@ export function shadowsFollowCells(rt: FollowRuntime) {
   let open = false,
     movingRun = false
   const flush = () => {
-    if (open) enterBox(lights.changes, run, movingRun)
+    if (open) changeBox(lights, run, movingRun)
     open = false
   }
   selection.switchedPages((world, rank) => {
@@ -115,36 +110,6 @@ export function shadowsFollowCells(rt: FollowRuntime) {
     }
   })
   flush()
-}
-
-/** The box of a cluster whose finer group came in: scratch. */
-const coarser = new Float64Array(6)
-/** The box that holds the world. */
-const WORLD = Float64Array.of(-Infinity, -Infinity, -Infinity, Infinity, Infinity, Infinity)
-
-/**
- * The clusters whose finer group came in since the last image (`GpuSelection.finer`): the box of each,
- * where it casts, is entered into `lights.finer`. A shadow page such a cluster was drawn into for want
- * of that group is marked as waiting (`PAGED_SHADOW_META_DEFERRED`) and drawn again under the box, once;
- * a page that waits for nothing keeps its cache. It is the coarser cluster's box, not the finer ones':
- * the pages that hold it are those that change. More clusters than a frame names apart are one box
- * holding the world: every page that waits. Nothing named, nothing is walked.
- */
-export function shadowsFollowFiner(rt: FollowRuntime) {
-  const { lights, layout } = rt,
-    selection = rt.run?.gpuSelection
-  if (!selection || !lights.store.count) return
-  const apart = selection.finer.take((world, rank) => {
-    const root = layout.selectionRoots[world],
-      rec = layout.recordOf(layout.placement.baseOfRoot[world] + rank)
-    if (!rec || root.parked || !castsIntoMaps(rec)) return
-    boxEmpty(coarser, 0)
-    growClusterBox(rec, layout.selectionRoots, coarser, world)
-    enterBox(lights.finer, coarser, lights.mobility.cachedDynamic(world))
-  })
-  if (apart) return
-  lights.finer.settled()
-  enterBox(lights.finer, WORLD, false)
 }
 
 /** The box of a root drawn at other distances, grown by its reach: scratch. */
@@ -173,5 +138,5 @@ export function shadowsFollowDrawDistance(rt: FollowRuntime, rank: number) {
     reached[k] = box[k] - reach
     reached[3 + k] = box[3 + k] + reach
   }
-  enterBox(lights.changes, reached, movingOnly)
+  changeBox(lights, reached, movingOnly)
 }

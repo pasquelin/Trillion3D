@@ -228,9 +228,9 @@ fn pagedShadowCarryPages(@builtin(global_invocation_id) index:vec3u){
  }
  if(keepsPage){
   // The stale bits the invalidation set on last frame's requests join the page's words, the finer
-  // level come in with them, on a page that waits for one alone.
+  // level come in with them, on a page that waits for one alone: marked as drawn, or told as staled.
   let prevRequest=pagedShadowPrevPageRequestsLoad(pagedShadowTableIndex(prevEntry.tableXY));
-  let awaited=select(0u,PAGED_SHADOW_META_FINER,(prevInfo.flags&PAGED_SHADOW_META_DEFERRED)!=0u);
+  let awaited=select(0u,PAGED_SHADOW_META_FINER,((prevInfo.flags|prevRequest)&PAGED_SHADOW_META_DEFERRED)!=0u);
   let staleBits=prevRequest&(PAGED_SHADOW_META_ANY_STALE|awaited);
   if(staleBits!=0u){
    pagedShadowPoolPageInfo[poolIndex].flags=prevInfo.flags|staleBits;
@@ -274,8 +274,10 @@ fn pmKeepInvalidated(prevMeta:u32,requestFine:u32,projection:PagedShadowProjecti
  }
  // A page a cluster was drawn into for want of its finer level waits until that level comes in: it
  // is then drawn again, both layers, within the frame's budget; over it, it tries again. A coarse page
- // that keeps its dynamic layer is drawn again as for a static change: what it shows stands still.
- if((prevMeta&PAGED_SHADOW_META_FINER)!=0u&&!skipInvalidation&&!projection.distant){
+ // that keeps its dynamic layer is drawn again as for a static change: what it shows stands still. One drawn
+ // again whole all the same — staled, or asked fine where it was coarse — takes none of the budget.
+ let drawnWhole=(marks&PAGED_SHADOW_PAGE_STATIC_STALE)!=0u||requestFine!=(prevMeta&PM_REQUEST_MASK);
+ if((prevMeta&PAGED_SHADOW_META_FINER)!=0u&&!skipInvalidation&&!projection.distant&&!drawnWhole){
   if(pagedShadow.deferredBudget<0||(pagedShadow.deferredBudget>0&&atomicAdd(&pagedShadowRasterMarks[pagedShadow.poolPages*PAGED_SHADOW_DIRTY_SLICES],1u)<u32(pagedShadow.deferredBudget))){
    marks|=PAGED_SHADOW_PAGE_ANY_STALE;
   }

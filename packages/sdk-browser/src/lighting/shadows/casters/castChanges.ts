@@ -42,9 +42,12 @@ export const CAST_SEEN = 1,
  *  `pagedShadowStaleBoxPages`). */
 export const CAST_TRAIL = 1
 /** The bit of a CPU box's facts that says it is a cluster's whose finer group came in: only the pages
- *  that wait for one are drawn again (`shadowsFollowFiner`, `followChanges.ts`). No placement's offset
+ *  that wait for one are drawn again (`shadowsFollowFiner`, `finerBoxes.ts`). No placement's offset
  *  fact holds it. */
 export const CAST_FINER = 8
+/** The bit of such a box that says it holds the finer shapes where they reach out of the coarser ones: a
+ *  page it touches lacks them, waiting or not. */
+export const CAST_REACH = 32
 /** The words of a placement's state that hold its swept box: its minimum, then its maximum. */
 export const CAST_SWEPT_MIN = 17,
   CAST_SWEPT_MAX = 20

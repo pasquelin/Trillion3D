@@ -26,21 +26,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
-import { handle, lightView, record, run, tables, use } from './boxCullTables.fixture.ts'
-import { UNBOUNDED_EXTENT } from '../../../../geometry/dag/placement/rootReach.ts'
-import { castInvalidationWgsl } from './castInvalidationWgsl.ts'
+import { record, run, tables, use } from './boxCullTables.fixture.ts'
+import { INVALIDATION, invalidationCase } from './invalidationCase.fixture.ts'
 import { bitsDigest, inputs } from '../../../../lighting/shadows/pagedShadow/bitsDigest.fixture.ts'
-import { pagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
-import { LIGHT_KIND } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 
-const INVALIDATION = castInvalidationWgsl(
-  pagedShadowLayout({
-    coverMode: 'suns',
-    fullMapCapacity: 63,
-    occlusion: false,
-  }),
-)
-const LOCAL_KINDS = [LIGHT_KIND.point, LIGHT_KIND.spot, LIGHT_KIND.rect]
 const CASES = 12000
 /** The digest of every case's writes (`bitsDigest`). */
 const GOLDEN = '9f80333740e68c772402019175d367c602fc79c4f6f2cd3ba94070ecb0492101'
@@ -77,60 +66,14 @@ const {
   PAGED_SHADOW_BOX_MOVING,
   PAGED_SHADOW_BOX_TRAIL,
   PAGED_SHADOW_BOX_FINER,
+  PAGED_SHADOW_BOX_REACH,
+  PAGED_SHADOW_META_DEFERRED,
   PAGED_SHADOW_META_FINER,
   PAGED_SHADOW_PAGE_FINE,
 } = wgslConstants(INVALIDATION)
 
-/** Case `k`'s light and box, drawn from its seed: the map's projection data and the instance, as the
- *  golden and the receiver-cover test hand them to `pagedShadowStaleBoxPages`. */
-function invalidationCase(k: number) {
-  // Two cases in three about the light, their values in a few metres; the third drawn whole.
-  const d = inputs(3 * 10 ** 5 + k, { edge: k % 3 ? 64 : 8 }),
-    light = lightView(d, k),
-    about = k % 3 !== 0
-  const near = (n: number) => d.vec(n, () => (about ? Math.fround((d.random() - 0.5) * 16) : d.f()))
-  const low = () => d.vec(3, () => Math.fround(d.random() * 1e-3))
-  const pd = {
-    // A local light's kind: a point, a spot or a rectangle (`LIGHT_KIND`), never a sun's.
-    lightKind: light.directional ? LIGHT_KIND_DIRECTIONAL : LOCAL_KINDS[d.int(1, 3) - 1],
-    originShiftHigh: near(3),
-    originShiftLow: low(),
-    handle: handle(d),
-    lightRange: about ? d.int(1, 40) : d.f(),
-    shiftedToMapUv: light.uv,
-    lightViewToClip: light.viewToClip,
-    uncached: d.bool(),
-    levelsLeft: d.int(-1, 3),
-    finestMip: d.int(0, 7),
-    coarseDynamicCached: d.bool(),
-    levelShapeCutoffSq: d.f(),
-    viewSlot: 0,
-    wpoThreshold: 0,
-    useCover: false,
-  }
-  // A change's box: its centre, its half extent along the world's axes — finite, as a record's
-  // is: past f32 math the list holds the unbounded box (`UNBOUNDED_EXTENT`).
-  const centre = near(3),
-    dynamic = d.bool(),
-    extent = near(3).map((x) => (Number.isFinite(x) ? Math.abs(x) : UNBOUNDED_EXTENT))
-  // Along the world's axes: the half axes are the extent on the diagonal.
-  const inst = {
-    centre,
-    flags: dynamic ? PAGED_SHADOW_BOX_MOVING : 0,
-    axisX: [extent[0], 0, 0],
-    axisY: [0, extent[1], 0],
-    axisZ: [0, 0, extent[2]],
-    views: 0xffffffff,
-    offsetBits: 0,
-    offsetDisableSq: 0,
-  }
-  // A distant light's map (its record's flag, a local light's alone) is one page, its last mip; another light's finest mip may be the last too.
-  // Drawn from a stream of its own, so that every other value of the case keeps the draw it had.
-  const distant = pd.lightKind !== LIGHT_KIND_DIRECTIONAL && inputs(7 * 10 ** 5 + k).int(0, 7) === 0
-  return { pd: { ...pd, finestMip: distant ? 7 : pd.finestMip, distant }, inst }
-}
-
 const STALE_NAMES = [
+  ...['pagedShadowAsksFiner', 'pagedShadowViewLens', 'edgeScalesAt'],
   ...HELPERS,
   ...[
     'pagedShadowBoxCullPoint',
@@ -275,26 +218,40 @@ test('a mover’s trail stales the coarse pages a static box stales, in the maps
   assert.ok(coarse > 0 && fine > 0, `coarse pages ${coarse}, fine pages ${fine} left out`)
 })
 
-// A cluster whose finer group came in touches the pages it would stale, and tells them that alone: the
-// carry draws again those that wait for a finer level (`../finerArrival.test.ts`). A distant light's one page
-// takes its turn instead.
-test('the box of a cluster whose finer group came in tells the pages it touches, and stales none', () => {
+// A cluster whose finer group came in is told to every page of its box, whichever layer its object is cached
+// in — over a receiver cover, in a coarse page that keeps its dynamic layer —: the pages a static box
+// stales. Its finer shapes' box says besides that the page waits. A mip that leaves the error is told
+// nothing, nor a distant light's one page, which takes its turn.
+test('the box of a cluster whose finer group came in tells the pages it touches where they ask it, and stales none', () => {
   const is = run(INVALIDATION, STALE_NAMES, logged(INVALIDATION))
+  // Looked for in every page: a cluster's size does not make its object fine.
+  const whole = run(INVALIDATION, STALE_NAMES, {
+    ...logged(INVALIDATION),
+    pagedShadowIsFineCaster: () => false,
+  })
   const told = { sun: 0, local: 0 }
+  // The lights that see something: a third of the cases' matrices are no view's.
   for (let k = 0; k < CASES / 4; k++) {
-    const { pd, inst } = invalidationCase(k)
-    const writes = (flags: number) => {
+    if (k % 3 === 0) continue
+    const drawn = invalidationCase(k),
+      pd = { ...drawn.pd, uncached: false, useCover: k % 2 === 0 }
+    const writes = (flags: number, finerError = 0, kernel = is) => {
       const now = use(tables(k, inputs(k)))
-      is.pagedShadowStaleBoxPages(pd, { ...inst, flags })
+      kernel.pagedShadowStaleBoxPages(pd, { ...drawn.inst, flags, finerRadius: 0, finerError })
       return now.writes.filter((entry) => typeof entry[0] === 'number') as number[][]
     }
-    for (const layer of [0, PAGED_SHADOW_BOX_MOVING]) {
-      const expected = pd.distant
-        ? []
-        : writes(layer).map(([x, y]) => [x, y, PAGED_SHADOW_META_FINER])
-      assert.deepEqual(writes(layer | PAGED_SHADOW_BOX_FINER), expected, `case ${k}`)
-      told[pd.lightKind === LIGHT_KIND_DIRECTIONAL ? 'sun' : 'local'] += expected.length
-    }
+    const still = pd.distant ? [] : writes(0, 0, whole)
+    for (const layer of [0, PAGED_SHADOW_BOX_MOVING])
+      for (const [reach, bits] of [
+        [0, PAGED_SHADOW_META_FINER],
+        [PAGED_SHADOW_BOX_REACH, PAGED_SHADOW_META_FINER | PAGED_SHADOW_META_DEFERRED],
+      ]) {
+        const flags = layer | PAGED_SHADOW_BOX_FINER | reach
+        const expected = still.map(([x, y]) => [x, y, bits >>> 0])
+        assert.deepEqual(writes(flags, Infinity), expected, `case ${k}`)
+        if (pd.lightKind === LIGHT_KIND_DIRECTIONAL) assert.deepEqual(writes(flags, 0), [])
+      }
+    told[pd.lightKind === LIGHT_KIND_DIRECTIONAL ? 'sun' : 'local'] += still.length
   }
   assert.ok(told.sun > 0 && told.local > 0, `pages told: ${JSON.stringify(told)}`)
 })

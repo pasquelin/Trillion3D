@@ -2,17 +2,19 @@
 // by side along x, the shipped steps in their order — the residency upload names the coarser clusters,
 // their boxes are declared, the stale tells the pages under them, the carry and the keep rule say which
 // are drawn again, the cull's verdict draws them and the fold keeps the mark of a page drawn behind. The
-// stale's page walk is replaced by an overlap along x (its own test:
+// stale's projection is replaced by an overlap along x (its own test:
 // `invalidation/boxCullInvalidation.test.ts`).
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { pagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
 import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { createShadowChanges } from '../../../../../sdk-core/src/scene/light/shadow/changes.ts'
+import type { FollowRuntime } from '../../../lighting/shadows/casters/followChanges.ts'
 import {
+  createFinerBoxes,
   shadowsFollowFiner,
-  type FollowRuntime,
-} from '../../../lighting/shadows/casters/followChanges.ts'
+} from '../../../lighting/shadows/casters/finerBoxes.ts'
 import { dagFixture } from '../../../geometry/selection/dag.fixture.ts'
 import { packed } from '../../../geometry/dag/selection/selectionHelpers.fixture.ts'
 import { dagPageUrls } from '../../../geometry/dag/pack/pack.fixture.ts'
@@ -35,7 +37,17 @@ const STALE = castInvalidationWgsl(LAYOUT)
 const CULL = pagedShadowRenderCullWgsl(LAYOUT)
 const K = wgslConstants(KERNELS.keepPages.code)
 const C = wgslConstants(CULL)
-const { PAGED_SHADOW_BOX_FINER } = wgslConstants(STALE)
+const STALE_NAMES = [
+  ...['pagedShadowStaleCasts', 'pagedShadowStaleBoxPages', 'pagedShadowAsksFiner', 'edgeScalesAt'],
+  ...['pagedShadowCachesAsStatic', 'pagedShadowOffsetAllowed', 'pagedShadowMarkStale'],
+]
+const IDENTITY = new Mat(Array.from({ length: 16 }, (_, k) => (k % 5 ? 0 : 1)))
+/** The previous frame's record of a sun's map of one mip. */
+const SUN = {
+  ...{ lightKind: wgslConstants(STALE).LIGHT_KIND_DIRECTIONAL, viewSlot: 0, wpoThreshold: 0 },
+  ...{ originShiftHigh: [0, 0, 0], originShiftLow: [0, 0, 0], lightViewToClip: IDENTITY },
+  ...{ finestMip: 0, levelsLeft: 1, useCover: false, uncached: false },
+}
 const SLICES = K.PAGED_SHADOW_DIRTY_SLICES
 const PAGES = 4
 /** Page `p` covers the middle of leaf `p`, clear of its neighbours' bounding spheres. */
@@ -51,21 +63,25 @@ interface Frame {
   budget?: number
   /** The pages this frame asks; every one by default. */
   asked?: number[]
+  /** The pages are asked coarse. */
+  coarse?: boolean
   /** The record of the pages' map. */
   map?: object
 }
 
 /** The pool and the scene; `frame` runs a frame and returns the pages it draws, by page the clusters
- *  each holds. */
-export function ground() {
+ *  each holds. `moving`: its object is cached as dynamic; `reaching`: the shape of `leaf1` reaches into
+ *  page 2, past its coarser cluster. */
+export function ground({ moving = false, reaching = false } = {}) {
   const { roots, dag } = packed(dagFixture())
   const names = dagPageUrls(dag)
   const upload = createDagResidencyUpload({ packed: dag, cold: () => {} })
-  const finer = createShadowChanges(64)
+  if (reaching) roots[0].pages[1].max[0] = 0.6
+  const finer = createFinerBoxes()
   const rt = {
     lights: {
       store: { count: 1 },
-      mobility: { cachedDynamic: () => false },
+      mobility: { cachedDynamic: () => moving },
       finer,
       changes: createShadowChanges(4),
     },
@@ -97,18 +113,19 @@ export function ground() {
   }
 
   /** The stale of the boxes declared, over the pages the previous frame held. */
-  function stale() {
+  function stale(map: object) {
     const boxes = pagedShadowCastBoxes(
       { acceptsInvalidations: () => true } as PagedShadowCacheManager,
       rt.lights.changes,
       finer,
     )
     finer.settled()
+    rt.lights.changes.settled()
     if (!boxes) return
     const words = new Uint32Array(boxes.words.buffer)
     const { pagedShadowStaleCasts } = shaderRun<{ pagedShadowStaleCasts(...a: unknown[]): void }>(
       STALE,
-      ['pagedShadowStaleCasts'],
+      STALE_NAMES,
       {
         ...wgslConstants(STALE),
         pagedShadowCast: { mapCount: 1, boxCount: boxes.count, useHzb: 0 },
@@ -120,19 +137,27 @@ export function ground() {
         pagedShadowProjectionData: [{}],
         arrayLength: (pointer: { get: () => unknown[] }) => pointer.get().length,
         pagedShadowHandleFromId: (id: number) => ({ id }),
-        pagedShadowProjectionOf: () => ({}),
-        pagedShadowStaleBoxPages: (
-          _: unknown,
-          box: { centre: number[]; axisX: number[]; flags: number },
-        ) => {
-          const bit =
-            box.flags & PAGED_SHADOW_BOX_FINER
-              ? K.PAGED_SHADOW_META_FINER
-              : K.PAGED_SHADOW_META_STATIC_STALE
-          for (let p = 0; p < PAGES; p++)
-            if (overlaps(p, box.centre[0] - box.axisX[0], box.centre[0] + box.axisX[0]))
-              requests[p] |= bit
+        pagedShadowProjectionOf: () => ({ ...SUN, ...map }),
+        // The box in the map: its span along x.
+        ...{ pagedShadowShiftedToClip: () => IDENTITY, pagedShadowBoxCullPoint: () => [0, 0, 0] },
+        ...{ pagedShadowClipRadius: () => 1, pagedShadowIsFineCaster: () => false },
+        pagedShadowBoxInView: (centre: number[], axisX: number[]) => ({
+          ...{ inMapView: true, min: centre[0] - axisX[0], max: centre[0] + axisX[0] },
+        }),
+        pagedShadowRectPixels: (_: unknown, box: object) => box,
+        pagedShadowMappedRectPages: (box: { min: number; max: number }) => {
+          const under = [0, 1, 2, 3].filter((p) => overlaps(p, box.min, box.max))
+          return under.length ? [under[0], 0, under[under.length - 1], 0] : [1, 0, 0, 0]
         },
+        pagedShadowTouchesMappedPage: () => true,
+        ...{ pagedShadowHzbRectOf: () => 0, pagedShadowHzbPageSeen: () => true },
+        ...{ pagedShadowTableLevelOrigin: () => 0, pagedShadowTableIndex: (at: number[]) => at[0] },
+        pagedShadowTableEntryAt: (_o: number, _m: number, tableXY: number[]) => ({ tableXY }),
+        pagedShadowPageMarkWord: ({ tableXY }: { tableXY: number[] }) => requests[tableXY[0]],
+        pagedShadowPageRequests: requests,
+        atomicOr: (at: { get(): number; set(v: number): void }, v: number) => at.set(at.get() | v),
+        // An orthographic view of one pixel a unit.
+        pagedShadowViewLens: () => ({ focal: 1, near: 0, perspective: false }),
       },
     )
     for (let thread = 0; thread < boxes.count; thread++)
@@ -160,10 +185,10 @@ export function ground() {
   }
 
   /** The keep rule; the pages it has drawn. A page never drawn is granted: its layers both stale. */
-  function keep(budget: number, asked: number[], map: object) {
+  function keep(budget: number, asked: number[], map: object, fine: number) {
     const marks = new Array<number>(PAGES).fill(0)
     requests.fill(0)
-    for (const p of asked) requests[p] = K.PAGED_SHADOW_PAGE_WANTED | K.PAGED_SHADOW_PAGE_FINE
+    for (const p of asked) requests[p] = K.PAGED_SHADOW_PAGE_WANTED | fine
     const lists = new Array<number>(4 * (PAGES + 1)).fill(0)
     const previous = [...lists]
     const { pagedShadowKeepPages } = shaderRun<{ pagedShadowKeepPages(i: object): void }>(
@@ -199,8 +224,7 @@ export function ground() {
     for (let x = 0; x < PAGES; x++) pagedShadowKeepPages({ x })
     for (const p of asked)
       if (info[p].flags === 0) {
-        info[p].flags = marks[p] =
-          K.PAGED_SHADOW_PAGE_WANTED | K.PAGED_SHADOW_PAGE_FINE | K.PAGED_SHADOW_PAGE_ANY_STALE
+        info[p].flags = marks[p] = K.PAGED_SHADOW_PAGE_WANTED | fine | K.PAGED_SHADOW_PAGE_ANY_STALE
         info[p].lastWantedStamp = stamp
       }
     return asked.filter((p) => (marks[p] & K.PAGED_SHADOW_PAGE_STATIC_STALE) !== 0)
@@ -212,7 +236,7 @@ export function ground() {
       pagedShadowRenderLodAt(cand: object, own: number, parent: number, focal: number): number
     }>(CULL, ['pagedShadowRenderLodAt', 'drawsCompared'], {
       ...C,
-      pagedShadowRenderErrorShows: (_s: number, error: number) => error > threshold,
+      pagedShadowRenderErrorShows: (_s: number, error: number) => error > 0 && error >= threshold,
     })
     const marks = PAGED_SHADOW_DEFAULT_MAPS.shadows.shadowInvalidateOnLodDelta
     for (const p of drawn) {
@@ -248,17 +272,18 @@ export function ground() {
   let threshold = 0
   return {
     holds,
-    finer,
+    /** A change of the world over the box. */
+    changed: rt.lights.changes.worldChanged,
     frame({ resident, budget = -1, asked = [0, 1, 2, 3], map = {}, ...f }: Frame = {}) {
       stamp++
       threshold = f.threshold ?? threshold
       rasterMarks[PAGES * SLICES] = 0
       if (resident)
         upload(pageResidency(Uint32Array.from(names, (url) => (resident.includes(url) ? 1 : 0))))
-      shadowsFollowFiner(rt)
-      stale()
+      shadowsFollowFiner(rt, threshold)
+      stale(map)
       carry()
-      const drawn = keep(budget, asked, map)
+      const drawn = keep(budget, asked, map, f.coarse ? 0 : K.PAGED_SHADOW_PAGE_FINE)
       raster(drawn, threshold)
       return drawn
     },
