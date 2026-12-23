@@ -9,31 +9,13 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { runPageProof, type PageProofResult } from '../../kit/device/enginePageProof.ts'
 import { linearToSrgb8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
-import { minOf } from '../../../packages/math/src/sequence/lists.ts'
-import { rgbAt } from '../rgba.fixture.ts'
-import { CASES, VIEWS, THROUGH, TOLERANCE, floorSeen } from './waterTargetSizeCases.ts'
+import { edgeOf, pixelOf } from './shownWater.ts'
+import { CASES, VIEWS, TOLERANCE, floorSeen, throughAt } from './waterTargetSizeCases.ts'
 import type { Shown } from './waterTargetSizePage.ts'
 
 interface Result extends PageProofResult {
   dry?: Shown[]
   wet?: Shown[]
-}
-
-/** The pixel of `shown` at (`x`, `y`), from its top left corner. */
-function pixelOf({ pixels, canvas }: Shown, x: number, y: number) {
-  const [width, height] = canvas!
-  return rgbAt(Uint8Array.from(pixels!), width!, x, height! - 1 - y)
-}
-
-/** Where the light of the line of pixels `at(0)`, `at(1)`…, `count` of them, first falls halfway from what it starts at to
- *  its least, in pixels and fractions of one: a bar's near edge, the same under a fog that adds its own light. */
-function edgeOf(at: (k: number) => number[], count: number) {
-  const green = Array.from({ length: count }, (_, k) => srgbToLinear(at(k)[1]! / 255)),
-    half = (green[0]! + minOf(green)) / 2
-  assert.ok(half < 0.95 * green[0]!, 'the bar is darker than the floor')
-  const k = green.findIndex((value) => value < half)
-  assert.ok(k > 0, 'the bar is seen')
-  return k - (half - green[k]!) / (green[k - 1]! - green[k]!)
 }
 
 /** The edges of the two bars in `shown`: the right one on the middle row, the bottom one on the middle column. */
@@ -71,15 +53,17 @@ function failuresOf(wet: Shown, dry: Shown) {
     [0, height! - 1],
     [width! - 1, 0],
     [0, 0],
-  ] as const)
+  ] as const) {
+    const through = throughAt((2 * x + 1 - width!) / height!, (2 * y + 1) / height! - 1)
     expect(
       x,
       y,
       fog
         ? pixelOf(wet, inward(x, width!), inward(y, height!))
-        : pixelOf(dry, x, y).map((c, i) => linearToSrgb8(srgbToLinear(c / 255) * THROUGH[i]!)),
+        : pixelOf(dry, x, y).map((c, i) => linearToSrgb8(srgbToLinear(c / 255) * through[i]!)),
       'the outermost pixel',
     )
+  }
   const stood = edgesOf(dry)
   edgesOf(wet).forEach((edge, axis) => {
     if (Math.abs(edge - stood[axis]!) > TOLERANCE.pixels)
