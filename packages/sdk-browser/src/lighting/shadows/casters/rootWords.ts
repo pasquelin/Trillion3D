@@ -40,6 +40,20 @@ const HOST_SECTIONS = [
   [ROOT_SECTION.reach, 'reach'],
 ] as const
 
+/** The cast flags of placement `rank` (`castFlagsOf`). One whose pages all blend casts nothing into
+ *  the maps — a water, a pane —: it stales none of their pages by moving. It arrives moving when a
+ *  surface of it wears an offset or a displacement and the primitives that wear one are not cached. */
+function castWordOf(rt: WebgpuPagesRuntime, source: RootWordsSource, rank: number) {
+  const root = rt.layout.selectionRoots[rank],
+    pages = root?.pages ?? [],
+    offsets = rt.vis.rootOffsets.rowOf(rank),
+    wpoMoves = !source.cachesWpo && (!!offsets?.worn || pagesDisplacementReach(pages) > 0)
+  return (
+    castFlagsOf(root, offsets, source.rests(rank), wpoMoves) |
+    (pages.length && !pages.some(castsIntoMaps) ? MOBILITY_SHADOWLESS : 0)
+  )
+}
+
 function sourceOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const built = rt.lights.mobilitySource
   if (built) {
@@ -81,19 +95,7 @@ function sourceOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
       const named = rt.vis.deformation?.tracks.named(rank)
       return named === undefined ? !lights.mobility.moves(rank) : named === -1
     },
-    castFlags: (rank) => {
-      const root = selectionRoots[rank],
-        offsets = rt.vis.rootOffsets.rowOf(rank)
-      // Blended pages that cast nothing into the maps — a water, a pane — stale none of their pages by
-      // moving. A placement arrives moving when a surface of it wears an offset or a displacement and the
-      // primitives that wear one are not cached.
-      const wpoMoves =
-        !source.cachesWpo && (!!offsets?.worn || pagesDisplacementReach(root?.pages ?? []) > 0)
-      return (
-        castFlagsOf(root, offsets, source.rests(rank), wpoMoves) |
-        (root?.pages.length && !root.pages.some(castsIntoMaps) ? MOBILITY_SHADOWLESS : 0)
-      )
-    },
+    castFlags: (rank) => castWordOf(rt, source, rank),
     disableSq: (rank) => {
       const row = rt.vis.rootOffsets.rowOf(rank)
       return row ? row.disable * row.disable : 0
