@@ -7,7 +7,15 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { KEPT } from './benchmark.fixture.ts'
-import { ADAPTER, INFO, OFF, keptLoad, settle, worldOf } from './benchmarkModule.fixture.ts'
+import {
+  ADAPTER,
+  INFO,
+  OFF,
+  keptLoad,
+  settle,
+  worldOf,
+  type Made,
+} from './benchmarkModule.fixture.ts'
 import { createPageStore } from './benchmarkSource.ts'
 
 test('a run its stop ended is asked again: a measure of its own, started once the stopped one ended', async (t) => {
@@ -112,8 +120,21 @@ test('two worlds on two devices of the adapter, in auto with nothing kept, measu
 })
 
 test('a run the page asks before the first image answers auto: no second measure once it is shown (#1720)', async (t) => {
+  // Kept for the adapter; then nowhere: a store that refuses, an adapter the device does not state.
+  const refuses = () => {
+    throw new Error('SecurityError')
+  }
+  const refused = () => ({ getItem: refuses, setItem: refuses })
+  const queue = { onSubmittedWorkDone: async () => {} }
+  const unnamed = { features: new Set(), queue }
+  for (const made of [{}, { store: refused }, { device: unnamed }]) await answersAuto(t, made)
+})
+
+/** A world under 'auto' made as `made`, whose page runs the benchmark before its first image: that
+ *  run answers the one 'auto' asked. */
+async function answersAuto(t: TestContext, made: Made) {
   const shown = createDeferred<void>()
-  const { quality: q, decided, asked } = worldOf(t, 'auto', { shown: shown.promise })
+  const { quality: q, decided, asked } = worldOf(t, 'auto', { ...made, shown: shown.promise })
   await decided() // auto's run asked, waiting for the first image
   const found = await q.benchmark()
   assert.equal(asked.loads, 1)
@@ -121,4 +142,4 @@ test('a run the page asks before the first image answers auto: no second measure
   await settle()
   assert.equal(asked.loads, 1, 'the machine, now drawing, is not measured again')
   assert.equal(q.hardware?.cpuIndex, found.cpuIndex)
-})
+}
