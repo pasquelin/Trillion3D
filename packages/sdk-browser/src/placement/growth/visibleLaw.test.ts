@@ -8,6 +8,7 @@
 // by itself, by its stand-in, or by nothing — and drawn by nothing only outside the frustum.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { gcOf } from '../../../../math/src/collector.fixture.ts'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { askNodeRoom, growing } from './growthOf.ts'
 import { startGrownCut } from './grownCutStart.ts'
@@ -100,7 +101,8 @@ test('an adopted cut holds no zero world at its first dispatch', async () => {
 
 test('in any order the events land, no member is drawn by nothing inside the frustum', async () => {
   const totals = { standIns: 0, swaps: 0, frames: 0 }
-  const failed: string[] = []
+  const failed: string[] = [],
+    collect = gcOf()
   for (let seed = 1; seed <= SEEDS; seed++) {
     const world = await visibleWorld(MEMBERS, SIDE, mulberry32(seed))
     try {
@@ -110,6 +112,8 @@ test('in any order the events land, no member is drawn by nothing inside the fru
       if (world.missing.length) failed.push(said(seed, world))
     } finally {
       world.dispose()
+      // Each seed is a whole session: left to pile up, they hold two gigabytes.
+      collect()
     }
   }
   // The fuzz reaches what it proves: placements given way to a merged mesh, cuts swapped.
