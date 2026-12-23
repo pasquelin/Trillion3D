@@ -55,7 +55,7 @@ export function refreshBlendBounds(
 }
 
 /** Whether more than its waves may move an item past its box at rest: bones, a morph, a soft body, vertices the page rewrites, or
- *  its material's offset. The frustum rejects none by its box; its order is still measured to the box's centre. */
+ *  its material's offset. The frustum rejects no such water by its box; its order is still measured to the box's centre. */
 export function outgrowsBox(item: Pick<BlendGpuItem, 'drawSource' | 'placement' | 'surface'>) {
   const node = blendNodeOf(item) as
     { skeleton?: object; morphTargetInfluences?: number[]; softSource?: object } | undefined

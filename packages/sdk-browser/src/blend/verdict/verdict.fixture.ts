@@ -14,7 +14,7 @@ import type { WebgpuBlendState } from '../state.ts'
  * drawn transmissive items in view. An item the table lists is
  * kept when drawn, and draws what the compaction counted for it (`counts`, by table rank); one it
  * does not list yet draws nothing. A transmissive item is in view unless its box lies outside the
- * frustum (`frustumExcludesBox`), or it may be moved past it (`outgrowsBox`).
+ * frustum (`frustumExcludesBox`), or it is a water that may be moved past it (`outgrowsBox`).
  */
 export function blendVerdictCpu(blendState: WebgpuBlendState, counts: ArrayLike<number> = []) {
   const items = blendState.blendGpu,
@@ -31,7 +31,7 @@ export function blendVerdictCpu(blendState: WebgpuBlendState, counts: ArrayLike<
     const excluded =
       !!box &&
       transmits &&
-      !outgrowsBox(item) &&
+      !(item.water && outgrowsBox(item)) &&
       frustumExcludesBox(planes, box[0], box[1], box[2], box[3], box[4], box[5])
     const held = listed && counts[draws[i * 4]] !== 0
     if (listed) setBit(keep, i)

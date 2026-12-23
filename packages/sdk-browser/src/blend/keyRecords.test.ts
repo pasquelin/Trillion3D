@@ -31,21 +31,22 @@ test('the box sent holds the crests, the troughs and the push aside; one no wave
   assert.deepEqual(Array.from(waved.bounds!), [-1, -1, -1, 1, 1, 1], 'its box at rest stands')
 })
 
-test('a transmissive item more than its waves may move past its box is in view wherever the box lies, its order the box still gives', () => {
+test('a water more than its waves may move past its box is in view wherever the box lies; any other transmissive item as its box says', () => {
   const away = new Float64Array([50, 50, 50, 51, 51, 51]),
-    judged = (fields: object) => {
+    judged = (more: object, water = true) => {
       const state = axisScene(lcgRandom(3), [away])
-      Object.assign(state.blendGpu[0]!, fields)
+      Object.assign(state.blendGpu[0]!, { water, drawSource: { node: { waves: null, ...more } } })
       const { inView } = gpuVerdict(state, [])
-      return [inView, Array.from(state.keyPacked.subarray(0, 6))]
-    },
-    waves = new WaterSurface(swell(0.5)),
-    node = (more: object) => ({ drawSource: { node: { waves: null, ...more } } })
-  const box = Array.from(away)
-  assert.deepEqual(judged(node({})), [0, box])
-  assert.deepEqual(judged(node({ skeleton: {} })), [1, box], 'bones')
-  assert.deepEqual(judged(node({ morphTargetInfluences: [1] })), [1, box], 'a morph')
-  assert.deepEqual(judged(node({ softSource: {} })), [1, box], 'a soft body')
-  assert.equal(judged(node({ skeleton: {}, waves }))[0], 1, 'waves over bones')
-  assert.equal(judged(node({ waves }))[0], 0, 'waves alone, their reach in the box')
+      assert.deepEqual(
+        Array.from(state.keyPacked.subarray(0, 3)),
+        [50, 50, 50],
+        'the box orders it',
+      )
+      return inView
+    }
+  assert.equal(judged({}), 0)
+  for (const more of [{ skeleton: {} }, { morphTargetInfluences: [1] }, { softSource: {} }]) {
+    assert.equal(judged(more), 1, `a water with ${Object.keys(more)}`)
+    assert.equal(judged(more, false), 0, `a visor behind the camera with ${Object.keys(more)}`)
+  }
 })
