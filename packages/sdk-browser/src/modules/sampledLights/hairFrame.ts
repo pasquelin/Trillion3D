@@ -269,8 +269,8 @@ const SAMPLE_PASS: GPUComputePassDescriptor = {
  *  tiles, the table of the fibre; made again when one moved. */
 function sampleGroup(
   device: GPUDevice,
-  held: ReturnType<typeof deviceOf>,
-  sample: ReturnType<typeof heldHairOf>['sample'],
+  held: DeviceHair,
+  sample: ProgramGroups,
   nodes: HairNodes,
   draws: GPUBuffer,
   viewBuffer: GPUBuffer,
