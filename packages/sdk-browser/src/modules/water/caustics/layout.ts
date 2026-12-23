@@ -30,8 +30,9 @@ export const CAUSTIC_SAMPLES_TEXTURE = {
   format: CAUSTIC_MAP_FORMAT,
   sampleCount: CAUSTIC_SAMPLES,
 }
-/** Quads a side of the drawn surface, and its width over the window's: the light that comes in from beside it. */
-export const CAUSTIC_QUADS = 128
+/** Quads a side of the drawn surface, and its width over the window's: the light that comes in from beside it. The fine ripples
+ *  ask for as many: of the contrast their traced rays give two metres down, 0.84, the map holds 0.55, and 0.21 by half of them. */
+export const CAUSTIC_QUADS = 256
 export const CAUSTIC_DOMAIN = 1.15
 export const CAUSTIC_FAR_SCALE = 3
 /** A wave is drawn by the quads it spans: whole from the second of these counts, not at all under the first, where the
