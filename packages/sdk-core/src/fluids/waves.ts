@@ -212,6 +212,8 @@ export class Waves {
   readonly phase: Float64Array
   /** Highest point the sum can reach above rest: `Σ Aᵢ`. */
   readonly crest: number
+  /** Farthest the sum can push a point aside from rest: `Σ Qᵢ·Aᵢ`. */
+  readonly aside: number
 
   constructor(specs: readonly WaveSpec[]) {
     const n = (this.count = specs.length)
@@ -244,6 +246,7 @@ export class Waves {
       this.phase0[i] = spec.phase ?? 0
     })
     this.crest = sum(this.amplitude)
+    this.aside = sum(this.lateral)
     this.setTime(0)
   }
 
