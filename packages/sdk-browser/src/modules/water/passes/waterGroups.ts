@@ -248,10 +248,7 @@ export function writeWaterParams(
   const { paramWords: words, paramInts: ints } = targets
   words.set(invertMatrix4(invertTo, viewProj), WATER_AT.inverseViewProjection)
   writeDepthRow(words, WATER_AT.depthRow, viewProj)
-  const eye = rt.run.gate.cam.eye
-  words[WATER_AT.eye] = eye[0]
-  words[WATER_AT.eye + 1] = eye[1]
-  words[WATER_AT.eye + 2] = eye[2]
+  words.set(rt.run.gate.cam.viewPoint, WATER_AT.eye)
   // The image lies in the corner of the targets: its size places the reads, the texture's own turns them into fractions of it.
   const [width, height] = rt.gpu.targetSize
   // The image's sides in texels of the copy, a fraction where the factor does not divide them: the passes that draw the copy

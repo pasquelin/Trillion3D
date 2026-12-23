@@ -71,7 +71,7 @@ export const WATER_REFLECTION_CODE = {
 /**
  * The water pass's view uniform: `inverseViewProjection` takes a pixel and a depth back to the world;
  * `depthRow` gives a point's linear depth, metres along the view, by its dot with the point (`writeDepthRow`), `eye`
- * the camera's place;
+ * the camera's place, `w` 1, or, in an orthographic view, the way back toward it, `w` 0 (`EngineCamera.viewPoint`);
  * `scene` the view's size in texels of the copy (`xy`) and the reciprocal of the copy's texture's own, whose
  * corner the view takes (`zw`): a fraction of the view times both is one of the texture; `bounds` the safe
  * range of fractions of the view, its rectangle inset by a guard band of 0.55 texel of the copy so that a

@@ -74,9 +74,10 @@ fn faded(value:f32,range:vec4f)->f32{
  let p=waterWorldAt(position.xy,size,linear);
  let dx=dpdxFine(p);let dy=dpdyFine(p);
  if(z<=textureLoad(opaqueDepth,at,0)){return waterMaskPack(false,0.0);}
- let toWater=p-water.eye.xyz;
- var share=faded(length(toWater),water.distanceRange);
- let V=normalize(-toWater);
+ // The way to the eye; in an orthographic view (\`water.eye.w\` 0) the same for every pixel, the distance the depth along it.
+ let toEye=water.eye.xyz-p*water.eye.w;
+ var share=faded(select(linear,length(toEye),water.eye.w!=0.0),water.distanceRange);
+ let V=normalize(toEye);
  let N=normalize(cross(dx,dy));
  share*=faded(fresnelSchlick(vec3f(0.04),1.0,abs(dot(V,N))).g,water.fresnelRange);
  let behind=textureLoad(sceneLinear,at/vec2i(i32(water.modes.w)),0).r;
