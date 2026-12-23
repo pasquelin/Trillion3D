@@ -16,7 +16,7 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
 4. scene colour, for listed tiles alone where the refraction mask limits what is read;
 5. refraction mask (`fsWaterMask`: distance, Fresnel and depth cullings, packed with a water flag);
 6. shading (`fsWater`, no blend): forward lights split into diffuse share under the base material's
-   coverage and specular share, ambient, `waterVolume` (on the bilateral read of the copy's depth, at the pixel, then where the refracted ray meets the bed, `waterBend`; sun = forward directional light), fog;
+   coverage and specular share, ambient, `waterVolume` (on the bilateral read of the copy's depth, at the pixel, then where the refracted ray meets the scene, `waterMet`; sun = forward directional light), fog;
    writes water normal, roughness, reflectance and flag beside (reflectance and flag as the bytes of
    an integer target, `rgba8uint`, `waterSpecularBytes`: the shading's five targets hold in WebGPU's
    default 32 colour bytes a sample);
@@ -30,12 +30,21 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
     (`surfaceReflection`), faded in over 50 cm above scene, dimmed by fog;
 11. water depth copied over the scene's.
 
+Refraction: the bent ray is followed under the surface on the depth copy (`waterWayWgsl.ts`), 1/180 of the
+view's height at a time, in 12 reads at most and one more to refine: a level bed whose shift is under a
+stride takes one. It stops on the first thing it meets, so an object standing in the water is drawn once,
+bent at the waterline. A place whose depth is nearer than the level surface's own there is above the
+water, and is never read. The light the surface reflects is taken off what lies behind, by the share the
+composite adds; with `thinWaterReflection: 'disabled'`, nothing is.
+
 Reflections: `waterFrontOf` asks the settings for the front layer (`resolveReflections`, `water`),
 traced at every level that traces, in blocks of the water's own side, with the reconstruction and
 denoising its settings leave on (`ReflectionSettings.frontBlock`, `frontReconstruction`,
 `frontTemporal`, `frontBilateral`, `frontSceneTraces`; the second layer's flags ride in
 `reflectionView.scene.w`, its block in `grid.w`, read by `reflectionBlock` and `reflectionDone`
-through the pipeline's `REFLECTION_LAYER`). Water code and the four `BlendGraph` outputs
+through the pipeline's `REFLECTION_LAYER`). With the denoising off, its default, nothing averages the
+rays: a hit is accepted at the middle of the noise (`reflectionEdgeNoise`), never by a draw a pixel, which
+showed as grain. Water code and the four `BlendGraph` outputs
 exist only in a scene holding water (`BlendProgramSetup.water`). Coefficients are per centimetre:
 depths are metres in the world, centimetres in the law (`WATER_CM`).
 
