@@ -111,8 +111,8 @@ export function mistStart(start: number | undefined, target: number) {
 export function loadingMistOf(rt: WebgpuPagesRuntime, eye: ArrayLike<number>) {
   // A capture, reference mode, whose captures are the main view's own frames, and a view other than
   // the page's show none: the image as the page made it.
-  if (rt.context.reference) return undefined
-  if (rt.capture.capturing || rt.views.active !== rt.views.main) return undefined
+  if (rt.context.reference || rt.capture.capturing || rt.views.active !== rt.views.main)
+    return undefined
   const held = shown.get(rt)
   const frame = rt.run.frame
   if (held?.frame !== frame) {
