@@ -106,16 +106,23 @@ function layeredValues(table: Readonly<Record<string, RenderSettingEntry>>) {
 }
 
 /** The hooks of a registry and its write: `write(name, change)` runs `change` on a layer, then the
- *  hooks of `name` if its resolved value moved. */
-function hookedWrites(resolve: (name: string) => RenderSettingValue) {
+ *  hooks of `name` if its resolved value moved, and its `sourceHooks` if the source it resolves
+ *  from did (`sourceOf`), the value the same or not. */
+function hookedWrites(
+  resolve: (name: string) => RenderSettingValue,
+  sourceOf: (name: string) => RenderSettingSource | 'default',
+) {
   const hooks = new Map<string, Set<(value: never) => void>>()
+  const sourceHooks = new Map<string, Set<() => void>>()
   const write = (name: string, change: () => void) => {
-    const before = resolve(name)
+    const before = resolve(name),
+      source = sourceOf(name)
     change()
     const after = resolve(name)
     if (after !== before) for (const hook of hooks.get(name) ?? []) hook(after as never)
+    if (sourceOf(name) !== source) for (const hook of sourceHooks.get(name) ?? []) hook()
   }
-  return { hooks, write }
+  return { hooks, sourceHooks, write }
 }
 
 /** Each source's writes by name: `count` one, `revision` how many so far, 0 before the first. */
@@ -142,7 +149,9 @@ export function createRenderSettings<T extends Readonly<Record<string, RenderSet
 ) {
   type Name = keyof T & string
   const { layers, entryOf, resolve } = layeredValues(table)
-  const { hooks, write } = hookedWrites(resolve)
+  const sourceOf = (name: string) =>
+    STRONGEST_FIRST.find((source) => layers[source].has(name)) ?? 'default'
+  const { hooks, sourceHooks, write } = hookedWrites(resolve, sourceOf)
   const { count, revision } = writeCounts<string>()
   return {
     /** The table the registry resolves. */
@@ -152,7 +161,7 @@ export function createRenderSettings<T extends Readonly<Record<string, RenderSet
     /** The strongest source holding a value of `name`, `'default'` when none does. */
     source(name: Name): RenderSettingSource | 'default' {
       entryOf(name)
-      return STRONGEST_FIRST.find((source) => layers[source].has(name)) ?? 'default'
+      return sourceOf(name)
     },
     /** Whether the layer of `source` holds a value of `name`. */
     holds(name: Name, source: RenderSettingSource) {
@@ -183,6 +192,11 @@ export function createRenderSettings<T extends Readonly<Record<string, RenderSet
       entryOf(name)
       count(source, name)
       write(name, () => layers[source].delete(name))
+    },
+    /** Calls `hook` each time the source `name` resolves from (`source`) changes. */
+    watchSource(name: Name, hook: () => void) {
+      entryOf(name)
+      sourceHooks.set(name, (sourceHooks.get(name) ?? new Set()).add(hook))
     },
     /** Calls `hook` with each new resolved value of `name`; returns its remover. */
     watch<N extends Name>(name: N, hook: (value: ValueOf<T[N]>) => void) {

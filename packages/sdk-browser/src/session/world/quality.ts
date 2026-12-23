@@ -401,11 +401,11 @@ const SHADOWS_OFF =
 /** Says, with the `indices` it was read from, that the level found switches the shadows off, each time
  *  it starts to: the page never asked it, and an image alone does not tell it from a fault. `found`
  *  says whether that level leaves none while the shadows module runs. What the page asks is its own:
- *  a value or a level (its `page` layer), a preset it names, a bound that takes the shadows from the
- *  level found. The function returned looks again, called as any of them moves. */
+ *  a value or a level (its `page` layer), a preset it names, a bound that leaves none. The function
+ *  returned looks again, called as any of them moves: a write of the setting calls it itself. */
 function shadowsOffTold(settings: WorldSettings, found: () => boolean, indices: () => unknown) {
   let off = false
-  return () => {
+  const look = () => {
     const was = off
     off =
       settings.get('shadowQuality') === 0 &&
@@ -413,6 +413,9 @@ function shadowsOffTold(settings: WorldSettings, found: () => boolean, indices: 
       found()
     if (off && !was) log.warn(SHADOWS_OFF, indices())
   }
+  settings.watch('shadowQuality', look)
+  settings.watchSource('shadowQuality', look)
+  return look
 }
 
 /**
@@ -453,12 +456,16 @@ export function createWorldQuality(
     shadowsTurned()
     if (auto()) hardware.look()
   }
+  const shadowless = (level: QualityLevel) => writer.full('shadows', level).shadowQuality === 0
   const shadowsTurned = shadowsOffTold(
     settings,
-    () => auto() && shadowsRun() && !writer.full('shadows', levelOf('shadows')).shadowQuality,
+    () => {
+      const max = state.bounds.get('shadows')?.max
+      if (!auto() || !shadowsRun() || (max && shadowless(max))) return false
+      return shadowless(levelOf('shadows'))
+    },
     hardware.indices,
   )
-  settings.watch('shadowQuality', shadowsTurned)
   const chosen = () => {
     state.preset = 'auto'
     writePreset()
