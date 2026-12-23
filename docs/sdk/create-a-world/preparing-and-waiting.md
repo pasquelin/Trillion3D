@@ -152,7 +152,8 @@ full twice as far, hides a third of what lies behind it, and draws back as the w
 colour is the sky's where an atmosphere is shown, else the view's background, laid over the page's
 own fog. Once nothing is on its way it draws back out of sight in about half a second and stands no
 more: the image is then the page's own, to the bit, and a frame pays nothing for it. A capture shows
-none.
+none, and neither does a world in [reference mode](../captures-and-image-checks.md), whatever the
+setting.
 
 A mesh that arrives after the first image appears in a screen-space dither over a fifth of a second
 instead of at once (`loadingDither`, on by default): its pixels show one after another in a
