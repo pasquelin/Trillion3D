@@ -202,12 +202,6 @@ test('the HLOD chain is the one the world’s session draws, read in O(1); its c
     actorLevel: Uint16Array.of(1, 2),
     actor: Uint8Array.of(1, 1),
   }
-  const objects = {
-    nodeStart: Uint32Array.of(0, 0, 0),
-    nodes: Uint32Array.of(),
-    actorStart: Uint32Array.of(0, 1, 1),
-    actors: Uint32Array.of(0),
-  }
   const drawn: { hold?: WorldRootsHold } = {}
   const { handle } = worldDiagnostic(
     () => null,
@@ -216,7 +210,7 @@ test('the HLOD chain is the one the world’s session draws, read in O(1); its c
     () => ({ models: [], chain: () => drawn.hold, assemblyOf: () => null }),
   )
   assert.equal(handle.hlodChain, false, 'no session: no chain')
-  drawn.hold = { dag: {}, table: { chain, objects, worldActors: ['house'] } } as never
+  drawn.hold = { dag: {}, table: { chain }, pouredBy: async () => [0] } as never
   assert.equal(handle.hlodChain, true)
   // Its HLOD 0 cell at level 0 — its own rows — and at its actor's, and the cell above.
   assert.deepEqual(await handle.hlodCellsOf('house'), [

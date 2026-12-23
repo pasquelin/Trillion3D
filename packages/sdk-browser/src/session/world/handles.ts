@@ -358,7 +358,7 @@ const hlodCellHandle = (state: DiagnosticState) => ({
     return (await families.diagnostics.load()).hlodCellInfo(hold, models, cell)
   },
   /** The HLOD cells that stand for world actor `actor` (a `.t3dworld` actor's id), each as
-   *  `hlodCell` shows it; only those of `level` when given (`hlodCellInfo.ts`, `cellsOfActor`).
+   *  `hlodCell` shows it; only those of `level` when given (`hlodCellInfo.ts`).
    *  Read once its code arrives, with the diagnostics family. */
   async hlodCellsOf(actor: string, level?: number): Promise<HlodHit[]> {
     const hold = state.world().chain()
