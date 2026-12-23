@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { PagedShadowProjectionLight } from '../../shadows/engine.ts'
+import { disposeViewStates, viewStateBytes } from '../../../frame/backend/state/viewState.ts'
 import { commitSubmitted, destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { WATER_CAUSTICS_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -14,10 +15,13 @@ import {
   imageCaustics,
   planImageCaustics,
   releaseCaustics,
+  settleCaustics,
 } from './causticsPass.ts'
+import { lendWaterCaustics, planWaterCaustics } from './causticsLent.ts'
 import { lookDown, sheet, wavesAt } from './plan.fixture.ts'
 
 installGpuGlobals()
+lendWaterCaustics(planImageCaustics)
 
 const suns = (type = 'directional') =>
   [{ type, direction: [0.48, -0.8, 0.36] }] as unknown as PagedShadowProjectionLight[]
@@ -39,17 +43,21 @@ function sessionOf(settings: Record<string, unknown> = { thinWaterCaustics: true
       })
       .createView({ dimension: layers === undefined ? '2d-array' : '2d' })
   const context: Record<string, unknown> = { ...settings }
+  const share = { device, depthView: texture('depth32float', 1), targetSize: [640, 640] },
+    main = { gpu: share }
   const rt = {
     context,
+    views: { main, active: main, persistent: [] },
     vis: {},
-    gpu: { device, depthView: texture('depth32float', 1), targetSize: [640, 640] },
+    gpu: share,
     run: { gate: { resourcesChanged() {} }, frame: 0 },
     blendState: { waterItems: items },
   } as unknown as WebgpuPagesRuntime
   /** The next image planned: what its sun's pass reads, none where nothing is drawn. */
   const ask = (lights = suns()) => {
     rt.run.frame++
-    planImageCaustics(rt, device, cam, projection, lights)
+    planWaterCaustics(rt, device, cam, projection, lights)
+    settleCaustics(rt)
     return imageCaustics(rt)
   }
   /** The commands of the caustics the planned image records. */
@@ -138,4 +146,15 @@ test('released at the close of its session, the caustics leave nothing on the de
   destroyRetired(session.device)
   const left = madeAlive(session.gpu, (label) => !!label?.startsWith(WATER_CAUSTICS_PASS))
   assert.deepEqual(left, [])
+})
+
+test('its view closed, the caustics leave nothing on the device, nor in the bytes the view counts', async () => {
+  const session = sessionOf()
+  await session.landed()
+  assert.ok(viewStateBytes(session.rt.gpu) > 13e6, 'the map and its samples counted')
+  const before = session.gpu.destroyed.length
+  disposeViewStates(session.rt.gpu)
+  destroyRetired(session.device)
+  assert.equal(session.gpu.destroyed.length - before, 6)
+  assert.equal(viewStateBytes(session.rt.gpu), 0)
 })

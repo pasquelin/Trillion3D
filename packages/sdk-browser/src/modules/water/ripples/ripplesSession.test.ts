@@ -8,7 +8,9 @@ import {
 } from '../../../diagnostic/time/stage/passLabels.ts'
 import { drawnUntil, servedFamily, servedRun } from '../../../frame/slots/passSlot.fixture.ts'
 import { WaterSurface } from '../../../../../sdk-core/src/fluids/waterSurface.ts'
+import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { blendNodeOf } from '../../../placement/hidden.ts'
+import { madeAlive } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { loadWaterCode } from '../kit.fixture.ts'
 import { waterSession } from '../waterSession.fixture.ts'
 import { WATER_AT } from '../waterLayout.ts'
@@ -76,5 +78,27 @@ test('by default: no image, no program and no word of them, whatever the waterâ€
     assert.ok(!session.rt.vis.blendPipelines?.world.ripples)
     assert.deepEqual(slideOf(session), [0, 0, 0, 0])
     assert.ok(!session.gpu.textures.some(({ label }) => label === WATER_RIPPLES_PASS))
+  })
+})
+
+test('turned off: their images and uniform are given back once no program in place reads them, then made again', async () => {
+  await overCalmWater({ thinWaterRipples: true }, async (session) => {
+    const { gpu, rt, rules } = session,
+      rippled = () => !!rt.vis.blendPipelines?.world.ripples
+    const held = () => {
+      destroyRetired(rt.gpu.device!)
+      return madeAlive(gpu, (label) => label === WATER_RIPPLES_PASS).length
+    }
+    await drawnUntil(session, () => made(session) === 1, 60)
+    assert.equal(held(), 2, 'the texture of the images, and the uniform')
+    rules.setThinWater('thinWaterRipples', false)
+    await drawnUntil(session, () => !rippled(), 60)
+    assert.ok(!rippled())
+    await session.draw(2)
+    assert.equal(held(), 0)
+    assert.equal(made(session), 1, 'not made again for the programs that left')
+    rules.setThinWater('thinWaterRipples', true)
+    await drawnUntil(session, () => made(session) === 2, 60)
+    assert.equal(held(), 2)
   })
 })

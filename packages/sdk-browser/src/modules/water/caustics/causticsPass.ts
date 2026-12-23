@@ -6,12 +6,14 @@ import {
 } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { Written } from '../../../frame/frameRecord.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { viewKey } from '../../../frame/backend/state/viewKey.ts'
+import { releaseEveryView } from '../../../frame/backend/state/view.ts'
+import { viewState } from '../../../frame/backend/state/viewState.ts'
 import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { commitOnSubmit, retire } from '../../../gpu/core/frameRetire.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { arrayView, layerLevelView } from '../../../gpu/core/textureViews.ts'
+import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { storageBuffer } from '../../../gpu/core/storageBuffer.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
@@ -23,6 +25,7 @@ import type { PagedShadowProjectionLight } from '../../shadows/engine.ts'
 import { encodeWaterLevels, waterLevelGroups } from '../levels.ts'
 import { imageRipples } from '../ripples/ripples.ts'
 import { causticKit, type CausticKit } from './causticKit.ts'
+import { waterCausticsOn } from './causticsLent.ts'
 import { planCaustics, type CausticPlan, type CausticView } from './causticPlan.ts'
 import {
   CAUSTIC_DRAW_BINDINGS as D,
@@ -80,7 +83,21 @@ interface Held extends CausticPlan {
   seen: number
 }
 
-const views = new WeakMap<object, Held>()
+const TEXTURE_BYTES = [CAUSTIC_MAP_TEXTURE, CAUSTIC_SAMPLES_TEXTURE].reduce(
+  (sum, texture) => sum + textureBytesOf(texture)!,
+  0,
+)
+/** Each view's caustics, given back with the view, retired with the image that may still name them. */
+const views = viewState<Held>(
+  ({ device, texture, samples, mapBuffer, viewBuffer, reachBuffer, waveBuffer }) => {
+    for (const resource of [texture, samples, mapBuffer, viewBuffer, reachBuffer, waveBuffer])
+      if (resource) retire(device, resource)
+  },
+  ({ mapBuffer, viewBuffer, reachBuffer, waveBuffer }) =>
+    TEXTURE_BYTES + mapBuffer.size + viewBuffer.size + reachBuffer.size + (waveBuffer?.size ?? 0),
+)
+/** The sessions a view of which made its caustics since they were last given back (`settleCaustics`). */
+const holding = new WeakSet<WebgpuPagesRuntime>()
 
 /** What an image names before its first plan. */
 const NO_CAMERA: CausticView['cam'] = {
@@ -305,20 +322,17 @@ export function planImageCaustics(
   projection: Float64Array,
   lights: readonly PagedShadowProjectionLight[],
 ) {
-  // Off, the default: nothing is made, and what an earlier image made is given back.
-  if (!readThinWaterSetting(rt, 'thinWaterCaustics')) {
-    releaseCaustics(rt.gpu)
-    return
-  }
   const sun = lights[0],
     depth = rt.gpu.depthView
   if (sun?.type !== 'directional' || !depth) return
   const ripples = imageRipples(rt, device),
     kit = causticKit(device, !!ripples)
   if (!compiledOrSwapped(device, kit.programs, rt.run.gate, CAUSE.programLanded)) return
-  const key = viewKey(rt.gpu)
-  let held = views.get(key)
-  if (held?.device !== device) views.set(key, (held = makeHeld(device, kit)))
+  let held = views.get(rt.gpu)
+  if (held?.device !== device) {
+    views.set(rt.gpu, (held = makeHeld(device, kit)))
+    holding.add(rt)
+  }
   const { image } = held
   held.kit = kit
   held.ripples = ripples
@@ -338,7 +352,7 @@ export function planImageCaustics(
 
 /** The caustics planned for this image, none where it planned none. */
 const plannedOf = (rt: WebgpuPagesRuntime) => {
-  const held = views.get(viewKey(rt.gpu))
+  const held = views.get(rt.gpu)
   return held?.planned === rt.run.frame ? held : undefined
 }
 
@@ -351,20 +365,13 @@ export function encodeCaustics(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
   if (held) drawMap(encoder, held.kit, held, held.image.depth!)
 }
 
-/** The caustics a view holds given back, retired with the image that may still name them. Whether it held any. */
-export function releaseCaustics(gpu: Parameters<typeof viewKey>[0]) {
-  const key = viewKey(gpu),
-    held = views.get(key)
-  if (!held) return false
-  for (const resource of [
-    held.texture,
-    held.samples,
-    held.mapBuffer,
-    held.viewBuffer,
-    held.reachBuffer,
-  ])
-    retire(held.device, resource)
-  if (held.waveBuffer) retire(held.device, held.waveBuffer)
-  views.delete(key)
-  return true
+/** The caustics a view holds given back. Whether it held any. */
+export const releaseCaustics = views.release
+
+/** Gives back what every view of `rt` holds of the caustics once they are off or the world holds no water: read each
+ *  image, whether it plans any or not. Water out of the image, or a sun not projected, keeps them for its return. */
+export function settleCaustics(rt: WebgpuPagesRuntime) {
+  if (!holding.has(rt) || waterCausticsOn(rt)) return
+  holding.delete(rt)
+  releaseEveryView(rt, releaseCaustics)
 }

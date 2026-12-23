@@ -196,6 +196,12 @@ export function ripplesMoving(rt: WebgpuPagesRuntime) {
   )
 }
 
+/** Gives back the session's ripples once they are off and no program in place reads them: read each image. */
+export function settleRipples(rt: WebgpuPagesRuntime) {
+  if (!sessions.has(rt) || rt.vis.blendPipelines?.world.ripples) return
+  if (!readThinWaterSetting(rt, 'thinWaterRipples')) releaseRipples(rt)
+}
+
 /** The session's ripples given back, retired with the image that may still name them. Whether it held any. */
 export function releaseRipples(rt: WebgpuPagesRuntime) {
   const held = sessions.get(rt)

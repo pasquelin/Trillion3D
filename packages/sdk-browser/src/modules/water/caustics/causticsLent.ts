@@ -14,9 +14,9 @@ let lent: Plan | undefined
 /** Lends the code's plan: told once, by the code as its family loads it. */
 export const lendWaterCaustics = (plan: Plan) => void (lent = plan)
 
-/** Plans the caustics of the image (`planImageCaustics`); nothing while the code is absent or the view draws no water. */
+/** Plans the caustics of the image (`planImageCaustics`); nothing while the code is absent or they are off (`waterCausticsOn`). */
 export const planWaterCaustics: Plan = (rt, device, cam, projection, lights) => {
-  if (waterWanted(rt)) lent?.(rt, device, cam, projection, lights)
+  if (waterCausticsOn(rt)) lent?.(rt, device, cam, projection, lights)
 }
 
 /** Whether the sun's pass holds the read of the caustics (`ContractKey.caustics`): asked for, over water the view may draw. */
