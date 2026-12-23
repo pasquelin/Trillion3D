@@ -6,7 +6,8 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 import { wordsOf } from '../../../gpu/core/wordViews.ts'
 import { planCaustics } from './causticPlan.ts'
-import { causticDrawShader, causticLevelShader, causticReachShader } from './causticsWgsl.ts'
+import { waterLevelShader } from '../levels.ts'
+import { causticDrawShader, causticReachShader } from './causticsWgsl.ts'
 import {
   CAUSTIC_MAP_AT as M,
   CAUSTIC_QUADS,
@@ -235,7 +236,7 @@ test('no program mixes a shift with a bitwise operator without parentheses, whic
   assert.match('if((used>>slice&1u)==0u)', mixed)
   assert.match('a = b & c << 2u', mixed)
   assert.doesNotMatch('if(((used>>slice)&1u)==0u)', mixed)
-  for (const shader of [causticDrawShader, causticReachShader, causticLevelShader, readShader])
+  for (const shader of [causticDrawShader, causticReachShader, waterLevelShader, readShader])
     assert.doesNotMatch(shader(), mixed)
 })
 

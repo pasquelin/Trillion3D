@@ -5,14 +5,12 @@ import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { nextPow2 } from '../../../../../math/src/scalar/integers.ts'
 import { clamp, saturate, smoothstep } from '../../../../../math/src/scalar/reals.ts'
 import { wordsOf } from '../../../gpu/core/wordViews.ts'
-import { blendNodeOf, notDrawn } from '../../../placement/hidden.ts'
-import type { BlendGpuItem } from '../../../blend/state.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WaterSurface } from '../../../../../sdk-core/src/fluids/waterSurface.ts'
-import type { WaterBodyOptions } from '../../../../../sdk-core/src/fluids/waterBody.ts'
-import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { WAVE_FIELDS } from '../../../../../sdk-core/src/fluids/waves.ts'
 import { WAVE_FLOATS } from '../../deformation/engine.ts'
+import { writeRippleSlide, type Ripples } from '../ripples/ripplePlan.ts'
+import { carriedBy, waterNodeOf, type WaterItem } from '../waterWaves.ts'
 import {
   CAUSTIC_DOMAIN,
   CAUSTIC_FAR_SCALE,
@@ -26,12 +24,9 @@ import {
   WATER_INDEX,
 } from './layout.ts'
 
-/** A water item as the plan reads it. */
-type CausticItem = Pick<BlendGpuItem, 'bounds' | 'drawSource' | 'placement' | 'hidden'>
-
 /** What the image gives the plan. */
 export interface CausticView {
-  readonly items: readonly CausticItem[]
+  readonly items: readonly WaterItem[]
   readonly cam: Pick<EngineCamera, 'eye' | 'view' | 'perspective'>
   /** The projection the depth was drawn with. */
   readonly projection: Float64Array
@@ -44,6 +39,8 @@ export interface CausticView {
   readonly height: number
   /** Metres of water past which the pattern has faded out (`thinWaterCausticsDepth`). */
   readonly fadeDepth: number
+  /** The fine ripples the water shows (`thinWaterRipples`), none where it shows none. */
+  readonly ripples?: Ripples
 }
 
 /** The least the sun's light must fall, a metre of its way, for its rays to enter the water. */
@@ -62,15 +59,10 @@ const box = new Float64Array(6),
   toScene = new Float64Array(16),
   rect = new Uint32Array(4)
 
-const bodyOf = (item: CausticItem) =>
-  blendNodeOf(item) as
-    (Object3D & { waves?: WaterSurface | null; waterBody?: WaterBodyOptions | null }) | undefined
-
-/** The waves of a drawn item, none for one that lies still, which bends no light. */
-function wavesOf(item: CausticItem) {
-  if (!item.bounds || notDrawn(item)) return undefined
-  const waves = bodyOf(item)?.waves
-  return waves && waves.crest > 0 ? waves : undefined
+/** What carries a drawn item, none for one that lies still, which bends no light. */
+function wavesOf(item: WaterItem, ripples: Ripples | undefined) {
+  const waves = carriedBy(item)
+  return waves && (waves.crest > 0 || ripples) ? waves : undefined
 }
 
 /** `from`'s box from the rest surface down `depth` metres, into `box`. */
@@ -137,7 +129,7 @@ function nearestWaves(view: CausticView) {
   let nearest = Infinity,
     waves: WaterSurface | undefined
   for (let k = 0; k < items.length; k++) {
-    const found = wavesOf(items[k]!)
+    const found = wavesOf(items[k]!, view.ripples)
     if (!found) continue
     waterBox(items[k]!.bounds!, found.level, fadeDepth)
     let away = 0
@@ -155,13 +147,13 @@ function nearestWaves(view: CausticView) {
 
 /** The box of every drawn mesh `waves` carry, into `box`; the depth of the deepest of them, the pattern's end where one
  *  declares none or lies deeper. */
-function gatherBody({ items, fadeDepth }: CausticView, waves: WaterSurface) {
+function gatherBody({ items, fadeDepth, ripples }: CausticView, waves: WaterSurface) {
   let depth = 0,
     found = false
   for (let k = 0; k < items.length; k++) {
     const item = items[k]!
-    if (wavesOf(item) !== waves) continue
-    depth = Math.max(depth, bodyOf(item)?.waterBody?.depth ?? Infinity)
+    if (wavesOf(item, ripples) !== waves) continue
+    depth = Math.max(depth, waterNodeOf(item)?.waterBody?.depth ?? Infinity)
     if (found) boxUnionBox(box, 0, item.bounds!)
     else for (let axis = 0; axis < 6; axis++) box[axis] = item.bounds![axis]!
     found = true
@@ -242,6 +234,13 @@ function writeWaves(plan: CausticPlan, waves: WaterSurface, origin: Float64Array
   wordsOf(map)[M.waves] = model.count
 }
 
+/** Writes the ripples the draw adds to the waves, read from `origin` as the waves are: none, no slope. */
+function writeRipples(map: Float32Array, ripples: Ripples | undefined, origin: Float64Array) {
+  if (ripples) writeRippleSlide(map, M.slide, ripples, origin[0], origin[1])
+  map[M.perMetre] = ripples ? 1 / ripples.tile : 0
+  map[M.strength] = ripples?.strength ?? 0
+}
+
 /** Writes what the reads of the map take of the view. */
 function writeView(out: Float32Array, view: CausticView, level: number, origin: Float64Array) {
   const { cam, projection, width, height } = view,
@@ -291,6 +290,7 @@ export function planCaustics(plan: CausticPlan, view: CausticView) {
   writeSun(map, view.sun)
   writeWindows(map, view, waves.level, depth, origin)
   writeWaves(plan, waves, origin)
+  writeRipples(map, view.ripples, origin)
   writeView(plan.view, view, waves.level, origin)
   return true
 }

@@ -41,11 +41,19 @@ const DEVICES: Record<number, Record<string, number>> = {
 
 /** The text of the blend module of a scene with water on `device`, every lane the programs may hold on: the fog and clouds a vertex
  *  lays, the translucent light volume, the fog spheres, the rectangle lights' pictures, the scene's reflection where the device grants it. */
-const waterModuleCode = (device: GPUDevice, exclusion: boolean) =>
+const waterModuleCode = (device: GPUDevice, exclusion: boolean, ripples = false) =>
   blendShader(
     {},
     {
-      water: waterWgsl({}, undefined, { clouds: true, fog: true }, false, undefined, exclusion),
+      water: waterWgsl(
+        {},
+        undefined,
+        { clouds: true, fog: true },
+        false,
+        undefined,
+        exclusion,
+        ripples,
+      ),
       waterExcludes: exclusion,
       reads: { clouds: true, fog: true },
       fogSphere: true,
@@ -58,20 +66,26 @@ const waterModuleCode = (device: GPUDevice, exclusion: boolean) =>
   )
 
 /** That module, made on `device`. */
-const waterModule = (device: GPUDevice, exclusion: boolean) =>
-  device.createShaderModule({ code: waterModuleCode(device, exclusion) })
+const waterModule = (device: GPUDevice, exclusion: boolean, ripples = false) =>
+  device.createShaderModule({ code: waterModuleCode(device, exclusion, ripples) })
 
 test('the water is drawn on a device of 16, 26 and 48 sampled textures a stage, and none of its passes binds past the device', async () => {
   for (const [sampled, limits] of Object.entries(DEVICES))
-    for (const exclusion of [false, true]) {
-      const where = `${sampled} sampled textures, exclusion ${exclusion}`
+    for (const [exclusion, ripples] of [
+      [false, false],
+      [true, false],
+      [false, true],
+      // Both where the device holds one more texture: else the volumes alone (`ripplesFit`).
+      ...(Number(sampled) > 16 ? [[true, true] as const] : []),
+    ] as const) {
+      const where = `${sampled} sampled textures, exclusion ${exclusion}, ripples ${ripples}`
       // The kit's device refuses a layout past its limits and a pipeline whose entry points read a binding its layout lacks or hides.
       const { device, pipelineLayouts } = fakeDevice({ limits })
       const { full } = blendLayoutsFor(device, false)
-      const world = { exclusion, objectShadow: false }
+      const world = { exclusion, ripples, objectShadow: false }
       await createWaterPipelines(
         device,
-        waterModule(device, exclusion),
+        waterModule(device, exclusion, ripples),
         full,
         true,
         true,

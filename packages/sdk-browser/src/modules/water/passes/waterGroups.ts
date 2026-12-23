@@ -2,6 +2,7 @@
 // composite's group, the scene copies', the mask's and the tiles' kernels', the sun's shadow draw's and
 // the identifiers' kernel's, each made on the views it reads; and the view uniform written each image,
 // with the words the settings give it when they moved. The water family's code.
+import { writeImageRipples } from '../ripples/ripples.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
@@ -279,6 +280,7 @@ export function writeWaterParams(
     targets.written = true
     targets.separate = separate
   }
+  if (rt.vis.blendPipelines?.world.ripples) writeImageRipples(rt, device, words, WATER_AT)
   device.queue.writeBuffer(targets.params, 0, words)
   return targets.masked
 }

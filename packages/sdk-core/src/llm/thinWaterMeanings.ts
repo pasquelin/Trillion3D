@@ -64,4 +64,12 @@ export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
     "Whether the waves of the water gather and spread the sun's light on what lies under it, a pattern that moves with them and leaves the mean light as it is; false by default. It needs a sun that casts a shadow and a mesh whose waves have an amplitude.",
   thinWaterCausticsDepth:
     'Metres of water past which the light pattern of the waves has faded out, from 0; 12 by default, 0 draws none.',
+  thinWaterRipples:
+    'Whether fine ripples slide over the water its waves carry (a mesh whose `waves` is set, waves of its own or none): they turn its surface, for its reflection and its refraction, and the light pattern of `thinWaterCaustics` follows them; false by default.',
+  thinWaterRipplesStrength:
+    'How steep the fine ripples are: the root mean square of their slope, from 0 (flat) to 1; 0.1 by default.',
+  thinWaterRipplesScale:
+    'Metres across the tile of the fine ripples, from 0.1 to 1000; 5 by default. Its longest ripple is a sixth of it; a second layer lies 2.6 times wider.',
+  thinWaterRipplesSpeed:
+    "Metres a second of the water's time the fine ripples slide at, from 0; 0.25 by default, 0 holds them still.",
 }

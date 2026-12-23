@@ -1,3 +1,5 @@
+import { WATER_LEVELS_FORMAT } from '../levels.ts'
+
 /**
  * THE CAUSTIC MAP: what the waves make of the sun's light under the water. An array texture of two square windows of the
  * rest surface round the camera, the near one and one `CAUSTIC_FAR_SCALE` times wider, each holding in its four channels
@@ -8,7 +10,7 @@
  * (`shear`): from one depth to the next the pattern then moves by the waves' slope alone, so two depths blend into one
  * image, not two.
  */
-export const CAUSTIC_MAP_FORMAT: GPUTextureFormat = 'rgba16float'
+export const CAUSTIC_MAP_FORMAT = WATER_LEVELS_FORMAT
 /** Texels a side of a window, and the levels it is read at. */
 export const CAUSTIC_MAP_SIDE = 512
 export const CAUSTIC_MAP_LEVELS = 4
@@ -40,14 +42,23 @@ export const CAUSTIC_NEAR_WIDTH = 12
 /** Water's index of refraction. */
 export const WATER_INDEX = 1.333
 
-/** The bindings of the draw of the map, of what the image shows of it and of its levels. */
-export const CAUSTIC_DRAW_BINDINGS = { map: 0, waves: 1, reach: 2 } as const
+/** The bindings of the draw of the map and of what the image shows of it. */
+/** The last two in the draw that adds the ripples alone. */
+export const CAUSTIC_DRAW_BINDINGS = { map: 0, waves: 1, reach: 2, images: 3, sampler: 4 } as const
 export const CAUSTIC_REACH_BINDINGS = { map: 0, view: 1, depth: 2, reach: 6 } as const
-export const CAUSTIC_LEVEL_BINDINGS = { finer: 0, coarser: 1 } as const
 
 /** The floats of the map's uniform (`CausticMap` in WGSL), and where each part starts. */
-export const CAUSTIC_MAP_AT = { slices: 0, windows: 4, sun: 12, shear: 16, waves: 18 } as const
-export const CAUSTIC_MAP_FLOATS = 20
+export const CAUSTIC_MAP_AT = {
+  slices: 0,
+  windows: 4,
+  sun: 12,
+  shear: 16,
+  waves: 18,
+  slide: 20,
+  perMetre: 24,
+  strength: 25,
+} as const
+export const CAUSTIC_MAP_FLOATS = 28
 /** The same of the view's (`CausticView`). */
 export const CAUSTIC_VIEW_AT = {
   toScene: 0,
