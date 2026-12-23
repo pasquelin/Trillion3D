@@ -455,9 +455,9 @@ interface LitState {
   readonly contact: boolean
   /** Whether the local lights' pass adds the light the sampled lighting left (`ContractKey.sampled`): it binds that light's texture. */
   readonly sampled: boolean
-  /** Whether the passes of lights read the volumes' shadows (`ContractKey.volumeShadow`): they bind the packed buffer. */
   /** Whether the sun's pass reads the caustics of the water (`ContractKey.caustics`): it binds their map. */
   readonly caustics: boolean
+  /** Whether the passes of lights read the volumes' shadows (`ContractKey.volumeShadow`): they bind the packed buffer. */
   readonly volume: boolean
   /** Whether the bounce program reads the view probes' history of every closure a pixel holds (`ContractKey.closures`): it binds the two arrays. */
   readonly closures: boolean

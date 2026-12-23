@@ -46,11 +46,11 @@ export const lookDown = (
   cam: {
     eye: Float64Array.from(eye),
     view: Float64Array.of(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, -eye[0], eye[2], -eye[1], 1),
+    viewRelative: Float64Array.of(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1),
     perspective: true,
   } as unknown as CausticView['cam'],
   projection: PROJECTION,
   sun: [0.48, -0.8, 0.36],
-  layer: 0,
   width: 640,
   height: 640,
   fadeDepth: 12,

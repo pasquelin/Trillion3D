@@ -1,4 +1,4 @@
-import { WATER_LEVELS_FORMAT } from '../levels.ts'
+import { WATER_LEVELS_FORMAT } from '../ripples/layout.ts'
 
 /**
  * THE CAUSTIC MAP: what the waves make of the sun's light under the water. An array texture of two square windows of the
@@ -42,10 +42,9 @@ export const CAUSTIC_NEAR_WIDTH = 12
 /** Water's index of refraction. */
 export const WATER_INDEX = 1.333
 
-/** The bindings of the draw of the map and of what the image shows of it. */
-/** The last two in the draw that adds the ripples alone. */
+/** The bindings of the draw of the map, the last two in the draw that adds the ripples alone, and of what the image shows of it. */
 export const CAUSTIC_DRAW_BINDINGS = { map: 0, waves: 1, reach: 2, images: 3, sampler: 4 } as const
-export const CAUSTIC_REACH_BINDINGS = { map: 0, view: 1, depth: 2, reach: 6 } as const
+export const CAUSTIC_REACH_BINDINGS = { map: 0, view: 1, depth: 2, reach: 3 } as const
 
 /** The floats of the map's uniform (`CausticMap` in WGSL), and where each part starts. */
 export const CAUSTIC_MAP_AT = {
@@ -70,13 +69,12 @@ export const CAUSTIC_VIEW_AT = {
   size: 26,
   rect: 28,
   camera: 32,
-  layer: 35,
 } as const
 export const CAUSTIC_VIEW_FLOATS = 36
 
-/** What an image draws of the map (`reach`), in words: a window's indirect draw, then the slices its instances take, then
- *  the slices drawn, a bit each. */
-export const CAUSTIC_REACH_AT = { draws: 0, slices: 8, used: 16 } as const
+/** What an image draws of the map (`reach`), in words: from the first a window's indirect draw, then the slices its instances take,
+ *  then the slices drawn, a bit each. */
+export const CAUSTIC_REACH_AT = { slices: 8, used: 16 } as const
 export const CAUSTIC_REACH_WORDS = 18
 /** The words of a draw's arguments, and the vertices of a row of the grid, a strip. */
 export const CAUSTIC_DRAW_WORDS = 4
