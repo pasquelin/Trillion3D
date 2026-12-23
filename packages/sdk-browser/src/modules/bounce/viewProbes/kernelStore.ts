@@ -292,10 +292,7 @@ function sceneKernels(
       let kernel = stages.get(key)
       if (!kernel) {
         caches.sweep()
-        stages.set(
-          key,
-          (kernel = startedScreenStage(device, { ...asked.shape, light }, set.cast, stage)),
-        )
+        stages.set(key, (kernel = startedScreenStage(device, { ...asked.shape, light }, stage)))
       }
       return kernel
     },
