@@ -11,6 +11,8 @@ import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 export interface TranslucencyCacheHold extends ProbeHold {
   /** The view probes' settings object and the numbers (`INPUTS`, `cache.ts`) `shape`, `shapeKey` and `settings` were made from: made again when one moved. */
   readonly followed: { screen: ViewProbeSettings | undefined; inputs: Float64Array }
+  /** The images in a row the volume rested (`volumeRests`): the probes kept, none worked. */
+  rest: number
 }
 
 /** The probes of `hold` let go now, a making under way forgotten (it ends with `hold.making`

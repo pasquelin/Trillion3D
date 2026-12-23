@@ -14,7 +14,7 @@ import { lightingPhase } from '../../../lighting/surfaceAtlas/lighting/phase.ts'
 
 /** The images a cache of probes, or a volume, that is no longer wanted keeps what it made before it gives it back (a camera that is
  *  not a perspective for a moment, a setting turned off and on). */
-const KEEP_IMAGES = 8
+export const KEEP_IMAGES = 8
 
 /**
  * A probe cache of its own beside the world's (the diffuse grid's, the translucent light volume's), kept between two images: its

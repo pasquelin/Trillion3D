@@ -79,6 +79,14 @@ or `thinWater` went off, with all the water holds (`followWater`): its targets, 
 its sun. A water back within that second finds them in place; water out of the image keeps them for its
 return.
 
+Out of the image, a water costs no pass. Where every surface the transparent pass draws is a water the
+camera does not see (`onlyWaterUnseen`), `prepareBlend` leaves the transparents out, and the image is
+encoded as one without them. The translucent light volume keeps a history, so it stops a little later:
+once the water lies eight of its cells past the image's edge (`volumeRests`). A water that comes back then
+finds the volume started before it shows. On a turn faster than that, the first image traces every probe
+the volume reads at once. The cells a turn uncovers have no history in either case. A pane, the fog or a
+density volume keeps every one of these passes.
+
 Fine ripples (`thinWaterRipples`, off by default; `modules/water/ripples/`) are normals alone. The
 `water` family's code makes their images once, on the GPU (`csRippleImage`): two layers of 256²
 half floats with every level, the slope of the graph's own tiling gradient noise in three octaves,

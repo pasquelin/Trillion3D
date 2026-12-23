@@ -25,10 +25,9 @@ import { waterShown } from '../waterShown.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
-/** Whether the image draws water: the setting is on, the plan holds a water item and the program
+/** Whether the image may draw water: the setting is on, the plan holds a water item and the program
  *  has the pipelines for it. */
-const drawsWater = (rt: WebgpuPagesRuntime) =>
-  waterWanted(rt) && !!rt.vis.blendPipelines && !!rt.blendState.runCount
+const mayDrawWater = (rt: WebgpuPagesRuntime) => waterWanted(rt) && !!rt.vis.blendPipelines
 
 /** By each frame entry once the water's own programs landed (its code's `ask`, `./waterCode.ts`,
  *  which asks them only where the scene holds water and its programs cut it, `WaterPipelines`):
@@ -174,7 +173,7 @@ export function openWaterFrame(
   encoder: GPUCommandEncoder,
   key?: Partial<ContractKey>,
 ): WaterFrame | undefined {
-  if (!drawsWater(rt)) {
+  if (!mayDrawWater(rt)) {
     shadowsCode()?.releaseFieldWaterMask(rt.gpu)
     return undefined
   }
@@ -188,6 +187,7 @@ export function openWaterFrame(
     readyWater(rt, device)
     return undefined
   }
+  if (!blendState.runCount) return undefined
   return waterFrameOf(rt, device, encoder, pipelines, gpu.hdrView, gpu.depthView, gpu.depthTexture)
 }
 

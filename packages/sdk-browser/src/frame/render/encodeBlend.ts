@@ -12,7 +12,7 @@ import { encodeBlendExpansion } from '../../blend/expand/expansionFrame.ts'
 import { orderBlendPasses } from '../../blend/order/order.ts'
 import { encodeTransparentInstances } from '../../blend/transparent/draw.ts'
 import { encodeDistortion } from '../../blend/distortion.ts'
-import { waterViewOf } from '../../modules/water/engine.ts'
+import { onlyWaterUnseen, waterViewOf } from '../../modules/water/engine.ts'
 import { encodePoint } from '../slots/run.ts'
 import { encodeAfterWater, encodeCloudDebugView } from './encodeClouds.ts'
 import { drawParticles, encodeParticles } from '../../modules/particles/gpu/engine.ts'
@@ -35,7 +35,8 @@ const blendEye = (rt: WebgpuPagesRuntime) => (rt.run.lastCamera ? rt.run.gate.ca
  * The transparents of an image, selected, ordered and expanded ahead of anything that draws them:
  * `false` without the pass's resources, or with no item it draws (`drawnBlendItems`) — every item
  * of the session retired by a class move: nothing of the pass is encoded, as in a session that
- * never held a blend. The compaction reads the mask this very frame's cluster cut
+ * never held a blend —, or where all it draws is a water out of view (`onlyWaterUnseen`), which covers
+ * no pixel: the image is encoded as one without transparents. The compaction reads the mask this very frame's cluster cut
  * wrote, a few commands earlier in the same buffer, and writes the instance list the runs draw from; the sky surfaces it expands are
  * those the view of `cam` draws (`viewSky`). `skyOnly`: a face of the sky meshes
  * prepares the sky view alone: no occlusion test of the main view strips its clusters, the sky view is the one expanded, the
@@ -67,6 +68,10 @@ export function prepareBlend(
     blendState.expandedBuffer
   )
   if (!ready) return false
+  if (!skyOnly && onlyWaterUnseen(rt)) {
+    run.blendFrustumRejected = drawnBlendItems(blendState)
+    return false
+  }
   const cpuStart = cpuNow()
   // A face of the sky meshes strips nothing the main view's occlusion test hid (`encodeTransparentInstances`).
   encodeTransparentInstances(rt, encoder, !skyOnly)
@@ -237,9 +242,11 @@ export function encodeBlend(
   if (before) drawLayers(rt, device, encoder, contract, tone, draws, true, undefined)
   // The thin water (its pass slot's row), over the scene without it, before the layers that
   // refract or blend it: the surface it shaded, none where it drew none — its code absent included.
-  const water = contract
-    ? encodePoint(rt, 'inTransparents', device, encoder, rt.run.gate.cam).water
-    : undefined
+  // Out of view it draws nothing, and keeps ready what the image it enters in reads (`openWaterFrame`).
+  const water =
+    contract || onlyWaterUnseen(rt)
+      ? encodePoint(rt, 'inTransparents', device, encoder, rt.run.gate.cam).water
+      : undefined
   if (!before) drawLayers(rt, device, encoder, contract, tone, draws, false, water)
   // The passes of the `afterLayers` point: the hair strands, over the layers composed in the lit
   // image, before the translucency composed after the depth of field.

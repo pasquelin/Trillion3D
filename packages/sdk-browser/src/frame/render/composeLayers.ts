@@ -5,7 +5,6 @@ import { drawsFrontBeforeSampledMarking } from '../../modules/sampledLights/engi
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { encodePoint } from '../slots/run.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
-import { onlyWaterUnseen } from '../../modules/water/engine.ts'
 import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { composeLateOnto, composeTranslucency } from '../../blend/translucencyCompose.ts'
 import { effectsShown } from '../../modules/effects/engine.ts'
@@ -39,8 +38,7 @@ export function bindBlendGroups(
  *  - the transparents' front pass (`encodeFrontPass`), where the translucent surfaces' shadow is traced
  *    and the image before left the marking no front layer to read (`drawsFrontBeforeMarking`): the
  *    marking reads this image's own, and the pass is not drawn again after the lights.
- * `prepared`: the transparents were prepared (`prepareBlend`). Nothing where no sun's pages are marked, no front
- * pass where the transparents are all a water out of view (`onlyWaterUnseen`): it would cover no pixel.
+ * `prepared`: the transparents were prepared (`prepareBlend`). Nothing where no sun's pages are marked.
  */
 export function encodeMarkedLayers(
   rt: WebgpuPagesRuntime,
@@ -52,9 +50,7 @@ export function encodeMarkedLayers(
   // The shadows' code draws them for its marking: none while it is absent, where no page is marked.
   const shadows = shadowsCode()
   const water = !!shadows?.drawsWaterBeforeMarking(rt),
-    front =
-      (!!shadows?.drawsFrontBeforeMarking(rt) || drawsFrontBeforeSampledMarking(rt)) &&
-      !onlyWaterUnseen(rt)
+    front = !!shadows?.drawsFrontBeforeMarking(rt) || drawsFrontBeforeSampledMarking(rt)
   if (!water && !front) return
   const cpuStart = cpuNow()
   // Resolved here, ahead of the lights: what is held is the image before's.

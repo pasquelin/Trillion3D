@@ -2,8 +2,8 @@
 // without a box always.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { onlyWaterUnseen, surfaceInView, waterShown } from './waterShown.ts'
-import { encodeMarkedLayers } from '../../frame/render/composeLayers.ts'
+import { onlyWaterFar, onlyWaterUnseen, surfaceInView, waterShown } from './waterShown.ts'
+import { prepareBlend } from '../../frame/render/encodeBlend.ts'
 import { sheet, wavesAt } from './caustics/plan.fixture.ts'
 import type { WaterItem } from './waterWaves.ts'
 import { frustumPlanesFromMatrix } from '../../../../math/src/geometry/frustum/frustum.ts'
@@ -88,31 +88,48 @@ test('a surface the jitter alone brings in is in the image: half a pixel past th
   assert.ok(!at(0.51))
 })
 
-test('the front layer the marking reads asks for no light and no group where the water out of view is all there is', () => {
-  const marking = {
-      sampledLights: true,
-      sampledLightsFrontLayer: true,
-      sampledLightsShadowMethod: 'pagedShadowMap',
-      sampledLightsPagedShadowMarkPages: true,
-    },
-    /** Whether the image went on to bind the lights over `blendGpu`. */
-    binds = (blendGpu: object[], water: object[]) => {
-      const reached = new Error('the lights')
-      const rt = Object.defineProperty(viewOf(50, water, blendGpu), 'lights', {
-        get() {
-          throw reached
-        },
-      })
-      Object.assign(rt.context, marking)
-      try {
-        encodeMarkedLayers(rt, {} as GPUDevice, {} as GPUCommandEncoder, true)
-      } catch (error) {
-        assert.equal(error, reached)
-        return true
-      }
-      return false
-    },
-    water = sheet(BOX, null)
-  assert.ok(binds([water, {}], [water]), 'a pane has it drawn')
-  assert.ok(!binds([water], [water]))
+test('the transparents are prepared for a pane beside the water out of view, for none where the water is all there is', () => {
+  /** Whether the image went on to prepare `blendGpu`: past its own question, it reads the table of the transparents. */
+  const prepares = (blendGpu: object[], water: object[], skyOnly = false) => {
+    const reached = new Error('the table')
+    const rt = viewOf(50, water, blendGpu)
+    Object.assign(rt.gpu, { hdrView: {}, depthView: {}, zeroUv: {} })
+    const vis = ['blendBindGroupLayout', 'blendPipelines', 'textures', 'mapsSampler'],
+      vertices = ['concatPos', 'concatUv', 'concatNrm']
+    Object.assign(rt, {
+      vis: Object.fromEntries([...vis, ...vertices].map((name) => [name, {}])),
+      timing: {},
+    })
+    for (const buffer of ['itemBuffer', 'viewBuffer', 'argsBuffer', 'expandedBuffer'])
+      Object.assign(rt.blendState, { [buffer]: {} })
+    Object.defineProperty(rt.blendState, 'table', {
+      get() {
+        throw reached
+      },
+    })
+    try {
+      assert.equal(prepareBlend(rt, {} as GPUCommandEncoder, rt.run.gate.cam, skyOnly), false)
+    } catch (error) {
+      assert.equal(error, reached)
+      return true
+    }
+    assert.equal(rt.run.blendFrustumRejected, blendGpu.length, 'counted as turned away')
+    return false
+  }
+  const water = sheet(BOX, null)
+  assert.ok(prepares([water, {}], [water]), 'a pane has it drawn')
+  assert.ok(!prepares([water], [water]))
+  assert.ok(prepares([water], [water], true), 'a face of the sky sees from another place')
+})
+
+test('a water is far past the margin alone, and never while it is hidden where it would show', () => {
+  // The edge of the image lies at 1 and a pixel of it is 1/320 wide.
+  const far = (pixels: number, items: object[] = [sheet(BOX, null)], blendGpu = items) =>
+    onlyWaterFar(viewOf(1 + pixels / 320, items, blendGpu), 100)
+  assert.ok(!far(99))
+  assert.ok(far(101))
+  assert.ok(!far(101, [sheet(BOX, null)], [sheet(BOX, null), {}]), 'a pane')
+  const hidden = { ...sheet(BOX, null), hidden: true }
+  assert.ok(onlyWaterUnseen(viewOf(0, [hidden])))
+  assert.ok(!far(0, [hidden]), 'it may show at the next image')
 })
