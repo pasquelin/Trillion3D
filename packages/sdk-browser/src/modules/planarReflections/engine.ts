@@ -1,6 +1,6 @@
 /**
  * The planar reflections' door to the renderer: what a frame reads of them while their code may be
- * absent — their row of the pass slots (`PLANAR_REFLECTIONS_SLOT`) and the four calls the renderer
+ * absent — their row of the pass slots (`PLANAR_REFLECTIONS_SLOT`), what a mirror shows (`mirrorSight`) and the four calls the renderer
  * makes where it made them before they moved: the mirrored views drawn before the main view
  * (`renderPlanarReflections`), their images laid over the main view's reflection
  * (`encodePlanarReflections`), the mirror a reference is refused for (`planarMirrorInView`) and the
@@ -13,11 +13,14 @@
  * kit (`./kit.fixture.ts`).
  */
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
+import type { MirrorSight } from './mirrorSight.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { families } from '../../session/host/families.ts'
 import { planarReflectionsRun } from './world/gate.ts'
+
+export type { MirrorSight }
 
 /** The planar reflections' code once its family arrived, none before: read by what the family
  *  holds, never by an ask — a read starts no fetch. Allocation-free. */
@@ -61,6 +64,13 @@ export const encodePlanarReflections = (
  *  none while it is absent, which draws none. */
 export const planarMirrorInView = (rt: WebgpuPagesRuntime): string | undefined =>
   planarCode()?.planarMirrorInView(rt)
+
+/** What the scene's mirror number `at` shows of it from the main view `main` (`./mirrorSight.ts`):
+ *  null for one that view does not see, undefined past the last one — at the first of a scene
+ *  without a mirror, its one test —, with the module off or while the code is absent, which draws
+ *  none. */
+export const mirrorSight = (rt: WebgpuPagesRuntime, at: number, main: EngineCamera) =>
+  planarReflectionsWanted(rt) ? planarCode()?.mirrorSight(rt, at, main) : undefined
 
 /** The session's planar reflections given up with it, by the code; nothing while it is absent,
  *  which made none. */
