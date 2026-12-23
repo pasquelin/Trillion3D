@@ -76,7 +76,7 @@ export const TILE_BINDING = {
  * weights. The uniform: `rect` the pixels filtered (first column and row, one past the last), `depthMap`
  * the view depth of a depth value (`clip.z = a z + b`, `clip.w = c z + e`, as (a, b, c, e)), `scale` the
  * projection's x and y scales and the target's two pixel sizes in clip units, `row0..2` the rotation of
- * world to view, `phase` the pass's step in pixels, whether it only copies, whether it reads a
+ * world to view, the fourth of the first two how far off the image's centre an off-centre lens stands, `phase` the pass's step in pixels, whether it only copies, whether it reads a
  * scratch and the tiles its marks reach, `extra` the layers of a suns' array (the dispatch's z).
  */
 export const DENOISE_PARAMS_WGSL = wgslBlock(

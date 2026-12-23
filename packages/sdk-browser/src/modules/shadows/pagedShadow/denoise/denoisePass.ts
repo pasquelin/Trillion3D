@@ -122,6 +122,9 @@ export function writeDenoiseParams(
     into[14 + 4 * r] = V[8 + r]
     into[15 + 4 * r] = 0
   }
+  // An off-centre lens: how far its axis stands from the image's centre, right and down.
+  into[15] = P[8]
+  into[19] = -P[9]
   const copy = pass === iterations
   into[24] = copy ? 0 : 2 ** pass
   into[25] = copy ? 1 : 0
