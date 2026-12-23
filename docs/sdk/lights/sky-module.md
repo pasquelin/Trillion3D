@@ -170,7 +170,7 @@ is a module, on by default ([Modules](../modules.md)): `world.modules.set('bench
 never measures the machine — no code fetched, no worker, no work given the device —; `auto` then
 draws the result kept for the adapter, else every group at `max`, and `world.quality.benchmark()`
 is refused (`MODULE_OFF`). A level found that leaves the lights without shadows is said on the
-console. Switched off during a run, the run is refused at once, keeping nothing;
+console. A processor index under 18 is kept for the page alone: the next visit measures again. Switched off during a run, the run is refused at once, keeping nothing;
 another world of the page waiting on the same measure keeps it going.
 
 Processor tests run in a worker (page refuses it: `cpuIndex` `null`, which no level reads);
