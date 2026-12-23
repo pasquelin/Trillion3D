@@ -51,7 +51,11 @@ world: the running session's drawn time, whose waves buoyancy reads, else the se
 alone (`runWater`), the world clock's seconds times the simulation's scale. A session that opens takes
 that time on, and leaves its own as it ends. `waterFrame` asks the next frame while a view shows the
 water move (`session/world/waterSight.ts`: a drawn mesh, in a frustum, with a crest or ripples that
-slide); a mesh no view shows is not clocked, so its records do not draw the view again. A placement
+slide). The frustum is a view's, or the one a planar reflection the main view sees is drawn from, cut
+at its plane (`Engine.mirrorSight`, `planarReflections/mirrorSight.ts`). A mesh no view shows is not clocked, so its records do not draw the view again. A thin water
+without `waves` is read as a flat surface at the top of its box, one an item (`carriedBy`,
+`modules/water/waterWaves.ts`); its time is the world's flat water's (`SceneLink.flatWater`), the same
+one, and `hold` tells the world the first image that draws its ripples. A placement
 whose pages all blend casts nothing into the shadow maps (`castsIntoMaps`, `rootWords.ts`): waves that
 move it stale no shadow page.
 

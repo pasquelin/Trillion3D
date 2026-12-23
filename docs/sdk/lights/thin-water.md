@@ -55,9 +55,11 @@ water.waves = world.physics.waterSurface
 - Turn the physics on or off at any moment: the water goes on from where it is.
 - To hold the water still, write `world.physics.paused = true`. In a world without physics, nothing
   else stops. In a world with physics, the bodies stop too.
-- To draw a flat lake, give no wave: `waves: []`. Its ripples still slide, where they are on;
-  `thinWaterRipplesSpeed: 0` holds them.
-- Water that moves asks an image each frame, only while a view of the world shows it. Out of view,
+- To draw a flat lake, leave the mesh without `waves`: a thin water stays flat, and its ripples and
+  their light patterns slide on the same time, where they are on. With no `world.physics.water`
+  either, that time runs while a view shows them. `thinWaterRipplesSpeed: 0` holds them.
+- Water that moves asks an image each frame, only while a view of the world shows it, or a planar
+  reflection the main view sees. Out of view,
   hidden, or with nothing that moves it, it stands and the still view costs nothing.
 
 ## Caustics
@@ -71,7 +73,7 @@ world.scene.add(light.directional({ intensity: 3, position: [4, 9, 6], castShado
 world.thinWater = { thinWaterCaustics: true, thinWaterCausticsDepth: 8 }
 ```
 
-- The pattern is computed from `mesh.waves`: the sun's rays are bent where the waves tilt the
+- The pattern is computed from the waves of `mesh.waves` and the fine ripples: the sun's rays are bent where the waves tilt the
   surface, and followed to the floor. It moves with the waves and has no tile to repeat.
 - It multiplies the sun's direct light alone. A floor in the shadow of a boat stays dark; the other
   lights, the sky's light and the emission of a surface do not change.
@@ -79,7 +81,7 @@ world.thinWater = { thinWaterCaustics: true, thinWaterCausticsDepth: 8 }
 - The contrast falls to zero at `thinWaterCausticsDepth`. The absorption of the water is seen
   through its surface as without caustics.
 
-Four things are needed: a mesh with a thin water material and `waves`, some amplitude or the fine
+Four things are needed: a mesh with a thin water material, `waves` of some amplitude or the fine
 ripples below, a sun with
 `castShadow`, and that sun above the horizon. Without one of them, no pass runs.
 
@@ -112,8 +114,8 @@ world.thinWater = {
 
 - Two layers of slopes slide in two directions, one 2.6 times wider than the other. Together they
   never come back to the same picture.
-- They need a mesh with `waves`, whose time moves them: a calm lake is a `world.physics.water` with
-  `waves: []`. Where that time stands still, the ripples do too, and the view costs nothing.
+- They need no `waves`: on a mesh without them they lie flat at the top of its box, on the time of the
+  world's water. Where that time stands still, the ripples do too, and the view costs nothing.
 - Far away, a pixel holds many ripples: their slope turns into roughness, so the sun's glint grows
   wide and nothing flickers.
 - They move no vertex: a boat floats on the waves alone, and the outline of the water stays smooth.
@@ -321,7 +323,7 @@ Distances in metres (reference: centimetres):
 | `thinWaterRefractionDepthCullingFadeRange`     | Fade-out depth range (m)                                                                                                                                                                                                                                    | `1`              |
 | `thinWaterCaustics`                            | Waves gather and spread the sun's light on what lies under the water                                                                                                                                                                                        | `false`          |
 | `thinWaterCausticsDepth`                       | Water depth where that pattern has faded out (m); 0 none                                                                                                                                                                                                    | `12`             |
-| `thinWaterRipples`                             | Fine ripples slide over the water that has `waves`; the caustics follow                                                                                                                                                                                     | `false`          |
+| `thinWaterRipples`                             | Fine ripples slide over the thin water, waves or none; caustics follow                                                                                                                                                                                      | `false`          |
 | `thinWaterRipplesStrength`                     | Root mean square of the ripples' slope, 0 to 1                                                                                                                                                                                                              | `0.1`            |
 | `thinWaterRipplesScale`                        | Width of the ripples' tile (m), 0.1 to 1000; the longest is a sixth                                                                                                                                                                                         | `5`              |
 | `thinWaterRipplesSpeed`                        | Speed of the ripples (m/s); 0 holds them still                                                                                                                                                                                                              | `0.25`           |
