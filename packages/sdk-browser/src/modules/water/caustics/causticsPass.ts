@@ -5,7 +5,6 @@ import {
   WATER_CAUSTICS_PASS,
   WATER_CAUSTICS_REACH_PASS,
 } from '../../../diagnostic/time/stage/passLabels.ts'
-import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { Written } from '../../../frame/frameRecord.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { viewKey } from '../../../frame/backend/state/viewKey.ts'
@@ -343,7 +342,7 @@ function lay(
 export function causticContributor(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
-  cam: EngineCamera,
+  cam: CausticView['cam'],
   projection: Float64Array,
   lights: readonly PagedShadowProjectionLight[],
 ): MaskContributor | undefined {
