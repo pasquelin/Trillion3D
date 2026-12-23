@@ -41,10 +41,12 @@ type BenchmarkMethod = {
 /** A graphics test, drawn as pixels (`'pixel'`, a 512² rectangle per unit) or as vertices. */
 type GpuBenchmarkMethod = BenchmarkMethod & { readonly kind: 'pixel' | 'vertex' }
 
-/** The processor tests, in run order: seconds a run on the index machine. */
+/** The processor tests, in run order: seconds a run on the index machine at its fastest piece's speed
+ *  (`fastestRun`). The times were a mean run's, 0.02561 and 0.0286: on a machine left alone a run at
+ *  its fastest piece's speed takes 1 / 2.08 and 1 / 1.08 of it, so such a machine keeps its index. */
 export const CPU_METHODS: readonly BenchmarkMethod[] = [
-  { name: 'rayTriangle', indexTime: 0.02561, weight: 1 },
-  { name: 'fractal', indexTime: 0.0286, weight: 1.5 },
+  { name: 'rayTriangle', indexTime: 0.0123, weight: 1 },
+  { name: 'fractal', indexTime: 0.0264, weight: 1.5 },
 ]
 
 /** The graphics tests, in draw order: seconds per billion pixels, or per billion vertices. The
