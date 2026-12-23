@@ -1,6 +1,8 @@
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { isWaterGraph } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
+import { shadowsRun } from '../../modules/shadows/world/engine.ts'
+import { CAUSTIC_LEAST_FALL } from '../../modules/water/world/engine.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Waves } from '../../../../sdk-core/src/fluids/waves.ts'
 import { BOX_VALUES, boxTransform } from '../../../../math/src/geometry/box.ts'
@@ -27,6 +29,8 @@ type SightedWorld = {
   camera: () => Camera
   /** The engine of the open session, whose mirrors are read; none before one. */
   engine: () => Pick<Engine, 'mirrorSight'> | undefined
+  /** How far the light of a sun that casts shadows falls (`createWorldLights`). */
+  sunFall: () => number
   views: { mainRect(): ViewRect | undefined; sights(): readonly ViewSight[] }
   switches: Pick<WorldSwitches, 'families' | 'held'>
 }
@@ -64,12 +68,24 @@ function createViewEye() {
   }
 }
 
+/** Whether one of `meshes` that `surface` carries casts a shadow, which a view may show without it. A
+ *  thin water casts none. */
+function castBy(meshes: ReadonlySet<Mesh>, surface: WaterSurface) {
+  for (const mesh of meshes) {
+    if (mesh.waves !== surface || !mesh.castShadow || isThin(mesh)) continue
+    if (mesh.castHiddenShadow || rootedUnder(mesh, null, true)) return true
+  }
+  return false
+}
+
 /** The box of a mesh in the world, rewritten by each one asked. */
 const box = new Float64Array(BOX_VALUES)
 
 /** Whether the frustum `planes` meets the box of `mesh`, grown by `reach` metres each way, and by
- *  `floor` metres down. */
+ *  `floor` metres down. The placements of an instanced mesh have no box held: it is met. */
 function meets(planes: Float64Array, mesh: Mesh, reach: number, floor: number) {
+  const { isInstancedMesh, count } = mesh as { isInstancedMesh?: boolean; count?: number }
+  if (isInstancedMesh) return count! > 0
   const local = mesh.localBounds()
   if (!local) return false
   readHostBox(local, box, 0)
@@ -129,12 +145,13 @@ function mirrored(
  * a thin water by its fine ripples too — the light patterns on its floor follow either —; a thin
  * water nothing draws, its module or its setting off, does not. It is seen where the frustum of the
  * main view, or of a view beside it, meets its box, grown by what the waves carry it and down to
- * the floor its light patterns fall on; or of what a mirror of the main view shows. Asked at each
+ * the floor its light patterns fall on, where a sun draws them; or of what a mirror of the main view shows. One that
+ * casts a shadow moves unseen too. Asked at each
  * frame of a world of water alone: a view's planes are read once, whatever its meshes, and what reads
  * them is made by the first ask.
  */
 export function createWaterSight(world: SightedWorld): WaterSight {
-  const { canvas, camera, engine, views, switches } = world
+  const { canvas, camera, engine, sunFall, views, switches } = world
   const { thinWater } = switches.families
   let eyeOf: ReturnType<typeof createViewEye> | undefined
   const rippling = () =>
@@ -142,15 +159,21 @@ export function createWaterSight(world: SightedWorld): WaterSight {
     thinWater.get('thinWaterRipplesStrength') > 0 &&
     thinWater.get('thinWaterRipplesSpeed') > 0
   const thinDrawn = () => switches.held.waterGate?.drawn !== false && thinWater.get('thinWater')
+  const patterned = () =>
+    thinWater.get('thinWaterCaustics') &&
+    shadowsRun(switches.held) &&
+    switches.families.shadows.get('shadowQuality') > 0 &&
+    sunFall() >= CAUSTIC_LEAST_FALL
   return (meshes, surface) => {
     const { waveModel } = surface
     moved.waved = waveModel.crest > 0
     moved.thin = thinDrawn()
     moved.rippling = moved.thin && rippling()
     if (!moved.waved && !moved.rippling) return false
+    if (moved.waved && castBy(meshes, surface)) return true
     eyeOf ??= createViewEye()
     moved.reach = reachOf(waveModel)
-    moved.floor = thinWater.get('thinWaterCaustics') ? thinWater.get('thinWaterCausticsDepth') : 0
+    moved.floor = patterned() ? thinWater.get('thinWaterCausticsDepth') : 0
     const main = eyeOf(camera(), canvas, views.mainRect())
     if (shows(main.planes, meshes, surface) || mirrored(engine(), main, meshes, surface))
       return true

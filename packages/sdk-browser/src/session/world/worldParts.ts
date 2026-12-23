@@ -266,6 +266,7 @@ const worldPhysicsOf = (
       ...{ canvas, views, switches },
       camera: () => state.camera,
       engine: () => runtime.explorer?.engine,
+      sunFall: () => runtime.sunFall(),
     }),
   )
 

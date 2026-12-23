@@ -2,7 +2,12 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { Box3, boxToFlat } from '../../../../sdk-core/src/world/math/box3.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
-import { addLightIrradiance, lampRecord } from '../../../../sdk-core/src/world/light/lightRecord.ts'
+import { rootedUnder } from '../../scene/host/world/rooted.ts'
+import {
+  addLightIrradiance,
+  lampRecord,
+  shadowedSunFall,
+} from '../../../../sdk-core/src/world/light/lightRecord.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { isLightNode } from '../../scene/host/graph/kinds.ts'
 import { emptyIrradiance } from '../../../../sdk-core/src/scene/core/environment.ts'
@@ -99,6 +104,20 @@ export function createWorldLights(scene: Object3D, moduleSky: () => WorldSky = (
     /** True when moving `node` moves a light. */
     holds: (node: Object3D) => (state.indexed ? state.holders.has(node) : lightsUnder(node)),
     sync: (api: LightApi) => sync(state, api, reachOf),
+    /** How far the light of the steepest shown sun that casts shadows falls, a metre of its way: 0
+     *  without one. Read from the lights as they stand, ahead of the sync. */
+    sunFall() {
+      if (!state.indexed) {
+        index(state, scene)
+        state.indexed = true
+      }
+      let fall = 0
+      for (const node of state.holders)
+        if (isLightNode(node) && rootedUnder(node, null, true))
+          fall = Math.max(fall, shadowedSunFall(node))
+      for (const light of state.moduleSky().lights) fall = Math.max(fall, shadowedSunFall(light))
+      return fall
+    },
   })
 }
 
