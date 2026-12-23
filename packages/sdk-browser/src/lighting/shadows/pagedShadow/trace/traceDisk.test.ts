@@ -49,6 +49,7 @@ function mapOf(sheets: Sheet[], slope = [0, 0]) {
     for (const s of sheets) if (s.reach > reach && s.covers(x, y)) reach = s.reach
     return plane(x, y) + above(reach) * DEPTH
   }
+  let texels = 0
   const run = shaderRun<{ pagedShadowSunDisk: Read; pagedShadowSunFiltered: Read }>(
     CODE,
     ['pagedShadowSunDisk', 'pagedShadowSunFiltered'],
@@ -59,8 +60,10 @@ function mapOf(sheets: Sheet[], slope = [0, 0]) {
       pagedShadowProjectionData: [record],
       pagedShadowTableEntryOf: (_h: unknown, _mip: number, key: number[]) => key,
       pagedShadowTableWord: (key: number[]) => (MAPPED | (key[1]! << 10) | key[0]!) >>> 0,
-      pagedShadowPoolLoad: ([x, y]: number[]) =>
-        f32Bits(depth((x! + 0.5) / PIXEL, (y! + 0.5) / PIXEL)),
+      pagedShadowPoolLoad: ([x, y]: number[]) => {
+        texels++
+        return f32Bits(depth((x! + 0.5) / PIXEL, (y! + 0.5) / PIXEL))
+      },
       pagedShadowDepthGradientUv: () => slope,
     },
   )
@@ -72,6 +75,8 @@ function mapOf(sheets: Sheet[], slope = [0, 0]) {
   ]
   const farthest = above(sheets.reduce((most, s) => Math.max(most, s.reach), 1))
   return {
+    /** The texels of the pool read so far. */
+    texels: () => texels,
     /** The disk's read at the pixel point (x, y), its half lines turned and slid by `noise`. */
     disk: (x: number, y: number, noise: readonly number[] = PAGED_SHADOW_DISK_STILL) =>
       run.pagedShadowSunDisk(map, at(x, y), [0, 0, 1], [farthest, TANGENT, ...noise]),
@@ -178,6 +183,25 @@ test('where nothing averages the images, a thin post leaves its faint shadow fro
     }
     assert.ok((255 * sum) / count < 7, `${reach} pixels: ${(255 * sum) / count}`)
   }
+})
+
+test('a receiver wholly lit or wholly hidden is told by half the texels, one in the penumbra by them all', () => {
+  const at = (x: number) => {
+    const map = mapOf([{ reach: 12, covers: left(128) }])
+    const { shadowFactor } = map.disk(x, 128)
+    return [shadowFactor, map.texels()]
+  }
+  assert.deepEqual(at(145), [1, 24])
+  assert.deepEqual(at(108), [0, 24])
+  const [share, texels] = at(128)
+  assert.ok(share! > 0.3 && share! < 0.7, `${share}`)
+  assert.equal(texels, 48)
+  // Every second texel hidden by chance is no wholly hidden receiver: light through a grid of holes is read to the end.
+  const grid = mapOf([
+    { reach: 12, covers: (x, y) => Math.floor(x) % 3 > 0 || Math.floor(y) % 3 > 0 },
+  ])
+  assert.ok(grid.disk(128, 128).shadowFactor > 0)
+  assert.equal(grid.texels(), 48)
 })
 
 test('an oblique receiver never shadows itself, whatever the half lines’ turn', () => {

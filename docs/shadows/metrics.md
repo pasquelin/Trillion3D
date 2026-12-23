@@ -93,8 +93,8 @@ on the tiles `pagedShadow.denoise.tiles` lists from the words the projection wro
 widest penumbra, 32 pixels at most. Eight half lines of the disk, six texels of the map each: every texel hides the rings
 its own height covers, and the share is what their union leaves. Two occluders of different heights over one pixel so keep
 a penumbra each. The half lines turn with the pixel's blue noise where the temporal antialiasing averages the images,
-and stay still elsewhere. Its price, on the pixels of the listed tiles alone: 48 texels of the pool a sun, and a word of the
-page table where a half line leaves its page; no layer of the mask, no scratch image, no copy. The map keeps the occluder
+and stay still elsewhere. Its price, on the pixels of the listed tiles alone: 24 texels of the pool a sun, 24 more where these leave the receiver
+neither wholly lit nor wholly hidden, and a word of the page table where a half line leaves its page; no layer of the mask, no scratch image, no copy. The map keeps the occluder
 nearest the sun: one wholly under another is not seen past it.
 
 ## The prefiltered distant shadow
