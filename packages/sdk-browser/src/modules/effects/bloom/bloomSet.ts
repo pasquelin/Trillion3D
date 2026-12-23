@@ -73,7 +73,6 @@ export function createBloomSet(device: GPUDevice, programs: BloomPrograms, targe
       if (bloom.method !== 'convolution') {
         convolution.drop()
         const glow = gaussian.ask()
-        glow.reset()
         const drawn = glow.encode(encoder, bloom, post, settings)
         set.usedGaussian = drawn > 0
         set.view = glow.view
