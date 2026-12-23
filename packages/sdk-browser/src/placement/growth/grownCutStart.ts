@@ -9,6 +9,7 @@ import { seatSteps } from '../../frame/prepare/worldSeats.ts'
 import { runInSlices } from '../../frame/scheduling.ts'
 import type { GrowthInFlight } from './webgpuGrowth.ts'
 import { stopped } from '../../frame/io/lost.ts'
+import { reportUncaught } from '../../session/thrown.ts'
 import { compactionOf } from '../ranks/compactSession.ts'
 import { growing } from './growthOf.ts'
 
@@ -204,10 +205,16 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
     // Nor is a cut asked again to let the roots let go for good go until more of them are.
     growth.refusedLeft = rt.layout.rootsLeft
     const cause = error === undefined ? refused : `${refused}: ${String(error)}`
-    return rt.context.onContentRefused?.(
-      'the rows the scene gained',
-      `the device refused the cut over them (${cause})`,
-    )
+    try {
+      rt.context.onContentRefused?.(
+        'the rows the scene gained',
+        `the device refused the cut over them (${cause})`,
+      )
+    } catch (thrown) {
+      // The app's own, no failure of the join whose roots wait (`cutAhead`).
+      reportUncaught("A content refusal's callback threw; the running cut goes on", thrown)
+    }
+    return
   }
   // Ready for its adoption at once: the kernels its tree binds are started by each frame's entry
   // (`startRootPasses`), never waited for. Until both landed it fits nothing, its tree keeping its
