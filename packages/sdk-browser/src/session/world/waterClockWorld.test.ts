@@ -1,0 +1,96 @@
+// A world that draws, on the mock device, with no physics: its thin water moves with its frames and
+// asks the next while a view shows it move (`waterSight.ts`), no line of the page's; paused, it
+// stands; out of view, flat, or in a world of none, the still view is held.
+import test, { type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { HALF_PI } from '../../../../math/src/constants.ts'
+import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { headless } from '../../api/headlessFamily.ts'
+import { worldPartsOf } from './session.ts'
+import type { World } from './world.ts'
+import { drawingWorld, framed, STEP_MS } from './drawingWorld.fixture.ts'
+
+const SWELL = { direction: [1, 0.35] as const, wavelength: 11, amplitude: 0.42, steepness: 0.3 }
+
+/** A sheet of thin water under `world`'s camera, on the surface of a water of `waves`. */
+function lake(world: World, waves: readonly (typeof SWELL)[] = [SWELL]) {
+  const graph = material.graph('surface')
+  graph.output('scatteringCoefficients', graph.constant(0.01, 0.02, 0.03))
+  const sheet = object.mesh(
+    geometry.plane(28, 20, 4, 4),
+    material.meshPhysical({ graph, transparent: true }),
+  )
+  sheet.rotation.x = -HALF_PI
+  world.physics.water = { level: 0, waves } as never
+  sheet.waves = world.physics.waterSurface!
+  world.scene.add(sheet)
+  world.camera.position.set(0, 3, 12)
+  world.camera.lookAt(0, 0, 0)
+  return sheet
+}
+
+/** A world that ticks its frames and draws none, disposed after `t`. */
+async function tickingWorld(t: TestContext) {
+  const world = (await headless()).createWorld(null, { fixedTimeStep: STEP_MS, interactive: false })
+  t.after(() => world.dispose())
+  return world
+}
+
+/** `count` frames of `world`: whether the last asks the next, and its water's time. */
+function lived(world: World) {
+  const log: number[] = []
+  world.onFrame(() => void log.push(world.physics.waterSurface?.time ?? Number.NaN))
+  return async (count = 1) => {
+    for (let n = 0; n < count; n++) await framed(world, log)
+    return { asks: worldPartsOf(world)!.state.animating, time: log.at(-1)! }
+  }
+}
+
+test('thin water in a world without physics moves with the frames, and stands in a paused one', async (t) => {
+  const world = drawingWorld(t)
+  lake(world)
+  assert.equal(world.physics.enabled, false)
+  const frames = lived(world)
+  const from = await frames(2)
+  assert.equal(from.asks, true, 'the next frame asked')
+  const on = await frames(3)
+  assert.ok(Math.abs(on.time - from.time - (3 * STEP_MS) / 1000) < 1e-9, `${from.time} ${on.time}`)
+  world.clock.paused = true
+  assert.deepEqual(await frames(2), { asks: false, time: on.time }, 'paused')
+  world.clock.paused = false
+  world.physics.paused = true
+  assert.deepEqual(await frames(2), { asks: false, time: on.time }, 'held by the page')
+})
+
+test('water asks no frame out of view, hidden, undrawn or flat, but for its ripples', async (t) => {
+  const world = await tickingWorld(t)
+  const sheet = lake(world)
+  const frames = lived(world)
+  const asks = async () => (await frames()).asks
+  assert.equal(await asks(), true)
+  world.camera.lookAt(0, 3, 40)
+  assert.equal(await asks(), false, 'behind the camera')
+  world.camera.lookAt(0, 0, 0)
+  sheet.visible = false
+  assert.equal(await asks(), false, 'hidden')
+  sheet.visible = true
+  world.thinWater = { thinWater: false }
+  assert.equal(await asks(), false, 'its setting off')
+  world.thinWater = { thinWater: true }
+  assert.equal(await asks(), true)
+  world.physics.water = { level: 0, waves: [] }
+  assert.equal(await asks(), false, 'flat')
+  world.thinWater = { thinWaterRipples: true }
+  assert.equal(await asks(), true, 'rippling')
+  world.thinWater = { thinWaterRipplesSpeed: 0 }
+  assert.equal(await asks(), false, 'its ripples still')
+})
+
+test('a still view of a world without water is not drawn again', async (t) => {
+  const world = drawingWorld(t)
+  world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
+  const { asks, time } = await lived(world)(3)
+  assert.deepEqual([asks, time], [false, Number.NaN])
+})
