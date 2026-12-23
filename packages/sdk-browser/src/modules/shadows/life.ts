@@ -132,8 +132,8 @@ export function releaseShadowsView(gpu: { viewKey?: object }) {
 export function releaseShadows(rt: WebgpuPagesRuntime) {
   const { lights, gpu } = rt
   const device = gpu.device
-  const held = shadowsLanded(lights) || asking.has(lights) || !!lights.pagedShadow
   const under = asking.get(lights)
+  const held = shadowsLanded(lights) || !!under || !!lights.pagedShadow
   if (under) under.over = true
   asking.delete(lights)
   forgetSetMove(lights)
