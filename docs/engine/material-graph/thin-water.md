@@ -52,8 +52,11 @@ alone (`runWater`), the world clock's seconds times the simulation's scale. A se
 that time on, and leaves its own as it ends. `waterFrame` asks the next frame while a view shows the
 water move (`session/world/waterSight.ts`: a drawn mesh, in a frustum, with a crest or ripples that
 slide). The frustum is a view's, or the one a planar reflection the main view sees is drawn from, cut
-at its plane (`Engine.mirrorSight`, `planarReflections/mirrorSight.ts`). A caster of shadows counts out of every view, an instanced mesh in each. The time runs at each frame
-lived, asked or not: the page reads the surface's height. The light patterns stretch the box to the
+at its plane (`Engine.mirrorSight`, `planarReflections/mirrorSight.ts`). A mesh that casts counts out of every view while the shadows run, a shown light casts and one of its
+materials does (`materialCasts`); an instanced mesh counts in each view while it shows a placement.
+The time the page reads runs at each frame lived, asked or not (`WaterSurface._ahead`). The waves and
+the ripples drawn stand at the last time a view showed them (`_drawnTime`), so a still view without
+the water draws nothing; the first image back takes the current time (`drawWater`). The light patterns stretch the box to the
 floor only under a shadowed sun that falls by `CAUSTIC_LEAST_FALL`, `planCaustics`' own bound. A thin water
 without `waves` is read as a flat surface at the top of its box, one an item (`carriedBy`,
 `modules/water/waterWaves.ts`); its time is the world's flat water's (`SceneLink.flatWater`), the same
@@ -69,7 +72,11 @@ where it lights a pixel (`causticsReadWgsl`, `ContractKey.caustics`): its sun's 
 its shadow, is multiplied by one read of a map. No pass goes over the image and the suns' mask is not
 rewritten, so it stays held while only the waves move. A program without the key is unchanged. The
 projection plans them for its first sun (`planCaustics`), on the CPU: the
-nearest `mesh.waves` the view shows, the box of its meshes and its rectangle of pixels. The map is
+nearest water the view shows, with waves or, where it has ripples, without. Its meshes that touch are
+one basin; the four nearest basins of its level share one box and one rectangle of pixels
+(`gatherBody`, `causticBasins.ts`). A basin that has its place keeps it until another is clearly
+nearer (`keptRank`). The read tests the basins' feet last, where a pattern is due, so the dry ground
+between them reads none and no texture. The map is
 two 512² windows of the rest surface round the camera (`rgba16float`, four levels), the far one three
 times wider, each with room for the pattern at four depths in its channels. The near one is 12 m wide
 and doubles its area in steps as the eye leaves the water, so its texels follow the pixels.
