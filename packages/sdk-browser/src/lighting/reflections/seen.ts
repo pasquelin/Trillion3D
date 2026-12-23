@@ -20,7 +20,7 @@ const TRIANGLE_RAYS_ROUGHEST = '0.15'
 const TRIANGLE_RAYS_SHARP = '50.0'
 const TRIANGLE_RAYS_NONE = '150.0'
 
-const seenText = (lanes: MarchLanes) => `fn reflectionThickness()->f32{
+const SEEN_RULES_TEXT = `fn reflectionThickness()->f32{
  return select(REFLECTION_THICKNESS,reflectionView.march.x/reflectionView.slab.x,slabPerspective(reflectionView.slab));
 }
 fn reflectionPlaneDepth(H:vec2f,cell:vec2f,plane:vec3f)->f32{return plane.x+dot(H-cell,plane.yz);}
@@ -99,8 +99,9 @@ fn reflectionShownSharp(P:vec3f,rough:f32,g:vec2u)->bool{
  *  nothing there the screen's light stands (\`reflectionMetAnswers\`). One no field holds stays the screen's: nothing else could show it. */
 fn reflectionHitHanded(ray:ReflectionRay,t:f32,flags:u32)->bool{
  return reflectionDone(REFLECTION_SCENE_TRACES)&&hasFieldShape(flags)&&!reflectionHitCertain(ray,t);
-}
-struct ReflectionSeen{answer:RadianceAnswer,left:f32,}
+}`
+
+const seenText = (lanes: MarchLanes) => `struct ReflectionSeen{answer:RadianceAnswer,left:f32,}
 /** The march of the screen along a ray (\`reflectionRaySpan\`), \`live\` false for a thread with no ray to march, which still takes part in it (\`screenMarchLanes.ts\`). */
 fn reflectionSeenMarch(ray:ReflectionRay,live:bool)->ScreenHit{
  return screenMarch(ray.o,ray.d,select(0.0,ray.end,live),reflectionThickness(),reflectionView.thickness,reflectionView.slab,reflectionView.scene.x,true${lanes === 'none' ? '' : ',reflectionView.taps.z'});
@@ -255,5 +256,5 @@ export const reflectionSeenWgsl = (
       hasFieldShape,
       slabPerspective,
     ],
-    `${seenText(lanes)}\n${DISTANT_TEXT}`,
+    `${SEEN_RULES_TEXT}\n${seenText(lanes)}\n${DISTANT_TEXT}`,
   )
