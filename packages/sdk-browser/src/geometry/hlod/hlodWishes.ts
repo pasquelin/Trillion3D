@@ -76,6 +76,34 @@ function leaveUnfiled(
     }
 }
 
+/** The list a measure fills (`into`), and each cell met into it: kept (2) or entering (3), told
+ *  again, only loaded while the sources split and none that meets it asks it activated, nor does an
+ *  activated cell pull it in — told again once that moved. */
+function createMeeting(
+  chain: Pick<NonNullable<WorldRootsHold['table']>['chain'], 'bounds' | 'grid'>,
+  grids: readonly PartitionGrid[],
+  source: StreamingSource,
+  pulls: Pick<HlodPulls, 'lit'> | undefined,
+  cells: WishedCells,
+) {
+  const { dormant, tell } = cells
+  const meeting = {
+    into: [] as number[],
+    meet(cell: number) {
+      meetInto(meeting.into, cell, cells)
+      const sleeps = Number(
+        !!source.splits &&
+          !source.activates!(chain.bounds, BOX_VALUES * cell, grids[chain.grid[cell]]) &&
+          !pulls?.lit(cell),
+      )
+      if (dormant[cell] === sleeps) return
+      dormant[cell] = sleeps
+      tell(cell)
+    },
+  }
+  return meeting
+}
+
 /** The cells above HLOD 0 of `chain` the view `source` wishes on `grids`, as `pulls` pull more in,
  *  flagged and told through `cells`. */
 export function createWishes(
@@ -85,28 +113,13 @@ export function createWishes(
   pulls: Pick<HlodPulls, 'on' | 'pulled' | 'lit'> | undefined,
   cells: WishedCells,
 ) {
-  const { wished, dormant, tell } = cells
   let buckets = createGridBuckets(chain, grids, source)
   /** The eye and the revision of the view's shape the cells were last measured under. */
   const seenEye = new Float64Array(3).fill(NaN)
   let seenShape = -1
   /** Per grid, the cells above HLOD 0 wished now and the list the next measure fills, swapped. */
   const lists = new Map<number, [number[], number[]]>()
-  /** The list a measure fills, and each cell met into it: kept (2) or entering (3), told again,
-   *  only loaded while the sources split and none that meets it asks it activated, nor does an
-   *  activated cell pull it in — told again once that moved. */
-  let meeting: number[] = []
-  const meet = (cell: number) => {
-    meetInto(meeting, cell, cells)
-    const sleeps = Number(
-      !!source.splits &&
-        !source.activates!(chain.bounds, BOX_VALUES * cell, grids[chain.grid[cell]]) &&
-        !pulls?.lit(cell),
-    )
-    if (dormant[cell] === sleeps) return
-    dormant[cell] = sleeps
-    tell(cell)
-  }
+  const meeting = createMeeting(chain, grids, source, pulls, cells)
   return {
     /** Each grid's cells wished now, first of its pair of lists. */
     lists: lists as ReadonlyMap<number, readonly [readonly number[], readonly number[]]>,
@@ -126,14 +139,14 @@ export function createWishes(
         const pair = entryOf(lists, grid, newPair)
         const [before, now] = pair
         now.length = 0
-        meeting = now
-        buckets.near(grid, eye[0], eye[2], meet, source.others)
+        meeting.into = now
+        buckets.near(grid, eye[0], eye[2], meeting.meet, source.others)
         // Wished too: those the wished cells of a grid that asks it pull in (`hlodPulls.ts`).
         for (const cell of pulls?.on(grid) ?? [])
-          if (chain.level[cell] && pulls!.pulled(cell)) meet(cell)
+          if (chain.level[cell] && pulls!.pulled(cell)) meeting.meet(cell)
         // Wished before and not met now: leaving.
         leave(before, cells)
-        for (const cell of now) wished[cell] = 1
+        for (const cell of now) cells.wished[cell] = 1
         pair[0] = now
         pair[1] = before
       }
