@@ -10,6 +10,7 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
+import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import { clamp, smoothstep } from '../../../packages/math/src/scalar/reals.ts'
 import { openedDevice, proofWorld, settleBy, type WorldSettings } from '../world/proofWorld.ts'
 
@@ -23,7 +24,7 @@ const HALF = 420,
 
 /** The ground's height: flat about the centre, dunes past `FLAT`. */
 const heightAt = (x: number, z: number) =>
-  smoothstep(clamp((Math.hypot(x, z) - FLAT) / 130, 0, 1)) *
+  smoothstep(clamp((length2(x, z) - FLAT) / 130, 0, 1)) *
   (9 + 6 * Math.sin(x / 31) * Math.cos(z / 23) + 2 * Math.sin(x / 9 + z / 13))
 
 function ground() {
