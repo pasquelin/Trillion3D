@@ -1,12 +1,11 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
+import { LIT_VIEW } from '../../lighting/direct/litViewWgsl.ts'
 import { WATER_REFLECTION_CODE } from './waterLayout.ts'
 import { WATER_WAY_WGSL } from './waterWayWgsl.ts'
 
 const WATER_VOLUME_TEXT = `struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
 struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,}
-// The depth from which nothing lies behind the water, in metres: under it by far is the least share a texel with no surface (\`WATER_FAR\`) weighs in a read.
-const WATER_NO_BED=1e20;
 fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,graphIor:f32,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec3f,sun:WaterSun,ambient:vec3f,fresnel:vec3f,visibility:f32,separate:bool)->WaterVolume{
  var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0));
  if(visibility<=0.0){return out;}
@@ -58,8 +57,8 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  let share=saturate(scatter*(vec3f(1.0)-transmittance)/extinctionSafe);
  let scattered=incoming*share*(vec3f(1.0)-fresnel);
  // The light the surface reflects is not let in: the share the composite adds, faded in from the shore as there, is taken off
- // what lies behind. With no reflection nothing is added, and nothing taken.
- let entering=vec3f(1.0)-fresnel*select(out.shore,0.0,water.modes.x==${WATER_REFLECTION_CODE.disabled}u);
+ // what lies behind. Where nothing is added, no reflection or the view of the indirect diffuse light, nothing is taken.
+ let entering=vec3f(1.0)-fresnel*select(out.shore,0.0,water.modes.x==${WATER_REFLECTION_CODE.disabled}u||uni.lightView==${LIT_VIEW.indirectDiffuse}u);
  out.luminance=visibility*(scattered+transmittance*entering*(behindLuminance*scaleBehind));
  out.toScene=transmittance;
  out.toSceneToLight=transmittance*toLight;
@@ -95,7 +94,7 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  *    the light the volume scatters before it is absorbed;
  *  - the Fresnel of the surface taken off the scattered light (and the sun's, apart) and off what lies
  *    behind: the light reflected is not let in. Off the second, by the share of the reflection the
- *    composite adds (`shore`; none with `thinWaterReflection: 'disabled'`).
+ *    composite adds (`shore`; none with `thinWaterReflection: 'disabled'`, nor in the view of the indirect diffuse light).
  * `luminance` is the visibility times the in-scattering plus the transmittance times what enters of what lies
  * behind (un-exposed, then times the colour scale), `toScene` the transmittance, `toSceneToLight`
  * that and the one toward the light.
