@@ -34,11 +34,15 @@ import { createSunFall, lightCasts } from './sightLights.ts'
  *  settings and module. */
 type SightedWorld = {
   canvas: HTMLCanvasElement
-  camera: () => Camera
-  /** The engine of the open session, whose mirrors and lights' slots are read; none before one. */
-  engine: () => Pick<Engine, 'mirrorSight' | 'lightSlot'> | undefined
-  /** The world's lights as they stand ahead of their sync (`createWorldLights`). */
-  lights: () => LightsAhead
+  /** The world's camera, which the page may set again. */
+  state: { readonly camera: Camera }
+  runtime: {
+    /** The open session, whose engine's mirrors and lights' slots are read; none before one. */
+    readonly explorer:
+      { readonly engine: Pick<Engine, 'mirrorSight' | 'lightSlot'> } | null | undefined
+    /** The world's lights as they stand ahead of their sync (`createWorldLights`). */
+    lightsAhead(): LightsAhead
+  }
   views: { mainRect(): ViewRect | undefined; sights(): readonly ViewSight[] }
   switches: Pick<WorldSwitches, 'families' | 'held'>
 }
@@ -179,9 +183,10 @@ function mirrored(
  * water that asks (`waterSightOf`, `session/world/worldParts.ts`): no other world downloads it.
  */
 export function createWaterSight(world: SightedWorld): WaterSight {
-  const { canvas, camera, engine, lights, views, switches } = world
+  const { canvas, state, runtime, views, switches } = world
   const { thinWater } = switches.families
-  const sunFall = createSunFall(engine)
+  const engine = () => runtime.explorer?.engine,
+    sunFall = createSunFall(engine)
   let eyeOf: ReturnType<typeof createViewEye> | undefined
   const rippling = () =>
     thinWater.get('thinWaterRipples') &&
@@ -191,18 +196,21 @@ export function createWaterSight(world: SightedWorld): WaterSight {
   const shadowed = () =>
     shadowsRun(switches.held) && switches.families.shadows.get('shadowQuality') > 0
   const patterned = () =>
-    thinWater.get('thinWaterCaustics') && shadowed() && sunFall(lights()) >= CAUSTIC_LEAST_FALL
+    thinWater.get('thinWaterCaustics') &&
+    shadowed() &&
+    sunFall(runtime.lightsAhead()) >= CAUSTIC_LEAST_FALL
   return (meshes, surface) => {
     const { waveModel } = surface
     moved.waved = waveModel.crest > 0
     moved.thin = thinDrawn()
     moved.rippling = moved.thin && rippling()
     if (!moved.waved && !moved.rippling) return false
-    if (moved.waved && shadowed() && castBy(meshes, surface) && lightCasts(lights())) return true
+    if (moved.waved && shadowed() && castBy(meshes, surface) && lightCasts(runtime.lightsAhead()))
+      return true
     eyeOf ??= createViewEye()
     moved.reach = reachOf(waveModel)
     moved.floor = patterned() ? thinWater.get('thinWaterCausticsDepth') : 0
-    const main = eyeOf(camera(), canvas, views.mainRect())
+    const main = eyeOf(state.camera, canvas, views.mainRect())
     if (shows(main.planes, meshes, surface) || mirrored(engine(), main, meshes, surface))
       return true
     for (const sight of views.sights())

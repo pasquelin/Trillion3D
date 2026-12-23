@@ -256,34 +256,17 @@ function waterSightOf(world: SightedWorld): WaterSight {
  *  simulating nothing; its life bound to its module, its switch the page's word on that module
  *  (`WorldModules.bindPhysics`), written at once where `options.physics` turns it on. */
 const worldPhysicsOf = (
-  {
-    runtime,
-    scene,
-    state,
-    modules,
-    headless,
-    canvas,
-    views,
-    switches,
-  }: Pick<
-    WorldParts,
-    'runtime' | 'scene' | 'state' | 'modules' | 'headless' | 'canvas' | 'views' | 'switches'
-  >,
+  world: SightedWorld & Pick<WorldParts, 'runtime' | 'scene' | 'state' | 'modules' | 'headless'>,
   options: WorldOptions,
 ) =>
   createWorldPhysics(
-    runtime,
-    scene,
-    () => state.camera,
+    world.runtime,
+    world.scene,
+    () => world.state.camera,
     options.physics,
-    headless,
-    modules.bindPhysics,
-    waterSightOf({
-      ...{ canvas, views, switches },
-      camera: () => state.camera,
-      engine: () => runtime.explorer?.engine,
-      lights: runtime.lightsAhead,
-    }),
+    world.headless,
+    world.modules.bindPhysics,
+    waterSightOf(world),
   )
 
 /** Runs `release` on the engine of the world's open session, which asks that session an image
