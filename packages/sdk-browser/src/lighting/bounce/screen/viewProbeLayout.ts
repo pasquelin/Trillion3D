@@ -395,3 +395,9 @@ export const INTEGRATE_TILE_ARGS_WORDS = INTEGRATE_TILE_MODE_COUNT * 4
 export const INTEGRATE_TILE_COUNTS_AT = INTEGRATE_TILE_MODE_COUNT * 3
 /** Bytes at which the indirect arguments of the integration of the mode `mode` (a value of `INTEGRATE_TILE_MODE`) start. */
 export const integrateArgsAt = (mode: number) => mode * 3 * 4
+
+/** The most a ray's intensity may be held to: the composite quantises it to a whole number, so a larger bound would only coarsen the step. */
+const MAX_RAY_INTENSITY_CEILING = 100000
+
+/** The intensity a probe's ray is held to, from the one asked (`viewProbeMaxRayIntensity`). */
+export const heldRayIntensity = (asked: number) => Math.min(asked, MAX_RAY_INTENSITY_CEILING)

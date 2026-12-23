@@ -2,7 +2,7 @@
 // light of one colour all round, drawn with the floor's planar reflection and, a twin, without it, where rays give the floor the ball. The
 // ball's own reflection is the sky's whichever way it looks, so its image in the mirror is known. A second pair stands before a red
 // wall behind the eye, a cube capture between them: the ball in the mirror holds the wall's light, which the sky light alone does not know. A third
-// pair stands in a closed room lit by a lamp, where the ball reflects walls and no sky.
+// pair stands in a closed room lit by a lamp under a daylight sky, where the ball reflects walls and no sky.
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { heldCubeCaptures } from '../../../packages/sdk-browser/src/frame/render/cubeCaptureState.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
@@ -19,15 +19,17 @@ type World = ReturnType<typeof createWorld>
 
 /** The sky's light all round, linear. */
 const SKY = [0.2, 0.35, 0.7] as const
+/** The daylight over the closed room: how much stronger than `SKY`. */
+const DAYLIGHT = 10
 /** The ball: its radius and the height of its centre, metres; its image stands as deep under the plane. */
 const RADIUS = 0.5
 const CENTRE = -0.3
 const IMAGE = -2 - CENTRE
 
-/** A sky light of one colour, its cube given, and nothing else of the sky. */
-function evenSky() {
+/** A sky light of one colour, `SKY` times `strength`, its cube given, and nothing else of the sky. */
+function evenSky(strength = 1) {
   const texels = new Float32Array(6 * 4 * 3)
-  for (let at = 0; at < texels.length; at++) texels[at] = SKY[at % 3]!
+  for (let at = 0; at < texels.length; at++) texels[at] = SKY[at % 3]! * strength
   return {
     ...{ sun: false, atmosphere: false, heightFog: false, clouds: false },
     skyLight: {
@@ -56,9 +58,10 @@ function ballBeforeWall(world: World) {
   world.scene.add(wall)
 }
 
-/** The same shut in a room of white walls, lit by a white lamp under its ceiling: no ray of the ball meets the sky. */
+/** The same shut in a room of white walls under a daylight sky, lit by a weak white lamp under its ceiling: no ray of the ball meets the sky. */
 function ballInRoom(world: World) {
   ballUnderSky(world)
+  world.scene.sky = evenSky(DAYLIGHT)
   const plaster = material.meshStandard({ color: 0xcccccc, roughness: 1 })
   const walls = [
     { size: [0.2, 8, 16], at: [-5, 2, 2] },
@@ -72,7 +75,7 @@ function ballInRoom(world: World) {
     wall.position.set(...at)
     world.scene.add(wall)
   }
-  world.scene.add(light.point({ intensity: 20, intensityUnits: 'candelas', position: [0, 4, 3] }))
+  world.scene.add(light.point({ intensity: 0.5, intensityUnits: 'candelas', position: [0, 4, 3] }))
 }
 
 /** The mean of each channel of `rgba` over the pixels within `reach` of the plane's point `(0, y)`. */

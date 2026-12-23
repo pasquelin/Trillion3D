@@ -215,5 +215,9 @@ export function createSceneCapture(
     get done() {
       return h.state.done
     },
+    /** Whether the captured cube is whole, no face drawn into it now. */
+    get atRest() {
+      return h.state.done && !h.state.running
+    },
   }
 }

@@ -1,6 +1,6 @@
 import { createCopyWords } from './captureCopy.ts'
 import { sameHeld, type SkyLightInputs } from './captureInputs.ts'
-import { finishCapture, type FilterStage } from './captureFilter.ts'
+import { finishCapture, followCapped, type FilterStage } from './captureFilter.ts'
 import type { SkyLightTargets } from './targets.ts'
 import { cubemapKey } from './cubemapKey.ts'
 import { skyLightCubemapRotation } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
@@ -36,7 +36,11 @@ function encodeCubemap(
   const key = cubemapKey(cubemap, skyLightCubemapRotation(input.part), t, input, scale)
   // The picture's steps let go: a picture handed again is made whole.
   h.sliced = undefined
-  if (sameHeld(h.key, key) && h.done) return
+  if (sameHeld(h.key, key) && h.done) {
+    if (!shared.filters.capped?.owes(h.w)) return
+    // The cap moved: the sum alone where the captured cube is still this one's, else — a blend — the cube again.
+    if (followCapped(shared.filters, encoder, t, h.w)) return shared.landed()
+  }
   h.key = key
   copyFaces(h, encoder, t, input, cubemap, made)
   finishCapture(shared.filters, encoder, t, h.w)

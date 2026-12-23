@@ -38,6 +38,7 @@ export {
   NO_SKY_LIGHT_OCCLUSION,
   SKY_LIGHT_READ_WORDS,
   skyLightAfterTone,
+  skyLightCappedWgsl,
   skyLightDiffuseBindEntries,
   skyLightDiffuseLayoutEntries,
   skyLightDiffuseWgsl,
