@@ -157,7 +157,8 @@ none.
 A mesh that arrives after the first image appears in a screen-space dither over a fifth of a second
 instead of at once (`loadingDither`, on by default): its pixels show one after another in a
 blue-noise order, which the temporal pass smooths into a fade. The first image is drawn whole; a
-capture, the views other than the page's and the shadows show none. Only a mesh's first appearance
+capture, the views other than the page's and the shadows show none, and neither does a world in
+[reference mode](../captures-and-image-checks.md), whatever the setting. Only a mesh's first appearance
 dithers: a finer level of a mesh already drawn, an HLOD actor, and a mesh that takes over from its
 stand-in still appear at once. Once nothing arrives, no pixel pays for it.
 

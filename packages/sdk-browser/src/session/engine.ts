@@ -163,6 +163,7 @@ function optionContext(session: ExplorerSession) {
     bounce: options.bounce,
     freezeTemporalSequences: options.freezeTemporalSequences === true,
     worldImageClock: options.fixedTimeStep !== undefined || !!options.reference,
+    reference: !!options.reference,
   }
 }
 
