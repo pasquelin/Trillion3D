@@ -2,13 +2,7 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { Box3, boxToFlat } from '../../../../sdk-core/src/world/math/box3.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
-import { rootedUnder } from '../../scene/host/world/rooted.ts'
-import {
-  addLightIrradiance,
-  lampCasts,
-  lampRecord,
-  sunFallOf,
-} from '../../../../sdk-core/src/world/light/lightRecord.ts'
+import { addLightIrradiance, lampRecord } from '../../../../sdk-core/src/world/light/lightRecord.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { isLightNode } from '../../scene/host/graph/kinds.ts'
 import { emptyIrradiance } from '../../../../sdk-core/src/scene/core/environment.ts'
@@ -54,14 +48,9 @@ const sameKeys = (last: SceneLight, next: SceneLight) => {
  * whose move moves the light — and each holder's held children in its order. Every later sync
  * reads the lights through them alone, in the scene's order, and a pose write asks the holders
  * whether it moved a light. Until that walk, a pose write asks the moved subtree itself.
- * `slotOf` tells the slot the session's store holds a light at.
  * The sky module's lights (its sun) hang from no scene: each sync shows them last.
  */
-export function createWorldLights(
-  scene: Object3D,
-  moduleSky: () => WorldSky = () => NO_SKY,
-  slotOf: (id: string) => number = () => -1,
-) {
+export function createWorldLights(scene: Object3D, moduleSky: () => WorldSky = () => NO_SKY) {
   const state: LightsState = {
     scene,
     moduleSky,
@@ -78,8 +67,7 @@ export function createWorldLights(
     held: 0,
     surrounding: false,
   }
-  const reachOf = (at: Vector3) => reach(state, at),
-    sunRead = firstSun(state, slotOf)
+  const reachOf = (at: Vector3) => reach(state, at)
   return joined({
     /** The session changed: its store starts empty. */
     reset() {
@@ -111,9 +99,11 @@ export function createWorldLights(
     /** True when moving `node` moves a light. */
     holds: (node: Object3D) => (state.indexed ? state.holders.has(node) : lightsUnder(node)),
     sync: (api: LightApi) => sync(state, api, reachOf),
-    sunFall: () => sunFall(state, sunRead),
-    /** Whether a shown light casts shadows. */
-    casts: () => someCasting(state, anyLight),
+    /** The lights as they stand ahead of the next sync (`LightsAhead`). */
+    ahead(): LightsAhead {
+      indexed(state)
+      return state
+    },
   })
 }
 
@@ -139,6 +129,14 @@ type LightsState = {
   indexed: boolean
   held: number
   surrounding: boolean
+}
+
+/** What tells the lights of a scene, and its sky module's, ahead of a sync: every light among the
+ *  holders, and the name the session's store holds each of those it was given by. */
+export type LightsAhead = {
+  readonly holders: ReadonlySet<Object3D>
+  readonly stored: ReadonlyMap<Light, { readonly id: string }>
+  readonly moduleSky: () => WorldSky
 }
 
 /** `reach`'s scratch: the scene's bounds, flat. */
@@ -198,46 +196,6 @@ function drop(state: LightsState, api: LightApi, light: Light, id: string) {
 function indexed(state: LightsState) {
   if (!state.indexed) index(state, state.scene)
   state.indexed = true
-}
-
-/** Calls `read` on each shown lamp that casts shadows, the scene's then the sky module's, as they
- *  stand ahead of the sync, until it answers true; whether it did. */
-function someCasting(state: LightsState, read: (light: Light) => boolean) {
-  indexed(state)
-  for (const node of state.holders)
-    if (isLightNode(node) && lampCasts(node) && rootedUnder(node, null, true) && read(node))
-      return true
-  for (const light of state.moduleSky().lights) if (lampCasts(light) && read(light)) return true
-  return false
-}
-
-const anyLight = () => true
-
-/** The sun a read looks for: the store's slot of the first one so far, and it. Rewritten by each. */
-const first: { slot: number; sun: Light | undefined } = { slot: 0, sun: undefined }
-
-/** Reads for `sunFall`, over `state` and the store's slot of a light's name. */
-const firstSun = (state: LightsState, slotOf: (id: string) => number) => (light: Light) => {
-  if (light.kind !== 'directional') return false
-  const held = state.stored.get(light),
-    slot = held ? slotOf(held.id) : -1
-  // One the store does not hold yet comes after those it holds.
-  const at = slot < 0 ? Infinity : slot
-  if (!first.sun || at < first.slot) {
-    first.sun = light
-    first.slot = at
-  }
-  return false
-}
-
-/** How far the light of the sun the light patterns of the water are planned for falls, a metre of its
- *  way: the first the store holds of those that cast (`planImageCaustics`); 0 without one. */
-function sunFall(state: LightsState, read: (light: Light) => boolean) {
-  first.sun = undefined
-  someCasting(state, read)
-  const { sun } = first
-  first.sun = undefined
-  return sun ? sunFallOf(sun) : 0
 }
 
 /** Writes the lamps into the store and returns what every other light gives from every

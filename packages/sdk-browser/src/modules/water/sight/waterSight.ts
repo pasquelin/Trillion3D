@@ -1,44 +1,44 @@
-import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
-import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { isWaterGraph } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
-import { shadowsRun } from '../../modules/shadows/world/engine.ts'
-import { CAUSTIC_LEAST_FALL } from '../../modules/water/world/engine.ts'
-import type { InstancedMesh } from '../../../../sdk-core/src/world/object/instancedMesh.ts'
+import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
+import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
+import { isWaterGraph } from '../../../../../sdk-core/src/world/material/graph/outputs.ts'
+import { shadowsRun } from '../../shadows/world/engine.ts'
+import { CAUSTIC_LEAST_FALL } from '../world/causticSun.ts'
+import type { InstancedMesh } from '../../../../../sdk-core/src/world/object/instancedMesh.ts'
 import {
   asksTransparentShadow,
   castsFrosted,
   castsIntoMaps,
-} from '../../materials/surface/transparentShadow.ts'
-import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import type { Waves } from '../../../../sdk-core/src/fluids/waves.ts'
-import { BOX_VALUES, boxTransform } from '../../../../math/src/geometry/box.ts'
-import { frustumExcludesBox } from '../../../../math/src/geometry/frustum/box.ts'
-import { FAR_PLANE_SLOT } from '../../../../math/src/geometry/frustum/frustum.ts'
-import type { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { createEngineCamera, type EngineCamera } from '../../camera/engineCamera.ts'
-import { readCameraWorld, resolveCameraWorld, type ViewCamera } from '../../camera/world.ts'
-import type { WaterSight } from '../../physics/engine.ts'
-import type { Engine } from '../engine/types.ts'
-import { readHostBox } from '../../scene/host/world/bounds.ts'
-import { rootedUnder } from '../../scene/host/world/rooted.ts'
-import { copyWorldCamera } from './camera.ts'
-import { viewAspect } from './raycast.ts'
-import { drawnRect } from './viewRect.ts'
-import type { ViewRect, ViewSight } from './views.ts'
-import type { WorldSwitches } from './switches.ts'
+} from '../../../materials/surface/transparentShadow.ts'
+import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
+import type { Waves } from '../../../../../sdk-core/src/fluids/waves.ts'
+import { BOX_VALUES, boxTransform } from '../../../../../math/src/geometry/box.ts'
+import { frustumExcludesBox } from '../../../../../math/src/geometry/frustum/box.ts'
+import { FAR_PLANE_SLOT } from '../../../../../math/src/geometry/frustum/frustum.ts'
+import type { WaterSurface } from '../../../../../sdk-core/src/fluids/waterSurface.ts'
+import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { createEngineCamera, type EngineCamera } from '../../../camera/engineCamera.ts'
+import { readCameraWorld, resolveCameraWorld, type ViewCamera } from '../../../camera/world.ts'
+import type { WaterSight } from '../../../physics/engine.ts'
+import type { Engine } from '../../../session/engine/types.ts'
+import { readHostBox } from '../../../scene/host/world/bounds.ts'
+import { rootedUnder } from '../../../scene/host/world/rooted.ts'
+import { copyWorldCamera } from '../../../session/world/camera.ts'
+import { viewAspect } from '../../../session/world/raycast.ts'
+import { drawnRect } from '../../../session/world/viewRect.ts'
+import type { ViewRect, ViewSight } from '../../../session/world/views.ts'
+import type { WorldSwitches } from '../../../session/world/switches.ts'
+import type { LightsAhead } from '../../../session/world/lights.ts'
+import { createSunFall, lightCasts } from './sightLights.ts'
 
 /** What the sight of a world's water reads of it: its main view, those beside it, and its water's
  *  settings and module. */
 type SightedWorld = {
   canvas: HTMLCanvasElement
   camera: () => Camera
-  /** The engine of the open session, whose mirrors are read; none before one. */
-  engine: () => Pick<Engine, 'mirrorSight'> | undefined
-  /** How far the light of a sun that casts shadows falls (`createWorldLights`). */
-  sunFall: () => number
-  /** Whether a shown light casts shadows (likewise). */
-  lightCasts: () => boolean
+  /** The engine of the open session, whose mirrors and lights' slots are read; none before one. */
+  engine: () => Pick<Engine, 'mirrorSight' | 'lightSlot'> | undefined
+  /** The world's lights as they stand ahead of their sync (`createWorldLights`). */
+  lights: () => LightsAhead
   views: { mainRect(): ViewRect | undefined; sights(): readonly ViewSight[] }
   switches: Pick<WorldSwitches, 'families' | 'held'>
 }
@@ -166,7 +166,7 @@ function mirrored(
 
 /**
  * WHETHER A VIEW SHOWS WATER THAT MOVES: what the water of a world runs and asks its frames by
- * (`../../physics/worldPhysics.ts`). A mesh that holds the water's surface moves by its waves, and
+ * (`../../../physics/worldPhysics.ts`). A mesh that holds the water's surface moves by its waves, and
  * a thin water by its fine ripples too — the light patterns on its floor follow either —; a thin
  * water nothing draws, its module or its setting off, does not. It is seen where the frustum of the
  * main view, or of a view beside it, meets its box, grown by what the waves carry it and down to
@@ -174,10 +174,14 @@ function mirrored(
  * casts a shadow moves unseen too. Asked at each
  * frame of a world of water alone: a view's planes are read once, whatever its meshes, and what reads
  * them is made by the first ask.
+ *
+ * THE `waterSight` FAMILY (`session/host/families.ts`), fetched by the first frame of a world of
+ * water that asks (`waterSightOf`, `session/world/worldParts.ts`): no other world downloads it.
  */
 export function createWaterSight(world: SightedWorld): WaterSight {
-  const { canvas, camera, engine, lightCasts, sunFall, views, switches } = world
+  const { canvas, camera, engine, lights, views, switches } = world
   const { thinWater } = switches.families
+  const sunFall = createSunFall(engine)
   let eyeOf: ReturnType<typeof createViewEye> | undefined
   const rippling = () =>
     thinWater.get('thinWaterRipples') &&
@@ -187,14 +191,14 @@ export function createWaterSight(world: SightedWorld): WaterSight {
   const shadowed = () =>
     shadowsRun(switches.held) && switches.families.shadows.get('shadowQuality') > 0
   const patterned = () =>
-    thinWater.get('thinWaterCaustics') && shadowed() && sunFall() >= CAUSTIC_LEAST_FALL
+    thinWater.get('thinWaterCaustics') && shadowed() && sunFall(lights()) >= CAUSTIC_LEAST_FALL
   return (meshes, surface) => {
     const { waveModel } = surface
     moved.waved = waveModel.crest > 0
     moved.thin = thinDrawn()
     moved.rippling = moved.thin && rippling()
     if (!moved.waved && !moved.rippling) return false
-    if (moved.waved && shadowed() && castBy(meshes, surface) && lightCasts()) return true
+    if (moved.waved && shadowed() && castBy(meshes, surface) && lightCasts(lights())) return true
     eyeOf ??= createViewEye()
     moved.reach = reachOf(waveModel)
     moved.floor = patterned() ? thinWater.get('thinWaterCausticsDepth') : 0

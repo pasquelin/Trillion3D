@@ -56,13 +56,6 @@ const givesLight = (light: Light) =>
 export const lampCasts = (light: Light) =>
   LAMPS.has(light.kind) && light.castShadow && givesLight(light)
 
-/** How far the light of a directional light falls, a metre of its way (its record's `direction`, below). */
-export function sunFallOf(light: Light) {
-  light.getWorldPosition(eye)
-  const way = light.target.getWorldPosition(aim).sub(eye).length()
-  return way > 0 ? -aim.y / way : 1
-}
-
 /**
  * A lamp as the engine's store holds it (`scene/light/contracts.ts`), placed by its world matrix,
  * or null for a kind the store does not hold or a light giving nothing. Whether it is shown — it
