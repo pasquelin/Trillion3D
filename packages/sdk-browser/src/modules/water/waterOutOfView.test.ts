@@ -4,6 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawnUntil, servedFamily, servedRun } from '../../frame/slots/passSlot.fixture.ts'
+import { addWebgpuView, renderWebgpuView } from '../../frame/backend/state/persistentView.ts'
 import { camera, flushedImage } from '../../frame/backend/testScenes.fixture.ts'
 import {
   WATER_CAUSTICS_PASS,
@@ -130,5 +131,26 @@ test('a quiet view with neither the water nor its floor is not drawn again for t
     await flushedImage(backend, away())
     node.waves!.setTime(4)
     assert.equal(ripplesMoving(rt), false)
+  })
+})
+
+test('a view beside the main one that shows no water leaves it the targets it draws the water with', async () => {
+  await overWater(async (session) => {
+    const { rt, backend, gpu } = session
+    await settled(session, camera())
+    const { view: side } = await addWebgpuView(rt, { rect: { x: 0, y: 0, width: 16, height: 8 } })
+    const beside = async () => {
+      renderWebgpuView(rt, side, away(), 0)
+      await flushedImage(backend, camera())
+    }
+    for (let k = 0; k < 10; k++) await beside()
+    const held = rt.blendState.waterTargets,
+      from = gpu.commands.length
+    assert.ok(held)
+    renderWebgpuView(rt, side, away(), 0)
+    assert.equal(rt.blendState.waterTargets, held, 'kept by the view turned away')
+    assert.ok(gpu.commands.length > from, 'which drew its image')
+    await flushedImage(backend, camera())
+    assert.equal(rt.blendState.waterTargets, held, 'and read by the main view')
   })
 })
