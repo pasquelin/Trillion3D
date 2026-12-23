@@ -35,10 +35,12 @@ Refraction: the bent ray is followed under the surface on the depth copy (`water
 stride takes one. A way of more than three strides first looks at the depth pyramid once (one to four cells of its
 nearest depths, `waterClear`) and goes at once as far as nothing can stand before the ray: the pyramid holds this image's
 opaque scene, without the water; one that folds the see-through surfaces in (`hizFoldTransparents`), or a device that does not
-grant it to the forward programs, leaves the ray followed place after place. Where its end is hidden, eight more find the last place in sight. It stops on the first thing it meets, so an object standing in the water is drawn once,
+grant it to the forward programs, leaves the ray followed place after place. So does a way that crosses the screen rectangle of hair
+strands that wrote the scene's depth after the pyramid was built (`WaterParams.strands`); the rest of the water keeps its look. Where its end is hidden, eight more find the last place in sight. It stops on the first thing it meets, so an object standing in the water is drawn once,
 bent at the waterline. A place whose depth is nearer than the level surface's own there is above the
-water, and is never read. The light the surface reflects is taken off what lies behind, by the share the
-composite adds; with `thinWaterReflection: 'disabled'`, nothing is.
+water, and is never read. A place with no bed, past the end of one, gives no depth to aim by: the ray goes on to where it was aimed
+and shows what lies there. The light the surface reflects is taken off what lies behind, by the share the
+composite adds; with `thinWaterReflection: 'disabled'`, or in the view of the indirect diffuse light, which adds no reflection, nothing is.
 
 Reflections: `waterFrontOf` asks the settings for the front layer (`resolveReflections`, `water`),
 traced at every level that traces, in blocks of the water's own side, with the reconstruction and
@@ -47,7 +49,8 @@ denoising its settings leave on (`ReflectionSettings.frontBlock`, `frontReconstr
 `reflectionView.scene.w`, its block in `grid.w`, read by `reflectionBlock` and `reflectionDone`
 through the pipeline's `REFLECTION_LAYER`). With the denoising off, its default, nothing averages the
 rays: a hit is accepted at the middle of the noise (`reflectionEdgeNoise`), never by a draw a pixel, which
-showed as grain. Water code and the four `BlendGraph` outputs
+showed as grain. The far march (`reflectionLinearTrace`) starts at that middle too, and looks once more where the ray went behind a
+surface and out past its edge, or out of the image, within one step (`reflectionPassed`): the crest of a far hill shows no band. Water code and the four `BlendGraph` outputs
 exist only in a scene holding water (`BlendProgramSetup.water`). Coefficients are per centimetre:
 depths are metres in the world, centimetres in the law (`WATER_CM`).
 
