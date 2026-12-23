@@ -252,7 +252,7 @@ export function drawnPartition(world: DrawnWorld, random: Random) {
     ...{ bounds: boxes((c) => c.bounds), content: boxes((c) => c.content) },
     ...{
       actor: Uint8Array.from(column((c) => Number(c.actor))),
-      actorLevel: new Uint8Array(cells.length),
+      actorLevel: new Uint16Array(cells.length),
     },
   }
   const pulls = createCoarserPulls({ grids, coarser }),
