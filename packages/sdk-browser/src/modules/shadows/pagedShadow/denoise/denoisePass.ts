@@ -102,6 +102,7 @@ export function writeDenoiseParams(
   iterations: number,
   pass: number,
   layers = 1,
+  lights: readonly { readonly direction: ArrayLike<number> }[] = NO_LIGHTS,
 ) {
   const { projection: P, view: V } = view
   const ints = new Int32Array(into.buffer, into.byteOffset, 4)
@@ -128,11 +129,14 @@ export function writeDenoiseParams(
   into[26] = pass > 0 && !copy ? 1 : 0
   into[27] = denoiseTileReach(iterations)
   new Int32Array(into.buffer, into.byteOffset + 112, 4).set([layers, 0, 0, 0])
+  writePenumbraSuns(into, view, lights)
 }
+
+const NO_LIGHTS: readonly { readonly direction: ArrayLike<number> }[] = []
 
 /** The screen's directions of the suns `lights` toward `into`'s penumbra (`dn.suns`), a sun each: at the pixel `p` a sun's shadows
  *  run along `xy - p z`, the direction of its light through the view's projection. */
-export function writePenumbraSuns(
+function writePenumbraSuns(
   into: Float32Array,
   { view: V, projection: P, width, height }: DenoiseView,
   lights: readonly { readonly direction: ArrayLike<number> }[],
@@ -505,11 +509,10 @@ export function encodePenumbraTiles(
 ) {
   const state = stateOf(device, held)
   if (state.slot >= RING_SLOTS) return undefined
-  writePenumbraSuns(words, view, lights)
   const across = [tilesAcross(view.width), tilesAcross(view.height)] as const
   const tiles = tilesOf(device, state, across[0] * across[1])
   // One group a tile for every sun: the dispatch is one layer deep.
-  const slot = writeSlots(device, state, view, [0, 0, view.width, view.height], 1, 1, 1)
+  const slot = writeSlots(device, state, view, [0, 0, view.width, view.height], 1, 1, 1, lights)
   encodeMarks(
     device,
     steps.pass(TILES_STEP),
@@ -532,10 +535,11 @@ function writeSlots(
   iterations: number,
   count: number,
   layers: number,
+  lights?: readonly { readonly direction: ArrayLike<number> }[],
 ) {
   const first = state.slot
   for (let k = 0; k < count; k++) {
-    writeDenoiseParams(words, view, rect, iterations, k, layers)
+    writeDenoiseParams(words, view, rect, iterations, k, layers, lights)
     device.queue.writeBuffer(state.ring, (first + k) * state.stride, words)
   }
   state.slot += count
