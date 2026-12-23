@@ -11,7 +11,7 @@ import { waterTileVertexWgsl } from './waterTileVertexWgsl.ts'
  * what the surface's depth says: a texel nearer the eye than the water's surface by more than the
  * surface's slope across the pixel belongs to something in front of the water and weighs nothing, and
  * so does one the mask says is no water. The weights are normalised; their sum too small, all
- * zero, which says the read found nothing. Depths are linear (the clip w), in metres, and held
+ * zero, which says the read found nothing. Depths are linear (`water.depthRow`), in metres, and held
  * finite so that a weight of zero kills the sky's. `uv` is a fraction of the view, which takes the corner of
  * the copy's texture (`water.scene`); the mask, at the image's own size, is read at the same place of it. `mask` is each texel's share of the refraction.
  * `waterBehindColor` reads the colour of the same texels by the same weights.

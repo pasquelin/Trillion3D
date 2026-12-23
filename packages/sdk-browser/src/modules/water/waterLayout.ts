@@ -3,7 +3,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 
 /**
  * THE WATER PASS'S OWN BIND GROUP (after the blend's and the reflection's): the uniform `water`, the
- * copy of the scene without the water (colour, then depth as the linear clip-w depth `depth`
+ * copy of the scene without the water (colour, then depth as the linear depth `depth`
  * keeps), the refraction mask (read where a culling is on), and a non-filtering sampler (`point`) the
  * colour, depth and mask are read by gather with; then, for the reflection composite, the water's own
  * surface — its normal and roughness (`normals`), its reflectance and the flag that it is water
@@ -69,7 +69,7 @@ export const WATER_REFLECTION_CODE = {
 
 /**
  * The water pass's view uniform: `inverseViewProjection` takes a pixel and a depth back to the world;
- * `clipW` is the render matrix's last row (a point's linear depth is its dot with the point), `eye`
+ * `depthRow` gives a point's linear depth, metres along the view, by its dot with the point (`writeDepthRow`), `eye`
  * the camera's place;
  * `scene` the view's size in texels of the copy (`xy`) and the reciprocal of the copy's texture's own, whose
  * corner the view takes (`zw`): a fraction of the view times both is one of the texture; `bounds` the safe
@@ -80,12 +80,11 @@ export const WATER_REFLECTION_CODE = {
  * `tiles` the tiles across and down the view (`xy`) and its size in pixels (`zw`); `filters` whether the
  * water's own shadow of the sun is left to the projection's (`x`, `thinWaterPagedShadowFiltering`, set for an image that
  * projects it; the distance-field mask leaves it as it is), whether the sun is kept apart from the rest of the water's light (`y`, the separated sun) and the
- * layer of the projection's and the distance-field mask the forward sun is (`z`); `displayTexel` a pixel of the display as a
- * fraction of the view, which the refraction's offset, in those pixels, is multiplied by.
+ * layer of the projection's and the distance-field mask the forward sun is (`z`).
  */
 const FIELDS = [
   ['inverseViewProjection', 'mat4x4f'],
-  ['clipW', 'vec4f'],
+  ['depthRow', 'vec4f'],
   ['eye', 'vec4f'],
   ['scene', 'vec4f'],
   ['bounds', 'vec4f'],
@@ -95,7 +94,6 @@ const FIELDS = [
   ['depthRange', 'vec4f'],
   ['tiles', 'vec4u'],
   ['filters', 'vec4u'],
-  ['displayTexel', 'vec2f'],
 ] as const
 const WATER_LAYOUT = fieldLayout('WaterParams', FIELDS)
 export const WATER_PARAMS_WORDS = WATER_LAYOUT.words
