@@ -31,7 +31,8 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
 11. water depth copied over the scene's.
 
 None of these passes is encoded for an image whose camera sees no water (`waterShown`): the box of each
-surface, grown by its waves, against the frustum on the CPU, read for the image to draw. The front pass
+surface, grown by its waves, against the frustum on the CPU, read for the image to draw. A surface that bones,
+a morph, rewritten vertices or a material's offset may move past that box counts as seen. The front pass
 goes too where every transparent is such a water. The targets and programs stay ready for the image the
 water enters in; the caustics follow the floor they light, not the surface.
 
