@@ -1,6 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
 import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
+import { WATER_REFLECTION_CODE } from './waterLayout.ts'
 
 /**
  * THE WATER'S VOLUME: the light a body of water gives toward the eye, seen from above through one
@@ -27,9 +28,10 @@ import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
  *  - the sun's in-scattering, its phase function taken in the refracted direction of the view
  *    (zero under a total internal reflection), and the ambient's isotropic one, over the share of
  *    the light the volume scatters before it is absorbed;
- *  - the Fresnel of the surface taken off the scattered light (and the sun's, apart) and from the
- *    transmittance: the light reflected is not let in.
- * `luminance` is the visibility times the in-scattering plus the transmittance times what lies
+ *  - the Fresnel of the surface taken off the scattered light (and the sun's, apart) and off what lies
+ *    behind: the light reflected is not let in. Off the second, by the share of the reflection the
+ *    composite adds (`shore`; none with `thinWaterReflection: 'disabled'`).
+ * `luminance` is the visibility times the in-scattering plus the transmittance times what enters of what lies
  * behind (un-exposed, then times the colour scale), `toScene` the transmittance, `toSceneToLight`
  * that and the one toward the light.
  */
@@ -127,7 +129,10 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  let incoming=ambientScattered+select(sunTerm,vec3f(0.0),separate);
  let share=saturate(scatter*(vec3f(1.0)-transmittance)/extinctionSafe);
  let scattered=incoming*share*(vec3f(1.0)-fresnel);
- out.luminance=visibility*(scattered+transmittance*(behindLuminance*scaleBehind));
+ // The light the surface reflects is not let in: the share the composite adds, faded in from the shore as there, is taken off
+ // what lies behind. With no reflection nothing is added, and nothing taken.
+ let entering=vec3f(1.0)-fresnel*select(out.shore,0.0,water.modes.x==${WATER_REFLECTION_CODE.disabled}u);
+ out.luminance=visibility*(scattered+transmittance*entering*(behindLuminance*scaleBehind));
  out.toScene=transmittance;
  out.toSceneToLight=transmittance*toLight;
  // The sun's in-scattering kept apart (the separated sun), faded by the Fresnel and the visibility as the rest is.
