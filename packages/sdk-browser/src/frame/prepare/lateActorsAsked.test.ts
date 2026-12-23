@@ -163,6 +163,24 @@ test('a blended world the pool refuses keeps no copy, and draws once it joins', 
   assert.ok(pagedBlendCopies.size > before)
 })
 
+test('a blended world whose growth of the transparent pass throws keeps no copy, and draws once it joins', async (t) => {
+  const { rt, join } = await joining(t, glass()),
+    { pagedBlendCopies } = rt.setup,
+    before = pagedBlendCopies.size
+  // The growth throws at its last step, its programs compiled: once.
+  Object.defineProperty(rt.blendState, 'frontGranted', {
+    configurable: true,
+    set() {
+      Object.defineProperty(rt.blendState, 'frontGranted', { value: false, writable: true })
+      throw new Error('no memory')
+    },
+  })
+  await assert.rejects(join(), /no memory/)
+  assert.equal(pagedBlendCopies.size, before)
+  assert.equal(await join(), undefined)
+  assert.ok(pagedBlendCopies.size > before)
+})
+
 test('a cell let go while its world joins has its actor leave once the join ends', async (t) => {
   const { rt, roots, lower, join, image, queue, actorOf } = await joining(t)
   await roots.hold(lower.cell)
