@@ -11,9 +11,10 @@ export const KEPT: HardwareBenchmarkResult = {
   gpuMultiplier: 1,
 }
 
-/** The processor tests' worker: each run answered `seconds`, or failed at its first message; where
+/** The processor tests' worker: each run answered `seconds` in one piece, or its pieces' by its
+ *  rank (`seconds` a function), or failed at its first message; where
  *  it `holds`, its first answer waits for `answer` — a measure under way while it holds. */
-export function fakeWorker(seconds: number | 'fails', holds = false) {
+export function fakeWorker(seconds: number | 'fails' | ((run: number) => number[]), holds = false) {
   let held = () => {}
   const worker = {
     terminated: false,
@@ -22,10 +23,12 @@ export function fakeWorker(seconds: number | 'fails', holds = false) {
     onerror: null as ((event: { preventDefault(): void }) => void) | null,
     onmessageerror: null as unknown,
     postMessage() {
+      const run = worker.posted
+      const pieces = () => (typeof seconds === 'function' ? seconds(run) : [seconds as number])
       const reply = () =>
         seconds === 'fails'
           ? worker.onerror?.({ preventDefault() {} })
-          : worker.onmessage?.({ data: { total: seconds } })
+          : worker.onmessage?.({ data: { pieces: pieces() } })
       if (worker.posted++ === 0 && holds) held = reply
       else queueMicrotask(reply)
     },
