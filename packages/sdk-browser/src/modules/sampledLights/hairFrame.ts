@@ -18,7 +18,10 @@ import {
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import {
+  hairNodeRoom,
+  tellHairOnce,
   type HairNodes,
+  type HairViewGpu,
   type HairVoxelSet,
   type HairVoxelSettings,
   strandNodeEntries,
@@ -161,29 +164,38 @@ function ensureDraws(device: GPUDevice, held: ReturnType<typeof deviceOf>, words
   return held.draws
 }
 
-/** The draws of each of `capacity` samples: the setting's, or as many as let them all fit one binding of the device — fewer lights
- *  drawn a sample, each weighed by the draws taken, never a sample less —, said once. */
+/** The draws of each of `room` samples: the setting's, or as many as let them all fit one binding of the device — fewer lights
+ *  drawn a sample, each weighed by the draws taken, never a sample less —, said once by the view (`tellHairOnce`). */
 function drawsOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
-  kept: HeldHair,
+  view: Pick<HairViewGpu, 'told'>,
   values: ReturnType<typeof followSampledLights>,
-  capacity: number,
+  room: number,
 ) {
   const samples = sampledSamplesForInput(values, 'hair')
   const asked = samples[0] * samples[1]
   const limit = storageBufferCap(device.limits)
-  const count = hairDrawsFitting(asked, capacity, limit)
-  if (count < asked && kept.told !== count) {
-    kept.told = count
-    rt.diag.diagnosticFailure(
-      'sampled-lights-hair-draws',
-      new Error(
-        `the hair strands' samples draw ${count} lights each, not ${asked}: more exceed the device's ${limit} bytes of one binding`,
-      ),
-    )
-  }
+  const count = hairDrawsFitting(asked, room, limit)
+  if (count < asked) tellDraws(rt, view, count, asked, limit)
   return count
+}
+
+/** Says once that the samples draw `count` lights each, not `asked`. A function of its own: its closure reads the arguments, which
+ *  would put them in a context every image made. */
+function tellDraws(
+  rt: WebgpuPagesRuntime,
+  view: Pick<HairViewGpu, 'told'>,
+  count: number,
+  asked: number,
+  limit: number,
+) {
+  tellHairOnce(
+    view,
+    'draws',
+    `the samples draw ${count} lights each, not ${asked}: more exceed the device's ${limit} bytes of one binding`,
+    (error) => rt.diag.diagnosticFailure('sampled-lights-hair-draws', error),
+  )
 }
 
 /** The sampling's uniform of an image: the eye, the noise, the fibre's components, the downsample, the tiles, the weights and the transmittance's settings. */
@@ -228,8 +240,6 @@ interface HeldHair {
   readonly sample: ProgramGroups
   readonly mask: ProgramGroups
   readonly drawn: { draws: GPUBuffer; word: number }
-  /** The draws of a sample the device's binding held an image to, told once each; 0 while none was. */
-  told: number
 }
 const heldHair = new WeakMap<WebgpuPagesRuntime, HeldHair>()
 
@@ -242,7 +252,6 @@ function heldHairOf(rt: WebgpuPagesRuntime): HeldHair {
         sample: createProgramGroups(),
         mask: createProgramGroups(),
         drawn: { draws: undefined as unknown as GPUBuffer, word: 0 },
-        told: 0,
       }),
     )
   return held
@@ -351,8 +360,7 @@ export function encodeSampledHair(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
-  nodes: HairNodes,
-  viewBuffer: GPUBuffer,
+  view: Pick<HairViewGpu, 'told' | 'record' | 'viewBlock'>,
   eye: ArrayLike<number>,
   voxels: { set: HairVoxelSet; settings: HairVoxelSettings } | undefined,
   fibre: { lut: GPUTextureView; sampler: GPUSampler; components: number },
@@ -360,8 +368,13 @@ export function encodeSampledHair(
   const values = followSampledLights(rt)
   const held = deviceOf(rt, device)
   const kept = heldHairOf(rt)
-  const count = drawsOf(rt, device, kept, values, nodes.capacity)
-  const draws = ensureDraws(device, held, nodes.capacity * hairDrawStride(count))
+  const { nodes, needed } = view.record!
+  const viewBuffer = view.viewBlock.buffer
+  // The samples this image may store (`HairImage.maxNodes`), in the steps their own room grows by: not the buffers', which keep the
+  // room of the largest image drawn.
+  const room = hairNodeRoom(needed)
+  const count = drawsOf(rt, device, view, values, room)
+  const draws = ensureDraws(device, held, room * hairDrawStride(count))
   const direct = directLightResources(rt)
   const tiles = directTiles()
   const data = hairParams(rt, values, count, tiles, eye, voxels, fibre.components)

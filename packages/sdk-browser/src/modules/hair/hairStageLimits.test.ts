@@ -97,6 +97,17 @@ test('the slots of the lights and the masks after them fit one storage binding, 
     }
 })
 
+test('the masks fit the largest buffer of the device where it is less than its binding', () => {
+  const rt = { lights: { store: { count: 8 } } } as Parameters<typeof lightingSizesOf>[0]
+  const bytes = 2 ** 16
+  const limits = {
+    maxStorageBufferBindingSize: 2 ** 20,
+    maxBufferSize: bytes,
+  } as GPUSupportedLimits
+  const sizes = lightingSizesOf(rt, { limits }, { capacity: 1000 }, 100)!
+  assert.ok((sizes.ranks + sizes.perBatch * sizes.stride) * 4 <= bytes)
+})
+
 test('no other program of the strands reads more than ten storage buffers in a stage', () => {
   const programs = {
     ...HAIR_SHADERS,

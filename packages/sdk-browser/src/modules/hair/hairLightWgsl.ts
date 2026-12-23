@@ -18,8 +18,8 @@ import {
   HAIR_COORD_MASK,
   HAIR_DRAW_WORDS,
   HAIR_NODE_COUNTER_STORED,
-  hairDrawAtWgsl,
-  hairDrawStrideWgsl,
+  hairDrawAt,
+  hairDrawStrideOf,
 } from './visibilityMath.ts'
 
 /** The bindings of the hair lighting's own group (group 1); group 0 is the lit program's local lights' group, its
@@ -54,7 +54,7 @@ const LIT_PIXEL_AT_WGSL = wgslFn(
   `fn hairPixelAt(index:u32)->u32{
  let drawn=${DRAWN};
  if(drawn==0u){return hairPixels[index];}
- let at=index*${hairDrawStrideWgsl('drawn')};
+ let at=index*${hairDrawStrideOf('drawn')};
  return (hairPixels[at]>>${HAIR_COORD_BITS}u)|(hairPixels[at+${HAIR_DRAW_WORDS}u]&~${HAIR_COORD_MASK}u);
 }`,
 )
@@ -118,7 +118,7 @@ struct HairVsOut{@builtin(position) position:vec4f,@location(0) @interpolate(fla
 }
 `
 
-/** The state of the sampled form of the pass while it lights a draw of the sampled lighting (`modules/sampledLights/hairWgsl.ts`: `hairDrawAtWgsl`). */
+/** The state of the sampled form of the pass while it lights a draw of the sampled lighting (`modules/sampledLights/hairWgsl.ts`: `hairDrawAt`). */
 const SAMPLED_DRAWS = `var<private> hairDrawnMask:vec2f=vec2f(0.0,1.0);
 var<private> hairDrawnActive:bool=false;
 `
@@ -137,7 +137,7 @@ const SAMPLED_LIGHT = `var lit=vec3f(0.0);
  }
  if(hairParams.batch==0u){
   for(var i=0u;i<drawn;i++){
-   let at=${hairDrawAtWgsl('hairSampleState.x', DRAWN)};
+   let at=${hairDrawAt('hairSampleState.x', DRAWN)};
    let rank=candidateIndex(hairPixels[at]);
    if(rank==${NO_LIGHT_INDEX}u){continue;}
    let word=hairPixels[at+2u];

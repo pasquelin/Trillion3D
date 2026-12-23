@@ -363,7 +363,7 @@ export function instanceGpu(
 }
 
 /** The room for compacted samples an image of `needed` takes: whole steps. */
-const nodeRoom = (needed: number) => alignUp(needed, NODE_STEP)
+export const hairNodeRoom = (needed: number) => alignUp(needed, NODE_STEP)
 
 /** The most compacted samples a view of `device` places: as many as a pixel's descriptor names (`HAIR_NODE_ROOM_MAX`) and one binding of the
  *  device holds, in whole steps. The draws the sampled lighting keeps beside them follow (`hairDrawsFitting`). */
@@ -498,7 +498,7 @@ export function ensureHairResources(
   demand: HairImageDemand,
   fail: (error: unknown) => void,
 ): HairViewRecord | undefined {
-  const room = nodeRoom(demand.needed)
+  const room = hairNodeRoom(demand.needed)
   if (
     !(state.record && heldFits(state, demand, room)) &&
     !makeHairResources(device, state, demand, room, fail)
