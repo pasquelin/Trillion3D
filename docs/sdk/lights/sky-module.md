@@ -179,7 +179,8 @@ own only where the world was granted none), each pass submitted alone so the fra
 it wait for one pass at most. Disposing the world stops a run. Two processor and seven
 graphics tests (GPU timestamps), each against the machine whose index is 100, give a processor and
 a graphics index. A processor test is timed in short pieces of equal work and read at its fastest:
-other work on the machine hardly lowers the index. Rounded browser timestamps (100 µs) are detected by
+other work on the machine hardly lowers the index. A browser that rounds its clocks to more than
+5 ms gives no `cpuIndex`. Rounded browser timestamps (100 µs) are detected by
 their step; graphics work is
 multiplied by that step in microseconds (at most 1000). A run ends within 3 s, its code fetched:
 the processor tests take 750 ms at most, a graphics probe a third of what is left, the measure the
