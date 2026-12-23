@@ -7,15 +7,8 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { KEPT } from './benchmark.fixture.ts'
-import {
-  ADAPTER,
-  INFO,
-  OFF,
-  keptLoad,
-  settle,
-  worldOf,
-  type Made,
-} from './benchmarkModule.fixture.ts'
+import { ADAPTER, INFO, OFF, keptLoad, worldOf, type Made } from './benchmarkModule.fixture.ts'
+import { settle } from '../../session/world/quality.fixture.ts'
 import { createPageStore } from './benchmarkSource.ts'
 
 test('a run its stop ended is asked again: a measure of its own, started once the stopped one ended', async (t) => {
@@ -143,3 +136,26 @@ async function answersAuto(t: TestContext, made: Made) {
   assert.equal(asked.loads, 1, 'the machine, now drawing, is not measured again')
   assert.equal(q.hardware?.cpuIndex, found.cpuIndex)
 }
+
+test('a processor index under the smooth threshold is kept for the page alone: the next visit measures again (#1720)', async (t) => {
+  const items = new Map<string, string>()
+  const localStorage = {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+  }
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: localStorage })
+  t.after(() => Reflect.deleteProperty(globalThis, 'localStorage'))
+  /** A visit whose page measures `cpuIndex`: what its next world reads. */
+  const visit = async (cpuIndex: number) => {
+    const store = createPageStore()
+    const load = async () => async () => ({ result: { ...KEPT, cpuIndex }, adapter: ADAPTER })
+    await worldOf(t, 'max', { store, load }).source.run()
+    return (await worldOf(t, 'max', { store }).source.saved())?.cpuIndex
+  }
+  const nextVisit = async () => (await worldOf(t, 'max').source.saved())?.cpuIndex
+  assert.equal(await visit(30), 30)
+  assert.equal(await nextVisit(), 30, 'kept between visits')
+  assert.equal(await visit(5), 5, 'the page’s worlds read what it found last')
+  assert.equal(await nextVisit(), undefined, 'nothing kept: measured again')
+})

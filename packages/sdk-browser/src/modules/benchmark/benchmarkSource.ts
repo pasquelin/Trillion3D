@@ -1,4 +1,5 @@
 import {
+  SMOOTH_CPU_INDEX,
   keptRecord,
   keptResult,
   type HardwareBenchmarkResult,
@@ -41,7 +42,10 @@ export type QualityBenchmark = {
 }
 
 /** What a result is kept in: the origin's local storage where the page grants it. */
-type ResultStore = Pick<Storage, 'getItem' | 'setItem'>
+type ResultStore = Pick<Storage, 'getItem'> & {
+  /** Keeps `value` under `key`: between visits where it `lasts` (the default), else for the page alone. */
+  setItem(key: string, value: string, lasts?: boolean): void
+}
 
 /** Where a result is kept between visits, under this key: one record, its version and adapter
  *  with it (`keptRecord`). */
@@ -64,10 +68,12 @@ export function createPageStore(): () => ResultStore {
       }
       return memory.get(key) ?? null
     },
-    setItem(key, value) {
+    setItem(key, value, lasts = true) {
       memory.set(key, value)
       try {
-        globalThis.localStorage?.setItem(key, value)
+        // Kept for the page alone, it takes the place of what an earlier visit left.
+        if (lasts) globalThis.localStorage?.setItem(key, value)
+        else globalThis.localStorage?.removeItem(key)
       } catch {
         /* Kept in memory alone: the next visit measures again. */
       }
@@ -111,7 +117,8 @@ type MeasureNeeds = {
 /**
  * One measure on `drawing`, stopped by `stopped`, once the measure of the adapter before it ended
  * (`before`): it waits for the device's work to finish, fetches its code, runs the benchmark on
- * that device and keeps its result for the adapter (`createPageStore`). A store that refuses keeps nothing.
+ * that device and keeps its result for the adapter (`createPageStore`), for the page alone where the
+ * processor reads under `SMOOTH_CPU_INDEX`. A store that refuses keeps nothing.
  */
 async function measureOn(
   { drawing, store, load, found }: MeasureNeeds,
@@ -138,8 +145,11 @@ async function measureOn(
   stopped.throwIfAborted()
   // An adapter the device does not state is kept for none: it could be any other one (`GpuCaps.adapter`).
   if (adapter === undefined) return result
+  // So low a processor index switches the shadows off, and other work on the machine may have made
+  // it: the next visit measures again rather than read it.
+  const lasts = result.cpuIndex === null || result.cpuIndex >= SMOOTH_CPU_INDEX
   try {
-    store()?.setItem(STORE, JSON.stringify(keptRecord(result, adapter)))
+    store()?.setItem(STORE, JSON.stringify(keptRecord(result, adapter)), lasts)
   } catch {
     /* A store that refuses the record keeps nothing: the next visit measures again. */
   }
