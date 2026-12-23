@@ -1,18 +1,15 @@
+import { frameAround } from '../../../../math/src/wgsl/basis.ts'
+import { PI } from '../../../../math/src/wgsl/constants.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { luminance } from '../../../../math/src/wgsl/color.ts'
 import { unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
 import { cubeCapturesWgsl } from '../../lighting/cubeCapture/compositeWgsl.ts'
 import { offSpecularPeakDirection } from '../../lighting/deferred/ambientCubemapWgsl.ts'
-import {
-  REFLECTION_GROUP,
-  REFLECTION_SKY_LIGHT,
-  reflectionLightViewWgsl,
-} from '../../lighting/rays/view/viewLayout.ts'
+import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../../lighting/rays/view/viewLayout.ts'
 import { REFLECTION_CLAMP_WGSL, REFLECTION_MISS_WGSL } from '../../lighting/reflections/field.ts'
 import { REFLECTION_PIXEL_TRACES_WGSL } from '../../lighting/reflections/reach.ts'
 import { REFLECTION_TRACE_BINDINGS as B } from '../../lighting/reflections/trace/traceBindings.ts'
 import { REFLECTION_PROBES_LEFT_WGSL } from '../../lighting/reflections/weight.ts'
-import { skyLightCappedWgsl } from '../sky/read/engine.ts'
 import { surfaceReflects } from '../../materials/surface/surfaceModel.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 
@@ -41,52 +38,76 @@ export const PLANAR_ENVIRONMENT_CAPTURES = {
   block: 4,
 } as const
 
+/** The roughness the open sky is read at, and the sine of the 60 degrees its directions lean: found by a sweep under suns up to fifty times the sky's
+ *  irradiance, the sky's share staying whole outdoors; at 0.18 it falls to 0.97, at 0.56 to 0.07. */
+const SKY_ROUGHNESS = 0.1
+const LEAN_SINE = 0.866
+
 /**
  * WHAT THE SURFACES OF A MIRRORED VIEW REFLECT, a thread a pixel, in the place of the rays such a view does not trace: the reflection target written as the
  * rays' last pass writes it (`REFLECTION_TARGET`), so the lighting weighs both alike. The lobe a ray would answer — a bare surface's by its
  * roughness (`reflectionTraceShare`), a clear coat's whole — takes the cube captures along the reflection, and, in the share they leave, what a ray
- * that meets nothing reaches (`reflectionMiss`: the sky light's prefiltered image at the lobe's roughness, else the background). The rest of a lobe is flagged for the rough light,
- * which the lighting takes from the captures, then from the view probes or the sky. The coat's own layer is left at zero, as made: nothing of a coat is left.
+ * that meets nothing reaches (`reflectionMiss`: the sky light's prefiltered image at the lobe's roughness, else the background). The rest of a lobe is left to the rough light,
+ * which the lighting takes from the captures, then from the view probes or the sky.
  *
- * The sky's image knows no wall. Where the view probes gathered the light at the pixel, the sky — it alone, never the captures — is dimmed by what they
- * found of it (`planarSkySeen`): the irradiance they give over the one the open sky gives them, a strong sun held as they hold a ray
- * (`skyLightCappedIrradiance`), half of it counting as a whole sky, as a wall over an open ground sees half of it. A metal in a closed room reflects no
- * bright sky. Two rooms still do, a cube capture placed in them the remedy of both: one whose lamps light it as the open sky would, under a weak sky, and
- * any while the global illumination is the screen's, whose mirrored view gathers no light of its own.
+ * The sky's image knows no wall. Where the view probes gathered the light at the pixel, the sky — it alone, never the captures — is weighed by what they
+ * found of it (`planarSkySeen`): the irradiance they give over the open sky's (`planarOpenSky`), half of it counting as a whole sky, as a wall over an open
+ * ground sees half of it. What the sky loses is left to the rough light, so a metal in a closed room reflects its walls' light. Two rooms still show the sky,
+ * a cube capture placed in them the remedy: one lit as strongly as the open sky would, and any while the global illumination is the screen's.
  */
 export const PLANAR_ENVIRONMENT_CODE = wgslProgram(
   `@group(0) @binding(${E.words}) var indirectWords:texture_2d<u32>;
 @group(0) @binding(${E.out}) var planarOut:texture_storage_2d_array<${HDR_FORMAT},write>;
+// The open sky's irradiance about \`N\`, as the probes' rays, which miss a small sun, gather it: the sky's image along the normal and four directions
+// leant round it, the two brightest left out. The image is read sharp: blurred, a strong sun would reach the five.
+fn planarOpenSky(N:vec3f)->f32{
+ let frame=frameAround(N);
+ var sum=0.0;
+ var most=vec2f(0.0);
+ for(var i=0u;i<5u;i++){
+  let side=select(frame.x,frame.y,i>2u)*select(${LEAN_SINE},-${LEAN_SINE},(i&1u)==0u);
+  let light=luminance(skyLightReflection(select(N*0.5+side,N,i==0u),${SKY_ROUGHNESS}));
+  sum+=light;
+  most=vec2f(max(most.x,light),max(most.y,min(most.x,light)));
+ }
+ return PI*(sum-most.x-most.y)/3.0;
+}
 fn planarSkySeen(coord:vec2i,N:vec3f)->f32{
  // Without a sky light, or where the probes gathered no light (the mode's bit 0) or read no light at the pixel, nothing says what hides the sky.
  if(!skyLit()||(u32(view.viewProbes.w)&1u)!=0u){return 1.0;}
  let words=textureLoad(indirectWords,coord,0);
  if(words.w==0u){return 1.0;}
- return saturate(2.0*luminance(unpackLight(words.x))/max(luminance(skyLightCappedIrradiance(N)),1e-6));
+ return saturate(2.0*luminance(unpackLight(words.x))/max(planarOpenSky(N),1e-6));
 }
-fn planarEnvironmentAt(coord:vec2i,flags:u32)->vec4f{
- let coated=surfaceCoatedAt(coord,flags);
- let top=surfaceTopAt(coord,flags);
- let share=select(reflectionTraceShare(lobeAlpha(top.w),flags),1.0,coated);
- let left=select(share,REFLECTION_PROBES_LEFT,coated||share<=0.0);
- if(share<=0.0){return vec4f(0.0,0.0,0.0,left);}
+/** What the pixel's lobe answers, a coat's or the base's, and in the alpha the share of it answered. */
+fn planarAnswerAt(coord:vec2i,top:vec4f,share:f32)->vec4f{
+ if(share<=0.0){return vec4f(0.0);}
  let P=surfacePointAt(0u,coord);
  let R=reflect(-viewToEye(P),top.xyz);
  let rough=clamp(top.w,0.001,1.0);
  let local=cubeCapturesAt(P,top.xyz,offSpecularPeakDirection(top.xyz,R,rough),rough,true,false).specular;
- var light=local.rgb;
  // A share of the captures under a thousandth is none, as they count it.
- if(local.a>=0.001){light+=local.a*planarSkySeen(coord,normalize(surfaceNormalAt(coord).xyz))*reflectionMiss(R,top.w);}
- return vec4f(reflectionClampRay(light)*share,left);
+ if(local.a<0.001){return vec4f(reflectionClampRay(local.rgb),1.0)*share;}
+ let seen=planarSkySeen(coord,normalize(surfaceNormalAt(coord).xyz));
+ return vec4f(reflectionClampRay(local.rgb+local.a*seen*reflectionMiss(R,top.w)),1.0-local.a*(1.0-seen))*share;
 }
 @compute @workgroup_size(${PLANAR_ENVIRONMENT_SIDE},${PLANAR_ENVIRONMENT_SIDE})
 fn ${PLANAR_ENVIRONMENT_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  if(any(id.xy>=reflectionViewport())){return;}
  let coord=vec2i(id.xy);
  let flags=surfaceFlagsAt(coord);
- var seen=vec4f(0.0);
- if(surfaceReflects(flags)&&surfaceDepthAt(0u,coord)>0.0){seen=planarEnvironmentAt(coord,flags);}
- textureStore(planarOut,coord,0,seen);
+ var texel=vec4f(0.0);
+ var coatLeft=0.0;
+ if(surfaceReflects(flags)&&surfaceDepthAt(0u,coord)>0.0){
+  let coated=surfaceCoatedAt(coord,flags);
+  let top=surfaceTopAt(coord,flags);
+  let answer=planarAnswerAt(coord,top,select(reflectionTraceShare(lobeAlpha(top.w),flags),1.0,coated));
+  texel=vec4f(answer.rgb,select(answer.a,REFLECTION_PROBES_LEFT,coated||answer.a<=0.0));
+  coatLeft=1.0-answer.a;
+ }
+ textureStore(planarOut,coord,0,texel);
+ // The coat's share left to the rough light, read under a coat alone.
+ textureStore(planarOut,coord,1,vec4f(0.0,0.0,0.0,coatLeft));
 }`,
   [
     reflectionLightViewWgsl(REFLECTION_GROUP),
@@ -99,6 +120,7 @@ fn ${PLANAR_ENVIRONMENT_ENTRY}(@builtin(global_invocation_id) id:vec3u){
     surfaceReflects,
     luminance,
     unpackLight,
-    skyLightCappedWgsl({ ...REFLECTION_SKY_LIGHT, group: REFLECTION_GROUP }),
+    frameAround,
+    PI,
   ],
 )
