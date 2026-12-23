@@ -2,9 +2,11 @@
 // without a box always.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { surfaceInView } from './waterShown.ts'
+import { onlyWaterUnseen, surfaceInView } from './waterShown.ts'
 import { sheet, wavesAt } from './caustics/plan.fixture.ts'
 import type { WaterItem } from './waterWaves.ts'
+import { frustumPlanesFromMatrix } from '../../../../math/src/geometry/frustum/frustum.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** A frustum of one plane that cuts: what lies past `at` along `axis`; the five others keep all. */
 function past(axis: number, at: number) {
@@ -48,4 +50,31 @@ test('a surface moved by more than its waves, past any box known of it, is in ev
   assert.ok(surfaceInView(rewritten, far), 'vertices the page rewrites')
   const offset = { graph: { outputs: { worldPositionOffset: 1 } } }
   assert.ok(surfaceInView({ ...still, surface: offset } as unknown as WaterItem, far), 'an offset')
+})
+
+/** A session that draws `blendGpu` under a flat view one unit wide each side of its middle, 640 by 480 pixels, that `BOX` starts
+ *  `at` units right of. */
+function viewOf(at: number, waterItems: object[], blendGpu = waterItems) {
+  const viewProjection = Float64Array.of(1, 0, 0, 0, 0, 0.1, 0, 0, 0, 0, 0, 0, at, 0, 0.5, 1),
+    planes = new Float64Array(24),
+    retiredItems = blendGpu.filter((item) => 'retired' in item).length
+  frustumPlanesFromMatrix(planes, viewProjection)
+  return {
+    context: {},
+    blendState: { blendGpu, waterItems, retiredItems },
+    gpu: { targetSize: [640, 480] },
+    run: { gate: { cam: { planes, viewProjection } } },
+  } as unknown as WebgpuPagesRuntime
+}
+
+test('a pane beside a water its material change retired is still drawn: the water alone is unseen', () => {
+  const under = sheet(BOX, null),
+    pane = {},
+    gone = { ...under, retired: true },
+    unseen = (blendGpu: object[], waterItems: object[]) =>
+      onlyWaterUnseen(viewOf(50, waterItems, blendGpu))
+  assert.ok(unseen([under], [under]))
+  assert.ok(unseen([gone, under], [gone, under]), 'its generation before is no other')
+  assert.ok(!unseen([under, pane], [under]))
+  assert.ok(!unseen([gone, under, pane], [gone, under]), 'the pane is drawn')
 })
