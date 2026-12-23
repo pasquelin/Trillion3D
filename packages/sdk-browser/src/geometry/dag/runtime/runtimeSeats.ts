@@ -41,6 +41,8 @@ export type CutSeats = {
   readonly owed: number
   /** The cells whose actor is in slots it does not leave, or waits for some. */
   cells(): number[]
+  /** Whether cell `cell`'s actor is in slots, those it leaves included. */
+  holds(cell: number): boolean
   /** Whether a placement took or left a slot since `takeMoved`. */
   readonly moved: boolean
   /** Each placement that took or left a slot since the last call, told once with the shift of its
@@ -392,6 +394,7 @@ export function createSeats(run: DagRun): (CutSeats & { settle(): void }) | unde
       ...s.waiting,
       ...[...s.seatOf].flatMap(([cell, { leaving }]) => (leaving ? [] : [cell])),
     ],
+    holds: (cell) => s.seatOf.has(cell),
     get moved() {
       return s.moved.size > 0
     },

@@ -12,14 +12,13 @@
  * world whose packing would pass the pages the cut's per-page state tells apart (`SPARSE_IDS`) is
  * not packed: the scene keeps its GPU cut, its cells drawn by their placements alone. The roots
  * each HLOD cell holds join the cover the cut's cache keeps resident while it holds them
- * (`coverHeldRoots`).
+ * (`coverHeldRoots`, `heldCover.ts`).
  */
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { PageRec, ClusterRoot } from '../../geometry/selection/types.ts'
 import { indexPageRequests } from '../../geometry/selection/requests.ts'
-import { worldSelectionRoots } from '../../geometry/hlod/worldRecords.ts'
+import { worldSelectionRoots, wornRoots } from '../../geometry/hlod/worldRecords.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
-import type { BundleMove } from '../../geometry/hlod/worldBundles.ts'
 import { SPARSE_IDS } from '../../geometry/cut/sparseInts.ts'
 import {
   filedCell,
@@ -33,10 +32,7 @@ import { isWorldRoot, type WorldChain } from '../../geometry/dag/worlds/worldLin
 import type { GpuSelection } from '../../gpu/core/selection.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
-import type { WebgpuResidencySets } from '../../geometry/residency/sets.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
-import { appendTo } from '../../../../math/src/sequence/counts.ts'
 
 type Collected = {
   roots: ClusterRoot<PageRec>[]
@@ -93,16 +89,24 @@ export function worldDagRoots(hold: WorldRootsHold, roots: readonly ClusterRoot<
   return worldSelectionRoots(hold.dag!, hold.surfaces, order + 1, hold.pose)
 }
 
-/** The pages of the actors' roots `placed`, once each: an actor's placements share theirs. */
-export const actorPages = (placed: readonly ClusterRoot<PageRec>[]) =>
-  [...new Set(placed.map((root) => root.pages))].flat()
+/** The records of the actors' roots `placed`, once each: an actor's placements share theirs, the
+ *  clusters of one whose records are late their one record without a page. */
+export function actorPages(placed: readonly ClusterRoot<PageRec>[]) {
+  const records = new Set<PageRec>()
+  for (const pages of new Set(placed.map((root) => root.pages)))
+    for (const page of pages) records.add(page)
+  return [...records]
+}
 
 /**
  * `collected`, the host scene's roots and pages, with the actors' roots last — one per actor and
  * placement of its model — and their pages, once, after every other, the request ranks indexed
  * again; as it was without an actor to draw.
  */
-export function withWorldRoot<T extends Collected>(collected: T, context: EngineContext): T {
+export function withWorldRoot<T extends Collected>(
+  collected: T,
+  context: EngineContext,
+): T & { worn?: ClusterRoot<PageRec>[] } {
   const hold = context.worldRoots,
     dag = hold?.dag
   if (!hold || !dag) return collected
@@ -110,9 +114,11 @@ export function withWorldRoot<T extends Collected>(collected: T, context: Engine
   if (!worldFits(dag, roots, worldInstances(hold))) return collected
   const placed = worldDagRoots(hold, roots)
   if (!placed.length) return collected
+  // What the actors still to come will wear, beside those in.
+  const worn = wornRoots(placed, hold.surfaces)
   appendAll(roots, placed)
-  appendAll(allPages, actorPages(placed))
-  return { ...collected, requests: indexPageRequests(allPages) }
+  appendAll(allPages, actorPages([...placed, ...worn]))
+  return { ...collected, worn, requests: indexPageRequests(allPages) }
 }
 
 /** No cell: `cellOfRoot`'s answer for a root no partition cell placed. */
@@ -221,50 +227,4 @@ export function linkWorldCell(
   if ((writtenBefore.get(root) ?? writtenKey(undefined)) === writtenKey(placementCell(placement)))
     return
   clusters.placementInfo.mark(rank)
-}
-
-/** The pages each bundle of the world's table holds for its cells (`PageRec.holder`), over the
- *  actors `roots` places. A record without a page is none: never held nor covered. */
-function heldPages(roots: readonly ClusterRoot<PageRec>[]) {
-  const pagesOf = new Map<number, PageRec[]>(),
-    // The placements of one actor share its records.
-    actors = new Set(roots.flatMap((root) => (isWorldRoot(root) ? [root.pages] : [])))
-  for (const pages of actors)
-    for (const page of pages)
-      if (page.holder !== undefined && page.url) appendTo(pagesOf, page.holder, page)
-  return pagesOf
-}
-
-/**
- * Follows on `sets` the holders the world's held HLOD cells add to the root cover
- * (`../../geometry/residency/coverHolders.ts`): each HLOD cell's actor's roots (`pack.rs`) in each bundle
- * the cells start or stop holding (`../../geometry/hlod/worldBundles.ts`), as the packed actors name
- * them. Each move wakes the next image, which loads them. A cell let go takes its roots out with
- * it. A bundle whose read was refused for good takes them out too, and gives them up (`residency`,
- * `refuse`): they never come, so the readable roots of their cell's actor draw without them; a
- * cell holding that bundle anew takes them back, and its read is asked again. The backend gone, the
- * cover lets go of them all.
- * Nothing without a packed actor.
- */
-export function coverHeldRoots(
-  rt: Pick<WebgpuPagesCore, 'context' | 'layout' | 'signal' | 'run'>,
-  sets: Pick<WebgpuResidencySets, 'holdCover'>,
-  residency: { refuse(pages: readonly PageRec[], value: boolean): void },
-) {
-  const world = rt.context.worldRoots,
-    pagesOf = heldPages(rt.layout.selectionRoots)
-  if (!world || !pagesOf.size) return
-  const cover = (bundle: number, move: BundleMove) => {
-    const pages = pagesOf.get(bundle)
-    if (!pages) return
-    if (move !== 'released') residency.refuse(pages, move === 'failed')
-    sets.holdCover(pages, move === 'held')
-    rt.run.gate.resourcesChanged(CAUSE.worldCover)
-  }
-  const unwatch = world.watch(cover)
-  const end = () => {
-    unwatch()
-    for (const bundle of world.held()) cover(bundle, 'released')
-  }
-  rt.signal.addEventListener('abort', end, { once: true })
 }

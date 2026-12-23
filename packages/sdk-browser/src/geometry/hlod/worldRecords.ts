@@ -20,7 +20,9 @@
 import type { PageRec, ClusterRoot } from '../selection/types.ts'
 import type { PageSurface } from '../pages/surface.ts'
 import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
-import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
+import { BOX_VALUES, boxUnionBox } from '../../../../math/src/geometry/box.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
+import type { LateActor } from '../dag/types.ts'
 import type { WorldActorDag, WorldDag } from './worldHlod.ts'
 import { CELL_CLUSTER } from '../../../../sdk-core/src/manifest/worldRootsCell.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
@@ -151,8 +153,8 @@ function actorRecords(
 }
 
 /** What the roots of one actor share: its records (`actorRecords`), its group structure and culling
- *  hierarchy over them. One whose cell's head is not in (`LateActor`) has a record without a page
- *  for each, till `fillActor`. */
+ *  hierarchy over them. One whose cell's head is not in (`LateActor`) has records without a page
+ *  (`blankPages`), till it lands (`lateRecords`, `../../frame/prepare/lateActors.ts`). */
 function actorShared(
   dag: WorldDag,
   { hlod, structure, culling, clusters, content }: WorldActorDag,
@@ -160,17 +162,19 @@ function actorShared(
   order: number,
 ) {
   if (hlod.late) {
-    const pages = new Array<PageRec>(clusters).fill(blankRecord(surfaces[0], order)),
-      // Made for these roots alone: another session's have pages of their own.
-      own = { ...hlod, late: { nodes: hlod.late.nodes } }
-    if (dag.headIn!(hlod.cell)) fillActor(dag, { hlod: own, pages }, surfaces)
-    return { pages, localBox: content, boxes: true, hlod: own }
+    // Made for these roots alone: another session's have pages of their own.
+    const own = { ...hlod, late: { ...hlod.late, made: undefined } as LateActor },
+      shape = { localBox: content, boxes: true, hlod: own }
+    if (!dag.headIn!(hlod.cell))
+      return { pages: blankPages(clusters, surfaces[0], order), ...shape }
+    const { made, ...arrived } = lateRecords(dag, own, surfaces, order)
+    own.late.made = made
+    return { ...arrived, ...shape }
   }
   const pages = actorRecords(dag, hlod, structure, surfaces, order)
   return {
     pages,
-    // Opaque and blended pages both, when a section wears a blended material (`rootBlends`).
-    ...(pages.some((page) => page.transparent) && { mixed: true }),
+    ...mixedOf(pages),
     structure,
     culling,
     // The local box: the root node's of the cook's hierarchy, as a primitive's.
@@ -180,8 +184,12 @@ function actorShared(
   }
 }
 
-/** The record of every cluster of an actor whose cell's head is not in: no page, worn in `surface`
- *  only to stay a record, drawn at `order` among the draws. */
+/** Opaque and blended pages both, when a section wears a blended material (`rootBlends`). */
+const mixedOf = (pages: readonly PageRec[]) => ({
+  mixed: pages.some((page) => page.transparent) || undefined,
+})
+
+/** A record that names no page, worn in `surface`, drawn at `order` among the draws. */
 const blankRecord = (surface: PageSurface, order: number): PageRec => ({
   ...{ id: 0, url: '', clusterId: 'world-roots:late', triangles: 0, indexBytes: 0 },
   ...{ min: [0, 0, 0], max: [0, 0, 0], sphere: [0, 0, 0, 0], role: 'coarse', level: 0 },
@@ -189,15 +197,59 @@ const blankRecord = (surface: PageSurface, order: number): PageRec => ({
   ...{ attributes: PAGED, material: surface, transparent: false, renderOrder: order },
 })
 
-/** The actor of `root`, its cell's head in: its records take their places in the pages its placements
- *  share, and what the cut reads of them is made (`LateActor`): from then on it may take its slots. */
-function fillActor(
+/** The `count` records of an actor whose cell's head is not in: one record without a page for them
+ *  all, worn in `surface` only to stay a record. */
+export const blankPages = (count: number, surface: PageSurface, order: number) =>
+  new Array<PageRec>(count).fill(blankRecord(surface, order))
+
+/** What the records of `hlod`'s cell, its head in, give its roots: their pages, whether they mix
+ *  blended ones, and what the cut reads of them (`LateActor`), from which the actor may take its
+ *  slots. */
+export function lateRecords(
   dag: WorldDag,
-  { hlod, pages }: Pick<ClusterRoot<PageRec>, 'pages'> & Pick<WorldActorDag, 'hlod'>,
+  hlod: WorldActorDag['hlod'],
   surfaces: readonly PageSurface[],
+  order: number,
 ) {
   const made = dag.shapeOf!(hlod.cell),
-    order = pages[0].renderOrder ?? 0
-  actorRecords(dag, hlod, made.structure, surfaces, order).forEach((rec, k) => (pages[k] = rec))
-  hlod.late!.made = made
+    pages = actorRecords(dag, hlod, made.structure, surfaces, order)
+  return { pages, ...mixedOf(pages), made }
+}
+
+/** Per surfaces of a world, a record without a page wearing each. */
+const wardrobes = new WeakMap<readonly PageSurface[], PageRec[]>()
+
+/**
+ * What the actors of `placed` whose records are late will wear, one root per world they stand in and
+ * a record without a page per surface: never a root of the cut. The session's textures, its classes
+ * and its transparent copies are made for them at the open, as they are for the actors in: a head
+ * that lands brings no surface the session does not hold.
+ */
+export function wornRoots(
+  placed: readonly ClusterRoot<PageRec>[],
+  surfaces: readonly PageSurface[],
+): ClusterRoot<PageRec>[] {
+  const worn = new Map<object, ClusterRoot<PageRec>>()
+  for (const root of placed) {
+    if (!root.hlod?.late) continue
+    const known = worn.get(root.world)
+    if (known) boxUnionBox(known.localBox!, 0, root.localBox!)
+    else {
+      const { world, placement, pages } = root,
+        own = entryOf(wardrobes, surfaces, () =>
+          surfaces.map((surface) => ({
+            ...blankRecord(surface, pages[0]?.renderOrder ?? 0),
+            transparent: surfaceBlends(surface),
+          })),
+        )
+      worn.set(world, {
+        world,
+        placement,
+        pages: own,
+        localBox: root.localBox!.slice(),
+        ...mixedOf(own),
+      })
+    }
+  }
+  return [...worn.values()]
 }

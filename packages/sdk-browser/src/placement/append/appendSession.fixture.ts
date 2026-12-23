@@ -83,11 +83,12 @@ export const keepTextures =
 
 /** A session over a world of `placements` of one primitive worn with `surface` on a mocked device,
  *  and what one source of `count` placements costs it to join: the bytes written. `before` sets its
- *  device up ahead of the open. */
+ *  device up ahead of the open; `more` joins what the session opens on. */
 export async function session(
   placements: number,
   before?: (device: GPUDevice) => void,
   surface = G.basicSurface({ color: 0xff0000, side: G.DOUBLE_SIDE }),
+  more: object = {},
 ) {
   installGpuGlobals()
   const geometry = triangleGeometry()
@@ -112,6 +113,7 @@ export async function session(
     draws: graphDraws(source, associations),
     maxResidentPages: 4096,
     viewport: [1, 1],
+    ...more,
   } as never)
   await prepareWebgpuBackend(rt, gpu.device)
   let made = 0

@@ -2,7 +2,8 @@
 // backend ends. On the cook’s world, served.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { coverHeldRoots, withWorldRoot } from './worldRoot.ts'
+import { withWorldRoot } from './worldRoot.ts'
+import { coverHeldRoots } from './heldCover.ts'
 import { placed, scene } from './worldRoot.fixture.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { BundleMove } from '../../geometry/hlod/worldBundles.ts'

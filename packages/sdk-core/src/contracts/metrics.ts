@@ -233,7 +233,8 @@ export interface FrameMetrics
    *  groups and culling nodes as the cache writes them, never their geometry nor the memory the actors
    *  take, for the file is let go once they are made; 0 for a scene without one. */
   worldGraphBytes?: number | null
-  /** Bytes of those records read so far: all of them before the first image. */
+  /** Bytes of those records read before the first image: a cell's read later, as it comes near,
+   *  never adds to them. */
   worldGraphReadBytes?: number | null
   /** Pages asked for. */ pagesRequested?: number | null
   /** Pages on their way. */ pagesLoading?: number | null

@@ -34,9 +34,10 @@ export function setupPages(context: EngineContext, diag: WebgpuDiagnostics) {
     refused: (error) => diag.diagnosticFailure('unaddressed-page-refused', error),
   })
   const collected = withWorldRoot(scene, context)
-  const { roots, allPages, requests } = collected
+  const { worn = [], ...held } = collected,
+    { roots, allPages, requests } = held
   const pagedBlendCopies = new Map<MatrixElements, BlendCopy[]>()
-  const blendCopies = pagedBlendCopiesOf(roots, pagedBlendCopies).sort(byRenderOrder)
+  const blendCopies = pagedBlendCopiesOf([...roots, ...worn], pagedBlendCopies).sort(byRenderOrder)
   // Request rank → address, posted once for the scene's life: the delta the host receives after the
   // render carries only integers, and it is this table that translates them.
   const requestUrls = [...requests.keys()]
@@ -46,7 +47,7 @@ export function setupPages(context: EngineContext, diag: WebgpuDiagnostics) {
     urls: tracking.pageCatalog,
   })
   return {
-    ...collected,
+    ...held,
     blendCopies,
     pagedBlendCopies,
     requestUrls,

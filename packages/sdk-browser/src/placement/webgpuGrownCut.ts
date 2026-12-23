@@ -16,8 +16,9 @@ import { forgetRowRoots } from './update.ts'
 import { adoptRootedReaders } from './compose/gpuCompose.ts'
 import { updateWebgpuPlacements } from './webgpuPlacements.ts'
 import { adoptCut, layOutWorlds } from '../frame/prepare/cut.ts'
-import { coverHeldRoots } from '../frame/prepare/worldRoot.ts'
+import { coverHeldRoots } from '../frame/prepare/heldCover.ts'
 import { followHeldCells } from '../frame/prepare/worldSeats.ts'
+import { settleLateActors } from '../frame/prepare/lateActors.ts'
 import { takeGrownCopies, type GrowthInFlight } from './growth/webgpuGrowth.ts'
 import { heldBy, startGrownCut } from './growth/grownCutStart.ts'
 import { compactSession } from './ranks/compactSession.ts'
@@ -48,6 +49,7 @@ export function joinLandedRoots(rt: WebgpuPagesRuntime) {
   rt.run.gpuSelection?.commitGrownTables()
   adoptGrownCut(rt)
   if (startGrownCut(rt)) adoptGrownCut(rt)
+  settleLateActors(rt)
 }
 
 /** Whether the cut `growth` holds ready can be adopted now: it holds the session's roots it keeps
