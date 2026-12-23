@@ -79,7 +79,7 @@ type HardwareHold = {
  *  whether a run measures. */
 function measure(hold: HardwareHold) {
   if (hold.result) return false
-  const run = hold.benchmark.run(undefined, true)
+  const run = hold.benchmark.run(undefined, () => hold.result)
   hold.measured = true
   hold.found()
   void run
