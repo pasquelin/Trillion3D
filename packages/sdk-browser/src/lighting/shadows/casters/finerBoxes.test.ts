@@ -23,7 +23,7 @@ function forest(trees: number) {
   const { roots } = packed(dagFixture())
   const side = Math.ceil(Math.sqrt(trees / 2))
   const placed = Array.from({ length: trees }, (_, k) => {
-    const world = roots[0].world.clone(),
+    const world = { elements: Array.from(roots[0].world.elements) },
       east = k % 2,
       at = k >> 1
     world.elements[12] = (at % side) * APART + east * (side * APART + GAP)
