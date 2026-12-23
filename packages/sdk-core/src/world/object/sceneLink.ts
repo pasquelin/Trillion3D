@@ -1,7 +1,11 @@
+import type { WaterSurface } from '../../fluids/waterSurface.ts'
 import type { Object3D } from './object3d.ts'
 
 /** What a node reports to the world it hangs in: a pose moved, the tree changed, a content changed. */
 export interface SceneLink {
+  /** The world's water where no waves carry it, its time the world's water's; `hold` tells the world
+   *  a mesh is drawn as it, whose fine ripples its frames then move. A link without it has none. */
+  readonly flatWater?: { readonly surface: WaterSurface; hold(node: Object3D): void }
   /** A node moved. */ pose(node: Object3D): void
   /** A frame is asked and nothing moved yet: what a sequence asks as its head starts or jumps, the
    *  writes of its tracks telling what they move. A link without it draws none for it. */

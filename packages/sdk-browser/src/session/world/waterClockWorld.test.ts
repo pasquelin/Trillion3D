@@ -14,8 +14,8 @@ import { drawingWorld, framed, STEP_MS } from './drawingWorld.fixture.ts'
 
 const SWELL = { direction: [1, 0.35] as const, wavelength: 11, amplitude: 0.42, steepness: 0.3 }
 
-/** A sheet of thin water under `world`'s camera, on the surface of a water of `waves`. */
-function lake(world: World, waves: readonly (typeof SWELL)[] = [SWELL]) {
+/** A sheet of thin water under `world`'s camera, that no waves carry. */
+function pond(world: World) {
   const graph = material.graph('surface')
   graph.output('scatteringCoefficients', graph.constant(0.01, 0.02, 0.03))
   const sheet = object.mesh(
@@ -23,11 +23,17 @@ function lake(world: World, waves: readonly (typeof SWELL)[] = [SWELL]) {
     material.meshPhysical({ graph, transparent: true }),
   )
   sheet.rotation.x = -HALF_PI
-  world.physics.water = { level: 0, waves } as never
-  sheet.waves = world.physics.waterSurface!
   world.scene.add(sheet)
   world.camera.position.set(0, 3, 12)
   world.camera.lookAt(0, 0, 0)
+  return sheet
+}
+
+/** That sheet, on the surface of a water of `waves`. */
+function lake(world: World, waves: readonly (typeof SWELL)[] = [SWELL]) {
+  world.physics.water = { level: 0, waves } as never
+  const sheet = pond(world)
+  sheet.waves = world.physics.waterSurface!
   return sheet
 }
 
@@ -124,4 +130,57 @@ test('a still view of a world without water is not drawn again', async (t) => {
   world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
   const { asks, time } = await lived(world)(3)
   assert.deepEqual([asks, time], [false, Number.NaN])
+})
+
+test('thin water without waves ripples on the world’s time, no water set, and stands without ripples', async (t) => {
+  const world = drawingWorld(t)
+  const sheet = pond(world)
+  const frames = lived(world)
+  const time = () => sheet._link!.flatWater!.surface.time
+  assert.equal((await frames(3)).asks, false, 'nothing moves it')
+  assert.equal(time(), 0)
+  world.thinWater = { thinWaterRipples: true }
+  for (let n = 0; n < 80 && !worldPartsOf(world)!.state.animating; n++) await frames()
+  const from = time()
+  assert.equal((await frames(3)).asks, true, 'the next frame asked')
+  assert.ok(Math.abs(time() - from - (3 * STEP_MS) / 1000) < 1e-9, `${from} ${time()}`)
+  assert.equal(sheet.waves, undefined, 'its waves stay absent')
+  world.clock.paused = true
+  const at = time()
+  assert.equal((await frames(2)).asks, false, 'paused')
+  assert.equal(time(), at)
+  world.clock.paused = false
+  world.camera.lookAt(0, 3, 40)
+  assert.equal((await frames()).asks, false, 'out of view')
+  world.camera.lookAt(0, 0, 0)
+  assert.equal((await frames()).asks, true)
+  world.scene.remove(sheet)
+  assert.equal((await frames()).asks, false, 'out of the world')
+})
+
+test('water seen in a mirror alone moves, while the main view sees that mirror', async (t) => {
+  const world = drawingWorld(t)
+  lake(world)
+  const frames = lived(world)
+  const asks = async () => (await frames(2)).asks
+  // The lake behind the camera, a wall ahead of it that faces both.
+  world.camera.position.set(0, 3, -20)
+  world.camera.lookAt(0, 3, -40)
+  assert.equal(await asks(), false, 'behind the camera')
+  const mirror = object.planarReflection()
+  mirror.position.set(0, 0, -30)
+  mirror.rotation.x = HALF_PI
+  world.scene.add(mirror)
+  for (let n = 0; n < 80 && !worldPartsOf(world)!.state.animating; n++) await frames()
+  assert.equal(await asks(), true, 'in the mirror')
+  mirror.rotation.x = -HALF_PI
+  assert.equal(await asks(), false, 'a mirror that turns its back')
+  mirror.rotation.x = HALF_PI
+  assert.equal(await asks(), true)
+  world.camera.lookAt(0, 40, -20.1)
+  assert.equal(await asks(), false, 'a mirror out of the main view')
+  world.camera.lookAt(0, 3, -40)
+  mirror.position.z = 30
+  mirror.rotation.x = -HALF_PI
+  assert.equal(await asks(), false, 'a mirror behind the camera')
 })

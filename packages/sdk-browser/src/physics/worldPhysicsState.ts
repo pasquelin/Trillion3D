@@ -6,7 +6,7 @@
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import type { ObjectPhysics } from '../../../sdk-core/src/physics/objectPhysics.ts'
 import type { WaterSpec } from '../../../sdk-core/src/fluids/buoyancy.ts'
-import type { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
+import { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
 import {
   DEFAULT_PHYSICS_BUDGET,
   GRAVITY_PRESETS,
@@ -73,6 +73,9 @@ export type PhysicsState = {
   gpuDebris: boolean
   water: WaterSpec | null
   surface: WaterSurface | null
+  /** The world's water where no waves carry it (`SceneLink.flatWater`), at the time of `surface`;
+   *  without a water set, at the seconds a view showed it for (`runWater`). */
+  flat: WaterSurface
   /** Whether a view shows a mesh move with the water's time (`WaterSight`). */
   sight: WaterSight
   /** Simulated seconds the water has run at the last frame while no session runs (`runWater`): a
@@ -119,6 +122,7 @@ export function physicsState(
     gpuDebris: gpuDebrisOf(settings.gpuDebris),
     water: null,
     surface: null,
+    flat: new WaterSurface({ level: 0, waves: [] }),
     sight,
     waterRun: 0,
     span: 0,
@@ -131,14 +135,18 @@ export function physicsState(
 
 /** The surface clocked at the simulation's time: the running session's, the one buoyancy reads its
  *  waves at, else the time the water runs alone (`runWater`). */
-export const clocked = (s: PhysicsState) =>
-  s.water ? s.surface!.setTime(s.session ? s.session.waterTime() : s.waterRun) : null
+export function clocked(s: PhysicsState) {
+  if (!s.water) return null
+  s.flat.time = s.session ? s.session.waterTime() : s.waterRun
+  return s.surface!.setTime(s.flat.time)
+}
 
 /** The water runs on alone, no session running: the frame's seconds (`span`) more, at the
  *  simulation's scale. Before its first second it waits for a session asked for, whose bodies and
- *  waves then start together. */
+ *  waves then start together. With no water set, the flat water's time runs on, a session or not. */
 export function runWater(s: PhysicsState) {
-  if (s.session || (s.wanted && s.starts && s.waterRun === 0)) return
+  if (!s.water) s.flat.time += s.span * s.timeScale
+  if (!s.water || s.session || (s.wanted && s.starts && s.waterRun === 0)) return
   s.waterRun += s.span * s.timeScale
 }
 

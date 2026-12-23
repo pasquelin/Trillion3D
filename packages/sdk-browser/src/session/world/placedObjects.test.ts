@@ -81,6 +81,24 @@ test('a placed node moved in a scene that holds nothing else is placed where it 
   await until(world, ({ fogs }) => fogs[0]?.matrix[12] === 3)
 })
 
+test('a mirror that moved asks a frame more, whose step reads what it shows; a still one none', async (t) => {
+  const world = engineWorld(t)
+  const mirror = object.planarReflection()
+  world.scene.add(mirror, object.mesh(geometry.box(4, 0.1, 4), material.meshStandard()))
+  await until(world, ({ planar }) => planar.length > 0)
+  for (let frame = 0; frame < 3; frame++) await running(world, () => true)
+  const session = world.runtime.explorer!,
+    { invalidate } = session
+  let asked = 0
+  session.invalidate = () => void (asked++, invalidate())
+  await running(world, () => true)
+  const still = asked
+  mirror.position.y = 1
+  const moved = asked
+  await until(world, ({ planar }) => planar[0]?.matrix[13] === 1)
+  assert.deepEqual([still, asked - moved], [0, 1])
+})
+
 test('a placed node its store refuses is said once and holds no object; a copy is a node of its kind with its settings', async (t) => {
   const world = engineWorld(t)
   const said: string[] = []

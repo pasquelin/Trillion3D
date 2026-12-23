@@ -13,7 +13,7 @@ import type { WaterSurface } from '../../../../../sdk-core/src/fluids/waterSurfa
 import { WAVE_FIELDS } from '../../../../../sdk-core/src/fluids/waves.ts'
 import { WAVE_FLOATS } from '../../deformation/engine.ts'
 import { writeRippleSlide, type Ripples } from '../ripples/ripplePlan.ts'
-import { carriedBy, waterNodeOf, type WaterItem } from '../waterWaves.ts'
+import { carriedBy, sameWater, waterNodeOf, type WaterItem } from '../waterWaves.ts'
 import {
   CAUSTIC_DOMAIN,
   CAUSTIC_FAR_SCALE,
@@ -146,7 +146,8 @@ function gatherBody({ items, fadeDepth, ripples }: CausticView, waves: WaterSurf
     found = false
   for (let k = 0; k < items.length; k++) {
     const item = items[k]!
-    if (wavesOf(item, ripples) !== waves) continue
+    const own = wavesOf(item, ripples)
+    if (!own || !sameWater(own, waves)) continue
     depth = Math.max(depth, waterNodeOf(item)?.waterBody?.depth ?? Infinity)
     if (found) boxUnionBox(box, 0, item.bounds!)
     else for (let axis = 0; axis < 6; axis++) box[axis] = item.bounds![axis]!

@@ -560,7 +560,9 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
     state.lightsChanged = state.picturesChanged = false
     volumes.sync(session)
     decals.sync(session)
-    session.syncPlacedObjects(contents.placedObjects, inputs.diagnostic.notices)
+    // A mirror that changed may show water the frame's step did not see move: the next one reads it.
+    if (session.syncPlacedObjects(contents.placedObjects, inputs.diagnostic.notices))
+      session.invalidate()
     background.write(session)
   }
 }

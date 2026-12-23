@@ -9,6 +9,7 @@ export function physicsLink(
 ): SceneLink {
   return {
     ...link,
+    flatWater: physics.flatWater ?? link?.flatWater,
     pose(node) {
       link?.pose(node)
       physics.pose(node)
