@@ -169,16 +169,10 @@ function applyResidency(u: Upload, next: PageResidency, changes?: ResidencyChang
   return withdrawn ? ('withdrawn' as const) : ('gained' as const)
 }
 
-/**
- * The kernel's residency, kept by difference: the pool's per-page residency goes in, the cut
- * rule's two bit sets — a bit a share's cluster record, which every placement of the share reads —
- * come out (`readiness.ts`), and only the word ranges that changed are written. Returns whether
- * anything did. Its change lists grow to the largest change seen, never to the catalogue nor to
- * the placements.
- */
-export function createDagResidencyUpload(resources: { packed: PackedDag; cold: RangeTarget }) {
-  const { packed, cold } = resources,
-    pageCount = packed.pageCount,
+/** The upload of `packed` with nothing resident yet: both bit sets are written whole, once, from the
+ *  readiness's state with nothing resident. From then on only what moves is. */
+function blankUpload(packed: PackedDag, cold: RangeTarget) {
+  const pageCount = packed.pageCount,
     // Both bit sets, which open the cold table.
     bitWords = 2 * residentWords(pageCount)
   const readiness = createDagReadiness(packed)
@@ -196,11 +190,23 @@ export function createDagResidencyUpload(resources: { packed: PackedDag; cold: R
     changed: { pages: new Int32Array(8), count: 0 },
     finer: createFinerPages(packed),
   }
-  // Nothing is resident yet: both bit sets are written whole, once, from the readiness's state with
-  // nothing resident. From then on only what moves is.
   u.bits.fill(0, 0, bitWords)
   raiseBlankBits(u, 0)
   cold(0, u.bits.buffer as ArrayBuffer, u.bits.byteOffset, bitWords * 4)
+  return u
+}
+
+/**
+ * The kernel's residency, kept by difference: the pool's per-page residency goes in, the cut
+ * rule's two bit sets — a bit a share's cluster record, which every placement of the share reads —
+ * come out (`readiness.ts`), and only the word ranges that changed are written. Returns whether
+ * anything did. Its change lists grow to the largest change seen, never to the catalogue nor to
+ * the placements.
+ */
+export function createDagResidencyUpload(resources: { packed: PackedDag; cold: RangeTarget }) {
+  const { packed, cold } = resources,
+    u = blankUpload(packed, cold),
+    { readiness } = u
   const apply = (next: PageResidency, changes?: ResidencyChanges) =>
     applyResidency(u, next, changes)
   const recordOf = (page: number) => infoOfPacked(packed.pageIndex, packed.infoShift, page)
