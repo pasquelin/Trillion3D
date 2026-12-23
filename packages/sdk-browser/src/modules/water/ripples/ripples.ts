@@ -236,9 +236,6 @@ export function settleRipples(rt: WebgpuPagesRuntime) {
   if (!waterRipplesOn(rt)) releaseRipples(rt)
 }
 
-/** Whether the session holds its ripples. */
-export const ripplesHeld = (rt: WebgpuPagesRuntime) => sessions.has(rt)
-
 /** The session's ripples given back, retired with the image that may still name them. Whether it held any. */
 export function releaseRipples(rt: WebgpuPagesRuntime) {
   const held = sessions.get(rt)
