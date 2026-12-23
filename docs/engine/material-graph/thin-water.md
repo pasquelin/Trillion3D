@@ -54,9 +54,9 @@ nearest `mesh.waves` the view shows, the box of its meshes and its rectangle of 
 two 512² windows of the rest surface round the camera (`rgba16float`, four levels), the far one three
 times wider, each with room for the pattern at four depths in its channels. The near one is 12 m wide
 and doubles its area in steps as the eye leaves the water, so its texels follow the pixels.
-`csCausticMark` reads one pixel in 64 of the rectangle and marks the depths and the windows the floor
-in view lies between; `csCausticList` writes them as two indirect draws, so an image pays for the
-depths it shows. Each is one strip grid of 128 × 128, additive, over four samples: `causticLanding`
+`csCausticMark` reads one pixel in 64 of the rectangle, another at each image, and marks the depths
+and the windows the floor in view lies between; `csCausticList` writes them as two indirect draws,
+each depth kept for 128 images once seen, so a thin object's pattern does not blink. Each is one strip grid of 128 × 128, additive, over four samples: `causticLanding`
 moves each vertex by `WAVE_TERMS`, refracts the sun at its normal and follows the ray down; a pixel
 receives the area its light crossed over the area it falls on. A wave under four quads long fades out
 of a window, and is gone at two and a half: the grid would show as facets. The first area is taken
