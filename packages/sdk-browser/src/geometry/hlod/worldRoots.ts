@@ -122,8 +122,10 @@ async function openOnIndex(
 /** What the session asks of `bundles`: the cells' holds, and what each holds. */
 const holdsOf = (bundles: ReturnType<typeof createWorldBundles>) => ({
   /** What the session does with the records of a cell's head before the cell holds its actor
-   *  (`HeadArrival`): the last session's told; never of a world read whole. */
+   *  (`HeadArrival`), and what a session keeps of it past the last hold; never of a world read whole. */
   takeHeads: bundles.takeHeads,
+  wantsHead: bundles.wantsHead,
+  keepHead: bundles.keepHead,
   /** HLOD cell `cell` holds its actor's roots (`worldBundles.ts`). */
   hold: bundles.hold,
   /** `cell` let go: a bundle no held cell needs any more is let go. */
