@@ -18,10 +18,12 @@ import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { breakHeldFrame } from '../../frame/backend/state/view.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
+import { families } from '../../session/host/families.ts'
+import { capturesLookedByCode } from './capturesLent.ts'
 import { cubeCapturesRun } from './world/gate.ts'
 
 export type { CubeCaptures } from './capture.ts'
-export { cubeCapturesLooked, cubeCaptureStarted } from './capturesLent.ts'
+export { cubeCaptureStarted } from './capturesLent.ts'
 
 /** Whether the session of `context` may make cube captures: the cube captures module runs
  *  (`cubeCapturesRun`, the world's word read live — on where no world opened the session), its
@@ -43,6 +45,16 @@ export const CUBE_CAPTURES_SLOT: PassSlot = {
   family: 'cubeCaptures',
   points: [],
   wanted: (rt) => cubeCapturesWanted(rt.context),
+}
+
+/** The main view's image of `rt` was submitted: the captures looked at by their code, whether one is
+ *  due. While the code is absent none is, and whoever waits for the captures asked again waits no
+ *  more where none will be made: none wanted any more, or the code's load refused. */
+export function cubeCapturesLooked(rt: WebgpuPagesRuntime) {
+  const due = capturesLookedByCode(rt)
+  if (due === undefined && (!cubeCapturesWanted(rt.context) || families.cubeCaptures.refused()))
+    rt.context.sceneCubeCapture?.recaptured()
+  return due ?? false
 }
 
 /** The page asked the cube captures again (`recaptureCubeCaptures`): the main view

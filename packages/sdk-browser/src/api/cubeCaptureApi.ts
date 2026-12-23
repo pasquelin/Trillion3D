@@ -13,12 +13,16 @@ export function createExplorerCubeCaptureApi(
   inputs: NamedStoreApiInputs<SceneCubeCaptureStore> & {
     /** Whether the session may make the captures of its scene (`cubeCapturesWanted`). */
     wanted: () => boolean
+    /** Runs what it is given at the session's close. */
+    onDispose?: (release: () => void) => void
   },
 ) {
   const api = createNamedStoreApi<SceneCubeCapture, ResolvedCubeCapture, SceneCubeCaptureStore>(
     inputs,
     'cube capture',
   )
+  // Whoever waits for the captures asked again waits no more, their code arrived or not.
+  inputs.onDispose?.(() => inputs.store?.recaptured())
   return {
     /** The cube captures, in the order they were added; each a detached copy. */
     cubeCaptures: api.list,
@@ -33,7 +37,8 @@ export function createExplorerCubeCaptureApi(
      *  it and starts the captures: a still view is captured again, its reflection then drawn once
      *  with the new cubes.
      *  @returns Kept once an image was drawn with every capture made again — one the device refused
-     *  left with the image it had —, or the session closed; at once where it makes none. */
+     *  left with the image it had —, or once none will be: the session closed, no capture left, their
+     *  code's load refused; at once where it makes none. */
     recaptureCubeCaptures(): Promise<void> {
       inputs.check()
       const store = requiredStore(inputs.store, 'cube capture')
