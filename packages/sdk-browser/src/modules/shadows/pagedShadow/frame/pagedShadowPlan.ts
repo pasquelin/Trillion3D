@@ -303,6 +303,7 @@ function planInvalidation(
   const { shadows } = state.maps
   if (shadows.shadowInvalidateOnLodDelta)
     shadowsFollowFiner(rt, shadowSelectionPixelError(rt, shadows))
+  else rt.lights.finer.owed = false
   // The placements that moved, came or went: the diff of their boxes, encoded before the stale.
   const diff = followRoots(rt, device, state.maps.shadows)
   // What the distant lights' maps are drawn from, read before the plan's stamp moves.
