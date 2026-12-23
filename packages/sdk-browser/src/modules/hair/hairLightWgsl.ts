@@ -11,35 +11,59 @@ import { indirectModules } from '../../lighting/deferred/indirectPassWgsl.ts'
 import { lightingBase, pixelCellWgsl } from '../../lighting/direct/lightingWgsl.ts'
 import { SIMPLE_HEADER } from '../../../../sdk-core/src/scene/light/fields.ts'
 import { hairScatteringWgsl } from '../../lighting/direct/hairBsdfWgsl.ts'
-import { HAIR_SAMPLE_WGSL } from './sampleWgsl.ts'
-import { HAIR_NODE_COUNTER_STORED } from './visibilityMath.ts'
+import { NO_LIGHT_INDEX, candidateIndex } from '../../lighting/lightSampling/lightSamplerWgsl.ts'
+import { hairSampleOfWgsl } from './sampleWgsl.ts'
+import {
+  HAIR_COORD_BITS,
+  HAIR_COORD_MASK,
+  HAIR_DRAW_WORDS,
+  HAIR_NODE_COUNTER_STORED,
+  hairDrawAt,
+  hairDrawStrideOf,
+} from './visibilityMath.ts'
 
 /** The bindings of the hair lighting's own group (group 1); group 0 is the lit program's local lights' group, its
- *  masks the strands' (`HAIR_LIGHT_BINDINGS`). */
+ *  masks the strands' (`HAIR_LIGHT_BINDINGS`), which spends up to seven of the ten storage buffers a common device
+ *  grants the fragment stage: this group reads three there (`hairStageLimits.test.ts`). */
 export const HAIR_LIGHT_GROUP = {
-  nodeCoord: 0,
+  /** The pixel of each sample: alone (`HairNodes.nodeCoord`), or in the sample's draws (the sampled lighting's, `hairDrawStride`). */
+  pixels: 0,
   nodeData: 1,
   nodeCounter: 2,
+  /** The slot of each light by its rank, then the masks. */
   transmittance: 3,
-  slots: 4,
-  params: 5,
-  lut: 6,
-  lutSampler: 7,
-  scene: 8,
-  env: 9,
-  draws: 10,
+  params: 4,
+  lut: 5,
+  lutSampler: 6,
+  scene: 7,
+  env: 8,
 } as const
 /** The words of the parameters block (`HairLightParams`). */
-export const HAIR_LIGHT_PARAM_WORDS = 8
-/** The slot a light has none in (`slots`). */
+export const HAIR_LIGHT_PARAM_WORDS = 12
+/** The slot of a light that has none. */
 export const HAIR_LIGHT_NO_SLOT = 0xffffffff
 
 const G = HAIR_LIGHT_GROUP
 
+/** The draws of a sample of the sampled lighting, none (0) where the strands are lit without it. */
+const DRAWN = '(hairParams.draws&7u)'
+/** The pixel of sample `index`, x in the low half: its word, or the high halves of two words of its draws (`hairDrawStride`). */
+const LIT_PIXEL_AT_WGSL = wgslFn(
+  'hairPixelAt',
+  [],
+  `fn hairPixelAt(index:u32)->u32{
+ let drawn=${DRAWN};
+ if(drawn==0u){return hairPixels[index];}
+ let at=index*${hairDrawStrideOf('drawn')};
+ return (hairPixels[at]>>${HAIR_COORD_BITS}u)|(hairPixels[at+${HAIR_DRAW_WORDS}u]&~${HAIR_COORD_MASK}u);
+}`,
+)
+const LIT_SAMPLE_WGSL = hairSampleOfWgsl('hairPixelAt(index)')
+
 /** The transmittance of the strands toward light `rank` along `L`, read from the mask of the sample and the
- *  light (`transmittance[(slot % perBatch) * samples + sample]`, the index within the batch of lights the pass lights), replacing the neutral one the shading model holds
- *  (`hairTransmittanceFor`, weak there). The sample's colour, roughness and fibre direction are the pass's (`hairSampleState`); a light with no slot, or a sample the light has
- *  no mask for, is the empty mask. */
+ *  light (`transmittance[ranks + (slot % perBatch) * samples + sample]`, the index within the batch of lights the pass lights), replacing the neutral one the shading model holds
+ *  (`hairTransmittanceFor`, weak there). The sample's colour, roughness and fibre direction are the pass's (`hairSampleState`); a light with no slot — a simple light, whose rank is
+ *  past the slots, never has one —, or a sample the light has no mask for, is the empty mask. */
 const hairTransmittanceForWgsl = (sampled: boolean) =>
   wgslFn(
     'hairTransmittanceFor',
@@ -47,7 +71,8 @@ const hairTransmittanceForWgsl = (sampled: boolean) =>
     `fn hairTransmittanceFor(rank:u32,L:vec3f)->HairTransmittanceData{
  var mask=vec2f(0.0,1.0);
  var lit=true;
- let slot=hairSlots[rank];
+ var slot=${HAIR_LIGHT_NO_SLOT}u;
+ if(rank<hairParams.ranks){slot=hairMasks[rank];}
  ${sampled ? 'if(hairDrawnActive){\n  // A light the sampled lighting drew for this sample: the mask is the one its draw traced.\n  mask=hairDrawnMask;\n }else ' : ''}if(slot==${HAIR_LIGHT_NO_SLOT}u){
   // A light with no mask is lit once, by the first batch.
   lit=hairParams.batch==0u;
@@ -55,7 +80,7 @@ const hairTransmittanceForWgsl = (sampled: boolean) =>
   // A light whose mask lies in another batch is lit by that one.
   lit=false;
  }else{
-  let word=hairMasks[(slot%hairParams.perBatch)*hairParams.samples+hairSampleState.x];
+  let word=hairMasks[hairParams.ranks+(slot%hairParams.perBatch)*hairParams.samples+hairSampleState.x];
   mask=vec2f(f32(word&0x00FFFFFFu)/1000.0,f32(word>>24u)/255.0);
  }
  var td=hairTransmittance(hairSampleView,L,hairSampleColour,hairSampleRoughness,0.0,hairSampleTangent,mask,hairParams.components);
@@ -72,12 +97,11 @@ var<private> hairSampleColour:vec3f=vec3f(0.0);
 var<private> hairSampleRoughness:f32=0.0;
 var<private> hairSampleTangent:vec3f=vec3f(0.0,0.0,1.0);
 var<private> hairSampleView:vec3f=vec3f(0.0,0.0,1.0);
-struct HairLightParams{samples:u32,components:u32,side:u32,scatter:u32,batch:u32,perBatch:u32,environment:u32,pad1:u32}
-@group(1) @binding(${G.nodeCoord}) var<storage,read> hairCoord:array<u32>;
+struct HairLightParams{samples:u32,components:u32,side:u32,scatter:u32,batch:u32,perBatch:u32,environment:u32,draws:u32,ranks:u32}
+@group(1) @binding(${G.pixels}) var<storage,read> hairPixels:array<u32>;
 @group(1) @binding(${G.nodeData}) var<storage,read> hairData:array<u32>;
 @group(1) @binding(${G.nodeCounter}) var<storage,read> hairCounter:array<u32>;
 @group(1) @binding(${G.transmittance}) var<storage,read> hairMasks:array<u32>;
-@group(1) @binding(${G.slots}) var<storage,read> hairSlots:array<u32>;
 @group(1) @binding(${G.params}) var<uniform> hairParams:HairLightParams;
 @group(1) @binding(${G.scene}) var hairSceneColor:texture_2d<f32>;
 @group(1) @binding(${G.env}) var hairEnv:texture_2d<f32>;
@@ -94,33 +118,32 @@ struct HairVsOut{@builtin(position) position:vec4f,@location(0) @interpolate(fla
 }
 `
 
-/** The draws of the sampled lighting (`modules/sampledLights/hairWgsl.ts`) the sampled form of the pass reads: three words a draw, the rank, the weight, the mask. */
+/** The state of the sampled form of the pass while it lights a draw of the sampled lighting (`modules/sampledLights/hairWgsl.ts`: `hairDrawAt`). */
 const SAMPLED_DRAWS = `var<private> hairDrawnMask:vec2f=vec2f(0.0,1.0);
 var<private> hairDrawnActive:bool=false;
-@group(1) @binding(${G.draws}) var<storage,read> hairDraws:array<u32>;
 `
 
 /** The light of the sampled form: the suns the draws do not hold and the simple lights the sampled lighting leaves to the classic pass are lit by the walk of the cell as before; the local lights are those the sample drew, each with the mask its ray traced, weighed by its draw's
  *  weight over the draws taken, in the first batch alone. */
 const SAMPLED_LIGHT = `var lit=vec3f(0.0);
  let shading=modelLobeSurface(clothSurface(lobeSurface(base.rgb,base.a,roughness,N,V)));lobeView(shading);
- let drawn=hairParams.pad1&7u;
+ let drawn=${DRAWN};
  for(var walk=0u;walk<cell.y;walk++){
   let rank=listedLight(cell,walk);
   if(!listedDrawn(cell,rank)){continue;}
   // The suns the draws do not hold, and the simple lights the sampled lighting leaves to the classic pass (it takes the others).
-  if(select(sampledTakes(rank),(hairParams.pad1&8u)!=0u,isSun(directLights.items[rank]))){continue;}
+  if(select(sampledTakes(rank),(hairParams.draws&8u)!=0u,isSun(directLights.items[rank]))){continue;}
   lit+=declaredLight(rank,base.rgb,base.a,roughness,N,V,P,1.0,shading);
  }
  if(hairParams.batch==0u){
   for(var i=0u;i<drawn;i++){
-   let at=(hairSampleState.x*drawn+i)*3u;
-   let rank=hairDraws[at];
-   if(rank==0xFFFFFFFFu){continue;}
-   let word=hairDraws[at+2u];
+   let at=${hairDrawAt('hairSampleState.x', DRAWN)};
+   let rank=candidateIndex(hairPixels[at]);
+   if(rank==${NO_LIGHT_INDEX}u){continue;}
+   let word=hairPixels[at+2u];
    hairDrawnMask=vec2f(f32(word&0x00FFFFFFu)/1000.0,f32(word>>24u)/255.0);
    hairDrawnActive=true;
-   lit+=declaredLight(rank,base.rgb,base.a,roughness,N,V,P,1.0,shading)*(bitcast<f32>(hairDraws[at+1u])/f32(drawn));
+   lit+=declaredLight(rank,base.rgb,base.a,roughness,N,V,P,1.0,shading)*(bitcast<f32>(hairPixels[at+1u])/f32(drawn));
    hairDrawnActive=false;
   }
  }`
@@ -172,9 +195,9 @@ ${channelless ? '' : ' surfaceChannels=strand.channels;\n'}
  * sample's coverage and by the exposure (`lightOut`), is the pixel's rgb; its alpha the coverage. Lit with
  * the occlusion of the screen set to 1: the strands' own occlusion is the transmittance's.
  *
- * Reads, in group 1: the samples (`nodeCoord`, `nodeData`, `nodeCounter`), the masks (`transmittance`, a light's
- * block after another, a sample a word) and the slot of each light's block (`slots`, by rank), the parameters
- * (`params`: the samples' count the masks are strided by, the components, the grid's side) and the table of
+ * Reads, in group 1: the samples (`pixels`, `nodeData`, and in the vertex stage alone `nodeCounter`), the slot
+ * of each light's block by its rank then the masks (`transmittance`, a light's block after another, a sample a word), the
+ * parameters (`params`: the samples' count the masks are strided by, the components, the grid's side, the slots' count) and the table of
  * the fibre's scattering (`lut`, `lutSampler`).
  */
 export const hairLightPassWgsl = (key: ContractKey, sampled = false) => {
@@ -194,7 +217,9 @@ export const hairLightPassWgsl = (key: ContractKey, sampled = false) => {
       LIGHTS_BINDING_WGSL,
       TILES_BINDING_WGSL,
       hairTransmittanceForWgsl(sampled),
-      HAIR_SAMPLE_WGSL,
+      candidateIndex,
+      LIT_PIXEL_AT_WGSL,
+      LIT_SAMPLE_WGSL,
     ],
     `${SAMPLE_GRID}${sampled ? SAMPLED_DRAWS : ''}
 @fragment fn hairLightMain(@builtin(position) pos:vec4f,@location(0) @interpolate(flat) count:u32,@location(1) @interpolate(flat) side:u32)->@location(0) vec4f{${sampleStatements(!!lights.channelless)}
@@ -226,7 +251,8 @@ export const hairSkyPassWgsl = (cubed: boolean) => {
       ...indirectModules(false, false, cubed, cut),
       LIT_PIXEL_WGSL,
       hairScatteringWgsl(1, G.lut),
-      HAIR_SAMPLE_WGSL,
+      LIT_PIXEL_AT_WGSL,
+      LIT_SAMPLE_WGSL,
     ],
     `${SAMPLE_GRID}
 @fragment fn hairSkyMain(@builtin(position) pos:vec4f,@location(0) @interpolate(flat) count:u32,@location(1) @interpolate(flat) side:u32)->@location(0) vec4f{${sampleStatements(true)}
