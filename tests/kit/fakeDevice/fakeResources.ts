@@ -17,8 +17,9 @@ import { bytesOf } from './globals.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 
 /** What a `writeTexture` of `size` to `texture` sends out of `data`, copied, and its layout there:
- *  from its offset to its last row's last texel, a compressed format's rows those of its blocks. A table written piece by piece is handed over whole at each piece:
- *  a copy of it all a piece would hold gigabytes for a world of a few thousand actors. */
+ *  from its offset to its last row's last texel, a compressed format's rows those of its blocks. A
+ *  table written piece by piece is handed over whole at each piece: a copy of it all a piece would
+ *  hold gigabytes for a world of a few thousand actors. */
 export function textureWindow(
   { format }: GPUTexture,
   data: GPUAllowSharedBufferSource,
