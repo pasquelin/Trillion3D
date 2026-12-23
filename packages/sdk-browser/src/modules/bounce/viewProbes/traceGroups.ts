@@ -30,6 +30,8 @@ import {
   TRACE_SCENE_HIT,
   TRACE_SCENE_POSES,
   TRACE_SCENE_PROBES,
+  addedStageReads,
+  addedStageSceneLayout,
   traceMeshSceneLayout,
 } from './traceSceneWgsl.ts'
 import { TRACE_TRACED_BINDINGS } from './traceTracedWgsl.ts'
@@ -100,7 +102,7 @@ function tracedSceneBinder(g: GroupParts) {
   }
 }
 
-/** What the scene stage and the meshes' trace both read of group 0: all but the rays the scene stage marches and how a hit is found. */
+/** What the scene stage and the meshes' trace both read of group 0, an added stage a part of it (`addedStageReads`): all but the rays the scene stage marches and how a hit is found. */
 const sharedSceneEntries = ({
   r,
   inputs,
@@ -138,6 +140,7 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
   const { device, r, inputs, features, last, common, records } = g
   const trace = { ray: r.ray, radiance: r.radiance, hit: r.hit }
   let meshScene: GPUBindGroup | undefined
+  let addedScene: GPUBindGroup | undefined
   return {
     tracedScene: tracedSceneBinder(g),
     hitShaded: hitShadedBinder(g),
@@ -168,6 +171,12 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
           ...sharedSceneEntries(g),
           ...surfaceHitImprintsEntries(TRACE_SCENE_HIT, inputs.hit),
         ],
+      })),
+    /** The group 0 of the stage a pass adds (`ViewProbeStage`), made where one is added. */
+    addedStageScene: () =>
+      (addedScene ??= device.createBindGroup({
+        layout: addedStageSceneLayout(device, features.light),
+        entries: addedStageReads(sharedSceneEntries(g)),
       })),
   }
 }

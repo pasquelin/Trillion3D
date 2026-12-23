@@ -1,4 +1,5 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { DEPTH_ROW_WGSL } from '../../camera/depthRow.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { AS_IS_FLAG, SURFACE_MODEL_MASK } from '../../materials/surface/surfaceModelWord.ts'
 import { FOG_FREE_SURFACE_FLAG } from '../../materials/surface/surfaceModel.ts'
@@ -65,7 +66,7 @@ export const fogOverModules = (fogSphere: boolean) => [
 const heightFogBody = (fogSphere: boolean, behindWater: boolean, mist = false) =>
   wgslBlock(
     `heightFogWgsl(${fogSphere},${behindWater},${mist})`,
-    [...fogOverModules(fogSphere), FULLSCREEN_VERTEX],
+    [...fogOverModules(fogSphere), FULLSCREEN_VERTEX, ...(behindWater ? [DEPTH_ROW_WGSL] : [])],
     behindWater ? behindWaterText : `${fogOverText}${mist ? loadingMistText : heightFogText}`,
   )
 
@@ -127,7 +128,7 @@ fn loadingMistAt(pixel:vec4f)->f32{
 }`
 
 /** The scene without the water, fogged: the copy's pixel (a block of the view's `factor` by `factor`, `factor` the ratio of the render targets' size to the copy's, rounded up as the copy's size is)
- *  holds the surface at the clip-w depth `waterLinearDepth` reads; its point is where its ray crosses that depth, and the fog along the way from the
+ *  holds the surface at the depth along the view (`depthRow`) `waterLinearDepth` reads; its point is where its ray crosses that depth, and the fog along the way from the
  *  eye to it is laid as the pass lays it on the image. A pixel no surface drew (the depth at its furthest), one shown as it is and one that opts out of
  *  the fog are left. */
 const behindWaterText = `
@@ -142,10 +143,9 @@ const behindWaterText = `
  let eye=view.display.yzw;
  let a=worldAt(full,1.0);
  let b=worldAt(full,0.5);
- let m=view.viewProjection;
- let clipW=vec4f(m[0].w,m[1].w,m[2].w,m[3].w);
- let clipA=dot(clipW,vec4f(a,1.0));
- let slope=dot(clipW.xyz,b-a);
+ let row=depthRow(view.viewProjection);
+ let clipA=dot(row,vec4f(a,1.0));
+ let slope=dot(row.xyz,b-a);
  let over=fogOpaque(a+(b-a)*((linear-clipA)/select(slope,1e-12,abs(slope)<1e-12)),eye,full);
  return vec4f(preExposed(over.rgb),1.0-over.a);
 }`

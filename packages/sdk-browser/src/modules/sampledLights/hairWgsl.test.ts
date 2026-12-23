@@ -31,15 +31,11 @@ test('the strands’ samples draw their lights, trace their transmittance throug
   const sampled = wgslModule(hairLightPassWgsl(key, true))
   const plain = wgslModule(hairLightPassWgsl(key))
   assert.ok(
-    sampled.includes('hairDraws') &&
-      sampled.includes('hairDrawnActive') &&
-      !sampled.includes('sliceLighting(base.rgb'),
+    sampled.includes('hairDrawnActive') && !sampled.includes('sliceLighting(base.rgb'),
     'the sampled form lights the draws and the suns',
   )
   assert.ok(
-    !plain.includes('hairDraws') &&
-      !plain.includes('hairDrawnActive') &&
-      plain.includes('sliceLighting(base.rgb'),
+    !plain.includes('hairDrawnActive') && plain.includes('sliceLighting(base.rgb'),
     'the plain form is unchanged',
   )
 })

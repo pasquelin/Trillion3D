@@ -1,4 +1,5 @@
 import type { BloomKernelImage } from '../../../../../../sdk-core/src/contracts/bloomConvolutionOptions.ts'
+import type { Factors } from './twiddles.ts'
 import { ceilDiv, mipSize } from '../../../../../../math/src/scalar/integers.ts'
 import { namedGroup } from '../../../../gpu/core/computeBindings.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
@@ -96,7 +97,7 @@ function prepareKernel(
 
 /** The transform of the prepared picture `drawn`, in the compute pass `pass`: its rows, then its columns,
  *  into the planes of half spectra at `spectrum`, by the programs of the line `transform` is made for; the
- *  uniform is `uniform`, written here. */
+ *  uniform is `uniform`, written here, `twiddles` the line's table of factors. */
 function transformKernel(
   device: GPUDevice,
   programs: Programs,
@@ -105,6 +106,7 @@ function transformKernel(
   plan: ConvolutionPlan,
   drawn: GPUTexture,
   spectrum: GPUBuffer,
+  twiddles: GPUBuffer,
 ) {
   const shape = plan.shapes.kernel
   const transform = programs.transforms.of(transformLineOf(plan))
@@ -112,7 +114,7 @@ function transformKernel(
   uniform.send()
   const params = { buffer: uniform.buffer, size: FFT_BYTES },
     planes = { buffer: spectrum },
-    factors = { buffer: transform.twiddles }
+    factors = { buffer: twiddles }
   const group = (layout: GPUBindGroupLayout, resources: Parameters<typeof namedGroup>[3]) =>
     namedGroup(device, layout, FFT_BINDINGS, resources)
   const rows = group(programs.layouts.forward, {
@@ -136,7 +138,7 @@ function transformKernel(
  * compute pass of the frame's encoder). What the passes need of the kernel — its centre, the haze, the light that stays
  * and the light spread — is read on the CPU (`analyseKernel`).
  */
-export function createConvolutionKernel(device: GPUDevice) {
+export function createConvolutionKernel(device: GPUDevice, factors: Factors) {
   const programs = convolutionPrograms(device)
   const kernelUniform = uniformBlock(device, BLOOM_PASS, KERNEL_BYTES)
   const fftUniform = uniformBlock(device, BLOOM_PASS, FFT_BYTES)
@@ -165,7 +167,7 @@ export function createConvolutionKernel(device: GPUDevice) {
       const pass = encoder.beginComputePass(PASS)
       const params = kernelUniform.buffer
       const drawn = prepareKernel(device, programs, pass, params, plan, source, transients)
-      transformKernel(device, programs, pass, fftUniform, plan, drawn, buffer)
+      transformKernel(device, programs, pass, fftUniform, plan, drawn, buffer, factors.of(plan))
       pass.end()
       if (cache) transients.release()
       else transients.end()

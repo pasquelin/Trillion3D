@@ -106,11 +106,11 @@ function traceScene(pass: GPUComputePassEncoder, run: CastRun) {
   pass.setBindGroup(REFLECTION_GROUP, run.reflection)
 }
 
-/** The stage a pass of the frame added, over the scene stage's group 0 and the whole reflection group the pass holds. */
+/** The stage a pass of the frame added, over its part of the scene stage's group 0 and the whole reflection group the pass holds. */
 function addedStage(pass: GPUComputePassEncoder, run: ViewProbeRun, cast: CastRun) {
   if (!run.stage) return
   pass.setPipeline(run.stage.pipeline)
-  pass.setBindGroup(0, cast.groups.traceScene)
+  pass.setBindGroup(0, cast.groups.addedStageScene())
   run.stage.encode(pass)
 }
 
