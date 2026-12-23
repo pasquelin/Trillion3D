@@ -93,23 +93,34 @@ test('the store keeps one promise for the asks no image answered yet', async () 
   assert.notEqual(store.recapture(), first, 'the next ask waits for its own image')
 })
 
+/** The clock the page's idleness is read on (`performance.now`), moved by the test alone: a slow machine changes nothing. */
+function commandedClock(t: TestContext) {
+  const clock = { now: performance.now() }
+  t.mock.method(performance, 'now', () => clock.now)
+  return clock
+}
+
 // The page awaits before its next `world.render()`: nothing but the wait itself draws.
 test('a world its page leads keeps the promise with no frame of the page: the wait draws its images', async (t) => {
   const { world, cubes, frames, recapture } = capturesPlaced(t, 2)
   await frames(() => cubes() === 2)
   assert.equal(world.runtime.led, true)
+  const clock = commandedClock(t)
   let kept = false
   void recapture().then(() => (kept = true))
-  for (let wait = 0; wait < 400 && !kept; wait++) await pause(5)
-  assert.equal(kept, true)
+  while (!kept) {
+    clock.now += 50
+    await pause(5)
+  }
   assert.equal(cubes(), 4, 'both made again')
   assert.deepEqual(world.said.failed, [])
 })
 
-for (const gap of [2, 33])
+for (const gap of [2, 33, 150])
   test(`a page that draws an image each ${gap} ms while it waits is held by nothing, and the wait draws none in its place`, async (t) => {
     const { world, cubes, frames, recapture } = capturesPlaced(t, 2)
     await frames(() => cubes() === 2)
+    const clock = commandedClock(t)
     const session = world.runtime.explorer!
     const { render } = session
     // A device whose work takes time: a wait behind the pages' barrier would keep the page from drawing that long.
@@ -123,14 +134,18 @@ for (const gap of [2, 33])
       drawn = 0,
       images = 0
     session.render = (...pose) => (images++, render(...pose))
-    let kept = false
-    void recapture().then(() => (kept = true))
-    while (!kept && asked < 400) {
+    const image = () => {
       asked++
       if (world.runtime.render()) drawn++
-      await pause(gap)
+      clock.now += gap
     }
-    assert.equal(kept, true)
+    // The page draws already when it asks: the pace of its images is known.
+    image()
+    image()
+    let kept = false
+    void recapture().then(() => (kept = true))
+    // Time for a look of the wait between two images.
+    for (; !kept; await pause(20)) image()
     assert.equal(cubes(), 4, 'both made again')
     assert.equal(drawn, asked, 'each image the page asked was drawn at once')
     assert.equal(images, drawn, 'none of the wait')

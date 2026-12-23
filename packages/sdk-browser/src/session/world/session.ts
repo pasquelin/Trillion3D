@@ -265,34 +265,35 @@ async function throughSession(
   }
 }
 
-/** The milliseconds without an image after which a page draws nothing (`imagesUntil`): three images at 30 a second. */
-const PAGE_IDLE_MS = 100
-/** The milliseconds between two looks at it. */
+/** The milliseconds between two looks at whether the page draws (`imagesUntil`). */
 const LOOK_MS = 16
 
-/** Draws the view for a page that does not, until `shown` is kept or `current` is the world's session no more: none while the page drew one of its own
- *  not long ago (`PAGE_IDLE_MS`), and nothing holds the page's own images meanwhile. A page of the geometry that never lands fails its images no more than
+/** What a recapture asks of a world's runtime. */
+type LedRuntime = Omit<Parameters<typeof awaitViewPages>[0], 'handing'> & {
+  /** Whether the page leads the frames. */
+  readonly led: boolean
+  /** Whether the page asks no frame any more, `since` the start of the wait at the earliest (`frames/pageFrames.ts`). */
+  pageIdle(since: number): boolean
+}
+
+/** Draws the view for a page that does not, until `shown` is kept or `current` is the world's session no more: none while the page asks its own
+ *  (`pageFrames`), and nothing holds the page's own images meanwhile. A page of the geometry that never lands fails its images no more than
  *  the session's loop's. */
 async function imagesUntil(
-  runtime: Pick<Parameters<typeof awaitViewPages>[0], 'drawable'>,
+  runtime: Pick<LedRuntime, 'drawable' | 'pageIdle'>,
   session: () => MeasuredWorld | null,
   current: MeasuredWorld,
   shown: Promise<void>,
 ) {
   let kept = false
   void shown.then(() => (kept = true))
-  // The number of the last image, whoever drew it, and when the page last moved it.
-  const image = () => current.engine.metrics().frame
-  let last = image(),
-    page = performance.now()
+  const since = performance.now()
   for (;;) {
     await Promise.race([shown, pause(LOOK_MS)])
     // The code the image draws with on its way: waited for, no image drawn meanwhile.
     if (!kept) await runtime.drawable()
     if (kept || session() !== current) return
-    if (image() !== last) page = performance.now()
-    else if (performance.now() - page >= PAGE_IDLE_MS && !current.frameWaits()) current.render()
-    last = image()
+    if (runtime.pageIdle(since) && !current.frameWaits()) current.render()
   }
 }
 
@@ -304,7 +305,7 @@ async function imagesUntil(
  * world its page leads (`led`) may draw no frame while its page awaits: the wait draws them then (`imagesUntil`).
  */
 export async function recaptureWorldCubes(
-  runtime: Omit<Parameters<typeof awaitViewPages>[0], 'handing'> & { readonly led: boolean },
+  runtime: LedRuntime,
   session: () => MeasuredWorld | null,
   invalidate: () => void,
 ) {
