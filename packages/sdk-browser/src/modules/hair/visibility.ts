@@ -698,6 +698,47 @@ const curveSource = frameRecord({ perspective: false } as {
   -readonly [K in keyof CurveDrawingSource]: CurveDrawingSource[K]
 })
 
+/** The depths the sampled strands leave the image: the scene's, theirs where they cover a surface wholly (told in `gpu.depthRect`), and
+ *  the marked depth where it is asked. */
+function encodeSampledDepths(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  gpu: HairViewGpu,
+  { targets, buffers, nodes }: HairViewRecord,
+  programs: HairSampledPrograms,
+) {
+  const { inputs } = gpu
+  const { tiles } = buffers
+  if (programs.gbuffer.depth) {
+    // The surfaces the strands cover wholly were emptied: their depth becomes the strands'.
+    gpu.depthPass.depthStencilAttachment.view = inputs.depthView!
+    gpu.depthRect = gpu.rect
+    const depth = encoder.beginRenderPass(gpu.depthPass)
+    encodeHairDepth(
+      device,
+      depth,
+      programs.gbuffer.depth,
+      gpu.gbufferBinds,
+      tiles,
+      nodes,
+      targets,
+      inputs.size,
+    )
+    depth.end()
+  }
+  if (inputs.markedDepthCoverage !== undefined)
+    gpu.markedDepth.encode(
+      device,
+      encoder,
+      tiles,
+      nodes,
+      targets,
+      inputs.size,
+      inputs.markedDepthCoverage,
+    )
+  else gpu.markedDepth.release()
+}
+
 /**
  * Encodes the strands' visibility of an image on `encoder`, after their bounds (`encodeHairScene`)
  * and the surfaces' depth: the transmittance of the ribbons over the opaque depth, then in one compute
@@ -725,7 +766,7 @@ export function encodeHairVisibility(
   const programs = gpu.programs!
   const { inputs, rect, tileRect } = gpu
   const depthView = inputs.depthView!
-  const { targets, buffers, nodes } = record
+  const { buffers, nodes } = record
   const { tiles } = buffers
   hairTileRect(tileRect, rect)
   writeBlocks(device, gpu, record, macroGroups)
@@ -736,41 +777,11 @@ export function encodeHairVisibility(
   clearHairNodes(encoder, nodes)
   if (programs.forward) {
     if (!encodeHairForward(device, encoder, gpu, record, programs, fail)) return undefined
-  } else {
-    encodeSampledVisibility(device, encoder, gpu, record, programs)
-  }
-  if (programs.forward) {
     // The forward raster patches no surface, and writes no per-pixel descriptor the marked depth reads: no strand renders marked depth in its image.
     gpu.markedDepth.release()
   } else {
-    if (programs.gbuffer.depth) {
-      // The surfaces the strands cover wholly were emptied: their depth becomes the strands'.
-      gpu.depthPass.depthStencilAttachment.view = depthView
-      gpu.depthRect = rect
-      const depth = encoder.beginRenderPass(gpu.depthPass)
-      encodeHairDepth(
-        device,
-        depth,
-        programs.gbuffer.depth,
-        gpu.gbufferBinds,
-        tiles,
-        nodes,
-        targets,
-        inputs.size,
-      )
-      depth.end()
-    }
-    if (inputs.markedDepthCoverage !== undefined)
-      gpu.markedDepth.encode(
-        device,
-        encoder,
-        tiles,
-        nodes,
-        targets,
-        inputs.size,
-        inputs.markedDepthCoverage,
-      )
-    else gpu.markedDepth.release()
+    encodeSampledVisibility(device, encoder, gpu, record, programs)
+    encodeSampledDepths(device, encoder, gpu, record, programs)
   }
   gpu.visible = record.view
   return record.view
