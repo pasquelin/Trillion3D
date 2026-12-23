@@ -27,7 +27,7 @@ import {
 } from './layout.ts'
 import { rippleTime, writeRipples, type RipplePlaces, type Ripples } from './ripplePlan.ts'
 import { waterWanted } from '../waterTargets.ts'
-import { waterOrFloorShown } from '../waterShown.ts'
+import { waterOrFloorShown } from '../caustics/floorShown.ts'
 import { frontRipplesLayout, waterRipplesLayout, waterRipplesOn } from './ripplesLent.ts'
 import { rippleImageShader } from './ripplesWgsl.ts'
 

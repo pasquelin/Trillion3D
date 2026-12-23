@@ -6,15 +6,13 @@
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import { frustumExcludesBox } from '../../../../math/src/geometry/frustum/box.ts'
 import { FRUSTUM_PLANE_VALUES } from '../../../../math/src/geometry/frustum/frustum.ts'
-import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { outgrowsBox, readWavedBox } from '../../blend/worlds.ts'
 import { jitteredFrustumPlanes } from '../../post/taa/jitter.ts'
 import { drawnBlendItems } from '../../blend/drawnItems.ts'
 import { notDrawn } from '../../placement/hidden.ts'
-import { waterCausticsOn } from './caustics/causticsLent.ts'
 import { waterWanted } from './waterTargets.ts'
-import { carriedBy, type WaterItem } from './waterWaves.ts'
+import type { WaterItem } from './waterWaves.ts'
 
 /** The box under test. */
 const grown = new Float64Array(BOX_VALUES)
@@ -35,26 +33,9 @@ export function surfaceInView(item: WaterItem, planes: Float64Array) {
   )
 }
 
-/** Whether the frustum may hold a floor the water's caustics light: under its surface at rest, down to where the pattern has
- *  faded out (`depth` metres), over the box `causticPlan.ts` plans them in. */
-function floorInView(item: WaterItem, planes: Float64Array, depth: number) {
-  const waves = carriedBy(item)
-  if (!waves) return false
-  const box = item.bounds!
-  return !frustumExcludesBox(
-    planes,
-    box[0]!,
-    waves.level - depth,
-    box[2]!,
-    box[3]!,
-    waves.level,
-    box[5]!,
-  )
-}
-
 /** The frustum the image is judged by: its camera's, wide enough for its jitter, as the GPU's verdict reads it (`encodeDraws.ts`). */
 const FRUSTUM = new Float64Array(FRUSTUM_PLANE_VALUES)
-const drawnFrustum = ({ gpu, run }: WebgpuPagesRuntime) =>
+export const drawnFrustum = ({ gpu, run }: WebgpuPagesRuntime) =>
   jitteredFrustumPlanes(FRUSTUM, run.gate.cam.viewProjection, gpu.targetSize)
 
 function anySurfaceInView(rt: WebgpuPagesRuntime) {
@@ -75,16 +56,4 @@ export function onlyWaterUnseen(rt: WebgpuPagesRuntime) {
   let waters = 0
   for (let k = 0; k < waterItems.length; k++) if (!waterItems[k]!.retired) waters++
   return waters === drawnBlendItems(rt.blendState) && !anySurfaceInView(rt)
-}
-
-/** Whether the image shows the water or the light it throws on its floor: what the time of the water alone changes. */
-export function waterOrFloorShown(rt: WebgpuPagesRuntime) {
-  if (waterShown(rt)) return true
-  if (!waterCausticsOn(rt)) return false
-  const { waterItems } = rt.blendState,
-    planes = drawnFrustum(rt),
-    depth = readThinWaterSetting(rt, 'thinWaterCausticsDepth')
-  for (let k = 0; k < waterItems.length; k++)
-    if (floorInView(waterItems[k]!, planes, depth)) return true
-  return false
 }
