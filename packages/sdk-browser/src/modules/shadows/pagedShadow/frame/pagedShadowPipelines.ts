@@ -21,7 +21,10 @@ import {
   type PagedShadowMapSettings,
 } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { pagedShadowCountersOn } from './enginePagedShadow.ts'
-import { pagedShadowSunsRayless } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
+import {
+  pagedShadowSunsRayless,
+  writeDenoiseIterations,
+} from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
 import { pagedShadowCastPipes } from '../invalidation/castStale.ts'
 import { viewMarking, pagedShadowMarkingPipes } from '../markingPass.ts'
 import { pagedShadowPageManagementPipes } from '../pageManagementPass.ts'
@@ -130,8 +133,11 @@ function compilePagedShadowPipelines(
   const maskFormat = onePassMaskFormat(shadows.shadowOnePassProjectionMaxLightsPerPixel)
   const marking = viewMarking(shadows)
   const denoised: DenoiseKind[] = []
-  if (shadows.shadowDenoise && shadows.shadowDenoiseIterationsDirectional) denoised.push('sun')
-  if (shadows.shadowDenoise && shadows.shadowDenoiseIterations) denoised.push('light', maskFormat)
+  // The kinds of light the image filters: none for one that traces no ray.
+  const passes = { suns: 0, locals: 0 }
+  writeDenoiseIterations(shadows, passes)
+  if (passes.suns) denoised.push('sun')
+  if (passes.locals) denoised.push('light', maskFormat)
   // The suns' disks, read where they trace no ray, whatever the denoise's switch says.
   const disks = shadows.shadowVirtualEnable && pagedShadowSunsRayless(shadows)
   return [
