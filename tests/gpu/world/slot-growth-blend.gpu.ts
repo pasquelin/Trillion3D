@@ -125,7 +125,7 @@ test('a transparent crowd is drawn whole while its cut takes more slots', async 
   assert.ok(grown.slots[0] > 0 && grown.slots[1] > grown.slots[0], 'the cut took more slots')
   assert.ok(grown.growing > 0, 'images were drawn while they were made')
   assert.equal(grown.waiting, 0, 'every loaded actor sits')
-  assert.equal(whole.slots[1], whole.slots[0], 'the reference has room for every actor')
+  assert.equal(whole.slots[1], whole.slots[0], 'the world opened whole has room for every actor')
   assertApart(apartOfImages(grown.among, whole.among))
   assert.throws(
     () => assertApart(apartOfImages(grown.edge, whole.among)),
