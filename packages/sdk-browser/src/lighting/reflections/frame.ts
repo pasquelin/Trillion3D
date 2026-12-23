@@ -151,7 +151,6 @@ function writeFrame(
   // ray the stage is given, but those the triangles answer whole, which the meshes' fields stage never sees.
   frame.fieldBand = fieldBandOf(rt.distanceFields?.settings, settings.marchesField, fieldBand)
   frame.settings = settings
-  frame.answered = !!rt.views.active.overrides.environment
   frame.hitUnlit = false
   // Whether the triangles answer this image's sharp rays whole, and it casts its outlines' own rays: told by the trace once known (`traceReflections`).
   frame.sceneTriangles = false
