@@ -221,6 +221,25 @@ test('the HLOD chain is the one the world’s session draws, read in O(1); its c
   assert.deepEqual((await handle.hlodCellInfo(1))?.leaves, [0])
 })
 
+test('a world closed while an actor’s cells are read answers none', { timeout: 5000 }, async () => {
+  // No session ever comes to read them: the hold answers its asker's end alone.
+  const pouredBy = (_: string, signal?: AbortSignal) =>
+    new Promise<number[]>((_, reject) =>
+      signal?.addEventListener('abort', () => reject(signal.reason)),
+    )
+  const chain = () => ({ dag: {}, table: { chain: {} }, pouredBy }) as never
+  const { handle, close } = worldDiagnostic(
+    () => null,
+    false,
+    () => {},
+    () => ({ models: [], chain, assemblyOf: () => null }),
+  )
+  const asked = handle.hlodCellsOf('house')
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  close()
+  assert.deepEqual(await asked, [])
+})
+
 test('the chain a world reads follows the models its scene holds while a session runs, read again once its shape moved', () => {
   const flat = {} as WorldRootsHold,
     drawn = { dag: {} } as never as WorldRootsHold

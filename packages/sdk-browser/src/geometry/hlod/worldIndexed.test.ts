@@ -53,6 +53,34 @@ test('the cells a world actor poured are read on the first question, once', asyn
   assert.deepEqual(ranges.slice(before), [rangeOf(header.actors)])
 })
 
+test('questions asked together share one read of the section, counted once it lands', async (t) => {
+  const { roots, ranges, header } = await world(t),
+    before = ranges.length,
+    graph = roots.graph
+  await Promise.all(['a', 'b', 'c'].map((actor) => roots.pouredBy(actor)))
+  assert.deepEqual(ranges.slice(before), [rangeOf(header.actors)])
+  assert.equal(roots.graph.read, graph.read + header.actors.bytes)
+  assert.equal(roots.graph.standing, graph.standing + header.actors.bytes)
+})
+
+test('a section that failed is read again at the next question', async (t) => {
+  const { roots, serving, header } = await world(t),
+    { worldActors } = readWorldRoots(sharedWorld().table)
+  serving.bin[header.actors.offset] ^= 1
+  await assert.rejects(roots.pouredBy(worldActors[0]))
+  serving.bin[header.actors.offset] ^= 1
+  assert.ok([...(await roots.pouredBy(worldActors[0]))].length > 0)
+})
+
+test('a question whose world ends while no session reads stops waiting', async (t) => {
+  const { roots, queue } = await world(t),
+    ending = new AbortController()
+  queue.dispose()
+  const asked = roots.pouredBy('house', ending.signal)
+  ending.abort()
+  await assert.rejects(asked, { name: 'AbortError' })
+})
+
 test('a cell held reads its head in one request, and its bundles are then in', async (t) => {
   const { roots, ranges, lower, queue } = await world(t)
   const before = ranges.length,
