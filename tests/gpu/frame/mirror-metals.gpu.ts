@@ -56,5 +56,8 @@ test('in a closed room lit by a lamp under a daylight sky it never shows the sky
   const room = await readingOf('room'),
     traced = await readingOf('tracedRoom')
   for (const [name, { ball }] of Object.entries({ room, traced }))
-    assert.ok(Math.max(...ball) <= INDOORS, `${name}: ${ball}, the sky`)
+    assert.ok(
+      ball.every((level) => level <= INDOORS),
+      `${name}: ${ball}, the sky`,
+    )
 })
