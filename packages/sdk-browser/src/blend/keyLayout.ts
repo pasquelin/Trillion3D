@@ -34,7 +34,8 @@ export const KEY_TRANSMITS = 4
 /** The item's row lies in a cell file: drawn by its file's word once the cut gives the file a slot
  *  (`KEY_WORD.file`), by its HLOD 0 cell's alone till then. */
 export const KEY_FILED = 8
-/** More than its waves may move the item past its box (`outgrowsBox`): the box orders it, and rejects it from no view. */
+/** A water more than its waves may move past its box (`outgrowsBox`), as the CPU judges it (`waterShown.ts`): the box orders it, and
+ *  rejects it from no view. Any other item is judged by its box, or a visor behind the camera would have the distortion drawn. */
 export const KEY_OUTGROWS = 16
 /** Added to a priority — a material's translucent sort priority, a signed 16-bit value — to store
  *  it as an unsigned word (`priority + 32768`), so the key's unsigned order keeps its sign. */
