@@ -3,7 +3,7 @@
 // again, the first image drawn read before any other. With it, what the device's books hold of the water at each step.
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { gpuDeviceLedgerOf } from '../../../packages/sdk-browser/src/gpu/core/deviceLedger.ts'
-import { HOLD_IDLE_MS } from '../../../packages/sdk-browser/src/frame/scheduling.ts'
+import { HOLD_IDLE_MS } from '../../../packages/sdk-browser/src/frame/holdIdle.fixture.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { watchDevices } from '../../kit/device/deviceWatch.ts'
