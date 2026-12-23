@@ -101,13 +101,11 @@ test('a still view the water is behind is drawn once more when asked, then not; 
   assert.ok(await settled(), 'the view holds, its water out of it')
   const stood = sheet.waves!._drawnTime
   world.camera.position.x += 0.1
-  assert.ok((await images(1)) > 0, 'an image asked')
-  assert.ok(await settled(), 'then none')
-  assert.equal(await images(8), 0)
+  assert.ok((await images(1)) && (await settled()), 'an image asked, then none')
   assert.equal(sheet.waves!._drawnTime, stood, 'the waves drawn stand')
   assert.ok(sheet.waves!.time > stood + 0.1, 'the time the page reads does not')
-  const beside = new WaterSurface(world.physics.water!).setTime(sheet.waves!.time)
-  assert.equal(sheet.waves!.height(3, 2), beside.height(3, 2))
+  const read = new WaterSurface(world.physics.water!).setTime(sheet.waves!.time).height(3, 2)
+  assert.deepEqual([sheet.waves!.height(3, 2), await images(8)], [read, 0])
   world.camera.position.set(0, 3, 90)
   world.camera.lookAt(0, 0, 60)
   assert.ok((await images(1)) > 0)
