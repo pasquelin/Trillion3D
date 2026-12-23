@@ -70,16 +70,29 @@ export const GPU_BENCHMARK_ITERATIONS = 70
 /** What a test measured: seconds in all, and seconds per unit of work; -1 both before a measure. */
 export type BenchmarkMeasure = { total: number; normalized: number }
 
+/** The longest step, in seconds, of a clock the processor tests are read on. A longer one — a browser
+ *  that rounds its clocks far — sees no piece, only spans so long that other work always falls in
+ *  them: a busy machine would read as a slow one, so none is read. */
+export const CPU_CLOCK_STEP = 0.005
+
 /**
- * A processor test's measure from its `runs`, each the seconds of its pieces, all of equal work: a
- * run at the speed of the fastest piece. Other work on the processor only ever makes a piece longer,
- * so the fastest is the machine's own speed, where the mean read a busy machine as a slow one
- * (#1720). A piece of no length is one under the clock's step, which measures nothing.
+ * A processor test's measure from its `runs`, each the seconds of its pieces, all of equal work, on
+ * a clock of `step` seconds: a run at the speed of its fastest pieces. Other work on the processor
+ * only ever makes a piece longer, so the fastest is the machine's own speed, where the mean read a
+ * busy machine as a slow one (#1720). Any pieces in a row took less than their reading and a step:
+ * the least such bound of a piece is kept, a single piece's on a fine clock, more in a row where a
+ * step weighs on one.
  */
-export function fastestRun(runs: readonly (readonly number[])[]): BenchmarkMeasure {
+export function fastestRun(runs: readonly (readonly number[])[], step: number): BenchmarkMeasure {
   let least = Infinity
   for (const run of runs)
-    for (const seconds of run) if (seconds > 0) least = Math.min(least, seconds)
+    for (let from = 0; from < run.length; from++) {
+      let read = step
+      for (let to = from; to < run.length; to++) {
+        read += run[to]
+        least = Math.min(least, read / (to - from + 1))
+      }
+    }
   const seconds = least * runs[0].length
   return { total: seconds, normalized: seconds }
 }

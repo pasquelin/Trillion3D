@@ -132,3 +132,27 @@ export function runCpuMethod(method: number, now: () => number) {
   const found = (method === 0 ? rayTriangle : fractal)(cut)
   return { pieces, found }
 }
+
+/** What reads the step of a clock: this many changes of it, or two and `STEP_MILLISECONDS` of it, and
+ *  this many readings of one that hardly moves. */
+const STEP_CHANGES = 8
+const STEP_MILLISECONDS = 5
+const STEP_READINGS = 1e7
+
+/** The step of the clock `now` (milliseconds), in seconds: its least change, read until it changed
+ *  enough — two steps of a coarse one, the thread taken away during one change read by the other.
+ *  `Infinity` for a clock that stands still. */
+export function clockStep(now: () => number) {
+  const opened = now()
+  let at = opened,
+    least = Infinity,
+    changes = 0
+  for (let reading = 0; reading < STEP_READINGS && changes < STEP_CHANGES; reading++) {
+    const next = now()
+    if (next === at) continue
+    least = Math.min(least, next - at)
+    at = next
+    if (++changes > 1 && at - opened >= STEP_MILLISECONDS) break
+  }
+  return least / 1000
+}
