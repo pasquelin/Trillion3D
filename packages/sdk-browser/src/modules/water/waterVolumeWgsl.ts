@@ -17,7 +17,8 @@ import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
  * `visibility` the base material leaves it (one minus its coverage), and `separate` whether the sun's in-scattering is kept apart
  * (`sunLuminance`) from the rest, and gives:
  *  - the refracted read of what lies behind, twice: at the pixel, and where the refraction moved it
- *    (the offset of the surface normal, as the distortion's, scaled up four times, faded by the
+ *    (the bend of the surface normal, in pixels of the display, made a fraction of the view by the display's
+ *    size whatever size the image is drawn at, scaled up four times, faded by the
  *    thickness of the water below 30 cm and by the pixel's depth difference below 1 cm); the second
  *    stands where its bilateral weights are not all zero;
  *  - the water's depth, the optical depth of the extinction over it, the transmittance of it, and the
@@ -39,7 +40,7 @@ export const WATER_VOLUME_WGSL = wgslBlock(
 struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,}
 fn waterRefractionOffset(N:vec3f,ior:f32)->vec2f{
  let viewNormal=vec2f(dot(uni.viewRight.xyz,N),dot(uni.viewUp.xyz,N));
- return viewNormal*(ior-1.0)*vec2f(${DISTORTION_FUDGE},-${DISTORTION_FUDGE})*vec2f(uni.viewRight.w,uni.viewUp.w);
+ return viewNormal*(ior-1.0)*vec2f(${DISTORTION_FUDGE},-${DISTORTION_FUDGE})*vec2f(uni.viewRight.w,uni.viewUp.w)*water.displayTexel;
 }
 fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,graphIor:f32,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec3f,sun:WaterSun,ambient:vec3f,fresnel:vec3f,visibility:f32,separate:bool)->WaterVolume{
  var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0));
@@ -49,7 +50,7 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  let uv0=clamp(in.position.xy/size,water.bounds.xy,water.bounds.zw);
  let pixel=waterBehind(uv0,surfaceDepth,slope);
  out.shore=saturate((pixel.depth-surfaceDepth)*WATER_CM*0.02)*select(0.0,1.0,pixel.depth>surfaceDepth);
- // The offset in buffer units, scaled up four times and faded by the pixel's own depth (a surface
+ // The offset as a fraction of the view, scaled up four times and faded by the pixel's own depth (a surface
  // within a centimetre of the scene is not bent) and by the water's thickness below 30 cm.
  var offset=waterRefractionOffset(N,ior);
  offset*=saturate((pixel.depth-surfaceDepth)*WATER_CM);

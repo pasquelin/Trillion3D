@@ -80,7 +80,8 @@ export const WATER_REFLECTION_CODE = {
  * `tiles` the tiles across and down the view (`xy`) and its size in pixels (`zw`); `filters` whether the
  * water's own shadow of the sun is left to the projection's (`x`, `thinWaterPagedShadowFiltering`, set for an image that
  * projects it; the distance-field mask leaves it as it is), whether the sun is kept apart from the rest of the water's light (`y`, the separated sun) and the
- * layer of the projection's and the distance-field mask the forward sun is (`z`).
+ * layer of the projection's and the distance-field mask the forward sun is (`z`); `displayTexel` a pixel of the display as a
+ * fraction of the view, which the refraction's offset, in those pixels, is multiplied by.
  */
 const FIELDS = [
   ['inverseViewProjection', 'mat4x4f'],
@@ -94,6 +95,7 @@ const FIELDS = [
   ['depthRange', 'vec4f'],
   ['tiles', 'vec4u'],
   ['filters', 'vec4u'],
+  ['displayTexel', 'vec2f'],
 ] as const
 const WATER_LAYOUT = fieldLayout('WaterParams', FIELDS)
 export const WATER_PARAMS_WORDS = WATER_LAYOUT.words

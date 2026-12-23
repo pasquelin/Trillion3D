@@ -232,7 +232,7 @@ export const waterSeparated = (v: WaterSettings, distanceFields: boolean) =>
   waterFiltersField(v, distanceFields) || waterFiltersSun(v)
 
 /** Writes the water's view uniform for this image (`WaterParams`): the inverse of the render matrix and
- *  its last row, the eye, the image's size in the copy, its safe range and its tiles, each image, and the words the
+ *  its last row, the eye, the display's pixel, the image's size in the copy, its safe range and its tiles, each image, and the words the
  *  settings give it when they moved, and the forward sun's layer of the masks (`sun.layer`) with whether the water's own shadow of that sun is
  *  left to the projection (`sun.projected`). Returns whether the refraction mask is made this image. */
 export function writeWaterParams(
@@ -252,6 +252,8 @@ export function writeWaterParams(
   words[WATER_AT.eye + 2] = eye[2]
   // The image lies in the corner of the targets: its size places the reads, the texture's own turns them into fractions of it.
   const [width, height] = rt.gpu.targetSize
+  words[WATER_AT.displayTexel] = 1 / rt.gpu.displaySize[0]
+  words[WATER_AT.displayTexel + 1] = 1 / rt.gpu.displaySize[1]
   // The image's sides in texels of the copy, a fraction where the factor does not divide them: the passes that draw the copy
   // cover them rounded up (`WaterFrame.copyWidth`).
   const acrossInCopy = width / targets.factor,
