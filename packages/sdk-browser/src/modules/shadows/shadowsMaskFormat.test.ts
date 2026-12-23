@@ -126,3 +126,30 @@ test('a mask format changed alone waits for its denoise as well as its projectio
     'the format swapped once, in the image after the last landing',
   )
 })
+
+test('the rays of a kind of light turned on while the world runs wait for the filter of their grain: no image traces them unfiltered', async (t) => {
+  for (const [count, kind] of [
+    ['shadowRayCountDirectional', 'sun'],
+    ['shadowRayCountLocal', 'light'],
+  ] as const) {
+    const { session, held, hold, land } = await levelThree(t)
+    const lights = shadowedLights(session)
+    assert.equal(denoiseReady(session, kind), false, `${kind}: no ray, no filter compiled`)
+    hold()
+    Object.assign(session.rt.context, { [count]: 1 })
+    const { image } = imagesOf(session, held, lights)
+    for (let at = 0; at < 3; at++) {
+      await image(at)
+      assert.equal(
+        held.state.maps.shadows[count],
+        0,
+        `${kind}, image ${at}: no ray while its filter compiles`,
+      )
+    }
+    land()
+    await stepUntil(() => denoiseReady(session, kind), 200, turn)
+    assert.equal(denoiseReady(session, kind), true, `${kind}: the filter asked ahead`)
+    await image(3)
+    assert.equal(held.state.maps.shadows[count], 1, `${kind}: its rays with it`)
+  }
+})

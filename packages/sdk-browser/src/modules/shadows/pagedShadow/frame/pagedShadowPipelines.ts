@@ -7,6 +7,7 @@ import type { DenoiseKind } from '../../../../lighting/shadows/pagedShadow/denoi
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   maskLightsOf,
+  type MaskCounts,
   planMapSettings,
   setMoveHolding,
   pagedShadowMapSettings,
@@ -384,7 +385,8 @@ export function framePipelinesCompiled(
  * frames plan with the count of the format compiled: the masks keep the format their pipelines write,
  * every light its shadow and every mask its denoise, and the image after the last landing swaps the
  * format and its pipelines together. A set held for a move plans with its own settings, the mask
- * followed once it is swapped.
+ * followed once it is swapped. The rays of a kind of light turned on or off are followed alike: planned once
+ * what draws them is compiled (`rayStages`), so that no image shows a grain unfiltered nor a penumbra hard.
  */
 export function followMaskLights(
   rt: WebgpuPagesRuntime,
@@ -393,24 +395,97 @@ export function followMaskLights(
 ) {
   if (setMoveHolding(rt)) return
   const session = pagedShadowMapSettings(rt)
-  const asked = session.shadows.shadowOnePassProjectionMaxLightsPerPixel
+  const asked = session.shadows
   const hold = maskLightsOf(rt.lights, asked)
-  const format = onePassMaskFormat(asked)
-  if (
-    format === onePassMaskFormat(hold.planned) ||
-    !firstImageShown(device) ||
-    maskFormatLanded(rt, device, pagedShadow, session.shadows, format)
-  ) {
-    hold.planned = asked
+  const { planned } = hold
+  const atOnce = !firstImageShown(device)
+  let moved = false
+  let waits = false
+  for (const count of MASK_COUNTS) {
+    if (asked[count] === planned[count]) continue
+    if (atOnce || countLanded(rt, device, pagedShadow, asked, planned, count)) {
+      planned[count] = asked[count]
+      moved = true
+    } else waits = true
+  }
+  if (!waits) {
     hold.maps = hold.from = undefined
     return
   }
-  // Made once a hold, at the count of the format compiled: the frames plan with it until the landing.
-  if (hold.from !== pagedShadow || !hold.maps) {
-    const shadows = { ...session.shadows, shadowOnePassProjectionMaxLightsPerPixel: hold.planned }
-    hold.maps = { ...session, shadows }
+  // Made once a hold and a landing, at the counts compiled: the frames plan with it until the last landing.
+  if (moved || hold.from !== pagedShadow || !hold.maps) {
+    hold.maps = { ...session, shadows: { ...asked, ...planned } }
     hold.from = pagedShadow
   }
+}
+
+/** The mask's counts, in the order they are followed: the format before the rays whose filter reads it. */
+const MASK_COUNTS = [
+  'shadowOnePassProjectionMaxLightsPerPixel',
+  'shadowRayCountDirectional',
+  'shadowRayCountLocal',
+] as const satisfies readonly (keyof MaskCounts)[]
+
+/** Whether the pipelines of the count `asked` names are compiled, where they are not those of the one `planned`; swapped in
+ *  while they are not (`compiledOrSwapped`). */
+function countLanded(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  pagedShadow: MaskReader,
+  asked: ShadowValues,
+  planned: MaskCounts,
+  count: keyof MaskCounts,
+) {
+  if (count === 'shadowOnePassProjectionMaxLightsPerPixel') {
+    const format = onePassMaskFormat(asked[count])
+    return (
+      format === onePassMaskFormat(planned[count]) ||
+      maskFormatLanded(rt, device, pagedShadow, asked, format)
+    )
+  }
+  if (!asked[count] === !planned[count]) return true
+  const format = onePassMaskFormat(planned.shadowOnePassProjectionMaxLightsPerPixel)
+  return stagesLanded(
+    rt,
+    device,
+    rayStages(rt, device, pagedShadow.res.layout, asked, format, count),
+  )
+}
+
+/** The pipelines that draw a kind of light at the rays `count` of `shadows`: the filter of its masks where it traces some; the
+ *  disks of a sun of none, and the kernels that list their tiles. */
+function rayStages(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: PagedShadowLayout,
+  shadows: ShadowValues,
+  format: MaskFormat,
+  count: 'shadowRayCountDirectional' | 'shadowRayCountLocal',
+) {
+  const passes = { suns: 0, locals: 0 }
+  writeDenoiseIterations(shadows, passes)
+  if (count === 'shadowRayCountLocal')
+    return passes.locals
+      ? [...denoiseStages(device, 'light'), ...denoiseStages(device, format)]
+      : []
+  if (passes.suns) return denoiseStages(device, 'sun')
+  if (!shadows.shadowVirtualEnable || !pagedShadowSunsRayless(shadows)) return []
+  return [
+    ...pagedShadowProjectionStages(device, layout, format, tracesTranslucent(rt), true),
+    ...penumbraStages(device),
+  ]
+}
+
+/** Whether each of `stages` is compiled, all asked whatever one answers. */
+function stagesLanded(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  stages: readonly Parameters<typeof compiledOrSwapped>[1][],
+) {
+  let ready = true
+  for (const stage of stages)
+    ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
+  return ready
 }
 
 /** A set as the mask's follow reads it: its layout, and the one pass its last projection named. */
@@ -431,13 +506,10 @@ function maskFormatLanded(
 ) {
   const { layout } = pagedShadow.res
   const variant = pagedShadow.frameScratch?.variant
-  let ready = true
-  for (const stage of [
+  return stagesLanded(rt, device, [
     ...pagedShadowProjectionStages(device, layout, format, tracesTranslucent(rt)),
     ...maskFormatStages(rt, device, layout, variant, shadows, format),
   ])
-    ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
-  return ready
 }
 
 /** The pipelines beside the projection's over `layout` (`pagedShadowProjectionStages`) that write or read the
