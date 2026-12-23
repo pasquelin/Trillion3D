@@ -34,14 +34,14 @@ export interface ProjectionImage {
   forced: boolean
   /** The denoise's filter passes, the suns' and the local lights' (`denoiseIterationsOf`). */
   iterations: MaskDenoise['iterations']
-  /** The penumbra the suns' disk spreads where they trace no ray (`sunPenumbraOf`); none otherwise. */
-  penumbra: MaskDenoise['penumbra']
+  /** Whether the suns' disks are read over the tiles their penumbra reaches, where they trace no ray (`sunPenumbraOf`). */
+  penumbra: boolean
   mask: PagedShadowMask
   source: PagedShadowProjectionSource
   /** The words of the light grid's view part, and the shadowed lights' grid the marking pruned, where it has one. */
   gridWords: number
   grid: ReturnType<typeof pagedShadowProjectionReserve>['lightGrid'] | undefined
-  /** The shadow mask denoise of the image, where a kind of light has passes (`projectionDenoise`). */
+  /** The shadow mask denoise of the image, where a kind of light has passes or the suns a penumbra, whose tiles its view lists (`projectionDenoise`). */
   denoise: MaskDenoise | undefined
   /** Whether the image's projection stands as the last one drew it (`projectionStanding`): its inputs the same, the pages settled. */
   standing: boolean
@@ -62,7 +62,7 @@ export const projectionImage = frameRecord<ProjectionImage>({
   onePass: false,
   forced: false,
   iterations: { suns: 0, locals: 0 },
-  penumbra: undefined,
+  penumbra: false,
   mask: undefined as never,
   source: undefined as never,
   gridWords: 0,
@@ -84,12 +84,10 @@ const imageDenoise = frameRecord<MaskDenoise>({
     gate: undefined as never,
   },
   iterations: projectionImage.iterations,
-  penumbra: undefined,
 })
 
-/** The image's shadow mask denoise where a kind of light has passes (`image.iterations`) or the suns' disk spreads a penumbra
- *  (`image.penumbra`), none where neither: the one
- *  record every image writes in place (`imageDenoise`), over the camera and the size of its context and the depth and normals
+/** The image's shadow mask denoise where a kind of light has passes (`image.iterations`) or the suns' disks are
+ *  read (`image.penumbra`), none where neither: the one record every image writes in place (`imageDenoise`), over the camera and the size of its context and the depth and normals
  *  of its opaque source — where each image made the record and its view. */
 export function projectionDenoise(
   image: Pick<ProjectionImage, 'context' | 'source' | 'iterations' | 'penumbra'>,
@@ -106,7 +104,6 @@ export function projectionDenoise(
   view.normals = source.normalRough
   view.gate = context.gate
   imageDenoise.iterations = iterations
-  imageDenoise.penumbra = penumbra
   return imageDenoise
 }
 
