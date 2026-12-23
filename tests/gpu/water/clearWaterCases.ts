@@ -1,6 +1,9 @@
 // What the proof of clear water draws: shared by its page, which builds the worlds, and the test, which holds the image
 // through the water to the one without it.
 
+import { perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
+import { length2 } from '../../../packages/math/src/vector/vector.ts'
+
 /** The display, and the depth of the still, clear water over its bed, in metres. */
 export const CANVAS = [480, 360] as const
 export const DEPTH = 0.5
@@ -62,7 +65,7 @@ function placeOf({ scene, flat }: ClearWaterView, point: Point) {
   // The view's axes, looking down by the slope of the eye: forward (0, −fall, −lean), up (0, lean, −fall).
   const ahead = -fall * from[1]! - lean * from[2]!,
     up = lean * from[1]! - fall * from[2]!,
-    focal = CANVAS[1] / 2 / Math.tan((FIELD * Math.PI) / 360)
+    focal = CANVAS[1] / 2 / perspectiveSlope(FIELD)
   const scale = flat ? CANVAS[1] / TALL : focal / ahead
   return [from[0]! * scale, -up * scale]
 }
@@ -78,12 +81,12 @@ export function shiftOf(view: ClearWaterView, index: number, point: Point) {
     const eye = EYES[view.scene],
       over = eye[1] - DEPTH,
       away = [point[0]! - eye[0], point[2]! - eye[2]],
-      far = Math.hypot(...(away as [number, number]))
+      far = length2(away[0]!, away[1]!)
     // The ray's distance at the surface grows with what it reaches at the bed: halved down to it.
     let [low, high] = [0, far]
     for (let k = 0; k < 50; k++) {
       const at = (low + high) / 2
-      if (at + bent(at / Math.hypot(at, over)) < far) low = at
+      if (at + bent(at / length2(at, over)) < far) low = at
       else high = at
     }
     surface = [eye[0] + (away[0]! * low) / far, DEPTH, eye[2] + (away[1]! * low) / far]
