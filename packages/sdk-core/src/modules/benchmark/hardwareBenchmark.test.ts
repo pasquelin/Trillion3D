@@ -12,10 +12,10 @@ import {
   timerStep,
   weightedPerfIndex,
 } from './hardwareBenchmark.ts'
-import { adapterKey, keptRecord, keptResult, resultLevels } from './benchmarkResult.ts'
+import { adapterKey, keptResult, resultLevels } from './benchmarkResult.ts'
 import { clockStep, runCpuMethod } from './benchmarkProcessor.ts'
 import { seriesValue } from './benchmarkSeries.ts'
-import { benchmarkResult } from './benchmarkResult.fixture.ts'
+import { benchmarkResult, keptRecord } from './benchmarkResult.fixture.ts'
 
 const levelsAt = (gpu: number, cpu: number | null = 200) => resultLevels(benchmarkResult(cpu, gpu))!
 
