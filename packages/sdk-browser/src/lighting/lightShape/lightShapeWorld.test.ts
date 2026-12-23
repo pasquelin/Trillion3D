@@ -35,13 +35,13 @@ test('a world showing the light shapes draws a point light’s sphere, indexed, 
   assert.deepEqual([drawn.firstIndex, drawn.baseVertex], [0, 0], 'indexed from its first edge')
 })
 
-/** Whether the light shapes still fade in at the first image that draws them, in a world opened with `reference`. */
-async function fadingAsDrawn(t: TestContext, reference: boolean) {
+/** Whether the light shapes still fade in at the first image that draws them, in a world opened with `reference`; `still`: its clock stands at 0. */
+async function fadingAsDrawn(t: TestContext, reference: boolean, still = false) {
   const { factory, runtime } = runtimeKeepingEngine()
   const realClock = new Float64Array(1)
   const world = engineWorld(t, undefined, BACKEND, {
     given: { reference, engine: factory, realClock },
-    ended: () => void (realClock[0]! += FRAME_MS / 1000),
+    ended: () => void (realClock[0]! += still ? 0 : FRAME_MS / 1000),
   })
   await shapesDrawn(world)
   return runtime()!.lights.lightShape!.animating
@@ -50,4 +50,8 @@ async function fadingAsDrawn(t: TestContext, reference: boolean) {
 test('in reference mode the light shapes are whole at once, their fade’s clock standing while a capture draws', async (t) => {
   assert.equal(await fadingAsDrawn(t, false), true, 'outside the mode they fade in')
   assert.equal(await fadingAsDrawn(t, true), false)
+})
+
+test('in reference mode the light shapes are drawn from the world’s first instant, its clock at 0', async (t) => {
+  assert.equal(await fadingAsDrawn(t, true, true), false)
 })
