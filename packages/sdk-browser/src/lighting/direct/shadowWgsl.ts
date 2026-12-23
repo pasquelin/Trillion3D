@@ -19,6 +19,7 @@ import {
 import { SHADOW_SLICE_WGSL } from './shadowSlice.ts'
 import { pagedShadowSampleMapLocalWgsl } from '../shadows/pagedShadow/sampleMapWgsl.ts'
 import { beerShadowReadWgsl } from '../../modules/volumes/engine.ts'
+import { causticsReadWgsl, type CausticReadBindings } from '../../modules/water/engine.ts'
 import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
 import {
   PAGED_SHADOW_TRACE_KINDS_BOTH,
@@ -167,9 +168,19 @@ fn pagedShadowMaskAt(coord:vec2i){pagedShadowMaskPixel=coord;}`,
   )
 
 /** The shadow read of an opaque lit pass: the trace the projection stored in the frame's masks. */
-const maskShadowWgsl = ({ sun, local, fallback, volumeShadow }: MaskShadowOptions) =>
-  wgslBlock(
-    `directShadowWgsl(${sun}, ${local ?? null}${fallback ? `, ${fallback.lightGrid} ${pagedShadowBindingsLabel(fallback.pagedShadow)} ${fallback.view}` : ''}${volumeShadow === undefined ? '' : ` volume ${volumeShadow}`})`,
+const maskShadowWgsl = ({
+  sun,
+  local,
+  fallback,
+  volumeShadow,
+  waterCaustics,
+}: MaskShadowOptions) => {
+  // A sun in shadow reads no caustics.
+  const sunShare = waterCaustics
+    ? 'causticSunFactor(shadowSliceRecord(slice),P)'
+    : 'pagedShadowSunFactor(shadowSliceRecord(slice))'
+  return wgslBlock(
+    `directShadowWgsl(${sun}, ${local ?? null}${fallback ? `, ${fallback.lightGrid} ${pagedShadowBindingsLabel(fallback.pagedShadow)} ${fallback.view}` : ''}${volumeShadow === undefined ? '' : ` volume ${volumeShadow}`}${waterCaustics ? ` caustics ${waterCaustics.map}` : ''})`,
     [
       pagedShadowMaskWgsl(sun, local, fallback?.lightGrid),
       SHADOW_SLICE_WGSL,
@@ -181,23 +192,31 @@ const maskShadowWgsl = ({ sun, local, fallback, volumeShadow }: MaskShadowOption
           ]
         : []),
       ...(volumeShadow === undefined ? [] : [beerShadowReadWgsl(volumeShadow)]),
+      ...(waterCaustics ? [causticsReadWgsl(waterCaustics)] : []),
       shadowFactorWgsl(
         volumeShadow === undefined
           ? `
- if(shadowSliceIsSun(slice)){return pagedShadowSunFactor(shadowSliceRecord(slice));}${
+ if(shadowSliceIsSun(slice)){return ${sunShare};}${
    local === undefined ? '\n return 1.0;' : '\n return pagedShadowLocalFactor(slice,P);'
  }`
           : // The share of the light times the transmittance of the volumes toward it.
             `
  var share=1.0;
- if(shadowSliceIsSun(slice)){share=pagedShadowSunFactor(shadowSliceRecord(slice));}${
+ if(shadowSliceIsSun(slice)){share=${sunShare};}${
    local === undefined ? '' : '\n else{share=pagedShadowLocalFactor(slice,P);}'
  }
  return share*beerShadowMask(light,P);`,
       ),
     ],
-    '',
+    waterCaustics
+      ? `fn causticSunFactor(layer:u32,P:vec3f)->f32{
+ let share=pagedShadowSunFactor(layer);
+ if(share<=0.0){return 0.0;}
+ return share*causticSunShare(layer,P);
+}`
+      : '',
   )
+}
 
 /** \`shadowFactor\` reading a shadowed light's share through \`read\`; with \`marks\`, the fragment's
  *  surface's marks (\`translucentShadowBits\`) its stage sets from its flags. */
@@ -327,6 +346,8 @@ type MaskShadowOptions = {
   local?: number
   /** Where the shadows the density volumes cast are bound (`beerShadowReadWgsl`); left out, none is read. */
   volumeShadow?: number
+  /** Where the caustics of the water are bound (`causticsReadWgsl`); left out, none is read. */
+  waterCaustics?: CausticReadBindings
   /** Where the shadowed lights' grid and the maps a light past the mask's lanes is read from are bound
    *  (`local` needs them). */
   fallback?: PagedShadowMaskReadBindings

@@ -5,7 +5,7 @@ import { CAUSE } from '../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { readHizSetting } from '../../../sdk-core/src/contracts/hizOptions.ts'
 import { blendItemsGroup } from './itemsGroup.ts'
-import { waterFrontOf } from '../modules/water/engine.ts'
+import { waterFrontOf, frontRipplesGroup } from '../modules/water/engine.ts'
 import { encodeFrontRuns } from './frontRuns.ts'
 import { lightsFrontLayer } from '../modules/sampledLights/engine.ts'
 import {
@@ -274,6 +274,12 @@ export function encodeFrontPass(
   const tiles = outputs === 3 ? front.tiles : undefined
   if (tiles) beginFrontTiles(encoder, tiles)
   const group = blendItemsGroup(rt, device)
-  encodeFrontRuns(rt, device, encoder, front, descriptor, { set, cutSet, tiles, group })
+  encodeFrontRuns(rt, device, encoder, front, descriptor, {
+    set,
+    cutSet,
+    tiles,
+    group,
+    ripples: vis.blendPipelines.world.ripples ? frontRipplesGroup(rt, device) : undefined,
+  })
   if (outputs === 3) front.surfaceFrom(encoder)
 }

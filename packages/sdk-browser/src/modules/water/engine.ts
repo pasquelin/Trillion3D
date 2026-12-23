@@ -13,6 +13,16 @@
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import { waterWanted } from './waterTargets.ts'
 
+export { causticsStandIn } from './caustics/causticsStandIn.ts'
+export { causticsReadWgsl, type CausticReadBindings } from './caustics/causticsReadWgsl.ts'
+export {
+  ripplesFit,
+  frontRipplesGroup,
+  frontRipplesLayout,
+  waterRipplesOn,
+} from './ripples/ripplesLent.ts'
+export { RIPPLE_GROUP } from './ripples/layout.ts'
+export { RIPPLE_FRONT_WGSL } from './ripples/ripplesWgsl.ts'
 export { waterBytes } from './waterBytes.ts'
 export { programAsks, withWaterBody } from './waterBodyLane.ts'
 export {
@@ -40,16 +50,19 @@ export { waterViewOf } from './waterView.ts'
 
 /** The water's row of the pass slots: its depth among the layers the sun's page marking reads where
  *  the marking reads it (`markedLayers`), its passes within the transparents, before the layers
- *  drawn over it (`inTransparents`); wanted where the image may draw water under the module's word
+ *  drawn over it (`inTransparents`), and, before the lit passes (`litPass`), the map of the caustics
+ *  its sun's pass reads (`DirectLightResources.waterCaustics`), its to fill; wanted where the image may draw water under the module's word
  *  and the settings (`waterWanted`: the plan holds a water item, the module runs and
  *  `thinWater` is on, `waterRuns`), a SUPERSET of what
  *  its code draws, writes or asks — it opens no frame of water elsewhere (`openWaterFrame`), its
  *  depth, its velocity, its sun's masks and the surface the clouds read are all written inside that
- *  frame, and it asks its programs under the same word. No lit resource, history nor metric: while
+ *  frame, and it asks its programs under the same word. No history nor metric: while
  *  its code is absent the image is drawn as one whose water's programs still compile — no water
  *  shaded, its depth not marked, what was held back for it laid without its flag. */
 export const WATER_SLOT: PassSlot = {
   family: 'water',
-  points: ['markedLayers', 'inTransparents'],
+  points: ['markedLayers', 'inTransparents', 'litPass'],
+  fills: ['waterCaustics'],
+  term: 'waterRipples',
   wanted: waterWanted,
 }

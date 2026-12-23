@@ -1,6 +1,7 @@
 import { cubeCaptureLayoutEntries } from '../cubeCapture/compositeWgsl.ts'
 import {
   DEFERRED_BINDINGS,
+  DEFERRED_CAUSTIC_BINDINGS,
   TOON_DATA_BINDINGS,
   DEFERRED_CLOUD_SHADOW_BINDINGS,
   DEFERRED_CAPTURE_BINDINGS,
@@ -132,6 +133,18 @@ const contactBendEntries = (contact: boolean): GPUBindGroupLayoutEntry[] =>
 const volumeShadowEntry = (volume: boolean): GPUBindGroupLayoutEntry[] =>
   volume ? [computeBufferEntry(DEFERRED_BINDINGS.volumeShadow, 'read-only-storage', fragment)] : []
 
+/** The caustics of the water, which the sun's pass reads where its program holds their read (`ContractKey.caustics`); none otherwise. */
+const causticEntries = (caustics: boolean): GPUBindGroupLayoutEntry[] =>
+  caustics
+    ? [
+        computeUniformEntry(DEFERRED_CAUSTIC_BINDINGS.map, {}, fragment),
+        computeUniformEntry(DEFERRED_CAUSTIC_BINDINGS.view, {}, fragment),
+        computeTextureEntry(DEFERRED_CAUSTIC_BINDINGS.texture, 'float', '2d-array', fragment),
+        computeSamplerEntry(DEFERRED_CAUSTIC_BINDINGS.sampler, 'filtering', fragment),
+        computeBufferEntry(DEFERRED_CAUSTIC_BINDINGS.reach, 'read-only-storage', fragment),
+      ]
+    : []
+
 /** The toon buffer, which the passes that light toon pixels read (`DEFERRED_TOON_TABLES`). */
 const toonTablesEntry = (): GPUBindGroupLayoutEntry =>
   computeBufferEntry(DEFERRED_BINDINGS.toonTables, 'read-only-storage', fragment)
@@ -149,6 +162,7 @@ export const sunLayoutEntries = (
   lobes: boolean,
   contact = false,
   volume = false,
+  caustics = false,
 ): GPUBindGroupLayoutEntry[] => [
   ...pixelEntries(),
   ...tileEntries(),
@@ -160,6 +174,7 @@ export const sunLayoutEntries = (
   occlusionEntry(),
   ...contactBendEntries(contact),
   ...volumeShadowEntry(volume),
+  ...causticEntries(caustics),
   ...surfaceTargets(lobes),
 ]
 

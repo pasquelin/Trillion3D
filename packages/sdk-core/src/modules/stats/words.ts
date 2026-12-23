@@ -2367,6 +2367,22 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'water sun shadow',
     'Shadows the water from the sun; rises with its pixels.',
   ),
+  'pass.water caustics': word(
+    'water caustics',
+    "Gathers the sun's light the waves bend under the water; the same for any render size.",
+  ),
+  'pass.water caustics reach': word(
+    'water caustics reach',
+    'Finds the depths of floor in view under the water; rises with the water on screen.',
+  ),
+  'pass.water caustics levels': word(
+    'water caustics levels',
+    'Makes the levels of detail of the light under the water; the same for any render size.',
+  ),
+  'pass.water ripples': word(
+    'water ripples',
+    "Makes the images of the water's fine ripples, once a session.",
+  ),
   'pass.water composite': word(
     'water composite',
     "Composes the water's reflection and refraction over the image; rises with its pixels.",
@@ -2772,6 +2788,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     "fog's sun light pattern",
     "The sun's light pattern in the fog animates.",
   ),
+  'term.waterRipples': word('water ripples', "The water's fine ripples slide."),
   'term.lightProfiles': word('light profiles', 'A light profile changes.'),
   'term.ambientCubemap': word('ambient cubemap', 'The ambient cubemap blends.'),
   'term.lightShapes': word('light shapes', "The lights' shapes are shown."),
