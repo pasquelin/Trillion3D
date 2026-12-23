@@ -34,11 +34,12 @@ const LEVELS: QualityLevels = {
 }
 
 /** The quality over fresh settings, its render scale `asked` (the page's none by default), the
- *  benchmark `benchmark` (none by default). */
+ *  benchmark `benchmark` (none by default), its shadows module on as `shadowsRun` says (on). */
 export function quality(
   options?: WorldQualityOptions,
   asked: RenderScale | undefined = undefined,
   benchmark?: QualityBenchmark,
+  shadowsRun?: () => boolean,
 ) {
   const settings = createWorldSettings()
   const frame = {
@@ -49,5 +50,9 @@ export function quality(
     ask: (next: RenderScale | undefined) => void (asked = next),
     drawn: () => frame.last,
   }
-  return { settings, frame, ...createWorldQuality(settings, scale, options, LEVELS, benchmark) }
+  return {
+    settings,
+    frame,
+    ...createWorldQuality(settings, scale, options, LEVELS, benchmark, shadowsRun),
+  }
 }
