@@ -121,24 +121,25 @@ export function worldSelectionRoots(
   })
 }
 
-/** What the roots of one actor share: its records worn in `surfaces` (each actor's flattened
- *  material, by the rank its clusters name), each listing the bundles its own is installed after
- *  — `BUNDLE_DEPENDENCY_UNRECORDED` for a page wearing a surface whose bundle lists one where no
- *  cluster wears any, a page never read (`linkBundleDependencies`) —, its group structure and
- *  culling hierarchy over them. */
-function actorShared(
+/** The records of the actor `hlod`, worn in `surfaces` (each actor's flattened material, by the rank
+ *  its clusters name), each listing the bundles its own is installed after —
+ *  `BUNDLE_DEPENDENCY_UNRECORDED` for a page wearing a surface whose bundle lists one where no
+ *  cluster wears any, a page never read (`linkBundleDependencies`) —, and the group of `structure`
+ *  that replaces it. */
+function actorRecords(
   dag: WorldDag,
-  { hlod, structure, culling }: WorldActorDag,
+  hlod: WorldActorDag['hlod'],
+  structure: WorldActorDag['structure'],
   surfaces: readonly PageSurface[],
   order: number,
 ) {
-  const owners = structure?.owners,
-    { bundles, clusters } = dag.recordsOf(hlod.cell)
+  const { bundles, clusters } = dag.recordsOf(hlod.cell)
   const pages = dag.pagesOf(hlod).map((page, rank) => {
     const surface = surfaces[page.material]
     // No surface: a record without a page, worn as any other only to stay a record.
-    const worn = surface ? page : { ...page, url: '' }
-    return worldRecord(worn, hlod.cell, rank, surface ?? surfaces[0], order, owners?.[rank] ?? -1)
+    const worn = surface ? page : { ...page, url: '' },
+      owner = structure?.owners?.[rank] ?? -1
+    return worldRecord(worn, hlod.cell, rank, surface ?? surfaces[0], order, owner)
   })
   // Each page after the bundles its own lists, in the cook's order.
   linkBundleDependencies(
@@ -146,6 +147,26 @@ function actorShared(
     pages,
     (rank) => clusters.words[CELL_CLUSTER.words * rank + CELL_CLUSTER.bundle],
   )
+  return pages
+}
+
+/** What the roots of one actor share: its records (`actorRecords`), its group structure and culling
+ *  hierarchy over them. One whose cell's head is not in (`LateActor`) has a record without a page
+ *  for each, till `fillActor`. */
+function actorShared(
+  dag: WorldDag,
+  { hlod, structure, culling, clusters, content }: WorldActorDag,
+  surfaces: readonly PageSurface[],
+  order: number,
+) {
+  if (hlod.late) {
+    const pages = new Array<PageRec>(clusters).fill(blankRecord(surfaces[0], order)),
+      // Made for these roots alone: another session's have pages of their own.
+      own = { ...hlod, late: { nodes: hlod.late.nodes } }
+    if (dag.headIn!(hlod.cell)) fillActor(dag, { hlod: own, pages }, surfaces)
+    return { pages, localBox: content, boxes: true, hlod: own }
+  }
+  const pages = actorRecords(dag, hlod, structure, surfaces, order)
   return {
     pages,
     // Opaque and blended pages both, when a section wears a blended material (`rootBlends`).
@@ -153,8 +174,30 @@ function actorShared(
     structure,
     culling,
     // The local box: the root node's of the cook's hierarchy, as a primitive's.
-    localBox: culling.nodes.subarray(0, BOX_VALUES),
+    localBox: culling!.nodes.subarray(0, BOX_VALUES),
     boxes: true,
     hlod,
   }
+}
+
+/** The record of every cluster of an actor whose cell's head is not in: no page, worn in `surface`
+ *  only to stay a record, drawn at `order` among the draws. */
+const blankRecord = (surface: PageSurface, order: number): PageRec => ({
+  ...{ id: 0, url: '', clusterId: 'world-roots:late', triangles: 0, indexBytes: 0 },
+  ...{ min: [0, 0, 0], max: [0, 0, 0], sphere: [0, 0, 0, 0], role: 'coarse', level: 0 },
+  ...{ lodError: 0, parentError: null, parentSphere: null, group: null, depthLayer: 0 },
+  ...{ attributes: PAGED, material: surface, transparent: false, renderOrder: order },
+})
+
+/** The actor of `root`, its cell's head in: its records take their places in the pages its placements
+ *  share, and what the cut reads of them is made (`LateActor`): from then on it may take its slots. */
+function fillActor(
+  dag: WorldDag,
+  { hlod, pages }: Pick<ClusterRoot<PageRec>, 'pages'> & Pick<WorldActorDag, 'hlod'>,
+  surfaces: readonly PageSurface[],
+) {
+  const made = dag.shapeOf!(hlod.cell),
+    order = pages[0].renderOrder ?? 0
+  actorRecords(dag, hlod, made.structure, surfaces, order).forEach((rec, k) => (pages[k] = rec))
+  hlod.late!.made = made
 }

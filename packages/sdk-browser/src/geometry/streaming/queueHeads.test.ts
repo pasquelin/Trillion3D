@@ -6,8 +6,10 @@ import { createHash } from 'node:crypto'
 import { createPageCache } from './pageCache.ts'
 import { createPageStreamer } from './pageStreamer.ts'
 import { until } from './eventually.fixture.ts'
-import { HEADS_IN_FLIGHT } from './queueRanges.ts'
 import type { StreamPage } from './types.ts'
+
+/** The most heads on their way at once (`queueRanges.ts`). */
+const HEADS_IN_FLIGHT = 8
 
 const BYTES = 16,
   SHA = createHash('sha256').update(new Uint8Array(BYTES)).digest('hex')

@@ -24,7 +24,8 @@ import { readWorldRoots } from '../../../../sdk-core/src/manifest/worldRootsTabl
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { PageSurface } from '../pages/surface.ts'
 import { families } from '../../session/host/families.ts'
-import { worldRootDag } from './worldHlod.ts'
+import { indexedWorldDag, worldRootDag, type WorldDag } from './worldHlod.ts'
+import { hasHeads, openIndexedWorld } from './worldIndexed.ts'
 import { createWorldBundles } from './worldBundles.ts'
 import { readWhole } from './worldRuns.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
@@ -71,6 +72,12 @@ export async function openWorldRoots(
   const dagFile = announcedFile(files, WORLD_ROOTS_DAG, base)
   if (!tableFile) return undefined
   const tableBytes = await readWhole(queue, tableFile, signal ?? queue.signal)
+  if (hasHeads(tableBytes))
+    return openOnIndex(
+      await openIndexedWorld(tableBytes, base, queue, signal ?? queue.signal),
+      queue,
+      signal,
+    )
   const table = readWorldRoots(tableBytes)
   let read = tableBytes.byteLength
   const url = new URL(table.payload.url, base).href
@@ -84,17 +91,66 @@ export async function openWorldRoots(
       read += bytes.byteLength
       return bytes
     }))
-  return worldRootsHold(table, bundles, dag, dag ? dagFile.bytes : 0, read)
+  return worldRootsHold(table, bundles, dag, dag ? dagFile.bytes : 0, () => ({
+    standing: read,
+    read,
+  }))
 }
 
-/** The hold of `table` over its `bundles` and its DAG `dag`, of `dagBytes`, `read` bytes of records
- *  read for the two. */
+/** The world `opened` on its index: the heads of the actors nothing coarser stands for read now
+ *  through `queue` — the first image draws them, whatever it sees —, every other as its cell is held. */
+async function openOnIndex(
+  opened: Awaited<ReturnType<typeof openIndexedWorld>>,
+  queue: PageQueue,
+  signal?: AbortSignal,
+) {
+  const { table, url, entries, heads, read } = opened,
+    bundles = createWorldBundles(table, url, heads)
+  bundles.bind(queue)
+  const { worldRootPages } = await families.worldStream.load(),
+    dag = indexedWorldDag(opened, heads, worldRootPages)
+  await bundles.keepHeads(
+    entries.filter(({ parent, clusters }) => parent < 0 && clusters > 0).map(({ cell }) => cell),
+    signal,
+  )
+  return worldRootsHold(table, bundles, dag, 0, () => ({
+    standing: read + heads.recordBytes.standing,
+    read: read + heads.recordBytes.read,
+  }))
+}
+
+/** What the session asks of `bundles`: the cells' holds, and what each holds. */
+const holdsOf = (bundles: ReturnType<typeof createWorldBundles>) => ({
+  /** What the session does with the records of a cell's head before the cell holds its actor
+   *  (`HeadArrival`): the last session's told; never of a world read whole. */
+  takeHeads: bundles.takeHeads,
+  /** HLOD cell `cell` holds its actor's roots (`worldBundles.ts`). */
+  hold: bundles.hold,
+  /** `cell` let go: a bundle no held cell needs any more is let go. */
+  release: bundles.release,
+  /** The bytes of a bundle — an actor's rows (`WorldRoots.rows`) — read as its cell holds it. */
+  bytesOf: bundles.bytesOf,
+  /** The most urgent priority a hold asked a bundle at (`worldBundles.ts`). */
+  priorityOf: bundles.priorityOf,
+  /** The bundles the cells hold now, ascending. */
+  held: bundles.held,
+  /** Tells a watcher each bundle the cells start or stop holding (`worldBundles.ts`). */
+  watch: bundles.watch,
+  /** The cells that hold their actor now, and each that starts or stops (`worldSeats.ts`). */
+  cells: bundles.cells,
+  watchCells: bundles.watchCells,
+  /** The session's queue the bundles are read through, bound by each session. */
+  bind: bundles.bind,
+})
+
+/** The hold of `table` over its `bundles` and its DAG `dag`, of `dagBytes`, `graph` the bytes of its
+ *  records now. */
 function worldRootsHold(
   table: WorldRoots,
   bundles: ReturnType<typeof createWorldBundles>,
-  dag: Awaited<ReturnType<typeof openDag>>,
+  dag: WorldDag | undefined,
   dagBytes: number,
-  read: number,
+  graph: () => { standing: number; read: number },
 ) {
   let posed: { readonly rows: PlacementRows } | undefined,
     worn: readonly PageSurface[] = []
@@ -123,30 +179,16 @@ function worldRootsHold(
     drawnAs(draw: { pose?: { readonly rows: PlacementRows } }) {
       posed = draw.pose
     },
-    /** HLOD cell `cell` holds its actor's roots (`worldBundles.ts`). */
-    hold: bundles.hold,
-    /** `cell` let go: a bundle no held cell needs any more is let go. */
-    release: bundles.release,
-    /** The bytes of a bundle — an actor's rows (`WorldRoots.rows`) — read as its cell holds it. */
-    bytesOf: bundles.bytesOf,
-    /** The most urgent priority a hold asked a bundle at (`worldBundles.ts`). */
-    priorityOf: bundles.priorityOf,
-    /** The bundles the cells hold now, ascending. */
-    held: bundles.held,
-    /** Tells a watcher each bundle the cells start or stop holding (`worldBundles.ts`). */
-    watch: bundles.watch,
-    /** The cells that hold their actor now, and each that starts or stops (`worldSeats.ts`). */
-    cells: bundles.cells,
-    watchCells: bundles.watchCells,
-    /** The session's queue the bundles are read through, bound by each session. */
-    bind: bundles.bind,
+    ...holdsOf(bundles),
     /** What the session reserves off the page cache's total for it: the DAG — the bundles held
      *  are the cache's own entries, never counted twice. */
     reserved: () => dagBytes,
-    /** The bytes of its records, the table's and the DAG's, as the cache writes them: those its actors
-     *  stand for, and those read so far. Every record read at open has its actor; the DAG's own bytes
-     *  are let go once cut (`cutWorldRoots`). */
-    graph: { standing: read, read },
+    /** The bytes of its records, as the cache writes them: those its actors stand for, and those read
+     *  so far. Of a world read whole, every record has its actor, the DAG's own bytes let go once cut
+     *  (`cutWorldRoots`); of one opened on its index, a head's stand while it is in. */
+    get graph() {
+      return graph()
+    },
   }
 }
 

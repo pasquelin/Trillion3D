@@ -41,7 +41,7 @@ function unput(ends: Ends, file: string, at: number, job: Job) {
 
 /** The heads read at once at most, the most an HLOD cell's records and root pages take of a first load
  *  beside the pages of the view. */
-export const HEADS_IN_FLIGHT = 8
+const HEADS_IN_FLIGHT = 8
 
 /** The queued ranges end to end with `job`'s in its file, by `starts` and `ends`, while `room`
  *  bytes are left, and `heads` more of the heads' lane: those before it, nearest first, then those
