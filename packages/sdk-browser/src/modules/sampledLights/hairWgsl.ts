@@ -6,8 +6,8 @@
  *   (the hair BSDF, a mask that holds no hair; an estimate of power, range and falloff drops the faint ones first), each of the sample's `count` draws keeps one by a weighted reservoir, and writes the light's rank and its weight (the sum of the weights over the weight kept).
  *   With `flags.x` bit 0 the sun joins the draw and the rest the components of the fibre's scattering; `flags.y` is the block of pixels (across, down << 4) that draw with the same random numbers.
  * - `hairMaskMain`: one thread a sample, for each of its draws: the ray from the sample toward the point of the light the draw picks (`lightSampleTrace`) is marched through its macro group's
- *   voxels (`traceVoxels`), and the hair count and the visibility the march finds are written as the mask word the strands' lighting reads (`hairTransmittanceFor`). A sample's words are its pixel, which the
- *   strands' lighting reads there (it has no storage buffer to spare for `nodeCoord`), then its draws, three words each (`hairDrawStride`): the rank (`HAIR_NO_LIGHT` for none), the weight, the mask (the sampling writes the empty one: no hair, all visible).
+ *   voxels (`traceVoxels`), and the hair count and the visibility the march finds are written as the mask word the strands' lighting reads (`hairTransmittanceFor`). A sample's words hold its pixel in the high halves of two of them, which the
+ *   strands' lighting reads there (it has no storage buffer to spare for `nodeCoord`), then its draws, three words each (`hairDrawStride`): the rank (`NO_LIGHT_INDEX` for none), the weight, the mask (the sampling writes the empty one: no hair, all visible).
  */
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
@@ -26,6 +26,7 @@ import {
 import {
   HAIR_COORD_BITS,
   HAIR_COORD_MASK,
+  HAIR_DRAW_WORDS,
   HAIR_NODE_COUNTER_STORED,
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_GROUP_SIZE,
@@ -53,8 +54,6 @@ import {
 
 export const HAIR_SAMPLE_ENTRY = 'hairSampleMain'
 export const HAIR_MASK_ENTRY = 'hairMaskMain'
-/** The rank a draw holds when no light was drawn. */
-const HAIR_NO_LIGHT = 0xffffffff
 /** The words of the uniform: the eye, the frame, the draws of a sample, the flags, the light grid, the weights, the voxel settings. */
 export const HAIR_PARAMS_WORDS = 16
 
@@ -155,12 +154,14 @@ const HAIR_PART_2 = `  let toLight=light.positionRange.xyz-P;
    if(weight>0.0){addLightSample(&draw,weight,rank,true,false,hs.count,0.0,0.0);}
   }
  }
- draws[slot*${hairDrawStrideWgsl('hs.count')}]=hairCoord[slot];
+ let coord=hairCoord[slot];
+ // Each rank's high half holds the pixel's x, the second's its y, which one draw alone has a word of its own for.
+ if(hs.count==1u){draws[slot*${hairDrawStrideWgsl('hs.count')}+${HAIR_DRAW_WORDS}u]=coord&~${HAIR_COORD_MASK}u;}
  for(var i=0u;i<hs.count;i++){
   let drawn=draw.packed[i];
   let rank=candidateIndex(drawn);
   let at=${DRAW_AT};
-  draws[at]=select(rank,${HAIR_NO_LIGHT}u,rank==${NO_LIGHT_INDEX}u);
+  draws[at]=rank|select(coord<<${HAIR_COORD_BITS}u,coord&~${HAIR_COORD_MASK}u,i==1u);
   draws[at+1u]=bitcast<u32>(select(0.0,draw.weightSum/candidateWeight(drawn),rank!=${NO_LIGHT_INDEX}u));
 `
 const HAIR_PART_3 = `  draws[at+2u]=0xFF000000u;
@@ -215,6 +216,7 @@ ${HEAD}`,
       FLAT_INDEX_WGSL,
       rand4dPcg32,
       LIGHT_TRACE_WGSL,
+      candidateIndex,
       wgslBlock(
         'HAIR_MASK_KERNEL_WGSL',
         [],
@@ -226,9 +228,9 @@ ${HEAD}`,
  let node=nodeOf(hairData[slot*${HAIR_NODE_DATA_WORDS}u+1u]>>${HAIR_MACRO_GROUP_SHIFT}u);
  for(var i=0u;i<hs.count;i++){
   let at=${DRAW_AT};
-  let rank=draws[at];
+  let rank=candidateIndex(draws[at]);
   // A simple light that casts no sampled shadow keeps the full visibility the sampling wrote; one that does is traced through the voxels like a scene light.
-  if(rank==${HAIR_NO_LIGHT}u||(rank>=directLights.count&&!simpleCastsSampled(rank))){continue;}
+  if(rank==${NO_LIGHT_INDEX}u||(rank>=directLights.count&&!simpleCastsSampled(rank))){continue;}
   let seed=rand4dPcg32(vec4i(vec3i(vec2i(pixel),i32(hs.frame)),i32(11u+i)));
   let uv=vec2f(seed.xy)/4294967295.0;
   let random=vec3f(vec3u(seed.zw,seed.x))/4294967295.0;

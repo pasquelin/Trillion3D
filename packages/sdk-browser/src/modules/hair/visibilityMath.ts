@@ -184,15 +184,23 @@ export const HAIR_SAMPLE_BYTES = 8
 export const HAIR_NODE_DATA_WORDS = 5
 export const HAIR_NODE_DATA_BYTES = HAIR_NODE_DATA_WORDS * 4
 
-/** The words of one draw of the sampled lighting: the light's rank, the weight, the mask. */
-const HAIR_DRAW_WORDS = 3
-/** The words `count` draws of a sample take: its pixel (`HairNodes.nodeCoord`'s word), then the draws. */
-export const hairDrawStride = (count: number) => 1 + count * HAIR_DRAW_WORDS
+/** The words of one draw of the sampled lighting: the light's rank in the low half of the first (`HAIR_COORD_BITS`), the weight, the mask. */
+export const HAIR_DRAW_WORDS = 3
+/** The least words the draws of a sample take: its pixel lies in the high halves of the first word (x) and of the one `HAIR_DRAW_WORDS` on (y),
+ *  the second draw's rank, or a word of its own where a sample has one draw. */
+const HAIR_DRAW_LEAST_WORDS = HAIR_DRAW_WORDS + 1
+/** The words `count` draws of a sample take, its pixel among them. */
+export const hairDrawStride = (count: number) =>
+  Math.max(count * HAIR_DRAW_WORDS, HAIR_DRAW_LEAST_WORDS)
+/** The draws of a sample, `asked` at most and one at least, that let the draws of `samples` samples fit `bytes` of one binding. */
+export const hairDrawsFitting = (asked: number, samples: number, bytes: number) =>
+  clamp(Math.floor(bytes / 4 / samples / HAIR_DRAW_WORDS), 1, asked)
 /** `hairDrawStride` of the WGSL expression `count`. */
-export const hairDrawStrideWgsl = (count: string) => `(1u+${count}*${HAIR_DRAW_WORDS}u)`
+export const hairDrawStrideWgsl = (count: string) =>
+  `max(${count}*${HAIR_DRAW_WORDS}u,${HAIR_DRAW_LEAST_WORDS}u)`
 /** The WGSL expression of the first word of draw `i` of sample `sample`, of `count` draws each: where the sampling writes it and the strands' lighting reads it. */
 export const hairDrawAtWgsl = (sample: string, count: string) =>
-  `${sample}*${hairDrawStrideWgsl(count)}+1u+i*${HAIR_DRAW_WORDS}u`
+  `${sample}*${hairDrawStrideWgsl(count)}+i*${HAIR_DRAW_WORDS}u`
 
 /** The words of a band's window: its first row, one past its last, and the first word of the
  *  identifier plane of a device without the 64-bit word (the samples of the band, in words). */

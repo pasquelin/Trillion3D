@@ -36,7 +36,6 @@ import { encodeTransmittance, transmittancePipelines } from './transmittancePass
 import { writeHairInstanceBlock, writeHairViewBlock, type HairRadii } from './visibilityBlocks.ts'
 import {
   HAIR_MAX_DRAWN,
-  HAIR_NODE_ROOM_MAX,
   hairMeanSampleCount,
   hairMinRadiusAtDepth1,
   hairNodeCapacity,
@@ -48,6 +47,7 @@ import {
 import {
   ensureHairResources,
   instanceGpu,
+  hairNodeRoomMost,
   tellHairOnce,
   writeHairWindows,
   type HairViewGpu,
@@ -221,7 +221,7 @@ function ensureRasterBinned(
  *
  * Two bounds are told once to `fail` and held: the instances past the materials a sample's identifier
  * names (`HAIR_MAX_DRAWN`) are not drawn, and the compacted samples past the ranks a pixel's descriptor
- * names (`HAIR_NODE_ROOM_MAX`) are not placed (the pixels whose lists find no room hold none), so that
+ * names or past one binding of the device (`hairNodeRoomMost`) are not placed (the pixels whose lists find no room hold none), so that
  * neither wraps onto another's.
  */
 function acquire(
@@ -280,11 +280,12 @@ function acquire(
     return undefined
   for (const member of members) if (!member.group.tangentsWritten) return undefined
   const asked = forward ? forwardNodeCount(members) : hairNodeCapacity(rect, mean)
-  if (asked > HAIR_NODE_ROOM_MAX)
+  const most = hairNodeRoomMost(device.limits)
+  if (asked > most)
     tellHairOnce(
       gpu,
       'room',
-      `the image asks room for ${asked} compacted samples, past the ${HAIR_NODE_ROOM_MAX} a pixel's descriptor names: the pixels past them hold none`,
+      `the image asks room for more than the ${most} compacted samples a pixel's descriptor names and one binding of the device holds: the pixels past them hold none`,
       fail,
     )
   const demand = imageDemand
@@ -295,7 +296,7 @@ function acquire(
   demand.hardware = programs.hardware
   demand.mapped = programs.mapped
   demand.forward = programs.forward
-  demand.needed = Math.min(asked, HAIR_NODE_ROOM_MAX)
+  demand.needed = Math.min(asked, most)
   return ensureHairResources(device, gpu, demand, fail)
 }
 

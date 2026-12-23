@@ -24,7 +24,8 @@ import {
   strandNodeEntries,
   voxelSetResources,
 } from '../hair/view/engine.ts'
-import { hairDrawStride } from '../hair/visibility/engine.ts'
+import { hairDrawStride, hairDrawsFitting } from '../hair/visibility/engine.ts'
+import { storageBufferCap } from '../../session/memory/pools.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import { directTiles } from '../../frame/render/directTiles.ts'
@@ -160,6 +161,31 @@ function ensureDraws(device: GPUDevice, held: ReturnType<typeof deviceOf>, words
   return held.draws
 }
 
+/** The draws of each of `capacity` samples: the setting's, or as many as let them all fit one binding of the device — fewer lights
+ *  drawn a sample, each weighed by the draws taken, never a sample less —, said once. */
+function drawsOf(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  kept: HeldHair,
+  values: ReturnType<typeof followSampledLights>,
+  capacity: number,
+) {
+  const samples = sampledSamplesForInput(values, 'hair')
+  const asked = samples[0] * samples[1]
+  const limit = storageBufferCap(device.limits)
+  const count = hairDrawsFitting(asked, capacity, limit)
+  if (count < asked && kept.told !== count) {
+    kept.told = count
+    rt.diag.diagnosticFailure(
+      'sampled-lights-hair-draws',
+      new Error(
+        `the hair strands' samples draw ${count} lights each, not ${asked}: more exceed the device's ${limit} bytes of one binding`,
+      ),
+    )
+  }
+  return count
+}
+
 /** The sampling's uniform of an image: the eye, the noise, the fibre's components, the downsample, the tiles, the weights and the transmittance's settings. */
 function hairParams(
   rt: WebgpuPagesRuntime,
@@ -202,6 +228,8 @@ interface HeldHair {
   readonly sample: ProgramGroups
   readonly mask: ProgramGroups
   readonly drawn: { draws: GPUBuffer; word: number }
+  /** The draws of a sample the device's binding held an image to, told once each; 0 while none was. */
+  told: number
 }
 const heldHair = new WeakMap<WebgpuPagesRuntime, HeldHair>()
 
@@ -214,6 +242,7 @@ function heldHairOf(rt: WebgpuPagesRuntime): HeldHair {
         sample: createProgramGroups(),
         mask: createProgramGroups(),
         drawn: { draws: undefined as unknown as GPUBuffer, word: 0 },
+        told: 0,
       }),
     )
   return held
@@ -331,10 +360,8 @@ export function encodeSampledHair(
   const values = followSampledLights(rt)
   const held = deviceOf(rt, device)
   const kept = heldHairOf(rt)
-  const samples = sampledSamplesForInput(values, 'hair')
-  const count = samples[0] * samples[1]
-  const words = Math.max(nodes.capacity * hairDrawStride(count), 4)
-  const draws = ensureDraws(device, held, words)
+  const count = drawsOf(rt, device, kept, values, nodes.capacity)
+  const draws = ensureDraws(device, held, nodes.capacity * hairDrawStride(count))
   const direct = directLightResources(rt)
   const tiles = directTiles()
   const data = hairParams(rt, values, count, tiles, eye, voxels, fibre.components)

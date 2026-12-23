@@ -50,7 +50,7 @@ import {
 import {
   HAIR_BAND_WORDS,
   HAIR_NODE_DATA_BYTES,
-  HAIR_SAMPLE_BYTES,
+  HAIR_NODE_ROOM_MAX,
   hairBandBytes,
   hairBandCount,
   hairBandRows,
@@ -365,6 +365,14 @@ export function instanceGpu(
 /** The room for compacted samples an image of `needed` takes: whole steps. */
 const nodeRoom = (needed: number) => alignUp(needed, NODE_STEP)
 
+/** The most compacted samples a view of `device` places: as many as a pixel's descriptor names (`HAIR_NODE_ROOM_MAX`) and one binding of the
+ *  device holds, in whole steps. The draws the sampled lighting keeps beside them follow (`hairDrawsFitting`). */
+export const hairNodeRoomMost = (limits: Parameters<typeof storageBufferCap>[0]) =>
+  Math.min(
+    HAIR_NODE_ROOM_MAX,
+    Math.floor(storageBufferCap(limits) / HAIR_NODE_DATA_BYTES / NODE_STEP) * NODE_STEP,
+  )
+
 /** The names the sets of a view are made under. */
 const TARGETS_LABEL = `${HAIR_STRANDS_PASS_PREFIX}targets`
 const SAMPLES_LABEL = `${HAIR_STRANDS_PASS_PREFIX}samples`
@@ -481,7 +489,7 @@ const heldFits = (state: HairViewGpu, demand: HairImageDemand, room: number) => 
  * the compacted samples, with the record of them (`HairViewRecord`, its numbers refilled for the
  * image). A set is never made smaller nor made again for a smaller image, so a render scale that moves
  * does not make them anew; an image the sets hold builds nothing. None where the device cannot hold
- * them: its storage binding is too small for a tile of rows of samples or for the compacted samples, or
+ * them: its storage binding is too small for a tile of rows of samples, or
  * its budget leaves no room (the reason is told once to `fail`).
  */
 export function ensureHairResources(
@@ -665,8 +673,6 @@ function makeHairResources(
     tellHairOnce(state, 'resources', why, fail)
     return false
   }
-  if (room * Math.max(HAIR_SAMPLE_BYTES, HAIR_NODE_DATA_BYTES) > limit)
-    return refuse(`${room} compacted samples exceed the device's ${limit} bytes of one binding`)
   const bandRows = Math.min(hairBandRows(width, samples, limit), alignUp(height, HAIR_TILE_EDGE))
   if (bandRows <= 0)
     return refuse(
