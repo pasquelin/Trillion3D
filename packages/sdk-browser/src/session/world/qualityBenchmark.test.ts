@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.ts'
-import { asRead, quality } from './quality.fixture.ts'
+import { asRead, quality, settle } from './quality.fixture.ts'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/engine.ts'
 import { benchmarkResult, levelsOf } from '../../modules/benchmark/kit.fixture.ts'
 import type { QualityBenchmark } from '../../modules/benchmark/engine.ts'
@@ -33,7 +33,6 @@ const benchmark = (kept: HardwareBenchmarkResult | null, ran = result(30), holds
   }
   return source
 }
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 test('a named preset runs nothing; auto, the default, with nothing kept opens at once at balanced, its run beside, never waited for', async () => {
   for (const options of [{ preset: 'fine' as const }, undefined, { preset: 'auto' as const }]) {

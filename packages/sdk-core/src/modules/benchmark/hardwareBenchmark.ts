@@ -69,6 +69,7 @@ export const GPU_BENCHMARK_ITERATIONS = 70
 
 /** What a test measured: seconds in all, and seconds per unit of work; -1 both before a measure. */
 export type BenchmarkMeasure = { total: number; normalized: number }
+
 /**
  * A processor test's measure from its `runs`, each the seconds of its pieces, all of equal work: a
  * run at the speed of the fastest piece. Other work on the processor only ever makes a piece longer,
@@ -82,6 +83,7 @@ export function fastestRun(runs: readonly (readonly number[])[]): BenchmarkMeasu
   const seconds = least * runs[0].length
   return { total: seconds, normalized: seconds }
 }
+
 /** A test not measured. */
 const UNMEASURED: BenchmarkMeasure = { total: -1, normalized: -1 }
 
