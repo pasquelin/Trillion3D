@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { runPageProof, type PageProofResult } from '../../kit/device/enginePageProof.ts'
+import { soundPageProof, type PageProofResult } from '../../kit/device/enginePageProof.ts'
 import { srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { BED, CASES, DRY, PEBBLES, TOLERANCE } from './clearWaterCases.ts'
@@ -80,14 +80,11 @@ function pebbleFailures(wet: Shown, dry: Shown) {
 }
 
 test('still, clear water shows its bed where it stands, at both downsamples of the copy', async () => {
-  const result = (await runPageProof(
+  const result = (await soundPageProof(
     resolve(import.meta.dirname, 'clearWaterPage.ts'),
     'clearWater',
     'run',
   )) as Result
-  assert.equal(result.unavailable ?? null, null, String(result.unavailable))
-  assert.equal(result.error ?? null, null, String(result.error))
-  assert.deepEqual(result.errors, [])
   const { dry = [], wet = [] } = result
   assert.deepEqual([dry.length, wet.length], [DRY.length, CASES.length])
   for (const { name, failed, errors } of [...dry, ...wet])
