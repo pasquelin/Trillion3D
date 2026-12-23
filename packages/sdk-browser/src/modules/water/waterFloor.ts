@@ -97,6 +97,8 @@ function cast(
     (hit) => settle(hit?.point.y),
     () => settle(undefined),
   )
+  // The cast read them as it was queued: none of the scene's objects waits here for the next one.
+  skipped.length = 0
 }
 
 /**
