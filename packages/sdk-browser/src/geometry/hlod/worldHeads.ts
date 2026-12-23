@@ -76,7 +76,10 @@ function pagesOfHead(
 function createLanded({ header, entries, table, url }: IndexedWorld) {
   const landed = new Map<number, { cell: WorldRootsCell; pages: StreamPage[] }>(),
     recordBytes = { standing: 0, read: 0 }
+  let dropped: ((cell: number) => void) | undefined
   return {
+    /** Each head that goes is told `told`: what the world's DAG made of its records goes too. */
+    onDrop: (told: (cell: number) => void) => void (dropped = told),
     /** The bytes of the heads' records: those in, and all read. */
     recordBytes: recordBytes as Readonly<typeof recordBytes>,
     /** The records of `cell`, none while its head is not in. */
@@ -102,6 +105,7 @@ function createLanded({ header, entries, table, url }: IndexedWorld) {
       landed.delete(cell)
       recordBytes.standing -= entries[cell].recordBytes
       for (const rank of gone.cell.bundleRanks) delete table.bundles[rank]
+      dropped?.(cell)
       return gone.pages.map((page) => page.url)
     },
   }

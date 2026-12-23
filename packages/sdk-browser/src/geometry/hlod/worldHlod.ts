@@ -83,13 +83,18 @@ export function worldRootDag(
   if (!parent.length) return undefined
   const cells = cutWorldRoots(table, dag),
     actors: WorldActorDag[] = [],
-    make = createActors()
+    { make } = createActors()
   for (let cell = 0; cell < cells.count; cell++) {
     const records = cells.at(cell),
       { count } = records.clusters,
       hlod = { cell, layer: actorLevel[cell] }
     if (count)
-      actors.push({ hlod, clusters: count, content: contentOf(table, cell), ...make(records) })
+      actors.push({
+        hlod,
+        clusters: count,
+        content: contentOf(table, cell),
+        ...make(cell, records),
+      })
   }
   return {
     chain: { parent, layer: level, actor, rows: table.rows.count },
@@ -108,13 +113,14 @@ const contentOf = ({ chain }: WorldRoots, cell: number) =>
  *  nothing: none. */
 export function indexedWorldDag(
   { table, entries, url }: Pick<IndexedWorld, 'table' | 'entries' | 'url'>,
-  heads: Pick<WorldHeads, 'at'>,
+  heads: Pick<WorldHeads, 'at' | 'onDrop'>,
   pagesOf: typeof worldRootPages,
 ) {
   if (!entries.length) return undefined
   const { parent, level, actorLevel, actor } = table.chain,
-    make = createActors(),
+    { make, drop } = createActors(),
     actors: WorldActorDag[] = []
+  heads.onDrop(drop)
   for (const { cell, clusters, nodes } of entries)
     if (clusters) {
       const hlod = { cell, layer: actorLevel[cell], late: { nodes } }
@@ -130,17 +136,20 @@ export function indexedWorldDag(
     actors,
     recordsOf,
     pagesOf: ({ cell, layer }: WorldActorDag['hlod']) => pagesOf(recordsOf(cell), url, layer),
-    shapeOf: (cell: number) => make(recordsOf(cell)),
+    shapeOf: (cell: number) => make(cell, recordsOf(cell)),
     headIn: (cell: number) => heads.at(cell) !== undefined,
   } satisfies WorldDag
 }
 
 /** Makes the actors of one world, each of an HLOD cell's records, its hierarchy where it lies in its
  *  world's column. What only names nodes and clusters by rank — the hierarchy's links, the groups'
- *  — is made once per shape, by which the few shapes of a world's many small actors are shared. */
+ *  — is made once per shape, by which the few shapes of a world's many small actors are shared; a shape
+ *  goes with the last cell that has it (`drop`). */
 function createActors() {
-  const shapes = new Map<string, Pick<ActorShape, 'structure'> & { links: CullingLinks }>()
-  return (records: WorldRootsCell): ActorShape => {
+  type Shape = Pick<ActorShape, 'structure'> & { links: CullingLinks; cells: Set<number> }
+  const shapes = new Map<string, Shape>(),
+    keyOf = new Map<number, string>()
+  const make = (cell: number, records: WorldRootsCell): ActorShape => {
     const { count, measures } = records.clusters,
       roots: number[] = []
     if (!records.nodes.length) throw new Error('WORLD_CULLING_MISSING')
@@ -150,16 +159,26 @@ function createActors() {
         roots.push(rank)
     const { nodes, stride } = cullingNodesIn(records.nodes, CULLING_STRIDE, count),
       groups = actorGroups(groupsOf(records), roots, count)
-    const { structure, links } = entryOf(
-      shapes,
-      shapeKey(count, { nodes, stride }, roots, groups),
-      () => ({
-        structure: groupIndex(groups, roots, count),
-        links: cullingLinks({ nodes, stride }, count),
-      }),
-    )
+    const key = shapeKey(count, { nodes, stride }, roots, groups)
+    const { structure, links, cells } = entryOf(shapes, key, () => ({
+      structure: groupIndex(groups, roots, count),
+      links: cullingLinks({ nodes, stride }, count),
+      cells: new Set<number>(),
+    }))
+    cells.add(cell)
+    keyOf.set(cell, key)
     return { structure, culling: { nodes, stride, links } }
   }
+  /** `cell`'s records are gone: its shape too when no other cell has it. */
+  const drop = (cell: number) => {
+    const key = keyOf.get(cell),
+      cells = key === undefined ? undefined : shapes.get(key)?.cells
+    if (!cells) return
+    keyOf.delete(cell)
+    cells.delete(cell)
+    if (!cells.size) shapes.delete(key!)
+  }
+  return { make, drop }
 }
 
 /** Every rank an actor's hierarchy and groups name: two actors of one key link their nodes and

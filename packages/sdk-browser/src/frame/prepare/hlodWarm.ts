@@ -86,14 +86,15 @@ function clusterWords(dag: Dag, cell: number, at: number) {
   return Array.from({ length: count }, (_, rank) => words[CELL_CLUSTER.words * rank + at])
 }
 
-/** What `make` reads of a cell's records, kept from the cell's first ask on; `none`, and nothing
- *  kept, while its head is not in, or once it left (`WorldDag.headIn`): there is nothing to warm. */
+/** What `make` reads of a cell's records, kept from the cell's first ask on — with the records of
+ *  its head alone, where these come and go (`WorldDag.headIn`) —; `none` while they are out: there is
+ *  nothing to warm. */
 function byCell<T>(dag: Dag, none: T, make: (cell: number) => T) {
-  const held = new Map<number, T>()
+  const held = new Map<number, T>(),
+    ofHead = new WeakMap<ReturnType<Dag['recordsOf']>, T>()
   return (cell: number) => {
-    if (!dag.headIn || dag.headIn(cell)) return entryOf(held, cell, () => make(cell))
-    held.delete(cell)
-    return none
+    if (!dag.headIn) return entryOf(held, cell, () => make(cell))
+    return dag.headIn(cell) ? entryOf(ofHead, dag.recordsOf(cell), () => make(cell)) : none
   }
 }
 

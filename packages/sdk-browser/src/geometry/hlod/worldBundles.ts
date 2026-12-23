@@ -21,11 +21,11 @@
  *
  * Who follows the cells' bundles watches each as the first cell holds it, the last lets it go, or
  * its read is refused for good (`watch`, `BundleMove`): the roots they carry join the cut's cache
- * cover while held, and are given up once refused (`../../frame/prepare/worldRoot.ts`).
+ * cover while held, and are given up once refused (`../../frame/prepare/heldCover.ts`).
  *
  * A world whose cells have heads (`worldHeads.ts`) names a cell's bundles in its head: a hold reads
  * the head first — one read, of which the rows and the root bundles are slices —, then its bundles
- * are held as any other's, once the session has what the records bring (`arriving`). Till then the
+ * are held as any other's, once the session has what the records bring (`takeHeads`). Till then the
  * cell holds nothing and no watcher hears of it: it is still missing.
  *
  * Cost, for C cells in reach holding b bundles each, K transfers and t the time of one read: at
