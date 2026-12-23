@@ -4,6 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { holds, seen, type Shot } from './waterRefraction.fixture.ts'
+import { WATER_REFLECTION_CODE } from './waterLayout.ts'
 
 for (const flat of [false, true])
   test(`still water shows its bed where Snell's law bends it, ${flat ? 'orthographic' : 'perspective'}`, () => {
@@ -168,4 +169,15 @@ test('the bed moves without a jump as a wave turns its back to the eye', () => {
     }
     before = got
   }
+})
+
+test('the light the surface reflects is not let in: what lies behind loses it, by the share the composite adds', () => {
+  const under = (shot: Partial<Shot>) => seen({ depth: 2, pitch: 45, fresnel: 0.6, ...shot }).light
+  assert.ok(Math.abs(under({ fresnel: 0 }) - 1) < 1e-6, 'the bed is seen whole through clear water')
+  assert.ok(Math.abs(under({}) - 0.4) < 1e-6, `${under({})} of the bed's light`)
+  // The reflection fades in over the first fifty centimetres of water the pixel looks through.
+  const shore = under({ depth: 0.25 * Math.SQRT1_2 })
+  assert.ok(Math.abs(shore - 0.7) < 1e-3, `${shore} of the bed's light near the shore`)
+  const off = under({ reflection: WATER_REFLECTION_CODE.disabled })
+  assert.ok(Math.abs(off - 1) < 1e-6, 'with no reflection, nothing is taken')
 })
