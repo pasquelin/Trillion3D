@@ -117,7 +117,7 @@ test('a run the page asks before the first image answers auto: no second measure
   const refuses = () => {
     throw new Error('SecurityError')
   }
-  const refused = () => ({ getItem: refuses, setItem: refuses })
+  const refused = () => ({ visit: 'refused', getItem: refuses, setItem: refuses })
   const queue = { onSubmittedWorkDone: async () => {} }
   const unnamed = { features: new Set(), queue }
   for (const made of [{}, { store: refused }, { device: unnamed }]) await answersAuto(t, made)
@@ -137,25 +137,50 @@ async function answersAuto(t: TestContext, made: Made) {
   assert.equal(q.hardware?.cpuIndex, found.cpuIndex)
 }
 
-test('a processor index under the smooth threshold is kept for the page alone: the next visit measures again (#1720)', async (t) => {
+/** The page's visits over one local storage, a page's store each: what a visit's next world reads
+ *  once its page measured `cpuIndex` and `gpuIndex`, and what a visit reads before any measure. */
+function visits(t: TestContext) {
   const items = new Map<string, string>()
   const localStorage = {
     getItem: (key: string) => items.get(key) ?? null,
     setItem: (key: string, value: string) => void items.set(key, value),
-    removeItem: (key: string) => void items.delete(key),
   }
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: localStorage })
   t.after(() => Reflect.deleteProperty(globalThis, 'localStorage'))
-  /** A visit whose page measures `cpuIndex`: what its next world reads. */
-  const visit = async (cpuIndex: number) => {
-    const store = createPageStore()
-    const load = async () => async () => ({ result: { ...KEPT, cpuIndex }, adapter: ADAPTER })
+  const saved = async (store = createPageStore()) =>
+    (await worldOf(t, 'max', { store }).source.saved())?.cpuIndex
+  const measured = async (cpuIndex: number, gpuIndex: number | null, store = createPageStore()) => {
+    const result = { ...KEPT, cpuIndex, gpuIndex }
+    const load = async () => async () => ({ result, adapter: ADAPTER })
     await worldOf(t, 'max', { store, load }).source.run()
-    return (await worldOf(t, 'max', { store }).source.saved())?.cpuIndex
+    return saved(store)
   }
-  const nextVisit = async () => (await worldOf(t, 'max').source.saved())?.cpuIndex
-  assert.equal(await visit(30), 30)
-  assert.equal(await nextVisit(), 30, 'kept between visits')
-  assert.equal(await visit(5), 5, 'the page’s worlds read what it found last')
-  assert.equal(await nextVisit(), undefined, 'nothing kept: measured again')
+  return { saved, measured }
+}
+
+test('a processor index that alone switches the shadows off is read at the next visits once a second visit found it so (#1720)', async (t) => {
+  const { saved, measured } = visits(t)
+  const first = createPageStore()
+  assert.equal(await measured(5, 200, first), 5, 'the page’s own worlds read it')
+  assert.equal(await measured(5, 200, first), 5, 'the same visit confirms nothing')
+  assert.equal(await saved(), undefined, 'to confirm: the next visit opens as with nothing kept')
+  assert.equal(await measured(5, 200), 5)
+  assert.equal(await saved(), 5, 'confirmed: the third visit reads it')
+  assert.equal(await measured(5, 200), 5)
+  assert.equal(await saved(), 5, 'and stays so')
+})
+
+test('a second visit that finds the processor fast keeps what it found (#1720)', async (t) => {
+  const { saved, measured } = visits(t)
+  await measured(5, 200)
+  await measured(60, 200)
+  assert.equal(await saved(), 60)
+})
+
+test('a low processor index that decides nothing is kept at once (#1720)', async (t) => {
+  const { saved, measured } = visits(t)
+  await measured(5, null)
+  assert.equal(await saved(), 5, 'no graphics index: no level read')
+  await measured(4, 10)
+  assert.equal(await saved(), 4, 'the graphics index as low')
 })

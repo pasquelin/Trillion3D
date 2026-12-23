@@ -1,7 +1,6 @@
 import {
-  SMOOTH_CPU_INDEX,
-  keptRecord,
   keptResult,
+  nextRecord,
   type HardwareBenchmarkResult,
 } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { moduleOff } from '../../../../sdk-core/src/contracts/errorCodes.ts'
@@ -41,14 +40,12 @@ export type QualityBenchmark = {
   ): Promise<HardwareBenchmarkResult>
 }
 
-/** What a result is kept in: the origin's local storage where the page grants it. */
-type ResultStore = Pick<Storage, 'getItem'> & {
-  /** Keeps `value` under `key`: between visits where it `lasts` (the default), else for the page alone. */
-  setItem(key: string, value: string, lasts?: boolean): void
-}
+/** What a result is kept in: the origin's local storage where the page grants it; and the page's
+ *  `visit`, a name no other has, under which a result is left to confirm (`nextRecord`). */
+type ResultStore = Pick<Storage, 'getItem' | 'setItem'> & { readonly visit: string }
 
 /** Where a result is kept between visits, under this key: one record, its version and adapter
- *  with it (`keptRecord`). */
+ *  with it (`nextRecord`). */
 const STORE = 'trillion3d.hardwareBenchmark'
 
 /**
@@ -59,6 +56,7 @@ const STORE = 'trillion3d.hardwareBenchmark'
 export function createPageStore(): () => ResultStore {
   const memory = new Map<string, string>()
   const store: ResultStore = {
+    visit: String(Math.random()),
     getItem(key) {
       try {
         const kept = globalThis.localStorage?.getItem(key)
@@ -68,18 +66,25 @@ export function createPageStore(): () => ResultStore {
       }
       return memory.get(key) ?? null
     },
-    setItem(key, value, lasts = true) {
+    setItem(key, value) {
       memory.set(key, value)
       try {
-        // Kept for the page alone, it takes the place of what an earlier visit left.
-        if (lasts) globalThis.localStorage?.setItem(key, value)
-        else globalThis.localStorage?.removeItem(key)
+        globalThis.localStorage?.setItem(key, value)
       } catch {
         /* Kept in memory alone: the next visit measures again. */
       }
     },
   }
   return () => store
+}
+
+/** What `store` holds, `null` where it holds nothing, refuses or holds no record. */
+function held(store: ResultStore | null): unknown {
+  try {
+    return JSON.parse(store?.getItem(STORE) ?? 'null')
+  } catch {
+    return null
+  }
 }
 
 /** The page's own store, shared by its worlds. */
@@ -117,8 +122,8 @@ type MeasureNeeds = {
 /**
  * One measure on `drawing`, stopped by `stopped`, once the measure of the adapter before it ended
  * (`before`): it waits for the device's work to finish, fetches its code, runs the benchmark on
- * that device and keeps its result for the adapter (`createPageStore`), for the page alone where the
- * processor reads under `SMOOTH_CPU_INDEX`. A store that refuses keeps nothing.
+ * that device and keeps its result for the adapter (`createPageStore`), left
+ * to confirm where it takes a second visit (`nextRecord`). A store that refuses keeps nothing.
  */
 async function measureOn(
   { drawing, store, load, found }: MeasureNeeds,
@@ -145,11 +150,10 @@ async function measureOn(
   stopped.throwIfAborted()
   // An adapter the device does not state is kept for none: it could be any other one (`GpuCaps.adapter`).
   if (adapter === undefined) return result
-  // So low a processor index switches the shadows off, and other work on the machine may have made
-  // it: the next visit measures again rather than read it.
-  const lasts = result.cpuIndex === null || result.cpuIndex >= SMOOTH_CPU_INDEX
+  const into = store()
   try {
-    store()?.setItem(STORE, JSON.stringify(keptRecord(result, adapter)), lasts)
+    const record = into && nextRecord(result, adapter, held(into), into.visit)
+    into?.setItem(STORE, JSON.stringify(record))
   } catch {
     /* A store that refuses the record keeps nothing: the next visit measures again. */
   }
@@ -242,11 +246,8 @@ function pageBenchmark(
     // No result is read for an adapter the device does not state: it would be every unknown adapter's.
     const { adapter } = gpuCapsOf(drawing)
     if (adapter === undefined) return null
-    try {
-      return keptResult(JSON.parse(store()?.getItem(STORE) ?? 'null'), adapter)
-    } catch {
-      return null
-    }
+    const from = store()
+    return keptResult(held(from), adapter, from?.visit)
   }
   return {
     saved: async () => keptFor(await device()),
