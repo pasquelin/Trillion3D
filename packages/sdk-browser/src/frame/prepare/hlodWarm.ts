@@ -86,13 +86,21 @@ function clusterWords(dag: Dag, cell: number, at: number) {
   return Array.from({ length: count }, (_, rank) => words[CELL_CLUSTER.words * rank + at])
 }
 
-/** Each cell's actor materials, by rank: the materials its clusters wear, read at the cell's first
- *  ask. */
-function createMaterialsOf(dag: Dag) {
-  const held = new Map<number, ReadonlySet<number>>()
-  return (cell: number) =>
-    entryOf(held, cell, () => new Set(clusterWords(dag, cell, CELL_CLUSTER.material)))
+/** What `make` reads of a cell's records, kept from the cell's first ask on; `none`, and nothing
+ *  kept, while its head is not in, or once it left (`WorldDag.headIn`): there is nothing to warm. */
+function byCell<T>(dag: Dag, none: T, make: (cell: number) => T) {
+  const held = new Map<number, T>()
+  return (cell: number) => {
+    if (!dag.headIn || dag.headIn(cell)) return entryOf(held, cell, () => make(cell))
+    held.delete(cell)
+    return none
+  }
 }
+
+const NO_MATERIAL: ReadonlySet<number> = new Set()
+/** @internal Each cell's actor materials, by rank: the materials its clusters wear (`byCell`). */
+export const createMaterialsOf = (dag: Dag) =>
+  byCell(dag, NO_MATERIAL, (cell) => new Set(clusterWords(dag, cell, CELL_CLUSTER.material)))
 
 /** @internal The textures a surface wears and the atlas each is read through: the one census of the engine (`forEachMaterialTexture`), the sheen colour among the colours. */
 export function actorMaps(surface: PageSurface): readonly ActorMap[] {
@@ -153,21 +161,18 @@ function createWarmth(
   }
 }
 
-/** The ranks of a cell's actor its warm-up asks: those of its first bundles past its root page
- *  (`firstBundles`) — the coarsest: the bundles lie coarsest first —, made at the cell's first
- *  ask. */
-function createPrefetchOf(dag: Dag) {
-  const ranksOf = new Map<number, readonly number[]>()
-  return (cell: number) =>
-    entryOf(ranksOf, cell, () => {
-      const bundles = clusterWords(dag, cell, CELL_CLUSTER.bundle),
-        roots = new Set(dag.recordsOf(cell).roots)
-      const streamed = bundles
-        .flatMap((bundle, rank) => (roots.has(bundle) ? [] : [rank]))
-        .sort((a, b) => bundles[a] - bundles[b])
-      return firstBundles(streamed, (rank) => bundles[rank]).ranks
-    })
-}
+const NO_RANKS: readonly number[] = []
+/** @internal The ranks of a cell's actor its warm-up asks: those of its first bundles past its root page
+ *  (`firstBundles`) — the coarsest: the bundles lie coarsest first — (`byCell`). */
+export const createPrefetchOf = (dag: Dag) =>
+  byCell(dag, NO_RANKS, (cell) => {
+    const bundles = clusterWords(dag, cell, CELL_CLUSTER.bundle),
+      roots = new Set(dag.recordsOf(cell).roots)
+    const streamed = bundles
+      .flatMap((bundle, rank) => (roots.has(bundle) ? [] : [rank]))
+      .sort((a, b) => bundles[a] - bundles[b])
+    return firstBundles(streamed, (rank) => bundles[rank]).ranks
+  })
 
 /** The actor of cell slot `slot`, in view, warming as `state` stands, asks its geometry once no
  *  ask of its own runs: for as many updates as its count has left, one while it stands at zero — a
