@@ -2,7 +2,8 @@
 // Its geometry is asked again as each ask is spent, however many frames its warm-up lasts.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { actorMaps, warmWorldActors } from './hlodWarm.ts'
+import { actorMaps, createMaterialsOf, createPrefetchOf, warmWorldActors } from './hlodWarm.ts'
+import { servedWorld } from '../../geometry/hlod/worldIndexed.fixture.ts'
 import { prefetchLog, viewAhead } from './hlodWarmView.fixture.ts'
 import { CELL_CLUSTER } from '../../../../sdk-core/src/manifest/worldRootsCell.ts'
 import type { ActorWarmth } from '../../geometry/dag/worlds/worldWarm.ts'
@@ -76,4 +77,19 @@ test('a warming actor asks its geometry again once its ask is spent, for the fra
   asks[0].left = 0
   image(30)
   assert.deepEqual(asked[1], [[101, 102], 10], 'spent: asked again for the 10 frames left')
+})
+
+test('the warm-up reads nothing of an actor whose records are out, and keeps nothing of one that left', async (t) => {
+  const { roots, lower } = await servedWorld(t),
+    materialsOf = createMaterialsOf(roots.dag!),
+    ranksOf = createPrefetchOf(roots.dag!)
+  assert.equal(materialsOf(lower.cell).size, 0)
+  assert.equal(ranksOf(lower.cell).length, 0)
+  await roots.hold(lower.cell)
+  const worn = materialsOf(lower.cell)
+  assert.ok(worn.size > 0)
+  assert.equal(materialsOf(lower.cell), worn, 'read once while it is in')
+  roots.release(lower.cell)
+  assert.equal(materialsOf(lower.cell).size, 0)
+  assert.equal(ranksOf(lower.cell).length, 0)
 })
