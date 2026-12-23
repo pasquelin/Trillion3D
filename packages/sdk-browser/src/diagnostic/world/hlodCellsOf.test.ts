@@ -24,40 +24,41 @@ const table = {
 } as never as WorldRoots
 const holdOf = (roots: WorldRoots) =>
   ({ dag: {}, table: roots, pouredBy: pouredInTable(roots) }) as never as WorldRootsHold
-const hold = holdOf(table)
+const hold = holdOf(table),
+  LIFE = new AbortController().signal
 
 test("an actor's cells are its HLOD 0 cells and every cell above, at the level each draws as", async () => {
-  assert.deepEqual(await hlodCellsOf(hold, 'house'), [
+  assert.deepEqual(await hlodCellsOf(hold, LIFE, 'house'), [
     { cell: 0, level: 0 },
     { cell: 0, level: 1 },
     { cell: 1, level: 0 },
     { cell: 1, level: 1 },
     { cell: 3, level: 2 },
   ])
-  assert.deepEqual(await hlodCellsOf(hold, 'well'), [
+  assert.deepEqual(await hlodCellsOf(hold, LIFE, 'well'), [
     { cell: 2, level: 0 },
     { cell: 2, level: 1 },
   ])
 })
 
 test('a level asked keeps only the cells shown at it', async () => {
-  assert.deepEqual(await hlodCellsOf(hold, 'house', 1), [
+  assert.deepEqual(await hlodCellsOf(hold, LIFE, 'house', 1), [
     { cell: 0, level: 1 },
     { cell: 1, level: 1 },
   ])
-  assert.deepEqual(await hlodCellsOf(hold, 'tree', 2), [{ cell: 3, level: 2 }])
-  assert.deepEqual(await hlodCellsOf(hold, 'tree', 3), [], 'the top cell has no actor built')
+  assert.deepEqual(await hlodCellsOf(hold, LIFE, 'tree', 2), [{ cell: 3, level: 2 }])
+  assert.deepEqual(await hlodCellsOf(hold, LIFE, 'tree', 3), [], 'the top cell has no actor built')
 })
 
 test('an actor the chain does not name, or a table cooked before version 39, has no cells', async () => {
-  assert.deepEqual(await hlodCellsOf(hold, 'barn'), [])
+  assert.deepEqual(await hlodCellsOf(hold, LIFE, 'barn'), [])
   const none = new Uint32Array(0)
   const old = holdOf({
     ...table,
     objects: { nodeStart: none, nodes: none, actorStart: none, actors: none },
     worldActors: [],
   })
-  assert.deepEqual(await hlodCellsOf(old, 'house'), [])
+  assert.deepEqual(await hlodCellsOf(old, LIFE, 'house'), [])
 })
 
 test('the chain a world draws is the first world roots of its session that open a DAG', () => {

@@ -114,9 +114,19 @@ function cellsOver(
 
 /** The cells of the chain `hold` the world draws that stand for world actor `actor` — those over
  *  the HLOD 0 cells whose objects it poured (`cellsOver`) —; none for an actor the world does not
- *  name, as one cooked before version 39 names none. */
-export const hlodCellsOf = async (hold: WorldRootsHold, actor: string, level?: number) =>
-  cellsOver(hold.table.chain, await hold.pouredBy(actor), level)
+ *  name, as one cooked before version 39 names none, nor once `ending`, the world's end, aborts. */
+export const hlodCellsOf = async (
+  hold: WorldRootsHold,
+  ending: AbortSignal,
+  actor: string,
+  level?: number,
+) => {
+  const poured = await hold.pouredBy(actor, ending).catch((error: unknown) => {
+    if (ending.aborted) return []
+    throw error
+  })
+  return cellsOver(hold.table.chain, poured, level)
+}
 
 /** Cell `cell` of the chain `hold` the world draws (`cellInfo`), its objects named under each of
  *  `models` whose partitions follow it; `null` without a chain, or for a cell it lacks. */

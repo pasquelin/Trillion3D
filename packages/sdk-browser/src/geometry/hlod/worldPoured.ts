@@ -5,14 +5,16 @@
  * image needs: it is read on the first question, its digest checked, and kept.
  */
 import { readWorldActors } from '../../../../sdk-core/src/manifest/worldRootsIndex.ts'
+import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import type { WorldRoots } from '../../../../sdk-core/src/manifest/worldRoots.ts'
 import type { StreamPage } from '../streaming/types.ts'
 import type { IndexedWorld } from './worldHeads.ts'
 import { rangePage } from './worldRuns.ts'
 
 /** The ranks of the HLOD 0 cells that hold an object world actor `actor` (its `extras.actor`)
- *  poured, ascending; none for an actor the world does not name. */
-export type PouredBy = (actor: string) => Promise<Iterable<number>>
+ *  poured, ascending; none for an actor the world does not name. One whose `signal` aborts while the
+ *  section is read stops waiting: no session may come to read it. */
+export type PouredBy = (actor: string, signal?: AbortSignal) => Promise<Iterable<number>>
 
 /** What `table` lists, read whole: none before version 39. */
 export function pouredInTable({ objects, worldActors }: WorldRoots): PouredBy {
@@ -27,15 +29,20 @@ export function pouredInTable({ objects, worldActors }: WorldRoots): PouredBy {
   }
 }
 
-/** What the world actors' section of a world on its index names, read by `file`. */
+/** What the world actors' section of a world on its index names, read by `file` once
+ *  whoever asks meanwhile, and again after a read that failed. */
 export function pouredInSection(
   { header, url }: Pick<IndexedWorld, 'header' | 'url'>,
   file: (page: StreamPage) => Promise<Uint8Array>,
 ): PouredBy {
-  let named: ReturnType<typeof readWorldActors> | undefined
-  return async (actor) => {
+  let named: Promise<ReturnType<typeof readWorldActors>> | undefined
+  const read = async () => readWorldActors(await file(rangePage(url, header.actors)), header)
+  return async (actor, signal) => {
     if (header.worldActors === 0) return []
-    named ??= readWorldActors(await file(rangePage(url, header.actors)), header)
-    return named.find(({ id }) => id === actor)?.cells ?? []
+    named ??= read().catch((error: unknown) => {
+      named = undefined
+      throw error
+    })
+    return (await waited(named, signal)).find(({ id }) => id === actor)?.cells ?? []
   }
 }
