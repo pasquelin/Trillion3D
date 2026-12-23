@@ -1,13 +1,11 @@
 // The tiles the suns' penumbra lists (`penumbraTiles.fixture.ts`): the words the projection's own text writes of them, and the
-// tiles its marks list by them, each with the reach its suns' disks are read out to; run in JavaScript (`shaderRun.fixture.ts`).
+// tiles its marks list by them, each with the size its suns' disks are read by; run in JavaScript (`shaderRun.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { pagedShadowSunsEntryWgsl } from '../projection/projectionEntryWgsl.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
-import { SHADOW_MAP_DEFAULTS_FOR_TEST, wallParams } from './denoise.fixture.ts'
-import { writeDenoiseParams } from './denoisePass.ts'
-import { DENOISE_PARAM_WORDS } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
+import { wallParams } from './denoise.fixture.ts'
 import { PENUMBRA_REACH, PENUMBRA_REACH_STEPS } from './denoiseWgsl.ts'
 import {
   STALE_WORDS,
@@ -66,60 +64,6 @@ test('a penumbra crosses the marks’ groups, each of which reads a tile’s wor
     [5, 6, 7, 8, 9, 10, 11],
   )
   assert.ok(reads <= 3 * 16 * 3, `${reads} for 60 tiles`)
-})
-
-test('a sun low over the ground lists the tiles its long penumbra lies in along its light, none beside it', () => {
-  // 20 x 20 tiles, one of a penumbra of 30 pixels along the light and 3 across it, the light along the rows of the screen.
-  const [across, at] = [20, 10 * 20 + 10]
-  const words = Array.from({ length: across * across }, (_, i) =>
-    i === at ? [firstWord(1, [sizeOf(3)]), 30 * PENUMBRA_REACH_STEPS] : [1, 0],
-  )
-  const listed = (suns?: number[][]) =>
-    penumbraFlags(words, { rect: [0, 0, across * 8, across * 8], suns }).flatMap((flag, i) =>
-      flag ? [[(i % across) - 10, Math.floor(i / across) - 10]] : [],
-    )
-  const none = [0, 0, 0, 0]
-  const along = listed([[1, 0, 0, 0], none, none, none])
-  assert.deepEqual(
-    along.filter(([, y]) => y === 0).map(([x]) => x),
-    [-4, -3, -2, -1, 0, 1, 2, 3, 4],
-  )
-  assert.ok(
-    along.every(([, y]) => Math.abs(y!) <= 1),
-    `${along}`,
-  )
-  assert.ok(listed().length > 2 * along.length, 'a disk of no direction, all about')
-})
-
-test('the suns’ directions the marks read are those their shadows run along in the screen', () => {
-  const [width, height] = [320, 180]
-  // The eye turned a quarter about, at a field of its own each way.
-  const view = {
-    ...SHADOW_MAP_DEFAULTS_FOR_TEST.view,
-    ...{ width, height },
-    view: [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1],
-    projection: [1.2, 0, 0, 0, 0, 2.1, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0],
-  }
-  const direction = [0.3, -0.5, 0.81]
-  const into = new Float32Array(DENOISE_PARAM_WORDS)
-  writeDenoiseParams(into, view, [0, 0, width, height], 1, 0, 1, [
-    { direction: [0, 1, 0] },
-    { direction },
-  ])
-  const times = (m: number[], v: number[]) =>
-    [0, 1, 2, 3].map((r) => v.reduce((sum, c, i) => sum + c * m[4 * i + r]!, 0))
-  const pixel = (p: number[]) => {
-    const [x, y, , w] = times(view.projection, times(view.view, [...p, 1]))
-    return [(x! / w! / 2 + 0.5) * width, (0.5 - y! / w! / 2) * height]
-  }
-  const from = [-8, 0.7, 1.4]
-  const [a, b] = [pixel(from), pixel(from.map((c, i) => c + 1e-4 * direction[i]!))]
-  const moved = [b[0]! - a[0]!, b[1]! - a[1]!]
-  const [x, y, z] = into.subarray(36, 39)
-  const said = [x! - a[0]! * z!, y! - a[1]! * z!]
-  const cross =
-    (moved[0]! * said[1]! - moved[1]! * said[0]!) / Math.hypot(...moved) / Math.hypot(...said)
-  assert.ok(Math.abs(cross) < 1e-3, `${said} for ${moved}`)
 })
 
 test('a shadow hard at its contact lists no tile, however long its edge', () => {

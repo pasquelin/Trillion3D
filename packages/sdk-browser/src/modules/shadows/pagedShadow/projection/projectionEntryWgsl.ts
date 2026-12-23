@@ -278,7 +278,7 @@ fn pagedShadowTileStore(tile:vec2u,lane:u32){
 
 /** THE SUNS' DISKS OVER THE TILES A PENUMBRA REACHES: the suns' projection run once more over the penumbra's tile list
  *  (`../denoise/denoiseTilesWgsl.ts`, an indirect dispatch), each listed sun of a tile read over its disk (`pagedShadowSunDisk`,
- *  `../../../../lighting/shadows/pagedShadow/trace/traceDiskWgsl.ts`) in the place of the filtered read, out to the tile's flag: the
+ *  `../../../../lighting/shadows/pagedShadow/trace/traceDiskWgsl.ts`) in the place of the filtered read, by the size the tile's flag keeps: the
  *  same receiver, bias, first-person and distant shadows, its share written over the filtered one. Every other pixel, and a
  *  sun the flag does not name, keeps the share the projection wrote. */
 const SUN_DISK_WGSL = /* wgsl */ `
@@ -358,10 +358,10 @@ fn pagedShadowProjectSunDisks(@builtin(workgroup_id) groupId:vec3u,@builtin(num_
  let receiver=pagedShadowReceiverOf(pixel,true);
  let noise=select(vec2f(${PAGED_SHADOW_DISK_STILL.join(',')}),blueNoiseVec2(pixel.pos,pagedShadowView.frameIndex),pagedShadowView.integrates!=0u);
  for(var k=0u;k<min(pagedShadowView.sunCount,${PENUMBRA_SUNS}u);k++){
-  let steps=(tile.z>>(8u*k))&255u;
-  if(steps==0u){continue;}
+  let size=(tile.z>>(8u*k))&255u;
+  if(size==0u){continue;}
   let inLight=pagedShadowLightParticipates(k,pixel.info,pixel.shifted);
-  pagedShadowDisk=pagedShadowDiskOf(k,steps,pixel.shifted,pixel.info.worldNormal,noise);
+  pagedShadowDisk=pagedShadowDiskOf(k,size,pixel.shifted,pixel.info.worldNormal,noise);
 ${sunTraceText(prefiltered)}${SUN_STORE}
  }
 }

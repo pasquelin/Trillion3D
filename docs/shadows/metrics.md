@@ -101,7 +101,7 @@ nearest the sun: one wholly under another is not seen past it.
 
 A penumbra is held to 32 pixels each side of its edge, along the axes that pass them alone: under a sun low over the ground,
 whose penumbras are long along its light, their width across it stays the disk's. A tile is listed where a penumbra's strip along the
-light reaches it and a lit tile lies within the same reach (`denoise/denoiseTilesWgsl.ts`).
+light, as wide as the lens draws the disk there, reaches it and a lit tile lies within the same reach (`denoise/denoiseTilesWgsl.ts`).
 
 A tile learns of a penumbra from the shadow's own pixels in view. Where the edge that spreads one is out of the screen, or behind
 an object, no pixel tells it, and the filtered read's share stays. The filter over the screen this read replaced learnt of it from the

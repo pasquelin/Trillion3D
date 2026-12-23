@@ -141,3 +141,50 @@ test('a tile’s flag gives each of its suns the distance its disk is read out t
     assert.ok(Math.abs(off - k) < 1e-5, `${disk.axis}`)
   }
 })
+
+test('at the side of a wide view the disk is read out to its occluder, and held by the size the lens draws it at', () => {
+  const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
+  const TANGENT = 0.01
+  const HEIGHT = 1000
+  const unit = (v: number[]) => v.map((c) => c / Math.hypot(...v))
+  const direction = unit([0.5, 0.3, 0.2])
+  for (const fov of [60, 75]) {
+    const p = 1 / Math.tan((fov * Math.PI) / 360)
+    const run = shaderRun<{
+      pagedShadowDiskOf: (...args: unknown[]) => { farthest: number; held: number[] }
+    }>(pagedShadowSunsProjectionWgsl(layout, 'gbuffer', false, true), ['pagedShadowDiskOf'], {
+      pagedShadowView: {
+        shiftedToClip: new Mat([(p * 9) / 16, 0, 0, 0, 0, p, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0]),
+        viewPixels: [(HEIGHT * 16) / 9, HEIGHT, 0, 0],
+        lights: [{ direction, sourceWord: f32Bits(TANGENT / Math.hypot(1, TANGENT)) }],
+      },
+    })
+    const scale = (p * HEIGHT) / 2
+    const pixel = ([x, y, z]: number[]) => [(-scale * x!) / z!, (scale * y!) / z!]
+    // A wall ten away at nine tenths of the view's side, an occluder a hundred over it.
+    const at = [(0.9 * 10 * (16 / 9)) / p, (-0.7 * 10) / p, -10]
+    const from = pixel(at)
+    // The disk's rim, a small one, taken along the light onto the wall: its least and most radius in the screen.
+    const u = unit([-direction[1]!, direction[0]!, 0])
+    const v = [0, 1, 2].map(
+      (i) => direction[(i + 1) % 3]! * u[(i + 2) % 3]! - direction[(i + 2) % 3]! * u[(i + 1) % 3]!,
+    )
+    let [least, most] = [Infinity, 0]
+    for (let i = 0; i < 3600; i++) {
+      const [a, b] = [Math.cos((i * Math.PI) / 1800), Math.sin((i * Math.PI) / 1800)]
+      const e = u.map((c, j) => 1e-5 * (a * c + b * v[j]!))
+      const rim = pixel(at.map((c, j) => c + e[j]! - (direction[j]! * e[2]!) / direction[2]!))
+      const radius = (Math.hypot(rim[0]! - from[0]!, rim[1]! - from[1]!) / 1e-5) * TANGENT * 100
+      least = Math.min(least, radius)
+      most = Math.max(most, radius)
+    }
+    const size = sizeOf((100 * TANGENT * scale) / 10)
+    const disk = run.pagedShadowDiskOf(0, size, at, [0, 0, 1], [0.5, 0.5])
+    assert.ok(disk.farthest >= 100 * 0.999 && disk.farthest < 100 * 1.1, `${disk.farthest}`)
+    const far = disk.farthest / 100
+    for (const [axis, radius] of [most, least].entries()) {
+      const held = Math.min(1, PENUMBRA_REACH / (radius * far))
+      assert.ok(Math.abs(disk.held[axis]! / held - 1) < 0.01, `${disk.held} for ${radius}`)
+    }
+  }
+})
