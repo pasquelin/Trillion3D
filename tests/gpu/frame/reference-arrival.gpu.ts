@@ -13,6 +13,8 @@ import { runPageProof } from '../../kit/device/enginePageProof.ts'
 /** The mean light, in display steps, a view the lit wall fills is well above; an empty one is black. */
 const LIT = 40
 
+// Two captures start from views held after different frames: a display step on some pixels is what the
+// guide says of them (`captures-and-image-checks.md`); a mesh or a mist half shown is far more.
 type World = { held: boolean; apart: [pixels: number, step: number]; first: number; later: number }
 
 test('a reference captured right after awaitPages is the one captured a second later, five times in a row', async () => {
@@ -28,6 +30,6 @@ test('a reference captured right after awaitPages is the one captured a second l
     assert.ok(held, `world ${k} held its empty view`)
     assert.ok(later > LIT, `world ${k}: the wall is lit a second later, ${later}`)
     assert.ok(first > LIT, `world ${k}: and right after awaitPages, ${first}`)
-    assert.equal(apart[0], 0, `world ${k}: ${apart[0]} px apart, at most ${apart[1]} steps`)
+    assert.ok(apart[1] <= 1, `world ${k}: ${apart[0]} px apart, at most ${apart[1]} steps`)
   }
 })
