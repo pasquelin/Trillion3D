@@ -2568,6 +2568,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'ray query',
     "Answers the page's picking rays on the GPU; rises with the rays asked.",
   ),
+  'pass.ray query growth': word(
+    'ray query growth',
+    "Copies the ray query's page records into a larger buffer when the pages outgrow it, and clears those added; once a growth.",
+  ),
   'pass.hair strands': word(
     'hair strands',
     'Any pass of the hair strands: their simulation, shadows, voxels and drawing; rises with the strands.',
