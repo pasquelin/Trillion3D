@@ -23,10 +23,9 @@ import { PAGE_INFO } from '../../visibility/pageInfo.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { landWhenTold } from '../../materials/table/materialTable.fixture.ts'
+import { landWhenTold, sentFloats } from '../../materials/table/materialTable.fixture.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { failures, world } from '../prepare/sharedPages.fixture.ts'
-import { sentFloats } from '../../materials/table/materialTable.fixture.ts'
 
 test('a blended surface rewritten in place reaches its record at the values refresh', async () => {
   installGpuGlobals()
