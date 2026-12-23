@@ -38,6 +38,7 @@ import {
   CAUSTIC_QUADS,
   CAUSTIC_REACH_AT,
   CAUSTIC_REACH_BINDINGS as R,
+  CAUSTIC_REACH_KEPT,
   CAUSTIC_REACH_STEP,
   CAUSTIC_REACH_WORDS,
   CAUSTIC_ROW_VERTICES,
@@ -229,11 +230,11 @@ function sendPlan(held: Held) {
   if (waves || map) held.mapRevision++
 }
 
-/** A map drawn whole: every slice of every window. */
+/** A map drawn whole: every slice of every window, each kept for the images that then look for theirs. */
 const WHOLE = (() => {
   const words = new Uint32Array(CAUSTIC_REACH_WORDS),
     slices = CAUSTIC_SLICES.length,
-    { slices: listed, used } = CAUSTIC_REACH_AT
+    { slices: listed, used, kept } = CAUSTIC_REACH_AT
   for (let window = 0; window < CAUSTIC_WINDOWS; window++) {
     words.set(
       [CAUSTIC_ROW_VERTICES, slices * CAUSTIC_QUADS, window * CAUSTIC_WINDOW_VERTEX, 0],
@@ -241,6 +242,7 @@ const WHOLE = (() => {
     )
     for (let slice = 0; slice < slices; slice++) words[listed + window * slices + slice] = slice
     words[used + window] = (1 << slices) - 1
+    words.fill(CAUSTIC_REACH_KEPT, kept + window * slices, kept + (window + 1) * slices)
   }
   return words
 })()
@@ -253,7 +255,8 @@ function findReach(encoder: GPUCommandEncoder, kit: CausticKit, held: Held, dept
   const { rect } = held,
     // A group of 8 by 8 reads one pixel of each square of the step.
     side = 8 * CAUSTIC_REACH_STEP
-  encoder.clearBuffer(held.reachBuffer)
+  // The marks of the image before; how long each slice is kept stays.
+  encoder.clearBuffer(held.reachBuffer, CAUSTIC_REACH_AT.used * 4, CAUSTIC_WINDOWS * 4)
   const pass = encoder.beginComputePass(REACH_PASS)
   pass.setBindGroup(
     0,
@@ -325,12 +328,19 @@ export function planImageCaustics(
   const sun = lights[0],
     depth = rt.gpu.depthView
   if (sun?.type !== 'directional' || !depth) return
-  const ripples = imageRipples(rt, device),
-    kit = causticKit(device, !!ripples)
-  if (!compiledOrSwapped(device, kit.programs, rt.run.gate, CAUSE.programLanded)) return
-  let held = views.get(rt.gpu)
+  let ripples = imageRipples(rt, device),
+    kit = causticKit(device, !!ripples),
+    held = views.get(rt.gpu)
+  if (!compiledOrSwapped(device, kit.programs, rt.run.gate, CAUSE.programLanded)) {
+    // The waves alone, as the images before drew them, while the programs that add the ripples compile.
+    const plain = causticKit(device)
+    if (!ripples || held?.kit !== plain) return
+    kit = plain
+    ripples = undefined
+  }
   if (held?.device !== device) {
     views.set(rt.gpu, (held = makeHeld(device, kit)))
+    device.queue.writeBuffer(held.reachBuffer, 0, WHOLE)
     holding.add(rt)
   }
   const { image } = held

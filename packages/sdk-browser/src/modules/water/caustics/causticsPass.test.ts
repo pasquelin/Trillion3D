@@ -18,10 +18,14 @@ import {
   settleCaustics,
 } from './causticsPass.ts'
 import { lendWaterCaustics, planWaterCaustics } from './causticsLent.ts'
+import { lendWaterRipples } from '../ripples/ripplesLent.ts'
+import { ripplesFrontGroup } from '../ripples/ripples.ts'
+import { CAUSTIC_DRAW_BINDINGS } from './layout.ts'
 import { lookDown, sheet, wavesAt } from './plan.fixture.ts'
 
 installGpuGlobals()
 lendWaterCaustics(planImageCaustics)
+lendWaterRipples(ripplesFrontGroup)
 
 const suns = (type = 'directional') =>
   [{ type, direction: [0.48, -0.8, 0.36] }] as unknown as PagedShadowProjectionLight[]
@@ -157,4 +161,39 @@ test('its view closed, the caustics leave nothing on the device, nor in the byte
   destroyRetired(session.device)
   assert.equal(session.gpu.destroyed.length - before, 6)
   assert.equal(viewStateBytes(session.rt.gpu), 0)
+})
+
+test('suns the sampled lighting lights show no pattern: none is planned, what was made is given back', async () => {
+  const session = sessionOf()
+  await session.landed()
+  const before = session.gpu.destroyed.length
+  Object.assign(session.context, { sampledLights: true, sampledLightsDirectional: false })
+  assert.ok(session.ask(), 'the suns still lit by the pass that reads it')
+  session.context.sampledLightsDirectional = true
+  assert.equal(session.ask(), undefined)
+  destroyRetired(session.device)
+  assert.equal(session.gpu.destroyed.length - before, 6)
+})
+
+test('the ripples turned on: the pattern of the waves stays until the programs that add them landed', async () => {
+  const session = sessionOf()
+  await session.landed()
+  session.context.thinWaterRipples = true
+  Object.assign(session.rt.vis, { blendPipelines: { world: { ripples: true } } })
+  const rippled = () =>
+    session.gpu.bindGroups.some(({ entries }) => {
+      const at = new Map([...entries].map(({ binding, resource }) => [binding, resource]))
+      const waves = at.get(CAUSTIC_DRAW_BINDINGS.waves) as { buffer?: GPUBuffer } | undefined
+      return (
+        !!waves?.buffer?.label?.startsWith(WATER_CAUSTICS_PASS) &&
+        at.has(CAUSTIC_DRAW_BINDINGS.sampler)
+      )
+    })
+  for (let image = 0; image < 100 && !rippled(); image++) {
+    session.waves.waveModel.phase[0]! += 0.1
+    assert.ok(session.ask(), `image ${image}`)
+    assert.ok(session.image().length, `image ${image} drawn`)
+    await new Promise((done) => setImmediate(done))
+  }
+  assert.ok(rippled())
 })
