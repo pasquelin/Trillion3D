@@ -110,7 +110,8 @@ for (const factor of [1, 2]) {
           const at = (i === axis ? pixel + 0.5 : side / 2) / side
           return Math.min(Math.max(at, low[i]!), 1 - low[i]!)
         })
-        const behind = run.waterBehind(uv, 0, 0)
+        // The plane rises by one from a texel to the next: one surface, whose slope is said.
+        const behind = run.waterBehind(uv, 0, 1)
         const want = uv[axis]! * inCopy[axis]! + SHIFT + 0.5
         assert.ok(Math.abs((behind.depth as number) - want) < 1e-6, `${behind.depth} at ${pixel}`)
         for (const channel of run.waterBehindColor(uv, behind.weights))

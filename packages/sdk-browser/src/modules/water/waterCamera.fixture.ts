@@ -14,14 +14,20 @@ import {
 import { writeWaterParams } from './passes/waterGroups.ts'
 import { WATER_AT, WATER_PARAMS_WORDS } from './waterLayout.ts'
 
-/** The camera's height over the water, which lies at height zero. */
+/** The camera's height over the water unless said, which lies at height zero. */
 const EYE = 4
 
-/** The camera that looks `pitch` degrees down on a display of `display`, in perspective or in an orthographic view (`flat`). */
-export function waterCamera(pitch: number, display: readonly [number, number], flat = false) {
+/** The camera that looks `pitch` degrees down on a display of `display` from `high` metres over the water, in perspective or in an
+ *  orthographic view (`flat`). */
+export function waterCamera(
+  pitch: number,
+  display: readonly [number, number],
+  flat = false,
+  high = EYE,
+) {
   const [cos, sin] = [Math.cos(pitch * DEG2RAD), Math.sin(pitch * DEG2RAD)]
   // The columns: right, up, back, the place.
-  const world = [1, 0, 0, 0, 0, cos, -sin, 0, 0, sin, cos, 0, 0, EYE, 0, 1]
+  const world = [1, 0, 0, 0, 0, cos, -sin, 0, 0, sin, cos, 0, 0, high, 0, 1]
   const aspect = display[0] / display[1],
     box = { left: -2 * aspect, right: 2 * aspect, top: 2, bottom: -2 }
   const optics = { fov: 50, aspect, near: 0.1, far: 100, zoom: 1 }
