@@ -3,12 +3,13 @@
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
+import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
-import { pagedShadowSunsEntryWgsl } from '../projection/projectionEntryWgsl.ts'
+import { PENUMBRA_REACH_WGSL, SUN_TILE_WGSL } from '../projection/projectionEntryWgsl.ts'
 import { pagedShadowDenoiseMarkWgsl } from './denoiseTilesWgsl.ts'
 import { PENUMBRA_SIZE_OCTAVES, PENUMBRA_SIZE_STEPS, PENUMBRA_SUNS } from './denoiseWgsl.ts'
 
-const PROJECTION = pagedShadowSunsEntryWgsl()
+const PROJECTION = wgslModule(PENUMBRA_REACH_WGSL, SUN_TILE_WGSL)
 const MARKS = pagedShadowDenoiseMarkWgsl()
 
 /** What the projection found at a pixel under a sun: the share it keeps, its occluder's distance (0 or less for none), the point of
