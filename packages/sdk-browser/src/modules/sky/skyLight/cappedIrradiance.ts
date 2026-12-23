@@ -8,6 +8,7 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
+import type { askedPipelines } from '../../../lighting/deferred/askedPipelines.ts'
 import { writeBlock } from './captureInputs.ts'
 import { wholeCube } from './cubeViews.ts'
 import { SKY_CUBE_WGSL, SKY_SAMPLING_WGSL } from './cubeWgsl.ts'
@@ -43,7 +44,7 @@ ${HARMONICS_GROUP}${packHarmonics(CAPPED_IRRADIANCE_FIRST)}${capturedSum(CAPPED_
   [PI, SKY_CUBE_WGSL, SKY_SAMPLING_WGSL],
 )
 
-export const cappedIrradianceLayout = (device: GPUDevice) =>
+const cappedIrradianceLayout = (device: GPUDevice) =>
   device.createBindGroupLayout({
     entries: [
       computeUniformEntry(0, { minBindingSize: 16 }),
@@ -52,6 +53,17 @@ export const cappedIrradianceLayout = (device: GPUDevice) =>
       computeBufferEntry(3, 'storage', GPUShaderStage.COMPUTE),
     ],
   })
+
+/** The capped sum's layout and its stage, compiled by `compute`. */
+export function cappedIrradianceStage(
+  device: GPUDevice,
+  compute: ReturnType<typeof askedPipelines>['compute'],
+) {
+  const layout = cappedIrradianceLayout(device)
+  const label = 'Trillion3D sky light capped harmonics'
+  const module = device.createShaderModule({ label, code: CAPPED_IRRADIANCE_CODE })
+  return { layout, stage: compute(module, layout, CAPPED_IRRADIANCE_ENTRY, label) }
+}
 
 /** The light's colour over the intensity a probe's ray is held to, a channel each. */
 export type SkyRayCap = readonly [number, number, number]
@@ -62,21 +74,14 @@ export interface CappedProgram {
   readonly pipeline: () => GPUComputePipeline | undefined
 }
 
-/** What sums the capped light of a capture's cubes: the cap followed (`follow`), the cube the captured one was last made for (`filled`), whether
- *  a set waits for a sum under the cap of now (`owes`), and the sum (`encode`). */
-export function createCappedIrradiance(device: GPUDevice, program: CappedProgram) {
-  const words = new Uint32Array(4)
-  const floats = new Float32Array(words.buffer)
-  /** The cap of now, an object of its own at each change; none, no mirror reads the sum. */
-  let cap: SkyRayCap | undefined
-  /** The cap each set was last summed under. */
-  const summed: [SkyRayCap | undefined, SkyRayCap | undefined] = [undefined, undefined]
-  let whole: 0 | 1 | undefined
+/** What the capped sum binds: its block and a group a set, made at the first sum and again for other targets. */
+function cappedBindings(device: GPUDevice, program: CappedProgram) {
   let block: GPUBuffer | undefined
   let bound: { for: SkyLightTargets; groups: GPUBindGroup[] } | undefined
-  const groupsOf = (t: SkyLightTargets) => {
-    if (bound?.for === t) return bound.groups
+  /** The groups over `t`, and the block they read. */
+  const over = (t: SkyLightTargets) => {
     const buffer = (block ??= uniformBuffer(device, 'Trillion3D sky light capped block', 16))
+    if (bound?.for === t) return { block: buffer, groups: bound.groups }
     const source = wholeCube(t.captured)
     const groups = [0, 1].map((w) =>
       device.createBindGroup({
@@ -97,8 +102,28 @@ export function createCappedIrradiance(device: GPUDevice, program: CappedProgram
       }),
     )
     bound = { for: t, groups }
-    return groups
+    return { block: buffer, groups }
   }
+  return {
+    over,
+    dispose() {
+      block?.destroy()
+      block = bound = undefined
+    },
+  }
+}
+
+/** What sums the capped light of a capture's cubes: the cap followed (`follow`), the cube the captured one was last made for (`filled`), whether
+ *  a set waits for a sum under the cap of now (`owes`), and the sum (`encode`). */
+export function createCappedIrradiance(device: GPUDevice, program: CappedProgram) {
+  const words = new Uint32Array(4)
+  const floats = new Float32Array(words.buffer)
+  /** The cap of now, an object of its own at each change; none, no mirror reads the sum. */
+  let cap: SkyRayCap | undefined
+  /** The cap each set was last summed under. */
+  const summed: [SkyRayCap | undefined, SkyRayCap | undefined] = [undefined, undefined]
+  let whole: 0 | 1 | undefined
+  const bound = cappedBindings(device, program)
   return {
     follow(next: SkyRayCap | undefined) {
       if (!next) cap = undefined
@@ -117,17 +142,14 @@ export function createCappedIrradiance(device: GPUDevice, program: CappedProgram
     encode(pass: GPUComputePassEncoder, t: SkyLightTargets, w: 0 | 1) {
       floats.set(cap!)
       words[3] = capturedIrradianceMip(t.mips)
-      const group = groupsOf(t)[w]!
-      writeBlock(device, block!, 0, words)
+      const { block, groups } = bound.over(t)
+      writeBlock(device, block, 0, words)
       pass.setPipeline(program.pipeline()!)
-      pass.setBindGroup(0, group)
+      pass.setBindGroup(0, groups[w]!)
       pass.dispatchWorkgroups(1)
       summed[w] = cap
     },
-    dispose() {
-      block?.destroy()
-      block = bound = undefined
-    },
+    dispose: bound.dispose,
   }
 }
 export type CappedIrradiance = ReturnType<typeof createCappedIrradiance>
