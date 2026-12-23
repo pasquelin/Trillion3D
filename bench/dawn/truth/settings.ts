@@ -35,6 +35,10 @@ const TRUTH_MAXIMA = {
     shadowSamplesPerRayDirectional: 64,
     shadowRayCountLocal: 16,
     shadowSamplesPerRayLocal: 64,
+    // A sun's ray stops at this many times the receiver's distance to the eye. At the default 1.5 it misses an occluder
+    // further up, whose wide shadow the reference then draws lit or, the far occluder held across the near one's edge, dark: a
+    // plate 21 m over a wall seen from 8 m (#1497).
+    shadowMarchRayLengthScaleDirectional: 6,
     // The shadow maps' resolution and the levels of detail they take of the geometry.
     shadowCascadeMaxResolution: 8192,
     shadowResolutionLodBiasDirectional: -2,
