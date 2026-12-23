@@ -39,7 +39,7 @@ import {
 } from './own-names-terms.ts'
 import { ALLOWED, allow } from './own-names-allowed.ts'
 import { knownNames } from './cited-symbols.ts'
-import { foreignSymbolHits, placed, type Found, type Hit } from './own-names-hits.ts'
+import { encoded, foreignSymbolHits, placed, type Found, type Hit } from './own-names-hits.ts'
 import { countsOf, ratchet, type Counts } from './own-names-ratchet.ts'
 
 /** A word of an identifier or of prose: an acronym, or a small-letter run after at most one
@@ -49,9 +49,6 @@ const WORD = /(?:\p{Lu}\p{M}*)+(?![\p{Ll}\p{M}])|(?:\p{Lu}\p{M}*)?(?:\p{Ll}\p{M}
 /** What may part two words of one term: nothing (camel), `_`, `-`, spaces, or a line's break and
  *  the comment mark that opens the next line. */
 const JOINS = /^(?:[ _-]?|\s+|\s*\n\s*(?:\/\/[/!]?|\*|#+|>)\s*)$/
-/** A run this long of base-64 characters is encoded data, whose letters spell nothing. */
-const BLOB = /[A-Za-z0-9+/=]/
-const BLOB_LENGTH = 100
 
 /** Each term's spellings by their first word, the longest first. */
 const OPENERS = new Map<string, { term: Term; words: readonly string[] }[]>()
@@ -82,13 +79,6 @@ function gluer(glue: string) {
 const glued = gluer(`${NAME_GLUE}-`)
 /** Whether the one word at `start`..`end` is glued, as in a name of code, to `NAME_GLUE`. */
 const inCode = gluer(NAME_GLUE)
-
-/** Whether the word at `start`..`end` lies in a long run of base-64 characters. */
-function inBlob(text: string, start: number, end: number) {
-  while (start > 0 && BLOB.test(text[start - 1]!)) start--
-  while (end < text.length && BLOB.test(text[end]!)) end++
-  return end - start >= BLOB_LENGTH
-}
 
 /** The term whose words open at the word `first`, and where it ends, or null. */
 function termAt(
@@ -121,7 +111,7 @@ function termAt(
     const after = term.notBefore && next(end)
     if (after && JOINS.test(text.slice(end, after.index)))
       if (term.notBefore!.has(after[0].toLowerCase())) continue
-    if (inBlob(text, first.index, end)) continue
+    if (encoded(text, first.index, end)) continue
     return { name: term.name, end }
   }
   return null
@@ -175,10 +165,10 @@ export function ownNameHits(file: string, text: string): Hit[] {
     found.push({ index: match.index, term: CONSOLE_TERM })
   for (const { name, pattern } of PATTERN_TERMS)
     for (const match of text.matchAll(pattern))
-      if (!inBlob(text, match.index, match.index + match[0].length))
+      if (!encoded(text, match.index, match.index + match[0].length))
         found.push({ index: match.index, term: name })
   for (const match of text.matchAll(CODE_NAME))
-    if (!inBlob(text, match.index, match.index + match[0].length))
+    if (!encoded(text, match.index, match.index + match[0].length))
       found.push({ index: match.index, term: CODE_NAMES.get(match[0])! })
   return placed(file, text, found)
 }
