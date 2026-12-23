@@ -149,14 +149,41 @@ test('the transparents’ records are sent again as the water is set again, not 
   noted()
   morph.morphTargetInfluences[0] = 1
   draw()
-  assert.ok(noted(), 'once as it leaves its rest: its record says its box holds it no more')
-  morph.morphTargetInfluences[0] = 0.5
-  draw()
-  assert.ok(!noted())
+  assert.ok(!noted(), 'nor a morph that starts again from its rest')
   sea._declare({
     level: 0,
     waves: [{ direction: [1, 0], wavelength: 10, amplitude: 0.9, steepness: 0.5 }],
   })
   draw()
   assert.ok(noted(), 'higher waves, as many')
+})
+
+test('the transparents’ records are sent again once, as a soft body’s source first moves it', () => {
+  const world = new Matrix4(),
+    rec = { min: [-1, -1, -1], max: [1, 1, 1], packedRank: 0 } as unknown as PageRec,
+    softSource = {
+      rest: new Float32Array(9),
+      positions: new Float32Array(9),
+      normals: new Float32Array(9),
+      indices: new Uint32Array(0),
+      version: 1,
+      reach: 0,
+    },
+    mesh: { softSource?: typeof softSource } = {},
+    kinds = { deformation: { joints: [], targets: [], softVertices: 3 } },
+    frame = createDeformationFrame([deformedOf(mesh, kinds, world)]),
+    { rt } = deformationRuntime(world, frame, [unitRoot(world, rec)]),
+    { keyMoved } = rt.blendState,
+    notedAt = (reach: number) => {
+      Object.assign(softSource, { version: softSource.version + 1, reach })
+      keyMoved.from = Infinity
+      updateWebgpuDeformation(rt, CAM)
+      return keyMoved.from === 0
+    }
+  rt.blendState.blendGpu.push({} as BlendGpuItem)
+  updateWebgpuDeformation(rt, CAM)
+  mesh.softSource = softSource
+  assert.ok(!notedAt(0), 'joined, not moved')
+  assert.ok(notedAt(0.5), 'its box holds it no more')
+  assert.ok(!notedAt(0.8), 'and is said so once')
 })
