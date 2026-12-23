@@ -229,6 +229,8 @@ const waterCompositeWgsl =
  let slope=max(abs(dpdxFine(surfaceDepth)),abs(dpdyFine(surfaceDepth)));
  let specular=vec4f(textureLoad(waterSpecular,at,0))/255.0;
  if(specular.a<0.5||(uni.viewFlags&${FLAG_UNLIT_VIEW | FLAG_DIAGNOSTIC_VIEW}u)!=0u){discard;}
+ // The water the shading flagged is lit, of the physical model: what \`surfaceReflection\` asks before it reads the front layer.
+ surfaceModel=${MODEL_FLAG.physical}u;
  let surface=textureLoad(waterNormals,at,0);
  let P=waterWorldAt(position.xy,size,surfaceDepth);
  let V=normalize(uni.camPos.xyz-P*uni.camPos.w);
