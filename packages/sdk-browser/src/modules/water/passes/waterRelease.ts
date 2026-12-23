@@ -16,10 +16,19 @@ interface Life {
 }
 const lives = new WeakMap<WebgpuPagesRuntime, Life>()
 
-/** The idle time over: all that is held goes, outside any frame, waiting for no later submit, which a view at rest never makes. */
-function giveBack(rt: WebgpuPagesRuntime) {
+/** The idle time over: all that is held goes, outside any frame, waiting for no later submit, which a view at rest never makes. A water
+ *  back meanwhile, its image not drawn yet, keeps all: noted here, so that one gone again before that image starts the wait anew. */
+function giveBack(rt: WebgpuPagesRuntime, life: Life) {
+  if ((life.wanted = waterWanted(rt))) return
   releaseWater(rt)
   if (rt.gpu.device) destroyRetired(rt.gpu.device)
+}
+
+/** The record of the session's water, made at its first image with any. */
+function lifeOf(rt: WebgpuPagesRuntime) {
+  let life = lives.get(rt)
+  if (!life) lives.set(rt, (life = { wanted: false, idle: holdIdle() }))
+  return life
 }
 
 /**
@@ -30,15 +39,12 @@ function giveBack(rt: WebgpuPagesRuntime) {
  */
 export function followWater(rt: WebgpuPagesRuntime) {
   const wanted = waterWanted(rt)
-  let life = lives.get(rt)
-  if (!life) {
-    if (!wanted) return false
-    lives.set(rt, (life = { wanted: false, idle: holdIdle() }))
-  }
+  if (!wanted && !lives.has(rt)) return false
+  const life = lifeOf(rt)
   if (life.wanted !== wanted) {
     life.wanted = wanted
     if (wanted) life.idle.stop()
-    else life.idle.restart(() => giveBack(rt))
+    else life.idle.restart(() => giveBack(rt, life))
   }
   return wanted
 }

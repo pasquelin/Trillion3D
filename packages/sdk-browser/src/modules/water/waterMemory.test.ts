@@ -190,3 +190,21 @@ test('a session closed before the idle time ends leaves nothing to run after it'
     assert.equal(reads, 0, 'the wait was stopped')
   })
 })
+
+test('a water back before the idle time ends, its image late, loses nothing; gone again, it is given back', async (t) => {
+  await overWater(async (session) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const held = targetsHeld(session) + causticsHeld(session)
+    session.switchWater(false)
+    await session.draw(1)
+    t.mock.timers.tick(HOLD_IDLE_MS - 100)
+    session.switchWater(true)
+    t.mock.timers.tick(100)
+    assert.equal(targetsHeld(session) + causticsHeld(session), held, 'kept, no image drawn yet')
+    // Off again before any image showed it: the wait starts anew.
+    session.switchWater(false)
+    await session.draw(1)
+    t.mock.timers.tick(HOLD_IDLE_MS)
+    assert.equal(targetsHeld(session) + causticsHeld(session), 0)
+  })
+})
