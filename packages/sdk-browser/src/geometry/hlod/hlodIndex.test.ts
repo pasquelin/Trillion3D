@@ -98,6 +98,57 @@ test('every cell the partition asks for has its page open, and so have the cells
   assert.ok(open < 0.8 * all, `${open} entries open of ${all}`)
 })
 
+test('pages that land late, in any order and twice, open no cell without those over it, nor leave one', () => {
+  for (let seed = 1; seed <= ROUNDS; seed++) {
+    const random = mulberry32(seed),
+      world = drawnWorld(random),
+      { source, pulls, wished } = drawnPartition(world, random),
+      paged = pagedIndex(world, 6),
+      index = createHlodIndex(paged.slots, world.grids, pulls, source),
+      root = drawnRoot(random)
+    const sound = (when: string) => {
+      for (const { cell, parent } of index.entries.values())
+        assert.ok(parent < 0 || index.entries.has(parent), `seed ${seed}, ${when}: ${cell} alone`)
+    }
+    // Every page asked at each walk, one on its way asked again; some land between two walks.
+    const coming: Parameters<Parameters<typeof index.near>[2]>[0][] = []
+    let held: number[] = []
+    const walk = (at: number[], turns: number) => {
+      const { eye, axis } = inCellFrame(root, at, 0, [0, 0, -1]),
+        now = wished(eye, axis, [], 1, root)
+      for (let turn = 0; turn < turns; turn++) {
+        index.near(
+          eye,
+          held,
+          (page) => coming.push(page),
+          () => {},
+        )
+        sound('walked')
+        for (let k = coming.length * random(); k > 0; k--) {
+          const [page] = coming.splice(Math.floor(coming.length * random()), 1)
+          if (page) index.open(page, paged.read(page.slot))
+          sound('landed')
+        }
+        held = now.filter((cell) => index.entries.has(cell) && random() < 0.3)
+      }
+      return { eye, now }
+    }
+    for (let step = 0; step < 6; step++)
+      walk([within(random, -HALF, HALF), 50, within(random, -HALF, HALF)], 3)
+    // All landed: what the last view asks is there; far from it all, what is always held alone.
+    const { eye, now } = walk([0, 50, 0], 1)
+    for (const page of coming.splice(0)) index.open(page, paged.read(page.slot))
+    settle(index, paged, eye, held)
+    for (const cell of now) assert.ok(index.entries.has(cell), `seed ${seed}: ${cell} wished`)
+    const far = inCellFrame(root, [1e7, 0, 1e7], 0, [0, 0, -1]).eye,
+      fresh = createHlodIndex(paged.slots, world.grids, pulls, source)
+    settle(index, paged, far)
+    settle(fresh, paged, far)
+    const cells = (of: typeof index) => [...of.entries.keys()].sort((a, b) => a - b)
+    assert.deepEqual(cells(index), cells(fresh), `seed ${seed}: nothing left behind`)
+  }
+})
+
 /** Two pages of one cell each on one flat grid reached within 10 m, 100 m apart on x, and an actor
  *  always loaded over the first. */
 function twoPages() {
@@ -142,4 +193,20 @@ test('a grid range written while the world runs moves the reach, never which gri
   grid.range = 60
   settle(index, { read }, [50, 0, 0])
   assert.deepEqual([...index.entries.keys()].sort(), [0, 1, 2])
+})
+
+test('a page past its reach but kept lets go of the pages under it past their keep radius', () => {
+  const grids = [10, 100].map((range) => ({ cell: 10, range, level: 1, flat: true }))
+  const slot = (lists: string, range: number) =>
+    ({ lists, cells: 1, range, bounds: [0, 0, 0, 1, 1, 1] }) as unknown as WorldRootsSlot
+  const [over, under] = [slot('pages', 100), slot('cells', 10)]
+  const read = (at: WorldRootsSlot) =>
+    at === over
+      ? { slots: [under], entries: [] }
+      : { slots: [], entries: [{ cell: 0, parent: -1 } as WorldRootsEntry] }
+  const source = { farthest: ({ range }: Pick<PartitionGrid, 'range'>) => range, others: undefined }
+  const index = createHlodIndex([over], grids as unknown as PartitionGrid[], [null, null], source)
+  settle(index, { read }, [0, 0, 0])
+  assert.deepEqual([...index.entries.keys()], [0])
+  assert.deepEqual(settle(index, { read }, [-120, 0, 0]), [0], 'the page over it still kept')
 })
