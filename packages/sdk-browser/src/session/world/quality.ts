@@ -399,6 +399,7 @@ const SHADOWS_OFF =
  * Under `'auto'` the groups take the levels of the hardware benchmark's result
  * (`qualityHardware.ts`); the resolution stays the page's or the display's default; with none
  * kept, one run is made once the first image is shown, the groups at a safe level until it lands.
+ * `shadowsRun` says whether the world's shadows module runs: off, levels without shadows are not said.
  */
 export function createWorldQuality(
   settings: WorldSettings,
@@ -406,6 +407,7 @@ export function createWorldQuality(
   options: WorldQualityOptions = {},
   levels: QualityLevels = QUALITY_LEVELS,
   benchmark: QualityBenchmark = NO_BENCHMARK,
+  shadowsRun: () => boolean = () => true,
 ) {
   const writer = qualityWriter(settings, levels)
   // Checked as the world was made (`checkQualityOptions`).
@@ -415,7 +417,7 @@ export function createWorldQuality(
     bounds: new Map(),
   }
   const auto = () => state.preset === 'auto'
-  const hardware = qualityHardware(benchmark, () => auto() && writeFound())
+  const hardware = qualityHardware(benchmark, () => auto() && writePreset())
   const levelOf = (group: QualityGroup): QualityLevel =>
     auto() ? hardware.level(group) : (state.preset as QualityLevel)
   const groups = groupLevels(state, writer, levelOf)
@@ -425,16 +427,18 @@ export function createWorldQuality(
     for (const group of QUALITY_GROUPS) groups.settle(group, !state.bounds.has(group))
     if (auto()) hardware.look()
   }
-  /** `writePreset` for levels the benchmark found: said where they switch the shadows off, which
-   *  the page never asked and an image alone does not tell from a fault. */
-  const writeFound = () => {
-    const cast = settings.get('shadowQuality') !== 0
-    writePreset()
-    if (cast && settings.get('shadowQuality') === 0) log.warn(SHADOWS_OFF, hardware.indices())
-  }
+  // Said each time the level found switches the shadows off, whatever wrote it: the page never
+  // asked it, and an image alone does not tell it from a fault. What the page asks is its own: a
+  // value or a level (its `page` layer), or a bound that takes the shadows from the level found.
+  settings.watch('shadowQuality', (value) => {
+    if (value !== 0 || !auto() || settings.source('shadowQuality') === 'page' || !shadowsRun())
+      return
+    if (writer.full('shadows', levelOf('shadows')).shadowQuality === 0)
+      log.warn(SHADOWS_OFF, hardware.indices())
+  })
   const chosen = () => {
     state.preset = 'auto'
-    writeFound()
+    writePreset()
   }
   const quality = joined(
     presetAccessors(state, groups, writePreset),

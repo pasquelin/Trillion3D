@@ -1,6 +1,7 @@
 import type { MeasuredWorld } from '../explorer.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import type { WorldOptions } from './options.ts'
+import { shadowsRun } from '../../modules/shadows/world/engine.ts'
 import type { Guides } from '../../modules/guides/engine.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { joined, type UnionToIntersection } from '../../../../sdk-core/src/runtime/joined.ts'
@@ -145,6 +146,7 @@ export function worldSwitches(
     options.quality,
     QUALITY_LEVELS,
     made,
+    () => shadowsRun(held),
   )
   watchSettings(settings, runtime, invalidate)
   for (const family of Object.values(families))
