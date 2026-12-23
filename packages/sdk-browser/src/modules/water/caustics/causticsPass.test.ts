@@ -6,7 +6,10 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { PagedShadowProjectionLight } from '../../shadows/engine.ts'
 import { disposeViewStates, viewStateBytes } from '../../../frame/backend/state/viewState.ts'
 import { commitSubmitted, destroyRetired } from '../../../gpu/core/frameRetire.ts'
-import { WATER_CAUSTICS_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
+import {
+  WATER_CAUSTICS_PASS,
+  WATER_CAUSTICS_REACH_PASS,
+} from '../../../diagnostic/time/stage/passLabels.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { madeAlive } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
@@ -18,9 +21,10 @@ import {
   settleCaustics,
 } from './causticsPass.ts'
 import { lendWaterCaustics, planWaterCaustics } from './causticsLent.ts'
+import { causticKit } from './causticKit.ts'
 import { lendWaterRipples } from '../ripples/ripplesLent.ts'
 import { ripplesFrontGroup } from '../ripples/ripples.ts'
-import { CAUSTIC_DRAW_BINDINGS } from './layout.ts'
+import { CAUSTIC_DRAW_BINDINGS, CAUSTIC_REACH_AT, CAUSTIC_REACH_KEPT } from './layout.ts'
 import { lookDown, sheet, wavesAt } from './plan.fixture.ts'
 
 installGpuGlobals()
@@ -121,6 +125,23 @@ test('the map is drawn when the waves moved, and only then', async () => {
   assert.deepEqual(session.image(), DRAWN)
 })
 
+test('an image that stands still draws every slice, and leaves how long each is kept as it was', async () => {
+  const session = sessionOf()
+  await session.landed()
+  const { data } = session.gpu.buffers.find(({ label }) => label === WATER_CAUSTICS_REACH_PASS)!,
+    words = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4),
+    { kept, turn, used } = CAUSTIC_REACH_AT
+  assert.deepEqual([...words.subarray(kept, turn)], Array(8).fill(CAUSTIC_REACH_KEPT))
+  session.image()
+  // The slices no pixel showed for long, as the device leaves them, and its count of images.
+  words.fill(0, used, turn)
+  words[turn] = 41
+  session.ask()
+  assert.deepEqual(session.image(), WHOLE)
+  assert.deepEqual([...words.subarray(used, kept)], [15, 15])
+  assert.deepEqual([...words.subarray(kept)], [...Array(8).fill(0), 41])
+})
+
 test('an image that planned none reads none, whatever the image before drew', async () => {
   const session = sessionOf()
   await session.landed()
@@ -173,6 +194,16 @@ test('suns the sampled lighting lights show no pattern: none is planned, what wa
   assert.equal(session.ask(), undefined)
   destroyRetired(session.device)
   assert.equal(session.gpu.destroyed.length - before, 6)
+})
+
+test('a view opened on a water that ripples: the pattern of the waves alone until the programs that add them landed', async () => {
+  const session = sessionOf({ thinWaterCaustics: true, thinWaterRipples: true })
+  Object.assign(session.rt.vis, { blendPipelines: { world: { ripples: true } } })
+  // The programs that add the ripples never land.
+  const rippled = causticKit(session.device, true).programs
+  Object.defineProperty(rippled, 'ready', { get: () => false })
+  assert.ok(await session.landed())
+  assert.deepEqual(session.image(), DRAWN)
 })
 
 test('the ripples turned on: the pattern of the waves stays until the programs that add them landed', async () => {
