@@ -2,6 +2,11 @@
 // group itself, lent by the `water` family's code as it loads (`../passes/waterCode.ts`). Always loaded, and light.
 import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import {
+  computeSamplerEntry,
+  computeTextureEntry,
+  computeUniformEntry,
+} from '../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { STAGE } from '../waterLayout.ts'
 import { RIPPLE_BINDINGS as B } from './layout.ts'
@@ -25,8 +30,8 @@ export const ripplesFit = (device: GPUDevice | undefined, exclusion: boolean) =>
   !exclusion || (device?.limits?.maxSampledTexturesPerShaderStage ?? 16) > 16
 
 const entries = (): GPUBindGroupLayoutEntry[] => [
-  { binding: B.images, visibility: STAGE.fragment, texture: { viewDimension: '2d-array' } },
-  { binding: B.sampler, visibility: STAGE.fragment, sampler: {} },
+  computeTextureEntry(B.images, 'float', '2d-array', STAGE.fragment),
+  computeSamplerEntry(B.sampler, 'filtering', STAGE.fragment),
 ]
 
 /** The layout of the ripples' group, at `RIPPLE_GROUP` of the water's shading; and of the front layer's stage, with where they lie. */
@@ -36,10 +41,7 @@ export const waterRipplesLayout = oncePerDevice((device: GPUDevice) =>
 export const frontRipplesLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
     label: 'Trillion3D front ripples',
-    entries: [
-      ...entries(),
-      { binding: B.params, visibility: STAGE.fragment, buffer: { type: 'uniform' } },
-    ],
+    entries: [...entries(), computeUniformEntry(B.params, {}, STAGE.fragment)],
   }),
 )
 

@@ -6,14 +6,16 @@ import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
  * wider, slower to repeat, in its own direction. Their sum repeats nowhere: the ratio of the two tiles is no fraction, and neither
  * lies along the other. The water's fragment, the front layer and the caustics' map read the same slopes at the same point.
  */
-export const RIPPLE_FORMAT: GPUTextureFormat = 'rgba16float'
+
+/** The format of the water's own images, these and the caustics' map, whose levels one program makes (`../levels.ts`). */
+export const WATER_LEVELS_FORMAT: GPUTextureFormat = 'rgba16float'
 /** Texels a side of an image, the noises it holds, one a layer, and its levels, down to the texel that holds the mean. */
 export const RIPPLE_SIDE = 256
 export const RIPPLE_LAYERS = 2
 export const RIPPLE_LEVELS = 9
 export const RIPPLE_TEXTURE = {
   size: [RIPPLE_SIDE, RIPPLE_SIDE, RIPPLE_LAYERS],
-  format: RIPPLE_FORMAT,
+  format: WATER_LEVELS_FORMAT,
   mipLevelCount: RIPPLE_LEVELS,
 }
 /** The noises an image sums: the cells of each across the image, and the share of the slope it brings. */

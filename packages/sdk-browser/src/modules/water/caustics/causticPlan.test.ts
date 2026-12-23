@@ -25,7 +25,7 @@ test('nothing is planned without moving water in view, without a sun in it, nor 
   assert.equal(planCaustics(emptyPlan(), lookDown(pool, undefined, { fadeDepth: 0 })), false)
 })
 
-test('the pixels laid are those the water may cover, and all of them from within it', () => {
+test('the pixels read are those the water may cover, and all of them from within it', () => {
   const plan = emptyPlan()
   // Four metres under the eye of a 90° view, the pool's nearest face spans three quarters of the image.
   planCaustics(plan, lookDown([sheet(POOL, wavesAt(0))]))
@@ -56,7 +56,7 @@ test('a camera that moves less than a quad of the grid leaves the map as it was 
     far = at(1)
   assert.deepEqual(near.map, first.map)
   assert.deepEqual(near.waves, first.waves)
-  assert.notDeepEqual(near.view, first.view, 'the lay follows the eye')
+  assert.notDeepEqual(near.view, first.view, 'the reads follow the eye')
   assert.notDeepEqual(far.origin, first.origin)
 })
 

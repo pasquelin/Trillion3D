@@ -9,10 +9,10 @@ import { arrayLevelView } from '../../gpu/core/textureViews.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { WATER_LEVELS_FORMAT } from './ripples/layout.ts'
 
-/** The levels of the water's own images, the caustics' map and the ripples': arrays of this format, a texel of a level the mean
- *  of the four under it, so that every level keeps what the first holds. */
-export const WATER_LEVELS_FORMAT: GPUTextureFormat = 'rgba16float'
+// The levels of the water's own images, the caustics' map and the ripples': arrays of `WATER_LEVELS_FORMAT`, a texel of a level the
+// mean of the four under it, so that every level keeps what the first holds.
 const LEVEL_BINDINGS = { finer: 0, coarser: 1 } as const
 const SIDE = 8
 const LABEL = 'Trillion3D water levels'

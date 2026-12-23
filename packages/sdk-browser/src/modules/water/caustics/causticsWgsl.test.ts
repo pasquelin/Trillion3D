@@ -29,8 +29,7 @@ const POOL = [-6, 0, -6, 6, 0, 6]
 function planned(amplitude = 0.05) {
   const plan = emptyPlan()
   planCaustics(plan, lookDown([sheet(POOL, wavesAt(0, amplitude))]))
-  const { map, view } = plan,
-    words = wordsOf(view)
+  const { map, view } = plan
   const vec = (from: Float32Array, at: number, n: number) => [...from.subarray(at, at + n)]
   const causticMap = {
     slices: vec(map, M.slices, 4),
@@ -45,7 +44,6 @@ function planned(amplitude = 0.05) {
     pixel: vec(view, V.pixel, 2),
     level: view[V.level]!,
     fade: view[V.fade]!,
-    layer: words[V.layer]!,
   }
   return { plan, causticMap, causticView }
 }
@@ -261,7 +259,7 @@ test('the sun the caustics are made for is multiplied by them, at a point of the
   assert.equal(share(1, [100, -2, -30]), 1)
   // The stand-in of an image that drew none: uniforms of zeros.
   const zero = [0, 0, 0, 0]
-  const none = { foot: zero, eye: zero, pixel: zero, level: 0, fade: 0, layer: 0, camera: zero }
+  const none = { foot: zero, eye: zero, pixel: zero, level: 0, fade: 0, camera: zero }
   for (const P of [
     [0, 0, 0],
     [0, -3, 0],
