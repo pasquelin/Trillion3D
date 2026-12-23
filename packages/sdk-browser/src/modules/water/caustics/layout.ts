@@ -40,24 +40,15 @@ export const CAUSTIC_NEAR_WIDTH = 12
 /** Water's index of refraction. */
 export const WATER_INDEX = 1.333
 
-/** The bindings of the draw of the map, of its levels and of the lay into the sun's mask. */
+/** The bindings of the draw of the map, of what the image shows of it and of its levels. */
 export const CAUSTIC_DRAW_BINDINGS = { map: 0, waves: 1, reach: 2 } as const
 export const CAUSTIC_REACH_BINDINGS = { map: 0, view: 1, depth: 2, reach: 6 } as const
 export const CAUSTIC_LEVEL_BINDINGS = { finer: 0, coarser: 1 } as const
-export const CAUSTIC_LAY_BINDINGS = {
-  map: 0,
-  view: 1,
-  depth: 2,
-  caustics: 3,
-  linear: 4,
-  sunMask: 5,
-  reach: 6,
-} as const
 
 /** The floats of the map's uniform (`CausticMap` in WGSL), and where each part starts. */
 export const CAUSTIC_MAP_AT = { slices: 0, windows: 4, sun: 12, shear: 16, waves: 18 } as const
 export const CAUSTIC_MAP_FLOATS = 20
-/** The same of the lay's (`CausticView`). */
+/** The same of the view's (`CausticView`). */
 export const CAUSTIC_VIEW_AT = {
   toScene: 0,
   foot: 16,
@@ -67,7 +58,8 @@ export const CAUSTIC_VIEW_AT = {
   fade: 25,
   size: 26,
   rect: 28,
-  layer: 32,
+  camera: 32,
+  layer: 35,
 } as const
 export const CAUSTIC_VIEW_FLOATS = 36
 

@@ -9,9 +9,11 @@ import { cloudShadowBindEntries } from '../atmosphere/cloudShadowRead.ts'
 import { cloudShadowStandIn } from '../atmosphere/cloudShadowStandIn.ts'
 import { skyLightReadBindEntries, skyLightStandIn } from '../../modules/sky/read/engine.ts'
 import { lightProfileBindEntries } from '../lightProfile/profileBindings.ts'
+import { causticsStandIn } from '../../modules/water/engine.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import {
   DEFERRED_BINDINGS,
+  DEFERRED_CAUSTIC_BINDINGS,
   DEFERRED_CLOUD_SHADOW_BINDINGS,
   DEFERRED_LIGHT_PROFILE_BINDINGS,
   DEFERRED_CAPTURE_BINDINGS,
@@ -110,6 +112,7 @@ function litFeatures({ bounce, key }: LitSources) {
     contact: !key.contactless,
     sampled: !!key.sampled,
     volume: !!key.volumeShadow,
+    caustics: !!key.caustics,
     closures: bounce && !!key.closures,
   }
 }
@@ -233,6 +236,7 @@ function litLayouts(
     contact: boolean
     sampled: boolean
     volume: boolean
+    caustics: boolean
     /** The bounce program reads the view probes' history of every closure a pixel holds. */
     closures: boolean
   },
@@ -248,10 +252,13 @@ function litLayouts(
     contact,
     sampled,
     volume,
+    caustics,
     closures,
   } = f
   return {
-    sun: device.createBindGroupLayout({ entries: sunLayoutEntries(lobes, contact, volume) }),
+    sun: device.createBindGroupLayout({
+      entries: sunLayoutEntries(lobes, contact, volume, caustics),
+    }),
     local: device.createBindGroupLayout({
       entries: localLayoutEntries(lobes, profiled, contact, sampled, volume),
     }),
@@ -449,6 +456,8 @@ interface LitState {
   /** Whether the local lights' pass adds the light the sampled lighting left (`ContractKey.sampled`): it binds that light's texture. */
   readonly sampled: boolean
   /** Whether the passes of lights read the volumes' shadows (`ContractKey.volumeShadow`): they bind the packed buffer. */
+  /** Whether the sun's pass reads the caustics of the water (`ContractKey.caustics`): it binds their map. */
+  readonly caustics: boolean
   readonly volume: boolean
   /** Whether the bounce program reads the view probes' history of every closure a pixel holds (`ContractKey.closures`): it binds the two arrays. */
   readonly closures: boolean
@@ -677,6 +686,7 @@ function resolveLightInputs(
     contactBend: direct.contactBend ?? placeholders.contactBend,
     sampledLight: direct.sampledLight ?? placeholders.volumetricLight,
     volumeShadowMaps: direct.volumeShadowMaps ?? placeholders.volumeShadowMaps,
+    waterCaustics: direct.waterCaustics,
     toonTables: direct.toonTables ?? placeholders.toonTables,
   }
 }
@@ -784,6 +794,8 @@ function nameSunResources(p: LitState, r: Resolved) {
     named[n++] = r.contactBend.ranks
   }
   if (p.volume) named[n++] = r.volumeShadowMaps
+  // One object a view, its buffers and its map kept as long as it is.
+  if (p.caustics) named[n++] = r.waterCaustics
   cutNamed(named, n)
 }
 
@@ -1032,6 +1044,7 @@ function sunEntries(p: LitState, { pixel, shadows }: SharedBindings, r: Resolved
     ...cloudShadowBindEntries(DEFERRED_CLOUD_SHADOW_BINDINGS, r.cloudShadow),
     ...contactBendEntries(p, r),
     ...volumeShadowEntries(p, r),
+    ...causticEntries(p, r),
   ]
 }
 
@@ -1049,6 +1062,19 @@ const volumeShadowEntries = (p: LitState, r: Resolved) =>
   p.volume
     ? [{ binding: DEFERRED_BINDINGS.volumeShadow, resource: { buffer: r.volumeShadowMaps } }]
     : []
+
+/** The caustics of the water of a program that reads them. */
+function causticEntries(p: LitState, r: Resolved) {
+  if (!p.caustics) return []
+  const { map, view, texture, sampler, reach } = r.waterCaustics ?? causticsStandIn(p.device)
+  return namedEntries(DEFERRED_CAUSTIC_BINDINGS, {
+    map: { buffer: map },
+    view: { buffer: view },
+    texture,
+    sampler,
+    reach: { buffer: reach },
+  })
+}
 
 /** The light profiles' atlas and sampler of a program that reads them. */
 const profileEntries = (p: LitState, r: Resolved) =>

@@ -59,7 +59,12 @@ import { bounceRigOwed, litProbes, litView, wantsContractLighting } from './lit.
 import { tracesFrontLayer } from '../../lighting/reflections/settings.ts'
 import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { readViewProbeSetting } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
-import { waterExclusionVolumes, waterSeparates, waterTraces } from '../../modules/water/engine.ts'
+import {
+  waterCausticsOn,
+  waterExclusionVolumes,
+  waterSeparates,
+  waterTraces,
+} from '../../modules/water/engine.ts'
 import type { BlendVariant } from '../../blend/variant.ts'
 import { oitProgramsAsked } from '../../blend/oit/oitDevice.ts'
 import { settingsRevision } from '../../../../sdk-core/src/contracts/settingRules.ts'
@@ -253,6 +258,8 @@ function contractKey(
   key.captureless = !(pass === 'opaque' && cubeCapturesMade(rt))
   // The opaque passes read the shadows the density volumes cast while the scene has volumes that cast them.
   key.volumeShadow = pass === 'opaque' && volumeShadowsOn(rt)
+  // The opaque passes multiply their sun by the caustics of the water where the image may draw them.
+  key.caustics = pass === 'opaque' && waterCausticsOn(rt)
   // The opaque passes loop over a pixel's closures while the view's pixels hold several (`supportsMultipleClosures`).
   key.closures = pass === 'opaque' && supportsMultipleClosures(rt)
   // The sampled lighting lights the local lights (and the suns, if it is asked to) of the opaque passes once it is lighting them (`sampledLightsKey`).

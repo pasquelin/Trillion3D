@@ -1,17 +1,24 @@
-// The caustics as the shadow maps' projection takes them (`modules/shadows/pagedShadow/frame/pagedShadowProject.ts`), one of the
-// shadows it lays into the suns' mask: lent by the `water` family's code as it loads (`../passes/waterCode.ts`), none before.
-// Always loaded: a world without water fetches none of the code.
+// The caustics as the shadow maps' projection plans them (`modules/shadows/pagedShadow/frame/pagedShadowProject.ts`), for the
+// first sun it projects: lent by the `water` family's code as it loads (`../passes/waterCode.ts`), none before. Always loaded: a
+// world without water fetches none of the code.
+import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { waterWanted } from '../waterTargets.ts'
-import type { causticContributor } from './causticsPass.ts'
+import type { planImageCaustics } from './causticsPass.ts'
 
-type Caustics = typeof causticContributor
+type Plan = typeof planImageCaustics
 
 /** What the code lent, none before it arrived. */
-let lent: Caustics | undefined
+let lent: Plan | undefined
 
-/** Lends the code's contributor: told once, by the code as its family loads it. */
-export const lendWaterCaustics = (caustics: Caustics) => void (lent = caustics)
+/** Lends the code's plan: told once, by the code as its family loads it. */
+export const lendWaterCaustics = (plan: Plan) => void (lent = plan)
 
-/** The caustics of the image (`causticContributor`); none while the code is absent, the view draws no water. */
-export const waterCaustics: Caustics = (rt, device, cam, projection, lights) =>
-  waterWanted(rt) ? lent?.(rt, device, cam, projection, lights) : undefined
+/** Plans the caustics of the image (`planImageCaustics`); nothing while the code is absent or the view draws no water. */
+export const planWaterCaustics: Plan = (rt, device, cam, projection, lights) => {
+  if (waterWanted(rt)) lent?.(rt, device, cam, projection, lights)
+}
+
+/** Whether the sun's pass holds the read of the caustics (`ContractKey.caustics`): asked for, over water the view may draw. */
+export const waterCausticsOn = (rt: WebgpuPagesRuntime) =>
+  !!readThinWaterSetting(rt, 'thinWaterCaustics') && waterWanted(rt)

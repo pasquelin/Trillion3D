@@ -38,6 +38,9 @@ export type ContractKey = {
   /** The image holds the shadows the density volumes cast (`densityVolumesShadows` on, a volume in the scene): the opaque lit
    *  passes read them (`beerShadowReadWgsl.ts`) and bind their buffer. Left out, false: no read, no binding. */
   volumeShadow?: boolean
+  /** The image may draw water whose waves gather the sun's light on the floor (`thinWaterCaustics`): the sun's pass multiplies its sun by them
+   *  (`causticsReadWgsl.ts`) and binds their map. Left out, false: no read, no binding. */
+  caustics?: boolean
   /** The view's pixels hold several closures (`supportsMultipleClosures`): the opaque lit passes loop over a pixel's closures and sum them by coverage
    *  (`closureTail`, `litSurfaceWgsl.ts`). Left out, false: the passes light the one closure, their text unchanged. Kept by the twin, as `sampled` is. */
   closures?: boolean
@@ -69,6 +72,7 @@ export const CUTS: readonly Cut[] = [
   'volumeShadow',
   'captureless',
   'closures',
+  'caustics',
 ]
 /** The bit of cut `name` in a set, read off `CUTS`'s order. */
 const cutBit = (name: Cut) => 1 << CUTS.indexOf(name)
@@ -109,6 +113,7 @@ export const FULL_CONTRACT: Readonly<ContractKey> = {
   sampledSun: false,
   volumeShadow: false,
   closures: false,
+  caustics: false,
 }
 
 /** The set of cuts `key` makes; `lobed`, when given, says the lobe cut in its place. Read by every
