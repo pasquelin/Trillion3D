@@ -23,7 +23,7 @@ function bytesOf(ranges: readonly string[]) {
 }
 
 test('an open reads the table, the index and the heads of its tops, no more', async (t) => {
-  const { roots, ranges, entries, slots, header } = await world(t)
+  const { roots, ranges, entries, slots } = await world(t)
   const tops = entries.filter(({ parent, clusters }) => parent < 0 && clusters > 0)
   const asked = [...slots, ...tops.map(({ head }) => head)]
   assert.equal(
