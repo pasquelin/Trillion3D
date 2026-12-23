@@ -280,8 +280,7 @@ test('a mover’s trail stales the coarse pages a static box stales, in the maps
 // takes its turn instead.
 test('the box of a cluster whose finer group came in tells the pages it touches, and stales none', () => {
   const is = run(INVALIDATION, STALE_NAMES, logged(INVALIDATION))
-  let told = 0,
-    local = 0
+  const told = { sun: 0, local: 0 }
   for (let k = 0; k < CASES / 4; k++) {
     const { pd, inst } = invalidationCase(k)
     const writes = (flags: number) => {
@@ -294,9 +293,8 @@ test('the box of a cluster whose finer group came in tells the pages it touches,
         ? []
         : writes(layer).map(([x, y]) => [x, y, PAGED_SHADOW_META_FINER])
       assert.deepEqual(writes(layer | PAGED_SHADOW_BOX_FINER), expected, `case ${k}`)
-      told += expected.length
-      if (pd.lightKind !== LIGHT_KIND_DIRECTIONAL) local += expected.length
+      told[pd.lightKind === LIGHT_KIND_DIRECTIONAL ? 'sun' : 'local'] += expected.length
     }
   }
-  assert.ok(told > local && local > 0, `${told} pages told, ${local} of a local light's maps`)
+  assert.ok(told.sun > 0 && told.local > 0, `pages told: ${JSON.stringify(told)}`)
 })
