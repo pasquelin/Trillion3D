@@ -1,5 +1,7 @@
 // What the proof of the water's targets draws and predicts from: shared by its page, which builds the worlds, and the
 // test, which holds the image with the water to the one without it.
+import { perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
+import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { DEFAULT_CAMERA_FOV } from '../../../packages/sdk-core/src/world/camera/camera.ts'
 
 type Rgb = readonly [number, number, number]
@@ -27,11 +29,11 @@ export const WATER = { height: 2, absorption: [0.002, 0.001, 0.0005] as Rgb, ind
 /** What is left of the floor's light through the water, at the place (`x`, `y`) of the image from its middle, in halves of its height:
  *  the way along the pixel's ray, then the fall from the floor to its surface (`waterVolume`). */
 export function throughAt(x: number, y: number) {
-  const slant = Math.hypot(1, x * HALF_VIEW, y * HALF_VIEW)
+  const slant = length3(1, x * HALF_VIEW, y * HALF_VIEW)
   return WATER.absorption.map((a) => Math.exp(-(slant + 1) * a * WATER.height * 100))
 }
 /** Half the camera's view, as a slope. */
-const HALF_VIEW = Math.tan((DEFAULT_CAMERA_FOV * Math.PI) / 360)
+const HALF_VIEW = perspectiveSlope(DEFAULT_CAMERA_FOV)
 
 /** A case: the water's settings, the display it is drawn on (`corner` where it names none), the scale the world is held
  *  at first — one whose targets are the same, 192 × 144 — and whether a fog lies over the scene. */

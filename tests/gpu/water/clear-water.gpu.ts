@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { soundPageProof, type PageProofResult } from '../../kit/device/enginePageProof.ts'
 import { srgbToLinear } from '../../../packages/math/src/color/color.ts'
+import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import {
   BAR,
@@ -82,7 +83,7 @@ function pebbleFailures(wet: Shown, dry: Shown, kase: ClearWaterCase) {
       shift = shiftOf(kase, kase.index, at),
       want = stood!.at.map((c, i) => c + shift[i]!)
     assert.ok(stood!.light > 50, 'the dry pebble is seen')
-    const off = Math.hypot(got!.at[0]! - want[0]!, got!.at[1]! - want[1]!)
+    const off = length2(got!.at[0]! - want[0]!, got!.at[1]! - want[1]!)
     const whole = Math.abs(got!.light / stood!.light - 1) < 0.25
     return whole && off <= (kase.index === 1 ? TOLERANCE.pebble : TOLERANCE.bent)
       ? []

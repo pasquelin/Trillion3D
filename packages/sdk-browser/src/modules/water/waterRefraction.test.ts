@@ -9,6 +9,7 @@ import { viewProj } from '../../frame/backend/helpers.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { writeWaterParams } from './passes/waterGroups.ts'
 import { WATER_AT, WATER_PARAMS_WORDS } from './waterLayout.ts'
@@ -104,8 +105,8 @@ function seen(shot: Shot) {
     N = [Math.sin(lean * DEG2RAD), Math.cos(lean * DEG2RAD), 0]
 
   // The surface's depth across the pixel, as the fragment's derivatives give it.
-  const slope = Math.max(
-    ...[0, 1].map((axis) => {
+  const slope = maxOf(
+    [0, 1].map((axis) => {
       const beside = at.map((c, i) => c + (i === axis ? 1 / size[i]! : 0))
       return Math.abs(depthOf(meets(beside, 0)) - depthOf(P))
     }),
