@@ -26,13 +26,11 @@ import {
 } from '../../frame/prepare/worldRoot.ts'
 import { followLateActors } from '../../frame/prepare/lateActors.ts'
 import { catalogueRefusal } from '../../frame/prepare/catalogueGrowth.ts'
-import { appendSurfaceTextures, closed, joinCatalogued } from './webgpuAppend.ts'
+import { appendSurfaceTextures, closed, joinCatalogued, joinCopied } from './webgpuAppend.ts'
 import { SESSION_CLOSED as CLOSED } from '../engineSceneUpdates.ts'
 import { shut } from '../growth/growthOf.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
-import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import { prepareBlendGrowth } from '../../blend/growth.ts'
-import { byRenderOrder, pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
 import { graphsArriving } from '../../materials/graph/graphCompiler.ts'
 
 /** The join of a world DAG in flight on each session, settled whatever it answers: a second DAG
@@ -63,30 +61,6 @@ export async function addWebgpuWorldRoots(
   } finally {
     if (joining.get(rt) === settled) joining.delete(rt)
   }
-}
-
-/** The copies the actors of `roots` draw blended or transmissive, one per surface and placement, as an
- *  open makes them, held by the session; `undefined` when the device refuses what they are drawn by. */
-async function worldCopies(
-  rt: WebgpuPagesRuntime,
-  roots: ClusterRoot<PageRec>[],
-  pages: readonly PageRec[],
-) {
-  const copies = pagedBlendCopiesOf(roots, rt.setup.pagedBlendCopies).sort(byRenderOrder)
-  let ready = !copies.length
-  try {
-    ready ||= await prepareBlendGrowth(rt, rt.gpu.device!, copies, pages)
-  } finally {
-    // Refused or thrown: no join takes them.
-    if (!ready) dropCopies(rt, roots)
-  }
-  return ready ? copies : undefined
-}
-
-/** The copies of `roots`, of a join refused, held no more. Each join places its actors in worlds of
- *  its own (`placementsOf`): no other draws by them. */
-function dropCopies({ setup }: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>[]) {
-  for (const { world } of roots) setup.pagedBlendCopies.delete(world)
 }
 
 /** `addWebgpuWorldRoots` once the place is the DAG's: nothing else joins one meanwhile. */
@@ -123,24 +97,26 @@ async function joinWorldRoots(
   // Its actors' flattened materials read their atlases from its model's cache, as a source's do.
   for (const surface of hold.surfaces) await appendSurfaceTextures(rt, surface)
   if (closed(rt)) return CLOSED
-  const copies = await worldCopies(rt, drawn, into.allPages)
-  if (closed(rt)) return CLOSED
-  if (!copies) return 'the device refused the transparent pass'
-  // The cut its join makes packs its chain and links the placements to it (`worldChain`).
-  context.worldRoots = hold
-  let coming = true,
-    joined = false
-  const unfollow = followLateActors(rt, () => coming)
-  try {
-    const refused = await joinCatalogued(rt, into, copies)
-    joined = !refused
-    return refused
-  } finally {
-    coming = false
-    if (!joined) {
-      context.worldRoots = undefined
-      unfollow?.()
-      dropCopies(rt, drawn)
+  return joinCopied(rt, drawn, async (copies) => {
+    const ready =
+      !copies.length || (await prepareBlendGrowth(rt, rt.gpu.device!, copies, into.allPages))
+    if (closed(rt)) return CLOSED
+    if (!ready) return 'the device refused the transparent pass'
+    // The cut its join makes packs its chain and links the placements to it (`worldChain`).
+    context.worldRoots = hold
+    let coming = true,
+      joined = false
+    const unfollow = followLateActors(rt, () => coming)
+    try {
+      const refused = await joinCatalogued(rt, into, copies)
+      joined = !refused
+      return refused
+    } finally {
+      coming = false
+      if (!joined) {
+        context.worldRoots = undefined
+        unfollow?.()
+      }
     }
-  }
+  })
 }

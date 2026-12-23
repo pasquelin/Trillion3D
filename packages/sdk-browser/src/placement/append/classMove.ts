@@ -31,7 +31,7 @@ import {
   type AlphaChange,
 } from '../engineSceneUpdates.ts'
 import { shut } from '../growth/growthOf.ts'
-import { joinWebgpuSource, LET_GO } from './webgpuAppend.ts'
+import { joinWebgpuSource, LET_GO, rootsWait } from './webgpuAppend.ts'
 import { blendRefusal } from '../../blend/growth.ts'
 import { takeParked } from './classMoveParked.ts'
 import {
@@ -95,12 +95,12 @@ function askClassMove(rt: WebgpuPagesRuntime, source: DrawSource) {
 /** Whether `move`'s generation waits among the roots that join at the next image: its settle,
  *  not its join's end, takes it out of the moves. */
 const waiting = (rt: WebgpuPagesRuntime, move: ClassMove) =>
-  !!move.generation && !!rt.growth?.roots.includes(move.generation.roots[0])
+  !!move.generation && rootsWait(rt, move.generation.roots)
 
 /**
  * The new generation of `source` joins (`joinWebgpuSource`), told whether a later write overtook it
- * or its source left. Landed, its settle takes it (`classMoveSettle.ts`). Else it leaves the moves
- * with the copies it made: a close says nothing; let go, its source is moved again where the last
+ * or its source left. Landed, its settle takes it (`classMoveSettle.ts`). Else it leaves the moves,
+ * the copies it made gone with its join (`joinCopied`): a close says nothing; let go, its source is moved again where the last
  * write asks it; refused or thrown, the old class stays and the refusal is said by name.
  */
 async function joinGeneration(
@@ -117,8 +117,6 @@ async function joinGeneration(
   if (answer === undefined) return
   const moves = classMovesOf(rt)
   if (moves.get(source) === move) moves.delete(source)
-  // Its roots never join: the copies made for them leave the table keyed by their views.
-  for (const root of move.generation?.roots ?? []) rt.setup.pagedBlendCopies.delete(root.world)
   if (answer === CLOSED) return
   if (answer !== LET_GO) return tellClassKept(rt, source, answer)
   // Overtaken: moved again where the last write asks it, unless its source left.

@@ -247,17 +247,44 @@ export async function joinWebgpuSource(
   if (!(await grantDepthLayers(rt, device, into.allPages)))
     return 'the device refused the slots of its coplanar layers'
   if ((end = ended())) return end
-  // The copies it draws blended or transmissive, ordered as the open orders them.
-  const copies = pagedBlendCopiesOf(into.roots, setup.pagedBlendCopies).sort(byRenderOrder)
-  watch?.collected(into, copies)
-  if (!(await prepareBlendGrowth(rt, device, copies, into.allPages)))
-    return 'the device refused the transparent pass'
-  if ((end = ended())) return end
-  // The deformation stage, and the float geometries its pages read, for what moves or is rewritten.
-  if (!(await prepareDeformationGrowth(rt, device, into.roots, into.allPages)))
-    return 'the deformation stage or the float pool was refused'
-  if ((end = ended())) return end
-  return joinCatalogued(rt, into, copies, watch && (() => watch.overtaken()))
+  return joinCopied(rt, into.roots, async (copies) => {
+    watch?.collected(into, copies)
+    if (!(await prepareBlendGrowth(rt, device, copies, into.allPages)))
+      return 'the device refused the transparent pass'
+    if ((end = ended())) return end
+    // The deformation stage, and the float geometries its pages read, for what moves or is rewritten.
+    if (!(await prepareDeformationGrowth(rt, device, into.roots, into.allPages)))
+      return 'the deformation stage or the float pool was refused'
+    if ((end = ended())) return end
+    return joinCatalogued(rt, into, copies, watch && (() => watch.overtaken()))
+  })
+}
+
+/** Whether `roots`, of one join, wait for the cut that takes them (`joinGrownRoots`). */
+export const rootsWait = (rt: WebgpuPagesRuntime, roots: Collected['roots']) =>
+  !!roots.length && !!rt.growth?.roots.includes(roots[0])
+
+/**
+ * `join` of `roots`, told the copies they draw blended or transmissive, ordered as an open orders
+ * them and held by the session beside its own (`pagedBlendCopies`). Refused or thrown, it leaves
+ * none there, unless its roots wait already: each join places its roots in worlds of its own
+ * (`placementsOf`), so no other draws by them.
+ */
+export async function joinCopied(
+  rt: WebgpuPagesRuntime,
+  roots: Collected['roots'],
+  join: (copies: BlendCopy[]) => Promise<string | undefined>,
+) {
+  const { pagedBlendCopies } = rt.setup
+  let landed = false
+  try {
+    const refused = await join(pagedBlendCopiesOf(roots, pagedBlendCopies).sort(byRenderOrder))
+    landed = !refused
+    return refused
+  } finally {
+    if (!landed && !rootsWait(rt, roots))
+      for (const { world } of roots) pagedBlendCopies.delete(world)
+  }
 }
 
 /** A model's manifest was read for a world whose session runs: what its content will need is asked
