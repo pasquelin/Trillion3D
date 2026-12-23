@@ -18,8 +18,8 @@
  *   (`CoarserPull.reach`);
  * - the eyes are in the cells' frame, as the cells' tests read them.
  * A page reached everywhere — the actors always loaded — is always held. The cook has a cell's page
- * reach wherever the pages of the cells under it do (`cell_index.rs`), so a cell never comes, nor
- * stays, without those over it.
+ * reach wherever the pages of the cells under it do (`cell_index.rs`); and as the pages arrive in any
+ * order, a cell whose page is read is open only with the one over it (`createOpenCells`).
  *
  * Cost: per walk, O(pages met) and O(cells held · levels); held, the entries of the pages open.
  */
@@ -28,14 +28,17 @@ import type {
   WorldRootsSlot,
 } from '../../../../sdk-core/src/manifest/worldRootsIndex.ts'
 import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import type { CoarserPull } from '../partition/coarser.ts'
 import { keepRadius, sourcesDistance } from '../partition/reach.ts'
 import type { StreamingSource } from '../partition/source.ts'
 
-/** A page of the index: what names it and, once read, the pages it lists and its cells' entries. */
+/** A page of the index: what names it and, once read, the pages it lists and its cells' entries.
+ *  `gone` once the page that lists it closed: another is made of its slot when that one is read again. */
 export type HlodIndexPage = {
   slot: WorldRootsSlot
+  gone?: boolean
   body?: { pages: HlodIndexPage[]; entries: readonly WorldRootsEntry[] }
 }
 
@@ -57,6 +60,42 @@ function createReach(
       if (cooked[at] <= range)
         reach = Math.max(reach, source.farthest(grids[at]) + (pulls[at]?.reach ?? 0))
     return reach
+  }
+}
+
+/** The cells of the pages read, each open while the cell over it is: a page read before its cells'
+ *  parents' waits for them, and a cell that closes closes those in it, back with it. */
+function createOpenCells() {
+  const entries = new Map<number, WorldRootsEntry>(),
+    /** Every cell read, open or not, by its parent. */
+    under = new Map<number, Set<WorldRootsEntry>>()
+  const enter = (entry: WorldRootsEntry) => {
+    const { cell, parent } = entry
+    if (entries.has(cell) || (parent >= 0 && !entries.has(parent))) return
+    entries.set(cell, entry)
+    under.get(cell)?.forEach(enter)
+  }
+  const leave = (cell: number, closed: (cell: number) => void) => {
+    if (!entries.delete(cell)) return
+    closed(cell)
+    under.get(cell)?.forEach((child) => leave(child.cell, closed))
+  }
+  return {
+    entries: entries as ReadonlyMap<number, WorldRootsEntry>,
+    /** A page of the cells `read` opened. */
+    add(read: readonly WorldRootsEntry[]) {
+      for (const entry of read) entryOf(under, entry.parent, () => new Set()).add(entry)
+      read.forEach(enter)
+    },
+    /** The page of the cells `read` closed, each cell that was open told `closed`. */
+    drop(read: readonly WorldRootsEntry[], closed: (cell: number) => void) {
+      for (const entry of read) {
+        const siblings = under.get(entry.parent)!
+        siblings.delete(entry)
+        if (!siblings.size) under.delete(entry.parent)
+      }
+      for (const { cell } of read) leave(cell, closed)
+    },
   }
 }
 
@@ -85,7 +124,7 @@ export function createHlodIndex(
   source: Pick<StreamingSource, 'farthest' | 'others'>,
 ) {
   const top = slots.map(pageOf),
-    entries = new Map<number, WorldRootsEntry>(),
+    { entries, add, drop } = createOpenCells(),
     reachOf = createReach(grids, pulls, source),
     away = new Float64Array(1)
   const { keep, idle } = createKept(entries)
@@ -93,26 +132,29 @@ export function createHlodIndex(
     const { body } = page
     if (!body) return
     page.body = undefined
-    for (const { cell } of body.entries) {
-      entries.delete(cell)
-      closed(cell)
+    drop(body.entries, closed)
+    for (const under of body.pages) {
+      under.gone = true
+      close(under, closed)
     }
-    for (const under of body.pages) close(under, closed)
   }
   return {
-    /** The entries of the cells of the pages open, by the cells' ranks. */
-    entries: entries as ReadonlyMap<number, WorldRootsEntry>,
-    /** `page` is read: the slots it lists, and the entries. */
+    /** The entries of the cells open, by their ranks: never one without those over it. */
+    entries,
+    /** `page` is read: the slots it lists, and the entries. Nothing for one read already, or whose
+     *  own was closed while it was on its way. */
     open(
       page: HlodIndexPage,
       read: { slots: readonly WorldRootsSlot[]; entries: readonly WorldRootsEntry[] },
     ) {
+      if (page.body || page.gone) return
       page.body = { pages: read.slots.map(pageOf), entries: read.entries }
-      for (const entry of read.entries) entries.set(entry.cell, entry)
+      add(read.entries)
     },
     /** Walks the pages from the camera's `eye` and the sources' own, in the cells' frame: each page
      *  reached and not read is told `unread`; each past its keep radius with neither a cell of `held`
-     *  nor one over it closes, its cells told `closed`. */
+     *  nor one over it closes, its cells told `closed`. One kept has the pages under it walked, which
+     *  lie no nearer and may close. */
     near(
       eye: ArrayLike<number>,
       held: Iterable<number>,
@@ -123,15 +165,10 @@ export function createHlodIndex(
       const stack = [...top]
       for (let page = stack.pop(); page; page = stack.pop()) {
         const reach = reachOf(page.slot.range)
-        if (reach < Infinity) {
-          sourcesDistance(away, 0, page.slot.bounds, eye, source.others)
-          if (away[0] > reach) {
-            if (away[0] > keepRadius(reach) && idle(page)) close(page, closed)
-            continue
-          }
-        }
-        if (!page.body) unread(page)
-        else appendAll(stack, page.body.pages)
+        sourcesDistance(away, 0, page.slot.bounds, eye, source.others)
+        if (away[0] > keepRadius(reach) && idle(page)) close(page, closed)
+        else if (page.body) appendAll(stack, page.body.pages)
+        else if (away[0] <= reach) unread(page)
       }
     },
   }
