@@ -55,13 +55,15 @@ the test answers, its share is the taps', to the bit (`trace/edgeTest.test.ts`,
 A texel is a third to two thirds of a pixel (the clipmap's level follows the screen), so a sun of no
 ray draws an edge one to two pixels wide at every distance from its occluder; the sun's disk (its
 `angularRadius`) widens it in proportion to that distance, by several pixels under a building or a
-tree, hard at the contact. The projection keeps each sun's occluder distance
-past its layer of the mask (`projection/projectionEntryWgsl.ts`, `frame/pagedShadowMask.ts` `occluders`), and
-before the lighting reads the mask a pass draws that penumbra in the screen
-(`denoise/penumbraWgsl.ts`, on the denoise's tile list, whatever `shadowDenoise` says): for each
-pixel near an edge, a search over a spiral out to a tile's width averages the distances of the
-shadowed pixels of its plane whose penumbra reaches it, the penumbra's half width across the light is
-that mean times the tangent of the sun's angular radius, and the share is the mean over that disk
-across the light, read on the receiver's plane alone. A disk under half a pixel leaves the edge as
-the filter drew it; nothing in it is random. Without it the jittered pixels read every edge, and a
+tree, hard at the contact. The projection tells, a word a tile, how far the widest penumbra of its
+pixels reaches in the screen, from the occluder's distance and the tangent of the sun's angular
+radius (`projection/projectionEntryWgsl.ts`, `SUN_TILE_WGSL`); the tiles one reaches are listed
+(`denoise/denoiseTilesWgsl.ts`), and their pixels read the disk itself in the map
+(`trace/traceDiskWgsl.ts`, `projection/sunDisksProjection.ts`), before any other shadow is laid into the
+mask. From the receiver's point, half lines of the disk cross the map: a texel at `r` across the light
+whose occluder stands `h` above hides the disk at `r / (h · tan a)` of its radius. The share is what the
+union of the texels leaves, never a mean of heights: where two occluders of different heights meet, or
+leave a slit of light between them, each keeps its own penumbra (`trace/traceDisk.test.ts`, against the
+exact integral of the disk). A penumbra under half a pixel leaves the edge as the filter
+drew it. Without it the jittered pixels read every edge, and a
 wire's or a branch's thin shadow, as sharp as the geometry's, a step that crawls along them.
