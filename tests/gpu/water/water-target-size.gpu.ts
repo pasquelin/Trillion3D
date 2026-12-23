@@ -54,8 +54,7 @@ function failuresOf(wet: Shown, dry: Shown) {
     [width! - 1, 0],
     [0, 0],
   ] as const) {
-    const [across, down] = [(2 * x + 1 - width!) / height!, (2 * y + 1) / height! - 1],
-      through = throughAt(across!, down!)
+    const through = throughAt((2 * x + 1 - width!) / height!, (2 * y + 1) / height! - 1)
     expect(
       x,
       y,
