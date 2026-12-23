@@ -19,7 +19,7 @@ export type BloomTargets = ReturnType<typeof createBloomTargets>
  * composition reads —, so one set serves them all, as many blooms as the chain holds. Their
  * sizes follow the scene's half-size image; the images are made as the first bloom asks and kept
  * while the size holds. The convolution's images (`convolution`) and the dirt mask (`dirtMask`)
- * are made when a bloom draws one, and given back when none does.
+ * are made when a bloom draws one, and given back when none does; so are the blurs' (`freeBlurs`).
  */
 export function createBloomTargets(device: GPUDevice) {
   const chain = createDownsampleChain(device, BLOOM_PASS)
@@ -29,11 +29,17 @@ export function createBloomTargets(device: GPUDevice) {
   const convolution = createConvolutionTargets(device)
   const setup = sizedImage(device, BLOOM_PASS, HDR_FORMAT, attachmentUsage())
   const dirt = createDirtMask(device)
+  const freeBlurs = () => {
+    for (let level = 0; level < BLOOM_LEVEL_COUNT; level++)
+      if (stages[level].bytes) stages[level].dispose()
+  }
   return joined({
     /** The chain under the setup's image: the levels 1 to 5. */
     chain,
     /** The two targets of each level's blur, finest first. */
     stages,
+    /** The blurs' targets given back: no bloom draws a Gaussian glow. */
+    freeBlurs,
     /** The image the setup writes, a half-size image of `width × height` texels, made again when
      *  the size moves. */
     setupView: setup.view,
@@ -60,7 +66,7 @@ export function createBloomTargets(device: GPUDevice) {
     dispose() {
       setup.release()
       chain.dispose()
-      for (let level = 0; level < BLOOM_LEVEL_COUNT; level++) stages[level].dispose()
+      freeBlurs()
       convolution.dispose()
       dirt.release()
     },
