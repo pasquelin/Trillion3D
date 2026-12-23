@@ -43,9 +43,12 @@ import { wgslBlock, type WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
 
 /** The instance flags: its box is cached as dynamic (its casters already moving), else as static; it
  *  is a mover's trail (\`CAST_TRAIL\`, \`../../../lighting/shadows/casters/castChanges.ts\`), staled for the pages that kept their
- *  dynamic layer as the mover passed. */
+ *  dynamic layer as the mover passed; it is a cluster's whose finer group came in (\`CAST_FINER\`), told to
+ *  the pages it touches: those that wait for one are drawn again, the others keep their cache
+ *  (\`pagedShadowCarryPages\`). */
 const PAGED_SHADOW_BOX_MOVING = 1,
-  PAGED_SHADOW_BOX_TRAIL = 2
+  PAGED_SHADOW_BOX_TRAIL = 2,
+  PAGED_SHADOW_BOX_FINER = 4
 
 /** Group 0: the previous frame's paged shadow map state */
 export const PAGED_SHADOW_INVALIDATION_SPECS: readonly PagedShadowBindingSpec[] = [
@@ -68,7 +71,7 @@ const PAGED_SHADOW_INVALIDATION_INSTANCE_WGSL = wgslBlock(
   [],
   `
 struct PagedShadowInvalidationInstance{centre:vec3f,flags:u32,axisX:vec3f,views:u32,axisY:vec3f,offsetBits:u32,axisZ:vec3f,offsetDisableSq:f32,}
-${wgslConsts({ PAGED_SHADOW_BOX_MOVING, PAGED_SHADOW_BOX_TRAIL, MOBILITY_OFFSET_ALWAYS, MOBILITY_OFFSET_INVALIDATES })}
+${wgslConsts({ PAGED_SHADOW_BOX_MOVING, PAGED_SHADOW_BOX_TRAIL, PAGED_SHADOW_BOX_FINER, MOBILITY_OFFSET_ALWAYS, MOBILITY_OFFSET_INVALIDATES })}
 `,
 )
 
@@ -145,10 +148,13 @@ fn pagedShadowStaleBoxPages(pd:PagedShadowProjectionData,inst:PagedShadowInvalid
   unitExtent,pd.lightViewToClip,isOrtho,nearClip);
  var pixelRadius=pagedShadowClipRadius(isOrtho,boxRadius,shiftedCenter,pd.lightViewToClip)*f32(PAGED_SHADOW_LEVEL0_TEXELS);
  if(!cull.inMapView){return;}
+ let finer=(inst.flags&PAGED_SHADOW_BOX_FINER)!=0u;
  // A map of one page (a distant light's: its last mip alone) has that page's static layer staled and
  // is done. Over a receiver cover only a box cached as static reaches here (a dynamic one returned
  // above); without a cover a box of either layer does.
  if(pd.distant){
+  // Its turn in the schedule draws the finer level, no stale.
+  if(finer){return;}
   let lastMip=PAGED_SHADOW_MIPS-1u;
   pagedShadowMarkStale(pagedShadowTableEntryAt(pagedShadowTableLevelOrigin(pd.handle,lastMip),lastMip,vec2u(0u,0u)),PAGED_SHADOW_META_STATIC_STALE);
   return;
@@ -187,7 +193,7 @@ fn pagedShadowStaleBoxPages(pd:PagedShadowProjectionData,inst:PagedShadowInvalid
      if((pageMarks&told)==wantedBits&&pagedShadowHzbPageSeen(pd.handle,mip,hzbRect,x,y)){
       // Not through the page table: pages not requested last frame are not in it, but still
       // hold cached data. The next page address remap picks the bits up.
-      pagedShadowMarkStale(markCell,staleBits);
+      pagedShadowMarkStale(markCell,select(staleBits,PAGED_SHADOW_META_FINER,finer));
      }
     }
    }

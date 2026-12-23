@@ -225,9 +225,11 @@ fn pagedShadowCarryPages(@builtin(global_invocation_id) index:vec3u){
   }
  }
  if(keepsPage){
-  // The stale bits the invalidation set on last frame's requests join the page's words.
+  // The stale bits the invalidation set on last frame's requests join the page's words, the finer
+  // level come in with them, on a page that waits for one alone.
   let prevRequest=pagedShadowPrevPageRequestsLoad(pagedShadowTableIndex(prevEntry.tableXY));
-  let staleBits=prevRequest&PAGED_SHADOW_META_ANY_STALE;
+  let awaited=select(0u,PAGED_SHADOW_META_FINER,(prevInfo.flags&PAGED_SHADOW_META_DEFERRED)!=0u);
+  let staleBits=prevRequest&(PAGED_SHADOW_META_ANY_STALE|awaited);
   if(staleBits!=0u){
    pagedShadowPoolPageInfo[poolIndex].flags=prevInfo.flags|staleBits;
   }
@@ -246,7 +248,7 @@ const requestMaskOf = (prefiltered: boolean) =>
   prefiltered ? 'PAGED_SHADOW_PAGE_AUX_MASK' : 'PAGED_SHADOW_PAGE_FINE'
 
 /** The keep rule's invalidations: what a requested page holds of them, as the marks it is drawn
- *  with, and whether a deferred one keeps its mark. */
+ *  with. */
 const keepInvalidationText = (requestMask: string) => /* wgsl */ `
 const PM_REQUEST_MASK:u32=${requestMask};
 /** A page whose dynamic invalidations are held: one of a map of one page (a distant light's), which
@@ -257,30 +259,23 @@ fn pmSkipDynamic(prevMeta:u32,requestFine:u32,projection:PagedShadowProjectionDa
  let keepDynamic=requestFine==0u&&projection.coarseDynamicCached;
  return projection.distant||(keepDynamic&&!staticStale);
 }
-fn pmKeepInvalidated(prevMeta:u32,requestFine:u32,projection:PagedShadowProjectionData)->vec2u{
+fn pmKeepInvalidated(prevMeta:u32,requestFine:u32,projection:PagedShadowProjectionData)->u32{
  let staticStale=(prevMeta&PAGED_SHADOW_META_STATIC_STALE)!=0u&&!projection.distant;
- // The debug switch skips the whole block: the invalidations the page holds are not applied, and a
- // deferred one keeps its mark.
+ // The debug switch skips the whole block: the invalidations the page holds are not applied.
  let skipInvalidation=pagedShadowPm.skipDynamicInvalidation!=0u;
  let dynamicHeld=pmSkipDynamic(prevMeta,requestFine,projection)||skipInvalidation;
  var marks=PAGED_SHADOW_PAGE_WANTED;
- var keepDeferred=false;
  if(!skipInvalidation&&staticStale){
   marks|=PAGED_SHADOW_PAGE_ANY_STALE;
  }else if(!dynamicHeld&&(prevMeta&PAGED_SHADOW_META_DYNAMIC_STALE)!=0u){
   marks|=PAGED_SHADOW_PAGE_DYNAMIC_STALE;
  }
- // An invalidation that waits (a cluster drawn coarser for want of its finer level) is carried
- // out within the frame's budget, both layers; over it, the page keeps the mark and tries again.
- if((prevMeta&PAGED_SHADOW_META_DEFERRED)!=0u){
-  if(dynamicHeld){
-   keepDeferred=true;
-  }else if(pagedShadow.deferredBudget<0){
+ // A page a cluster was drawn into for want of its finer level waits until that level comes in: it
+ // is then drawn again, both layers, within the frame's budget; over it, it tries again. A coarse page
+ // that keeps its dynamic layer is drawn again as for a static change: what it shows stands still.
+ if((prevMeta&PAGED_SHADOW_META_FINER)!=0u&&!skipInvalidation&&!projection.distant){
+  if(pagedShadow.deferredBudget<0||(pagedShadow.deferredBudget>0&&atomicAdd(&pagedShadowRasterMarks[pagedShadow.poolPages*PAGED_SHADOW_DIRTY_SLICES],1u)<u32(pagedShadow.deferredBudget))){
    marks|=PAGED_SHADOW_PAGE_ANY_STALE;
-  }else if(pagedShadow.deferredBudget>0&&atomicAdd(&pagedShadowRasterMarks[pagedShadow.poolPages*PAGED_SHADOW_DIRTY_SLICES],1u)<u32(pagedShadow.deferredBudget)){
-   marks|=PAGED_SHADOW_PAGE_ANY_STALE;
-  }else{
-   keepDeferred=true;
   }
  }
  // A page drawn for the covered receivers alone may miss a caster: its dynamic layer is
@@ -288,7 +283,7 @@ fn pmKeepInvalidated(prevMeta:u32,requestFine:u32,projection:PagedShadowProjecti
  if(!dynamicHeld&&projection.useCover){
   marks|=PAGED_SHADOW_PAGE_DYNAMIC_STALE;
  }
- return vec2u(marks,select(0u,1u,keepDeferred));
+ return marks;
 }
 `
 
@@ -298,8 +293,7 @@ const keepRequestedText = /* wgsl */ `
 fn pmKeepRequested(poolIndex:u32,prevMeta:u32,requestWord:u32,at:vec2u,projection:PagedShadowProjectionData)->u32{
  let entryIndex=pagedShadowTableIndex(at);
  let requestFine=requestWord&PM_REQUEST_MASK;
- let invalidated=pmKeepInvalidated(prevMeta,requestFine,projection);
- var nextMarks=invalidated.x;
+ var nextMarks=pmKeepInvalidated(prevMeta,requestFine,projection);
  // Requested: stamped wanted now, out of the LRU list and into the requested one.
  pagedShadowCount(PAGED_SHADOW_COUNT_WANTED);
  pmPush(PM_LIST_REQUESTED,poolIndex);
@@ -314,7 +308,8 @@ fn pmKeepRequested(poolIndex:u32,prevMeta:u32,requestWord:u32,at:vec2u,projectio
  let viewBits=select(0u,PAGED_SHADOW_META_VIEW_UNCACHED,projection.uncached);
  // The cleared bits carry over.
  var nextMeta=nextMarks|viewBits|(prevMeta&PAGED_SHADOW_META_ANY_CLEARED);
- nextMeta|=select(0u,PAGED_SHADOW_META_DEFERRED,invalidated.y!=0u);
+ // A page whose static layer is not drawn now still holds the coarser level it waits to replace.
+ nextMeta|=select(prevMeta&(PAGED_SHADOW_META_DEFERRED|PAGED_SHADOW_META_FINER),0u,(nextMarks&PAGED_SHADOW_PAGE_STATIC_STALE)!=0u);
  let drawsNow=(nextMarks&PAGED_SHADOW_PAGE_ANY_STALE)!=0u;
  // A page an offset is allowed on, cached whole: its dynamic layer is marked stale so that the raster's cull considers it (an
  // offset that starts to move invalidates it), but it is neither cleared nor drawn: its entry is not drawable and its words say

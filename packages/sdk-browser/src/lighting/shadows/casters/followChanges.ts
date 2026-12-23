@@ -4,8 +4,9 @@
  * actor, a root drawn at other distances. The diff of the instances' boxes (`castDiff.ts`) sees a placement move, appear or leave; it cannot see a cluster's shadow
  * change where it stands, so the cluster's sphere is boxed here (`growClusterBox`) and entered into
  * the world's changes (`WebgpuLightState.changes`), which the invalidation reads beside the diff's
- * list. Streaming — a cluster entering or leaving residency, a colour tile arriving — declares
- * nothing here: it is the cull's own channel, behind `shadowInvalidateOnLodDelta`.
+ * list. Streaming declares one thing, apart (`shadowsFollowFiner`): a cluster whose finer group came
+ * in, for the pages it was drawn into for want of that group. A cluster that leaves, or a colour tile
+ * that arrives, declares nothing.
  */
 import { boxEmpty, boxesOverlap, boxUnion } from '../../../../../math/src/geometry/box.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
@@ -109,6 +110,38 @@ export function shadowsFollowCells(rt: FollowRuntime) {
     }
   })
   flush()
+}
+
+/** The box of a cluster whose finer group came in: scratch. */
+const coarser = new Float64Array(6)
+/** The corners of the box that holds the world. */
+const WORLD_MIN = [-Infinity, -Infinity, -Infinity],
+  WORLD_MAX = [Infinity, Infinity, Infinity]
+
+/**
+ * The clusters whose finer group came in since the last image (`GpuSelection.finer`): the box of each,
+ * where it casts, is entered into `lights.finer`. A shadow page such a cluster was drawn into for want
+ * of that group is marked as waiting (`PAGED_SHADOW_META_DEFERRED`) and drawn again under the box, once;
+ * a page that waits for nothing keeps its cache. It is the coarser cluster's box, not the finer ones':
+ * the pages that hold it are those that change. More clusters than a frame names apart are one box
+ * holding the world: every page that waits. Nothing named, nothing is walked.
+ */
+export function shadowsFollowFiner(rt: FollowRuntime) {
+  const { lights, layout } = rt,
+    selection = rt.run?.gpuSelection
+  if (!selection || !lights.store.count) return
+  const apart = selection.finer.take((world, rank) => {
+    const root = layout.selectionRoots[world],
+      rec = layout.recordOf(layout.placement.baseOfRoot[world] + rank)
+    if (!rec || root.parked || !castsIntoMaps(rec)) return
+    boxEmpty(coarser, 0)
+    growClusterBox(rec, layout.selectionRoots, coarser, world)
+    const moving = lights.mobility.cachedDynamic(world)
+    lights.finer.worldChanged(coarser.subarray(0, 3), coarser.subarray(3, 6), moving)
+  })
+  if (apart) return
+  lights.finer.settled()
+  lights.finer.worldChanged(WORLD_MIN, WORLD_MAX)
 }
 
 /** The box of a root drawn at other distances, grown by its reach: scratch. */
