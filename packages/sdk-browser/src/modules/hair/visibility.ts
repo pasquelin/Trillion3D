@@ -211,6 +211,40 @@ function ensureRasterBinned(
   return resources
 }
 
+/** Lists in `gpu.members` the instances the macro groups hold that the view sees, each with the rank of its macro group
+ *  (`gpu.macroGroups`), the first `HAIR_MAX_DRAWN` alone, and their rectangle; whether a pixel may hold a strand. */
+function drawnMembers(
+  gpu: HairViewGpu,
+  macroGroups: readonly MacroGroup<HairInstance>[],
+  fail: (error: unknown) => void,
+) {
+  const { inputs, members, rect } = gpu
+  hairUnionRect(rect, macroGroups)
+  // Both written in place, cut to their count: emptied by `length = 0`, each gave its store back
+  // and the next write made one, at each image.
+  let n = 0
+  for (let rank = 0; rank < macroGroups.length; rank++) {
+    const grouped = macroGroups[rank]!.members
+    for (let k = 0; k < grouped.length; k++) {
+      members[n] = grouped[k]
+      gpu.macroGroups[n++] = rank
+    }
+  }
+  if (members.length !== n) members.length = gpu.macroGroups.length = n
+  if (!inputs.depthView || !members.length || (rect[2] - rect[0]) * (rect[3] - rect[1]) <= 0)
+    return false
+  if (members.length > HAIR_MAX_DRAWN) {
+    tellHairOnce(
+      gpu,
+      'instances',
+      `${members.length} instances are visible, past the ${HAIR_MAX_DRAWN} a sample names: those past them are not drawn`,
+      fail,
+    )
+    members.length = gpu.macroGroups.length = HAIR_MAX_DRAWN
+  }
+  return true
+}
+
 /**
  * Takes what an image of the strands needs, or nothing: the instances drawn (those the macro groups
  * hold that the view sees, each with the rank of its macro group, the first `HAIR_MAX_DRAWN` alone),
@@ -231,30 +265,8 @@ function acquire(
   fail: (error: unknown) => void,
 ) {
   const { inputs, members, rect } = gpu
-  const { size, depthView } = inputs
-  hairUnionRect(rect, macroGroups)
-  // Both written in place, cut to their count: emptied by `length = 0`, each gave its store back
-  // and the next write made one, at each image.
-  let n = 0
-  for (let rank = 0; rank < macroGroups.length; rank++) {
-    const grouped = macroGroups[rank]!.members
-    for (let k = 0; k < grouped.length; k++) {
-      members[n] = grouped[k]
-      gpu.macroGroups[n++] = rank
-    }
-  }
-  if (members.length !== n) members.length = gpu.macroGroups.length = n
-  if (!depthView || !members.length || (rect[2] - rect[0]) * (rect[3] - rect[1]) <= 0)
-    return undefined
-  if (members.length > HAIR_MAX_DRAWN) {
-    tellHairOnce(
-      gpu,
-      'instances',
-      `${members.length} instances are visible, past the ${HAIR_MAX_DRAWN} a sample names: those past them are not drawn`,
-      fail,
-    )
-    members.length = gpu.macroGroups.length = HAIR_MAX_DRAWN
-  }
+  const { size } = inputs
+  if (!drawnMembers(gpu, macroGroups, fail)) return undefined
   // The forward raster keeps no sample a pixel (the least count holds the unused bands) and has a sample for each control point.
   const forward = !!inputs.forwardRaster
   const samples = forward ? 2 : hairSampleCount(inputs.samplesPerPixel)
