@@ -69,8 +69,8 @@ export function createGaussianGlow(
     get usedSetup() {
       return setupUsed
     },
-    /** Forgets what the last `encode` drew: called before each image, by a bloom that may draw no
-     *  Gaussian glow this image. */
+    /** Forgets what the last `encode` drew: called before each image, which may draw no
+     *  glow. */
     reset() {
       glow = undefined
       setupUsed = false
