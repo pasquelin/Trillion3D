@@ -19,15 +19,20 @@ import { CLUSTER_TABLE } from '../cut/cutTables.ts'
 import { createGpuDagSelection } from '../selection/selection.ts'
 
 /** Seed `seed`'s world, `scale` times as large (`packings`), running on a cut of `count` slots, and
- *  the same packed whole. */
-export async function seatsOf(seed: number, count: number, scale = 1) {
+ *  the same packed whole; `late`, its actors' records come with their cells (`come`). */
+export async function seatsOf(seed: number, count: number, scale = 1, late = false) {
   installGpuGlobals()
-  const world = packings(seed, count, scale),
+  const world = packings(seed, count, scale, late),
     { cut, placementsOf } = world
   const gpu = fakeDevice({ ...BACKEND, packed: cut })
   const selection = (await createGpuDagSelection(gpu.device, cut, { roots: hostStretches(cut) }))!
   const seats = selection.seats!,
     flags = residentPages(cut, world)
+  /** The records of `cell`'s actor come, its pages resident as the world says. */
+  const come = (cell: number) => {
+    world.records!.come(cell)
+    flags.set(residentPages(cut, world))
+  }
   /** The next image's residency: a page reads resident while its placement is seated. */
   const sync = () =>
     selection.updateResidency({
@@ -49,6 +54,7 @@ export async function seatsOf(seed: number, count: number, scale = 1) {
     ...{
       gpu,
       flags,
+      come,
       world,
       cut,
       placementsOf,

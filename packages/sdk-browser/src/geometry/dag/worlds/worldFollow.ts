@@ -130,6 +130,10 @@ function followerInputs(s: Follow) {
     /** The rows' flags `next` reach the cut, changed at `changes` (every page without): the
      *  readiness follows (`worldPlacements.ts`). */
     residency: placed.residency,
+    /** Actor `w` took its slots, or left them: one whose records come with its cell counts its roots
+     *  meanwhile (`worldPlacements.ts`). */
+    actorSeated: placed.actorSeated,
+    actorLeft: placed.actorLeft,
     /** Placement `w` lies in HLOD 0 cell `cell` and cell file `file` of the chain's instance
      *  `instance` now — or is a row of `cell`'s actor (`actor`) —, or in none (`-1`), its file's
      *  main cell wished (`main`) or not: what it counted moves with it (`worldPlacements.ts`). */

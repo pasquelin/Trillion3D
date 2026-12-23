@@ -1,3 +1,4 @@
+import { hierarchyOf } from '../../../geometry/selection/actorShape.ts'
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
@@ -71,12 +72,13 @@ export interface ImprintViewSource {
 /** The nodes the views `sources` may open: a view walks the hierarchy of its one primitive, of the
  *  cut's roots `roots`, each node once at most. */
 export function nodesOfViews(
-  roots: readonly { culling?: { nodes: ArrayLike<number>; stride: number } }[],
+  roots: readonly Parameters<typeof hierarchyOf>[0][],
   sources: readonly Pick<ImprintViewSource, 'place'>[],
 ) {
   let nodes = 0
   for (const { place } of sources) {
-    const culling = roots[place]?.culling
+    const root = roots[place],
+      culling = root && hierarchyOf(root)
     if (culling) nodes += culling.nodes.length / culling.stride
   }
   return nodes

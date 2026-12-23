@@ -13,6 +13,8 @@ import { linksFor, type CullingLinks } from '../../cut/links.ts'
 import { packCullingNodes } from './packNodes.ts'
 import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers.ts'
 import { hierarchyLevelSizes, pageDepths } from '../hierarchy.ts'
+import { hierarchyOf, structureOf } from '../../selection/actorShape.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import type { DagCapacity } from './packCapacity.ts'
@@ -69,10 +71,18 @@ export type Packing = Pick<
  *  (`page-codec-wasm/src/culling.rs`): a compiled primitive's manifest, an HLOD actor's, a run-time
  *  cut's. A root without one comes from a cache older than the cut it is packed for. */
 export function cullingOf(root: DagRoot) {
-  if (root.culling) return root.culling
+  const culling = hierarchyOf(root)
+  if (culling) return culling
   throw new EngineError('STALE_CACHE', 'A cluster root without its culling hierarchy: recompile', {
     pages: root.pages.length,
   })
+}
+
+/** The nodes of `root`'s hierarchy: an HLOD actor's known before its records are in. */
+export function nodesOf(root: DagRoot) {
+  if (root.hlod?.late) return root.hlod.late.nodes
+  const { nodes, stride } = cullingOf(root)
+  return nodes.length / stride
 }
 
 /** Per hierarchy's links — one of each shape among a world's actors (`../../hlod/worldHlod.ts`) —,
@@ -83,11 +93,20 @@ const levelSizes = new WeakMap<CullingLinks, readonly number[]>(),
 
 /** The level sizes of `root`'s hierarchy, walked once per shape: every placement shares it. */
 export function levelSizesOf(root: DagRoot) {
+  if (root.hlod?.late) return lateLevels(root.hlod.late.nodes)
   const culling = cullingOf(root)
   return entryOf(levelSizes, linksFor(culling, root.pages.length), () =>
     hierarchyLevelSizes(culling.nodes, culling.stride),
   )
 }
+
+/** The levels of a hierarchy of `nodes` nodes, its shape not known: as many as the builder makes at
+ *  most (`page-codec-wasm/src/culling.rs`) — under the root, a tree of `CULLING_FANOUT` children a
+ *  node over the levels' trees, each such a tree over its parts —, one node counted in each. Only how
+ *  many there are is read of a packing's levels (`../encode.ts`, `levelsOf`): the passes a frame runs
+ *  are those of the pages resident (`PackedDag.residentLevels`). */
+const lateLevels = (nodes: number) =>
+  new Array<number>(nodes > 1 ? 2 + 2 * ceilDiv(Math.log2(nodes), 2) : 1).fill(1)
 
 /** The share of `pages` on the hierarchy `nodes`, when one of its placements is packed. */
 export function shareOf(
@@ -170,40 +189,20 @@ export function placeRoot(
   w: number,
   recordBase: ((nodes: Float64Array, leafOf: Int32Array) => number) | Unseated,
 ) {
+  if (recordBase === 'unseated') return placeActor(p, root, w)
   const culling = cullingOf(root),
-    pageBase = p.live.pages,
-    count = root.pages.length,
-    seated = recordBase !== 'unseated'
-  const { nodeBase, nodeCount } = seated ? nodeBlockOf(p, root, culling) : NO_NODES
-  p.worlds.set(root.world.elements, w * 16)
+    { nodeBase, nodeCount } = nodeBlockOf(p, root, culling),
+    shape = shapeOf(root),
+    { pageBase, pageCount: count } = placeSpan(p, root, w, { ...shape, nodeBase, nodeCount })
   p.rootBases[w] = nodeBase
   p.rootNodes[w] = root.parked ? NO_INDEX : nodeBase
-  placeMark(p, root, w)
-  const links = linksFor(culling, count)
-  const { structure } = root
-  // The levels its pages need reached once resident: walked once per shape.
-  const depth = entryOf(depths, links, () =>
-    pageDepths(culling.nodes, culling.stride, links, structure),
-  )
-  p.cutLinks.push({ structure, links, depth, pageBase, pageCount: count, nodeBase, nodeCount })
-  p.pageIndex.baseOfRoot[w] = pageBase
-  p.live.pages += count
-  p.pageIndex.packedCount = p.live.pages
-  openBuckets(p.pageIndex, w, pageBase)
-  p.live.entries += culling.nodes.length / culling.stride
-  p.live.worlds = w + 1
-  if (!seated) {
-    placeUnseated(p, w)
-    p.rootClusters += rootClusterCount(root)
-    return
-  }
   // A page array placed before on the same nodes — a share — has its records and its cluster
   // records: one lookup, nothing written. On other nodes, it is a share of its own.
   let first = shareOf(p.shared, root.pages, culling.nodes)
   if (!first) {
     first = {
       nodes: culling.nodes,
-      recordBase: recordBase(culling.nodes, links.leafOfPage),
+      recordBase: recordBase(culling.nodes, shape.links.leafOfPage),
       infoBase: p.live.infos,
       rootClusters: rootClusterCount(root),
       next: p.shared.firstOf.get(root.pages),
@@ -217,8 +216,54 @@ export function placeRoot(
   p.rootClusters += first.rootClusters
 }
 
-/** The nodes of an actor in no slot. */
-const NO_NODES = { nodeBase: 0, nodeCount: 0 }
+/** HLOD actor `root` packed as placement `w` in no slot: its world, its mark and its pages, whose
+ *  links come with the slots when its records are not in (`LateActor`, `packSlots.ts`). */
+function placeActor(p: Packing, root: DagRoot, w: number) {
+  const shape = root.hlod!.late ? NO_SHAPE : shapeOf(root)
+  placeSpan(p, root, w, { ...shape, nodeBase: 0, nodeCount: 0 })
+  placeUnseated(p, w)
+  p.rootClusters += rootClusterCount(root)
+}
+
+/** What `root`'s records say of its pages: their groups, their hierarchy's links, and the levels
+ *  they need reached once resident, walked once per shape. */
+export function shapeOf(root: DagRoot) {
+  const culling = cullingOf(root),
+    structure = structureOf(root),
+    links = linksFor(culling, root.pages.length)
+  const depth = entryOf(depths, links, () =>
+    pageDepths(culling.nodes, culling.stride, links, structure),
+  )
+  return { structure, links, depth }
+}
+
+/** What is said of the pages of an actor whose records are not in. */
+export const NO_SHAPE: ReturnType<typeof shapeOf> = Object.freeze({
+  structure: undefined,
+  links: linksFor({ nodes: new Float64Array(0), stride: 1 }, 0),
+  depth: new Uint8Array(0),
+})
+
+/** Placement `w` of `root` behind the live ones: its world, its mark, and the span of its pages,
+ *  linked as `links` say. */
+function placeSpan(
+  p: Packing,
+  root: DagRoot,
+  w: number,
+  links: Omit<DagCutLinks, 'pageBase' | 'pageCount'>,
+) {
+  const span = { ...links, pageBase: p.live.pages, pageCount: root.pages.length }
+  p.worlds.set(root.world.elements, w * 16)
+  placeMark(p, root, w)
+  p.cutLinks.push(span)
+  p.pageIndex.baseOfRoot[w] = span.pageBase
+  p.live.pages += span.pageCount
+  p.pageIndex.packedCount = p.live.pages
+  openBuckets(p.pageIndex, w, span.pageBase)
+  p.live.entries += nodesOf(root)
+  p.live.worlds = w + 1
+  return span
+}
 
 /** Placement `w`, an HLOD actor, in no slot: no root node, no record, no cluster record. */
 export function placeUnseated(

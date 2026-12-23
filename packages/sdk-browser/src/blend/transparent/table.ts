@@ -1,3 +1,4 @@
+import { hierarchyOf } from '../../geometry/selection/actorShape.ts'
 import { alignUp, workgroupCount } from '../../../../math/src/scalar/integers.ts'
 import type { PageRec, ClusterRoot } from '../../geometry/selection/types.ts'
 
@@ -41,7 +42,7 @@ const drawRank = (rec: PageRec) => rec.sourceOrder ?? rec.id
  */
 function visitOrder(root: ClusterRoot<PageRec>) {
   const order = new Int32Array(root.pages.length).fill(root.pages.length)
-  const culling = root.culling
+  const culling = hierarchyOf(root)
   if (!culling) {
     for (let i = 0; i < order.length; i++) order[i] = i
     return order

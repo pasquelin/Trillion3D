@@ -168,7 +168,10 @@ function seat(s: Seats, cell: number, placements: readonly number[]) {
   // Its records read nothing resident before any kernel reads them.
   run.uploadResidency.reseat(at)
   sendPrimitives(run.resources, slotSpans(packed.slots!, at, root))
-  for (const w of placements) sendShifts(run, w)
+  for (const w of placements) {
+    sendShifts(run, w)
+    run.links?.actorSeated(w)
+  }
   const taken = { at, placements, leaving: false }
   s.seatOf.set(cell, taken)
   draw(s, taken)
@@ -189,6 +192,9 @@ function hold(s: Seats, cell: number) {
   // An actor always loaded is packed whole, in no slot (`../pack/packSlots.ts`, `slotted`).
   if (!placements.length || s.run.resources.packed.infoShift[placements[0]] !== UNSEATED) return
   if (s.waiting.has(cell)) return
+  // One whose records are not in has nothing to seat: its cell still waits for it (`comesLate`).
+  const { late } = actorOf(s, placements).hlod!
+  if (late && !late.made) return
   s.asked += slotsOf(actorOf(s, placements))
   if (!seat(s, cell, placements)) s.waiting.add(cell)
 }
@@ -243,7 +249,10 @@ function settle(s: Seats) {
     if (!leaving || s.run.uploadResidency.slotHeld(at)) continue
     note(s, placements)
     unseatActor(packed, at, placements)
-    for (const w of placements) sendShifts(s.run, w)
+    for (const w of placements) {
+      sendShifts(s.run, w)
+      s.run.links?.actorLeft(w)
+    }
     s.seatOf.delete(cell)
     mark(s, at, actorOf(s, placements), false)
     s.leaving--
