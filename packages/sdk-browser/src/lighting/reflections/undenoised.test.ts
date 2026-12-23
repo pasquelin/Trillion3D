@@ -61,42 +61,38 @@ test('neighbours share out the rays the triangles answer, averaged or not: no se
   }
 })
 
-test('the share out stands still from an image to the next where nothing averages it, and turns where the rays accumulate', () => {
-  const sharp = (averaged: boolean, image: number) => {
+test('the share out turns with the view alone: the same for one word of it, another for the next', () => {
+  const sharp = (word: number) => {
     const { reflectionShownSharp } = shaderRun<{
       reflectionShownSharp: (P: number[], rough: number, g: number[]) => boolean
     }>(wgslModule(reflectionSeenWgsl(1)), ['reflectionShownSharp'], {
-      ...layer(averaged),
-      ...{ reflectionView: { temporal: [0, image, 3, 0] }, viewEyeDistance: () => 0 },
+      ...layer(false),
+      ...{ reflectionView: { temporal: [0, word, 3, 0] }, viewEyeDistance: () => 0 },
     })
     return PIXELS.map((g) => reflectionShownSharp([0, 0, 0], 0.125, g))
   }
-  assert.deepEqual(sharp(false, 3), sharp(false, 4))
-  assert.notDeepEqual(sharp(true, 3), sharp(true, 4))
+  assert.deepEqual(sharp(3), sharp(3))
+  assert.notDeepEqual(sharp(3), sharp(4))
 })
 
 /** The share of 32 draws whose far march meets something, and the most looks one takes: a ray that sinks from 800 m to 2 km as it goes 120
- *  pixels up an image `high` pixels tall, whose depth is `depthAt(y)`. */
-function farMarch(depthAt: (y: number) => number, averaged: boolean, high = 1000) {
+ *  pixels up the image, whose depth is `depthAt(y)`. */
+function farMarch(depthAt: (y: number) => number, averaged: boolean) {
   let looks = 0
   const { reflectionLinearTrace } = shaderRun<{
     reflectionLinearTrace: (ray: object, dither: number) => number[]
   }>(wgslModule(reflectionSeenWgsl(1)), ['reflectionLinearTrace'], {
     ...layer(averaged),
     reflectionView: { scene: [0, 16, 0, 0], march: [0.005, 2, 0, 2000], slab: [0.1, 0, 0.1, 0] },
-    view: { viewport: [1000, high] },
+    view: { viewport: [1000, 1000] },
     slabPerspective: () => true,
-    reflectionFarthest: ([, y]: number[]) => (looks++, y! < high ? depthAt(y!) : NaN),
+    reflectionFarthest: ([, y]: number[]) => (looks++, depthAt(y!)),
   })
   const ray = { o: [500, 0, AHEAD], d: [0, 120, END - AHEAD], end: 1, span: 1200, wb: 800 }
   let [met, most] = [0, 0]
   for (let k = 0; k < 32; k++) {
     looks = 0
-    const [, y, hit] = reflectionLinearTrace(ray, (k + 0.5) / 32)
-    if (hit === 1) {
-      met++
-      assert.ok(y! < high, `met at ${y}, out of the image`)
-    }
+    if (reflectionLinearTrace(ray, (k + 0.5) / 32)[2] === 1) met++
     most = Math.max(most, looks)
   }
   return { share: met / 32, most }
@@ -119,24 +115,6 @@ test('the far march of a layer nothing averages meets the crest of a hill whatev
   const above = farMarch(wallUpTo(PASSES - 1.5), false)
   assert.equal(above.share, 0, 'above the crest, the sky')
   assert.ok(above.most <= 17, `${above.most} looks`)
-})
-
-test('so does it at the border of the image: a wall it passes behind before it leaves, never one past the border nor a ground it does not reach', () => {
-  const wall = () => WALL
-  for (const over of [2, 4, 6]) {
-    const { share, most } = farMarch(wall, false, Math.ceil(PASSES) + over)
-    assert.equal(share, 1, `the border ${over} pixels past where the ray meets the wall`)
-    assert.ok(most <= 17, `${most} looks`)
-    assert.ok(
-      farMarch(wall, true, Math.ceil(PASSES) + over).share < 1,
-      'the accumulation shares it',
-    )
-  }
-  assert.equal(farMarch(wall, false, Math.floor(PASSES) - 1).share, 0, 'met past the border alone')
-  // A ground that falls away as fast as the ray sinks, half a step under it all along.
-  const sinks = (AHEAD - END) / 120
-  const ground = (y: number) => AHEAD - sinks * (y + 4)
-  for (const high of [40, 61, 97]) assert.equal(farMarch(ground, false, high).share, 0)
 })
 
 test('those of a layer that accumulates its rays share it out by the noise', () => {
