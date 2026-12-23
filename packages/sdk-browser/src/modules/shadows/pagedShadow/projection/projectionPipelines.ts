@@ -38,7 +38,10 @@ import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow
 import type { PagedShadowInputType } from '../../../../lighting/shadows/pagedShadow/inputType.ts'
 import type { PerLightPipelines } from './perLightPipelines.ts'
 import { PAGED_SHADOW_FRONT_CONSTANTS } from './projectionPixelWgsl.ts'
-import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
+import {
+  PAGED_SHADOW_SUN_DISKS_PASS,
+  PAGED_SHADOW_PROJECTION_PASS,
+} from '../../../../diagnostic/time/stage/passLabels.ts'
 import { moduleStageOver, preparedComputeStage } from '../../../../gpu/core/computeStages.ts'
 
 type MaskFormat = ReturnType<typeof onePassMaskFormat>
@@ -306,7 +309,7 @@ export function sunDisksPass(p: Pipelines, cut: SunDisksCut): SunDisksPass {
       [p.pagedShadowLayout, groupLayout],
       module,
       'pagedShadowProjectSunDisks',
-      PAGED_SHADOW_PROJECTION_PASS,
+      PAGED_SHADOW_SUN_DISKS_PASS,
       front ? PAGED_SHADOW_FRONT_CONSTANTS : undefined,
     ),
   })
