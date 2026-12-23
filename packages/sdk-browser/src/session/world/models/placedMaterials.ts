@@ -31,7 +31,7 @@ import { primitiveFinder } from '../../../scene/primitiveLookup.ts'
 import { tableRankOf } from '../../../scene/host/prepared/materials.ts'
 import { LIVE_MS } from '../residentWait.ts'
 import { refusalOf } from '../../../placement/engineSceneUpdates.ts'
-import { settledAll } from '../../../../../sdk-core/src/runtime/deferred.ts'
+import { createJoinFlights, type JoinFlights } from '../joinFlights.ts'
 import { drawnWorldRoots } from '../../../geometry/hlod/drawnChain.ts'
 import {
   modelWorldRoots,
@@ -80,7 +80,7 @@ type DressState = PlacedMaterialsInputs & {
   waiting: Map<LoadedModel, number>
   joined: WeakMap<ModelMeshSource, number>
   refusedBy: WeakSet<ModelMeshSource>
-  joining: Set<Promise<void>>
+  joining: JoinFlights
   worn: Map<ModelMeshSource, Worn>
   /** The model, slot and place already said not drawn. */
   said: Set<string>
@@ -207,7 +207,7 @@ export function createPlacedMaterials(inputs: PlacedMaterialsInputs) {
   const state: DressState = {
     ...inputs,
     ...{ wanted: new WeakMap(), joined: new WeakMap() },
-    ...{ refusedBy: new WeakSet(), joining: new Set(), worn: new Map() },
+    ...{ refusedBy: new WeakSet(), joining: createJoinFlights(), worn: new Map() },
     ...{ restyled: new Set(), waiting: new Map(), said: new Set(), openings: 0 },
   }
   return joined({
@@ -226,7 +226,11 @@ export function createPlacedMaterials(inputs: PlacedMaterialsInputs) {
     entries: () => new Set([...state.worn.values()].map(({ entry }) => entry)),
     /** Settles once the variants handed to the session have been taken or refused. */
     get flying() {
-      return settledAll(state.joining)
+      return state.joining.flying
+    },
+    /** The variants taken or refused so far. */
+    get ended() {
+      return state.joining.ended
     },
   })
 }
@@ -252,11 +256,7 @@ function seatDresses(state: DressState, members: ReadonlySet<LoadedModel>, sessi
       state.refused(`the materials of ${model.record.manifestUrl}`, 'no source joins the session')
       continue
     }
-    for (const variant of made) {
-      const done = join(state, model, variant, session)
-      state.joining.add(done)
-      void done.finally(() => state.joining.delete(done))
-    }
+    for (const variant of made) state.joining.fly(join(state, model, variant, session))
   }
   state.restyled.clear()
 }

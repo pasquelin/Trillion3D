@@ -1,9 +1,9 @@
 // A bench frame begins once the files asked before it landed: a read is counted in flight from its
 // start to its end, on a counter a worker thread shares with the thread that started it; the wait
-// before a frame lasts until a round began no read, and refuses by name a read still in flight
-// past its bound. Its workers are at rest once each says so, answering an ask behind the messages
-// posted to it: one held without spending any time — as a thread this machine does not serve —
-// is not.
+// before a frame lasts until a round began no read — a digest the page asks among them —, and
+// refuses by name a read still in flight past its bound. Its workers are at rest once each says so,
+// answering an ask behind the messages posted to it: one held without spending any time — as a
+// thread this machine does not serve — is not.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { countDigests } from './digests.ts'
 import { countedRead, filesReading, readsBegun, readsInFlight } from './fileFetch.ts'
 import { NodeWorker, type PortEvent } from './worker.ts'
 import { settleAnswers } from './answers.ts'
@@ -182,5 +183,33 @@ test('a worker thread counts its reads on the counter of the thread that started
   worker.postMessage(pathToFileURL(data).href)
   assert.equal(await answer, 10)
   assert.equal(readsBegun(), begun + 1, 'the worker’s read, counted here')
+  assert.equal(readsInFlight(), 0)
+})
+
+test('a digest the page asks is waited for as a read is, given back as the platform made it, counted once', async () => {
+  let land!: () => void
+  const made = new ArrayBuffer(32)
+  const subtle = {
+    digest: async (algorithm: string) => {
+      await new Promise<void>((done) => (land = done))
+      if (algorithm === 'none') throw new Error('no such digest')
+      return made
+    },
+  } as unknown as SubtleCrypto
+  countDigests(subtle)
+  countDigests(subtle)
+  const begun = readsBegun()
+  const digest = subtle.digest('SHA-256', new Uint8Array(4))
+  assert.deepEqual([readsBegun() - begun, readsInFlight()], [1, 1])
+  let settled = false
+  const wait = settleAnswers().then(() => (settled = true))
+  await sleep(20)
+  assert.equal(settled, false, 'a digest under way')
+  land()
+  assert.equal(await digest, made)
+  await wait
+  const refused = subtle.digest('none', new Uint8Array(4))
+  land()
+  await assert.rejects(refused, /no such digest/)
   assert.equal(readsInFlight(), 0)
 })

@@ -5,48 +5,14 @@
 // its image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  REFRESH_MS,
-  createClock,
-  runFrames,
-  settleLoading,
-  tickClock,
-  type FrameRig,
-} from './frames.ts'
+import { REFRESH_MS, createClock, runFrames, settleLoading, tickClock } from './frames.ts'
 import { createLoadingTracker } from './loadingTracker.ts'
+import { createSceneQuiet } from './programWait.ts'
 import { idleGpu } from './idleGpu.fixture.ts'
+import { quietRig } from './quietRig.fixture.ts'
 
-/** A rig whose world draws a quiet image at each frame — the k-th held empty on `heldOn[k]` when
- *  given, its metrics carrying `shown[k]` besides —, the calls its readers of the frame time
- *  heard, in order, and when each frame began. */
-function quietRig(heldOn: (string | null)[] = [], shown: Record<string, unknown>[] = []) {
-  const heard: string[] = []
-  const began: number[] = []
-  const listeners = new Set<(frame: { metrics: Record<string, unknown> }) => void>()
-  const metrics = { pageLoads: 1, textureTilesServed: 1, pagesLoading: 0 }
-  const reader = {
-    read: () => (heard.push('read'), null),
-    flush: async () => void heard.push('flush'),
-    close: () => void heard.push('close'),
-  }
-  const world = {
-    onFrame: (listener: (frame: { metrics: Record<string, unknown> }) => void) => (
-      listeners.add(listener),
-      () => listeners.delete(listener)
-    ),
-    diagnostic: { time: { open: async () => (heard.push('open'), reader) } },
-  }
-  const gpu = idleGpu()
-  const browser = {
-    frame: () => {
-      began.push(performance.now())
-      const k = began.length - 1
-      const frame = { ...metrics, heldOn: heldOn[k] ?? null, ...shown[k] }
-      listeners.forEach((listener) => listener({ metrics: frame }))
-    },
-  }
-  return { rig: { browser, gpu, world } as unknown as FrameRig, heard, began }
-}
+/** A scene no program nor object is on its way to. */
+const whole = () => createSceneQuiet(idleGpu().answers.programs, undefined, 0)
 
 test('a frozen clock gives the page the same time at every frame; a thawed one moves a refresh', () => {
   const clock = createClock()
@@ -61,7 +27,7 @@ test('a frozen clock gives the page the same time at every frame; a thawed one m
 })
 
 test('the loading is over once no page is in flight and the counters were quiet for the images asked', () => {
-  const tracker = createLoadingTracker(3)
+  const tracker = createLoadingTracker(3, whole())
   const loads = (pageLoads: number, pagesLoading = 0) => ({
     pageLoads,
     textureTilesServed: 7,
@@ -76,7 +42,7 @@ test('the loading is over once no page is in flight and the counters were quiet 
 })
 
 test('a page still in flight keeps the loading open, however still the counters', () => {
-  const tracker = createLoadingTracker(2)
+  const tracker = createLoadingTracker(2, whole())
   const answers = [0, 0, 0, 2, 2, 2, 0, 0, 0].map((pagesLoading) =>
     tracker.push({ pageLoads: 5, textureTilesServed: 1, pagesLoading }),
   )
@@ -84,7 +50,7 @@ test('a page still in flight keeps the loading open, however still the counters'
 })
 
 test('a metric the engine does not report fails the bench by name, never reads as quiet', () => {
-  const tracker = createLoadingTracker(1)
+  const tracker = createLoadingTracker(1, whole())
   assert.throws(
     () => tracker.push({ pageLoads: 1, textureTilesServed: 1 }),
     /BENCH_LOADING.*pagesLoading/,

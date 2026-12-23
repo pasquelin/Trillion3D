@@ -46,8 +46,9 @@ const COPY_WGSL = wgslBlock(
  return depth;
 }
 @fragment fn fsWaterColorCopy(@builtin(position) position:vec4f)->@location(0) vec4f{
- let size=vec2f(textureDimensions(sceneColor));
- let uv=(position.xy+0.5)*f32(water.modes.w)/size;
+ // Held to the centre of the view's last pixel: past it lies the targets' margin.
+ let at=min((position.xy+0.5)*f32(water.modes.w),vec2f(water.tiles.zw)-0.5);
+ let uv=at/vec2f(textureDimensions(sceneColor));
  return vec4f(textureSampleLevel(sceneColor,bilinear,uv,0.0).rgb,1.0);
 }`,
 )
@@ -64,7 +65,8 @@ fn faded(value:f32,range:vec4f)->f32{
  return 1.0-smoothstep(range.x,range.y,value);
 }
 @fragment fn fsWaterMask(@builtin(position) position:vec4f)->@location(0) f32{
- let at=vec2i(position.xy);
+ // Held to the view: a derivative at its last pixel reads the texel past it.
+ let at=min(vec2i(position.xy),vec2i(water.tiles.zw)-1);
  let size=vec2f(water.tiles.zw);
  let z=textureLoad(waterDepthTexture,at,0);
  // The derivatives are taken before the early return, in uniform flow.

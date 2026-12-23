@@ -66,6 +66,8 @@ export type Inputs = {
   base: string
   resources: ExplorerResources
   progress: (phase: string, completed: number, total: number, message: string) => void
+  /** Bytes of the scene's files arrived: the step under way advances (`openWatch.ts`). */
+  moved: () => void
 }
 
 /** A session's prepared engine and streams (`prepareExplorer`): not the partitions it opened with,
