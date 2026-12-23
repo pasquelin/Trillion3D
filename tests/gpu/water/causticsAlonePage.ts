@@ -2,27 +2,26 @@
 // proof's floor at a large display's size, with no other pass on the device. In an image the device runs them beside others: a
 // share of the image leaves out what the others cover, a span counts the wait among them, and neither is their cost. Here
 // `REPEATS` images' worth are encoded in one submission, awaited, and their cost is the time from the first pass's beginning to
-// the last one's end over that number: each draws the map the one before it read, so none runs beside the next.
+// the last one's end over that number: the wait of one
+// image's passes for another's is in it, never the work of another pass.
+import { DEG2RAD } from '../../../packages/math/src/constants.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
+import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { commitSubmitted } from '../../../packages/sdk-browser/src/gpu/core/frameRetire.ts'
 import type { PagedShadowProjectionLight } from '../../../packages/sdk-browser/src/modules/shadows/engine.ts'
-import { causticKit } from '../../../packages/sdk-browser/src/modules/water/caustics/causticKit.ts'
-import {
-  encodeCaustics,
-  imageCaustics,
-  planImageCaustics,
-} from '../../../packages/sdk-browser/src/modules/water/caustics/causticsPass.ts'
 import {
   CAUSTIC_REACH_KEPT,
   CAUSTIC_WINDOWS,
-} from '../../../packages/sdk-browser/src/modules/water/caustics/layout.ts'
-import {
+  causticKit,
+  encodeCaustics,
+  imageCaustics,
+  imageRipples,
+  loadWaterCode,
   lookDown,
+  planImageCaustics,
   sheet,
-} from '../../../packages/sdk-browser/src/modules/water/caustics/plan.fixture.ts'
-// The water's code lends its ripples as it loads.
-import '../../../packages/sdk-browser/src/modules/water/passes/waterCode.ts'
-import { imageRipples } from '../../../packages/sdk-browser/src/modules/water/ripples/ripples.ts'
+} from '../../../packages/sdk-browser/src/modules/water/kit.fixture.ts'
 import { nanosecondsToMs } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/types.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { poolWaves } from './causticsPage.ts'
@@ -33,7 +32,7 @@ const EYE = 7,
   WATER_DEPTH = 2
 const NEAR = 0.1,
   /** The cotangent of half the proof's field of view. */
-  COTANGENT = 1 / Math.tan((25 * Math.PI) / 180)
+  COTANGENT = 1 / Math.tan(25 * DEG2RAD)
 /** The images of a submission: enough for the device to run at the clock a loaded one does. */
 const REPEATS = 16
 const SUBMISSIONS = 24
@@ -84,9 +83,9 @@ function timePasses(encoder: GPUCommandEncoder, querySet: GPUQuerySet) {
 async function costOf(device: GPUDevice, ripples: boolean) {
   const waves = poolWaves(1, 0),
     { cam, projection, items } = lookDown([sheet([-12, 0, -12, 12, 0, 12], waves)], [0, EYE, 0], {
-      projection: Float64Array.of(
-        ...[(COTANGENT * SIZE[1]) / SIZE[0], 0, 0, 0, 0, COTANGENT, 0, 0],
-        ...[0, 0, 0, -1, 0, 0, NEAR, 0],
+      projection: Float64Array.from(
+        // prettier-ignore
+        [(COTANGENT * SIZE[1]) / SIZE[0], 0, 0, 0, 0, COTANGENT, 0, 0, 0, 0, 0, -1, 0, 0, NEAR, 0],
       ),
     })
   const gpu = { device, depthView: floorDepth(device), targetSize: [...SIZE] },
@@ -99,7 +98,7 @@ async function costOf(device: GPUDevice, ripples: boolean) {
     run: { gate: { resourcesChanged() {} }, frame: 0 },
     blendState: { waterItems: items },
   } as unknown as WebgpuPagesRuntime
-  const length = Math.hypot(2, 8, 1),
+  const length = length3(2, 8, 1),
     sun = { type: 'directional', direction: [-2 / length, -8 / length, -1 / length] },
     lights = [sun] as unknown as PagedShadowProjectionLight[]
   /** The next image's caustics, its waves moved on. */
@@ -129,7 +128,7 @@ async function costOf(device: GPUDevice, ripples: boolean) {
     })
   const times: number[] = [],
     // Every depth is drawn until those the floor does not show are let go.
-    warmup = Math.ceil((2 * CAUSTIC_REACH_KEPT) / REPEATS)
+    warmup = ceilDiv(2 * CAUSTIC_REACH_KEPT, REPEATS)
   for (let submission = 0; submission < warmup + SUBMISSIONS; submission++) {
     const encoder = device.createCommandEncoder(),
       timed = timePasses(encoder, querySet)
@@ -155,6 +154,8 @@ async function costOf(device: GPUDevice, ripples: boolean) {
 
 /** What the caustics cost alone, milliseconds an image: of the waves, then with the fine ripples. */
 export async function run() {
+  // The water's code lends its ripples as it loads.
+  await loadWaterCode()
   const gpu = await openGpuDevice(['timestamp-query'])
   if (!gpu) return { unavailable: 'no WebGPU adapter' }
   const reading = (times: number[]) => ({
