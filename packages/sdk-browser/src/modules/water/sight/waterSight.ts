@@ -1,7 +1,7 @@
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { shadowsRun } from '../../shadows/world/engine.ts'
 import { CAUSTIC_LEAST_FALL } from '../world/causticSun.ts'
-import { isThin, materialCasts, thinRipples } from '../world/moves.ts'
+import { isThin, materialCasts, meshMoves, thinDrawn, thinRipples } from '../world/moves.ts'
 import type { InstancedMesh } from '../../../../../sdk-core/src/world/object/instancedMesh.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Waves } from '../../../../../sdk-core/src/fluids/waves.ts'
@@ -129,11 +129,10 @@ function shows(
 ) {
   for (const mesh of meshes) {
     if (mesh.waves && mesh.waves !== surface) continue
-    const waved = !!mesh.waves && moved.waved,
-      thin = isThin(mesh)
-    if (!(thin ? moved.thin && (waved || moved.rippling) : waved)) continue
+    if (!meshMoves(mesh, moved.waved, moved.thin, moved.rippling)) continue
     if (!rootedUnder(mesh, null, true) || (hidden?.length && hiddenBy(hidden, mesh))) continue
-    if (meets(planes, mesh, waved ? moved.reach : 0, thin ? moved.floor : 0)) return true
+    const reach = mesh.waves ? moved.reach : 0
+    if (meets(planes, mesh, reach, isThin(mesh) ? moved.floor : 0)) return true
   }
   return false
 }
@@ -158,11 +157,9 @@ function mirrored(
  * water nothing draws, its module or its setting off, does not. It is seen where the frustum of the
  * main view, or of a view beside it, meets its box, grown by what the waves carry it and down to
  * the floor its light patterns fall on, where a sun draws them; or of what a mirror of the main view shows. One that
- * casts a shadow moves unseen too. Asked at each
- * frame of a world of water alone: a view's planes are read once, whatever its meshes, and what reads
- * them is made by the first ask.
- *
- * Asked of water something moves alone (`waterMoves`).
+ * casts a shadow moves unseen too. Asked only at the frames whose water something moves
+ * (`waterMoves`): a view's planes are read once, whatever its meshes, and what reads them is made by
+ * the first ask.
  *
  * THE `waterSight` FAMILY (`session/host/families.ts`), fetched by the first frame of a world whose
  * water may move (`waterSightOf`, `session/world/worldParts.ts`): no other world downloads it.
@@ -173,7 +170,6 @@ export function createWaterSight(world: SightedWorld): WaterSight {
   const engine = () => runtime.explorer?.engine,
     sunFall = createSunFall(engine)
   let eyeOf: ReturnType<typeof createViewEye> | undefined
-  const thinDrawn = () => switches.held.waterGate?.drawn !== false && thinWater.get('thinWater')
   const shadowed = () =>
     shadowsRun(switches.held) && switches.families.shadows.get('shadowQuality') > 0
   const patterned = () =>
@@ -183,7 +179,7 @@ export function createWaterSight(world: SightedWorld): WaterSight {
   return (meshes, surface) => {
     const { waveModel } = surface
     moved.waved = waveModel.crest > 0
-    moved.thin = thinDrawn()
+    moved.thin = thinDrawn(switches)
     moved.rippling = thinRipples(switches)
     if (moved.waved && shadowed() && castBy(meshes, surface) && lightCasts(runtime.lightsAhead()))
       return true

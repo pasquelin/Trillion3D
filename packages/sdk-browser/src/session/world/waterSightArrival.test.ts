@@ -35,7 +35,7 @@ async function sheeted(t: TestContext, waves: readonly (typeof SWELL)[]) {
   world.scene.add(sheet)
   world.camera.position.set(0, 0, 5)
   const log: number[] = []
-  world.onFrame(() => void log.push(sheet.waves!.time))
+  world.onFrame(() => void log.push(world.physics.waterSurface!.time))
   const asks = async () => {
     await framed(world, log)
     return worldPartsOf(world)!.state.animating
@@ -73,12 +73,37 @@ test('its sight refused, a water with waves moves on; made flat, it rests', asyn
   assert.equal(await asks(), false, 'flat')
 })
 
+/** A thin water's material. */
+function thinWaterOf() {
+  const graph = material.graph('surface')
+  graph.output('scatteringCoefficients', graph.constant(0.01, 0.02, 0.03))
+  return material.meshPhysical({ graph, transparent: true })
+}
+
+test('its sight refused, waves that move no drawn surface leave the world at rest', async (t) => {
+  const tried = refusedSight(t)
+  const { world, sheet, asks } = await sheeted(t, [SWELL])
+  sheet.material = thinWaterOf()
+  world.thinWater = { thinWater: false }
+  assert.equal(await asks(), false, 'a thin water, its setting off')
+  world.thinWater = { thinWater: true }
+  world.modules.set('water', false)
+  assert.equal(await asks(), false, 'its module off')
+  world.modules.set('water', true)
+  // Waves the bodies float on, no mesh carried by them.
+  sheet.waves = undefined
+  assert.equal(await asks(), false, 'no sheet on the waves')
+  sheet._link!.flatWater!.hold(sheet)
+  assert.equal(await asks(), false, 'a thin water beside them, its ripples still')
+  assert.equal(tried.count, 0)
+  sheet.waves = world.physics.waterSurface!
+  assert.equal(await asks(), true, 'carried again')
+})
+
 test('its sight refused, a thin flat water moves by its ripples alone', async (t) => {
   refusedSight(t)
   const { world, sheet, asks } = await sheeted(t, [])
-  const graph = material.graph('surface')
-  graph.output('scatteringCoefficients', graph.constant(0.01, 0.02, 0.03))
-  sheet.material = material.meshPhysical({ graph, transparent: true })
+  sheet.material = thinWaterOf()
   assert.equal(await asks(), false, 'no ripples')
   world.thinWater = { thinWaterRipples: true }
   assert.equal(await asks(), true, 'rippling')
@@ -127,3 +152,17 @@ test('a still view of a world without water is not drawn again', async (t) => {
   for (let n = 0; n < 3; n++) await framed(world, log)
   assert.deepEqual([worldPartsOf(world)!.state.animating, log.at(-1)], [false, Number.NaN])
 })
+
+// Last: it loads the sight for good.
+for (const loaded of [false, true])
+  test(`a sheet of two surfaces moves by the one drawn, its sight ${loaded ? 'loaded' : 'refused'}`, async (t) => {
+    if (loaded) await families.waterSight.load()
+    else refusedSight(t)
+    const { world, sheet, asks } = await sheeted(t, [SWELL])
+    sheet.castShadow = false
+    sheet.material = [thinWaterOf(), material.meshStandard()] as never
+    world.thinWater = { thinWater: false }
+    assert.equal(await asks(), true, 'the other than thin water')
+    sheet.material = [thinWaterOf(), thinWaterOf()] as never
+    assert.equal(await asks(), false, 'thin water alone')
+  })
