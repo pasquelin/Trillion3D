@@ -11,8 +11,8 @@ import { indirectModules } from '../../lighting/deferred/indirectPassWgsl.ts'
 import { lightingBase, pixelCellWgsl } from '../../lighting/direct/lightingWgsl.ts'
 import { SIMPLE_HEADER } from '../../../../sdk-core/src/scene/light/fields.ts'
 import { hairScatteringWgsl } from '../../lighting/direct/hairBsdfWgsl.ts'
-import { hairSampleWgsl } from './sampleWgsl.ts'
-import { HAIR_DRAW_WORDS, HAIR_NODE_COUNTER_STORED, hairDrawStrideWgsl } from './visibilityMath.ts'
+import { hairSampleOfWgsl } from './sampleWgsl.ts'
+import { HAIR_NODE_COUNTER_STORED, hairDrawAtWgsl, hairDrawStrideWgsl } from './visibilityMath.ts'
 
 /** The bindings of the hair lighting's own group (group 1); group 0 is the lit program's local lights' group, its
  *  masks the strands' (`HAIR_LIGHT_BINDINGS`), which spends up to seven of the ten storage buffers a common device
@@ -39,8 +39,7 @@ const G = HAIR_LIGHT_GROUP
 
 /** The draws of a sample of the sampled lighting, none (0) where the strands are lit without it: the samples' pixels then lie one word apart. */
 const DRAWN = '(hairParams.draws&7u)'
-const DRAW_STRIDE = hairDrawStrideWgsl(DRAWN)
-const LIT_SAMPLE_WGSL = hairSampleWgsl(`hairPixels[index*${DRAW_STRIDE}]`)
+const LIT_SAMPLE_WGSL = hairSampleOfWgsl(`hairPixels[index*${hairDrawStrideWgsl(DRAWN)}]`)
 
 /** The transmittance of the strands toward light `rank` along `L`, read from the mask of the sample and the
  *  light (`transmittance[ranks + (slot % perBatch) * samples + sample]`, the index within the batch of lights the pass lights), replacing the neutral one the shading model holds
@@ -100,7 +99,7 @@ struct HairVsOut{@builtin(position) position:vec4f,@location(0) @interpolate(fla
 }
 `
 
-/** The state of the sampled form of the pass while it lights a draw of the sampled lighting (`modules/sampledLights/hairWgsl.ts`: `HAIR_DRAW_WORDS` words each, the rank, the weight, the mask, after the sample's pixel). */
+/** The state of the sampled form of the pass while it lights a draw of the sampled lighting (`modules/sampledLights/hairWgsl.ts`: `hairDrawAtWgsl`). */
 const SAMPLED_DRAWS = `var<private> hairDrawnMask:vec2f=vec2f(0.0,1.0);
 var<private> hairDrawnActive:bool=false;
 `
@@ -119,7 +118,7 @@ const SAMPLED_LIGHT = `var lit=vec3f(0.0);
  }
  if(hairParams.batch==0u){
   for(var i=0u;i<drawn;i++){
-   let at=hairSampleState.x*${DRAW_STRIDE}+1u+i*${HAIR_DRAW_WORDS}u;
+   let at=${hairDrawAtWgsl('hairSampleState.x', DRAWN)};
    let rank=hairPixels[at];
    if(rank==0xFFFFFFFFu){continue;}
    let word=hairPixels[at+2u];

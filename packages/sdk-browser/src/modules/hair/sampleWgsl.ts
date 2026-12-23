@@ -13,9 +13,9 @@ import {
  * scatters the scene's light, its share of the pixel, the light groups it belongs to and the macro group it lies in. The one reading of the words the
  * material pass wrote, for every pass that lights a sample.
  */
-export const hairSampleWgsl = (pixelAt: string) =>
+export const hairSampleOfWgsl = (pixelAt: string) =>
   wgslBlock(
-    `hairSampleWgsl(${pixelAt})`,
+    `hairSampleOfWgsl(${pixelAt})`,
     [],
     `struct HairSample{pixel:vec2u,z:f32,tangent:vec3f,colour:vec3f,roughness:f32,specular:f32,scatter:f32,coverage:f32,channels:u32,owner:u32}
 fn hairSampleOf(index:u32)->HairSample{
@@ -41,4 +41,4 @@ fn hairSampleOf(index:u32)->HairSample{
   )
 
 /** The sample whose pixel stands alone in `hairCoord` (`HairNodes.nodeCoord`). */
-export const HAIR_SAMPLE_WGSL = hairSampleWgsl('hairCoord[index]')
+export const HAIR_SAMPLE_WGSL = hairSampleOfWgsl('hairCoord[index]')

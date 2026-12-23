@@ -26,10 +26,10 @@ import {
 import {
   HAIR_COORD_BITS,
   HAIR_COORD_MASK,
-  HAIR_DRAW_WORDS,
   HAIR_NODE_COUNTER_STORED,
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_GROUP_SIZE,
+  hairDrawAtWgsl,
   hairDrawStrideWgsl,
 } from '../hair/visibility/engine.ts'
 import { DIRECT_LIGHT_WGSL } from '../../lighting/direct/lightWgsl.ts'
@@ -73,7 +73,7 @@ export const HAIR_SAMPLED_BINDING = {
   lut: 12,
 } as const
 const b = HAIR_SAMPLED_BINDING
-const DRAW_STRIDE = hairDrawStrideWgsl('hs.count')
+const DRAW_AT = hairDrawAtWgsl('slot', 'hs.count')
 
 const PARAMS_WGSL = wgslBlock(
   'HAIR_SAMPLED_PARAMS_WGSL',
@@ -155,11 +155,11 @@ const HAIR_PART_2 = `  let toLight=light.positionRange.xyz-P;
    if(weight>0.0){addLightSample(&draw,weight,rank,true,false,hs.count,0.0,0.0);}
   }
  }
- draws[slot*${DRAW_STRIDE}]=hairCoord[slot];
+ draws[slot*${hairDrawStrideWgsl('hs.count')}]=hairCoord[slot];
  for(var i=0u;i<hs.count;i++){
   let drawn=draw.packed[i];
   let rank=candidateIndex(drawn);
-  let at=slot*${DRAW_STRIDE}+1u+i*${HAIR_DRAW_WORDS}u;
+  let at=${DRAW_AT};
   draws[at]=select(rank,${HAIR_NO_LIGHT}u,rank==${NO_LIGHT_INDEX}u);
   draws[at+1u]=bitcast<u32>(select(0.0,draw.weightSum/candidateWeight(drawn),rank!=${NO_LIGHT_INDEX}u));
 `
@@ -225,7 +225,7 @@ ${HEAD}`,
  let position=hairSamplePoint(slot,pixel);
  let node=nodeOf(hairData[slot*${HAIR_NODE_DATA_WORDS}u+1u]>>${HAIR_MACRO_GROUP_SHIFT}u);
  for(var i=0u;i<hs.count;i++){
-  let at=slot*${DRAW_STRIDE}+1u+i*${HAIR_DRAW_WORDS}u;
+  let at=${DRAW_AT};
   let rank=draws[at];
   // A simple light that casts no sampled shadow keeps the full visibility the sampling wrote; one that does is traced through the voxels like a scene light.
   if(rank==${HAIR_NO_LIGHT}u||(rank>=directLights.count&&!simpleCastsSampled(rank))){continue;}

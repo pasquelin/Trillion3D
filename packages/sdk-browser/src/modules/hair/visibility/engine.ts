@@ -11,7 +11,7 @@ export {
   HAIR_ALL_TILES_DISPATCH,
   HAIR_COORD_BITS,
   HAIR_COORD_MASK,
-  HAIR_DRAW_WORDS,
+  hairDrawAtWgsl,
   hairDrawStride,
   hairDrawStrideWgsl,
   HAIR_NODE_COUNTER_STORED,

@@ -18,7 +18,7 @@ import { HELD_WITHIN, sunlitEngine, untilHeld } from '../../kit/device/sceneImag
 import { inTurn } from '../../kit/turns.ts'
 
 /** The storage buffers a stage of the held device is granted: a common laptop's browser's. */
-export const HELD_TO = 10
+const HELD_TO = 10
 
 /** Strands upright in three rows one behind the other, so that the light of each is dimmed by the others: `x` across, a slight
  *  lean, six points each. */
