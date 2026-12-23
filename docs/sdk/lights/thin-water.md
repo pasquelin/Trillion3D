@@ -16,7 +16,8 @@ Volume = sun in-scattering (`phaseG` phase function along the refracted view; su
 directional light) plus ambient, over the share scattered before absorption, less surface Fresnel
 reflectance. The scene behind is read where the ray the surface refracts (index of refraction from
 `specular` or the `refraction` output, waves included) meets a level bed, at the depth found under the
-pixel: the shift follows water depth and is zero at the shore, or for an index of 1. It is dimmed by colour
+pixel: the shift follows water depth and is zero at the shore, for an index of 1, and where nothing lies behind the water; near an edge
+of the image it shrinks, so that the read stays inside. It is dimmed by colour
 absorption over the way along that ray and by the fall
 from scene to water height, times `colorScaleBehindWater`. Reflection = transparents' front-layer
 trace weighed on surface reflectance, faded in over the first 50 cm of water above the scene, traced
