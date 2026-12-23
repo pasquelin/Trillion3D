@@ -95,7 +95,8 @@ function measure(hold: HardwareHold) {
   return true
 }
 
-/** Reads the result kept for the world's adapter, else starts the run (`measure`). */
+/** Reads the result kept for the world's adapter, else — none, or one an earlier visit left to
+ *  confirm (`nextRecord`) — starts the run (`measure`). */
 async function lookOnce(hold: HardwareHold) {
   let measuring = false
   try {
@@ -123,8 +124,9 @@ function hardwareAccessors(hold: HardwareHold, chosen: () => void) {
     get hardware(): QualityHardware | null {
       return view()
     },
-    /** Runs the hardware benchmark, keeps its result for this adapter and draws it: the preset
-     *  becomes `'auto'`. Answers what it found. Refused while the benchmark module is off, before
+    /** Runs the hardware benchmark, keeps its result for this adapter — read by the next visits, or
+     *  once a second one confirmed it where the processor index alone takes the shadows away — and
+     *  draws it: the preset becomes `'auto'`. Answers what it found. Refused while the benchmark module is off, before
      *  its code is fetched, and ended by its stop, nothing kept (`MODULE_OFF`). */
     async benchmark(asked?: HardwareBenchmarkOptions): Promise<QualityHardware> {
       hold.result = await hold.benchmark.run(asked)

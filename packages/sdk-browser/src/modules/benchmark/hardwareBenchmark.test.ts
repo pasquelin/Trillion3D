@@ -126,6 +126,7 @@ function memoryStore(refuses = false) {
   }
   return {
     items,
+    visit: 'memory',
     getItem: (key: string) => (refuses ? refuse() : (items.get(key) ?? null)),
     setItem: (key: string, value: string) => void (refuses ? refuse() : items.set(key, value)),
   }
