@@ -8,6 +8,8 @@ import { readHostBox } from '../scene/host/world/bounds.ts'
 import type { BlendGpuItem, WebgpuBlendState } from './state.ts'
 import { spriteTurnBox } from '../geometry/dag/placement/rootReach.ts'
 import { neverCulled } from '../visibility/shader/spriteWgsl.ts'
+import { blendNodeOf } from '../placement/hidden.ts'
+import type { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
 
 /** The local box an item's triangles lie in, six bounds into `out` from `at`: its pages' box
  *  (`pageBox`) when known, else its geometry's; false, `out` untouched, when it knows neither. */
@@ -50,6 +52,26 @@ export function refreshBlendBounds(
   if (item.surface.sprite && !neverCulled(item.surface)) spriteTurnBox(item.matrix.elements, box)
   boxTransform(box, 0, box, 0, item.matrix.elements)
   item.bounds = !boxIsEmpty(box, 0) && allFinite(box) ? box : undefined
+}
+
+/** The world box of an item where its waves may carry it (`mesh.waves`), six bounds into `out` from `at`: its box at rest grown by the
+ *  highest they reach up and down and the farthest they push a point aside, whatever their clock; false, `out` untouched, without a box. */
+export function readWavedBox(
+  item: Pick<BlendGpuItem, 'bounds' | 'drawSource' | 'placement'>,
+  out: Float64Array,
+  at: number,
+) {
+  const box = item.bounds
+  if (!box) return false
+  out.set(box, at)
+  const node = blendNodeOf(item) as { waves?: WaterSurface | null } | undefined,
+    waves = node?.waves?.waveModel
+  if (!waves) return true
+  for (let k = 0; k < 6; k++) {
+    const reach = k % 3 === 1 ? waves.crest : waves.aside
+    out[at + k] += k < 3 ? -reach : reach
+  }
+  return true
 }
 
 /**
