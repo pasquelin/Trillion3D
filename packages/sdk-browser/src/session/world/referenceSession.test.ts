@@ -9,7 +9,10 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { ReferenceOptions } from '../../frame/reference/referenceMode.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { runtimeKeepingEngine } from '../../../../../tests/kit/device/pagesRuntime.ts'
+import { LOADING_MIST_PROGRAM } from '../../lighting/fog/fogPass.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
+import type { EngineFactory } from '../engine/factory.ts'
+import type { BoxHolds } from './readingHolds.ts'
 import { FRAME_MS, ledFrame, running } from './restyle.fixture.ts'
 
 /** The session of a world of a box that opens in the mode a page `asked`, on the engine's own
@@ -95,4 +98,32 @@ test('in reference mode a mesh that arrives after the first image is drawn whole
     joining: false,
     capturing: false,
   })
+})
+
+/** What a world says arrives (`EngineContext.arriving`): for ever, a box far ahead of the camera,
+ *  shown by a stand-in a centimetre off, so that the first image does not wait for it. */
+const farArriving = (holds?: BoxHolds) => !holds || holds([-5, -5, -505, 5, 5, -495], 0.01)
+
+/** The loading mist's programs the device made for a world in the mode a page `asked`, a far box on its way,
+ *  up to its image shown, then a capture: the first image a mist stands in makes one (`mistPipelines`). */
+async function boxFarAway(t: TestContext, asked: { reference?: ReferenceOptions }) {
+  const { factory } = runtimeKeepingEngine()
+  // The world answers for its own cells, of which this one has none: the far box stands for them.
+  const arrivingFar: EngineFactory = (context) =>
+    factory(Object.assign(context, { arriving: farArriving }))
+  const world = engineWorld(t, undefined, BACKEND, { given: { ...asked, engine: arrivingFar } })
+  const near = object.mesh(geometry.box(1, 1, 1), material.meshStandard())
+  near.position.set(0, 0, -5)
+  world.scene.add(near)
+  await running(world, () => world.draws(near))
+  if (asked.reference)
+    await assert.rejects(world.runtime.explorer!.capture(), { code: 'REFERENCE_NOT_HELD' })
+  assert.deepEqual(world.said.failed, [])
+  return world.gpu.renderPipelines.filter(({ label }) => label?.startsWith(LOADING_MIST_PROGRAM))
+    .length
+}
+
+test('in reference mode no loading mist stands while the far world arrives, before a capture nor in it: none of its programs is made', async (t) => {
+  assert.ok((await boxFarAway(t, {})) > 0, 'outside the mode the mist stands')
+  assert.equal(await boxFarAway(t, { reference: { factor: 2, holdFrames: 4 } }), 0)
 })

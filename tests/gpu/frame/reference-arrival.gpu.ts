@@ -2,7 +2,7 @@
 // device: a world in reference mode whose first image was shown, that a wall and a box then join, is
 // captured right after `world.awaitPages()` and again a second later. The two images are the same, five
 // times in a row: no mesh is left at the start of its arrival's dither, whose clock stands while a
-// capture draws (#1726).
+// capture draws, nor any loading mist over the wall while a box is still on its way (#1726).
 //
 //   node bench/dawn/proofs.ts tests/gpu/frame/reference-arrival.gpu.ts
 import test from 'node:test'

@@ -17,7 +17,8 @@ export const LOADING_RULES = /* @__PURE__ */ (() =>
     loadingVeil: flagSetting('loadingVeil', true),
     /** Whether the far world not loaded yet stands in a light mist while the world loads, which
      *  draws back as it arrives, in the sky's colour or the view's background, laid over the page's
-     *  own fog; loaded, the image is the page's own. @defaultValue true */
+     *  own fog; loaded, the image is the page's own; a capture and a world in reference mode
+     *  show none. @defaultValue true */
     loadingMist: flagSetting('loadingMist', true),
     /** Whether a mesh that arrives after the first image appears in a screen-space dither over a
      *  fifth of a second instead of at once; the first image, a capture, the views other than
