@@ -78,6 +78,8 @@ export type PhysicsState = {
   /** Simulated seconds the water has run at the last frame while no session runs (`runWater`): a
    *  session that opens takes them on (`open`), one that ends leaves its own (`end`). */
   waterRun: number
+  /** The world's seconds the frame under way spans, as `time` set them. */
+  span: number
   error: EngineError | null
   /** Told when a session starts or ends (the character). */
   watcher: (() => void) | null
@@ -119,6 +121,7 @@ export function physicsState(
     surface: null,
     sight,
     waterRun: 0,
+    span: 0,
     error: null,
     watcher: null,
     starts,
@@ -131,12 +134,12 @@ export function physicsState(
 export const clocked = (s: PhysicsState) =>
   s.water ? s.surface!.setTime(s.session ? s.session.waterTime() : s.waterRun) : null
 
-/** The water runs on alone, no session running: `seconds` of the world's time more, at the
+/** The water runs on alone, no session running: the frame's seconds (`span`) more, at the
  *  simulation's scale. Before its first second it waits for a session asked for, whose bodies and
  *  waves then start together. */
-export function runWater(s: PhysicsState, seconds: number) {
+export function runWater(s: PhysicsState) {
   if (s.session || (s.wanted && s.starts && s.waterRun === 0)) return
-  s.waterRun += seconds * s.timeScale
+  s.waterRun += s.span * s.timeScale
 }
 
 /** Whether the simulation's time stands: its own pause, or the world's (`held`). */
