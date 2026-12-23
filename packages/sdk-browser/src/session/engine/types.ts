@@ -45,6 +45,7 @@ import type { WorldModuleGates } from '../moduleGates.ts'
 import type { FilledModule } from '../world/slotModules.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
+import type { MirrorSight } from '../../modules/planarReflections/engine.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { EngineProbes } from './probes.ts'
 import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/engine.ts'
@@ -112,6 +113,9 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  with their shadow maps; `undefined` when the module is off, which releases what an earlier word
    *  made. Takes effect at the next frame. */
   applySky(sky: ResolvedSky | undefined): void
+  /** What the scene's planar reflection number `at` shows of it from the main view `main`: null for
+   *  one that view does not see, undefined past the last one. Valid until the next read. */
+  mirrorSight(at: number, main: EngineCamera): MirrorSight | null | undefined
   /** The particles module stopped: what the session holds of the world's particles on the GPU —
    *  their pools' states, the arenas, the pipelines, the sort and the counts — given back at once,
    *  made again by the first frame with a pool once it starts. Whether it held any: an image drawn
