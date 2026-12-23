@@ -6,6 +6,7 @@ import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred
 import { reflectedGroups, stageDescriptors } from '../../blend/stagePipelines.ts'
 import { cullOf } from '../../blend/plan/planCull.ts'
 import { emptyLayout } from '../../blend/transmission/distortionGroups.ts'
+import { waterRipplesLayout } from './ripples/ripplesLent.ts'
 import { waterExclusionEntry, waterTableLayout } from './waterExclusionTable.ts'
 import { waterBlendLayout, type WaterBlendPass } from './waterBlendGroups.ts'
 import { PLAIN_VARIANT, type BlendVariant } from '../../blend/variant.ts'
@@ -124,6 +125,8 @@ export interface WaterPipelines {
   readonly separate: boolean
   /** Whether the programs are the variant for a world with an exclusion volume: the depth pass binds the volumes' table at the water's place too, after an empty group at the reflection's. */
   readonly exclusion: boolean
+  /** Whether the shading reads the fine ripples, in the group after the water's own (`RIPPLE_GROUP`). */
+  readonly ripples: boolean
   /** Every pipeline of the passes, every cull each — the depth pass, the shading with and without
    *  its depth, the composite over the tiles or not —, which the water's set swaps in as one with
    *  the passes' own (`waterProgramsLanded`). */
@@ -177,7 +180,7 @@ export function createWaterPipelines(
   separate: boolean,
   world: BlendVariant = PLAIN_VARIANT,
 ): WaterPipelines {
-  const { exclusion } = world
+  const { exclusion, ripples = false } = world
   const prepared = (
     entryPoint: string,
     targets: (GPUColorTargetState | null)[],
@@ -204,7 +207,11 @@ export function createWaterPipelines(
   const colour = waterShadeTargets(feedback, separate)
   // The shading on the part of the blend group it reads (`waterBlendLayout`), the reflection's group and its part of the water's.
   const shadeBlend = waterBlendLayout(device, layout, 'shade')
-  const groups = [...reflectedGroups(device), waterGroupLayout(device, 'shade', exclusion)]
+  const groups = [
+    ...reflectedGroups(device),
+    waterGroupLayout(device, 'shade', exclusion),
+    ...(ripples ? [waterRipplesLayout(device)] : []),
+  ]
   const shade = [
     prepared('fsWater', colour, false, shadeBlend, groups),
     prepared('fsWater', colour, true, shadeBlend, groups),
@@ -214,6 +221,7 @@ export function createWaterPipelines(
   return {
     separate,
     exclusion,
+    ripples,
     depth: (rank) => depth[cullOf(rank)].get(),
     shade: (rank, writesDepth) => shade[+writesDepth][cullOf(rank)].get(),
     composite: (tiled) => composite[+tiled].get(),

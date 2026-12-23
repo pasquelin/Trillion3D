@@ -88,6 +88,11 @@ export const BLEND_SHADERS: Record<string, string> = {
   BLEND_DIAGNOSTIC: blendShader({}, { diagnostic: DIAGNOSTIC_BLEND_WGSL }),
   // The thin water's stage (`../../modules/water/waterStageWgsl.ts`) in the blend module.
   BLEND_WATER: blendShader({}, { water: waterWgsl({}) }),
+  // And its variant whose fine ripples turn the surface.
+  BLEND_WATER_RIPPLES: blendShader(
+    {},
+    { water: waterWgsl({}, undefined, undefined, false, undefined, false, true) },
+  ),
   // And its variant for a world that holds an exclusion volume: the body's rank in the vertex stage's extras and the cut in the fragments.
   BLEND_WATER_EXCLUSION: blendShader(
     {},

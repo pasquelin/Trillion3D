@@ -11,21 +11,26 @@ export type BlendVariant = {
   readonly objectShadow: boolean
   /** Absent: off, the programs as they were made before the switch. */
   readonly oit?: boolean
+  /** The water's fine ripples (`thinWaterRipples`): the water's shading and the front stage read them, in a group of their own. Absent: off. */
+  readonly ripples?: boolean
 }
 
 /** The variant of a world without an exclusion volume and with the object shadow switch off: the programs as they were made before either. */
 export const PLAIN_VARIANT: BlendVariant = { exclusion: false, objectShadow: false }
 
 /** Every field of `BlendVariant`, which `sameVariant` compares: a field added to the type and not listed here fails the type check. */
-const VARIANT_FIELDS = Object.keys({ exclusion: 0, objectShadow: 0, oit: 0 } satisfies Record<
-  keyof BlendVariant,
-  0
->) as readonly (keyof BlendVariant)[]
+const VARIANT_FIELDS = Object.keys({
+  exclusion: 0,
+  objectShadow: 0,
+  oit: 0,
+  ripples: 0,
+} satisfies Record<keyof BlendVariant, 0>) as readonly (keyof BlendVariant)[]
 
-/** Whether `a` and `b` are the same variant: every field the same, an absent one off, nothing made. `exclusion` false leaves the water's cut out,
- *  for programs that hold no water program, which have no cut to follow. */
-export function sameVariant(a: BlendVariant, b: BlendVariant, exclusion = true) {
+/** Whether `a` and `b` are the same variant: every field the same, an absent one off, nothing made. `water` false leaves the water's cut and its ripples out,
+ *  for programs that hold no water program, which have neither to follow. */
+export function sameVariant(a: BlendVariant, b: BlendVariant, water = true) {
   for (const field of VARIANT_FIELDS)
-    if ((exclusion || field !== 'exclusion') && !!a[field] !== !!b[field]) return false
+    if ((water || (field !== 'exclusion' && field !== 'ripples')) && !!a[field] !== !!b[field])
+      return false
   return true
 }

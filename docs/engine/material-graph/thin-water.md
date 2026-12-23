@@ -44,3 +44,41 @@ Exclusion volumes cut the surface: in a world holding one, the water programs ar
 rank, handed by the vertex stage in a spare lane of its extras, whatever else the program reads; the
 volumes' table is the water group's binding 10 and grows to what the world holds, no volume or body
 left out). The front pass draws the water's items apart in the same variant, with the table in its own group. The programs are rebuilt through the one blend rebuild (`followWaterExclusion`, `buildGranted`) when a volume appears or goes. No volume: the texts and layouts are the default's.
+
+Caustics (`thinWaterCaustics`, off by default; `modules/water/caustics/`) are read by the sun's pass
+where it lights a pixel (`causticsReadWgsl`, `ContractKey.caustics`): its sun's share, once past
+its shadow, is multiplied by one read of a map. No pass goes over the image and the suns' mask is not
+rewritten, so it stays held while only the waves move. A program without the key is unchanged. The
+projection plans them for its first sun (`planCaustics`), on the CPU: the
+nearest `mesh.waves` the view shows, the box of its meshes and its rectangle of pixels. The map is
+two 512² windows of the rest surface round the camera (`rgba16float`, four levels), the far one three
+times wider, each with room for the pattern at four depths in its channels. The near one is 12 m wide
+and doubles its area in steps as the eye leaves the water, so its texels follow the pixels.
+`csCausticMark` reads one pixel in 64 of the rectangle, another at each image, and marks the depths
+and the windows the floor in view lies between; `csCausticList` writes them as two indirect draws,
+each depth kept for 128 images once seen, so a thin object's pattern does not blink. Each
+is one strip grid of 256 × 256, 131,072 triangles, additive, over four samples; a floor that crosses
+every depth in both windows takes all eight, one of a single depth two in each window. `causticLanding`
+moves each vertex by `WAVE_TERMS`, refracts the sun at its normal and follows the ray down; a pixel
+receives the area its light crossed over the area it falls on. A wave under four quads long fades out
+of a window, and is gone at two and a half: the grid would show as facets. The first area is taken
+where the sun's rays cross the rest plane, so the mean stays 1. A floor point is carried back along
+the mean refracted ray before it is written or read: two depths then differ by the waves' slope
+alone, and blend without a double image; the contrast two blended depths lose is given back. Waves
+that stand still draw every depth once, and the map is kept; a map is drawn again only when a word it
+reads moved. The read takes the
+level the pixel's footprint and the sun's disk ask for. The map and its samples weigh 14 MB a view. They are
+given back when the setting goes off, when the view closes, or when the world holds no water; water out of
+the image keeps them for its return.
+
+Fine ripples (`thinWaterRipples`, off by default; `modules/water/ripples/`) are normals alone. The
+`water` family's code makes their images once, on the GPU (`csRippleImage`): two layers of 256²
+half floats with every level, the slope of the graph's own tiling gradient noise in three octaves,
+and its square. `rippledSurface` reads the two at one point, slid by the water's time
+(`writeRippleSlide`, in doubles), at two widths whose ratio is no fraction, and turns the normal; the
+square a level lost widens the roughness. The water's shading and the front stage, which the
+reflection is traced from, hold it as a variant of the blend programs (`BlendVariant.ripples`), the
+images in group 3. The caustics' draw reads the same images in its vertex stage, at the level whose
+texel is a quad of the grid: floor and surface share the slope to the grid's resolution. A
+quiet view is drawn again only when the water's time moved (`ripplesMoving`). Cost: two trilinear
+reads, four times anisotropic, a pixel of water; 1.4 MB, given back when the setting goes off.
