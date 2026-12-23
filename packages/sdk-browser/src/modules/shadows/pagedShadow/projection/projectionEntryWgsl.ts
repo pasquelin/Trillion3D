@@ -256,7 +256,7 @@ fn pagedShadowTileStore(tile:vec2u,lane:u32){
 /** THE SUNS' DISKS OVER THE TILES A PENUMBRA REACHES: the suns' projection run once more over the penumbra's tile list
  *  (`../denoise/denoiseTilesWgsl.ts`, an indirect dispatch), each listed sun of a tile read over its disk (`pagedShadowSunDisk`,
  *  `../../../../lighting/shadows/pagedShadow/trace/traceDiskWgsl.ts`) in the place of the filtered read, out to the tile's flag: the
- *  same receiver, bias, first-person, distant and strands' shadows, its share written over the filtered one. Every other pixel, and a
+ *  same receiver, bias, first-person and distant shadows, its share written over the filtered one. Every other pixel, and a
  *  sun the flag does not name, keeps the share the projection wrote. */
 const SUN_DISK_WGSL = /* wgsl */ `
 @group(1) @binding(${PAGED_SHADOW_DISK_LIST_BINDING}) var<storage,read> pagedShadowDiskList:array<u32>;
@@ -322,7 +322,6 @@ ${sunTraceText(prefiltered)}${hair ? HAIR_SUN_STORE : SUN_STORE}${tiles ? '\n  i
  *  time (`integrates`): its noise would stay in the image as a grain. */
 export const pagedShadowSunDisksEntryWgsl = (
   prefiltered = false,
-  hair = false,
 ) => /* wgsl */ `${FIRST_PERSON_TRACE}${PENUMBRA_REACH_WGSL}${SUN_DISK_WGSL}
 @compute @workgroup_size(${PAGED_SHADOW_PROJECTION_GROUP_SIZE * PAGED_SHADOW_PROJECTION_GROUP_SIZE})
 fn pagedShadowProjectSunDisks(@builtin(workgroup_id) groupId:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_index) groupIndex:u32){
@@ -337,7 +336,7 @@ fn pagedShadowProjectSunDisks(@builtin(workgroup_id) groupId:vec3u,@builtin(num_
   if(steps==0u){continue;}
   let inLight=pagedShadowLightParticipates(k,pixel.info,pixel.shifted);
   pagedShadowDisk=pagedShadowDiskOf(k,steps,pixel.shifted,pixel.info.worldNormal,noise);
-${sunTraceText(prefiltered)}${hair ? HAIR_SUN_STORE : SUN_STORE}
+${sunTraceText(prefiltered)}${SUN_STORE}
  }
 }
 `

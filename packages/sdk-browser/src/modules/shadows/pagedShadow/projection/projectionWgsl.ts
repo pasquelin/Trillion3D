@@ -308,7 +308,7 @@ fn pagedShadowFilterableMergedLoad(i:u32)->u32{return pagedShadowFilterableMerge
       pagedShadowProjectionRegionWgsl(input),
       PAGED_SHADOW_PROJECTION_SUBSURFACE_WGSL,
       disk
-        ? pagedShadowSunDisksEntryWgsl(prefiltered, hair)
+        ? pagedShadowSunDisksEntryWgsl(prefiltered)
         : pagedShadowSunsEntryWgsl(prefiltered, input, hair),
     ].join('\n'),
     [

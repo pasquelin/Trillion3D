@@ -886,7 +886,6 @@ function encodeOpaqueSunDisks(
     image.source,
     target.suns,
     false,
-    target.hairShadow,
   )
 }
 
