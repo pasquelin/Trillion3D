@@ -55,9 +55,9 @@ the test answers, its share is the taps', to the bit (`trace/edgeTest.test.ts`,
 A texel is a third to two thirds of a pixel (the clipmap's level follows the screen), so a sun of no
 ray draws an edge one to two pixels wide at every distance from its occluder; the sun's disk (its
 `angularRadius`) widens it in proportion to that distance, by several pixels under a building or a
-tree, hard at the contact. The projection tells, a word a tile, how far the widest penumbra of its
-pixels reaches in the screen, from the occluder's distance and the tangent of the sun's angular
-radius (`projection/projectionEntryWgsl.ts`, `SUN_TILE_WGSL`); the tiles one reaches are listed
+tree, hard at the contact. The projection tells, two words a tile, how far the widest penumbra of its
+pixels reaches in the screen and how wide its disk is, from the occluder's distance and the tangent of
+the sun's angular radius (`projection/projectionEntryWgsl.ts`, `SUN_TILE_WGSL`); the tiles one reaches are listed
 (`denoise/denoiseTilesWgsl.ts`), and their pixels read the disk itself in the map
 (`trace/traceDiskWgsl.ts`, `projection/sunDisksProjection.ts`), before any other shadow is laid into the
 mask. From the receiver's point, half lines of the disk cross the map: a texel at `r` across the light
