@@ -36,6 +36,8 @@ import { ENVIRONMENT_BRDF_WGSL } from '../../lighting/direct/environmentBrdfWgsl
 import { envBrdfF90 } from '../../../../math/src/wgsl/lighting.ts'
 import { WATER_VOLUME_WGSL } from './waterVolumeWgsl.ts'
 import { WATER_REFLECTION_CODE } from './waterLayout.ts'
+import { RIPPLE_FIELDS } from './ripples/layout.ts'
+import { RIPPLE_SURFACE_WGSL } from './ripples/ripplesWgsl.ts'
 import { WATER_EXCLUSION_WGSL } from './waterExclusionTable.ts'
 
 /** The sun and reflection helpers of the water's shading: the forward sun's light, the
@@ -90,9 +92,17 @@ const waterKeepsText = (
 ) => `fn waterKeeps(in:VSOut,base:vec4f,front:bool)->bool{return blendFragmentKept(in,base,false,front)${exclusion ? '&&!waterCut(in)' : ''};}
 `
 
+/** The surface as the fine ripples turn it, for its lights, its reflection and its refraction. */
+const WATER_RIPPLED_TEXT = ` let rippled=rippledSurface(WaterRipples(${RIPPLE_FIELDS.map(([name]) => `water.${name}`).join(',')}),s.N,s.rough,in.view,g.q0,g.q1);
+ s.N=rippled.xyz;
+ s.rough=rippled.w;
+`
+
 /** The head of the water's fragment, up to its lit section: the fragments its depth keeps (`waterKeeps`), their surface begun as a
- *  blend layer's is (`blendLayerBegin`). */
-const WATER_FRAGMENT_HEAD_TEXT = `fn waterFragment(in:VSOut,front:bool)->WaterOut{
+ *  blend layer's is (`blendLayerBegin`), its fine ripples laid over with `ripples`. */
+const waterFragmentHeadText = (
+  ripples: boolean,
+) => `fn waterFragment(in:VSOut,front:bool)->WaterOut{
  let flags=in.ids.y;
  // Every derivative wants uniform control flow: taken before the coverage test returns.
  let deltas=fwidth(in.bary);
@@ -102,7 +112,7 @@ const WATER_FRAGMENT_HEAD_TEXT = `fn waterFragment(in:VSOut,front:bool)->WaterOu
  let base=blendBase(in,g);
  if(!waterKeeps(in,base,front)){discard;return WATER_NONE;}
  var s=blendLayerBegin(in,front,g,base);
- if((flags&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){return WaterOut(blendDiagnosticOut(in,s,deltas).color,s.request,vec4f(0.0),vec4u(0u),vec4f(0.0));}
+${ripples ? WATER_RIPPLED_TEXT : ''} if((flags&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){return WaterOut(blendDiagnosticOut(in,s,deltas).color,s.request,vec4f(0.0),vec4u(0u),vec4f(0.0));}
  let V=blendToEye(in);
  let unlit=(flags&${FLAG_UNLIT_VIEW}u)!=0u;
  let coverage=clamp(s.alpha,0.0,1.0);
@@ -258,7 +268,7 @@ const waterDepthWgsl = (
  * lit image the water is lit as the view lights an opaque surface (`blendViewSurface`: the lighting view's grey, no specular, no
  * emission), and every view but the lighting one writes its term in place of the lit water (`waterViewText`).
  */
-const waterStage = (o: StageOptions, exclusion: boolean) =>
+const waterStage = (o: StageOptions, exclusion: boolean, ripples: boolean) =>
   wgslBlock(
     `WATER_STAGE_WGSL(${stageLabel(o)})`,
     [
@@ -274,11 +284,12 @@ const waterStage = (o: StageOptions, exclusion: boolean) =>
       BLEND_FRAGMENT_KEPT_WGSL,
       blendViewSurfaceWgsl(stageLobes(o), o.graphs),
       ...(exclusion ? [WATER_EXCLUSION_WGSL] : []),
+      ...(ripples ? [RIPPLE_SURFACE_WGSL] : []),
     ],
     (exclusion ? WATER_CUT_TEXT : '') +
       waterKeepsText(exclusion) +
       WATER_LIGHT_HELPERS_TEXT +
-      WATER_FRAGMENT_HEAD_TEXT +
+      waterFragmentHeadText(ripples) +
       waterViewText(o) +
       waterLitWgsl(o) +
       waterFragmentTailWgsl(o.shade) +
@@ -301,12 +312,17 @@ export const waterWgsl = (
   marks = false,
   scene: TranslucentScene = DEFAULT_TRANSLUCENT_SCENE,
   exclusion = false,
+  ripples = false,
 ) => {
   const lit = translucentLitKey(key, scene)
   const o = stageOptions(lit, graphs, reads, marks)
   return wgslBlock(
-    `waterWgsl(${stageLabel(o)}${exclusion ? ', exclusion volumes' : ''})`,
-    [stageSurface(stageLobes(o), graphs), declaredLightingSplitWgsl(lit), waterStage(o, exclusion)],
+    `waterWgsl(${stageLabel(o)}${exclusion ? ', exclusion volumes' : ''}${ripples ? ', ripples' : ''})`,
+    [
+      stageSurface(stageLobes(o), graphs),
+      declaredLightingSplitWgsl(lit),
+      waterStage(o, exclusion, ripples),
+    ],
     '',
   )
 }

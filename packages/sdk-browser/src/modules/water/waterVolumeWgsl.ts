@@ -18,7 +18,8 @@ import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
  *  - the refracted read of what lies behind, twice: at the pixel, and where the ray the surface's normal bends
  *    (`waterRefract`, its waves included) meets the bed (`waterBend`). The bed is taken level about the pixel, at the
  *    height the first read finds: the ray falls that far, and its end is projected in the view. It moves nothing at the
- *    shore, for an index of one, nor where no bed lies behind the pixel, and is held inside the view (`waterHeld`). The second read stands where its bilateral weights are not all zero;
+ *    shore, for an index of one, nor where no bed lies behind the pixel, and is held inside the view (`waterHeld`). An object before the
+ *    water hides the bed past its edge: the read turns back there (`waterBeside`). The second read stands where its bilateral weights are not all zero;
  *  - the water's depth, the way of the light through it along that ray (its depth over the view's part of
  *    the ray, never under `WATER_SLANT`), the optical depth of the extinction over it, the transmittance of it, and the
  *    transmittance toward the light sources of the point behind (the fall from the scene to the
@@ -58,6 +59,17 @@ fn waterHeld(uv:vec2f,offset:vec2f)->vec2f{
  let over=max(share-0.5,vec2f(0.0))*4.0;
  return sign(offset)*room*(min(share,vec2f(0.5))+0.25*over/(1.0+over));
 }
+// \`held\` where an object before the water hides the place it ends at: the last place before that object, then back over the bed by half
+// of what is left. On the pixel's side of the object the bed goes on up to it: no read can give the bed it hides. Where another object
+// hides that place too, the last one before the first.
+fn waterBeside(uv:vec2f,held:vec2f,surfaceDepth:f32,slope:f32)->vec2f{
+ var free=0.0;
+ for(var stride=0.5;stride>0.005;stride*=0.5){
+  if(any(waterBehind(uv+held*(free+stride),surfaceDepth,slope).weights!=vec4f(0.0))){free+=stride;}
+ }
+ let back=clamp(uv+held*(1.5*free-0.5),water.bounds.xy,water.bounds.zw)-uv;
+ return select(held*free,back,any(waterBehind(uv+back,surfaceDepth,slope).weights!=vec4f(0.0)));
+}
 fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,graphIor:f32,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec3f,sun:WaterSun,ambient:vec3f,fresnel:vec3f,visibility:f32,separate:bool)->WaterVolume{
  var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0));
  if(visibility<=0.0){return out;}
@@ -80,11 +92,15 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  if(r.w>0.5&&r.y<0.0&&V.y>0.0&&below>0.0&&pixel.depth<WATER_NO_BED){
   let bent=waterBentRay(V,r,ior);
   let offset=waterBend(in.position.xy,size,in.view,bent*(below/straight));
-  let held=waterHeld(uv0,offset);
+  var held=waterHeld(uv0,offset);
+  moved=waterBehind(uv0+held,surfaceDepth,slope);
+  if(!any(moved.weights!=vec4f(0.0))){
+   held=waterBeside(uv0,held,surfaceDepth,slope);
+   moved=waterBehind(uv0+held,surfaceDepth,slope);
+  }
   uv1=uv0+held;
-  moved=waterBehind(uv1,surfaceDepth,slope);
   // The way to what is read: between the eye's own ray and the bent one, by the share of the offset kept.
-  toward=mix(-V,bent,dot(held,offset)/max(dot(offset,offset),1e-20));
+  toward=mix(-V,bent,max(dot(held,offset),0.0)/max(dot(offset,offset),1e-20));
  }
  let weightsMoved=moved.weights*moved.mask;
  let useMoved=any(moved.weights!=vec4f(0.0));

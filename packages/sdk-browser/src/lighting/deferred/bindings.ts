@@ -137,6 +137,22 @@ export const DEFERRED_BINDINGS = {
   /** The toon buffer (`../toon/buffer.ts`): the profiles' rows, their baked patterns and the toon specular's peak table, one read-only storage buffer the lit passes that
    *  light toon pixels bind (`toonTablesBinding`), a few bytes of header where no material is toon. */
   toonTables: 88,
+  /** The caustics of the water (`DEFERRED_CAUSTIC_BINDINGS`): the map's uniform, the view's, the map, its sampler and the words that say what the
+   *  image drew of it, the sun's pass's where the program holds their read (`ContractKey.caustics`), stand-ins where the image drew none. */
+  causticMap: 93,
+  causticView: 94,
+  causticTexture: 95,
+  causticSampler: 96,
+  causticReach: 97,
+} as const
+
+/** Where the sun's pass binds the caustics of the water (`causticsReadWgsl`). */
+export const DEFERRED_CAUSTIC_BINDINGS = {
+  map: DEFERRED_BINDINGS.causticMap,
+  view: DEFERRED_BINDINGS.causticView,
+  texture: DEFERRED_BINDINGS.causticTexture,
+  sampler: DEFERRED_BINDINGS.causticSampler,
+  reach: DEFERRED_BINDINGS.causticReach,
 } as const
 
 /** The toon data the pass after the lights reads, in its second group: the diffuse light and the weights (`toonMain`, `TOON_DATA_OUT_WGSL`). */

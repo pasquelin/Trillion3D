@@ -19,14 +19,21 @@ import {
 } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 
 /** A runtime of what the plan's note reads: the shadow settings in `context`, the light store, the world's change
- *  boxes (`boxes()` of them), a cast list whose room is asked each frame, and the textures' tally (`tally`). */
+ *  boxes (`boxes()` of them), a cast list whose room is asked each frame, the textures' tally (`tally`) and
+ *  the clusters whose finer group came in (`finer()` of them). */
 const noteRuntime = (
   context: Record<string, unknown>,
   boxes: () => number,
   tally: { texelsWritten(): number } = { texelsWritten: () => 0 },
+  finer = () => 0,
 ) => {
   const store = { slotOf: () => 0, revision: [1], membersEpoch: 2 }
-  const lights = { store, changes: { count: boxes }, casts: { appended: true } }
+  const lights = {
+    store,
+    changes: { count: boxes },
+    finer: { count: finer },
+    casts: { appended: true },
+  }
   const vis = { textures: { residency: { tally } } }
   const run = { frame: 3, gate: { breakView() {} } }
   const rt = { context, views: { active: {} }, run, lights, vis }
@@ -106,3 +113,17 @@ for (const [name, context] of [
     assert.notEqual(changed.settings, frames[0]!.settings, 'a setting changed')
     assert.deepEqual(noted(runtime, STILL), changed, 'then stands again')
   })
+
+// A cascade drawn from a coarse level is drawn again as the finer one lands (#1728).
+test('the plan notes a caster changed for a cluster whose finer group came in', () => {
+  let landed = 1
+  const { runtime } = noteRuntime(
+    {},
+    () => 0,
+    undefined,
+    () => landed,
+  )
+  assert.equal(noted(runtime, STILL).casters, true)
+  landed = 0
+  assert.equal(noted(runtime, STILL).casters, false)
+})
