@@ -4,10 +4,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { engineCameraAt, type EngineCamera } from '../../camera/engineCamera.ts'
-import { writeDepthRow } from '../../camera/depthRow.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { clipPixelX, clipPixelY } from '../../../../math/src/projection/clip.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
@@ -58,7 +58,7 @@ function placeOf(point: Vec) {
   const [x, y, , w] = [0, 1, 2, 3].map((row) =>
     [...point, 1].reduce((sum, value, i) => sum + value * viewProj[i * 4 + row]!, 0),
   )
-  return [0.5 + x! / w! / 2, 0.5 - y! / w! / 2]
+  return [clipPixelX(x!, w!, 1), clipPixelY(y!, w!, 1)]
 }
 
 /** What the volume makes of `shot`: the pixels of the display the bed is read from its place without the water by, those
@@ -81,8 +81,8 @@ function seen(shot: Shot) {
   const sun = { layer: 0, projected: false }
   writeWaterParams(rt as never, device as never, targets as never, {} as never, false, sun)
   const word = (from: number, count: number) => [...paramWords.subarray(from, from + count)]
-  const row = new Float32Array(4)
-  writeDepthRow(row, 0, viewProj)
+  const depthRow = word(WATER_AT.depthRow, 4),
+    scene = word(WATER_AT.scene, 4)
 
   // The ray of the image's place `uv`, and where it meets the height `y`.
   const { world, projection, eye } = camera
@@ -99,7 +99,7 @@ function seen(shot: Shot) {
     const { from, by } = rayOf(uv)
     return along(from, by, (y - from[1]!) / by[1]!)
   }
-  const depthOf = (point: Vec) => dot([...row], [...point, 1])
+  const depthOf = (point: Vec) => dot(depthRow, [...point, 1])
   const P = meets(at, 0),
     toEye = rayOf(at).by.map((c) => -c),
     N = [Math.sin(lean * DEG2RAD), Math.cos(lean * DEG2RAD), 0]
@@ -120,15 +120,13 @@ function seen(shot: Shot) {
       uni: {
         viewProj: new Mat([...viewProj]),
         clipW: [3, 7, 11, 15].map((i) => viewProj[i]!),
-        viewRight: [...axis(0), projection[0]! * display[0]],
-        viewUp: [...axis(1), projection[5]! * display[1]],
         viewport: size,
         preExposure: 1,
       },
       water: {
         inverseViewProjection: new Mat(word(WATER_AT.inverseViewProjection, 16)),
-        depthRow: word(WATER_AT.depthRow, 4),
-        scene: word(WATER_AT.scene, 4),
+        depthRow,
+        scene,
         bounds: word(WATER_AT.bounds, 4),
         modes: [0, 0, 0, factor],
       },
@@ -161,7 +159,6 @@ function seen(shot: Shot) {
     ...[pixel, depthOf(P), slope, N, toEye, 0.5, ior],
     ...[none, none, 0, [1, 1, 1], light, none, none, 1, false],
   )
-  const scene = word(WATER_AT.scene, 4)
   const read = places[1]!.map((c, i) => (c / scene[2 + i]! - SHIFT) / scene[i]!)
 
   // Snell's law by angles: in the plane of the eye's ray and the normal, the angle to the normal shrinks.
