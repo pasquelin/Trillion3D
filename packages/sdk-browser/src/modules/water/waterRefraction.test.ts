@@ -39,6 +39,8 @@ interface Shot {
   hidden?: boolean
   /** The bed stands only from this column of the copy on: nothing lies behind the water before it. */
   bedFrom?: number
+  /** An object before the water hides the copy from this column on. */
+  hiddenFrom?: number
 }
 
 /** The place of the image the world point `point` falls on, as a fraction of it. */
@@ -113,14 +115,16 @@ function seen(shot: Shot) {
           [x + 1, y],
           [x, y],
         ].map((texel) =>
-          texel[0]! < (shot.bedFrom ?? -Infinity)
-            ? 1e30
-            : depthOf(
-                meets(
-                  texel.map((c, i) => ((c + 0.5) * factor) / size[i]!),
-                  -depth,
+          texel[0]! >= (shot.hiddenFrom ?? Infinity)
+            ? depthOf(P) - 1
+            : texel[0]! < (shot.bedFrom ?? -Infinity)
+              ? 1e30
+              : depthOf(
+                  meets(
+                    texel.map((c, i) => ((c + 0.5) * factor) / size[i]!),
+                    -depth,
+                  ),
                 ),
-              ),
         )
       },
     },
@@ -234,6 +238,23 @@ test('a ray that grazes the water stays bounded, and an object before the water 
   // The moved read finds the object alone: the water's path is the pixel's own, along the eye's ray.
   const { path } = seen({ depth: 0.5, pitch: 45, hidden: true })
   assert.ok(Math.abs(path - 50 * Math.SQRT2) < 0.5, `${path} cm`)
+})
+
+test('beside an object before the water, the bed goes on without a jump, and never shows the object', () => {
+  const edge = 400,
+    shot: Shot = { depth: 2, pitch: 90, flat: true, lean: 25, turn: 180, hiddenFrom: edge }
+  let before: number | undefined,
+    turned = 0
+  for (let x = edge - 80; x < edge; x++) {
+    const inside = seen({ ...shot, at: [(x + 0.5) / 640, 0.5] }).read[0]! * 640
+    assert.ok(inside < edge + 1, `read at ${inside} from ${x}, on the object`)
+    if (before !== undefined) {
+      assert.ok(Math.abs(inside - before) < 2.5, `a jump from ${before} to ${inside} at ${x}`)
+      if (inside < before - 0.2) turned++
+    }
+    before = inside
+  }
+  assert.ok(turned > 5, `the bent ray meets the object from ${turned} pixels`)
 })
 
 // Straight down in an orthographic view, a wave's normal alone takes the read to each side; still water takes it down a slanted one.
