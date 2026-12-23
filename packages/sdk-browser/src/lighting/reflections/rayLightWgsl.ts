@@ -69,10 +69,9 @@ var<private> reflectionMover:bool=false;
 /** Whether the light of a ray's answer, \`hit\` whether it met something, is a mover's (\`freshPack\`'s \`moves\`): the lit image it last
  *  took was (\`reflectionMover\`). The sky, the background and a light no lit image gave never are. */
 fn reflectionAnswerMoves(hit:bool)->bool{return hit&&reflectionMover;}
-/** The draw of the pixel \`coord\`: what shares a transition out between neighbours, so that no seam shows where one ends. It turns at each
- *  image for the accumulation, and stands still on a layer whose rays nothing averages, where it would glitter. */
+/** The draw of the pixel \`coord\`: what shares a transition out between neighbours, so that no seam shows where one ends. It turns with
+ *  \`ReflectionView.temporal.y\`, which stands still where nothing averages the image. */
 fn reflectionPixelNoise(coord:vec2u)->f32{
- if(!reflectionDone(REFLECTION_TEMPORAL)){return interleavedGradientNoise(vec2f(coord)+vec2f(0.5),0.0);}
  return interleavedGradientNoise(vec2f(coord)+vec2f(0.5),f32(reflectionView.temporal.y));
 }
 /** That draw against which a hit is taken or left whole, near the image's border or at the edge of the held thickness: the accumulation

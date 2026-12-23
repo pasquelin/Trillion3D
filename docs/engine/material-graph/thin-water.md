@@ -50,7 +50,7 @@ denoising its settings leave on (`ReflectionSettings.frontBlock`, `frontReconstr
 through the pipeline's `REFLECTION_LAYER`). With the denoising off, its default, nothing averages the
 rays: a hit is accepted at the middle of the noise (`reflectionEdgeNoise`), never by a draw a pixel, which
 showed as grain. The far march (`reflectionLinearTrace`) starts at that middle too, and looks once more where the ray went behind a
-surface and out past its edge, or out of the image, within one step (`reflectionPassed`): the crest of a far hill shows no band. Water code and the four `BlendGraph` outputs
+surface and out past its edge within one step: the crest of a far hill shows no band. Water code and the four `BlendGraph` outputs
 exist only in a scene holding water (`BlendProgramSetup.water`). Coefficients are per centimetre:
 depths are metres in the world, centimetres in the law (`WATER_CM`).
 
