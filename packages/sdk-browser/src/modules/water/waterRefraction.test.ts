@@ -3,6 +3,7 @@
 // angles alone (Snell's law), at every display size, render scale, downsample of the copy and projection.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { holds, seen, type Shot } from './waterRefraction.fixture.ts'
 import { WATER_REFLECTION_CODE } from './waterLayout.ts'
 
@@ -199,6 +200,35 @@ for (const [how, wave] of [
       )
     }
     assert.ok(under > 20, `the pole is seen under the water by ${under} pixels`)
+  })
+
+// The pole of the proof on the card (`tests/gpu/water/water-pole.gpu.ts`), a box, seen from nearby in a small image: a pixel is two
+// centimetres of the water, so the ray's places lie far apart beside the pole's width.
+const NEAR_POLE: Shot = {
+  ...{ depth: 0.5, eye: 2, pitch: Math.atan(2 / 3.4) / DEG2RAD, display: [480, 360] },
+  pole: { x: 0.15, z: -3.4, lean: -0.309, half: 0.026, top: 0.955, deep: 0.025 },
+}
+
+for (const pyramid of [undefined, 'none'] as const)
+  test(`a thick pole seen from nearby shows no copy of its part under the water beside it, ${pyramid ?? 'the'} pyramid`, () => {
+    let [rows, reads, pixels] = [0, 0, 0]
+    for (let y = 180; y < 206; y += pyramid ? 5 : 1) {
+      let [stretches, off, was] = [0, 0, false]
+      for (let x = 230; x < 262; x++) {
+        const got = seen({ ...NEAR_POLE, pyramid, at: [(x + 0.5) / 480, (y + 0.5) / 360] }),
+          green = !got.covered && got.pole > 0.5
+        if (green && !was) stretches++
+        if (!got.covered && green !== got.meets) off++
+        was = green
+        reads += got.reads
+        pixels++
+      }
+      assert.ok(stretches < 2, `row ${y} shows the part under the water ${stretches} times`)
+      assert.ok(off <= 2, `row ${y}: ${off} pixels off where the law bends the pole`)
+      rows += stretches
+    }
+    assert.ok(rows > (pyramid ? 3 : 20), `the pole is seen under the water on ${rows} rows`)
+    assert.ok(reads < (pyramid ? 12 : 9) * pixels, `${reads / pixels} reads a pixel`)
   })
 
 /** Pixels spread over the lower part of a 1920 by 1080 image. */
