@@ -14,6 +14,7 @@ import { addWebgpuPlacements } from './webgpuAppend.ts'
 import { releaseWebgpuPlacements } from './webgpuRelease.ts'
 import { primitive, session } from './appendSession.fixture.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
+import { pageAddress, pageUnit } from '../../geometry/rows/page/pageSlots.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { VIS_MAX_PAGE_TRIANGLES } from '../../visibility/visWords.ts'
@@ -49,6 +50,44 @@ test('a join refused once the catalogue took its records lets them go, their sur
     assert.ok(
       records.every((rec) => rec.material === surfaceOf([]) && rec.drawSource === undefined),
       'each wears no material and names no source, both let go',
+    )
+  } finally {
+    world.dispose()
+  }
+})
+
+test('a join whose pool throws lets its records go, and asked again it is given room for them', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world,
+      { setup } = rt,
+      cache = rt.gpu.cache!,
+      { resizedBytes } = cache,
+      surface = G.basicSurface({ color: 0x0000ff, side: G.DOUBLE_SIDE }),
+      asked = (name: string) => addWebgpuPlacements(rt, sourceOf(surface), primitive(8, name)),
+      brought = (name: string) => setup.allPages.filter((rec) => rec.url.includes(name))
+    cache.resizedBytes = () => {
+      cache.resizedBytes = resizedBytes
+      throw new Error('no memory')
+    }
+    await assert.rejects(asked('fresh'), /no memory/)
+    const records = brought('fresh')
+    assert.ok(records.length > 0, 'taken by the catalogue')
+    assert.ok(
+      records.every((rec) => rec.left),
+      'let go for good',
+    )
+    assert.ok(![...rt.vis.shadeCensus!.surfaces].includes(surface), 'out of the census')
+    // The next join asks room for the pages the census holds no width of (`growCatalogue`).
+    const { unitWidths } = setup.census
+    assert.ok(!records.some((rec) => unitWidths.has(pageUnit(rec).unit)), 'nor counted as housed')
+    rt.context.readPage = async () => new Uint32Array([0, 1, 2])
+    assert.equal(await asked('again'), undefined, 'asked again, it joins')
+    const joined = brought('again')
+    assert.ok(joined.length > 0)
+    assert.ok(
+      joined.every((rec) => cache.get(pageAddress(rec))),
+      'its cover is in the pool',
     )
   } finally {
     world.dispose()
