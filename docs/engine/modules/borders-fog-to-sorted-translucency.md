@@ -165,7 +165,8 @@ the device, found made by the next mirror. A session opened after the stop is to
 once (`Engine.passSlotStarted`). The session's close gives them back as before
 (`disposePlanarReflections`, then `releaseSlotsHeld`). Their code is the `planarReflections` family
 (`modules/planarReflections/planarReflectionsCode.ts`) — the mirrored views, their geometry, blocks
-and held images, the prefilter and the composite, their programs and their text —, fetched by the
+and held images, what their surfaces reflect without a ray (`environment.ts`), the prefilter and the
+composite, their programs and their text —, fetched by the
 first image of a session whose scene holds a planar reflection while the module runs (the row's
 `wanted`), so the renderer's chunk holds none of it (`scripts/build/not-in-renderer.ts`) but the
 row and the four calls the renderer makes where it made them before they moved, each the code's
