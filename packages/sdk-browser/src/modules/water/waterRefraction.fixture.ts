@@ -39,6 +39,9 @@ export interface Shot {
   bedFrom?: number
   /** An object before the water hides the copy from this column on. */
   hiddenFrom?: number
+  /** A pole standing through the water, facing the camera: its place on the bed (x, z), how much farther right each metre up takes it,
+   *  its half width and how high above the water it ends, metres. */
+  pole?: { x: number; z: number; lean: number; half: number; top: number }
   /** Another one hides it before this column. */
   hiddenBefore?: number
   /** The share of the light the surface reflects, and the water's reflection technique (`WATER_REFLECTION_CODE`). */
@@ -80,6 +83,19 @@ export function seen(shot: Shot) {
     const { from, by } = rayOf(uv)
     return along(from, by, (y - from[1]!) / by[1]!)
   }
+  /** Where the ray along `by` from `from` meets the pole, if it does. */
+  const poleOn = ({ from, by }: { from: Vec; by: Vec }) => {
+    if (!shot.pole) return undefined
+    const { x, z, lean, half, top } = shot.pole,
+      far = (z - from[2]!) / by[2]!,
+      point = along(from, by, far),
+      middle = x + lean * (point[1]! + depth)
+    const met =
+      far > 0 && Math.abs(point[0]! - middle) < half && point[1]! < top && point[1]! > -depth
+    return met ? point : undefined
+  }
+  const poleAt = (uv: Vec) => poleOn(rayOf(uv))
+  const sceneAt = (uv: Vec) => poleAt(uv) ?? meets(uv, -depth)
   const depthOf = (point: Vec) => dot(depthRow, [...point, 1])
   const P = meets(at, 0),
     toEye = rayOf(at).by.map((c) => -c),
@@ -94,7 +110,9 @@ export function seen(shot: Shot) {
     }),
   )
   const places: number[][] = [],
-    waterDepth = {}
+    waterDepth = {},
+    waterColor = {}
+  let shown: number[] = []
   const { waterVolume } = shaderRun<{
     waterVolume: (...args: unknown[]) => { depth: number; luminance: number[] }
   }>(WATER_VOLUME_WGSL, ['waterVolume'], {
@@ -105,28 +123,33 @@ export function seen(shot: Shot) {
       preExposure: 1,
     },
     water: { ...water, modes: [shot.reflection ?? 0, 0, 0, factor] },
-    ...{ waterDepth, waterColor: {}, waterMask: {}, waterPoint: null },
-    textureGather: (_: number, from: object, __: unknown, uv: number[]) => {
-      if (from !== waterDepth) return [1, 1, 1, 1]
-      places.push(uv)
-      if (shot.hidden && places.length > 1) return Array(4).fill(depthOf(P) - 1)
+    ...{ waterDepth, waterColor, waterMask: {}, waterPoint: null },
+    textureGather: (channel: number, from: object, __: unknown, uv: number[]) => {
+      if (from !== waterDepth && from !== waterColor) return [1, 1, 1, 1]
       const [x, y] = uv.map((c, i) => Math.floor(c * copy[i]! - 0.5)) as [number, number]
-      return [
+      const texels = [
         [x, y + 1],
         [x + 1, y + 1],
         [x + 1, y],
         [x, y],
-      ].map((texel) =>
+      ]
+      const placeOfTexel = (texel: Vec) => texel.map((c, i) => ((c + 0.5) * factor) / size[i]!)
+      if (from === waterColor) {
+        shown = uv
+        // What the copy shows: its light, how much of it is the pole's, and the pole's above the water.
+        return texels.map((texel) => {
+          const pole = poleAt(placeOfTexel(texel))
+          return channel === 0 || (pole && (channel === 1 || pole[1]! > 0)) ? 1 : 0
+        })
+      }
+      places.push(uv)
+      if (shot.hidden && places.length > 1) return Array(4).fill(depthOf(P) - 1)
+      return texels.map((texel) =>
         texel[0]! >= (shot.hiddenFrom ?? Infinity) || texel[0]! < (shot.hiddenBefore ?? -Infinity)
           ? depthOf(P) - 1
           : texel[0]! < (shot.bedFrom ?? -Infinity)
             ? 1e30
-            : depthOf(
-                meets(
-                  texel.map((c, i) => ((c + 0.5) * factor) / size[i]!),
-                  -depth,
-                ),
-              ),
+            : depthOf(sceneAt(placeOfTexel(texel))),
       )
     },
   })
@@ -137,7 +160,7 @@ export function seen(shot: Shot) {
     ...[pixel, depthOf(P), slope, N, toEye, 0.5, ior],
     ...[none, none, 0, [1, 1, 1], light, none, Array(3).fill(shot.fresnel ?? 0), 1, false],
   )
-  const read = places.at(-1)!.map((c, i) => (c / scene[2 + i]! - SHIFT) / scene[i]!)
+  const read = shown.map((c, i) => (c / scene[2 + i]! - SHIFT) / scene[i]!)
 
   // Snell's law by angles: in the plane of the eye's ray and the normal, the angle to the normal shrinks.
   const cosine = dot(toEye, N),
@@ -156,6 +179,12 @@ export function seen(shot: Shot) {
   return {
     ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
     ...{ read, reads: places.length, light: out.luminance[0]! },
+    /** How much of what is shown is the pole, and its part above the water; whether the pole stands there before the water;
+     *  whether the ray Snell's law bends meets it. */
+    pole: out.luminance[1]!,
+    above: out.luminance[2]!,
+    covered: (poleAt(at)?.[1] ?? -1) > 0,
+    meets: poleOn({ from: P, by: ray }) !== undefined,
     /** The way from the surface to the bed where it is read, in centimetres. */
     way: Math.sqrt(dot(to, to)) * 100,
   }
