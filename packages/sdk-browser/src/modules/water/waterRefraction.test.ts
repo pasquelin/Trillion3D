@@ -75,7 +75,7 @@ test('a ray that grazes the water stays bounded, and an object before the water 
   assert.ok(Math.abs(path - 50 * Math.SQRT2) < 0.5, `${path} cm`)
 })
 
-test('beside an object before the water, the bed goes on without a jump, and never shows the object', () => {
+test('beside an object before the water, the bed goes on up to it, and never shows the object', () => {
   const edge = 400,
     shot: Shot = { depth: 2, pitch: 90, flat: true, lean: 25, turn: 180, hiddenFrom: edge }
   let before: number | undefined,
@@ -90,6 +90,22 @@ test('beside an object before the water, the bed goes on without a jump, and nev
     before = inside
   }
   assert.ok(turned > 5, `the bent ray meets the object from ${turned} pixels`)
+})
+
+test('between two objects before the water, the bed is read between them', () => {
+  const [from, to] = [394, 400],
+    shot: Shot = { depth: 2, pitch: 90, flat: true, lean: 25, turn: 180 }
+  let moved = 0
+  for (let x = from + 1; x < to - 1; x++) {
+    const { read } = seen({
+      ...{ ...shot, hiddenBefore: from, hiddenFrom: to },
+      at: [(x + 0.5) / 640, 0.5],
+    })
+    const at = read[0]! * 640
+    assert.ok(at > from - 1 && at < to + 1, `read at ${at} from ${x}, on an object`)
+    if (at > x + 1) moved++
+  }
+  assert.ok(moved > 1, `the bed is bent for ${moved} pixels`)
 })
 
 // Straight down in an orthographic view, a wave's normal alone takes the read to each side; still water takes it down a slanted one.

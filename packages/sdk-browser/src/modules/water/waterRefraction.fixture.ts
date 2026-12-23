@@ -39,6 +39,8 @@ export interface Shot {
   bedFrom?: number
   /** An object before the water hides the copy from this column on. */
   hiddenFrom?: number
+  /** Another one hides it before this column. */
+  hiddenBefore?: number
 }
 
 /** The place of the image the world point `point` falls on, as a fraction of it. */
@@ -113,7 +115,7 @@ export function seen(shot: Shot) {
           [x + 1, y],
           [x, y],
         ].map((texel) =>
-          texel[0]! >= (shot.hiddenFrom ?? Infinity)
+          texel[0]! >= (shot.hiddenFrom ?? Infinity) || texel[0]! < (shot.hiddenBefore ?? -Infinity)
             ? depthOf(P) - 1
             : texel[0]! < (shot.bedFrom ?? -Infinity)
               ? 1e30
