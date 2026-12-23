@@ -25,6 +25,7 @@ import {
   CULL_FIRST_CHILD,
   CULL_FIRST_PAGE,
   CULL_PAGE_COUNT,
+  type ActorShape,
   type DagRoot,
 } from '../dag/types.ts'
 import type { WorldChain } from '../dag/worlds/worldLinks.ts'
@@ -40,6 +41,8 @@ import { groupIndex, type GroupLinks } from '../selection/structure.ts'
 import { cullingNodesIn } from '../selection/helpers.ts'
 import { cullingLinks, type CullingLinks } from '../cut/links.ts'
 import type { worldRootPages } from './worldRootPages.ts'
+import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
+import type { IndexedWorld, WorldHeads } from './worldHeads.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /** The actor of an HLOD cell as the one cut reads it: its cell, how many clusters it has, and what
@@ -48,10 +51,9 @@ import { entryOf } from '../../../../math/src/sequence/counts.ts'
 export type WorldActorDag = {
   hlod: NonNullable<DagRoot['hlod']>
   clusters: number
-  structure: DagRoot['structure']
-  /** Its hierarchy with the bounds and links made once: every reader takes them. */
-  culling: Required<NonNullable<DagRoot['culling']>>
-}
+  /** The six bounds of what stands in its cell. */
+  content: Float64Array
+} & Partial<ActorShape>
 
 /** The world's HLOD: the chain of its cells and the actor of each cell that has clusters, by
  *  ascending cell. */
@@ -62,6 +64,10 @@ export type WorldDag = {
   recordsOf(cell: number): WorldRootsCell
   /** The clusters of an actor as `worldRootPages` names them, made at each call. */
   pagesOf(hlod: WorldActorDag['hlod']): ReturnType<typeof worldRootPages>
+  /** What the records of a cell's actor are to the cut, of a world whose records come with its cells. */
+  shapeOf?(cell: number): ActorShape
+  /** And whether they are in. */
+  headIn?(cell: number): boolean
 }
 
 /** The world's HLOD of `table`, its binary at the resolved `url` — which every page address starts
@@ -79,8 +85,11 @@ export function worldRootDag(
     actors: WorldActorDag[] = [],
     make = createActors()
   for (let cell = 0; cell < cells.count; cell++) {
-    const records = cells.at(cell)
-    if (records.clusters.count) actors.push(make({ cell, layer: actorLevel[cell] }, records))
+    const records = cells.at(cell),
+      { count } = records.clusters,
+      hlod = { cell, layer: actorLevel[cell] }
+    if (count)
+      actors.push({ hlod, clusters: count, content: contentOf(table, cell), ...make(records) })
   }
   return {
     chain: { parent, layer: level, actor, rows: table.rows.count },
@@ -90,12 +99,48 @@ export function worldRootDag(
   }
 }
 
+/** The bounds of what stands in cell `cell`. */
+const contentOf = ({ chain }: WorldRoots, cell: number) =>
+  chain.content.subarray(BOX_VALUES * cell, BOX_VALUES * (cell + 1))
+
+/** The world's HLOD of an indexed world (`worldIndexed.ts`): every actor its cells' entries name, the
+ *  records of each read while its cell's head is in. A chain of no cell switches
+ *  nothing: none. */
+export function indexedWorldDag(
+  { table, entries, url }: Pick<IndexedWorld, 'table' | 'entries' | 'url'>,
+  heads: Pick<WorldHeads, 'at'>,
+  pagesOf: typeof worldRootPages,
+) {
+  if (!entries.length) return undefined
+  const { parent, level, actorLevel, actor } = table.chain,
+    make = createActors(),
+    actors: WorldActorDag[] = []
+  for (const { cell, clusters, nodes } of entries)
+    if (clusters) {
+      const hlod = { cell, layer: actorLevel[cell], late: { nodes } }
+      actors.push({ hlod, clusters, content: contentOf(table, cell) })
+    }
+  const recordsOf = (cell: number) => {
+    const records = heads.at(cell)
+    if (!records) throw new Error(`HLOD cell ${cell}: its head is not in`)
+    return records
+  }
+  return {
+    chain: { parent, layer: level, actor, rows: table.rows.count },
+    actors,
+    recordsOf,
+    pagesOf: ({ cell, layer }: WorldActorDag['hlod']) => pagesOf(recordsOf(cell), url, layer),
+    shapeOf: (cell: number) => make(recordsOf(cell)),
+    headIn: (cell: number) => heads.at(cell) !== undefined,
+  } satisfies WorldDag
+}
+
 /** Makes the actors of one world, each of an HLOD cell's records, its hierarchy where it lies in its
  *  world's column. What only names nodes and clusters by rank — the hierarchy's links, the groups'
  *  — is made once per shape, by which the few shapes of a world's many small actors are shared. */
 function createActors() {
-  const shapes = new Map<string, Pick<WorldActorDag, 'structure'> & { links: CullingLinks }>()
-  return (hlod: WorldActorDag['hlod'], records: WorldRootsCell): WorldActorDag => {
+  const shapes = new Map<string, Pick<ActorShape, 'structure'> & { links: CullingLinks }>()
+  return (records: WorldRootsCell): ActorShape => {
     const { count, measures } = records.clusters,
       roots: number[] = []
     if (!records.nodes.length) throw new Error('WORLD_CULLING_MISSING')
@@ -113,7 +158,7 @@ function createActors() {
         links: cullingLinks({ nodes, stride }, count),
       }),
     )
-    return { hlod, clusters: count, structure, culling: { nodes, stride, links } }
+    return { structure, culling: { nodes, stride, links } }
   }
 }
 
