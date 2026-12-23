@@ -157,7 +157,8 @@ is not listed.
 
 `hlodCellsOf(actor, level?)` resolves to the cells that stand for one world actor (its `.t3dworld` id,
 `extras.actor`) with no ray: read from the lists the cook writes per cell (`world-roots.table` v39 and
-v40, `WorldRoots.objects` and `worldActors`; from v41 on the world actors' section alone, no head), the HLOD 0 cells whose objects it poured and every cell
+v40, `WorldRoots.objects` and `worldActors`; from v41 on the world actors' section, read on
+the first call, no head), the HLOD 0 cells whose objects it poured and every cell
 above them, each a `{ cell, level }` as `hlodCell` takes it — at the level its actor draws as, an
 HLOD 0 cell whose actor is of a level above also at 0, its own rows —; only those of `level` when
 given. None for an actor the chain does not name, a table cooked before v39 or a world drawing no

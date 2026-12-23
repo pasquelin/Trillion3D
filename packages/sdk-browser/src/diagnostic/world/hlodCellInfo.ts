@@ -11,7 +11,7 @@
  * hit on it (`placedNodeOf`), under every placement of the model that draws the chain.
  *
  * The cells that stand for one world actor (`world.diagnostic.hlodCellsOf`) are read from the chain
- * alone, as its cook wrote them (`WorldRoots.objects`, `worldActors`): no ray, no placement.
+ * and what its cook says the actor poured (`WorldRootsHold.pouredBy`): no ray, no placement.
  *
  * Cost: O(cells under it) for the chain, O(rows placed) for the objects, nothing kept; an actor's
  * cells O(cells + the cells' actor lists).
@@ -89,27 +89,20 @@ export function cellInfo(
   }
 }
 
-/** @internal
- * The cells of `roots`' chain that stand for world actor `actor` (its `extras.actor`), each as
- * `world.diagnostic.hlodCell` shows it (`HlodHit`): the HLOD 0 cells whose objects it poured and
- * every cell above them, at the level their actor draws as — none for a cell whose actor is not
- * built —, an HLOD 0 cell whose actor is of a level above also at level 0, its own rows; only those
- * of `level` when given, by rank. None for an actor the chain does not name, as a table cooked
- * before version 39 names none.
+/**
+ * The cells of `chain` that stand for the HLOD 0 cells `leaves`, each as `world.diagnostic.hlodCell`
+ * shows it (`HlodHit`): those cells and every one above them, at the level their actor draws as —
+ * none for a cell whose actor is not built —, an HLOD 0 cell whose actor is of a level above also at
+ * level 0, its own rows; only those of `level` when given, by rank.
  */
-export function cellsOfActor(
-  roots: Pick<WorldRoots, 'chain' | 'objects' | 'worldActors'>,
-  actor: string,
+function cellsOver(
+  chain: WorldRoots['chain'],
+  leaves: readonly number[],
   level?: number,
 ): HlodHit[] {
-  const rank = roots.worldActors.indexOf(actor)
-  if (rank < 0) return []
-  const { chain } = roots,
-    { actorStart, actors } = roots.objects
   const cells = new Set<number>()
-  for (let leaf = 0; leaf + 1 < actorStart.length; leaf++)
-    if (actors.subarray(actorStart[leaf], actorStart[leaf + 1]).includes(rank))
-      for (let at = leaf; at >= 0 && !cells.has(at); at = chain.parent[at]) cells.add(at)
+  for (const leaf of leaves)
+    for (let at = leaf; at >= 0 && !cells.has(at); at = chain.parent[at]) cells.add(at)
   const found: HlodHit[] = []
   for (const cell of [...cells].sort((a, b) => a - b)) {
     // An HLOD 0 cell whose actor is of a level above shows its own rows at level 0.
@@ -119,11 +112,11 @@ export function cellsOfActor(
   return level === undefined ? found : found.filter((hit) => hit.level === level)
 }
 
-/** The cells of the chain `hold` the world draws that stand for world actor `actor`
- *  (`cellsOfActor`); none for a world drawing no chain. */
-export function hlodCellsOf(hold: WorldRootsHold | undefined, actor: string, level?: number) {
-  return hold?.table ? cellsOfActor(hold.table, actor, level) : []
-}
+/** The cells of the chain `hold` the world draws that stand for world actor `actor` — those over
+ *  the HLOD 0 cells whose objects it poured (`cellsOver`) —; none for an actor the world does not
+ *  name, as one cooked before version 39 names none. */
+export const hlodCellsOf = async (hold: WorldRootsHold, actor: string, level?: number) =>
+  cellsOver(hold.table.chain, await hold.pouredBy(actor), level)
 
 /** Cell `cell` of the chain `hold` the world draws (`cellInfo`), its objects named under each of
  *  `models` whose partitions follow it; `null` without a chain, or for a cell it lacks. */

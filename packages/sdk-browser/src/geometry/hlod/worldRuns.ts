@@ -39,6 +39,15 @@ export function worldPages(table: WorldRoots, url: string, first = 0) {
   return pages
 }
 
+/** The range `at` of the binary at `url`, as the page a queue reads it by. */
+export const rangePage = (
+  url: string,
+  { offset, bytes, sha256 }: { offset: number; bytes: number; sha256: string },
+): StreamPage => ({
+  ...{ url: streamBundleAddress(url, offset), bytes, sha256 },
+  range: { file: url, offset },
+})
+
 /** The file `page` names, read whole through `queue` on `signal`, verified against its
  *  fingerprint: a world's table or DAG, or a scene's animation banks
  *  (`../../scene/drive/scene.ts`), which its reader decodes and holds. Its bytes are that

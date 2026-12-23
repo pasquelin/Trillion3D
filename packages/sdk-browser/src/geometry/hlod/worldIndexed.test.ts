@@ -1,10 +1,12 @@
 // A world opened on its index (`worldIndexed.ts`): its table, its index and the heads of its tops are
-// read, no other head; a cell held reads its own, one request for its records, its rows and its root
+// read, no other head, nor its world actors till their cells are asked; a cell held reads its own, one request for its records, its rows and its root
 // pages; the head whose bytes are not its digest's is never decoded; a hold its session's close
 // stopped is read in the next; and what a cell let go brought leaves the table, the catalogue and
 // the bytes counted.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readWorldRoots } from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
+import { sharedWorld } from '../../../../sdk-core/src/manifest/worldRootsHead.fixture.ts'
 import { until } from '../streaming/eventually.fixture.ts'
 import { rangeOf, servedWorld as world } from './worldIndexed.fixture.ts'
 import { worldSelectionRoots } from './worldRecords.ts'
@@ -20,10 +22,10 @@ function bytesOf(ranges: readonly string[]) {
   return held.size
 }
 
-test('an open reads the table, the index, the world actors and the heads of its tops, no other', async (t) => {
+test('an open reads the table, the index and the heads of its tops, no more', async (t) => {
   const { roots, ranges, entries, slots, header } = await world(t)
   const tops = entries.filter(({ parent, clusters }) => parent < 0 && clusters > 0)
-  const asked = [...slots, header.actors, ...tops.map(({ head }) => head)]
+  const asked = [...slots, ...tops.map(({ head }) => head)]
   assert.equal(
     bytesOf(ranges),
     asked.reduce((sum, { bytes }) => sum + bytes, 0),
@@ -33,6 +35,22 @@ test('an open reads the table, the index, the world actors and the heads of its 
       roots.dag!.headIn!(hlod.cell),
       tops.some(({ cell }) => cell === hlod.cell),
     )
+})
+
+test('the cells a world actor poured are read on the first question, once', async (t) => {
+  const { roots, ranges, header } = await world(t),
+    before = ranges.length
+  const { objects, worldActors } = readWorldRoots(sharedWorld().table)
+  for (const [rank, actor] of worldActors.entries()) {
+    const cells = roots.table.hlod.flatMap((_, cell) => {
+      const [from, to] = objects.actorStart.subarray(cell, cell + 2)
+      return objects.actors.subarray(from, to).includes(rank) ? [cell] : []
+    })
+    assert.ok(cells.length > 0)
+    assert.deepEqual([...(await roots.pouredBy(actor))], cells)
+  }
+  assert.deepEqual(await roots.pouredBy('no such actor'), [])
+  assert.deepEqual(ranges.slice(before), [rangeOf(header.actors)])
 })
 
 test('a cell held reads its head in one request, and its bundles are then in', async (t) => {

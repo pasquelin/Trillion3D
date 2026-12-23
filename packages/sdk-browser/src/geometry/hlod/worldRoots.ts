@@ -27,6 +27,7 @@ import { families } from '../../session/host/families.ts'
 import { indexedWorldDag, worldRootDag, type WorldDag } from './worldHlod.ts'
 import { hasHeads, openIndexedWorld } from './worldIndexed.ts'
 import { createWorldBundles } from './worldBundles.ts'
+import { pouredInSection, pouredInTable, type PouredBy } from './worldPoured.ts'
 import { readWhole } from './worldRuns.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 import type { PageQueue, StreamPage } from '../streaming/types.ts'
@@ -91,7 +92,7 @@ export async function openWorldRoots(
       read += bytes.byteLength
       return bytes
     }))
-  return worldRootsHold(table, bundles, dag, dag ? dagFile.bytes : 0, () => ({
+  return worldRootsHold(table, bundles, dag, dag ? dagFile.bytes : 0, pouredInTable(table), () => ({
     standing: read,
     read,
   }))
@@ -113,7 +114,8 @@ async function openOnIndex(
     entries.filter(({ parent, clusters }) => parent < 0 && clusters > 0).map(({ cell }) => cell),
     signal,
   )
-  return worldRootsHold(table, bundles, dag, 0, () => ({
+  const poured = pouredInSection(opened, bundles.file)
+  return worldRootsHold(table, bundles, dag, 0, poured, () => ({
     standing: read + heads.recordBytes.standing,
     read: read + heads.recordBytes.read,
   }))
@@ -146,13 +148,14 @@ const holdsOf = (bundles: ReturnType<typeof createWorldBundles>) => ({
   bind: bundles.bind,
 })
 
-/** The hold of `table` over its `bundles` and its DAG `dag`, of `dagBytes`, `graph` the bytes of its
- *  records now. */
+/** The hold of `table` over its `bundles` and its DAG `dag`, of `dagBytes`, `pouredBy` the cells
+ *  its world actors poured, `graph` the bytes of its records now. */
 function worldRootsHold(
   table: WorldRoots,
   bundles: ReturnType<typeof createWorldBundles>,
   dag: WorldDag | undefined,
   dagBytes: number,
+  pouredBy: PouredBy,
   graph: () => { standing: number; read: number },
 ) {
   let posed: { readonly rows: PlacementRows } | undefined,
@@ -182,6 +185,8 @@ function worldRootsHold(
     drawnAs(draw: { pose?: { readonly rows: PlacementRows } }) {
       posed = draw.pose
     },
+    /** The HLOD 0 cells that hold what a world actor poured (`worldPoured.ts`). */
+    pouredBy,
     ...holdsOf(bundles),
     /** What the session reserves off the page cache's total for it: the DAG — the bundles held
      *  are the cache's own entries, never counted twice. */
