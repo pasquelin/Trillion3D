@@ -57,6 +57,8 @@ export interface Pipelines extends InputPipelines {
   perLight?: PerLightPipelines
   /** The same of the `hair` cut: a pass that reads the strands' shadow on the surfaces. */
   perLightHair?: PerLightPipelines
+  /** The passes of the suns' disks over the tiles a penumbra reaches (`sunDisksPass`), by their cut: the surfaces' alone. */
+  sunDisks?: Partial<Record<SunDisksCut, SunDisksPass>>
 }
 /** The passes of one input type: the suns' group layout, pipeline layout and pipeline, and the local
  *  lights' pass for each format of the mask, with the group layout its mask is bound by. */
@@ -70,8 +72,6 @@ interface InputPipelines {
   sunsFront?: PreparedPipeline<GPUComputePipeline>
   /** The suns' pass of the `hair` cut: a pass that reads the strands' shadow on the surfaces (`PAGED_SHADOW_PROJECTION_BINDING.hairShadow`), made at its first ask. */
   sunsHair?: LocalsPass
-  /** The passes of the suns' disks over the tiles a penumbra reaches (`sunDisksPass`), by their cut. */
-  sunDisks?: Partial<Record<SunDisksCut, LocalsPass>>
   locals: Map<string, LocalsPass>
 }
 /** The cuts of the suns' disks' pass: the opaque surfaces', theirs under the strands' shadow, the nearest translucent layer's. */
@@ -79,6 +79,9 @@ export type SunDisksCut = 'opaque' | 'hair' | 'front'
 export interface LocalsPass {
   groupLayout: GPUBindGroupLayout
   pipeline: PreparedPipeline<GPUComputePipeline>
+}
+interface SunDisksPass extends LocalsPass {
+  module: GPUShaderModule
 }
 
 /** The bindings the two passes' groups share: the view uniform, the scene's depth, normals and
@@ -279,26 +282,33 @@ export function sunsHairPass(p: Pipelines, input: PagedShadowInputType = 'gbuffe
   })
 }
 
-/** The pass of the suns' disks of `p` for `cut` (its group layout and its pipeline), made at its first ask. */
-export function sunDisksPass(p: Pipelines, cut: SunDisksCut): LocalsPass {
+/** The pass of the suns' disks of `p` for `cut` (its group layout and its pipeline), made at its first ask; the nearest translucent
+ *  layer's is the opaque surfaces' module and layout, its pixel another receiver (`PAGED_SHADOW_FRONT_LAYER`). */
+export function sunDisksPass(p: Pipelines, cut: SunDisksCut): SunDisksPass {
   const passes = (p.sunDisks ??= {})
   const made = passes[cut]
   if (made) return made
+  const front = cut === 'front'
   const hair = cut === 'hair'
-  const groupLayout = sunsLayoutOf(p.device, p.layout.prefilteredDistant, 'gbuffer', hair, true)
-  const label = `pagedShadow.projection.suns.disks${cut === 'opaque' ? '' : `.${cut}`}`
+  const { groupLayout, module } = front
+    ? sunDisksPass(p, 'opaque')
+    : {
+        groupLayout: sunsLayoutOf(p.device, p.layout.prefilteredDistant, 'gbuffer', hair, true),
+        module: p.device.createShaderModule({
+          label: `pagedShadow.projection.suns.disks${hair ? '.hair' : ''}`,
+          code: pagedShadowSunsProjectionWgsl(p.layout, 'gbuffer', hair, true),
+        }),
+      }
   return (passes[cut] = {
     groupLayout,
-    pipeline: preparedComputeStage(
+    module,
+    pipeline: moduleStageOver(
       p.device,
-      p.device.createPipelineLayout({ bindGroupLayouts: [p.pagedShadowLayout, groupLayout] }),
-      p.device.createShaderModule({
-        label,
-        code: pagedShadowSunsProjectionWgsl(p.layout, 'gbuffer', hair, true),
-      }),
+      [p.pagedShadowLayout, groupLayout],
+      module,
       'pagedShadowProjectSunDisks',
-      cut === 'front' ? PAGED_SHADOW_FRONT_CONSTANTS : undefined,
       PAGED_SHADOW_PROJECTION_PASS,
+      front ? PAGED_SHADOW_FRONT_CONSTANTS : undefined,
     ),
   })
 }

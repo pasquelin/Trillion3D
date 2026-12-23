@@ -132,7 +132,8 @@ export function projectFront(
       ? sunTilesFor(device, pagedShadow, image.context.width, image.context.height)
       : undefined,
   )
-  if (made && image.denoise && image.penumbra)
+  if (!made) return undefined
+  if (image.denoise && image.penumbra)
     encodeSunDisks(
       steps,
       pagedShadow.res,
@@ -143,9 +144,8 @@ export function projectFront(
       made.view,
       true,
     )
-  if (made && image.denoise)
+  if (image.denoise)
     denoiseFrontSuns(device, pagedShadow, steps, image.denoise, views, made, image.suns)
-  if (!made) return undefined
   frontPack.mask = made.view
   frontPack.depth = views.depth
   frontPack.flags = views.flags

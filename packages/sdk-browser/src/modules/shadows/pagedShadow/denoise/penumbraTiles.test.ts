@@ -152,7 +152,8 @@ test('the words the projection writes are its mask’s own, tile for tile and su
     (x, y, k) => ({
       share: share(x, y, k),
       distance: distance(x, y, k),
-      ...{ at: [0, 0, -10], normal: [0, 0, 1] },
+      at: [0, 0, -10],
+      normal: [0, 0, 1],
     }),
   )
   const { dnBits } = shaderRun<{ dnBits: (p: number[]) => number[] }>(
