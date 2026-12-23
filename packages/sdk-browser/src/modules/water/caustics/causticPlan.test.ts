@@ -2,6 +2,7 @@
 // shows, the windows held still under a moving camera, and the waves' phases carried to the windows' origin.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { WaterSurface } from '../../../../../sdk-core/src/fluids/waterSurface.ts'
 import { WAVE_FLOATS } from '../../deformation/engine.ts'
 import { wordsOf } from '../../../gpu/core/wordViews.ts'
 import { planCaustics } from './causticPlan.ts'
@@ -42,6 +43,23 @@ test('the meshes one water carries are one body; the nearest water of the view i
   assert.deepEqual([...plan.view.subarray(V.foot, V.foot + 4)], [-3, -3, 8, 3])
   assert.equal(plan.view[V.level], -4)
   assert.equal(plan.map[M.slices + 3], 5, 'down to the deepest part')
+})
+
+test('waters no waves carry bend the light by their ripples, one body at one level', () => {
+  const link = { flatWater: { surface: new WaterSurface({ level: 0, waves: [] }), hold() {} } }
+  const flat = (bounds: readonly number[]) => {
+    const item = sheet(bounds, null)
+    return (
+      Object.assign((item.drawSource as unknown as { node: object }).node, { _link: link }) && item
+    )
+  }
+  const parts = [flat(POOL), flat([3, 0, -3, 8, 0, 3]), flat([-3, -9, -3, 3, -9, 3])]
+  const plan = emptyPlan()
+  assert.equal(planCaustics(plan, lookDown(parts)), false, 'no ripple, no bend')
+  const ripples = { tile: 5, strength: 0.1, speed: 0.25, time: 0 }
+  assert.equal(planCaustics(plan, lookDown(parts, undefined, { ripples })), true)
+  assert.deepEqual([...plan.view.subarray(V.foot, V.foot + 4)], [-3, -3, 8, 3])
+  assert.equal(plan.view[V.level], -4)
 })
 
 test('a camera out in space plans windows of a bounded width', () => {

@@ -48,6 +48,13 @@ export class WaterSurface {
     return this
   }
 
+  /** This surface, one with no waves, at rest at `level` metres and `time` seconds. */
+  _flat(level: number, time: number) {
+    this.rest = level
+    this.time = time
+    return this
+  }
+
   /** Height of the surface above the world point `(x, z)`, metres. */
   height(x: number, z: number) {
     return this.level + waveHeight(this.waves, x, z)

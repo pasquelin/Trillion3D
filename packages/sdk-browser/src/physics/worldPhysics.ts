@@ -5,6 +5,7 @@ import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { joined } from '../../../sdk-core/src/runtime/joined.ts'
 import { listen } from '../../../sdk-core/src/world/observed.ts'
 import type { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
+import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Engine } from '../session/engine/types.ts'
 import type { PhysicsLife } from '../session/world/worldModules.ts'
@@ -208,7 +209,9 @@ function worldControls(s: PhysicsState) {
  *  mesh to read again. */
 function linkPhysics(s: PhysicsState) {
   const hear = (node: Object3D) => s.water && s.carry.heard(node)
+  const hold = (node: Object3D) => void (s.carry.hold(node as Mesh) && s.invalidate())
   s.root._link = physicsLink(s.root._link, {
+    flatWater: { surface: s.flat, hold },
     structure: (node) => (hear(node), s.session?.structure(node)),
     entered: (node) => s.session?.entered(node),
     content: (node) => (hear(node), s.session?.content(node)),
@@ -230,9 +233,9 @@ type PhysicsEngine = Pick<Engine, 'cpuStep' | 'setViewOriginCast' | 'drawnCamera
  *  or water a view shows move. */
 function waterFrame(s: PhysicsState, moving: boolean) {
   const held = s.carry.frame(s.water && s.surface)
-  if (!s.water) return moving
+  if (!s.water && !held) return moving
   const runs = !stands(s) && s.timeScale > 0,
-    asks = moving || (runs && held && s.carry.seen(s.surface!, s.sight))
+    asks = moving || (runs && held && s.carry.seen(s.water ? s.surface! : s.flat, s.sight))
   if (runs && held && !asks) return false
   if (runs) runWater(s)
   clocked(s)

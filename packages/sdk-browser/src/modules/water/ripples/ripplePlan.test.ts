@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { WaterSurface } from '../../../../../sdk-core/src/fluids/waterSurface.ts'
+import { carriedBy } from '../waterWaves.ts'
 import { sheet, wavesAt } from '../caustics/plan.fixture.ts'
 import { RIPPLE_LAYOUT, RIPPLE_RATIO, RIPPLE_TURNS } from './layout.ts'
 import { rippleTime, writeRipples, writeRippleSlide, type Ripples } from './ripplePlan.ts'
@@ -61,4 +62,22 @@ test('the ripples lie at the levels of the water its waves carry, a hidden or a 
   calm.setTime(6)
   assert.equal(rippleTime(items), 6)
   assert.equal(rippleTime([sheet(POOL, null)]), undefined)
+})
+
+test('water no waves carry lies flat at its box, at the time of its world’s water, held as drawn', () => {
+  const surface = new WaterSurface({ level: 0, waves: [] }),
+    drawn: unknown[] = [],
+    link = { flatWater: { surface, hold: (node: unknown) => void drawn.push(node) } }
+  const pool = sheet([-6, 0, -6, 6, 1.5, 6], null)
+  Object.assign((pool.drawSource as unknown as { node: object }).node, { _link: link })
+  surface.time = 5
+  assert.equal(rippleTime([pool]), 5)
+  const { at: R, words: length } = RIPPLE_LAYOUT,
+    words = new Float32Array(length)
+  writeRipples(words, R, RIPPLES, [pool])
+  assert.equal(words[R.rippleLevels], 1.5)
+  assert.ok(words[R.rippleReaches]! > 0)
+  assert.equal(drawn.length, 2, 'its world told at each read')
+  assert.equal(carriedBy(pool), carriedBy(pool), 'one surface, made once')
+  assert.equal(carriedBy({ ...pool, hidden: true } as typeof pool), undefined)
 })

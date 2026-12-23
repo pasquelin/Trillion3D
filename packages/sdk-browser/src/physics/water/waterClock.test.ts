@@ -164,3 +164,38 @@ test('a session opened or ended on the way: the water goes on from where it was 
     world.restore()
   }
 })
+
+test('water no waves carry runs on the one time: alone, then the sea’s once the page sets it', () => {
+  const scene = new Group()
+  let asked = 0
+  const physics = worldPhysicsAlone(
+    { invalidate: () => void asked++, explorer: null },
+    scene,
+    () => new Camera('perspective'),
+    undefined,
+    () => true,
+  )
+  const pond = new Mesh(plane(4, 4), new Material('meshStandard'))
+  scene.add(pond)
+  const frame = () => (physics.time(DT), physics.frame())
+  const { surface, hold } = scene._link!.flatWater!
+  assert.equal(frame(), false, 'none drawn: no frame asked')
+  asked = 0
+  hold(pond)
+  hold(pond)
+  assert.equal(asked, 1, 'the frame that moves it, asked once')
+  assert.equal(frame() && frame(), true)
+  near(surface.time, 2 * DT, 'the frames that drew it')
+  physics.handle.paused = true
+  assert.equal(frame(), false)
+  near(surface.time, 2 * DT, 'paused')
+  physics.handle.paused = false
+  physics.handle.water = SEA as never
+  frame()
+  near(surface.time, physics.handle.waterSurface!.time, 'the sea’s')
+  physics.handle.water = null
+  assert.equal(frame(), true, 'the sea gone, it goes on')
+  near(surface.time, 2 * DT, 'from there')
+  scene.remove(pond)
+  assert.equal(frame(), false, 'out of the world')
+})
