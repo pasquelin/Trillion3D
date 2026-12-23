@@ -7,7 +7,7 @@ export interface SceneLink {
    *  a mesh is drawn as it, whose fine ripples its frames then move. A link without it has none. */
   readonly flatWater?: {
     readonly surface: WaterSurface
-    /** The surface of the water the page set, whose time is the same one; none before any. */
+    /** The surface of the water the page set, whose time is the same one; none without one. */
     readonly sea: WaterSurface | null
     hold(node: Object3D): void
   }

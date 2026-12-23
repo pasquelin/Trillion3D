@@ -133,19 +133,22 @@ export function physicsState(
   return state
 }
 
-/** The surface clocked at the simulation's time: the running session's, the one buoyancy reads its
+/** The surface at the simulation's time, its waves drawn where they stand (`drawWater`): the running session's, the one buoyancy reads its
  *  waves at, else the time the water runs alone (`runWater`). */
-export function clocked(s: PhysicsState) {
-  if (!s.water) return null
-  s.flat.time = s.session ? s.session.waterTime() : s.waterRun
-  return s.surface!.setTime(s.flat.time)
+export const clocked = (s: PhysicsState) =>
+  s.water ? s.surface!._ahead(s.session ? s.session.waterTime() : s.waterRun) : null
+
+/** The water drawn stands no more behind its time: a view shows it (`WaterSight`), or nothing draws it. */
+export function drawWater(s: PhysicsState) {
+  if (s.water) s.surface!.setTime(s.surface!.time)
+  s.flat.setTime(s.water ? s.surface!.time : s.flat.time)
 }
 
 /** The water runs on alone, no session running: the frame's seconds (`span`) more, at the
  *  simulation's scale. Before its first second it waits for a session asked for, whose bodies and
  *  waves then start together. With no water set, the flat water's time runs on, a session or not. */
 export function runWater(s: PhysicsState) {
-  if (!s.water) s.flat.time += s.span * s.timeScale
+  if (!s.water) s.flat._ahead(s.flat.time + s.span * s.timeScale)
   if (!s.water || s.session || (s.wanted && s.starts && s.waterRun === 0)) return
   s.waterRun += s.span * s.timeScale
 }

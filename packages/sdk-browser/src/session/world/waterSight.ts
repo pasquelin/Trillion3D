@@ -3,6 +3,12 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 import { isWaterGraph } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
 import { shadowsRun } from '../../modules/shadows/world/engine.ts'
 import { CAUSTIC_LEAST_FALL } from '../../modules/water/world/engine.ts'
+import type { InstancedMesh } from '../../../../sdk-core/src/world/object/instancedMesh.ts'
+import {
+  asksTransparentShadow,
+  castsFrosted,
+  castsIntoMaps,
+} from '../../materials/surface/transparentShadow.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Waves } from '../../../../sdk-core/src/fluids/waves.ts'
 import { BOX_VALUES, boxTransform } from '../../../../math/src/geometry/box.ts'
@@ -31,6 +37,8 @@ type SightedWorld = {
   engine: () => Pick<Engine, 'mirrorSight'> | undefined
   /** How far the light of a sun that casts shadows falls (`createWorldLights`). */
   sunFall: () => number
+  /** Whether a shown light casts shadows (likewise). */
+  lightCasts: () => boolean
   views: { mainRect(): ViewRect | undefined; sights(): readonly ViewSight[] }
   switches: Pick<WorldSwitches, 'families' | 'held'>
 }
@@ -68,12 +76,30 @@ function createViewEye() {
   }
 }
 
-/** Whether one of `meshes` that `surface` carries casts a shadow, which a view may show without it. A
- *  thin water casts none. */
+/** Whether `material` casts a shadow: into the shadow maps (`castsIntoMaps`), or by its transparency
+ *  (`asksTransparentShadow`). A thin water casts none. */
+const materialCasts = (material: Material) =>
+  !isThinWater(material) &&
+  (castsIntoMaps({ transparent: material.transparent, frosted: castsFrosted(material) }) ||
+    asksTransparentShadow(material))
+
+/** Whether a mesh has a placement drawn: an instanced one, one it shows (`setVisibleAt`). */
+function placed(mesh: Mesh) {
+  const { isInstancedMesh } = mesh as { isInstancedMesh?: boolean }
+  if (!isInstancedMesh) return true
+  const instanced = mesh as unknown as InstancedMesh
+  for (let k = 0; k < instanced.count; k++) if (instanced.getVisibleAt(k)) return true
+  return false
+}
+
+/** Whether one of `meshes` that `surface` carries casts a shadow, which a view may show without it. */
 function castBy(meshes: ReadonlySet<Mesh>, surface: WaterSurface) {
   for (const mesh of meshes) {
-    if (mesh.waves !== surface || !mesh.castShadow || isThin(mesh)) continue
-    if (mesh.castHiddenShadow || rootedUnder(mesh, null, true)) return true
+    if (mesh.waves !== surface || !mesh.castShadow) continue
+    const { material } = mesh
+    if (!(Array.isArray(material) ? material.some(materialCasts) : materialCasts(material)))
+      continue
+    if ((mesh.castHiddenShadow || rootedUnder(mesh, null, true)) && placed(mesh)) return true
   }
   return false
 }
@@ -84,8 +110,7 @@ const box = new Float64Array(BOX_VALUES)
 /** Whether the frustum `planes` meets the box of `mesh`, grown by `reach` metres each way, and by
  *  `floor` metres down. The placements of an instanced mesh have no box held: it is met. */
 function meets(planes: Float64Array, mesh: Mesh, reach: number, floor: number) {
-  const { isInstancedMesh, count } = mesh as { isInstancedMesh?: boolean; count?: number }
-  if (isInstancedMesh) return count! > 0
+  if ((mesh as { isInstancedMesh?: boolean }).isInstancedMesh) return placed(mesh)
   const local = mesh.localBounds()
   if (!local) return false
   readHostBox(local, box, 0)
@@ -151,7 +176,7 @@ function mirrored(
  * them is made by the first ask.
  */
 export function createWaterSight(world: SightedWorld): WaterSight {
-  const { canvas, camera, engine, sunFall, views, switches } = world
+  const { canvas, camera, engine, lightCasts, sunFall, views, switches } = world
   const { thinWater } = switches.families
   let eyeOf: ReturnType<typeof createViewEye> | undefined
   const rippling = () =>
@@ -159,18 +184,17 @@ export function createWaterSight(world: SightedWorld): WaterSight {
     thinWater.get('thinWaterRipplesStrength') > 0 &&
     thinWater.get('thinWaterRipplesSpeed') > 0
   const thinDrawn = () => switches.held.waterGate?.drawn !== false && thinWater.get('thinWater')
+  const shadowed = () =>
+    shadowsRun(switches.held) && switches.families.shadows.get('shadowQuality') > 0
   const patterned = () =>
-    thinWater.get('thinWaterCaustics') &&
-    shadowsRun(switches.held) &&
-    switches.families.shadows.get('shadowQuality') > 0 &&
-    sunFall() >= CAUSTIC_LEAST_FALL
+    thinWater.get('thinWaterCaustics') && shadowed() && sunFall() >= CAUSTIC_LEAST_FALL
   return (meshes, surface) => {
     const { waveModel } = surface
     moved.waved = waveModel.crest > 0
     moved.thin = thinDrawn()
     moved.rippling = moved.thin && rippling()
     if (!moved.waved && !moved.rippling) return false
-    if (moved.waved && castBy(meshes, surface)) return true
+    if (moved.waved && shadowed() && castBy(meshes, surface) && lightCasts()) return true
     eyeOf ??= createViewEye()
     moved.reach = reachOf(waveModel)
     moved.floor = patterned() ? thinWater.get('thinWaterCausticsDepth') : 0

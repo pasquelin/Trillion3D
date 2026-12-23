@@ -23,7 +23,7 @@ function flatOf(item: WaterItem, node: Object3D | undefined) {
   water.hold(node!)
   let flat = flats.get(item)
   if (!flat) flats.set(item, (flat = new WaterSurface({ level: 0, waves: [] })))
-  return flat._flat(item.bounds![4]!, water.surface.time)
+  return flat._flat(item.bounds![4]!, water.surface._drawnTime)
 }
 
 /** The surface that carries a drawn water item, its waves and their clock, flat where the page gave it none; none for a

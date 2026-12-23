@@ -3,6 +3,7 @@
 // stands; out of view, flat, or in a world of none, the still view is held.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as pause } from 'node:timers/promises'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
@@ -12,7 +13,9 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { headless } from '../../api/headlessFamily.ts'
 import { worldPartsOf } from './session.ts'
 import type { World } from './world.ts'
-import { drawingWorld, framed, STEP_MS } from './drawingWorld.fixture.ts'
+import { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
+import { FRAME_MS } from './restyle.fixture.ts'
+import { drawingWorld, framed, pageWorld, quietPage, STEP_MS } from './drawingWorld.fixture.ts'
 
 const SWELL = { direction: [1, 0.35] as const, wavelength: 11, amplitude: 0.42, steepness: 0.3 }
 
@@ -70,6 +73,45 @@ test('thin water in a world without physics moves with the frames, and stands in
   world.clock.paused = false
   world.physics.paused = true
   assert.deepEqual(await frames(2), { asks: false, time: on.time }, 'held by the page')
+})
+
+test('a still view the water is behind is drawn once more when asked, then not; back in view, it is at its time', async (t) => {
+  const gpu = quietPage(t),
+    world = pageWorld(gpu, { fixedTimeStep: STEP_MS })
+  t.after(() => world.dispose())
+  const sheet = lake(world)
+  sheet.position.z = 60
+  world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
+  world.camera.position.set(0, 0, 5)
+  const frames = lived(world)
+  /** The images `count` frames draw, each a display's: its span, and its work settled. */
+  const images = async (count: number) => {
+    const before = gpu.images.length
+    for (let n = 0; n < count; n++) {
+      await frames()
+      await Promise.all([pause(FRAME_MS), worldPartsOf(world)!.runtime.settled()])
+    }
+    return gpu.images.length - before
+  }
+  /** Frames led until the view holds: three draw nothing. */
+  const settled = async () => {
+    for (let n = 0; n < 150; n++) if (!(await images(3))) return true
+    return false
+  }
+  assert.ok(await settled(), 'the view holds, its water out of it')
+  const stood = sheet.waves!._drawnTime
+  world.camera.position.x += 0.1
+  assert.ok((await images(1)) > 0, 'an image asked')
+  assert.ok(await settled(), 'then none')
+  assert.equal(await images(8), 0)
+  assert.equal(sheet.waves!._drawnTime, stood, 'the waves drawn stand')
+  assert.ok(sheet.waves!.time > stood + 0.1, 'the time the page reads does not')
+  const beside = new WaterSurface(world.physics.water!).setTime(sheet.waves!.time)
+  assert.equal(sheet.waves!.height(3, 2), beside.height(3, 2))
+  world.camera.position.set(0, 3, 90)
+  world.camera.lookAt(0, 0, 60)
+  assert.ok((await images(1)) > 0)
+  assert.equal(sheet.waves!._drawnTime, sheet.waves!.time, 'the first image back')
 })
 
 test('water asks no frame out of view, hidden, undrawn or flat, but for its ripples', async (t) => {
@@ -137,7 +179,21 @@ test('a sheet that casts a shadow moves out of view, as its shadow in view does;
   const asks = async () => (await frames()).asks
   assert.equal(await asks(), false, 'thin')
   sheet.material = material.meshStandard()
+  assert.equal(await asks(), false, 'no light')
+  const lamp = light.point({ intensity: 3 })
+  lamp.castShadow = false
+  world.scene.add(lamp)
+  assert.equal(await asks(), false, 'a light without shadows')
+  lamp.castShadow = true
   assert.equal(await asks(), true, 'a caster')
+  world.shadows = { shadowQuality: 0 }
+  assert.equal(await asks(), false, 'a quality without shadows')
+  world.shadows = { shadowQuality: 5 }
+  sheet.material = material.meshStandard({ transparent: true })
+  assert.equal(await asks(), false, 'a blended surface')
+  sheet.material = [sheet.material, material.meshStandard()] as never
+  assert.equal(await asks(), true, 'one of its surfaces casts')
+  sheet.material = material.meshStandard()
   sheet.castShadow = false
   assert.equal(await asks(), false, 'casting none')
   sheet.castShadow = true
@@ -158,6 +214,11 @@ test('instanced water moves in view of its placements, though its own box is out
   world.camera.lookAt(0, 0, 70)
   const frames = lived(world)
   assert.equal((await frames()).asks, true)
+  many.setVisibleAt(0, false)
+  many.setVisibleAt(1, false)
+  assert.equal((await frames()).asks, false, 'none shown')
+  many.setVisibleAt(1, true)
+  assert.equal((await frames()).asks, true, 'one shown')
   many.count = 0
   assert.equal((await frames()).asks, false, 'none drawn')
 })

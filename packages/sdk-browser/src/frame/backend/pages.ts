@@ -127,6 +127,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     // for the sky's code, which takes it once it arrived (`giveSky`).
     applySky: (sky) => giveSky(rt, sky, backend),
     mirrorSight: (at, main) => mirrorSight(rt, at, main),
+    lightSlot: (id) => rt.lights.store.slotOf(id),
     releaseParticles: () => releaseParticles(rt.gpu),
     releaseEffects: (off) => releaseEffects(rt, off, viewGpu),
     releaseGuides: () => releaseGuidePass(rt.gpu),

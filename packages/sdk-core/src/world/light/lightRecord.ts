@@ -52,10 +52,12 @@ const givesLight = (light: Light) =>
     ? Number.isFinite(light.intensity)
     : light.intensity > 0
 
-/** How far the light of a sun that casts shadows falls, a metre of its way (its record's `direction`,
- *  below); 0 for a light that is no such sun. */
-export function shadowedSunFall(light: Light) {
-  if (light.kind !== 'directional' || !light.castShadow || !givesLight(light)) return 0
+/** Whether `light` is a lamp that casts shadows. */
+export const lampCasts = (light: Light) =>
+  LAMPS.has(light.kind) && light.castShadow && givesLight(light)
+
+/** How far the light of a directional light falls, a metre of its way (its record's `direction`, below). */
+export function sunFallOf(light: Light) {
   light.getWorldPosition(eye)
   const way = light.target.getWorldPosition(aim).sub(eye).length()
   return way > 0 ? -aim.y / way : 1

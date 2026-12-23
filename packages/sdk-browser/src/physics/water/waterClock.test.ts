@@ -181,6 +181,7 @@ test('water no waves carry runs on the one time: alone, then the sea’s once th
   const { surface, hold } = scene._link!.flatWater!
   assert.equal(frame(), false, 'none drawn: no frame asked')
   asked = 0
+  assert.equal(scene._link!.flatWater!.sea, null)
   hold(pond)
   hold(pond)
   assert.equal(asked, 1, 'the frame that moves it, asked once')
@@ -193,7 +194,9 @@ test('water no waves carry runs on the one time: alone, then the sea’s once th
   physics.handle.water = SEA as never
   frame()
   near(surface.time, physics.handle.waterSurface!.time, 'the sea’s')
+  assert.equal(scene._link!.flatWater!.sea, physics.handle.waterSurface)
   physics.handle.water = null
+  assert.equal(scene._link!.flatWater!.sea, null, 'no water of the world’s')
   assert.equal(frame(), true, 'the sea gone, it goes on')
   near(surface.time, 2 * DT, 'from there')
   scene.remove(pond)

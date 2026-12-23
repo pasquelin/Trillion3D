@@ -27,6 +27,7 @@ import type { PhysicsBudget } from '../../../sdk-core/src/physics/options.ts'
 import {
   clock,
   clocked,
+  drawWater,
   enable,
   physicsState,
   runWater,
@@ -214,7 +215,7 @@ function linkPhysics(s: PhysicsState) {
     flatWater: {
       surface: s.flat,
       get sea() {
-        return s.surface
+        return s.water && s.surface
       },
       hold,
     },
@@ -234,7 +235,8 @@ type PhysicsEngine = Pick<Engine, 'cpuStep' | 'setViewOriginCast' | 'drawnCamera
 
 /** The water of a frame, `moving` whether a body moves in it:
  *  its time run on where no session runs it (`runWater`), its surface clocked, at each frame the world
- *  lives, whatever a view shows: the page reads its height too. Returns whether the next frame is asked: a body on its way,
+ *  lives, whatever a view shows: the page reads its height too. What is drawn of it follows while a view shows
+ *  it alone (`drawWater`): moved unseen, it would draw the images again without end. Returns whether the next frame is asked: a body on its way,
  *  or water a view shows move. */
 function waterFrame(s: PhysicsState, moving: boolean) {
   const held = s.carry.frame(s.water && s.surface)
@@ -242,7 +244,9 @@ function waterFrame(s: PhysicsState, moving: boolean) {
   const runs = !stands(s) && s.timeScale > 0
   if (runs) runWater(s)
   clocked(s)
-  return moving || (runs && held && s.carry.seen(s.water ? s.surface! : s.flat, s.sight))
+  const seen = !held || s.carry.seen(s.water ? s.surface! : s.flat, s.sight)
+  if (seen) drawWater(s)
+  return moving || (runs && held && seen)
 }
 
 /** Runs the frame's physics, timed into the `physics` CPU stage of `engine`, then finds the meshes

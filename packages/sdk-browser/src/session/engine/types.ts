@@ -116,6 +116,9 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   /** What the scene's planar reflection number `at` shows of it from the main view `main`: null for
    *  one that view does not see, undefined past the last one. Valid until the next read. */
   mirrorSight(at: number, main: EngineCamera): MirrorSight | null | undefined
+  /** The slot the lights' store holds the light `id` at, the order the shadowed suns are read in; −1 for
+   *  none. */
+  lightSlot(id: string): number
   /** The particles module stopped: what the session holds of the world's particles on the GPU —
    *  their pools' states, the arenas, the pipelines, the sort and the counts — given back at once,
    *  made again by the first frame with a pool once it starts. Whether it held any: an image drawn
