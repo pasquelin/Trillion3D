@@ -290,6 +290,36 @@ export function keepFramePlan(
   pagedShadow.plan = plan
 }
 
+/** What the world's changes invalidate in the previous frame's maps: the boxes, the placements' diff
+ *  and the maps they may reach. */
+function planInvalidation(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  cam: EngineCamera,
+  state: EnginePagedShadow['state'],
+) {
+  // The world's cells that switched between their placements and their HLOD actors are declared
+  // here, and the clusters whose finer group came in, for the pages that wait for one.
+  shadowsFollowCells(rt)
+  if (state.maps.shadows.shadowInvalidateOnLodDelta) shadowsFollowFiner(rt)
+  // The placements that moved, came or went: the diff of their boxes, encoded before the stale.
+  const diff = followRoots(rt, device, state.maps.shadows)
+  // What the distant lights' maps are drawn from, read before the plan's stamp moves.
+  followDistantWorld(rt, state.cache, cam.viewProjection, diff)
+  // Read once the placements' words are written (`followRoots`): this frame's world-space stand-ins.
+  if (state.maps.firstPerson)
+    state.maps.firstPerson.active = pagedShadowFirstPersonActive(rt, state.maps.shadows)
+  // The invalidation: the world's change boxes and the diff's shadow changes against the PREVIOUS
+  // frame's maps, read before the plan gives this frame its ids — the maps only when something
+  // changed.
+  const { changes, finer } = rt.lights
+  noteShadowMoves(rt, diff)
+  const boxes = pagedShadowCastBoxes(state.cache, changes, finer),
+    castMaps = pagedShadowCastMaps(state.cache, boxes, rt.lights.casts)
+  changes.settled()
+  return { boxes, diff, castMaps }
+}
+
 /**
  * Plans the frame's paged shadow maps on the CPU and gives every shadowed light its mask
  * channel; called before the light buffer goes up. Returns false when the frame has none.
@@ -305,25 +335,7 @@ export function planPagedShadowFrame(rt: WebgpuPagesRuntime, device: GPUDevice, 
   let { tiers } = ready
   const { state } = pagedShadow
   followDepthOfField(rt, cam, state.maps.shadows.shadowMaxDofResolutionBias, state.maps.dof)
-  // The world's cells that switched between their placements and their HLOD actors are declared
-  // here, and the clusters whose finer group came in, for the pages that wait for one.
-  shadowsFollowCells(rt)
-  if (state.maps.shadows.shadowInvalidateOnLodDelta) shadowsFollowFiner(rt)
-  // The placements that moved, came or went: the diff of their boxes, encoded before the stale.
-  const diff = followRoots(rt, device, state.maps.shadows)
-  // What the distant lights' maps are drawn from, read before the plan's stamp moves.
-  followDistantWorld(rt, state.cache, cam.viewProjection, diff)
-  // Read once the placements' words are written (`followRoots`): this frame's world-space stand-ins.
-  if (state.maps.firstPerson)
-    state.maps.firstPerson.active = pagedShadowFirstPersonActive(rt, state.maps.shadows)
-  // The invalidation: the world's change boxes and the diff's shadow changes against the PREVIOUS
-  // frame's maps, read before the plan gives this frame its ids — the maps only when something
-  // changed.
-  const changes = lights.changes
-  noteShadowMoves(rt, diff)
-  const boxes = pagedShadowCastBoxes(state.cache, changes, lights.finer),
-    castMaps = pagedShadowCastMaps(state.cache, boxes, lights.casts)
-  changes.settled()
+  const { boxes, diff, castMaps } = planInvalidation(rt, device, cam, state)
   const prevSlots = state.cache.prevFrame?.mapCount ?? 0
   const planned = pagedShadow.res.layout
   const plan = planMaps(rt, device, cam, list, pagedShadow)
