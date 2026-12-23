@@ -1,7 +1,7 @@
 // Thin water out of the view costs the image nothing and is whole in the first image it enters (`waterTurnPage.ts`): no pass of it
 // encoded with the camera's back to it; the first image of a turn towards it, for a world that never showed it and for one that
-// did, to the bit the image held after; and the GPU's time of the view without it, that of the scene without water, within what the
-// same measure strays by from one round to the next.
+// did, to the bit the image held after; and the passes of the view without it, those of the scene without water, one for one, in the
+// GPU's time of them, within what the difference of two neighbour measures strays by.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -28,14 +28,32 @@ test('a turn of the camera towards the water shows it whole in the first image i
   assert.equal(gaps(back.pixels, held).texels, 0, 'shown before')
 })
 
-test('out of view, the water takes no time of the GPU', async () => {
+const middle = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1]!
+
+/** The most the middle of `values` strays from its true place: twice the standard error of a median, the
+ *  spread read off the median distance to it, which a round the machine disturbed does not widen. */
+function strayOf(values: number[]) {
+  const centre = middle(values),
+    spread = 1.4826 * middle(values.map((value) => Math.abs(value - centre)))
+  return (2 * 1.2533 * spread) / Math.sqrt(values.length)
+}
+
+/** The most a run may stray and still say anything, in milliseconds: past it the machine was too busy to measure. */
+const MOST_STRAY = 0.5
+
+test('out of view, the water has the image encode no pass and takes no time of the GPU', async () => {
   const result = (await runPageProof(PAGE, 'waterTurn', 'cost')) as PageProofResult &
     Awaited<ReturnType<typeof cost>>
   assertSoundProof(result)
-  const sorted = (values: number[]) => values.toSorted((a, b) => a - b),
-    middle = (values: number[]) => sorted(values)[values.length >> 1]!
-  const { withWater, without } = result,
-    spread = sorted(without).at(-1)! - sorted(without)[0]!
-  console.log(JSON.stringify({ withWater, without }))
-  assert.ok(Math.abs(middle(withWater) - middle(without)) <= spread)
+  const { withWater, without, passes } = result
+  // The list first: no clock moves it.
+  assert.ok(passes.without.length > 0)
+  assert.deepEqual(passes.withWater, passes.without)
+  // Round by round: the two measures of a round are neighbours, at one clock of the GPU, and what drifts over the run leaves their
+  // difference alone.
+  const extra = withWater.map((ms, round) => ms - without[round]!),
+    stray = strayOf(extra)
+  console.log(JSON.stringify({ withWater, without, extra: middle(extra), stray }))
+  assert.ok(stray <= MOST_STRAY, `too noisy a run to tell: ${stray} ms`)
+  assert.ok(middle(extra) <= stray, `${middle(extra)} ms more, ${stray} allowed`)
 })
