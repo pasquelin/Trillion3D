@@ -13,6 +13,8 @@ export const PAGED_SHADOW_DENOISE_PASS = `${PAGED_SHADOW_PASS_PREFIX}denoise`
 export const PAGED_SHADOW_DENOISE_TILES_PASS = `${PAGED_SHADOW_DENOISE_PASS}.tiles`
 /** The shadow maps' projection pass (`../../../modules/shadows/pagedShadow/projection/projectionPass.ts`), and its pipelines. */
 export const PAGED_SHADOW_PROJECTION_PASS = `${PAGED_SHADOW_PASS_PREFIX}projection`
+/** The suns' disks read over the tiles a penumbra reaches (`modules/shadows/pagedShadow/projection/sunDisksProjection.ts`). */
+export const PAGED_SHADOW_SUN_DISKS_PASS = `${PAGED_SHADOW_PROJECTION_PASS}.disks`
 /** What the shadow maps' raster's passes, pipes and lists are labelled under (`../../../modules/shadows/pagedShadow/render/`). */
 export const RENDER_LABEL = `${PAGED_SHADOW_PASS_PREFIX}render`
 /** The shadow maps' occlusion build's compute pass (`../../../modules/shadows/pagedShadow/occlusion/occlusionPass.ts`; its label is the shadow raster's budget's: `pagedShadowRenderMs`). */

@@ -18,9 +18,8 @@ import { PAGED_SHADOW_DENOISE_PASS } from '../../../../diagnostic/time/stage/pas
 export const DENOISE_GROUP = 8
 
 /** The masks the filter runs on: the suns' array, a per-light layer, and the one-pass projection's packed
- *  mask by the format its words make; and the suns' array again for the penumbra their disk spreads where they trace no
- *  ray (`penumbra`, `penumbraWgsl.ts`), which no denoise is. */
-export type DenoiseKind = 'sun' | 'light' | 'r32uint' | 'rg32uint' | 'rgba32uint' | 'penumbra'
+ *  mask by the format its words make. */
+export type DenoiseKind = 'sun' | 'light' | 'r32uint' | 'rg32uint' | 'rgba32uint'
 
 /** The format of the storage texture each kind is written in. */
 export const DENOISE_FORMAT: Record<DenoiseKind, GPUTextureFormat> = {
@@ -29,14 +28,13 @@ export const DENOISE_FORMAT: Record<DenoiseKind, GPUTextureFormat> = {
   r32uint: 'r32uint',
   rg32uint: 'rg32uint',
   rgba32uint: 'rgba32uint',
-  penumbra: 'r32float',
 }
 
 /** Whether a kind's mask is the suns' array, a layer a sun. */
-export const sunsArray = (kind: DenoiseKind) => kind === 'sun' || kind === 'penumbra'
+export const sunsArray = (kind: DenoiseKind) => kind === 'sun'
 
-/** The words of the filter's uniform (`DenoiseParams`): twelve vectors of four. */
-export const DENOISE_PARAM_WORDS = 48
+/** The words of the filter's uniform (`DenoiseParams`): eight vectors of four. */
+export const DENOISE_PARAM_WORDS = 32
 
 /** @internal The stats of a tile are two words: the bits of what is above 0 and of what is below
  *  1. Read by name by `denoise.test.ts`. */
@@ -169,13 +167,15 @@ function membersOf(state: DenoiseState) {
 export const denoiseHeldBytes = (held: DenoiseHolder) =>
   held.denoise ? madeBytesOf(membersOf(held.denoise)) : 0
 
-/** The masks a frame's denoise filters, as the budget funds them before the frame (`pagedShadowAskedBytes`): the suns' (`sun`, or
- *  `penumbra` where their disk spreads one) over `sunLayers` layers, and the local lights' (their packed format, or `light`
- *  on the per-light path); none for a kind the frame leaves as written. */
+/** The masks a frame's denoise filters, as the budget funds them before the frame (`pagedShadowAskedBytes`): the suns' (`sun`)
+ *  over `sunLayers` layers, and the local lights' (their packed format, or `light`
+ *  on the per-light path); none for a kind the frame leaves as written; and whether the suns' disks are read over the tiles
+ *  their penumbra reaches (`penumbra`), which takes the tile lists and no image. */
 export interface DenoiseKinds {
-  suns: 'sun' | 'penumbra' | undefined
+  suns: 'sun' | undefined
   sunLayers: number
-  locals: Exclude<DenoiseKind, 'sun' | 'penumbra'> | undefined
+  locals: Exclude<DenoiseKind, 'sun'> | undefined
+  penumbra: boolean
 }
 
 /** Bytes the tile buffers `held` ask beyond what they hold for lists of `tiles` tiles (`tilesOf`): the arguments and the
@@ -227,7 +227,7 @@ export function denoiseGrowth(
   width: number,
   height: number,
 ) {
-  if (!kinds.suns && !kinds.locals) return 0
+  if (!kinds.suns && !kinds.locals && !kinds.penumbra) return 0
   const state = held?.denoise
   const tiles = tilesAcross(width) * tilesAcross(height)
   let bytes = (state ? 0 : RING_SLOTS * ringStride(limits)) + tileGrowth(state?.tiles, tiles)

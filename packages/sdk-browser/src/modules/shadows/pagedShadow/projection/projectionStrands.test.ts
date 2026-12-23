@@ -101,9 +101,9 @@ test('each pass of the strands holds the eight storage buffers a stage is given 
       p.pagedShadowLayout,
       localsPipeline(p, 'rg32uint', 'strands').groupLayout,
     )
-    // The list of the tiles beside the surfaces' bindings, which hold none; the locals' in the place of
-    // the light grid's lists.
-    assert.equal(sunsCount, storageBuffers(p.pagedShadowLayout, p.sunsLayout) + 1)
+    // The list of the tiles in the place of the words of the surfaces' tiles (`sunTiles`); the locals' in the
+    // place of the light grid's lists.
+    assert.equal(sunsCount, storageBuffers(p.pagedShadowLayout, p.sunsLayout))
     assert.equal(
       localsCount,
       storageBuffers(p.pagedShadowLayout, localsPipeline(p, 'rg32uint').groupLayout),

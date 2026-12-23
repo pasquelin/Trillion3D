@@ -29,6 +29,7 @@ import {
 import { pagedShadowLocalMipAt, pagedShadowTraceMapWgsl } from './traceMapWgsl.ts'
 import { pagedShadowTraceRayWgsl } from './traceRayWgsl.ts'
 import { pagedShadowTraceFilteredWgsl } from './traceFilteredWgsl.ts'
+import { pagedShadowTraceDiskWgsl } from './traceDiskWgsl.ts'
 import { type WgslDecl, wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { transformPoint } from '../../../../../../math/src/wgsl/projection.ts'
 import { pagedShadowScreenSegmentWgsl } from './traceScreenWgsl.ts'
@@ -103,6 +104,8 @@ export interface PagedShadowTraceHost {
   /** The host binds the pool's edge bounds (`pagedShadowEdgeBoundsLoad`, `../edgeBoundsWgsl.ts`): a sun's filtered read answers from
    *  them a window they decide (`traceFilteredWgsl.ts`), a trace of no sun compiles no test; left out, it reads every tap. */
   edge?: boolean
+  /** A sun of no ray is read over its disk (`traceDiskWgsl.ts`, `pagedShadowDisk`, which the host writes before each trace) in the place of the filtered read. */
+  disk?: boolean
 }
 
 /** The screen segment of a receiver's rays, where it casts one: a thin-subsurface receiver does not. A light with no ray
@@ -151,12 +154,12 @@ ${
 
 /** The rest of the light's setup for a receiver that is traced: the screen segment, the filtered read of a
  *  light with no ray, then the ray's reach, its disk, its slopes and its dither. */
-const traceLightTracedText = (screenRay: boolean) => /* wgsl */ `
+const traceLightTracedText = (screenRay: boolean, disk: boolean) => /* wgsl */ `
  if(traced){${screenRay ? SCREEN_RAY_TEXT : ''}
   // A light with no ray takes the filtered read of its map from the ray start (\`traceFilteredWgsl.ts\`), its share alone read but by a subsurface receiver (\`pagedShadowSubsurfaceShadow\`). A
   // lane that read holds its result and does not march.
   if(rays==0u){
-   if(directional){result=pagedShadowSunFiltered(lightMap,lightMap.pInMap+axis*startOffset,n,pixel.info.opacity<0.0);}
+   if(directional){result=${disk ? 'pagedShadowSunDisk(lightMap,lightMap.pInMap+axis*startOffset,n,pagedShadowDisk)' : 'pagedShadowSunFiltered(lightMap,lightMap.pInMap+axis*startOffset,n,pixel.info.opacity<0.0)'};}
    else{result=pagedShadowLocalFiltered(lightMap,startOffset,n,pixel.sceneDepth,pixel.info.opacity<0.0);}
    traced=false;
   }else{
@@ -267,11 +270,12 @@ export const pagedShadowTraceWgsl = (host: PagedShadowTraceHost) => {
     rays,
     classic = false,
     visualize = false,
+    disk = false,
   } = host
   // The edge test answers a sun's window alone (`pagedShadowPcfEdge`): a trace of no sun compiles none.
   const edge = !!host.edge && (kinds & PAGED_SHADOW_TRACE_KINDS_SUN) !== 0
   return wgslBlock(
-    `pagedShadowTraceWgsl(${hiz.join(', ')}, ${lone}, ${kinds}${input === 'strands' ? ', strands' : ''}${rays === undefined ? '' : `, ${rays} rays`}${classic ? ', classic' : ''}${visualize ? ', visualize' : ''}${edge ? ', edge' : ''})`,
+    `pagedShadowTraceWgsl(${hiz.join(', ')}, ${lone}, ${kinds}${input === 'strands' ? ', strands' : ''}${rays === undefined ? '' : `, ${rays} rays`}${classic ? ', classic' : ''}${visualize ? ', visualize' : ''}${edge ? ', edge' : ''}${disk ? ', disk' : ''})`,
     [
       PAGED_SHADOW_CONSTANTS_WGSL,
       Frame3,
@@ -292,10 +296,13 @@ export const pagedShadowTraceWgsl = (host: PagedShadowTraceHost) => {
       pagedShadowRayNoiseWgsl(noise),
       ...(classic
         ? [classicTraceWgsl(pool)]
-        : [pagedShadowTraceFilteredWgsl(pool, visualize, edge)]),
+        : [
+            pagedShadowTraceFilteredWgsl(pool, visualize, edge),
+            ...(disk ? [pagedShadowTraceDiskWgsl(pool, visualize, edge)] : []),
+          ]),
     ],
     `/** 'participating' = the lane takes part in the trace. */
-${traceLightSetupText(lone, rays)}${classic ? CLASSIC_TRACE_TEXT : `${traceLightTracedText(input !== 'strands')}${traceLightRaysText}`}
+${traceLightSetupText(lone, rays)}${classic ? CLASSIC_TRACE_TEXT : `${traceLightTracedText(input !== 'strands', disk)}${traceLightRaysText}`}
 `,
   )
 }

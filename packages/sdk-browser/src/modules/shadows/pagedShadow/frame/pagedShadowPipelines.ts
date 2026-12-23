@@ -1,7 +1,7 @@
 // The shadow maps' pipelines: those the preparation makes for the scene's first set, those the
 // code's ask makes after a session's first image, and those a frame of the plan (`pagedShadowPlan.ts`)
 // waits for or swaps in over a set's layout.
-import { denoiseStages, prepareDenoise } from '../denoise/denoisePass.ts'
+import { denoiseStages, penumbraStages, prepareDenoise } from '../denoise/denoisePass.ts'
 import { maskDenoiseIterations } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
 import type { DenoiseKind } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
@@ -21,7 +21,7 @@ import {
   type PagedShadowMapSettings,
 } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { pagedShadowCountersOn } from './enginePagedShadow.ts'
-import { pagedShadowSunOccluders } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
+import { pagedShadowSunsRayless } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
 import { pagedShadowCastPipes } from '../invalidation/castStale.ts'
 import { viewMarking, pagedShadowMarkingPipes } from '../markingPass.ts'
 import { pagedShadowPageManagementPipes } from '../pageManagementPass.ts'
@@ -132,17 +132,18 @@ function compilePagedShadowPipelines(
   const denoised: DenoiseKind[] = []
   if (shadows.shadowDenoise && shadows.shadowDenoiseIterationsDirectional) denoised.push('sun')
   if (shadows.shadowDenoise && shadows.shadowDenoiseIterations) denoised.push('light', maskFormat)
-  // The penumbra the suns' disk spreads where they trace no ray, whatever the denoise's switch says.
-  if (pagedShadowSunOccluders(shadows)) denoised.push('penumbra')
+  // The suns' disks, read where they trace no ray, whatever the denoise's switch says.
+  const disks = shadows.shadowVirtualEnable && pagedShadowSunsRayless(shadows)
   return [
     ...framePipelines(rt, device, layout, pageLayout, false, marking).map(compileOf),
     ...(pagedShadowThrottled(shadows)
       ? throttledPipelines(rt, device, layout, marking).map(compileOf)
       : []),
     // The suns' pass over the nearest translucent layer where its shadow is traced: compiled with the opaque one, never a frame's.
-    ...pagedShadowProjectionStages(device, layout, maskFormat, tracesTranslucent(rt)).map(
+    ...pagedShadowProjectionStages(device, layout, maskFormat, tracesTranslucent(rt), disks).map(
       compileOf,
     ),
+    ...(disks ? penumbraStages(device).map(compileOf) : []),
     // One call for every kind: the kernels the kinds share are asked once.
     ...(prepareDenoise(device, denoised) ?? []),
     // The diff's kernels are the frame's passes' (`castDiffStages`), asked with them.

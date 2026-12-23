@@ -24,7 +24,6 @@ import {
   pagedShadowFroxelPageMarkingWgsl,
   pagedShadowLocalsProjectionWgsl,
   pagedShadowPageManagementKernels,
-  pagedShadowPenumbraWgsl,
   pagedShadowPerLightProjectionWgsl,
   pagedShadowPoolPageKernels,
   pagedShadowRenderBinWgsl,
@@ -182,6 +181,19 @@ export function pagedShadowVariants() {
   }
   // The projection's two passes: the suns', and the local lights' for each format of its mask.
   variants.PAGED_SHADOW_PROJECTION_SUNS = pagedShadowSunsProjectionWgsl(layout)
+  // The disks of the suns of no ray, over the tiles their penumbra reaches; under the strands' shadow.
+  variants.PAGED_SHADOW_PROJECTION_SUN_DISKS = pagedShadowSunsProjectionWgsl(
+    layout,
+    'gbuffer',
+    false,
+    true,
+  )
+  variants.PAGED_SHADOW_PROJECTION_SUN_DISKS_HAIR = pagedShadowSunsProjectionWgsl(
+    layout,
+    'gbuffer',
+    true,
+    true,
+  )
   // The nearest translucent layer's suns' shares packed into the band its fragments read.
   variants.PAGED_SHADOW_FRONT_SHADOW_PACK = frontShadowPackWgsl()
   for (const format of ['r32uint', 'rg32uint', 'rgba32uint'] as const)
@@ -210,6 +222,12 @@ export function pagedShadowVariants() {
   for (const [name, kernel] of Object.entries(pagedShadowFilterableKernels(prefiltered)))
     variants[`PAGED_SHADOW_PM_${upper(name)}`] = kernel.code
   variants.PAGED_SHADOW_PROJECTION_SUNS_PREFILTERED = pagedShadowSunsProjectionWgsl(prefiltered)
+  variants.PAGED_SHADOW_PROJECTION_SUN_DISKS_PREFILTERED = pagedShadowSunsProjectionWgsl(
+    prefiltered,
+    'gbuffer',
+    false,
+    true,
+  )
   // The classic shadows (`shadowVirtualEnable` off): the projections that filter the dense maps in place of the soft rays.
   const classic = pagedShadowLayout({ ...layoutOptions, classic: true })
   variants.PAGED_SHADOW_ATLAS_RASTER = pagedShadowAtlasRasterWgsl(classic)
@@ -227,8 +245,6 @@ export function pagedShadowVariants() {
   for (const kind of ['sun', 'light', 'r32uint', 'rg32uint', 'rgba32uint'] as const)
     variants[`PAGED_SHADOW_DENOISE_TILES_${kind.toUpperCase()}`] = pagedShadowDenoiseTilesWgsl(kind)
   variants.PAGED_SHADOW_DENOISE_MARK = pagedShadowDenoiseMarkWgsl()
-  // The penumbra of the suns of no ray, on the suns' denoise bindings.
-  variants.PAGED_SHADOW_PENUMBRA = pagedShadowPenumbraWgsl()
   variants.PAGED_SHADOW_VISUALIZE_SUNS = pagedShadowVisualizeSunsWgsl(layout)
   variants.PAGED_SHADOW_VISUALIZE_LOCALS = pagedShadowVisualizeLocalsWgsl(layout)
   variants.PAGED_SHADOW_VISUALIZE_PER_LIGHT = pagedShadowVisualizePerLightWgsl(layout)
