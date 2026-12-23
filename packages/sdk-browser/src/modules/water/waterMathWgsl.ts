@@ -17,8 +17,8 @@ import { WATER_PARAMS_WGSL } from './waterLayout.ts'
  * - The mask packs a flag (bit 8) and the share of the refraction kept (the seven bits below) in a
  *   unorm byte (`waterMaskPack`).
  * - `waterWorldAt` is the world point of the pixel `pixel` of a target of `size` whose linear depth is
- *   `depth`: the pixel's ray through two depths of the inverse projection, the point where the clip w
- *   is the depth. `waterLinearDepth` is that depth for a device depth `z` (the clip w; far, for the
+ *   `depth`: the pixel's ray through two depths of the inverse projection, the point where `depthRow`
+ *   gives the depth. `waterLinearDepth` is that depth for a device depth `z` (metres along the view; far, for the
  *   background's 0).
  */
 export const WATER_MATH_WGSL = wgslBlock(
@@ -49,14 +49,14 @@ fn waterWorldAt(pixel:vec2f,size:vec2f,depth:f32)->vec3f{
  let ndc=waterNdc(pixel,size);
  let a=unprojectPoint(water.inverseViewProjection,vec3f(ndc,1.0));
  let b=unprojectPoint(water.inverseViewProjection,vec3f(ndc,0.5));
- let clipA=dot(water.clipW,vec4f(a,1.0));
- let slope=dot(water.clipW.xyz,b-a);
+ let clipA=dot(water.depthRow,vec4f(a,1.0));
+ let slope=dot(water.depthRow.xyz,b-a);
  return a+(b-a)*((depth-clipA)/select(slope,1e-12,abs(slope)<1e-12));
 }
 fn waterLinearDepth(pixel:vec2f,size:vec2f,z:f32)->f32{
  if(z<=0.0){return WATER_FAR;}
  let p=unprojectPoint(water.inverseViewProjection,vec3f(waterNdc(pixel,size),z));
- return min(dot(water.clipW,vec4f(p,1.0)),WATER_FAR);
+ return min(dot(water.depthRow,vec4f(p,1.0)),WATER_FAR);
 }
 `,
 )
