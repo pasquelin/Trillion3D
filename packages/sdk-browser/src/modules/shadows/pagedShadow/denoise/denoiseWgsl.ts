@@ -31,9 +31,9 @@ export const PACKED_WORDS = { r32uint: 1, rg32uint: 2, rgba32uint: 4 } as const
 
 /** The suns whose penumbra a tile's words carry, a byte each: a sun past them keeps the filtered read's edge. */
 export const PENUMBRA_SUNS = 4
-/** The steps of a pixel a tile's words and its flag keep the reach of a sun's penumbra in, a byte a sun: 36 pixels at most. */
+/** The steps of a pixel a tile's second word keeps the reach of a sun's penumbra in, a byte a sun: 36 pixels at most. */
 export const PENUMBRA_REACH_STEPS = 7
-/** How a tile keeps the size of a sun's penumbra whose reach may pass `PENUMBRA_REACH`: the pixels its disk would cover there facing the
+/** How a tile's first word and its flag keep the size of a sun's penumbra whose reach may pass `PENUMBRA_REACH`: the pixels its disk would cover there facing the
  *  eye, as a power of two in `PENUMBRA_SIZE_STEPS` steps an octave from `2 ^ -PENUMBRA_SIZE_OCTAVES`, seven bits a sun (0 for none). */
 export const PENUMBRA_SIZE_STEPS = 8
 export const PENUMBRA_SIZE_OCTAVES = 6
