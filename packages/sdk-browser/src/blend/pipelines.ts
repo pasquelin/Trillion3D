@@ -456,6 +456,7 @@ function blendModuleCode(setup: BlendProgramSetup, key: ContractKey, pictures: b
           asksOfItsOwn(setup.translucentShadow.materials!),
           scene,
           setup.world.exclusion,
+          setup.world.ripples,
         )
       : undefined,
   })

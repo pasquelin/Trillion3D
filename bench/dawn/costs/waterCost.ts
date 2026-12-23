@@ -5,7 +5,6 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve, relative, dirname } from 'node:path'
 import { parseArgs } from 'node:util'
 import { runOnDawn } from '../../../tests/kit/device/onDawn.ts'
-import { takeBenchLock } from '../runs/lock.ts'
 import type { run, WaterCostOptions } from '../../../tests/gpu/water/waterCostPage.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { git } from '../../../scripts/git/git-paths.ts'
@@ -39,7 +38,6 @@ if (
   relative(resolve(REPOSITORY_ROOT, '.mesure/out'), out).startsWith('../..')
 )
   throw new Error('Output must be a child of .mesure/out')
-takeBenchLock('water cost')
 const engineRoots = [
   engineRoot,
   ...(values['compare-engine-root'] ? [resolve(values['compare-engine-root'])] : []),
