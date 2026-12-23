@@ -93,6 +93,18 @@ test('a cut made again loses nothing the one it replaces named', () => {
   )
 })
 
+test('a cluster named again while it waits is told once', () => {
+  const { dag } = placed(3)
+  const finer = createFinerPages(dag)
+  finer.note(1)
+  finer.take(() => false)
+  finer.note(1)
+  assert.deepEqual(
+    taking(finer).map((share) => share.ranks),
+    [[1]],
+  )
+})
+
 test('a share a take does not tell stays named, by its clusters or whole', () => {
   const { dag } = placed(3)
   const finer = createFinerPages(dag)

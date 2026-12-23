@@ -6,8 +6,8 @@ import { lastAtMost } from '../../../../math/src/scalar/search.ts'
 import { grownLength, resized } from '../../../../math/src/sequence/resized.ts'
 
 /** The cluster records named one by one at most between two takes, and the boxes a frame declares for
- *  them at most. Declared: what a frame's streaming lands, with room to spare; past it the shares are
- *  named whole, and their placements boxed by zones (`shadowsFollowFiner`). */
+ *  them at most. Declared: what a frame's streaming lands, with room to spare. Past it the shares are
+ *  named whole; a share whose boxes alone pass it has its clusters joined (`shadowsFollowFiner`). */
 export const FINER_PAGES = 4096
 
 /** The placements linked to their share a take at most: a few hundredths of a microsecond each. */
@@ -88,11 +88,11 @@ function placementsByShare(packed: PackedDag) {
   }
 }
 
-/** The shares `whole` names whole, and those the cluster records `records` name, by share. */
+/** The shares `whole` names whole, and those the cluster records `records`, each once, name, by share. */
 function sharesNamed(
   placements: ReturnType<typeof placementsByShare>,
   whole: ReadonlySet<number>,
-  records: Int32Array,
+  records: Iterable<number>,
 ) {
   const named = new Map<number, FinerShare>()
   for (const s of whole) named.set(s, placements.share(s, null))
@@ -141,7 +141,7 @@ export function createFinerPages(packed: PackedDag) {
       placements.name()
       if (!placements.follow()) return false
       if (every) for (let s = 0; s < placements.bases.length; s++) whole.add(s)
-      const named = sharesNamed(placements, whole, records.subarray(0, count))
+      const named = sharesNamed(placements, whole, new Set(records.subarray(0, count)))
       whole.clear()
       count = 0
       every = false
