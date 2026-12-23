@@ -40,7 +40,7 @@ test('strands are lit on a device of ten storage buffers a stage as on one that 
     for (const [name, shot] of Object.entries(run.shots)) assert.ok(shot.held, `${name} is held`)
   }
   const bare = held.shots.without!.pixels
-  const seen = (['walked', 'sampled'] as const).map((name) => {
+  const seen = (['walked', 'sampled', 'sampledOnce'] as const).map((name) => {
     const { pixels } = held.shots[name]!
     return { name, pixels, lit: brighter(pixels, bare) }
   })

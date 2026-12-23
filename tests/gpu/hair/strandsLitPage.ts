@@ -66,6 +66,13 @@ const CASES = {
     sampledLightsHairStrands: true,
     hairEnvironmentIntegration: 'uniform',
   },
+  /** One light drawn a sample, whose pixel then has a word of its own (`hairDrawStride`). */
+  sampledOnce: {
+    hairStrands: true,
+    sampledLights: true,
+    sampledLightsHairStrands: true,
+    sampledLightsHairSamplesPerPixel: 1,
+  },
 } as const satisfies Record<string, Partial<EngineContext> & Record<string, unknown>>
 export type LitCase = keyof typeof CASES
 
@@ -137,8 +144,8 @@ export async function run() {
         maxStorageBuffersInVertexStage: HELD_TO,
         maxStorageBuffersInFragmentStage: HELD_TO,
       },
-      ['without', 'walked', 'sampled'],
+      ['without', 'walked', 'sampled', 'sampledOnce'],
     ),
-    full: await runOn(null, ['walked', 'sampled']),
+    full: await runOn(null, ['walked', 'sampled', 'sampledOnce']),
   }
 }
