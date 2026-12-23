@@ -11,7 +11,7 @@ import { causticDrawShader, causticReachShader } from './causticsWgsl.ts'
 import {
   CAUSTIC_MAP_AT as M,
   CAUSTIC_QUADS,
-  CAUSTIC_REACH_AT,
+  CAUSTIC_REACH_AT as R,
   CAUSTIC_REACH_KEPT,
   CAUSTIC_REACH_STEP,
   CAUSTIC_REACH_WORDS,
@@ -199,27 +199,34 @@ test('two slices blended keep the contrast a single one shows; a slice not drawn
   assert.equal(shareOf([0, 0, 0, 0], water, 0).share(P), 1)
 })
 
+/** The images' search for the slices `point` shows, over one square of 8 by 8 pixels, and what it left (`reach`). */
+function searchOf(water: ReturnType<typeof planned>, point: (pixel: number[]) => number[]) {
+  const reach = new Uint32Array(CAUSTIC_REACH_WORDS)
+  const run = shaderRun<{ csCausticMark(id: number[]): void; csCausticList(): void }>(
+    causticReachShader(),
+    ['csCausticMark', 'csCausticList'],
+    {
+      causticMap: water.causticMap,
+      causticView: { ...water.causticView, rect: [0, 0, 8, 8], size: [8, 8], toScene: 0 },
+      causticReach: reach,
+      causticPoint: point,
+      causticDepth: 0,
+    },
+  )
+  const image = () => {
+    reach.fill(0, R.used, R.used + CAUSTIC_WINDOWS)
+    run.csCausticMark([0, 0, 0])
+    run.csCausticList()
+    return reach[R.used]!
+  }
+  return { reach, images: (count: number) => Array.from({ length: count }, image) }
+}
+
 test('an image draws the slices its floor lies between, in the window it reads, and no other', () => {
   const water = planned()
   const marked = (depth: number, x = 0) => {
-    const reach = new Uint32Array(CAUSTIC_REACH_WORDS)
-    const { csCausticMark, csCausticList } = shaderRun<{
-      csCausticMark(id: number[]): void
-      csCausticList(): void
-    }>(causticReachShader(), ['csCausticMark', 'csCausticList'], {
-      causticMap: water.causticMap,
-      causticView: {
-        ...water.causticView,
-        rect: [0, 0, 8, 8],
-        size: [8, 8],
-        toScene: 0,
-      },
-      causticReach: reach,
-      causticPoint: () => [x, -4 - depth, 0, 1],
-      causticDepth: 0,
-    })
-    csCausticMark([0, 0, 0])
-    csCausticList()
+    const { reach, images } = searchOf(water, () => [x, -4 - depth, 0, 1])
+    images(1)
     return [0, 1].map((window) => {
       const count = reach[window * 4 + 1]! / CAUSTIC_QUADS
       return [...reach.subarray(8 + window * 4, 8 + window * 4 + count)]
@@ -233,28 +240,10 @@ test('an image draws the slices its floor lies between, in the window it reads, 
 })
 
 test('what one pixel of a square shows lights its slices within a round of images, and they do not blink', () => {
-  const water = planned(),
-    reach = new Uint32Array(CAUSTIC_REACH_WORDS)
-  const thin = [5, 2]
   let shows = true
-  const { csCausticMark, csCausticList } = shaderRun<{
-    csCausticMark(id: number[]): void
-    csCausticList(): void
-  }>(causticReachShader(), ['csCausticMark', 'csCausticList'], {
-    causticMap: water.causticMap,
-    causticView: { ...water.causticView, rect: [0, 0, 8, 8], size: [8, 8], toScene: 0 },
-    causticReach: reach,
-    causticPoint: (pixel: number[]) =>
-      shows && pixel[0] === thin[0] && pixel[1] === thin[1] ? [0, -6, 0, 1] : [0, 0, 0, 0],
-    causticDepth: 0,
-  })
-  const images = (count: number) =>
-    Array.from({ length: count }, () => {
-      reach.fill(0, CAUSTIC_REACH_AT.used, CAUSTIC_REACH_AT.used + CAUSTIC_WINDOWS)
-      csCausticMark([0, 0, 0])
-      csCausticList()
-      return reach[CAUSTIC_REACH_AT.used]
-    })
+  const { images } = searchOf(planned(), ([x, y]) =>
+    shows && x === 5 && y === 2 ? [0, -6, 0, 1] : [0, 0, 0, 0],
+  )
   images(CAUSTIC_REACH_STEP ** 2)
   assert.deepEqual(new Set(images(300)), new Set([3]))
   shows = false
