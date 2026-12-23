@@ -40,7 +40,10 @@ export function forest(
     const localBox = Float64Array.of(-2, -0.5, 0, 2, 0.5, 0)
     return { ...made[k % models], world, localBox, worldBox: new Float64Array(6), boxAt: undefined }
   })
-  const dag = packDagSelection(placed.slice(0, held), { ...dagRootCounts(placed), ahead: true })
+  const counts = dagRootCounts(placed)
+  // A batch that joins fills groups of its own: a room past the placements.
+  const room = held < trees ? { worlds: 2 * trees, levels: 16 } : {}
+  const dag = packDagSelection(placed.slice(0, held), { ...counts, ahead: true, ...room })
   const upload = createDagResidencyUpload({ packed: dag, cold: () => {} })
   const names = dagPageUrls(dag)
   const finer = createFinerBoxes()
