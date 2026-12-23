@@ -8,7 +8,7 @@ const LOADING_MEANINGS: Readonly<Record<LoadingField, string>> = {
   loadingMist:
     "Whether the far world not loaded yet stands in a light mist while the world loads, which draws back as it arrives, in the sky's colour or the view's background, laid over the page's own fog; loaded, the image is the page's own.",
   loadingDither:
-    "Whether a mesh that arrives after the first image appears in a screen-space dither over a fifth of a second instead of at once; the first image, a capture and the views other than the page's show none.",
+    "Whether a mesh that arrives after the first image appears in a screen-space dither over a fifth of a second instead of at once; the first image, a capture, the views other than the page's and a world in reference mode show none.",
   loadingRangeStore:
     "Whether the byte ranges the world reads are kept in the origin's storage while their server marks them fresh, so that the next visit reads them from there; bounded, the oldest let go first; off, nothing is kept or read from there.",
 }

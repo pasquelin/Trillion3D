@@ -19,7 +19,9 @@ import { REFERENCE_APPROXIMATIONS } from './referenceApproximations.ts'
  * - `wallClock`: the clock the image reads is the world's, which stands while the capture draws.
  * The lighting's histories (bounced light, reflections, filtered shadows) and the exposure are the
  * view's own, converged before the first sample and kept through them; each sample is a new image of
- * the still view, its noise one image on; the effect chain is drawn. The capture is of a held view,
+ * the still view, its noise one image on; the effect chain is drawn. What fades in on the image's own
+ * clock — a mesh that arrives, the light shapes — is whole at once in every image of the session
+ * (`EngineContext.reference`): that clock stands while a capture draws, and would hold the fade. The capture is of a held view,
  * refused while it does not hold.
  */
 
