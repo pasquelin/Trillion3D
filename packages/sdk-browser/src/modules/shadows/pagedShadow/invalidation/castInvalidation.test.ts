@@ -23,7 +23,12 @@ import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts
 import { createPagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dispatchedEntries } from '../../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { CAST_FINER, CAST_TRAIL } from '../../../../lighting/shadows/casters/castChanges.ts'
+import {
+  CAST_FINER,
+  CAST_REACH,
+  CAST_TRAIL,
+} from '../../../../lighting/shadows/casters/castChanges.ts'
+import { createFinerBoxes } from '../../../../lighting/shadows/casters/finerBoxes.ts'
 import { castInvalidationWgsl } from './castInvalidationWgsl.ts'
 import { pagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
@@ -206,13 +211,22 @@ test('a record flagged as a trail or as a finer group’s reaches the stale as s
   ])
 })
 
-test('the boxes of the clusters whose finer group came in follow the changes, told apart by their facts', () => {
+test('the boxes of the clusters whose finer group came in follow the changes, their error in place of the views’', () => {
   const box = { min: [0, 0, 0], max: [1, 1, 1], moving: false }
   const source = { count: () => 1, read: () => box }
-  const { words, count } = pagedShadowCastBoxes(cache(true), source, source)!
-  const facts = new Uint32Array(words.buffer)
-  assert.deepEqual([count, facts[11], facts[CAST_BOX_WORDS + 11]], [2, 0, CAST_FINER])
+  const finer = createFinerBoxes()
+  for (const reach of [false, true])
+    finer.enter(Float64Array.of(0, 0, 0, 1, 1, 1), {
+      ...{ error: 0.5, radius: 2, moving: false, reach, byZone: false },
+    })
+  const { words, count } = pagedShadowCastBoxes(cache(true), source, finer)!
+  const bits = new Uint32Array(words.buffer)
+  const facts = [0, 1, 2].map((k) => bits[k * CAST_BOX_WORDS + 11])
+  assert.deepEqual([count, ...facts], [3, 0, CAST_FINER, CAST_FINER | CAST_REACH])
+  assert.equal(bits[7], 0xffffffff, 'a change of every view')
+  assert.deepEqual([words[CAST_BOX_WORDS + 7], words[CAST_BOX_WORDS + 15]], [2, 0.5])
   const none = { count: () => 0, read: () => box }
-  assert.equal(pagedShadowCastBoxes(cache(true), none, source)!.count, 1, 'alone, they are read')
-  assert.equal(pagedShadowCastBoxes(cache(true), none, none), null)
+  assert.equal(pagedShadowCastBoxes(cache(true), none, finer)!.count, 2, 'alone, they are read')
+  finer.settled()
+  assert.equal(pagedShadowCastBoxes(cache(true), none, finer), null)
 })

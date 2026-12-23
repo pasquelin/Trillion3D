@@ -68,3 +68,50 @@ test('a coarse page that keeps its dynamic layer is cured too; a distant lightâ€
   distant.frame({ resident: MIDS, map: { distant: true } })
   assert.deepEqual(distant.frame({ resident: EVERY, map: { distant: true } }), [])
 })
+
+// The object is cached as dynamic: the stale of a mover's box leaves a map over a receiver cover, whose
+// dynamic layer is drawn each frame, and the coarse pages that keep theirs; the arrival must not (#1728).
+test('the pages of a moving object are cured as a still oneâ€™s, over a receiver cover and coarse', () => {
+  for (const map of [{ useCover: true }, { useCover: true, coarseDynamicCached: true }])
+    for (const coarse of [false, true]) {
+      const g = ground({ moving: true })
+      g.frame({ resident: MIDS, map, coarse })
+      assert.deepEqual(g.frame({ resident: LEFT, map, coarse }), [0, 1])
+      assert.deepEqual(g.frame({ map, coarse }), [], 'once')
+      assert.deepEqual(g.frame({ resident: EVERY, map, coarse }), [2, 3])
+      assert.deepEqual(g.holds, FINEST)
+    }
+})
+
+test('a finer shape that reaches into a page its coarser one never touched is drawn there, and no further', () => {
+  const g = ground({ reaching: true })
+  g.frame({ resident: LEFT.concat('leaf2', 'leaf3').filter((url) => !/leaf[01]/.test(url)) })
+  assert.deepEqual(g.holds[2], ['leaf2'], 'a page that waits for nothing')
+  assert.deepEqual(g.frame({ resident: EVERY }), [0, 1, 2], 'page 3 keeps its cache')
+  assert.deepEqual(g.holds[2], ['leaf1', 'leaf2'])
+  assert.deepEqual(g.frame(), [], 'once')
+  const loose = ground({ reaching: true })
+  loose.frame({ resident: MIDS, threshold: 0.1 })
+  assert.deepEqual(
+    loose.frame({ resident: EVERY }),
+    [],
+    'no page of a map that asks no finer shape',
+  )
+})
+
+test('a page drawn again whole for another change takes none of the budget', () => {
+  const g = ground()
+  g.frame({ resident: MIDS })
+  g.changed([-2, 0, 0], [-1.6, 0, 0])
+  assert.deepEqual(
+    g.frame({ resident: EVERY, budget: 1 }),
+    [0, 1],
+    'page 0 changed, page 1 the budget',
+  )
+  assert.deepEqual(g.frame({ budget: 1 }), [2])
+  // Asked coarse from fine, every page is drawn again whole.
+  const asked = ground()
+  asked.frame({ resident: MIDS })
+  assert.deepEqual(asked.frame({ resident: EVERY, budget: 1, coarse: true }), [0, 1, 2, 3])
+  assert.deepEqual(asked.frame({ budget: 1, coarse: true }), [])
+})

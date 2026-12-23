@@ -400,11 +400,11 @@ const BIAS_AND_CACHE_RULES = /* @__PURE__ */ (() =>
       -1,
       INT32_RANGE[1],
     ]),
-    /** Whether a shadow page is drawn again once the finer level it lacks is resident (true, the
+    /** Whether a shadow page is drawn again when the finer level it lacks is resident (true, the
      *  default): a cluster drawn at a coarser level than the shadow view asks, because the finer
-     *  one is not resident yet, marks the pages it is drawn into, and those pages alone are drawn
-     *  again when that level comes in, once; pairs with shadowDeferredInvalidationBudget, which
-     *  spreads them over frames. @defaultValue true */
+     *  one is not resident yet, marks the pages it is drawn into; each arrival of a level draws
+     *  again the pages it touches that lack it, those alone; pairs with
+     *  shadowDeferredInvalidationBudget, which spreads them over frames. @defaultValue true */
     shadowInvalidateOnLodDelta: flag('shadowInvalidateOnLodDelta', true),
     /** Frames (100, the default) a placement that moved must go without moving or being invalidated
      *  before its shadows are cached as static again, in the layer a still object is drawn into.
@@ -1035,8 +1035,8 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * `shadowCacheInvalidateUseHzb` tests the pages a changed placement overlaps against the previous frame's depth pyramid
  * (the occlusion's, `shadowOcclusionCulling`): a page whose rect the placement is fully hidden behind is not invalidated.
  * `shadowInvalidateOnLodDelta` (the default) marks the pages a cluster is drawn into when it is drawn coarser than
- * the view asks because the finer level is not resident yet; the pages so marked wait, and those the cluster touches
- * are drawn again, once, when that level comes in, at most `shadowDeferredInvalidationBudget` a frame (-1 unbounded,
+ * the view asks because the finer level is not resident yet; each arrival of a level draws again the pages it touches
+ * that lack it, one draw an arrival, at most `shadowDeferredInvalidationBudget` a frame (-1 unbounded,
  * 0 none; the rest keep their mark and retry the next frame). It is the one channel of streaming: a cluster that
  * leaves residency, or a colour tile that arrives, invalidates no page. Off, the pages show what they were drawn with
  * until a placement, a surface or a cell changes them (a node moved, a surface whose alpha moved, a cell that switched

@@ -1,7 +1,8 @@
 /**
  * THE CPU'S CHANGE BOXES, AS SHADOW CHANGES: what no placement says — geometry rewritten in place, a
  * light, a cell's switch, a surface (`sdk-core/src/scene/light/shadow/changes.ts`), then the clusters
- * whose finer group came in, told apart (`CAST_FINER`). Each is a record
+ * whose finer group came in, told apart (`CAST_FINER`): these hold the radius their error is judged in
+ * for the views' bits, and that error for the offset's distance. Each is a record
  * in a buffer of its own, which the stale reads after the diff's list (`castInvalidationWgsl.ts`):
  * one kernel over the same maps (`pagedShadowCastMaps`). No light is filtered here: the kernel's range test and map cull decide
  * (`pagedShadowStaleBoxPages`).
@@ -16,8 +17,9 @@ import type { PagedShadowCacheManager } from '../cacheManager.ts'
 import { UNBOUNDED_EXTENT } from '../../../../geometry/dag/placement/rootReach.ts'
 import { boxCenter } from '../../../../../../math/src/geometry/box.ts'
 import { grownLength } from '../../../../../../math/src/sequence/resized.ts'
+import type { createFinerBoxes } from '../../../../lighting/shadows/casters/finerBoxes.ts'
 import { f32Up } from '../../../../../../math/src/float/bits.ts'
-import { CAST_FINER } from '../../../../lighting/shadows/casters/castChanges.ts'
+import { CAST_FINER, CAST_REACH } from '../../../../lighting/shadows/casters/castChanges.ts'
 
 /** Words of a box's record: its centre and moving sign, then its three half axes, the first's
  *  fourth word the views. */
@@ -97,7 +99,7 @@ function writeBox(
 export function pagedShadowCastBoxes(
   cache: PagedShadowCacheManager,
   source: PagedShadowMapBoxSource,
-  finer?: PagedShadowMapBoxSource,
+  finer?: Pick<ReturnType<typeof createFinerBoxes>, 'count' | 'read'>,
 ): PagedShadowCastBoxes | null {
   const changed = source.count(),
     count = changed + (finer?.count() ?? 0)
@@ -106,10 +108,16 @@ export function pagedShadowCastBoxes(
   if (boxes.words.length < words)
     boxes.words = new Float32Array(grownLength(boxes.words.length, words))
   if (bits.buffer !== boxes.words.buffer) bits = new Uint32Array(boxes.words.buffer)
-  for (let b = 0; b < count; b++) {
-    const isFiner = b >= changed,
-      box = isFiner ? finer!.read(b - changed) : source.read(b)
-    writeBox(b * CAST_BOX_WORDS, box.min, box.max, box.moving, isFiner ? CAST_FINER : 0)
+  for (let b = 0; b < changed; b++) {
+    const box = source.read(b)
+    writeBox(b * CAST_BOX_WORDS, box.min, box.max, box.moving, 0)
+  }
+  for (let b = changed; b < count; b++) {
+    const box = finer!.read(b - changed),
+      at = b * CAST_BOX_WORDS
+    writeBox(at, box.min, box.max, box.moving, CAST_FINER | (box.reach ? CAST_REACH : 0))
+    boxes.words[at + 7] = f32Up(box.radius)
+    boxes.words[at + 15] = f32Up(box.error)
   }
   boxes.count = count
   return boxes
