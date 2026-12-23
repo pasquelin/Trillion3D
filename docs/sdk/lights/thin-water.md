@@ -14,8 +14,10 @@ reference thin water passes:
 
 Volume = sun in-scattering (`phaseG` phase function along the refracted view; sun = forward
 directional light) plus ambient, over the share scattered before absorption, less surface Fresnel
-reflectance. The scene behind is read where the surface refracts it (index of refraction from
-`specular` or the `refraction` output), dimmed by colour absorption over water depth and by the fall
+reflectance. The scene behind is read where the ray the surface refracts (index of refraction from
+`specular` or the `refraction` output, waves included) meets a level bed, at the depth found under the
+pixel: the shift follows water depth and is zero at the shore, or for an index of 1. It is dimmed by colour
+absorption over the way along that ray and by the fall
 from scene to water height, times `colorScaleBehindWater`. Reflection = transparents' front-layer
 trace weighed on surface reflectance, faded in over the first 50 cm of water above the scene, traced
 whatever `reflectionFrontLayer` says. Water depth becomes the scene's: fog, particles and later
