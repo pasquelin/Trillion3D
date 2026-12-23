@@ -66,3 +66,15 @@ alone, and blend without a double image; the contrast two blended depths lose is
 that stand still draw every depth once, and the map is kept; a map is drawn again only when a word it
 reads moved. The read takes the
 level the pixel's footprint and the sun's disk ask for. The map and its samples weigh 14 MB a view, given back with the setting.
+
+Fine ripples (`thinWaterRipples`, off by default; `modules/water/ripples/`) are normals alone. The
+`water` family's code makes their images once, on the GPU (`csRippleImage`): two layers of 256²
+half floats with every level, the slope of the graph's own tiling gradient noise in three octaves,
+and its square. `rippledSurface` reads the two at one point, slid by the water's time
+(`writeRippleSlide`, in doubles), at two widths whose ratio is no fraction, and turns the normal; the
+square a level lost widens the roughness. The water's shading and the front stage, which the
+reflection is traced from, hold it as a variant of the blend programs (`BlendVariant.ripples`), the
+images in group 3. The caustics' draw reads the same images in its vertex stage, at the level whose
+texel two quads of the grid hold: floor and surface share the slope to the grid's resolution. A
+quiet view is drawn again only when the water's time moved (`ripplesMoving`). Cost: two trilinear
+reads, four times anisotropic, a pixel of water; 1.4 MB.
