@@ -19,11 +19,7 @@ import {
   skyFaceProgram,
   skyViewCapture,
 } from './faceWgsl.ts'
-import {
-  CAPPED_IRRADIANCE_CODE,
-  CAPPED_IRRADIANCE_ENTRY,
-  cappedIrradianceLayout,
-} from './cappedIrradiance.ts'
+import { cappedIrradianceStage } from './cappedIrradiance.ts'
 import { cubeFilterLayouts, cubeFilterStages } from './cubeFilterPipelines.ts'
 import { askedPipelines, lazily } from '../../../lighting/deferred/askedPipelines.ts'
 import { SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
@@ -208,19 +204,7 @@ export function createSkyLightPipelines(
       ...filterStages(device, compute, layouts, shape),
     },
     /** The light held as a probe's ray (`cappedIrradiance.ts`): compiled when a mirror first reads it. */
-    capped: lazily(() => {
-      const layout = cappedIrradianceLayout(device)
-      const label = 'Trillion3D sky light capped harmonics'
-      return {
-        layout,
-        stage: compute(
-          module(label, CAPPED_IRRADIANCE_CODE),
-          layout,
-          CAPPED_IRRADIANCE_ENTRY,
-          label,
-        ),
-      }
-    }),
+    capped: lazily(() => cappedIrradianceStage(device, compute)),
     cloudTrace: cloudTraces(device, shape, compiled),
   }
 }
