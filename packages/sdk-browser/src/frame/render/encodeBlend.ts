@@ -31,25 +31,9 @@ const NO_SKY: ReadonlySet<BlendGpuItem> = new Set()
 /** World-space eye of the image, the view uniform's: with no camera the lists keep their order. */
 const blendEye = (rt: WebgpuPagesRuntime) => (rt.run.lastCamera ? rt.run.gate.cam.eye : undefined)
 
-/**
- * The transparents of an image, selected, ordered and expanded ahead of anything that draws them:
- * `false` without the pass's resources, or with no item it draws (`drawnBlendItems`) — every item
- * of the session retired by a class move: nothing of the pass is encoded, as in a session that
- * never held a blend —, or where all it draws is a water out of view (`onlyWaterUnseen`), which covers
- * no pixel: the image is encoded as one without transparents. The compaction reads the mask this very frame's cluster cut
- * wrote, a few commands earlier in the same buffer, and writes the instance list the runs draw from; the sky surfaces it expands are
- * those the view of `cam` draws (`viewSky`). `skyOnly`: a face of the sky meshes
- * prepares the sky view alone: no occlusion test of the main view strips its clusters, the sky view is the one expanded, the
- * main image's views and verdict counts are left as they are, and the frustum verdict runs on the planes of the face's own camera (`orderBlendPasses`).
- */
-export function prepareBlend(
-  rt: WebgpuPagesRuntime,
-  encoder: GPUCommandEncoder,
-  cam: EngineCamera,
-  skyOnly = false,
-): boolean {
-  const { gpu, vis, run, timing, blendState } = rt
-  const ready = !!(
+/** Whether the transparent pass draws an item and holds what it draws it with. */
+const passReady = ({ gpu, vis, blendState }: WebgpuPagesRuntime) =>
+  !!(
     drawnBlendItems(blendState) > 0 &&
     // The target the pass draws into (`drawBlendPass`).
     gpu.hdrView &&
@@ -67,7 +51,26 @@ export function prepareBlend(
     blendState.argsBuffer &&
     blendState.expandedBuffer
   )
-  if (!ready) return false
+
+/**
+ * The transparents of an image, selected, ordered and expanded ahead of anything that draws them:
+ * `false` without the pass's resources, or with no item it draws (`drawnBlendItems`) — every item
+ * of the session retired by a class move: nothing of the pass is encoded, as in a session that
+ * never held a blend —, or where all it draws is a water out of view (`onlyWaterUnseen`), which covers
+ * no pixel: the image is encoded as one without transparents. The compaction reads the mask this very frame's cluster cut
+ * wrote, a few commands earlier in the same buffer, and writes the instance list the runs draw from; the sky surfaces it expands are
+ * those the view of `cam` draws (`viewSky`). `skyOnly`: a face of the sky meshes
+ * prepares the sky view alone: no occlusion test of the main view strips its clusters, the sky view is the one expanded, the
+ * main image's views and verdict counts are left as they are, and the frustum verdict runs on the planes of the face's own camera (`orderBlendPasses`).
+ */
+export function prepareBlend(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  skyOnly = false,
+): boolean {
+  const { run, timing, blendState } = rt
+  if (!passReady(rt)) return false
   if (!skyOnly && onlyWaterUnseen(rt)) {
     run.blendFrustumRejected = drawnBlendItems(blendState)
     return false
