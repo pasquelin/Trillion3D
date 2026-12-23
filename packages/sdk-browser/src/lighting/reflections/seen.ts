@@ -129,6 +129,28 @@ const DISTANT_TEXT = `fn reflectionFarthest(cell:vec2i)->f32{
  if(hizLevelCount()<2){return hizOpaqueDepth(cell);}
  return hizCellFurthest(cell/vec2i(2),1);
 }
+/** Where a ray that went, within one step \`each\` from \`start\`, behind the depth \`before\` of the surface under \`start\`, \`last\` in front of it there,
+ *  meets that surface: one look at the place it passes that depth at says whether the surface goes so far (\`z\` 1). \`leaving\`, the step ends
+ *  out of the image, whose depth says nothing of a jump: the look also gives how the surface falls away, and the ray must reach it, in the image. */
+fn reflectionPassed(start:vec2f,each:vec3f,last:f32,before:f32,tolerance:f32,leaving:bool)->vec3f{
+ let share=saturate(last/max(-each.z,1e-20));
+ var met=start+each.xy*share;
+ if(leaving&&!reflectionInView(met)){return vec3f(0.0);}
+ let depth=reflectionFarthest(vec2i(met));
+ if(abs(depth-before)>=tolerance){return vec3f(0.0);}
+ if(leaving){
+  let nears=-each.z-(before-depth)/max(share,1e-6);
+  if(nears<last){return vec3f(0.0);}
+  met=start+each.xy*(last/max(nears,1e-20));
+  if(!reflectionInView(met)){return vec3f(0.0);}
+ }
+ return vec3f(met,1.0);
+}
+fn reflectionInView(p:vec2f)->bool{return all(p>=vec2f(0.0))&&all(p<view.viewport.xy);}
+/** The far march of \`ray\` over the farthest depths, in \`ReflectionView.scene.y\` steps from \`dither\` of one: where it meets the image (\`z\` 1), or
+ *  none. On a layer whose rays nothing averages, which starts every ray at the middle, one more look follows a step over which the ray went
+ *  behind a surface and out past its edge, or out of the image (\`reflectionPassed\`): whether a step falls there would show as bands. Out of
+ *  the image it takes the place of the step's own. */
 fn reflectionLinearTrace(ray:ReflectionRay,dither:f32)->vec3f{
  let n=f32(reflectionView.scene.y);
  let total=ray.d*ray.end;
@@ -142,17 +164,19 @@ fn reflectionLinearTrace(ray:ReflectionRay,dither:f32)->vec3f{
  var before=0.0;
  for(var k=1u;k<=reflectionView.scene.y;k++){
   let at=first+each*f32(k);
-  if(any(at.xy<vec2f(0.0))||any(at.xy>=view.viewport.xy)){break;}
+  let passed=!averaged&&last>0.0&&at.z<before;
+  if(!reflectionInView(at.xy)){
+   if(passed){return reflectionPassed(first.xy+each.xy*f32(k-1u),each,last,before,tolerance,true);}
+   break;
+  }
   let depth=reflectionFarthest(vec2i(at.xy));
   let diff=at.z-depth;
   if(depth>0.0&&abs(diff+tolerance)<tolerance){
    return vec3f(first.xy+each.xy*(f32(k-1u)+saturate(last/(last-diff))),1.0);
   }
-  // The ray went behind the last step's surface and out past its edge within one step: whether a step falls there is the draw's to say,
-  // grain or bands where nothing averages it. One look where the ray passes that surface's depth says it.
-  if(!averaged&&last>0.0&&at.z<before&&before-depth>2.0*tolerance){
-   let met=first.xy+each.xy*(f32(k-1u)+saturate(last/max(-each.z,1e-20)));
-   if(abs(reflectionFarthest(vec2i(met))-before)<tolerance){return vec3f(met,1.0);}
+  if(passed&&before-depth>2.0*tolerance){
+   let met=reflectionPassed(first.xy+each.xy*f32(k-1u),each,last,before,tolerance,false);
+   if(met.z>0.0){return met;}
   }
   last=diff;
   before=depth;
