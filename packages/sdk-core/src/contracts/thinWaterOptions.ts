@@ -78,6 +78,51 @@ const WATER_REFLECTIONS = ['enabled', 'disabled', 'captures', 'screenSpace'] as 
 /** The passes of `thinWaterVelocityOutputPass`, the default first. */
 const WATER_VELOCITY_PASSES = ['depthPrepass', 'none', 'basePass'] as const
 
+/** The settings of what the water shows through it: the copy it reads, how the bent ray is followed, where the refraction is skipped. */
+const REFRACTION_RULES = /* @__PURE__ */ (() =>
+  rulesOf({
+    /** Times fewer pixels a side (1 or 2) the copy of the scene the water refracts is made at; 1 by
+     *  default. Takes a whole number from 1 to 2. @defaultValue 1 */
+    thinWaterRefractionDownsample: integer('thinWaterRefractionDownsample', 1, [1, 2]),
+    /** The most places of the image the ray the water bends is looked for at, on its way to what it
+     *  meets under the surface, from 1 to 64; 12 by default. Takes a whole number from 1 to 64.
+     *  @defaultValue 12 */
+    thinWaterRefractionReads: integer('thinWaterRefractionReads', 12, [1, 64]),
+    /** Pixels between two of those places, counted in a view 1080 pixels high, from 1 to 120; 6 by
+     *  default. Takes a number from 1 to 120. @defaultValue 6 */
+    thinWaterRefractionStride: number('thinWaterRefractionStride', 6, [1, 120]),
+    /** Whether the refraction is skipped where it shows little (see the distance, Fresnel and depth
+     *  cullings below); false by default. @defaultValue false */
+    thinWaterRefractionCulling: flag('thinWaterRefractionCulling', false),
+    /** Metres from the camera past which the refraction is skipped, from 0; 0 by default, no
+     *  distance culling. Takes a finite number of at least 0. @defaultValue 0 */
+    thinWaterRefractionDistanceCulling: nonNegative('thinWaterRefractionDistanceCulling', 0),
+    /** Metres over which the refraction fades out before the distance culling, from 0; 4 by
+     *  default. Takes a finite number of at least 0. @defaultValue 4 */
+    thinWaterRefractionDistanceCullingFadeRange: nonNegative(
+      'thinWaterRefractionDistanceCullingFadeRange',
+      4,
+    ),
+    /** Fresnel reflectance, from 0 to 1, above which the refraction is skipped; 0 by default, no
+     *  Fresnel culling. Takes a number from 0 to 1. @defaultValue 0 */
+    thinWaterRefractionFresnelCulling: number('thinWaterRefractionFresnelCulling', 0, [0, 1]),
+    /** Fresnel range over which the refraction fades out before the Fresnel culling, from 0; 0.2 by
+     *  default. Takes a finite number of at least 0. @defaultValue 0.2 */
+    thinWaterRefractionFresnelCullingFadeRange: nonNegative(
+      'thinWaterRefractionFresnelCullingFadeRange',
+      0.2,
+    ),
+    /** Metres of water depth below which the refraction is skipped, from 0; 0 by default, no depth
+     *  culling. Takes a finite number of at least 0. @defaultValue 0 */
+    thinWaterRefractionDepthCulling: nonNegative('thinWaterRefractionDepthCulling', 0),
+    /** Metres of depth over which the refraction fades out before the depth culling, from 0; 1 by
+     *  default. Takes a finite number of at least 0. @defaultValue 1 */
+    thinWaterRefractionDepthCullingFadeRange: nonNegative(
+      'thinWaterRefractionDepthCullingFadeRange',
+      1,
+    ),
+  }))()
+
 /** The water's run-time settings by field, each with its default. */
 export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
   rulesOf({
@@ -168,46 +213,7 @@ export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
     thinWaterPagedShadowFiltering: flag('thinWaterPagedShadowFiltering', false),
     /** Whether the clouds shade the sun on the water; false by default. @defaultValue false */
     thinWaterCloudShadow: flag('thinWaterCloudShadow', false),
-    /** Times fewer pixels a side (1 or 2) the copy of the scene the water refracts is made at; 1 by
-     *  default. Takes a whole number from 1 to 2. @defaultValue 1 */
-    thinWaterRefractionDownsample: integer('thinWaterRefractionDownsample', 1, [1, 2]),
-    /** The most places of the image the ray the water bends is looked for at, on its way to what it
-     *  meets under the surface, from 1 to 64; 12 by default. Takes a whole number from 1 to 64.
-     *  @defaultValue 12 */
-    thinWaterRefractionReads: integer('thinWaterRefractionReads', 12, [1, 64]),
-    /** Pixels between two of those places, counted in a view 1080 pixels high, from 1 to 120; 6 by
-     *  default. Takes a number from 1 to 120. @defaultValue 6 */
-    thinWaterRefractionStride: number('thinWaterRefractionStride', 6, [1, 120]),
-    /** Whether the refraction is skipped where it shows little (see the distance, Fresnel and depth
-     *  cullings below); false by default. @defaultValue false */
-    thinWaterRefractionCulling: flag('thinWaterRefractionCulling', false),
-    /** Metres from the camera past which the refraction is skipped, from 0; 0 by default, no
-     *  distance culling. Takes a finite number of at least 0. @defaultValue 0 */
-    thinWaterRefractionDistanceCulling: nonNegative('thinWaterRefractionDistanceCulling', 0),
-    /** Metres over which the refraction fades out before the distance culling, from 0; 4 by
-     *  default. Takes a finite number of at least 0. @defaultValue 4 */
-    thinWaterRefractionDistanceCullingFadeRange: nonNegative(
-      'thinWaterRefractionDistanceCullingFadeRange',
-      4,
-    ),
-    /** Fresnel reflectance, from 0 to 1, above which the refraction is skipped; 0 by default, no
-     *  Fresnel culling. Takes a number from 0 to 1. @defaultValue 0 */
-    thinWaterRefractionFresnelCulling: number('thinWaterRefractionFresnelCulling', 0, [0, 1]),
-    /** Fresnel range over which the refraction fades out before the Fresnel culling, from 0; 0.2 by
-     *  default. Takes a finite number of at least 0. @defaultValue 0.2 */
-    thinWaterRefractionFresnelCullingFadeRange: nonNegative(
-      'thinWaterRefractionFresnelCullingFadeRange',
-      0.2,
-    ),
-    /** Metres of water depth below which the refraction is skipped, from 0; 0 by default, no depth
-     *  culling. Takes a finite number of at least 0. @defaultValue 0 */
-    thinWaterRefractionDepthCulling: nonNegative('thinWaterRefractionDepthCulling', 0),
-    /** Metres of depth over which the refraction fades out before the depth culling, from 0; 1 by
-     *  default. Takes a finite number of at least 0. @defaultValue 1 */
-    thinWaterRefractionDepthCullingFadeRange: nonNegative(
-      'thinWaterRefractionDepthCullingFadeRange',
-      1,
-    ),
+    ...REFRACTION_RULES,
     /** Whether the waves of the water gather and spread the sun's light on what lies under it, a
      *  pattern that moves with them and leaves the mean light as it is; false by default.
      *  @defaultValue false */
