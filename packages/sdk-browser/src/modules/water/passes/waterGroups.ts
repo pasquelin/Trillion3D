@@ -2,6 +2,7 @@
 // composite's group, the scene copies', the mask's and the tiles' kernels', the sun's shadow draw's and
 // the identifiers' kernel's, each made on the views it reads; and the view uniform written each image,
 // with the words the settings give it when they moved. The water family's code.
+import { writeImageRipples } from '../ripples/ripples.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
@@ -9,6 +10,7 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { viewProj } from '../../../frame/backend/helpers.ts'
+import { writeDepthRow } from '../../../camera/depthRow.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import {
   WATER_AT,
@@ -232,7 +234,7 @@ export const waterSeparated = (v: WaterSettings, distanceFields: boolean) =>
   waterFiltersField(v, distanceFields) || waterFiltersSun(v)
 
 /** Writes the water's view uniform for this image (`WaterParams`): the inverse of the render matrix and
- *  its last row, the eye, the image's size in the copy, its safe range and its tiles, each image, and the words the
+ *  its depth's row, the eye, the image's size in the copy, its safe range and its tiles, each image, and the words the
  *  settings give it when they moved, and the forward sun's layer of the masks (`sun.layer`) with whether the water's own shadow of that sun is
  *  left to the projection (`sun.projected`). Returns whether the refraction mask is made this image. */
 export function writeWaterParams(
@@ -245,11 +247,8 @@ export function writeWaterParams(
 ) {
   const { paramWords: words, paramInts: ints } = targets
   words.set(invertMatrix4(invertTo, viewProj), WATER_AT.inverseViewProjection)
-  for (let i = 0; i < 4; i++) words[WATER_AT.clipW + i] = viewProj[i * 4 + 3]
-  const eye = rt.run.gate.cam.eye
-  words[WATER_AT.eye] = eye[0]
-  words[WATER_AT.eye + 1] = eye[1]
-  words[WATER_AT.eye + 2] = eye[2]
+  writeDepthRow(words, WATER_AT.depthRow, viewProj)
+  words.set(rt.run.gate.cam.viewPoint, WATER_AT.eye)
   // The image lies in the corner of the targets: its size places the reads, the texture's own turns them into fractions of it.
   const [width, height] = rt.gpu.targetSize
   // The image's sides in texels of the copy, a fraction where the factor does not divide them: the passes that draw the copy
@@ -278,6 +277,7 @@ export function writeWaterParams(
     targets.written = true
     targets.separate = separate
   }
+  if (rt.vis.blendPipelines?.world.ripples) writeImageRipples(rt, device, words, WATER_AT)
   device.queue.writeBuffer(targets.params, 0, words)
   return targets.masked
 }
