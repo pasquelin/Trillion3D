@@ -26,14 +26,18 @@ export interface HardwareBenchmarkOptions {
 }
 
 /** Where the world's quality finds the benchmark: the result kept for the world's adapter, and a
- *  run, which keeps what it finds — or, asked with `found` (the run `'auto'` makes), takes what the
- *  measure of the adapter it waited for just found on another device, measuring nothing, and
- *  measures only once the world's first image is shown. A run that cannot start (the module off,
+ *  run, which keeps what it finds — or, asked with `known` (the run `'auto'` makes), measures only
+ *  once the world's first image is shown, and nothing where a result is there by then: the one the
+ *  world knows (`known`), kept or not, the one kept for its adapter, or what the measure of the
+ *  adapter it waited for just found on another device. A run that cannot start (the module off,
  *  the world disposed) throws as it is asked: `'auto'` knows then that none measures, before the
  *  world's first image. */
 export type QualityBenchmark = {
   saved(): Promise<HardwareBenchmarkResult | null>
-  run(options?: HardwareBenchmarkOptions, found?: boolean): Promise<HardwareBenchmarkResult>
+  run(
+    options?: HardwareBenchmarkOptions,
+    known?: () => HardwareBenchmarkResult | null,
+  ): Promise<HardwareBenchmarkResult>
 }
 
 /** What a result is kept in: the origin's local storage where the page grants it. */
@@ -209,10 +213,10 @@ export function benchmarkLife(state: () => ModuleState, disposed: () => boolean)
  * module is off, waits on the measure of its device (`measureOf`, one at a time on an adapter whichever world
  * asks) under the world's own stop, which refuses it at once wherever the measure stands; the
  * measure goes on while another world waits on it, and is stopped once none does. The run
- * `'auto'` makes (`found`) starts once the world's first image is shown (`shown`) and its page is
+ * `'auto'` makes (`known`) starts once the world's first image is shown (`shown`) and its page is
  * shown: the compiles that image waited for are done, while those asked after it and the
- * streaming's fills may still run beside it. It takes the result kept for the adapter while it
- * waited, and measures nothing.
+ * streaming's fills may still run beside it. It takes the result the world
+ * knows by then, else the one kept for the adapter, and measures nothing.
  */
 function pageBenchmark(
   device: () => Promise<GPUDevice | undefined>,
@@ -236,7 +240,7 @@ function pageBenchmark(
   }
   return {
     saved: async () => keptFor(await device()),
-    run(options, found) {
+    run(options, known) {
       // A world disposed refuses with its own end, whatever its module then reads.
       signal.throwIfAborted()
       // Refused while the module is off, before the device is waited for; this world's wait
@@ -244,13 +248,13 @@ function pageBenchmark(
       const stopped = AbortSignal.any([signal, life.signal()])
       return (async () => {
         const drawing = await waited(device(), stopped)
-        if (found) {
+        if (known) {
           await waited(shown(), stopped)
           // Nor on a page hidden meanwhile, whose throttled frames would skew what is kept.
           await pageShown(stopped)
-          // Kept while it waited, by a run the page asked: the machine, which now draws the world,
-          // is not measured again, nor a worse index kept for the next visits.
-          const kept = keptFor(drawing)
+          // Found while it waited, by a run the page asked: the machine, which now draws the
+          // world, is not measured again, nor a worse index kept for the next visits.
+          const kept = known() ?? keptFor(drawing)
           if (kept) return kept
         }
         // One measure at a time for an adapter, whichever world asks: a second world on the same
@@ -258,7 +262,7 @@ function pageBenchmark(
         // measures on its own after it — or takes what that one found, where its run takes it and
         // the adapter is stated: a result is never another unknown adapter's.
         const key = (drawing && gpuCapsOf(drawing).adapter) || ''
-        const needs = { drawing, store, load, found: !!found && key !== '' }
+        const needs = { drawing, store, load, found: !!known && key !== '' }
         const measure = measureOf(key, needs, options)
         return waitShared(measure, stopped, () => measure.stop.abort(ABANDONED))
       })()
