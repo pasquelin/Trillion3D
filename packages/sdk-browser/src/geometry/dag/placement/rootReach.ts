@@ -4,6 +4,7 @@ import { wgslConst, wgslFn } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { REACH_UNBOUNDED } from './placementTree.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { rootWritten } from '../../selection/rootsRevision.ts'
 import type { ClusterRoot, PageRec } from '../../selection/types.ts'
 import { MARK_BITS } from '../../../visibility/shader/castingMark.ts'
 import { SPRITE_UNCULLED } from '../../../visibility/shader/spriteWgsl.ts'
@@ -29,6 +30,7 @@ function sendReach(selection: MarkSink | undefined, rank: number, root: ClusterR
   const total = (root.deformReach ?? 0) + (root.offsetReach ?? 0) + (root.turnReach ?? 0)
   if (total === (root.reach ?? 0)) return false
   root.reach = total
+  if (rank >= 0) rootWritten(rank)
   selection?.markWorld(rank, rootMark(root))
   return true
 }

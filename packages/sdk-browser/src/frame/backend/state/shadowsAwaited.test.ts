@@ -30,6 +30,7 @@ function sunLights() {
     store: { count: 1, unlit: false },
     lampsOn: true,
     pagedShadow: { settle, countersOn: true },
+    finer: { owed: false },
   } as unknown as WebgpuLightState
   return { lights, settles, settle }
 }
