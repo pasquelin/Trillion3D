@@ -60,17 +60,8 @@ fn pagedShadowDiskHidden(i:u32,at:f32,wide:f32,radius:f32)->u32{
 `,
 )
 
-/** The disk's read, over the pages of `pool`; `visualize` and `edge` as the filtered read's, whose module it shares. */
-export const pagedShadowTraceDiskWgsl = (pool: WgslDecl, visualize = false, edge = false) =>
-  wgslBlock(
-    `pagedShadowTraceDiskWgsl(${visualize ? 'visualize, ' : ''}${edge ? 'edge' : 'taps'})`,
-    [
-      PAGED_SHADOW_TRACE_RESULT_WGSL,
-      pagedShadowTraceFilteredWgsl(pool, visualize, edge),
-      PI,
-      DISK_PATTERN_WGSL,
-    ],
-    /* wgsl */ `
+/** The disk's read of a sun's map, its pages read as the filtered read's (`traceFilteredWgsl.ts`). */
+const DISK_READ_TEXT = /* wgsl */ `
 /** The share of the disk \`disk\` (\`pagedShadowDisk\`) of the sun of map \`m\` that reaches \`startInMap\` on the plane of \`normal\`, and the
  *  mean distance of the occluders met; every texel is compared with the plane as the filtered read's (\`pagedShadowSunRead\`). */
 fn pagedShadowSunDisk(m:PagedShadowLightMap,startInMap:vec3f,normal:vec3f,disk:vec4f)->PagedShadowTraceResult{
@@ -126,5 +117,17 @@ fn pagedShadowSunDisk(m:PagedShadowLightMap,startInMap:vec3f,normal:vec3f,disk:v
  if(met>0.0){result.occluderDistance=distances/met;}
  return result;
 }
-`,
+`
+
+/** The disk's read, over the pages of `pool`; `visualize` and `edge` as the filtered read's, whose module it shares. */
+export const pagedShadowTraceDiskWgsl = (pool: WgslDecl, visualize = false, edge = false) =>
+  wgslBlock(
+    `pagedShadowTraceDiskWgsl(${visualize ? 'visualize, ' : ''}${edge ? 'edge' : 'taps'})`,
+    [
+      PAGED_SHADOW_TRACE_RESULT_WGSL,
+      pagedShadowTraceFilteredWgsl(pool, visualize, edge),
+      PI,
+      DISK_PATTERN_WGSL,
+    ],
+    DISK_READ_TEXT,
   )
