@@ -29,7 +29,7 @@ import {
   createCasterPeak,
   type PagedShadowCasterPeak,
 } from '../../../lighting/shadows/casters/casterRoom.ts'
-import { FINER_PAGES } from '../../../geometry/dag/finerPages.ts'
+import { createFinerBoxes } from '../../../lighting/shadows/casters/finerBoxes.ts'
 import type { CastChanges } from '../../../lighting/shadows/casters/castChanges.ts'
 import {
   createShadowMemory,
@@ -45,9 +45,9 @@ export interface WebgpuLightState {
    *  reads, then consumes (`../../../modules/shadows/pagedShadow/frame/pagedShadowPlan.ts`). */
   changes: ReturnType<typeof createShadowChanges>
   /** The boxes of the clusters whose finer group came in since the last frame: the shadow pages that
-   *  wait for one are drawn again under them (`shadowsFollowFiner`,
-   *  `../../../lighting/shadows/casters/followChanges.ts`). */
-  finer: ReturnType<typeof createShadowChanges>
+   *  lack one are drawn again under them (`shadowsFollowFiner`,
+   *  `../../../lighting/shadows/casters/finerBoxes.ts`). */
+  finer: ReturnType<typeof createFinerBoxes>
   buffer: GPUBuffer | undefined
   /** The ranks of the directional lights in `buffer`, after their count: what the sun's pass walks
    *  (`createSunRanksBuffer`, `lightBuffer.ts`). Made and replaced with `buffer`. */
@@ -119,7 +119,7 @@ export function createWebgpuLightState(store?: SceneLightStore): WebgpuLightStat
   return {
     store: store ?? createSceneLightStore(),
     changes: createShadowChanges(SHADOW_CHANGE_BOXES),
-    finer: createShadowChanges(FINER_PAGES),
+    finer: createFinerBoxes(),
     buffer: undefined,
     sunRanks: undefined,
     tiles: undefined,

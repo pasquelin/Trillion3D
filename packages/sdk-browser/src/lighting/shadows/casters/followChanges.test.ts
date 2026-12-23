@@ -10,7 +10,6 @@ import type { PageRec } from '../../../geometry/selection/types.ts'
 import {
   shadowsFollowCells,
   shadowsFollowDrawDistance,
-  shadowsFollowFiner,
   shadowsFollowSurfaces,
 } from './followChanges.ts'
 import type { FollowRuntime } from './followChanges.ts'
@@ -139,50 +138,6 @@ test('a cell that switched boxes the cluster it now draws, in its own root', () 
     boxes[0].box[0] <= 100 && boxes[0].box[3] >= 101,
     'the knots cluster of the second root',
   )
-})
-
-// The box of the coarser cluster: the pages that hold it are those that change. One that casts nothing,
-// or whose placement is parked, declares none; more than are named apart are one box, the world's.
-test('a cluster whose finer group came in is boxed apart from the world’s changes', () => {
-  const { rt, boxes, moving } = forest()
-  const finer: { box: number[]; moving: boolean }[] = []
-  Object.assign(rt.lights, {
-    finer: {
-      worldChanged: (min: ArrayLike<number>, max: ArrayLike<number>, movingOnly = false) =>
-        void finer.push({ box: [...Array.from(min), ...Array.from(max)], moving: movingOnly }),
-      settled: () => void (finer.length = 0),
-    },
-  })
-  let named: [number, number][] = [[1, 0]],
-    apart = true
-  const take = (visit: Visit) => {
-    for (const [world, rank] of named) visit(world, rank)
-    named = []
-    return apart
-  }
-  Object.assign(rt, { run: { gpuSelection: { finer: { take } } } })
-  moving.add(1)
-  shadowsFollowFiner(rt)
-  assert.equal(finer.length, 1)
-  assert.ok(finer[0].box[0] <= 100 && finer[0].box[3] >= 101 && finer[0].box[0] > 90)
-  assert.equal(finer[0].moving, true, 'in the layer its placement casts in')
-  assert.deepEqual(
-    boxes,
-    [],
-    'no change of the world: a page that waits for nothing keeps its cache',
-  )
-  finer.length = 0
-  shadowsFollowFiner(rt)
-  assert.deepEqual(finer, [], 'named once')
-  named = [[1, 0]]
-  ;(rt.layout.selectionRoots[1] as { parked?: boolean }).parked = true
-  shadowsFollowFiner(rt)
-  assert.deepEqual(finer, [], 'a parked placement casts nothing')
-  named = [[0, 0]]
-  apart = false
-  shadowsFollowFiner(rt)
-  const world = [-Infinity, -Infinity, -Infinity, Infinity, Infinity, Infinity]
-  assert.deepEqual(finer, [{ box: world, moving: false }], 'past the most named apart: the world')
 })
 
 test('a root drawn at other distances boxes its world box grown by its reach, and is cached as dynamic', () => {

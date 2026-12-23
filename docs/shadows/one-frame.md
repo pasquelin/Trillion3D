@@ -169,4 +169,4 @@ only the pages its previous and new box cover, into the dynamic slice
 (`shadowCacheFramesStaticThreshold`); a cell switching between its objects and its HLOD actor
 redraws the pages both cover in the same image
 (`frame/prepare/lightResources.ts:shadowsFollowCells`); a page drawn from a cluster whose finer group
-was missing is drawn again once that group comes in (`shadowsFollowFiner`).
+was missing is drawn again when that group comes in (`shadowsFollowFiner`).

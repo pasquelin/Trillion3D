@@ -16,10 +16,9 @@ import type { PagedShadowCameraInput } from '../clipmap.ts'
 import { viewOriginTarget } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowViewOrigin.ts'
 import type { PagedShadowProjectionLight } from '../projection/projectionPass.ts'
 import { pagedShadowCastBoxes } from '../invalidation/castBoxes.ts'
-import {
-  shadowsFollowCells,
-  shadowsFollowFiner,
-} from '../../../../lighting/shadows/casters/followChanges.ts'
+import { shadowsFollowCells } from '../../../../lighting/shadows/casters/followChanges.ts'
+import { shadowsFollowFiner } from '../../../../lighting/shadows/casters/finerBoxes.ts'
+import { shadowSelectionPixelError } from './shadowLodScale.ts'
 import { assignChannels, heldPagedShadow } from './pagedShadowPlanSteps.ts'
 import {
   forgetSetMove,
@@ -301,7 +300,9 @@ function planInvalidation(
   // The world's cells that switched between their placements and their HLOD actors are declared
   // here, and the clusters whose finer group came in, for the pages that wait for one.
   shadowsFollowCells(rt)
-  if (state.maps.shadows.shadowInvalidateOnLodDelta) shadowsFollowFiner(rt)
+  const { shadows } = state.maps
+  if (shadows.shadowInvalidateOnLodDelta)
+    shadowsFollowFiner(rt, shadowSelectionPixelError(rt, shadows))
   // The placements that moved, came or went: the diff of their boxes, encoded before the stale.
   const diff = followRoots(rt, device, state.maps.shadows)
   // What the distant lights' maps are drawn from, read before the plan's stamp moves.

@@ -220,11 +220,16 @@ four:
 - `shadowInvalidateOnLodDelta` (true) marks the pages of a cluster drawn behind the level the view
   asks (finer one not resident). Such a page waits. The finer group comes in: the residency upload
   names the coarser cluster (`geometry/dag/finerPages.ts`), its box is declared
-  (`shadowsFollowFiner`), and the waiting pages it touches are drawn again, both layers, once
-  (`pagedShadowCarryPages`, `pagedShadowKeepPages`). A page that waits for nothing keeps its cache; a
-  still view, its load over, draws nothing again. `shadowDeferredInvalidationBudget` bounds the
-  pages a frame (-1 all, 0 none). A one-page map takes its turn instead (`distantWorld.ts`). More
-  than `FINER_PAGES` clusters a frame are one box holding the world. This is the one streaming
+  (`shadowsFollowFiner`), and the waiting pages it touches are drawn again, both layers
+  (`pagedShadowCarryPages`, `pagedShadowKeepPages`): one draw for each arrival that touches the page, so
+  several over a load that brings several levels. Where the finer shapes reach out of the coarser
+  ones, the pages they touch are drawn again too, waiting or not. A mip that leaves the coarser
+  cluster's error is told nothing (`pagedShadowAsksFiner`). Any other page keeps its cache; a still
+  view, its load over, draws nothing again. `shadowDeferredInvalidationBudget` bounds the
+  pages a frame (-1 all, 0 none), those drawn again whole for another reason apart. Turning the
+  setting empties the cache. A one-page map takes its turn instead (`distantWorld.ts`). More
+  than `FINER_PAGES` boxes a frame are joined by zones, a grid widened until they fit
+  (`lighting/shadows/casters/finerBoxes.ts`): never the world for a forest. This is the one streaming
   channel: no box for a cluster leaving residency or a colour tile arriving. Off: a cached page
   keeps the coarser shadow, dark patches on the finer surface among them, until redrawn.
 

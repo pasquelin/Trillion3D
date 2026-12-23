@@ -15,8 +15,10 @@
  * vector; the first's fourth word the bits of the views whose maps it stales, the second's the bits of
  * its placement's word that say its offset invalidates its shadows or always evaluates, or that it
  * casts no shadow (such a box stales nothing), whether it is a mover's trail (`CAST_TRAIL`) and whether
- * it is a cluster's whose finer group came in (`CAST_FINER`), the third's
- * the square of the distance past which its object stops evaluating it: the CPU's boxes hold none).
+ * it is a cluster's whose finer group came in (`CAST_FINER`) or its finer shapes' (`CAST_REACH`), the third's
+ * the square of the distance past which its object stops evaluating it: the CPU's boxes hold none). A
+ * cluster's whose finer group came in holds, for the views and that distance, the radius its error is judged
+ * in and the error.
  * A list that overflowed reads as one box holding the world: every page goes stale, never fewer.
  *
  * The dispatch's size is the GPU's: a one-thread kernel (`CAST_ARGS_WGSL`) writes its indirect
@@ -33,7 +35,11 @@ import { UNBOUNDED_EXTENT_WGSL } from '../../../../geometry/dag/placement/rootRe
 import { PAGED_SHADOW_OCCLUSION_PAGES_WGSL } from '../occlusion/occlusionTestWgsl.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { MOBILITY_SHADOWLESS } from '../../../../lighting/shadows/mobilityBits.ts'
-import { CAST_FINER, CAST_TRAIL } from '../../../../lighting/shadows/casters/castChanges.ts'
+import {
+  CAST_FINER,
+  CAST_REACH,
+  CAST_TRAIL,
+} from '../../../../lighting/shadows/casters/castChanges.ts'
 
 /** Whether a list of `records` records whose header is `header` overflowed, and the boxes the stale
  *  reads: the list's then the CPU's `boxes`; one, the world's, once the list overflowed. The two
@@ -94,7 +100,7 @@ export const castInvalidationWgsl = (layout: PagedShadowLayout) =>
   pagedShadowInvalidationProgram(
     layout,
     /* wgsl */ `
-${wgslConsts({ MOBILITY_SHADOWLESS, CAST_TRAIL, CAST_FINER })}
+${wgslConsts({ MOBILITY_SHADOWLESS, CAST_TRAIL, CAST_FINER, CAST_REACH })}
 @group(1) @binding(0) var<uniform> pagedShadowCast:PagedShadowCastParams;
 @group(1) @binding(1) var<storage,read> pagedShadowCastMaps:array<u32>;
 @group(1) @binding(2) var<storage,read> pagedShadowCasts:array<vec4u>;
@@ -108,7 +114,7 @@ fn ${CAST_INVALIDATION_ENTRY}(@builtin(workgroup_id) wid:vec3u,@builtin(num_work
  let records=castRecords(arrayLength(&pagedShadowCasts));
  let box=thread/maps;
  if(box>=castTotal(header,records,pagedShadowCast.boxCount)){return;}
- var inst=PagedShadowInvalidationInstance(vec3f(0.0),0u,vec3f(UNBOUNDED_EXTENT,0.0,0.0),0xffffffffu,vec3f(0.0,UNBOUNDED_EXTENT,0.0),0u,vec3f(0.0,0.0,UNBOUNDED_EXTENT),0.0);
+ var inst=PagedShadowInvalidationInstance(vec3f(0.0),0u,vec3f(UNBOUNDED_EXTENT,0.0,0.0),0xffffffffu,vec3f(0.0,UNBOUNDED_EXTENT,0.0),0u,vec3f(0.0,0.0,UNBOUNDED_EXTENT),0.0,0.0,0.0);
  if(!castsWhole(header,records)){
   var record:vec4u;
   var axes:array<vec4u,3>;
@@ -127,10 +133,17 @@ fn ${CAST_INVALIDATION_ENTRY}(@builtin(workgroup_id) wid:vec3u,@builtin(num_work
   inst.axisX=bitcast<vec3f>(axes[0].xyz);
   inst.axisY=bitcast<vec3f>(axes[1].xyz);
   inst.axisZ=bitcast<vec3f>(axes[2].xyz);
-  inst.views=axes[0].w;
   inst.flags=select(0u,PAGED_SHADOW_BOX_MOVING,bitcast<f32>(record.w)<0.0)|select(0u,PAGED_SHADOW_BOX_TRAIL,(axes[1].w&CAST_TRAIL)!=0u)|select(0u,PAGED_SHADOW_BOX_FINER,(axes[1].w&CAST_FINER)!=0u);
-  inst.offsetBits=axes[1].w;
-  inst.offsetDisableSq=bitcast<f32>(axes[2].w);
+  if((axes[1].w&CAST_FINER)!=0u){
+   // A cluster's whose finer group came in, in every view: the words of the views and of the offset are its error's.
+   inst.flags|=select(0u,PAGED_SHADOW_BOX_REACH,(axes[1].w&CAST_REACH)!=0u);
+   inst.finerRadius=bitcast<f32>(axes[0].w);
+   inst.finerError=bitcast<f32>(axes[2].w);
+  }else{
+   inst.views=axes[0].w;
+   inst.offsetBits=axes[1].w;
+   inst.offsetDisableSq=bitcast<f32>(axes[2].w);
+  }
  }
  let mapId=pagedShadowCastMaps[thread%maps];
  if(mapId>=arrayLength(&pagedShadowProjectionData)){return;}
