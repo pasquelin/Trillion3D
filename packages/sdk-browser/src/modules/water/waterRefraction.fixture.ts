@@ -39,11 +39,11 @@ export interface Shot {
   bedFrom?: number
   /** An object before the water hides the copy from this column on. */
   hiddenFrom?: number
+  /** Another one hides it before this column. */
+  hiddenBefore?: number
   /** A pole standing through the water, facing the camera: its place on the bed (x, z), how much farther right each metre up takes it,
    *  its half width and how high above the water it ends, metres. */
   pole?: { x: number; z: number; lean: number; half: number; top: number }
-  /** Another one hides it before this column. */
-  hiddenBefore?: number
   /** The share of the light the surface reflects, and the water's reflection technique (`WATER_REFLECTION_CODE`). */
   fresnel?: number
   reflection?: number
