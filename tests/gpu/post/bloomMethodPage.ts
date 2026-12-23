@@ -42,7 +42,7 @@ export async function run() {
     world.effects.clear()
     world.effects.add(bloom)
     world.bloom = { bloomQuality: 'highest' }
-    const device = sessionOf(world).gpuDevice
+    const device = sessionOf(world).gpuDevice!
     for (const method of ['gaussian', 'convolution', 'gaussian'] as const) {
       bloom.method = method
       images.push(await settled(world, device, images.at(-1)!, LOOK))
