@@ -29,15 +29,17 @@ export const LIGHT_SHAPE_RULES = /* @__PURE__ */ (() =>
      *  the rectangle with its bounding sphere. off by default. @defaultValue false */
     visualizeLightShape: flag('visualizeLightShape', false),
     /** Seconds the shapes take to fade in or out when visualizeLightShape is switched; any number,
-     *  held to at least 0 where it is read; 0.5 by default. @defaultValue 0.5 */
+     *  held to at least 0 where it is read, none in reference mode; 0.5 by default. @defaultValue
+     *  0.5 */
     lightShapeViewFadeTime: number('lightShapeViewFadeTime', 0.5, ANY_NUMBER),
     /** Centimetres within which the fade in of a shape is delayed, the delay growing linearly as
      *  the shape's surface comes nearer the eye (the farther shapes appear first); any number, held
-     *  to at least 100 where it is read; 4000 by default. @defaultValue 4000 */
+     *  to at least 100 where it is read, unused in reference mode; 4000 by default. @defaultValue
+     *  4000 */
     lightShapeViewMaxWaitDistance: number('lightShapeViewMaxWaitDistance', 4000, ANY_NUMBER),
     /** Seconds of the longest delay of a fade in (a shape at the eye); the fade out is never
-     *  delayed; any number, held to at least 0 where it is read; 2.5 by default. @defaultValue
-     *  2.5 */
+     *  delayed; any number, held to at least 0 where it is read, none in reference mode; 2.5 by
+     *  default. @defaultValue 2.5 */
     lightShapeViewMaxWait: number('lightShapeViewMaxWait', 2.5, ANY_NUMBER),
     /** Opacity of each wireframe at full, from 0 to 1 where it is read (any number is taken); the
      *  wireframe also fades out within a metre of the surface behind it; 0.1 by default.

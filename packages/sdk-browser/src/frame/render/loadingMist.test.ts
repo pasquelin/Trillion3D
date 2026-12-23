@@ -138,10 +138,13 @@ test('the mist of an image is its view block: start, full, opacity, the backgrou
   assert.ok(out[FOG_VIEW_SLOT.mist * 4] > 100 && out[FOG_VIEW_SLOT.mistColour * 4 + 2] > 0)
 })
 
-test('off, in a capture, in another view, or once drawn back past its end, no mist stands', () => {
+test('off, in a capture, in another view, in reference mode, or once drawn back past its end, no mist stands', () => {
   const off = rtOf([box(100)], { loadingMist: false })
   assert.equal(loadingMistOf(off, [0, 0, 0]), undefined)
   assert.equal(mistStands(off), false)
+  const reference = rtOf([box(100)], { reference: true, loadingMist: true })
+  assert.equal(loadingMistOf(reference, [0, 0, 0]), undefined, 'whatever the switch')
+  assert.equal(mistStands(reference), false)
   const captured = rtOf([box(100)])
   captured.capture.capturing = true
   assert.equal(loadingMistOf(captured, [0, 0, 0]), undefined)
