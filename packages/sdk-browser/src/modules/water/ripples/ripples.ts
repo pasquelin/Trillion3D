@@ -136,7 +136,7 @@ function makeImages({ device, texture }: Held) {
 /** Whether the water shows its ripples now: asked for, and held by the programs in place, for the floor to show no ripple its
  *  water does not. */
 const ripplesShown = (rt: WebgpuPagesRuntime) =>
-  rt.vis.blendPipelines?.world.ripples === true && waterRipplesOn(rt)
+  waterRipplesOn(rt) && rt.vis.blendPipelines?.world.ripples === true
 
 /** What the session holds of the ripples, its images drawn once their programs landed. */
 function heldRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
