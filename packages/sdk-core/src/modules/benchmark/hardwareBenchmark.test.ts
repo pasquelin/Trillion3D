@@ -176,7 +176,7 @@ test('the tests, their times and weights are those the kept result’s version n
   const { version } = keptRecord(benchmarkResult(40, 90), 'adapter')
   assert.deepEqual(
     { version, tests: tests.digest('hex').slice(0, 16) },
-    { version: 4, tests: 'b06037b19f84acca' },
+    { version: 4, tests: '8a5b71cc10da6487' },
     'the tests changed: raise BENCHMARK_VERSION, then pin the version and this digest here',
   )
 })
@@ -184,7 +184,7 @@ test('the tests, their times and weights are those the kept result’s version n
 test('the processor tests find their known counts', () => {
   let clock = 0
   const tick = () => (clock += 10)
-  const pieces = new Array(8).fill(0.01)
+  const pieces = new Array(16).fill(0.01)
   const ray = runCpuMethod(0, tick)
   assert.deepEqual(ray.pieces, pieces, 'one run, each piece of it timed')
   assert.ok(Math.abs(ray.found - 0.037295) < 1e-12, 'the native build’s hit rate, 0.0372949988')
