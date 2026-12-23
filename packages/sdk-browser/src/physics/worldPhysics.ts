@@ -222,18 +222,18 @@ function linkPhysics(s: PhysicsState) {
 /** What the physics asks of the engine that draws. */
 type PhysicsEngine = Pick<Engine, 'cpuStep' | 'setViewOriginCast' | 'drawnCamera' | 'parentsOnGpu'>
 
-/** The water of a frame `seconds` of the world's after the last, `moving` whether a body moves in it:
+/** The water of a frame, `moving` whether a body moves in it:
  *  its time run on where no session runs it (`runWater`), its surface clocked. A mesh whose water no
  *  view shows move, and beside which no body moves, is left as it was drawn: clocked, it would draw
  *  every image of a view it is not in. Returns whether the next frame is asked: a body on its way,
  *  or water a view shows move. */
-function waterFrame(s: PhysicsState, seconds: number, moving: boolean) {
+function waterFrame(s: PhysicsState, moving: boolean) {
   const held = s.carry.frame(s.water && s.surface)
   if (!s.water) return moving
   const runs = !stands(s) && s.timeScale > 0,
     moves = runs && held && s.carry.seen(s.surface!, s.sight)
   if (runs && held && !moves && !moving) return false
-  if (runs) runWater(s, seconds)
+  if (runs) runWater(s)
   clocked(s)
   return moves || moving
 }
@@ -249,7 +249,6 @@ function physicsFrame(
   camera: Camera,
   engine: PhysicsEngine | undefined,
   viewOriginCast: ViewOriginCast,
-  seconds: number,
   eyes?: ViewTargetEyes,
 ) {
   const { session } = s
@@ -263,7 +262,7 @@ function physicsFrame(
     session.stats.mainMs += msSince(start)
     engine?.cpuStep('physicsMs', session.stats.mainMs)
   }
-  return waterFrame(s, seconds, moving)
+  return waterFrame(s, moving)
 }
 
 /** The session a query asks (`physicsRaycast`, `physicsOverlap`): the running one, none while the
@@ -346,8 +345,6 @@ export function createWorldPhysics(
   const viewOriginCast = createViewOriginCast(() => s.session)
   if (options) handle.enabled = true
   linkPhysics(s)
-  /** The world's seconds the frame under way spans (`time`). */
-  let span = 0
   return {
     handle,
     /** The fixed envelopes, `world.budget.physics`, live (`world.physics.budget`). */
@@ -355,7 +352,7 @@ export function createWorldPhysics(
     /** Sets the frame's time, `seconds` of the world's time after the last frame
      *  (`FrameInfo.delta`), at its start: what the frame draws reads it (`frames/frames.ts`). */
     time(seconds: number) {
-      span = seconds
+      s.span = seconds
       s.session?.time(seconds)
     },
     /** The world's clock paused or resumed (`world.clock.paused`): the simulation stands as a pause
@@ -369,7 +366,7 @@ export function createWorldPhysics(
      *  `eyes` where `world.controls` give them: whether a body is still on its way, or a view
      *  shows the water move. */
     frame: (eyes?: ViewTargetEyes) =>
-      physicsFrame(s, camera(), runtime.explorer?.engine, viewOriginCast, span, eyes),
+      physicsFrame(s, camera(), runtime.explorer?.engine, viewOriginCast, eyes),
     character: characterSource(s),
     /** The physics ends with its world: its session ended, its module's word left as it stands
      *  (the module stopping with the world's modules ends nothing more), every hook (`onStep`) let

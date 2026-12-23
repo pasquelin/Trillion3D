@@ -625,10 +625,8 @@ function builtParts(
     headless,
   })
   taken.push(runtime)
-  const physics = worldPhysicsOf(
-    { runtime, scene, state, modules, headless, canvas, views, switches },
-    options,
-  )
+  const simulated = { runtime, scene, state, modules, headless, canvas, views, switches }
+  const physics = worldPhysicsOf(simulated, options)
   followSettings({ switches, modules, scene, frames, vehicleSounds })
   const adopt = viewedCamera(scene, canvas, state, invalidate)
   const controls = worldControlsOf(options, state, canvas, invalidate, physics, guides, diagnostic)
