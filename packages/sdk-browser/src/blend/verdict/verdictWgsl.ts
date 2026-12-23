@@ -171,7 +171,7 @@ fn judgeItem(item:u32)->u32{
  let listed=d.x!=${NO_INDEX}u;
  if((flags&KEY_DRAWN)==0u||!cellDraws(at,flags)){return 0u;}
  let transmits=(flags&KEY_TRANSMITS)!=0u;
- let excluded=(flags&KEY_HAS_BOX)!=0u&&transmits&&boxExcluded(at);
+ let excluded=(flags&(KEY_HAS_BOX|KEY_OUTGROWS))==KEY_HAS_BOX&&transmits&&boxExcluded(at);
  let held=listed&&counts[d.x*4u+1u]!=0u;
  var v=select(0u,1u,listed);
  if(!held){v=v|2u;}

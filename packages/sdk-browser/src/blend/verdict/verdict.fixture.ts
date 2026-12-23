@@ -6,6 +6,7 @@ import { setBit } from '../../../../math/src/scalar/bits.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { frustumExcludesBox } from '../../../../math/src/geometry/frustum/box.ts'
 import { notDrawn } from '../../placement/hidden.ts'
+import { outgrowsBox } from '../worlds.ts'
 import type { WebgpuBlendState } from '../state.ts'
 
 /**
@@ -13,7 +14,7 @@ import type { WebgpuBlendState } from '../state.ts'
  * drawn transmissive items in view. An item the table lists is
  * kept when drawn, and draws what the compaction counted for it (`counts`, by table rank); one it
  * does not list yet draws nothing. A transmissive item is in view unless its box lies outside the
- * frustum (`frustumExcludesBox`).
+ * frustum (`frustumExcludesBox`), or it may be moved past it (`outgrowsBox`).
  */
 export function blendVerdictCpu(blendState: WebgpuBlendState, counts: ArrayLike<number> = []) {
   const items = blendState.blendGpu,
@@ -30,6 +31,7 @@ export function blendVerdictCpu(blendState: WebgpuBlendState, counts: ArrayLike<
     const excluded =
       !!box &&
       transmits &&
+      !outgrowsBox(item) &&
       frustumExcludesBox(planes, box[0], box[1], box[2], box[3], box[4], box[5])
     const held = listed && counts[draws[i * 4]] !== 0
     if (listed) setBit(keep, i)
