@@ -1,4 +1,5 @@
 import type { BloomKernelImage } from '../../../../../../sdk-core/src/contracts/bloomConvolutionOptions.ts'
+import type { Factors } from './twiddles.ts'
 import { ceilDiv, mipSize } from '../../../../../../math/src/scalar/integers.ts'
 import { namedGroup } from '../../../../gpu/core/computeBindings.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
@@ -137,7 +138,7 @@ function transformKernel(
  * compute pass of the frame's encoder). What the passes need of the kernel — its centre, the haze, the light that stays
  * and the light spread — is read on the CPU (`analyseKernel`).
  */
-export function createConvolutionKernel(device: GPUDevice) {
+export function createConvolutionKernel(device: GPUDevice, factors: Factors) {
   const programs = convolutionPrograms(device)
   const kernelUniform = uniformBlock(device, BLOOM_PASS, KERNEL_BYTES)
   const fftUniform = uniformBlock(device, BLOOM_PASS, FFT_BYTES)
@@ -145,13 +146,12 @@ export function createConvolutionKernel(device: GPUDevice) {
   const slot = createSpectrumSlot(device)
   return {
     /** The kernel's transform for `image` of the plan's image, made in `encoder` unless the one held
-     *  is still the one it needs and `cache` keeps it; `twiddles`, the table of the plan's line. */
+     *  is still the one it needs and `cache` keeps it. */
     ensure(
       encoder: GPUCommandEncoder,
       plan: ConvolutionPlan,
       image: BloomKernelImage,
       cache: boolean,
-      twiddles: GPUBuffer,
     ): KernelSpectrum {
       const held = slot.holds(image, plan)
       if (cache && held) return slot.answer(false)
@@ -167,7 +167,7 @@ export function createConvolutionKernel(device: GPUDevice) {
       const pass = encoder.beginComputePass(PASS)
       const params = kernelUniform.buffer
       const drawn = prepareKernel(device, programs, pass, params, plan, source, transients)
-      transformKernel(device, programs, pass, fftUniform, plan, drawn, buffer, twiddles)
+      transformKernel(device, programs, pass, fftUniform, plan, drawn, buffer, factors.of(plan))
       pass.end()
       if (cache) transients.release()
       else transients.end()
