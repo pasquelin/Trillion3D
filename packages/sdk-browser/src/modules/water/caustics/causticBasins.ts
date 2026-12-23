@@ -29,9 +29,11 @@ export interface CausticView {
   readonly ripples?: Ripples
 }
 
-/** The union of the boxes of the meshes the waves carry, down to the pattern's end; the matrices; the pixels it may cover. */
+/** The scene to the clip space of the view being planned. */
+const toClip = new Float64Array(16)
+
+/** The union of the boxes of the meshes the waves carry, down to the pattern's end; its way back to the scene; the pixels it may cover. */
 export const box = new Float64Array(6),
-  toClip = new Float64Array(16),
   toScene = new Float64Array(16),
   rect = new Uint32Array(4)
 
