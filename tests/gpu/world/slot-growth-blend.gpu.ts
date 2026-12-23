@@ -2,7 +2,7 @@
 // in a world cut in cells: a crowd of glass-like cubes seen from past its edge, then from its middle.
 // The blended pass reads its cells' states in the cut's cold words, which the growth puts in another
 // texture and then destroys: no command names the old one, and the image is that of the same crowd in
-// a session whose cut packs every actor whole, which grows none.
+// a session whose cut has a place for every actor from its open, which grows none.
 //
 //   node bench/dawn/proofs.ts tests/gpu/world/slot-growth-blend.gpu.ts
 import test from 'node:test'
@@ -125,7 +125,7 @@ test('a transparent crowd is drawn whole while its cut takes more slots', async 
   assert.ok(grown.slots[0] > 0 && grown.slots[1] > grown.slots[0], 'the cut took more slots')
   assert.ok(grown.growing > 0, 'images were drawn while they were made')
   assert.equal(grown.waiting, 0, 'every loaded actor sits')
-  assert.deepEqual(whole.slots, [0, 0], 'the reference packs every actor')
+  assert.equal(whole.slots[1], whole.slots[0], 'the reference has room for every actor')
   assertApart(apartOfImages(grown.among, whole.among))
   assert.throws(
     () => assertApart(apartOfImages(grown.edge, whole.among)),
