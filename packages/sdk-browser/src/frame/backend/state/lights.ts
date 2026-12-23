@@ -29,6 +29,7 @@ import {
   createCasterPeak,
   type PagedShadowCasterPeak,
 } from '../../../lighting/shadows/casters/casterRoom.ts'
+import { createFinerBoxes } from '../../../lighting/shadows/casters/finerBoxes.ts'
 import type { CastChanges } from '../../../lighting/shadows/casters/castChanges.ts'
 import {
   createShadowMemory,
@@ -43,6 +44,10 @@ export interface WebgpuLightState {
   /** What moved in the world since the last frame, as boxes the paged shadow maps' invalidation
    *  reads, then consumes (`../../../modules/shadows/pagedShadow/frame/pagedShadowPlan.ts`). */
   changes: ReturnType<typeof createShadowChanges>
+  /** The boxes of the clusters whose finer group came in since the last frame: the shadow pages that
+   *  lack one are drawn again under them (`shadowsFollowFiner`,
+   *  `../../../lighting/shadows/casters/finerBoxes.ts`). */
+  finer: ReturnType<typeof createFinerBoxes>
   buffer: GPUBuffer | undefined
   /** The ranks of the directional lights in `buffer`, after their count: what the sun's pass walks
    *  (`createSunRanksBuffer`, `lightBuffer.ts`). Made and replaced with `buffer`. */
@@ -114,6 +119,7 @@ export function createWebgpuLightState(store?: SceneLightStore): WebgpuLightStat
   return {
     store: store ?? createSceneLightStore(),
     changes: createShadowChanges(SHADOW_CHANGE_BOXES),
+    finer: createFinerBoxes(),
     buffer: undefined,
     sunRanks: undefined,
     tiles: undefined,
@@ -150,7 +156,9 @@ export function shadowsUnsettled(lights: WebgpuLightState) {
   // The paged shadow maps: pages drawn, invalidated or uncached since the last count read back,
   // the budget feedback moving the resolution (`pagedShadowSettle.ts`).
   const pagedShadow = mapsWaitedFor(lights)
-  return !!pagedShadow && pagedShadowUnsettled(pagedShadow.settle, pagedShadow.countersOn)
+  if (!pagedShadow) return false
+  // An arrival of finer clusters not told to them yet (`shadowsFollowFiner`) stales pages at a later frame.
+  return lights.finer.owed || pagedShadowUnsettled(pagedShadow.settle, pagedShadow.countersOn)
 }
 
 /** True once the shadows have arrived (`pagedShadowArrived`): the maps drawn as the image asks them,

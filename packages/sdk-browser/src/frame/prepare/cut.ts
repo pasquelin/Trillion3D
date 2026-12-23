@@ -133,7 +133,7 @@ function reportCutSteps(
  * the running cut held (`keepPosesOf`). Its words, every rank's, as its rows say them now
  * (`writeRootWords`) — a row parked, marked, given distances or a group above its root while it was
  * made reached the running cut alone —, and the pool's residency, the pages given up for good with
- * it (`flaggedPages`): at open, packed from the rows in this very step on a pool none of its pages
+ * it (`flaggedPages`), the finer pages the running cut named and nothing took (`finer`): at open, packed from the rows in this very step on a pool none of its pages
  * reached, it holds them already. All of it before the frame encodes its first dispatch. Each
  * placement lies in the HLOD 0 cell its row lies in now (`linkWorldCells`). The old cut is let go,
  * and the cut stamped at the rows' epoch (`stampEpoch`). Cost, at the adoption alone: a GPU copy a
@@ -159,6 +159,7 @@ export function adoptCut(
     roots.forEach((root, rank) => writeRootWords(rt, cut, rank, root))
     cut.updateResidency(layout.clusters.residency, layout.clusters.flaggedPages())
   }
+  if (old) cut.finer.adopt(old.finer)
   // Its frame words were packed from the CPU's stretches: the GPU's are written into them again.
   deriveEveryRoot(rt)
   stampEpoch(run, cut, old)

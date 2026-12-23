@@ -17,6 +17,8 @@ import { viewOriginTarget } from '../../../../lighting/shadows/pagedShadow/frame
 import type { PagedShadowProjectionLight } from '../projection/projectionPass.ts'
 import { pagedShadowCastBoxes } from '../invalidation/castBoxes.ts'
 import { shadowsFollowCells } from '../../../../lighting/shadows/casters/followChanges.ts'
+import { shadowsFollowFiner } from '../../../../lighting/shadows/casters/finerBoxes.ts'
+import { shadowSelectionPixelError } from './shadowLodScale.ts'
 import { assignChannels, heldPagedShadow } from './pagedShadowPlanSteps.ts'
 import {
   forgetSetMove,
@@ -287,24 +289,20 @@ export function keepFramePlan(
   pagedShadow.plan = plan
 }
 
-/**
- * Plans the frame's paged shadow maps on the CPU and gives every shadowed light its mask
- * channel; called before the light buffer goes up. Returns false when the frame has none.
- */
-export function planPagedShadowFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
-  const taking = shadowsOn(rt)
-  if (!castingLights(rt, taking)) return planNoShadows(rt, taking)
-  const { lights } = rt,
-    { store } = lights
-  const ready = readyPagedShadow(rt, device, cam)
-  if (!ready) return false
-  const { list, pagedShadow } = ready
-  let { tiers } = ready
-  const { state } = pagedShadow
-  followDepthOfField(rt, cam, state.maps.shadows.shadowMaxDofResolutionBias, state.maps.dof)
+/** What the world's changes invalidate in the previous frame's maps: the boxes, the placements' diff
+ *  and the maps they may reach. */
+function planInvalidation(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  cam: EngineCamera,
+  state: EnginePagedShadow['state'],
+) {
   // The world's cells that switched between their placements and their HLOD actors are declared
-  // here; a cluster entering or leaving residency is the cull's (`lodDeltaInvalidates`).
+  // here, and the clusters whose finer group came in, for the pages that wait for one.
   shadowsFollowCells(rt)
+  const { shadows } = state.maps
+  if (shadows.shadowInvalidateOnLodDelta)
+    shadowsFollowFiner(rt, shadowSelectionPixelError(rt, shadows))
   // The placements that moved, came or went: the diff of their boxes, encoded before the stale.
   const diff = followRoots(rt, device, state.maps.shadows)
   // What the distant lights' maps are drawn from, read before the plan's stamp moves.
@@ -315,11 +313,32 @@ export function planPagedShadowFrame(rt: WebgpuPagesRuntime, device: GPUDevice, 
   // The invalidation: the world's change boxes and the diff's shadow changes against the PREVIOUS
   // frame's maps, read before the plan gives this frame its ids — the maps only when something
   // changed.
-  const changes = lights.changes
+  const { changes, finer } = rt.lights
   noteShadowMoves(rt, diff)
-  const boxes = pagedShadowCastBoxes(state.cache, changes),
-    castMaps = pagedShadowCastMaps(state.cache, boxes, lights.casts)
+  const boxes = pagedShadowCastBoxes(state.cache, changes, finer),
+    castMaps = pagedShadowCastMaps(state.cache, boxes, rt.lights.casts)
   changes.settled()
+  return { boxes, diff, castMaps }
+}
+
+/**
+ * Plans the frame's paged shadow maps on the CPU and gives every shadowed light its mask
+ * channel; called before the light buffer goes up. Returns false when the frame has none.
+ */
+export function planPagedShadowFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
+  const taking = shadowsOn(rt)
+  // A frame that tells no arrival owes none: no map is there to draw it, or its plan will.
+  rt.lights.finer.owed = false
+  if (!castingLights(rt, taking)) return planNoShadows(rt, taking)
+  const { lights } = rt,
+    { store } = lights
+  const ready = readyPagedShadow(rt, device, cam)
+  if (!ready) return false
+  const { list, pagedShadow } = ready
+  let { tiers } = ready
+  const { state } = pagedShadow
+  followDepthOfField(rt, cam, state.maps.shadows.shadowMaxDofResolutionBias, state.maps.dof)
+  const { boxes, diff, castMaps } = planInvalidation(rt, device, cam, state)
   const prevSlots = state.cache.prevFrame?.mapCount ?? 0
   const planned = pagedShadow.res.layout
   const plan = planMaps(rt, device, cam, list, pagedShadow)
@@ -342,6 +361,8 @@ export function planPagedShadowFrame(rt: WebgpuPagesRuntime, device: GPUDevice, 
   }
   applyCascades(rt, cam, plan, state.maps.shadows, device.limits.maxTextureDimension2D)
   commitPagedShadowMaps(state, plan)
+  // A plan dropped above leaves them for the next: named once, a waiting page would wait for good.
+  lights.finer.settled()
   keepFramePlan(
     pagedShadow,
     plan,
