@@ -525,11 +525,11 @@ const LIGHT_SHAPE_MEANINGS: Readonly<Record<LightShapeField, string>> = {
   visualizeLightShape:
     'Whether each point, spot and rectangle light is drawn as a wireframe of its reach over the lit image, in a colour of its own, for debugging: a sphere of its range, the cone of a spot, the rectangle with its bounding sphere. off by default. Switching it fades the shapes in or out.',
   lightShapeViewFadeTime:
-    'Seconds the shapes take to fade in or out when visualizeLightShape is switched; any number, held to at least 0 where it is read; 0.5 by default.',
+    'Seconds the shapes take to fade in or out when visualizeLightShape is switched; any number, held to at least 0 where it is read, none in reference mode; 0.5 by default.',
   lightShapeViewMaxWaitDistance:
     "Centimetres within which the fade in of a shape is delayed, the delay growing linearly as the shape's surface comes nearer the eye (the farther shapes appear first); any number, held to at least 100 where it is read; 4000 by default.",
   lightShapeViewMaxWait:
-    'Seconds of the longest delay of a fade in (a shape at the eye); the fade out is never delayed; any number, held to at least 0 where it is read; 2.5 by default.',
+    'Seconds of the longest delay of a fade in (a shape at the eye); the fade out is never delayed; any number, held to at least 0 where it is read, none in reference mode; 2.5 by default.',
   lightShapeViewMaxOpacity:
     'Opacity of each wireframe at full, from 0 to 1 where it is read (any number is taken); the wireframe also fades out within a metre of the surface behind it; 0.1 by default.',
 }
