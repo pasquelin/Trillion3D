@@ -69,7 +69,7 @@ import {
   type MaskDenoise,
 } from './maskContributors.ts'
 import { hairSurfaceShadow } from '../../../hair/engine.ts'
-import { planWaterCaustics } from '../../../water/engine.ts'
+import { planWaterCaustics } from '../../../water/caustics/engine.ts'
 import { beginPerLightFrame } from '../projection/perLightPass.ts'
 import {
   followPagedShadowDescentPeak,
