@@ -147,3 +147,41 @@ for (const viewport of [
       { viewport, renderScale: 0.5 },
     )
   })
+
+test('the bytes told follow each setting that moves them, whatever it is turned to', async () => {
+  await overWater(
+    async (session) => {
+      const { rt, rules } = session
+      for (const [name, value] of [
+        ['thinWaterRefractionDownsample', 2],
+        ['thinWaterCaustics', false],
+        ['thinWaterRipples', false],
+        ['thinWaterRipples', true],
+      ] as const) {
+        rules.setThinWater(name, value)
+        const follows = () =>
+          waterBytes(rt, ...rt.gpu.allocatedSize) === targetsHeld(session) &&
+          causticsHeld(session) > 0 === (name === 'thinWaterRefractionDownsample')
+        await drawnUntil(session, follows, 60)
+        assert.ok(follows(), `${name} ${value}`)
+      }
+    },
+    { viewport: [90, 74], renderScale: 0.5 },
+  )
+})
+
+test('a session closed before the idle time ends leaves nothing to run after it', async (t) => {
+  await overWater(async (session) => {
+    const { gpu, blendState } = session.rt
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    blendState.waterItems = []
+    await session.draw(1)
+    await session.backend.dispose()
+    assert.equal(targetsHeld(session) + causticsHeld(session), 0)
+    const { device } = gpu
+    let reads = 0
+    Object.defineProperty(gpu, 'device', { get: () => (reads++, device) })
+    t.mock.timers.tick(HOLD_IDLE_MS)
+    assert.equal(reads, 0, 'the wait was stopped')
+  })
+})
