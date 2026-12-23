@@ -18,8 +18,6 @@ import {
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import {
-  hairNodeRoom,
-  tellHairOnce,
   type HairNodes,
   type HairViewGpu,
   type HairVoxelSet,
@@ -27,7 +25,7 @@ import {
   strandNodeEntries,
   voxelSetResources,
 } from '../hair/view/engine.ts'
-import { hairDrawStride, hairDrawsFitting } from '../hair/visibility/engine.ts'
+import { hairDrawStride, hairDrawsFitting, hairNodeRoom } from '../hair/visibility/engine.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
@@ -165,11 +163,12 @@ function ensureDraws(device: GPUDevice, held: ReturnType<typeof deviceOf>, words
 }
 
 /** The draws of each of `room` samples: the setting's, or as many as let them all fit one binding of the device — fewer lights
- *  drawn a sample, each weighed by the draws taken, never a sample less —, said once by the view (`tellHairOnce`). */
+ *  drawn a sample, each weighed by the draws taken, never a sample less —, said where the count falls below
+ *  the lowest the view told. */
 function drawsOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
-  view: Pick<HairViewGpu, 'told'>,
+  view: Pick<HairViewGpu, 'drawsTold'>,
   values: ReturnType<typeof followSampledLights>,
   room: number,
 ) {
@@ -177,24 +176,24 @@ function drawsOf(
   const asked = samples[0] * samples[1]
   const limit = storageBufferCap(device.limits)
   const count = hairDrawsFitting(asked, room, limit)
-  if (count < asked) tellDraws(rt, view, count, asked, limit)
+  if (count < asked && count < view.drawsTold) tellDraws(rt, view, count, asked, limit)
   return count
 }
 
-/** Says once that the samples draw `count` lights each, not `asked`. A function of its own: its closure reads the arguments, which
- *  would put them in a context every image made. */
+/** Says that the samples of `view` draw `count` lights each, not `asked`. */
 function tellDraws(
   rt: WebgpuPagesRuntime,
-  view: Pick<HairViewGpu, 'told'>,
+  view: Pick<HairViewGpu, 'drawsTold'>,
   count: number,
   asked: number,
   limit: number,
 ) {
-  tellHairOnce(
-    view,
-    'draws',
-    `the samples draw ${count} lights each, not ${asked}: more exceed the device's ${limit} bytes of one binding`,
-    (error) => rt.diag.diagnosticFailure('sampled-lights-hair-draws', error),
+  view.drawsTold = count
+  rt.diag.diagnosticFailure(
+    'sampled-lights-hair-draws',
+    new Error(
+      `hair strands: the samples draw ${count} lights each, not ${asked}: more exceed the device's ${limit} bytes of one binding`,
+    ),
   )
 }
 
@@ -360,7 +359,7 @@ export function encodeSampledHair(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
-  view: Pick<HairViewGpu, 'told' | 'record' | 'viewBlock'>,
+  view: Pick<HairViewGpu, 'drawsTold' | 'record' | 'viewBlock'>,
   eye: ArrayLike<number>,
   voxels: { set: HairVoxelSet; settings: HairVoxelSettings } | undefined,
   fibre: { lut: GPUTextureView; sampler: GPUSampler; components: number },
