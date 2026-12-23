@@ -14,8 +14,10 @@
  * keeps the texel nearest the sun alone: an occluder wholly under another is not seen past it, as by a ray marched in the map.
  *
  * `disk.zw` turns the half lines and slides their steps, the pixel's noise where the image is averaged over time, still elsewhere.
- * Cost: half of `PAGED_SHADOW_DISK_LINES` × `PAGED_SHADOW_DISK_STEPS` texels of the pool where these leave the receiver wholly lit or
- * wholly hidden, all of them in the penumbra itself; and the page table where a step leaves its page.
+ * The first step is the half line's core, a texel of the map long whatever the tile's farthest occluder: a small occluder low over the
+ * receiver, and an edge at its contact, are read at their own scale beside a wide penumbra as alone. A texel of no page is left out.
+ * Cost: the core and every other step, 32 texels of the pool, where these leave the receiver wholly lit or wholly hidden, all 56 of
+ * them in the penumbra itself; and the page table where a step leaves its page.
  */
 import { type WgslDecl, wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { PI } from '../../../../../../math/src/wgsl/constants.ts'
@@ -24,7 +26,9 @@ import { pagedShadowTraceFilteredWgsl } from './traceFilteredWgsl.ts'
 
 /** The half lines the disk is cut in, and the texels read along each. */
 const PAGED_SHADOW_DISK_LINES = 8
-const PAGED_SHADOW_DISK_STEPS = 6
+const PAGED_SHADOW_DISK_STEPS = 7
+/** The most of a half line its core takes: the first step's texels, the rest of the steps lying past them. */
+const PAGED_SHADOW_DISK_CORE = 0.2
 /** The half lines' turn and their steps' slide (`pagedShadowDisk`) where no image is averaged with the next. Turned a
  *  quarter of their angle, the eight ends lie at eight places across an axis of the map, five where they lie on it: a post along that
  *  axis is met by one of them at a time. */
@@ -37,6 +41,7 @@ const DISK_PATTERN_WGSL = /* @__PURE__ */ wgslBlock(
   /* wgsl */ `
 const PAGED_SHADOW_DISK_LINES:u32=${PAGED_SHADOW_DISK_LINES}u;
 const PAGED_SHADOW_DISK_STEPS:u32=${PAGED_SHADOW_DISK_STEPS}u;
+const PAGED_SHADOW_DISK_CORE:f32=${PAGED_SHADOW_DISK_CORE};
 /** The disk the next sun's trace reads (\`pagedShadowSunDisk\`), which its pass writes before it: the distance of the farthest
  *  occluder looked for, the tangent of the sun's angular radius, the half lines' turn and their steps' slide, each in [0, 1). */
 var<private> pagedShadowDisk:vec4f=vec4f(0.0);
@@ -45,16 +50,17 @@ fn pagedShadowDiskRings(radius:f32)->u32{
  let rings=u32(round(32.0*radius*radius));
  return select((1u<<(rings&31u))-1u,0xffffffffu,rings>31u);
 }
-/** The place along a half line of the step \`i\`, a share of its length. */
-fn pagedShadowDiskPlace(i:f32)->f32{
- let t=i/f32(PAGED_SHADOW_DISK_STEPS);
- return t*sqrt(t);
+/** The place at \`at\` steps past the core along a half line, a share of its length: the core's end, \`core\`, before the first. */
+fn pagedShadowDiskPlace(at:f32,core:f32)->f32{
+ let t=max(at,0.0)/f32(PAGED_SHADOW_DISK_STEPS-1u);
+ return core+(1.0-core)*t*sqrt(t);
 }
-/** The rings an occluder met by the step \`i\`, at \`at\` along its half line, hides of a disk of \`radius\` at its height: those the step tells,
- *  \`wide\` of a step either way, from the centre for the first and to the end for the last. */
-fn pagedShadowDiskHidden(i:u32,at:f32,wide:f32,radius:f32)->u32{
- let inner=select(pagedShadowDiskPlace(max(at-wide,0.0)),0.0,f32(i)<2.0*wide);
- let outer=select(1.0,pagedShadowDiskPlace(at+wide),f32(i)+2.0*wide<f32(PAGED_SHADOW_DISK_STEPS));
+/** The rings the step \`i\`, slid by \`slide\`, tells of a disk of \`radius\` at its texel's height: those \`wide\` of a step either way, from
+ *  the centre for the core's and to the end for the last. */
+fn pagedShadowDiskTold(i:u32,slide:f32,wide:f32,core:f32,radius:f32)->u32{
+ let at=f32(i)-1.0+slide;
+ let inner=select(pagedShadowDiskPlace(at-wide,core),0.0,i==0u);
+ let outer=select(1.0,pagedShadowDiskPlace(at+wide,core),f32(i)+2.0*wide<f32(PAGED_SHADOW_DISK_STEPS));
  return pagedShadowDiskRings(min(outer/radius,1.0))&~pagedShadowDiskRings(min(inner/radius,1.0));
 }
 `,
@@ -71,13 +77,17 @@ fn pagedShadowSunDisk(m:PagedShadowLightMap,startInMap:vec3f,normal:vec3f,disk:v
  let halfClimb=0.5*(abs(read.slope.x)+abs(read.slope.y))/size;
  let depthScale=pagedShadowMapDepthScale(m);
  let lengthUv=disk.x*disk.y*read.uvPerUnit;
+ // The core of the half lines is a texel long, however far they are read: what stands low over the receiver is met at its own scale.
+ let core=min(1.0/(lengthUv*size),PAGED_SHADOW_DISK_CORE);
  var ray=read.ray;
- var rings:array<u32,${PAGED_SHADOW_DISK_LINES}>;
+ var rings:array<u32,PAGED_SHADOW_DISK_LINES>;
+ var untold:array<u32,PAGED_SHADOW_DISK_LINES>;
  var distances=0.0;
  var met=0.0;
+ var asked=0.0;
  var shut=false;
- // The odd steps first, the disk's rim with them: a receiver they all find lit, or all find hidden with no ring left between two of them,
- // is told by them alone; the even ones fill between.
+ // The core and every other step first, the disk's rim with them: a receiver they all find lit, or all find hidden with no ring left
+ // between two of them, is told by them alone; the others fill between.
  for(var filled=0u;filled<2u;filled++){
   var closed=0u;
   for(var j=0u;j<PAGED_SHADOW_DISK_LINES;j++){
@@ -86,34 +96,44 @@ fn pagedShadowSunDisk(m:PagedShadowLightMap,startInMap:vec3f,normal:vec3f,disk:v
    // Each half line's steps slide by the golden ratio past the last one's: no ring of the disk is met by all at once.
    let slide=fract(disk.w+f32(j)*0.61803399);
    var alone=0u;
-   for(var i=1u-filled;i<PAGED_SHADOW_DISK_STEPS;i+=2u){
-    let at=f32(i)+slide;
-    let centre=(floor((start.xy+along*pagedShadowDiskPlace(at))*size)+0.5)/size;
+   for(var i=filled;i<PAGED_SHADOW_DISK_STEPS;i+=2u){
+    let place=select(pagedShadowDiskPlace(f32(i)-1.0+slide,core),core*sqrt(slide),i==0u);
+    let centre=(floor((start.xy+along*place)*size)+0.5)/size;
     let t=pagedShadowRayTexel(&ray,m.handle,centre);
-    if(!t.valid){continue;}
+    // A texel of no page tells nothing: its part of the disk is left out of the share.
+    if(!t.valid){
+     untold[j]|=pagedShadowDiskTold(i,slide,0.5,core,1.0);
+     alone|=pagedShadowDiskTold(i,slide,1.0,core,1.0);
+     continue;
+    }
+    asked+=1.0;
     let stored=pagedShadowClipmapTexelDepth(t,pagedShadowPoolDepth(t.poolTexel));
     // Over the plane, and over the receiver itself: a texel below it down the plane's slope stands beside no disk.
     if(stored<=start.z+dot(read.slope,centre-start.xy)+halfClimb*t.span||stored<=start.z){continue;}
     let above=(stored-start.z)/depthScale;
     // The disk's radius at that height, a share of the half line; one past the farthest looked for is taken there.
     let radius=min(above/disk.x,1.0);
-    rings[j]|=pagedShadowDiskHidden(i,at,0.5,radius);
-    alone|=pagedShadowDiskHidden(i,at,1.0,radius);
+    rings[j]|=pagedShadowDiskTold(i,slide,0.5,core,radius);
+    alone|=pagedShadowDiskTold(i,slide,1.0,core,radius);
     distances+=above;
     met+=1.0;
    }
    closed+=select(0u,1u,alone==0xffffffffu);
   }
   if(filled==0u){
-   shut=closed==PAGED_SHADOW_DISK_LINES&&met==f32(PAGED_SHADOW_DISK_LINES*PAGED_SHADOW_DISK_STEPS/2u);
+   shut=closed==PAGED_SHADOW_DISK_LINES&&met==asked&&met>0.0;
    if(met==0.0||shut){break;}
   }
  }
  var hidden=0u;
- for(var j=0u;j<PAGED_SHADOW_DISK_LINES;j++){hidden+=select(countOneBits(rings[j]),32u,shut);}
+ var told=0u;
+ for(var j=0u;j<PAGED_SHADOW_DISK_LINES;j++){
+  hidden+=countOneBits(rings[j]);
+  told+=countOneBits(rings[j]|~untold[j]);
+ }
  var result=pagedShadowEmptyTrace();
  result.rayCount=1u;
- result.shadowFactor=1.0-f32(hidden)/f32(32u*PAGED_SHADOW_DISK_LINES);
+ result.shadowFactor=select(1.0-f32(hidden)/f32(max(told,1u)),0.0,shut);
  if(met>0.0){result.occluderDistance=distances/met;}
  return result;
 }
