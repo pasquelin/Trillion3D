@@ -13,7 +13,7 @@ import {
   weightedPerfIndex,
 } from './hardwareBenchmark.ts'
 import { adapterKey, keptRecord, keptResult, resultLevels } from './benchmarkResult.ts'
-import { runCpuMethod } from './benchmarkProcessor.ts'
+import { clockStep, runCpuMethod } from './benchmarkProcessor.ts'
 import { seriesValue } from './benchmarkSeries.ts'
 import { benchmarkResult } from './benchmarkResult.fixture.ts'
 
@@ -192,4 +192,21 @@ test('the processor tests find their known counts', () => {
   assert.deepEqual(fractal.pieces, pieces)
   // The mean of the iterations is the native 76.5589, plus a random share under 1.
   assert.ok(fractal.found >= 76.5589 && fractal.found < 77.5589, String(fractal.found))
+})
+
+test('a clock’s step is read off its own changes, one that stands still having none', () => {
+  // Each reading a tenth of a millisecond after the one before, rounded down to the step.
+  const clock = (step: number) => {
+    let at = 0
+    return () => Math.floor((at += 0.1) / step) * step
+  }
+  for (const step of [1, 16.7, 100])
+    assert.ok(Math.abs(clockStep(clock(step)) - step / 1000) < 1e-9, `${step} ms`)
+  // The thread taken away for 30 ms during the first change.
+  let reading = 0
+  assert.ok(clockStep(() => Math.floor(++reading / 10) + (reading > 5 ? 30 : 0)) < 0.0011)
+  assert.equal(
+    clockStep(() => 7),
+    Infinity,
+  )
 })
