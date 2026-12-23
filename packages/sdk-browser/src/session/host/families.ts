@@ -248,8 +248,8 @@ export const families = {
    *  (`../../frame/slots/table.ts`), fetched by the first image that may draw water. */
   water: family('thin water', () => import('../../modules/water/passes/waterCode.ts')),
   /** Whether a view shows a world's water move (`../../modules/water/sight/waterSight.ts`), behind
-   *  its physics' frame, fetched by the first frame of a world that holds water, carried by waves
-   *  or thin: until it lands the water moves and is drawn as one in view, so a refusal is a notice. */
+   *  its physics' frame, fetched by the first frame of a world whose water waves or ripples
+   *  move: until it lands the water moves and is drawn as one in view, so a refusal is a notice. */
   waterSight: family('water sight', () => import('../../modules/water/sight/waterSight.ts'), true),
   /** The volumetric fog's and the fog spheres' own passes — the volume, its lights, static
    *  and traced terms, voxelisation and sun light pattern, the local volumes' plan, lists and sky
