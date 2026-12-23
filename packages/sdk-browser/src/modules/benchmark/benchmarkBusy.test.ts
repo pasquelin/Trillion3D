@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runHardwareBenchmark } from './hardwareBenchmark.ts'
 import { fakeWorker } from './benchmark.fixture.ts'
+import { resultLevels } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { benchmarkResult } from './kit.fixture.ts'
 
 /** The processor index where each run's pieces take `seconds`, by its rank; the device has no GPU
@@ -28,10 +29,10 @@ test('a busy machine that leaves one piece alone reads the index of a free one (
 })
 
 test('slowed runs mixed with a few right ones read the right index, and keep the shadows (#1720)', async () => {
-  const free = [0.005, 0.005, 0.005, 0.005]
+  const free = [0.01, 0.01, 0.01, 0.01]
   // Two runs of each test's ten are left alone, the others eight times slower.
   const mixed = (run: number) => (run % 5 ? free.map((s) => s * 8) : free)
   const [right, read] = [await indexOf(() => free), await indexOf(mixed)]
   assert.equal(read, right)
-  assert.notEqual(benchmarkResult(read, 200).groups.shadows, 'smooth')
+  assert.notEqual(resultLevels(benchmarkResult(read, 200)).groups.shadows, 'smooth')
 })
