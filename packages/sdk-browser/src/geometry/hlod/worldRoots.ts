@@ -140,6 +140,7 @@ const holdsOf = (bundles: ReturnType<typeof createWorldBundles>) => ({
   watch: bundles.watch,
   /** The cells that hold their actor now, and each that starts or stops (`worldSeats.ts`). */
   cells: bundles.cells,
+  holdsCell: bundles.holdsCell,
   watchCells: bundles.watchCells,
   /** The session's queue the bundles are read through, bound by each session. */
   bind: bundles.bind,

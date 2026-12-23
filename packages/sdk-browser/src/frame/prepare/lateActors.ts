@@ -67,11 +67,13 @@ export const graphReadAtOpen = (rt: Pick<WebgpuPagesRuntime, 'run'>) =>
 
 const isLate = (root: ClusterRoot<PageRec>): root is LateRoot => !!root.hlod?.late
 
-/** The roots of one actor: those the session ranks, and those a growth brought that wait to join. */
-type ActorRoots = { ranked: readonly LateRoot[]; waiting: readonly LateRoot[] }
+/** The roots of one actor: those the session ranks, and those a growth brought that wait to join;
+ *  the first of them all, whose records the others share. */
+type ActorRoots = { ranked: readonly LateRoot[]; waiting: readonly LateRoot[]; first: LateRoot }
 
-/** The roots of `cell`'s actor: the session's are walked once each. */
-function rootsOf(rt: WebgpuPagesRuntime, f: Following, cell: number): ActorRoots {
+/** The roots of `cell`'s actor, none while the session holds no root of it: the session's are walked
+ *  once each. */
+function rootsOf(rt: WebgpuPagesRuntime, f: Following, cell: number): ActorRoots | undefined {
   const { selectionRoots, ranksEpoch } = rt.layout
   if (f.epoch !== ranksEpoch) {
     f.rootsOf.clear()
@@ -82,19 +84,23 @@ function rootsOf(rt: WebgpuPagesRuntime, f: Following, cell: number): ActorRoots
     const root = selectionRoots[f.scanned]
     if (isLate(root)) appendTo(f.rootsOf, root.hlod.cell, root)
   }
-  const waiting = (rt.growth?.roots ?? []).filter(isLate).filter((root) => root.hlod.cell === cell)
-  return { ranked: f.rootsOf.get(cell) ?? [], waiting }
+  const ranked = f.rootsOf.get(cell) ?? [],
+    waiting = (rt.growth?.roots ?? []).filter(
+      (root): root is LateRoot => isLate(root) && root.hlod.cell === cell,
+    ),
+    first = ranked[0] ?? waiting[0]
+  return first && { ranked, waiting, first }
 }
 
 /** The actor's roots read `pages` from now on, in every table made of the pages they had. */
 function repage(
   rt: WebgpuPagesRuntime,
-  { ranked, waiting }: ActorRoots,
+  { ranked, waiting, first }: ActorRoots,
   pages: PageRec[],
   mixed: boolean | undefined,
 ) {
   const { layout } = rt,
-    was = (ranked[0] ?? waiting[0]).pages
+    was = first.pages
   layout.blendedPageCount -= blendedPageCountOf(ranked)
   for (const root of [...ranked, ...waiting]) Object.assign(root, { pages, mixed })
   layout.blendedPageCount += blendedPageCountOf(ranked)
@@ -105,9 +111,10 @@ function repage(
 }
 
 /** The rows of the actor's packed pages in the host's rank table follow its records, once these hold
- *  their request ranks. */
+ *  their request ranks: once for all its placements where the table is laid out whole. */
 function rerank(rt: WebgpuPagesRuntime, { ranked }: ActorRoots) {
-  for (const { packedBase, pages } of ranked) rt.setup.hostRanks.repage(packedBase!, pages.length)
+  for (const { packedBase, pages } of ranked)
+    if (rt.setup.hostRanks.repage(packedBase!, pages.length)) return
 }
 
 /** The session's own keep of `cell`'s head, in now, and its end. */
@@ -123,8 +130,8 @@ function dropHead({ keeps }: Following, cell: number) {
  *  homes in the pool next, then what the cut reads of them. Thrown where the session cannot take
  *  them: its cell's hold fails for good, as one whose bytes are refused does. */
 async function join(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: ActorRoots) {
-  const all = [...roots.ranked, ...roots.waiting],
-    { hlod, pages: blank } = all[0],
+  const { first } = roots,
+    { hlod, pages: blank } = first,
     { hold } = f
   keepHead(f, cell)
   const { pages, mixed, made } = lateRecords(
@@ -136,7 +143,7 @@ async function join(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: A
   const refusal = catalogueRefusal(rt, pages)
   if (refusal) throw new Error(`HLOD_ACTOR_REFUSED: cell ${cell}, ${refusal}`)
   repage(rt, roots, pages, mixed)
-  const { grown } = growCatalogue(rt, { allPages: pages, roots: [all[0]] })
+  const { grown } = growCatalogue(rt, { allPages: pages, roots: [first] })
   rerank(rt, roots)
   const taken = await growWebgpuPagePool(rt, grown)
   if (shut(rt)) return
@@ -145,12 +152,9 @@ async function join(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: A
   layLateBlend(rt, pages)
   heldCoverOf(rt)?.take(pages)
   if (!taken) throw new Error(`HLOD_ACTOR_REFUSED: cell ${cell}, the device refused the page pool`)
-  if (heldNow(f, cell)) rt.run.gpuSelection?.seats?.hold(cell)
+  if (hold.holdsCell(cell)) rt.run.gpuSelection?.seats?.hold(cell)
   rt.run.gate.resourcesChanged(CAUSE.worldCover)
 }
-
-/** Whether `cell` holds its actor now. */
-const heldNow = ({ hold }: Following, cell: number) => new Set(hold.cells()).has(cell)
 
 /** Whether anything still names a page of `pages`: the cover, a request, a cut drawn or a read on its
  *  way. A page the pool keeps that nothing asks any more is no name: it is let go. */
@@ -176,9 +180,9 @@ function named(rt: WebgpuPagesRuntime, pages: readonly PageRec[]) {
 /** `cell`'s actor leaves the session: false while something still reads its records. A cut being made
  *  beside may have seated it: it stays until that cut is the session's. */
 function leave(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: ActorRoots) {
-  const root = roots.ranked[0] ?? roots.waiting[0],
-    { pages, hlod } = root
-  const { growth } = rt
+  const { first } = roots,
+    { pages, hlod } = first,
+    { growth } = rt
   if (growth?.making || growth?.ready || rt.run.gpuSelection?.seats?.holds(cell)) return false
   if (named(rt, pages)) return false
   const order = pages[0].renderOrder ?? 0
@@ -187,7 +191,7 @@ function leave(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: ActorR
   layLateBlend(rt, pages)
   heldCoverOf(rt)?.leave(pages)
   leaveCatalogue(rt, pages)
-  letPagesGo(rt, [{ ...root, pages }], false, false)
+  letPagesGo(rt, [{ ...first, pages }], false, false)
   rerank(rt, roots)
   dropHead(f, cell)
   f.left += pages.length
@@ -207,12 +211,11 @@ function giveBackRanks(rt: WebgpuPagesRuntime, f: Following) {
  *  is in. Whether it stands as its holds ask: false for one to look at again. */
 function settle(rt: WebgpuPagesRuntime, f: Following, cell: number) {
   const roots = rootsOf(rt, f, cell),
-    root = roots.ranked[0] ?? roots.waiting[0]
-  // No root of the session yet: one that joins it is packed at the next cut.
-  if (!root) return !f.hold.wantsHead(cell)
-  if (f.joining.has(cell)) return false
-  const { made } = root.hlod.late,
     wanted = f.hold.wantsHead(cell)
+  // No root of the session yet: one that joins it is packed at the next cut.
+  if (!roots) return !wanted
+  if (f.joining.has(cell)) return false
+  const { made } = roots.first.hlod.late
   if (wanted) {
     if (!made && !f.refused.has(cell) && f.hold.dag!.headIn!(cell))
       void joined(rt, f, cell, roots).catch((error) =>
@@ -243,11 +246,16 @@ function joined(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: Actor
 /** The session takes the head of `cell`, which came: its cell holds its actor once it can draw it. One
  *  that draws nothing yet takes it at its first image's entry, the cell's actor waited for till then. */
 function arrived(rt: WebgpuPagesRuntime, f: Following, cell: number) {
-  const roots = rootsOf(rt, f, cell),
-    root = roots.ranked[0] ?? roots.waiting[0],
-    way = f.joining.get(cell)
+  const way = f.joining.get(cell)
   if (way) return way
-  if (root && !root.hlod.late.made && !f.refused.has(cell) && rt.run.gpuSelection && !shut(rt))
+  const roots = rootsOf(rt, f, cell)
+  if (
+    roots &&
+    !roots.first.hlod.late.made &&
+    !f.refused.has(cell) &&
+    rt.run.gpuSelection &&
+    !shut(rt)
+  )
     return joined(rt, f, cell, roots)
   f.asked.add(cell)
   return undefined

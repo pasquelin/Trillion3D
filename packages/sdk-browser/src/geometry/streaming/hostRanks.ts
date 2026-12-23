@@ -138,12 +138,13 @@ function layOut(r: RankPass) {
 }
 
 /** The rows of the `count` packed pages from `base` on, whose records are others now. Laid out whole
- *  where one of them is closed from its own bundles, or was: the rows behind it move. */
+ *  where one of them is closed from its own bundles, or was: the rows behind it move. Whether it
+ *  was: every other row is then read again too. */
 function repage(r: RankPass, base: number, count: number) {
   const c = r.catalogue
   // Those past the pages laid out are the next layout's.
   const end = Math.min(base + count, r.packed)
-  if (!c || !r.capacity || base >= end) return
+  if (!c || !r.capacity || base >= end) return false
   const { view: starts } = r.pageStarts,
     { view: tabled } = r.closures.tabled
   let moves = starts[base] !== starts[end] || r.untabled !== r.closures.untabled
@@ -152,9 +153,10 @@ function repage(r: RankPass, base: number, count: number) {
     moves = !!rec?.dependencies?.length && ownBundles(r, tabled, rec)
     r.rankOf.view[p] = rec ? rankWord(rec) : -1
   }
-  if (!moves) return
+  if (!moves) return false
   r.packed = 0
   layOut(r)
+  return true
 }
 
 /** The tables of `count` ranks at least, the ranks of `records` tabled, then the pages laid out
@@ -276,7 +278,7 @@ export function createHostRankDelta(
       layOut(r)
     },
     /** The `count` packed pages from `base` on name other records now: an HLOD actor's came or went
-     *  (`../../frame/prepare/lateActors.ts`). */
+     *  (`../../frame/prepare/lateActors.ts`). Whether every page was laid out again for them. */
     repage: (base: number, count: number) => repage(r, base, count),
     /** A pass: what the image keeps of the cover, `shown` and `cut` — packed pages, `cut` the
      *  list whose pages' bundles are kept too —, and the delta: what entered, what left. */
