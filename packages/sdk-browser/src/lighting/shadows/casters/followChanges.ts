@@ -22,10 +22,14 @@ export type FollowRuntime = Pick<WebgpuPagesRuntime, 'lights' | 'layout'> & {
   run?: Pick<WebgpuPagesRuntime['run'], 'gpuSelection'>
 }
 
-/** Enters the flat box `box` into the world's changes (`WebgpuLightState.changes`), for the moving
- *  casters' layer alone where `movingOnly`. */
-function changeBox(lights: FollowRuntime['lights'], box: Float64Array, movingOnly: boolean) {
-  lights.changes.worldChanged(box.subarray(0, 3), box.subarray(3, 6), movingOnly)
+/** Enters the flat box `box` into `list` — the world's changes (`WebgpuLightState.changes`) or the
+ *  finer groups' (`WebgpuLightState.finer`) —, for the moving casters' layer alone where `movingOnly`. */
+function enterBox(
+  list: FollowRuntime['lights']['changes'],
+  box: Float64Array,
+  movingOnly: boolean,
+) {
+  list.worldChanged(box.subarray(0, 3), box.subarray(3, 6), movingOnly)
 }
 
 /** The box of the resident clusters of each root that `wants` names, one a root: scratch, rewritten
@@ -56,7 +60,8 @@ function declareResident(rt: FollowRuntime, wants: (rec: PageRec) => boolean) {
     }
     growClusterBox(rec, layout.selectionRoots, box, rank)
   }
-  for (const [rank, box] of perRoot) changeBox(lights, box, lights.mobility.cachedDynamic(rank))
+  for (const [rank, box] of perRoot)
+    enterBox(lights.changes, box, lights.mobility.cachedDynamic(rank))
   perRoot.clear()
 }
 
@@ -90,7 +95,7 @@ export function shadowsFollowCells(rt: FollowRuntime) {
   let open = false,
     movingRun = false
   const flush = () => {
-    if (open) changeBox(lights, run, movingRun)
+    if (open) enterBox(lights.changes, run, movingRun)
     open = false
   }
   selection.switchedPages((world, rank) => {
@@ -114,9 +119,8 @@ export function shadowsFollowCells(rt: FollowRuntime) {
 
 /** The box of a cluster whose finer group came in: scratch. */
 const coarser = new Float64Array(6)
-/** The corners of the box that holds the world. */
-const WORLD_MIN = [-Infinity, -Infinity, -Infinity],
-  WORLD_MAX = [Infinity, Infinity, Infinity]
+/** The box that holds the world. */
+const WORLD = Float64Array.of(-Infinity, -Infinity, -Infinity, Infinity, Infinity, Infinity)
 
 /**
  * The clusters whose finer group came in since the last image (`GpuSelection.finer`): the box of each,
@@ -136,12 +140,11 @@ export function shadowsFollowFiner(rt: FollowRuntime) {
     if (!rec || root.parked || !castsIntoMaps(rec)) return
     boxEmpty(coarser, 0)
     growClusterBox(rec, layout.selectionRoots, coarser, world)
-    const moving = lights.mobility.cachedDynamic(world)
-    lights.finer.worldChanged(coarser.subarray(0, 3), coarser.subarray(3, 6), moving)
+    enterBox(lights.finer, coarser, lights.mobility.cachedDynamic(world))
   })
   if (apart) return
   lights.finer.settled()
-  lights.finer.worldChanged(WORLD_MIN, WORLD_MAX)
+  enterBox(lights.finer, WORLD, false)
 }
 
 /** The box of a root drawn at other distances, grown by its reach: scratch. */
@@ -170,5 +173,5 @@ export function shadowsFollowDrawDistance(rt: FollowRuntime, rank: number) {
     reached[k] = box[k] - reach
     reached[3 + k] = box[3 + k] + reach
   }
-  changeBox(lights, reached, movingOnly)
+  enterBox(lights.changes, reached, movingOnly)
 }
