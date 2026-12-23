@@ -117,3 +117,17 @@ test('the roots of a world on its index are records without a page but where a h
   )
   assert.equal(before.hlod.late!.made, undefined, 'the roots of another session are theirs')
 })
+
+test('what the DAG shares between actors of one shape goes with the last head of that shape', async (t) => {
+  const { roots, lower } = await world(t),
+    { dag } = roots
+  const shape = () => dag!.shapeOf!(lower.cell).structure
+  await roots.hold(lower.cell)
+  await roots.hold(lower.cell)
+  const held = shape()
+  roots.release(lower.cell)
+  assert.equal(shape(), held, 'one hold still keeps its head')
+  roots.release(lower.cell)
+  await roots.hold(lower.cell)
+  assert.notEqual(shape(), held, 'kept past the head: a world crossed would hold every shape met')
+})
