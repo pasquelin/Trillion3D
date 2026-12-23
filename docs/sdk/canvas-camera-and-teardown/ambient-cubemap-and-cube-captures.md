@@ -167,7 +167,11 @@ test in every world, a view without a plane keeping all. The fog of the mirrored
 the plane. Read
 by the main view's opaque surfaces alone (not translucent surfaces, strands, water's own reflection or
 `world.addView` views); wins over screen, scene and environment reflection where its fade is whole.
-Lit by lights and sky light, no traced reflection, light shaft or effect. Drawn before the main view.
+Lit by lights and sky light, no light shaft or effect. Its surfaces trace no reflection: a polished
+metal or a coat in it reflects the cube captures around it, then the sky light's image at its
+roughness — the background with no sky light —, dimmed where the view probes find the sky hidden,
+and a rougher surface the light it has in the main view: one pass over the mirrored image, no ray.
+What stands near a metal is seen in it only where a cube capture holds it. Drawn before the main view.
 The first one added after the first image holds no frame: its programs compile behind the images, the
 image showing no mirror meanwhile, and the views are drawn again once they land (`reflectionPrograms`).
 
