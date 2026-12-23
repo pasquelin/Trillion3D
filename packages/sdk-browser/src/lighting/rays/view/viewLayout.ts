@@ -55,7 +55,7 @@ import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
  *    (`z`), the disocclusion frames (`w`);
  *  - `lobe`, the roughness past which a lobe casts no ray (`x`), the fade to it (`y`), the sampling's bias (`z`), the smooth
  *    bias of every roughness (`w`, `reflectionSmoothed`, `surfacesWgsl.ts`);
- *  - `taps`, the reconstruction's samples (`x`), the bilateral filter's (`y`), the lanes of a subgroup that must still be marching for the screen march to go on (`z`, `occupancy`); `w` unused (the period of the ray directions is the CPU's, `stageReflectionImage`);
+ *  - `taps`, the reconstruction's samples (`x`), the bilateral filter's (`y`), the lanes of a subgroup that must still be marching for the screen march to go on (`z`, `occupancy`); `w`, in a mirrored view, the intensity the probes hold a ray to, a float's bits (`encodePlanarEnvironment`), unused in any other (the period of the ray directions is the CPU's, `stageReflectionImage`);
  *  - `leak`, the share of the sky light's diffuse light that leaks onto a hit of the scene, by channel (`xyz`: the leaking
  *    times its tint, shared with the view probes; `w`: the albedo a hit is taken to reflect it with);
  *  - `eyeSpread`, the angle one pixel spans at the eye (`eyeToPixelSpread`, `screenSlab.ts`), none under an orthographic projection;

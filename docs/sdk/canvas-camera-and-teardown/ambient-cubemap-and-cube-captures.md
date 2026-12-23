@@ -174,9 +174,10 @@ Lit by lights and sky light, no light shaft or effect. Its surfaces trace no ref
 metal or a coat in it reflects the cube captures around it, then the sky light's image at its
 roughness — the background with no sky light. Where the view probes find the sky hidden, as in a closed
 room, it reflects their light instead, blurred: one pass over the mirrored image, no ray.
-What stands near a metal is seen in it only where a cube capture holds it. Two closed rooms still show
-the sky in their mirrored metals: one lit about as much as the open sky would light it, and any
-with `globalIlluminationMethod: 'screen'`. Place a cube capture in the room: it takes the sky's place.
+What stands near a metal is seen in it only where a cube capture holds it. Three closed rooms still show
+the sky in their mirrored metals: one lit about as much as the open sky would light it; one in real
+lux, whose walls and sky are both brighter than `viewProbeMaxRayIntensity`; and any with
+`globalIlluminationMethod: 'screen'`. Place a cube capture in the room: it takes the sky's place.
 Drawn before the main view.
 The first one added after the first image holds no frame: its programs compile behind the images, the
 image showing no mirror meanwhile, and the views are drawn again once they land (`reflectionPrograms`).
