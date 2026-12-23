@@ -119,26 +119,42 @@ for (const factor of [1, 2]) {
     }
   })
 
-  test(`the copy at 1/${factor} of the scene's colour samples the image, held to its last pixel's centre`, () => {
-    const places: number[][] = []
+  test(`a pixel of the copy at 1/${factor} of the scene's colour is the mean of its own block of the image`, () => {
+    // A sampler's bilinear read of an image whose colour curves across and down: no other
+    // block, no other weight gives the mean.
+    const colour = (x: number, y: number) =>
+      x < 0 || y < 0 || x >= VIEW[0]! || y >= VIEW[1]! ? NaN : x * x + 100 * y * y
+    const sampled = (uv: number[]) => {
+      const at = uv.map((c, i) => c * TARGETS[i]! - 0.5),
+        first = at.map((c) => Math.floor(c + 1e-9)),
+        t = at.map((c, i) => Math.max(c - first[i]!, 0))
+      let sum = 0
+      for (const j of [0, 1])
+        for (const i of [0, 1]) {
+          const weight = (i ? t[0]! : 1 - t[0]!) * (j ? t[1]! : 1 - t[1]!)
+          if (weight > 1e-9) sum += weight * colour(first[0]! + i, first[1]! + j)
+        }
+      return [sum, sum, sum, 1]
+    }
     const run = shaderRun<{ fsWaterColorCopy: (position: number[]) => number[] }>(
       waterCopyShader(),
       ['fsWaterColorCopy'],
       {
         water: { modes: [0, 0, 0, factor], tiles: [6, 5, ...VIEW] },
         ...{ sceneColor: null, bilinear: null, textureDimensions: () => TARGETS },
-        textureSampleLevel: (_: unknown, __: unknown, uv: number[]) => {
-          places.push(uv.map((c, i) => c * TARGETS[i]!))
-          return [0, 0, 0, 0]
-        },
+        textureSampleLevel: (_: unknown, __: unknown, uv: number[]) => sampled(uv),
       },
     )
-    for (let k = 0; k < copied[0]!; k++)
-      run.fsWaterColorCopy([k + 0.5, Math.min(k, copied[1]! - 1) + 0.5, 0, 1])
-    places.forEach(([x, y], k) => {
-      assert.ok(Math.abs(x! - Math.min((k + 1) * factor, VIEW[0]! - 0.5)) < 1e-9, `${x} at ${k}`)
-      assert.ok(y! <= VIEW[1]! - 0.5)
-    })
+    for (let y = 0; y < copied[1]!; y++)
+      for (let x = 0; x < copied[0]!; x++) {
+        // The block's pixels the image holds: one column or one row of it at an odd side's end.
+        const across = Array.from({ length: factor }, (_, i) => x * factor + i),
+          down = Array.from({ length: factor }, (_, j) => y * factor + j)
+        const block = down.flatMap((j) => across.map((i) => colour(i, j))).filter(Number.isFinite)
+        const want = block.reduce((sum, value) => sum + value, 0) / block.length
+        const [got] = run.fsWaterColorCopy([x + 0.5, y + 0.5, 0, 1])
+        assert.ok(Math.abs(got! - want) < 1e-6 * (1 + want), `${got} for ${want} at ${x}, ${y}`)
+      }
   })
 
   test(`the fog behind the water at 1/${factor} reads the surface of the image's own pixel`, () => {

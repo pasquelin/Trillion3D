@@ -46,8 +46,8 @@ const COPY_WGSL = wgslBlock(
  return depth;
 }
 @fragment fn fsWaterColorCopy(@builtin(position) position:vec4f)->@location(0) vec4f{
- // Held to the centre of the view's last pixel: past it lies the targets' margin.
- let at=min((position.xy+0.5)*f32(water.modes.w),vec2f(water.tiles.zw)-0.5);
+ // The centre of the block, held to the centre of the view's last pixel: past it lies the targets' margin.
+ let at=min(position.xy*f32(water.modes.w),vec2f(water.tiles.zw)-0.5);
  let uv=at/vec2f(textureDimensions(sceneColor));
  return vec4f(textureSampleLevel(sceneColor,bilinear,uv,0.0).rgb,1.0);
 }`,
