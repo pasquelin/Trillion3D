@@ -265,10 +265,11 @@ async function throughSession(
   }
 }
 
-/** The milliseconds between two waits' images while a capture still waits for what no image brings (`imagesUntil`). */
-const DRAWN_AGAIN_MS = 16
+/** The milliseconds a turn of a wait leaves the page to draw an image of its own (`imagesUntil`). */
+const PAGE_TURN_MS = 16
 
-/** Draws the view, as a wait for its pages does (`awaitPages`), until `shown` is kept or `current` is the world's session no more. */
+/** Draws the view for a page that does not, until `shown` is kept or `current` is the world's session no more: a turn the page drew an image in draws
+ *  none, and nothing holds the page's own images meanwhile. A page of the geometry that never lands fails its images no more than the session's loop's. */
 async function imagesUntil(
   runtime: Pick<Parameters<typeof awaitViewPages>[0], 'drawable'>,
   session: () => MeasuredWorld | null,
@@ -277,12 +278,16 @@ async function imagesUntil(
 ) {
   let kept = false
   void shown.then(() => (kept = true))
-  while (session() === current) {
-    await current.awaitPages({ image: false })
-    await Promise.race([shown, pause(DRAWN_AGAIN_MS)])
-    if (kept) return
-    // The captures' code on its way: waited for, no image drawn meanwhile.
-    await runtime.drawable()
+  // The session's one metrics object, which each image it draws numbers, the page's too.
+  let drawn: FrameMetrics | undefined
+  for (;;) {
+    const last = drawn?.frame
+    await Promise.race([shown, pause(PAGE_TURN_MS)])
+    // The code the image draws with on its way: waited for, no image drawn meanwhile.
+    if (!kept) await runtime.drawable()
+    if (kept || session() !== current) return
+    if (drawn && drawn.frame !== last) continue
+    if (!current.frameWaits()) drawn = current.render()
   }
 }
 
@@ -291,7 +296,7 @@ async function imagesUntil(
  * them all, on the session that reflects every change made so far (`drawableOf`), a capture just
  * placed in the scene among them. A session that closes for another captures its scene anew: the ask
  * is made of the next one, as `awaitViewPages` waits. A world disposed ends it, as one that opens none. A
- * world its page leads (`led`) draws no frame while its page awaits: the wait draws its images (`imagesUntil`).
+ * world its page leads (`led`) may draw no frame while its page awaits: the wait draws them then (`imagesUntil`).
  */
 export async function recaptureWorldCubes(
   runtime: Omit<Parameters<typeof awaitViewPages>[0], 'handing'> & { readonly led: boolean },
