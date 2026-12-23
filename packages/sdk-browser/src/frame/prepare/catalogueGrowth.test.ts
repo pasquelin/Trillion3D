@@ -74,8 +74,11 @@ function session(held: number) {
       ...{ uniquePages: census.unitWidths.size, homeBytes: 0, rootPages: 0, pageBytes: 0 },
     },
   }
-  // No census yet: the records the growth brings are counted by none (`ShadeCensus.count`).
-  return { setup, rt: { setup, vis: {}, gpu: {} } as unknown as WebgpuPagesRuntime, reads }
+  // No census yet: the records the growth brings are counted by none (`ShadeCensus.count`). No page
+  // was given up.
+  const services = { residency: { refused: () => false } }
+  const rt = { setup, services, vis: {}, gpu: {} } as unknown as WebgpuPagesRuntime
+  return { setup, rt, reads }
 }
 
 for (const held of [100, 20_000]) {
