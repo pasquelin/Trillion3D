@@ -54,9 +54,9 @@ export type FakeWrite = {
   size?: number
   seq: number
 }
-/** One `queue.writeTexture`: its destination, a copy of its bytes and the buffer they were handed
- *  in (`source`: which array a caller sent, its own or one it made), its layout and extent, and its
- *  rank among the queue's writes and submits. */
+/** One `queue.writeTexture`: its destination, a copy of the bytes it sends (`textureWindow`) and the
+ *  buffer they were handed in (`source`: which array a caller sent, its own or one it made), its
+ *  layout in that copy and its extent, and its rank among the queue's writes and submits. */
 export type FakeTextureWrite = {
   destination: GPUTexelCopyTextureInfo
   data: Numbers
@@ -205,9 +205,6 @@ export function replayIntoCopies(copies: Map<GPUBuffer, ArrayBuffer>, writes: Fa
  *  (`bytesOf`). */
 export const numbersOf = (data: GPUAllowSharedBufferSource): Numbers =>
   ArrayBuffer.isView(data) && !(data instanceof DataView) ? (data as Numbers) : bytesOf(data)
-
-/** A copy of what `data` holds (`numbersOf`). */
-export const copyOf = (data: GPUAllowSharedBufferSource): Numbers => numbersOf(data).slice()
 
 /** A copy of the window a `writeBuffer` sends out of `data`: `dataOffset` and `size` count its
  *  elements (`numbersOf`), bytes but for a typed array. */

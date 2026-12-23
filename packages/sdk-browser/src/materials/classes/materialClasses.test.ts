@@ -16,6 +16,7 @@ import { CLASS_FEATURE } from '../../visibility/shader/classWords.ts'
 import { createPresentClasses, noteClass, presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { graphDraws } from '../../geometry/selection/drawSource.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
+import { sentFloats } from '../table/materialTable.fixture.ts'
 
 test('the three material classes take the three paths the engine has for them', () => {
   const { source, meshes, metadata, indices, associations } = scene()
@@ -44,7 +45,7 @@ test('a cut-out cluster names its surface, whose record carries its alpha test',
   /** The threshold the record of the cluster's surface holds, as the table sends it up. */
   const cut = (rank: number) => {
     materialTable.viewFor(device)
-    const sent = new Float32Array(textureWrites.at(-1)!.data.buffer as ArrayBuffer)
+    const sent = sentFloats(textureWrites)
     return sent[(rank & MATERIAL_RANK_MASK) * MATERIAL_RECORD_WORDS + MATERIAL_RECORD.at.cut]
   }
   const writeInfo = createInfoWriter({

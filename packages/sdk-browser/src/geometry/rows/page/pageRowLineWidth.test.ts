@@ -13,6 +13,7 @@ import { backendOf, quadScene, camera } from '../../../frame/backend/testScenes.
 import { PAGE_INFO } from '../../../visibility/pageInfo.ts'
 import { materialRecordsSent } from '../../../materials/table/materialRecordsSent.fixture.ts'
 import { MATERIAL_RECORD, MATERIAL_RECORD_WORDS } from '../../../materials/table/materialLayout.ts'
+import { sentFloats } from '../../../materials/table/materialTable.fixture.ts'
 
 /** Each drawn cluster's line flag and the width its surface's record holds, after one frame of
  *  `scene`: the records as the table last sent them up. */
@@ -32,8 +33,7 @@ async function rowLineWidths(lineWidth: number | undefined) {
     await backend.flush?.()
     const table = buffers.findLast((buffer) => buffer.label === 'Trillion3D decoded clusters')!
     const ints = new Uint32Array(table.data.buffer, table.data.byteOffset, table.size / 4)
-    const sent = materialRecordsSent(textureWrites).at(-1)!
-    const records = new Float32Array(sent.data.buffer as ArrayBuffer)
+    const records = sentFloats(materialRecordsSent(textureWrites))
     const rows: { line: boolean; width: number }[] = []
     for (let row = 0; row < table.size / PAGE_INFO_STRIDE; row++) {
       const base = row * ROW_WORDS
