@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { withWorldRoot } from './worldRoot.ts'
-import { coverHeldRoots } from './heldCover.ts'
+import { coverHeldRoots, heldCoverOf } from './heldCover.ts'
 import { placed, scene } from './worldRoot.fixture.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { BundleMove } from '../../geometry/hlod/worldBundles.ts'
@@ -99,4 +99,32 @@ test('a bundle refused for good leaves the cover and is given up; held anew, it 
     [false, true, false],
     'given up once failed, taken back once held anew; a release gives nothing up',
   )
+})
+
+// An actor's records join while the pool takes their pages; a cut adopted meanwhile begins the cover
+// over roots that name them already.
+test('an actor the cover followed as it began is taken once: its cell let go, it leaves whole', () => {
+  let tell = (_bundle: number, _move: BundleMove) => {}
+  const pages = [{ url: 'r0', holder: 5 }] as unknown as PageRec[]
+  const world = { watch: (watcher: typeof tell) => ((tell = watcher), tell(5, 'held'), () => {}) }
+  const rt = {
+    ...{ context: { worldRoots: world } },
+    layout: { selectionRoots: [{ hlod: { cell: 0, layer: 1 }, pages }] },
+    ...{ signal: new AbortController().signal, run: { gate: { resourcesChanged() {} } } },
+  } as unknown as Parameters<typeof coverHeldRoots>[0]
+  let holders = 0
+  coverHeldRoots(
+    rt,
+    { holdCover: (_pages, held) => void (holders += held ? 1 : -1) },
+    { refuse() {} },
+  )
+  const cover = heldCoverOf(rt)!
+  cover.take(pages)
+  assert.equal(holders, 1)
+  tell(5, 'released')
+  assert.equal(holders, 0, 'nothing holds its pages: it may leave')
+  cover.leave(pages)
+  tell(5, 'held')
+  cover.take([{ url: 'r0', holder: 5 }] as unknown as PageRec[])
+  assert.equal(holders, 1, 'its next records are taken')
 })
