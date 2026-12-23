@@ -33,14 +33,15 @@ export function flat(width: number, depth: number, [x, y, z]: readonly number[],
   return mesh
 }
 
-/** Pure water, absorbing `absorption` per centimetre and nothing else, polished. */
-export function waterMaterial(absorption: readonly [number, number, number]) {
+/** Pure water of index `index`, absorbing `absorption` per centimetre and nothing else, polished. */
+export function waterMaterial(absorption: readonly [number, number, number], index: number) {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(0, 0, 0))
   g.output('opacity', g.constant(0))
   g.output('scatteringCoefficients', g.constant(0, 0, 0))
   g.output('absorptionCoefficients', g.constant(...absorption))
   g.output('roughness', g.constant(0.05))
+  g.output('refraction', g.constant(index))
   return material.meshStandard({ graph: g })
 }
 
@@ -61,7 +62,7 @@ function build(world: World, kase: TargetSizeCase | undefined) {
       heightFog: FOG as { color: [number, number, number]; density: number },
     }
   world.thinWater = { thinWaterReflection: 'disabled', ...kase.settings }
-  world.scene.add(flat(40, 40, [0, WATER.height, 0], waterMaterial(WATER.absorption)))
+  world.scene.add(flat(40, 40, [0, WATER.height, 0], waterMaterial(WATER.absorption, WATER.index)))
 }
 
 /** What a world showed: its canvas (RGBA, bottom row first), the size its image was drawn at, the water's passes and

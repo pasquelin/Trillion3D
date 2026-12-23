@@ -10,7 +10,7 @@ import { resolve } from 'node:path'
 import { runPageProof, type PageProofResult } from '../../kit/device/enginePageProof.ts'
 import { linearToSrgb8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { edgeOf, pixelOf } from './shownWater.ts'
-import { CASES, VIEWS, THROUGH, TOLERANCE, floorSeen } from './waterTargetSizeCases.ts'
+import { CASES, VIEWS, TOLERANCE, floorSeen, throughAt } from './waterTargetSizeCases.ts'
 import type { Shown } from './waterTargetSizePage.ts'
 
 interface Result extends PageProofResult {
@@ -53,15 +53,18 @@ function failuresOf(wet: Shown, dry: Shown) {
     [0, height! - 1],
     [width! - 1, 0],
     [0, 0],
-  ] as const)
+  ] as const) {
+    const [across, down] = [(2 * x + 1 - width!) / height!, (2 * y + 1) / height! - 1],
+      through = throughAt(across!, down!)
     expect(
       x,
       y,
       fog
         ? pixelOf(wet, inward(x, width!), inward(y, height!))
-        : pixelOf(dry, x, y).map((c, i) => linearToSrgb8(srgbToLinear(c / 255) * THROUGH[i]!)),
+        : pixelOf(dry, x, y).map((c, i) => linearToSrgb8(srgbToLinear(c / 255) * through[i]!)),
       'the outermost pixel',
     )
+  }
   const stood = edgesOf(dry)
   edgesOf(wet).forEach((edge, axis) => {
     if (Math.abs(edge - stood[axis]!) > TOLERANCE.pixels)

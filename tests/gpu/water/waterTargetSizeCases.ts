@@ -1,5 +1,7 @@
 // What the proof of the water's targets draws and predicts from: shared by its page, which builds the worlds, and the
 // test, which holds the image with the water to the one without it.
+import { DEFAULT_CAMERA_FOV } from '../../../packages/sdk-core/src/world/camera/camera.ts'
+
 type Rgb = readonly [number, number, number]
 
 /** The displays the proof draws on, the scale each is drawn at, and what that makes of it (`renderExtent`,
@@ -17,13 +19,19 @@ export const FLOOR: Rgb = [0.6, 0.5, 0.4]
 export const BAR: Rgb = [0.1, 0.1, 0.1]
 export const BARS = { right: 3.6, bottom: 2.4, thick: 0.6 }
 
-/** The height of the camera, of the water over the floor, and what a centimetre of the water absorbs. */
+/** The height of the camera, of the water over the floor, what a centimetre of the water absorbs, and its index: one, so that it
+ *  shows the floor where it stands dry. */
 export const EYE = 8
-export const WATER = { height: 2, absorption: [0.002, 0.001, 0.0005] as Rgb }
+export const WATER = { height: 2, absorption: [0.002, 0.001, 0.0005] as Rgb, index: 1 }
 
-/** What is left of the floor's light through the water: its depth along the view, then the fall from the floor to its
- *  surface (`waterVolume`). */
-export const THROUGH = WATER.absorption.map((a) => Math.exp(-2 * a * WATER.height * 100))
+/** What is left of the floor's light through the water, at the place (`x`, `y`) of the image from its middle, in halves of its height:
+ *  the way along the pixel's ray, then the fall from the floor to its surface (`waterVolume`). */
+export function throughAt(x: number, y: number) {
+  const slant = Math.hypot(1, x * HALF_VIEW, y * HALF_VIEW)
+  return WATER.absorption.map((a) => Math.exp(-(slant + 1) * a * WATER.height * 100))
+}
+/** Half the camera's view, as a slope. */
+const HALF_VIEW = Math.tan((DEFAULT_CAMERA_FOV * Math.PI) / 360)
 
 /** A case: the water's settings, the display it is drawn on (`corner` where it names none), the scale the world is held
  *  at first — one whose targets are the same, 192 × 144 — and whether a fog lies over the scene. */
@@ -69,7 +77,8 @@ const fogged = (light: readonly number[], distance: number) => {
  *  case lays the fog behind the water, dimmed by the water, then fogged over the distance of the water. */
 export function floorSeen({ settings, fog }: TargetSizeCase) {
   const behind = fog && settings.thinWaterUnderwaterFogWhenCameraIsAboveWater === true
-  const dimmed = (behind ? fogged(FLOOR, EYE) : FLOOR).map((c, i) => c * THROUGH[i]!)
+  const through = throughAt(0, 0),
+    dimmed = (behind ? fogged(FLOOR, EYE) : FLOOR).map((c, i) => c * through[i]!)
   return fog ? fogged(dimmed, EYE - WATER.height) : dimmed
 }
 
