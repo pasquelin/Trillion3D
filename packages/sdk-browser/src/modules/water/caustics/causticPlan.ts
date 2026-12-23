@@ -1,20 +1,13 @@
 import { TAU } from '../../../../../math/src/constants.ts'
-import { boxUnionBox } from '../../../../../math/src/geometry/box.ts'
-import { boxPointDistance } from '../../../../../math/src/geometry/boxDistance.ts'
-import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
-import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
-import { clipPixelX, clipPixelY } from '../../../../../math/src/projection/clip.ts'
 import { nextPow2 } from '../../../../../math/src/scalar/integers.ts'
-import { clamp, saturate, smoothstep } from '../../../../../math/src/scalar/reals.ts'
-import { transformPointRow } from '../../../../../math/src/vector/vector.ts'
 import { wordsOf } from '../../../gpu/core/wordViews.ts'
-import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WaterSurface } from '../../../../../sdk-core/src/fluids/waterSurface.ts'
 import { WAVE_FIELDS } from '../../../../../sdk-core/src/fluids/waves.ts'
 import { WAVE_FLOATS } from '../../deformation/engine.ts'
-import { writeRippleSlide, type Ripples } from '../ripples/ripplePlan.ts'
 import { CAUSTIC_LEAST_FALL } from '../world/causticSun.ts'
-import { carriedBy, sameWater, waterNodeOf, type WaterItem } from '../waterWaves.ts'
+import { saturate, smoothstep } from '../../../../../math/src/scalar/reals.ts'
+import { writeRippleSlide, type Ripples } from '../ripples/ripplePlan.ts'
+import { carriedBy } from '../waterWaves.ts'
 import {
   CAUSTIC_DOMAIN,
   CAUSTIC_FAR_SCALE,
@@ -27,23 +20,16 @@ import {
   CAUSTIC_WINDOWS,
   WATER_INDEX,
 } from './layout.ts'
-
-/** What the image gives the plan. */
-export interface CausticView {
-  readonly items: readonly WaterItem[]
-  readonly cam: Pick<EngineCamera, 'eye' | 'view' | 'viewRelative' | 'perspective'>
-  /** The projection the depth was drawn with. */
-  readonly projection: Float64Array
-  /** The way the sun's light travels, unit. */
-  readonly sun: ArrayLike<number>
-  /** The image's size, pixels. */
-  readonly width: number
-  readonly height: number
-  /** Metres of water past which the pattern has faded out (`thinWaterCausticsDepth`). */
-  readonly fadeDepth: number
-  /** The fine ripples the water shows (`thinWaterRipples`), none where it shows none. */
-  readonly ripples?: Ripples
-}
+import {
+  box,
+  causticRect,
+  gatherBody,
+  nearestWater,
+  rect,
+  toScene,
+  writeMatrices,
+  type CausticView,
+} from './causticBasins.ts'
 
 /** Metres from the camera to the middle of the water under which the near window keeps its least width. */
 const NEAR_DISTANCE = 6
@@ -58,121 +44,6 @@ const AHEAD = 0.35
 const AMPLITUDE = WAVE_FIELDS.indexOf('amplitude'),
   LATERAL = WAVE_FIELDS.indexOf('lateral'),
   PHASE = WAVE_FIELDS.indexOf('phase')
-
-/** The union of the boxes of the meshes the waves carry, down to the pattern's end; the matrices; the pixels it may cover. */
-const box = new Float64Array(6),
-  toClip = new Float64Array(16),
-  toScene = new Float64Array(16),
-  rect = new Uint32Array(4)
-
-/** What carries a drawn item, none for one that lies still, which bends no light. */
-function wavesOf(item: WaterItem, ripples: Ripples | undefined) {
-  const waves = carriedBy(item)
-  return waves && (waves.crest > 0 || ripples) ? waves : undefined
-}
-
-/** `from`'s box from the rest surface down `depth` metres, into `box`. */
-function waterBox(from: ArrayLike<number>, level: number, depth: number) {
-  for (let k = 0; k < 6; k++) box[k] = from[k]!
-  box[1] = level - depth
-  box[4] = level
-}
-
-/** The pixels `box` may cover, into `rect` (first column and row, one past the last); none where it is out of the
- *  view. A box that reaches behind the camera may cover any. */
-function causticRect({ cam: { eye }, width, height }: CausticView) {
-  let x0 = Infinity,
-    y0 = Infinity,
-    x1 = -Infinity,
-    y1 = -Infinity,
-    behind = 0
-  for (let corner = 0; corner < 8; corner++) {
-    const x = box[corner & 1 ? 3 : 0]! - eye[0]!,
-      y = box[corner & 2 ? 4 : 1]! - eye[1]!,
-      z = box[corner & 4 ? 5 : 2]! - eye[2]!
-    const w = transformPointRow(toClip, 3, x, y, z)
-    if (w <= 1e-6) {
-      behind++
-      continue
-    }
-    const px = clipPixelX(transformPointRow(toClip, 0, x, y, z), w, width),
-      py = clipPixelY(transformPointRow(toClip, 1, x, y, z), w, height)
-    x0 = Math.min(x0, px)
-    x1 = Math.max(x1, px)
-    y0 = Math.min(y0, py)
-    y1 = Math.max(y1, py)
-  }
-  if (behind === 8) return false
-  if (behind) {
-    x0 = y0 = 0
-    x1 = width
-    y1 = height
-  }
-  rect[0] = clamp(Math.floor(x0), 0, width)
-  rect[1] = clamp(Math.floor(y0), 0, height)
-  rect[2] = clamp(Math.ceil(x1), 0, width)
-  rect[3] = clamp(Math.ceil(y1), 0, height)
-  return rect[2] > rect[0] && rect[3] > rect[1]
-}
-
-/** The camera's matrices with the eye at the origin: a floor far from the world's origin keeps its millimetres. */
-function writeMatrices({ cam, projection }: CausticView) {
-  multiplyMatrix4(toClip, projection, cam.viewRelative)
-  invertMatrix4(toScene, toClip)
-}
-
-/** The nearest item of the view whose water it shows, none where it shows none. */
-function nearestWater(view: CausticView) {
-  const { items, cam, fadeDepth } = view
-  let nearest = Infinity,
-    water: WaterItem | undefined
-  for (let k = 0; k < items.length; k++) {
-    const found = wavesOf(items[k]!, view.ripples)
-    if (!found) continue
-    waterBox(items[k]!.bounds!, found.level, fadeDepth)
-    const away = boxPointDistance(box, 0, cam.eye[0]!, cam.eye[1]!, cam.eye[2]!)
-    if (away >= nearest || !causticRect(view)) continue
-    nearest = away
-    water = items[k]
-  }
-  return water
-}
-
-/** Metres between two boxes that still touch: the rounding of a far world. */
-const TOUCHING = 0.01
-
-/** Whether `item` lies against `box`, seen from above. */
-const touches = ({ bounds }: WaterItem) =>
-  bounds![0]! <= box[3]! + TOUCHING &&
-  bounds![3]! >= box[0]! - TOUCHING &&
-  bounds![2]! <= box[5]! + TOUCHING &&
-  bounds![5]! >= box[2]! - TOUCHING
-
-/** The box of the body `water` is of, into `box`; the depth of its deepest mesh, the pattern's end where one declares none
- *  or lies deeper. The meshes the same `waves` carry are one body; flat ones at one level, those that touch it: the dry
- *  ground between two basins is no water's floor. */
-function gatherBody(
-  { items, fadeDepth, ripples }: CausticView,
-  water: WaterItem,
-  waves: WaterSurface,
-) {
-  for (let axis = 0; axis < 6; axis++) box[axis] = water.bounds![axis]!
-  let depth = 0,
-    across = -1
-  // Read again while a mesh that touched it made the body wider.
-  while (across !== (across = box[3]! - box[0]! + box[5]! - box[2]!)) {
-    for (let k = 0; k < items.length; k++) {
-      const item = items[k]!,
-        own = wavesOf(item, ripples)
-      if (!own || !sameWater(own, waves) || (!waves.waveModel.count && !touches(item))) continue
-      depth = Math.max(depth, waterNodeOf(item)?.waterBody?.depth ?? Infinity)
-      boxUnionBox(box, 0, item.bounds!)
-    }
-  }
-  box[1] = waves.level - fadeDepth
-  box[4] = waves.level
-  return depth > 0 ? Math.min(depth, fadeDepth) : fadeDepth
-}
 
 /** Writes the light's way through the flat surface: the sun's direction and what the refracted ray goes across a metre down. */
 function writeSun(map: Float32Array, sun: ArrayLike<number>) {
@@ -253,7 +124,11 @@ function writeRipples(map: Float32Array, ripples: Ripples | undefined, origin: F
 }
 
 /** Writes what the reads of the map take of the view. */
-function writeView(out: Float32Array, view: CausticView, level: number, origin: Float64Array) {
+function writeView(
+  { view: out, origin, feet: held }: CausticPlan,
+  view: CausticView,
+  level: number,
+) {
   const { cam, projection, width, height } = view,
     { eye } = cam,
     words = wordsOf(out)
@@ -262,6 +137,11 @@ function writeView(out: Float32Array, view: CausticView, level: number, origin: 
   out[V.foot + 1] = box[2]! - eye[2]!
   out[V.foot + 2] = box[3]! - eye[0]!
   out[V.foot + 3] = box[5]! - eye[2]!
+  for (let k = 0; k < held.length; k++) {
+    const side = held[k]! - eye[k & 1 ? 2 : 0]!
+    // An empty foot is written least past most too, in numbers a program may hold: no point is within.
+    out[V.feet + k] = Math.abs(side) < Infinity ? side : k & 2 ? -1 : 1
+  }
   out[V.eye] = eye[0]! - origin[0]!
   out[V.eye + 1] = eye[2]! - origin[1]!
   // The metres a pixel spans: a metre away under a perspective, anywhere under an orthographic projection.
@@ -282,6 +162,8 @@ export interface CausticPlan {
   readonly view: Float32Array<ArrayBuffer>
   waves: Float32Array<ArrayBuffer>
   readonly origin: Float64Array
+  /** The basins the pattern lies in, in the world: least x and z, most x and z of each (`gatherBody`), kept for the next image. */
+  readonly feet: Float64Array
 }
 
 /**
@@ -294,7 +176,7 @@ export function planCaustics(plan: CausticPlan, view: CausticView) {
   const water = nearestWater(view)
   if (!water) return false
   const waves = carriedBy(water)!,
-    depth = gatherBody(view, water, waves)
+    depth = gatherBody(view, waves, plan.feet)
   if (!causticRect(view)) return false
   const { map, origin } = plan
   for (let k = 0; k < CAUSTIC_SLICES.length; k++) map[M.slices + k] = CAUSTIC_SLICES[k]! * depth
@@ -302,6 +184,6 @@ export function planCaustics(plan: CausticPlan, view: CausticView) {
   writeWindows(map, view, waves.level, depth, origin)
   writeWaves(plan, waves, origin)
   writeRipples(map, view.ripples, origin)
-  writeView(plan.view, view, waves.level, origin)
+  writeView(plan, view, waves.level)
   return true
 }
