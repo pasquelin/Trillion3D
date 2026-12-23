@@ -19,6 +19,7 @@ import { SUN } from '../../../bench/runner/lighting/lamps.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
+import { FIXED_EXPOSURE } from '../frame/facingWorld.ts'
 import { assertApart } from './appendCases.ts'
 import { apartOfImages, type Image } from './appendProof.ts'
 import { generatedModel, quad, shapeSource } from './generatedShapes.ts'
@@ -97,6 +98,8 @@ async function withFloor<T>(manifestUrl: string, read: (world: MeasuredWorld) =>
     ...{ manifestUrl, scope: 'full', interactive: false },
     ...{ width: WIDTH, height: HEIGHT, pixelRatio: 1, pixelError: 0 },
     ...{ temporalAntialiasing: false, freezeTemporalSequences: true },
+    // An eye that adapts rests a step short of its light, on the side it came from.
+    ...FIXED_EXPOSURE,
   })
   try {
     world.addLight(SUN)
