@@ -1,3 +1,4 @@
+import { structureOf } from './actorShape.ts'
 import type { PageRec, ClusterRoot } from './types.ts'
 
 import type { PlacementIndex } from './placements.ts'
@@ -19,7 +20,7 @@ export function createPageParents(
   return (rec: PageRec): readonly PageRec[] => {
     const packed = rankOf(rec),
       root = packed < 0 ? undefined : roots[rootOfPacked(placement, packed)],
-      structure = root?.structure,
+      structure = root && structureOf(root),
       group = rec.group
     if (!root || !structure || group == null || group < 0 || group >= structure.groupCount)
       return NONE

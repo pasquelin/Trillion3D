@@ -9,7 +9,7 @@ import {
   treeLevelCapacity,
   treeNodeCount,
 } from '../placement/placementTree.ts'
-import { cullingOf, levelSizesOf } from './packRoots.ts'
+import { cullingOf, levelSizesOf, nodesOf } from './packRoots.ts'
 import { newParents } from './packParents.ts'
 import { slotted, type SlotRoom } from './packSlots.ts'
 import type { WorldChain } from '../worlds/worldLinks.ts'
@@ -123,13 +123,14 @@ function* countSteps(
       parents = newParents(roots.slice(w, w + PIECE), parentNodes, groups)
       yield
     }
-    const culling = cullingOf(root),
-      sizes = levelSizesOf(root),
-      count = culling.nodes.length / culling.stride
+    const sizes = levelSizesOf(root),
+      count = nodesOf(root),
+      // An actor whose records are not in lies in slots alone: it has no nodes of its own.
+      held = unmade(root) ? undefined : cullingOf(root).nodes
     pages += root.pages.length
     entries += count
-    if (!seen.has(culling.nodes) && !holds(culling.nodes)) nodes += count
-    seen.add(culling.nodes)
+    if (held && !seen.has(held) && !holds(held)) nodes += count
+    if (held) seen.add(held)
     for (let level = 0; level < sizes.length; level++)
       levels[level + shift] = (levels[level + shift] ?? 0) + sizes[level]
   }
@@ -148,6 +149,9 @@ type RootCounts = {
 /** What a packing whose actors take slots keeps: the slots, and the chain of the actors that do. */
 export type KeptSlots = { slots: SlotRoom; chain: WorldChain }
 
+/** Whether `root` is an HLOD actor whose records are not in (`LateActor`). */
+const unmade = ({ hlod }: DagRoot) => !!hlod?.late && !hlod.late.made
+
 /** The nodes no placement holds a copy of where the actors of `roots` take slots: those actors'. */
 function* actorNodes(
   roots: readonly DagRoot[],
@@ -155,7 +159,7 @@ function* actorNodes(
 ): Generator<void, (held: Float64Array) => boolean> {
   const nodes = new Set<Float64Array>()
   for (const [w, root] of roots.entries()) {
-    if (slotted(root, chain)) nodes.add(cullingOf(root).nodes)
+    if (slotted(root, chain) && !unmade(root)) nodes.add(cullingOf(root).nodes)
     if (w % PIECE === PIECE - 1) yield
   }
   return (held: Float64Array) => nodes.has(held)

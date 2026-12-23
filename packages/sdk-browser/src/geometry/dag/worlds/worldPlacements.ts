@@ -24,13 +24,27 @@
  * load counts them — to be switched again (`Marks`).
  */
 import type { PageResidency, ResidencyChanges } from '../../../gpu/core/selection.ts'
-import type { PackedDag } from '../types.ts'
+import type { DagRoot, PackedDag } from '../types.ts'
 import { byteLengths } from '../../../../../math/src/sequence/byteLengths.ts'
 import { rootOfPacked } from '../../selection/placements.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
-import { ACTOR_ROW, checkLinkCell, LINK_WORDS, setLink, type PackedWorld } from './worldLinks.ts'
+import {
+  comesLate,
+  LATE_ROOTS,
+  ACTOR_ROW,
+  checkLinkCell,
+  LINK_WORDS,
+  setLink,
+  type PackedWorld,
+} from './worldLinks.ts'
 import type { WorldFiles } from './worldFiles.ts'
-import { ROOT_STATE, createTables, type Marks, type Tables } from './worldPlacementTables.ts'
+import {
+  rootRanks,
+  ROOT_STATE,
+  createTables,
+  type Marks,
+  type Tables,
+} from './worldPlacementTables.ts'
 
 /** What root page `page` is in `rows` (`ROOT_STATE`): resident, given up for good (`refused`), or
  *  missing. */
@@ -102,15 +116,51 @@ function pageMoved(t: Tables, page: number) {
   if (w < 0) return
   const at = t.actorSlot[w]
   if (at < 0) return void recount(t, w)
+  const states = t.rootState[w]
+  if (!states) return
   const root = t.rootAt[at % t.world.cells]![page - t.packed.cutLinks[w].pageBase]
   if (root < 0) return
   const now = rootStateIn(t.rows!, page),
-    seen = t.stateBase[w] + root,
-    was = t.rootState[seen]
+    was = states[root]
   if (was === now) return
-  t.rootState[seen] = now
+  states[root] = now
   t.missing[at] += (now === ROOT_STATE.missing ? 1 : 0) - (was === ROOT_STATE.missing ? 1 : 0)
   t.refused[at] += (now === ROOT_STATE.refused ? 1 : 0) - (was === ROOT_STATE.refused ? 1 : 0)
+  t.marks.markWithParent(at)
+}
+
+/** Actor `w`, whose records came with its cell, takes its slots: its roots count from now on, as the
+ *  rows last received say, in place of the one it was missing by (`LATE_ROOTS`). */
+function actorSeated(t: Tables, w: number) {
+  const { world, packed } = t,
+    at = t.actorSlot[w],
+    cell = at % world.cells
+  if (t.rootState[w] || !comesLate(world, packed.worldSources[w] as DagRoot)) return
+  if (!t.rootAt[cell]) {
+    t.rootAt[cell] = rootRanks(packed, w)
+    world.roots[cell] = t.rootAt[cell].reduce((sum, root) => sum + (root < 0 ? 0 : 1), 0)
+  }
+  t.rootState[w] = new Uint8Array(world.roots[cell])
+  t.missing[at] += world.roots[cell] - LATE_ROOTS
+  t.marks.markWithParent(at)
+  if (!t.rows) return
+  const { pageBase, pageCount } = packed.cutLinks[w]
+  for (let page = pageBase; page < pageBase + pageCount; page++) pageMoved(t, page)
+}
+
+/** Actor `w` left its slots, its records with its cell: it is missing by one root again. */
+function actorLeft(t: Tables, w: number) {
+  const states = t.rootState[w],
+    at = t.actorSlot[w],
+    cell = at % t.world.cells
+  if (!states || !comesLate(t.world, t.packed.worldSources[w] as DagRoot)) return
+  t.missing[at] += LATE_ROOTS
+  for (const state of states) {
+    if (state === ROOT_STATE.missing) t.missing[at]--
+    if (state === ROOT_STATE.refused) t.refused[at]--
+  }
+  t.rootState[w] = t.rootAt[cell] = undefined
+  t.world.roots[cell] = LATE_ROOTS
   t.marks.markWithParent(at)
 }
 
@@ -214,6 +264,8 @@ export function createWorldPlacements(
     refused: t.refused,
     unready: t.unready,
     movedLinks: t.movedLinks,
+    actorSeated: (w: number) => actorSeated(t, w),
+    actorLeft: (w: number) => actorLeft(t, w),
     residency: (next: PageResidency, changes?: ResidencyChanges) => residency(t, next, changes),
     place: (w: number, cell: number, instance = 0, file = -1, main = false, actor = false) =>
       place(t, w, cell, instance, file, main, actor),
@@ -229,8 +281,7 @@ export function createWorldPlacements(
     get hostBytes() {
       return byteLengths(
         t.actorSlot,
-        t.stateBase,
-        t.rootState,
+        ...t.rootState.filter((states) => states !== undefined),
         t.missing,
         t.refused,
         t.unready,

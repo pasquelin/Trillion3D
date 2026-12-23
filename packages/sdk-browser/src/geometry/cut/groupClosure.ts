@@ -1,3 +1,4 @@
+import { structureOf } from '../selection/actorShape.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { PageRec, ClusterRoot } from '../selection/types.ts'
 import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
@@ -101,7 +102,7 @@ const touch = (w: Walk, r: number, page: number, priority: number) =>
  *  (`../residency/pageRequests.ts`). A counted group is walked when it is first held or last
  *  released; a visited one once per walk, again only for a higher priority. */
 function reach(w: Walk, r: number, g: number, priority: number) {
-  const s = w.roots[r].structure!,
+  const s = structureOf(w.roots[r])!,
     key = baseOf(w, r) + s.children[s.childOffsets[g]]
   if (w.visitor) {
     if (w.walked.get(key) >>> 0 >= priority) return
@@ -129,7 +130,7 @@ function enter(w: Walk, id: number, priority: number) {
   if (placed < 0 || !w.roots[placed]) return touchId(w, id, rec, priority)
   const r = holderOf(w, placed),
     page = id - baseOf(w, placed),
-    owner = w.roots[r].structure?.owners[page] ?? -1
+    owner = structureOf(w.roots[r])?.owners[page] ?? -1
   if (owner >= 0) reach(w, r, owner, priority)
   else touchId(w, baseOf(w, r) + page, rec, priority)
 }

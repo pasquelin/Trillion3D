@@ -10,7 +10,7 @@ import { kernelUniforms } from '../selection/selectionHelpers.fixture.ts'
 import { evaluateDagSelectionKernel } from '../oracle/oracle.fixture.ts'
 import { ruleResidency } from '../readiness.fixture.ts'
 import { refitTree } from '../tree/treeRefitRun.fixture.ts'
-import type { DagRoot, PackedDag } from '../types.ts'
+import type { ActorShape, DagRoot, PackedDag } from '../types.ts'
 import { packDagSelection } from './pack.ts'
 import { openCapacity } from './packCapacity.ts'
 import { SLOT_CLUSTERS, slotsOf, slotted, type SlotRoom } from './packSlots.ts'
@@ -19,7 +19,7 @@ const surface = sourceSurface(drawSourceOf(G.triangleMesh(G.standardSurface())))
 
 /** Seed `seed`'s world, its actors packed whole, and in none of `count` slots but those always loaded;
  *  `scale` times the clusters of its actors (`worldScenario`). */
-export function packings(seed: number, count: number, scale = 1) {
+export function packings(seed: number, count: number, scale = 1, late = false) {
   const s = worldScenario(seed, scale),
     { spec, clusters, ...cooked } = s.world,
     dag = hlodOf(spec, { clusters, ...cooked })
@@ -37,12 +37,42 @@ export function packings(seed: number, count: number, scale = 1) {
     if (hlod && slotted(root, chain))
       placementsOf.set(hlod.cell, [...(placementsOf.get(hlod.cell) ?? []), w])
   })
+  const whole = pack(),
+    records = late ? lateActors(placementsOf, roots) : undefined
   return {
-    s,
-    roots,
-    placementsOf,
-    whole: pack(),
+    ...{ s, roots, placementsOf, whole, records },
     cut: pack({ nodes: 3 * SLOT_CLUSTERS, count, ...takers(roots, placementsOf) }),
+  }
+}
+
+/** The records of the actors that take slots, out of their roots from now on as those of a cell whose
+ *  head is not in (`LateActor`), till `come` gives a cell its own; `go` takes them back. */
+function lateActors(placementsOf: ReadonlyMap<number, number[]>, roots: readonly DagRoot[]) {
+  const held = new Map<
+    number,
+    { pages: DagRoot['pages']; own: DagRoot['pages']; made: ActorShape }
+  >()
+  for (const [cell, [first, ...others]] of placementsOf) {
+    const { pages, structure, culling, hlod } = roots[first],
+      made = { structure, culling: culling as ActorShape['culling'] },
+      late = { nodes: culling!.nodes.length / culling!.stride }
+    held.set(cell, { pages, own: pages.slice(), made })
+    for (const w of [first, ...others])
+      Object.assign(roots[w], { structure: undefined, culling: undefined, hlod: { ...hlod, late } })
+    pages.fill({ ...pages[0], url: '', parentError: null })
+  }
+  const lateOf = (cell: number) => roots[placementsOf.get(cell)![0]].hlod!.late!
+  return {
+    come(cell: number) {
+      const { pages, own, made } = held.get(cell)!
+      own.forEach((page, rank) => (pages[rank] = page))
+      lateOf(cell).made = made
+    },
+    go(cell: number) {
+      const { pages } = held.get(cell)!
+      pages.fill({ ...pages[0], url: '', parentError: null })
+      lateOf(cell).made = undefined
+    },
   }
 }
 
@@ -62,7 +92,7 @@ export function residentPages(cut: PackedDag, { s, roots }: Packings) {
   const flags = new Uint8Array(cut.pageCount)
   roots.forEach(({ pages }, w) =>
     pages.forEach(({ url }, rank) => {
-      flags[cut.cutLinks[w].pageBase + rank] = Number(s.resident(url!))
+      flags[cut.cutLinks[w].pageBase + rank] = Number(!!url && s.resident(url))
     }),
   )
   return flags

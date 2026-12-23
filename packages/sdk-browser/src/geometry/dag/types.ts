@@ -82,8 +82,19 @@ export type DagRoot = {
   /** An HLOD actor's alone (`geometry/hlod/worldHlod.ts`): the HLOD cell of the world's chain it
    *  stands for, and the HLOD level it draws as. Its row's index is the instance of the chain it lies
    *  in (`worlds/worldLinks.ts`). */
-  hlod?: { cell: number; layer: number }
+  hlod?: { cell: number; layer: number; late?: LateActor }
 }
+/** What an HLOD actor's records are to the cut: the links of its groups, and its hierarchy with the
+ *  bounds and links made once, which every reader takes. */
+export type ActorShape = {
+  structure: ClusterStructureIndex | undefined
+  culling: { nodes: Float64Array; stride: number; links: CullingLinks }
+}
+/** An HLOD actor whose records come with its cell (`../hlod/worldHeads.ts`): how many nodes they
+ *  hold, and what is `made` of them while they are in. Every placement of the actor reads it here
+ *  (`pack/packRoots.ts`, `cullingOf`, `structureOf`); its pages are records without a page till
+ *  then, as many as it has. */
+export type LateActor = { nodes: number; made?: ActorShape }
 /** What a placement's cut residency is derived from, and where its pages sit in the packing and
  *  its primitive's shared nodes in the node table (`readiness.ts`). */
 export type DagCutLinks = {

@@ -6,7 +6,7 @@
 import type { PageResidency } from '../../../gpu/core/selection.ts'
 import type { DagRoot, PackedDag } from '../types.ts'
 import { createChangedRuns } from '../../residency/ranges.ts'
-import { actorRoots, LINK_WORDS, type PackedWorld } from './worldLinks.ts'
+import { actorRoots, comesLate, LINK_WORDS, type PackedWorld } from './worldLinks.ts'
 import type { WorldFiles } from './worldFiles.ts'
 
 /** How a count that moved reaches the switch (`worldFollow.ts`): cell slot `at` switched again, or
@@ -29,11 +29,11 @@ export type Tables = {
   /** Per placement, the cell slot whose actor it is, -1 for any other. */
   actorSlot: Int32Array
   /** Per HLOD cell, its actor's roots: where each of its ranks counts among them, -1 for a rank
-   *  that is none; and per placement that is an actor, where its roots start in `rootState`: whether
-   *  each was missing, resident or given up for good as last counted (`ROOT_STATE`). */
+   *  that is none; and per placement that is an actor, whether each of its roots was missing, resident
+   *  or given up for good as last counted (`ROOT_STATE`). None of either while its records are not in
+   *  (`comesLate`). */
   rootAt: (Int32Array | undefined)[]
-  stateBase: Int32Array
-  rootState: Uint8Array
+  rootState: (Uint8Array | undefined)[]
   missing: Int32Array
   refused: Int32Array
   unready: Int32Array
@@ -49,22 +49,28 @@ export type Tables = {
 }
 
 /** What `world`'s actors in `packed` count (`Tables`): every root missing. */
-function actorTables(packed: PackedDag, { actorAt, roots, cells }: PackedWorld) {
+function actorTables(packed: PackedDag, world: PackedWorld) {
+  const { actorAt, roots, cells } = world
   const actorSlot = new Int32Array(packed.worldCount).fill(-1),
-    stateBase = new Int32Array(packed.worldCount),
-    rootAt: Tables['rootAt'] = []
-  let states = 0
+    rootAt: Tables['rootAt'] = [],
+    rootState: Tables['rootState'] = []
   actorAt.forEach((w, at) => {
     if (w < 0) return
     const cell = at % cells
     actorSlot[w] = at
-    stateBase[w] = states
-    states += roots[cell]
-    if (rootAt[cell]) return
-    const own = (rootAt[cell] = new Int32Array(packed.cutLinks[w].pageCount).fill(-1))
-    actorRoots(packed.worldSources[w] as DagRoot).forEach((rank, k) => (own[rank] = k))
+    // One whose records come with its cell is counted as it takes its slots (`actorSeated`).
+    if (comesLate(world, packed.worldSources[w] as DagRoot)) return
+    rootAt[cell] ??= rootRanks(packed, w)
+    rootState[w] = new Uint8Array(roots[cell])
   })
-  return { actorSlot, stateBase, rootAt, rootState: new Uint8Array(states) }
+  return { actorSlot, rootAt, rootState }
+}
+
+/** Where each rank of actor `w` counts among its roots, -1 for a rank that is none. */
+export function rootRanks(packed: PackedDag, w: number) {
+  const own = new Int32Array(packed.cutLinks[w].pageCount).fill(-1)
+  actorRoots(packed.worldSources[w] as DagRoot).forEach((rank, k) => (own[rank] = k))
+  return own
 }
 
 /** The tables of `world`'s placements in `packed`, its files counted in `files`, a count that moved

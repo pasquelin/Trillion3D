@@ -29,6 +29,7 @@
  * Cost a frame: one word read per placement prepared, and the words that moved written; nothing
  * scans the world.
  */
+import { structureOf } from '../../selection/actorShape.ts'
 import type { DagRoot } from '../types.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { chainChildren } from '../../../../../sdk-core/src/manifest/worldRoots.ts'
@@ -128,7 +129,7 @@ export const worldLinkWords = (slots: number, { parent, instances }: WorldChain)
  *  (`../../hlod/worldRecords.ts`), never resident, and nothing to wait for. */
 export function actorRoots(root: DagRoot) {
   const roots =
-    root.structure?.roots ??
+    structureOf(root)?.roots ??
     root.pages.flatMap((page, rank) => (page.parentError == null ? [rank] : []))
   return Array.from(roots).filter((rank) => root.pages[rank].url)
 }
@@ -169,6 +170,15 @@ export function packWorldLinks(
   return world
 }
 
+/** The roots counted of an actor whose records are not in: one, never resident, till its records say how
+ *  many it has. */
+export const LATE_ROOTS = 1
+
+/** Whether actor `root`'s records come with its cell and lie in slots alone (`LateActor`): one always
+ *  loaded has them for good. */
+export const comesLate = ({ parent }: Pick<PackedWorld, 'parent'>, { hlod }: DagRoot) =>
+  !!hlod?.late && parent[hlod.cell] >= 0
+
 /** Each HLOD actor of `roots` is the actor of its cell in the instance its row places. */
 function linkActors(world: PackedWorld, roots: readonly DagRoot[]) {
   const { links, actorAt, cells, instances } = world
@@ -178,7 +188,7 @@ function linkActors(world: PackedWorld, roots: readonly DagRoot[]) {
       instance = instanceOf(root)
     if (cell >= cells || instance >= instances)
       throw new Error(`WORLD_CELL_RANGE: actor of cell ${cell}, instance ${instance}`)
-    world.roots[cell] ||= actorRoots(root).length
+    world.roots[cell] ||= comesLate(world, root) ? LATE_ROOTS : actorRoots(root).length
     actorAt[instance * cells + cell] = w
     links[w * LINK_WORDS] = (cell | ACTOR_ROW) >>> 0
     links[w * LINK_WORDS + 1] = instance
