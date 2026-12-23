@@ -56,10 +56,11 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  let ior=select(waterIor(0.08*specular),graphIor,graphIor>0.0);
  let uv0=clamp(in.position.xy/size,water.bounds.xy,water.bounds.zw);
  let pixel=waterBehind(uv0,surfaceDepth,slope);
- out.shore=saturate((pixel.depth-surfaceDepth)*WATER_CM*0.02)*select(0.0,1.0,pixel.depth>surfaceDepth);
+ let below=pixel.depth-surfaceDepth;
+ out.shore=saturate(below*WATER_CM*0.02);
  let r=waterRefract(V,N,1.0/ior);
  let straight=max(dot(water.depthRow.xyz,-V),WATER_SLANT);
- let bend=waterBend(in.position.xy,size,in.view,V,r,ior,(pixel.depth-surfaceDepth)/straight);
+ let bend=waterBend(in.position.xy,size,in.view,V,r,ior,below/straight);
  let uv1=clamp(uv0+bend.xy,water.bounds.xy,water.bounds.zw);
  let moved=waterBehind(uv1,surfaceDepth,slope);
  let weightsMoved=moved.weights*moved.mask;
