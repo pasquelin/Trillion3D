@@ -868,6 +868,28 @@ function denoiseMasks(
   })
 }
 
+/** The suns' disks over the tiles their penumbra reaches, before any other shadow is laid over their shares; nothing where the
+ *  image reads none (`image.penumbra`). */
+function encodeOpaqueSunDisks(
+  { pagedShadow }: PagedShadowFrame,
+  steps: ComputeRun,
+  image: ProjectionImage,
+  target: ReturnType<typeof fillTarget>,
+) {
+  if (!image.penumbra || !image.denoise) return
+  encodeSunDisks(
+    steps,
+    pagedShadow.res,
+    pagedShadow,
+    image.context,
+    image.denoise.view,
+    image.source,
+    target.suns,
+    false,
+    target.hairShadow,
+  )
+}
+
 /** Projection of the opaque surfaces: one pass, every light of the frame's context, four a layer
  *  of the engine's mask. A frame whose inputs are the last projection's, the shadow pages
  *  settled, runs none: its mask is that projection's (`pagedShadowProjectionHold.ts`). The passes it ran:
@@ -916,19 +938,7 @@ function encodePagedShadowProjection(
   )
   if (standing) return hairMasks ? 1 : 0
   if (!encodeOpaqueShadowProjection(steps, pagedShadow.res, context, image.source, target)) return 0
-  // The suns' disks over the tiles their penumbra reaches, before any other shadow is laid over their shares.
-  if (image.penumbra && image.denoise)
-    encodeSunDisks(
-      steps,
-      pagedShadow.res,
-      pagedShadow,
-      context,
-      image.denoise.view,
-      image.source,
-      target.suns,
-      false,
-      target.hairShadow,
-    )
+  encodeOpaqueSunDisks(frame, steps, image, target)
   encodeLaidShadows(frame, steps, image, target, views)
   pagedShadow.projectionHold.keep()
   return 1
