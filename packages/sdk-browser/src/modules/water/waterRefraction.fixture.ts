@@ -41,6 +41,9 @@ export interface Shot {
   hiddenFrom?: number
   /** Another one hides it before this column. */
   hiddenBefore?: number
+  /** The share of the light the surface reflects, and the water's reflection technique (`WATER_REFLECTION_CODE`). */
+  fresnel?: number
+  reflection?: number
 }
 
 /** The place of the image the world point `point` falls on, as a fraction of it. */
@@ -92,49 +95,47 @@ export function seen(shot: Shot) {
   )
   const places: number[][] = [],
     waterDepth = {}
-  const { waterVolume } = shaderRun<{ waterVolume: (...args: unknown[]) => { depth: number } }>(
-    WATER_VOLUME_WGSL,
-    ['waterVolume'],
-    {
-      uni: {
-        viewProj: new Mat([...viewProj]),
-        clipW: [3, 7, 11, 15].map((i) => viewProj[i]!),
-        viewport: size,
-        preExposure: 1,
-      },
-      water,
-      ...{ waterDepth, waterColor: {}, waterMask: {}, waterPoint: null },
-      textureGather: (_: number, from: object, __: unknown, uv: number[]) => {
-        if (from !== waterDepth) return [1, 1, 1, 1]
-        places.push(uv)
-        if (shot.hidden && places.length > 1) return Array(4).fill(depthOf(P) - 1)
-        const [x, y] = uv.map((c, i) => Math.floor(c * copy[i]! - 0.5)) as [number, number]
-        return [
-          [x, y + 1],
-          [x + 1, y + 1],
-          [x + 1, y],
-          [x, y],
-        ].map((texel) =>
-          texel[0]! >= (shot.hiddenFrom ?? Infinity) || texel[0]! < (shot.hiddenBefore ?? -Infinity)
-            ? depthOf(P) - 1
-            : texel[0]! < (shot.bedFrom ?? -Infinity)
-              ? 1e30
-              : depthOf(
-                  meets(
-                    texel.map((c, i) => ((c + 0.5) * factor) / size[i]!),
-                    -depth,
-                  ),
-                ),
-        )
-      },
+  const { waterVolume } = shaderRun<{
+    waterVolume: (...args: unknown[]) => { depth: number; luminance: number[] }
+  }>(WATER_VOLUME_WGSL, ['waterVolume'], {
+    uni: {
+      viewProj: new Mat([...viewProj]),
+      clipW: [3, 7, 11, 15].map((i) => viewProj[i]!),
+      viewport: size,
+      preExposure: 1,
     },
-  )
+    water: { ...water, modes: [shot.reflection ?? 0, 0, 0, factor] },
+    ...{ waterDepth, waterColor: {}, waterMask: {}, waterPoint: null },
+    textureGather: (_: number, from: object, __: unknown, uv: number[]) => {
+      if (from !== waterDepth) return [1, 1, 1, 1]
+      places.push(uv)
+      if (shot.hidden && places.length > 1) return Array(4).fill(depthOf(P) - 1)
+      const [x, y] = uv.map((c, i) => Math.floor(c * copy[i]! - 0.5)) as [number, number]
+      return [
+        [x, y + 1],
+        [x + 1, y + 1],
+        [x + 1, y],
+        [x, y],
+      ].map((texel) =>
+        texel[0]! >= (shot.hiddenFrom ?? Infinity) || texel[0]! < (shot.hiddenBefore ?? -Infinity)
+          ? depthOf(P) - 1
+          : texel[0]! < (shot.bedFrom ?? -Infinity)
+            ? 1e30
+            : depthOf(
+                meets(
+                  texel.map((c, i) => ((c + 0.5) * factor) / size[i]!),
+                  -depth,
+                ),
+              ),
+      )
+    },
+  })
   const none = [0, 0, 0],
     light = { illuminance: none, toward: N, shadow: 1, color: none },
     pixel = { position: [...at.map((c, i) => c * size[i]!), 0.5, 1], view: P }
   const out = waterVolume(
     ...[pixel, depthOf(P), slope, N, toEye, 0.5, ior],
-    ...[none, none, 0, [1, 1, 1], light, none, none, 1, false],
+    ...[none, none, 0, [1, 1, 1], light, none, Array(3).fill(shot.fresnel ?? 0), 1, false],
   )
   const read = places.at(-1)!.map((c, i) => (c / scene[2 + i]! - SHIFT) / scene[i]!)
 
@@ -154,7 +155,7 @@ export function seen(shot: Shot) {
   const to = along(meets(read, -depth), P, -1)
   return {
     ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
-    ...{ read, reads: places.length },
+    ...{ read, reads: places.length, light: out.luminance[0]! },
     /** The way from the surface to the bed where it is read, in centimetres. */
     way: Math.sqrt(dot(to, to)) * 100,
   }
