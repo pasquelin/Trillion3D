@@ -167,6 +167,7 @@ const SETTING_FIELD_UNITS: Readonly<Partial<Record<keyof AllFamilyValues, Settin
   thinWaterRefractionDepthCullingFadeRange: 'metres',
   thinWaterCausticsDepth: 'metres',
   thinWaterRipplesScale: 'metres',
+  thinWaterRipplesSpeed: 'metresPerSecond',
   hairOutOfViewShadowDistance: 'metres',
   hairSkyLightingDistanceThreshold: 'centimetres',
   hairSkyAODistanceThreshold: 'centimetres',
