@@ -175,7 +175,7 @@ metal or a coat in it reflects the cube captures around it, then the sky light's
 roughness — the background with no sky light. Where the view probes find the sky hidden, as in a closed
 room, it reflects their light instead, blurred: one pass over the mirrored image, no ray.
 What stands near a metal is seen in it only where a cube capture holds it. Four closed rooms still show
-the sky in their mirrored metals: one lit about as much as the open sky would light it; one in real
+the sky in their mirrored metals: one lit over a quarter as much as the open sky would light it; one in real
 lux, whose walls and sky are both brighter than `viewProbeMaxRayIntensity`; one
 under a sky lit from one side only, on the few surfaces turned away from that side; and any with
 `globalIlluminationMethod: 'screen'`. Place a cube capture in the room: it takes the sky's place.

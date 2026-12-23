@@ -140,8 +140,10 @@ const PROBES = [0.03, 0.02, 0.01]
 const between = (seen: number) => SKY.map((c, k) => c * seen + PROBES[k]! * (1 - seen))
 
 test('in a closed room the probes’ rough light takes what the sky loses, in a metal and in a coat', () => {
-  const seen = 0.1
-  const gathered = (seen * Math.PI) / 2
+  // Lit by its lamps up to a quarter of what the open sky would give, no sky; half way to a half, half of it.
+  near(reflected({ gathered: 0.25 * Math.PI }), [...PROBES, 1], 'its lamps’ light alone')
+  const seen = 0.5
+  const gathered = 0.375 * Math.PI
   near(reflected({ gathered }), [...between(seen), 1], 'metal')
   near(reflected({ gathered: 0 }), [...PROBES, 1], 'dark: the probes’ alone')
   const { texel, coatLeft } = answered({ coated: true, gathered })
