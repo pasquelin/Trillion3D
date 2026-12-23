@@ -73,11 +73,15 @@ function anySurfaceInView({ blendState: { waterItems }, run }: WebgpuPagesRuntim
 /** Whether this image draws the water's passes, as far as its camera goes: the water is wanted (`waterWanted`) and in view. */
 export const waterShown = (rt: WebgpuPagesRuntime) => waterWanted(rt) && anySurfaceInView(rt)
 
-/** Whether every transparent the image would draw is a water it does not show: nothing of them covers a pixel. */
-export const onlyWaterUnseen = (rt: WebgpuPagesRuntime) =>
-  waterWanted(rt) &&
-  rt.blendState.waterItems.length === drawnBlendItems(rt.blendState) &&
-  !anySurfaceInView(rt)
+/** Whether every transparent the image would draw is a water it does not show: nothing of them covers a pixel. The waters a class move
+ *  retired are left out of both counts. */
+export function onlyWaterUnseen(rt: WebgpuPagesRuntime) {
+  if (!waterWanted(rt)) return false
+  const { waterItems } = rt.blendState
+  let waters = 0
+  for (let k = 0; k < waterItems.length; k++) if (!waterItems[k]!.retired) waters++
+  return waters === drawnBlendItems(rt.blendState) && !anySurfaceInView(rt)
+}
 
 /** Whether the image shows the water or the light it throws on its floor: what the time of the water alone changes. */
 export function waterOrFloorShown(rt: WebgpuPagesRuntime) {
