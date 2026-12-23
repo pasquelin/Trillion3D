@@ -59,6 +59,9 @@ export interface LightShapeFrame {
 /** The fade's figures `toggledShapes` reads: its duration, and the longest delay of a fade in. */
 type FadeLength = Pick<ReturnType<typeof lightShapeValues>, 'fadeDuration' | 'maxDelay'>
 
+/** The earliest time a switch is stored at, in seconds. */
+const FIRST_INSTANT = 1e-6
+
 /**
  * @internal The switch's state at the time `now`: the toggle time updated (a switch on stores the time, off stores it negated; a clock gone
  * back resets it), whether a fade runs (`animating`: from a switch until it has run its length, `fadeDuration` and, fading in, `maxDelay`),
@@ -72,6 +75,8 @@ export function toggledShapes(
   now: number,
   { fadeDuration, maxDelay }: FadeLength,
 ) {
+  // A switch at the clock's 0 is told from none (`toggle` 0) by the least instant after it.
+  now = Math.max(now, FIRST_INSTANT)
   if (now < held.toggle) {
     held.toggle = 0
     held.animating = false
@@ -335,9 +340,9 @@ export function encodeLightShapes(
   // The wall clock, not the world's: a paused world must still fade the shapes in and out (and stop redrawing once the fade is done).
   const now = rt.run.graphClocks.realTime
   const enabled = !!readLightShapeSetting(rt, 'visualizeLightShape')
-  // In reference mode that clock stands while a capture draws, at 0 before a second image: no fade, the shapes whole or absent.
-  if (rt.context.reference) frame.toggle = enabled ? 1 : 0
-  const shown = rt.context.reference ? enabled : toggledShapes(frame, enabled, now, values)
+  // In reference mode that clock stands while a capture draws: a fade would stay where it is, so there is none.
+  if (rt.context.reference) values.fadeDuration = values.maxDelay = 0
+  const shown = toggledShapes(frame, enabled, now, values)
   if (!shown || !gpu.hdrView || !gpu.depthView || !gpu.deferred) return
   const state = pipelines(device)
   if (!listSwapped(device, state.all, rt.run.gate)) return
