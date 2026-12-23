@@ -23,6 +23,7 @@ import {
   type ImageWait,
 } from './readiness.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
+import { pageFrames } from './frames/pageFrames.ts'
 import { askedRender, worldFrame } from './frames/worldFrame.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
 import { microtaskOnce } from '../../../../sdk-core/src/runtime/microtaskOnce.ts'
@@ -268,7 +269,7 @@ function runtimeHandle(
     /** Whether `wait`, its view's pages drawn, still waits on a mesh's hand-over (`handingOf`). */
     handing: (wait: ImageWait) => handingOf(parts, wait),
     /** A frame, `ahead` stepping first: drawn now, or once the world can (`frames/askedFrame.ts`). */
-    render: askedRender(parts, reopens, draw),
+    ...pageFrames(askedRender(parts, reopens, draw)),
     dispose: () => (unwatch(), disposeRuntime(parts)),
   })
 }
