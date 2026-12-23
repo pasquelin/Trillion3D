@@ -8,10 +8,11 @@ const LOOK_LEAST = 3
 
 const WATER_CLEAR_TEXT = `// The share of the way from \`along\`, at \`start\`, to \`to\`, at \`end\` (both in pixels), over which the ray lies before the nearest thing the image
 // shows about it: the depth pyramid's cells the way crosses, one to four of the first level whose cells are wider than it. No share of it where
-// the pyramid holds the see-through surfaces too, the water among them.
-fn waterClear(e:WaterEye,ray:WaterRay,along:f32,start:vec2f,to:f32,end:vec2f)->f32{
+// the pyramid holds the see-through surfaces too, the water among them, or lacks the hair strands whose depth the scene holds.
+fn waterClear(e:WaterEye,ray:WaterRay,along:f32,start:vec2f,to:f32,aim:WaterWay)->f32{
  let top=hizLevelCount()-1;
- if(top<1||hizLevels.count.y!=0u){return 0.0;}
+ if(top<1||hizLevels.count.y!=0u||water.refraction.w!=0.0){return 0.0;}
+ let end=(e.uv+aim.offset)*e.size;
  let across=abs(end-start);
  let level=clamp(i32(firstLeadingBit(u32(max(across.x,across.y))))+1,1,top);
  let a=vec2i(floor(start/exp2(f32(level))));
@@ -19,13 +20,16 @@ fn waterClear(e:WaterEye,ray:WaterRay,along:f32,start:vec2f,to:f32,end:vec2f)->f
  var z=hizCellNearest(a,level);
  if(any(a!=b)){z=max(z,hizCellNearest(b,level));}
  if(all(a!=b)){z=max(z,max(hizCellNearest(vec2i(a.x,b.y),level),hizCellNearest(vec2i(b.x,a.y),level)));}
- let deeper=dot(water.depthRow.xyz,ray.toward);
+ // Held inside the view, the ray leans back toward the eye's own, ever more along the way: no place of it is deeper than by one or the other.
+ let deeper=max(dot(water.depthRow.xyz,ray.toward),dot(water.depthRow.xyz,aim.toward));
  return saturate((waterLinearDepth(end,e.size,z)-e.depth-along*deeper)/max((to-along)*deeper,1e-6));
 }
 `
 
 const WATER_WALK_TEXT = `// The least part of a ray that goes along the view: one nearly across it would have a path without end.
 const WATER_SLANT=0.05;
+// The depth from which nothing lies behind the water, in metres: under it by far is the least share a texel with no surface (\`WATER_FAR\`) weighs in a read.
+const WATER_NO_BED=1e20;
 // How near the ray what it met lies, a share of the depth under the surface.
 const WATER_NEAR=0.01;
 // The pixel, its place in the view and the view's size; the surface's point, the way to the eye, its depth, the slope of it across the pixel,
@@ -114,7 +118,7 @@ ${
   pyramid
     ? `  if(!looked&&count>${LOOK_LEAST}.0){
    looked=true;
-   let clear=waterClear(e,ray,along,(e.uv+place)*e.size,to,(e.uv+aim)*e.size);
+   let clear=waterClear(e,ray,along,(e.uv+place)*e.size,to,waterWay(e,ray,to));
    along=mix(along,to,clear);
    place=waterHeld(e.uv,waterBend(ray,along));
    count=clamp(ceil(length((aim-place)*e.size)/stride),1.0,f32(left));
@@ -132,16 +136,20 @@ ${
    if(count<=1.0){return waterBeside(e,still,way,thick);}
   }else{
    met=WaterMet(read,way.offset,way.toward);
-   if(abs(past)<=near){return met;}
-   if(past>0.0){
-    let finer=waterWay(e,ray,max(along,mix(last,next,before/(before+past))));
-    let again=waterBehind(e.uv+finer.offset,finer.surface,e.slope);
-    if(any(again.weights!=vec4f(0.0))&&abs(finer.depth-again.depth)<past){met=WaterMet(again,finer.offset,finer.toward);}
-    return met;
+   // Past the end of the bed there is no depth to aim by: the ray goes on as far as it was going, and shows what lies there.
+   if(read.depth>=WATER_NO_BED){if(count<=1.0){return met;}}
+   else{
+    if(abs(past)<=near){return met;}
+    if(past>0.0){
+     let finer=waterWay(e,ray,max(along,mix(last,next,before/(before+past))));
+     let again=waterBehind(e.uv+finer.offset,finer.surface,e.slope);
+     if(any(again.weights!=vec4f(0.0))&&abs(finer.depth-again.depth)<past){met=WaterMet(again,finer.offset,finer.toward);}
+     return met;
+    }
+    before=-past;
+    last=next;
+    to=max(next,(read.depth-way.surface)*way.reach);
    }
-   before=-past;
-   last=next;
-   to=max(next,(read.depth-way.surface)*way.reach);
   }
   along=next;
   place=way.offset;
@@ -165,6 +173,7 @@ ${
  * With `pyramid` (a device that grants the forward programs the depth pyramid, `grantsTranslucentReflection`), a way of more than
  * `LOOK_LEAST` places first looks at the pyramid's nearest depths about it (`waterClear`): the ray goes at once as far as nothing can stand
  * before it. The pyramid holds the opaque scene of this image, no water, and is no nearer than what it bounds: no object is lost by it.
+ * Where the image shows nothing (`WATER_NO_BED`) there is no depth to aim by: the ray goes on to the place it was aimed at and no farther.
  * What stands above the water is told by the depth of the level surface at the place read (`WaterWay.surface`), not at the pixel: an
  * object farther than the pixel, but nearer than the water behind it, is out of the water and is never shown through it.
  * Where the way ends out of sight, the read turns back (`waterBeside`). Every place is held inside the view (`waterHeld`).
