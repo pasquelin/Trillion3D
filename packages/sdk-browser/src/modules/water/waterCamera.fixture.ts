@@ -21,7 +21,7 @@ export function waterCamera(pitch: number, display: readonly [number, number], f
   return engineCameraAt(world, { ...optics, orthographic: flat ? box : null })
 }
 
-/** The words of `water` (`WaterParams`) for an image of `size` seen by `camera`, its copy `factor` times smaller, and the copy's size. */
+/** The words of `water` (`WaterParams`), its `tiles` and `modes` written by hand, for an image of `size` seen by `camera`, its copy `factor` times smaller, and the copy's size. */
 export function waterWords(camera: EngineCamera, size: readonly [number, number], factor: number) {
   viewProj.set(camera.viewProjection)
   const copy = size.map((side) => ceilDiv(side, factor)),
