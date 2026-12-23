@@ -6,7 +6,7 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { askedPipelines } from '../../lighting/deferred/askedPipelines.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { moduleStageOver } from '../../gpu/core/computeStages.ts'
+import { stageOver } from '../../gpu/core/computeStages.ts'
 import { reflectionLayout } from '../../lighting/rays/view/layouts.ts'
 import { planarEnvironmentLayouts } from './environment.ts'
 import { PLANAR_ENVIRONMENT_CODE, PLANAR_ENVIRONMENT_ENTRY } from './environmentWgsl.ts'
@@ -84,10 +84,6 @@ export function createPlanarPipelines(
     label: 'Trillion3D planar reflection composite',
     code: PLANAR_COMPOSITE_CODE,
   })
-  const environmentModule = device.createShaderModule({
-    label: 'Trillion3D planar reflection environment',
-    code: PLANAR_ENVIRONMENT_CODE,
-  })
   const composite = (alpha: 'scene' | 'screen') =>
     draw(
       compositeModule,
@@ -99,10 +95,10 @@ export function createPlanarPipelines(
   return {
     layouts,
     environment: compiled(
-      moduleStageOver(
+      stageOver(
         device,
         [layouts.environment, reflectionLayout(device), layouts.environmentCaptures],
-        environmentModule,
+        PLANAR_ENVIRONMENT_CODE,
         PLANAR_ENVIRONMENT_ENTRY,
         'Trillion3D planar reflection environment',
       ),
