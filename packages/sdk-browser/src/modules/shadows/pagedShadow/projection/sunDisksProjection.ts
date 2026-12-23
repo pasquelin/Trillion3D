@@ -27,8 +27,8 @@ const DISKS_PASS: GPUComputePassDescriptor = { label: PAGED_SHADOW_SUN_DISKS_PAS
 
 /**
  * Reads the disks of the suns of `frame` over the tiles of `source` their projection into `mask` told a penumbra of (`view` its depth,
- * normals and size), with the lists `held` keeps; the strands' shadow `hairShadow` where the projection took it, the nearest
- * translucent layer's receivers with `front`. Whether it was encoded.
+ * normals and size), with the lists `held` keeps, the nearest translucent layer's receivers with `front`. Whether it was encoded.
+ * The strands' shadow is not read: it falls on the surfaces under classic maps alone, whose suns have no disk.
  */
 export function encodeSunDisks(
   steps: ComputeRun,
@@ -39,14 +39,10 @@ export function encodeSunDisks(
   source: PagedShadowProjectionSource,
   mask: GPUTextureView,
   front: boolean,
-  hairShadow?: GPUTextureView,
 ) {
   const { device } = frame
   const p = pipelinesFor(device, res.layout)
-  const { groupLayout, pipeline } = sunDisksPass(
-    p,
-    front ? 'front' : hairShadow ? 'hair' : 'opaque',
-  )
+  const { groupLayout, pipeline } = sunDisksPass(p, front ? 'front' : 'opaque')
   // All asked, whatever the first answers (`stageSwapped`).
   const swapped = stageSwapped(device, pipeline, frame.gate)
   if (!(listSwapped(device, penumbraStages(device), frame.gate) && swapped)) return false
@@ -56,7 +52,6 @@ export function encodeSunDisks(
   const state = pagedShadowProjectionReserve(device, res)
   const asked = groupExtras()
   asked.filterableMerged = res.filterable?.merged
-  asked.hairShadow = hairShadow
   asked.diskList = tiles.list
   asked.diskFlags = tiles.flags
   const pass = steps.pass(DISKS_PASS)

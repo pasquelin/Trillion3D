@@ -74,8 +74,8 @@ interface InputPipelines {
   sunsHair?: LocalsPass
   locals: Map<string, LocalsPass>
 }
-/** The cuts of the suns' disks' pass: the opaque surfaces', theirs under the strands' shadow, the nearest translucent layer's. */
-export type SunDisksCut = 'opaque' | 'hair' | 'front'
+/** The cuts of the suns' disks' pass: the opaque surfaces', the nearest translucent layer's. */
+type SunDisksCut = 'opaque' | 'front'
 export interface LocalsPass {
   groupLayout: GPUBindGroupLayout
   pipeline: PreparedPipeline<GPUComputePipeline>
@@ -289,14 +289,13 @@ export function sunDisksPass(p: Pipelines, cut: SunDisksCut): SunDisksPass {
   const made = passes[cut]
   if (made) return made
   const front = cut === 'front'
-  const hair = cut === 'hair'
   const { groupLayout, module } = front
     ? sunDisksPass(p, 'opaque')
     : {
-        groupLayout: sunsLayoutOf(p.device, p.layout.prefilteredDistant, 'gbuffer', hair, true),
+        groupLayout: sunsLayoutOf(p.device, p.layout.prefilteredDistant, 'gbuffer', false, true),
         module: p.device.createShaderModule({
-          label: `pagedShadow.projection.suns.disks${hair ? '.hair' : ''}`,
-          code: pagedShadowSunsProjectionWgsl(p.layout, 'gbuffer', hair, true),
+          label: 'pagedShadow.projection.suns.disks',
+          code: pagedShadowSunsProjectionWgsl(p.layout, 'gbuffer', false, true),
         }),
       }
   return (passes[cut] = {
