@@ -1,23 +1,24 @@
 // What the caustics' programs do of the sun's light (`causticsWgsl.ts`), the shipped text run in JavaScript: a flat surface
-// leaves it even, waves move it without losing any, and the lay reads 1 wherever there is nothing to change.
+// leaves it even, waves move it without losing any, and the sun's pass reads 1 wherever there is nothing to change.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 import { wordsOf } from '../../../gpu/core/wordViews.ts'
 import { planCaustics } from './causticPlan.ts'
-import {
-  causticDrawShader,
-  causticLayShader,
-  causticLevelShader,
-  causticReachShader,
-} from './causticsWgsl.ts'
+import { causticDrawShader, causticLevelShader, causticReachShader } from './causticsWgsl.ts'
 import {
   CAUSTIC_MAP_AT as M,
   CAUSTIC_QUADS,
   CAUSTIC_VIEW_AT as V,
   CAUSTIC_WINDOWS,
 } from './layout.ts'
+import { causticsReadWgsl } from './causticsReadWgsl.ts'
 import { emptyPlan, lookDown, sheet, wavesAt } from './plan.fixture.ts'
+
+/** The read the sun's pass holds, alone. */
+const readShader = () =>
+  wgslModule(causticsReadWgsl({ map: 0, view: 1, texture: 2, sampler: 3, reach: 4 }))
 
 type V2 = [number, number]
 type V4 = [number, number, number, number]
@@ -134,7 +135,7 @@ test('waves gather the light on some of the floor and take it from the rest, non
 function shareOf(held: V4, water = planned(), used = 15) {
   const reads: { layer: number; level: number }[] = []
   const { causticShare } = shaderRun<{ causticShare(P: number[]): number }>(
-    causticLayShader(),
+    readShader(),
     ['causticShare'],
     {
       causticMap: water.causticMap,
@@ -151,7 +152,7 @@ function shareOf(held: V4, water = planned(), used = 15) {
   return { share: causticShare, reads }
 }
 
-test('the pattern is laid under the water alone, and fades out with the depth', () => {
+test('the pattern is read under the water alone, and fades out with the depth', () => {
   const { share } = shareOf([2, 2, 2, 2])
   // The eye is four metres over the water.
   assert.equal(share([0, -3.9, 0]), 1, 'above the water')
@@ -234,11 +235,36 @@ test('no program mixes a shift with a bitwise operator without parentheses, whic
   assert.match('if((used>>slice&1u)==0u)', mixed)
   assert.match('a = b & c << 2u', mixed)
   assert.doesNotMatch('if(((used>>slice)&1u)==0u)', mixed)
-  for (const shader of [
-    causticDrawShader,
-    causticReachShader,
-    causticLevelShader,
-    causticLayShader,
-  ])
+  for (const shader of [causticDrawShader, causticReachShader, causticLevelShader, readShader])
     assert.doesNotMatch(shader(), mixed)
+})
+
+test('the sun the caustics are made for is multiplied by them, at a point of the world, and no other', () => {
+  const water = planned(),
+    camera = [100, 4, -30]
+  const run = (causticView: object) =>
+    shaderRun<{ causticSunShare(layer: number, P: number[]): number }>(
+      readShader(),
+      ['causticSunShare'],
+      {
+        causticMap: water.causticMap,
+        causticView,
+        causticReach: new Uint32Array(18).fill(15),
+        causticTexture: 0,
+        causticLinear: 0,
+        textureSampleLevel: () => [2, 2, 2, 2],
+      },
+    ).causticSunShare
+  const share = run({ ...water.causticView, camera })
+  assert.ok(share(0, [100, -2, -30]) > 1.9)
+  assert.equal(share(1, [100, -2, -30]), 1)
+  // The stand-in of an image that drew none: uniforms of zeros.
+  const zero = [0, 0, 0, 0]
+  const none = { foot: zero, eye: zero, pixel: zero, level: 0, fade: 0, layer: 0, camera: zero }
+  for (const P of [
+    [0, 0, 0],
+    [0, -3, 0],
+    [2, -5, 1],
+  ])
+    assert.equal(run(none)(0, P), 1)
 })

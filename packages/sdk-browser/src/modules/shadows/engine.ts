@@ -48,7 +48,6 @@ export type {
   HairProjectionHeld,
   PagedShadowHairMasks,
 } from './pagedShadow/projection/hairProjectionPass.ts'
-export type { MaskContributor } from './pagedShadow/frame/maskContributors.ts'
 export type { PagedShadowProjectionLight } from './pagedShadow/projection/projectionPass.ts'
 export type { PerLightLights } from './pagedShadow/projection/perLightPass.ts'
 export type {

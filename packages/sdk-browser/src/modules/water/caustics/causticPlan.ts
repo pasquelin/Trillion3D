@@ -242,7 +242,7 @@ function writeWaves(plan: CausticPlan, waves: WaterSurface, origin: Float64Array
   wordsOf(map)[M.waves] = model.count
 }
 
-/** Writes what the lay reads of the view. */
+/** Writes what the reads of the map take of the view. */
 function writeView(out: Float32Array, view: CausticView, level: number, origin: Float64Array) {
   const { cam, projection, width, height } = view,
     { eye } = cam,
@@ -263,6 +263,7 @@ function writeView(out: Float32Array, view: CausticView, level: number, origin: 
   out[V.size] = width
   out[V.size + 1] = height
   for (let k = 0; k < 4; k++) words[V.rect + k] = rect[k]!
+  for (let k = 0; k < 3; k++) out[V.camera + k] = eye[k]!
   words[V.layer] = view.layer
 }
 

@@ -45,9 +45,11 @@ rank, handed by the vertex stage in a spare lane of its extras, whatever else th
 volumes' table is the water group's binding 10 and grows to what the world holds, no volume or body
 left out). The front pass draws the water's items apart in the same variant, with the table in its own group. The programs are rebuilt through the one blend rebuild (`followWaterExclusion`, `buildGranted`) when a volume appears or goes. No volume: the texts and layouts are the default's.
 
-Caustics (`thinWaterCaustics`, off by default; `modules/water/caustics/`) are a contributor to the
-suns' shadow mask (`MaskContributor`), lent to the shadow projection by the water's code
-(`waterCaustics`): no lighting program and no binding changes. `planCaustics` picks, on the CPU, the
+Caustics (`thinWaterCaustics`, off by default; `modules/water/caustics/`) are read by the sun's pass
+where it lights a pixel (`causticsReadWgsl`, `ContractKey.caustics`): its sun's share, once past
+its shadow, is multiplied by one read of a map. No pass goes over the image and the suns' mask is not
+rewritten, so it stays held while only the waves move. A program without the key is unchanged. The
+projection plans them for its first sun (`planCaustics`), on the CPU: the
 nearest `mesh.waves` the view shows, the box of its meshes and its rectangle of pixels. The map is
 two 512² windows of the rest surface round the camera (`rgba16float`, four levels), the far one three
 times wider, each with room for the pattern at four depths in its channels. The near one is 12 m wide
@@ -62,7 +64,5 @@ where the sun's rays cross the rest plane, so the mean stays 1. A floor point is
 the mean refracted ray before it is written or read: two depths then differ by the waves' slope
 alone, and blend without a double image; the contrast two blended depths lose is given back. Waves
 that stand still draw every depth once, and the map is kept; a map is drawn again only when a word it
-reads moved. The lay (`csCausticLay`) then multiplies the sun's layer
-of the mask in the water's rectangle, once the shadows are denoised, at the level the pixel's
-footprint and the sun's disk ask for. `holdKey` moves with every word, so a held projection never
-keeps an old pattern. The map and its samples weigh 14 MB a view, given back with the setting.
+reads moved. The read takes the
+level the pixel's footprint and the sun's disk ask for. The map and its samples weigh 14 MB a view, given back with the setting.

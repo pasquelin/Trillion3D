@@ -126,7 +126,6 @@ export const WATER_COMPOSITE_PASS = 'Trillion3D water composite'
 export const WATER_CAUSTICS_PASS = 'Trillion3D water caustics'
 export const WATER_CAUSTICS_REACH_PASS = 'Trillion3D water caustics reach'
 export const WATER_CAUSTICS_LEVELS_PASS = 'Trillion3D water caustics levels'
-export const WATER_CAUSTICS_LAY_PASS = 'Trillion3D water caustics lay'
 export const BLEND_ORDER_PASS = 'Trillion3D blend order and expansion'
 export const DISPLAY_MASK_PASS = 'Trillion3D display mask'
 export const DISPLAY_FILTER_PASS = 'Trillion3D display filter'
@@ -443,7 +442,6 @@ export const ENGINE_PASSES = [
   definePass({ label: WATER_CAUSTICS_PASS, stage: 'lighting', block: 'other' }),
   definePass({ label: WATER_CAUSTICS_REACH_PASS, stage: 'lighting', block: 'other' }),
   definePass({ label: WATER_CAUSTICS_LEVELS_PASS, stage: 'lighting', block: 'other' }),
-  definePass({ label: WATER_CAUSTICS_LAY_PASS, stage: 'lighting', block: 'other' }),
   definePass({ label: TRANSPARENT_COMPACTION_PASS, stage: 'transparents', block: 'other' }),
   definePass({ label: TRANSPARENT_OCCLUSION_PASS, stage: 'transparents', block: 'other' }),
   definePass({ label: HZB_OCCLUSION_PASS, stage: 'hiZ', block: 'visibility' }),
