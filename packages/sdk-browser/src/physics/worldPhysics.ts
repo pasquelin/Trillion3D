@@ -243,9 +243,9 @@ function waterFrame(s: PhysicsState, moving: boolean) {
   if (!s.water && !held) return moving
   const runs = !stands(s) && s.timeScale > 0
   if (runs) runWater(s)
-  clocked(s)
-  const seen = !held || s.carry.seen(s.water ? s.surface! : s.flat, s.sight)
-  if (seen) drawWater(s)
+  const water = clocked(s) ?? s.flat,
+    seen = !held || s.carry.seen(water, s.sight)
+  if (seen) drawWater(s, water)
   return moving || (runs && held && seen)
 }
 
