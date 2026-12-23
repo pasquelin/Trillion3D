@@ -262,7 +262,11 @@ const worldPhysicsOf = (
     options.physics,
     headless,
     modules.bindPhysics,
-    createWaterSight({ canvas, camera: () => state.camera, views, switches }),
+    createWaterSight({
+      ...{ canvas, views, switches },
+      camera: () => state.camera,
+      engine: () => runtime.explorer?.engine,
+    }),
   )
 
 /** Runs `release` on the engine of the world's open session, which asks that session an image

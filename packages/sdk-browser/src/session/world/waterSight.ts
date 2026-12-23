@@ -6,9 +6,12 @@ import type { Waves } from '../../../../sdk-core/src/fluids/waves.ts'
 import { BOX_VALUES, boxTransform } from '../../../../math/src/geometry/box.ts'
 import { frustumExcludesBox } from '../../../../math/src/geometry/frustum/box.ts'
 import { FAR_PLANE_SLOT } from '../../../../math/src/geometry/frustum/frustum.ts'
-import { createEngineCamera } from '../../camera/engineCamera.ts'
+import type { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { createEngineCamera, type EngineCamera } from '../../camera/engineCamera.ts'
 import { readCameraWorld, resolveCameraWorld, type ViewCamera } from '../../camera/world.ts'
 import type { WaterSight } from '../../physics/engine.ts'
+import type { Engine } from '../engine/types.ts'
 import { readHostBox } from '../../scene/host/world/bounds.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { copyWorldCamera } from './camera.ts'
@@ -22,6 +25,8 @@ import type { WorldSwitches } from './switches.ts'
 type SightedWorld = {
   canvas: HTMLCanvasElement
   camera: () => Camera
+  /** The engine of the open session, whose mirrors are read; none before one. */
+  engine: () => Pick<Engine, 'mirrorSight'> | undefined
   views: { mainRect(): ViewRect | undefined; sights(): readonly ViewSight[] }
   switches: Pick<WorldSwitches, 'families' | 'held'>
 }
@@ -40,10 +45,10 @@ function reachOf(waves: Waves) {
   return reach
 }
 
-/** Reads the frustum planes a view is drawn with: `page`'s camera, over `rect` of `canvas`. Its own
+/** Reads the engine camera a view is drawn with: `page`'s camera, over `rect` of `canvas`. Its own
  *  camera, engine camera and rectangle are rewritten by each view; it keeps nothing of the page's, so
  *  that a view or a camera removed since is not held here. */
-function createViewPlanes() {
+function createViewEye() {
   const session: ViewCamera = new Camera('perspective'), // as a session's own: a page's is copied onto it
     eye = createEngineCamera(),
     picture: ViewRect = { x: 0, y: 0, width: 0, height: 0 },
@@ -55,7 +60,7 @@ function createViewPlanes() {
     session._viewSet = eye.viewSet = ownSet
     // An orthographic view works out its depth range as it is drawn (`cutViewOrthoAutoPlanes`).
     if (page.projection === 'orthographic') planes.set(ANY_DEPTH, 4 * FAR_PLANE_SLOT)
-    return planes
+    return eye
   }
 }
 
@@ -74,18 +79,47 @@ function meets(planes: Float64Array, mesh: Mesh, reach: number, floor: number) {
   return !frustumExcludesBox(planes, box[0], box[1], box[2], box[3], box[4], box[5])
 }
 
-/** How the water asked about moves its meshes: whether its waves do, whether a thin water moves, by
- *  them or by its ripples, how far the waves carry a point (`reachOf`), and how far under a thin
+/** How the water asked about moves its meshes: whether its waves do, whether thin water is drawn,
+ *  whether its ripples move it, how far the waves carry a point (`reachOf`), and how far under a thin
  *  water its light patterns reach (`thinWaterCausticsDepth`). Rewritten by each ask. */
-const moved = { waved: false, thin: false, reach: 0, floor: 0 }
+const moved = { waved: false, thin: false, rippling: false, reach: 0, floor: 0 }
 
-/** Whether the frustum `planes` meets a visible one of `meshes` that moves (`moved`). */
-function shows(planes: Float64Array, meshes: ReadonlySet<Mesh>) {
+/** Whether `mesh` or a node above it is one of `hidden`. */
+function hiddenBy(hidden: readonly Object3D[], mesh: Mesh) {
+  for (let node: Object3D | null = mesh; node; node = node.parent)
+    if (hidden.includes(node)) return true
+  return false
+}
+
+/** Whether the frustum `planes` meets a visible one of `meshes` that moves (`moved`), carried by
+ *  `surface` or by no waves, and none of `hidden`, the objects the view leaves out. */
+function shows(
+  planes: Float64Array,
+  meshes: ReadonlySet<Mesh>,
+  surface: WaterSurface,
+  hidden?: readonly Object3D[],
+) {
   for (const mesh of meshes) {
-    const thin = isThin(mesh)
-    if (!(thin ? moved.thin : moved.waved) || !rootedUnder(mesh, null, true)) continue
-    if (meets(planes, mesh, moved.reach, thin ? moved.floor : 0)) return true
+    if (mesh.waves && mesh.waves !== surface) continue
+    const waved = !!mesh.waves && moved.waved,
+      thin = isThin(mesh)
+    if (!(thin ? moved.thin && (waved || moved.rippling) : waved)) continue
+    if (!rootedUnder(mesh, null, true) || (hidden?.length && hiddenBy(hidden, mesh))) continue
+    if (meets(planes, mesh, waved ? moved.reach : 0, thin ? moved.floor : 0)) return true
   }
+  return false
+}
+
+/** Whether a mirror the main view `main` sees shows one of `meshes` move (`shows`): the views beside
+ *  it have none. A world without mirrors is one read. */
+function mirrored(
+  engine: Pick<Engine, 'mirrorSight'> | undefined,
+  main: EngineCamera,
+  meshes: ReadonlySet<Mesh>,
+  surface: WaterSurface,
+) {
+  for (let at = 0, seen; (seen = engine?.mirrorSight(at, main)) !== undefined; at++)
+    if (seen && shows(seen.planes, meshes, surface, seen.hidden)) return true
   return false
 }
 
@@ -95,30 +129,34 @@ function shows(planes: Float64Array, meshes: ReadonlySet<Mesh>) {
  * a thin water by its fine ripples too — the light patterns on its floor follow either —; a thin
  * water nothing draws, its module or its setting off, does not. It is seen where the frustum of the
  * main view, or of a view beside it, meets its box, grown by what the waves carry it and down to
- * the floor its light patterns fall on. Asked at each
+ * the floor its light patterns fall on; or of what a mirror of the main view shows. Asked at each
  * frame of a world of water alone: a view's planes are read once, whatever its meshes, and what reads
  * them is made by the first ask.
  */
-export function createWaterSight({ canvas, camera, views, switches }: SightedWorld): WaterSight {
+export function createWaterSight(world: SightedWorld): WaterSight {
+  const { canvas, camera, engine, views, switches } = world
   const { thinWater } = switches.families
-  let planesOf: ReturnType<typeof createViewPlanes> | undefined
+  let eyeOf: ReturnType<typeof createViewEye> | undefined
   const rippling = () =>
     thinWater.get('thinWaterRipples') &&
     thinWater.get('thinWaterRipplesStrength') > 0 &&
     thinWater.get('thinWaterRipplesSpeed') > 0
   const thinDrawn = () => switches.held.waterGate?.drawn !== false && thinWater.get('thinWater')
-  return (meshes, { waveModel }) => {
-    const waved = waveModel.crest > 0,
-      thinMoves = thinDrawn() && (waved || rippling())
-    if (!waved && !thinMoves) return false
-    planesOf ??= createViewPlanes()
-    moved.waved = waved
-    moved.thin = thinMoves
+  return (meshes, surface) => {
+    const { waveModel } = surface
+    moved.waved = waveModel.crest > 0
+    moved.thin = thinDrawn()
+    moved.rippling = moved.thin && rippling()
+    if (!moved.waved && !moved.rippling) return false
+    eyeOf ??= createViewEye()
     moved.reach = reachOf(waveModel)
     moved.floor = thinWater.get('thinWaterCaustics') ? thinWater.get('thinWaterCausticsDepth') : 0
-    if (shows(planesOf(camera(), canvas, views.mainRect()), meshes)) return true
+    const main = eyeOf(camera(), canvas, views.mainRect())
+    if (shows(main.planes, meshes, surface) || mirrored(engine(), main, meshes, surface))
+      return true
     for (const sight of views.sights())
-      if (shows(planesOf(sight.camera, sight.canvas, sight.viewport), meshes)) return true
+      if (shows(eyeOf(sight.camera, sight.canvas, sight.viewport).planes, meshes, surface))
+        return true
     return false
   }
 }
