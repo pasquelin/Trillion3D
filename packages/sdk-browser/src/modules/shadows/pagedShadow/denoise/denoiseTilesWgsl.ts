@@ -27,6 +27,10 @@ import {
   PACKED_WORDS,
   PENUMBRA_REACH,
   PENUMBRA_REACH_STEPS,
+  PENUMBRA_SIZE_BITS,
+  PENUMBRA_SIZE_OCTAVES,
+  PENUMBRA_SIZE_STEPS,
+  PENUMBRA_SUNS,
   TILE_BINDING,
 } from './denoiseWgsl.ts'
 import {
@@ -80,6 +84,8 @@ fn pagedShadowDenoiseMark(@builtin(global_invocation_id) gid:vec3u){
 }
 /** The byte of the sun k in the word w: its penumbra's reach in the tile, in steps of a pixel. */
 fn dnReachOf(w:u32,k:u32)->u32{return (w>>(8u*k))&255u;}
+/** The size of the penumbra of the sun k in a tile's first word (\`PENUMBRA_SIZE_STEPS\`), past its bits of light. */
+fn dnSizeOf(w:u32,k:u32)->u32{return (w>>(${PENUMBRA_SUNS}u+${PENUMBRA_SIZE_BITS}u*k))&${2 ** PENUMBRA_SIZE_BITS - 1}u;}
 /** The words of a group's tiles and of those within \`DN_REACH_TILES\` of them, read once for all its lanes, and whether a penumbra of
  *  one reaches anywhere: a tile's own window holds 81 of them, a group's 256 for its 64 tiles. */
 const DN_REACH_TILES:i32=${PENUMBRA_REACH / DENOISE_GROUP};
@@ -97,28 +103,41 @@ fn dnWindowLoad(group:vec2i,lane:u32){
  }
 }
 /** The reach of the penumbras over the group's tile \`tile\`, a byte a sun: the largest of the tiles of its window whose own comes to
- *  it, over the pixels between the two; none for a sun of which no tile of the window keeps a light to spread. */
-fn dnPenumbraReach(tile:vec2i)->u32{
- var reach=vec4u(0u);
- var lit=0u;
+ *  it, over the pixels between the two; none for a sun of which no tile within that reach keeps a light to spread. A penumbra lies
+ *  in the strip its disk sweeps along the light (\`dn.suns\`), as wide each way as the size its tile keeps: a sun low over the ground
+ *  lists no tile beside it. */
+fn dnPenumbraReach(tile:vec2i,at:vec2i)->u32{
+ var size=vec4u(0u);
+ var reach=vec4f(0.0);
+ var light=vec4f(1e9);
+ // The light's direction in the screen at the tile, a sun, and how far the tile and another span across it.
+ var ways:array<vec2f,${PENUMBRA_SUNS}>;
+ for(var k=0u;k<${PENUMBRA_SUNS}u;k++){
+  let way=dn.suns[k].xy-(vec2f(at)+0.5)*f32(DN_TILE)*dn.suns[k].z;
+  ways[k]=way/max(length(way),1e-6);
+ }
  for(var y=-DN_REACH_TILES;y<=DN_REACH_TILES;y++){
   for(var x=-DN_REACH_TILES;x<=DN_REACH_TILES;x++){
-   let at=tile+vec2i(x,y)+vec2i(DN_REACH_TILES);
-   let w=dnWindow[at.y*DN_WINDOW+at.x];
-   lit|=w.x;
-   if(w.y==0u){continue;}
+   let held=tile+vec2i(x,y)+vec2i(DN_REACH_TILES);
+   let w=dnWindow[held.y*DN_WINDOW+held.x];
    let gap=length(vec2f(max((abs(vec2i(x,y))-vec2i(1))*DN_TILE+vec2i(1),vec2i(0))))*DN_REACH_STEPS;
    for(var k=0u;k<4u;k++){
-    let r=dnReachOf(w.y,k);
-    if(r>0u&&f32(r)>=gap){reach[k]=max(reach[k],r);}
+    if((w.x&(1u<<k))!=0u){light[k]=min(light[k],gap);}
+    let r=f32(dnReachOf(w.y,k));
+    if(!(r>0.0&&r>=gap)){continue;}
+    let across=abs(f32(x)*ways[k].y-f32(y)*ways[k].x)-abs(ways[k].x)-abs(ways[k].y);
+    let held=dnSizeOf(w.x,k);
+    if(across*f32(DN_TILE)>exp2(f32(held)/${PENUMBRA_SIZE_STEPS}.0-${PENUMBRA_SIZE_OCTAVES}.0)){continue;}
+    size[k]=max(size[k],held);
+    reach[k]=max(reach[k],r);
    }
   }
  }
  var word=0u;
- for(var k=0u;k<4u;k++){if((lit&(1u<<k))!=0u){word=word|(reach[k]<<(8u*k));}}
+ for(var k=0u;k<4u;k++){if(light[k]<=reach[k]){word=word|(size[k]<<(8u*k));}}
  return word;
 }
-/** The marks of the suns' penumbra: a tile is listed where one reaches it, and its flag is the reach of each sun's. */
+/** The marks of the suns' penumbra: a tile is listed where one reaches it, and its flag is the size of each sun's. */
 @compute @workgroup_size(${DENOISE_GROUP},${DENOISE_GROUP},1)
 fn pagedShadowPenumbraMark(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) lane:vec3u,@builtin(local_invocation_index) index:u32){
  dnWindowLoad(vec2i(group.xy),index);
@@ -127,7 +146,7 @@ fn pagedShadowPenumbraMark(@builtin(workgroup_id) group:vec3u,@builtin(local_inv
  if(t.x>=dnTilesX()||t.y>=dnTilesY()){return;}
  let at=u32(t.y*dnTilesX()+t.x);
  var reach=0u;
- if(atomicLoad(&dnWindowReach)!=0u){reach=dnPenumbraReach(vec2i(lane.xy));}
+ if(atomicLoad(&dnWindowReach)!=0u){reach=dnPenumbraReach(vec2i(lane.xy),t);}
  dnFlags[at]=reach;
  if(reach!=0u){
   let slot=atomicAdd(&dnCounter,1u);

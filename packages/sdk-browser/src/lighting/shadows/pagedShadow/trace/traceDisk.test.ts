@@ -78,14 +78,22 @@ function mapOf(sheets: Sheet[], slope = [0, 0], absent: (page: number[]) => bool
   return {
     /** The texels of the pool read so far. */
     texels: () => texels,
-    /** The disk's read at the pixel point (x, y), its half lines turned and slid by `noise`, in a tile of `reach` pixels at least. */
-    disk: (x: number, y: number, noise: readonly number[] = PAGED_SHADOW_DISK_STILL, reach = 0) =>
-      run.pagedShadowSunDisk(
-        map,
-        at(x, y),
-        [0, 0, 1],
-        [Math.max(farthest, above(reach)), TANGENT, ...noise],
-      ),
+    /** The disk's read at the pixel point (x, y), its half lines turned and slid by `noise`, in a tile of `reach` pixels at least; with
+     *  `held`, its ellipse held to a share of that reach along an axis, an angle of the map. */
+    disk: (
+      x: number,
+      y: number,
+      noise: readonly number[] = PAGED_SHADOW_DISK_STILL,
+      reach = 0,
+      held?: readonly [share: number, axis: number],
+    ) =>
+      run.pagedShadowSunDisk(map, at(x, y), [0, 0, 1], {
+        farthest: Math.max(farthest, above(reach)),
+        tangent: TANGENT,
+        noise,
+        axis: held ? [Math.cos(held[1]), Math.sin(held[1]), 0] : [0, 0, 0],
+        held: held ? [held[0], 1] : [1, 1],
+      }),
     filtered: (x: number, y: number) =>
       run.pagedShadowSunFiltered(map, at(x, y), [0, 0, 1], true).shadowFactor,
   }
@@ -267,6 +275,85 @@ test('a texel of no page is neither light nor shadow: the share is of the disk t
   const dark = mapOf([{ reach: 12, covers: () => true }], [0, 0], absent)
   assert.equal(dark.disk(127, 128).shadowFactor, 0)
   assert.equal(mapOf([], [0, 0], () => true).disk(128, 128).shadowFactor, 1)
+})
+
+/** The mean of the images' reads at the pixel point (x, y) of `map`, in a tile of a penumbra of `reach` pixels. */
+const averaged = (map: ReturnType<typeof mapOf>, x: number, y: number, reach: number) =>
+  NOISES.reduce((sum, n) => sum + map.disk(x, y, n, reach).shadowFactor, 0) / NOISES.length
+
+test('a page absent past the penumbra of a low occluder darkens none of it, however wide the penumbra of its tile', () => {
+  // The pages from 128 on are absent, 2 to 16 pixels past the edge on its lit side; the occluder's own penumbra is one pixel.
+  const absent = ([x]: number[]) => x! >= 2
+  for (const past of [2, 4, 8, 16]) {
+    const edge = 128 - past
+    for (const sheets of [
+      [{ reach: 1, covers: left(edge) }],
+      [
+        { reach: 1, covers: left(edge) },
+        { reach: 20, covers: left(edge - 30) },
+      ],
+    ]) {
+      const [whole, cut] = [mapOf(sheets), mapOf(sheets, [0, 0], absent)]
+      for (const x of [edge - 0.5, edge, edge + 0.5]) {
+        const [held, all] = [averaged(cut, x, 100, 32), averaged(whole, x, 100, 32)]
+        assert.ok(Math.abs(held - all) < 0.03, `${past} past, ${x - edge}: ${held} for ${all}`)
+      }
+    }
+  }
+})
+
+test('a few texels at the rim of a disk whose other pages are absent hide no more than a part of it', () => {
+  // The receiver's own page is absent, and all but the one from 128 on, 24 pixels away.
+  const map = mapOf([{ reach: 32, covers: () => true }], [0, 0], ([x]) => x! < 2)
+  for (const noise of NOISES) {
+    const { shadowFactor } = map.disk(104, 100, noise, 32)
+    assert.ok(shadowFactor > 0.5, `${shadowFactor}`)
+  }
+})
+
+test('a narrow occluder low in the tile of a wide penumbra is met by the first round of texels', () => {
+  for (const [size, own, at] of [
+    [1.5, 2, 7 / 8],
+    [1, 1.5, 7 / 8],
+  ] as const) {
+    const sheets = [
+      { reach: own, covers: (x: number, y: number) => Math.hypot(x - 128.2, y - 128.3) < size },
+    ]
+    const x = 128.2 + at * own
+    const [read, truth] = [averaged(mapOf(sheets), x, 128.3, 32), exact(sheets, x, 128.3)]
+    assert.ok(Math.abs(read - truth) < 0.13, `${size}, own ${own}: ${read} for ${truth}`)
+  }
+})
+
+test('a disk held along one axis, a low sun’s, keeps each occluder’s own width across it, and a low occluder’s circle', () => {
+  const REACH = 32
+  for (const share of [0.5, 0.2, 0.06])
+    for (const axis of [0, 1.1])
+      for (const own of [2, 6, 20])
+        for (const facing of [axis, axis + Math.PI / 2, axis + 0.7]) {
+          const [cos, sin] = [Math.cos(facing), Math.sin(facing)]
+          const covers = (x: number, y: number) => (x - 128) * cos + (y - 128) * sin < 0
+          const map = mapOf([{ reach: own, covers }])
+          const [long, wide] = [Math.min(own, share * REACH), own]
+          const [a, b] = [Math.cos(axis), Math.sin(axis)]
+          const width = Math.hypot(long * (a * cos + b * sin), wide * (b * cos - a * sin))
+          let off = 0
+          for (const t of [-0.8, -0.4, 0, 0.4, 0.8]) {
+            const [x, y] = [128 + t * width * cos, 128 + t * width * sin]
+            const truth =
+              DISK.filter(
+                ([p, q]) =>
+                  !covers(x + p * long * a - q * wide * b, y + p * long * b + q * wide * a),
+              ).length / DISK.length
+            const read =
+              NOISES.reduce(
+                (sum, n) => sum + map.disk(x, y, n, REACH, [share, axis]).shadowFactor,
+                0,
+              ) / NOISES.length
+            off += Math.abs(read - truth) / 5
+          }
+          assert.ok(off < 0.06, `${share} along ${axis}, own ${own}, edge ${facing}: ${off}`)
+        }
 })
 
 test('an oblique receiver never shadows itself, whatever the half lines’ turn', () => {

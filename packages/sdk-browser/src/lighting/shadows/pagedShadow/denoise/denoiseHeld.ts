@@ -33,8 +33,8 @@ export const DENOISE_FORMAT: Record<DenoiseKind, GPUTextureFormat> = {
 /** Whether a kind's mask is the suns' array, a layer a sun. */
 export const sunsArray = (kind: DenoiseKind) => kind === 'sun'
 
-/** The words of the filter's uniform (`DenoiseParams`): eight vectors of four. */
-export const DENOISE_PARAM_WORDS = 32
+/** The words of the filter's uniform (`DenoiseParams`): twelve vectors of four, the last four the suns' of the penumbra's marks. */
+export const DENOISE_PARAM_WORDS = 48
 
 /** @internal The stats of a tile are two words: the bits of what is above 0 and of what is below
  *  1. Read by name by `denoise.test.ts`. */

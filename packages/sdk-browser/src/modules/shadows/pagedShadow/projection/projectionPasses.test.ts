@@ -40,7 +40,7 @@ test('the suns’ pass stores a layer a sun under the uniform sun count, and not
   // rect's too, by one barrier past the lights, where the frame draws a penumbra (`tiled`): no lane waits for another between two of them.
   assert.match(
     entry,
-    /if\(r\.rayCount>0u&&r\.shadowFactor<1\.0\)\{reach=pagedShadowPenumbraReach\(k,r\.occluderDistance,pixel\.shifted,pixel\.info\.worldNormal\);\}\n {3}pagedShadowTileNote\(k,held,reach\);\n {2}\}\n \}\n \}\n/,
+    /if\(r\.rayCount>0u&&r\.shadowFactor<1\.0\)\{\n {4}let unit=pagedShadowPenumbraOf\(k,pixel\.shifted,pixel\.info\.worldNormal\);\n {4}reach=max\(r\.occluderDistance,0\.0\)\*vec2f\(unit\.major,unit\.facing\);\n {3}\}\n {3}pagedShadowTileNote\(k,held,reach\.x,reach\.y\);\n {2}\}\n \}\n \}\n/,
   )
   assert.match(entry, /\}\n if\(tiled\)\{pagedShadowTileStore\(groupId\.xy,groupIndex\);\}\n\}$/)
   assert.doesNotMatch(entry, /return;/, 'every lane reaches the barrier')
