@@ -17,7 +17,7 @@ type BloomPrograms = Awaited<ReturnType<typeof createBloomPrograms>>
  *  given back by `drop`. */
 function createMethodSlot<Method extends { dispose(): void }>(make: () => Method) {
   let held: Method | undefined
-  return {
+  return joined({
     ask: () => (held ??= make()),
     drop() {
       held?.dispose()
@@ -26,7 +26,7 @@ function createMethodSlot<Method extends { dispose(): void }>(make: () => Method
     get held() {
       return held
     },
-  }
+  })
 }
 
 /**
