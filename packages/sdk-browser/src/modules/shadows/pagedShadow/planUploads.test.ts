@@ -98,6 +98,7 @@
 // here, the word 0), grew by it; the descent writes the word its own (`descentOcclusion`: the first rank its maps' pyramid did not see,
 // 0 here, which no pyramid is kept for), and every other buffer — the plan, the marking, the projections, the lights, the render
 // parameters, the next maps — kept, word for word, every frame.
+// Retaken when `shadowInvalidateOnLodDelta` came on by default (#1728): the uniforms' word for it is 1; with the setting off, the digests of before.
 // Nothing else moves them: the throttle is off here.
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import test from 'node:test'
@@ -106,14 +107,14 @@ import { planFrames, randomWorld } from './planFrames.fixture.ts'
 
 const DIGESTS: Record<number, string[]> = {
   1: [
-    '72790923644cc6df762f74e54a4934f20f44af107862694b97b51f082aa3a20c',
-    '24c344060c6b04fc6547c3722e499cab1d1b5dd206f98d2b57bc3f101c01bd41',
-    'c3e1fb8f0236d502d1dc79a3f9fcddd6533672688409090361e3c1734612f59e',
+    '2f491f784568b82123b641397ca2ab8d1d3cd87d775118610eea3e503bee5930',
+    '619eeb8f4aff66f7adf1c3337f1146dd937bfe91e145775321f3fcb270f989a2',
+    'cd812f011f1c99df47767e9510da4e4c2660ed95bb4c83393c8d0907b64c138c',
   ],
   2: [
-    '932c4fe303fc8fce8af4e0767b0b733d8cc815e6ae036a1688afd6cce19c78ab',
-    'cbe6a15451cb2db77d845d955c0f80b47949ea4fab078d406ee07865a99ccfbd',
-    '45a8dbd153132c248c27b2652811862815d3f2ea5f1a369c43aeca36d33b6817',
+    'd7e4f6c885a38d4231b090c6d06e751619d8f4b5e1341949d659a8b03da4cd0e',
+    'decee71213844a31e9a5c62934a9057f55979732703b080f81b49870756f1dea',
+    'd07e8454ce3528f984ec5ff78581fbe9ff6799b2d9b5884811344a183c410200',
   ],
 }
 

@@ -121,6 +121,8 @@ export function settledRt() {
       store: { count: 0, epoch: 1, environment: { exposure: 1 }, simple: noSimpleLights() },
       // The declared lights' buffer the lit program binds (`directLightResources`, `preparePages.ts`).
       buffer: {} as GPUBuffer,
+      // Every arrival of finer clusters told to the shadow pages (`shadowsFollowFiner`).
+      finer: { owed: false },
     },
     bounce: { probes: undefined as unknown },
     capture: { capturing: false, capturePending: false },

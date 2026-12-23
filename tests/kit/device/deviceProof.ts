@@ -70,18 +70,25 @@ export function runAccumulation(
   })
 }
 
-/** Records the label of every render and compute pass `device` encodes from now on, until
- *  `restore` gives the device its own `createCommandEncoder` back. */
+/** Records the label of every render and compute pass `device` encodes from now on, and how many of each
+ *  (`counts`, by `render <label>` and `compute <label>`), until `restore` gives the device its own
+ *  `createCommandEncoder` back. */
 export function recordPassLabels(device: GPUDevice) {
-  const labels = new Set<string>()
+  const labels = new Set<string>(),
+    counts = new Map<string, number>()
+  const note = (kind: string, label = '') => {
+    labels.add(label)
+    const name = `${kind} ${label}`
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
   const create = device.createCommandEncoder.bind(device)
   device.createCommandEncoder = (descriptor) => {
     const encoder = create(descriptor),
       render = encoder.beginRenderPass.bind(encoder),
       compute = encoder.beginComputePass.bind(encoder)
-    encoder.beginRenderPass = (pass) => (labels.add(pass.label ?? ''), render(pass))
-    encoder.beginComputePass = (pass) => (labels.add(pass?.label ?? ''), compute(pass))
+    encoder.beginRenderPass = (pass) => (note('render', pass.label), render(pass))
+    encoder.beginComputePass = (pass) => (note('compute', pass?.label), compute(pass))
     return encoder
   }
-  return { labels, restore: () => void (device.createCommandEncoder = create) }
+  return { labels, counts, restore: () => void (device.createCommandEncoder = create) }
 }
