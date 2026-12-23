@@ -73,9 +73,14 @@ async function worldCopies(
   pages: readonly PageRec[],
 ) {
   const copies = pagedBlendCopiesOf(roots, rt.setup.pagedBlendCopies).sort(byRenderOrder)
-  if (!copies.length || (await prepareBlendGrowth(rt, rt.gpu.device!, copies, pages))) return copies
-  dropCopies(rt, roots)
-  return undefined
+  let ready = !copies.length
+  try {
+    ready ||= await prepareBlendGrowth(rt, rt.gpu.device!, copies, pages)
+  } finally {
+    // Refused or thrown: no join takes them.
+    if (!ready) dropCopies(rt, roots)
+  }
+  return ready ? copies : undefined
 }
 
 /** The copies of `roots`, of a join refused, held no more. Each join places its actors in worlds of
