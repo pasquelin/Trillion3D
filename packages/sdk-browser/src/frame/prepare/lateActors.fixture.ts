@@ -57,6 +57,8 @@ export async function joining(t: TestContext, surfaces: readonly PageSurface[] =
   const join = async (first?: () => Promise<void>) => {
     let settled = false
     const joined = addWebgpuWorldRoots(rt, roots).finally(() => (settled = true))
+    // Its refusal is the caller's to read, once the images drawn meanwhile end.
+    joined.catch(() => undefined)
     await first?.()
     while (!settled) await image()
     // Its roots wait for the cut made over them.
