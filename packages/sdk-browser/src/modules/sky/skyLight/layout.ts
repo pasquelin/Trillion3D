@@ -40,10 +40,9 @@ export const CLOUD_FACE_USAGE = TEXTURE_BINDING | STORAGE_BINDING
 
 /** The states of the sliced capture (`schedule.ts`). */
 export const TIME_SLICE_COUNT = 12
-/** `vec4`s of the harmonics' buffer: the light's seven. */
+/** `vec4`s of the harmonics' buffer: the light's seven, and past them, where a mirror reads it, the seven of the light held as the view probes
+ *  hold a ray (`cappedIrradiance.ts`). */
 export const IRRADIANCE_VECTORS = 7
-/** The first of the seven vectors of the light held as the view probes hold a ray (`cappedIrradiance.ts`), past the light's own in its set. */
-export const CAPPED_IRRADIANCE_FIRST = IRRADIANCE_VECTORS
 /** The harmonics' buffer holds a set for each filtered cube (the cubes the real-time capture takes turns
  *  in, or a specified cubemap and the cube it blends to), each at a multiple of the 256 bytes a storage
  *  binding's offset is a multiple of: `HARMONICS_SET_VECTORS` vec4s apart. */
