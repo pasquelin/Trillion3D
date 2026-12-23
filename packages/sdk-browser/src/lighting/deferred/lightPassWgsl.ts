@@ -14,6 +14,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { MODEL_FLAG } from '../../materials/surface/surfaceModelWord.ts'
 import {
   DEFERRED_BINDINGS,
+  DEFERRED_CAUSTIC_BINDINGS,
   DEFERRED_CLOUD_SHADOW_BINDINGS,
   DEFERRED_CONTACT_BEND_BINDINGS,
   DEFERRED_LIGHT_PATTERN_BINDINGS,
@@ -107,11 +108,16 @@ export const withContactBend = (bindings: LightingBindings, key: ContractKey): L
 export const withVolumeShadow = (bindings: LightingBindings, key: ContractKey): LightingBindings =>
   key.volumeShadow ? { ...bindings, volumeShadow: DEFERRED_BINDINGS.volumeShadow } : bindings
 
+/** The bindings `bindings` with the caustics of the water (`ContractKey.caustics`): the sun's pass alone, its sun multiplied by them. */
+const withWaterCaustics = (bindings: LightingBindings, key: ContractKey): LightingBindings =>
+  key.caustics ? { ...bindings, waterCaustics: DEFERRED_CAUSTIC_BINDINGS } : bindings
+
 /** The strands' samples' lighting (`../../modules/hair/hairLightWgsl.ts`): the local lights' bindings with the sun's field shadow and the clouds' shade the suns of the cell are lit with, so that a strand reads what a surface reads; the masks
- *  bound at the shadows' ranks are the strands' own. */
+ *  bound at the shadows' ranks are the strands' own, the toon buffer none (`hairLayoutEntries`). */
 export const HAIR_LIGHT_BINDINGS: LightingBindings = {
   ...VISIBILITY_BINDINGS,
   cloudShadow: DEFERRED_CLOUD_SHADOW_BINDINGS,
+  toon: undefined,
 }
 
 /** The sum of the directional lights of the scene on a pixel, in the order of their ranks. */
@@ -258,12 +264,16 @@ export function sunPassWgsl(key: ContractKey, tileClass: TileClass, furnace = fa
   return wgslBlock(
     `sunPassWgsl(${variantLabel(lights)}, ${tileClass}${furnace ? ', furnace' : ''})`,
     [
-      lightingBase(withVolumeShadow(withContactBend(SUN_BINDINGS, lights), lights), lights, {
-        narrow: key.narrow,
-        environment: false,
-        slices: false,
-        cut,
-      }),
+      lightingBase(
+        withWaterCaustics(withVolumeShadow(withContactBend(SUN_BINDINGS, lights), lights), lights),
+        lights,
+        {
+          narrow: key.narrow,
+          environment: false,
+          slices: false,
+          cut,
+        },
+      ),
       ...head,
       LIGHTS_BINDING_WGSL,
       SUN_RANKS_BINDING_WGSL,

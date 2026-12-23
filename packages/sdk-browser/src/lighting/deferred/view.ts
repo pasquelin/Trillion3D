@@ -3,8 +3,8 @@
  * the camera, the viewport — size, raw-output flag, sharpening strength —, the background, the
  * contract's light parameters, the TAA jitter, the composition's source (`writeSource`), the
  * lighting term a view shows (`writeLightView`), how the ambient occlusion is applied
- * (`writeAmbientOcclusion`), how the view probes' history is read (`writeViewProbes`) and what the
- * contact shadows' rays project by (`writeContactShadows`) and the look of the light a surface reflects (`writeReflectionLook`). One
+ * (`writeAmbientOcclusion`), how the view probes' history is read (`writeViewProbes`) and what a
+ * point is projected by (`writeProjection`) and the look of the light a surface reflects (`writeReflectionLook`). One
  * buffer, one packed array, written once per image; its words are those of `VIEW_LAYOUT`, which
  * makes the shader's struct.
  */
@@ -204,10 +204,10 @@ function termWrites({ device, buffer, packed }: ViewBuffer) {
       QUAD[3] = mode
       writeWords(device, buffer, packed, AT.viewProbes, QUAD)
     },
-    /** What the lit passes' contact shadows' rays read of the view (`VIEW_LAYOUT`): the matrix the surfaces
-     *  were drawn with, and the camera's forward axis with the tangent of half its vertical field (1
+    /** What the contact shadows' rays, and every pass that takes a point's clip w or its depth along the view, read of
+     *  the view (`VIEW_LAYOUT`): the matrix the surfaces were drawn with, and the camera's forward axis with the tangent of half its vertical field (1
      *  under an orthographic camera). Their words alone are written, when they change. */
-    writeContactShadows(viewProjection: ArrayLike<number>, contact: ArrayLike<number>) {
+    writeProjection(viewProjection: ArrayLike<number>, contact: ArrayLike<number>) {
       writeWords(device, buffer, packed, AT.viewProjection, viewProjection)
       writeWords(device, buffer, packed, AT.contact, contact)
     },

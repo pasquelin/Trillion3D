@@ -7,12 +7,15 @@ import {
   GPU_WARMUP_WORK_SCALE,
   boundedWorkScale,
   checkBenchmarkOptions,
+  CPU_CLOCK_STEP,
+  fastestRun,
   iterationWorkScale,
   steppedWorkScale,
   timerStep,
   weightedPerfIndex,
   type BenchmarkMeasure,
 } from '../../../../sdk-core/src/modules/benchmark/hardwareBenchmark.ts'
+import type { CpuRun } from './benchmarkWorker.ts'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { probeWorldDevice } from '../../api/capability/worldReady.ts'
@@ -45,16 +48,16 @@ const pageClock = () => performance.now()
 
 const f = Math.fround
 
-/** One run of processor test `method` in `worker`: its seconds; refused if the worker fails or the
- *  run is stopped, its wait on the stop let go once it answers (`waited`). */
+/** One run of processor test `method` in `worker`: its pieces' seconds and its clock's step; refused if the
+ *  worker fails or the run is stopped, its wait on the stop let go once it answers (`waited`). */
 function processorRun(worker: Worker, method: number, signal?: AbortSignal) {
   signal?.throwIfAborted()
-  const answer = new Promise<number>((resolve, reject) => {
+  const answer = new Promise<CpuRun>((resolve, reject) => {
     const failed = (event: Event) => {
       event.preventDefault()
       reject(new Error('HARDWARE_BENCHMARK_WORKER: the processor tests did not run'))
     }
-    worker.onmessage = (event) => resolve((event.data as { total: number }).total)
+    worker.onmessage = (event) => resolve(event.data as CpuRun)
     worker.onerror = failed
     worker.onmessageerror = failed
     worker.postMessage(method)
@@ -64,8 +67,8 @@ function processorRun(worker: Worker, method: number, signal?: AbortSignal) {
 
 /** The processor index at `workScale`: each test run `workScale` times in the worker, in order, or
  *  as many times as its share of `CPU_MILLISECONDS` from `started` on `clock` holds, once at least,
- *  its time per run the mean of those it ran; `null` where the worker does not run, which no level
- *  reads. */
+ *  its time that of a run at its fastest piece's speed (`fastestRun`); `null` where the worker does
+ *  not run or its clock is too coarse (`CPU_CLOCK_STEP`), which no level reads. */
 async function measureProcessor(
   workScale: number,
   start: () => Worker,
@@ -83,13 +86,12 @@ async function measureProcessor(
     const measures: BenchmarkMeasure[] = []
     for (let method = 0; method < CPU_METHODS.length; method++) {
       const ends = started + (CPU_MILLISECONDS * (method + 1)) / CPU_METHODS.length
-      let total = 0,
-        runs = 0
-      while (runs < workScale && (runs === 0 || clock() < ends)) {
-        total += await processorRun(worker, method, signal)
-        runs++
-      }
-      measures.push({ total, normalized: total / runs })
+      const { pieces, step } = await processorRun(worker, method, signal)
+      if (step > CPU_CLOCK_STEP) return null
+      const runs = [pieces]
+      while (runs.length < workScale && clock() < ends)
+        runs.push((await processorRun(worker, method, signal)).pieces)
+      measures.push(fastestRun(runs, step))
     }
     return weightedPerfIndex(CPU_METHODS, measures)
   } catch (error) {

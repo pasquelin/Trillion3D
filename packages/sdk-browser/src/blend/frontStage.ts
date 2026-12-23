@@ -16,7 +16,7 @@ import type { Clipping } from '../gpu/core/clipDistances.ts'
 import type { SurfaceProgram } from '../materials/graph/surfaceProgram.ts'
 import { NO_WPO, type WpoSet } from '../materials/graph/wpoProgram.ts'
 import { emptyLayout } from './transmission/distortionGroups.ts'
-import { waterTableLayout } from '../modules/water/engine.ts'
+import { frontRipplesLayout, waterTableLayout } from '../modules/water/engine.ts'
 import { PLAIN_VARIANT, type BlendVariant } from './variant.ts'
 
 /** What a front pass of the transparents `items` writes (`FrontOutputs`): nothing past the covering
@@ -59,6 +59,7 @@ export function createFrontStages(
 ) {
   const sets: FrontStagePipelines[] = [],
     cutSets: FrontStagePipelines[] = []
+  const ripples = world.ripples === true
   const split = !holdsColorTargets(
     device.limits,
     FRONT_OUTPUTS[3].map(({ format }) => format),
@@ -68,21 +69,30 @@ export function createFrontStages(
       const module = moduleOf(() =>
         device.createShaderModule({
           label: 'Trillion3D front stage',
-          code: blendFrontShader(outputs, clipping, graphs, offsets, cut, shaded),
+          code: blendFrontShader(outputs, clipping, graphs, offsets, cut, shaded, ripples),
         }),
       )
-      return frontCulls(device, module, 'fsFront', FRONT_OUTPUTS[outputs], outputs, cut, true)
+      return frontCulls(
+        device,
+        module,
+        'fsFront',
+        FRONT_OUTPUTS[outputs],
+        outputs,
+        cut,
+        ripples,
+        true,
+      )
     }
     const module = moduleOf(() =>
       device.createShaderModule({
         label: 'Trillion3D front stage',
-        code: blendFrontSplitShader(clipping, graphs, offsets, cut, shaded),
+        code: blendFrontSplitShader(clipping, graphs, offsets, cut, shaded, ripples),
       }),
     )
     const [surface, base] = FRONT_SPLIT_OUTPUTS
     return splitStage(
-      frontCulls(device, module, 'fsFront', surface, 3, cut, true),
-      frontCulls(device, module, 'fsFrontBase', base, 3, cut, false, EQUAL_DEPTH),
+      frontCulls(device, module, 'fsFront', surface, 3, cut, ripples, true),
+      frontCulls(device, module, 'fsFrontBase', base, 3, cut, ripples, false, EQUAL_DEPTH),
     )
   }
   // The set of the variant that cuts the water's surface exists where the programs are the variant for a world with exclusion volumes;
@@ -100,10 +110,16 @@ const EQUAL_DEPTH = { format: DEPTH_FORMAT, depthCompare: 'equal' } as const
 
 /** The groups a front stage of `outputs` binds past the items': the pass that lights the layer
  *  marks the tiles it writes (`FrontTiles`), through a group of its own; the variant that cuts the
- *  water's surface (`cut`) its table's. */
-const frontGroupsOf = (device: GPUDevice, outputs: FrontOutputs, cut: boolean) => [
-  ...(outputs === 3 ? [frontTileLayout(device)] : cut ? [emptyLayout(device)] : []),
-  ...(cut ? [waterTableLayout(device)] : []),
+ *  water's surface (`cut`) its table's; with `ripples`, the fine ripples' after them, an empty group at each place left. */
+const frontGroupsOf = (
+  device: GPUDevice,
+  outputs: FrontOutputs,
+  cut: boolean,
+  ripples: boolean,
+) => [
+  ...(outputs === 3 ? [frontTileLayout(device)] : cut || ripples ? [emptyLayout(device)] : []),
+  ...(cut ? [waterTableLayout(device)] : ripples ? [emptyLayout(device)] : []),
+  ...(ripples ? [frontRipplesLayout(device)] : []),
 ]
 
 /** The culls of `module`'s fragment `entryPoint` writing `written`, on the groups of `outputs`, its depth written where `write`
@@ -115,6 +131,7 @@ const frontCulls = (
   written: readonly FragmentOutput[],
   outputs: FrontOutputs,
   cut: boolean,
+  ripples: boolean,
   write: boolean,
   depth?: typeof EQUAL_DEPTH,
 ) =>
@@ -124,7 +141,7 @@ const frontCulls = (
       const made = module()
       const fragment = { module: made, entryPoint, targets: fragmentTargets(written) }
       const layout = radianceMarkBlendLayout(device)
-      const groups = frontGroupsOf(device, outputs, cut)
+      const groups = frontGroupsOf(device, outputs, cut, ripples)
       return stageDescriptors(device, made, layout, fragment, write, groups, depth)
     },
     'Trillion3D front stage',

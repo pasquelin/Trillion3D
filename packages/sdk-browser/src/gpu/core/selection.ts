@@ -15,6 +15,7 @@ import type { RecordTexture } from './recordTexture.ts'
 import type { Kept } from '../../geometry/dag/previousPoses.ts'
 import type { CutPyramid } from '../../geometry/dag/occlusion.ts'
 import type { DagRoot } from '../../geometry/dag/types.ts'
+import type { FinerPages } from '../../geometry/dag/finerPages.ts'
 import type { DrawDistance, RootParent } from '../../geometry/selection/types.ts'
 import type { CellLink, WorldCells } from '../../geometry/dag/worlds/worldCells.ts'
 import type { PlacementBoxes } from '../../geometry/dag/placement/placementBoxes.ts'
@@ -330,6 +331,9 @@ export type GpuSelection = JoinedObject & {
   switchedPages(visit: (world: number, rank: number) => void): void
   /** True when the cut's residency moved. */
   updateResidency(resident: PageResidency, changes?: ResidencyChanges): boolean
+  /** The clusters drawn for want of their finer group, once it came in
+   *  (`../../geometry/dag/finerPages.ts`). */
+  readonly finer: FinerPages
   /** The cut rule's `resident(c)` of `page`, then `resident(childGroup(c))` (`geometry/cut/rule.ts`). */
   isReady(page: number): boolean
   isChildReady(page: number): boolean
