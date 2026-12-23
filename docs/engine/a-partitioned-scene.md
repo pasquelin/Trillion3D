@@ -90,6 +90,7 @@ while its cell is visible and the cell it stands for is not.
   (`frame/prepare/lateActors.ts`). They join the catalogue and the page pool before the cell counts as
   holding its actor. They leave once the cell is let go, the slot is free and no request, drawn cut or
   read names a page of them. Its surfaces, their textures and transparent items are made at the open.
+  The entries of every cell, the index, are read at the open too (`geometry/hlod/worldIndexed.ts`).
   A head that fails, or that the page pool cannot take, never comes: the coarser actor draws.
 - Actor whose layer asks no cluster DAG (`clusterDag`, off by default for a merged, approximated
   or simplified mesh) = level 0 alone, drawn whole, no error cut (`geometry/hlod/worldHlod.ts`).
