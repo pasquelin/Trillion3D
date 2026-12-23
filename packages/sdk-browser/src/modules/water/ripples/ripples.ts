@@ -15,12 +15,12 @@ import type { WaterItem } from '../waterWaves.ts'
 import { encodeWaterLevels, waterLevelGroups, waterLevelKit } from '../levels.ts'
 import {
   RIPPLE_BINDINGS as B,
-  RIPPLE_FORMAT,
   RIPPLE_LAYERS,
   RIPPLE_LAYOUT,
   RIPPLE_LEVELS,
   RIPPLE_SIDE,
   RIPPLE_TEXTURE,
+  WATER_LEVELS_FORMAT,
 } from './layout.ts'
 import { rippleTime, writeRipples, type RipplePlaces, type Ripples } from './ripplePlan.ts'
 import { frontRipplesLayout, waterRipplesLayout } from './ripplesLent.ts'
@@ -32,7 +32,7 @@ const LABEL = WATER_RIPPLES_PASS
 const rippleKit = oncePerDevice((device: GPUDevice) => {
   const layout = device.createBindGroupLayout({
     label: `${LABEL} image`,
-    entries: [computeStorageTextureEntry(0, RIPPLE_FORMAT, 'write-only', '2d-array')],
+    entries: [computeStorageTextureEntry(0, WATER_LEVELS_FORMAT, 'write-only', '2d-array')],
   })
   const module = device.createShaderModule({ label: LABEL, code: rippleImageShader() }),
     image = moduleStageOver(device, [layout], module, 'csRippleImage', LABEL)

@@ -4,16 +4,15 @@ import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { NOISE_WGSL } from '../../../materials/graph/noiseWgsl.ts'
 import {
   RIPPLE_BINDINGS as B,
-  RIPPLE_FORMAT,
   RIPPLE_GAIN,
   RIPPLE_GROUP,
-  RIPPLE_LAYERS,
   RIPPLE_LAYOUT,
   RIPPLE_OCTAVES,
   RIPPLE_RATIO,
   RIPPLE_SHARE,
   RIPPLE_SIDE,
   RIPPLE_TURNS,
+  WATER_LEVELS_FORMAT,
 } from './layout.ts'
 
 const vec = (values: readonly number[]) => `vec${values.length}f(${values.map(wgslF32).join(',')})`
@@ -78,7 +77,7 @@ export const RIPPLE_FRONT_WGSL = wgslBlock(
 const RIPPLE_IMAGE_WGSL = wgslBlock(
   'RIPPLE_IMAGE_WGSL',
   [NOISE_WGSL],
-  `@group(0) @binding(0) var rippleImage:texture_storage_2d_array<${RIPPLE_FORMAT},write>;
+  `@group(0) @binding(0) var rippleImage:texture_storage_2d_array<${WATER_LEVELS_FORMAT},write>;
 /** The noise of cells cells across the tile at the texel t, wrapped round it. */
 fn rippleNoise(t:vec2i,cells:f32,layer:f32)->f32{
  let at=(vec2f((t+${RIPPLE_SIDE})%${RIPPLE_SIDE})+0.5)*(cells/${RIPPLE_SIDE}.0);
@@ -93,7 +92,6 @@ ${RIPPLE_OCTAVES.map(
  return vec3f(slope,dot(slope,slope));
 }
 @compute @workgroup_size(8,8) fn csRippleImage(@builtin(global_invocation_id) id:vec3u){
- if(id.z>=${RIPPLE_LAYERS}u){return;}
  textureStore(rippleImage,id.xy,id.z,vec4f(rippleTexel(vec2i(id.xy),f32(id.z)),0.0));
 }`,
 )

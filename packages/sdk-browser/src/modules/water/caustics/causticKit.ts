@@ -3,6 +3,8 @@ import {
   WATER_CAUSTICS_REACH_PASS,
 } from '../../../diagnostic/time/stage/passLabels.ts'
 import {
+  computeBufferEntry,
+  computeSamplerEntry,
   computeStorageEntry,
   computeTextureEntry,
   computeUniformEntry,
@@ -43,23 +45,16 @@ const drawStage = (device: GPUDevice, layout: GPUBindGroupLayout, ripples: boole
 const kitOf = (device: GPUDevice, ripples: boolean) => {
   const layoutOf = (name: string, entries: GPUBindGroupLayoutEntry[]) =>
     device.createBindGroupLayout({ label: `${LABEL} ${name}`, entries })
-  const stage = (layout: GPUBindGroupLayout, code: string, label: string, ...entries: string[]) => {
-    const module = device.createShaderModule({ label, code })
-    return entries.map((entry) => moduleStageOver(device, [layout], module, entry, label))
-  }
-  const read: GPUBindGroupLayoutEntry[] = [
-    { binding: D.map, visibility: STAGE.vertex, buffer: { type: 'uniform' } },
-    { binding: D.waves, visibility: STAGE.vertex, buffer: { type: 'read-only-storage' } },
-    { binding: D.reach, visibility: STAGE.vertex, buffer: { type: 'read-only-storage' } },
-  ]
   const drawLayout = layoutOf('draw', [
-    ...read,
-    ...((ripples
+    computeUniformEntry(D.map, {}, STAGE.vertex),
+    computeBufferEntry(D.waves, 'read-only-storage', STAGE.vertex),
+    computeBufferEntry(D.reach, 'read-only-storage', STAGE.vertex),
+    ...(ripples
       ? [
-          { binding: D.images, visibility: STAGE.vertex, texture: { viewDimension: '2d-array' } },
-          { binding: D.sampler, visibility: STAGE.vertex, sampler: {} },
+          computeTextureEntry(D.images, 'float', '2d-array', STAGE.vertex),
+          computeSamplerEntry(D.sampler, 'filtering', STAGE.vertex),
         ]
-      : []) as GPUBindGroupLayoutEntry[]),
+      : []),
   ])
   const reachLayout = layoutOf('reach', [
     computeUniformEntry(R.map),
@@ -67,21 +62,18 @@ const kitOf = (device: GPUDevice, ripples: boolean) => {
     computeTextureEntry(R.depth, 'depth'),
     computeStorageEntry(R.reach, true),
   ])
+  const label = WATER_CAUSTICS_REACH_PASS,
+    reach = device.createShaderModule({ label, code: causticReachShader() })
   const draw = drawStage(device, drawLayout, ripples),
-    [mark, list] = stage(
-      reachLayout,
-      causticReachShader(),
-      WATER_CAUSTICS_REACH_PASS,
-      'csCausticMark',
-      'csCausticList',
-    )
+    mark = moduleStageOver(device, [reachLayout], reach, 'csCausticMark', label),
+    list = moduleStageOver(device, [reachLayout], reach, 'csCausticList', label)
   return {
     drawLayout,
     reachLayout,
     draw,
-    mark: mark!,
-    list: list!,
-    programs: new ProgramSet(LABEL, [draw, mark!, list!, waterLevelKit(device).level]),
+    mark,
+    list,
+    programs: new ProgramSet(LABEL, [draw, mark, list, waterLevelKit(device).level]),
   }
 }
 const plainKit = oncePerDevice((device: GPUDevice) => kitOf(device, false)),

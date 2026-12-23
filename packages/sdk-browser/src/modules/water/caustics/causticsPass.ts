@@ -18,7 +18,6 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import type { WaterCausticsRead } from '../../../lighting/deferred/program.ts'
-import { WAVE_FLOATS } from '../../deformation/engine.ts'
 import { compiledOrSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import type { PagedShadowProjectionLight } from '../../shadows/engine.ts'
 import { encodeWaterLevels, waterLevelGroups } from '../levels.ts'
@@ -67,7 +66,7 @@ interface Held extends CausticPlan {
   readonly reachGroup: ReturnType<typeof createCachedGroup>
   /** The rectangle's words of `view`. */
   readonly rect: Uint32Array
-  /** What the plan reads of the image, written in place, and the depth it is laid over. */
+  /** What the plan reads of the image, written in place, and the depth its floor is found in. */
   readonly image: Written<CausticView> & { depth?: GPUTextureView }
   /** The ripples the image's draw reads, none where its water shows none. */
   ripples: ReturnType<typeof imageRipples>
@@ -87,6 +86,7 @@ const views = new WeakMap<object, Held>()
 const NO_CAMERA: CausticView['cam'] = {
   eye: new Float64Array(3),
   view: new Float64Array(16),
+  viewRelative: new Float64Array(16),
   perspective: 1,
 }
 
@@ -95,7 +95,6 @@ const NO_IMAGE: CausticView = {
   cam: NO_CAMERA,
   projection: NO_CAMERA.view,
   sun: NO_CAMERA.eye,
-  layer: 0,
   width: 0,
   height: 0,
   fadeDepth: 0,
@@ -150,7 +149,7 @@ function makeHeld(device: GPUDevice, kit: CausticKit): Held {
     ),
   }
   const planned = new Float32Array(CAUSTIC_VIEW_FLOATS)
-  const held: Held = {
+  return {
     device,
     kit,
     ...textures,
@@ -183,7 +182,6 @@ function makeHeld(device: GPUDevice, kit: CausticKit): Held {
     whole: false,
     seen: 0,
   }
-  return held
 }
 
 /** Sends `next` to `buffer` where it moved since `sent`; whether it did. */
@@ -204,12 +202,7 @@ function sendPlan(held: Held) {
   const { device, sent } = held
   if (sent.waves.length !== held.waves.length || !held.waveBuffer) {
     if (held.waveBuffer) retire(device, held.waveBuffer)
-    held.waveBuffer = device.createBuffer({
-      label: `${LABEL} waves`,
-      // A water of ripples alone has no wave, and a buffer no size of zero.
-      size: Math.max(held.waves.byteLength, WAVE_FLOATS * 4),
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    })
+    held.waveBuffer = storageBuffer(device, `${LABEL} waves`, held.waves.byteLength)
     // No float equals a NaN: the first words are always sent.
     sent.waves = new Float32Array(held.waves.length).fill(NaN)
   }
@@ -238,14 +231,11 @@ const WHOLE = (() => {
 const REACH_PASS: GPUComputePassDescriptor = { label: WATER_CAUSTICS_REACH_PASS }
 const LEVELS_PASS: GPUComputePassDescriptor = { label: WATER_CAUSTICS_LEVELS_PASS }
 
-/** Dispatches a kernel of 8 by 8 pixels over the water's rectangle, one pixel of each square of `step`. */
-function overRect(pass: GPUComputePassEncoder, { rect }: Held, step = 1) {
-  const side = 8 * step
-  pass.dispatchWorkgroups(ceilDiv(rect[2]! - rect[0]!, side), ceilDiv(rect[3]! - rect[1]!, side))
-}
-
 /** Finds the slices the image's floor lies between (`CAUSTIC_REACH_WGSL`). */
 function findReach(encoder: GPUCommandEncoder, kit: CausticKit, held: Held, depth: GPUTextureView) {
+  const { rect } = held,
+    // A group of 8 by 8 reads one pixel of each square of the step.
+    side = 8 * CAUSTIC_REACH_STEP
   encoder.clearBuffer(held.reachBuffer)
   const pass = encoder.beginComputePass(REACH_PASS)
   pass.setBindGroup(
@@ -260,7 +250,7 @@ function findReach(encoder: GPUCommandEncoder, kit: CausticKit, held: Held, dept
     ),
   )
   pass.setPipeline(kit.mark.get()!)
-  overRect(pass, held, CAUSTIC_REACH_STEP)
+  pass.dispatchWorkgroups(ceilDiv(rect[2]! - rect[0]!, side), ceilDiv(rect[3]! - rect[1]!, side))
   pass.setPipeline(kit.list.get()!)
   pass.dispatchWorkgroups(1)
   pass.end()

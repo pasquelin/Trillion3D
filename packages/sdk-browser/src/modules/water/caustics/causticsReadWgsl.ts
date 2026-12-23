@@ -31,7 +31,7 @@ export const causticPlaceWgsl = (map: number, view: number) =>
   wgslBlock(
     `causticPlaceWgsl(${map}, ${view})`,
     [causticMapWgsl(map)],
-    `struct CausticView{toScene:mat4x4f,foot:vec4f,eye:vec2f,pixel:vec2f,level:f32,fade:f32,size:vec2f,rect:vec4u,camera:vec3f,layer:u32,}
+    `struct CausticView{toScene:mat4x4f,foot:vec4f,eye:vec2f,pixel:vec2f,level:f32,fade:f32,size:vec2f,rect:vec4u,camera:vec3f,}
 @group(0) @binding(${view}) var<uniform> causticView:CausticView;
 /** The depth of the point P under the water the pattern reaches, 0 out of it. */
 fn causticDepthOf(P:vec3f)->f32{
@@ -58,7 +58,7 @@ fn causticInside(layer:u32,at:vec2f)->f32{
 
 /**
  * THE CAUSTICS AS THE SUN'S PASS READS THEM: `causticSunShare(layer, P)`, what the light of the sun of shadow layer `layer` is
- * multiplied by at the point `P` of the world, 1 for another sun and out of the water. Read where the sun is lit, its shadow
+ * multiplied by at the point `P` of the world, 1 out of the water and for any sun but the first, which they are planned for. Read where the sun is lit, its shadow
  * already known: no pass over the image, no mask read again and written again. A uniform of zeros answers 1 everywhere.
  */
 export const causticsReadWgsl = ({ map, view, texture, sampler, reach }: CausticReadBindings) =>
@@ -99,7 +99,7 @@ fn causticShare(P:vec3f)->f32{
  return max(mix(1.0,share,1.0-faded*faded),0.0);
 }
 fn causticSunShare(layer:u32,P:vec3f)->f32{
- if(layer!=causticView.layer){return 1.0;}
+ if(layer!=0u){return 1.0;}
  return causticShare(P-causticView.camera);
 }`,
   )
