@@ -457,6 +457,7 @@ function blendModuleCode(setup: BlendProgramSetup, key: ContractKey, pictures: b
           scene,
           setup.world.exclusion,
           setup.world.ripples,
+          !!setup.reflectScene,
         )
       : undefined,
   })

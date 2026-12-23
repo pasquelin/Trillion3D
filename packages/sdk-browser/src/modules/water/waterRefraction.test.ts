@@ -201,6 +201,55 @@ for (const [how, wave] of [
     assert.ok(under > 20, `the pole is seen under the water by ${under} pixels`)
   })
 
+/** Pixels spread over the lower part of a 1920 by 1080 image. */
+const SPREAD = [310, 500, 690, 880].flatMap((y) =>
+  [200, 700, 1300].map((x) => [(x + 0.5) / 1920, (y + 0.5) / 1080]),
+)
+
+test('over an open bed the depth pyramid spares the way: few reads however deep the water, the same bed shown', () => {
+  for (const pitch of [30, 50])
+    for (const depth of [0.5, 2]) {
+      const shot = { depth, pitch, display: [1920, 1080] as const }
+      let [spared, walked] = [0, 0]
+      for (const at of SPREAD) {
+        const helped = seen({ ...shot, at }),
+          without = seen({ ...shot, at, pyramid: 'none' })
+        assert.ok(helped.blocks <= 4, `${helped.blocks} cells of the pyramid`)
+        assert.ok(helped.reads <= without.reads, `${helped.reads} reads, not ${without.reads}`)
+        for (const i of [0, 1])
+          assert.ok(Math.abs(helped.got[i]! - without.got[i]!) < 0.5, 'another place of the bed')
+        spared += helped.reads + helped.blocks
+        walked += without.reads
+      }
+      if (depth === 2)
+        assert.ok(spared < 0.7 * walked, `${spared} reads with the pyramid, ${walked} without`)
+    }
+})
+
+test('a pyramid that holds the water, or none, leaves the ray followed place after place', () => {
+  const shot: Shot = { depth: 2, pitch: 30, display: [1920, 1080], at: [0.5, 0.5] },
+    none = seen({ ...shot, pyramid: 'none' }),
+    water = seen({ ...shot, pyramid: 'water' })
+  assert.deepEqual([water.blocks, none.blocks], [0, 0])
+  assert.deepEqual([water.reads, water.got], [none.reads, none.got])
+})
+
+test('the settings give how far apart the ray is looked for, and how many times at most', () => {
+  const reads = (settings: Shot['settings']) =>
+    seen({
+      ...{ depth: 2, pitch: 30, display: [1920, 1080], at: [0.5, 0.5] },
+      ...{ pyramid: 'none', settings },
+    }).reads
+  const usual = reads({})
+  assert.equal(reads({ thinWaterRefractionReads: 12, thinWaterRefractionStride: 6 }), usual)
+  assert.ok(
+    reads({ thinWaterRefractionReads: 4 }) <= 6,
+    'at most four places, the pixel and a refining one',
+  )
+  assert.ok(reads({ thinWaterRefractionStride: 60 }) < usual)
+  assert.ok(reads({ thinWaterRefractionReads: 24, thinWaterRefractionStride: 3 }) > usual)
+})
+
 test('the light the surface reflects is not let in: what lies behind loses it, by the share the composite adds', () => {
   const under = (shot: Partial<Shot>) => seen({ depth: 2, pitch: 45, fresnel: 0.6, ...shot }).light
   assert.ok(Math.abs(under({ fresnel: 0 }) - 1) < 1e-6, 'the bed is seen whole through clear water')

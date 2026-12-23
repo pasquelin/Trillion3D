@@ -30,6 +30,8 @@ import type { WaterSettings, WaterTargets } from '../waterTargets.ts'
 /** The guard band, in texels of the copy, the safe range of texture coordinates leaves at the view's
  *  edge so that a gather never reads past it: a little over half a texel. */
 const GUARD_BAND = 0.55
+/** The rows of the view `thinWaterRefractionStride` counts its pixels in. */
+const STRIDE_ROWS = 1080
 /** The least fade range of a culling: a smoothstep needs two ends. */
 const LEAST_FADE = 0.01
 
@@ -179,7 +181,7 @@ function putRange(words: Float32Array, at: number, begin: number, end: number, o
 }
 
 /** The words the settings give the uniform, written when they moved (`watch`): the reflection technique, the
- *  mask, the clouds' shade, the copy's factor, the cullings' ranges and the sun's switches. Returns
+ *  mask, the clouds' shade, the copy's factor, how the bent ray is followed, the cullings' ranges and the sun's switches. Returns
  *  whether the refraction mask is made. */
 function putSettings(targets: WaterTargets, v: WaterSettings, separate: boolean) {
   const { paramWords: words, paramInts: ints } = targets
@@ -209,6 +211,8 @@ function putSettings(targets: WaterTargets, v: WaterSettings, separate: boolean)
     depth,
     culling && depth > 0,
   )
+  words[WATER_AT.refraction] = v.thinWaterRefractionStride / STRIDE_ROWS
+  words[WATER_AT.refraction + 1] = v.thinWaterRefractionReads
   const masked = culling && (distance > 0 || fresnel > 0 || depth > 0)
   ints[WATER_AT.modes] = WATER_REFLECTION_CODE[v.thinWaterReflection]
   ints[WATER_AT.modes + 1] = masked ? 1 : 0

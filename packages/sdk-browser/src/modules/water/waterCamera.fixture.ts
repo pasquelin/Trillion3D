@@ -4,6 +4,13 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { engineCameraAt, type EngineCamera } from '../../camera/engineCamera.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import {
+  THIN_WATER_RULES,
+  readThinWaterSetting,
+  type ThinWaterField,
+  type ThinWaterOptions,
+  type ThinWaterValues,
+} from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { writeWaterParams } from './passes/waterGroups.ts'
 import { WATER_AT, WATER_PARAMS_WORDS } from './waterLayout.ts'
 
@@ -21,14 +28,20 @@ export function waterCamera(pitch: number, display: readonly [number, number], f
   return engineCameraAt(world, { ...optics, orthographic: flat ? box : null })
 }
 
-/** The words of `water` (`WaterParams`), its `tiles` and `modes` written by hand, for an image of `size` seen by `camera`, its copy `factor` times smaller, and the copy's size. */
-export function waterWords(camera: EngineCamera, size: readonly [number, number], factor: number) {
+/** The words of `water` (`WaterParams`), its `tiles` and `modes` written by hand, for an image of `size` seen by `camera`, its copy `factor` times smaller, and the copy's size, under the
+ *  water's settings `options`. */
+export function waterWords(
+  camera: EngineCamera,
+  size: readonly [number, number],
+  factor: number,
+  options: ThinWaterOptions = {},
+) {
   viewProj.set(camera.viewProjection)
   const copy = size.map((side) => ceilDiv(side, factor)),
     paramWords = new Float32Array(WATER_PARAMS_WORDS)
   const targets = {
     ...{ paramWords, paramInts: new Uint32Array(paramWords.buffer), factor },
-    ...{ sceneColor: { width: copy[0], height: copy[1] }, params: {}, watch: { moved: false } },
+    ...{ sceneColor: { width: copy[0], height: copy[1] }, params: {}, watch: { moved: true } },
     ...{ written: true, separate: false, masked: false },
   }
   const rt = {
@@ -38,7 +51,13 @@ export function waterWords(camera: EngineCamera, size: readonly [number, number]
   }
   const device = { queue: { writeBuffer: () => {} } }
   const sun = { layer: 0, projected: false }
-  writeWaterParams(rt as never, device as never, targets as never, {} as never, false, sun)
+  const settings = Object.fromEntries(
+    Object.keys(THIN_WATER_RULES).map((field) => [
+      field,
+      readThinWaterSetting({ context: options }, field as ThinWaterField),
+    ]),
+  ) as ThinWaterValues
+  writeWaterParams(rt as never, device as never, targets as never, settings, false, sun)
   const word = (from: number, count = 4) => [...paramWords.subarray(from, from + count)]
   const water = {
     inverseViewProjection: new Mat(word(WATER_AT.inverseViewProjection, 16)),
@@ -46,6 +65,7 @@ export function waterWords(camera: EngineCamera, size: readonly [number, number]
     eye: word(WATER_AT.eye),
     scene: word(WATER_AT.scene),
     bounds: word(WATER_AT.bounds),
+    refraction: word(WATER_AT.refraction),
     tiles: [0, 0, ...size],
     modes: [0, 0, 0, factor],
   }

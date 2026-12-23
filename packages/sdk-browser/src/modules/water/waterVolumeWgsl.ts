@@ -33,10 +33,11 @@ import { WATER_WAY_WGSL } from './waterWayWgsl.ts'
  * behind (un-exposed, then times the colour scale), `toScene` the transmittance, `toSceneToLight`
  * that and the one toward the light.
  */
-export const WATER_VOLUME_WGSL = wgslBlock(
-  'WATER_VOLUME_WGSL',
-  [WATER_WAY_WGSL, INVERSE_PI],
-  `struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
+export const WATER_VOLUME_WGSL = (pyramid: boolean) =>
+  wgslBlock(
+    `WATER_VOLUME_WGSL(${pyramid})`,
+    [WATER_WAY_WGSL(pyramid), INVERSE_PI],
+    `struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
 struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,}
 // The depth from which nothing lies behind the water, in metres: under it by far is the least share a texel with no surface (\`WATER_FAR\`) weighs in a read.
 const WATER_NO_BED=1e20;
@@ -102,4 +103,4 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  return out;
 }
 `,
-)
+  )
