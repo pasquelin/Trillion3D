@@ -141,10 +141,11 @@ function writeWaterSun(
   })
 }
 
-/** Keeps ready what the image the water enters in reads, none of it in view now: its targets, kept or made at this size, and the
- *  programs of the sun's shadow on it, which start only as an image asks for that shadow. Nothing is encoded. */
+/** Keeps ready what the image the water enters in reads, none of it in view now: its targets, kept or made at this size — the
+ *  session's one set, which a view beside the main one leaves at the size of the view that draws the water —, and the programs of the
+ *  sun's shadow on it, which start only as an image asks for that shadow. Nothing is encoded. */
 function readyWater(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  waterTargetsOf(rt, device)
+  if (rt.views.active === rt.views.main || !rt.blendState.waterTargets) waterTargetsOf(rt, device)
   const shadows = shadowsCode()
   // Each setting read alone: the targets' own watch (`WaterTargets.watch`) tells its moves to the next image drawn.
   if (
