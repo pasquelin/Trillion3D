@@ -144,6 +144,15 @@ test('the transparents’ records are sent again as the water is set again, not 
   morph.morphTargetInfluences[0] = 1
   draw()
   assert.ok(!noted(), 'nothing an image, whatever the clock or a morph moves')
+  morph.morphTargetInfluences[0] = 0
+  draw()
+  noted()
+  morph.morphTargetInfluences[0] = 1
+  draw()
+  assert.ok(noted(), 'once as it leaves its rest: its record says its box holds it no more')
+  morph.morphTargetInfluences[0] = 0.5
+  draw()
+  assert.ok(!noted())
   sea._declare({
     level: 0,
     waves: [{ direction: [1, 0], wavelength: 10, amplitude: 0.9, steepness: 0.5 }],
