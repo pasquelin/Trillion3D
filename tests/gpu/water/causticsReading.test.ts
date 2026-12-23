@@ -51,3 +51,11 @@ test('a pattern that moves, keeps the light and leaves the shadow dark holds; on
   assert.deepEqual(failuresOf(readInstants([instant(0), instant(1)])), [])
   assert.match(failuresOf(readInstants([instant(0), instant(0)])).join(), /stood still/)
 })
+
+test('a pattern half as strong as the waves’ own light fails', () => {
+  const weak = (x: number) => (x % 2 ? 1.06 : 0.92)
+  const [failure] = failuresOf(
+    readInstants([{ without: shot(true, even, NONE), laid: shot(true, weak) }]),
+  )
+  assert.match(failure!, /no pattern on the floor \(0\.1/)
+})

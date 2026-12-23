@@ -13,7 +13,10 @@ import type { Material } from '../../../packages/sdk-core/src/world/material/mat
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import {
   PAGED_SHADOW_PROJECTION_PASS,
+  WATER_CAUSTICS_LAY_PASS,
+  WATER_CAUSTICS_LEVELS_PASS,
   WATER_CAUSTICS_PASS,
+  WATER_CAUSTICS_REACH_PASS,
 } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { recordPassLabels } from '../../kit/device/deviceProof.ts'
@@ -25,6 +28,8 @@ import type { Shot } from './causticsReading.ts'
 
 const LOOK = { eye: [0, 7, 0], at: [0, 0, 0] }
 const WATER_DEPTH = 2
+/** The water's cuts: ten centimetres, eight to the shortest wave, so the shadow seen through it bends and does not break. */
+const WATER_CUTS = 240
 
 /** Waves of a pool, `height` times their own, each phase moved by `advance` radians. */
 const poolWaves = (height: number, advance: number) => {
@@ -69,7 +74,7 @@ function fill(world: World, waves: WaterSurface, caustics: boolean) {
   world.thinWater = { thinWaterReflection: 'disabled', thinWaterCaustics: caustics }
   world.scene.add(light.directional({ intensity: 0.3, position: [2, 8, 1], castShadow: true }))
   world.scene.add(flat(30, -WATER_DEPTH, material.meshStandard({ color: 0xc8c8c8, roughness: 1 })))
-  const water = flat(24, 0, clearWater(), 96)
+  const water = flat(24, 0, clearWater(), WATER_CUTS)
   water.waves = waves
   world.scene.add(water)
   const beam = object.mesh(geometry.box(1.2, 0.2, 5), material.meshStandard({ color: 0x202020 }))
@@ -89,7 +94,7 @@ function passCounts() {
     laid = 0
   for (const { counts } of recorded) {
     projected += counts.get(`compute ${PAGED_SHADOW_PROJECTION_PASS}`) ?? 0
-    laid += counts.get(`compute ${WATER_CAUSTICS_PASS}`) ?? 0
+    laid += counts.get(`compute ${WATER_CAUSTICS_LAY_PASS}`) ?? 0
   }
   return { projected, laid }
 }
@@ -131,15 +136,21 @@ export async function run() {
   return { instants, flatWater, errors: watch.take().errors }
 }
 
-const median = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1] ?? null
-
-/** Rounds of the timing, the caustics off then on in each; the images of a round, the first of which are not read. */
+/** Rounds of the timing, the caustics off then on in each: the images drawn before a round is read, then those read. */
 const ROUNDS = 3
-const ROUND_IMAGES = 50
-const ROUND_WARMUP = 12
+const ROUND_WARMUP = 10
+const ROUND_IMAGES = 40
+/** The caustics' passes, each timed apart. */
+const PASSES = {
+  reach: WATER_CAUSTICS_REACH_PASS,
+  draw: WATER_CAUSTICS_PASS,
+  levels: WATER_CAUSTICS_LEVELS_PASS,
+  lay: WATER_CAUSTICS_LAY_PASS,
+}
 
-/** The median GPU milliseconds of the caustics' passes and of the whole image, off and on in turn, at 4112 × 2288. One
- *  world for all of it, and no image read back: opening one and reading its 37 MB again and again took the time. */
+/** The median GPU milliseconds of each of the caustics' passes and of the whole image, off and on in turn, at 4112 × 2288.
+ *  A time comes back images after the one it measures: the engine's own reader joins each to its image, and is emptied,
+ *  every time landed, between the images that open a round and those the round reads. One world, no image read back. */
 export async function cost() {
   const { world, canvas, ready } = flatWorld('#000000', PINNED, [4112, 2288])
   const began = performance.now()
@@ -150,37 +161,37 @@ export async function cost() {
     world.camera.up.set(0, 0, -1)
     world.camera.position.set(LOOK.eye[0]!, LOOK.eye[1]!, LOOK.eye[2]!)
     world.camera.lookAt(LOOK.at[0]!, LOOK.at[1]!, LOOK.at[2]!)
-    // The session times each image's passes while a reader is open.
     const time = await world.diagnostic.time.open({ every: 1 })
     const device = () => (lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
-    /** The next image, its waves moved on; no frame is drawn while a program compiles. */
-    const next = () => {
-      const { phase, count } = waves.waveModel
-      for (let w = 0; w < count; w++) phase[w]! += 0.05
-      return settleBy(device, () => (world.render(), lastFrameOf(world)), 0)
+    /** `count` images, the waves moved on at each, then what they took; none is drawn while a program compiles. */
+    const timed = async (count: number) => {
+      for (let k = 0; k < count; k++) {
+        const { phase, count: moving } = waves.waveModel
+        for (let w = 0; w < moving; w++) phase[w]! += 0.05
+        await settleBy(device, () => (world.render(), lastFrameOf(world)), 0)
+      }
+      await time.flush()
+      return time.read()!
     }
-    for (let k = 0; k < 60; k++) await next()
+    await timed(60)
     const rounds = []
     for (let round = 0; round < 2 * ROUNDS; round++) {
       const caustics = round % 2 === 1
       world.thinWater = { thinWaterReflection: 'disabled', thinWaterCaustics: caustics }
-      const pass: number[] = [],
-        image: number[] = []
-      let last = -1
-      for (let k = 0; k < ROUND_IMAGES; k++) {
-        const metrics = await next(),
-          sample = metrics?.gpuPassMs
-        if (!sample || sample.frame === last || k < ROUND_WARMUP) continue
-        last = sample.frame
-        const own = sample.passes.filter((p) => p.name.startsWith(WATER_CAUSTICS_PASS))
-        if (own.length) pass.push(own.reduce((sum, p) => sum + (p.gpuMs ?? 0), 0))
-        if (typeof metrics.gpuFrameMs === 'number') image.push(metrics.gpuFrameMs)
-      }
+      await timed(ROUND_WARMUP)
+      const { gpu, quantumNs } = await timed(ROUND_IMAGES)
+      const passes = Object.assign({}, ...Object.values(gpu.stages).map((stage) => stage.passes))
+      const passMs = Object.fromEntries(
+        Object.entries(PASSES).map(([name, label]) => [name, passes[label]?.p50 ?? null]),
+      ) as Record<keyof typeof PASSES, number | null>
       rounds.push({
         caustics,
-        samples: image.length,
-        passMs: median(pass),
-        imageMs: median(image),
+        sampled: gpu.sampledFrames,
+        dropped: gpu.droppedSamples,
+        quantumNs,
+        passMs,
+        totalMs: Object.values(passMs).reduce<number>((sum, ms) => sum + (ms ?? 0), 0),
+        imageMs: gpu.frame?.p50 ?? null,
       })
     }
     time.close()
