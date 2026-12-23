@@ -72,9 +72,45 @@ function pagesOfHead(
   return pages
 }
 
-/** The heads of `world`'s cells, none read yet. */
-export function createWorldHeads({ header, entries, table, url }: IndexedWorld) {
+/** The heads in: each cell's records and pages, its bundles in the world's table meanwhile. */
+function createLanded({ header, entries, table, url }: IndexedWorld) {
   const landed = new Map<number, { cell: WorldRootsCell; pages: StreamPage[] }>(),
+    recordBytes = { standing: 0, read: 0 }
+  return {
+    /** The bytes of the heads' records: those in, and all read. */
+    recordBytes: recordBytes as Readonly<typeof recordBytes>,
+    /** The records of `cell`, none while its head is not in. */
+    at: (cell: number) => landed.get(cell)?.cell,
+    pages: () => [...landed.values()].flatMap(({ pages }) => pages),
+    /** `cell`'s head is in, `bytes`, checked by the queue that read them: its bundles take their
+     *  places in the table. The pages it brings the catalogue. */
+    land(cell: number, bytes: Uint8Array) {
+      const known = landed.get(cell)
+      if (known) return known.pages
+      const records = readWorldRootsHead(bytes, entries[cell], header),
+        pages = pagesOfHead(records, entries[cell].head, url)
+      records.bundleRanks.forEach((rank, k) => (table.bundles[rank] = records.bundles[k]))
+      landed.set(cell, { cell: records, pages })
+      recordBytes.standing += entries[cell].recordBytes
+      recordBytes.read += entries[cell].recordBytes
+      return pages
+    },
+    /** `cell`'s head is let go: the names of the pages it brought, none when it was not in. */
+    drop(cell: number): string[] {
+      const gone = landed.get(cell)
+      if (!gone) return []
+      landed.delete(cell)
+      recordBytes.standing -= entries[cell].recordBytes
+      for (const rank of gone.cell.bundleRanks) delete table.bundles[rank]
+      return gone.pages.map((page) => page.url)
+    },
+  }
+}
+
+/** The heads of `world`'s cells, none read yet. */
+export function createWorldHeads(world: IndexedWorld) {
+  const { entries, table, url } = world,
+    { drop, pages, ...landed } = createLanded(world),
     keeps = new Map<number, number>()
   /** The cell of each bundle of the world. */
   const cellOf = new Int32Array(table.bundles.length)
@@ -82,6 +118,7 @@ export function createWorldHeads({ header, entries, table, url }: IndexedWorld) 
   for (const { cell, bundles } of entries) cellOf.fill(cell, first, (first += bundles))
   const addressOf = (cell: number) => streamBundleAddress(url, entries[cell].head.offset)
   return {
+    ...landed,
     /** The catalogue name of `cell`'s head. */
     addressOf,
     /** The catalogue name of what holds bundle `bundle` in the page cache: its head's, or its own. */
@@ -99,21 +136,8 @@ export function createWorldHeads({ header, entries, table, url }: IndexedWorld) 
           ...{ url: addressOf(cell), bytes, sha256, head: true },
           range: { file: url, offset },
         })),
-      ...[...landed.values()].flatMap(({ pages }) => pages),
+      ...pages(),
     ],
-    /** The records of `cell`, none while its head is not in. */
-    at: (cell: number) => landed.get(cell)?.cell,
-    /** `cell`'s head is in, `bytes`, checked by the queue that read them: its bundles take their
-     *  places in the table. The pages it brings the catalogue. */
-    land(cell: number, bytes: Uint8Array) {
-      const known = landed.get(cell)
-      if (known) return known.pages
-      const records = readWorldRootsHead(bytes, entries[cell], header),
-        pages = pagesOfHead(records, entries[cell].head, url)
-      records.bundleRanks.forEach((rank, k) => (table.bundles[rank] = records.bundles[k]))
-      landed.set(cell, { cell: records, pages })
-      return pages
-    },
     /** `cell`'s head is kept, read or on its way, till what this gives is called, once: the names of
      *  the pages the catalogue holds no more, those of a head no other keep holds. */
     keep(cell: number) {
@@ -122,12 +146,7 @@ export function createWorldHeads({ header, entries, table, url }: IndexedWorld) 
       return (): string[] => {
         if (!kept) return []
         kept = false
-        countBy(keeps, cell, -1)
-        const gone = landed.get(cell)
-        if (keeps.has(cell) || !gone) return []
-        landed.delete(cell)
-        for (const rank of gone.cell.bundleRanks) delete table.bundles[rank]
-        return gone.pages.map((page) => page.url)
+        return countBy(keeps, cell, -1) > 0 ? [] : drop(cell)
       }
     },
   }
