@@ -60,13 +60,15 @@ fn waterHeld(uv:vec2f,offset:vec2f)->vec2f{
  return sign(offset)*room*(min(share,vec2f(0.5))+0.25*over/(1.0+over));
 }
 // \`held\` where an object before the water hides the place it ends at: the last place before that object, then back over the bed by half
-// of what is left. The bed goes on without a jump up to the object, whose hidden bed no read can give.
+// of what is left. On the pixel's side of the object the bed goes on up to it: no read can give the bed it hides. Where another object
+// hides that place too, the last one before the first.
 fn waterBeside(uv:vec2f,held:vec2f,surfaceDepth:f32,slope:f32)->vec2f{
  var free=0.0;
  for(var stride=0.5;stride>0.005;stride*=0.5){
   if(any(waterBehind(uv+held*(free+stride),surfaceDepth,slope).weights!=vec4f(0.0))){free+=stride;}
  }
- return clamp(uv+held*(1.5*free-0.5),water.bounds.xy,water.bounds.zw)-uv;
+ let back=clamp(uv+held*(1.5*free-0.5),water.bounds.xy,water.bounds.zw)-uv;
+ return select(held*free,back,any(waterBehind(uv+back,surfaceDepth,slope).weights!=vec4f(0.0)));
 }
 fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,graphIor:f32,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec3f,sun:WaterSun,ambient:vec3f,fresnel:vec3f,visibility:f32,separate:bool)->WaterVolume{
  var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0));
