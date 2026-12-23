@@ -202,3 +202,12 @@ test('the fields’ reach travels with the view, in metres, and the setting that
   assert.equal(reach({ reflectionScreenFieldlessOnly: false }), 0)
   assert.equal([...lanesOf({ settings: reflections({}) }).floats('fieldReach')][0], 0, 'no cache')
 })
+
+test('a view whose smooth lobes something else answers casts no ray, the bars of what is answered kept beside', () => {
+  const bars = (extra: object) => {
+    const { floats } = lanesOf(extra)
+    return [floats('lobe')[0], floats('reach')[2], floats('taps')[3], floats('front')[3]]
+  }
+  assert.deepEqual(bars({}), [0.4, 0.4, 0, 0].map(Math.fround))
+  assert.deepEqual(bars({ answered: true }), [0, 0, 0.4, 0.4].map(Math.fround))
+})
