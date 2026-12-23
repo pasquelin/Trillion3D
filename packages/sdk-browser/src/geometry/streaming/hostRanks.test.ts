@@ -120,3 +120,45 @@ test('a compaction of the packed pages lays the tables by page out whole: each n
   assert.deepEqual(ranks.frame({ shown: [], cut: [0] }).held, [1], 'the page first now is rank 1’s')
   ranks.release()
 })
+
+test('the rows of an actor whose records came, or went, are those of a table laid out afresh', () => {
+  const root = { requestIndex: 0 },
+    bundle = { requestIndex: 1, dependencies: [root] },
+    blank = { requestIndex: -1 }
+  // Two placements of an actor of three pages, then another's two; the last closes from its own
+  // bundles, its rank past the table.
+  const come = [
+      bundle,
+      { requestIndex: 2, dependencies: [bundle] },
+      { requestIndex: 7, dependencies: [root] },
+    ],
+    other = [{ requestIndex: 3 }, { requestIndex: 4, dependencies: [root] }]
+  const pagesOf = (actor: readonly Ranked[]) => [...actor, ...actor, ...other]
+  const out = pagesOf([blank, blank, blank]),
+    tabled = [root, bundle, come[1], ...other]
+  let packed: readonly Ranked[] = out
+  const kept = createHostRankDelta(5, [], tabled)
+  kept.place({ length: 8 }, (page) => packed[page], [])
+  const lists = [arenaList([1, 6]), arenaList([2, 4, 5, 7])]
+  const heldBy = (delta: typeof kept) => {
+    const { held, heldCount } = delta.retain(lists[0], lists[1])
+    return read(held, heldCount).sort((a, b) => a - b)
+  }
+  const seen = [pagesOf(come), out, pagesOf(come)].map((next) => {
+    packed = next
+    for (const base of [0, 3]) kept.repage(base, 3)
+    const fresh = createHostRankDelta(5, [], tabled)
+    fresh.place(next, (page) => next[page], [])
+    const held = heldBy(kept)
+    assert.deepEqual(held, heldBy(fresh))
+    fresh.release()
+    return held
+  })
+  assert.deepEqual(seen, [
+    [0, 1, 2, 3, 4],
+    [0, 3, 4],
+    [0, 1, 2, 3, 4],
+  ])
+  for (const list of lists) list.ints.release()
+  kept.release()
+})
