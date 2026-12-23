@@ -1,4 +1,4 @@
-// The page of the reference arrival's proof (`reference-arrival.gpu.ts`): a world in reference mode
+// The page of the arrival proof in reference mode (`reference-arrival.gpu.ts`): a world opened in that mode
 // (`referenceWorld.ts`), its first image shown, that a lit wall and a box then join — captured as soon
 // as `world.awaitPages()` resolves, a box of the world still on its way before the wall, which would
 // set the loading mist over it, and again a second of frames later, nothing on its way.
