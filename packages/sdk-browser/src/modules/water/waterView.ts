@@ -7,7 +7,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { BlendGpuItem } from '../../blend/state.ts'
 import { floorOf, type FloorUnder } from './waterFloor.ts'
-import { waterWanted } from './waterTargets.ts'
+import { waterShown } from './waterShown.ts'
 import type { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
 import { boxesOverlap } from '../../../../math/src/geometry/box.ts'
 import { waterExclusionVolumesOf } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
@@ -50,7 +50,7 @@ export interface WaterFacts {
 
 /**
  * The water's verdict of an image, the one every stage reads: when the sky, the fog, the haze and the clouds are laid against the water.
- * - `'none'`: the image draws no thin water;
+ * - `'none'`: the image draws no thin water, none of it in view included (`waterShown`);
  * - `'before'`: the camera is under the water (`depth` above zero), so they are laid before the water, which is shaded over them, and
  *   the translucent layers are drawn before it too;
  * - `'after'`: the camera is out of the water, so they wait for the water and are laid over it.
@@ -301,7 +301,7 @@ export function waterViewOf(rt: WebgpuPagesRuntime): Readonly<WaterView> {
   if (held.frame === rt.run.frame) return held
   held.frame = rt.run.frame
   reset(held)
-  if (!waterWanted(rt)) {
+  if (!waterShown(rt)) {
     held.stage = 'none'
     return held
   }
