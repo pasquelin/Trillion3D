@@ -8,7 +8,7 @@ import { drawnUntil, servedFamily, servedRun } from '../../frame/slots/passSlot.
 import { WATER_CAUSTICS_PASS, WATER_RIPPLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
-import { HOLD_IDLE_MS } from '../../frame/scheduling.ts'
+import { HOLD_IDLE_MS } from '../../frame/holdIdle.fixture.ts'
 import { frameSizeOf, type FrameSize } from '../../frame/backend/state/renderScale.ts'
 import { frameExtraBytes } from '../../frame/prepare/targetAllocation.ts'
 import { blendNodeOf } from '../../placement/hidden.ts'
