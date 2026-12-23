@@ -2,14 +2,17 @@
 // where `thinWaterCaustics` asks for them, and no pass of theirs elsewhere.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { WATER_CAUSTICS_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
+import {
+  WATER_CAUSTICS_LAY_PASS,
+  WATER_CAUSTICS_PASS,
+} from '../../../diagnostic/time/stage/passLabels.ts'
 import { drawnUntil, servedFamily, servedRun } from '../../../frame/slots/passSlot.fixture.ts'
 import { blendNodeOf } from '../../../placement/hidden.ts'
 import { loadWaterCode } from '../kit.fixture.ts'
 import { waterSession } from '../waterSession.fixture.ts'
 import { wavesAt } from './plan.fixture.ts'
 
-const LAID = `compute ${WATER_CAUSTICS_PASS}`
+const LAID = `compute ${WATER_CAUSTICS_LAY_PASS}`
 
 /** The caustics' passes of the images of the grid's water, drawn until they are laid or thirty times; it is carried by
  *  waves where `moving`. */
@@ -17,7 +20,7 @@ async function passesOf(settings: Record<string, unknown>, moving = true) {
   const served = servedFamily('water', loadWaterCode)
   served.open()
   const session = waterSession(settings)
-  const passes = () => session.gpu.commands.filter((name) => name.endsWith(WATER_CAUSTICS_PASS))
+  const passes = () => session.gpu.commands.filter((name) => name.includes(WATER_CAUSTICS_PASS))
   await servedRun(served, session, async () => {
     await session.backend.prepare()
     await session.draw(1)

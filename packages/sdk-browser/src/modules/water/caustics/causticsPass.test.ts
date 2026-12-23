@@ -7,6 +7,7 @@ import type { MaskContributor, PagedShadowProjectionLight } from '../../shadows/
 import { commitSubmitted, destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { WATER_CAUSTICS_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { madeAlive } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { causticContributor, releaseCaustics } from './causticsPass.ts'
 import { lookDown, sheet, wavesAt } from './plan.fixture.ts'
@@ -48,7 +49,7 @@ function sessionOf(settings: Record<string, unknown> = { thinWaterCaustics: true
     contributor.sun!(encoder, suns(), 1, mask)
     device.queue.submit([encoder.finish()])
     commitSubmitted(encoder)
-    return gpu.commands.slice(before).filter((command) => command.endsWith(WATER_CAUSTICS_PASS))
+    return gpu.commands.slice(before).filter((command) => command.includes(WATER_CAUSTICS_PASS))
   }
   /** The contributor once its programs landed. */
   const landed = async () => {
@@ -62,11 +63,15 @@ function sessionOf(settings: Record<string, unknown> = { thinWaterCaustics: true
   return { gpu, device, rt, context, waves, ask, image, landed }
 }
 
-const DRAWN = [
+const LAY = `compute ${WATER_CAUSTICS_PASS} lay`
+/** The commands of an image that draws the map: whole, or once what the image shows of it is found. */
+const WHOLE = [
   `render ${WATER_CAUSTICS_PASS}`,
   `render ${WATER_CAUSTICS_PASS}`,
-  `compute ${WATER_CAUSTICS_PASS}`,
+  `compute ${WATER_CAUSTICS_PASS} levels`,
+  LAY,
 ]
+const DRAWN = [`compute ${WATER_CAUSTICS_PASS} reach`, ...WHOLE]
 
 test('off, the default, the caustics make nothing on the device', () => {
   const session = sessionOf({})
@@ -91,7 +96,8 @@ test('the map is drawn when the waves moved, laid at each image, and moves the h
   assert.deepEqual(session.image(contributor), DRAWN)
   assert.equal(session.ask(), contributor)
   assert.equal(contributor.holdKey, first, 'nothing moved: the projection may stay held')
-  assert.deepEqual(session.image(contributor), DRAWN.slice(2), 'laid from the map as it stands')
+  assert.deepEqual(session.image(contributor), WHOLE, 'the waves stand still: drawn whole, once')
+  assert.deepEqual(session.image(contributor), [LAY], 'laid from the map as it stands')
   session.waves.waveModel.phase[0]! += 0.1
   session.ask()
   assert.notEqual(contributor.holdKey, first)
@@ -105,7 +111,16 @@ test('turned off, the caustics give back all they made', async () => {
   session.context.thinWaterCaustics = false
   assert.equal(session.ask(), undefined)
   destroyRetired(session.device)
-  // The map, its samples, the two uniforms and the waves.
-  assert.equal(session.gpu.destroyed.length - before, 5)
+  // The map, its samples, the two uniforms, the waves and what an image draws of the map.
+  assert.equal(session.gpu.destroyed.length - before, 6)
   assert.equal(releaseCaustics(session.rt.gpu), false)
+})
+
+test('released at the close of its session, the caustics leave nothing on the device', async () => {
+  const session = sessionOf()
+  session.image(await session.landed())
+  releaseCaustics(session.rt.gpu)
+  destroyRetired(session.device)
+  const left = madeAlive(session.gpu, (label) => !!label?.startsWith(WATER_CAUSTICS_PASS))
+  assert.deepEqual(left, [])
 })
