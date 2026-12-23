@@ -398,6 +398,23 @@ function groupAccessors(
 const SHADOWS_OFF =
   "quality: the hardware benchmark found a slow machine, so no light casts a shadow under 'auto'. Give the shadows a level (world.quality.set('shadows', 'balanced')) or measure again (world.quality.benchmark())."
 
+/** Says, with the `indices` it was read from, that the level found switches the shadows off, each time
+ *  it starts to: the page never asked it, and an image alone does not tell it from a fault. `found`
+ *  says whether that level leaves none while the shadows module runs. What the page asks is its own:
+ *  a value or a level (its `page` layer), a preset it names, a bound that takes the shadows from the
+ *  level found. The function returned looks again, called as any of them moves. */
+function shadowsOffTold(settings: WorldSettings, found: () => boolean, indices: () => unknown) {
+  let off = false
+  return () => {
+    const was = off
+    off =
+      settings.get('shadowQuality') === 0 &&
+      settings.source('shadowQuality') === 'quality' &&
+      found()
+    if (off && !was) log.warn(SHADOWS_OFF, indices())
+  }
+}
+
 /**
  * `world.quality`: the presets and levels over the world's settings registry, and the resolution
  * over its render scale. A preset writes the registry's `quality` layer, a group the page sets its
@@ -436,21 +453,11 @@ export function createWorldQuality(
     shadowsTurned()
     if (auto()) hardware.look()
   }
-  let shadowsOff = false
-  /** Says that the level found switches the shadows off, each time it starts to: the page never asked
-   *  it, and an image alone does not tell it from a fault. What the page asks is its own: a value or
-   *  a level (its `page` layer), a preset it names, a bound that takes the shadows from the level
-   *  found, the shadows module off. Looked at as any of them moves (`shadowsTurned`). */
-  const shadowsTurned = () => {
-    const was = shadowsOff
-    shadowsOff =
-      auto() &&
-      shadowsRun() &&
-      settings.get('shadowQuality') === 0 &&
-      settings.source('shadowQuality') === 'quality' &&
-      writer.full('shadows', levelOf('shadows')).shadowQuality === 0
-    if (shadowsOff && !was) log.warn(SHADOWS_OFF, hardware.indices())
-  }
+  const shadowsTurned = shadowsOffTold(
+    settings,
+    () => auto() && shadowsRun() && !writer.full('shadows', levelOf('shadows')).shadowQuality,
+    hardware.indices,
+  )
   settings.watch('shadowQuality', shadowsTurned)
   const chosen = () => {
     state.preset = 'auto'
