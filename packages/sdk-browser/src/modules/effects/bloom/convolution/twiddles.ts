@@ -4,7 +4,7 @@ import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { writtenStorage } from '../../../../gpu/core/storageBuffer.ts'
 
 /**
- * The factors of a Fourier transform of `n` values, computed once in double precision on the CPU:
+ * @internal The factors of a Fourier transform of `n` values, computed once in double precision on the CPU:
  * the transform of a line reads `exp(−2πi k / n)` for k from 0 to n/2 − 1, and a transform of a
  * shorter line reads every `n / length`-th of them. A table is exact to the float, where the
  * device's own sine and cosine of an angle are good to a few parts in a million, which a halo a
