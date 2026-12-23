@@ -6,7 +6,7 @@ import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { pagedShadowSunsEntryWgsl } from '../projection/projectionEntryWgsl.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { SHADOW_MAP_DEFAULTS_FOR_TEST, wallParams } from './denoise.fixture.ts'
-import { writePenumbraSuns } from './denoisePass.ts'
+import { writeDenoiseParams } from './denoisePass.ts'
 import { DENOISE_PARAM_WORDS } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { PENUMBRA_REACH, PENUMBRA_REACH_STEPS } from './denoiseWgsl.ts'
 import {
@@ -102,7 +102,10 @@ test('the suns’ directions the marks read are those their shadows run along in
   }
   const direction = [0.3, -0.5, 0.81]
   const into = new Float32Array(DENOISE_PARAM_WORDS)
-  writePenumbraSuns(into, view, [{ direction: [0, 1, 0] }, { direction }])
+  writeDenoiseParams(into, view, [0, 0, width, height], 1, 0, 1, [
+    { direction: [0, 1, 0] },
+    { direction },
+  ])
   const times = (m: number[], v: number[]) =>
     [0, 1, 2, 3].map((r) => v.reduce((sum, c, i) => sum + c * m[4 * i + r]!, 0))
   const pixel = (p: number[]) => {
