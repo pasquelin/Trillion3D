@@ -69,15 +69,11 @@ export function createGaussianGlow(
     get usedSetup() {
       return setupUsed
     },
-    /** Forgets what the last `encode` drew: called before each image, which may draw no
-     *  glow. */
-    reset() {
-      glow = undefined
-      setupUsed = false
-    },
     /** Draws the glow of `bloom` as `settings` ask, over the scene's chain `post` shares; returns the
      *  render passes drawn, 0 where every level is left out. */
     encode(encoder: GPUCommandEncoder, bloom: Bloom, post: PostFrame, settings: ValuesOf<'bloom'>) {
+      glow = undefined
+      setupUsed = false
       const finest = finestLevel(bloom.levels, writeBlur(blur, settings))
       if (finest < 0) return 0
       const local = post.local && settings.bloomFollowsLocalExposure
