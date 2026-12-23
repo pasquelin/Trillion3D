@@ -55,6 +55,10 @@ import {
   pagedShadowLocalsEntryWgsl,
   pagedShadowSunDisksEntryWgsl,
   pagedShadowSunsEntryWgsl,
+  FIRST_PERSON_TRACE,
+  PENUMBRA_REACH_WGSL,
+  SUN_DISK_WGSL,
+  SUN_TILE_WGSL,
 } from './projectionEntryWgsl.ts'
 import type { PagedShadowInputType } from '../../../../lighting/shadows/pagedShadow/inputType.ts'
 import { FLAT_INDEX_WGSL } from '../../../../gpu/dispatch/grid.ts'
@@ -315,6 +319,8 @@ fn pagedShadowFilterableMergedLoad(i:u32)->u32{return pagedShadowFilterableMerge
       ...projectionCommon(layout, pixelOfInput(input)),
       ...traceDeps(layout, PAGED_SHADOW_TRACE_KINDS_SUN, input, false, undefined, disk),
       ...(surfaces && !disk ? [] : [FLAT_INDEX_WGSL]),
+      FIRST_PERSON_TRACE,
+      ...(disk ? [SUN_DISK_WGSL] : surfaces ? [PENUMBRA_REACH_WGSL, SUN_TILE_WGSL] : []),
       ...(prefiltered
         ? [
             pagedShadowProjectionPrefilteredWgsl(

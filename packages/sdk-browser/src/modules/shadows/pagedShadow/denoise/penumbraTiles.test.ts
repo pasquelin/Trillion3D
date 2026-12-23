@@ -4,6 +4,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { pagedShadowSunsEntryWgsl } from '../projection/projectionEntryWgsl.ts'
+import { pagedShadowSunsProjectionWgsl } from '../projection/projectionWgsl.ts'
+import { pagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { wallParams } from './denoise.fixture.ts'
 import { PENUMBRA_REACH, PENUMBRA_REACH_STEPS } from './denoiseWgsl.ts'
@@ -137,10 +139,15 @@ test('the reach the projection writes is the farthest a point of the disk’s co
     }
 })
 
+const LAYOUT = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
+
 test('only the surfaces’ projection writes its tiles’ words: the strands’ and the water’s run over lists of tiles', () => {
   assert.match(pagedShadowSunsEntryWgsl(), /pagedShadowTileStore\(groupId\.xy,groupIndex\)/)
   for (const input of ['strands', 'water'] as const)
-    assert.doesNotMatch(pagedShadowSunsEntryWgsl(false, input), /pagedShadowTile|workgroupBarrier/)
+    assert.doesNotMatch(
+      pagedShadowSunsProjectionWgsl(LAYOUT, input),
+      /pagedShadowTile(Note|Store|Lit)|workgroupBarrier/,
+    )
 })
 
 test('the words the projection writes are its mask’s own, tile for tile and sun for sun: the light kept, the widest penumbra', () => {
