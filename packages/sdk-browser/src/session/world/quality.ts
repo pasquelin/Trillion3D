@@ -26,6 +26,7 @@ import {
 } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { QualityBenchmark } from '../../modules/benchmark/engine.ts'
+import { log } from '../../diagnostic/events/log.ts'
 import { NO_BENCHMARK, qualityHardware } from './qualityHardware.ts'
 
 /** The resolution a world draws at: a mode, or a `scale` of the display per axis that replaces
@@ -337,8 +338,13 @@ function presetAccessors(state: QualityState, groups: GroupLevels, writePreset: 
 }
 
 /** What the page asks of each group, read and set: `state` what it asks, `writer` the writer of
- *  the levels, `groups` each group's levels. */
-function groupAccessors(state: QualityState, writer: QualityWriter, groups: GroupLevels) {
+ *  the levels, `groups` each group's levels, `written` told once a group is set. */
+function groupAccessors(
+  state: QualityState,
+  writer: QualityWriter,
+  groups: GroupLevels,
+  written: () => void,
+) {
   /** `group` given to the preset, within `level` where it is bounds: its level written into the
    *  `quality` layer where it moves, then the page's values of its settings released where it was
    *  `forced` or `level` is `'preset'`. */
@@ -378,11 +384,38 @@ function groupAccessors(state: QualityState, writer: QualityWriter, groups: Grou
       checkGroup(group, level)
       const forced = state.page.delete(group)
       state.bounds.delete(group)
-      if (level === 'preset' || isBounds(level)) return follow(group, level, forced)
-      state.page.set(group, level)
-      writer.write(group, level, 'page')
+      if (level === 'preset' || isBounds(level)) follow(group, level, forced)
+      else {
+        state.page.set(group, level)
+        writer.write(group, level, 'page')
+      }
+      written()
     },
   }
+}
+
+/** What is said where the benchmark's level switches the shadows off. */
+const SHADOWS_OFF =
+  "quality: the hardware benchmark found a slow machine, so no light casts a shadow under 'auto'. Give the shadows a level (world.quality.set('shadows', 'balanced')) or measure again (world.quality.benchmark())."
+
+/** Says, with the `indices` it was read from, that the level found switches the shadows off, each time
+ *  it starts to: the page never asked it, and an image alone does not tell it from a fault. `found`
+ *  says whether that level leaves none while the shadows module runs. What the page asks is its own:
+ *  a value or a level (its `page` layer), a preset it names, a bound that leaves none. The function
+ *  returned looks again, called as any of them moves: a write of the setting calls it itself. */
+function shadowsOffTold(settings: WorldSettings, found: () => boolean, indices: () => unknown) {
+  let off = false
+  const look = () => {
+    const was = off
+    off =
+      settings.get('shadowQuality') === 0 &&
+      settings.source('shadowQuality') === 'quality' &&
+      found()
+    if (off && !was) log.warn(SHADOWS_OFF, indices())
+  }
+  settings.watch('shadowQuality', look)
+  settings.watchSource('shadowQuality', look)
+  return look
 }
 
 /**
@@ -394,6 +427,7 @@ function groupAccessors(state: QualityState, writer: QualityWriter, groups: Grou
  * Under `'auto'` the groups take the levels of the hardware benchmark's result
  * (`qualityHardware.ts`); the resolution stays the page's or the display's default; with none
  * kept, one run is made once the first image is shown, the groups at a safe level until it lands.
+ * `shadowsRun` says whether the world's shadows module runs: off, levels without shadows are not said.
  */
 export function createWorldQuality(
   settings: WorldSettings,
@@ -401,6 +435,7 @@ export function createWorldQuality(
   options: WorldQualityOptions = {},
   levels: QualityLevels = QUALITY_LEVELS,
   benchmark: QualityBenchmark = NO_BENCHMARK,
+  shadowsRun: () => boolean = () => true,
 ) {
   const writer = qualityWriter(settings, levels)
   // Checked as the world was made (`checkQualityOptions`).
@@ -418,15 +453,26 @@ export function createWorldQuality(
    *  moves —, looking for the hardware's levels the first time under `'auto'`. */
   const writePreset = () => {
     for (const group of QUALITY_GROUPS) groups.settle(group, !state.bounds.has(group))
+    shadowsTurned()
     if (auto()) hardware.look()
   }
+  const shadowless = (level: QualityLevel) => writer.full('shadows', level).shadowQuality === 0
+  const shadowsTurned = shadowsOffTold(
+    settings,
+    () => {
+      const max = state.bounds.get('shadows')?.max
+      if (!auto() || !shadowsRun() || (max && shadowless(max))) return false
+      return shadowless(levelOf('shadows'))
+    },
+    hardware.indices,
+  )
   const chosen = () => {
     state.preset = 'auto'
     writePreset()
   }
   const quality = joined(
     presetAccessors(state, groups, writePreset),
-    groupAccessors(state, writer, groups),
+    groupAccessors(state, writer, groups, shadowsTurned),
     viewAccessors(scale, writer),
     hardware.accessors(chosen),
   )
@@ -436,6 +482,7 @@ export function createWorldQuality(
   /** `decided` is settled once the levels of the first image are written: under `'auto'`, the kept
    *  benchmark result read, else the run asked — measuring once the first image is shown — and
    *  the safe level written —, never its answer, which is drawn once it lands; at once under a
-   *  named preset. The world opens its first session after it. */
-  return { quality, decided: hardware.settled }
+   *  named preset. The world opens its first session after it. `shadowsTurned` is told each turn
+   *  of the shadows module. */
+  return { quality, decided: hardware.settled, shadowsTurned }
 }
