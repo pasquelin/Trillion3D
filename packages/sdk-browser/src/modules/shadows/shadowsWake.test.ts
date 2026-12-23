@@ -43,16 +43,23 @@ async function firstImageAsking(world: ReturnType<typeof shadowedWorld>) {
   return { session, land }
 }
 
-test("started after the first image: drawn as off, never held, while the maps' programs compile; swapped in once, told once", async (t) => {
-  const world = shadowedWorld(t)
+/** A session of `world` opened while its shadows module is off, its first images drawn, the compiles
+ *  asked from then on held (`compilesHeld`): the session, and the calls that end those compiles. */
+async function firstImageDrawnOff(world: ReturnType<typeof shadowedWorld>) {
   world.modules.page.set('shadows', false)
   const session = world.open()
-  const { hold, land } = compilesHeld(session)
+  const { hold, land, refuse } = compilesHeld(session)
   world.served.open()
   await session.backend.prepare()
   await draw(session.backend, 2)
-  assert.equal(world.served.asked(), 0, 'no code fetched while the module is off')
   hold()
+  return { session, land, refuse }
+}
+
+test("started after the first image: drawn as off, never held, while the maps' programs compile; swapped in once, told once", async (t) => {
+  const world = shadowedWorld(t)
+  const { session, land } = await firstImageDrawnOff(world)
+  assert.equal(world.served.asked(), 0, 'no code fetched while the module is off')
   world.modules.page.set('shadows', true)
   session.backend.render(cameraAt(0.1, 5))
   await stepUntil(() => world.served.demand.arrived, 2000, turn)
@@ -79,13 +86,7 @@ test("started after the first image: drawn as off, never held, while the maps' p
 
 test("the maps' programs that never answer: the lights without a shadow said once, and the shadows swapped in if they land after (#1720)", async (t) => {
   const world = shadowedWorld(t)
-  world.modules.page.set('shadows', false)
-  const session = world.open()
-  const { hold, land } = compilesHeld(session)
-  world.served.open()
-  await session.backend.prepare()
-  await draw(session.backend, 2)
-  hold()
+  const { session, land } = await firstImageDrawnOff(world)
   world.modules.page.set('shadows', true)
   await world.served.demand.load()
   const warned = t.mock.method(console, 'warn', () => {})
@@ -157,13 +158,7 @@ test('turned off and on again after the first image, every program compiled: its
 // ended as landed, and a page's read drew an image for nothing.
 test("started after the first image, maps' programs all refused: no landing in the ledger", async (t) => {
   const world = shadowedWorld(t)
-  world.modules.page.set('shadows', false)
-  const session = world.open()
-  const { hold, refuse } = compilesHeld(session)
-  world.served.open()
-  await session.backend.prepare()
-  await draw(session.backend, 2)
-  hold()
+  const { session, refuse } = await firstImageDrawnOff(world)
   world.modules.page.set('shadows', true)
   session.backend.render(cameraAt(0.1, 5))
   await stepUntil(() => world.served.demand.arrived, 2000, turn)
