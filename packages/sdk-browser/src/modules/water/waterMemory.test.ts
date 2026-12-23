@@ -9,6 +9,8 @@ import { WATER_CAUSTICS_PASS, WATER_RIPPLES_PASS } from '../../diagnostic/time/s
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { HOLD_IDLE_MS } from '../../frame/scheduling.ts'
+import { frameSizeOf, type FrameSize } from '../../frame/backend/state/renderScale.ts'
+import { frameExtraBytes } from '../../frame/prepare/targetAllocation.ts'
 import { blendNodeOf } from '../../placement/hidden.ts'
 import { wavesAt } from './caustics/plan.fixture.ts'
 import { loadWaterCode } from './kit.fixture.ts'
@@ -135,12 +137,15 @@ for (const viewport of [
         const { rt } = session
         const told = () => waterBytes(rt, ...rt.gpu.allocatedSize)
         assert.equal(told(), targetsHeld(session))
+        const asked = told(),
+          extra = frameExtraBytes(rt, frameSizeOf(rt, {} as FrameSize))
         t.mock.timers.enable({ apis: ['setTimeout'] })
         rt.blendState.waterItems = []
         await session.draw(1)
         t.mock.timers.tick(HOLD_IDLE_MS - 1)
         assert.ok(targetsHeld(session) > 0, 'kept for a water that is back within the second')
-        assert.equal(told(), targetsHeld(session), 'and told')
+        assert.equal(told(), 0, 'and asked of no budget twice: the ledger counts it live')
+        assert.equal(frameExtraBytes(rt, frameSizeOf(rt, {} as FrameSize)), extra - asked)
         t.mock.timers.tick(1)
         assert.deepEqual([told(), targetsHeld(session)], [0, 0])
       },

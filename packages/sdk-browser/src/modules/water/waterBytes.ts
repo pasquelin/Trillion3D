@@ -4,7 +4,6 @@ import { DEPTH_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { RIPPLE_LAYOUT, RIPPLE_TEXTURE } from './ripples/layout.ts'
-import { waterRipplesHeld } from './ripples/ripplesLent.ts'
 import { waterSeparates, waterWanted } from './waterTargets.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
@@ -48,22 +47,17 @@ function targetBytes(width: number, height: number, factor: number, separate: bo
 /**
  * WHAT THE THIN WATER'S TARGETS COST, counted with the frame's extras (`frameExtraBytes`): where the plan holds a water the settings
  * draw, the targets of a frame allocated at `width` × `height` (`FrameSize.renderWidth`), with the ripples where `thinWaterRipples`
- * draws them; where it holds none any more, what is still kept for its return (`followWater`), at the size it was made; zero once
- * that is given back. The caustics' map is counted with its view (`viewStateBytes`).
+ * draws them; zero where it holds none. What is still kept a second for a water that left (`followWater`) is asked of no budget: the
+ * device's ledger counts it live, which the funding reads beside what a frame asks (`fundFrameTargets`). The caustics' map is counted with its view (`viewStateBytes`).
  */
 export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number) {
-  const held = rt.blendState.waterTargets
-  if (waterWanted(rt))
-    return (
-      targetBytes(
-        width,
-        height,
-        readThinWaterSetting(rt, 'thinWaterRefractionDownsample'),
-        waterSeparates(rt),
-      ) + (readThinWaterSetting(rt, 'thinWaterRipples') ? RIPPLE_BYTES : 0)
-    )
+  if (!waterWanted(rt)) return 0
   return (
-    (held ? targetBytes(held.width, held.height, held.factor, !!held.sun) : 0) +
-    (waterRipplesHeld(rt) ? RIPPLE_BYTES : 0)
+    targetBytes(
+      width,
+      height,
+      readThinWaterSetting(rt, 'thinWaterRefractionDownsample'),
+      waterSeparates(rt),
+    ) + (readThinWaterSetting(rt, 'thinWaterRipples') ? RIPPLE_BYTES : 0)
   )
 }
