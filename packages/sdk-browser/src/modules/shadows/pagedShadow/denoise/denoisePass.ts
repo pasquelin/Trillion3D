@@ -58,12 +58,7 @@ import {
   type PreparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
 import type { LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
-import {
-  DENOISE_BINDING,
-  PENUMBRA_REACH,
-  TILE_BINDING,
-  pagedShadowDenoiseWgsl,
-} from './denoiseWgsl.ts'
+import { DENOISE_BINDING, TILE_BINDING, pagedShadowDenoiseWgsl } from './denoiseWgsl.ts'
 import {
   denoiseTileReach,
   pagedShadowDenoiseMarkWgsl,
@@ -94,7 +89,7 @@ export interface DenoiseView {
 /** @internal The filter dispatches a frame's denoise runs for `iterations` filter passes: those, and the last copy of the listed tiles into the mask (0 for 0). */
 export const denoisePasses = (iterations: number) => (iterations <= 0 ? 0 : iterations + 1)
 
-/** @internal The words of one slot of the uniform: `DenoiseParams` (`denoiseWgsl.ts`), for the pass `pass` of `iterations` over `rect` (the pass `iterations` is the last copy), `layers` the layers of a suns' array; with `penumbra`, the marks of the suns' penumbra alone, their reach in tiles. */
+/** @internal The words of one slot of the uniform: `DenoiseParams` (`denoiseWgsl.ts`), for the pass `pass` of `iterations` over `rect` (the pass `iterations` is the last copy), `layers` the layers of a suns' array. */
 export function writeDenoiseParams(
   into: Float32Array,
   view: DenoiseView,
@@ -102,7 +97,6 @@ export function writeDenoiseParams(
   iterations: number,
   pass: number,
   layers = 1,
-  penumbra = false,
 ) {
   const { projection: P, view: V } = view
   const ints = new Int32Array(into.buffer, into.byteOffset, 4)
@@ -127,7 +121,7 @@ export function writeDenoiseParams(
   into[25] = copy ? 1 : 0
   // Past the first pass the source is a scratch, which holds the listed tiles alone.
   into[26] = pass > 0 && !copy ? 1 : 0
-  into[27] = penumbra ? ceilDiv(PENUMBRA_REACH, DENOISE_GROUP) : denoiseTileReach(iterations)
+  into[27] = denoiseTileReach(iterations)
   new Int32Array(into.buffer, into.byteOffset + 112, 4).set([layers, 0, 0, 0])
 }
 
@@ -484,7 +478,7 @@ export function encodePenumbraTiles(
   const across = [tilesAcross(view.width), tilesAcross(view.height)] as const
   const tiles = tilesOf(device, state, across[0] * across[1])
   // One group a tile for every sun: the dispatch is one layer deep.
-  const slot = writeSlots(device, state, view, [0, 0, view.width, view.height], 1, 1, 1, true)
+  const slot = writeSlots(device, state, view, [0, 0, view.width, view.height], 1, 1, 1)
   encodeMarks(
     device,
     steps.pass(TILES_STEP),
@@ -507,11 +501,10 @@ function writeSlots(
   iterations: number,
   count: number,
   layers: number,
-  penumbra = false,
 ) {
   const first = state.slot
   for (let k = 0; k < count; k++) {
-    writeDenoiseParams(words, view, rect, iterations, k, layers, penumbra)
+    writeDenoiseParams(words, view, rect, iterations, k, layers)
     device.queue.writeBuffer(state.ring, (first + k) * state.stride, words)
   }
   state.slot += count

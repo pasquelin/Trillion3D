@@ -14,7 +14,7 @@ import {
   writeDenoiseParams,
 } from './denoisePass.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { PENUMBRA_REACH, pagedShadowDenoiseWgsl } from './denoiseWgsl.ts'
+import { pagedShadowDenoiseWgsl } from './denoiseWgsl.ts'
 import {
   denoiseGrowth,
   DENOISE_PARAM_WORDS,
@@ -104,12 +104,6 @@ test('the pass parameters carry the projection, the rect, the step and the copy 
   assert.deepEqual([into[24], into[25], into[26]], [0, 1, 0], 'the last copies')
   writeDenoiseParams(into, view, [0, 0, 8, 8], 2, 1)
   assert.deepEqual([into[24], into[25], into[26], into[27]], [2, 0, 1, 1])
-})
-
-test('the marks of the suns’ penumbra reach the tiles its widest does', () => {
-  const into = new Float32Array(DENOISE_PARAM_WORDS)
-  writeDenoiseParams(into, SHADOW_MAP_DEFAULTS_FOR_TEST.view, [0, 0, 8, 8], 1, 0, 1, true)
-  assert.equal(into[27], PENUMBRA_REACH / 8)
 })
 
 test('a pixel whose 3x3 neighbourhood is wholly lit or wholly shadowed is left as it is', () => {
