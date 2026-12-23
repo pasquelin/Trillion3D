@@ -13,8 +13,8 @@ export const CAUSTIC_MAP_FORMAT: GPUTextureFormat = 'rgba16float'
 export const CAUSTIC_MAP_SIDE = 512
 export const CAUSTIC_MAP_LEVELS = 4
 export const CAUSTIC_WINDOWS = 2
-/** The depths a window holds, as shares of the deepest. */
-export const CAUSTIC_SLICES = [0.12, 0.3, 0.6, 1] as const
+/** The depths a window may hold, as shares of the deepest: an image draws those the floor it shows lies between. */
+export const CAUSTIC_SLICES = [0.125, 0.25, 0.5, 1] as const
 /** The samples of a texel the map is drawn with: a fold thinner than a texel is a line, not a row of dots. */
 export const CAUSTIC_SAMPLES = 4
 /** The map's texture, and the one its samples are drawn in, a window at a time: what they are made and counted by. */
@@ -29,16 +29,20 @@ export const CAUSTIC_SAMPLES_TEXTURE = {
   sampleCount: CAUSTIC_SAMPLES,
 }
 /** Quads a side of the drawn surface, and its width over the window's: the light that comes in from beside it. */
-export const CAUSTIC_QUADS = 160
-export const CAUSTIC_DOMAIN = 1.25
-export const CAUSTIC_FAR_SCALE = 4
-/** Metres across the near window seen from up close: it doubles as the camera leaves the water. */
+export const CAUSTIC_QUADS = 128
+export const CAUSTIC_DOMAIN = 1.15
+export const CAUSTIC_FAR_SCALE = 3
+/** A wave is drawn by the quads it spans: whole from the second of these counts, not at all under the first, where the
+ *  grid would turn it into facets. */
+export const CAUSTIC_WAVE_QUADS = [2.5, 4] as const
+/** Metres across the near window seen from up close: it widens as the camera leaves the water. */
 export const CAUSTIC_NEAR_WIDTH = 12
 /** Water's index of refraction. */
 export const WATER_INDEX = 1.333
 
 /** The bindings of the draw of the map, of its levels and of the lay into the sun's mask. */
-export const CAUSTIC_DRAW_BINDINGS = { map: 0, waves: 1 } as const
+export const CAUSTIC_DRAW_BINDINGS = { map: 0, waves: 1, reach: 2 } as const
+export const CAUSTIC_REACH_BINDINGS = { map: 0, view: 1, depth: 2, reach: 6 } as const
 export const CAUSTIC_LEVEL_BINDINGS = { finer: 0, coarser: 1 } as const
 export const CAUSTIC_LAY_BINDINGS = {
   map: 0,
@@ -47,6 +51,7 @@ export const CAUSTIC_LAY_BINDINGS = {
   caustics: 3,
   linear: 4,
   sunMask: 5,
+  reach: 6,
 } as const
 
 /** The floats of the map's uniform (`CausticMap` in WGSL), and where each part starts. */
@@ -65,3 +70,16 @@ export const CAUSTIC_VIEW_AT = {
   layer: 32,
 } as const
 export const CAUSTIC_VIEW_FLOATS = 36
+
+/** What an image draws of the map (`reach`), in words: a window's indirect draw, then the slices its instances take, then
+ *  the slices drawn, a bit each. */
+export const CAUSTIC_REACH_AT = { draws: 0, slices: 8, used: 16 } as const
+export const CAUSTIC_REACH_WORDS = 18
+/** The words of a draw's arguments, and the vertices of a row of the grid, a strip. */
+export const CAUSTIC_DRAW_WORDS = 4
+export const CAUSTIC_ROW_VERTICES = 2 * (CAUSTIC_QUADS + 1)
+/** The first vertex of the far window's draw: it tells the vertex stage the window, which an indirect draw's first
+ *  instance may not. */
+export const CAUSTIC_WINDOW_VERTEX = 65536
+/** Pixels a side of the squares one pixel is read in to find the depths an image shows. */
+export const CAUSTIC_REACH_STEP = 8

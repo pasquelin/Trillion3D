@@ -43,6 +43,7 @@ import {
   causticDrawShader,
   causticLayShader,
   causticLevelShader,
+  causticReachShader,
   waterTileKernels,
 } from '../../modules/water/kit.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -119,6 +120,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   WATER_TILES: waterTileKernels(false),
   WATER_TILES_WAVED: waterTileKernels(true),
   WATER_CAUSTIC_DRAW: causticDrawShader(),
+  WATER_CAUSTIC_REACH: causticReachShader(),
   WATER_CAUSTIC_LEVEL: causticLevelShader(),
   WATER_CAUSTIC_LAY: causticLayShader(),
   DISPLAY_FILTER_SHADER,

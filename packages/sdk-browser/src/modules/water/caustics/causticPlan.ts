@@ -3,7 +3,7 @@ import { boxUnionBox } from '../../../../../math/src/geometry/box.ts'
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { nextPow2 } from '../../../../../math/src/scalar/integers.ts'
-import { clamp } from '../../../../../math/src/scalar/reals.ts'
+import { clamp, saturate, smoothstep } from '../../../../../math/src/scalar/reals.ts'
 import { wordsOf } from '../../../gpu/core/wordViews.ts'
 import { blendNodeOf, notDrawn } from '../../../placement/hidden.ts'
 import type { BlendGpuItem } from '../../../blend/state.ts'
@@ -21,6 +21,7 @@ import {
   CAUSTIC_QUADS,
   CAUSTIC_SLICES,
   CAUSTIC_VIEW_AT as V,
+  CAUSTIC_WAVE_QUADS,
   CAUSTIC_WINDOWS,
   WATER_INDEX,
 } from './layout.ts'
@@ -49,6 +50,8 @@ export interface CausticView {
 const LEAST_FALL = 0.05
 /** Metres from the camera to the middle of the water under which the near window keeps its least width. */
 const NEAR_DISTANCE = 6
+/** Metres of water the windows are centred for: the floor whose lines are sharp. */
+const SHALLOW = 4
 /** The share of its width a window is pushed ahead of the camera. */
 const AHEAD = 0.35
 
@@ -189,8 +192,9 @@ function writeWindows(
   depth: number,
   origin: Float64Array,
 ) {
-  const away = Math.abs(cam.eye[1]! - level) + depth / 2
-  const near = CAUSTIC_NEAR_WIDTH * nextPow2(away / NEAR_DISTANCE)
+  // By steps of a half octave: wide enough to hold what a camera sees of the floor, and no wider than its lines ask.
+  const away = Math.abs(cam.eye[1]! - level) / NEAR_DISTANCE
+  const near = CAUSTIC_NEAR_WIDTH * Math.sqrt(nextPow2(away * away))
   for (let window = 0; window < CAUSTIC_WINDOWS; window++) {
     const width = near * CAUSTIC_FAR_SCALE ** window,
       quad = (width * CAUSTIC_DOMAIN) / CAUSTIC_QUADS,
@@ -200,7 +204,7 @@ function writeWindows(
       const middle =
         cam.eye[axis * 2]! -
         cam.view[2 + axis * 8]! * AHEAD * width -
-        (map[M.shear + axis]! * depth) / 2
+        (map[M.shear + axis]! * Math.min(depth, SHALLOW)) / 2
       const centre = Math.round(middle / quad) * quad
       if (!window) origin[axis] = centre
       map[at + axis] = centre - origin[axis]!
@@ -210,18 +214,32 @@ function writeWindows(
   }
 }
 
-/** The waves as the draw reads them, their phases carried to `origin`: numbers small wherever the water lies. */
+/** How much of a wave the grid of a window draws, `quads` of them spanning it (`CAUSTIC_WAVE_QUADS`). */
+function drawnShare(quads: number) {
+  const [none, whole] = CAUSTIC_WAVE_QUADS
+  return smoothstep(saturate((quads - none) / (whole - none)))
+}
+
+/** The waves as the draw reads them, a list a window: their phases carried to `origin`, numbers small wherever the water
+ *  lies, and those the window's grid is too coarse for taken down. */
 function writeWaves(plan: CausticPlan, waves: WaterSurface, origin: Float64Array) {
   const model = waves.waveModel,
-    floats = model.count * WAVE_FLOATS
+    { map } = plan,
+    floats = CAUSTIC_WINDOWS * model.count * WAVE_FLOATS
   if (plan.waves.length !== floats) plan.waves = new Float32Array(floats)
-  for (let w = 0; w < model.count; w++) {
-    const at = w * WAVE_FLOATS
-    for (let c = 0; c < WAVE_FIELDS.length; c++) plan.waves[at + c] = model[WAVE_FIELDS[c]!][w]!
-    const along = model.dirX[w]! * origin[0]! + model.dirZ[w]! * origin[1]!
-    plan.waves[at + WAVE_FIELDS.indexOf('phase')] = (model.phase[w]! - model.k[w]! * along) % TAU
+  for (let window = 0; window < CAUSTIC_WINDOWS; window++) {
+    const quad = map[M.windows + window * 4 + 3]! / CAUSTIC_QUADS
+    for (let w = 0; w < model.count; w++) {
+      const at = (window * model.count + w) * WAVE_FLOATS
+      for (let c = 0; c < WAVE_FIELDS.length; c++) plan.waves[at + c] = model[WAVE_FIELDS[c]!][w]!
+      const share = drawnShare(TAU / (model.k[w]! * quad))
+      plan.waves[at + WAVE_FIELDS.indexOf('amplitude')]! *= share
+      plan.waves[at + WAVE_FIELDS.indexOf('lateral')]! *= share
+      const along = model.dirX[w]! * origin[0]! + model.dirZ[w]! * origin[1]!
+      plan.waves[at + WAVE_FIELDS.indexOf('phase')] = (model.phase[w]! - model.k[w]! * along) % TAU
+    }
   }
-  wordsOf(plan.map)[M.waves] = model.count
+  wordsOf(map)[M.waves] = model.count
 }
 
 /** Writes what the lay reads of the view. */
