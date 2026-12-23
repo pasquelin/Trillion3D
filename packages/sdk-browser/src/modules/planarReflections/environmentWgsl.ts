@@ -91,7 +91,7 @@ fn planarSkySeen(coord:vec2i,V:vec3f)->vec4f{
  // A sky dark all round the normal has nothing to show, whatever lone direction shines: the lobe is the probes'.
  let open=planarOpenSky(N);
  let seen=select(0.0,saturate(2.0*luminance(unpackLight(words.x))/open),open>1e-6);
- return vec4f((1.0-seen)*unpackLight(words.y)*screenSpecularOcclusionOf(words.w,N,V,surface.w),seen);
+ return vec4f((1.0-seen)*unpackLight(words.y)*screenSpecularOcclusionOf(words,N,V,surface.w),seen);
 }
 /** The light of the pixel's lobe, a coat's or the base's: the captures whole, then, in the share they leave, the sky seen and the probes' light. */
 fn planarAnswerAt(coord:vec2i,top:vec4f)->vec3f{
