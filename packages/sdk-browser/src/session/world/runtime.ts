@@ -94,7 +94,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   })
   // What the world draws now (`drawnOf`), beside what it reads of its runtime.
   const handle = runtimeHandle(parts, reopens, frame, { relight, unwatch })
-  return Object.assign(handle, drawnOf(contents))
+  return Object.assign(handle, drawnOf(contents), { sunFall: lights.sunFall })
 }
 
 /** A scene holding something that has drawn nothing says what it waits for, or that nothing is on

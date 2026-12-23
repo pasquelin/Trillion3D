@@ -52,6 +52,15 @@ const givesLight = (light: Light) =>
     ? Number.isFinite(light.intensity)
     : light.intensity > 0
 
+/** How far the light of a sun that casts shadows falls, a metre of its way (its record's `direction`,
+ *  below); 0 for a light that is no such sun. */
+export function shadowedSunFall(light: Light) {
+  if (light.kind !== 'directional' || !light.castShadow || !givesLight(light)) return 0
+  light.getWorldPosition(eye)
+  const way = light.target.getWorldPosition(aim).sub(eye).length()
+  return way > 0 ? -aim.y / way : 1
+}
+
 /**
  * A lamp as the engine's store holds it (`scene/light/contracts.ts`), placed by its world matrix,
  * or null for a kind the store does not hold or a light giving nothing. Whether it is shown — it

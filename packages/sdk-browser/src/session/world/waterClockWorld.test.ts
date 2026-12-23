@@ -5,7 +5,9 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { light } from '../../../../sdk-core/src/world/light/light.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { headless } from '../../api/headlessFamily.ts'
 import { worldPartsOf } from './session.ts'
@@ -102,9 +104,62 @@ test('a view of the floor alone moves with the light patterns on it', async (t) 
   const frames = lived(world)
   assert.equal((await frames()).asks, false, 'the water above, out of view')
   world.thinWater = { thinWaterCaustics: true }
+  assert.equal((await frames()).asks, false, 'no sun draws them')
+  const sun = light.directional({ intensity: 3 })
+  sun.position.set(2, 10, 1)
+  sun.castShadow = false
+  world.scene.add(sun)
+  assert.equal((await frames()).asks, false, 'a sun without shadows')
+  sun.castShadow = true
   assert.equal((await frames()).asks, true, 'its patterns in view')
+  sun.position.y = -10
+  assert.equal((await frames()).asks, false, 'under the horizon')
+  sun.position.y = 10
+  sun.visible = false
+  assert.equal((await frames()).asks, false, 'a hidden sun')
+  sun.visible = true
+  world.modules.set('shadows', false)
+  assert.equal((await frames()).asks, false, 'no shadows')
+  world.modules.set('shadows', true)
+  world.shadows = { shadowQuality: 0 }
+  assert.equal((await frames()).asks, false, 'a quality without them')
+  world.shadows = { shadowQuality: 5 }
+  assert.equal((await frames()).asks, true)
   world.thinWater = { thinWaterCausticsDepth: 0 }
   assert.equal((await frames()).asks, false, 'patterns that reach no floor')
+})
+
+test('a sheet that casts a shadow moves out of view, as its shadow in view does; thin water does not', async (t) => {
+  const world = await tickingWorld(t)
+  const sheet = lake(world)
+  world.camera.lookAt(0, 3, 40)
+  const frames = lived(world)
+  const asks = async () => (await frames()).asks
+  assert.equal(await asks(), false, 'thin')
+  sheet.material = material.meshStandard()
+  assert.equal(await asks(), true, 'a caster')
+  sheet.castShadow = false
+  assert.equal(await asks(), false, 'casting none')
+  sheet.castShadow = true
+  sheet.visible = false
+  assert.equal(await asks(), false, 'hidden')
+})
+
+test('instanced water moves in view of its placements, though its own box is out of it', async (t) => {
+  const world = await tickingWorld(t)
+  const sheet = lake(world)
+  world.scene.remove(sheet)
+  const many = object.instanced(sheet.geometry, sheet.material, 2)
+  many.setMatrixAt(0, new Matrix4().makeTranslation(0, 0, 60))
+  many.setMatrixAt(1, new Matrix4().makeTranslation(0, 0, 90))
+  many.waves = world.physics.waterSurface!
+  world.scene.add(many)
+  world.camera.position.set(0, 3, 40)
+  world.camera.lookAt(0, 0, 70)
+  const frames = lived(world)
+  assert.equal((await frames()).asks, true)
+  many.count = 0
+  assert.equal((await frames()).asks, false, 'none drawn')
 })
 
 test('each view is read once a frame, however many sheets of water it leaves out', async (t) => {
