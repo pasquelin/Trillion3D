@@ -19,6 +19,7 @@ import {
   type WaterSettings,
   type WaterTargets,
 } from '../waterTargets.ts'
+import { waterShown } from '../waterShown.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
@@ -139,7 +140,26 @@ function writeWaterSun(
   })
 }
 
-/** The frame of water of this image, or none where the image draws no water or lacks what it needs. */
+/** Keeps ready what the image the water enters in reads, none of it in view now: its targets, kept or made at this size, and the
+ *  programs of the sun's shadow on it, which start only as an image asks for that shadow. Nothing is encoded. */
+function readyWater(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  waterTargetsOf(rt, device)
+  const shadows = shadowsCode()
+  // Each setting read alone: the targets' own watch (`WaterTargets.watch`) tells its moves to the next image drawn.
+  if (
+    readThinWaterSetting(rt, 'thinWaterShadersSupportPagedShadowFiltering') &&
+    readThinWaterSetting(rt, 'thinWaterPagedShadowFiltering')
+  )
+    shadows?.waterSunLayer(rt, device)
+  if (
+    rt.distanceFields &&
+    readThinWaterSetting(rt, 'thinWaterShadersSupportFieldShadow') &&
+    readThinWaterSetting(rt, 'thinWaterFieldShadow')
+  )
+    shadows?.forwardFieldSun(rt, device)
+}
+
+/** The frame of water of this image, or none where the image draws no water, shows none (`waterShown`) or lacks what it needs. */
 export function openWaterFrame(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -154,6 +174,10 @@ export function openWaterFrame(
   const pipelines = litBlendPipelines(rt, device, key).water
   if (!pipelines || !gpu.hdrView || !gpu.depthView || !gpu.depthTexture || !blendState.argsBuffer) {
     shadowsCode()?.releaseFieldWaterMask(gpu)
+    return undefined
+  }
+  if (!waterShown(rt)) {
+    readyWater(rt, device)
     return undefined
   }
   return waterFrameOf(rt, device, encoder, pipelines, gpu.hdrView, gpu.depthView, gpu.depthTexture)

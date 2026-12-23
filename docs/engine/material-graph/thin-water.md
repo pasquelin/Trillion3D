@@ -30,6 +30,11 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
     (`surfaceReflection`), faded in over 50 cm above scene, dimmed by fog;
 11. water depth copied over the scene's.
 
+None of these passes is encoded for an image whose camera sees no water (`waterShown`): the box of each
+surface, grown by its waves, against the frustum on the CPU, read for the image to draw. The front pass
+goes too where every transparent is such a water. The targets and programs stay ready for the image the
+water enters in; the caustics follow the floor they light, not the surface.
+
 Reflections: `waterFrontOf` asks the settings for the front layer (`resolveReflections`, `water`),
 traced at every level that traces, in blocks of the water's own side, with the reconstruction and
 denoising its settings leave on (`ReflectionSettings.frontBlock`, `frontReconstruction`,
@@ -82,6 +87,7 @@ square a level lost widens the roughness. The water's shading and the front stag
 reflection is traced from, hold it as a variant of the blend programs (`BlendVariant.ripples`), the
 images in group 3. The caustics' draw reads the same images in its vertex stage, at the level whose
 texel is a quad of the grid: floor and surface share the slope to the grid's resolution. A
-quiet view is drawn again only when the water's time moved (`ripplesMoving`). Cost: two trilinear
+quiet view is drawn again only when the water's time moved and it shows the water or its lit floor
+(`ripplesMoving`). Cost: two trilinear
 reads, four times anisotropic, a pixel of water; 1.4 MB, given back when the setting goes
 off, or a second after the last water left.
