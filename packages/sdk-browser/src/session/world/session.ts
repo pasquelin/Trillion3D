@@ -265,11 +265,14 @@ async function throughSession(
   }
 }
 
-/** The milliseconds a turn of a wait leaves the page to draw an image of its own (`imagesUntil`). */
-const PAGE_TURN_MS = 16
+/** The milliseconds without an image after which a page draws nothing (`imagesUntil`): three images at 30 a second. */
+const PAGE_IDLE_MS = 100
+/** The milliseconds between two looks at it. */
+const LOOK_MS = 16
 
-/** Draws the view for a page that does not, until `shown` is kept or `current` is the world's session no more: a turn the page drew an image in draws
- *  none, and nothing holds the page's own images meanwhile. A page of the geometry that never lands fails its images no more than the session's loop's. */
+/** Draws the view for a page that does not, until `shown` is kept or `current` is the world's session no more: none while the page drew one of its own
+ *  not long ago (`PAGE_IDLE_MS`), and nothing holds the page's own images meanwhile. A page of the geometry that never lands fails its images no more than
+ *  the session's loop's. */
 async function imagesUntil(
   runtime: Pick<Parameters<typeof awaitViewPages>[0], 'drawable'>,
   session: () => MeasuredWorld | null,
@@ -278,16 +281,18 @@ async function imagesUntil(
 ) {
   let kept = false
   void shown.then(() => (kept = true))
-  // The session's one metrics object, which each image it draws numbers, the page's too.
-  let drawn: FrameMetrics | undefined
+  // The number of the last image, whoever drew it, and when the page last moved it.
+  const image = () => current.engine.metrics().frame
+  let last = image(),
+    page = performance.now()
   for (;;) {
-    const last = drawn?.frame
-    await Promise.race([shown, pause(PAGE_TURN_MS)])
+    await Promise.race([shown, pause(LOOK_MS)])
     // The code the image draws with on its way: waited for, no image drawn meanwhile.
     if (!kept) await runtime.drawable()
     if (kept || session() !== current) return
-    if (drawn && drawn.frame !== last) continue
-    if (!current.frameWaits()) drawn = current.render()
+    if (image() !== last) page = performance.now()
+    else if (performance.now() - page >= PAGE_IDLE_MS && !current.frameWaits()) current.render()
+    last = image()
   }
 }
 

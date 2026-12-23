@@ -106,35 +106,35 @@ test('a world its page leads keeps the promise with no frame of the page: the wa
   assert.deepEqual(world.said.failed, [])
 })
 
-test('a page that draws on while it waits is held by nothing, and the wait draws none in its place', async (t) => {
-  const { world, cubes, frames, recapture } = capturesPlaced(t, 2)
-  await frames(() => cubes() === 2)
-  const session = world.runtime.explorer!
-  const { render } = session
-  // A device whose work takes time: a wait behind the pages' barrier would keep the page from drawing that long.
-  const engine = session.engine as { flush: (wait?: { image?: boolean }) => Promise<void> }
-  const flush = engine.flush.bind(engine)
-  engine.flush = async (wait) => {
-    await pause(30)
-    await flush(wait)
-  }
-  let asked = 0,
-    drawn = 0,
-    images = 0
-  session.render = (...pose) => (images++, render(...pose))
-  let kept = false
-  void recapture().then(() => (kept = true))
-  while (!kept && asked < 400) {
-    asked++
-    if (world.runtime.render()) drawn++
-    await pause(2)
-  }
-  assert.equal(kept, true)
-  assert.equal(cubes(), 4, 'both made again')
-  assert.equal(drawn, asked, 'each image the page asked was drawn at once')
-  // One at most, before the wait has seen the page draw.
-  assert.ok(images - drawn <= 1, `${images - drawn} images of the wait`)
-})
+for (const gap of [2, 33])
+  test(`a page that draws an image each ${gap} ms while it waits is held by nothing, and the wait draws none in its place`, async (t) => {
+    const { world, cubes, frames, recapture } = capturesPlaced(t, 2)
+    await frames(() => cubes() === 2)
+    const session = world.runtime.explorer!
+    const { render } = session
+    // A device whose work takes time: a wait behind the pages' barrier would keep the page from drawing that long.
+    const engine = session.engine as { flush: (wait?: { image?: boolean }) => Promise<void> }
+    const flush = engine.flush.bind(engine)
+    engine.flush = async (wait) => {
+      await pause(30)
+      await flush(wait)
+    }
+    let asked = 0,
+      drawn = 0,
+      images = 0
+    session.render = (...pose) => (images++, render(...pose))
+    let kept = false
+    void recapture().then(() => (kept = true))
+    while (!kept && asked < 400) {
+      asked++
+      if (world.runtime.render()) drawn++
+      await pause(gap)
+    }
+    assert.equal(kept, true)
+    assert.equal(cubes(), 4, 'both made again')
+    assert.equal(drawn, asked, 'each image the page asked was drawn at once')
+    assert.equal(images, drawn, 'none of the wait')
+  })
 
 test('a page of the geometry the server lacks fails the order no more than it fails the frames', async (t) => {
   const { world, cubes, frames, recapture } = capturesPlaced(t, 2)
