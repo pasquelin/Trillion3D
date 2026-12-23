@@ -182,18 +182,9 @@ export function pagedShadowVariants() {
   // The projection's two passes: the suns', and the local lights' for each format of its mask.
   variants.PAGED_SHADOW_PROJECTION_SUNS = pagedShadowSunsProjectionWgsl(layout)
   // The disks of the suns of no ray, over the tiles their penumbra reaches; under the strands' shadow.
-  variants.PAGED_SHADOW_PROJECTION_SUN_DISKS = pagedShadowSunsProjectionWgsl(
-    layout,
-    'gbuffer',
-    false,
-    true,
-  )
-  variants.PAGED_SHADOW_PROJECTION_SUN_DISKS_HAIR = pagedShadowSunsProjectionWgsl(
-    layout,
-    'gbuffer',
-    true,
-    true,
-  )
+  for (const hair of [false, true])
+    variants[`PAGED_SHADOW_PROJECTION_SUN_DISKS${hair ? '_HAIR' : ''}`] =
+      pagedShadowSunsProjectionWgsl(layout, 'gbuffer', hair, true)
   // The nearest translucent layer's suns' shares packed into the band its fragments read.
   variants.PAGED_SHADOW_FRONT_SHADOW_PACK = frontShadowPackWgsl()
   for (const format of ['r32uint', 'rg32uint', 'rgba32uint'] as const)
