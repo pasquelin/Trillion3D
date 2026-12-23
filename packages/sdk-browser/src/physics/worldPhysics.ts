@@ -185,8 +185,9 @@ function worldControls(s: PhysicsState) {
     },
     /** The water's surface at the simulation's time: the waves buoyancy reads, the same numbers
      *  (`height`, `point`, `normal`). Its time runs with the world's while the physics is off too,
-     *  and stands while `world.physics.paused` or the world's clock does. A mesh whose `mesh.waves` the page set to this surface is the
-     *  water's drawn surface: carried by it, on the GPU. None without water. @defaultValue null */
+     *  and stands while `world.physics.paused` or the world's clock does. A mesh whose `mesh.waves`
+     *  the page set to this surface is the water's drawn surface: carried by it, on the GPU. None
+     *  without water. @defaultValue null */
     get waterSurface(): WaterSurface | null {
       return clocked(s)
     },
@@ -231,11 +232,11 @@ function waterFrame(s: PhysicsState, moving: boolean) {
   const held = s.carry.frame(s.water && s.surface)
   if (!s.water) return moving
   const runs = !stands(s) && s.timeScale > 0,
-    moves = runs && held && s.carry.seen(s.surface!, s.sight)
-  if (runs && held && !moves && !moving) return false
+    asks = moving || (runs && held && s.carry.seen(s.surface!, s.sight))
+  if (runs && held && !asks) return false
   if (runs) runWater(s)
   clocked(s)
-  return moves || moving
+  return asks
 }
 
 /** Runs the frame's physics, timed into the `physics` CPU stage of `engine`, then finds the meshes
