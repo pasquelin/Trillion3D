@@ -1,7 +1,7 @@
 // Page of the proof of the water out of view (`water-out-of-view.gpu.ts`): an unlit floor under a sun, thin water over the part of it
 // a camera sees one way and none the other. `turn`: the world opened with its back to the water, the camera then turned to it, the
-// first image drawn read before any other, with the one held after it; then away and back. `cost`: the GPU's time of the view
-// without the water, the water in the scene and then taken out of it, round after round.
+// first image drawn read before any other, with the one held after it; then away and back. `cost`: the passes of the view without the
+// water and the GPU's time of them, the water in the scene and taken out of it, round after round.
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
@@ -76,6 +76,16 @@ export async function turn() {
 
 const median = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1] ?? NaN
 
+/** The passes of an image, `label x times`, where `images` holds each image's: the times a label runs in the middle one, so that a pass
+ *  that waits for work now and then (a stream, a feedback) reads the same whatever images it skipped. */
+function passList(images: Map<string, number>[]) {
+  const labels = new Set(images.flatMap((image) => [...image.keys()]))
+  return [...labels]
+    .map((label) => `${label} x ${median(images.map((image) => image.get(label) ?? 0))}`)
+    .filter((line) => !line.endsWith(' x 0'))
+    .sort()
+}
+
 export async function cost(rounds = 9, frames = 120) {
   const { world, canvas, ready } = flatWorld('#000000', { renderScale: 1 }, [1920, 1080])
   try {
@@ -84,12 +94,12 @@ export async function cost(rounds = 9, frames = 120) {
     await frame(world, AWAY)
     const time = await world.diagnostic.time.open({ every: 1 }),
       device = sessionOf(world).gpuDevice!
-    const measured = { withWater: [] as number[], without: [] as number[] }
+    const measured = { withWater: [] as number[], without: [] as number[] },
+      encoded = { withWater: [] as Map<string, number>[], without: [] as Map<string, number>[] }
     for (let round = 0; round < rounds; round++)
-      for (const [name, wet] of [
-        ['withWater', true],
-        ['without', false],
-      ] as const) {
+      // The order turns over from one round to the next: neither is always the one measured first.
+      for (const wet of round & 1 ? [false, true] : [true, false]) {
+        const name = wet ? 'withWater' : 'without'
         if (wet) world.scene.add(water)
         else world.scene.remove(water)
         await settled(world, device, '', AWAY)
@@ -103,12 +113,19 @@ export async function cost(rounds = 9, frames = 120) {
           const sample = metrics?.gpuPassMs
           if (!sample || sample.frame === last || k < 8) continue
           last = sample.frame
+          const passes = new Map<string, number>()
+          for (const { name: label } of sample.passes)
+            passes.set(label, (passes.get(label) ?? 0) + 1)
+          encoded[name].push(passes)
           if (typeof metrics.gpuFrameMs === 'number') image.push(metrics.gpuFrameMs)
         }
         measured[name].push(median(image))
       }
     time.close()
-    return measured
+    return {
+      ...measured,
+      passes: { withWater: passList(encoded.withWater), without: passList(encoded.without) },
+    }
   } finally {
     world.dispose()
     canvas.remove()
