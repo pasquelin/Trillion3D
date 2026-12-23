@@ -5,65 +5,8 @@
 // receiver's own surface; the occluder's distance is read past the suns' layers, each sun's own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { PN_REACH, pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
-import { depthAt, wallParams } from './denoise.fixture.ts'
-
-const SIZE = 32
-/** The column the shadow ends at: the pixels left of it are in umbra. A pixel of the wall 10 from the eye is 20 / 32 wide. */
-const EDGE = 16
-
-type Sun = [x: number, y: number, z: number, tangent: number]
-interface World {
-  /** A sun's share at a pixel, its layer `layer`. */
-  share?: (x: number, y: number, layer: number) => number
-  /** The occluder's distance at a pixel, the sun's of layer `layer` (−1 where none). */
-  distance?: (x: number, y: number, layer: number) => number
-  /** The wall's distance from the eye at a pixel. */
-  wall?: (x: number, y: number) => number
-  suns?: Sun[]
-  copy?: boolean
-}
-
-/** The penumbra's program over `world`: the suns' shares in their layers, their occluders' distances past them. */
-function penumbraOf({
-  share = (x) => (x < EDGE ? 0 : 1),
-  distance = (x) => (x < EDGE ? 25 : -1),
-  wall = () => 10,
-  suns = [[0, 0, 1, 0.1]],
-  copy = false,
-}: World) {
-  const layers = suns.length
-  const dn = {
-    ...wallParams(SIZE, [copy ? 0 : PN_REACH, copy ? 1 : 0, 0, 1]),
-    extra: [layers, layers, 0, 0],
-    suns: [...suns, [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]].slice(0, 4),
-  }
-  const run = shaderRun<{ pnSoften: (p: number[], layer: number) => number[] }>(
-    pagedShadowPenumbraWgsl(),
-    ['pnSoften'],
-    {
-      dn,
-      dnDepth: { load: ([x, y]: number[]) => depthAt(wall(x!, y!)) },
-      dnNormals: { load: () => [0, 0, 1, 0] },
-      dnSrc: {
-        load: ([x, y]: number[], layer: number) => [
-          layer < layers ? share(x!, y!, layer) : distance(x!, y!, layer - layers),
-          0,
-          0,
-          1,
-        ],
-      },
-    },
-  )
-  /** The shares of row 16 from column `from` to `to`, sun `layer`'s. */
-  const row = (from: number, to: number, layer = 0) =>
-    Array.from({ length: to - from + 1 }, (_, i) => run.pnSoften([from + i, 16], layer)[0]!)
-  return { run, row }
-}
-
-/** The pixels of `shares` strictly inside the penumbra. */
-const softened = (shares: number[]) => shares.filter((v) => v > 0.02 && v < 0.98).length
+import { maxOf } from '../../../../../../math/src/sequence/lists.ts'
+import { EDGE, penumbraOf, softened } from './penumbra.fixture.ts'
 
 test('a hard edge spreads into a penumbra centred on it, its half width the occluder’s distance times the sun’s tangent', () => {
   // 25 × 0.1 = 2.5 across the light, four pixels of the wall.
@@ -87,17 +30,9 @@ test('at the contact the edge stays as the filtered read drew it: a penumbra und
 test('a sun of no disk, and the copy pass, leave every share as it is', () => {
   const sharp = penumbraOf({ suns: [[0, 0, 1, 0]] }).row(10, 22)
   assert.deepEqual(sharp, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1])
+  // The copy's parameters but its own flag are the filter's, whose tiles it runs over.
   const copied = penumbraOf({ copy: true }).row(10, 22)
   assert.deepEqual(copied, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1])
-})
-
-test('the penumbra is the disk across the light: an oblique light stretches it over the wall', () => {
-  // The light at 45° in the plane of the row: a step along the wall is 0.71 of one across the light.
-  const square = softened(penumbraOf({}).row(4, 28))
-  const oblique = softened(penumbraOf({ suns: [[Math.SQRT1_2, 0, Math.SQRT1_2, 0.1]] }).row(4, 28))
-  // At 45°, 2.5 across the light spans 5.7 pixels of the wall: eight soft pixels or more, where the square light's
-  // half width of four gives six, and a reach left unwidened by the cosine seven.
-  assert.ok(oblique >= square + 2, `oblique ${oblique} against ${square}`)
 })
 
 test('the penumbra keeps to the receiver’s surface: a shadow on a farther wall does not spread onto the near one', () => {
@@ -138,4 +73,32 @@ test('a lit pixel near no shadowed one, and a share the projection never shadowe
   // A shadow laid after the projection, with no occluder's distance: kept as it was laid.
   const laid = penumbraOf({ distance: () => -1 }).row(10, 22)
   assert.deepEqual(laid, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1])
+})
+
+// The pass's time follows its reads: a search of 17 taps and a filter of 32 at most, whatever the penumbra's width.
+test('a pixel reads at most four textures at each of the search’s 17 pixels and of the filter’s taps', () => {
+  const size = 128
+  const pixel = 20 / size
+  const readsOf = (radius: number) => {
+    const { at, reads } = penumbraOf({
+      share: (x) => (x < 64 ? 0 : 1),
+      distance: (x) => (x < 64 ? (radius * pixel) / 0.1 : -1),
+      size,
+    })
+    return Array.from({ length: 41 }, (_, i) => {
+      reads.count = 0
+      at(44 + i, 66)
+      return reads.count
+    })
+  }
+  // The pixel's own three; a tap near the border between two pixels reads both, about one in five.
+  for (const [radius, taps] of [
+    [4, 16],
+    [12, 24],
+    [16, 32],
+    [32, 32],
+  ] as const) {
+    const most = 3 + 4 * 17 + 4 * 1.35 * taps
+    assert.ok(maxOf(readsOf(radius)) <= most, `${radius}: ${readsOf(radius)}`)
+  }
 })

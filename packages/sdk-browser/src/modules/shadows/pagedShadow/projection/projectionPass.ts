@@ -14,6 +14,8 @@ import type { LandingGate } from '../../../../lighting/deferred/compileLedger.ts
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { namedEntries } from '../../../../gpu/core/computeBindings.ts'
+import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
+import { standInBuffer } from '../../../../gpu/core/standIns.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../../../visibility/hiz/gpu/types.ts'
 import {
@@ -132,6 +134,9 @@ export interface PagedShadowProjectionTarget {
   /** The shadow the hair strands cast on the surfaces: a layer a light of the frame (`PAGED_SHADOW_PROJECTION_BINDING.hairShadow`, `modules/hair/surfaceShadowPass.ts`); absent, none is read and the passes
    *  are the ones without it (the `hair` cut). */
   hairShadow?: GPUTextureView
+  /** The words of the view's tiles the penumbra lists its own by (`sunTilesFor`, `../denoise/denoisePass.ts`), which the suns'
+   *  pass writes; absent, the suns spread none and a stand-in is bound. */
+  sunTiles?: GPUBuffer
   /** False: the local lights' one-pass projection is left out (`shadowOnePassProjection`), each shadowed
    *  light being projected alone by the per-light path (`perLightPass.ts`); absent, it is made. */
   onePass?: boolean
@@ -182,6 +187,7 @@ export type PagedShadowProjectionLight = PagedShadowProjectionLightCommon &
 type PassGroupExtras = {
   capsule?: GPUTextureView
   hairShadow?: GPUTextureView
+  sunTiles?: GPUBuffer
   lightGrid?: GPUBuffer
   filterableMerged?: GPUBuffer
   perLight?: GPUBuffer
@@ -193,6 +199,7 @@ type PassGroupExtras = {
 const extras: PassGroupExtras = frameRecord({
   capsule: undefined,
   hairShadow: undefined,
+  sunTiles: undefined,
   lightGrid: undefined,
   filterableMerged: undefined,
   perLight: undefined,
@@ -203,7 +210,7 @@ const extras: PassGroupExtras = frameRecord({
 export function groupExtras() {
   extras.capsule = extras.hairShadow = undefined
   extras.lightGrid = extras.filterableMerged = extras.perLight = undefined
-  extras.strands = undefined
+  extras.strands = extras.sunTiles = undefined
   return extras
 }
 
@@ -214,7 +221,15 @@ function noteGroupInputs(
   hizDepth: HizDepth,
   source: PagedShadowProjectionSource,
   mask: GPUTextureView,
-  { lightGrid, filterableMerged, perLight, strands, capsule, hairShadow }: PassGroupExtras,
+  {
+    lightGrid,
+    filterableMerged,
+    perLight,
+    strands,
+    capsule,
+    hairShadow,
+    sunTiles,
+  }: PassGroupExtras,
 ) {
   const { next } = held.identity
   next[0] = groupLayout
@@ -236,6 +251,7 @@ function noteGroupInputs(
   next[16] = strands?.tiles
   next[17] = capsule
   next[18] = hairShadow
+  next[19] = sunTiles
 }
 
 /** A pass's group over `source`, the frame's depth pyramid and the pass's own `bindings`: made again
@@ -253,7 +269,7 @@ export function passGroupFor(
   mask: GPUTextureView,
   asked: PassGroupExtras = groupExtras(),
 ) {
-  const { lightGrid, filterableMerged, perLight, strands, capsule, hairShadow } = asked
+  const { lightGrid, filterableMerged, perLight, strands, capsule, hairShadow, sunTiles } = asked
   const locals = !!lightGrid
   noteGroupInputs(held, groupLayout, hizDepth, source, mask, asked)
   // Nothing of the frame named past the ask.
@@ -278,6 +294,7 @@ export function passGroupFor(
             perLight,
             capsule,
             hairShadow,
+            sunTiles,
           ),
     })
   return held.group!
@@ -294,6 +311,7 @@ const surfaceEntries = (
   perLight: GPUBuffer | undefined,
   capsule: GPUTextureView | undefined,
   hairShadow: GPUTextureView | undefined,
+  sunTiles: GPUBuffer | undefined,
 ) => [
   ...namedEntries(PAGED_SHADOW_PROJECTION_BINDING, {
     view: { buffer: state.uniform! },
@@ -313,6 +331,7 @@ const surfaceEntries = (
     ...(filterableMerged && { filterableMerged: { buffer: filterableMerged } }),
     ...(capsule && { capsule }),
     ...(hairShadow && { hairShadow }),
+    ...(sunTiles && { sunTiles: { buffer: sunTiles } }),
     ...(perLight && {
       perLight: { buffer: perLight, size: PER_LIGHT_RECORD_BINDING_BYTES },
     }),
@@ -415,7 +434,7 @@ export const projectsLocals = (
 
 /** The suns' projection of `frame` over `source` into `mask` on `pass`, through the group `held` keeps over `groupLayout`, once
  *  its pipeline `stage` is compiled: the opaque surfaces' (`target.suns`, the strands' shadow `hairShadow` where its cut binds it)
- *  and the nearest translucent layer's (`frontSunProjection.ts`). */
+ *  and the nearest translucent layer's (`frontSunProjection.ts`); the words of its tiles into `sunTiles`. */
 export function encodeSunsProjection(
   pass: GPUComputePassEncoder,
   stage: ReturnType<typeof sunsPipeline>,
@@ -426,6 +445,7 @@ export function encodeSunsProjection(
   source: PagedShadowProjectionSource,
   held: HeldGroup,
   mask: GPUTextureView,
+  sunTiles: GPUBuffer | undefined,
   hairShadow?: GPUTextureView,
 ) {
   const compiled = stage.get()
@@ -441,7 +461,7 @@ export function encodeSunsProjection(
       frame.hizDepth,
       source,
       mask,
-      sunExtras(res, hairShadow),
+      sunExtras(frame.device, res, sunTiles, hairShadow),
     ),
   )
   pass.dispatchWorkgroups(
@@ -451,9 +471,20 @@ export function encodeSunsProjection(
   )
 }
 
-/** The extras of the suns' group: the prefiltered distant shadow and the strands' shadow. */
-function sunExtras(res: PagedShadowResources, hairShadow: GPUTextureView | undefined) {
+/** The tiles' words a frame of no penumbra writes, which nothing reads: one tile's. */
+const noSunTiles = oncePerDevice((device) =>
+  standInBuffer(device, 'pagedShadow.projection.suns.noTiles', 8, GPUBufferUsage.STORAGE),
+)
+
+/** The extras of the suns' group: the prefiltered distant shadow, the strands' shadow and the tiles' words. */
+function sunExtras(
+  device: GPUDevice,
+  res: PagedShadowResources,
+  sunTiles: GPUBuffer | undefined,
+  hairShadow: GPUTextureView | undefined,
+) {
   const asked = groupExtras()
+  asked.sunTiles = sunTiles ?? noSunTiles(device)
   asked.filterableMerged = res.filterable?.merged
   asked.hairShadow = hairShadow
   return asked
@@ -510,6 +541,7 @@ export function encodeOpaqueShadowProjection(
       source,
       state.suns,
       target.suns,
+      target.sunTiles,
       target.hairShadow,
     )
   if (locals) encodeLocalsProjection(pass, locals, state, frame, source, target)

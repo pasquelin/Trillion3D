@@ -23,6 +23,8 @@ import {
   PAGED_SHADOW_PROJECTION_VIEW_WORD,
 } from '../../../../lighting/shadows/pagedShadow/projection/projectionView.ts'
 import { projectionKit } from './projectionKit.fixture.ts'
+import { PAGED_SHADOW_PROJECTION_BINDING } from './projectionWgsl.ts'
+import { sunTilesFor } from '../denoise/denoisePass.ts'
 import { onePassMaskFormat } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import { LAYOUT, LOCALS, SUNS } from './projectionPasses.fixture.ts'
 
@@ -35,9 +37,19 @@ test('the suns’ pass stores a layer a sun under the uniform sun count, and its
     /if\(pagedShadowView\.sunCount\+k<textureNumLayers\(pagedShadowSunMask\)\)\{\n {3}textureStore\(pagedShadowSunMask,pixel\.pos,pagedShadowView\.sunCount\+k,vec4f\(select\(-1\.0,r\.occluderDistance,r\.rayCount>0u&&r\.shadowFactor<1\.0\)\)\);/,
   )
   assert.match(entry, /for\(var k=0u;k<pagedShadowView\.sunCount;k\+\+\)\{/)
-  // A lane out of the rect stores nothing (every store is under `pixel.inRect`), so it leaves once its pixel is read; a pixel in the rect that no sun shades still stores its 1.
-  assert.match(entry, /let pixel=[^\n]*;\n if\(!pixel\.inRect\)\{return;\}/)
-  assert.match(entry, /textureStore\(pagedShadowSunMask,pixel\.pos,k,vec4f\(/)
+  // A lane out of the rect stores nothing (every store is under `pixel.inRect`); a pixel in the rect that no sun shades still stores its 1.
+  assert.match(entry, /let pixel=[^\n]*;\n if\(pixel\.inRect\)\{/)
+  assert.match(entry, /let held=select\(1\.0,r\.shadowFactor,r\.rayCount>0u\);/)
+  assert.match(entry, /textureStore\(pagedShadowSunMask,pixel\.pos,k,vec4f\(held\)\);/)
+  // The share and the occluder the mask took are noted for the tile; its words are written once every lane is done, out of the
+  // rect's too, by one barrier past the lights, where the frame draws a penumbra (`tiled`): no lane waits for another between two of them.
+  assert.match(
+    entry,
+    /if\(r\.rayCount>0u&&r\.shadowFactor<1\.0\)\{reach=pagedShadowPenumbraReach\(k,r\.occluderDistance,pixel\.shifted,pixel\.info\.worldNormal\);\}\n {3}pagedShadowTileNote\(k,held,reach\);\n {2}\}\n \}\n \}\n/,
+  )
+  assert.match(entry, /\}\n if\(tiled\)\{pagedShadowTileStore\(groupId\.xy,groupIndex\);\}\n\}$/)
+  assert.doesNotMatch(entry, /return;/, 'every lane reaches the barrier')
+  assert.equal(SUNS.match(/workgroupBarrier/g)?.length, 1)
   assert.match(SUNS, /texture_storage_2d_array<r32float,write>/)
   assert.match(SUNS, /lights:array<PagedShadowProjectionLight,1024>/)
   assert.equal(PAGED_SHADOW_PROJECTION_MAX_PASS_LIGHTS, 1024)
@@ -92,8 +104,11 @@ test('the local lights’ pass walks its own list, no vote and no barrier tying 
   for (const module of [SUNS, LOCALS, pagedShadowPerLightProjectionWgsl(LAYOUT)])
     assert.doesNotMatch(
       wgslSource(module),
-      /pagedShadowVote|Voted|pagedShadowLane|workgroupBarrier|workgroupUniformLoad|subgroup|halfStops|pagedShadowListMost/,
+      /pagedShadowVote|Voted|pagedShadowLane|workgroupUniformLoad|subgroup|halfStops|pagedShadowListMost/,
     )
+  // The suns' one barrier lies past their lights, where the tile's words are written (the test above).
+  for (const module of [LOCALS, pagedShadowPerLightProjectionWgsl(LAYOUT)])
+    assert.doesNotMatch(wgslSource(module), /workgroupBarrier/)
 })
 
 test('nine lights: one pagedShadow.projection pass, each light at its offset of the view', async () => {
@@ -181,4 +196,20 @@ test('the view’s sun count is the suns at the head of its records', () => {
   const data = upload()!.data
   const u = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4)
   assert.equal(u[PAGED_SHADOW_PROJECTION_VIEW_WORD.sunCount], 2)
+})
+
+test('the suns’ pass writes its tiles’ words where the penumbra lists them from, a stand-in of one tile where there is none', async () => {
+  const { project, bindGroups, device } = projectionKit()
+  project([sun])
+  await pipelinesSettled(device)
+  const bound = () =>
+    [...bindGroups.at(-1)!.entries].find(
+      ({ binding }) => binding === PAGED_SHADOW_PROJECTION_BINDING.sunTiles,
+    )?.resource as { buffer: GPUBuffer }
+  project([sun])
+  assert.equal(bound().buffer.size, 8)
+  const sunTiles = sunTilesFor(device, {}, 64, 32)
+  assert.ok(sunTiles.size >= 8 * 4 * 8, 'two words a tile of 8 × 8 pixels')
+  project([sun], {}, { sunTiles })
+  assert.equal(bound().buffer, sunTiles)
 })

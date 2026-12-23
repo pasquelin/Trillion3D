@@ -8,6 +8,7 @@
 import {
   COMPUTE,
   computeBufferEntry,
+  computeStorageEntry,
   computeStorageTextureEntry,
   computeTextureEntry,
   computeUniformEntry,
@@ -133,7 +134,7 @@ const inputLabel = (label: string, input: PagedShadowInputType) =>
   input === 'gbuffer' ? label : `${label}.${input}`
 
 /** The suns' pass group of `input`: the shared bindings, the suns' mask the pass writes and, where the
- *  set holds the prefiltered distant shadow (`prefiltered`), its merged pool. */
+ *  set holds the prefiltered distant shadow (`prefiltered`), its merged pool; the surfaces', the words of its tiles. */
 const sunsLayoutOf = (
   device: GPUDevice,
   prefiltered: boolean,
@@ -162,6 +163,9 @@ const sunsLayoutOf = (
           ]
         : []),
       ...(hair ? [hairShadowEntry()] : []),
+      ...(input === 'gbuffer'
+        ? [computeStorageEntry(PAGED_SHADOW_PROJECTION_BINDING.sunTiles, true)]
+        : []),
     ],
   })
 

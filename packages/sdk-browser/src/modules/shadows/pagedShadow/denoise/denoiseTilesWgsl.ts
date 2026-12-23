@@ -6,10 +6,13 @@
  * n passes, 6 for the default 2). Three dispatches find the others:
  *   1. `pagedShadowDenoiseTiles`: a group a tile reads its pixels (every layer of a suns' array) and writes two words, the
  *      bit of each layer (or lane) that holds a value above 0 (`nz`) and the bit of each that holds a value below 1
- *      (`nl`);
+ *      (`nl`) — but for the suns' penumbra, whose projection writes the two words as it writes the mask (the second
+ *      there: a byte a sun, how far its widest penumbra in the tile reaches), so that nothing reads the mask back;
  *   2. `pagedShadowDenoiseMark`: a thread a tile ORs the words of the tiles within `dn.phase.w` tiles of it (the reach, rounded
  *      up to whole tiles) and marks the tile when some layer has both bits (a value above 0 and one below 1 in the
- *      reach: a penumbra, or a hard edge between 0 and 1): it sets the tile's flag and appends it to the list;
+ *      reach: a penumbra, or a hard edge between 0 and 1): it sets the tile's flag and appends it to the list. The suns'
+ *      penumbra's marks are `pagedShadowPenumbraMark`: a tile is listed where the penumbra of a tile of the window reaches it,
+ *      with a light to spread, and its flag is that reach, a byte a sun, which the filter searches to;
  *   3. `pagedShadowDenoiseArgs`: a thread writes the count in the list's first word, the indirect dispatch arguments of the
  *      filter (a row of `DENOISE_LIST_ROW` groups at most, the layers in z) and zeroes the counter for the next use.
  * The sky and the pixels past the rect are not read; the marks are a superset of the pixels the filter changes.
@@ -18,7 +21,12 @@ import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { ONE_PASS_MASK_WGSL } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
-import { DENOISE_PARAMS_WGSL, PACKED_WORDS, TILE_BINDING } from './denoiseWgsl.ts'
+import {
+  DENOISE_PARAMS_WGSL,
+  PACKED_WORDS,
+  PENUMBRA_REACH_STEPS,
+  TILE_BINDING,
+} from './denoiseWgsl.ts'
 import {
   DENOISE_GROUP,
   type DenoiseKind,
@@ -38,6 +46,7 @@ const DENOISE_MARK_WGSL = wgslBlock(
 @group(0) @binding(${TILE_BINDING.list}) var<storage,read_write> dnList:array<u32>;
 @group(0) @binding(${TILE_BINDING.args}) var<storage,read_write> dnArgs:array<u32>;
 @group(0) @binding(${TILE_BINDING.counter}) var<storage,read_write> dnCounter:atomic<u32>;
+const DN_REACH_STEPS:f32=${PENUMBRA_REACH_STEPS}.0;
 fn dnTilesY()->i32{return (dn.rect.w-dn.rect.y+DN_TILE-1)/DN_TILE;}
 /** Whether the tile t is to be filtered: some layer (lane) holds a value above 0 and a value below 1 within d tiles of it. */
 fn dnWindowMarked(t:vec2i,d:i32)->bool{
@@ -60,6 +69,48 @@ fn pagedShadowDenoiseMark(@builtin(global_invocation_id) gid:vec3u){
  let marked=dnWindowMarked(t,i32(dn.phase.w));
  dnFlags[index]=select(0u,1u,marked);
  if(marked){
+  let slot=atomicAdd(&dnCounter,1u);
+  dnList[1u+slot]=index;
+ }
+}
+/** The byte of the sun k in the word w: its penumbra's reach in the tile, in steps of a pixel. */
+fn dnReachOf(w:u32,k:u32)->u32{return (w>>(8u*k))&255u;}
+/** The reach of the penumbras over the tile t, a byte a sun: the largest of the tiles within d of it whose own comes to it, over
+ *  the pixels between the two; none for a sun of which no tile within that reach keeps a light to spread. */
+fn dnPenumbraReach(t:vec2i,d:i32)->u32{
+ let last=vec2i(dnTilesX()-1,dnTilesY()-1);
+ let low=max(t-vec2i(d),vec2i(0));
+ let high=min(t+vec2i(d),last);
+ var reach=vec4u(0u);
+ for(var y=low.y;y<=high.y;y++){
+  for(var x=low.x;x<=high.x;x++){
+   let w=dnStats[u32(y*dnTilesX()+x)].y;
+   if(w==0u){continue;}
+   let gap=length(vec2f(max((abs(vec2i(x,y)-t)-vec2i(1))*DN_TILE+vec2i(1),vec2i(0))))*DN_REACH_STEPS;
+   for(var k=0u;k<4u;k++){
+    let r=dnReachOf(w,k);
+    if(r>0u&&f32(r)>=gap){reach[k]=max(reach[k],r);}
+   }
+  }
+ }
+ if(all(reach==vec4u(0u))){return 0u;}
+ var lit=0u;
+ for(var y=low.y;y<=high.y;y++){
+  for(var x=low.x;x<=high.x;x++){lit=lit|dnStats[u32(y*dnTilesX()+x)].x;}
+ }
+ var word=0u;
+ for(var k=0u;k<4u;k++){if((lit&(1u<<k))!=0u){word=word|(reach[k]<<(8u*k));}}
+ return word;
+}
+/** The marks of the suns' penumbra: a tile is listed where one reaches it, and its flag is the reach of each sun's. */
+@compute @workgroup_size(${DENOISE_GROUP},${DENOISE_GROUP},1)
+fn pagedShadowPenumbraMark(@builtin(global_invocation_id) gid:vec3u){
+ let t=vec2i(gid.xy);
+ if(t.x>=dnTilesX()||t.y>=dnTilesY()){return;}
+ let index=u32(t.y*dnTilesX()+t.x);
+ let reach=dnPenumbraReach(t,i32(dn.phase.w));
+ dnFlags[index]=reach;
+ if(reach!=0u){
   let slot=atomicAdd(&dnCounter,1u);
   dnList[1u+slot]=index;
  }
@@ -143,7 +194,7 @@ fn pagedShadowDenoiseTiles(@builtin(workgroup_id) wid:vec3u,@builtin(local_invoc
 `
 }
 
-/** The program that reduces the mask `kind` to the stats of its tiles (the suns' penumbra's are the suns'). */
+/** The program that reduces the mask `kind` to the stats of its tiles (the suns' penumbra's are their projection's). */
 export function pagedShadowDenoiseTilesWgsl(kind: Exclude<DenoiseKind, 'penumbra'>) {
   return wgslProgram(statsKernel(kind), [
     DENOISE_PARAMS_WGSL,

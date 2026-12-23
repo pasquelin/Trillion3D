@@ -4,8 +4,8 @@
 // on the layer's depth and normals (`denoiseFrontSuns`), then packed into the band its fragments read (`../projection/frontShadowPack.ts`);
 // given back where the image projects none.
 //
-// Cost of the denoise: the opaque suns' passes once more — the tile pass over the view, the filter passes over the tiles a penumbra
-// reaches, the copy —, on the scratch, tile buffers and uniform ring the opaque one keeps (the same kind and size): no byte more.
+// Cost of the denoise: the opaque suns' passes once more — the tiles marked from the words its projection writes, the filter passes over
+// the tiles a penumbra reaches, the copy —, on the scratch, tile buffers and uniform ring the opaque one keeps (the same kind and size): no byte more.
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { frontStamp, type FrontLayer } from '../../../../lighting/reflections/frontLayer.ts'
 import { projectsFrontSuns } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
@@ -17,7 +17,7 @@ import { encodeFrontShadowPack } from '../projection/frontShadowPack.ts'
 import type { PagedShadowFrame } from './pagedShadowProject.ts'
 import type { ProjectionImage } from './projectionImage.ts'
 import type { MaskDenoise } from './maskContributors.ts'
-import { denoiseProjected } from '../denoise/denoisePass.ts'
+import { denoiseProjected, sunTilesFor } from '../denoise/denoisePass.ts'
 import {
   frontDenoise,
   frontNow,
@@ -104,9 +104,9 @@ export const frontShadowStands = (
   held.mask.height === like.height &&
   held.mask.depthOrArrayLayers === like.depthOrArrayLayers
 
-/** The suns' shadow on the front layer `front` projected, denoised and packed into its band: the mask it was packed from, none
+/** @internal The suns' shadow on the front layer `front` projected, denoised and packed into its band: the mask it was packed from, none
  *  where nothing was packed. */
-function projectFront(
+export function projectFront(
   { rt, device, pagedShadow }: PagedShadowFrame,
   steps: ComputeRun,
   image: ProjectionImage,
@@ -127,6 +127,7 @@ function projectFront(
     image.context,
     frontSource,
     image.mask.suns,
+    image.penumbra && sunTilesFor(device, pagedShadow, image.context.width, image.context.height),
   )
   if (made && image.denoise)
     denoiseFrontSuns(device, pagedShadow, steps, image.denoise, views, made, image.suns)

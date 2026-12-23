@@ -49,7 +49,7 @@ test('the kernels of the kinds compiled ahead are each asked once: the marking a
   assert.equal(
     kernels.length,
     8,
-    'a filter and a tile pass a kind, the marking and the arguments shared',
+    'a filter a kind and a tile pass but for the penumbra, whose projection writes its tiles and whose marks are its own; the marking and the arguments shared',
   )
   assert.equal(compiles?.length, kernels.length, 'one compile a kernel')
   assert.deepEqual(
@@ -125,7 +125,7 @@ test('the penumbra’s parameters carry its reach, its marks’ tiles, its suns 
     suns,
     occluders: 2,
   })
-  assert.deepEqual([into[24], into[25], into[26], into[27]], [PN_REACH, 0, 0, 1])
+  assert.deepEqual([into[24], into[25], into[26], into[27]], [PN_REACH, 0, 0, PN_REACH / 8])
   assert.deepEqual(
     [...new Int32Array(into.buffer, 112, 2)],
     [2, 2],

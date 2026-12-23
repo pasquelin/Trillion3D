@@ -34,7 +34,7 @@ const FRONT_PASS: GPUComputePassDescriptor = { label: PAGED_SHADOW_PROJECTION_PA
  * Projects the frame's suns (`frame`, `writePagedShadowProjectionFrame`, written this frame) onto the front layer `source` — its
  * depth, normals and flags, the opaque surfaces' thin transmission's and lobes' targets in the places it never reads —, into a mask of the opaque suns'
  * mask's size and layers
- * (`like`), returned with it; none, and nothing encoded, where the frame has no sun, the blue noise is not made or the suns' program
+ * (`like`), returned with it, and the words of its tiles into `sunTiles` where its penumbra is drawn; none, and nothing encoded, where the frame has no sun, the blue noise is not made or the suns' program
  * still compiles (the opaque projection is held then too).
  */
 export function encodeFrontSunProjection(
@@ -43,6 +43,7 @@ export function encodeFrontSunProjection(
   frame: PagedShadowProjectionFrame,
   source: PagedShadowProjectionSource,
   like: GPUTexture,
+  sunTiles?: GPUBuffer,
 ) {
   const { device } = frame
   const state = pagedShadowProjectionReserve(device, res)
@@ -67,7 +68,18 @@ export function encodeFrontSunProjection(
     0,
     pagedShadowPerFrameSet(state.tables, res, tablesGroup, p, p.pagedShadowLayout),
   )
-  encodeSunsProjection(pass, stage, p.sunsLayout, state, res, frame, source, held.group, view)
+  encodeSunsProjection(
+    pass,
+    stage,
+    p.sunsLayout,
+    state,
+    res,
+    frame,
+    source,
+    held.group,
+    view,
+    sunTiles,
+  )
   return { mask: held.mask!, view }
 }
 

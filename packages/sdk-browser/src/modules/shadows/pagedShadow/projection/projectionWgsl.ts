@@ -4,7 +4,8 @@
  *
  * THE SUNS' PASS (`pagedShadowSunsEntryWgsl`). 8×8 groups, pixels in Z-order inside a group (group index →
  * Z-order decode). Every lane traces exactly its ray count (`../../../../lighting/shadows/pagedShadow/trace/traceWgsl.ts`): no vote stops a
- * half of the group early, and no barrier ties the lanes. A thread out of the rect or out of the light
+ * half of the group early, and no barrier ties the lanes between two lights: the one there is lies past them, where the group
+ * writes its tile's words for the penumbra (`SUN_TILE_WGSL`, `projectionEntryWgsl.ts`). A thread out of the rect or out of the light
  * traces as a no-op. Every sun of the frame is a layer of the suns' mask (`r32float`): its shadow
  * factor at each pixel.
  *
@@ -46,6 +47,7 @@ import {
 } from './projectionRegionWgsl.ts'
 import {
   PAGED_SHADOW_PROJECTION_PIXEL_OF_WGSL,
+  PAGED_SHADOW_SUN_TILES_BINDING,
   PAGED_SHADOW_STRANDS_PIXEL_OF_WGSL,
   PAGED_SHADOW_WATER_PIXEL_OF_WGSL,
   pagedShadowLocalsEntryWgsl,
@@ -159,6 +161,8 @@ export const PAGED_SHADOW_PROJECTION_BINDING = {
   visualize: 21,
   visualizeIn: 22,
   visualizeOut: 23,
+  /** The suns' pass over the surfaces alone: the words of the view's tiles (`SUN_TILE_WGSL`), which the penumbra's tile list reads. */
+  sunTiles: PAGED_SHADOW_SUN_TILES_BINDING,
 } as const
 
 /** The declaration of the strands' shadow layers, which a pass of the `hair` cut reads. */

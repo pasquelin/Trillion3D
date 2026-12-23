@@ -90,11 +90,29 @@ Where the suns trace no ray (`shadowRayCountDirectional` 0, every level's defaul
 edge one to two pixels wide; the penumbra their disk spreads (`angularRadius`) is drawn in the screen once the masks hold
 every shadow laid before the denoise, whatever `shadowDenoise` says (`pagedShadow/denoise/penumbraWgsl.ts`, the pass
 `pagedShadow.denoise` on the tiles of `pagedShadow.denoise.tiles`): its half width across the light the mean occluder distance of the
-shadowed pixels whose penumbra reaches the pixel times the tangent of the sun's angular radius, up to a tile (8
-pixels), hard at the contact. Its price: a 4-byte store a pixel a sun in the projection (the occluder's distance, a
-layer of the suns' mask past theirs: 4 bytes a pixel a sun of memory), the tile pass's read of the shares, and on the
-pixels of the listed tiles 17 shares read, with the distance, depth and normal of the shadowed ones, then 16 shares,
-depths and normals, about 1300 operations; two scratch layers a sun.
+shadowed pixels whose penumbra reaches the pixel, each by the light it takes there, times the tangent of the sun's angular radius, up to four
+tiles (32 pixels), hard at the contact. Its price: a 4-byte store a pixel a sun in the projection (the occluder's distance, a
+layer of the suns' mask past theirs: 4 bytes a pixel a sun of memory) and the two words of each tile of 8 × 8 pixels it writes with
+them: the suns that keep some light, and the widest penumbra of each in the tile. The tile pass lists by them the tiles a penumbra
+reaches, none under a shadow whose edge is hard, without a read of the mask (a frame of no penumbra writes none). On the
+pixels of the listed tiles, for each sun, the pass lays 49 taps at most:
+
+- The search: 17 taps, the pixel's own among them. Each reads its share; a shadowed one, its distance, depth and normal too.
+- The filter: 16 taps under a half width of 8 pixels, two a pixel of it past that, 32 from 16 pixels on. Each reads its depth;
+  on the pixel's plane, its normal; where the normal agrees, its share; and a shadowed one, its distance. A tap within 0.05 of
+  the border between two pixels reads both, about one in five.
+
+Counted by the shader's own text run on the CPU over a wall, a straight edge upright or leaning, the reads of textures of a pixel
+within the penumbra are, on average and at most:
+
+| Half width of the penumbra | Average, by the lean of the edge | Most |
+| -------------------------- | -------------------------------- | ---- |
+| 4 to 8 pixels              | 95 to 107                        | 143  |
+| 12 pixels                  | 123 to 133                       | 174  |
+| 16 pixels                  | 165 to 177                       | 227  |
+| 24 to 32 pixels            | 150 to 168                       | 218  |
+
+On leaves of a few pixels, whose planes refuse most taps at their depth, the average is 70 to 94. Two scratch layers a sun.
 
 ## The prefiltered distant shadow
 
