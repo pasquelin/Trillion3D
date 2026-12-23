@@ -143,7 +143,8 @@ function writeWaterSun(
 
 /** Keeps ready what the image the water enters in reads, none of it in view now: its targets, kept or made at this size — the
  *  session's one set, which a view beside the main one leaves at the size of the view that draws the water —, and the programs of the
- *  sun's shadow on it, which start only as an image asks for that shadow. Nothing is encoded. */
+ *  sun's shadow on it, which start only as an image asks for that shadow; the field shadow's mask goes as soon as none is asked.
+ *  Nothing is encoded. */
 function readyWater(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (rt.views.active === rt.views.main || !rt.blendState.waterTargets) waterTargetsOf(rt, device)
   const shadows = shadowsCode()
@@ -154,6 +155,7 @@ function readyWater(rt: WebgpuPagesRuntime, device: GPUDevice) {
   )
     shadows?.waterSunLayer(rt, device)
   if (waterFieldAsked(rt)) shadows?.forwardFieldSun(rt, device)
+  else shadows?.releaseFieldWaterMask(rt.gpu)
 }
 
 /** The frame of water of this image, or none where the image draws no water, shows none (`waterShown`) or lacks what it needs. */

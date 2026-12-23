@@ -15,7 +15,9 @@ import {
 import { blendNodeOf } from '../../placement/hidden.ts'
 import { wavesAt } from './caustics/plan.fixture.ts'
 import { ripplesMoving } from './ripples/ripples.ts'
+import { fieldViewOf, loadShadowsCode } from '../shadows/kit.fixture.ts'
 import { loadWaterCode } from './kit.fixture.ts'
+import { openWaterFrame } from './passes/waterFrame.ts'
 import { waterBytes } from './waterBytes.ts'
 import { waterSession } from './waterSession.fixture.ts'
 import { waterViewOf } from './waterView.ts'
@@ -152,5 +154,28 @@ test('a view beside the main one that shows no water leaves it the targets it dr
     assert.ok(gpu.commands.length > from, 'which drew its image')
     await flushedImage(backend, camera())
     assert.equal(rt.blendState.waterTargets, held, 'and read by the main view')
+  })
+})
+
+test('the field shadow turned off while the water is out of view: its mask is given back', async () => {
+  await loadShadowsCode()
+  await overWater(async (session) => {
+    const { rt, gpu, backend } = session
+    await settled(session, camera())
+    await flushedImage(backend, away())
+    const device = rt.gpu.device!,
+      texture = device.createTexture({
+        label: 'field water mask',
+        size: [64, 32, 1],
+        format: 'r32float',
+        usage: GPUTextureUsage.TEXTURE_BINDING,
+      }),
+      held = fieldViewOf(rt.gpu, device)
+    held.waterMask = { device, texture, view: texture.createView() }
+    // The water's own step alone: the grid runs no cascade, whose own release would hide this one.
+    assert.equal(openWaterFrame(rt, device, device.createCommandEncoder()), undefined)
+    assert.equal(held.waterMask, undefined)
+    for (let k = 0; k < 4; k++) await flushedImage(backend, away())
+    assert.ok(gpu.destroyed.includes(texture as never), 'its bytes are the device’s again')
   })
 })
