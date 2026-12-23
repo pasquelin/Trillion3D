@@ -1,6 +1,5 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
-import { DISTORTION_FUDGE } from '../../blend/distortionFudge.ts'
 import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
 
 /**
@@ -16,12 +15,12 @@ import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
  * shadow), the ambient illuminance, the surface's environment reflectance `fresnel` and the
  * `visibility` the base material leaves it (one minus its coverage), and `separate` whether the sun's in-scattering is kept apart
  * (`sunLuminance`) from the rest, and gives:
- *  - the refracted read of what lies behind, twice: at the pixel, and where the refraction moved it
- *    (the bend of the surface normal, in pixels of the display, made a fraction of the view by the display's
- *    size whatever size the image is drawn at, scaled up four times, faded by the
- *    thickness of the water below 30 cm and by the pixel's depth difference below 1 cm); the second
- *    stands where its bilateral weights are not all zero;
- *  - the water's depth, the optical depth of the extinction over it, the transmittance of it, and the
+ *  - the refracted read of what lies behind, twice: at the pixel, and where the ray the surface's normal bends
+ *    (`waterRefract`, its waves included) meets the bed (`waterBend`). The bed is taken level about the pixel, at the
+ *    height the first read finds: the ray falls that far, and its end is projected in the view. It moves nothing at the
+ *    shore, nor for an index of one. The second read stands where its bilateral weights are not all zero;
+ *  - the water's depth, the way of the light through it along that ray (its depth over the view's part of
+ *    the ray, never under `WATER_SLANT`), the optical depth of the extinction over it, the transmittance of it, and the
  *    transmittance toward the light sources of the point behind (the fall from the scene to the
  *    surface's height, straight up), which also dims what lies behind it;
  *  - the sun's in-scattering, its phase function taken in the refracted direction of the view
@@ -36,11 +35,19 @@ import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
 export const WATER_VOLUME_WGSL = wgslBlock(
   'WATER_VOLUME_WGSL',
   [WATER_COMMON_WGSL, INVERSE_PI],
-  `struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
+  `// The least part of a ray that goes along the view: one nearly across it would have a path without end.
+const WATER_SLANT=0.05;
+struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
 struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,}
-fn waterRefractionOffset(N:vec3f,ior:f32)->vec2f{
- let viewNormal=vec2f(dot(uni.viewRight.xyz,N),dot(uni.viewUp.xyz,N));
- return viewNormal*(ior-1.0)*vec2f(${DISTORTION_FUDGE},-${DISTORTION_FUDGE})*vec2f(uni.viewRight.w,uni.viewUp.w)*water.displayTexel;
+// The shortest vertical part a bent ray is given: that of the most slanted one under still water.
+fn waterSteepest(ior:f32)->f32{return max(sqrt(max(0.0,1.0-1.0/(ior*ior))),1e-4);}
+// How far in the view, a fraction of it, the bent ray \`r\` meets the bed the eye's own meets \`metres\` past the surface; \`z\` 1 where it does.
+fn waterBend(pixel:vec2f,size:vec2f,P:vec3f,V:vec3f,r:vec4f,ior:f32,metres:f32)->vec3f{
+ if(r.w<0.5||r.y>=0.0||V.y<=0.0||metres<=0.0){return vec3f(0.0);}
+ let moved=uni.viewProj*vec4f(r.xyz*(metres*V.y/max(-r.y,waterSteepest(ior))),0.0);
+ let w=dot(uni.clipW,vec4f(P,1.0))+moved.w;
+ if(w<=0.0){return vec3f(0.0);}
+ return vec3f((moved.xy-waterNdc(pixel,size)*moved.w)/w*vec2f(0.5,-0.5),1.0);
 }
 fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,graphIor:f32,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec3f,sun:WaterSun,ambient:vec3f,fresnel:vec3f,visibility:f32,separate:bool)->WaterVolume{
  var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0));
@@ -50,27 +57,25 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  let uv0=clamp(in.position.xy/size,water.bounds.xy,water.bounds.zw);
  let pixel=waterBehind(uv0,surfaceDepth,slope);
  out.shore=saturate((pixel.depth-surfaceDepth)*WATER_CM*0.02)*select(0.0,1.0,pixel.depth>surfaceDepth);
- // The offset as a fraction of the view, scaled up four times and faded by the pixel's own depth (a surface
- // within a centimetre of the scene is not bent) and by the water's thickness below 30 cm.
- var offset=waterRefractionOffset(N,ior);
- offset*=saturate((pixel.depth-surfaceDepth)*WATER_CM);
- offset*=4.0;
- offset*=saturate((pixel.depth-surfaceDepth)*WATER_CM/30.0);
- let uv1=clamp(uv0+offset,water.bounds.xy,water.bounds.zw);
+ let r=waterRefract(V,N,1.0/ior);
+ let straight=max(dot(water.depthRow.xyz,-V),WATER_SLANT);
+ let bend=waterBend(in.position.xy,size,in.view,V,r,ior,(pixel.depth-surfaceDepth)/straight);
+ let uv1=clamp(uv0+bend.xy,water.bounds.xy,water.bounds.zw);
  let moved=waterBehind(uv1,surfaceDepth,slope);
  let weightsMoved=moved.weights*moved.mask;
  let useMoved=any(moved.weights!=vec4f(0.0));
  let behindDepth=select(pixel.depth,moved.depth,useMoved);
  let behindUv=select(uv0,uv1,useMoved);
  let behindWeights=select(pixel.weights*pixel.mask,weightsMoved,useMoved);
- let volumeDepth=max(0.0,behindDepth-surfaceDepth)*WATER_CM;
+ // The water's path along the ray that reached what was read: the bent one, or the eye's own.
+ let onward=select(straight,max(dot(water.depthRow.xyz,r.xyz),WATER_SLANT),useMoved&&bend.z>0.0);
+ let volumeDepth=max(0.0,behindDepth-surfaceDepth)/onward*WATER_CM;
  let extinction=scatter+absorb;
  let scaleBehind=mix(vec3f(1.0),colorScale,saturate(volumeDepth*0.02));
  let extinctionSafe=max(extinction,vec3f(1e-5));
  var phaseValue=0.0;
- let r=waterRefract(V,N,1.0/ior);
  if(r.w>0.5){phaseValue=waterPhase(phaseG,dot(sun.toward*-1.0,r.xyz));}
- let behind=waterWorldAt(in.position.xy,size,behindDepth);
+ let behind=waterWorldAt(behindUv*size,size,behindDepth);
  let fall=max(0.0,(in.view.y-behind.y)*WATER_CM);
  let toLight=exp(-fall*extinction);
  let behindLuminance=waterBehindColor(behindUv,behindWeights)*toLight/uni.preExposure;

@@ -11,12 +11,12 @@ still compile; its own programs (the copies, the mask, the tiles' kernels, the s
 asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipelines staying in it:
 
 1. scene depth copied, water drawn into the copy (`fsWaterDepth`, `thinWaterDepthPrepass`);
-2. scene linear depth at `thinWaterRefractionDownsample` (`passes/waterPassWgsl.ts`);
+2. scene linear depth (metres along the view, `writeDepthRow`: orthographic views too) at `thinWaterRefractionDownsample` (`passes/waterPassWgsl.ts`);
 3. 8 by 8 pixel tiles holding water, marked then listed in Z-order (`passes/waterTileWgsl.ts`);
 4. scene colour, for listed tiles alone where the refraction mask limits what is read;
 5. refraction mask (`fsWaterMask`: distance, Fresnel and depth cullings, packed with a water flag);
 6. shading (`fsWater`, no blend): forward lights split into diffuse share under the base material's
-   coverage and specular share, ambient, `waterVolume` (on the bilateral read of the copy's depth; sun = forward directional light), fog;
+   coverage and specular share, ambient, `waterVolume` (on the bilateral read of the copy's depth, at the pixel, then where the refracted ray meets the bed, `waterBend`; sun = forward directional light), fog;
    writes water normal, roughness, reflectance and flag beside (reflectance and flag as the bytes of
    an integer target, `rgba8uint`, `waterSpecularBytes`: the shading's five targets hold in WebGPU's
    default 32 colour bytes a sample);
