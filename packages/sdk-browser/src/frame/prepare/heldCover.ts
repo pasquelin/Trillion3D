@@ -64,6 +64,8 @@ export function coverHeldRoots(
   covers.set(rt.run, {
     take(brought) {
       for (const [bundle, pages] of byBundle(brought)) {
+        // Followed as this cover began: the cut adopted while the pool took them already named them.
+        if (pagesOf.get(bundle)?.[0] === pages[0]) continue
         pagesOf.set(bundle, pages)
         const move = stands.get(bundle)
         if (move === 'failed') residency.refuse(pages, true)
