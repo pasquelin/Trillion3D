@@ -64,7 +64,7 @@ test('a sheet at the level is no surface until the page links it; nothing is wri
   physics.handle.water = water(2.4)
   const surface = physics.handle.waterSurface!
   linked.waves = surface
-  assert.equal(physics.frame(), false)
+  assert.equal(physics.frame(), true, 'its waves move with no physics too')
   assert.equal(unlinked.waves, undefined, 'a sheet on the level is not water by its place')
   assert.equal(crate.waves, undefined, 'a body is a body')
   assert.equal(own.waves, theirs, "the page's waves are its own")
