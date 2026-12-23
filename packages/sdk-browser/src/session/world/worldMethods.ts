@@ -94,6 +94,14 @@ export function worldMethods(parts: WorldParts) {
     ...nodes,
     ...worldLoop(parts),
     ...worldTelemetry(live, () => state.disposed),
+    ...worldWaits(parts),
+    /** Stops the world and gives back all it took: GPU memory, loop, controls. */ dispose,
+  }
+}
+
+/** What a page waits for of its world's image: the pages its view reads, and its cube captures made again. */
+function worldWaits({ runtime, live, invalidate }: WorldParts) {
+  return {
     /** Resolves once the world has drawn what it will draw: its session open on what its scene
      *  holds — one opened if need be, an empty scene's included —, every change and model load
      *  asked so far in it, the pages the current view reads resident, each mesh given new triangles
@@ -111,7 +119,6 @@ export function worldMethods(parts: WorldParts) {
      *  itself meanwhile: no `render()` is owed.
      *  @example await world.recaptureCubeCaptures() */
     recaptureCubeCaptures: () => recaptureWorldCubes(runtime, live, invalidate),
-    /** Stops the world and gives back all it took: GPU memory, loop, controls. */ dispose,
   }
 }
 
