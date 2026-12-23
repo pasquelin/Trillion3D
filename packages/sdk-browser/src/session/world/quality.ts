@@ -26,6 +26,7 @@ import {
 } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { QualityBenchmark } from '../../modules/benchmark/engine.ts'
+import { log } from '../../diagnostic/events/log.ts'
 import { NO_BENCHMARK, qualityHardware } from './qualityHardware.ts'
 
 /** The resolution a world draws at: a mode, or a `scale` of the display per axis that replaces
@@ -385,6 +386,10 @@ function groupAccessors(state: QualityState, writer: QualityWriter, groups: Grou
   }
 }
 
+/** What is said where the benchmark's levels switch the shadows off. */
+const SHADOWS_OFF =
+  "quality: the hardware benchmark found a slow machine, so no light casts a shadow under 'auto'. Give the shadows a level (world.quality.set('shadows', 'balanced')) or measure again (world.quality.benchmark())."
+
 /**
  * `world.quality`: the presets and levels over the world's settings registry, and the resolution
  * over its render scale. A preset writes the registry's `quality` layer, a group the page sets its
@@ -410,7 +415,7 @@ export function createWorldQuality(
     bounds: new Map(),
   }
   const auto = () => state.preset === 'auto'
-  const hardware = qualityHardware(benchmark, () => auto() && writePreset())
+  const hardware = qualityHardware(benchmark, () => auto() && writeFound())
   const levelOf = (group: QualityGroup): QualityLevel =>
     auto() ? hardware.level(group) : (state.preset as QualityLevel)
   const groups = groupLevels(state, writer, levelOf)
@@ -420,9 +425,16 @@ export function createWorldQuality(
     for (const group of QUALITY_GROUPS) groups.settle(group, !state.bounds.has(group))
     if (auto()) hardware.look()
   }
+  /** `writePreset` for levels the benchmark found: said where they switch the shadows off, which
+   *  the page never asked and an image alone does not tell from a fault. */
+  const writeFound = () => {
+    const cast = settings.get('shadowQuality') !== 0
+    writePreset()
+    if (cast && settings.get('shadowQuality') === 0) log.warn(SHADOWS_OFF, hardware.indices())
+  }
   const chosen = () => {
     state.preset = 'auto'
-    writePreset()
+    writeFound()
   }
   const quality = joined(
     presetAccessors(state, groups, writePreset),

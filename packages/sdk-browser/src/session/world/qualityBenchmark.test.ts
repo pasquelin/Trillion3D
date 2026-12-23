@@ -182,3 +182,40 @@ test('auto on a hidden page decides its levels at once: the opening’s CPU work
   assert.equal(source.runs, 1, 'its run asked, to measure once shown')
   assert.deepEqual(levelsOf(q), new Set(['balanced']))
 })
+
+// Under load the late run found a processor index below the shadows' first threshold: `shadowQuality`
+// fell to 0 at the first image, and the sun cast nothing for the whole session, without a word.
+test('auto’s run landing after the one the page asked leaves the page’s levels: the shadows stay (#1720)', async () => {
+  const late = createDeferred<HardwareBenchmarkResult>()
+  const source: QualityBenchmark = {
+    saved: async () => null,
+    run: (_options, found) => (found ? late.promise : Promise.resolve(benchmarkResult(60, 200))),
+  }
+  const { settings, quality: q, decided } = quality(undefined, undefined, source)
+  await decided()
+  await q.benchmark()
+  assert.equal(settings.get('shadowQuality'), 5)
+  late.resolve(benchmarkResult(5, 200))
+  await settle()
+  assert.equal(q.get('shadows'), 'fine')
+  assert.equal(settings.get('shadowQuality'), 5, 'the sun still casts')
+  assert.equal(q.hardware?.cpuIndex, 60)
+})
+
+test('levels found that switch the shadows off are said once; those the page holds on, never (#1720)', async (t) => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  const slow = benchmarkResult(5, 200)
+  const { settings, quality: q, decided } = quality(undefined, undefined, benchmark(null, slow))
+  await decided()
+  await settle()
+  assert.equal(settings.get('shadowQuality'), 0)
+  assert.equal(warned.mock.callCount(), 1)
+  assert.match(String(warned.mock.calls[0].arguments[0]), /no light casts a shadow/)
+  await q.benchmark()
+  assert.equal(warned.mock.callCount(), 1, 'off already: nothing more to say')
+  const held = quality({ groups: { shadows: 'fine' } }, undefined, benchmark(null, slow))
+  await held.decided()
+  await settle()
+  assert.equal(held.settings.get('shadowQuality'), 5)
+  assert.equal(warned.mock.callCount(), 1)
+})
