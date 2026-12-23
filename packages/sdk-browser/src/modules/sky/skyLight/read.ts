@@ -11,7 +11,7 @@ import {
   computeSamplerEntry,
   computeTextureEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { HARMONICS_SET_VECTORS, HARMONICS_SETS, IRRADIANCE_VECTORS } from './layout.ts'
+import { HARMONICS_SET_VECTORS, HARMONICS_SETS } from './layout.ts'
 import { SKY_CUBE_WGSL } from './cubeWgsl.ts'
 
 /**
@@ -256,19 +256,3 @@ export const skyLightAfterTone = (tone: number) =>
     harmonics: tone + 6,
     params: tone + 7,
   }) as const
-
-/** The sky's irradiance of a normal as the view probes meet it (`cappedIrradiance.ts`), over the bindings `b` of the diffuse read: the light's second
- *  sum, black until it is made. For a mirrored view's surfaces alone. */
-export const skyLightCappedWgsl = (b: SkyLightDiffuseBindings): WgslDecl =>
-  wgslBlock(
-    `SKY_LIGHT_CAPPED_WGSL(${b.group}, ${b.harmonics}, ${b.params})`,
-    [skyLightDiffuseWgsl(b)],
-    `
-fn skyLightCappedIrradiance(n:vec3f)->vec3f{
- let v=vec4f(sceneToCube(n),1.0);
- let quadratic=v.xyzz*v.yzzx;
- var irradiance=skyHarmonic(${IRRADIANCE_VECTORS + 6}u).xyz*(v.x*v.x-v.y*v.y);
- for(var c=0u;c<3u;c++){irradiance[c]+=dot(skyHarmonic(${IRRADIANCE_VECTORS}u+c),v)+dot(skyHarmonic(${IRRADIANCE_VECTORS + 3}u+c),quadratic);}
- return PI*max(vec3f(0.0),irradiance)*skyLight.colour.rgb;
-}`,
-  )

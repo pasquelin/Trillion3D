@@ -16,8 +16,8 @@ type Reading = Exclude<Readings['mirror'], { error: string }>
 const APART = 16
 /** The levels of 255 the wall's red stands over the sky's blue at least, where the ball reflects it. */
 const REDDER = 60
-/** The most of 255 the ball may hold in the closed room, a tenth of white in linear light: under the daylight over the room the sky's blue is whole white. */
-const INDOORS = 89
+/** The levels of 255 the ball's blue may stand over its red in a room of white walls: the sky's stands about ninety over. */
+const NEUTRAL = 30
 
 let readings: Promise<Readings> | undefined
 async function readingOf(name: keyof Readings) {
@@ -52,12 +52,11 @@ test('it holds what a cube capture around it saw, over the sky', async () => {
     assert.ok(wall[0]! - wall[2]! > REDDER, `${name}: the wall's red, ${wall}`)
 })
 
-test('in a closed room lit by a lamp under a daylight sky it never shows the sky', async () => {
+test('in a closed room lit by a lamp under a daylight sky it holds the walls’ light, never the sky’s', async () => {
   const room = await readingOf('room'),
     traced = await readingOf('tracedRoom')
-  for (const [name, { ball }] of Object.entries({ room, traced }))
-    assert.ok(
-      ball.every((level) => level <= INDOORS),
-      `${name}: ${ball}, the sky`,
-    )
+  for (const [name, { ball }] of Object.entries({ room, traced })) {
+    assert.ok(ball[0]! > APART, `${name}: ${ball}, black`)
+    assert.ok(ball[2]! - ball[0]! < NEUTRAL, `${name}: ${ball}, the sky's blue`)
+  }
 })

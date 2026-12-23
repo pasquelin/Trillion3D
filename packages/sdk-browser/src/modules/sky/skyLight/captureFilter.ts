@@ -8,7 +8,6 @@ import {
   irradianceMip,
 } from './layout.ts'
 import { writeBlock } from './captureInputs.ts'
-import type { CappedIrradiance } from './cappedIrradiance.ts'
 import type { cubeFilterStages } from './cubeFilterPipelines.ts'
 import type { SkyLightTargets } from './targets.ts'
 
@@ -41,21 +40,14 @@ export interface FilterStage {
   /** The next free slot of the filter blocks. */
   slot: number
   readonly words: Uint32Array
-  /** The sky light's second sum (`cappedIrradiance.ts`); none for a cube capture's cubes. */
-  readonly capped?: CappedIrradiance
 }
 
-export const createFilterStage = (
-  device: GPUDevice,
-  pipelines: FilterPipelines,
-  capped?: CappedIrradiance,
-): FilterStage => ({
+export const createFilterStage = (device: GPUDevice, pipelines: FilterPipelines): FilterStage => ({
   device,
   steps: new ComputeRun(),
   pipelines,
   slot: 0,
   words: new Uint32Array(4),
-  capped,
 })
 
 const MIPS_PASS: GPUComputePassDescriptor = { label: 'Trillion3D sky light mips' }
@@ -129,14 +121,13 @@ export const filter = (
     faceCount,
   )
 
-/** The harmonics' sum over `group`, reading the cube at `mip`, set `w`; then, in the same pass, the capped one a mirror reads. */
+/** The harmonics' sum over `group`, reading the cube at `mip`. */
 function sumHarmonics(
   stage: FilterStage,
   t: SkyLightTargets,
   mip: number,
   pipeline: GPUComputePipeline | undefined,
   group: GPUBindGroup,
-  w: 0 | 1,
 ) {
   if (!pipeline) return
   stage.words.set([mip, 0, 0, 0])
@@ -145,24 +136,6 @@ function sumHarmonics(
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, group)
   pass.dispatchWorkgroups(1)
-  stage.capped?.filled(w)
-  if (stage.capped?.owes(w)) stage.capped.encode(pass, t, w)
-}
-
-/** The capped sum of set `w` made alone, its cube at rest: the cap moved since — the setting, the light's colour, a first mirror. Whether it was:
- *  not where nothing is owed, nor where the captured cube holds the other set's. */
-export function followCapped(
-  stage: FilterStage,
-  encoder: GPUCommandEncoder,
-  t: SkyLightTargets,
-  w: 0 | 1,
-) {
-  const { capped } = stage
-  if (!capped?.owes(w) || !capped.holds(w)) return false
-  stage.steps.begin(encoder)
-  capped.encode(stage.steps.pass(HARMONICS_PASS), t, w)
-  stage.steps.end()
-  return true
 }
 
 /** The harmonics set `w` from filtered cube `w`. */
@@ -173,7 +146,6 @@ export const harmonics = (stage: FilterStage, t: SkyLightTargets, w: 0 | 1) =>
     irradianceMip(t.width),
     stage.pipelines.irradiance.get(),
     t.groups.irradiance[w],
-    w,
   )
 
 /** The harmonics set `w` from the captured cube's mips, which are made (`mipChain`). */
@@ -184,7 +156,6 @@ const capturedHarmonics = (stage: FilterStage, t: SkyLightTargets, w: 0 | 1) =>
     capturedIrradianceMip(t.mips),
     stage.pipelines.capturedIrradiance.get(),
     t.groups.capturedIrradiance[w],
-    w,
   )
 
 /** The mips of the captured cube, the harmonics set `w` summed from them and the filtered cube

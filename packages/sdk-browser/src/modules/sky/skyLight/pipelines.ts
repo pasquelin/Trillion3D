@@ -19,7 +19,6 @@ import {
   skyFaceProgram,
   skyViewCapture,
 } from './faceWgsl.ts'
-import { cappedIrradianceStage } from './cappedIrradiance.ts'
 import { cubeFilterLayouts, cubeFilterStages } from './cubeFilterPipelines.ts'
 import { askedPipelines, lazily } from '../../../lighting/deferred/askedPipelines.ts'
 import { SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
@@ -203,8 +202,6 @@ export function createSkyLightPipelines(
       ...faceDraws(device, draw, layouts, shape),
       ...filterStages(device, compute, layouts, shape),
     },
-    /** The light held as a probe's ray (`cappedIrradiance.ts`): compiled when a mirror first reads it. */
-    capped: lazily(() => cappedIrradianceStage(device, compute)),
     cloudTrace: cloudTraces(device, shape, compiled),
   }
 }
