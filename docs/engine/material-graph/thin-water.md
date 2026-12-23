@@ -45,6 +45,16 @@ rank, handed by the vertex stage in a spare lane of its extras, whatever else th
 volumes' table is the water group's binding 10 and grows to what the world holds, no volume or body
 left out). The front pass draws the water's items apart in the same variant, with the table in its own group. The programs are rebuilt through the one blend rebuild (`followWaterExclusion`, `buildGranted`) when a volume appears or goes. No volume: the texts and layouts are the default's.
 
+One time moves the waves, the ripples and the caustics: `WaterSurface.time`, which `setTime` hands to
+the phases of the wave model. `clocked` (`physics/worldPhysicsState.ts`) sets it at each frame of the
+world: the running session's drawn time, whose waves buoyancy reads, else the seconds the water ran
+alone (`runWater`), the world clock's seconds times the simulation's scale. A session that opens takes
+that time on, and leaves its own as it ends. `waterFrame` asks the next frame while a view shows the
+water move (`session/world/waterSight.ts`: a drawn mesh, in a frustum, with a crest or ripples that
+slide); a mesh no view shows is not clocked, so its records do not draw the view again. A placement
+whose pages all blend casts nothing into the shadow maps (`castsIntoMaps`, `rootWords.ts`): waves that
+move it stale no shadow page.
+
 Caustics (`thinWaterCaustics`, off by default; `modules/water/caustics/`) are read by the sun's pass
 where it lights a pixel (`causticsReadWgsl`, `ContractKey.caustics`): its sun's share, once past
 its shadow, is multiplied by one read of a map. No pass goes over the image and the suns' mask is not
