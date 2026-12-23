@@ -334,10 +334,10 @@ export function encodeLightShapes(
   const frame = frameOf(rt)
   // The wall clock, not the world's: a paused world must still fade the shapes in and out (and stop redrawing once the fade is done).
   const now = rt.run.graphClocks.realTime
-  // In reference mode that clock stands while a capture draws: a fade would stay where it is, so there is none.
-  if (rt.context.reference) values.fadeDuration = values.maxDelay = 0
   const enabled = !!readLightShapeSetting(rt, 'visualizeLightShape')
-  const shown = toggledShapes(frame, enabled, now, values)
+  // In reference mode that clock stands while a capture draws, at 0 before a second image: no fade, the shapes whole or absent.
+  if (rt.context.reference) frame.toggle = enabled ? 1 : 0
+  const shown = rt.context.reference ? enabled : toggledShapes(frame, enabled, now, values)
   if (!shown || !gpu.hdrView || !gpu.depthView || !gpu.deferred) return
   const state = pipelines(device)
   if (!listSwapped(device, state.all, rt.run.gate)) return
