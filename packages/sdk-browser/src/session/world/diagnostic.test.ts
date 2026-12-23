@@ -12,6 +12,7 @@ import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import { worldChain } from './runtimeParts.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 
 /** A session that records the modes put on it and refuses the ones in `refused`. */
 function session(refused: string[] = []) {
@@ -223,10 +224,12 @@ test('the HLOD chain is the one the world’s session draws, read in O(1); its c
 
 test('a world closed while an actor’s cells are read answers none', { timeout: 5000 }, async () => {
   // No session ever comes to read them: the hold answers its asker's end alone.
+  const reading = createDeferred<void>()
   const pouredBy = (_: string, signal?: AbortSignal) =>
-    new Promise<number[]>((_, reject) =>
-      signal?.addEventListener('abort', () => reject(signal.reason)),
-    )
+    new Promise<number[]>((_, reject) => {
+      signal?.addEventListener('abort', () => reject(signal.reason))
+      reading.resolve()
+    })
   const chain = () => ({ dag: {}, table: { chain: {} }, pouredBy }) as never
   const { handle, close } = worldDiagnostic(
     () => null,
@@ -235,7 +238,7 @@ test('a world closed while an actor’s cells are read answers none', { timeout:
     () => ({ models: [], chain, assemblyOf: () => null }),
   )
   const asked = handle.hlodCellsOf('house')
-  await new Promise((resolve) => setTimeout(resolve, 50))
+  await reading.promise
   close()
   assert.deepEqual(await asked, [])
 })
