@@ -26,6 +26,7 @@ import { rangeStores } from '../../geometry/cluster/rangeStore.ts'
 import { createWorldPhysics } from '../../physics/engine.ts'
 import { worldSwitches, type WorldSwitches } from './switches.ts'
 import { benchmarkLife, worldBenchmark as benchmarkOf } from '../../modules/benchmark/engine.ts'
+import { createWaterSight } from './waterSight.ts'
 import { worldMixerView } from './mixerView.ts'
 import { createWorldViews } from './views.ts'
 import { worldRuntimeOf, type WorldState } from './worldRuntime.ts'
@@ -245,7 +246,13 @@ const worldPhysicsOf = (
     state,
     modules,
     headless,
-  }: Pick<WorldParts, 'runtime' | 'scene' | 'state' | 'modules' | 'headless'>,
+    canvas,
+    views,
+    switches,
+  }: Pick<
+    WorldParts,
+    'runtime' | 'scene' | 'state' | 'modules' | 'headless' | 'canvas' | 'views' | 'switches'
+  >,
   options: WorldOptions,
 ) =>
   createWorldPhysics(
@@ -255,6 +262,7 @@ const worldPhysicsOf = (
     options.physics,
     headless,
     modules.bindPhysics,
+    createWaterSight({ canvas, camera: () => state.camera, views, switches }),
   )
 
 /** Runs `release` on the engine of the world's open session, which asks that session an image
@@ -617,7 +625,10 @@ function builtParts(
     headless,
   })
   taken.push(runtime)
-  const physics = worldPhysicsOf({ runtime, scene, state, modules, headless }, options)
+  const physics = worldPhysicsOf(
+    { runtime, scene, state, modules, headless, canvas, views, switches },
+    options,
+  )
   followSettings({ switches, modules, scene, frames, vehicleSounds })
   const adopt = viewedCamera(scene, canvas, state, invalidate)
   const controls = worldControlsOf(options, state, canvas, invalidate, physics, guides, diagnostic)

@@ -18,7 +18,7 @@ import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../session/host/families.ts'
 import { createJointList } from './joint/jointList.ts'
-import { createWaterCarry } from './water/waterCarry.ts'
+import { createWaterCarry, everyWave, type WaterSight } from './water/waterCarry.ts'
 import type { PhysicsSession } from './session/session.ts'
 import type { Carry } from './session/sessionCarry.ts'
 import { createStepHooks, type StepHooks } from './step/stepHooks.ts'
@@ -73,6 +73,11 @@ export type PhysicsState = {
   gpuDebris: boolean
   water: WaterSpec | null
   surface: WaterSurface | null
+  /** Whether a view shows a mesh move with the water's time (`WaterSight`). */
+  sight: WaterSight
+  /** Simulated seconds the water has run at the last frame while no session runs (`runWater`): a
+   *  session that opens takes them on (`open`), one that ends leaves its own (`end`). */
+  waterRun: number
   error: EngineError | null
   /** Told when a session starts or ends (the character). */
   watcher: (() => void) | null
@@ -86,6 +91,7 @@ export function physicsState(
   root: Object3D,
   settings: WorldPhysicsOptions,
   starts = true,
+  sight = everyWave,
 ) {
   const budget = liveBudget(() => reopen(state), physicsBudgetOf(settings.budget))
   const state: PhysicsState = {
@@ -111,6 +117,8 @@ export function physicsState(
     gpuDebris: gpuDebrisOf(settings.gpuDebris),
     water: null,
     surface: null,
+    sight,
+    waterRun: 0,
     error: null,
     watcher: null,
     starts,
@@ -118,9 +126,18 @@ export function physicsState(
   return state
 }
 
-/** The surface clocked at the simulation's time: still without a session, as the worker's. */
+/** The surface clocked at the simulation's time: the running session's, the one buoyancy reads its
+ *  waves at, else the time the water runs alone (`runWater`). */
 export const clocked = (s: PhysicsState) =>
-  s.water ? s.surface!.setTime(s.session?.waterTime() ?? 0) : null
+  s.water ? s.surface!.setTime(s.session ? s.session.waterTime() : s.waterRun) : null
+
+/** The water runs on alone, no session running: `seconds` of the world's time more, at the
+ *  simulation's scale. Before its first second it waits for a session asked for, whose bodies and
+ *  waves then start together. */
+export function runWater(s: PhysicsState, seconds: number) {
+  if (s.session || (s.wanted && s.starts && s.waterRun === 0)) return
+  s.waterRun += seconds * s.timeScale
+}
 
 /** Whether the simulation's time stands: its own pause, or the world's (`held`). */
 export const stands = (s: PhysicsState) => s.paused || s.held
@@ -147,14 +164,15 @@ function failed(s: PhysicsState, cause: EngineError, fatal = false) {
 /** The physics session's code (`../session/host/families.ts`). */
 type PhysicsCode = NonNullable<ReturnType<typeof families.physics.get>>
 
-/** Opens the session on the options as they stand, its water's waves `waterTime` seconds on, the
- *  world of the session it replaces carried over (`carried`): any throw — envelopes the page
+/** Opens the session on the options as they stand, its water's waves `waterTime` seconds on — the
+ *  time they ran alone by default, and the step its first frame draws them behind, so that they
+ *  stand where they were drawn —, the world of the session it replaces carried over (`carried`): any throw — envelopes the page
  *  cannot size — fails the physics by name (`failed`, fatal), never left unheard with `enabled`
  *  true and no session. */
 function open(
   s: PhysicsState,
   { createPhysicsSession }: PhysicsCode,
-  waterTime = 0,
+  waterTime = s.waterRun && s.waterRun + s.timing.step,
   carried: Carry | null = null,
 ) {
   // None opens — turned off meanwhile (a pair's leave its end told) —: none takes the carry in.
@@ -209,6 +227,8 @@ const start = (s: PhysicsState) =>
  *  opens in its place: told to who watches it (the character). */
 function end(s: PhysicsState, next?: () => PhysicsSession | null) {
   const session = s.session
+  // The water runs on from where the last frame drew it.
+  if (session && s.water) s.waterRun = session.waterTime()
   s.session = null
   session?.dispose(next)
   s.watcher?.()

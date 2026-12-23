@@ -2,6 +2,13 @@ import type { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 
+/** Whether a view of the world shows `mesh` moved by the time of the `surface` that carries it
+ *  (`../../session/world/waterSight.ts`). */
+export type WaterSight = (mesh: Mesh, surface: WaterSurface) => boolean
+
+/** The sight of a world that names no view: every mesh is seen, and waves alone move it. */
+export const everyWave: WaterSight = (_, { crest }) => crest > 0
+
 /**
  * THE MESHES THAT HOLD THE WORLD'S WATER. The water's drawn surface is the mesh the page links to
  * it: `mesh.waves = world.physics.waterSurface`. The GPU deformation stage then moves each of the
@@ -50,6 +57,11 @@ export function createWaterCarry(root: Object3D) {
       // Out of the world, a mesh holds nothing of it.
       for (const mesh of holders) if (mesh._link !== root._link) holders.delete(mesh)
       return !!surface && holders.size > 0
+    },
+    /** Whether a view shows a mesh that holds `surface` move with its time (`WaterSight`). */
+    seen(surface: WaterSurface, sight: WaterSight) {
+      for (const mesh of holders) if (sight(mesh, surface)) return true
+      return false
     },
   }
 }
