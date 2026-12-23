@@ -1,11 +1,13 @@
 // The page of the metal before a mirror (`mirror-metals.gpu.ts`): a polished metal ball standing over a mirror floor (`y = -1`) under a sky
 // light of one colour all round, drawn with the floor's planar reflection and, a twin, without it, where rays give the floor the ball. The
 // ball's own reflection is the sky's whichever way it looks, so its image in the mirror is known. A second pair stands before a red
-// wall behind the eye, a cube capture between them: the ball in the mirror holds the wall's light, which the sky light alone does not know.
+// wall behind the eye, a cube capture between them: the ball in the mirror holds the wall's light, which the sky light alone does not know. A third
+// pair stands in a closed room lit by a lamp, where the ball reflects walls and no sky.
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { heldCubeCaptures } from '../../../packages/sdk-browser/src/frame/render/cubeCaptureState.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
+import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
@@ -54,6 +56,25 @@ function ballBeforeWall(world: World) {
   world.scene.add(wall)
 }
 
+/** The same shut in a room of white walls, lit by a white lamp under its ceiling: no ray of the ball meets the sky. */
+function ballInRoom(world: World) {
+  ballUnderSky(world)
+  const plaster = material.meshStandard({ color: 0xcccccc, roughness: 1 })
+  const walls = [
+    { size: [0.2, 8, 16], at: [-5, 2, 2] },
+    { size: [0.2, 8, 16], at: [5, 2, 2] },
+    { size: [12, 8, 0.2], at: [0, 2, -5] },
+    { size: [12, 8, 0.2], at: [0, 2, 9] },
+    { size: [12, 0.2, 16], at: [0, 5, 2] },
+  ] as const
+  for (const { size, at } of walls) {
+    const wall = object.mesh(geometry.box(...size), plaster)
+    wall.position.set(...at)
+    world.scene.add(wall)
+  }
+  world.scene.add(light.point({ intensity: 20, intensityUnits: 'candelas', position: [0, 4, 3] }))
+}
+
 /** The mean of each channel of `rgba` over the pixels within `reach` of the plane's point `(0, y)`. */
 function colourAt(rgba: Uint8Array, y: number, reach: number) {
   const [x, row] = pixelOf(0, y, 0),
@@ -94,7 +115,7 @@ async function drawn(build: (world: World) => void, mirror: boolean, capture: bo
   }
 }
 
-/** The four worlds, each its reading or the error that stopped it. */
+/** The six worlds, each its reading or the error that stopped it. */
 export async function run() {
   const reading = (build: (world: World) => void, mirror: boolean, capture: boolean) =>
     drawn(build, mirror, capture).catch((error: unknown) => ({ error: String(error) }))
@@ -103,5 +124,7 @@ export async function run() {
     traced: await reading(ballUnderSky, false, false),
     captured: await reading(ballBeforeWall, true, true),
     tracedWall: await reading(ballBeforeWall, false, true),
+    room: await reading(ballInRoom, true, false),
+    tracedRoom: await reading(ballInRoom, false, false),
   }
 }

@@ -61,6 +61,8 @@ export type ReflectionFrame = {
    *  bit, `reflectionMoversListed`, by which the meshes' fields stage tells a mover's light and the accumulation whether the mover a marked
    *  history reflected moved, `temporalMoverMoved`): none when absent, and nothing of it is read. */
   moversListed?: boolean
+  /** Whether the view casts no ray, something else answering its smooth lobes (`ViewOverrides.environment`; `ReflectionView.taps.w`). Not when absent. */
+  answered?: boolean
   /** The jitter the view-projection carries, in device units (`ReflectionView.jitter`): none when absent. */
   jitter?: readonly [number, number]
   /** The centimetres a texel of an imprint may lie from the point a ray through the scene's triangles hit (`ReflectionView.hardware.w`, the surface atlas's
@@ -141,6 +143,40 @@ function putLane(
   staged[at + 3] = w
 }
 
+/** The float lanes of the rays that read the probe cache (`cache`, `cacheTrace`), `t` the trace's settings. */
+function putCacheLanes(staged: Float32Array, t: ReflectionSettings) {
+  putLane(
+    staged,
+    'cache',
+    t.probeCacheMinRoughness,
+    t.probeCacheMaxRoughness,
+    t.probeCacheFade,
+    t.probeCacheRadiusScale,
+  )
+  putLane(
+    staged,
+    'cacheTrace',
+    t.probeCacheMaxDistance,
+    t.probeCacheMinDistance,
+    t.probeCacheStochastic ? 1 : 0,
+    0,
+  )
+}
+
+/** The float lanes of what the denoiser keeps and gathers (`denoise`, `forgetImages`, `spread`), `t` the trace's settings. */
+function putDenoiseLanes(staged: Float32Array, t: ReflectionSettings) {
+  putLane(staged, 'denoise', t.historyFrames, t.clampScale, t.historyDistance, t.tonemapRange)
+  staged[REFLECTION_VIEW_AT.forgetImages] = imagesToForget(t.historyFrames)
+  putLane(
+    staged,
+    'spread',
+    t.reconstructionRadius,
+    t.bilateralRadius,
+    t.reconstructionMinWeight,
+    t.disocclusionFrames,
+  )
+}
+
 /** The float lanes of what a ray may spend and do (`reach` to `cacheTrace`), `t` the trace's settings. */
 function putTraceLanes(
   staged: Float32Array,
@@ -172,16 +208,7 @@ function putTraceLanes(
     t.sampleFacing,
     t.fogSkyDistance,
   )
-  putLane(staged, 'denoise', t.historyFrames, t.clampScale, t.historyDistance, t.tonemapRange)
-  staged[REFLECTION_VIEW_AT.forgetImages] = imagesToForget(t.historyFrames)
-  putLane(
-    staged,
-    'spread',
-    t.reconstructionRadius,
-    t.bilateralRadius,
-    t.reconstructionMinWeight,
-    t.disocclusionFrames,
-  )
+  putDenoiseLanes(staged, t)
   putLane(staged, 'lobe', t.maxRoughness, t.roughnessFade, t.samplingBias, t.smoothBias)
   putLane(
     staged,
@@ -199,22 +226,7 @@ function putTraceLanes(
     t.hardwarePullbackBias,
     imprintDepthBias,
   )
-  putLane(
-    staged,
-    'cache',
-    t.probeCacheMinRoughness,
-    t.probeCacheMaxRoughness,
-    t.probeCacheFade,
-    t.probeCacheRadiusScale,
-  )
-  putLane(
-    staged,
-    'cacheTrace',
-    t.probeCacheMaxDistance,
-    t.probeCacheMinDistance,
-    t.probeCacheStochastic ? 1 : 0,
-    0,
-  )
+  putCacheLanes(staged, t)
 }
 
 /** @internal `ReflectionView.translucent.z`: the hit shading runs (`HIT_LIGHT.on`) and lights every hit (`HIT_LIGHT.forced`). */
@@ -336,6 +348,7 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     if (frame.sceneTriangles) scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_SCENE_TRIANGLES
     if (frame.ownRays) scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_OWN_RAYS
     stageTraceDepths(staged, m, trace, frame)
+    if (frame.answered) stageAnsweredBars(staged, trace)
     writeChanged(device, buffer, words, 0, REFLECTION_VIEW_WORDS)
   }
 }
@@ -371,6 +384,14 @@ function stageJitters(staged: Float32Array, frame: ReflectionFrame, held: HeldIm
   for (let k = 0; k < 4; k++)
     staged[REFLECTION_VIEW_AT.firstPerson + k] = frame.firstPerson?.[k] ?? 0
   for (let k = 0; k < 3; k++) staged[REFLECTION_VIEW_AT.background + k] = frame.background?.[k] ?? 0
+}
+
+/** The bars of a view that casts no ray, something else answering its smooth lobes: none a ray is cast under, the settings' own beside
+ *  (`ReflectionView.taps.w`, `front.w`). */
+function stageAnsweredBars(staged: Float32Array, trace: ReflectionSettings) {
+  staged[REFLECTION_VIEW_AT.lobe] = staged[REFLECTION_VIEW_AT.reach + 2] = 0
+  staged[REFLECTION_VIEW_AT.taps + 3] = trace.maxRoughness
+  staged[REFLECTION_VIEW_AT.front + 3] = trace.maxRoughnessFoliage
 }
 
 /** The depths the rays of `trace` test against, at the view-projection `m`'s scale, the scale of

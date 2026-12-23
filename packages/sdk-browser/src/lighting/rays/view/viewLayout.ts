@@ -29,7 +29,7 @@ import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
  *    that of the lit image held (`y`, `ReflectionFrame.depthKept`: else a hit's expected depth is compared with this image's);
  *  - `front`, whether this image's trace answers the transparents' front surface (`x`, one or zero,
  *    `frontLayer.ts`), and the blocks of pixels a texel of the front layer traces one ray of, across and down
- *    (`yz`, which the scene's water may set apart from the level's, even not square);
+ *    (`yz`, which the scene's water may set apart from the level's, even not square), and the foliage's bar beside `taps.w` (`w`);
  *  - `temporal`, the reflections' turn (`x`: the image's rank in the samples' sequence, advanced
  *    every image, `stageReflectionImage`; `y`: the frame index modulo eight, which dithers the noise of the hits, the
  *    resolve's discs, the history's clamp and the march's step; `z`: the frame index itself, which turns the pixel a block of
@@ -55,7 +55,9 @@ import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
  *    (`z`), the disocclusion frames (`w`);
  *  - `lobe`, the roughness past which a lobe casts no ray (`x`), the fade to it (`y`), the sampling's bias (`z`), the smooth
  *    bias of every roughness (`w`, `reflectionSmoothed`, `surfacesWgsl.ts`);
- *  - `taps`, the reconstruction's samples (`x`), the bilateral filter's (`y`), the lanes of a subgroup that must still be marching for the screen march to go on (`z`, `occupancy`); `w` unused (the period of the ray directions is the CPU's, `stageReflectionImage`);
+ *  - `taps`, the reconstruction's samples (`x`), the bilateral filter's (`y`), the lanes of a subgroup that must still be marching for the screen march to go on (`z`, `occupancy`); `w`, in a view whose smooth lobes something else than a ray
+ *    answers (`ViewOverrides.environment`), the roughness past which none is answered, a float's bits: `lobe.x` and `reach.z` are 0 there, as it casts no ray, and the
+ *    view probes then give its smooth lobes their light along the reflection; 0 in any other (the period of the ray directions is the CPU's, `stageReflectionImage`);
  *  - `leak`, the share of the sky light's diffuse light that leaks onto a hit of the scene, by channel (`xyz`: the leaking
  *    times its tint, shared with the view probes; `w`: the albedo a hit is taken to reflect it with);
  *  - `eyeSpread`, the angle one pixel spans at the eye (`eyeToPixelSpread`, `screenSlab.ts`), none under an orthographic projection;

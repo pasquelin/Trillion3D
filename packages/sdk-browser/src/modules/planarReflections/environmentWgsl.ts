@@ -1,5 +1,4 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { luminance } from '../../../../math/src/wgsl/color.ts'
 import { unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
 import { cubeCapturesWgsl } from '../../lighting/cubeCapture/compositeWgsl.ts'
 import { offSpecularPeakDirection } from '../../lighting/deferred/ambientCubemapWgsl.ts'
@@ -36,49 +35,68 @@ export const PLANAR_ENVIRONMENT_CAPTURES = {
   block: 4,
 } as const
 
+/** The roughness the sky is read at to stand beside the view probes' light: about the width of one of their four samples of a lobe. */
+const PROBE_LOBE_ROUGHNESS = 0.45
+
 /**
  * WHAT THE SURFACES OF A MIRRORED VIEW REFLECT, a thread a pixel, in the place of the rays such a view does not trace: the reflection target written as the
  * rays' last pass writes it (`REFLECTION_TARGET`), so the lighting weighs both alike. The lobe a ray would answer — a bare surface's by its
- * roughness (`reflectionTraceShare`), a clear coat's whole — takes the cube captures along the reflection, and, in the share they leave, what a ray
- * that meets nothing reaches (`reflectionMiss`: the sky light's prefiltered image at the lobe's roughness, else the background). The rest of a lobe is flagged for the rough light,
- * which the lighting takes from the captures, then from the view probes or the sky. The coat's own layer is left at zero, as made: nothing of a coat is left.
+ * roughness (`planarAnswered`, the share the main view's rays take), a clear coat's whole — takes the cube captures along the reflection, and, in the share they leave, what a ray
+ * that meets nothing reaches (`reflectionMiss`: the sky light's prefiltered image at the lobe's roughness, else the background). The rest of a lobe is left to the rough light,
+ * which the lighting takes from the captures, then from the view probes or the sky, as the main view's.
  *
- * The sky's image knows no wall. Where the view probes gathered the light at the pixel, the sky is dimmed by what they found of it (`planarSkySeen`): the
- * irradiance they give over the one the open sky gives, half of it counting as a whole sky, as a wall over an open ground sees half of it. A metal
- * in a closed room reflects no bright sky.
+ * The sky's image knows no wall. Where the view probes gathered the light at the pixel, their light along the reflection — walls, lamps and sky as their rays met
+ * them — says whether the sky is what stands there (`planarSkySeen`): alike in every channel, the sky's sharp image is answered; else the lobe is left to the
+ * rough light, so a metal in a closed room reflects its walls, whatever lamp lights them. The amount of open sky the words hold is no such witness: it is
+ * searched a few tens of pixels around, and a wall some metres away leaves it open.
  */
 export const PLANAR_ENVIRONMENT_CODE = wgslProgram(
   `@group(0) @binding(${E.words}) var indirectWords:texture_2d<u32>;
 @group(0) @binding(${E.out}) var planarOut:texture_storage_2d_array<${HDR_FORMAT},write>;
-fn planarSkySeen(coord:vec2i,N:vec3f)->f32{
+struct PlanarAnswer{texel:vec4f,coatLeft:f32,}
+fn planarAnswered(rough:f32,flags:u32)->f32{
+ let most=bitcast<f32>(select(reflectionView.taps.w,reflectionView.front.w,reflectionFoliage(flags)));
+ return saturate((most-sqrt(lobeAlpha(rough)))/reflectionView.lobe.y);
+}
+fn planarSkySeen(coord:vec2i,R:vec3f,rough:f32)->f32{
  // Without a sky light, or where the probes gathered no light (the mode's bit 0) or read no light at the pixel, nothing says what hides the sky.
  if(!skyLit()||(u32(view.viewProbes.w)&1u)!=0u){return 1.0;}
  let words=textureLoad(indirectWords,coord,0);
  if(words.w==0u){return 1.0;}
- return saturate(2.0*luminance(unpackLight(words.x))/max(luminance(skyLightIrradiance(N)),1e-6));
+ let met=unpackLight(words.y);
+ let sky=reflectionMiss(R,max(rough,${PROBE_LOBE_ROUGHNESS}));
+ let least=0.02*max(max(max(met.x,met.y),met.z),max(max(sky.x,sky.y),max(sky.z,1e-6)));
+ let alike=(min(met,sky)+vec3f(least))/(max(met,sky)+vec3f(least));
+ return smoothstep(0.5,0.8,min(alike.x,min(alike.y,alike.z)));
 }
-fn planarEnvironmentAt(coord:vec2i,flags:u32)->vec4f{
+fn planarEnvironmentAt(coord:vec2i,flags:u32)->PlanarAnswer{
  let coated=surfaceCoatedAt(coord,flags);
  let top=surfaceTopAt(coord,flags);
- let share=select(reflectionTraceShare(lobeAlpha(top.w),flags),1.0,coated);
- let left=select(share,REFLECTION_PROBES_LEFT,coated||share<=0.0);
- if(share<=0.0){return vec4f(0.0,0.0,0.0,left);}
- let P=surfacePointAt(0u,coord);
- let R=reflect(-viewToEye(P),top.xyz);
- let rough=clamp(top.w,0.001,1.0);
- let local=cubeCapturesAt(P,top.xyz,offSpecularPeakDirection(top.xyz,R,rough),rough,true,false).specular;
- var light=local.rgb;
- if(local.a>0.0){light+=local.a*planarSkySeen(coord,normalize(surfaceNormalAt(coord).xyz))*reflectionMiss(R,top.w);}
- return vec4f(reflectionClampRay(light)*share,left);
+ var share=select(planarAnswered(top.w,flags),1.0,coated);
+ var light=vec3f(0.0);
+ if(share>0.0){
+  let P=surfacePointAt(0u,coord);
+  let R=reflect(-viewToEye(P),top.xyz);
+  let rough=clamp(top.w,0.001,1.0);
+  let local=cubeCapturesAt(P,top.xyz,offSpecularPeakDirection(top.xyz,R,rough),rough,true,false).specular;
+  light=local.rgb;
+  if(local.a>0.0){
+   light+=local.a*reflectionMiss(R,top.w);
+   share*=planarSkySeen(coord,R,rough);
+  }
+ }
+ return PlanarAnswer(vec4f(reflectionClampRay(light)*share,select(share,REFLECTION_PROBES_LEFT,coated||share<=0.0)),1.0-share);
 }
 @compute @workgroup_size(${PLANAR_ENVIRONMENT_SIDE},${PLANAR_ENVIRONMENT_SIDE})
 fn ${PLANAR_ENVIRONMENT_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  if(any(id.xy>=reflectionViewport())){return;}
  let coord=vec2i(id.xy);
  let flags=surfaceFlagsAt(coord);
- var seen=vec4f(0.0);
+ var seen=PlanarAnswer(vec4f(0.0),0.0);
  if(surfaceReflects(flags)&&surfaceDepthAt(0u,coord)>0.0){seen=planarEnvironmentAt(coord,flags);}
- textureStore(planarOut,coord,0,seen);
+ textureStore(planarOut,coord,0,seen.texel);
+ // The coat's share left to the rough light, read under a coat alone.
+ textureStore(planarOut,coord,1,vec4f(0.0,0.0,0.0,seen.coatLeft));
 }`,
   [
     reflectionLightViewWgsl(REFLECTION_GROUP),
@@ -89,7 +107,6 @@ fn ${PLANAR_ENVIRONMENT_ENTRY}(@builtin(global_invocation_id) id:vec3u){
     cubeCapturesWgsl(PLANAR_ENVIRONMENT_CAPTURES),
     offSpecularPeakDirection,
     surfaceReflects,
-    luminance,
     unpackLight,
   ],
 )
