@@ -52,10 +52,15 @@ alone (`runWater`), the world clock's seconds times the simulation's scale. A se
 that time on, and leaves its own as it ends. `waterFrame` asks the next frame while a view shows the
 water move (`session/world/waterSight.ts`: a drawn mesh, in a frustum, with a crest or ripples that
 slide). The frustum is a view's, or the one a planar reflection the main view sees is drawn from, cut
-at its plane (`Engine.mirrorSight`, `planarReflections/mirrorSight.ts`). A mesh no view shows is not clocked, so its records do not draw the view again. A thin water
+at its plane (`Engine.mirrorSight`, `planarReflections/mirrorSight.ts`). A caster of shadows counts out of every view, an instanced mesh in each. The time runs at each frame
+lived, asked or not: the page reads the surface's height. The light patterns stretch the box to the
+floor only under a shadowed sun that falls by `CAUSTIC_LEAST_FALL`, `planCaustics`' own bound. A thin water
 without `waves` is read as a flat surface at the top of its box, one an item (`carriedBy`,
 `modules/water/waterWaves.ts`); its time is the world's flat water's (`SceneLink.flatWater`), the same
-one, and `hold` tells the world the first image that draws its ripples. A placement
+one, and `hold` tells the world the first image that draws its ripples. A placed model's row names
+no node of the world (`blendNodeOf`), so its water has no such surface. `placeWaters` (`ripplePlan.ts`)
+gives the four rest levels of a view to the waters in its frustum, the waves first, then the nearest,
+each keeping its place until another is clearly nearer. A placement
 whose pages all blend casts nothing into the shadow maps (`castsIntoMaps`, `rootWords.ts`): waves that
 move it stale no shadow page.
 
