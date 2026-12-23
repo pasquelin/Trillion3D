@@ -13,7 +13,7 @@ import { LOADING_MIST_PROGRAM } from '../../lighting/fog/fogPass.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import type { EngineFactory } from '../engine/factory.ts'
 import type { BoxHolds } from './readingHolds.ts'
-import { FRAME_MS, ledFrame, running } from './restyle.fixture.ts'
+import { FRAME_MS, running } from './restyle.fixture.ts'
 
 /** The session of a world of a box that opens in the mode a page `asked`, on the engine's own
  *  opening over the mock device. */
@@ -83,8 +83,7 @@ async function boxJoining(t: TestContext, asked: { reference?: ReferenceOptions 
   // The page's own ask, written as the world runs, brings no dither back in the mode.
   world.runtime.explorer!.setLoadingDisplay('loadingDither', true)
   const second = boxOf(2)
-  for (let frame = 0; frame < 80 && !world.draws(second); frame++) await ledFrame(world)
-  assert.ok(world.draws(second), 'the second box landed')
+  await running(world, () => world.draws(second))
   const joining = dithered || arriving()
   if (asked.reference)
     await assert.rejects(world.runtime.explorer!.capture(), { code: 'REFERENCE_NOT_HELD' })
