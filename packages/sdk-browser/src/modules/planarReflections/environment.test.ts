@@ -233,12 +233,7 @@ test('no step where the captures begin to fade, an occlusion over them and their
   for (const coated of [false, true]) {
     const at = (open: number) =>
       shown({ captured: [100, 60, 20, open], coated, gathered: 0.05 * Math.PI }, 0.5)
-    near(
-      at(0.00101).map((c) => c / 100),
-      at(0.00099).map((c) => c / 100),
-      `coat ${coated}`,
-      1e-3,
-    )
+    near(at(0.00101), at(0.00099), `coat ${coated}`, 0.1)
   }
 })
 
