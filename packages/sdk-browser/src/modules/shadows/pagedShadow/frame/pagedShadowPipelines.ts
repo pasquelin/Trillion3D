@@ -61,6 +61,7 @@ import {
   localsPipeline,
   pipelinesFor,
   pagedShadowProjectionStages,
+  pagedShadowSunDisksStages,
 } from '../projection/projectionPipelines.ts'
 import type { OnePassVariant } from './pagedShadowAskProjection.ts'
 import { onePassMaskFormat } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
@@ -68,6 +69,7 @@ import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shad
 import {
   castingLights,
   frameLights,
+  sunSourceRadius,
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowCastingLights.ts'
 import {
   pagedShadowFirstSetLayout,
@@ -120,9 +122,40 @@ export function wantedPagedShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDe
   return compilePagedShadowPipelines(rt, device, layout)
 }
 
-/** Whether the suns' disks are read at `shadows`: over the virtual maps, where the suns trace no ray. */
-const readsSunDisks = (shadows: ShadowValues) =>
-  shadows.shadowVirtualEnable && pagedShadowSunsRayless(shadows)
+/** What reads the suns' disks over `layout` at `shadows` (`encodeSunDisks`): their pass and the kernels that list its tiles, over
+ *  virtual maps whose suns trace no ray; none elsewhere. */
+const diskStages = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: PagedShadowLayout,
+  shadows: ShadowValues,
+) =>
+  layout.classic || !pagedShadowSunsRayless(shadows)
+    ? []
+    : [
+        ...pagedShadowSunDisksStages(device, layout, tracesTranslucent(rt)),
+        ...penumbraStages(device),
+      ]
+
+/** Whether a sun of a disk casts, or no light does yet: the reserve's is a sun (`reserveSetLayout`). */
+function diskSunCasts({ lights: { store } }: WebgpuPagesRuntime) {
+  if (store.shadowedSuns + store.shadowedLocals === 0) return true
+  for (let slot = 0; slot < store.count; slot++) {
+    const light = store.light(store.ids[slot])
+    if (light?.kind === 'directional' && light.castsShadow && sunSourceRadius(light) > 0)
+      return true
+  }
+  return false
+}
+
+/** The compiles of the suns' disks over `layout` (`diskStages`) at the session's own settings, not those a frame is still planned
+ *  with, where a sun has one: what a set waits for so that its first image draws no penumbra hard. A refused one is an end as a
+ *  landing is: the filtered read draws the shadow without it, and no frame asks for more (`framePipelinesCompiled`). */
+const diskCompiles = (rt: WebgpuPagesRuntime, device: GPUDevice, layout: PagedShadowLayout) =>
+  (diskSunCasts(rt)
+    ? (compilesOf(diskStages(rt, device, layout, pagedShadowMapSettings(rt).shadows)) ?? [])
+    : []
+  ).map((compile) => compile.catch(() => undefined))
 
 /** The compiles of every shadow pipeline over `layout` not compiled yet (`compileOf`), under the
  *  settings the maps are planned with (`planMapSettings`), the projection's mask format among them:
@@ -143,18 +176,17 @@ function compilePagedShadowPipelines(
   writeDenoiseIterations(shadows, passes)
   if (passes.suns) denoised.push('sun')
   if (passes.locals) denoised.push('light', maskFormat)
-  // The suns' disks, read where they trace no ray, whatever the denoise's switch says.
-  const disks = readsSunDisks(shadows)
   return [
     ...framePipelines(rt, device, layout, pageLayout, false, marking).map(compileOf),
     ...(pagedShadowThrottled(shadows)
       ? throttledPipelines(rt, device, layout, marking).map(compileOf)
       : []),
     // The suns' pass over the nearest translucent layer where its shadow is traced: compiled with the opaque one, never a frame's.
-    ...pagedShadowProjectionStages(device, layout, maskFormat, tracesTranslucent(rt), disks).map(
+    ...pagedShadowProjectionStages(device, layout, maskFormat, tracesTranslucent(rt)).map(
       compileOf,
     ),
-    ...(disks ? penumbraStages(device).map(compileOf) : []),
+    // The suns' disks, whatever the denoise's switch says.
+    ...diskCompiles(rt, device, layout),
     // One call for every kind: the kernels the kinds share are asked once.
     ...(prepareDenoise(device, denoised) ?? []),
     // The diff's kernels are the frame's passes' (`castDiffStages`), asked with them.
@@ -314,7 +346,6 @@ interface CompiledFor {
   water: boolean
   counters: boolean
   maskFormat: MaskFormat
-  disks: boolean
 }
 const compiledFor = new WeakMap<PagedShadowLayout, CompiledFor>()
 
@@ -323,7 +354,8 @@ const compiledFor = new WeakMap<PagedShadowLayout, CompiledFor>()
  *  pipelines the frame binds after the plan (`setStages`: the projection's, a classic set's atlas),
  *  or none while one compiles, the missing ones swapped in at once (`compiledOrSwapped`): the
  *  marking, the page management, the raster and the stale write what the next read and advance the
- *  cache, so the frame plans nothing while one compiles. Before the session's first image the frames
+ *  cache, so the frame plans nothing while one compiles. The suns' disks are none of them: a frame draws the filtered read's
+ *  shadow until they land, or where the device refuses them. Before the session's first image the frames
  *  wait for them; after it none is held: a set the settings make again waits for its pipelines
  *  before it replaces the set held (`pagedShadowSetMove.ts`); otherwise — a first set, one the plan grew —
  *  the images go on without the set's shadows, every view drawn, and the landing draws them again
@@ -348,7 +380,6 @@ export function framePipelinesCompiled(
     froxels = marking === 'froxels',
     water = marksWater(rt, marking),
     counters = pagedShadowCountersOn(device),
-    disks = readsSunDisks(shadows),
     maskFormat = onePassMaskFormat(shadows.shadowOnePassProjectionMaxLightsPerPixel)
   const known = compiledFor.get(layout)
   if (
@@ -359,13 +390,12 @@ export function framePipelinesCompiled(
     known.froxels === froxels &&
     known.water === water &&
     known.counters === counters &&
-    known.maskFormat === maskFormat &&
-    known.disks === disks
+    known.maskFormat === maskFormat
   ) {
     known.tiers.twoSided = twoSided
     return known.tiers
   }
-  const stages = layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat, shadows)
+  const stages = layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat)
   let ready = true
   for (const stage of stages)
     ready = compiledOrSwapped(device, stage, rt.run.gate, CAUSE.programLanded) && ready
@@ -378,7 +408,6 @@ export function framePipelinesCompiled(
     water,
     counters,
     maskFormat,
-    disks,
   }
   compiledFor.set(layout, made)
   return made.tiers
@@ -475,11 +504,7 @@ function rayStages(
       ? [...denoiseStages(device, 'light'), ...denoiseStages(device, format)]
       : []
   if (passes.suns) return denoiseStages(device, 'sun')
-  if (!readsSunDisks(shadows)) return []
-  return [
-    ...pagedShadowProjectionStages(device, layout, format, tracesTranslucent(rt), true),
-    ...penumbraStages(device),
-  ]
+  return diskStages(rt, device, layout, shadows)
 }
 
 /** Whether each of `stages` is compiled, all asked whatever one answers. */
@@ -555,22 +580,22 @@ function layoutStages(
   voxels: boolean,
   marking: PagedShadowViewMarking,
   maskFormat: MaskFormat,
-  shadows: ShadowValues,
   rasters?: GraphRasters,
 ) {
   return [
     ...framePipelines(rt, device, layout, pageLayout, voxels, marking, rasters),
-    ...setStages(rt, device, layout, pageLayout, voxels, maskFormat, shadows, rasters),
+    ...setStages(rt, device, layout, pageLayout, voxels, maskFormat, rasters),
   ]
 }
 
-/** The compiles of every pipeline a frame over `layout` waits for (`layoutStages`), each asked off
+/** The compiles of every pipeline a frame over `layout` waits for (`layoutStages`) and of its suns' disks, each asked off
  *  the frame (`PreparedPipeline.prepare`: no frame waits for it), where one is not compiled; none
  *  where each is, or without the shadow page group. What a set the settings make again waits for
  *  before it replaces the set held (`pagedShadowSetMove.ts`): under the settings it will be planned with
  *  (`planMapSettings`, the session's once no move holds the set), its mask format among them, with
  *  the passes beside the projection that write or read that mask (`maskFormatStages`, the one pass
- *  the set held last named): the set swapped in follows the mask at once (`followMaskLights`). Over
+ *  the set held last named): the set swapped in follows the mask at once (`followMaskLights`), and with
+ *  the suns' disks, which no frame waits for (`diskCompiles`). Over
  *  the session's graph outputs, or `rasters`, a set made aside (`rastersCompiles`). */
 export function layoutCompiles(
   rt: WebgpuPagesRuntime,
@@ -585,10 +610,14 @@ export function layoutCompiles(
   const marking = viewMarking(shadows)
   const voxels = voxelsPresent(rt)
   const variant = rt.lights.pagedShadow?.frameScratch?.variant
-  return compilesOf([
-    ...layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat, shadows, rasters),
-    ...maskFormatStages(rt, device, layout, variant, shadows, maskFormat),
-  ])
+  const compiles = [
+    ...(compilesOf([
+      ...layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat, rasters),
+      ...maskFormatStages(rt, device, layout, variant, shadows, maskFormat),
+    ]) ?? []),
+    ...diskCompiles(rt, device, layout),
+  ]
+  return compiles.length ? compiles : undefined
 }
 
 /** The compiles of every pipeline a frame of the session's maps waits for over the graph outputs
@@ -613,15 +642,9 @@ function setStages(
   pageLayout: GPUBindGroupLayout,
   voxels: boolean,
   maskFormat: MaskFormat,
-  shadows: ShadowValues,
   rasters: GraphRasters = rt.vis.rasters,
 ) {
-  const disks = readsSunDisks(shadows)
-  const front = tracesTranslucent(rt)
-  const projection = [
-    ...pagedShadowProjectionStages(device, layout, maskFormat, front, disks),
-    ...(disks ? penumbraStages(device) : []),
-  ]
+  const projection = pagedShadowProjectionStages(device, layout, maskFormat, tracesTranslucent(rt))
   if (!layout.classic) return projection
   const layers = layout.cacheEnabled ? 2 : 1
   const tiers = atlasTiers(pagedShadowRenderTiersDrawn({ twoSided: true, voxels }))
