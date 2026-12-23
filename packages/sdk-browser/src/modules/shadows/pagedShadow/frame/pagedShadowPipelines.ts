@@ -122,21 +122,6 @@ export function wantedPagedShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDe
   return compilePagedShadowPipelines(rt, device, layout)
 }
 
-/** What reads the suns' disks over `layout` at `shadows` (`encodeSunDisks`): their pass and the kernels that list its tiles, over
- *  virtual maps whose suns trace no ray; none elsewhere. */
-const diskStages = (
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  layout: PagedShadowLayout,
-  shadows: ShadowValues,
-) =>
-  layout.classic || !pagedShadowSunsRayless(shadows)
-    ? []
-    : [
-        ...pagedShadowSunDisksStages(device, layout, tracesTranslucent(rt)),
-        ...penumbraStages(device),
-      ]
-
 /** Whether a sun of a disk casts, or no light does yet: the reserve's is a sun (`reserveSetLayout`). */
 function diskSunCasts({ lights: { store } }: WebgpuPagesRuntime) {
   if (store.shadowedSuns + store.shadowedLocals === 0) return true
@@ -148,14 +133,16 @@ function diskSunCasts({ lights: { store } }: WebgpuPagesRuntime) {
   return false
 }
 
-/** The compiles of the suns' disks over `layout` (`diskStages`) at the session's own settings, not those a frame is still planned
- *  with, where a sun has one: what a set waits for so that its first image draws no penumbra hard. A refused one is an end as a
- *  landing is: the filtered read draws the shadow without it, and no frame asks for more (`framePipelinesCompiled`). */
-const diskCompiles = (rt: WebgpuPagesRuntime, device: GPUDevice, layout: PagedShadowLayout) =>
-  (diskSunCasts(rt)
-    ? (compilesOf(diskStages(rt, device, layout, pagedShadowMapSettings(rt).shadows)) ?? [])
-    : []
-  ).map((compile) => compile.catch(() => undefined))
+/** What reads the suns' disks over `layout` (`encodeSunDisks`): their pass and the kernels that list its tiles, where a sun has one,
+ *  over virtual maps whose suns trace no ray at the session's own settings, not those a frame is still planned with. A set waits
+ *  for them so that its first image draws no penumbra hard, landed or refused; no frame does (`framePipelinesCompiled`). */
+const diskStages = (rt: WebgpuPagesRuntime, device: GPUDevice, layout: PagedShadowLayout) =>
+  layout.classic || !pagedShadowSunsRayless(pagedShadowMapSettings(rt).shadows) || !diskSunCasts(rt)
+    ? []
+    : [
+        ...pagedShadowSunDisksStages(device, layout, tracesTranslucent(rt)),
+        ...penumbraStages(device),
+      ]
 
 /** The compiles of every shadow pipeline over `layout` not compiled yet (`compileOf`), under the
  *  settings the maps are planned with (`planMapSettings`), the projection's mask format among them:
@@ -186,7 +173,7 @@ function compilePagedShadowPipelines(
       compileOf,
     ),
     // The suns' disks, whatever the denoise's switch says.
-    ...diskCompiles(rt, device, layout),
+    ...diskStages(rt, device, layout).map(compileOf),
     // One call for every kind: the kernels the kinds share are asked once.
     ...(prepareDenoise(device, denoised) ?? []),
     // The diff's kernels are the frame's passes' (`castDiffStages`), asked with them.
@@ -504,7 +491,7 @@ function rayStages(
       ? [...denoiseStages(device, 'light'), ...denoiseStages(device, format)]
       : []
   if (passes.suns) return denoiseStages(device, 'sun')
-  return diskStages(rt, device, layout, shadows)
+  return diskStages(rt, device, layout)
 }
 
 /** Whether each of `stages` is compiled, all asked whatever one answers. */
@@ -595,7 +582,7 @@ function layoutStages(
  *  (`planMapSettings`, the session's once no move holds the set), its mask format among them, with
  *  the passes beside the projection that write or read that mask (`maskFormatStages`, the one pass
  *  the set held last named): the set swapped in follows the mask at once (`followMaskLights`), and with
- *  the suns' disks, which no frame waits for (`diskCompiles`). Over
+ *  the suns' disks, which no frame waits for (`diskStages`). Over
  *  the session's graph outputs, or `rasters`, a set made aside (`rastersCompiles`). */
 export function layoutCompiles(
   rt: WebgpuPagesRuntime,
@@ -610,14 +597,11 @@ export function layoutCompiles(
   const marking = viewMarking(shadows)
   const voxels = voxelsPresent(rt)
   const variant = rt.lights.pagedShadow?.frameScratch?.variant
-  const compiles = [
-    ...(compilesOf([
-      ...layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat, rasters),
-      ...maskFormatStages(rt, device, layout, variant, shadows, maskFormat),
-    ]) ?? []),
-    ...diskCompiles(rt, device, layout),
-  ]
-  return compiles.length ? compiles : undefined
+  return compilesOf([
+    ...layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat, rasters),
+    ...maskFormatStages(rt, device, layout, variant, shadows, maskFormat),
+    ...diskStages(rt, device, layout),
+  ])
 }
 
 /** The compiles of every pipeline a frame of the session's maps waits for over the graph outputs
