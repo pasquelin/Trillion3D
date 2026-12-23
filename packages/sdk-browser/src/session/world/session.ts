@@ -274,26 +274,51 @@ type LedRuntime = Omit<Parameters<typeof awaitViewPages>[0], 'handing'> & {
   readonly led: boolean
   /** Whether the page asks no frame any more, `since` the start of the wait at the earliest (`frames/pageFrames.ts`). */
   pageIdle(since: number): boolean
+  /** `wait`, whose time is not the page's pace. */
+  waited(wait: () => Promise<void>): Promise<void>
 }
 
-/** Draws the view for a page that does not, until `shown` is kept or `current` is the world's session no more: none while the page asks its own
- *  (`pageFrames`), and nothing holds the page's own images meanwhile. A page of the geometry that never lands fails its images no more than
- *  the session's loop's. */
-async function imagesUntil(
+/** The promises the images drawn for a session are to keep, and the loop that draws them: one a session, whatever waits on it. */
+const LOOPS = new WeakMap<MeasuredWorld, { left: Set<Promise<void>>; drawn: Promise<void> }>()
+
+/** Draws the view for a page that does not, until `shown` is kept or `current` is the world's session no more. */
+function imagesUntil(
   runtime: Pick<LedRuntime, 'drawable' | 'pageIdle'>,
   session: () => MeasuredWorld | null,
   current: MeasuredWorld,
   shown: Promise<void>,
 ) {
-  let kept = false
-  void shown.then(() => (kept = true))
+  let loop = LOOPS.get(current)
+  const left = loop?.left ?? new Set()
+  left.add(shown)
+  void shown.then(() => left.delete(shown))
+  if (!loop) {
+    const drawn = imagesDrawn(runtime, () => session() === current, current, left)
+    LOOPS.set(current, (loop = { left, drawn }))
+  }
+  return Promise.race([shown, loop.drawn])
+}
+
+/** The loop of `imagesUntil`, while a promise is `left` to keep and the session `stands`: no image while the page asks its own
+ *  (`pageFrames`), and nothing holds the page's own images meanwhile. A page of the geometry that never lands fails its images no more than
+ *  the session's loop's. */
+async function imagesDrawn(
+  runtime: Pick<LedRuntime, 'drawable' | 'pageIdle'>,
+  stands: () => boolean,
+  current: MeasuredWorld,
+  left: Set<Promise<void>>,
+) {
   const since = performance.now()
-  for (;;) {
-    await Promise.race([shown, pause(LOOK_MS)])
-    // The code the image draws with on its way: waited for, no image drawn meanwhile.
-    if (!kept) await runtime.drawable()
-    if (kept || session() !== current) return
-    if (runtime.pageIdle(since) && !current.frameWaits()) current.render()
+  try {
+    for (;;) {
+      await Promise.race([...left, pause(LOOK_MS)])
+      // The code the image draws with on its way: waited for, no image drawn meanwhile.
+      if (left.size) await runtime.drawable()
+      if (!left.size || !stands()) return
+      if (runtime.pageIdle(since) && !current.frameWaits()) current.render()
+    }
+  } finally {
+    LOOPS.delete(current)
   }
 }
 
@@ -305,6 +330,15 @@ async function imagesUntil(
  * world its page leads (`led`) may draw no frame while its page awaits: the wait draws them then (`imagesUntil`).
  */
 export async function recaptureWorldCubes(
+  runtime: LedRuntime,
+  session: () => MeasuredWorld | null,
+  invalidate: () => void,
+) {
+  await runtime.waited(() => recaptured(runtime, session, invalidate))
+}
+
+/** The wait of `recaptureWorldCubes`. */
+async function recaptured(
   runtime: LedRuntime,
   session: () => MeasuredWorld | null,
   invalidate: () => void,
