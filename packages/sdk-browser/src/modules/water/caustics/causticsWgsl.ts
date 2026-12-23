@@ -10,7 +10,6 @@ import {
   CAUSTIC_REACH_WORDS,
   CAUSTIC_ROW_VERTICES,
   CAUSTIC_WINDOW_VERTEX,
-  CAUSTIC_LAY_BINDINGS as L,
   CAUSTIC_LEVEL_BINDINGS as M,
   CAUSTIC_MAP_SIDE,
   CAUSTIC_QUADS,
@@ -18,15 +17,7 @@ import {
   CAUSTIC_WINDOWS,
   WATER_INDEX,
 } from './layout.ts'
-
-/** The map's uniform: the depths of its slices, its windows (centre, width, width of the drawn surface), the way the sun's
- *  light travels, the metres the mean refracted ray goes across per metre down, and the count of waves. */
-const CAUSTIC_MAP_WGSL = wgslBlock(
-  'CAUSTIC_MAP_WGSL',
-  [],
-  `struct CausticMap{slices:vec4f,windows:array<vec4f,${CAUSTIC_WINDOWS}>,sun:vec4f,shear:vec2f,waves:u32,pad:u32,}
-@group(0) @binding(${D.map}) var<uniform> causticMap:CausticMap;`,
-)
+import { causticMapWgsl, causticPlaceWgsl } from './causticsReadWgsl.ts'
 
 const N = CAUSTIC_SLICES.length
 
@@ -39,7 +30,7 @@ const N = CAUSTIC_SLICES.length
  */
 const CAUSTIC_DRAW_WGSL = wgslBlock(
   'CAUSTIC_DRAW_WGSL',
-  [CAUSTIC_MAP_WGSL],
+  [causticMapWgsl(D.map)],
   `@group(0) @binding(${D.waves}) var<storage,read> positions:array<f32>;
 @group(0) @binding(${D.reach}) var<storage,read> causticReach:array<u32,${CAUSTIC_REACH_WORDS}>;
 /** Where the light that meets the rest point at falls at depth, in the map's coordinates (xy), and the point of the
@@ -93,13 +84,11 @@ const CAUSTIC_LEVEL_WGSL = wgslBlock(
 }`,
 )
 
-/** Where a point given from the eye lies in the map. */
-const CAUSTIC_PLACE_WGSL = wgslBlock(
-  'CAUSTIC_PLACE_WGSL',
-  [CAUSTIC_MAP_WGSL],
-  `struct CausticView{toScene:mat4x4f,foot:vec4f,eye:vec2f,pixel:vec2f,level:f32,fade:f32,size:vec2f,rect:vec4u,layer:u32,pad0:u32,pad1:u32,pad2:u32,}
-@group(0) @binding(${L.view}) var<uniform> causticView:CausticView;
-@group(0) @binding(${L.depth}) var causticDepth:texture_depth_2d;
+/** The view an image's floor is read from, its depth and where each of its pixels lies. */
+const CAUSTIC_PIXEL_WGSL = wgslBlock(
+  'CAUSTIC_PIXEL_WGSL',
+  [causticPlaceWgsl(B.map, B.view)],
+  `@group(0) @binding(${B.depth}) var causticDepth:texture_depth_2d;
 /** The point pixel shows, from the eye (xyz), and whether it shows one (w): the background has none. */
 fn causticPoint(pixel:vec2u)->vec4f{
  let z=textureLoad(causticDepth,pixel,0);
@@ -108,26 +97,6 @@ fn causticPoint(pixel:vec2u)->vec4f{
  let across=(vec2f(pixel)+vec2f(0.5))/causticView.size*2.0-vec2f(1.0);
  let point=causticView.toScene*vec4f(across.x,-across.y,z,1.0);
  return vec4f(point.xyz/point.w,1.0);
-}
-/** The depth of the point P under the water the pattern reaches, 0 out of it. */
-fn causticDepthOf(P:vec3f)->f32{
- let depth=causticView.level-P.y;
- let out=depth*causticView.fade>=1.0||any(P.xz<causticView.foot.xy)||any(P.xz>causticView.foot.zw);
- return select(max(depth,0.0),0.0,out);
-}
-/** The point P at depth carried back to the rest surface along the mean refracted ray. */
-fn causticAt(P:vec3f,depth:f32)->vec2f{return P.xz+causticView.eye-causticMap.shear*depth;}
-/** The weights of the four slices at depth; what they leave of 1 is the surface's own, where the light is even. */
-fn causticWeights(depth:f32)->vec4f{
- let s=causticMap.slices;
- let t=saturate((vec4f(depth)-vec4f(0.0,s.xyz))/(s-vec4f(0.0,s.xyz)));
- return t-vec4f(t.yzw,0.0);
-}
-/** How far inside window layer the point is: 1 within, 0 at its edge. */
-fn causticInside(layer:u32,at:vec2f)->f32{
- let window=causticMap.windows[layer];
- let out=abs(at-window.xy)*2.0/window.z;
- return saturate((1.0-max(out.x,out.y))*8.0);
 }`,
 )
 
@@ -138,7 +107,7 @@ fn causticInside(layer:u32,at:vec2f)->f32{
  */
 const CAUSTIC_REACH_WGSL = wgslBlock(
   'CAUSTIC_REACH_WGSL',
-  [CAUSTIC_PLACE_WGSL],
+  [CAUSTIC_PIXEL_WGSL],
   `@group(0) @binding(${B.reach}) var<storage,read_write> causticReach:array<atomic<u32>,${CAUSTIC_REACH_WORDS}>;
 @compute @workgroup_size(8,8,1) fn csCausticMark(@builtin(global_invocation_id) id:vec3u){
  let pixel=causticView.rect.xy+id.xy*${CAUSTIC_REACH_STEP}u+vec2u(${CAUSTIC_REACH_STEP / 2}u);
@@ -170,64 +139,6 @@ const CAUSTIC_REACH_WGSL = wgslBlock(
 }`,
 )
 
-/** The map's read at a point given from the eye. */
-const CAUSTIC_READ_WGSL = wgslBlock(
-  'CAUSTIC_READ_WGSL',
-  [CAUSTIC_PLACE_WGSL],
-  `@group(0) @binding(${L.caustics}) var causticTexture:texture_2d_array<f32>;
-@group(0) @binding(${L.linear}) var causticLinear:sampler;
-@group(0) @binding(${L.reach}) var<storage,read> causticReach:array<u32,${CAUSTIC_REACH_WORDS}>;
-/** The share of window layer at at of the rest plane. Two slices blended lose contrast, their lines lying apart: it is
- *  given back as for patterns alike by half, the mean left at 1. */
-fn causticWindow(layer:u32,at:vec2f,weights:vec4f,footprint:f32)->f32{
- let window=causticMap.windows[layer];
- let level=log2(max(footprint*${CAUSTIC_MAP_SIDE}.0/window.z,1.0));
- let held=textureSampleLevel(causticTexture,causticLinear,(at-window.xy)/window.z+vec2f(0.5),layer,level);
- let drawn=vec4f((vec4u(causticReach[${R.used}u+layer])>>vec4u(0u,1u,2u,3u))&vec4u(1u));
- let blend=dot(weights.xyz,weights.yzw);
- return 1.0+dot(weights*drawn,held-vec4f(1.0))*inverseSqrt(1.0-blend);
-}
-/** The share of the sun's light the point P, from the eye, receives through the waves: 1 out of the water. The pattern
- *  fades with the depth; the pixel's footprint and the sun's disk (0.0093 metre a metre of water) pick the level. */
-fn causticShare(P:vec3f)->f32{
- let depth=causticDepthOf(P);
- if(depth<=0.0){return 1.0;}
- let faded=depth*causticView.fade;
- let at=causticAt(P,depth);
- let far=causticInside(1u,at);
- let near=causticInside(0u,at);
- if(max(near,far)<=0.0){return 1.0;}
- let away=length(P);
- // The geometric mean of a pixel's two sides on a level floor: grazing, it is long but thin.
- let pixel=away*causticView.pixel.x*sqrt(away/max(abs(P.y),away*0.02))+causticView.pixel.y;
- let footprint=max(pixel,depth*0.0093);
- let weights=causticWeights(depth);
- var share=1.0;
- if(near<1.0&&far>0.0){share=mix(1.0,causticWindow(1u,at,weights,footprint),far);}
- if(near>0.0){share=mix(share,causticWindow(0u,at,weights,footprint),near);}
- return max(mix(1.0,share,1.0-faded*faded),0.0);
-}`,
-)
-
-/** The lay: each opaque pixel under the water has its sun's shadow multiplied by the waves' share. */
-const CAUSTIC_LAY_WGSL = wgslBlock(
-  'CAUSTIC_LAY_WGSL',
-  [CAUSTIC_READ_WGSL],
-  `@group(0) @binding(${L.sunMask}) var sunMask:texture_storage_2d_array<r32float,read_write>;
-@compute @workgroup_size(8,8,1) fn csCausticLay(@builtin(global_invocation_id) id:vec3u){
- let pixel=causticView.rect.xy+id.xy;
- if(any(pixel>=causticView.rect.zw)){return;}
- let point=causticPoint(pixel);
- if(point.w<=0.0){return;}
- let share=causticShare(point.xyz);
- if(share==1.0){return;}
- let shadow=textureLoad(sunMask,pixel,causticView.layer).x;
- if(shadow<=0.0){return;}
- textureStore(sunMask,pixel,causticView.layer,vec4f(shadow*share,0.0,0.0,0.0));
-}`,
-)
-
 export const causticDrawShader = () => wgslModule(CAUSTIC_DRAW_WGSL)
 export const causticReachShader = () => wgslModule(CAUSTIC_REACH_WGSL)
 export const causticLevelShader = () => wgslModule(CAUSTIC_LEVEL_WGSL)
-export const causticLayShader = () => wgslModule(CAUSTIC_LAY_WGSL)

@@ -9,7 +9,6 @@ export { SUN_SHADOW_WGSL } from './passes/waterSunShadow.ts'
 export { waterTileKernels } from './passes/waterTileWgsl.ts'
 export {
   causticDrawShader,
-  causticLayShader,
   causticLevelShader,
   causticReachShader,
 } from './caustics/causticsWgsl.ts'
