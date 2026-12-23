@@ -7,6 +7,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { clipPixelX, clipPixelY } from '../../../../math/src/projection/clip.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
+import type { ThinWaterOptions } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { waterCamera, waterWords } from './waterCamera.fixture.ts'
 import { WATER_VOLUME_WGSL } from './waterVolumeWgsl.ts'
 
@@ -46,6 +47,12 @@ export interface Shot {
   pole?: { x: number; z: number; lean: number; half: number; top: number }
   /** The share of the light the surface reflects, and the water's reflection technique (`WATER_REFLECTION_CODE`). */
   fresnel?: number
+  /** How high the bumps of the bed rise, metres: a level bed unless said. */
+  rough?: number
+  /** The depth pyramid the image holds: the opaque scene's unless said, none, or one that holds the water too. */
+  pyramid?: 'none' | 'water'
+  /** The water's settings, their defaults unless said. */
+  settings?: ThinWaterOptions
   reflection?: number
 }
 
@@ -57,6 +64,17 @@ function placeOf(point: Vec) {
   return [clipPixelX(x!, w!, 1), clipPixelY(y!, w!, 1)]
 }
 
+/** The device's depth of the world point `point`. */
+const deviceDepth = (point: Vec) => {
+  const [z, w] = [2, 3].map((row) =>
+    [...point, 1].reduce((sum, value, i) => sum + value * viewProj[i * 4 + row]!, 0),
+  )
+  return z! / w!
+}
+
+/** The pyramids' cells already reduced, by the scene they are of. */
+const pyramids = new Map<string, Map<string, number>>()
+
 /** What the volume makes of `shot`: the pixels of the display the bed is read from its place without the water by, those
  *  Snell's law gives, and the water's path in centimetres with that of the law. */
 export function seen(shot: Shot) {
@@ -65,7 +83,7 @@ export function seen(shot: Shot) {
     camera = waterCamera(shot.pitch, display, shot.flat),
     at = shot.at ?? [0.5, 0.5]
   const size = display.map((side) => side * scale) as [number, number]
-  const { water, copy } = waterWords(camera, size, factor),
+  const { water, copy } = waterWords(camera, size, factor, shot.settings),
     { depthRow, scene } = water
 
   // The ray of the image's place `uv`, and where it meets the height `y`.
@@ -95,7 +113,28 @@ export function seen(shot: Shot) {
     return met ? point : undefined
   }
   const poleAt = (uv: Vec) => poleOn(rayOf(uv))
-  const sceneAt = (uv: Vec) => poleAt(uv) ?? meets(uv, -depth)
+  /** Where the eye's ray of `uv` meets the bed: level, or in bumps of `rough` metres. */
+  const bedAt = (uv: Vec) => {
+    const high = shot.rough ?? 0
+    if (!high) return meets(uv, -depth)
+    const { from, by } = rayOf(uv),
+      over = (t: number) => {
+        const [x, y, z] = along(from, by, t) as [number, number, number]
+        return y + depth - high * (0.5 + 0.5 * Math.sin(x * 9) * Math.sin(z * 9))
+      }
+    let near = (high - depth - from[1]!) / by[1]!
+    const end = (-depth - from[1]!) / by[1]!,
+      step = (end - near) / 24
+    while (near < end && over(near + step) > 0) near += step
+    let far = near + step
+    for (let i = 0; i < 20; i++) {
+      const middle = (near + far) / 2
+      if (over(middle) > 0) near = middle
+      else far = middle
+    }
+    return along(from, by, far)
+  }
+  const sceneAt = (uv: Vec) => poleAt(uv) ?? bedAt(uv)
   const depthOf = (point: Vec) => dot(depthRow, [...point, 1])
   const P = meets(at, 0),
     toEye = rayOf(at).by.map((c) => -c),
@@ -109,13 +148,30 @@ export function seen(shot: Shot) {
       return Math.abs(depthOf(meets(beside, 0)) - depthOf(P))
     }),
   )
+  /** The depth the scene shows at the column `column` of the copy and the place `uv` of the image. */
+  const depthAt = (column: number, uv: Vec) =>
+    column >= (shot.hiddenFrom ?? Infinity) || column < (shot.hiddenBefore ?? -Infinity)
+      ? depthOf(P) - 1
+      : column < (shot.bedFrom ?? -Infinity)
+        ? 1e30
+        : depthOf(sceneAt(uv))
+  // What the image holds behind the water, whatever the surface does: one pyramid for all its pixels.
+  const beforeWater =
+      shot.hidden || shot.hiddenFrom !== undefined || shot.hiddenBefore !== undefined,
+    { pitch, flat, bedFrom, pole, rough } = shot,
+    sceneKey = JSON.stringify([
+      ...[depth, pitch, flat, bedFrom, pole, rough, size, factor],
+      ...(beforeWater ? [shot.hidden, shot.hiddenFrom, shot.hiddenBefore, at] : []),
+    ])
+  if (!pyramids.has(sceneKey)) pyramids.set(sceneKey, new Map())
+  const pyramid = pyramids.get(sceneKey)!
   const places: number[][] = [],
     waterDepth = {},
     waterColor = {}
   let shown: number[] = []
   const { waterVolume } = shaderRun<{
     waterVolume: (...args: unknown[]) => { depth: number; luminance: number[] }
-  }>(WATER_VOLUME_WGSL, ['waterVolume'], {
+  }>(WATER_VOLUME_WGSL(true), ['waterVolume'], {
     uni: {
       viewProj: new Mat([...viewProj]),
       clipW: [3, 7, 11, 15].map((i) => viewProj[i]!),
@@ -124,6 +180,13 @@ export function seen(shot: Shot) {
     },
     water: { ...water, modes: [shot.reflection ?? 0, 0, 0, factor] },
     ...{ waterDepth, waterColor, waterMask: {}, waterPoint: null },
+    hizLevels: {
+      count: [shot.pyramid === 'none' ? 1 : 12, shot.pyramid === 'water' ? 1 : 0, 0, 0],
+    },
+    hizCellNearest: (cell: number[], level: number) => {
+      blocks++
+      return nearestIn(cell, level)
+    },
     textureGather: (channel: number, from: object, __: unknown, uv: number[]) => {
       if (from !== waterDepth && from !== waterColor) return [1, 1, 1, 1]
       const [x, y] = uv.map((c, i) => Math.floor(c * copy[i]! - 0.5)) as [number, number]
@@ -144,15 +207,33 @@ export function seen(shot: Shot) {
       }
       places.push(uv)
       if (shot.hidden && places.length > 1) return Array(4).fill(depthOf(P) - 1)
-      return texels.map((texel) =>
-        texel[0]! >= (shot.hiddenFrom ?? Infinity) || texel[0]! < (shot.hiddenBefore ?? -Infinity)
-          ? depthOf(P) - 1
-          : texel[0]! < (shot.bedFrom ?? -Infinity)
-            ? 1e30
-            : depthOf(sceneAt(placeOfTexel(texel))),
-      )
+      return texels.map((texel) => depthAt(texel[0]!, placeOfTexel(texel)))
     },
   })
+  let blocks = 0
+  /** The device's depth of the cell `cell` of the pyramid's level `level`, the nearest its pixels show. */
+  const nearestIn = (cell: Vec, level: number): number => {
+    const [x, y] = cell.map((c, i) => Math.min(c, Math.ceil(size[i]! / 2 ** level) - 1)) as [
+      number,
+      number,
+    ]
+    const key = `${level},${x},${y}`,
+      held = pyramid.get(key)
+    if (held !== undefined) return held
+    let nearest: number
+    if (level === 0) {
+      const uv = [(x + 0.5) / size[0], (y + 0.5) / size[1]],
+        { from, by } = rayOf(uv)
+      const far = shot.hidden ? depthOf(P) - 1 : depthAt(Math.floor(x / factor), uv)
+      const point = along(from, by, (far - depthOf(from)) / dot(depthRow.slice(0, 3), by))
+      nearest = far >= 1e30 ? 0 : deviceDepth(point)
+    } else
+      nearest = maxOf(
+        [0, 1, 2, 3].map((i) => nearestIn([x * 2 + (i & 1), y * 2 + (i >> 1)], level - 1)),
+      )
+    pyramid.set(key, nearest)
+    return nearest
+  }
   const none = [0, 0, 0],
     light = { illuminance: none, toward: N, shadow: 1, color: none },
     pixel = { position: [...at.map((c, i) => c * size[i]!), 0.5, 1], view: P }
@@ -178,7 +259,7 @@ export function seen(shot: Shot) {
   const to = along(meets(read, -depth), P, -1)
   return {
     ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
-    ...{ read, reads: places.length, light: out.luminance[0]! },
+    ...{ read, reads: places.length, blocks, light: out.luminance[0]! },
     /** How much of what is shown is the pole, and its part above the water; whether the pole stands there before the water;
      *  whether the ray Snell's law bends meets it. */
     pole: out.luminance[1]!,

@@ -1,4 +1,5 @@
-import type { ThinWaterField } from '../contracts/thinWaterOptions.ts'
+import { THIN_WATER_PRESET_LEVELS, type ThinWaterField } from '../contracts/thinWaterOptions.ts'
+import { presetSentence } from './schemaParts.ts'
 
 /** What each setting of the thin water means (`../contracts/thinWaterOptions.ts`): the
  *  surfaces whose material graph wires a water output (`scatteringCoefficients`,
@@ -46,6 +47,8 @@ export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
   thinWaterCloudShadow: 'Whether the clouds shade the sun on the water; false by default.',
   thinWaterRefractionDownsample:
     'Times fewer pixels a side (1 or 2) the copy of the scene the water refracts is made at; 1 by default.',
+  thinWaterRefractionReads: `The most places of the image the ray the water bends is looked for at, on its way to what it meets under the surface, from 1 to 64; 12 by default. More find an object standing in deep water more surely and cost more; over an open bed the depth pyramid spares most of them. ${presetSentence(THIN_WATER_PRESET_LEVELS, 'thinWaterRefractionReads')}`,
+  thinWaterRefractionStride: `Pixels between two of those places, counted in a view 1080 pixels high, from 1 to 120; 6 by default. Fewer find thinner objects and cost more, up to thinWaterRefractionReads of them. ${presetSentence(THIN_WATER_PRESET_LEVELS, 'thinWaterRefractionStride')}`,
   thinWaterRefractionCulling:
     'Whether the refraction is skipped where it shows little (see the distance, Fresnel and depth cullings below); false by default.',
   thinWaterRefractionDistanceCulling:

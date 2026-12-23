@@ -270,12 +270,12 @@ const waterDepthWgsl = (
  * lit image the water is lit as the view lights an opaque surface (`blendViewSurface`: the lighting view's grey, no specular, no
  * emission), and every view but the lighting one writes its term in place of the lit water (`waterViewText`).
  */
-const waterStage = (o: StageOptions, exclusion: boolean, ripples: boolean) =>
+const waterStage = (o: StageOptions, exclusion: boolean, ripples: boolean, pyramid: boolean) =>
   wgslBlock(
-    `WATER_STAGE_WGSL(${stageLabel(o)})`,
+    `WATER_STAGE_WGSL(${stageLabel(o)}${pyramid ? ', depth pyramid' : ''})`,
     [
       ...stageImports(o),
-      WATER_VOLUME_WGSL,
+      WATER_VOLUME_WGSL(pyramid),
       ENVIRONMENT_BRDF_WGSL,
       envBrdfF90,
       FULLSCREEN_VERTEX,
@@ -305,7 +305,8 @@ const waterStage = (o: StageOptions, exclusion: boolean, ripples: boolean) =>
  * module's text is otherwise what it was. The water casts no contact shadow ray of its own: its prologue is the
  * water's (`stagePrologue`), which sets no ask (`asksContact`), so its ray never marches, while its lights are
  * the module's (`scene`, as the transmissive stages' are, one text of the split term's functions in a module that holds
- * both); where the scene holds contact shadows, the water's light block holds the code.
+ * both); where the scene holds contact shadows, the water's light block holds the code. With `pyramid` the bent ray looks at the depth
+ * pyramid, which the reflection's group then binds (`waterMet`).
  */
 export const waterWgsl = (
   key: Partial<ContractKey>,
@@ -315,15 +316,16 @@ export const waterWgsl = (
   scene: TranslucentScene = DEFAULT_TRANSLUCENT_SCENE,
   exclusion = false,
   ripples = false,
+  pyramid = false,
 ) => {
   const lit = translucentLitKey(key, scene)
   const o = stageOptions(lit, graphs, reads, marks)
   return wgslBlock(
-    `waterWgsl(${stageLabel(o)}${exclusion ? ', exclusion volumes' : ''}${ripples ? ', ripples' : ''})`,
+    `waterWgsl(${stageLabel(o)}${exclusion ? ', exclusion volumes' : ''}${ripples ? ', ripples' : ''}${pyramid ? ', depth pyramid' : ''})`,
     [
       stageSurface(stageLobes(o), graphs),
       declaredLightingSplitWgsl(lit),
-      waterStage(o, exclusion, ripples),
+      waterStage(o, exclusion, ripples, pyramid),
     ],
     '',
   )
