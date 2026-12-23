@@ -169,7 +169,8 @@ preset runs nothing. A result kept for another adapter or older engine is not re
 is a module, on by default ([Modules](../modules.md)): `world.modules.set('benchmark', false)`
 never measures the machine — no code fetched, no worker, no work given the device —; `auto` then
 draws the result kept for the adapter, else every group at `max`, and `world.quality.benchmark()`
-is refused (`MODULE_OFF`). Switched off during a run, the run is refused at once, keeping nothing;
+is refused (`MODULE_OFF`). A level found that leaves the lights without shadows is said on the
+console. Switched off during a run, the run is refused at once, keeping nothing;
 another world of the page waiting on the same measure keeps it going.
 
 Processor tests run in a worker (page refuses it: `cpuIndex` `null`, which no level reads);
@@ -177,7 +178,9 @@ graphics tests on the device the world draws with, once its work is done (on a d
 own only where the world was granted none), each pass submitted alone so the frames drawn beside
 it wait for one pass at most. Disposing the world stops a run. Two processor and seven
 graphics tests (GPU timestamps), each against the machine whose index is 100, give a processor and
-a graphics index. Rounded browser timestamps (100 µs) are detected by their step; graphics work is
+a graphics index. A processor test is timed in short pieces of equal work and read at its fastest:
+other work on the machine hardly lowers the index. Rounded browser timestamps (100 µs) are detected by
+their step; graphics work is
 multiplied by that step in microseconds (at most 1000). A run ends within 3 s, its code fetched:
 the processor tests take 750 ms at most, a graphics probe a third of what is left, the measure the
 rest — its work held to what runs three iterations in it, its iterations stopped at the one that
