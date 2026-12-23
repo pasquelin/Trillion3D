@@ -35,6 +35,8 @@ export interface CaptureHeld {
   layer: number
   /** The cube of the layer holds this capture's key. */
   done: boolean
+  /** Whether that cube holds the capture's diffuse light in its smallest mips: told as it is made, true until another replaces it. */
+  diffuse: boolean
   /** A change of the scene reached it since it was last drawn: it is drawn again, a face per image. */
   stale: boolean
   /** The look of the scene (`markReached`'s `look`) it turned stale at, the oldest redone first, and
@@ -104,7 +106,7 @@ export function lookAtCaptures(
       while (used.has(layer)) layer++
       if (layer >= capacity) continue
       used.add(layer)
-      held.set(capture.id, (at = { key: '', layer, done: false, ...UNTOUCHED }))
+      held.set(capture.id, (at = { key: '', layer, done: false, diffuse: false, ...UNTOUCHED }))
     }
     if (at.key !== key) due.push(capture)
   }

@@ -112,6 +112,10 @@ function copyFace(
   )
 }
 
+/** Whether the cubes `run` makes in `t` hold the capture's diffuse light. */
+const holdsDiffuse = (t: CaptureTargets, run: CaptureRun) =>
+  run.settings.cubeCaptureDiffuse && t.resultMips.length === CAPTURE_DIFFUSE_RESULT_MIPS
+
 /** The mips, the filter and the diffuse light of the captured cube into capture layer `layer`, and its distances, in one submit, with
  *  the read-back of what it saw (`encodeSeenRead`). */
 function finish(s: CaptureState, t: CaptureTargets, layer: number, run: CaptureRun) {
@@ -123,7 +127,7 @@ function finish(s: CaptureState, t: CaptureTargets, layer: number, run: CaptureR
   filter(stage, t, layer, 0, t.mips - 1, 0, CUBE_FACES)
   stage.steps.end()
   copyDistances(encoder, t.distance, t.side, layer)
-  if (run.settings.cubeCaptureDiffuse && t.resultMips.length === CAPTURE_DIFFUSE_RESULT_MIPS)
+  if (holdsDiffuse(t, run))
     encodeCaptureDiffuse(s.own, encoder, t, layer, run.settings.cubeCaptureDiffuseReference)
   const read = encodeSeenRead(device, s.own, encoder, t, s.seenReads, layer)
   device.queue.submit([encoder.finish()])
@@ -143,6 +147,7 @@ function made(
 ) {
   const read = finish(s, t, at.layer, run)
   cubeMade(at, begun)
+  at.diffuse = holdsDiffuse(t, run)
   const landed = (seen: Parameters<typeof sightLanded>[1]) =>
     sightLanded(at, seen, s.look, c, s.latest?.captures ?? [c], begun.drawing)
   if (read)
