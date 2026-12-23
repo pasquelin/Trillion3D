@@ -45,6 +45,7 @@ import {
   holdCatalogueCover,
   leaveCatalogue,
   loadCatalogueCover,
+  unheldCover,
 } from '../../frame/prepare/catalogueGrowth.ts'
 import { growWebgpuPagePool } from '../../frame/io/memory.ts'
 import { fetchHostPages } from '../../frame/io/hostPages.ts'
@@ -140,7 +141,7 @@ export async function joinCatalogued(
   // The cover's pages served from memory — a geometry cut at run time — are read from the host
   // first, as the open's cover is (`../../frame/loop/bootstrap.ts`): the pool loads the cover at once,
   // and a page it found without its bytes would be refused for good.
-  const unread = () => cover.filter((page) => !rt.services.hasBytes(page))
+  const unread = () => unheldCover(rt, cover).filter((page) => !rt.services.hasBytes(page))
   const read = await fetchHostPages(rt, unread()).catch(() => undefined)
   if (closed(rt)) return CLOSED
   if (read !== 0 || unread().length)
