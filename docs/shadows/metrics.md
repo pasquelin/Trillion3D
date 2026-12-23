@@ -99,6 +99,11 @@ and stay still elsewhere. Its price, on the pixels of the listed tiles alone: 32
 neither wholly lit nor wholly hidden, and a word of the page table where a half line leaves its page; no layer of the mask, no scratch image, no copy. The map keeps the occluder
 nearest the sun: one wholly under another is not seen past it.
 
+A tile learns of a penumbra from the shadow's own pixels in view. Where the edge that spreads one is out of the screen, or behind
+an object, no pixel tells it: the penumbra's outer half is missing there, 32 pixels at most, and appears when the edge comes into
+view. Listing the four tiles along the screen's sides at the widest reach is no answer: 8.5 % more of a 2056 × 1144 view, 2.7
+texels more a pixel of the image (counted), as much as all the penumbras of a scene of walls.
+
 ## The prefiltered distant shadow
 
 With `shadowPrefilteredDistant` (false) each
