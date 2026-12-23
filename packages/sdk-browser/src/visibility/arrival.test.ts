@@ -77,6 +77,8 @@ test('a root entering residency is stamped where the session asks it, its stamp 
     armed = false
   const clusters = createClusterState(pages, undefined, () => slot)
   const { words, device } = infoTarget(pages.length)
+  // One packing's shifts: others would say the cut was made again, its records written unstamped.
+  const infoShift = new Uint32Array(1)
   // One buffer for every sync: another is a cut made again, every record written anew unstamped.
   const buffer = { size: words.byteLength } as GPUBuffer
   // The leaf's surface is a cutout one.
@@ -89,7 +91,7 @@ test('a root entering residency is stamped where the session asks it, its stamp 
     target: () => ({
       device,
       buffer,
-      infoShift: new Uint32Array(1),
+      infoShift,
       placement: { baseOfRoot: new Int32Array([0]), packedCount: pages.length },
       measure() {},
     }),
@@ -128,6 +130,8 @@ test('a root moved in its slot while its dither runs keeps its stamp, its time u
     clock = 10
   const clusters = createClusterState(pages, undefined, () => slot)
   const { words, device } = infoTarget(pages.length)
+  // One packing's shifts: others would say the cut was made again, its records written unstamped.
+  const infoShift = new Uint32Array(1)
   const buffer = { size: words.byteLength } as GPUBuffer
   const residency = residencyOf(
     pages,
@@ -137,7 +141,7 @@ test('a root moved in its slot while its dither runs keeps its stamp, its time u
       target: () => ({
         device,
         buffer,
-        infoShift: new Uint32Array(1),
+        infoShift,
         placement: { baseOfRoot: new Int32Array([0]), packedCount: pages.length },
         measure() {},
       }),
