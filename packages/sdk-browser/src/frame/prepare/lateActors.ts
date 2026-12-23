@@ -17,6 +17,7 @@ import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import { blankPages, lateRecords } from '../../geometry/hlod/worldRecords.ts'
 import type { LateActor } from '../../geometry/dag/types.ts'
+import type { GrownPages } from '../../geometry/pages/pool/index.ts'
 import { hasPage } from '../../geometry/rows/page/pageSlots.ts'
 import { layLateBlend } from '../../blend/lateBlend.ts'
 import { shut } from '../../placement/growth/growthOf.ts'
@@ -50,8 +51,11 @@ type Following = {
   joining: Map<number, Promise<void>>
   keeps: Map<number, () => void>
   /** Why the session could not take each actor it refused: what every hold of its cell fails by till
-   *  the last goes, and with it the records it brought. */
+   *  the last goes. */
   refused: Map<number, unknown>
+  /** What the pool is yet to be drawn for, of each actor whose records are in and whose pool the
+   *  device refused: the next hold asks it again. */
+  homeless: Map<number, GrownPages>
   /** Whether roots of the world may still come: it joins a session that runs. */
   coming: () => boolean
   /** What the transparent pass has yet to lay: the blended pages that came, none where some only
@@ -149,14 +153,11 @@ function dropHead({ keeps }: Following, cell: number) {
   keeps.delete(cell)
 }
 
-/** The actor of `cell` joins the session, its head in: its records in the catalogue at once, their
- *  homes in the pool next, then what the cut reads of them. Thrown where the session cannot take
- *  them: its cell's hold fails for good, as one whose bytes are refused does. */
-async function join(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: ActorRoots) {
+/** The records of `cell`'s actor in the catalogue, and what the pool must be drawn for to house
+ *  them. Thrown where the catalogue cannot hold them. */
+function bring(rt: WebgpuPagesRuntime, { hold }: Following, cell: number, roots: ActorRoots) {
   const { first } = roots,
-    { hlod, pages: blank } = first,
-    { hold } = f
-  keepHead(f, cell)
+    { hlod, pages: blank } = first
   const { pages, mixed, made } = lateRecords(
     hold.dag!,
     hlod,
@@ -168,15 +169,33 @@ async function join(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: A
   repage(rt, roots, pages, mixed)
   const { grown } = growCatalogue(rt, { allPages: pages, roots: [first] })
   rerank(rt, roots)
+  return { pages, made, grown }
+}
+
+/** The actor of `cell` joins the session, its head in: its records in the catalogue at once, their
+ *  homes in the pool next, then what the cut reads of them. Thrown where the session cannot take
+ *  them: its cell's hold fails for good, as one whose bytes are refused does. One whose records are
+ *  in since a pool refused asks the pool alone. */
+async function join(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: ActorRoots) {
+  const { hold, homeless } = f
+  keepHead(f, cell)
+  const asked = homeless.get(cell),
+    brought = asked ? undefined : bring(rt, f, cell, roots),
+    grown = asked ?? brought!.grown
   let cause: unknown
   const taken = await growWebgpuPagePool(rt, grown).catch((error) => ((cause = error), false))
   if (shut(rt)) return
-  // The roots that joined while the pool grew read the same records: they were cloned from these.
-  hlod.late.made = made
-  unlay(f, pages, true)
-  heldCoverOf(rt)?.take(pages)
-  if (!taken)
+  if (brought) {
+    // The roots that joined while the pool grew read the same records: they were cloned from these.
+    roots.first.hlod.late.made = brought.made
+    unlay(f, brought.pages, true)
+    heldCoverOf(rt)?.take(brought.pages)
+  }
+  if (!taken) {
+    homeless.set(cell, grown)
     throw new Error(`HLOD_ACTOR_REFUSED: cell ${cell}, the device refused the page pool`, { cause })
+  }
+  homeless.delete(cell)
   if (hold.holdsCell(cell)) rt.run.gpuSelection?.seats?.hold(cell)
   rt.run.gate.resourcesChanged(CAUSE.worldCover)
 }
@@ -219,7 +238,7 @@ function leave(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: ActorR
   letPagesGo(rt, [{ ...first, pages }], false, false)
   rerank(rt, roots)
   dropHead(f, cell)
-  f.refused.delete(cell)
+  f.homeless.delete(cell)
   f.left += pages.length
   return true
 }
@@ -251,10 +270,8 @@ function settle(rt: WebgpuPagesRuntime, f: Following, cell: number) {
   if (wanted) {
     // Its head stays past the last hold, till the session names its pages no more.
     if (made && f.hold.dag!.headIn!(cell)) keepHead(f, cell)
-    if (!made && !f.refused.has(cell) && f.hold.dag!.headIn!(cell))
-      void joined(rt, f, cell, roots).catch((error) =>
-        rt.diag.diagnosticFailure('hlod-actor-refused', error),
-      )
+    if (waits(f, cell, roots) && !f.refused.has(cell) && f.hold.dag!.headIn!(cell))
+      joined(rt, f, cell, roots).catch(() => undefined)
     return true
   }
   if (made) return leave(rt, f, cell, roots)
@@ -262,12 +279,17 @@ function settle(rt: WebgpuPagesRuntime, f: Following, cell: number) {
   return true
 }
 
-/** `join`, one at a time a cell. */
+/** Whether `cell`'s actor is out, or in without its pages' homes: a hold has it join. */
+const waits = (f: Following, cell: number, { first }: ActorRoots) =>
+  !first.hlod.late.made || f.homeless.has(cell)
+
+/** `join`, one at a time a cell, its refusal said once here. */
 function joined(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: ActorRoots) {
   const done = join(rt, f, cell, roots)
     .catch((error) => {
-      // Refused before any record joined, and its last hold gone since: the next hold tries again.
-      if (roots.first.hlod.late.made || f.hold.wantsHead(cell)) f.refused.set(cell, error)
+      rt.diag.diagnosticFailure('hlod-actor-refused', error)
+      // Its last hold gone since: the next tries again.
+      if (f.hold.wantsHead(cell)) f.refused.set(cell, error)
       throw error
     })
     .finally(() => {
@@ -283,9 +305,10 @@ function joined(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: Actor
 function arrived(rt: WebgpuPagesRuntime, f: Following, cell: number) {
   const way = f.joining.get(cell)
   if (way) return way
-  if (f.refused.has(cell)) throw f.refused.get(cell)
+  // Never thrown: the sessions told after this one hear of the head too.
+  if (f.refused.has(cell)) return Promise.reject(f.refused.get(cell))
   const roots = rootsOf(rt, f, cell)
-  if (roots && !roots.first.hlod.late.made && rt.run.gpuSelection && !shut(rt))
+  if (roots && waits(f, cell, roots) && rt.run.gpuSelection && !shut(rt))
     return joined(rt, f, cell, roots)
   f.asked.add(cell)
   return undefined
@@ -300,7 +323,8 @@ export function followLateActors(rt: WebgpuPagesRuntime, coming = () => false) {
   const f: Following = {
     ...{ hold, rootsOf: new Map(), scanned: 0, epoch: -1 },
     ...{ asked: new Set<number>(), joining: new Map(), keeps: new Map() },
-    ...{ refused: new Map<number, unknown>(), coming, left: 0 },
+    ...{ refused: new Map<number, unknown>(), homeless: new Map<number, GrownPages>() },
+    ...{ coming, left: 0 },
   }
   followings.set(rt.run, f)
   // Those whose head is in already: their records came with the roots, or land as the session opens.
@@ -312,8 +336,7 @@ export function followLateActors(rt: WebgpuPagesRuntime, coming = () => false) {
   const stop = hold.takeHeads(
     (cell) => arrived(rt, f, cell),
     (cell) => {
-      // One whose records joined all the same stays refused till they leave (`leave`).
-      if (!rootsOf(rt, f, cell)?.first.hlod.late.made) f.refused.delete(cell)
+      f.refused.delete(cell)
       f.asked.add(cell)
     },
   )
