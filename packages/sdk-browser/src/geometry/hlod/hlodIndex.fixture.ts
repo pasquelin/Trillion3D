@@ -13,7 +13,7 @@ import {
   resolveWorldStreaming,
   type WorldStreaming,
 } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
-import { BOX_VALUES, boxEmpty, boxUnionBox } from '../../../../math/src/geometry/box.ts'
+import { boxUnionBox } from '../../../../math/src/geometry/box.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import type { Random } from '../../../../math/src/sequence/random.ts'
 import { createCoarserPulls } from '../partition/coarser.ts'
@@ -84,12 +84,6 @@ function placeOn(content: Float64Array, { cell }: PartitionGrid, square?: Coarse
   return undefined
 }
 
-const emptyBox = () => {
-  const box = new Float64Array(BOX_VALUES)
-  boxEmpty(box, 0)
-  return box
-}
-
 /** A world drawn of `random`: its grids, its chain's cells by rank and its cell files. */
 export function drawnWorld(random: Random) {
   const square = random() < 0.5,
@@ -102,8 +96,9 @@ export function drawnWorld(random: Random) {
     const place = placeOn(content, grids[grid], square ? squares[grid] : undefined)
     if (!place) return undefined
     const cell = entryOf(known, [grid, layer, place.at].join(), () => {
-      const made = { cell: cells.length, parent: -1, level, grid, rung: place.at[0] }
-      cells.push({ ...made, bounds: emptyBox(), content: emptyBox(), actor: random() < 0.9 })
+      const made = { cell: cells.length, parent: -1, level, grid, rung: place.at[0] },
+        boxes = { bounds: place.bounds.slice(), content: content.slice() }
+      cells.push({ ...made, ...boxes, actor: random() < 0.9 })
       return cells.at(-1)!
     })
     boxUnionBox(cell.content, 0, content)
@@ -153,14 +148,16 @@ type DrawnWorld = ReturnType<typeof drawnWorld>
  *  range of its bounds, and its parent's where its actor stands, everywhere for an actor of no parent;
  *  and wherever a cell under it must. */
 function reachesOf({ cells, grids }: DrawnWorld) {
-  const own = cells.map(({ grid, bounds }) => ({
+  const ownOf = ({ grid, bounds }: Cell): Reach => ({
     range: grids[grid].range,
     bounds: bounds.slice(),
-  }))
-  const reaches = cells.map(({ parent, actor }, at) => {
-    const reach = { range: own[at].range, bounds: own[at].bounds.slice() }
-    if (!actor) return reach
-    return parent < 0 ? { ...reach, range: Infinity } : joined(reach, own[parent])
+  })
+  const reaches = cells.map((cell) => {
+    const reach = ownOf(cell)
+    if (!cell.actor) return reach
+    return cell.parent < 0
+      ? { ...reach, range: Infinity }
+      : joined(reach, ownOf(cells[cell.parent]))
   })
   cells.forEach(({ parent }, at) => parent >= 0 && joined(reaches[parent], reaches[at]))
   return reaches
