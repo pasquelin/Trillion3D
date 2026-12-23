@@ -63,6 +63,9 @@ export type ReflectionFrame = {
   moversListed?: boolean
   /** The jitter the view-projection carries, in device units (`ReflectionView.jitter`): none when absent. */
   jitter?: readonly [number, number]
+  /** The intensity the probes hold a ray to, in a view that reflects its environment without a ray (`ViewOverrides.environment`;
+   *  `ReflectionView.taps.w`): zero when absent. */
+  maxRay?: number
   /** The centimetres a texel of an imprint may lie from the point a ray through the scene's triangles hit (`ReflectionView.hardware.w`, the surface atlas's
    *  sampling depth bias of the scene trace the image hands out, `SceneRays`): zero when absent. */
   imprintDepthBias?: number
@@ -320,6 +323,7 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     temporal[2] = frame.frameIndex ?? 0
     temporal[3] = stillnessOf(frame)
     stageJitters(staged, frame, held)
+    staged[REFLECTION_VIEW_AT.taps + 3] = frame.maxRay ?? 0
     const trace = frame.settings ?? defaultReflections()
     writeTrace(
       trace,
