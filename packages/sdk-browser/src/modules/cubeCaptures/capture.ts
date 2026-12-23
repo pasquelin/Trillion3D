@@ -15,7 +15,7 @@ import {
   CAPTURE_RECORD_WORDS,
 } from '../../lighting/cubeCapture/layout.ts'
 import { packCubeCaptures, cubeCaptureSorted } from './records.ts'
-import { captureKey, lookAtCaptures, markReached, nextToDraw, recaptureAll } from './schedule.ts'
+import { lookAtCaptures, markReached, nextToDraw, recaptureAll } from './schedule.ts'
 import { createCaptureTargets, type CaptureTargets } from './targets.ts'
 import {
   captureState,
@@ -75,13 +75,10 @@ function targetsFor(s: CaptureState, side: number, count: number) {
 /** Writes the records of the captures that are made, in their compositing order, once their set or their numbers changed. */
 function writeRecords(s: CaptureState, run: CaptureRun) {
   const { held } = s
+  // A cube asked again stays read, its diffuse light too, until the one that replaces it is made.
   const diffuseOn =
     run.settings.cubeCaptureDiffuse &&
-    run.captures.every(
-      (c) =>
-        !held.get(c.id)?.done ||
-        held.get(c.id)!.key === captureKey(c, run.settings, run.skyDistance),
-    )
+    run.captures.every((c) => !held.get(c.id)?.done || held.get(c.id)!.diffuse)
   const key = `${run.revision}|${s.version}|${diffuseOn}`
   if (key === s.written) return
   s.written = key
@@ -193,10 +190,21 @@ function disposeCaptures(s: CaptureState, destroy: (held: Held) => void) {
   destroy(s.block)
 }
 
+/** `rested` told once the device refused `pipeline` for good, a refusal that may pass followed to its retry: no capture is made from
+ *  then on, and a still view, which no refusal wakes (`followCompile`), draws no image whose look would say so (`whole`). */
+function followRefusal(s: CaptureState, pipeline: CaptureState['own']['all'][number]) {
+  pipeline.prepare().catch(() => {
+    if (s.disposed) return
+    if (isRefused(pipeline)) s.told.rested()
+    else followRefusal(s, pipeline)
+  })
+}
+
 /** The captures, `told` hearing a refusal, their programs landing, a capture made and a capture
  *  due after a run that made none (`CubeCaptureHearers`). */
 export function createCubeCaptures(device: GPUDevice, told: CubeCaptureHearers) {
   const s = captureState(device, told)
+  for (const pipeline of s.own.all) followRefusal(s, pipeline)
   holdRead(s, cubeCaptureStandInCubes(device))
   return {
     /** How many captures are made and read. */

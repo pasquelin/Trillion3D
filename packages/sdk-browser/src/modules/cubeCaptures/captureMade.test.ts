@@ -91,3 +91,42 @@ test('an ask made while a capture is drawn, which shows the scene before it, dra
   assert.equal(captures.whole, true)
   captures.dispose((held) => held.destroy())
 })
+
+// With the captures' diffuse light on, the lighting reads it from every cube or from none: a cube asked again holds its own until the
+// one that replaces it is made, so the diffuse light never drops out between the ask and the last cube.
+test('the captures asked again, their diffuse light is read on until each is replaced', async () => {
+  const { gpu, captures } = await landedCaptures()
+  const records = () =>
+    gpu.writes.findLast(({ buffer }) => buffer.label === 'Trillion3D cube capture records')!
+  /** Whether the lighting reads the captures' diffuse light: the third word of the records' header. */
+  const lit = () => new Float32Array(records().data.slice().buffer)[2]
+  const two = {
+    ...run,
+    captures: [...run.captures, resolveCubeCapture({ id: 'porch' })],
+    settings: { ...run.settings, cubeCaptureDiffuse: true },
+  }
+  for (let made = 0; made < 2; made++) {
+    captures.due(two)
+    await captures.run(host())
+  }
+  assert.equal(lit(), 1, 'both made')
+  captures.recapture()
+  assert.equal(captures.due(two), true, 'asked again')
+  assert.equal(lit(), 1, 'at the ask')
+  await captures.run(host())
+  assert.equal(lit(), 1, 'one replaced')
+  await captures.run(host())
+  assert.equal(lit(), 1, 'both replaced')
+  // A cube made without its diffuse light gives none.
+  const plain = { ...run, settings: { ...run.settings, cubeCaptureDiffuse: false } }
+  const later = await landedCaptures()
+  later.captures.due(plain)
+  await later.captures.run(host())
+  later.captures.due({ ...plain, settings: two.settings })
+  const last = later.gpu.writes.findLast(
+    ({ buffer }) => buffer.label === 'Trillion3D cube capture records',
+  )!
+  assert.equal(new Float32Array(last.data.slice().buffer)[2], 0, 'a cube without it: none read')
+  captures.dispose((held) => held.destroy())
+  later.captures.dispose((held) => held.destroy())
+})
