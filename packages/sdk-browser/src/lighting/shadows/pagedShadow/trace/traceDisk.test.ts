@@ -69,7 +69,7 @@ function mapOf(sheets: Sheet[], slope = [0, 0]) {
     (y * PIXEL) / TEXELS,
     Math.fround(plane(x, y)),
   ]
-  const farthest = above(Math.max(1, ...sheets.map((s) => s.reach)))
+  const farthest = above(sheets.reduce((most, s) => Math.max(most, s.reach), 1))
   return {
     /** The disk's read at the pixel point (x, y), its half lines turned and slid by `noise`. */
     disk: (x: number, y: number, noise = [0, 0.5]) =>
