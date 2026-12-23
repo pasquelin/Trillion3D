@@ -7,8 +7,8 @@
  * leave that error, which ask no finer level, keep every page (`pagedShadowAsksFiner`,
  * `../../../modules/shadows/pagedShadow/invalidationWgsl.ts`).
  *
- * At most `FINER_PAGES` boxes a frame (`finerList.ts`): the parts of a share that do not fit are joined in
- * two, the coarser clusters' and the finer shapes', and what still does not fit waits for the next frame.
+ * At most `FINER_PAGES` boxes a frame (`finerList.ts`): the parts of a share no frame holds are joined in
+ * two, the coarser clusters' and the finer shapes'; a share the frame has no room left for waits for the next.
  * The placements of a share past `ZONES` — a forest — are told by zones kept from one arrival to the next
  * (`finerZones.ts`): an arrival reads those, never the placements. Those of smaller shares are read one
  * by one, `VISITS` a frame.
@@ -20,6 +20,7 @@ import { finerGroup } from '../../../geometry/cut/links.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
 import { castsIntoMaps } from '../../../materials/surface/transparentShadow.ts'
 import { rowBox, rowGrowth } from '../../../visibility/hiz/corners.ts'
+import { rootCasts } from '../pagedShadow/frame/pagedShadowCasters.ts'
 import type { FollowRuntime } from './followChanges.ts'
 import { ANY_ERROR, createFinerList, type FinerList } from './finerList.ts'
 import { createFinerZones, pivotOf, VISITS, zonePlacement, ZONES } from './finerZones.ts'
@@ -210,21 +211,24 @@ export function shadowsFollowFiner(rt: FollowRuntime, tolerance: number) {
       return true
     const zones = large ? (pages.zones ??= createFinerZones(pages)).of(share, roots) : undefined
     if (large && !zones) return false
-    const many = zones?.count() ?? placements
-    let parts = partsOf(rt, share)
-    if (many * parts.length > finer.room()) {
-      parts = [...joined(parts, false), ...joined(parts, true)]
-      if (many * parts.length > finer.room()) return false
-    }
-    const pivot = pivotOf(roots[share.first])
-    if (zones) tell(finer, parts, zones, pivot.middle, tolerance)
-    else {
+    const casting: number[] = []
+    if (!zones) {
       visits += placements
       share.visit((w) => {
-        alone.settled()
-        zonePlacement(alone, roots, w, pivot)
-        tell(finer, parts, alone, pivot.middle, tolerance)
+        if (rootCasts(roots, w)) casting.push(w)
       })
+    }
+    const many = zones?.count() ?? casting.length
+    let parts = partsOf(rt, share)
+    // Joined, those of `ZONES` or `VISITS` places fit an empty list: the first share named always does.
+    if (many * parts.length > FINER_PAGES) parts = [...joined(parts, false), ...joined(parts, true)]
+    if (many * parts.length > finer.room()) return false
+    const pivot = pivotOf(roots[share.first])
+    if (zones) tell(finer, parts, zones, pivot.middle, tolerance)
+    for (const w of casting) {
+      alone.settled()
+      zonePlacement(alone, roots, w, pivot)
+      tell(finer, parts, alone, pivot.middle, tolerance)
     }
     return true
   }

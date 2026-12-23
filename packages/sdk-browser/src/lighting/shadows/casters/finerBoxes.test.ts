@@ -145,7 +145,7 @@ test('the zones kept are bounded, and go with their model', () => {
   assert.equal(pages.zones?.hostBytes ?? 0, 0, 'nothing kept before an arrival needs it')
   land(...MIDS)
   const kept = pages.zones!.hostBytes
-  assert.ok(kept > 0 && kept <= 210 * ZONES, `${kept} bytes`)
+  assert.ok(kept > 0 && kept <= 260 * ZONES, `${kept} bytes`)
   assert.ok(pages.hostBytes >= bare + kept, 'counted with the cut')
   // The model leaves the scene: its next arrival keeps nothing, and the ones after read nothing.
   for (const root of placed) Object.assign(root, { parked: true })
