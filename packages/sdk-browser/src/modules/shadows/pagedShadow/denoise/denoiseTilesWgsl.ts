@@ -25,6 +25,7 @@ import { ONE_PASS_MASK_WGSL } from '../../../../lighting/shadows/pagedShadow/pro
 import {
   DENOISE_PARAMS_WGSL,
   PACKED_WORDS,
+  PENUMBRA_REACH,
   PENUMBRA_REACH_STEPS,
   TILE_BINDING,
 } from './denoiseWgsl.ts'
@@ -36,6 +37,9 @@ import {
 /** The tiles a filter of `iterations` passes (n) has to reach: the sum of the probes of its passes, 2 + 4 + .. + 2^n pixels, in tiles of `DENOISE_GROUP`. */
 export const denoiseTileReach = (iterations: number) =>
   iterations <= 0 ? 0 : ceilDiv(2 * (2 ** iterations - 1), DENOISE_GROUP)
+
+/** The tiles a side of the window a group of the penumbra's marks reads: its own and those a penumbra reaches them from. */
+const WINDOW = DENOISE_GROUP + 2 * (PENUMBRA_REACH / DENOISE_GROUP)
 
 /** The kernel that marks and counts, shared by the kinds: it reads the stats, not the mask. */
 const DENOISE_MARK_WGSL = wgslBlock(
@@ -76,28 +80,39 @@ fn pagedShadowDenoiseMark(@builtin(global_invocation_id) gid:vec3u){
 }
 /** The byte of the sun k in the word w: its penumbra's reach in the tile, in steps of a pixel. */
 fn dnReachOf(w:u32,k:u32)->u32{return (w>>(8u*k))&255u;}
-/** The reach of the penumbras over the tile t, a byte a sun: the largest of the tiles within d of it whose own comes to it, over
- *  the pixels between the two; none for a sun of which no tile within that reach keeps a light to spread. */
-fn dnPenumbraReach(t:vec2i,d:i32)->u32{
- let last=vec2i(dnTilesX()-1,dnTilesY()-1);
- let low=max(t-vec2i(d),vec2i(0));
- let high=min(t+vec2i(d),last);
+/** The words of a group's tiles and of those within \`DN_REACH_TILES\` of them, read once for all its lanes, and whether a penumbra of
+ *  one reaches anywhere: a tile's own window holds 81 of them, a group's 256 for its 64 tiles. */
+const DN_REACH_TILES:i32=${PENUMBRA_REACH / DENOISE_GROUP};
+const DN_WINDOW:i32=${WINDOW};
+var<workgroup> dnWindow:array<vec2u,${WINDOW ** 2}>;
+var<workgroup> dnWindowReach:atomic<u32>;
+/** The lane's part of the window of the group \`group\`: a tile past the view keeps no light and spreads no penumbra. */
+fn dnWindowLoad(group:vec2i,lane:u32){
+ for(var i=i32(lane);i<DN_WINDOW*DN_WINDOW;i+=${DENOISE_GROUP ** 2}){
+  let q=group*${DENOISE_GROUP}-vec2i(DN_REACH_TILES)+vec2i(i%DN_WINDOW,i/DN_WINDOW);
+  var words=vec2u(0u);
+  if(all(q>=vec2i(0))&&q.x<dnTilesX()&&q.y<dnTilesY()){words=dnStats[u32(q.y*dnTilesX()+q.x)];}
+  dnWindow[i]=words;
+  if(words.y!=0u){atomicOr(&dnWindowReach,words.y);}
+ }
+}
+/** The reach of the penumbras over the group's tile \`tile\`, a byte a sun: the largest of the tiles of its window whose own comes to
+ *  it, over the pixels between the two; none for a sun of which no tile of the window keeps a light to spread. */
+fn dnPenumbraReach(tile:vec2i)->u32{
  var reach=vec4u(0u);
- for(var y=low.y;y<=high.y;y++){
-  for(var x=low.x;x<=high.x;x++){
-   let w=dnStats[u32(y*dnTilesX()+x)].y;
-   if(w==0u){continue;}
-   let gap=length(vec2f(max((abs(vec2i(x,y)-t)-vec2i(1))*DN_TILE+vec2i(1),vec2i(0))))*DN_REACH_STEPS;
+ var lit=0u;
+ for(var y=-DN_REACH_TILES;y<=DN_REACH_TILES;y++){
+  for(var x=-DN_REACH_TILES;x<=DN_REACH_TILES;x++){
+   let at=tile+vec2i(x,y)+vec2i(DN_REACH_TILES);
+   let w=dnWindow[at.y*DN_WINDOW+at.x];
+   lit|=w.x;
+   if(w.y==0u){continue;}
+   let gap=length(vec2f(max((abs(vec2i(x,y))-vec2i(1))*DN_TILE+vec2i(1),vec2i(0))))*DN_REACH_STEPS;
    for(var k=0u;k<4u;k++){
-    let r=dnReachOf(w,k);
+    let r=dnReachOf(w.y,k);
     if(r>0u&&f32(r)>=gap){reach[k]=max(reach[k],r);}
    }
   }
- }
- if(all(reach==vec4u(0u))){return 0u;}
- var lit=0u;
- for(var y=low.y;y<=high.y;y++){
-  for(var x=low.x;x<=high.x;x++){lit=lit|dnStats[u32(y*dnTilesX()+x)].x;}
  }
  var word=0u;
  for(var k=0u;k<4u;k++){if((lit&(1u<<k))!=0u){word=word|(reach[k]<<(8u*k));}}
@@ -105,15 +120,18 @@ fn dnPenumbraReach(t:vec2i,d:i32)->u32{
 }
 /** The marks of the suns' penumbra: a tile is listed where one reaches it, and its flag is the reach of each sun's. */
 @compute @workgroup_size(${DENOISE_GROUP},${DENOISE_GROUP},1)
-fn pagedShadowPenumbraMark(@builtin(global_invocation_id) gid:vec3u){
- let t=vec2i(gid.xy);
+fn pagedShadowPenumbraMark(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) lane:vec3u,@builtin(local_invocation_index) index:u32){
+ dnWindowLoad(vec2i(group.xy),index);
+ workgroupBarrier();
+ let t=vec2i(group.xy*${DENOISE_GROUP}u+lane.xy);
  if(t.x>=dnTilesX()||t.y>=dnTilesY()){return;}
- let index=u32(t.y*dnTilesX()+t.x);
- let reach=dnPenumbraReach(t,i32(dn.phase.w));
- dnFlags[index]=reach;
+ let at=u32(t.y*dnTilesX()+t.x);
+ var reach=0u;
+ if(atomicLoad(&dnWindowReach)!=0u){reach=dnPenumbraReach(vec2i(lane.xy));}
+ dnFlags[at]=reach;
  if(reach!=0u){
   let slot=atomicAdd(&dnCounter,1u);
-  dnList[1u+slot]=index;
+  dnList[1u+slot]=at;
  }
 }
 @compute @workgroup_size(1)

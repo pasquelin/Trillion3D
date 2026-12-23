@@ -98,14 +98,27 @@ export function projectedWords(
 }
 
 /** The flags the marks give the tiles of the words `words`, of the parameters `dn`: a byte a sun, 0 for a tile left out. */
-export function penumbraFlags(words: number[][], dn: { rect: number[]; phase: number[] }) {
-  const { dnPenumbraReach } = shaderRun<{ dnPenumbraReach: (t: number[], d: number) => number }>(
-    MARKS,
-    ['dnPenumbraReach'],
-    { dn, dnStats: words },
-  )
+export function penumbraFlags(words: number[][], dn: { rect: number[] }) {
   const [across, down] = [dn.rect[2], dn.rect[3]].map((side) => ceilDiv(side!, DENOISE_GROUP))
-  return Array.from({ length: across! * down! }, (_, i) =>
-    dnPenumbraReach([i % across!, Math.floor(i / across!)], dn.phase[3]!),
-  )
+  const flags = new Array<number>(across! * down!)
+  for (let gy = 0; gy * DENOISE_GROUP < down!; gy++)
+    for (let gx = 0; gx * DENOISE_GROUP < across!; gx++) {
+      // A group's own window, filled by its lanes before one reads it.
+      const run = shaderRun<{
+        dnWindowLoad: (group: number[], lane: number) => void
+        dnPenumbraReach: (tile: number[]) => number
+      }>(MARKS, ['dnWindowLoad', 'dnPenumbraReach'], {
+        dn,
+        dnStats: words,
+        dnWindow: [],
+        dnWindowReach: 0,
+      })
+      for (let lane = 0; lane < DENOISE_GROUP ** 2; lane++) run.dnWindowLoad([gx, gy], lane)
+      for (let lane = 0; lane < DENOISE_GROUP ** 2; lane++) {
+        const [x, y] = [lane % DENOISE_GROUP, Math.floor(lane / DENOISE_GROUP)]
+        const [tx, ty] = [gx * DENOISE_GROUP + x, gy * DENOISE_GROUP + y]
+        if (tx < across! && ty < down!) flags[ty * across! + tx] = run.dnPenumbraReach([x, y])
+      }
+    }
+  return flags
 }

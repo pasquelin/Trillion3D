@@ -40,6 +40,24 @@ for (const radius of [4, 12, 20])
     )
   })
 
+test('a penumbra crosses the marks’ groups, each of which reads a tile’s words once for all its tiles', () => {
+  // 20 x 3 tiles, in three groups across: the ninth, the first of its group, alone has a penumbra, of 20 pixels.
+  const words = Array.from({ length: 60 }, (_, i) => [1, i === 28 ? 20 * PENUMBRA_REACH_STEPS : 0])
+  let reads = 0
+  const counted = new Proxy(words, {
+    get(of, at) {
+      if (typeof at === 'string' && /^\d+$/.test(at)) reads++
+      return Reflect.get(of, at)
+    },
+  })
+  const flags = penumbraFlags(counted, { rect: [0, 0, 160, 24] })
+  assert.deepEqual(
+    flags.flatMap((flag, i) => (flag && i >= 20 && i < 40 ? [i - 20] : [])),
+    [5, 6, 7, 8, 9, 10, 11],
+  )
+  assert.ok(reads <= 3 * 16 * 3, `${reads} for 60 tiles`)
+})
+
 test('a shadow hard at its contact lists no tile, however long its edge', () => {
   const dn = wallParams(64, [0, 0, 0, PENUMBRA_REACH / DENOISE_GROUP])
   // The occluder stands so near that its penumbra is under half a pixel; one of twice the distance lists the tiles by the edge.
