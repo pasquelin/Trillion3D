@@ -52,21 +52,26 @@ const LEAN_SINE = 0.866
  *
  * The sky's image knows no wall. Where the view probes gathered the light at the pixel, the sky — it alone, never the captures — is weighed by what they
  * found of it (`planarSkySeen`): the irradiance they give over the open sky's (`planarOpenSky`), half of it counting as a whole sky, as a wall over an open
- * ground sees half of it. What the sky loses is left to the rough light, so a metal in a closed room reflects its walls' light. Two rooms still show the sky,
- * a cube capture placed in them the remedy: one lit as strongly as the open sky would, and any while the global illumination is the screen's.
+ * ground sees half of it. What the sky loses is left to the rough light, so a metal in a closed room reflects its walls' light. Three rooms still show the
+ * sky, a cube capture placed in them the remedy: one lit as strongly as the open sky would, one whose walls and sky both pass the intensity a ray is held to
+ * (a world in real lux), and any while the global illumination is the screen's.
  */
 export const PLANAR_ENVIRONMENT_CODE = wgslProgram(
   `@group(0) @binding(${E.words}) var indirectWords:texture_2d<u32>;
 @group(0) @binding(${E.out}) var planarOut:texture_storage_2d_array<${HDR_FORMAT},write>;
 // The open sky's irradiance about \`N\`, as the probes' rays, which miss a small sun, gather it: the sky's image along the normal and four directions
-// leant round it, the two brightest left out. The image is read sharp: blurred, a strong sun would reach the five.
+// leant round it, the two brightest left out. The image is read sharp: blurred, a strong sun would reach the five. Each is held
+// to the intensity the probes hold a ray to (\`ReflectionView.taps.w\`): a sky in real lux, brighter than it, else loses its share outdoors.
 fn planarOpenSky(N:vec3f)->f32{
  let frame=frameAround(N);
+ let bar=bitcast<f32>(reflectionView.taps.w)/view.preExposure.x;
  var sum=0.0;
  var most=vec2f(0.0);
  for(var i=0u;i<5u;i++){
   let side=select(frame.x,frame.y,i>2u)*select(${LEAN_SINE},-${LEAN_SINE},(i&1u)==0u);
-  let light=luminance(skyLightReflection(select(N*0.5+side,N,i==0u),${SKY_ROUGHNESS}));
+  let seen=skyLightReflection(select(N*0.5+side,N,i==0u),${SKY_ROUGHNESS});
+  let strongest=max(seen.x,max(seen.y,seen.z));
+  let light=luminance(seen)*select(1.0,bar/strongest,strongest>bar);
   sum+=light;
   most=vec2f(max(most.x,light),max(most.y,min(most.x,light)));
  }

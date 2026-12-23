@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { readViewProbeSetting } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { mostClosures } from '../../frame/prepare/closures.ts'
 import { litView } from '../../frame/prepare/lit.ts'
@@ -10,7 +11,9 @@ import {
   computeTextureEntry,
   COMPUTE,
 } from '../../gpu/core/computeBindings.ts'
+import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { indirectWordsView } from '../../lighting/bounce/screen/indirectWordsHeld.ts'
+import { maxRayIntensity } from '../../lighting/bounce/screen/viewProbeLayout.ts'
 import { cubeCaptureReadOf, noCubeCaptureRead } from '../../lighting/cubeCapture/captureRead.ts'
 import {
   cubeCaptureBindEntries,
@@ -27,6 +30,7 @@ import {
   PLANAR_ENVIRONMENT_CAPTURES,
   PLANAR_ENVIRONMENT_SIDE,
 } from './environmentWgsl.ts'
+import { REFLECTION_VIEW_AT } from '../../lighting/rays/view/viewLayout.ts'
 import type { PlanarPipelines } from './pipelines.ts'
 
 const NORMALS_VIEW = viewOf('normalRough')
@@ -55,6 +59,17 @@ export const createPlanarEnvironmentGroups = () => ({
   captures: createCachedGroup(),
 })
 type PlanarEnvironmentGroups = ReturnType<typeof createPlanarEnvironmentGroups>
+
+/** Where the view says the intensity the probes hold a ray to (`ReflectionView.taps.w`), and that word, at its place in the view's. */
+const MAX_RAY_WORD = REFLECTION_VIEW_AT.taps + 3
+const maxRayWords = new Uint32Array(MAX_RAY_WORD + 1)
+const maxRayFloats = new Float32Array(maxRayWords.buffer)
+
+/** Writes the intensity the probes hold a ray to, as the setting stands, beside the view drawn, whose own writer leaves it at zero. */
+function writeMaxRay(rt: WebgpuPagesRuntime, device: GPUDevice, view: GPUBuffer) {
+  maxRayFloats[MAX_RAY_WORD] = maxRayIntensity(readViewProbeSetting(rt, 'viewProbeMaxRayIntensity'))
+  writeChanged(device, view, maxRayWords, MAX_RAY_WORD, MAX_RAY_WORD + 1)
+}
 
 /** The group of the surface, the words and the target of the view drawn. */
 function surfaceGroup(
@@ -121,6 +136,7 @@ export function encodePlanarEnvironment(
     lightView = reflectionLightView(rt)
   if (!reflection || !surfaces || !depth || !lightView || !litView(rt)) return
   if (!drawsLit(rt.run.diagnostic) || !environment.ready) return
+  writeMaxRay(rt, device, reflection.uniform)
   const captures = cubeCapturesMade(rt) ? cubeCaptureReadOf(device) : noCubeCaptureRead(device)
   const [width, height] = rt.gpu.targetSize
   const pass = encoder.beginComputePass({ label: 'Trillion3D planar reflection environment' })
