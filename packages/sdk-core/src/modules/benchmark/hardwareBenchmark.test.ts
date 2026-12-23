@@ -176,7 +176,7 @@ test('the tests, their times and weights are those the kept result’s version n
   const { version } = keptRecord(benchmarkResult(40, 90), 'adapter')
   assert.deepEqual(
     { version, tests: tests.digest('hex').slice(0, 16) },
-    { version: 3, tests: 'b06037b19f84acca' },
+    { version: 4, tests: 'b06037b19f84acca' },
     'the tests changed: raise BENCHMARK_VERSION, then pin the version and this digest here',
   )
 })
@@ -184,11 +184,12 @@ test('the tests, their times and weights are those the kept result’s version n
 test('the processor tests find their known counts', () => {
   let clock = 0
   const tick = () => (clock += 10)
-  const ray = runCpuMethod(0, 1, tick)
-  assert.deepEqual([ray.total, ray.normalized], [0.01, 0.01], 'one run, timed alone')
+  const pieces = new Array(8).fill(0.01)
+  const ray = runCpuMethod(0, tick)
+  assert.deepEqual(ray.pieces, pieces, 'one run, each piece of it timed')
   assert.ok(Math.abs(ray.found - 0.037295) < 1e-12, 'the native build’s hit rate, 0.0372949988')
-  const fractal = runCpuMethod(1, 2.7, tick)
-  assert.deepEqual([fractal.total, fractal.normalized], [0.02, 0.01], '2.7 runs are 2')
-  // The mean of the iterations is the native 76.5589, plus a random share under 1 a run.
-  assert.ok(fractal.found / 2 >= 76.5589 && fractal.found / 2 < 77.5589, String(fractal.found))
+  const fractal = runCpuMethod(1, tick)
+  assert.deepEqual(fractal.pieces, pieces)
+  // The mean of the iterations is the native 76.5589, plus a random share under 1.
+  assert.ok(fractal.found >= 76.5589 && fractal.found < 77.5589, String(fractal.found))
 })

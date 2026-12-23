@@ -77,7 +77,7 @@ export const resultLevels = (result: HardwareBenchmarkResult) =>
 
 /** The version of the kept result: a change of the tests, their times or the thresholds raises it,
  *  and a result kept under another is measured again. */
-const BENCHMARK_VERSION = 3
+const BENCHMARK_VERSION = 4
 
 /** The adapter a result was measured on, as its key: another one is measured again. */
 export const adapterKey = (info: {
