@@ -14,7 +14,6 @@ import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import { waterWanted } from './waterTargets.ts'
 
 export { causticsStandIn } from './caustics/causticsStandIn.ts'
-export { planWaterCaustics, waterCausticsOn } from './caustics/causticsLent.ts'
 export { causticsReadWgsl, type CausticReadBindings } from './caustics/causticsReadWgsl.ts'
 export {
   ripplesFit,
