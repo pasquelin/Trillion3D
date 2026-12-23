@@ -16,8 +16,9 @@ Volume = sun in-scattering (`phaseG` phase function along the refracted view; su
 directional light) plus ambient, over the share scattered before absorption, less surface Fresnel
 reflectance. The scene behind is read where the ray the surface refracts (index of refraction from
 `specular` or the `refraction` output, waves included) meets a level bed, at the depth found under the
-pixel: the shift follows water depth and is zero at the shore, for an index of 1, and where nothing lies behind the water; near an edge
-of the image it shrinks, so that the read stays inside. It is dimmed by colour
+pixel: the shift follows water depth and is zero at the shore, for an index of 1, and where nothing lies behind the water; it shrinks
+from half the room left toward an edge of the image, so that the read stays inside and the bed is stretched, never smeared: a thin band
+under shallow water, up to a quarter of the water's pixels over a deep bed seen at a low angle. It is dimmed by colour
 absorption over the way along that ray and by the fall
 from scene to water height, times `colorScaleBehindWater`. Reflection = transparents' front-layer
 trace weighed on surface reflectance, faded in over the first 50 cm of water above the scene, traced
@@ -285,7 +286,7 @@ Distances in metres (reference: centimetres):
 | `thinWaterCloudShadow`                         | Clouds shade the sun lighting the volume                                                                                                                                                                                                                    | `false`          |
 | `thinWaterRefractionDownsample`                | Refracted scene copy downsample per side (1 or 2)                                                                                                                                                                                                           | `1`              |
 | `thinWaterRefractionCulling`                   | Skip refraction where it shows little (three cullings below)                                                                                                                                                                                                | `false`          |
-| `thinWaterRefractionDistanceCulling`           | Skip refraction past this distance (m); 0 none                                                                                                                                                                                                              | `0`              |
+| `thinWaterRefractionDistanceCulling`           | Skip refraction past this distance (m), from the near plane in an orthographic view; 0 none                                                                                                                                                                 | `0`              |
 | `thinWaterRefractionDistanceCullingFadeRange`  | Fade-out range before it (m)                                                                                                                                                                                                                                | `4`              |
 | `thinWaterRefractionFresnelCulling`            | Skip refraction above this Fresnel reflectance; 0 none                                                                                                                                                                                                      | `0`              |
 | `thinWaterRefractionFresnelCullingFadeRange`   | Fade-out Fresnel range                                                                                                                                                                                                                                      | `0.2`            |
