@@ -121,7 +121,7 @@ export function keptResult(value: unknown, adapter: string, visit?: string) {
 }
 
 /** What is kept of `result`, measured on `adapter`. */
-export const keptRecord = (result: HardwareBenchmarkResult, adapter: string) => ({
+const keptRecord = (result: HardwareBenchmarkResult, adapter: string) => ({
   version: BENCHMARK_VERSION,
   adapter,
   result,
