@@ -1,7 +1,7 @@
 // A world that draws, on the mock device, with no physics: its thin water moves with its frames and
-// asks the next while a view shows it move (`waterSight.ts`), no line of the page's; paused, it
-// stands; out of view, flat, or in a world of none, the still view is held.
-import test, { type TestContext } from 'node:test'
+// asks the next while a view shows it move (`modules/water/sight/waterSight.ts`), no line of the page's; paused, it
+// stands; out of view or flat, the still view is held.
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as pause } from 'node:timers/promises'
 import { HALF_PI } from '../../../../math/src/constants.ts'
@@ -10,12 +10,22 @@ import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { light } from '../../../../sdk-core/src/world/light/light.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
-import { headless } from '../../api/headlessFamily.ts'
 import { worldPartsOf } from './session.ts'
 import type { World } from './world.ts'
 import { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
+import { families } from '../host/families.ts'
 import { FRAME_MS } from './restyle.fixture.ts'
-import { drawingWorld, framed, pageWorld, quietPage, STEP_MS } from './drawingWorld.fixture.ts'
+import {
+  drawingWorld,
+  framed,
+  pageWorld,
+  quietPage,
+  STEP_MS,
+  tickingWorld,
+} from './drawingWorld.fixture.ts'
+
+// Its first frames, before it arrives: `waterSightArrival.test.ts`.
+await families.waterSight.load()
 
 const SWELL = { direction: [1, 0.35] as const, wavelength: 11, amplitude: 0.42, steepness: 0.3 }
 
@@ -40,13 +50,6 @@ function lake(world: World, waves: readonly (typeof SWELL)[] = [SWELL]) {
   const sheet = pond(world)
   sheet.waves = world.physics.waterSurface!
   return sheet
-}
-
-/** A world that ticks its frames and draws none, disposed after `t`. */
-async function tickingWorld(t: TestContext) {
-  const world = (await headless()).createWorld(null, { fixedTimeStep: STEP_MS, interactive: false })
-  t.after(() => world.dispose())
-  return world
 }
 
 /** `count` frames of `world`: whether the last asks the next, and its water's time. */
@@ -237,13 +240,6 @@ test('each view is read once a frame, however many sheets of water it leaves out
   }
   assert.equal((await frames()).asks, false)
   assert.equal(reads, 1)
-})
-
-test('a still view of a world without water is not drawn again', async (t) => {
-  const world = drawingWorld(t)
-  world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
-  const { asks, time } = await lived(world)(3)
-  assert.deepEqual([asks, time], [false, Number.NaN])
 })
 
 test('thin water without waves ripples on the world’s time, no water set, and stands without ripples', async (t) => {

@@ -23,10 +23,10 @@ import {
 import { worldDiagnostic } from './handles.ts'
 import { worldPools } from './budget.ts'
 import { rangeStores } from '../../geometry/cluster/rangeStore.ts'
-import { createWorldPhysics } from '../../physics/engine.ts'
+import { createWorldPhysics, type WaterSight } from '../../physics/engine.ts'
+import { families } from '../host/families.ts'
 import { worldSwitches, type WorldSwitches } from './switches.ts'
 import { benchmarkLife, worldBenchmark as benchmarkOf } from '../../modules/benchmark/engine.ts'
-import { createWaterSight } from './waterSight.ts'
 import { worldMixerView } from './mixerView.ts'
 import { createWorldViews } from './views.ts'
 import { worldRuntimeOf, type WorldState } from './worldRuntime.ts'
@@ -236,6 +236,22 @@ const worldControlsOf = (
     diagnostic.report,
   )
 
+/** What the water's sight reads of its world. */
+type SightedWorld = Parameters<
+  NonNullable<ReturnType<typeof families.waterSight.get>>['createWaterSight']
+>[0]
+
+/** Whether a view shows the world's water move, by the water's sight, fetched by the first ask — a
+ *  frame that holds water. Until it lands the water is seen: it moves in every image, the first
+ *  among them, and asks the next frame. */
+function waterSightOf(world: SightedWorld): WaterSight {
+  let sight: WaterSight | undefined
+  return (meshes, surface) => {
+    sight ??= families.waterSight.get()?.createWaterSight(world)
+    return sight?.(meshes, surface) ?? true
+  }
+}
+
 /** The world's physics (`createWorldPhysics`) on its scene and camera, a headless world's
  *  simulating nothing; its life bound to its module, its switch the page's word on that module
  *  (`WorldModules.bindPhysics`), written at once where `options.physics` turns it on. */
@@ -262,11 +278,11 @@ const worldPhysicsOf = (
     options.physics,
     headless,
     modules.bindPhysics,
-    createWaterSight({
+    waterSightOf({
       ...{ canvas, views, switches },
       camera: () => state.camera,
       engine: () => runtime.explorer?.engine,
-      ...{ sunFall: runtime.sunFall, lightCasts: runtime.lightCasts },
+      lights: runtime.lightsAhead,
     }),
   )
 
