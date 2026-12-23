@@ -88,6 +88,19 @@ test('water asks no frame out of view, hidden, undrawn or flat, but for its ripp
   assert.equal(await asks(), false, 'its ripples still')
 })
 
+test('a view of the floor alone moves with the light patterns on it', async (t) => {
+  const world = await tickingWorld(t)
+  lake(world)
+  world.camera.position.set(0, -3, 0)
+  world.camera.lookAt(0, -9, -1)
+  const frames = lived(world)
+  assert.equal((await frames()).asks, false, 'the water above, out of view')
+  world.thinWater = { thinWaterCaustics: true }
+  assert.equal((await frames()).asks, true, 'its patterns in view')
+  world.thinWater = { thinWaterCausticsDepth: 0 }
+  assert.equal((await frames()).asks, false, 'patterns that reach no floor')
+})
+
 test('each view is read once a frame, however many sheets of water it leaves out', async (t) => {
   const world = await tickingWorld(t)
   const sheets = [lake(world), lake(world), lake(world)]
