@@ -5,7 +5,12 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wordsOf } from '../../../gpu/core/wordViews.ts'
 import { planCaustics } from './causticPlan.ts'
-import { causticDrawShader, causticLayShader, causticReachShader } from './causticsWgsl.ts'
+import {
+  causticDrawShader,
+  causticLayShader,
+  causticLevelShader,
+  causticReachShader,
+} from './causticsWgsl.ts'
 import {
   CAUSTIC_MAP_AT as M,
   CAUSTIC_QUADS,
@@ -219,4 +224,21 @@ test('an image draws the slices its floor lies between, in the window it reads, 
   assert.deepEqual(marked(1), [[0], []], 'over the first slice, the surface is the other')
   assert.deepEqual(marked(-1), [[], []], 'out of the water')
   assert.deepEqual(marked(2, 5.9)[1], [0, 1], 'past the near window, the far one')
+})
+
+test('no program mixes a shift with a bitwise operator without parentheses, which a device refuses', () => {
+  const operand = String.raw`[\w.]+(?:\([^()]*\)|\[[^\]]*\])?`
+  const mixed = new RegExp(
+    `${operand}\\s*(?:<<|>>)\\s*${operand}\\s*[&|^](?![&|])|[^&|][&|^]\\s*${operand}\\s*(?:<<|>>)`,
+  )
+  assert.match('if((used>>slice&1u)==0u)', mixed)
+  assert.match('a = b & c << 2u', mixed)
+  assert.doesNotMatch('if(((used>>slice)&1u)==0u)', mixed)
+  for (const shader of [
+    causticDrawShader,
+    causticReachShader,
+    causticLevelShader,
+    causticLayShader,
+  ])
+    assert.doesNotMatch(shader(), mixed)
 })

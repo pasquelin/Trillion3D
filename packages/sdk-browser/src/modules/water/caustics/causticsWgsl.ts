@@ -157,7 +157,7 @@ const CAUSTIC_REACH_WGSL = wgslBlock(
   let used=atomicLoad(&causticReach[${R.used}u+layer]);
   var count=0u;
   for(var slice=0u;slice<${N}u;slice++){
-   if((used>>slice&1u)==0u){continue;}
+   if(((used>>slice)&1u)==0u){continue;}
    atomicStore(&causticReach[${R.slices}u+layer*${N}u+count],slice);
    count++;
   }
