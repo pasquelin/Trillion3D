@@ -164,6 +164,30 @@ test('a view beside the main one that shows no water leaves it the targets it dr
   })
 })
 
+test('a main view turned away leaves the targets to the view beside it that draws the water: none is made again', async () => {
+  await overWater(async (session) => {
+    const { rt, backend, gpu } = session
+    await settled(session, camera())
+    const { view: side } = await addWebgpuView(rt, { rect: { x: 0, y: 0, width: 16, height: 8 } })
+    const beside = async () => {
+      renderWebgpuView(rt, side, camera(), 0)
+      await flushedImage(backend, away())
+    }
+    for (let k = 0; k < 10; k++) await beside()
+    const held = rt.blendState.waterTargets,
+      from = gpu.commands.length
+    for (let k = 0; k < 3; k++) await beside()
+    assert.ok(drew(gpu.commands.slice(from), WATER_PASS), 'the view beside draws the water')
+    assert.equal(rt.blendState.waterTargets, held)
+    await flushedImage(backend, camera())
+    assert.notEqual(
+      rt.blendState.waterTargets,
+      held,
+      'the main one back over the water takes its size',
+    )
+  })
+})
+
 test('the field shadow turned off while the water is out of view: its mask is given back', async () => {
   await loadShadowsCode()
   await overWater(async (session) => {

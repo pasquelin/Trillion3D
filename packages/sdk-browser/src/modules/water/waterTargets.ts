@@ -63,6 +63,8 @@ export interface WaterTargets {
   paramInts: Uint32Array<ArrayBuffer>
   /** The image (`WebgpuRun.frame`) the water's depth was drawn ahead of the lights for, or 0 (`encodeWaterDepth` notes it). */
   depthAheadFor: number
+  /** Whether the last image that drew water in them is a view's beside the main one. */
+  besideMain: boolean
   /** Whether the words the settings give the uniform were written, and for which separation. */
   written: boolean
   separate: boolean
@@ -123,6 +125,7 @@ function createTargets(
     paramWords,
     paramInts: new Uint32Array(paramWords.buffer),
     depthAheadFor: NEVER_SEEN,
+    besideMain: false,
     written: false,
     separate: false,
     masked: false,
