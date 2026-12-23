@@ -31,7 +31,8 @@ import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
  *    `frontLayer.ts`), and the blocks of pixels a texel of the front layer traces one ray of, across and down
  *    (`yz`, which the scene's water may set apart from the level's, even not square);
  *  - `temporal`, the reflections' turn (`x`: the image's rank in the samples' sequence, advanced
- *    every image, `stageReflectionImage`; `y`: the frame index modulo eight, which dithers the noise of the hits, the
+ *    every image, `stageReflectionImage`; `y`: the frame index modulo eight, zero
+ *    where neither layer accumulates nor the temporal anti-aliasing runs, which dithers the noise of the hits, the
  *    resolve's discs, the history's clamp and the march's step; `z`: the frame index itself, which turns the pixel a block of
  *    pixels traces its ray from, `reflectionJitter`, whatever the period of the ray directions; `w`, the velocity stage's words, a
  *    bit each: one where the image is still (`imageStill`), which spares the accumulation its reading of a mirror's neighbours,
