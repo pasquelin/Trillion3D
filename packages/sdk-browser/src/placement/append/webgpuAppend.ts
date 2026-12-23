@@ -128,8 +128,14 @@ export async function joinCatalogued(
   // The last wait before the catalogue takes its pages: from here on, it lands.
   if (overtaken?.()) return LET_GO
   const { grown, cover } = growCatalogue(rt, into)
-  if (!(await growWebgpuPagePool(rt, grown)))
-    return leftRefused(rt, into, 'the device refused the size of the page pool')
+  const refused = () => leftRefused(rt, into, 'the device refused the size of the page pool')
+  // A growth that throws took no page either: its records leave as a refused one's do, the join
+  // rejecting with its error.
+  const housed = await growWebgpuPagePool(rt, grown).catch((error) => {
+    refused()
+    throw error
+  })
+  if (!housed) return refused()
   if (closed(rt)) return CLOSED
   // The cover's pages served from memory — a geometry cut at run time — are read from the host
   // first, as the open's cover is (`../../frame/loop/bootstrap.ts`): the pool loads the cover at once,
