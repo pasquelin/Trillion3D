@@ -229,21 +229,12 @@ function drawnSettings(random: Random): WorldStreaming {
   })
 }
 
-/** What the partition of `world` asks, its streaming made as `cells.ts` makes it (`streamingParts`):
- *  the sources, and the chain's cells they wish. */
-export function drawnPartition(world: DrawnWorld, random: Random) {
-  const { scheme, grids, coarser, cells, files } = world,
-    streaming = drawnSettings(random),
-    partition = { scheme, flat: grids[0].flat, hlod: { grids } },
-    source: SourceSet = createSourceSet(
-      createStreamingSource(streaming, partition),
-      streaming,
-      partition,
-    )
+/** The chain's columns, of `cells` by rank (`WorldRoots.chain`). */
+function chainOf(cells: readonly Cell[]) {
   const column = (of: (cell: Cell) => number) => Int32Array.from(cells, of),
     boxes = (of: (cell: Cell) => Float64Array) =>
       Float64Array.from(cells.flatMap((c) => [...of(c)]))
-  const chain = {
+  return {
     ...{ parent: column((c) => c.parent), level: Uint8Array.from(column((c) => c.level)) },
     ...{
       grid: Uint16Array.from(column((c) => c.grid)),
@@ -255,6 +246,20 @@ export function drawnPartition(world: DrawnWorld, random: Random) {
       actorLevel: new Uint16Array(cells.length),
     },
   }
+}
+
+/** What the partition of `world` asks, its streaming made as `cells.ts` makes it (`streamingParts`):
+ *  the sources, and the chain's cells they wish. */
+export function drawnPartition(world: DrawnWorld, random: Random) {
+  const { scheme, grids, coarser, cells, files } = world,
+    streaming = drawnSettings(random),
+    partition = { scheme, flat: grids[0].flat, hlod: { grids } },
+    source: SourceSet = createSourceSet(
+      createStreamingSource(streaming, partition),
+      streaming,
+      partition,
+    )
+  const chain = chainOf(cells)
   const pulls = createCoarserPulls({ grids, coarser }),
     pulled = createHlodPulls(chain, grids, pulls, source)
   const flags = () => new Uint8Array(cells.length)

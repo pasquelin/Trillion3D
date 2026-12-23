@@ -22,9 +22,9 @@ function settle(
   held: Iterable<number> = [],
 ) {
   const closed: number[] = []
-  for (let asked = 1; asked;) {
-    asked = 0
-    const pages: Parameters<Parameters<typeof index.near>[2]>[0][] = []
+  const pages: Parameters<Parameters<typeof index.near>[2]>[0][] = []
+  do {
+    pages.length = 0
     index.near(
       eye,
       held,
@@ -32,8 +32,7 @@ function settle(
       (cell) => closed.push(cell),
     )
     for (const page of pages) index.open(page, read(page.slot))
-    asked = pages.length
-  }
+  } while (pages.length)
   return closed
 }
 
