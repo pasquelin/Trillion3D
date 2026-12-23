@@ -8,27 +8,13 @@ import { frustumExcludesBox } from '../../../../math/src/geometry/frustum/box.ts
 import { FRUSTUM_PLANE_VALUES } from '../../../../math/src/geometry/frustum/frustum.ts'
 import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { readWavedBox } from '../../blend/worlds.ts'
+import { outgrowsBox, readWavedBox } from '../../blend/worlds.ts'
 import { jitteredFrustumPlanes } from '../../post/taa/jitter.ts'
 import { drawnBlendItems } from '../../blend/drawnItems.ts'
 import { notDrawn } from '../../placement/hidden.ts'
 import { waterCausticsOn } from './caustics/causticsLent.ts'
 import { waterWanted } from './waterTargets.ts'
-import { carriedBy, waterNodeOf, type WaterItem } from './waterWaves.ts'
-
-/** Whether more than its waves may move the surface past its box at rest: bones, a morph, a soft body, vertices the page rewrites, or
- *  its material's offset. */
-function outgrowsBox(item: WaterItem) {
-  const node = waterNodeOf(item) as
-    { skeleton?: object; morphTargetInfluences?: number[]; softSource?: object } | undefined
-  return (
-    !!item.drawSource?.dynamic ||
-    !!node?.skeleton ||
-    !!node?.morphTargetInfluences?.length ||
-    !!node?.softSource ||
-    item.surface?.graph?.outputs.worldPositionOffset !== undefined
-  )
-}
+import { carriedBy, type WaterItem } from './waterWaves.ts'
 
 /** The box under test. */
 const grown = new Float64Array(BOX_VALUES)

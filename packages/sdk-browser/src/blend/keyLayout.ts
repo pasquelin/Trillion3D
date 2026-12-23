@@ -23,7 +23,7 @@ const RECORD = fieldLayout('KeyRecord', [
 ] as const)
 export const KEY_RECORD_WORDS = RECORD.words
 export const KEY_WORD = RECORD.at
-/** The six doubles are a world box: the frustum can reject the item, its key is the box's centre. */
+/** The six doubles are a world box: the frustum can reject the item (unless `KEY_OUTGROWS`), its key is the box's centre. */
 export const KEY_HAS_BOX = 1
 /** The item is drawn as the host sees it: its source node shown and its row not parked
  *  (`notDrawn`); its row's cell file and HLOD 0 cell are the GPU's to read (`KEY_WORD.file`,
@@ -34,6 +34,8 @@ export const KEY_TRANSMITS = 4
 /** The item's row lies in a cell file: drawn by its file's word once the cut gives the file a slot
  *  (`KEY_WORD.file`), by its HLOD 0 cell's alone till then. */
 export const KEY_FILED = 8
+/** More than its waves may move the item past its box (`outgrowsBox`): the box orders it, and rejects it from no view. */
+export const KEY_OUTGROWS = 16
 /** Added to a priority — a material's translucent sort priority, a signed 16-bit value — to store
  *  it as an unsigned word (`priority + 32768`), so the key's unsigned order keeps its sign. */
 export const PRIORITY_BIAS = 0x8000
@@ -53,6 +55,7 @@ export const KEYED_WGSL = wgslBlock(
     KEY_DRAWN,
     KEY_TRANSMITS,
     KEY_FILED,
+    KEY_OUTGROWS,
   })}
 ${doubleReadFn('keyedDouble', 'keyed')}`,
 )
