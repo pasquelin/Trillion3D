@@ -68,9 +68,19 @@ function flat(side: number, y: number, paint: Material, cuts = 1) {
   return mesh
 }
 
+/** What the water draws of the light: the pattern on the floor, and the fine ripples of its surface, by their default but
+ *  their slope — a calm water's pattern then as strong as the waves'. */
+const drawing = (caustics: boolean, ripples: boolean) =>
+  ({
+    thinWaterReflection: 'disabled',
+    thinWaterCaustics: caustics,
+    thinWaterRipples: ripples,
+    thinWaterRipplesStrength: 0.12,
+  }) as const
+
 /** The pool in `world`: its floor, its water carried by `waves`, the sun, and a beam above the water. */
-function fill(world: World, waves: WaterSurface, caustics: boolean) {
-  world.thinWater = { thinWaterReflection: 'disabled', thinWaterCaustics: caustics }
+function fill(world: World, waves: WaterSurface, caustics: boolean, ripples = false) {
+  world.thinWater = drawing(caustics, ripples)
   world.scene.add(light.directional({ intensity: 0.3, position: [2, 8, 1], castShadow: true }))
   world.scene.add(flat(30, -WATER_DEPTH, material.meshStandard({ color: 0xc8c8c8, roughness: 1 })))
   const water = flat(24, 0, clearWater(), WATER_CUTS)
@@ -100,12 +110,19 @@ function passCounts() {
 }
 
 /** The image of the pool at one instant of its waves, and what drew it. */
-async function drawn(height: number, advance: number, caustics: boolean): Promise<Shot> {
+const drawn = (height: number, advance: number, caustics: boolean) =>
+  shot(poolWaves(height, advance), caustics, false)
+
+/** The same of a calm water, no wave but its fine ripples, `time` seconds after it was set. */
+const rippled = (time: number, caustics: boolean, ripples = true) =>
+  shot(new WaterSurface({ level: 0, waves: [] }).setTime(time), caustics, ripples)
+
+async function shot(waves: WaterSurface, caustics: boolean, ripples: boolean): Promise<Shot> {
   const { world, canvas, ready } = flatWorld('#000000', PINNED)
   const before = passCounts()
   try {
     await ready
-    fill(world, poolWaves(height, advance), caustics)
+    fill(world, waves, caustics, ripples)
     world.camera.up.set(0, 0, -1)
     await settled(world, sessionOf(world).gpuDevice!, '', LOOK)
     const image = await imageOf(world),
@@ -124,6 +141,8 @@ async function drawn(height: number, advance: number, caustics: boolean): Promis
 
 /** The instants of the waves the pattern is read at, in radians of phase. */
 const INSTANTS = [0, 0.8, 1.6]
+/** The seconds of a calm water's ripples it is read at. */
+const RIPPLE_TIMES = [0, 3, 6]
 
 /** The images the proof reads: of each instant and of a flat surface, without the caustics and with them. */
 export async function run() {
@@ -133,10 +152,15 @@ export async function run() {
   for (const advance of INSTANTS)
     instants.push({ without: await drawn(1, advance, false), laid: await drawn(1, advance, true) })
   const flatWater = { without: await drawn(0, 0, false), laid: await drawn(0, 0, true) }
-  return { instants, flatWater, errors: watch.take().errors }
+  const ripples = []
+  for (const time of RIPPLE_TIMES)
+    ripples.push({ without: await rippled(time, false), laid: await rippled(time, true) })
+  // Without them a calm water is flat glass, whatever its time.
+  const calm = await rippled(3, true, false)
+  return { instants, flatWater, ripples, calm, errors: watch.take().errors }
 }
 
-/** Rounds of the timing, the caustics off then on in each: the images drawn before a round is read, then those read. */
+/** Rounds of the timing, in each the water alone, with the caustics, then with the ripples too: the images drawn before a round is read, then those read. */
 const ROUNDS = 3
 const ROUND_WARMUP = 10
 const ROUND_IMAGES = 40
@@ -163,10 +187,10 @@ function movedPasses(off: readonly Times[], on: readonly Times[]) {
   )
 }
 
-/** The median GPU milliseconds of each of the caustics' passes and of the whole image, off and on in turn, at 4112 × 2288.
+/** The median GPU milliseconds of each of the caustics' passes and of the whole image, off, on and with the ripples in turn, at 4112 × 2288.
  *  A time comes back images after the one it measures: each is waited for before the next image, and the engine's own
  *  reader joins it to its image. The pattern is read in the sun's pass: `moved` says what every pass of the image, that one
- *  among them, takes more with it than without. One world, no image read back. */
+ *  among them, takes more with it than without, `rippled` what each takes more with the ripples too. One world, no image read back. */
 export async function cost() {
   const { world, canvas, ready } = flatWorld('#000000', PINNED, [4112, 2288])
   const began = performance.now()
@@ -184,6 +208,7 @@ export async function cost() {
       for (let k = 0; k < count; k++) {
         const { phase, count: moving } = waves.waveModel
         for (let w = 0; w < moving; w++) phase[w]! += 0.05
+        waves.time += 1 / 60
         await settleBy(device, () => (world.render(), lastFrameOf(world)), 0)
         await time.flush()
       }
@@ -191,20 +216,22 @@ export async function cost() {
     }
     await timed(60)
     const rounds = [],
-      taken = { off: [] as Times[], on: [] as Times[] }
-    for (let round = 0; round < 2 * ROUNDS; round++) {
-      const caustics = round % 2 === 1
-      world.thinWater = { thinWaterReflection: 'disabled', thinWaterCaustics: caustics }
+      taken = { off: [] as Times[], on: [] as Times[], rippled: [] as Times[] }
+    for (let round = 0; round < 3 * ROUNDS; round++) {
+      const kind = (['off', 'on', 'rippled'] as const)[round % 3]!,
+        caustics = kind !== 'off'
+      world.thinWater = drawing(caustics, kind === 'rippled')
       await timed(ROUND_WARMUP)
       const { gpu, quantumNs } = await timed(ROUND_IMAGES)
       const passes: Times = {}
       for (const stage of Object.values(gpu.stages))
         for (const [label, { p50 }] of Object.entries(stage.passes)) passes[label] = p50
-      taken[caustics ? 'on' : 'off'].push(passes)
+      taken[kind].push(passes)
       const passMs = Object.fromEntries(
         Object.entries(PASSES).map(([name, label]) => [name, passes[label] ?? null]),
       ) as Record<keyof typeof PASSES, number | null>
       rounds.push({
+        kind,
         caustics,
         sampled: gpu.sampledFrames,
         dropped: gpu.droppedSamples,
@@ -218,6 +245,7 @@ export async function cost() {
     return {
       rounds,
       moved: movedPasses(taken.off, taken.on),
+      rippled: movedPasses(taken.on, taken.rippled),
       shadows: world.quality.get('shadows'),
       seconds: (performance.now() - began) / 1000,
     }

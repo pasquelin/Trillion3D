@@ -1,6 +1,7 @@
 // The caustics on the device a page is granted (`causticsPage.ts`), each image read against the same instant without them
 // (`causticsReading.ts`): the sun casts its shadow on the floor, images laid a pattern into it, the floor's mean light and
-// that shadow stay, the pattern moves with the waves, and a flat surface changes no pixel. Then what their passes cost at
+// that shadow stay, the pattern moves with the waves, and a flat surface changes no pixel; the
+// same of a calm water's fine ripples. Then what their passes cost at
 // 4112 × 2288, printed. With `TRILLION3D_CAUSTICS_SHOTS` naming a folder, each image is written there as PNG.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -30,14 +31,30 @@ test('waves draw a moving pattern of light on the floor, its mean and the shadow
   const result = (await runPageProof(PAGE, 'caustics', 'run')) as PageProofResult &
     Awaited<ReturnType<typeof run>>
   assertSoundProof(result)
-  const { instants, flatWater } = result
+  const { instants, flatWater, ripples, calm } = result
   instants.forEach(({ without, laid }, k) => {
     shoot(`instant-${k}-without`, without.image)
     shoot(`instant-${k}-laid`, laid.image)
   })
+  ripples.forEach(({ without, laid }, k) => {
+    shoot(`ripples-${k}-without`, without.image)
+    shoot(`ripples-${k}-laid`, laid.image)
+  })
+  const rippled = readInstants(ripples)
+  console.log(JSON.stringify({ rippled }, null, 2))
   const readings = readInstants(instants)
   console.log(JSON.stringify(readings, null, 2))
   assert.deepEqual(failuresOf(readings), [])
+  assert.deepEqual(
+    failuresOf(rippled),
+    [],
+    'the ripples of a calm water alone draw it, and slide it',
+  )
+  assert.ok(
+    !ripples[1]!.without.image.body.equals(calm.image.body),
+    'the ripples turn the surface: the floor seen through it bends',
+  )
+  assert.equal(calm.laid, 0, 'nothing is laid under a calm water without them')
   assert.equal(flatWater.laid.laid, 0, 'nothing is laid under a flat surface')
   assert.ok(
     flatWater.laid.image.body.equals(flatWater.without.image.body),
