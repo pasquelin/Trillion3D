@@ -407,24 +407,31 @@ export const tablesGroup = (res: PagedShadowResources, p: Pipelines) =>
     'pagedShadow.projection.pagedShadow',
   )
 
+/** The passes of the suns' disks for `layout`: over the opaque surfaces, and with `front` over the nearest translucent layer. */
+export const pagedShadowSunDisksStages = (
+  device: GPUDevice,
+  layout: PagedShadowLayout,
+  front = false,
+) => {
+  const p = pipelinesFor(device, layout)
+  const cuts = front ? (['opaque', 'front'] as const) : (['opaque'] as const)
+  return cuts.map((cut) => sunDisksPass(p, cut).pipeline)
+}
+
 /** The projection's pipelines for `layout` over the image's pixels: the suns' and the local lights'
  *  of the mask's `format` — prepared by the prepare step (`preparePagedShadowPipelines`), asked with the
  *  rest of a set's frame (`../frame/pagedShadowPipelines.ts`) —, and with `front` the suns' over the nearest translucent layer
- *  (`frontSunProjection.ts`), which the prepare step compiles where the translucent surfaces' shadow is traced; with `disks`, the pass
- *  of the suns' disks over each. */
+ *  (`frontSunProjection.ts`), which the prepare step compiles where the translucent surfaces' shadow is traced. */
 export const pagedShadowProjectionStages = (
   device: GPUDevice,
   layout: PagedShadowLayout,
   format: MaskFormat,
   front = false,
-  disks = false,
 ) => {
   const p = pipelinesFor(device, layout)
   return [
     sunsPipeline(p),
     localsPipeline(p, format).pipeline,
     ...(front ? [sunsPipeline(p, 'gbuffer', true)] : []),
-    ...(disks ? [sunDisksPass(p, 'opaque').pipeline] : []),
-    ...(disks && front ? [sunDisksPass(p, 'front').pipeline] : []),
   ]
 }
