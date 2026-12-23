@@ -1,0 +1,122 @@
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
+
+/**
+ * WHERE THE BENT RAY MEETS WHAT LIES UNDER THE WATER (`waterMet`), found on the copy of the scene's depth.
+ *
+ * The ray leaves the surface at the pixel's point and is followed under it, place after place of the image (`waterWay`), at most
+ * `WATER_READS` of them, `WATER_STRIDE` of the view's height apart where that many allow it. It first aims at a level bed as deep as
+ * the pixel's own read, then as deep as each place it reads: over a level bed, a shift of a stride at most takes one read.
+ * A place answers in one of three ways:
+ *  - what it shows lies farther than the ray, which goes on;
+ *  - what it shows lies just before the ray: it was met since the last place, and one more read refines where. An object standing in
+ *    the water is so shown once, bent from the surface on. One read as far as the bed drew it twice: its own pixels found it near and
+ *    left it in place, those beside it found the bed deep and read the object from afar;
+ *  - what it shows is out of the ray's sight, an object the ray passes well behind or one above the water: the ray goes on past it.
+ * What stands above the water is told by the depth of the level surface at the place read (`WaterWay.surface`), not at the pixel: an
+ * object farther than the pixel, but nearer than the water behind it, is out of the water and is never shown through it.
+ * Where the way ends out of sight, the read turns back (`waterBeside`). Every place is held inside the view (`waterHeld`).
+ */
+export const WATER_WAY_WGSL = wgslBlock(
+  'WATER_WAY_WGSL',
+  [WATER_COMMON_WGSL],
+  `// The least part of a ray that goes along the view: one nearly across it would have a path without end.
+const WATER_SLANT=0.05;
+// The most places the bent ray reads, the way across the image from one to the next, a share of the view's height, and how near the ray what
+// it met lies, a share of the depth under the surface.
+const WATER_READS:u32=12u;
+const WATER_STRIDE=1.0/180.0;
+const WATER_NEAR=0.01;
+// The pixel, its place in the view and the view's size; the surface's point, the way to the eye, its depth, the slope of it across the pixel,
+// and the part of the eye's ray that goes along the view.
+struct WaterEye{pixel:vec2f,uv:vec2f,size:vec2f,P:vec3f,V:vec3f,depth:f32,slope:f32,straight:f32,}
+// The bent ray some metres on: its place from the pixel's, the way to it, its depth, the depth of the level surface at that place, and how far on
+// the ray meets a level bed for each metre the bed's depth there passes that surface's.
+struct WaterWay{offset:vec2f,toward:vec3f,depth:f32,surface:f32,reach:f32,}
+struct WaterMet{behind:WaterBehind,offset:vec2f,toward:vec3f,}
+// The bent ray \`r\` as far as the bed the eye's own ray meets a metre past the surface. No longer than the most slanted one under still water.
+fn waterBentRay(V:vec3f,r:vec4f,ior:f32)->vec3f{return r.xyz*(V.y/max(-r.y,max(sqrt(max(0.0,1.0-1.0/(ior*ior))),1e-4)));}
+// How far in the view, a fraction of it, the ray \`ray\` ends from the surface's point \`P\` of the pixel.
+fn waterBend(pixel:vec2f,size:vec2f,P:vec3f,ray:vec3f)->vec2f{
+ let moved=uni.viewProj*vec4f(ray,0.0);
+ let w=dot(uni.clipW,vec4f(P,1.0))+moved.w;
+ if(w<=0.0){return vec2f(0.0);}
+ return (moved.xy-waterNdc(pixel,size)*moved.w)/w*vec2f(0.5,-0.5);
+}
+// \`offset\` held inside the view: whole up to half the room left toward the edge, then ever less, up to three quarters of it. The place read
+// still moves on with the pixel, up to the edge.
+fn waterHeld(uv:vec2f,offset:vec2f)->vec2f{
+ let room=select(uv-water.bounds.xy,water.bounds.zw-uv,offset>vec2f(0.0));
+ let share=min(abs(offset)/max(room,vec2f(1e-6)),vec2f(1e6));
+ let over=max(share-0.5,vec2f(0.0))*4.0;
+ return sign(offset)*room*(min(share,vec2f(0.5))+0.25*over/(1.0+over));
+}
+fn waterWay(e:WaterEye,bent:vec3f,along:f32)->WaterWay{
+ let offset=waterBend(e.pixel,e.size,e.P,bent*along);
+ let held=waterHeld(e.uv,offset);
+ // The way to what is read: between the eye's own ray and the bent one, by the share of the offset kept.
+ let toward=mix(-e.V,bent,max(dot(held,offset),0.0)/max(dot(offset,offset),1e-20));
+ let depth=e.depth+along*dot(water.depthRow.xyz,toward);
+ // The view's rays part from the eye, or run side by side in an orthographic view.
+ if(water.eye.w==0.0){return WaterWay(held,toward,depth,depth-along*e.straight,1.0/e.straight);}
+ let far=e.depth/e.straight;
+ return WaterWay(held,toward,depth,depth*far/(along+far),(along+far)/max(depth,1e-6));
+}
+// Whether the share \`share\` of the way \`way\` across the image shows something in the ray's sight: under the water, no nearer than the
+// ray by more than \`thick\`.
+fn waterSees(e:WaterEye,way:WaterWay,share:f32,thick:f32)->bool{
+ let read=waterBehind(e.uv+way.offset*share,mix(e.depth,way.surface,share),e.slope);
+ return any(read.weights!=vec4f(0.0))&&read.depth>=mix(e.depth,way.depth,share)-thick;
+}
+// The read where the way \`way\` ends out of the ray's sight: the last place before what hides it, then back over the bed by half of what
+// is left. On the pixel's side of it the bed goes on up to it: no read can give the bed it hides. Where something hides that place too,
+// the last one before the first.
+fn waterBeside(e:WaterEye,way:WaterWay,thick:f32)->WaterMet{
+ var free=0.0;
+ for(var stride=0.5;stride>0.005;stride*=0.5){if(waterSees(e,way,free+stride,thick)){free+=stride;}}
+ let back=1.5*free-0.5;
+ let share=select(free,back,waterSees(e,way,back,thick));
+ let offset=clamp(e.uv+way.offset*share,water.bounds.xy,water.bounds.zw)-e.uv;
+ return WaterMet(waterBehind(e.uv+offset,mix(e.depth,way.surface,share),e.slope),offset,mix(-e.V,way.toward,max(share,0.0)));
+}
+// Where the ray \`bent\` meets the scene, \`below\` how much deeper than the surface lies what the pixel itself shows.
+fn waterMet(e:WaterEye,bent:vec3f,below:f32)->WaterMet{
+ var met=WaterMet(WaterBehind(0.0,vec4f(0.0),vec4f(0.0)),vec2f(0.0),-e.V);
+ var along=0.0;
+ var place=vec2f(0.0);
+ var before=below;
+ var hidden=false;
+ var thick=0.0;
+ var to=below/e.straight;
+ var way=waterWay(e,bent,to);
+ for(var left=WATER_READS;left>0u;left--){
+  let count=clamp(ceil(length((way.offset-place)*e.size)/(e.size.y*WATER_STRIDE)),1.0,f32(left));
+  var next=to;
+  if(count>1.0){next=along+(to-along)/count;way=waterWay(e,bent,next);}
+  let read=waterBehind(e.uv+way.offset,way.surface,e.slope);
+  let past=way.depth-read.depth;
+  let near=WATER_NEAR*(way.depth-way.surface);
+  thick=max((next-along)*dot(water.depthRow.xyz,way.toward),near);
+  hidden=!any(read.weights!=vec4f(0.0))||past>select(thick,near,hidden);
+  if(hidden){
+   if(count<=1.0){return waterBeside(e,way,thick);}
+  }else{
+   met=WaterMet(read,way.offset,way.toward);
+   if(abs(past)<=near){return met;}
+   if(past>0.0){
+    let finer=waterWay(e,bent,mix(along,next,before/(before+past)));
+    let again=waterBehind(e.uv+finer.offset,finer.surface,e.slope);
+    if(any(again.weights!=vec4f(0.0))&&abs(finer.depth-again.depth)<past){met=WaterMet(again,finer.offset,finer.toward);}
+    return met;
+   }
+   before=-past;
+   to=max(next,(read.depth-way.surface)*way.reach);
+  }
+  along=next;
+  place=way.offset;
+  way=waterWay(e,bent,to);
+ }
+ return met;
+}
+`,
+)

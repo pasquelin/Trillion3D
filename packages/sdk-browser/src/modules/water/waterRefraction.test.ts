@@ -171,6 +171,36 @@ test('the bed moves without a jump as a wave turns its back to the eye', () => {
   }
 })
 
+// A pole planted in half a metre of still water, leaning to the right as it goes down, seen from 30° above.
+const POLE = { x: 0.13, z: -6.5, lean: -0.27, half: 0.025, top: 1.2 }
+const POLE_SHOT: Shot = { depth: 0.5, pitch: 30, display: [1920, 1080], pole: POLE }
+
+for (const [how, wave] of [
+  ['still water', {}],
+  ['a wave that leans toward the eye', { lean: 8, turn: 90 }],
+  ['a wave that leans aside', { lean: 8, turn: 200 }],
+] as const)
+  test(`an object planted in the water is shown once, where the law bends it, under ${how}`, () => {
+    let under = 0
+    for (let y = 470; y < 640; y += 8) {
+      let off = 0
+      for (let x = 900; x < 1010; x++) {
+        const shot = { ...POLE_SHOT, ...wave, at: [(x + 0.5) / 1920, (y + 0.5) / 1080] },
+          { pole, above, covered, meets } = seen(shot)
+        if (covered) continue
+        assert.ok(above < 1e-3, `(${x}, ${y}) shows ${above} of the pole above the water`)
+        if (meets) under++
+        if (pole > 0.5 !== meets) off++
+      }
+      // Seven pixels wide: its two edges may each round by a pixel, never a copy beside it.
+      assert.ok(
+        off <= 3,
+        `row ${y}: ${off} pixels show the pole where it is not, or the bed where it is`,
+      )
+    }
+    assert.ok(under > 20, `the pole is seen under the water by ${under} pixels`)
+  })
+
 test('the light the surface reflects is not let in: what lies behind loses it, by the share the composite adds', () => {
   const under = (shot: Partial<Shot>) => seen({ depth: 2, pitch: 45, fresnel: 0.6, ...shot }).light
   assert.ok(Math.abs(under({ fresnel: 0 }) - 1) < 1e-6, 'the bed is seen whole through clear water')
