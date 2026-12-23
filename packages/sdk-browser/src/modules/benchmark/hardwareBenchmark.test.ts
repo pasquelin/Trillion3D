@@ -48,7 +48,7 @@ test('the processor tests run in the worker, each run timed there, and its index
     needs(worker, device),
   )
   assert.equal(worker.posted, 4, 'two runs of each test')
-  const steps = [(100 * 0.02561) / 0.05, (100 * 0.0286) / 0.05]
+  const steps = [(100 * 0.0123) / 0.05, (100 * 0.0264) / 0.05]
   assert.deepEqual(result.cpuSteps, steps)
   assert.ok(Math.abs(result.cpuIndex! - (steps[0] + 1.5 * steps[1]) / 2.5) < 1e-9)
   assert.equal(result.gpuIndex, null, 'no GPU timestamps: no graphics index')
@@ -284,7 +284,7 @@ test('a device too slow for the stepped work in its bound measures at the work t
   const { result, runs, worker } = await timedRun(clock, 100, 5)
   assert.ok(clock.now <= BENCHMARK_MILLISECONDS, `${clock.now} ms`)
   assert.equal(worker.posted, 8, 'four runs of each processor test in its 750 ms, not ten')
-  assert.deepEqual(result.cpuSteps, [(100 * 0.02561) / 0.05, (100 * 0.0286) / 0.05])
+  assert.deepEqual(result.cpuSteps, [(100 * 0.0123) / 0.05, (100 * 0.0264) / 0.05])
   assert.ok(runs[0].iterations < 70, 'the probe cut to its third')
   assert.ok(runs[1].scale < 1000 && Number.isInteger(runs[1].scale), `scale ${runs[1].scale}`)
   assert.ok(runs[1].iterations >= 3, `${runs[1].iterations} iterations`)

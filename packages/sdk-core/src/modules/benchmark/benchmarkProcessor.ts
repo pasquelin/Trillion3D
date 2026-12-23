@@ -8,7 +8,7 @@ const f = Math.fround
 
 /** The pieces a run is timed in, of equal work: a few milliseconds each, less than a busy system
  *  leaves a thread the processor for, so that some piece runs whole on it. */
-const PIECES = 8
+const PIECES = 16
 
 /** The random stream from `seed`: a linear congruence, each draw a fraction in [0, 1)
  *  from the top 23 bits. */

@@ -38,16 +38,16 @@ test('slowed runs mixed with a few right ones read the right index, and keep the
 })
 
 /** The runs of a machine of index `index`, as a clock of `step` seconds reads their pieces; `busy`,
- *  four pieces out of five lose the processor for 40 ms. The pieces, eight a run, start anywhere in a
+ *  four pieces out of five lose the processor for 40 ms. The pieces, sixteen a run, start anywhere in a
  *  step, and the first ten runs are the first test's. */
 function readBy(step: number, index: number, busy: boolean) {
   let at = 0
   return (run: number) => {
     at += 0.0007
     const method = CPU_METHODS[run < 10 ? 0 : 1]
-    return Array.from({ length: 8 }, (_, piece) => {
+    return Array.from({ length: 16 }, (_, piece) => {
       const from = Math.floor(at / step)
-      at += (method.indexTime * 100) / index / 8 + (busy && (run + piece) % 5 ? 0.04 : 0)
+      at += (method.indexTime * 100) / index / 16 + (busy && (run + piece) % 5 ? 0.04 : 0)
       return (Math.floor(at / step) - from) * step
     })
   }
