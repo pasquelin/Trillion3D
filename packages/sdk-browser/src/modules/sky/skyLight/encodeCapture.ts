@@ -1,3 +1,5 @@
+import { readViewProbeSetting } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { heldRayIntensity } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { skyLightCubeWidth } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { cloudSeparatesAir } from '../../../../../sdk-core/src/modules/sky/clouds.ts'
@@ -19,10 +21,12 @@ import { sceneShownFog } from '../../../frame/render/fogSettings.ts'
 import { skyMeshesOf } from '../frame/encodeSkyMeshes.ts'
 import { capturePreExposure } from '../../../frame/render/skyLightFog.ts'
 import {
+  effectiveSkyLightColor,
   makesCapture,
   replaceCapture,
   settleCaptures,
   skyLightStateOf,
+  type SkyLightSource,
   type SkyLightState,
 } from '../../../frame/render/skyLightState.ts'
 import { skyBackdropWanted } from '../frame/skyBackdrop.ts'
@@ -106,6 +110,18 @@ function airOf(rt: WebgpuPagesRuntime, state: SkyLightState) {
   return { air, fog: fog(), atmosphere: false }
 }
 
+/** The cap of the light a mirror's surfaces read (`cappedIrradiance.ts`), rewritten in place. */
+const rayCap: [number, number, number] = [0, 0, 0]
+
+/** The light's colour over the intensity a view probe's ray is held to, a mirrored view's pre-exposure being 1; none in a scene without a mirror. */
+function rayCapOf(rt: WebgpuPagesRuntime, source: SkyLightSource) {
+  if (!rt.context.scenePlanarReflection?.count) return undefined
+  const colour = effectiveSkyLightColor(source, true, capturePreExposure(rt))
+  const most = heldRayIntensity(readViewProbeSetting(rt, 'viewProbeMaxRayIntensity'))
+  for (let c = 0; c < 3; c++) rayCap[c] = colour[c]! / most
+  return rayCap
+}
+
 /** This image's inputs of the capture; none where there is no light. */
 function inputsOf(rt: WebgpuPagesRuntime, state: SkyLightState): SkyLightInputs | undefined {
   const { source } = state,
@@ -116,6 +132,7 @@ function inputsOf(rt: WebgpuPagesRuntime, state: SkyLightState): SkyLightInputs 
     part: source.part,
     width: skyLightCubeWidth(source.part, gpu.device.limits.maxTextureDimension2D),
     preExposure: capturePreExposure(rt),
+    rayCap: rayCapOf(rt, source),
     frame: rt.run.frame,
     // What the faces read of the lights: the air, its suns — whichever field, their slices —, the
     // fog and its sun; never a lamp, nor the exposure or the finish laid on the image after.
