@@ -216,6 +216,13 @@ export const waterSeparates = (rt: {
   readThinWaterSetting(rt, 'thinWaterShadersSupportFieldShadow') ||
   readThinWaterSetting(rt, 'thinWaterShadersSupportPagedShadowFiltering')
 
+/** Whether the sun's shadow on the water is asked of the classic distance-field cascade: the scene has fields, the programs hold the
+ *  field shadow and its switch is on, each setting read alone. */
+export const waterFieldAsked = (rt: WebgpuPagesRuntime) =>
+  !!rt.distanceFields &&
+  readThinWaterSetting(rt, 'thinWaterShadersSupportFieldShadow') &&
+  readThinWaterSetting(rt, 'thinWaterFieldShadow')
+
 /** The water targets of the image, at the size of the scene's depth — the render targets' own, which the
  *  water's passes attach beside theirs and whose whole extent the water's depth copies (`copySceneDepth`) —,
  *  made or remade when it moves or the setting's factor does (`thinWaterRefractionDownsample`). */

@@ -42,6 +42,7 @@ export {
   disposeWaterTargets,
   waterDepthMarked,
   waterDepthPrepassWanted,
+  waterFieldAsked,
   waterSeparates,
   waterWanted,
   type WaterTargets,

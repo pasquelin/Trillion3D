@@ -14,6 +14,7 @@ import {
   writeWaterParams,
 } from './waterGroups.ts'
 import {
+  waterFieldAsked,
   waterTargetsOf,
   waterWanted,
   type WaterSettings,
@@ -151,12 +152,7 @@ function readyWater(rt: WebgpuPagesRuntime, device: GPUDevice) {
     readThinWaterSetting(rt, 'thinWaterPagedShadowFiltering')
   )
     shadows?.waterSunLayer(rt, device)
-  if (
-    rt.distanceFields &&
-    readThinWaterSetting(rt, 'thinWaterShadersSupportFieldShadow') &&
-    readThinWaterSetting(rt, 'thinWaterFieldShadow')
-  )
-    shadows?.forwardFieldSun(rt, device)
+  if (waterFieldAsked(rt)) shadows?.forwardFieldSun(rt, device)
 }
 
 /** The frame of water of this image, or none where the image draws no water, shows none (`waterShown`) or lacks what it needs. */
