@@ -35,6 +35,7 @@ import { clearHairTiles, encodeHairTiles, tilePipelines } from './tilesPass.ts'
 import { encodeTransmittance, transmittancePipelines } from './transmittancePass.ts'
 import { writeHairInstanceBlock, writeHairViewBlock, type HairRadii } from './visibilityBlocks.ts'
 import {
+  HAIR_NODE_ROOM_MAX,
   HAIR_MAX_DRAWN,
   hairMeanSampleCount,
   hairMinRadiusAtDepth1,
@@ -245,6 +246,18 @@ function drawnMembers(
   return true
 }
 
+/** @internal Why an image has no room for every sample it asks, `most` at the most: past what a pixel's descriptor names where that is the
+ *  bound, past one binding of the device below it. */
+export function hairRoomRefusal(most: number, forward: boolean) {
+  const bound =
+    most === HAIR_NODE_ROOM_MAX
+      ? `the ${most} samples a pixel's descriptor names`
+      : `the ${most} samples one binding of the device holds`
+  return forward
+    ? `the instances drawn hold more control points than ${bound}: the pieces of strands past them are not drawn`
+    : `the image asks room for more than ${bound}: the pixels past them hold none`
+}
+
 /**
  * Takes what an image of the strands needs, or nothing: the instances drawn (those the macro groups
  * hold that the view sees, each with the rank of its macro group, the first `HAIR_MAX_DRAWN` alone),
@@ -293,15 +306,7 @@ function acquire(
   for (const member of members) if (!member.group.tangentsWritten) return undefined
   const asked = forward ? forwardNodeCount(members) : hairNodeCapacity(rect, mean)
   const most = hairNodeRoomMost(device.limits)
-  if (asked > most)
-    tellHairOnce(
-      gpu,
-      'room',
-      forward
-        ? `the instances drawn hold more than the ${most} control points one binding of the device holds: the pieces of strands past them are not drawn`
-        : `the image asks room for more than the ${most} compacted samples a pixel's descriptor names and one binding of the device holds: the pixels past them hold none`,
-      fail,
-    )
+  if (asked > most) tellHairOnce(gpu, 'room', hairRoomRefusal(most, forward), fail)
   const demand = imageDemand
   demand.size = size
   demand.allocated = inputs.allocated

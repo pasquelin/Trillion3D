@@ -104,8 +104,8 @@ function makeForward(
  *  numbers alone, the image's own once it wrote them. */
 const imageLayout = frameRecord(blankForwardLayout())
 
-/** The forward raster's resources for this image, kept or made, with its layout and parameters of the image; none (said once) where the device refuses them. */
-function ensureForwardResources(
+/** @internal The forward raster's resources for this image, kept or made, with its layout and parameters of the image; none (said once) where the device refuses them. */
+export function ensureForwardResources(
   device: GPUDevice,
   gpu: HairViewGpu,
   record: HairViewRecord,
