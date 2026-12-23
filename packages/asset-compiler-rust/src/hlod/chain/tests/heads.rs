@@ -266,3 +266,42 @@ fn a_wide_chain_is_paged_by_reach_then_by_place() {
     );
     assert!(pages > 8, "index pages over the cells' pages");
 }
+
+/// Behaviour: where the finest grid reaches past the coarser ones over it, the page of a cell is still
+/// asked for wherever the pages of the cells under it are: its range is no shorter, its box holds
+/// theirs.
+#[test]
+fn a_page_reaches_wherever_the_pages_under_its_cells_do() {
+    let mut tree = wide_chain();
+    for node in tree.iter_mut().filter(|node| node.level == 0) {
+        node.seen_from = 5000.0;
+    }
+    let mut entries: Vec<_> = (0..tree.len())
+        .map(|cell| Entry {
+            counts: [0, 0, 0, 0, 0, 0],
+            ..entry(cell, 64 * cell)
+        })
+        .collect();
+    cell_entry::count_children(&mut entries, &tree);
+    let mut bin = vec![0; 64 * tree.len()];
+    let (table, _) = cell_index::with_index(&mut bin, (&tree, &entries), &ChainObjects::default())
+        .expect("indexed");
+    let (_, _, index) = index_of(&table, &bin);
+    let mut page_of = vec![(0.0, vec![]); tree.len()];
+    for page in (index.slots.iter()).filter(|s| s["kind"] == json!(2)) {
+        let bounds: Vec<f64> = serde_json::from_value(page["bounds"].clone()).expect("a box");
+        for cell in page["listed"].as_array().expect("cells") {
+            page_of[number(cell)] = (page["range"].as_f64().expect("a range"), bounds.clone());
+        }
+    }
+    for (cell, node) in tree.iter().enumerate() {
+        let Some(parent) = node.parent else { continue };
+        let (range, outer) = &page_of[parent];
+        assert!(
+            range >= &node.seen_from,
+            "cell {cell}'s range, {parent}'s page"
+        );
+        let holds = |k| outer[k] <= node.shown[k] && outer[3 + k] >= node.shown[3 + k];
+        assert!((0..3).all(holds), "cell {cell}'s bounds, {parent}'s page");
+    }
+}
