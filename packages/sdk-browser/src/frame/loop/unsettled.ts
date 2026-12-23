@@ -146,8 +146,9 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   const probes = litProbes(rt)
   if (probes ? probes.working : bounce.wanted && !bounce.probes && bounce.pending && !bounce.reason)
     mask |= BIT.bounceProbes
-  // The translucent light volume's own cache closes its series the same way.
-  if (probes && bounce.translucency?.probes?.working) mask |= BIT.bounceProbes
+  // The translucent light volume's own cache closes its series the same way, unless it rests: no image works it.
+  if (probes && !bounce.translucency?.rest && bounce.translucency?.probes?.working)
+    mask |= BIT.bounceProbes
   // Deformation advances its own temporal history; its answers serve `frame`'s update alone.
   if (vis.deformation?.frame.pending(frame)) mask |= BIT.deforming
   // The fog's volume blends its history in over images: a still view draws till it is whole.

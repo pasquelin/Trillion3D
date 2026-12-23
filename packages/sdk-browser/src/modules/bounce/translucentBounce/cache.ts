@@ -4,7 +4,13 @@ import type { TranslucentBounceValues } from '../../../../../sdk-core/src/contra
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { WebgpuBounceState } from '../../../frame/backend/state/bounce.ts'
 import { createMarkSurface } from '../../../lighting/bounce/pool/marks.ts'
-import { encodeHeldProbes, idleExpired, startHeldProbes, type ProbeFrame } from '../probes/hold.ts'
+import {
+  KEEP_IMAGES,
+  encodeHeldProbes,
+  idleExpired,
+  startHeldProbes,
+  type ProbeFrame,
+} from '../probes/hold.ts'
 import { viewProbeSettingsOf } from '../../../lighting/bounce/screen/settingsOf.ts'
 import {
   translucentBounceEndDistanceOf,
@@ -12,6 +18,7 @@ import {
   wanted,
 } from '../../../lighting/translucentBounce/settings.ts'
 import { translucentBounceMarkers } from './marker.ts'
+import { volumeRests } from './rest.ts'
 import {
   retireTranslucencyCache,
   type TranslucencyCacheHold,
@@ -33,6 +40,7 @@ const newHold = (): TranslucencyCacheHold => ({
   probes: undefined,
   key: undefined,
   idle: 0,
+  rest: 0,
   followed: { screen: undefined, inputs: new Float64Array(INPUTS) },
   shape: undefined,
   shapeKey: undefined,
@@ -100,7 +108,9 @@ const keyOf = (shape: BounceShape) =>
  * its levels follow the eye, the cells the volume marked last image (the mark alone: no image surface marks here) take probes, and the maps
  * of the probes queued are traced after (`flushTranslucencyCache`). Made again, off the frame, when the volume's settings changed its shape;
  * given back after `KEEP_IMAGES` images the volume did not want it. A great change of the lighting (`bounce.historyLost`) discards what it
- * holds; a change of the lights restarts its series (`restartTranslucencyCache`).
+ * holds; a change of the lights restarts its series (`restartTranslucencyCache`). At
+ * rest (`volumeRests`) it is made and kept, not worked: past `KEEP_IMAGES` images of it, the probes hold the light of a scene that was, and
+ * the image it starts again in traces all those it reads, at no budget.
  */
 export function encodeTranslucencyCache(
   rt: WebgpuPagesRuntime,
@@ -134,6 +144,9 @@ export function encodeTranslucencyCache(
       )
   }
   if (!hold.probes) return
+  if (volumeRests(rt, v)) return void hold.rest++
+  if (hold.rest >= KEEP_IMAGES) hold.probes.discard()
+  hold.rest = 0
   hold.surface.markers = translucentBounceMarkers(rt, 'own')
   encodeHeldProbes(rt, encoder, hold.probes, hold.surface, frame)
 }

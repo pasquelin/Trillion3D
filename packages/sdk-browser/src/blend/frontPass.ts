@@ -5,7 +5,7 @@ import { CAUSE } from '../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { readHizSetting } from '../../../sdk-core/src/contracts/hizOptions.ts'
 import { blendItemsGroup } from './itemsGroup.ts'
-import { waterFrontOf, frontRipplesGroup, onlyWaterUnseen } from '../modules/water/engine.ts'
+import { waterFrontOf, frontRipplesGroup } from '../modules/water/engine.ts'
 import { encodeFrontRuns } from './frontRuns.ts'
 import { lightsFrontLayer } from '../modules/sampledLights/engine.ts'
 import {
@@ -235,8 +235,6 @@ export function encodeFrontPass(
     hiz = vis.gpuHiz
   if (!hiz || !gpu.depthTexture || !blendState.runCount) return
   if (reflection?.front.drawn === frontStamp(run.frame)) return
-  // Transparents that are all a water out of view cover no pixel of the layer.
-  if (onlyWaterUnseen(rt)) return
   const read = frontOutputsOf(rt)
   if (!read || !reflection || !vis.blendPipelines) return
   const { outputs, traced, normalsOnly, shaded } = read

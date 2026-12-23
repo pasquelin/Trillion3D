@@ -19,8 +19,10 @@ const grown = new Float64Array(BOX_VALUES)
 
 /** @internal Whether the frustum `planes` may hold a pixel of the surface: its box where its waves may carry it (`readWavedBox`), or any
  *  where no box holds it. */
-export function surfaceInView(item: WaterItem, planes: Float64Array) {
-  if (notDrawn(item)) return false
+export const surfaceInView = (item: WaterItem, planes: Float64Array) =>
+  !notDrawn(item) && boxInView(item, planes)
+
+function boxInView(item: WaterItem, planes: Float64Array) {
   if (outgrowsBox(item) || !readWavedBox(item, grown, 0)) return true
   return !frustumExcludesBox(
     planes,
@@ -48,12 +50,33 @@ function anySurfaceInView(rt: WebgpuPagesRuntime) {
 /** Whether this image draws the water's passes, as far as its camera goes: the water is wanted (`waterWanted`) and in view. */
 export const waterShown = (rt: WebgpuPagesRuntime) => waterWanted(rt) && anySurfaceInView(rt)
 
-/** Whether every transparent the image would draw is a water it does not show: nothing of them covers a pixel. The waters a class move
- *  retired are left out of both counts. */
-export function onlyWaterUnseen(rt: WebgpuPagesRuntime) {
+/** Whether every transparent the pass draws is a water, and there is one. The waters a class move retired are left out of both counts. */
+function onlyWater(rt: WebgpuPagesRuntime) {
   if (!waterWanted(rt)) return false
   const { waterItems } = rt.blendState
   let waters = 0
   for (let k = 0; k < waterItems.length; k++) if (!waterItems[k]!.retired) waters++
-  return waters === drawnBlendItems(rt.blendState) && !anySurfaceInView(rt)
+  return waters > 0 && waters === drawnBlendItems(rt.blendState)
+}
+
+/** Whether every transparent the image would draw is a water it does not show: nothing of them covers a pixel, and the image is the one
+ *  without them. The one question that leaves the transparents' passes out (`prepareBlend`). */
+export const onlyWaterUnseen = (rt: WebgpuPagesRuntime) => onlyWater(rt) && !anySurfaceInView(rt)
+
+const FAR = new Float64Array(FRUSTUM_PLANE_VALUES)
+const FAR_SIZE = [0, 0]
+
+/** As `onlyWaterUnseen`, for what an image makes that the next ones read: every water lies more than `margin` pixels outside the image,
+ *  one that is hidden (`notDrawn`) judged where it would show, as it may at the next image. */
+export function onlyWaterFar(rt: WebgpuPagesRuntime, margin: number) {
+  if (!onlyWater(rt)) return false
+  const { waterItems } = rt.blendState,
+    { targetSize } = rt.gpu
+  // `jitteredFrustumPlanes` widens by half a pixel a side: of a pixel `2 * margin` wide here.
+  FAR_SIZE[0] = targetSize[0] / (2 * margin)
+  FAR_SIZE[1] = targetSize[1] / (2 * margin)
+  const planes = jitteredFrustumPlanes(FAR, rt.run.gate.cam.viewProjection, FAR_SIZE)
+  for (let k = 0; k < waterItems.length; k++)
+    if (!waterItems[k]!.retired && boxInView(waterItems[k]!, planes)) return false
+  return true
 }
