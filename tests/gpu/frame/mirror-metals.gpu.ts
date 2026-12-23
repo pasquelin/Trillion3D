@@ -18,6 +18,8 @@ const APART = 16
 const REDDER = 60
 /** The levels of 255 the ball's blue may stand over its red in a room of white walls: the sky's stands about ninety over. */
 const NEUTRAL = 30
+/** The levels of 255 the ball in the mirror may stand over the traced one in that room: it holds the walls' light blurred, no more of it. */
+const BRIGHTER = 40
 
 let readings: Promise<Readings> | undefined
 async function readingOf(name: keyof Readings) {
@@ -59,4 +61,10 @@ test('in a closed room lit by a lamp under a daylight sky it holds the walls’ 
     assert.ok(ball[0]! > APART, `${name}: ${ball}, black`)
     assert.ok(ball[2]! - ball[0]! < NEUTRAL, `${name}: ${ball}, the sky's blue`)
   }
+  // A channel at its highest tells no blue from white: the level is held too.
+  for (const c of [0, 1, 2])
+    assert.ok(
+      room.ball[c]! < traced.ball[c]! + BRIGHTER,
+      `room: ${room.ball}, over the traced ${traced.ball}`,
+    )
 })

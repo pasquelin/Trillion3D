@@ -54,8 +54,8 @@ const LEAN_SINE = 0.866
  *
  * The sky's image knows no wall. Where the view probes gathered the light at the pixel, the sky — it alone, never the captures — is weighed by what they
  * found of it (`planarSkySeen`): the irradiance they give over the open sky's (`planarOpenSky`), half of it counting as a whole sky, as a wall over an open
- * ground sees half of it. What the sky loses is given to the probes' rough light, here: the lighting's holds the captures too, and would count them twice. Four rooms still show the
- * sky, a cube capture placed in them the remedy: one lit as strongly as the open sky would, one whose walls and sky both pass the intensity a ray is held to
+ * ground sees half of it, a quarter as none: the lamps of a closed room give their share too, and a tenth of a daylight sky outshines its walls. What the sky loses is given to the probes' rough light, here: the lighting's holds the captures too, and would count them twice. Four rooms still show the
+ * sky, a cube capture placed in them the remedy: one lit over a quarter as strongly as the open sky would, one whose walls and sky both pass the intensity a ray is held to
  * (a world in real lux), one under a sky lit from one side, on the few normals turned from it, and any while the global illumination is the screen's.
  */
 export const PLANAR_ENVIRONMENT_CODE = wgslProgram(
@@ -90,7 +90,7 @@ fn planarSkySeen(coord:vec2i,V:vec3f)->vec4f{
  let N=normalize(surface.xyz);
  // A sky dark all round the normal has nothing to show, whatever lone direction shines: the lobe is the probes'.
  let open=planarOpenSky(N);
- let seen=select(0.0,saturate(2.0*luminance(unpackLight(words.x))/open),open>1e-6);
+ let seen=select(0.0,smoothstep(0.25,0.5,luminance(unpackLight(words.x))/open),open>1e-6);
  return vec4f((1.0-seen)*unpackLight(words.y)*screenSpecularOcclusionOf(words,N,V,surface.w),seen);
 }
 /** The light of the pixel's lobe, a coat's or the base's: the captures whole, then, in the share they leave, the sky seen and the probes' light. */
