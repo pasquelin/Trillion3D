@@ -2,12 +2,11 @@
 // whichever path leads there, never for what the page asked itself nor while the shadows module is off.
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
-import { quality } from './quality.fixture.ts'
+import { quality, settle } from './quality.fixture.ts'
 import { benchmarkResult } from '../../modules/benchmark/kit.fixture.ts'
 import type { WorldQualityOptions } from './quality.ts'
 
 const SLOW = benchmarkResult(5, 200)
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 /** A world's quality whose benchmark finds a slow processor, its answer landed: what it said, and
  *  its `shadowQuality`. */
