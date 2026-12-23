@@ -3,6 +3,7 @@
 // world without water fetches none of the code.
 import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { samplesSuns } from '../../sampledLights/engine.ts'
 import { waterWanted } from '../waterTargets.ts'
 import type { planImageCaustics } from './causticsPass.ts'
 
@@ -19,6 +20,7 @@ export const planWaterCaustics: Plan = (rt, device, cam, projection, lights) => 
   if (waterCausticsOn(rt)) lent?.(rt, device, cam, projection, lights)
 }
 
-/** Whether the sun's pass holds the read of the caustics (`ContractKey.caustics`): asked for, over water the view may draw. */
+/** Whether the sun's pass holds the read of the caustics (`ContractKey.caustics`): asked for, over water the view may draw,
+ *  its suns lit by that pass: the sampled lighting reads no caustics (`samplesSuns`). */
 export const waterCausticsOn = (rt: WebgpuPagesRuntime) =>
-  !!readThinWaterSetting(rt, 'thinWaterCaustics') && waterWanted(rt)
+  !!readThinWaterSetting(rt, 'thinWaterCaustics') && waterWanted(rt) && !samplesSuns(rt)

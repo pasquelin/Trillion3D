@@ -44,6 +44,20 @@ test('the meshes one water carries are one body; the nearest water of the view i
   assert.equal(plan.map[M.slices + 3], 5, 'down to the deepest part')
 })
 
+test('a camera out in space plans windows of a bounded width', () => {
+  for (const height of [3.9e5, 4e5, 1e9]) {
+    const plan = emptyPlan()
+    assert.equal(
+      planCaustics(
+        plan,
+        lookDown([sheet([-1e9, 0, -1e9, 1e9, 0, 1e9], wavesAt(0))], [0, height, 0]),
+      ),
+      true,
+    )
+    assert.ok(Number.isFinite(plan.map[M.windows + 2]!), `${height}`)
+  }
+})
+
 test('a camera that moves less than a quad of the grid leaves the map as it was drawn', () => {
   const waves = wavesAt(0)
   const at = (x: number) => {

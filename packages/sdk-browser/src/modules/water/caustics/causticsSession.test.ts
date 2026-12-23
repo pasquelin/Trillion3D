@@ -9,6 +9,7 @@ import { DEFERRED_BINDINGS } from '../../../lighting/deferred/bindings.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { blendNodeOf } from '../../../placement/hidden.ts'
 import { madeAlive } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { waterBytes } from '../waterBytes.ts'
 import { loadWaterCode } from '../kit.fixture.ts'
 import { waterSession } from '../waterSession.fixture.ts'
 import { wavesAt } from './plan.fixture.ts'
@@ -109,5 +110,14 @@ test('the water out of the image, or its sun not projected, for a moment: the ma
       .slice(made)
       .filter(({ label }) => label?.startsWith(WATER_CAUSTICS_PASS))
     assert.equal(again.length, 0, 'made once')
+  })
+})
+
+test('the map is counted once, with its view', async () => {
+  await passesOf({ thinWaterCaustics: true }, true, ({ rt, rules }) => {
+    const counted = waterBytes(rt, 640, 640)
+    assert.ok(counted > 0)
+    rules.setThinWater('thinWaterCaustics', false)
+    assert.equal(waterBytes(rt, 640, 640), counted)
   })
 })

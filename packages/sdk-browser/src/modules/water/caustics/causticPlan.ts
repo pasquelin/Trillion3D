@@ -48,6 +48,8 @@ export interface CausticView {
 const LEAST_FALL = 0.05
 /** Metres from the camera to the middle of the water under which the near window keeps its least width. */
 const NEAR_DISTANCE = 6
+/** The most times past it the windows widen by: 393 km, where the pattern is under any pixel. */
+const MOST_AWAY = 2 ** 16
 /** Metres of water the windows are centred for: the floor whose lines are sharp. */
 const SHALLOW = 4
 /** The share of its width a window is pushed ahead of the camera. */
@@ -177,7 +179,7 @@ function writeWindows(
   origin: Float64Array,
 ) {
   // By steps of a half octave: wide enough to hold what a camera sees of the floor, and no wider than its lines ask.
-  const away = Math.abs(cam.eye[1]! - level) / NEAR_DISTANCE
+  const away = Math.min(Math.abs(cam.eye[1]! - level) / NEAR_DISTANCE, MOST_AWAY)
   const near = CAUSTIC_NEAR_WIDTH * Math.sqrt(nextPow2(away * away))
   for (let window = 0; window < CAUSTIC_WINDOWS; window++) {
     const width = near * CAUSTIC_FAR_SCALE ** window,

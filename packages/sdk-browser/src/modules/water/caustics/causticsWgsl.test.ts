@@ -11,6 +11,10 @@ import { causticDrawShader, causticReachShader } from './causticsWgsl.ts'
 import {
   CAUSTIC_MAP_AT as M,
   CAUSTIC_QUADS,
+  CAUSTIC_REACH_AT,
+  CAUSTIC_REACH_KEPT,
+  CAUSTIC_REACH_STEP,
+  CAUSTIC_REACH_WORDS,
   CAUSTIC_VIEW_AT as V,
   CAUSTIC_WINDOWS,
 } from './layout.ts'
@@ -139,7 +143,9 @@ function shareOf(held: V4, water = planned(), used = 15) {
     {
       causticMap: water.causticMap,
       causticView: water.causticView,
-      causticReach: Uint32Array.from({ length: 18 }, (_, k) => (k < 16 ? 0 : used)),
+      causticReach: Uint32Array.from({ length: CAUSTIC_REACH_WORDS }, (_, k) =>
+        k < 16 ? 0 : used,
+      ),
       causticTexture: 0,
       causticLinear: 0,
       textureSampleLevel: (_t: unknown, _s: unknown, _uv: V2, layer: number, level: number) => {
@@ -196,7 +202,7 @@ test('two slices blended keep the contrast a single one shows; a slice not drawn
 test('an image draws the slices its floor lies between, in the window it reads, and no other', () => {
   const water = planned()
   const marked = (depth: number, x = 0) => {
-    const reach = new Uint32Array(18)
+    const reach = new Uint32Array(CAUSTIC_REACH_WORDS)
     const { csCausticMark, csCausticList } = shaderRun<{
       csCausticMark(id: number[]): void
       csCausticList(): void
@@ -226,6 +232,35 @@ test('an image draws the slices its floor lies between, in the window it reads, 
   assert.deepEqual(marked(2, 5.9)[1], [0, 1], 'past the near window, the far one')
 })
 
+test('what one pixel of a square shows lights its slices within a round of images, and they do not blink', () => {
+  const water = planned(),
+    reach = new Uint32Array(CAUSTIC_REACH_WORDS)
+  const thin = [5, 2]
+  let shows = true
+  const { csCausticMark, csCausticList } = shaderRun<{
+    csCausticMark(id: number[]): void
+    csCausticList(): void
+  }>(causticReachShader(), ['csCausticMark', 'csCausticList'], {
+    causticMap: water.causticMap,
+    causticView: { ...water.causticView, rect: [0, 0, 8, 8], size: [8, 8], toScene: 0 },
+    causticReach: reach,
+    causticPoint: (pixel: number[]) =>
+      shows && pixel[0] === thin[0] && pixel[1] === thin[1] ? [0, -6, 0, 1] : [0, 0, 0, 0],
+    causticDepth: 0,
+  })
+  const images = (count: number) =>
+    Array.from({ length: count }, () => {
+      reach.fill(0, CAUSTIC_REACH_AT.used, CAUSTIC_REACH_AT.used + CAUSTIC_WINDOWS)
+      csCausticMark([0, 0, 0])
+      csCausticList()
+      return reach[CAUSTIC_REACH_AT.used]
+    })
+  images(CAUSTIC_REACH_STEP ** 2)
+  assert.deepEqual(new Set(images(300)), new Set([3]))
+  shows = false
+  assert.equal(images(CAUSTIC_REACH_KEPT + 1).at(-1), 0, 'let go once nothing shows them')
+})
+
 test('no program mixes a shift with a bitwise operator without parentheses, which a device refuses', () => {
   const operand = String.raw`[\w.]+(?:\([^()]*\)|\[[^\]]*\])?`
   const mixed = new RegExp(
@@ -248,7 +283,7 @@ test('the sun the caustics are made for is multiplied by them, at a point of the
       {
         causticMap: water.causticMap,
         causticView,
-        causticReach: new Uint32Array(18).fill(15),
+        causticReach: new Uint32Array(CAUSTIC_REACH_WORDS).fill(15),
         causticTexture: 0,
         causticLinear: 0,
         textureSampleLevel: () => [2, 2, 2, 2],

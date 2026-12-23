@@ -7,6 +7,7 @@ import {
   CAUSTIC_DRAW_WORDS,
   CAUSTIC_REACH_AT as R,
   CAUSTIC_REACH_BINDINGS as B,
+  CAUSTIC_REACH_KEPT,
   CAUSTIC_REACH_STEP,
   CAUSTIC_REACH_WORDS,
   CAUSTIC_ROW_VERTICES,
@@ -107,16 +108,22 @@ fn causticPoint(pixel:vec2u)->vec4f{
 )
 
 /**
- * WHAT AN IMAGE SHOWS OF THE MAP (`reach`). One pixel of each square of 8 by 8 marks the slices its floor lies between and the window it
- * reads; the draws are then made of those alone. A pool of one depth draws two slices of the near window out of eight. A
+ * WHAT AN IMAGE SHOWS OF THE MAP (`reach`). One pixel of each square of 8 by 8, another at each image, marks the slices its floor lies
+ * between and the window it reads; the draws are then made of those alone, each kept for the images the square takes to be read
+ * whole twice (`CAUSTIC_REACH_KEPT`): what a single pixel shows does not blink. A pool of one depth draws two slices of the near window out of eight. A
  * floor between two marks whose slice was not drawn reads even light there (`causticWindow`).
  */
 const CAUSTIC_REACH_WGSL = wgslBlock(
   'CAUSTIC_REACH_WGSL',
   [CAUSTIC_PIXEL_WGSL],
   `@group(0) @binding(${B.reach}) var<storage,read_write> causticReach:array<atomic<u32>,${CAUSTIC_REACH_WORDS}>;
+/** The pixel of a square the image of count turn reads: every one once a round, neighbours far apart in time. */
+fn causticTurn(turn:u32)->vec2u{
+ let at=(turn*37u)%${CAUSTIC_REACH_STEP ** 2}u;
+ return vec2u(at%${CAUSTIC_REACH_STEP}u,at/${CAUSTIC_REACH_STEP}u);
+}
 @compute @workgroup_size(8,8,1) fn csCausticMark(@builtin(global_invocation_id) id:vec3u){
- let pixel=causticView.rect.xy+id.xy*${CAUSTIC_REACH_STEP}u+vec2u(${CAUSTIC_REACH_STEP / 2}u);
+ let pixel=causticView.rect.xy+id.xy*${CAUSTIC_REACH_STEP}u+causticTurn(atomicLoad(&causticReach[${R.turn}u]));
  if(any(pixel>=causticView.rect.zw)){return;}
  let point=causticPoint(pixel);
  let depth=select(0.0,causticDepthOf(point.xyz),point.w>0.0);
@@ -128,14 +135,21 @@ const CAUSTIC_REACH_WGSL = wgslBlock(
  if(near<1.0&&causticInside(1u,at)>0.0){atomicOr(&causticReach[${R.used + 1}u],bits);}
 }
 @compute @workgroup_size(1) fn csCausticList(){
+ atomicStore(&causticReach[${R.turn}u],atomicLoad(&causticReach[${R.turn}u])+1u);
  for(var layer=0u;layer<${CAUSTIC_WINDOWS}u;layer++){
-  let used=atomicLoad(&causticReach[${R.used}u+layer]);
+  let marked=atomicLoad(&causticReach[${R.used}u+layer]);
+  var used=0u;
   var count=0u;
   for(var slice=0u;slice<${N}u;slice++){
-   if(((used>>slice)&1u)==0u){continue;}
+   let at=${R.kept}u+layer*${N}u+slice;
+   let kept=select(max(atomicLoad(&causticReach[at]),1u)-1u,${CAUSTIC_REACH_KEPT}u,((marked>>slice)&1u)==1u);
+   atomicStore(&causticReach[at],kept);
+   if(kept==0u){continue;}
+   used=used|(1u<<slice);
    atomicStore(&causticReach[${R.slices}u+layer*${N}u+count],slice);
    count++;
   }
+  atomicStore(&causticReach[${R.used}u+layer],used);
   let draw=layer*${CAUSTIC_DRAW_WORDS}u;
   atomicStore(&causticReach[draw],${CAUSTIC_ROW_VERTICES}u);
   atomicStore(&causticReach[draw+1u],count*${CAUSTIC_QUADS}u);

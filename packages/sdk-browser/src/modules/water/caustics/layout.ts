@@ -73,14 +73,17 @@ export const CAUSTIC_VIEW_AT = {
 export const CAUSTIC_VIEW_FLOATS = 36
 
 /** What an image draws of the map (`reach`), in words: from the first a window's indirect draw, then the slices its instances take,
- *  then the slices drawn, a bit each. */
-export const CAUSTIC_REACH_AT = { slices: 8, used: 16 } as const
-export const CAUSTIC_REACH_WORDS = 18
+ *  then the slices drawn, a bit each, then the images each slice is still drawn for, then the count of the images read. */
+export const CAUSTIC_REACH_AT = { slices: 8, used: 16, kept: 18, turn: 26 } as const
+export const CAUSTIC_REACH_WORDS = 27
 /** The words of a draw's arguments, and the vertices of a row of the grid, a strip. */
 export const CAUSTIC_DRAW_WORDS = 4
 export const CAUSTIC_ROW_VERTICES = 2 * (CAUSTIC_QUADS + 1)
 /** The first vertex of the far window's draw: it tells the vertex stage the window, which an indirect draw's first
  *  instance may not. */
 export const CAUSTIC_WINDOW_VERTEX = 65536
-/** Pixels a side of the squares one pixel is read in to find the depths an image shows. */
+/** Pixels a side of the squares one pixel is read in to find the depths an image shows, another at each image: every one once in
+ *  `CAUSTIC_REACH_STEP`² images. */
 export const CAUSTIC_REACH_STEP = 8
+/** The images a slice is drawn for once seen: two rounds of a square, so that what one pixel shows stays lit. */
+export const CAUSTIC_REACH_KEPT = 2 * CAUSTIC_REACH_STEP ** 2
