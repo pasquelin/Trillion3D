@@ -1,6 +1,7 @@
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { WATER_CAUSTICS_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
+import type { Written } from '../../../frame/frameRecord.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { viewKey } from '../../../frame/backend/state/viewKey.ts'
 import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
@@ -150,6 +151,11 @@ interface Held extends CausticPlan {
   readonly whole: GPUTextureView
   readonly drawGroup: ReturnType<typeof createCachedGroup>
   readonly layGroup: ReturnType<typeof createCachedGroup>
+  /** The rectangle's words of `view`. */
+  readonly rect: Uint32Array
+  /** What the plan reads of the image, written in place, and the depth it is laid over. */
+  readonly image: Written<CausticView> & { depth?: GPUTextureView }
+  readonly contributor: MaskContributor
   mapRevision: number
   revision: number
   drawn: number
@@ -157,7 +163,26 @@ interface Held extends CausticPlan {
 
 const views = new WeakMap<object, Held>()
 
-function makeHeld(device: GPUDevice, kit: Kit): Held {
+/** What an image names before its first plan. */
+const NO_CAMERA: CausticView['cam'] = {
+  eye: new Float64Array(3),
+  view: new Float64Array(16),
+  perspective: 1,
+}
+
+const NO_IMAGE: CausticView = {
+  items: [],
+  cam: NO_CAMERA,
+  projection: NO_CAMERA.view,
+  sun: NO_CAMERA.eye,
+  layer: 0,
+  width: 0,
+  height: 0,
+  fadeDepth: 0,
+}
+
+/** The map and its samples, the passes that draw each window and the groups that make each level. */
+function makeTextures(device: GPUDevice, kit: Kit) {
   const texture = device.createTexture({
     label: `${LABEL} map`,
     ...CAUSTIC_MAP_TEXTURE,
@@ -173,22 +198,9 @@ function makeHeld(device: GPUDevice, kit: Kit): Held {
   })
   const view = samples.createView()
   return {
-    device,
     texture,
     samples,
-    mapBuffer: uniformBuffer(device, `${LABEL} map`, CAUSTIC_MAP_FLOATS * 4),
-    viewBuffer: uniformBuffer(device, `${LABEL} view`, CAUSTIC_VIEW_FLOATS * 4),
-    waveBuffer: undefined,
-    map: new Float32Array(CAUSTIC_MAP_FLOATS),
-    view: new Float32Array(CAUSTIC_VIEW_FLOATS),
-    waves: new Float32Array(0),
-    origin: new Float64Array(2),
-    sent: {
-      map: new Float32Array(CAUSTIC_MAP_FLOATS),
-      view: new Float32Array(CAUSTIC_VIEW_FLOATS),
-      waves: new Float32Array(0),
-    },
-    passes: Array.from({ length: CAUSTIC_WINDOWS }, (_, layer) => ({
+    passes: Array.from({ length: CAUSTIC_WINDOWS }, (_, layer): GPURenderPassDescriptor => ({
       label: LABEL,
       colorAttachments: [
         {
@@ -207,12 +219,45 @@ function makeHeld(device: GPUDevice, kit: Kit): Held {
       }),
     ),
     whole: arrayView(texture),
+  }
+}
+
+function makeHeld(device: GPUDevice, kit: Kit): Held {
+  const textures = makeTextures(device, kit)
+  const planned = new Float32Array(CAUSTIC_VIEW_FLOATS)
+  const held: Held = {
+    device,
+    ...textures,
+    mapBuffer: uniformBuffer(device, `${LABEL} map`, CAUSTIC_MAP_FLOATS * 4),
+    viewBuffer: uniformBuffer(device, `${LABEL} view`, CAUSTIC_VIEW_FLOATS * 4),
+    waveBuffer: undefined,
+    map: new Float32Array(CAUSTIC_MAP_FLOATS),
+    view: planned,
+    waves: new Float32Array(0),
+    origin: new Float64Array(2),
+    sent: {
+      map: new Float32Array(CAUSTIC_MAP_FLOATS),
+      view: new Float32Array(CAUSTIC_VIEW_FLOATS),
+      waves: new Float32Array(0),
+    },
     drawGroup: createCachedGroup(),
     layGroup: createCachedGroup(),
+    rect: new Uint32Array(planned.buffer, CAUSTIC_VIEW_AT.rect * 4, 4),
+    image: { ...NO_IMAGE },
+    contributor: {
+      sun(encoder, _lights, _suns, sunMask) {
+        drawMap(encoder, kit, held)
+        lay(encoder, kit, held, held.image.depth!, sunMask)
+      },
+      get holdKey() {
+        return held.revision
+      },
+    },
     mapRevision: 0,
     revision: 0,
     drawn: 0,
   }
+  return held
 }
 
 /** Sends `next` to `buffer` where it moved since `sent`; whether it did. */
@@ -290,8 +335,7 @@ function lay(
       pass.dispatchWorkgroups(groups, groups, CAUSTIC_WINDOWS)
     }
   }
-  const words = CAUSTIC_VIEW_AT.rect,
-    rect = new Uint32Array(held.view.buffer, words * 4, 4)
+  const { rect } = held
   pass.setPipeline(kit.lay.get()!)
   pass.setBindGroup(
     0,
@@ -309,23 +353,6 @@ function lay(
   pass.dispatchWorkgroups(ceilDiv(rect[2]! - rect[0]!, 8), ceilDiv(rect[3]! - rect[1]!, 8))
   pass.end()
 }
-
-/** The contributor of a view: its map drawn and laid once the suns' shadows are complete. */
-function contributorOf(kit: Kit, held: Held, given: { depth: GPUTextureView }): MaskContributor {
-  return {
-    sun(encoder, _lights, _suns, sunMask) {
-      drawMap(encoder, kit, held)
-      lay(encoder, kit, held, given.depth, sunMask)
-    },
-    get holdKey() {
-      return held.revision
-    },
-  }
-}
-const contributors = new WeakMap<
-  Held,
-  { given: { depth: GPUTextureView }; contributor: MaskContributor }
->()
 
 /**
  * THE CAUSTICS OF THE IMAGE, a contributor to the suns' mask (`MaskContributor`): the light the waves gather and spread on
@@ -353,25 +380,18 @@ export function causticContributor(
   const key = viewKey(rt.gpu)
   let held = views.get(key)
   if (held?.device !== device) views.set(key, (held = makeHeld(device, kit)))
-  const view: CausticView = {
-    items: rt.blendState.waterItems,
-    cam,
-    projection,
-    sun: sun.direction,
-    layer: 0,
-    width: rt.gpu.targetSize[0],
-    height: rt.gpu.targetSize[1],
-    fadeDepth: readThinWaterSetting(rt, 'thinWaterCausticsDepth'),
-  }
-  if (!planCaustics(held, view)) return undefined
+  const { image } = held
+  image.items = rt.blendState.waterItems
+  image.cam = cam
+  image.projection = projection
+  image.sun = sun.direction
+  image.width = rt.gpu.targetSize[0]
+  image.height = rt.gpu.targetSize[1]
+  image.fadeDepth = readThinWaterSetting(rt, 'thinWaterCausticsDepth')
+  image.depth = depth
+  if (!planCaustics(held, image)) return undefined
   sendPlan(held)
-  let own = contributors.get(held)
-  if (!own) {
-    const given = { depth }
-    contributors.set(held, (own = { given, contributor: contributorOf(kit, held, given) }))
-  }
-  own.given.depth = depth
-  return own.contributor
+  return held.contributor
 }
 
 /** The caustics a view holds given back, retired with the image that may still name them. Whether it held any. */
