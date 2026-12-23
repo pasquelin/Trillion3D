@@ -6,6 +6,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { REFLECTION_VIEW_AT } from '../../lighting/rays/view/viewLayout.ts'
+import { replayIntoCopies } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { draw, servedFamily, servedRun } from '../../frame/slots/passSlot.fixture.ts'
 import { preparedOnArrival } from '../../frame/slots/slotArrival.fixture.ts'
 import { PLANAR_ENVIRONMENT_CODE, PLANAR_ENVIRONMENT_ENTRY } from './environmentWgsl.ts'
@@ -16,6 +18,9 @@ const SKY = [0.4, 0.6, 1]
 const near = (a: number[], b: number[], what: string) =>
   a.forEach((c, i) => assert.ok(Math.abs(c - b[i]!) < 1e-6, `${what} ${i}: ${a} against ${b}`))
 
+/** What the probes hold a ray to, by default. */
+const MAX_RAY = 10
+const bitsOf = (value: number) => new Uint32Array(new Float32Array([value]).buffer)[0]!
 /** A sky's luminance along a direction. */
 type Sky = (d: number[]) => number
 const EVEN: Sky = () => 1
@@ -40,8 +45,13 @@ function answered({
     PLANAR_ENVIRONMENT_CODE,
     [PLANAR_ENVIRONMENT_ENTRY],
     {
-      view: { viewProbes: [0, 0, 0, gathered === undefined ? 1 : 0] },
-      reflectionView: { lobe: [0.4, 0.1, 0, 0], reach: [0, 0, 0.4, 0], light: [40, 0, 0, 0] },
+      view: { preExposure: [1, 0, 0, 0], viewProbes: [0, 0, 0, gathered === undefined ? 1 : 0] },
+      reflectionView: {
+        lobe: [0.4, 0.1, 0, 0],
+        reach: [0, 0, 0.4, 0],
+        light: [40, 0, 0, 0],
+        taps: [0, 0, 0, bitsOf(MAX_RAY)],
+      },
       indirectWords: { load: () => [1, 0, 0, 1] },
       unpackLight: () => [gathered, gathered, gathered],
       skyLit: () => true,
@@ -109,6 +119,15 @@ test('a sun in the sky’s picture, in one of the directions read or between two
   }
 })
 
+test('outdoors in real lux, sky and lights as strong as they are, a metal holds the whole sky', () => {
+  for (const strength of [1, 100, 10_000])
+    for (const half of [1, 2]) {
+      // The probes' rays, each held to their bound: over a wall, half of them meet the ground.
+      const gathered = (Math.PI * Math.min(strength, MAX_RAY)) / half
+      near(reflected({ gathered, sky: () => strength }), [...SKY, 1], `${strength}, 1 of ${half}`)
+    }
+})
+
 test('in a closed room the lobe is left to the probes’ rough light, the base’s and the coat’s, in the share the sky loses', () => {
   const seen = 0.1
   const gathered = (seen * Math.PI) / 2
@@ -133,6 +152,19 @@ test('the captures of a dark room are never dimmed, in their fade neither; under
   )
 })
 
+/** The intensity each view's block says the probes hold a ray to (`ReflectionView.taps.w`), the views that say none left out. */
+function maxRaysSaid({ gpu }: ReturnType<typeof planarSession>) {
+  const blocks = new Map<GPUBuffer, ArrayBuffer>()
+  const label = 'Trillion3D reflection view'
+  replayIntoCopies(
+    blocks,
+    gpu.writes.filter(({ buffer }) => buffer.label === label),
+  )
+  const said = [...blocks.values()].map((b) => new Float32Array(b)[REFLECTION_VIEW_AT.taps + 3]!)
+  assert.ok(said.length > 1, 'the mirrored view and the main one')
+  return said.filter((most) => most)
+}
+
 test('the pass is encoded for the mirrored view alone, once an image; a scene without a mirror encodes none', async () => {
   const served = servedFamily('planarReflections', loadPlanarReflectionsCode)
   const session = planarSession()
@@ -142,6 +174,14 @@ test('the pass is encoded for the mirrored view alone, once an image; a scene wi
     const environments = session.passes('planar reflection environment')
     assert.ok(environments > 0, 'the mirrored view says what its surfaces reflect')
     assert.equal(environments, session.prefiltered(), 'once an image it draws')
+    assert.deepEqual(
+      maxRaysSaid(session),
+      [MAX_RAY],
+      'the probes’ bound, to the mirrored view alone',
+    )
+    Object.assign(session.rt.context, { viewProbeMaxRayIntensity: 25 })
+    await draw(session.backend, 2)
+    assert.deepEqual(maxRaysSaid(session), [25], 'the bound changed live')
   })
   const bare = planarSession(false)
   await servedRun(served, bare, async () => {
