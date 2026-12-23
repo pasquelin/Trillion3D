@@ -8,32 +8,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { runPageProof, type PageProofResult } from '../../kit/device/enginePageProof.ts'
-import { linearToSrgb8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
-import { minOf } from '../../../packages/math/src/sequence/lists.ts'
-import { rgbAt } from '../rgba.fixture.ts'
+import { linearToSrgb8 } from '../../../packages/math/src/color/color.ts'
+import { edgeOf, pixelOf } from './shownWater.ts'
 import { CASES, VIEWS, THROUGH, TOLERANCE, floorSeen } from './waterTargetSizeCases.ts'
 import type { Shown } from './waterTargetSizePage.ts'
 
 interface Result extends PageProofResult {
   dry?: Shown[]
   wet?: Shown[]
-}
-
-/** The pixel of `shown` at (`x`, `y`), from its top left corner. */
-function pixelOf({ pixels, canvas }: Shown, x: number, y: number) {
-  const [width, height] = canvas!
-  return rgbAt(Uint8Array.from(pixels!), width!, x, height! - 1 - y)
-}
-
-/** Where the light of the line of pixels `at(0)`, `at(1)`…, `count` of them, first falls halfway from what it starts at to
- *  its least, in pixels and fractions of one: a bar's near edge, the same under a fog that adds its own light. */
-function edgeOf(at: (k: number) => number[], count: number) {
-  const green = Array.from({ length: count }, (_, k) => srgbToLinear(at(k)[1]! / 255)),
-    half = (green[0]! + minOf(green)) / 2
-  assert.ok(half < 0.95 * green[0]!, 'the bar is darker than the floor')
-  const k = green.findIndex((value) => value < half)
-  assert.ok(k > 0, 'the bar is seen')
-  return k - (half - green[k]!) / (green[k - 1]! - green[k]!)
 }
 
 /** The edges of the two bars in `shown`: the right one on the middle row, the bottom one on the middle column. */
