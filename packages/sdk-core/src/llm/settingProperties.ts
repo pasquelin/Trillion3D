@@ -527,7 +527,7 @@ const LIGHT_SHAPE_MEANINGS: Readonly<Record<LightShapeField, string>> = {
   lightShapeViewFadeTime:
     'Seconds the shapes take to fade in or out when visualizeLightShape is switched; any number, held to at least 0 where it is read, none in reference mode; 0.5 by default.',
   lightShapeViewMaxWaitDistance:
-    "Centimetres within which the fade in of a shape is delayed, the delay growing linearly as the shape's surface comes nearer the eye (the farther shapes appear first); any number, held to at least 100 where it is read; 4000 by default.",
+    "Centimetres within which the fade in of a shape is delayed, the delay growing linearly as the shape's surface comes nearer the eye (the farther shapes appear first); any number, held to at least 100 where it is read, unused in reference mode; 4000 by default.",
   lightShapeViewMaxWait:
     'Seconds of the longest delay of a fade in (a shape at the eye); the fade out is never delayed; any number, held to at least 0 where it is read, none in reference mode; 2.5 by default.',
   lightShapeViewMaxOpacity:
