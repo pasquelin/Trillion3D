@@ -162,7 +162,7 @@ const REFLECTIONS: PassLaw = {
  *  (`casters/castDiffWgsl.ts`, `docs/shadows/one-frame.md`). Nothing to forget: it follows at
  *  once. Its filters carry a shadow past its edge, beyond any footprint a chart boxes: the mask's
  *  denoise, whose passes reach 2 + 4 + .. + 2ⁿ pixels (`denoiseTileReach`,
- *  `shadowDenoiseIterations`), the suns' penumbra a tile (`PN_REACH`), a traced penumbra widening
+ *  `shadowDenoiseIterations`), the suns' penumbra 32 (`PENUMBRA_REACH`), a traced penumbra widening
  *  with its occluder's distance (`pagedShadow/trace/traceWgsl.ts`) — a tail under a level the display's
  *  dither shows as single levels here and there, which a twin whose mark casts no shadow has none
  *  of: it spreads. Read beside a twin, the shadow cache's chart stood one level apart from it on
