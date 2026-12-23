@@ -5,6 +5,7 @@ import { flipBit, hasBit, setBit } from '../../../../math/src/scalar/bits.ts'
 import type { DagRoot, PackedDag } from './types.ts'
 import { slotShare, slotSpans } from './pack/packSlots.ts'
 import { createDagReadiness } from './readiness.ts'
+import { createFinerPages, type FinerPages } from './finerPages.ts'
 import { writeRanges, type RangeTarget } from './runWrites.ts'
 import { infoOfPacked } from '../selection/placements.ts'
 
@@ -40,7 +41,8 @@ export function updateResidencyBits(
 
 /** What the upload holds: the packing, the readiness, the bits both sets extend the cold records
  *  with, the two bit sets, the words the last apply changed (`touched`) and the cluster records it
- *  changed (`changed`), which grow to the largest change seen. */
+ *  changed (`changed`), which grow to the largest change seen, and the clusters whose finer group
+ *  came in (`finerPages.ts`). */
 type Upload = {
   packed: PackedDag
   cold: RangeTarget
@@ -49,6 +51,7 @@ type Upload = {
   sets: { values: (n: number) => boolean; base: number }[]
   touched: Int32Array
   changed: { pages: Int32Array; count: number }
+  finer: FinerPages
 }
 
 /** The cold words of `packed`, which its bits open. */
@@ -131,6 +134,17 @@ function withdrawnIn(u: Upload) {
   return false
 }
 
+/** Names each cluster record of `changed` that was ready with its finer group missing — drawn for
+ *  want of it — and whose finer group is ready now, read on the bits before they follow. */
+function noteFinerIn(u: Upload) {
+  const { bits, readiness, changed, finer } = u
+  for (let i = 0; i < changed.count; i++) {
+    const n = changed.pages[i]
+    if (hasBit(bits, n, 0) && !hasBit(bits, n, u.sets[1].base) && readiness.isChildReady(n))
+      finer.note(n)
+  }
+}
+
 /** `next` applied: false when no cluster record moved — a send in which nothing moved returns at
  *  once —, else whether one was withdrawn or all only gained. */
 function applyResidency(u: Upload, next: PageResidency, changes?: ResidencyChanges) {
@@ -143,6 +157,7 @@ function applyResidency(u: Upload, next: PageResidency, changes?: ResidencyChang
   changed.pages.set(settled.pages)
   changed.count = most
   const withdrawn = withdrawnIn(u)
+  noteFinerIn(u)
   for (const { values, base } of u.sets)
     upload(
       u,
@@ -179,6 +194,7 @@ export function createDagResidencyUpload(resources: { packed: PackedDag; cold: R
     ],
     touched: new Int32Array(8),
     changed: { pages: new Int32Array(8), count: 0 },
+    finer: createFinerPages(packed),
   }
   // Nothing is resident yet: both bit sets are written whole, once, from the readiness's state with
   // nothing resident. From then on only what moves is.
@@ -189,9 +205,12 @@ export function createDagResidencyUpload(resources: { packed: PackedDag; cold: R
     applyResidency(u, next, changes)
   const recordOf = (page: number) => infoOfPacked(packed.pageIndex, packed.infoShift, page)
   return Object.defineProperties(apply, {
-    /** Bytes of the host tables: the readiness and this upload's change lists. */
+    /** The clusters whose finer group came in (`finerPages.ts`). */
+    finer: { value: u.finer },
+    /** Bytes of the host tables: the readiness, this upload's change lists and the finer pages'. */
     hostBytes: {
-      get: () => readiness.hostBytes + u.touched.byteLength + u.changed.pages.byteLength,
+      get: () =>
+        readiness.hostBytes + u.touched.byteLength + u.changed.pages.byteLength + u.finer.hostBytes,
     },
     /** The cut rule's residency of a packed page: its share's (`readiness.ts`). */
     isReady: { value: (page: number) => readiness.isReady(recordOf(page)) },
@@ -212,6 +231,7 @@ export function createDagResidencyUpload(resources: { packed: PackedDag; cold: R
     /** The actor that took slot `at` reads nothing resident (`runtime/runtimeSeats.ts`). */
     reseat: { value: (at: number) => reseat(u, at) },
   }) as typeof apply & {
+    readonly finer: FinerPages
     readonly hostBytes: number
     readonly isReady: (page: number) => boolean
     readonly isChildReady: (page: number) => boolean

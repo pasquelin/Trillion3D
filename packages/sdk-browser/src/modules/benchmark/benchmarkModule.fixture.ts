@@ -26,9 +26,6 @@ export const OFF = {
     "world.quality.benchmark() asks the benchmark module: turn it on first (world.modules.set('benchmark', true)).",
 }
 
-/** Every microtask the run's steps queue, run. */
-export const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
-
 /** What a world's benchmark asked: its code fetched, its workers started. */
 type Asked = { loads: number; workers: number }
 

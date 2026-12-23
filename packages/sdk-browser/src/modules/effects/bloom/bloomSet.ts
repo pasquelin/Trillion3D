@@ -13,20 +13,18 @@ export type BloomSet = ReturnType<typeof createBloomSet>
 
 type BloomPrograms = Awaited<ReturnType<typeof createBloomPrograms>>
 
-/** A bloom's convolution, made at the first image that asks for it and given back by `drop`. */
-function createConvolutionSlot(device: GPUDevice, targets: BloomTargets) {
-  let held: ReturnType<typeof createConvolution> | undefined
+/** What one method of a bloom draws with, made by `make` at the first image that asks for it and
+ *  given back by `drop`. */
+function createMethodSlot<Method extends { dispose(): void }>(make: () => Method) {
+  let held: Method | undefined
   return joined({
-    encode(...args: Parameters<ReturnType<typeof createConvolution>['encode']>) {
-      held ??= createConvolution(device, targets.convolution)
-      return held.encode(...args)
-    },
+    ask: () => (held ??= make()),
     drop() {
       held?.dispose()
       held = undefined
     },
-    get bytes() {
-      return held?.bytes ?? 0
+    get held() {
+      return held
     },
   })
 }
@@ -39,8 +37,8 @@ function createConvolutionSlot(device: GPUDevice, targets: BloomTargets) {
  * none.
  */
 export function createBloomSet(device: GPUDevice, programs: BloomPrograms, targets: BloomTargets) {
-  const gaussian = createGaussianGlow(device, programs, targets)
-  const convolution = createConvolutionSlot(device, targets)
+  const gaussian = createMethodSlot(() => createGaussianGlow(device, programs, targets))
+  const convolution = createMethodSlot(() => createConvolution(device, targets.convolution))
   const set = joined({
     /** The glow the last `encode` drew, none when nothing drew. */
     view: undefined as GPUTextureView | undefined,
@@ -48,13 +46,15 @@ export function createBloomSet(device: GPUDevice, programs: BloomPrograms, targe
     tint: undefined as Vec4 | undefined,
     /** Whether the last `encode` drew a convolution. */
     usedConvolution: false,
+    /** Whether the last `encode` drew a Gaussian glow. */
+    usedGaussian: false,
     /** Whether the last `encode` drew a setup, and so the chain under it. */
     get usedSetup() {
-      return gaussian.usedSetup
+      return gaussian.held?.usedSetup ?? false
     },
     /** Bytes the convolution's kernel holds. */
     get bytes() {
-      return convolution.bytes
+      return convolution.held?.bytes ?? 0
     },
     /**
      * Draws `bloom`'s glow over `image`, the frame's image, as `settings` ask, the scene's chain
@@ -69,15 +69,17 @@ export function createBloomSet(device: GPUDevice, programs: BloomPrograms, targe
       image: GPUTextureView,
     ) {
       set.view = set.tint = undefined
-      set.usedConvolution = false
-      gaussian.reset()
+      set.usedConvolution = set.usedGaussian = false
       if (bloom.method !== 'convolution') {
         convolution.drop()
-        const drawn = gaussian.encode(encoder, bloom, post, settings)
-        set.view = gaussian.view
+        const glow = gaussian.ask()
+        const drawn = glow.encode(encoder, bloom, post, settings)
+        set.usedGaussian = drawn > 0
+        set.view = glow.view
         return drawn
       }
-      const made = convolution.encode(encoder, bloom, post, settings, image)
+      gaussian.drop()
+      const made = convolution.ask().encode(encoder, bloom, post, settings, image)
       if (!made) return 0
       set.usedConvolution = true
       set.view = made.glow
@@ -85,7 +87,7 @@ export function createBloomSet(device: GPUDevice, programs: BloomPrograms, targe
       return made.passes
     },
     dispose() {
-      gaussian.dispose()
+      gaussian.drop()
       convolution.drop()
       set.view = set.tint = undefined
     },

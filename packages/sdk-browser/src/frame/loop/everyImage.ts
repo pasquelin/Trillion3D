@@ -37,7 +37,7 @@ const graphsMoving = (rt: WebgpuPagesRuntime) => clockMoves(rt, rt.vis.graphsAni
  * left (`surfaceAtlasBusy`); a path-traced view with samples left to gather or a denoiser to run
  * (its row of the pass slots, `slotDrawsAgain`); a hair debug view (`hairDebug`, their row of the
  * pass slots); the sun's light pattern drawn for the fog's volume while it waits or its graph reads a clock that moved
- * (`fogSunLightPattern`, the fog's row of the pass slots); a surface — opaque or translucent — or a fog object whose graph reads a clock that moved (`clockMoves`: the real time,
+ * (`fogSunLightPattern`, the fog's row of the pass slots); the water's fine ripples whose time moved (its row of the pass slots); a surface — opaque or translucent — or a fog object whose graph reads a clock that moved (`clockMoves`: the real time,
  * or the world's while it is not paused); a density volume that plays on while the world's time
  * moves (`densityVolumesPlaying`, its row of the pass slots); a sky light whose cubemap is still
  * being written (`skyCubemapsPending`), or whose capture has not shown the sky meshes that moved
@@ -63,6 +63,7 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   particles: particlesMoved,
   lightPatterns: lightPatternsWaiting,
   fogSunLightPattern: (rt) => slotDrawsAgain(rt, 'fogSunLightPattern'),
+  waterRipples: (rt) => slotDrawsAgain(rt, 'waterRipples'),
   lightProfiles: lightProfilesWaiting,
   ambientCubemap: ambientCubemapPending,
   lightShapes: lightShapesAnimating,

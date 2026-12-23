@@ -2,7 +2,7 @@
  * The contact shadows' ray on the GPU (`contactShadowWgsl`, the shipped block): a probe of each case
  * is a point on a floor seen by an orthographic camera looking down, a light of the engine's own light
  * store and buffer, folded with the case's view settings (`contactGi`, `writeContactShadow`), the view's
- * uniform as the deferred view writes it (`writeContactShadows`), a depth image drawn by a render pass
+ * uniform as the deferred view writes it (`writeProjection`), a depth image drawn by a render pass
  * — the floor at the height 0, a platform of the case's height from x = 0 on —, the surface flags of
  * the pixels and the thin subsurface target. One thread a probe writes `contactShadow`'s f32.
  *
@@ -133,7 +133,7 @@ export async function run(cases: ContactCase[]) {
   const eye = (PIXEL_MODEL.eye & PIXEL_MODEL_MASK) << PIXEL_MODEL_SHIFT
   // The view of every case: an orthographic camera looking down −z, the matrix the surfaces were drawn with.
   view.write(new Float32Array(16), [0, 0, 10, 0], SIDE, SIDE, clearValueOf(0), false, ZERO_DIRECT)
-  view.writeContactShadows(
+  view.writeProjection(
     [1 / 8, 0, 0, 0, 0, 1 / 8, 0, 0, 0, 0, 1 / 20, 0, 0, 0, 0.5, 1],
     [0, 0, -1, 1],
   )

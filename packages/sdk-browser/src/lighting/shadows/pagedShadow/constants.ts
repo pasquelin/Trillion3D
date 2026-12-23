@@ -180,9 +180,11 @@ const PAGED_SHADOW_META_STATIC_STALE = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 5)
 const PAGED_SHADOW_META_VIEW_UNCACHED = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 6)
 const PAGED_SHADOW_META_UNSEEN = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 7)
 /** A page an offset is allowed on, considered by the raster's cull though cached whole (the next frame
- *  only), and a page whose invalidation waits for its budget. */
+ *  only), and a page a cluster was drawn into for want of its finer level: it waits for that level. */
 const PAGED_SHADOW_META_FORCE_CACHED = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 8)
 const PAGED_SHADOW_META_DEFERRED = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 9)
+/** The finer level of a cluster over the page came in: a page that waited for one is drawn again. */
+const PAGED_SHADOW_META_FINER = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 11)
 /** A page this frame's occlusion pyramid was built over (`occlusion/occlusionWgsl.ts`): a later build
  *  of the frame lists it again only where the raster drew it since. The keep rule leaves it off the
  *  next frame's words, as it leaves the drawn bits. */
@@ -390,6 +392,7 @@ ${wgslConsts({
   PAGED_SHADOW_META_UNSEEN,
   PAGED_SHADOW_META_FORCE_CACHED,
   PAGED_SHADOW_META_DEFERRED,
+  PAGED_SHADOW_META_FINER,
   PAGED_SHADOW_META_PYRAMID_BUILT,
   PAGED_SHADOW_META_ANY_CLEARED,
   PAGED_SHADOW_META_ANY_STALE,

@@ -110,7 +110,7 @@ export const SHADOW_MAP_DEFAULTS = {
   shadowOnePassProjectionMaxLightsPerPixel: 16,
   shadowAllowScreenOverflowMessages: true,
   shadowMaxDofResolutionBias: 1,
-  shadowInvalidateOnLodDelta: false,
+  shadowInvalidateOnLodDelta: true,
   ...{ shadowCacheFramesStaticThreshold: 100, shadowCacheMaxPageAgeSinceLastRequest: 1000 },
   ...{ shadowCacheMaxLightAgeSinceLastRequest: 10, shadowDynamicResolutionMaxResolutionLodBias: 2 },
   ...{ shadowDynamicResolutionMaxPagePoolLoadFactor: 0.85 },

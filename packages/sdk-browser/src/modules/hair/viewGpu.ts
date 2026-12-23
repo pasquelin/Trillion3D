@@ -50,7 +50,9 @@ import {
 import {
   HAIR_BAND_WORDS,
   HAIR_NODE_DATA_BYTES,
-  HAIR_SAMPLE_BYTES,
+  HAIR_NODE_ROOM_MAX,
+  HAIR_NODE_STEP,
+  hairNodeRoom,
   hairBandBytes,
   hairBandCount,
   hairBandRows,
@@ -59,10 +61,6 @@ import {
   writeHairBand,
   type HairSampleCount,
 } from './visibilityMath.ts'
-
-/** The room for compacted samples is made by whole multiples of this step, so that a view that grows
- *  a little does not make it anew every image. */
-const NODE_STEP = 1 << 16
 
 /**
  * THE STRANDS OF AN IMAGE, as the passes after the visibility read them (the shadow maps' marking and
@@ -185,6 +183,9 @@ export interface HairViewGpu {
   programs?: HairPrograms
   /** What was told of each kind of refusal (the resources, the instances, the room), each told once. */
   readonly told: Map<string, string>
+  /** The fewest lights a sample was told to draw, none yet at `Infinity`: a count that goes up and down with the camera is told at
+   *  its lowest alone. */
+  drawsTold: number
   /** What an image refills in place: the instances drawn and the instances they are, the pixels the
    *  strands cover and the tiles that hold them. */
   readonly drawn: DrawnInstance[]
@@ -284,6 +285,7 @@ function disposeHairView(device: GPUDevice, state: HairViewGpu) {
     state.record =
       undefined
   state.told.clear()
+  state.drawsTold = Infinity
 }
 
 /** The strands of `scene` for a view on `device`, none of them drawn yet; `inputs` is the record the
@@ -312,6 +314,7 @@ export function createHairViewGpu(
       textures: readable ? GPUTextureUsage.COPY_SRC : 0,
     },
     told: new Map(),
+    drawsTold: Infinity,
     materialBinds: materialBinds(viewBlock.buffer, imageBlock.buffer),
     gbufferBinds: gbufferBinds(imageBlock.buffer),
     depthPass: gbufferDepthPass(),
@@ -362,8 +365,13 @@ export function instanceGpu(
   return held
 }
 
-/** The room for compacted samples an image of `needed` takes: whole steps. */
-const nodeRoom = (needed: number) => alignUp(needed, NODE_STEP)
+/** The most compacted samples a view of `device` places: as many as a pixel's descriptor names (`HAIR_NODE_ROOM_MAX`) and one binding of the
+ *  device holds, in whole steps. The draws the sampled lighting keeps beside them follow (`hairDrawsFitting`). */
+export const hairNodeRoomMost = (limits: Parameters<typeof storageBufferCap>[0]) =>
+  Math.min(
+    HAIR_NODE_ROOM_MAX,
+    Math.floor(storageBufferCap(limits) / HAIR_NODE_DATA_BYTES / HAIR_NODE_STEP) * HAIR_NODE_STEP,
+  )
 
 /** The names the sets of a view are made under. */
 const TARGETS_LABEL = `${HAIR_STRANDS_PASS_PREFIX}targets`
@@ -481,7 +489,7 @@ const heldFits = (state: HairViewGpu, demand: HairImageDemand, room: number) => 
  * the compacted samples, with the record of them (`HairViewRecord`, its numbers refilled for the
  * image). A set is never made smaller nor made again for a smaller image, so a render scale that moves
  * does not make them anew; an image the sets hold builds nothing. None where the device cannot hold
- * them: its storage binding is too small for a tile of rows of samples or for the compacted samples, or
+ * them: its storage binding is too small for a tile of rows of samples, or
  * its budget leaves no room (the reason is told once to `fail`).
  */
 export function ensureHairResources(
@@ -490,7 +498,7 @@ export function ensureHairResources(
   demand: HairImageDemand,
   fail: (error: unknown) => void,
 ): HairViewRecord | undefined {
-  const room = nodeRoom(demand.needed)
+  const room = hairNodeRoom(demand.needed)
   if (
     !(state.record && heldFits(state, demand, room)) &&
     !makeHairResources(device, state, demand, room, fail)
@@ -665,8 +673,6 @@ function makeHairResources(
     tellHairOnce(state, 'resources', why, fail)
     return false
   }
-  if (room * Math.max(HAIR_SAMPLE_BYTES, HAIR_NODE_DATA_BYTES) > limit)
-    return refuse(`${room} compacted samples exceed the device's ${limit} bytes of one binding`)
   const bandRows = Math.min(hairBandRows(width, samples, limit), alignUp(height, HAIR_TILE_EDGE))
   if (bandRows <= 0)
     return refuse(

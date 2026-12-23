@@ -9,7 +9,6 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { takeBenchLock } from '../runs/lock.ts'
 import { loadPage, runOnDawn } from '../../../tests/kit/device/onDawn.ts'
 import type { run } from '../../../tests/gpu/texture/anisotropyCostPage.ts'
 
@@ -47,7 +46,6 @@ export function anisotropyOptions(args: string[]) {
 
 async function main() {
   const options = anisotropyOptions(process.argv.slice(2))
-  takeBenchLock('anisotropy cost')
   await loadPage(
     resolve(import.meta.dirname, '../../../tests/gpu/texture/anisotropyCostPage.ts'),
     'anisotropyCost',

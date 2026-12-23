@@ -18,7 +18,7 @@ const castersRead = new WeakMap<object, CastersRead>()
 
 /** Whether root `rank` of `roots` may cast into the shadow maps: in the scene (not parked) and not
  *  marked shadowless (`castShadow = false`), an HLOD actor always (its rows say it). */
-function rootCasts(roots: Roots, rank: number) {
+export function rootCasts(roots: Readonly<Roots>, rank: number) {
   const root = roots[rank]
   if (!root || root.parked) return false
   return isWorldRoot(root) || ((root.mark ?? 0) & SHADOWLESS_ROOT) === 0

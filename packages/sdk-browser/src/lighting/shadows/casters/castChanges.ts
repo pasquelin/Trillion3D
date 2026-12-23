@@ -5,7 +5,7 @@
  * and the views it stales, sixteen words — the sign `-1` for a box of casters already moving, which the static slice
  * never held, else `1`. A placement that moved, was added or removed, started or stopped casting,
  * or turned static appends the box it leaves and the box it enters; a change no placement says —
- * geometry rewritten in place, a light, residency, a surface — is no record of the list: the CPU
+ * geometry rewritten in place, a light, a cluster's finer group, a surface — is no record of the list: the CPU
  * writes its box into a buffer of its own, which the invalidation reads after the list
  * (`../../../modules/shadows/pagedShadow/invalidation/castBoxes.ts`). The CPU reads no record: it keeps the list large enough for
  * what the passes it encodes may append.
@@ -41,6 +41,13 @@ export const CAST_SEEN = 1,
  *  dynamic, staled for the pages that kept their dynamic layer as it passed (`castDiffWgsl.ts`,
  *  `pagedShadowStaleBoxPages`). */
 export const CAST_TRAIL = 1
+/** The bit of a CPU box's facts that says it is a cluster's whose finer group came in: only the pages
+ *  that wait for one are drawn again (`shadowsFollowFiner`, `finerBoxes.ts`). No placement's offset
+ *  fact holds it. */
+export const CAST_FINER = 8
+/** The bit of such a box that says it holds the finer shapes where they reach out of the coarser ones: a
+ *  page it touches lacks them, waiting or not. */
+export const CAST_REACH = 32
 /** The words of a placement's state that hold its swept box: its minimum, then its maximum. */
 export const CAST_SWEPT_MIN = 17,
   CAST_SWEPT_MAX = 20

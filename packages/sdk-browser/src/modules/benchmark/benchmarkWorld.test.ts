@@ -129,3 +129,19 @@ test('a preparation’s world draws at auto’s measuring level and runs no benc
   )
   assert.equal(world.quality.hardware, null, 'nothing found')
 })
+
+test('the shadows module started after a measure that leaves no shadow says so (#1720)', async (t) => {
+  const slow = { ...KEPT, cpuIndex: 5, gpuIndex: 200 }
+  benchmarkStandIn(t, { result: slow, adapter: undefined }, false)
+  const world = drawingWorld(t)
+  // After the world, whose page stand-in quiets the console.
+  const warned = t.mock.method(console, 'warn', () => {})
+  const said = () =>
+    warned.mock.calls.filter(({ arguments: [text] }) => /hardware benchmark/.test(String(text)))
+      .length
+  world.modules.set('shadows', false)
+  await world.quality.benchmark()
+  assert.equal(said(), 0, 'no shadow to miss while the module is off')
+  world.modules.set('shadows', true)
+  assert.equal(said(), 1)
+})

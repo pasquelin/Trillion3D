@@ -14,8 +14,12 @@ reference thin water passes:
 
 Volume = sun in-scattering (`phaseG` phase function along the refracted view; sun = forward
 directional light) plus ambient, over the share scattered before absorption, less surface Fresnel
-reflectance. The scene behind is read where the surface refracts it (index of refraction from
-`specular` or the `refraction` output), dimmed by colour absorption over water depth and by the fall
+reflectance. The scene behind is read where the ray the surface refracts (index of refraction from
+`specular` or the `refraction` output, waves included) meets a level bed, at the depth found under the
+pixel: the shift follows water depth and is zero at the shore, for an index of 1, and where nothing lies behind the water; it shrinks
+from half the room left toward an edge of the image, so that the read stays inside and the bed is stretched, never smeared: a thin band
+under shallow water, up to a quarter of the water's pixels over a deep bed seen at a low angle. It is dimmed by colour
+absorption over the way along that ray and by the fall
 from scene to water height, times `colorScaleBehindWater`. Reflection = transparents' front-layer
 trace weighed on surface reflectance, faded in over the first 50 cm of water above the scene, traced
 whatever `reflectionFrontLayer` says. Water depth becomes the scene's: fog, particles and later
@@ -31,6 +35,67 @@ and cast it, and the passes' code is never fetched; switched off, every view giv
 targets and masks — its programs are kept —, and the first image after it is back on makes them
 again. The settings stay as written. `world.modules.state('water').enabled` says whether the module
 runs.
+
+## Caustics
+
+`thinWaterCaustics` draws the moving lines of light that waves throw on the bottom of a pool or a
+shore. It is off by default.
+
+```js
+water.waves = world.physics.water // or a WaterSurface of your own, with waves of some amplitude
+world.scene.add(light.directional({ intensity: 3, position: [4, 9, 6], castShadow: true }))
+world.thinWater = { thinWaterCaustics: true, thinWaterCausticsDepth: 8 }
+```
+
+- The pattern is computed from `mesh.waves`: the sun's rays are bent where the waves tilt the
+  surface, and followed to the floor. It moves with the waves and has no tile to repeat.
+- It multiplies the sun's direct light alone. A floor in the shadow of a boat stays dark; the other
+  lights, the sky's light and the emission of a surface do not change.
+- The mean light of the floor stays the same: the light is moved, not added.
+- The contrast falls to zero at `thinWaterCausticsDepth`. The absorption of the water is seen
+  through its surface as without caustics.
+
+Four things are needed: a mesh with a thin water material and `waves`, some amplitude or the fine
+ripples below, a sun with
+`castShadow`, and that sun above the horizon. Without one of them, no pass runs.
+
+The pattern lives in the sun's shadow: where the quality draws no shadow, it draws no caustics. The
+`smooth` level of the `shadows` group is such a level, and `'auto'` may choose it on a slow machine.
+`world.quality.set('shadows', { min: 'balanced' })` keeps both.
+
+Limits: the first sun with a shadow draws the pattern; the nearest water in view receives it, over
+the box of its meshes; an exclusion volume does not cut it; translucent surfaces, fog and
+traced reflections do not receive it. A sun lit by the sampled lighting
+(`sampledLightsDirectional`) draws no pattern: no caustics pass runs then. A floor in view that runs
+from the shallows to `thinWaterCausticsDepth` draws the most, up to four times the triangles of one
+of a single depth.
+
+## Fine ripples
+
+`thinWaterRipples` covers the water with small moving ripples, finer than its mesh can hold. It is
+off by default. They bend the reflection and the refraction, and the caustics follow them: the
+floor shows the ripples you see on the surface, at the same instant.
+
+```js
+world.thinWater = {
+  thinWaterRipples: true,
+  thinWaterCaustics: true,
+  thinWaterRipplesStrength: 0.1, // the mean slope: 0 is flat, 0.2 is a strong breeze
+  thinWaterRipplesScale: 5, // metres: the longest ripple is a sixth of it
+  thinWaterRipplesSpeed: 0.25, // metres a second
+}
+```
+
+- Two layers of slopes slide in two directions, one 2.6 times wider than the other. Together they
+  never come back to the same picture.
+- They need a mesh with `waves`, whose time moves them. A calm lake is a `WaterSurface` with
+  `waves: []`. Where that time stands still, the ripples do too, and the view costs nothing.
+- Far away, a pixel holds many ripples: their slope turns into roughness, so the sun's glint grows
+  wide and nothing flickers.
+- They move no vertex: a boat floats on the waves alone, and the outline of the water stays smooth.
+
+Limits: at most four heights of water in one world; all the water shares the latest of their times.
+On a device of sixteen textures a stage, a world with an exclusion volume draws no ripple.
 
 ## Reflection hit shading
 
@@ -199,37 +264,43 @@ quality preset, changeable from the next frame
 (`packages/sdk-core/src/contracts/thinWaterOptions.ts`); an unaccepted value is refused.
 Distances in metres (reference: centimetres):
 
-| Field | Meaning | Default |
-| - | - | - |
-| `thinWater` | Water drawn, while the `water` module runs | `true` |
-| `thinWaterReflection` | `'enabled'` (front-layer trace), `'disabled'`, `'captures'` (captures + sky), `'screenSpace'` (screen march + captures, no scene ray) | `'enabled'` |
-| `thinWaterReflectionDownsample` | Reflection trace downsample per side (1 or 2) | `1` |
-| `thinWaterReflectionCheckerboard` | With downsample 2, 2x1-pixel blocks | `false` |
-| `thinWaterReflectionReconstruction` | Pixel rebuilds reflection from neighbouring rays | `false` |
-| `thinWaterReflectionDenoising` | Temporal + bilateral reflection denoising | `false` |
-| `thinWaterReflectionTemporal` | Temporal denoising of `'screenSpace'` | `true` |
-| `thinWaterUnderwaterFogWhenCameraIsAboveWater` | Height fog also on the scene seen through water, camera above water | `false` |
-| `thinWaterUnderwaterTest` | Camera tested against water bodies each image (possibly in the water: clouds also composed into the scene seen through water; under water: sky, fog and clouds composed before the water) | `true` |
-| `thinWaterUnderwaterTraceDistance` | Metres of the sphere swept up from the camera to find nearby bodies | `1` |
-| `thinWaterUnderwaterPreciseTraceDistance` | Metres of the sphere at the camera verifying overlap once under a body's surface | `0.1` |
-| `thinWaterTiledComposite` | Reflection composite draws only the 8x8 tiles holding water | `true` |
-| `thinWaterTiledSceneColorCopy` | Scene colour copied for those tiles only (refraction culling on, copy not downsampled) | `true` |
-| `thinWaterWaveOps` | Tiles listed with subgroup ops where granted | `true` |
-| `thinWaterDepthPrepass` | Water depth drawn first (tiles, refraction mask need it) | `true` |
-| `thinWaterVelocityOutputPass` | Velocity written: `'depthPrepass'` (after depth), `'basePass'` (with shading), `'none'` | `'depthPrepass'` |
-| `thinWaterShadersSupportFieldShadow` | Programs keep sun apart; decided when the world opens (a later write is refused by name) | `true` |
-| `thinWaterFieldShadow` | Sun kept apart, shadowed by the classic distance-field cascade (`shadowVirtualEnable` off): traced on water depth, upsampled over water tiles, multiplied into the sun before composite (needs setting above) | `true` |
-| `thinWaterShadersSupportPagedShadowFiltering` | Programs hold the full sun-shadow trace; decided when the world opens (a later write is refused by name) | `false` |
-| `thinWaterPagedShadowFiltering` | Sun shadow = full projection opaque surfaces get: shading reads sun unshadowed (`shadowSkipSun`), shadow maps projected onto water over water tiles, separated sun multiplied by that share before composite (needs setting above, `thinWaterDepthPrepass`) | `false` |
-| `thinWaterCloudShadow` | Clouds shade the sun lighting the volume | `false` |
-| `thinWaterRefractionDownsample` | Refracted scene copy downsample per side (1 or 2) | `1` |
-| `thinWaterRefractionCulling` | Skip refraction where it shows little (three cullings below) | `false` |
-| `thinWaterRefractionDistanceCulling` | Skip refraction past this distance (m); 0 none | `0` |
-| `thinWaterRefractionDistanceCullingFadeRange` | Fade-out range before it (m) | `4` |
-| `thinWaterRefractionFresnelCulling` | Skip refraction above this Fresnel reflectance; 0 none | `0` |
-| `thinWaterRefractionFresnelCullingFadeRange` | Fade-out Fresnel range | `0.2` |
-| `thinWaterRefractionDepthCulling` | Skip refraction below this water depth (m); 0 none | `0` |
-| `thinWaterRefractionDepthCullingFadeRange` | Fade-out depth range (m) | `1` |
+| Field                                          | Meaning                                                                                                                                                                                                                                                     | Default          |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `thinWater`                                    | Water drawn, while the `water` module runs                                                                                                                                                                                                                  | `true`           |
+| `thinWaterReflection`                          | `'enabled'` (front-layer trace), `'disabled'`, `'captures'` (captures + sky), `'screenSpace'` (screen march + captures, no scene ray)                                                                                                                       | `'enabled'`      |
+| `thinWaterReflectionDownsample`                | Reflection trace downsample per side (1 or 2)                                                                                                                                                                                                               | `1`              |
+| `thinWaterReflectionCheckerboard`              | With downsample 2, 2x1-pixel blocks                                                                                                                                                                                                                         | `false`          |
+| `thinWaterReflectionReconstruction`            | Pixel rebuilds reflection from neighbouring rays                                                                                                                                                                                                            | `false`          |
+| `thinWaterReflectionDenoising`                 | Temporal + bilateral reflection denoising                                                                                                                                                                                                                   | `false`          |
+| `thinWaterReflectionTemporal`                  | Temporal denoising of `'screenSpace'`                                                                                                                                                                                                                       | `true`           |
+| `thinWaterUnderwaterFogWhenCameraIsAboveWater` | Height fog also on the scene seen through water, camera above water                                                                                                                                                                                         | `false`          |
+| `thinWaterUnderwaterTest`                      | Camera tested against water bodies each image (possibly in the water: clouds also composed into the scene seen through water; under water: sky, fog and clouds composed before the water)                                                                   | `true`           |
+| `thinWaterUnderwaterTraceDistance`             | Metres of the sphere swept up from the camera to find nearby bodies                                                                                                                                                                                         | `1`              |
+| `thinWaterUnderwaterPreciseTraceDistance`      | Metres of the sphere at the camera verifying overlap once under a body's surface                                                                                                                                                                            | `0.1`            |
+| `thinWaterTiledComposite`                      | Reflection composite draws only the 8x8 tiles holding water                                                                                                                                                                                                 | `true`           |
+| `thinWaterTiledSceneColorCopy`                 | Scene colour copied for those tiles only (refraction culling on, copy not downsampled)                                                                                                                                                                      | `true`           |
+| `thinWaterWaveOps`                             | Tiles listed with subgroup ops where granted                                                                                                                                                                                                                | `true`           |
+| `thinWaterDepthPrepass`                        | Water depth drawn first (tiles, refraction mask need it)                                                                                                                                                                                                    | `true`           |
+| `thinWaterVelocityOutputPass`                  | Velocity written: `'depthPrepass'` (after depth), `'basePass'` (with shading), `'none'`                                                                                                                                                                     | `'depthPrepass'` |
+| `thinWaterShadersSupportFieldShadow`           | Programs keep sun apart; decided when the world opens (a later write is refused by name)                                                                                                                                                                    | `true`           |
+| `thinWaterFieldShadow`                         | Sun kept apart, shadowed by the classic distance-field cascade (`shadowVirtualEnable` off): traced on water depth, upsampled over water tiles, multiplied into the sun before composite (needs setting above)                                               | `true`           |
+| `thinWaterShadersSupportPagedShadowFiltering`  | Programs hold the full sun-shadow trace; decided when the world opens (a later write is refused by name)                                                                                                                                                    | `false`          |
+| `thinWaterPagedShadowFiltering`                | Sun shadow = full projection opaque surfaces get: shading reads sun unshadowed (`shadowSkipSun`), shadow maps projected onto water over water tiles, separated sun multiplied by that share before composite (needs setting above, `thinWaterDepthPrepass`) | `false`          |
+| `thinWaterCloudShadow`                         | Clouds shade the sun lighting the volume                                                                                                                                                                                                                    | `false`          |
+| `thinWaterRefractionDownsample`                | Refracted scene copy downsample per side (1 or 2)                                                                                                                                                                                                           | `1`              |
+| `thinWaterRefractionCulling`                   | Skip refraction where it shows little (three cullings below)                                                                                                                                                                                                | `false`          |
+| `thinWaterRefractionDistanceCulling`           | Skip refraction past this distance (m), from the near plane in an orthographic view; 0 none                                                                                                                                                                 | `0`              |
+| `thinWaterRefractionDistanceCullingFadeRange`  | Fade-out range before it (m)                                                                                                                                                                                                                                | `4`              |
+| `thinWaterRefractionFresnelCulling`            | Skip refraction above this Fresnel reflectance; 0 none                                                                                                                                                                                                      | `0`              |
+| `thinWaterRefractionFresnelCullingFadeRange`   | Fade-out Fresnel range                                                                                                                                                                                                                                      | `0.2`            |
+| `thinWaterRefractionDepthCulling`              | Skip refraction below this water depth (m); 0 none                                                                                                                                                                                                          | `0`              |
+| `thinWaterRefractionDepthCullingFadeRange`     | Fade-out depth range (m)                                                                                                                                                                                                                                    | `1`              |
+| `thinWaterCaustics`                            | Waves gather and spread the sun's light on what lies under the water                                                                                                                                                                                        | `false`          |
+| `thinWaterCausticsDepth`                       | Water depth where that pattern has faded out (m); 0 none                                                                                                                                                                                                    | `12`             |
+| `thinWaterRipples`                             | Fine ripples slide over the water that has `waves`; the caustics follow                                                                                                                                                                                     | `false`          |
+| `thinWaterRipplesStrength`                     | Root mean square of the ripples' slope, 0 to 1                                                                                                                                                                                                              | `0.1`            |
+| `thinWaterRipplesScale`                        | Width of the ripples' tile (m), 0.1 to 1000; the longest is a sixth                                                                                                                                                                                         | `5`              |
+| `thinWaterRipplesSpeed`                        | Speed of the ripples (m/s); 0 holds them still                                                                                                                                                                                                              | `0.25`           |
 
 Each image the camera is tested against the water bodies: a mesh with a thin water material
 is a body, a volume under its box's footprint, from its bottom (`depth` metres under the surface at
@@ -268,7 +339,7 @@ const only = object.waterExclusion('onlyListed', [lakeMesh]) // excludes the lak
 ```
 
 Water writes velocity: covered texels get camera motion at water depth and their
-visibility identifiers are cleared.  `screenSpace` = screen march alone (full resolution, no scene ray,
+visibility identifiers are cleared. `screenSpace` = screen march alone (full resolution, no scene ray,
 no far screen trace, no reconstruction or spatial filter), `captures` = captures + sky, `disabled` =
 no reflection.
 
