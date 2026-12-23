@@ -54,6 +54,10 @@ world.thinWater = { thinWaterCaustics: true, thinWaterCausticsDepth: 8 }
 Four things are needed: a mesh with a thin water material and `waves`, some amplitude, a sun with
 `castShadow`, and that sun above the horizon. Without one of them, no pass runs.
 
+The pattern lives in the sun's shadow: where the quality draws no shadow, it draws no caustics. The
+`smooth` level of the `shadows` group is such a level, and `'auto'` may choose it on a slow machine.
+`world.quality.set('shadows', { min: 'balanced' })` keeps both.
+
 Limits: the first sun with a shadow draws the pattern; the nearest water in view receives it, over
 the box of its meshes; an exclusion volume does not cut it; translucent surfaces, fog and
 traced reflections do not receive it.
