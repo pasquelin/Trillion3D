@@ -34,5 +34,5 @@ test('slowed runs mixed with a few right ones read the right index, and keep the
   const mixed = (run: number) => (run % 5 ? free.map((s) => s * 8) : free)
   const [right, read] = [await indexOf(() => free), await indexOf(mixed)]
   assert.equal(read, right)
-  assert.notEqual(resultLevels(benchmarkResult(read, 200)).groups.shadows, 'smooth')
+  assert.equal(resultLevels(benchmarkResult(read, 200))?.groups.shadows, 'fine')
 })
