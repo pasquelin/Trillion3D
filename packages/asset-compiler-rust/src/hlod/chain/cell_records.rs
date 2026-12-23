@@ -34,8 +34,8 @@ pub(super) struct Own {
 pub(super) fn cut(world: &WorldDag, laid: &Laid, cells: usize) -> Result<Vec<Own>> {
     let mut owned = vec![Own::default(); cells];
     let (mut last, mut bundles) = (None, 0);
-    for slot in 0..world.clusters.len() {
-        let (cell, bundle) = (world.hlod(slot), laid.bundle_of[slot]);
+    for (slot, &bundle) in laid.bundle_of.iter().enumerate() {
+        let cell = world.hlod(slot);
         let own = &mut owned[cell];
         if last != Some(cell) {
             if last.is_some_and(|last| last > cell) || bundle != bundles {
