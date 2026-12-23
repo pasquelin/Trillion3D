@@ -184,6 +184,13 @@ export const HAIR_SAMPLE_BYTES = 8
 export const HAIR_NODE_DATA_WORDS = 5
 export const HAIR_NODE_DATA_BYTES = HAIR_NODE_DATA_WORDS * 4
 
+/** The words of one draw of the sampled lighting: the light's rank, the weight, the mask. */
+export const HAIR_DRAW_WORDS = 3
+/** The words `count` draws of a sample take: its pixel (`HairNodes.nodeCoord`'s word), then the draws. */
+export const hairDrawStride = (count: number) => 1 + count * HAIR_DRAW_WORDS
+/** `hairDrawStride` of the WGSL expression `count`. */
+export const hairDrawStrideWgsl = (count: string) => `(1u+${count}*${HAIR_DRAW_WORDS}u)`
+
 /** The words of a band's window: its first row, one past its last, and the first word of the
  *  identifier plane of a device without the 64-bit word (the samples of the band, in words). */
 export const HAIR_BAND_WORDS = 4

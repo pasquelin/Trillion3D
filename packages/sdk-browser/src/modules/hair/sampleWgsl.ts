@@ -8,18 +8,19 @@ import {
 } from './visibilityMath.ts'
 
 /**
- * A COMPACTED SAMPLE OF THE STRANDS, read from the arrays the host declares (`hairCoord`, the pixel of each sample, and `hairData`, its
- * words): the pixel, the depth, the fibre's direction, the colour and the roughness the material gave it, its specular, whether it
+ * A COMPACTED SAMPLE OF THE STRANDS, read from what the host declares (`pixelAt`, the expression that reads the pixel's word of sample
+ * `index`, and `hairData`, the samples' words): the pixel, the depth, the fibre's direction, the colour and the roughness the material gave it, its specular, whether it
  * scatters the scene's light, its share of the pixel, the light groups it belongs to and the macro group it lies in. The one reading of the words the
  * material pass wrote, for every pass that lights a sample.
  */
-export const HAIR_SAMPLE_WGSL = wgslBlock(
-  'HAIR_SAMPLE_WGSL',
-  [],
-  `struct HairSample{pixel:vec2u,z:f32,tangent:vec3f,colour:vec3f,roughness:f32,specular:f32,scatter:f32,coverage:f32,channels:u32,owner:u32}
+export const hairSampleWgsl = (pixelAt: string) =>
+  wgslBlock(
+    `hairSampleWgsl(${pixelAt})`,
+    [],
+    `struct HairSample{pixel:vec2u,z:f32,tangent:vec3f,colour:vec3f,roughness:f32,specular:f32,scatter:f32,coverage:f32,channels:u32,owner:u32}
 fn hairSampleOf(index:u32)->HairSample{
  let o=index*${HAIR_NODE_DATA_WORDS}u;
- let packed=hairCoord[index];
+ let packed=${pixelAt};
  let tangentWord=hairData[o+2u];
  let colourWord=hairData[o+3u];
  let shadeWord=hairData[o+4u];
@@ -37,4 +38,7 @@ fn hairSampleOf(index:u32)->HairSample{
  s.owner=hairData[o+1u]>>${HAIR_MACRO_GROUP_SHIFT}u;
  return s;
 }`,
-)
+  )
+
+/** The sample whose pixel stands alone in `hairCoord` (`HairNodes.nodeCoord`). */
+export const HAIR_SAMPLE_WGSL = hairSampleWgsl('hairCoord[index]')
