@@ -1,8 +1,9 @@
 /**
  * A WORLD OPENED ON ITS INDEX (docs/FORMAT.md, World HLOD, version 41): its table and the pages of
  * its index, and no head: a cell's comes as the cell is held (`worldHeads.ts`). Its world actors'
- * section waits for who asks (`worldPoured.ts`). Each is a range of the binary read through the queue, its digest checked there
- * before a word of it is decoded; the pages one level of the index lists are asked at once.
+ * section waits for who asks (`worldPoured.ts`). Each is a range of the binary read through the
+ * queue, its digest checked there before a word of it is decoded; the pages one level of the index
+ * lists are asked at once.
  *
  * Cost: a round trip a level of the index; held, the entries of the cells (`WorldRootsEntry`).
  */
@@ -45,7 +46,8 @@ async function readIndex(
   return everyEntry(header, entries)
 }
 
-/** The world of `tableBytes` at `base`, its index read through `queue` on `signal`: its heads, none read, and the bytes read. */
+/** The world of `tableBytes` at `base`, its index read through `queue` on `signal`: its heads, none
+ *  read, and the bytes read. */
 export async function openIndexedWorld(
   tableBytes: Uint8Array,
   base: string,

@@ -1,8 +1,8 @@
 // A world opened on its index (`worldIndexed.ts`): its table, its index and the heads of its tops are
-// read, no other head, nor its world actors till their cells are asked; a cell held reads its own, one request for its records, its rows and its root
-// pages; the head whose bytes are not its digest's is never decoded; a hold its session's close
-// stopped is read in the next; and what a cell let go brought leaves the table, the catalogue and
-// the bytes counted.
+// read, no other head, nor its world actors till their cells are asked; a cell held reads its own,
+// one request for its records, its rows and its root pages; the head whose bytes are not its
+// digest's is never decoded; a hold its session's close stopped is read in the next; and what a cell
+// let go brought leaves the table, the catalogue and the bytes counted.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readWorldRoots } from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
