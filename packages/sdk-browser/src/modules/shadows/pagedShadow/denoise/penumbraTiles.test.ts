@@ -105,9 +105,13 @@ test('the reach the projection writes is the farthest a point of the disk’s co
   const SIZE = 64
   const unit = (v: number[]) => v.map((c) => c / Math.hypot(...v))
   for (const normal of [[0, 0, 1], unit([0, 1, 0.4]), unit([0.7, -0.4, 0.5])])
-    for (const direction of [[0, 0, 1], unit([0.6, 1, 0.3]), unit([-0.5, 0.2, 0.9])]) {
-      // Held to a cosine of a quarter past it, no ellipse of the plane's.
-      if (Math.abs(dot(normal, direction)) < 0.25) continue
+    // The last one grazes the first plane at 3°.
+    for (const direction of [
+      [0, 0, 1],
+      unit([0.6, 1, 0.3]),
+      unit([-0.5, 0.2, 0.9]),
+      unit([1, 0.2, 0.054]),
+    ]) {
       for (const [x, y] of [
         [32, 32],
         [9, 50],

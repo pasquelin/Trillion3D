@@ -37,8 +37,8 @@ export const PENUMBRA_REACH_STEPS = 7
 export const PENUMBRA_MOST_SINE = 0.999
 /** The most pixels a penumbra reaches from its shadow's edge: a wider one is drawn that wide. Four tiles, the marks' window. */
 export const PENUMBRA_REACH = 4 * DENOISE_GROUP
-/** The least cosine of the light on the receiver the reach in the screen is widened by. */
-export const PENUMBRA_LEAST_COSINE = 0.25
+/** The least cosine of the light on the receiver the reach in the screen is widened by: a light half a degree over it. */
+export const PENUMBRA_LEAST_COSINE = 0.01
 
 /** The tiles of a row of the dispatch the marked tiles are dispatched in (the indirect arguments split a long list into rows). */
 const DENOISE_LIST_ROW = 1024
