@@ -17,7 +17,11 @@ import {
   WATER_CAUSTICS_PASS,
   WATER_CAUSTICS_REACH_PASS,
 } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
-import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
+import {
+  lastFrameOf,
+  readySessionOf,
+  sessionOf,
+} from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { recordPassLabels } from '../../kit/device/deviceProof.ts'
 import { onGrantedDevices } from '../../kit/device/grantedDevices.ts'
 import { watchDevices } from '../../kit/device/deviceWatch.ts'
@@ -124,7 +128,8 @@ async function shot(waves: WaterSurface, caustics: boolean, ripples: boolean): P
     await ready
     fill(world, waves, caustics, ripples)
     world.camera.up.set(0, 0, -1)
-    await settled(world, sessionOf(world).gpuDevice!, '', LOOK)
+    // The world opens its session for what it was just given.
+    await settled(world, (await readySessionOf(world)).gpuDevice!, '', LOOK)
     const image = await imageOf(world),
       after = passCounts()
     return {
@@ -171,6 +176,19 @@ const PASSES = {
   levels: WATER_CAUSTICS_LEVELS_PASS,
 }
 
+/** What each of the caustics' passes took at each image of a round, milliseconds from its beginning to its end. A pass's
+ *  share of the image (`passMs`) leaves out what a pass submitted before it covers: it reads 0 for one the device runs
+ *  whole beside another, as for one that ran nothing. Its span tells the two apart. */
+type Spans = Record<keyof typeof PASSES, number[]>
+function readSpans(passes: readonly { name: string; gpuMs: number | null }[], spans: Spans) {
+  for (const [name, label] of Object.entries(PASSES)) {
+    const own = passes.filter((pass) => pass.name === label)
+    if (own.length)
+      spans[name as keyof Spans].push(own.reduce((sum, { gpuMs }) => sum + (gpuMs ?? 0), 0))
+  }
+}
+const median = (times: number[]) => times.sort((a, b) => a - b)[times.length >> 1] ?? null
+
 /** The median milliseconds of each pass of a round, by its label. */
 type Times = Record<string, number>
 
@@ -204,12 +222,13 @@ export async function cost() {
     const time = await world.diagnostic.time.open({ every: 1 })
     const device = () => (lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
     /** `count` images, the waves moved on at each, then what they took; none is drawn while a program compiles. */
-    const timed = async (count: number) => {
+    const timed = async (count: number, spans?: Spans) => {
       for (let k = 0; k < count; k++) {
         const { phase, count: moving } = waves.waveModel
         for (let w = 0; w < moving; w++) phase[w]! += 0.05
         waves.time += 1 / 60
-        await settleBy(device, () => (world.render(), lastFrameOf(world)), 0)
+        const metrics = await settleBy(device, () => (world.render(), lastFrameOf(world)), 0)
+        if (spans && metrics?.gpuPassMs) readSpans(metrics.gpuPassMs.passes, spans)
         await time.flush()
       }
       return time.read()!
@@ -221,8 +240,9 @@ export async function cost() {
       const kind = (['off', 'on', 'rippled'] as const)[round % 3]!,
         caustics = kind !== 'off'
       world.thinWater = drawing(caustics, kind === 'rippled')
+      const spans: Spans = { reach: [], draw: [], levels: [] }
       await timed(ROUND_WARMUP)
-      const { gpu, quantumNs } = await timed(ROUND_IMAGES)
+      const { gpu, quantumNs } = await timed(ROUND_IMAGES, spans)
       const passes: Times = {}
       for (const stage of Object.values(gpu.stages))
         for (const [label, { p50 }] of Object.entries(stage.passes)) passes[label] = p50
@@ -237,6 +257,9 @@ export async function cost() {
         dropped: gpu.droppedSamples,
         quantumNs,
         passMs,
+        spanMs: Object.fromEntries(
+          Object.entries(spans).map(([name, times]) => [name, median(times)]),
+        ) as Record<keyof typeof PASSES, number | null>,
         totalMs: Object.values(passMs).reduce<number>((sum, ms) => sum + (ms ?? 0), 0),
         imageMs: gpu.frame?.p50 ?? null,
       })

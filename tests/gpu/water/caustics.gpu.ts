@@ -67,13 +67,19 @@ test('what the caustics cost at 4112 × 2288, with and without', async () => {
     Awaited<ReturnType<typeof cost>>
   assertSoundProof(result)
   console.log(JSON.stringify(result, null, 2))
-  for (const { caustics, sampled, passMs } of result.rounds) {
+  for (const { kind, caustics, sampled, passMs, spanMs } of result.rounds) {
     assert.ok(sampled, 'the round has times')
     for (const [pass, ms] of Object.entries(passMs))
       assert.equal(
         ms !== null,
         caustics,
         `${pass}: timed where they are on, none where they are off`,
+      )
+    for (const [pass, ms] of Object.entries(spanMs))
+      assert.equal(
+        (ms ?? 0) > 0,
+        caustics,
+        `${kind}, ${pass}: ${ms} ms, a pass that ran nothing proves no cost`,
       )
   }
 })
