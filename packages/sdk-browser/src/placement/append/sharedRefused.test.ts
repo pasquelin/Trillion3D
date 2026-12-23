@@ -12,6 +12,7 @@ import { addWebgpuPlacements } from './webgpuAppend.ts'
 import { releaseWebgpuPlacements } from './webgpuRelease.ts'
 import { startGrownCut } from '../growth/grownCutStart.ts'
 import { adoptGrownCut } from '../webgpuGrownCut.ts'
+import { leaveRootCover } from '../../frame/prepare/rootCover.ts'
 import { primitive, session } from './appendSession.fixture.ts'
 import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
@@ -148,6 +149,30 @@ test('a join refused before the catalogue lets go of the pages another one refus
     rt.blendState.mounting = undefined
     assert.equal(joins.brought().length, 1, 'the first alone taken by the catalogue')
     assert.ok(!setup.census.unitWidths.has('fresh') && !setup.coverUrls.has('fresh'), 'let go')
+  } finally {
+    joins.world.dispose()
+  }
+})
+
+test('a root page given up at the opening does not refuse the next source of its primitive', async () => {
+  const joins = await freshJoins(),
+    { rt, setup, cache, brought, join, source } = joins
+  try {
+    assert.equal(await join(source(0xff)), undefined)
+    startGrownCut(rt)
+    await rt.growth?.making
+    adoptGrownCut(rt)
+    // The host could not read the page: it leaves the cover and is given up (`leaveOut`).
+    const page = brought()[0]
+    cache.unpin('fresh')
+    cache.unload('fresh')
+    setup.sourceBytes.delete('fresh')
+    leaveRootCover(setup, rt.services.residencySets, [page])
+    rt.services.residency.refuse([page])
+    rt.context.readPage = async () => {
+      throw new Error('404')
+    }
+    assert.equal(await join(source(0xff00)), undefined, 'joined without the page given up')
   } finally {
     joins.world.dispose()
   }
