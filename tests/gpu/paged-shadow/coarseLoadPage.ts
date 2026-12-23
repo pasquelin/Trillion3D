@@ -52,7 +52,8 @@ const LAMPS = {
   sun: () => light.directional({ intensity: 3, position: [-90, 80, 70], castShadow: true }),
   spot: () =>
     light.spot({
-      intensity: 4e6,
+      // About the sun's light on the flat, 200 m away.
+      intensity: 1.5e5,
       intensityUnits: 'candelas',
       distance: 600,
       outerConeAngle: 0.9,
