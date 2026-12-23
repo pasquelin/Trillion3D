@@ -16,10 +16,13 @@ import { startWaterWaved } from './waterFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import { waterTargetsOf, waterWanted } from '../waterTargets.ts'
 import { releaseWater } from './waterRelease.ts'
+import { ripplesFrontGroup, ripplesMoving } from '../ripples/ripples.ts'
+import { lendWaterRipples } from '../ripples/ripplesLent.ts'
 import { lendWaterCaustics } from '../caustics/causticsLent.ts'
 import { encodeCaustics, imageCaustics, planImageCaustics } from '../caustics/causticsPass.ts'
 
 lendWaterCaustics(planImageCaustics)
+lendWaterRipples(ripplesFrontGroup)
 
 export const passSlot: PassSlotCode = {
   encode(rt, point, frame) {
@@ -36,6 +39,7 @@ export const passSlot: PassSlotCode = {
     countBlendDraws(rt, drawn)
     if (drawn) frame.water = waterTargetsOf(rt, device).views.specular
   },
+  drawsAgain: ripplesMoving,
   resources(rt, into, lit) {
     into.waterCaustics = lit ? imageCaustics(rt) : undefined
   },

@@ -8,7 +8,7 @@ import type { FrontStagePipelines, RankedPipelines } from './stagePipelines.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { drawBlendRuns, type BlendRuns } from './draw.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
-import { WATER_GROUP, waterTableGroup } from '../modules/water/engine.ts'
+import { RIPPLE_GROUP, WATER_GROUP, waterTableGroup } from '../modules/water/engine.ts'
 import { emptyGroup } from './transmission/distortionGroups.ts'
 import { REFLECTION_GROUP } from '../lighting/rays/view/viewLayout.ts'
 
@@ -27,6 +27,8 @@ export type FrontRunsWith = {
   cutSet: FrontStagePipelines | undefined
   tiles: FrontTiles | undefined
   group: GPUBindGroup
+  /** The group of the water's fine ripples, where the programs hold them. */
+  ripples?: GPUBindGroup
 }
 
 /**
@@ -57,18 +59,23 @@ function drawFrontRuns(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   pass: GPURenderPassEncoder,
-  { tiles, group }: FrontRunsWith,
+  { tiles, group, ripples }: FrontRunsWith,
   set: RankedPipelines,
   cutSet: RankedPipelines | undefined,
 ) {
   if (tiles) pass.setBindGroup(FRONT_TILE_GROUP, tiles.maskGroup)
   pass.setViewport(0, 0, rt.gpu.targetSize[0], rt.gpu.targetSize[1], 0, 1)
+  // The fine ripples of the water, which every set of the programs that hold them binds, an empty group at each place before.
+  if (ripples) {
+    pass.setBindGroup(WATER_GROUP, emptyGroup(device))
+    pass.setBindGroup(RIPPLE_GROUP, ripples)
+  }
+  // The reflection's place holds nothing here, as it does in the water's depth pass.
+  if (!tiles && (ripples || cutSet)) pass.setBindGroup(REFLECTION_GROUP, emptyGroup(device))
   frontRuns.group = group
   frontRuns.water = cutSet ? undefined : 'with'
   rt.run.gpuDrawCalls += drawBlendRuns(rt, device, pass, set, frontRuns)
   if (cutSet) {
-    // The group of the reflection's place holds nothing here, as it does in the water's depth pass.
-    if (!tiles) pass.setBindGroup(REFLECTION_GROUP, emptyGroup(device))
     pass.setBindGroup(WATER_GROUP, waterTableGroup(rt, device))
     frontRuns.water = 'only'
     rt.run.gpuDrawCalls += drawBlendRuns(rt, device, pass, cutSet, frontRuns)

@@ -62,6 +62,8 @@ import { readViewProbeSetting } from '../../../../sdk-core/src/bounce/viewProbeO
 import {
   waterCausticsOn,
   waterExclusionVolumes,
+  waterRipplesOn,
+  ripplesFit,
   waterSeparates,
   waterTraces,
 } from '../../modules/water/engine.ts'
@@ -125,27 +127,41 @@ export const litPrograms = (rt: WebgpuPagesRuntime): LitPrograms => ({
  *  exclusion volume, the device. */
 const asked = new WeakMap<
   WebgpuPagesRuntime,
-  { variant: BlendVariant; settings: number; exclusion: boolean; device: GPUDevice | undefined }
+  {
+    variant: BlendVariant
+    settings: number
+    exclusion: boolean
+    ripples: boolean
+    device: GPUDevice | undefined
+  }
 >()
 
 /**
  * What the world asks of the blend programs now (`BlendVariant`): the project switch `sortedTranslucentPixels` while the sorted translucency module runs (`sortedTranslucencyRuns`), so a write of it, or a turn of the module, after the open is
  * followed as the object shadow's is (`followBlendWorld`); on a device that cannot bind the sorted buffers it asks nothing, and says so once
  * (`oitProgramsAsked`). Read at every frame's entry, it is kept while nothing it reads moved — the settings' revision (`settingsRevision`),
- * the water's exclusion volumes, the device —: an entry at rest makes no variant. A context nothing tracks (a kit's) has no revision and is
+ * the water's exclusion volumes, whether its ripples are drawn, the device —: an entry at rest makes no variant. A context nothing tracks (a kit's) has no revision and is
  * read each time.
  */
 export function worldVariant(rt: WebgpuPagesRuntime): BlendVariant {
   const settings = settingsRevision(rt.context),
     exclusion = waterExclusionVolumes(rt).volumes.size > 0,
+    ripples = waterRipplesOn(rt),
     device = rt.gpu.device,
     held = asked.get(rt)
-  if (held && held.settings === settings && held.exclusion === exclusion && held.device === device)
+  if (
+    held &&
+    held.settings === settings &&
+    held.exclusion === exclusion &&
+    held.ripples === ripples &&
+    held.device === device
+  )
     return held.variant
   // Only a volumetric caster's surfaces read their object's shadow back: a scene of panes alone keeps the programs as they were.
   const objectShadow = volumetricShadowsOn(rt)
   const variant: BlendVariant = {
     exclusion,
+    ripples: ripples && ripplesFit(device, exclusion),
     objectShadow,
     // The read folds the sorting's depth into its table where the device's textures are short (`grantsOit`).
     // The sorted translucency module off asks no stage, as the switch off does (`sortedTranslucencyRuns`).
@@ -155,11 +171,12 @@ export function worldVariant(rt: WebgpuPagesRuntime): BlendVariant {
       objectShadow,
     ),
   }
-  if (!held) asked.set(rt, { variant, settings, exclusion, device })
+  if (!held) asked.set(rt, { variant, settings, exclusion, ripples, device })
   else {
     held.variant = variant
     held.settings = settings
     held.exclusion = exclusion
+    held.ripples = ripples
     held.device = device
   }
   return variant

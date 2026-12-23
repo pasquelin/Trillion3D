@@ -41,6 +41,7 @@ function sessionOf(settings: Record<string, unknown> = { thinWaterCaustics: true
   const context: Record<string, unknown> = { ...settings }
   const rt = {
     context,
+    vis: {},
     gpu: { device, depthView: texture('depth32float', 1), targetSize: [640, 640] },
     run: { gate: { resourcesChanged() {} }, frame: 0 },
     blendState: { waterItems: items },

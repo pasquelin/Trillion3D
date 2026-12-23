@@ -212,6 +212,13 @@ test("the stages that read the water's exclusion volumes hold the eight storage 
   await createWaterPipelines(device, module, full, true, true, world).prepare()
   const front = createFrontStages(device, undefined, [], NO_WPO, world)
   for (const outputs of [0, 1, 2, 3] as const) await front(outputs, true).prepare()
+  // The fine ripples of the water add their group to the front stage's sets, the water's cut one and the others'.
+  const rippled = createFrontStages(device, undefined, waterGraph(), NO_WPO, {
+    ...world,
+    ripples: true,
+  })
+  for (const outputs of [0, 1, 2, 3] as const)
+    for (const cut of [false, true]) await rippled(outputs, cut).prepare()
   await createObjectShadowStage(device, undefined, waterGraph(), NO_WPO, world).prepare()
   assert.equal(stageCounts(layouts, 'Fragment').maxStorageBuffersPerShaderStage, 8)
 })

@@ -8,23 +8,25 @@ import type { Written } from '../../../frame/frameRecord.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { viewKey } from '../../../frame/backend/state/viewKey.ts'
 import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
-import { namedEntries, namedGroup } from '../../../gpu/core/computeBindings.ts'
+import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { commitOnSubmit, retire } from '../../../gpu/core/frameRetire.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
-import { arrayLevelView, arrayView, layerLevelView } from '../../../gpu/core/textureViews.ts'
+import { arrayView, layerLevelView } from '../../../gpu/core/textureViews.ts'
 import { storageBuffer } from '../../../gpu/core/storageBuffer.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import type { WaterCausticsRead } from '../../../lighting/deferred/program.ts'
+import { WAVE_FLOATS } from '../../deformation/engine.ts'
 import { compiledOrSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import type { PagedShadowProjectionLight } from '../../shadows/engine.ts'
+import { encodeWaterLevels, waterLevelGroups } from '../levels.ts'
+import { imageRipples } from '../ripples/ripples.ts'
 import { causticKit, type CausticKit } from './causticKit.ts'
 import { planCaustics, type CausticPlan, type CausticView } from './causticPlan.ts'
 import {
   CAUSTIC_DRAW_BINDINGS as D,
-  CAUSTIC_LEVEL_BINDINGS as M,
   CAUSTIC_MAP_FLOATS,
   CAUSTIC_MAP_LEVELS,
   CAUSTIC_MAP_SIDE,
@@ -50,7 +52,7 @@ const LABEL = WATER_CAUSTICS_PASS
  *  drawn from, `whole` whether with every slice, `seen` the one the image before met. */
 interface Held extends CausticPlan {
   readonly device: GPUDevice
-  readonly kit: CausticKit
+  kit: CausticKit
   readonly texture: GPUTexture
   readonly samples: GPUTexture
   readonly mapBuffer: GPUBuffer
@@ -67,6 +69,8 @@ interface Held extends CausticPlan {
   readonly rect: Uint32Array
   /** What the plan reads of the image, written in place, and the depth it is laid over. */
   readonly image: Written<CausticView> & { depth?: GPUTextureView }
+  /** The ripples the image's draw reads, none where its water shows none. */
+  ripples: ReturnType<typeof imageRipples>
   /** What the sun's pass reads. */
   readonly read: WaterCausticsRead
   /** The image last planned (`RunState.frame`), none before. */
@@ -98,7 +102,7 @@ const NO_IMAGE: CausticView = {
 }
 
 /** The map and its samples, the passes that draw each window and the groups that make each level. */
-function makeTextures(device: GPUDevice, kit: CausticKit) {
+function makeTextures(device: GPUDevice) {
   const texture = device.createTexture({
     label: `${LABEL} map`,
     ...CAUSTIC_MAP_TEXTURE,
@@ -128,18 +132,13 @@ function makeTextures(device: GPUDevice, kit: CausticKit) {
         },
       ],
     })),
-    levels: Array.from({ length: CAUSTIC_MAP_LEVELS - 1 }, (_, level) =>
-      namedGroup(device, kit.levelLayout, M, {
-        finer: arrayLevelView(texture, level),
-        coarser: arrayLevelView(texture, level + 1),
-      }),
-    ),
+    levels: waterLevelGroups(device, texture, CAUSTIC_MAP_LEVELS),
     allLevels: arrayView(texture),
   }
 }
 
 function makeHeld(device: GPUDevice, kit: CausticKit): Held {
-  const { allLevels, ...textures } = makeTextures(device, kit)
+  const { allLevels, ...textures } = makeTextures(device)
   const buffers = {
     mapBuffer: uniformBuffer(device, `${LABEL} map`, CAUSTIC_MAP_FLOATS * 4),
     viewBuffer: uniformBuffer(device, `${LABEL} view`, CAUSTIC_VIEW_FLOATS * 4),
@@ -178,6 +177,7 @@ function makeHeld(device: GPUDevice, kit: CausticKit): Held {
     reachGroup: createCachedGroup(),
     rect: new Uint32Array(planned.buffer, CAUSTIC_VIEW_AT.rect * 4, 4),
     image: { ...NO_IMAGE },
+    ripples: undefined,
     mapRevision: 0,
     drawn: 0,
     whole: false,
@@ -206,7 +206,8 @@ function sendPlan(held: Held) {
     if (held.waveBuffer) retire(device, held.waveBuffer)
     held.waveBuffer = device.createBuffer({
       label: `${LABEL} waves`,
-      size: held.waves.byteLength,
+      // A water of ripples alone has no wave, and a buffer no size of zero.
+      size: Math.max(held.waves.byteLength, WAVE_FLOATS * 4),
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     })
     // No float equals a NaN: the first words are always sent.
@@ -274,11 +275,14 @@ function drawMap(encoder: GPUCommandEncoder, kit: CausticKit, held: Held, depth:
   if (held.drawn === mapRevision && (held.whole || !still)) return
   if (still) device.queue.writeBuffer(held.reachBuffer, 0, WHOLE)
   else findReach(encoder, kit, held, depth)
-  const group = held.drawGroup(device, kit.drawLayout, [held.mapBuffer, held.waveBuffer], () =>
+  const { ripples } = held,
+    named = [held.mapBuffer, held.waveBuffer, ripples?.images]
+  const group = held.drawGroup(device, kit.drawLayout, named, () =>
     namedEntries(D, {
       map: { buffer: held.mapBuffer },
       waves: { buffer: held.waveBuffer! },
       reach: { buffer: held.reachBuffer },
+      ...(ripples && { images: ripples.images, sampler: ripples.sampler }),
     }),
   )
   for (let window = 0; window < CAUSTIC_WINDOWS; window++) {
@@ -289,12 +293,7 @@ function drawMap(encoder: GPUCommandEncoder, kit: CausticKit, held: Held, depth:
     pass.end()
   }
   const levels = encoder.beginComputePass(LEVELS_PASS)
-  levels.setPipeline(kit.level.get()!)
-  for (let level = 1; level < CAUSTIC_MAP_LEVELS; level++) {
-    const groups = ceilDiv(CAUSTIC_MAP_SIDE >> level, 8)
-    levels.setBindGroup(0, held.levels[level - 1]!)
-    levels.dispatchWorkgroups(groups, groups, CAUSTIC_WINDOWS)
-  }
+  encodeWaterLevels(levels, device, held.levels, CAUSTIC_MAP_SIDE, CAUSTIC_WINDOWS)
   levels.end()
   // An image dropped before its submit leaves the map undrawn.
   commitOnSubmit(encoder, () => {
@@ -324,12 +323,16 @@ export function planImageCaustics(
   const sun = lights[0],
     depth = rt.gpu.depthView
   if (sun?.type !== 'directional' || !depth) return
-  const kit = causticKit(device)
+  const ripples = imageRipples(rt, device),
+    kit = causticKit(device, !!ripples)
   if (!compiledOrSwapped(device, kit.programs, rt.run.gate, CAUSE.programLanded)) return
   const key = viewKey(rt.gpu)
   let held = views.get(key)
   if (held?.device !== device) views.set(key, (held = makeHeld(device, kit)))
   const { image } = held
+  held.kit = kit
+  held.ripples = ripples
+  image.ripples = ripples?.ripples
   image.items = rt.blendState.waterItems
   image.cam = cam
   image.projection = projection
