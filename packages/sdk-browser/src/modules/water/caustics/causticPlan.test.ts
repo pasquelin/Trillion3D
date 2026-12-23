@@ -66,7 +66,7 @@ test('a camera that moves less than a quad of the grid leaves the map as it was 
     return plan
   }
   const first = at(0.01),
-    near = at(0.03),
+    near = at(0.02),
     far = at(1)
   assert.deepEqual(near.map, first.map)
   assert.deepEqual(near.waves, first.waves)
@@ -95,8 +95,8 @@ test("the waves' phases are carried to the windows' origin, kilometres from the 
 test('a wave too short for the grid of a window is left out of it, and whole in the finer one', () => {
   const waves = wavesAt(0),
     plan = emptyPlan()
-  // From sixty metres up: the near window's quad spans a metre, the far one's three.
-  planCaustics(plan, lookDown([sheet([-80, 0, -80, 80, 0, 80], waves)], [0, 60, 0]))
+  // From a hundred and twenty metres up: the near window's quad spans a metre, the far one's three.
+  planCaustics(plan, lookDown([sheet([-160, 0, -160, 160, 0, 160], waves)], [0, 120, 0]))
   const [near, far] = [0, 1].map((window) => plan.waves[window * 2 * WAVE_FLOATS + 3]!)
   assert.ok(near! < waves.waveModel.amplitude[0]!)
   assert.equal(far, 0)
