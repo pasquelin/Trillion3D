@@ -12,7 +12,8 @@ the setting fades the shapes in or out over `lightShapeViewFadeTime` seconds (`0
 least `0`): they fade in later the nearer they are to the eye, up to `lightShapeViewMaxWait`
 seconds (`2.5`, at least `0`) for a shape at the eye, within `lightShapeViewMaxWaitDistance`
 centimetres of it (`4000`, at least `100`), so the far ones appear first, and they fade out
-together. A fade of `0` seconds is instant. A fade that has run its length is over: a duration or a
+together. A fade of `0` seconds is instant. So is every fade of a world in
+[reference mode](captures-and-image-checks.md). A fade that has run its length is over: a duration or a
 delay written after it shapes the next switch's fade, and neither brings back shapes faded out nor
 dims shapes faded in.
 
