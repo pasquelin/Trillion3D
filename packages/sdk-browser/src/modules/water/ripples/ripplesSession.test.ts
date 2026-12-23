@@ -14,7 +14,8 @@ import { madeAlive } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts
 import { loadWaterCode } from '../kit.fixture.ts'
 import { waterSession } from '../waterSession.fixture.ts'
 import { WATER_AT } from '../waterLayout.ts'
-import { ripplesMoving } from './ripples.ts'
+import { RIPPLE_LAYOUT } from './layout.ts'
+import { ripplesMoving, writeImageRipples } from './ripples.ts'
 
 type Session = ReturnType<typeof waterSession>
 const MADE = `compute ${WATER_RIPPLES_PASS}`
@@ -100,5 +101,60 @@ test('turned off: their images and uniform are given back once no program in pla
     rules.setThinWater('thinWaterRipples', true)
     await drawnUntil(session, () => made(session) === 2, 60)
     assert.equal(held(), 2)
+  })
+})
+
+test('no water drawn any more, by the world or by the setting: a quiet view is not drawn again', async () => {
+  await overCalmWater({ thinWaterRipples: true }, async (session, water) => {
+    await drawnUntil(session, () => made(session) === 1, 60)
+    await session.draw(1)
+    water.setTime(3)
+    assert.equal(ripplesMoving(session.rt), true)
+    const { blendState } = session.rt,
+      items = blendState.waterItems
+    blendState.waterItems = []
+    assert.equal(ripplesMoving(session.rt), false, 'the last water gone')
+    blendState.waterItems = items
+    session.switchWater(false)
+    assert.equal(ripplesMoving(session.rt), false, 'the water turned off')
+  })
+})
+
+test('two views of a calm water: each is drawn again for the time it was drawn at, not the other’s', async () => {
+  await overCalmWater({ thinWaterRipples: true }, async (session, water) => {
+    await drawnUntil(session, () => made(session) === 1, 60)
+    const { rt } = session,
+      main = rt.gpu,
+      beside = { ...main, viewKey: undefined }
+    const look = (gpu: typeof main) => {
+      rt.gpu = gpu
+      rt.run.frame++
+      writeImageRipples(rt, gpu.device!, new Float32Array(RIPPLE_LAYOUT.words), RIPPLE_LAYOUT.at)
+    }
+    const moving = (gpu: typeof main) => {
+      rt.gpu = gpu
+      return ripplesMoving(rt)
+    }
+    look(main)
+    look(beside)
+    assert.deepEqual([moving(main), moving(beside)], [false, false])
+    water.setTime(3)
+    look(main)
+    assert.deepEqual([moving(main), moving(beside)], [false, true])
+    look(beside)
+    assert.equal(moving(beside), false)
+    rt.gpu = main
+  })
+})
+
+test('the water stopped, the ripples left on: the programs drop them, and their images are given back', async () => {
+  await overCalmWater({ thinWaterRipples: true }, async (session) => {
+    const { gpu, rt } = session
+    await drawnUntil(session, () => made(session) === 1, 60)
+    session.switchWater(false)
+    await drawnUntil(session, () => !rt.vis.blendPipelines?.world.ripples, 60)
+    await session.draw(3)
+    destroyRetired(rt.gpu.device!)
+    assert.equal(madeAlive(gpu, (label) => label === WATER_RIPPLES_PASS).length, 0)
   })
 })
