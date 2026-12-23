@@ -1,6 +1,6 @@
 // Thin water shows the traced reflection of what stands over it (`plantedPage.ts`): a red box in still water is red in its
 // reflection, by the reflectance of the water at that slant, the bed under it dimmed by as much, and leaves no red with the
-// reflection off. A wide red wall, whose reflection crosses the band where the screen's answer to a ray fades out, shows no grain.
+// reflection off. A wide red wall, whose reflection crosses the band where the screen's answer to a ray fades out, goes on past it and shows no grain.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -55,5 +55,14 @@ test('thin water reflects the box that stands in it, and nothing with its reflec
       ]
       if (Math.min(Math.abs(own - left), Math.abs(own - right)) > GRAIN) grains.push(`(${x}, ${y})`)
     }
+  // Past the band where the screen's answer fades out, the wall stands out of the image: the scene's own trace goes on with it.
+  const lost = Array.from({ length: CANVAS[1] - 2 - line }, (_, k) => line + k).filter((y) => {
+    const [red, green] = pixelOf(wall, CANVAS[0] / 2, y) as [number, number]
+    return red < green + 10
+  })
+  assert.ok(
+    lost.length === 0,
+    `the wall's reflection stops on ${lost.length} rows, from ${lost[0]}`,
+  )
   assert.ok(grains.length === 0, `${grains.length} pixels of grain: ${grains.slice(0, 8)}`)
 })
