@@ -113,7 +113,14 @@ const NO_SUNS = Array.from({ length: PENUMBRA_SUNS }, () => [0, 0, 0, 0])
 /** The flags the marks give the tiles of the words `words`, of the parameters `dn`: a byte a sun, 0 for a tile left out. */
 export function penumbraFlags(
   words: number[][],
-  dn: { rect: number[]; suns?: number[][]; depthMap?: number[]; scale?: number[] },
+  dn: {
+    rect: number[]
+    suns?: number[][]
+    depthMap?: number[]
+    row0?: number[]
+    row1?: number[]
+    scale?: number[]
+  },
 ) {
   const [across, down] = [dn.rect[2], dn.rect[3]].map((side) => ceilDiv(side!, DENOISE_GROUP))
   const flags = new Array<number>(across! * down!)
@@ -126,6 +133,8 @@ export function penumbraFlags(
         dnPenumbraSize: (tile: number[], at: number[]) => number
       }>(MARKS, ['dnWindowLoad', 'dnPenumbraSize'], {
         dn: {
+          row0: [1, 0, 0, 0],
+          row1: [0, 1, 0, 0],
           depthMap: [0, 0.1, -1, 0],
           scale: [1, 1, 2 / dn.rect[2]!, 2 / dn.rect[3]!],
           ...dn,

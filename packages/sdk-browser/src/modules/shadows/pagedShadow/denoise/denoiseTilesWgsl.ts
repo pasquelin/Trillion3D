@@ -115,7 +115,7 @@ fn dnStripWay(k:u32,at:vec2i)->vec2f{
  let far=length(way);
  if(!(far>0.0)){return vec2f(0.0);}
  let across=vec2f(way.y*dn.scale.x*dn.scale.w/(dn.scale.y*dn.scale.z),-way.x)/far;
- let ray=(pixel*dn.scale.zw-1.0)/dn.scale.xy*dn.depthMap.z;
+ let ray=(pixel*dn.scale.zw-1.0+vec2f(dn.row0.w,dn.row1.w))/dn.scale.xy*dn.depthMap.z;
  let slope=dot(across,ray);
  return way/((far+DN_WINDOW_FAR*abs(sun.z))*sqrt(dot(across,across)+slope*slope));
 }

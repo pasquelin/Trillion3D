@@ -67,28 +67,36 @@ test('the suns’ directions the marks read are those their shadows run along in
 
 /** A view of 320 x 180 pixels, `fov` degrees high, the eye at the origin down -z: its marks' parameters under one sun of `direction`,
  *  and the pixel of a point. */
-function viewOf(fov: number, direction: number[]) {
+function viewOf(fov: number, direction: number[], [right, up] = [0, 0]) {
   const [width, height] = [320, 180]
   const p = 1 / Math.tan((fov * Math.PI) / 360)
   const view = {
     ...SHADOW_MAP_DEFAULTS_FOR_TEST.view,
     ...{ width, height },
     view: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-    projection: [(p * height) / width, 0, 0, 0, 0, p, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0],
+    projection: [(p * height) / width, 0, 0, 0, 0, p, 0, 0, right!, up!, 0, -1, 0, 0, 0.1, 0],
   }
   const into = new Float32Array(DENOISE_PARAM_WORDS)
   writeDenoiseParams(into, view, [0, 0, width, height], 1, 0, 1, [{ direction }])
   const four = (at: number) => [...into.subarray(at, at + 4)]
   const dn = {
-    ...{ rect: [0, 0, width, height], depthMap: four(4), scale: four(8) },
+    ...{
+      rect: [0, 0, width, height],
+      depthMap: four(4),
+      scale: four(8),
+      row0: four(12),
+      row1: four(16),
+    },
     suns: [32, 36, 40, 44].map(four),
   }
   const scale = (p * height) / 2
+  // Where the lens' axis meets the image.
+  const centre = [(width / 2) * (1 - right!), (height / 2) * (1 + up!)]
   const pixel = ([x, y, z]: number[]) => [
-    width / 2 - (scale * x!) / z!,
-    height / 2 + (scale * y!) / z!,
+    centre[0]! - (scale * x!) / z!,
+    centre[1]! + (scale * y!) / z!,
   ]
-  const point = (x: number, y: number) => [(x - width / 2) / scale, (height / 2 - y) / scale, -1]
+  const point = (x: number, y: number) => [(x - centre[0]!) / scale, (centre[1]! - y) / scale, -1]
   return { width, height, dn, scale, pixel, point }
 }
 
@@ -115,11 +123,17 @@ function stripAt(view: ReturnType<typeof viewOf>, at: number[], l: number[]) {
 }
 
 test('at the sides of a wide view the tiles a penumbra lies in are listed as wide as the lens draws it there', () => {
-  // A tile whose penumbra covers 14 pixels facing the eye, 32 along the light.
-  const FACING = 14
+  // A tile whose penumbra covers `facing` pixels facing the eye, 32 along the light.
   const unit = (v: number[]) => v.map((c) => c / Math.hypot(...v))
   let widest = 0
-  for (const fov of [30, 60, 75])
+  for (const [fov, off, facing] of [
+    [30, [0, 0], 14],
+    [60, [0, 0], 14],
+    [75, [0, 0], 14],
+    // A lens off the image's centre, as a part of a wider image or an eye of a headset has.
+    [60, [-1, 0.4], 10],
+    [60, [1, -0.4], 10],
+  ] as const)
     for (const direction of [
       [0, 1, 0],
       [0.02, 0.6, 0.8],
@@ -128,7 +142,7 @@ test('at the sides of a wide view the tiles a penumbra lies in are listed as wid
       // Toward a sun in view: its shadows spread from a point of the screen.
       [0.75, 0.3, -1],
     ].map(unit)) {
-      const view = viewOf(fov, direction)
+      const view = viewOf(fov, direction, [...off])
       const across = view.width / DENOISE_GROUP
       const down = Math.ceil(view.height / DENOISE_GROUP)
       for (const [ex, ey] of [
@@ -139,13 +153,13 @@ test('at the sides of a wide view the tiles a penumbra lies in are listed as wid
       ] as const) {
         const words = Array.from({ length: across * down }, (_, i) =>
           i === ey * across + ex
-            ? [firstWord(1, [sizeOf(FACING)]), PENUMBRA_REACH * PENUMBRA_REACH_STEPS]
+            ? [firstWord(1, [sizeOf(facing)]), PENUMBRA_REACH * PENUMBRA_REACH_STEPS]
             : [1, 0],
         )
         const flags = penumbraFlags(words, view.dn)
         const centre = [ex, ey].map((t) => t * DENOISE_GROUP + 4)
         const strip = stripAt(view, view.point(centre[0]!, centre[1]!), direction)
-        const half = FACING * strip.half
+        const half = facing * strip.half
         widest = Math.max(widest, strip.half)
         for (let y = 0; y < view.height; y++)
           for (let x = 0; x < view.width; x++) {
@@ -153,7 +167,10 @@ test('at the sides of a wide view the tiles a penumbra lies in are listed as wid
             if (Math.hypot(dx, dy) > PENUMBRA_REACH - 1) continue
             if (Math.abs(dx * strip.across[0]! + dy * strip.across[1]!) > half) continue
             const tile = Math.floor(y / DENOISE_GROUP) * across + Math.floor(x / DENOISE_GROUP)
-            assert.ok(flags[tile], `${fov} degrees, ${direction}, tile ${ex} ${ey}: ${dx} ${dy}`)
+            assert.ok(
+              flags[tile],
+              `${fov} degrees off by ${off}, ${direction}, tile ${ex} ${ey}: ${dx} ${dy}`,
+            )
           }
       }
     }
