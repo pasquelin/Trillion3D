@@ -136,7 +136,12 @@ function letHandedGo(rt: WebgpuPagesRuntime, source: DrawSource) {
  *  (`held`) — and its list, the pool — their homes with them (`forgetCatalogueUnits`) —, the
  *  streamer's catalogue with their cached bytes, and the host's tables with their index bytes (see
  *  the module's note). */
-function letPagesGo(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>[], held: boolean) {
+export function letPagesGo(
+  rt: WebgpuPagesRuntime,
+  roots: readonly ClusterRoot<PageRec>[],
+  held: boolean,
+  forget = true,
+) {
   uncover(rt, roots, held)
   const requests = new Set<string>(),
     urls = new Set<string>(),
@@ -151,7 +156,9 @@ function letPagesGo(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>
     unpool(rt, address)
   }
   forgetCatalogueUnits(rt, records)
-  rt.context.forgetPages?.([...urls])
+  // An HLOD actor's stay in the streamer's catalogue while a hold keeps its cell's head, which takes
+  // them out as it leaves (`../../geometry/hlod/worldHeadReads.ts`).
+  if (forget) rt.context.forgetPages?.([...urls])
   for (const url of requests) dropPage(rt, url)
 }
 

@@ -111,15 +111,19 @@ function catalogueFollowers(s: QueueState) {
     /** Whether the streaming holds key `key` of streaming page `unit`, or the page: started or
      *  resident, loading for the cover, requested by the last update, `key` held by the requests'
      *  closure — what a compaction gives back no number of. */
-    holds(unit: number, key: number) {
-      const { streamed } = s.o.sets
-      if (streamed.has(unit) || s.covering.has(unit) || s.requests.requested(unit)) return true
-      for (const started of s.pending) if (started.unit === unit) return true
-      return s.requests.holds(key)
-    },
+    holds: (unit: number, key: number) => s.o.sets.streamed.has(unit) || asks(s, unit, key),
+    /** `holds`, a streaming page resident that nothing asks any more apart. */
+    asks: (unit: number, key: number) => asks(s, unit, key),
     /** Streaming page `unit` given back by the catalogue: refused no more, its number another's. */
     forget: (unit: number) => void s.refused.delete(unit),
   }
+}
+
+/** Whether the cover, a request or a start of `s` names key `key` of streaming page `unit`. */
+function asks(s: QueueState, unit: number, key: number) {
+  if (s.covering.has(unit) || s.requests.requested(unit)) return true
+  for (const started of s.pending) if (started.unit === unit) return true
+  return s.requests.holds(key)
 }
 
 function update(s: QueueState, readbacks: ViewReadbacks) {

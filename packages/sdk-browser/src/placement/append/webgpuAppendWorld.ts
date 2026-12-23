@@ -15,6 +15,7 @@
  * by their placements alone.
  */
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
+import { wornRoots } from '../../geometry/hlod/worldRecords.ts'
 import { collectedSink } from '../../geometry/selection/collect.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
@@ -23,6 +24,7 @@ import {
   worldFits,
   worldInstances,
 } from '../../frame/prepare/worldRoot.ts'
+import { followLateActors } from '../../frame/prepare/lateActors.ts'
 import { catalogueRefusal } from '../../frame/prepare/catalogueGrowth.ts'
 import { appendSurfaceTextures, closed, joinCatalogued } from './webgpuAppend.ts'
 import { SESSION_CLOSED as CLOSED } from '../engineSceneUpdates.ts'
@@ -86,7 +88,7 @@ async function joinWorldRoots(
   if (!placed.length && dag.actors.length) return undefined
   const into = collectedSink()
   appendAll(into.roots, placed)
-  appendAll(into.allPages, actorPages(placed))
+  appendAll(into.allPages, actorPages([...placed, ...wornRoots(placed, hold.surfaces)]))
   const full = catalogueRefusal(rt, into.allPages)
   if (full) return full
   // Its actors' flattened materials read their atlases from its model's cache, as a source's do.
@@ -94,12 +96,16 @@ async function joinWorldRoots(
   if (closed(rt)) return CLOSED
   // The cut its join makes packs its chain and links the placements to it (`worldChain`).
   context.worldRoots = hold
+  const unfollow = followLateActors(rt)
   let joined = false
   try {
     const refused = await joinCatalogued(rt, into, [])
     joined = !refused
     return refused
   } finally {
-    if (!joined) context.worldRoots = undefined
+    if (!joined) {
+      context.worldRoots = undefined
+      unfollow?.()
+    }
   }
 }

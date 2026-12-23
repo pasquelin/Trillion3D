@@ -17,6 +17,7 @@ import { BOUNCE_CAPABILITY } from '../prepare/bounce.ts'
 import type { EngineCapabilities } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { SkyLightState } from '../render/skyLightState.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
+import { followLateActors } from '../prepare/lateActors.ts'
 import { createWebgpuPagesServices, type WebgpuPagesServices } from './services.ts'
 import { createWebgpuDiagnostics } from '../../diagnostic/events/frameEvents.ts'
 import { createWebgpuBlendState, type WebgpuBlendState } from '../../blend/state.ts'
@@ -220,5 +221,7 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
       ...blendState.blendGpu,
     ],
   }
-  return { ...core, services: createWebgpuPagesServices(core) }
+  const rt = { ...core, services: createWebgpuPagesServices(core) }
+  followLateActors(rt)
+  return rt
 }
