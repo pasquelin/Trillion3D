@@ -2,9 +2,8 @@
 // opened on its index and drawn by a session on a mocked device: what its head brings joins the
 // catalogue before its cell counts as holding it, and the cut seats it; it leaves once nothing names
 // a page of it, everything it brought with it; and a world crossed many times costs what it holds.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { session } from '../../placement/append/appendSession.fixture.ts'
 import { joinLandedRoots } from '../../placement/webgpuGrownCut.ts'
 import { servedWorld } from '../../geometry/hlod/worldIndexed.fixture.ts'
@@ -12,35 +11,7 @@ import { hasPage, pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 import { createTransparentTable } from '../../blend/transparent/table.ts'
 import { metricsOf } from '../io/metrics.ts'
 import { until } from '../../geometry/streaming/eventually.fixture.ts'
-import type { PageSurface } from '../../geometry/pages/surface.ts'
-
-const surfacesOf = (more: (k: number) => object = () => ({})) =>
-  Array.from({ length: 64 }, (_, k) => G.basicSurface({ color: k + 1, ...more(k) }))
-
-/** The served world drawn by a session, its actors wearing `surfaces`. */
-async function drawn(t: TestContext, surfaces: readonly PageSurface[] = surfacesOf()) {
-  const world = await servedWorld(t)
-  world.roots.wear(surfaces)
-  const { rt, dispose } = await session(1, undefined, undefined, {
-    ...{ worldRoots: world.roots, slotFloor: 1 },
-    readGeometryPage: (url: string) => world.queue.readBytes(url, world.queue.signal),
-    forgetPages: (urls: readonly string[]) => world.queue.forget(urls),
-  })
-  t.after(dispose)
-  const actor = rt.layout.selectionRoots.find(({ hlod }) => hlod?.cell === world.lower.cell)!
-  /** An image but for its drawing: its entry, its streaming update, the pool's pages told to the cut. */
-  const image = async () => {
-    const { clusters } = rt.layout
-    joinLandedRoots(rt)
-    rt.services.queueCutResidency()
-    rt.services.syncClusters()
-    rt.run.gpuSelection!.updateResidency(clusters.residency, clusters.residencyChanges)
-    clusters.clearResidencyChanges()
-    rt.run.frame++
-    await new Promise((resolve) => setTimeout(resolve))
-  }
-  return { ...world, rt, actor, image }
-}
+import { drawn, surfacesOf } from './lateActors.fixture.ts'
 
 test('an actor whose cell is held joins the catalogue with its records, then takes its slot', async (t) => {
   const { rt, actor, roots, lower } = await drawn(t)
@@ -189,6 +160,7 @@ test('the blended pages of an actor that comes take the order an open of it give
   assert.ok(items > 0 && blendState.compaction?.encode, 'its items are the open’s')
   const { length } = table
   await roots.hold(lower.cell)
+  await image()
   const opened = () =>
     createTransparentTable(layout.selectionRoots, layout.packedPages, [...blendState.blendGpu])
   const laid = ({ pageOfEntry, length: end }: typeof table) => [...pageOfEntry.subarray(0, end)]

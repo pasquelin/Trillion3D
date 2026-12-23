@@ -21,7 +21,6 @@ import type { PageRec, ClusterRoot } from '../selection/types.ts'
 import type { PageSurface } from '../pages/surface.ts'
 import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
 import { BOX_VALUES, boxUnionBox } from '../../../../math/src/geometry/box.ts'
-import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import type { LateActor } from '../dag/types.ts'
 import type { WorldActorDag, WorldDag } from './worldHlod.ts'
 import { CELL_CLUSTER } from '../../../../sdk-core/src/manifest/worldRootsCell.ts'
@@ -216,32 +215,29 @@ export function lateRecords(
   return { pages, ...mixedOf(pages), made }
 }
 
-/** Per surfaces of a world, a record without a page wearing each. */
-const wardrobes = new WeakMap<readonly PageSurface[], PageRec[]>()
-
 /**
  * What the actors of `placed` whose records are late will wear, one root per world they stand in and
  * a record without a page per surface: never a root of the cut. The session's textures, its classes
  * and its transparent copies are made for them at the open, as they are for the actors in: a head
- * that lands brings no surface the session does not hold.
+ * that lands brings no surface the session does not hold. The records are this call's own: those
+ * of a join refused leave the catalogue emptied.
  */
 export function wornRoots(
   placed: readonly ClusterRoot<PageRec>[],
   surfaces: readonly PageSurface[],
 ): ClusterRoot<PageRec>[] {
   const worn = new Map<object, ClusterRoot<PageRec>>()
+  let own: PageRec[] | undefined
   for (const root of placed) {
     if (!root.hlod?.late) continue
     const known = worn.get(root.world)
     if (known) boxUnionBox(known.localBox!, 0, root.localBox!)
     else {
-      const { world, placement, pages } = root,
-        own = entryOf(wardrobes, surfaces, () =>
-          surfaces.map((surface) => ({
-            ...blankRecord(surface, pages[0]?.renderOrder ?? 0),
-            transparent: surfaceBlends(surface),
-          })),
-        )
+      const { world, placement, pages } = root
+      own ??= surfaces.map((surface) => ({
+        ...blankRecord(surface, pages[0]?.renderOrder ?? 0),
+        transparent: surfaceBlends(surface),
+      }))
       worn.set(world, {
         world,
         placement,
