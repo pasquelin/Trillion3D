@@ -86,6 +86,11 @@ while its cell is visible and the cell it stands for is not.
   images, and nothing it holds moves (`geometry/dag/slotGrowth.ts`). A device that refuses is asked
   again once 64 slots more are owed, or once it holds less memory, or its budget admits more, by as
   many. An actor no slot is left for waits as one whose bytes are late, the coarser one drawing.
+- An actor's host records come with its cell's head and go with it, in a world of version 41
+  (`frame/prepare/lateActors.ts`). They join the catalogue and the page pool before the cell counts as
+  holding its actor. They leave once the cell is let go, the slot is free and no request, drawn cut or
+  read names a page of them. Its surfaces, their textures and transparent items are made at the open.
+  A head that fails, or that the page pool cannot take, never comes: the coarser actor draws.
 - Actor whose layer asks no cluster DAG (`clusterDag`, off by default for a merged, approximated
   or simplified mesh) = level 0 alone, drawn whole, no error cut (`geometry/hlod/worldHlod.ts`).
 - Objects standing as themselves in an actor (every `instanced` layer object, any other's marked

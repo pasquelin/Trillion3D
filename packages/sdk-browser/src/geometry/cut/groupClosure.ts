@@ -41,7 +41,8 @@ type Visitor = (id: number, rec: PageRec, priority: number) => void
  * `closeOver` walk reached at the highest priority it reached them at (a u32 held in an int's
  * bits), and what a walk does — counts `step` on what it reaches, or hands each page to `visitor`.
  * `holder` is the placement a shared page list is held at: the first that asked, while it still
- * places it.
+ * places it. An HLOD actor is named by its own record (`ClusterRoot.hlod`): its page list is another
+ * each time its cell's records come (`frame/prepare/lateActors.ts`).
  */
 function createWalk(
   roots: readonly ClusterRoot<PageRec>[],
@@ -67,7 +68,7 @@ function createWalk(
     },
     step: 0,
     visitor: undefined as Visitor | undefined,
-    holder: new Map<readonly unknown[], number>(),
+    holder: new Map<object, number>(),
   }
 }
 
@@ -77,10 +78,11 @@ const baseOf = (w: Walk, r: number) => w.placement.baseOfRoot[r] ?? 0
 
 /** The placement root `r`'s pages are held at: the first that asked, while it still places them. */
 function holderOf(w: Walk, r: number) {
-  const pages = w.roots[r].pages,
-    known = w.holder.get(pages)
+  const { pages, hlod } = w.roots[r],
+    primitive = hlod ?? pages,
+    known = w.holder.get(primitive)
   if (known !== undefined && w.roots[known]?.pages === pages) return known
-  w.holder.set(pages, r)
+  w.holder.set(primitive, r)
   return r
 }
 

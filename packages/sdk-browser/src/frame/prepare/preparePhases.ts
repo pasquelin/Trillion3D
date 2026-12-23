@@ -58,13 +58,13 @@ export async function prepareGeometryAndBlend(
   const table = createTransparentTable(selectionRoots, packedPages, blendState.blendGpu)
   blendState.table = table
   holdItemRanks(rt)
-  // A scene with no blended page has no compaction to make: a source that brings some makes it
-  // (`prepareBlendGrowth`).
+  // A scene with no blended item has no compaction to make: a source that brings some makes it
+  // (`prepareBlendGrowth`). One whose blended pages all come with their cells has it, empty.
   blendState.compaction = await step('transparent compaction', async () =>
-    table.length ? createTransparentCompaction(gpuDevice, table) : undefined,
+    table.pagedItems.length ? createTransparentCompaction(gpuDevice, table) : undefined,
   )
   // Transparent clusters are compacted on the GPU alone, from the GPU cut's mask (#1483).
-  if (table.length && !blendState.compaction?.encode)
+  if (table.pagedItems.length && !blendState.compaction?.encode)
     throw new Error('WEBGPU_TRANSPARENT_COMPACTION_UNAVAILABLE')
   diag.engineDiagnostic('transparent-clusters', 'Transparent cluster table', {
     version: 1,

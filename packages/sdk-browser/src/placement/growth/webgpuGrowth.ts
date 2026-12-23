@@ -45,6 +45,7 @@ import { pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
 import { lacksWorldRows } from '../../frame/prepare/worldRoot.ts'
 import { rebindDeformedWorlds } from '../../modules/deformation/engine.ts'
 import { type PlacementRows } from '../rows/rows.ts'
+import { wornRoots } from '../../geometry/hlod/worldRecords.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The rows the session follows and grows in place (`EngineSceneUpdates`). */
@@ -116,7 +117,10 @@ function growWebgpuPlacements(rt: WebgpuPagesRuntime, from: PlacementRows, to: P
   growRowItems(setup.blendCopies, from, to, rebound)
   growRowItems(blendState.blendGpu, from, to, rebound)
   rebindComposedWorlds(rt)
-  const copies = pagedBlendCopiesOf(growth.roots.slice(rooted), setup.pagedBlendCopies)
+  const grown = growth.roots.slice(rooted),
+    // And one per surface the late actors of a new placement of the world's model may wear.
+    worn = wornRoots(grown, rt.context.worldRoots?.surfaces ?? [])
+  const copies = pagedBlendCopiesOf([...grown, ...worn], setup.pagedBlendCopies)
   // The paged copies held by the view of their root's row stand on the row's new view.
   rekeyRebound(setup.pagedBlendCopies, rebound)
   rebindDeformedWorlds(rt, rebound)
