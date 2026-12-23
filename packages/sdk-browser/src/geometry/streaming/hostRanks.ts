@@ -137,6 +137,26 @@ function layOut(r: RankPass) {
   r.untabled = r.closures.untabled
 }
 
+/** The rows of the `count` packed pages from `base` on, whose records are others now. Laid out whole
+ *  where one of them is closed from its own bundles, or was: the rows behind it move. */
+function repage(r: RankPass, base: number, count: number) {
+  const c = r.catalogue
+  // Those past the pages laid out are the next layout's.
+  const end = Math.min(base + count, r.packed)
+  if (!c || !r.capacity || base >= end) return
+  const { view: starts } = r.pageStarts,
+    { view: tabled } = r.closures.tabled
+  let moves = starts[base] !== starts[end] || r.untabled !== r.closures.untabled
+  for (let p = base; p < end && !moves; p++) {
+    const rec = c.recordOf(p)
+    moves = !!rec?.dependencies?.length && ownBundles(r, tabled, rec)
+    r.rankOf.view[p] = rec ? rankWord(rec) : -1
+  }
+  if (!moves) return
+  r.packed = 0
+  layOut(r)
+}
+
 /** The tables of `count` ranks at least, the ranks of `records` tabled, then the pages laid out
  *  again on them. The stamps are kept; a rank added starts with none. */
 function growPass(r: RankPass, count: number, records: readonly Ranked[]) {
@@ -255,6 +275,9 @@ export function createHostRankDelta(
       if (whole) r.packed = 0
       layOut(r)
     },
+    /** The `count` packed pages from `base` on name other records now: an HLOD actor's came or went
+     *  (`../../frame/prepare/lateActors.ts`). */
+    repage: (base: number, count: number) => repage(r, base, count),
     /** A pass: what the image keeps of the cover, `shown` and `cut` — packed pages, `cut` the
      *  list whose pages' bundles are kept too —, and the delta: what entered, what left. */
     retain(shown: PackedList, cut: PackedList): HostRetentionDelta {
