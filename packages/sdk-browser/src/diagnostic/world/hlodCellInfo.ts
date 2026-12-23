@@ -97,7 +97,7 @@ export function cellInfo(
  */
 function cellsOver(
   chain: WorldRoots['chain'],
-  leaves: readonly number[],
+  leaves: Iterable<number>,
   level?: number,
 ): HlodHit[] {
   const cells = new Set<number>()

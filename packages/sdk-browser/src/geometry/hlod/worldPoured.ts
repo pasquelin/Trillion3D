@@ -12,7 +12,7 @@ import { rangePage } from './worldRuns.ts'
 
 /** The ranks of the HLOD 0 cells that hold an object world actor `actor` (its `extras.actor`)
  *  poured, ascending; none for an actor the world does not name. */
-export type PouredBy = (actor: string) => Promise<readonly number[]>
+export type PouredBy = (actor: string) => Promise<Iterable<number>>
 
 /** What `table` lists, read whole: none before version 39. */
 export function pouredInTable({ objects, worldActors }: WorldRoots): PouredBy {
