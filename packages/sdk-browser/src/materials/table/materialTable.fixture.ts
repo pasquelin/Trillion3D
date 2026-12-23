@@ -3,6 +3,7 @@ import { surfaceOf } from '../../geometry/pages/surface.ts'
 import type { SurfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import type { MaterialTable } from './materialTable.ts'
+import type { FakeTexture } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 export const F = MATERIAL_RECORD.at
 export const lit = () => ({ ...surfaceOf([]), lit: true })
@@ -10,9 +11,13 @@ export const layers = () => ({
   mapLayer: new Map<Texture, number>(),
   dataLayer: new Map<Texture, number>(),
 })
-/** The words the last upload sent, whole: record `r` from word `r · MATERIAL_RECORD_WORDS`. */
-export const sentWords = (writes: { data: ArrayBufferView }[]) =>
-  new Uint32Array(writes.at(-1)!.data.buffer as ArrayBuffer)
+/** The records the device holds once the last write of `writes` is in: record `r` from word
+ *  `r · MATERIAL_RECORD_WORDS`. */
+export const sentWords = (writes: { destination: GPUTexelCopyTextureInfo }[]) =>
+  (writes.at(-1)!.destination.texture as unknown as FakeTexture).words!.slice()
+/** `sentWords` read as floats. */
+export const sentFloats = (writes: Parameters<typeof sentWords>[0]) =>
+  new Float32Array(sentWords(writes).buffer)
 
 /** Whether a surface's rows wear vertex colours, and a second UV set. */
 export const facts = (row: SurfaceRow): [boolean, boolean] => [row.vertexColors, row.readsExtraUv]
