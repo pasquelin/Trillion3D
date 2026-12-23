@@ -1,7 +1,5 @@
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
-import { standInBuffer } from '../../gpu/core/standIns.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { preparedPipeline, UNCULLED_TRIANGLES } from '../../lighting/deferred/fullscreen.ts'
@@ -20,9 +18,9 @@ const { target: lightTarget, descriptor: LIGHT_PASS } = frameRecord(
 /** The format of the strands' light: the rgb of each sample, multiplied by its coverage, and the coverage. */
 export const HAIR_LIGHT_FORMAT: GPUTextureFormat = 'rgba16float'
 
-/** The group 1 layout of the pass: the samples, the masks, the light slots, the parameters and the table. */
+/** The group 1 layout of the pass: the samples, the light slots and masks, the parameters and the table. The counter is the vertex
+ *  stage's alone, which hands the fragments their count: the fragment stage binds three storage buffers of it. */
 export const hairLightLayout = oncePerDevice((device) => {
-  const both = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT
   const storage = (binding: number, visibility: number): GPUBindGroupLayoutEntry => ({
     binding,
     visibility,
@@ -32,12 +30,15 @@ export const hairLightLayout = oncePerDevice((device) => {
   return device.createBindGroupLayout({
     label: `${HAIR_STRANDS_PASS_PREFIX}light`,
     entries: [
-      storage(G.nodeCoord, GPUShaderStage.FRAGMENT),
+      storage(G.pixels, GPUShaderStage.FRAGMENT),
       storage(G.nodeData, GPUShaderStage.FRAGMENT),
-      storage(G.nodeCounter, both),
+      storage(G.nodeCounter, GPUShaderStage.VERTEX),
       storage(G.transmittance, GPUShaderStage.FRAGMENT),
-      storage(G.slots, GPUShaderStage.FRAGMENT),
-      { binding: G.params, visibility: both, buffer: { type: 'uniform' } },
+      {
+        binding: G.params,
+        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+        buffer: { type: 'uniform' },
+      },
       {
         binding: G.lut,
         visibility: GPUShaderStage.FRAGMENT,
@@ -58,8 +59,6 @@ export const hairLightLayout = oncePerDevice((device) => {
         visibility: GPUShaderStage.FRAGMENT,
         texture: { sampleType: 'unfilterable-float' },
       },
-      // The draws of the sampled lighting (`modules/sampledLights/hairWgsl.ts`): read by the sampled form of the pass alone.
-      storage(G.draws, GPUShaderStage.FRAGMENT),
     ],
   })
 })
@@ -192,10 +191,9 @@ function makeSkyPipeline(
 /** What the pass reads in its group 1. */
 interface HairLightResources {
   readonly nodes: HairNodes
-  /** The transmittance masks, a block of one word a sample for each lit light (`transmittance[slot * samples + sample]`). */
+  /** The slot of each light's block by the light's rank, `HAIR_LIGHT_NO_SLOT` for none (`HairLightParams.ranks` words), then the
+   *  transmittance masks, a block of one word a sample for each lit light. */
   readonly masks: GPUBuffer
-  /** The slot of each light's block in `masks` by the light's rank, `HAIR_LIGHT_NO_SLOT` for none. */
-  readonly slots: GPUBuffer
   /** `HairLightParams`: the samples' count, the components, the side of the target. */
   readonly params: GPUBuffer
   readonly lut: GPUTextureView
@@ -203,14 +201,9 @@ interface HairLightResources {
   readonly scene: GPUTextureView
   /** The strands' light from the probe cache (`HAIR_ENV_KERNEL`), read where the sky pass is told to. */
   readonly env: GPUTextureView
-  /** The draws of the sampled lighting, none: a stand-in the plain form never reads. */
+  /** The draws of the sampled lighting, each sample's after its pixel; none: the samples' pixels alone are read. */
   readonly draws?: GPUBuffer
 }
-
-/** The buffer the draws' binding holds where the pass is not the sampled form. */
-const noDraws = oncePerSharedDevice((device) =>
-  standInBuffer(device, `${HAIR_STRANDS_PASS_PREFIX}no sampled draws`, 16, GPUBufferUsage.STORAGE),
-)
 
 /** The group 1 of a frame's pass. */
 export function hairLightGroup(
@@ -221,17 +214,15 @@ export function hairLightGroup(
   return device.createBindGroup({
     layout,
     entries: sequentialEntries([
-      { buffer: r.nodes.nodeCoord },
+      { buffer: r.draws ?? r.nodes.nodeCoord },
       { buffer: r.nodes.nodeData },
       { buffer: r.nodes.nodeCounter },
       { buffer: r.masks },
-      { buffer: r.slots },
       { buffer: r.params },
       r.lut,
       hairTableSampler(device),
       r.scene,
       r.env,
-      { buffer: r.draws ?? noDraws(device) },
     ]),
   })
 }
