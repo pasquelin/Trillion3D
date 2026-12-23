@@ -1,6 +1,7 @@
 import { requestFrameTargets } from '../prepare/targetGrant.ts'
 import { viewProj } from '../backend/helpers.ts'
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
+import { jitteredFrustumPlanes } from '../../post/taa/jitter.ts'
 import { abandonFrameEncoder } from './encoder.ts'
 import { imageNotDrawn } from '../loop/hold.ts'
 import { NOT_DRAWN } from '../../diagnostic/why/names.ts'
@@ -19,9 +20,10 @@ export function encodeDraws(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Engi
   timing.transparentDrawMs = 0
   timing.transparentSpanUploadBytes = 0
   if (!gpu.cache || !gpu.depthView) return imageNotDrawn(rt, NOT_DRAWN.targets)
-  // Frustum planes and view-projection are those image entry posted: the engine has one depth
-  // convention (`../../camera/depthConvention.ts`), so nothing is converted along the path.
-  blendState.blendPlanes.set(cam.planes)
+  // The view-projection is the one image entry posted: the engine has one depth convention
+  // (`../../camera/depthConvention.ts`), so nothing is converted along the path. The planes hold every image its
+  // jitter draws and move with the camera alone: a verdict read back stays good under a still view.
+  jitteredFrustumPlanes(blendState.blendPlanes, cam.viewProjection, gpu.targetSize)
   // The render matrix carries temporal-antialiasing jitter; the camera knows nothing of it.
   viewProj.set(taaRenderMatrix(rt, cam))
   if (run.clustersSyncedFrame !== run.frame) {
