@@ -98,7 +98,8 @@ the member itself (its `RangeError`, its frame asked); another name or a value o
 **Water.** Bodies under `water` are pushed by the weight of water displaced. Setting or removing
 water wakes every dynamic body. `world.physics.waterSurface`: `height(x, z)`, `point(x, z, out)`,
 `normal(x, z, out)`, `wavesNow()`. **Drawn water**: `sea.waves = world.physics.waterSurface`; `mesh.waves = null`
-unlinks.
+unlinks. The surface runs with the physics off too, on the world's clock, and goes on unbroken as the
+physics turns on or off; `paused` and `timeScale` hold and slow it either way.
 
 ```js
 world.physics.water = {

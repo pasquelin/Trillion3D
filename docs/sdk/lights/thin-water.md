@@ -36,13 +36,37 @@ targets and masks — its programs are kept —, and the first image after it is
 again. The settings stay as written. `world.modules.state('water').enabled` says whether the module
 runs.
 
+## Water that moves
+
+A mesh that holds the world's water moves by itself, with or without the physics:
+
+```js
+world.physics.water = {
+  level: 0,
+  waves: [{ direction: [1, 0.25], wavelength: 44, amplitude: 0.55, steepness: 0.3 }],
+}
+water.waves = world.physics.waterSurface
+```
+
+- The waves, the fine ripples and the caustics read one time: `world.physics.waterSurface.time`. With
+  the physics on, the bodies float on the waves at that same time.
+- That time follows `world.clock`: its pause, its `timeDilation`, a fixed time step. It follows
+  `world.physics.paused` and `world.physics.timeScale` too, the physics on or off.
+- Turn the physics on or off at any moment: the water goes on from where it is.
+- To hold the water still, write `world.physics.paused = true`. In a world without physics, nothing
+  else stops. In a world with physics, the bodies stop too.
+- To draw a flat lake, give no wave: `waves: []`. Its ripples still slide, where they are on;
+  `thinWaterRipplesSpeed: 0` holds them.
+- Water that moves asks an image each frame, only while a view of the world shows it. Out of view,
+  hidden, or with nothing that moves it, it stands and the still view costs nothing.
+
 ## Caustics
 
 `thinWaterCaustics` draws the moving lines of light that waves throw on the bottom of a pool or a
 shore. It is off by default.
 
 ```js
-water.waves = world.physics.water // or a WaterSurface of your own, with waves of some amplitude
+water.waves = world.physics.waterSurface // the water of the world, with waves of some amplitude
 world.scene.add(light.directional({ intensity: 3, position: [4, 9, 6], castShadow: true }))
 world.thinWater = { thinWaterCaustics: true, thinWaterCausticsDepth: 8 }
 ```
@@ -88,7 +112,7 @@ world.thinWater = {
 
 - Two layers of slopes slide in two directions, one 2.6 times wider than the other. Together they
   never come back to the same picture.
-- They need a mesh with `waves`, whose time moves them. A calm lake is a `WaterSurface` with
+- They need a mesh with `waves`, whose time moves them: a calm lake is a `world.physics.water` with
   `waves: []`. Where that time stands still, the ripples do too, and the view costs nothing.
 - Far away, a pixel holds many ripples: their slope turns into roughness, so the sun's glint grows
   wide and nothing flickers.
