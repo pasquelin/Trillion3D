@@ -367,6 +367,16 @@ export async function prepareBlendGrowth(
   return mountTransparent(rt, device)
 }
 
+/** The span of each entry from `first` on, read from the pool: a page of an address it holds already
+ *  is named by no arrival, which would give it. */
+export function readSpans(rt: WebgpuPagesRuntime, first: number) {
+  const { table } = rt.blendState
+  for (let entry = first; entry < table!.length; entry++) {
+    const page = table!.pageOfEntry[entry]
+    if (page >= 0) updateTransparentSpan(rt, page, rt.layout.clusters.offsetOf(page))
+  }
+}
+
 /**
  * The copies join the pass: items, the table's entries for the pages of `roots` — ranked
  * from packed rank `base` on —, the compaction and the occlusion test made to hold them, and the
@@ -389,12 +399,7 @@ export function growBlend(
   if (table) {
     const first = table.length
     table.append(roots, base, added)
-    // A page of an address the pool holds already is named by no arrival: its span is read from the
-    // pool, as the arrival of a page would give it.
-    for (let entry = first; entry < table.length; entry++) {
-      const page = table.pageOfEntry[entry]
-      if (page >= 0) updateTransparentSpan(rt, page, rt.layout.clusters.offsetOf(page))
-    }
+    readSpans(rt, first)
     blendState.compaction?.grow()
     // The identity of the entries it gained is written at the next diagnostic image.
     blendState.diagnosticMode = undefined
