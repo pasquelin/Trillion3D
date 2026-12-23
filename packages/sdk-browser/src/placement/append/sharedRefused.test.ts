@@ -81,18 +81,19 @@ for (const [how, fails] of Object.entries(GROWTH_FAILS))
 async function failedAhead(joins: Joins, second: ReturnType<typeof rowSource>) {
   const { cache, brought, join, source } = joins,
     { resize } = cache
-  const failure = Promise.withResolvers<string[]>()
+  let fail!: (error: Error) => void
+  const failure = new Promise<string[]>((_, reject) => (fail = reject))
   let growing = false
   cache.resize = () => {
     cache.resize = resize
     growing = true
-    return failure.promise
+    return failure
   }
   const first = join(source(0xff))
   await stepUntil(() => growing, 200, turns, 1)
   const waiting = join(second)
   await stepUntil(() => brought().length === 2, 200, turns, 1)
-  failure.reject(new Error('no memory'))
+  fail(new Error('no memory'))
   return Promise.all([first, waiting])
 }
 
@@ -135,14 +136,14 @@ test('a join refused before the catalogue lets go of the pages another one refus
   const joins = await freshJoins(),
     { rt, setup, join, source } = joins
   try {
-    const undo = GROWTH_FAILS.refused(joins),
-      pass = Promise.withResolvers<boolean>()
-    rt.blendState.mounting = pass.promise
+    const undo = GROWTH_FAILS.refused(joins)
+    let mounted!: (made: boolean) => void
+    rt.blendState.mounting = new Promise<boolean>((settle) => (mounted = settle))
     const glass = G.basicSurface({ transparent: true, opacity: 0.5 })
     const waiting = join(rowSource(glass, 1, 8))
     assert.match((await join(source(0xff)))!, /size of the page pool/)
     undo()
-    pass.resolve(false)
+    mounted(false)
     assert.match((await waiting)!, /refused the transparent pass/)
     rt.blendState.mounting = undefined
     assert.equal(joins.brought().length, 1, 'the first alone taken by the catalogue')
