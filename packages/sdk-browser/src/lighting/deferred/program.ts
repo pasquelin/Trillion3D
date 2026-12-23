@@ -10,6 +10,16 @@ import type { LightProfileResources } from '../lightProfile/profileBindings.ts'
 import type { DeferredPlaceholders } from './setup.ts'
 import type { PerLightLights } from '../../modules/shadows/engine.ts'
 
+/** What a program reads the caustics of the water from (`DEFERRED_CAUSTIC_BINDINGS`): the uniforms of the map and of the view, the
+ *  map, its sampler, and the words that say what the image drew of it. */
+export interface WaterCausticsRead {
+  readonly map: GPUBuffer
+  readonly view: GPUBuffer
+  readonly texture: GPUTextureView
+  readonly sampler: GPUSampler
+  readonly reach: GPUBuffer
+}
+
 /** Direct-lighting contract resources the pass rereads; when absent, they are replaced. With them,
  *  the frame's key: what its program leaves out (`contractCuts.ts`). */
 export interface DirectLightResources extends Partial<ContractKey> {
@@ -21,6 +31,9 @@ export interface DirectLightResources extends Partial<ContractKey> {
   /** The shadows the density volumes cast this image, packed in one buffer (`../../modules/volumes/beerShadowMapPack.ts`); absent, the
    *  stand-in that casts none. Bound by a program that reads them (`ContractKey.volumeShadow`). */
   volumeShadowMaps?: GPUBuffer
+  /** The caustics of the water this image, which the sun's pass multiplies its sun by; absent, the stand-in that leaves it even. Bound by a
+   *  program that reads them (`ContractKey.caustics`). */
+  waterCaustics?: WaterCausticsRead
   /** The toon buffer (`../toon/buffer.ts`): the profiles' rows, patterns and peak table the toon pixels are lit with; absent, the stand-in of no toon material. */
   toonTables?: GPUBuffer
   /** The frame applies the toon diffuse once to the sum of the lights (`toonSingleDiffuse`) and a material is toon: the lit program that writes the toon data (`ContractKey.toonData`). */
