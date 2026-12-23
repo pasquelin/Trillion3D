@@ -190,9 +190,13 @@ export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>)
 }
 
 /** The pages of `cover` no holder keeps yet: one another join listed is held once that join has its
- *  pool, and never where that join is refused. */
-export const unheldCover = ({ setup }: WebgpuPagesRuntime, cover: readonly PageRec[]) =>
-  cover.filter((page) => !setup.bootstrapKey.holders[setup.tracking.keyOf(page)])
+ *  pool, and never where that join is refused. A page given up, which the host could not read at the
+ *  opening (`leaveRootCover`), has no holder either and is not asked again. */
+export const unheldCover = ({ setup, services }: WebgpuPagesRuntime, cover: readonly PageRec[]) =>
+  cover.filter(
+    (page) =>
+      !setup.bootstrapKey.holders[setup.tracking.keyOf(page)] && !services.residency.refused(page),
+  )
 
 /** The cover the roots added hold whatever the view, listed by the catalogue: the pool holds it
  *  beside its streaming slots. Their root pages join the catalogue's (`addRootUrls`). Returns the
