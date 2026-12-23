@@ -42,7 +42,8 @@ const BEDS: Record<Scene, () => ReturnType<typeof flat>[]> = {
 
 /** Draws `scene` until its image is held, under water copied at 1/`factor` where one is given. */
 async function draw(world: World, scene: Scene, factor?: number) {
-  world.scene.add(light.directional({ intensity: 2, position: [6, 6, 0] }), ...BEDS[scene]())
+  world.scene.add(light.directional({ intensity: 2, position: [6, 6, 0] }))
+  for (const laid of BEDS[scene]()) world.scene.add(laid)
   if (factor) {
     world.thinWater = { thinWaterReflection: 'disabled', thinWaterRefractionDownsample: factor }
     world.scene.add(flat(40, 40, [0, DEPTH, 0], waterMaterial([0, 0, 0])))
