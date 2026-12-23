@@ -1,7 +1,8 @@
 // The worlds of a page share the benchmark's measure: one at a time on an adapter, a stopped one
 // included until it ends; worlds on one device wait on one measure, each under its own stop, the
 // measure going on while one of them still waits on it; a world on another device of the adapter
-// measures on its own, after it. A run asked again once its stop ended measures anew.
+// measures on its own, after it. A run asked again once its stop ended measures anew. The run
+// 'auto' makes, which waits for the first image, measures nothing once a result is kept.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
@@ -108,4 +109,16 @@ test('two worlds on two devices of the adapter, in auto with nothing kept, measu
   // Asked by the page in one turn: the second waits for the first and measures all the same.
   await Promise.all([first.quality.benchmark(), second.quality.benchmark()])
   assert.deepEqual([first.asked.loads, second.asked.loads], [2, 1])
+})
+
+test('a run the page asks before the first image answers auto: no second measure once it is shown (#1720)', async (t) => {
+  const shown = createDeferred<void>()
+  const { quality: q, decided, asked } = worldOf(t, 'auto', { shown: shown.promise })
+  await decided() // auto's run asked, waiting for the first image
+  const found = await q.benchmark()
+  assert.equal(asked.loads, 1)
+  shown.resolve()
+  await settle()
+  assert.equal(asked.loads, 1, 'the machine, now drawing, is not measured again')
+  assert.equal(q.hardware?.cpuIndex, found.cpuIndex)
 })
