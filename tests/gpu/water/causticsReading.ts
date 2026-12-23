@@ -14,9 +14,12 @@ export interface Shot {
   laid: number
 }
 
-/** What the floor's mean light may move by, and what a pixel's light must move by, on the root mean square, to be a pattern. */
+/** What the floor's mean light may move by. */
 const MEAN_TOLERANCE = 0.05
-const PATTERN = 0.15
+/** What a pixel's light must move by, on the root mean square, to be the pool's pattern. The refracted rays of these waves,
+ *  traced to the floor two metres down on a 16 mm grid, give 0.42 to 0.45 over the open floor, and about 0.36 over the image, which
+ *  the beam and the water's edge take a part of. A map of the light, blurred by its texels, keeps most of it: seven tenths. */
+const PATTERN = 0.25
 /** Shares of the image's width between which the floor beside the beam lies in its shadow. */
 const SHADOWED = [0.635, 0.68] as const
 
