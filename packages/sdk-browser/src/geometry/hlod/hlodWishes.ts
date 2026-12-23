@@ -103,6 +103,13 @@ export function createWishes(
       if (buckets.stale()) {
         buckets = createGridBuckets(chain, grids, source)
         seenEye.fill(NaN)
+        // A grid the sources reach nowhere now files no cell: those it wished leave here.
+        const filed = new Set(buckets.grids())
+        for (const [grid, [before]] of lists)
+          if (!filed.has(grid)) {
+            leave(before, cells)
+            lists.delete(grid)
+          }
       }
       const eyeStood = keepNumbers(seenEye, eye),
         shapeStood = source.revision === seenShape
