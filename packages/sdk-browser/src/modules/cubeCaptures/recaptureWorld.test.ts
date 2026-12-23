@@ -151,6 +151,62 @@ for (const gap of [2, 33, 150])
     assert.equal(images, drawn, 'none of the wait')
   })
 
+test('a page that draws, awaits, then draws again waits a tenth of a second each time, however long the last wait', async (t) => {
+  const { world, cubes, frames, recapture } = capturesPlaced(t, 1)
+  await frames(() => cubes() === 1)
+  const clock = commandedClock(t)
+  const session = world.runtime.explorer!
+  const { render } = session
+  // A page quick by itself: the opening's own slowness is behind it.
+  world.runtime.render()
+  for (let turn = 0; turn < 10; turn++) {
+    clock.now += 5
+    world.runtime.render()
+    const asked = clock.now
+    let first: number | undefined
+    session.render = (...pose) => ((first ??= clock.now), render(...pose))
+    let kept = false
+    void recapture().then(() => (kept = true))
+    while (!kept) {
+      clock.now += 20
+      await pause(3)
+    }
+    session.render = render
+    // The looks lie some milliseconds apart, the clock's steps with them.
+    assert.ok(first! - asked >= 100 && first! - asked < 350, `turn ${turn}: ${first! - asked} ms`)
+    // The work the page does with what it awaited.
+    clock.now += 5
+  }
+})
+
+test('two recaptures awaited together draw no more images than one', async (t) => {
+  const { world, cubes, frames, recapture } = capturesPlaced(t, 2)
+  await frames(() => cubes() === 2)
+  const session = world.runtime.explorer!
+  const clock = commandedClock(t)
+  // The images each look of the clock at most draws, whatever time the captures take.
+  let images = 0,
+    looks = 0
+  const { render } = session
+  const at = new Map<number, number>()
+  session.render = (...pose) => {
+    images++
+    at.set(looks, (at.get(looks) ?? 0) + 1)
+    return render(...pose)
+  }
+  const waits = Promise.all([recapture(), recapture()]).then(() => true)
+  while (!(await Promise.race([waits, pause(4, false)]))) {
+    clock.now += 50
+    looks++
+  }
+  assert.ok(images > 1, `${images} images`)
+  // A loop pauses sixteen milliseconds between two images: two in one turn of four are two loops'.
+  assert.ok(
+    [...at.values()].every((many) => many === 1),
+    `the images of a look: ${[...at.values()]}`,
+  )
+})
+
 test('a page of the geometry the server lacks fails the order no more than it fails the frames', async (t) => {
   const { world, cubes, frames, recapture } = capturesPlaced(t, 2)
   await frames(() => cubes() === 2)
