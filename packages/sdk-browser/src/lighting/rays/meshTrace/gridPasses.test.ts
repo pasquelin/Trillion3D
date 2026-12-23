@@ -2,10 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import {
-  MESH_FIELD_TRACE_RULES,
-  resolveMeshFieldTrace,
-} from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
+import { MESH_FIELD_TRACE_RULES } from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
+import { resolveMeshFieldTrace } from '../../../../../sdk-core/src/contracts/meshFieldTraceResolve.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { resourcesOn } from './bindResources.fixture.ts'

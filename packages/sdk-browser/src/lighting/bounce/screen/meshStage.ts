@@ -3,9 +3,9 @@ import { MESH_FIELD_BOUNDS } from '../../distanceField/sceneBindings.ts'
 import { stageStorageGranted } from '../../../gpu/core/stageStorage.ts'
 import {
   MESH_FIELD_TRACE_RULES,
-  resolveMeshFieldTrace,
   type MeshFieldTraceSettings,
 } from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
+import { resolveMeshFieldTrace } from '../../../../../sdk-core/src/contracts/meshFieldTraceResolve.ts'
 import {
   resolveSettings,
   resolveSettingsStamped,
