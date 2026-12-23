@@ -21,7 +21,6 @@ export {
   HAIR_TRAVERSAL_MAX_DISTANCE,
   voxelTraversalWgsl,
 } from '../voxelTraversalWgsl.ts'
-export { hairNodeRoom, tellHairOnce } from '../viewGpu.ts'
 export type { HairShadowSource, HairViewGpu } from '../viewGpu.ts'
 export type { HairNodes } from '../compactionPass.ts'
 export type { HairVoxelSettings } from '../inputs.ts'
