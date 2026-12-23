@@ -30,6 +30,7 @@ import {
   TRACE_SCENE_HIT,
   TRACE_SCENE_POSES,
   TRACE_SCENE_PROBES,
+  addedStageReads,
   addedStageSceneLayout,
   traceMeshSceneLayout,
 } from './traceSceneWgsl.ts'
@@ -101,7 +102,7 @@ function tracedSceneBinder(g: GroupParts) {
   }
 }
 
-/** What the scene stage and the meshes' trace both read of group 0: all but the rays the scene stage marches and how a hit is found. */
+/** What the scene stage and the meshes' trace both read of group 0, an added stage a part of it (`addedStageReads`): all but the rays the scene stage marches and how a hit is found. */
 const sharedSceneEntries = ({
   r,
   inputs,
@@ -175,16 +176,7 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
     addedStageScene: () =>
       (addedScene ??= device.createBindGroup({
         layout: addedStageSceneLayout(device, features.light),
-        entries: [
-          ...namedEntries(TRACE_SCENE_BINDINGS.at, {
-            ...common,
-            cacheFinal: inputs.cacheFinal,
-            cacheRaw: inputs.cacheRaw,
-            cacheSky: inputs.cacheSky,
-            ...buffers({ bounceGrid: inputs.bounceGrid }),
-          }),
-          { binding: TRACE_SCENE_PROBES, resource: inputs.probes },
-        ],
+        entries: addedStageReads(sharedSceneEntries(g)),
       })),
   }
 }

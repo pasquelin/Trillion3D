@@ -120,16 +120,22 @@ const C = TRACE_SCENE_BINDINGS.at
 
 /** The bindings of the scene stage's group 0 a stage a pass adds reads (`screenStageShader`): the parameters, the cascades and the cache's maps. */
 const ADDED_STAGE_READS: readonly number[] = [
-  ...[C.params, C.bounceGrid, TRACE_SCENE_PROBES],
-  ...[C.cacheFinal, C.cacheRaw, C.cacheSky],
+  C.params,
+  C.bounceGrid,
+  C.cacheFinal,
+  C.cacheRaw,
+  C.cacheSky,
+  TRACE_SCENE_PROBES,
 ]
+
+/** Of the scene stage's `entries`, a layout's or a bind group's, those an added stage reads. */
+export const addedStageReads = <Entry extends { binding: number }>(entries: readonly Entry[]) =>
+  entries.filter(({ binding }) => ADDED_STAGE_READS.includes(binding))
 
 /** @internal The layout of an added stage's group 0, read by `hairStageLimits.test.ts`: of the scene stage's, what its program reads and no storage
  *  buffer, so that the stage's own group has all a device grants a stage. */
 export const addedStageSceneEntries = (light: LightAtlasFormat) =>
-  sceneStageEntries(false, light, [], []).filter(({ binding }) =>
-    ADDED_STAGE_READS.includes(binding),
-  )
+  addedStageReads(sceneStageEntries(false, light, [], []))
 
 /** That layout, once a device and a light: what the kernel is compiled over and its group is made on. */
 export const addedStageSceneLayout = oncePerDeviceKey(
