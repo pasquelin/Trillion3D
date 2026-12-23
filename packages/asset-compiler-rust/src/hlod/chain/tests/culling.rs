@@ -4,6 +4,19 @@ use super::decoded::decoded;
 use super::{cooked, covers, merge, refusals, world};
 use trillion3d_page_codec::culling::CullingPart;
 
+/// What the refusals read of each cluster of `parts`.
+pub(super) fn bounded(parts: &[CullingPart]) -> Vec<refusals::Bounded> {
+    (parts.iter())
+        .map(|part| refusals::Bounded {
+            min: part.min,
+            max: part.max,
+            sphere: part.sphere,
+            min_error: part.min_error,
+            parent_error: part.parent_error,
+        })
+        .collect()
+}
+
 /// Each cell's culling nodes, after its groups, name its clusters by their ranks in it: every cluster
 /// lies in exactly one leaf, and every node's box holds the boxes of the clusters below it.
 #[test]
@@ -53,17 +66,8 @@ fn nodes_of(clusters: usize, actor: impl Fn(usize) -> usize) -> usize {
             count: 1,
         })
         .collect();
-    let bounded: Vec<refusals::Bounded> = (parts.iter())
-        .map(|part| refusals::Bounded {
-            min: part.min,
-            max: part.max,
-            sphere: part.sphere,
-            min_error: part.min_error,
-            parent_error: part.parent_error,
-        })
-        .collect();
     let nodes = merge::actor_subtrees(&parts, &|part| actor(part.first));
-    refusals::check_nodes(0, &nodes, &bounded).expect("a cell as the cook builds it");
+    refusals::check_nodes(0, &nodes, &bounded(&parts)).expect("a cell as the cook builds it");
     nodes.len()
 }
 

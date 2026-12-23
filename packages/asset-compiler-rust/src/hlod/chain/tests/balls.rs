@@ -16,17 +16,8 @@ fn balls_refused(balls: &[[f64; 4]]) -> Result<()> {
             count: 1,
         })
         .collect();
-    let clusters: Vec<refusals::Bounded> = (parts.iter())
-        .map(|part| refusals::Bounded {
-            min: part.min,
-            max: part.max,
-            sphere: part.sphere,
-            min_error: part.min_error,
-            parent_error: part.parent_error,
-        })
-        .collect();
     let nodes = trillion3d_page_codec::culling::build_culling_bvh(&parts);
-    refusals::check_nodes(0, &nodes, &clusters)
+    refusals::check_nodes(0, &nodes, &culling::bounded(&parts))
 }
 
 /// Behaviour: a hierarchy far from the origin, whose balls are off by the rounding of their
