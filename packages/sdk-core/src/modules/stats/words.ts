@@ -2570,7 +2570,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'pass.ray query growth': word(
     'ray query growth',
-    "Copies the ray query's page records into a larger buffer when the pages outgrow it, and clears those added; once a growth.",
+    'Copies the page records into a larger buffer, or clears those added where the buffer still has room.',
   ),
   'pass.hair strands': word(
     'hair strands',
