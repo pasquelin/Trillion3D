@@ -1,3 +1,4 @@
+import { viewState } from '../../../frame/backend/state/viewState.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { litBlendPipelines } from '../../../blend/draw.ts'
 import type { ContractKey } from '../../../lighting/deferred/contractCuts.ts'
@@ -141,6 +142,11 @@ function writeWaterSun(
   })
 }
 
+/** The targets a view beside the main one drew water in, for as long as the view lives: let go, it leaves them to the main one. */
+const drawnBeside = viewState<WaterTargets>((targets) => {
+  targets.besideMain = false
+})
+
 /** Keeps ready what the image the water enters in reads, none of it in view now: its targets, kept or made at this size — the
  *  session's one set, left at the size of the view that draws the water: a view beside the main one makes none, nor the main one while
  *  a view beside it was the last to draw there —, and the programs of the
@@ -198,6 +204,7 @@ function waterFrameOf(
 ): WaterFrame {
   const targets = waterTargetsOf(rt, device)
   targets.besideMain = rt.views.active !== rt.views.main
+  if (targets.besideMain) drawnBeside.set(rt.gpu, targets)
   // The settings of the image, one reading; the sun kept apart where the programs hold it and a setting asks.
   const settings = targets.watch.read(rt.context)
   const separated = pipelines.separate && !!waterSeparated(settings, !!rt.distanceFields)

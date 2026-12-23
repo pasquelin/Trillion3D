@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawnUntil, servedFamily, servedRun } from '../../frame/slots/passSlot.fixture.ts'
 import { addWebgpuView, renderWebgpuView } from '../../frame/backend/state/persistentView.ts'
+import { releaseWebgpuView } from '../../frame/backend/state/viewSwitch.ts'
 import { camera, flushedImage } from '../../frame/backend/testScenes.fixture.ts'
 import {
   WATER_CAUSTICS_PASS,
@@ -185,6 +186,25 @@ test('a main view turned away leaves the targets to the view beside it that draw
       held,
       'the main one back over the water takes its size',
     )
+  })
+})
+
+test('the view beside that drew the water is let go: the main one, turned away, takes the targets back to its size', async () => {
+  await overWater(async (session) => {
+    const { rt, backend } = session
+    await settled(session, camera())
+    const { width, height } = rt.blendState.waterTargets!
+    const { view: side } = await addWebgpuView(rt, { rect: { x: 0, y: 0, width: 16, height: 8 } })
+    for (let k = 0; k < 10; k++) {
+      renderWebgpuView(rt, side, camera(), 0)
+      await flushedImage(backend, away())
+    }
+    assert.notEqual(rt.blendState.waterTargets!.width, width, 'at the size of the view beside')
+    rt.views.persistent.splice(rt.views.persistent.indexOf(side), 1)
+    releaseWebgpuView(rt, side)
+    await flushedImage(backend, away())
+    const { waterTargets } = rt.blendState
+    assert.deepEqual([waterTargets!.width, waterTargets!.height], [width, height])
   })
 })
 
