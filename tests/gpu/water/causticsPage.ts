@@ -35,7 +35,7 @@ const WATER_DEPTH = 2
 const WATER_CUTS = 240
 
 /** Waves of a pool, `height` times their own, each phase moved by `advance` radians. */
-const poolWaves = (height: number, advance: number) => {
+export const poolWaves = (height: number, advance: number) => {
   const wave = (angle: number, wavelength: number, amplitude: number) => ({
     direction: [Math.cos(angle), Math.sin(angle)] as [number, number],
     wavelength,
@@ -208,7 +208,7 @@ function movedPasses(off: readonly Times[], on: readonly Times[]) {
 /** The median GPU milliseconds of each of the caustics' passes and of the whole image, off, on and with the ripples in turn, at 4112 × 2288.
  *  A time comes back images after the one it measures: each is waited for before the next image, and the engine's own
  *  reader joins it to its image. The pattern is read in the sun's pass: `moved` says what every pass of the image, that one
- *  among them, takes more with it than without, `rippled` what each takes more with the ripples too. One world, no image read back. */
+ *  among them, takes more with it than without, `heaviest` where the image's time goes without it, `rippled` what each takes more with the ripples too. One world, no image read back. */
 export async function cost() {
   const { world, canvas, ready } = flatWorld('#000000', PINNED, [4112, 2288])
   const began = performance.now()
@@ -234,6 +234,12 @@ export async function cost() {
       return time.read()!
     }
     await timed(60)
+    const heaviest = (passes: Times) =>
+      Object.fromEntries(
+        Object.entries(passes)
+          .sort(([, a], [, b]) => b - a)
+          .slice(0, 10),
+      )
     const rounds = [],
       taken = { off: [] as Times[], on: [] as Times[], rippled: [] as Times[] }
     for (let round = 0; round < 3 * ROUNDS; round++) {
@@ -268,6 +274,7 @@ export async function cost() {
     return {
       rounds,
       moved: movedPasses(taken.off, taken.on),
+      heaviest: heaviest(taken.off.at(-1)!),
       rippled: movedPasses(taken.on, taken.rippled),
       shadows: world.quality.get('shadows'),
       seconds: (performance.now() - began) / 1000,
