@@ -1,3 +1,4 @@
+import { structureOf } from '../selection/actorShape.ts'
 import type { PageRec, ClusterRoot, ClusterStructureIndex } from '../selection/types.ts'
 import { rootOfPacked, type PlacementIndex } from '../selection/placements.ts'
 import { createSparseInts } from '../cut/sparseInts.ts'
@@ -169,7 +170,7 @@ function markRecord(r: Reach, rec: PageRec) {
   const rank = o.rankOf(rec),
     root = rank < 0 ? -1 : rootOfPacked(o.placement, rank),
     placed = root < 0 ? undefined : o.roots[root],
-    structure = placed?.structure
+    structure = placed && structureOf(placed)
   if (!placed || !structure) return
   const page = rank - (o.placement.baseOfRoot[root] ?? 0),
     owner = structure.owners[page],

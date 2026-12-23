@@ -5,7 +5,7 @@ import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { packCullingNodes } from './packNodes.ts'
 import type { createRecordTable } from './packRecords.ts'
-import { cullingOf, placeUnseated, type Packing } from './packRoots.ts'
+import { cullingOf, NO_SHAPE, nodesOf, placeUnseated, shapeOf, type Packing } from './packRoots.ts'
 import type { WorldChain } from '../worlds/worldLinks.ts'
 
 /**
@@ -62,12 +62,6 @@ export type DagSlots = SlotRoom & {
   revision: number
 }
 
-/** The nodes of `root`'s hierarchy. */
-const nodesOf = (root: DagRoot) => {
-  const { nodes, stride } = cullingOf(root)
-  return nodes.length / stride
-}
-
 /** The slots actor `root` takes in a row: those its clusters fill, one at least. */
 export const slotsOf = (root: Pick<DagRoot, 'pages'>) =>
   Math.max(1, ceilDiv(root.pages.length, SLOT_CLUSTERS))
@@ -84,7 +78,8 @@ type SlotNeed = { wanted: ReadonlySet<number>; room: number; ahead: boolean }
 /**
  * The slots a packing keeps for the actors among `roots`: twice what those of the cells wanted take,
  * at least `room`, never more than the world's own nor less than its largest actor. None where they
- * would hold as much as the whole world: it is packed whole. Without `ahead`, what the cells wanted
+ * would hold as much as the whole world: it is packed whole, unless its actors' records come with their
+ * cells (`LateActor`). Without `ahead`, what the cells wanted
  * take alone, where some are. In steps, a few roots each (`pack.ts`, `packSteps`).
  */
 export function* slotRoom(
@@ -93,11 +88,14 @@ export function* slotRoom(
   { wanted, room, ahead }: SlotNeed,
 ): Generator<void, SlotRoom | undefined> {
   const seen = new Set<number>()
+  /** Whether an actor's records come with its cell: it has no place but a slot. */
+  let late = false
   let [clusters, total, asked, largest, nodes] = [0, 0, 0, 1, 0]
   for (const [w, root] of roots.entries()) {
     if (w % 256 === 255) yield
     if (!slotted(root, chain) || seen.has(root.hlod!.cell)) continue
     seen.add(root.hlod!.cell)
+    late ||= !!root.hlod!.late
     const slots = slotsOf(root)
     clusters += root.pages.length
     total += slots
@@ -108,7 +106,9 @@ export function* slotRoom(
   const least = ahead || !asked ? ceilDiv(room, SLOT_CLUSTERS) : 0
   const count = Math.min(total, Math.max(ahead ? 2 * asked : asked, least, largest))
   // Twice the world's own at most: every actor finds a row past the holes others leave.
-  return count * SLOT_CLUSTERS < clusters ? { count, nodes, most: 2 * total, clusters } : undefined
+  return late || count * SLOT_CLUSTERS < clusters
+    ? { count, nodes, most: 2 * total, clusters }
+    : undefined
 }
 
 /** The slots of `room`, laid in `p` behind what it holds, each a share of its own, empty; `names`,
@@ -280,7 +280,9 @@ export function seatActor(packed: PackedDag, at: number, placements: readonly nu
   const into = { clusters, coldWords, coldAt: coldBase(packed.pageCount) }
   packed.shared!.records!.write(recordBase, root.pages, leafOfPage, into)
   for (const w of placements) {
-    const { pageBase } = packed.cutLinks[w]
+    const links = packed.cutLinks[w],
+      { pageBase } = links
+    if (root.hlod!.late) Object.assign(links, shapeOf(root))
     packed.recordShift[w] = (recordBase - pageBase) >>> 0
     packed.infoShift[w] = (infoBase - pageBase) >>> 0
     packed.rootBases[w] = nodeBase
@@ -294,7 +296,10 @@ export function seatActor(packed: PackedDag, at: number, placements: readonly nu
 /** The actor `placements` place leaves its slots, `at` the first, which hold none from now on. */
 export function unseatActor(packed: PackedDag, at: number, placements: readonly number[]) {
   const slots = packed.slots!
-  for (const w of placements) placeUnseated(packed, w)
+  for (const w of placements) {
+    placeUnseated(packed, w)
+    if (packed.worldSources[w].hlod?.late) Object.assign(packed.cutLinks[w], NO_SHAPE)
+  }
   packed.shares[slotShare(slots, at)] = -1
   headSlots(slots, at, packed.worldSources[placements[0]] as DagRoot, false)
   slots.revision++
@@ -302,6 +307,5 @@ export function unseatActor(packed: PackedDag, at: number, placements: readonly 
 
 /** What an empty slot holds: no page. */
 export const NO_PAGES: DagCutLinks = Object.freeze({
-  ...{ structure: undefined, links: linksFor({ nodes: new Float64Array(0), stride: 1 }, 0) },
-  ...{ depth: new Uint8Array(0), pageBase: 0, pageCount: 0, nodeBase: 0, nodeCount: 0 },
+  ...{ ...NO_SHAPE, pageBase: 0, pageCount: 0, nodeBase: 0, nodeCount: 0 },
 })

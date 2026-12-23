@@ -1,3 +1,4 @@
+import type { LateActor } from '../dag/types.ts'
 import type { GeometryPageDescriptor } from '../../../../sdk-core/src/page/contracts.ts'
 import type { DrawSource } from './drawSource.ts'
 import type { PageSurface } from '../pages/surface.ts'
@@ -171,7 +172,7 @@ export type ClusterRoot<T> = {
   /** Whether the material of its run-time primitive is double-sided (`Primitive.doubleSided`). */
   doubleSided?: boolean
   /** The HLOD actor's cell and layer, for an actor's root (`DagRoot.hlod`), which names no mesh. */
-  hlod?: { readonly cell: number; readonly layer: number }
+  hlod?: { readonly cell: number; readonly layer: number; readonly late?: LateActor }
   /** Its number in the mesh (`Primitive.primitive`): with `mesh`, the primitive the root places
    *  (`../../lighting/rays/sceneTrace/sceneTraceResources.ts`). */
   primitive?: number
