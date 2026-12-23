@@ -15,12 +15,12 @@ import {
 } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import {
   compilesHeld,
+  firstImageDrawnOff,
   heard,
   shadowed,
   shadowedWorld,
   type Session,
 } from './shadowedWorld.fixture.ts'
-import { PROGRAMS_LATE_MS } from './life.ts'
 import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 
 /** Whether the shadows' code's ask of the maps' programs of `session` is under way. */
@@ -41,19 +41,6 @@ async function firstImageAsking(world: ReturnType<typeof shadowedWorld>) {
   session.backend.render(cameraAt(0.1, 5))
   await stepUntil(() => asksPrograms(session), 200, turn)
   return { session, land }
-}
-
-/** A session of `world` opened while its shadows module is off, its first images drawn, the compiles
- *  asked from then on held (`compilesHeld`): the session, and the calls that end those compiles. */
-async function firstImageDrawnOff(world: ReturnType<typeof shadowedWorld>) {
-  world.modules.page.set('shadows', false)
-  const session = world.open()
-  const { hold, land, refuse } = compilesHeld(session)
-  world.served.open()
-  await session.backend.prepare()
-  await draw(session.backend, 2)
-  hold()
-  return { session, land, refuse }
 }
 
 test("started after the first image: drawn as off, never held, while the maps' programs compile; swapped in once, told once", async (t) => {
@@ -80,29 +67,6 @@ test("started after the first image: drawn as off, never held, while the maps' p
   assert.equal(shadowsLanded(session.rt.lights), true, 'landed')
   const told = causes.filter((cause) => cause === CAUSE.programLanded).length
   assert.equal(told, 1, 'told once, however many images asked')
-  await draw(session.backend, 2)
-  assert.equal(shadowed(session), true, 'the shadows swapped in')
-})
-
-test("the maps' programs that never answer: the lights without a shadow said once, and the shadows swapped in if they land after (#1720)", async (t) => {
-  const world = shadowedWorld(t)
-  const { session, land } = await firstImageDrawnOff(world)
-  world.modules.page.set('shadows', true)
-  await world.served.demand.load()
-  const warned = t.mock.method(console, 'warn', () => {})
-  t.mock.timers.enable({ apis: ['setTimeout'] })
-  session.backend.render(cameraAt(0.1, 5))
-  t.mock.timers.tick(PROGRAMS_LATE_MS - 1)
-  assert.equal(warned.mock.callCount(), 0, 'not late yet')
-  t.mock.timers.tick(1)
-  assert.equal(warned.mock.callCount(), 1, 'said')
-  assert.match(String(warned.mock.calls[0].arguments[0]), /no light casts a shadow/)
-  session.backend.render(cameraAt(0.12, 5))
-  t.mock.timers.tick(PROGRAMS_LATE_MS)
-  assert.equal(warned.mock.callCount(), 1, 'once')
-  t.mock.timers.reset()
-  land()
-  await stepUntil(() => shadowsLanded(session.rt.lights), 200, turn)
   await draw(session.backend, 2)
   assert.equal(shadowed(session), true, 'the shadows swapped in')
 })
