@@ -34,7 +34,8 @@ export const LIGHT_SHAPE_RULES = /* @__PURE__ */ (() =>
     lightShapeViewFadeTime: number('lightShapeViewFadeTime', 0.5, ANY_NUMBER),
     /** Centimetres within which the fade in of a shape is delayed, the delay growing linearly as
      *  the shape's surface comes nearer the eye (the farther shapes appear first); any number, held
-     *  to at least 100 where it is read; 4000 by default. @defaultValue 4000 */
+     *  to at least 100 where it is read, unused in reference mode; 4000 by default. @defaultValue
+     *  4000 */
     lightShapeViewMaxWaitDistance: number('lightShapeViewMaxWaitDistance', 4000, ANY_NUMBER),
     /** Seconds of the longest delay of a fade in (a shape at the eye); the fade out is never
      *  delayed; any number, held to at least 0 where it is read, none in reference mode; 2.5 by
