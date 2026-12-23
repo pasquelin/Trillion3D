@@ -265,6 +265,20 @@ const bytesThrough = (names: Names, onBound: ReturnType<typeof createBundleReads
     ),
 })
 
+/** What a session asks of the heads `arrivals` reads. */
+const headsThrough = (arrivals: ReturnType<typeof createHeadReads> | undefined) => ({
+  /** The heads of `cells` read, and in for the world's life (`worldHeads.ts`). */
+  keepHeads: (cells: readonly number[], signal?: AbortSignal) => arrivals?.always(cells, signal),
+  /** Each head that arrives is told `arrived`, before its cell is held (`HeadArrival`), and each
+   *  cell whose last hold went `left`: a session's, each its own; returns what stops them. None of
+   *  a world read whole. */
+  takeHeads: (arrived: HeadArrival, left?: (cell: number) => void) =>
+    arrivals?.follow(arrived, left),
+  /** Whether a hold keeps `cell`'s head, and a session's own keep of it (`worldHeadReads.ts`). */
+  wantsHead: (cell: number) => arrivals?.wanted(cell) ?? true,
+  keepHead: (cell: number) => arrivals?.keep(cell),
+})
+
 /** The bundles of `table`'s binary at `url` the HLOD cells hold, read through the queue each
  *  session binds (`bind`). */
 export function createWorldBundles(table: WorldRoots, url: string, heads?: WorldHeads) {
@@ -299,13 +313,7 @@ export function createWorldBundles(table: WorldRoots, url: string, heads?: World
       counts.release(cell)
       arrivals?.left(cell)
     },
-    /** The heads of `cells` read, and in for the world's life (`worldHeads.ts`). */
-    keepHeads: (cells: readonly number[], signal?: AbortSignal) => arrivals?.always(cells, signal),
-    /** What the session does with the records of each head that arrives, before its cell is held
-     *  (`HeadArrival`): the last session's told. */
-    takeHeads(told: HeadArrival | undefined) {
-      if (arrivals) arrivals.arriving = told
-    },
+    ...headsThrough(arrivals),
     ...bytesThrough(names, onBound),
     /** The bundles the cells hold now, ascending, those refused for good left out. */
     held: () => [...held.keys()].filter(counts.followed).sort((a, b) => a - b),
