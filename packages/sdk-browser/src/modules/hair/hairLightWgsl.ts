@@ -11,14 +11,22 @@ import { indirectModules } from '../../lighting/deferred/indirectPassWgsl.ts'
 import { lightingBase, pixelCellWgsl } from '../../lighting/direct/lightingWgsl.ts'
 import { SIMPLE_HEADER } from '../../../../sdk-core/src/scene/light/fields.ts'
 import { hairScatteringWgsl } from '../../lighting/direct/hairBsdfWgsl.ts'
+import { NO_LIGHT_INDEX, candidateIndex } from '../../lighting/lightSampling/lightSamplerWgsl.ts'
 import { hairSampleOfWgsl } from './sampleWgsl.ts'
-import { HAIR_NODE_COUNTER_STORED, hairDrawAtWgsl, hairDrawStrideWgsl } from './visibilityMath.ts'
+import {
+  HAIR_COORD_BITS,
+  HAIR_COORD_MASK,
+  HAIR_DRAW_WORDS,
+  HAIR_NODE_COUNTER_STORED,
+  hairDrawAtWgsl,
+  hairDrawStrideWgsl,
+} from './visibilityMath.ts'
 
 /** The bindings of the hair lighting's own group (group 1); group 0 is the lit program's local lights' group, its
  *  masks the strands' (`HAIR_LIGHT_BINDINGS`), which spends up to seven of the ten storage buffers a common device
  *  grants the fragment stage: this group reads three there (`hairStageLimits.test.ts`). */
 export const HAIR_LIGHT_GROUP = {
-  /** The pixel of each sample: alone (`HairNodes.nodeCoord`), or before the sample's draws (the sampled lighting's). */
+  /** The pixel of each sample: alone (`HairNodes.nodeCoord`), or in the sample's draws (the sampled lighting's, `hairDrawStride`). */
   pixels: 0,
   nodeData: 1,
   nodeCounter: 2,
@@ -37,9 +45,20 @@ export const HAIR_LIGHT_NO_SLOT = 0xffffffff
 
 const G = HAIR_LIGHT_GROUP
 
-/** The draws of a sample of the sampled lighting, none (0) where the strands are lit without it: the samples' pixels then lie one word apart. */
+/** The draws of a sample of the sampled lighting, none (0) where the strands are lit without it. */
 const DRAWN = '(hairParams.draws&7u)'
-const LIT_SAMPLE_WGSL = hairSampleOfWgsl(`hairPixels[index*${hairDrawStrideWgsl(DRAWN)}]`)
+/** The pixel of sample `index`, x in the low half: its word, or the high halves of two words of its draws (`hairDrawStride`). */
+const LIT_PIXEL_AT_WGSL = wgslFn(
+  'hairPixelAt',
+  [],
+  `fn hairPixelAt(index:u32)->u32{
+ let drawn=${DRAWN};
+ if(drawn==0u){return hairPixels[index];}
+ let at=index*${hairDrawStrideWgsl('drawn')};
+ return (hairPixels[at]>>${HAIR_COORD_BITS}u)|(hairPixels[at+${HAIR_DRAW_WORDS}u]&~${HAIR_COORD_MASK}u);
+}`,
+)
+const LIT_SAMPLE_WGSL = hairSampleOfWgsl('hairPixelAt(index)')
 
 /** The transmittance of the strands toward light `rank` along `L`, read from the mask of the sample and the
  *  light (`transmittance[ranks + (slot % perBatch) * samples + sample]`, the index within the batch of lights the pass lights), replacing the neutral one the shading model holds
@@ -119,8 +138,8 @@ const SAMPLED_LIGHT = `var lit=vec3f(0.0);
  if(hairParams.batch==0u){
   for(var i=0u;i<drawn;i++){
    let at=${hairDrawAtWgsl('hairSampleState.x', DRAWN)};
-   let rank=hairPixels[at];
-   if(rank==0xFFFFFFFFu){continue;}
+   let rank=candidateIndex(hairPixels[at]);
+   if(rank==${NO_LIGHT_INDEX}u){continue;}
    let word=hairPixels[at+2u];
    hairDrawnMask=vec2f(f32(word&0x00FFFFFFu)/1000.0,f32(word>>24u)/255.0);
    hairDrawnActive=true;
@@ -198,6 +217,8 @@ export const hairLightPassWgsl = (key: ContractKey, sampled = false) => {
       LIGHTS_BINDING_WGSL,
       TILES_BINDING_WGSL,
       hairTransmittanceForWgsl(sampled),
+      candidateIndex,
+      LIT_PIXEL_AT_WGSL,
       LIT_SAMPLE_WGSL,
     ],
     `${SAMPLE_GRID}${sampled ? SAMPLED_DRAWS : ''}
@@ -230,6 +251,7 @@ export const hairSkyPassWgsl = (cubed: boolean) => {
       ...indirectModules(false, false, cubed, cut),
       LIT_PIXEL_WGSL,
       hairScatteringWgsl(1, G.lut),
+      LIT_PIXEL_AT_WGSL,
       LIT_SAMPLE_WGSL,
     ],
     `${SAMPLE_GRID}

@@ -99,3 +99,5 @@ export {
 /** The strands' code, loaded as its family loads it (`session/host/families.ts`): for a test that
  *  serves the family itself (`frame/slots/passSlot.fixture.ts`, `servedFamily`). */
 export const loadHairCode = () => import('./hairCode.ts')
+export { hairNodeRoomMost } from './viewGpu.ts'
+export { HAIR_NODE_DATA_BYTES } from './visibilityMath.ts'
