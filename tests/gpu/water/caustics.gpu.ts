@@ -1,6 +1,6 @@
 // The caustics on the device a page is granted (`causticsPage.ts`), each image read against the same instant without them
 // (`causticsReading.ts`): the sun casts its shadow on the floor, images laid a pattern into it, the floor's mean light and
-// that shadow stay, the pattern moves with the waves, and a flat surface changes no pixel; the
+// that shadow stay, the pattern moves with the waves, and a flat surface changes nothing; the
 // same of a calm water's fine ripples. Then what their passes cost at
 // 4112 × 2288, printed. With `TRILLION3D_CAUSTICS_SHOTS` naming a folder, each image is written there as PNG.
 import test from 'node:test'
@@ -18,6 +18,7 @@ import {
   CAUSTIC_SLICES,
   CAUSTIC_WINDOWS,
 } from '../../../packages/sdk-browser/src/modules/water/kit.fixture.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import type { Image } from '../world/appendProof.ts'
 import { failuresOf, readInstants } from './causticsReading.ts'
 import type { run as alone } from './causticsAlonePage.ts'
@@ -29,6 +30,9 @@ const ALONE = resolve(import.meta.dirname, 'causticsAlonePage.ts')
 const BUDGET = 0.3
 /** The same over a floor that crosses every depth the map is drawn at. */
 const BUDGET_EVERY_DEPTH = 0.6
+/** The channels two worlds opened apart on the same flat water may round one level apart, neither with the caustics: 17 measured
+ *  among six worlds. A pattern laid would move thousands. */
+const FLAT_NOISE = 64
 
 /** The images of a run written to the folder asked for, none without one. */
 function shoot(name: string, { body, w, h }: Image) {
@@ -67,9 +71,15 @@ test('waves draw a moving pattern of light on the floor, its mean and the shadow
   )
   assert.equal(calm.laid, 0, 'nothing is laid under a calm water without them')
   assert.equal(flatWater.laid.laid, 0, 'nothing is laid under a flat surface')
+  shoot('flat-without', flatWater.without.image)
+  shoot('flat-laid', flatWater.laid.image)
+  const plain = flatWater.without.image.body,
+    apart = flatWater.laid.image.body.map((value, at) => Math.abs(value - plain[at]!))
+  const channels = apart.filter((step) => step).length,
+    most = maxOf(apart)
   assert.ok(
-    flatWater.laid.image.body.equals(flatWater.without.image.body),
-    'a flat surface changes no pixel',
+    most <= 1 && channels <= FLAT_NOISE,
+    `a flat surface changes no more than a second world does: ${channels} channels, ${most} at most`,
   )
 })
 
