@@ -81,6 +81,14 @@ test('a question whose world ends while no session reads stops waiting', async (
   await assert.rejects(asked, { name: 'AbortError' })
 })
 
+test('a question asked after its world ended reads nothing', async (t) => {
+  const { roots, ranges } = await world(t),
+    before = ranges.length
+  await assert.rejects(roots.pouredBy('house', AbortSignal.abort()), { name: 'AbortError' })
+  await new Promise(setImmediate)
+  assert.equal(ranges.length, before)
+})
+
 test('a cell held reads its head in one request, and its bundles are then in', async (t) => {
   const { roots, ranges, lower, queue } = await world(t)
   const before = ranges.length,
