@@ -104,20 +104,7 @@ export function createWorldLights(scene: Object3D, moduleSky: () => WorldSky = (
     /** True when moving `node` moves a light. */
     holds: (node: Object3D) => (state.indexed ? state.holders.has(node) : lightsUnder(node)),
     sync: (api: LightApi) => sync(state, api, reachOf),
-    /** How far the light of the steepest shown sun that casts shadows falls, a metre of its way: 0
-     *  without one. Read from the lights as they stand, ahead of the sync. */
-    sunFall() {
-      if (!state.indexed) {
-        index(state, scene)
-        state.indexed = true
-      }
-      let fall = 0
-      for (const node of state.holders)
-        if (isLightNode(node) && rootedUnder(node, null, true))
-          fall = Math.max(fall, shadowedSunFall(node))
-      for (const light of state.moduleSky().lights) fall = Math.max(fall, shadowedSunFall(light))
-      return fall
-    },
+    sunFall: () => sunFall(state),
   })
 }
 
@@ -198,6 +185,24 @@ function drop(state: LightsState, api: LightApi, light: Light, id: string) {
   state.stored.delete(light)
 }
 
+/** The holders found, by the one walk after the scene's structure changed. */
+function indexed(state: LightsState) {
+  if (!state.indexed) index(state, state.scene)
+  state.indexed = true
+}
+
+/** How far the light of the steepest shown sun that casts shadows falls, a metre of its way: 0
+ *  without one. Read from the lights as they stand, ahead of the sync. */
+function sunFall(state: LightsState) {
+  indexed(state)
+  let fall = 0
+  for (const node of state.holders)
+    if (isLightNode(node) && rootedUnder(node, null, true))
+      fall = Math.max(fall, shadowedSunFall(node))
+  for (const light of state.moduleSky().lights) fall = Math.max(fall, shadowedSunFall(light))
+  return fall
+}
+
 /** Writes the lamps into the store and returns what every other light gives from every
  *  direction — ambient, sky over ground, probe — as the environment's irradiance, or
  *  undefined when none gives any. The coefficients are the next sync's to write again. */
@@ -207,10 +212,7 @@ function sync(
   reachOf: (at: Vector3) => number,
 ): number[] | undefined {
   const { scene, stored, shown, sh } = state
-  if (!state.indexed) {
-    index(state, scene)
-    state.indexed = true
-  }
+  indexed(state)
   shown.clear()
   state.pictures.clear()
   sh.fill(0)
