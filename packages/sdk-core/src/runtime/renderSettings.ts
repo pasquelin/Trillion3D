@@ -102,7 +102,10 @@ function layeredValues(table: Readonly<Record<string, RenderSettingEntry>>) {
     }
     return entryOf(name).default
   }
-  return { layers, entryOf, resolve }
+  /** The strongest source holding a value of `name`, `'default'` where none does. */
+  const sourceOf = (name: string): RenderSettingSource | 'default' =>
+    STRONGEST_FIRST.find((source) => layers[source].has(name)) ?? 'default'
+  return { layers, entryOf, resolve, sourceOf }
 }
 
 /** The hooks of a registry and its write: `write(name, change)` runs `change` on a layer, then the
@@ -148,9 +151,7 @@ export function createRenderSettings<T extends Readonly<Record<string, RenderSet
   table: T,
 ) {
   type Name = keyof T & string
-  const { layers, entryOf, resolve } = layeredValues(table)
-  const sourceOf = (name: string) =>
-    STRONGEST_FIRST.find((source) => layers[source].has(name)) ?? 'default'
+  const { layers, entryOf, resolve, sourceOf } = layeredValues(table)
   const { hooks, sourceHooks, write } = hookedWrites(resolve, sourceOf)
   const { count, revision } = writeCounts<string>()
   return {
