@@ -22,7 +22,7 @@ export const causticMapWgsl = (map: number) =>
   wgslBlock(
     `causticMapWgsl(${map})`,
     [],
-    `struct CausticMap{slices:vec4f,windows:array<vec4f,${CAUSTIC_WINDOWS}>,sun:vec4f,shear:vec2f,waves:u32,pad:u32,}
+    `struct CausticMap{slices:vec4f,windows:array<vec4f,${CAUSTIC_WINDOWS}>,sun:vec4f,shear:vec2f,waves:u32,pad:u32,slide:vec4f,perMetre:f32,strength:f32,}
 @group(0) @binding(${map}) var<uniform> causticMap:CausticMap;`,
   )
 

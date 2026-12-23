@@ -16,6 +16,14 @@ import { waterWanted } from './waterTargets.ts'
 export { causticsStandIn } from './caustics/causticsStandIn.ts'
 export { planWaterCaustics, waterCausticsOn } from './caustics/causticsLent.ts'
 export { causticsReadWgsl, type CausticReadBindings } from './caustics/causticsReadWgsl.ts'
+export {
+  ripplesFit,
+  frontRipplesGroup,
+  frontRipplesLayout,
+  waterRipplesOn,
+} from './ripples/ripplesLent.ts'
+export { RIPPLE_GROUP } from './ripples/layout.ts'
+export { RIPPLE_FRONT_WGSL } from './ripples/ripplesWgsl.ts'
 export { waterBytes } from './waterBytes.ts'
 export { programAsks, withWaterBody } from './waterBodyLane.ts'
 export {
@@ -56,5 +64,6 @@ export const WATER_SLOT: PassSlot = {
   family: 'water',
   points: ['markedLayers', 'inTransparents', 'litPass'],
   fills: ['waterCaustics'],
+  term: 'waterRipples',
   wanted: waterWanted,
 }

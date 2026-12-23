@@ -1,4 +1,5 @@
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
+import { RIPPLE_FIELDS } from './ripples/layout.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 
 /**
@@ -94,6 +95,7 @@ const FIELDS = [
   ['depthRange', 'vec4f'],
   ['tiles', 'vec4u'],
   ['filters', 'vec4u'],
+  ...RIPPLE_FIELDS,
 ] as const
 const WATER_LAYOUT = fieldLayout('WaterParams', FIELDS)
 export const WATER_PARAMS_WORDS = WATER_LAYOUT.words

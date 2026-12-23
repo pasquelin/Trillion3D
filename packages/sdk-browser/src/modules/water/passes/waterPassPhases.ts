@@ -1,3 +1,5 @@
+import { RIPPLE_GROUP } from '../ripples/layout.ts'
+import { ripplesGroup } from '../ripples/ripples.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { feedbackAttachment } from '../../../frame/prepare/attachments.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
@@ -258,6 +260,7 @@ export function encodeShading(f: WaterFrame) {
   })
   pass.setViewport(0, 0, f.width, f.height, 0, 1)
   pass.setBindGroup(WATER_GROUP, f.exclusions?.shade ?? targets.shadeGroup)
+  if (f.pipelines.ripples) pass.setBindGroup(RIPPLE_GROUP, ripplesGroup(f.rt, f.device))
   let drawn = drawBlendRuns(
     f.rt,
     f.device,

@@ -1,5 +1,6 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
+import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { WAVE_FLOATS, WAVE_TERMS } from '../../deformation/engine.ts'
 import {
   CAUSTIC_DRAW_BINDINGS as D,
@@ -10,28 +11,47 @@ import {
   CAUSTIC_REACH_WORDS,
   CAUSTIC_ROW_VERTICES,
   CAUSTIC_WINDOW_VERTEX,
-  CAUSTIC_LEVEL_BINDINGS as M,
   CAUSTIC_MAP_SIDE,
   CAUSTIC_QUADS,
   CAUSTIC_SLICES,
   CAUSTIC_WINDOWS,
   WATER_INDEX,
 } from './layout.ts'
+import { RIPPLE_RATIO, RIPPLE_SIDE } from '../ripples/layout.ts'
+import { RIPPLE_SLOPE_WGSL } from '../ripples/ripplesWgsl.ts'
 import { causticMapWgsl, causticPlaceWgsl } from './causticsReadWgsl.ts'
 
 const N = CAUSTIC_SLICES.length
+
+/** The slope the ripples add at the point at of window layer's surface: the images the water's fragments read, at the level whose
+ *  texel two quads of the grid hold, where what is left of them spans the quads a wave needs (`CAUSTIC_WAVE_QUADS`). */
+const CAUSTIC_RIPPLES_WGSL = wgslBlock(
+  'CAUSTIC_RIPPLES_WGSL',
+  [causticMapWgsl(D.map), RIPPLE_SLOPE_WGSL],
+  `@group(0) @binding(${D.images}) var rippleImages:texture_2d_array<f32>;
+@group(0) @binding(${D.sampler}) var rippleSampler:sampler;
+fn causticRipple(layer:u32,at:vec2f)->vec2f{
+ let p=rippleFrames(at)*causticMap.perMetre+causticMap.slide;
+ let level=log2(causticMap.windows[layer].w*causticMap.perMetre*${(2 * RIPPLE_SIDE) / CAUSTIC_QUADS}.0);
+ let near=textureSampleLevel(rippleImages,rippleSampler,p.xy,0,level).xy;
+ let wide=textureSampleLevel(rippleImages,rippleSampler,p.zw,1,level${wgslF32(Math.log2(RIPPLE_RATIO))}).xy;
+ return rippleSlope(near,wide)*causticMap.strength;
+}`,
+)
 
 /**
  * THE DRAW OF THE MAP. Each vertex of a flat grid is a point of the rest surface: the waves carry it (`WAVE_TERMS`, the
  * formula the physics and the drawn surface read), the sun's ray is refracted at its normal and followed down to the
  * slice's depth. The light a triangle brings is what its surface catches of the sun — its area seen from the sun, carried
  * back to the rest plane along the sun's rays —, over the area it falls on: summed by the additive blend, the light is only
- * moved. An instance is a row of the grid, a strip, for a slice the image shows (`reach`).
+ * moved. An instance is a row of the grid, a strip, for a slice the image shows (`reach`). With `ripples`, the normal is
+ * the one the water's fragments show, turned by the fine ripples.
  */
-const CAUSTIC_DRAW_WGSL = wgslBlock(
-  'CAUSTIC_DRAW_WGSL',
-  [causticMapWgsl(D.map)],
-  `@group(0) @binding(${D.waves}) var<storage,read> positions:array<f32>;
+const causticDrawWgsl = (ripples: boolean) =>
+  wgslBlock(
+    `causticDrawWgsl(${ripples})`,
+    [ripples ? CAUSTIC_RIPPLES_WGSL : causticMapWgsl(D.map)],
+    `@group(0) @binding(${D.waves}) var<storage,read> positions:array<f32>;
 @group(0) @binding(${D.reach}) var<storage,read> causticReach:array<u32,${CAUSTIC_REACH_WORDS}>;
 /** Where the light that meets the rest point at falls at depth, in the map's coordinates (xy), and the point of the
  *  rest plane the same light would have crossed (zw); through the waves window layer draws. */
@@ -44,7 +64,7 @@ fn causticLanding(layer:u32,at:vec2f,depth:f32)->vec4f{
   ${WAVE_TERMS}
  }
  let sun=causticMap.sun.xyz;
- let ray=refract(sun,normalize(n),${1 / WATER_INDEX});
+ let ray=refract(sun,${ripples ? 'rippledNormal(normalize(n),causticRipple(layer,at+d.xz))' : 'normalize(n)'},${1 / WATER_INDEX});
  let place=at+d.xz;
  let fall=max(depth+d.y,0.0)/max(-ray.y,0.05);
  return vec4f(place+ray.xz*fall-causticMap.shear*depth,place-sun.xz*(d.y/sun.y));
@@ -68,21 +88,7 @@ struct CausticVertex{@builtin(position) position:vec4f,@location(0) source:vec2f
  let light=min(abs(across.x*down.y-across.y*down.x),256.0);
  return light*vec4f(vec4u(in.slice)==vec4u(0u,1u,2u,3u));
 }`,
-)
-
-/** A level of the map from the finer one: the mean of four texels, so every level keeps the light. */
-const CAUSTIC_LEVEL_WGSL = wgslBlock(
-  'CAUSTIC_LEVEL_WGSL',
-  [],
-  `@group(0) @binding(${M.finer}) var causticFiner:texture_2d_array<f32>;
-@group(0) @binding(${M.coarser}) var causticCoarser:texture_storage_2d_array<rgba16float,write>;
-@compute @workgroup_size(8,8,1) fn csCausticLevel(@builtin(global_invocation_id) id:vec3u){
- let base=id.xy*2u;
- let sum=textureLoad(causticFiner,base,id.z,0)+textureLoad(causticFiner,base+vec2u(1u,0u),id.z,0)
-  +textureLoad(causticFiner,base+vec2u(0u,1u),id.z,0)+textureLoad(causticFiner,base+vec2u(1u,1u),id.z,0);
- textureStore(causticCoarser,id.xy,id.z,sum*0.25);
-}`,
-)
+  )
 
 /** The view an image's floor is read from, its depth and where each of its pixels lies. */
 const CAUSTIC_PIXEL_WGSL = wgslBlock(
@@ -139,6 +145,6 @@ const CAUSTIC_REACH_WGSL = wgslBlock(
 }`,
 )
 
-export const causticDrawShader = () => wgslModule(CAUSTIC_DRAW_WGSL)
+/** The draw of the map; with `ripples`, the fine ripples added to the waves. */
+export const causticDrawShader = (ripples = false) => wgslModule(causticDrawWgsl(ripples))
 export const causticReachShader = () => wgslModule(CAUSTIC_REACH_WGSL)
-export const causticLevelShader = () => wgslModule(CAUSTIC_LEVEL_WGSL)

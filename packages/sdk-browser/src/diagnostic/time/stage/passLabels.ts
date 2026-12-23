@@ -123,6 +123,8 @@ export const WATER_TILES_PASS = 'Trillion3D water tiles'
 export const WATER_VELOCITY_PASS = 'Trillion3D water velocity'
 export const WATER_SUN_SHADOW_PASS = 'Trillion3D water sun shadow'
 export const WATER_COMPOSITE_PASS = 'Trillion3D water composite'
+/** The images of the water's fine ripples, made once (`thinWaterRipples`). */
+export const WATER_RIPPLES_PASS = 'Trillion3D water ripples'
 export const WATER_CAUSTICS_PASS = 'Trillion3D water caustics'
 export const WATER_CAUSTICS_REACH_PASS = 'Trillion3D water caustics reach'
 export const WATER_CAUSTICS_LEVELS_PASS = 'Trillion3D water caustics levels'
@@ -439,6 +441,7 @@ export const ENGINE_PASSES = [
   definePass({ label: WATER_VELOCITY_PASS, stage: 'transparents', block: 'other' }),
   definePass({ label: WATER_SUN_SHADOW_PASS, stage: 'transparents', block: 'other' }),
   definePass({ label: WATER_COMPOSITE_PASS, stage: 'transparents', block: 'other' }),
+  definePass({ label: WATER_RIPPLES_PASS, stage: 'lighting', block: 'other' }),
   definePass({ label: WATER_CAUSTICS_PASS, stage: 'lighting', block: 'other' }),
   definePass({ label: WATER_CAUSTICS_REACH_PASS, stage: 'lighting', block: 'other' }),
   definePass({ label: WATER_CAUSTICS_LEVELS_PASS, stage: 'lighting', block: 'other' }),

@@ -30,10 +30,11 @@ export type FeedbackAside = {
 /** Whether the blend pipelines in place hold the transmissive stages (`TransmitPipelines`). */
 const transmitsNow = (rt: WebgpuPagesRuntime) => !!rt.vis.blendPipelines?.transmission
 
-/** The variant the blend pipelines in place stand for: the water's cut as the world asks it, the object shadow read and the sorting stage as they were
+/** The variant the blend pipelines in place stand for: the water's cut and ripples as the world asks them, the object shadow read and the sorting stage as they were
  *  made (none where there are none). */
 const variantNow = (rt: WebgpuPagesRuntime): BlendVariant => ({
   exclusion: worldVariant(rt).exclusion,
+  ripples: worldVariant(rt).ripples,
   objectShadow: !!rt.vis.blendPipelines?.world.objectShadow,
   oit: !!rt.vis.blendPipelines?.world.oit,
 })

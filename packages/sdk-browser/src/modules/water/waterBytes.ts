@@ -3,6 +3,7 @@ import { DEPTH_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { CAUSTIC_MAP_TEXTURE, CAUSTIC_SAMPLES_TEXTURE } from './caustics/layout.ts'
+import { RIPPLE_TEXTURE } from './ripples/layout.ts'
 import { waterSeparates, waterWanted } from './waterTargets.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
@@ -19,12 +20,15 @@ import {
 const CAUSTIC_BYTES =
   textureBytesOf(CAUSTIC_MAP_TEXTURE)! + textureBytesOf(CAUSTIC_SAMPLES_TEXTURE)!
 
+/** What the images of the fine ripples weigh, with their levels. */
+const RIPPLE_BYTES = textureBytesOf(RIPPLE_TEXTURE)!
+
 /**
  * WHAT THE THIN WATER'S TARGETS COST (`WaterTargets`), counted with the frame's extras
  * (`frameExtraBytes`) where the plan holds a water the settings draw: the copy of the scene's colour and
  * depth at `1 / thinWaterRefractionDownsample` of the render size, the water's depth, the
  * refraction mask, the water's surface (normal and reflectance), the separated sun where the programs keep it, the tile mask, list and arguments, and
- * the uniform, and the caustics' map where `thinWaterCaustics` draws them. Zero without water.
+ * the uniform, the caustics' map where `thinWaterCaustics` draws them and the ripples' images where `thinWaterRipples` does. Zero without water.
  */
 export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number) {
   if (!waterWanted(rt)) return 0
@@ -45,6 +49,7 @@ export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number
     tiles * 4 +
     16 +
     WATER_PARAMS_WORDS * 4 +
-    (readThinWaterSetting(rt, 'thinWaterCaustics') ? CAUSTIC_BYTES : 0)
+    (readThinWaterSetting(rt, 'thinWaterCaustics') ? CAUSTIC_BYTES : 0) +
+    (readThinWaterSetting(rt, 'thinWaterRipples') ? RIPPLE_BYTES : 0)
   )
 }

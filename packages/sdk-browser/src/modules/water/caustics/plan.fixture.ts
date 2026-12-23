@@ -1,9 +1,8 @@
 // A water body, its waves, a camera and a sun as the caustics' plan reads them, for the caustics' tests.
 import { WaterSurface } from '../../../../../sdk-core/src/fluids/waterSurface.ts'
+import type { WaterItem } from '../waterWaves.ts'
 import type { CausticPlan, CausticView } from './causticPlan.ts'
 import { CAUSTIC_MAP_FLOATS, CAUSTIC_VIEW_FLOATS } from './layout.ts'
-
-type CausticItem = CausticView['items'][number]
 
 /** Waves about the level `level`, `amplitude` metres high at most; two, whose lengths divide 12 m. */
 export const wavesAt = (level: number, amplitude = 0.05) =>
@@ -20,11 +19,11 @@ export const sheet = (
   bounds: readonly number[],
   waves: WaterSurface | null,
   depth?: number,
-): CausticItem =>
+): WaterItem =>
   ({
     bounds,
     drawSource: { node: { waves, waterBody: depth === undefined ? null : { depth } } },
-  }) as unknown as CausticItem
+  }) as unknown as WaterItem
 
 /** An empty plan to fill. */
 export const emptyPlan = (): CausticPlan => ({
@@ -39,7 +38,7 @@ const PROJECTION = Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0.
 
 /** A view of `items` from `eye`, straight down (−y ahead, −z up the image), under a slanting sun. */
 export const lookDown = (
-  items: readonly CausticItem[],
+  items: readonly WaterItem[],
   eye: readonly [number, number, number] = [0, 4, 0],
   given: Partial<CausticView> = {},
 ): CausticView => ({

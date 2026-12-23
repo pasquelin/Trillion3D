@@ -205,6 +205,20 @@ export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
     /** Metres of water past which the light pattern of the waves has faded out, from 0; 12 by
      *  default, 0 draws none. Takes a finite number of at least 0. @defaultValue 12 */
     thinWaterCausticsDepth: nonNegative('thinWaterCausticsDepth', 12),
+    /** Whether fine ripples slide over the water its waves carry: they turn its surface, for its
+     *  reflection and its refraction, and the light pattern under it; false by default.
+     *  @defaultValue false */
+    thinWaterRipples: flag('thinWaterRipples', false),
+    /** How steep the fine ripples are: the root mean square of their slope, from 0 (flat) to 1; 0.1 by
+     *  default. Takes a number from 0 to 1. @defaultValue 0.1 */
+    thinWaterRipplesStrength: number('thinWaterRipplesStrength', 0.1, [0, 1]),
+    /** Metres across the tile of the fine ripples, from 0.1 to 1000; 5 by default. Its longest ripple
+     *  is a sixth of it, and a second layer lies 2.6 times wider. Takes a number from 0.1 to 1000.
+     *  @defaultValue 5 */
+    thinWaterRipplesScale: number('thinWaterRipplesScale', 5, [0.1, 1000]),
+    /** Metres a second of the water's time the fine ripples slide at, from 0; 0.25 by default, 0 holds
+     *  them still. Takes a finite number of at least 0. @defaultValue 0.25 */
+    thinWaterRipplesSpeed: nonNegative('thinWaterRipplesSpeed', 0.25),
   }))()
 /** The field of one setting of the water. */
 export type ThinWaterField = keyof typeof THIN_WATER_RULES

@@ -76,7 +76,10 @@ function seen(shot: Shot) {
     ...{ sceneColor: { width: copy[0], height: copy[1] }, params: {}, watch: { moved: false } },
     ...{ written: true, separate: false, masked: false },
   }
-  const rt = { run: { gate: { cam: camera } }, gpu: { targetSize: size, displaySize: display } }
+  const rt = {
+    ...{ run: { gate: { cam: camera } }, vis: {} },
+    gpu: { targetSize: size, displaySize: display },
+  }
   const device = { queue: { writeBuffer: () => {} } }
   const sun = { layer: 0, projected: false }
   writeWaterParams(rt as never, device as never, targets as never, {} as never, false, sun)
