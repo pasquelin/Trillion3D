@@ -75,7 +75,7 @@ test('a strong sun in the sky’s picture weighs in the held sum as little as in
     [0.6, 0.8, 0],
     [1, 0, 0],
   ]) {
-    const { held, lit } = irradiance(5, n)
+    const { held } = irradiance(5, n)
     assert.ok(held / open < 1.03, `${n}: ${held / open} of the open sky`)
     assert.ok(held / open > 0.99, `${n}: ${held / open} of the open sky`)
   }
