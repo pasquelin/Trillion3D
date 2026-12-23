@@ -119,12 +119,7 @@ export function penumbraFlags(
   const flags = new Array<number>(across! * down!)
   for (let gy = 0; gy * DENOISE_GROUP < down!; gy++)
     for (let gx = 0; gx * DENOISE_GROUP < across!; gx++) {
-      // The kernel's own early out: no penumbra in the window of the group, no tile listed.
-      const near = (t: number, g: number) =>
-        t >= (g - 1) * DENOISE_GROUP && t < (g + 2) * DENOISE_GROUP
-      const reached = words.some(
-        (w, i) => w[1] && near(i % across!, gx) && near(Math.floor(i / across!), gy),
-      )
+      const dnWindow: number[][] = []
       // A group's own window, filled by its lanes before one reads it.
       const run = shaderRun<{
         dnWindowLoad: (group: number[], lane: number) => void
@@ -137,10 +132,12 @@ export function penumbraFlags(
           suns: dn.suns ?? NO_SUNS,
         },
         dnStats: words,
-        dnWindow: [],
+        dnWindow,
         dnWindowReach: 0,
       })
       for (let lane = 0; lane < DENOISE_GROUP ** 2; lane++) run.dnWindowLoad([gx, gy], lane)
+      // The kernel's own early out: no penumbra in the window of the group, no tile listed.
+      const reached = dnWindow.some((held) => held[1])
       for (let lane = 0; lane < DENOISE_GROUP ** 2; lane++) {
         const [x, y] = [lane % DENOISE_GROUP, Math.floor(lane / DENOISE_GROUP)]
         const [tx, ty] = [gx * DENOISE_GROUP + x, gy * DENOISE_GROUP + y]
