@@ -15,9 +15,13 @@ import {
 } from '../../kit/device/enginePageProof.ts'
 import type { Image } from '../world/appendProof.ts'
 import { failuresOf, readInstants } from './causticsReading.ts'
+import type { run as alone } from './causticsAlonePage.ts'
 import type { cost, run } from './causticsPage.ts'
 
 const PAGE = resolve(import.meta.dirname, 'causticsPage.ts')
+const ALONE = resolve(import.meta.dirname, 'causticsAlonePage.ts')
+/** The most the caustics may take of an image, milliseconds. */
+const BUDGET = 0.3
 
 /** The images of a run written to the folder asked for, none without one. */
 function shoot(name: string, { body, w, h }: Image) {
@@ -60,6 +64,15 @@ test('waves draw a moving pattern of light on the floor, its mean and the shadow
     flatWater.laid.image.body.equals(flatWater.without.image.body),
     'a flat surface changes no pixel',
   )
+})
+
+test('alone on the device, the caustics of an image keep to their budget', async () => {
+  const result = (await runPageProof(ALONE, 'causticsAlone')) as PageProofResult &
+    Awaited<ReturnType<typeof alone>>
+  assertSoundProof(result)
+  console.log(JSON.stringify({ alone: result }, null, 2))
+  for (const [of, { median }] of Object.entries({ waves: result.waves!, rippled: result.rippled! }))
+    assert.ok(median > 0 && median <= BUDGET, `${of}: ${median} ms`)
 })
 
 test('what the caustics cost at 4112 × 2288, with and without', async () => {
