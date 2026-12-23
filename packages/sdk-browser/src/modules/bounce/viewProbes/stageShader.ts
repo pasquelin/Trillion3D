@@ -10,7 +10,7 @@ import { TRACE_SCENE_BINDINGS } from './traceSceneWgsl.ts'
 
 const C = TRACE_SCENE_BINDINGS.at
 
-/** The program of a stage: the scene stage's group 0 (the probes' parameters, the cascades, the cache's maps) and the cache's read, then the stage's own code. */
+/** The program of a stage: its part of the scene stage's group 0 (`addedStageSceneEntries`: the probes' parameters, the cascades, the cache's maps) and the cache's read, then the stage's own code. */
 export const screenStageShader = (
   shape: Pick<KernelShape, 'side' | 'samples' | 'light'>,
   stage: WgslDecl,

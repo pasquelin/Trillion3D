@@ -222,7 +222,7 @@ export const oneLightLayoutEntries = (
 ]
 
 /** The strands' samples' lighting (`../../modules/hair/hairLightWgsl.ts`): the local lights' group and the clouds' shade, which the
- *  suns of a cell are lit with. */
+ *  suns of a cell are lit with, without the toon buffer: a strand is never a toon pixel, and the pass has no storage buffer to spare. */
 export const hairLayoutEntries = (
   lobes: boolean,
   profiled = false,
@@ -230,7 +230,9 @@ export const hairLayoutEntries = (
   sampled = false,
   volume = false,
 ): GPUBindGroupLayoutEntry[] => [
-  ...localLayoutEntries(lobes, profiled, contact, sampled, volume),
+  ...withoutBindings(localLayoutEntries(lobes, profiled, contact, sampled, volume), [
+    DEFERRED_BINDINGS.toonTables,
+  ]),
   ...cloudShadowLayoutEntries(DEFERRED_CLOUD_SHADOW_BINDINGS, fragment),
 ]
 
