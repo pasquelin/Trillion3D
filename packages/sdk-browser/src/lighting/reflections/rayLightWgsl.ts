@@ -72,7 +72,8 @@ fn reflectionAnswerMoves(hit:bool)->bool{return hit&&reflectionMover;}
 /** The draw of the pixel \`coord\`: what shares a transition out between neighbours, so that no seam shows where one ends. It turns at each
  *  image for the accumulation, and stands still on a layer whose rays nothing averages, where it would glitter. */
 fn reflectionPixelNoise(coord:vec2u)->f32{
- return interleavedGradientNoise(vec2f(coord)+vec2f(0.5),select(0.0,f32(reflectionView.temporal.y),reflectionDone(REFLECTION_TEMPORAL)));
+ if(!reflectionDone(REFLECTION_TEMPORAL)){return interleavedGradientNoise(vec2f(coord)+vec2f(0.5),0.0);}
+ return interleavedGradientNoise(vec2f(coord)+vec2f(0.5),f32(reflectionView.temporal.y));
 }
 /** That draw against which a hit is taken or left whole, near the image's border or at the edge of the held thickness: the accumulation
  *  averages it. The middle of it on a layer whose rays nothing averages, where it would show as grain (\`REFLECTION_TEMPORAL\`: the
