@@ -92,3 +92,16 @@ test('the store keeps one promise for the asks no image answered yet', async () 
   await first
   assert.notEqual(store.recapture(), first, 'the next ask waits for its own image')
 })
+
+// The page awaits before its next `world.render()`: nothing but the wait itself draws.
+test('a world its page leads keeps the promise with no frame of the page: the wait draws its images', async (t) => {
+  const { world, cubes, frames, recapture } = capturesPlaced(t, 2)
+  await frames(() => cubes() === 2)
+  assert.equal(world.runtime.led, true)
+  let kept = false
+  void recapture().then(() => (kept = true))
+  for (let wait = 0; wait < 400 && !kept; wait++) await pause(5)
+  assert.equal(kept, true)
+  assert.equal(cubes(), 4, 'both made again')
+  assert.deepEqual(world.said.failed, [])
+})

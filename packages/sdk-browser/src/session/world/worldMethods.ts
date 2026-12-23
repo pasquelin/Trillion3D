@@ -107,7 +107,8 @@ export function worldMethods(parts: WorldParts) {
      *  @returns Kept once an image was drawn with every new cube, or once none will be made: the last
      *  capture removed, their code's load refused, the world disposed; with nothing to capture — no
      *  capture placed, the captures or their module off —, at once. A page hidden draws nothing: it
-     *  waits until the page is shown.
+     *  waits until the page is shown. A world its page leads (`interactive: false`) draws its images
+     *  itself meanwhile: no `render()` is owed.
      *  @example await world.recaptureCubeCaptures() */
     recaptureCubeCaptures: () => recaptureWorldCubes(runtime, live, invalidate),
     /** Stops the world and gives back all it took: GPU memory, loop, controls. */ dispose,

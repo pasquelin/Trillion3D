@@ -245,6 +245,8 @@ function runtimeHandle(
     },
     /** The chain its session draws, read from its models at each read (`worldChain`). */
     chain: worldChain(contents, () => state.explorer !== null),
+    /** Whether the page leads the world's frames (`interactive: false`). */
+    led: parts.led,
     /** The loaded models the scene holds now (`world.raycast` names a placement's node by them). */
     models: contents.loaded,
     /** The meshes the scene draws now (the grass's undersides read them, `worldParts.ts`). */
