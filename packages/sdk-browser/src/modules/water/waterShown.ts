@@ -5,9 +5,11 @@
 // surface without a box or that its box may not hold, a box that touches the frustum — is drawn.
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import { frustumExcludesBox } from '../../../../math/src/geometry/frustum/box.ts'
+import { FRUSTUM_PLANE_VALUES } from '../../../../math/src/geometry/frustum/frustum.ts'
 import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { readWavedBox } from '../../blend/worlds.ts'
+import { jitteredFrustumPlanes } from '../../post/taa/jitter.ts'
 import { drawnBlendItems } from '../../blend/drawnItems.ts'
 import { notDrawn } from '../../placement/hidden.ts'
 import { waterCausticsOn } from './caustics/causticsLent.ts'
@@ -64,8 +66,14 @@ function floorInView(item: WaterItem, planes: Float64Array, depth: number) {
   )
 }
 
-function anySurfaceInView({ blendState: { waterItems }, run }: WebgpuPagesRuntime) {
-  const { planes } = run.gate.cam
+/** The frustum the image is judged by: its camera's, wide enough for its jitter, as the GPU's verdict reads it (`encodeDraws.ts`). */
+const FRUSTUM = new Float64Array(FRUSTUM_PLANE_VALUES)
+const drawnFrustum = ({ gpu, run }: WebgpuPagesRuntime) =>
+  jitteredFrustumPlanes(FRUSTUM, run.gate.cam.viewProjection, gpu.targetSize)
+
+function anySurfaceInView(rt: WebgpuPagesRuntime) {
+  const { waterItems } = rt.blendState,
+    planes = drawnFrustum(rt)
   for (let k = 0; k < waterItems.length; k++) if (surfaceInView(waterItems[k]!, planes)) return true
   return false
 }
@@ -88,7 +96,7 @@ export function waterOrFloorShown(rt: WebgpuPagesRuntime) {
   if (waterShown(rt)) return true
   if (!waterCausticsOn(rt)) return false
   const { waterItems } = rt.blendState,
-    { planes } = rt.run.gate.cam,
+    planes = drawnFrustum(rt),
     depth = readThinWaterSetting(rt, 'thinWaterCausticsDepth')
   for (let k = 0; k < waterItems.length; k++)
     if (floorInView(waterItems[k]!, planes, depth)) return true
