@@ -5,11 +5,12 @@ import { QUALITY_PRESETS, type QualityLevel } from '../../runtime/qualityLevels.
 import type { QualityGroup } from '../../runtime/renderSettings.ts'
 
 /** What a run found, as kept between visits: the indices (the processor one `null` where no worker
- *  ran its tests, the graphics one on a device with no GPU timestamps or with a test unmeasured),
+ *  ran its tests or its clock is too coarse to time them, the graphics one on a device with no GPU timestamps or with a test unmeasured),
  *  each test's own index, the work asked and the work the graphics tests ran at
  *  (`steppedWorkScale`, `hardwareBenchmark.ts`), and the graphics multiplier. */
 export type HardwareBenchmarkResult = {
-  /** The processor index; `null` where no worker ran its tests. */
+  /** The processor index; `null` where no worker ran its tests, or on a clock too coarse to time
+   *  them (`CPU_CLOCK_STEP`, `hardwareBenchmark.ts`). */
   cpuIndex: number | null
   /** The graphics index; `null` without GPU timestamps or with a test unmeasured. */
   gpuIndex: number | null
@@ -30,8 +31,12 @@ type PerfIndexKind = 'gpu' | 'min'
 /** A group's row: the index it reads and the three thresholds from level 0 to 1, 1 to 2, 2 to 3. */
 type PerfIndexRow = { kind: PerfIndexKind; thresholds: readonly [number, number, number] }
 
+/** The processor index under which the groups that read it draw at `smooth`, without shadows: so low
+ *  an index may be a busy machine's, kept for the page alone (`benchmarkSource.ts`). */
+export const SMOOTH_CPU_INDEX = 18
+
 const GPU_ROW: PerfIndexRow = { kind: 'gpu', thresholds: [18, 42, 115] }
-const MIN_ROW: PerfIndexRow = { kind: 'min', thresholds: [18, 42, 105] }
+const MIN_ROW: PerfIndexRow = { kind: 'min', thresholds: [SMOOTH_CPU_INDEX, 42, 105] }
 
 /** Each quality group's row. The indirect light reads one row for its global illumination and its
  *  reflections both; the foliage reads its own (`GPU 18 42 115`). */
@@ -47,8 +52,8 @@ const PERF_INDEX_ROWS: Readonly<Record<QualityGroup, PerfIndexRow>> = {
 }
 
 /** The level, 0 to 3, `row` gives the indices: the thresholds its index is not below. A row of kind
- *  `min` reads the lower of the two indices; without a processor index (`null`, no worker ran its
- *  tests) it reads the graphics one alone. */
+ *  `min` reads the lower of the two indices; without a processor index (`null`: no worker ran its
+ *  tests, or its clock is too coarse) it reads the graphics one alone. */
 function levelFromPerfIndex(row: PerfIndexRow, gpu: number, cpu: number | null) {
   const index = row.kind === 'min' && cpu !== null ? Math.min(cpu, gpu) : gpu
   let level = 0
