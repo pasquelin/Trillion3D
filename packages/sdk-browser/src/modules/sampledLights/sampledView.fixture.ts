@@ -98,5 +98,5 @@ export function sampledView(held?: string) {
     const samples = kit.encode(split, encoder, inputs, 'samples')
     return !!all && !!samples && !!kit.encode(split, encoder, inputs, 'traces')
   }
-  return { device, kit, image, land, failed, told, groups: () => groups }
+  return { device, kit, image, inputs, land, failed, told, groups: () => groups }
 }

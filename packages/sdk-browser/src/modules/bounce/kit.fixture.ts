@@ -170,6 +170,7 @@ export { stochasticShader } from './viewProbes/stochasticWgsl.ts'
 export { temporalEntries, temporalShader } from './viewProbes/temporalWgsl.ts'
 export { compactMeshShader, traceMeshShader } from './viewProbes/traceMeshWgsl.ts'
 export {
+  addedStageSceneEntries,
   TRACE_SCENE_BINDINGS,
   TRACE_SCENE_HIT,
   traceMeshSceneEntries,
