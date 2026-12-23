@@ -30,7 +30,7 @@ test('a capture made between two images draws the views again once, lit with it;
   assert.equal(captures.due(run), true, 'asked again')
   await captures.run(host('SURFACE_PAGES_NOT_RESIDENT: a page the host does not give'))
   assert.deepEqual(told, ['captured'], 'refused, none due after it: nothing drawn again')
-  assert.equal(rests.length, 1, 'whoever waits for the ask is told')
+  assert.deepEqual(rests, ['rested'], 'whoever waits for the ask is told')
   assert.equal(captures.due(run), false, 'refused for good: not due again, at rest')
   captures.dispose((held) => held.destroy())
 })
