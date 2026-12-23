@@ -69,11 +69,14 @@ var<private> reflectionMover:bool=false;
 /** Whether the light of a ray's answer, \`hit\` whether it met something, is a mover's (\`freshPack\`'s \`moves\`): the lit image it last
  *  took was (\`reflectionMover\`). The sky, the background and a light no lit image gave never are. */
 fn reflectionAnswerMoves(hit:bool)->bool{return hit&&reflectionMover;}
-/** The draw of the pixel \`coord\`, which the accumulation averages; the middle of it on a layer whose rays nothing averages, where the
- *  draw would show as grain (\`REFLECTION_TEMPORAL\`: the water's, its denoising off). */
+/** The draw of the pixel \`coord\`: what shares a transition out between neighbours, so that no seam nor band shows where one ends. */
+fn reflectionPixelNoise(coord:vec2u)->f32{return interleavedGradientNoise(vec2f(coord)+vec2f(0.5),f32(reflectionView.temporal.y));}
+/** That draw against which a hit is taken or left whole, near the image's border or at the edge of the held thickness: the accumulation
+ *  averages it. The middle of it on a layer whose rays nothing averages, where it would show as grain (\`REFLECTION_TEMPORAL\`: the
+ *  water's, its denoising off). */
 fn reflectionEdgeNoise(coord:vec2u)->f32{
  if(!reflectionDone(REFLECTION_TEMPORAL)){return 0.5;}
- return interleavedGradientNoise(vec2f(coord)+vec2f(0.5),f32(reflectionView.temporal.y));
+ return reflectionPixelNoise(coord);
 }
 /** The last lit image at texel, one point of its level 0, in the units of a ray's radiance: a channel that is not finite or is negative reads as black. */
 fn reflectionLitAt(texel:vec2i)->vec3f{

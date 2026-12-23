@@ -37,6 +37,67 @@ test('the pixels of a layer nothing averages take one answer to one hit', () => 
   assert.equal(answers(false, 0.4), 0)
 })
 
+/** The names a shipped function of the reflections is run with where the rays of its layer are `averaged` or not. */
+const layer = (averaged: boolean) => ({
+  reflectionView: { temporal: [0, 3, 3, 0], scene: [0, 16, 0, 0] },
+  reflectionDone: (bit: number) => averaged || bit !== REFLECTION_COUNTS.REFLECTION_TEMPORAL,
+})
+const PIXELS = Array.from({ length: 64 }, (_, k) => [k % 8, k >> 3])
+
+test('neighbours share out the rays the triangles answer, averaged or not: no seam where they end', () => {
+  for (const averaged of [true, false]) {
+    // Between 0.1 of roughness, under which every ray is theirs, and 0.15, past which none is.
+    for (const way of [0.25, 0.5, 0.75]) {
+      const { reflectionShownSharp } = shaderRun<{
+        reflectionShownSharp: (P: number[], rough: number, g: number[]) => boolean
+      }>(wgslModule(reflectionSeenWgsl(1)), ['reflectionShownSharp'], {
+        ...layer(averaged),
+        viewEyeDistance: () => 0,
+      })
+      const rough = 0.1 + way * 0.05,
+        sharp = PIXELS.filter((g) => reflectionShownSharp([0, 0, 0], rough, g)).length / 64
+      assert.ok(Math.abs(sharp - (1 - way)) < 0.1, `${sharp} of the pixels at ${way} of the way`)
+    }
+  }
+})
+
+test('the far march of a layer nothing averages meets the crest of a hill whatever its draw, by one more look at most', () => {
+  // A ray that sinks from 800 m to 2 km as it goes 120 pixels up the image, a wall 1500 m off up to the row `crest`, the sky above it.
+  const [ahead, wall, end] = [0.1 / 800, 0.1 / 1500, 0.1 / 2000]
+  const passes = (120 * (ahead - wall)) / (ahead - end)
+  let looks = 0
+  const run = (crest: number, averaged: boolean) =>
+    shaderRun<{ reflectionLinearTrace: (ray: object, dither: number) => number[] }>(
+      wgslModule(reflectionSeenWgsl(1)),
+      ['reflectionLinearTrace'],
+      {
+        ...layer(averaged),
+        reflectionView: {
+          ...{ scene: [0, 16, 0, 0], march: [0.005, 2, 0, 2000], slab: [0.1, 0, 0.1, 0] },
+        },
+        view: { viewport: [1000, 1000] },
+        slabPerspective: () => true,
+        reflectionFarthest: ([, y]: number[]) => (looks++, y! < crest ? wall : 0),
+      },
+    )
+  const ray = { o: [500, 0, ahead], d: [0, 120, end - ahead], end: 1, span: 1200, wb: 800 }
+  const draws = Array.from({ length: 32 }, (_, k) => (k + 0.5) / 32)
+  const share = (crest: number, averaged: boolean) => {
+    const trace = run(crest, averaged)
+    return draws.filter((draw) => trace.reflectionLinearTrace(ray, draw)[2] === 1).length / 32
+  }
+  // The crest a pixel and more above where the ray passes behind the wall, then a pixel under it.
+  for (const over of [1.5, 3, 5]) {
+    const averaged = share(passes + over, true)
+    assert.ok(averaged > 0 && averaged < 1, `${averaged} of the draws, for the accumulation`)
+    assert.equal(share(passes + over, false), 1, `${over} pixels under the crest`)
+  }
+  assert.equal(share(passes - 1.5, false), 0, 'above the crest, the sky')
+  looks = 0
+  run(passes - 1.5, false).reflectionLinearTrace(ray, 0.5)
+  assert.ok(looks <= 17, `${looks} looks`)
+})
+
 test('those of a layer that accumulates its rays share it out by the noise', () => {
   for (const vignette of [0.4, 0.6]) {
     const taken = answers(true, vignette) / 64

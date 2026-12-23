@@ -92,7 +92,7 @@ fn reflectionHitCertain(ray:ReflectionRay,t:f32)->bool{
 fn reflectionShownSharp(P:vec3f,rough:f32,g:vec2u)->bool{
  let far=(viewEyeDistance(P)-${TRIANGLE_RAYS_SHARP})/(${TRIANGLE_RAYS_NONE}-${TRIANGLE_RAYS_SHARP});
  let dull=(rough-${TRIANGLE_RAYS_SMOOTH})/(${TRIANGLE_RAYS_ROUGHEST}-${TRIANGLE_RAYS_SMOOTH});
- return max(far,dull)<reflectionEdgeNoise(g);
+ return max(far,dull)<reflectionPixelNoise(g);
 }
 /** Whether the screen hands its hit at \`t\` on the surface of flags \`flags\` to the next stages to meet (\`reflectionHitCertain\`): one it
  *  cannot vouch for on a surface the fields hold, the scene traced — they meet that surface, or what lies past it, and where they vouch for
@@ -136,7 +136,9 @@ fn reflectionLinearTrace(ray:ReflectionRay,dither:f32)->vec3f{
  let perspective=slabPerspective(reflectionView.slab);
  let drop=select(ray.span*reflectionView.slab.z/reflectionView.slab.x,(ray.o.z-reflectionView.slab.y)*ray.span/(ray.wb+ray.span),perspective);
  let tolerance=max(select(0.0,abs(total.z),perspective),drop*reflectionView.march.y)/n;
+ let averaged=reflectionDone(REFLECTION_TEMPORAL);
  var last=0.0;
+ var before=0.0;
  for(var k=1u;k<=reflectionView.scene.y;k++){
   let at=first+each*f32(k);
   if(any(at.xy<vec2f(0.0))||any(at.xy>=view.viewport.xy)){break;}
@@ -145,7 +147,14 @@ fn reflectionLinearTrace(ray:ReflectionRay,dither:f32)->vec3f{
   if(depth>0.0&&abs(diff+tolerance)<tolerance){
    return vec3f(first.xy+each.xy*(f32(k-1u)+saturate(last/(last-diff))),1.0);
   }
+  // The ray went behind the last step's surface and out past its edge within one step: whether a step falls there is the draw's to say,
+  // grain or bands where nothing averages it. One look where the ray passes that surface's depth says it.
+  if(!averaged&&last>0.0&&at.z<before&&before-depth>2.0*tolerance){
+   let met=first.xy+each.xy*(f32(k-1u)+saturate(last/max(-each.z,1e-20)));
+   if(abs(reflectionFarthest(vec2i(met))-before)<tolerance){return vec3f(met,1.0);}
+  }
   last=diff;
+  before=depth;
  }
  return vec3f(0.0);
 }
