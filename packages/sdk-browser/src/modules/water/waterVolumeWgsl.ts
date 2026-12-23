@@ -60,7 +60,7 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  var moved=pixel;
  var toward=-V;
  if(r.w>0.5&&r.y<0.0&&V.y>0.0&&below>0.0&&pixel.depth<WATER_NO_BED){
-  let met=waterMet(WaterEye(in.position.xy,uv0,size,in.view,V,surfaceDepth,slope,straight),waterBentRay(V,r,ior),below);
+  let met=waterMet(WaterEye(in.position.xy,uv0,size,in.view,V,surfaceDepth,slope,straight),waterBentRay(V,r,ior),pixel);
   moved=met.behind;
   uv1=uv0+met.offset;
   toward=met.toward;

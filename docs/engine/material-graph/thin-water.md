@@ -32,7 +32,7 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
 
 Refraction: the bent ray is followed under the surface on the depth copy (`waterWayWgsl.ts`), 1/180 of the
 view's height at a time, in 12 reads at most and one more to refine: a level bed whose shift is under a
-stride takes one. It stops on the first thing it meets, so an object standing in the water is drawn once,
+stride takes one. Where its end is hidden, eight more find the last place in sight. It stops on the first thing it meets, so an object standing in the water is drawn once,
 bent at the waterline. A place whose depth is nearer than the level surface's own there is above the
 water, and is never read. The light the surface reflects is taken off what lies behind, by the share the
 composite adds; with `thinWaterReflection: 'disabled'`, nothing is.
