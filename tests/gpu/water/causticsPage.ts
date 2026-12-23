@@ -2,7 +2,7 @@
 // floor under two metres of clear water, a sun alone lighting them and a beam above the water. Each image is one instant of
 // the waves, the caustics on or off: what the pattern does is read against the image without it. The quality is pinned: under
 // `'auto'` a busy machine is measured slow and draws no shadow, thus no caustics, which live in the sun's mask. Each image
-// says its shadows' level and how many images projected the shadows and laid the pattern. `cost` times the same view at a
+// says its shadows' level, how many images projected the shadows and how many windows of the pattern were drawn. `cost` times the same view at a
 // large display's size, the waves moving at each image, the caustics turned on and off in one world.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { WaterSurface } from '../../../packages/sdk-core/src/fluids/waterSurface.ts'
@@ -13,7 +13,6 @@ import type { Material } from '../../../packages/sdk-core/src/world/material/mat
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import {
   PAGED_SHADOW_PROJECTION_PASS,
-  WATER_CAUSTICS_LAY_PASS,
   WATER_CAUSTICS_LEVELS_PASS,
   WATER_CAUSTICS_PASS,
   WATER_CAUSTICS_REACH_PASS,
@@ -22,7 +21,7 @@ import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/sessio
 import { recordPassLabels } from '../../kit/device/deviceProof.ts'
 import { onGrantedDevices } from '../../kit/device/grantedDevices.ts'
 import { watchDevices } from '../../kit/device/deviceWatch.ts'
-import { changed, flatWorld, imageOf, type World } from '../world/appendProof.ts'
+import { flatWorld, HELD_LIGHT, imageOf, settled, type World } from '../world/appendProof.ts'
 import { settleBy, type WorldSettings } from '../world/proofWorld.ts'
 import type { Shot } from './causticsReading.ts'
 
@@ -83,18 +82,19 @@ function fill(world: World, waves: WaterSurface, caustics: boolean) {
   world.scene.add(beam)
 }
 
-const PINNED: WorldSettings = { quality: { preset: 'max' } }
+/** The shadows on whatever the machine's load, and every noise of the image held, so that two worlds draw one image. */
+const PINNED: WorldSettings = { ...HELD_LIGHT, quality: { preset: 'max' } }
 
 /** The passes every device encodes from its grant on. */
 const recorded: ReturnType<typeof recordPassLabels>[] = []
 
-/** The images that projected the sun's shadows, and those that laid the pattern into them, so far. */
+/** The images that projected the sun's shadows, and the windows of the pattern's map drawn, so far. */
 function passCounts() {
   let projected = 0,
     laid = 0
   for (const { counts } of recorded) {
     projected += counts.get(`compute ${PAGED_SHADOW_PROJECTION_PASS}`) ?? 0
-    laid += counts.get(`compute ${WATER_CAUSTICS_LAY_PASS}`) ?? 0
+    laid += counts.get(`render ${WATER_CAUSTICS_PASS}`) ?? 0
   }
   return { projected, laid }
 }
@@ -107,7 +107,7 @@ async function drawn(height: number, advance: number, caustics: boolean): Promis
     await ready
     fill(world, poolWaves(height, advance), caustics)
     world.camera.up.set(0, 0, -1)
-    await changed(world, '', LOOK)
+    await settled(world, sessionOf(world).gpuDevice!, '', LOOK)
     const image = await imageOf(world),
       after = passCounts()
     return {
@@ -145,12 +145,28 @@ const PASSES = {
   reach: WATER_CAUSTICS_REACH_PASS,
   draw: WATER_CAUSTICS_PASS,
   levels: WATER_CAUSTICS_LEVELS_PASS,
-  lay: WATER_CAUSTICS_LAY_PASS,
+}
+
+/** The median milliseconds of each pass of a round, by its label. */
+type Times = Record<string, number>
+
+/** What each pass takes more in the rounds `on` than in those `off`, the mean of their medians, where it is past a hundredth of a millisecond. */
+function movedPasses(off: readonly Times[], on: readonly Times[]) {
+  const mean = (rounds: readonly Times[], label: string) =>
+    rounds.reduce((sum, times) => sum + (times[label] ?? 0), 0) / rounds.length
+  const labels = new Set([...off, ...on].flatMap((times) => Object.keys(times)))
+  return Object.fromEntries(
+    [...labels]
+      .map((label) => [label, mean(on, label) - mean(off, label)] as const)
+      .filter(([, more]) => Math.abs(more) > 0.01)
+      .sort(([, a], [, b]) => b - a),
+  )
 }
 
 /** The median GPU milliseconds of each of the caustics' passes and of the whole image, off and on in turn, at 4112 × 2288.
- *  A time comes back images after the one it measures: the engine's own reader joins each to its image, and is emptied,
- *  every time landed, between the images that open a round and those the round reads. One world, no image read back. */
+ *  A time comes back images after the one it measures: each is waited for before the next image, and the engine's own
+ *  reader joins it to its image. The pattern is read in the sun's pass: `moved` says what every pass of the image, that one
+ *  among them, takes more with it than without. One world, no image read back. */
 export async function cost() {
   const { world, canvas, ready } = flatWorld('#000000', PINNED, [4112, 2288])
   const began = performance.now()
@@ -169,20 +185,24 @@ export async function cost() {
         const { phase, count: moving } = waves.waveModel
         for (let w = 0; w < moving; w++) phase[w]! += 0.05
         await settleBy(device, () => (world.render(), lastFrameOf(world)), 0)
+        await time.flush()
       }
-      await time.flush()
       return time.read()!
     }
     await timed(60)
-    const rounds = []
+    const rounds = [],
+      taken = { off: [] as Times[], on: [] as Times[] }
     for (let round = 0; round < 2 * ROUNDS; round++) {
       const caustics = round % 2 === 1
       world.thinWater = { thinWaterReflection: 'disabled', thinWaterCaustics: caustics }
       await timed(ROUND_WARMUP)
       const { gpu, quantumNs } = await timed(ROUND_IMAGES)
-      const passes = Object.assign({}, ...Object.values(gpu.stages).map((stage) => stage.passes))
+      const passes: Times = {}
+      for (const stage of Object.values(gpu.stages))
+        for (const [label, { p50 }] of Object.entries(stage.passes)) passes[label] = p50
+      taken[caustics ? 'on' : 'off'].push(passes)
       const passMs = Object.fromEntries(
-        Object.entries(PASSES).map(([name, label]) => [name, passes[label]?.p50 ?? null]),
+        Object.entries(PASSES).map(([name, label]) => [name, passes[label] ?? null]),
       ) as Record<keyof typeof PASSES, number | null>
       rounds.push({
         caustics,
@@ -197,6 +217,7 @@ export async function cost() {
     time.close()
     return {
       rounds,
+      moved: movedPasses(taken.off, taken.on),
       shadows: world.quality.get('shadows'),
       seconds: (performance.now() - began) / 1000,
     }
