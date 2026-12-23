@@ -1,7 +1,10 @@
 // The creations of `fakeDevice()` beside its buffers (`fakeBuffers.ts`): a texture as the device
 // makes it, a pipeline's group layouts, and the refusal a test asks of an allocation.
 import { textureExtent } from '../../../packages/sdk-browser/src/gpu/core/textureExtent.ts'
-import { texelBytesOf } from '../../../packages/sdk-browser/src/gpu/core/textureBytes.ts'
+import {
+  formatTexelCost,
+  texelBytesOf,
+} from '../../../packages/sdk-browser/src/gpu/core/textureBytes.ts'
 import {
   hideBacking,
   numbersOf,
@@ -14,7 +17,7 @@ import { bytesOf } from './globals.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 
 /** What a `writeTexture` of `size` to `texture` sends out of `data`, copied, and its layout there:
- *  from its offset to its last row's last texel, that row whole in a compressed format. A table written piece by piece is handed over whole at each piece:
+ *  from its offset to its last row's last texel, a compressed format's rows those of its blocks. A table written piece by piece is handed over whole at each piece:
  *  a copy of it all a piece would hold gigabytes for a world of a few thousand actors. */
 export function textureWindow(
   { format }: GPUTexture,
@@ -25,9 +28,13 @@ export function textureWindow(
   const held = numbersOf(data),
     { BYTES_PER_ELEMENT: width } = held,
     [across, height, layers] = textureExtent(size),
-    { offset = 0, bytesPerRow, rowsPerImage = height } = layout
-  const row = across * texelBytesOf(format) || bytesPerRow,
-    before = ((layers - 1) * rowsPerImage + height - 1) * (bytesPerRow ?? 0),
+    // Every compressed format the ledger counts has blocks of 4 × 4 texels; one it does not count is
+    // copied by whole rows.
+    side = formatTexelCost(format) && !texelBytesOf(format) ? 4 : 1,
+    rows = ceilDiv(height, side),
+    { offset = 0, bytesPerRow, rowsPerImage = rows } = layout
+  const row = ceilDiv(across, side) * formatTexelCost(format) * side * side || bytesPerRow,
+    before = ((layers - 1) * rowsPerImage + rows - 1) * (bytesPerRow ?? 0),
     first = Math.floor(offset / width),
     end = row === undefined ? undefined : ceilDiv(offset + before + row, width)
   return {
