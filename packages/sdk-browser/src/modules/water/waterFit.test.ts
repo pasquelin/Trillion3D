@@ -53,6 +53,7 @@ const waterModuleCode = (device: GPUDevice, exclusion: boolean, ripples = false)
         undefined,
         exclusion,
         ripples,
+        grantsTranslucentReflection(device),
       ),
       waterExcludes: exclusion,
       reads: { clouds: true, fog: true },

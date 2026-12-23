@@ -30,9 +30,12 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
     (`surfaceReflection`), faded in over 50 cm above scene, dimmed by fog;
 11. water depth copied over the scene's.
 
-Refraction: the bent ray is followed under the surface on the depth copy (`waterWayWgsl.ts`), 1/180 of the
-view's height at a time, in 12 reads at most and one more to refine: a level bed whose shift is under a
-stride takes one. Where its end is hidden, eight more find the last place in sight. It stops on the first thing it meets, so an object standing in the water is drawn once,
+Refraction: the bent ray is followed under the surface on the depth copy (`waterWayWgsl.ts`),
+`thinWaterRefractionStride` at a time (6 pixels of a view 1080 high), in `thinWaterRefractionReads` reads at most (12) and one more to refine: a level bed whose shift is under a
+stride takes one. A way of more than three strides first looks at the depth pyramid once (one to four cells of its
+nearest depths, `waterClear`) and goes at once as far as nothing can stand before the ray: the pyramid holds this image's
+opaque scene, without the water; one that folds the see-through surfaces in (`hizFoldTransparents`), or a device that does not
+grant it to the forward programs, leaves the ray followed place after place. Where its end is hidden, eight more find the last place in sight. It stops on the first thing it meets, so an object standing in the water is drawn once,
 bent at the waterline. A place whose depth is nearer than the level surface's own there is above the
 water, and is never read. The light the surface reflects is taken off what lies behind, by the share the
 composite adds; with `thinWaterReflection: 'disabled'`, nothing is.

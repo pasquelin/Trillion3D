@@ -20,7 +20,8 @@ import {
  * of the sun and of the ambient light, colored absorption of what lies behind), what lies behind is read
  * where the refraction moved the pixel (and the pixel's depth where the water is shallow), and the
  * reflections of the surface are traced as the transparents' front layer is. Run-time settings, as
- * `./settingRules.ts` says; the quality levels write none of them.
+ * `./settingRules.ts` says; the quality levels write the two that follow the bent ray
+ * (`THIN_WATER_PRESET_LEVELS`).
  *
  * THE SWITCH. `thinWater` turns the whole system off: no water is drawn.
  *
@@ -35,7 +36,9 @@ import {
  * `thinWaterReflectionTemporal`.
  *
  * THE REFRACTION. What lies behind the water is read on a copy of the scene at
- * `thinWaterRefractionDownsample` times fewer pixels a side (1 or 2). With
+ * `thinWaterRefractionDownsample` times fewer pixels a side (1 or 2). The ray the water bends is followed
+ * under the surface to the first thing it meets, in at most `thinWaterRefractionReads` reads, `thinWaterRefractionStride` pixels
+ * apart (counted in a view 1080 pixels high) where that many allow it; the depth pyramid spares the reads of the way nothing stands near. With
  * `thinWaterRefractionCulling`, the pixels where the refraction would show nothing worth the cost are
  * skipped: those farther than `thinWaterRefractionDistanceCulling` metres from the camera, whose Fresnel
  * reflection is above `thinWaterRefractionFresnelCulling`, or where the water is deeper than
@@ -168,6 +171,13 @@ export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
     /** Times fewer pixels a side (1 or 2) the copy of the scene the water refracts is made at; 1 by
      *  default. Takes a whole number from 1 to 2. @defaultValue 1 */
     thinWaterRefractionDownsample: integer('thinWaterRefractionDownsample', 1, [1, 2]),
+    /** The most places of the image the ray the water bends is looked for at, on its way to what it
+     *  meets under the surface, from 1 to 64; 12 by default. Takes a whole number from 1 to 64.
+     *  @defaultValue 12 */
+    thinWaterRefractionReads: integer('thinWaterRefractionReads', 12, [1, 64]),
+    /** Pixels between two of those places, counted in a view 1080 pixels high, from 1 to 120; 6 by
+     *  default. Takes a number from 1 to 120. @defaultValue 6 */
+    thinWaterRefractionStride: number('thinWaterRefractionStride', 6, [1, 120]),
     /** Whether the refraction is skipped where it shows little (see the distance, Fresnel and depth
      *  cullings below); false by default. @defaultValue false */
     thinWaterRefractionCulling: flag('thinWaterRefractionCulling', false),
@@ -220,6 +230,16 @@ export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
      *  holds them still. Takes a finite number of at least 0. @defaultValue 0.25 */
     thinWaterRipplesSpeed: nonNegative('thinWaterRipplesSpeed', 0.25),
   }))()
+/** What the quality levels write of the water's settings: how closely the ray the water bends is followed. `max` writes nothing, the
+ *  defaults (`runtime/qualityLevels.ts`). */
+export const THIN_WATER_PRESET_LEVELS = {
+  smooth: { thinWaterRefractionReads: 4, thinWaterRefractionStride: 24 },
+  balanced: { thinWaterRefractionReads: 6, thinWaterRefractionStride: 16 },
+  fine: { thinWaterRefractionReads: 8, thinWaterRefractionStride: 10 },
+  max: {},
+  cinematic: { thinWaterRefractionReads: 24, thinWaterRefractionStride: 3 },
+} as const satisfies Readonly<Record<string, Partial<ThinWaterValues>>>
+
 /** The field of one setting of the water. */
 export type ThinWaterField = keyof typeof THIN_WATER_RULES
 /** The water's settings as a host writes them, by their fields: each its value, or nothing for its
