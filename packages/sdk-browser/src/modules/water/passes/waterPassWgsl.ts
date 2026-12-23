@@ -10,7 +10,7 @@ import { waterTileVertexWgsl } from '../waterTileVertexWgsl.ts'
  * THE WATER PASS'S FULL-SCREEN PROGRAMS, each its own module with its uniform `water` in group 0.
  *
  * THE COPIES OF THE SCENE WITHOUT THE WATER, at `water.modes.w` (1 or 2) times fewer pixels a side:
- * `fsWaterDepthCopy`, its linear depth (the clip w; the furthest of the block's texels when the copy is
+ * `fsWaterDepthCopy`, its linear depth (metres along the view; the furthest of the block's texels when the copy is
  * downsampled, so that an edge never reads a depth nearer than what shows), and `fsWaterColorCopy`, its
  * colour (the bilinear mean of the block), the second also drawn for the tiles of the list alone
  * (`waterTileVertex`, the list at binding 4) where the scene is copied only where the water is.
@@ -46,8 +46,8 @@ const COPY_WGSL = wgslBlock(
  return depth;
 }
 @fragment fn fsWaterColorCopy(@builtin(position) position:vec4f)->@location(0) vec4f{
- // Held to the centre of the view's last pixel: past it lies the targets' margin.
- let at=min((position.xy+0.5)*f32(water.modes.w),vec2f(water.tiles.zw)-0.5);
+ // The centre of the block, held to the centre of the view's last pixel: past it lies the targets' margin.
+ let at=min(position.xy*f32(water.modes.w),vec2f(water.tiles.zw)-0.5);
  let uv=at/vec2f(textureDimensions(sceneColor));
  return vec4f(textureSampleLevel(sceneColor,bilinear,uv,0.0).rgb,1.0);
 }`,
