@@ -44,13 +44,13 @@ export async function landedCaptures() {
   const told: string[] = []
   const failures: unknown[] = []
   /** The runs that made no cube with none due after them (`rested`). */
-  const rests: boolean[] = []
+  const rests: string[] = []
   const captures = createCubeCaptures(gpu.device, {
     failed: (error) => void failures.push(error),
     landed: () => {},
     captured: () => void told.push('captured'),
     due: () => void told.push('due'),
-    rested: () => void rests.push(captures.whole),
+    rested: () => void rests.push('rested'),
   })
   await landCompiled(gpu.land, gpu.device)
   return { gpu, captures, told, failures, rests }
