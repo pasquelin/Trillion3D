@@ -246,7 +246,8 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
   - A slot reaches wherever a cell under it is needed: within the cell's own range of the bounds it
     streams by, and, where its actor stands, within its parent's range of its parent's bounds, for the
     actor is drawn there in the cell's place. An actor always loaded is needed everywhere: its range is
-    infinite.
+    infinite. It also reaches wherever the page of a cell under one of its cells does: no cell's entry
+    is read without those of the cells over it.
   - Index page: magic `WRTI`, version, kind, count, then its slots or its cells' entries by rank; at
     most 128 KiB, 682 entries. Cells are cut by loading range first, then in two at the median of their
     centres on the axis of least cost, at most eight pages a page (`rust/hlod/chain/cell_index.rs`).

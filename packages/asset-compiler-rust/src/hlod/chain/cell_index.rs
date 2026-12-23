@@ -7,7 +7,8 @@
 //!
 //! The pages are cut by where their cells are needed (`cell_entry.rs`, `Reach`): by range first, then in two at the median of the cells' centres on
 //! the axis of least cost (`split::bisect_least_cost`, every tree's split): a page of near cells is
-//! never read for one that reaches far.
+//! never read for one that reaches far. A cell's page is asked for wherever a page of the cells under
+//! it is.
 use super::cell_entry::{wide, Entry, Reach};
 use super::records::{index, invalid, Records, TABLE_MAGIC};
 use super::*;
@@ -51,6 +52,19 @@ impl Slot {
     }
 }
 
+/// Where the page of each cell of `tree` is asked for: where the cell is (`Entry::reach`), and wherever
+/// the page of a cell under it is, whatever grid reaches farther: no cell's page is ever open without
+/// those of the cells over it. A cell's rank is below its parent's: one pass.
+fn reaches(tree: &[HlodNode], entries: &[Entry]) -> Vec<Reach> {
+    let mut reach: Vec<Reach> = entries.iter().map(|entry| entry.reach(tree)).collect();
+    for id in 0..tree.len() {
+        if let Some(parent) = tree[id].parent {
+            reach[parent] = reach[parent].with(&reach[id]);
+        }
+    }
+    reach
+}
+
 /// The index being written after the heads of `bin`: the chain, its cells' entries, where each is
 /// needed, and how many entries a page holds.
 pub(super) struct Pager<'a> {
@@ -73,7 +87,7 @@ impl<'a> Pager<'a> {
             bin,
             tree,
             entries,
-            reach: entries.iter().map(|entry| entry.reach(tree)).collect(),
+            reach: reaches(tree, entries),
             centres: (tree.iter())
                 .map(|HlodNode { content: b, .. }| centre([b[0], b[1], b[2]], [b[3], b[4], b[5]]))
                 .collect(),
