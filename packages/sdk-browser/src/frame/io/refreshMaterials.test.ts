@@ -26,6 +26,7 @@ import { gateCompiles } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { landWhenTold } from '../../materials/table/materialTable.fixture.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { failures, world } from '../prepare/sharedPages.fixture.ts'
+import { sentFloats } from '../../materials/table/materialTable.fixture.ts'
 
 test('a blended surface rewritten in place reaches its record at the values refresh', async () => {
   installGpuGlobals()
@@ -45,9 +46,7 @@ test('a blended surface rewritten in place reaches its record at the values refr
     const rank =
       new Uint32Array(writtenBytes(last).slice().buffer)[BLEND_ITEM_SHIPPED.at.material] &
       MATERIAL_RANK_MASK
-    const words = new Float32Array(
-        materialRecordsSent(textureWrites).at(-1)!.data.buffer as ArrayBuffer,
-      ),
+    const words = sentFloats(materialRecordsSent(textureWrites)),
       at = rank * MATERIAL_RECORD_WORDS + MATERIAL_RECORD.at.baseColor
     return [...words.subarray(at, at + 3), words[at + 3]]
   }

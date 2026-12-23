@@ -16,6 +16,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { backendOf, quadScene, camera, disposeQuadRun } from '../backend/testScenes.fixture.ts'
 import { createExplorerMaterialApi } from '../../api/materialApi.ts'
 import { PAGE_INFO } from '../../visibility/pageInfo.ts'
+import { sentFloats } from '../../materials/table/materialTable.fixture.ts'
 import { materialRecordsSent } from '../../materials/table/materialRecordsSent.fixture.ts'
 import { MATERIAL_RECORD, MATERIAL_RECORD_WORDS } from '../../materials/table/materialLayout.ts'
 
@@ -45,8 +46,7 @@ function openQuad(edit: (fixture: ReturnType<typeof quadScene>) => void = () => 
     const bases = Array.from({ length: table.size / PAGE_INFO_STRIDE }, (_, row) => row * ROW_WORDS)
     const drawn = bases.filter((base) => ints[base + PAGE_INFO.at.indexCount] > 0)
     assert.ok(drawn.length, 'the quad has rows')
-    const sent = materialRecordsSent(textureWrites).at(-1)!
-    const records = new Float32Array(sent.data.buffer as ArrayBuffer)
+    const records = sentFloats(materialRecordsSent(textureWrites))
     const colour = (base: number) => {
       const rank = ints[base + PAGE_INFO.at.material] & MATERIAL_RANK_MASK,
         at = rank * MATERIAL_RECORD_WORDS + MATERIAL_RECORD.at.baseColor
