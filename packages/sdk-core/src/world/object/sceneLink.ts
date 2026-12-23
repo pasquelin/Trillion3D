@@ -5,7 +5,12 @@ import type { Object3D } from './object3d.ts'
 export interface SceneLink {
   /** The world's water where no waves carry it, its time the world's water's; `hold` tells the world
    *  a mesh is drawn as it, whose fine ripples its frames then move. A link without it has none. */
-  readonly flatWater?: { readonly surface: WaterSurface; hold(node: Object3D): void }
+  readonly flatWater?: {
+    readonly surface: WaterSurface
+    /** The surface of the water the page set, whose time is the same one; none before any. */
+    readonly sea: WaterSurface | null
+    hold(node: Object3D): void
+  }
   /** A node moved. */ pose(node: Object3D): void
   /** A frame is asked and nothing moved yet: what a sequence asks as its head starts or jumps, the
    *  writes of its tracks telling what they move. A link without it draws none for it. */

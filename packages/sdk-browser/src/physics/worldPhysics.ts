@@ -211,7 +211,13 @@ function linkPhysics(s: PhysicsState) {
   const hear = (node: Object3D) => s.water && s.carry.heard(node)
   const hold = (node: Object3D) => void (s.carry.hold(node as Mesh) && s.invalidate())
   s.root._link = physicsLink(s.root._link, {
-    flatWater: { surface: s.flat, hold },
+    flatWater: {
+      surface: s.flat,
+      get sea() {
+        return s.surface
+      },
+      hold,
+    },
     structure: (node) => (hear(node), s.session?.structure(node)),
     entered: (node) => s.session?.entered(node),
     content: (node) => (hear(node), s.session?.content(node)),
@@ -227,19 +233,16 @@ function linkPhysics(s: PhysicsState) {
 type PhysicsEngine = Pick<Engine, 'cpuStep' | 'setViewOriginCast' | 'drawnCamera' | 'parentsOnGpu'>
 
 /** The water of a frame, `moving` whether a body moves in it:
- *  its time run on where no session runs it (`runWater`), its surface clocked. A mesh whose water no
- *  view shows move, and beside which no body moves, is left as it was drawn: clocked, it would draw
- *  every image of a view it is not in. Returns whether the next frame is asked: a body on its way,
+ *  its time run on where no session runs it (`runWater`), its surface clocked, at each frame the world
+ *  lives, whatever a view shows: the page reads its height too. Returns whether the next frame is asked: a body on its way,
  *  or water a view shows move. */
 function waterFrame(s: PhysicsState, moving: boolean) {
   const held = s.carry.frame(s.water && s.surface)
   if (!s.water && !held) return moving
-  const runs = !stands(s) && s.timeScale > 0,
-    asks = moving || (runs && held && s.carry.seen(s.water ? s.surface! : s.flat, s.sight))
-  if (runs && held && !asks) return false
+  const runs = !stands(s) && s.timeScale > 0
   if (runs) runWater(s)
   clocked(s)
-  return asks
+  return moving || (runs && held && s.carry.seen(s.water ? s.surface! : s.flat, s.sight))
 }
 
 /** Runs the frame's physics, timed into the `physics` CPU stage of `engine`, then finds the meshes

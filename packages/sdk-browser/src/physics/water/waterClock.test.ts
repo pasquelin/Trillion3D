@@ -73,16 +73,16 @@ test('with no physics, a pause stands the water and a slow motion slows it', () 
   near(time(), 1.25 * DT, 'a quarter of a frame')
 })
 
-test('water no view shows stands and asks no frame, then goes on from there', () => {
+test('water no view shows asks no frame, its time on at each one lived: the page reads its height', () => {
   let shown = true
   const { frame, time } = dry(() => shown)
   frame()
   shown = false
   assert.deepEqual([frame(), frame()], [false, false])
-  near(time(), DT, 'out of view')
+  near(time(), 3 * DT, 'out of view')
   shown = true
   assert.equal(frame(), true)
-  near(time(), 2 * DT, 'in view again')
+  near(time(), 4 * DT, 'in view again')
 })
 
 test('water set again starts at 0 s; a world of no water asks nothing', () => {

@@ -13,6 +13,7 @@ import type { WaterSurface } from '../../../../../sdk-core/src/fluids/waterSurfa
 import { WAVE_FIELDS } from '../../../../../sdk-core/src/fluids/waves.ts'
 import { WAVE_FLOATS } from '../../deformation/engine.ts'
 import { writeRippleSlide, type Ripples } from '../ripples/ripplePlan.ts'
+import { CAUSTIC_LEAST_FALL } from '../world/causticSun.ts'
 import { carriedBy, sameWater, waterNodeOf, type WaterItem } from '../waterWaves.ts'
 import {
   CAUSTIC_DOMAIN,
@@ -44,8 +45,6 @@ export interface CausticView {
   readonly ripples?: Ripples
 }
 
-/** The least the sun's light must fall, a metre of its way, for its rays to enter the water. */
-const LEAST_FALL = 0.05
 /** Metres from the camera to the middle of the water under which the near window keeps its least width. */
 const NEAR_DISTANCE = 6
 /** The most times past it the windows widen by: 393 km, where the pattern is under any pixel. */
@@ -122,11 +121,11 @@ function writeMatrices({ cam, projection }: CausticView) {
   invertMatrix4(toScene, toClip)
 }
 
-/** The nearest waves of the view whose water it shows, none where it shows none. */
-function nearestWaves(view: CausticView) {
+/** The nearest item of the view whose water it shows, none where it shows none. */
+function nearestWater(view: CausticView) {
   const { items, cam, fadeDepth } = view
   let nearest = Infinity,
-    waves: WaterSurface | undefined
+    water: WaterItem | undefined
   for (let k = 0; k < items.length; k++) {
     const found = wavesOf(items[k]!, view.ripples)
     if (!found) continue
@@ -134,24 +133,41 @@ function nearestWaves(view: CausticView) {
     const away = boxPointDistance(box, 0, cam.eye[0]!, cam.eye[1]!, cam.eye[2]!)
     if (away >= nearest || !causticRect(view)) continue
     nearest = away
-    waves = found
+    water = items[k]
   }
-  return waves
+  return water
 }
 
-/** The box of every drawn mesh `waves` carry, into `box`; the depth of the deepest of them, the pattern's end where one
- *  declares none or lies deeper. */
-function gatherBody({ items, fadeDepth, ripples }: CausticView, waves: WaterSurface) {
+/** Metres between two boxes that still touch: the rounding of a far world. */
+const TOUCHING = 0.01
+
+/** Whether `item` lies against `box`, seen from above. */
+const touches = ({ bounds }: WaterItem) =>
+  bounds![0]! <= box[3]! + TOUCHING &&
+  bounds![3]! >= box[0]! - TOUCHING &&
+  bounds![2]! <= box[5]! + TOUCHING &&
+  bounds![5]! >= box[2]! - TOUCHING
+
+/** The box of the body `water` is of, into `box`; the depth of its deepest mesh, the pattern's end where one declares none
+ *  or lies deeper. The meshes the same `waves` carry are one body; flat ones at one level, those that touch it: the dry
+ *  ground between two basins is no water's floor. */
+function gatherBody(
+  { items, fadeDepth, ripples }: CausticView,
+  water: WaterItem,
+  waves: WaterSurface,
+) {
+  for (let axis = 0; axis < 6; axis++) box[axis] = water.bounds![axis]!
   let depth = 0,
-    found = false
-  for (let k = 0; k < items.length; k++) {
-    const item = items[k]!
-    const own = wavesOf(item, ripples)
-    if (!own || !sameWater(own, waves)) continue
-    depth = Math.max(depth, waterNodeOf(item)?.waterBody?.depth ?? Infinity)
-    if (found) boxUnionBox(box, 0, item.bounds!)
-    else for (let axis = 0; axis < 6; axis++) box[axis] = item.bounds![axis]!
-    found = true
+    across = -1
+  // Read again while a mesh that touched it made the body wider.
+  while (across !== (across = box[3]! - box[0]! + box[5]! - box[2]!)) {
+    for (let k = 0; k < items.length; k++) {
+      const item = items[k]!,
+        own = wavesOf(item, ripples)
+      if (!own || !sameWater(own, waves) || (!waves.waveModel.count && !touches(item))) continue
+      depth = Math.max(depth, waterNodeOf(item)?.waterBody?.depth ?? Infinity)
+      boxUnionBox(box, 0, item.bounds!)
+    }
   }
   box[1] = waves.level - fadeDepth
   box[4] = waves.level
@@ -273,11 +289,12 @@ export interface CausticPlan {
  * to draw, where the view shows no water that moves, or the sun does not fall into it.
  */
 export function planCaustics(plan: CausticPlan, view: CausticView) {
-  if (!(view.fadeDepth > 0) || -view.sun[1]! < LEAST_FALL) return false
+  if (!(view.fadeDepth > 0) || -view.sun[1]! < CAUSTIC_LEAST_FALL) return false
   writeMatrices(view)
-  const waves = nearestWaves(view)
-  if (!waves) return false
-  const depth = gatherBody(view, waves)
+  const water = nearestWater(view)
+  if (!water) return false
+  const waves = carriedBy(water)!,
+    depth = gatherBody(view, water, waves)
   if (!causticRect(view)) return false
   const { map, origin } = plan
   for (let k = 0; k < CAUSTIC_SLICES.length; k++) map[M.slices + k] = CAUSTIC_SLICES[k]! * depth
