@@ -5,6 +5,7 @@
  * with strands (the strands', `PAGED_SHADOW_STRANDS_PIXEL_OF_WGSL`) or of a tile of the list of the tiles that hold water (the water's,
  * `PAGED_SHADOW_WATER_PIXEL_OF_WGSL`); it reads the projection's shapes, which its module declares.
  */
+import { PAGED_SHADOW_DISK_STILL } from '../../../../lighting/shadows/pagedShadow/trace/traceDiskWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_GROUP_SIZE } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { zOrderDecode } from '../../../../../../math/src/wgsl/integer.ts'
@@ -330,7 +331,7 @@ fn pagedShadowProjectSunDisks(@builtin(workgroup_id) groupId:vec3u,@builtin(num_
  let pixel=pagedShadowPixelOf(tile.xy,groupIndex);
  if(!pixel.info.valid){return;}
  let receiver=pagedShadowReceiverOf(pixel,true);
- let noise=select(vec2f(0.0,0.5),blueNoiseVec2(pixel.pos,pagedShadowView.frameIndex),pagedShadowView.integrates!=0u);
+ let noise=select(vec2f(${PAGED_SHADOW_DISK_STILL.join(',')}),blueNoiseVec2(pixel.pos,pagedShadowView.frameIndex),pagedShadowView.integrates!=0u);
  for(var k=0u;k<min(pagedShadowView.sunCount,${PENUMBRA_SUNS}u);k++){
   let steps=(tile.z>>(8u*k))&255u;
   if(steps==0u){continue;}

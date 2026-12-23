@@ -24,13 +24,16 @@ import { pagedShadowTraceFilteredWgsl } from './traceFilteredWgsl.ts'
 /** The half lines the disk is cut in, and the texels read along each. */
 const PAGED_SHADOW_DISK_LINES = 8
 const PAGED_SHADOW_DISK_STEPS = 6
+/** The half lines' turn and their steps' slide (`pagedShadowDisk`) where no image is averaged with the next. Turned a
+ *  quarter of their angle, the eight ends lie at eight places across an axis of the map, five where they lie on it: a post along that
+ *  axis is met by one of them at a time. */
+export const PAGED_SHADOW_DISK_STILL = [0.25, 0.5] as const
 
-/** The disk's read, over the pages of `pool`; `visualize` and `edge` as the filtered read's, whose module it shares. */
-export const pagedShadowTraceDiskWgsl = (pool: WgslDecl, visualize = false, edge = false) =>
-  wgslBlock(
-    `pagedShadowTraceDiskWgsl(${visualize ? 'visualize, ' : ''}${edge ? 'edge' : 'taps'})`,
-    [PAGED_SHADOW_TRACE_RESULT_WGSL, pagedShadowTraceFilteredWgsl(pool, visualize, edge), PI],
-    /* wgsl */ `
+/** The disk's pattern, and what a pass sets of it before a sun's trace. */
+const DISK_PATTERN_WGSL = /* @__PURE__ */ wgslBlock(
+  'DISK_PATTERN_WGSL',
+  [],
+  /* wgsl */ `
 const PAGED_SHADOW_DISK_LINES:u32=${PAGED_SHADOW_DISK_LINES}u;
 const PAGED_SHADOW_DISK_STEPS:u32=${PAGED_SHADOW_DISK_STEPS}u;
 /** The disk the next sun's trace reads (\`pagedShadowSunDisk\`), which its pass writes before it: the distance of the farthest
@@ -46,6 +49,20 @@ fn pagedShadowDiskPlace(i:f32)->f32{
  let t=i/f32(PAGED_SHADOW_DISK_STEPS);
  return t*sqrt(t);
 }
+`,
+)
+
+/** The disk's read, over the pages of `pool`; `visualize` and `edge` as the filtered read's, whose module it shares. */
+export const pagedShadowTraceDiskWgsl = (pool: WgslDecl, visualize = false, edge = false) =>
+  wgslBlock(
+    `pagedShadowTraceDiskWgsl(${visualize ? 'visualize, ' : ''}${edge ? 'edge' : 'taps'})`,
+    [
+      PAGED_SHADOW_TRACE_RESULT_WGSL,
+      pagedShadowTraceFilteredWgsl(pool, visualize, edge),
+      PI,
+      DISK_PATTERN_WGSL,
+    ],
+    /* wgsl */ `
 /** The share of the disk \`disk\` (\`pagedShadowDisk\`) of the sun of map \`m\` that reaches \`startInMap\` on the plane of \`normal\`, and the
  *  mean distance of the occluders met; every texel is compared with the plane as the filtered read's (\`pagedShadowSunRead\`). */
 fn pagedShadowSunDisk(m:PagedShadowLightMap,startInMap:vec3f,normal:vec3f,disk:vec4f)->PagedShadowTraceResult{

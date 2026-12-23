@@ -10,6 +10,7 @@ import { pagedShadowSunsProjectionWgsl } from '../../../../modules/shadows/kit.f
 import { IDENTITY_MATRIX4 } from '../../../../../../math/src/matrix/matrix4.ts'
 import { f32Bits } from '../../../../../../math/src/float/bits.ts'
 import { pagedShadowLayout } from '../layout.ts'
+import { PAGED_SHADOW_DISK_STILL } from './traceDiskWgsl.ts'
 
 const LAYOUT = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
 const CODE = pagedShadowSunsProjectionWgsl(LAYOUT, 'gbuffer', false, true)
@@ -72,7 +73,7 @@ function mapOf(sheets: Sheet[], slope = [0, 0]) {
   const farthest = above(sheets.reduce((most, s) => Math.max(most, s.reach), 1))
   return {
     /** The disk's read at the pixel point (x, y), its half lines turned and slid by `noise`. */
-    disk: (x: number, y: number, noise = [0, 0.5]) =>
+    disk: (x: number, y: number, noise: readonly number[] = PAGED_SHADOW_DISK_STILL) =>
       run.pagedShadowSunDisk(map, at(x, y), [0, 0, 1], [farthest, TANGENT, ...noise]),
     filtered: (x: number, y: number) =>
       run.pagedShadowSunFiltered(map, at(x, y), [0, 0, 1], true).shadowFactor,
@@ -162,6 +163,21 @@ test('the seam where two occluders of different heights meet keeps both penumbra
 test('a thin post far over the ground leaves a faint wide shadow, not a line', () => {
   for (const width of [1, 2, 3])
     within([{ reach: 12, covers: between(128.3, 128.3 + width) }], 116, 142, 12, 4)
+})
+
+// Half lines laid on the map's axes meet a post along one of them by pairs, or miss it by pairs: the still ones lie between.
+test('where nothing averages the images, a thin post leaves its faint shadow from the first one', () => {
+  for (const reach of [4, 12]) {
+    const sheets = [{ reach, covers: between(128.3, 129.3) }]
+    const map = mapOf(sheets)
+    let sum = 0
+    const [count, step] = [4 * (reach + 2), 0.53]
+    for (let i = 0; i < count; i++) {
+      const [x, y] = [128.8 + (i - count / 2) * step, 128.2 + ((i * 7) % 5) * 0.37]
+      sum += Math.abs(map.disk(x, y).shadowFactor - exact(sheets, x, y))
+    }
+    assert.ok((255 * sum) / count < 7, `${reach} pixels: ${(255 * sum) / count}`)
+  }
 })
 
 test('an oblique receiver never shadows itself, whatever the half lines’ turn', () => {
