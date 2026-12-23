@@ -265,6 +265,55 @@ const SAMPLE_PASS: GPUComputePassDescriptor = {
   label: `${HAIR_STRANDS_PASS_PREFIX}sampled lights`,
 }
 
+/** The bind group of the pass that draws the lights of the samples: the samples, the draws, the view, the uniform, the lights and their
+ *  tiles, the table of the fibre; made again when one moved. */
+function sampleGroup(
+  device: GPUDevice,
+  held: ReturnType<typeof deviceOf>,
+  sample: ReturnType<typeof heldHairOf>['sample'],
+  nodes: HairNodes,
+  draws: GPUBuffer,
+  viewBuffer: GPUBuffer,
+  lights: GPUBuffer,
+  lightTiles: GPUBuffer,
+  fibre: { lut: GPUTextureView; sampler: GPUSampler },
+) {
+  // The sampling's group named in place, its entries listed only where it is made.
+  const named = sample.identity.next
+  named[0] = held.sample.layout
+  named[1] = nodes.nodeCoord
+  named[2] = nodes.nodeData
+  named[3] = nodes.nodeCounter
+  named[4] = draws
+  named[5] = viewBuffer
+  named[6] = held.params
+  named[7] = lights
+  named[8] = lightTiles
+  named[9] = fibre.lut
+  named[10] = fibre.sampler
+  return (
+    heldProgramGroup(sample) ??
+    keptProgramGroup(
+      device,
+      held.sample.layout,
+      sample,
+      [
+        { binding: B.nodeCoord, resource: { buffer: nodes.nodeCoord } },
+        { binding: B.nodeData, resource: { buffer: nodes.nodeData } },
+        { binding: B.nodeCounter, resource: { buffer: nodes.nodeCounter } },
+        { binding: B.draws, resource: { buffer: draws } },
+        { binding: B.view, resource: { buffer: viewBuffer } },
+        { binding: B.params, resource: { buffer: held.params } },
+        { binding: B.lights, resource: { buffer: lights } },
+        { binding: B.tiles, resource: { buffer: lightTiles } },
+        { binding: B.lut, resource: fibre.lut },
+        { binding: B.lut + 1, resource: fibre.sampler },
+      ],
+      `${HAIR_STRANDS_PASS_PREFIX}sampled draws`,
+    )
+  )
+}
+
 /**
  * Draws the lights of each sample of the strands and traces their transmittance through the voxels, into the buffer of draws (grown, the one it replaces retired). `voxels` the strands' volume and the settings of its
  * transmittance, none: the masks are left empty (all visible). Call only where `sampledHairReady` holds.
@@ -295,40 +344,9 @@ export function encodeSampledHair(
   const lightTiles = direct.tiles ?? placeholders.tiles
   const pass = encoder.beginComputePass(SAMPLE_PASS)
   pass.setPipeline(held.sample.pipeline.get()!)
-  // The sampling's group named in place, its entries listed only where it is made.
-  const named = kept.sample.identity.next
-  named[0] = held.sample.layout
-  named[1] = nodes.nodeCoord
-  named[2] = nodes.nodeData
-  named[3] = nodes.nodeCounter
-  named[4] = draws
-  named[5] = viewBuffer
-  named[6] = held.params
-  named[7] = lights
-  named[8] = lightTiles
-  named[9] = fibre.lut
-  named[10] = fibre.sampler
   pass.setBindGroup(
     0,
-    heldProgramGroup(kept.sample) ??
-      keptProgramGroup(
-        device,
-        held.sample.layout,
-        kept.sample,
-        [
-          { binding: B.nodeCoord, resource: { buffer: nodes.nodeCoord } },
-          { binding: B.nodeData, resource: { buffer: nodes.nodeData } },
-          { binding: B.nodeCounter, resource: { buffer: nodes.nodeCounter } },
-          { binding: B.draws, resource: { buffer: draws } },
-          { binding: B.view, resource: { buffer: viewBuffer } },
-          { binding: B.params, resource: { buffer: held.params } },
-          { binding: B.lights, resource: { buffer: lights } },
-          { binding: B.tiles, resource: { buffer: lightTiles } },
-          { binding: B.lut, resource: fibre.lut },
-          { binding: B.lut + 1, resource: fibre.sampler },
-        ],
-        `${HAIR_STRANDS_PASS_PREFIX}sampled draws`,
-      ),
+    sampleGroup(device, held, kept.sample, nodes, draws, viewBuffer, lights, lightTiles, fibre),
   )
   pass.dispatchWorkgroupsIndirect(nodes.nodeArgs, 0)
   if (voxels) {
