@@ -7,7 +7,8 @@ import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { foldsProfiles } from '../../gpu/core/objectShadowRead.ts'
-import { trackOutcome } from '../../lighting/deferred/compileLedger.ts'
+import { log } from '../../diagnostic/events/log.ts'
+import { retryAfter, trackOutcome } from '../../lighting/deferred/compileLedger.ts'
 import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
 import { releaseTranslucentCasters } from '../../lighting/shadows/perObject/translucentCasters.ts'
 import { dropBendTarget } from '../../lighting/contactShadow/bendTarget.ts'
@@ -35,9 +36,16 @@ const PROGRAMS_LABEL = 'shadows maps programs'
 /** What a landing of those programs that threw is said as. */
 const PROGRAMS_FAILED = 'shadow-programs-landing-failed'
 
+/** Milliseconds after which the maps' programs still not all answered are said. */
+export const PROGRAMS_LATE_MS = 10_000
+
+/** What is said then. */
+const PROGRAMS_LATE =
+  'shadows: the device has not answered for every program of the shadow maps; no light casts a shadow until it does. Seconds waited:'
+
 /** The sessions, by their lights' state, whose maps' programs the code's ask is making, each with
  *  the token of its ask: a stop forgets it, so a landing after the stop lands nothing. */
-const asking = new WeakMap<object, object>()
+const asking = new WeakMap<object, { late(): void }>()
 
 /** Whether the preparation of the session of `lights` decided the shadow raster's page group
  *  (`prepareDirectLights`): made, or refused with its reason. */
@@ -61,7 +69,8 @@ const pageGroupDecided = (lights: WebgpuPagesRuntime['lights']) =>
  * turned on while it loads — the round's compiles are programs that image waits for, as the
  * preparation's are: the first image is drawn with the shadows, and every one after it. Where
  * every one is compiled already, or none can be listed, the session lands at once: the frame that
- * asked draws its shadows, nothing told. Nothing asked while one is under way.
+ * asked draws its shadows, nothing told. Nothing asked while one is under way. A round that
+ * the device has not answered after `PROGRAMS_LATE_MS` is said once on the console.
  */
 export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { lights } = rt
@@ -77,8 +86,15 @@ export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // Every one compiled already — by another session of the device, or before the module's stop — or
   // none to make: landed at once, the image of this frame drawn with the shadows.
   if (compiles.length === 0) return landShadows(lights)
-  const token = {}
+  const token = {
+    late() {
+      if (asking.get(lights) === token && !shadowsLanded(lights))
+        log.warn(PROGRAMS_LATE, PROGRAMS_LATE_MS / 1000)
+    },
+  }
   asking.set(lights, token)
+  // Held by the token alone, which leaves with the ask: no session is kept for it.
+  retryAfter(token.late, PROGRAMS_LATE_MS, () => {})
   // Each compile itself on the ledger, as asked now, the round's end apart (`trackOutcome`): a
   // refused one is no landing, and owes a page's read no image.
   trackOutcome(
