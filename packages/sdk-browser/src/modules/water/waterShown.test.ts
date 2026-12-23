@@ -2,7 +2,7 @@
 // without a box always.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { onlyWaterUnseen, surfaceInView } from './waterShown.ts'
+import { onlyWaterUnseen, surfaceInView, waterShown } from './waterShown.ts'
 import { sheet, wavesAt } from './caustics/plan.fixture.ts'
 import type { WaterItem } from './waterWaves.ts'
 import { frustumPlanesFromMatrix } from '../../../../math/src/geometry/frustum/frustum.ts'
@@ -77,4 +77,12 @@ test('a pane beside a water its material change retired is still drawn: the wate
   assert.ok(unseen([gone, under], [gone, under]), 'its generation before is no other')
   assert.ok(!unseen([under, pane], [under]))
   assert.ok(!unseen([gone, under, pane], [gone, under]), 'the pane is drawn')
+})
+
+test('a surface the jitter alone brings in is in the image: half a pixel past the edge, no farther', () => {
+  // The edge of the image lies at 1 and a pixel of it is 1/320 wide.
+  const at = (past: number) => waterShown(viewOf(1 + past / 320, [sheet(BOX, null)]))
+  assert.ok(at(0))
+  assert.ok(at(0.49))
+  assert.ok(!at(0.51))
 })

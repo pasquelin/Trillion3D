@@ -13,6 +13,7 @@ import {
   WATER_RIPPLES_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { blendNodeOf } from '../../placement/hidden.ts'
+import { jitteredFrustumPlanes } from '../../post/taa/jitter.ts'
 import { wavesAt } from './caustics/plan.fixture.ts'
 import { ripplesMoving } from './ripples/ripples.ts'
 import { fieldViewOf, loadShadowsCode } from '../shadows/kit.fixture.ts'
@@ -71,6 +72,12 @@ test('behind the camera no pass of the water is encoded; back in the image, each
     const wet = await passesUnder(session, camera())
     assert.ok(drew(wet, WATER_PASS) && drew(wet, WATER_DEPTH_PASS))
     assert.equal(waterViewOf(session.rt).stage, 'after')
+    const { blendState, run, gpu } = session.rt
+    assert.deepEqual(
+      blendState.blendPlanes,
+      jitteredFrustumPlanes(new Float64Array(24), run.gate.cam.viewProjection, gpu.targetSize),
+      'the verdict on the GPU judges by the same planes',
+    )
     const made = session.gpu.textures.length,
       told = () => waterBytes(session.rt, ...session.rt.gpu.allocatedSize),
       held = told()
