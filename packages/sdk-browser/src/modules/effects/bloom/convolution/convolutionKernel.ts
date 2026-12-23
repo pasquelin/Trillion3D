@@ -96,7 +96,7 @@ function prepareKernel(
 
 /** The transform of the prepared picture `drawn`, in the compute pass `pass`: its rows, then its columns,
  *  into the planes of half spectra at `spectrum`, by the programs of the line `transform` is made for; the
- *  uniform is `uniform`, written here. */
+ *  uniform is `uniform`, written here, `twiddles` the line's table of factors. */
 function transformKernel(
   device: GPUDevice,
   programs: Programs,
@@ -105,6 +105,7 @@ function transformKernel(
   plan: ConvolutionPlan,
   drawn: GPUTexture,
   spectrum: GPUBuffer,
+  twiddles: GPUBuffer,
 ) {
   const shape = plan.shapes.kernel
   const transform = programs.transforms.of(transformLineOf(plan))
@@ -112,7 +113,7 @@ function transformKernel(
   uniform.send()
   const params = { buffer: uniform.buffer, size: FFT_BYTES },
     planes = { buffer: spectrum },
-    factors = { buffer: transform.twiddles }
+    factors = { buffer: twiddles }
   const group = (layout: GPUBindGroupLayout, resources: Parameters<typeof namedGroup>[3]) =>
     namedGroup(device, layout, FFT_BINDINGS, resources)
   const rows = group(programs.layouts.forward, {
@@ -144,12 +145,13 @@ export function createConvolutionKernel(device: GPUDevice) {
   const slot = createSpectrumSlot(device)
   return {
     /** The kernel's transform for `image` of the plan's image, made in `encoder` unless the one held
-     *  is still the one it needs and `cache` keeps it. */
+     *  is still the one it needs and `cache` keeps it; `twiddles`, the table of the plan's line. */
     ensure(
       encoder: GPUCommandEncoder,
       plan: ConvolutionPlan,
       image: BloomKernelImage,
       cache: boolean,
+      twiddles: GPUBuffer,
     ): KernelSpectrum {
       const held = slot.holds(image, plan)
       if (cache && held) return slot.answer(false)
@@ -165,7 +167,7 @@ export function createConvolutionKernel(device: GPUDevice) {
       const pass = encoder.beginComputePass(PASS)
       const params = kernelUniform.buffer
       const drawn = prepareKernel(device, programs, pass, params, plan, source, transients)
-      transformKernel(device, programs, pass, fftUniform, plan, drawn, buffer)
+      transformKernel(device, programs, pass, fftUniform, plan, drawn, buffer, twiddles)
       pass.end()
       if (cache) transients.release()
       else transients.end()

@@ -1,4 +1,7 @@
 import { TAU } from '../../../../../../math/src/constants.ts'
+import { BLOOM_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
+import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { writtenStorage } from '../../../../gpu/core/storageBuffer.ts'
 
 /**
  * The factors of a Fourier transform of `n` values, computed once in double precision on the CPU:
@@ -16,4 +19,28 @@ export function twiddleTable(n: number) {
     table[2 * k + 1] = Math.sin(angle)
   }
   return table
+}
+
+/**
+ * A convolution's table of factors (`twiddleTable`) on the device: the one of the line it transforms,
+ * made at its first ask and replaced when the line moves. One no longer read is retired with the
+ * frame that may still name it.
+ */
+export function createFactors(device: GPUDevice) {
+  let held: GPUBuffer | undefined,
+    heldLine = 0
+  const drop = () => {
+    if (held) retire(device, held)
+    held = undefined
+  }
+  return {
+    /** The table for lines of `line` values. */
+    of(line: number) {
+      if (held && heldLine === line) return held
+      drop()
+      heldLine = line
+      return (held = writtenStorage(device, BLOOM_PASS, twiddleTable(line)))
+    },
+    dispose: drop,
+  }
 }

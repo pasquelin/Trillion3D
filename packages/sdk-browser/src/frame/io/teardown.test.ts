@@ -20,6 +20,7 @@ import { installGpuDeviceLedger, type GpuDeviceLedger } from '../../gpu/core/dev
 import { holdDeviceTenure } from '../../gpu/core/deviceTenure.ts'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { Bloom } from '../../../../sdk-core/src/world/effect/bloom.ts'
+import { testKernel } from '../../modules/effects/bloom/kit.fixture.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import { families } from '../../session/host/families.ts'
@@ -128,6 +129,8 @@ type Lit = {
   scene?: ReturnType<typeof quadScene>
   environment?: SceneEnvironment
   given?: (rt: WebgpuPagesRuntime) => void
+  /** What the session goes through between its last kind made and its teardown. */
+  lived?: (rt: WebgpuPagesRuntime, gpu: ReturnType<typeof fakeDevice>) => Promise<void>
   /** What makes a step of the teardown throw, set on the device and its ledger before the session. */
   rigged?: (device: GPUDevice, ledger: GpuDeviceLedger) => void
 }
@@ -142,7 +145,7 @@ type Lit = {
  * has arrived before prepare asks its kinds.
  */
 async function litTeardown(kinds: readonly string[], lit: Lit = {}) {
-  const { context = {}, scene = quadScene(), environment = {}, given, rigged } = lit
+  const { context = {}, scene = quadScene(), environment = {}, given, lived, rigged } = lit
   await families.effects.load()
   const gpu = fakeDevice({ limits: SHADOW_LIMITS })
   const ledger = installGpuDeviceLedger(gpu.device)
@@ -160,6 +163,7 @@ async function litTeardown(kinds: readonly string[], lit: Lit = {}) {
   }
   await stepUntil(() => !unmade().length, 16, drawFrames, rt, 1)
   const never = unmade()
+  await lived?.(rt, gpu)
   const refused = await disposeWebgpuPages(rt).then(
     () => undefined,
     (error: Error) => error.message,
@@ -181,6 +185,42 @@ const CLEAN = { never: [], forgotten: [] }
 test('a session drawn through a bloom then torn down leaves nothing its teardown forgot', async () => {
   const effects = new EffectChain().add(new Bloom())
   assert.deepEqual(await litTeardown(['Trillion3D bloom'], { context: { effects } }), CLEAN)
+})
+
+// A bloom that changes method: the convolution's tables of factors, one for each length of line it
+// transformed, stayed with the device's programs until the handle's sweep. The table of a length no
+// longer drawn goes at the change of size, the last at the change of method.
+test('a bloom gone from Gaussian to convolution and back gives its tables back at each change', async () => {
+  const bloom = new Bloom()
+  const effects = new EffectChain().add(bloom)
+  const tables = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+  const lived = async (rt: WebgpuPagesRuntime, gpu: ReturnType<typeof fakeDevice>) => {
+    const held = () =>
+      gpu.buffers
+        .filter(({ label, usage }) => label === 'Trillion3D bloom' && usage === tables)
+        .filter((table) => !gpu.destroyed.includes(table))
+        .map(({ size }) => size)
+    // Images enough for the programs a change asks to land, and for what it retired to go.
+    const settle = async () => {
+      for (let k = 0; k < 4; k++) {
+        await drawFrames(rt, 1)
+        await rt.gpu.effects!.settled()
+      }
+    }
+    bloom.convolution = { kernel: testKernel() }
+    bloom.method = 'convolution'
+    await settle()
+    const wide = held()
+    Object.assign(rt.context, { bloomResolutionShare: 25 })
+    await settle()
+    const narrow = held()
+    bloom.method = 'gaussian'
+    await settle()
+    // Four bytes a value: the lines of 512 values, then of 256, then none.
+    assert.deepEqual([wide, narrow, held()], [[2048], [1024], []])
+  }
+  const context: Partial<EngineContext> = { effects, viewport: [512, 512] }
+  assert.deepEqual(await litTeardown(['Trillion3D bloom'], { context, lived }), CLEAN)
 })
 
 // A glass is a blended item, drawn through the transmission's stages: its records and its view's
