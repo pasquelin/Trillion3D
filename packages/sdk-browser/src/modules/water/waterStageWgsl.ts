@@ -96,7 +96,7 @@ const WATER_FRAGMENT_HEAD_TEXT = `fn waterFragment(in:VSOut,front:bool)->WaterOu
  let flags=in.ids.y;
  // Every derivative wants uniform control flow: taken before the coverage test returns.
  let deltas=fwidth(in.bary);
- let surfaceDepth=dot(water.clipW,vec4f(in.view,1.0));
+ let surfaceDepth=dot(water.depthRow,vec4f(in.view,1.0));
  let slope=max(abs(dpdxFine(surfaceDepth)),abs(dpdyFine(surfaceDepth)));
  let g=blendGrads(in);
  let base=blendBase(in,g);
