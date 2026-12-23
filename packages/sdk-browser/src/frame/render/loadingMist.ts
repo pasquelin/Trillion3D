@@ -104,13 +104,15 @@ export function mistStart(start: number | undefined, target: number) {
 /**
  * The loading mist of this image of `rt`'s view seen from `eye`, as the fog's view block holds it
  * (`FOG_VIEW_SLOT.mist`, then `mistColour`: the view's background), or none where none stands: the
- * switch off, or the world loaded and the mist drawn back past `MIST_GONE`; none in a capture, a
- * view other than the page's, or a view with no band one (`bandOne`: orthographic). Moved once an
- * image, however many times it is read.
+ * switch off, or the world loaded and the mist drawn back past `MIST_GONE`; none in a capture, in
+ * reference mode (`EngineContext.reference`), a view other than the page's, or a view with no band
+ * one (`bandOne`: orthographic). Moved once an image, however many times it is read.
  */
 export function loadingMistOf(rt: WebgpuPagesRuntime, eye: ArrayLike<number>) {
-  // A capture, and a view other than the page's, show none: the image as the page made it.
-  if (rt.capture.capturing || rt.views.active !== rt.views.main) return undefined
+  // A capture, reference mode, whose captures are the main view's own frames, and a view other than
+  // the page's show none: the image as the page made it.
+  if (rt.context.reference || rt.capture.capturing || rt.views.active !== rt.views.main)
+    return undefined
   const held = shown.get(rt)
   const frame = rt.run.frame
   if (held?.frame !== frame) {
