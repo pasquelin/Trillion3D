@@ -215,10 +215,7 @@ test('the boxes of the clusters whose finer group came in follow the changes, th
   const box = { min: [0, 0, 0], max: [1, 1, 1], moving: false }
   const source = { count: () => 1, read: () => box }
   const finer = createFinerBoxes()
-  for (const reach of [false, true])
-    finer.enter(Float64Array.of(0, 0, 0, 1, 1, 1), {
-      ...{ error: 0.5, radius: 2, moving: false, reach, byZone: false },
-    })
+  for (const reach of [false, true]) finer.enter(Float64Array.of(0, 0, 0, 1, 1, 1), 0.5, 2, reach)
   const { words, count } = pagedShadowCastBoxes(cache(true), source, finer)!
   const bits = new Uint32Array(words.buffer)
   const facts = [0, 1, 2].map((k) => bits[k * CAST_BOX_WORDS + 11])
