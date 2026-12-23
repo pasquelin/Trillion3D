@@ -4,10 +4,10 @@ import {
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   FIELD_SKY_OCCLUSION_RULES,
-  resolveFieldSkyOcclusion,
   type FieldSkyOcclusionSettings,
   type FieldSkyOcclusionValues,
 } from '../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
+import { resolveFieldSkyOcclusion } from '../../../../sdk-core/src/contracts/fieldSkyOcclusionResolve.ts'
 import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { DistanceFieldScene } from '../../lighting/distanceField/scene.ts'
 import { viewProbesCast } from '../../lighting/bounce/screen/cast.ts'

@@ -47,8 +47,8 @@ import { NOT_IN_RENDERER } from '../build/not-in-renderer.ts'
  *  left, a lot of their own: the rest of the scene's contents — its cuts, materials, batches,
  *  poses and model joins, about 59 kB minified — behind the session's family, the catalogue's
  *  sentences apart from its rows, and the smaller settings' resolutions still beside their rules
- *  (ambient occlusion, subsurface scattering, the field's sky occlusion, the mesh field trace,
- *  the screen tracing: a few kB minified). Raised to 432 000 on the boss's word to turn the CI
+ *  (ambient occlusion, subsurface scattering, the screen tracing: a few kB minified; the field's
+ *  sky occlusion, the hit shading and the mesh field trace are out). Raised to 432 000 on the boss's word to turn the CI
  *  green again (#1648), the core at 429 658 on the CI's Node 26 — past 415 000 since the first
  *  release (423 642 at 1.0.0) —; brought back to 415 000 by #1652. Raised to 450 000 on the
  *  boss's word on 2026-12-18 (#1682), the core at 436 571 on the CI's Node 26: the grass varieties'

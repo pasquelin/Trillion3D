@@ -1,4 +1,4 @@
-import { hitShadingOf } from '../../../../sdk-core/src/contracts/hitShadingOptions.ts'
+import { hitShadingOf } from '../../../../sdk-core/src/contracts/hitShadingResolve.ts'
 
 export const hit = (over = {}) =>
   hitShadingOf({

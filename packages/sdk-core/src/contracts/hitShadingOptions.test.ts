@@ -3,10 +3,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   HIT_SHADING_RULES,
-  hitShadingOf,
   hitShadingProbesRun,
   type HitShadingValues,
 } from './hitShadingOptions.ts'
+import { hitShadingOf } from './hitShadingResolve.ts'
 import { resolveSettings } from './settingRules.ts'
 
 const defaults = (): HitShadingValues => resolveSettings(HIT_SHADING_RULES, {})
