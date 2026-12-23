@@ -1,6 +1,6 @@
 // What a mirrored view's surfaces reflect without a ray (`environmentWgsl.ts`), run in JavaScript by `shaderRun` (#1740): a smooth
 // metal under a sky holds the sky's light, under a cube capture the capture's, then the sky's in the share it leaves; a rough one is left
-// to the rough light; a coat is answered whole; in a closed room, the probes’ light takes the sky’s place. And in a session: the pass is encoded once
+// to the rough light; a coat is answered whole; in a closed room, the probes’ light takes the sky’s place, their weights summing to one. And in a session: the pass is encoded once
 // for the mirrored view, before its image is lit, never for the main view, and none by a scene without a mirror. Mutants, each
 // red: the target left as made (a black metal), the captures not read, the sky added over a capture that covers, the sky not dimmed, its place left black.
 import test from 'node:test'
@@ -15,8 +15,8 @@ import { loadPlanarReflectionsCode } from './kit.fixture.ts'
 import { planarSession } from './planarSession.fixture.ts'
 
 const SKY = [0.4, 0.6, 1]
-const near = (a: number[], b: number[], what: string) =>
-  a.forEach((c, i) => assert.ok(Math.abs(c - b[i]!) < 1e-6, `${what} ${i}: ${a} against ${b}`))
+const near = (a: number[], b: number[], what: string, most = 1e-6) =>
+  a.forEach((c, i) => assert.ok(Math.abs(c - b[i]!) < most, `${what} ${i}: ${a} against ${b}`))
 
 /** What the probes hold a ray to, by default. */
 const MAX_RAY = 10
@@ -26,7 +26,7 @@ type Sky = (d: number[]) => number
 const EVEN: Sky = () => 1
 
 /** What a pixel reflects, its two texels' numbers: its roughness, whether it wears a coat, the captures' light with the share they leave, and the
- *  irradiance the probes gathered (none: they gathered none) under `sky`. */
+ *  irradiance the probes gathered (none: they gathered none) under `sky`, their rough light `probes` and the sky's `background`. */
 function answered({
   rough = 0,
   coated = false,
@@ -34,6 +34,8 @@ function answered({
   gathered,
   sky = EVEN,
   normal = [0, 1, 0],
+  probes = [0.03, 0.02, 0.01],
+  background = SKY,
 }: {
   rough?: number
   coated?: boolean
@@ -41,6 +43,8 @@ function answered({
   gathered?: number
   sky?: Sky
   normal?: number[]
+  probes?: number[]
+  background?: number[]
 }) {
   const layers: number[][] = []
   const run = shaderRun<Record<typeof PLANAR_ENVIRONMENT_ENTRY, (id: number[]) => void>>(
@@ -54,11 +58,12 @@ function answered({
         light: [40, 0, 0, 0],
         taps: [0, 0, 0, bitsOf(MAX_RAY)],
       },
-      indirectWords: { load: () => [1, 0, 0, 1] },
-      unpackLight: () => [gathered, gathered, gathered],
+      indirectWords: { load: () => [1, 2, 0, 1] },
+      unpackLight: (word: number) => (word === 2 ? probes : [gathered, gathered, gathered]),
+      screenSpecularOcclusionOf: () => 1,
       skyLit: () => true,
       skyLightReflection: (d: number[]) => [sky(d), sky(d), sky(d)],
-      reflectionMiss: () => SKY,
+      reflectionMiss: () => background,
       reflectionViewport: () => [1, 1],
       surfaceFlagsAt: () => 0,
       surfaceReflects: () => true,
@@ -130,13 +135,23 @@ test('outdoors in real lux, sky and lights as strong as they are, a metal holds 
     }
 })
 
-test('in a closed room the lobe is left to the probes’ rough light, the base’s and the coat’s, in the share the sky loses', () => {
+const PROBES = [0.03, 0.02, 0.01]
+/** The sky's light in the share `seen` of it, the probes' in the rest. */
+const between = (seen: number) => SKY.map((c, k) => c * seen + PROBES[k]! * (1 - seen))
+
+test('in a closed room the probes’ rough light takes what the sky loses, in a metal and in a coat', () => {
   const seen = 0.1
   const gathered = (seen * Math.PI) / 2
-  near(reflected({ gathered }), [...SKY.map((c) => c * seen), seen], 'metal')
-  near(reflected({ gathered: 0 }), [0, 0, 0, -1], 'dark: the whole lobe left')
+  near(reflected({ gathered }), [...between(seen), 1], 'metal')
+  near(reflected({ gathered: 0 }), [...PROBES, 1], 'dark: the probes’ alone')
   const { texel, coatLeft } = answered({ coated: true, gathered })
-  near([...texel, coatLeft], [...SKY.map((c) => c * seen), -1, 1 - seen], 'coat')
+  near([...texel, coatLeft], [...between(seen), -1, 0], 'coat')
+})
+
+test('the captures of a dark room are never dimmed, in their fade neither; under a thousandth left no sky shows', () => {
+  const gathered = 0.05 * Math.PI
+  near(reflected({ captured: [0.2, 0.1, 0, 0], gathered }), [0.2, 0.1, 0, 1], 'covered')
+  near(reflected({ captured: [0.2, 0.1, 0, 0.0009] }), [0.2, 0.1, 0, 1], 'a rest that is none')
 })
 
 // The skies an outdoor scene and a closed room are told apart under, by a direction's share, up the second number.
@@ -177,41 +192,54 @@ for (const [name, sky] of Object.entries(SKIES))
     }
   })
 
-test('a normal no lit part of the sky faces leaves its lobe to the probes', () => {
+test('a normal no lit part of the sky faces gives its lobe to the probes', () => {
   const dark = { sky: SKIES['black under the horizon']!, normal: [0, -1, 0] }
-  near(reflected({ gathered: 0.05 * Math.PI, ...dark }), [0, 0, 0, -1], 'facing down')
+  near(reflected({ gathered: 0.05 * Math.PI, ...dark }), [...PROBES, 1], 'facing down')
   near(
     reflected({ gathered: 0.05 * Math.PI, sky: LIT_FROM_ONE_SIDE, normal: [-1, 0, 0] }),
-    [0, 0, 0, -1],
+    [...PROBES, 1],
     'turned from the lit side',
   )
 })
 
-// The lighting adds to the texel the rough light, the captures laid over the probes', in the share the texel leaves (`resolvedIndirect`).
-test('where the captures fade out in a closed room, they and the probes’ light count once each', () => {
-  const probes = [0.03, 0.02, 0.01]
-  for (const left of [0, 0.25, 0.5, 1])
-    for (const seen of [0, 0.1, 0.6])
-      for (const rough of [0, 0.35]) {
-        const captured = [0.2 * (1 - left), 0.1 * (1 - left), 0, left]
-        const texel = reflected({ captured, rough, gathered: (seen * Math.PI) / 2 })
-        const share = rough ? 0.5 : 1
-        // Without a sky to hide, the captures alone cover the lobe.
-        const sky = left ? seen * share : share
-        const rest = texel[3] === -1 ? 1 : 1 - texel[3]!
-        near(
-          probes.map((light, c) => texel[c]! + rest * (captured[c]! + left * light)),
-          probes.map((light, c) => captured[c]! + left * (sky * SKY[c]! + (1 - sky) * light)),
-          `${left} left, ${seen} seen, rough ${rough}`,
-        )
-      }
-  // A coat over a rough base keeps the captures sharp: the rough light is blurred as the base is.
-  const { texel, coatLeft } = answered({
-    captured: [0.2, 0.1, 0, 0.5],
-    coated: true,
-    gathered: 0.05 * Math.PI,
-  })
-  near([...texel, coatLeft], [0.55 * 0.2 + 0.02, 0.55 * 0.1 + 0.03, 0.05, -1, 0.45], 'coat')
+/** What the lighting shows of a lobe: the texel, then, in the share it leaves, the rough light — the captures under the material's
+ *  occlusion `occluded`, laid over the probes' (`resolvedIndirect`). */
+function shown(surface: Parameters<typeof answered>[0], occluded = 1) {
+  const { texel, coatLeft } = answered(surface)
+  const left = surface.coated ? coatLeft : texel[3] === -1 ? 1 : 1 - texel[3]!
+  const [r, g, b, open] = surface.captured!
+  return [r!, g!, b!].map(
+    (c, k) => texel[k]! + left * (c * occluded + open! * (surface.probes ?? PROBES)[k]!),
+  )
+}
+
+test('the weights of the captures, the sky and the probes sum to one, in a metal and in a coat', () => {
+  const one = [1, 1, 1]
+  for (const coated of [false, true])
+    for (const rough of coated ? [0] : [0, 0.35])
+      for (const open of [0, 0.001, 0.25, 0.5, 0.75, 1])
+        for (const seen of [0, 0.1, 0.5, 1]) {
+          const captured = [1 - open, 1 - open, 1 - open, open]
+          const gathered = (seen * Math.PI) / 2
+          near(
+            shown({ captured, rough, coated, gathered, probes: one, background: one }),
+            one,
+            `coat ${coated}, rough ${rough}, ${open} open, ${seen} seen`,
+          )
+        }
+})
+
+test('no step where the captures begin to fade, an occlusion over them and their light past the rays’ bound', () => {
+  for (const coated of [false, true]) {
+    const at = (open: number) =>
+      shown({ captured: [100, 60, 20, open], coated, gathered: 0.05 * Math.PI }, 0.5)
+    near(
+      at(0.00101).map((c) => c / 100),
+      at(0.00099).map((c) => c / 100),
+      `coat ${coated}`,
+      1e-3,
+    )
+  }
 })
 
 /** The byte of `ReflectionView.taps.w`. */
