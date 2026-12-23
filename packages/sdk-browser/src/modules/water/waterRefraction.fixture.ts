@@ -43,8 +43,10 @@ export interface Shot {
   /** Another one hides it before this column. */
   hiddenBefore?: number
   /** A pole standing through the water, facing the camera: its place on the bed (x, z), how much farther right each metre up takes it,
-   *  its half width and how high above the water it ends, metres. */
-  pole?: { x: number; z: number; lean: number; half: number; top: number }
+   *  its half width and how high above the water it ends, metres, and half its depth away from the camera: a flat one unless said. */
+  pole?: { x: number; z: number; lean: number; half: number; top: number; deep?: number }
+  /** How high the camera stands over the water, metres. */
+  eye?: number
   /** The share of the light the surface reflects, and the water's reflection technique (`WATER_REFLECTION_CODE`). */
   fresnel?: number
   /** How high the bumps of the bed rise, metres: a level bed unless said. */
@@ -80,7 +82,7 @@ const pyramids = new Map<string, Map<string, number>>()
 export function seen(shot: Shot) {
   const { depth, ior = IOR, display = [640, 360], scale = 1, factor = 1 } = shot,
     [lean, turn] = [shot.lean ?? 0, shot.turn ?? 0].map((degrees) => degrees * DEG2RAD),
-    camera = waterCamera(shot.pitch, display, shot.flat),
+    camera = waterCamera(shot.pitch, display, shot.flat, shot.eye),
     at = shot.at ?? [0.5, 0.5]
   const size = display.map((side) => side * scale) as [number, number]
   const { water, copy } = waterWords(camera, size, factor, shot.settings),
@@ -104,13 +106,20 @@ export function seen(shot: Shot) {
   /** Where the ray along `by` from `from` meets the pole, if it does. */
   const poleOn = ({ from, by }: { from: Vec; by: Vec }) => {
     if (!shot.pole) return undefined
-    const { x, z, lean, half, top } = shot.pole,
-      far = (z - from[2]!) / by[2]!,
-      point = along(from, by, far),
-      middle = x + lean * (point[1]! + depth)
-    const met =
-      far > 0 && Math.abs(point[0]! - middle) < half && point[1]! < top && point[1]! > -depth
-    return met ? point : undefined
+    const { x, z, lean, half, top, deep = 0 } = shot.pole
+    // Between each pair of its faces: the middle of the pair from the ray's start, what a metre of the ray adds, half the way between them.
+    const pairs = [
+      [from[0]! - x - lean * (from[1]! + depth), by[0]! - lean * by[1]!, half],
+      [from[2]! - z, by[2]!, deep],
+      [from[1]! - (top - depth) / 2, by[1]!, (top + depth) / 2],
+    ] as const
+    let [near, far] = [0, Infinity]
+    for (const [at, step, room] of pairs) {
+      const [one, other] = [(-room - at) / step, (room - at) / step]
+      near = Math.max(near, Math.min(one, other))
+      far = Math.min(far, Math.max(one, other))
+    }
+    return near > 0 && near <= far ? along(from, by, near) : undefined
   }
   const poleAt = (uv: Vec) => poleOn(rayOf(uv))
   /** Where the eye's ray of `uv` meets the bed: level, or in bumps of `rough` metres. */
@@ -158,9 +167,9 @@ export function seen(shot: Shot) {
   // What the image holds behind the water, whatever the surface does: one pyramid for all its pixels.
   const beforeWater =
       shot.hidden || shot.hiddenFrom !== undefined || shot.hiddenBefore !== undefined,
-    { pitch, flat, bedFrom, pole, rough } = shot,
+    { pitch, flat, bedFrom, pole, rough, eye: high } = shot,
     sceneKey = JSON.stringify([
-      ...[depth, pitch, flat, bedFrom, pole, rough, size, factor],
+      ...[depth, pitch, flat, bedFrom, pole, rough, high, size, factor],
       ...(beforeWater ? [shot.hidden, shot.hiddenFrom, shot.hiddenBefore, at] : []),
     ])
   if (!pyramids.has(sceneKey)) pyramids.set(sceneKey, new Map())
