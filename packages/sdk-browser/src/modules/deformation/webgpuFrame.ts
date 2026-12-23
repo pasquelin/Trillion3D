@@ -143,9 +143,9 @@ export function updateWebgpuDeformation(rt: WebgpuPagesRuntime, cam: EngineCamer
       entry = deformation.entryOf(i)
     if (deformation.tracks.plays(i) || roots[i].retired) continue
     // The transparents' records hold the reach of waves alone, which moves as the water is set, not with their clock
-    // (`readWavedBox`), and whether more may carry a surface past its box (`outgrowsBox`), read again as it leaves its rest: a
-    // soft body's source joins a session already drawn.
-    const rested = !roots[i].reach
+    // (`readWavedBox`), and whether more may carry a water past its box (`outgrowsBox`): a soft body's source, which joins a
+    // session already drawn, is told as it first moves its placement.
+    const rested = !roots[i].reach && frame.softens(entry)
     if (
       followReach(rt, i, frame.reach[entry], frame.dirty[entry] === 1) &&
       (rested || frame.wavesAlone(entry) !== undefined)
