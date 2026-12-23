@@ -66,7 +66,9 @@ The pattern lives in the sun's shadow: where the quality draws no shadow, it dra
 Limits: the first sun with a shadow draws the pattern; the nearest water in view receives it, over
 the box of its meshes; an exclusion volume does not cut it; translucent surfaces, fog and
 traced reflections do not receive it. A sun lit by the sampled lighting
-(`sampledLightsDirectional`) draws no pattern: no caustics pass runs then.
+(`sampledLightsDirectional`) draws no pattern: no caustics pass runs then. A floor in view that runs
+from the shallows to `thinWaterCausticsDepth` draws the most, up to four times the triangles of one
+of a single depth.
 
 ## Fine ripples
 
