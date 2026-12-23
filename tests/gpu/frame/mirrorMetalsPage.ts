@@ -72,7 +72,7 @@ function ballInRoom(world: World) {
   ] as const
   for (const { size, at } of walls) {
     const wall = object.mesh(geometry.box(...size), plaster)
-    wall.position.set(...at)
+    wall.position.set(at[0], at[1], at[2])
     world.scene.add(wall)
   }
   world.scene.add(light.point({ intensity: 20, intensityUnits: 'candelas', position: [0, 4, 3] }))
