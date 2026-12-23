@@ -1,6 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
+import { DEPTH_ROW_WGSL } from '../../camera/depthRow.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { SURFACE_MODEL_MASK } from '../../materials/surface/surfaceModelWord.ts'
 import { SURFACE_WORDS } from '../../materials/surface/surfaceOutputs.ts'
@@ -34,14 +35,6 @@ const composeText = `
 @group(1) @binding(${SEPARATE_COMPOSE_BINDINGS.scatter}) var<uniform> scatter:vec4f;
 struct SeparateOut{@location(0) fog:vec4f,@location(1) side:vec4f}
 
-// The depth of the point along the view: the clip depth, or, in an orthographic view, the distance
-// from the near plane.
-fn separateDepth(at:vec3f,pixel:vec2f)->f32{
- if(view.camera.w==0.0){return length(at-worldAt(pixel,1.0));}
- let m=view.viewProjection;
- return dot(vec4f(m[0].w,m[1].w,m[2].w,m[3].w),vec4f(at,1.0));
-}
-
 // The width of the point spread of a medium: absorption and scattering per metre over the depth s.
 fn spreadWidth(absorption:f32,scattering:f32,s:f32)->f32{
  if(absorption==0.0&&scattering==0.0){return 0.0;}
@@ -56,7 +49,7 @@ fn spreadWidth(absorption:f32,scattering:f32,s:f32)->f32{
  let coord=vec2i(pixel.xy);
  let flag=textureLoad(words,coord,${SURFACE_WORDS.flags},0).r&${SURFACE_MODEL_MASK}u;
  var s=${wgslF32(SKY_DEPTH)};
- if(flag!=0u){s=separateDepth(worldAt(pixel.xy,textureLoad(depth,coord,0)),pixel.xy);}
+ if(flag!=0u){s=dot(depthRow(view.viewProjection),vec4f(worldAt(pixel.xy,textureLoad(depth,coord,0)),1.0));}
  let transmittance=over.a;
  let depth=max(s,0.001);
  let extinction=-log(max(1e-7,transmittance))/depth;
@@ -76,7 +69,7 @@ fn spreadWidth(absorption:f32,scattering:f32,s:f32)->f32{
 export const separateComposeWgsl = (fogSphere: boolean) =>
   wgslBlock(
     `separateComposeWgsl(${fogSphere})`,
-    [...fogOverModules(fogSphere), FULLSCREEN_VERTEX],
+    [...fogOverModules(fogSphere), FULLSCREEN_VERTEX, DEPTH_ROW_WGSL],
     `${fogOverText}${composeText}`,
   )
 
