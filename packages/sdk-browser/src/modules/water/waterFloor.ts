@@ -6,7 +6,6 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import { blendNodeOf, rootSource } from '../../placement/hidden.ts'
 import { MOVABLE_ROOT } from '../../visibility/shader/castingMark.ts'
 import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
-import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The height of the scene's geometry under the surface of the body carried by `node` at the camera's xz, when known. */
 export type FloorUnder = (
@@ -45,29 +44,24 @@ const SPACING = 8
 const RETRIES = 3
 const DOWN = new Vector3(0, -1, 0)
 const origin = new Vector3()
-/** The nodes a cast passes through, refilled each cast. */
-const skipped: Object3D[] = frameRecord([])
 
-/** Fills `skipped` with what the cast must not meet: the body, the translucent surfaces, and the objects that move (a skin, a morph or a
+/** What the cast must not meet: the body, the translucent surfaces, and the objects that move (a skin, a morph or a
  *  deformation, a node that says it is movable). What is left is the scene's static, opaque geometry. */
 function skipDynamic(rt: WebgpuPagesRuntime, body: Object3D) {
-  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
-  // next write made one, at each cast.
-  let n = 0
-  skipped[n++] = body
+  // A list a cast, which reads it as it is queued: kept for the next one, it would hold the scene's objects meanwhile.
+  const skipped = [body]
   const items = rt.blendState.blendGpu
   for (let k = 0; k < items.length; k++) {
     const node = blendNodeOf(items[k])
-    if (node) skipped[n++] = node
+    if (node) skipped.push(node)
   }
   const roots = rt.layout.selectionRoots
   for (let k = 0; k < roots.length; k++) {
     const root = roots[k]
     if (!root.deformation && ((root.mark ?? 0) & MOVABLE_ROOT) === 0) continue
     const node = rootSource(root)
-    if (node) skipped[n++] = node
+    if (node) skipped.push(node)
   }
-  if (skipped.length !== n) skipped.length = n
   return skipped
 }
 
@@ -97,8 +91,6 @@ function cast(
     (hit) => settle(hit?.point.y),
     () => settle(undefined),
   )
-  // The cast read them as it was queued: none of the scene's objects waits here for the next one.
-  skipped.length = 0
 }
 
 /**
