@@ -6,8 +6,7 @@ import { createFaceDrawer, skyCompiled } from './captureFaces.ts'
 import { createFollower } from './captureFollow.ts'
 import { createSkyLook } from './captureLook.ts'
 import { createSceneCapture, type SceneCaptureHost } from './captureScene.ts'
-import { createFilterStage, followCapped } from './captureFilter.ts'
-import { createCappedIrradiance } from './cappedIrradiance.ts'
+import { createFilterStage } from './captureFilter.ts'
 import { encodeRealTime } from './captureRealTime.ts'
 import type { SkyLightInputs } from './captureInputs.ts'
 import { createSkyLightPipelines } from './pipelines.ts'
@@ -36,11 +35,7 @@ function captureParts(
   landed: () => void,
 ) {
   const made = createSkyLightPipelines(device, failed, shape)
-  const capped = createCappedIrradiance(device, {
-    layout: () => made.capped.ask().layout,
-    pipeline: () => made.capped.ask().stage.get(),
-  })
-  const stage = createFilterStage(device, made.pipelines, capped)
+  const stage = createFilterStage(device, made.pipelines)
   const listed = Object.values(made.pipelines)
   const cubemap = createCubemapCapture(device, failed, stage, landed)
   return {
@@ -168,10 +163,7 @@ export function createSkyLightCapture(
      *  (`readCaptured`); none before the first frame, and none while a specified cubemap or a
      *  scene is not captured yet. */
     read: () => readOf(held),
-    dispose() {
-      followed.destroy()
-      parts.stage.capped!.dispose()
-    },
+    dispose: () => followed.destroy(),
   }
 }
 
@@ -293,8 +285,6 @@ function encodeCapture(held: CaptureHeld, encoder: GPUCommandEncoder, input: Sky
   // drops the slices owed, and makes whole in this image the cube that holds what they owed.
   const owed = held.state.owed > 0
   const { t, now } = held.followed.follow(input)
-  const { stage } = held.parts
-  stage.capped!.follow(input.rayCap)
   const handed = input.backdrop !== held.pictured
   held.pictured = input.backdrop
   // What a cube made whole tells: what was owed before this image's look — a move told (`owe`), a
@@ -314,13 +304,8 @@ function encodeCapture(held: CaptureHeld, encoder: GPUCommandEncoder, input: Sky
     else if (moved !== 'still') oweCubes(held.state, moved)
     // A sky of the backdrop whose look holds, its cubes made whole of it, is captured no more: a
     // camera that moves costs nothing, as a copied picture's (`captureLook.ts`).
-    if (input.backdrop && held.state.complete && held.state.owed === 0) {
-      // But the cap a mirror's sum is held to, which may move alone.
-      if (followCapped(stage, encoder, t, held.state.ready)) held.landed()
-      return
-    }
-  } else if (now === 'capturedScene' && held.scene.atRest && followCapped(stage, encoder, t, 0))
-    held.landed()
+    if (input.backdrop && held.state.complete && held.state.owed === 0) return
+  }
   held.stepped = encodeFrame(held.parts, held.state, encoder, t, now, input)
   if (held.stepped && owing && held.state.owed === 0) held.landed()
 }

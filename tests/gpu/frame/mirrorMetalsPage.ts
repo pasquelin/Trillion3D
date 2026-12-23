@@ -58,7 +58,7 @@ function ballBeforeWall(world: World) {
   world.scene.add(wall)
 }
 
-/** The same shut in a room of white walls under a daylight sky, lit by a weak white lamp under its ceiling: no ray of the ball meets the sky. */
+/** The same shut in a room of white walls under a daylight sky, lit by a white lamp under its ceiling: no ray of the ball meets the sky. */
 function ballInRoom(world: World) {
   ballUnderSky(world)
   world.scene.sky = evenSky(DAYLIGHT)
@@ -75,7 +75,7 @@ function ballInRoom(world: World) {
     wall.position.set(...at)
     world.scene.add(wall)
   }
-  world.scene.add(light.point({ intensity: 0.5, intensityUnits: 'candelas', position: [0, 4, 3] }))
+  world.scene.add(light.point({ intensity: 20, intensityUnits: 'candelas', position: [0, 4, 3] }))
 }
 
 /** The mean of each channel of `rgba` over the pixels within `reach` of the plane's point `(0, y)`. */

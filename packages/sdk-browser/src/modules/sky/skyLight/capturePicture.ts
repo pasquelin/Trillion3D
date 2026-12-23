@@ -1,5 +1,4 @@
 import { sameHeld, type SkyLightBackdrop, type SkyLightInputs } from './captureInputs.ts'
-import { followCapped } from './captureFilter.ts'
 import { encodeRealTime, type FaceDrawer } from './captureRealTime.ts'
 import { copyFaces, cubemapPipelinesOf, type CubemapHolds } from './cubemapCopy.ts'
 import { cubemapKey } from './cubemapKey.ts'
@@ -54,12 +53,7 @@ export function encodePicture(
   } else if (h.version !== picture.version) oweCubes(h.sliced!, 'change')
   h.version = picture.version
   const state = h.sliced!
-  if (state.complete && state.owed === 0) {
-    // A blend's other cube took the captured one: this one is made again to be summed under the cap of now.
-    if (!shared.filters.capped?.owes(h.w)) return
-    if (followCapped(shared.filters, encoder, t, state.ready)) return shared.landed()
-    oweCubes(state, 'change')
-  }
+  if (state.complete && state.owed === 0) return
   const owing = state.owed > 0
   const drawer = drawerOf(h)
   drawer.picture = picture

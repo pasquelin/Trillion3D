@@ -11,7 +11,6 @@ import type { AirlessPlanet } from '../../../lighting/atmosphere/frame.ts'
 import type { FogRead } from '../../../lighting/fog/read.ts'
 import type { CloudTraceImage } from '../clouds/traceLayout.ts'
 import type { SkyLightReadSet } from './read.ts'
-import type { SkyRayCap } from './cappedIrradiance.ts'
 import type { SkyMeshes } from './skyMeshes.ts'
 
 /** What the light reads of the sky module's backdrop, once its picture is built
@@ -41,8 +40,6 @@ export interface SkyLightInputs {
    *  holds its inverse (`skyLightColor`). A captured scene and a specified cubemap are written
    *  at 1, and read none of it. */
   readonly preExposure: number
-  /** The light's colour over the intensity a view probe's ray is held to, where a mirror reads the light so held (`cappedIrradiance.ts`). */
-  readonly rayCap?: SkyRayCap
   /** The frame's index (the clouds' noise) and the time in seconds. */
   readonly frame: number
   /** The revision of what the faces read of the scene's lights (`LightStore.skyInputsEpoch`: the
