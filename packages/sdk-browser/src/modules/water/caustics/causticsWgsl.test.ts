@@ -169,7 +169,8 @@ test('the pattern is read under the water alone, and fades out with the depth', 
   const shallow = share([0, -6, 0]),
     deep = share([0, -14, 0])
   assert.ok(shallow > 1.9 && deep > 1 && deep < shallow, `${shallow}, ${deep}`)
-  const basins = [-6, 2].map((x) => sheet([x, 0, -6, x + 4, 0, 6], wavesAt(0)))
+  const waves = wavesAt(0),
+    basins = [-6, 2].map((x) => sheet([x, 0, -6, x + 4, 0, 6], waves))
   const two = shareOf([2, 2, 2, 2], planned(0.05, basins)).share
   assert.equal(two([0, -6, 0]), 1, 'dry ground between two basins of one level')
   for (const x of [-4, 4]) assert.ok(two([x, -6, 0]) > 1.5, `the basin at ${x}`)
