@@ -207,13 +207,6 @@ fn ${rooted ? 'dnTexel' : 'dnLoad'}(p:vec2i,layer:i32)->vec4f{
 fn dnStore(p:vec2i,layer:i32,v:vec4f){${array ? `textureStore(dnDst,p,layer,${stored});` : `textureStore(dnDst,p,${stored});`}}`
 }
 
-/** The suns' array's bindings and its texels, read and written as they are (`scalarTexels`); the texels of a tile no pass wrote read from the list's flags. */
-const SUN_TEXELS_WGSL = /* @__PURE__ */ wgslBlock(
-  'SUN_TEXELS_WGSL',
-  [DENOISE_LIST_WGSL],
-  scalarTexels(true, DENOISE_FORMAT.sun, 'r', false),
-)
-
 /** A scalar mask's kernel: the suns' array or a per-light layer (`rooted`, `scalarTexels`). The value is `valueOf`, the
  *  channel the lighting reads. */
 const scalarKernel = (
