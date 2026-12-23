@@ -1,7 +1,7 @@
 //! What each HLOD cell's head holds, what the cook refuses to write in one, and how the index over
 //! them is paged, on the stated world (`stated.rs`).
 use super::decoded::decoded;
-use super::decoded_index::{index_of, number};
+use super::decoded_index::{index_of, number, Index};
 use super::stated::{edited, parts, stated, Parts};
 use super::*;
 use crate::compiler::pages::bundles::lay_bundles;
@@ -218,6 +218,22 @@ fn wide_chain() -> Vec<HlodNode> {
     tree
 }
 
+/// The index of `tree`, each cell's entry of `counts`, read back.
+fn indexed(tree: &[HlodNode], counts: [usize; 6]) -> Index {
+    let mut entries: Vec<_> = (0..tree.len())
+        .map(|cell| Entry {
+            counts,
+            ..entry(cell, 64 * cell)
+        })
+        .collect();
+    cell_entry::count_children(&mut entries, tree);
+    let mut bin = vec![0; 64 * tree.len()];
+    let (table, _) = cell_index::with_index(&mut bin, (tree, &entries), &ChainObjects::default())
+        .expect("indexed");
+    assert_eq!(table.len(), 1016);
+    index_of(&table, &bin).2
+}
+
 /// Behaviour: a wide chain is indexed in pages of one stream unit, at most eight a page, each cell
 /// once, under a table of constant size. A page reaches wherever an actor it lists may be drawn: in
 /// its place, as far as its parent is asked for, and everywhere for the actor of no parent. A page of
@@ -226,19 +242,7 @@ fn wide_chain() -> Vec<HlodNode> {
 fn a_wide_chain_is_paged_by_reach_then_by_place() {
     let tree = wide_chain();
     refusals::check_chain(&tree).expect("each cell before its parent");
-    let mut entries: Vec<_> = (0..tree.len())
-        .map(|cell| Entry {
-            counts: [1, 1, 1, 0, 1, 0],
-            ..entry(cell, 64 * cell)
-        })
-        .collect();
-    cell_entry::count_children(&mut entries, &tree);
-    let mut bin = vec![0; 64 * tree.len()];
-    let objects = ChainObjects::default();
-    let (table, _) =
-        cell_index::with_index(&mut bin, (&tree, &entries), &objects).expect("indexed");
-    assert_eq!(table.len(), 1016);
-    let (_, _, index) = index_of(&table, &bin);
+    let index = indexed(&tree, [1, 1, 1, 0, 1, 0]);
     assert_eq!(index.entries.len(), tree.len(), "each cell once");
     let (mut mixed, mut pages) = (0, 0);
     for page in (index.slots.iter()).filter(|s| s["kind"] == json!(2)) {
@@ -267,26 +271,15 @@ fn a_wide_chain_is_paged_by_reach_then_by_place() {
     assert!(pages > 8, "index pages over the cells' pages");
 }
 
-/// Behaviour: where the finest grid reaches past the coarser ones over it, the page of a cell is still
-/// asked for wherever the pages of the cells under it are: its range is no shorter, its box holds
-/// theirs.
+/// Behaviour: where the finest grid reaches past the coarser ones over it, the page of a cell still
+/// reaches as far as the cells under it, its box holding theirs.
 #[test]
 fn a_page_reaches_wherever_the_pages_under_its_cells_do() {
     let mut tree = wide_chain();
     for node in tree.iter_mut().filter(|node| node.level == 0) {
         node.seen_from = 5000.0;
     }
-    let mut entries: Vec<_> = (0..tree.len())
-        .map(|cell| Entry {
-            counts: [0, 0, 0, 0, 0, 0],
-            ..entry(cell, 64 * cell)
-        })
-        .collect();
-    cell_entry::count_children(&mut entries, &tree);
-    let mut bin = vec![0; 64 * tree.len()];
-    let (table, _) = cell_index::with_index(&mut bin, (&tree, &entries), &ChainObjects::default())
-        .expect("indexed");
-    let (_, _, index) = index_of(&table, &bin);
+    let index = indexed(&tree, [0; 6]);
     let mut page_of = vec![(0.0, vec![]); tree.len()];
     for page in (index.slots.iter()).filter(|s| s["kind"] == json!(2)) {
         let bounds: Vec<f64> = serde_json::from_value(page["bounds"].clone()).expect("a box");

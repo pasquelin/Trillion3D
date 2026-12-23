@@ -28,6 +28,7 @@ import type {
   WorldRootsSlot,
 } from '../../../../sdk-core/src/manifest/worldRootsIndex.ts'
 import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import type { CoarserPull } from '../partition/coarser.ts'
 import { keepRadius, sourcesDistance } from '../partition/reach.ts'
 import type { StreamingSource } from '../partition/source.ts'
@@ -59,6 +60,22 @@ function createReach(
   }
 }
 
+/** The cells held and every cell over them (`keep`), of `entries`, and whether a page may close: none
+ *  of them is of a page open under it, itself included (`idle`). */
+function createKept(entries: ReadonlyMap<number, WorldRootsEntry>) {
+  const kept = new Set<number>()
+  const idle = ({ body }: HlodIndexPage): boolean =>
+    !body || (body.entries.every(({ cell }) => !kept.has(cell)) && body.pages.every(idle))
+  return {
+    keep(cells: Iterable<number>) {
+      kept.clear()
+      for (const cell of cells)
+        for (let at = cell; at >= 0 && !kept.has(at); at = entries.get(at)!.parent) kept.add(at)
+    },
+    idle,
+  }
+}
+
 /** The index under the table's `slots`, no page read, of cells on `grids` whose wished ones pull in
  *  others as `pulls` say, followed by `source`. */
 export function createHlodIndex(
@@ -71,15 +88,7 @@ export function createHlodIndex(
     entries = new Map<number, WorldRootsEntry>(),
     reachOf = createReach(grids, pulls, source),
     away = new Float64Array(1)
-  /** The cells held and every cell over them. */
-  const kept = new Set<number>()
-  const keep = (cells: Iterable<number>) => {
-    kept.clear()
-    for (const cell of cells)
-      for (let at = cell; at >= 0 && !kept.has(at); at = entries.get(at)!.parent) kept.add(at)
-  }
-  const idle = ({ body }: HlodIndexPage): boolean =>
-    !body || (body.entries.every(({ cell }) => !kept.has(cell)) && body.pages.every(idle))
+  const { keep, idle } = createKept(entries)
   const close = (page: HlodIndexPage, closed: (cell: number) => void) => {
     const { body } = page
     if (!body) return
@@ -122,7 +131,7 @@ export function createHlodIndex(
           }
         }
         if (!page.body) unread(page)
-        else stack.push(...page.body.pages)
+        else appendAll(stack, page.body.pages)
       }
     },
   }

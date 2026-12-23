@@ -63,6 +63,19 @@ function meetInto(met: number[], cell: number, { wished, tell }: WishedCells) {
   }
 }
 
+/** The cells wished on a grid that is not `filed` any more, one the sources reach nowhere now, leave. */
+function leaveUnfiled(
+  lists: Map<number, [number[], number[]]>,
+  filed: ReadonlySet<number>,
+  cells: WishedCells,
+) {
+  for (const [grid, [before]] of lists)
+    if (!filed.has(grid)) {
+      leave(before, cells)
+      lists.delete(grid)
+    }
+}
+
 /** The cells above HLOD 0 of `chain` the view `source` wishes on `grids`, as `pulls` pull more in,
  *  flagged and told through `cells`. */
 export function createWishes(
@@ -103,13 +116,7 @@ export function createWishes(
       if (buckets.stale()) {
         buckets = createGridBuckets(chain, grids, source)
         seenEye.fill(NaN)
-        // A grid the sources reach nowhere now files no cell: those it wished leave here.
-        const filed = new Set(buckets.grids())
-        for (const [grid, [before]] of lists)
-          if (!filed.has(grid)) {
-            leave(before, cells)
-            lists.delete(grid)
-          }
+        leaveUnfiled(lists, new Set(buckets.grids()), cells)
       }
       const eyeStood = keepNumbers(seenEye, eye),
         shapeStood = source.revision === seenShape
