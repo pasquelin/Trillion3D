@@ -5,9 +5,10 @@ import { QUALITY_PRESETS, type QualityLevel } from '../../runtime/qualityLevels.
 import type { QualityGroup } from '../../runtime/renderSettings.ts'
 
 /** What a run found, as kept between visits: the indices (the processor one `null` where no worker
- *  ran its tests or its clock is too coarse to time them, the graphics one on a device with no GPU timestamps or with a test unmeasured),
- *  each test's own index, the work asked and the work the graphics tests ran at
- *  (`steppedWorkScale`, `hardwareBenchmark.ts`), and the graphics multiplier. */
+ *  ran its tests or its clock is too coarse to time them, the graphics one on a device with no GPU
+ *  timestamps or with a test unmeasured), each test's own index, the work asked and the work the
+ *  graphics tests ran at (`steppedWorkScale`, `hardwareBenchmark.ts`), and the graphics
+ *  multiplier. */
 export type HardwareBenchmarkResult = {
   /** The processor index; `null` where no worker ran its tests, or on a clock too coarse to time
    *  them (`CPU_CLOCK_STEP`, `hardwareBenchmark.ts`). */
@@ -31,12 +32,12 @@ type PerfIndexKind = 'gpu' | 'min'
 /** A group's row: the index it reads and the three thresholds from level 0 to 1, 1 to 2, 2 to 3. */
 type PerfIndexRow = { kind: PerfIndexKind; thresholds: readonly [number, number, number] }
 
-/** The processor index under which the groups that read it draw at `smooth`, without shadows: so low
- *  an index may be a busy machine's, kept for the page alone (`benchmarkSource.ts`). */
-export const SMOOTH_CPU_INDEX = 18
+/** The index under which the groups that read the lower of the two draw at `smooth`, without
+ *  shadows. */
+const SMOOTH_INDEX = 18
 
 const GPU_ROW: PerfIndexRow = { kind: 'gpu', thresholds: [18, 42, 115] }
-const MIN_ROW: PerfIndexRow = { kind: 'min', thresholds: [SMOOTH_CPU_INDEX, 42, 105] }
+const MIN_ROW: PerfIndexRow = { kind: 'min', thresholds: [SMOOTH_INDEX, 42, 105] }
 
 /** Each quality group's row. The indirect light reads one row for its global illumination and its
  *  reflections both; the foliage reads its own (`GPU 18 42 115`). */
@@ -92,9 +93,13 @@ export const adapterKey = (info: {
   description: string
 }) => [info.vendor, info.architecture, info.device, info.description].join('|')
 
-/** The result kept in `value` for adapter `adapter`: `null` unless it was written at this version,
- *  on that adapter, with indices that are numbers above 0 (or none). */
-export function keptResult(value: unknown, adapter: string): HardwareBenchmarkResult | null {
+/** What is kept of a result: `toConfirm` names the visit that measured it, where a later one has to
+ *  find it again before any other reads it (`nextRecord`). */
+type KeptRecord = ReturnType<typeof keptRecord> & { toConfirm?: string }
+
+/** The record in `value` for adapter `adapter`: `null` unless it was written at this version, on that
+ *  adapter, with indices that are numbers above 0 (or none). */
+function recordFor(value: unknown, adapter: string): KeptRecord | null {
   if (!value || typeof value !== 'object') return null
   const kept = value as { version?: unknown; adapter?: unknown; result?: unknown }
   if (kept.version !== BENCHMARK_VERSION || kept.adapter !== adapter) return null
@@ -105,7 +110,14 @@ export function keptResult(value: unknown, adapter: string): HardwareBenchmarkRe
   if (!index(r.cpuIndex) || !index(r.gpuIndex) || !numbers(r.cpuSteps) || !numbers(r.gpuSteps))
     return null
   if (!scale(r.workScale) || !scale(r.gpuWorkScale) || !(Number(r.gpuMultiplier) > 0)) return null
-  return kept.result as HardwareBenchmarkResult
+  return value as KeptRecord
+}
+
+/** The result the visit `visit` reads in `value` for adapter `adapter` (`recordFor`): `null` for one
+ *  another visit left to confirm, which is measured again. */
+export function keptResult(value: unknown, adapter: string, visit?: string) {
+  const kept = recordFor(value, adapter)
+  return kept && (kept.toConfirm === undefined || kept.toConfirm === visit) ? kept.result : null
 }
 
 /** What is kept of `result`, measured on `adapter`. */
@@ -114,3 +126,23 @@ export const keptRecord = (result: HardwareBenchmarkResult, adapter: string) => 
   adapter,
   result,
 })
+
+/** Whether the processor index of `result` alone takes groups to `smooth`: with no graphics index, or
+ *  one as low, it decides nothing. */
+const processorDecides = ({ cpuIndex, gpuIndex }: HardwareBenchmarkResult) =>
+  cpuIndex !== null && gpuIndex !== null && cpuIndex < SMOOTH_INDEX && gpuIndex >= SMOOTH_INDEX
+
+/** What the visit `visit` keeps of `result`, measured on `adapter`, over what was kept (`before`): a
+ *  processor index that alone takes the shadows away may be a busy machine's, so it is left to
+ *  confirm until a second visit finds it so. */
+export function nextRecord(
+  result: HardwareBenchmarkResult,
+  adapter: string,
+  before: unknown,
+  visit: string,
+): KeptRecord {
+  const kept = recordFor(before, adapter)
+  const again = !!kept && kept.toConfirm !== visit && processorDecides(kept.result)
+  const record = keptRecord(result, adapter)
+  return processorDecides(result) && !again ? { ...record, toConfirm: visit } : record
+}
