@@ -24,32 +24,7 @@ fn waterClear(e:WaterEye,ray:WaterRay,along:f32,start:vec2f,to:f32,end:vec2f)->f
 }
 `
 
-/**
- * WHERE THE BENT RAY MEETS WHAT LIES UNDER THE WATER (`waterMet`), found on the copy of the scene's depth.
- *
- * The ray leaves the surface at the pixel's point and is followed under it, place after place of the image (`waterWay`), at most
- * `thinWaterRefractionReads` of them, `thinWaterRefractionStride` apart where that many allow it (`WaterParams.refraction`). It first aims at a level bed as deep as
- * the pixel's own read, then as deep as each place it reads: over a level bed, a shift of a stride at most takes one read.
- * A place answers in one of three ways:
- *  - what it shows lies farther than the ray, which goes on;
- *  - what it shows lies just before the ray: it was met since the last place, and one more read refines where. An object standing in
- *    the water is so shown once, bent from the surface on. One read as far as the bed drew it twice: its own pixels found it near and
- *    left it in place, those beside it found the bed deep and read the object from afar;
- *  - what it shows is out of the ray's sight, an object the ray passes well behind or one above the water: the ray goes on past it.
- * With `pyramid` (a device that grants the forward programs the depth pyramid, `grantsTranslucentReflection`), a way of more than
- * `LOOK_LEAST` places first looks at the pyramid's nearest depths about it (`waterClear`): the ray goes at once as far as nothing can stand
- * before it. The pyramid holds the opaque scene of this image, no water, and is no nearer than what it bounds: no object is lost by it.
- * What stands above the water is told by the depth of the level surface at the place read (`WaterWay.surface`), not at the pixel: an
- * object farther than the pixel, but nearer than the water behind it, is out of the water and is never shown through it.
- * Where the way ends out of sight, the read turns back (`waterBeside`). Every place is held inside the view (`waterHeld`).
- */
-export const WATER_WAY_WGSL = (pyramid: boolean) =>
-  wgslBlock(
-    `WATER_WAY_WGSL(${pyramid})`,
-    pyramid
-      ? [WATER_COMMON_WGSL, hizDepthWgsl(REFLECTION_GROUP, REFLECTION_DEPTH_BINDING)]
-      : [WATER_COMMON_WGSL],
-    `// The least part of a ray that goes along the view: one nearly across it would have a path without end.
+const WATER_WALK_TEXT = `// The least part of a ray that goes along the view: one nearly across it would have a path without end.
 const WATER_SLANT=0.05;
 // How near the ray what it met lies, a share of the depth under the surface.
 const WATER_NEAR=0.01;
@@ -116,7 +91,11 @@ fn waterBeside(e:WaterEye,own:WaterMet,way:WaterWay,thick:f32)->WaterMet{
  if(any(back.behind.weights!=vec4f(0.0))){return back;}
  return met;
 }
-${pyramid ? WATER_CLEAR_TEXT : ''}// Where the ray \`bent\` meets the scene, \`own\` what the pixel itself shows, which lies deeper than the surface.
+`
+
+const waterMetText = (
+  pyramid: boolean,
+) => `// Where the ray \`bent\` meets the scene, \`own\` what the pixel itself shows, which lies deeper than the surface.
 fn waterMet(e:WaterEye,bent:vec3f,own:WaterBehind)->WaterMet{
  let ray=waterRay(e,bent);
  let still=WaterMet(own,vec2f(0.0),-e.V);
@@ -169,5 +148,32 @@ ${
  }
  return met;
 }
-`,
+`
+
+/**
+ * WHERE THE BENT RAY MEETS WHAT LIES UNDER THE WATER (`waterMet`), found on the copy of the scene's depth.
+ *
+ * The ray leaves the surface at the pixel's point and is followed under it, place after place of the image (`waterWay`), at most
+ * `thinWaterRefractionReads` of them, `thinWaterRefractionStride` apart where that many allow it (`WaterParams.refraction`). It first aims at a level bed as deep as
+ * the pixel's own read, then as deep as each place it reads: over a level bed, a shift of a stride at most takes one read.
+ * A place answers in one of three ways:
+ *  - what it shows lies farther than the ray, which goes on;
+ *  - what it shows lies just before the ray: it was met since the last place, and one more read refines where. An object standing in
+ *    the water is so shown once, bent from the surface on. One read as far as the bed drew it twice: its own pixels found it near and
+ *    left it in place, those beside it found the bed deep and read the object from afar;
+ *  - what it shows is out of the ray's sight, an object the ray passes well behind or one above the water: the ray goes on past it.
+ * With `pyramid` (a device that grants the forward programs the depth pyramid, `grantsTranslucentReflection`), a way of more than
+ * `LOOK_LEAST` places first looks at the pyramid's nearest depths about it (`waterClear`): the ray goes at once as far as nothing can stand
+ * before it. The pyramid holds the opaque scene of this image, no water, and is no nearer than what it bounds: no object is lost by it.
+ * What stands above the water is told by the depth of the level surface at the place read (`WaterWay.surface`), not at the pixel: an
+ * object farther than the pixel, but nearer than the water behind it, is out of the water and is never shown through it.
+ * Where the way ends out of sight, the read turns back (`waterBeside`). Every place is held inside the view (`waterHeld`).
+ */
+export const WATER_WAY_WGSL = (pyramid: boolean) =>
+  wgslBlock(
+    `WATER_WAY_WGSL(${pyramid})`,
+    pyramid
+      ? [WATER_COMMON_WGSL, hizDepthWgsl(REFLECTION_GROUP, REFLECTION_DEPTH_BINDING)]
+      : [WATER_COMMON_WGSL],
+    `${WATER_WALK_TEXT}${pyramid ? WATER_CLEAR_TEXT : ''}${waterMetText(pyramid)}`,
   )
