@@ -37,3 +37,7 @@ test('by default, or over still water: not one pass', async () => {
   assert.deepEqual(await passesOf({}), [])
   assert.deepEqual(await passesOf({ thinWaterCaustics: true }, false), [])
 })
+
+test('at the shadow level that draws none, no pass: there is no mask to lay the pattern in', async () => {
+  assert.deepEqual(await passesOf({ thinWaterCaustics: true, shadowQuality: 0 }), [])
+})
