@@ -23,6 +23,7 @@ import { shut } from '../../placement/growth/growthOf.ts'
 import { letPagesGo } from '../../placement/append/webgpuRelease.ts'
 import { compactCatalogue } from '../../placement/ranks/compactCatalogue.ts'
 import { giveBackKeys } from '../../placement/ranks/compactKeys.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { appendTo } from '../../../../math/src/sequence/counts.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { offsetsMoved } from '../render/offsetReach.ts'
@@ -48,8 +49,14 @@ type Following = {
   /** The actors on their way into the pool, and what lets go of each head the session keeps. */
   joining: Map<number, Promise<void>>
   keeps: Map<number, () => void>
-  /** The cells whose actor the session could not take: none is tried again till its hold goes. */
-  refused: Set<number>
+  /** Why the session could not take each actor it refused: what every hold of its cell fails by till
+   *  the last goes, and with it the records it brought. */
+  refused: Map<number, unknown>
+  /** Whether roots of the world may still come: it joins a session that runs. */
+  coming: () => boolean
+  /** What the transparent pass has yet to lay: the blended pages that came, none where some only
+   *  left; undefined where it draws what the actors have. */
+  unlaid?: PageRec[]
   /** The records that left since the catalogue was last compacted. */
   left: number
   /** The bytes of the world's records read as the session's first image began, none before it. */
@@ -71,9 +78,9 @@ const isLate = (root: ClusterRoot<PageRec>): root is LateRoot => !!root.hlod?.la
  *  the first of them all, whose records the others share. */
 type ActorRoots = { ranked: readonly LateRoot[]; waiting: readonly LateRoot[]; first: LateRoot }
 
-/** The roots of `cell`'s actor, none while the session holds no root of it: the session's are walked
- *  once each. */
-function rootsOf(rt: WebgpuPagesRuntime, f: Following, cell: number): ActorRoots | undefined {
+/** The session's roots not walked yet, once each: an actor whose root came is looked at where its cell
+ *  asks for it, or where it is in — its cell may have been let go while its world joined. */
+function scan(rt: WebgpuPagesRuntime, f: Following) {
   const { selectionRoots, ranksEpoch } = rt.layout
   if (f.epoch !== ranksEpoch) {
     f.rootsOf.clear()
@@ -82,8 +89,16 @@ function rootsOf(rt: WebgpuPagesRuntime, f: Following, cell: number): ActorRoots
   }
   for (; f.scanned < selectionRoots.length; f.scanned++) {
     const root = selectionRoots[f.scanned]
-    if (isLate(root)) appendTo(f.rootsOf, root.hlod.cell, root)
+    if (!isLate(root)) continue
+    const { cell, late } = root.hlod
+    appendTo(f.rootsOf, cell, root)
+    if (late.made || f.hold.wantsHead(cell)) f.asked.add(cell)
   }
+}
+
+/** The roots of `cell`'s actor, none while the session holds no root of it. */
+function rootsOf(rt: WebgpuPagesRuntime, f: Following, cell: number): ActorRoots | undefined {
+  scan(rt, f)
   const ranked = f.rootsOf.get(cell) ?? [],
     waiting = (rt.growth?.roots ?? []).filter(
       (root): root is LateRoot => isLate(root) && root.hlod.cell === cell,
@@ -117,6 +132,14 @@ function rerank(rt: WebgpuPagesRuntime, { ranked }: ActorRoots) {
     if (rt.setup.hostRanks.repage(packedBase!, pages.length)) return
 }
 
+/** The transparent pass lays the actors' pages again before the next image: `came` among them. */
+function unlay(f: Following, pages: readonly PageRec[], came: boolean) {
+  const blended = pages.filter((page) => page.transparent)
+  if (!blended.length) return
+  f.unlaid ??= []
+  if (came) appendAll(f.unlaid, blended)
+}
+
 /** The session's own keep of `cell`'s head, in now, and its end. */
 function keepHead({ hold, keeps }: Following, cell: number) {
   if (!keeps.has(cell)) keeps.set(cell, hold.keepHead(cell)!)
@@ -145,13 +168,15 @@ async function join(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: A
   repage(rt, roots, pages, mixed)
   const { grown } = growCatalogue(rt, { allPages: pages, roots: [first] })
   rerank(rt, roots)
-  const taken = await growWebgpuPagePool(rt, grown)
+  let cause: unknown
+  const taken = await growWebgpuPagePool(rt, grown).catch((error) => ((cause = error), false))
   if (shut(rt)) return
   // The roots that joined while the pool grew read the same records: they were cloned from these.
   hlod.late.made = made
-  layLateBlend(rt, pages)
+  unlay(f, pages, true)
   heldCoverOf(rt)?.take(pages)
-  if (!taken) throw new Error(`HLOD_ACTOR_REFUSED: cell ${cell}, the device refused the page pool`)
+  if (!taken)
+    throw new Error(`HLOD_ACTOR_REFUSED: cell ${cell}, the device refused the page pool`, { cause })
   if (hold.holdsCell(cell)) rt.run.gpuSelection?.seats?.hold(cell)
   rt.run.gate.resourcesChanged(CAUSE.worldCover)
 }
@@ -188,12 +213,13 @@ function leave(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: ActorR
   const order = pages[0].renderOrder ?? 0
   repage(rt, roots, blankPages(pages.length, f.hold.surfaces[0], order), undefined)
   hlod.late.made = undefined
-  layLateBlend(rt, pages)
+  unlay(f, pages, false)
   heldCoverOf(rt)?.leave(pages)
   leaveCatalogue(rt, pages)
   letPagesGo(rt, [{ ...first, pages }], false, false)
   rerank(rt, roots)
   dropHead(f, cell)
+  f.refused.delete(cell)
   f.left += pages.length
   return true
 }
@@ -212,11 +238,19 @@ function giveBackRanks(rt: WebgpuPagesRuntime, f: Following) {
 function settle(rt: WebgpuPagesRuntime, f: Following, cell: number) {
   const roots = rootsOf(rt, f, cell),
     wanted = f.hold.wantsHead(cell)
-  // No root of the session yet: one that joins it is packed at the next cut.
-  if (!roots) return !wanted
+  // An actor without a root — of no cluster, of a world the session cannot pack —, or whose root is
+  // still to come: `scan` asks for it then, and its world's join reads its head till it ends.
+  if (!roots) {
+    if (wanted) return true
+    if (f.coming()) return false
+    dropHead(f, cell)
+    return true
+  }
   if (f.joining.has(cell)) return false
   const { made } = roots.first.hlod.late
   if (wanted) {
+    // Its head stays past the last hold, till the session names its pages no more.
+    if (made && f.hold.dag!.headIn!(cell)) keepHead(f, cell)
     if (!made && !f.refused.has(cell) && f.hold.dag!.headIn!(cell))
       void joined(rt, f, cell, roots).catch((error) =>
         rt.diag.diagnosticFailure('hlod-actor-refused', error),
@@ -232,7 +266,8 @@ function settle(rt: WebgpuPagesRuntime, f: Following, cell: number) {
 function joined(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: ActorRoots) {
   const done = join(rt, f, cell, roots)
     .catch((error) => {
-      f.refused.add(cell)
+      // Refused before any record joined, and its last hold gone since: the next hold tries again.
+      if (roots.first.hlod.late.made || f.hold.wantsHead(cell)) f.refused.set(cell, error)
       throw error
     })
     .finally(() => {
@@ -248,28 +283,24 @@ function joined(rt: WebgpuPagesRuntime, f: Following, cell: number, roots: Actor
 function arrived(rt: WebgpuPagesRuntime, f: Following, cell: number) {
   const way = f.joining.get(cell)
   if (way) return way
+  if (f.refused.has(cell)) throw f.refused.get(cell)
   const roots = rootsOf(rt, f, cell)
-  if (
-    roots &&
-    !roots.first.hlod.late.made &&
-    !f.refused.has(cell) &&
-    rt.run.gpuSelection &&
-    !shut(rt)
-  )
+  if (roots && !roots.first.hlod.late.made && rt.run.gpuSelection && !shut(rt))
     return joined(rt, f, cell, roots)
   f.asked.add(cell)
   return undefined
 }
 
 /** The late actors of the world `rt` draws follow their cells' records, for the backend's life or till
- *  what this gives is called. Nothing of a world read whole. */
-export function followLateActors(rt: WebgpuPagesRuntime) {
+ *  what this gives is called; `coming` says whether roots of it are still to join the session.
+ *  Nothing of a world read whole. */
+export function followLateActors(rt: WebgpuPagesRuntime, coming = () => false) {
   const hold = rt.context.worldRoots
   if (!hold?.dag?.headIn) return undefined
   const f: Following = {
     ...{ hold, rootsOf: new Map(), scanned: 0, epoch: -1 },
     ...{ asked: new Set<number>(), joining: new Map(), keeps: new Map() },
-    ...{ refused: new Set<number>(), left: 0 },
+    ...{ refused: new Map<number, unknown>(), coming, left: 0 },
   }
   followings.set(rt.run, f)
   // Those whose head is in already: their records came with the roots, or land as the session opens.
@@ -281,7 +312,8 @@ export function followLateActors(rt: WebgpuPagesRuntime) {
   const stop = hold.takeHeads(
     (cell) => arrived(rt, f, cell),
     (cell) => {
-      f.refused.delete(cell)
+      // One whose records joined all the same stays refused till they leave (`leave`).
+      if (!rootsOf(rt, f, cell)?.first.hlod.late.made) f.refused.delete(cell)
       f.asked.add(cell)
     },
   )
@@ -300,7 +332,16 @@ export function settleLateActors(rt: WebgpuPagesRuntime) {
   const f = followings.get(rt.run)
   if (!f || !rt.run.gpuSelection) return
   f.readAtOpen ??= f.hold.graph.read
-  if (!f.asked.size) return
+  scan(rt, f)
+  settleAsked(rt, f)
+  giveBackRanks(rt, f)
+  if (!f.unlaid) return
+  layLateBlend(rt, f.unlaid)
+  f.unlaid = undefined
+}
+
+/** The cells asked, each as its holds ask now. */
+function settleAsked(rt: WebgpuPagesRuntime, f: Following) {
   const { left } = f
   for (const cell of f.asked) {
     if (settle(rt, f, cell)) f.asked.delete(cell)
@@ -309,5 +350,4 @@ export function settleLateActors(rt: WebgpuPagesRuntime) {
     if (f.asked.size) rt.run.gate.resourcesChanged(CAUSE.worldCover)
     break
   }
-  giveBackRanks(rt, f)
 }
