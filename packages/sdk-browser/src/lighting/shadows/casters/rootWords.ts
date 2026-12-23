@@ -1,5 +1,7 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { castFlagsOf } from './castFlags.ts'
+import { MOBILITY_SHADOWLESS } from '../mobilityBits.ts'
+import { castsIntoMaps } from '../../../materials/surface/transparentShadow.ts'
 import { readShadowSetting } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { ROOT_SECTION, rootWordsLength } from './rowBuffers.ts'
 import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers.ts'
@@ -82,11 +84,15 @@ function sourceOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
     castFlags: (rank) => {
       const root = selectionRoots[rank],
         offsets = rt.vis.rootOffsets.rowOf(rank)
-      // A placement arrives moving when a surface of it wears an offset or a displacement and the
+      // Blended pages that cast nothing into the maps — a water, a pane — stale none of their pages by
+      // moving. A placement arrives moving when a surface of it wears an offset or a displacement and the
       // primitives that wear one are not cached.
       const wpoMoves =
         !source.cachesWpo && (!!offsets?.worn || pagesDisplacementReach(root?.pages ?? []) > 0)
-      return castFlagsOf(root, offsets, source.rests(rank), wpoMoves)
+      return (
+        castFlagsOf(root, offsets, source.rests(rank), wpoMoves) |
+        (root?.pages.length && !root.pages.some(castsIntoMaps) ? MOBILITY_SHADOWLESS : 0)
+      )
     },
     disableSq: (rank) => {
       const row = rt.vis.rootOffsets.rowOf(rank)
