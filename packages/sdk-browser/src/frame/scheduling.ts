@@ -53,7 +53,7 @@ export function later(report: () => void, delayMs: number) {
 
 /** How long a hold keeps what no use took: a burst of uses (an A/B proof, rounds until a cut
  *  lands) shares one; a use now and then holds nothing between. Every idle hold's time. */
-const HOLD_IDLE_MS = 1000
+export const HOLD_IDLE_MS = 1000
 
 /** THE idle timer of every hold: `restart(onIdle)` runs `onIdle` once nothing restarted it for
  *  `ms` — `delayMs`, the time left of a hold its owner stamps (`../geometry/pages/workerLatch.ts`)
