@@ -167,8 +167,6 @@ const WRITES = [
   'sdk-browser/src/placement/append/classMoveParked.ts item.retired',
   'sdk-browser/src/session/host/workerPool.ts pool.retired',
   'sdk-browser/src/modules/deformation/frameRecords.ts r.moving',
-  // A box of the finer groups that came in, as the list reads it.
-  'sdk-browser/src/lighting/shadows/casters/finerList.ts read.moving',
   // A record a class move's parked root rests: its own flag down, the root's mobility untouched.
   'sdk-browser/src/modules/deformation/frameRecords.ts r.moving[i]',
   'sdk-browser/src/modules/deformation/frame.ts r.moving[i]',
