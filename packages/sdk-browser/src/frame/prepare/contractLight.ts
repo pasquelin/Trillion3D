@@ -60,13 +60,13 @@ import { tracesFrontLayer } from '../../lighting/reflections/settings.ts'
 import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { readViewProbeSetting } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import {
-  waterCausticsOn,
   waterExclusionVolumes,
   waterRipplesOn,
   ripplesFit,
   waterSeparates,
   waterTraces,
 } from '../../modules/water/engine.ts'
+import { waterCausticsOn } from '../../modules/water/caustics/engine.ts'
 import type { BlendVariant } from '../../blend/variant.ts'
 import { oitProgramsAsked } from '../../blend/oit/oitDevice.ts'
 import { settingsRevision } from '../../../../sdk-core/src/contracts/settingRules.ts'
