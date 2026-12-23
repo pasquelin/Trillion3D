@@ -27,6 +27,7 @@ import {
 } from './layout.ts'
 import { rippleTime, writeRipples, type RipplePlaces, type Ripples } from './ripplePlan.ts'
 import { waterWanted } from '../waterTargets.ts'
+import { waterOrFloorShown } from '../waterShown.ts'
 import { frontRipplesLayout, waterRipplesLayout, waterRipplesOn } from './ripplesLent.ts'
 import { rippleImageShader } from './ripplesWgsl.ts'
 
@@ -137,15 +138,10 @@ function makeImages({ device, texture }: Held) {
 const ripplesShown = (rt: WebgpuPagesRuntime) =>
   rt.vis.blendPipelines?.world.ripples === true && waterRipplesOn(rt)
 
-/** The session's ripples as the image wants them, followed once an image: the settings, and the time of the water. */
-function followRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
+/** What the session holds of the ripples, its images drawn once their programs landed. */
+function heldRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
   let held = sessions.get(rt)
   if (held?.device !== device) sessions.set(rt, (held = makeHeld(device)))
-  if (held.frame === rt.run.frame) return held
-  held.frame = rt.run.frame
-  const { ripples } = held.read,
-    items = rt.blendState.waterItems,
-    time = rippleTime(items)
   if (
     !held.made &&
     compiledOrSwapped(device, rippleKit(device).programs, rt.run.gate, CAUSE.programLanded)
@@ -153,6 +149,22 @@ function followRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
     makeImages(held)
     held.made = true
   }
+  return held
+}
+
+/** Makes the ripples' images ahead of the image that shows them, the water in view or not. */
+export function readyRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (ripplesShown(rt)) heldRipples(rt, device)
+}
+
+/** The session's ripples as the image wants them, followed once an image: the settings, and the time of the water. */
+function followRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const held = heldRipples(rt, device)
+  if (held.frame === rt.run.frame) return held
+  held.frame = rt.run.frame
+  const { ripples } = held.read,
+    items = rt.blendState.waterItems,
+    time = rippleTime(items)
   ripples.tile = readThinWaterSetting(rt, 'thinWaterRipplesScale')
   ripples.strength = ripplesShown(rt) ? readThinWaterSetting(rt, 'thinWaterRipplesStrength') : 0
   ripples.speed = readThinWaterSetting(rt, 'thinWaterRipplesSpeed')
@@ -216,7 +228,7 @@ export function imageRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** Whether a quiet view is drawn again for its ripples: the water's time moved since that view was drawn, and
- *  slides them. */
+ *  slides them, in the water it shows or on the floor under it. */
 export function ripplesMoving(rt: WebgpuPagesRuntime) {
   const time = drawnAt.get(rt.gpu)?.time,
     now = rippleTime(rt.blendState.waterItems)
@@ -226,7 +238,8 @@ export function ripplesMoving(rt: WebgpuPagesRuntime) {
     waterWanted(rt) &&
     ripplesShown(rt) &&
     readThinWaterSetting(rt, 'thinWaterRipplesSpeed') > 0 &&
-    now !== time
+    now !== time &&
+    waterOrFloorShown(rt)
   )
 }
 
