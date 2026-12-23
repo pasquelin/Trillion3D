@@ -3,41 +3,7 @@ import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
 import { WATER_REFLECTION_CODE } from './waterLayout.ts'
 import { WATER_WAY_WGSL } from './waterWayWgsl.ts'
 
-/**
- * THE WATER'S VOLUME: the light a body of water gives toward the eye, seen from above through one
- * layer, integrated analytically along the view ray between the surface and what lies behind it.
- * Depths are metres in the world, centimetres in the law (`WATER_CM`): the coefficients are per
- * centimetre.
- *
- * `waterVolume` takes the surface's point and normal, its depth and the slope of it across the pixel,
- * its specular (the refraction's index follows from its reflectance, or the graph's own), the
- * volume's scattering and absorption coefficients, the phase function's anisotropy and the colour
- * scale of what lies behind, the sun (`WaterSun`: its illuminance, its direction toward it and its
- * shadow), the ambient illuminance, the surface's environment reflectance `fresnel` and the
- * `visibility` the base material leaves it (one minus its coverage), and `separate` whether the sun's in-scattering is kept apart
- * (`sunLuminance`) from the rest, and gives:
- *  - the refracted read of what lies behind, twice: at the pixel, and where the ray the surface's normal bends
- *    (`waterRefract`, its waves included) meets the scene (`waterMet`, `waterWayWgsl.ts`). It moves nothing at the shore, for an
- *    index of one, nor where no bed lies behind the pixel. The second read stands where its bilateral weights are not all zero;
- *  - the water's depth, the way of the light through it along that ray (its depth over the view's part of
- *    the ray, never under `WATER_SLANT`), the optical depth of the extinction over it, the transmittance of it, and the
- *    transmittance toward the light sources of the point behind (the fall from the scene to the
- *    surface's height, straight up), which also dims what lies behind it;
- *  - the sun's in-scattering, its phase function taken in the refracted direction of the view
- *    (zero under a total internal reflection), and the ambient's isotropic one, over the share of
- *    the light the volume scatters before it is absorbed;
- *  - the Fresnel of the surface taken off the scattered light (and the sun's, apart) and off what lies
- *    behind: the light reflected is not let in. Off the second, by the share of the reflection the
- *    composite adds (`shore`; none with `thinWaterReflection: 'disabled'`).
- * `luminance` is the visibility times the in-scattering plus the transmittance times what enters of what lies
- * behind (un-exposed, then times the colour scale), `toScene` the transmittance, `toSceneToLight`
- * that and the one toward the light.
- */
-export const WATER_VOLUME_WGSL = (pyramid: boolean) =>
-  wgslBlock(
-    `WATER_VOLUME_WGSL(${pyramid})`,
-    [WATER_WAY_WGSL(pyramid), INVERSE_PI],
-    `struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
+const WATER_VOLUME_TEXT = `struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
 struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,}
 // The depth from which nothing lies behind the water, in metres: under it by far is the least share a texel with no surface (\`WATER_FAR\`) weighs in a read.
 const WATER_NO_BED=1e20;
@@ -102,5 +68,41 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  out.depth=volumeDepth;
  return out;
 }
-`,
+`
+
+/**
+ * THE WATER'S VOLUME: the light a body of water gives toward the eye, seen from above through one
+ * layer, integrated analytically along the view ray between the surface and what lies behind it.
+ * Depths are metres in the world, centimetres in the law (`WATER_CM`): the coefficients are per
+ * centimetre.
+ *
+ * `waterVolume` takes the surface's point and normal, its depth and the slope of it across the pixel,
+ * its specular (the refraction's index follows from its reflectance, or the graph's own), the
+ * volume's scattering and absorption coefficients, the phase function's anisotropy and the colour
+ * scale of what lies behind, the sun (`WaterSun`: its illuminance, its direction toward it and its
+ * shadow), the ambient illuminance, the surface's environment reflectance `fresnel` and the
+ * `visibility` the base material leaves it (one minus its coverage), and `separate` whether the sun's in-scattering is kept apart
+ * (`sunLuminance`) from the rest, and gives:
+ *  - the refracted read of what lies behind, twice: at the pixel, and where the ray the surface's normal bends
+ *    (`waterRefract`, its waves included) meets the scene (`waterMet`, `waterWayWgsl.ts`). It moves nothing at the shore, for an
+ *    index of one, nor where no bed lies behind the pixel. The second read stands where its bilateral weights are not all zero;
+ *  - the water's depth, the way of the light through it along that ray (its depth over the view's part of
+ *    the ray, never under `WATER_SLANT`), the optical depth of the extinction over it, the transmittance of it, and the
+ *    transmittance toward the light sources of the point behind (the fall from the scene to the
+ *    surface's height, straight up), which also dims what lies behind it;
+ *  - the sun's in-scattering, its phase function taken in the refracted direction of the view
+ *    (zero under a total internal reflection), and the ambient's isotropic one, over the share of
+ *    the light the volume scatters before it is absorbed;
+ *  - the Fresnel of the surface taken off the scattered light (and the sun's, apart) and off what lies
+ *    behind: the light reflected is not let in. Off the second, by the share of the reflection the
+ *    composite adds (`shore`; none with `thinWaterReflection: 'disabled'`).
+ * `luminance` is the visibility times the in-scattering plus the transmittance times what enters of what lies
+ * behind (un-exposed, then times the colour scale), `toScene` the transmittance, `toSceneToLight`
+ * that and the one toward the light.
+ */
+export const WATER_VOLUME_WGSL = (pyramid: boolean) =>
+  wgslBlock(
+    `WATER_VOLUME_WGSL(${pyramid})`,
+    [WATER_WAY_WGSL(pyramid), INVERSE_PI],
+    WATER_VOLUME_TEXT,
   )
