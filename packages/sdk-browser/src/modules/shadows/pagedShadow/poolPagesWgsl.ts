@@ -176,16 +176,18 @@ ${wgslConsts({
 `,
 )
 
+/** What the carry binds. */
+const CARRY_SPECS: PagedShadowBindingSpec[] = [
+  ...POOL_HEAD_SPECS,
+  { resource: 'nextMaps', binding: 2 },
+  { resource: 'pageRequests', binding: 3, prev: true },
+  // The previous frame's records: where its tables lay (`pagedShadowTableLevelOrigin`).
+  { resource: 'projectionData', binding: 4, prev: true, name: 'pagedShadowProjectionData' },
+]
+
 /** Moves last frame's pool pages to this frame's map ids and page addresses, before the marking pass;
  *  without a previous frame (`pagedShadowPm.hasPrevFrame`) every page is emptied. */
 function carryPages(layout: PagedShadowLayout): PagedShadowPmKernel {
-  const specs: PagedShadowBindingSpec[] = [
-    ...POOL_HEAD_SPECS,
-    { resource: 'nextMaps', binding: 2 },
-    { resource: 'pageRequests', binding: 3, prev: true },
-    // The previous frame's records: where its tables lay (\`pagedShadowTableLevelOrigin\`).
-    { resource: 'projectionData', binding: 4, prev: true, name: 'pagedShadowProjectionData' },
-  ]
   const body = wgslBlock(
     'carryPages',
     [
@@ -239,7 +241,7 @@ fn pagedShadowCarryPages(@builtin(global_invocation_id) index:vec3u){
 }
 `,
   )
-  return pagedShadowPmKernel(layout, 'CarryPages', specs, body)
+  return pagedShadowPmKernel(layout, 'CarryPages', CARRY_SPECS, body)
 }
 
 /** The bits of a page's request that a held page is compared in and keeps: the fine bit, and with the
