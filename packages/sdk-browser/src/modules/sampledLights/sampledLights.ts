@@ -2232,7 +2232,7 @@ export function createSampledLights(
     ...asked.stages,
     stages: {
       ...createTileStages(device, layouts, stage, front),
-      ...createTraceStages(device, failed, layouts, stage),
+      ...createTraceStages(device, failed, layouts),
       ...createFilterStages(device, failed, layouts),
     },
     layouts,

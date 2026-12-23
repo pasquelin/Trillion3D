@@ -35,6 +35,7 @@ export {
 } from './gbufferOverrideWgsl.ts'
 export { HAIR_DEPTH_WGSL, hairGbufferWgsl } from './gbufferWgsl.ts'
 export { hairLightLayout } from './hairLightPass.ts'
+export { envLayout } from './environment.ts'
 export { hairLightPassWgsl, hairSkyPassWgsl } from './hairLightWgsl.ts'
 export { HAIR_LUT_WGSL } from './hairLutWgsl.ts'
 export type { HairFrameInputs } from './inputs.ts'
