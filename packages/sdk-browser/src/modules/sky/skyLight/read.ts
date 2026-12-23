@@ -11,7 +11,7 @@ import {
   computeSamplerEntry,
   computeTextureEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { CAPPED_IRRADIANCE_FIRST, HARMONICS_SET_VECTORS, HARMONICS_SETS } from './layout.ts'
+import { HARMONICS_SET_VECTORS, HARMONICS_SETS, IRRADIANCE_VECTORS } from './layout.ts'
 import { SKY_CUBE_WGSL } from './cubeWgsl.ts'
 
 /**
@@ -267,8 +267,8 @@ export const skyLightCappedWgsl = (b: SkyLightDiffuseBindings): WgslDecl =>
 fn skyLightCappedIrradiance(n:vec3f)->vec3f{
  let v=vec4f(sceneToCube(n),1.0);
  let quadratic=v.xyzz*v.yzzx;
- var irradiance=skyHarmonic(${CAPPED_IRRADIANCE_FIRST + 6}u).xyz*(v.x*v.x-v.y*v.y);
- for(var c=0u;c<3u;c++){irradiance[c]+=dot(skyHarmonic(${CAPPED_IRRADIANCE_FIRST}u+c),v)+dot(skyHarmonic(${CAPPED_IRRADIANCE_FIRST + 3}u+c),quadratic);}
+ var irradiance=skyHarmonic(${IRRADIANCE_VECTORS + 6}u).xyz*(v.x*v.x-v.y*v.y);
+ for(var c=0u;c<3u;c++){irradiance[c]+=dot(skyHarmonic(${IRRADIANCE_VECTORS}u+c),v)+dot(skyHarmonic(${IRRADIANCE_VECTORS + 3}u+c),quadratic);}
  return PI*max(vec3f(0.0),irradiance)*skyLight.colour.rgb;
 }`,
   )

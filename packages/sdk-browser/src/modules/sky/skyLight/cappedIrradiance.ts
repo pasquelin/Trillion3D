@@ -14,9 +14,9 @@ import { wholeCube } from './cubeViews.ts'
 import { SKY_CUBE_WGSL, SKY_SAMPLING_WGSL } from './cubeWgsl.ts'
 import { HARMONICS_GROUP, capturedSum, packHarmonics } from './irradianceWgsl.ts'
 import {
-  CAPPED_IRRADIANCE_FIRST,
   HARMONICS_SET_BYTES,
   HARMONICS_SET_VECTORS,
+  IRRADIANCE_VECTORS,
   capturedIrradianceMip,
 } from './layout.ts'
 import type { SkyLightTargets } from './targets.ts'
@@ -26,9 +26,12 @@ import type { SkyLightTargets } from './targets.ts'
  * holds a ray (`spCompositeRay`): its strongest channel, in the light the programs read, is at most `viewProbeMaxRayIntensity`. A sun in the
  * sky's picture weighs then as little as it does in the probes' light, and the one over the other says how much of the sky they met.
  * Read by a planar reflection alone (`modules/planarReflections/environmentWgsl.ts`): nothing is compiled, made nor summed while the scene has
- * no mirror. The vectors lie past the light's own in its set (`CAPPED_IRRADIANCE_FIRST`), in room the set held for its alignment.
+ * no mirror. The vectors lie past the light's own in its set (`IRRADIANCE_VECTORS`), in room the set held for its alignment.
  */
+
+/** @internal The program's entry and its text, which its test runs. */
 export const CAPPED_IRRADIANCE_ENTRY = 'cappedIrradianceMain'
+/** @internal */
 export const CAPPED_IRRADIANCE_CODE = wgslProgram(
   `/** \`cap\`: the light's colour over the intensity a ray is held to. */
 struct CappedBlock{cap:vec3f,mip:u32,}
@@ -40,7 +43,7 @@ fn heldAsRay(radiance:vec3f)->vec3f{
  let seen=radiance*block.cap;
  return radiance/max(1.0,max(seen.x,max(seen.y,seen.z)));
 }
-${HARMONICS_GROUP}${packHarmonics(CAPPED_IRRADIANCE_FIRST)}${capturedSum(CAPPED_IRRADIANCE_ENTRY, (radiance) => `heldAsRay(${radiance})`)}`,
+${HARMONICS_GROUP}${packHarmonics(IRRADIANCE_VECTORS)}${capturedSum(CAPPED_IRRADIANCE_ENTRY, (radiance) => `heldAsRay(${radiance})`)}`,
   [PI, SKY_CUBE_WGSL, SKY_SAMPLING_WGSL],
 )
 
