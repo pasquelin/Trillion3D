@@ -47,7 +47,8 @@ world.cut = { cutViewCaptureDelay: 1 } // one image, no temporal antialiasing in
 ```
 
 A world created with `reference` (`createWorld(canvas, { reference: { factor: 4 } })`) is in the
-engine's reference mode: render scale 1, no temporal antialiasing, and its capture is the reference
+engine's reference mode: render scale 1, no temporal antialiasing, a mesh that arrives drawn whole at
+once (`loadingDither` is not read), and its capture is the reference
 image, at the canvas's size (another size is refused, `CAPTURE_SIZE`). A reference world opens at
 scale 1; a scale the page writes after it opens (`world.renderScale = …`) that asks 1 whatever the
 canvas — a number from 1 up, or `{ min, max }` both named from 1 up — keeps its hold through a

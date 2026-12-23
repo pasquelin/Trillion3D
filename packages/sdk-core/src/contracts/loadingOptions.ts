@@ -20,8 +20,8 @@ export const LOADING_RULES = /* @__PURE__ */ (() =>
      *  own fog; loaded, the image is the page's own. @defaultValue true */
     loadingMist: flagSetting('loadingMist', true),
     /** Whether a mesh that arrives after the first image appears in a screen-space dither over a
-     *  fifth of a second instead of at once; the first image, a capture and the views other than
-     *  the page's show none. @defaultValue true */
+     *  fifth of a second instead of at once; the first image, a capture, the views other than
+     *  the page's and a world in reference mode show none. @defaultValue true */
     loadingDither: flagSetting('loadingDither', true),
     /** Whether the byte ranges the world reads are kept in the origin's storage while their server
      *  marks them fresh, so that the next visit reads them from there; bounded, the oldest let go
