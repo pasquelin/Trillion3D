@@ -75,7 +75,8 @@ type HardwareHold = {
  *  hidden page does its CPU work (its meshes cut, its reads) before it is shown. One refused as it
  *  is asked (the module off) leaves the levels as they stand. `MEASURING_LEVEL` is drawn from its
  *  ask until a result is known — a run stopped or failed leaves it —, the result's levels once it
- *  lands. Answers whether a run measures. */
+ *  lands; one landing after the run the page asked changes nothing: the page's holds. Answers
+ *  whether a run measures. */
 function measure(hold: HardwareHold) {
   if (hold.result) return false
   const run = hold.benchmark.run(undefined, true)
@@ -84,6 +85,7 @@ function measure(hold: HardwareHold) {
   void run
     .then(
       (kept) => {
+        if (hold.result) return
         hold.result = kept
         hold.found()
       },
@@ -163,6 +165,8 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
         : hold.measured
           ? MEASURING_LEVEL
           : 'max',
+    /** The indices of the known result, which its levels are read from; none without one. */
+    indices: () => ({ cpuIndex: hold.result?.cpuIndex, gpuIndex: hold.result?.gpuIndex }),
     /** Reads the result kept for the world's adapter; where none is kept, starts the run — which
      *  measures once the first image is shown —, and keeps its answer for the adapter — or takes
      *  what the measure of the adapter it waited for, another world's on another device, just

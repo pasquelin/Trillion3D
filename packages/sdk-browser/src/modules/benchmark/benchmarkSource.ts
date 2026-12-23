@@ -211,7 +211,8 @@ export function benchmarkLife(state: () => ModuleState, disposed: () => boolean)
  * measure goes on while another world waits on it, and is stopped once none does. The run
  * `'auto'` makes (`found`) starts once the world's first image is shown (`shown`) and its page is
  * shown: the compiles that image waited for are done, while those asked after it and the
- * streaming's fills may still run beside it.
+ * streaming's fills may still run beside it. It takes the result kept for the adapter while it
+ * waited, and measures nothing.
  */
 function pageBenchmark(
   device: () => Promise<GPUDevice | undefined>,
@@ -221,19 +222,20 @@ function pageBenchmark(
   store: () => ResultStore | null = pageStore,
   load = loadRun,
 ): QualityBenchmark {
+  /** The result kept for the adapter of `drawing`, `null` without one. */
+  const keptFor = (drawing: GPUDevice | undefined) => {
+    if (!drawing || signal.aborted) return null
+    // No result is read for an adapter the device does not state: it would be every unknown adapter's.
+    const { adapter } = gpuCapsOf(drawing)
+    if (adapter === undefined) return null
+    try {
+      return keptResult(JSON.parse(store()?.getItem(STORE) ?? 'null'), adapter)
+    } catch {
+      return null
+    }
+  }
   return {
-    async saved() {
-      const drawing = await device()
-      if (!drawing || signal.aborted) return null
-      // No result is read for an adapter the device does not state: it would be every unknown adapter's.
-      const { adapter } = gpuCapsOf(drawing)
-      if (adapter === undefined) return null
-      try {
-        return keptResult(JSON.parse(store()?.getItem(STORE) ?? 'null'), adapter)
-      } catch {
-        return null
-      }
-    },
+    saved: async () => keptFor(await device()),
     run(options, found) {
       // A world disposed refuses with its own end, whatever its module then reads.
       signal.throwIfAborted()
@@ -246,6 +248,10 @@ function pageBenchmark(
           await waited(shown(), stopped)
           // Nor on a page hidden meanwhile, whose throttled frames would skew what is kept.
           await pageShown(stopped)
+          // Kept while it waited, by a run the page asked: the machine, which now draws the world,
+          // is not measured again, nor a worse index kept for the next visits.
+          const kept = keptFor(drawing)
+          if (kept) return kept
         }
         // One measure at a time for an adapter, whichever world asks: a second world on the same
         // device waits on the first one's, the last to leave it stopping it; one on another device
