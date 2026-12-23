@@ -168,8 +168,8 @@ it lands, as any quality change: the image never waits for the measure. A page n
 nothing. A result kept for another adapter or older engine is not read. A processor index under 18
 with a graphics index above it, which alone takes the shadows away, may be a busy machine's: the
 next visit opens as with no result and measures again, and keeps for good what it finds. The
-benchmark is a module, on by default ([Modules](../modules.md)): `world.modules.set('benchmark',
-false)` never measures the machine — no code fetched, no worker, no work given the device —; `auto`
+benchmark is a module, on by default ([Modules](../modules.md)):
+`world.modules.set('benchmark', false)` never measures the machine — no code fetched, no worker, no work given the device —; `auto`
 then draws the result kept for the adapter, else every group at `max`, and
 `world.quality.benchmark()` is refused (`MODULE_OFF`). A level found that leaves the lights without
 shadows is said on the console. Switched off during a run, the run is refused at once, keeping
