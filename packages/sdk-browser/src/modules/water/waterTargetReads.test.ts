@@ -101,7 +101,11 @@ for (const factor of [1, 2]) {
         waterBehind: (uv: number[], surface: number, slope: number) => Record<string, unknown>
         waterBehindColor: (uv: number[], weights: unknown) => number[]
       }>(WATER_COMMON_WGSL, ['waterBehind', 'waterBehindColor'], {
-        water: { scene: [...inCopy, ...size.map((side) => 1 / side)], modes: [0, 0, 0, factor] },
+        water: {
+          scene: [...inCopy, ...size.map((side) => 1 / side)],
+          // An orthographic view whose texel covers a metre: the plane below slopes by 45°.
+          ...{ modes: [0, 0, 0, factor], eye: [0, 1, 0, 0], refraction: [0, 0, 1, 0] },
+        },
         ...{ waterDepth: plane, waterColor: plane, waterMask: plane, waterPoint: null },
         textureGather: (_: number, from: Plane, __: unknown, uv: number[]) => gather(from, uv),
       })
@@ -110,8 +114,7 @@ for (const factor of [1, 2]) {
           const at = (i === axis ? pixel + 0.5 : side / 2) / side
           return Math.min(Math.max(at, low[i]!), 1 - low[i]!)
         })
-        // The plane rises by one from a texel to the next: one surface, whose slope is said.
-        const behind = run.waterBehind(uv, 0, 1)
+        const behind = run.waterBehind(uv, 0, 0)
         const want = uv[axis]! * inCopy[axis]! + SHIFT + 0.5
         assert.ok(Math.abs((behind.depth as number) - want) < 1e-6, `${behind.depth} at ${pixel}`)
         for (const channel of run.waterBehindColor(uv, behind.weights))
@@ -230,7 +233,7 @@ test("the refraction's mask is read at the pixel's own place, in targets of odd 
   }>(WATER_COMMON_WGSL, ['waterBehind'], {
     water: {
       scene: [...view.map((side) => side / 2), ...halved.map((side) => 1 / side)],
-      modes: [0, 1, 0, 2],
+      ...{ modes: [0, 1, 0, 2], eye: [0, 0, 0, 1], refraction: [0, 0, 0, 0] },
     },
     ...{ waterDepth: {}, waterMask, waterPoint: null },
     textureDimensions: () => size,

@@ -56,6 +56,8 @@ export interface Shot {
   /** The water's settings, their defaults unless said. */
   settings?: ThinWaterOptions
   reflection?: number
+  /** The view of the lit image shown (`LIT_VIEW`), the image itself unless said. */
+  view?: number
 }
 
 /** The place of the image the world point `point` falls on, as a fraction of it. */
@@ -185,7 +187,7 @@ export function seen(shot: Shot) {
       viewProj: new Mat([...viewProj]),
       clipW: [3, 7, 11, 15].map((i) => viewProj[i]!),
       viewport: size,
-      preExposure: 1,
+      ...{ preExposure: 1, lightView: shot.view ?? 0 },
     },
     water: { ...water, modes: [shot.reflection ?? 0, 0, 0, factor] },
     ...{ waterDepth, waterColor, waterMask: {}, waterPoint: null },
