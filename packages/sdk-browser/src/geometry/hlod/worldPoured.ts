@@ -39,6 +39,7 @@ export function pouredInSection(
   const read = async () => readWorldActors(await file(rangePage(url, header.actors)), header)
   return async (actor, signal) => {
     if (header.worldActors === 0) return []
+    signal?.throwIfAborted()
     named ??= read().catch((error: unknown) => {
       named = undefined
       throw error
