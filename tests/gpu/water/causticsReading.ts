@@ -5,8 +5,8 @@ import { srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import type { Image } from '../world/appendProof.ts'
 
-/** An image of the pool and what drew it: its shadows' quality level, the images that projected the sun's shadows, and
- *  those that laid the pattern into them. */
+/** An image of the pool and what drew it: its shadows' quality level, the images that projected the sun's shadows, and the
+ *  windows of the pattern's map drawn. */
 export interface Shot {
   image: Image
   shadows: string
@@ -20,8 +20,10 @@ const MEAN_TOLERANCE = 0.05
  *  traced to the floor two metres down on a 16 mm grid, give 0.42 to 0.45 over the open floor, and about 0.36 over the image, which
  *  the beam and the water's edge take a part of. A map of the light, blurred by its texels, keeps most of it: seven tenths. */
 const PATTERN = 0.25
-/** Shares of the image's width between which the floor beside the beam lies in its shadow. */
-const SHADOWED = [0.635, 0.68] as const
+/** Shares of the image's width between which the beam's shadow falls on the floor beside it: the moving water bends it, so it is
+ *  looked for over all of them, in the darkest tenth of their pixels. */
+const BESIDE = [0.5, 0.69] as const
+const DARKEST = 0.1
 
 /** The linear light of each pixel of `image`, from its green channel. */
 const lightOf = ({ body }: Image) =>
@@ -53,7 +55,8 @@ export function readInstants(instants: readonly { without: Shot; laid: Shot }[])
       to = lightOf(laid.image)
     const lit = mean(from) / 2
     const shares = to.map((value, k) => (from[k]! > lit ? value / from[k]! : 1))
-    const shadowed = strip(without.image, SHADOWED),
+    const beside = strip(without.image, BESIDE).sort((a, b) => from[a]! - from[b]!),
+      shadowed = beside.slice(0, Math.ceil(beside.length * DARKEST)),
       open = strip(without.image, [0.05, 0.3])
     const moved = previous
     previous = shares
