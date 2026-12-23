@@ -12,7 +12,13 @@ export { waterTileKernels } from './passes/waterTileWgsl.ts'
 export { causticDrawShader, causticReachShader } from './caustics/causticsWgsl.ts'
 export { causticKit } from './caustics/causticKit.ts'
 export { encodeCaustics, imageCaustics, planImageCaustics } from './caustics/causticsPass.ts'
-export { CAUSTIC_REACH_KEPT, CAUSTIC_WINDOWS } from './caustics/layout.ts'
+export {
+  CAUSTIC_DRAW_WORDS,
+  CAUSTIC_QUADS,
+  CAUSTIC_REACH_KEPT,
+  CAUSTIC_SLICES,
+  CAUSTIC_WINDOWS,
+} from './caustics/layout.ts'
 export { lookDown, sheet } from './caustics/plan.fixture.ts'
 export { imageRipples } from './ripples/ripples.ts'
 
