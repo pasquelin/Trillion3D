@@ -80,8 +80,8 @@ export type HairEnvironment = ReturnType<typeof allocateEnvironment> & Environme
 
 const storage = (binding: number) => computeBufferEntry(binding, 'read-only-storage')
 
-/** The layout of the kernel's own group (group 2) for the integration `mode`. */
-const envLayout = (device: GPUDevice, mode: HairEnvironmentMode) => {
+/** @internal The layout of the kernel's own group (group 2) for the integration `mode`, read by `hairStageLimits.test.ts`. */
+export const envLayout = (device: GPUDevice, mode: HairEnvironmentMode) => {
   const G = HAIR_ENV_GROUP
   return device.createBindGroupLayout({
     label: `${HAIR_STRANDS_PASS_PREFIX}environment ${mode}`,

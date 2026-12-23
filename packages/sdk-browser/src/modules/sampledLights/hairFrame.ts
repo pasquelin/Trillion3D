@@ -19,11 +19,14 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import {
   type HairNodes,
+  type HairViewGpu,
   type HairVoxelSet,
   type HairVoxelSettings,
   strandNodeEntries,
   voxelSetResources,
 } from '../hair/view/engine.ts'
+import { hairDrawStride, hairDrawsFitting, hairNodeRoom } from '../hair/visibility/engine.ts'
+import { storageBufferCap } from '../../session/memory/pools.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import { directTiles } from '../../frame/render/directTiles.ts'
@@ -37,7 +40,6 @@ import {
   sampledSamplesForInput,
 } from '../../lighting/lightSampling/parameters.ts'
 import {
-  HAIR_DRAW_WORDS,
   HAIR_MASK_ENTRY,
   HAIR_PARAMS_WORDS,
   HAIR_SAMPLED_BINDING as B,
@@ -160,6 +162,41 @@ function ensureDraws(device: GPUDevice, held: ReturnType<typeof deviceOf>, words
   return held.draws
 }
 
+/** The draws of each of `room` samples: the setting's, or as many as let them all fit one binding of the device — fewer lights
+ *  drawn a sample, each weighed by the draws taken, never a sample less —, said where the count falls below
+ *  the lowest the view told. */
+function drawsOf(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  view: Pick<HairViewGpu, 'drawsTold'>,
+  values: ReturnType<typeof followSampledLights>,
+  room: number,
+) {
+  const samples = sampledSamplesForInput(values, 'hair')
+  const asked = samples[0] * samples[1]
+  const limit = storageBufferCap(device.limits)
+  const count = hairDrawsFitting(asked, room, limit)
+  if (count < asked && count < view.drawsTold) tellDraws(rt, view, count, asked, limit)
+  return count
+}
+
+/** Says that the samples of `view` draw `count` lights each, not `asked`. */
+function tellDraws(
+  rt: WebgpuPagesRuntime,
+  view: Pick<HairViewGpu, 'drawsTold'>,
+  count: number,
+  asked: number,
+  limit: number,
+) {
+  view.drawsTold = count
+  rt.diag.diagnosticFailure(
+    'sampled-lights-hair-draws',
+    new Error(
+      `hair strands: the samples draw ${count} lights each, not ${asked}: more exceed the device's ${limit} bytes of one binding`,
+    ),
+  )
+}
+
 /** The sampling's uniform of an image: the eye, the noise, the fibre's components, the downsample, the tiles, the weights and the transmittance's settings. */
 function hairParams(
   rt: WebgpuPagesRuntime,
@@ -265,38 +302,21 @@ const SAMPLE_PASS: GPUComputePassDescriptor = {
   label: `${HAIR_STRANDS_PASS_PREFIX}sampled lights`,
 }
 
-/**
- * Draws the lights of each sample of the strands and traces their transmittance through the voxels, into the buffer of draws (grown, the one it replaces retired). `voxels` the strands' volume and the settings of its
- * transmittance, none: the masks are left empty (all visible). Call only where `sampledHairReady` holds.
- */
-export function encodeSampledHair(
-  rt: WebgpuPagesRuntime,
+/** The bind group of the pass that draws the lights of the samples: the samples, the draws, the view, the uniform, the lights and their
+ *  tiles, the table of the fibre; made again when one moved. */
+function sampleGroup(
   device: GPUDevice,
-  encoder: GPUCommandEncoder,
+  held: DeviceHair,
+  sample: ProgramGroups,
   nodes: HairNodes,
+  draws: GPUBuffer,
   viewBuffer: GPUBuffer,
-  eye: ArrayLike<number>,
-  voxels: { set: HairVoxelSet; settings: HairVoxelSettings } | undefined,
-  fibre: { lut: GPUTextureView; sampler: GPUSampler; components: number },
-): SampledHair {
-  const values = followSampledLights(rt)
-  const held = deviceOf(rt, device)
-  const kept = heldHairOf(rt)
-  const samples = sampledSamplesForInput(values, 'hair')
-  const count = samples[0] * samples[1]
-  const words = Math.max(nodes.capacity * count * HAIR_DRAW_WORDS, 4)
-  const draws = ensureDraws(device, held, words)
-  const direct = directLightResources(rt)
-  const tiles = directTiles()
-  const data = hairParams(rt, values, count, tiles, eye, voxels, fibre.components)
-  device.queue.writeBuffer(held.params, 0, data)
-  const placeholders = rt.gpu.deferred!.placeholders
-  const lights = direct.lights!
-  const lightTiles = direct.tiles ?? placeholders.tiles
-  const pass = encoder.beginComputePass(SAMPLE_PASS)
-  pass.setPipeline(held.sample.pipeline.get()!)
+  lights: GPUBuffer,
+  lightTiles: GPUBuffer,
+  fibre: { lut: GPUTextureView; sampler: GPUSampler },
+) {
   // The sampling's group named in place, its entries listed only where it is made.
-  const named = kept.sample.identity.next
+  const named = sample.identity.next
   named[0] = held.sample.layout
   named[1] = nodes.nodeCoord
   named[2] = nodes.nodeData
@@ -308,27 +328,64 @@ export function encodeSampledHair(
   named[8] = lightTiles
   named[9] = fibre.lut
   named[10] = fibre.sampler
+  return (
+    heldProgramGroup(sample) ??
+    keptProgramGroup(
+      device,
+      held.sample.layout,
+      sample,
+      [
+        { binding: B.nodeCoord, resource: { buffer: nodes.nodeCoord } },
+        { binding: B.nodeData, resource: { buffer: nodes.nodeData } },
+        { binding: B.nodeCounter, resource: { buffer: nodes.nodeCounter } },
+        { binding: B.draws, resource: { buffer: draws } },
+        { binding: B.view, resource: { buffer: viewBuffer } },
+        { binding: B.params, resource: { buffer: held.params } },
+        { binding: B.lights, resource: { buffer: lights } },
+        { binding: B.tiles, resource: { buffer: lightTiles } },
+        { binding: B.lut, resource: fibre.lut },
+        { binding: B.lut + 1, resource: fibre.sampler },
+      ],
+      `${HAIR_STRANDS_PASS_PREFIX}sampled draws`,
+    )
+  )
+}
+
+/**
+ * Draws the lights of each sample of the strands and traces their transmittance through the voxels, into the buffer of draws (grown, the one it replaces retired). `voxels` the strands' volume and the settings of its
+ * transmittance, none: the masks are left empty (all visible). Call only where `sampledHairReady` holds.
+ */
+export function encodeSampledHair(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  view: Pick<HairViewGpu, 'drawsTold' | 'record' | 'viewBlock'>,
+  eye: ArrayLike<number>,
+  voxels: { set: HairVoxelSet; settings: HairVoxelSettings } | undefined,
+  fibre: { lut: GPUTextureView; sampler: GPUSampler; components: number },
+): SampledHair {
+  const values = followSampledLights(rt)
+  const held = deviceOf(rt, device)
+  const kept = heldHairOf(rt)
+  const { nodes, needed } = view.record!
+  const viewBuffer = view.viewBlock.buffer
+  // The samples this image may store (`HairImage.maxNodes`), in the steps their own room grows by: not the buffers', which keep the
+  // room of the largest image drawn.
+  const room = hairNodeRoom(needed)
+  const count = drawsOf(rt, device, view, values, room)
+  const draws = ensureDraws(device, held, room * hairDrawStride(count))
+  const direct = directLightResources(rt)
+  const tiles = directTiles()
+  const data = hairParams(rt, values, count, tiles, eye, voxels, fibre.components)
+  device.queue.writeBuffer(held.params, 0, data)
+  const placeholders = rt.gpu.deferred!.placeholders
+  const lights = direct.lights!
+  const lightTiles = direct.tiles ?? placeholders.tiles
+  const pass = encoder.beginComputePass(SAMPLE_PASS)
+  pass.setPipeline(held.sample.pipeline.get()!)
   pass.setBindGroup(
     0,
-    heldProgramGroup(kept.sample) ??
-      keptProgramGroup(
-        device,
-        held.sample.layout,
-        kept.sample,
-        [
-          { binding: B.nodeCoord, resource: { buffer: nodes.nodeCoord } },
-          { binding: B.nodeData, resource: { buffer: nodes.nodeData } },
-          { binding: B.nodeCounter, resource: { buffer: nodes.nodeCounter } },
-          { binding: B.draws, resource: { buffer: draws } },
-          { binding: B.view, resource: { buffer: viewBuffer } },
-          { binding: B.params, resource: { buffer: held.params } },
-          { binding: B.lights, resource: { buffer: lights } },
-          { binding: B.tiles, resource: { buffer: lightTiles } },
-          { binding: B.lut, resource: fibre.lut },
-          { binding: B.lut + 1, resource: fibre.sampler },
-        ],
-        `${HAIR_STRANDS_PASS_PREFIX}sampled draws`,
-      ),
+    sampleGroup(device, held, kept.sample, nodes, draws, viewBuffer, lights, lightTiles, fibre),
   )
   pass.dispatchWorkgroupsIndirect(nodes.nodeArgs, 0)
   if (voxels) {
