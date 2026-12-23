@@ -1,0 +1,94 @@
+// A world's order to capture its cube captures again (`world.recaptureCubeCaptures`, `recaptureWorldCubes`), on the engine's own session
+// over the mock device (#1739): each capture is made again, and the promise is kept only once an image was drawn with the new cubes; with
+// nothing to capture it is kept at once; an ask made while a capture is drawn draws it once more; the module stopped, it waits no more.
+// Mutants, each red: the promise kept at the ask, or at the first cube made; the ask lost to a drawing begun before it; the stop that tells no one.
+import test, { type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { setTimeout as pause } from 'node:timers/promises'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { createSceneCubeCaptureStore } from '../../../../sdk-core/src/scene/cubeCapture/store.ts'
+import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
+import { engineWorld } from '../../session/world/engineWorld.fixture.ts'
+import { recaptureWorldCubes } from '../../session/world/session.ts'
+import { capturesSession } from './capturesSession.fixture.ts'
+import { drawnUntil, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { loadCubeCapturesCode } from './kit.fixture.ts'
+
+/** A world over a floor with `count` cube captures placed as nodes, its frames led by the test till `until`, and the cubes made so far. */
+function capturesPlaced(t: TestContext, count: number) {
+  const world = engineWorld(t)
+  world.scene.add(object.mesh(geometry.box(4, 0.1, 4), material.meshStandard()))
+  for (let at = 0; at < count; at++) {
+    const placed = object.cubeCapture({ influenceRadius: 5 })
+    placed.position.set(at, 1, 0)
+    world.scene.add(placed)
+  }
+  const { commands } = world.gpu
+  // A capture made reads back once what its cube saw.
+  const cubes = () =>
+    commands.filter((one) => one === 'compute Trillion3D cube capture seen').length
+  const frames = async (until: () => boolean, most = 400) => {
+    for (let frame = 0; frame < most && !until(); frame++)
+      if (!(world.runtime.render() as FrameMetrics | null)) await pause(4)
+      else await pause(0)
+    assert.ok(until(), `within ${most} frames: ${world.said.failed}`)
+  }
+  const recapture = () =>
+    recaptureWorldCubes(
+      world.runtime,
+      () => world.runtime.explorer,
+      () => {},
+    )
+  return { world, commands, cubes, frames, recapture }
+}
+
+test('the order captures each capture again, its promise kept once an image shows the new cubes', async (t) => {
+  const { world, commands, cubes, frames, recapture } = capturesPlaced(t, 2)
+  let first = false
+  void recapture().then(() => (first = true))
+  await frames(() => first)
+  const before = cubes()
+  assert.equal(before, 2, 'the opening makes both')
+  let kept: string[] | undefined
+  void recapture().then(() => (kept = [...commands]))
+  await frames(() => kept !== undefined)
+  assert.equal(cubes() - before, 2, 'both made again, once')
+  const last = (label: string) => kept!.findLastIndex((one) => one.includes(label))
+  assert.ok(last('composition') > last('cube capture seen'), 'an image drawn after the last cube')
+  assert.deepEqual(world.said.failed, [])
+})
+
+test('with nothing to capture the promise is kept at once', async (t) => {
+  const { cubes, frames, recapture } = capturesPlaced(t, 0)
+  let kept = false
+  void recapture().then(() => (kept = true))
+  await frames(() => kept)
+  assert.equal(cubes(), 0)
+})
+
+test('the module’s code given back, whoever waits is told', async (t) => {
+  const served = servedFamily('cubeCaptures', loadCubeCapturesCode)
+  t.after(served.restore)
+  served.open()
+  const session = capturesSession()
+  await session.backend.prepare()
+  await drawnUntil(session, () => session.made() > 0)
+  let kept = false
+  void session.captures.recapture().then(() => (kept = true))
+  await pause(0)
+  assert.equal(kept, false, 'not at the ask')
+  session.backend.releasePassSlot('cubeCaptures')
+  await pause(0)
+  assert.equal(kept, true)
+})
+
+test('the store keeps one promise for the asks no image answered yet', async () => {
+  const store = createSceneCubeCaptureStore()
+  const first = store.recapture()
+  assert.equal(store.recapture(), first)
+  store.recaptured()
+  await first
+  assert.notEqual(store.recapture(), first, 'the next ask waits for its own image')
+})

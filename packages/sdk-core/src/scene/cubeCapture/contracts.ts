@@ -1,15 +1,17 @@
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { isFiniteTuple } from '../../../../math/src/scalar/allFinite.ts'
-import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import {
   IDENTITY_MATRIX,
   checkPlaced,
   columnLength,
-  finiteNumber,
+  heldNumber,
   volumeRefusal,
   type VolumeRefusal,
 } from '../volume/objectFields.ts'
+import { CUBE_CAPTURE_OBJECT_RULES, CUBE_CAPTURE_SHAPES, type CubeCaptureShape } from './rules.ts'
+
+export type { CubeCaptureShape } from './rules.ts'
 
 /**
  * A CUBE CAPTURE (`SceneCubeCapture`): a place the scene is captured from into a cube, which the
@@ -26,41 +28,28 @@ import {
  * takes its radius from `influenceRadius`, whatever the scale; shear and reflection are left out.
  */
 
-/** The defaults of a cube capture's fields, in metres (30 and 1 m). */
-const CUBE_CAPTURE_DEFAULTS = {
-  shape: 'sphere',
-  influenceRadius: 30,
-  boxTransitionDistance: 1,
-  brightness: 1,
-  captureOffset: [0, 0, 0],
-} as const
-
-/** The shapes a capture reaches over. */
-const CUBE_CAPTURE_SHAPES = ['sphere', 'box'] as const
-/** The shape one cube capture reaches over: `'sphere'`
- *  its influence radius around it, `'box'` its box, faded over `boxTransitionDistance`. */
-export type CubeCaptureShape = (typeof CUBE_CAPTURE_SHAPES)[number]
-
-/** The least radius of a sphere, metres: 8 centimetres. */
-const LEAST_INFLUENCE_RADIUS = 0.08
-
 /** A cube capture, as a host declares it. */
 export interface SceneCubeCapture {
   /** Its name; unique among the cube captures. */
   id: string
-  /** What it reaches over: a `'sphere'` (the default) or a `'box'`. */
+  /** What it reaches over: a `'sphere'` (the default) or a `'box'`.
+   *  @defaultValue "sphere" */
   shape?: CubeCaptureShape
   /** Its place: sixteen numbers, column-major, its own space to the world's, metres. The identity by default. */
   matrix?: readonly number[]
-  /** A sphere's radius, metres, at least 0.08 (held to it); 30 by default. A box has none: its extents are its matrix's scale. */
+  /** A sphere's radius, metres, at least 0.08 (held to it); 30 by default. A box has none: its extents are its matrix's scale.
+   *  @defaultValue 30 @unit metres */
   influenceRadius?: number
   /** A box's transition, metres, 0 or more (held to it): the distance inside its faces over which its cube fades out; 1 by
-   *  default. A sphere has none. */
+   *  default. A sphere has none.
+   *  @defaultValue 1 @unit metres */
   boxTransitionDistance?: number
-  /** The factor the capture's light is multiplied by, 0 or more (held to it); 1 by default. */
+  /** The factor the capture's light is multiplied by, 0 or more (held to it); 1 by default.
+   *  @defaultValue 1 */
   brightness?: number
   /** Where the scene is captured from, relative to the capture's centre, in the world's axes, metres; the centre itself by default.
-   *  The cube is read as seen from this point too. */
+   *  The cube is read as seen from this point too.
+   *  @defaultValue [0, 0, 0] @unit metres */
   captureOffset?: readonly [number, number, number]
 }
 
@@ -86,27 +75,21 @@ const refuse: VolumeRefusal = volumeRefusal('INVALID_SCENE_CUBE_CAPTURE', 'cube 
 export function resolveCubeCapture(capture: SceneCubeCapture): ResolvedCubeCapture {
   const { id, matrix = IDENTITY_MATRIX } = capture
   checkPlaced(refuse, id, matrix)
-  const d = CUBE_CAPTURE_DEFAULTS
-  const given = <K extends keyof typeof d>(name: K): unknown =>
-    capture[name] === undefined ? d[name] : capture[name]
-  const shape = given('shape')
-  if (!CUBE_CAPTURE_SHAPES.includes(shape as CubeCaptureShape))
+  const rules = CUBE_CAPTURE_OBJECT_RULES
+  const { shape = rules.shape.default, captureOffset: offset = rules.captureOffset.default } =
+    capture
+  if (!CUBE_CAPTURE_SHAPES.includes(shape))
     refuse(id, `shape expects ${CUBE_CAPTURE_SHAPES.join(' or ')}`)
-  const offset = given('captureOffset')
   if (!isFiniteTuple(offset, 3)) refuse(id, 'captureOffset expects three finite numbers')
+  const given = (name: 'influenceRadius' | 'boxTransitionDistance' | 'brightness') =>
+    heldNumber(refuse, id, rules[name], capture[name])
   return {
     id,
-    shape: shape as CubeCaptureShape,
+    shape,
     matrix: [...matrix],
-    influenceRadius: Math.max(
-      finiteNumber(refuse, id, 'influenceRadius', given('influenceRadius')),
-      LEAST_INFLUENCE_RADIUS,
-    ),
-    boxTransitionDistance: Math.max(
-      finiteNumber(refuse, id, 'boxTransitionDistance', given('boxTransitionDistance')),
-      0,
-    ),
-    brightness: clamp(finiteNumber(refuse, id, 'brightness', given('brightness')), 0, Infinity),
+    influenceRadius: given('influenceRadius'),
+    boxTransitionDistance: given('boxTransitionDistance'),
+    brightness: given('brightness'),
     captureOffset: [offset[0], offset[1], offset[2]],
   }
 }

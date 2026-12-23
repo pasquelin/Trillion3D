@@ -125,6 +125,7 @@ export function cubeCapturesSubmitted(rt: WebgpuPagesRuntime) {
   // No capture, the module or the setting off: the cubes are freed (nothing is made while it is off), and made again when a capture is added.
   if (!run?.settings.cubeCaptures) {
     if (captures) letGo(rt, captures, device)
+    store.recaptured()
     return false
   }
   // Its programs started after the first image, no frame held: their landing draws the view again,
@@ -139,6 +140,9 @@ export function cubeCapturesSubmitted(rt: WebgpuPagesRuntime) {
         landed: () => rt.run.gate.resourcesChanged(CAUSE.reflectionPrograms),
         captured: () => rt.run.gate.resourcesChanged(CAUSE.cubeCaptured),
         due: () => rt.run.gate.resourcesChanged(CAUSE.captureDue),
+        rested: () => {
+          if (answered.get(rt) === store.recaptures) store.recaptured()
+        },
       })),
     )
   if (answered.get(rt) !== store.recaptures) {
@@ -146,7 +150,10 @@ export function cubeCapturesSubmitted(rt: WebgpuPagesRuntime) {
     answered.set(rt, store.recaptures)
   }
   followScene(rt, captures, run)
-  return captures.due(run)
+  const due = captures.due(run)
+  // The image submitted was drawn with every capture asked: whoever asked them is told.
+  if (captures.whole) store.recaptured()
+  return due
 }
 
 /** The first cube capture due drawn, in the step that finds the slot free, under way till
@@ -167,6 +174,8 @@ export function startCubeCapture(rt: WebgpuPagesRuntime) {
  *  after is then drawn again. */
 export function releaseCubeCaptures(rt: WebgpuPagesRuntime) {
   const captures = heldCubeCaptures.get(rt)
+  // Whoever waits for the captures asked again waits no more: none is made from now on.
+  rt.context.sceneCubeCapture?.recaptured()
   if (!captures) return false
   letGo(rt, captures, rt.gpu.device)
   return true

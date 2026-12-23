@@ -18,6 +18,7 @@
 //   packages/sdk-browser/src/camera/controls/look.ts
 //   packages/sdk-browser/src/camera/controls/characterArm.ts
 //   packages/sdk-core/src/collision/armCameraSettings.ts
+//   packages/sdk-core/src/world/object/placedObjects.ts
 //   packages/sdk-core/src/world/effect/bloom.ts
 //   packages/sdk-core/src/world/effect/depthOfField.ts
 //   packages/sdk-core/src/world/effect/motionBlur.ts
@@ -108,6 +109,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     HeadSettings: { plain: null, kinds: [] },
     CharacterArmSettings: { plain: null, kinds: [] },
     ArmCameraSettings: { plain: null, kinds: [] },
+    PlanarReflectionSettings: { plain: null, kinds: [] },
+    CubeCaptureSettings: { plain: null, kinds: [] },
     Bloom: { plain: null, kinds: [] },
     DepthOfField: { plain: null, kinds: [] },
     MotionBlur: { plain: null, kinds: [] },
@@ -790,6 +793,20 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'ArmCameraSettings', field: 'armLagSubstepping', default: true },
     { type: 'ArmCameraSettings', field: 'armLagMaxTimeStep', default: 0.016666666666666666 },
     { type: 'ArmCameraSettings', field: 'armDrawLagMarkers', default: false },
+    { type: 'PlanarReflectionSettings', field: 'normalDistortionStrength', default: 5 },
+    { type: 'PlanarReflectionSettings', field: 'prefilterRoughness', default: 0.01 },
+    { type: 'PlanarReflectionSettings', field: 'prefilterRoughnessDistance', default: 100 },
+    { type: 'PlanarReflectionSettings', field: 'screenPercentage', default: 50 },
+    { type: 'PlanarReflectionSettings', field: 'extraFov', default: 0 },
+    { type: 'PlanarReflectionSettings', field: 'distanceFromPlaneFadeoutStart', default: 0.6 },
+    { type: 'PlanarReflectionSettings', field: 'distanceFromPlaneFadeoutEnd', default: 1 },
+    { type: 'PlanarReflectionSettings', field: 'angleFromPlaneFadeStart', default: 20 },
+    { type: 'PlanarReflectionSettings', field: 'angleFromPlaneFadeEnd', default: 30 },
+    { type: 'CubeCaptureSettings', field: 'shape', default: 'sphere' },
+    { type: 'CubeCaptureSettings', field: 'influenceRadius', default: 30 },
+    { type: 'CubeCaptureSettings', field: 'boxTransitionDistance', default: 1 },
+    { type: 'CubeCaptureSettings', field: 'brightness', default: 1 },
+    { type: 'CubeCaptureSettings', field: 'captureOffset', default: [0, 0, 0] },
     { type: 'Bloom', field: 'method', default: 'gaussian' },
     { type: 'Bloom', field: 'intensity', default: 0.675 },
     { type: 'Bloom', field: 'gaussianIntensity', default: 1 },
@@ -4406,6 +4423,123 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'boolean',
         description:
           "Whether a lagging arm draws, through the world's guides, its pivot in green, where its lag holds it in yellow and the line between, red while `armLagMaxDistance` holds it; false by default.",
+      },
+    },
+    PlanarReflectionSettings: {
+      normalDistortionStrength: {
+        type: 'number',
+        description:
+          "How far along the mirrored reflection direction the image is read, metres, 0 or more (held to it); 5 by default: the larger, the more the surface's normal distorts the image.",
+        minimum: 0,
+        unit: 'metres',
+        nullable: true,
+      },
+      prefilterRoughness: {
+        type: 'number',
+        description:
+          'The roughness the image is blurred with to hide its low resolution, from 0 to 0.04 (held to it); 0.01 by default. Larger values cost more.',
+        minimum: 0,
+        maximum: 0.04,
+        nullable: true,
+      },
+      prefilterRoughnessDistance: {
+        type: 'number',
+        description:
+          'The distance of the reflected surface, metres, at which the blur reaches the prefilter roughness; 100 by default.',
+        unit: 'metres',
+        nullable: true,
+      },
+      screenPercentage: {
+        type: 'number',
+        description:
+          "The size of the image as a percentage of the main view's, from 25 to 100 (held to it); 50 by default.",
+        minimum: 25,
+        maximum: 100,
+        unit: 'percent',
+        nullable: true,
+      },
+      extraFov: {
+        type: 'number',
+        description:
+          "The field the image is drawn with beyond the main view's, degrees, 0 or more (held to it); 0 by default. It keeps the normal distortion from reading outside the image.",
+        minimum: 0,
+        unit: 'degrees',
+        nullable: true,
+      },
+      distanceFromPlaneFadeoutStart: {
+        type: 'number',
+        description:
+          'The distance from the plane, metres, at which a surface starts to fade out its reflection, 0 or more (held to it); 0.6 by default.',
+        minimum: 0,
+        unit: 'metres',
+        nullable: true,
+      },
+      distanceFromPlaneFadeoutEnd: {
+        type: 'number',
+        description:
+          "The distance from the plane, metres, at which a surface's reflection has faded out, 0 or more (held to it); 1 by default.",
+        minimum: 0,
+        unit: 'metres',
+        nullable: true,
+      },
+      angleFromPlaneFadeStart: {
+        type: 'number',
+        description:
+          "The angle between a surface's normal and the plane's, degrees, from 0.1 to 89.9 (held to it), at which its reflection starts to fade out; 20 by default.",
+        minimum: 0.1,
+        maximum: 89.9,
+        unit: 'degrees',
+        nullable: true,
+      },
+      angleFromPlaneFadeEnd: {
+        type: 'number',
+        description:
+          "The angle between a surface's normal and the plane's, degrees, from 0.1 to 89.9 (held to it), at which its reflection has faded out; 30 by default.",
+        minimum: 0.1,
+        maximum: 89.9,
+        unit: 'degrees',
+        nullable: true,
+      },
+    },
+    CubeCaptureSettings: {
+      shape: {
+        type: 'string',
+        enum: ['sphere', 'box'],
+        description: "What it reaches over: a `'sphere'` (the default) or a `'box'`.",
+        nullable: true,
+      },
+      influenceRadius: {
+        type: 'number',
+        description:
+          "A sphere's radius, metres, at least 0.08 (held to it); 30 by default. A box has none: its extents are its matrix's scale.",
+        minimum: 0.08,
+        unit: 'metres',
+        nullable: true,
+      },
+      boxTransitionDistance: {
+        type: 'number',
+        description:
+          "A box's transition, metres, 0 or more (held to it): the distance inside its faces over which its cube fades out; 1 by default. A sphere has none.",
+        minimum: 0,
+        unit: 'metres',
+        nullable: true,
+      },
+      brightness: {
+        type: 'number',
+        description:
+          "The factor the capture's light is multiplied by, 0 or more (held to it); 1 by default.",
+        minimum: 0,
+        nullable: true,
+      },
+      captureOffset: {
+        type: 'array',
+        items: { type: 'number', description: 'One of its numbers.' },
+        minItems: 3,
+        maxItems: 3,
+        description:
+          "Where the scene is captured from, relative to the capture's centre, in the world's axes, metres; the centre itself by default. The cube is read as seen from this point too.",
+        unit: 'metres',
+        nullable: true,
       },
     },
     Bloom: {

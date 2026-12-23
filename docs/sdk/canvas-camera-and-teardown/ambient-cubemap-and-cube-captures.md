@@ -65,9 +65,12 @@ until they are read back, from its box or ball grown to the box captures it meet
 a face per image, the six faces of one capture before another's, the capture waiting longest first,
 its cube read as it was until the six are drawn (each face draws the views once, the cause
 `captureDue`); a change while it is redrawn has it redrawn once more after. Its own brightness, shape or transition asks
-none. `explorer.recaptureCubeCaptures()` redraws all, a still view's too: the ask
-draws the main view once to start them (the cause `reflectionRecapture`), nothing where no capture
-is held. Each capture made draws the
+none. `world.recaptureCubeCaptures()` — `explorer.recaptureCubeCaptures()` on a session — redraws
+all, a still view's too: the ask draws the main view once to start them (the cause
+`reflectionRecapture`), nothing where no capture is held. Its promise is kept once an image was drawn
+with every new cube, at once where there is none to make; a capture the device refuses keeps the cube
+it had, a page hidden draws nothing until it is shown. An ask made while a capture is drawn has it
+drawn once more. A planar reflection is drawn at each image and asks none. Each capture made draws the
 views again, lit with it, a still one too (the cause `cubeCaptured` of `world.diagnostic.why`):
 the image shows it without the camera moving. A capture refused for good while another is due draws
 the views once (the cause `captureDue`), whose next image starts that one; one refused with none
