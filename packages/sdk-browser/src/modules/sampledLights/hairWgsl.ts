@@ -6,8 +6,8 @@
  *   (the hair BSDF, a mask that holds no hair; an estimate of power, range and falloff drops the faint ones first), each of the sample's `count` draws keeps one by a weighted reservoir, and writes the light's rank and its weight (the sum of the weights over the weight kept).
  *   With `flags.x` bit 0 the sun joins the draw and the rest the components of the fibre's scattering; `flags.y` is the block of pixels (across, down << 4) that draw with the same random numbers.
  * - `hairMaskMain`: one thread a sample, for each of its draws: the ray from the sample toward the point of the light the draw picks (`lightSampleTrace`) is marched through its macro group's
- *   voxels (`traceVoxels`), and the hair count and the visibility the march finds are written as the mask word the strands' lighting reads (`hairTransmittanceFor`). A draw is three words, `draws[(sample * count +
- *   draw) * 3]`: the rank (`HAIR_NO_LIGHT` for none), the weight, the mask (the sampling writes the empty one: no hair, all visible).
+ *   voxels (`traceVoxels`), and the hair count and the visibility the march finds are written as the mask word the strands' lighting reads (`hairTransmittanceFor`). A sample's words are its pixel, which the
+ *   strands' lighting reads there (it has no storage buffer to spare for `nodeCoord`), then its draws, three words each (`hairDrawStride`): the rank (`HAIR_NO_LIGHT` for none), the weight, the mask (the sampling writes the empty one: no hair, all visible).
  */
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
@@ -26,9 +26,11 @@ import {
 import {
   HAIR_COORD_BITS,
   HAIR_COORD_MASK,
+  HAIR_DRAW_WORDS,
   HAIR_NODE_COUNTER_STORED,
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_GROUP_SIZE,
+  hairDrawStrideWgsl,
 } from '../hair/visibility/engine.ts'
 import { DIRECT_LIGHT_WGSL } from '../../lighting/direct/lightWgsl.ts'
 import { lightStrengthWgsl } from '../../lighting/direct/lightStrengthWgsl.ts'
@@ -53,8 +55,6 @@ export const HAIR_SAMPLE_ENTRY = 'hairSampleMain'
 export const HAIR_MASK_ENTRY = 'hairMaskMain'
 /** The rank a draw holds when no light was drawn. */
 const HAIR_NO_LIGHT = 0xffffffff
-/** The words of a draw. */
-export const HAIR_DRAW_WORDS = 3
 /** The words of the uniform: the eye, the frame, the draws of a sample, the flags, the light grid, the weights, the voxel settings. */
 export const HAIR_PARAMS_WORDS = 16
 
@@ -73,6 +73,7 @@ export const HAIR_SAMPLED_BINDING = {
   lut: 12,
 } as const
 const b = HAIR_SAMPLED_BINDING
+const DRAW_STRIDE = hairDrawStrideWgsl('hs.count')
 
 const PARAMS_WGSL = wgslBlock(
   'HAIR_SAMPLED_PARAMS_WGSL',
@@ -154,10 +155,11 @@ const HAIR_PART_2 = `  let toLight=light.positionRange.xyz-P;
    if(weight>0.0){addLightSample(&draw,weight,rank,true,false,hs.count,0.0,0.0);}
   }
  }
+ draws[slot*${DRAW_STRIDE}]=hairCoord[slot];
  for(var i=0u;i<hs.count;i++){
   let drawn=draw.packed[i];
   let rank=candidateIndex(drawn);
-  let at=(slot*hs.count+i)*${HAIR_DRAW_WORDS}u;
+  let at=slot*${DRAW_STRIDE}+1u+i*${HAIR_DRAW_WORDS}u;
   draws[at]=select(rank,${HAIR_NO_LIGHT}u,rank==${NO_LIGHT_INDEX}u);
   draws[at+1u]=bitcast<u32>(select(0.0,draw.weightSum/candidateWeight(drawn),rank!=${NO_LIGHT_INDEX}u));
 `
@@ -223,7 +225,7 @@ ${HEAD}`,
  let position=hairSamplePoint(slot,pixel);
  let node=nodeOf(hairData[slot*${HAIR_NODE_DATA_WORDS}u+1u]>>${HAIR_MACRO_GROUP_SHIFT}u);
  for(var i=0u;i<hs.count;i++){
-  let at=(slot*hs.count+i)*${HAIR_DRAW_WORDS}u;
+  let at=slot*${DRAW_STRIDE}+1u+i*${HAIR_DRAW_WORDS}u;
   let rank=draws[at];
   // A simple light that casts no sampled shadow keeps the full visibility the sampling wrote; one that does is traced through the voxels like a scene light.
   if(rank==${HAIR_NO_LIGHT}u||(rank>=directLights.count&&!simpleCastsSampled(rank))){continue;}

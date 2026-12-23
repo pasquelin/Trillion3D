@@ -24,6 +24,7 @@ import {
   strandNodeEntries,
   voxelSetResources,
 } from '../hair/view/engine.ts'
+import { hairDrawStride } from '../hair/visibility/engine.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import { directTiles } from '../../frame/render/directTiles.ts'
@@ -37,7 +38,6 @@ import {
   sampledSamplesForInput,
 } from '../../lighting/lightSampling/parameters.ts'
 import {
-  HAIR_DRAW_WORDS,
   HAIR_MASK_ENTRY,
   HAIR_PARAMS_WORDS,
   HAIR_SAMPLED_BINDING as B,
@@ -284,7 +284,7 @@ export function encodeSampledHair(
   const kept = heldHairOf(rt)
   const samples = sampledSamplesForInput(values, 'hair')
   const count = samples[0] * samples[1]
-  const words = Math.max(nodes.capacity * count * HAIR_DRAW_WORDS, 4)
+  const words = Math.max(nodes.capacity * hairDrawStride(count), 4)
   const draws = ensureDraws(device, held, words)
   const direct = directLightResources(rt)
   const tiles = directTiles()
