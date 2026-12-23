@@ -25,7 +25,7 @@ const brighter = (lit: readonly number[], bare: readonly number[]) => {
   return count
 }
 
-test('strands are lit on a device of ten storage buffers a stage as on one that grants more', async () => {
+test('strands are lit on a device of ten storage buffers a stage as on one that grants more', async (t) => {
   const { held, full } = await runPageOnDawn(
     resolve(import.meta.dirname, 'strandsLitPage.ts'),
     'strandsLit',
@@ -47,8 +47,15 @@ test('strands are lit on a device of ten storage buffers a stage as on one that 
   console.log(
     JSON.stringify({ granted: full.granted, lit: seen.map(({ name, lit }) => [name, lit]) }),
   )
+  // An adapter that grants no more has no image to compare with: the lit strands alone are proved, and the run says so.
+  const compared = full.granted > held.granted
+  if (!compared)
+    t.diagnostic(
+      `COMPARISON SKIPPED: the adapter grants ${full.granted} storage buffers a stage, no more than the held device`,
+    )
   for (const { name, pixels, lit } of seen) {
     assert.ok(lit > 200, `${name}: ${lit} pixels show lit strands`)
-    assertWithinAStep(pixels, full.shots[name]!.pixels, `${name}, ten against ${full.granted}`)
+    if (compared)
+      assertWithinAStep(pixels, full.shots[name]!.pixels, `${name}, ten against ${full.granted}`)
   }
 })
