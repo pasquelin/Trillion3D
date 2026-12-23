@@ -196,11 +196,11 @@ export const hairDrawStride = (count: number) =>
 export const hairDrawsFitting = (asked: number, samples: number, bytes: number) =>
   clamp(Math.floor(bytes / 4 / samples / HAIR_DRAW_WORDS), 1, asked)
 /** `hairDrawStride` of the WGSL expression `count`. */
-export const hairDrawStrideWgsl = (count: string) =>
+export const hairDrawStrideOf = (count: string) =>
   `max(${count}*${HAIR_DRAW_WORDS}u,${HAIR_DRAW_LEAST_WORDS}u)`
 /** The WGSL expression of the first word of draw `i` of sample `sample`, of `count` draws each: where the sampling writes it and the strands' lighting reads it. */
-export const hairDrawAtWgsl = (sample: string, count: string) =>
-  `${sample}*${hairDrawStrideWgsl(count)}+i*${HAIR_DRAW_WORDS}u`
+export const hairDrawAt = (sample: string, count: string) =>
+  `${sample}*${hairDrawStrideOf(count)}+i*${HAIR_DRAW_WORDS}u`
 
 /** The words of a band's window: its first row, one past its last, and the first word of the
  *  identifier plane of a device without the 64-bit word (the samples of the band, in words). */

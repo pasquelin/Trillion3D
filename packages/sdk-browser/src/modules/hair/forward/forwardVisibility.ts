@@ -96,7 +96,7 @@ function makeForward(
       label: `${HAIR_STRANDS_PASS_PREFIX}forward`,
     },
     (allocator) => allocateForward(allocator, layout, capacity, size),
-    extendForward(layout, capacity),
+    extendForward(layout),
   )
 }
 
@@ -134,7 +134,7 @@ function ensureForwardResources(
     return undefined
   }
   made.resources.layout = layout
-  sendForwardParams(device, made.resources, inputs.size, inputs.fullCoverage)
+  sendForwardParams(device, made.resources, inputs.size, inputs.fullCoverage, record.needed)
   return made.resources
 }
 
