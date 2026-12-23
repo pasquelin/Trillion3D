@@ -5,6 +5,7 @@
 import { writeImageRipples } from '../ripples/ripples.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { length3 } from '../../../../../math/src/vector/vector.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
@@ -268,7 +269,7 @@ export function writeWaterParams(
   words[WATER_AT.bounds + 2] = 1 - GUARD_BAND / acrossInCopy
   words[WATER_AT.bounds + 3] = 1 - GUARD_BAND / downInCopy
   // The projection's own scale down the image, whatever way the camera looks: the image is two of its units high.
-  const down = Math.hypot(viewProj[1]!, viewProj[5]!, viewProj[9]!)
+  const down = length3(viewProj[1]!, viewProj[5]!, viewProj[9]!)
   words[WATER_AT.refraction + 2] = 2 / (down * downInCopy)
   words[WATER_AT.refraction + 3] = rt.gpu.hair?.visible ? 1 : 0
   ints[WATER_AT.tiles] = ceilDiv(width, WATER_TILE_PIXELS)
