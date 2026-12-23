@@ -33,3 +33,19 @@ test('a surface without a box is in every image; a hidden one in none', () => {
   assert.ok(surfaceInView({ ...waved, bounds: undefined } as WaterItem, past(1, 1e9)))
   assert.ok(!surfaceInView({ ...waved, hidden: true } as WaterItem, past(1, 0)))
 })
+
+test('a surface moved by more than its waves, past any box known of it, is in every image', () => {
+  const still = sheet(BOX, null),
+    far = past(1, 1e9),
+    node = (fields: object) =>
+      ({ ...still, drawSource: { node: { waves: null, ...fields } } }) as unknown as WaterItem
+  assert.ok(!surfaceInView(still, far))
+  assert.ok(surfaceInView(node({ skeleton: {} }), far), 'bones')
+  assert.ok(surfaceInView(node({ morphTargetInfluences: [1] }), far), 'a morph')
+  assert.ok(surfaceInView(node({ softSource: {} }), far), 'a soft body')
+  assert.ok(!surfaceInView(node({ morphTargetInfluences: [] }), far))
+  const rewritten = { ...still, drawSource: { ...still.drawSource, dynamic: true } } as WaterItem
+  assert.ok(surfaceInView(rewritten, far), 'vertices the page rewrites')
+  const offset = { graph: { outputs: { worldPositionOffset: 1 } } }
+  assert.ok(surfaceInView({ ...still, surface: offset } as unknown as WaterItem, far), 'an offset')
+})
