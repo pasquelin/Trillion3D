@@ -230,12 +230,27 @@ four:
   `casters/rootWords.ts`), arrives cached as dynamic. `shadowCacheMovedVertexPrimitives` (false) has them arrive cached as still ones, their offset invalidating as
   before; `shadowCacheInvalidation` `static` keeps a placement out of the dynamic layer either way.
   Turning the option makes every placement arrive anew, with no cache state in any view.
-- `shadowInvalidateOnLodDelta` (false) marks the pages of a cluster drawn behind the level the view
-  asks (finer one not resident); invalidation waits for the page's turn,
-  `shadowDeferredInvalidationBudget` a frame (-1 all, 0 none; `pagedShadowKeepPages`). A one-page map
-  ignores both, as do coarse pages keeping their dynamic layer. This is the one streaming channel:
-  no box is declared for a cluster entering or leaving residency or a colour tile arriving. Off
-  (default): a cached page keeps its old data (maybe darker patches along page edges) until redrawn.
+- `shadowInvalidateOnLodDelta` (true) marks the pages of a cluster drawn behind the level the view
+  asks (finer one not resident). Such a page waits. The finer group comes in: the residency upload
+  names the coarser cluster (`geometry/dag/finerPages.ts`), its box is declared
+  (`shadowsFollowFiner`), and the waiting pages it touches are drawn again, both layers
+  (`pagedShadowCarryPages`, `pagedShadowKeepPages`): one draw for each arrival that touches the page, so
+  several over a load that brings several levels. Where the finer shapes reach out of the coarser
+  ones, the pages they touch are drawn again too, waiting or not. A mip that leaves the coarser
+  cluster's error is told nothing (`pagedShadowAsksFiner`). Any other page keeps its cache; a still
+  view, its load over, draws nothing again. `shadowDeferredInvalidationBudget` bounds the
+  pages a frame (-1 all, 0 none), those drawn again whole for another reason apart. Turning the
+  setting empties the cache. A one-page map takes its turn instead (`distantWorld.ts`). A frame is
+  told `FINER_PAGES` boxes at most: the clusters of a model that alone pass it are joined in two boxes a
+  placement, the coarser ones' and the finer shapes'; a model with no room left waits for the next frame.
+  A model placed more than `ZONES` times is told by zones of a grid (`casters/placementZones.ts`), never
+  the world for a forest, kept from one arrival to the next (`casters/finerZones.ts`): an arrival reads
+  the zones, and only the placements that changed or joined are read. The first reading is spread, `VISITS`
+  placements a frame, and so are those that join and the placements of smaller models; the arrival is told, and a still view
+  drawn, once it ends. A model that casts nothing is not read. The zones go with the cut that holds the
+  model. This is the one streaming
+  channel: no box for a cluster leaving residency or a colour tile arriving. Off: a cached page
+  keeps the coarser shadow, dark patches on the finer surface among them, until redrawn.
 
 ## Depth of field lowers the maps' resolution
 

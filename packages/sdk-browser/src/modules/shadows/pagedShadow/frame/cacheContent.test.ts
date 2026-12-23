@@ -57,6 +57,10 @@ test('a change of what the pages hold empties the cache once; the first reading 
   assert.equal(follow(), 4, 'the scale of the level of detail, by the streaming quality')
   rt.run.gate.pixelError = 4
   assert.equal(follow(), 5, 'the host’s pixel error, which the casters’ cut divides')
+  rt.context.shadowInvalidateOnLodDelta = false
+  assert.equal(follow(), 6, 'the marks of the pages that lack a level')
+  rt.context.shadowInvalidateOnLodDelta = true
+  assert.equal(follow(), 7, 'turned on, the pages drawn without them are drawn again')
 })
 
 test('a streaming quality hovering at the edge of two steps empties the cache once at most, its step held', () => {

@@ -193,7 +193,7 @@ export function planMapSettings(rt: WebgpuPagesRuntime): PagedShadowMapSettings 
  *  by the plan once the placements are followed (`ask`, `followRoots`) and before the world's change
  *  boxes are read: the light store, each sun reading its own light's revision in it; the shadow
  *  settings' revision, read here (`followShadowSettings`); whether a caster changed (a box
- *  the world declared, or a run of the placements' diff or of their state per view, each of which may
+ *  the world declared, a cluster whose finer group came in, or a run of the placements' diff or of their state per view, each of which may
  *  append a change; the room the list is asked each frame, `reserveCasts`, is none); and the writes of
  *  the texture atlases' texels, which a masked caster's cutout reads (`TileCounters.texelsWritten`:
  *  the tiles served and every host picture copied in, a page's canvas or video included). */
@@ -204,7 +204,10 @@ export function noteShadowMoves(
   const { moves } = sessionMapSettings(rt)
   moves.lights = rt.lights.store
   moves.settings = followShadowSettings(rt)
-  moves.casters = rt.lights.changes.count() > 0 || (!!ask && (ask.diff || ask.state))
+  moves.casters =
+    rt.lights.changes.count() > 0 ||
+    rt.lights.finer.count() > 0 ||
+    (!!ask && (ask.diff || ask.state))
   moves.texels = rt.vis.textures?.residency.tally.texelsWritten() ?? 0
 }
 
