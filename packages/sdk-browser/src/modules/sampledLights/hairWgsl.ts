@@ -30,8 +30,8 @@ import {
   HAIR_NODE_COUNTER_STORED,
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_GROUP_SIZE,
-  hairDrawAtWgsl,
-  hairDrawStrideWgsl,
+  hairDrawAt,
+  hairDrawStrideOf,
 } from '../hair/visibility/engine.ts'
 import { DIRECT_LIGHT_WGSL } from '../../lighting/direct/lightWgsl.ts'
 import { lightStrengthWgsl } from '../../lighting/direct/lightStrengthWgsl.ts'
@@ -72,7 +72,7 @@ export const HAIR_SAMPLED_BINDING = {
   lut: 12,
 } as const
 const b = HAIR_SAMPLED_BINDING
-const DRAW_AT = hairDrawAtWgsl('slot', 'hs.count')
+const DRAW_AT = hairDrawAt('slot', 'hs.count')
 
 const PARAMS_WGSL = wgslBlock(
   'HAIR_SAMPLED_PARAMS_WGSL',
@@ -156,7 +156,7 @@ const HAIR_PART_2 = `  let toLight=light.positionRange.xyz-P;
  }
  let coord=hairCoord[slot];
  // Each rank's high half holds the pixel's x, the second's its y, which one draw alone has a word of its own for.
- if(hs.count==1u){draws[slot*${hairDrawStrideWgsl('hs.count')}+${HAIR_DRAW_WORDS}u]=coord&~${HAIR_COORD_MASK}u;}
+ if(hs.count==1u){draws[slot*${hairDrawStrideOf('hs.count')}+${HAIR_DRAW_WORDS}u]=coord&~${HAIR_COORD_MASK}u;}
  for(var i=0u;i<hs.count;i++){
   let drawn=draw.packed[i];
   let rank=candidateIndex(drawn);

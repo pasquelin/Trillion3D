@@ -1,3 +1,4 @@
+import { storageBufferCap } from '../../session/memory/pools.ts'
 import { readHairStrandsSetting } from '../../../../sdk-core/src/contracts/hairStrandsOptions.ts'
 import { alignUp, ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { ensureSet, type HeldSet } from '../../gpu/core/heldTextures.ts'
@@ -445,7 +446,7 @@ export function lightingSizesOf(
 ): LightingSizes | undefined {
   const stride = alignUp(nodes.capacity, HAIR_NODE_GROUP_SIZE)
   const ranks = alignUp(Math.max(rt.lights.store.count, 1), RANK_STEP)
-  const room = Math.floor((device.limits.maxStorageBufferBindingSize / 4 - ranks) / stride)
+  const room = Math.floor((storageBufferCap(device.limits) / 4 - ranks) / stride)
   if (room < 1) return undefined
   const lights = alignUp(Math.max(count, 1), SLOT_STEP)
   const perBatch = Math.min(lights, room)
@@ -570,8 +571,8 @@ function batchFrameOf(
 /** The volume and the table the sampled lighting reads the strands' samples by, written in place by each image
  *  (`encodeSampledDraws`). */
 type SampledHairArgs = Parameters<typeof encodeHairSamples>
-const sampledVolume = frameRecord({} as NonNullable<SampledHairArgs[6]>)
-const sampledTable = frameRecord({ components: 0 } as SampledHairArgs[7])
+const sampledVolume = frameRecord({} as NonNullable<SampledHairArgs[5]>)
+const sampledTable = frameRecord({ components: 0 } as SampledHairArgs[6])
 
 /** The lights of the strands' samples drawn by the sampled lighting, where its passes are compiled. */
 function encodeSampledDraws(
@@ -579,7 +580,7 @@ function encodeSampledDraws(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
-  { view, nodes, inputs, lutView }: BatchFrame,
+  { view, inputs, lutView }: BatchFrame,
   sampled: boolean,
   voxelized: boolean,
 ) {
@@ -595,8 +596,7 @@ function encodeSampledDraws(
     rt,
     device,
     encoder,
-    nodes,
-    view.viewBlock.buffer,
+    view,
     cam.eye,
     voxelized ? sampledVolume : undefined,
     sampledTable,

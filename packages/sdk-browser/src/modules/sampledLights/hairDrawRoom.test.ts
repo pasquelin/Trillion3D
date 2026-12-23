@@ -36,7 +36,7 @@ function sampledStrands(capacity: number) {
     nodeData: buffer(capacity * HAIR_NODE_DATA_BYTES),
     nodeCounter: buffer(),
     nodeArgs: buffer(),
-  } as unknown as Parameters<typeof encodeSampledHair>[3]
+  }
   const lut = device
     .createTexture({
       size: [4, 4, 4],
@@ -46,13 +46,21 @@ function sampledStrands(capacity: number) {
     })
     .createView()
   const fibre = { lut, sampler: device.createSampler(), components: 0 }
-  const view = buffer(1024)
+  const newView = () =>
+    ({
+      told: new Map(),
+      record: { nodes, needed: capacity },
+      viewBlock: { buffer: buffer(1024) },
+    }) as unknown as Parameters<typeof encodeSampledHair>[3]
+  const main = newView()
   return {
     told,
-    /** The size of the draws' buffer of an image and the lights each sample draws. */
-    image() {
+    newView,
+    /** The size of the draws' buffer of an image of `needed` samples and the lights each sample draws. */
+    image(needed = capacity, view = main) {
+      view.record!.needed = needed
       const encoder = device.createCommandEncoder()
-      const drawn = encodeSampledHair(rt, device, encoder, nodes, view, [0, 0, 0], undefined, fibre)
+      const drawn = encodeSampledHair(rt, device, encoder, view, [0, 0, 0], undefined, fibre)
       return { bytes: drawn.draws.size, draws: drawn.word & 7 }
     },
   }
@@ -60,11 +68,12 @@ function sampledStrands(capacity: number) {
 
 test('the lights drawn for the strands fit the binding of the device: fewer a sample past it, told once', () => {
   const most = hairNodeRoomMost({ maxStorageBufferBindingSize: BINDING })
-  // The most samples the binding holds four draws of, one step past them, those past two and three draws, and the most of all.
-  const four = BINDING / 48
+  // The most samples the binding holds four draws of, one more, those past two and three draws, and the most of all.
+  const step = 65536
+  const four = Math.floor(BINDING / 48 / step) * step
   for (const [capacity, draws] of [
-    [Math.floor(four), 4],
-    [Math.ceil(four), 3],
+    [four, 4],
+    [four + 1, 3],
     [4_000_000, 2],
     [6_000_000, 1],
     [most, 1],
@@ -76,6 +85,22 @@ test('the lights drawn for the strands fit the binding of the device: fewer a sa
     strands.image()
     assert.equal(strands.told.length, draws < 4 ? 1 : 0, 'told once')
   }
+})
+
+test('the lights drawn follow the samples of the image, not the buffers a larger one left', () => {
+  const strands = sampledStrands(6_000_000)
+  assert.equal(strands.image().draws, 1, 'a close view')
+  assert.equal(strands.image(1_000_000).draws, 4, 'the camera back: every light again')
+})
+
+test('two views past the binding by turns are each told once', () => {
+  const strands = sampledStrands(6_000_000)
+  const beside = strands.newView()
+  for (let image = 0; image < 3; image++) {
+    strands.image()
+    strands.image(4_000_000, beside)
+  }
+  assert.equal(strands.told.length, 2)
 })
 
 test('a sample and its four draws take 48 bytes', () => {

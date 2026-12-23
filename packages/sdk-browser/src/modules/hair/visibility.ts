@@ -297,7 +297,9 @@ function acquire(
     tellHairOnce(
       gpu,
       'room',
-      `the image asks room for more than the ${most} compacted samples a pixel's descriptor names and one binding of the device holds: the pixels past them hold none`,
+      forward
+        ? `the instances drawn hold more than the ${most} control points one binding of the device holds: the pieces of strands past them are not drawn`
+        : `the image asks room for more than the ${most} compacted samples a pixel's descriptor names and one binding of the device holds: the pixels past them hold none`,
       fail,
     )
   const demand = imageDemand
