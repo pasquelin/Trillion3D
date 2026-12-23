@@ -26,11 +26,15 @@ const resolved = {} as TranslucentBounceValues
 export const translucentBounceSettings = (rt: WebgpuPagesRuntime) =>
   resolveSettingsStamped(TRANSLUCENT_BOUNCE_RULES, rt.context, resolved)
 
-/** Whether the scene holds anything that reads the volume, in view or not, so that one that comes into view finds it settled: a blended
+/** Whether the scene holds anything that reads the volume, in view or not, so that one that comes into view finds it settled (`volumeRests` says when a water out of view needs none): a blended
  *  surface the transparent pass draws — not one a class move retired (`drawnBlendItems`) —, the fog's cells or a density volume
  *  its module draws (`drawsVolumes`). */
 const hasReaders = (rt: WebgpuPagesRuntime) =>
-  drawnBlendItems(rt.blendState) > 0 || sceneBuildsFogVolume(rt) || drawsVolumes(rt.context)
+  drawnBlendItems(rt.blendState) > 0 || readBesideBlends(rt)
+
+/** Whether something other than a blended surface reads the volume: the fog's cells or a density volume. */
+export const readBesideBlends = (rt: WebgpuPagesRuntime) =>
+  sceneBuildsFogVolume(rt) || drawsVolumes(rt.context)
 
 /** Whether the volume is made this image: the setting is on, the lit image is shown, the view probes cast (their parameters are the
  *  march's, and, where the cache is shared, they own the probe cache the cells read) and the scene holds something that reads it. */
