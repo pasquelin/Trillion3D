@@ -88,6 +88,24 @@ test('water asks no frame out of view, hidden, undrawn or flat, but for its ripp
   assert.equal(await asks(), false, 'its ripples still')
 })
 
+test('each view is read once a frame, however many sheets of water it leaves out', async (t) => {
+  const world = await tickingWorld(t)
+  const sheets = [lake(world), lake(world), lake(world)]
+  for (const sheet of sheets) sheet.waves = world.physics.waterSurface!
+  world.camera.lookAt(0, 3, 40)
+  const frames = lived(world)
+  await frames()
+  const { camera } = world,
+    read = camera.matrixWorld.decompose
+  let reads = 0
+  camera.matrixWorld.decompose = function (...into) {
+    reads++
+    return read.apply(this, into)
+  }
+  assert.equal((await frames()).asks, false)
+  assert.equal(reads, 1)
+})
+
 test('a still view of a world without water is not drawn again', async (t) => {
   const world = drawingWorld(t)
   world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
