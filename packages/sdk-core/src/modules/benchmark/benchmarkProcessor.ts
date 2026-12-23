@@ -6,6 +6,10 @@
 
 const f = Math.fround
 
+/** The pieces a run is timed in, of equal work: about a millisecond each on the index machine, less
+ *  than a busy system leaves a thread the processor for, so that some piece runs whole on it. */
+const PIECES = 16
+
 /** The random stream from `seed`: a linear congruence, each draw a fraction in [0, 1)
  *  from the top 23 bits. */
 function randomStream(seed: number) {
@@ -59,8 +63,8 @@ function crossesTriangle(s: number[], d: number[]) {
 }
 
 /** The ray–triangle test: 200 000 segments between two random points of the sphere of radius 3;
- *  the share that crosses the triangle. */
-function rayTriangle() {
+ *  the share that crosses the triangle; `cut` told at each of its pieces' end. */
+function rayTriangle(cut: () => void) {
   const fraction = randomStream(0x1234)
   const steps = 200000
   const a = [0, 0, 0],
@@ -76,6 +80,7 @@ function rayTriangle() {
       along[k] = b[k] * 3 - start[k]
     }
     if (crossesTriangle(start, along)) hits++
+    if ((i + 1) % (steps / PIECES) === 0) cut()
   }
   return hits / steps
 }
@@ -97,30 +102,57 @@ function juliaIterations(x: number, y: number) {
 }
 
 /** The fractal: the Julia set over 256² points of [-1, 1)²; the mean iterations, and a random
- *  share that keeps the sum from being folded into a constant. */
-function fractal() {
+ *  share that keeps the sum from being folded into a constant; `cut` told at each piece's end. A
+ *  piece takes one row in `PIECES`, so all weigh the same: the set's rows do not. */
+function fractal(cut: () => void) {
   const extent = 256
   let sum = 0
-  for (let py = 0; py < extent; py++)
-    for (let px = 0; px < extent; px++)
-      sum = f(sum + juliaIterations(f(f(f(px / extent) * 2) - 1), f(f(f(py / extent) * 2) - 1)))
+  for (let piece = 0; piece < PIECES; piece++) {
+    for (let py = piece; py < extent; py += PIECES)
+      for (let px = 0; px < extent; px++)
+        sum = f(sum + juliaIterations(f(f(f(px / extent) * 2) - 1), f(f(f(py / extent) * 2) - 1)))
+    cut()
+  }
   return sum / (extent * extent) + Math.random()
 }
 
 /**
- * Runs processor test `method` (0 the ray–triangle test, 1 the fractal) `max(1, trunc(workScale))`
- * times, each run timed alone by `now` (milliseconds): the seconds in all and per run, and a sum of
- * what the runs found, which keeps them from being optimized away.
+ * Runs processor test `method` (0 the ray–triangle test, 1 the fractal) once: the seconds each of
+ * its `PIECES` pieces took by `now` (milliseconds), and what the run found, which keeps it from
+ * being optimized away.
  */
-export function runCpuMethod(method: number, workScale: number, now: () => number) {
-  const test = method === 0 ? rayTriangle : fractal
-  const runs = Math.max(1, Math.trunc(workScale))
-  let total = 0,
-    found = 0
-  for (let i = 0; i < runs; i++) {
-    const start = now()
-    found += test()
-    total += (now() - start) / 1000
+export function runCpuMethod(method: number, now: () => number) {
+  const pieces: number[] = []
+  let at = now()
+  const cut = () => {
+    const end = now()
+    pieces.push((end - at) / 1000)
+    at = end
   }
-  return { total, normalized: total / runs, found }
+  const found = (method === 0 ? rayTriangle : fractal)(cut)
+  return { pieces, found }
+}
+
+/** What reads the step of a clock: this many changes of it, or two and `STEP_MILLISECONDS` of it, and
+ *  this many readings of one that hardly moves. */
+const STEP_CHANGES = 8
+const STEP_MILLISECONDS = 5
+const STEP_READINGS = 1e7
+
+/** The step of the clock `now` (milliseconds), in seconds: its least change, read until it changed
+ *  enough — two steps of a coarse one, the thread taken away during one change read by the other.
+ *  `Infinity` for a clock that stands still. */
+export function clockStep(now: () => number) {
+  const opened = now()
+  let at = opened,
+    least = Infinity,
+    changes = 0
+  for (let reading = 0; reading < STEP_READINGS && changes < STEP_CHANGES; reading++) {
+    const next = now()
+    if (next === at) continue
+    least = Math.min(least, next - at)
+    at = next
+    if (++changes > 1 && at - opened >= STEP_MILLISECONDS) break
+  }
+  return least / 1000
 }

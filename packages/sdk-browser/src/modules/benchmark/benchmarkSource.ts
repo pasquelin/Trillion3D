@@ -1,6 +1,6 @@
 import {
-  keptRecord,
   keptResult,
+  nextRecord,
   type HardwareBenchmarkResult,
 } from '../../../../sdk-core/src/modules/benchmark/benchmarkResult.ts'
 import { moduleOff } from '../../../../sdk-core/src/contracts/errorCodes.ts'
@@ -26,21 +26,26 @@ export interface HardwareBenchmarkOptions {
 }
 
 /** Where the world's quality finds the benchmark: the result kept for the world's adapter, and a
- *  run, which keeps what it finds — or, asked with `found` (the run `'auto'` makes), takes what the
- *  measure of the adapter it waited for just found on another device, measuring nothing, and
- *  measures only once the world's first image is shown. A run that cannot start (the module off,
+ *  run, which keeps what it finds — or, asked with `known` (the run `'auto'` makes), measures only
+ *  once the world's first image is shown, and nothing where a result is there by then: the one the
+ *  world knows (`known`), kept or not, the one kept for its adapter, or what the measure of the
+ *  adapter it waited for just found on another device. A run that cannot start (the module off,
  *  the world disposed) throws as it is asked: `'auto'` knows then that none measures, before the
  *  world's first image. */
 export type QualityBenchmark = {
   saved(): Promise<HardwareBenchmarkResult | null>
-  run(options?: HardwareBenchmarkOptions, found?: boolean): Promise<HardwareBenchmarkResult>
+  run(
+    options?: HardwareBenchmarkOptions,
+    known?: () => HardwareBenchmarkResult | null,
+  ): Promise<HardwareBenchmarkResult>
 }
 
-/** What a result is kept in: the origin's local storage where the page grants it. */
-type ResultStore = Pick<Storage, 'getItem' | 'setItem'>
+/** What a result is kept in: the origin's local storage where the page grants it; and the page's
+ *  `visit`, a name no other has, under which a result is left to confirm (`nextRecord`). */
+type ResultStore = Pick<Storage, 'getItem' | 'setItem'> & { readonly visit: string }
 
 /** Where a result is kept between visits, under this key: one record, its version and adapter
- *  with it (`keptRecord`). */
+ *  with it (`nextRecord`). */
 const STORE = 'trillion3d.hardwareBenchmark'
 
 /**
@@ -51,6 +56,7 @@ const STORE = 'trillion3d.hardwareBenchmark'
 export function createPageStore(): () => ResultStore {
   const memory = new Map<string, string>()
   const store: ResultStore = {
+    visit: String(Math.random()),
     getItem(key) {
       try {
         const kept = globalThis.localStorage?.getItem(key)
@@ -70,6 +76,15 @@ export function createPageStore(): () => ResultStore {
     },
   }
   return () => store
+}
+
+/** What `store` holds, `null` where it holds nothing, refuses or holds no record. */
+function held(store: ResultStore | null): unknown {
+  try {
+    return JSON.parse(store?.getItem(STORE) ?? 'null')
+  } catch {
+    return null
+  }
 }
 
 /** The page's own store, shared by its worlds. */
@@ -107,7 +122,8 @@ type MeasureNeeds = {
 /**
  * One measure on `drawing`, stopped by `stopped`, once the measure of the adapter before it ended
  * (`before`): it waits for the device's work to finish, fetches its code, runs the benchmark on
- * that device and keeps its result for the adapter (`createPageStore`). A store that refuses keeps nothing.
+ * that device and keeps its result for the adapter (`createPageStore`), left
+ * to confirm where it takes a second visit (`nextRecord`). A store that refuses keeps nothing.
  */
 async function measureOn(
   { drawing, store, load, found }: MeasureNeeds,
@@ -134,8 +150,10 @@ async function measureOn(
   stopped.throwIfAborted()
   // An adapter the device does not state is kept for none: it could be any other one (`GpuCaps.adapter`).
   if (adapter === undefined) return result
+  const into = store()
   try {
-    store()?.setItem(STORE, JSON.stringify(keptRecord(result, adapter)))
+    const record = into && nextRecord(result, adapter, held(into), into.visit)
+    into?.setItem(STORE, JSON.stringify(record))
   } catch {
     /* A store that refuses the record keeps nothing: the next visit measures again. */
   }
@@ -209,9 +227,10 @@ export function benchmarkLife(state: () => ModuleState, disposed: () => boolean)
  * module is off, waits on the measure of its device (`measureOf`, one at a time on an adapter whichever world
  * asks) under the world's own stop, which refuses it at once wherever the measure stands; the
  * measure goes on while another world waits on it, and is stopped once none does. The run
- * `'auto'` makes (`found`) starts once the world's first image is shown (`shown`) and its page is
+ * `'auto'` makes (`known`) starts once the world's first image is shown (`shown`) and its page is
  * shown: the compiles that image waited for are done, while those asked after it and the
- * streaming's fills may still run beside it.
+ * streaming's fills may still run beside it. It takes the result the world
+ * knows by then, else the one kept for the adapter, and measures nothing.
  */
 function pageBenchmark(
   device: () => Promise<GPUDevice | undefined>,
@@ -221,20 +240,18 @@ function pageBenchmark(
   store: () => ResultStore | null = pageStore,
   load = loadRun,
 ): QualityBenchmark {
+  /** The result kept for the adapter of `drawing`, `null` without one. */
+  const keptFor = (drawing: GPUDevice | undefined) => {
+    if (!drawing || signal.aborted) return null
+    // No result is read for an adapter the device does not state: it would be every unknown adapter's.
+    const { adapter } = gpuCapsOf(drawing)
+    if (adapter === undefined) return null
+    const from = store()
+    return keptResult(held(from), adapter, from?.visit)
+  }
   return {
-    async saved() {
-      const drawing = await device()
-      if (!drawing || signal.aborted) return null
-      // No result is read for an adapter the device does not state: it would be every unknown adapter's.
-      const { adapter } = gpuCapsOf(drawing)
-      if (adapter === undefined) return null
-      try {
-        return keptResult(JSON.parse(store()?.getItem(STORE) ?? 'null'), adapter)
-      } catch {
-        return null
-      }
-    },
-    run(options, found) {
+    saved: async () => keptFor(await device()),
+    run(options, known) {
       // A world disposed refuses with its own end, whatever its module then reads.
       signal.throwIfAborted()
       // Refused while the module is off, before the device is waited for; this world's wait
@@ -242,17 +259,21 @@ function pageBenchmark(
       const stopped = AbortSignal.any([signal, life.signal()])
       return (async () => {
         const drawing = await waited(device(), stopped)
-        if (found) {
+        if (known) {
           await waited(shown(), stopped)
           // Nor on a page hidden meanwhile, whose throttled frames would skew what is kept.
           await pageShown(stopped)
+          // Found while it waited, by a run the page asked: the machine, which now draws the
+          // world, is not measured again, nor a worse index kept for the next visits.
+          const kept = known() ?? keptFor(drawing)
+          if (kept) return kept
         }
         // One measure at a time for an adapter, whichever world asks: a second world on the same
         // device waits on the first one's, the last to leave it stopping it; one on another device
         // measures on its own after it — or takes what that one found, where its run takes it and
         // the adapter is stated: a result is never another unknown adapter's.
         const key = (drawing && gpuCapsOf(drawing).adapter) || ''
-        const needs = { drawing, store, load, found: !!found && key !== '' }
+        const needs = { drawing, store, load, found: !!known && key !== '' }
         const measure = measureOf(key, needs, options)
         return waitShared(measure, stopped, () => measure.stop.abort(ABANDONED))
       })()
