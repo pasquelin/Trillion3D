@@ -62,29 +62,30 @@ function createViewPlanes() {
 /** The box of a mesh in the world, rewritten by each one asked. */
 const box = new Float64Array(BOX_VALUES)
 
-/** Whether the frustum `planes` meets the box of `mesh`, grown by `reach` metres each way. */
-function meets(planes: Float64Array, mesh: Mesh, reach: number) {
+/** Whether the frustum `planes` meets the box of `mesh`, grown by `reach` metres each way, and by
+ *  `floor` metres down. */
+function meets(planes: Float64Array, mesh: Mesh, reach: number, floor: number) {
   const local = mesh.localBounds()
   if (!local) return false
   readHostBox(local, box, 0)
   boxTransform(box, 0, box, 0, resolveCameraWorld(mesh).matrixWorld.elements)
   for (let k = 0; k < BOX_VALUES; k++) box[k] += k < 3 ? -reach : reach
+  box[1] -= floor
   return !frustumExcludesBox(planes, box[0], box[1], box[2], box[3], box[4], box[5])
 }
 
 /** How the water asked about moves its meshes: whether its waves do, whether a thin water moves, by
- *  them or by its ripples, and how far the waves carry a point (`reachOf`). Rewritten by each ask. */
-const moved = { waved: false, thin: false, reach: 0 }
+ *  them or by its ripples, how far the waves carry a point (`reachOf`), and how far under a thin
+ *  water its light patterns reach (`thinWaterCausticsDepth`). Rewritten by each ask. */
+const moved = { waved: false, thin: false, reach: 0, floor: 0 }
 
 /** Whether the frustum `planes` meets a visible one of `meshes` that moves (`moved`). */
 function shows(planes: Float64Array, meshes: ReadonlySet<Mesh>) {
-  for (const mesh of meshes)
-    if (
-      (isThin(mesh) ? moved.thin : moved.waved) &&
-      rootedUnder(mesh, null, true) &&
-      meets(planes, mesh, moved.reach)
-    )
-      return true
+  for (const mesh of meshes) {
+    const thin = isThin(mesh)
+    if (!(thin ? moved.thin : moved.waved) || !rootedUnder(mesh, null, true)) continue
+    if (meets(planes, mesh, moved.reach, thin ? moved.floor : 0)) return true
+  }
   return false
 }
 
@@ -93,7 +94,8 @@ function shows(planes: Float64Array, meshes: ReadonlySet<Mesh>) {
  * (`../../physics/worldPhysics.ts`). A mesh that holds the water's surface moves by its waves, and
  * a thin water by its fine ripples too — the light patterns on its floor follow either —; a thin
  * water nothing draws, its module or its setting off, does not. It is seen where the frustum of the
- * main view, or of a view beside it, meets its box, grown by what the waves carry it. Asked at each
+ * main view, or of a view beside it, meets its box, grown by what the waves carry it and down to
+ * the floor its light patterns fall on. Asked at each
  * frame of a world of water alone: a view's planes are read once, whatever its meshes, and what reads
  * them is made by the first ask.
  */
@@ -113,6 +115,7 @@ export function createWaterSight({ canvas, camera, views, switches }: SightedWor
     moved.waved = waved
     moved.thin = thinMoves
     moved.reach = reachOf(waveModel)
+    moved.floor = thinWater.get('thinWaterCaustics') ? thinWater.get('thinWaterCausticsDepth') : 0
     if (shows(planesOf(camera(), canvas, views.mainRect()), meshes)) return true
     for (const sight of views.sights())
       if (shows(planesOf(sight.camera, sight.canvas, sight.viewport), meshes)) return true
