@@ -51,9 +51,10 @@ world: the running session's drawn time, whose waves buoyancy reads, else the se
 alone (`runWater`), the world clock's seconds times the simulation's scale. A session that opens takes
 that time on, and leaves its own as it ends. `waterFrame` asks the next frame while a view shows the
 water move (`modules/water/sight/waterSight.ts`: a drawn mesh, in a frustum, with a crest or ripples that
-slide). That code is the `waterSight` family, which the first frame of a world that holds water
-fetches; until it lands, `waterSightOf` (`worldParts.ts`) says the water is seen, so the first image
-moves it. The frustum is a view's, or the one a planar reflection the main view sees is drawn from, cut
+slide). That code is the `waterSight` family, which the first frame of a world whose water moves
+(`waterMoves`, `modules/water/world/moves.ts`: a crest, or a thin water whose ripples slide) fetches;
+until it lands, or while it is refused, `waterSightOf` (`worldParts.ts`) says that water is seen, so
+the first image moves it. A water nothing moves asks no frame and fetches nothing. The frustum is a view's, or the one a planar reflection the main view sees is drawn from, cut
 at its plane (`Engine.mirrorSight`, `planarReflections/mirrorSight.ts`). A mesh that casts counts out of every view while the shadows run, a shown light casts and one of its
 materials does (`materialCasts`); an instanced mesh counts in each view while it shows a placement.
 The time the page reads runs at each frame lived, asked or not (`WaterSurface._ahead`). The waves and

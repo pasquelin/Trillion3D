@@ -23,6 +23,7 @@ import {
 import { worldDiagnostic } from './handles.ts'
 import { worldPools } from './budget.ts'
 import { rangeStores } from '../../geometry/cluster/rangeStore.ts'
+import { waterMoves } from '../../modules/water/world/engine.ts'
 import { createWorldPhysics, type WaterSight } from '../../physics/engine.ts'
 import { families } from '../host/families.ts'
 import { worldSwitches, type WorldSwitches } from './switches.ts'
@@ -241,12 +242,14 @@ type SightedWorld = Parameters<
   NonNullable<ReturnType<typeof families.waterSight.get>>['createWaterSight']
 >[0]
 
-/** Whether a view shows the world's water move, by the water's sight, fetched by the first ask — a
- *  frame that holds water. Until it lands the water is seen: it moves in every image, the first
- *  among them, and asks the next frame. */
+/** Whether a view shows the world's water move: never where nothing moves it (`waterMoves`), which
+ *  leaves the world at rest and fetches nothing; else by the water's sight, fetched by the first ask.
+ *  Until it lands, or while it is refused, water that moves is seen: it moves in every image, the
+ *  first among them, and asks the next frame. */
 function waterSightOf(world: SightedWorld): WaterSight {
   let sight: WaterSight | undefined
   return (meshes, surface) => {
+    if (!waterMoves(meshes, surface.crest, world.switches)) return false
     sight ??= families.waterSight.get()?.createWaterSight(world)
     return sight?.(meshes, surface) ?? true
   }

@@ -1,14 +1,8 @@
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
-import { isWaterGraph } from '../../../../../sdk-core/src/world/material/graph/outputs.ts'
 import { shadowsRun } from '../../shadows/world/engine.ts'
 import { CAUSTIC_LEAST_FALL } from '../world/causticSun.ts'
+import { isThin, materialCasts, thinRipples } from '../world/moves.ts'
 import type { InstancedMesh } from '../../../../../sdk-core/src/world/object/instancedMesh.ts'
-import {
-  asksTransparentShadow,
-  castsFrosted,
-  castsIntoMaps,
-} from '../../../materials/surface/transparentShadow.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Waves } from '../../../../../sdk-core/src/fluids/waves.ts'
 import { BOX_VALUES, boxTransform } from '../../../../../math/src/geometry/box.ts'
@@ -50,10 +44,6 @@ type SightedWorld = {
 /** A far and a near plane no point fails. */
 const ANY_DEPTH = [0, 0, 0, 1, 0, 0, 0, 1]
 
-const isThinWater = (material: Material) => isWaterGraph(material.graph?.outputs)
-const isThin = ({ material }: Mesh) =>
-  Array.isArray(material) ? material.some(isThinWater) : isThinWater(material)
-
 /** How far the waves carry a point from its place at rest, metres. */
 function reachOf(waves: Waves) {
   let reach = 0
@@ -79,13 +69,6 @@ function createViewEye() {
     return eye
   }
 }
-
-/** Whether `material` casts a shadow: into the shadow maps (`castsIntoMaps`), or by its transparency
- *  (`asksTransparentShadow`). A thin water casts none. */
-const materialCasts = (material: Material) =>
-  !isThinWater(material) &&
-  (castsIntoMaps({ transparent: material.transparent, frosted: castsFrosted(material) }) ||
-    asksTransparentShadow(material))
 
 /** Whether a mesh has a placement drawn: an instanced one, one it shows (`setVisibleAt`). */
 function placed(mesh: Mesh) {
@@ -179,8 +162,10 @@ function mirrored(
  * frame of a world of water alone: a view's planes are read once, whatever its meshes, and what reads
  * them is made by the first ask.
  *
- * THE `waterSight` FAMILY (`session/host/families.ts`), fetched by the first frame of a world of
- * water that asks (`waterSightOf`, `session/world/worldParts.ts`): no other world downloads it.
+ * Asked of water something moves alone (`waterMoves`).
+ *
+ * THE `waterSight` FAMILY (`session/host/families.ts`), fetched by the first frame of a world whose
+ * water may move (`waterSightOf`, `session/world/worldParts.ts`): no other world downloads it.
  */
 export function createWaterSight(world: SightedWorld): WaterSight {
   const { canvas, state, runtime, views, switches } = world
@@ -188,10 +173,6 @@ export function createWaterSight(world: SightedWorld): WaterSight {
   const engine = () => runtime.explorer?.engine,
     sunFall = createSunFall(engine)
   let eyeOf: ReturnType<typeof createViewEye> | undefined
-  const rippling = () =>
-    thinWater.get('thinWaterRipples') &&
-    thinWater.get('thinWaterRipplesStrength') > 0 &&
-    thinWater.get('thinWaterRipplesSpeed') > 0
   const thinDrawn = () => switches.held.waterGate?.drawn !== false && thinWater.get('thinWater')
   const shadowed = () =>
     shadowsRun(switches.held) && switches.families.shadows.get('shadowQuality') > 0
@@ -203,8 +184,7 @@ export function createWaterSight(world: SightedWorld): WaterSight {
     const { waveModel } = surface
     moved.waved = waveModel.crest > 0
     moved.thin = thinDrawn()
-    moved.rippling = moved.thin && rippling()
-    if (!moved.waved && !moved.rippling) return false
+    moved.rippling = thinRipples(switches)
     if (moved.waved && shadowed() && castBy(meshes, surface) && lightCasts(runtime.lightsAhead()))
       return true
     eyeOf ??= createViewEye()
