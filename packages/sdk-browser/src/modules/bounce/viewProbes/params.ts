@@ -1,8 +1,10 @@
 import { DEG2RAD } from '../../../../../math/src/constants.ts'
+import { gcd } from '../../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { VIEW_PROBE_CONSTANTS as C } from '../../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { packDoubles } from '../../../../../math/src/float/splitDouble.ts'
+import { BLUE_NOISE_VOLUME } from '../../../gpu/noise/blueNoiseSource.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../../gpu/core/writeChanged.ts'
@@ -14,6 +16,17 @@ import { type ViewProbeImage, viewProbeFlags } from './modeFlags.ts'
 
 /** The most a ray's intensity may be held to: the composite quantises it to a whole number, so a larger bound would only coarsen the step. */
 const MAX_RAY_INTENSITY_CEILING = 100000
+
+/** The index the image `view` draws a sequence of `length` at where a probe is traced once in `period` images: the view's own, each period begun
+ *  the first step past it that shares no divisor with `length`. A probe meets the sequence once in a period: by the view's index it met the
+ *  same few of it for ever wherever the two share one — two directions of eight at a period of four — and a small lamp stood in them or not
+ *  (#1663). Every probe traced at every image, the view's index. */
+function turnOf(view: number, period: number, length: number) {
+  if (period <= 1) return view
+  let step = period
+  while (gcd(step, length) > 1) step++
+  return (view % period) + Math.floor(view / period) * step
+}
 
 /** The words of the parameters that are the image's and the probes' shapes: the size, the grid, the mode, the counts. */
 function putWords(
@@ -36,12 +49,18 @@ function putWords(
   const lighting = values.randomLightingFrozenFrame
   let fixed = lighting >= 0 ? lighting : stateIndex
   if (jitterIndex >= 0) fixed = jitterIndex
-  const jitter = fixed >= 0 ? fixed : view
+  const { tracePeriod } = settings
+  const directions = values.viewProbeMaxRayDirections
+  const jitter = fixed >= 0 ? fixed : turnOf(view, tracePeriod, directions)
   putVec4(words, at.size, geometry.width, geometry.height, geometry.tile, view)
   putVec4(
     words,
     at.frames,
-    lighting >= 0 ? lighting : stateIndex >= 0 ? stateIndex : view,
+    lighting >= 0
+      ? lighting
+      : stateIndex >= 0
+        ? stateIndex
+        : turnOf(view, tracePeriod, BLUE_NOISE_VOLUME.depth),
     // The images the near occlusion is held over where the light's are lengthened for its fewer rays (`settledFrames`): read there alone.
     settings.guidedRays > 0 ? settings.occlusionFramesAccumulated : 0,
     lighting >= 0 ? lighting : view,
@@ -57,14 +76,7 @@ function putWords(
     image.history && settings.tracePeriod > 1 ? settings.tracePeriod : 0,
     settings.guidedRays,
   )
-  putVec4(
-    words,
-    at.mode,
-    0,
-    0,
-    viewProbeFlags(settings, image),
-    jitter % values.viewProbeMaxRayDirections,
-  )
+  putVec4(words, at.mode, 0, 0, viewProbeFlags(settings, image), jitter % directions)
   putVec4(
     words,
     at.counts,
