@@ -15,6 +15,7 @@ export {
   cloudShadowMapAsked,
   cloudSkyMapAsked,
   debugViewsWanted,
+  displayViewsWanted,
   eyeMarkAsked,
   globalFieldStatsAsked,
   lightGridMode,
