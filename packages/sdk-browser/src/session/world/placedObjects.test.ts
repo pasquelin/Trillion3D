@@ -1,7 +1,7 @@
 // A page places a planar reflection, a cube capture and a fog sphere in a world's scene (`object.planarReflection`, `object.cubeCapture`, `object.fogSphere`): each shown node is its session's
 // object, placed by the node's world matrix, its settings over the defaults, written again as they change; hidden or gone, it is
 // removed; one its store refuses is said once and holds none.
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -9,6 +9,8 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { PlanarReflection } from '../../../../sdk-core/src/world/object/placedObjects.ts'
 import { worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
+import { until as eventually } from '../../geometry/streaming/eventually.fixture.ts'
+import { QUIET_MS } from './quietWindow.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { running } from './restyle.fixture.ts'
 
@@ -81,30 +83,53 @@ test('a placed node moved in a scene that holds nothing else is placed where it 
   await until(world, ({ fogs }) => fogs[0]?.matrix[12] === 3)
 })
 
+/** The timers `t`'s world arms of at most its quiet window (`later`, `quietWindow.ts`): those not
+ *  fired yet, and how many were armed. */
+function quietTimers(t: TestContext) {
+  const { setTimeout: arm, clearTimeout: letGo } = globalThis
+  const timers = { waiting: new Set<unknown>(), armed: 0 }
+  t.mock.method(globalThis, 'setTimeout', (run: () => void, ms = 0) => {
+    const timer = arm(() => (timers.waiting.delete(timer), run()), ms)
+    if (ms <= QUIET_MS) {
+      timers.waiting.add(timer)
+      timers.armed++
+    }
+    return timer
+  })
+  t.mock.method(globalThis, 'clearTimeout', (timer: NodeJS.Timeout) => {
+    timers.waiting.delete(timer)
+    letGo(timer)
+  })
+  return timers
+}
+
 test('a mirror that moved asks a frame more, whose step reads what it shows; a still one none', async (t) => {
+  const timers = quietTimers(t)
   const world = engineWorld(t)
   const mirror = object.planarReflection()
   world.scene.add(mirror, object.mesh(geometry.box(4, 0.1, 4), material.meshStandard()))
   await until(world, ({ planar }) => planar.length > 0)
-  for (let frame = 0; frame < 3; frame++) await running(world, () => true)
   const session = world.runtime.explorer!,
     { invalidate } = session
   let asked = 0
   session.invalidate = () => void (asked++, invalidate())
-  // A timer of the world's asks a frame of its own now and then (`later`, `quietWindow.ts`), never at
-  // each: a still mirror asks none once a frame asks none.
-  const none = async () => {
-    const before = asked
+  // The world takes its box as still by a timer, which asks a frame of its own: the asks are counted
+  // once the last such timer fired and a frame armed none and asked none.
+  let calm = false
+  for (let frame = 0; frame < 20 && !calm; frame++) {
+    await eventually(() => !timers.waiting.size)
+    const before = [timers.armed, asked].join()
     await running(world, () => true)
-    return asked === before
+    calm = [timers.armed, asked].join() === before
   }
-  let still = false
-  for (let frame = 0; frame < 10 && !still; frame++) still = await none()
+  assert.ok(calm, 'the world comes to rest')
+  asked = 0
+  for (let frame = 0; frame < 3; frame++) await running(world, () => true)
+  const still = asked
   mirror.position.y = 1
   const moved = asked
   await until(world, ({ planar }) => planar[0]?.matrix[13] === 1)
-  assert.ok(still, 'a still mirror asks none')
-  assert.ok(asked > moved, 'the frame that read its move asked one more')
+  assert.deepEqual([still, asked - moved], [0, 1])
 })
 
 test('a placed node its store refuses is said once and holds no object; a copy is a node of its kind with its settings', async (t) => {
