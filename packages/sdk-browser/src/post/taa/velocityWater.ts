@@ -24,6 +24,7 @@ export function waterPrograms(
       { binding: B.depth, visibility, texture: { sampleType: 'depth' } },
       { binding: B.tiles, visibility, buffer: { type: 'read-only-storage' } },
       { binding: B.args, visibility, buffer: { type: 'read-only-storage' } },
+      { binding: B.view, visibility, buffer: { type: 'uniform' } },
     ],
   })
   const pipeline = device.createPipelineLayout({ bindGroupLayouts: [layout, waterLayout] })
@@ -63,11 +64,13 @@ export interface WaterVelocityTiles {
   readonly tileList: GPUBuffer
   readonly tileArgs: GPUBuffer
   readonly tileDispatch: GPUBuffer
+  /** The water's uniform. */
+  readonly params: GPUBuffer
 }
 
 /** The thin water's patch of the vectors (`encodeWater`): the group of its depth and tiles, kept for
- *  the view it names — made again where the depth moved, the tiles' buffers with it. None while its program compiles
- *  (`landedStage`): the water's texels keep the surfaces' own vectors meanwhile. */
+ *  the view it names — made again where the depth moved, the tiles' buffers with it. While the program over the tiles
+ *  compiles, or where none asked it yet, the one over the view writes the same vectors. */
 export function waterPatch(
   device: GPUDevice,
   { water, waterTiles, waterLayout }: ReturnType<typeof waterPrograms>,
@@ -89,13 +92,13 @@ export function waterPatch(
             { binding: WATER_VELOCITY_BINDINGS.depth, resource: waterDepth },
             { binding: WATER_VELOCITY_BINDINGS.tiles, resource: { buffer: tiles.tileList } },
             { binding: WATER_VELOCITY_BINDINGS.args, resource: { buffer: tiles.tileArgs } },
+            { binding: WATER_VELOCITY_BINDINGS.view, resource: { buffer: tiles.params } },
           ],
         })
         depthOver = waterDepth
       }
-      if (!listed) return dispatchPatch(steps, landedStage(water), group, depthGroup, last)
-      const pipeline = landedStage(waterTiles())
-      if (!pipeline) return
+      const pipeline = listed && waterTiles().ready ? waterTiles().get() : undefined
+      if (!pipeline) return dispatchPatch(steps, landedStage(water), group, depthGroup, last)
       const compute = steps.pass(PASS)
       compute.setPipeline(pipeline)
       compute.setBindGroup(0, group)

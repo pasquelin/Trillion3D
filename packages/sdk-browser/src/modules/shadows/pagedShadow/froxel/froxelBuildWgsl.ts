@@ -31,23 +31,22 @@ export const FROXEL_SCENE_BINDING = 3
 const PIXEL_AT = 'vec2i(froxelGrid.viewRectMin+pixel)'
 
 /** Whether a pixel of depth `deviceZ` has a froxel: it is not the infinitely far, and, in the water's
- *  build, the water drew over it. */
+ *  build, the water stands before the scene there (`froxelWaterAt`). */
 const seen = (water: boolean) =>
-  water
-    ? `(deviceZ!=0.0||froxelGrid.isOrtho!=0u)&&deviceZ!=textureLoad(froxelScene,${PIXEL_AT},0)`
-    : 'deviceZ!=0.0||froxelGrid.isOrtho!=0u'
+  water ? `froxelWaterAt(deviceZ,${PIXEL_AT})` : 'deviceZ!=0.0||froxelGrid.isOrtho!=0u'
 
 /** The build of the froxels of the depth; with `water`, of the froxels of the thin water's
- *  surface: the depth read is the scene's with the water drawn into it, and a pixel has a froxel
- *  only where the water drew over it, its depth differing from the scene's (`froxelScene`,
- *  `FROXEL_SCENE_BINDING`), as the pixel marking tells the water's surface (`pagedShadowMarkWater`). */
+ *  surface: the depth read is the water's (`waterDepthMarked`), and a pixel has a froxel only where it is
+ *  nearer than the scene's (`froxelScene`, `FROXEL_SCENE_BINDING`), as the pixel marking tells the water's
+ *  surface (`pagedShadowMarkWater`): away from the water's tiles that depth holds nothing, or water the
+ *  scene hides. */
 export const froxelBuildWgsl = (water: boolean) =>
   wgslProgram(
     /* wgsl */ `
 @group(0) @binding(0) var froxelDepth:texture_depth_2d;
 @group(0) @binding(1) var<uniform> froxelGrid:PagedShadowFroxelGrid;
 @group(0) @binding(2) var<storage,read_write> froxelList:array<atomic<u32>>;
-${water ? `@group(0) @binding(${FROXEL_SCENE_BINDING}) var froxelScene:texture_depth_2d;\n` : ''}var<workgroup> tileSlices:array<i32,${FROXEL_TILE_SIZE * FROXEL_TILE_SIZE}>;
+${water ? `@group(0) @binding(${FROXEL_SCENE_BINDING}) var froxelScene:texture_depth_2d;\n// The water stands before the scene: nearer, never merely apart.\nfn froxelWaterAt(deviceZ:f32,at:vec2i)->bool{return deviceZ>textureLoad(froxelScene,at,0);}\n` : ''}var<workgroup> tileSlices:array<i32,${FROXEL_TILE_SIZE * FROXEL_TILE_SIZE}>;
 @compute @workgroup_size(${FROXEL_TILE_SIZE},${FROXEL_TILE_SIZE})
 fn ${FROXEL_BUILD_ENTRY}(@builtin(workgroup_id) tile:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
  let pixel=tile.xy*${FROXEL_TILE_SIZE}u+local.xy;

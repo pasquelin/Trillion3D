@@ -10,7 +10,12 @@ import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts
 import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import type { PagedShadowMarkingFrame } from '../markingPass.ts'
 import { markingView, oneBinFrame, recordingMarking } from '../markingRecorder.fixture.ts'
-import { FROXEL_ARGS_ENTRY, FROXEL_BUILD_ENTRY, FROXEL_SCENE_BINDING } from './froxelBuildWgsl.ts'
+import {
+  FROXEL_ARGS_ENTRY,
+  FROXEL_BUILD_ENTRY,
+  FROXEL_SCENE_BINDING,
+  froxelBuildWgsl,
+} from './froxelBuildWgsl.ts'
 import { FROXEL_MARK_ENTRY } from './froxelMarkWgsl.ts'
 
 const FROXEL_STEPS = [FROXEL_BUILD_ENTRY, FROXEL_ARGS_ENTRY, FROXEL_MARK_ENTRY]
@@ -140,4 +145,22 @@ test('with no page marked for the view, no froxel kernel runs, whatever water wa
   const m = await marking({ shadowMarkPixelPages: false, shadowMarkPagesUseFroxels: true })
   assert.deepEqual(await m.encode(true), [])
   assert.equal(m.grids().length, 0, 'no froxel buffer made')
+})
+
+test('a pixel has a water froxel where the water is nearer than the scene alone, in an orthographic view too', () => {
+  const water = froxelBuildWgsl(true)
+  assert.ok(water.includes('if(froxelWaterAt(deviceZ,'), 'the build asks it')
+  const [, told] = /fn froxelWaterAt\(deviceZ:f32,at:vec2i\)->bool\{return (.*);\}/.exec(water)!
+  assert.ok(!told!.includes('isOrtho'), 'the same rule in both views')
+  const seen = new Function(
+    'deviceZ',
+    'scene',
+    `return ${told!.replace('textureLoad(froxelScene,at,0)', 'scene')}`,
+  ) as (deviceZ: number, scene: number) => boolean
+  assert.equal(seen(0.5, 0.2), true, 'the water before the scene')
+  assert.equal(seen(0.2, 0.2), false, 'the scene on the tiles of the water')
+  assert.equal(seen(0.1, 0.2), false, 'water behind a hill')
+  assert.equal(seen(0, 0.2), false, 'away from the tiles')
+  assert.equal(seen(0, 0), false, 'the sky, whose depth an orthographic view does not leave out')
+  assert.ok(!froxelBuildWgsl(false).includes('froxelScene'), 'the build of the scene reads none')
 })
