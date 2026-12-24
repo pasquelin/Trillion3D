@@ -28,7 +28,7 @@ const LABEL = 'Trillion3D reflection views'
 const FRAGMENT = 2
 
 /** The layouts, the uniform of the render pixels a display pixel spans and the two pipelines, once a device. */
-export const reflectionViewPrograms = oncePerDevice((device: GPUDevice) => {
+const reflectionViewPrograms = oncePerDevice((device: GPUDevice) => {
   const texture = (binding: number, sampleType: GPUTextureSampleType = 'uint') => ({
     binding,
     visibility: FRAGMENT,

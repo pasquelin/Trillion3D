@@ -12,7 +12,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 import { valid } from '../../gpu/core/wgslNames.fixture.ts'
 import { createReflectionGrids } from './grids.ts'
-import { encodeReflectionDebug, reflectionViewPrograms } from './debugView.ts'
+import { encodeReflectionDebug } from './debugView.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { gpuDeviceLedgerOf, installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { namesNoSession, sessionHandle } from '../../gpu/core/sessionHandle.ts'
@@ -90,11 +90,8 @@ test('the view of the histories tells a history handed on by its words, the ones
   assert.deepEqual(painted(run, true), [0, 0, 0, 0], 'none: the image shows')
 })
 
-/** A session's image of the view `diagnostic` over a view of 8 × 4 pixels whose reflections traced the front surface or not (`front`): the
- *  passes the view drew, each by its label and the program of its pipeline. */
-async function drawnViews(diagnostic: string, front: boolean) {
-  const gpu = fakeDevice()
-  const device = gpu.device as GPUDevice
+/** A session on `device` that shows the view `diagnostic` over a view of 8 × 4 pixels, whose reflections traced the front surface or not (`front`). */
+function tracedRt(device: GPUDevice, diagnostic: string, front: boolean) {
   const view = (format: GPUTextureFormat) =>
     device
       .createTexture({
@@ -111,7 +108,7 @@ async function drawnViews(diagnostic: string, front: boolean) {
   const uniform = (size: number) =>
     device.createBuffer({ size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
   const grids = createReflectionGrids(device, 'opaque', [8, 4], true)
-  const rt = {
+  return {
     context: {},
     run: { diagnostic },
     gpu: {
@@ -127,6 +124,13 @@ async function drawnViews(diagnostic: string, front: boolean) {
       },
     },
   } as never
+}
+
+/** The passes an image of that session draws, each by its label. */
+async function drawnViews(diagnostic: string, front: boolean) {
+  const gpu = fakeDevice()
+  const device = gpu.device as GPUDevice
+  const rt = tracedRt(device, diagnostic, front)
   // The views' programs compiled off the frame: drawn by the image after they land.
   const drawn = () =>
     gpu.passDescriptors
@@ -174,7 +178,10 @@ test('the views’ uniform a session’s device made is held by design: its clos
   installGpuDeviceLedger(gpu.device, { counts: namesNoSession })
   const handle = sessionHandle(gpu.device, '@t3d:1342')
   const session = installGpuDeviceLedger(handle.device, { base: gpuDeviceLedgerOf(gpu.device)! })
-  reflectionViewPrograms(handle.device)
+  const rt = tracedRt(gpu.device, 'reflection-stages', false)
+  encodeReflectionDebug(rt, handle.device, handle.device.createCommandEncoder())
+  const made = gpu.buffers.filter(({ label }) => label === 'Trillion3D reflection views')
+  assert.equal(made.length, 1, 'the image made the views’ uniform')
   handle.release()
   assert.deepEqual(
     session.sweep().map(({ label }) => label),
