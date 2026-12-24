@@ -39,25 +39,18 @@ type Before = Pick<
   assemblies: Pick<WorldContents['assemblies'], 'of' | 'step' | 'dispose'>
 }
 
-/** A world's contents and what they wait for: what it holds of its scene, the nodes moved
- *  meanwhile, and whether the world is gone. */
+/** A world's contents and what they wait for: what it holds of its scene, and whether the world is
+ *  gone. */
 type Ahead = {
   contents: WorldContents
   held: HeldContents
-  moved: Set<Object3D>
   disposed: boolean
 }
 
-/** The code arrived: the contents are made on what the world held, each node moved meanwhile told
- *  them, and read through the very object the world was given. None for a world gone. */
-function arrive({ contents, held, moved, disposed }: Ahead, code: Code) {
-  if (disposed) return
-  const made = code.contentsOn(held)
-  Object.setPrototypeOf(contents, made)
-  moved.forEach((node) => made.moved(node))
-  moved.clear()
-  // Read before the code alone: kept, it would hold each mesh for the world's life.
-  held.cutting.clear()
+/** The code arrived: the contents are made on what the world held, and read through the very object
+ *  the world was given. None for a world gone. */
+function arrive({ contents, held, disposed }: Ahead, code: Code) {
+  if (!disposed) Object.setPrototypeOf(contents, code.contentsOn(held))
 }
 
 /** The code of the contents, the `session` family's (`../explorer.ts`). */
@@ -85,7 +78,7 @@ export function worldContents(
   family: CodeFamily = families.session,
 ) {
   const held = heldContents(scene, notices, clock, hooks)
-  const ahead: Ahead = { held, moved: new Set(), disposed: false, contents: undefined! }
+  const ahead: Ahead = { held, disposed: false, contents: undefined! }
   ahead.contents = Object.create(beforeCode(ahead)) as WorldContents
   family.waitArrival(ahead, arrive)
   return {
@@ -94,8 +87,13 @@ export function worldContents(
       get arrived() {
         return family.arrived
       },
-      /** The meshes to read cut now, before the code arrives (`cutAhead`): their count. */
-      cut: () => (family.arrived ? 0 : cutAhead(held)),
+      /** Whether meshes wait for a resolve to read them. */
+      get owes() {
+        return held.stale.size > 0 || held.members.pending
+      },
+      /** The meshes to read cut now, before the code arrives (`cutAhead`). */
+      cut: (counted?: (completed: number, total: number) => void) =>
+        family.arrived ? undefined : cutAhead(held, counted),
       load: () => family.load(),
     },
   }
@@ -103,15 +101,14 @@ export function worldContents(
 
 /** `ahead`'s contents before their code: what the scene tells them kept, nothing drawn. */
 function beforeCode(ahead: Ahead): Before {
-  const { held, moved } = ahead,
+  const { held } = ahead,
     { members, cuts } = held
   const nothing = () => undefined
   return {
-    moved: (node: Object3D) => void moved.add(node),
     changed: members.changed,
     entered: members.entered,
-    // A session about to open reads every row as it stands, and every model's dress.
-    ...{ instances: nothing, restyle: nothing, seat: nothing },
+    // A seat writes its row as its mesh stands, and every model's dress is read once listed.
+    ...{ moved: nothing, instances: nothing, restyle: nothing, seat: nothing },
     stale: (mesh: Mesh) => readAgain(held, mesh),
     writeValues: () => false,
     handOver: () => (applyHeld(held), false),

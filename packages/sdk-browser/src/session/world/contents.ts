@@ -16,7 +16,8 @@ import type { Batch } from './seats.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
-import { ListedSet, heldContents, readAgain, stays, take, takePending } from './contentsHeld.ts'
+import { ListedSet, dropAhead, heldContents, readAgain, stays } from './contentsHeld.ts'
+import { take, takeAhead, takePending } from './contentsHeld.ts'
 import type { HeldContents } from './contentsHeld.ts'
 import { modelTarget, worldPlacedTargets } from './models/placedTargets.ts'
 import { worldAssemblies } from './worldAssemblies.ts'
@@ -371,6 +372,7 @@ function forget(state: ContentsState, mesh: Mesh) {
   state.resolved.delete(mesh)
   state.unseated.delete(mesh)
   state.stale.delete(mesh)
+  dropAhead(state, mesh)
   state.cuts.leave(mesh)
   state.batches.unseat(mesh)
 }
@@ -433,7 +435,8 @@ async function resolve(state: ContentsState, landed?: () => void, counted?: Coun
   // (`cutContent.ts`, `createReadTurns`), each mesh landing as its own resource does: one whose read
   // fails lands refused (`createWorldCuts.of`), nothing to draw, what waits on it waiting no more.
   // Anything else that throws leaves the meshes not landed yet to the next resolution.
-  await Promise.all(reading.map(async (mesh) => land(mesh, await cuts.of(mesh))))
+  const cutOf = takeAhead(state)
+  await Promise.all(reading.map(async (mesh) => land(mesh, await cutOf(mesh))))
     .catch((error) => {
       waiting.forEach((mesh) => stale.add(mesh))
       read.total -= waiting.size

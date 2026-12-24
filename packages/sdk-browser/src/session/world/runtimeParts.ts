@@ -159,15 +159,14 @@ export const cutsAhead = ({ inputs, state, code }: WorldRuntimeParts) =>
   })
 
 /** The code of the world's contents on its way: what every opening loads is asked beside it, the
- *  session's, never after, and the meshes are cut meanwhile, `counted` told how many are read. */
+ *  session's, never after, and the meshes are cut meanwhile, `counted` told of each. */
 export function askContents(
   { inputs, state, code }: WorldRuntimeParts,
   counted: (completed: number, total: number) => void,
 ) {
   if (state.disposed || !code || code.arrived) return
   warmOpening(inputs.ownEngine)
-  const read = code.cut()
-  if (read) counted(0, read)
+  code.cut(counted)
 }
 
 /** Whether the code of the world's contents is there (`WorldRuntimeParts.code`), asked and
@@ -289,7 +288,7 @@ export const offered = (inputs: WorldRuntimeParts['inputs']) => inputs.offered?.
  *  its first step (`grantWebgpuPagesCache`) was asked only there, a round trip after the renderer's
  *  (#1677). A failure is the opening's to say: each is asked again there. Only where a device may
  *  be granted (`offered`): none of it serves a browser refused. */
-function warmOpening(ownEngine: boolean | undefined) {
+export function warmOpening(ownEngine: boolean | undefined) {
   families.session.get()
   if (!ownEngine) {
     families.webgpu.get()
@@ -327,6 +326,8 @@ export function worldOpening(parts: WorldRuntimeParts) {
       await awaitDevice(parts)
       if (state.disposed) return
       if (!(await contentsArrived(parts)) || state.disposed) return
+      // The pass that asked the code ended with its refusal: what it was to read is read now.
+      if (parts.code?.owes && !parts.resolves.running) parts.resolves.request()
     }
     const opened = await openSession(parts, closeForPlan(parts))
     if (!opened) return track.none()
