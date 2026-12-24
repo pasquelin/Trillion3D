@@ -24,7 +24,7 @@ export interface TilesCase {
   eye: Point
   at: Point
   settings?: ThinWaterOptions
-  /** The scene's reflections are drawn: they gather over the frames, so two pictures of one world may be a step of the display apart. */
+  /** The scene's reflections are drawn, which the other cases leave out. */
   reflected?: boolean
 }
 

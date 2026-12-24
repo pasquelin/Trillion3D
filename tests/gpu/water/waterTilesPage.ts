@@ -1,5 +1,5 @@
 // Page of the proof of the water's tiles (`water-tiles.gpu.ts`): each case's water over a bed of stripes that a read out of place
-// would move, drawn with its passes over the tiles alone, then over whole copies of the scene, twice.
+// would move, drawn with its passes over the tiles alone, then over whole copies of the scene, by turns.
 import { camera } from '../../../packages/sdk-core/src/world/camera/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
@@ -8,6 +8,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { recordPassLabels } from '../../kit/device/deviceProof.ts'
 import { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { onGrantedDevices } from '../../kit/device/grantedDevices.ts'
+import { canvasImage } from '../../kit/device/patternImage.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { frame, HELD_LIGHT, type World } from '../world/appendProof.ts'
 import {
@@ -45,12 +46,7 @@ const stripes = () =>
       : block({ size: [14, 0.06, 0.16], at: [0, -DEPTH, at], color: [0.2, shade, 0.6] })
   })
 
-async function draw(world: World, kase: TilesCase, tiled: boolean) {
-  world.thinWater = {
-    ...kase.settings,
-    thinWaterReflectionTemporal: false,
-    thinWaterTiledSceneColorCopy: tiled,
-  }
+function build(world: World, kase: TilesCase) {
   // Where it looks from first: a camera left at the surface would have the scene copied whole.
   world.camera = camera.perspective({ fov: FIELD })
   world.camera.position.set(...kase.eye)
@@ -59,34 +55,60 @@ async function draw(world: World, kase: TilesCase, tiled: boolean) {
   for (const mesh of stripes()) world.scene.add(mesh)
   for (const standing of kase.blocks ?? []) world.scene.add(block(standing))
   for (const { size, at, rough } of kase.waters) world.scene.add(flat(...size, at, water(rough)))
-  await frame(world, { eye: [...kase.eye], at: [...kase.at] })
 }
 
 const recorded: ReturnType<typeof recordPassLabels>[] = []
 const passesOf = (label: string) =>
   recorded.reduce((sum, { counts }) => sum + (counts.get(`render ${label}`) ?? 0), 0)
 
-/** The picture of a case, its sequences frozen, and how many passes copied or laid the water's scene for each that shaded the water. */
-async function picture(name: string, tiled: boolean, watch: ReturnType<typeof watchDevices>) {
+/** What a world shows once held, and how many passes copied or laid the water's scene for each that shaded the water. */
+export interface Picture {
+  pixels: number[]
+  copies: number
+}
+
+/** The picture `world` shows of `kase` over the tiles alone (`tiled`) or over whole copies. */
+async function picture(world: World, kase: TilesCase, tiled: boolean): Promise<Picture> {
+  world.thinWater = {
+    ...kase.settings,
+    thinWaterReflectionTemporal: false,
+    thinWaterTiledSceneColorCopy: tiled,
+  }
   const [copied, shaded] = [passesOf(WATER_COPY_PASS), passesOf(WATER_PASS)]
-  const image = await shown(name, CANVAS, 1, watch, (world) => draw(world, CASES[name]!, tiled), {
-    ...HELD_LIGHT,
-    ...(CASES[name]!.reflected && { reflectionQuality: 'ultra' }),
-  })
+  await frame(world, { eye: [...kase.eye], at: [...kase.at] })
   return {
-    ...image,
+    pixels: [...(await canvasImage(world))],
     copies: (passesOf(WATER_COPY_PASS) - copied) / (passesOf(WATER_PASS) - shaded),
   }
 }
 
-/** Each case over its tiles, over whole copies, then over whole copies again: what one more run moves by itself. */
+/** Each case in a world of its own, its sequences frozen and no light gathered over the images: over its tiles, then
+ *  over whole copies, by turns; the first picture lets the world settle. */
 export async function run() {
   const watch = watchDevices(() => false)
   onGrantedDevices((device) => void recorded.push(recordPassLabels(device)))
-  const pictures = Object.keys(CASES).flatMap((name) =>
-    [true, false, false].map((tiled) => ({ name, tiled })),
-  )
   return {
-    images: await inTurn(pictures, ({ name, tiled }) => picture(name, tiled, watch)),
+    cases: await inTurn(Object.entries(CASES), async ([name, kase]) => {
+      let pictures: Picture[] = []
+      const settings = {
+        ...HELD_LIGHT,
+        bounce: false,
+        ...(kase.reflected && { reflectionQuality: 'ultra' as const }),
+      }
+      const world = await shown(
+        name,
+        CANVAS,
+        1,
+        watch,
+        async (world) => {
+          build(world, kase)
+          pictures = await inTurn([true, false, true, false, true], (tiled) =>
+            picture(world, kase, tiled),
+          )
+        },
+        settings,
+      )
+      return { ...world, pictures }
+    }),
   }
 }
