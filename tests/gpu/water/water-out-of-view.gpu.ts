@@ -30,12 +30,13 @@ test('a turn of the camera towards the water shows it whole in the first image i
 
 const middle = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1]!
 
-/** The most the middle of `values` strays from its true place: twice the standard error of a median, the
- *  spread read off the median distance to it, which a round the machine disturbed does not widen. */
-function strayOf(values: number[]) {
+/** The most the middle of `values` strays from its true place by noise alone: four times the standard error of a median, so that some
+ *  three runs in a thousand pass it, and never less than `step`, the grid of the clock they were read on, which equal rounds do not
+ *  beat. The spread is read off the median distance to the middle, which a round the machine disturbed does not widen. */
+function strayOf(values: number[], step: number) {
   const centre = middle(values),
     spread = 1.4826 * middle(values.map((value) => Math.abs(value - centre)))
-  return (2 * 1.2533 * spread) / Math.sqrt(values.length)
+  return Math.max(step, (4 * 1.2533 * spread) / Math.sqrt(values.length))
 }
 
 /** The most a run may stray and still say anything, in milliseconds: past it the machine was too busy to measure. */
@@ -45,15 +46,16 @@ test('out of view, the water has the image encode no pass and takes no time of t
   const result = (await runPageProof(PAGE, 'waterTurn', 'cost')) as PageProofResult &
     Awaited<ReturnType<typeof cost>>
   assertSoundProof(result)
-  const { withWater, without, passes } = result
+  const { withWater, without, passes, step } = result
   // The list first: no clock moves it.
   assert.ok(passes.without.length > 0)
   assert.deepEqual(passes.withWater, passes.without)
   // Round by round: the two measures of a round are neighbours, at one clock of the GPU, and what drifts over the run leaves their
   // difference alone.
   const extra = withWater.map((ms, round) => ms - without[round]!),
-    stray = strayOf(extra)
-  console.log(JSON.stringify({ withWater, without, extra: middle(extra), stray }))
+    stray = strayOf(extra, step)
+  console.log(JSON.stringify({ withWater, without, extra: middle(extra), stray, step }))
   assert.ok(stray <= MOST_STRAY, `too noisy a run to tell: ${stray} ms`)
-  assert.ok(middle(extra) <= stray, `${middle(extra)} ms more, ${stray} allowed`)
+  // The hair past it is the sum of doubles.
+  assert.ok(middle(extra) <= stray + 1e-9, `${middle(extra)} ms more, ${stray} allowed`)
 })

@@ -121,9 +121,12 @@ export async function cost(rounds = 9, frames = 120) {
         }
         measured[name].push(median(image))
       }
+    // The grid the browser rounds the GPU's timestamps to: a hundred microseconds where none came back to tell it.
+    const step = (time.read()?.quantumNs ?? 100_000) / 1e6
     time.close()
     return {
       ...measured,
+      step,
       passes: { withWater: passList(encoded.withWater), without: passList(encoded.without) },
     }
   } finally {
