@@ -2,11 +2,11 @@
 // a ray the stage answered.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { MeshStageKernel } from '../../../lighting/bounce/screen/meshStage.ts'
+import type { MeshStageKernel, MeshStageRun } from '../../../lighting/bounce/screen/meshStage.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { valid } from '../../../gpu/core/wgslNames.fixture.ts'
-import { reflectionMeshKernel } from './meshes.ts'
+import { reflectionFrontMeshesOf, reflectionMeshKernel, startReflectionMeshes } from './meshes.ts'
 import { REFLECTION_MESH_ANSWERED } from './meshesWgsl.ts'
 import { reflectionTraceShader } from './trace.ts'
 import { traceLayouts } from '../../../lighting/reflections/trace/traceBindings.ts'
@@ -78,4 +78,39 @@ test('read before the session’s first image, the stage’s kernels hold no fra
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
   await pipelinesSettled(device)
   assert.equal(kernel.started(NO_GATE), true, 'landed')
+})
+
+test('the panes’ stage of an image runs the front kernels over the opaque surface’s grid and the front surface’s own list, once they are compiled; none on an image that traces no front surface (kills: kernels compiled for a session without a pane, a second grid culled)', async () => {
+  const gpu = fakeDevice({ limits: { maxStorageBuffersPerShaderStage: 16 } })
+  const device = gpu.device as GPUDevice
+  const layouts = traceLayouts(device, false)
+  startReflectionMeshes(device, layouts, WORD_LIGHT_FORMAT)
+  const half = (name: string) =>
+    ({ pipeline: name, group: `${name} group`, list: `${name} list` }) as never
+  const opaque = { compact: half('compact'), trace: half('trace') } as MeshStageRun
+  const meshRays = device.createBuffer({ size: 32, usage: 128 })
+  const rt = { run: { gate: NO_GATE } } as never
+  const stage = (front: unknown, sceneTraces = true) =>
+    reflectionFrontMeshesOf(
+      rt,
+      { device, frame: { front }, front: { grids: { meshRays } } },
+      { layouts },
+      { frontSceneTraces: sceneTraces },
+      opaque,
+    )
+  const label = (created: { label?: string }) => !!created.label?.includes('meshes front')
+  await pipelinesSettled(device)
+  assert.equal(stage(undefined), undefined, 'no pane')
+  assert.equal(stage({}, false), undefined, 'the scene stage of the panes off')
+  assert.ok(!gpu.computePipelines.some(label), 'no kernel made for them')
+  assert.equal(stage({}), undefined, 'compiling')
+  await pipelinesSettled(device)
+  const run = stage({})!
+  assert.ok(run)
+  assert.equal(run.compact.group, opaque.compact.group)
+  assert.equal(run.trace.group, opaque.trace.group)
+  assert.notEqual(run.trace.pipeline, opaque.trace.pipeline)
+  assert.notEqual(run.trace.list, opaque.trace.list)
+  assert.equal(opaque.trace.pipeline, 'trace' as never, 'the opaque surface’s run stands')
+  assert.equal(stage({}), run, 'the next image makes none')
 })
