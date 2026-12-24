@@ -60,6 +60,11 @@ export const YOUNG_COPY_BINDINGS = bindingTable({
   tiles: [4, 'buffer-read'],
 })
 
+/** The parameter that holds the images a pixel's near occlusion is kept over, which the young history is settled against: the light's own, or,
+ *  where the probes trace fewer rays (`KernelShape.guided`) and the light is kept over more images for it, the images asked: the occlusion
+ *  traces as many rays as ever. */
+export const settledFrames = (guided: boolean) => (guided ? 'sp.frames.y' : 'sp.counts.x')
+
 /**
  * THE YOUNG TILES (`spYoungMark`, `spYoungSettled`): the tiles of `PIXEL_TILE_SIDE` pixels a side (`SP_GROUP`, the temporal pass's
  * workgroup) that hold a pixel whose words are set aside (`spAside`: its light's or its occlusion's frames under `spYoungSettled`, the
@@ -68,16 +73,16 @@ export const YOUNG_COPY_BINDINGS = bindingTable({
  * tile not listed was not marked. A tile's mark is its rank in the image's tiles, row after row (`spYoungMark`, the tiles a row
  * `spYoungRow`); a pixel's tile is `spPixelTile`. Each integer quotient is a whole number of its own, as the shader divides it.
  */
-export const spYoungTiles = (marks: number) =>
+export const spYoungTiles = (marks: number, guided = false) =>
   wgslBlock(
-    `spYoungTiles(${marks})`,
+    `spYoungTiles(${marks}${guided ? ', guided' : ''})`,
     [],
     `@group(0) @binding(${marks}) var<storage,read_write> youngMarks:array<atomic<u32>>;
 const SP_YOUNG_FRAMES:f32=${C.youngFrames}.0;
 fn spYoungRow()->u32{return (sp.size.x+SP_GROUP-1u)/SP_GROUP;}
 fn spPixelTile(pixel:vec2u)->vec2u{return vec2u(pixel.x/SP_GROUP,pixel.y/SP_GROUP);}
 fn spYoungMark(tile:vec2u)->u32{return tile.y*spYoungRow()+tile.x;}
-fn spYoungSettled()->f32{return min(SP_YOUNG_FRAMES,f32(sp.counts.x));}`,
+fn spYoungSettled()->f32{return min(SP_YOUNG_FRAMES,f32(${settledFrames(guided)}));}`,
   )
 
 /**
@@ -88,15 +93,16 @@ fn spYoungSettled()->f32{return min(SP_YOUNG_FRAMES,f32(sp.counts.x));}`,
  * and nothing once settled: its neighbours keep its square (`young²`), so that the filter fades out as the history's own samples grow and a
  * settled pixel is its history's.
  */
-const SP_YOUNG_FOOTPRINT = wgslBlock(
-  'SP_YOUNG_FOOTPRINT',
-  [youngShare, youngRadius, youngTaps],
-  `const SP_YOUNG_TAPS:f32=${C.youngTaps}.0;
+const spYoungFootprintWgsl = (guided: boolean) =>
+  wgslBlock(
+    `SP_YOUNG_FOOTPRINT${guided ? '(guided)' : ''}`,
+    [youngShare, youngRadius, youngTaps],
+    `const SP_YOUNG_TAPS:f32=${C.youngTaps}.0;
 struct SpYoungFootprint{radius:f32,taps:u32,halfAngle:f32,young:f32,}
 fn spYoungFootprint(frames:f32)->SpYoungFootprint{
- return SpYoungFootprint(youngRadius(f32(sp.size.z),frames),youngTaps(SP_YOUNG_TAPS,4.0,frames),mix(0.35,1.0,youngShare(frames,f32(sp.counts.x))),youngShare(frames,spYoungSettled()));
+ return SpYoungFootprint(youngRadius(f32(sp.size.z),frames),youngTaps(SP_YOUNG_TAPS,4.0,frames),mix(0.35,1.0,youngShare(frames,f32(${settledFrames(guided)}))),youngShare(frames,spYoungSettled()));
 }`,
-)
+  )
 
 /** What the young history's filter reads of a pixel: the words, the shading and the depth the temporal pass wrote, and its material's
  *  occlusion and tonemap. */
@@ -239,10 +245,12 @@ fn spYoungFiltered(at:vec2i,own:SpHeld,frames:f32,occlusionFrames:f32)->vec4u{
  *  over the longest in red, its occlusion's in green, one in blue where the young history's filter stands in for its history (a count under
  *  `spYoungSettled`), all under the lighting's exposure, which the view of the bounced light multiplies back (`bounceIrradiance`; held to
  *  what the small floats hold); its occlusion all open, along its normal, so that the view reads its light. */
-const SP_HISTORY_FRAMES = `fn spHistoryFramesWord(shading:vec2u,frames:f32,occlusionFrames:f32)->vec4u{
+const historyFramesWgsl = (
+  guided: boolean,
+) => `fn spHistoryFramesWord(shading:vec2u,frames:f32,occlusionFrames:f32)->vec4u{
  let longest=f32(sp.counts.x);
  let young=select(0.0,1.0,min(frames,occlusionFrames)<spYoungSettled());
- let counts=vec3f(frames/longest,occlusionFrames/longest,young)/max(view.lightParams.w,1e-6);
+ let counts=vec3f(frames/longest,occlusionFrames/${guided ? 'f32(sp.frames.y)' : 'longest'},young)/max(view.lightParams.w,1e-6);
  return vec4u(packLight(counts),0u,0u,spBentPack(normalize(spShadingNormal(shading.x))));
 }`
 
@@ -326,12 +334,12 @@ fn youngFilter(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:v
  * filtered with the light: past the roughness the probes sample it is the diffuse light over pi (a rough road's), else its lobe in the
  * probes' radiance, which the neighbours on the pixel's plane and normal share. The words are packed as the temporal pass packs them, dithered by the same blue noise.
  */
-const SP_YOUNG = (bentNormal: boolean) =>
+const SP_YOUNG = (bentNormal: boolean, guided: boolean) =>
   wgslBlock(
-    `SP_YOUNG(${bentNormal})`,
+    `SP_YOUNG(${bentNormal}${guided ? ', guided' : ''})`,
     [
       SP_YOUNG_READS,
-      SP_YOUNG_FOOTPRINT,
+      spYoungFootprintWgsl(guided),
       edgeWeight,
       REFLECTION_DISC_WGSL,
       SP_BENT_WGSL,
@@ -350,14 +358,14 @@ const SP_YOUNG = (bentNormal: boolean) =>
       SP_YOUNG_OWN,
       SP_YOUNG_TAP,
       SP_YOUNG_FILTER,
-      SP_HISTORY_FRAMES,
+      historyFramesWgsl(guided),
       SP_YOUNG_ENTRY,
     ].join('\n'),
   )
 
 /** The young history's filter's program, with the occlusion's bent normal where `bentNormal`: it reads no probe, so no level's samples of a
  *  tile change its text. */
-export const youngShader = (bentNormal: boolean) =>
+export const youngShader = (bentNormal: boolean, guided = false) =>
   wgslProgram(
     `${spParams(B.params)}
 ${wgslConsts({ SP_GROUP: PIXEL_TILE_SIDE })}`,
@@ -365,9 +373,9 @@ ${wgslConsts({ SP_GROUP: PIXEL_TILE_SIDE })}`,
       spCommon([1, 1]),
       spHistoryShading(B.shading),
       spHistoryDepth(B.keptDepth),
-      spYoungTiles(B.marks),
+      spYoungTiles(B.marks, guided),
       blueNoiseWgsl(0, B.blue),
-      SP_YOUNG(bentNormal),
+      SP_YOUNG(bentNormal, guided),
     ],
   )
 

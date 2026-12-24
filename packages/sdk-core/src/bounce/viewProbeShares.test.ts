@@ -43,3 +43,24 @@ test('the guided rays trace their share of the octahedron, the history longer by
     0,
   )
 })
+
+test('the near occlusion, which traces as many rays guided or not, is held over the images asked', () => {
+  const least = { viewProbeGuidedRays: true, viewProbeGuidedRayShare: 0.0625 }
+  assert.equal(viewProbeSettings(least).maxFramesAccumulated, 160)
+  assert.equal(viewProbeSettings(least).occlusionFramesAccumulated, 10)
+  assert.equal(
+    viewProbeSettings({ ...least, viewProbeUpdateSpeed: 4 }).occlusionFramesAccumulated,
+    5,
+  )
+})
+
+test('a period longer than the history is the history’s: past it, every pixel would read young and every probe be traced', () => {
+  const period = (options: object) =>
+    viewProbeSettings({ viewProbeAmortizedTracing: true, ...options }).tracePeriod
+  const sixteen = { viewProbeAmortizedTracingPeriod: 16 }
+  assert.equal(period(sixteen), 10)
+  assert.equal(period({ viewProbeAmortizedTracingPeriod: 8, viewProbeUpdateSpeed: 4 }), 5)
+  assert.equal(period({ viewProbeMaxFramesAccumulated: 3 }), 3)
+  // Guided rays lengthen the history: the whole period fits it.
+  assert.equal(period({ ...sixteen, viewProbeGuidedRays: true }), 16)
+})

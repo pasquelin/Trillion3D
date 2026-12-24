@@ -62,11 +62,12 @@ export const TRACE_SCREEN_BINDINGS = bindingTable({
   flags: [13, 'uint'],
   blue: [14, 'float'],
   disocclusion: [15, 'buffer-read'],
+  moving: [16, 'buffer-read'],
 })
 
 const S = TRACE_SCREEN_BINDINGS.at
 /** What the screen's stage reads of the last image for the probes that reuse it, where they are traced a share an image. */
-const REUSED: readonly number[] = [S.historyInfo, S.historyGather, S.disocclusion]
+const REUSED: readonly number[] = [S.historyInfo, S.historyGather, S.disocclusion, S.moving]
 /** The entries of the screen trace's group, the last image's with them where the probes are traced a share an image (`amortized`). */
 export const traceScreenEntries = (amortized: boolean) =>
   TRACE_SCREEN_BINDINGS.entries.filter((entry) => amortized || !REUSED.includes(entry.binding))
@@ -354,7 +355,7 @@ const REUSE_ASKED = ` let stands=probePixels[index];
 const TRACED_ENDS = ` textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(seen.radiance,noise)),0u,0u,0u));
  textureStore(hitOut,vec2i(at),vec4u(select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES)),0u,0u,0u));
 `
-const REUSED_ENDS = ` let answer=spReusedOr(reuse,t,index,seen.radiance,select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES)));
+const REUSED_ENDS = ` let answer=spReusedOr(reuse,t,seen.radiance,select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES)));
  textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(answer.light,noise)),0u,0u,0u));
  textureStore(hitOut,vec2i(at),vec4u(answer.hit,0u,0u,0u));
 `
@@ -447,7 +448,9 @@ ${wgslConsts({ SP_TRACE: side })}`,
       spVectors(S.vectors),
       spHistoryDepth(S.keptDepth),
       spScreenTraceBlock(lanes, hierarchical),
-      ...(amortized ? [spReuse(S.historyInfo, S.disocclusion), spReusedRays(S.historyGather)] : []),
+      ...(amortized
+        ? [spReuse(S.historyInfo, S.disocclusion), spReusedRays(S.historyGather, S.moving)]
+        : []),
       spTraceScreenEntry(lanes, hierarchical, compaction, amortized),
     ],
   )

@@ -131,17 +131,35 @@ fn spInfoLevel(info:vec2u)->u32{return (info.x>>16u)&255u;}
 fn spInfoPdf(info:vec2u)->f32{return bitcast<f32>(info.y);}`,
 )
 
-/** The rays' kernels (`raysWgsl`) up to the probability of the texel of each lane (`pdf`). */
-const RAYS_PDF = `@group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
-@group(0) @binding(${B.ray}) var rayOut:texture_storage_2d<${F.ray},write>;
-@group(0) @binding(${B.cacheRecord}) var cacheRecordOut:texture_storage_2d<${F.cacheRecord},write>;
-/** The rays of the probe, sorted by their probability. */
+/** The rays the sort orders and the merges it then makes, which the guided rays hold none of. */
+const SORTED_RAYS = `/** The rays of the probe, sorted by their probability. */
 var<workgroup> rays:array<vec2u,SP_RAYS>;
-var<workgroup> sums:array<f32,SP_RAYS>;
-/** The probability a direction no pixel asks is sorted by: under every other, so the merges take it first. */
-const SP_UNASKED:f32=-1.0;
-var<workgroup> subdivided:atomic<u32>;
-/** The probability of the cosine lobes in direction \`d\`, from the probe's coefficients. */
+`
+const RAYS_REFINED = `/** The three rays of the lowest probabilities under the minimum take the place of the three the top ray's children fill. */
+fn spRefine(lane:u32){
+ var next=rays[lane];
+ let merge=lane%3u;
+ let order=lane/3u;
+ let top=select(SP_RAYS-order-1u,0u,order+1u>SP_RAYS);
+ let third=order*3u+2u;
+ if(third<top&&spInfoPdf(rays[third])<sp.weights.z){
+  let chosen=rays[top];
+  next=spRayInfo(spInfoCoord(chosen)*2u+vec2u((merge+1u)%2u,(merge+1u)/2u),spInfoLevel(chosen)-1u,0.0);
+  if(merge==0u){atomicAdd(&subdivided,1u);}
+ }
+ workgroupBarrier();
+ rays[lane]=next;
+ workgroupBarrier();
+ if(lane<atomicLoad(&subdivided)){
+  let chosen=rays[SP_RAYS-lane-1u];
+  rays[SP_RAYS-lane-1u]=spRayInfo(spInfoCoord(chosen)*2u,spInfoLevel(chosen)-1u,0.0);
+ }
+ workgroupBarrier();
+}
+`
+
+/** The probability a ray's direction is sorted by, the cosine lobes' and the light's. */
+const RAY_PDF = `/** The probability of the cosine lobes in direction \`d\`, from the probe's coefficients. */
 fn spCosinePdf(index:u32,d:vec3f)->f32{
  let basis=spBasis(d);
  var pdf=0.0;
@@ -165,36 +183,25 @@ fn spRayPdf(index:u32,t:vec2u,ray:vec3f,lit:bool,share:f32)->f32{
  }
  return pdf;
 }
-/** The three rays of the lowest probabilities under the minimum take the place of the three the top ray's children fill. */
-fn spRefine(lane:u32){
- var next=rays[lane];
- let merge=lane%3u;
- let order=lane/3u;
- let top=select(SP_RAYS-order-1u,0u,order+1u>SP_RAYS);
- let third=order*3u+2u;
- if(third<top&&spInfoPdf(rays[third])<sp.weights.z){
-  let chosen=rays[top];
-  next=spRayInfo(spInfoCoord(chosen)*2u+vec2u((merge+1u)%2u,(merge+1u)/2u),spInfoLevel(chosen)-1u,0.0);
-  if(merge==0u){atomicAdd(&subdivided,1u);}
- }
- workgroupBarrier();
- rays[lane]=next;
- workgroupBarrier();
- if(lane<atomicLoad(&subdivided)){
-  let chosen=rays[SP_RAYS-lane-1u];
-  rays[SP_RAYS-lane-1u]=spRayInfo(spInfoCoord(chosen)*2u,spInfoLevel(chosen)-1u,0.0);
- }
- workgroupBarrier();
-}
-@compute @workgroup_size(SP_TRACE,SP_TRACE)
+`
+
+/** The rays' kernels (`raysWgsl`) up to the probability of the texel of each lane (`pdf`). */
+const raysPdf = (
+  guided: boolean,
+) => `@group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
+@group(0) @binding(${B.ray}) var rayOut:texture_storage_2d<${F.ray},write>;
+@group(0) @binding(${B.cacheRecord}) var cacheRecordOut:texture_storage_2d<${F.cacheRecord},write>;
+${guided ? '' : SORTED_RAYS}var<workgroup> sums:array<f32,SP_RAYS>;
+/** The probability a direction no pixel asks is sorted by: under every other, so the merges take it first. */
+const SP_UNASKED:f32=-1.0;
+${guided ? '' : 'var<workgroup> subdivided:atomic<u32>;\n'}${RAY_PDF}${guided ? '' : RAYS_REFINED}@compute @workgroup_size(SP_TRACE,SP_TRACE)
 fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
  let index=spIndexOf(group.xy);
  let probe=spProbeOrDead(group.xy);
  let live=probe.depth>0.0;
  let lit=spFlag(SP_FLAG_IMPORTANCE_LIGHTING);
  let t=vec2u(lane%SP_TRACE,lane/SP_TRACE);
- if(lane==0u){atomicStore(&subdivided,0u);}
- // The probes the rays will read (\`spFarRay\`): a leaf, lit from both sides, keeps them all for its light. A probe on a surface keeps
+${guided ? '' : ' if(lane==0u){atomicStore(&subdivided,0u);}\n'} // The probes the rays will read (\`spFarRay\`): a leaf, lit from both sides, keeps them all for its light. A probe on a surface keeps
  // its gather for its rays (\`SP_CACHE_RECORD\`), whether the light leads or not; a leaf's rays gather their own.
  let recorded=live&&spFlag(SP_FLAG_CACHE)&&!probe.foliage;
  let cached=recorded||(live&&lit&&spFlag(SP_FLAG_CACHE));
@@ -284,7 +291,7 @@ const raysWgsl = (guided: boolean) =>
   wgslBlock(
     `RAYS_WGSL${guided ? '(guided)' : ''}`,
     [SP_LIGHTING, SP_RAY_INFO],
-    `${RAYS_PDF}${guided ? GUIDED_DRAW : SORTED_DRAW}${LOBES_SCATTERED}`,
+    `${raysPdf(guided)}${guided ? GUIDED_DRAW : SORTED_DRAW}${LOBES_SCATTERED}`,
   )
 
 /** The rays' program over `side × side` rays a probe, the last image's light read from a gather of `gather × gather` texels, and `samples` of a tile. */
@@ -311,8 +318,7 @@ ${wgslConsts({ SP_TRACE: side, SP_RAYS: count, SP_GATHER: gather })}
       SP_CACHE_DITHER,
       spCacheRead(B.cacheFinal, B.cacheRaw, B.cacheSky, 'workgroup', light),
       SP_CACHE_RECORD,
-      workgroupSortWgsl('rays', count),
-      ...(guided ? [SP_GUIDED] : []),
+      guided ? SP_GUIDED : workgroupSortWgsl('rays', count),
       raysWgsl(guided),
     ],
   )

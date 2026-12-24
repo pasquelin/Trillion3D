@@ -19,6 +19,11 @@ fn spRayWeight(word:u32)->f32{
 }`,
 )
 
+/** The hit code of a texel a guided probe's pixels ask and no ray fell in: gathered, at zero light, with no hit to name. A hit's own code is
+ *  above it where rays are placed (`spTexelEnd`). Coded as the furthest hit, such texels opened the extra occlusion of a corner and weighed
+ *  their lit neighbours under their empty ones. */
+export const SP_ASKED_HIT = wgslBlock('SP_ASKED_HIT', [], 'const SP_ASKED_CODE:f32=1.0;')
+
 /**
  * THE GUIDED RAYS (`viewProbeGuidedRays`): `sp.lit.w` rays a probe in place of one a texel, drawn where the light
  * comes from. A texel's probability is a mixture: three quarters its share of the importance sampling's probabilities (`spRayPdf`: the cosine
