@@ -17,6 +17,7 @@ import {
   bitsOf,
   meshRayRun,
   toward,
+  type MeshRay,
 } from './meshesRun.fixture.ts'
 
 /** The grid of a 4160 × 2304 view (cells of 64 pixels, 22 slices, the default law), as the scatter and the stage read it, its slices on. */
@@ -120,8 +121,9 @@ test('the first compaction lists the rays of the pixels nearer than the farthest
 })
 
 /** A ray cast 30° off a pane 5 m along the view, a wall `gap` metres behind it (none where Infinity); the meshes of the cell meet it at `meets` centimetres. */
-const paneRay = (gap: number, meets = Infinity, layer = 1) =>
+const paneRay = (gap: number, meets = Infinity, layer = 1, boxes?: MeshRay['boxes']) =>
   meshRayRun({
+    boxes,
     R: toward(30),
     field: BAND,
     meets,
@@ -143,10 +145,16 @@ test('a pane’s ray meets the meshes its surface’s cell behind lists, the sli
   assert.equal(near.cell % (65 * 36), CELL_XY)
   assert.ok(Math.abs(near.reach - 80) < 1e-3, `180 cm less the metre between them: ${near.reach}`)
   assert.equal(near.stores.length, 1, 'the mesh 40 cm on answers')
-  // A ray that met none is the field's from where the screen left it: a landscape before the pane is in no mesh's field.
+  // A ray that neared none is the field's from where the screen left it: a landscape before the pane is in no mesh's field.
   const open = paneRay(1)
   assert.equal(open.stores.length, 0)
   assert.ok(Math.abs(floatOf(open.entry[1]!) - 0.02) < 1e-6, `${floatOf(open.entry[1]!)}`)
+  // One that passed 5 cm off a mesh goes on past them all: the field holds that mesh a voxel thicker, and would stop it there.
+  const [x, , z] = toward(30)
+  const beside = { centre: [40 * x! + 15, 0, 40 * z!], half: 10 }
+  const slot = paneRay(1, Infinity, 1, [beside])
+  assert.equal(slot.stores.length, 0)
+  assert.ok(Math.abs(floatOf(slot.entry[1]!) - 0.8) < 1e-3, `${floatOf(slot.entry[1]!)}`)
 })
 
 test('a pane whose surface behind stands past the trace distance, or that has none, leaves its rays to the field from where the screen lost them (kills: a thing before a shop window skipped, listed by no cell of the wall far behind)', () => {
