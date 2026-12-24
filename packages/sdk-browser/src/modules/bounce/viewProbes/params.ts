@@ -9,13 +9,11 @@ import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../../gpu/core/writeChanged.ts'
 import {
+  maxRayIntensity,
   VIEW_PROBE_PARAMS as P,
   type ViewProbeGeometry,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import { type ViewProbeImage, viewProbeFlags } from './modeFlags.ts'
-
-/** The most a ray's intensity may be held to: the composite quantises it to a whole number, so a larger bound would only coarsen the step. */
-const MAX_RAY_INTENSITY_CEILING = 100000
 
 /** The index the image `view` draws a sequence of `length` at where a probe is traced once in `period` images: the view's own, each period begun
  *  the first step past it that shares no divisor with `length`. A probe meets the sequence once in a period: by the view's index it met the
@@ -94,7 +92,7 @@ function putWeights(staged: Float32Array, settings: ViewProbeSettings) {
   staged[at.weights] = C.depthWeightScale * v.viewProbeInterpolationDepthWeight
   staged[at.weights + 1] = C.depthWeightScale * v.viewProbeInterpolationDepthWeightFallback
   staged[at.weights + 2] = v.viewProbeMinPdfToTrace
-  staged[at.weights + 3] = Math.min(v.viewProbeMaxRayIntensity, MAX_RAY_INTENSITY_CEILING)
+  staged[at.weights + 3] = maxRayIntensity(v.viewProbeMaxRayIntensity)
   staged[at.spatial] = v.viewProbeSpatialFilterPositionWeightScale
   staged[at.spatial + 1] = v.viewProbeSpatialFilterMaxHitAngle * DEG2RAD
   staged[at.spatial + 2] = 0

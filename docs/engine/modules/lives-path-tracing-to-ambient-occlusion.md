@@ -167,7 +167,9 @@ the water and the separated sun's stand-in, retired with the image that may stil
 an image where it held some — the passes' own programs stay, which the device keeps for its life
 whatever drops them (`cachedBuild`), so a start draws with them at once —; a session opened after
 the stop is told so as it opens (`SlotLife.opened`); a world being disposed leaves it to its
-session's close (`releaseSlotsHeld`). The start turns the gate on and has the open session draw its
+session's close (`releaseSlotsHeld`). While the module runs, the last water that leaves the world, or
+the setting `thinWater` turned off, gives the same back a second later (`followWater`), with no image
+asked for it; a water back within the second keeps all. The start turns the gate on and has the open session draw its
 views again once (`Engine.passSlotStarted`). The passes' own programs and the blend program's water
 pipelines are made where the image wants the water, as one set swapped in (`waterProgramsLanded`,
 `compiledOrSwapped`): asked at the session's preparation, its first image waiting for them, and
