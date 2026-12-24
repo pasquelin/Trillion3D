@@ -10,6 +10,12 @@ import { createTransparentTable } from './transparent/table.ts'
 import type { BlendCopy } from '../geometry/cluster/blendCopyContract.ts'
 import { renumberHeld, renumberingOf } from '../placement/ranks/rankMap.ts'
 import { followItemRanks, followDrawnItems, holdItemRanks } from './itemRanks.ts'
+import * as G from '../scene/host/graph/graph.fixture.ts'
+import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
+import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
+import { surfaceOf } from '../geometry/pages/surface.ts'
+import { blendSceneWithRecords } from './plan/plan.fixture.ts'
+import { createMaterialTable } from '../materials/table/materialTable.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 test('the items let go leave the pass and their copies the list, those that stay at the first ranks', () => {
@@ -48,15 +54,29 @@ test('the items let go leave the pass and their copies the list, those that stay
   assert.equal(blendState.blendIndex.revision, 1, 'the index by node made again')
 })
 
-/** A pass whose one item is retired, holding the scene buffers `held` (a field of its state, the name `destroyed` lists it under). */
+/** A pass whose one item, a layer that marks its responsiveness, is retired: it holds the scene buffers `held` (a field of its state,
+ *  the name `destroyed` lists it under). */
 function retiredPass(held: Record<string, string>) {
-  const blendState = createWebgpuBlendState()
-  blendState.blendGpu.push({ retired: true } as unknown as BlendGpuItem)
+  const surface = G.basicSurface({
+    ...{ transparent: true, translucencyPass: 'beforeDepthOfField', responsive: 'full' },
+  })
+  const item = {
+    ...{ surface: surfaceOf(surface), retired: true, count: 3, flags: 1, matrix: new Matrix4() },
+    ...{ sourceGeometry: new Geometry(), bounds: new Float64Array([0, 0, 0, 1, 1, 1]) },
+  } as unknown as BlendGpuItem
+  const blendState = blendSceneWithRecords([item])
   const destroyed: string[] = []
   Object.assign(blendState, { retiredItems: 1 })
   for (const [field, name] of Object.entries(held))
     Object.assign(blendState, { [field]: { destroy: () => void destroyed.push(name) } })
-  return { blendState, destroyed, rt: { blendState, gpu: { device: {} }, vis: {} } as never }
+  const vis = { mapLayer: new Map(), dataLayer: new Map(), materialTable: createMaterialTable() }
+  const run = { gate: { movedInPlace() {} } }
+  const layout = { clusters: { infoEpoch: 0 } }
+  return {
+    blendState,
+    destroyed,
+    rt: { blendState, gpu: { device: {} }, vis, run, layout } as never,
+  }
 }
 
 // A compaction that keeps only parked items — generations a removal parked for their source's move
@@ -86,6 +106,8 @@ test('the scene buffers are let go once every item standing is retired, and moun
   const { blendState, destroyed, rt } = retiredPass({ itemBuffer: 'items', viewBuffer: 'view' })
   followDrawnItems(rt, {} as GPUDevice)
   assert.deepEqual(destroyed.sort(), ['items', 'view'])
+  // What the programs are compiled for reads the retired item still: built for none, its move back held an image on a compile.
+  assert.equal(blendState.responsive, true)
   assert.equal(blendState.parkedUnmounted, true)
   // Nothing more while none is drawn.
   followDrawnItems(rt, {} as GPUDevice)
