@@ -113,11 +113,13 @@ function retype({ meshes, volumes, decals, retyped }: Members, mesh: Mesh) {
 /** `node` entered the scene: compared at the next `take` when it is known — it left and came back
  *  since —, otherwise entered whole with its parent, at no cost of its own. One back under the same
  *  parent neither left nor entered by the children compared, yet nobody was told what was written
- *  to it meanwhile: a mesh is read again, a model listed again. Whether it was known. */
+ *  to it meanwhile: a mesh is read again and placed after the others, a model listed again. Whether it was
+ *  known. */
 function cameBack(members: Members, changed: Set<Object3D>, node: Object3D) {
   if (!members.known.has(node)) return false
   changed.add(node)
   retype(members, node as Mesh)
+  if (members.meshes.has(node as Mesh)) notePlaced(node)
   if (members.models.has(node as LoadedModel)) members.listed(node as LoadedModel)
   return true
 }
