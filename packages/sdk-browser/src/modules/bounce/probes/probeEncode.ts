@@ -170,9 +170,7 @@ export function createProbeEncoder(
       return pool.working
     },
     /** The levels re-centred on the image's viewpoint, before anything reads them this image. */
-    follow(viewpoint: ArrayLike<number>) {
-      cascades.follow(viewpoint)
-    },
+    follow: (viewpoint: ArrayLike<number>) => void cascades.follow(viewpoint),
     /** Encodes an image's marks (`surface`: what it drew) and a probe batch, whose maps the probe cache traces through the world field — or, where the image made the scene trace (`rays`), through the scene's triangles —, its hits reading the
      *  surface atlas (`reads`), those that leave the scene reaching the sky light (`sky`), the light kept under the pre-exposure
      *  `preExposure` (`storedLightExposureOf`). Under an orthographic view, `forward` is the

@@ -29,8 +29,8 @@ const BESIDE = [0, 1, 2].flatMap((axis) =>
 )
 
 /** How a flaw begins: the light a view reads is older than a change, or lacks the maps of the cells its own images opened. */
-export const OLD = 'old light',
-  OPENED = 'its own cells'
+export const OLD = 'old light'
+const OPENED = 'its own cells'
 
 /** The cells from `base`, the corner of the levels, `view` reads at its next image: those before it, and two its jitter turns over
  *  from one image to the next. */
