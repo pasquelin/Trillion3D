@@ -3,7 +3,8 @@
  * objects of one plane and one `renderOrder`, the one placed later is drawn over. A node takes its
  * number as a world's members find it entered (`enteredWorld`, `../../session/world/members.ts`)
  * and keeps it while it stays: hidden, shown, seated on a row another let go, it stays where it was
- * placed; removed and added back, it is placed again, after every other. Its roots join the session when their
+ * placed, as it does moved to another parent between two images; removed, then added back in a later
+ * one, it is placed again, after every other. Its roots join the session when their
  * geometry is ready, in whatever order the loads end, and read the number of what placed them,
  * never their rank: a row's placer — the loaded model a row of its file's mesh is written for
  * (`rowsPlacedBy`) —, else the model the object a row draws stands for (a placement's own object of
