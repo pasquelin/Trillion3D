@@ -8,7 +8,7 @@
 // that changes at every frame never shows its first image.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { contentsArriving, worldArriving } from './runtimeParts.ts'
+import { contentsArriving, worldArriving } from './contentsArriving.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'

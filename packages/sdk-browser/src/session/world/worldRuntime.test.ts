@@ -11,6 +11,7 @@ import { worldSwitches } from './switches.ts'
 import { until } from '../../geometry/streaming/eventually.fixture.ts'
 import { warningsAbout } from '../../../../../tests/kit/assert/warnings.ts'
 import { FRAMES, regrantedDevice, turns, worldOn } from './worldOpening.fixture.ts'
+import './sessionCode.fixture.ts'
 
 /** No session of `world` opens until its device, lost, is granted again (`held`), and one opens on
  *  it then; the world disposed after. */
