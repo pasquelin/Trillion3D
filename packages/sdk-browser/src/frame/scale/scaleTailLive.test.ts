@@ -5,41 +5,19 @@
 // at 30 first and waited a whole tail before each cadence.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { imagesPerSecond, run } from '../cadence.fixture.ts'
-import { createScaleControl } from './scaleControl.ts'
+import { guardedControl, series } from './scaleTail.fixture.ts'
 
-/** The bench's page-scale drawing buffer: its default fraction is half the display. */
-const WIDTH = 4112,
-  HEIGHT = 2294,
-  FRACTION = 0.5
 /** The page as the browser runs it: 7 ms of script a frame, a present of 0.3 ms. */
 const PAGE = { steer: true, cpu: () => 7, present: 0.3 }
-
-/** GPU times at the fraction of median 14 ms and 95th percentile 17.5 ms, log-normal, seeded,
- *  going as the area drawn. */
-function series(seed = 1663) {
-  const random = mulberry32(seed),
-    sigma = Math.log(17.5 / 14) / 1.645
-  return (_k: number, s: number) => {
-    const z = Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random())
-    return 14 * Math.exp(sigma * z) * (s / FRACTION) ** 2
-  }
-}
-
-/** The engine's own fraction on the drawing buffer, no budget named. */
-function guarded() {
-  const control = createScaleControl(undefined)
-  control.fit(WIDTH, HEIGHT)
-  control.rules.dynamicResolutionFrameTimeBudgetMs = 0
-  return control
-}
 
 /** `seconds` of the page, one second a run, the setting written to `on` before each second from
  *  `from` on (a panel rewriting it); the images a second shown in each. */
 function play(seconds: number, from: number, rewrite: boolean, seed = 1663) {
-  const control = guarded(),
-    gpu = series(seed),
+  const control = guardedControl(),
+    // 14 ms at the median, 17.5 at the 95th percentile.
+    cost = series(14, 17.5, seed),
+    gpu = (_k: number, s: number) => cost(s),
     at = { refresh: 0, free: 0 },
     rates: number[] = [],
     scales: number[] = []
