@@ -63,3 +63,48 @@ test('a full update a setting forces at every image is no change of the light: t
   forced(3)
   assert.deepEqual([waits.waits(view), waits.open()], [false, false])
 })
+
+// Mutants, each red: a view let go marked as moved, every probe traced again for a view that did nothing; its debt forgotten.
+test('a still view let go before its statistics comes back to no image where it opened no cell, and to the cells it opened', () => {
+  const { waits, image, read } = closedPool()
+  const view = {}
+  image(view, true)
+  read(Infinity, 0, 6)
+  image(view, false)
+  read(Infinity, 0, 6)
+  assert.equal(waits.waits(view), false, 'at rest')
+  for (const given of [6, 7]) {
+    image(view, false)
+    waits.viewLeft(view)
+    assert.equal(waits.awaited(view), false)
+    assert.equal(
+      waits.waits(view),
+      true,
+      'back before its statistics: drawn, they may tell of a cell',
+    )
+    read(Infinity, given - 6, given)
+    assert.equal(waits.open(), false, 'none waits for it')
+    assert.equal(waits.waits(view), given === 7, `${given - 6} cell opened`)
+  }
+  image(view, false)
+  assert.equal(waits.open(), true, 'drawn again: it is awaited')
+})
+
+// Mutant: a move left with no image to settle it forgotten, red.
+test('a view let go in flight is drawn again for its move when it comes back', () => {
+  const { waits, image, read } = closedPool()
+  const [view, other] = [{}, {}]
+  image(other, false)
+  read(Infinity, 0, 6)
+  image(view, true)
+  waits.viewLeft(view)
+  assert.equal(waits.open(), false)
+  for (let k = 0; k < 4; k++) {
+    image(other, false)
+    read(Infinity, 0, 6)
+  }
+  assert.equal(waits.waits(view), true)
+  image(view, false)
+  read(Infinity, 0, 6)
+  assert.equal(waits.waits(view), false, 'its flight was settled by the images of the other')
+})

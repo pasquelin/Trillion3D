@@ -2,19 +2,28 @@
 // view's release, or once its host draws it no more, in each of the three pools, though no pass runs to say so (#1773).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { endLeftFlights } from './flightsLeft.ts'
 import { holdWebgpuFrame } from './hold.ts'
 import { heldImage, quietRt } from './holdFrame.fixture.ts'
-import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
+import { awayCamera, drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { createWebgpuView } from '../backend/state/view.ts'
 import { releaseWebgpuView } from '../backend/state/viewSwitch.ts'
-import { removeWebgpuView } from '../backend/state/persistentView.ts'
+import {
+  addWebgpuView,
+  removeWebgpuView,
+  renderWebgpuView,
+} from '../backend/state/persistentView.ts'
+import { noteAnswer } from '../backend/state/viewAsked.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { raiseOutOfMemory } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 
 installGpuGlobals()
+
+const SIDE = { x: 0, y: 0, width: 20, height: 10 }
 
 /** The three pools of `rt` replaced by ones that hold nothing but the views flying in each. */
 function flownPools(rt: WebgpuPagesRuntime) {
@@ -45,19 +54,19 @@ function besideHeld() {
   return { rt, beside, asked, pools: flownPools(rt) }
 }
 
-// Mutants, each red: `viewLeft` never asked; the loop left to rest while a flight may still be left; one pool forgotten.
-test('the flight of a view its host draws no more ends in each pool, the loop asking images till then', () => {
-  const { beside, asked, pools } = besideHeld()
+// Mutants, each red: `drawnNoMore` never asked; the loop left to rest while a flight may still be left; one pool forgotten; the slack counted
+// by the view's last rhythm: one image after a rest is no rhythm, and an hour between two would have the loop ask thousands of images.
+test('the flight of a view its host draws no more ends in each pool, the loop asking a bounded run of images till then', () => {
+  const { rt, beside, asked, pools } = besideHeld()
   assert.equal(asked(), true, 'nothing flies')
-  for (const flying of pools) {
+  for (const [at, flying] of pools.entries()) {
+    beside.every = [1, 6, 3600][at]
+    beside.drawnBeside = rt.views.mainImages
     flying.add(viewKey(beside.gpu))
-    beside.drawnBeside++
-    assert.equal(asked(), false, 'flying: its next image is awaited')
-    assert.equal(asked(), false)
-    assert.equal(flying.size, 1)
-    assert.equal(asked(), true, 'past its rhythm: over')
+    let images = 0
+    while (images < 100 && !asked()) images++
+    assert.equal(images, 60)
     assert.equal(flying.size, 0)
-    beside.drawnBeside += 2
   }
   pools[0].add(viewKey(beside.gpu))
   beside.parked = true
@@ -65,12 +74,14 @@ test('the flight of a view its host draws no more ends in each pool, the loop as
   assert.equal(pools[0].size, 0, 'parked: over at once')
 })
 
-// Mutant: a held view's own flight left (`endUnwantedFlight` doing nothing), red: its lamps are off, no pass of it will settle the light.
-test('a view that holds waits no more for a light it does not want', () => {
+// Mutant: a held view's own flight left (`endUnwantedFlight` doing nothing) in any of the pools, red: its lamps are off, no pass of it will settle the light.
+test('a view that holds waits no more for a light it does not want, of none of the pools', () => {
   const { rt, asked, pools } = besideHeld()
-  pools[1].add(viewKey(rt.gpu))
-  assert.equal(asked(), true)
-  assert.equal(pools[1].size, 0)
+  for (const flying of pools) {
+    flying.add(viewKey(rt.gpu))
+    assert.equal(asked(), true)
+    assert.equal(flying.size, 0)
+  }
 })
 
 // Mutant: `endFlight` left out of the release, red.
@@ -86,14 +97,40 @@ test('a view released in flight flies no more, in none of the pools', async () =
   )
 })
 
-// Mutant: the slack left to the view's rhythm alone, red: a panel shown once an hour has the loop ask thousands of images.
-test('a view rarely drawn is let go within a bounded run of images', () => {
-  const { beside, asked, pools } = besideHeld()
-  beside.every = 3600
-  pools[0].add(viewKey(beside.gpu))
+// Mutant: `drawnNoMore` blind to the asks that had no image, red: the loop asks images for ever.
+test('a view whose targets the device refuses is awaited no more, though it is asked at each image', async () => {
+  const { rt, gpu } = await drawnQuad()
+  const { view: side } = await addWebgpuView(rt, { rect: SIDE, scheduled: true })
+  const make = gpu.device.createTexture.bind(gpu.device)
+  gpu.device.createTexture = (descriptor: GPUTextureDescriptor) => {
+    if (gpu.scopes.length && descriptor.label === 'Trillion3D display color')
+      raiseOutOfMemory(gpu.scopes, 'Out of memory')
+    return make(descriptor)
+  }
+  const [flying] = flownPools(rt)
+  flying.add(viewKey(side.gpu))
   let images = 0
-  while (images < 100 && !asked()) images++
-  assert.ok(images > 30 && images < 70, `${images} images`)
+  while (images < 100 && flying.size) {
+    rt.views.mainImages++
+    endLeftFlights(rt)
+    renderWebgpuView(rt, side, awayCamera(), 0)
+    await side.gpu.targetGrant?.done
+    images++
+  }
+  assert.ok(images > 60 && images < 70, `${images} images`)
+})
+
+// Mutant: a scheduled view let go as any other, red. Its turn is its host's: however rare, it comes.
+test('a view its host draws at its turn keeps its flight between two images, and its first refusal', () => {
+  const { rt, beside, asked, pools } = besideHeld()
+  Object.assign(beside, { scheduled: true })
+  pools[0].add(viewKey(beside.gpu))
+  for (let turn = 0; turn < 3; turn++) {
+    for (let k = 0; k < 120; k++) assert.equal(asked(), false)
+    beside.drawnBeside = rt.views.mainImages
+    noteAnswer(beside, rt.views.mainImages, turn === 1)
+  }
+  assert.equal(pools[0].size, 1)
 })
 
 // Mutant: the flight ended whatever the frame is held on, red: a camera that turns as the canvas is resized would trace every probe twice.

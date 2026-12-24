@@ -1,5 +1,5 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { viewLeft } from '../backend/state/viewAsked.ts'
+import { drawnNoMore } from '../backend/state/viewAsked.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 
 /**
@@ -9,9 +9,6 @@ import { viewKey } from '../backend/state/viewKey.ts'
  * is let go (`endFlight`), in the three pools — the world's, the translucent light volume's, the diffuse grid's —, and the loop asks images
  * while a view beside the main one is awaited (`endLeftFlights`): one that may yet leave, or one held on a flight, drawn once it is over.
  */
-
-/** The main images past which a view its host draws no more is let go, however rare its images were: the loop asks images till then. */
-const LONGEST_FLIGHT = 60
 
 /** The view of `key` is let go: none of the three pools waits for its light. */
 export function endFlight({ bounce }: WebgpuPagesRuntime, key: object) {
@@ -36,7 +33,7 @@ const wouldDraw = ({ bounce }: WebgpuPagesRuntime, key: object) =>
   drawsAgain(bounce.translucency?.probes, key) ||
   drawsAgain(bounce.diffuseGrid?.probes, key)
 
-/** At each image asked of the main view: the views their host draws no more (`viewLeft`) are let go. Whether another is still
+/** At each image asked of the main view: the views their host draws no more (`drawnNoMore`) are let go. Whether another is still
  *  awaited: the loop has to see its next image, or its absence. */
 export function endLeftFlights(rt: WebgpuPagesRuntime) {
   const { active, main, persistent, mainImages } = rt.views
@@ -45,7 +42,7 @@ export function endLeftFlights(rt: WebgpuPagesRuntime) {
   for (const view of persistent) {
     const key = viewKey(view.gpu)
     if (!awaits(rt, key)) continue
-    if (viewLeft(view, mainImages, LONGEST_FLIGHT)) endFlight(rt, key)
+    if (drawnNoMore(view, mainImages)) endFlight(rt, key)
     else awaited = true
   }
   return awaited
