@@ -24,7 +24,8 @@ const RIPPLE_BYTES = textureBytesOf(RIPPLE_TEXTURE)!
  * (`frameExtraBytes`) where the plan holds a water the settings draw: the copy of the scene's colour and
  * depth at `1 / thinWaterRefractionDownsample` of the render size, the water's depth, the
  * refraction mask, the water's surface (normal and reflectance), the separated sun where the programs keep it, the tile mask, list and arguments, and
- * the uniform, the ripples' images where `thinWaterRipples` draws them, and the normals kept for the bed's motion once it is drawn (`WaterBed`). The caustics' map is counted with its view
+ * the uniform, the ripples' images where `thinWaterRipples` draws them, and the normals kept for the bed's motion once it is drawn (`WaterBed`),
+ * with the own vectors of what moved under the water (`WaterMovers`). The caustics' map is counted with its view
  * (`viewStateBytes`). Zero without water.
  */
 export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number) {
@@ -33,6 +34,7 @@ export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number
   const copy = ceilDiv(width, factor) * ceilDiv(height, factor),
     full = width * height,
     tiles = ceilDiv(width, WATER_TILE_PIXELS) * ceilDiv(height, WATER_TILE_PIXELS)
+  const bed = rt.blendState.waterTargets?.bed
   const texel = (format: GPUTextureFormat) => texelBytesOf(format)!
   return (
     copy * (texel(HDR_FORMAT) + texel(WATER_DEPTH_FORMAT)) +
@@ -47,6 +49,6 @@ export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number
     16 +
     WATER_PARAMS_WORDS * 4 +
     (readThinWaterSetting(rt, 'thinWaterRipples') ? RIPPLE_BYTES : 0) +
-    (rt.blendState.waterTargets?.bed ? 2 * full * texel(WATER_BED_FORMAT) : 0)
+    (bed ? (bed.movers.texture.width > 1 ? 3 : 2) * full * texel(WATER_BED_FORMAT) : 0)
   )
 }

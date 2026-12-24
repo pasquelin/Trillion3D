@@ -20,6 +20,7 @@ import { VECTOR_FORMAT } from '../../../post/taa/velocityWgsl.ts'
 import { WATER_TILE_PIXELS } from '../waterLayout.ts'
 import type { WaterTargets } from '../waterTargets.ts'
 import type { WaterFrame } from './waterFrame.ts'
+import { moversTexture, type WaterMovers } from './waterMovers.ts'
 import { WATER_BED_BINDINGS, WATER_BED_FORMAT, waterBedMotionWgsl } from './waterBedMotionWgsl.ts'
 
 const LABEL = 'Trillion3D water bed motion'
@@ -41,6 +42,7 @@ const programs = oncePerDevice((device) => {
       computeStorageTextureEntry(B.vectors, VECTOR_FORMAT),
       computeBufferEntry(B.tiles, 'read-only-storage'),
       computeBufferEntry(B.args, 'read-only-storage'),
+      computeTextureEntry(B.ownVectors, 'uint'),
     ],
   })
   const module = device.createShaderModule({ label: LABEL, code: waterBedMotionWgsl() })
@@ -52,6 +54,8 @@ const programs = oncePerDevice((device) => {
  *  groups that read one and write the other, and the image they were last written for. */
 export interface WaterBed {
   textures: readonly GPUTexture[]
+  /** The own vectors of what moves under the water. */
+  movers: WaterMovers
   since: GPUBuffer
   words: Float32Array<ArrayBuffer>
   held: Uint32Array<ArrayBuffer>
@@ -77,6 +81,7 @@ const makeBed = (device: GPUDevice, { width, height }: WaterTargets): WaterBed =
     })
   return {
     textures: [texture(), texture()],
+    movers: { texture: moversTexture(device), drawn: false },
     since: bindableBuffer(device, LABEL, 16, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST),
     words,
     held: new Uint32Array(words.buffer),
@@ -92,9 +97,12 @@ const makeBed = (device: GPUDevice, { width, height }: WaterTargets): WaterBed =
 /** The groups of `bed`, made again where what they name moved. */
 function bedGroups(f: WaterFrame, bed: WaterBed, uniform: GPUBuffer, vectors: GPUTextureView) {
   const { targets, depthView } = f
-  if (bed.named[0] === depthView && bed.named[1] === vectors) return bed.groups
+  const own = bed.movers.texture
+  const named = [depthView, vectors, own]
+  if (named.every((view, i) => view === bed.named[i])) return bed.groups
   const views = bed.textures.map((texture) => texture.createView())
-  bed.named = [depthView, vectors]
+  bed.named = named
+  const ownVectors = own.createView()
   return (bed.groups = [0, 1].map((at) =>
     f.device.createBindGroup({
       label: LABEL,
@@ -111,6 +119,7 @@ function bedGroups(f: WaterFrame, bed: WaterBed, uniform: GPUBuffer, vectors: GP
         vectors,
         tiles: { buffer: targets.tileList },
         args: { buffer: targets.tileArgs },
+        ownVectors,
       }),
     }),
   ))
@@ -141,6 +150,8 @@ export function encodeBedMotion(f: WaterFrame) {
   bed.words[0] = bed.jitter[0]! - state.jitter[0]!
   bed.words[1] = state.jitter[1]! - bed.jitter[1]!
   bed.held[2] = bed.state === state && followsLast(bed.image, rt.run.viewFrames) ? 1 : 0
+  bed.held[3] = bed.movers.drawn ? 1 : 0
+  bed.movers.drawn = false
   device.queue.writeBuffer(bed.since, 0, bed.words)
   const pass = run.begin(encoder).pass(PASS)
   pass.setPipeline(pipeline)
