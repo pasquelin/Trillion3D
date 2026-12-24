@@ -8,7 +8,8 @@ export const RENAMED_MODULE = 'sdk-core/src/contracts/renamedNames.js'
 
 /** The table's literal in that module: pairs of names, and comment lines. */
 const TABLE = /(\bkey: )\{\n([^{}]*)\}/
-const PAIR = /([A-Za-z]\w*):\s*'([A-Za-z]\w*)',?/g
+/** No `_` in a name: it holds the changed words' place (`changeOf`). */
+const PAIR = /\b([A-Za-z][A-Za-z\d]*):\s*'([A-Za-z][A-Za-z\d]*)',?/g
 const COMMENT_LINE = /^\s*\/\/.*$/gm
 
 /** The words of a name in camel case: each capital starts one. */
@@ -61,17 +62,15 @@ export function unpackedNames(packed: string) {
 /** `source`, the module `RENAMED_MODULE`, its table packed: the lines it stood on left empty, so
  *  no line moves and the source map stays true. */
 export function withPackedNames(source: string) {
-  let packed = false
-  const written = source.replace(TABLE, (_literal, key: string, body: string) => {
-    const pairs = body.replace(COMMENT_LINE, '')
-    const rest = pairs.replace(PAIR, '').trim()
-    if (rest) throw new Error(`${RENAMED_MODULE}: no pair of names: ${rest}`)
-    const table = [...pairs.matchAll(PAIR)].map(([, old, name]) => [old, name])
-    packed = true
-    const text = JSON.stringify(packedNames(Object.fromEntries(table)))
-    const lines = '\n'.repeat(body.split('\n').length)
-    return `${key}/* @__PURE__ */ unpackedNames(${text})${lines}`
-  })
-  if (!packed) throw new Error(`${RENAMED_MODULE}: its table of renamed names is not found`)
-  return `${written}\n${unpackedNames.toString()}\n`
+  const found = TABLE.exec(source)
+  if (!found) throw new Error(`${RENAMED_MODULE}: its table of renamed names is not found`)
+  const [literal, key, body] = found
+  const pairs = body.replace(COMMENT_LINE, '')
+  const rest = pairs.replace(PAIR, '').trim()
+  if (rest) throw new Error(`${RENAMED_MODULE}: no pair of names: ${rest}`)
+  const table = Object.fromEntries([...pairs.matchAll(PAIR)].map(([, old, name]) => [old, name]))
+  const text = JSON.stringify(packedNames(table))
+  const lines = '\n'.repeat(body.split('\n').length)
+  const packed = `${key}/* @__PURE__ */ unpackedNames(${text})${lines}`
+  return `${source.replace(literal, () => packed)}\n${unpackedNames.toString()}\n`
 }
