@@ -1,6 +1,10 @@
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { TRACE_SCENE_HIT } from '../viewProbes/traceSceneWgsl.ts'
-import { surfaceHitEntries, type SurfaceHitReads } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
+import {
+  surfaceHitEntries,
+  surfaceHitNames,
+  type SurfaceHitReads,
+} from '../../../lighting/surfaceAtlas/hitWgsl.ts'
 import type { TranslucentBounceState } from './gpu.ts'
 import type { TranslucentBounceKernels } from './kernels.ts'
 import { TRACE_GI_BINDINGS, TRACE_GI_LIGHT, TRACE_GI_PROBES } from './traceWgsl.ts'
@@ -41,21 +45,9 @@ export function traceGroupOf(
   next[n++] = i.cacheFinal
   next[n++] = i.cacheRaw
   next[n++] = i.cacheSky
-  // The field and the generation of its resources, which it makes again in place (a new shape, a
-  // field let go and made again: `GlobalFieldRead.readGeneration`), the old ones destroyed once the
-  // image that named them is submitted. Held by the field alone, the group went on naming the old
-  // page atlas after it was destroyed, wherever the hit's stand-ins moved nothing — no surface atlas
-  // read yet, the first view's load —: a frame submitted over a destroyed buffer, the device lost
-  // (#1599).
-  next[n++] = i.reads.field
-  next[n++] = i.reads.field.readGeneration
-  // The hit's resources, one by one: the object holding them is written in place each image (`hitImprints.ts`).
-  next[n++] = i.reads.hit.tables
-  next[n++] = i.reads.hit.depth
-  next[n++] = i.reads.hit.final
-  next[n++] = i.reads.hit.feedback
-  next[n++] = i.reads.hit.grid
-  next[n++] = i.reads.hit.instances
+  // The hit's resources one by one, then the field and the generation of its resources (`surfaceHitNames`): held by the field alone, the
+  // group went on naming the old page atlas after it was destroyed (#1599).
+  n = surfaceHitNames(next, n, i.reads.hit, i.reads.field)
   if (next.length !== n) next.length = n
   // Asked every time: the identity takes what it saw, so that a group made again after the resources were replaced is not made twice.
   const moved = state.trace.moved()

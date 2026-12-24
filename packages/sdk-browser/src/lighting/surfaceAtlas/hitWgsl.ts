@@ -203,6 +203,37 @@ export function surfaceHitImprintsEntries(
   ]
 }
 
+/** Writes into `next` from `at` what a group over a hit's reads names, for its identity (`createWebgpuBindIdentity`): each of the cache's
+ *  resources `hit` holds, one by one — the object holding them is written in place each image (`hitImprints.ts`), so naming it alone keeps a
+ *  group over tables the cache made again and destroyed once the image that replaced them was submitted, and the next submit naming them
+ *  loses the device —, then, with `field`, the global field and the generation of its resources, which it makes again in place
+ *  (`GlobalFieldRead.readGeneration`, #1599). Returns where the next name goes. */
+export function surfaceHitNames(
+  next: unknown[],
+  at: number,
+  hit: SurfaceHitResources,
+  field?: GlobalFieldRead,
+): number {
+  next[at++] = hit.tables
+  next[at++] = hit.depth
+  next[at++] = hit.final
+  next[at++] = hit.albedo
+  next[at++] = hit.normal
+  next[at++] = hit.emissive
+  next[at++] = hit.direct
+  next[at++] = hit.indirect
+  next[at++] = hit.frames
+  next[at++] = hit.factors
+  next[at++] = hit.feedback
+  next[at++] = hit.grid
+  next[at++] = hit.instances
+  if (field) {
+    next[at++] = field
+    next[at++] = field.readGeneration
+  }
+  return at
+}
+
 /** The bind group entries of a hit's reads at `b`, over the global `field` and the cache's `hit` resources. */
 export function surfaceHitEntries(
   b: SurfaceHitBindings,

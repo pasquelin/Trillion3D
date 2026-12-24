@@ -17,6 +17,7 @@ import {
   surfaceHitImprintsLayoutEntries,
   surfaceHitEntries,
   surfaceHitLayoutEntries,
+  surfaceHitNames,
 } from '../hitWgsl.ts'
 import { surfaceHitReads } from '../frame.ts'
 import { surfaceAtlasLightOf } from '../light.ts'
@@ -190,7 +191,8 @@ function drawImprintPreview(
   names[0] = query.buffer
   names[1] = found
   for (let k = 0; k < 4; k++) names[2 + k] = previewed.tone.resources[k]
-  names[6] = kept.picked.reads.hit
+  const named = surfaceHitNames(names, 6, kept.picked.reads.hit)
+  if (names.length !== named) names.length = named
   const preview = kept.previewGroup(
     device,
     previewed.made.layout,
@@ -221,8 +223,8 @@ function pickImprint(
   names[4] = inputs.context.context
   names[5] = inputs.lines.lines
   names[6] = inputs.lines.count
-  names[7] = inputs.reads.field
-  names[8] = inputs.reads.hit
+  const named = surfaceHitNames(names, 7, inputs.reads.hit, inputs.reads.field)
+  if (names.length !== named) names.length = named
   const picked = kept.pickGroup(device, kernels.layout, names, kept.pickEntries, LABEL)
   if (cursorOn) kept.emptied = false
   else if (!kept.emptied) {
