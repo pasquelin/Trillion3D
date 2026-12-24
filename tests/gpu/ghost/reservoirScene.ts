@@ -10,7 +10,7 @@ import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { colour, ground, sceneSource } from '../world/generatedShapes.ts'
 
 /** Half the side of the ground. */
-export const GROUND_HALF = 20
+const GROUND_HALF = 20
 
 /** The glTF of the ground and its binary, written in `directory`. */
 const writeSource = (directory: string) =>

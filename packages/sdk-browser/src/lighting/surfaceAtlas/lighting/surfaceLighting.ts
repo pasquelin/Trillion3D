@@ -880,7 +880,7 @@ function runLightingPasses(
   return 'lit' as const
 }
 
-/** `runs` updates of the pages' light taken off what it still takes to settle; the one that ends it counts the light's end
+/** @internal `runs` updates of the pages' light taken off what it still takes to settle; the one that ends it counts the light's end
  *  (`lightSettled`), whatever changed it — pages captured or copied, the lights' transport, the light patterns. */
 export function settleRuns(
   state: Pick<SurfaceLightingState, 'settle' | 'lightSettled'>,

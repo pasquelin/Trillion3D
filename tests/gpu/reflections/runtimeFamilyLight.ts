@@ -5,7 +5,7 @@
 // (height-correlated Smith visibility) weighed by that term. The floor (y = 0) sends back what reaches it by its own lobe: a white metal's
 // GGX alone, or a white dielectric's two. A blended surface weighs its own radiance by its opacity and lets the rest through, an opaque
 // one ends the ray, up to three layers, as the proxy's contract says. The integral is drawn: rays from each surface met, up to
-// `BOUNCES` reflections deep, each estimate unbiased — the reference averages thousands of them.
+// `BOUNCES` reflections deep, each estimate unbiased — the expected image averages thousands of them.
 import { PI, TAU } from '../../../packages/math/src/constants.ts'
 import { dotVector3, length3 } from '../../../packages/math/src/vector/vector.ts'
 import { frameAround } from '../../../packages/math/src/vector/frame.ts'
@@ -22,7 +22,7 @@ const LAYERS = 3
  *  emission alone. The bodies' colours are at most 1 and the sky black, so what is left is a share of
  *  their light a few bodies' colours small. */
 const BOUNCES = 3
-/** Rays drawn from a surface the reference's own ray meets; one at each reflection deeper. */
+/** Rays drawn from a surface the expected image's own ray meets; one at each reflection deeper. */
 const SPLIT = 4
 /** Half the floor's side: past it, nothing. */
 export const FLOOR_REACH = 30
@@ -181,7 +181,7 @@ export function radiance(
 ): { rgb: Rgb; first: number } {
   const floor = floorT(o, d)
   const hits = hitsOf(c, o, d).filter(({ t }) => t < floor)
-  // The surface the reference's own ray meets draws `SPLIT` rays; the reflections past it one each.
+  // The surface the expected image's own ray meets draws `SPLIT` rays; the reflections past it one each.
   const rays = bounces === BOUNCES ? SPLIT : 1
   const v: Vec3 = [-d[0], -d[1], -d[2]]
   const rgb: Rgb = [0, 0, 0]
