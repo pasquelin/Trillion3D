@@ -9,6 +9,7 @@ import { createShadowMobility } from '../../lighting/shadows/casters/mobility.ts
 import { createPagedShadowViewSettles } from '../backend/state/pagedShadowSettle.ts'
 import { servedFamily } from '../slots/passSlot.fixture.ts'
 import { bounceSlotCode as passSlot } from '../../modules/bounce/kit.fixture.ts'
+import { MOBILITY_CACHE_STATIC } from '../../lighting/shadows/mobilityBits.ts'
 import { atImage } from './imageCount.fixture.ts'
 import { casterMovesSeen, castersSettling } from '../prepare/castersSettling.ts'
 
@@ -203,4 +204,17 @@ test('with no shadow cache, a caster that moved keeps no image drawn, and the pr
   assert.notEqual(casterMovesSeen(rt), before)
   ;(rt.lights.store as { count: number }).count = 0
   assert.equal(casterMovesSeen(rt), -1, 'no lamp, no shadow')
+})
+
+// Mutant: the moves of a pinned caster told whatever holds its shadow, red: an object deformed at each image wakes the probes for ever.
+test('a deformed caster whose shadow a cache keeps tells the probes nothing; with no cache, each of its moves', () => {
+  const { rt, mobility } = casterRt()
+  mobility.writeRoots(() => {}, { castFlags: () => MOBILITY_CACHE_STATIC })
+  const cached = casterMovesSeen(rt)
+  mobility.invalidate(0)
+  assert.equal(casterMovesSeen(rt), cached, 'its shadow stands as it was drawn')
+  rt.lights.pagedShadow!.state.cache.acceptsInvalidations = () => false
+  const drawn = casterMovesSeen(rt)
+  mobility.invalidate(0)
+  assert.notEqual(casterMovesSeen(rt), drawn, 'its shadow is drawn anew')
 })

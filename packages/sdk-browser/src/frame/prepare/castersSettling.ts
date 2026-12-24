@@ -15,6 +15,12 @@ export const castersSettling = (rt: WebgpuPagesRuntime) =>
   !!rt.lights.pagedShadow?.state.cache.acceptsInvalidations()
 
 /** The moves of the shadow casters an image that draws shadows has seen, -1 in one that draws none: what the light the bounce's probes trace
- *  crosses moves with them, whether the shadow pages are cached (`castersSettling`) or drawn anew at each image (#1773). */
-export const casterMovesSeen = (rt: WebgpuPagesRuntime) =>
-  shadowsDrawn(rt) ? (rt.lights.mobility?.casterMoves ?? 0) : -1
+ *  crosses moves with them, whether the shadow pages are cached (`castersSettling`) or drawn anew at each image (#1773). Those of a caster
+ *  that pins its shadows to the cache count only while no cache holds them: held, its shadow stands however it moves. */
+export function casterMovesSeen(rt: WebgpuPagesRuntime) {
+  if (!shadowsDrawn(rt)) return -1
+  const { mobility, pagedShadow } = rt.lights
+  if (!mobility) return 0
+  const held = pagedShadow?.state.cache.acceptsInvalidations()
+  return mobility.casterMoves + (held ? 0 : mobility.pinnedMoves)
+}

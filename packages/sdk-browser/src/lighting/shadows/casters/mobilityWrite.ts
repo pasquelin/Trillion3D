@@ -1,5 +1,12 @@
 import { arriveRank, rankBits, returns, unweighSlot, type MobilityState } from './mobilityState.ts'
-import { MOBILITY_SHADOWLESS, MOBILITY_WORLD_SPACE } from '../mobilityBits.ts'
+import {
+  MOBILITY_CACHE_STATIC,
+  MOBILITY_SHADOWLESS,
+  MOBILITY_WORLD_SPACE,
+} from '../mobilityBits.ts'
+
+/** What a parent slot is weighed by of its followers' words (`slotCast`). */
+const HOW_IT_CASTS = MOBILITY_SHADOWLESS | MOBILITY_CACHE_STATIC
 
 /** What the words are written from, by placement rank: how it casts (`castFlagsOf`), the square of
  *  the distance past which its object stops evaluating its offset (0 for never), and the reach of
@@ -114,7 +121,7 @@ function writeChangedWords(
         continue
       s.worldSpace += +((word & MOBILITY_WORLD_SPACE) !== 0) - +((was & MOBILITY_WORLD_SPACE) !== 0)
       s.words[rank] = word
-      if ((word ^ was) & MOBILITY_SHADOWLESS) unweighSlot(s, rank)
+      if ((word ^ was) & HOW_IT_CASTS) unweighSlot(s, rank)
       s.disable[rank] = disable
       s.reach[rank] = reach
       holdPosed(s, rank, box)

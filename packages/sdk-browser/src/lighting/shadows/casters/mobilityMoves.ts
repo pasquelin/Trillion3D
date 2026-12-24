@@ -5,7 +5,7 @@ import { MOBILITY_CACHE_STATIC, MOBILITY_SHADOWLESS } from '../mobilityBits.ts'
 import {
   holdsPose,
   promoteRank,
-  slotCasts,
+  slotCast,
   touchRank,
   unweighSlot,
   type MobilityState,
@@ -28,7 +28,7 @@ export function moveRank(
   if (rank < 0 || rank >= s.count) return MOVE_PROMOTED
   if (!forced && holdsPose(s, rank, world)) return MOVE_NONE
   s.poses.set(world, rank * 16)
-  countMove(s, rank)
+  countMove(s, s.words[rank])
   s.lastMoved[rank] = s.frame
   if (s.moving[rank]) return MOVE_MOVING
   promoteRank(s, rank)
@@ -38,11 +38,11 @@ export function moveRank(
 /**
  * Placement `rank` was updated where it stands — the distances it is drawn at changed —: cached as
  * dynamic from now on and last invalidated at this frame, unless its object pins its shadows to the cache (`MOBILITY_CACHE_STATIC`): its
- * move is counted all the same, for the shadows no cache holds (`countMove`). Returns whether it left the static slice.
+ * move is then counted apart, for the images whose shadows no cache holds (`countMove`). Returns whether it left the static slice.
  */
 export function invalidateRank(s: MobilityState, rank: number) {
   if (rank < 0 || rank >= s.count) return false
-  countMove(s, rank)
+  countMove(s, s.words[rank])
   if (s.words[rank] & MOBILITY_CACHE_STATIC) return false
   s.lastMoved[rank] = s.frame
   if (s.moving[rank]) return false
@@ -68,10 +68,12 @@ export function followLead(s: MobilityState, rank: number, lead: number) {
   if (!(rank < s.count && s.moving[rank])) s.leadMoving[lead] = 0
 }
 
-/** Placement `rank` moved at this frame: the moves count it unless it casts no shadow. One that pins its shadows counts too: drawn
- *  anew at each image, no cache pins them. */
-function countMove(s: MobilityState, rank: number) {
-  if (!(s.words[rank] & MOBILITY_SHADOWLESS)) s.moves++
+/** A caster moved at this frame, casting as `cast` says (`MOBILITY_*`): the moves count it unless it casts no shadow. One that pins its
+ *  shadows is counted apart: only where no cache holds them are they drawn anew. */
+function countMove(s: MobilityState, cast: number) {
+  if (cast & MOBILITY_SHADOWLESS) return
+  if (cast & MOBILITY_CACHE_STATIC) s.pinnedMoves++
+  else s.moves++
 }
 
 /** The per-slot arrays hold `size` slots, the ones they held kept. */
@@ -90,7 +92,7 @@ function growSlots(s: MobilityState, size: number) {
 export function moveLeadSlot(s: MobilityState, lead: number, ranks: readonly number[]) {
   if (lead < 0 || lead >= s.leadMoved.length) return MOVE_PROMOTED
   s.leadMoved[lead] = s.frame
-  if (slotCasts(s, lead, ranks)) s.moves++
+  countMove(s, slotCast(s, lead, ranks))
   if (s.leadMoving[lead]) return MOVE_MOVING
   let promoted = false
   for (const rank of ranks) {
