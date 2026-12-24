@@ -17,7 +17,9 @@
 // places no jitter moves. At the nearest one, ripples make texels beside each other skip or repeat a place of the bed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolve } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { soundPageProof, type PageProofResult } from '../../kit/device/enginePageProof.ts'
 import type { Dotted } from './waterDotsPage.ts'
 import { stonesOf } from './waterDotsStones.ts'
@@ -29,24 +31,48 @@ const BESIDE = 20
 /** The most a pixel under still water may change an image over one of the dry bank, levels. */
 const SHIMMER = 0.05
 
+/** The display, and the detail shown larger: its corner, its size and how many times. */
+const CANVAS = [640, 480] as const
+const DETAIL = { at: [130, 230], size: [120, 90], times: 6 } as const
+
+/** The last image of a world written to the folder `TRILLION3D_WATER_DOTS_SHOTS` names, whole and a detail of it; none without one. */
+function keep({ water, scale, pixels }: Dotted & Shown) {
+  const folder = process.env.TRILLION3D_WATER_DOTS_SHOTS
+  if (!folder || !pixels) return
+  mkdirSync(folder, { recursive: true })
+  const name = `${water}${scale === 1 ? '-full-size' : ''}`
+  const { at, size, times } = DETAIL
+  const [w, h] = size.map((side) => side * times) as [number, number]
+  const detail = Uint8Array.from({ length: w * h * 4 }, (_, i) => {
+    const [x, y] = [Math.floor(i / 4) % w, Math.floor(i / 4 / w)]
+    const from = [at[0] + Math.floor(x / times), at[1] + Math.floor(y / times)] as const
+    return pixels[(from[1] * CANVAS[0] + from[0]) * 4 + (i % 4)]!
+  })
+  writeFileSync(join(folder, `${name}.png`), encodePng(...CANVAS, Uint8Array.from(pixels), true))
+  writeFileSync(join(folder, `${name}-detail.png`), encodePng(w, h, detail, true))
+}
+
 test('the bed under rippled water is drawn with no more dots than the dry one, and does not shimmer under still water', async () => {
   const { images = [] } = (await soundPageProof(
     resolve(import.meta.dirname, 'waterDotsPage.ts'),
     'waterDots',
     'run',
   )) as PageProofResult & { images?: (Dotted & Shown)[] }
-  console.log(JSON.stringify(images))
-  assert.equal(images.length, 3)
-  for (const { water, there, failed, errors, passes, drawn } of images) {
+  images.forEach(keep)
+  console.log(JSON.stringify(images.map((image) => ({ ...image, pixels: undefined }))))
+  assert.equal(images.length, 5)
+  for (const { water, scale, there, failed, errors, passes, drawn } of images) {
     assert.deepEqual([failed ?? null, errors], [null, []], water)
-    assert.deepEqual(drawn, [320, 240], `${water}: half the display's side`)
+    const sides = CANVAS.map((side) => side * scale)
+    assert.deepEqual(drawn, sides, `${water}: ${scale} of the display's side`)
     assert.ok(passes.length, `${water}: the water is drawn`)
     // Two stones that move, a side each, are drawn from one page.
     const pages = stonesOf().length * (water === 'swum' ? 1 : 2)
     assert.ok(there >= pages, `${water}: every stone is there: ${there}`)
   }
   const [, still] = images as [Dotted, Dotted]
-  for (const { water, wet, dry } of images)
+  // The two drawn at the display's own size are told, held to nothing: how near the bound any upscaled image could come.
+  for (const { water, wet, dry } of images.filter(({ scale }) => scale < 1))
     assert.ok(
       wet.dots <= MORE * dry.dots + BESIDE,
       `${water}: ${wet.dots} places alternate under the water, ${dry.dots} on the dry bank`,
