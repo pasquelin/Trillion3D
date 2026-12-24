@@ -3,6 +3,7 @@
 // texel samples, under the jitter the pass gives each image (`taaJitter`, `upscalePhases`), the
 // analysis's words, a vector, the layers' word and the image's draw indices given — the history
 // kept from one image to the next, as the frames take turns.
+import { bilinearRead } from '../../materials/texture/bilinear.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { rand3dPcg16 } from '../../materials/graph/noiseHash.fixture.ts'
 import { historySampleLaws } from './historyWgsl.ts'
@@ -11,9 +12,13 @@ import { taaResolveShader } from './resolveWgsl.ts'
 
 export type Texel = number[]
 
+/** The bits a sampler holds a bilinear weight in, and whether a place rounds to a texel's centre by them. */
+const WEIGHT_BITS = 8
+const centred = (at: number) => Math.abs(at - Math.floor(at) - 0.5) < 2 ** -(WEIGHT_BITS + 1)
+
 /** A texture of `width × height` texels, each `fill(x, y)` at first: a load and a store at a texel,
- *  held to the texture, and a sample at the texel a coordinate falls in — the history of a still
- *  view is read at its texels' centres, where the Catmull-Rom's other taps weigh none. */
+ *  held to the texture, and the sampler's read, a texel whole at its centre — where the history of a
+ *  still view is read, the Catmull-Rom's other taps weighing none —, between four of them elsewhere. */
 export function texture(width: number, height: number, fill: (x: number, y: number) => Texel) {
   const texels = Array.from({ length: width * height }, (_, i) => [
     ...fill(i % width, Math.floor(i / width)),
@@ -24,7 +29,14 @@ export function texture(width: number, height: number, fill: (x: number, y: numb
     texels,
     size: [width, height],
     load: (p: number[]) => at(p),
-    sample: (uv: number[]) => at([Math.floor(uv[0] * width), Math.floor(uv[1] * height)]),
+    sample: (uv: number[]) => {
+      const x = uv[0] * width,
+        y = uv[1] * height
+      if (centred(x) && centred(y)) return at([Math.floor(x), Math.floor(y)])
+      return texels[0].map((_, k) =>
+        bilinearRead((i, j) => at([i, j])[k], width, height, x, y, WEIGHT_BITS),
+      )
+    },
     store: (p: number[], value: Texel) => void (texels[p[1] * width + p[0]] = [...value]),
   }
 }

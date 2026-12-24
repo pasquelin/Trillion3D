@@ -342,7 +342,8 @@ const only = object.waterExclusion('onlyListed', [lakeMesh]) // excludes the lak
 ```
 
 Water writes velocity: covered texels get camera motion at water depth and their
-visibility identifiers are cleared. `screenSpace` = screen march alone (full resolution, no scene ray,
+visibility identifiers are cleared. Drawn below the display's size, a texel that shows the bed more than
+the surface's reflection gets the bed's motion as the water bends it, ripples included. `screenSpace` = screen march alone (full resolution, no scene ray,
 no far screen trace, no reconstruction or spatial filter), `captures` = captures + sky, `disabled` =
 no reflection.
 
