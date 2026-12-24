@@ -3,6 +3,8 @@
 // (`passWork.ts`), the most of each kind of work over those frames:
 // - `one`: one cube turning, framed as the chart frames it;
 // - `many`: `MANY` cubes turning, framed whole;
+// - `reference`: `REFERENCE` cubes turning, framed whole: the smallest world where every mechanism of
+//   a large scene already runs, the many world's rule of growth read from it (`growthRule.ts`);
 // - `rest`: one cube stood still (the chart's pause), the world drawn until the engine holds its
 //   image, then drawn on as a still view is drawn for a reader of its times (`drawStill`);
 // - `empty`: one cube turning out of a view of nothing — the camera looks up past the room, which
@@ -15,6 +17,7 @@ import { sessionOf } from '../../../packages/sdk-browser/src/session/world/sessi
 import { cube } from '../../../bench/kit/charts/cube.ts'
 import { held } from '../frame/referenceWorld.ts'
 import { drawFrame, ENGINE, openOnCanvas, SIZE } from '../ghost/ghostWorld.ts'
+import { TREE_SPAN } from '../../../packages/sdk-browser/src/geometry/dag/placement/placementTree.ts'
 import { watchWork, workKey, type Work, type WorkWatch } from './passWork.ts'
 
 /** The quality preset every world opens at: the level the owner's browser gets on this machine,
@@ -25,6 +28,9 @@ const PRESET: QualityPreset = 'fine'
 
 /** The cubes of the many world: twenty rows of twenty. */
 export const MANY = 400
+/** The cubes of the reference world: one more than a group of the placement tree holds, the fewest
+ *  a world opens its tree, its levels and its shadow classes with (`treeAsked`, `TREE_SPAN`). */
+export const REFERENCE = TREE_SPAN + 1
 /** The frames a turning world draws before it is read: its programs compiled, its pages resident,
  *  its histories begun. */
 const WARM = 30
@@ -36,7 +42,7 @@ const STEP_MS = 1000 / 60
 const UP = 100
 
 /** The worlds read. */
-export const STATES = ['one', 'many', 'rest', 'empty'] as const
+export const STATES = ['one', 'reference', 'many', 'rest', 'empty'] as const
 export type State = (typeof STATES)[number]
 
 /** What the page answers: the preset its worlds opened at, each world's work, whether the still
@@ -83,13 +89,12 @@ async function readFrames(world: World, watch: WorkWatch) {
   return [...most.values()]
 }
 
+/** The cubes of the worlds of more than one. */
+const COUNTS: Partial<Record<State, number>> = { reference: REFERENCE, many: MANY }
+
 /** The world of `state` opened, brought to where it is read, read; whether it held first. */
 async function readState(state: State, watch: WorkWatch) {
-  const { world, close } = await openCubes(
-    state === 'many' ? MANY : 1,
-    state === 'rest',
-    state === 'empty',
-  )
+  const { world, close } = await openCubes(COUNTS[state] ?? 1, state === 'rest', state === 'empty')
   try {
     let holds = true
     if (state === 'rest') holds = await held(world)
