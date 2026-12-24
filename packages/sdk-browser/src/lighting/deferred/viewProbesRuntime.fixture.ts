@@ -47,7 +47,7 @@ export async function probesRuntime(options: Record<string, unknown> = {}) {
       diagnostic: 'beauty',
       // A loading's frames not drawn before the first image: the frame ahead of the images.
       ...{ frame: FRAMES_NOT_DRAWN, images: 0 },
-      gate: { temporalRevision: 0, cam: { eye: [0, 0, 0], viewProjection: new Float64Array(16) } },
+      gate: { temporalRevision: 0, cam: { eye: [0, 0, 0] } },
     },
     // The session's own bounce state: the host's word (`asked`) a test writes is read through the image's (`wanted`).
     bounce: createWebgpuBounceState(true, options as Pick<EngineContext, 'bounceGate'>),
