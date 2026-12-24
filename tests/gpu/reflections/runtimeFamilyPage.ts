@@ -2,7 +2,7 @@
 // it is held — a moving case moved and held again —, the reflection target the engine wrote read back at a
 // grid of its pixels, and the frames timed.
 import { proofCanvas } from '../../kit/device/renderHarness.ts'
-import { animationFrame } from '../../kit/device/frame.ts'
+import { animationFrame, compiledFrame } from '../../kit/device/frame.ts'
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { readTexture } from '../../kit/device/computeReadback.ts'
@@ -29,17 +29,18 @@ type FamilyReading = {
 
 type Canvas = HTMLCanvasElement & { readable: boolean }
 
-/** Frames drawn until the world holds three in a row, at most `limit`, and whether it did: each asked by the page
+/** Frames drawn until the world holds three in a row, at most `limit`, and whether it did, none while a pipeline compiles (`compiledFrame`): each asked by the page
  *  (`world.render`) and read on the frame the session last made (`lastFrameOf`), held or drawn — a
  *  held frame asks its loop for none, and the hooks of `onFrame` run on drawn frames alone. */
 async function hold(
   world: ReturnType<typeof familyWorld>['world'],
+  device: GPUDevice,
   limit = 400,
 ): Promise<[frames: number, held: boolean]> {
   let held = 0,
     frames = 0
   for (; frames < limit && held < 3; frames++) {
-    await animationFrame()
+    await compiledFrame(device)
     world.render()
     held = lastFrameOf(world)?.frameHeld ? held + 1 : 0
   }
@@ -57,12 +58,12 @@ async function draw(index: number, limit: number) {
     await world.ready
     // Its session opened first: a cold compile on a busy machine eats the frames a hold counts, the canvas unconfigured past them.
     await openedSession(world, { what: `case ${index}` })
-    const holds = [await hold(world, limit)]
+    const holds = [await hold(world, canvasDevice(canvas), limit)]
     if (c.shapes.some((s) => s.move.some((v) => v !== 0))) {
       moved()
       await animationFrame()
       await animationFrame()
-      holds.push(await hold(world, limit))
+      holds.push(await hold(world, canvasDevice(canvas), limit))
     }
     const frames = holds.reduce((sum, [n]) => sum + n, 0)
     const target = latestMade(textures, (label) =>

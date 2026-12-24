@@ -55,6 +55,7 @@ for (let index = 0; index < FAMILY_SIZE; index++)
             `${process.env.TRILLION3D_DUMP}-${index}.json`,
             JSON.stringify({ width, height, samples }),
           )
+        const loose = holds.filter(([, held]) => !held).length
         const decided = expectedFloor(c, width, height)
         const ms = [played - started, performance.now() - played].map(Math.round)
         const { passed, rate, worst, kinds, byFirst, byShape } = judge(decided, samples, c)
@@ -76,18 +77,19 @@ for (let index = 0; index < FAMILY_SIZE; index++)
             passed,
             kinds,
             byFirst,
-            // Each shape with a failing pixel: its tally, kind, and largest axis distance from the eye.
+            // Each shape with a failing pixel: its tally, kind, and largest axis distance from the eye, where its move ends.
             lost: Object.entries(byShape)
               .filter(([, [failed]]) => failed > 0)
               .map(([k, tally]) => {
                 const s = c.shapes[Number(k)]
-                const far = maxOf(s.centre.map((v, m) => Math.abs(v - c.eye[m])))
+                const far = maxOf(s.centre.map((v, m) => Math.abs(v + s.move[m] - c.eye[m])))
                 return [Number(k), ...tally, s.kind, Number(far.toFixed(1))]
               }),
             rate: Number(rate.toFixed(3)),
             worst: { ...worst, off: Number(worst.off.toFixed(2)) },
           }),
         )
+        assert.equal(loose, 0, `an image not held within its frames: ${JSON.stringify(holds)}`)
         assert.ok(decided.length >= 20, `${decided.length} decided floor pixels`)
         assert.ok(
           rate >= PASS_RATE,
