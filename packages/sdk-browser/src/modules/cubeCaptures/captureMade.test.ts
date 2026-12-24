@@ -18,7 +18,7 @@ const host = (refusal?: string): SceneCaptureHost => ({
 })
 
 test('a capture made between two images draws the views again once, lit with it; one refused draws nothing', async () => {
-  const { captures, told, failures } = await landedCaptures()
+  const { captures, told, failures, rests } = await landedCaptures()
   assert.equal(captures.due(run), true, 'due once its programs are compiled')
   assert.deepEqual(told, [], 'nothing made yet')
   await captures.run(host())
@@ -30,6 +30,7 @@ test('a capture made between two images draws the views again once, lit with it;
   assert.equal(captures.due(run), true, 'asked again')
   await captures.run(host('SURFACE_PAGES_NOT_RESIDENT: a page the host does not give'))
   assert.deepEqual(told, ['captured'], 'refused, none due after it: nothing drawn again')
+  assert.deepEqual(rests, ['rested'], 'whoever waits for the ask is told')
   assert.equal(captures.due(run), false, 'refused for good: not due again, at rest')
   captures.dispose((held) => held.destroy())
 })
@@ -76,4 +77,56 @@ test('a run asks its host to draw in the step that starts it, before any await',
   assert.equal(asked, 1, 'asked in the step of the look that found the slot free')
   await drawing
   captures.dispose((held) => held.destroy())
+})
+
+test('an ask made while a capture is drawn, which shows the scene before it, draws it once more', async () => {
+  const { captures } = await landedCaptures()
+  captures.due(run)
+  await captures.run({ captureHdrViews: async () => void captures.recapture() })
+  assert.equal(captures.made, 1, 'the cube read meanwhile')
+  assert.equal(captures.due(run), true, 'due once more')
+  assert.equal(captures.whole, false)
+  await captures.run(host())
+  assert.equal(captures.due(run), false)
+  assert.equal(captures.whole, true)
+  captures.dispose((held) => held.destroy())
+})
+
+// With the captures' diffuse light on, the lighting reads it from every cube or from none: a cube asked again holds its own until the
+// one that replaces it is made, so the diffuse light never drops out between the ask and the last cube.
+test('the captures asked again, their diffuse light is read on until each is replaced', async () => {
+  const { gpu, captures } = await landedCaptures()
+  const records = () =>
+    gpu.writes.findLast(({ buffer }) => buffer.label === 'Trillion3D cube capture records')!
+  /** Whether the lighting reads the captures' diffuse light: the third word of the records' header. */
+  const lit = () => new Float32Array(records().data.slice().buffer)[2]
+  const two = {
+    ...run,
+    captures: [...run.captures, resolveCubeCapture({ id: 'porch' })],
+    settings: { ...run.settings, cubeCaptureDiffuse: true },
+  }
+  for (let made = 0; made < 2; made++) {
+    captures.due(two)
+    await captures.run(host())
+  }
+  assert.equal(lit(), 1, 'both made')
+  captures.recapture()
+  assert.equal(captures.due(two), true, 'asked again')
+  assert.equal(lit(), 1, 'at the ask')
+  await captures.run(host())
+  assert.equal(lit(), 1, 'one replaced')
+  await captures.run(host())
+  assert.equal(lit(), 1, 'both replaced')
+  // A cube made without its diffuse light gives none.
+  const plain = { ...run, settings: { ...run.settings, cubeCaptureDiffuse: false } }
+  const later = await landedCaptures()
+  later.captures.due(plain)
+  await later.captures.run(host())
+  later.captures.due({ ...plain, settings: two.settings })
+  const last = later.gpu.writes.findLast(
+    ({ buffer }) => buffer.label === 'Trillion3D cube capture records',
+  )!
+  assert.equal(new Float32Array(last.data.slice().buffer)[2], 0, 'a cube without it: none read')
+  captures.dispose((held) => held.destroy())
+  later.captures.dispose((held) => held.destroy())
 })

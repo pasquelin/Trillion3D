@@ -146,6 +146,8 @@ export type ObjectDefaultsType =
   | 'HeadSettings'
   | 'CharacterArmSettings'
   | 'ArmCameraSettings'
+  | 'PlanarReflectionSettings'
+  | 'CubeCaptureSettings'
   | 'Bloom'
   | 'DepthOfField'
   | 'MotionBlur'
