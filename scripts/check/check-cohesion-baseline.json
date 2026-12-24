@@ -127,7 +127,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/thinWaterOptions.ts::THIN_WATER_RULES",
-    "lines": 121,
+    "lines": 111,
     "complexity": 1,
     "reason": "A table, one rule a thin water setting: no logic to split, only entries."
   },
