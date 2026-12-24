@@ -15,17 +15,18 @@ import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build, type BuildOptions, type Plugin } from 'esbuild'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
-import { olderThanSite, readSiteOnEngine } from '../../dawn/page/sitePage.ts'
+import {
+  olderThanSite,
+  readSiteOnEngine,
+  siteRuntime as siteModules,
+} from '../../dawn/page/sitePage.ts'
 import { compilerOf, compilerWords, type CompilerAnswer, type EngineSources } from './compiler.ts'
 
-/** The site's runtime and portal builds, its plugin of the modules computed at build time, and
+/** The site's portal build, its plugin of the modules computed at build time, and
  *  that of the engine's import its portal leaves external with the loader of its program texts. */
-const SITE_BUILD = 'scripts/docs/build-runtime.ts'
 const SITE_PORTAL = 'scripts/docs/build-portal.ts'
 const SITE_INLINE = 'scripts/docs/inline-modules.ts'
 const SITE_EXTERNAL = 'scripts/docs/external-engine.ts'
-/** Where the site reads its engine: an entry under it is read in the chosen engine. */
-const SITE_ENGINE = '.engine/'
 /** What a refusal of the play's runtime is named. */
 const REFUSED = 'SITE_PLAY_RUNTIME'
 
@@ -44,26 +45,18 @@ const ENGINE_LISTS = {
 export const ENGINE_SCRIPTS = ['scripts/build', 'scripts/git', 'scripts/native']
 
 /**
- * The modules a build of the site's (`file`, `text` its source) bundles, as it names them —
- * `<name>: 'site/…'`, its pages' own, or `<name>: '.engine/…'`, read in the engine at `engine` —:
- * the site's files export no list of them, so their entries are read by their form, one a line or
- * several on one. Refused where it names none: the site's build changed its shape, and a runtime
- * without its pages serves nothing.
+ * The portal's module, by name, as `text`, the source of the site's portal build (`SITE_PORTAL`),
+ * names it, `portal: 'site/…'`: the site's file exports no list, so its entry is read by its form.
+ * Refused where it names none: the site's build changed its shape.
  */
-export function buildEntries(text: string, engine: string, file: string) {
-  const entries = [...text.matchAll(/\b(\w+): '((?:site|\.engine)\/[^']+)'/g)].map(
-    ([, name, path]) =>
-      [
-        name!,
-        path!.startsWith(SITE_ENGINE) ? join(engine, path!.slice(SITE_ENGINE.length)) : path!,
-      ] as const,
-  )
-  if (!entries.length)
+export function portalEntry(text: string) {
+  const portal = /\bportal: '(site\/[^']+)'/.exec(text)?.[1]
+  if (!portal)
     throw new Error(
-      `${REFUSED}: the site's ${file} names no entries: its shape changed, read it ` +
+      `${REFUSED}: the site's ${SITE_PORTAL} names no portal: its shape changed, read it ` +
         'again (bench/runner/sitePlay/runtime.ts)',
     )
-  return entries
+  return { portal }
 }
 
 /**
@@ -131,10 +124,6 @@ const COMMON: BuildOptions = {
 const siteModule = async <T>(site: string, file: string) =>
   (await import(pathToFileURL(join(site, file)).href)) as T
 
-/** The entries the site's build `file` names, read in the engine at `engine` (`buildEntries`). */
-const siteEntries = (site: string, file: string, engine: string) =>
-  Object.fromEntries(buildEntries(readFileSync(join(site, file), 'utf8'), engine, file))
-
 /**
  * The site's portal (`SITE_PORTAL`) built into `outdir` with the engine at `engine`, as the site
  * builds it: `portal.js` and the areas it imports on demand as `portal-*.js` chunks; its import of
@@ -151,7 +140,7 @@ async function buildPortal(site: string, engine: string, outdir: string, inline:
   await build({
     ...COMMON,
     absWorkingDir: site,
-    entryPoints: siteEntries(site, SITE_PORTAL, engine),
+    entryPoints: portalEntry(readFileSync(join(site, SITE_PORTAL), 'utf8')),
     outdir,
     chunkNames: 'portal-[hash]',
     splitting: true,
@@ -182,7 +171,7 @@ function servedCompilers(built: readonly string[], siteRuntime: string, sources:
 
 /**
  * Builds the examples' runtime into `outdir` as the site builds its own, from the engine sources at
- * `engine`: the pages' modules (`buildEntries`) bundled and split, the engine's workers
+ * `engine`: the engine's and the pages' modules (`siteModules`) bundled and split, the engine's workers
  * (`engineLists`) each standalone as `<name>.js` beside them, and the site's portal
  * (`buildPortal`) — three builds into one flat folder —, then its resources and the third parties'
  * notices copied beside, and the compiler built from the engine's `sources`, its own or the built
@@ -199,7 +188,7 @@ export async function buildRuntime(
   outdir: string,
   { siteRuntime, sources }: { siteRuntime: string; sources: EngineSources },
 ): Promise<CompilerAnswer[]> {
-  const pages = siteEntries(site, SITE_BUILD, engine)
+  const pages = siteModules(site, engine, REFUSED)
   const [{ workers, resources, built }, { inlineModules }] = await Promise.all([
     engineLists(engine),
     siteModule<{ inlineModules: Plugin }>(site, SITE_INLINE),
