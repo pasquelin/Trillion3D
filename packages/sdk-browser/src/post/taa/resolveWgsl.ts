@@ -376,14 +376,35 @@ const updatePastText = ({ p }: UpdateText) => {
  // @cut past keep: if(f32(past.color.x)+f32(past.color.y)+f32(past.color.z)+f32(past.color.w)+f32(past.tag.x)+f32(speed)+f32(noise)+select(0.0,1.0,restarts)+select(0.0,1.0,disoccluded)+f32(lowFrequency)+f32(antiAliased.x)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
-/** The kernel's centre — moved, in a `placed` program, by how far off its centre the render texel the pixel falls in sampled its
- *  colour (`samplePlaceWgsl.ts`) —, and the image's and the history's weights. */
-const updateWeightsText = ({ p, placed }: UpdateText) => {
+/** The render texel the kernel is centred on, `k`, and how far off its sample the pixel lies, `ko`. A `placed` program takes, of the four samples
+ *  about the pixel, the one nearest it where each was sampled (`samplePlaceWgsl.ts`): at the edge of a stone under water two samples side by
+ *  side lie up to a texel apart, and one moved by the other's place would show in stairs. Four reads there, one elsewhere. */
+const kernelCentreText = ({ p, placed }: UpdateText) =>
+  placed
+    ? ` let home=clampTexel(vec2i(ppco));
+ var off=ppco-vec2f(home)-0.5;
+ var k=home;
+ let own=placeOf(textureLoad(place,home,0).xyz);
+ if(any(own!=vec2f(0.0))){
+  let toward=select(vec2i(-1),vec2i(1),off>=vec2f(0.0));
+  off-=own;
+  for(var i=1;i<4;i++){
+   let beside=clampTexel(home+toward*vec2i(i&1,i>>1));
+   let apart=ppco-vec2f(beside)-0.5-placeOf(textureLoad(place,beside,0).xyz);
+   if(dot(apart,apart)<dot(off,off)){off=apart;k=beside;}
+  }
+ }
+ let ko=${p.V2}(off);`
+    : ` let k=clampTexel(vec2i(ppco));
+ let ko=${p.V2}(ppco-(floor(ppco)+0.5));`
+
+/** The kernel's centre, and the image's and the history's weights. */
+const updateWeightsText = (text: UpdateText) => {
+  const { p } = text
   const { F, V2, S } = p
   return ` let shiftShare=select(saturate(1.0-lowFrequency*4.0),1.0,restarts);
- ppco+=vec2f(${V2}(decodeAntiAliasOffset(antiAliased.x))*shiftShare);${placed ? '\n ppco-=placeOf(textureLoad(place,at,0).xyz);' : ''}
- let k=clampTexel(vec2i(ppco));
- let ko=${V2}(ppco-(floor(ppco)+0.5));
+ ppco+=vec2f(${V2}(decodeAntiAliasOffset(antiAliased.x))*shiftShare);
+${kernelCentreText(text)}
  let d2=dot(ko,ko);
  let hysteresis=${F}(historyHysteresis());
  let minRejection=select(1.0-min(lowFrequency,upscale),1.0,offScreen);
