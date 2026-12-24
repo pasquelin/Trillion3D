@@ -13,6 +13,9 @@ import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/view
  *   the view; off, the lit image holds only what the surfaces emit (`lit` and `encodeDirectLights`);
  * - `reflections`: the scene's reflections are traced for the view (and, with `lighting`, lit by
  *   it); off, none is;
+ * - `environment`: called where the view's reflections would be traced, to write what its surfaces reflect without a ray into the reflection
+ *   target (a mirrored view's: the sky light and the cube captures, `modules/planarReflections/environment.ts`); given only with `reflections`
+ *   off; none, a view that traces nothing reflects nothing;
  * - `roughness`: the surface roughness becomes `saturate(r) * range + min` before any light reads it;
  *   none, the roughness as the material gives it;
  * - `diffuse`, `specular`: `colour * w + xyz` on the diffuse colour and on the specular one; none,
@@ -51,6 +54,7 @@ export interface ViewOverrides {
   readonly skyLighting: boolean
   readonly lighting: boolean
   readonly reflections: boolean
+  readonly environment?: (encoder: GPUCommandEncoder) => void
   readonly roughness?: { readonly min: number; readonly range: number }
   readonly diffuse?: readonly [number, number, number, number]
   readonly specular?: readonly [number, number, number, number]

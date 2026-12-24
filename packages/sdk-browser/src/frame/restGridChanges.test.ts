@@ -121,9 +121,11 @@ async function captureRows(rows: GridRow[], grid: Grid) {
   const added = () => captures.addCubeCapture(hall)
   await changeRow(rows, grid, 'a cube capture added', added, MAIN)
   // A page's ask to capture again: the captures drawn again, and the view that shows their light
-  // drawn with them.
-  const again = () => captures.recaptureCubeCaptures()
+  // drawn with them. The ask's promise is kept by those images: the row draws them before it is awaited.
+  let shown: Promise<void> | undefined
+  const again = () => void (shown = captures.recaptureCubeCaptures())
   await changeRow(rows, grid, 'the cube captures asked again', again, ['aside:-1', ...MAIN])
+  await shown
   const same = () => captures.setCubeCaptureObject('hall', { influenceRadius: 5 })
   await noOpRow(rows, grid, 'a cube capture written as it is', same)
   const removed = () => captures.removeCubeCapture('hall')
