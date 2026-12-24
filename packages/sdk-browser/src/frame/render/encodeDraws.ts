@@ -12,6 +12,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 export function encodeDraws(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
   const { gpu, vis, run, timing, blendState, diag } = rt
   run.gpuDrawCalls = 0
+  run.postDrawCalls = 0
   run.gpuComputeDispatches = 0
   run.blendDrawCalls = 0
   run.blendFrustumRejected = 0
@@ -47,7 +48,7 @@ export function encodeDraws(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Engi
     imageNotDrawn(rt, NOT_DRAWN.encodeFailed)
     timing.gpuTiming?.cancelUnsubmitted()
     diag.diagnosticFailure('visibility-render-failed', error)
-    run.gpuDrawCalls = 0
+    run.gpuDrawCalls = run.postDrawCalls = 0
     throw error
   }
 }

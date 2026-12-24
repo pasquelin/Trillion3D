@@ -67,6 +67,8 @@ export function settledRt() {
     frustumRejected: 0,
     lodLevel: 0,
     gpuDrawCalls: 2,
+    // No draw of a post pass: the signature takes them off the draws (`sampleWebgpuFrame`).
+    postDrawCalls: 0,
     blendDrawCalls: 0,
     blendSubmittedTriangles: 0,
     blendFrustumRejected: 0,

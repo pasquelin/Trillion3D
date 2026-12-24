@@ -22,6 +22,12 @@ export const OCCLUSION_TWO_PASS = 1
  *  test reads them (`boxSight`). */
 export const OCCLUSION_TREE_STALE = 2
 
+/** The bit of the same word saying the cut is a still view's, made to stand for every image of it
+ *  (`../../../frame/render/cutRest.ts`, `../cutStands.ts`): a box that passed the frustum is seen,
+ *  whatever pixel centres it covers — the jitter moves them by half a pixel, and a cluster between
+ *  two centres on one image covers one on the next —; one pass, no pyramid read. */
+export const OCCLUSION_STILL = 4
+
 /** True when `uniforms` run the occlusion in two passes: the main view's cut, and a view's aside. */
 export const twoPassOf = (uniforms: { readonly occlusion?: number }) =>
   ((uniforms.occlusion ?? 0) & OCCLUSION_TWO_PASS) !== 0
@@ -128,7 +134,7 @@ function dagOcclusionWgsl(pyramid: boolean) {
   return wgslBlock(
     pyramid ? 'DAG_OCCLUSION_WGSL' : 'DAG_CUT_PASS_WGSL',
     pyramid ? [PYRAMID_BOX_WGSL, NO_INDEX, DAG_HELD_WORDS_WGSL] : [NO_INDEX, DAG_HELD_WORDS_WGSL],
-    `${pyramid ? PYRAMID_BINDINGS : ''}${wgslConsts({ OCCLUSION_TWO_PASS, OCCLUSION_TREE_STALE, CUT_MAIN, CUT_POST, BOX_CULLED, BOX_SEEN, BOX_OCCLUDED })}
+    `${pyramid ? PYRAMID_BINDINGS : ''}${wgslConsts({ OCCLUSION_TWO_PASS, OCCLUSION_TREE_STALE, OCCLUSION_STILL, CUT_MAIN, CUT_POST, BOX_CULLED, BOX_SEEN, BOX_OCCLUDED })}
 ${pyramid ? PYRAMID_CLIP : ''}/** The cut's pass, which the main pass's prepare and the post pass's open write (\`dagPrepare\`,
  *  \`dagPostPrepare\`): as a level's thread holds it (\`heldPass\`), else read. */
 fn cutPass()->u32{if(heldPass!=NO_INDEX){return heldPass;}return atomicLoad(&work[passWord()]);}
@@ -163,10 +169,12 @@ fn poseBefore(w:u32)->mat4x4f{if(w==NO_INDEX){return RENDER_FRAME;}return placed
  *  seen with no pyramid read, in both passes: a cell of a tree fitted late (\`OCCLUSION_TREE_STALE\`),
  *  its box not its members' — not even its pixel centres read —; a placement made since the image
  *  before was drawn (\`bornFirst\`, \`../bornMarks.ts\`), which no pyramid of the image before saw.
+ *  A still view's cut (\`OCCLUSION_STILL\`) sees every box that passed the frustum.
  *  Three compares a box. */
 fn boxSight(lo:vec3f,hi:vec3f,w:u32)->u32{
  let mode=cutView.occlusion;
  if(w==NO_INDEX&&(mode&OCCLUSION_TREE_STALE)!=0u){return BOX_SEEN;}
+ if((mode&OCCLUSION_STILL)!=0u){return BOX_SEEN;}
  let c=0.5*(lo+hi);let e=0.5*(hi-lo)+vec3f(deformReach);
  let size=cutView.viewSize;
  let now=clipBox(c,e,cutView.viewProj*poseNow(w),cutView.depthMap);

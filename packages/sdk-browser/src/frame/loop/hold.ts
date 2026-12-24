@@ -39,6 +39,7 @@ import { isAsked } from '../../diagnostic/time/gpu/cadence.ts'
 function recordHeldFrameWork(rt: WebgpuPagesRuntime, presented: boolean, submitMs: number) {
   const { run, timing } = rt
   run.gpuDrawCalls = presented ? 1 : 0
+  run.postDrawCalls = 0
   run.gpuComputeDispatches = 0
   run.blendDrawCalls = 0
   run.submittedTriangles = 0
