@@ -3,6 +3,7 @@ import type { TestContext } from 'node:test'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { headless } from '../../api/headlessFamily.ts'
 import { canvasOf } from './engineWorld.fixture.ts'
 import { createWorld, type World } from './world.ts'
 import type { WorldOptions } from './options.ts'
@@ -50,4 +51,11 @@ export async function framed(
   world.render()
   await stepUntil(() => log.length !== heard, 500, turns, 1)
   assert.ok(log.length > heard, message)
+}
+
+/** A world that ticks its frames and draws none, disposed after `t`. */
+export async function tickingWorld(t: TestContext) {
+  const world = (await headless()).createWorld(null, { fixedTimeStep: STEP_MS, interactive: false })
+  t.after(() => world.dispose())
+  return world
 }

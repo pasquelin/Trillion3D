@@ -37,6 +37,38 @@ export const screenFoliageStatement = (cut: { thin: boolean; models: boolean }) 
     ].join('||') || 'false'
   };`
 
+const APPLIED_IN_INTEGRATION = `/** Whether the probes' integration applied the near occlusion to their light and their rough specular (\`viewProbes.w\` bit 2): the lighting applies none. */
+fn screenAppliedInIntegration()->bool{return (u32(view.viewProbes.w)&4u)!=0u;}
+`
+/** The specular occlusion of the probes' rough specular, as the function `signature` opens, `word` naming the pixel's words where it does not take them. */
+const specularOcclusionText = (
+  signature: string,
+  word = '',
+) => `/** The share of the cone of angle \`arc0\` that the cone of angle \`arc1\` covers, their axes \`between\` apart (an approximation, smooth). */
+fn screenConeIntersection(arc0:f32,arc1:f32,between:f32)->f32{
+ let difference=abs(arc0-arc1);
+ return smoothstep(0.0,1.0,1.0-saturate((between-difference)/max(arc0+arc1-difference,1e-6)));
+}
+/** The share of a pixel's specular reflection the open sky leaves it: the cone of the reflection of the view \`V\` about the normal \`N\`
+ *  (the width of a lobe of roughness \`rough\` — a tenth at least — times pi) against the cone of the open sky the occlusion found (its
+ *  amount times pi, along the bent normal, the angle between their axes taken by \`fastAcos\`), none where the sky is almost shut (the amount under a tenth of a turn, faded in over a fifth). */
+fn ${signature},N:vec3f,V:vec3f,rough:f32)->f32{
+${word} if(word.w==0u||screenAppliedInIntegration()){return 1.0;}
+ let sky=spBentUnpack(word.w);
+ let reflection=reflect(-V,N);
+ let between=fastAcos(dot(sky.xyz,reflection));
+ let unoccluded=sky.w*PI;
+ let covered=screenConeIntersection(max(rough,0.1)*PI,unoccluded,between);
+ return mix(0.0,covered,saturate((unoccluded-0.1)/0.2));
+}
+`
+/** The lighting's own, from the words a pass read itself: the one that says what a mirrored view reflects. */
+export const SCREEN_SPECULAR_OCCLUSION_WGSL = wgslBlock(
+  'SCREEN_SPECULAR_OCCLUSION_WGSL',
+  [SP_BENT_WGSL, VIEW_WGSL, PI, fastAcos],
+  `${APPLIED_IN_INTEGRATION}${specularOcclusionText('screenSpecularOcclusionOf(word:vec4u')}`,
+)
+
 const SCREEN_INDIRECT_DEPS = [
   lambertDiffuse,
   clampToExtent,
@@ -98,31 +130,11 @@ fn screenIndirectAt(coord:vec2i)->vec4f{
 }
 fn screenRoughAt(coord:vec2i)->vec3f{return unPreExposed(unpackLight(screenWordsAt(coord).y));}
 fn screenBackAt(coord:vec2i)->vec3f{return unPreExposed(unpackLight(screenWordsAt(coord).z));}
-/** The share of the cone of angle \`arc0\` that the cone of angle \`arc1\` covers, their axes \`between\` apart (an approximation, smooth). */
-fn screenConeIntersection(arc0:f32,arc1:f32,between:f32)->f32{
- let difference=abs(arc0-arc1);
- return smoothstep(0.0,1.0,1.0-saturate((between-difference)/max(arc0+arc1-difference,1e-6)));
-}
-/** The share of a pixel's specular reflection the open sky leaves it: the cone of the reflection of the view \`V\` about the normal \`N\`
- *  (the width of a lobe of roughness \`rough\` — a tenth at least — times pi) against the cone of the open sky the occlusion found (its
- *  amount times pi, along the bent normal, the angle between their axes taken by \`fastAcos\`), none where the sky is almost shut (the amount under a tenth of a turn, faded in over a fifth). */
-fn screenSpecularOcclusion(coord:vec2i,N:vec3f,V:vec3f,rough:f32)->f32{
- let word=screenWordsAt(coord);
- if(word.w==0u||screenAppliedInIntegration()){return 1.0;}
- let sky=spBentUnpack(word.w);
- let reflection=reflect(-V,N);
- let between=fastAcos(dot(sky.xyz,reflection));
- let unoccluded=sky.w*PI;
- let covered=screenConeIntersection(max(rough,0.1)*PI,unoccluded,between);
- return mix(0.0,covered,saturate((unoccluded-0.1)/0.2));
-}
-/** Whether the view's mode is the probes' occlusion alone (\`viewProbes.w\` bit 0). */
+${specularOcclusionText('screenSpecularOcclusion(coord:vec2i', ' let word=screenWordsAt(coord);\n')}/** Whether the view's mode is the probes' occlusion alone (\`viewProbes.w\` bit 0). */
 fn screenOcclusionOnly()->bool{return (u32(view.viewProbes.w)&1u)!=0u;}
 /** Whether the probes gathered the light at the back of a thin surface (\`viewProbes.w\` bit 1 clear). */
 fn screenBackGathered()->bool{return (u32(view.viewProbes.w)&2u)==0u;}
-/** Whether the probes' integration applied the near occlusion to their light and their rough specular (\`viewProbes.w\` bit 2): the lighting applies none. */
-fn screenAppliedInIntegration()->bool{return (u32(view.viewProbes.w)&4u)!=0u;}
-/** Whether the probes' reading \`seen\` lights the pixel: they left one, and the view's mode is their light. */
+${APPLIED_IN_INTEGRATION}/** Whether the probes' reading \`seen\` lights the pixel: they left one, and the view's mode is their light. */
 fn screenLights(seen:vec4f)->bool{return seen.a>0.0&&!screenOcclusionOnly();}
 /** The albedo the multi-bounce reads: the surface's base colour, capped. */
 fn screenAlbedo(base:vec3f)->vec3f{return min(base,vec3f(view.viewProbes.y));}

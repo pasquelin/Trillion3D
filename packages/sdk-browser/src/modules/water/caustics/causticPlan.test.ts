@@ -2,6 +2,7 @@
 // shows, the windows held still under a moving camera, and the waves' phases carried to the windows' origin.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { WaterSurface } from '../../../../../sdk-core/src/fluids/waterSurface.ts'
 import { WAVE_FLOATS } from '../../deformation/engine.ts'
 import { wordsOf } from '../../../gpu/core/wordViews.ts'
 import { planCaustics } from './causticPlan.ts'
@@ -42,6 +43,55 @@ test('the meshes one water carries are one body; the nearest water of the view i
   assert.deepEqual([...plan.view.subarray(V.foot, V.foot + 4)], [-3, -3, 8, 3])
   assert.equal(plan.view[V.level], -4)
   assert.equal(plan.map[M.slices + 3], 5, 'down to the deepest part')
+})
+
+test('waters no waves carry bend the light by their ripples, one body at one level', () => {
+  const link = {
+    flatWater: { surface: new WaterSurface({ level: 0, waves: [] }), sea: null, hold() {} },
+  }
+  const flat = (bounds: readonly number[]) => {
+    const item = sheet(bounds, null)
+    return (
+      Object.assign((item.drawSource as unknown as { node: object }).node, { _link: link }) && item
+    )
+  }
+  const parts = [flat(POOL), flat([3, 0, -3, 8, 0, 3]), flat([-3, -9, -3, 3, -9, 3])]
+  const plan = emptyPlan()
+  assert.equal(planCaustics(plan, lookDown(parts)), false, 'no ripple, no bend')
+  const ripples = { tile: 5, strength: 0.1, speed: 0.25, time: 0 }
+  assert.equal(planCaustics(plan, lookDown(parts, undefined, { ripples })), true)
+  assert.deepEqual([...plan.view.subarray(V.foot, V.foot + 4)], [-3, -3, 8, 3])
+  assert.equal(plan.view[V.level], -4)
+  // Basins at that level, dry ground between them: one box, each its own foot.
+  const feetOf = () =>
+    [0, 1, 2, 3].map((k) => [...plan.view.subarray(V.feet + 4 * k, V.feet + 4 * k + 4)])
+  const NONE = [1, 1, -1, -1]
+  assert.deepEqual(feetOf(), [[-3, -3, 8, 3], NONE, NONE, NONE])
+  const apart = [flat([14, 0, -3, 16, 0, 3]), flat([10, 0, -3, 14, 0, 3])]
+  const all = [...apart, ...parts]
+  assert.equal(planCaustics(plan, lookDown(all, [9, 14, 0], { ripples })), true)
+  assert.deepEqual([...plan.view.subarray(V.foot, V.foot + 4)], [-12, -3, 7, 3], 'both')
+  assert.deepEqual(feetOf().sort(), [[-12, -3, -1, 3], [1, -3, 7, 3], NONE, NONE].sort())
+})
+
+test('past four basins the nearest have the pattern, and a camera that trembles between two moves none', () => {
+  const link = {
+    flatWater: { surface: new WaterSurface({ level: 0, waves: [] }), sea: null, hold() {} },
+  }
+  const basins = [0, 10, 20, 30, 40].map((x) => {
+    const item = sheet([x, 0, 0, x + 1, 0, 1], null)
+    Object.assign((item.drawSource as unknown as { node: object }).node, { _link: link })
+    return item
+  })
+  const plan = emptyPlan(),
+    ripples = { tile: 5, strength: 0.1, speed: 0.25, time: 0 }
+  const lit = (x: number) => {
+    planCaustics(plan, lookDown(basins, [x, 60, 0], { ripples }))
+    return [0, 1, 2, 3].map((k) => plan.feet[4 * k]!).sort((a, b) => a - b)
+  }
+  assert.deepEqual(lit(20), [0, 10, 20, 30])
+  assert.deepEqual([lit(20.8), lit(20.2), lit(21)], Array(3).fill([0, 10, 20, 30]))
+  assert.deepEqual(lit(65), [10, 20, 30, 40])
 })
 
 test('a camera out in space plans windows of a bounded width', () => {
