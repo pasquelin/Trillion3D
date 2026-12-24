@@ -35,7 +35,7 @@
 //                tree, its levels, its shadow classes): for each kind of work the many world makes,
 //                work(MANY) ≤ MANY / REFERENCE · work(REFERENCE), a kind the base world makes none
 //                of held to none, named — the software raster of the small clusters (`clusterDepth`)
-//                among them, should the base world's cubes draw it nowhere (`growthRule.ts`)
+//                among them, should the base world's cubes draw it nowhere
 //                (`growthRule.ts`); from one cube to the base world, work(REFERENCE) ≤ REFERENCE ·
 //                work(1), the mechanisms that world opens each held to its own most (`OPENED`)
 //                                                              not verified
