@@ -4,7 +4,7 @@
 //   0. the meshes' fields built, the probes tracing them;      1. the same, the probes not tracing them;
 //   2. the same world as 1 again — the witness of how much two identical worlds differ (the probes' noise follows the frames drawn before the view is held);
 //   3, 4. the scene with its fields and built with none, the setting on, then turned off in the same world, its temporal
-//   sequences frozen; the world with none first asked again by the world's own invalidate alone (`world.invalidate`, no revision moved), the setting untouched.
+//   sequences frozen; the world with none first drawn again after an invalidate alone, the setting untouched.
 // Asserted: no error of the devices, every world held; the first compaction listed rays in world 0 and none in the others (so the stage traced, and only where it should); no pixel that
 // world 1 lights is black in world 0 (a ray lost, an unwritten texel, a NaN, would be); the probes' light differs between 0 and 1 by more than 2 and 1 differ, on the pixels the block
 // occults, and not toward more light (the global field is coarse near a surface, so a ray passes the block it cannot see; the meshes' fields see it);
@@ -104,18 +104,24 @@ test('the view probes trace the meshes’ distance fields: the first compaction 
   // Without fields the setting changes nothing: in one world with its temporal sequences frozen, turned off under a still
   // view. Two worlds cannot tell: of one setting, they differ by some hundreds of pixels (which image a world holds is settled
   // by when it first holds). That the reading sees a change where one is: the same turn in the scene with fields. Before the
-  // turn, the settled view drawn again after an invalidate alone holds every pixel bit for bit: a redraw moves nothing by itself,
-  // so what the turn moves is the setting's (each line names its path; all three are printed before either is asserted).
+  // turn, the settled view drawn again after the same revision, the setting untouched, holds every pixel bit for bit: its histories
+  // followed again move nothing by themselves, so what the turn moves is the setting's (each line names its path; all three are
+  // printed before either is asserted, the redraw's with its greatest difference and what `compare` reads of it, as the turn's).
   const invalidated = compareImages(fieldless.pixels, fieldless.invalidated!, {
     alpha: false,
-  }).differentPixels
+  })
+  const redrawn = {
+    pixels: invalidated.differentPixels,
+    greatest: invalidated.maxChannelError,
+    ...compare(fieldless.pixels, fieldless.invalidated!),
+  }
   const turn = compare(traced2.pixels, traced2.turnedOff!)
   const fieldlessTurn = compare(fieldless.invalidated!, fieldless.turnedOff!)
-  console.log(JSON.stringify({ invalidated, fieldlessTurn, turn }))
+  console.log(JSON.stringify({ redrawn, fieldlessTurn, turn }))
   assert.equal(
-    invalidated,
+    redrawn.pixels,
     0,
-    `an invalidate alone moves ${invalidated} pixels of a settled fieldless world`,
+    `an invalidate alone moves ${redrawn.pixels} pixels of a settled fieldless world, by ${redrawn.greatest} levels at most`,
   )
   assert.ok(
     turn.differing > TILE,
