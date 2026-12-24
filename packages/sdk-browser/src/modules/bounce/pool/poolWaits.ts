@@ -1,6 +1,9 @@
 import type { createPoolChanges, PoolView } from './poolChanges.ts'
 
 type PoolChanges = ReturnType<typeof createPoolChanges>
+/** What was asked of the next pass, and what a pass took. */
+type Asked = PoolChanges['asked']
+type Taken = ReturnType<PoolChanges['take']>
 /** What a pass's statistics say of the light (`POOL_WORK`): the frame of the oldest trace among the probes that still owe one,
  *  `Infinity` where none owes; the probes that hold nothing; the slots given to cells since the pool was made. */
 export type PoolReading = { oldest: number; unfilled: number; given: number }
@@ -105,6 +108,62 @@ const owes = (waiting: ReadonlySet<View>, view: View) =>
   view.cells === 'empty' ||
   (view.cells === 'filled' && !flownBeside(waiting, view))
 
+/** What the waits of a pool keep. */
+const newWaits = () => ({
+  views: new WeakMap<object, View>(),
+  world: wait(),
+  /** The views that wait for anything, and those whose last pass's statistics are not read: both empty at rest. */
+  waiting: new Set<View>(),
+  unread: new Set<View>(),
+  drawn: undefined as View | undefined,
+  given: 0,
+  /** The frame of the last pass that carries statistics back: a view drawn since may have opened cells none will tell of. */
+  counted: 0,
+})
+type Waits = ReturnType<typeof newWaits>
+
+/** `PoolWaits.viewDrawn`. */
+function drawView(s: Waits, view: object, moved: boolean, turned: boolean) {
+  let drawn = s.views.get(view)
+  if (!drawn) s.views.set(view, (drawn = newView()))
+  s.drawn = drawn
+  drawn.wants = false
+  drawn.moved ||= moved
+  drawn.turned ||= turned
+}
+
+/** `PoolWaits.encoded`. */
+function encodePass(s: Waits, frame: number, change: Taken, told: boolean) {
+  const { world, drawn, waiting, unread } = s
+  if (told) s.counted = frame
+  // A full update a setting forces at every image changes no light: waited for, each would ask the next.
+  if (change.restart || change.inputs || (change.discard && !change.forced)) raise(world, frame, 2)
+  if (!drawn) return
+  if (change.moved || change.turned) {
+    raise(drawn, frame, change.moved ? 2 : 1)
+    drawn.flying = true
+    waiting.add(drawn)
+  }
+  drawn.last = frame
+  if (!unread.has(drawn)) drawn.unread = frame
+  unread.add(drawn)
+}
+
+/** `PoolWaits.open`. */
+function isOpen({ world, waiting }: Waits) {
+  if (world.settled === Infinity) return true
+  for (const it of waiting) if (it.wants) return true
+  return false
+}
+
+/** `PoolWaits.waits`. */
+function viewWaits({ views, world, counted, waiting }: Waits, asked: Asked, view: object) {
+  const it = views.get(view)
+  if (!it?.wants) return false
+  if (asked.restart || asked.inputs || asked.discard) return true
+  return it.last < world.settled || it.last > counted || owes(waiting, it)
+}
+
 /**
  * WHICH VIEWS WAIT FOR A POOL'S LIGHT (#1773). The probes are the scene's, and any view's pass may trace them. A view holds if and only
  * if nothing it or the world asked is untaken by a pool its image wants, and it was drawn since the pass that settled the last change
@@ -115,30 +174,17 @@ const owes = (waiting: ReadonlySet<View>, view: View) =>
  * A flight also has the probes nothing read lately given back, so the jitter of a still view opens the same cells again and again: such
  * a view holds once they are filled, and is drawn once more when the flight is over, for the maps beside them.
  */
-export function createPoolWaits(asked: PoolChanges['asked']) {
-  const views = new WeakMap<object, View>()
-  const world = wait()
-  /** The views that wait for anything, and those whose last pass's statistics are not read: both empty at rest. */
-  const waiting = new Set<View>(),
-    unread = new Set<View>()
-  let drawn: View | undefined,
-    given = 0,
-    /** The frame of the last pass that carries statistics back: a view drawn since may have opened cells none will tell of. */
-    counted = 0
+export function createPoolWaits(asked: Asked) {
+  const s = newWaits()
+  const { views, world, waiting, unread } = s
   return {
     /** The view of the image in hand, and what it did since its own last image: `moved`, `turned`. */
-    viewDrawn(view: object, moved: boolean, turned: boolean) {
-      drawn = views.get(view)
-      if (!drawn) views.set(view, (drawn = newView()))
-      drawn.wants = false
-      drawn.moved ||= moved
-      drawn.turned ||= turned
-    },
+    viewDrawn: (view: object, moved: boolean, turned: boolean) => drawView(s, view, moved, turned),
     /** The image in hand wants the pool's light, whether or not its pass can be encoded. */
     wanted() {
-      if (!drawn) return
-      drawn.wants = true
-      if (moves(drawn)) waiting.add(drawn)
+      if (!s.drawn) return
+      s.drawn.wants = true
+      if (moves(s.drawn)) waiting.add(s.drawn)
     },
     /** `view` is let go, or its host draws it no more: it keeps no other view's light waiting. */
     viewLeft: (view: object) => leave(waiting, unread, views.get(view)),
@@ -149,43 +195,20 @@ export function createPoolWaits(asked: PoolChanges['asked']) {
     },
     /** The view the image in hand is drawn for, none where none was named. */
     get drawn() {
-      return drawn
+      return s.drawn
     },
     /** The pass of `frame` is encoded, and took `change`; `told`, whether a buffer was free to carry its statistics back. */
-    encoded(frame: number, change: ReturnType<PoolChanges['take']>, told: boolean) {
-      if (told) counted = frame
-      // A full update a setting forces at every image changes no light: waited for, each would ask the next.
-      if (change.restart || change.inputs || (change.discard && !change.forced))
-        raise(world, frame, 2)
-      if (!drawn) return
-      if (change.moved || change.turned) {
-        raise(drawn, frame, change.moved ? 2 : 1)
-        drawn.flying = true
-        waiting.add(drawn)
-      }
-      drawn.last = frame
-      if (!unread.has(drawn)) drawn.unread = frame
-      unread.add(drawn)
-    },
+    encoded: (frame: number, change: Taken, told: boolean) => encodePass(s, frame, change, told),
     /** The statistics of the pass of `frame` are back: the cells given since the last ones are of the views that drew meanwhile. */
     read(frame: number, reading: PoolReading) {
-      claimCells(unread, waiting, frame, reading.given !== given)
-      given = reading.given
+      claimCells(unread, waiting, frame, reading.given !== s.given)
+      s.given = reading.given
       judge(world, frame, reading.oldest)
       judgeViews(waiting, frame, reading)
     },
     /** Whether what the world changed is not settled, or what a view waits for: its move, its turn, the cells its images opened. */
-    open() {
-      if (world.settled === Infinity) return true
-      for (const it of waiting) if (it.wants) return true
-      return false
-    },
+    open: () => isOpen(s),
     /** Whether `view` is to be drawn again for this pool's light. */
-    waits(view: object) {
-      const it = views.get(view)
-      if (!it?.wants) return false
-      if (asked.restart || asked.inputs || asked.discard) return true
-      return it.last < world.settled || it.last > counted || owes(waiting, it)
-    },
+    waits: (view: object) => viewWaits(s, asked, view),
   }
 }
