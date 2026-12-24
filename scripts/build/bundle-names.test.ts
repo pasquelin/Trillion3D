@@ -47,6 +47,28 @@ test('a file that exports code of its own keeps its imports', () => {
   assert.equal(written.get('page.js')!.source, page)
 })
 
+test('an import or an export of a form not read is refused, never left on a name that is gone', () => {
+  const shared = { source: 'var x=1;export{x as a};\n', mappings: '' }
+  const written = (chunk: string, page: string) =>
+    namedOnce(
+      new Map([
+        ['chunk.js', { ...shared, source: chunk }],
+        ['page.js', { source: page, mappings: '' }],
+      ]),
+      new Set(['chunk.js']),
+    )
+  const page = 'import{a as y}from"./chunk.js";console.log(y);\n'
+  assert.match(written(shared.source, page).get('page.js')!.source, /^import\{x as y\}/)
+  assert.throws(
+    () => written(shared.source, `/* a banner */${page}`),
+    /page\.js: its import of chunk/,
+  )
+  assert.throws(
+    () => written('var x=1;export{x as a};/*! a licence */\n', page),
+    /chunk\.js: its export/,
+  )
+})
+
 test("the first line's first segment alone moves with its code", () => {
   // A column of 0, 16 and 400 more (`A`, `gB`, `gZ`), and one taken back.
   assert.equal(shiftedMappings('AAAA,CAAC', 16), 'gBAAA,CAAC')
