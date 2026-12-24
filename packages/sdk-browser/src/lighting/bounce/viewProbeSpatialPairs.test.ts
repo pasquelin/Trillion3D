@@ -90,6 +90,9 @@ test('each texel reads from its pair what the filter made at the texel, bit for 
                 size: [80, 80, 16, 0],
               },
               spProbeOrDead: (atlas: number[]) => probeOf(atlas, foliage),
+              // The list of the probes on a lit surface holds each at its own place (`spListedAtlas`).
+              spListed: () => true,
+              spListedAtlas: (place: number[]) => place,
               spReadProbe: (atlas: number[]) => probeOf(atlas, foliage),
               spProbeTile: (index: number) => [index % 4, Math.floor(index / 4)],
               probePixels: pixels,

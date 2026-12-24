@@ -91,7 +91,8 @@ export {
   fieldOffsetsProgram,
   GBUFFER_OFFSETS_PROGRAM,
 } from './diffuseGrid/offsetsWgsl.ts'
-export { CITY_REACH, cityPool, markedCells, queueFor, simulatedPool } from './pool/pool.fixture.ts'
+export { CITY_REACH, cityPool, queueFor, simulatedPool } from './pool/pool.fixture.ts'
+export { markedCells } from './pool/poolCells.fixture.ts'
 export { MARK_HAIR_SHADER } from './pool/poolMarkHairWgsl.ts'
 export { POOL_FINISH_SHADER, POOL_SHADER } from './pool/poolWgsl.ts'
 export { createGpuBounceProbes } from './probes/probes.ts'
@@ -154,7 +155,7 @@ export {
 } from './viewProbes/occlusionWgsl.ts'
 export { createViewProbeParams } from './viewProbes/params.ts'
 export { threeClosures } from './viewProbes/passSplit.fixture.ts'
-export { placeShader } from './viewProbes/placeWgsl.ts'
+export { adaptiveShader, placeShader } from './viewProbes/placeWgsl.ts'
 export { PROBE_TILE_SIDE } from './viewProbes/probeTileWgsl.ts'
 export { spProbeRecords, spProbeWord, spSurface, spWeights } from './viewProbes/probesWgsl.ts'
 export {

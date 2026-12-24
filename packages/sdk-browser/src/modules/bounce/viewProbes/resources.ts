@@ -8,7 +8,7 @@ import {
   INTEGRATE_TILE_MODE_COUNT,
   PDF_LOBE_WORDS,
   SCENE_RAY_WORDS,
-  VIEW_PROBE_ARGS,
+  viewProbeArgsWords,
   VIEW_PROBE_FORMATS as F,
   VIEW_PROBE_PARAMS_BYTES,
   type ViewProbeGeometry,
@@ -192,6 +192,22 @@ function closureTextures(
   }
 }
 
+/** The words of each half of the placement's mask for `tiles` tiles (`spHeaderAt`): a multiple of 64, so that the second half starts where a
+ *  storage binding may (256 bytes, WebGPU's alignment of a binding's offset). */
+const headerWords = (tiles: number) => Math.ceil(tiles / 64) * 64
+
+/** The integration's binding of the kept ranks of each tile: the second half of the placement's mask (`spHeaderAt`). */
+export function headerBinding(r: Pick<ViewProbeResources, 'mask'>): GPUBufferBinding {
+  const half = r.mask.size / 2
+  return { buffer: r.mask, offset: half, size: half }
+}
+
+/** The tiles of the near occlusion of an image of `capacity`, eight by eight texels each, a texel `downsample` pixels a side. */
+const occlusionTiles = (
+  capacity: Pick<ViewProbeGeometry, 'width' | 'height'>,
+  downsample: number,
+) => Math.ceil(capacity.width / (8 * downsample)) * Math.ceil(capacity.height / (8 * downsample))
+
 /**
  * What a view's view probes keep, at the sizes of `capacity` (`viewProbeGeometry`, of the size the view's targets are made at):
  * the probes' records, the rays' words, the trace's radiance and ends, the gathered radiance, the probes' irradiance, the pixels'
@@ -226,11 +242,23 @@ export function createViewProbeResources(
     brdf: storage('cosine lobes', maxProbes * PDF_LOBE_WORDS),
     disocclusion: storage('disocclusion', maxProbes),
     moving: storage('probe moving', maxProbes),
-    mask: storage('placement mask', tilesX * tilesY),
-    header: storage('tile kept ranks', tilesX * tilesY),
+    // Each tile's marks, then from a multiple of 64 words its kept ranks (`spHeaderAt`), which the integration binds alone (`headerBinding`).
+    mask: storage('placement mask and kept ranks', 2 * headerWords(tilesX * tilesY)),
     indices: storage('tile probe numbers', tilesX * tilesY * samplesX * samplesY),
-    counts: a.buffer('adaptive count', 1, 'counter'),
-    args: a.buffer('arguments', VIEW_PROBE_ARGS.words, 'args'),
+    // The adaptive probes placed, the probes on a lit surface listed, then their list (`spWriteProbe`).
+    counts: a.buffer('probe counts and list', 2 + maxProbes, 'counter'),
+    args: a.buffer('arguments', viewProbeArgsWords(settings.gatherMips), 'args'),
+    // The tiles whose adaptive samples may stand on a surface, which the adaptive placement runs over (`spTileHasContent`).
+    tiles: a.buffer('content tiles', listBytes(tilesX * tilesY, 1) / 4, 'list'),
+    // The tiles of pixels that showed a surface in this image or the two before, which the pixels' passes run over, then each one's memory
+    // of its surfaces in the second half of the entries (`spListPixelTiles`), which the head's reset leaves be.
+    pixelList: a.buffer('pixel tiles', listBytes(2 * pixelTiles(capacity), 1) / 4, 'list'),
+    // The tiles of the near occlusion that hold a surface or have one within a texel of their edge (`spListOcclusionTiles`).
+    occlusionList: a.buffer(
+      'occlusion tiles',
+      listBytes(occlusionTiles(capacity, settings.occlusionDownsample), 1) / 4,
+      'list',
+    ),
     // The lists of the integration's tiles, one for each mode, and their arguments: a word each where the tiles are not classified. The closures past the first list the tiles of
     // their pixels by the closure tiles' side (`integrateTiles` at no reduction), which is what their lists hold at most, whatever the integration's reduction.
     tileList: storage(

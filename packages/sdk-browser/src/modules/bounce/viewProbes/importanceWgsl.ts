@@ -206,8 +206,11 @@ fn spRefine(lane:u32){
 }
 @compute @workgroup_size(SP_TRACE,SP_TRACE)
 fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
- let index=spIndexOf(group.xy);
- let probe=spProbeOrDead(group.xy);
+ // A group a probe of the list of those on a lit surface (\`spListedAtlas\`), past its end none: the same for every lane of the group.
+ if(!spListed(group.xy)){return;}
+ let atlas=spListedAtlas(group.xy);
+ let index=spIndexOf(atlas);
+ let probe=spProbeOrDead(atlas);
  let live=probe.depth>0.0;
  let lit=spFlag(SP_FLAG_IMPORTANCE_LIGHTING);
  let t=vec2u(lane%SP_TRACE,lane/SP_TRACE);
@@ -221,7 +224,7 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
  workgroupBarrier();
  if(recorded&&lane==0u){spCacheKeepFacing(under,probe.N);}
  workgroupBarrier();
- if(recorded&&lane<2u){textureStore(cacheRecordOut,vec2u(group.x*2u+lane,group.y),spCacheRecordWords()[lane]);}
+ if(recorded&&lane<2u){textureStore(cacheRecordOut,vec2u(atlas.x*2u+lane,atlas.y),spCacheRecordWords()[lane]);}
  // The direction the texel's ray takes this image (\`spRayDirection\`).
  var ray=vec3f(0.0,0.0,1.0);
  if(live){ray=equalAreaDecode((vec2f(t)+blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w))/f32(SP_TRACE));}
@@ -244,14 +247,16 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
  let settled=rays[lane];
  // A direction no pixel asks that the merges left (they take the lowest by threes): no ray is cast, none counted (#1598).
  let none=select(0u,SP_RAY_NONE,spInfoPdf(settled)<0.0);
- textureStore(rayOut,vec2i(group.xy*SP_TRACE+t),vec4u(spPackRay(spInfoCoord(settled),spInfoLevel(settled))|none,0u,0u,0u));
+ textureStore(rayOut,vec2i(atlas*SP_TRACE+t),vec4u(spPackRay(spInfoCoord(settled),spInfoLevel(settled))|none,0u,0u,0u));
 }
 @group(0) @binding(${B.lobes}) var<storage,read_write> lobes:array<atomic<i32>>;
 @compute @workgroup_size(8,8)
 fn scatterLobes(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u){
- let probe=spProbeOrDead(group.xy);
+ if(!spListed(group.xy)){return;}
+ let atlas=spListedAtlas(group.xy);
+ let probe=spProbeOrDead(atlas);
  if(probe.depth<=0.0){return;}
- let index=spIndexOf(group.xy);
+ let index=spIndexOf(atlas);
  // The level the probe's rays read this image (\`spCacheDither\`): the lobes go to the probes they read.
  let cover=cacheCoverage(probe.P,spCacheDither(index));
  if(!cover.valid){return;}
