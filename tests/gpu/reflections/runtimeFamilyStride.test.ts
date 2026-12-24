@@ -1,4 +1,4 @@
-// The family's reference draws the light the bodies send back on one lobe sample in `REFLECTED_STRIDE`, at random, and their
+// The family's reference draws the light the bodies send back on one lobe sample in `REFLECTED_STRIDE`, picked by a base-3 Halton sequence, and their
 // emission on every one (`lobeMean`, `runtimeFamilyExpect.ts`): its mean stays the one every sample drawing both finds, where
 // every stride-th sample of the lobe's Hammersley draws would look within a sixteenth of a turn alone.
 import test from 'node:test'
@@ -36,7 +36,7 @@ const c: FamilyCase = {
 }
 
 // The disc's underside fills most of the lobe and emits nothing: the whole mean is light sent back, the stride's whole noise.
-test('the lobe drawing the light sent back on a random share of its samples finds the mean every sample finds', () => {
+test('the lobe drawing the light sent back on a spread share of its samples finds the mean every sample finds', () => {
   const v: [number, number, number] = [-0.6, 0.8, 0]
   const every = lobeMean(c, [0, 0, 0], v, 4096, lcgRandom(5), 1)
   // Eight draws of the strided mean: their average within 3% of the full one, each within the proof's tolerance.

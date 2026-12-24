@@ -2,12 +2,7 @@
 // metres a side in the plane `y = 0`, so that every ray a pixel at its middle casts over its hemisphere leaves the scene and meets the sky.
 // Compiled, it holds the triangles the scene trace casts the reservoirs' rays through, which a world built at run time does not. Y is up, a
 // unit is a metre.
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { measureOutput } from '../../../bench/core/paths.ts'
-import { compileFullCache } from '../../../scripts/native/native-compiler.ts'
-import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
-import { colour, ground, sceneSource } from '../world/generatedShapes.ts'
+import { colour, generatedModel, ground, sceneSource } from '../world/generatedShapes.ts'
 
 /** Half the side of the ground. */
 const GROUND_HALF = 20
@@ -21,21 +16,6 @@ const writeSource = (directory: string) =>
     [colour([0.5, 0.5, 0.5])],
   )
 
-/** The scene compiled once into the proof's own area, and the address of its full manifest. */
-let compiled: string | undefined
-export function reservoirGroundManifest() {
-  if (compiled) return compiled
-  const out = measureOutput('gpu-proofs', 'reservoir-light')
-  const source = resolve(out, 'source')
-  writeSource(source)
-  compileFullCache({
-    cwd: REPOSITORY_ROOT,
-    source,
-    cache: resolve(out, 'cache'),
-    resourceBase: `${pathToFileURL(source).href}/`,
-    simplification: 'none',
-    stdio: ['ignore', 'ignore', 'inherit'],
-  })
-  compiled = pathToFileURL(resolve(out, 'cache/native/full/manifest.json')).href
-  return compiled
-}
+/** The scene compiled into the proof's own area, and the address of its full manifest. */
+export const reservoirGroundManifest = () =>
+  generatedModel('reservoir-light', writeSource, { simplification: 'none' })
