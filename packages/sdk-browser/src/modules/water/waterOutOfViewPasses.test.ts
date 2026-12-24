@@ -3,12 +3,9 @@
 // beside it. The volume starts again before the water shows, or whole in the image a faster turn shows it in.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { servedFamily, servedRun } from '../../frame/slots/passSlot.fixture.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { itemNode } from '../../blend/items.ts'
-import { camera, flushedImage } from '../../frame/backend/testScenes.fixture.ts'
-import { gridModuleSession } from '../../frame/restGridModuleSession.fixture.ts'
 import { MEMBERS, SUN } from '../../frame/restGridScenes.fixture.ts'
 import {
   BLEND_ORDER_PASS,
@@ -16,40 +13,27 @@ import {
   TRANSLUCENT_BOUNCE_PASS,
   WATER_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
-import { addWebgpuView, renderWebgpuView } from '../../frame/backend/state/persistentView.ts'
 import { unsettledMask } from '../../frame/loop/unsettled.ts'
 import { translucentBounceSettings, wanted } from '../../lighting/translucentBounce/settings.ts'
 import { volumeRests } from '../bounce/kit.fixture.ts'
-import { loadWaterCode } from './kit.fixture.ts'
+import {
+  AWAY,
+  FRONT,
+  ASIDE,
+  commandsUnder,
+  givenBack,
+  over,
+  times,
+  type Session,
+} from './waterOutOfView.fixture.ts'
 
-type Session = ReturnType<typeof gridModuleSession>
-const { water, pane, floor, caster } = MEMBERS
+const { water, pane } = MEMBERS
 
-/** The front camera turned by `turn` radians. */
-function eye(turn: number) {
-  const seen = camera()
-  seen.rotation.y = turn
-  seen.updateMatrixWorld()
-  return seen
-}
-/** The water in the image; past its edge, and within the cells the volume starts again in; behind the camera. */
-const FRONT = 0,
-  ASIDE = Math.PI / 2,
-  AWAY = Math.PI
-
-/** The commands one image under a camera turned by `turn` encodes, in order. */
-async function commandsUnder({ backend, gpu }: Session, turn: number) {
-  const from = gpu.commands.length
-  await flushedImage(backend, eye(turn))
-  return gpu.commands.slice(from)
-}
 /** Whether the volume is worked this image: wanted, and not at rest. */
 const worksVolume = (rt: Session['rt']) => {
   const settings = translucentBounceSettings(rt)
   return wanted(rt, settings) && !volumeRests(rt, settings)
 }
-const times = (commands: readonly string[], label: string) =>
-  commands.filter((command) => command.endsWith(` ${label}`)).length
 
 /** The maps under which the volumetric translucent shadows are cast. */
 const CLASSIC = { shadowVirtualEnable: false, translucentObjectShadows: true }
@@ -57,30 +41,6 @@ const CLASSIC = { shadowVirtualEnable: false, translucentObjectShadows: true }
 /** Whether a command is a pass of the water, of the transparents or of their light: the opaque ones follow the camera's jump. */
 const OF_LAYERS = (command: string) => /water|transparent|transluc|blend|bounce/.test(command)
 
-/** Runs `use` over the grid's floor and caster with `members`, the bounce on, drawn under `turn` until all it asks has landed. */
-async function over(
-  members: readonly (typeof water | typeof pane)[],
-  turn: number,
-  use: (session: Session) => Promise<void>,
-  context: Parameters<typeof gridModuleSession>[2] = {},
-) {
-  const served = servedFamily('water', loadWaterCode)
-  served.open()
-  const session = gridModuleSession(
-    [floor(), caster(), ...members.map((member) => member())],
-    {},
-    { bounce: true, ...context },
-  )
-  Object.assign(session.gpu.device.limits, {
-    maxStorageBufferBindingSize: 1 << 30,
-    maxBufferSize: 1 << 30,
-  })
-  await servedRun(served, session, async () => {
-    await session.backend.prepare()
-    for (let k = 0; k < 30; k++) await commandsUnder(session, turn)
-    await use(session)
-  })
-}
 /** The commands of an image of `members`, the camera turned away since the start. */
 async function awayFrom(members: Parameters<typeof over>[0]) {
   let commands: string[] = []
@@ -191,77 +151,5 @@ test('behind the camera, the water casts its shadow on: its clusters drawn from 
     },
     // The classic maps, and an image wide enough for the shadow not to fade.
     { ...CLASSIC, sceneLights, viewport: [512, 512] },
-  )
-})
-
-/** How many times the volume's own probes are given back whole from now on, whatever the budget they are traced again at. */
-function givenBack({ rt }: Session) {
-  const probes = rt.bounce.translucency!.probes! as unknown as Record<string, () => void>
-  const count = { times: 0 }
-  for (const name of ['discard', 'renew']) {
-    const give = probes[name]
-    if (give) probes[name] = () => (count.times++, give())
-  }
-  return count
-}
-
-test('a view turned from the water rests alone: the one beside it that shows the water waits for its probes, and keeps them', async () => {
-  await over([water], FRONT, async (session) => {
-    const { rt } = session,
-      settled = unsettledMask(rt, rt.run.frame),
-      given = givenBack(session)
-    // More views at rest between two images of this one than the images a probe nothing reads is kept.
-    const sides = []
-    for (let k = 0; k < 9; k++)
-      sides.push((await addWebgpuView(rt, { rect: { x: 0, y: 0, width: 16, height: 8 } })).view)
-    const around = () => sides.forEach((side) => renderWebgpuView(rt, side, eye(AWAY), 0))
-    for (let k = 0; k < 3; k++) {
-      around()
-      await commandsUnder(session, FRONT)
-    }
-    assert.equal(given.times, 0, 'worked by this view, they are given back by none')
-    around()
-    Object.defineProperty(rt.bounce.translucency!.probes, 'working', { get: () => true })
-    assert.notEqual(unsettledMask(rt, rt.run.frame), settled, 'its series is waited for')
-  })
-})
-
-test('a great change of the light while the volume rests is not lost: its probes are given back, however short the rest', async () => {
-  await over([water], FRONT, async (session) => {
-    const { rt } = session,
-      given = givenBack(session)
-    await commandsUnder(session, AWAY)
-    await commandsUnder(session, FRONT)
-    assert.equal(given.times, 0, 'a rest of an image gives none back')
-    await commandsUnder(session, AWAY)
-    rt.lights.store.set(SUN.id, { intensity: 100 })
-    await commandsUnder(session, AWAY)
-    await commandsUnder(session, FRONT)
-    assert.equal(given.times, 1)
-  })
-})
-
-test('sharing the world’s probes, the volume marks its own in the very image it starts again in', async () => {
-  await over(
-    [water],
-    AWAY,
-    async (session) => {
-      const held = session.rt.gpu.translucentBounce!,
-        [marker] = held.markers,
-        { mark } = marker!
-      let marked = 0
-      Object.assign(marker!, {
-        mark: (...pass: Parameters<typeof mark>) => (marked++, mark(...pass)),
-      })
-      assert.equal(session.rt.bounce.translucency?.probes, undefined, 'none of its own')
-      await commandsUnder(session, AWAY)
-      assert.equal(marked, 0, 'at rest')
-      const first = await commandsUnder(session, FRONT)
-      assert.equal(marked, 1)
-      assert.ok(held.published.volume, 'and is made of them')
-      const at = (label: string) => first.findIndex((command) => command.endsWith(` ${label}`))
-      assert.ok(at(BOUNCE_PASS) >= 0 && at(BOUNCE_PASS) < at(TRANSLUCENT_BOUNCE_PASS), 'after them')
-    },
-    { translucentBounceShareProbeCacheWithOpaque: true },
   )
 })

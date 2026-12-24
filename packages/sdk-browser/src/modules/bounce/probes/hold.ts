@@ -128,6 +128,13 @@ export function startHeldProbes(
   })
 }
 
+/** The levels of a held cache set round the eye and its maps made for the image's settings, no pass of them encoded. */
+export const trackHeldProbes = (
+  rt: WebgpuPagesRuntime,
+  probes: GpuBounceProbes,
+  frame: Pick<ProbeFrame, 'viewpoint'>,
+) => probes.track(frame.viewpoint, storedLightExposureOf(rt), bounceHitShadingFollowOf(rt))
+
 /** The probe pass of a held cache in this image: a great change of the lighting (`bounce.historyLost`) discards what it holds, its
  *  levels follow the eye, the cells its surface marks take probes. */
 export function encodeHeldProbes(
@@ -138,18 +145,16 @@ export function encodeHeldProbes(
   frame: ProbeFrame,
 ) {
   if (rt.bounce.historyLost) probes.discard()
-  const exposure = storedLightExposureOf(rt)
-  const followed = bounceHitShadingFollowOf(rt)
-  probes.track(frame.viewpoint, exposure, followed)
+  trackHeldProbes(rt, probes, frame)
   probes.encode(
     encoder,
     frame.viewpoint,
     skyLightReadOf(rt),
     frame.reads,
-    exposure,
+    storedLightExposureOf(rt),
     surface,
     frame.rays,
     frame.forward,
-    followed,
+    bounceHitShadingFollowOf(rt),
   )
 }
