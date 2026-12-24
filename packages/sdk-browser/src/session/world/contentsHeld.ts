@@ -4,7 +4,7 @@ import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.t
 import type { WorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import type { AssemblyHooks } from './assemblies/assemblyState.ts'
 import { createWorldMembers } from './members.ts'
-import { createWorldCuts } from './cuts.ts'
+import { createWorldCuts, type Cut } from './cuts.ts'
 import { cameraView } from '../../camera/world.ts'
 import { viewPerScan } from '../../geometry/work/host.ts'
 import { watchPlacement, type LoadedModel } from './models/loadedModel.ts'
@@ -25,8 +25,8 @@ export type HeldContents = {
   /** The geometry resources its meshes draw, cut from before the contents' code arrives
    *  (`cutAhead`). */
   cuts: ReturnType<typeof createWorldCuts>
-  /** The meshes whose cut was asked before the code arrived, as they stand. */
-  cutting: Set<Mesh>
+  /** The cuts asked before the contents' code arrives (`cutAhead`). */
+  ahead: CutsAhead
   stale: Set<Mesh>
   /** The count of changes of `stale` and `reading` (`listed`). */
   lists: { listed: number }
@@ -74,14 +74,13 @@ export function heldContents(
     stale = new ListedSet<Mesh>(lists),
     gone = new Set<LoadedModel>(),
     cuts = createWorldCuts(notices, clock, cutView(hooks.camera)),
-    cutting = new Set<Mesh>(),
     watch = createModelWatch()
   const held: HeldContents = {
-    ...{ scene, notices, clock, hooks, watch, lists, stale, gone, cuts, cutting },
+    ...{ scene, notices, clock, hooks, watch, lists, stale, gone, cuts, ahead: noneAhead() },
     members: createWorldMembers(scene, (model) => (watch.listed(model), held.drawn.restyle(model))),
     ...{ came: new Set(), went: new Set(), hidden: new Set(), destroyed: new Set(), lit: false },
     drawn: {
-      forget: (mesh) => (stale.delete(mesh), cutting.delete(mesh), cuts.leave(mesh)),
+      forget: (mesh) => (stale.delete(mesh), dropAhead(held, mesh), cuts.leave(mesh)),
       told: (model) => gone.add(model),
       leaves: () => false,
       restyle: () => {},
@@ -93,11 +92,11 @@ export function heldContents(
 
 /** `mesh`'s geometry or material was written: it is read again on the next resolve, its geometry's
  *  change heard on this frame (`dynamic/dynamic.ts`, `heard`). */
-export function readAgain({ members, stale, cutting, cuts }: HeldContents, mesh: Mesh) {
-  members.retype(mesh)
-  stale.add(mesh)
-  cutting.delete(mesh)
-  cuts.dynamic.heard(mesh.geometry)
+export function readAgain(held: HeldContents, mesh: Mesh) {
+  held.members.retype(mesh)
+  held.stale.add(mesh)
+  dropAhead(held, mesh)
+  held.cuts.dynamic.heard(mesh.geometry)
 }
 
 /** The view the page workers take a world's cuts by: its own camera (`CutOrder`), read once per
@@ -108,29 +107,88 @@ function cutView(camera: AssemblyHooks['camera']) {
   return viewPerScan(() => cameraView(camera(), view))
 }
 
+/** What hears the meshes read and landed so far (`runtime.ts`, `counted`). */
+type Counted = (completed: number, total: number) => void
+
+/** A mesh's cut asked before the contents' code arrived. */
+type AheadCut = {
+  /** What the mesh draws: null, nothing — its refusal said —; undefined, one that threw. */
+  cut: Promise<Cut | null | undefined>
+  landed: boolean
+  /** The mesh was written, or left, while it was under way: it is cut again once it landed. */
+  again: boolean
+}
+
+/** The cuts asked before the contents' code arrives, one at most under way for a mesh: a slower
+ *  one never lands after the one that follows it, and a burst of writes is one more cut. */
+type CutsAhead = { byMesh: Map<Mesh, AheadCut>; landed: number; counted?: Counted }
+
+const noneAhead = (): CutsAhead => ({ byMesh: new Map(), landed: 0 })
+
 /**
  * The meshes the scene brought or wrote cut before the contents' code arrives, each as soon as it
  * is taken: a cut waits for no download but its own workers', so the first image never waits for
- * the code, then for the cuts (#1652). The first resolve finds each cut under way (`cutOf`), and
- * reads every mesh as if none had been asked. Returns the count of meshes it will read.
+ * the code, then for the cuts (#1652). The first resolve takes them (`takeAhead`). `counted`, once
+ * given, hears each that lands.
  */
-export function cutAhead(held: HeldContents) {
-  const { members, stale, cutting, cuts } = held
+export function cutAhead(held: HeldContents, counted?: Counted) {
+  const { members, stale, ahead } = held
   if (members.pending) take(held)
-  let read = 0
-  for (const mesh of stale) {
-    if (!members.meshes.has(mesh)) continue
-    read++
-    if (cutting.has(mesh)) continue
-    cutting.add(mesh)
-    // One the scene lost meanwhile wears nothing; a cut that throws is asked, and said, by the
-    // resolve.
-    cuts.of(mesh).then(
-      () => members.meshes.has(mesh) || stays(held, mesh) || cuts.leave(mesh),
-      () => {},
-    )
+  ahead.counted = counted ?? ahead.counted
+  for (const mesh of stale)
+    if (members.meshes.has(mesh) && !ahead.byMesh.has(mesh)) cutMesh(held, mesh)
+  tellAhead(ahead)
+}
+
+function cutMesh(held: HeldContents, mesh: Mesh) {
+  const cut = held.cuts
+    .of(mesh)
+    .catch(() => undefined)
+    .then((cut) => (landedAhead(held, mesh, flight), cut))
+  const flight: AheadCut = { cut, landed: false, again: false }
+  held.ahead.byMesh.set(mesh, flight)
+}
+
+/** `mesh`'s cut landed: one the scene lost meanwhile wears nothing, one written meanwhile is cut
+ *  again; the resolve that took it (`takeAhead`) says the rest. */
+function landedAhead(held: HeldContents, mesh: Mesh, flight: AheadCut) {
+  const { members, cuts, ahead } = held,
+    member = members.meshes.has(mesh)
+  if (!member && !stays(held, mesh)) cuts.leave(mesh)
+  if (ahead.byMesh.get(mesh) !== flight) return
+  if (flight.again) {
+    ahead.byMesh.delete(mesh)
+    if (member) cutMesh(held, mesh)
+    return
   }
-  return read
+  flight.landed = true
+  ahead.landed++
+  tellAhead(ahead)
+}
+
+function tellAhead({ byMesh, landed, counted }: CutsAhead) {
+  if (byMesh.size) counted?.(landed, byMesh.size)
+}
+
+/** `mesh` was written or left: its cut asked ahead serves no more, forgotten now, or — under way —
+ *  once it landed. */
+export function dropAhead({ ahead }: HeldContents, mesh: Mesh) {
+  const flight = ahead.byMesh.get(mesh)
+  if (!flight) return
+  if (!flight.landed) flight.again = true
+  else if (ahead.byMesh.delete(mesh)) ahead.landed--
+}
+
+/** The cuts asked ahead, taken by the first resolve, the world keeping none of them: how it cuts a
+ *  mesh — once the one under way landed, whatever it was; one refused, and said, asked no more. */
+export function takeAhead(held: HeldContents) {
+  const { cuts, ahead } = held
+  held.ahead = noneAhead()
+  return (mesh: Mesh) => {
+    const flight = ahead.byMesh.get(mesh)
+    if (!flight) return cuts.of(mesh)
+    return flight.cut.then((cut) => (cut === null && !flight.again ? null : cuts.of(mesh)))
+  }
 }
 
 /** The loaded models a world lists, each watched for its destroy — its own or a node's above it:
