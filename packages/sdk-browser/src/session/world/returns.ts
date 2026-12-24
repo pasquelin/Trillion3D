@@ -9,16 +9,19 @@
  */
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import { offsetSwitchesOf } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import {
   contentsWrittenSince,
   contentWrites,
 } from '../../../../sdk-core/src/scene/core/nodeEdits.ts'
+import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { nodeCasting } from '../../visibility/shader/castingMark.ts'
 import type { ContentsState } from './contents.ts'
 import { stays } from './contentsHeld.ts'
+import { isModelInstances } from './models/modelInstances.ts'
 
 /** What a node's rows say of it, as it left: its world and that world's version, whether it was
  *  shown, how it cast and from how far, and the content writes counted then. */
@@ -27,7 +30,7 @@ type Stood = {
   version: number
   shown: boolean
   casting: number
-  distance: number | undefined
+  distance: number
   writes: number
 }
 
@@ -36,20 +39,26 @@ export function createReturns(state: ContentsState) {
   // By the node, held by the page alone: one that never comes back leaves nothing.
   const stood = new WeakMap<Object3D, Stood>()
   const seated = (node: Object3D) => batches.seats.has(node as Mesh) || poses.composes(node)
-  const read = (node: Object3D): Stood => {
-    node.updateWorldMatrix(true, false)
-    return {
-      world: Float64Array.from(node.matrixWorld.elements),
-      version: node._worldVersion,
-      shown: rootedUnder(node, scene, true),
-      casting: nodeCasting(node),
-      distance: offsetSwitchesOf(node).maxDrawDistance,
-      writes: contentWrites(),
-    }
-  }
+  /** Whether `node`, its world brought up to date, stands as it did when it left. */
+  const standsAs = (was: Stood, node: Object3D) => (
+    node.updateWorldMatrix(true, false),
+    was.shown === rootedUnder(node, scene, true) &&
+      was.casting === nodeCasting(node) &&
+      was.distance === offsetSwitchesOf(node).maxDrawDistance &&
+      sameElements(was.world, node.matrixWorld.elements)
+  )
   return {
     left(node: Object3D) {
-      if (seated(node) || isLoadedModel(node)) stood.set(node, read(node))
+      if (!seated(node) && !isLoadedModel(node)) return
+      node.updateWorldMatrix(true, false)
+      stood.set(node, {
+        world: Float64Array.from(node.matrixWorld.elements),
+        version: node._worldVersion,
+        shown: rootedUnder(node, scene, true),
+        casting: nodeCasting(node),
+        distance: offsetSwitchesOf(node).maxDrawDistance,
+        writes: contentWrites(),
+      })
     },
     /** Whether `node` was known: it left and came back since the last take. */
     entered(node: Object3D) {
@@ -58,20 +67,16 @@ export function createReturns(state: ContentsState) {
       const was = known ? stood.get(node) : undefined
       stood.delete(node)
       if (!drawn) return known
-      const same = !!was && sameStand(was, read(node))
+      const same = !!was && standsAs(was, node)
       if (!same) poses.moved(node)
       assemblies.back(node as Mesh, same ? was.version : undefined)
+      // The writes noted meanwhile are walked for the nodes that hold placements alone.
+      if (!isInstancedNode(node) && !isModelInstances(node)) return known
       if (!was || writtenSince(node, was.writes)) poses.instances(node, 0, Infinity)
       return known
     },
   }
 }
-
-const sameStand = (was: Stood, now: Stood) =>
-  was.shown === now.shown &&
-  was.casting === now.casting &&
-  was.distance === now.distance &&
-  was.world.every((value, at) => value === now.world[at])
 
 /** Whether the content of `node` was written from count `from` on, or may have been. */
 function writtenSince(node: Object3D, from: number) {

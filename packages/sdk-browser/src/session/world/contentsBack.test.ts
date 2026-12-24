@@ -14,6 +14,7 @@ import { placedOrder } from '../../placement/coplanar/placedOrder.ts'
 import { box } from './contentsAhead.fixture.ts'
 import { contentsLinked } from './contentsLinked.fixture.ts'
 import { loadedModel, meshLinks, rowAt } from './models/models.fixture.ts'
+import { eachRun } from './poses/rowRuns.fixture.ts'
 
 /** What a session that composes the poses is told: the nodes linked or sent, in order. */
 function composing() {
@@ -35,9 +36,7 @@ async function drawn(t: TestContext, nodes: Object3D[], composed = false) {
   const image = () => {
     contents.handOver()
     let rows = 0
-    const send = (_: unknown, pairs: ArrayLike<number>, count: number) => {
-      for (let k = 0; k < count; k++) rows += pairs[2 * k + 1] - pairs[2 * k] + 1
-    }
+    const send = eachRun((_, from, to) => void (rows += to - from + 1))
     contents.poses.apply(
       scene,
       contents.seats,
@@ -71,7 +70,7 @@ const kinds = () => {
   return { mesh: box(1), group: object.group().add(object.group().add(box(2))), trees, loaded }
 }
 
-// Mutant: the comparison out of `cameBack` (`returns.ts`), red: a row a mesh, 100 for the instances.
+// Mutant: the comparison out of `entered` (`returns.ts`), red: a row a mesh, 100 for the instances.
 for (const composed of [false, true])
   test(`a pool that turns each frame, nothing written, sends no row and cuts nothing${composed ? ', its poses composed' : ''}`, async (t) => {
     const pool = Object.values(kinds())
@@ -91,7 +90,7 @@ for (const composed of [false, true])
     )
   })
 
-// Mutants, each red on its case: `moved` out of `cameBack`; `instances` out of it, or the read of
+// Mutants, each red on its case: `poses.moved` out of `entered` (`returns.ts`); `instances` out of it, or the read of
 // what was written of them (`contentsWrittenSince`).
 for (const composed of [false, true])
   for (const early of [false, true])
@@ -138,7 +137,7 @@ test('a mesh hidden, or that casts no more, while it was away is drawn so', asyn
   assert.equal(flags()[0], 0)
 })
 
-// Mutant: `cameBack` answered by what the members know alone, red: 0, where it stood.
+// Mutant: `entered` (`returns.ts`) answered by what the members know alone, red: 0, where it stood.
 test('a mesh a resolve took away, moved, then back while it is still drawn stands where it is', async (t) => {
   const [mesh, other] = [box(1), box(2)]
   const world = await drawn(t, [mesh])
