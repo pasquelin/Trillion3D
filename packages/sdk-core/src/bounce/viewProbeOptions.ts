@@ -942,7 +942,7 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     randomLightingFrozenFrame: integer('randomLightingFrozenFrame', -1, [-1, INT32_RANGE[1]]),
   }))()
 
-/** The shares of the work the probes trace: the probes an image, the rays a probe. */
+/** The share of the probes an image traces. */
 const SHARE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether each image traces a share of the view probes alone (off by default): a probe is
@@ -955,18 +955,6 @@ const SHARE_RULES = /* @__PURE__ */ (() =>
      *  the default, traces a quarter of them an image. Takes a whole number from 2 to 16.
      *  @defaultValue 4 */
     viewProbeAmortizedTracingPeriod: integer('viewProbeAmortizedTracingPeriod', 4, [2, 16]),
-    /** Whether the view probes trace fewer rays, drawn where the light comes from (off by default;
-     *  with viewProbeImportanceSampling on): viewProbeGuidedRayShare of a probe's rays, drawn in
-     *  strata over the importance sampling's probabilities — the cosine lobes of its pixels times
-     *  the light the last image gathered there, three quarters, and an even share of the directions
-     *  its pixels ask, one quarter — each weighed by one over its probability times the rays, so
-     *  that on average a probe gathers the light every texel's ray would; a second ray in a texel
-     *  is traced through one of its four quarters. @defaultValue false */
-    viewProbeGuidedRays: flag('viewProbeGuidedRays', false),
-    /** The share of a probe's rays traced with viewProbeGuidedRays on, one ray at least: 0.5, the
-     *  default, traces 32 of the 64 rays of eight rays a side. Takes a number from 0.0625 to 1.
-     *  @defaultValue 0.5 */
-    viewProbeGuidedRayShare: number('viewProbeGuidedRayShare', 0.5, [0.0625, 1]),
   }))()
 
 /** The diffuse grid gather's settings. */
@@ -1281,10 +1269,8 @@ export type ViewProbeSettings = LevelKnobs & {
   gatherResolution: number
   /** The passes of the spatial filter: none where it is off or its kernel is. */
   spatialFilterPasses: number
-  /** The frames a pixel's light is held over at most, scaled by the update speed, and by the rays the guided ones spare. */
+  /** The frames a pixel's light is held over at most, scaled by the update speed. */
   maxFramesAccumulated: number
-  /** The frames its near occlusion is held over at most, scaled by the update speed alone: it traces as many rays, guided or not. */
-  occlusionFramesAccumulated: number
   /** Whether the near occlusion is searched and applied. */
   occlusion: boolean
   /** The reduction the integration of the probes runs at (`viewProbeIntegrateDownsampleFactor`), 1 or 2: the pixels of the image over a texel of it. */
@@ -1323,10 +1309,6 @@ export type ViewProbeSettings = LevelKnobs & {
   /** The images over which every probe is traced once (`viewProbeAmortizedTracing`, `viewProbeAmortizedTracingPeriod`): 1, every probe at
    *  every image, where it is off, the level casts none or the probes are the exact reference. */
   tracePeriod: number
-  /** The rays a probe traces drawn by the importance's probabilities (`viewProbeGuidedRays`, `viewProbeGuidedRayShare` of the probe's
-   *  `tracingResolution²`, one at least): 0, every texel's ray as the importance sampling sorts them, where it is off or the importance
-   *  sampling is. */
-  guidedRays: number
   /** The linear steps along the ray past a hit that look for a thin feature (0 while foliage hits are skipped). */
   thicknessCertaintySteps: number
   /** Whether the probes keep an ambient occlusion of their own beside their radiance (`viewProbeExtraAmbientOcclusion`). */

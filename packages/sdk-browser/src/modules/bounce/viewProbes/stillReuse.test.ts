@@ -50,3 +50,33 @@ test('a probe keeps its share of moving light between its turns', () => {
     ),
   )
 })
+
+test('a small near lamp before a dim far wall gives the light of every probe’s own rays, reused, through the filter’s three passes', () => {
+  const LAMP = 3 * SIDE + 3
+  const bright = (t: number) => ({
+    light: t === LAMP ? 20 : 0.1,
+    distance: t === LAMP ? 1.2 : 6,
+  })
+  const seen = (period: number) => {
+    const images: number[] = []
+    stillProbes(bright, spread, { passes: 3 }).run(
+      period,
+      60,
+      (image, texels) => void (image >= 12 && images.push(mean(texels))),
+      3,
+    )
+    return images.reduce((a, b) => a + b, 0) / images.length
+  }
+  const [light, off] = [seen(10), seen(1)]
+  assert.ok(Math.abs(light / off - 1) < 0.08, `${light} for ${off}`)
+})
+
+test('a ray a mesh answered is landed, and says nothing moves: only a reused ray is copied', () => {
+  const played = (mesh: boolean) => {
+    const still = stillProbes((t) => ({ light: 0.25 + ((t * 37) % 11) / 4, distance: 3, mesh }))
+    const images: number[] = []
+    still.run(4, 12, (_, texels) => void images.push(mean(texels)))
+    return { images, moving: [...still.moving] }
+  }
+  assert.deepEqual(played(true), played(false))
+})

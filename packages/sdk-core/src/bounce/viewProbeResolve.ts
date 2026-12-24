@@ -253,31 +253,17 @@ function switchesOf(
   }
 }
 
-/** The rays a probe of `rays` traces where they are guided (`viewProbeGuidedRays`): the share asked, one at least, with the importance
- *  sampling on and a level that casts; none else. The frames a pixel's history holds rise by `rays` over it (`resolveViewProbes`): the
- *  variance of a pixel's light goes as one over the rays an image times the images held, which the product keeps. */
-const guidedRaysOf = (values: ViewProbeValues, casts: boolean, rays: number) =>
-  casts && values.viewProbeGuidedRays && values.viewProbeImportanceSampling
-    ? clamp(Math.round(values.viewProbeGuidedRayShare * rays), 1, rays)
-    : 0
-
-/** The share of the probes an image traces (`tracePeriod`: none of it in the exact reference, whose values turn the importance sampling
- *  off), the rays guided of the `tracing²` a probe owns, and the frames a pixel's history holds at the update speed's `speed`: its
- *  occlusion's as asked, its light's raised by the rays over those guided. The period is held to the light's: a probe is traced at once
- *  while a pixel of its holds fewer images than the period, which a longer one would make every probe, at every image. */
-function sharesOf(values: ViewProbeValues, casts: boolean, tracing: number, speed: number) {
-  const rays = tracing * tracing
-  const guidedRays = guidedRaysOf(values, casts, rays)
-  const asked = values.viewProbeMaxFramesAccumulated * speed
-  const maxFramesAccumulated = Math.max(1, Math.round((asked * rays) / (guidedRays || rays)))
+/** The share of the probes an image traces (`tracePeriod`: none of it in the exact reference) and the frames a pixel's history holds at the update
+ *  speed's `speed`. The period is held to them: a probe is traced at once while a pixel of its holds fewer images than the period, which a longer
+ *  one would make every probe, at every image. */
+function sharesOf(values: ViewProbeValues, casts: boolean, speed: number) {
+  const maxFramesAccumulated = Math.max(1, Math.round(values.viewProbeMaxFramesAccumulated * speed))
   const amortized = casts && !values.viewProbeExactMode && values.viewProbeAmortizedTracing
   return {
     maxFramesAccumulated,
-    occlusionFramesAccumulated: Math.max(1, Math.round(asked)),
     tracePeriod: amortized
       ? Math.min(values.viewProbeAmortizedTracingPeriod, maxFramesAccumulated)
       : 1,
-    guidedRays,
   }
 }
 
@@ -336,7 +322,7 @@ export function resolveViewProbes(
       values.viewProbeSpatialFilter && values.viewProbeSpatialFilterKernel > 0
         ? values.viewProbeSpatialFilterPasses
         : 0,
-    ...sharesOf(values, casts, reference ? REFERENCE_MODE_SIDES.tracing : tracingResolution, speed),
+    ...sharesOf(values, casts, speed),
     probeCache: values.viewProbeCache && casts,
     cache: resolveProbeCache(values, rows, light),
     occlusion,

@@ -61,8 +61,7 @@ function putWords(
       : stateIndex >= 0
         ? stateIndex
         : turnOf(view, tracePeriod, BLUE_NOISE_VOLUME.depth),
-    // The images the near occlusion is held over where the light's are lengthened for its fewer rays (`settledFrames`): read there alone.
-    settings.guidedRays > 0 ? settings.occlusionFramesAccumulated : 0,
+    0,
     lighting >= 0 ? lighting : view,
     values.viewProbeScreenTracesMinimumOccupancy,
   )
@@ -72,9 +71,9 @@ function putWords(
     at.lit,
     image.hitLight ?? 0,
     0,
-    // No history to reuse: every probe traced. No importance to guide by: no guided ray (`guidedRays`).
+    // No history to reuse: every probe traced.
     image.history && settings.tracePeriod > 1 ? settings.tracePeriod : 0,
-    settings.guidedRays,
+    0,
   )
   putVec4(words, at.mode, 0, 0, viewProbeFlags(settings, image), jitter % directions)
   putVec4(

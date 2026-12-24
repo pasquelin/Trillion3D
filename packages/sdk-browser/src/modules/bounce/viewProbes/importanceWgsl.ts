@@ -16,7 +16,6 @@ import {
 import { CACHE_PDF_UNITS, CACHE_PDF_WORDS } from '../../../lighting/bounce/cache/cacheLayout.ts'
 import { atlasEntry } from '../../../lighting/bounce/atlas.ts'
 import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
-import { SP_GUIDED } from './guidedWgsl.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spCacheRead } from '../../../lighting/bounce/screen/cacheReadWgsl.ts'
@@ -131,35 +130,36 @@ fn spInfoLevel(info:vec2u)->u32{return (info.x>>16u)&255u;}
 fn spInfoPdf(info:vec2u)->f32{return bitcast<f32>(info.y);}`,
 )
 
-/** The rays the sort orders and the merges it then makes, which the guided rays hold none of. */
-const SORTED_RAYS = `/** The rays of the probe, sorted by their probability. */
+/**
+ * THE DIRECTIONS A PROBE TRACES: the importance sampling. A group a probe, a thread each of its `R × R` rays. A texel's
+ * probability is the cosine lobes' of the pixels the probe stands for in its direction (`screenData`: nine coefficients,
+ * `spBasis`), times the lighting's over the uniform one and the count of texels; held to `sp.weights.z` where the cosine lobes
+ * did not leave it under it, so that a direction the pixels see is never starved of rays by the light's darkness. The lighting's
+ * probability is the luminance of the light of its direction over the sum of the probe's (`spLightLuminance`, the far field
+ * gathered once for the probe, `spCacheGather`, and kept for its rays where it stands on a surface, `SP_CACHE_RECORD`: a leaf's rays leave by
+ * either face and gather their own). The rays are sorted by their probability (the workgroup's bitonic network),
+ * and for every three whose probability is under the minimum, the most probable one is traced as four, at twice the resolution
+ * (`importanceLevels` one: the octahedron's texel and the next level down): the three rays the dark directions leave give
+ * their share to the direction that wants it. A texel of the ray word names a ray by its octahedron texel and level (`spPackRay`): the texels of the probe's rays, whatever
+ * their count, are always the `R × R` the probe owns.
+ *
+ * THE LOBES THE WORLD'S PROBES TRACE BY (`scatterLobes`): a group a probe, a thread of its first axis one of the eight world probes round the probe's
+ * point (the level that covers it, as the cache is read), the threads of the second sharing the ten words: the probe's nine coefficients, and a one
+ * for the weight, added to the world probe's sums (the cache sets them to nothing before, `clearLobes`), from which the cache cuts its trace tiles.
+ */
+const RAYS_WGSL = wgslBlock(
+  'RAYS_WGSL',
+  [SP_LIGHTING, SP_RAY_INFO],
+  `@group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
+@group(0) @binding(${B.ray}) var rayOut:texture_storage_2d<${F.ray},write>;
+@group(0) @binding(${B.cacheRecord}) var cacheRecordOut:texture_storage_2d<${F.cacheRecord},write>;
+/** The rays of the probe, sorted by their probability. */
 var<workgroup> rays:array<vec2u,SP_RAYS>;
-`
-const RAYS_REFINED = `/** The three rays of the lowest probabilities under the minimum take the place of the three the top ray's children fill. */
-fn spRefine(lane:u32){
- var next=rays[lane];
- let merge=lane%3u;
- let order=lane/3u;
- let top=select(SP_RAYS-order-1u,0u,order+1u>SP_RAYS);
- let third=order*3u+2u;
- if(third<top&&spInfoPdf(rays[third])<sp.weights.z){
-  let chosen=rays[top];
-  next=spRayInfo(spInfoCoord(chosen)*2u+vec2u((merge+1u)%2u,(merge+1u)/2u),spInfoLevel(chosen)-1u,0.0);
-  if(merge==0u){atomicAdd(&subdivided,1u);}
- }
- workgroupBarrier();
- rays[lane]=next;
- workgroupBarrier();
- if(lane<atomicLoad(&subdivided)){
-  let chosen=rays[SP_RAYS-lane-1u];
-  rays[SP_RAYS-lane-1u]=spRayInfo(spInfoCoord(chosen)*2u,spInfoLevel(chosen)-1u,0.0);
- }
- workgroupBarrier();
-}
-`
-
-/** The probability a ray's direction is sorted by, the cosine lobes' and the light's. */
-const RAY_PDF = `/** The probability of the cosine lobes in direction \`d\`, from the probe's coefficients. */
+var<workgroup> sums:array<f32,SP_RAYS>;
+/** The probability a direction no pixel asks is sorted by: under every other, so the merges take it first. */
+const SP_UNASKED:f32=-1.0;
+var<workgroup> subdivided:atomic<u32>;
+/** The probability of the cosine lobes in direction \`d\`, from the probe's coefficients. */
 fn spCosinePdf(index:u32,d:vec3f)->f32{
  let basis=spBasis(d);
  var pdf=0.0;
@@ -183,25 +183,36 @@ fn spRayPdf(index:u32,t:vec2u,ray:vec3f,lit:bool,share:f32)->f32{
  }
  return pdf;
 }
-`
-
-/** The rays' kernels (`raysWgsl`) up to the probability of the texel of each lane (`pdf`). */
-const raysPdf = (
-  guided: boolean,
-) => `@group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
-@group(0) @binding(${B.ray}) var rayOut:texture_storage_2d<${F.ray},write>;
-@group(0) @binding(${B.cacheRecord}) var cacheRecordOut:texture_storage_2d<${F.cacheRecord},write>;
-${guided ? '' : SORTED_RAYS}var<workgroup> sums:array<f32,SP_RAYS>;
-/** The probability a direction no pixel asks is sorted by: under every other, so the merges take it first. */
-const SP_UNASKED:f32=-1.0;
-${guided ? '' : 'var<workgroup> subdivided:atomic<u32>;\n'}${RAY_PDF}${guided ? '' : RAYS_REFINED}@compute @workgroup_size(SP_TRACE,SP_TRACE)
+/** The three rays of the lowest probabilities under the minimum take the place of the three the top ray's children fill. */
+fn spRefine(lane:u32){
+ var next=rays[lane];
+ let merge=lane%3u;
+ let order=lane/3u;
+ let top=select(SP_RAYS-order-1u,0u,order+1u>SP_RAYS);
+ let third=order*3u+2u;
+ if(third<top&&spInfoPdf(rays[third])<sp.weights.z){
+  let chosen=rays[top];
+  next=spRayInfo(spInfoCoord(chosen)*2u+vec2u((merge+1u)%2u,(merge+1u)/2u),spInfoLevel(chosen)-1u,0.0);
+  if(merge==0u){atomicAdd(&subdivided,1u);}
+ }
+ workgroupBarrier();
+ rays[lane]=next;
+ workgroupBarrier();
+ if(lane<atomicLoad(&subdivided)){
+  let chosen=rays[SP_RAYS-lane-1u];
+  rays[SP_RAYS-lane-1u]=spRayInfo(spInfoCoord(chosen)*2u,spInfoLevel(chosen)-1u,0.0);
+ }
+ workgroupBarrier();
+}
+@compute @workgroup_size(SP_TRACE,SP_TRACE)
 fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
  let index=spIndexOf(group.xy);
  let probe=spProbeOrDead(group.xy);
  let live=probe.depth>0.0;
  let lit=spFlag(SP_FLAG_IMPORTANCE_LIGHTING);
  let t=vec2u(lane%SP_TRACE,lane/SP_TRACE);
-${guided ? '' : ' if(lane==0u){atomicStore(&subdivided,0u);}\n'} // The probes the rays will read (\`spFarRay\`): a leaf, lit from both sides, keeps them all for its light. A probe on a surface keeps
+ if(lane==0u){atomicStore(&subdivided,0u);}
+ // The probes the rays will read (\`spFarRay\`): a leaf, lit from both sides, keeps them all for its light. A probe on a surface keeps
  // its gather for its rays (\`SP_CACHE_RECORD\`), whether the light leads or not; a leaf's rays gather their own.
  let recorded=live&&spFlag(SP_FLAG_CACHE)&&!probe.foliage;
  let cached=recorded||(live&&lit&&spFlag(SP_FLAG_CACHE));
@@ -227,19 +238,14 @@ ${guided ? '' : ' if(lane==0u){atomicStore(&subdivided,0u);}\n'} // The probes t
   let share=unpack2x16float(pack2x16float(vec2f(light/max(sums[0],1e-4),0.0))).x;
   pdf=spRayPdf(index,t,ray,lit,share);
  }
-`
-/** The rays from there: sorted by it, refined and written. */
-const SORTED_DRAW = ` rays[lane]=spRayInfo(t,SP_IMPORTANCE_LEVELS,pdf);
+ rays[lane]=spRayInfo(t,SP_IMPORTANCE_LEVELS,pdf);
  raysSort(lane);
  spRefine(lane);
  let settled=rays[lane];
  // A direction no pixel asks that the merges left (they take the lowest by threes): no ray is cast, none counted (#1598).
  let none=select(0u,SP_RAY_NONE,spInfoPdf(settled)<0.0);
  textureStore(rayOut,vec2i(group.xy*SP_TRACE+t),vec4u(spPackRay(spInfoCoord(settled),spInfoLevel(settled))|none,0u,0u,0u));
-`
-
-/** The end of the rays' kernel, then the lobes scattered (`scatterLobes`). */
-const LOBES_SCATTERED = `}
+}
 @group(0) @binding(${B.lobes}) var<storage,read_write> lobes:array<atomic<i32>>;
 @compute @workgroup_size(8,8)
 fn scatterLobes(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u){
@@ -262,37 +268,8 @@ fn scatterLobes(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id)
   }
   atomicAdd(&lobes[(named-1u)*${CACHE_PDF_WORDS}u+k],i32(coefficient*units));
  }
-}`
-
-/** Guided (`SP_GUIDED`): fewer rays, drawn by the probabilities and weighed by their inverse, in place of the sort and its merges. */
-const GUIDED_DRAW = ` spGuidedScan(lane,select(SP_UNASKED,pdf,live));
- let xi=blueNoiseScalar(spProbeTile(index,probePixels[index]),sp.frames.x);
- textureStore(rayOut,vec2i(group.xy*SP_TRACE+t),vec4u(spGuidedRay(lane,sp.lit.w,xi),0u,0u,0u));
-`
-
-/**
- * THE DIRECTIONS A PROBE TRACES: the importance sampling. A group a probe, a thread each of its `R × R` rays. A texel's
- * probability is the cosine lobes' of the pixels the probe stands for in its direction (`screenData`: nine coefficients,
- * `spBasis`), times the lighting's over the uniform one and the count of texels; held to `sp.weights.z` where the cosine lobes
- * did not leave it under it, so that a direction the pixels see is never starved of rays by the light's darkness. The lighting's
- * probability is the luminance of the light of its direction over the sum of the probe's (`spLightLuminance`, the far field
- * gathered once for the probe, `spCacheGather`, and kept for its rays where it stands on a surface, `SP_CACHE_RECORD`: a leaf's rays leave by
- * either face and gather their own). The rays are sorted by their probability (the workgroup's bitonic network),
- * and for every three whose probability is under the minimum, the most probable one is traced as four, at twice the resolution
- * (`importanceLevels` one: the octahedron's texel and the next level down): the three rays the dark directions leave give
- * their share to the direction that wants it. A texel of the ray word names a ray by its octahedron texel and level (`spPackRay`): the texels of the probe's rays, whatever
- * their count, are always the `R × R` the probe owns.
- *
- * THE LOBES THE WORLD'S PROBES TRACE BY (`scatterLobes`): a group a probe, a thread of its first axis one of the eight world probes round the probe's
- * point (the level that covers it, as the cache is read), the threads of the second sharing the ten words: the probe's nine coefficients, and a one
- * for the weight, added to the world probe's sums (the cache sets them to nothing before, `clearLobes`), from which the cache cuts its trace tiles.
- */
-const raysWgsl = (guided: boolean) =>
-  wgslBlock(
-    `RAYS_WGSL${guided ? '(guided)' : ''}`,
-    [SP_LIGHTING, SP_RAY_INFO],
-    `${raysPdf(guided)}${guided ? GUIDED_DRAW : SORTED_DRAW}${LOBES_SCATTERED}`,
-  )
+}`,
+)
 
 /** The rays' program over `side × side` rays a probe, the last image's light read from a gather of `gather × gather` texels, and `samples` of a tile. */
 export const raysShader = (
@@ -300,7 +277,6 @@ export const raysShader = (
   gather: number,
   samples: readonly [number, number],
   light: LightAtlasFormat = WORD_LIGHT_FORMAT,
-  guided = false,
 ) => {
   const count = side * side
   return wgslProgram(
@@ -318,8 +294,8 @@ ${wgslConsts({ SP_TRACE: side, SP_RAYS: count, SP_GATHER: gather })}
       SP_CACHE_DITHER,
       spCacheRead(B.cacheFinal, B.cacheRaw, B.cacheSky, 'workgroup', light),
       SP_CACHE_RECORD,
-      guided ? SP_GUIDED : workgroupSortWgsl('rays', count),
-      raysWgsl(guided),
+      workgroupSortWgsl('rays', count),
+      RAYS_WGSL,
     ],
   )
 }

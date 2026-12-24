@@ -76,8 +76,6 @@ export interface KernelShape {
   light: LightAtlasFormat
   /** Whether the probes are traced a share an image (`viewProbeAmortizedTracing`): the kernels that keep or read who reuses the last image. */
   amortized: boolean
-  /** Whether a probe draws fewer rays, guided by the light (`viewProbeGuidedRays`): the kernels that draw and weigh them. */
-  guided: boolean
 }
 
 /** The shape of the kernels `settings` need. */
@@ -111,7 +109,6 @@ export const kernelShapeOf = (
   nearBounce: settings.nearBounce,
   light,
   amortized: settings.tracePeriod > 1,
-  guided: settings.guidedRays > 0,
 })
 
 /** The key of the rays a side of a probe, the samples of a tile and whether the fog is laid over the light, which the scene stage cast through the scene's triangles depends on alone. */
@@ -150,7 +147,6 @@ export const shapeKey = (shape: KernelShape) =>
     shape.nearBounce,
     shape.light,
     shape.amortized,
-    shape.guided,
   ].join('|')
 
 /** A kernel's source: its WGSL, the entries of its group 0, its entry points, the pipeline constants it needs, and the key
@@ -253,8 +249,8 @@ const castHeadSources = (shape: KernelShape) => {
       'screenData',
     ),
     rays: sourceOf(
-      `${probesKey(shape)}|${shape.light}${variantKey('guided', shape.guided)}`,
-      raysShader(side, gather, samples, shape.light, shape.guided),
+      `${probesKey(shape)}|${shape.light}`,
+      raysShader(side, gather, samples, shape.light),
       raysEntries(shape.light),
       'genRays',
       'scatterLobes',
@@ -266,19 +262,18 @@ const castHeadSources = (shape: KernelShape) => {
 const castFilterSources = (shape: KernelShape, waves: number) => {
   const { side, gather, samples, extraAo, gatherMips } = shape
   const probes = probesKey(shape)
-  const placed = shape.amortized || shape.guided
   const leveled = `${gather}|${samples}|${gatherMips}`
   const levels = Array.from({ length: gatherMips - 1 }, (_, at) => at + 1)
   return {
     composite: sourceOf(
-      `${probes}|${extraAo}${variantKey('placed', placed)}`,
-      compositeShader(side, gather, samples, extraAo, placed),
+      `${probes}|${extraAo}${variantKey('amortized', shape.amortized)}`,
+      compositeShader(side, gather, samples, extraAo, shape.amortized),
       compositeEntries(extraAo),
       'composite',
     ),
     spatial: sourceOf(
-      `${probes}|${extraAo}${variantKey('amortized', shape.amortized)}${variantKey('guided', shape.guided)}`,
-      spatialFilterShader(gather, samples, extraAo, shape.amortized, shape.guided),
+      `${probes}|${extraAo}${variantKey('amortized', shape.amortized)}`,
+      spatialFilterShader(gather, samples, extraAo, shape.amortized),
       spatialEntries(extraAo),
       'spatialFilter',
     ),
@@ -418,14 +413,13 @@ export const viewProbeSources = (
     // The temporal pass appends to the list of the young tiles, which the young history's filter is dispatched over: both at the device's width.
     temporal: withList(
       sourceOf(
-        `${samples}|${occlusion.downsample}|${occlusion.bentNormal}|${shape.integrate}|${occlusion.gi}${variantKey('guided', shape.guided)}`,
+        `${samples}|${occlusion.downsample}|${occlusion.bentNormal}|${shape.integrate}|${occlusion.gi}`,
         temporalShader(
           occlusion.downsample,
           samples,
           occlusion.bentNormal,
           shape.integrate,
           occlusion.gi,
-          shape.guided,
         ),
         temporalEntries(occlusion.bentNormal, shape.integrate, occlusion.gi),
         'temporal',
@@ -434,8 +428,8 @@ export const viewProbeSources = (
     ),
     young: withList(
       sourceOf(
-        `${occlusion.bentNormal}${variantKey('guided', shape.guided)}`,
-        youngShader(occlusion.bentNormal, shape.guided),
+        `${occlusion.bentNormal}`,
+        youngShader(occlusion.bentNormal),
         YOUNG_BINDINGS.entries,
         'youngFilter',
       ),

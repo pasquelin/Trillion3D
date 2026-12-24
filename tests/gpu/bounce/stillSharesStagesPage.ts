@@ -18,7 +18,7 @@ import { DRAWN, KERNEL } from './stillBounceUnderJitterPage.ts'
 
 /** The words a probe reads into: whether it stands on the wall, its place, the stages' lights, the share of its lanes reused. */
 const WORDS = 10
-/** Each probe's stages. `rule`: the most a ray adds, the rays and the gather a side, whether the words may hold a guided weight. */
+/** Each probe's stages. `rule`: the most a ray adds, the rays and the gather a side, whether the importance names the rays. */
 const STAGES = `${wgslModule(unpackLight, equalAreaDecode)}
 @group(0) @binding(0) var info:texture_2d<f32>;
 @group(0) @binding(1) var rays:texture_2d<u32>;
@@ -44,11 +44,7 @@ fn grey(c:vec3f)->f32{return (c.x+c.y+c.z)/3.0;}
   let again=(textureLoad(ends,at,0).r&0x7f800000u)==0x7f800000u;
   if(imported&&!again&&(word&0x10000u)!=0u){continue;}
   var weight=f32(gather*gather)/f32(side*side);
-  if(imported&&!again){
-   weight*=exp2(2.0*(f32((word>>12u)&15u)-${VIEW_PROBE_CONSTANTS.importanceLevels}.0));
-   let bits=(word>>17u)&0x3fffu;
-   if(bits!=0u){weight*=unpack2x16float(bits<<1u).x;}
-  }
+  if(imported&&!again){weight*=exp2(2.0*(f32((word>>12u)&15u)-${VIEW_PROBE_CONSTANTS.importanceLevels}.0));}
   let light=grey(unpackLight(textureLoad(traced,at,0).r))*weight;
   whole+=light;
   held+=select(min(light,rule[0]),light,again);
@@ -75,7 +71,6 @@ const UNHELD = { viewProbeMaxRayIntensity: 1000 }
 const FREE = { ...WIDE, ...UNHELD }
 const AMORTIZED = { viewProbeAmortizedTracing: true }
 const TEN = { ...AMORTIZED, viewProbeAmortizedTracingPeriod: 10 }
-const GUIDED = { viewProbeGuidedRays: true }
 /** Each run's settings: the references first — the exact mode and the plain probes, no most a ray adds, sixty-four directions a texel. */
 const RUNS: Record<string, Record<string, unknown>> = {
   'exact free': { viewProbeExactMode: true, ...FREE },
@@ -83,26 +78,12 @@ const RUNS: Record<string, Record<string, unknown>> = {
   off: {},
   'period 4': AMORTIZED,
   'period 10': TEN,
-  guided: GUIDED,
-  'guided free': { ...GUIDED, ...FREE },
-  both: { ...AMORTIZED, ...GUIDED },
 }
-/** The two ways a probe draws its rays, held by no most: a probe every eight pixels, sixty-four directions a texel, so that a small lamp stands
- *  in many of them. Without the filter between probes, then with it. */
-const DENSE = { ...FREE, viewProbeDownsampleFactor: 8 }
-const APART = { ...DENSE, viewProbeSpatialFilter: false }
-const EVERY = { ...GUIDED, viewProbeGuidedRayShare: 1 }
-const UNHELD_RUNS: Record<string, Record<string, unknown>> = {
-  'off, no filter': APART,
-  'guided, no filter': { ...APART, ...GUIDED },
-  'guided every ray, no filter': { ...APART, ...EVERY },
-  'off, filter': DENSE,
-  'guided, filter': { ...DENSE, ...GUIDED },
-  'guided every ray, filter': { ...DENSE, ...EVERY },
-}
+/** Frames drawn before any is read, then those read: a turn of the eight directions at the longest period. */
+const WARM = 40
+const READ = 80
 
-/** The world drawn with the probes' settings `options`, `read` frames of it read after `warm` others. */
-async function drawnWith(options: Record<string, unknown>, read: number, warm: number) {
+async function drawnWith(options: Record<string, unknown>) {
   const lit = await openWorld(undefined, lampWorld(true), options)
   const { device, engine, pipeline } = await heldReading(lit, KERNEL)
   const stages = device.createComputePipeline(
@@ -121,10 +102,10 @@ async function drawnWith(options: Record<string, unknown>, read: number, warm: n
     fresh: number[] = [],
     kept: number[] = []
   let shape = ''
-  for (let frame = 0, shown = 0; shown < warm + read && frame < 4 * (warm + read); frame++) {
+  for (let frame = 0, shown = 0; shown < WARM + READ && frame < 4 * (WARM + READ); frame++) {
     lit.world.render()
     await engine.flush({ image: false })
-    if (!DRAWN.has(lit.frames.at(-1)!.shown ?? '') || ++shown <= warm) continue
+    if (!DRAWN.has(lit.frames.at(-1)!.shown ?? '') || ++shown <= WARM) continue
     const rt = lit.runtime()!
     const { viewProbes: v } = rt.gpu
     if (!v?.indirect || !v.image) continue
@@ -145,7 +126,7 @@ async function drawnWith(options: Record<string, unknown>, read: number, warm: n
           r.radiance,
           r.hit,
           r.unfiltered ?? r.gather[0],
-          r.gather[exact || options.viewProbeSpatialFilter === false ? 0 : 1],
+          r.gather[exact ? 0 : 1],
           rule,
         ],
       },
@@ -176,20 +157,11 @@ async function drawnWith(options: Record<string, unknown>, read: number, warm: n
     fresh: mean(fresh),
     kept: mean(kept),
     halves: [mean(kept.slice(0, half)), mean(kept.slice(half))],
-    /** Each probe's light the filter left, over the frames. */
-    byProbe: probes[0]!.map((_, p) => mean(probes.map((rows) => rows[p]![6]!))),
   }
 }
 
-async function drawn(settings: typeof RUNS, read: number, warm: number) {
+export async function run() {
   const runs: Record<string, Awaited<ReturnType<typeof drawnWith>>> = {}
-  for (const [name, options] of Object.entries(settings))
-    runs[name] = await drawnWith(options, read, warm)
+  for (const [name, options] of Object.entries(RUNS)) runs[name] = await drawnWith(options)
   return { runs }
 }
-export type Stages = Awaited<ReturnType<typeof drawn>>
-
-/** Each share as a page asks it: a turn of the eight directions at the longest period. */
-export const run = () => drawn(RUNS, 80, 40)
-/** The guided rays beside the plain ones, held by no most: a turn of the sixty-four directions. */
-export const unheld = () => drawn(UNHELD_RUNS, 64, 24)

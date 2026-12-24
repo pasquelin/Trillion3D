@@ -211,8 +211,8 @@ The memory of the light:
 
 ## Fewer rays an image
 
-Two settings of `world.bounce` spare rays, each off by default. Off, no kernel holds a line of them:
-the kernels are other programs where one is on (`KernelShape.amortized`, `KernelShape.guided`).
+A setting of `world.bounce` spares rays, off by default. Off, no kernel holds a line of it: the kernels
+are other programs where it is on (`KernelShape.amortized`).
 
 - `viewProbeAmortizedTracing` (`false`): each image traces the probes of one tile in
   `viewProbeAmortizedTracingPeriod` (4), in an ordered dither. The others read the light the last
@@ -224,10 +224,3 @@ the kernels are other programs where one is on (`KernelShape.amortized`, `Kernel
   (`gatheredFirst`): it never lands again by the noise, and is filtered once an image. The ray
   directions advance so that a probe meets each of them once in as many periods (`turnOf`): by the
   image's index alone, a period of four gave a probe two directions of eight for ever.
-- `viewProbeGuidedRays` (`false`, with `viewProbeImportanceSampling`): a probe traces
-  `viewProbeGuidedRayShare` of its rays (0.5), drawn where the last image's light comes from and
-  weighed by the inverse of their probability (`guidedWgsl.ts`). A pixel's history holds more
-  frames by the same ratio, so the image keeps its count of rays. The near occlusion, which spares
-  no ray, keeps its own count (`occlusionFramesAccumulated`). A texel no ray fell in counts as dark,
-  and names no hit (`SP_ASKED_CODE`). In the filter, two such probes exchange a share of their
-  difference: what a texel refuses stays with its neighbour, so the light is kept.

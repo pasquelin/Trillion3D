@@ -259,10 +259,6 @@ const HISTORY_AND_SCREEN_TRACE_MEANINGS = /* @__PURE__ */ (() =>
       "Whether each image traces a share of the view probes alone (off by default): a probe is traced once in viewProbeAmortizedTracingPeriod images, the tiles taking their turns in an ordered dither, and between its turns its rays read the light the last image's probes gathered where its surface stood (the four round it on its plane, by their bilinear weights) in place of tracing. A probe is traced at once where the last image holds no such light for it, or where a pixel it stands for has a history younger than the period: uncovered, or cut where its light moved. Every probe is traced where the last image left no history.",
     viewProbeAmortizedTracingPeriod:
       "The images over which every view probe is traced once with viewProbeAmortizedTracing on: 4, the default, traces a quarter of them an image. No more than the images a pixel's light is held over (viewProbeMaxFramesAccumulated) count.",
-    viewProbeGuidedRays:
-      "Whether the view probes trace fewer rays, drawn where the light comes from (off by default; with viewProbeImportanceSampling on): viewProbeGuidedRayShare of a probe's rays, drawn in strata over the importance sampling's probabilities — the cosine lobes of its pixels times the light the last image gathered there, three quarters, and an even share of the directions its pixels ask, one quarter — each weighed by one over its probability times the rays, so that on average a probe gathers the light every texel's ray would; a second ray in a texel is traced through one of its four quarters. The images a pixel's history holds are multiplied by the rays over those traced, so the noise does not rise.",
-    viewProbeGuidedRayShare:
-      "The share of a probe's rays traced with viewProbeGuidedRays on, one ray at least: 0.5, the default, traces 32 of the 64 rays of eight rays a side.",
     viewProbeSpatialFilterPositionWeightScale:
       "The scale of the weight a neighbouring probe's depth gives its light in the spatial filter: larger, the probes on other surfaces weigh nothing sooner.",
     viewProbeSpatialFilterMaxHitAngle:
