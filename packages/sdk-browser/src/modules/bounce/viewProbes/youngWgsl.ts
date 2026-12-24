@@ -118,11 +118,7 @@ fn spMaterialOf(t:vec2i)->vec3f{
  let base=textureLoad(sceneBase,t,0);
  let albedo=min(base.rgb*(1.0-base.a),vec3f(sp.foliage.w));
  return bouncedOcclusion(albedo,surfaceEmissiveAo(t,textureLoad(sceneFlags,t,0).r).a);
-}
-/** A light \`c\` tonemapped by \`heavy\` at the image's exposure (the young history's one tonemap, \`weightedTonemap\`: the light is kept pre-exposed), and back: one bright
- *  sample of a young neighbour does not light the pixel. */
-fn spYoungTonemap(c:vec3f,heavy:f32)->vec3f{return weightedTonemap(c,heavy);}
-fn spYoungUntonemap(c:vec3f,heavy:f32)->vec3f{return weightedUntonemap(c,heavy);}`,
+}`,
 )
 
 /** The sums the filter takes (`SpYoungSums`): the light, the back and the rough specular with their weight, the occlusion (the open sky's
@@ -139,9 +135,9 @@ const SP_YOUNG_OWN = `fn spYoungOwn(own:SpHeld,frames:f32,occlusionFrames:f32,li
  var sums=SpYoungSums(vec3f(0.0),vec3f(0.0),vec3f(0.0),0.0,vec4f(0.0),0.0);
  if(own.word.w==0u){return sums;}
  if(light.young>0.0&&all(material>=vec3f(SP_YOUNG_LEAST))){
-  sums.light=(frames+1.0)*spYoungTonemap(unpackLight(own.word.x)/material,light.young);
-  sums.back=(frames+1.0)*spYoungTonemap(unpackLight(own.word.z),light.young);
-  sums.rough=(frames+1.0)*spYoungTonemap(unpackLight(own.word.y),light.young);
+  sums.light=(frames+1.0)*weightedTonemap(unpackLight(own.word.x)/material,light.young);
+  sums.back=(frames+1.0)*weightedTonemap(unpackLight(own.word.z),light.young);
+  sums.rough=(frames+1.0)*weightedTonemap(unpackLight(own.word.y),light.young);
   sums.lit=frames+1.0;
  }
  if(shade.young>0.0){
@@ -169,9 +165,9 @@ fn spYoungTap(tap:vec2i,reach:f32,P:vec3f,N:vec3f,foliage:bool,depth:f32,light:S
   let material=spMaterialOf(tap);
   if(all(material>=vec3f(SP_YOUNG_LEAST))){
    let w=edgeWeight(SP_PLANE_SCALE,away,1.0-saturate(angle/light.halfAngle))*light.young*light.young*(spFramesHeld(theirs.shading.y)+1.0);
-   sums.light=w*spYoungTonemap(unpackLight(theirs.word.x)/material,light.young);
-   sums.back=w*spYoungTonemap(unpackLight(theirs.word.z),light.young);
-   sums.rough=w*spYoungTonemap(unpackLight(theirs.word.y),light.young);
+   sums.light=w*weightedTonemap(unpackLight(theirs.word.x)/material,light.young);
+   sums.back=w*weightedTonemap(unpackLight(theirs.word.z),light.young);
+   sums.rough=w*weightedTonemap(unpackLight(theirs.word.y),light.young);
    sums.lit=w;
   }
  }
@@ -221,12 +217,12 @@ fn spYoungFiltered(at:vec2i,own:SpHeld,frames:f32,occlusionFrames:f32)->vec4u{
  var word=own.word;
  let dither=blueNoiseScalar(vec2u(at),sp.frames.x);
  if(light.young>0.0&&sums.lit>0.0){
-  word.x=packLight(ditherLight(max(makeFinite3(spYoungUntonemap(sums.light/sums.lit,light.young)*material),vec3f(0.0)),dither));
-  word.z=packLight(ditherLight(max(makeFinite3(spYoungUntonemap(sums.back/sums.lit,light.young)),vec3f(0.0)),dither));
+  word.x=packLight(ditherLight(max(makeFinite3(weightedUntonemap(sums.light/sums.lit,light.young)*material),vec3f(0.0)),dither));
+  word.z=packLight(ditherLight(max(makeFinite3(weightedUntonemap(sums.back/sums.lit,light.young)),vec3f(0.0)),dither));
   // The rough specular is young with the light, its history blended at the light's share: filtered as the light is. Past the roughness the probes
   // sample (a rough road's) it is the diffuse light over pi, up to half the light of a dark rough surface; kept as written, it showed a young history's
   // grain under and behind every moving car beside the filtered diffuse.
-  word.y=packLight(ditherLight(max(makeFinite3(spYoungUntonemap(sums.rough/sums.lit,light.young)),vec3f(0.0)),dither));
+  word.y=packLight(ditherLight(max(makeFinite3(weightedUntonemap(sums.rough/sums.lit,light.young)),vec3f(0.0)),dither));
  }
  if(shade.young>0.0&&sums.shade>0.0){
   let sky=sums.sky/sums.shade;
@@ -322,7 +318,7 @@ fn youngFilter(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:v
  * whose occlusion the pixel's does not share — the open sky of the road round a car, for a pixel the wheel just uncovered in its contact
  * shadow — would set the pixel's occlusion in place of its own, lighter, for every image the count takes to grow. The material's
  * occlusion, which the integration put the irradiance under, is taken out of each sample before and the pixel's put back after
- * (`spMaterialOf`), so that no texture's detail is shared; the light is averaged tonemapped by how young it is (`spYoungTonemap`); the open sky's direction, with
+ * (`spMaterialOf`), so that no texture's detail is shared; the light is averaged tonemapped by how young it is, at the image's exposure as it is kept pre-exposed (`weightedTonemap`); the open sky's direction, with
  * the bent normal, is the weighed sum's, unit. The rough specular, whose history the temporal pass blends at the light's share, is
  * filtered with the light: past the roughness the probes sample it is the diffuse light over pi (a rough road's), else its lobe in the
  * probes' radiance, which the neighbours on the pixel's plane and normal share. The words are packed as the temporal pass packs them, dithered by the same blue noise.

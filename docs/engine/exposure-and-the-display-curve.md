@@ -107,7 +107,7 @@ over it (`view.preExposure.y`, `meterWgsl.ts`).
   (`pre.now / pre.previous`, `spHistoryExposure`); lighting reads the words ÷ it (`unPreExposed`), and
   the one writer of the other sources' words puts them under it
   (`exposureChange` from the pre-exposure each holds its light under, `IndirectSource.preExposure`: 1
-  for the field's and the screen's, the image's for the reservoirs'). Their 11-11-10 and half floats then
+  for the field's, the image's for the screen's and the reservoirs'). Their 11-11-10 and half floats then
   neither clip a bright light (a red face under a bright sky read 150 for 193) nor lose a dark one's
   precision. Tonemapped averages (integration's rough specular, young history) give the same result.
 - Screen traces keep theirs pre-exposed too (`screenSpaceExposure`, `stage.ts`): the rays' answers

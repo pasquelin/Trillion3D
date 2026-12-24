@@ -73,16 +73,10 @@ test('the history the last image kept is brought to this image’s pre-exposure,
       sp: { projection: [1, change, 0, 0] },
       historyIn: {},
       spBentUnpack: () => [0, 0, 1, 0.5],
-      textureLoad: () => [
-        word(packLight, [8, 4, 2]),
-        word(packLight, [2, 2, 2]),
-        word(packLight, [1, 1, 1]),
-        1,
-      ],
+      textureLoad: () => [packLight([8, 4, 2]), packLight([2, 2, 2]), packLight([1, 1, 1]), 1],
     })
     return spKeptOf({ texel: [0, 0], weights: [1, 0, 0, 0], codes: [0, 0, 0, 0] })
   }
-  const word = (pack: (rgb: Vec3) => number, rgb: Vec3) => pack(rgb)
   const same = run(1)
   const darker = run(0.25)
   assert.deepEqual(same.light, [8, 4, 2])
@@ -115,7 +109,7 @@ test('the lighting reads the probes’ words out of the pre-exposure they are ke
   assert.deepEqual(screenBackAt([1, 1]), [8, 8, 8])
 })
 
-test('the near bounce’s sample of the last image is put under this image’s pre-exposure', () => {
+test('the near bounce’s sample of the last image is held to the setting in that image’s pre-exposed light, then put under this image’s pre-exposure', () => {
   const shape = {
     downsample: 1,
     pyramid: false,
@@ -147,4 +141,7 @@ test('the near bounce’s sample of the last image is put under this image’s p
     'from a pre-exposure of 2 to 0.5',
   )
   assert.ok(near(sample([4, 2, 1], 1, 1), [4, 2, 1], 1e-6), 'the same pre-exposure: as it was')
+  // The last image shows 40 under its pre-exposure of 2: held to 5 there, the scene's 2.5, this image's 1.25. The setting is no number
+  // of the scene's light, where a daylight scene's samples were all held to almost nothing.
+  assert.ok(near(sample([40, 20, 10], 2, 0.5, 5), [1.25, 0.625, 0.3125], 1e-6), 'held to 5')
 })

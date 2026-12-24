@@ -338,7 +338,7 @@ function writeImageParameters(
   const pre = preExposureOf(rt)
   image.exposure = pre.exposure
   // The light the probes keep is pre-exposed: what the last image kept is brought to this one's pre-exposure.
-  image.historyExposure = history ? exposureChange(pre.now, pre.previous) : 1
+  image.historyExposure = exposureChange(pre.now, pre.previous)
   image.historyView = rt.run.diagnostic === 'view-probe-history-frames'
   image.youngHistory = !!state.young
   state.write(geometry, settings, image)
