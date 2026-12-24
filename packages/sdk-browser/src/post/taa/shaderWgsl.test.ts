@@ -62,9 +62,9 @@ test('the temporal shaders assemble each fragment once, on the shared page recor
 })
 
 test('shader bindings are those of the layout, and the uniform has the declared size', () => {
-  // The filtered update that writes the half-size image and stores a view to the view's target
-  // declares every binding, the display layers' four and their two outputs last.
-  const filtered = taaResolveShader(true, 'rgba16float', { half: true, viewed: true })
+  // The filtered update that writes the half-size image and stores a view to the view's target,
+  // told where the water sampled, declares every binding, the display layers' four and their two outputs last.
+  const filtered = taaResolveShader(true, 'rgba16float', { half: true, viewed: true, placed: true })
   for (const [name, binding] of Object.entries(TAA_BINDINGS))
     assert.match(
       filtered,
@@ -73,6 +73,8 @@ test('shader bindings are those of the layout, and the uniform has the declared 
     )
   for (const [layer, binding] of Object.entries({ tint: 21, add: 22 }))
     assert.match(filtered, new RegExp(`@binding\\(${binding}\\) var ${layer}Out:`), layer)
+  // Without the water's places the update neither binds nor reads them.
+  assert.doesNotMatch(TAA_SHADER, /\bplace:texture|placeOf|textureLoad\(place,/)
   // Two matrices, then thirteen quadruplets — the level's knobs and the pre-exposure's ratio
   // (`quality`, `preExposure`, which holds the flicker rates too) —, then the history's laws and scale, the resurrection's terms and
   // grid (`history`, `fraction`, `resurrection`, `resurrectGrid`), the thin geometry detection's
