@@ -9,6 +9,7 @@ import {
   createBounceCascades,
   type BounceCascades,
 } from '../../../../../sdk-core/src/bounce/cascades.ts'
+import { probeViewMoved } from '../../../frame/render/probeView.ts'
 import { poolEntryOf } from './poolCells.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { simulatedAtlas, ATLAS_CALLS } from '../../../lighting/bounce/atlas.fixture.ts'
@@ -61,6 +62,8 @@ export type PoolImage = {
   forward?: number[]
   /** Whether what the traces read moved with no restart said (`PoolParams.inputsMoved`): none without. */
   inputs?: boolean
+  /** The view it is drawn for: one and the same without. */
+  view?: object
 }
 
 const NAMES = [
@@ -139,6 +142,7 @@ export function simulatedPool(
   /** A kernel a slot, over the groups `sizeSlots` writes from `high`. */
   const overSlots = (name: (typeof NAMES)[number]) =>
     over(name, Math.ceil(work[POOL_WORK.high] / WORKGROUP_THREADS) * WORKGROUP_THREADS)
+  const oneView = {}
   return {
     slots,
     table,
@@ -183,7 +187,13 @@ export function simulatedPool(
       over('clearIndirection', table.length)
       overSlots('updateProbes')
       overSlots('updateAdaptive')
-      pool.inputsMoved = image.inputs ? 1 : 0
+      // The view judged against its own last image, as the engine tells the pool (`followProbeInputs`).
+      const [x, y, z] = image.forward ?? Array.from(image.eye)
+      const viewMoved = probeViewMoved(image.view ?? oneView, {
+        eye: Float64Array.from(image.eye),
+        viewPoint: Float64Array.of(x!, y!, z!, image.forward ? 0 : 1),
+      })
+      pool.inputsMoved = image.inputs || viewMoved ? 1 : 0
       over('clearWork', POOL_WORK.stack)
       if (image.restart) kit.stampChange()
       over('allocateProbes', shape.markWords)

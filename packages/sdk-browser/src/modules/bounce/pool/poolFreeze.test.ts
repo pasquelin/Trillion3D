@@ -56,6 +56,19 @@ test('inputs that moved, a view that moved or a change of the lights traces ever
   assert.equal(image(9).length, 0)
 })
 
+// Mutant: one last view kept for all (`probeViewMoved` keyed on no view), red: the series of two still views never closes.
+test('two still views drawn in turn trace every probe twice, then nothing', () => {
+  const { image } = sixCells()
+  const placed = { view: {}, eye: [5.5, 5, 5] }
+  const drawn = (rank: number) => image(rank, rank % 2 ? placed : {}).length
+  assert.deepEqual(
+    [2, 3, 4].map(drawn),
+    [6, 6, 6],
+    'the first image of each view, then the second round',
+  )
+  for (let rank = 5; rank < 12; rank++) assert.equal(drawn(rank), 0, `still at ${rank}`)
+})
+
 // Mutants: a first trace staling no neighbour (`staleNeighbours` left out), red on the neighbour; staling every probe, red on the far ones.
 test('a probe first traced in a still pool has the probes beside it traced again once, and those alone', () => {
   const { pool, along, image } = sixCells()
