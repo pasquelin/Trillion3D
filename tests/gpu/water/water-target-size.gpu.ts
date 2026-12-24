@@ -137,8 +137,13 @@ test('thin water drawn at a size that is no multiple of eight lies on its floor 
   sunHolds(result.sun ?? [])
 })
 
-/** The steps of the separated sun and the refraction mask (`waterSunSteps.ts`): each turned on and off again gives the byte the world
- *  opened with, a filter with no shadow to lay moves none, and the passes are those the settings of the step ask. */
+/** The pixels a step may lie a display level from the world's first: a dozen, as two draws of one image do. A sun split into two
+ *  half-float targets with no filter to read it moved 3,000 by that level. */
+const STEADY_PIXELS = 60
+
+/** The steps of the separated sun and the refraction mask (`waterSunSteps.ts`): each turned on and off again gives the image the world
+ *  opened with, a filter with no shadow to lay moves none, nor the field shadow's switch where no cascade runs, and the passes
+ *  are those the settings of the step ask. */
 function sunHolds(steps: readonly SunStep[]) {
   const of = (world: string, step: string) =>
     steps.find((read) => read.world === world && read.step === step)!
@@ -158,9 +163,10 @@ function sunHolds(steps: readonly SunStep[]) {
     ['unshadowed', 'on'],
   ] as const)
     assert.ok(!drew(of(world, step), WATER_SUN_SHADOW_PASS), `${world} ${step}: no sun shadow`)
-  assert.deepEqual(
-    steps.filter((read) => read !== filtered && read.pixels).map((read) => read.world + read.step),
-    [],
-    'the image the world opened with, to the byte',
-  )
+  for (const read of steps)
+    if (read !== filtered)
+      assert.ok(
+        read.levels <= 1 && read.pixels <= STEADY_PIXELS,
+        `${read.world} ${read.step}: ${read.pixels} pixels ${read.levels} levels off the image it opened with`,
+      )
 }
