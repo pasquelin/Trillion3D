@@ -75,7 +75,10 @@ export function adoptGpuCut(
   views.main.cut!.adopted = cutAdopter.adopted
   // An adoption that rewrites the lists ages them, at render as in the drain.
   if (metrics.listsRewritten) run.cutEpoch++
-  if (metrics.counted) applyTotals(run, metrics, metrics.visible, metrics.ready)
+  if (metrics.counted) {
+    applyTotals(run, metrics, metrics.visible, metrics.ready)
+    run.cutOcclusion = metrics.occlusion
+  }
   return metrics.listsRewritten
 }
 

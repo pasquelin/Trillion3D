@@ -52,6 +52,7 @@ export const VIEW_RUN_KEYS = [
   'lodLevel',
   'occluded',
   'postHidden',
+  'cutOcclusion',
   'selectionUniforms',
   'asideCut',
   // What became of the view's last image and why it was drawn (`recordDrawn`): the main view's

@@ -28,6 +28,7 @@ function runCounters(
   | 'lodLevel'
   | 'occluded'
   | 'postHidden'
+  | 'cutOcclusion'
   | 'frame'
   | 'images'
   | 'viewFrames'
@@ -48,6 +49,7 @@ function runCounters(
     lodLevel: 0,
     occluded: 0,
     postHidden: 0,
+    cutOcclusion: 0,
     frame: 0,
     images: 0,
     viewFrames: 0,

@@ -35,6 +35,8 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  post pass, and those the post pass's pyramid hid for good (`SelectionResult.occluded`). */
   occluded: number
   postHidden: number
+  /** The occlusion the adopted cut was made under (`SelectionUniforms.occlusion`): the counts above say nothing of one it did not test. */
+  cutOcclusion: number
   frame: number
   /** The session's images, drawn or held still (`advanceImageNumber`), every view's together:
    *  `frame` less the frames asked and not drawn (`notDrawn`). A view's noise's clock, its settling
