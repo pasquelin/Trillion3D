@@ -61,12 +61,10 @@ const words = shaderRun<{
 
 /** The temporal pass of the pixel (10, 10) of a 64 by 64 image whose occlusion is searched at its size with its bent normal and blended in
  *  time, its young history's words held (`flags` the parameters' flags), every read of it stubbed as `pixel` says: what it stores, by texture, the young tiles it lists and
- *  marks, and the words read back.. Under guided rays (`lengthened`), the light
- *  is held over that many images, its occlusion over `LONGEST` still. */
+ *  marks, and the words read back. */
 export function temporalPixel(
   pixel: TemporalPixel,
   flags = F.temporal | F.occlusion | F.occlusionTemporal | F.youngHistory,
-  lengthened = 0,
 ) {
   const stores = new Map<object, number[]>()
   const historyOut = {},
@@ -77,16 +75,16 @@ export function temporalPixel(
   const youngTiles = { x: 0, y: 0, one: 1, count: 0, entries: [] as number[] }
   const kept = pixel.kept
   const { temporal } = shaderRun<{ temporal: (id: number[], lane: number) => void }>(
-    temporalShader(1, [4, 2], true, 1, false, lengthened > 0),
+    temporalShader(1, [4, 2], true, 1),
     ['temporal'],
     {
       sp: {
         size: [64, 64, 16, 0],
-        counts: [lengthened || LONGEST, 0, 0, 0],
+        counts: [LONGEST, 0, 0, 0],
         motion: [0.005, 10, 0.9, 0],
         mode: [0, 0, flags, 0],
         occlusion: [2, 4, 0, pixel.clamp ?? 1],
-        frames: [0, LONGEST, 0, 0],
+        frames: [0, 0, 0, 0],
       },
       historyOut,
       shadingOut,

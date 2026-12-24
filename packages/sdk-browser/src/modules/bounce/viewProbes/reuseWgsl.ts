@@ -24,8 +24,8 @@ fn spTracedAt(tile:vec2u,frame:u32)->bool{return spTracePhase(tile)==frame%max(s
 )
 
 /** THE END WORD OF A REUSED RAY (`SP_HITS`): the exponent no distance has (all ones: an infinity or none, where a distance is finite, `spHitWord`) says its
- *  probe reuses the last image's light, never the highest bit, a mesh's hit (`SP_MESH_HIT`: read as reused, a ray that met a mesh lost its light, its
- *  guided weight and its place, and its distance was read as a share of moving light, #1663); under it, no distance, but what the
+ *  probe reuses the last image's light, never the highest bit, a mesh's hit (`SP_MESH_HIT`: read as reused, a ray that met a mesh lost its light
+ *  and its place, and its distance was read as a share of moving light, #1663); under it, no distance, but what the
  *  last image kept: its texel's hit code as it stood (`spReusedCode`, bits 1 to 8; none, no light gathered there), never decoded and coded
  *  again (each round trip added a step, and a near hit drew away image after image), and its probe's share of moving light (`spReusedMoving`,
  *  the byte above). */
@@ -133,8 +133,7 @@ fn spReusedRay(reuse:SpReuse,t:vec2u)->SpReused{
  return SpReused(light/max(gathered,1e-6),spReusedWord(code,moving));
 }
 /** The light and end word the ray \`t\` writes: those its trace found (\`light\`, \`hit\`), or, its probe reusing, those of its lane's own texel,
- *  whatever its ray word. The light a probe reuses is copied, never drawn again through the guided rays' weights: a copy drawn through them is
- *  unbiased, but its error multiplies from image to image, and the light of a still view sank or flared. */
+ *  whatever its ray word. */
 fn spReusedOr(reuse:SpReuse,t:vec2u,light:vec3f,hit:u32)->SpReused{
  if(!reuse.reused){return SpReused(light,hit);}
  return spReusedRay(reuse,t);

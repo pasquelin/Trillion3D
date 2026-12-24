@@ -5,7 +5,6 @@ import { fastAcos } from '../../../../../math/src/wgsl/geometry.ts'
 import { edgeWeight } from '../../../../../math/src/wgsl/youngHistory.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
-import { SP_ASKED_HIT } from './guidedWgsl.ts'
 import { SP_QUANTIZE } from './gatherWgsl.ts'
 import { spProbes, spWay } from './probesWgsl.ts'
 import {
@@ -134,19 +133,11 @@ fn spPairOf(atlas:vec2u,k:u32)->vec4f{
 }
 `
 
-/** The hit distance of a guided probe's texel no ray fell in (`SP_ASKED_CODE`): it names none, and the angle between it and a neighbour is
- *  that to the one hit the two name, if any. */
-const NO_HIT = 'const SP_NO_HIT:f32=-2.0;\n'
-
-/** Whether the texel is a hole its neighbours fill: under the horizon at this image, no pixel asks it. Every neighbour's texel that is asked counts in
- *  full in the mean, the one no ray fell in at nothing, whatever the angle takes from the light of the others: a mean over the texels a ray
- *  fell in alone filled the hole at the weight of their rays (#1663: a small lamp near a wall's horizon lit it a third more). */
-const HOLE_FILLED = ' let hole=hit<0.0&&hit!=SP_NO_HIT;\n'
-
 /** What a neighbour's probe gives a texel (`spGatherNeighbour`): by the angle to its hit beside
  *  the pair's weight, and its extra ambient occlusion where the probes keep one (`extraAo`). */
-const spGatherNeighbourWgsl = (extraAo: boolean, guided: boolean) =>
-  `${guided ? NO_HIT : ''}/** What a neighbour gives a texel: its weighted light, its weight in \`light.w\`, and its weighted extra ambient occlusion. */
+const spGatherNeighbourWgsl = (
+  extraAo: boolean,
+) => `/** What a neighbour gives a texel: its weighted light, its weight in \`light.w\`, and its weighted extra ambient occlusion. */
 struct SpNeighbour{light:vec4f,ao:f32,}
 /** The weighted light of texel \`t\` of the probe of tile \`tile\` for the probe \`own\` (\`hit\` its own hit distance there), what the pair \`pair\`
  *  of the two probes gives (\`spPairOf\`: the neighbour's point, its weight), none for a neighbour that gives none: by the angle to the neighbour's
@@ -159,20 +150,20 @@ fn spGatherNeighbour(tile:vec2i,t:vec2u,own:SpProbe,direction:vec3f,hit:f32,rela
  let keptHit=spHitFromCode(kept.w);
  if(keptHit<0.0){return none;}
  var weight=pair.w;
-${guided ? HOLE_FILLED : ''} if(!relax${guided ? '&&(hit>=0.0||kept.w>SP_ASKED_CODE)' : ''}){
-  let reach=${guided ? 'select(hit,select(keptHit,min(keptHit,hit),hit>=0.0),kept.w>SP_ASKED_CODE)' : 'select(keptHit,min(keptHit,hit),hit>=0.0)'};
+ if(!relax){
+  let reach=select(keptHit,min(keptHit,hit),hit>=0.0);
   let toHit=pair.xyz+direction*reach-own.P;
   let angle=fastAcos(dot(toHit,direction)/max(length(toHit),1e-6));
   weight=pair.w*(1.0-saturate(angle/sp.spatial.y));
  }
  ${extraAo ? 'let ao=textureLoad(aoIn,vec2i(atlas*SP_GATHER+t),0).r*weight;' : 'let ao=0.0;'}
- return SpNeighbour(vec4f(kept.rgb*weight,${guided ? 'select(weight,pair.w,hole)' : 'weight'}),ao);
+ return SpNeighbour(vec4f(kept.rgb*weight,weight),ao);
 }`
 
 /** What a neighbour's probe gives a texel, weighed by its depth and by the angle to the texel's hit, or, relaxed for a probe that moves, by
  *  how far it stands on the probe's own surface. */
-const spatialNeighbour = (extraAo: boolean, amortized: boolean, guided: boolean) =>
-  SP_NEIGHBOUR_PAIRS + spPairOfWgsl(amortized) + spGatherNeighbourWgsl(extraAo, guided)
+const spatialNeighbour = (extraAo: boolean, amortized: boolean) =>
+  SP_NEIGHBOUR_PAIRS + spPairOfWgsl(amortized) + spGatherNeighbourWgsl(extraAo)
 
 /** The probes of the atlas the workgroup `wg`'s eight by eight texels lie in (`spGroupProbes`): the first, and how many along each axis —
  *  `groupSpan(SP_GATHER)` at most. What the spatial filter makes once a probe of its workgroup read (its pairs, `spFillPairs`). */
@@ -186,23 +177,11 @@ fn spGroupProbes(wg:vec2u)->SpGroupProbes{
 }`,
 )
 
-/** Where rays are guided, what a neighbour does not give a texel stays with the texel: the two exchange a share of their difference, the same
- *  both ways, so the probes' light together is kept whichever texel a ray fell in. A mean over the weights taken alone made light: a texel a
- *  heavy ray fell in, its neighbours refused by the angle to its near hit, kept it whole, while the same texel empty at another image took
- *  its neighbours' by their weight (#1663: a small lamp before a wall lit it half as much again). A probe that takes its neighbours whatever the angle
- *  weighs them alike whether a ray fell or not: the mean holds. */
-const KEEPS_REFUSED = (extraAo: boolean) => `  if(!relax&&ownHit>=0.0){
-   let refused=5.0-total.w;
-   total+=vec4f(own.rgb,1.0)*refused;
-${extraAo ? '   totalAo+=textureLoad(aoIn,vec2i(id),0).r*refused;\n' : ''}  }
-`
-
 /** The kernel: the pairs of the probes its workgroup holds made once (\`spFillPairs\`), then each texel's own light and its neighbours'
  *  summed, quantized with a dither (\`spFilterTexel\`). */
 const spatialKernel = (
   extraAo: boolean,
   amortized: boolean,
-  guided: boolean,
 ) => `/** The pairs of the probes the workgroup holds (\`spPairOf\`), each probe's \`SP_NEIGHBOUR_COUNT\` in a row, the probes row by row from the first. */
 var<workgroup> spPairs:array<vec4f,SP_GROUP_PAIRS>;
 const SP_NEIGHBOUR_COUNT:u32=12u;
@@ -236,11 +215,11 @@ fn spFilterTexel(id:vec2u,wg:vec2u){
   var total=select(vec4f(0.0),vec4f(own.rgb,1.0),ownHit>=0.0);
   var totalAo=${extraAo ? 'select(0.0,textureLoad(aoIn,vec2i(id),0).r,ownHit>=0.0)' : '0.0'};
   for(var k=0u;k<select(4u,12u,moving);k++){
-   let near=spGatherNeighbour(vec2i(tile)+SP_NEIGHBOUR_OFFSETS[k],t,probe,direction,${guided ? 'select(ownHit,SP_NO_HIT,own.w==SP_ASKED_CODE)' : 'ownHit'},relax,spPairs[row+k]);
+   let near=spGatherNeighbour(vec2i(tile)+SP_NEIGHBOUR_OFFSETS[k],t,probe,direction,ownHit,relax,spPairs[row+k]);
    total+=near.light;
    totalAo+=near.ao;
   }
-${guided ? KEEPS_REFUSED(extraAo) : ''}  let dither=blueNoiseScalar(id,sp.size.w%SP_TILE_JITTERS+spatialPass.x+11u);
+  let dither=blueNoiseScalar(id,sp.size.w%SP_TILE_JITTERS+spatialPass.x+11u);
   out=vec4f(spQuantize(select(vec3f(0.0),total.rgb/total.w,total.w>0.0),dither),own.w);
   occlusion=select(0.0,totalAo/total.w,total.w>0.0);
  }
@@ -280,22 +259,14 @@ fn spatialFilter(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) 
  * ambient occlusion the same weights average it (`aoIn`, `aoOut`): `ao` is the weighted occlusion of the neighbour, its weight in `w` of the
  * light's.
  */
-const spSpatial = (extraAo: boolean, amortized: boolean, guided: boolean) =>
+const spSpatial = (extraAo: boolean, amortized: boolean) =>
   wgslBlock(
-    `SP_SPATIAL(${extraAo}${amortized ? ', amortized' : ''}${guided ? ', guided' : ''})`,
-    [
-      SP_NEIGHBOURS,
-      SP_QUANTIZE,
-      fastAcos,
-      edgeWeight,
-      spWay,
-      SP_GROUP_PROBES,
-      ...(guided ? [SP_ASKED_HIT] : []),
-    ],
+    `SP_SPATIAL(${extraAo}${amortized ? ', amortized' : ''})`,
+    [SP_NEIGHBOURS, SP_QUANTIZE, fastAcos, edgeWeight, spWay, SP_GROUP_PROBES],
     [
       spatialDeclarations(extraAo),
-      spatialNeighbour(extraAo, amortized, guided),
-      spatialKernel(extraAo, amortized, guided),
+      spatialNeighbour(extraAo, amortized),
+      spatialKernel(extraAo, amortized),
     ].join('\n'),
   )
 
@@ -315,7 +286,6 @@ export const spatialFilterShader = (
   samples: readonly [number, number],
   extraAo = false,
   amortized = false,
-  guided = false,
 ) =>
   wgslProgram(
     `${spParams(B.params)}
@@ -324,6 +294,6 @@ ${wgslConsts({ SP_GATHER: gather, SP_GROUP_PAIRS: groupSpan(gather) ** 2 * 12 })
       spCommon(samples),
       spProbes(B.info, B.normal, B.counts),
       blueNoiseWgsl(0, B.blue),
-      spSpatial(extraAo, amortized, guided),
+      spSpatial(extraAo, amortized),
     ],
   )

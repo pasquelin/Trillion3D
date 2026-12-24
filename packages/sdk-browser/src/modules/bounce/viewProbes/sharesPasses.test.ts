@@ -1,11 +1,10 @@
-// The probes traced a share an image (`viewProbeAmortizedTracing`) and the guided rays (`viewProbeGuidedRays`) add no pass nor dispatch:
+// The probes traced a share an image (`viewProbeAmortizedTracing`) add no pass nor dispatch:
 // off, the image is the one it was (`passSplit.test.ts` pins its keys); on, the same kernels in the same passes, the light a probe reuses kept
 // apart. The work they spare is the rays the screen stage leaves idle and the scene's list, which its indirect arguments shorten on the device.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { imagePasses } from './passSplit.fixture.ts'
 import { kernelShapeOf, viewProbeSources, type KernelSource } from './kernels.ts'
-import { raysShader } from './importanceWgsl.ts'
 import { filterGroups, traceGroups } from './traceGroups.ts'
 import type { GroupParts } from './groupParts.ts'
 import { COMPOSITE_BINDINGS } from './compositeWgsl.ts'
@@ -25,22 +24,19 @@ const keysOf = async (options: Record<string, unknown>) =>
 
 test('off, an image is the one it was; on, it dispatches the same kernels in the same passes, three alone binding what a probe reuses', async () => {
   const plain = await keysOf({})
-  assert.deepEqual(
-    await keysOf({ viewProbeAmortizedTracing: false, viewProbeGuidedRays: false }),
-    plain,
-  )
-  const both = await keysOf({ viewProbeAmortizedTracing: true, viewProbeGuidedRays: true })
+  assert.deepEqual(await keysOf({ viewProbeAmortizedTracing: false }), plain)
+  const on = await keysOf({ viewProbeAmortizedTracing: true })
   const named = (keys: string[][]) => keys.map((pass) => pass.map((key) => key.split(':')[0]))
-  assert.deepEqual(named(both), named(plain))
+  assert.deepEqual(named(on), named(plain))
   // The trace reads the last image's light, which the composite writes apart and the filter's first pass alone reads.
-  const other = both.flat().filter((key, at) => key !== plain.flat()[at])
+  const other = on.flat().filter((key, at) => key !== plain.flat()[at])
   assert.deepEqual(
     other.map((key) => key.split(':')[0]),
     ['traceScreen', 'composite', 'spatialFilter'],
   )
 })
 
-test('the kernels read the period and the guided rays only where they are on and the image can take them: a history to reuse, the importance sampling to guide', () => {
+test('the kernels read the period only where it is on and the image can take it: a history to reuse', () => {
   const held = new Uint32Array(VIEW_PROBE_PARAMS.words)
   const device = {
     queue: {
@@ -53,19 +49,12 @@ test('the kernels read the period and the guided rays only where they are on and
     const settings = viewProbeSettings(options)
     const write = createViewProbeParams(device, { size: VIEW_PROBE_PARAMS_BYTES } as GPUBuffer)
     write(viewProbeGeometry(1920, 1080, settings), settings, { ...IMAGE_READS, history, frame: 3 })
-    return Array.from(held.subarray(VIEW_PROBE_PARAMS.at.lit + 2, VIEW_PROBE_PARAMS.at.lit + 4))
+    return held[VIEW_PROBE_PARAMS.at.lit + 2]
   }
-  const both = { viewProbeAmortizedTracing: true, viewProbeGuidedRays: true }
-  assert.deepEqual(shares({}), [0, 0])
-  assert.deepEqual(shares(both), [4, 32])
-  assert.deepEqual(shares(both, false), [0, 32], 'no history: every probe is traced')
-  assert.deepEqual(shares({ ...both, viewProbeImportanceSampling: false }), [4, 0])
-  // The images the occlusion is held over, where the guided rays lengthen the light's alone.
-  const { at } = VIEW_PROBE_PARAMS
-  shares(both)
-  assert.deepEqual([held[at.counts], held[at.frames + 1]], [20, 10])
-  shares({})
-  assert.deepEqual([held[at.counts], held[at.frames + 1]], [10, 0])
+  const on = { viewProbeAmortizedTracing: true }
+  assert.equal(shares({}), 0)
+  assert.equal(shares(on), 4)
+  assert.equal(shares(on, false), 0, 'no history: every probe is traced')
 })
 
 test('each setting changes the text of its own kernels alone, and the binding of what they read', () => {
@@ -92,20 +81,6 @@ test('each setting changes the text of its own kernels alone, and the binding of
     'composite+0',
     'spatial+0',
   ])
-  assert.deepEqual(changed({ viewProbeGuidedRays: true }), [
-    'rays+0',
-    'composite+0',
-    'spatial+0',
-    'temporal+0',
-    'young+0',
-  ])
-})
-
-test('the guided rays’ kernel holds none of the sort it does not run, nor its merges', () => {
-  const guided = raysShader(8, 8, [4, 4], undefined, true)
-  for (const name of ['raysSort(', 'fn spRefine', '> subdivided', '> rays:'])
-    assert.ok(!guided.includes(name), name)
-  assert.ok(raysShader(8, 8, [4, 4]).includes('fn raysSort'))
 })
 
 test('the light a probe reuses is the composite’s, in a texture no pass of the filter writes; off, the two that take turns are the only ones', () => {
