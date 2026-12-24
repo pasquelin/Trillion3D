@@ -223,6 +223,10 @@ export interface WebgpuView {
    *  (`../../prepare/timing.ts`) —, and its last image's metrics (`./persistentView.ts`). */
   every?: number
   drawnBeside?: number
+  /** Whether its host draws it at its turn till it is removed (`WebgpuViewOptions.scheduled`), and the main image since which its
+   *  asks have no image to show (`./viewAsked.ts`). */
+  scheduled?: boolean
+  emptySince?: number
   metrics?: ViewFrameMetrics
   /** Whether the view draws nothing for now (a planar reflection not seen): it stays among the
    *  persistent views, so every sweep over them still reaches its state, but its cut, its stale

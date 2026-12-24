@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { holdWebgpuFrame } from './hold.ts'
 import { heldImage, quietRt } from './holdFrame.fixture.ts'
+import { capSkips } from '../capRule.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import { walkedPool, type WalkView } from '../../modules/bounce/kit.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -14,8 +15,12 @@ installGpuGlobals()
 /** The images the loop may ask before it rests. */
 const RESTS_WITHIN = 200
 
+/** A display and the most images a second a view beside the main one is drawn at (`maxFrameRate`). */
+type Cadence = { refreshMs: number; rate: number }
+const EVERY_IMAGE: Cadence = { refreshMs: 1000 / 60, rate: Infinity }
+
 /** A page: its main view, a mirror asked before it, a panel asked after it, and the pool that lights them. */
-async function page(budget: number) {
+async function page(budget: number, { refreshMs, rate } = EVERY_IMAGE) {
   const { device } = fakeDevice()
   const rt = heldImage(quietRt(), device)
   const pool = await walkedPool({ now: 1, world: 0 }, 64)
@@ -30,12 +35,15 @@ async function page(budget: number) {
       shown: true,
       due: true,
       redrawn: false,
+      drawnAt: -Infinity,
     }
   }
   type Seen = ReturnType<typeof view>
   const main = view(0, rt.gpu),
     mirror = view(1, {}),
     panel = view(2, {})
+  // The world draws a view it capped again at its turn, till it is removed (`session/world/views.ts`).
+  Object.assign(panel, { scheduled: rate !== Infinity })
   Object.assign(rt.views, { mainImages: 0, persistent: [mirror, panel] })
   Object.assign(rt.bounce, { wanted: true, probes: pool.pool })
   const draw = (it: Seen) => {
@@ -44,13 +52,17 @@ async function page(budget: number) {
     it.walk.images++
     pool.image(it.walk, 'drawn', budget)
   }
+  /** `it` asked by the page: whether it was drawn, an image after which the loop goes on. */
   const ask = (it: Seen) => {
-    if (!it.shown) return
+    if (!it.shown) return false
     it.every = rt.views.mainImages - it.drawnBeside
     it.drawnBeside = rt.views.mainImages
-    if (it.due || it.redrawn || pool.pool.workingFor(it.walk.key)) draw(it)
+    const draws = it.due || it.redrawn || pool.pool.workingFor(it.walk.key)
+    if (draws) draw(it)
+    return draws
   }
-  let established = false
+  let established = false,
+    now = 0
   /** An image of the page: whether the loop rests after it. */
   const image = async () => {
     rt.views.mainImages++
@@ -64,12 +76,17 @@ async function page(budget: number) {
     const held = !main.due && holdWebgpuFrame(rt, device)
     if (!held) draw(main)
     const rests = held && rt.run.frameHeld
-    ask(panel)
+    now += refreshMs
+    let drawn = false
+    if (!capSkips(rate, refreshMs, now - panel.drawnAt)) {
+      drawn = ask(panel)
+      panel.drawnAt = now
+    }
     await pool.mappings.land(1)
-    return rests && !panel.due
+    return rests && !panel.due && !drawn
   }
-  const rest = async () => {
-    for (let k = 0; k < RESTS_WITHIN; k++) if (await image()) return
+  const rest = async (within = RESTS_WITHIN) => {
+    for (let k = 0; k < within; k++) if (await image()) return
     assert.fail('the loop never rests')
   }
   /** `it` goes elsewhere: its next image is due. */
@@ -78,7 +95,9 @@ async function page(budget: number) {
     pool.changed(it.walk)
     it.due = true
   }
-  return { pool, main, mirror, panel, image, rest, move }
+  /** The page stands at rest for `ms`: no image is asked. */
+  const stand = (ms: number) => void (now += ms)
+  return { pool, main, mirror, panel, image, rest, move, stand }
 }
 
 // Mutants, each red: a view awaited for its flight alone, not its cells (the light never converges once it is hidden); the loop at rest while
@@ -105,3 +124,29 @@ test('a panel hidden at any image of its flight leaves the light converged and n
         pool.pool.dispose()
       }
 })
+
+/** The images a view drawn every 120 needs, one probe traced at each: some fifteen of its own. */
+const SLOW_RESTS_WITHIN = 4000
+
+// Mutant: a scheduled view let go as any other, red: the loop rests between two of its images, on the light of the first.
+for (const { name, ...cadence } of [
+  { name: '0.5 of 60', rate: 0.5, refreshMs: 1000 / 60 },
+  { name: '1 of 120', rate: 1, refreshMs: 1000 / 120 },
+  { name: '10 of 60', rate: 10, refreshMs: 1000 / 60 },
+])
+  test(`a panel capped at ${name} images a second, moved once, ends on its own light before the loop rests`, async () => {
+    for (const budget of [1, 4, 24])
+      for (const wakes of [true, false]) {
+        const { pool, main, mirror, panel, image, rest, move, stand } = await page(budget, cadence)
+        await rest(SLOW_RESTS_WITHIN)
+        // Woken from a rest, its image comes at once, whatever its rhythm; else at its turn, the loop kept drawing.
+        if (wakes) stand(5000)
+        else for (let k = 0; k < 250; k++) await image()
+        move(panel, 1)
+        await rest(SLOW_RESTS_WITHIN)
+        const at = `budget ${budget}, ${wakes ? 'just woken' : 'at its rhythm'}`
+        for (const it of [main, mirror, panel]) assert.equal(pool.flaw(it.walk), undefined, at)
+        assert.equal(pool.pool.working, false, `${at}: converged`)
+        pool.pool.dispose()
+      }
+  })

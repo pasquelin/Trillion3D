@@ -155,6 +155,8 @@ async function open(state: ViewsState, record: ViewRecord, session: MeasuredWorl
     ...(rect ? { rect } : { canvas: record.canvas }),
     renderScale,
     temporalAntialiasing,
+    // Drawn at every turn it is due in (`drawDue`), till it is released.
+    scheduled: true,
   })
   // Closed, or the view removed, while it was made: it leaves.
   if (state.explorer !== session || record.disposed) return void made.release()

@@ -21,6 +21,8 @@ type View = PoolView &
   Wait & {
     /** Whether its last image wanted this pool. */
     wants: boolean
+    /** Let go, and not drawn since: none waits for it. */
+    left: boolean
     /** Its first pass whose statistics are not read. */
     unread: number
     /** Whether what it waits for is its own move or turn. */
@@ -31,7 +33,7 @@ type View = PoolView &
 
 const wait = (): Wait => ({ need: 0, rounds: 0, settled: 0 })
 const newView = (): View => ({
-  ...{ ...wait(), moved: false, turned: false, last: 0, wants: false },
+  ...{ ...wait(), moved: false, turned: false, last: 0, wants: false, left: false },
   ...{ unread: 0, flying: false, cells: 'none' },
 })
 
@@ -51,9 +53,12 @@ function judge(it: Wait, frame: number, oldest: number) {
   else it.need = frame + 1
 }
 
+/** Whether the light `view` waits for is awaited: it wants it, and was not let go. */
+const awaits = (view: View) => view.wants && !view.left
+
 /** Whether a view other than `view` moves: its own wait is not over. */
 function flownBeside(waiting: ReadonlySet<View>, view: View) {
-  for (const other of waiting) if (other !== view && other.flying && other.wants) return true
+  for (const other of waiting) if (other !== view && other.flying && awaits(other)) return true
   return false
 }
 
@@ -77,14 +82,12 @@ function judgeViews(waiting: Set<View>, frame: number, { oldest, unfilled }: Poo
 /** Whether `view` moved or turned and the light of it is not settled: untaken, or in flight. */
 const moves = (view: View) => view.moved || view.turned || view.flying
 
-/** `view` draws no more: its flight is over and it waits for nothing. What it did is asked again, as of an image dropped, should it be drawn
- *  again: no pass of its own settled it. */
-function leave(waiting: Set<View>, unread: Set<View>, view: View | undefined) {
+/** `view` draws no more: none waits for it. What it waits for stays its own, settled by the passes of others or owed when it is drawn again:
+ *  nothing is asked twice. A move no pass took leaves the set, which only its next image enters it in again (`wanted`). */
+function leave(waiting: Set<View>, view: View | undefined) {
   if (!view) return
-  view.moved ||= waiting.has(view) || unread.has(view)
-  Object.assign(view, { ...wait(), flying: false, cells: 'none' })
-  waiting.delete(view)
-  unread.delete(view)
+  view.left = true
+  if (view.moved || view.turned) waiting.delete(view)
 }
 
 /** The cells given since the last statistics, where any were (`given`), are of the views that drew since, up to the pass of `frame`. */
@@ -127,7 +130,7 @@ function drawView(s: Waits, view: object, moved: boolean, turned: boolean) {
   let drawn = s.views.get(view)
   if (!drawn) s.views.set(view, (drawn = newView()))
   s.drawn = drawn
-  drawn.wants = false
+  drawn.wants = drawn.left = false
   drawn.moved ||= moved
   drawn.turned ||= turned
 }
@@ -152,15 +155,17 @@ function encodePass(s: Waits, frame: number, change: Taken, told: boolean) {
 /** `PoolWaits.open`. */
 function isOpen({ world, waiting }: Waits) {
   if (world.settled === Infinity) return true
-  for (const it of waiting) if (it.wants) return true
+  for (const it of waiting) if (awaits(it)) return true
   return false
 }
 
 /** `PoolWaits.waits`. */
-function viewWaits({ views, world, counted, waiting }: Waits, asked: Asked, view: object) {
+function viewWaits({ views, world, counted, waiting, unread }: Waits, asked: Asked, view: object) {
   const it = views.get(view)
   if (!it?.wants) return false
   if (asked.restart || asked.inputs || asked.discard) return true
+  // Back before the statistics of its last passes: they may still tell of cells it opened.
+  if (it.left && unread.has(it)) return true
   return it.last < world.settled || it.last > counted || owes(waiting, it)
 }
 
@@ -187,11 +192,11 @@ export function createPoolWaits(asked: Asked) {
       if (moves(s.drawn)) waiting.add(s.drawn)
     },
     /** `view` is let go (`endFlight`): it keeps no other view's light waiting. */
-    viewLeft: (view: object) => leave(waiting, unread, views.get(view)),
+    viewLeft: (view: object) => leave(waiting, views.get(view)),
     /** Whether `view` waits for a light that it wants: its move, its turn, its cells, or the statistics that will tell of them. */
     awaited(view: object) {
       const it = views.get(view)
-      return !!it?.wants && (waiting.has(it) || unread.has(it))
+      return !!it && awaits(it) && (waiting.has(it) || unread.has(it))
     },
     /** The view the image in hand is drawn for, none where none was named. */
     get drawn() {
