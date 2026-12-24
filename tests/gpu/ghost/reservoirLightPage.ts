@@ -1,8 +1,8 @@
 // The engine side of the reservoirs' proof (`reservoir-light.gpu.ts`): the compiled ground (`reservoirScene.ts`) under a sky light of
 // one radiance in every direction (a given cube of one colour), its indirect light gathered by the reservoirs through the scene's
 // triangles (`finalGatherAlgorithm: 'reservoirs'`, `viewProbeHardwareRayTracing`), drawn by `createWorld` on Dawn with the engine's
-// runtime kept, held, and the words the lighting reads (`writeIndirectWords`) read back at the image's middle: the irradiance they hold,
-// out of the image's pre-exposure. Where the reservoirs do not gather the light — the device grants no ray tracing, the scene holds no
+// runtime kept, held, and the words the lighting reads (`writeIndirectWords`) read back over the whole image: the mean of the irradiance
+// they hold, out of the image's pre-exposure. Where the reservoirs do not gather the light — the device grants no ray tracing, the scene holds no
 // trace — the reading says why, in words.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
@@ -26,7 +26,7 @@ export const SKY: readonly [number, number, number] = [0.5, 0.25, 0.125]
 /** The most images drawn for the world to hold. */
 const HOLD_FRAMES = 600
 
-/** What the page read: the irradiance the lighting's words hold at the image's middle, out of the pre-exposure, the pre-exposure, the
+/** What the page read: the mean over the image of the irradiance the lighting's words hold, out of the pre-exposure, the pre-exposure, the
  *  source of the indirect light, the devices' errors and, where the reservoirs gathered no light, why. */
 export type ReservoirReading = {
   held: boolean
@@ -44,8 +44,8 @@ function evenCube([r, g, b]: readonly number[]) {
   return { size: 2, texels }
 }
 
-/** The words' texel at `at` of `words`, its light unpacked (`unpackLight`) by a compute pass into a buffer that can be copied from. */
-async function lightAt(device: GPUDevice, words: GPUTextureView, at: readonly [number, number]) {
+/** The mean of the lights of every texel of `words`, each unpacked (`unpackLight`), by a compute pass into a buffer that can be copied from. */
+async function meanLight(device: GPUDevice, words: GPUTextureView) {
   const out = device.createBuffer({
     size: 16,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
@@ -55,7 +55,14 @@ async function lightAt(device: GPUDevice, words: GPUTextureView, at: readonly [n
 @group(0) @binding(0) var words:texture_2d<u32>;
 @group(0) @binding(1) var<storage,read_write> light:array<f32>;
 @compute @workgroup_size(1) fn main(){
- let l=unpackLight(textureLoad(words,vec2i(${at[0]},${at[1]}),0).x);
+ let size=textureDimensions(words);
+ var l=vec3f(0.0);
+ for(var y=0u;y<size.y;y++){
+  var row=vec3f(0.0);
+  for(var x=0u;x<size.x;x++){row+=unpackLight(textureLoad(words,vec2u(x,y),0).x);}
+  l+=row/f32(size.x);
+ }
+ l/=f32(size.y);
  light[0]=l.x;light[1]=l.y;light[2]=l.z;
 }`,
   })
@@ -149,8 +156,7 @@ export async function run(): Promise<ReservoirReading> {
       return reading
     }
     reading.preExposure = preExposureOf(rt).now
-    const middle = [words.size[0] >> 1, words.size[1] >> 1] as const
-    const light = await lightAt(rt.gpu.device!, words.view, middle)
+    const light = await meanLight(rt.gpu.device!, words.view)
     reading.irradiance = light.map((c) => c / reading.preExposure!)
     return reading
   } catch (error) {

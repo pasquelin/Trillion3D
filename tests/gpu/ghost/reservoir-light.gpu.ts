@@ -1,8 +1,9 @@
 // The reservoirs gather the indirect light the lighting reads (#1679), the sister of `indirect-light.gpu.ts` for the final gather
 // `finalGatherAlgorithm: 'reservoirs'`, whose rays are cast through the scene's triangles (`viewProbeHardwareRayTracing`). A compiled
-// ground alone (`reservoirScene.ts`) under a sky light of one radiance L in every direction (`SKY`): every ray a pixel at its middle casts
-// over its hemisphere leaves the scene and meets L, whatever direction the reservoir drew, so the gather has no noise to settle and the
-// irradiance the lighting's words hold there is the cosine law's, pi times L, channel by channel. Computed, not measured: the tolerance is
+// ground alone (`reservoirScene.ts`) under a sky light of one radiance L in every direction (`SKY`): every ray a pixel casts
+// over its hemisphere leaves the scene and meets L. The rays are drawn uniformly, each standing for 2 pi L times its cosine: a pixel
+// alone, a few rays, reads the noise of their cosines, so the proof reads the mean over the image, thousands of pixels, all of them
+// ground: the cosine law's irradiance, pi times L, channel by channel. Computed, not measured: the tolerance is
 // the words' own rounding (the 11-11-10 word, six bits of mantissa: a 128th either way, a 64th for the third channel's five bits) and the
 // dither their writers add (half a unit), a 25th in all. The reservoirs' words were once written a sixteenth of the light (the stored
 // light's pre-exposure, which their light is not held under): the proof reads the light the lighting reads, out of the image's
