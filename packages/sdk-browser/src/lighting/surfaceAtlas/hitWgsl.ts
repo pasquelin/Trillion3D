@@ -343,7 +343,8 @@ fn scGlobalTaken(origin:vec3f,dir:vec3f,hit:GdfTraceResult,spread:f32,fade:bool,
  return out;
 }
 /** The surface the march \`hit\` of the ray from the world point \`origin\` along \`dir\` met: its light, its face, whether the cache gave
- *  any, and the object of the grid whose imprints gave the most weight to it (all ones where none gave any), which is the rank of the cut's placement a hit of the scene's triangles names (\`StHit.object\`): the placement that carries the hit's speed. \`spread\` is the tangent of the angle of the ray's cone, \`hiRes\` whether the finest pages are read, \`coord\` the pixel the
+ *  any, and the object of the grid whose imprints gave the most weight to it (all ones where none gave any), as the grid names it: the rank of the cut's placement, as a hit of the scene's triangles names it (\`StHit.object\`), or an HLOD cell's stand-in by its own id
+ *  (\`STAND_IN_OBJECT\`). \`scHitPose\` gives the placement that carries the hit's speed. \`spread\` is the tangent of the angle of the ray's cone, \`hiRes\` whether the finest pages are read, \`coord\` the pixel the
  *  feedback is written for. */
 fn scGlobalHit(origin:vec3f,dir:vec3f,hit:GdfTraceResult,spread:f32,fade:bool,startedInside:f32,hiRes:bool,coord:vec2u)->ScHitSurface{
  let found=scGlobalTaken(origin,dir,hit,spread,fade,startedInside,hiRes);
