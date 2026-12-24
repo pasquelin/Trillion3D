@@ -1,9 +1,9 @@
 // A load on the engine's own render scale, played on the controller with `dynamicResolutionFasterCadence` on and off, for
 // `scaleTailLoads.test.ts`, `scaleTailMargins60.test.ts` and `scaleTailMargins120.test.ts`.
-import { mulberry32 } from '../../../../math/src/sequence/random.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { FRAME_MARGIN_MS } from '../framePaceLaw.ts'
-import { HZ120, simulate } from './scaleFit.fixture.ts'
+import { HZ120, simulate, steadyLoad } from './scaleFit.fixture.ts'
 import { FRACTION, guardedControl } from './scaleTail.fixture.ts'
 
 /** The share of its last cost a load begins at: as it ends, risen to it, or fallen to it. */
@@ -21,13 +21,10 @@ export function played(
   { settled = 1500, refresh = HZ120, begins = 1 } = {},
 ) {
   const control = guardedControl(),
-    random = mulberry32(1663)
+    cost = steadyLoad(fixed, part / FRACTION ** 2, 0.04, 1663)
   Object.assign(control.rules, rules)
-  const gone = (f: number) => Math.min(1, Math.max(0, (f / settled - 0.5) * 4))
-  const gpu = (s: number, f: number) =>
-    (begins + (1 - begins) * gone(f)) *
-    (fixed + part * (s / FRACTION) ** 2) *
-    (0.96 + 0.08 * random())
+  const gone = (f: number) => clamp((f / settled - 0.5) * 4, 0, 1)
+  const gpu = (s: number, f: number) => (begins + (1 - begins) * gone(f)) * cost(s)
   // The frame's margin is time the display needs beside the GPU's: a frame over it is a frame late.
   const device = { gpu, other: () => FRAME_MARGIN_MS }
   const run = simulate(control, 2 * settled, device, undefined, refresh)
