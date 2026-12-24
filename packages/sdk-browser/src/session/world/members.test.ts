@@ -6,7 +6,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { gcOf } from '../../../../math/src/collector.fixture.ts'
 import { linkedScene } from './linkedScene.fixture.ts'
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
 
@@ -111,4 +113,75 @@ test('a drawn mesh moved to another parent is said moved, read again, never one 
   b.add(mesh)
   const { added, removed, moved } = members.take()
   assert.deepEqual([added.length, removed.length, moved], [0, 0, [mesh]])
+})
+
+// Mutant: `retype` out of `entered`, red on each: the mesh stays where its former material put it.
+const DOMAINS = {
+  surface: () => material.meshStandard(),
+  volume: () => material.volume(),
+  decal: () => material.deferredDecal(),
+}
+type Domain = keyof typeof DOMAINS
+for (const from of Object.keys(DOMAINS) as Domain[])
+  for (const to of Object.keys(DOMAINS) as Domain[])
+    test(`a ${from} removed, given a ${to} material and added back in one turn is a ${to} (#1787)`, () => {
+      const { scene, members } = world()
+      const group = object.group(),
+        mesh = object.mesh(geometry.box(1, 1, 1), DOMAINS[from]()) as Mesh
+      scene.add(group.add(mesh))
+      members.take()
+      scene.remove(group)
+      mesh.material = DOMAINS[to]()
+      scene.add(group)
+      const { added, moved, removed } = members.take()
+      const kept = { surface: members.meshes, volume: members.volumes, decal: members.decals }
+      assert.deepEqual(
+        (Object.keys(kept) as Domain[]).filter((domain) => kept[domain].has(mesh)),
+        [to],
+      )
+      const drawn = [from, to].map((domain) => domain === 'surface')
+      assert.deepEqual(
+        [added, moved, removed].map((list) => list.length),
+        [!drawn[0] && drawn[1], drawn[0] && drawn[1], drawn[0] && !drawn[1]].map(Number),
+      )
+      assert.equal(members.pending, false, 'nothing left to read')
+    })
+
+test('only the nodes that came back are read again, and one that left again is not (#1787)', () => {
+  const { scene, members, drawn } = world()
+  const [back, still, gone] = [box(), box(), box()]
+  scene.add(back, still, gone)
+  members.take()
+  scene.remove(back, gone)
+  scene.add(back, gone)
+  scene.remove(gone)
+  const { added, moved, removed } = members.take()
+  assert.deepEqual([added.length, removed.length, moved.length], [0, 1, 1])
+  assert.ok(moved[0] === back && removed[0] === gone && !drawn(gone))
+  assert.deepEqual(members.take().moved, [], 'read again once')
+})
+
+test('a mesh that came back in one turn, then left, is held by nothing of the members (#1787)', async () => {
+  const { scene, members } = world()
+  const gc = gcOf()
+  const ref = (() => {
+    const mesh = box()
+    scene.add(mesh)
+    members.take()
+    scene.remove(mesh)
+    mesh.geometry = geometry.box(2, 1, 1)
+    scene.add(mesh)
+    assert.equal(members.take().moved.length, 1)
+    scene.remove(mesh)
+    scene.add(mesh)
+    scene.remove(mesh)
+    members.take()
+    return new WeakRef(mesh)
+  })()
+  for (let turn = 0; turn < 20 && ref.deref(); turn++) {
+    await new Promise((done) => setImmediate(done))
+    gc()
+  }
+  assert.equal(ref.deref() === undefined, true)
+  assert.equal(members.meshes.size, 0)
 })

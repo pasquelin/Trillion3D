@@ -9,6 +9,7 @@ import { createWorldNotices } from '../../../diagnostic/world/worldNotices.ts'
 import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
 import { createWorldContents } from '../contents.ts'
 import { createWorldLink } from '../link.ts'
+import { linkOf } from '../contentsLinked.fixture.ts'
 import { buildWorldSource } from '../source.ts'
 import type { ModelSession } from './modelJoin.ts'
 import type { ModelMeshSource } from './modelMeshSource.ts'
@@ -94,6 +95,22 @@ test('a placement dressed while a session runs joins it, and is shown in it once
   contents.poses.apply(second.parent!, new Map(), contents.models, () => {})
   assert.equal(rail.rows.live[1], 1, 'shown in blue')
   assert.equal(rail.base!.rows.live[1], 0, 'its file’s rail parked')
+})
+
+// Mutant: `listed` out of `entered` (`members.ts`), red: no rail in blue is made.
+test('a placement removed, dressed and added back in one turn wears its dress (#1787)', async () => {
+  const { scene, second, contents } = await dressedScene()
+  const { link } = linkOf(contents)
+  scene.traverse((node) => (node._link = link))
+  const variants = () =>
+    contents.models.drawsOf(second).rowed.filter((source) => (source as ModelMeshSource).base)
+  const before = variants().length
+  scene.remove(second)
+  second.setMaterial('trim', material.meshStandard({ color: 0x0000ff }))
+  scene.add(second)
+  await contents.resolve()
+  contents.seat()
+  assert.equal(variants().length, before + 1, 'the rail in blue')
 })
 
 test('a dress waits on its pages for the world’s steps, `LIVE_MS` of them at most', async () => {
