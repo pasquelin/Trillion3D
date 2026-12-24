@@ -1,7 +1,6 @@
-// The worlds of the reference capture's proof (`reference-capture.gpu.ts`): generated scenes made in
-// code, small, opened by `createWorld` on Dawn with the engine's runtime kept, and what each frame
-// left in it — the noise's index, the view's revision and camera, the jitter lent, the motion — read
-// after the frame, so the proof sees every sample the capture draws.
+// The worlds of the reference capture's proof (`reference-capture.gpu.ts`): small scenes made in
+// code, opened by `createWorld` on Dawn with the engine's runtime kept, and what each frame left in
+// it — the noise's index, the view's revision and camera, the jitter lent, the motion — read after.
 import { orient2 } from '../../../packages/math/src/vector/vector.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { WorldOptions } from '../../../packages/sdk-browser/src/session/world/options.ts'
