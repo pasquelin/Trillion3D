@@ -9,11 +9,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { placeShader } from './placeWgsl.ts'
+import { adaptiveShader, placeShader } from './placeWgsl.ts'
+import { VIEW_PROBE_FLAGS as F } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 
 const PLACE = placeShader([4, 2])
 /** The uniform probe's own pixel, on the silhouette between the pillar's narrow face (x up to 19) and the wall (x from 21). */
 const OWN = [20, 5]
+/** The jitter's phases in a cycle, in this test: its first phase on every image a whole number of them. */
+const JITTER_CYCLE = 8
 const FACE: Vec3 = [1, 0, 0]
 const WALL: Vec3 = [0, 0, -1]
 
@@ -29,7 +32,8 @@ function surfaceOf(pix: number[], image: number) {
 }
 
 /** The probe's records over `images` images from image `first`, each image's placement reading the last one's record, the history read
- *  where `temporal`: the normal of the surface it stood on and its pixel, each image. */
+ *  where `temporal`, the jitter at its first phase on the images a whole number of its cycles (`SP_FLAG_CANONICAL_JITTER`): the normal of
+ *  the surface it stood on and its pixel, each image. */
 function stays(images: number, first: number, temporal = true) {
   let kept = [0, 0, 0, -1]
   const records: { N: Vec3; pixel: number[] }[] = []
@@ -41,7 +45,9 @@ function stays(images: number, first: number, temporal = true) {
       {
         sp: { size: [64, 32, 16, 0], mode: [0, 0, 0, 0], grid: [4, 2, 2, 0] },
         historyInfo,
-        spFlag: () => temporal,
+        // The history read where `temporal`; the jitter's first phase on every image a whole number of its cycles of eight phases.
+        spFlag: (bit: number) =>
+          bit === F.canonicalJitter ? image % JITTER_CYCLE === 0 : temporal,
         spUniformPixel: () => OWN,
         spSurfaceAt: (pix: number[]) => surfaceOf(pix, image),
         spDepthOf: (P: Vec3) => P[2],
@@ -56,12 +62,12 @@ function stays(images: number, first: number, temporal = true) {
   return records
 }
 
-test('at rest a uniform probe on a silhouette stays on the surface it first stood on, whatever the jitter shows at its pixel', () => {
+test('at rest a uniform probe on a silhouette stays on the surface it first stood on within a cycle of the noise, whatever the jitter shows at its pixel', () => {
   for (const [first, surface] of [
     [0, FACE],
     [1, WALL],
   ] as const) {
-    const records = stays(8, first)
+    const records = stays(7, first)
     assert.ok(
       records.every((r) => r.N === surface),
       `from image ${first}: ${records.map((r) => (r.N === FACE ? 'face' : 'wall'))}`,
@@ -71,6 +77,26 @@ test('at rest a uniform probe on a silhouette stays on the surface it first stoo
     assert.deepEqual(records[1]!.pixel, surface === FACE ? [19, 4] : [21, 4])
     assert.deepEqual(records[2]!.pixel, OWN)
   }
+})
+
+// A world that reached a still view by another history held its probes on the surfaces that history left them on: on a silhouette, the
+// wall a probe stood on while the view moved, where a world that always stood there holds the face — a few pixels of other light at
+// rest, for ever (the ghost proof of the indirect light, #1598). At the jitter's first phase (the temporal pass's `sample` zero, the one a
+// still view is held on) the probe takes its own pixel's surface, the jitter there the same in both worlds.
+test('two histories that reached one still view place a probe alike from the jitter’s first phase on', () => {
+  const surfaces = (first: number) =>
+    stays(16 - first, first)
+      .slice(8 - first)
+      .map((r) => (r.N === FACE ? 'face' : 'wall'))
+  assert.deepEqual(surfaces(1), surfaces(0))
+  assert.deepEqual(surfaces(1), new Array(8).fill('face'))
+})
+
+test('at rest a probe stands on one surface from one image to the next, canonical phases included, whatever the jitter shows', () => {
+  // Three cycles of the noise from the wall it first stood on: the face from the first canonical phase on, every image.
+  const surfaces = stays(25, 1).map((r) => (r.N === FACE ? 'face' : 'wall'))
+  assert.deepEqual(surfaces.slice(0, 7), new Array(7).fill('wall'))
+  assert.deepEqual(surfaces.slice(7), new Array(18).fill('face'))
 })
 
 test('with no history, or where its surface left the pixels beside it, a probe takes its own pixel’s surface, as before', () => {
@@ -112,8 +138,9 @@ test('the adaptive placement reads a uniform probe at the pixel its placement wr
   spCornerProbe([1, 1])
   assert.deepEqual(asked, [[19, 4]])
   assert.match(PLACE, /spWriteProbe\(spIndexOf\(id\.xy\),spStayingPixel\(id\.xy\)\);/)
+  // The adaptive placement's own program reads the uniform probe where its placement wrote it.
   assert.match(
-    PLACE,
+    adaptiveShader([4, 2]),
     /if\(!spSampleSees\(pix,s,spPlacedPixel\(tile\),spCornerProbe\(tile\)\.P\)\)\{/,
   )
 })

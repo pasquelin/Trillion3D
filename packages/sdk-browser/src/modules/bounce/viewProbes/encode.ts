@@ -1,9 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { REFLECTION_GROUP } from '../../../lighting/rays/view/viewLayout.ts'
-import {
-  adaptiveWorkgroups,
-  gatherMipSide,
-} from '../../../lighting/bounce/screen/viewProbeLayout.ts'
+import { levelArgsAt } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import type { MeshStageRun } from '../../../lighting/bounce/screen/meshStage.ts'
 import type { ViewProbeResources } from './resources.ts'
 import { TRACE_MESH_GROUP, TRACE_MESH_LIST } from '../../../lighting/rays/meshTrace/stageLayout.ts'
@@ -22,7 +19,7 @@ import {
 } from './encodeRun.ts'
 import { encodeProbeOcclusion, resetYoungTiles, shadePixels } from './encodePixels.ts'
 
-/** The placement: the uniform probes, then the adaptive ones — the samples a tile's uniform probes do not
+/** The placement: the uniform probes, which list the tiles with content, then the adaptive ones over those tiles — the samples a tile's uniform probes do not
  *  cover marked, each kept unless a sample of a lower rank covers it, then numbered in the order of the tiles and of the ranks (`placeWgsl.ts`) —, then the arguments of the kernels over the
  *  probes in use, then what the pixels ask of the probes' rays (`screenData`). */
 function placeProbes(pass: GPUComputePassEncoder, run: CastRun) {
@@ -31,12 +28,14 @@ function placeProbes(pass: GPUComputePassEncoder, run: CastRun) {
   const { pipelines } = run.kernels.place
   dispatch(pass, pipelines.placeUniform, place, ceilDiv(g.tilesX, 8), ceilDiv(g.tilesY, 8))
   if (g.maxAdaptive > 0) {
-    const x = adaptiveWorkgroups(g, 0),
-      y = adaptiveWorkgroups(g, 1)
-    dispatch(pass, pipelines.adaptiveMark, place, x, y)
-    dispatch(pass, pipelines.adaptiveSpawn, place, x, y)
+    // A thread a sample of each tile the uniform placement listed with content (`spTileHasContent`).
+    const adaptive = run.kernels.adaptive.pipelines,
+      group = run.groups.adaptive,
+      { tiles } = run.resources
+    dispatchOver(pass, adaptive.adaptiveMark, group, tiles, 0)
+    dispatchOver(pass, adaptive.adaptiveSpawn, group, tiles, 0)
     dispatch(pass, pipelines.adaptiveNumber, place, 1, 1)
-    dispatch(pass, pipelines.adaptiveWrite, place, x, y)
+    dispatchOver(pass, adaptive.adaptiveWrite, group, tiles, 0)
   }
   dispatch(pass, pipelines.probeArgs, place, 1, 1)
   dispatchOver(
@@ -115,29 +114,14 @@ function addedStage(pass: GPUComputePassEncoder, run: ViewProbeRun, cast: CastRu
 }
 
 /** The levels of the gathered radiance with their border: the finest level's border fixed up from the filtered radiance, then, where the gather holds
- *  more than one level (`viewProbeGatherNumMips`), each coarser level the mean of the one before. */
+ *  more than one level (`viewProbeGatherNumMips`), each coarser level the mean of the one before; each over the texels of the probes on a lit
+ *  surface, at the arguments of its level (`probeArgs`). */
 function gatherLevels(pass: GPUComputePassEncoder, run: CastRun) {
-  const { groups, kernels, resources: r, settings } = run
-  const { fixup } = kernels
-  const { geometry: g } = r
-  let side = gatherMipSide(g.gather, settings.gatherMips, 0)
-  dispatch(
-    pass,
-    fixup.pipelines.fixup,
-    groups.fixup,
-    ceilDiv(g.tilesX * side, 8),
-    ceilDiv(g.rows * side, 8),
-  )
-  for (let at = 0; at < kernels.mips.length; at++) {
-    side = gatherMipSide(g.gather, settings.gatherMips, at + 1)
-    dispatch(
-      pass,
-      kernels.mips[at]!.pipelines.mip,
-      groups.mips[at],
-      ceilDiv(g.tilesX * side, 8),
-      ceilDiv(g.rows * side, 8),
-    )
-  }
+  const { groups, kernels, resources } = run
+  const { args } = resources
+  dispatchOver(pass, kernels.fixup.pipelines.fixup, groups.fixup, args, levelArgsAt(0))
+  for (let at = 0; at < kernels.mips.length; at++)
+    dispatchOver(pass, kernels.mips[at]!.pipelines.mip, groups.mips[at], args, levelArgsAt(at + 1))
 }
 
 /** The trace of the rays — the screen's stage, which lists the rays it left, the scene's over that list: the near trace, then the probe
@@ -197,6 +181,14 @@ export function resetRayLists(
 export function encodeProbePlacement(encoder: GPUCommandEncoder, run: ViewProbeRun) {
   const cast = castOf(run)
   resetRayLists(encoder, run.resources)
+  // The count of the probes the placement lists on a lit surface (`spWriteProbe`), emptied by the head's first word before its threads add to it.
+  encoder.copyBufferToBuffer(run.resources.listHead, 0, run.resources.counts, 4, 4)
+  // The list of the tiles with content, emptied by the head, before the uniform placement fills it.
+  encoder.copyBufferToBuffer(run.resources.listHead, 0, run.resources.tiles, 0, 16)
+  // The list of the tiles of pixels the pixels' passes run over, its memory behind its entries kept.
+  encoder.copyBufferToBuffer(run.resources.listHead, 0, run.resources.pixelList, 0, 16)
+  // The list of the tiles of the near occlusion, which its first closure's pass runs over.
+  encoder.copyBufferToBuffer(run.resources.listHead, 0, run.resources.occlusionList, 0, 16)
   if (run.hitShaded) resetProbeHitShading(encoder, run.hitShaded)
   const pass = beginPass(encoder, run.reflection)
   restoreSetAside(pass, run)
@@ -224,7 +216,7 @@ function restoreSetAside(pass: GPUComputePassEncoder, run: ViewProbeRun) {
  * the integration of the probes the pixels read (over the tiles classified) and the temporal pass,
  * which blends it. The reflection group — the depth
  * pyramid, the last lit image, the lighting's view — is group 1 of every kernel. The kernels over the probes are dispatched over the
- * atlas's rows that hold one (`probeArgs`), the scene's over the rays listed. The result is the history of this image's turn
+ * rows of the list of the probes on a lit surface (`probeArgs`), the scene's over the rays listed. The result is the history of this image's turn
  * (`ViewProbeResources.history`), which the lighting reads, the young history's filtered words laid over it where the temporal pass set
  * them aside, the young tiles' lists emptied before the pass. `cast` is the run of the probes the placement answered.
  */

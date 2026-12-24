@@ -74,63 +74,65 @@ export function temporalPixel(
   const youngMarks = new Array<number>(64).fill(0)
   const youngTiles = { x: 0, y: 0, one: 1, count: 0, entries: [] as number[] }
   const kept = pixel.kept
-  const { temporal } = shaderRun<{ temporal: (id: number[], lane: number) => void }>(
-    temporalShader(1, [4, 2], true, 1),
-    ['temporal'],
-    {
-      sp: {
-        size: [64, 64, 16, 0],
-        counts: [LONGEST, 0, 0, 0],
-        motion: [0.005, 10, 0.9, 0],
-        mode: [0, 0, flags, 0],
-        occlusion: [2, 4, 0, pixel.clamp ?? 1],
-        frames: [0, 0, 0, 0],
-      },
-      historyOut,
-      shadingOut,
-      keptDepthOut,
-      youngMarks,
-      youngTiles,
-      spSurfaceAt: () => ({ lit: true, P: [0, 0, 0], N: [0, 1, 0], z: 0.5, foliage: false }),
-      // The workgroup's tile of occlusion cells, which the stubbed pick and neighbourhood do not read; the pixel is its one thread.
-      spCellPoints: [],
-      spCellNormals: [],
-      spCellWords: [],
-      spOcclusionWord: () => 0,
-      hizOpaqueDepth: () => 0.5,
-      workgroupBarrier: () => {},
-      // Whether a pixel of the workgroup marked its tile: cleared by its first thread, the pixel's.
-      spTileMarked: 1,
-      spOcclusionCell: (at: number[]) => ({ cell: at, moved: [0, 0], valid: true }),
-      spOcclusionTexel: () => pixel.occlusion,
-      spOcclusionHood: () => pixel.hood,
-      spReproject: () => ({
-        texel: [10, 10],
-        weights: [kept ? 1 : 0, 0, 0, 0],
-        codes: [0, 0, 0, 0],
-      }),
-      spKeptOf: () => ({
-        light: kept?.light ?? [0, 0, 0],
-        rough: kept?.rough ?? [0, 0, 0],
-        back: kept?.back ?? [0, 0, 0],
-        occlusion: kept?.occlusion ?? [0, 0, 0, 0],
-        held: kept ? 1 : 0,
-      }),
-      spHistoryKept: () => kept?.counts ?? [0, 0, 0],
-      blueNoiseScalar: () => 0.5,
-      // The integration's texel, the pixel's own.
-      spFreshOf: () => ({
-        light: pixel.fresh,
-        rough: pixel.rough ?? [0, 0, 0],
-        back: pixel.back ?? [0, 0, 0],
-        noise: pixel.noise ?? 0,
-      }),
-      textureLoad: () => [0, 0, 0, 0],
-      textureStore: (texture: object, _at: number[], value: number[]) =>
-        void stores.set(texture, value),
+  // The tile of pixels (1, 1) the pixel lies in, the one the placement listed (`spListPixelTiles`): the workgroup its first.
+  const pixelTiles = { x: 1, y: 1, one: 1, count: 1, entries: [1 | (1 << 16)] }
+  const { temporal } = shaderRun<{
+    temporal: (group: number[], groups: number[], inGroup: number[], lane: number) => void
+  }>(temporalShader(1, [4, 2], true, 1), ['temporal'], {
+    sp: {
+      size: [64, 64, 16, 0],
+      counts: [LONGEST, 0, 0, 0],
+      motion: [0.005, 10, 0.9, 0],
+      mode: [0, 0, flags, 0],
+      occlusion: [2, 4, 0, pixel.clamp ?? 1],
+      frames: [0, 0, 0, 0],
     },
-  )
-  temporal([10, 10, 0], 0)
+    historyOut,
+    shadingOut,
+    keptDepthOut,
+    youngMarks,
+    youngTiles,
+    pixelTiles,
+    spSurfaceAt: () => ({ lit: true, P: [0, 0, 0], N: [0, 1, 0], z: 0.5, foliage: false }),
+    // The workgroup's tile of occlusion cells, which the stubbed pick and neighbourhood do not read; the pixel is its one thread.
+    spCellPoints: [],
+    spCellNormals: [],
+    spCellWords: [],
+    spOcclusionWord: () => 0,
+    hizOpaqueDepth: () => 0.5,
+    workgroupBarrier: () => {},
+    // Whether a pixel of the workgroup marked its tile: cleared by its first thread, the pixel's.
+    spTileMarked: 1,
+    spOcclusionCell: (at: number[]) => ({ cell: at, moved: [0, 0], valid: true }),
+    spOcclusionTexel: () => pixel.occlusion,
+    spOcclusionHood: () => pixel.hood,
+    spReproject: () => ({
+      texel: [10, 10],
+      weights: [kept ? 1 : 0, 0, 0, 0],
+      codes: [0, 0, 0, 0],
+    }),
+    spKeptOf: () => ({
+      light: kept?.light ?? [0, 0, 0],
+      rough: kept?.rough ?? [0, 0, 0],
+      back: kept?.back ?? [0, 0, 0],
+      occlusion: kept?.occlusion ?? [0, 0, 0, 0],
+      held: kept ? 1 : 0,
+    }),
+    spHistoryKept: () => kept?.counts ?? [0, 0, 0],
+    blueNoiseScalar: () => 0.5,
+    // The integration's texel, the pixel's own.
+    spFreshOf: () => ({
+      light: pixel.fresh,
+      rough: pixel.rough ?? [0, 0, 0],
+      back: pixel.back ?? [0, 0, 0],
+      noise: pixel.noise ?? 0,
+    }),
+    textureLoad: () => [0, 0, 0, 0],
+    textureStore: (texture: object, _at: number[], value: number[]) =>
+      void stores.set(texture, value),
+  })
+  // The pixel (10, 10): the thread (2, 2) of the tile (1, 1).
+  temporal([0, 0, 0], [1, 1, 1], [2, 2, 0], 0)
   const word = stores.get(historyOut)!
   const shading = stores.get(shadingOut)!
   return {
