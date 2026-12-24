@@ -9,6 +9,7 @@ import { createWorldRuntime } from './runtime.ts'
 import { createWorldModules } from './worldModules.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
+import './sessionCode.fixture.ts'
 
 const restoreLocation = pageLocation(new URL('http://engine.test/'))
 Reflect.set(globalThis, 'ProgressEvent', globalThis.ProgressEvent ?? Event)

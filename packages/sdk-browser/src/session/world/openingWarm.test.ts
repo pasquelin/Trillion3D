@@ -8,6 +8,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { families } from '../host/families.ts'
 import { heldOpening, regrantedDevice, turns, worldOn } from './worldOpening.fixture.ts'
+import { until } from '../../geometry/streaming/eventually.fixture.ts'
 import type { WorldDevice } from './sharedDevice.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -41,6 +42,34 @@ test('a world whose sessions are handed their engine asks no renderer family as 
   world.runtime.ask()
   await turns()
   assert.deepEqual(asked, ['session'])
+})
+
+// The code of the scene's contents is the session's (#1652): it is asked in the turn the scene gains
+// its first mesh, and the mesh is cut meanwhile, as when the core held that code: the first image
+// never waits for the code, then for the cut. Mutant: `code.cut()` dropped from `runtime.ts` and
+// `cutsAhead`, red: nothing read for a cut.
+test('a world cuts its meshes while the session’s code is still on its way, asked in the same turn', async (t) => {
+  const asked = heardAsks(t)
+  t.mock.property(families.session, 'arrived', false)
+  t.mock.method(families.session, 'waitArrival', () => {})
+  const load = t.mock.method(families.session, 'load', () => new Promise(() => {}))
+  const digest = t.mock.method(crypto.subtle, 'digest')
+  const world = worldOn(regrantedDevice().device, () => undefined, {})
+  t.after(() => world.runtime.dispose())
+  world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
+  await turns()
+  assert.deepEqual(asked, ['session', 'webgpu', 'pageInstall'], 'asked in the turn of the add')
+  assert.equal(load.mock.callCount(), 1, 'its code waited for, never landing here')
+  await until(() => digest.mock.callCount() > 0)
+  // A mesh added while the code is still on its way is cut at once too: the ball's content alone
+  // weighs that much, between a box's and the SDK module's.
+  const ballRead = () =>
+    digest.mock.calls.some(
+      ({ arguments: [, { byteLength }] }) => byteLength > 100_000 && byteLength < 200_000,
+    )
+  assert.equal(ballRead(), false)
+  world.scene.add(object.mesh(geometry.sphere(1, 64, 32), material.meshStandard()))
+  await until(ballRead)
 })
 
 // On a browser that offers no WebGPU, the world asking to open fetched the session's code, the
