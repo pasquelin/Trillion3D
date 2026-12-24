@@ -68,12 +68,41 @@ rank, handed by the vertex stage in a spare lane of its extras, whatever else th
 volumes' table is the water group's binding 10 and grows to what the world holds, no volume or body
 left out). The front pass draws the water's items apart in the same variant, with the table in its own group. The programs are rebuilt through the one blend rebuild (`followWaterExclusion`, `buildGranted`) when a volume appears or goes. No volume: the texts and layouts are the default's.
 
+One time moves the waves, the ripples and the caustics: `WaterSurface.time`, which `setTime` hands to
+the phases of the wave model. `clocked` (`physics/worldPhysicsState.ts`) sets it at each frame of the
+world: the running session's drawn time, whose waves buoyancy reads, else the seconds the water ran
+alone (`runWater`), the world clock's seconds times the simulation's scale. A session that opens takes
+that time on, and leaves its own as it ends. `waterFrame` asks the next frame while a view shows the
+water move (`modules/water/sight/waterSight.ts`: a drawn mesh, in a frustum, with a crest or ripples that
+slide). That code is the `waterSight` family, which the first frame of a world whose water moves
+(`waterMoves`, `modules/water/world/moves.ts`: a crest, or a thin water whose ripples slide) fetches;
+until it lands, or while it is refused, `waterSightOf` (`worldParts.ts`) says that water is seen, so
+the first image moves it. A water nothing moves asks no frame and fetches nothing. The frustum is a view's, or the one a planar reflection the main view sees is drawn from, cut
+at its plane (`Engine.mirrorSight`, `planarReflections/mirrorSight.ts`). A mesh that casts counts out of every view while the shadows run, a shown light casts and one of its
+materials does (`materialCasts`); an instanced mesh counts in each view while it shows a placement.
+The time the page reads runs at each frame lived, asked or not (`WaterSurface._ahead`). The waves and
+the ripples drawn stand at the last time a view showed them (`_drawnTime`), so a still view without
+the water draws nothing; the first image back takes the current time (`drawWater`). The light patterns stretch the box to the
+floor only under a shadowed sun that falls by `CAUSTIC_LEAST_FALL`, `planCaustics`' own bound. A thin water
+without `waves` is read as a flat surface at the top of its box, one an item (`carriedBy`,
+`modules/water/waterWaves.ts`); its time is the world's flat water's (`SceneLink.flatWater`), the same
+one, and `hold` tells the world the first image that draws its ripples. A placed model's row names
+no node of the world (`blendNodeOf`), so its water has no such surface. `placeWaters` (`ripplePlan.ts`)
+gives the four rest levels of a view to the waters in its frustum, the waves first, then the nearest,
+each keeping its place until another is clearly nearer. A placement
+whose pages all blend casts nothing into the shadow maps (`castsIntoMaps`, `rootWords.ts`): waves that
+move it stale no shadow page.
+
 Caustics (`thinWaterCaustics`, off by default; `modules/water/caustics/`) are read by the sun's pass
 where it lights a pixel (`causticsReadWgsl`, `ContractKey.caustics`): its sun's share, once past
 its shadow, is multiplied by one read of a map. No pass goes over the image and the suns' mask is not
 rewritten, so it stays held while only the waves move. A program without the key is unchanged. The
 projection plans them for its first sun (`planCaustics`), on the CPU: the
-nearest `mesh.waves` the view shows, the box of its meshes and its rectangle of pixels. The map is
+nearest water the view shows, with waves or, where it has ripples, without. Its meshes that touch are
+one basin; the four nearest basins of its level share one box and one rectangle of pixels
+(`gatherBody`, `causticBasins.ts`). A basin that has its place keeps it until another is clearly
+nearer (`keptRank`). The read tests the basins' feet last, where a pattern is due, so the dry ground
+between them reads none and no texture. The map is
 two 512² windows of the rest surface round the camera (`rgba16float`, four levels), the far one three
 times wider, each with room for the pattern at four depths in its channels. The near one is 12 m wide
 and doubles its area in steps as the eye leaves the water, so its texels follow the pixels.
