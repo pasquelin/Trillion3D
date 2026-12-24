@@ -313,7 +313,10 @@ export function take(state: HeldContents) {
   queue(state, added, removed, models)
   for (const mesh of removed) dropAhead(state, mesh, false)
   // One that left and came back since the last take may have been written meanwhile, nobody told.
-  for (const mesh of moved) dropAhead(state, mesh)
+  for (const mesh of moved) {
+    dropAhead(state, mesh)
+    state.cuts.dynamic.heard(mesh.geometry)
+  }
   for (const list of [added, moved]) for (const mesh of list) state.stale.add(mesh)
   state.lit ||= lights
 }
