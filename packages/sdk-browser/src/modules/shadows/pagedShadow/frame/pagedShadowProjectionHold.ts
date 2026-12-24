@@ -86,41 +86,44 @@ export interface PagedShadowProjectionInputs {
   }
 }
 
+/** The inputs before any image wrote them, rewritten in place from then on. */
+const noInputs = (): PagedShadowProjectionInputs => ({
+  view: new Float64Array(16),
+  projection: new Float64Array(16),
+  revisions: { view: 0, scene: 0, resources: 0 },
+  lightsEpoch: 0,
+  shadowEpoch: 0,
+  phase: 0,
+  trace: 0,
+  size: [0, 0],
+  maxLights: 0,
+  lights: [],
+  gridCells: 0,
+  gridWords: 0,
+  gridCulled: false,
+  cullBackfacing: true,
+  contributors: 0,
+  denoise: 0,
+  denoiseDirectional: 0,
+  penumbra: 0,
+  arriving: false,
+  field: {
+    generation: 0,
+    revision: 0,
+    shadowing: false,
+    quality: 0,
+    fullResolution: false,
+    distanceScale: 1,
+    farTransitionScale: 1,
+  },
+})
+
 /** The projection's last inputs: `held` answers whether the frame's `inputs` (rewritten in place
  *  each frame) equal them, `keep` takes them once the projection ran from them. */
 export function createPagedShadowProjectionHold() {
   const kept = new Float64Array(KEY_WORDS),
     next = new Float64Array(KEY_WORDS),
-    inputs: PagedShadowProjectionInputs = {
-      view: new Float64Array(16),
-      projection: new Float64Array(16),
-      revisions: { view: 0, scene: 0, resources: 0 },
-      lightsEpoch: 0,
-      shadowEpoch: 0,
-      phase: 0,
-      trace: 0,
-      size: [0, 0],
-      maxLights: 0,
-      lights: [],
-      gridCells: 0,
-      gridWords: 0,
-      gridCulled: false,
-      cullBackfacing: true,
-      contributors: 0,
-      denoise: 0,
-      denoiseDirectional: 0,
-      penumbra: 0,
-      arriving: false,
-      field: {
-        generation: 0,
-        revision: 0,
-        shadowing: false,
-        quality: 0,
-        fullResolution: false,
-        distanceScale: 1,
-        farTransitionScale: 1,
-      },
-    }
+    inputs = noInputs()
   // What the pass writes and reads its layout from: the last asked (`next`) and the kept ones.
   const asked: (object | undefined)[] = [undefined, undefined, undefined, undefined],
     masks: (object | undefined)[] = [undefined, undefined, undefined, undefined]
