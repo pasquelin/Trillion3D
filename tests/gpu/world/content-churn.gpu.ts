@@ -2,9 +2,11 @@
 // sprite, a fog sphere, a cube capture, another box of a shape and material the world
 // draws already — (`contentChurnPage.ts`): the roots each round lets go keep their ranks until a
 // compaction of the session's ranks lets them go (`compactionDue`), so its device's bytes climb
-// between two compactions and fall back after each. The rounds pass two compactions at least, and
-// after each compaction the device holds no more than after the first: what each round joins is let
-// go once it leaves, bounded by the rule. Its pipelines kept and held and its modules after the last
+// between two compactions and fall back after each. A compaction made as a round's content
+// leaves packs the roots that stay alone; one made as it joins packs its root too, one more held once
+// it left (`left`): the two hold the device on two plateaus, a root's records apart. The rounds pass
+// two compactions alike at least, and after each compaction the device holds no more than after the
+// first alike: what each round joins is let go once it leaves, bounded by the rule. Its pipelines kept and held and its modules after the last
 // round, no more than after the first compaction. The heap is logged, and what grew by label.
 //
 // `TRILLION3D_COMPACTION_RULES=16,32,64,8x0.5` draws the same rounds once a rule (`compactionRule`:
@@ -40,14 +42,19 @@ test('content given and taken away round after round holds the device on one pla
   const compacted = reads.filter((read) => read.compactions > 0)
   const says = (key: keyof Read) => `${key}: ${reads.map((read) => read[key]).join(', ')}`
   console.log(JSON.stringify({ weight: weighed(reads), reads }))
-  assert.ok(compacted.length >= 2, `${reads.length} rounds compacted ${compacted.length} times`)
+  /** The first compaction after which the ranks hold as many roots let go. */
+  const alike = (read: Read) => compacted.find(({ left }) => left === read.left)!
+  assert.ok(
+    compacted.some((read) => alike(read) !== read),
+    `${reads.length} rounds compacted ${compacted.length} times, no two alike: ${says('left')}`,
+  )
   const first = compacted[0]!,
     last = reads.at(-1)!
-  // Each plateau against the first, what grew named from one compaction's labels to the next's.
+  // Each plateau against the first alike, what grew named from one compaction's labels to the next's.
   compacted.forEach((plateau, k) =>
     assert.ok(
-      plateau.gpu <= first.gpu,
-      `${says('gpu')}; grown at compaction ${k + 1}: ${grown(byLabel[k - 1], byLabel[k])}`,
+      plateau.gpu <= alike(plateau).gpu,
+      `${says('gpu')}; ${says('left')}; grown at compaction ${k + 1}: ${grown(byLabel[k - 1], byLabel[k])}`,
     ),
   )
   assert.ok(last.kept <= first.kept && last.held <= first.held, says('held'))
