@@ -340,6 +340,8 @@ export class Object3D extends TransformNode {
     try {
       for (const object of objects) {
         if (object.parent !== this) continue
+        const link = this._link
+        if (link?.left) object.traverse((node) => link.left!(node))
         super.remove(object)
         object.traverse((node) => (node._link = null))
       }

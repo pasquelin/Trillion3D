@@ -86,6 +86,8 @@ export function worldAssemblies(parts: Parts, family: AssembliesFamily = familie
     reopened: () => held.made?.reopened(),
     /** `node` moved, hid, showed or changed how it casts (`Assemblies.moved`). */
     moved: (node: Object3D) => held.made?.moved(node),
+    /** `mesh` left and came back (`Assemblies.back`). */
+    back: (mesh: Mesh, stood?: number) => held.made?.back(mesh, stood),
     /** The run-time assembly `object` is placed in now (`Assemblies.of`): `null` before the code
      *  arrived, no placement having joined one. */
     of: (object: Object3D) => held.made?.of(object) ?? null,

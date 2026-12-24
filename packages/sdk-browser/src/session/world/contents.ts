@@ -27,6 +27,7 @@ import { leave, settle, waits, type Arrival, type Leavings } from './leaving.ts'
 import type { Walks } from './models/modelArrivalCode.ts'
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import { msOn } from './quietWindow.ts'
+import { createReturns } from './returns.ts'
 import {
   noticeFolds,
   noticeNotDrawn,
@@ -65,6 +66,7 @@ export const createWorldContents = (
 export function contentsOn(held: HeldContents) {
   const state = newContentsState(held)
   const { materials, members, stale } = state
+  const returns = createReturns(state)
   return joined(
     {
       ...contentsTables(state),
@@ -92,13 +94,10 @@ export function contentsOn(held: HeldContents) {
       opened: OPENED,
       /** `parent`'s children changed: read at the next resolve. */
       changed: members.changed,
-      /** A node entered the scene (`SceneLink.entered`): one that left and came back since the last
-       *  take may keep its rows, written again — its instances' too — where it stands now. */
-      entered(node: Object3D) {
-        if (!members.entered(node)) return
-        moved(state, node)
-        state.poses.instances(node, 0, Infinity)
-      },
+      /** A node leaves the scene, or entered it (`SceneLink`): one back as it left keeps its rows
+       *  (`returns.ts`). */
+      left: returns.left,
+      entered: returns.entered,
       /** Whether the session draws `model`: joined and shown (`ModelJoins.shown`). */
       modelDrawn: (model: object) => state.joins.shown(model as LoadedModel),
       /** Settles once the batches and models handed to the session have been taken or refused. */
@@ -210,7 +209,7 @@ function contentsMaterials(state: ContentsState) {
 }
 
 /** What a world's contents hold (`createWorldContents`). */
-type ContentsState = HeldContents & {
+export type ContentsState = HeldContents & {
   materials: ReturnType<typeof createWorldMaterials>
   poses: ReturnType<typeof createWorldPoses>
   batches: ReturnType<typeof createWorldBatches>

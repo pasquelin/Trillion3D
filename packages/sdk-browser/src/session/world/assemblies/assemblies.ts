@@ -153,22 +153,37 @@ function moved(state: AssemblyState, node: Object3D) {
   if (!state.eligible) return
   const t = quietNow(state)
   let waiting = false
-  node.traverse((child) => {
-    const mesh = child as Mesh
-    const joined = state.joined.get(mesh)
-    // A hidden placement joins no group, whichever it would name.
-    if (!joined && !state.parts.shown(mesh)) return
-    // Shown, or placed and standing where it stood: a change in place.
-    if (!joined || joined.cell) {
-      reseat(state, mesh, !joined || standsAsPlaced(state, joined))
-      return
-    }
-    joined.at = t
-    joined.moved = waiting = true
-    // The walk of a group's waiting stops at the first not quiet: they stand in the order they joined.
-    joined.group.unplaced.toBack(joined)
-  })
+  node.traverse((child) => void (waiting = movedOne(state, child as Mesh, t) || waiting))
   if (waiting) later(state)
+}
+
+/** `mesh` alone moved, at `t` (`moved`): whether it waited to be placed, and waits again. */
+function movedOne(state: AssemblyState, mesh: Mesh, t: number) {
+  const joined = state.joined.get(mesh)
+  // A hidden placement joins no group, whichever it would name.
+  if (!joined && !state.parts.shown(mesh)) return false
+  // Shown, or placed and standing where it stood: a change in place.
+  if (!joined || joined.cell) {
+    reseat(state, mesh, !joined || standsAsPlaced(state, joined))
+    return false
+  }
+  joined.at = t
+  joined.moved = true
+  // The walk of a group's waiting stops at the first not quiet: they stand in the order they joined.
+  joined.group.unplaced.toBack(joined)
+  return true
+}
+
+/** `mesh` left the scene and came back, none under it told: as it stood when its world's version was
+ *  `stood`, it keeps its place in its cell, at the version its return gave it; else it moved. */
+function back(state: AssemblyState, mesh: Mesh, stood?: number) {
+  if (!state.eligible) return
+  if (stood === undefined) {
+    if (movedOne(state, mesh, quietNow(state))) later(state)
+    return
+  }
+  const joined = state.joined.get(mesh)
+  if (joined?.world === stood) joined.world = worldNow(mesh)
 }
 
 /** A placement that only waited again (`moved`) joins the group it names now, if any, before it is
@@ -294,6 +309,9 @@ export function createWorldAssemblies(parts: Parts) {
     /** `node` moved, hid, showed or changed how it casts: every placement under it leaves its cell
      *  and joins its group again — the one its casting names now —, placed again once quiet. */
     moved: (node: Object3D) => state.disposed || moved(state, node),
+    /** `mesh` alone left the scene and came back, `stood` its world's version as it left when it
+     *  stands as it did then. */
+    back: (mesh: Mesh, stood?: number) => state.disposed || back(state, mesh, stood),
     /** One step before a frame: quiet placements placed in their cells, quiet cells merged, merged
      *  cells resident given way to. True while something waits on a frame. */
     step: (session: ModelSession | undefined) => !state.disposed && stepAll(state, session),

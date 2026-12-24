@@ -92,7 +92,7 @@ test('a placement written in the frame its mesh moves to another batch reaches t
   contents.cuts.dispose()
 })
 
-// Mutant: `moved` or `instances` out of the contents' `entered`, red: 0, where it stood before.
+// Mutant: `poses.moved` out of `returns.ts`, red: 0, where it stood before.
 test('nodes gone, moved and back in one turn are drawn where they stand, each instance too (#1787)', async () => {
   const scene = object.group(),
     group = object.group(),
