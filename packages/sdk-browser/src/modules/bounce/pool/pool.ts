@@ -565,6 +565,29 @@ function poolPasses(kit: PoolKit) {
   }
 }
 
+/** What has the pool give its probes back (`BouncePool.discard`, `BouncePool.resume`). */
+function poolDiscards(kit: PoolKit) {
+  return {
+    /** The cache the probes hold is discarded (the maps were made again, or the lighting changed by a great deal): the next pass is a full
+     *  update, which also restarts the series, held to the budget in the image that called `resume`; `forced`, by the setting that asks one of
+     *  every image: at no budget, and no change of the light a view would wait for. */
+    discard(forced = false) {
+      const { asked } = kit.changes
+      asked.discard = true
+      asked[forced ? 'forced' : 'restart'] = true
+      if (forced || !kit.resuming) asked.budgeted = false
+    },
+    /** The probes are worked again after images that left them (`stale`: what they hold no longer stands, each is given back): a full
+     *  update the next pass owes, asked before this or after it by the maps it makes, keeps to the image's budget (`poolLimits`). */
+    resume(stale: boolean) {
+      const { asked } = kit.changes
+      kit.resuming = true
+      if (stale) asked.restart = asked.discard = true
+      asked.budgeted = true
+    },
+  }
+}
+
 /**
  * THE POOL OF PROBES, on the GPU (`poolWgsl.ts`): a fixed count of probes, given to the cells the image reads and given back, and
  * the choice of those traced each image, none of it read back to be decided. Every image marks the points of the view probes the last
@@ -572,7 +595,7 @@ function poolPasses(kit: PoolKit) {
  * the points take a probe from the pool or are refused one; every probe is then in the one histogram the budget chooses the probes traced
  * from, and the queue and the arguments of the dispatches over it, which the passes that read it are dispatched by (`args`), are written.
  * The CPU is told, a few images late, how many probes are alive, hold nothing yet or have not been traced since the lights last changed
- * (`stats`): the series is open while any are (`working`).
+ * (`stats`): the series is open while a view waits for one (`working`).
  */
 export async function createBouncePool(
   device: GPUDevice,
@@ -588,8 +611,7 @@ export async function createBouncePool(
     args: buffers.args,
     /** The buffers the pixels' gather of an adaptive pool reads and writes: the slots (their offsets, the frame each was last read), the adaptive probes of each entry and the interpolation misses. */
     adaptive: { slots: buffers.slots, probes: buffers.adaptive, misses: buffers.misses },
-    /** Whether the series is open: a restart not yet encoded or counted, or probes alive that hold nothing yet or have not been traced since
-     *  the lights last changed, as the last statistics counted them. */
+    /** Whether the series is open (`poolWorking`). */
     get working() {
       return poolWorking(kit)
     },
@@ -623,23 +645,7 @@ export async function createBouncePool(
       kit.frozen = frozen
       kit.waits.wanted()
     },
-    /** The cache the probes hold is discarded (the maps were made again, or the lighting changed by a great deal): the next pass is a full
-     *  update, which also restarts the series, held to the budget in the image that called `resume`; `forced`, by the setting that asks one of
-     *  every image: at no budget, and no change of the light a view would wait for. */
-    discard(forced = false) {
-      const { asked } = kit.changes
-      asked.discard = true
-      asked[forced ? 'forced' : 'restart'] = true
-      if (forced || !kit.resuming) asked.budgeted = false
-    },
-    /** The probes are worked again after images that left them (`stale`: what they hold no longer stands, each is given back): a full
-     *  update the next pass owes, asked before this or after it by the maps it makes, keeps to the image's budget (`poolLimits`). */
-    resume(stale: boolean) {
-      const { asked } = kit.changes
-      kit.resuming = true
-      if (stale) asked.restart = asked.discard = true
-      asked.budgeted = true
-    },
+    ...poolDiscards(kit),
     /** Whether the next pass is a full update at no budget (`discard`, not `resume`): known before it, as the block of its queue (`work.queueProbes`) follows it. */
     get full() {
       return kit.changes.asked.discard && !kit.changes.asked.budgeted

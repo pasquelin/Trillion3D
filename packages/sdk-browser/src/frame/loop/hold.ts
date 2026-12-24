@@ -128,9 +128,9 @@ const drawnVerdict = ({ run }: WebgpuPagesRuntime, swapped: boolean) =>
  *  holds is this frame. Nor is one held while targets are made aside: the frame that swaps them in
  *  is drawn; nor while the device's verdict on targets made at once is in flight: refused, the next
  *  is drawn at another size; nor while the targets are kept for a display that moves: its exact size
- *  is drawn once it rests. */
-const isStillFrame = (rt: WebgpuPagesRuntime) =>
-  !asidePending(rt) && !madePending(rt.gpu) && !displayOwed(rt)
+ *  is drawn once it rests; nor while a view beside is `flying`, or where its own flight ends (`flightsLeft.ts`): a view may be held on it. */
+const isStillFrame = (rt: WebgpuPagesRuntime, flying: boolean) =>
+  !flying && !asidePending(rt) && !madePending(rt.gpu) && !displayOwed(rt) && !endHeldFlight(rt)
 
 /**
  * A frame whose targets the device has not granted (`targetGrant.ts`) would be drawn without
@@ -156,7 +156,7 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { run } = rt,
     awaited = frameTargetsAwaited(rt),
     answered = !deviceAnswering(rt)
-  const flying = rt.views.active === rt.views.main && endLeftFlights(rt)
+  const flying = endLeftFlights(rt)
   run.stillImage = false
   if ((answered && !awaited) || rt.capture.capturing) {
     const { unsettled, established, because } = holdDecision(rt)
@@ -177,8 +177,7 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // never forced: the hold draws it for its term (`capturing`), as with no measurement.
   if (drawsForced(rt) && answered && !awaited)
     return drawImage(rt, drawnVerdict(rt, false), BECAUSE.forced, 0)
-  // A flight that ended, or may yet be left, has the next frame asked: a view may be held on it (`flightsLeft.ts`).
-  run.frameHeld = answered && isStillFrame(rt) && !flying && !endHeldFlight(rt)
+  run.frameHeld = answered && isStillFrame(rt, flying)
   run.presentFrom = NaN // no image of this tick waits for a slot: a later render presents its own
   const verdict = !answered
     ? VERDICT.heldOnAnswer
