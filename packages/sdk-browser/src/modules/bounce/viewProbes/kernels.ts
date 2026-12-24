@@ -313,6 +313,18 @@ const castFilterSources = (shape: KernelShape, waves: number) => {
   }
 }
 
+/** The source of the texel each pixel reads, over the list of the tiles of pixels the placement fills: at the device's dispatch `width`. */
+const stochasticSource = (samples: KernelShape['samples'], width: number) =>
+  withList(
+    sourceOf(
+      `${samples}`,
+      stochasticShader(samples),
+      STOCHASTIC_BINDINGS.entries,
+      'stochasticOffsets',
+    ),
+    width,
+  )
+
 /** The sources of the pixels' side: the texel each pixel reads, the classification of the tiles and the integration of the probes they read. */
 const castPixelSources = (shape: KernelShape, width: number) => {
   const { samples, occlusion, extraAo, gatherMips, integrate, integral, classified } = shape
@@ -334,18 +346,7 @@ const castPixelSources = (shape: KernelShape, width: number) => {
   const integrated = integratedOf(false)
   const overflowed = classified && shape.overflow ? integratedOf(true) : undefined
   return {
-    ...(integrate > 1 && {
-      // Over the list of the tiles of pixels the placement fills: at the device's dispatch width.
-      stochastic: withList(
-        sourceOf(
-          `${samples}`,
-          stochasticShader(samples),
-          STOCHASTIC_BINDINGS.entries,
-          'stochasticOffsets',
-        ),
-        width,
-      ),
-    }),
+    ...(integrate > 1 && { stochastic: stochasticSource(samples, width) }),
     ...(classified && {
       tile: sourceOf(
         `${samples}|${integrate}|${integral}`,
