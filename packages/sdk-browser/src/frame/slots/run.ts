@@ -194,6 +194,15 @@ export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparin
   }
 }
 
+/** Whether the code of a row the image wants is on its way, but for a row no image waits for
+ *  (`PassSlot.ahead`) and a round refused, within its pause: what the session's first image waits for
+ *  (`viewLoading`), the frames loading the rest meanwhile. Read every image: allocation-free. */
+export function slotsArriving(rt: WebgpuPagesRuntime) {
+  for (const slot of PASS_SLOTS)
+    if (!slot.ahead && wantedAbsent(slot, rt) && !families[slot.family].resting()) return true
+  return false
+}
+
 /** The code of each row the active view wants, asked, and what settles once every round asked has
  *  ended — the code arrived or refused —; none where none is on its way (`familiesArriving`, the
  *  families' one wait). What a capture waits for before its first image: it knows its view at its

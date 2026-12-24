@@ -11,6 +11,9 @@
 // (`./passes/waterCode.ts`), fetched by the first image that may draw water; the surface its
 // passes shaded is handed back on the pass frame (`PassFrame.water`).
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { DeclaredSurface } from '../../visibility/passes/shadeCensus.ts'
+import { waterRuns } from './waterRuns.ts'
 import { waterWanted } from './waterTargets.ts'
 
 export { causticsStandIn } from './caustics/causticsStandIn.ts'
@@ -48,12 +51,18 @@ export {
 } from './waterTargets.ts'
 export { waterViewOf } from './waterView.ts'
 
+/** Whether a mesh the scene declares, not cut yet, is water. */
+const isWater = ({ surface }: DeclaredSurface) => surface.water === true
+const declaresWater = (rt: WebgpuPagesRuntime) =>
+  rt.context.declared?.surfaces.some(isWater) === true && waterRuns(rt)
+
 /** The water's row of the pass slots: its depth among the layers the sun's page marking reads where
  *  the marking reads it (`markedLayers`), its passes within the transparents, before the layers
  *  drawn over it (`inTransparents`), and, before the lit passes (`litPass`), the map of the caustics
  *  its sun's pass reads (`DirectLightResources.waterCaustics`), its to fill; wanted where the image may draw water under the module's word
  *  and the settings (`waterWanted`: the plan holds a water item, the module runs and
- *  `thinWater` is on, `waterRuns`), a SUPERSET of what
+ *  `thinWater` is on, `waterRuns`), or once water the scene declares joins, its code fetched beside
+ *  the preparation (`early`); a SUPERSET of what
  *  its code draws, writes or asks — it opens no frame of water elsewhere (`openWaterFrame`), its
  *  depth, its velocity, its sun's masks and the surface the clouds read are all written inside that
  *  frame, and it asks its programs under the same word. No history nor metric: while
@@ -64,5 +73,6 @@ export const WATER_SLOT: PassSlot = {
   points: ['markedLayers', 'inTransparents', 'litPass'],
   fills: ['waterCaustics'],
   term: 'waterRipples',
-  wanted: waterWanted,
+  early: true,
+  wanted: (rt) => waterWanted(rt) || declaresWater(rt),
 }
