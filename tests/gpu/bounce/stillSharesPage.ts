@@ -1,4 +1,4 @@
-// The page of `still-shares.gpu.ts`: the emitter world with its bounce on (`lampWorld`, a small bright lamp before a dim
+// The page of `still-shares.gpu.ts` and `still-shares-guided.gpu.ts`: the emitter world with its bounce on (`lampWorld`, a small bright lamp before a dim
 // wall), the camera still, drawn with the probes' shares off, then each on. The probes' output (the history the lighting reads) is read on
 // the far wall (`wallRegions`): each frame's mean light and its grain (`grainOf`), then the means of the first and the last half of the
 // frames read, which a light that feeds on itself moves apart.
@@ -12,17 +12,20 @@ import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { DRAWN, grainOf, KERNEL, pairsOf } from './stillBounceUnderJitterPage.ts'
 
 const AMORTIZED = { viewProbeAmortizedTracing: true }
-/** The probes' settings each run draws with: none, then each share, then the two. */
-const SHARES = {
+/** What each run is read beside: the exact mode — a thousand rays a probe, no importance nor filter —, no most a ray adds and sixteen directions
+ *  a texel, so the light the same traces find when nothing cuts it; and the probes with both shares off. */
+const BESIDE = {
+  reference: {
+    viewProbeExactMode: true,
+    viewProbeMaxRayIntensity: 1000,
+    viewProbeMaxRayDirections: 16,
+  },
   off: {},
-  'period 4': AMORTIZED,
-  'period 10': { ...AMORTIZED, viewProbeAmortizedTracingPeriod: 10 },
-  guided: { viewProbeGuidedRays: true },
-  both: { ...AMORTIZED, viewProbeGuidedRays: true },
 }
-/** Frames drawn before any is read, several of the longest history here (twenty images, guided), then those read. */
-const WARM = 60
-const READ = 60
+/** Frames drawn before any is read, several of the longest history here (twenty images, guided), then those read: each half a whole turn of the
+ *  eight directions at the longest period, eighty images, so that the halves part by the light alone. */
+const WARM = 80
+const READ = 160
 
 /** The world opened with the probes' settings `options` and drawn still. */
 async function drawnWith(options: object) {
@@ -64,8 +67,24 @@ async function drawnWith(options: object) {
   }
 }
 
-export async function run() {
+async function drawn(shares: Record<string, object>) {
   const runs: Record<string, Awaited<ReturnType<typeof drawnWith>>> = {}
-  for (const [name, options] of Object.entries(SHARES)) runs[name] = await drawnWith(options)
+  for (const [name, options] of Object.entries({ ...BESIDE, ...shares }))
+    runs[name] = await drawnWith(options)
   return { runs }
 }
+export type StillShares = Awaited<ReturnType<typeof drawn>>
+
+/** The probes traced a share an image. */
+export const amortized = () =>
+  drawn({
+    'period 4': AMORTIZED,
+    'period 10': { ...AMORTIZED, viewProbeAmortizedTracingPeriod: 10 },
+  })
+
+/** The rays guided, alone and with that share. */
+export const guided = () =>
+  drawn({
+    guided: { viewProbeGuidedRays: true },
+    both: { ...AMORTIZED, viewProbeGuidedRays: true },
+  })
