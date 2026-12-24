@@ -25,7 +25,8 @@ function composing() {
 /** The world of `nodes`, drawn once; `image` draws what stands, `frame` resolves first. Each answers
  *  how many rows it sent; the poses are composed by the session where `composed`. */
 async function drawn(t: TestContext, nodes: Object3D[], composed = false) {
-  const scene = object.group().add(...nodes)
+  const scene = object.group()
+  for (const node of nodes) scene.add(node)
   const { contents, link } = contentsLinked(scene)
   t.after(() => (contents.dispose(), contents.cuts.dispose()))
   scene.traverse((node) => (node._link = link))
@@ -77,8 +78,8 @@ for (const composed of [false, true])
     const world = await drawn(t, pool, composed)
     const { cuts } = world.contents.cuts.counts
     for (let turn = 0; turn < 4; turn++) {
-      world.scene.remove(...pool)
-      world.scene.add(...pool)
+      for (const node of pool) world.scene.remove(node)
+      for (const node of pool) world.scene.add(node)
       const early = turn % 2 ? world.image() : 0
       assert.deepEqual([early, await world.frame()], [0, 0], `turn ${turn}: no row sent`)
     }
