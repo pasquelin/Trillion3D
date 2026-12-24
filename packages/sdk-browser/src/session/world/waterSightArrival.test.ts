@@ -10,6 +10,7 @@ import { families, familyNotices } from '../host/families.ts'
 import { onDemand } from '../host/onDemand.ts'
 import { drawingWorld, framed, tickingWorld } from './drawingWorld.fixture.ts'
 import { worldPartsOf } from './session.ts'
+import { aMillisecond, stepUntil } from '../../../../../tests/kit/turns.ts'
 
 const SWELL = { direction: [1, 0] as const, wavelength: 11, amplitude: 0.4, steepness: 0.3 }
 
@@ -149,6 +150,9 @@ test('a still view of a world without water is not drawn again', async (t) => {
   world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
   const log: number[] = []
   world.onFrame(() => void log.push(world.physics.waterSurface?.time ?? Number.NaN))
+  // Its first frame waits for files read from the disk: by the clock, which a count of turns outruns.
+  world.render()
+  await stepUntil(() => log.length, 5000, aMillisecond)
   for (let n = 0; n < 3; n++) await framed(world, log)
   assert.deepEqual([worldPartsOf(world)!.state.animating, log.at(-1)], [false, Number.NaN])
 })
