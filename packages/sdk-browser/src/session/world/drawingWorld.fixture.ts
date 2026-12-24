@@ -7,7 +7,6 @@ import { canvasOf } from './engineWorld.fixture.ts'
 import { createWorld, type World } from './world.ts'
 import type { WorldOptions } from './options.ts'
 import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
-import './sessionCode.fixture.ts'
 
 /** Each frame lives 10 ms, whatever the wall clock. */
 export const STEP_MS = 10

@@ -18,7 +18,6 @@ import { createWorldModules } from './worldModules.ts'
 import { worldRuntimeOf } from './worldRuntime.ts'
 import { worldSwitches } from './switches.ts'
 import { worldPools } from './budget.ts'
-import './sessionCode.fixture.ts'
 
 /** A hundred turns of the event loop: what a test that something does NOT come waits out. */
 export const turns = () => loopTurns(100)

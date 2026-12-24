@@ -10,6 +10,7 @@ import type { WorldRuntimeParts } from './runtimeParts.ts'
  *  dynamic vertices, poses, lights, volumes, decals, background. */
 function sessionWrites(parts: WorldRuntimeParts) {
   const { inputs, state, contents, lights, volumes, decals, background } = parts
+  const { poses, cuts } = contents
   const uploads = vertexUploads(
     () => state.explorer,
     () =>
@@ -20,7 +21,6 @@ function sessionWrites(parts: WorldRuntimeParts) {
       ),
   )
   return (session: MeasuredWorld) => {
-    const { poses, cuts } = contents
     cuts.dynamic.upload(DYNAMIC_UPLOAD_BUDGET_BYTES, uploads)
     if (poses.pending)
       poses.apply(
