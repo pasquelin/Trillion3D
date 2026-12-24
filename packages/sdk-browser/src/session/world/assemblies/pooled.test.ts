@@ -27,8 +27,8 @@ test('meshes gone and back as they stood each frame leave their merged cell as i
     meshes.map(() => true),
   )
   for (let turn = 0; turn < 30; turn++) {
-    world.scene.remove(...meshes)
-    world.scene.add(...meshes)
+    for (const mesh of meshes) world.scene.remove(mesh)
+    for (const mesh of meshes) world.scene.add(mesh)
     await frame()
     assert.deepEqual(state(), before, `turn ${turn}`)
   }
