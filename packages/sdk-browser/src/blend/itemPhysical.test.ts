@@ -109,7 +109,7 @@ test('only the layers of the pass before the depth of field, in a blend that add
 })
 
 test('the last item gone, no lobe stays picked and no responsiveness is carried', () => {
-  const blendState = { blendGpu: [], lobed: true, responsive: true }
+  const blendState = { blendGpu: [], waterItems: [], lobed: true, responsive: true }
   refreshBlendScene({ blendState, vis: {} } as never, {} as GPUDevice)
   assert.equal(blendState.lobed, false)
   assert.equal(blendState.responsive, false)

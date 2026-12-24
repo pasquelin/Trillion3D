@@ -1,6 +1,6 @@
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
 import { worldSceneMethods } from './sceneMethods.ts'
-import { awaitViewPages } from './session.ts'
+import { awaitViewPages, recaptureWorldCubes } from './session.ts'
 import { worldBudget } from './budget.ts'
 import { worldTelemetry } from './telemetry.ts'
 import { worldMaterialMethods } from './materials/materialMethods.ts'
@@ -94,6 +94,14 @@ export function worldMethods(parts: WorldParts) {
     ...nodes,
     ...worldLoop(parts),
     ...worldTelemetry(live, () => state.disposed),
+    ...worldWaits(parts),
+    /** Stops the world and gives back all it took: GPU memory, loop, controls. */ dispose,
+  }
+}
+
+/** What a page waits for of its world's image: the pages its view reads, and its cube captures made again. */
+function worldWaits({ runtime, live, invalidate }: WorldParts) {
+  return {
     /** Resolves once the world has drawn what it will draw: its session open on what its scene
      *  holds — one opened if need be, an empty scene's included —, every change and model load
      *  asked so far in it, the pages the current view reads resident, each mesh given new triangles
@@ -101,7 +109,16 @@ export function worldMethods(parts: WorldParts) {
      *  @param options - `onProgress` hears `pages`, `completed` of `total`, as they land. */
     awaitPages: (options?: { onProgress?: (event: JobProgress) => void }) =>
       awaitViewPages(runtime, live, options?.onProgress),
-    /** Stops the world and gives back all it took: GPU memory, loop, controls. */ dispose,
+    /** Captures again every cube capture of the scene (`object.cubeCapture`), once: after a change
+     *  the engine does not follow by itself, or to be sure of the image. A planar reflection is
+     *  drawn at each image and asks none.
+     *  @returns Kept once an image was drawn with every new cube, or once none will be made: the last
+     *  capture removed, their code's load refused, the world disposed; with nothing to capture — no
+     *  capture placed, the captures or their module off —, at once. A page hidden draws nothing: it
+     *  waits until the page is shown. A world its page leads (`interactive: false`) draws its images
+     *  itself meanwhile: no `render()` is owed.
+     *  @example await world.recaptureCubeCaptures() */
+    recaptureCubeCaptures: () => recaptureWorldCubes(runtime, live, invalidate),
   }
 }
 

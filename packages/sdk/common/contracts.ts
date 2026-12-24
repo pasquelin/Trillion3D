@@ -65,7 +65,7 @@ export type { JobProgress, JobSnapshot, JobStatus } from '../../sdk-core/src/run
 export { createModuleManager } from '../../sdk-core/src/modules/manager.ts'
 export type { ModuleHooks, ModuleManager } from '../../sdk-core/src/modules/manager.ts'
 export { createSceneRoot, SceneRoot } from '../../sdk-core/src/scene/core/root.ts'
-export type { CubeCaptureShape } from '../../sdk-core/src/scene/cubeCapture/contracts.ts'
+export type { CubeCaptureShape } from '../../sdk-core/src/scene/cubeCapture/rules.ts'
 export type { CutOptions } from '../../sdk-core/src/contracts/cutOptions.ts'
 export type {
   DagReport,
