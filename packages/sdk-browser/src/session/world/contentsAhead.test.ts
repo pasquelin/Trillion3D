@@ -1,57 +1,17 @@
 // A world's contents are the session's code (#1652): until it arrives the world holds who its scene
 // draws and what changed; then the contents are made on that, read through the object the world was
 // given, and miss nothing of what was told meanwhile.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
-import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
-import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import '../../wasm/sdkWasm.fixture.ts'
-import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
-import { worldContents } from './contentsAhead.ts'
-import { contentsOn } from './contents.ts'
+import { ahead, box, heldDigests, widthOf } from './contentsAhead.fixture.ts'
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
 import { placeModel, placementIndex } from './models/loadedModel.ts'
 import { until } from '../../geometry/streaming/eventually.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
-
-type Family = NonNullable<Parameters<typeof worldContents>[4]>
-
-/** The family of the contents' code, landing once `land` is called. */
-function lateFamily() {
-  const told: (() => void)[] = []
-  let landed = () => {}
-  const landing = new Promise<void>((resolve) => (landed = resolve))
-  const family: Family = {
-    arrived: false,
-    load: () => landing.then(() => ({ contentsOn })),
-    waitArrival: (holder, tell) => void told.push(() => tell(holder, { contentsOn })),
-  }
-  const land = () => {
-    family.arrived = true
-    for (const tell of told) tell()
-    landed()
-  }
-  return { family, land }
-}
-
-/** A scene of `nodes` and its contents, their code on its way. */
-function ahead(nodes: Parameters<ReturnType<typeof object.group>['add']>) {
-  const scene = object.group()
-  for (const node of nodes) scene.add(node)
-  const { family, land } = lateFamily()
-  const notices = createWorldNotices()
-  const { contents, code } = worldContents(scene, notices, undefined, {}, family)
-  let asked = 0
-  contents.watch.asked = () => void asked++
-  contents.changed(scene)
-  return { scene, contents, code, land, notices, asks: () => asked }
-}
-
-const box = (size: number) =>
-  object.mesh(geometry.box(size, size, size), material.meshStandard()) as Mesh
 
 test('a mesh added, written, moved or removed before the code arrives is drawn as it stands once it has', async () => {
   const [kept, gone] = [box(1), box(2)]
@@ -117,8 +77,8 @@ test('a world disposed before the code arrives makes no contents', async () => {
   assert.equal(contents.resolve, undefined)
 })
 
-// Mutant: `held.ahead = noneAhead()` dropped from `takeAhead`, red with `dropAhead` out of `forget`
-// (`contents.ts`): the world keeps each mesh it cut before its code arrived.
+// Mutant: a cut that lands once the contents are made left in `byMesh`, with `dropAhead` of the meshes
+// that left out of `take`, red: the world keeps each mesh it cut before its code arrived.
 test('a mesh cut before the code arrived, removed since, is kept by the world no more', async () => {
   const { scene, contents, code, land } = ahead([])
   const removed = await (async () => {
@@ -141,26 +101,6 @@ test('a mesh cut before the code arrived, removed since, is kept by the world no
   assert.equal(removed.deref(), undefined, 'let go with the scene')
   contents.dispose()
 })
-
-/** The digests of the page held (`crypto.subtle.digest`), each let through by the test: the read of
- *  a mesh's content waits for its own. */
-function heldDigests(t: TestContext) {
-  const real = crypto.subtle.digest.bind(crypto.subtle)
-  const held: (() => void)[] = []
-  t.mock.method(crypto.subtle, 'digest', async (name: string, data: BufferSource) => {
-    await new Promise<void>((through) => held.push(through))
-    return real(name, data)
-  })
-  return held
-}
-
-/** The width of the resource `mesh` wears: which of its geometries it was cut from. */
-const widthOf = (drawn: { positions: ArrayLike<number> }) => {
-  let most = 0
-  for (let at = 0; at < drawn.positions.length; at += 3)
-    most = Math.max(most, drawn.positions[at] * 2)
-  return most
-}
 
 // One cut under way for a mesh at most (`cutAhead`). Mutant: a mesh written while its cut is under
 // way cut again at once, red: 31 reads, the oldest worn last.
@@ -185,7 +125,7 @@ test('a mesh written thirty times while it is cut is cut once more, and draws it
   await contents.resolve()
   contents.seat()
   assert.equal(contents.cuts.counts.cuts, 2)
-  assert.equal(widthOf(contents.seats.get(mesh)!.batch.cut.drawn), 31)
+  assert.equal(widthOf(contents.seats.get(mesh)!.batch.cut), 31)
   contents.cuts.dispose()
 })
 
@@ -239,7 +179,7 @@ test('a cut still under way as the code arrives never lands after the one that f
   await Promise.all(asked)
   contents.seat()
   const { cut } = contents.seats.get(mesh)!.batch
-  assert.equal(widthOf(cut.drawn), 5)
+  assert.equal(widthOf(cut), 5)
   assert.ok(!cut.released, 'the resource it draws is held, its pages readable')
   contents.cuts.dispose()
 })

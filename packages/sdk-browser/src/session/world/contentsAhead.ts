@@ -11,6 +11,7 @@ import {
   heldContents,
   readAgain,
   takePending,
+  type Counted,
   type HeldContents,
 } from './contentsHeld.ts'
 import { releasePlacement, type LoadedModel } from './models/loadedModel.ts'
@@ -93,8 +94,9 @@ export function worldContents(
         return held.stale.size > 0 || held.members.pending
       },
       /** The meshes to read cut now, before the code arrives (`cutAhead`). */
-      cut: (counted?: (completed: number, total: number) => void) =>
-        family.arrived ? undefined : cutAhead(held, counted),
+      cut: (counted?: Counted) => (family.arrived ? undefined : cutAhead(held, counted)),
+      /** The code was refused: the cuts still under way are counted no more. */
+      refused: () => void (held.ahead.counted = undefined),
       load: () => family.load(),
     },
   }
