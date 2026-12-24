@@ -7,6 +7,10 @@ import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { LINE_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { flushCoplanarLayers } from './sessionCoplanar.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import '../../wasm/sdkWasm.fixture.ts'
+import { box } from '../../session/world/contentsAhead.fixture.ts'
+import { contentsLinked } from '../../session/world/contentsLinked.fixture.ts'
 import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { compactList, renumberHeld, renumberingOf } from '../ranks/rankMap.ts'
@@ -100,4 +104,33 @@ test('two overlapping coplanar placements of one object — two rows of an insta
     [0, 1],
     'the one that joined later over the other, never both on layer 0 to fight in depth',
   )
+})
+
+// Mutant: `followPlaced` out of `flushCoplanarLayers`, red: the second poster still shows.
+test('a poster that leaves the scene and comes back as it stood shows over the other at the next image', async (t) => {
+  const posters = [box(1), box(1)],
+    scene = object.group().add(posters[0], posters[1])
+  const { contents, link } = contentsLinked(scene)
+  t.after(() => (contents.dispose(), contents.cuts.dispose()))
+  scene.traverse((node) => (node._link = link))
+  contents.changed(scene)
+  await contents.resolve()
+  const roots = [square(0, 2, posters[0]), square(1, 3, posters[1])]
+  const rt = {
+    setup: { source: scene },
+    layout: {
+      selectionRoots: roots,
+      rootIndex: { revision: 0 },
+      clusters: { placementInfo: { mark: () => {} } },
+    },
+    vis: { drawLayerSlots: 16 },
+  } as unknown as WebgpuPagesRuntime
+  const layers = () => (
+    flushCoplanarLayers(rt, {} as GPUDevice),
+    [0, 1].map((rank) => rt.vis.coplanar!.layers.layerOf(rank))
+  )
+  assert.deepEqual(layers(), [0, 1], 'the one placed last over the other')
+  scene.remove(posters[0])
+  scene.add(posters[0])
+  assert.deepEqual(layers(), [1, 0], 'the one back last over the other')
 })
