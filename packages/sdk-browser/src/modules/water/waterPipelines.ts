@@ -110,8 +110,8 @@ export const waterGroupLayout = (device: GPUDevice, pass: WaterBlendPass, exclus
 /**
  * What a blend program draws its thin water with: its three culls each of the water's
  * depth (`depth`, `fsWaterDepth`: no colour, the depth written), of its shading (`shade`, `fsWater`: the
- * scene's colour, the virtual textures' request, the water's surface and, in a program that keeps the sun
- * apart, the separated sun; the depth written or only tested — after the depth pass has written it —) and
+ * scene's colour, the virtual textures' request, the water's surface and, for an image that keeps the sun
+ * apart, the separated sun (`apart`); the depth written or only tested — after the depth pass has written it —) and
  * of the composite (`composite`, `fsWaterComposite`: over the whole target or, `tiled`, the tiles of the
  * list), then the compile of all. The pipelines of a rank are picked by its cull (`cullOf`). The water
  * pass's own programs are its code's (`passes/waterSceneStages.ts`), asked by it (`PassSlotCode.ask`).
@@ -119,10 +119,8 @@ export const waterGroupLayout = (device: GPUDevice, pass: WaterBlendPass, exclus
 export interface WaterPipelines {
   /** Each, none until it is compiled: the draw that needs it is skipped. */
   depth(rank: number): GPURenderPipeline | undefined
-  shade(rank: number, writesDepth: boolean): GPURenderPipeline | undefined
+  shade(rank: number, writesDepth: boolean, apart: boolean): GPURenderPipeline | undefined
   composite(tiled: boolean): GPURenderPipeline | undefined
-  /** Whether the shading writes the separated sun beside. */
-  readonly separate: boolean
   /** Whether the programs are the variant for a world with an exclusion volume: the depth pass binds the volumes' table at the water's place too, after an empty group at the reflection's. */
   readonly exclusion: boolean
   /** Whether the shading reads the fine ripples, in the group after the water's own (`RIPPLE_GROUP`). */
@@ -131,18 +129,20 @@ export interface WaterPipelines {
    *  its depth, the composite over the tiles or not —, which the water's set swaps in as one with
    *  the passes' own (`waterProgramsLanded`). */
   readonly programs: readonly PreparedPipeline<unknown>[]
+  /** The shading that writes the separated sun beside, compiled for the first image a filter reads it in alone (`waterSunLanded`). */
+  readonly sunPrograms: readonly PreparedPipeline<unknown>[]
   prepare(): Promise<unknown>
 }
 
 /** The colour targets of the water's shading: the scene, the request, the surface and the separated
  *  sun — 32 bytes a sample with all five, WebGPU's default `maxColorAttachmentBytesPerSample` (the
  *  reflectance in an integer target, `WATER_SPECULAR_FORMAT`). */
-const waterShadeTargets = (feedback: boolean, separate: boolean) => [
+const waterShadeTargets = (feedback: boolean, apart: boolean) => [
   { format: HDR_FORMAT },
   feedback ? { format: FEEDBACK_FORMAT } : null,
   { format: WATER_NORMALS_FORMAT },
   { format: WATER_SPECULAR_FORMAT },
-  ...(separate ? [{ format: WATER_SUN_FORMAT }] : []),
+  ...(apart ? [{ format: WATER_SUN_FORMAT }] : []),
 ]
 
 /** The composite's two pipelines, over the whole target and over the tiles of the list: on the part of the blend group it reads
@@ -171,13 +171,13 @@ function compositePipelines(device: GPUDevice, module: GPUShaderModule, blend: G
 }
 
 /** The water pipelines of the blend program `module`, whose bind group is `layout`; `feedback`
- *  whether its pipelines write the virtual textures' request, `separate` whether the program keeps the sun apart. */
+ *  whether its pipelines write the virtual textures' request, `apart` whether a filter reads the separated sun as they are prepared. */
 export function createWaterPipelines(
   device: GPUDevice,
   module: GPUShaderModule,
   layout: GPUBindGroupLayout,
   feedback: boolean,
-  separate: boolean,
+  apart: () => boolean,
   world: BlendVariant = PLAIN_VARIANT,
 ): WaterPipelines {
   const { exclusion, ripples = false } = world
@@ -204,7 +204,6 @@ export function createWaterPipelines(
     layout,
     exclusion ? [emptyLayout(device), waterTableLayout(device)] : [],
   )
-  const colour = waterShadeTargets(feedback, separate)
   // The shading on the part of the blend group it reads (`waterBlendLayout`), the reflection's group and its part of the water's.
   const shadeBlend = waterBlendLayout(device, layout, 'shade')
   const groups = [
@@ -212,20 +211,26 @@ export function createWaterPipelines(
     waterGroupLayout(device, 'shade', exclusion),
     ...(ripples ? [waterRipplesLayout(device)] : []),
   ]
-  const shade = [
-    prepared('fsWater', colour, false, shadeBlend, groups),
-    prepared('fsWater', colour, true, shadeBlend, groups),
-  ]
+  const shadeOf = (sun: boolean) =>
+    [false, true].map((depthWrite) =>
+      prepared('fsWater', waterShadeTargets(feedback, sun), depthWrite, shadeBlend, groups),
+    )
+  const shade = shadeOf(false),
+    sunShade = shadeOf(true)
   const composite = compositePipelines(device, module, layout)
-  const programs = [...depth, ...shade.flat(), ...composite]
+  const programs = [...depth, ...shade.flat(), ...composite],
+    sunPrograms = sunShade.flat()
   return {
-    separate,
     exclusion,
     ripples,
     depth: (rank) => depth[cullOf(rank)].get(),
-    shade: (rank, writesDepth) => shade[+writesDepth][cullOf(rank)].get(),
+    shade: (rank, writesDepth, sun) => (sun ? sunShade : shade)[+writesDepth][cullOf(rank)].get(),
     composite: (tiled) => composite[+tiled].get(),
     programs,
-    prepare: () => Promise.all(programs.map((pipeline) => pipeline.prepare())),
+    sunPrograms,
+    prepare: () =>
+      Promise.all(
+        [...programs, ...(apart() ? sunPrograms : [])].map((pipeline) => pipeline.prepare()),
+      ),
   }
 }

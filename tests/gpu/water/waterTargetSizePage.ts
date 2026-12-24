@@ -13,6 +13,7 @@ import { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { canvasImage } from '../../kit/device/patternImage.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { flatWorld, frame, type World } from '../world/appendProof.ts'
+import { sunSteps } from './waterSunSteps.ts'
 import {
   BAR,
   BARS,
@@ -133,7 +134,7 @@ export async function shown(
   }
 }
 
-/** The dry floor of each display, then each case, one world each. */
+/** The dry floor of each display, then each case, one world each; then the steps of the separated sun and the mask. */
 export async function run() {
   const watch = watchDevices(() => false)
   return {
@@ -141,5 +142,6 @@ export async function run() {
     wet: await inTurn(Object.entries(CASES), ([name, kase]) =>
       show(name, kase.view ?? 'corner', kase, watch),
     ),
+    sun: await sunSteps(watch),
   }
 }
