@@ -125,9 +125,16 @@ async function returnsAfterLong(kept: boolean) {
     await settled(world, device(), '', TO_WATER)
     const errors = watch.take().errors
     const returns: { first: number[]; held: number[]; away: number; volume: number }[] = []
+    const time = await world.diagnostic.time.open({ every: 1 })
+    /** The passes of the volume in the newest image the GPU's timer told, none where it told none since image `from`. */
+    const volumePasses = (from: number) => {
+      const sample = lastFrameOf(world)?.gpuPassMs
+      return sample && sample.frame > from
+        ? sample.passes.filter(({ name }) => name === TRANSLUCENT_BOUNCE_PASS).length
+        : NaN
+    }
     for (let round = 0; round < 3; round++) {
       const from = Number(lastFrameOf(world)?.frame)
-      watch.take()
       // Each a step aside: a view at rest draws no image.
       for (let k = 0; k < LONG; k++) {
         place(AWAY, (k + 1) * 0.01)
@@ -135,7 +142,7 @@ async function returnsAfterLong(kept: boolean) {
         await device().queue.onSubmittedWorkDone()
       }
       const away = Number(lastFrameOf(world)?.frame) - from,
-        volume = watch.take().passes.filter((name) => name === TRANSLUCENT_BOUNCE_PASS).length
+        volume = volumePasses(from)
       place(TO_WATER)
       world.render()
       const first = await seen()
@@ -149,7 +156,10 @@ async function returnsAfterLong(kept: boolean) {
       world.render()
       returns.push({ first, held: await seen(), away, volume })
     }
-    return { returns, errors: errors.concat(watch.take().errors) }
+    time.close()
+    world.translucentBounce = { translucentBounce: false }
+    await settled(world, device(), '', TO_WATER)
+    return { returns, unlit: await seen(), errors: errors.concat(watch.take().errors) }
   } finally {
     world.dispose()
     canvas.remove()

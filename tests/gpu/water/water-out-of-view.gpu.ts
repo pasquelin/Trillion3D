@@ -51,16 +51,19 @@ test('back after a long look away, the first image of the water is of the light 
   assertSoundProof(kept)
   const far = { rested: farOf(rested), kept: farOf(kept) }
   const drawn = ({ returns }: Returns) => returns.map(({ away, volume }) => [away, volume])
-  console.log(JSON.stringify({ far, rested: drawn(rested), kept: drawn(kept) }))
+  const tones = [rested, kept].map(({ returns, unlit }) => [mean(returns[0]!.held), mean(unlit)])
+  console.log(JSON.stringify({ far, tones, rested: drawn(rested), kept: drawn(kept) }))
   assert.ok([...rested.returns, ...kept.returns].every(({ away }) => away > 8))
   assert.ok(
     rested.returns.every(({ volume }) => volume === 0),
     'at rest',
   )
   assert.ok(
-    kept.returns.every(({ volume }) => volume > 8),
+    kept.returns.every(({ volume }) => volume === 1),
     'made all along',
   )
+  const lit = mean(rested.returns[0]!.held) / mean(rested.unlit) - 1
+  assert.ok(lit > 10 * MOST_TONE, `the volume lights the water: ${lit} of its tone`)
   const worst = (key: 'tone' | 'grain', of = far.rested) =>
     of.reduce((most, one) => Math.max(most, Math.abs(one[key])), 0)
   assert.ok(worst('tone') <= MOST_TONE, `${worst('tone')} of its tone`)
