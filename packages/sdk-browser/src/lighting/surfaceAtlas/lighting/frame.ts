@@ -103,8 +103,10 @@ export function lightSurfaceAtlas(
     return
   const lighting = (state.lighting ??= createSurfaceLighting())
   // Pages that were captured or copied this image have no light yet: the lighting settles from there (whether or not it lights this image).
-  if (state.metrics && state.metrics.captured + state.metrics.copied > 0)
+  if (state.metrics && state.metrics.captured + state.metrics.copied > 0) {
     lighting.settle = settleImages(state.settings)
+    lighting.pagesDark = true
+  }
   if (!beginLighting(rt, lighting)) {
     state.busy = true
     return
