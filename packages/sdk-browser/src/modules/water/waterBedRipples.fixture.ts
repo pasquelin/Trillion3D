@@ -44,10 +44,9 @@ function bedAt(x: number, y: number) {
   return Math.abs(along) < 2.6 && Math.abs(across) < 1.7 ? DARK : PALE
 }
 
-/** How far the ray at `x`, `y` of the image `n` is bent aside, texels: level water draws the bed
- *  nearer, a twelfth of a texel less a texel, as in the proof's view. */
-function bentAt(x: number, y: number, n: number, height: number) {
-  let [right, down] = [-0.085 * x, -0.087 * y]
+/** How far ripples bend the ray at `x`, `y` of the image `n` aside, texels. */
+function rippledAt(x: number, y: number, n: number, height: number) {
+  let [right, down] = [0, 0]
   for (const [reach, across, along, pace] of WAVES) {
     const phase = across * x + along * y + pace * n
     right += height * reach * Math.sin(phase)
@@ -55,6 +54,8 @@ function bentAt(x: number, y: number, n: number, height: number) {
   }
   return [right, down] as const
 }
+/** How much farther than its neighbour level water bends a texel, as in the proof's view: it draws the bed nearer. */
+const LEVEL_SPREAD = -0.086
 
 type Read = { color: number[]; place: number[] }
 type Behind = { depth: number; weights: number[]; mask: number[] }
@@ -92,19 +93,20 @@ function drawnImage(
   jitter: readonly number[],
   reads: ReturnType<typeof shippedReads>,
 ) {
-  const bent = (i: number, j: number, at = n) =>
-    bentAt(i + 0.5 - jitter[0]!, j + 0.5 - jitter[1]!, at, run.height)
+  const ripple = (i: number, j: number, at = n) =>
+    rippledAt(i + 0.5 - jitter[0]!, j + 0.5 - jitter[1]!, at, run.height)
   return Array.from({ length: WIDTH * HEIGHT }, (_, t): Texel => {
     const [i, j] = [t % WIDTH, Math.floor(t / WIDTH)]
-    const [right, down] = bent(i, j)
-    // The quad's derivatives, as the device takes them.
-    const [beside, under] = [bent(i ^ 1, j), bent(i, j ^ 1)]
+    const [right, down] = ripple(i, j)
+    // The quad's derivatives, as the device takes them of the normal the ripples turn.
+    const [beside, under] = [ripple(i ^ 1, j), ripple(i, j ^ 1)]
     const spread = Math.max(
       Math.hypot(beside[0] - right, beside[1] - down),
       Math.hypot(under[0] - right, under[1] - down),
     )
     const sole = { shipped: reads.waterSole(spread), nearest: 1, four: 0 }[run.read]
-    const uv = [i + 0.5 + right, j + 0.5 + down]
+    const level = [i + 0.5 - jitter[0]!, j + 0.5 - jitter[1]!].map((v) => v * LEVEL_SPREAD)
+    const uv = [i + 0.5 + level[0]! + right, j + 0.5 + level[1]! + down]
     const past = uv.map((v) => v - 0.5 - Math.floor(v - 0.5)) as [number, number]
     const weights = [
       (1 - past[0]) * past[1],
@@ -117,7 +119,7 @@ function drawnImage(
       { depth: 1, weights, mask: [1, 1, 1, 1] },
       sole,
     )
-    const before = bent(i, j, n - 1)
+    const before = ripple(i, j, n - 1)
     return { light: color[0]!, place, motion: [before[0] - right, before[1] - down] }
   })
 }

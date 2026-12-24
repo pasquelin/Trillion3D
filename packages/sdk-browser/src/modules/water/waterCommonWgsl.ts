@@ -4,11 +4,12 @@ import { WATER_BINDINGS, WATER_GROUP } from './waterLayout.ts'
 import { WATER_MATH_WGSL } from './waterMathWgsl.ts'
 import { waterTileVertexWgsl } from './waterTileVertexWgsl.ts'
 
-/** How far the bent offsets of two texels beside each other may differ, in texels, for the bed to be read at the nearest texel alone, and
- *  from where on it is read between four only; between the two, a share of each, so no edge shows. At a tenth, one texel in ten skips or
- *  repeats a place of the bed. In a model of the proof's view (`tests/gpu/water/water-dots.gpu.ts`), level water spreads 0.09 and its
- *  dots fall by a third; ripples spread 0.33, and the nearest texel alone doubles theirs (`waterBedRipples.test.ts`). */
-const BED_SPREAD = [0.1, 0.2] as const
+/** How far apart ripples may bring the places two texels beside each other are bent to, over level water's, in texels, for the bed to be
+ *  read at the nearest texel alone, and from where on it is read between four only; between the two, a share of each, so no edge shows.
+ *  The ripple alone is measured, not the bent places: those jump at the edge of whatever stands on the bed, which is where the read
+ *  matters. In a model of the proof's view (`tests/gpu/water/water-dots.gpu.ts`) the nearest texel doubles the dots of ripples that
+ *  spread 0.17, from 0.08 up; ripples a third as high are dotted alike by both reads (`waterBedRipples.test.ts`). */
+const BED_SPREAD = [0.05, 0.1] as const
 
 /**
  * THE WATER PASS'S GROUP in the blend module (`waterLayout.ts`), the draw of its tiles and its two reads of the copy of the
@@ -87,10 +88,16 @@ fn waterNearest(uv:vec2f,behind:WaterBehind)->WaterNearest{
  if(dot(one,behind.weights)<=0.0){return WaterNearest(vec3f(0.0),vec2f(0.0),false);}
  return WaterNearest(textureLoad(waterColor,vec2i(floor(texel)+on),0).rgb*dot(one,behind.mask),on-past,true);
 }
-// How much of the bed is read at one texel alone, by how the bent offsets of two texels beside each other differ, \`spread\`, in texels.
+// How much of the bed is read at one texel alone, where ripples bring the places two texels beside each other are bent to \`spread\` texels
+// nearer or farther apart.
 fn waterSole(spread:f32)->f32{return 1.0-smoothstep(${wgslF32(BED_SPREAD[0])},${wgslF32(BED_SPREAD[1])},spread);}
-// That spread over the quad. Where a texel of it drew no water it is any number: both reads are right there.
-@diagnostic(off,derivative_uniformity) fn waterSpread(bent:vec2f)->f32{return max(length(dpdxFine(bent)),length(dpdyFine(bent)));}
+// How much the surface's normal \`N\` turns a metre along the surface \`P\`, over the quad: nothing on level water, whatever stands under it.
+// Where a texel of the quad drew no water it is any number: both reads are right there.
+@diagnostic(off,derivative_uniformity) fn waterTurned(N:vec2f,P:vec2f)->f32{
+ let right=dpdxFine(vec4f(N,P));
+ let down=dpdyFine(vec4f(N,P));
+ return max(length(right.xy)/max(length(right.zw),1e-6),length(down.xy)/max(length(down.zw),1e-6));
+}
 struct WaterRead{color:vec3f,place:vec2f,}
 fn waterBedColor(uv:vec2f,behind:WaterBehind,sole:f32)->WaterRead{
  var one=WaterNearest(vec3f(0.0),vec2f(0.0),false);

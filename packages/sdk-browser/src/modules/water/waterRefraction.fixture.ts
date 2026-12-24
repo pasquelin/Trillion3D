@@ -55,7 +55,7 @@ export interface Shot {
   pyramid?: 'none' | 'water'
   /** The water's settings, their defaults unless said. */
   settings?: ThinWaterOptions
-  nearest?: number // The spread of the bent places, where the temporal pass takes the sample where the bed was read.
+  nearest?: number // How much the normal turns a metre, where the temporal pass takes the sample where the bed was read.
   reflection?: number
   /** The view of the lit image shown (`LIT_VIEW`), the image itself unless said. */
   view?: number
@@ -197,7 +197,7 @@ export function seen(shot: Shot) {
       refraction: water.refraction.with(3, shot.nearest === undefined ? 0 : 1),
     },
     textureLoad: (_: object, texel: Vec) => ((loaded = texel), [1, 0, 0, 1]),
-    ...{ dpdxFine: () => [shot.nearest, 0], dpdyFine: () => [0, 0] },
+    ...{ dpdxFine: () => [shot.nearest, 0, 1, 0], dpdyFine: () => [0, 0, 0, 1] },
     ...{ waterDepth, waterColor, waterMask: {}, waterPoint: null },
     hizLevels: {
       count: [shot.pyramid === 'none' ? 1 : 12, shot.pyramid === 'water' ? 1 : 0, 0, 0],
