@@ -6,12 +6,13 @@ import { createPoolChanges } from './poolChanges.ts'
 
 type Changes = ReturnType<typeof createPoolChanges>
 const still = { moved: false, turned: false }
-const nothing = { restart: false, discard: false, inputs: false }
+const nothing = { restart: false, discard: false, budgeted: false, inputs: false }
 
 /** What a pass took. */
-const taken = ({ restart, discard, inputs, moved, turned }: ReturnType<Changes['take']>) => ({
-  ...{ restart, discard, inputs, moved, turned },
-})
+const taken = (change: ReturnType<Changes['take']>) => {
+  const { restart, discard, budgeted, inputs, moved, turned } = change
+  return { restart, discard, budgeted, inputs, moved, turned }
+}
 
 // Mutants, each red: `settled` asking nothing again — a restart an image dropped is never told —; the view left as drawn by it.
 test('what a dropped image took is asked again of whom it came from; a submitted one keeps it', () => {

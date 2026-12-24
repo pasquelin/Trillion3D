@@ -10,7 +10,7 @@ type Encode = Awaited<ReturnType<typeof floorProbes>>['probes']['encode']
 
 /** A stand-in that answers every property and every call with another, but those `held` names: what this test reads none of. */
 const anything = (held: Record<PropertyKey, unknown> = {}): never =>
-  new Proxy(function () {}, {
+  new Proxy<object>(function () {}, {
     get: (_, key) => (key in held ? held[key] : anything()),
     apply: () => anything(),
   }) as never
