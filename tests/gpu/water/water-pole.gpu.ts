@@ -27,6 +27,13 @@ function stretches(image: Shown, y: number, part: number) {
   return from
 }
 
+/** The colours of the row `y` about the stretches that start at `from`, dry then wet: what a red row is read by. */
+const rowOf = (images: readonly Shown[], y: number, from: readonly number[]) =>
+  images.map((image, i) => {
+    const columns = Array.from({ length: from.at(-1)! - from[0]! + 6 }, (_, k) => from[0]! - 2 + k)
+    return `${i ? 'wet' : 'dry'} ${columns.map((x) => pixelOf(image, x, y).join('/')).join(' ')}`
+  })
+
 test('a pole planted in thin water is shown once, its upper part never copied in the water', async () => {
   const { images = [] } = (await soundPageProof(
     resolve(import.meta.dirname, 'plantedPage.ts'),
@@ -47,7 +54,10 @@ test('a pole planted in thin water is shown once, its upper part never copied in
         failures.push(`(${x}, ${y}) copies the part above the water`)
     const under = stretches(wet, y, UNDER)
     if (under.length) rows++
-    if (under.length > 1) failures.push(`row ${y} shows the part under the water at ${under}`)
+    if (under.length > 1)
+      failures.push(
+        `row ${y} shows the part under the water at ${under}: ${rowOf([dry, wet], y, under).join('; ')}`,
+      )
   }
   assert.ok(rows > 10, `the part under the water is seen on ${rows} rows`)
   assert.deepEqual(failures, [])
