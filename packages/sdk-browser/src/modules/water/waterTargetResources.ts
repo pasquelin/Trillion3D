@@ -12,8 +12,24 @@ import {
 import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 import { bindableBuffer } from '../../gpu/core/storageBuffer.ts'
 
-/** The textures of the water pass at the size of the render targets, which the passes attach beside them: the copy of
- *  the scene at `1 / factor`, the water's depth, the mask, the water's surface, and the separated sun when `separate`. */
+/** A texture of the water pass, drawn into then read. */
+const waterTexture = (
+  device: GPUDevice,
+  label: string,
+  format: GPUTextureFormat,
+  size: GPUExtent3DDict,
+  usage = attachmentUsage(),
+) => device.createTexture({ label: `Trillion3D water ${label}`, size, format, usage })
+
+/** The copy of the scene's depth at `1 / factor` of the render targets, in metres (`holdDepthCopy`). */
+export const waterDepthCopy = (device: GPUDevice, width: number, height: number, factor: number) =>
+  waterTexture(device, 'scene depth', WATER_DEPTH_FORMAT, {
+    width: ceilDiv(width, factor),
+    height: ceilDiv(height, factor),
+  })
+
+/** The textures of the water pass at the size of the render targets, which the passes attach beside them: the scene's
+ *  colour at `1 / factor`, the water's depth, the mask, the water's surface, and the separated sun when `separate`. */
 export function waterTextures(
   device: GPUDevice,
   width: number,
@@ -21,30 +37,28 @@ export function waterTextures(
   factor: number,
   separate: boolean,
 ) {
-  const render = attachmentUsage()
   const copy = { width: ceilDiv(width, factor), height: ceilDiv(height, factor) },
     full = { width, height }
-  const texture = (label: string, format: GPUTextureFormat, usage: number, size = full) =>
-    device.createTexture({ label: `Trillion3D water ${label}`, size, format, usage })
+  const texture = (label: string, format: GPUTextureFormat, size = full, usage?: number) =>
+    waterTexture(device, label, format, size, usage)
   return {
-    sceneColor: texture('scene color', HDR_FORMAT, render, copy),
-    sceneDepth: texture('scene depth', WATER_DEPTH_FORMAT, render, copy),
+    sceneColor: texture('scene color', HDR_FORMAT, copy),
     waterDepth: texture(
       'depth',
       DEPTH_FORMAT,
-      render | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
+      full,
+      attachmentUsage() | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
     ),
-    mask: texture('refraction mask', WATER_MASK_FORMAT, render),
-    normals: texture('normals', WATER_NORMALS_FORMAT, render),
-    specular: texture('specular', WATER_SPECULAR_FORMAT, render),
-    sun: separate ? texture('sun', WATER_SUN_FORMAT, render) : undefined,
+    mask: texture('refraction mask', WATER_MASK_FORMAT),
+    normals: texture('normals', WATER_NORMALS_FORMAT),
+    specular: texture('specular', WATER_SPECULAR_FORMAT),
+    sun: separate ? texture('sun', WATER_SUN_FORMAT) : undefined,
   }
 }
 
 /** The views of the water pass's textures. */
 export const waterViews = (textures: ReturnType<typeof waterTextures>) => ({
   sceneColor: textures.sceneColor.createView(),
-  sceneDepth: textures.sceneDepth.createView(),
   waterDepth: textures.waterDepth.createView({ aspect: 'depth-only' }),
   mask: textures.mask.createView(),
   normals: textures.normals.createView(),
