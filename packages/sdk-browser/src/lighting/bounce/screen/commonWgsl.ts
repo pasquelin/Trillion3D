@@ -141,7 +141,7 @@ export const spCoefficientTexel = (extraAo: boolean) =>
  * (`preExposed`, `view.preExposure.x`), from the rays the stages trace to the words the lighting reads (`unPreExposed` there), so that the
  * small floats it is kept in neither clip a bright light nor lose a dark one's precision. `spHistoryExposure` is the change of the
  * pre-exposure since the image whose light the probes read again (their pixels' history, their last filtered radiance): what that light is
- * multiplied by to be this image's (`exposureChange`, one where the history is not read).
+ * multiplied by to be this image's (`exposureChange`).
  */
 const SP_DEPTHS = wgslBlock(
   'SP_DEPTHS',

@@ -1,8 +1,8 @@
 // The unit of the words the lighting reads of the pixels' indirect light, whatever gathered it (#1679): every source's light is
 // written under the image's pre-exposure (`exposureChange`, from the pre-exposure the source holds its light under) and the lighting
 // takes it out (`unPreExposed`), so the light it reads is the scene's, whether the view probes, the field, the reservoirs or the
-// screen gathered it. The screen's and the reservoirs' were written a sixteenth of it (the stored light's pre-exposure, which their
-// light is not held under).
+// screen gathered it. The screen's and the reservoirs' were written a sixteenth of it (brought to the stored light's pre-exposure in place
+// of the image's).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -40,7 +40,7 @@ function readBack(light: Vec3, held: number, now: number) {
 const near = (seen: number[], want: number[]) =>
   seen.every((value, c) => Math.abs(value - want[c]!) <= 0.02 * want[c]!)
 
-test('the lighting reads the scene’s light from a source of light that is not pre-exposed (the field, the screen) and from one held under the image’s pre-exposure (the reservoirs)', () => {
+test('the lighting reads the scene’s light from a source of light that is not pre-exposed (the field) and from one held under the image’s pre-exposure (the reservoirs, the screen)', () => {
   for (const now of [0.25, 1e-3, 40]) {
     assert.ok(near(readBack([3, 2, 1], 1, now), [3, 2, 1]), `raw light at ${now}`)
     assert.ok(near(readBack([3, 2, 1], now, now), [3, 2, 1]), `pre-exposed light at ${now}`)

@@ -58,8 +58,8 @@ const WORDS_MODE_OCCLUDING = 2
 const WORDS_MODE = WORDS_MODE_OCCLUDING + 4
 
 /** What gathered the pixels' indirect light, as the writer reads it: textures of the mean radiance by texel (`light`, its alpha saying the texel answered where `alphaAnswers`), of the rough specular's radiance
- *  and of the openness (read where `openTexture`), a texel every `reduction` pixels (the texel t at the pixel t times the reduction), and the pre-exposure the source holds its radiance under
- *  (`preExposure`, 1 for the scene's light): the writer brings it to the image's (`exposureChange`), which the lighting takes out of every word it reads, the view probes' as these. */
+ *  and of the openness (read where `openTexture`), a texel every `reduction` pixels (the texel t at the pixel t times the reduction), and the pre-exposure the source holds its radiance under,
+ *  which the writer brings to the image's (`exposureChange`): the lighting takes that out of every word it reads, the view probes' as these. */
 export interface IndirectSource {
   light: GPUTextureView
   rough: GPUTextureView
