@@ -40,7 +40,7 @@ export function guardWindow() {
     max: FRACTION,
     bounds: { min: FLOOR, max: FRACTION },
     rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
-    dynamic: { cost: { fixedMs: 0 } },
+    dynamic: { cost: { fixedMs: 0, targetShare: 0.9 } },
     aim: { tail: 0 },
     tail: createScaleTail(),
   }
