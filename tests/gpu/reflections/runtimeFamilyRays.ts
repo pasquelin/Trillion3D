@@ -2,13 +2,13 @@
 // form where one exists (sphere, ellipsoid, box, post, quad, disc) and the root of the torus's quartic
 // bracketed and bisected to 1e-9, in the shape's own frame, and the normal of a shape where a ray meets it.
 // What a ray brings back of them is `runtimeFamilyLight.ts`'s. Nothing here reads the engine.
-import { dotVector3 } from '../../../packages/math/src/vector/vector.ts'
+import { dotVector3, length2 } from '../../../packages/math/src/vector/vector.ts'
 import { subtract, unit, type Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'
 import { add } from '../../../packages/math/src/vector/vectorTuple.fixture.ts'
 import { slabCut } from '../../../packages/math/src/geometry/slab.ts'
 import { rayRectangle, raySphere } from './rayShapes.ts'
 import type { Shape } from './runtimeFamilyCases.ts'
-import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
+import { appendAll, maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** A world vector in a shape's frame: the inverse of its pose, `pitch` about x then `yaw` about y. */
 function unturn(v: Vec3, yaw: number, pitch: number): Vec3 {
@@ -150,12 +150,12 @@ export function normalAt(s: Shape, o: Vec3, d: Vec3, t: number): Vec3 {
   } else if (s.kind === 'box') {
     // The face the point lies on: the axis it is farthest along, for its half side.
     const far = [0, 1, 2].map((k) => Math.abs(p[k]) / s.size[k])
-    const k = far.indexOf(Math.max(...far))
+    const k = far.indexOf(maxOf(far))
     n = [0, 0, 0]
     n[k] = Math.sign(p[k]) || 1
   } else if (s.kind === 'post' || s.kind === 'skinned') {
     // The side or a cap, whichever the point lies nearer.
-    const radial = Math.hypot(p[0], p[2])
+    const radial = length2(p[0], p[2])
     n =
       Math.abs(radial - a) < Math.abs(Math.abs(p[1]) - b)
         ? [p[0], 0, p[2]]
@@ -168,7 +168,7 @@ export function normalAt(s: Shape, o: Vec3, d: Vec3, t: number): Vec3 {
   } else if (s.kind === 'quad' || s.kind === 'disc') n = [0, 1, 0]
   else {
     // The torus: away from the nearest point of its ring.
-    const radial = Math.hypot(p[0], p[2]) || 1
+    const radial = length2(p[0], p[2]) || 1
     n = [p[0] - (a * p[0]) / radial, p[1], p[2] - (a * p[2]) / radial]
   }
   const world = unit(turn(n, s.yaw, s.pitch))
