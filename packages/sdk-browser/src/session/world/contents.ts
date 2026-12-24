@@ -16,7 +16,7 @@ import type { Batch } from './seats.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
-import { ListedSet, dropAhead, heldContents, readAgain, stays } from './contentsHeld.ts'
+import { ListedSet, heldContents, readAgain, stays, type Counted } from './contentsHeld.ts'
 import { take, takeAhead, takePending } from './contentsHeld.ts'
 import type { HeldContents } from './contentsHeld.ts'
 import { modelTarget, worldPlacedTargets } from './models/placedTargets.ts'
@@ -372,7 +372,6 @@ function forget(state: ContentsState, mesh: Mesh) {
   state.resolved.delete(mesh)
   state.unseated.delete(mesh)
   state.stale.delete(mesh)
-  dropAhead(state, mesh)
   state.cuts.leave(mesh)
   state.batches.unseat(mesh)
 }
@@ -393,10 +392,6 @@ const drawing = (state: ContentsState, node: Object3D) =>
     ? state.joins.shown(node)
     : (state.batches.seats.get(node as Mesh)?.row ?? -1) >= 0
 
-/** What hears the meshes a world's resolves read and landed (`resolve`): what a person waits for
- *  before its first session opens (`runtime.ts`, `worldResolution`). */
-type Counted = (completed: number, total: number) => void
-
 /** Resolves the meshes that entered the scene, moved between parents or were written (`take`).
  *  Each mesh is ready to seat as soon as its own resource lands, `landed` told: a mesh cut at once
  *  never waits for the slowest cut of its burst. `counted` hears the meshes read as a pass that
@@ -414,10 +409,13 @@ async function resolve(state: ContentsState, landed?: () => void, counted?: Coun
   // yet, may be released by this one (`createWorldCuts.of`) while a frame seats the others.
   reading.forEach((mesh) => state.unseated.delete(mesh))
   const waiting = (state.reading = new ListedSet(state.lists, reading))
+  // Those cut before this code arrived are landed already, as they were counted.
+  const { landed: early, cutOf } = takeAhead(state, reading)
   read.total += reading.length
+  read.completed += early.size
   if (reading.length) counted?.(read.completed, read.total)
   const land = (mesh: Mesh, cut: Cut | null) => {
-    if (waiting.delete(mesh)) counted?.(++read.completed, read.total)
+    if (waiting.delete(mesh) && !early.delete(mesh)) counted?.(++read.completed, read.total)
     // One the scene lost meanwhile is seated no more; one its change set keeps drawn — a take of
     // the frame's prologue came between this read and its landing — is let go by that set alone.
     if (!members.meshes.has(mesh)) {
@@ -435,11 +433,11 @@ async function resolve(state: ContentsState, landed?: () => void, counted?: Coun
   // (`cutContent.ts`, `createReadTurns`), each mesh landing as its own resource does: one whose read
   // fails lands refused (`createWorldCuts.of`), nothing to draw, what waits on it waiting no more.
   // Anything else that throws leaves the meshes not landed yet to the next resolution.
-  const cutOf = takeAhead(state)
   await Promise.all(reading.map(async (mesh) => land(mesh, await cutOf(mesh))))
     .catch((error) => {
       waiting.forEach((mesh) => stale.add(mesh))
       read.total -= waiting.size
+      read.completed -= early.size
       waiting.clear()
       throw error
     })

@@ -181,6 +181,7 @@ export function contentsArrived(parts: WorldRuntimeParts): boolean | Promise<boo
       await code.load()
       return true
     } catch (error) {
+      code.refused() // the fault stands: no count is said over it
       openingFailed(parts, error)
       track.none()
       return false
