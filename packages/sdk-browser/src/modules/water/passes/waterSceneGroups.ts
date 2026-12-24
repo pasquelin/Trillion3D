@@ -1,5 +1,6 @@
 // THE GROUPS OF THE WATER'S PASSES ON THE SCENE THEY READ (`WaterSceneGroups`): made on the views of its colour
 // and its depth, and kept for the two colour targets the images are lit in by turns. The water family's code.
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { idleTooLong } from '../../../gpu/core/idleKeep.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { waterDepthCopy } from '../waterTargetResources.ts'
@@ -87,6 +88,16 @@ function holdDepthCopy(device: GPUDevice, targets: WaterTargets, tiled: boolean,
   const { width, height, factor } = targets
   targets.sceneDepth = tiled ? undefined : waterDepthCopy(device, width, height, factor)
   targets.views.sceneDepth = targets.sceneDepth?.createView()
+}
+
+/** The copy of the scene's depth of a session whose image draws no water, given back after the same pause (`holdDepthCopy`), with every
+ *  group on the scene: no frame of water opens to do it. The water's other targets stay, as its next image finds them. */
+export function settleDepthCopy(rt: WebgpuPagesRuntime) {
+  const targets = rt.blendState.waterTargets
+  if (!targets?.sceneDepth || !idleTooLong(rt.run.frame, targets.copiedAt)) return
+  retire(rt.gpu.device!, targets.sceneDepth)
+  targets.scene = targets.sceneBefore = targets.sceneAside = undefined
+  targets.sceneDepth = targets.views.sceneDepth = undefined
 }
 
 /** The groups on the scene lit in `hdr` over `depth`, read where it was lit (`tiled`) or by its copy: those held for it, else made. `frame` is the image. */

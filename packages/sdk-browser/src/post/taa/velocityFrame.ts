@@ -79,13 +79,12 @@ export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   programSwapped(device, programs.water, rt.run.gate)
 }
 
-/** Swaps the thin water's patch over its tiles in, no frame held, once the session showed its first image, where an image may dispatch it
+/** Starts the thin water's patch over its tiles, no frame held, once the session showed its first image, where an image may dispatch it
  *  (`waterTileVelocityWanted`): the patch over the view, which the stage's own programs come with (`askVelocity`), writes the same vectors
- *  until it lands. Called by the water's code at each frame's entry (`PassSlotCode.ask`). */
+ *  until it lands: its landing is told to no one, a view held still stays held. Called by the water's code at each frame's entry (`PassSlotCode.ask`). */
 export function askWaterVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!firstImageShown(device) || !drawsVelocity(rt) || !waterTileVelocityWanted(rt)) return
-  const patch = velocityProgram(device, velocityWpo(rt.vis.rasters.offsets)).waterTiles()
-  programSwapped(device, patch, rt.run.gate)
+  velocityProgram(device, velocityWpo(rt.vis.rasters.offsets)).waterTiles().start()
 }
 
 /** Asks the hair strands' patch of the stage's program (`askHairVelocityProgram`) where the
