@@ -155,8 +155,9 @@ export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
     /** Whether the reflection composite over the water draws only the 8 by 8 tiles that hold water;
      *  true by default. @defaultValue true */
     thinWaterTiledComposite: flag('thinWaterTiledComposite', true),
-    /** Whether the water's passes write only the 8 by 8 tiles that hold water, the scene it refracts read
-     *  with no copy of it where the other settings allow; true by default. @defaultValue true */
+    /** Whether the water's passes write only the 8 by 8 tiles that hold water, the scene it
+     *  refracts read with no copy of it where the other settings allow; true by default.
+     *  @defaultValue true */
     thinWaterTiledSceneColorCopy: flag('thinWaterTiledSceneColorCopy', true),
     /** Whether the tiles that hold water are listed with subgroup operations where the device
      *  grants them; true by default. @defaultValue true */
