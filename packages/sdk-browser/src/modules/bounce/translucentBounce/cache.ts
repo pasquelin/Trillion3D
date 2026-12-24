@@ -2,6 +2,7 @@ import type { BounceShape } from '../../../../../sdk-core/src/bounce/contracts.t
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import type { TranslucentBounceValues } from '../../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { viewGpu, type WebgpuView } from '../../../frame/backend/state/view.ts'
 import type { WebgpuBounceState } from '../../../frame/backend/state/bounce.ts'
 import { createMarkSurface } from '../../../lighting/bounce/pool/marks.ts'
 import {
@@ -9,6 +10,7 @@ import {
   encodeHeldProbes,
   idleExpired,
   startHeldProbes,
+  trackHeldProbes,
   type ProbeFrame,
 } from '../probes/hold.ts'
 import { viewProbeSettingsOf } from '../../../lighting/bounce/screen/settingsOf.ts'
@@ -17,7 +19,6 @@ import {
   translucentBounceSettings,
   wanted,
 } from '../../../lighting/translucentBounce/settings.ts'
-import type { TranslucentBounceState } from './gpu.ts'
 import { translucentBounceMarkers } from './marker.ts'
 import { volumeRests } from './rest.ts'
 import {
@@ -105,18 +106,33 @@ const keyOf = (shape: BounceShape) =>
     shape.probePool,
   ].join(':')
 
-/** An image of a view the volume rests in, none of its probes worked. They no longer hold (`stale`) once the light changed greatly, or past
- *  the images a pool keeps a probe nothing reads: `KEEP_IMAGES` in a row of this view, no other having worked them. */
-function restCache(
-  hold: TranslucencyCacheHold,
-  rest: TranslucentBounceState['rest'] | undefined,
-  lightLost: boolean,
-) {
+/** Whether `view` stands on the probes: its newest image published the volume made of them. A view at rest
+ *  published none (`rest`, `frame.ts`), nor does one that wants none; one that holds its image stands on them still. */
+function standsOnProbes(rt: WebgpuPagesRuntime, view: WebgpuView) {
+  const held = viewGpu(rt, view).translucentBounce
+  return held?.marks === 'own' && !!held.published.volume
+}
+
+/** Whether a view of the runtime stands on the probes; one let go is none of them. */
+function anyStands(rt: WebgpuPagesRuntime) {
+  const { main, persistent } = rt.views
+  if (standsOnProbes(rt, main)) return true
+  for (const view of persistent) if (standsOnProbes(rt, view)) return true
+  return false
+}
+
+/** An image of a view the volume rests in, none of its probes worked, their maps made if they are not. What they hold no longer stands
+ *  (`stale`) once the light changed greatly, or past the images a pool keeps a probe nothing reads: `KEEP_IMAGES` in a row of this
+ *  view, no other having worked them nor standing on them. */
+function restCache(rt: WebgpuPagesRuntime, hold: TranslucencyCacheHold, frame: ProbeFrame) {
+  const rest = rt.gpu.translucentBounce?.rest
   if (rest) {
     rest.images = rest.since === hold.worked ? rest.images + 1 : 1
     rest.since = hold.worked
   }
-  if (lightLost || (rest && rest.images >= KEEP_IMAGES)) hold.stale = true
+  if (!hold.probes!.cache.views) trackHeldProbes(rt, hold.probes!, frame)
+  if (rt.bounce.historyLost || (rest && rest.images >= KEEP_IMAGES && !anyStands(rt)))
+    hold.stale = true
 }
 
 /**
@@ -139,6 +155,7 @@ export function encodeTranslucencyCache(
   const v = translucentBounceSettings(rt)
   const hold = translucencyCacheHold(bounce)
   if (!ownCacheWanted(rt, v)) {
+    if (bounce.historyLost) hold.probes?.discard()
     if (idleExpired(hold)) retireTranslucencyCache(hold, device)
     return
   }
@@ -160,9 +177,9 @@ export function encodeTranslucencyCache(
       )
   }
   if (!hold.probes) return
+  if (volumeRests(rt, v)) return restCache(rt, hold, frame)
   const rest = rt.gpu.translucentBounce?.rest
-  if (volumeRests(rt, v)) return restCache(hold, rest, bounce.historyLost)
-  if (hold.stale) hold.probes.renew()
+  if (hold.stale || rest?.images) hold.probes.resume(hold.stale)
   hold.stale = false
   hold.worked++
   if (rest) rest.images = 0
