@@ -81,8 +81,9 @@ interface ShapeOf {
   /** The same shape for a probe cache stored in another format, and for a view of several closures, by the format (`ViewProbeKernelStore.kernelsFor`). */
   byLight?: Map<LightAtlasFormat, ShapeOf>
   byLightOverflow?: Map<LightAtlasFormat, ShapeOf>
-  /** The keys of its scene stages' kernels by the cache's format (`tracedKeyOf`, `meshesFor`), and of the stages a pass adds by the format and the stage's key (`stageFor`), written once. */
+  /** The keys of its scene stages' kernels by the cache's format (`tracedKeyOf`, `meshKeyOf`), and of the stages a pass adds by the format and the stage's key (`stageFor`), written once. */
   tracedKeys?: Map<LightAtlasFormat, string>
+  meshKeys?: Map<LightAtlasFormat, string>
   stageKeys?: Map<LightAtlasFormat, Map<string, string>>
 }
 
@@ -237,6 +238,18 @@ function tracedKeyOf(asked: ShapeOf, light: LightAtlasFormat) {
   return key
 }
 
+/** The key of the meshes' stage's kernel (`meshesFor`), whose text also depends on the amortized trace, made once. */
+function meshKeyOf(asked: ShapeOf, light: LightAtlasFormat) {
+  const keys = (asked.meshKeys ??= new Map())
+  let key = keys.get(light)
+  if (key === undefined)
+    keys.set(
+      light,
+      (key = tracedKeyOf(asked, light) + variantKey('amortized', asked.shape.amortized)),
+    )
+  return key
+}
+
 /** The key of the kernel of the stage `stage` a pass adds to the probes of `asked` for a cache stored in `light` (`stageFor`), made once. */
 function stageKeyOf(asked: ShapeOf, light: LightAtlasFormat, stage: ViewProbeStage) {
   const byLight = (asked.stageKeys ??= new Map())
@@ -275,7 +288,7 @@ function sceneKernels(
       own(device)
       const asked = shapeOf(wanted)
       const { light } = set.features
-      const key = tracedKeyOf(asked, light) + variantKey('amortized', asked.shape.amortized)
+      const key = meshKeyOf(asked, light)
       caches.used(key)
       let kernel = meshStages.get(key)
       if (!kernel) {
