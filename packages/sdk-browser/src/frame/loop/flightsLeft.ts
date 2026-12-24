@@ -25,8 +25,9 @@ const flies = ({ bounce }: WebgpuPagesRuntime, key: object) =>
 /** At each image asked of the main view: the flights of the views their host draws no more (`viewLeft`) end. Whether one may yet be: a view
  *  still flying, whose next image or whose absence the loop has to see. */
 export function endLeftFlights(rt: WebgpuPagesRuntime) {
-  const { persistent, mainImages } = rt.views
+  const { active, main, persistent, mainImages } = rt.views
   let flying = false
+  if (active !== main) return flying
   for (const view of persistent) {
     const key = viewKey(view.gpu)
     if (!flies(rt, key)) continue
