@@ -222,12 +222,13 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       why.close()
       time.close()
       // The images begun in the last refreshes may still be owed as the run stops: not judged.
-      result.rule = ruleOf(images.shots, opening + played.UNDER_WAY, k - 8, k)
+      const judged = k - 8
+      result.rule = ruleOf(images.shots, opening + played.UNDER_WAY, judged, k)
       result.frames = images.shots.flatMap((shot, i) =>
         Number.isFinite(shot.shown) ? [{ ...images.infos[i], shown: shot.shown - opening }] : [],
       )
       result.dropped = images.shots.flatMap((shot, i) =>
-        Number.isFinite(shot.shown) ? [] : [images.infos[i].drawn],
+        Number.isFinite(shot.shown) || shot.k >= judged ? [] : [images.infos[i].drawn],
       )
       result.opening = opening
       result.refreshes = k - opening
