@@ -5,9 +5,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   MESH_FIELD_TRACE_RULES,
-  resolveMeshFieldTrace,
   type MeshFieldTraceValues,
 } from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
+import { resolveMeshFieldTrace } from '../../../../../sdk-core/src/contracts/meshFieldTraceResolve.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   gridCellCount,
