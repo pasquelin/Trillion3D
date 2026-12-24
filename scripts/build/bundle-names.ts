@@ -35,6 +35,11 @@ const clauseOf = (pairs: readonly (readonly [string, string])[]) =>
 const sorted = (pairs: readonly (readonly [string, string])[], at: 0 | 1) =>
   [...pairs].sort((a, b) => (a[at] < b[at] ? -1 : 1))
 
+/** The statement by which a file imports `pairs` from the chunk `from`, or exports them again from
+ *  it; without a pair, the bare import that runs the chunk. */
+const linkOf = (word: 'import' | 'export', from: string, pairs: Parameters<typeof clauseOf>[0]) =>
+  pairs.length ? `${word}{${clauseOf(pairs)}}from"./${from}";` : `import"./${from}";`
+
 /** The import statements at the head of `source`, and where its code starts. */
 function headOf(source: string) {
   const imports: { from: string; pairs: (readonly [string, string])[] }[] = []
@@ -87,9 +92,7 @@ function reExporting(source: string, { imports, end }: ReturnType<typeof headOf>
       taken.push([kept, name])
       left.delete(name)
     }
-    return taken.length
-      ? `export{${clauseOf(sorted(taken, 1))}}from"./${from}";`
-      : `import"./${from}";`
+    return linkOf('export', from, sorted(taken, 1))
   })
   if (left.size) return undefined
   return clauses.join('') + source.slice(end + exported[0].length)
@@ -117,11 +120,7 @@ export function namedOnce(files: ReadonlyMap<string, BundleFile>, shared: Readon
       const forwarded = reExporting(source, { imports: renamed, end })
       if (forwarded !== undefined) return [name, { source: forwarded, mappings }]
       const head = renamed
-        .map(({ from, pairs }) =>
-          pairs.length
-            ? `import{${clauseOf(sorted(pairs, 0))}}from"./${from}";`
-            : `import"./${from}";`,
-        )
+        .map(({ from, pairs }) => linkOf('import', from, sorted(pairs, 0)))
         .join('')
       const body = own.has(name)
         ? source
@@ -143,7 +142,7 @@ function namedAgain(outputs: Metafile['outputs'], entry: string) {
     (file) =>
       file.endsWith('.js') &&
       !outputs[file].entryPoint &&
-      (core.has(file) || staticClosure(outputs, file).some((from) => core.has(from))),
+      staticClosure(outputs, file).some((one) => core.has(one)), // the file itself is one
   )
 }
 
