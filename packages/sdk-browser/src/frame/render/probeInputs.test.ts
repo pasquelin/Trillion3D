@@ -4,7 +4,8 @@
 // nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cloudClock, newProbeInputs, probeInputsMoved } from './probeInputs.ts'
+import { cloudClock, probeInputsMoved } from './probeInputs.ts'
+import { newProbeInputs } from '../backend/state/probeInputs.ts'
 import type { CloudPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { WORLD_TIME } from '../../materials/graph/clocks.ts'
