@@ -99,15 +99,14 @@ fn ownMotionAt(p:vec2i)->vec2f{
  var word=textureLoad(ownVectors,p,0).r;
  var mover=p;
  if(!hasOwnMotion(word)){
-  // Not one that passes behind what stands there.
-  let least=textureLoad(opaqueDepth,p,0)*BESIDE;
-  for(var k=0;k<9&&!hasOwnMotion(word);k++){
-   let beside=clamp(p+vec2i(k%3,k/3)-1,vec2i(0),last);
-   if(textureLoad(opaqueDepth,beside,0)<least){continue;}
-   word=textureLoad(ownVectors,beside,0).r;
-   mover=beside;
+  // The first of the four beside that moves, unless it passes behind what stands there.
+  for(var k=0;k<4;k++){
+   let way=(k&2)-1;
+   mover=clamp(p+select(vec2i(way,0),vec2i(0,way),(k&1)!=0),vec2i(0),last);
+   word=textureLoad(ownVectors,mover,0).r;
+   if(hasOwnMotion(word)){break;}
   }
-  if(!hasOwnMotion(word)){return vec2f(0.0);}
+  if(!hasOwnMotion(word)||textureLoad(opaqueDepth,mover,0)<textureLoad(opaqueDepth,p,0)*BESIDE){return vec2f(0.0);}
  }
  return decodeVector(word)-cameraMotion(screenOfTexel(mover),textureLoad(opaqueDepth,mover,0)).xy;
 }

@@ -12,7 +12,7 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  let size=uni.viewport;
  let ior=select(waterIor(0.08*specular),graphIor,graphIor>0.0);
  let uv0=clamp(in.position.xy/size,water.bounds.xy,water.bounds.zw);
- let pixel=waterBehind(uv0,surfaceDepth,slope);
+ var pixel=waterBehind(uv0,surfaceDepth,slope);
  let below=pixel.depth-surfaceDepth;
  out.shore=saturate(below*WATER_CM*0.02);
  // A wave's normal that turns its back to the eye above the water is brought to the plane the eye sees edge on,
@@ -25,17 +25,20 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  var uv1=uv0;
  var moved=pixel;
  var toward=-V;
+ var bent=vec2f(0.0);
  if(r.w>0.5&&r.y<0.0&&V.y>0.0&&below>0.0&&pixel.depth<WATER_NO_BED){
   let met=waterMet(WaterEye(in.position.xy,uv0,size,in.view,V,surfaceDepth,slope,straight),waterBentRay(V,r,ior),pixel);
   moved=met.behind;
   uv1=uv0+met.offset;
+  bent=met.offset*water.scene.xy;
   toward=met.toward;
  }
- let weightsMoved=moved.weights*moved.mask;
+ // Asked of the whole quad, before any texel of it differs.
+ var sole=0.0;
+ if(water.refraction.w!=0.0){sole=waterSole(waterSpread(bent));}
  let useMoved=any(moved.weights!=vec4f(0.0));
  let behindDepth=select(pixel.depth,moved.depth,useMoved);
  let behindUv=select(uv0,uv1,useMoved);
- let behindWeights=select(pixel.weights*pixel.mask,weightsMoved,useMoved);
  // The water's path along the way to what was read: the eye's own where the moved read found nothing.
  let onward=select(straight,max(dot(water.depthRow.xyz,normalize(toward)),WATER_SLANT),useMoved);
  let volumeDepth=max(0.0,behindDepth-surfaceDepth)/onward*WATER_CM;
@@ -61,14 +64,12 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  let passed=transmittance*entering;
  // The bed is most of what the pixel shows where more than half of its light comes to the eye.
  if(behindDepth<WATER_NO_BED&&visibility*(passed.x+passed.y+passed.z)>1.5){out.bend=ior;}
- // There, and where the temporal pass takes it so, one texel of it is read, and its place said; else the light between four.
- var nearest=WaterNearest(vec3f(0.0),vec2f(0.0),false);
- if(water.refraction.w!=0.0&&out.bend>0.0){
-  if(useMoved){nearest=waterNearest(uv1,moved);}else{nearest=waterNearest(uv0,pixel);}
- }
- var behindColor=nearest.color;
- if(!nearest.found){behindColor=waterBehindColor(behindUv,behindWeights);}
- out.place=nearest.place;
+ // There, and where the temporal pass takes it so, one texel of it is read, as far as \`sole\` says, and its place said.
+ if(out.bend<=0.0){sole=0.0;}
+ if(useMoved){pixel=moved;}
+ let bed=waterBedColor(behindUv,pixel,sole);
+ let behindColor=bed.color;
+ out.place=bed.place;
  out.luminance=visibility*(scattered+passed*(behindColor*toLight/uni.preExposure*scaleBehind));
  out.toScene=transmittance;
  out.toSceneToLight=transmittance*toLight;
