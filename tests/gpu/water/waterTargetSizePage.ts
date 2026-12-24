@@ -13,7 +13,7 @@ import { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { canvasImage } from '../../kit/device/patternImage.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { flatWorld, frame, type World } from '../world/appendProof.ts'
-import { sunSteps } from './waterSunSteps.ts'
+import { STEADY_FILM, sunSteps } from './waterSunSteps.ts'
 import {
   BAR,
   BARS,
@@ -52,6 +52,7 @@ export function waterMaterial(
 
 /** The floor and its bars in `world`, under the water and the fog of `kase`, dry and clear where it is none. */
 function build(world: World, kase: TargetSizeCase | undefined) {
+  world.film = STEADY_FILM
   const bar = material.meshBasic({ color: BAR }),
     middle = BARS.thick / 2
   world.scene.add(

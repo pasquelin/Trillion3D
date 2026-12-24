@@ -1,7 +1,6 @@
-// Pages of the water's separated sun and refraction mask (`water-target-size.gpu.ts`): water that scatters and has a base
-// material, under a sun a raised slab shades in part, its settings turned while the page runs. Each step's held image, by its
-// digest — the same before and after a change of the engine that moves no pixel —, how far it lies from the first step's, and
-// the water's passes and what the device said meanwhile.
+// Steps of the page of the water's targets (`waterTargetSizePage.ts`): water that scatters, with a base material, under a sun a
+// raised slab shades in part, its settings turned while the page runs. Each step's held image: its digest, how far it lies from
+// the first step's, the water's passes and what the device said meanwhile.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
@@ -15,12 +14,15 @@ import type { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { flatWorld, frame, HELD_LIGHT, imageOf, settled, type World } from '../world/appendProof.ts'
 
-/** Nothing gathered from one image to the next nor moved by the machine's load: a world draws one image, to the byte. */
+/** Nothing gathered from one image to the next nor moved by the machine's load,: a world draws
+ *  one image, but for a dozen pixels a display level apart. */
 const PINNED: Parameters<typeof flatWorld>[1] = {
   ...HELD_LIGHT,
   bounce: false,
   quality: { preset: 'max' },
 }
+/** The dither's step under what the display holds: its pattern is new at each image. */
+export const STEADY_FILM = { quantizationDitheringBits: 32 }
 const LOOK = { eye: [0, 7, 7], at: [0, 1, 0] }
 /** Every place of the refraction kept: its mask is drawn and changes nothing. */
 const MASKED = { thinWaterRefractionCulling: true, thinWaterRefractionDistanceCulling: 1000 }
@@ -33,9 +35,21 @@ interface SunWorld {
   shadow: boolean
   steps: Record<string, ThinWaterOptions>
 }
-const FILTERS = { thinWaterShadersSupportPagedShadowFiltering: true }
+const FILTERS: ThinWaterOptions = {
+  thinWaterShadersSupportPagedShadowFiltering: true,
+  thinWaterReflection: 'disabled',
+}
 export const SUN_WORLDS: Record<string, SunWorld> = {
-  default: { opened: {}, shadow: true, steps: { opened: {}, masked: MASKED, back: UNMASKED } },
+  default: {
+    opened: {},
+    shadow: true,
+    steps: {
+      opened: {},
+      fieldless: { thinWaterFieldShadow: false },
+      masked: MASKED,
+      back: { ...UNMASKED, thinWaterFieldShadow: true },
+    },
+  },
   filtered: {
     opened: FILTERS,
     shadow: true,
@@ -74,16 +88,13 @@ function flat(side: number, [x, y, z]: readonly number[], paint: Material) {
 function build(world: World, shadow: boolean) {
   const sun = light.directional({ intensity: 3, position: [4, 8, 2] })
   sun.castShadow = shadow
-  const slab = object.mesh(
-    geometry.box(2, 0.3, 2),
-    material.meshStandard({ color: [0.7, 0.3, 0.2] }),
-  )
+  const slab = object.mesh(geometry.box(2, 0.3, 2), material.meshBasic({ color: [0.7, 0.3, 0.2] }))
   slab.position.set(1, 4, 0)
   slab.castShadow = true
   world.scene.add(
     sun,
     slab,
-    flat(60, [0, 0, 0], material.meshStandard({ color: [0.6, 0.5, 0.4] })),
+    flat(60, [0, 0, 0], material.meshBasic({ color: [0.6, 0.5, 0.4] })),
     flat(30, [0, 1.5, 0], litWater()),
   )
 }
@@ -101,9 +112,10 @@ export interface SunStep {
 
 async function stepsOf(name: string, watch: ReturnType<typeof watchDevices>) {
   const { opened, shadow, steps } = SUN_WORLDS[name]!
-  const { world, canvas, ready } = flatWorld('#203040', PINNED)
+  const { world, canvas, ready } = flatWorld('#000000', PINNED)
   const read: SunStep[] = []
   world.thinWater = opened
+  world.film = STEADY_FILM
   try {
     await ready
     build(world, shadow)
