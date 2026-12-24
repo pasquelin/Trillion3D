@@ -129,7 +129,7 @@ function queueImage(
     // The maps are sized for `now` before they are cleared (`queued` follows again, with nothing left to change).
     parts.cache.follow(now, inputs.preExposure, inputs.hit)
     parts.cache.clear(encoder)
-    parts.pool.discard()
+    parts.pool.discard(true)
   }
   const queue = encodePass(parts, encoder, surface, work, now.cache.temporaryAtlasDownsample)
   parts.cache.queued(now, { args: parts.pool.args, ...inputs, queue })
@@ -156,8 +156,10 @@ export function createProbeEncoder(
     /** The lights changed, or the placements, or the maps of the probe cache were made again: the series is open till every probe is
      *  traced since. */
     restart: pool.restart,
-    /** The maps of the probe cache were made again, or the lighting changed by a great deal: the next pass is a full update (`pool.discard`). */
-    discard: pool.discard,
+    /** The maps were made again, or the lighting changed by a great deal: the next pass is a full update, budgeted after `resume` (`pool.discard`). */
+    discard: () => pool.discard(),
+    /** The probes are worked again after a rest: the next pass keeps to its budget (`pool.resume`). */
+    resume: pool.resume,
     /** The series is open: a probe holding nothing or not traced since the last change, or statistics still to come back. */
     get working() {
       return pool.working

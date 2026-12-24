@@ -3,6 +3,7 @@ import { noteDeformed } from '../../frame/render/movedGeometry.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { readAnimationSetting } from '../../../../sdk-core/src/contracts/animationOptions.ts'
+import { noteKeyRecords } from '../../blend/keyRecords.ts'
 import { holdReach } from '../../geometry/dag/placement/rootReach.ts'
 import { updateWavePages } from './wavePages.ts'
 import { followRootBlocks } from './outputs.ts'
@@ -20,12 +21,13 @@ import { frameRecord } from '../../frame/frameRecord.ts'
 /** Root `rank` reaches `reach` this frame, `moved` saying whether what it draws moved: its reach
  *  set for the CPU cut (`ClusterRoot.reach`) and in its mark for the GPU cut, and, when it moved
  *  or its reach changed, the root declared to the shadow scheduler with its rest box grown by the
- *  most it reached. */
+ *  most it reached. Whether its reach changed. */
 function followReach(rt: WebgpuPagesRuntime, rank: number, reach: number, moved: boolean) {
   const root = rt.layout.selectionRoots[rank],
     before = root.reach ?? 0
   const grew = holdReach(rt, rank, reach)
   if (moved || grew) noteDeformed(rt, rank, Math.max(before, reach) * worldStretch(root))
+  return grew
 }
 
 /** The views a banked root's state is decided for (`createBankTracks().play`), rewritten each image
@@ -140,7 +142,15 @@ export function updateWebgpuDeformation(rt: WebgpuPagesRuntime, cam: EngineCamer
     const i = ranks[k],
       entry = deformation.entryOf(i)
     if (deformation.tracks.plays(i) || roots[i].retired) continue
-    followReach(rt, i, frame.reach[entry], frame.dirty[entry] === 1)
+    // The transparents' records hold the reach of waves alone, which moves as the water is set, not with their clock
+    // (`readWavedBox`), and whether more may carry a water past its box (`outgrowsBox`): a soft body's source, which joins a
+    // session already drawn, is told as it first moves its placement.
+    const rested = !roots[i].reach && frame.softens(entry)
+    if (
+      followReach(rt, i, frame.reach[entry], frame.dirty[entry] === 1) &&
+      (rested || frame.wavesAlone(entry) !== undefined)
+    )
+      noteKeyRecords(rt.blendState)
     // A record written anew may lie elsewhere: the root's shadow words weigh its box again
     // (`posedBoxOf`), this image, before its casters are bounded by it.
     if (frame.dirty[entry] === 1) rt.lights.mobility.touch(i)
