@@ -26,18 +26,15 @@ const awaits = ({ bounce }: WebgpuPagesRuntime, key: object) =>
   bounce.translucency?.probes?.viewAwaited(key) ||
   bounce.diffuseGrid?.probes?.viewAwaited(key)
 
-/** Whether one of them would have the view of `key` drawn again for a light it waits for: a view that holds all the same wants it no more, its
- *  lamps off. */
-const wouldDraw = ({ bounce }: WebgpuPagesRuntime, key: object) => {
-  const world = bounce.probes,
-    volume = bounce.translucency?.probes,
-    grid = bounce.diffuseGrid?.probes
-  return (
-    (world?.viewAwaited(key) && world.workingFor(key)) ||
-    (volume?.viewAwaited(key) && volume.workingFor(key)) ||
-    (grid?.viewAwaited(key) && grid.workingFor(key))
-  )
-}
+/** Whether `probes` would have the view of `key` drawn again for a light it waits for. */
+const drawsAgain = (probes: WebgpuPagesRuntime['bounce']['probes'], key: object) =>
+  !!probes?.viewAwaited(key) && probes.workingFor(key)
+
+/** Whether one of them would: a view that holds all the same wants that light no more, its lamps off. */
+const wouldDraw = ({ bounce }: WebgpuPagesRuntime, key: object) =>
+  drawsAgain(bounce.probes, key) ||
+  drawsAgain(bounce.translucency?.probes, key) ||
+  drawsAgain(bounce.diffuseGrid?.probes, key)
 
 /** At each image asked of the main view: the views their host draws no more (`viewLeft`) are let go. Whether another is still
  *  awaited: the loop has to see its next image, or its absence. */
