@@ -34,10 +34,10 @@ test('the hit a reused texel names keeps its code image after image, and its occ
   stillProbes(() => ({ light: 1, distance: 0.5 })).run(16, 16, (image, texels, ao) => {
     texels.forEach((texel) => texel[3]! > 0 && codes.add(texel[3]!))
     const open = ao.filter((texel) => texel[0]! < 1)
-    if (image === 0) first = meanOf(open)
+    if (image === 0) assert.ok(Math.abs((first = meanOf(open)) - 0.5) < 1 / 200, `${first}`)
     else
       assert.ok(
-        Math.abs(meanOf(open) - first) < 0.15,
+        Math.abs(meanOf(open) - first) < 1 / 200,
         `image ${image}: ${meanOf(open)} for ${first}`,
       )
   })

@@ -18,9 +18,8 @@ import { type ViewProbeImage, viewProbeFlags } from './modeFlags.ts'
 /** The index the image `view` draws a sequence of `length` at where a probe is traced once in `period` images: the view's own, each period begun
  *  the first step past it that shares no divisor with `length`. A probe meets the sequence once in a period: by the view's index it met the
  *  same few of it for ever wherever the two share one — two directions of eight at a period of four — and a small lamp stood in them or not
- *  (#1663). Every probe traced at every image, the view's index. */
+ *  (#1663). */
 function turnOf(view: number, period: number, length: number) {
-  if (period <= 1) return view
   let step = period
   while (gcd(step, length) > 1) step++
   return (view % period) + Math.floor(view / period) * step
@@ -48,18 +47,20 @@ function putWords(
   let fixed = lighting >= 0 ? lighting : stateIndex
   if (jitterIndex >= 0) fixed = jitterIndex
   const { tracePeriod } = settings
+  const amortized = tracePeriod > 1
   const directions = values.viewProbeMaxRayDirections
-  const jitter = fixed >= 0 ? fixed : turnOf(view, tracePeriod, directions)
+  // A probe traced once in a period turns by the view's own count of images (`ViewProbeImage.sequence`), not by its noise's clock, which
+  // may stand still or begin again: its directions, and its marches' noise (`frames.y`), which the passes run at every image do not share.
+  const turn = amortized ? turnOf(image.sequence, tracePeriod, directions) : view
+  const jitter = fixed >= 0 ? fixed : turn
+  const state = lighting >= 0 ? lighting : stateIndex
+  const noise = amortized ? turnOf(image.sequence, tracePeriod, BLUE_NOISE_VOLUME.depth) : 0
   putVec4(words, at.size, geometry.width, geometry.height, geometry.tile, view)
   putVec4(
     words,
     at.frames,
-    lighting >= 0
-      ? lighting
-      : stateIndex >= 0
-        ? stateIndex
-        : turnOf(view, tracePeriod, BLUE_NOISE_VOLUME.depth),
-    0,
+    state >= 0 ? state : view,
+    amortized && state >= 0 ? state : noise,
     lighting >= 0 ? lighting : view,
     values.viewProbeScreenTracesMinimumOccupancy,
   )
@@ -70,8 +71,9 @@ function putWords(
     image.hitLight ?? 0,
     0,
     // No history to reuse: every probe traced.
-    image.history && tracePeriod > 1 ? tracePeriod : 0,
-    0,
+    image.history && amortized ? tracePeriod : 0,
+    // The image of the period the tiles take their turns by (`spTracedAt`).
+    amortized ? image.cast : 0,
   )
   putVec4(words, at.mode, 0, 0, viewProbeFlags(settings, image), jitter % directions)
   putVec4(

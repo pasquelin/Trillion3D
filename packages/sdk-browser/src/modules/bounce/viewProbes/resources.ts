@@ -41,7 +41,7 @@ type ProbeSettings = Pick<
  *  gathered radiance — the composite's and the spatial filter's passes taking turns, the last image's final one kept for the importance
  *  sampling —, the levels of the gathered radiance with their border, the irradiance (with the extra ambient occlusion by normal in its alpha
  *  where the probes keep one), and, where the settings ask it, the extra ambient occlusion by direction (the filter's passes taking turns).
- *  What a setting leaves off is a texel, or, the light before the filter that reused probes read, no texture. */
+ *  What a setting leaves off is a texel, or, the light and the occlusion before the filter that reused probes read, no texture. */
 function probeTextures(a: ResourceAllocator, g: ViewProbeGeometry, settings: ProbeSettings) {
   const probes: [number, number] = [g.tilesX, g.rows]
   const traced: [number, number] = [g.tilesX * g.tracing, g.rows * g.tracing]
@@ -61,6 +61,10 @@ function probeTextures(a: ResourceAllocator, g: ViewProbeGeometry, settings: Pro
     // at each (`gatheredFirst`).
     unfiltered:
       settings.tracePeriod > 1 ? a.texture('gather unfiltered', gathered, F.gather) : undefined,
+    unfilteredAo:
+      settings.tracePeriod > 1 && settings.extraAo
+        ? a.texture('extra ambient occlusion unfiltered', gathered, F.extraAo)
+        : undefined,
     extraAo: pair((side) =>
       a.texture(`extra ambient occlusion ${side}`, where(settings.extraAo, gathered), F.extraAo),
     ),

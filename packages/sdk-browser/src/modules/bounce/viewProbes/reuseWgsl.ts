@@ -7,6 +7,14 @@ import { STILL_PAST_WGSL } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
  *  traced over (`sp.lit.z`): the probe is traced this image. The lowest bit is the disocclusion the spatial filter reads. */
 export const YOUNG_PIXELS_BIT = 2
 
+/** The texel the noise of a ray's march is drawn at in the kernels that march it past the screen, their word of the image's turn aside (0 to
+ *  7): the ray's own, or, its probe traced once in a period (`amortized`), one that moves along at each of its turns. By the image's turn
+ *  alone, a tile met one, two or four of the eight for ever wherever its period shares a divisor with them (#1663). */
+export const rayNoiseTexel = (amortized: boolean) =>
+  amortized
+    ? '(spRayNoiseTexel(index,t)+vec2u(sp.frames.y%SP_TILE_JITTERS,0u))'
+    : 'spRayNoiseTexel(index,t)'
+
 /**
  * THE TURN OF A PROBE (`viewProbeAmortizedTracing`): its tile's place in an ordered dither of four by four tiles (`spBayer4`, the
  * recursive 2 × 2 one), scaled to the `sp.lit.z` images of the period (`spTracePhase`): the tile is traced at the images of its phase, and
@@ -19,24 +27,26 @@ const SP_TURN = wgslBlock(
 fn spBayer4(tile:vec2u)->u32{return 4u*spBayer2(tile&vec2u(1u))+spBayer2((tile>>vec2u(1u))&vec2u(1u));}
 /** The image of the period, from 0, at which the probes of \`tile\` are traced. */
 fn spTracePhase(tile:vec2u)->u32{return (spBayer4(tile)*sp.lit.z)/16u;}
-/** Whether the probes of \`tile\` take their turn at the view's image \`frame\`. */
+/** Whether the probes of \`tile\` take their turn at the image \`frame\` of the view's own count (\`sp.lit.w\`). */
 fn spTracedAt(tile:vec2u,frame:u32)->bool{return spTracePhase(tile)==frame%max(sp.lit.z,1u);}`,
 )
 
 /** THE END WORD OF A REUSED RAY (`SP_HITS`): the exponent no distance has (all ones: an infinity or none, where a distance is finite, `spHitWord`) says its
  *  probe reuses the last image's light, never the highest bit, a mesh's hit (`SP_MESH_HIT`: read as reused, a ray that met a mesh lost its light
  *  and its place, and its distance was read as a share of moving light, #1663); under it, no distance, but what the
- *  last image kept: its texel's hit code as it stood (`spReusedCode`, bits 1 to 8; none, no light gathered there), never decoded and coded
- *  again (each round trip added a step, and a near hit drew away image after image), and its probe's share of moving light (`spReusedMoving`,
- *  the byte above). */
+ *  last image kept: its texel's hit code as it stood (`spReusedCode`, the lowest byte; none, no light gathered there), never decoded and coded
+ *  again (each round trip added a step, and a near hit drew away image after image), its probe's share of moving light (`spReusedMoving`,
+ *  the byte above) and its texel's extra occlusion (`spReusedOpen`, the seven bits left, one where the probes keep none): told from the
+ *  code, a hit half a metre away read 0.36 for its 0.32. */
 export const SP_REUSED_HIT = wgslBlock(
   'SP_REUSED_HIT',
   [],
   `const SP_HIT_REUSED:u32=0x7f800000u;
 fn spHitReused(word:u32)->bool{return (word&SP_HIT_REUSED)==SP_HIT_REUSED;}
-fn spReusedWord(code:f32,moving:f32)->u32{return SP_HIT_REUSED|(u32(code)<<1u)|(u32(round(saturate(moving)*255.0))<<9u);}
-fn spReusedCode(word:u32)->f32{return f32((word>>1u)&255u);}
-fn spReusedMoving(word:u32)->f32{return f32((word>>9u)&255u)/255.0;}`,
+fn spReusedWord(code:f32,moving:f32,open:f32)->u32{return SP_HIT_REUSED|u32(code)|(u32(round(saturate(moving)*255.0))<<8u)|(u32(round(saturate(open)*127.0))<<16u);}
+fn spReusedCode(word:u32)->f32{return f32(word&255u);}
+fn spReusedMoving(word:u32)->f32{return f32((word>>8u)&255u)/255.0;}
+fn spReusedOpen(word:u32)->f32{return f32((word>>16u)&127u)/127.0;}`,
 )
 
 /**
@@ -91,24 +101,24 @@ fn spReuseAround(P:vec3f,N:vec3f,depth:f32,pixel:vec2u)->SpReuse{
 fn spReuseOf(index:u32,probe:SpProbe,pixel:vec2u,tile:vec2u)->SpReuse{
  let none=SpReuse(false,vec2u(0u),vec4f(0.0));
  if(sp.lit.z<=1u||probe.depth<=0.0){return none;}
- if(spTracedAt(tile,sp.size.w)||(reuseFlags[index]&${YOUNG_PIXELS_BIT}u)!=0u){return none;}
+ if(spTracedAt(tile,sp.lit.w)||(reuseFlags[index]&${YOUNG_PIXELS_BIT}u)!=0u){return none;}
  return spReuseAround(probe.P,probe.N,probe.depth,pixel);
 }`,
   )
 
 /**
  * WHAT A RAY OF A PROBE THAT REUSES READS (`spReuse`), the last image's gathered light before its filter at kernel binding `gather` and its probes' shares of
- * moving light at `moving`: the light the probes it names gathered in its lane's texel, by their weights over those that gathered any, with
- * the hit code of the one that weighs most and the moving share of the four (`spReusedRay`); a ray of a probe that does not reuse keeps the
+ * moving light at `moving`, their texels' extra occlusion before its filter at `open` where they keep one: the light the probes it names gathered in its lane's texel, by their weights over those that gathered any, with
+ * the hit code of the one that weighs most, their occlusion by the same weights and the moving share of the four (`spReusedRay`); a ray of a probe that does not reuse keeps the
  * light and end its trace found (`spReusedOr`).
  */
-export const spReusedRays = (gather: number, moving: number) =>
+export const spReusedRays = (gather: number, moving: number, open?: number) =>
   wgslBlock(
-    `spReusedRays(${gather}, ${moving})`,
+    `spReusedRays(${gather}, ${moving}, ${open})`,
     [SP_REUSED_HIT],
     `@group(0) @binding(${gather}) var reuseGather:texture_2d<f32>;
 @group(0) @binding(${moving}) var<storage,read> reuseMoving:array<f32>;
-struct SpReused{light:vec3f,hit:u32,}
+${open === undefined ? '' : `@group(0) @binding(${open}) var reuseOpen:texture_2d<f32>;\n`}struct SpReused{light:vec3f,hit:u32,}
 /** The light and the end word the lane \`t\` of a probe that reuses writes: those of the texel its centre lies in, which the composite copies
  *  whole into the texels whose centres lie in the lane (\`spCompositeTexel\`): a grid copied into itself, never landed again. */
 fn spReusedRay(reuse:SpReuse,t:vec2u)->SpReused{
@@ -116,7 +126,7 @@ fn spReusedRay(reuse:SpReuse,t:vec2u)->SpReused{
  let texel=(2u*t+vec2u(1u))*side/(2u*SP_TRACE);
  var light=vec3f(0.0);
  var gathered=0.0;
- var most=0.0;
+${open === undefined ? '' : ' var openness=0.0;\n'} var most=0.0;
  var code=0.0;
  var moving=0.0;
  for(var i=0u;i<4u;i++){
@@ -127,10 +137,10 @@ fn spReusedRay(reuse:SpReuse,t:vec2u)->SpReused{
   let kept=textureLoad(reuseGather,vec2i(corner*side+texel),0);
   if(kept.a<=0.0){continue;}
   light+=kept.rgb*weight;
-  gathered+=weight;
+${open === undefined ? '' : '  openness+=textureLoad(reuseOpen,vec2i(corner*side+texel),0).r*weight;\n'}  gathered+=weight;
   if(weight>most){most=weight;code=kept.a;}
  }
- return SpReused(light/max(gathered,1e-6),spReusedWord(code,moving));
+ return SpReused(light/max(gathered,1e-6),spReusedWord(code,moving,${open === undefined ? '1.0' : 'select(1.0,openness/max(gathered,1e-6),gathered>0.0)'}));
 }
 /** The light and end word the ray \`t\` writes: those its trace found (\`light\`, \`hit\`), or, its probe reusing, those of its lane's own texel,
  *  whatever its ray word. */

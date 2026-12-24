@@ -120,7 +120,7 @@ const probesKey = (shape: Pick<KernelShape, 'side' | 'gather' | 'samples'>) =>
   `${shape.side}x${shape.gather}x${shape.samples.join('x')}`
 
 /** What a kernel's key adds for the text `name` it holds only where `on`: nothing off, so the key is that of the kernel without it. */
-const variantKey = (name: string, on: boolean) => (on ? `|${name}` : '')
+export const variantKey = (name: string, on: boolean) => (on ? `|${name}` : '')
 
 /** The key of the whole shape: two shapes that agree on it share a set of kernels. */
 export const shapeKey = (shape: KernelShape) =>
@@ -198,9 +198,17 @@ const traceSources = (
   return {
     traceScreen: withList(
       sourceOf(
-        `${probes}|${march}|${shape.hierarchical}|${compaction}${variantKey('amortized', shape.amortized)}`,
-        traceScreenShader(side, samples, march, shape.hierarchical, compaction, shape.amortized),
-        traceScreenEntries(shape.amortized),
+        `${probes}|${march}|${shape.hierarchical}|${compaction}${variantKey('amortized', shape.amortized)}${variantKey('extraAo', shape.amortized && shape.extraAo)}`,
+        traceScreenShader(
+          side,
+          samples,
+          march,
+          shape.hierarchical,
+          compaction,
+          shape.amortized,
+          shape.extraAo,
+        ),
+        traceScreenEntries(shape.amortized, shape.extraAo),
         'traceScreen',
       ),
       width,
@@ -208,8 +216,16 @@ const traceSources = (
     traceScene: withList(
       {
         ...sourceOf(
-          `${probes}|${heightFog}|${shape.light}|${filterableMip}`,
-          traceSceneShader(side, samples, heightFog, [], shape.light, filterableMip),
+          `${probes}|${heightFog}|${shape.light}|${filterableMip}${variantKey('amortized', shape.amortized)}`,
+          traceSceneShader(
+            side,
+            samples,
+            heightFog,
+            [],
+            shape.light,
+            filterableMip,
+            shape.amortized,
+          ),
           traceSceneEntries(heightFog, shape.light, filterableMip),
           'traceScene',
           'traceFar',
