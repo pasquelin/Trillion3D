@@ -27,17 +27,10 @@ export function texture(width: number, height: number, fill: (x: number, y: numb
     sample: (uv: number[]) => at([Math.floor(uv[0] * width), Math.floor(uv[1] * height)]),
     /** The bilinear read at `uv`, the texels past the edge held to it, as the history's sampler. */
     bilinear: (uv: number[]) => {
-      const x = uv[0] * width - 0.5,
-        y = uv[1] * height - 0.5
-      const x0 = Math.floor(x),
-        y0 = Math.floor(y),
-        fx = x - x0,
-        fy = y - y0
-      const row = (yy: number) =>
-        at([x0, yy]).map((v, c) => v * (1 - fx) + at([x0 + 1, yy])[c] * fx)
-      const top = row(y0),
-        bottom = row(y0 + 1)
-      return top.map((v, c) => v * (1 - fy) + bottom[c] * fy)
+      const sum = texels[0].map(() => 0)
+      for (const [x, y, weight] of bilinearTexels([uv[0] * width, uv[1] * height]))
+        at([x, y]).forEach((v, c) => (sum[c] += v * weight))
+      return sum
     },
     store: (p: number[], value: Texel) => void (texels[p[1] * width + p[0]] = [...value]),
   }
