@@ -8,6 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { tablesHeld } from './queueGrowth.ts'
 import { createDagRuntimeState } from './runtime/runtimeState.ts'
+import { askVisibleCap } from './visible/visibleGrowth.ts'
 import { selectionTables } from './runtime/runtimeFace.ts'
 import { voidCuts, type DagRun } from './runtime/runtimeOps.ts'
 import type { DagResources } from './resources.ts'
@@ -81,7 +82,15 @@ test('the cut says the list asked of it till it is made or refused, a second rea
   // A readback of a cut made meanwhile, on the list in place, asks the same again.
   state.growVisible = 8
   await assert.rejects(state.pending)
-  Object.assign(resources, { visibleCap: 8 })
+  // The next readback asks again: a size the device refused is asked no more.
+  askVisibleCap(resources, state, 6)
+  const wanted = face.visibleAsked
+  assert.ok(wanted > 0)
+  state.refusedVisible = wanted
+  askVisibleCap(resources, state, 6)
+  assert.equal(face.visibleAsked, 0, 'refused: the list in place is kept')
+  state.growVisible = wanted
+  Object.assign(resources, { visibleCap: wanted })
   assert.equal(face.visibleAsked > face.visibleCap, false, 'in place: nothing more is asked')
   state.growVisible = 0
   state.growing = Promise.resolve()

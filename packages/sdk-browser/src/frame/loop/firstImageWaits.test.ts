@@ -5,7 +5,8 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { followFirstImage } from './firstImage.ts'
 import { settledRt } from './hold.fixture.ts'
-import { firstImageShown } from '../../lighting/deferred/compileLedger.ts'
+import { firstImageShown, track } from '../../lighting/deferred/compileLedger.ts'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 
 /** The longest the waits hold the first image, as `docs/RESIDENCY.md` says it. */
 const BOUND_MS = 5000
@@ -25,7 +26,17 @@ function loadedRt(t: TestContext, context = {}) {
   Object.assign(rt.diag, { engineDiagnostic: () => {} })
   /** An image entered: whether the session loads still. */
   const loading = () => (followFirstImage(rt), rt.run.initialLoad)
-  return { rt, cut, device, loading, pass: (ms: number) => void (now += ms) }
+  const pass = (ms: number) => void (now += ms)
+  /** `ms` of images entered, one every tenth of a second: whether the last loads still. */
+  const drawFor = (ms: number) => {
+    let still = true
+    for (let left = ms; left > 0; left -= 100) {
+      pass(Math.min(left, 100))
+      still = loading()
+    }
+    return still
+  }
+  return { rt, cut, device, loading, pass, drawFor }
 }
 
 // Mutants: `unread` unread, the room asked unread; each red.
@@ -78,19 +89,64 @@ test('a new cut adopted meanwhile is waited for as the first: its readback, then
 // Mutants: the time spent set back by a load, or a load's time counted; each red.
 test('a scene that loads again before the first image is waited for again, within the one bound', (t) => {
   let arriving = false
-  const { cut, loading, pass } = loadedRt(t, { arriving: () => arriving })
+  const { cut, loading, drawFor } = loadedRt(t, { arriving: () => arriving })
   Object.assign(cut, { unread: false, visibleAsked: 98 })
   assert.equal(loading(), true)
-  pass(BOUND_MS - 1)
-  assert.equal(loading(), true)
+  assert.equal(drawFor(BOUND_MS - 200), true)
   arriving = true
-  pass(BOUND_MS)
-  assert.equal(loading(), true, 'the load takes the time it takes')
+  assert.equal(drawFor(2 * BOUND_MS), true, 'the load takes the time it takes')
   arriving = false
-  pass(BOUND_MS)
   assert.equal(loading(), true, 'what it brought is waited for')
-  pass(1)
-  assert.equal(loading(), false, 'the bound: one for the opening')
+  assert.equal(drawFor(100), false, 'the bound: one for the opening')
+})
+
+// Mutant: the time between a loaded entry and a loading one left out, red: withheld for good.
+test('a scene that loads again at every other image reaches the bound too', (t) => {
+  let arriving = false
+  const { cut, loading, pass } = loadedRt(t, { arriving: () => arriving })
+  Object.assign(cut, { unread: false, visibleAsked: 98 })
+  let images = 0
+  for (; loading() && images < 400; images++) {
+    pass(100)
+    arriving = !arriving
+  }
+  assert.equal(images, (2 * BOUND_MS) / 100, 'the half of the time it was loaded')
+})
+
+// Mutant: the images unread kept past a readback, or past a load; each red: shown with holes.
+for (const between of ['a readback', 'a load'])
+  test(`meshes that join one after the other, ${between} between, are each waited for`, (t) => {
+    let arriving = false
+    const { cut, loading } = loadedRt(t, { arriving: () => arriving })
+    assert.deepEqual([loading(), loading(), loading()], [true, true, true])
+    if (between === 'a load') arriving = true
+    else Object.assign(cut, { unread: false, visibleAsked: 98 })
+    assert.equal(loading(), true)
+    arriving = false
+    Object.assign(cut, { unread: true, visibleAsked: 0 })
+    assert.equal(loading(), true, 'the roots of the next one, not read back')
+  })
+
+// Mutant: the whole gap counted, red: shown at once with a part missing.
+test('a page hidden meanwhile finds the wait where it left it', (t) => {
+  const { cut, loading, pass } = loadedRt(t)
+  Object.assign(cut, { unread: false, visibleAsked: 98 })
+  assert.equal(loading(), true)
+  pass(10 * BOUND_MS)
+  assert.equal(loading(), true)
+})
+
+// Its code landed while the rest loaded: no entry saw it on its way. Mutant: the programs waited for only past a code seen
+// on its way, red: the image kept, bare, put on screen.
+test('a program asked while the view loaded is waited for', async (t) => {
+  const { cut, device, loading } = loadedRt(t)
+  Object.assign(cut, { unread: false })
+  const compiling = createDeferred<void>()
+  track(device, compiling.promise, true, 'a water program')
+  assert.equal(loading(), true)
+  compiling.resolve()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(loading(), false)
 })
 
 // Unveiled, the images are on screen: a program asked past the view's load must hold none of them.
