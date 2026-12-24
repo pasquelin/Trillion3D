@@ -7,7 +7,7 @@
 // one ends the ray, up to three layers, as the proxy's contract says. The integral is drawn: rays from each surface met, up to
 // `BOUNCES` reflections deep, each estimate unbiased — the reference averages thousands of them.
 import { PI, TAU } from '../../../packages/math/src/constants.ts'
-import { dotVector3 } from '../../../packages/math/src/vector/vector.ts'
+import { dotVector3, length3 } from '../../../packages/math/src/vector/vector.ts'
 import { frameAround } from '../../../packages/math/src/vector/frame.ts'
 import { unit, type Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'
 import { reflect } from '../../../packages/math/src/vector/vectorTuple.fixture.ts'
@@ -71,7 +71,7 @@ function visibleNormal(v: Vec3, alpha: number, random: Random): Vec3 {
   const sine = Math.sqrt(Math.max(0, 1 - z * z))
   const h: Vec3 = [sine * Math.cos(phi) + seen[0], sine * Math.sin(phi) + seen[1], z + seen[2]]
   const stretched: Vec3 = [alpha * h[0], alpha * h[1], Math.max(0, h[2])]
-  return Math.hypot(...stretched) > 0 ? unit(stretched) : [0, 0, 1]
+  return length3(...stretched) > 0 ? unit(stretched) : [0, 0, 1]
 }
 
 /** The light the surface of normal `n` at `p` sends back along `v` (unit, toward the eye) of what reaches it, a body's of
