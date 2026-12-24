@@ -125,9 +125,18 @@ test('a ray that spends its steps in the last clipmap within a voxel of a surfac
   assert.deepEqual([low.clipmap, low.steps], [0, 3])
   assert.ok(Math.abs(low.hitTime - 21) < 1, `${low.hitTime}`)
   assert.equal(skim(40, 3).hitTime, -1)
-  assert.equal(skim(27, 256).hitTime, -1, 'with the steps to cross the clipmap it leaves it, never under the plane')
+  assert.equal(
+    skim(27, 256).hitTime,
+    -1,
+    'with the steps to cross the clipmap it leaves it, never under the plane',
+  )
   // In a clipmap before the last the ray goes on in the next, as before.
-  const on = march(build({ extents: [140, 280], sdf: plane, steps: 3 }), [-130, 27, 0], [1, 0, 0], 400)
+  const on = march(
+    build({ extents: [140, 280], sdf: plane, steps: 3 }),
+    [-130, 27, 0],
+    [1, 0, 0],
+    400,
+  )
   assert.equal(on.clipmap, 1)
 })
 
