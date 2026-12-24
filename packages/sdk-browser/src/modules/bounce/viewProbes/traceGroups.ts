@@ -137,7 +137,7 @@ const sharedSceneEntries = ({
  *  their hits and the probe cache for the rays it leaves, or, where the image casts them through the scene's triangles, the binder of that
  *  stage's groups (`tracedScene`; the probe cache's answer is `traceScene`'s second entry). */
 export function traceGroups(g: GroupParts, kernels: CastKernels) {
-  const { device, r, inputs, features, last, final, common, records } = g
+  const { device, r, inputs, features, last, common, records } = g
   const trace = { ray: r.ray, radiance: r.radiance, hit: r.hit }
   let meshScene: GPUBindGroup | undefined
   let addedScene: GPUBindGroup | undefined
@@ -159,7 +159,7 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
         ...(features.amortized && {
           ...buffers({ disocclusion: r.disocclusion, moving: r.moving }),
           historyInfo: r.info[last],
-          historyGather: r.gather[final],
+          historyGather: gatheredFirst(g),
         }),
       }),
     ),
@@ -186,8 +186,14 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
   }
 }
 
-/** The composite into the octahedron, into the first gathered texture, the spatial passes' first input (the rays read the last
- *  image's final one, `historyGather`, before it is written again). */
+/** The texture the composite writes and the spatial filter's first pass reads: the first of the two that take turns, or, where probes reuse the
+ *  last image's light, one of its own no pass writes. A probe that reuses reads it before the composite writes it again: light read filtered was
+ *  filtered again at each image of the period, and a small lamp's grew with it (#1663). With no pass, the composite's is the final one. */
+const gatheredFirst = ({ r, ranks }: GroupParts) =>
+  (ranks.length ? r.unfiltered : undefined) ?? r.gather[0]
+
+/** The composite into the octahedron, into the spatial passes' first input (`gatheredFirst`; the rays read the last image's final one,
+ *  `historyGather`, before it is written again). */
 function compositeGroup(g: GroupParts, kernels: CastKernels) {
   const { device, r, inputs, features, common, records } = g
   return groupOf(
@@ -199,7 +205,7 @@ function compositeGroup(g: GroupParts, kernels: CastKernels) {
       ray: r.ray,
       radiance: r.radiance,
       hit: r.hit,
-      gather: r.gather[0],
+      gather: gatheredFirst(g),
       blue: inputs.blue,
       ...(features.extraAo && { ao: r.extraAo[0] }),
       ...buffers({ moving: r.moving, brdf: r.brdf }),
@@ -219,7 +225,7 @@ function spatialGroups(g: GroupParts, kernels: CastKernels) {
         ...common,
         ...records,
         ...buffers({ disocclusion: r.disocclusion, moving: r.moving, pass: rank }),
-        gatherIn: r.gather[pass % 2],
+        gatherIn: pass ? r.gather[pass % 2] : gatheredFirst(g),
         gatherOut: r.gather[1 - (pass % 2)],
         blue: inputs.blue,
         ...(extraAo && { aoIn: r.extraAo[pass % 2], aoOut: r.extraAo[1 - (pass % 2)] }),

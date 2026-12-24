@@ -39,7 +39,7 @@ fn spReusedMoving(word:u32)->f32{return f32((word>>9u)&255u)/255.0;}`,
 
 /**
  * THE LIGHT A PROBE TAKES IN PLACE OF TRACING (`viewProbeAmortizedTracing`), the last image's probe records (`historyInfo`) read at kernel
- * binding `info`, the probes' disocclusion words at `flags`; its filtered radiance is `spReusedRays`'. A probe reuses where it is not its turn (`spTracedAt`), none of its pixels holds a
+ * binding `info`, the probes' disocclusion words at `flags`; the light they gathered is `spReusedRays`'. A probe reuses where it is not its turn (`spTracedAt`), none of its pixels holds a
  * history younger than the period (`YOUNG_PIXELS_BIT`, `screenData`: uncovered, or cut where its light moved), and the last image's uniform
  * probes round where its surface stood (`spMotionOf`, its own motion or the camera's) hold it: each of the four whose bilinear weight is
  * worth reading (`historyMinWeight`) stood on its plane (`exp2(scale · (distance / depth)²)` over `importanceHistoryMinWeight`, the
@@ -95,7 +95,7 @@ fn spReuseOf(index:u32,probe:SpProbe,pixel:vec2u,tile:vec2u)->SpReuse{
   )
 
 /**
- * WHAT A RAY OF A PROBE THAT REUSES READS (`spReuse`), the last image's filtered radiance at kernel binding `gather` and its probes' shares of
+ * WHAT A RAY OF A PROBE THAT REUSES READS (`spReuse`), the last image's gathered light before its filter at kernel binding `gather` and its probes' shares of
  * moving light at `moving`: the light the probes it names gathered in its lane's texel, by their weights over those that gathered any, with
  * the hit code of the one that weighs most and the moving share of the four (`spReusedRay`); a ray of a probe that does not reuse keeps the
  * light and end its trace found (`spReusedOr`).
