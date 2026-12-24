@@ -7,7 +7,7 @@ import { cutStands, type StandingCut } from './cutStands.ts'
 import { createCutOwner, MAIN_VIEW, noteCut } from './owner/cutOwner.ts'
 import { createSelectionUniforms } from '../../gpu/core/selection.ts'
 import { copySelectionUniforms } from '../../gpu/core/selectionCopy.ts'
-import { OCCLUSION_TWO_PASS } from './shader/occlusionWgsl.ts'
+import { OCCLUSION_TWO_PASS, OCCLUSION_UNASKED } from './shader/occlusionWgsl.ts'
 
 /** A main cut that stood: made and read back under `uniforms`, the last the tables ran, on `visible`. */
 function standing() {
@@ -37,6 +37,7 @@ test('the last cut stands only where cutting again would make the same lists, an
   assert.equal(cutStands(standing().cut, standing().next), true, 'the same inputs')
   const changed: [string, (s: ReturnType<typeof standing>) => void][] = [
     ['two passes', (s) => (s.next.occlusion = OCCLUSION_TWO_PASS)],
+    ['occlusion asked since', (s) => (s.next.occlusion = OCCLUSION_UNASKED)],
     ['jitter', (s) => (s.next.planes[3] += 1e-3)],
     ['render matrix', (s) => (s.next.viewProj[8] += 1e-3)],
     ['residency', (s) => s.state.residencyRevision++],
