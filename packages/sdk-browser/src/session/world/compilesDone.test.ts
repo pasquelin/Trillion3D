@@ -4,6 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { trackSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 import { compilesDone } from './compilesDone.ts'
 
 test('the wait settles once every compile in flight on the device landed, those asked meanwhile too', async () => {
@@ -23,7 +24,7 @@ test('the wait settles once every compile in flight on the device landed, those 
   // One asked while the wait waits is waited for too.
   trackSwapped(device, second.compile, 'second')
   first.land()
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  await turns(1)
   assert.equal(done, false, 'the second still in flight')
   second.land()
   await waiting

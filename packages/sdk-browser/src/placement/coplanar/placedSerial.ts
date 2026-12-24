@@ -38,7 +38,7 @@ export function rowsPlacedBy(rows: object, nodes: readonly (Object3D | undefined
 }
 
 /** Row `row` of `rows` was given another placer: its root is looked at again
- *  (`takePlacerMoved`), the number it reads with it. */
+ *  (`placerMarks`), the number it reads with it. */
 export function markPlacerMoved(rows: object, row: number) {
   const nodes = placers.get(rows)
   if (!nodes) return

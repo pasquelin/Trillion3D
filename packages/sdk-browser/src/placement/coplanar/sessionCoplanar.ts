@@ -41,7 +41,7 @@ function placedKeys(rt: WebgpuPagesRuntime, rank: number, out: Float64Array, fre
   return placedSerial(out, rootSource(root), placement?.rows, placement?.index, mesh, fresh)
 }
 
-/** The keys a root joining or seated takes, read into one pair. */
+/** Where the keys of a root joining or seated are read, for the number its node takes. */
 const keys = new Float64Array(2)
 
 /** What the detector reads of the session's roots (`CoplanarSource`). */
@@ -67,10 +67,9 @@ const drawnOver = (root: Roots[number] | undefined) =>
   !!root?.runtime && (root.pages[0]?.depthLayer ?? 0) > 0
 
 /**
- * THE SESSION'S COPLANAR LAYERS (`coplanarLayers.ts`): a placement is looked at when its root joins the session (`layOut`), ordered
- * by when its node entered the scene (`placedSerial.ts`) — a reset of the layout numbering the roots of no node again —, when a row is seated on another object (`seated`: the
- * serial of what it now draws), and when its root moves, is shown or hidden, or its object's `renderOrder` changes (`looked`); the layers that changed
- * are written into the placements' records before the cut reads them (`flushCoplanarLayers`). The primitives the detector does
+ * THE SESSION'S COPLANAR LAYERS (`coplanarLayers.ts`): a placement is looked at when its root joins the session (`layOut`), when a
+ * row is seated on another object (`seated`), and when its root moves, is shown or hidden, or its object's `renderOrder` changes
+ * (`looked`); two of equal order show the one the scene placed later (`placedSerial.ts`); the layers that changed are written into the placements' records before the cut reads them (`flushCoplanarLayers`). The primitives the detector does
  * not read — compiled ones, which carry no flat-face table yet, blended or deformed surfaces — stay on layer 0, a compiled one's
  * clusters on the layers the compiler stacked its surfaces to; lines take the deepest layer a face is drawn on, placed or
  * compiled (`drawnOver`, `compiled`), their own lifting them over every face.
@@ -79,10 +78,11 @@ function createSessionCoplanar(rt: WebgpuPagesRuntime) {
   let layers: CoplanarLayers = createCoplanarLayers(sourceOf(rt))
   let known = 0,
     compiled = 0
-  /** Root `rank` placed, or seated on another object, with the keys it was placed with. */
+  /** Root `rank` placed, or seated on another object: its node takes its number now, where it holds
+   *  none; the look reads it (`CoplanarSource.placed`). */
   const place = (rank: number) => {
     placedKeys(rt, rank, keys, true)
-    layers.place(rank, keys[0], keys[1])
+    layers.place(rank)
   }
   // The deepest layer of a primitive's own clusters, read once a primitive: its pages are shared by all its placements.
   const own = new WeakMap<readonly { depthLayer: number }[], number>()

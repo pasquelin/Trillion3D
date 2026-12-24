@@ -26,12 +26,9 @@ test('the placement the scene placed later is one layer up, though its root join
     world: () => translationList(0, 0, 0),
     order: () => 0,
     drawnOver: () => false,
+    placed: (r, out) => placedSerial(out, nodes[r]),
   })
-  const keys = new Float64Array(2)
-  nodes.forEach((node, r) => {
-    placedSerial(keys, node)
-    layers.place(r, keys[0], keys[1])
-  })
+  nodes.forEach((_, r) => layers.place(r))
   layers.flush(() => {})
   assert.deepEqual([layers.layerOf(0), layers.layerOf(1)], [1, 0])
 })
