@@ -5,10 +5,10 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { raysShader } from './importanceWgsl.ts'
 import { compositeShader } from './compositeWgsl.ts'
 
-export const SIDE = 8
+const SIDE = 8
 export const RAYS = SIDE * SIDE
 /** The least probability traced (`viewProbeMinPdfToTrace`): a texel under it is the merges', none of the guided rays'. */
-export const MIN_PDF = 0.005
+const MIN_PDF = 0.005
 
 type Guided = {
   spGuidedRay: (lane: number, count: number, xi: number) => number
@@ -22,12 +22,8 @@ type Guided = {
 type Place = { coord: number[]; mip: number; guided: number; adds: boolean; asked: boolean }
 type Composite = {
   spRayLight: (radiance: number[], share: number, guided: number) => number[]
-  spRayPlace: (word: number, hitWord: number, t: number[]) => Place
+  spRayPlace: (word: number, t: number[]) => Place
 }
-/** An end word of a ray that met a surface a metre off, and the bit of a reused probe's (`SP_HIT_REUSED`). */
-const HIT = 0x3f800000
-const REUSED = 0x80000000
-
 /** The importance's probability of each texel: a bright patch, a dim floor, a few under the least probability, a row no pixel asks. */
 export const PDF = Array.from({ length: RAYS }, (_, t) => {
   const x = t % SIDE,
@@ -79,20 +75,14 @@ export function guidedProbe(pdf: readonly number[], maxRay: number) {
   )
   /** One image of `count` rays at the strata's offset `xi`, the light along texel `t` `radiance(t)`, as the composite places them
    *  (`spRayPlace`): the light each texel gathers, whether it counts as gathered (a ray fell in it, or its lane's word says it is asked),
-   *  each ray's added light. A probe that reuses (`kept`: the texels the last image gathered) writes each lane its own texel's light. */
-  const image = (
-    count: number,
-    xi: number,
-    radiance: (t: number) => number,
-    kept?: readonly boolean[],
-  ) => {
+   *  each ray's added light. */
+  const image = (count: number, xi: number, radiance: (t: number) => number) => {
     const value = new Array<number>(RAYS).fill(0)
     const landed = new Array<boolean>(RAYS).fill(false)
     const added: number[] = []
     for (let lane = 0; lane < RAYS; lane++) {
       const word = g.spGuidedRay(lane, count, xi)
-      const hit = kept ? (REUSED | (kept[lane] ? HIT : 0)) >>> 0 : HIT
-      const place = c.spRayPlace(word, hit, [lane % SIDE, Math.floor(lane / SIDE)])
+      const place = c.spRayPlace(word, [lane % SIDE, Math.floor(lane / SIDE)])
       if (place.asked) landed[lane] = true
       if (!place.adds) continue
       const top = place.mip === SIDE

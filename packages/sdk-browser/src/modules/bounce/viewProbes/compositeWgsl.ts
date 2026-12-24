@@ -1,4 +1,4 @@
-import { SP_RAY_WEIGHT } from './guidedWgsl.ts'
+import { SP_ASKED_HIT, SP_RAY_WEIGHT } from './guidedWgsl.ts'
 import { SP_REUSED_HIT } from './reuseWgsl.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
@@ -56,9 +56,11 @@ const OWN_RAY = ` let word=textureLoad(rayWords,at,0).r;
  if(strongest>spMaxRay()){lighting*=spMaxRay()/strongest;}
 `
 
-/** The same where a ray may be a reused probe's or a guided one (`KernelShape.amortized`, `KernelShape.guided`). */
+/** The same where a ray may be a guided one, or its probe reuse the last image's light (`KernelShape.amortized`, `KernelShape.guided`): a
+ *  reused ray lands nowhere, its texels copy it (`spTexelLight`). */
 const PLACED_RAY = ` let hitWord=textureLoad(hitIn,at,0).r;
- let place=spRayPlace(textureLoad(rayWords,at,0).r,hitWord,t);
+ if(spHitReused(hitWord)){return;}
+ let place=spRayPlace(textureLoad(rayWords,at,0).r,t);
  if(place.asked){spGatheredAsked(t);}
  if(!place.adds){return;}
  let coord=place.coord;
@@ -74,28 +76,35 @@ fn spRayLight(radiance:vec3f,share:f32,guided:f32)->vec3f{
  if(strongest>spMaxRay()){lighting*=spMaxRay()/strongest;}
  return lighting;
 }
-/** Where the ray of lane \`t\` lands and what it weighs (\`SpRayPlace\`), from its ray word \`word\` and its end \`hitWord\`: the texel and the
- *  grid the importance names (\`spRayCoord\`, \`spRayMip\`), the lane's own at the probe's resolution with none, and a reused probe's ray
- *  (\`SP_HIT_REUSED\`) its lane's own whatever the word says; its guided weight (\`spRayWeight\`, one for any other); whether it adds light —
- *  not a ray cast nowhere (\`SP_RAY_NONE\`, a direction no pixel asks), nor a reused one the last image gathered none for —; and whether the
- *  lane's texel is a guided probe's asked one (\`SP_RAY_ASKED\`), gathered at zero where no ray fell in it. */
+/** Where the ray of lane \`t\` lands and what it weighs (\`SpRayPlace\`), from its ray word \`word\`: the texel and the grid the importance names
+ *  (\`spRayCoord\`, \`spRayMip\`), the lane's own at the probe's resolution with none; its guided weight (\`spRayWeight\`, one for any other);
+ *  whether it adds light, not a ray cast nowhere (\`SP_RAY_NONE\`, a direction no pixel asks); and whether the lane's texel is a guided
+ *  probe's asked one (\`SP_RAY_ASKED\`), gathered at zero where no ray fell in it. */
 struct SpRayPlace{coord:vec2u,mip:f32,guided:f32,adds:bool,asked:bool,}
-fn spRayPlace(word:u32,hitWord:u32,t:vec2u)->SpRayPlace{
- let reused=spHitReused(hitWord);
- let imported=spFlag(SP_FLAG_IMPORTANCE)&&!reused;
- let adds=select(!(imported&&spRayNone(word)),(hitWord&0x7ffffffeu)!=0u,reused);
+fn spRayPlace(word:u32,t:vec2u)->SpRayPlace{
+ let imported=spFlag(SP_FLAG_IMPORTANCE);
  let mip=f32(select(SP_TRACE,spRayMip(spRayLevel(word),SP_TRACE),imported));
- return SpRayPlace(select(t,spRayCoord(word),imported),mip,select(1.0,spRayWeight(word),imported),adds,imported&&spRayAsked(word));
+ return SpRayPlace(select(t,spRayCoord(word),imported),mip,select(1.0,spRayWeight(word),imported),!(imported&&spRayNone(word)),imported&&spRayAsked(word));
 }
-/** The gather texels of the trace texel \`t\`, counted as gathered (\`SP_RAY_ASKED\`): at zero light where no ray fell in them. */
+/** What a texel's gathered word says where rays are placed: asked (\`SP_RAY_ASKED\`), at zero light where no ray fell in it, and a ray fell in it. */
+const SP_ASKED:u32=1u;
+const SP_LANDED:u32=2u;
+/** The gather texels of the trace texel \`t\`, asked. */
 fn spGatheredAsked(t:vec2u){
  let span=max(SP_GATHER/SP_TRACE,1u);
  let first=t*SP_GATHER/SP_TRACE;
  for(var y=0u;y<span;y++){
-  for(var x=0u;x<span;x++){atomicStore(&accumulated[((first.y+y)*SP_GATHER+first.x+x)*${ACCUMULATED}u+3u],1u);}
+  for(var x=0u;x<span;x++){atomicOr(&accumulated[((first.y+y)*SP_GATHER+first.x+x)*${ACCUMULATED}u+3u],SP_ASKED);}
  }
 }
+/** The units a ray's moving weight is summed in over the probe (\`movingBytes\`), in texels: 256 rays of 1024 texels each at most, under 2³². */
+const SP_MOVING_UNITS:f32=4096.0;
 `
+
+/** What a ray that moves adds to the share of moving light: to its texel's, or, placed, to its probe's, by its guided weight too — a guided
+ *  ray stands for the texels no ray fell in, which its own texel, held to one, could not tell. */
+const OWN_MOVING = ` atomicAdd(&accumulated[base+${MOVING_WORD}u],select(0u,u32(weight*share),spHitMoves(hitWord)));`
+const PLACED_MOVING = ` if(spHitMoves(hitWord)){atomicAdd(&movingBytes,u32(min(weight*place.guided,f32(SP_TEXELS))*SP_MOVING_UNITS));}`
 
 /**
  * One ray of a probe added to the texel of its octahedron it lands in (`spCompositeRay`): held to `maxRayIntensity`, weighed by the
@@ -111,7 +120,9 @@ fn spGatheredAsked(t:vec2u){
 const spCompositeRay = (placed: boolean) =>
   wgslBlock(
     `SP_COMPOSITE_RAY${placed ? '(placed)' : ''}`,
-    placed ? [unpackLight, SP_HORIZON, SP_REUSED_HIT, SP_RAY_WEIGHT] : [unpackLight, SP_HORIZON],
+    placed
+      ? [unpackLight, SP_HORIZON, SP_REUSED_HIT, SP_RAY_WEIGHT, SP_ASKED_HIT]
+      : [unpackLight, SP_HORIZON],
     `const SP_ACCUMULATED_WORDS:u32=SP_TEXELS*${ACCUMULATED}u;
 ${placed ? RAY_PLACE : ''}@group(0) @binding(${C.pixels}) var<storage,read> probePixels:array<u32>;
 @group(0) @binding(${C.ray}) var rayWords:texture_2d<u32>;
@@ -131,11 +142,112 @@ ${placed ? PLACED_RAY : OWN_RAY} let tile=spProbeTile(index,probePixels[index]);
  atomicAdd(&accumulated[base],fixed.x);
  atomicAdd(&accumulated[base+1u],fixed.y);
  atomicAdd(&accumulated[base+2u],fixed.z);
- atomicStore(&accumulated[base+3u],1u);
+ ${placed ? 'atomicOr(&accumulated[base+3u],SP_LANDED);' : 'atomicStore(&accumulated[base+3u],1u);'}
  atomicMin(&accumulated[base+${HIT_WORD}u],bitcast<u32>(spHitDistance(hitWord)));
- atomicAdd(&accumulated[base+${MOVING_WORD}u],select(0u,u32(weight*share),spHitMoves(hitWord)));
+${placed ? PLACED_MOVING : OWN_MOVING}
 }`,
   )
+
+/** How near a texel's nearest hit lies, as the extra ambient occlusion keeps it, of its distance. */
+const NEAR = 'pow(saturate(nearest/sp.screen.z),sp.screen.w)'
+
+/** A texel's light and nearest hit from its rays composited (`light`, `nearest`: under zero, none fell), its code and its occlusion. */
+const OWN_TEXEL = (extraAo: boolean) => `  let base=texelLane*${ACCUMULATED}u;
+  let unscale=spMaxRay()*(f32(SP_RAYS)/4294967295.0);
+  let light=vec3f(f32(atomicLoad(&accumulated[base])),f32(atomicLoad(&accumulated[base+1u])),f32(atomicLoad(&accumulated[base+2u])))*unscale;
+  let e=spTargetDither(texel,0);
+  let nearest=select(-1.0,bitcast<f32>(atomicLoad(&accumulated[base+${HIT_WORD}u])),atomicLoad(&accumulated[base+3u])>0u);
+  out=vec4f(spQuantize(light,e),spHitCode(nearest));
+${extraAo ? `  ao=select(1.0,${NEAR},nearest>=0.0);\n` : ''}`
+
+/** The same where rays are placed (`spTexelEnd`, `spTexelLight`): a texel asked that no ray fell in names no hit (`SP_ASKED_CODE`), and takes
+ *  the mean occlusion of its probe's texels that do. */
+const PLACED_TEXEL = (extraAo: boolean) => `  let end=spTexelEnd(atlas,texelLane);
+  out=vec4f(spQuantize(spTexelLight(atlas,texelLane),spTargetDither(texel,0)),end.code);
+${
+  extraAo
+    ? `  if(end.nearest>=0.0){ao=spTexelNear(end.nearest);}
+  else if(end.code>0.0&&atomicLoad(&nearCount)>0u){ao=f32(atomicLoad(&nearSum))/(f32(atomicLoad(&nearCount))*SP_NEAR_UNITS);}\n`
+    : ''
+}`
+
+/** What the placed texels read (`PLACED_TEXEL`). */
+const placedTexels = (
+  extraAo: boolean,
+) => `/** A texel's code of its nearest hit and that hit's distance, under zero where it has none. */
+struct SpTexelEnd{code:f32,nearest:f32,}
+/** The place in the trace of the lane whose texel holds the centre of the gather's texel \`texelLane\` of the probe at \`atlas\`. */
+fn spTexelTrace(atlas:vec2u,texelLane:u32)->vec2i{
+ let own=vec2u(texelLane%SP_GATHER,texelLane/SP_GATHER);
+ return vec2i(atlas*SP_TRACE+(2u*own+vec2u(1u))*SP_TRACE/(2u*SP_GATHER));
+}
+/** The end of the texel \`texelLane\`: the last image's code as it stood where its probe reuses (\`spReusedCode\`), else its rays' nearest
+ *  hit's, two at least, \`SP_ASKED_CODE\` where it is asked and none fell in it. */
+fn spTexelEnd(atlas:vec2u,texelLane:u32)->SpTexelEnd{
+ let word=textureLoad(hitIn,spTexelTrace(atlas,texelLane),0).r;
+ if(spHitReused(word)){
+  let code=spReusedCode(word);
+  return SpTexelEnd(code,select(-1.0,spHitFromCode(code),code>SP_ASKED_CODE));
+ }
+ let base=texelLane*${ACCUMULATED}u;
+ let held=atomicLoad(&accumulated[base+3u]);
+ if((held&SP_LANDED)==0u){return SpTexelEnd(select(0.0,SP_ASKED_CODE,held!=0u),-1.0);}
+ let nearest=bitcast<f32>(atomicLoad(&accumulated[base+${HIT_WORD}u]));
+ return SpTexelEnd(max(spHitCode(nearest),SP_ASKED_CODE+1.0),nearest);
+}
+/** The light of the texel \`texelLane\`: its rays' sum, or, its probe reusing, the copy its lane read, never landed again. Landed by the tile's
+ *  noise, two copies fell in one texel and none in the next, a hole the filter filled: a still view brightened at each image. */
+fn spTexelLight(atlas:vec2u,texelLane:u32)->vec3f{
+ let at=spTexelTrace(atlas,texelLane);
+ if(spHitReused(textureLoad(hitIn,at,0).r)){return unpackLight(textureLoad(radianceIn,at,0).r);}
+ let base=texelLane*${ACCUMULATED}u;
+ return vec3f(f32(atomicLoad(&accumulated[base])),f32(atomicLoad(&accumulated[base+1u])),f32(atomicLoad(&accumulated[base+2u])))*(spMaxRay()*(f32(SP_RAYS)/4294967295.0));
+}
+/** The share of moving light of the probe at \`atlas\`: its rays' weights over its texels, or, reusing, the last image's. */
+fn spPlacedMoving(atlas:vec2u)->f32{
+ let word=textureLoad(hitIn,vec2i(atlas*SP_TRACE),0).r;
+ if(spHitReused(word)){return spReusedMoving(word);}
+ return round(saturate(f32(atomicLoad(&movingBytes))/(SP_MOVING_UNITS*f32(SP_TEXELS)))*255.0)/255.0;
+}
+${
+  extraAo
+    ? `/** The occlusion of the probe's texels that name a hit, summed, and their count. */
+var<workgroup> nearSum:atomic<u32>;
+var<workgroup> nearCount:atomic<u32>;
+const SP_NEAR_UNITS:f32=65535.0;
+fn spTexelNear(nearest:f32)->f32{return ${NEAR};}
+/** The texel \`texelLane\` of the probe at \`atlas\` added to them. */
+fn spCountNear(atlas:vec2u,texelLane:u32){
+ let end=spTexelEnd(atlas,texelLane);
+ if(end.nearest<0.0){return;}
+ atomicAdd(&nearSum,u32(spTexelNear(end.nearest)*SP_NEAR_UNITS));
+ atomicAdd(&nearCount,1u);
+}
+`
+    : ''
+}`
+
+const TEXEL_MOVING = `/** The byte of moving light of the probe's texel \`texelLane\`, its rays composited: above zero where one of them met what moves. */
+fn spTexelMoving(texelLane:u32)->f32{
+ return round(saturate(f32(atomicLoad(&accumulated[texelLane*${ACCUMULATED}u+${MOVING_WORD}u]))*(f32(SP_RAYS)/4294967295.0))*255.0);
+}
+`
+
+/** The probe's share of moving light between its rays and its texels: the bytes of its texels summed, their mean; or, placed, its own
+ *  (`spPlacedMoving`), with its near hits summed where it keeps the extra occlusion. */
+const OWN_SHARE = ` // The probe's moving bytes, summed over its texels: their mean is its share of moving light.
+ for(var texelLane=lane;texelLane<SP_TEXELS;texelLane+=SP_RAYS){atomicAdd(&movingBytes,u32(spTexelMoving(texelLane)));}
+ workgroupBarrier();
+ if(lane==0u){probeMoving[index]=select(0.0,select(round(f32(atomicLoad(&movingBytes))/f32(SP_TEXELS))/255.0,1.0,spFlag(SP_FLAG_FORCE_MOVING)),valid);}
+`
+const PLACED_SHARE = (extraAo: boolean) => `${
+  extraAo
+    ? ` if(valid){for(var texelLane=lane;texelLane<SP_TEXELS;texelLane+=SP_RAYS){spCountNear(atlas,texelLane);}}
+ workgroupBarrier();
+`
+    : ''
+} if(lane==0u){probeMoving[index]=select(0.0,select(spPlacedMoving(atlas),1.0,spFlag(SP_FLAG_FORCE_MOVING)),valid);}
+`
 
 /**
  * THE COMPOSITE: a probe's traced rays gathered into its octahedron of `G × G` texels, the filter's (`G` the gather's side, the
@@ -155,23 +267,13 @@ const spComposite = (extraAo: boolean, placed: boolean) =>
     `@group(0) @binding(${C.gather}) var gatherOut:texture_storage_2d<${F.gather},write>;
 ${extraAo ? `@group(0) @binding(${C.ao}) var aoOut:texture_storage_2d<${F.extraAo},write>;\n` : ''}@group(0) @binding(${C.moving}) var<storage,read_write> probeMoving:array<f32>;
 var<workgroup> movingBytes:atomic<u32>;
-/** The byte of moving light of the probe's texel \`texelLane\`, its rays composited: above zero where one of them met what moves. */
-fn spTexelMoving(texelLane:u32)->f32{
- return round(saturate(f32(atomicLoad(&accumulated[texelLane*${ACCUMULATED}u+${MOVING_WORD}u]))*(f32(SP_RAYS)/4294967295.0))*255.0);
-}
-/** The texel \`texelLane\` of the probe at \`atlas\` written from its rays composited, the probe \`valid\` (on a lit surface). */
+${placed ? placedTexels(extraAo) : TEXEL_MOVING}/** The texel \`texelLane\` of the probe at \`atlas\` written from its rays composited, the probe \`valid\` (on a lit surface). */
 fn spCompositeTexel(atlas:vec2u,texelLane:u32,valid:bool){
  let own=vec2u(texelLane%SP_GATHER,texelLane/SP_GATHER);
  let texel=atlas*SP_GATHER+own;
  var out=vec4f(0.0,0.0,0.0,255.0);
 ${extraAo ? ' var ao=1.0;\n' : ''} if(valid){
-  let base=texelLane*${ACCUMULATED}u;
-  let unscale=spMaxRay()*(f32(SP_RAYS)/4294967295.0);
-  let light=vec3f(f32(atomicLoad(&accumulated[base])),f32(atomicLoad(&accumulated[base+1u])),f32(atomicLoad(&accumulated[base+2u])))*unscale;
-  let e=spTargetDither(texel,0);
-  let nearest=select(-1.0,bitcast<f32>(atomicLoad(&accumulated[base+${HIT_WORD}u])),atomicLoad(&accumulated[base+3u])>0u);
-  out=vec4f(spQuantize(light,e),spHitCode(nearest));
-${extraAo ? '  ao=select(1.0,pow(saturate(nearest/sp.screen.z),sp.screen.w),nearest>=0.0);\n' : ''} }
+${placed ? PLACED_TEXEL(extraAo) : OWN_TEXEL(extraAo)} }
  textureStore(gatherOut,vec2i(texel),out);
 ${extraAo ? ' textureStore(aoOut,vec2i(texel),vec4f(spExtraAoStored(ao),0.0,0.0,0.0));\n' : ''}}
 @compute @workgroup_size(SP_TRACE,SP_TRACE)
@@ -183,17 +285,13 @@ fn composite(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index)
   for(var word=0u;word<${ACCUMULATED}u;word++){atomicStore(&accumulated[texelLane*${ACCUMULATED}u+word],0u);}
   atomicStore(&accumulated[texelLane*${ACCUMULATED}u+${HIT_WORD}u],bitcast<u32>(SP_PROBE_MAX_HIT));
  }
- if(lane==0u){atomicStore(&movingBytes,0u);}
+ if(lane==0u){atomicStore(&movingBytes,0u);${placed && extraAo ? 'atomicStore(&nearSum,0u);atomicStore(&nearCount,0u);' : ''}}
  let valid=spProbeOrDead(atlas).depth>0.0;
  spFillHorizon(index,valid,lane);
  workgroupBarrier();
  if(valid){spCompositeRay(atlas,index,t);}
  workgroupBarrier();
- // The probe's moving bytes, summed over its texels: their mean is its share of moving light.
- for(var texelLane=lane;texelLane<SP_TEXELS;texelLane+=SP_RAYS){atomicAdd(&movingBytes,u32(spTexelMoving(texelLane)));}
- workgroupBarrier();
- if(lane==0u){probeMoving[index]=select(0.0,select(round(f32(atomicLoad(&movingBytes))/f32(SP_TEXELS))/255.0,1.0,spFlag(SP_FLAG_FORCE_MOVING)),valid);}
- for(var texelLane=lane;texelLane<SP_TEXELS;texelLane+=SP_RAYS){spCompositeTexel(atlas,texelLane,valid);}
+${placed ? PLACED_SHARE(extraAo) : OWN_SHARE} for(var texelLane=lane;texelLane<SP_TEXELS;texelLane+=SP_RAYS){spCompositeTexel(atlas,texelLane,valid);}
 }`,
   )
 

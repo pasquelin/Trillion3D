@@ -218,8 +218,12 @@ the kernels are other programs where one is on (`KernelShape.amortized`, `Kernel
   `viewProbeAmortizedTracingPeriod` (4), in an ordered dither. The others read the light the last
   image's probes hold where their surface stood (`reuseWgsl.ts`). A probe is traced out of its turn
   where one of its pixels holds a history younger than the period: it was uncovered, or its light
-  changed. A probe is also traced where the last image's probes stand on another plane.
+  changed. A probe is also traced where the last image's probes stand on another plane. The period is
+  held to the images a pixel's light is held over. A reused light is copied texel for texel, with its
+  hit's code and its probe's share of moving light: it never lands again by the noise.
 - `viewProbeGuidedRays` (`false`, with `viewProbeImportanceSampling`): a probe traces
   `viewProbeGuidedRayShare` of its rays (0.5), drawn where the last image's light comes from and
   weighed by the inverse of their probability (`guidedWgsl.ts`). A pixel's history holds more
-  frames by the same ratio, so the image keeps its count of rays.
+  frames by the same ratio, so the image keeps its count of rays. The near occlusion, which spares
+  no ray, keeps its own count (`occlusionFramesAccumulated`). A texel no ray fell in counts as dark,
+  and names no hit (`SP_ASKED_CODE`).

@@ -157,7 +157,7 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
         flags: inputs.flags,
         blue: inputs.blue,
         ...(features.amortized && {
-          ...buffers({ disocclusion: r.disocclusion }),
+          ...buffers({ disocclusion: r.disocclusion, moving: r.moving }),
           historyInfo: r.info[last],
           historyGather: r.gather[final],
         }),

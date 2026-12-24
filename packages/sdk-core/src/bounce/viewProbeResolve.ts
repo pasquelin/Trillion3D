@@ -262,18 +262,21 @@ const guidedRaysOf = (values: ViewProbeValues, casts: boolean, rays: number) =>
     : 0
 
 /** The share of the probes an image traces (`tracePeriod`: none of it in the exact reference, whose values turn the importance sampling
- *  off), the rays guided of the `tracing²` a probe owns, and the frames a pixel's history holds at the update speed's `speed`, raised by the
- *  rays over those guided. */
+ *  off), the rays guided of the `tracing²` a probe owns, and the frames a pixel's history holds at the update speed's `speed`: its
+ *  occlusion's as asked, its light's raised by the rays over those guided. The period is held to the light's: a probe is traced at once
+ *  while a pixel of its holds fewer images than the period, which a longer one would make every probe, at every image. */
 function sharesOf(values: ViewProbeValues, casts: boolean, tracing: number, speed: number) {
   const rays = tracing * tracing
   const guidedRays = guidedRaysOf(values, casts, rays)
-  const frames = (values.viewProbeMaxFramesAccumulated * speed * rays) / (guidedRays || rays)
+  const asked = values.viewProbeMaxFramesAccumulated * speed
+  const maxFramesAccumulated = Math.max(1, Math.round((asked * rays) / (guidedRays || rays)))
+  const amortized = casts && !values.viewProbeExactMode && values.viewProbeAmortizedTracing
   return {
-    maxFramesAccumulated: Math.max(1, Math.round(frames)),
-    tracePeriod:
-      casts && !values.viewProbeExactMode && values.viewProbeAmortizedTracing
-        ? values.viewProbeAmortizedTracingPeriod
-        : 1,
+    maxFramesAccumulated,
+    occlusionFramesAccumulated: Math.max(1, Math.round(asked)),
+    tracePeriod: amortized
+      ? Math.min(values.viewProbeAmortizedTracingPeriod, maxFramesAccumulated)
+      : 1,
     guidedRays,
   }
 }

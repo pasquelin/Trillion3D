@@ -304,7 +304,7 @@ export const VIEW_PROBE_FLAGS = {
  * (`viewProbeScreenTracesHairBias`, `x`), none (`y`), and the extra ambient
  * occlusion's furthest hit, metres, and exponent (`z`, `w`); `leak`, the sky light's share that leaks onto the surfaces the rays find, by channel (`xyz`), and the
  * roughness it is read at (`w`); `frames`, the frame indices the noise of three families of passes is drawn at, which a fixed index may move apart: the view probes'
- * gather state (`x`: the probes' screen trace, the near occlusion and the words' dither), none (`y`) and the stochastic
+ * gather state (`x`: the probes' screen trace, the near occlusion and the words' dither), the images the near occlusion is held over where guided rays lengthen the light's (`y`, `settledFrames`: zero else) and the stochastic
  * lighting's (`z`: the pixels' history test and the occlusion texel each reads) and, in `w`, the least lanes of a subgroup that must still be marching for the screen trace of a ray to go on (`viewProbeScreenTracesMinimumOccupancy`); `traced`, the numbers of the rays cast through the scene's triangles in
  * metres (`viewProbeHardwareRayTracingBias`, `…NormalBias`, `…HairBias`, then the pull-back bias); `tracedHit`, what a hit of
  * theirs is read with (the imprints' depth bias and the nearest hit that lights anything, centimetres), the way a ray

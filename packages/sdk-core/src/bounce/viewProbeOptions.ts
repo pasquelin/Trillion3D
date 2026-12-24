@@ -1281,8 +1281,10 @@ export type ViewProbeSettings = LevelKnobs & {
   gatherResolution: number
   /** The passes of the spatial filter: none where it is off or its kernel is. */
   spatialFilterPasses: number
-  /** The frames a pixel's history holds at most, scaled by the update speed. */
+  /** The frames a pixel's light is held over at most, scaled by the update speed, and by the rays the guided ones spare. */
   maxFramesAccumulated: number
+  /** The frames its near occlusion is held over at most, scaled by the update speed alone: it traces as many rays, guided or not. */
+  occlusionFramesAccumulated: number
   /** Whether the near occlusion is searched and applied. */
   occlusion: boolean
   /** The reduction the integration of the probes runs at (`viewProbeIntegrateDownsampleFactor`), 1 or 2: the pixels of the image over a texel of it. */
