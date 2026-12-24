@@ -179,23 +179,30 @@ export function reflectionMeshesOf(
   return meshStageOf(rt, device, encoder, traced.meshes, kernel.opaque, trace, viewProjection, rays)
 }
 
+/** What the front surface's stage reads of a view's reflections: whether this image traces a front surface, and the list of its rays. */
+interface FrontRays {
+  device: GPUDevice
+  frame: { front?: unknown }
+  front: { grids: { meshRays?: GPUBuffer } }
+}
+
 /** The front surface's run of each opaque run, written over at each image: nothing made once warm. */
 const frontRuns = new WeakMap<MeshStageRun, MeshStageRun>()
 
 /**
  * THE MESHES' FIELDS STAGE OF THIS IMAGE's FRONT REFLECTIONS, the panes' (`opaque` the opaque surface's run of the image, `reflectionMeshesOf`): the same grid and
- * group 2, the front kernels (`ReflectionMeshKernels.front`) over the list of the front surface's rays `rays`; none while the opaque surface's stage does not run, the
+ * group 2, the front kernels (`ReflectionMeshKernels.front`) over the list of the front surface's rays; none on an image that traces no front surface, while the opaque surface's stage does not run, the
  * scene stage of the front surface is off (`frontSceneTraces`) or the front kernels are not compiled yet, its rays then marched through the field alone.
  */
 export function reflectionFrontMeshesOf(
   rt: Pick<WebgpuPagesRuntime, 'run'>,
-  device: GPUDevice,
+  { device, frame, front }: FrontRays,
   stages: { layouts: TraceLayouts },
   settings: Pick<ReflectionSettings, 'frontSceneTraces'>,
   opaque: MeshStageRun | undefined,
-  rays: GPUBuffer | undefined,
 ): MeshStageRun | undefined {
-  if (!opaque || !rays || !settings.frontSceneTraces) return undefined
+  const rays = front.grids.meshRays
+  if (!frame.front || !opaque || !rays || !settings.frontSceneTraces) return undefined
   const kernel = kernels.get(stages.layouts)?.front()
   if (!kernel?.started(rt.run.gate)) return undefined
   const [written, read] = reflectionMeshLists(stages.layouts, device, rays)!
