@@ -80,18 +80,10 @@ export const amortized = () =>
   drawn({
     'period 4': AMORTIZED,
     'period 10': { ...AMORTIZED, viewProbeAmortizedTracingPeriod: 10 },
-    // The longest a page may ask, held to the history's images: fifteen of them here, the most a pixel's count tells.
+    // The longest a page may ask, with a history as long: the period is held to it.
     'period 16': {
       ...AMORTIZED,
       viewProbeAmortizedTracingPeriod: 16,
       viewProbeMaxFramesAccumulated: 16,
     },
-  })
-
-/** The rays guided, alone and with that share. */
-export const guided = () =>
-  drawn({
-    'guided, every ray': { viewProbeGuidedRays: true, viewProbeGuidedRayShare: 1 },
-    guided: { viewProbeGuidedRays: true },
-    both: { ...AMORTIZED, viewProbeGuidedRays: true },
   })

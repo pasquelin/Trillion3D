@@ -1,7 +1,6 @@
-// The view probes' kernels that trace a share of the probes (`viewProbeAmortizedTracing`) or fewer rays guided by the light
-// (`viewProbeGuidedRays`), and the history update that reads its validity by one tap (`temporalHistoryValidityBilinear`), compile and make
-// a pipeline of every entry on the machine's device: each is a program only a page that turns its setting on compiles, so no other proof
-// meets it. The proof can fail: a copy whose guided sums cross a barrier in one column of threads alone must be refused. (#1663)
+// The view probes' kernels that trace a share of the probes (`viewProbeAmortizedTracing`), and the history update that reads its validity by one tap
+// (`temporalHistoryValidityBilinear`), compile and make a pipeline of every entry on the machine's device: each is a program only a page that turns
+// its setting on compiles. The proof can fail: a copy whose composite crosses a barrier in one thread alone must be refused. (#1663)
 //
 //   node bench/dawn/proofs.ts tests/gpu/bounce/trace-shares-compile.gpu.ts
 import test from 'node:test'
@@ -21,13 +20,7 @@ const LEVELS = ['high', 'ultra', 'cinematic'] as const
 const EXTRA = { viewProbeExtraAmbientOcclusion: true }
 const SETTINGS = {
   amortized: { viewProbeAmortizedTracing: true },
-  guided: { viewProbeGuidedRays: true },
-  both: { viewProbeAmortizedTracing: true, viewProbeGuidedRays: true },
-  'both, extra occlusion': {
-    viewProbeAmortizedTracing: true,
-    viewProbeGuidedRays: true,
-    ...EXTRA,
-  },
+  'amortized, extra occlusion': { viewProbeAmortizedTracing: true, ...EXTRA },
 }
 
 const sourcesOf = (viewProbes: (typeof LEVELS)[number], options = {}) =>
@@ -71,22 +64,22 @@ test('every kernel the probes’ shares change, and the update of one validity t
     entries: ['resolve'],
   }
   const { adapter, verdicts, uncaptured } = await compiled([...probes, oneTap])
-  // Four kernels of the amortized trace, five of the guided rays, seven of both, with the extra occlusion or not, a level.
-  assert.equal(verdicts.length, LEVELS.length * (4 + 5 + 7 + 7) + 1)
+  // Four kernels of the amortized trace, with the extra occlusion or not, a level.
+  assert.equal(verdicts.length, LEVELS.length * (4 + 4) + 1)
   for (const { name, errors } of verdicts) assert.deepEqual(errors, [], name)
   assert.deepEqual(uncaptured, [])
   console.log(JSON.stringify({ adapter, programs: verdicts.length }))
 })
 
-test('a guided draw whose barrier only some threads meet is refused', async () => {
-  const guided = probes.find(({ name }) => name === 'high guided rays')!
-  const from = ' for(var stride=1u;stride<SP_RAYS;stride*=2u){\n  workgroupBarrier();'
-  assert.ok(guided.code.includes(from), 'the barrier of the guided sums')
-  const code = guided.code.replace(
+test('a composite whose barrier only some threads meet is refused', async () => {
+  const composite = probes.find(({ name }) => name === 'high amortized composite')!
+  const from = ' workgroupBarrier();\n if(valid){spCompositeRay('
+  assert.ok(composite.code.includes(from), 'the barrier before the rays land')
+  const code = composite.code.replace(
     from,
     from.replace('workgroupBarrier();', 'if(lane==0u){workgroupBarrier();}'),
   )
-  expectGpuErrors(/ShaderModule(Descriptor)? "+high guided rays"+/)
-  const { verdicts } = await compiled([{ ...guided, code }])
+  expectGpuErrors(/ShaderModule(Descriptor)? "+high amortized composite"+/)
+  const { verdicts } = await compiled([{ ...composite, code }])
   assert.ok(verdicts[0].errors.length > 0, 'refused')
 })

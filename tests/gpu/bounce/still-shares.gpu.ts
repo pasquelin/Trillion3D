@@ -8,4 +8,4 @@ import test from 'node:test'
 import { assertStillShares } from './stillShares.fixture.ts'
 
 test('a still view keeps its bounced light and its grain, the probes traced a share an image', () =>
-  assertStillShares('amortized', 'off'))
+  assertStillShares('amortized'))

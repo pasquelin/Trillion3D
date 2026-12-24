@@ -17,7 +17,7 @@ import {
   VIEW_PROBE_FORMATS as F,
   bindingTable,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
-import { settledFrames, spYoungTiles } from './youngWgsl.ts'
+import { spYoungTiles } from './youngWgsl.ts'
 
 /** What the temporal pass binds of the pixels: the image's normals and flags, this image's occlusion, the last image's
  *  history, shading and depth (their normals and frames, their depths), the ones written, the surfaces' vectors and the
@@ -139,14 +139,13 @@ const SP_SHARE = wgslBlock(
  *  holds the bit is marked, and appended to the list by the first of its pixels to mark it (`spYoungTiles`). A
  *  workgroup is a tile (`SP_GROUP` is `PIXEL_TILE_SIDE`): its first pixel to set its words aside alone marks the tile
  *  (`spTileMarked`, the workgroup's, cleared by its first thread before the pass's barrier). */
-const spMarkYoung = (guided: boolean) =>
-  wgslBlock(
-    `SP_MARK_YOUNG${guided ? '(guided)' : ''}`,
-    [
-      spYoungTiles(B.youngMarks, guided),
-      listWgsl({ name: 'youngTiles', group: 0, binding: B.youngTiles, entry: 'u32', append: true }),
-    ],
-    `fn spAsideOf(code:u32)->u32{
+const SP_MARK_YOUNG = wgslBlock(
+  'SP_MARK_YOUNG',
+  [
+    spYoungTiles(B.youngMarks),
+    listWgsl({ name: 'youngTiles', group: 0, binding: B.youngTiles, entry: 'u32', append: true }),
+  ],
+  `fn spAsideOf(code:u32)->u32{
  let young=min(spFramesHeld(code),spOcclusionFramesHeld(code))<spYoungSettled();
  return code|select(0u,SP_ASIDE,spFlag(SP_FLAG_YOUNG_HISTORY)&&(young||spFlag(SP_FLAG_HISTORY_VIEW)));
 }
@@ -159,15 +158,11 @@ fn spMarkYoung(pixel:vec2u,code:u32){
  let slot=youngTilesAppend(1u,1u);
  youngTiles.entries[slot]=tile.x|(tile.y<<16u);
 }`,
-  )
-
-/** The images the near occlusion is held over: the light's (`longest`), or, guided, those asked (`settledFrames`), which the head reads. */
-const heldIn = (guided: boolean) => (guided ? 'steady' : 'longest')
-const STEADY = ` let steady=f32(${settledFrames(true)});\n`
+)
 
 /** The temporal kernel's head: its targets, its pixel and its surface (one that is no lit surface written and left),
  *  the occlusion's texel and the light the integration left. */
-const spTemporalHead = (gi: boolean, guided: boolean) =>
+const spTemporalHead = (gi: boolean) =>
   `@group(0) @binding(${B.historyOut}) var historyOut:texture_storage_2d<${F.history},write>;
 @group(0) @binding(${B.shadingOut}) var shadingOut:texture_storage_2d<${F.shading},write>;
 @group(0) @binding(${B.keptDepthOut}) var keptDepthOut:texture_storage_2d<${F.keptDepth},write>;
@@ -198,7 +193,7 @@ fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  }
  // @cut surface keep: if(s.z+s.P.x+s.N.y+select(0.0,1.0,s.foliage)<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
  let longest=f32(sp.counts.x);
-${guided ? STEADY : ''} // The texel of the occlusion a pixel reads and the depth test of its history are drawn at the stochastic lighting's
+ // The texel of the occlusion a pixel reads and the depth test of its history are drawn at the stochastic lighting's
  // frame, the words' dither at the probes' gather state's.
  let noise=blueNoiseScalar(id.xy,sp.frames.z);
  let dither=blueNoiseScalar(id.xy,sp.frames.x);
@@ -214,7 +209,7 @@ ${guided ? STEADY : ''} // The texel of the occlusion a pixel reads and the dept
 
 /** The temporal kernel's counts: the history reprojected, the images its light holds and the share of that light that moves,
  *  and the occlusion's count. */
-const spTemporalKept = (guided: boolean) => ` let h=spReproject(id.xy,s.P,s.N,s.foliage,noise);
+const SP_TEMPORAL_KEPT = ` let h=spReproject(id.xy,s.P,s.N,s.foliage,noise);
  let kept=spKeptOf(h);
  // @cut reproject keep: if(kept.light.x+kept.rough.y+kept.back.z+kept.occlusion.w+kept.held+h.weights.y<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
  // The light's count: the images the history holds and this one, the longest at most, cut by the share of the light that moves
@@ -229,8 +224,8 @@ const spTemporalKept = (guided: boolean) => ` let h=spReproject(id.xy,s.P,s.N,s.
   let before=spHistoryKept(h);
   fast=max(amount,min(before.y,sp.motion.z));
   frames=min(min(before.x+1.0,longest),(1.0-fast)*longest);
-  let own=min(before.z+1.0,${heldIn(guided)});
-  occlusionFrames=select(min(own,(1.0-fast)*${heldIn(guided)}),own,clamps);
+  let own=min(before.z+1.0,longest);
+  occlusionFrames=select(min(own,(1.0-fast)*longest),own,clamps);
  }
  // @cut history keep: if(frames+amount+fast+occlusionFrames<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}`
 
@@ -253,7 +248,7 @@ const SP_TEMPORAL_LIGHT = ` let reading=freshLight.a>0.0&&fresh.valid;
  var occlusion=select(vec4f(0.0,0.0,1.0,1.0),spOcclusionTexel(pick.cell),occluded);`
 
 /** The temporal kernel's occlusion: its neighbourhood, its history held to it and blended. */
-const spTemporalOcclusion = (bentNormal: boolean, gi: boolean, guided: boolean) =>
+const spTemporalOcclusion = (bentNormal: boolean, gi: boolean) =>
   `${gi ? ' var gathered=select(vec3f(0.0),textureLoad(giNew,pick.cell).rgb,occluded);\n' : ''} // The occlusion's neighbourhood this image: the box the clamp holds a history to, and what the young history's filter
  // holds a young pixel's neighbours to — taken where the clamp holds a history, and wherever the occlusion searched is
  // young, a pixel with no history first of all. Its mean and its deviation are kept beside the counts.
@@ -276,9 +271,9 @@ const spTemporalOcclusion = (bentNormal: boolean, gi: boolean, guided: boolean) 
    // that moved on. A far mover a few rays in a hundred see moves no occluder of the pixel: the zone whole there.
    let stirred=sp.motion.z>0.0&&fast>=sp.motion.z;
    let dead=select(spread.w,0.0,stirred)+1.0/255.0;
-   occlusionFrames=min(occlusionFrames,${heldIn(guided)}*(1.0-saturate((abs(historyOcclusion.w-unclamped)-dead)/dead)));
+   occlusionFrames=min(occlusionFrames,longest*(1.0-saturate((abs(historyOcclusion.w-unclamped)-dead)/dead)));
   }
-  occlusion=select(occlusion,mix(historyOcclusion,occlusion,spShareOf(occlusionFrames,${heldIn(guided)},trusted)),spFlag(SP_FLAG_OCCLUSION_TEMPORAL));
+  occlusion=select(occlusion,mix(historyOcclusion,occlusion,spShareOf(occlusionFrames,longest,trusted)),spFlag(SP_FLAG_OCCLUSION_TEMPORAL));
 ${gi ? '  gathered=mix(spKeptGi(h),gathered,spShareOf(frames,longest,trusted&&!estimated));\n' : ''} }
  // @cut blend keep: if(light.x+rough.y+back.z+occlusion.w+occlusion.x<-1e30){textureStore(keptDepthOut,at,vec4f(1.0));}
 `
@@ -329,9 +324,9 @@ ${gi ? ' textureStore(giOut,at,vec4f(select(gathered,vec3f(0.0),noHistory),0.0))
  * pixel on no lit surface keeps no light. Where a count is young the frames word sets the pixel's words aside
  * (`spAsideOf`, `SP_ASIDE`) and its tile is listed (`spMarkYoung`) for the young history's filter (`youngWgsl.ts`).
  */
-const spTemporal = (bentNormal: boolean, integrate: number, gi: boolean, guided: boolean) =>
+const spTemporal = (bentNormal: boolean, integrate: number, gi: boolean) =>
   wgslBlock(
-    `SP_TEMPORAL(${bentNormal}, ${integrate}, ${gi}${guided ? ', guided' : ''})`,
+    `SP_TEMPORAL(${bentNormal}, ${integrate}, ${gi})`,
     [
       spFresh(integrate, B.integrated, B.offsets),
       ...(gi ? [SP_KEPT_GI] : []),
@@ -342,13 +337,13 @@ const spTemporal = (bentNormal: boolean, integrate: number, gi: boolean, guided:
       ditherLight,
       makeFinite3,
       SP_SHARE,
-      spMarkYoung(guided),
+      SP_MARK_YOUNG,
     ],
     [
-      spTemporalHead(gi, guided),
-      spTemporalKept(guided),
+      spTemporalHead(gi),
+      SP_TEMPORAL_KEPT,
       SP_TEMPORAL_LIGHT,
-      spTemporalOcclusion(bentNormal, gi, guided),
+      spTemporalOcclusion(bentNormal, gi),
       spTemporalWritten(bentNormal, gi),
     ].join('\n'),
   )
@@ -361,7 +356,6 @@ export const temporalShader = (
   bentNormal: boolean,
   integrate: number,
   gi = false,
-  guided = false,
 ) =>
   wgslProgram(
     `${spParams(B.params)}
@@ -371,6 +365,6 @@ ${wgslConsts({ SP_OCCLUSION_DOWNSAMPLE: downsample, SP_GROUP: PIXEL_TILE_SIDE })
       spSurface(B.normals, B.flags),
       spHistory(B.shading, B.keptDepth, B.vectors),
       blueNoiseWgsl(0, B.blue),
-      spTemporal(bentNormal, integrate, gi, guided),
+      spTemporal(bentNormal, integrate, gi),
     ],
   )
