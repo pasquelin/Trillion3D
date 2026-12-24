@@ -221,15 +221,18 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
   pdf=spRayPdf(index,t,ray,lit,share);
  }
 `
-/** Them from there: the rays sorted by it, refined and written, then the lobes scattered. */
-const RAYS_DRAWN = ` rays[lane]=spRayInfo(t,SP_IMPORTANCE_LEVELS,pdf);
+/** The rays from there: sorted by it, refined and written. */
+const SORTED_DRAW = ` rays[lane]=spRayInfo(t,SP_IMPORTANCE_LEVELS,pdf);
  raysSort(lane);
  spRefine(lane);
  let settled=rays[lane];
  // A direction no pixel asks that the merges left (they take the lowest by threes): no ray is cast, none counted (#1598).
  let none=select(0u,SP_RAY_NONE,spInfoPdf(settled)<0.0);
  textureStore(rayOut,vec2i(group.xy*SP_TRACE+t),vec4u(spPackRay(spInfoCoord(settled),spInfoLevel(settled))|none,0u,0u,0u));
-}
+`
+
+/** The end of the rays' kernel, then the lobes scattered (`scatterLobes`). */
+const LOBES_SCATTERED = `}
 @group(0) @binding(${B.lobes}) var<storage,read_write> lobes:array<atomic<i32>>;
 @compute @workgroup_size(8,8)
 fn scatterLobes(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u){
@@ -255,12 +258,9 @@ fn scatterLobes(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id)
 }`
 
 /** Guided (`SP_GUIDED`): fewer rays, drawn by the probabilities and weighed by their inverse, in place of the sort and its merges. */
-const GUIDED_DRAW = ` if(sp.lit.w>0u){
-  spGuidedScan(lane,select(-1.0,pdf,live));
-  let xi=blueNoiseScalar(spProbeTile(index,probePixels[index]),sp.frames.x);
-  textureStore(rayOut,vec2i(group.xy*SP_TRACE+t),vec4u(spGuidedRay(lane,sp.lit.w,xi),0u,0u,0u));
-  return;
- }
+const GUIDED_DRAW = ` spGuidedScan(lane,select(SP_UNASKED,pdf,live));
+ let xi=blueNoiseScalar(spProbeTile(index,probePixels[index]),sp.frames.x);
+ textureStore(rayOut,vec2i(group.xy*SP_TRACE+t),vec4u(spGuidedRay(lane,sp.lit.w,xi),0u,0u,0u));
 `
 
 /**
@@ -284,7 +284,7 @@ const raysWgsl = (guided: boolean) =>
   wgslBlock(
     `RAYS_WGSL${guided ? '(guided)' : ''}`,
     [SP_LIGHTING, SP_RAY_INFO],
-    `${RAYS_PDF}${guided ? GUIDED_DRAW : ''}${RAYS_DRAWN}`,
+    `${RAYS_PDF}${guided ? GUIDED_DRAW : SORTED_DRAW}${LOBES_SCATTERED}`,
   )
 
 /** The rays' program over `side × side` rays a probe, the last image's light read from a gather of `gather × gather` texels, and `samples` of a tile. */
