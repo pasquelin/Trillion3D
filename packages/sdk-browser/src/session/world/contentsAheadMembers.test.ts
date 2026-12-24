@@ -129,7 +129,7 @@ function hung(mesh: ReturnType<typeof box>, deep: boolean) {
   return object.group().add(inner)
 }
 
-// Mutant: `retype` out of `entered` (`members.ts`), red: 1 wide, the geometry it wore before.
+// Mutant: `retype` out of `cameBack` (`members.ts`), red: 1 wide, the geometry it wore before.
 for (const [what, deep] of [
   ['a mesh', false],
   ['a mesh deep in a subtree', true],

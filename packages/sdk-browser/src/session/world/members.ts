@@ -105,6 +105,23 @@ function retypeMembers(members: Members, { added, removed, moved }: Taken) {
   retyped.clear()
 }
 
+/** `mesh`, a member, is read again at the next `take`. */
+function retype({ meshes, volumes, decals, retyped }: Members, mesh: Mesh) {
+  if (meshes.has(mesh) || volumes.has(mesh) || decals.has(mesh)) retyped.add(mesh)
+}
+
+/** `node` entered the scene: compared at the next `take` when it is known — it left and came back
+ *  since —, otherwise entered whole with its parent, at no cost of its own. One back under the same
+ *  parent neither left nor entered by the children compared, yet nobody was told what was written
+ *  to it meanwhile: a mesh is read again, a model listed again. Whether it was known. */
+function cameBack(members: Members, changed: Set<Object3D>, node: Object3D) {
+  if (!members.known.has(node)) return false
+  changed.add(node)
+  retype(members, node as Mesh)
+  if (members.models.has(node as LoadedModel)) members.listed(node as LoadedModel)
+  return true
+}
+
 type Diff = {
   parent: Object3D
   inScene: boolean
@@ -190,12 +207,9 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     shape: 0,
     listed,
   }
-  const { known, meshes, models, volumes, decals, retyped } = members
+  const { meshes, models, volumes, decals, retyped } = members
   const changed = new Set<Object3D>()
   const rooted = (node: Object3D) => rootedUnder(node, scene)
-  const retype = (mesh: Mesh) => {
-    if (meshes.has(mesh) || volumes.has(mesh) || decals.has(mesh)) retyped.add(mesh)
-  }
   return joined({
     meshes,
     volumes,
@@ -211,7 +225,7 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
       return members.shape
     },
     /** `mesh`'s material was written: its domain is read again at the next `take`. */
-    retype,
+    retype: (mesh: Mesh) => retype(members, mesh),
     /** `model` was destroyed: no member any more, at once — the scene's shape moved —, whatever
      *  the next `take` finds. Whether it was one. */
     drop(model: LoadedModel) {
@@ -223,18 +237,8 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     changed(parent: Object3D) {
       changed.add(parent)
     },
-    /** `node` entered the scene: compared at the next `take` when it is known — it left and came
-     *  back since —, otherwise entered whole with its parent, at no cost of its own. One back
-     *  under the same parent neither left nor entered by the children compared, yet nobody was
-     *  told what was written to it meanwhile: a mesh is read again, a model listed again. Whether
-     *  it was known. */
-    entered(node: Object3D) {
-      if (!known.has(node)) return false
-      changed.add(node)
-      retype(node as Mesh)
-      if (models.has(node as LoadedModel)) listed(node as LoadedModel)
-      return true
-    },
+    /** `node` entered the scene (`cameBack`). */
+    entered: (node: Object3D) => cameBack(members, changed, node),
     /**
      * What entered the scene and what left it since the last call. Every subtree that left any
      * changed parent leaves first, then every one that entered a parent still in the scene
