@@ -5,32 +5,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
-import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { createScaleControl } from './scaleControl.ts'
 import { HZ120, simulate } from './scaleFit.fixture.ts'
 import { createScaleTail, steerTail } from './scaleTail.ts'
+import { FRACTION, guardedControl, series } from './scaleTail.fixture.ts'
 
-/** The bench's page-scale drawing buffer: its default fraction is half the display, its floor
- *  √½ of it. */
-const WIDTH = 4112,
-  HEIGHT = 2294,
-  FRACTION = 0.5,
-  FLOOR = 0.5 * Math.SQRT1_2
+/** The scale's floor: √½ of the engine's fraction. */
+const FLOOR = FRACTION * Math.SQRT1_2
 /** 60 images a second's budget on the tail: two refreshes less the frame's margin. */
 const SIXTY = 2 * HZ120 - 1
-
-/** GPU times at the fraction of median `p50` and 95th percentile `p95`, ms, log-normal, from the
- *  seeded generator of `seed`, going as the area drawn: the same series on every run. */
-function series(p50: number, p95: number, seed = 1663) {
-  const random = mulberry32(seed),
-    sigma = Math.log(p95 / p50) / 1.645
-  return (s: number) => {
-    const z = Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random())
-    return p50 * Math.exp(sigma * z) * (s / FRACTION) ** 2
-  }
-}
 
 /** The 95th percentile of `list`. */
 const p95Of = (list: number[]) => [...list].sort((a, b) => a - b)[Math.ceil(0.95 * list.length) - 1]
@@ -126,9 +110,7 @@ test('a cost that falls: the scale is given back slowly, a quarter of the way a 
 
 /** A controller of the engine's own fraction on the drawing buffer, the tail `on` or not. */
 function guarded(on?: boolean) {
-  const control = createScaleControl(undefined)
-  control.fit(WIDTH, HEIGHT)
-  control.rules.dynamicResolutionFrameTimeBudgetMs = 0
+  const control = guardedControl()
   if (on !== undefined) control.rules.dynamicResolutionFasterCadence = on
   return control
 }
