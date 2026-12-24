@@ -132,6 +132,8 @@ type CutsAhead = {
   landed: number
   over: boolean
   counted?: Counted
+  /** The last count said was of a mesh or more: the scene emptied, none is said once. */
+  waited?: boolean
 }
 
 const noneAhead = (): CutsAhead => ({ byMesh: new Map(), total: 0, landed: 0, over: false })
@@ -188,8 +190,11 @@ function landedAhead(held: HeldContents, mesh: Mesh, flight: AheadCut) {
   tellAhead(ahead)
 }
 
-function tellAhead({ total, landed, counted }: CutsAhead) {
-  if (total) counted?.(landed, total)
+function tellAhead(ahead: CutsAhead) {
+  const { total, landed, counted } = ahead
+  if (!counted || !(total || ahead.waited)) return
+  ahead.waited = total > 0
+  counted(landed, total)
 }
 
 /** `mesh` was written, moved or left (`present`): its cut asked ahead serves no more, forgotten
@@ -206,10 +211,16 @@ function dropAhead({ ahead }: HeldContents, mesh: Mesh, present = true) {
   hold(ahead, flight, present && !flight.landed)
 }
 
-/** No cut is asked ahead any more: the resolves cut, or the world is gone. */
-export function endAhead({ ahead }: HeldContents) {
+/** No cut is asked ahead any more: the resolves cut. */
+function endAhead({ ahead }: HeldContents) {
   ahead.over = true
   ahead.counted = undefined
+}
+
+/** The world is gone: a page that keeps it keeps none of the cuts asked ahead. */
+export function dropAllAhead(held: HeldContents) {
+  endAhead(held)
+  held.ahead.byMesh.clear()
 }
 
 /** The cuts asked ahead of the meshes a resolve is `reading`: those landed, which the world keeps no
