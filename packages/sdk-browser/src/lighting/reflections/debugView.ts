@@ -22,12 +22,13 @@ import type { TraceInputs } from '../../modules/reflections/engine.ts'
 import { REFLECTION_LIGHT_VIEW_BINDING, REFLECTION_VIEW_BINDING } from '../rays/view/viewLayout.ts'
 import { reflectionDebugDrawn } from './frame.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 
 const LABEL = 'Trillion3D reflection views'
 const FRAGMENT = 2
 
 /** The layouts, the uniform of the render pixels a display pixel spans and the two pipelines, once a device. */
-const programs = oncePerDevice((device: GPUDevice) => {
+export const reflectionViewPrograms = oncePerDevice((device: GPUDevice) => {
   const texture = (binding: number, sampleType: GPUTextureSampleType = 'uint') => ({
     binding,
     visibility: FRAGMENT,
@@ -65,7 +66,8 @@ const programs = oncePerDevice((device: GPUDevice) => {
   return {
     own,
     view,
-    shown: uniformBuffer(device, LABEL, 16),
+    // Held by design for the device's life, made once: a session's close sweeps it as such, never as forgotten.
+    shown: heldByDesign(device, uniformBuffer(device, LABEL, 16)),
     stages: pipeline(REFLECTION_STAGES_ENTRY),
     history: pipeline(REFLECTION_HISTORY_ENTRY),
     front: {
@@ -74,7 +76,12 @@ const programs = oncePerDevice((device: GPUDevice) => {
     },
   }
 })
-type Programs = ReturnType<typeof programs>
+/** `buffer`, declared to `device`'s ledger as held by design. */
+function heldByDesign(device: GPUDevice, buffer: GPUBuffer) {
+  gpuDeviceLedgerOf(device)?.declareHeld(buffer)
+  return buffer
+}
+type Programs = ReturnType<typeof reflectionViewPrograms>
 
 /** The groups a surface's grids are drawn with: its own, one for each parity of its history's turn about, and the views' over the
  *  reflection's view and the lighting's, all made again when a resource they name is another (`createWebgpuBindIdentity`). */
@@ -145,7 +152,7 @@ export function encodeReflectionDebug(
   const light = reflectionLightView(rt)
   // Grids made: an image traced, its surface bound into the inputs before (`traceReflections`).
   if (!reflection || !reflectionDebugDrawn(rt) || !light || !gpu.displayView) return
-  const made = programs(device)
+  const made = reflectionViewPrograms(device)
   const stages = rt.run.diagnostic === 'reflection-stages'
   const pipeline = (stages ? made.stages : made.history).get()
   if (!pipeline) return

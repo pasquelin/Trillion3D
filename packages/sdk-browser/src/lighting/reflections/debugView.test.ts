@@ -12,8 +12,10 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 import { valid } from '../../gpu/core/wgslNames.fixture.ts'
 import { createReflectionGrids } from './grids.ts'
-import { encodeReflectionDebug } from './debugView.ts'
+import { encodeReflectionDebug, reflectionViewPrograms } from './debugView.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
+import { gpuDeviceLedgerOf, installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
+import { namesNoSession, sessionHandle } from '../../gpu/core/sessionHandle.ts'
 
 test('an image that draws a view of the reflections composes offscreen; one whose grids no trace made, or that draws none, onto the canvas (kills: the views left out of the image’s target)', () => {
   const canvas = { canvas: true } as unknown as GPUTextureView
@@ -166,3 +168,16 @@ for (const diagnostic of ['reflection-stages', 'reflection-history'])
       `Trillion3D reflection views ${diagnostic}`,
     ])
   })
+
+test('the views’ uniform a session’s device made is held by design: its close sweeps it as what it is there for, never as what its teardown forgot (kills: “a session’s teardown forgot 1 GPU resources, 16 B: Trillion3D reflection views” at every close of a page that drew the views)', () => {
+  const gpu = fakeDevice()
+  installGpuDeviceLedger(gpu.device, { counts: namesNoSession })
+  const handle = sessionHandle(gpu.device, '@t3d:1342')
+  const session = installGpuDeviceLedger(handle.device, { base: gpuDeviceLedgerOf(gpu.device)! })
+  reflectionViewPrograms(handle.device)
+  handle.release()
+  assert.deepEqual(
+    session.sweep().map(({ label }) => label),
+    [],
+  )
+})
