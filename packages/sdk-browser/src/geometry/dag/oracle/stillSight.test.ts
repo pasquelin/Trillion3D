@@ -4,38 +4,12 @@
 // on the next —; no pyramid is read.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
-import { DAG_OCCLUSION_WGSL, OCCLUSION_STILL } from '../shader/occlusionWgsl.ts'
-
-const C = wgslConstants(DAG_OCCLUSION_WGSL)
-const [CULLED, SEEN] = [0, 1]
+import { OCCLUSION_STILL } from '../shader/occlusionWgsl.ts'
+import { C, CULLED, SEEN, sight } from './sight.fixture.ts'
 
 /** `boxSight` over a box that covers no pixel centre, under the occlusion word `occlusion`. */
-function sightBetweenCentres(occlusion: number) {
-  const read = { pyramid: 0 }
-  const run = shaderRun<{ boxSight(lo: number[], hi: number[], w: number): number }>(
-    DAG_OCCLUSION_WGSL,
-    ['boxSight'],
-    {
-      ...C,
-      cutView: {
-        ...{ viewSize: [64, 64], prevSize: [64, 64], viewProj: 0, prevViewProj: 0 },
-        ...{ depthMap: [0, 0], prevDepthMap: [0, 0], occlusion },
-        bornFirst: 1000,
-      },
-      deformReach: 0,
-      poseNow: () => 0,
-      poseBefore: () => 0,
-      clipBox: () => ({ lo: [0, 0, 0], hi: [0.2, 0.2, 0.5], crossesNear: false, inside: true }),
-      centreRect: () => [1, 1, 0, 0],
-      coversCentre: () => false,
-      pyramidShows: () => (read.pyramid++, false),
-      cutPass: () => C.CUT_MAIN,
-    },
-  )
-  return { verdict: run.boxSight([0, 0, 0], [1, 1, 1], 3), read }
-}
+const sightBetweenCentres = (occlusion: number) =>
+  sight({ w: 3, pass: C.CUT_MAIN, occlusion, covers: false })
 
 // Mutant: the still word not read in `boxSight`, red: the box between two centres culled.
 test('a still view keeps a box that covers no pixel centre on this image; a cut in one pass culls it', () => {
