@@ -18,6 +18,8 @@ type Spent = {
   at?: number
   /** The images drawn in a row while the roots in place were unread. */
   unread: number
+  /** A pass's code was waited for, while the view loaded or since: its programs are too. */
+  code: boolean
 }
 const spent = new WeakMap<WebgpuPagesRuntime, Spent>()
 
@@ -25,14 +27,14 @@ const spent = new WeakMap<WebgpuPagesRuntime, Spent>()
  * Whether the session's first image waits still: while its view is `loading` (`viewLoading`), then
  * while that view would be drawn with a part missing (#1745) — the cut over the roots in place not
  * read back, which says how long a list of visible clusters they ask; that list too short; the code
- * of a pass this view shows on its way (`slotsArriving`), or a program its frames are held for: the
- * image kept meanwhile has a part missing. The state is read as it stands, for `FIRST_IMAGE_WAITS_MS` in all. A scene that changes its roots at every image is
+ * of a pass this view shows on its way (`slotsArriving`), or the programs it asked. The state is read
+ * as it stands, for `FIRST_IMAGE_WAITS_MS` in all. A scene that changes its roots at every image is
  * never read back: that wait lasts the images a readback lands within, and no more — those in flight
  * (`DAG_READBACK_SLOTS`) and the one being encoded —, counted as they are drawn.
  */
 export function firstImageWaits(rt: WebgpuPagesRuntime, loading: boolean) {
   let own = spent.get(rt)
-  if (!own) spent.set(rt, (own = { ms: 0, unread: 0 }))
+  if (!own) spent.set(rt, (own = { ms: 0, unread: 0, code: false }))
   const now = cpuNow()
   if (own.at !== undefined) own.ms += Math.min(now - own.at, ENTRY_MS_MAX)
   own.at = loading ? undefined : now
@@ -40,14 +42,16 @@ export function firstImageWaits(rt: WebgpuPagesRuntime, loading: boolean) {
     cut = run.gpuSelection
   // Each load, each readback begins the count again: the next mesh to join has its own.
   if (loading || !cut?.unread) own.unread = 0
+  const arriving = slotsArriving(rt, bandOne(rt))
+  own.code ||= arriving
   if (loading) return true
   // What the last entry held drew no cut, whose readback would land.
   if (cut?.unread && !run.frameHeld && !run.heldEmpty) own.unread++
   const waits =
     (cut?.unread && own.unread <= DAG_READBACK_SLOTS + 1) ||
     (cut && cut.visibleAsked > cut.visibleCap) ||
-    slotsArriving(rt, bandOne(rt)) ||
-    pipelinesCompiling(gpu.device)
+    arriving ||
+    (own.code && pipelinesCompiling(gpu.device))
   if (waits && own.ms < FIRST_IMAGE_WAITS_MS) return true
   spent.delete(rt)
   return false
