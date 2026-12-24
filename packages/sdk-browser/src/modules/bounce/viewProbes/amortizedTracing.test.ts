@@ -160,7 +160,7 @@ test('a probe whose texel gathered no light lends none, and one with none of the
   })
   assert.deepEqual(lit.light, [4, 4, 4])
   const none = reusedRay([1, 0, 0, 0], () => [0, 0, 0, 0], { [2 * 60 + 5]: 0 })
-  assert.equal(none.hit, 0x80000000)
+  assert.equal(none.hit, 0x7f800000)
 })
 
 test('the screen stage marches and lists no ray of a reused probe, within the eight storage buffers every device binds', () => {

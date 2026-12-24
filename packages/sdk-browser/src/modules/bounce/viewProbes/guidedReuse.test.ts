@@ -94,6 +94,23 @@ test('a small near lamp before a dim far wall gives the light of its own rays, g
   }
 })
 
+test('a ray a mesh answered is landed at its guided weight, and says nothing moves: only a reused ray is copied', () => {
+  for (const [period, guided] of [
+    [1, true],
+    [4, true],
+    [4, false],
+  ] as const) {
+    const played = (mesh: boolean) => {
+      const end = lit({ distance: 3, mesh })
+      const still = stillProbes(guided ? guidedTrace(end) : end, undefined, { guided })
+      const images: number[] = []
+      still.run(period, 12, (_, texels) => void images.push(mean(texels.map((t) => t[0]!))))
+      return { light: mean(images), moving: [...still.moving] }
+    }
+    assert.deepEqual(played(true), played(false), `period ${period}, guided ${guided}`)
+  }
+})
+
 test('a texel no guided ray fell in opens no occlusion: a corner of hits at 0.3 m reads 0.3 in every texel', () => {
   stillProbes(guidedTrace(lit({ distance: 0.3 }))).run(4, 6, (image, texels, ao) => {
     assert.ok(
