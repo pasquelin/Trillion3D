@@ -72,6 +72,14 @@ test('an entry that draws no image counts for none: the readback is waited for',
   }
 })
 
+// Mutant: the images unread of one cut charged to the next, red: shown with holes.
+test('a new cut adopted before the first was read back has its own images to be read in', (t) => {
+  const { rt, loading } = loadedRt(t)
+  assert.deepEqual([loading(), loading(), loading()], [true, true, true])
+  Object.assign(rt.run, { gpuSelection: { unread: true, visibleAsked: 0, visibleCap: 64 } })
+  assert.deepEqual([loading(), loading(), loading(), loading()], [true, true, true, false])
+})
+
 test('a new cut adopted meanwhile is waited for as the first: its readback, then its list', (t) => {
   const { rt, cut, loading } = loadedRt(t)
   Object.assign(cut, { unread: false, visibleAsked: 98 })
