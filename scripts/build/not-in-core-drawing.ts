@@ -25,6 +25,8 @@ export const NOT_IN_CORE_DRAWING: readonly NotInCore[] = [
       'sdk-browser/src/session/world/leaving.js',
       'sdk-browser/src/session/world/poses/pose',
       'sdk-browser/src/session/world/seats.js',
+      'sdk-browser/src/session/world/repaint.js',
+      'sdk-browser/src/session/world/materials/surface.js',
       'sdk-browser/src/session/world/models/modelJoin',
       'sdk-browser/src/session/world/prepareEngineCode.js',
     ],
