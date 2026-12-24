@@ -53,12 +53,14 @@ kept before the water's covers it (`encodeWaterMovers`), in the images where som
 The shading tells the index in the water flag, a byte it wrote already (`waterFlag`); the pass keeps the water's normal, a word a
 texel, from one image to the next. It adds no colour target. Nothing runs, and nothing is held, without water, without a temporal pass, or at the
 display's own size; `thinWaterVelocityOutputPass: 'none'` turns it off with the rest of the water's vectors.
-What moves gives its motion to the texels beside it too, one around, where it does not pass behind them.
+What moves gives its motion to the texels beside it too, the four about it, where it does not pass behind them.
 
 Bed samples: the bent ray ends between texels of the scene's copy. Read between four, an edge shows twice, one drawn pixel apart. The
 copy and the water share the image's jitter, so the two stay in place image after image and a larger display shows stairs. In an image
 drawn smaller than its display (`waterPlaced`), the shading reads the nearest texel alone (`waterNearest`) where the bed is most of the
-light. It says how far off that texel lies in the length of the normal it writes (`samplePlaceWgsl.ts`), in sixteenths of a texel. The
+light and the bent offsets of texels side by side differ by less than a tenth of a texel. Past a fifth, as under ripples, the read is
+between four again; in between, a share of each (`waterSole`). Ripples make texels beside each other skip or repeat a place of the bed, and
+the history, held to the colours about the sample, would lose its edges. It says how far off that texel lies in the length of the normal it writes (`samplePlaceWgsl.ts`), in sixteenths of a texel. The
 temporal pass's history update has a second form, `placed`, that moves its kernel by as much: one more read a display pixel. The water
 asks for that form, which compiles off the frame; before it lands, and in every other image, the read is between four texels. A scene
 without this water compiles and runs the first form alone. No texture and no buffer is added.
