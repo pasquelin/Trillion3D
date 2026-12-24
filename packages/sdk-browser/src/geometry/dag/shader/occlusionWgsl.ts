@@ -28,6 +28,10 @@ export const OCCLUSION_TREE_STALE = 2
  *  two centres on one image covers one on the next —; one pass, no pyramid read. */
 export const OCCLUSION_STILL = 4
 
+/** The bit of the same word a still view's cut carries where the host asks no occlusion in two passes: no shader reads it. It tells the
+ *  cuts made after which rest says the occlusion hid nothing (`restProved`, `../../../frame/render/cutRest.ts`). */
+export const OCCLUSION_UNASKED = 8
+
 /** True when `uniforms` run the occlusion in two passes: the main view's cut, and a view's aside. */
 export const twoPassOf = (uniforms: { readonly occlusion?: number }) =>
   ((uniforms.occlusion ?? 0) & OCCLUSION_TWO_PASS) !== 0

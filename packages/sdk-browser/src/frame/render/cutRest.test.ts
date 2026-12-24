@@ -10,6 +10,11 @@ import { cameraSelectionUniforms, createSelectionUniforms } from '../../gpu/core
 import { clipWindowMatrix4 } from '../../../../math/src/projection/clip.ts'
 import { restCut } from './cutRest.ts'
 import { BECAUSE } from '../../diagnostic/why/names.ts'
+import {
+  OCCLUSION_STILL,
+  OCCLUSION_TWO_PASS,
+  OCCLUSION_UNASKED,
+} from '../../geometry/dag/shader/occlusionWgsl.ts'
 
 const SIZE = [640, 360] as const
 
@@ -19,6 +24,7 @@ function still(
     held: boolean
     occluded: number
     postHidden: number
+    occlusion: number
     aside: boolean
     moving: boolean
     established: boolean
@@ -38,6 +44,7 @@ function still(
       cutPosesHeld: read.held ?? true,
       occluded: read.occluded ?? 0,
       postHidden: read.postHidden ?? 0,
+      cutOcclusion: read.occlusion ?? OCCLUSION_TWO_PASS,
       cullView: undefined,
       // An image the hold would hold still, drawn for a measurement; or, `established`, the image the hold establishes the view on and
       // then holds (`stillImage`).
@@ -65,7 +72,7 @@ function restedAt(jx: number, jy: number) {
     (2 * jy) / SIZE[1],
   )
   cameraSelectionUniforms(cam, 1, [...SIZE], rt.run.selectionUniforms, jittered)
-  assert.equal(restCut(rt, cam), true)
+  assert.equal(restCut(rt, cam, true), true)
   return rt.run.selectionUniforms
 }
 
@@ -96,7 +103,7 @@ test('a view rests only in an image the hold would hold, where its readback hold
     { moving: true },
   ]) {
     const { cam, rt } = still(read)
-    assert.equal(restCut(rt, cam), false, JSON.stringify(read))
+    assert.equal(restCut(rt, cam, true), false, JSON.stringify(read))
   }
 })
 
@@ -104,8 +111,24 @@ test('a view rests only in an image the hold would hold, where its readback hold
 // the first image a measurement forces cuts again, at rest (#1598).
 test('the image the hold establishes the view on rests, so the cut it holds stands for the images after', () => {
   const { cam, rt } = still({ established: true })
-  assert.equal(restCut(rt, cam), true)
+  assert.equal(restCut(rt, cam, true), true)
   // Nor where its readback hid clusters.
   const hid = still({ established: true, occluded: 2 })
   assert.equal(restCut(hid.rt, hid.cam), false)
+})
+
+// Mutants: a readback believed whatever it tested (`cutOcclusion` unread), red on the two cuts that tested nothing — the view would draw what
+// is hidden for as long as it stands —; a rest made where the host asked no occlusion believed once it asks it, red.
+test('a view rests on a cut that tested the occlusion, or on a rest of one; on any where the host asks none', () => {
+  const rests = (occlusion: number, asked = true) => {
+    const { cam, rt } = still({ occlusion })
+    return restCut(rt, cam, asked) && rt.run.selectionUniforms.occlusion
+  }
+  assert.equal(rests(OCCLUSION_TWO_PASS), OCCLUSION_STILL)
+  assert.equal(rests(OCCLUSION_STILL), OCCLUSION_STILL, 'a rest of it')
+  assert.equal(rests(0), false, 'no pyramid stood')
+  const unasked = OCCLUSION_STILL | OCCLUSION_UNASKED
+  assert.equal(rests(0, false), unasked, 'none asked')
+  assert.equal(rests(unasked, false), unasked)
+  assert.equal(rests(unasked), false, 'asked since')
 })
