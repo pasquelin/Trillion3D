@@ -184,15 +184,20 @@ test('a mesh gone and back is placed after every mesh placed before', async (t) 
 })
 
 // Mutant: `relight` out of `enteredNode` (`link.ts`), red: no light is told.
-test('a lamp written while away, or in a group moved meanwhile, asks the lights again', () => {
+test('a lamp written while away, or in a group moved meanwhile, asks the lights again; a new one does not', async () => {
   const lamp = light.point() as Light,
     scene = object.group().add(object.group().add(lamp))
-  const { asked, link } = contentsLinked(scene)
+  const { contents, asked, link } = contentsLinked(scene)
   scene.traverse((node) => (node._link = link))
+  contents.changed(scene)
+  await contents.resolve()
   const [group] = scene.children
   scene.remove(group)
   lamp.intensity = 42
   assert.equal(asked.relights, 0)
   scene.add(group)
   assert.equal(asked.relights, 1)
+  scene.add(light.point())
+  assert.equal(asked.relights, 1, 'a new lamp is said by the take that finds it')
+  contents.dispose()
 })
