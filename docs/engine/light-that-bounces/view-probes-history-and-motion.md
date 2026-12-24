@@ -221,7 +221,9 @@ the kernels are other programs where one is on (`KernelShape.amortized`, `Kernel
   changed. A probe is also traced where the last image's probes stand on another plane. The period is
   held to the images a pixel's light is held over. A reused light is copied texel for texel, with its
   hit's code and its probe's share of moving light, as the composite wrote it before the filter
-  (`gatheredFirst`): it never lands again by the noise, and is filtered once an image.
+  (`gatheredFirst`): it never lands again by the noise, and is filtered once an image. The ray
+  directions advance so that a probe meets each of them once in as many periods (`turnOf`): by the
+  image's index alone, a period of four gave a probe two directions of eight for ever.
 - `viewProbeGuidedRays` (`false`, with `viewProbeImportanceSampling`): a probe traces
   `viewProbeGuidedRayShare` of its rays (0.5), drawn where the last image's light comes from and
   weighed by the inverse of their probability (`guidedWgsl.ts`). A pixel's history holds more
