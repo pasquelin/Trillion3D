@@ -276,7 +276,9 @@ turns the pass off; a preset whose path the engine states no law of (the diffuse
 gather) is declared owed and skipped with why (`PassLaw.owed`) —, and a run says first what its
 worlds drew at: the preset, what gathered the indirect light, the smoothing's level
 (`qualityWords`). `TRILLION3D_GHOST_PRESET` plays one preset alone, refused by name as the regime
-is.
+is. `TRILLION3D_GHOST_CASES` plays the cases it names alone (`both-normal-12,camera-slow`: a motion,
+a speed, a cadence, `tests/gpu/ghost/caseNames.ts`), to compare two trees in minutes. The bounds do
+not change. The run says it is a part of the proof: it proves those cases, never the chart.
 
 Which law reads a chart follows what its pass does with the mover, not what carries its mark
 (`PassLaw.spreads`, `ghostPasses.ts`):
