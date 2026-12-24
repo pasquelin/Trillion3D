@@ -62,7 +62,7 @@ test('the ripples lie at the levels of the water its waves carry, a hidden or a 
   const items = [sheet(POOL, sea), sheet(POOL, null), sheet(POOL, sea), sheet(POOL, calm), hidden]
   const { at: R, words: length } = RIPPLE_LAYOUT,
     words = new Float32Array(length)
-  writeRipples(words, R, RIPPLES, items, rippleWaters(), WIDE)
+  writeRipples(words, R, RIPPLES, items, rippleWaters(), WIDE.eye, WIDE.planes)
   assert.deepEqual([...words.subarray(R.rippleLevels, R.rippleLevels + 4)], [2, -3, 0, 0])
   const reaches = [...words.subarray(R.rippleReaches, R.rippleReaches + 4)]
   assert.ok(reaches[0]! > sea.crest && reaches[1]! > 0)
@@ -83,7 +83,7 @@ test('water no waves carry lies flat at its box, at the time of its world’s wa
   assert.equal(rippleTime([pool]), 5)
   const { at: R, words: length } = RIPPLE_LAYOUT,
     words = new Float32Array(length)
-  writeRipples(words, R, RIPPLES, [pool], rippleWaters(), WIDE)
+  writeRipples(words, R, RIPPLES, [pool], rippleWaters(), WIDE.eye, WIDE.planes)
   assert.equal(words[R.rippleLevels], 1.5)
   assert.ok(words[R.rippleReaches]! > 0)
   assert.equal(drawn.length, 2, 'its world told at each read')
@@ -114,7 +114,7 @@ test('the places go to the waters in view, those that wave first, then the neare
   const pools = [0, 10, 20, 30, 40].map((x, k) => pool(x, -k - 1)),
     sea = sheet([500, 0, 0, 900, 0, 400], wavesAt(0))
   const placed = (cam: ReturnType<typeof from>, items = [...pools, sea]) => {
-    writeRipples(words, R, RIPPLES, items, held, cam)
+    writeRipples(words, R, RIPPLES, items, held, cam.eye, cam.planes)
     return [...words.subarray(R.rippleLevels, R.rippleLevels + 4)]
   }
   const first = placed(from(0))
@@ -129,4 +129,11 @@ test('the places go to the waters in view, those that wave first, then the neare
   const near = from(0)
   near.planes.set([-1, 0, 0, 100])
   assert.deepEqual([...placed(near)].sort(), [-1, -2, -3, -4])
+  // Two metres past it at rest, a long steep wave pushes its edge into view: the image draws it, with its ripples.
+  const swell = new WaterSurface({
+    level: 7,
+    waves: [{ direction: [1, 0], amplitude: 0.3, wavelength: 60, steepness: 0.8 }],
+  })
+  assert.ok(swell.waveModel!.aside > 2)
+  assert.ok(placed(near, [sheet([102, 7, 0, 200, 7, 9], swell)]).includes(7))
 })
