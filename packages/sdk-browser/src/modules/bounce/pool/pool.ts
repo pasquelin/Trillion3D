@@ -576,7 +576,7 @@ export async function createBouncePool(
       kit.changes.asked.restart = true
     },
     /** What the probes' traces read moved, with no restart said — the surface atlas following what landed, a field built, a page of
-     *  geometry, a material, the world's time —: the next pass traces every probe again, twice (`judgeMoves`). */
+     *  geometry, a material, the world's time, the view the traces are cut for —: the next pass traces every probe again, twice (`judgeMoves`). */
     inputsMoved() {
       kit.changes.asked.inputs = true
     },

@@ -44,10 +44,7 @@ export function poolShapeOf({ levels, cells }: Pick<BounceCascades, 'levels' | '
 /** The sizes of a pool (`poolShapeOf`). */
 export type PoolShape = ReturnType<typeof poolShapeOf>
 
-/** The words of `POOL_WORK.view`: the eye, then the direction an orthographic view looks along. */
-export const POOL_VIEW_WORDS = 6
-const VIEW = 18
-const COUNTERS = VIEW + POOL_VIEW_WORDS
+const COUNTERS = 18
 
 /**
  * The words of the pool's work buffer (`work`, atomic): the counters, the histogram and the stack of free slots.
@@ -56,9 +53,8 @@ const COUNTERS = VIEW + POOL_VIEW_WORDS
  * the last change of the lights: a probe traced before it owes a trace), `moved` (the frame of the last pass whose view or inputs moved:
  * a probe traced at it or before owes a trace), `last` (the frame of the last pass), `second` (the frame of the last pass before a
  * second round began: a probe traced at it or before is traced once more, `judgeMoves`), `owed` (the probes the last pass left owing
- * their first trace since the last change or move), `round` (one while a change or a move owes its second round), `view` (six words:
- * the eye and the direction an orthographic view looks along the last pass ran under, as their bits: what the tiles of a trace and its
- * cost are cut by, so a view that moved is a move) and the stack. The rest is cleared at the start of each pass: `queued`, the probes
+ * their first trace since the last change or move), `round` (one while a change or a move owes its second round)
+ * and the stack. The rest is cleared at the start of each pass: `queued`, the probes
  * the image traces (its entries' count); `spent`, the cost the probes first traced take, begun at the cheapest every one of them could
  * cost, and `taken`, what the probes of the bucket the budget stops in have taken of its room; the cut of the selection (`cut`: the
  * bucket the budget stops in, `room`: what is left of it for that bucket); `marked`, the cells the image marked; the tally the CPU reads
@@ -85,7 +81,6 @@ export const POOL_WORK = {
   second: 15,
   owed: 16,
   round: 17,
-  view: VIEW,
   priority: COUNTERS,
   stack: COUNTERS + POOL_PRIORITY_BUCKETS,
   /** The counters the CPU reads back. */
