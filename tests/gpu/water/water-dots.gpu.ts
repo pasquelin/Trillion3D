@@ -12,7 +12,9 @@
 // every stone is there. A third world has its stones move by themselves under still water, held to the same bound of dots.
 //
 // It does not hold its bounds yet. With the dry bank clean (49 dots an image), 386 are left under ripples, and 584 under water that does
-// not ripple, where the bed's motion has no part: another defect of the water drawn below its display.
+// not ripple, where the bed's motion has no part. There the water reads the bed between four texels of the scene's copy
+// (`waterBehind`). The copy's texels and the water's pixel carry the same jitter, so the two reads of an edge keep the same places, a
+// rendered pixel apart, whatever the image: no history joins them, and the display shows the edge in stairs.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
