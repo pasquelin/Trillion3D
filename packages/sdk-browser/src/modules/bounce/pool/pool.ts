@@ -436,7 +436,7 @@ interface PoolKit {
  *  (`refreshing`). Never while the cache is frozen: no pass will take what is asked, nor trace. */
 const poolWorking = ({ changes: { asked }, frozen, waits, stats }: PoolKit) =>
   !frozen &&
-  (asked.restart || asked.inputs || waits.world || stats.unfilled > 0 || stats.refreshing > 0)
+  (asked.restart || asked.inputs || waits.worldOpen() || stats.unfilled > 0 || stats.refreshing > 0)
 
 /** The pool's work in the bounce pass (`BouncePool.dispatch`). */
 function dispatchPool(
