@@ -4,6 +4,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as pause } from 'node:timers/promises'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -68,19 +69,17 @@ test('every mesh of the view draws as the wait settles; no cell stands in for it
   assert.equal(merged(), 0, 'no tile has given way to its cell yet')
   // Mutant: the merged mesh's pages not waited for (`assemblies/stepping.ts`, `stepCell`), red.
   const { sourceResident } = world.runtime.explorer!
-  let live = 0,
-    early = 0
+  let early = 0
   await framesUntil(async () => {
     clock[0] += 100
     world.runtime.render()
-    for (const { rows } of cells()) {
-      if (rows?.live[0] !== 1) continue
-      live++
-      if (!sourceResident!(rows, 0)) early++
-    }
+    for (const { rows } of cells()) if (rows?.live[0] === 1 && !sourceResident!(rows, 0)) early++
     await pause(16)
   })(() => merged() === tiles.length, 'the pairs are merged after the wait')
-  assert.ok(live >= PAIRS, 'each cell seen standing in')
+  world.runtime.render()
+  // Read from the image itself, not from the engine's own word on its pages.
+  const standing = cells().filter((batch) => world.seatInImage({ batch, row: 0 })).length
+  assert.equal(standing, PAIRS, 'each cell stands in for its pair')
   assert.equal(early, 0, 'a cell that stands in for its tiles has its pages')
 })
 
@@ -95,13 +94,15 @@ test('a mesh added as the wait starts draws as it settles; one removed holds not
   // The row it draws from is read after it lost its seat: one left in the image would show.
   const row = { ...world.seatOf(gone)! }
   assert.ok(world.seatInImage(row), 'drawn before it is removed')
-  world.scene.add(kept)
+  const passing = tile(2, 0.6)
+  world.scene.add(kept, passing)
   const wait = awaited(world)
   world.scene.add(came)
-  world.scene.remove(gone)
+  world.scene.remove(gone, passing)
   await wait
   assert.equal(missing(world, [kept, came, twin]), 0)
   assert.equal(world.seatInImage(row), false, 'its row left the image')
+  assert.equal(world.seatOf(passing), null, 'one removed before its pages landed is not drawn')
 })
 
 test('a mesh whose geometry cannot be read holds no wait: the others draw', async (t) => {
@@ -126,16 +127,16 @@ test('a world disposed while its pages are waited for ends the wait, opens no se
   const opened = world.runtime.explorer
   world.scene.add(tile(1, 0.3))
   let ended = false
-  let reached = () => {}
-  const pages = new Promise<void>((resolve) => (reached = resolve))
-  const wait = awaited(world, ({ phase }) => void (phase === 'pages' && reached())).then(
+  const pages = createDeferred<void>()
+  const wait = awaited(world, ({ phase }) => void (phase === 'pages' && pages.resolve())).then(
     () => (ended = true),
   )
-  await pages
+  await pages.promise
   assert.equal(ended, false, 'its pages are waited for as the world is disposed')
   world.runtime.dispose()
   await wait
   assert.ok(!(await world.runtime.drawable()), 'a world disposed draws no more')
   assert.deepEqual(world.said.failed, [])
+  for (let turn = 0; turn < 5; turn++) await pause(0)
   assert.ok(world.runtime.explorer === opened, 'no session opened since')
 })
