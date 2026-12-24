@@ -12,7 +12,7 @@ const WIDENED = /* @__PURE__ */ new Float64Array(16)
 
 /** The pixels a resting cut's view is widened by on each side: past the antialiasing jitter, which moves the image by half a pixel at
  *  most (`../../post/taa/jitter.ts`), whatever the grid it is drawn in. */
-export const REST_MARGIN_PIXELS = 1
+const REST_MARGIN_PIXELS = 1
 
 /**
  * A STILL VIEW'S CUT (#1598): the main view's, following its camera, rests in an image of a view the hold holds still, which a

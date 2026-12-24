@@ -1,6 +1,6 @@
 /** What a pool's pass is told: the lights changed (`restart`), the cache is discarded (`discard`, a full update), what the traces read
  *  moved with no restart said (`inputs`). */
-export type PoolChange = { restart: boolean; discard: boolean; inputs: boolean }
+type PoolChange = { restart: boolean; discard: boolean; inputs: boolean }
 
 const NONE: Readonly<PoolChange> = { restart: false, discard: false, inputs: false }
 const KEYS = Object.keys(NONE) as (keyof PoolChange)[]

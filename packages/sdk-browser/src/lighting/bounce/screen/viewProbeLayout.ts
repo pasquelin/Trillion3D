@@ -389,3 +389,9 @@ export const INTEGRATE_TILE_ARGS_WORDS = INTEGRATE_TILE_MODE_COUNT * 4
 export const INTEGRATE_TILE_COUNTS_AT = INTEGRATE_TILE_MODE_COUNT * 3
 /** Bytes at which the indirect arguments of the integration of the mode `mode` (a value of `INTEGRATE_TILE_MODE`) start. */
 export const integrateArgsAt = (mode: number) => mode * 3 * 4
+
+/** The integration's binding of the kept ranks of each tile: the second half of the placement's mask (`spHeaderAt`). */
+export function headerBinding(r: { mask: GPUBuffer }): GPUBufferBinding {
+  const half = r.mask.size / 2
+  return { buffer: r.mask, offset: half, size: half }
+}

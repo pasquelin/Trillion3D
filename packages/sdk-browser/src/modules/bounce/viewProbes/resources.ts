@@ -196,12 +196,6 @@ function closureTextures(
  *  storage binding may (256 bytes, WebGPU's alignment of a binding's offset). */
 const headerWords = (tiles: number) => alignUp(tiles, 64)
 
-/** The integration's binding of the kept ranks of each tile: the second half of the placement's mask (`spHeaderAt`). */
-export function headerBinding(r: Pick<ViewProbeResources, 'mask'>): GPUBufferBinding {
-  const half = r.mask.size / 2
-  return { buffer: r.mask, offset: half, size: half }
-}
-
 /** The tiles of the near occlusion of an image of `capacity`, eight by eight texels each, a texel `downsample` pixels a side. */
 const occlusionTiles = (
   capacity: Pick<ViewProbeGeometry, 'width' | 'height'>,

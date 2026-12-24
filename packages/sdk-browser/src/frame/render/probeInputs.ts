@@ -1,30 +1,15 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { ProbeInputs } from '../backend/state/probeInputs.ts'
 import { WORLD_TIME, clockMoves } from '../../materials/graph/clocks.ts'
-import { cloudMaterialReadsTime } from '../../../../sdk-core/src/modules/sky/cloudMaterial.ts'
-import type { CloudPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import {
+  cloudMaterialReadsTime,
+  type CloudPart,
+} from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { cloudShadowOfLight } from '../../../../sdk-core/src/scene/light/lightCloudShadow.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { atlasOn } from '../../lighting/surfaceAtlas/frame.ts'
 import { castersSettling } from '../prepare/castersSettling.ts'
-
-/** What the bounce's probes read of the image, as the last image left it (`probeInputsMoved`). */
-export type ProbeInputs = {
-  scene: number
-  resources: number
-  pages: number
-  waiting: boolean
-  busy: boolean
-}
-
-/** What no image has left yet: the first image is a move. */
-export const newProbeInputs = (): ProbeInputs => ({
-  scene: -1,
-  resources: -1,
-  pages: -1,
-  waiting: false,
-  busy: false,
-})
 
 /** What `probeInputsMoved` reads of the runtime. */
 type InputsRuntime = Pick<WebgpuPagesRuntime, 'surfaceAtlas' | 'context' | 'vis'> & {
