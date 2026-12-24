@@ -1,6 +1,7 @@
 // The meshes' fields stage of the reflections run on one ray (`traceReflectionMeshes`, `meshesWgsl.ts`, the shipped program run in JavaScript by
 // `shaderRun`): the stand-ins its tests share — the pixel and the ray it casts, the view's band, the grid's uniform, the meshes its cell lists.
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
+import { CELL_WORDS } from '../../../lighting/rays/meshTrace/layout.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { REFLECTION_COUNTS } from '../../../lighting/reflections/constants.ts'
@@ -25,7 +26,7 @@ export const MSDF = { distances: [4000, 180, 0, 0], depth: [NEAR, 0, 1, 0], limi
 export type MeshBox = {
   centre: readonly number[]
   half: number
-  /** Its field at a point of the world, centimetres (`fieldDistanceToObject`): the box's own matter by default. */
+  /** Its field at a point of the world, centimetres (`fieldDistanceToMesh`): the box's own matter by default. */
   field?: (p: readonly number[]) => number
 }
 
@@ -39,7 +40,7 @@ export const floatOf = (bits: number) => new Float32Array(new Uint32Array([bits]
  *  uniform is `msdf` (`MSDF`), the view's `view`, and `cellIndex` stands in for the cell's index, the shipped `msdfCellIndex` where left out;
  *  `stages`: the view of the stages is drawn (`REFLECTION_STAGE_VIEW`); `told`: the metres the screen told the ray at where not 2 cm, and `met`
  *  whether it met a surface there (`reflectionScreenMet`, the distance's lowest bit), under a perspective whose screen thickness is `THICKNESS`;
- *  `boxes`: the meshes its cell lists, by their boxes and fields (`reflectionMeshBoxMet`, `reflectionMeshNeared`; by default the grid's lists hold none). */
+ *  `boxes`: the meshes its cell lists, by their boxes and fields (`reflectionMeshBoxMet`, `reflectionPaneTrace`; by default the grid's lists hold none). */
 export interface MeshRay {
   R: readonly number[]
   field: { fieldVoxel: number; fieldSlope: number }
@@ -61,28 +62,34 @@ export interface MeshRay {
   gap?: number
 }
 
-/** What the grid's lists and the meshes' records hold for the boxes `boxes`, listed by the cell 0 (`MeshRay.boxes` puts every pixel in it). */
-function listed(boxes: readonly MeshBox[]) {
+/** The cells of the grid the run stands in for, past any it computes. */
+const CELLS = 1 << 20
+
+/** What the grid's lists and the meshes' records hold for the boxes `boxes`, listed by every cell, each cell whose count is read told to `read`. */
+function listed(boxes: readonly MeshBox[], read: (cell: number) => void) {
+  const words = (at: number) => {
+    if (at >= CELLS * CELL_WORDS) return at - CELLS * CELL_WORDS
+    if (at % CELL_WORDS) return 0
+    read(at / CELL_WORDS)
+    return boxes.length
+  }
   return {
-    msdfGrid: [boxes.length, 0, ...boxes.map((_, k) => k)],
+    msdfGrid: new Proxy([] as number[], { get: (_, at) => words(Number(at)) }),
     loadFieldObjectData: (k: number) => ({
       extent: [1, 1, 1],
       volumeScale: boxes[k]!.half,
+      surfaceBias: 0,
       box: boxes[k],
     }),
     dfWorldToVolume: (data: { box: MeshBox }, world: { hi: number[]; lo: number[] }) =>
       world.hi.map((x, k) => (x + world.lo[k]! - data.box.centre[k]!) / data.box.half),
-    fieldDistanceToObject: (
-      { box }: { box: MeshBox },
-      world: { hi: number[]; lo: number[] },
-      most: number,
-    ) => {
-      const p = world.hi.map((x, k) => x + world.lo[k]!)
+    fieldDistanceToMesh: (volume: number[], { box }: { box: MeshBox }) => {
+      const p = volume.map((v, k) => box.centre[k]! + v * box.half)
       const cube = () => {
         const out = p.map((x, k) => Math.abs(x - box.centre[k]!) - box.half)
         return Math.hypot(...out.map((d) => Math.max(d, 0))) + Math.min(maxOf(out), 0)
       }
-      return Math.min((box.field ?? cube)(p), most)
+      return (box.field ?? cube)(p) / box.half
     },
   }
 }
@@ -109,6 +116,10 @@ export function meshRayRun(ray: MeshRay) {
   const begins: number[] = []
   const cells: number[] = []
   let behindReads = 0
+  // A pane's ray marches the surface of the meshes it came near of: the one it meets is a mesh of the cell.
+  const met = ray.layer === 1 && ray.meets < Infinity
+  const boxes =
+    ray.boxes ?? (met ? [{ centre: ray.R.map((x) => x * (ray.meets + 5)), half: 5 }] : [])
   const stores: { radiance: number[]; distance: number }[] = []
   const [x, y] = ray.texel ?? [3, 4]
   const entries = [[x | (y << 16), ((bitsOf(ray.told ?? 0.02) & ~1) | (ray.met ? 1 : 0)) >>> 0]]
@@ -137,9 +148,9 @@ export function meshRayRun(ray: MeshRay) {
         ...ray.field,
       },
       reflectionFar: () => 100,
-      msdf: { ...(ray.msdf ?? MSDF), ...(ray.boxes && { limits: [8, 1, 0, 0] }) },
+      msdf: { ...(ray.msdf ?? MSDF), ...(boxes.length && { limits: [8, CELLS, 0, 0] }) },
       ...(ray.cellIndex && { msdfCellIndex: ray.cellIndex }),
-      ...listed(ray.boxes ?? []),
+      ...listed(boxes, (cell) => cells.push(cell)),
       ...(ray.boxes && !ray.cellIndex && { msdfCellIndex: () => 0 }),
       msdfTraceCell: (traced: { minTrace: number; maxTrace: number }, cell: number) => (
         reaches.push(traced.maxTrace),
@@ -147,6 +158,15 @@ export function meshRayRun(ray: MeshRay) {
         cells.push(cell),
         { distance: Math.min(traced.maxTrace, ray.meets), object: 0 }
       ),
+      msdfTraceMesh: (
+        traced: { minTrace: number; maxTrace: number },
+        object: number,
+        hit: { distance: number; object: number },
+      ) => {
+        reaches.push(traced.maxTrace)
+        begins.push(traced.minTrace)
+        return ray.meets < hit.distance ? { distance: ray.meets, object } : hit
+      },
       msdfTraceDerived: () => ({ normal: [0, 0, -1], instance: 0 }),
       view: ray.view ?? { camera: [0, -10, 0, 1] },
       interleavedGradientNoise: () => 0.5,
@@ -167,6 +187,7 @@ export function meshRayRun(ray: MeshRay) {
   return {
     reach: reaches[0]!,
     begin: begins[0]!,
+    begins,
     cell: cells[0]!,
     stores,
     entry: entries[0]!,

@@ -91,10 +91,11 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   A pane's ray the screen missed meets the meshes' own fields first (`reflectionMeshFieldTrace`,
   `reflectionFrontMeshesOf`), through the grid cell of the opaque surface behind its pixel, as far as
   that cell lists every mesh from the pane: `meshFieldTraceDistance` less the way between the two. A
-  hit answers it. One that came within a voxel of a mesh, by the mesh's own field
-  (`reflectionMeshNeared`), and missed it is marched through the field from the end of that reach,
-  since the field holds that mesh a voxel thicker. Any other — one that only goes off the wall that
-  carries the pane —, or
+  hit answers it. One that came near a mesh, by the mesh's own field, and missed it is marched through the
+  field from the end of that reach, since the field holds that mesh a voxel thicker. Near is half
+  the way the ray went, up to a voxel, as the field's march widens a surface with that way
+  (`reflectionPaneTrace`): a floor the ray runs along is near, the wall the pane stands on is not.
+  A mesh's surface is marched from where the ray came near it, and no other mesh's. Any other ray, or
   a surface behind too far, leaves it to the field from where the screen left it.
   Without it a transparent surface reflects, along mirror direction, view probes' probe cache
   where it covers its point (`reflectionTranslucencyProbeCache`, true), else environment, and,

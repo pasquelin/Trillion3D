@@ -121,10 +121,17 @@ test('the first compaction lists the rays of the pixels nearer than the farthest
 })
 
 /** A ray cast 30° off a pane 5 m along the view, a wall `gap` metres behind it (none where Infinity); the meshes of the cell meet it at `meets` centimetres. */
-const paneRay = (gap: number, meets = Infinity, layer = 1, boxes?: MeshRay['boxes']) =>
+const paneRay = (
+  gap: number,
+  meets = Infinity,
+  layer = 1,
+  boxes?: MeshRay['boxes'],
+  R: readonly number[] = toward(30),
+  farthest = 180,
+) =>
   meshRayRun({
     boxes,
-    R: toward(30),
+    R,
     field: BAND,
     meets,
     texel: PIXEL,
@@ -132,7 +139,7 @@ const paneRay = (gap: number, meets = Infinity, layer = 1, boxes?: MeshRay['boxe
     behind: gap === Infinity ? 0 : NEAR / (5 + gap),
     gap,
     layer,
-    msdf: PERSPECTIVE,
+    msdf: { ...PERSPECTIVE, distances: [4000, farthest, 0, 0] },
   })
 /** Whether the ray is left to the field as the screen told it, 2 cm on, no mesh looked for. */
 const untouched = (ray: ReturnType<typeof paneRay>) =>
@@ -176,6 +183,44 @@ test('the mesh that carries the pane, whose box holds the ray’s start, is not 
   // Another part of that mesh the ray comes near of — an overhang 60 cm before the pane — is past it.
   const near = paneRay(1, Infinity, 1, [house(40, 60)])
   assert.ok(Math.abs(floatOf(near.entry[1]!) - 0.8) < 1e-3, `${floatOf(near.entry[1]!)}`)
+})
+
+/** A ray off the pane `degrees` over the horizontal, straight out of it, and a floor whose top runs `under` centimetres below its start. */
+const out = (degrees: number) => {
+  const a = (degrees * Math.PI) / 180
+  return [0, Math.sin(a), Math.cos(a)]
+}
+const floor = (under: number, field = (p: readonly number[]) => p[1]! + under) => ({
+  centre: [0, -under - 2000, 0],
+  half: 2000,
+  field,
+})
+const past = (ray: ReturnType<typeof paneRay>, reach: number) =>
+  assert.ok(Math.abs(floatOf(ray.entry[1]!) - reach) < 1e-3, `${floatOf(ray.entry[1]!)}`)
+
+// Mutant: a mesh counts only where the ray came nearer to it than it had been.
+test('the ray of a door’s foot, half a voxel over a mesh floor it runs along, is taken past it: the field holds that floor thicker', () => {
+  // The voxel is 36 cm: at 18 cm the field's march, expanded by half a voxel, stops on the floor under a level ray.
+  for (const degrees of [0, 3, -3]) past(paneRay(1, Infinity, 1, [floor(18)], out(degrees)), 0.8)
+  // The wall behind the pane, 10 cm back, under the same rays: they only go off it.
+  const wall = { centre: [0, 0, -210], half: 200 }
+  for (const degrees of [0, 3, -3]) past(paneRay(1, Infinity, 1, [wall], out(degrees)), 0.02)
+})
+
+// Mutant: a spent budget tells no mesh.
+test('over 10 m, a ray whose steps are spent along a mesh, just past a voxel off it, neared one', () => {
+  // A mesh whose volume holds the ray, its floor 36.5 cm under it: no sample comes within the voxel, 35.7 cm.
+  const hall = { ...floor(36.5), centre: [0, 0, 0] }
+  past(paneRay(1, Infinity, 1, [hall], out(0), 1100), 10)
+})
+
+// Mutant: every mesh of the cell marched for its surface, whether or not the ray came near.
+test('a pane’s ray marches the surface of the meshes it came near of alone, from where it did', () => {
+  const at = (cm: number, aside: number) => ({ centre: [aside, 0, cm], half: 10 })
+  const ray = paneRay(1, Infinity, 1, [at(60, 90), at(150, 0), at(60, -90)], out(0), 300)
+  assert.equal(ray.begins.length, 1, 'one mesh of the three')
+  // Its near face is 140 cm on: its field was read first, not its surface.
+  assert.ok(ray.begins[0]! > 60 && ray.begins[0]! < 140, `${ray.begins[0]}`)
 })
 
 test('a pane whose surface behind stands past the trace distance, or that has none, leaves its rays to the field from where the screen lost them (kills: a thing before a shop window skipped, listed by no cell of the wall far behind)', () => {
