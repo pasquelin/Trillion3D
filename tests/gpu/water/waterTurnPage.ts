@@ -1,10 +1,13 @@
 // Page of the proof of the water out of view (`water-out-of-view.gpu.ts`): an unlit floor under a sun, thin water over the part of it
 // a camera sees one way and none the other. `turn`: the world opened with its back to the water, the camera then turned to it, the
-// first image drawn read before any other, with the one held after it; then away and back. `cost`: the passes of the view without the
+// first image drawn read before any other, with the one held after it; then away and back. `longTurn`: the return after a long look away,
+// under a bounced light the water scatters. `cost`: the passes of the view without the
 // water and the GPU's time of them, the water in the scene and taken out of it, round after round.
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
+import { TRANSLUCENT_BOUNCE_PASS } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { canvasImage } from '../../kit/device/patternImage.ts'
 import { flatWorld, frame, settled, type World } from '../world/appendProof.ts'
@@ -74,6 +77,89 @@ export async function turn() {
   }
 }
 
+/** The images drawn away from the water before a return: more than the light volume's probes are kept unread (8). */
+const LONG = 12
+
+/** The channels of `pixels` in the middle quarter of a 320 × 240 image, which the water fills. */
+const middleOf = (pixels: readonly number[]) =>
+  pixels.filter((_, at) => {
+    const x = (at >> 2) % 320,
+      y = Math.floor((at >> 2) / 320)
+    return (at & 3) < 3 && x >= 80 && x < 240 && y >= 60 && y < 180
+  })
+
+/** Returns to a water that scatters the bounced light of a sunlit floor and walls, each after `LONG` drawn images away: the first image
+ *  and the one held after it. `kept`: a pane out of both views keeps the light volume made all along, as were the water in view. */
+async function returnsAfterLong(kept: boolean) {
+  const watch = watchDevices(() => false)
+  const { world, canvas, ready } = flatWorld('#203040', { renderScale: 1 }, [320, 240])
+  ;(canvas as unknown as { readable: boolean }).readable = true
+  const place = (look: typeof AWAY, aside = 0) => {
+    world.camera.position.set(look.eye[0]!, look.eye[1]!, look.eye[2]! + aside)
+    world.camera.lookAt(look.at[0]!, look.at[1]!, look.at[2]!)
+    world.camera.updateMatrixWorld(true)
+  }
+  const seen = async () => middleOf([...(await canvasImage(world))])
+  try {
+    await ready
+    world.thinWater = STILL
+    world.bounce = true
+    const paint = (color: [number, number, number]) =>
+      material.meshStandard({ color, roughness: 1 })
+    const water = flat(12, 12, [14, 2, 0], waterMaterial([0.0005, 0.0005, 0.0005], 1.33, 0.02))
+    const wall = flat(80, 20, [24, 8, 0], paint([0.8, 0.3, 0.1]))
+    wall.rotation.set(0, -HALF_PI, 0)
+    world.scene.add(
+      light.directional({ intensity: 3, position: [-6, 8, 0] }),
+      flat(80, 80, [0, 0, 0], paint([0.6, 0.5, 0.4])),
+      wall,
+      water,
+    )
+    if (kept)
+      world.scene.add(
+        flat(1, 1, [0, 60, 0], material.meshStandard({ transparent: true, opacity: 0.5 })),
+      )
+    world.camera.up.set(0, 1, 0)
+    const device = () => sessionOf(world).gpuDevice!
+    await frame(world, TO_WATER)
+    await settled(world, device(), '', TO_WATER)
+    const errors = watch.take().errors
+    const returns: { first: number[]; held: number[]; away: number; volume: number }[] = []
+    for (let round = 0; round < 3; round++) {
+      const from = Number(lastFrameOf(world)?.frame)
+      watch.take()
+      // Each a step aside: a view at rest draws no image.
+      for (let k = 0; k < LONG; k++) {
+        place(AWAY, (k + 1) * 0.01)
+        world.render()
+        await device().queue.onSubmittedWorkDone()
+      }
+      const away = Number(lastFrameOf(world)?.frame) - from,
+        volume = watch.take().passes.filter((name) => name === TRANSLUCENT_BOUNCE_PASS).length
+      place(TO_WATER)
+      world.render()
+      const first = await seen()
+      await settled(world, device(), '', TO_WATER)
+      for (let k = 0; k < 40; k++) {
+        place(TO_WATER, (k & 1) * 1e-4)
+        world.render()
+        await device().queue.onSubmittedWorkDone()
+      }
+      place(TO_WATER)
+      world.render()
+      returns.push({ first, held: await seen(), away, volume })
+    }
+    return { returns, errors: errors.concat(watch.take().errors) }
+  } finally {
+    world.dispose()
+    canvas.remove()
+  }
+}
+
+/** The volume at rest while the camera looks away; and made all along. */
+export const longTurn = () => returnsAfterLong(false)
+export const longTurnKept = () => returnsAfterLong(true)
+
 const median = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1] ?? NaN
 
 /** The passes of an image, `label x times`, where `images` holds each image's: the times a label runs in the middle one, so that a pass
@@ -86,7 +172,7 @@ function passList(images: Map<string, number>[]) {
     .sort()
 }
 
-export async function cost(rounds = 9, frames = 120) {
+export async function cost(rounds = 25, frames = 60) {
   const { world, canvas, ready } = flatWorld('#000000', { renderScale: 1 }, [1920, 1080])
   try {
     await ready
