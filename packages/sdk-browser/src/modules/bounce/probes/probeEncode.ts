@@ -165,7 +165,7 @@ export function createProbeEncoder(
     discard: () => pool.discard(),
     /** The probes are worked again after a rest: the next pass keeps to its budget (`pool.resume`). */
     resume: pool.resume,
-    /** The series is open: a probe holding nothing or that still owes a trace, a change not encoded, or statistics still to come back. */
+    /** The series is open: a change not encoded or not settled, or a view that waits for its light (`BouncePool.working`). */
     get working() {
       return pool.working
     },

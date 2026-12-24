@@ -131,10 +131,11 @@ made for, mismatch = none. View probes find eight probes round a point in it, re
 - A frozen cache keeps no view awake, and a pool keeps awake only the views whose images want it.
 - A view that turns on the spot traces nothing again. It traces the cells it newly reads, and the
   probes behind it leave after the frames the pool keeps an unread probe.
-- That flight ends when its light is settled, or at once when the view is released
+- A view's flight ends when its light is settled, or at once when the view is released
   (`frame/loop/flightsLeft.ts`). It also ends when the host draws the view no more: its last image
-  is older than twice its own rhythm, counted in main images. The loop asks images till then. The
-  still view is then drawn once more, for the maps beside the cells its own images opened.
+  is older than twice its own rhythm, 60 main images at most. The cells it waits for are let go
+  with it. The loop asks images till then. A still view held on that flight is then drawn once
+  more, for the maps beside the cells its own images opened.
 - `converged` is false while a view that wants the light waits for it, its own move included.
 - A change that only the image shows wakes no probe: a cut read back, the render scale, the clear
   colour (`frame/gate/imageCauses.ts`). Any other change of the resources wakes them.
