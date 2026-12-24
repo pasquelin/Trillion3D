@@ -95,8 +95,8 @@ Settings read each image (`world.temporal`, `TEMPORAL_RULES`):
 - `temporalHistoryValidityBilinear` (`false`): a program of its own (`TaaExecution.oneTap`),
   compiled off the frame as it is turned on; the update reads the history's
   validity by one bilinear tap where the colour takes five Catmull-Rom taps, four
-  reads fewer a moving pixel. The validity read differs from the five taps' by `VALIDITY_TAP_BOUND`
-  (9/32) of a step it meets at a texel's corner, by none at a texel's centre or where it is even;
+  reads fewer a moving pixel. The validity read differs from the five taps' by 9/32
+  of a step it meets at a texel's corner, by none at a texel's centre or where it is even;
   off, the update's text holds none of it (`validityTap.test.ts`).
 - Offset in stops: `view.preExposure.y`, multiplying the exposure in the flicker, thin geometry and
   rejection measures, not the history update.

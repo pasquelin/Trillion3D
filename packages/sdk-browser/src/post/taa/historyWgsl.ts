@@ -110,7 +110,7 @@ const tagRead = (tex: string, V4: string, S: string, oneTap: boolean) =>
  * reads the validity by one tap (`oneTap`, `temporalHistoryValidityBilinear`), the tag is read
  * bilinearly at the point the colour's taps surround, which the update holds half a texel inside the
  * history (`prevUv`): four texture reads fewer a pixel, the colour read as before; the validity read
- * differs from the five taps' by `VALIDITY_TAP_BOUND` of its range at most, nothing at a texel's
+ * differs from the five taps' by 9/32 of its range at most, nothing at a texel's
  * centre (`validityTap.test.ts`).
  */
 const historyReadText = ({ F, V4, S }: Precision, oneTap: boolean) => `${
@@ -144,12 +144,6 @@ fn historyAt${S}(hp:vec2i)->TaaPast${S}{
  let color=${V4}(textureLoad(history,hp,0));
  return TaaPast${S}(${V4}(color.rgb*${F}(view.preExposure.x),color.a),${V4}(textureLoad(validityHistory,hp,0)));
 }`
-
-/** @internal The most the validity read by one bilinear tap differs from the five Catmull-Rom taps'
- *  read, as a share of the range the validity spans around the point: 9/32, a step of the validity
- *  across a texel's corner, read at that corner; at a texel's centre, none. Read by name by
- *  `validityTap.test.ts`. */
-export const VALIDITY_TAP_BOUND = 9 / 32
 
 /** The history's read in precision `p` (`historyRead`, `historyReadH`): in 16 bits each tap's
  *  colour and weight are converted before they are summed (`bicubicReadH`); the validity by one

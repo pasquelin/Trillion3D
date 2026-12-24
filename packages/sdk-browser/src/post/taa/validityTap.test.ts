@@ -10,7 +10,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { VALIDITY_TAP_BOUND } from './historyWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
 import {
   bilinearTexels,
@@ -52,6 +51,10 @@ function widestDifference(a: Map<string, number>, b: Map<string, number>) {
     beyond += Math.max(0, (a.get(key) ?? 0) - (b.get(key) ?? 0))
   return beyond
 }
+
+/** The most the validity read by one bilinear tap differs from the five taps' read, as a share of the range it spans around the point:
+ *  a step of the validity across a texel's corner, read at that corner. */
+const VALIDITY_TAP_BOUND = 9 / 32
 
 test("the one tap differs from the five by VALIDITY_TAP_BOUND of a step at most, met at a texel's corner, none at its centre", () => {
   const { catmullRomTaps } = shaderRun<Reads>(SHIPPED, ['catmullRomTaps'], {})
