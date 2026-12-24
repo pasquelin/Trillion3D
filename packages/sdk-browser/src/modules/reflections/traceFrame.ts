@@ -209,7 +209,6 @@ export function traceReflections(
   const { lit, hardware, hitRun, own } = hitShadingOf(rt, staged, blocks, grid)
   // The rays count this image's alone: the counters emptied before the trace, copied after it.
   reflection.census.clear(encoder)
-  // The meshes' fields stage of the opaque rays (`trace/meshes.ts`): none while the trace is off.
   const meshes = reflectionMeshesOf(
     rt,
     reflection.device,
@@ -220,17 +219,6 @@ export function traceReflections(
     reflection.frame.viewProjection,
     traced.grids.meshRays,
   )
-  // The panes' own, over the same grid, where the front surface is traced this image.
-  const frontMeshes = reflection.frame.front
-    ? reflectionFrontMeshesOf(
-        rt,
-        reflection.device,
-        stages,
-        settings,
-        meshes,
-        reflection.front.grids.meshRays,
-      )
-    : undefined
   encodeReflectionTrace(
     encoder,
     traced,
@@ -249,7 +237,7 @@ export function traceReflections(
     probeCacheStage(rt, traced, traced.inputs, settings),
     hitRun,
     closuresOf(rt, surfaces),
-    frontMeshes,
+    reflectionFrontMeshesOf(rt, reflection, stages, settings, meshes),
   )
   reflection.depthImage = reflection.frame.image ?? NEVER_SEEN
   reflection.census.copy(encoder, rt.run.frame)
