@@ -17,7 +17,8 @@ import {
   VIEW_PROBE_FORMATS as F,
   bindingTable,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
-import { spPixelTileList, spYoungTiles } from './youngWgsl.ts'
+import { spPixelTileList } from './tileListWgsl.ts'
+import { spYoungTiles } from './youngWgsl.ts'
 
 /** What the temporal pass binds of the pixels: the image's normals and flags, this image's occlusion, the last image's
  *  history, shading and depth (their normals and frames, their depths), the ones written, the surfaces' vectors and the

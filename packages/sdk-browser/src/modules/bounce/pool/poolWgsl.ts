@@ -160,9 +160,9 @@ fn marked(entry:u32)->bool{return ((atomicLoad(&marks[entry>>5u])>>(entry&31u))&
  *   first publishes it to the table (the lit passes read a probe once its map is made) and makes the probes of the six cells beside it
  *   stale (`staleNeighbours`): their filter reads its map.
  * - `finishQueue` (`POOL_FINISH_SHADER`), right after the probes are chosen: the arguments of the dispatches over the queue.
- * - `tallyProbes`, a thread a slot: the probes alive, those that hold nothing yet and those that still refine (\`refines\`), counted for
- *   the CPU, every probe while a second round is owed: the series stays open while any does (\`BouncePool.working\`); and those that owe their first trace since the last change or
- *   move (\`owes\`, \`owed\`), which the next pass's judge waits for to begin the second round.
+ * - `tallyProbes`, a thread a slot: the probes alive, those that hold nothing yet and those that still refine (`refines`), counted for
+ *   the CPU, every probe while a second round is owed: the series stays open while any does (`BouncePool.working`); and those that owe their first trace since the last change or
+ *   move (`owes`, `owed`), which the next pass's judge waits for to begin the second round.
  * - `publishTable`, a thread a texel of the table: the entries' slots written, four to a texel, into the published table.
  *
  * The kernels over the slots are dispatched indirectly over `high`, the slots ever given (the stack gives the lowest first, the rest are
@@ -275,7 +275,7 @@ fn judgeMoves(){
 fn clearWork(@builtin(global_invocation_id) id:vec3u){
  // What lasts from one pass to the next (\`POOL_WORK\`): the stack's top, the refusals, the highest slot, the frames of the last change and
  // move, the last pass's, the second round's and what the last pass left owing — which the first thread judges.
- let kept=id.x==W_FREE||id.x==W_REFUSED||id.x==W_HIGH||id.x==W_CHANGED||(id.x>=W_MOVED&&id.x<=W_ROUND);
+ let kept=id.x==W_FREE||id.x==W_REFUSED||(id.x>=W_HIGH&&id.x<=W_ROUND);
  if(id.x<W_STACK&&!kept){atomicStore(&work[id.x],0u);}
  if(id.x==0u){judgeMoves();}
 }
