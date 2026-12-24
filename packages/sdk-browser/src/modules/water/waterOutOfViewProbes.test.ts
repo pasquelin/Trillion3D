@@ -119,7 +119,7 @@ test('a view drawn once stands on its probes until the light moves, by however s
     }
     const given = givenBack(session)
     for (let k = 1; k <= LONG; k++) {
-      rt.lights.store.set(SUN.id, { intensity: SUN.intensity * 1.2 ** k })
+      rt.lights.store.set(SUN.id, { intensity: SUN.intensity! * 1.2 ** k })
       await commandsUnder(session, AWAY)
     }
     await commandsUnder(session, FRONT)
