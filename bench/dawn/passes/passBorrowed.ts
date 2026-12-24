@@ -13,9 +13,16 @@ import { type Borrowed, copySlots, type Window } from './passWindow.ts'
  *  (`slotMemory.ts`): a slot's value compared with what the window read there, never placed on the
  *  clock, whose stamps need not rise from one submission to the next (Dawn's on a Metal GPU came
  *  back below what the window read two frames before). Every slot is shown to `stale`, which keeps
- *  what it now holds. */
-export function unwrittenAsZero(stamps: BigInt64Array, stale: Stale) {
-  for (let slot = 0; slot < stamps.length; slot++) if (stale(slot, stamps[slot]!)) stamps[slot] = 0n
+ *  what it now holds, but those of `borrowed`: copied in from the engine's sets, whose own memory reads them
+ *  (`borrowedStale`), while the window's slot holds still what the bench's last pass there wrote. */
+export function unwrittenAsZero(
+  stamps: BigInt64Array,
+  stale: Stale,
+  borrowed: readonly Borrowed[],
+) {
+  const engines = new Set(borrowed.flatMap(({ at }) => [at, at + 1]))
+  for (let slot = 0; slot < stamps.length; slot++)
+    if (!engines.has(slot) && stale(slot, stamps[slot]!)) stamps[slot] = 0n
   return stamps
 }
 
