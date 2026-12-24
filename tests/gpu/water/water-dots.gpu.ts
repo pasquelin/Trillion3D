@@ -11,12 +11,12 @@
 // through a dither (`loadingDither`), and the images were counted while they did. So the dither is off, and nothing is counted before
 // every stone is there. A third world has its stones move by themselves under still water, held to the same bound of dots.
 //
-// It does not hold its bounds yet. Dots an image, before the bed's history was followed, then now: ripples 656 and 369 (89 allowed), still
-// water 594 and 242 (85), stones that swim 1354 and 525 (458). Drawn at the display's own size the same waters show 10 and 16: the dots
-// come from making the image larger, not from the bed the ripples bend. Between four texels an edge of still water shows twice, a rendered
-// pixel apart, at places no jitter moves; so level water reads one texel (`waterBedColor`), and ripples, which would skip places of the bed
-// so, read between four.
-// Those numbers are of before the bed's vector was told where the point was drawn (`BED_STEPS`, `waterBedMotionWgsl.ts`): not played since.
+// Dots an image, before the bed's history was followed, then now: ripples 656 and 15 (40 allowed), stones that swim 1354 and 184 (442). What
+// was left once the history followed the bed was no matter of water: a pixel no sample fell on lost its history as soon as it slid
+// (`filterWeights.test.ts`). Still water does not hold its bound: 594 and 230 (94), the last number of before that repair, which changes
+// nothing to what stands. It is not the history's motion nor its rejection: replayed without either from the card's own inputs, it shows as
+// many. Between four texels an edge of still water shows twice, a rendered pixel apart, at places no jitter moves; so level water reads one
+// texel (`waterBedColor`), and ripples, which would skip places of the bed so, read between four.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
