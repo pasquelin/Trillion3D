@@ -83,3 +83,58 @@ test('a field’s hit on each merged HLOD cell finds that cell’s placement, an
   )
   assert.deepEqual(after.map(instanceOf), before, 'their instances did not')
 })
+
+// Mutant: an id that another cell or another world instance shares (`instance * cells.length + cell` off by one, the cell's index read for
+// another's, or the instance left out): a hit on one merged cell reads another's imprints — the wrong buildings in a reflection.
+test('with several world instances of several cells, every stand-in names its own id, and a hit on each finds its own cell’s placement', () => {
+  const cells = [7, 8, 9].map(
+    (mesh) => ({ ...field, mesh, hlodCell: true }) as unknown as MeshField,
+  )
+  const roots = [rootAt(0), rootAt(100), rootAt(200), rootAt(300)]
+  for (const at of [1, 3]) {
+    roots[at]!.hlod = {}
+    delete roots[at]!.mesh
+  }
+  const hlod = createHlodObjects([field, ...cells])
+  const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
+  const joined = hlod.join(roots, { draws: () => true })
+  tracker.sync(joined, () => false, 0, 1e9)
+  const standIns = joined.filter((root) => root.standsFor !== undefined)
+  assert.equal(standIns.length, 6, 'two instances of three cells')
+  assert.deepEqual(
+    standIns.map((root) => root.standIn),
+    [0, 1, 2, 3, 4, 5],
+    'one id each, the instance’s cells in order',
+  )
+  assert.deepEqual(
+    standIns.map((root) => {
+      const own = root as unknown as { standsFor: number; field: MeshField }
+      return [own.standsFor, own.field.mesh]
+    }),
+    [
+      [1, 7],
+      [1, 8],
+      [1, 9],
+      [3, 7],
+      [3, 8],
+      [3, 9],
+    ],
+    'the id: the first world root’s cells, then the second’s (their ranks 1 and 3)',
+  )
+  // The cache's placements: one of its own for each stand-in, 20 + its order.
+  const placements = new Map(standIns.map((root, k) => [20 + k, root] as const))
+  const ranks = new Map(joined.map((root, rank) => [root, rank] as const))
+  const words = createInstanceWords()(
+    placements.keys(),
+    (id) => [placements.get(id)!],
+    (root) => ranks.get(root),
+    joined,
+  )
+  const instanceOf = (root: TrackedRoot) =>
+    tracker.objects.find((entry) => entry.root === root)!.instance
+  assert.deepEqual(
+    standIns.map((root) => placementOf(words, instanceOf(root))),
+    [20, 21, 22, 23, 24, 25],
+    'each cell of each instance its own imprints',
+  )
+})
