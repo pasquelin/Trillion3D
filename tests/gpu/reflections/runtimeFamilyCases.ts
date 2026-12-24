@@ -78,19 +78,14 @@ function shape(r: Random, extent: number): Shape {
   const emits = r() < 0.65
   const blended = r() < 0.2
   const moving = r() < 0.25
-  const centre: Shape['centre'] = [between(r, -extent, extent), y, between(r, -extent, extent)]
-  const yaw = kind === 'skinned' ? 0 : between(r, 0, 6.28)
-  const pitch = kind === 'quad' || kind === 'disc' || kind === 'box' ? between(r, -0.6, 0.6) : 0
-  const emission: Rgb = emits ? (colour(r).map((c) => c * between(r, 0.5, 8)) as Rgb) : [0, 0, 0]
-  const albedo = colour(r)
   return {
     kind,
     size,
-    centre,
-    yaw,
-    pitch,
-    emission,
-    albedo,
+    centre: [between(r, -extent, extent), y, between(r, -extent, extent)],
+    yaw: kind === 'skinned' ? 0 : between(r, 0, 6.28),
+    pitch: kind === 'quad' || kind === 'disc' || kind === 'box' ? between(r, -0.6, 0.6) : 0,
+    emission: emits ? (colour(r).map((c) => c * between(r, 0.5, 8)) as Rgb) : [0, 0, 0],
+    albedo: colour(r),
     opacity: blended ? between(r, 0.25, 0.8) : 1,
     move:
       kind === 'skinned'

@@ -65,11 +65,11 @@ export function lobeMean(
   let k = 0
   for (const l of lobeDirections(c.floor.roughness, v, count)) {
     if (l[1] <= 0) continue
-    const emitted = radiance(c, here, l, random, 0).rgb
+    const emitted = radiance(c, here, l, random, 0)
     for (let m = 0; m < 3; m++) total[m] += emitted[m] / count
     // Picked by the base-3 radical inverse of the sample's rank: spread over the lobe's base-2 draws, and apart from `random`.
     if (halton(k++, 3) * stride >= 1) continue
-    const { rgb } = radiance(c, here, l, random)
+    const rgb = radiance(c, here, l, random)
     for (let m = 0; m < 3; m++) total[m] += (stride * (rgb[m] - emitted[m])) / count
   }
   return total

@@ -5,36 +5,32 @@
 // they hold, out of the image's pre-exposure. Where the reservoirs do not gather the light — the device grants no ray tracing, the scene holds no
 // trace — the reading says why, in words.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
-import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { readViewProbeSetting } from '../../../packages/sdk-core/src/bounce/viewProbeOptions.ts'
 import { indirectSourceOf } from '../../../packages/sdk-browser/src/lighting/bounce/screen/cast.ts'
 import { heldIndirectWords } from '../../../packages/sdk-browser/src/lighting/bounce/screen/indirectWordsHeld.ts'
 import { preExposureOf } from '../../../packages/sdk-browser/src/post/exposure/pre.ts'
-import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { unpackLight } from '../../../packages/sdk-browser/src/gpu/core/smallFloatWgsl.ts'
 import { wgslModule } from '../../../packages/math/src/wgsl/assemble.ts'
 import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
-import { compiledFrame } from '../../kit/device/frame.ts'
+import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
 import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
+import { held } from '../frame/referenceWorld.ts'
 import { reservoirGroundManifest } from './reservoirScene.ts'
 
 /** The canvas, CSS and image pixels alike. */
 const SIZE = { width: 96, height: 64 }
 /** The sky light's radiance, one colour in every direction, its channels apart so that none is read for another. */
 export const SKY: readonly [number, number, number] = [0.5, 0.25, 0.125]
-/** The most images drawn for the world to hold. */
-const HOLD_FRAMES = 600
 
 /** What the page read: the mean over the image of the irradiance the lighting's words hold, out of the pre-exposure, the pre-exposure, the
- *  source of the indirect light, the devices' errors and, where the reservoirs gathered no light, why. */
+ *  source of the indirect light and, where the reservoirs gathered no light, why. */
 export type ReservoirReading = {
   held: boolean
   irradiance?: number[]
   preExposure?: number
   source?: string
   missing?: string
-  errors: string[]
 }
 
 /** A given cube of one colour all over (`faces`, +x, -x, +y, -y, +z, -z, two texels a side). */
@@ -44,12 +40,8 @@ function evenCube([r, g, b]: readonly number[]) {
   return { size: 2, texels }
 }
 
-/** The mean of the lights of every texel of `words`, each unpacked (`unpackLight`), by a compute pass into a buffer that can be copied from. */
+/** The mean of the lights of every texel of `words`, each unpacked (`unpackLight`), by a compute pass. */
 async function meanLight(device: GPUDevice, words: GPUTextureView) {
-  const out = device.createBuffer({
-    size: 16,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-  })
   const module = device.createShaderModule({
     code: `${wgslModule(unpackLight)}
 @group(0) @binding(0) var words:texture_2d<u32>;
@@ -66,43 +58,12 @@ async function meanLight(device: GPUDevice, words: GPUTextureView) {
  light[0]=l.x;light[1]=l.y;light[2]=l.z;
 }`,
   })
-  const pipeline = await device.createComputePipelineAsync({
-    layout: 'auto',
-    compute: { module, entryPoint: 'main' },
-  })
-  const group = device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: words },
-      { binding: 1, resource: { buffer: out } },
-    ],
-  })
-  const encoder = device.createCommandEncoder()
-  const pass = encoder.beginComputePass()
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, group)
-  pass.dispatchWorkgroups(1)
-  pass.end()
-  device.queue.submit([encoder.finish()])
-  const read = await readGpuBuffer(device, out, 16)
-  out.destroy()
-  return Array.from(new Float32Array(read!.buffer, read!.byteOffset, 3))
-}
-
-/** Draws `world` until it holds its image, each frame's work landed before the next. Whether it held. */
-async function held(world: ReturnType<typeof createWorld>) {
-  for (let frame = 0; frame < HOLD_FRAMES; frame++) {
-    await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
-    world.render()
-    await sessionOf(world).engine.flush({ image: false })
-    if (lastFrameOf(world)?.frameHeld) return true
-  }
-  return false
+  const pipeline = await device.createComputePipelineAsync(autoKernel(module))
+  return (await computeReadback(device, pipeline, 16, 1, { inputs: [words] })).slice(0, 3)
 }
 
 /** The ground under the even sky, its indirect light gathered by the reservoirs, held and read. */
 export async function run(): Promise<ReservoirReading> {
-  const errors: string[] = []
   const canvas = new FakeCanvas(document, SIZE, 1) as unknown as HTMLCanvasElement
   document.body.append(canvas)
   const kept = runtimeKeepingEngine()
@@ -136,7 +97,7 @@ export async function run(): Promise<ReservoirReading> {
     world.camera.position.set(0, 5, 0.01)
     world.camera.lookAt(0, 0, 0)
     world.camera.updateMatrixWorld(true)
-    const reading: ReservoirReading = { held: await held(world), errors }
+    const reading: ReservoirReading = { held: await held(world) }
     const rt = kept.runtime()
     if (!rt) return { ...reading, missing: 'the engine kept no runtime' }
     reading.source = indirectSourceOf(rt)
@@ -160,7 +121,7 @@ export async function run(): Promise<ReservoirReading> {
     reading.irradiance = light.map((c) => c / reading.preExposure!)
     return reading
   } catch (error) {
-    return { held: false, errors, missing: error instanceof Error ? error.stack : String(error) }
+    return { held: false, missing: error instanceof Error ? error.stack : String(error) }
   } finally {
     world.dispose()
     canvas.remove()
