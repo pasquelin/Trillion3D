@@ -43,8 +43,8 @@ export interface Shot {
   /** Another one hides it before this column. */
   hiddenBefore?: number
   /** A pole standing through the water, facing the camera: its place on the bed (x, z), how much farther right each metre up takes it,
-   *  its half width, how high above the water it ends and starts (the bed unless said), and half its depth away from the camera, or flat. */
-  pole?: Record<'x' | 'z' | 'lean' | 'half' | 'top', number> & { deep?: number; foot?: number }
+   *  its half width and how high above the water it ends, metres, and half its depth away from the camera: a flat one unless said. */
+  pole?: { x: number; z: number; lean: number; half: number; top: number; deep?: number }
   /** How high the camera stands over the water, metres. */
   eye?: number
   /** The share of the light the surface reflects, and the water's reflection technique (`WATER_REFLECTION_CODE`). */
@@ -112,12 +112,12 @@ export function seen(shot: Shot) {
   /** Where the ray along `by` from `from` meets the pole, if it does. */
   const poleOn = ({ from, by }: { from: Vec; by: Vec }) => {
     if (!shot.pole) return undefined
-    const { x, z, lean, half, top, deep = 0, foot = -depth } = shot.pole
+    const { x, z, lean, half, top, deep = 0 } = shot.pole
     // Between each pair of its faces: the middle of the pair from the ray's start, what a metre of the ray adds, half the way between them.
     const pairs = [
       [from[0]! - x - lean * (from[1]! + depth), by[0]! - lean * by[1]!, half],
       [from[2]! - z, by[2]!, deep],
-      [from[1]! - (top + foot) / 2, by[1]!, (top - foot) / 2],
+      [from[1]! - (top - depth) / 2, by[1]!, (top + depth) / 2],
     ] as const
     let [near, far] = [0, Infinity]
     for (const [at, step, room] of pairs) {
@@ -183,7 +183,6 @@ export function seen(shot: Shot) {
   const places: number[][] = [],
     waterDepth = {},
     waterColor = {}
-  const placeOfTexel = (texel: Vec) => texel.map((c, i) => ((c + 0.5) * factor) / size[i]!)
   let [shown, loaded]: [Vec, Vec?] = [[]]
   const { waterVolume } = shaderRun<{
     waterVolume: (...args: unknown[]) => { depth: number; luminance: number[]; place: Vec }
@@ -197,7 +196,7 @@ export function seen(shot: Shot) {
       ...{ ...water, modes: [shot.reflection ?? 0, 0, 0, factor] },
       refraction: water.refraction.with(3, shot.nearest === undefined ? 0 : 1),
     },
-    textureLoad: (_: object, at: Vec) => ((loaded = at), [1, +!!poleAt(placeOfTexel(at)), 0, 1]),
+    textureLoad: (_: object, texel: Vec) => ((loaded = texel), [1, 0, 0, 1]),
     ...{ dpdxFine: () => [shot.nearest, 0, 1, 0], dpdyFine: () => [0, 0, 0, 1] },
     ...{ waterDepth, waterColor, waterMask: {}, waterPoint: null },
     hizLevels: {
@@ -211,6 +210,7 @@ export function seen(shot: Shot) {
       if (from !== waterDepth && from !== waterColor) return [1, 1, 1, 1]
       const [x, y] = uv.map((c, i) => Math.floor(c * copy[i]! - 0.5)) as [number, number]
       const texels = GATHERED.map(([right, down]) => [x + right, y + down])
+      const placeOfTexel = (texel: Vec) => texel.map((c, i) => ((c + 0.5) * factor) / size[i]!)
       if (from === waterColor) {
         shown = uv
         // What the copy shows: its light, how much of it is the pole's, and the pole's above the water.

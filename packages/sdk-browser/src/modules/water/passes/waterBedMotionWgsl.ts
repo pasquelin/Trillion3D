@@ -9,7 +9,6 @@ import { FLAT_INDEX_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { TAA_VIEW_WGSL } from '../../../post/taa/bindingsWgsl.ts'
 import { CAMERA_MOTION_WGSL } from '../../../post/taa/nearestSurfaceWgsl.ts'
 import { LAYER_APART } from '../../../post/taa/reprojectHelpersWgsl.ts'
-import { SAMPLE_PLACE_WGSL } from '../../../post/taa/samplePlaceWgsl.ts'
 import {
   REPROJECTION_VECTOR_WGSL,
   VECTOR_CODEC_WGSL,
@@ -81,9 +80,8 @@ fn bentWay(toEye:vec3f,N:vec3f,ior:f32,fall:f32)->vec4f{
  if(r.w<0.5||r.y>-1e-3){return vec4f(0.0);}
  return vec4f(r.xyz*(fall/-r.y),1.0);
 }
-// The bed under the surface point \`P\`, metres down, at texel \`p\`; nothing over 0 where there is none.
-fn fallAt(P:vec3f,p:vec2i)->f32{
- let z=min(textureLoad(opaqueDepth,p,0),textureLoad(waterDepth,p,0));
+// The bed under the surface point \`P\`, metres down, at texel \`p\`, whose depth is \`z\` there; nothing over 0 where there is none.
+fn fallTo(P:vec3f,p:vec2i,z:f32)->f32{
  if(z<=0.0){return 0.0;}
  return P.y-unprojectPoint(view.invViewProj,vec3f(screenOfTexel(p),z)).y;
 }`
@@ -121,7 +119,9 @@ fn waterBedAt(p:vec2i){
  let ior=waterBendOf(flag);
  if(ior==0.0||since.held==0u||view.params.x!=0.0){return;}
  let screen=screenOfTexel(p);
- let z=max(textureLoad(waterDepth,p,0),textureLoad(opaqueDepth,p,0));
+ let surface=textureLoad(waterDepth,p,0);
+ let opaque=textureLoad(opaqueDepth,p,0);
+ let z=max(surface,opaque);
  let motion=cameraMotion(screen,z);
  let P=unprojectPoint(view.invViewProj,vec3f(screen,z));
  let before=lastNormalAt(vec2f(p)+0.5-pixelVelocity(motion.xy)+since.apart);
@@ -130,25 +130,16 @@ fn waterBedAt(p:vec2i){
  var toEyeBefore=toEye;
  if(view.draws.y==0u){toEyeBefore=normalize(unprojectPoint(view.prevInvViewProj,vec3f(screen-motion.xy,1.0))-P);}
  let base=transformHomogeneousPoint(view.prevViewProj,P);
- var fall=fallAt(P,p);
+ var fall=fallTo(P,p,min(surface,opaque));
  if(fall<=0.0||base.w<=0.0){return;}
  var way=bentWay(toEye,N,ior,fall);
  let met=base+view.prevViewProj*vec4f(way.xyz,0.0);
  if(way.w==0.0||met.w<=0.0){return;}
  // The bed is as deep as it is where the way ends, told by its depth under the texel first.
  let ends=p+vec2i(round(pixelVelocity(perspectiveDivide(met).xy-perspectiveDivide(base).xy)));
- var foot=clamp(ends,vec2i(0),vec2i(view.render.xy)-1);
- var there=fallAt(P,foot);
+ let foot=clamp(ends,vec2i(0),vec2i(view.render.xy)-1);
+ let there=fallTo(P,foot,min(textureLoad(opaqueDepth,foot,0),textureLoad(waterDepth,foot,0)));
  if(there>0.0){way*=there/fall;fall=there;}
- let place=placeOf(told);
- if(any(place!=vec2f(0.0))){
-  // The one texel the water read: as far from the way's end as it says.
-  let end=base+view.prevViewProj*vec4f(way.xyz,0.0);
-  if(end.w<=0.0){return;}
-  foot=clamp(p+vec2i(round(place+pixelVelocity(perspectiveDivide(end).xy-perspectiveDivide(base).xy))),vec2i(0),vec2i(view.render.xy)-1);
-  there=fallAt(P,foot);
-  if(there>0.0){way*=there/fall;fall=there;}
- }
  let wayBefore=bentWay(toEyeBefore,before.xyz,ior,fall);
  let now=base+view.prevViewProj*vec4f(way.xyz,0.0);
  let then=base+view.prevViewProj*vec4f(wayBefore.xyz,0.0);
@@ -202,7 +193,6 @@ fn csWaterBed(@builtin(workgroup_id) group:vec3u,@builtin(num_workgroups) groups
       VECTOR_CODEC_WGSL,
       REPROJECTION_VECTOR_WGSL,
       CAMERA_MOTION_WGSL,
-      SAMPLE_PLACE_WGSL,
       WATER_BEND_WGSL,
       FLAT_INDEX_WGSL,
       ndcToPixel,

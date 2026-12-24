@@ -57,19 +57,12 @@ What moves gives its motion to the texels beside it too, the four about it, wher
 
 Bed samples: the bent ray ends between texels of the scene's copy. Read between four, an edge shows twice, one drawn pixel apart. The
 copy and the water share the image's jitter, so the two stay in place image after image and a larger display shows stairs. In an image
-drawn smaller than its display (`waterPlaced`), the shading reads one texel alone (`waterTexel`) where the bed is most of the
+drawn smaller than its display (`waterPlaced`), the shading reads the nearest texel alone (`waterNearest`) where the bed is most of the
 light and ripples do not part the places texels side by side are bent to by more than a twentieth of a texel. Past a tenth the read is
 between four again; in between, a share of each (`waterSole`). Ripples make texels beside each other skip or repeat a place of the bed,
 and the history, held to the colours about the sample, would lose its edges. How far they part comes from how the surface's normal turns
-over the quad and how deep the bed lies (`waterTurned`): level water reads one texel at any depth, at the edge of a stone too.
-The texel is the one the ray ends in. The water shows its centre where the ray is as deep as that texel, by its own depth. A stone over
-the bed is bent less than the bed, so at its edge the water lays its image over that of the texel beside it. There the stone's own texel
-is read, so a stone and the bed it hides never claim one place. That takes two gathers of the depth more a drawn pixel at the most.
-The shading says how far off the texel lies, up to one texel either way, in the length of the normal it writes (`samplePlaceWgsl.ts`), in
-eighths of a texel. A texel farther off, or one left out for standing above the water, is not read alone.
-
-The temporal pass's history update has a second form, `placed`: of the four samples about the display pixel it takes the one nearest it,
-each where it was read. That is four more reads a display pixel over the water, one elsewhere. The water
+over the quad and how deep the bed lies (`waterTurned`): level water reads one texel at any depth, at the edge of a stone too. It says how far off that texel lies in the length of the normal it writes (`samplePlaceWgsl.ts`), in sixteenths of a texel. The
+temporal pass's history update has a second form, `placed`, that moves its kernel by as much: one more read a display pixel. The water
 asks for that form, which compiles off the frame; before it lands, and in every other image, the read is between four texels. A scene
 without this water compiles and runs the first form alone. No texture and no buffer is added.
 

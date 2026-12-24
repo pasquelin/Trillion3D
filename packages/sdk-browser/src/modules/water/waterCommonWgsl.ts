@@ -79,9 +79,15 @@ fn waterBehindColor(uv:vec2f,weights:vec4f)->vec3f{
   dot(textureGather(1,waterColor,waterPoint,at),weights),
   dot(textureGather(2,waterColor,waterPoint,at),weights));
 }
-// One texel of the copy: its centre, how far off the pixel the water shows it, in texels, and how much of its light is seen; below 0, none.
-struct WaterTexel{uv:vec2f,place:vec2f,share:f32,}
-const WATER_NO_TEXEL=WaterTexel(vec2f(0.0),vec2f(0.0),-1.0);
+struct WaterNearest{color:vec3f,place:vec2f,found:bool,}
+fn waterNearest(uv:vec2f,behind:WaterBehind)->WaterNearest{
+ let texel=uv*water.scene.xy-0.5+0.5/256.0;
+ let past=fract(texel);
+ let on=select(vec2f(0.0),vec2f(1.0),past>=vec2f(0.5));
+ let one=vec4f((1.0-on.x)*on.y,on.x*on.y,on.x*(1.0-on.y),(1.0-on.x)*(1.0-on.y));
+ if(dot(one,behind.weights)<=0.0){return WaterNearest(vec3f(0.0),vec2f(0.0),false);}
+ return WaterNearest(textureLoad(waterColor,vec2i(floor(texel)+on),0).rgb*dot(one,behind.mask),on-past,true);
+}
 // How much of the bed is read at one texel alone, where ripples bring the places two texels beside each other are bent to \`spread\` texels
 // nearer or farther apart.
 fn waterSole(spread:f32)->f32{return 1.0-smoothstep(${wgslF32(BED_SPREAD[0])},${wgslF32(BED_SPREAD[1])},spread);}
@@ -93,12 +99,13 @@ fn waterSole(spread:f32)->f32{return 1.0-smoothstep(${wgslF32(BED_SPREAD[0])},${
  return max(length(right.xy)/max(length(right.zw),1e-6),length(down.xy)/max(length(down.zw),1e-6));
 }
 struct WaterRead{color:vec3f,place:vec2f,}
-fn waterBedColor(uv:vec2f,behind:WaterBehind,texel:WaterTexel,sole:f32)->WaterRead{
- let alone=select(0.0,sole,texel.share>=0.0);
- var one=vec3f(0.0);
- if(alone>0.0){one=textureLoad(waterColor,vec2i(floor(texel.uv*water.scene.xy)),0).rgb*texel.share;}
- if(alone>=1.0){return WaterRead(one,texel.place);}
- return WaterRead(mix(waterBehindColor(uv,behind.weights*behind.mask),one,alone),texel.place*alone);
+fn waterBedColor(uv:vec2f,behind:WaterBehind,sole:f32)->WaterRead{
+ var one=WaterNearest(vec3f(0.0),vec2f(0.0),false);
+ if(sole>0.0){one=waterNearest(uv,behind);}
+ if(one.found&&sole>=1.0){return WaterRead(one.color,one.place);}
+ let four=waterBehindColor(uv,behind.weights*behind.mask);
+ if(!one.found){return WaterRead(four,vec2f(0.0));}
+ return WaterRead(mix(four,one.color,sole),one.place*sole);
 }
 `,
 )
