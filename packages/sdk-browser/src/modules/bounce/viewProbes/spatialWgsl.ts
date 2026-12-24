@@ -134,8 +134,8 @@ fn spPairOf(atlas:vec2u,k:u32)->vec4f{
 }
 `
 
-/** The hit distance of a guided probe's texel no ray fell in (`SP_ASKED_CODE`): it names none, and takes each neighbour by its pair's weight
- *  alone — by the angle to their hits, it weighed its empty neighbours over the lit ones, and the light near a contact read dark. */
+/** The hit distance of a guided probe's texel no ray fell in (`SP_ASKED_CODE`): it names none, and the angle between it and a neighbour is
+ *  that to the one hit the two name, if any. */
 const NO_HIT = 'const SP_NO_HIT:f32=-2.0;\n'
 
 /** What a neighbour's probe gives a texel (`spGatherNeighbour`): by the angle to its hit beside
@@ -154,7 +154,7 @@ fn spGatherNeighbour(tile:vec2i,t:vec2u,own:SpProbe,direction:vec3f,hit:f32,rela
  let keptHit=spHitFromCode(kept.w);
  if(keptHit<0.0){return none;}
  var weight=pair.w;
- if(!relax${guided ? '&&hit!=SP_NO_HIT&&(hit>=0.0||kept.w>SP_ASKED_CODE)' : ''}){
+ if(!relax${guided ? '&&(hit!=SP_NO_HIT||kept.w>SP_ASKED_CODE)' : ''}){
   let reach=${guided ? 'select(hit,select(keptHit,min(keptHit,hit),hit>=0.0),kept.w>SP_ASKED_CODE)' : 'select(keptHit,min(keptHit,hit),hit>=0.0)'};
   let toHit=pair.xyz+direction*reach-own.P;
   let angle=fastAcos(dot(toHit,direction)/max(length(toHit),1e-6));
@@ -180,6 +180,17 @@ fn spGroupProbes(wg:vec2u)->SpGroupProbes{
  return SpGroupProbes(first,(wg*8u+vec2u(7u))/SP_GATHER-first+vec2u(1u));
 }`,
 )
+
+/** Where rays are guided, what a neighbour does not give a texel stays with the texel: the two exchange a share of their difference, the same
+ *  both ways, so the probes' light together is kept whichever texel a ray fell in. A mean over the weights taken alone made light: a texel a
+ *  heavy ray fell in, its neighbours refused by the angle to its near hit, kept it whole, while the same texel empty at another image took
+ *  its neighbours' by their weight (#1663: a small lamp before a wall lit it half as much again). A probe that takes its neighbours whatever the angle
+ *  weighs them alike whether a ray fell or not: the mean holds. */
+const KEEPS_REFUSED = (extraAo: boolean) => `  if(!relax&&ownHit>=0.0){
+   let refused=5.0-total.w;
+   total+=vec4f(own.rgb,1.0)*refused;
+${extraAo ? '   totalAo+=textureLoad(aoIn,vec2i(id),0).r*refused;\n' : ''}  }
+`
 
 /** The kernel: the pairs of the probes its workgroup holds made once (\`spFillPairs\`), then each texel's own light and its neighbours'
  *  summed, quantized with a dither (\`spFilterTexel\`). */
@@ -224,7 +235,7 @@ fn spFilterTexel(id:vec2u,wg:vec2u){
    total+=near.light;
    totalAo+=near.ao;
   }
-  let dither=blueNoiseScalar(id,sp.size.w%SP_TILE_JITTERS+spatialPass.x+11u);
+${guided ? KEEPS_REFUSED(extraAo) : ''}  let dither=blueNoiseScalar(id,sp.size.w%SP_TILE_JITTERS+spatialPass.x+11u);
   out=vec4f(spQuantize(select(vec3f(0.0),total.rgb/total.w,total.w>0.0),dither),own.w);
   occlusion=select(0.0,totalAo/total.w,total.w>0.0);
  }
