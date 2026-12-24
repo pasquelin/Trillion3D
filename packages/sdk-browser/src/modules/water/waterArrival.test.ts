@@ -185,7 +185,7 @@ test('water whose code never arrives holds the first image a bounded time', asyn
   })
 })
 
-// Mutant: `shows` dropped from the row, red: withheld for water behind the camera.
+// Mutant: `holds` unread by the row's `shows`, red: withheld for water behind the camera.
 test('water out of the first view holds no first image', async () => {
   const served = servedFamily('water', loadWaterCode)
   const session = waterSession({ thinWater: false })
