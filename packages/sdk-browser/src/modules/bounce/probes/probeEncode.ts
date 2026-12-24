@@ -160,8 +160,7 @@ export function createProbeEncoder(
     inputsMoved: pool.inputsMoved,
     /** The maps of the probe cache were made again, or the lighting changed by a great deal: the next pass is a full update (`pool.discard`). */
     discard: pool.discard,
-    /** The series is open: a probe holding nothing or that still refines — owing a trace of the first round or of the second since
-     *  the last change or move —, a change not encoded, or statistics still to come back. */
+    /** The series is open: a probe holding nothing or that still owes a trace, a change not encoded, or statistics still to come back. */
     get working() {
       return pool.working
     },
