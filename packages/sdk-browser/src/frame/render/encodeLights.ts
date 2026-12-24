@@ -1,4 +1,4 @@
-import { followProbeInputs } from './probeInputs.ts'
+import { followProbeInputs } from './followProbeInputs.ts'
 import { lightTransportEpoch } from '../backend/state/lights.ts'
 import { directLightResources } from '../prepare/contractLight.ts'
 import { encodePoint } from '../slots/run.ts'
