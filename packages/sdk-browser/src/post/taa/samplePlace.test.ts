@@ -59,9 +59,9 @@ test("a normal's length tells the place as half floats keep it, and a unit norma
     const [up, turn] = [0.02 + 0.98 * ((n * 0.618) % 1), n * 2.4]
     const flat = Math.sqrt(1 - up * up)
     const N = [flat * Math.cos(turn), up, flat * Math.sin(turn)]
-    const place = [((n * 0.31) % 1) - 0.5, ((n * 0.77) % 1) - 0.5]
+    const place = [((n * 0.62) % 2) - 1, ((n * 1.54) % 2) - 1]
     const read = placeOf(withPlace(N, place).map(half))
-    place.forEach((v, axis) => assert.ok(Math.abs(read[axis]! - v) <= 1 / 32 + 1e-9, `${n}`))
+    place.forEach((v, axis) => assert.ok(Math.abs(read[axis]! - v) <= 1 / 16 + 1e-9, `${n}`))
     assert.deepEqual(placeOf(N.map(half)), [0, 0])
   }
   assert.deepEqual(placeOf([0, 0, 0]), [0, 0])
