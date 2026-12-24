@@ -82,7 +82,7 @@
     "full opaque with the bounce": {
       "bindGroupLayouts": "pWawNFAD7ZbX 4",
       "pipelineLayouts": "s0sRTK4vYiSy 9",
-      "pipelines": "_Oabiah1QTLS 9"
+      "pipelines": "rJY8EZutSKVW 9"
     },
     "lobeless blend": {
       "bindGroupLayouts": "7mGTfdlE42YB 4",
@@ -97,7 +97,7 @@
     "lobeless opaque with the bounce": {
       "bindGroupLayouts": "6UYKIQ2KPL_a 4",
       "pipelineLayouts": "dsObmfMvH2c0 9",
-      "pipelines": "ndmgtrQnT_5c 9"
+      "pipelines": "jxqbUHe0J8NI 9"
     },
     "sampled blend": {
       "bindGroupLayouts": "7mGTfdlE42YB 4",
@@ -112,7 +112,7 @@
     "sampled opaque with the bounce": {
       "bindGroupLayouts": "PzHYzOwL4B8q 4",
       "pipelineLayouts": "6HwoJUamJGM0 9",
-      "pipelines": "BVKw2t8pPgcF 9"
+      "pipelines": "6jFbATgoIM8y 9"
     },
     "volumeShadow blend": {
       "bindGroupLayouts": "7mGTfdlE42YB 4",
@@ -127,7 +127,7 @@
     "volumeShadow opaque with the bounce": {
       "bindGroupLayouts": "dyTFS0_Qd51Q 8",
       "pipelineLayouts": "Tn3S7K_trHPf 18",
-      "pipelines": "MMSWFvH372lb 18"
+      "pipelines": "ZnHTMFn1-b2F 18"
     }
   },
   "scenes": {
@@ -219,7 +219,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "y39vYpuHFrw- 102",
       "pipelineLayouts": "nyEa9xnbqirG 230",
-      "pipelines": "_z6zsUymE8yB 314"
+      "pipelines": "XoN9sGxxre0d 314"
     },
     "S3 the lit view, the ambient occlusion off": {
       "bindGroupLayouts": "BaCr3phkNucx 233",
@@ -372,7 +372,7 @@
       "frames[1].draws": "ImwIA4vNWN4z 246",
       "frames[1].textureWrites": "cJkfrLVGTGDm 4",
       "frames[1].unsettled": "VtvJ54y_1vSN 2",
-      "frames[1].writes": "z-vZuob0WdHw 360",
+      "frames[1].writes": "G7J1iC-pt6wr 360",
       "frames[1]": "wOVHhJ6V-T3c 4",
       "frames[2].commands": "5sGyZSIyntOn 57",
       "frames[2].dispatches": "3Z6vhQVtz1gT 152",
@@ -417,7 +417,7 @@
       "frames[1].draws": "aTkMbSI4T_Le 567",
       "frames[1].textureWrites": "ZuzBQPmvTnk4 7",
       "frames[1].unsettled": "L3Olyy4BpKWc 1",
-      "frames[1].writes": "-JxEmIPr42YB 784",
+      "frames[1].writes": "S4hdb-zF4XUp 784",
       "frames[1]": "lBhFiptQWfNG 4",
       "frames[2].commands": "XQtjv91PyuDk 57",
       "frames[2].dispatches": "gfQexaAnSS_w 129",
@@ -462,7 +462,7 @@
       "frames[1].draws": "rCjkGN6Sq7xu 207",
       "frames[1].textureWrites": "cJkfrLVGTGDm 4",
       "frames[1].unsettled": "VtvJ54y_1vSN 2",
-      "frames[1].writes": "IzFZqkXFairm 308",
+      "frames[1].writes": "nbuTEZ_TA-CT 308",
       "frames[1]": "wOVHhJ6V-T3c 4",
       "frames[2].commands": "Gam4LMZ_zs-9 56",
       "frames[2].dispatches": "rHQsifoKHkeF 129",
@@ -534,7 +534,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "Sul2GKBHSkYO 102",
       "pipelineLayouts": "G91ylbSfCyK6 231",
-      "pipelines": "z_c_85mit1WO 317"
+      "pipelines": "IP40nI7OCmYK 317"
     }
   }
 }
