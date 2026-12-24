@@ -29,7 +29,7 @@ const spent = new WeakMap<WebgpuPagesRuntime, Spent>()
  * Whether the session's first image waits still: while its view is `loading` (`viewLoading`), then
  * while that view would be drawn with a part missing (#1745) — the cut over the roots in place not
  * read back, which says how long a list of visible clusters they ask; that list too short; the code
- * of a pass this view shows on its way (`slotsArriving`); a compile under way past that wait, or
+ * of a pass that says this view shows it on its way (`slotsArriving`); a compile under way past that wait, or
  * where a pass says it stands in this view (`slotsInView`). The state is read as it stands, for
  * `FIRST_IMAGE_WAITS_MS` in all, counted between an entry past the load and the next,
  * `ENTRY_MS_MAX` a gap at most. A scene
