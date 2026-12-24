@@ -7,7 +7,7 @@ import { HZ120, simulate } from './scaleFit.fixture.ts'
 import { FRACTION, guardedControl } from './scaleTail.fixture.ts'
 
 /** The share of its last cost a load begins at: as it ends, risen to it, or fallen to it. */
-export const SHAPES = { steady: 1, rising: 0.7, falling: 1.4 }
+const SHAPES = { steady: 1, rising: 0.7, falling: 1.4 }
 type Rules = Partial<ReturnType<typeof guardedControl>['rules']>
 /** The milliseconds no scale shortens, and those of the pixels at the engine's fraction. */
 export type Load = readonly [number, number]
