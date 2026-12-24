@@ -6,11 +6,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { packLight } from '../../../gpu/core/smallFloatWgsl.ts'
-import { screenIndirectWgsl } from './indirectWgsl.ts'
-import { exposureChange, preExposureOf } from '../../../post/exposure/pre.ts'
-import { screenIndirectSource } from '../../../frame/render/preLight.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { packLight } from '../../gpu/core/smallFloatWgsl.ts'
+import { screenIndirectWgsl } from '../../lighting/bounce/screen/indirectWgsl.ts'
+import { exposureChange, preExposureOf } from '../../post/exposure/pre.ts'
+import { screenIndirectSource } from '../../frame/render/preLight.ts'
 
 type Vec3 = [number, number, number]
 
@@ -48,25 +48,19 @@ test('the lighting reads the scene’s light from a source of light that is not 
 })
 
 test('the screen’s and the reservoirs’ words name the pre-exposure their light is held under, not the stored light’s', () => {
-  const preLight = readFileSync(
-    new URL('../../../frame/render/preLight.ts', import.meta.url),
-    'utf8',
-  )
-  const reservoirs = readFileSync(
-    new URL('../../../modules/bounce/resampledGather/frame.ts', import.meta.url),
-    'utf8',
-  )
-  const field = readFileSync(
-    new URL('../../../modules/bounce/diffuseGrid/cache.ts', import.meta.url),
-    'utf8',
-  )
+  const preLight = readFileSync(new URL('../../frame/render/preLight.ts', import.meta.url), 'utf8')
+  const reservoirs = readFileSync(new URL('./resampledGather/frame.ts', import.meta.url), 'utf8')
+  const field = readFileSync(new URL('./diffuseGrid/cache.ts', import.meta.url), 'utf8')
   // The reservoirs' light is traced times the image's pre-exposure (`rs.exposure.x`).
   assert.match(reservoirs, /words\.preExposure = r\.pre\n/)
   // The field's gather takes the probe cache's own pre-exposure out (`bounce.reach.w`): the scene's light.
   assert.match(field, /const FIELD_WORDS: IndirectSource = frameRecord\(\{[^}]*preExposure: 1,/)
   for (const text of [preLight, reservoirs]) assert.doesNotMatch(text, /storedLightExposureOf/)
   // The one writer brings each to the image's pre-exposure.
-  const writer = readFileSync(new URL('./indirectWords.ts', import.meta.url), 'utf8')
+  const writer = readFileSync(
+    new URL('../../lighting/bounce/screen/indirectWords.ts', import.meta.url),
+    'utf8',
+  )
   assert.match(
     writer,
     /paramFloats\[2\] = exposureChange\(preExposureOf\(rt\)\.now, source\.preExposure\)/,
