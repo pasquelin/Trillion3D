@@ -6,6 +6,10 @@
 // scene laid 420 of them over one another, a hundredth of a millimetre apart: two surfaces that near may fight for the depth, with
 // water or without, and still water over them, that does not ripple, already counted more dots than the dry bank. The scene changed
 // for that alone; the bounds are those written before the first run, the dots of still water held to the same.
+//
+// It was not the reason: apart, the stones are dotted as much, dry and still. Some are drawn with holes, a pixel here and there, even at
+// the display's own size and without a history, as a mesh that arrives is (`loadingDither`). The proof does not hold its bounds while
+// they are counted.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
