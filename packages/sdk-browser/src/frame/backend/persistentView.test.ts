@@ -110,6 +110,8 @@ test('a target grant lands on the view that asked for it, whichever is drawn', a
     ['heldOnAnswer', null, mainVerdict],
     'the side view held on the targets it asked, its own verdict; the main view keeps its own',
   )
+  // Mutant: any image held empty counted, red: a view would be let go for a compile (`viewAsked.ts`).
+  assert.equal(side.refusedAsks, 0, 'an answer in flight is no refusal')
   const asked = side.gpu.targetGrant
   assert.ok(asked && rt.gpu.targetGrant === undefined, 'the side view asked, not the main one')
   await asked.done

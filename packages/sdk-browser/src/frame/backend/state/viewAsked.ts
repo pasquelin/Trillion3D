@@ -22,11 +22,11 @@ export const viewLeft = (view: AskedView, mainImages: number) =>
 export type FlownView = Omit<AskedView, 'every'> & {
   /** Its host draws it at its turn till it is removed, however rare its turns are (`WebgpuViewOptions.scheduled`). */
   readonly scheduled?: boolean
-  /** The main image beside the first of its last asks that had no image to show, undefined where the last had one (`noteAnswer`). */
-  readonly emptySince?: number
+  /** Its last asks, one after the other, that had no targets to draw into (`noteAnswer`). */
+  readonly refusedAsks?: number
 }
 
-/** The main images a view waited for has to be asked in, or to have its targets in: the loop asks images till then. */
+/** The main images a view waited for has to be asked in, and the asks it has to be given its targets in. */
 const LONGEST_WAIT = 60
 
 /** Whether no image of `view` is to come for the light it waits for: parked; asked no more by a host that never said it would; or asked
@@ -34,10 +34,9 @@ const LONGEST_WAIT = 60
 export const drawnNoMore = (view: FlownView, mainImages: number) =>
   !!view.parked ||
   (!view.scheduled && mainImages - (view.drawnBeside ?? mainImages) > LONGEST_WAIT) ||
-  (view.emptySince !== undefined && (view.drawnBeside ?? 0) - view.emptySince > LONGEST_WAIT)
+  (view.refusedAsks ?? 0) > LONGEST_WAIT
 
-/** The ask of `view` beside main image `mainImages` is answered: `empty`, it had no image to show (`run.heldEmpty`). */
-export function noteAnswer(view: { emptySince?: number }, mainImages: number, empty: boolean) {
-  if (!empty) view.emptySince = undefined
-  else view.emptySince ??= mainImages
+/** An ask of `view` is answered: `refused`, the device had not granted the targets it asks (`VERDICT.targetsAwaited`). */
+export function noteAnswer(view: { refusedAsks?: number }, refused: boolean) {
+  view.refusedAsks = refused ? (view.refusedAsks ?? 0) + 1 : 0
 }

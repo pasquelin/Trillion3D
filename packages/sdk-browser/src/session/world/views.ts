@@ -50,7 +50,8 @@ export interface ViewOptions {
    *  @defaultValue "max" */
   temporalAntialiasing?: TemporalAntialiasingOption
   /** The most frames a second it is drawn, as `WorldOptions.maxFrameRate`: a frame of the world it
-   *  is not due in leaves it out. Left out, every frame of the world. */
+   *  is not due in leaves it out. Left out, every frame of the world. Its bounced light settles at
+   *  its own images: 12 to 32 of them after a move, at the default quality. */
   maxFrameRate?: number
 }
 

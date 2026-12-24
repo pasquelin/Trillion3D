@@ -56,7 +56,8 @@ function besideHeld() {
   const asked = () => {
     rt.views.mainImages++
     assert.equal(holdWebgpuFrame(rt, device), true, 'the main view holds')
-    return rt.run.frameHeld
+    assert.equal(rt.run.frameHeld, true, 'whatever is awaited beside')
+    return !rt.run.besideAwaited
   }
   return { rt, beside, asked, pools: flownPools(rt) }
 }
@@ -128,14 +129,14 @@ test('a view whose targets the device refuses is awaited no more, though it is a
 })
 
 // Mutant: a scheduled view let go as any other, red. Its turn is its host's: however rare, it comes.
-test('a view its host draws at its turn keeps its flight between two images, and its first refusal', () => {
+test('a view its host draws at its turn keeps its flight between two images, and through its first refusals', () => {
   const { rt, beside, asked, pools } = besideHeld()
   Object.assign(beside, { scheduled: true })
   pools[0].add(viewKey(beside.gpu))
   for (let turn = 0; turn < 3; turn++) {
     for (let k = 0; k < 120; k++) assert.equal(asked(), false)
     beside.drawnBeside = rt.views.mainImages
-    noteAnswer(beside, rt.views.mainImages, turn === 1)
+    noteAnswer(beside, turn > 0)
   }
   assert.equal(pools[0].size, 1)
 })
