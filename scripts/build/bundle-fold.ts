@@ -70,6 +70,7 @@ export const FAMILY_MODULES = {
   subsurface: ['sdk-browser/src/modules/subsurface/subsurfaceCode.js'],
   sampledLights: ['sdk-browser/src/modules/sampledLights/sampledLightsCode.js'],
   water: ['sdk-browser/src/modules/water/passes/waterCode.js'],
+  waterSight: ['sdk-browser/src/modules/water/sight/waterSight.js'],
   fog: ['sdk-browser/src/modules/fog/fogCode.js'],
   translucentLightVolume: [
     'sdk-browser/src/modules/translucentLightVolume/translucentLightVolumeCode.js',
