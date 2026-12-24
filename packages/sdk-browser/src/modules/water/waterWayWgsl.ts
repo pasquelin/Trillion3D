@@ -160,6 +160,33 @@ const WATER_LOOK_TEXT = `  if(!looked&&count>${LOOK_LEAST}.0){
   }
 `
 
+/** How many reads tell what the ray met from what it passed behind, and how many times the depth gone since the last place it may lie behind for it to
+ *  be in doubt: farther behind, it was passed. */
+const EDGE_READS = 4
+const EDGE_NEAR = 2
+
+const WATER_EDGE_TEXT = `// The ray, before all it was shown \`span.x\` metres on, lies \`past\` behind what \`met\` shows \`span.y\` metres on. Met on the way: that thing, where the ray
+// meets it. Passed behind, beyond its edge: no weights. The way between is halved until the two are told apart, first at \`first\`, where a level bed is met.
+fn waterEdge(e:WaterEye,ray:WaterRay,met:WaterMet,span:vec2f,first:f32,past:f32)->WaterMet{
+ var from=span.x;
+ var to=span.y;
+ var behind=past;
+ var shown=met;
+ var at=max(from,first);
+ for(var left=${EDGE_READS};left>0;left--){
+  let way=waterWay(e,ray,at);
+  let read=waterBehind(e.uv+way.offset,way.surface,e.slope);
+  if(!any(read.weights!=vec4f(0.0))){break;}
+  let gap=way.depth-read.depth;
+  if(gap>=0.0){shown=WaterMet(read,way.offset,way.toward);to=at;behind=gap;}else{from=at;}
+  if(abs(gap)<=WATER_NEAR*(way.depth-way.surface)){return WaterMet(read,way.offset,way.toward);}
+  at=0.5*(from+to);
+ }
+ if(behind>(to-from)*dot(water.depthRow.xyz,shown.toward)+WATER_NEAR*to){shown.behind.weights=vec4f(0.0);}
+ return shown;
+}
+`
+
 const waterMetText = (
   pyramid: boolean,
 ) => `// Where the ray \`bent\` meets the scene, \`own\` what the pixel itself shows, which lies deeper than the surface.
@@ -185,8 +212,13 @@ ${pyramid ? WATER_LOOK_TEXT : ''}  let next=select(to,along+(to-along)/count,cou
   let read=waterBehind(e.uv+way.offset,way.surface,e.slope);
   let past=way.depth-read.depth;
   let near=WATER_NEAR*(way.depth-way.surface);
+  let none=!any(read.weights!=vec4f(0.0));
   let thick=max((next-along)*dot(water.depthRow.xyz,way.toward),near);
-  let out=!any(read.weights!=vec4f(0.0))||past>select(thick,near,hidden);
+  if(!none&&!hidden&&past>near&&past<=${EDGE_NEAR}.0*thick){
+   let edge=waterEdge(e,ray,WaterMet(read,way.offset,way.toward),vec2f(along,next),mix(last,next,before/(before+past)),past);
+   if(waterShows(edge)){return edge;}
+  }
+  let out=none||past>near;
   if(out&&!hidden){lost=way.offset;}
   hidden=out;
   if(hidden){
@@ -197,13 +229,7 @@ ${pyramid ? WATER_LOOK_TEXT : ''}  let next=select(to,along+(to-along)/count,cou
    // Past the end of the bed there is no depth to aim by: the ray goes on as far as it was going, and shows what lies there.
    if(read.depth>=WATER_NO_BED){if(count<=1.0){return met;}}
    else{
-    if(abs(past)<=near){return met;}
-    if(past>0.0){
-     let finer=waterWay(e,ray,max(along,mix(last,next,before/(before+past))));
-     let again=waterBehind(e.uv+finer.offset,finer.surface,e.slope);
-     if(any(again.weights!=vec4f(0.0))&&abs(finer.depth-again.depth)<past){met=WaterMet(again,finer.offset,finer.toward);}
-     return met;
-    }
+    if(past>=-near){return met;}
     before=-past;
     last=next;
     to=max(next,(read.depth-way.surface)*way.reach);
@@ -224,7 +250,8 @@ ${pyramid ? WATER_LOOK_TEXT : ''}  let next=select(to,along+(to-along)/count,cou
  * the pixel's own read, then as deep as each place it reads: over a level bed, a shift of a stride at most takes one read.
  * A place answers in one of three ways:
  *  - what it shows lies farther than the ray, which goes on;
- *  - what it shows lies just before the ray: it was met since the last place, and one more read refines where. An object standing in
+ *  - what it shows lies just before the ray: it was met since the last place, or passed behind close to its edge. A few more reads
+ *    tell which, and where (`waterEdge`): taken as met at once, a pixel of it stood alone beside its edge. An object standing in
  *    the water is so shown once, bent from the surface on. One read as far as the bed drew it twice: its own pixels found it near and
  *    left it in place, those beside it found the bed deep and read the object from afar;
  *  - what it shows is out of the ray's sight, an object the ray passes well behind or one above the water: the ray goes on past it.
@@ -242,5 +269,5 @@ export const WATER_WAY_WGSL = (pyramid: boolean) =>
     pyramid
       ? [WATER_COMMON_WGSL, hizDepthWgsl(REFLECTION_GROUP, REFLECTION_DEPTH_BINDING)]
       : [WATER_COMMON_WGSL],
-    `${WATER_WALK_TEXT}${pyramid ? WATER_CLEAR_TEXT : ''}${waterMetText(pyramid)}`,
+    `${WATER_WALK_TEXT}${pyramid ? WATER_CLEAR_TEXT : ''}${WATER_EDGE_TEXT}${waterMetText(pyramid)}`,
   )
