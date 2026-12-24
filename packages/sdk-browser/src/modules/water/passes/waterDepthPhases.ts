@@ -144,8 +144,8 @@ function listTiles(f: WaterFrame, kernels: GPUBindGroup) {
   const groupsAcross = ceilDiv(across, WATER_TILE_PIXELS),
     groupsDown = ceilDiv(down, WATER_TILE_PIXELS)
   encoder.clearBuffer(targets.tileMask)
-  encoder.clearBuffer(targets.tileArgs, WATER_TILE_ARGS.count * 4, 4)
-  encoder.clearBuffer(targets.tileArgs, WATER_TILE_ARGS.grownCount * 4, 4)
+  // Both counts, and the zeros between them.
+  encoder.clearBuffer(targets.tileArgs, WATER_TILE_ARGS.count * 4)
   const tiles = encoder.beginComputePass(WATER_TILES_PASS_DESCRIPTOR)
   tiles.setBindGroup(0, kernels)
   tiles.setPipeline(marks)
