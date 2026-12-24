@@ -27,7 +27,6 @@ import {
   underC,
 } from '../../../packages/sdk-browser/src/frame/paceGridRule.fixture.ts'
 import { quantileOf } from '../../../packages/math/src/scalar/quantile.ts'
-import { awaitsSlot, holdsImage } from '../../../packages/sdk-browser/src/frame/loop/slot.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { REFRESH } from './playedDisplay.ts'
 
@@ -146,8 +145,6 @@ type Drawn<T> = {
   info: T
 }
 
-/** The event loop's turns a frame drawn apart from its tick is waited for at most. */
-const APART_TURNS = 16
 /** The images scanned back for the one a slot names. */
 const RECENT = 16
 
@@ -171,9 +168,12 @@ export function playQueue<T>() {
     infos: T[] = [],
     unsent: Shot[] = [],
     state = { busy: 0, last: undefined as Shot | undefined }
+  /** When refresh `k`'s callbacks begin, ms: at the refresh, or as the main thread frees after it. */
+  const begins = (k: number) => Math.max(k * REFRESH, state.busy)
   return {
     shots,
     infos,
+    begins,
     /** The images begun from refresh `from` on that went on the canvas, of those `kept`. */
     handedFrom: (from: number, kept: (info: T) => boolean) =>
       shots.filter((shot, i) => shot.presents > 0 && shot.k >= from && kept(infos[i])).length,
@@ -183,13 +183,13 @@ export function playQueue<T>() {
     /** The loop's images whose work the played device still runs as refresh `k`'s callbacks
      *  begin. */
     inFlight(k: number) {
-      const now = Math.max(k * REFRESH, state.busy)
+      const now = begins(k)
       return shots.filter((shot) => shot.workAt < now && shot.workEnd > now).length
     },
     /** Refresh `k` played, its submits as `watchSubmits` heard them, the frame it drew: its
      *  callbacks begun at the refresh, or as the main thread freed after it. */
     refresh(k: number, { ended, handed: over, submits }: Refresh, drawn?: Drawn<T>) {
-      const base = Math.max(k * REFRESH, state.busy),
+      const base = begins(k),
         handed: Shot[] = [],
         shot = drawn && shotOf(k, k * REFRESH, drawn.gpu, drawn.lead, drawn.after, drawn.refresh)
       if (shot && drawn) {
@@ -216,54 +216,6 @@ export function playQueue<T>() {
       state.busy = base + ended
     },
   }
-}
-
-type Played<T> = ReturnType<typeof playQueue<T>>
-/** What a frame drawn at a refresh is read with: the engine timer's last reading and its lead. */
-type Read = { timer: number | null; lead: number }
-
-/**
- * Refresh `k` played: the loop's images in flight told as the played queue runs them (the device's
- * answers on that display), the page's display run with its submits heard, then the frame it drew
- * (`drawnOf`) placed by its GPU time — its work alone on the device, the timer's reading, else the
- * device's answer — and by whether its image waits for its slot or its frame holds its submit.
- */
-export async function playRefresh<T extends Read & { gpu: number; answer: number }>(
-  k: number,
-  parts: {
-    display: { refresh: (k: number) => void }
-    watch: ReturnType<typeof watchSubmits>
-    images: Played<T>
-    runtime: WebgpuPagesRuntime | undefined
-    device: GPUDevice | undefined
-  },
-  drawnOf: () => (Read & Omit<T, 'gpu' | 'answer'>) | undefined,
-) {
-  const { display, watch, images, runtime, device } = parts
-  if (runtime) runtime.run.gpuFramesInFlight = images.inFlight(k)
-  watch.begin()
-  display.refresh(k)
-  const handed = watch.elapsed()
-  // A tick that put an image on the canvas draws its frame in a task of its own, once the rendering
-  // update after the callbacks showed that image (`frameScheduler.ts` `framesApart`): waited for.
-  for (let turn = 0; turn < APART_TURNS && runtime?.run.slotPut && !drawnOf(); turn++)
-    await new Promise((done) => setImmediate(done))
-  const heard = watch.end(runtime?.run.gpuFramesInFlight ?? 0, handed),
-    drawn = drawnOf()
-  if (!drawn || !device || !runtime) return images.refresh(k, heard)
-  const { scale } = runtime.views.main,
-    slot = {
-      waits: awaitsSlot(runtime),
-      due: runtime.run.presentDue,
-      holds: holdsImage(runtime),
-    },
-    start = performance.now()
-  await device.queue.onSubmittedWorkDone()
-  const answer = performance.now() - start,
-    gpu = drawn.timer ?? answer,
-    composed = { after: scale.presentsAfter, refresh: scale.refreshMs },
-    info = { ...drawn, gpu, answer } as unknown as T
-  images.refresh(k, heard, { gpu, lead: drawn.lead, ...composed, ...slot, info })
 }
 
 /** The median of `values`, refused by name where there is none: a proof reads no number of no

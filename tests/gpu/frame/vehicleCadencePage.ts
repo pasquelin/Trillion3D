@@ -21,7 +21,8 @@ import { probeWorldDevice } from '../../../packages/sdk-browser/src/api/capabili
 import * as played from './playedDisplay.ts'
 // The engine's own source modules: the same instances the measured world runs, so the ledger of compiles in flight is the world's.
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
-import { playQueue, playRefresh, ruleOf, watchSubmits } from './playedQueue.ts'
+import { playQueue, ruleOf, watchSubmits } from './playedQueue.ts'
+import { playClock, playRefresh } from './playedRefresh.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { driveScene } from './vehicleCadenceScene.ts'
 import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
@@ -85,6 +86,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
     // What the run opened, each let go once it is, whichever step of the opening threw.
     const opened: {
       display?: ReturnType<typeof played.playDisplay>
+      clock?: ReturnType<typeof playClock>
       canvas?: HTMLCanvasElement
       world?: ReturnType<typeof sdk.createWorld>
     } = {}
@@ -200,13 +202,14 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       })
       const refreshes = Math.round((seconds * 1000) / played.REFRESH)
       const images = playQueue<Omit<CadenceFrame, 'shown'>>()
+      const clock = (opened.clock = playClock())
       for (k = 0; k < (first.at ?? 0) + OPENING; k++) {
         const under = (first.at ?? Infinity) + played.UNDER_WAY,
           judged = images.handedFrom(under, (frame) => frame.timer !== null)
         if (k - (first.at ?? k) >= refreshes && judged >= played.JUDGED) break
         if (display.waiting && images.free(k)) {
           last.frame = undefined
-          const parts = { display, watch, images, runtime: runtime(), device }
+          const parts = { clock, display, watch, images, runtime: runtime(), device }
           await playRefresh(k, parts, () => last.frame)
         }
         // Answers, physics ticks and pages land between refreshes; opening, the page's own time.
@@ -246,6 +249,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         opened.world?.dispose()
       } finally {
         try {
+          opened.clock?.restore()
           opened.display?.restore()
         } finally {
           try {
