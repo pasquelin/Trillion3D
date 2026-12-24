@@ -9,15 +9,17 @@ function closedPool() {
   const changes = createPoolChanges()
   const waits = createPoolWaits(changes.asked)
   let frame = 0
-  const image = (view: object, moved: boolean, wanted = true) => {
+  const image = (view: object, moved: boolean, { wanted = true, lost = false } = {}) => {
     waits.viewDrawn(view, moved, false)
     if (!wanted) return
     waits.wanted()
-    changes.flight()
+    const flight = changes.flight()
     waits.encoded(++frame, changes.take(waits.drawn), true)
+    if (lost) flight.settled()
+    else flight.submitted()
   }
-  const read = (oldest: number, unfilled: number, given: number) =>
-    waits.read(frame, { oldest, unfilled, given })
+  const read = (oldest: number, unfilled: number, given: number, late = 0) =>
+    waits.read(frame - late, { oldest, unfilled, given })
   return { waits, image, read, asked: changes.asked }
 }
 
@@ -37,7 +39,7 @@ test('the cells a still view opened beside a flight wake it once the flight is o
   image(flown, true)
   read(1, 0, 7)
   assert.equal(waits.waits(still), false, 'filled: it holds while the other flies')
-  image(flown, false, false)
+  image(flown, false, { wanted: false })
   assert.equal(waits.waits(flown), false, 'a pool its image does not want keeps no view awake')
   assert.equal(waits.waits(still), true, 'the maps beside its cell are filtered again')
   image(still, false)
@@ -107,4 +109,26 @@ test('a view let go in flight is drawn again for its move when it comes back', (
   image(view, false)
   read(Infinity, 0, 6)
   assert.equal(waits.waits(view), false, 'its flight was settled by the images of the other')
+})
+
+// Seed 1189 of the walk, in four passes. Mutant: a lost image taken for the last whose statistics are read (`last`, which it puts back to
+// none), red: the cell the pass before it opened is claimed by no view, whose own cells keep the light of the map it replaced.
+test('an image lost while the statistics of those before it are in flight leaves the view the cells they opened', () => {
+  const { waits, image, read } = closedPool()
+  const view = {}
+  image(view, false)
+  read(Infinity, 0, 6)
+  image(view, false)
+  // The pass that opens a cell, whose neighbours owe a trace.
+  image(view, false)
+  image(view, false, { lost: true })
+  read(Infinity, 0, 6, 2)
+  image(view, false)
+  read(2, 0, 7, 2)
+  assert.equal(waits.waits(view), true, 'the neighbours of its cell are not traced yet')
+  read(2, 0, 7)
+  assert.equal(waits.open(), true)
+  image(view, false)
+  read(Infinity, 0, 7)
+  assert.equal(waits.waits(view), false, 'traced: it holds')
 })

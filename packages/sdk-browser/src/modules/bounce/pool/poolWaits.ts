@@ -23,8 +23,10 @@ type View = PoolView &
     wants: boolean
     /** Let go, and not drawn since: none waits for it. */
     left: boolean
-    /** Its first pass whose statistics are not read. */
+    /** Its first pass whose statistics are not read, and its last pass encoded: `last` is put back to none by an image lost, whose loss
+     *  takes nothing from the statistics still to come of those before it. */
     unread: number
+    encoded: number
     /** Whether what it waits for is its own move or turn. */
     flying: boolean
     /** The cells its images took a probe for: some may hold nothing, or all do and the maps beside them are to be filtered again. */
@@ -34,7 +36,7 @@ type View = PoolView &
 const wait = (): Wait => ({ need: 0, rounds: 0, settled: 0 })
 const newView = (): View => ({
   ...{ ...wait(), moved: false, turned: false, last: 0, wants: false, left: false },
-  ...{ unread: 0, flying: false, cells: 'none' },
+  ...{ unread: 0, encoded: 0, flying: false, cells: 'none' },
 })
 
 /** `it` waits, from `frame`, for every probe to be traced `rounds` times. */
@@ -98,7 +100,7 @@ function claimCells(unread: Set<View>, waiting: Set<View>, frame: number, given:
       view.cells = 'empty'
       waiting.add(view)
     }
-    if (view.last <= frame) unread.delete(view)
+    if (view.encoded <= frame) unread.delete(view)
     else view.unread = frame + 1
   }
 }
@@ -147,7 +149,7 @@ function encodePass(s: Waits, frame: number, change: Taken, told: boolean) {
     drawn.flying = true
     waiting.add(drawn)
   }
-  drawn.last = frame
+  drawn.last = drawn.encoded = frame
   if (!unread.has(drawn)) drawn.unread = frame
   unread.add(drawn)
 }
