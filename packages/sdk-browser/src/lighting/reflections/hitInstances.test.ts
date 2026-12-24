@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { TrackedRoot } from '../distanceField/objectTable.ts'
-import { instanceWords } from './hitInstances.ts'
+import { createInstanceWords, instanceWordCount } from './hitInstances.ts'
 
 /** The word of an instance with no placement. */
 const NO_PLACEMENT = 0xffffffff
@@ -14,25 +14,22 @@ const root = (standsFor?: number, standIn?: number): TrackedRoot => ({
   ...(standIn === undefined ? {} : { standIn }),
 })
 
-/** The words the table makes of the placements `held` — each its number and its root, or its roots — over `rankOf`: the placement of
- *  each rank, then of each stand-in. */
+/** The words the table `make` makes of the placements `held` — each its number and its root, or its roots — over `rankOf`, the roots of the
+ *  field's scene `listed`: the placement of each rank, then of each stand-in, then the rank each stand-in stands for. */
 function table(
   held: [number, TrackedRoot | TrackedRoot[]][],
   rankOf: (root: TrackedRoot) => number | undefined,
-  scratch = new Uint32Array(0),
+  make = createInstanceWords(),
+  listed: readonly TrackedRoot[] = [],
 ) {
   const roots = new Map(held)
-  const words = instanceWords(
-    roots.keys(),
-    (placement) => [roots.get(placement)!].flat(),
-    rankOf,
-    scratch,
-  )
+  const words = make(roots.keys(), (placement) => [roots.get(placement)!].flat(), rankOf, listed)
   const [ranks, standIns] = [words[0]!, words[1]!]
   return {
     words,
     ranks: [...words.subarray(2, 2 + ranks)],
     standIns: [...words.subarray(2 + ranks, 2 + ranks + standIns)],
+    poses: [...words.subarray(2 + ranks + standIns, 2 + ranks + 2 * standIns)],
   }
 }
 
@@ -108,13 +105,33 @@ test('an id two placements answer to is told no placement; the roots of one plac
   )
 })
 
-test('a table that fits the array given is written in it, the words past its count left none; a larger one grows it', () => {
-  const scratch = new Uint32Array(8).fill(9)
-  const told = table([[3, root()]], () => 1, scratch)
-  assert.equal(told.words, scratch)
-  assert.deepEqual(told.ranks, [NO_PLACEMENT, 3])
-  assert.equal(scratch[5], NO_PLACEMENT)
-  const grown = table([[3, root()]], () => 20, scratch)
-  assert.notEqual(grown.words, scratch)
-  assert.deepEqual([grown.ranks.length, grown.ranks[20]], [21, 3])
+// Mutant: the sections or the words made anew each table; or kept at module scope, past the maker's table.
+test('a maker writes each table over the same array once warm, the words past its count none; a larger one grows it, the next maker its own', () => {
+  const make = createInstanceWords()
+  const first = table([[3, root()]], () => 1, make)
+  const again = table([[5, root()]], () => 0, make)
+  assert.equal(again.words, first.words, 'the warm array, written over')
+  assert.deepEqual(again.ranks, [5])
+  assert.ok(again.words.subarray(instanceWordCount(again.words)).every((w) => w === NO_PLACEMENT))
+  const grown = table([[3, root()]], () => 40, make)
+  assert.notEqual(grown.words, first.words)
+  assert.deepEqual([grown.ranks.length, grown.ranks[40]], [41, 3])
+  assert.deepEqual(
+    table([[3, root()]], () => 0, make).ranks,
+    [3],
+    'nothing of the larger table left',
+  )
+  assert.notEqual(table([[3, root()]], () => 1).words, first.words, 'another maker, another array')
+})
+
+// Mutant: a stand-in's poses read at its own id, which names no placement of the poses (#1342).
+test('every stand-in of the roots is told the rank of the root it stands for, held by a placement or not; one the roots do not hold, none', () => {
+  const standIns = [root(1, 0), root(1, 3), root(4, 1)]
+  const told = table([[6, standIns[0]!]], () => undefined, createInstanceWords(), [
+    root(),
+    ...standIns,
+  ])
+  assert.deepEqual(told.standIns, [6, NO_PLACEMENT, NO_PLACEMENT, NO_PLACEMENT])
+  assert.deepEqual(told.poses, [1, 4, NO_PLACEMENT, 1])
+  assert.equal(instanceWordCount(told.words), 2 + 4 + 4)
 })

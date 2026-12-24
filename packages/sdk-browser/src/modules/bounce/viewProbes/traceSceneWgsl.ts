@@ -252,10 +252,13 @@ ${fog ? ' return spRayFogged(light,probe.P,d,end,hit);' : ' return light;'}
 /** Whether what a ray of \`probe\` met at the world point \`point\` (metres) on the object of the grid \`instance\` (all ones for none) moves against
  *  it: that object is a placement the poses moved (\`SP_FLAG_POSES_MOVING\`; none, or a still image, never moves), at the speed it went at since
  *  the last drawn frame (\`stHitVelocity\`, the point from the eye) against the probe's (\`spHitMoving\`). Neither the global field nor a mesh's
- *  holds a velocity: a hit of either takes its placement's (\`traceMeshes\`); a march's miss names no object. */
+ *  holds a velocity: a hit of either takes its placement's (\`traceMeshes\`), an HLOD cell's stand-in the root's it stands for (\`scHitPose\`: its
+ *  instance is its own id, no index of the poses); a march's miss names no object, nor a stand-in the table does not hold. */
 fn spHitPlacementMoving(probe:SpProbe,instance:u32,point:vec3f)->bool{
  if(instance==0xffffffffu||!spFlag(SP_FLAG_POSES_MOVING)){return false;}
- let speed=length(stHitVelocity(instance,point-view.display.yzw,sp.eyeXY,sp.eyeZ));
+ let pose=scHitPose(instance);
+ if(pose==0xffffffffu){return false;}
+ let speed=length(stHitVelocity(pose,point-view.display.yzw,sp.eyeXY,sp.eyeZ));
  return spHitMoving(probe,speed);
 }
 fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32,atlas:vec2u)->SpScene{

@@ -46,9 +46,8 @@ export function traceGroupOf(
   next[n++] = i.cacheRaw
   next[n++] = i.cacheSky
   // The hit's resources one by one, then the field and the generation of its resources (`surfaceHitNames`): held by the field alone, the
-  // group went on naming the old page atlas after it was destroyed (#1599).
-  n = surfaceHitNames(next, n, i.reads.hit, i.reads.field)
-  if (next.length !== n) next.length = n
+  // group went on naming the old page atlas after it was destroyed (#1599). They are the last names: `next` ends there.
+  surfaceHitNames(next, n, i.reads.hit, i.reads.field)
   // Asked every time: the identity takes what it saw, so that a group made again after the resources were replaced is not made twice.
   const moved = state.trace.moved()
   if (state.traceGroup && !moved) return state.traceGroup
