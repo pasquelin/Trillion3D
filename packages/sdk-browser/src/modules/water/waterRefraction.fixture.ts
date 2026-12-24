@@ -7,8 +7,8 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { clipPixelX, clipPixelY } from '../../../../math/src/projection/clip.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
-import type { ThinWaterOptions } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { waterCamera, waterWords } from './waterCamera.fixture.ts'
+import type { Shot } from './waterShot.fixture.ts'
 import { WATER_VOLUME_WGSL } from './waterVolumeWgsl.ts'
 
 /** The water's index. */
@@ -19,46 +19,6 @@ type Vec = readonly number[]
 const dot = (a: Vec, b: Vec) => a.reduce((sum, value, i) => sum + value * b[i]!, 0)
 const along = (from: Vec, by: Vec, t: number) => from.map((value, i) => value + by[i]! * t)
 const unit = (v: Vec) => v.map((c) => c / Math.sqrt(dot(v, v)))
-
-export interface Shot {
-  depth: number
-  /** How far down the camera looks, in degrees. */
-  pitch: number
-  ior?: number
-  /** How far the normal leans, in degrees, and to where about the vertical: 0 to the image's right, 90 toward the eye. */
-  lean?: number
-  turn?: number
-  display?: readonly [number, number]
-  scale?: number
-  factor?: number
-  flat?: boolean
-  /** The place of the pixel in the image. */
-  at?: Vec
-  /** A nearer object over the whole copy but the pixel itself. */
-  hidden?: boolean
-  /** The bed stands only from this column of the copy on: nothing lies behind the water before it. */
-  bedFrom?: number
-  /** An object before the water hides the copy from this column on. */
-  hiddenFrom?: number
-  /** Another one hides it before this column. */
-  hiddenBefore?: number
-  /** A pole standing through the water, facing the camera: its place on the bed (x, z), how much farther right each metre up takes it,
-   *  its half width and how high above the water it ends, metres, and half its depth away from the camera: a flat one unless said. */
-  pole?: { x: number; z: number; lean: number; half: number; top: number; deep?: number }
-  /** How high the camera stands over the water, metres. */
-  eye?: number
-  /** The share of the light the surface reflects, and the water's reflection technique (`WATER_REFLECTION_CODE`). */
-  fresnel?: number
-  /** How high the bumps of the bed rise, metres: a level bed unless said. */
-  rough?: number
-  /** The depth pyramid the image holds: the opaque scene's unless said, none, or one that holds the water too. */
-  pyramid?: 'none' | 'water'
-  /** The water's settings, their defaults unless said. */
-  settings?: ThinWaterOptions
-  reflection?: number
-  /** The view of the lit image shown (`LIT_VIEW`), the image itself unless said. */
-  view?: number
-}
 
 /** The place of the image the world point `point` falls on, as a fraction of it. */
 function placeOf(point: Vec) {
@@ -87,7 +47,7 @@ export function seen(shot: Shot) {
     camera = waterCamera(shot.pitch, display, shot.flat, shot.eye),
     at = shot.at ?? [0.5, 0.5]
   const size = display.map((side) => side * scale) as [number, number]
-  const { water, copy } = waterWords(camera, size, factor, shot.settings),
+  const { water, copy } = waterWords(camera, size, factor, shot.settings, undefined, shot.tiled),
     { depthRow, scene } = water
 
   // The ray of the image's place `uv`, and where it meets the height `y`.
@@ -217,11 +177,25 @@ export function seen(shot: Shot) {
         })
       }
       places.push(uv)
-      if (shot.hidden && places.length > 1) return Array(4).fill(depthOf(P) - 1)
-      return texels.map((texel) => depthAt(texel[0]!, placeOfTexel(texel)))
+      for (const [column, row] of texels)
+        inView &&= column! >= 0 && row! >= 0 && column! < copy[0]! && row! < copy[1]!
+      const depths =
+        shot.hidden && places.length > 1
+          ? Array<number>(4).fill(depthOf(P) - 1)
+          : texels.map((texel) => depthAt(texel[0]!, placeOfTexel(texel)))
+      return shot.tiled ? depths.map((d, i) => rawDepth(d, placeOfTexel(texels[i]!))) : depths
     },
   })
-  let blocks = 0
+  let blocks = 0,
+    inView = true
+  /** The device's depth, in single precision as the scene holds it, of the depth `far` along the view at the place `uv` of the image. */
+  const rawDepth = (far: number, uv: Vec) => {
+    if (far >= 1e30) return 0
+    const { from, by } = rayOf(uv)
+    return Math.fround(
+      deviceDepth(along(from, by, (far - depthOf(from)) / dot(depthRow.slice(0, 3), by))),
+    )
+  }
   /** The device's depth of the cell `cell` of the pyramid's level `level`, the nearest its pixels show. */
   const nearestIn = (cell: Vec, level: number): number => {
     const [x, y] = cell.map((c, i) => Math.min(c, Math.ceil(size[i]! / 2 ** level) - 1)) as [
@@ -270,6 +244,8 @@ export function seen(shot: Shot) {
   const to = along(meets(read, -depth), P, -1)
   return {
     ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
+    /** Every texel read lies in the view. */
+    inView,
     ...{ read, reads: places.length, blocks, light: out.luminance[0]! },
     /** How much of what is shown is the pole, and its part above the water; whether the pole stands there before the water;
      *  whether the ray Snell's law bends meets it. */
