@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { holdWebgpuFrame } from './hold.ts'
 import { heldImage, quietRt } from './holdFrame.fixture.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
-import { walkedPool, type WalkView } from '../../modules/bounce/pool/poolWalk.fixture.ts'
+import { walkedPool, type WalkView } from '../../modules/bounce/kit.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 
