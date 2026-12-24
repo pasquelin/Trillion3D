@@ -16,8 +16,10 @@ import { frameRecord } from '../../frame/frameRecord.ts'
 // copy read behind the reads in flight, parsed and adopted when it may be.
 
 /** True when the readback copied last is `next`'s, on the residency and the poses in place. */
-export const readFor = (state: DagRuntimeState, next: SelectionUniforms) =>
-  stampMatches(state.readback, next, state)
+export const readFor = (
+  state: Pick<DagRuntimeState, 'readback' | 'residencyRevision' | 'worldRevision'>,
+  next: SelectionUniforms,
+) => stampMatches(state.readback, next, state)
 
 /** What a main readback was copied from: the cut `serial` under `captured`, out of a readout of
  *  `listCap` ranks and lists of `listCaps` — the layout of its words, read at its landing whatever readout the tables hold
