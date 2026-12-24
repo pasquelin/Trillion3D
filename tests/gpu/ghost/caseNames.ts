@@ -16,6 +16,7 @@ export function caseNames(word: string | undefined) {
 export function askedCases<C extends { name: string; speed: string; cadence: number }>(
   cases: readonly C[],
   names: readonly string[] | null,
+  regime: string,
 ) {
   if (!names) return [...cases]
   const called = ({ name, speed, cadence }: C) => `${name}-${speed}-${cadence}`
@@ -23,7 +24,7 @@ export function askedCases<C extends { name: string; speed: string; cadence: num
   for (const name of names)
     if (!cases.some((each) => asks(name, each)))
       throw new Error(
-        `TRILLION3D_GHOST_CASES=${name} names no case of this regime (${cases.map(called).join(', ')}): name its own by TRILLION3D_GHOST_REGIME`,
+        `TRILLION3D_GHOST_CASES=${name} names no case of the regime ${regime}, which plays ${cases.map(called).join(', ')}`,
       )
   return cases.filter((each) => names.some((name) => asks(name, each)))
 }
