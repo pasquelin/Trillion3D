@@ -6,6 +6,8 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { NO_WPO } from '../../materials/graph/wpoProgram.ts'
+import { WATER_AT } from '../../modules/water/engine.ts'
+import { SURFACE_VELOCITY_WGSL } from './surfaceVelocityWgsl.ts'
 import { taaInputs } from './frame.fixture.ts'
 import { askVelocityProgram, createVelocity, velocityProgram } from './velocity.ts'
 
@@ -27,7 +29,6 @@ test("the water's vectors are patched on its listed tiles, or over the view, and
   const velocity = createVelocity(device)
   velocity.ensure(64, 40)
   void askVelocityProgram(device, false)
-  void velocityProgram(device, NO_WPO).waterTiles().ask()
   await pipelinesSettled(device)
   const buffer = (usage: number) => device.createBuffer({ size: 256, usage })
   const depth = device
@@ -41,6 +42,7 @@ test("the water's vectors are patched on its listed tiles, or over the view, and
     tileList: buffer(GPUBufferUsage.STORAGE),
     tileArgs: buffer(GPUBufferUsage.STORAGE),
     tileDispatch: buffer(GPUBufferUsage.INDIRECT),
+    params: buffer(GPUBufferUsage.UNIFORM),
   }
   const inputs = taaInputs()
   /** What the patch of an image runs: its program, then its groups or the buffer that counts them. */
@@ -72,9 +74,39 @@ test("the water's vectors are patched on its listed tiles, or over the view, and
     steps.end()
     return ran
   }
+  const whole = ['waterVelocity', [8, 5]]
+  assert.deepEqual(patched(true), whole, 'over the view while the one over the tiles is not asked')
+  const compiling = velocityProgram(device, NO_WPO).waterTiles()
+  compiling.start()
+  assert.deepEqual(patched(true), whole, 'nor compiled')
+  await compiling.prepare()
   assert.deepEqual(patched(true), ['waterTileVelocity', tiles.tileDispatch])
   const groups = bindGroups.length
   assert.deepEqual(patched(true), ['waterTileVelocity', tiles.tileDispatch])
-  assert.deepEqual(patched(false), ['waterVelocity', [8, 5]])
+  assert.deepEqual(patched(false), whole)
   assert.equal(bindGroups.length, groups, 'a second image makes no group')
+})
+
+test('a texel takes the vector of the water nearer than the scene, and none away from the tiles', () => {
+  const [, skip] =
+    /\n if\((.*)\)\{return;\}\n textureStore\(vectorOut,p,vec4u\(encodeOwnVector\(cameraOnly/.exec(
+      SURFACE_VELOCITY_WGSL,
+    )!
+  const body = skip!.replace(/waterView\[(\d+)\]\.w!=0u/, (_, at) => {
+    assert.equal(+at * 4, WATER_AT.filters)
+    return 'tiled'
+  })
+  const patched = new Function('other', 'own', 'tiled', `return !(${body})`) as (
+    other: number,
+    own: number,
+    tiled: boolean,
+  ) => boolean
+  // Over the tiles alone: the water's depth is the scene's or the water's on them, elsewhere the far plane or hidden water.
+  assert.equal(patched(0.5, 0.2, true), true, 'the water before the scene')
+  assert.equal(patched(0.2, 0.2, true), false, 'no water')
+  assert.equal(patched(0, 0.2, true), false, 'away from the tiles')
+  assert.equal(patched(0.1, 0.2, true), false, 'water the scene hides')
+  // Without the depth pass the other depth is the scene's before the water, farther than the texel's own.
+  assert.equal(patched(0.2, 0.5, false), true)
+  assert.equal(patched(0.5, 0.5, false), false)
 })

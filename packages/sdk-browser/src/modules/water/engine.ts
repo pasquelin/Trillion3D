@@ -35,7 +35,7 @@ export {
   waterExclusionVolumes,
   waterTableGroup,
 } from './waterExclusions.ts'
-export { WATER_GROUP, WATER_SPECULAR_FORMAT } from './waterLayout.ts'
+export { WATER_AT, WATER_GROUP, WATER_PARAMS_WORDS, WATER_SPECULAR_FORMAT } from './waterLayout.ts'
 export { createWaterPipelines, type WaterPipelines } from './waterPipelines.ts'
 export { waterFrontOf, waterTraces } from './waterReflection.ts'
 export {
@@ -43,6 +43,7 @@ export {
   waterDepthMarked,
   waterDepthPrepassWanted,
   waterSeparates,
+  waterTileVelocityWanted,
   waterWanted,
   type WaterTargets,
 } from './waterTargets.ts'

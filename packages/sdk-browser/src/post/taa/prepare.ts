@@ -215,7 +215,7 @@ export async function temporalAside(
 /** What the velocity stage's programs are compiled for beside the flat one and the thin water's
  *  patch: the images that draw displaced surfaces, where the image may tessellate (`displaced`), and
  *  the strands' patch, where it may draw strands (`strands`), and the water's over
- *  its tiles, where it may draw water (`water`). */
+ *  its tiles, where an image may dispatch it (`water`). */
 export type StageReach = {
   readonly displaced: boolean
   readonly strands: boolean

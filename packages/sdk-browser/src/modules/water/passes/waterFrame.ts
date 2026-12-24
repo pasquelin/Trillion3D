@@ -19,6 +19,7 @@ import {
   waterWanted,
   type WaterSettings,
   type WaterTargets,
+  waterTilesAllowed,
 } from '../waterTargets.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
@@ -84,17 +85,11 @@ export interface WaterFrame {
   tiledComposite: boolean
 }
 
-/** Whether the water's passes touch its tiles alone (`WaterFrame.tiled`): `thinWaterTiledSceneColorCopy` asks it, with the depth pass that
- *  says where the water is. The scene is copied whole where the water does not see it as it was lit: a copy at half its size
- *  (`thinWaterRefractionDownsample`), the fog laid behind the water (`thinWaterUnderwaterFogWhenCameraIsAboveWater`), or a camera that may
- *  cross the surface, behind which the clouds are laid (`encodeCloudsBehindWater`). The same answer all through an image: the depth pass
- *  may be drawn before the lights. */
-const drawsOverTiles = (rt: WebgpuPagesRuntime, settings: WaterSettings, factor: number) =>
-  settings.thinWaterDepthPrepass &&
-  settings.thinWaterTiledSceneColorCopy &&
-  factor === 1 &&
-  !settings.thinWaterUnderwaterFogWhenCameraIsAboveWater &&
-  waterViewOf(rt).intersection !== 'possibly'
+/** Whether the water's passes touch its tiles alone (`WaterFrame.tiled`): the settings let them (`waterTilesAllowed`), and the camera may
+ *  not cross the surface, behind which the clouds are laid on a whole copy (`encodeCloudsBehindWater`). The same answer all through an
+ *  image: the depth pass may be drawn before the lights. */
+const drawsOverTiles = (rt: WebgpuPagesRuntime) =>
+  waterTilesAllowed(rt) && waterViewOf(rt).intersection !== 'possibly'
 
 /** The frame of water the passes share, one record for all the images, written again at each. */
 const held = frameRecord({} as WaterFrame)
@@ -191,7 +186,7 @@ function waterFrameOf(
   // The settings of the image, one reading; the sun kept apart where the programs hold it and a setting asks.
   const settings = targets.watch.read(rt.context)
   const separated = pipelines.separate && !!waterSeparated(settings, !!rt.distanceFields)
-  const tiled = drawsOverTiles(rt, settings, targets.factor)
+  const tiled = drawsOverTiles(rt)
   const f = held
   f.masked = writeWaterSun(rt, device, targets, settings, separated, tiled)
   f.sunLayer = waterSun.sunLayer
@@ -206,7 +201,7 @@ function waterFrameOf(
   f.pipelines = pipelines
   f.targets = targets
   f.stages = waterScenePipelines(device)
-  f.scene = waterSceneGroups(device, targets, hdrView, depthView, tiled)
+  f.scene = waterSceneGroups(device, targets, hdrView, depthView, tiled, rt.run.frame)
   f.exclusions = pipelines.exclusion ? waterExclusionsOf(rt, device, targets, f.scene) : undefined
   f.settings = settings
   f.width = rt.gpu.targetSize[0]

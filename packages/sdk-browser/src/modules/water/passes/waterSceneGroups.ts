@@ -1,5 +1,8 @@
 // THE GROUPS OF THE WATER'S PASSES ON THE SCENE THEY READ (`WaterSceneGroups`): made on the views of its colour
 // and its depth, and kept for the two colour targets the images are lit in by turns. The water family's code.
+import { idleTooLong } from '../../../gpu/core/idleKeep.ts'
+import { retire } from '../../../gpu/core/frameRetire.ts'
+import { waterDepthCopy } from '../waterTargetResources.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import {
   WATER_COPY_BINDINGS as C,
@@ -8,7 +11,6 @@ import {
 } from '../waterLayout.ts'
 import {
   behindWater,
-  holdDepthCopy,
   waterShadeGroup,
   type WaterSceneGroups,
   type WaterTargets,
@@ -65,15 +67,38 @@ const holds = (
   tiled: boolean,
 ) => held?.hdr === hdr && held.depth === depth && held.tiled === tiled
 
-/** The groups on the scene lit in `hdr` over `depth`, read where it was lit (`tiled`) or by its copy: those held for it, else made. */
+/** Has `targets` hold the copy of the scene's depth from the first image that copies the scene (not `tiled`), and give it back, with the
+ *  groups that name it, once none did for `IDLE_KEEP_IMAGES` images: a camera that goes in and out of the water's crest makes nothing
+ *  again. `frame` is the image. The groups of the way the images leave are set aside (`sceneAside`), and found there when they come back. */
+function holdDepthCopy(device: GPUDevice, targets: WaterTargets, tiled: boolean, frame: number) {
+  const { scene, sceneBefore, sceneAside } = targets
+  if (scene && scene.tiled !== tiled) {
+    targets.scene = sceneAside?.scene
+    targets.sceneBefore = sceneAside?.sceneBefore
+    targets.sceneAside = { scene, sceneBefore }
+  }
+  if (!tiled) targets.copiedAt = frame
+  const held = targets.sceneDepth
+  if (tiled ? !held || !idleTooLong(frame, targets.copiedAt) : held) return
+  if (held) {
+    retire(device, held)
+    targets.sceneAside = undefined
+  }
+  const { width, height, factor } = targets
+  targets.sceneDepth = tiled ? undefined : waterDepthCopy(device, width, height, factor)
+  targets.views.sceneDepth = targets.sceneDepth?.createView()
+}
+
+/** The groups on the scene lit in `hdr` over `depth`, read where it was lit (`tiled`) or by its copy: those held for it, else made. `frame` is the image. */
 export function waterSceneGroups(
   device: GPUDevice,
   targets: WaterTargets,
   hdr: GPUTextureView,
   depth: GPUTextureView,
   tiled: boolean,
+  frame: number,
 ): WaterSceneGroups {
-  holdDepthCopy(device, targets, tiled)
+  holdDepthCopy(device, targets, tiled, frame)
   const { scene: last, sceneBefore: before, views } = targets
   if (last && holds(last, hdr, depth, tiled)) return last
   targets.sceneBefore = last
