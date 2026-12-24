@@ -350,7 +350,7 @@ const reflectionFields = (
   held,
 ]
 
-/**
+/** @internal
  * THE SCREEN TRACES' PRE-EXPOSURE: every light they keep — the rays' answers, the reduced image, the reflections and their history, the
  * indirect light and the denoiser's history — is held under the image's pre-exposure `now`, as the view probes keep theirs, so that their half
  * floats neither clip a bright light nor lose a dark one's precision. `held`, what the held lit image's light (under its own pre-exposure

@@ -120,7 +120,7 @@ function encodeIndirectWords(
   )
 }
 
-/** The screen's indirect light as the one writer of the lighting's words reads it (`IndirectSource`): its light and its openness, a
+/** @internal The screen's indirect light as the one writer of the lighting's words reads it (`IndirectSource`): its light and its openness, a
  *  texel every `ratio` pixels, held under the image's pre-exposure (`screenSpaceExposure`). */
 export const screenIndirectSource = (
   rt: Pick<WebgpuPagesRuntime, 'gpu'>,

@@ -191,7 +191,7 @@ export const VIEW_PROBE_CONSTANTS = {
   tileJitters: 8,
   /** The scale of the nearest a probe-cache probe's ray starts at, over its cell's diagonal: the view probes march the light nearer. */
   radianceProbeMinTraceScale: 1,
-  /** The same scale for a cache whose readers march nothing nearer — the diffuse grid's, the translucency volume's when it does not
+  /** The same scale for a cache whose readers march nothing nearer — the diffuse grid's, the translucent light volume's when it does not
    *  trace from its cells —: its rays must meet what lies within the cell, or the light of a surface a probe's cell holds is lost. */
   radianceProbeNearMinTraceScale: 0.1,
   /** The inverse of the cells a level fades over at its edge. */
