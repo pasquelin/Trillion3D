@@ -249,8 +249,8 @@ translucentBounceGridDistributionLogZOffset) · translucentBounceGridDistributio
 One `rgba16float` 3D texture, ambient light in the first half of its slices and directional light in
 the second, two textures taking turns as history; a fragment reads it through a trilinear sampler
 (`translucentGiIrradiance`, `readWgsl.ts`), the last half slice fading to the sky light's irradiance,
-which is all it reads where no volume is made (view probes cast none, no blended surface, a
-non-perspective camera, `translucentBounce` off); a thin two-sided surface's back reads it along the
+which is all it reads where no volume is made (view probes cast none, no blended surface but a water
+well out of view (`volumeRests`), a non-perspective camera, `translucentBounce` off); a thin two-sided surface's back reads it along the
 opposite normal, a medium the constant band alone. Blend programs spend 16 of 16 sampled textures, 4 of
 16 samplers, 9 of 12 uniform buffers (`gpu/core/stageLimits.test.ts`). Behind the front surface,
 reflections use the environment (`reflectionEnvironmentOf`).

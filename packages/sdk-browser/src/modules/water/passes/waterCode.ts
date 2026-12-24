@@ -16,7 +16,12 @@ import { startWaterWaved } from './waterFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import { waterTargetsOf, waterWanted } from '../waterTargets.ts'
 import { followWater, releaseWater } from './waterRelease.ts'
-import { ripplesFrontGroup, ripplesMoving, settleRipples } from '../ripples/ripples.ts'
+import {
+  readyRipples,
+  ripplesFrontGroup,
+  ripplesMoving,
+  settleRipples,
+} from '../ripples/ripples.ts'
 import { lendWaterRipples } from '../ripples/ripplesLent.ts'
 import { lendWaterCaustics } from '../caustics/causticsLent.ts'
 import {
@@ -67,6 +72,7 @@ export const passSlot: PassSlotCode = {
     if (!rt.vis.blendPipelines?.water || !waterWanted(rt)) return
     const water = litBlendPipelines(rt, device, pickKeyOf(rt)).water
     if (water && waterProgramsLanded(device, water, rt.run.gate)) startWaterWaved(rt, device)
+    readyRipples(rt, device)
   },
   // The module stopped, or the session closing: all the passes hold of the session given back
   // (`releaseWater`). What a view keeps of its own goes with it: the field shadow's mask by the
