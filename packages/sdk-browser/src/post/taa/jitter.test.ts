@@ -4,6 +4,7 @@ import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import {
   TAA_SAMPLES,
   jitterViewProjection,
+  jitteredFrustumPlanes,
   taaJitter,
   upscaleMipBias,
   upscalePhases,
@@ -105,4 +106,20 @@ test('the texture level offset is log2 of the scale, −0.3 added and quantised 
   const step = 8 / 1024
   assert.equal(upscaleMipBias(3456, 3456), Math.ceil(-0.3 / step) * step)
   assert.equal(upscaleMipBias(1728, 3456), Math.ceil(-1.3 / step) * step)
+})
+
+test('the planes of a jittered view keep every point one of its images draws, and no point a pixel past it', () => {
+  const planes = jitteredFrustumPlanes(new Float64Array(24), IDENTITY_MATRIX4, [64, 32]),
+    keeps = (x: number, y: number) =>
+      [0, 1, 2, 3, 4, 5].every(
+        (p) => planes[p * 4]! * x + planes[p * 4 + 1]! * y + planes[p * 4 + 3]! >= 0,
+      ),
+    out = new Float64Array(2),
+    shifted = new Float64Array(16)
+  for (let sample = 0; sample < TAA_SAMPLES; sample++) {
+    const [x, y] = taaJitter(sample, out)
+    const m = jitterViewProjection(shifted, IDENTITY_MATRIX4, x, y, 64, 32)
+    for (const side of [-1, 1]) assert.ok(keeps(side - m[12]!, side - m[13]!), `sample ${sample}`)
+  }
+  assert.ok(!keeps(1 + 2 / 64, 0) && !keeps(0, -1 - 2 / 32))
 })

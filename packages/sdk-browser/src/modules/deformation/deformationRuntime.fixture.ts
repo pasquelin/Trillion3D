@@ -61,7 +61,11 @@ export function deformationRuntime(
       ...extra.run,
     },
     setup: {},
-    blendState: { blendGpu: [], blendIndex: { revision: 0 } },
+    blendState: {
+      blendGpu: [],
+      blendIndex: { revision: 0 },
+      keyMoved: { from: Infinity, to: -1 },
+    },
   } as unknown as WebgpuPagesRuntime
   return { rt, changed, marked }
 }
