@@ -11,6 +11,7 @@ import {
   reExported,
   rebasedFile,
 } from './bundle-rewrite.ts'
+import { RENAMED_MODULE, withPackedNames } from './bundle-tables.ts'
 
 // The hosts that build the engine import these from here (`#engine/scripts/build/bundle-fold.ts`).
 export { sourceFoldPlugin } from './bundle-rewrite.ts'
@@ -225,8 +226,9 @@ export function rendererMember(root: string) {
  * The esbuild plugin folding every dynamic import under `root` but the families', the core's entry
  * and each family linked to the core (`linkedToCore`), each renderer family linked to the renderer
  * too (`RENDERER_LINK`), the modules of `hoisted` hoisted into the renderer's module (`hoistedInto`,
- * what `sharedBeside` found its families share beside it), and naming every URL a module names by
- * its own from `root`, where the bundle is written (`rebasedUrls`).
+ * what `sharedBeside` found its families share beside it), naming every URL a module names by its
+ * own from `root`, where the bundle is written (`rebasedUrls`), and packing the table of the names
+ * the engine renamed (`withPackedNames`).
  */
 export function foldPlugin(root: string, hoisted: readonly string[] = []): Plugin {
   const families = Object.values(FAMILY_MODULES)
@@ -235,6 +237,7 @@ export function foldPlugin(root: string, hoisted: readonly string[] = []): Plugi
   const core = resolve(root, CORE_ENTRY)
   const renderer = rendererModule(root)
   const member = rendererMember(root)
+  const renamed = resolve(root, RENAMED_MODULE)
   return {
     name: 'fold-dynamic-imports',
     setup(build) {
@@ -244,6 +247,7 @@ export function foldPlugin(root: string, hoisted: readonly string[] = []): Plugi
         let contents = foldDynamicImports(await rebasedFile(path, root), (specifier) =>
           families.includes(resolve(dirname(path), specifier)),
         )
+        if (path === renamed) contents = withPackedNames(contents)
         if (path === renderer) contents = hoistedInto(contents, hoisted)
         if (member(path)) contents = linkedTo(contents, RENDERER_LINK)
         if (path === core || families.includes(path)) contents = linkedToCore(contents)
