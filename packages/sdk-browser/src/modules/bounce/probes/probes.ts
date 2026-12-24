@@ -106,6 +106,8 @@ function probeApi(
     restart: encoder.restart,
     inputsMoved: encoder.inputsMoved,
     viewDrawn: pool.viewDrawn,
+    viewLeft: pool.viewLeft,
+    viewMoves: pool.viewMoves,
     workingFor: pool.workingFor,
     discard: encoder.discard,
     resume: encoder.resume,
