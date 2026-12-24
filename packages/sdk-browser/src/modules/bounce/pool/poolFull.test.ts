@@ -56,7 +56,7 @@ test('a full update traces every probe the image reads, at no budget and whole, 
   )
 })
 
-test('a renewal keeps no probe either, and traces those the image reads within its budget: all, the last at half their side', () => {
+test('a full update held to the budget keeps no probe either, and traces those the image reads within its budget: all, the last at half their side', () => {
   const eye = [5, 5, 5]
   const { pool, around } = poolAt(eye)
   const cells = [0, 1, 2, 3, 4, 5].map((d) => around(0, d, 0, 0))
@@ -65,7 +65,7 @@ test('a renewal keeps no probe either, and traces those the image reads within i
   pool.image({ rank: 2, eye, budget: 8 })
   read()
   const budget = 3
-  const renewed = pool.image({ rank: 3, eye, budget, renew: true })
+  const renewed = pool.image({ rank: 3, eye, budget, giveBack: true })
   assert.equal(renewed.length, 6)
   assert.ok(
     renewed.every(({ fresh }) => fresh),

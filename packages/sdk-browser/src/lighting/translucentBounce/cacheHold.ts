@@ -26,6 +26,7 @@ export function retireTranslucencyCache(
 ) {
   const { probes } = hold
   hold.probes = hold.key = hold.making = undefined
+  hold.stale = false
   retireDisposable(device, probes)
 }
 
