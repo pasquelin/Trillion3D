@@ -104,6 +104,15 @@ interface StatsSummaryDetails {
   readonly droppedSamples: number | null
 }
 
+/** The pose of the camera the watched world's image is seen through, as the page sets it: its
+ *  `position`, metres, and its `rotation`, radians, turned in `order` — what a page writes back to
+ *  set the camera where it stood. */
+export interface StatsCameraPose {
+  readonly position: readonly [x: number, y: number, z: number]
+  readonly rotation: readonly [x: number, y: number, z: number]
+  readonly order: string
+}
+
 /** The always-visible summary. */
 interface StatsSummary {
   /** Images shown a second (`FrameWindow.shownRate`): the headline's rate; null with none shown. */
@@ -146,6 +155,8 @@ interface StatsSummary {
    *  the image's record; `null` before a frame, or without a world. */
   readonly image: number | null
   readonly imageAtMs: number | null
+  /** The camera's pose (`StatsWindow.camera`); `null` for a world with no camera. */
+  readonly camera: StatsCameraPose | null
   /** No frame drawn in the last second (the window holds none). */
   readonly held: boolean
   /** The GPU time is an earlier image's (held image / no timestamp sample yet). */
@@ -247,6 +258,9 @@ export interface StatsWindow {
   /** The triangles of the scene's visible meshes, counted by the page, used when the frame
    *  publishes no selected triangles; null when not counted. */
   readonly sceneTriangles: number | null
+  /** The pose of the watched world's camera as the report is built, the one the display froze on
+   *  while it is paused; `null` for a world with no camera. */
+  readonly camera: StatsCameraPose | null
   readonly held: boolean
   readonly gpuLast: boolean
   /** The `why` tab's section as its reader built it; `null` while the tab is not shown. */
@@ -635,6 +649,7 @@ export function statsReport(span: StatsWindow, parts: StatsParts): StatsReport {
     worldCount: span.world.count,
     image: span.last.image ?? null,
     imageAtMs: span.last.imageAtMs ?? null,
+    camera: span.camera,
     held: span.held,
     gpuLast: span.gpuLast,
   }
