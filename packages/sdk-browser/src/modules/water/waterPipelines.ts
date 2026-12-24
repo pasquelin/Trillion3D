@@ -215,11 +215,10 @@ export function createWaterPipelines(
     [false, true].map((depthWrite) =>
       prepared('fsWater', waterShadeTargets(feedback, sun), depthWrite, shadeBlend, groups),
     )
-  const shade = shadeOf(false),
-    sunShade = shadeOf(true)
+  const [shade, sunShade] = [shadeOf(false), shadeOf(true)]
   const composite = compositePipelines(device, module, layout)
-  const programs = [...depth, ...shade.flat(), ...composite],
-    sunPrograms = sunShade.flat()
+  const programs = [...depth, ...shade.flat(), ...composite]
+  const sunPrograms = sunShade.flat()
   return {
     exclusion,
     ripples,
@@ -229,8 +228,6 @@ export function createWaterPipelines(
     programs,
     sunPrograms,
     prepare: () =>
-      Promise.all(
-        [...programs, ...(apart() ? sunPrograms : [])].map((pipeline) => pipeline.prepare()),
-      ),
+      Promise.all([programs, apart() ? sunPrograms : []].flat().map((held) => held.prepare())),
   }
 }
