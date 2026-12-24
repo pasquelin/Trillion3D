@@ -899,8 +899,8 @@ ${
  * is reprojected by `previousViewProjection` to its `historySize` and read at the pixel's own place in
  * this image, as the temporal history is; the image's own, drawn before the marking
  * (`frontSameImage`), is read at the pixel. `water`, an image whose thin water drew a depth
- * before the marking: binding 10 is the scene's depth with the water drawn into it
- * (`PAGED_SHADOW_WATER_DEPTH_BINDING`), and where it differs from the pixel's, the water's surface is marked in
+ * before the marking: binding 10 is the water's depth (`waterDepthMarked`,
+ * `PAGED_SHADOW_WATER_DEPTH_BINDING`), and where it is nearer than the scene's, the water's surface is marked in
  * every sun's clipmap, the suns alone. A pixel that is not lit marks those surfaces alone. Without
  * them the program has neither the binding nor the code. `throttled`, the compute throttle is on this
  * frame: a sun's clipmap level takes the bias of its own map (`markedLevelText`).

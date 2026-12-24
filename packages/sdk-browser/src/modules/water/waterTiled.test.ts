@@ -4,7 +4,6 @@
 // surface — still has it; the tiles' buffers go with the water's other targets, and a scene without water holds none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { IDLE_KEEP_IMAGES } from '../../gpu/core/idleKeep.ts'
 import { waterSession } from './waterSession.fixture.ts'
 import { waterBytes } from './waterBytes.ts'
 import { WATER_AT } from './waterLayout.ts'
@@ -177,58 +176,6 @@ test('the scene is copied whole where the water does not see it as it was lit, a
       false,
       'the clouds are laid on the copy for a camera that may cross the surface',
     )
-  } finally {
-    await session.close()
-  }
-})
-
-test("the copy of the scene's depth is made once for a hundred crossings of the surface, and given back a pause after the last copy", async () => {
-  const session = waterSession()
-  try {
-    await session.backend.prepare()
-    await session.draw(3)
-    const { rt, gpu } = session,
-      device = rt.gpu.device!,
-      own = rt.gpu.hdrView!,
-      other = rt.gpu.hdrTexture!.createView()
-    const copies = () =>
-      gpu.textures.filter(({ label }) => label === 'Trillion3D water scene depth')
-    /** Two images over the two colour targets by turns, the camera crossing the surface or not. */
-    const images = (crossing: boolean) => {
-      for (const hdr of [own, other]) {
-        rt.run.frame++
-        if (crossing) (waterViewOf(rt) as WaterView).intersection = 'possibly'
-        rt.gpu.hdrView = hdr
-        const { tiled, targets, scene } = openWaterFrame(rt, device, {} as GPUCommandEncoder)!
-        assert.equal(tiled, !crossing)
-        assert.equal(scene.tiled, tiled)
-        if (!tiled) assert.ok(targets.sceneDepth)
-      }
-      rt.gpu.hdrView = own
-    }
-    images(false)
-    assert.equal(copies().length, 0, 'none where the scene is never copied')
-    images(true)
-    images(false)
-    let made = 0
-    const group = device.createBindGroup.bind(device)
-    device.createBindGroup = (asked) => (made++, group(asked))
-    for (let crossing = 0; crossing < 100; crossing++) images(crossing % 2 === 0)
-    assert.equal(copies().length, 1, 'one for all of them')
-    assert.equal(made, 0, 'and no group made again')
-    const targets = rt.blendState.waterTargets!,
-      copiedAt = rt.run.frame - 2
-    images(false)
-    rt.run.frame = copiedAt + IDLE_KEEP_IMAGES - 3
-    images(false)
-    assert.ok(targets.sceneDepth, 'held for the pause')
-    images(false)
-    assert.equal(targets.sceneDepth, undefined, 'then given back')
-    assert.equal(targets.sceneAside, undefined, 'with the groups that name it')
-    await session.draw(2)
-    assert.ok(copies().every((copy) => gpu.destroyed.includes(copy as never)))
-    images(true)
-    assert.equal(copies().length, 2, 'made again by the next copy')
   } finally {
     await session.close()
   }

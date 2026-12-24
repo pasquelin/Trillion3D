@@ -46,3 +46,45 @@ test("the water's programs are asked under the session's own lights' key, whatev
     served.restore()
   }
 })
+
+test("a view held still stays held when the program of the water's vectors over its tiles lands", async () => {
+  const served = servedFamily('water', loadWaterCode)
+  served.open()
+  const session = waterSession({}, true, undefined, { temporalAntialiasing: true })
+  const { device } = session.gpu
+  const { gate } = session.rt.run
+  const told: number[] = []
+  let asked = 0,
+    landed = false
+  const make = device.createComputePipeline.bind(device)
+  device.createComputePipelineAsync = async (descriptor) => {
+    if (descriptor.compute.entryPoint === 'waterTileVelocity') {
+      asked++
+      await new Promise((resolve) => setTimeout(resolve, 2500))
+      landed = true
+    }
+    return make(descriptor)
+  }
+  const tell = gate.resourcesChanged
+  gate.resourcesChanged = (cause) => {
+    if (landed) told.push(cause)
+    tell.call(gate, cause)
+  }
+  try {
+    await session.backend.prepare()
+    let drawn = -1
+    while (drawn !== session.drawnImages()) {
+      drawn = session.drawnImages()
+      await session.draw(8)
+    }
+    assert.equal(asked, 1)
+    assert.equal(landed, false, 'the view is held, no image waited for it')
+    while (!landed) await new Promise((resolve) => setTimeout(resolve, 10))
+    await session.draw(12)
+    assert.deepEqual(told, [], 'its landing is told to no one')
+    assert.equal(session.drawnImages(), drawn, 'and draws nothing again')
+  } finally {
+    await session.close()
+    served.restore()
+  }
+})

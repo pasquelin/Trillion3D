@@ -12,7 +12,8 @@ import type { PassSlotCode } from '../../../frame/slots/passSlot.ts'
 import { heldDirectLightResources, pickKeyOf } from '../../../frame/prepare/contractLight.ts'
 import { countBlendDraws, litBlendPipelines } from '../../../blend/draw.ts'
 import { encodeWater, encodeWaterDepth } from './waterPass.ts'
-import { startWaterWaved } from './waterFrame.ts'
+import { drawsWater, startWaterWaved } from './waterFrame.ts'
+import { settleDepthCopy } from './waterSceneGroups.ts'
 import { askWaterVelocity } from '../../../post/taa/velocityFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import { waterTargetsOf, waterWanted } from '../waterTargets.ts'
@@ -50,6 +51,7 @@ export const passSlot: PassSlotCode = {
   resources(rt, into, lit) {
     settleCaustics(rt)
     settleRipples(rt)
+    if (!drawsWater(rt)) settleDepthCopy(rt)
     into.waterCaustics = lit ? imageCaustics(rt) : undefined
   },
   // Where the scene may draw water with the programs that cut it, the water's programs made as one

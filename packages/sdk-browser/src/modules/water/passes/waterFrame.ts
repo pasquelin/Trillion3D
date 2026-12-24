@@ -26,7 +26,7 @@ import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** Whether the image draws water: the setting is on, the plan holds a water item and the program
  *  has the pipelines for it. */
-const drawsWater = (rt: WebgpuPagesRuntime) =>
+export const drawsWater = (rt: WebgpuPagesRuntime) =>
   waterWanted(rt) && !!rt.vis.blendPipelines && !!rt.blendState.runCount
 
 /** By each frame entry once the water's own programs landed (its code's `ask`, `./waterCode.ts`,
