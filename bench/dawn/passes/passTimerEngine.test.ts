@@ -138,6 +138,33 @@ test("a pass the engine timed past a query set's room is read whole; skipped the
   )
 })
 
+test('a slot the engine’s pass took between two of the bench’s keeps the first one’s stamps: the second skipped is a lost timer', async () => {
+  const { device, timer } = timed()
+  const engine = device.createQuerySet({ type: 'timestamp', count: 8 })
+  const own = {
+    label: 'engine',
+    timestampWrites: { querySet: engine, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 },
+  }
+  /** A frame of one pass, the bench's (`own` absent) or the engine's, stamped at `at` or skipped. */
+  const frame = async (descriptor: object, at?: number[]) => {
+    const window = timer.open(device)
+    timer.wrap('compute', descriptor, 'frame')
+    const pass = {}
+    timer.watch(pass, true)
+    timer.recordOf(pass)!.calls = 1
+    if (at && descriptor === own) stamp(engine, 0, at.map(ns))
+    else if (at) lay(window, at.map(ns))
+    const { passes, unionMs } = (await timer.close())!
+    return [passes[0]!.state, unionMs]
+  }
+  const other = () => frame({ label: 'other window' }, [1, 2])
+  assert.deepEqual(await frame({ label: 'bench' }, [10, 13]), ['ok', 3])
+  await other()
+  assert.deepEqual(await frame(own, [100, 130]), ['ok', 30])
+  await other()
+  assert.deepEqual(await frame({ label: 'bench' }), ['lost', 0], 'the 3 ms of four frames back')
+})
+
 test('a frame holding a pass the engine gave one timestamp of its two is not whole, whatever the bench timed beside it', async () => {
   const { device, timer } = timed()
   const engine = device.createQuerySet({ type: 'timestamp', count: 4 })

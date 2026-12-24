@@ -199,8 +199,10 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
       })
       const stamps = new BigInt64Array(words!.buffer)
       const engineTimed = handle.engineTimed || refused !== null
-      const stale = refused ? [] : borrowedStale(stamps, borrowed, frame, memoryOf)
-      const written = unwrittenAsZero(stamps, memory.read(frame))
+      // A copy refused brought nothing in: every slot is the window's own.
+      const copied = refused ? [] : borrowed
+      const stale = borrowedStale(stamps, copied, frame, memoryOf)
+      const written = unwrittenAsZero(stamps, memory.read(frame), copied)
       for (const slot of stale) written[slot] = 0n
       return readPasses(written, passes, notWholeOf(engineTimed, written, passes))
     },
