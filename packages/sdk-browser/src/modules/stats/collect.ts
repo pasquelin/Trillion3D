@@ -409,6 +409,31 @@ function followShown(
   return shown
 }
 
+/** The readers of `c` closed, and the frames of a world chosen let go: the module's `own` are its owner's. */
+function closeReaders(c: Collected, own: StatsFiled) {
+  c.cpu.stop()
+  c.time.stop()
+  c.why.stop()
+  if (c.filed !== own) c.filed.stop()
+}
+
+/** What the readers of `c` kept, forgotten. */
+function forgetRead(c: Collected) {
+  c.why.reset()
+  c.kept = { why: [], time: [] }
+  c.history.clear()
+}
+
+/** The rate of the frames shown every `ms()`; while `ask` is paused, the one the display froze on. */
+function frozenRate(ask: StatsAsk, ms: () => number | null) {
+  let rate: number | null = null
+  return () => {
+    if (ask.paused) return rate
+    const every = ms()
+    return (rate = every === null ? null : rateOf(every))
+  }
+}
+
 /**
  * Collects what the report is made of, loaded with the panel (`./panel/panel.ts`). Its times are
  * the engine's own instrument's (`world.diagnostic.time`, `timeReader`), read once a second: the
@@ -432,24 +457,16 @@ export function collectStats(
   worlds?: () => readonly StatsSource[],
   ask: StatsAsk = askedNothing(),
 ): StatsCollector {
-  let c = collected(filed, parts, worlds, ask)
-  let reports = cachedReports(c, parts)
-  let shownListener: (() => void) | null = null,
-    rate: number | null = null
+  let c = collected(filed, parts, worlds, ask),
+    reports = cachedReports(c, parts)
+  let shownListener: (() => void) | null = null
   const reading = () => c.filed,
     listening = () => shownListener
   const ownShown = followShown(filed, reading, listening)
   let shown = ownShown
   const pageWorlds = () => worlds?.() ?? [filed.world]
-  // The readers closed, and the frames of a world chosen let go: the module's own are its owner's.
-  const letGo = () => {
-    c.cpu.stop()
-    c.time.stop()
-    c.why.stop()
-    if (c.filed !== filed) c.filed.stop()
-  }
   const watch = (world: StatsSource) => {
-    letGo()
+    closeReaders(c, filed)
     c = collected(world === filed.world ? filed : fileStats(world, parts), parts, worlds, ask)
     shown = c.filed === filed ? ownShown : followShown(c.filed, reading, listening)
     reports = cachedReports(c, parts)
@@ -461,12 +478,7 @@ export function collectStats(
       return reports.report(full, tab)
     },
     ask,
-    shownRate() {
-      // Paused, the rate stays the one the display froze on.
-      if (ask.paused) return rate
-      const { ms } = shown
-      return (rate = ms === null ? null : rateOf(ms))
-    },
+    shownRate: frozenRate(ask, () => shown.ms),
     onShown(listener) {
       shownListener = listener
     },
@@ -479,9 +491,7 @@ export function collectStats(
       if (c.why.select(image)) reports.anew()
     },
     reset() {
-      c.why.reset()
-      c.kept = { why: [], time: [] }
-      c.history.clear()
+      forgetRead(c)
       reports.anew()
     },
     readers: () => ({ why: c.why.state(), time: c.time.state() }),
@@ -496,7 +506,7 @@ export function collectStats(
       if (next && next !== c.filed.world) watch(next)
     },
     stop() {
-      letGo()
+      closeReaders(c, filed)
       filed.onFiled = null
     },
   }
