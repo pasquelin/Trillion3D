@@ -407,9 +407,10 @@ interface PoolKit {
   staging: GPUBuffer | undefined
   /** The lights changed: the next pass keeps its frame as that of the change. */
   pendingRestart: boolean
-  /** The next pass is a full update: every probe is given back, those the image reads are traced all, at no budget. */
+  /** The next pass is a full update: every probe is given back, those the image reads are traced all, at no budget but where
+   *  `budgeted`. */
   pendingDiscard: boolean
-  /** The next pass keeps to its budget, a full update waiting for it or not (`BouncePool.resume`). */
+  /** The next pass keeps to its budget, the full update it owes included (`BouncePool.resume`). */
   budgeted: boolean
   /** The count of statistics read (`PoolStats.reads`) from which the pass that kept the change's frame is counted: the series stays open
    *  till it is. */
@@ -570,9 +571,10 @@ export async function createBouncePool(
       kit.pendingRestart = true
     },
     /** The cache the probes hold is discarded (the maps were made again, or the lighting changed by a great deal): the next pass is a full
-     *  update, which also restarts the series. */
-    discard() {
+     *  update, which also restarts the series, held to the budget after `resume` unless `forced`. */
+    discard(forced = false) {
       kit.pendingRestart = kit.pendingDiscard = true
+      if (forced) kit.budgeted = false
     },
     /** The probes are worked again after images that left them (`stale`: what they hold no longer stands, each is given back): a full
      *  update the next pass owes, asked before this or after it by the maps it makes, keeps to the image's budget (`poolLimits`). */
@@ -580,7 +582,7 @@ export async function createBouncePool(
       if (stale) kit.pendingRestart = kit.pendingDiscard = true
       kit.budgeted = true
     },
-    /** Whether the next pass is a full update (`discard`): known before it, as the block of its queue (`work.queueProbes`) follows it. */
+    /** Whether the next pass is a full update at no budget (`discard`, not `resume`): known before it, as the block of its queue (`work.queueProbes`) follows it. */
     get full() {
       return kit.pendingDiscard && !kit.budgeted
     },
