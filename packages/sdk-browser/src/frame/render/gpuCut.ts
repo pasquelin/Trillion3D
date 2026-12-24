@@ -11,6 +11,8 @@ import {
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import { writeCutOcclusion } from './cutPyramid.ts'
 import { pyramidStands } from './pyramidSources.ts'
+import { restCut } from './cutRest.ts'
+import { OCCLUSION_STILL } from '../../geometry/dag/shader/occlusionWgsl.ts'
 import { primeHizFrame } from './primeHiz.ts'
 import { writeCutViewSet } from './cutViewSet.ts'
 import { readCutSetting as cutSetting } from '../../../../sdk-core/src/contracts/cutOptions.ts'
@@ -90,11 +92,19 @@ export function renderGpuCut(
  * them (`cutTwoPassOcclusion`, `cutOcclusionCulling`), the image draws clusters — its visibility
  * passes then encode the post pass (`../../visibility/passes/passes.ts`) — and the view's last
  * pyramid stands for it (`./cutPyramid.ts`); that pyramid bound for the next dispatch of the drawn
- * view's cut, the main one or its own aside (`cutOf`). A frozen cut keeps what it froze with.
+ * view's cut, the main one or its own aside (`cutOf`). A frozen cut keeps what it froze with; a
+ * resting one (`rests`, `./cutRest.ts`) runs in one pass.
  */
-function decideOcclusion(rt: WebgpuPagesRuntime, cam: EngineCamera) {
+function decideOcclusion(rt: WebgpuPagesRuntime, cam: EngineCamera, rests: boolean) {
   const { run, layout } = rt
   if (cullStep(rt) === 'held') return
+  // A still view's cut runs in one pass (`./cutRest.ts`): its occlusion hid nothing, and no pixel
+  // centre culls a box (`OCCLUSION_STILL`).
+  if (rests) {
+    run.selectionUniforms.occlusion = OCCLUSION_STILL
+    cutOf(rt)?.bindPyramid(undefined)
+    return
+  }
   const asked =
     cutSetting(rt, 'cutTwoPassOcclusion') &&
     cutSetting(rt, 'cutOcclusionCulling') &&
@@ -202,7 +212,7 @@ function cutFrame(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, cam: EngineCamer
     if (followVisibleTables(rt, gpuDevice)) ensureGpuRaster(rt, gpuDevice)
     encodeClusterMeasure(rt, encoder)
     rt.vis.deformationCode?.encodeDeformation(rt, encoder)
-    decideOcclusion(rt, cam)
+    decideOcclusion(rt, cam, restCut(rt, cam))
     cut = dispatchCut(rt, encoder)
   } catch (error) {
     abandonFrameEncoder(rt)

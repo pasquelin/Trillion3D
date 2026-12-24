@@ -5,9 +5,14 @@ import { HOLD_SIGNATURE_VALUES, sampleWebgpuFrame } from './signature.ts'
 /** The counters a held frame rewrites (`recordHeldFrameWork`), in the signature's own names. */
 const COUNTERS = ['gpuDrawCalls', 'blendDrawCalls'] as const
 
-/** The slot of the signature each of `COUNTERS` stands in, read off a sample of the signature's own function over distinct counters: the one place the layout is written stays the signature's. */
+/** The slot of the signature each of `COUNTERS` stands in, read off a sample of the signature's own function over distinct counters, no
+ *  draw of the cut's post pass (`postDrawCalls`, which the signature takes off the draws): the one place the layout is written stays the
+ *  signature's. */
 const SIGNATURE_SLOT = (() => {
-  const run = Object.fromEntries(COUNTERS.map((counter, k) => [counter, 1000 + k]))
+  const run = {
+    postDrawCalls: 0,
+    ...Object.fromEntries(COUNTERS.map((counter, k) => [counter, 1000 + k])),
+  }
   const probe = {
     run: { gpuSelection: undefined, ...run },
     layout: { packedPages: [], clusters: { infoEpoch: 0, touchRevision: () => 0 } },
@@ -24,8 +29,10 @@ const SIGNATURE_SLOT = (() => {
 })()
 
 /** `rt`'s counters given back as the frames before the image drew them: a held frame wrote its own
- *  (`recordHeldFrameWork`), which the signature would read as another image. */
+ *  (`recordHeldFrameWork`), which the signature would read as another image. The signature keeps the draws less the post pass's, so
+ *  they come back as the draws of a cut in one pass, none in a post pass. */
 export function countersOfDrawnImage(rt: WebgpuPagesRuntime) {
   const { sample } = rt.run.gate.hold
+  rt.run.postDrawCalls = 0
   for (const counter of COUNTERS) rt.run[counter] = sample[SIGNATURE_SLOT[counter]]
 }

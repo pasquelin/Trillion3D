@@ -96,6 +96,7 @@ function runDraws(): Pick<
   | 'blendDrawCalls'
   | 'blendFrustumRejected'
   | 'gpuDrawCalls'
+  | 'postDrawCalls'
   | 'gpuComputeDispatches'
   | 'lastProgressMs'
   | 'renderPathLogged'
@@ -112,6 +113,7 @@ function runDraws(): Pick<
     blendDrawCalls: 0,
     blendFrustumRejected: 0,
     gpuDrawCalls: 0,
+    postDrawCalls: 0,
     gpuComputeDispatches: 0,
     lastProgressMs: 0,
     renderPathLogged: false,
