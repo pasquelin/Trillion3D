@@ -97,7 +97,7 @@ test('a placement dressed while a session runs joins it, and is shown in it once
   assert.equal(rail.base!.rows.live[1], 0, 'its file’s rail parked')
 })
 
-// Mutant: `listed` out of `entered` (`members.ts`), red: no rail in blue is made.
+// Mutant: `listed` out of `cameBack` (`members.ts`), red: no rail in blue is made.
 test('a placement removed, dressed and added back in one turn wears its dress (#1787)', async () => {
   const { scene, second, contents } = await dressedScene()
   const { link } = linkOf(contents)
