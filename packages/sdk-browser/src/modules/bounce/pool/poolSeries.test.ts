@@ -68,6 +68,31 @@ test('what a pass took is asked again where its encoder is dropped, never once i
   pool.dispose()
 })
 
+// Mutant: the budget of a rest kept past the image that ended it (`viewDrawn` clearing nothing), red: a great change of the lighting is
+// taken a few probes an image.
+test('the image that works the probes again encodes nothing: a later full update keeps to no budget', async () => {
+  const { pool, image } = await poolImages()
+  const view = {}
+  for (let k = 0; k < 4; k++) await image()
+  pool.viewDrawn(view, false, false)
+  pool.discard()
+  pool.resume(false)
+  assert.equal(pool.full, false, 'the image it is worked again in, whatever asked first')
+  pool.discard()
+  assert.equal(pool.full, false, 'the maps it made alike')
+  pool.viewDrawn(view, false, false)
+  assert.equal(pool.full, false, 'no pass took it: still owed within the budget')
+  pool.discard()
+  assert.equal(pool.full, true, 'another image discards the cache')
+  await image()
+  pool.viewDrawn(view, false, false)
+  pool.resume(false)
+  pool.viewDrawn(view, false, false)
+  pool.discard()
+  assert.equal(pool.full, true, 'nothing was owed: the budget went with its image')
+  pool.dispose()
+})
+
 // Mutant: `asked.inputs` left out of `poolWorking`, red on the drop: a view held after an image that never ran keeps the old light.
 test('inputs asked and not encoded keep the series open, but for a frozen cache, which will encode none', async () => {
   const { pool, image, encode } = await poolImages()

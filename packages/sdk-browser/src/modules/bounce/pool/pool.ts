@@ -429,14 +429,15 @@ interface PoolKit {
   frame: number
   /** Whether the cache is frozen (`viewProbeCacheUpdate` off): no pass takes what is asked. */
   frozen: boolean
+  /** Whether the image in hand works the probes again after a rest (`BouncePool.resume`). */
+  resuming: boolean
 }
 
 /** Whether the series is open (`BouncePool.working`), whoever waits for it: a restart or inputs that moved not yet encoded — an image
- *  dropped, or one that could not decide its hits' shading —, or not settled yet; or probes that hold nothing or still refine
- *  (`refreshing`). Never while the cache is frozen: no pass will take what is asked, nor trace. */
-const poolWorking = ({ changes: { asked }, frozen, waits, stats }: PoolKit) =>
-  !frozen &&
-  (asked.restart || asked.inputs || waits.worldOpen() || stats.unfilled > 0 || stats.refreshing > 0)
+ *  dropped, or one that could not decide its hits' shading —, or not settled yet; or what a view that wants the light waits for, its move, its turn, the cells its images opened. Probes that owe
+ *  a trace no view waits for leave it closed: every view holds, and no pass will trace them. Never while the cache is frozen: no pass will take what is asked, nor trace. */
+const poolWorking = ({ changes: { asked }, frozen, waits }: PoolKit) =>
+  !frozen && (asked.restart || asked.inputs || waits.open())
 
 /** The pool's work in the bounce pass (`BouncePool.dispatch`). */
 function dispatchPool(
@@ -510,6 +511,7 @@ async function createPoolKit(
     waits,
     frame: 0,
     frozen: false,
+    resuming: false,
   }
 }
 
@@ -605,22 +607,33 @@ export async function createBouncePool(
     /** The view `view` (`viewKey`) is drawn, told at each image, before what moved: `moved`, its eye since its own last image — the
      *  traces are cut for it, so the next pass traces every probe again, for that view alone to wait for —; `turned`, what it frames,
      *  about its eye: nothing is traced again, and the probes it read before are kept as any probe nothing reads (`readAtRest`). */
-    viewDrawn: kit.waits.viewDrawn,
+    viewDrawn(view: object, moved: boolean, turned: boolean) {
+      // The budget of a rest that ended is its image's: kept after it for the full update it asked, alone.
+      const { asked } = kit.changes
+      kit.resuming = false
+      asked.budgeted &&= asked.discard
+      kit.waits.viewDrawn(view, moved, turned)
+    },
+    /** The view `view` is released, or its host draws it no more (`endLeftFlights`): what it did keeps no other view's light waiting. */
+    viewLeft: kit.waits.viewLeft,
+    /** Whether the light of a move or a turn of `view` that it wants is not settled. */
+    viewMoves: (view: object) => !kit.frozen && kit.waits.flies(view),
     /** The image in hand wants the pool's light, the cache `frozen` or running: said by each image that would encode a pass. */
     freeze(frozen: boolean) {
       kit.frozen = frozen
       kit.waits.wanted()
     },
     /** The cache the probes hold is discarded (the maps were made again, or the lighting changed by a great deal): the next pass is a full
-     *  update, which also restarts the series, held to the budget after `resume` unless `forced`. */
+     *  update, which also restarts the series, held to the budget in the image that called `resume` unless `forced`. */
     discard(forced = false) {
       kit.changes.asked.restart = kit.changes.asked.discard = true
-      if (forced) kit.changes.asked.budgeted = false
+      if (forced || !kit.resuming) kit.changes.asked.budgeted = false
     },
     /** The probes are worked again after images that left them (`stale`: what they hold no longer stands, each is given back): a full
      *  update the next pass owes, asked before this or after it by the maps it makes, keeps to the image's budget (`poolLimits`). */
     resume(stale: boolean) {
       const { asked } = kit.changes
+      kit.resuming = true
       if (stale) asked.restart = asked.discard = true
       asked.budgeted = true
     },
