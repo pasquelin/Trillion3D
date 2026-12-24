@@ -23,7 +23,8 @@ const RIPPLE_BYTES = textureBytesOf(RIPPLE_TEXTURE)!
 /**
  * WHAT THE THIN WATER'S TARGETS COST (`WaterTargets`), counted with the frame's extras
  * (`frameExtraBytes`) where the plan holds a water the settings draw: the copy of the scene's colour and
- * depth at `1 / thinWaterRefractionDownsample` of the render size, the water's depth, the
+ * depth at `1 / thinWaterRefractionDownsample` of the render size (the depth counted though held only while the scene is copied,
+ * `holdDepthCopy`: a camera that comes to the surface asks no new budget), the water's depth, the
  * refraction mask, the water's surface (normal and reflectance), the separated sun where the programs keep it, the tile mask, the two lists, their counts and draws, and
  * the uniform, and the ripples' images where `thinWaterRipples` draws them. The caustics' map is counted with its view
  * (`viewStateBytes`). Zero without water.
