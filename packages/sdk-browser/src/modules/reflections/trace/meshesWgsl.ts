@@ -5,7 +5,11 @@ import { CELL_WORDS, MESH_GRID_LISTS_AT } from '../../../lighting/rays/meshTrace
 import { interleavedGradientNoise } from '../../../../../math/src/wgsl/sampling.ts'
 import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { FLAT_INDEX_WGSL } from '../../../gpu/dispatch/grid.ts'
-import { MESH_TRACE_BINDING, meshTraceWgsl } from '../../../lighting/rays/meshTrace/traceWgsl.ts'
+import {
+  MESH_TRACE_BINDING,
+  MESH_TRACE_STEPS,
+  meshTraceWgsl,
+} from '../../../lighting/rays/meshTrace/traceWgsl.ts'
 import { meshGridCommonWgsl } from '../../../lighting/rays/meshTrace/commonWgsl.ts'
 import { TRACE_MESH_GROUP, TRACE_MESH_LIST } from '../../../lighting/rays/meshTrace/stageLayout.ts'
 import { spCompact, type SceneCompaction } from '../../../lighting/rays/compactWgsl.ts'
@@ -22,6 +26,11 @@ export const REFLECTION_MESH_ANSWERED = '0xffffffffu'
 /** The mark an entry's distance takes in its lowest bit where the screen met a surface at that distance (`reflectionScreenMet`): a mark, not the
  *  distance, which loses a unit of its last place. */
 export const REFLECTION_SCREEN_MET = '1u'
+
+/** How a pane's ray is told to near a mesh (`reflectionMeshNeared`), shares of the distance it is told within: how much nearer than it had
+ *  been, past the noise of a field's bytes, and its least step. */
+const NEARED_SHARE = 0.1
+const NEARED_STEP = 0.25
 
 /** The threads of a workgroup of the meshes' fields stage. */
 const THREADS = REFLECTION_SIDE * REFLECTION_SIDE
@@ -135,6 +144,30 @@ fn reflectionMeshBoxMet(cell:u32,head:vec3f,tail:vec3f,grow:f32)->bool{
  }
  return false;
 }
+/** Whether the ray from \`start\` along \`dir\` (centimetres of the world), over \`reach\`, came within \`near\` centimetres of a mesh the cell
+ *  \`cell\` lists, by the mesh's own field (\`fieldDistanceToObject\`, what the global field holds of it): having come nearer to it than it
+ *  had been. A ray that only goes off a mesh — the wall that carries the pane, whose box holds the ray's start — neared none. */
+fn reflectionMeshNeared(cell:u32,start:vec3f,dir:vec3f,reach:f32,near:f32)->bool{
+ if(cell>=msdf.limits.y){return false;}
+ let count=msdfGrid[cell*${CELL_WORDS}u];
+ let first=msdfGrid[cell*${CELL_WORDS}u+1u];
+ for(var k=0u;k<count&&first+k<msdf.limits.x;k++){
+  let data=loadFieldObjectData(msdfGrid[${MESH_GRID_LISTS_AT}+first+k]);
+  let a=dfWorldToVolume(data,DfVec3(start,vec3f(0.0)));
+  let b=dfWorldToVolume(data,DfVec3(start+dir*reach,vec3f(0.0)));
+  let box=data.extent+vec3f(near/data.volumeScale);
+  let span=segmentBoxSpan(a,b,-box,box)*reach;
+  var farthest=select(0.0,2.0*near,span.x>0.0);
+  var time=span.x;
+  for(var taken=0u;taken<${MESH_TRACE_STEPS}u&&time<span.y;taken++){
+   let field=fieldDistanceToObject(data,DfVec3(start+dir*time,vec3f(0.0)),2.0*near);
+   if(field<min(near,farthest-${NEARED_SHARE}*near)){return true;}
+   farthest=max(farthest,field);
+   time+=max(field-near,${NEARED_STEP}*near);
+  }
+ }
+ return false;
+}
 `
 
 /** The meshes' trace kernel (`traceReflectionMeshes`): each ray listed traced from where the
@@ -206,7 +239,7 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  // before the pane, is met. One that passed within a voxel of a mesh missed it: the field, which holds that mesh a voxel thicker, takes it up past them.
  if(REFLECTION_LAYER==1u){
   let voxel=200.0*max(reflectionView.fieldVoxel,reflectionView.fieldSlope*eye*0.01);
-  if(!reflectionMeshBoxMet(cell,start,start+R*listed,voxel)){return;}
+  if(!reflectionMeshNeared(cell,start,R,listed,voxel)){return;}
  }
  // A ray the screen met a surface with that the box of no mesh of the cell holds, grown by the screen's thickness there — a landscape, a
  // stand-in: what the meshes' fields do not hold — goes on as the screen told it: the scene stage meets that surface or keeps the screen's

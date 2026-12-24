@@ -21,7 +21,12 @@ export const NEAR = 0.1
 export const MSDF = { distances: [4000, 180, 0, 0], depth: [NEAR, 0, 1, 0], limits: [0, 0, 0, 0] }
 
 /** A mesh the ray's cell lists: the centre of its box and its half side, centimetres of the world (its volume's unit). */
-export type MeshBox = { centre: readonly number[]; half: number }
+export type MeshBox = {
+  centre: readonly number[]
+  half: number
+  /** Its field at a point of the world, centimetres (`fieldDistanceToObject`): the box's own matter by default. */
+  field?: (p: readonly number[]) => number
+}
 
 export const bitsOf = (x: number) => new Uint32Array(new Float32Array([x]).buffer)[0]!
 export const floatOf = (bits: number) => new Float32Array(new Uint32Array([bits]).buffer)[0]!
@@ -33,7 +38,7 @@ export const floatOf = (bits: number) => new Float32Array(new Uint32Array([bits]
  *  uniform is `msdf` (`MSDF`), the view's `view`, and `cellIndex` stands in for the cell's index, the shipped `msdfCellIndex` where left out;
  *  `stages`: the view of the stages is drawn (`REFLECTION_STAGE_VIEW`); `told`: the metres the screen told the ray at where not 2 cm, and `met`
  *  whether it met a surface there (`reflectionScreenMet`, the distance's lowest bit), under a perspective whose screen thickness is `THICKNESS`;
- *  `boxes`: the meshes its cell lists, by their boxes (`reflectionMeshBoxMet`; by default the grid's lists hold none). */
+ *  `boxes`: the meshes its cell lists, by their boxes and fields (`reflectionMeshBoxMet`, `reflectionMeshNeared`; by default the grid's lists hold none). */
 export interface MeshRay {
   R: readonly number[]
   field: { fieldVoxel: number; fieldSlope: number }
@@ -66,6 +71,18 @@ function listed(boxes: readonly MeshBox[]) {
     }),
     dfWorldToVolume: (data: { box: MeshBox }, world: { hi: number[]; lo: number[] }) =>
       world.hi.map((x, k) => (x + world.lo[k]! - data.box.centre[k]!) / data.box.half),
+    fieldDistanceToObject: (
+      { box }: { box: MeshBox },
+      world: { hi: number[]; lo: number[] },
+      most: number,
+    ) => {
+      const p = world.hi.map((x, k) => x + world.lo[k]!)
+      const cube = () => {
+        const out = p.map((x, k) => Math.abs(x - box.centre[k]!) - box.half)
+        return Math.hypot(...out.map((d) => Math.max(d, 0))) + Math.min(Math.max(...out), 0)
+      }
+      return Math.min((box.field ?? cube)(p), most)
+    },
   }
 }
 

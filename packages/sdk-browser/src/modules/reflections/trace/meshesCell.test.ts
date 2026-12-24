@@ -157,6 +157,27 @@ test('a pane’s ray meets the meshes its surface’s cell behind lists, the sli
   assert.ok(Math.abs(floatOf(slot.entry[1]!) - 0.8) < 1e-3, `${floatOf(slot.entry[1]!)}`)
 })
 
+// Mutant: the box of a mesh that holds the ray stands for its field.
+test('the mesh that carries the pane, whose box holds the ray’s start, is not one the ray nears: a landscape before the pane is met', () => {
+  // A house 4 m wide round the pane, its wall `behind` centimetres back, its volume reaching well before the pane.
+  const house = (behind: number, front = Infinity) => ({
+    centre: [0, 0, 0],
+    half: 200,
+    field: (p: readonly number[]) => Math.min(p[2]! + behind, front - p[2]!),
+  })
+  // The voxel is 36 cm there: the pane stands past it off the wall, or within it and goes off.
+  for (const behind of [40, 10]) {
+    const ray = paneRay(1, Infinity, 1, [house(behind)])
+    assert.ok(
+      Math.abs(floatOf(ray.entry[1]!) - 0.02) < 1e-6,
+      `${behind}: ${floatOf(ray.entry[1]!)}`,
+    )
+  }
+  // Another part of that mesh the ray comes near of — an overhang 60 cm before the pane — is past it.
+  const near = paneRay(1, Infinity, 1, [house(40, 60)])
+  assert.ok(Math.abs(floatOf(near.entry[1]!) - 0.8) < 1e-3, `${floatOf(near.entry[1]!)}`)
+})
+
 test('a pane whose surface behind stands past the trace distance, or that has none, leaves its rays to the field from where the screen lost them (kills: a thing before a shop window skipped, listed by no cell of the wall far behind)', () => {
   assert.ok(untouched(paneRay(2, 40)), 'the wall 2 m behind')
   assert.ok(untouched(paneRay(Infinity, 40)), 'the sky behind')
