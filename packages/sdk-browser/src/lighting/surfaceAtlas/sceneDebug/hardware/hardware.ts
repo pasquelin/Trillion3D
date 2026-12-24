@@ -258,8 +258,7 @@ function hardwareGroups(rt: WebgpuPagesRuntime, device: GPUDevice, kept: Hardwar
   next[9] = sky
   next[10] = lights
   next[11] = fogRead
-  const n = surfaceHitNames(next, 12, reads.hit)
-  if (next.length !== n) next.length = n
+  surfaceHitNames(next, 12, reads.hit)
   if (answered.identity.moved()) {
     const { mode, feedback, compressed } = kept.call
     const hit = hardwareAnswerHit(mode, feedback, compressed)

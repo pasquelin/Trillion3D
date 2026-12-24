@@ -13,16 +13,20 @@ import { createHlodObjects } from '../distanceField/hlodObjects.ts'
 import { atlas, field, rootAt } from '../distanceField/objectTracker.fixture.ts'
 import { createObjectTracker, type TrackedRoot } from '../distanceField/objectTracker.ts'
 import { REFLECTION_HIT_BINDINGS } from './trace/traceBindings.ts'
-import { instanceWords } from './hitInstances.ts'
+import { createInstanceWords } from './hitInstances.ts'
 
 /** The placement a hit on the object of the grid named `instance` reads, by the shipped `scHitPlacement` over the table `words`. */
-function placementOf(words: Uint32Array, instance: number) {
-  const run = shaderRun<{ scHitPlacement: (instance: number) => number }>(
+function placementOf(
+  words: Uint32Array,
+  instance: number,
+  entry: 'scHitPlacement' | 'scHitPose' = 'scHitPlacement',
+) {
+  const run = shaderRun<Record<typeof entry, (instance: number) => number>>(
     wgslModule(surfaceHitImprintsWgsl(REFLECTION_HIT_BINDINGS, WORD_LIGHT_FORMAT)),
-    ['scHitPlacement'],
+    [entry],
     { hitInstances: [...words] },
   )
-  return run.scHitPlacement(instance) >>> 0
+  return run[entry](instance) >>> 0
 }
 
 // Mutant: a stand-in's records name the world DAG's root (`standsFor`), as they did.
@@ -49,11 +53,11 @@ test('a field’s hit on each merged HLOD cell finds that cell’s placement, an
     [4, roots[0]!],
   ])
   const ranks = new Map(joined.map((root, rank) => [root, rank] as const))
-  const words = instanceWords(
+  const words = createInstanceWords()(
     placements.keys(),
     (id) => [placements.get(id)!],
     (root) => ranks.get(root),
-    new Uint32Array(0),
+    joined,
   )
   const instanceOf = (root: TrackedRoot) =>
     tracker.objects.find((entry) => entry.root === root)!.instance
@@ -63,6 +67,11 @@ test('a field’s hit on each merged HLOD cell finds that cell’s placement, an
     'each cell its own imprints',
   )
   assert.equal(placementOf(words, instanceOf(roots[0]!)), 4, 'a root of the cut its own')
+  assert.deepEqual(
+    [...standIns, roots[0]!].map((root) => placementOf(words, instanceOf(root), 'scHitPose')),
+    [2, 2, 0],
+    'the poses a hit moves by: the world’s root for its stand-ins, a root of the cut its own',
+  )
   // Rows stream in before the stand-ins: their ranks move, their records do not.
   const before = standIns.map(instanceOf)
   const streamed = sync([...roots, rootAt(300), rootAt(400)])

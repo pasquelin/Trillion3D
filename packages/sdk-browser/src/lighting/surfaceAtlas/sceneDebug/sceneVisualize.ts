@@ -338,8 +338,7 @@ function tileGroup(
   next[11] = sky
   next[12] = lights
   next[13] = fogRead
-  const n = surfaceHitNames(next, 14, reads.hit, reads.field)
-  if (next.length !== n) next.length = n
+  surfaceHitNames(next, 14, reads.hit, reads.field)
   if (held.identity.moved())
     held.group = device.createBindGroup({
       layout: made.layout,

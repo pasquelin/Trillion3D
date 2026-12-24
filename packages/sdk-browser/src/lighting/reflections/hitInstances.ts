@@ -1,10 +1,12 @@
 import type { TrackedRoot } from '../distanceField/objectTable.ts'
+import { resized } from '../../../../math/src/sequence/resized.ts'
 
 /**
  * THE TABLE FROM AN OBJECT OF THE GLOBAL FIELD'S OBJECT GRID TO ITS PLACEMENT IN THE SURFACE ATLAS, as
  * the words a hit reads (`../surfaceAtlas/hitWgsl.ts`, `scHitPlacement`): the count of the ranks it holds, the count of the
  * stand-ins it holds, then the placement's number — the cache's own, which names its mesh imprints to the tables
- * (`scPlacementMeshImprints`) — of each rank, then of each stand-in; `NO_PLACEMENT` for one with none.
+ * (`scPlacementMeshImprints`) — of each rank, then of each stand-in; `NO_PLACEMENT` for one with none; then, of each stand-in, the
+ * rank of the root it stands for, whose poses a hit on it moves by (`scHitPose`), `NO_PLACEMENT` for one the roots do not hold.
  *
  * An object of the grid is named by the instance of its record (`ObjectSource.instance`): the rank of its root
  * among the roots the field's scene placed, or, for the stand-in of an HLOD cell's actors, its own id with
@@ -25,59 +27,75 @@ const NO_PLACEMENT = 0xffffffff
 /** The word of an instance that several placements answer to, while the table is made: none in the end. */
 const SEVERAL = 0xfffffffe
 
-/** The words before the placements: the count of ranks, the count of stand-ins. */
-const HEAD = 2
+/** The words before the sections: the count of ranks, the count of stand-ins (`scHitPlacement` reads past them). */
+export const HIT_INSTANCES_HEAD = 2
 
-/** One section of the table being made: the placement told each number, and how many it holds. */
-function section() {
-  let told = new Uint32Array(16).fill(NO_PLACEMENT)
-  let end = 0
-  return {
-    /** Number `at` is `placement`'s: told once, or one that several placements answer to. */
-    tell(at: number, placement: number) {
-      if (at >= told.length) {
-        const grown = new Uint32Array(Math.max(16, 2 * (at + 1))).fill(NO_PLACEMENT)
-        grown.set(told.subarray(0, end))
-        told = grown
-      }
-      const before = told[at]
-      told[at] = before === NO_PLACEMENT || before === placement ? placement : SEVERAL
-      end = Math.max(end, at + 1)
-    },
-    get end() {
-      return end
-    },
-    /** The placements told, written into `words` from `at`, one that several answer to as none. */
-    write(words: Uint32Array, at: number) {
-      for (let k = 0; k < end; k++) words[at + k] = told[k] === SEVERAL ? NO_PLACEMENT : told[k]!
-    },
+/** The words of a table `createInstanceWords` made: its head, then its ranks' placements, its stand-ins' placements and its
+ *  stand-ins' poses. */
+export const instanceWordCount = (words: Uint32Array) =>
+  HIT_INSTANCES_HEAD + words[0]! + 2 * words[1]!
+
+/** One section of the table being made: the word told each number, and how many it holds. Kept from one table to the next,
+ *  its array at the largest it grew to, so a table made again allocates nothing once warm. */
+class Section {
+  private told = new Uint32Array(16).fill(NO_PLACEMENT)
+  end = 0
+  /** Number `at` is `word`'s: told once, or one that several words answer to. */
+  tell(at: number, word: number) {
+    this.told = resized(this.told, at + 1, NO_PLACEMENT)
+    const before = this.told[at]
+    this.told[at] = before === NO_PLACEMENT || before === word ? word : SEVERAL
+    this.end = Math.max(this.end, at + 1)
+  }
+  /** The `length` words told, written into `words` from `at`, one that several answer to, or none told, as none; the section left
+   *  empty. */
+  take(words: Uint32Array, at: number, length: number) {
+    const told = (this.told = resized(this.told, length, NO_PLACEMENT))
+    for (let k = 0; k < length; k++) words[at + k] = told[k] === SEVERAL ? NO_PLACEMENT : told[k]!
+    told.fill(NO_PLACEMENT, 0, length)
+    this.end = 0
   }
 }
 
-/** The table of the placements `ids` — each followed by the roots `rootsOf` says — by the rank `rankOf` says of a root, none for
- *  a root the field's scene does not hold, and by the id of each stand-in among them: written in `scratch`, or in a larger array where
- *  it does not fit. Its words are the first `HEAD + words[0] + words[1]` of the array returned. */
-export function instanceWords(
-  ids: Iterable<number>,
-  rootsOf: (placement: number) => Iterable<TrackedRoot>,
-  rankOf: (root: TrackedRoot) => number | undefined,
-  scratch: Uint32Array<ArrayBuffer>,
-): Uint32Array<ArrayBuffer> {
-  const ranks = section(),
-    standIns = section()
-  for (const placement of ids) {
-    for (const root of rootsOf(placement)) {
-      const own = rankOf(root)
-      if (own !== undefined) ranks.tell(own, placement)
-      if (root.standIn !== undefined) standIns.tell(root.standIn, placement)
+/**
+ * The maker of the table, which holds what it makes it in — its sections and the array of its words, each at the largest it grew
+ * to —, so a table made again allocates nothing once warm and all of it goes with the maker (`hitImprints.ts`). It makes the table of
+ * the placements `ids` — each followed by the roots `rootsOf` says — by the rank `rankOf` says of a root, none for a root the
+ * field's scene does not hold, and by the id of each stand-in among them; then, of every stand-in of `roots`, the rank of the root
+ * it stands for (`TrackedRoot.standsFor`), whose poses a hit on it reads (`scHitPose`): the stand-in has none of its own. Its words
+ * are the first `instanceWordCount` of the array returned, which the next table is written over.
+ */
+export function createInstanceWords() {
+  const ranks = new Section(),
+    standIns = new Section(),
+    poses = new Section()
+  let words = new Uint32Array(16)
+  return (
+    ids: Iterable<number>,
+    rootsOf: (placement: number) => Iterable<TrackedRoot>,
+    rankOf: (root: TrackedRoot) => number | undefined,
+    roots: readonly TrackedRoot[],
+  ): Uint32Array<ArrayBuffer> => {
+    for (const placement of ids) {
+      for (const root of rootsOf(placement)) {
+        const own = rankOf(root)
+        if (own !== undefined) ranks.tell(own, placement)
+        if (root.standIn !== undefined) standIns.tell(root.standIn, placement)
+      }
     }
+    for (const root of roots)
+      if (root.standIn !== undefined && root.standsFor !== undefined)
+        poses.tell(root.standIn, root.standsFor)
+    const ranked = ranks.end,
+      stood = Math.max(standIns.end, poses.end)
+    const count = HIT_INSTANCES_HEAD + ranked + 2 * stood
+    words = resized(words, count)
+    words[0] = ranked
+    words[1] = stood
+    ranks.take(words, HIT_INSTANCES_HEAD, ranked)
+    standIns.take(words, HIT_INSTANCES_HEAD + ranked, stood)
+    poses.take(words, HIT_INSTANCES_HEAD + ranked + stood, stood)
+    words.fill(NO_PLACEMENT, count)
+    return words
   }
-  const count = HEAD + ranks.end + standIns.end
-  const words = scratch.length >= count ? scratch : new Uint32Array(Math.max(16, 2 * count))
-  words[0] = ranks.end
-  words[1] = standIns.end
-  ranks.write(words, HEAD)
-  standIns.write(words, HEAD + ranks.end)
-  words.fill(NO_PLACEMENT, count)
-  return words
 }

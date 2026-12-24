@@ -4,7 +4,7 @@ import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
 import { atlasFormats } from '../surfaceAtlas/layout.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
-import { instanceWords } from './hitInstances.ts'
+import { createInstanceWords, instanceWordCount } from './hitInstances.ts'
 import type { SurfaceHitResources } from '../surfaceAtlas/hitWgsl.ts'
 import { cacheRootsOf } from '../surfaceAtlas/placements.ts'
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
@@ -77,9 +77,8 @@ function createStandIns(device: GPUDevice) {
 /** What the placements' table keeps between images. */
 interface InstanceTable {
   buffer: GPUBuffer
-  /** The words held on the GPU, and the scratch the next image's are made in. */
+  /** The words held on the GPU. */
   uploaded: Uint32Array<ArrayBuffer>
-  scratch: Uint32Array<ArrayBuffer>
 }
 
 /** The surface atlas of `rt` where it is made and its tables written — what a hit can read —, else none. */
@@ -119,6 +118,8 @@ function createInstanceTable(device: GPUDevice) {
   /** The placements the table was last written of, and their version then. */
   let read: { placements: object; version: number } | undefined
   const ranks = createRootRanks()
+  /** What the table's words are made in, freed with the table's maker. */
+  const made = createInstanceWords()
 
   return {
     /** The buffer of the table of `rt`'s placements, written where it changed. */
@@ -132,13 +133,13 @@ function createInstanceTable(device: GPUDevice) {
         return table.buffer
       read = { placements, version: placements.version }
       ranks.rank(roots, index)
-      const words = instanceWords(
+      const words = made(
         state.cache.placements.keys(),
         state.placements.rootsOf,
         ranks.rankOf,
-        table?.scratch ?? new Uint32Array(0),
+        roots,
       )
-      const count = 2 + words[0]! + words[1]!
+      const count = instanceWordCount(words)
       if (table && sameValues(table.uploaded, words.subarray(0, count))) return table.buffer
       const held = table
       const buffer = sizedBuffer(
@@ -150,10 +151,7 @@ function createInstanceTable(device: GPUDevice) {
       )
       // A buffer made anew holds nothing yet: the table is written whole.
       const next: InstanceTable =
-        held && buffer === held.buffer
-          ? held
-          : { buffer, uploaded: new Uint32Array(0), scratch: words }
-      next.scratch = words
+        held && buffer === held.buffer ? held : { buffer, uploaded: new Uint32Array(0) }
       next.uploaded = words.slice(0, count)
       device.queue.writeBuffer(buffer, 0, next.uploaded)
       table = next

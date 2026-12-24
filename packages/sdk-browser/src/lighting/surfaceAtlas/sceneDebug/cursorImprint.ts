@@ -191,8 +191,7 @@ function drawImprintPreview(
   names[0] = query.buffer
   names[1] = found
   for (let k = 0; k < 4; k++) names[2 + k] = previewed.tone.resources[k]
-  const named = surfaceHitNames(names, 6, kept.picked.reads.hit)
-  if (names.length !== named) names.length = named
+  surfaceHitNames(names, 6, kept.picked.reads.hit)
   const preview = kept.previewGroup(
     device,
     previewed.made.layout,
@@ -223,8 +222,7 @@ function pickImprint(
   names[4] = inputs.context.context
   names[5] = inputs.lines.lines
   names[6] = inputs.lines.count
-  const named = surfaceHitNames(names, 7, inputs.reads.hit, inputs.reads.field)
-  if (names.length !== named) names.length = named
+  surfaceHitNames(names, 7, inputs.reads.hit, inputs.reads.field)
   const picked = kept.pickGroup(device, kernels.layout, names, kept.pickEntries, LABEL)
   if (cursorOn) kept.emptied = false
   else if (!kept.emptied) {
