@@ -127,8 +127,8 @@ fn spWriteProbe(index:u32,pix:vec2u){
  * probe takes its own pixel where its surface holds that point — on its plane and near its point (`spStandsOn`, `spOnPlane`) —, else the
  * first of the eight pixels round it, in a fixed order, whose surface holds it, else its own. A still view's probes stay on their
  * surfaces whatever the jitter: an edge moves by half a pixel at most, so the surface stays among the eight. A probe whose surface left the
- * eight, or with no record, takes its own pixel's. IN A STILL VIEW, AT THE JITTER'S FIRST PHASE (`SP_FLAG_CANONICAL_JITTER`,
- * `canonicalJitter`) every probe takes its own pixel's surface: two worlds that reached one still view
+ * eight, or with no record, takes its own pixel's. AT THE JITTER'S FIRST PHASE (`SP_FLAG_CANONICAL_JITTER`: the temporal pass's `sample`
+ * zero, the phase a still view is held on, or no jitter) every probe takes its own pixel's surface: two worlds that reached one still view
  * by other histories meet the same jitter there and place their probes alike from then on, where a probe a moving view left on a
  * silhouette's other surface held it for ever, a few pixels of other light at rest (the ghost proof of the indirect light). At rest that
  * surface is the one the probe takes again at every first phase, and holds between them: no image moves it. The pixel written is the one it stands on: the trace starts there, and the
