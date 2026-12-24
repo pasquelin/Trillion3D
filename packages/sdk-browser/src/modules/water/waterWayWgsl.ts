@@ -34,8 +34,8 @@ const WATER_SLANT=0.05;
 const WATER_NO_BED=1e20;
 // How near the ray what it met lies, a share of the depth under the surface.
 const WATER_NEAR=0.01;
-// How far beside what hides the bed it is looked for, in strides of the way.
-const WATER_ASIDE=4.0;
+// How far beside what hides the bed it is looked for, a share of the view's height.
+const WATER_ASIDE=24.0/1080.0;
 // The pixel, its place in the view and the view's size; the surface's point, the way to the eye, its depth, the slope of it across the pixel,
 // and the part of the eye's ray that goes along the view.
 struct WaterEye{pixel:vec2f,uv:vec2f,size:vec2f,P:vec3f,V:vec3f,depth:f32,slope:f32,straight:f32,}
@@ -90,47 +90,52 @@ fn waterSeen(e:WaterEye,offset:vec2f,surface:f32,depth:f32,toward:vec3f,thick:f3
 fn waterSeenOn(e:WaterEye,way:WaterWay,share:f32,thick:f32)->WaterMet{
  return waterSeen(e,way.offset*share,mix(e.depth,way.surface,share),mix(e.depth,way.depth,share),mix(-e.V,way.toward,max(share,0.0)),thick);
 }
-// The bed beside what hides the end of the way \`way\`, across it on both sides at the depth aimed at, on the side where it shows nearest
-// that end, to half a pixel; looked for \`reach\` pixels away at the most. No weights where neither side shows. Two reads, up to eight where one does.
+// The bed beside what hides the end of the way \`way\`, on the side where it shows nearest that end, to half a pixel. Both sides are looked at,
+// across the way, at the depth aimed at, \`reach\` pixels away at the most. No weights where neither shows. Two reads, eight at the most.
 fn waterAside(e:WaterEye,way:WaterWay,reach:f32)->WaterMet{
- var met=WaterMet(WaterBehind(0.0,vec4f(0.0),vec4f(0.0)),vec2f(0.0),way.toward);
- // Deep enough to be the bed: half as far under the surface as the depth aimed at, which another place of the bed told.
+ // The bed lies about as deep as the depth aimed at, told by another place of it: nine tenths of that depth under the surface at the least.
  let thick=0.1*(way.depth-way.surface);
  let aimed=way.offset*e.size;
  let across=vec2f(-aimed.y,aimed.x)/(max(length(aimed),1e-6)*e.size);
- // The bed is hidden \`near\` pixels away and shows \`wide\` away: on the side \`side\`, or on both.
+ var met=waterSeen(e,way.offset+across*reach,way.surface,way.depth,way.toward,thick);
+ let opposite=waterSeen(e,way.offset-across*reach,way.surface,way.depth,way.toward,thick);
+ var side=1.0;
+ var both=waterShows(met)&&waterShows(opposite);
+ if(!waterShows(met)){met=opposite;side=-1.0;}
+ if(!waterShows(met)){return met;}
+ // Hidden \`near\` pixels away, in sight \`wide\` away: on the side \`side\`, or on both.
  var near=0.0;
  var wide=reach;
- var side=0.0;
- for(var left=8;left>0&&wide-near>0.5;left--){
-  let place=select(0.5*(near+wide),reach,left==8);
-  let one=waterSeen(e,way.offset+across*place*select(side,1.0,side==0.0),way.surface,way.depth,way.toward,thick);
+ // A hair under half a pixel: a gap of just that is halved once more, however it rounds.
+ for(var left=6;left>0&&wide-near>0.499;left--){
+  let place=0.5*(near+wide);
+  let one=waterSeen(e,way.offset+across*(side*place),way.surface,way.depth,way.toward,thick);
   var shows=waterShows(one);
   if(shows){met=one;}
-  if(side==0.0&&left>1){
+  if(both){
    let other=waterSeen(e,way.offset-across*place,way.surface,way.depth,way.toward,thick);
    left--;
-   if(waterShows(other)!=shows){
-    side=select(-1.0,1.0,shows);
-    if(!shows){met=other;}
-    shows=true;
-   }
+   both=waterShows(other)==shows;
+   if(!both&&!shows){met=other;side=-1.0;shows=true;}
   }
-  if(shows){wide=place;}else if(place==reach){break;}else{near=place;}
+  if(shows){wide=place;}else{near=place;}
  }
  return met;
 }
-// The read where the way \`way\` ends out of the ray's sight. The bed it aims at is hidden: what shows beside it, on its nearest side
-// (\`waterAside\`), stands for it, looked for no farther than the ray's own way back would read, nor than \`WATER_ASIDE\` strides. Past a wide object it is
-// the last place before what hides the end — between \`sight\`, the last one in sight, and \`hidden\`, the first out of it since —, then back over
-// the bed by half of what is left. Where something hides that place too, what was met before, the pixel's own read at the least.
+// The read where the way \`way\` ends out of the ray's sight. The bed there is hidden: another place of it stands for it.
+// First the bed beside what hides it (\`waterAside\`), no farther than the way back along the ray would read, nor than \`WATER_ASIDE\`.
+// Else the last place before what hides it, between \`sight\`, the last one in sight, and \`hidden\`, the first out of it since.
+// From that place the read goes back over the bed by half of what is left. Where that is hidden too: what was met before.
 fn waterBeside(e:WaterEye,own:WaterMet,way:WaterWay,sight:vec2f,hidden:vec2f,thick:f32)->WaterMet{
  let whole=max(dot(way.offset,way.offset),1e-20);
  var free=saturate(dot(sight,way.offset)/whole);
  let end=max(free,saturate(dot(hidden,way.offset)/whole));
  let back=1.5*(1.0-free)*length(way.offset*e.size);
- let aside=waterAside(e,way,min(back,WATER_ASIDE*e.size.y*water.refraction.x));
- if(waterShows(aside)){return aside;}
+ let reach=min(back,WATER_ASIDE*e.size.y);
+ if(reach>0.5){
+  let aside=waterAside(e,way,reach);
+  if(waterShows(aside)){return aside;}
+ }
  var met=own;
  var stride=0.5*(end-free);
  for(var left=5;left>0;left--){
@@ -229,7 +234,7 @@ ${pyramid ? WATER_LOOK_TEXT : ''}  let next=select(to,along+(to-along)/count,cou
  * Where the image shows nothing (`WATER_NO_BED`) there is no depth to aim by: the ray goes on to the place it was aimed at and no farther.
  * What stands above the water is told by the depth of the level surface at the place read (`WaterWay.surface`), not at the pixel: an
  * object farther than the pixel, but nearer than the water behind it, is out of the water and is never shown through it.
- * Where the way ends out of sight, the bed beside what hides it stands for it, else the read turns back along the way (`waterBeside`). Every place is held inside the view (`waterHeld`).
+ * Where the way ends out of sight, the bed beside stands for it, else the bed back along the way (`waterBeside`). Every place is held inside the view (`waterHeld`).
  */
 export const WATER_WAY_WGSL = (pyramid: boolean) =>
   wgslBlock(
