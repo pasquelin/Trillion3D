@@ -22,7 +22,7 @@ walk leaves alone, and the placement's compose slot is the parent's.
   second multiply that is written back.
 - Models and partition rows link before their rows are written, so no matrix is written for them.
 - An instanced mesh holds a batch of its own, row `i` its placement `i` (`session/world/batches.ts`
-  `rowsOf`): the mesh's world times the placement's matrix (`poses/poseSeat.ts` `instanceWorld`),
+  `rowsOf`): the mesh's world times the placement's matrix (`poses/instanceWorld.ts`),
   live while among its `count`. Written whole, its rows are linked to its world at their
   placements' matrices, as a model's rows to the model's (`poses/poseInstances.ts`): a move sends
   its world alone; a write of placements names their runs (`SceneLink.instances`), written and

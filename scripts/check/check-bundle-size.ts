@@ -48,7 +48,8 @@ import { NOT_IN_RENDERER } from '../build/not-in-renderer.ts'
  *  release (423 642 at 1.0.0) —; brought back to 415 000 by #1652. Raised to 450 000 on the
  *  boss's word on 2026-12-18 (#1682), the core at 436 571 on the CI's Node 26: the grass varieties'
  *  defaults, its pushers and the ground grid's look, which the public API reads without fetching a
- *  family. Lowered to 415 000 by #1652: the
+ *  family. Lowered to 415 000 by #1652, the core at
+ *  412 978 on the CI's Node 26: the
  *  bundle writes a shared name once (`../build/bundle-names.ts`), the renamed names are packed
  *  (`../build/bundle-tables.ts`), and what a world's scene draws is the session family's code but
  *  for its cuts, asked before that code arrives
