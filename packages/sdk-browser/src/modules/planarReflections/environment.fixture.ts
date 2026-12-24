@@ -1,6 +1,7 @@
 // One pixel of the pass that says what a mirrored view's surfaces reflect (`environmentWgsl.ts`), run in JavaScript: what its tests share.
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { f32Bits } from '../../../../math/src/float/bits.ts'
 import { PLANAR_ENVIRONMENT_CODE, PLANAR_ENVIRONMENT_ENTRY } from './environmentWgsl.ts'
 
 export const SKY = [0.4, 0.6, 1]
@@ -9,7 +10,6 @@ export const near = (a: number[], b: number[], what: string, most = 1e-6) =>
 
 /** What the probes hold a ray to, by default. */
 export const MAX_RAY = 10
-const bitsOf = (value: number) => new Uint32Array(new Float32Array([value]).buffer)[0]!
 /** A sky's luminance along a direction. */
 export type Sky = (d: number[]) => number
 export const EVEN: Sky = () => 1
@@ -50,7 +50,7 @@ export function answered({
         lobe: [0.4, 0.1, 0, 0],
         reach: [0, 0, 0.4, 0],
         light: [40, 0, 0, 0],
-        taps: [0, 0, 0, bitsOf(MAX_RAY)],
+        taps: [0, 0, 0, f32Bits(MAX_RAY)],
       },
       indirectWords: { load: () => [1, 2, 0, 1] },
       unpackLight: (word: number) =>
