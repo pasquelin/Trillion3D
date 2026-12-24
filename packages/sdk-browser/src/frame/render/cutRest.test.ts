@@ -114,7 +114,7 @@ test('the image the hold establishes the view on rests, so the cut it holds stan
   assert.equal(restCut(rt, cam, true), true)
   // Nor where its readback hid clusters.
   const hid = still({ established: true, occluded: 2 })
-  assert.equal(restCut(hid.rt, hid.cam), false)
+  assert.equal(restCut(hid.rt, hid.cam, true), false)
 })
 
 // Mutants: a readback believed whatever it tested (`cutOcclusion` unread), red on the two cuts that tested nothing — the view would draw what
