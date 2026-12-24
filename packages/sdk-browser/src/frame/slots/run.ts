@@ -205,7 +205,7 @@ export function slotsInView(rt: WebgpuPagesRuntime, holds?: ViewHolds) {
 
 /** Whether the code of a row the image wants is on its way, but for a row no image waits for
  *  (`PassSlot.ahead`), a round refused, within its pause, and a row that shows nothing in the boxes
- *  `holds` keeps (`PassSlot.shows`): what the session's first image waits for
+ *  `holds` keeps, or does not say (`PassSlot.shows`): what the session's first image waits for
  *  (`../loop/firstImageWaits.ts`), the frames loading the rest meanwhile. Not read past it. */
 export function slotsArriving(rt: WebgpuPagesRuntime, holds?: ViewHolds) {
   for (const slot of PASS_SLOTS)
@@ -213,7 +213,7 @@ export function slotsArriving(rt: WebgpuPagesRuntime, holds?: ViewHolds) {
       !slot.ahead &&
       wantedAbsent(slot, rt) &&
       !families[slot.family].resting() &&
-      (slot.shows?.(rt, holds) ?? true)
+      slot.shows?.(rt, holds)
     )
       return true
   return false
