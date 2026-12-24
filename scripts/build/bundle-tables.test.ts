@@ -29,7 +29,7 @@ test('a word removed, added, repeated or moved unpacks to the name written', () 
 
 test("the module's table is packed in place, no line moved, and runs the same", async () => {
   const path = join(REPOSITORY_ROOT, 'packages', RENAMED_MODULE.replace(/js$/, 'ts'))
-  // Types stripped to spaces: the lines of the source, one import left to resolve.
+  // Types stripped to spaces: the lines of the source.
   const source = stripTypeScriptTypes(readFileSync(path, 'utf8'))
   const written = withPackedNames(source)
   const lineOf = (text: string, word: string) =>
@@ -37,9 +37,9 @@ test("the module's table is packed in place, no line moved, and runs the same", 
   assert.ok(lineOf(source, 'function defineRenamedFields') > 0)
   for (const word of ['family: {', 'function defineRenamedFields'])
     assert.equal(lineOf(written, word), lineOf(source, word), word)
-  const module = (await import(
-    `data:text/javascript,${encodeURIComponent(written.replace(/^import .*$/gm, ''))}`
-  )) as { RENAMED: typeof RENAMED }
+  const module = (await import(`data:text/javascript,${encodeURIComponent(written)}`)) as {
+    RENAMED: typeof RENAMED
+  }
   assert.deepEqual(module.RENAMED, RENAMED)
 })
 
@@ -48,5 +48,10 @@ test('a module without the table, or with a line that is no pair, is refused', (
   assert.throws(
     () => withPackedNames("t = {\n  key: {\n    a: 'b',\n    c: d,\n  },\n}"),
     /no pair/,
+  )
+  assert.throws(
+    () => withPackedNames("t = {\n  key: {\n    cast_old: 'cast_new',\n  },\n}"),
+    /no pair/,
+    'a name that holds the mark of a place',
   )
 })
