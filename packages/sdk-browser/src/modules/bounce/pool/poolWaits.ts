@@ -67,8 +67,21 @@ function judgeViews(waiting: Set<View>, frame: number, { oldest, unfilled }: Poo
       raise(view, frame, 1)
       judge(view, frame, oldest)
     }
-    if (view.rounds === 0 && view.cells === 'none') waiting.delete(view)
+    if (view.rounds === 0 && view.cells === 'none' && !moves(view)) waiting.delete(view)
   }
+}
+
+/** Whether `view` moved or turned and the light of it is not settled: untaken, or in flight. */
+const moves = (view: View) => view.moved || view.turned || view.flying
+
+/** `view` draws no more: its flight is over and it waits for nothing. What it did is asked again, as of an image dropped, should it be drawn
+ *  again: no pass of its own settled it. */
+function leave(waiting: Set<View>, unread: Set<View>, view: View | undefined) {
+  if (!view) return
+  view.moved ||= waiting.has(view) || unread.has(view)
+  Object.assign(view, { ...wait(), flying: false, cells: 'none' })
+  waiting.delete(view)
+  unread.delete(view)
 }
 
 /** The cells given since the last statistics, where any were (`given`), are of the views that drew since, up to the pass of `frame`. */
@@ -123,7 +136,16 @@ export function createPoolWaits(asked: PoolChanges['asked']) {
     },
     /** The image in hand wants the pool's light, whether or not its pass can be encoded. */
     wanted() {
-      if (drawn) drawn.wants = true
+      if (!drawn) return
+      drawn.wants = true
+      if (moves(drawn)) waiting.add(drawn)
+    },
+    /** `view` is let go, or its host draws it no more: it keeps no other view's light waiting. */
+    viewLeft: (view: object) => leave(waiting, unread, views.get(view)),
+    /** Whether the light of a move or a turn of `view`, that it wants, is not settled. */
+    flies(view: object) {
+      const it = views.get(view)
+      return !!it && it.wants && waiting.has(it) && moves(it)
     },
     /** The view the image in hand is drawn for, none where none was named. */
     get drawn() {
@@ -150,8 +172,12 @@ export function createPoolWaits(asked: PoolChanges['asked']) {
       judge(world, frame, reading.oldest)
       judgeViews(waiting, frame, reading)
     },
-    /** Whether what the world changed is not settled. */
-    worldOpen: () => world.settled === Infinity,
+    /** Whether what the world changed is not settled, or what a view waits for: its move, its turn, the cells its images opened. */
+    open() {
+      if (world.settled === Infinity) return true
+      for (const it of waiting) if (it.wants) return true
+      return false
+    },
     /** Whether `view` is to be drawn again for this pool's light. */
     waits(view: object) {
       const it = views.get(view)

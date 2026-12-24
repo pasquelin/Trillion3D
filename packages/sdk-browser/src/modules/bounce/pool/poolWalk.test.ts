@@ -1,10 +1,12 @@
 // WHICH VIEWS A POOL KEEPS AWAKE (`poolWaits.ts`), by a random walk of a fixed seed: one to three views, still, moving, turning; the lights,
 // the inputs and the whole cache changed; budgets short and long; images lost and undecided; statistics one to four images late; the cache
-// frozen and back; a side pool some views alone want. Whatever came, once nothing changes any more:
+// frozen and back; a side pool some views alone want; views their host draws no more, in full flight or not, some back later, others
+// released. Whatever came, once nothing changes any more:
 // - every view holds;
 // - none holds on light older than a change, at any image, whoever moves;
 // - every probe a held view's last image read was traced after the last change it depends on, and filtered after the maps beside it were;
-// - no still view was drawn for what another one did alone.
+// - no still view was drawn for what another one did alone;
+// - the light is said to converge (`working`) at no image of a view that flies, and once every view holds.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -21,6 +23,8 @@ type Walker = WalkView & {
   side: boolean
   due: { moved: boolean; turned: boolean } | undefined
   reason: boolean
+  /** The images its host has not drawn it for, none while it draws it. */
+  gone: number
 }
 
 /** A generator of numbers in [0, 1) from `seed` (mulberry32). */
@@ -35,6 +39,9 @@ function randomOf(seed: number) {
   }
 }
 
+/** The images past which a view its host draws no more has left (`viewLeft`, `../../../frame/backend/state/viewAsked.ts`). */
+const LEFT_AFTER = 2
+
 /** The images a pool at rest may take to settle a change. */
 const SETTLED_WITHIN = 400
 
@@ -46,10 +53,11 @@ async function walk(seed: number, runs: number) {
   const main = await walkedPool(clock, 64),
     side = await walkedPool(clock, 64)
   const pools = [main, side]
-  const views: Walker[] = Array.from({ length: 1 + pick(3) }, (_, k) => ({
-    ...{ key: {}, x: k, heading: pick(4), images: 0, moved: 0, side: pick(2) === 1, reason: true },
-    due: { moved: true, turned: true },
-  }))
+  const viewAt = (x: number): Walker => ({
+    ...{ key: {}, x, heading: pick(4), images: 0, moved: 0, side: pick(2) === 1, reason: true },
+    ...{ due: { moved: true, turned: true }, gone: 0 },
+  })
+  const views = Array.from({ length: 1 + pick(3) }, (_, k) => viewAt(k))
   let frozen = false,
     budget = 4,
     late = 1,
@@ -62,21 +70,35 @@ async function walk(seed: number, runs: number) {
     if (!view.reason) wrong(`view ${views.indexOf(view)} is drawn for what another one did alone`)
     images++
     view.images++
+    const moved = view.due?.moved || view.due?.turned
     for (const { pool } of pools)
       pool.viewDrawn(view.key, view.due?.moved ?? false, view.due?.turned ?? false)
     view.due = undefined
-    for (const pool of wanted(view)) pool.image(view, how, budget)
+    for (const pool of wanted(view)) {
+      pool.image(view, how, budget)
+      if (moved && how !== 'frozen' && !pool.pool.working)
+        wrong('it flies, and the light converged')
+    }
+  }
+  /** The host draws `view` no more: past a few images, its flight is over. */
+  const away = (view: Walker) => {
+    if (++view.gone === LEFT_AFTER + 1) for (const { pool } of pools) pool.viewLeft(view.key)
   }
   /** An image of the loop: each view that is due or does not hold is drawn, then the statistics old enough land. */
   const step = async (how: () => WalkImage) => {
     let drawn = 0
     for (const view of views) {
+      if (view.gone) {
+        away(view)
+        continue
+      }
       if (!view.due && holds(view)) continue
       draw(view, frozen ? 'frozen' : how())
       drawn++
     }
     for (const { mappings } of pools) await mappings.land(late)
-    if (!frozen) for (const view of views) if (!view.due && holds(view)) check(view, OLD)
+    if (!frozen)
+      for (const view of views) if (!view.gone && !view.due && holds(view)) check(view, OLD)
     return drawn
   }
   const changeWorld = () => {
@@ -119,13 +141,29 @@ async function walk(seed: number, runs: number) {
       quiet = drawn || pools.some(({ mappings }) => mappings.waiting()) ? 0 : quiet + 1
     }
     if (frozen) return
+    for (const pool of pools)
+      if (pool.pool.working && views.some((view) => !view.gone && wanted(view).includes(pool)))
+        wrong('every view holds, and the light has not converged')
     for (const view of views) {
+      if (view.gone) continue
       check(view)
       view.reason = false
     }
   }
+  /** The host draws the view no more or lets it go, another taking its place; or draws again one it had left. */
+  const leaveOrReturn = (at: number) => {
+    const view = views[at]
+    if (view.gone) {
+      view.gone = 0
+      view.reason = true
+    } else if (pick(2) === 0) view.gone = 1
+    else {
+      for (const { pool } of pools) pool.viewLeft(view.key)
+      views[at] = viewAt(pick(4))
+    }
+  }
   for (let run = 0; run < runs; run++) {
-    budget = [1, 2, 6, 24][pick(4)]
+    budget = [1, 2, 4, 8, 24][pick(5)]
     late = 1 + pick(4)
     const flying = pick(3) === 0 ? views[pick(views.length)] : undefined
     const trouble = pick(3) === 0
@@ -142,6 +180,7 @@ async function walk(seed: number, runs: number) {
         view.side = !view.side
         redraw(view)
       }
+      if (pick(16) === 0) leaveOrReturn(pick(views.length))
       await step(() => {
         const how = trouble ? pick(6) : 6
         // An image lost is drawn again, for itself.
@@ -165,38 +204,4 @@ test('whatever the views and the world did, each view holds on its own light and
   let images = 0
   for (let seed = from; seed < from + walks; seed++) images += await walk(seed, 6)
   assert.ok(images > 2000, `some thousand images: ${images}`)
-})
-
-// Mutant: the cells a still view's jitter opens again and again beside a flight waited for one by one, red: it never holds.
-test('beside a camera in flight, a still view takes the lights that changed and holds while the flight goes on', async () => {
-  for (const budget of [1, 4, 24])
-    for (const late of [1, 3]) {
-      const clock: WalkClock = { now: 1, world: 0 }
-      const { pool, image, flaw, changed, mappings } = await walkedPool(clock, 64)
-      const viewAt = (x: number, heading: number) => ({ key: {}, x, heading, images: 0, moved: 0 })
-      const flown = viewAt(0, 0),
-        still = viewAt(0, 3)
-      const draw = (view: WalkView, moved: boolean) => {
-        pool.viewDrawn(view.key, moved, false)
-        view.images++
-        image(view, 'drawn', budget)
-      }
-      let last = 0
-      for (let k = 0; k < 160; k++) {
-        if (k === 10) {
-          clock.world = ++clock.now
-          changed()
-          pool.restart()
-        }
-        Object.assign(flown, { x: k % 4, moved: ++clock.now })
-        draw(flown, true)
-        if (k === 0 || pool.workingFor(still.key)) {
-          draw(still, k === 0)
-          last = k
-        } else assert.ok(!flaw(still)?.startsWith(OLD), `it holds at ${k}: ${flaw(still)}`)
-        await mappings.land(late)
-      }
-      assert.ok(last >= 10, 'the lights that changed wake it')
-      assert.ok(last < 80, `budget ${budget}, ${late} late: still drawn at ${last}`)
-    }
 })

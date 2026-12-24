@@ -1,3 +1,4 @@
+import { endHeldFlight, endLeftFlights } from './flightsLeft.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { sampleWebgpuFrame } from './signature.ts'
 import { CPU_STEP } from '../../diagnostic/time/stage/cpuStepTable.ts'
@@ -155,6 +156,7 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { run } = rt,
     awaited = frameTargetsAwaited(rt),
     answered = !deviceAnswering(rt)
+  const flying = rt.views.active === rt.views.main && endLeftFlights(rt)
   run.stillImage = false
   if ((answered && !awaited) || rt.capture.capturing) {
     const { unsettled, established, because } = holdDecision(rt)
@@ -175,7 +177,8 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // never forced: the hold draws it for its term (`capturing`), as with no measurement.
   if (drawsForced(rt) && answered && !awaited)
     return drawImage(rt, drawnVerdict(rt, false), BECAUSE.forced, 0)
-  run.frameHeld = answered && isStillFrame(rt)
+  // A flight that ended, or may yet be left, has the next frame asked: a view may be held on it (`flightsLeft.ts`).
+  run.frameHeld = answered && isStillFrame(rt) && !flying && !endHeldFlight(rt)
   run.presentFrom = NaN // no image of this tick waits for a slot: a later render presents its own
   const verdict = !answered
     ? VERDICT.heldOnAnswer
