@@ -48,6 +48,50 @@ function judge(it: Wait, frame: number, oldest: number) {
   else it.need = frame + 1
 }
 
+/** Whether a view other than `view` moves: its own wait is not over. */
+function flownBeside(waiting: ReadonlySet<View>, view: View) {
+  for (const other of waiting) if (other !== view && other.flying && other.wants) return true
+  return false
+}
+
+/** The views judged on the statistics of the pass of `frame`: the changes, then the cells of those beside which none moves any more. */
+function judgeViews(waiting: Set<View>, frame: number, { oldest, unfilled }: PoolReading) {
+  for (const view of waiting) {
+    if (view.cells === 'empty' && unfilled === 0) view.cells = 'filled'
+    judge(view, frame, oldest)
+    if (view.rounds === 0) view.flying = false
+  }
+  for (const view of waiting) {
+    if (view.cells === 'filled' && !flownBeside(waiting, view)) {
+      view.cells = 'none'
+      raise(view, frame, 1)
+      judge(view, frame, oldest)
+    }
+    if (view.rounds === 0 && view.cells === 'none') waiting.delete(view)
+  }
+}
+
+/** The cells given since the last statistics, where any were (`given`), are of the views that drew since, up to the pass of `frame`. */
+function claimCells(unread: Set<View>, waiting: Set<View>, frame: number, given: boolean) {
+  for (const view of unread) {
+    if (view.unread > frame) continue
+    if (given) {
+      view.cells = 'empty'
+      waiting.add(view)
+    }
+    if (view.last <= frame) unread.delete(view)
+    else view.unread = frame + 1
+  }
+}
+
+/** Whether `view` is to be drawn again for what it did itself: a move or a turn untaken or not settled, cells it opened. */
+const owes = (waiting: ReadonlySet<View>, view: View) =>
+  view.moved ||
+  view.turned ||
+  view.last < view.settled ||
+  view.cells === 'empty' ||
+  (view.cells === 'filled' && !flownBeside(waiting, view))
+
 /**
  * WHICH VIEWS WAIT FOR A POOL'S LIGHT (#1773). The probes are the scene's, and any view's pass may trace them. A view holds if and only
  * if nothing it or the world asked is untaken by a pool its image wants, and it was drawn since the pass that settled the last change
@@ -66,29 +110,8 @@ export function createPoolWaits(asked: PoolChanges['asked']) {
     unread = new Set<View>()
   let drawn: View | undefined,
     given = 0,
-    /** The frame of the last pass that carries statistics back. */
+    /** The frame of the last pass that carries statistics back: a view drawn since may have opened cells none will tell of. */
     counted = 0
-  /** Whether a view other than `view` moves: its own wait is not over. */
-  const flownBeside = (view: View) => {
-    for (const other of waiting) if (other !== view && other.flying && other.wants) return true
-    return false
-  }
-  /** The views judged on the statistics of the pass of `frame`: the changes, then the cells of those beside which none moves any more. */
-  const judgeViews = (frame: number, { oldest, unfilled }: PoolReading) => {
-    for (const view of waiting) {
-      if (view.cells === 'empty' && unfilled === 0) view.cells = 'filled'
-      judge(view, frame, oldest)
-      if (view.rounds === 0) view.flying = false
-    }
-    for (const view of waiting) {
-      if (view.cells === 'filled' && !flownBeside(view)) {
-        view.cells = 'none'
-        raise(view, frame, 1)
-        judge(view, frame, oldest)
-      }
-      if (view.rounds === 0 && view.cells === 'none') waiting.delete(view)
-    }
-  }
   return {
     /** The view of the image in hand, and what it did since its own last image: `moved`, `turned`. */
     viewDrawn(view: object, moved: boolean, turned: boolean) {
@@ -122,31 +145,19 @@ export function createPoolWaits(asked: PoolChanges['asked']) {
     },
     /** The statistics of the pass of `frame` are back: the cells given since the last ones are of the views that drew meanwhile. */
     read(frame: number, reading: PoolReading) {
-      for (const view of unread) {
-        if (view.unread > frame) continue
-        if (reading.given !== given) {
-          view.cells = 'empty'
-          waiting.add(view)
-        }
-        if (view.last <= frame) unread.delete(view)
-        else view.unread = frame + 1
-      }
+      claimCells(unread, waiting, frame, reading.given !== given)
       given = reading.given
       judge(world, frame, reading.oldest)
-      judgeViews(frame, reading)
+      judgeViews(waiting, frame, reading)
     },
     /** Whether what the world changed is not settled. */
-    get world() {
-      return world.settled === Infinity
-    },
-    /** Whether `view` is to be drawn again for this pool's light. A last pass no statistics are to tell of may have opened
-     *  cells: another is. */
+    worldOpen: () => world.settled === Infinity,
+    /** Whether `view` is to be drawn again for this pool's light. */
     waits(view: object) {
       const it = views.get(view)
       if (!it?.wants) return false
-      if (asked.restart || asked.inputs || asked.discard || it.moved || it.turned) return true
-      if (it.cells === 'empty' || (it.cells === 'filled' && !flownBeside(it))) return true
-      return it.last > counted || it.last < Math.max(world.settled, it.settled)
+      if (asked.restart || asked.inputs || asked.discard) return true
+      return it.last < world.settled || it.last > counted || owes(waiting, it)
     },
   }
 }
