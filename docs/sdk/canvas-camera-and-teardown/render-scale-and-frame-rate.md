@@ -15,16 +15,19 @@ temporal antialiasing rebuilds the image.
   `'auto'`. It never acts where the world's clock is its own (a fixed time step, a reference: the
   bench's deterministic mode), nor on a scale the page names.
   With `dynamicResolutionFasterCadence` on (off by default) and no budget named, it aims instead at
-  the display's fastest whole cadence its slowest frames hold — at once, switched on at load or
-  while the page runs, then one cadence at a time: the 95th percentile of its last 128 GPU times,
-  within the cadence's interval less the frame's margin. The faster cadence is taken where it holds
-  with 5 % left free, for a quarter of the pixels at most (60 a second on a 120 Hz display, 120
-  where cheap enough): fewer than the setting off would draw for its headroom, or its change
-  threshold's share where that is wider. The slower one is taken only where the floor no longer
-  holds the faster. The scale is lowered only where that percentile passes the budget, and then
-  whatever the change threshold: a load whose cadence the scale already holds keeps its pixels. At
-  30 images a second, a load the floor is not known to hold is left to the setting off's own fit.
-  The scale is raised slowly, a quarter of the way at most once a tail (`scale/scaleTail.ts`).
+  the display's fastest whole cadence its slowest frames hold, at once, switched on at load or while
+  the page runs. Those frames are the 95th percentile of its last 128 GPU times, held within the
+  cadence's interval less the frame's margin. The cadence and the scale follow what the load costs:
+  a part no scale shortens, and a part per pixel. A load that changed so ends as one the page opened
+  on. One that costs as much as the last, but shares it otherwise, is told apart only by
+  `dynamicResolutionCadenceRetrySeconds`.
+  A faster cadence is taken where it holds with 5 % left free (60 a second on a 120 Hz display, 120
+  where cheap enough). It costs a quarter of the pixels at most, of those the setting off draws for
+  its two headrooms, or the change threshold's share of the scale where that is wider. The scale is
+  lowered where that percentile passes the budget, whatever the change threshold. It is raised
+  slowly, by that threshold at least, once a tail (`scale/scaleTail.ts`).
+  The setting is not a gain on every load. On rare ones the image is shown a little slower than with
+  it off, for more pixels, or at a lower scale at the same cadence: measure your scene with both.
 - `dynamicResolutionCadenceRetrySeconds` (0, never) tries a faster cadence again on a scale the
   engine fits, `'auto'` or `dynamicResolutionFasterCadence`'s, no budget named. A load held at one
   scale never shows that its fixed cost shrank, so the scale stays at 40 images a second where a
