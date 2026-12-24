@@ -183,7 +183,7 @@ test('a mesh gone and back is placed after every mesh placed before', async (t) 
   assert.ok(placedOrder(first) > placedOrder(second))
 })
 
-// Mutant: `relight` out of the link's `entered`, red: no light is told.
+// Mutant: `relight` out of `enteredNode` (`link.ts`), red: no light is told.
 test('a lamp written while away, or in a group moved meanwhile, asks the lights again', () => {
   const lamp = light.point() as Light,
     scene = object.group().add(object.group().add(lamp))

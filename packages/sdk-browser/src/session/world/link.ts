@@ -70,12 +70,7 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
       schedule()
     },
     left: (node: Object3D) => contents.left(node),
-    // Its parent's `structure` follows, which schedules the resolution that reads it. A light is
-    // compared with what the session holds of it: written while away, nobody was told.
-    entered(node: Object3D) {
-      contents.entered(node)
-      if (isLightNode(node)) parts.relight()
-    },
+    entered: (node: Object3D) => enteredNode(parts, node),
     // A mesh's row carries the flag, written as a pose is; a light's is written with the lights.
     shadow(node: Object3D) {
       if (isLightNode(node)) return parts.relight()
@@ -103,6 +98,13 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
     sky: parts.sky,
     image: (notice) => shownImage(parts, notice),
   }
+}
+
+/** `node` entered: its parent's `structure` follows, which schedules the resolution that reads it. A
+ *  light is compared with what the session holds of it: written while away, nobody was told. */
+function enteredNode(parts: Parts, node: Object3D) {
+  parts.contents.entered(node)
+  if (isLightNode(node)) parts.relight()
 }
 
 /** A model's image was shown live or given back: `notice` said, a frame asked, whose follow of the
