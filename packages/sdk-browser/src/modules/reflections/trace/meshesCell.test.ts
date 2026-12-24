@@ -201,17 +201,19 @@ const past = (ray: ReturnType<typeof paneRay>, reach: number) =>
 // Mutant: a mesh counts only where the ray came nearer to it than it had been.
 test('the ray of a door’s foot, half a voxel over a mesh floor it runs along, is taken past it: the field holds that floor thicker', () => {
   // The voxel is 36 cm: at 18 cm the field's march, expanded by half a voxel, stops on the floor under a level ray.
-  for (const degrees of [0, 3, -3]) past(paneRay(1, Infinity, 1, [floor(18)], out(degrees)), 0.8)
+  for (const degrees of [0, -3]) past(paneRay(1, Infinity, 1, [floor(18)], out(degrees)), 0.8)
+  // A ray that rises off that floor goes away from it, as off a wall at 87 degrees: the field does not stop it there.
+  past(paneRay(1, Infinity, 1, [floor(18)], out(3)), 0.02)
   // The wall behind the pane, 10 cm back, under the same rays: they only go off it.
   const wall = { centre: [0, 0, -210], half: 200 }
   for (const degrees of [0, 3, -3]) past(paneRay(1, Infinity, 1, [wall], out(degrees)), 0.02)
 })
 
-// Mutant: a spent budget tells no mesh.
-test('over 10 m, a ray whose steps are spent along a mesh, just past a voxel off it, neared one', () => {
+// Mutant: a spent budget tells a mesh.
+test('over 10 m, a ray along a mesh just past a voxel off it neared none: the field does not hold the mesh that thick', () => {
   // A mesh whose volume holds the ray, its floor 36.5 cm under it: no sample comes within the voxel, 35.7 cm.
   const hall = { ...floor(36.5), centre: [0, 0, 0] }
-  past(paneRay(1, Infinity, 1, [hall], out(0), 1100), 10)
+  past(paneRay(1, Infinity, 1, [hall], out(0), 1100), 0.02)
 })
 
 // Mutant: every mesh of the cell marched for its surface, whether or not the ray came near.
