@@ -29,6 +29,21 @@ function placementOf(
   return run[entry](instance) >>> 0
 }
 
+/** The table of the cache's `placements`, each its number and its root, over the roots `joined` of the field's scene. */
+function wordsOf(placements: ReadonlyMap<number, TrackedRoot>, joined: readonly TrackedRoot[]) {
+  const ranks = new Map(joined.map((root, rank) => [root, rank] as const))
+  return createInstanceWords()(
+    placements.keys(),
+    (id) => [placements.get(id)!],
+    (root) => ranks.get(root),
+    joined,
+  )
+}
+
+/** The instance the records of `root` name in `tracker`. */
+const instanceIn = (tracker: ReturnType<typeof createObjectTracker>, root: TrackedRoot) =>
+  tracker.objects.find((entry) => entry.root === root)!.instance
+
 // Mutant: a stand-in's records name the world DAG's root (`standsFor`), as they did.
 test('a field’s hit on each merged HLOD cell finds that cell’s placement, and rows streamed before them move none of their records', () => {
   const cells = [7, 8].map((mesh) => ({ ...field, mesh, hlodCell: true }) as unknown as MeshField)
@@ -52,15 +67,8 @@ test('a field’s hit on each merged HLOD cell finds that cell’s placement, an
     [11, standIns[1]!],
     [4, roots[0]!],
   ])
-  const ranks = new Map(joined.map((root, rank) => [root, rank] as const))
-  const words = createInstanceWords()(
-    placements.keys(),
-    (id) => [placements.get(id)!],
-    (root) => ranks.get(root),
-    joined,
-  )
-  const instanceOf = (root: TrackedRoot) =>
-    tracker.objects.find((entry) => entry.root === root)!.instance
+  const words = wordsOf(placements, joined)
+  const instanceOf = (root: TrackedRoot) => instanceIn(tracker, root)
   assert.deepEqual(
     standIns.map((root) => placementOf(words, instanceOf(root))),
     [10, 11],
@@ -123,15 +131,8 @@ test('with several world instances of several cells, every stand-in names its ow
   )
   // The cache's placements: one of its own for each stand-in, 20 + its order.
   const placements = new Map(standIns.map((root, k) => [20 + k, root] as const))
-  const ranks = new Map(joined.map((root, rank) => [root, rank] as const))
-  const words = createInstanceWords()(
-    placements.keys(),
-    (id) => [placements.get(id)!],
-    (root) => ranks.get(root),
-    joined,
-  )
-  const instanceOf = (root: TrackedRoot) =>
-    tracker.objects.find((entry) => entry.root === root)!.instance
+  const words = wordsOf(placements, joined)
+  const instanceOf = (root: TrackedRoot) => instanceIn(tracker, root)
   assert.deepEqual(
     standIns.map((root) => placementOf(words, instanceOf(root))),
     [20, 21, 22, 23, 24, 25],
