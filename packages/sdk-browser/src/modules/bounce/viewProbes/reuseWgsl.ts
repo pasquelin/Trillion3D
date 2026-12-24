@@ -23,15 +23,17 @@ fn spTracePhase(tile:vec2u)->u32{return (spBayer4(tile)*sp.lit.z)/16u;}
 fn spTracedAt(tile:vec2u,frame:u32)->bool{return spTracePhase(tile)==frame%max(sp.lit.z,1u);}`,
 )
 
-/** THE END WORD OF A REUSED RAY (`SP_HITS`): the highest bit says its probe reuses the last image's light; under it, no distance, but what the
+/** THE END WORD OF A REUSED RAY (`SP_HITS`): the exponent no distance has (all ones: an infinity or none, where a distance is finite, `spHitWord`) says its
+ *  probe reuses the last image's light, never the highest bit, a mesh's hit (`SP_MESH_HIT`: read as reused, a ray that met a mesh lost its light, its
+ *  guided weight and its place, and its distance was read as a share of moving light, #1663); under it, no distance, but what the
  *  last image kept: its texel's hit code as it stood (`spReusedCode`, bits 1 to 8; none, no light gathered there), never decoded and coded
  *  again (each round trip added a step, and a near hit drew away image after image), and its probe's share of moving light (`spReusedMoving`,
  *  the byte above). */
 export const SP_REUSED_HIT = wgslBlock(
   'SP_REUSED_HIT',
   [],
-  `const SP_HIT_REUSED:u32=0x80000000u;
-fn spHitReused(word:u32)->bool{return (word&SP_HIT_REUSED)!=0u;}
+  `const SP_HIT_REUSED:u32=0x7f800000u;
+fn spHitReused(word:u32)->bool{return (word&SP_HIT_REUSED)==SP_HIT_REUSED;}
 fn spReusedWord(code:f32,moving:f32)->u32{return SP_HIT_REUSED|(u32(code)<<1u)|(u32(round(saturate(moving)*255.0))<<9u);}
 fn spReusedCode(word:u32)->f32{return f32((word>>1u)&255u);}
 fn spReusedMoving(word:u32)->f32{return f32((word>>9u)&255u)/255.0;}`,

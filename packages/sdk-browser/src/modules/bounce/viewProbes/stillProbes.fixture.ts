@@ -21,10 +21,19 @@ const ASIDE = [
   [0, -1],
   [0, 1],
 ]
+/** The bit the meshes' stage sets in the end word of a ray it answers (`SP_MESH_HIT`). */
+const MESH_HIT = 0x80000000
 /** The furthest hit the extra occlusion counts, metres. */
 const NEAR = 1
 
-export type Hit = { light: number; distance: number; moving?: boolean; word?: number }
+/** The end of a lane: `mesh`, a triangle of the meshes' stage answered it (`SP_MESH_HIT`, in its end word). */
+export type Hit = {
+  light: number
+  distance: number
+  moving?: boolean
+  mesh?: boolean
+  word?: number
+}
 type Reuse = { reused: boolean; base: number[]; weights: number[] }
 type Trace = {
   spReusedOr: (
@@ -154,7 +163,8 @@ export function stillProbes(
         t.spHitWord(hit.distance, hit.moving ?? false),
       )
       radiance.store(texel, [t.packLight(end.light)])
-      ends.store(texel, [end.hit])
+      // The meshes' stage answers after the screen's: no ray of a probe that reuses is listed for it.
+      ends.store(texel, [(!reused && hit.mesh ? end.hit | MESH_HIT : end.hit) >>> 0])
       rayWords.store(texel, [hit.word ?? 0])
     }
   }
