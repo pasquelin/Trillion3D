@@ -23,11 +23,13 @@ const RIPPLE_BYTES = textureBytesOf(RIPPLE_TEXTURE)! + RIPPLE_LAYOUT.words * 4
 const TILE_ARGUMENT_BYTES = bindableBytes(16) + bindableBytes(12) + bindableBytes(4)
 
 /** What the bed's motion keeps once an image drew it (`WaterBed`), for `texels`: the water's normals of two images, and the own vectors
- *  of what moved under it (`WaterMovers`) once something did. */
+ *  of what moved under it (`WaterMovers`) once something did, and
+ *  its uniform. */
 function bedBytes(rt: WebgpuPagesRuntime, texels: number) {
   const bed = rt.blendState.waterTargets?.bed
   if (!bed) return 0
-  return (bed.movers.texture.width > 1 ? 3 : 2) * texels * texelBytesOf(WATER_BED_FORMAT)!
+  const { width, height } = bed.movers.texture
+  return (2 * texels + width * height) * texelBytesOf(WATER_BED_FORMAT)! + bed.since.size
 }
 
 /** What targets of `width` × `height` weigh (`WaterTargets`): the copy of the scene's colour and depth at `1 / factor` of that size, the
