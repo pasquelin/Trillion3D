@@ -353,9 +353,10 @@ export const INTEGRATE_TILE_SIDE = 8
  *  (`youngWgsl.ts`) and the young history's filter runs over. */
 export const PIXEL_TILE_SIDE = 8
 
-/** The tiles of pixels (`PIXEL_TILE_SIDE`) of a view of the geometry's size: what the list of the young ones holds at most, and their marks. */
-export const pixelTiles = (g: Pick<ViewProbeGeometry, 'width' | 'height'>) =>
-  ceilDiv(g.width, PIXEL_TILE_SIDE) * ceilDiv(g.height, PIXEL_TILE_SIDE)
+/** The tiles of pixels (`PIXEL_TILE_SIDE`) of a view of the geometry's size: what the list of the young ones holds at most, and their marks.
+ *  With `downsample`, the tiles of as many texels a side of a pass reduced by it: the near occlusion's. */
+export const pixelTiles = (g: Pick<ViewProbeGeometry, 'width' | 'height'>, downsample = 1) =>
+  ceilDiv(g.width, PIXEL_TILE_SIDE * downsample) * ceilDiv(g.height, PIXEL_TILE_SIDE * downsample)
 
 /** The bit of the lighting's view probes word (`view.viewProbes.w`, `tellLighting`) that says the probes gathered the pixels of every closure a pixel holds, not the first alone:
  *  the lighting then reads a closure past the first from its layer of the history (`SCREEN_INDIRECT_CLOSURES_WGSL`). */

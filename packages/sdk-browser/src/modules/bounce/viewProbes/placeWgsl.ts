@@ -5,6 +5,7 @@ import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.t
 import { spProbeWord, spSurface, spWay, spWeights } from './probesWgsl.ts'
 import {
   PIXEL_TILE_SIDE,
+  VIEW_PROBE_ARGS,
   VIEW_PROBE_FORMATS as F,
   bindingTable,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
@@ -116,7 +117,7 @@ fn spWriteProbe(index:u32,pix:vec2u){
  * THE UNIFORM PROBES: every tile of the image takes a probe on a pixel of its own, held (`placeUniform`): its surface — the world point,
  * the normal, the depth — written in the atlas; the same thread empties its tile's mask and kept ranks, and the first the count of
  * adaptive probes, which `adaptiveNumber` sets. `probeArgs`, once the adaptive probes are placed, writes the arguments the kernels over the
- * probes in use are dispatched by: the rows of the list of the probes on a lit surface (\`spWriteProbe\`, its count emptied before
+ * probes in use are dispatched by: the rows of the list of the probes on a lit surface (`spWriteProbe`, its count emptied before
  * the pass), the trace texels over them and the texels of each level of the filtered radiance, in groups of 8 × 8.
  *
  * A UNIFORM PROBE STAYS ON THE SURFACE IT STOOD ON while that surface is seen at its pixel or beside it (`spStayingPixel`, #1598): the image
@@ -194,6 +195,9 @@ fn spContentKept(kept:u32,content:bool)->u32{
  if(!spFlag(SP_FLAG_TEMPORAL)){return 7u;}
  return ((kept<<1u)|select(0u,1u,content))&7u;
 }
+/** The first tile of \`side\` pixels, along each axis, whose first pixel lies in the probe tile \`tile\` or past it: those of a probe tile
+ *  run from its own to the next one's, so each lies in one probe tile. */
+fn spFirstTile(tile:vec2u,side:u32)->vec2u{return (tile*sp.size.z+vec2u(side-1u))/side;}
 /**
  * THE TILES OF THE NEAR OCCLUSION (\`spListOcclusionTiles\`): eight by eight of its texels, \`SP_OCCLUSION_DOWNSAMPLE\` pixels a side each — a
  * workgroup of its pass, as the whole image's dispatch cut them —, those whose first pixel lies in the probe tile \`tile\`, each listed
@@ -205,8 +209,8 @@ fn spContentKept(kept:u32,content:bool)->u32{
 fn spListOcclusionTiles(tile:vec2u){
  let side=8u*SP_OCCLUSION_DOWNSAMPLE;
  let tiles=(sp.size.xy+vec2u(side-1u))/side;
- let first=(tile*sp.size.z+vec2u(side-1u))/side;
- let end=min(((tile+vec2u(1u))*sp.size.z+vec2u(side-1u))/side,tiles);
+ let first=spFirstTile(tile,side);
+ let end=min(spFirstTile(tile+vec2u(1u),side),tiles);
  for(var y=first.y;y<end.y;y++){
   for(var x=first.x;x<end.x;x++){
    let at=vec2u(x,y)*side;
@@ -220,14 +224,13 @@ fn spListOcclusionTiles(tile:vec2u){
  *  moved (\`spContentKept\`, in the second half of the list's entries, which the list's head leaves be) and the tile listed, \`x | y << 16\`,
  *  while it holds a bit. One load of the pyramid a tile of pixels. */
 fn spListPixelTiles(tile:vec2u){
- let row=(sp.size.x+SP_PIXEL_TILE-1u)/SP_PIXEL_TILE;
- let tiles=vec2u(row,(sp.size.y+SP_PIXEL_TILE-1u)/SP_PIXEL_TILE);
- let first=(tile*sp.size.z+vec2u(SP_PIXEL_TILE-1u))/SP_PIXEL_TILE;
- let end=min(((tile+vec2u(1u))*sp.size.z+vec2u(SP_PIXEL_TILE-1u))/SP_PIXEL_TILE,tiles);
+ let tiles=(sp.size.xy+vec2u(SP_PIXEL_TILE-1u))/SP_PIXEL_TILE;
+ let first=spFirstTile(tile,SP_PIXEL_TILE);
+ let end=min(spFirstTile(tile+vec2u(1u),SP_PIXEL_TILE),tiles);
  let half=arrayLength(&pixelTiles.entries)/2u;
  for(var y=first.y;y<end.y;y++){
   for(var x=first.x;x<end.x;x++){
-   let at=y*row+x;
+   let at=y*tiles.x+x;
    if(at>=half){continue;}
    let pixel=vec2u(x,y)*SP_PIXEL_TILE;
    let kept=spContentKept(pixelTiles.entries[half+at],spDepthIn(pixel,min(pixel+vec2u(SP_PIXEL_TILE-1u),sp.size.xy-vec2u(1u))));
@@ -285,9 +288,10 @@ fn probeArgs(){
  // Each level of the filtered radiance, its texels with the border (\`gatherMipSide\`) in groups of 8 × 8.
  for(var level=0u;level<SP_GATHER_LEVELS;level++){
   let side=(sp.counts.w+(1u<<SP_GATHER_LEVELS))>>level;
-  args[6u+3u*level]=(sp.grid.x*side+7u)/8u;
-  args[7u+3u*level]=(rows*side+7u)/8u;
-  args[8u+3u*level]=1u;
+  let at=${VIEW_PROBE_ARGS.levels}u+3u*level;
+  args[at]=(sp.grid.x*side+7u)/8u;
+  args[at+1u]=(rows*side+7u)/8u;
+  args[at+2u]=1u;
  }
 }`,
 )

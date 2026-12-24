@@ -196,12 +196,6 @@ function closureTextures(
  *  storage binding may (256 bytes, WebGPU's alignment of a binding's offset). */
 const headerWords = (tiles: number) => alignUp(tiles, 64)
 
-/** The tiles of the near occlusion of an image of `capacity`, eight by eight texels each, a texel `downsample` pixels a side. */
-const occlusionTiles = (
-  capacity: Pick<ViewProbeGeometry, 'width' | 'height'>,
-  downsample: number,
-) => ceilDiv(capacity.width, 8 * downsample) * ceilDiv(capacity.height, 8 * downsample)
-
 /** The lists the placement fills from the depth pyramid, which the kernels past it run over. */
 function placedLists(a: ResourceAllocator, capacity: ViewProbeGeometry, settings: PixelSettings) {
   return {
@@ -213,7 +207,7 @@ function placedLists(a: ResourceAllocator, capacity: ViewProbeGeometry, settings
     // The tiles of the near occlusion that hold a surface or have one within a texel of their edge (`spListOcclusionTiles`).
     occlusionList: a.buffer(
       'occlusion tiles',
-      listBytes(occlusionTiles(capacity, settings.occlusionDownsample), 1) / 4,
+      listBytes(pixelTiles(capacity, settings.occlusionDownsample), 1) / 4,
       'list',
     ),
   }

@@ -18,7 +18,8 @@ import {
 import { sceneTraceWgsl } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { SP_BENT_WGSL } from '../../../lighting/bounce/screen/historyWgsl.ts'
-import { SP_OCCLUSION_CELLS, spOcclusionTileList, type OcclusionShape } from './occlusionWgsl.ts'
+import { SP_OCCLUSION_CELLS, type OcclusionShape } from './occlusionWgsl.ts'
+import { spOcclusionTileList } from './tileListWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
 import {
   VIEW_PROBE_FORMATS as F,
