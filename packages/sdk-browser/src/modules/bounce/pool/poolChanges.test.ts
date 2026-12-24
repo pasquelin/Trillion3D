@@ -4,30 +4,34 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPoolChanges } from './poolChanges.ts'
 
-const nothing = { restart: false, discard: false, inputs: false, turned: false }
+type Changes = ReturnType<typeof createPoolChanges>
+const still = { moved: false, turned: false }
+const nothing = { restart: false, discard: false, inputs: false }
 
-// Mutant: `settled` asking nothing again, red: a restart an image dropped is never told.
-test('what a dropped image took is asked again; a submitted one keeps it', () => {
+/** What a pass took. */
+const taken = ({ restart, discard, inputs, moved, turned }: ReturnType<Changes['take']>) => ({
+  ...{ restart, discard, inputs, moved, turned },
+})
+
+// Mutants, each red: `settled` asking nothing again — a restart an image dropped is never told —; the view left as drawn by it.
+test('what a dropped image took is asked again of whom it came from; a submitted one keeps it', () => {
   const changes = createPoolChanges()
+  const view = { ...still, last: 0 }
   const first = changes.flight()
-  assert.deepEqual(
-    { ...changes.take() },
-    { ...nothing, discard: true },
-    'the first pass: a full update',
-  )
+  const full = { ...nothing, ...still, discard: true }
+  assert.deepEqual(taken(changes.take(view)), full, 'the first pass: a full update')
   first.submitted()
   first.settled()
   assert.deepEqual({ ...changes.asked }, nothing, 'submitted: kept')
-  changes.asked.restart = changes.asked.turned = true
+  changes.asked.restart = view.turned = true
+  view.last = 1
   const second = changes.flight()
-  assert.deepEqual({ ...changes.take() }, { ...nothing, restart: true, turned: true })
-  assert.deepEqual({ ...changes.asked }, nothing, 'taken')
+  const told = { ...nothing, ...still, restart: true, turned: true }
+  assert.deepEqual(taken(changes.take(view)), told)
+  assert.deepEqual([{ ...changes.asked }, view], [nothing, { ...still, last: 1 }], 'taken')
   second.settled()
-  assert.deepEqual(
-    { ...changes.asked },
-    { ...nothing, restart: true, turned: true },
-    'dropped: asked again',
-  )
+  assert.deepEqual({ ...changes.asked }, { ...nothing, restart: true }, 'dropped: asked again')
+  assert.deepEqual(view, { moved: false, turned: true, last: 0 }, 'and of the view, not drawn')
 })
 
 // Mutant: one record for every encoder, red: the second pass writes over what the first took, and its drop asks nothing again.
@@ -39,7 +43,7 @@ test('two images encoded before the first settles: each keeps what it took', () 
   const first = changes.flight()
   changes.take()
   const second = changes.flight()
-  assert.deepEqual({ ...changes.take() }, nothing)
+  assert.deepEqual(taken(changes.take()), { ...nothing, ...still })
   second.submitted()
   second.settled()
   first.settled()

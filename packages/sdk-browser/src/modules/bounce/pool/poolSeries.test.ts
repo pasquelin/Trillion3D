@@ -23,9 +23,10 @@ async function poolImages() {
     translucent: undefined,
   }
   /** The pool's pass encoded, its encoder not settled yet. */
+  let frame = 0
   const encode = () => {
     const encoder = device.createCommandEncoder()
-    pool.clear(encoder)
+    pool.clear(encoder, ++frame)
     const pass = encoder.beginComputePass()
     pool.dispatch(pass, work, undefined)
     pass.end()
@@ -42,7 +43,7 @@ async function poolImages() {
   return { pool, image, encode }
 }
 
-// Mutant: the pass that took the inputs not counted till its statistics are read (`restartRead` set for a restart alone), red.
+// Mutant: the pass that took the inputs not counted till its statistics are read (`encoded` raising nothing for `inputs`), red.
 test('inputs that moved keep the series open till the statistics of their pass are read', async () => {
   const { pool, image } = await poolImages()
   for (let k = 0; k < 4; k++) await image()
@@ -76,7 +77,10 @@ test('inputs asked and not encoded keep the series open, but for a frozen cache,
   assert.equal(pool.working, true, 'asked')
   pool.freeze(true)
   assert.equal(pool.working, false, 'frozen')
+  pool.restart()
+  assert.equal(pool.working, false, 'nor for a restart')
   pool.freeze(false)
+  assert.equal(pool.working, true, 'it runs again: what was asked is due')
   dropSubmitted(encode())
   await image()
   await image()
@@ -86,18 +90,24 @@ test('inputs asked and not encoded keep the series open, but for a frozen cache,
   pool.dispose()
 })
 
-// Mutant: a view's move told as the world's (`viewDrawn` calling `worldChanged`), red: the view held beside it is drawn for nothing.
-test('a view that moves keeps itself awake, and no view beside it', async () => {
+// Mutants, each red: a view's move told as the world's; a view whose image does not want the pool woken by it.
+test('a view that moves keeps itself awake, and no view beside it, nor one that does not want the pool', async () => {
   const { pool, image } = await poolImages()
   const main = {},
-    placed = {}
-  pool.viewDrawn(main, true, true)
-  await image()
-  await image()
-  assert.equal(pool.working, false)
+    placed = {},
+    other = {}
+  for (const view of [main, placed]) {
+    pool.viewDrawn(view, true, true)
+    pool.freeze(false)
+    await image()
+  }
+  pool.viewDrawn(other, true, true)
+  const waits = () => [main, placed, other].map(pool.workingFor)
+  assert.deepEqual(waits(), [false, false, false], 'the third image wanted none of it')
   pool.viewDrawn(main, true, false)
-  assert.deepEqual([pool.workingFor(main), pool.workingFor(placed)], [true, false])
+  pool.freeze(false)
+  assert.deepEqual(waits(), [true, false, false])
   pool.inputsMoved()
-  assert.deepEqual([pool.workingFor(main), pool.workingFor(placed)], [true, true], 'the world')
+  assert.deepEqual(waits(), [true, true, false], 'the world')
   pool.dispose()
 })

@@ -59,7 +59,9 @@ const POOL_CONSTS = wgslBlock(
     W_ROUND: POOL_WORK.round,
     W_TURNED: POOL_WORK.turned,
     W_SPARE: POOL_WORK.spare,
-    STALE: 0xffffffff,
+    W_GIVEN: POOL_WORK.given,
+    W_BEHIND: POOL_WORK.behind,
+    STALE: 0x80000000,
     W_PRIORITY: POOL_WORK.priority,
     W_STACK: POOL_WORK.stack,
     PRIORITY_BUCKETS: POOL_PRIORITY_BUCKETS,
@@ -125,7 +127,8 @@ fn probeCost(level:u32,cell:vec3i)->u32{
  *  bucket and cut to a whole number: the sooner the probe is wanted, the lower its bucket. */
 fn priorityBucket(level:u32,tracedAt:u32,usedAt:u32)->u32{
  if(tracedAt==0u){return 0u;}
- let between=select(1u,usedAt-tracedAt,usedAt>tracedAt);
+ let since=tracedAt&(STALE-1u);
+ let between=select(1u,usedAt-since,usedAt>since);
  let importance=f32(between)/(f32(level)+1.0);
  return u32(f32(PRIORITY_BUCKETS-1u)-clamp(log2(importance),0.0,f32(PRIORITY_BUCKETS-2u)));
 }
@@ -219,7 +222,7 @@ fn queueProbe(rank:u32,slot:u32,downsampled:bool){
  *  pass reads what moved. */
 fn owes(slot:u32)->bool{
  let tracedAt=slotWord(slot,SLOT_TRACED);
- return tracedAt==0u||tracedAt==STALE||tracedAt<atomicLoad(&work[W_CHANGED])||tracedAt<atomicLoad(&work[W_MOVED]);
+ return tracedAt==0u||tracedAt>=STALE||tracedAt<atomicLoad(&work[W_CHANGED])||tracedAt<atomicLoad(&work[W_MOVED]);
 }
 /** Whether the probe of the slot is traced this image (refined): it owes a trace of the first round (\`owes\`), or of the second — traced at
  *  or before the pass the second round began after (\`second\`, \`judgeMoves\`). Else it holds its map: everything its traces read stands
@@ -279,7 +282,7 @@ fn judgeMoves(){
 fn clearWork(@builtin(global_invocation_id) id:vec3u){
  // What lasts from one pass to the next (\`POOL_WORK\`): the stack's top, the refusals, the highest slot, the frames of the last change and
  // move, the last pass's, the second round's and what the last pass left owing — which the first thread judges.
- let kept=id.x==W_FREE||id.x==W_REFUSED||(id.x>=W_HIGH&&id.x<=W_SPARE);
+ let kept=id.x==W_FREE||id.x==W_REFUSED||(id.x>=W_HIGH&&id.x<=W_GIVEN);
  if(id.x<W_STACK&&!kept){atomicStore(&work[id.x],0u);}
  if(id.x==0u){judgeMoves();}
 }
@@ -353,6 +356,7 @@ fn allocateProbes(@builtin(global_invocation_id) id:vec3u){
   slots[at+SLOT_CELL+2u]=u32(cell.z);
   slots[at+SLOT_USED]=frameNumber();
   slots[at+SLOT_TRACED]=0u;
+  atomicAdd(&work[W_GIVEN],1u);
   slots[at+SLOT_LEVEL]=entryLevel(entry);
   slots[at+SLOT_RANK]=0u;
   slots[at+SLOT_OFFSET]=0u;
@@ -411,6 +415,7 @@ fn allocateAdaptive(@builtin(global_invocation_id) id:vec3u){
  slots[at+SLOT_CELL+2u]=u32(cell.z);
  slots[at+SLOT_USED]=frameNumber();
  slots[at+SLOT_TRACED]=0u;
+ atomicAdd(&work[W_GIVEN],1u);
  slots[at+SLOT_LEVEL]=level;
  slots[at+SLOT_RANK]=rank;
  slots[at+SLOT_OFFSET]=bitcast<u32>(offset.x);
@@ -488,10 +493,13 @@ fn tallyProbes(@builtin(global_invocation_id) id:vec3u){
  if(slot>=bounce.counts.w||!holds(slot)){return;}
  atomicAdd(&work[W_LIVE],1u);
  let tracedAt=slotWord(slot,SLOT_TRACED);
- if(staled(slot,tracedAt)){slots[slot*SLOT_WORDS+SLOT_TRACED]=STALE;}
+ if(staled(slot,tracedAt)){slots[slot*SLOT_WORDS+SLOT_TRACED]=tracedAt|STALE;}
  if(tracedAt==0u){atomicAdd(&work[W_UNFILLED],1u);}
  // A second round owed (\`round\`) traces every probe once more: the light is not settled till it is made.
- if(refines(slot)||atomicLoad(&work[W_ROUND])!=0u){atomicAdd(&work[W_REFRESHING],1u);}
+ if(refines(slot)||atomicLoad(&work[W_ROUND])!=0u){
+  atomicAdd(&work[W_REFRESHING],1u);
+  if(tracedAt!=0u){atomicMax(&work[W_BEHIND],~(tracedAt&(STALE-1u)));}
+ }
  if(owes(slot)){atomicAdd(&work[W_OWED],1u);}
 }
 @compute @workgroup_size(WORKGROUP_THREADS)
