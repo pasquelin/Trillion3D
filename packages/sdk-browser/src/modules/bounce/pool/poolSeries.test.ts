@@ -4,12 +4,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createBouncePool } from './pool.ts'
+import { POOL_PARAMS } from '../../../lighting/bounce/pool/poolLayout.ts'
 import { poolParts } from './poolParts.fixture.ts'
 import { commitSubmitted, dropSubmitted } from '../../../gpu/core/frameRetire.ts'
 
 /** A pool on a fake device, and one image of it — the marks cleared, the pass, the statistics copied —, submitted. */
 async function poolImages() {
-  const { device } = fakeDevice()
+  const { device, buffers } = fakeDevice()
   const { parts, cascades } = poolParts(device, false)
   const pool = await createBouncePool(device, cascades, parts)
   const work = {
@@ -40,7 +41,7 @@ async function poolImages() {
     pool.submitted()
     await pool.settled()
   }
-  return { pool, image, encode }
+  return { pool, buffers, image, encode }
 }
 
 // Mutant: the pass that took the inputs not counted till its statistics are read (`encoded` raising nothing for `inputs`), red.
@@ -134,5 +135,25 @@ test('a view that moves keeps itself awake, and no view beside it, nor one that 
   assert.deepEqual(waits(), [true, false, false])
   pool.inputsMoved()
   assert.deepEqual(waits(), [true, true, false], 'the world')
+  pool.dispose()
+})
+
+// Mutants: the parameters told of `inputs` alone, red: the probes rest while the atlas settles on what they held; `settling` raising a wait
+// or read by `poolWorking`, red: the view is never still, and the atlas, which settles faster on a still one, takes as many more images.
+test('inputs that settle by themselves have every pass trace the probes again, and ask no image', async () => {
+  const { pool, buffers, image } = await poolImages()
+  for (let k = 0; k < 6; k++) await image()
+  const params = buffers.find((buffer) => buffer.label?.includes('pool parameters'))!
+  /** Whether the parameters last written have the pass trace every probe again. */
+  const retraces = () => new Uint32Array(params.data!.buffer)[POOL_PARAMS.at.inputsMoved]
+  for (let k = 0; k < 3; k++) {
+    pool.inputsSettling()
+    const pending = image()
+    assert.equal(retraces(), 1, 'traced')
+    assert.equal(pool.working, false, 'waited for by none')
+    await pending
+  }
+  await image()
+  assert.equal(retraces(), 0, 'settled: at rest')
   pool.dispose()
 })

@@ -116,6 +116,9 @@ made for, mismatch = none. View probes find eight probes round a point in it, re
   probe's first trace also asks every probe of the six neighbouring cells for one more, adaptive
   ones included. Then the series closes and the
   frame holds.
+- While the surface atlas is at work, each drawn image traces the probes again: the atlas reads
+  their light back, so it settles on the light they hold. That asks for no image, and once the
+  atlas is done the two rounds are traced on its settled light.
 - Each view is judged against its own last image (`frame/render/probeView.ts`). Two still views
   drawn in turn, such as a placed view beside the main one, both hold.
 - A view holds if and only if its image was drawn since the pass that settled the last change it

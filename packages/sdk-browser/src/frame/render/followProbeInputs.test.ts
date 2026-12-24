@@ -10,11 +10,13 @@ import {
 } from '../backend/testScenes.fixture.ts'
 import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { renderWebgpuPages } from './render.ts'
+import { followProbeInputs } from './followProbeInputs.ts'
 import { flushWebgpuPages } from './flush.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 // Mutants: the patterns or the atlas left out of `restartOnLightChange`, red on their row; the resources told whole (`imageResources` left
-// out of `probeInputsMoved`), red on the clear colour; a turn told as a move, red on the last row.
+// out of `probeInputsMoved`), red on the clear colour; a turn told as a move, red on its row; the atlas's light told at its edges
+// alone (`settling` never told), red on the last rows.
 test('each image tells the probes what moved of what they hold, and at rest nothing', async (t) => {
   const scene = quadScene()
   const { rt } = await drawnQuad({ viewport: [64, 48] }, scene, { limits: SHADOW_LIMITS })
@@ -73,4 +75,23 @@ test('each image tells the probes what moved of what they hold, and at rest noth
     view.updateMatrixWorld(true)
   })
   assert.deepEqual(turned, [false, false, false, true], 'the view turned about its eye')
+  // An atlas at work, told straight: this world has none.
+  const settling = t.mock.method(probes, 'inputsSettling')
+  const atlas = { busy: true, landings: { waiting: false }, settings: {}, demanded: false }
+  inputs.mock.resetCalls()
+  rt.surfaceAtlas = atlas as unknown as NonNullable<typeof rt.surfaceAtlas>
+  for (const [busy, moves, settles] of [
+    [false, 0, 0],
+    [true, 1, 1],
+    [true, 1, 2],
+    [true, 1, 3],
+    [false, 2, 3],
+    [false, 2, 3],
+  ] as const) {
+    atlas.busy = busy
+    followProbeInputs(rt, rt.run.gate.cam, probes)
+    const calls = [inputs.mock.callCount(), settling.mock.callCount()]
+    assert.deepEqual(calls, [moves, settles], 'a move at its two edges, light that settles between')
+  }
+  rt.surfaceAtlas = undefined
 })

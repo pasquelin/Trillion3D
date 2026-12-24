@@ -156,11 +156,11 @@ export function createProbeEncoder(
   /** The work of the image in hand, refilled each image. */
   const work = newWork()
   return {
-    /** The lights changed, or the placements, or the maps of the probe cache were made again: the series is open till every probe is
-     *  traced since. */
+    /** The lights, the placements or the cache's maps changed: the series is open till every probe is traced since. */
     restart: pool.restart,
-    /** What the traces read moved with no restart said: the next pass traces every probe again (`pool.inputsMoved`). */
+    /** What the traces read moved with no restart said, or settles by itself: the next pass traces every probe again. */
     inputsMoved: pool.inputsMoved,
+    inputsSettling: pool.inputsSettling,
     /** The maps were made again, or the lighting changed by a great deal: the next pass is a full update, budgeted after `resume` (`pool.discard`). */
     discard: () => pool.discard(),
     /** The probes are worked again after a rest: the next pass keeps to its budget (`pool.resume`). */

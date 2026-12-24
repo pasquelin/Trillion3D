@@ -19,7 +19,7 @@ type InputsRuntime = Pick<WebgpuPagesRuntime, 'surfaceAtlas' | 'context' | 'vis'
  * field built — (`FrameRevisions`), but for those only the image shows (`IMAGE_CAUSES`), a page that received or lost its bytes (`pageArrayEpoch`), the surface atlas set to work or done
  * with it — its light settling, requests unserved (`busy`): where it begins and once it ends, never at each image it lasts, which would
  * keep the probes' series open, so the image never still, and the atlas, which settles faster on a still image (`stillRuns`), never
- * done — or owing its imprints what landed, and the image it follows them (`landings.waiting`),
+ * done: those images trace the probes and are waited for by none (`BouncePool.inputsSettling`) — or owing its imprints what landed, and the image it follows them (`landings.waiting`),
  * a graph of the classes drawn that reads a clock that moved (`graphsAnimated`, `clockMoves`), clouds that drift by the world's time
  * that moved where their shade reaches what the probes trace (`timed`, `cloudClock`), whatever the view shows of them, or a shadow
  * caster that moved (`casters`, `casterMovesSeen`) or settles (`casting`, `castersSettling`), at each image it does: a skeleton's, a morph's or a crowd's pose writes no
