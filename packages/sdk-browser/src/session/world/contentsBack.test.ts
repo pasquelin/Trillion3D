@@ -90,6 +90,43 @@ for (const composed of [false, true])
     )
   })
 
+// Mutant: the read of `linkedAt` out of `regrouped` (`poses/poses.ts`), red: rows sent every turn.
+test('a pool out in a group of its own, then back, sends nothing once the group composed has moved', async (t) => {
+  const pool = [...Object.values(kinds()), object.group().add(box(3))]
+  const world = await drawn(t, pool, true)
+  // The first move links the group's leaf, the second leaves its row behind.
+  for (const x of [5, 9]) {
+    for (const node of pool) node.position.x = x
+    world.image()
+  }
+  const reserve = object.group(),
+    sent: number[] = []
+  for (let turn = 0; turn < 4; turn++) {
+    for (const node of pool) reserve.add(node)
+    for (const node of pool) world.scene.add(node)
+    if (turn) world.told.length = 0
+    sent.push(world.image())
+  }
+  assert.deepEqual(sent, [1, 0, 0, 0], 'the leaf whose row the group left behind, once')
+  assert.equal(world.told.filter((node) => node !== world.scene).length, 0)
+})
+
+// Mutant: `stale` unread in `standsToDrawn` (`poses/drawnFrom.ts`), red: no row sent.
+test('a leaf out of a composed group is written, though it lands where its row was left', async (t) => {
+  const [leaf, other] = [box(1), box(2)],
+    group = object.group().add(leaf, other)
+  const world = await drawn(t, [group], true)
+  group.position.x = 5
+  assert.equal(world.image(), 2, 'its leaves linked')
+  group.position.x = 9
+  assert.equal(world.image(), 0, 'the group sent alone')
+  assert.equal(world.x(leaf), 5, 'its row left behind')
+  group.remove(leaf)
+  leaf.position.x = 5
+  world.scene.add(leaf)
+  assert.equal(world.image(), 2, 'the leaf, and the group written again without it')
+})
+
 // Mutants, each red on its case: `poses.moved` out of `entered` (`returns.ts`); `instances` out of it, or the read of
 // what was written of them (`contentsWrittenSince`).
 for (const composed of [false, true])
