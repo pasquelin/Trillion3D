@@ -5,8 +5,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { followFirstImage } from './firstImage.ts'
 import { settledRt } from './hold.fixture.ts'
-import { firstImageShown, track } from '../../lighting/deferred/compileLedger.ts'
-import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import { firstImageShown } from '../../lighting/deferred/compileLedger.ts'
 
 /** The longest the waits hold the first image, as `docs/RESIDENCY.md` says it. */
 const BOUND_MS = 5000
@@ -134,19 +133,6 @@ test('a page hidden meanwhile finds the wait where it left it', (t) => {
   assert.equal(loading(), true)
   pass(10 * BOUND_MS)
   assert.equal(loading(), true)
-})
-
-// Its code landed while the rest loaded: no entry saw it on its way. Mutant: the programs waited for only past a code seen
-// on its way, red: the image kept, bare, put on screen.
-test('a program asked while the view loaded is waited for', async (t) => {
-  const { cut, device, loading } = loadedRt(t)
-  Object.assign(cut, { unread: false })
-  const compiling = createDeferred<void>()
-  track(device, compiling.promise, true, 'a water program')
-  assert.equal(loading(), true)
-  compiling.resolve()
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(loading(), false)
 })
 
 // Unveiled, the images are on screen: a program asked past the view's load must hold none of them.

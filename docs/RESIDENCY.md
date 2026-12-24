@@ -251,7 +251,7 @@ camera reaches it (`partition/`, `scene/drive/partitionFrame.ts`).
 - Loaded, that view waits still while it would be drawn with a part missing
   (`frame/loop/firstImageWaits.ts`): its roots' cut not read back, the list of visible clusters it
   asks not in place, the code of a pass this view shows on its way — thin water in the view's cone or
-  under the eye, never water beside or behind it — or a program its frames are held for. Bounds: five
+  under the eye, never water beside or behind it — or that code's programs. Bounds: five
   seconds of images drawn in all (`FIRST_IMAGE_WAITS_MS`), never set back before the first image, a
   network cut off included, a hidden page's time left out; for each readback, three images drawn, so
   that a scene that changes at every frame is shown at once. Past them the image is shown

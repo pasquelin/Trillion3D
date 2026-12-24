@@ -70,7 +70,7 @@ test('the cut says the list asked of it till it is made or refused, a second rea
   const { resources, state } = throwingGrowth(new Error('refused'))
   const tables = {
     packed: { pageCount: 8 },
-    listCaps: {},
+    listCaps: { visible: 8 },
     frames: { rows: {}, worlds: {}, previous: { table: {} } },
     workLayout: {},
   }
