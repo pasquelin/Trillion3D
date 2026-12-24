@@ -55,7 +55,11 @@ test('a cell whose interpolation was missed more than four times takes an adapti
   assert.equal(pool.misses[entry], 0, 'the misses are taken: counted again from none')
 })
 
-test('an adaptive probe is given back with its cell, or when no pixel reads it for the frames the pool keeps probes', () => {
+// The eye a hair off `EYE`, in the same cells: a view that moved, past which a probe nothing reads is kept the frames the pool keeps
+// probes, no more (`readAtRest`: while the view stands, one read since it last moved is kept).
+const NUDGED = [EYE[0]! + 0.01, EYE[1]!, EYE[2]!]
+
+test('an adaptive probe is given back with its cell, or when no pixel reads it for the frames the pool keeps probes since the view moved', () => {
   const { pool, around, entryOf, cascades } = poolAt(EYE, 16, true)
   const cell = around(0, 0, 0, 0)
   const entry = entryOf(0, cell)
@@ -69,7 +73,7 @@ test('an adaptive probe is given back with its cell, or when no pixel reads it f
   // The cell is read and the adaptive probe is not: it goes after the frames the pool keeps a probe nothing reads.
   for (let rank = 3; rank < 6; rank++) {
     pool.mark(0, ...cell)
-    pool.image({ rank, eye: EYE, budget: 1, keep: 2 })
+    pool.image({ rank, eye: NUDGED, budget: 1, keep: 2 })
   }
   assert.equal(pool.tally().live, 1, 'the unread adaptive probe was given back')
   assert.equal(pool.adaptiveProbes[entry * POOL_ADAPTIVE.probes], 0)
@@ -78,7 +82,7 @@ test('an adaptive probe is given back with its cell, or when no pixel reads it f
   pool.mark(0, ...cell)
   pool.image({ rank: 6, eye: EYE, budget: 1, keep: 2 })
   assert.equal(pool.tally().live, 2)
-  for (let rank = 7; rank < 11; rank++) pool.image({ rank, eye: EYE, budget: 1, keep: 2 })
+  for (let rank = 7; rank < 11; rank++) pool.image({ rank, eye: NUDGED, budget: 1, keep: 2 })
   assert.equal(pool.tally().live, 0, 'a cell no pixel reads gives both probes back')
   assert.equal(pool.adaptiveProbes[entry * POOL_ADAPTIVE.probes], 0)
 })
