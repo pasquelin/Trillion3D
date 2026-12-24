@@ -1,7 +1,7 @@
 // The cost of an image follows what it shows (#1598), on the cube chart (`bench/kit/charts/cube.ts`):
 // the work each pass dispatches and draws — workgroups and vertices, an indirect call's read back
-// from its arguments (`passWork.ts`) — in four worlds of one size (`costPage.ts`): one cube turning,
-// `MANY` turning, one standing still and drawn on, one turning out of a view of nothing, all at the
+// from its arguments (`passWork.ts`) — in five worlds of one size (`costPage.ts`): one cube turning,
+// `REFERENCE` and `MANY` turning, one standing still and drawn on, one turning out of a view of nothing, all at the
 // `fine` preset, the owner's level, never the benchmark's `'auto'` (`costPage.ts`, `PRESET`). Facts
 // of the encoding, not times: the time an image takes is the bench's (`bench/runner/README.md`). Each
 // rule bounds a kind of work by what it must do, `work ≤ a · content + b`:
@@ -9,16 +9,18 @@
 //   at rest      a pass that follows change does nothing where nothing changed: content 0, b 0
 //                  the motion blur's pass                      green
 //                  the shadow pages' draws (`pagedShadow.` passes)     green by reading, not verified
-//                  the cluster selection's pass                RED by reading: it selects anew
-//                                                              each image (`geometry/dag/encode.ts`,
-//                                                              `encodeDagKernels`); cure: the
-//                                                              cut kept while the camera, the
-//                                                              poses and the residency stand
-//                  the probe cache's trace                  RED: the pool spends its budget
-//                                                              each image (`pool/poolWgsl.ts`,
-//                                                              `priorityBucket`); cure: trace only
-//                                                              the probes a change staled — the
-//                                                              owner's decision (O2) first
+//                  the cluster selection's pass                cured, not verified: a forced
+//                                                              still image cuts once in one pass,
+//                                                              its planes the camera's widened past
+//                                                              the jitter, where the readback hid
+//                                                              nothing (`frame/render/cutRest.ts`),
+//                                                              then the cut stands, not encoded
+//                                                              (`geometry/dag/cutStands.ts`)
+//                  the probe cache's trace                  cured, not verified: a probe is traced
+//                                                              twice after the lights, the view or
+//                                                              what the traces read changed, once
+//                                                              after a neighbour's first trace, then
+//                                                              held (`judgeMoves`, `pool/poolWgsl.ts`)
 //   empty view   the view probes light no surface where none is seen: every program of the pass
 //                dispatches at most one workgroup a call (a count, a sizing), b; but the two looks at
 //                the image's tiles that find where there is content (`placeUniform`, `tileClassify`)
@@ -28,8 +30,12 @@
 //                  and the `temporal` pass (over the whole image), `stochasticOffsets` where the
 //                  level interpolates so (`lighting/bounce/viewProbes/encode.ts`)       RED; cure:
 //                  each dispatched over what the placement and the classification found
-//   many cubes   no work grows faster than the cubes: for each kind of work the many world makes,
-//                work(MANY) ≤ MANY · work(1), a kind one cube makes none of held to none
+//   many cubes   no work grows faster than the cubes from the reference world, the smallest where
+//                every mechanism of a large scene already runs (`REFERENCE`, 65 cubes: the placement
+//                tree, its levels, its shadow classes): for each kind of work the many world makes,
+//                work(MANY) ≤ MANY / REFERENCE · work(REFERENCE), a kind the reference makes none
+//                of held to none, named — the software raster of the small clusters (`clusterDepth`)
+//                among them, should the reference's cubes draw it nowhere (`growthRule.ts`)
 //                                                              not verified
 //
 // The worlds are read once; each rule is a test of its own, so a rule that holds stays guarded
@@ -51,11 +57,8 @@ import {
   PAGED_SHADOW_PASS_PREFIX,
 } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import type { CostReading, State } from './costPage.ts'
-import { workKey, type Work } from './passWork.ts'
-
-/** A kind of work, as a failure names it. */
-const named = ({ pass, program, kind, calls, size }: Work) =>
-  `${pass} | ${program || '(no program)'} | ${kind}: ${size} in ${calls} calls`
+import type { Work } from './passWork.ts'
+import { growthFailures, named } from './growthRule.ts'
 
 /** What follows change, by the kinds of work it makes. */
 const RESTING: readonly { name: string; holds: (work: Work) => boolean }[] = [
@@ -90,21 +93,9 @@ function emptyFailures({ works }: CostReading) {
     .map((w) => `in a view of nothing, the view probes work: ${named(w)}`)
 }
 
-/** With `cubes` cubes, each kind of work past `cubes` times one cube's — none, where one cube makes
- *  none of it or no work of that kind at all —, in words. */
-function manyFailures({ works }: CostReading, cubes: number) {
-  const one = new Map(works.one.map((w) => [workKey(w), w.size]))
-  return works.many.flatMap((more) => {
-    const single = one.get(workKey(more)) ?? 0
-    return more.size > cubes * single
-      ? [`with ${cubes} cubes, ${named(more)}: past ${cubes} times one cube's ${single}`]
-      : []
-  })
-}
-
 /** The worlds read once, by the first rule that asks: each rule a test of its own, so a rule that
  *  holds stays guarded while another is red. */
-let reading: Promise<{ read: CostReading; many: number }> | null = null
+let reading: Promise<{ read: CostReading; many: number; reference: number }> | null = null
 const readCubes = () =>
   (reading ??= (async () => {
     const page = (await loadPage(
@@ -122,7 +113,7 @@ const readCubes = () =>
     assert.ok(read.held, 'the still world held its image before it was drawn on')
     for (const state of page.STATES)
       assert.ok(read.works[state].length > 0, `the ${state} world encoded work`)
-    return { read, many: page.MANY }
+    return { read, many: page.MANY, reference: page.REFERENCE }
   })())
 
 const WITHIN = { timeout: 600_000 }
@@ -136,10 +127,10 @@ test('in a view of nothing, the view probes light no surface', WITHIN, async () 
 })
 
 test(
-  'no work grows faster than the cubes, a kind one cube makes none of included',
+  'no work grows faster than the cubes from the reference world, a kind it makes none of included',
   WITHIN,
   async () => {
-    const { read, many } = await readCubes()
-    assert.deepEqual(manyFailures(read, many), [])
+    const { read, many, reference } = await readCubes()
+    assert.deepEqual(growthFailures(read.works, { many, reference }), [])
   },
 )
