@@ -179,6 +179,9 @@ export function dropAhead({ ahead }: HeldContents, mesh: Mesh) {
   else if (ahead.byMesh.delete(mesh)) ahead.landed--
 }
 
+/** The world is gone: none written while it was cut is cut again. */
+export const endAhead = (held: HeldContents) => void (held.ahead = noneAhead())
+
 /** The cuts asked ahead, taken by the first resolve, the world keeping none of them: how it cuts a
  *  mesh — once the one under way landed, whatever it was; one refused, and said, asked no more. */
 export function takeAhead(held: HeldContents) {
