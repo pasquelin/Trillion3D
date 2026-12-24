@@ -29,7 +29,8 @@ import { worldFieldReadWgsl } from './globalReadWgsl.ts'
  * the noise of its step and of its whole trace, at the pixel `ditherCoord` and the turn `turn` of the images, are under the thresholds
  * (`ditherStep`, `ditherTrace`) once weighed by the share not covered; a covered one always.
  * Else the step is the distance times `stepFactor`, at least a voxel's half times `minStepFactor`, times
- * `minStepNotCovered` to 1 by the coverage. The result (`GdfTraceResult`): the hit time, -1 where the ray met nothing,
+ * `minStepNotCovered` to 1 by the coverage. A ray that spends its steps in the last clipmap, the last distance it read under a voxel
+ * (`GDF_SKIM_VOXELS` half voxels), skims a surface it has no coarser clipmap to go on past: it meets it where it stopped. The result (`GdfTraceResult`): the hit time, -1 where the ray met nothing,
  * the clipmap it was in, the steps taken in all and the amount the surface was expanded by. A ray also names the
  * largest distance it starts from (`initialMax`, for a surface expanded by it), a start and an end bias in voxels
  * of each clipmap (`rayBias`, `rayEndBias`) and, by `gdfTraceInput`, nothing else: no dither, expanded by the time. `gdfTraceRay` is the ray the callers share, from a world point.
@@ -44,6 +45,8 @@ import { worldFieldReadWgsl } from './globalReadWgsl.ts'
 const GDF_NEAR_VOXELS = 2
 /** The half voxels of its clipmap past which a ray has left the surface it started from, whatever the field reads there: a grazing ray never stands further than `GDF_NEAR_VOXELS` from it. */
 const GDF_LEFT_VOXELS = 4
+/** The half voxels of the last clipmap within which a ray that spent its steps there stands on a surface it skims: it meets it where it stopped. */
+const GDF_SKIM_VOXELS = 2
 const gdfTraceText = (near: boolean) => `
 struct GdfTraceInput{start:vec3f,dir:vec3f,minTrace:f32,maxTrace:f32,stepFactor:f32,minStepFactor:f32,expandByTime:bool,initialMax:f32,rayBias:f32,rayEndBias:f32,dithered:bool,ditherCoord:vec2f,turn:f32,}
 struct GdfTraceResult{hitTime:f32,clipmap:u32,steps:u32,expand:f32,${near ? 'nearTime:f32,' : ''}}
@@ -89,6 +92,7 @@ ${near ? ' var leftOrigin=false;\n' : ''} var maxDistance=input.initialMax;
    var time=begin;
    let range=gdfInfluenceRange(clipmap);
    var taken=0u;
+   var nearest=0.0;
    while(taken<gdfView.traceSteps){
     let at=input.start+input.dir*time;
     let mipValue=gdfMipSample(gdfMipUv(at,clipmap));
@@ -103,6 +107,7 @@ ${near ? ' var leftOrigin=false;\n' : ''} var maxDistance=input.initialMax;
      toSurface=gdfDecode(gdfAtlasSample(page.page,page.local),range);
     }
     maxDistance=max(maxDistance,toSurface);
+    nearest=toSurface;
 ${near ? `    let nearNow=toSurface<${GDF_NEAR_VOXELS}.0*voxelExtent;\n    if(leftOrigin&&nearNow&&out.nearTime<0.0){out.nearTime=min(time,time+toSurface);}\n    if(!nearNow||time>=${GDF_LEFT_VOXELS}.0*voxelExtent){leftOrigin=true;}\n` : ''}    let expandTime=select(maxDistance,time-bias,input.expandByTime);
     let expandScale=mix(gdfView.expandNotCovered,gdfView.expandCovered,coverage);
     let expand=voxelExtent*saturate(expandTime/(2.0*voxelExtent))*expandScale;
@@ -122,6 +127,13 @@ ${near ? `    let nearNow=toSurface<${GDF_NEAR_VOXELS}.0*voxelExtent;\n    if(le
     taken++;
    }
    out.steps+=taken;
+   // A RAY THAT SPENT ITS STEPS IN THE LAST CLIPMAP within a voxel of a surface (two half voxels): there is no coarser clipmap to go on in,
+   // and a ray that crawls that close to a surface is skimming it (a floor seen at a slant out of a door), not leaving the scene:
+   // it meets the surface where it stopped, rather than the sky the caller would read for a ray that met nothing.
+   if(out.hitTime<0.0&&taken==gdfView.traceSteps&&clipmap+1u==gdfView.clipmaps&&nearest<${GDF_SKIM_VOXELS}.0*voxelExtent){
+    out.hitTime=time;
+    out.clipmap=clipmap;
+   }
   }
  }
  return out;
