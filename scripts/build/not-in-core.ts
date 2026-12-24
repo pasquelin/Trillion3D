@@ -224,6 +224,9 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     under: [
       'sdk-core/src/bounce/viewProbeResolve.js',
       'sdk-core/src/contracts/reflectionResolve.js',
+      'sdk-core/src/contracts/fieldSkyOcclusionResolve.js',
+      'sdk-core/src/contracts/hitShadingResolve.js',
+      'sdk-core/src/contracts/meshFieldTraceResolve.js',
     ],
     held: [],
   },
