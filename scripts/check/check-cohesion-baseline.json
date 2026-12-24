@@ -91,7 +91,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/temporalOptions.ts::TEMPORAL_RULES",
-    "lines": 191,
+    "lines": 158,
     "complexity": 1,
     "reason": "A table, one rule a temporal setting: no logic to split, only entries."
   },
