@@ -13,6 +13,7 @@ import { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { canvasImage } from '../../kit/device/patternImage.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { flatWorld, frame, type World } from '../world/appendProof.ts'
+import type { WorldSettings } from '../world/proofWorld.ts'
 import {
   BAR,
   BARS,
@@ -99,15 +100,16 @@ function show(
 }
 
 /** A world of its own on a display of `size`, at the scale `renderScale`, that `draw` fills and draws until its image is held:
- *  what it shows then. */
+ *  what it shows then. `settings` are the world's besides. */
 export async function shown(
   name: string,
   size: readonly [number, number],
   renderScale: number,
   watch: ReturnType<typeof watchDevices>,
   draw: (world: World) => Promise<void>,
+  settings: WorldSettings = {},
 ): Promise<Shown> {
-  const { world, canvas, ready } = flatWorld('#000000', { renderScale }, size)
+  const { world, canvas, ready } = flatWorld('#000000', { ...settings, renderScale }, size)
   ;(canvas as unknown as { readable: boolean }).readable = true
   const heard = () => {
     const { errors, passes } = watch.take()
