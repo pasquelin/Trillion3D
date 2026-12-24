@@ -3,7 +3,7 @@
 // the 95th percentile of its GPU times holds, rather than at 30 images a second on their mean
 // (`scaleAim.ts` `guardAim`).
 import { selectByKey } from '../../../../math/src/select.ts'
-import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { FRAME_MARGIN_MS } from '../framePaceLaw.ts'
 import { leastRate, STEP_SCALE } from './scaleAim.ts'
 import { scaleTop } from './dynamicResolution.ts'
@@ -17,6 +17,9 @@ const TAIL = 0.95
 /** How far a rise of the scale goes toward the one the tail allows at once: a quarter of the way,
  *  the change threshold at least (`dynamicResolutionChangePercentThreshold`), so it ends. */
 const RISE = 0.25
+/** The least headroom a faster cadence is taken with, a share of its budget: with none, the noise of
+ *  the tail took and gave back a cadence without end. */
+const LEAST_HEADROOM = 0.05
 
 /**
  * The guard's tail, fields stored in place: the newest `FRAMES` GPU times, ms, the scales they were
@@ -86,9 +89,13 @@ const scaleFor = (fixed: number, part: number, target: number) =>
  *  the pace gives a frame (`../framePaceLaw.ts` `FRAME_MARGIN_MS`). */
 const budgetOf = (k: number, period: number) => k * period - FRAME_MARGIN_MS
 
+/** The most the scale is drawn at: the throttling's (`scaleTop`) and the targets' upper bound, which a
+ *  memory cap lowers, never under the bounds' least. */
+const topOf = (w: TailWindow) => clampLowWins(scaleTop(w.rules, w.bounds), w.bounds.min, w.max)
+
 /** Whether the cadence of `k` refreshes is one faster the tail takes: never under the display's
  *  frame cap (`capFloor`), and a quarter of the pixels at most (`STEP_SCALE`, as an automatic
- *  scale's step) holds the tail within its budget less the headroom. */
+ *  scale's step) holds the tail within its budget less the headroom, `LEAST_HEADROOM` at least. */
 function faster(
   w: TailWindow,
   fixed: number,
@@ -97,8 +104,8 @@ function faster(
   period: number,
   capFloor: number,
 ) {
-  const top = scaleTop(w.rules, w.bounds),
-    headed = 1 - w.rules.dynamicResolutionHeadroomPercent / 100
+  const top = topOf(w),
+    headed = 1 - Math.max(w.rules.dynamicResolutionHeadroomPercent / 100, LEAST_HEADROOM)
   return (
     k >= Math.max(1, capFloor) &&
     scaleFor(fixed, part, budgetOf(k, period) * headed) >= Math.max(w.bounds.min, top * STEP_SCALE)
@@ -133,32 +140,43 @@ function aimTail(w: TailWindow, fixed: number, part: number, period: number, cap
   t.aimed = 0
 }
 
+/** The scale the tail calls for from `s`: the one whose tail is `budget` less half the headroom, or,
+ *  where the fixed part leaves the floor's tail over that, half way from the floor's to the budget:
+ *  the headroom alone sent the scale to its floor for a cadence more pixels held as well. Lower than `s`
+ *  only where the tail passes the budget: a scale that holds the cadence is never lowered. The most
+ *  (`top`) where the fixed part alone passes the budget: fewer pixels buy no time. */
+function calledFor(w: TailWindow, fixed: number, part: number, budget: number, top: number) {
+  if (fixed >= budget) return top
+  const { s } = w.tail,
+    { min } = w.bounds,
+    headed = budget * (1 - w.rules.dynamicResolutionHeadroomPercent / 200),
+    least = fixed + part * min * min,
+    target = clampLowWins((least + budget) / 2, headed, budget),
+    fit = clamp(scaleFor(fixed, part, target), min, top)
+  return fixed + part * s * s > budget ? Math.min(s, fit) : Math.max(s, fit)
+}
+
 /**
- * The scale on the tail: lowered, `dynamicResolutionChangePeriod` GPU times at least after it last
- * moved, to the scale whose tail is the aim's budget less the headroom where its tail passes the
- * budget less half of it — before it passes the budget —; raised, a whole tail after it last moved
- * (`FRAMES`), a quarter of the way to it (`RISE`) where its tail is under that lowered budget less
- * the headroom again — a share of it, so above zero whatever the headroom —; held between. The band
- * and the wait hold it through the noise; it never leaves its bounds, the throttling's most
- * (`scaleTop`) nor the targets' upper bound.
+ * The scale on the tail, moved toward the one it calls for (`calledFor`): lowered to it at once,
+ * `dynamicResolutionChangePeriod` GPU times at least after it last moved; raised a quarter of the way
+ * (`RISE`), a whole tail after it last moved (`FRAMES`). A change under
+ * `dynamicResolutionChangePercentThreshold` waits, unless it reaches a bound, and a rise is asked twice
+ * it: the band and the waits hold the scale through the noise, whatever the headroom. It never leaves
+ * its bounds nor the most it is drawn at (`topOf`).
  */
 function fitTail(w: TailWindow, fixed: number, part: number, period: number) {
   const t = w.tail,
     { rules } = w,
-    { s } = t
-  if (++t.moved < rules.dynamicResolutionChangePeriod) return
-  const budget = budgetOf(w.aim.tail, period),
-    headroom = rules.dynamicResolutionHeadroomPercent / 100,
+    { s } = t,
     { min } = w.bounds,
-    top = Math.min(scaleTop(rules, w.bounds), w.max),
-    tail = fixed + part * s * s,
-    fit = clamp(scaleFor(fixed, part, budget * (1 - headroom)), min, top)
+    top = topOf(w)
+  if (++t.moved < rules.dynamicResolutionChangePeriod) return
+  const goal = calledFor(w, fixed, part, budgetOf(w.aim.tail, period), top),
+    least = (s * rules.dynamicResolutionChangePercentThreshold) / 100
   let next = s
-  if (tail > budget * (1 - headroom / 2)) next = Math.min(s, fit)
-  else if (t.moved >= FRAMES && tail < budget * (1 - headroom) ** 2 && fit > s) {
-    const least = (s * rules.dynamicResolutionChangePercentThreshold) / 100
-    next = Math.min(fit, s + Math.max((fit - s) * RISE, least))
-  }
+  if (goal < s && (goal <= min || s - goal >= least)) next = goal
+  else if (goal > s && t.moved >= FRAMES && (goal >= top || goal - s >= 2 * least))
+    next = Math.min(goal, s + Math.max((goal - s) * RISE, least))
   next = clamp(next, min, top)
   if (next === s) return
   t.s = next
@@ -168,7 +186,8 @@ function fitTail(w: TailWindow, fixed: number, part: number, period: number) {
 /**
  * A GPU time of `gpuMs` drawn at `scale` read into the tail, the setting `on` or not: switched on
  * while the page runs, the tail is already full, and the guard acts at once, as one that opened
- * with it. Then, the setting on and the tail full (`FRAMES`), the guard's aim and the scale it
+ * with it: two numbers stored a GPU time, in arrays made once, is all the setting costs off, and
+ * is kept for that. Then, the setting on and the tail full (`FRAMES`), the guard's aim and the scale it
  * steers to (`ScaleTail.s`) judged on it (`aimTail`, `fitTail`) on a refresh of `period` ms and the
  * display's frame cap, `capFloor` refreshes. Whether the tail steers the scale: else the guard is
  * today's, its aim and waits gone.
