@@ -78,12 +78,20 @@ function listed(boxes: readonly MeshBox[], read: (cell: number) => void) {
     loadFieldObjectData: (k: number) => ({
       extent: [1, 1, 1],
       volumeScale: boxes[k]!.half,
+      toWorldScale: [boxes[k]!.half, boxes[k]!.half, boxes[k]!.half],
       surfaceBias: 0,
+      asset: k,
       box: boxes[k],
     }),
     dfWorldToVolume: (data: { box: MeshBox }, world: { hi: number[]; lo: number[] }) =>
       world.hi.map((x, k) => (x + world.lo[k]! - data.box.centre[k]!) / data.box.half),
-    fieldDistanceToMesh: (volume: number[], { box }: { box: MeshBox }) => {
+    // One mip, whose byte holds a millimetre.
+    dfAssetMip: (k: number) => ({
+      numMips: 1,
+      scaleBias: [25.5 / boxes[k]!.half, 0],
+      box: boxes[k],
+    }),
+    sampleSparseMeshSdf: (volume: number[], { box }: { box: MeshBox }) => {
       const p = volume.map((v, k) => box.centre[k]! + v * box.half)
       const cube = () => {
         const out = p.map((x, k) => Math.abs(x - box.centre[k]!) - box.half)

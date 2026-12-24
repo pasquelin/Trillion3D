@@ -27,10 +27,17 @@ export const REFLECTION_MESH_ANSWERED = '0xffffffffu'
  *  distance, which loses a unit of its last place. */
 export const REFLECTION_SCREEN_MET = '1u'
 
-/** The least step of the march that tells how near a pane's ray came to a mesh (`reflectionPaneTrace`): the share of the distance it is told
- *  within, short enough that no surface is passed between two samples untold, and centimetres. */
+/** The least step of the march that tells whether a pane's ray came near a mesh (`reflectionPaneTrace`): a share of the distance it is told
+ *  within, and centimetres. */
 const NEARED_STEP = 0.25
 const NEARED_LEAST = 0.25
+/** The steps the whole way is cut in where that is a longer least step, so that a long way is told to its end. */
+const NEARED_STRIDES = '48.0'
+/** When that march reads a ray to go away from a mesh no more: the bytes of its field it reads nearer by, past the half byte either side two
+ *  reads differ by; or the slope under which it goes no farther, over the bytes of way a ray a degree off its surface tells by two bytes. */
+const ALONG_FELL = 2
+const ALONG_SLOPE = 0.002
+const ALONG_BYTES = 130
 
 /** The threads of a workgroup of the meshes' fields stage. */
 const THREADS = REFLECTION_SIDE * REFLECTION_SIDE
@@ -146,20 +153,42 @@ fn reflectionMeshBoxMet(cell:u32,head:vec3f,tail:vec3f,grow:f32)->bool{
 }
 /** What a pane's ray met among the meshes of its cell, and whether it came near one (\`reflectionPaneTrace\`). */
 struct ReflectionPaneHit{hit:MsdfHit,neared:bool}
-/** No more than the distance from the world point \`p\` (centimetres) to the mesh of \`data\`, by its field, of the mip that tells it: past its
- *  volume's box, the way to the box, or the field on the box's face less that way. Never more, so that a step of it passes no surface. */
-fn reflectionMeshDistance(data:DfObjectData,p:vec3f)->f32{
+/** How far a world point stands from a mesh, centimetres: no more than that distance (\`least\`), no less (\`most\`), what a byte of its field
+ *  holds, and the mip it was read in (0 the coarsest). */
+struct ReflectionMeshAway{least:f32,most:f32,byte:f32,mip:u32}
+/** How far the world point \`p\` stands from the mesh of \`data\`, by its field: of the mip \`begun\` — the one the ray's last
+ *  sample read —, of a coarser one where the point stands past its band, of a finer one near the surface. Past its volume's
+ *  box, the way to the box, along each axis at its own scale, and the field on the box's face are the sides of a triangle whose angle there is
+ *  square or wider: the third side is no less than the square one's, and no more than their sum. */
+fn reflectionMeshAway(data:DfObjectData,p:vec3f,begun:u32)->ReflectionMeshAway{
  let volume=dfWorldToVolume(data,DfVec3(p,vec3f(0.0)));
+ let outside=length(max(abs(volume)-data.extent,vec3f(0.0))*data.toWorldScale);
  let inside=clamp(volume,-data.extent,data.extent);
- let outside=distance(volume,inside);
- return max(outside,fieldDistanceToMesh(inside,data)-outside)*data.volumeScale;
+ var mip=begun;
+ var asset=dfAssetMip(data.asset,mip);
+ var field=sampleSparseMeshSdf(inside,asset);
+ while(mip>0u&&field>=0.98*(asset.scaleBias.x+asset.scaleBias.y)){
+  mip--;
+  asset=dfAssetMip(data.asset,mip);
+  field=sampleSparseMeshSdf(inside,asset);
+ }
+ let mips=dfAssetMip(data.asset,0u).numMips;
+ while(mip+1u<mips&&abs(field)<=0.25*(asset.scaleBias.x+asset.scaleBias.y)){
+  mip++;
+  asset=dfAssetMip(data.asset,mip);
+  field=sampleSparseMeshSdf(inside,asset);
+ }
+ field*=data.volumeScale;
+ return ReflectionMeshAway(length(vec2f(outside,max(field,0.0))),field+outside,asset.scaleBias.x*data.volumeScale/255.0,mip);
 }
-/** A pane's ray through the meshes the cell \`cell\` lists: \`msdfTraceCell\`'s hit, and whether the ray came so near a mesh that the global field,
- *  which holds it up to \`near\` centimetres (a voxel) thicker, would stop the ray on it. That field's march widens a surface with the way the
- *  ray went: so does the distance a mesh counts as neared at, half that way up to \`near\`. A ray that goes off the wall that carries its pane
- *  outruns it; one along a floor does not. The surface of a mesh is marched only once the ray came that near of it — or so near that the march
- *  would widen it (\`surfaceBias\`) —, from the last point it had not: each stretch of the ray is marched once. A ray whose steps are spent ran
- *  along the mesh, and neared it. */
+/** A pane's ray through the meshes the cell \`cell\` lists: \`msdfTraceCell\`'s hit, and whether the ray came near one of them: within \`near\`
+ *  centimetres of it (a voxel, what the global field holds it thicker by; less than the way the ray went, with which that field's march widens
+ *  a surface), while the ray does not go away from it. It goes away from a mesh as long as it reads farther from it than it ever had: so it
+ *  leaves the wall its pane stands on, at any angle, and any noise of the field. It does not where it reads two bytes nearer than it had — it comes
+ *  back to the mesh, or on another part of it —, nor where it reads no farther over a way that would have told, by two bytes, a ray a degree off
+ *  its surface (\`ALONG_BYTES\`): it runs along a floor. A way too short to tell, or a march whose steps are spent, leaves the ray to the field.
+ *  The surface of a mesh is marched only once the ray came near it — or so near that the march would widen it (\`surfaceBias\`) —, from the
+ *  last point it had not: each stretch of the ray is marched once. */
 fn reflectionPaneTrace(ray:MsdfRay,cell:u32,near:f32)->ReflectionPaneHit{
  var out=ReflectionPaneHit(MsdfHit(ray.maxTrace,0u),false);
  if(cell>=msdf.limits.y){return out;}
@@ -172,22 +201,31 @@ fn reflectionPaneTrace(ray:MsdfRay,cell:u32,near:f32)->ReflectionPaneHit{
   let reach=min(ray.maxTrace,out.hit.distance+bias);
   let a=dfWorldToVolume(data,DfVec3(ray.start,vec3f(0.0)));
   let b=dfWorldToVolume(data,DfVec3(ray.start+ray.dir*reach,vec3f(0.0)));
-  let box=data.extent+vec3f((near+bias)/data.volumeScale);
+  let box=data.extent+vec3f(near+bias)/data.toWorldScale;
   let span=segmentBoxSpan(a,b,-box,box)*reach;
   var time=max(span.x,ray.minTrace);
-  if(!(time<span.y)){continue;}
+  let stride=(span.y-time)/${NEARED_STRIDES};
   var part=ray;
   part.minTrace=time;
   var farthest=0.0;
-  var neared=true;
-  for(var taken=0u;taken<${MESH_TRACE_STEPS}u;taken++){
-   if(time>=span.y){neared=false;break;}
-   let away=reflectionMeshDistance(data,ray.start+ray.dir*time);
-   let within=max(min(0.5*time,near),min(bias,0.5*farthest));
-   if(away<within){break;}
-   farthest=max(farthest,away);
+  var held=-1.0e30;
+  var since=time;
+  var neared=false;
+  var mip=0u;
+  for(var taken=0u;taken<${MESH_TRACE_STEPS}u&&time<span.y;taken++){
+   let away=reflectionMeshAway(data,ray.start+ray.dir*time,mip);
+   mip=away.mip;
+   let within=max(min(time,near),min(bias,0.5*farthest));
+   if(away.most>held+${ALONG_SLOPE}*(time-since)){
+    held=away.most;
+    since=time;
+   }else if(away.most<within&&(away.most<held-${ALONG_FELL}*away.byte||time-since>=${ALONG_BYTES}*away.byte)){
+    neared=true;
+    break;
+   }
+   farthest=max(farthest,away.most);
    part.minTrace=time;
-   time+=max(0.5*(away-within),max(${NEARED_STEP}*within,${NEARED_LEAST}));
+   time+=max(max(away.least-0.5*near,min(away.least,0.5*within)),max(clamp(stride,${NEARED_STEP}*within,within),${NEARED_LEAST}));
   }
   if(!neared){continue;}
   out.neared=true;
@@ -242,8 +280,8 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  // scatter cut its slices (\`msdfSliceSpan\`).
  let cell=msdfCellIndex(vec2u(coord),behind);
  var hit=MsdfHit(traced.maxTrace,0u);
- // A pane's ray that neared no mesh the cell lists is the field's from where the screen left it: what the meshes do not hold, a landscape
- // before the pane, is met. One that came within a voxel of a mesh and missed it is taken up by the field past them, which holds that mesh thicker.
+ // A pane's ray that neared no mesh the cell lists (\`reflectionPaneTrace\`) is the field's from where the screen left it: what the meshes do
+ // not hold, a landscape before the pane, is met. One that neared a mesh and missed it is taken up by the field past them, which holds that mesh thicker.
  var neared=true;
  if(REFLECTION_LAYER==1u){
   let voxel=200.0*max(reflectionView.fieldVoxel,reflectionView.fieldSlope*eye*0.01);
@@ -298,7 +336,7 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  * camera (`viewEyeDistance`; a quarter of the farthest a mesh is traced at, to the whole of it) and with its own distance (the last third of the reach it was looked for in); it answers where the fade is under the pixel's noise: the fresh
  * grid is written whole and the ray's entry in the list of the rays missed is marked answered (`REFLECTION_MESH_ANSWERED`), which the scene stage leaves. A ray it does not answer goes on to the
  * scene stage from where this one left it: its entry holds the distance of the hit it faded out of, or the farthest a ray traces the meshes — never past it for a ray that met none in the band,
- * whose meshes it listed are the near ones alone.
+ * whose meshes it listed are the near ones alone. A pane's ray that came near no mesh (`reflectionPaneTrace`) keeps the distance the screen left it at.
  */
 const traceBlock = () =>
   wgslBlock(
