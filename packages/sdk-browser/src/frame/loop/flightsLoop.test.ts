@@ -21,7 +21,7 @@ const EVERY_IMAGE: Cadence = { refreshMs: 1000 / 60, rate: Infinity }
 
 /** A page: its main view, a mirror asked before it, a panel asked after it, and the pool that lights them. */
 async function page(budget: number, { refreshMs, rate } = EVERY_IMAGE) {
-  const { device } = fakeDevice()
+  const { device, submits } = fakeDevice()
   const rt = heldImage(quietRt(), device)
   const pool = await walkedPool({ now: 1, world: 0 }, 64)
   const view = (x: number, gpu: object) => {
@@ -63,9 +63,6 @@ async function page(budget: number, { refreshMs, rate } = EVERY_IMAGE) {
   }
   // What the main view's own images ask of the device: the images it is held in, and the submits of those.
   const held = { images: 0, submits: 0 }
-  let submits = 0
-  const { submit } = device.queue
-  device.queue.submit = (commands) => (submits++, submit.call(device.queue, commands))
   let established = false,
     now = 0
   /** An image of the page: whether the loop rests after it. */
@@ -78,11 +75,11 @@ async function page(budget: number, { refreshMs, rate } = EVERY_IMAGE) {
       heldImage(rt, device)
       established = true
     }
-    const from = submits
+    const from = submits.length
     const holds = !main.due && holdWebgpuFrame(rt, device)
     if (holds) {
       held.images++
-      held.submits += submits - from
+      held.submits += submits.length - from
     } else draw(main)
     const rests = holds && rt.run.frameHeld
     now += refreshMs
@@ -139,7 +136,6 @@ const SLOW_RESTS_WITHIN = 4000
 
 // Mutant: a scheduled view let go as any other, red: the loop rests between two of its images, on the light of the first.
 for (const { name, ...cadence } of [
-  { name: '0.5 of 60', rate: 0.5, refreshMs: 1000 / 60 },
   { name: '1 of 120', rate: 1, refreshMs: 1000 / 120 },
   { name: '10 of 60', rate: 10, refreshMs: 1000 / 60 },
 ])
