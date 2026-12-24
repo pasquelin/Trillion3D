@@ -20,6 +20,7 @@ import {
   wanted,
 } from '../../../lighting/translucentBounce/settings.ts'
 import { translucentBounceMarkers } from './marker.ts'
+import { newGiState } from './gpu.ts'
 import { volumeRests } from './rest.ts'
 import {
   retireTranslucencyCache,
@@ -123,16 +124,15 @@ function anyStands(rt: WebgpuPagesRuntime) {
 
 /** An image of a view the volume rests in, none of its probes worked, their maps made if they are not. What they hold no longer stands
  *  (`stale`) once the light changed greatly, or past the images a pool keeps a probe nothing reads: `KEEP_IMAGES` in a row of this
- *  view, no other having worked them nor standing on them. */
+ *  view, no other having worked them nor standing on them. None stands on them while their series is open (`working`): a light or a
+ *  placement moved since they were worked. */
 function restCache(rt: WebgpuPagesRuntime, hold: TranslucencyCacheHold, frame: ProbeFrame) {
-  const rest = rt.gpu.translucentBounce?.rest
-  if (rest) {
-    rest.images = rest.since === hold.worked ? rest.images + 1 : 1
-    rest.since = hold.worked
-  }
+  const { rest } = (rt.gpu.translucentBounce ??= newGiState(rt))
+  rest.images = rest.since === hold.worked ? rest.images + 1 : 1
+  rest.since = hold.worked
   if (!hold.probes!.cache.views) trackHeldProbes(rt, hold.probes!, frame)
-  if (rt.bounce.historyLost || (rest && rest.images >= KEEP_IMAGES && !anyStands(rt)))
-    hold.stale = true
+  const stands = !hold.probes!.working && anyStands(rt)
+  if (rt.bounce.historyLost || (rest.images >= KEEP_IMAGES && !stands)) hold.stale = true
 }
 
 /**

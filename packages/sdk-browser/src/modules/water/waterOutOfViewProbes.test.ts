@@ -109,6 +109,24 @@ test('a view that stands over the water keeps its probes, however long another l
   })
 })
 
+test('a view drawn once stands on its probes until the light moves, by however small a step', async () => {
+  await over([water], AWAY, async (session) => {
+    const { rt } = session,
+      side = await beside(session)
+    for (let k = 0; k < 3; k++) {
+      renderWebgpuView(rt, side, eye(FRONT), 0)
+      await commandsUnder(session, AWAY)
+    }
+    const given = givenBack(session)
+    for (let k = 1; k <= LONG; k++) {
+      rt.lights.store.set(SUN.id, { intensity: SUN.intensity * 1.2 ** k })
+      await commandsUnder(session, AWAY)
+    }
+    await commandsUnder(session, FRONT)
+    assert.equal(given.times, 1)
+  })
+})
+
 /** The cost an image of the volume's own probes may spend. */
 const budgetOf = ({ rt }: Session) =>
   translucentBounceSettings(rt).translucentBounceProbeCacheNumProbesToTraceBudget * POOL_COST.normal
@@ -142,6 +160,15 @@ test('the exposure the light is kept under moved during a rest: the return makes
       // The parameters are written where they move: an image that gives none back stands between two returns.
       assert.deepEqual(await roomsUnder(session, FRONT), [])
     }
+  })
+})
+
+test('a full update forced every image is one in the image of a return too', async () => {
+  await over([water], FRONT, async (session) => {
+    await commandsUnder(session, AWAY)
+    write(session, { viewProbeCacheForceFullUpdate: true })
+    await commandsUnder(session, AWAY)
+    assert.deepEqual(await roomsUnder(session, FRONT), [0xffffffff])
   })
 })
 
