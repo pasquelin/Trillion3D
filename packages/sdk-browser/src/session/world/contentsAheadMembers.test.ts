@@ -103,3 +103,18 @@ test('the meshes counted are those the scene holds, and the resolve counts on fr
   ])
   contents.cuts.dispose()
 })
+
+// Mutant: a count of none never said, red: the scene is empty and the page still reads 0 / 2.
+test('a scene emptied before the code arrives says once that no mesh is waited for', async () => {
+  const meshes = [box(1), box(2)],
+    world = ahead(meshes),
+    said: number[][] = []
+  world.code.cut((completed, total) => said.push([completed, total]))
+  changed(world, () => meshes.forEach((mesh) => world.scene.remove(mesh)))
+  world.code.cut()
+  assert.deepEqual(said, [
+    [0, 2],
+    [0, 0],
+  ])
+  world.contents.dispose()
+})

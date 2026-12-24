@@ -17,7 +17,7 @@ import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import { ListedSet, heldContents, readAgain, stays, type Counted } from './contentsHeld.ts'
-import { take, takeAhead, takePending } from './contentsHeld.ts'
+import { dropAllAhead, take, takeAhead, takePending } from './contentsHeld.ts'
 import type { HeldContents } from './contentsHeld.ts'
 import { modelTarget, worldPlacedTargets } from './models/placedTargets.ts'
 import { worldAssemblies } from './worldAssemblies.ts'
@@ -379,6 +379,7 @@ function forget(state: ContentsState, mesh: Mesh) {
 /** The world is gone: the surfaces and textures it built are given back, and what it owes the
  *  models destroyed it still drew. */
 function dispose(state: ContentsState) {
+  dropAllAhead(state)
   state.materials.dispose()
   state.watch.dispose()
   for (const model of state.destroyed) letModelGo(state, model)
