@@ -138,6 +138,11 @@ fn spPairOf(atlas:vec2u,k:u32)->vec4f{
  *  that to the one hit the two name, if any. */
 const NO_HIT = 'const SP_NO_HIT:f32=-2.0;\n'
 
+/** Whether the texel is a hole its neighbours fill: under the horizon at this image, no pixel asks it. Every neighbour's texel that is asked counts in
+ *  full in the mean, the one no ray fell in at nothing, whatever the angle takes from the light of the others: a mean over the texels a ray
+ *  fell in alone filled the hole at the weight of their rays (#1663: a small lamp near a wall's horizon lit it a third more). */
+const HOLE_FILLED = ' let hole=hit<0.0&&hit!=SP_NO_HIT;\n'
+
 /** What a neighbour's probe gives a texel (`spGatherNeighbour`): by the angle to its hit beside
  *  the pair's weight, and its extra ambient occlusion where the probes keep one (`extraAo`). */
 const spGatherNeighbourWgsl = (extraAo: boolean, guided: boolean) =>
@@ -154,14 +159,14 @@ fn spGatherNeighbour(tile:vec2i,t:vec2u,own:SpProbe,direction:vec3f,hit:f32,rela
  let keptHit=spHitFromCode(kept.w);
  if(keptHit<0.0){return none;}
  var weight=pair.w;
- if(!relax${guided ? '&&(hit!=SP_NO_HIT||kept.w>SP_ASKED_CODE)' : ''}){
+${guided ? HOLE_FILLED : ''} if(!relax${guided ? '&&(hit>=0.0||kept.w>SP_ASKED_CODE)' : ''}){
   let reach=${guided ? 'select(hit,select(keptHit,min(keptHit,hit),hit>=0.0),kept.w>SP_ASKED_CODE)' : 'select(keptHit,min(keptHit,hit),hit>=0.0)'};
   let toHit=pair.xyz+direction*reach-own.P;
   let angle=fastAcos(dot(toHit,direction)/max(length(toHit),1e-6));
   weight=pair.w*(1.0-saturate(angle/sp.spatial.y));
  }
  ${extraAo ? 'let ao=textureLoad(aoIn,vec2i(atlas*SP_GATHER+t),0).r*weight;' : 'let ao=0.0;'}
- return SpNeighbour(vec4f(kept.rgb*weight,weight),ao);
+ return SpNeighbour(vec4f(kept.rgb*weight,${guided ? 'select(weight,pair.w,hole)' : 'weight'}),ao);
 }`
 
 /** What a neighbour's probe gives a texel, weighed by its depth and by the angle to the texel's hit, or, relaxed for a probe that moves, by

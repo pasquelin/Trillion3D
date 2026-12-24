@@ -6,6 +6,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LIGHT, PDF, RAYS, asked, guidedProbe } from './guidedRays.fixture.ts'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { equalAreaDecode as decodeWgsl } from '../../../../../math/src/wgsl/octahedral.ts'
+import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
+import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import { raysShader } from './importanceWgsl.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
@@ -86,4 +90,42 @@ test('a word of no weight weighs one, as every ray did before the guided rays; n
   )
   // Off: a ray's light held to the most a ray adds, as before.
   assert.deepEqual(probe.spRayLight([20, 5, 1], 1, 1), [10, 2.5, 0.5])
+})
+
+test('under a white sky a flat probe reads one, whatever way it faces, whichever number the noise gives, its ends included', () => {
+  const { equalAreaDecode } = shaderRun<{ equalAreaDecode: (uv: number[]) => number[] }>(
+    wgslModule(decodeWgsl),
+    ['equalAreaDecode'],
+    {},
+  )
+  const random = mulberry32(1663)
+  for (let k = 0; k < 24; k++) {
+    // A face any way up: the cosine of each texel's direction, none asked under it; the last image's light all in one texel or even.
+    const [z, turn, lamp] = [random() * 2 - 1, random() * 2 * Math.PI, Math.floor(random() * RAYS)]
+    const r = Math.sqrt(1 - z * z)
+    const N = [r * Math.cos(turn), r * Math.sin(turn), z]
+    const noise = [random(), random()]
+    const pdf = Array.from({ length: RAYS }, (_, t) => {
+      const d = equalAreaDecode([((t % 8) + noise[0]!) / 8, (Math.floor(t / 8) + noise[1]!) / 8])
+      const cosine = d[0]! * N[0]! + d[1]! * N[1]! + d[2]! * N[2]!
+      if (cosine < 0) return -1
+      return Math.max((cosine / Math.PI) * (k % 2 ? 1 : t === lamp ? 60 : 0.02), 0.005)
+    })
+    const probe = guidedProbe(pdf, 1e6)
+    const wanted = pdf.filter((p) => p > 0).length
+    const sum = new Array<number>(RAYS).fill(0)
+    for (let step = 0; step < 256; step++) {
+      const { value, added } = probe.image(32, step / 255, () => 1)
+      const of = `probe ${k}, noise ${step}/255`
+      value.forEach((light, t) => {
+        assert.ok(pdf[t]! > 0 || light === 0, `${of}: light in the texel ${t} no pixel asks`)
+        sum[t]! += light / 256
+      })
+      // The even share alone holds a ray's weight: four texels asked for each of its rays.
+      const most = maxOf(added)
+      assert.ok(most <= (4 * wanted) / 32 + 1e-4, `${of}: a ray of ${most}`)
+    }
+    const read = sum.reduce((a, b) => a + b, 0) / wanted
+    assert.ok(Math.abs(read - 1) < 0.01, `probe ${k} reads ${read}`)
+  }
 })
