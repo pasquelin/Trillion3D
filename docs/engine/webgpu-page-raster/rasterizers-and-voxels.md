@@ -109,8 +109,8 @@ from after each pass; the last, once both depths are down, into the identifiers 
 read; a full-screen draw writes the scene's depth attachment from that level (a compute pass cannot).
 
 A still view that a measurement forces to draw again cuts once, in one pass, then encodes no cut
-(`frame/render/cutRest.ts`, `geometry/dag/cutStands.ts`), where its last cut's occlusion hid
-nothing. That cut widens its planes past the jitter
+(`frame/render/cutRest.ts`, `geometry/dag/cutStands.ts`), where its last cut tested the
+occlusion and it hid nothing, or where the host asks for no occlusion. That cut widens its planes past the jitter
 and keeps every box in the frustum, so its list serves every image of the view. The next images
 draw the list it left. The cut runs again when the view, a pose, a page, a table, a cluster's
 measured edge or the raster's choices change, or when the image that carried it is dropped.
