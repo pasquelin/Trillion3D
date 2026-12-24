@@ -84,8 +84,11 @@ async function walk(seed: number, runs: number) {
     for (const pool of pools) pool.changed()
     for (const view of views) view.reason = true
     const kind = pick(5)
-    for (const { pool } of pools)
-      kind < 2 ? pool.restart() : kind < 4 ? pool.inputsMoved() : pool.discard()
+    for (const { pool } of pools) {
+      if (kind < 2) pool.restart()
+      else if (kind < 4) pool.inputsMoved()
+      else pool.discard()
+    }
   }
   const go = (view: Walker, moved: boolean) => {
     view.reason = true
