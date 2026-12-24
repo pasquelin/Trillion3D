@@ -3,8 +3,9 @@
 // first image drawn read before any other, with the one held after it; then away and back. `longTurn`: the return after a long look away,
 // under a bounced light the water scatters. `cost`: the passes of the view without the
 // water and the GPU's time of them, the water in the scene and taken out of it, round after round.
-import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
+import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
+import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { TRANSLUCENT_BOUNCE_PASS } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
@@ -88,11 +89,11 @@ const middleOf = (pixels: readonly number[]) =>
     return (at & 3) < 3 && x >= 80 && x < 240 && y >= 60 && y < 180
   })
 
-/** Returns to a water that scatters the bounced light of a sunlit floor and walls, each after `LONG` drawn images away: the first image
+/** Returns to a water that scatters the bounced light of a bright panel over it, each after `LONG` drawn images away: the first image
  *  and the one held after it. `kept`: a pane out of both views keeps the light volume made all along, as were the water in view. */
 async function returnsAfterLong(kept: boolean) {
   const watch = watchDevices(() => false)
-  const { world, canvas, ready } = flatWorld('#203040', { renderScale: 1 }, [320, 240])
+  const { world, canvas, ready } = flatWorld('#000000', { renderScale: 1 }, [320, 240])
   ;(canvas as unknown as { readable: boolean }).readable = true
   const place = (look: typeof AWAY, aside = 0) => {
     world.camera.position.set(look.eye[0]!, look.eye[1]!, look.eye[2]! + aside)
@@ -104,17 +105,19 @@ async function returnsAfterLong(kept: boolean) {
     await ready
     world.thinWater = STILL
     world.bounce = true
-    const paint = (color: [number, number, number]) =>
-      material.meshStandard({ color, roughness: 1 })
     const water = flat(12, 12, [14, 2, 0], waterMaterial([0.0005, 0.0005, 0.0005], 1.33, 0.02))
-    const wall = flat(80, 20, [24, 8, 0], paint([0.8, 0.3, 0.1]))
-    wall.rotation.set(0, -HALF_PI, 0)
-    world.scene.add(
-      light.directional({ intensity: 3, position: [-6, 8, 0] }),
-      flat(80, 80, [0, 0, 0], paint([0.6, 0.5, 0.4])),
-      wall,
-      water,
+    const floor = object.mesh(
+      geometry.box(80, 0.2, 80),
+      material.meshStandard({ color: 0x9a9a9a, roughness: 1 }),
     )
+    const panel = object.mesh(
+      geometry.box(10, 0.2, 10),
+      material.meshStandard({ color: 0x000000, emissive: 0xffffff, emissiveIntensity: 8 }),
+    )
+    floor.position.set(0, -0.1, 0)
+    // Over the water, past the top of the image: no lamp nor sun, all the water shows comes by the bounce.
+    panel.position.set(14, 11, 0)
+    world.scene.add(floor, panel, water)
     if (kept)
       world.scene.add(
         flat(1, 1, [0, 60, 0], material.meshStandard({ transparent: true, opacity: 0.5 })),
