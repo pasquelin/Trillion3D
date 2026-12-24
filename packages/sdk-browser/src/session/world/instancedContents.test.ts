@@ -14,7 +14,7 @@ import type { Batch } from './batches.ts'
 import { createWorldContents } from './contents.ts'
 import { contentsLinked } from './contentsLinked.fixture.ts'
 import type { ModelSession } from './models/modelJoin.ts'
-import { noModels } from './models/models.fixture.ts'
+import { noModels, rowAt } from './models/models.fixture.ts'
 
 test('the opening writes every placement; one written after reaches its row by the next frame', async () => {
   const scene = object.group()
@@ -116,7 +116,7 @@ test('nodes gone, moved and back in one turn are drawn where they stand, each in
   await frame()
   const x = (of: typeof mesh, at = 0) => {
     const { batch, row } = contents.seats.get(of)!
-    return batch.rows!.matrices[(row + at) * 16 + 12]
+    return rowAt(batch.rows!, row + at)[0]
   }
   assert.deepEqual([x(mesh), x(trees), x(trees, 1)], [7, 0, 9])
   assert.equal(contents.poses.pending, false, 'nothing left to write')

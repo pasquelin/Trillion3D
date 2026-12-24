@@ -8,7 +8,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { gcOf } from '../../../../math/src/collector.fixture.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { linkedScene } from './linkedScene.fixture.ts'
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
 
@@ -140,10 +140,11 @@ for (const from of Object.keys(DOMAINS) as Domain[])
         (Object.keys(kept) as Domain[]).filter((domain) => kept[domain].has(mesh)),
         [to],
       )
-      const drawn = [from, to].map((domain) => domain === 'surface')
+      const was = from === 'surface',
+        is = to === 'surface'
       assert.deepEqual(
         [added, moved, removed].map((list) => list.length),
-        [!drawn[0] && drawn[1], drawn[0] && drawn[1], drawn[0] && !drawn[1]].map(Number),
+        [is && !was, was && is, was && !is].map(Number),
       )
       assert.equal(members.pending, false, 'nothing left to read')
     })
@@ -164,7 +165,6 @@ test('only the nodes that came back are read again, and one that left again is n
 
 test('a mesh that came back in one turn, then left, is held by nothing of the members (#1787)', async () => {
   const { scene, members } = world()
-  const gc = gcOf()
   const ref = (() => {
     const mesh = box()
     scene.add(mesh)
@@ -179,10 +179,6 @@ test('a mesh that came back in one turn, then left, is held by nothing of the me
     members.take()
     return new WeakRef(mesh)
   })()
-  for (let turn = 0; turn < 20 && ref.deref(); turn++) {
-    await new Promise((done) => setImmediate(done))
-    gc()
-  }
-  assert.equal(ref.deref() === undefined, true)
+  assert.ok(await collectUntil(() => !ref.deref()), 'the mesh let go')
   assert.equal(members.meshes.size, 0)
 })

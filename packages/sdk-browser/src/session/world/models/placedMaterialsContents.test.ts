@@ -102,8 +102,7 @@ test('a placement removed, dressed and added back in one turn wears its dress (#
   const { scene, second, contents } = await dressedScene()
   const { link } = linkOf(contents)
   scene.traverse((node) => (node._link = link))
-  const variants = () =>
-    contents.models.drawsOf(second).rowed.filter((source) => (source as ModelMeshSource).base)
+  const variants = () => contents.models.drawsOf(second).variants
   const before = variants().length
   scene.remove(second)
   second.setMaterial('trim', material.meshStandard({ color: 0x0000ff }))
