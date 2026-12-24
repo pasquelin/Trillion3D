@@ -3,6 +3,7 @@
 // is made; the proof asserts the list is empty.
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { onGrantedDevices } from './grantedDevices.ts'
+import { aMillisecond } from '../turns.ts'
 
 /** What the devices granted since a call of `listenToWorldDevices` raise and make. */
 type WorldSink = {
@@ -33,7 +34,7 @@ export async function listenToWorldDevices() {
     ),
   )
   // The errors the work raised are dispatched as tasks of their own: one task more lets them in.
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  await aMillisecond()
   const hooked = current !== undefined
   current = { errors: [], made: new Map(), textures: new Map() }
   if (hooked) return current

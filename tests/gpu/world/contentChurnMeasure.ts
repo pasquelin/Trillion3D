@@ -4,6 +4,8 @@
 // (`gpuFrameMs`), the compactions of the session's ranks the round saw (`layout.ranksEpoch`), and the
 // roots let go for good the ranks still hold once it ended (`layout.rootsLeft`).
 import { performance } from 'node:perf_hooks'
+import { mean, spread } from '../../../packages/math/src/scalar/quantile.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 
@@ -51,12 +53,6 @@ export function roundTimer(world: Renders, runtime: () => WebgpuPagesRuntime | u
   }
 }
 
-/** The value at fraction `q` of `values` sorted (nearest rank). */
-const quantile = (values: readonly number[], q: number) => {
-  const sorted = [...values].sort((a, b) => a - b)
-  return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0
-}
-
 /** What a rule's rounds weigh, the proof's table: the device's peak, its plateau after each
  *  compaction, the compactions per hundred rounds, the main thread's time a round (p50, p95), and
  *  the slowest frame of a round that compacted, on the main thread and on the device, beside the
@@ -65,23 +61,13 @@ export function weighed(reads: readonly ({ gpu: number } & RoundTimes)[]) {
   const compacted = reads.filter((read) => read.compactions > 0),
     calm = reads.filter((read) => read.compactions === 0)
   const worst = (list: typeof reads, key: 'worstFrame' | 'worstGpu') =>
-    list.reduce((top, read) => Math.max(top, read[key]), 0)
+    Math.max(0, maxOf(list.map((read) => read[key])))
   return {
     rounds: reads.length,
-    peak: reads.reduce((top, read) => Math.max(top, read.gpu), 0),
+    peak: maxOf(reads.map((read) => read.gpu)),
     plateaus: compacted.map((read) => read.gpu),
-    compactionsPer100:
-      (100 * reads.reduce((sum, read) => sum + read.compactions, 0)) / reads.length,
-    activeMs: {
-      p50: quantile(
-        reads.map((read) => read.active),
-        0.5,
-      ),
-      p95: quantile(
-        reads.map((read) => read.active),
-        0.95,
-      ),
-    },
+    compactionsPer100: 100 * mean(reads.map((read) => read.compactions)),
+    activeMs: spread(reads.map((read) => read.active)),
     worstFrameMs: { compacting: worst(compacted, 'worstFrame'), calm: worst(calm, 'worstFrame') },
     worstGpuMs: { compacting: worst(compacted, 'worstGpu'), calm: worst(calm, 'worstGpu') },
   }

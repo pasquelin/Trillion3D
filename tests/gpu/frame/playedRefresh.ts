@@ -10,6 +10,7 @@ import {
 } from '../../../packages/sdk-browser/src/frame/paceGridQueue.fixture.ts'
 import { awaitsSlot, holdsImage } from '../../../packages/sdk-browser/src/frame/loop/slot.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
+import { stepUntil, turns } from '../../kit/turns.ts'
 import { REFRESH } from './playedDisplay.ts'
 import type { playQueue, watchSubmits } from './playedQueue.ts'
 
@@ -74,8 +75,7 @@ export async function playRefresh<T extends Read & { gpu: number; answer: number
   const handed = watch.elapsed()
   // A tick that put an image on the canvas draws its frame in a task of its own, once the rendering
   // update after the callbacks showed that image (`frameScheduler.ts` `framesApart`): waited for.
-  for (let turn = 0; turn < APART_TURNS && runtime?.run.slotPut && !drawnOf(); turn++)
-    await new Promise((done) => setImmediate(done))
+  await stepUntil(() => !runtime?.run.slotPut || drawnOf(), APART_TURNS, turns, 1)
   const heard = watch.end(runtime?.run.gpuFramesInFlight ?? 0, handed),
     drawn = drawnOf()
   clock.idle((k + 1) * REFRESH)

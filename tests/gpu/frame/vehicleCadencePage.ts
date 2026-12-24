@@ -205,8 +205,8 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       const clock = (opened.clock = playClock())
       for (k = 0; k < (first.at ?? 0) + OPENING; k++) {
         const under = (first.at ?? Infinity) + played.UNDER_WAY,
-          judged = images.handedFrom(under, (frame) => frame.timer !== null)
-        if (k - (first.at ?? k) >= refreshes && judged >= played.JUDGED) break
+          placed = images.handedFrom(under, (frame) => frame.timer !== null)
+        if (k - (first.at ?? k) >= refreshes && placed >= played.JUDGED) break
         if (display.waiting && images.free(k)) {
           last.frame = undefined
           const parts = { clock, display, watch, images, runtime: runtime(), device }
