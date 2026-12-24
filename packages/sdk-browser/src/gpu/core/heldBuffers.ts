@@ -6,7 +6,7 @@ import { gpuDeviceLedgerOf } from './deviceLedger.ts'
 
 /** `buffer` declared to the device's ledger as held by design while it sits in a hold (`held`),
  *  its taker's once taken out. */
-function declared(device: GPUDevice, buffer: GPUBuffer, held = true) {
+export function declared(device: GPUDevice, buffer: GPUBuffer, held = true) {
   gpuDeviceLedgerOf(device)?.declareHeld(buffer, held)
   return buffer
 }
