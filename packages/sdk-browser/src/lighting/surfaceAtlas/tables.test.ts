@@ -182,3 +182,16 @@ test('an imprint’s record carries the clock its mesh imprints last moved at: a
   setPlacement(cache, 0, { world: at(3), imprints })
   assert.deepEqual(sent(), clock(7), 'told again where it stands at clock 9')
 })
+
+// Mutant: the tables destroyed at once when the cache is let go (`release`, in the middle of an image).
+test('the tables let go in the middle of an image are destroyed once it is submitted, never before', () => {
+  const { gpu, tables, image } = madeTables()
+  const one = image()
+  one.update()
+  const buffer = tables.buffer!
+  tables.dispose()
+  assert.equal(tables.buffer, undefined, 'none to bind from then on')
+  assert.ok(!gpu.destroyed.includes(buffer as never), 'alive while the image may still bind it')
+  one.submit()
+  assert.ok(gpu.destroyed.includes(buffer as never), 'destroyed once it is submitted')
+})

@@ -481,10 +481,13 @@ export function createSurfaceTables(device: GPUDevice) {
         shown()
       }
     },
+    /** Gives the buffer and its staging back, retired: the cache is let go in the middle of an image (`release`, `frame.ts`), whose
+     *  passes encoded before it may bind the tables — destroyed at once, the image's submit named a destroyed buffer and the device was
+     *  lost. They go once that image is submitted, as the atlases' do. */
     dispose() {
-      state.buffer?.destroy()
+      if (state.buffer) retire(state.device, state.buffer)
       state.buffer = undefined
-      state.staging?.destroy()
+      if (state.staging) retire(state.device, state.staging)
       state.staging = state.stagedFor = undefined
       source.cache = undefined as unknown as SurfaceAtlas
       shown()
