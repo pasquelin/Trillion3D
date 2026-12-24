@@ -17,6 +17,8 @@ export type BundleFile = { source: string; mappings: string }
 
 /** An import statement as esbuild writes them, at a file's head: a chunk's names, or a bare one. */
 const HEAD_IMPORT = /import(?:\{([^{}]*)\}from)?"\.\/([^"]+)";/y
+/** A file named past the head: an import, or an export from another file, `HEAD_IMPORT` did not read. */
+const LATER_IMPORT = /\bfrom\s*["']\.\/([^"']+)["']/g
 /** The export clause as esbuild writes it: one, a file's last statement. */
 const LAST_EXPORT = /export\{([^{}]*)\};(?=\n(?:\/\/# sourceMappingURL=[^\n]*\n?)?$)/
 
@@ -102,17 +104,23 @@ function reExporting(source: string, { imports, end }: ReturnType<typeof headOf>
  * `files`, the bundle's by name, with each symbol a chunk of `shared` exports named as its code
  * names it, in the chunk and in every file that imports it. `shared` are chunks made of what others
  * share alone, which only those files import: a family's own chunk, whose names a page reads from
- * its dynamic import, keeps them.
+ * its dynamic import, keeps them. An import or an export written in a form not read here is refused:
+ * its file would ask a chunk for a name it no longer has.
  */
 export function namedOnce(files: ReadonlyMap<string, BundleFile>, shared: ReadonlySet<string>) {
   const own = new Map<string, Map<string, string>>()
   for (const [name, { source }] of files) {
     const exported = shared.has(name) ? LAST_EXPORT.exec(source) : null
+    if (!exported && shared.has(name) && source.includes('export{'))
+      throw new Error(`the bundle's ${name}: its export is not read`)
     if (exported) own.set(name, new Map(pairsOf(exported[1]).map(([local, as]) => [as, local])))
   }
   return new Map(
     [...files].map(([name, { source, mappings }]) => {
       const { imports, end } = headOf(source)
+      for (const [, from] of source.slice(end).matchAll(LATER_IMPORT))
+        if (own.has(from))
+          throw new Error(`the bundle's ${name}: its import of ${from} is not read`)
       const renamed = imports.map(({ from, pairs }) => ({
         from,
         pairs: pairs.map(([as, local]) => [own.get(from)?.get(as) ?? as, local] as const),

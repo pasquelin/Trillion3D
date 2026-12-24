@@ -8,7 +8,8 @@ export const RENAMED_MODULE = 'sdk-core/src/contracts/renamedNames.js'
 
 /** The table's literal in that module: pairs of names, and comment lines. */
 const TABLE = /(\bkey: )\{\n([^{}]*)\}/
-const PAIR = /([A-Za-z]\w*):\s*'([A-Za-z]\w*)',?/g
+/** No `_` in a name: it holds the changed words' place (`changeOf`). */
+const PAIR = /\b([A-Za-z][A-Za-z\d]*):\s*'([A-Za-z][A-Za-z\d]*)',?/g
 const COMMENT_LINE = /^\s*\/\/.*$/gm
 
 /** The words of a name in camel case: each capital starts one. */
