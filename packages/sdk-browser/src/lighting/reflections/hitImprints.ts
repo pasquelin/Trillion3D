@@ -109,8 +109,10 @@ function createRootRanks() {
   return {
     ranked,
     rankOf: (root: TrackedRoot) => ranks.get(root),
-    /** The instance of each root of `roots`, read again; with no placement to tell (`placed` false), none is kept. */
+    /** The instance of each root of `roots`, read again only when the list changed; with no placement to tell (`placed` false,
+     *  the same at each call of a table), none is kept. */
     rank(roots: readonly TrackedRoot[], index: number, placed: boolean) {
+      if (ranked(roots, index)) return
       rankedRoots = new WeakRef(roots)
       rankedCount = roots.length
       rankedIndex = index
@@ -123,7 +125,8 @@ function createRootRanks() {
 /** The placements of a session whose cache holds none a hit can read: the table then says the stand-ins' poses alone. */
 const NO_PLACEMENTS = { version: 0, rootsOf: (): readonly TrackedRoot[] => [] }
 
-/** The table from the grid's objects to the cache's placements (`hitInstances.ts`) on `device`. */
+/** The table from the grid's objects to the cache's placements (`hitInstances.ts`) on `device`: of a cache at each image, or of
+ *  none at each. */
 function createInstanceTable(device: GPUDevice) {
   let table: InstanceTable | undefined
   /** The placements the table was last written of, and their version then. */
@@ -180,6 +183,9 @@ function createInstanceTable(device: GPUDevice) {
 export function createHitImprints(device: GPUDevice) {
   let stand: ReturnType<typeof createStandIns> | undefined
   const instances = createInstanceTable(device)
+  /** The stand-ins' table, made by the first image that asks it: apart from the cache's, which another caller of the same image,
+   *  of another format of the light, may read. */
+  let standInstances: ReturnType<typeof createInstanceTable> | undefined
   /** What the image binds where the cache is made: written in place each image. */
   const current = {} as HitRecord
   return {
@@ -188,7 +194,10 @@ export function createHitImprints(device: GPUDevice) {
       stand ??= createStandIns(device)
       const state = readableCache(rt)
       if (!state || state.atlases!.light !== light)
-        return stand.resources(light, instances.update(rt, undefined))
+        return stand.resources(
+          light,
+          (standInstances ??= createInstanceTable(device)).update(rt, undefined),
+        )
       const { physical } = state.atlases!
       // Only the main view writes the cache's feedback (`feedbackBuffer.ts`).
       const main = rt.views.active === rt.views.main
@@ -210,7 +219,9 @@ export function createHitImprints(device: GPUDevice) {
     dispose() {
       stand?.dispose()
       instances.dispose()
+      standInstances?.dispose()
       stand = undefined
+      standInstances = undefined
     },
   }
 }
