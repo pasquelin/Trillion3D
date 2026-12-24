@@ -28,7 +28,7 @@ test("the front layer's grids are given back a texel, retired, their bytes taken
   assert.deepEqual(layer.grids.pixels, [1, 1], 'a texel again')
   assert.equal(
     counted - bytes.targetBytes,
-    gridBytes(8, 4) - gridBytes(1, 1),
+    gridBytes(8, 4, true, false) - gridBytes(1, 1, true, false),
     'its bytes taken off',
   )
   const textures = grown.textures as unknown[]

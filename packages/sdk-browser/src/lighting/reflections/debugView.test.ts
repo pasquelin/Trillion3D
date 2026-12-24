@@ -11,7 +11,7 @@ import { REFLECTION_DEBUG_WGSL, REFLECTION_FRONT_DEBUG_WGSL } from './debugViewW
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { turns, stepUntil } from '../../../../../tests/kit/turns.ts'
 import { valid } from '../../gpu/core/wgslNames.fixture.ts'
-import { createFrontGrids, createReflectionGrids } from './grids.ts'
+import { createReflectionGrids } from './grids.ts'
 import { encodeReflectionDebug } from './debugView.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 
@@ -121,7 +121,7 @@ async function drawnViews(diagnostic: string, front: boolean) {
         uniform: uniform(1024),
         traced: { peekGrids: () => grids, grids, inputs: surface(), trace: { parity: 0 } },
         frame: { front: front ? {} : undefined },
-        front: { grids: createFrontGrids(device, 'front', [8, 4]), views: surface() },
+        front: { grids: createReflectionGrids(device, 'front', [8, 4]), views: surface() },
       },
     },
   } as never
