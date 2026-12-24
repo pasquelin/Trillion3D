@@ -87,11 +87,22 @@ const RUNS: Record<string, Record<string, unknown>> = {
   'guided free': { ...GUIDED, ...FREE },
   both: { ...AMORTIZED, ...GUIDED },
 }
-/** Frames drawn before any is read, then those read: a turn of the eight directions at the longest period. */
-const WARM = 40
-const READ = 80
+/** The two ways a probe draws its rays, held by no most: a probe every eight pixels, sixty-four directions a texel, so that a small lamp stands
+ *  in many of them. Without the filter between probes, then with it. */
+const DENSE = { ...FREE, viewProbeDownsampleFactor: 8 }
+const APART = { ...DENSE, viewProbeSpatialFilter: false }
+const EVERY = { ...GUIDED, viewProbeGuidedRayShare: 1 }
+const UNHELD_RUNS: Record<string, Record<string, unknown>> = {
+  'off, no filter': APART,
+  'guided, no filter': { ...APART, ...GUIDED },
+  'guided every ray, no filter': { ...APART, ...EVERY },
+  'off, filter': DENSE,
+  'guided, filter': { ...DENSE, ...GUIDED },
+  'guided every ray, filter': { ...DENSE, ...EVERY },
+}
 
-async function drawnWith(options: Record<string, unknown>) {
+/** The world drawn with the probes' settings `options`, `read` frames of it read after `warm` others. */
+async function drawnWith(options: Record<string, unknown>, read: number, warm: number) {
   const lit = await openWorld(undefined, lampWorld(true), options)
   const { device, engine, pipeline } = await heldReading(lit, KERNEL)
   const stages = device.createComputePipeline(
@@ -110,10 +121,10 @@ async function drawnWith(options: Record<string, unknown>) {
     fresh: number[] = [],
     kept: number[] = []
   let shape = ''
-  for (let frame = 0, shown = 0; shown < WARM + READ && frame < 4 * (WARM + READ); frame++) {
+  for (let frame = 0, shown = 0; shown < warm + read && frame < 4 * (warm + read); frame++) {
     lit.world.render()
     await engine.flush({ image: false })
-    if (!DRAWN.has(lit.frames.at(-1)!.shown ?? '') || ++shown <= WARM) continue
+    if (!DRAWN.has(lit.frames.at(-1)!.shown ?? '') || ++shown <= warm) continue
     const rt = lit.runtime()!
     const { viewProbes: v } = rt.gpu
     if (!v?.indirect || !v.image) continue
@@ -134,7 +145,7 @@ async function drawnWith(options: Record<string, unknown>) {
           r.radiance,
           r.hit,
           r.unfiltered ?? r.gather[0],
-          r.gather[exact ? 0 : 1],
+          r.gather[exact || options.viewProbeSpatialFilter === false ? 0 : 1],
           rule,
         ],
       },
@@ -165,11 +176,20 @@ async function drawnWith(options: Record<string, unknown>) {
     fresh: mean(fresh),
     kept: mean(kept),
     halves: [mean(kept.slice(0, half)), mean(kept.slice(half))],
+    /** Each probe's light the filter left, over the frames. */
+    byProbe: probes[0]!.map((_, p) => mean(probes.map((rows) => rows[p]![6]!))),
   }
 }
 
-export async function run() {
+async function drawn(settings: typeof RUNS, read: number, warm: number) {
   const runs: Record<string, Awaited<ReturnType<typeof drawnWith>>> = {}
-  for (const [name, options] of Object.entries(RUNS)) runs[name] = await drawnWith(options)
+  for (const [name, options] of Object.entries(settings))
+    runs[name] = await drawnWith(options, read, warm)
   return { runs }
 }
+export type Stages = Awaited<ReturnType<typeof drawn>>
+
+/** Each share as a page asks it: a turn of the eight directions at the longest period. */
+export const run = () => drawn(RUNS, 80, 40)
+/** The guided rays beside the plain ones, held by no most: a turn of the sixty-four directions. */
+export const unheld = () => drawn(UNHELD_RUNS, 64, 24)

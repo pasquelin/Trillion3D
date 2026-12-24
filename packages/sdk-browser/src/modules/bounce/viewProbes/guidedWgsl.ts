@@ -64,33 +64,42 @@ fn spGuidedCdf(sums:vec2f,total:vec2f)->f32{
  if(total.x<=0.0){return sums.y/total.y;}
  return (1.0-SP_GUIDED_EVEN)*sums.x/total.x+SP_GUIDED_EVEN*sums.y/total.y;
 }
+/** The most the strata's offset is: under one. */
+const SP_GUIDED_XI_MOST:f32=0.999;
+/** Whether a pixel asks the texel \`t\`: the counts are whole numbers, their sums exact. */
+fn spGuidedAsked(t:u32)->bool{return guidedSums[t].y>select(0.0,guidedSums[max(t,1u)-1u].y,t>0u);}
 /** The ray word of the guided ray \`lane\` (\`spGuidedScan\` done), \`count\` of them, the strata offset by \`xi\`, with the bit that says
  *  whether the texel of the lane is asked (\`SP_RAY_ASKED\`): the composite counts it gathered, at zero where no ray fell in it. */
 fn spGuidedRay(lane:u32,count:u32,xi:f32)->u32{
- let own=guidedSums[lane].y-select(0.0,guidedSums[max(lane,1u)-1u].y,lane>0u);
- return spGuidedDraw(lane,count,xi)|select(0u,SP_RAY_ASKED,own>0.0);
+ return spGuidedDraw(lane,count,xi)|select(0u,SP_RAY_ASKED,spGuidedAsked(lane));
 }
 /** The word of the guided ray \`lane\` alone, what it draws (\`spGuidedRay\`). */
 fn spGuidedDraw(lane:u32,count:u32,xi:f32)->u32{
  let total=guidedSums[SP_RAYS-1u];
  if(lane>=count||total.y<=0.0){return SP_RAY_NONE;}
- let u=(f32(lane)+xi)/f32(count);
+ // The noise's highest number is one, its stratum's end: past the last texel asked, on none.
+ let offset=min(xi,SP_GUIDED_XI_MOST);
+ let u=(f32(lane)+offset)/f32(count);
  var lo=0u;
  var hi=SP_RAYS-1u;
  while(lo<hi){
   let mid=(lo+hi)/2u;
   if(spGuidedCdf(guidedSums[mid],total)>u){hi=mid;}else{lo=mid+1u;}
  }
- let before=select(0.0,spGuidedCdf(guidedSums[max(lo,1u)-1u],total),lo>0u);
- let p=spGuidedCdf(guidedSums[lo],total)-before;
- if(!(p>0.0)){return SP_RAY_NONE;}
+ // Two neighbours' sums part by a rounding where the texel is not asked: the ray is its nearest asked texel's before it, else after.
+ while(lo>0u&&!spGuidedAsked(lo)){lo--;}
+ while(lo<SP_RAYS-1u&&!spGuidedAsked(lo)){lo++;}
+ let below=select(vec2f(0.0),guidedSums[max(lo,1u)-1u],lo>0u);
+ let before=spGuidedCdf(below,total);
+ // At least the even share of a texel, whatever the sums' rounding: a probability of nothing but it gave a ray an endless weight (#1663).
+ let p=spGuidedCdf(vec2f(max(guidedSums[lo].x-below.x,0.0),1.0),total);
  let weight=1.0/(f32(count)*p);
  let t=vec2u(lo%SP_TRACE,lo/SP_TRACE);
  // The rays the strata gave the texel before this one: the first of them is \`⌈K·before − ξ⌉\`.
- let first=u32(max(ceil(f32(count)*before-xi),0.0));
+ let first=u32(max(ceil(f32(count)*before-offset),0.0));
  let repeat=lane-min(first,lane);
  if(repeat==0u){return spPackRay(t,SP_IMPORTANCE_LEVELS)|spRayWeightBits(weight);}
- let quarter=(repeat-1u+u32(xi*4.0))&3u;
+ let quarter=(repeat-1u+u32(offset*4.0))&3u;
  return spPackRay(t*2u+vec2u(quarter&1u,quarter>>1u),SP_IMPORTANCE_LEVELS-1u)|spRayWeightBits(4.0*weight);
 }`,
 )

@@ -7,13 +7,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
-import type { run } from './stillSharesStagesPage.ts'
+import type { Stages } from './stillSharesStagesPage.ts'
 
 test('the light of a still view, stage by stage, under each share of the probes', async () => {
   const { runs } = (await soundPageProof(
     resolve(import.meta.dirname, 'stillSharesStagesPage.ts'),
     'stillSharesStages',
-  )) as PageProofResult & Awaited<ReturnType<typeof run>>
-  for (const [name, read] of Object.entries(runs)) console.log(JSON.stringify({ name, ...read }))
+  )) as PageProofResult & Stages
+  for (const [name, read] of Object.entries(runs))
+    console.log(JSON.stringify({ name, ...read, byProbe: undefined }))
   for (const [name, { frames }] of Object.entries(runs)) assert.equal(frames, 80, name)
 })

@@ -37,17 +37,26 @@ export const LIGHT = Array.from({ length: RAYS }, (_, t) => 0.25 + ((t * 37) % 1
 /** Whether texel `t` is one the guided rays draw: asked by a pixel, at the least probability at least. */
 export const asked = (pdf: readonly number[], t: number) => pdf[t]! >= MIN_PDF
 
-/** The inclusive sums the scan leaves (`spGuidedScan`): the probabilities of the texels asked, and their count. */
+/** The inclusive sums the shipped scan leaves (`spGuidedScan`), its lanes in turn from one barrier to the next, each sum kept in single
+ *  precision as the workgroup's memory keeps it: added in a tree, two neighbours' sums do not part by exactly their texel's. */
 function sumsOf(pdf: readonly number[]) {
-  let mass = 0,
-    count = 0
-  return pdf.map((p) => {
-    if (p >= MIN_PDF) {
-      mass += p
-      count += 1
-    }
-    return [mass, count]
+  const guidedSums = new Proxy([] as number[][], {
+    set: (sums, lane, sum: number[]) => Reflect.set(sums, lane, sum.map(Math.fround)),
   })
+  const { spGuidedScan } = shaderRun<{ spGuidedScan: (lane: number, pdf: number) => Generator }>(
+    raysShader(SIDE, SIDE, [4, 4], undefined, true),
+    ['spGuidedScan'],
+    {
+      sp: { weights: [0, 0, MIN_PDF, 0] },
+      guidedSums,
+      workgroupBarrier: function* () {
+        yield
+      },
+    },
+  )
+  let lanes = pdf.map((p, lane) => spGuidedScan(lane, p))
+  while (lanes.length) lanes = lanes.filter((lane) => !lane.next().done)
+  return [...guidedSums]
 }
 
 /** The guided rays of a probe of probabilities `pdf`, read by a composite that holds a ray to `maxRay`. */
