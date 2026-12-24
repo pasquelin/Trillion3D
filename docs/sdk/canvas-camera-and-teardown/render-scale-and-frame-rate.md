@@ -16,10 +16,10 @@ temporal antialiasing rebuilds the image.
   bench's deterministic mode), nor on a scale the page names.
   With `dynamicResolutionFasterCadence` on (off by default) and no budget named, it aims instead at
   the display's fastest whole cadence its slowest frames hold — at once, switched on at load or
-  while the page runs, then one cadence at a time: the 95th percentile of its last 128 GPU times, within the cadence's interval less the frame's margin
-  and the headroom, the faster cadence taken where a quarter of the pixels at most holds it (60 a
-  second on a 120 Hz display, 120 where cheap enough), the slower one only where the floor no longer
-  holds it. The scale is lowered before that percentile passes the budget and raised slowly, a
+  while the page runs, then one cadence at a time: the 95th percentile of its last 128 GPU times,
+  within the cadence's interval less the frame's margin and the headroom, the faster cadence taken
+  where a quarter of the pixels at most holds it (60 a second on a 120 Hz display, 120 where cheap
+  enough), the slower one only where the floor no longer holds it. The scale is lowered before that percentile passes the budget and raised slowly, a
   quarter of the way at most once a tail (`scale/scaleTail.ts`).
 - `dynamicResolutionCadenceRetrySeconds` (0, never) tries a faster cadence again on a scale the
   engine fits, `'auto'` or `dynamicResolutionFasterCadence`'s, no budget named. A load held at one
