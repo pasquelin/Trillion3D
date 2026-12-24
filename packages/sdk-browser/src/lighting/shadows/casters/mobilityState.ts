@@ -33,7 +33,7 @@ import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
  * return is an arrival whatever the word they were written with says. `leads`: the parent slot each placement follows on the GPU
  * (`../../../placement/compose/gpuCompose.ts`), -1 for none — it takes no CPU pose while the parent
  * moves — sized by `follow` itself, since a link may come before `ensure`; per slot, `leadMoved`
- * the `settle` frame its parent last moved at, `leadMoving` 1 once its followers were made moving.
+ * the `settle` frame its parent last moved at, `leadMoving` 1 once its followers were made moving, `leadCasts` whether any of them casts a shadow (`slotCasts`).
  */
 export function createMobilityState() {
   return {
@@ -72,10 +72,31 @@ export function createMobilityState() {
     leads: new Int32Array(0),
     leadMoved: new Uint32Array(0),
     leadMoving: new Uint8Array(0),
+    leadCasts: new Uint8Array(0),
   }
 }
 
 export type MobilityState = ReturnType<typeof createMobilityState>
+
+/** What `leadCasts` holds of a parent slot: not weighed since a follower came, left or changed how it casts; or whether one casts. */
+const UNWEIGHED = 0,
+  CASTS = 1,
+  CASTS_NOTHING = 2
+
+/** Whether a follower of parent slot `lead`, among `ranks`, casts a shadow: weighed once, then held till `unweighSlot`. */
+export function slotCasts(s: MobilityState, lead: number, ranks: readonly number[]) {
+  if (s.leadCasts[lead] === UNWEIGHED) {
+    const casts = (rank: number) => s.leads[rank] === lead && !(s.words[rank] & MOBILITY_SHADOWLESS)
+    s.leadCasts[lead] = ranks.some(casts) ? CASTS : CASTS_NOTHING
+  }
+  return s.leadCasts[lead] === CASTS
+}
+
+/** Placement `rank` joins or leaves the slot it follows, or changes how it casts: the slot is weighed again (`slotCasts`). */
+export function unweighSlot(s: MobilityState, rank: number) {
+  const lead = rank < s.leads.length ? s.leads[rank] : -1
+  if (lead >= 0) s.leadCasts[lead] = UNWEIGHED
+}
 
 /** Placement `rank`'s word must be written again: it starts or stops casting, or is parked or
  *  taken (`MOBILITY_SHADOWLESS`). */
@@ -191,6 +212,7 @@ function resizePlacements(
   const held = { moving: s.moving, poses: s.poses, lastMoved: s.lastMoved, left: s.left }
   // Every slot's followers are weighed again at its parent's next move (`moveLead`).
   s.leadMoving.fill(0)
+  s.leadCasts.fill(UNWEIGHED)
   s.moving = new Uint8Array(room)
   rootWritten()
   s.poses = new Float64Array(room * 16)
@@ -227,6 +249,7 @@ function appendPlacements(
 ) {
   // Every slot's followers are weighed again at its parent's next move (`moveLead`).
   s.leadMoving.fill(0)
+  s.leadCasts.fill(UNWEIGHED)
   for (let rank = s.count; rank < placements; rank++) {
     s.poses.set(worldOf(rank), rank * 16)
     s.changed.mark(rank)
