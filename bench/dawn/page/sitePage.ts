@@ -39,15 +39,9 @@ export function sitePageFile(name: string, site = process.env.TRILLION3D_SITE) {
   return existsSync(file) ? file : null
 }
 
-/** What a site's build that names its modules in another form is refused with, by what it holds. */
-const otherForm = (code: string, build: string, held: string) =>
-  new Error(
-    `${code}: ${build} ${held}: the site's pages cannot be read, its form is another than the one ` +
-      'read here (bench/dawn/page/sitePage.ts)',
-  )
-
 /** The modules beside the engine that `text`, the site's runtime build, names (`PAGE_ENTRIES`),
- *  each its name and its source; none where it has no such list. */
+ *  each its name and its source; null where it has no such list. A list of another form is thrown
+ *  as `refuse` words it. */
 function pageEntries(text: string, refuse: (held: string) => Error) {
   const block = /\bPAGE_ENTRIES\s*=\s*\{([\s\S]*?)\n\}/.exec(text)?.[1]
   if (block === undefined) return null
@@ -71,11 +65,16 @@ export function siteRuntime(
   const build = join(site, RUNTIME_BUILD)
   const text = existsSync(build) ? readFileSync(build, 'utf8') : ''
   const engine = /\bENGINE_ENTRY\s*=\s*['"]([^'"]+)['"]/.exec(text)?.[1]
-  const pages = pageEntries(text, (held) => otherForm(code, build, held))
+  const refuse = (held: string) =>
+    new Error(
+      `${code}: ${build} ${held}: the site's pages cannot be read, its form is another than the ` +
+        'one read here (bench/dawn/page/sitePage.ts)',
+    )
+  const pages = pageEntries(text, refuse)
   if (!engine || !pages) {
     const named = [...text.matchAll(/\bconst (\w+_ENTR(?:Y|IES))\b/g)].map(([, name]) => name)
     const held = named.join(', ') || 'no entries'
-    throw otherForm(code, build, `names ${held}, not both ENGINE_ENTRY and PAGE_ENTRIES`)
+    throw refuse(`names ${held}, not both ENGINE_ENTRY and PAGE_ENTRIES`)
   }
   const sourceFile = (source: string) =>
     source.startsWith(ENGINE_DIR)

@@ -22,8 +22,8 @@ import {
 } from '../../dawn/page/sitePage.ts'
 import { compilerOf, compilerWords, type CompilerAnswer, type EngineSources } from './compiler.ts'
 
-/** The site's portal build, its plugin of the modules computed at build time, and
- *  that of the engine's import its portal leaves external with the loader of its program texts. */
+/** The site's portal build, its plugin of the modules computed at build time, and that of the
+ *  engine's import its portal leaves external with the loader of its program texts. */
 const SITE_PORTAL = 'scripts/docs/build-portal.ts'
 const SITE_INLINE = 'scripts/docs/inline-modules.ts'
 const SITE_EXTERNAL = 'scripts/docs/external-engine.ts'
@@ -171,8 +171,8 @@ function servedCompilers(built: readonly string[], siteRuntime: string, sources:
 
 /**
  * Builds the examples' runtime into `outdir` as the site builds its own, from the engine sources at
- * `engine`: the engine's and the pages' modules (`siteModules`) bundled and split, the engine's workers
- * (`engineLists`) each standalone as `<name>.js` beside them, and the site's portal
+ * `engine`: the engine's and the pages' modules (`siteModules`) bundled and split, the engine's
+ * workers (`engineLists`) each standalone as `<name>.js` beside them, and the site's portal
  * (`buildPortal`) — three builds into one flat folder —, then its resources and the third parties'
  * notices copied beside, and the compiler built from the engine's `sources`, its own or the built
  * site's runtime's (`servedCompilers`), checked before any build — none where neither is, its
