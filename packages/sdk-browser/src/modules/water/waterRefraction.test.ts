@@ -274,7 +274,7 @@ test('the settings give how far apart the ray is looked for, and how many times 
   assert.equal(reads({ thinWaterRefractionReads: 12, thinWaterRefractionStride: 6 }), usual)
   assert.ok(
     reads({ thinWaterRefractionReads: 4 }) <= 6,
-    'at most four places, the pixel and a refining one',
+    'at most four places, the pixel and one more over a level bed',
   )
   assert.ok(reads({ thinWaterRefractionStride: 60 }) < usual)
   assert.ok(reads({ thinWaterRefractionReads: 24, thinWaterRefractionStride: 3 }) > usual)
