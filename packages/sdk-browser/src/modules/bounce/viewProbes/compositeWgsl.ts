@@ -42,7 +42,7 @@ const HIT_WORD = 4
 const MOVING_WORD = 5
 
 /** Where a probe's ray lands and the light it adds: its texel the importance's or its lane's, its weight its share of
- *  the sphere; none where the probe reuses the last image's light (`amortized`): its texels copy it (`spTexelLight`). */
+ *  the sphere; none where the probe reuses the last image's light (`amortized`): its texels copy it (`spTexelOf`). */
 const landedRay = (amortized: boolean) => ` let word=textureLoad(rayWords,at,0).r;
  let imported=spFlag(SP_FLAG_IMPORTANCE);
  // A ray cast nowhere (a direction no pixel asks, \`SP_RAY_NONE\`) adds nothing: neither light nor a landing.
@@ -108,37 +108,30 @@ const ownTexel = (extraAo: boolean) => `  let base=texelLane*${ACCUMULATED}u;
   out=vec4f(spQuantize(light,e),spHitCode(nearest));
 ${extraAo ? `  ao=select(1.0,${NEAR},nearest>=0.0);\n` : ''}`
 
-/** The same where a probe may reuse the last image's light: its code as it stood, and its light copied (`spTexelEnd`, `spTexelLight`). */
-const reusingTexel = (extraAo: boolean) => `  let end=spTexelEnd(atlas,texelLane);
-  out=vec4f(spQuantize(spTexelLight(atlas,texelLane),spTargetDither(texel,0)),end.code);
-${extraAo ? `  let nearest=end.nearest;\n  ao=select(1.0,${NEAR},nearest>=0.0);\n` : ''}`
+/** The same where a probe may reuse the last image's light: its code as it stood, and its light copied (`spTexelOf`). */
+const reusingTexel = (extraAo: boolean) => `  let kept=spTexelOf(atlas,texelLane);
+  out=vec4f(spQuantize(kept.light,spTargetDither(texel,0)),kept.code);
+${extraAo ? `  let nearest=kept.nearest;\n  ao=select(1.0,${NEAR},nearest>=0.0);\n` : ''}`
 
 /** What those texels read (`reusingTexel`). */
-const REUSED_TEXELS = `/** A texel's code of its nearest hit and that hit's distance, under zero where it has none. */
-struct SpTexelEnd{code:f32,nearest:f32,}
-/** The place in the trace of the lane whose texel holds the centre of the gather's texel \`texelLane\` of the probe at \`atlas\`. */
-fn spTexelTrace(atlas:vec2u,texelLane:u32)->vec2i{
+const REUSED_TEXELS = `/** A texel's light, the code of its nearest hit and that hit's distance, under zero where it has none. */
+struct SpTexel{light:vec3f,code:f32,nearest:f32,}
+/** The texel \`texelLane\` of the probe at \`atlas\`: its rays' sum and nearest hit, or, its probe reusing, the copy that the lane holding its centre
+ *  read — its light, never landed again, and the last image's code as it stood (\`spReusedCode\`). Landed by the tile's noise, two copies fell
+ *  in one texel and none in the next, a hole the filter filled: a still view brightened at each image. */
+fn spTexelOf(atlas:vec2u,texelLane:u32)->SpTexel{
  let own=vec2u(texelLane%SP_GATHER,texelLane/SP_GATHER);
- return vec2i(atlas*SP_TRACE+(2u*own+vec2u(1u))*SP_TRACE/(2u*SP_GATHER));
-}
-/** The end of the texel \`texelLane\`: the last image's code as it stood where its probe reuses (\`spReusedCode\`), else its rays' nearest hit's. */
-fn spTexelEnd(atlas:vec2u,texelLane:u32)->SpTexelEnd{
- let word=textureLoad(hitIn,spTexelTrace(atlas,texelLane),0).r;
+ let at=vec2i(atlas*SP_TRACE+(2u*own+vec2u(1u))*SP_TRACE/(2u*SP_GATHER));
+ let word=textureLoad(hitIn,at,0).r;
  if(spHitReused(word)){
   let code=spReusedCode(word);
-  return SpTexelEnd(code,select(-1.0,spHitFromCode(code),code>0.0));
+  return SpTexel(unpackLight(textureLoad(radianceIn,at,0).r),code,select(-1.0,spHitFromCode(code),code>0.0));
  }
  let base=texelLane*${ACCUMULATED}u;
+ let unscale=spMaxRay()*(f32(SP_RAYS)/4294967295.0);
+ let light=vec3f(f32(atomicLoad(&accumulated[base])),f32(atomicLoad(&accumulated[base+1u])),f32(atomicLoad(&accumulated[base+2u])))*unscale;
  let nearest=select(-1.0,bitcast<f32>(atomicLoad(&accumulated[base+${HIT_WORD}u])),atomicLoad(&accumulated[base+3u])>0u);
- return SpTexelEnd(spHitCode(nearest),nearest);
-}
-/** The light of the texel \`texelLane\`: its rays' sum, or, its probe reusing, the copy its lane read, never landed again. Landed by the tile's
- *  noise, two copies fell in one texel and none in the next, a hole the filter filled: a still view brightened at each image. */
-fn spTexelLight(atlas:vec2u,texelLane:u32)->vec3f{
- let at=spTexelTrace(atlas,texelLane);
- if(spHitReused(textureLoad(hitIn,at,0).r)){return unpackLight(textureLoad(radianceIn,at,0).r);}
- let base=texelLane*${ACCUMULATED}u;
- return vec3f(f32(atomicLoad(&accumulated[base])),f32(atomicLoad(&accumulated[base+1u])),f32(atomicLoad(&accumulated[base+2u])))*(spMaxRay()*(f32(SP_RAYS)/4294967295.0));
+ return SpTexel(light,spHitCode(nearest),nearest);
 }
 /** The share of moving light of the probe at \`atlas\`: \`own\`, its rays', or, reusing, the last image's. */
 fn spMovingOr(atlas:vec2u,own:f32)->f32{
@@ -153,6 +146,9 @@ fn spTexelMoving(texelLane:u32)->f32{
 }
 `
 
+/** The mean of the moving bytes of a probe's texels, from 0 to 1. */
+const MEAN_MOVING = 'round(f32(atomicLoad(&movingBytes))/f32(SP_TEXELS))/255.0'
+
 /** The probe's share of moving light between its rays and its texels: the bytes of its texels summed, their mean; the last image's where it reuses
  *  its light (`amortized`, `spMovingOr`). */
 const movingShare = (
@@ -160,7 +156,7 @@ const movingShare = (
 ) => ` // The probe's moving bytes, summed over its texels: their mean is its share of moving light.
  for(var texelLane=lane;texelLane<SP_TEXELS;texelLane+=SP_RAYS){atomicAdd(&movingBytes,u32(spTexelMoving(texelLane)));}
  workgroupBarrier();
- if(lane==0u){probeMoving[index]=select(0.0,select(${amortized ? 'spMovingOr(atlas,round(f32(atomicLoad(&movingBytes))/f32(SP_TEXELS))/255.0)' : 'round(f32(atomicLoad(&movingBytes))/f32(SP_TEXELS))/255.0'},1.0,spFlag(SP_FLAG_FORCE_MOVING)),valid);}
+ if(lane==0u){probeMoving[index]=select(0.0,select(${amortized ? `spMovingOr(atlas,${MEAN_MOVING})` : MEAN_MOVING},1.0,spFlag(SP_FLAG_FORCE_MOVING)),valid);}
 `
 
 /**

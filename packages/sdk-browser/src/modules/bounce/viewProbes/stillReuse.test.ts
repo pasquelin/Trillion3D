@@ -3,19 +3,19 @@
 // none in the next, a hole the filter filled from its neighbours: a uniform light of 1 read 1.6 and more, and grew with the period.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mean } from '../../../../../math/src/scalar/quantile.ts'
 import { SIDE, spread, stillProbes } from './stillProbes.fixture.ts'
 
-const mean = (texels: number[][], k = 0) =>
-  texels.reduce((sum, texel) => sum + texel[k]!, 0) / texels.length
+/** The mean first channel of `texels`: a light, or an occlusion. */
+const meanOf = (texels: number[][]) => mean(texels.map((texel) => texel[0]!))
+
 test('a uniform light held over 200 images of a still view: the mean every probe traced gives, at a period of 4, 8 and 16', () => {
   const WARM = 40
   const held = (period: number, weights = spread) => {
     const light: number[] = []
     const still = stillProbes(() => ({ light: 1, distance: 3 }), weights)
-    still.run(period, 200, (_, texels) => void light.push(mean(texels)), 4)
-    const of = (from: number) =>
-      light.slice(from).reduce((a, b) => a + b, 0) / (light.length - from)
-    return { sum: of(WARM / 4), last: of(light.length - 8) }
+    still.run(period, 200, (_, texels) => void light.push(meanOf(texels)), 4)
+    return { sum: mean(light.slice(WARM / 4)), last: mean(light.slice(-8)) }
   }
   const whole = held(1)
   for (const period of [4, 8, 16])
@@ -34,9 +34,12 @@ test('the hit a reused texel names keeps its code image after image, and its occ
   stillProbes(() => ({ light: 1, distance: 0.5 })).run(16, 16, (image, texels, ao) => {
     texels.forEach((texel) => texel[3]! > 0 && codes.add(texel[3]!))
     const open = ao.filter((texel) => texel[0]! < 1)
-    if (image === 0) first = mean(open)
+    if (image === 0) first = meanOf(open)
     else
-      assert.ok(Math.abs(mean(open) - first) < 0.15, `image ${image}: ${mean(open)} for ${first}`)
+      assert.ok(
+        Math.abs(meanOf(open) - first) < 0.15,
+        `image ${image}: ${meanOf(open)} for ${first}`,
+      )
   })
   assert.deepEqual([...codes], [8], 'half a metre, the code 8, at every image')
 })
@@ -62,10 +65,10 @@ test('a small near lamp before a dim far wall gives the light of every probe’s
     stillProbes(bright, spread, { passes: 3 }).run(
       period,
       60,
-      (image, texels) => void (image >= 12 && images.push(mean(texels))),
+      (image, texels) => void (image >= 12 && images.push(meanOf(texels))),
       3,
     )
-    return images.reduce((a, b) => a + b, 0) / images.length
+    return mean(images)
   }
   const [light, off] = [seen(10), seen(1)]
   assert.ok(Math.abs(light / off - 1) < 0.08, `${light} for ${off}`)
@@ -75,7 +78,7 @@ test('a ray a mesh answered is landed, and says nothing moves: only a reused ray
   const played = (mesh: boolean) => {
     const still = stillProbes((t) => ({ light: 0.25 + ((t * 37) % 11) / 4, distance: 3, mesh }))
     const images: number[] = []
-    still.run(4, 12, (_, texels) => void images.push(mean(texels)))
+    still.run(4, 12, (_, texels) => void images.push(meanOf(texels)))
     return { images, moving: [...still.moving] }
   }
   assert.deepEqual(played(true), played(false))

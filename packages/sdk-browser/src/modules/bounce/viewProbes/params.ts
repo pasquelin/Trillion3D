@@ -70,7 +70,7 @@ function putWords(
     image.hitLight ?? 0,
     0,
     // No history to reuse: every probe traced.
-    image.history && settings.tracePeriod > 1 ? settings.tracePeriod : 0,
+    image.history && tracePeriod > 1 ? tracePeriod : 0,
     0,
   )
   putVec4(words, at.mode, 0, 0, viewProbeFlags(settings, image), jitter % directions)

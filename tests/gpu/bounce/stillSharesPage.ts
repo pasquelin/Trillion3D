@@ -1,5 +1,5 @@
-// The page of `still-shares.gpu.ts` and `still-shares-guided.gpu.ts`: the emitter world with its bounce on (`lampWorld`, a small bright lamp before a dim
-// wall), the camera still, drawn with the probes' shares off, then each on. The probes' output (the history the lighting reads) is read on
+// The page of `still-shares.gpu.ts`: the emitter world with its bounce on (`lampWorld`, a small bright lamp before a dim
+// wall), the camera still, drawn with every probe traced, then a share of them an image. The probes' output (the history the lighting reads) is read on
 // the far wall (`wallRegions`): each frame's mean light and its grain (`grainOf`), then the means of the first and the last half of the
 // frames read, which a light that feeds on itself moves apart.
 import { held, openWorld } from '../frame/referenceWorld.ts'
@@ -13,7 +13,7 @@ import { DRAWN, grainOf, KERNEL, pairsOf } from './stillBounceUnderJitterPage.ts
 
 const AMORTIZED = { viewProbeAmortizedTracing: true }
 /** What each run is read beside: the exact mode — a thousand rays a probe, no importance nor filter —, no most a ray adds and sixteen directions
- *  a texel, so the light the same traces find when nothing cuts it; and the probes with both shares off. */
+ *  a texel, so the light the same traces find when nothing cuts it; and the probes, every one traced. */
 const BESIDE = {
   reference: {
     viewProbeExactMode: true,
@@ -22,7 +22,18 @@ const BESIDE = {
   },
   off: {},
 }
-/** Frames drawn before any is read, several of the longest history here (twenty images, guided), then those read: each half a whole turn of the
+/** The probes traced a share an image. */
+const SHARES = {
+  'period 4': AMORTIZED,
+  'period 10': { ...AMORTIZED, viewProbeAmortizedTracingPeriod: 10 },
+  // The longest a page may ask, with a history as long: the period is held to it.
+  'period 16': {
+    ...AMORTIZED,
+    viewProbeAmortizedTracingPeriod: 16,
+    viewProbeMaxFramesAccumulated: 16,
+  },
+}
+/** Frames drawn before any is read, several of the longest history here (sixteen images), then those read: each half a whole turn of the
  *  eight directions at the longest period, eighty images, so that the halves part by the light alone. */
 const WARM = 80
 const READ = 160
@@ -67,23 +78,9 @@ async function drawnWith(options: object) {
   }
 }
 
-async function drawn(shares: Record<string, object>) {
+export async function run() {
   const runs: Record<string, Awaited<ReturnType<typeof drawnWith>>> = {}
-  for (const [name, options] of Object.entries({ ...BESIDE, ...shares }))
+  for (const [name, options] of Object.entries({ ...BESIDE, ...SHARES }))
     runs[name] = await drawnWith(options)
   return { runs }
 }
-export type StillShares = Awaited<ReturnType<typeof drawn>>
-
-/** The probes traced a share an image. */
-export const amortized = () =>
-  drawn({
-    'period 4': AMORTIZED,
-    'period 10': { ...AMORTIZED, viewProbeAmortizedTracingPeriod: 10 },
-    // The longest a page may ask, with a history as long: the period is held to it.
-    'period 16': {
-      ...AMORTIZED,
-      viewProbeAmortizedTracingPeriod: 16,
-      viewProbeMaxFramesAccumulated: 16,
-    },
-  })

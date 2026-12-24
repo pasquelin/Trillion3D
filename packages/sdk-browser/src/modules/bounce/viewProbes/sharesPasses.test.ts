@@ -57,7 +57,7 @@ test('the kernels read the period only where it is on and the image can take it:
   assert.equal(shares(on, false), 0, 'no history: every probe is traced')
 })
 
-test('each setting changes the text of its own kernels alone, and the binding of what they read', () => {
+test('the setting changes the text of its own kernels alone, and the bindings of the trace', () => {
   const sourcesOf = (options: Record<string, unknown>) =>
     viewProbeSources(
       kernelShapeOf(viewProbeSettings(options)),

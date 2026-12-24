@@ -4,10 +4,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { viewProbeSettings } from './viewProbeOptions.fixture.ts'
 
-test('off by default: every probe traced at every image, the history as long as before', () => {
-  const plain = viewProbeSettings({})
-  assert.equal(plain.tracePeriod, 1)
-  assert.equal(plain.maxFramesAccumulated, 10)
+test('off by default: every probe traced at every image', () => {
+  assert.equal(viewProbeSettings({}).tracePeriod, 1)
 })
 
 test('the amortized tracing traces a probe once in its period, a quarter by default, and none of it in the exact reference', () => {

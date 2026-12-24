@@ -4,6 +4,7 @@
 // at 40 images a second on a 120 Hz display: the guard aimed at 30 on the mean.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { quantileOf } from '../../../../math/src/scalar/quantile.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
 import { HZ120, simulate } from './scaleFit.fixture.ts'
@@ -20,7 +21,7 @@ import {
 const SIXTY = 2 * HZ120 - 1
 
 /** The 95th percentile of `list`. */
-const p95Of = (list: number[]) => [...list].sort((a, b) => a - b)[Math.ceil(0.95 * list.length) - 1]
+const p95Of = (list: number[]) => quantileOf(list, 0.95)!
 
 test('14 ms, 17 at the 95th percentile, at 120 Hz: the guard aims at 60 and lowers the scale until the tail holds its budget', () => {
   const w = guardWindow(),
