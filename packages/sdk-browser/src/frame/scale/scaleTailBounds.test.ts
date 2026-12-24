@@ -46,7 +46,7 @@ test('with a headroom of 50 % and past it, the scale a heavy moment lowered is g
   for (const headroom of [40, 50, 70]) {
     const w = guardWindow()
     w.rules.dynamicResolutionHeadroomPercent = headroom
-    guardRun(w, series(60, 70), 600)
+    guardRun(w, series(38, 44), 600)
     assert.ok(w.s < FLOOR * 1.05, `lowered: ${w.s}`)
     guardRun(w, series(0.4, 0.5), 3000)
     assert.ok(w.s > 0.99 * FRACTION, `headroom ${headroom}: ${w.s} of ${FRACTION}`)
