@@ -5,10 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
-import {
-  FIELD_SKY_OCCLUSION_RULES,
-  resolveFieldSkyOcclusion,
-} from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
+import { FIELD_SKY_OCCLUSION_RULES } from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
+import { resolveFieldSkyOcclusion } from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionResolve.ts'
 import { NO_GATE, pipelinesSettled } from '../../deferred/compileLedger.ts'
 import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
 import { createNoFieldRead } from '../view.ts'
