@@ -8,6 +8,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { packLight } from '../../gpu/core/smallFloatWgsl.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { THIN_SCREEN_BACK_STATEMENT } from '../../lighting/deferred/indirectPassWgsl.ts'
 import { screenIndirectWgsl } from '../../lighting/bounce/screen/indirectWgsl.ts'
 import { exposureChange, preExposureOf } from '../../post/exposure/pre.ts'
 import { screenIndirectSource } from '../../frame/render/preLight.ts'
@@ -45,6 +47,38 @@ test('the lighting reads the scene’s light from a source of light that is not 
     assert.ok(near(readBack([3, 2, 1], 1, now), [3, 2, 1]), `raw light at ${now}`)
     assert.ok(near(readBack([3, 2, 1], now, now), [3, 2, 1]), `pre-exposed light at ${now}`)
   }
+})
+
+test('the back of a thin surface takes the front’s irradiance out of the pre-exposure too, where its level gathers none at its back', () => {
+  const back = (now: number) => {
+    const { packLight: pack } = shaderRun<{ packLight: (rgb: Vec3) => number }>(
+      packLight,
+      ['packLight'],
+      {},
+    )
+    const word = pack([3 * now, 2 * now, now])
+    return shaderRun<{ back: (coord: number[], albedo: number[], foliage: boolean) => number[] }>(
+      wgslProgram(
+        `fn back(coord:vec2i,albedo:vec3f,foliage:bool)->vec4f{\n ${THIN_SCREEN_BACK_STATEMENT}\n return thinScreenBack;\n}`,
+        [screenIndirectWgsl(false)],
+      ),
+      ['back'],
+      {
+        view: { preExposure: [now, 1, 0, 0] },
+        screenIndirect: {},
+        textureDimensions: () => [4, 4],
+        textureLoad: () => [word, 0, 0, 1],
+        thinSurface: () => true,
+        thinScreenBack: [0, 0, 0, 0],
+        screenOcclusionOnly: () => false,
+        screenBackGathered: () => false,
+        screenOcclusion: () => 1,
+        screenOcclusionOf: () => 1,
+      },
+    ).back([1, 1], [1, 1, 1], false)
+  }
+  for (const now of [0.25, 1e-3, 40])
+    assert.ok(near(back(now), [3, 2, 1, 2]), `at ${now}: ${back(now)}`)
 })
 
 test('the screen’s and the reservoirs’ words name the pre-exposure their light is held under, not the stored light’s', () => {

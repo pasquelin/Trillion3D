@@ -163,18 +163,18 @@ const thinSkyBackStatement = (bounce: boolean, skyShadowing: boolean, cut: LitPi
     ? ''
     : `${sharesPlainVisibility(bounce, skyShadowing, cut) ? '\n let skyVis=skyLightVisibility(N,occlusion.sky,N);' : ''}\n thinSkyBack=skyLightBackOccluded(skyVis,N);`
 
-/** The back of a thin surface the view probes read (`thinBack`), where they answered and the view's mode is their
+/** @internal The back of a thin surface the view probes read (`thinBack`), where they answered and the view's mode is their
  *  light: their irradiance at its back under the near occlusion the front takes (`screenOcclusion`), zero staying zero — a back they
  *  found black is black —; a level that gathers
  *  no light there (`screenBackGathered`) leaves the probes' front irradiance, the material's occlusion already in it,
  *  under the same occlusion, which the subsurface colour joins the front
  *  diffuse by (alpha 2). */
-const THIN_SCREEN_BACK_STATEMENT = `if(thinSurface()){
+export const THIN_SCREEN_BACK_STATEMENT = `if(thinSurface()){
   let words=screenWordsAt(coord);
   if(words.w!=0u&&!screenOcclusionOnly()){
    let occluded=screenOcclusion(albedo,screenOcclusionOf(words),foliage);
    if(screenBackGathered()){thinScreenBack=vec4f(screenBackAt(coord)*occluded,1.0);}
-   else{thinScreenBack=vec4f(unpackLight(words.x)*occluded,2.0);}
+   else{thinScreenBack=vec4f(unPreExposed(unpackLight(words.x))*occluded,2.0);}
   }
  }`
 
