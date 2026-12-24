@@ -5,12 +5,17 @@ import { createWorldLink } from './link.ts'
 /** The contents of `scene` and a link to them that counts the frames it asks (`asked.frames`). */
 export function contentsLinked(scene: Parameters<typeof createWorldContents>[0]) {
   const contents = createWorldContents(scene, createWorldNotices())
-  const lights = { boundsMoved() {}, held: null, holds: () => false }
+  return { contents, ...linkOf(contents) }
+}
+
+/** A link to `contents`, those of a world whose code is still on its way included. */
+export function linkOf(contents: ReturnType<typeof createWorldContents>) {
+  const lights = { boundsMoved() {}, structure() {}, held: null, holds: () => false }
   const asked = { frames: 0 }
   const link = createWorldLink({
     ...{ contents, lights: lights as never, relight() {}, repicture() {}, schedule() {}, sky() {} },
     notices: { say() {} },
     invalidate: () => void asked.frames++,
   })
-  return { contents, asked, link }
+  return { asked, link }
 }
