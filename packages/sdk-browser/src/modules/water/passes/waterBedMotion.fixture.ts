@@ -129,13 +129,16 @@ export interface BedRun {
   readonly jitters?: readonly [now: number, before: number]
   /** How far the bed moved by itself since the last image, metres, along the level. */
   readonly moved?: Vec
+  /** The columns of texels that hold what moved, all unless told, and how deep it lies there. */
+  readonly movedIn?: { readonly columns: Vec; readonly depth?: number }
 }
 
 /** The motion written at the texel `p` of the image `now` after the image `before`, in pixels; none where the surface's vector
  *  stays. */
 export function bedMotion(now: BedView, before: BedView, p: Vec, run: BedRun, text = PROGRAM) {
   const { depth, flag = FLAG_OF_WATER, held = true, dry = false } = run
-  const { stone = depth, curl = 0, jitters = [0, 0], moved } = run
+  const { stone = depth, curl = 0, jitters = [0, 0], moved, movedIn } = run
+  const moves = (c: Vec) => !movedIn || movedIn.columns.includes(c[0]!)
   const stored: number[][] = []
   const [w, h] = GRID
   const { inverse } = matricesOf(now, now.eye)
@@ -166,9 +169,17 @@ export function bedMotion(now: BedView, before: BedView, p: Vec, run: BedRun, te
       draws: [0, stood ? 1 : 0, 0, 0],
     },
     since: { apart: [jitters[1] - jitters[0], 0], held: held ? 1 : 0, moves: moved ? 1 : 0 },
-    ownVectors: (c: Vec) => [moved ? pass.encodeOwnVector(ownAt(c), true) : 0, 0, 0, 0],
+    ownVectors: (c: Vec) => [moved && moves(c) ? pass.encodeOwnVector(ownAt(c), true) : 0, 0, 0, 0],
     waterDepth: (c: Vec) => zAt(c, 0),
-    opaqueDepth: (c: Vec) => zAt(c, c[0] === p[0] && c[1] === p[1] ? -stone : -depth),
+    opaqueDepth: (c: Vec) =>
+      zAt(
+        c,
+        c[0] === p[0] && c[1] === p[1]
+          ? -stone
+          : movedIn?.depth && moves(c)
+            ? -movedIn.depth
+            : -depth,
+      ),
     waterNormals: (c: Vec) => [...leant(now, c, jitters[0]), 0],
     waterSpecular: () => [0, 0, 0, flag],
     lastNormals: (c: Vec) => [dry ? 0 : pass.keptNormal(leant(before, c, jitters[1])), 0, 0, 0],

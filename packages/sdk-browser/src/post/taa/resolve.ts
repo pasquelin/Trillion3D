@@ -14,12 +14,14 @@ const storageTextures = (filtered: boolean, half: boolean, viewed: boolean) =>
 
 /** A history update compiled with or without the display layers, the half-size image and the
  *  diagnostic view's target, as an execution runs it: its layout, its stage, the tile a workgroup
- *  covers, and whether it stores a view to the view's target (`viewed`, `viewOut`). */
+ *  covers, whether it stores a view to the view's target (`viewed`, `viewOut`) and whether it takes the water's samples
+ *  where they were read (`placed`). */
 export interface Update {
   readonly layout: GPUBindGroupLayout
   readonly stage: ReturnType<typeof preparedComputeStage>
   readonly tile: readonly [number, number]
   readonly viewed: boolean
+  readonly placed: boolean
 }
 
 /** What the updates are made for: `execution`, its 32-bit one where the device refused its 16-bit
@@ -37,11 +39,11 @@ function makeUpdate(
   formats: HistoryFormats,
   layouts: Map<string, GPUBindGroupLayout>,
   key: string,
-  shape: Pick<UpdateShape, 'filtered' | 'half' | 'viewed'>,
+  shape: Pick<UpdateShape, 'filtered' | 'half' | 'viewed' | 'placed'>,
   run: TaaExecution,
 ): Update {
-  const { filtered, half, viewed = false } = shape
-  const layoutKey = `${filtered} ${half}${viewed ? ' viewed' : ''}`
+  const { filtered, half, viewed = false, placed = false } = shape
+  const layoutKey = `${filtered} ${half}${viewed ? ' viewed' : ''}${placed ? ' placed' : ''}`
   let layout = layouts.get(layoutKey)
   if (!layout)
     layouts.set(
@@ -58,6 +60,7 @@ function makeUpdate(
     layout,
     tile: updateTileOf(run.wave),
     viewed,
+    placed,
     stage: preparedComputeStage(
       device,
       device.createPipelineLayout({ bindGroupLayouts: [layout] }),
@@ -67,6 +70,7 @@ function makeUpdate(
           validity: formats.validity,
           half,
           viewed,
+          placed,
           wave: run.wave,
           precision,
         }),
@@ -85,16 +89,23 @@ function createUpdates(device: GPUDevice, state: UpdateState) {
   /** The updates whose off-frame compile failed: not asked again. */
   const refused = new Set<string>()
   return {
-    /** The update of layers, half-size image and view's target (`viewed`) as `run` executes it,
-     *  asked (the frames held on it) when it is `state.execution`'s without layers nor view, else
+    /** The update of layers, half-size image, view's target (`viewed`) and samples' places (`placed`) as `run` executes it,
+     *  asked (the frames held on it) when it is `state.execution`'s without layers, view nor places, else
      *  compiling off the frame. */
-    variant(filtered: boolean, half: boolean, run: TaaExecution, viewed = false) {
-      const key = `${filtered} ${half} ${run.key}${viewed ? ' viewed' : ''}`
+    variant(filtered: boolean, half: boolean, run: TaaExecution, viewed = false, placed = false) {
+      const key = `${filtered} ${half} ${run.key}${viewed ? ' viewed' : ''}${placed ? ' placed' : ''}`
       let held = made.get(key)
       if (held || refused.has(key)) return held
-      held = makeUpdate(device, state.formats, layouts, key, { filtered, half, viewed }, run)
+      held = makeUpdate(
+        device,
+        state.formats,
+        layouts,
+        key,
+        { filtered, half, viewed, placed },
+        run,
+      )
       made.set(key, held)
-      if (run === state.execution && !filtered && !viewed) held.stage.ask()
+      if (run === state.execution && !filtered && !viewed && !placed) held.stage.ask()
       else
         held.stage.prepare().catch(() => {
           // Left without it, never an unhandled rejection.
@@ -189,6 +200,11 @@ export async function createTaaResolves(device: GPUDevice, initial: TaaExecution
     if (run !== state.execution) return of(filtered, half, state.execution)
     return filtered ? undefined : held
   }
+  /** The update `of` gives, in the form that takes the water's samples where they were read; none until it is compiled. */
+  const placedOf = (filtered: boolean, half: boolean, run: TaaExecution) => {
+    const held = updates.variant(filtered, half, run, false, true)
+    return held?.stage.ready ? held : undefined
+  }
   return {
     /** Whether a device of these limits binds the storage textures of an update that resolves
      *  the layers (`filtered`), writes the half-size image (`half`) and the view's (`viewed`). */
@@ -197,6 +213,7 @@ export async function createTaaResolves(device: GPUDevice, initial: TaaExecution
      *  half-size image) or of a larger one run, compiled off the frame. */
     ask: (half: boolean) => void updates.variant(false, half && halfFits, state.execution),
     of,
+    placedOf,
   }
 }
 

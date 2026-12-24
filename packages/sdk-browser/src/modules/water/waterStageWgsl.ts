@@ -34,6 +34,7 @@ import {
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { ENVIRONMENT_BRDF_WGSL } from '../../lighting/direct/environmentBrdfWgsl.ts'
 import { envBrdfF90 } from '../../../../math/src/wgsl/lighting.ts'
+import { SAMPLE_PLACE_WGSL } from '../../post/taa/samplePlaceWgsl.ts'
 import { WATER_VOLUME_WGSL } from './waterVolumeWgsl.ts'
 import { WATER_REFLECTION_CODE } from './waterLayout.ts'
 import { RIPPLE_FIELDS } from './ripples/layout.ts'
@@ -122,7 +123,7 @@ ${ripples ? WATER_RIPPLED_TEXT : ''} if((flags&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){re
  if(lightView!=0u&&!unlit){s=blendViewSurface(lightView,s);}
  var rgb=s.emissive;
  var sunLuminance=vec3f(0.0);
- var bend=0.0;
+ var bend=0.0;var place=vec2f(0.0);
  // A held-out object's water is black and no water to the composite: nothing of it is lit.
  let held=holdoutPrimitive(in);
 `
@@ -195,7 +196,7 @@ ${waterSurfaceText(o)}
   let indirect=translucentGiIrradiance(in.view,s.N,false);
   rgb+=coverage*(lit.diffuse+lambertDiffuse(s.rgb,s.metal,indirect,s.ao)+environmentLighting(s.rgb,s.metal,s.N,s.ao))+lit.specular;
 ${waterVolumeText(o, 'waterSunOf(in.view,s.N)', 'separate')}  rgb+=volume.luminance;
-  bend=volume.bend;
+  bend=volume.bend;place=volume.place;
   sunLuminance+=volume.sunLuminance;
  }
 `
@@ -208,7 +209,10 @@ const waterFragmentTailWgsl = (shade: CloudVertexText) => ` // The unlit view ke
  // is an opaque surface of the image: its alpha, the share of the background it leaves visible, is 0 — 1 and
  // black where its object is held out (\`holdoutPrimitive\`), where it is no water for the composite either.
  let f0=surfaceF0(s.rgb,s.metal);
- return WaterOut(vec4f(select(preExposedClipped(rgb),vec3f(0.0),held),select(0.0,1.0,held)),s.request,vec4f(s.N,s.rough),waterSpecularBytes(vec4f(f0,select(waterFlag(bend),0.0,unlit||held))),vec4f(preExposed(sunLuminance),1.0));
+ // Where the bed's colour was read, off the pixel, in the normal's length.
+ var normal=s.N;
+ if(any(place!=vec2f(0.0))){normal=withPlace(s.N,place);}
+ return WaterOut(vec4f(select(preExposedClipped(rgb),vec3f(0.0),held),select(0.0,1.0,held)),s.request,vec4f(normal,s.rough),waterSpecularBytes(vec4f(f0,select(waterFlag(bend),0.0,unlit||held))),vec4f(preExposed(sunLuminance),1.0));
 }
 @fragment fn fsWater(in:VSOut,@builtin(front_facing) front:bool)->WaterOut{${shade.entry}
  return waterFragment(in,front);
@@ -278,6 +282,7 @@ const waterStage = (o: StageOptions, exclusion: boolean, ripples: boolean, pyram
     [
       ...stageImports(o),
       WATER_VOLUME_WGSL(pyramid),
+      SAMPLE_PLACE_WGSL,
       ENVIRONMENT_BRDF_WGSL,
       envBrdfF90,
       FULLSCREEN_VERTEX,

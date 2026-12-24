@@ -1,0 +1,78 @@
+// The water reads its bed at the nearest texel, and says where, in the images whose temporal pass takes the sample there (#1774): drawn
+// smaller than the display, the update of that form compiled. Everywhere else — no water, the display's own size, no temporal pass, the
+// images before it lands — it reads between four texels and the pass runs the programs it ran before.
+import test, { type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { setTimeout as pause } from 'node:timers/promises'
+import { camera } from '../../../../../sdk-core/src/world/camera/index.ts'
+import { flat, waterMaterial } from '../../../../../../tests/gpu/water/waterTargetSizePage.ts'
+import { material } from '../../../../../sdk-core/src/world/material/index.ts'
+import { pageWorld, quietPage } from '../../../session/world/drawingWorld.fixture.ts'
+import { WATER_AT } from '../waterLayout.ts'
+
+const PLACED = / placed /
+
+/** What a world of a bed, under water or not, asks of its device over its images: the updates it runs, and whether the water's uniform
+ *  asks for the nearest texel, image after image. */
+async function played(t: TestContext, { water = true, scale = 0.5, temporal = true } = {}) {
+  const gpu = quietPage(t)
+  const { device } = gpu
+  const compiled = new Set<string>()
+  const asked: number[] = []
+  const module = device.createShaderModule.bind(device)
+  device.createShaderModule = (descriptor) => {
+    if (descriptor.label?.startsWith('TAA_UPDATE')) compiled.add(descriptor.label)
+    return module(descriptor)
+  }
+  const { queue } = device
+  const write = queue.writeBuffer.bind(queue)
+  queue.writeBuffer = (buffer, offset, data, ...rest) => {
+    if (buffer.label === 'Trillion3D water view' && data instanceof Float32Array)
+      asked.push(data[WATER_AT.refraction + 3]!)
+    write(buffer, offset, data, ...rest)
+  }
+  const world = pageWorld(gpu, { pixelRatio: 1 } as never)
+  t.after(() => world.dispose())
+  await world.ready
+  world.temporalAntialiasing = temporal
+  world.renderScale = scale
+  world.scene.add(flat(9, 9, [0, 0, 0], material.meshBasic({ color: [0.3, 0.3, 0.3] })))
+  if (water) world.scene.add(flat(8, 8, [0, 0.5, 0], waterMaterial([0, 0, 0], 1.33)))
+  world.camera = camera.perspective({ fov: 45 })
+  world.camera.position.set(0, 1.25, 1.4)
+  world.camera.lookAt(0, 0, 0)
+  for (let n = 0; n < 60; n++) {
+    await pause(4)
+    world.render()
+  }
+  return { compiled: [...compiled], asked }
+}
+
+test('drawn smaller than its display, the water reads the nearest texel once the pass takes it', async (t) => {
+  const { compiled, asked } = await played(t)
+  assert.ok(
+    compiled.some((label) => PLACED.test(label)),
+    compiled.join(),
+  )
+  assert.equal(asked[0], 0, 'not before it is compiled')
+  assert.equal(asked.at(-1), 1)
+})
+
+for (const [name, options] of Object.entries<{
+  water?: boolean
+  scale?: number
+  temporal?: boolean
+}>({
+  'without water': { water: false },
+  "at the display's own size": { scale: 1 },
+  'without a temporal pass': { temporal: false },
+}))
+  test(`${name}, the pass compiles no other update and the water reads between four texels`, async (t) => {
+    const { compiled, asked } = await played(t, options)
+    assert.deepEqual(
+      compiled.filter((label) => PLACED.test(label)),
+      [],
+    )
+    assert.equal(asked.length > 0, options.water ?? true)
+    assert.ok(asked.every((v) => v === 0))
+  })

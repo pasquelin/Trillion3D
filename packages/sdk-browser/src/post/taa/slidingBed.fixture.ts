@@ -19,6 +19,9 @@ import {
 import { inLockstep, TILE } from './rejectionNetwork.fixture.ts'
 import { LANE_ROWS_GUARANTEED as ROWS } from './rejectionNetworkWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { taaResolveShader } from './resolveWgsl.ts'
+import { SAMPLE_PLACE_WGSL } from './samplePlaceWgsl.ts'
 import { type HistoryFrame, runImages } from './stillView.fixture.ts'
 
 const RATIO = 2
@@ -67,6 +70,12 @@ export interface BedImage {
   readonly vector: number
 }
 
+/** How a render texel reads the bed that lies at `x`, `bed` the light of each place: what it shows, and how far right of `x` it was
+ *  read where it says so (`samplePlaceWgsl.ts`). */
+export interface BedRead {
+  readonly seen: (bed: (x: number) => number, x: number) => number
+  readonly place?: number
+}
 /** The levels each image shows of the band's row, and those of the scene there. */
 export interface BedShown {
   readonly shown: number[]
@@ -117,8 +126,19 @@ function wordsOf(input: number[], past: number[], flicker: number[][], back: num
   return { columns, next }
 }
 
-/** The bed's `images` in turn: what each shows and what it shows it of. */
-export function slidingBed(images: readonly BedImage[]): BedShown[] {
+const { withPlace } = shaderRun<{ withPlace: (N: number[], place: number[]) => number[] }>(
+  wgslProgram('', [SAMPLE_PLACE_WGSL]),
+  ['withPlace'],
+  {},
+)
+const PLACED = taaResolveShader(false, undefined, { placed: true })
+
+/** The bed's `images` in turn, each read as `read` says: at the texel's own place unless told. What each shows and what it shows it of. */
+export function slidingBed(
+  images: readonly BedImage[],
+  { seen, place }: BedRead = { seen: (bed, x) => bed(x) },
+): BedShown[] {
+  const told = place === undefined ? undefined : withPlace([0, 1, 0], [place, 0])
   const jitter = new Float64Array(2)
   const phases = upscalePhases(TILE, RATIO * TILE)
   const pixels = Array.from({ length: RATIO * TILE }, (_, x) => [x, 3] as const)
@@ -129,7 +149,7 @@ export function slidingBed(images: readonly BedImage[]): BedShown[] {
   return images.map(({ slid, vector }, n) => {
     taaJitter(n, jitter, phases)
     const scene = (x: number) => stones(x - slid)
-    const input = Array.from({ length: TILE }, (_, t) => scene(t + 0.5 - jitter[0]!))
+    const input = Array.from({ length: TILE }, (_, t) => seen(scene, t + 0.5 - jitter[0]!))
     if (!n) {
       guide = input
       flicker = input.map((v) => [Math.sqrt(measureOf(v)), 127 / 255, 0, 0])
@@ -138,23 +158,27 @@ export function slidingBed(images: readonly BedImage[]): BedShown[] {
     const { columns, next } = wordsOf(input, past, flicker, vector)
     flicker = next
     guide = past.map((v, t) => v + (input[t]! - v) * Math.max(GUIDE_RATE, 1 - columns[t]!.blend))
-    const ran = runImages({
-      history: [RATIO * TILE, 8],
-      render: [TILE, 4],
-      scene: (x) => [...grey(scene(x)), 1],
-      words: ([x]) => {
-        const { blend, lift } = columns[cellOf(x!)]!
-        return [blend, lift, 1 - lift, 0]
+    const ran = runImages(
+      {
+        history: [RATIO * TILE, 8],
+        render: [TILE, 4],
+        scene: (x) => [...grey(seen(scene, x)), 1],
+        stubs: { place: { load: () => [...(told ?? [0, 1, 0]), 0] } },
+        words: ([x]) => {
+          const { blend, lift } = columns[cellOf(x!)]!
+          return [blend, lift, 1 - lift, 0]
+        },
+        vector: [(vector * 2) / TILE, 0],
+        colour: [...grey(UNTOLD), 1],
+        validity: 0.06,
+        fresh: !n,
+        from,
+        first: n,
+        images: 1,
+        pixels,
       },
-      vector: [(vector * 2) / TILE, 0],
-      colour: [...grey(UNTOLD), 1],
-      validity: 0.06,
-      fresh: !n,
-      from,
-      first: n,
-      images: 1,
-      pixels,
-    })
+      told && PLACED,
+    )
     from = ran.last
     return {
       shown: read(ran.colours[0]!.map((c) => levelOf(c[0]!))),

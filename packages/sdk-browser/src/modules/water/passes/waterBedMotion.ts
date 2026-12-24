@@ -1,7 +1,7 @@
 // The motion of the bed seen through the water (`waterBedMotionWgsl.ts`), written over the water's vectors once its surface is shaded,
 // for a temporal pass that draws a display larger than the image.
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { waterBedFollowed } from './waterPlaced.ts'
 import { bindableBuffer } from '../../../gpu/core/storageBuffer.ts'
 import {
   computeBufferEntry,
@@ -124,11 +124,6 @@ function bedGroups(f: WaterFrame, bed: WaterBed, uniform: GPUBuffer, vectors: GP
     }),
   ))
 }
-
-/** Whether the image is drawn smaller than its display and accumulated: what the bed's motion is for. */
-const waterBedFollowed = ({ gpu }: Pick<WebgpuPagesRuntime, 'gpu'>) =>
-  !!gpu.temporal?.frame.active &&
-  (gpu.targetSize[0]! < gpu.displaySize[0]! || gpu.targetSize[1]! < gpu.displaySize[1]!)
 
 const run = new ComputeRun()
 

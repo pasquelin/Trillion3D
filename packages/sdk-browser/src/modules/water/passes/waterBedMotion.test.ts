@@ -84,3 +84,19 @@ test('the water keeps its surface’s vector where the bed is not followed', () 
   kept('no image before', now, before, TEXEL, { depth, held: false })
   kept('no water there in the image before', now, before, TEXEL, { depth, dry: true })
 })
+
+/** The columns whose texels, moved alone and lying at `depth`, move the texel's history. */
+const moversOf = (depth?: number) =>
+  Array.from({ length: 32 }, (_, x) => x).filter((x) =>
+    bedMotion(ASLANT, ASLANT, TEXEL, {
+      ...{ depth: DEPTH, moved: MOVED },
+      movedIn: { columns: [x], depth },
+    }),
+  )
+
+test('what moves by itself moves the history of the texels beside it, one around, but where it passes behind them', () => {
+  const beside = moversOf()
+  assert.equal(beside.length, 3, `columns ${beside}`)
+  assert.equal(beside[2]! - beside[0]!, 2)
+  assert.deepEqual(moversOf(2 * DEPTH), [beside[1]])
+})

@@ -141,7 +141,11 @@ export function beginTaaFrame(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   }
   // Switched off, the pass is kept but nothing accumulates (`setWebgpuTemporalAntialiasing`).
   const active = taaRuns(rt)
-  if (temporal) temporal.frame.active = active
+  if (temporal) {
+    temporal.frame.active = active
+    // The water of this image has yet to say where it samples.
+    temporal.inputs.place = undefined
+  }
   // The motion the passes read is measured once, by the velocity stage (`encodeVelocity`).
   followVelocity(rt, active)
   // The lighting's noise turns on every image drawn, with the pass or without it; a capture drawn aside, with no pass of its
