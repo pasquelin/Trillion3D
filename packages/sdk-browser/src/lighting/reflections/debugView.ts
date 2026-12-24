@@ -22,7 +22,7 @@ import type { TraceInputs } from '../../modules/reflections/engine.ts'
 import { REFLECTION_LIGHT_VIEW_BINDING, REFLECTION_VIEW_BINDING } from '../rays/view/viewLayout.ts'
 import { reflectionDebugDrawn } from './frame.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
-import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
+import { declared } from '../../gpu/core/heldBuffers.ts'
 
 const LABEL = 'Trillion3D reflection views'
 const FRAGMENT = 2
@@ -67,7 +67,7 @@ export const reflectionViewPrograms = oncePerDevice((device: GPUDevice) => {
     own,
     view,
     // Held by design for the device's life, made once: a session's close sweeps it as such, never as forgotten.
-    shown: heldByDesign(device, uniformBuffer(device, LABEL, 16)),
+    shown: declared(device, uniformBuffer(device, LABEL, 16)),
     stages: pipeline(REFLECTION_STAGES_ENTRY),
     history: pipeline(REFLECTION_HISTORY_ENTRY),
     front: {
@@ -76,11 +76,6 @@ export const reflectionViewPrograms = oncePerDevice((device: GPUDevice) => {
     },
   }
 })
-/** `buffer`, declared to `device`'s ledger as held by design. */
-function heldByDesign(device: GPUDevice, buffer: GPUBuffer) {
-  gpuDeviceLedgerOf(device)?.declareHeld(buffer)
-  return buffer
-}
 type Programs = ReturnType<typeof reflectionViewPrograms>
 
 /** The groups a surface's grids are drawn with: its own, one for each parity of its history's turn about, and the views' over the
