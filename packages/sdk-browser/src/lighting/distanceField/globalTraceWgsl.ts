@@ -49,21 +49,24 @@ const GDF_LEFT_VOXELS = 4
 const GDF_SKIM_VOXELS = 2
 /** The march's types, the rays given to it, and the clipmap a point begins in. */
 const gdfRayText = (near: boolean) => `
-struct GdfTraceInput{start:vec3f,dir:vec3f,minTrace:f32,maxTrace:f32,stepFactor:f32,minStepFactor:f32,expandByTime:bool,initialMax:f32,rayBias:f32,rayEndBias:f32,dithered:bool,ditherCoord:vec2f,turn:f32,}
+struct GdfTraceInput{start:vec3f,dir:vec3f,minTrace:f32,maxTrace:f32,stepFactor:f32,minStepFactor:f32,expandByTime:bool,initialMax:f32,rayBias:f32,rayEndBias:f32,dithered:bool,ditherCoord:vec2f,turn:f32,skims:bool,}
 struct GdfTraceResult{hitTime:f32,clipmap:u32,steps:u32,expand:f32,${near ? 'nearTime:f32,' : ''}}
 struct GdfClipped{start:f32,length:f32,}
-/** A ray from \`start\` along \`dir\` between \`minTrace\` and \`maxTrace\`: expanded by the time, not dithered, no bias. */
+/** A ray from \`start\` along \`dir\` between \`minTrace\` and \`maxTrace\`: expanded by the time, not dithered, no bias. It asks whether
+ *  something stands in its way: one that runs out of steps along a surface (\`skims\`) is stopped by nothing. */
 fn gdfTraceInput(start:vec3f,dir:vec3f,minTrace:f32,maxTrace:f32,stepFactor:f32,minStepFactor:f32)->GdfTraceInput{
- return GdfTraceInput(start,dir,minTrace,maxTrace,stepFactor,minStepFactor,true,0.0,0.0,0.0,false,vec2f(0.0),0.0);
+ return GdfTraceInput(start,dir,minTrace,maxTrace,stepFactor,minStepFactor,true,0.0,0.0,0.0,false,vec2f(0.0),0.0,false);
 }
 /** The ray from the world point \`start\` (centimetres) along \`dir\` between \`begin\` and \`end\`, marched by \`stepFactor\`: its surface expanded by the ray's
- *  time where \`expandByTime\`, else by the largest distance read; where \`dithered\`, stopped on an uncovered sample by the noise of the texel \`coord\` and of \`turn\`. */
+ *  time where \`expandByTime\`, else by the largest distance read; where \`dithered\`, stopped on an uncovered sample by the noise of the texel \`coord\` and of \`turn\`.
+ *  Its caller reads the light of what it meets: out of steps along a surface, it meets that surface (\`skims\`). */
 fn gdfTraceRay(start:vec3f,dir:vec3f,begin:f32,end:f32,stepFactor:f32,expandByTime:bool,dithered:bool,coord:vec2u,turn:f32)->GdfTraceResult{
  var input=gdfTraceInput(gdfTranslated(start),dir,begin,end,stepFactor,1.0);
  input.expandByTime=expandByTime;
  input.dithered=dithered;
  input.ditherCoord=vec2f(coord);
  input.turn=turn;
+ input.skims=true;
  return gdfTrace(input);
 }
 fn gdfClipmapAt(p:vec3f)->u32{
@@ -112,9 +115,11 @@ ${near ? ' var leftOrigin=false;\n' : ''} var maxDistance=input.initialMax;
    let range=gdfInfluenceRange(clipmap);
    var taken=0u;
    var nearest=0.0;
+   var sampled=begin;
    while(taken<gdfView.traceSteps){
 ${GDF_SAMPLE_TEXT}    maxDistance=max(maxDistance,toSurface);
     nearest=toSurface;
+    sampled=time;
 ${near ? `    let nearNow=toSurface<${GDF_NEAR_VOXELS}.0*voxelExtent;\n    if(leftOrigin&&nearNow&&out.nearTime<0.0){out.nearTime=min(time,time+toSurface);}\n    if(!nearNow||time>=${GDF_LEFT_VOXELS}.0*voxelExtent){leftOrigin=true;}\n` : ''}    let expandTime=select(maxDistance,time-bias,input.expandByTime);
     let expandScale=mix(gdfView.expandNotCovered,gdfView.expandCovered,coverage);
     let expand=voxelExtent*saturate(expandTime/(2.0*voxelExtent))*expandScale;
@@ -136,9 +141,10 @@ ${near ? `    let nearNow=toSurface<${GDF_NEAR_VOXELS}.0*voxelExtent;\n    if(le
    out.steps+=taken;
    // A RAY THAT SPENT ITS STEPS IN THE LAST CLIPMAP within a voxel of a surface (two half voxels): there is no coarser clipmap to go on in,
    // and a ray that crawls that close to a surface is skimming it (a floor seen at a slant out of a door), not leaving the scene:
-   // it meets the surface where it stopped, rather than the sky the caller would read for a ray that met nothing.
-   if(out.hitTime<0.0&&taken==gdfView.traceSteps&&clipmap+1u==gdfView.clipmaps&&nearest<${GDF_SKIM_VOXELS}.0*voxelExtent){
-    out.hitTime=time;
+   // it meets the surface at its last sample, rather than the sky the caller would read for a ray that met nothing. Only a ray that reads
+   // light asks it (\`skims\`): a shadow's ray along a lit floor would be blocked by the floor.
+   if(input.skims&&out.hitTime<0.0&&taken==gdfView.traceSteps&&clipmap+1u==gdfView.clipmaps&&nearest<${GDF_SKIM_VOXELS}.0*voxelExtent){
+    out.hitTime=sampled;
     out.clipmap=clipmap;
    }
   }
