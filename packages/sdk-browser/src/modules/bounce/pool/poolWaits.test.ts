@@ -18,7 +18,7 @@ function closedPool() {
   }
   const read = (oldest: number, unfilled: number, given: number) =>
     waits.read(frame, { oldest, unfilled, given })
-  return { waits, image, read }
+  return { waits, image, read, asked: changes.asked }
 }
 
 // Mutant: a view that no longer wants the pool counted as moving in it (`flownBeside`), red: the still one holds on for ever.
@@ -43,4 +43,23 @@ test('the cells a still view opened beside a flight wake it once the flight is o
   image(still, false)
   read(Infinity, 0, 7)
   assert.equal(waits.waits(still), false)
+})
+
+// Mutant: a forced full update waited for as a change of the light (`encoded`), red: each image asks the next, for ever.
+test('a full update a setting forces at every image is no change of the light: the view holds on the last one asked', () => {
+  const { waits, image, read, asked } = closedPool()
+  const view = {}
+  const forced = (k: number) => {
+    asked.discard = asked.forced = true
+    image(view, k === 1)
+    // Every probe given back and traced once, by this image: each still owes its second round.
+    read(k, 0, 6 * k)
+  }
+  asked.restart = true
+  forced(1)
+  assert.equal(waits.waits(view), true, 'the lights changed, and the maps are filtered once')
+  forced(2)
+  assert.deepEqual([waits.waits(view), waits.open()], [false, false])
+  forced(3)
+  assert.deepEqual([waits.waits(view), waits.open()], [false, false])
 })

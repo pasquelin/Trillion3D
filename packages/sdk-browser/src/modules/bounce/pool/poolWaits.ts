@@ -154,7 +154,9 @@ export function createPoolWaits(asked: PoolChanges['asked']) {
     /** The pass of `frame` is encoded, and took `change`; `told`, whether a buffer was free to carry its statistics back. */
     encoded(frame: number, change: ReturnType<PoolChanges['take']>, told: boolean) {
       if (told) counted = frame
-      if (change.restart || change.inputs || change.discard) raise(world, frame, 2)
+      // A full update a setting forces at every image changes no light: waited for, each would ask the next.
+      if (change.restart || change.inputs || (change.discard && !change.forced))
+        raise(world, frame, 2)
       if (!drawn) return
       if (change.moved || change.turned) {
         raise(drawn, frame, change.moved ? 2 : 1)
