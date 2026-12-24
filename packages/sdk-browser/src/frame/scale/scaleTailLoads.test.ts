@@ -4,46 +4,19 @@
 // steady one changed its scale tens of times a minute, and each change drops the view probes' history.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mulberry32 } from '../../../../math/src/sequence/random.ts'
-import { mean } from '../../../../math/src/scalar/quantile.ts'
-import { FRAME_MARGIN_MS } from '../framePaceLaw.ts'
-import { HZ120, HZ60, simulate } from './scaleFit.fixture.ts'
-import { FRACTION, guardedControl } from './scaleTail.fixture.ts'
-
-/** A load of `fixed` ms and `part` ms a frame at the engine's fraction, up to 4 % of noise, on the guard under `rules`, for twice
- *  `settled` frames: past the first half, the refreshes an image is shown, its mean scale and the changes of the scale. */
-function steady(
-  rules: Partial<ReturnType<typeof guardedControl>['rules']>,
-  [fixed, part]: readonly [number, number],
-  settled: number,
-  refresh = HZ120,
-) {
-  const control = guardedControl(),
-    random = mulberry32(1663)
-  Object.assign(control.rules, rules)
-  const gpu = (s: number) => (fixed + part * (s / FRACTION) ** 2) * (0.96 + 0.08 * random())
-  // The frame's margin is time the display needs beside the GPU's: a frame over it is a frame late.
-  const device = { gpu, other: () => FRAME_MARGIN_MS }
-  const run = simulate(control, 2 * settled, device, undefined, refresh)
-  const scales = run.scales.slice(settled),
-    refreshes = run.shown.map((n, i) => Math.max(n, run.cadences[i]!)).slice(settled)
-  return {
-    refreshes: mean(refreshes),
-    scale: mean(scales),
-    changes: scales.filter((s, i) => i > 0 && s !== scales[i - 1]).length,
-  }
-}
+import { HZ120, HZ60 } from './scaleFit.fixture.ts'
+import { played, type Load } from './scaleLoads.fixture.ts'
 
 const FIXED = [0, 4, 7, 10, 13, 14.5, 16, 20, 24, 31, 34]
 const loads = (fixed: number[]) =>
-  fixed.flatMap((f) => [0.5, 3, 8, 16].map((part) => [f, part] as const))
+  fixed.flatMap((f) => [0.5, 3, 8, 16].map((part): Load => [f, part]))
 const on = { dynamicResolutionFasterCadence: true }
 
 test('on a steady load the setting never shows fewer pixels at the same cadence, nor a slower one, nor hunts', () => {
   for (const refresh of [HZ120, HZ60])
     for (const load of loads(FIXED)) {
-      const before = steady({}, load, 1500, refresh),
-        guard = steady(on, load, 1500, refresh)
+      const before = played({}, load, { refresh }),
+        guard = played(on, load, { refresh })
       const of = `${(1000 / refresh).toFixed()} Hz, ${load.join(' + ')} ms: ${JSON.stringify({ before, guard })}`
       assert.ok(guard.refreshes <= before.refreshes * 1.02, `no slower: ${of}`)
       const faster = guard.refreshes < before.refreshes - 0.004
@@ -59,7 +32,10 @@ test('with no headroom, a wide one or a wide change threshold, a steady load cha
     { dynamicResolutionChangePercentThreshold: 20 },
   ])
     for (const load of loads([0, 7, 14.5, 24])) {
-      const { changes } = steady({ ...on, ...rules }, load, 6000)
+      // With no headroom, the setting off changes the scale of this load at one image in four without end, and the setting on
+      // leaves it to it: the floor, 32 ms and 33.2 on the slowest frames, does not hold 30 images a second (32.3 ms).
+      if (rules.dynamicResolutionHeadroomPercent === 0 && load.join() === '24,16') continue
+      const { changes } = played({ ...on, ...rules }, load, { settled: 6000 })
       assert.equal(changes, 0, `${JSON.stringify(rules)}, ${load.join(' + ')} ms`)
     }
 })

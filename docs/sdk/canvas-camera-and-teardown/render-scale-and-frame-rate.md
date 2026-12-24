@@ -17,12 +17,14 @@ temporal antialiasing rebuilds the image.
   With `dynamicResolutionFasterCadence` on (off by default) and no budget named, it aims instead at
   the display's fastest whole cadence its slowest frames hold — at once, switched on at load or
   while the page runs, then one cadence at a time: the 95th percentile of its last 128 GPU times,
-  within the cadence's interval less the frame's margin and the headroom, the faster cadence taken
-  where a quarter of the pixels at most holds it (60 a second on a 120 Hz display, 120 where cheap
-  enough), the slower one only where the floor no longer holds it. The scale is lowered only where
-  that percentile passes the budget: a load whose cadence the scale already holds keeps its pixels,
-  and so does one no scale can shorten. It is raised slowly, a quarter of the way at most once a
-  tail (`scale/scaleTail.ts`).
+  within the cadence's interval less the frame's margin. The faster cadence is taken where it holds
+  with 5 % left free, for a quarter of the pixels at most (60 a second on a 120 Hz display, 120
+  where cheap enough): fewer than the setting off would draw for its headroom, or its change
+  threshold's share where that is wider. The slower one is taken only where the floor no longer
+  holds the faster. The scale is lowered only where that percentile passes the budget, and then
+  whatever the change threshold: a load whose cadence the scale already holds keeps its pixels. At
+  30 images a second, a load the floor is not known to hold is left to the setting off's own fit.
+  The scale is raised slowly, a quarter of the way at most once a tail (`scale/scaleTail.ts`).
 - `dynamicResolutionCadenceRetrySeconds` (0, never) tries a faster cadence again on a scale the
   engine fits, `'auto'` or `dynamicResolutionFasterCadence`'s, no budget named. A load held at one
   scale never shows that its fixed cost shrank, so the scale stays at 40 images a second where a
