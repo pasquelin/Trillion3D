@@ -20,7 +20,8 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
    writes water normal, roughness, reflectance and flag beside (reflectance and flag as the bytes of
    an integer target, `rgba8uint`, `waterSpecularBytes`: the shading's five targets hold in WebGPU's
    default 32 colour bytes a sample);
-7. water velocity (`waterVelocity`, `csWaterIds`);
+7. water velocity (`waterVelocity`, `csWaterIds`), then, where a temporal pass draws a display larger than the image, the bed's
+   own over it (`encodeBedMotion`, `waterBedMotionWgsl.ts`), on the listed tiles;
 8. where `thinWaterShadersSupportPagedShadowFiltering` holds, sun kept apart (`waterSunSplit`: written
    to a fifth target, in-scattering too);
 9. where `thinWaterPagedShadowFiltering` is on, sun shadow (`encodeSunShadow`, input `water` of
@@ -43,6 +44,13 @@ bent at the waterline. A place whose depth is nearer than the level surface's ow
 water, and is never read. A place with no bed, past the end of one, gives no depth to aim by: the ray goes on to where it was aimed
 and shows what lies there. The light the surface reflects is taken off what lies behind, by the share the
 composite adds; with `thinWaterReflection: 'disabled'`, or in the view of the indirect diffuse light, which adds no reflection, nothing is.
+
+Bed motion: a ripple bends the way to the bed anew at each image, so the bed slides under a still camera. A history that follows the
+surface keeps the bed's old edges under some display pixels and shows the new ones under others: dots. Where more than half of
+the bed's light reaches the eye (`WaterVolume.bend`), the vector goes to where the last image drew the same point of the bed.
+The shading tells the index in the water flag, a byte it wrote already (`waterFlag`); the pass keeps the water's normal, a word a
+texel, from one image to the next. It adds no colour target. Nothing runs, and nothing is held, without water, without a temporal pass, or at the
+display's own size; `thinWaterVelocityOutputPass: 'none'` turns it off with the rest of the water's vectors.
 
 Reflections: `waterFrontOf` asks the settings for the front layer (`resolveReflections`, `water`),
 traced at every level that traces, in blocks of the water's own side, with the reconstruction and

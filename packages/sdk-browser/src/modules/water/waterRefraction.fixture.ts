@@ -271,6 +271,8 @@ export function seen(shot: Shot) {
   return {
     ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
     ...{ read, reads: places.length, blocks, light: out.luminance[0]! },
+    /** The index the bed is seen through, 0 where it is not most of what is shown. */
+    bend: out.bend,
     /** How much of what is shown is the pole, and its part above the water; whether the pole stands there before the water;
      *  whether the ray Snell's law bends meets it. */
     pole: out.luminance[1]!,

@@ -1,0 +1,38 @@
+// What the water's shading tells the bed's motion of a texel (`waterFlag`, `waterBendOf`): that it is water, as the composite and the
+// clouds read it, and the index the bed is seen through where the bed is most of what it shows (`waterVolume`).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { WATER_BEND_WGSL } from './waterBendWgsl.ts'
+import { seen } from './waterRefraction.fixture.ts'
+
+type Flags = { waterFlag: (ior: number) => number; waterBendOf: (flag: number) => number }
+const { waterFlag, waterBendOf } = shaderRun<Flags>(
+  wgslModule(WATER_BEND_WGSL),
+  ['waterFlag', 'waterBendOf'],
+  {},
+)
+/** The byte the flag is written as (`waterSpecularBytes`). */
+const byteOf = (ior: number) => Math.round(waterFlag(ior) * 255)
+
+test('the flag tells water by its half, and past it the index to a 250th', () => {
+  assert.equal(byteOf(0), 128)
+  for (const none of [0, 127, 128]) assert.equal(waterBendOf(none), 0, `${none}`)
+  for (const ior of [1, 1.1, 1.33, 1.5, 2]) {
+    const byte = byteOf(ior)
+    assert.ok(byte > 128 && byte <= 255, `${ior}: ${byte}`)
+    assert.ok(Math.abs(waterBendOf(byte) - ior) <= 0.0041, `${ior}: ${waterBendOf(byte)}`)
+  }
+})
+
+test('the bed is told where more than half of its light reaches the eye', () => {
+  const shot = { depth: 0.5, pitch: 45, ior: 1.33 }
+  assert.ok(Math.abs(seen(shot).bend - 1.33) < 1e-6, 'clear water')
+  assert.equal(
+    seen({ ...shot, fresnel: 0.4 }).bend > 1,
+    true,
+    'the surface reflects less than half',
+  )
+  assert.equal(seen({ ...shot, fresnel: 0.6 }).bend, 0, 'the surface reflects more')
+})

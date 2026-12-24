@@ -14,6 +14,7 @@ import {
   WATER_SUN_FORMAT,
   WATER_TILE_PIXELS,
 } from './waterLayout.ts'
+import { WATER_BED_FORMAT } from './passes/waterBedMotionWgsl.ts'
 
 /** What the images of the fine ripples weigh, with their levels. */
 const RIPPLE_BYTES = textureBytesOf(RIPPLE_TEXTURE)!
@@ -23,7 +24,7 @@ const RIPPLE_BYTES = textureBytesOf(RIPPLE_TEXTURE)!
  * (`frameExtraBytes`) where the plan holds a water the settings draw: the copy of the scene's colour and
  * depth at `1 / thinWaterRefractionDownsample` of the render size, the water's depth, the
  * refraction mask, the water's surface (normal and reflectance), the separated sun where the programs keep it, the tile mask, list and arguments, and
- * the uniform, and the ripples' images where `thinWaterRipples` draws them. The caustics' map is counted with its view
+ * the uniform, the ripples' images where `thinWaterRipples` draws them, and the normals kept for the bed's motion once it is drawn (`WaterBed`). The caustics' map is counted with its view
  * (`viewStateBytes`). Zero without water.
  */
 export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number) {
@@ -45,6 +46,7 @@ export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number
     tiles * 4 +
     16 +
     WATER_PARAMS_WORDS * 4 +
-    (readThinWaterSetting(rt, 'thinWaterRipples') ? RIPPLE_BYTES : 0)
+    (readThinWaterSetting(rt, 'thinWaterRipples') ? RIPPLE_BYTES : 0) +
+    (rt.blendState.waterTargets?.bed ? 2 * full * texel(WATER_BED_FORMAT) : 0)
   )
 }

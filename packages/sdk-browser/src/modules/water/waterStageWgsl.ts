@@ -122,6 +122,7 @@ ${ripples ? WATER_RIPPLED_TEXT : ''} if((flags&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){re
  if(lightView!=0u&&!unlit){s=blendViewSurface(lightView,s);}
  var rgb=s.emissive;
  var sunLuminance=vec3f(0.0);
+ var bend=0.0;
  // A held-out object's water is black and no water to the composite: nothing of it is lit.
  let held=holdoutPrimitive(in);
 `
@@ -172,7 +173,7 @@ ${waterSurfaceText(o)}
   let indirect=translucentGiIrradiance(in.view,s.N,false);
 ${waterVolumeText(o, 'WATER_NO_SUN', 'false')}  shown=preExposedClipped(coverage*(lambertDiffuse(s.rgb,s.metal,indirect,s.ao)+environmentLighting(s.rgb,s.metal,s.N,s.ao))+volume.luminance);
   }else{discard;return WATER_NONE;}
-  return WaterOut(vec4f(shown,0.0),s.request,vec4f(s.N,s.rough),waterSpecularBytes(vec4f(surfaceF0(s.rgb,s.metal),reflects)),vec4f(0.0,0.0,0.0,1.0));
+  return WaterOut(vec4f(shown,0.0),s.request,vec4f(s.N,s.rough),waterSpecularBytes(vec4f(surfaceF0(s.rgb,s.metal),reflects*waterFlag(0.0))),vec4f(0.0,0.0,0.0,1.0));
  }
 `
 
@@ -194,6 +195,7 @@ ${waterSurfaceText(o)}
   let indirect=translucentGiIrradiance(in.view,s.N,false);
   rgb+=coverage*(lit.diffuse+lambertDiffuse(s.rgb,s.metal,indirect,s.ao)+environmentLighting(s.rgb,s.metal,s.N,s.ao))+lit.specular;
 ${waterVolumeText(o, 'waterSunOf(in.view,s.N)', 'separate')}  rgb+=volume.luminance;
+  bend=volume.bend;
   sunLuminance+=volume.sunLuminance;
  }
 `
@@ -206,7 +208,7 @@ const waterFragmentTailWgsl = (shade: CloudVertexText) => ` // The unlit view ke
  // is an opaque surface of the image: its alpha, the share of the background it leaves visible, is 0 — 1 and
  // black where its object is held out (\`holdoutPrimitive\`), where it is no water for the composite either.
  let f0=surfaceF0(s.rgb,s.metal);
- return WaterOut(vec4f(select(preExposedClipped(rgb),vec3f(0.0),held),select(0.0,1.0,held)),s.request,vec4f(s.N,s.rough),waterSpecularBytes(vec4f(f0,select(1.0,0.0,unlit||held))),vec4f(preExposed(sunLuminance),1.0));
+ return WaterOut(vec4f(select(preExposedClipped(rgb),vec3f(0.0),held),select(0.0,1.0,held)),s.request,vec4f(s.N,s.rough),waterSpecularBytes(vec4f(f0,select(waterFlag(bend),0.0,unlit||held))),vec4f(preExposed(sunLuminance),1.0));
 }
 @fragment fn fsWater(in:VSOut,@builtin(front_facing) front:bool)->WaterOut{${shade.entry}
  return waterFragment(in,front);

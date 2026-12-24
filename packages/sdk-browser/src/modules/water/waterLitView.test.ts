@@ -82,12 +82,14 @@ function waterView(code: number) {
 const reflectanceOf = (out: Record<string, unknown>) =>
   (out.specular as number[]).map((byte) => byte / 255)
 const BYTE = 0.5 / 255
+/** The flag of water that shows no bed (`waterFlag`): the volume run here tells none. */
+const FLAG = 128 / 255
 
 test('the water under each view: lit on the grey, its reflection alone, its shadows’ share raw, its indirect light and an ambient-lit volume', () => {
   // The lit image: its own colour and emission, the composite reading its reflectance.
   const beauty = waterView(0)
   assert.deepEqual(beauty.calls.declaredLightingSplit[0].slice(0, 2), [[0.6, 0.2, 0.1], 0])
-  close(reflectanceOf(beauty.out), [0.04, 0.04, 0.04, 1], 'beauty reflectance', BYTE)
+  close(reflectanceOf(beauty.out), [0.04, 0.04, 0.04, FLAG], 'beauty reflectance', BYTE)
   // Its emission, its lights' diffuse share, bounce and environment under its coverage, their specular share whole, the volume.
   const under = 0.4 * 0.13 + 0.05
   close(
@@ -98,13 +100,13 @@ test('the water under each view: lit on the grey, its reflection alone, its shad
   // The lighting view: lit as the lit image is, on the grey, no emission, no reflectance for the composite's reflection.
   const lighting = waterView(LIT_VIEW.lighting)
   assert.deepEqual(lighting.calls.declaredLightingSplit[0].slice(0, 2), [GREY, 0])
-  close(reflectanceOf(lighting.out), [0, 0, 0, 1], 'lighting reflectance')
+  close(reflectanceOf(lighting.out), [0, 0, 0, FLAG], 'lighting reflectance')
   close(lighting.out.color as number[], [...exposed([under + 1, under + 4, under]), 0], 'lighting')
   assert.equal(lighting.count('waterSunOf'), 1)
   // The reflections' view: nothing of its own, its reflectance for the composite.
   const reflections = waterView(LIT_VIEW.reflections)
   assert.deepEqual(reflections.out.color, [0, 0, 0, 0])
-  close(reflectanceOf(reflections.out), [0.04, 0.04, 0.04, 1], 'reflections reflectance', BYTE)
+  close(reflectanceOf(reflections.out), [0.04, 0.04, 0.04, FLAG], 'reflections reflectance', BYTE)
   assert.deepEqual(reflections.out.sun, [0, 0, 0, 1])
   for (const name of ['declaredLightingSplit', 'waterVolume', 'waterSunOf'])
     assert.equal(reflections.count(name), 0, name)

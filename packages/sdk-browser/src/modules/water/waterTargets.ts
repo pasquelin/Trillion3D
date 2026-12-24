@@ -14,6 +14,7 @@ import { waterGroupLayout } from './waterPipelines.ts'
 import { WATER_EXCLUSION_BINDING, type WaterSessionTable } from './waterExclusionTable.ts'
 import { waterTextures, waterTileBuffers, waterViews } from './waterTargetResources.ts'
 import { waterRuns } from './waterRuns.ts'
+import type { WaterBed } from './passes/waterBedMotion.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The settings the water reads each image, as a snapshot: read into one object, which says whether any moved. */
@@ -72,6 +73,8 @@ export interface WaterTargets {
   /** The group of the shading, and of the composite. */
   shadeGroup: GPUBindGroup
   composite?: GPUBindGroup
+  /** What the bed's motion keeps (`encodeBedMotion`), once an image asked it. */
+  bed?: WaterBed
   /** The groups of the variant for a world that holds exclusion volumes, the record `waterExclusionsOf` answers: the session's table
    *  alone, and the shading's made on the view of that table it names (`WaterSessionTable`), again when that moves. */
   exclusionShade?: { view: GPUTextureView; table: GPUBindGroup; shade: GPUBindGroup }
@@ -158,6 +161,7 @@ const freeTargets = (targets: WaterTargets, free: (resource: { destroy(): void }
   for (const resource of [sceneColor, sceneDepth, waterDepth, mask, normals, specular])
     free(resource)
   if (sun) free(sun)
+  if (targets.bed) for (const held of [...targets.bed.textures, targets.bed.since]) free(held)
   for (const resource of [
     targets.tileMask,
     targets.tileList,

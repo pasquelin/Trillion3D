@@ -1,0 +1,40 @@
+// A bed under water that ripples, drawn at half its display's side while the view turns slowly, shows no more dots than the same bed
+// dry (#1774, `waterDotsPage.ts`): its history follows the bed the water bends the eye to, not the water's surface. And under water
+// that does not ripple, the view standing, the bed shimmers no more than the dry one.
+// The bounds were written before the first run. Without the bed's own vectors the count under water is several times the dry bank's.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { soundPageProof, type PageProofResult } from '../../kit/device/enginePageProof.ts'
+import type { Dotted } from './waterDotsPage.ts'
+import type { Shown } from './waterTargetSizePage.ts'
+
+/** The most places that alternate under the water, for one on the dry bank and beside: ripples bend straight edges, and show more of them. */
+const MORE = 1.5
+const BESIDE = 20
+/** The most a pixel under still water may change an image over one of the dry bank, levels. */
+const SHIMMER = 0.05
+
+test('the bed under rippled water is drawn with no more dots than the dry one, and does not shimmer under still water', async () => {
+  const { images = [] } = (await soundPageProof(
+    resolve(import.meta.dirname, 'waterDotsPage.ts'),
+    'waterDots',
+    'run',
+  )) as PageProofResult & { images?: (Dotted & Shown)[] }
+  console.log(JSON.stringify(images))
+  assert.equal(images.length, 2)
+  for (const { water, failed, errors, passes, drawn } of images) {
+    assert.deepEqual([failed ?? null, errors], [null, []], water)
+    assert.deepEqual(drawn, [320, 240], `${water}: half the display's side`)
+    assert.ok(passes.length, `${water}: the water is drawn`)
+  }
+  const [rippled, still] = images as [Dotted, Dotted]
+  assert.ok(
+    rippled.wet.dots <= MORE * rippled.dry.dots + BESIDE,
+    `${rippled.wet.dots} places alternate under the water, ${rippled.dry.dots} on the dry bank`,
+  )
+  assert.ok(
+    still.wet.change <= still.dry.change + SHIMMER,
+    `a pixel changes by ${still.wet.change} levels an image under still water, ${still.dry.change} on the dry bank`,
+  )
+})

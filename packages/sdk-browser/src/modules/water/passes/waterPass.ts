@@ -3,6 +3,7 @@ import type { ContractKey } from '../../../lighting/deferred/contractCuts.ts'
 import { openWaterFrame } from './waterFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import { waterDepthMarked } from '../waterTargets.ts'
+import { encodeBedMotion } from './waterBedMotion.ts'
 import {
   encodeColourCopy,
   encodeComposite,
@@ -38,7 +39,8 @@ import {
  *  6. the water shaded over the scene (`WATER_PASS`, `fsWater`): volume and lights, no blend, its
  *     surface written beside;
  *  6a. without the depth pass, the tiles listed from the shaded depth (`encodeShadedTiles`) and the water's depth kept;
- *  6b. the sun's shadow on the water (`WATER_SUN_SHADOW_PASS`), with `thinWaterPagedShadowFiltering`: the shadow maps
+ *  6b. the motion of the bed seen through the water (`encodeBedMotion`), where a temporal pass draws a larger display;
+ *  6c. the sun's shadow on the water (`WATER_SUN_SHADOW_PASS`), with `thinWaterPagedShadowFiltering`: the shadow maps
  *     projected onto the water's surface over the listed tiles, then the forward sun's share multiplied into
  *     the separated sun;
  *  7. the reflection composite (`WATER_COMPOSITE_PASS`, `fsWaterComposite`): the reflection of that
@@ -67,6 +69,7 @@ export function encodeWater(
     encodeRefractionMask(frame) +
     encodeShading(frame) +
     encodeShadedTiles(frame) +
+    encodeBedMotion(frame) +
     encodeSunShadow(frame) +
     encodeComposite(frame)
   handOverDepth(frame)
