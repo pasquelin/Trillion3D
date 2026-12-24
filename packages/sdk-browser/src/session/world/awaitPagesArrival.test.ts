@@ -136,6 +136,6 @@ test('a world disposed while its pages are waited for ends the wait, opens no se
   world.runtime.dispose()
   await wait
   assert.ok(!(await world.runtime.drawable()), 'a world disposed draws no more')
-  assert.ok(world.runtime.explorer === opened, 'no session opened since')
   assert.deepEqual(world.said.failed, [])
+  assert.ok(world.runtime.explorer === opened, 'no session opened since')
 })
