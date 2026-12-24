@@ -192,3 +192,37 @@ test('each move of a caster is counted, whatever caches its shadow; a shadowless
   mobility.moveLead(0, [1])
   assert.equal(mobility.casterMoves, 3)
 })
+
+// Mutant: a deformed caster left out where its object pins its shadows (`invalidateRank` returning before the count), red.
+test('a caster pinned to the static cache counts its moves, and stays out of the dynamic layer', () => {
+  const mobility = createShadowMobility()
+  mobility.ensure(1, () => new Float64Array(16))
+  mobility.writeRoots(() => {}, { castFlags: () => MOBILITY_CACHE_STATIC })
+  assert.equal(mobility.invalidate(0), false)
+  assert.equal(mobility.casterMoves, 1, 'no cache holds its shadow where the shadow cache is off')
+})
+
+// Mutants, each red: a slot's move always counted; the slot weighed once and for ever (`unweighSlot` doing nothing).
+test('a parent slot counts its moves while one of its followers casts a shadow, and only then', () => {
+  const mobility = createShadowMobility()
+  mobility.ensure(3, () => new Float64Array(16))
+  const cast = [MOBILITY_SHADOWLESS, MOBILITY_SHADOWLESS, 0]
+  const write = () => mobility.writeRoots(() => {}, { castFlags: (rank) => cast[rank] })
+  write()
+  mobility.follow(0, 0)
+  mobility.follow(1, 0)
+  const counted = (ranks: number[]) => {
+    const before = mobility.casterMoves
+    mobility.moveLead(0, ranks)
+    return mobility.casterMoves - before
+  }
+  assert.equal(counted([0, 1]), 0, 'no follower casts a shadow')
+  cast[1] = 0
+  mobility.touch(1)
+  write()
+  assert.equal(counted([0, 1]), 1, 'one casts again')
+  mobility.follow(1, -1)
+  assert.equal(counted([0]), 0, 'it left')
+  mobility.follow(2, 0)
+  assert.equal(counted([0, 2]), 1, 'another came')
+})
