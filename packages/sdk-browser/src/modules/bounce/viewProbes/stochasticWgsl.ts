@@ -6,7 +6,7 @@ import { downsampleBase, fourRooksJitter } from '../../../../../math/src/wgsl/sa
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { SP_INTEGRATE_CELLS } from './integratePassWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
-import { spPixelTileList } from './youngWgsl.ts'
+import { spPixelTileList } from './tileListWgsl.ts'
 import {
   VIEW_PROBE_FORMATS as F,
   bindingTable,

@@ -61,24 +61,6 @@ export const YOUNG_COPY_BINDINGS = bindingTable({
 })
 
 /**
- * THE TILES OF PIXELS THE PIXELS' PASSES RUN OVER (`spListedPixelTile`): the list the placement fills with the tiles of
- * `PIXEL_TILE_SIDE` pixels that showed a surface in this image or one of the two before (`spListPixelTiles`, `placeWgsl.ts`), at
- * `binding` of group 0, read alone — its head drives the dispatch. A workgroup is a tile of it: its place `x`, `y` and one, or none
- * past the list's end, the same for every thread of the workgroup.
- */
-export const spPixelTileList = (binding: number) =>
-  wgslBlock(
-    `spPixelTileList(${binding})`,
-    [listWgsl({ name: 'pixelTiles', group: 0, binding, entry: 'u32', append: false })],
-    `fn spListedPixelTile(group:vec3u,n:vec3u)->vec3u{
- let at=group.x+group.y*n.x;
- if(at>=pixelTiles.count){return vec3u(0u);}
- let entry=pixelTiles.entries[at];
- return vec3u(entry&0xffffu,entry>>16u,1u);
-}`,
-  )
-
-/**
  * THE YOUNG TILES (`spYoungMark`, `spYoungSettled`): the tiles of `PIXEL_TILE_SIDE` pixels a side (`SP_GROUP`, the temporal pass's
  * workgroup) that hold a pixel whose words are set aside (`spAside`: its light's or its occlusion's frames under `spYoungSettled`, the
  * young frames held to the longest history), listed once each by the temporal pass (the first pixel to set the tile's mark, `marks` of

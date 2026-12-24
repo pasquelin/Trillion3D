@@ -17,9 +17,9 @@ import {
   computeStorageTextureEntry,
 } from '../../../gpu/core/computeBindings.ts'
 import { overflowTilesBlock } from '../../../visibility/closureTiles/closureTilesWgsl.ts'
-import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
+import { spOcclusionTileList } from './tileListWgsl.ts'
 import { SP_FIXED_CAST, SP_HIT_HISTORY } from './traceWgsl.ts'
 import { SP_BENT_WGSL, spHistoryDepth } from '../../../lighting/bounce/screen/historyWgsl.ts'
 import { spVectors } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
@@ -52,23 +52,6 @@ export const OCCLUSION_LISTED_BINDING = 9
 /** How the occlusion's pass walks the image: every texel (`false`, the diffuse grid's pass alone), the overflow tiles of a closure past the
  *  first (`true`), or the tiles of the occlusion the placement listed (`'listed'`, the view probes' first closure). */
 export type OcclusionWalk = boolean | 'listed'
-
-/**
- * THE TILES OF THE OCCLUSION THE PLACEMENT LISTED (`spListedOcclusionTile`), at `binding` of group 0, read alone — its head drives the
- * dispatch: a workgroup is a tile of eight by eight texels, its place `x`, `y` and one, or none past the list's end, the same for every
- * thread of the workgroup.
- */
-export const spOcclusionTileList = (binding: number) =>
-  wgslBlock(
-    `spOcclusionTileList(${binding})`,
-    [listWgsl({ name: 'occlusionTiles', group: 0, binding, entry: 'u32', append: false })],
-    `fn spListedOcclusionTile(group:vec3u,n:vec3u)->vec3u{
- let at=group.x+group.y*n.x;
- if(at>=occlusionTiles.count){return vec3u(0u);}
- let entry=occlusionTiles.entries[at];
- return vec3u(entry&0xffffu,entry>>16u,1u);
-}`,
-  )
 
 /** The layout of the occlusion's group: its amount alone, or, with the bent normal, the word that holds the direction of the open sky too; with the short-range global illumination, the surfaces'
  *  vectors, the depth the last image kept and the colour written. */
