@@ -30,7 +30,7 @@ async function drawnWith(options: object) {
   const { steadyHeld, device, engine, pipeline } = await heldReading(lit, KERNEL)
   const { far } = wallRegions()
   const pairs = pairsOf(far)
-  const reading = { inputs: [] as GPUTexture[], words: 'u32' as const }
+  const reading = { inputs: [] as GPUTextureView[], words: 'u32' as const }
   const reader = await lit.world.diagnostic.time.open({ drawStill: true })
   const lights: number[] = [],
     grains: number[] = []

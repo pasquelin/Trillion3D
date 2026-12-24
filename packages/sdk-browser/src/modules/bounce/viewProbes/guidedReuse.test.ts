@@ -24,7 +24,7 @@ test('every texel a guided probe asks counts as gathered at every image, at zero
 /** Probabilities that ask every texel: a bright patch, a dim floor. */
 const EVERY = Array.from({ length: RAYS }, (_, t) => (t % SIDE >= 5 && t < 3 * SIDE ? 4 : 0.05))
 /** The end of each lane of a probe of thirty-two guided rays, its light the texel's it is drawn in, its hit `end`. */
-const guidedTrace = (ofTexel: (t: number) => Hit, pdf = EVERY) => {
+const guidedTrace = (ofTexel: (t: number) => Hit, pdf: readonly number[] = EVERY) => {
   const { spGuidedRay, spRayNone, spRayCoord, spRayLevel } = guidedProbe(pdf, 1e6)
   return (lane: number, image: number, p: number): Hit => {
     const word = spGuidedRay(lane, 32, (0.5 + 0.6180339887 * (image * 9 + p)) % 1)
