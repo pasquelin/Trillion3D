@@ -189,6 +189,24 @@ test('a mesh written thirty times while it is cut is cut once more, and draws it
   contents.cuts.dispose()
 })
 
+// Mutant: `endAhead` out of the world's end, red: the mesh is read again.
+test('a mesh written while it is cut is cut no more once its world is gone', async (t) => {
+  const held = heldDigests(t)
+  const mesh = box(1)
+  const { contents, code } = ahead([mesh])
+  const cut = t.mock.method(contents.cuts, 'of')
+  code.cut()
+  await until(() => held.length === 1)
+  mesh.geometry = geometry.box(2, 1, 1)
+  contents.stale(mesh)
+  contents.dispose()
+  let landed = false
+  void cut.mock.calls[0].result!.then(() => (landed = true))
+  await until(() => (held.splice(0).forEach((through) => through()), landed))
+  await turns(20)
+  assert.equal(cut.mock.callCount(), 1)
+})
+
 // The code arrives while the first cut of a mesh written since is still under way: the resolve waits
 // for it. Mutant: `takeAhead` answering `cuts.of(mesh)` alone, red: the old
 // geometry worn last, the resource the session opens on released.

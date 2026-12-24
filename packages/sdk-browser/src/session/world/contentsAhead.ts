@@ -7,6 +7,7 @@ import type { AssemblyHooks } from './assemblies/assemblyState.ts'
 import type { contentsOn } from './contents.ts'
 import {
   cutAhead,
+  endAhead,
   heldContents,
   readAgain,
   takePending,
@@ -124,6 +125,7 @@ function beforeCode(ahead: Ahead): Before {
     assemblies: { of: () => null, step: () => false, dispose: nothing },
     dispose() {
       ahead.disposed = true
+      endAhead(held)
       held.watch.dispose()
       // No session drew them: what the world owes the models destroyed is their rank alone.
       for (const models of [held.destroyed, held.gone]) models.forEach(releasePlacement)
