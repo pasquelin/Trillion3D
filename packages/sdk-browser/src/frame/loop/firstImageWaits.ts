@@ -17,8 +17,11 @@ type Spent = {
   /** Milliseconds waited, and when the wait under way was last read; none while the view loads. */
   ms: number
   at?: number
-  /** The images drawn in a row while the roots in place were unread. */
+  /** The images drawn in a row while the roots in place of `cut` were unread. */
   unread: number
+  cut?: WebgpuPagesRuntime['run']['gpuSelection']
+  /** A pass's code was waited for past the load: its programs are too. */
+  code?: boolean
 }
 const spent = new WeakMap<WebgpuPagesRuntime, Spent>()
 
@@ -26,9 +29,10 @@ const spent = new WeakMap<WebgpuPagesRuntime, Spent>()
  * Whether the session's first image waits still: while its view is `loading` (`viewLoading`), then
  * while that view would be drawn with a part missing (#1745) — the cut over the roots in place not
  * read back, which says how long a list of visible clusters they ask; that list too short; the code
- * of a pass this view shows on its way (`slotsArriving`); a compile under way where such a pass says
- * it stands in this view (`slotsInView`). The state is read as it stands, for `FIRST_IMAGE_WAITS_MS`
- * in all, counted between an entry past the load and the next, `ENTRY_MS_MAX` a gap at most. A scene
+ * of a pass this view shows on its way (`slotsArriving`); a compile under way past that wait, or
+ * where a pass says it stands in this view (`slotsInView`). The state is read as it stands, for
+ * `FIRST_IMAGE_WAITS_MS` in all, counted between an entry past the load and the next,
+ * `ENTRY_MS_MAX` a gap at most. A scene
  * that changes its roots at every image is never read back: that wait lasts the images a readback
  * lands within, and no more — those in flight (`DAG_READBACK_SLOTS`) and the one being encoded —,
  * counted as they are drawn.
@@ -41,17 +45,20 @@ export function firstImageWaits(rt: WebgpuPagesRuntime, loading: boolean) {
   own.at = loading ? undefined : now
   const { run, gpu } = rt,
     cut = run.gpuSelection
-  // A readback landed begins the count again: the next mesh to join has its own.
-  if (!cut?.unread) own.unread = 0
+  // A readback landed, another cut adopted: the count begins again, the next roots have their own.
+  if (!cut?.unread || own.cut !== cut) own.unread = 0
+  own.cut = cut
   if (loading) return true
   // What the last entry held drew no cut, whose readback would land.
   if (cut?.unread && !run.frameHeld && !run.heldEmpty) own.unread++
-  const holds = bandOne(rt)
+  const holds = bandOne(rt),
+    arriving = slotsArriving(rt, holds)
+  own.code ||= arriving
   const waits =
     (cut?.unread && own.unread <= DAG_READBACK_SLOTS + 1) ||
     (cut && cut.visibleAsked > cut.visibleCap) ||
-    slotsArriving(rt, holds) ||
-    (pipelinesCompiling(gpu.device) && slotsInView(rt, holds))
+    arriving ||
+    (pipelinesCompiling(gpu.device) && (own.code || slotsInView(rt, holds)))
   if (waits && own.ms < FIRST_IMAGE_WAITS_MS) return true
   spent.delete(rt)
   return false

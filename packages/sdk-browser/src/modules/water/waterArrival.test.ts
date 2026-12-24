@@ -23,7 +23,7 @@ import { loadWaterCode } from './kit.fixture.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { WATER_SLOT } from './engine.ts'
-import { slotsArriving } from '../../frame/slots/run.ts'
+import { slotsArriving, slotsInView } from '../../frame/slots/run.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { waterSession } from './waterSession.fixture.ts'
 
@@ -143,6 +143,23 @@ for (const joined of ['before', 'after'])
       assert.equal(run.initialLoad, false, 'shown')
     })
   })
+
+// Mutant: the water's row read as in view with its code refused, red: withheld for a program of another pass.
+test('water whose code is refused holds the first image for no program', async () => {
+  const served = refusedFamily('water')
+  const session = waterSession({})
+  await servedRun(served, session, async () => {
+    await session.backend.prepare()
+    session.backend.render(cameraAt(0.1, 5))
+    served.open()
+    await served.demand.settled()
+    assert.ok(session.rt.blendState.waterItems.length > 0)
+    assert.equal(
+      slotsInView(session.rt, () => true),
+      false,
+    )
+  })
+})
 
 // A network cut off: the code neither arrives nor is refused. Mutant: the bound dropped, red.
 test('water whose code never arrives holds the first image a bounded time', async (t) => {

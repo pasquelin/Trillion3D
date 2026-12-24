@@ -250,12 +250,13 @@ camera reaches it (`partition/`, `scene/drive/partitionFrame.ts`).
   for. Once shown, none is withheld again.
 - Loaded, that view waits still while it would be drawn with a part missing
   (`frame/loop/firstImageWaits.ts`): its roots' cut not read back, the list of visible clusters it
-  asks not in place, the code of a pass this view shows on its way — thin water in the view's cone or
-  under the eye, never water beside or behind it — or, water in that view, a program compiling.
-  Bounds: five seconds past the load in all (`FIRST_IMAGE_WAITS_MS`), never set back before the first
-  image, a network cut off included, a gap between two frames counted for a second at most, so that a
-  hidden page does not spend them; for each readback, three images drawn, so that a scene that changes at every frame is shown at once. Past them the image is shown
-  as it is, and the rest joins it as it lands. With `loadingVeil` off, none of these waits is made.
+  asks not in place, the code of a pass this view shows on its way — thin water in the view's cone
+  or under the eye, never water beside or behind it — or, water in that view, a program compiling.
+  Bounds: five seconds past the load in all (`FIRST_IMAGE_WAITS_MS`), never set back before the
+  first image, a network cut off included, a gap between two frames counted for a second at most, a
+  hidden page's included; for each readback, three images drawn, so that a scene that changes at
+  every frame is shown at once. Past them the image is shown as it is, and the rest joins it as it
+  lands. With `loadingVeil` off, none of these waits is made.
 - Tables grown beside the cut and put in place draw a view at rest again (`joinLandedRoots`).
 - Placements are sized by reach, cell size, stretch; outgrown, they grow in place (`growsInPlace`):
   appended into room the cut's tables kept (`dag/pack/pack.ts`, `appendDagRoots`); past it, cut

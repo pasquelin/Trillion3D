@@ -195,11 +195,11 @@ export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparin
   }
 }
 
-/** Whether a row that says what it draws (`PassSlot.shows`) is wanted and may stand in the boxes
- *  `holds` keeps: the session's first image waits for its programs (`../loop/firstImageWaits.ts`). */
+/** Whether a row that says what it draws (`PassSlot.shows`), its code arrived, is wanted and may stand
+ *  in the boxes `holds` keeps: the session's first image waits for its programs (`../loop/firstImageWaits.ts`). */
 export function slotsInView(rt: WebgpuPagesRuntime, holds?: ViewHolds) {
   for (const slot of PASS_SLOTS)
-    if (slot.shows && slot.wanted(rt) && slot.shows(rt, holds)) return true
+    if (families[slot.family].arrived && slot.shows?.(rt, holds) && slot.wanted(rt)) return true
   return false
 }
 
