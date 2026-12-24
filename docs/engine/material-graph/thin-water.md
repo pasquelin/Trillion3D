@@ -36,7 +36,9 @@ stride takes one. A way of more than three strides first looks at the depth pyra
 nearest depths, `waterClear`) and goes at once as far as nothing can stand before the ray: the pyramid holds this image's
 opaque scene, without the water; one that folds the see-through surfaces in (`hizFoldTransparents`), or a device that does not
 grant it to the forward programs, leaves the ray followed place after place. So does a way that crosses the screen rectangle of hair
-strands that wrote the scene's depth after the pyramid was built (`WaterParams.strands`); the rest of the water keeps its look. Where its end is hidden, eight more find the last place in sight. It stops on the first thing it meets, so an object standing in the water is drawn once,
+strands that wrote the scene's depth after the pyramid was built (`WaterParams.strands`); the rest of the water keeps its look. Where its end is hidden, by an object that stands out of the water or in it, the bed there is unknown: eight more reads
+at the most find one to stand for it (`waterBeside`). The bed beside the object is taken first, at the depth aimed at, on its nearest side (`waterAside`), no
+farther than four strides away nor than the way back along the ray; behind a wider object it is the last place in sight along the ray. It stops on the first thing it meets, so an object standing in the water is drawn once,
 bent at the waterline. A place whose depth is nearer than the level surface's own there is above the
 water, and is never read. A place with no bed, past the end of one, gives no depth to aim by: the ray goes on to where it was aimed
 and shows what lies there. The light the surface reflects is taken off what lies behind, by the share the

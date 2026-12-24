@@ -277,6 +277,8 @@ export function seen(shot: Shot) {
     above: out.luminance[2]!,
     covered: (poleAt(at)?.[1] ?? -1) > 0,
     meets: poleOn({ from: P, by: ray }) !== undefined,
+    /** Whether the image shows the pole at the place where the law bends the bed to. */
+    veiled: poleAt(want) !== undefined,
     /** The way from the surface to the bed where it is read, in centimetres. */
     way: Math.sqrt(dot(to, to)) * 100,
   }
