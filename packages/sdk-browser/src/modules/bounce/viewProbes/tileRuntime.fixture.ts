@@ -59,7 +59,10 @@ export function tileRuntime(context: Record<string, unknown>) {
       frame: 1,
       depthDrawn: true,
       diagnostic: 'beauty',
-      gate: { resourcesChanged() {}, cam: { eye: new Float64Array(3) } },
+      gate: {
+        resourcesChanged() {},
+        cam: { eye: new Float64Array(3), viewProjection: new Float64Array(16) },
+      },
     },
     diag: { engineDiagnostic() {}, diagnosticFailure() {} },
     gpu: {
