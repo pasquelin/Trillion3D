@@ -52,6 +52,10 @@ const givesLight = (light: Light) =>
     ? Number.isFinite(light.intensity)
     : light.intensity > 0
 
+/** Whether `light` is a lamp that casts shadows. */
+export const lampCasts = (light: Light) =>
+  LAMPS.has(light.kind) && light.castShadow && givesLight(light)
+
 /**
  * A lamp as the engine's store holds it (`scene/light/contracts.ts`), placed by its world matrix,
  * or null for a kind the store does not hold or a light giving nothing. Whether it is shown — it
