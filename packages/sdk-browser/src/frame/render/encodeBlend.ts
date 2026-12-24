@@ -32,7 +32,7 @@ const NO_SKY: ReadonlySet<BlendGpuItem> = new Set()
 const blendEye = (rt: WebgpuPagesRuntime) => (rt.run.lastCamera ? rt.run.gate.cam.eye : undefined)
 
 /** Whether the transparent pass draws an item and holds what it draws it with. */
-const passReady = ({ gpu, vis, blendState }: WebgpuPagesRuntime) =>
+export const passReady = ({ gpu, vis, blendState }: WebgpuPagesRuntime) =>
   !!(
     drawnBlendItems(blendState) > 0 &&
     // The target the pass draws into (`drawBlendPass`).
@@ -57,7 +57,7 @@ const passReady = ({ gpu, vis, blendState }: WebgpuPagesRuntime) =>
  * `false` without the pass's resources, or with no item it draws (`drawnBlendItems`) — every item
  * of the session retired by a class move: nothing of the pass is encoded, as in a session that
  * never held a blend —, or where all it draws is a water out of view (`onlyWaterUnseen`), which covers
- * no pixel: the image is encoded as one without transparents. The compaction reads the mask this very frame's cluster cut
+ * no pixel: the image is encoded as one without transparents, but for the shadow the water casts, which prepares its own (`transparentsReady`). The compaction reads the mask this very frame's cluster cut
  * wrote, a few commands earlier in the same buffer, and writes the instance list the runs draw from; the sky surfaces it expands are
  * those the view of `cam` draws (`viewSky`). `skyOnly`: a face of the sky meshes
  * prepares the sky view alone: no occlusion test of the main view strips its clusters, the sky view is the one expanded, the
