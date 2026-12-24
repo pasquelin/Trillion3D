@@ -4,7 +4,8 @@ import type { presentationOf } from './surfaceLighting.ts'
 
 /** A stand-in runtime of what `presentationOf` reads: a presenter whose canvas is `canvas`, an
  *  8 × 4 display and the GPU parts `gpu` beside it, the view `diagnostic` with the edges
- *  `meshEdges` over the image, nothing captured. */
+ *  `meshEdges` over the image, nothing captured; no shadow maps, no view probes' reader: the debug
+ *  views' row reads the settings from the context (`debugViewsWanted`). */
 export const presentedRt = (
   canvas: GPUTextureView,
   diagnostic: string,
@@ -17,4 +18,6 @@ export const presentedRt = (
     capture: { capturing: false },
     views: { active: {} },
     context: {},
+    lights: {},
+    bounce: {},
   }) as unknown as Parameters<typeof presentationOf>[0]
