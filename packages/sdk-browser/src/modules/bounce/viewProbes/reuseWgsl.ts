@@ -5,12 +5,12 @@ import { STILL_PAST_WGSL } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
 import { SP_QUANTIZE } from './gatherWgsl.ts'
 
 /** The bit of a probe's disocclusion word (`screenData`) that says one of its pixels holds a history younger than the images every probe is
- *  traced over (`SP_FLAG_AMORTIZED_TRACING`): the probe is traced this image. The lowest bit is the disocclusion the spatial filter reads. */
+ *  traced over (`sp.lit.z`): the probe is traced this image. The lowest bit is the disocclusion the spatial filter reads. */
 export const YOUNG_PIXELS_BIT = 2
 
 /**
  * THE TURN OF A PROBE (`viewProbeAmortizedTracing`): its tile's place in an ordered dither of four by four tiles (`spBayer4`, the
- * recursive 2 × 2 one), scaled to the `sp.shares.x` images of the period (`spTracePhase`): the tile is traced at the images of its phase, and
+ * recursive 2 × 2 one), scaled to the `sp.lit.z` images of the period (`spTracePhase`): the tile is traced at the images of its phase, and
  * every tile once in the period, the tiles of an image spread over the screen (a quarter: one tile of every 2 × 2).
  */
 export const SP_TURN = wgslBlock(
@@ -19,9 +19,18 @@ export const SP_TURN = wgslBlock(
   `fn spBayer2(c:vec2u)->u32{return ((c.x^c.y)<<1u)|c.y;}
 fn spBayer4(tile:vec2u)->u32{return 4u*spBayer2(tile&vec2u(1u))+spBayer2((tile>>vec2u(1u))&vec2u(1u));}
 /** The image of the period, from 0, at which the probes of \`tile\` are traced. */
-fn spTracePhase(tile:vec2u)->u32{return (spBayer4(tile)*sp.shares.x)/16u;}
+fn spTracePhase(tile:vec2u)->u32{return (spBayer4(tile)*sp.lit.z)/16u;}
 /** Whether the probes of \`tile\` take their turn at the view's image \`frame\`. */
-fn spTracedAt(tile:vec2u,frame:u32)->bool{return spTracePhase(tile)==frame%max(sp.shares.x,1u);}`,
+fn spTracedAt(tile:vec2u,frame:u32)->bool{return spTracePhase(tile)==frame%max(sp.lit.z,1u);}`,
+)
+
+/** The bit of an end word (`SP_HITS`), above the distance's, that says the ray is a probe's that reuses the last image's light: its light is
+ *  its lane's own texel's, read whole, whatever the ray word says; with no distance, the last image gathered none there. */
+export const SP_REUSED_HIT = wgslBlock(
+  'SP_REUSED_HIT',
+  [],
+  `const SP_HIT_REUSED:u32=0x80000000u;
+fn spHitReused(word:u32)->bool{return (word&SP_HIT_REUSED)!=0u;}`,
 )
 
 /**
@@ -75,7 +84,7 @@ fn spReuseAround(P:vec3f,N:vec3f,depth:f32,pixel:vec2u)->SpReuse{
 /** Whether the probe \`index\` (\`probe\`, standing on \`pixel\`, of tile \`tile\`) reuses the last image's light this image, and from which probes. */
 fn spReuseOf(index:u32,probe:SpProbe,pixel:vec2u,tile:vec2u)->SpReuse{
  let none=SpReuse(false,vec2u(0u),vec4f(0.0));
- if(!spFlag(SP_FLAG_AMORTIZED_TRACING)||probe.depth<=0.0){return none;}
+ if(sp.lit.z<=1u||probe.depth<=0.0){return none;}
  if(spTracedAt(tile,sp.size.w)||(reuseFlags[index]&${YOUNG_PIXELS_BIT}u)!=0u){return none;}
  return spReuseAround(probe.P,probe.N,probe.depth,pixel);
 }`,
@@ -89,7 +98,7 @@ fn spReuseOf(index:u32,probe:SpProbe,pixel:vec2u,tile:vec2u)->SpReuse{
 export const spReusedRays = (gather: number) =>
   wgslBlock(
     `spReusedRays(${gather})`,
-    [SP_QUANTIZE],
+    [SP_QUANTIZE, SP_REUSED_HIT],
     `@group(0) @binding(${gather}) var reuseGather:texture_2d<f32>;
 /** The light and the end word a ray along \`d\` reads of the probes \`reuse\` names: their filtered radiance in the texel of \`d\`, by their weights,
  *  and the nearest hit their texels kept (the furthest a ray looks where none kept one); it is not moving: a probe whose light moved is traced. */

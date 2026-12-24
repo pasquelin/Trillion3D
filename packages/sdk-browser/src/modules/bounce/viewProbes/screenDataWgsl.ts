@@ -1,3 +1,4 @@
+import { YOUNG_PIXELS_BIT } from './reuseWgsl.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { workgroupSumLoop } from '../../../gpu/core/workgroupSumWgsl.ts'
@@ -5,7 +6,6 @@ import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spHistory } from '../../../lighting/bounce/screen/historyWgsl.ts'
 import { spProbes, spSurface } from './probesWgsl.ts'
-import { YOUNG_PIXELS_BIT } from './reuseWgsl.ts'
 import {
   PDF_BALL_WORD,
   PDF_LOBE_WORDS,
@@ -15,8 +15,7 @@ import {
 
 /** The screen data's bindings: the probes' records and pixels, the image's normals and flags, the last
  *  image's shading, and what it writes — nine coefficients of the directions the probe's pixels face, a
- *  word a probe saying whether most of them hold no history (its lowest bit) and whether one of them holds a history younger than the
- *  images every probe is traced over (`YOUNG_PIXELS_BIT`, `reuseWgsl.ts`). */
+ *  word a probe saying whether most of them hold no history. */
 export const SCREEN_DATA_BINDINGS = bindingTable({
   ...PROBE_PIXEL_BINDINGS,
   normals: [5, 'float'],
@@ -31,9 +30,11 @@ export const SCREEN_DATA_BINDINGS = bindingTable({
 
 const B = SCREEN_DATA_BINDINGS.at
 /** The values a thread of the data kernel sums: the nine coefficients, the pixels counted, the pixels
- *  without history, the three components of the normals counted, the pixels that ask every direction, the pixels whose history is younger
- *  than the images every probe is traced over (`SP_FLAG_AMORTIZED_TRACING`). */
-const SUMS = 16
+ *  without history, the three components of the normals counted, the pixels that ask every direction. */
+const SUMS = 15
+/** With them, where the probes are traced a share an image (`KernelShape.amortized`), the pixels whose history is younger than the images
+ *  every probe is traced over. */
+const sumsOf = (amortized: boolean) => SUMS + (amortized ? 1 : 0)
 /** The pixels of a probe's footprint, a thread each. */
 const FOOTPRINT = 64
 
@@ -51,37 +52,35 @@ const SP_PDF_LOBE_WGSL = wgslBlock(
 }`,
 )
 
-/**
- * THE SCREEN DATA OF A PROBE: what the pixels the probe stands for ask of its rays. A group a probe, a thread
- * each of the sixty-four pixels of its footprint — the tile and half of its neighbours', a pixel every
- * `tile / 4` pixels —, the one at the probe's own pixel always counted: a pixel that lies near the probe's
- * plane (`exp2(scale · (distance / depth)²)` over `0.01`) adds the nine coefficients of its lobe
- * (`spPdfLobe`: in the probes' basis, so its sum is read by `spBasis`) to the probe's mean, kept as nine half floats
- * (`PDF_LOBE_WORDS`), which says how much of the light from every direction the pixels will want — the probability the rays are drawn by
- * (`genRays`, `importanceWgsl.ts`) —, and the ball round those pixels' normals (`spPdfBallWords`: their mean rounded to halves, the
- * farthest of them from it rounded up; a radius of two where one asks every direction), by which the rays give a direction below
- * the horizon of every one of them none (`spPdfWanted`): the nine coefficients' lobe spills under a pixel's horizon, which the ball
- * cuts (#1598). A probe whose pixels mostly held no history last image
- * (`sp.tuning.y` of them under `sp.tuning.x` frames) is flagged: its neighbours' light is welcome in the
- * spatial filter with a looser angle (`spatialWgsl.ts`).
- */
-const SCREEN_DATA_WGSL = wgslBlock(
-  'SCREEN_DATA_WGSL',
-  [SP_PDF_LOBE_WGSL],
-  `@group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
-@group(0) @binding(${B.brdf}) var<storage,read_write> brdf:array<u32>;
-@group(0) @binding(${B.disocclusion}) var<storage,read_write> disocclusion:array<u32>;
-const SP_SUMS:u32=${SUMS}u;
-var<workgroup> partial:array<array<f32,${SUMS}>,${FOOTPRINT}>;
-/** The images the last image's pixels round the surface \`s\` of \`pixel\` hold with this one, held to the longest; none where they hold no history. */
+/** Whether a pixel of the footprint is disoccluded, and its sum. */
+const DISOCCLUDED = `/** Whether the last image's pixels round the surface \`s\` of \`pixel\` hold no history, that is, fewer than the frames the filter waits for. */
+fn spDisoccluded(pixel:vec2u,s:SpSurface)->bool{
+ let h=spReproject(pixel,s.P,s.N,s.foliage,blueNoiseScalar(pixel,sp.frames.z));
+ if(dot(h.weights,vec4f(1.0))<=0.0){return true;}
+ return min(spHistoryFrames(h)+1.0,f32(sp.counts.x))<sp.tuning.x;
+}`
+const DISOCCLUDED_SUM =
+  '  mine[10]=select(0.0,1.0,spFlag(SP_FLAG_DISOCCLUSION)&&spDisoccluded(pixel,s));'
+
+/** The same where the probes are traced a share an image: the images the pixel's history holds, read once for both sums. */
+const HELD_FRAMES = `/** The images the last image's pixels round the surface \`s\` of \`pixel\` hold with this one, held to the longest; none where they hold no history. */
 fn spHeldFrames(pixel:vec2u,s:SpSurface)->f32{
  let h=spReproject(pixel,s.P,s.N,s.foliage,blueNoiseScalar(pixel,sp.frames.z));
  if(dot(h.weights,vec4f(1.0))<=0.0){return 0.0;}
  return min(spHistoryFrames(h)+1.0,f32(sp.counts.x));
-}
+}`
+const YOUNG_SUMS = `  // Disoccluded: fewer images than the filter waits for; young: fewer than the images every probe is traced over.
+  if(spFlag(SP_FLAG_DISOCCLUSION)||sp.lit.z>1u){
+   let held=spHeldFrames(pixel,s);
+   mine[10]=select(0.0,1.0,spFlag(SP_FLAG_DISOCCLUSION)&&held<sp.tuning.x);
+   mine[${SUMS}]=select(0.0,1.0,sp.lit.z>1u&&held<f32(sp.lit.z));
+  }`
+
+/** What a pixel of a probe's footprint adds to its sums (`spFootprint`). */
+const footprintWgsl = (amortized: boolean) => `${amortized ? HELD_FRAMES : DISOCCLUDED}
 /** What the thread \`lane\` of the probe adds: the footprint pixel it stands on, its lobe, one pixel, whether it has no history. */
-fn spFootprint(lane:u32,probe:SpProbe,own:vec2f)->array<f32,${SUMS}>{
- var mine=array<f32,${SUMS}>();
+fn spFootprint(lane:u32,probe:SpProbe,own:vec2f)->array<f32,${sumsOf(amortized)}>{
+ var mine=array<f32,${sumsOf(amortized)}>();
  let centre=lane==36u;
  var offset=((vec2f(f32(lane%8u),f32(lane/8u))+vec2f(0.5))/8.0*2.0-vec2f(1.0))*f32(sp.size.z);
  if(centre){offset=vec2f(0.0);}
@@ -92,12 +91,7 @@ fn spFootprint(lane:u32,probe:SpProbe,own:vec2f)->array<f32,${SUMS}>{
   let lobe=spPdfLobe(s.N,s.hair||s.foliage);
   for(var k=0u;k<9u;k++){mine[k]=lobe[k];}
   mine[9]=1.0;
-  // Disoccluded: fewer images than the filter waits for; young: fewer than the images every probe is traced over.
-  if(spFlag(SP_FLAG_DISOCCLUSION)||spFlag(SP_FLAG_AMORTIZED_TRACING)){
-   let held=spHeldFrames(pixel,s);
-   mine[10]=select(0.0,1.0,spFlag(SP_FLAG_DISOCCLUSION)&&held<sp.tuning.x);
-   mine[15]=select(0.0,1.0,spFlag(SP_FLAG_AMORTIZED_TRACING)&&held<f32(sp.shares.x));
-  }
+${amortized ? YOUNG_SUMS : DISOCCLUDED_SUM}
   mine[11]=s.N.x;
   mine[12]=s.N.y;
   mine[13]=s.N.z;
@@ -120,11 +114,37 @@ fn spHalfUp(x:f32)->f32{
 fn spPdfBallWords(centre:vec3f,farthest:f32,spherical:bool)->vec2u{
  return vec2u(pack2x16float(centre.xy),pack2x16float(vec2f(centre.z,select(spHalfUp(farthest),2.0,spherical))));
 }
-@compute @workgroup_size(8,8)
+`
+
+/**
+ * THE SCREEN DATA OF A PROBE: what the pixels the probe stands for ask of its rays. A group a probe, a thread
+ * each of the sixty-four pixels of its footprint — the tile and half of its neighbours', a pixel every
+ * `tile / 4` pixels —, the one at the probe's own pixel always counted: a pixel that lies near the probe's
+ * plane (`exp2(scale · (distance / depth)²)` over `0.01`) adds the nine coefficients of its lobe
+ * (`spPdfLobe`: in the probes' basis, so its sum is read by `spBasis`) to the probe's mean, kept as nine half floats
+ * (`PDF_LOBE_WORDS`), which says how much of the light from every direction the pixels will want — the probability the rays are drawn by
+ * (`genRays`, `importanceWgsl.ts`) —, and the ball round those pixels' normals (`spPdfBallWords`: their mean rounded to halves, the
+ * farthest of them from it rounded up; a radius of two where one asks every direction), by which the rays give a direction below
+ * the horizon of every one of them none (`spPdfWanted`): the nine coefficients' lobe spills under a pixel's horizon, which the ball
+ * cuts (#1598). A probe whose pixels mostly held no history last image
+ * (`sp.tuning.y` of them under `sp.tuning.x` frames) is flagged: its neighbours' light is welcome in the
+ * spatial filter with a looser angle (`spatialWgsl.ts`). Where the probes are traced a share an image (`amortized`), the word also says
+ * whether a pixel's history is younger than the images every probe is traced over (`YOUNG_PIXELS_BIT`).
+ */
+const screenDataWgsl = (amortized: boolean) =>
+  wgslBlock(
+    `SCREEN_DATA_WGSL${amortized ? '(amortized)' : ''}`,
+    [SP_PDF_LOBE_WGSL],
+    `@group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
+@group(0) @binding(${B.brdf}) var<storage,read_write> brdf:array<u32>;
+@group(0) @binding(${B.disocclusion}) var<storage,read_write> disocclusion:array<u32>;
+const SP_SUMS:u32=${sumsOf(amortized)}u;
+var<workgroup> partial:array<array<f32,${sumsOf(amortized)}>,${FOOTPRINT}>;
+${footprintWgsl(amortized)}@compute @workgroup_size(8,8)
 fn screenData(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
  let index=spIndexOf(group.xy);
  let probe=spProbeOrDead(group.xy);
- var mine=array<f32,${SUMS}>();
+ var mine=array<f32,${sumsOf(amortized)}>();
  if(probe.depth>0.0){
   let word=probePixels[index];
   mine=spFootprint(lane,probe,vec2f(f32(word&0xffffu),f32(word>>16u)));
@@ -147,17 +167,17 @@ fn screenData(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index
  let ball=spPdfBallWords(centre,partial[0][0],totals[14]>0.0);
  brdf[index*${PDF_LOBE_WORDS}u+${PDF_BALL_WORD}u]=ball.x;
  brdf[index*${PDF_LOBE_WORDS}u+${PDF_BALL_WORD + 1}u]=ball.y;
- disocclusion[index]=select(0u,1u,spFlag(SP_FLAG_DISOCCLUSION)&&totals[10]>=count*sp.tuning.y)|select(0u,${YOUNG_PIXELS_BIT}u,totals[15]>0.0);
+ disocclusion[index]=select(0u,1u,spFlag(SP_FLAG_DISOCCLUSION)&&totals[10]>=count*sp.tuning.y)${amortized ? `|select(0u,${YOUNG_PIXELS_BIT}u,totals[${SUMS}]>0.0)` : ''};
 }`,
-)
+  )
 
 /** The screen data's program over `samples` of a tile. */
-export const screenDataShader = (samples: readonly [number, number]) =>
+export const screenDataShader = (samples: readonly [number, number], amortized = false) =>
   wgslProgram(spParams(B.params), [
     spCommon(samples),
     spSurface(B.normals, B.flags),
     spProbes(B.info, B.normal, B.counts),
     spHistory(B.shading, B.keptDepth, B.vectors),
     blueNoiseWgsl(0, B.blue),
-    SCREEN_DATA_WGSL,
+    screenDataWgsl(amortized),
   ])

@@ -479,7 +479,7 @@ function madeSet(caches: KernelCaches, asked: ShapeOf, parts: readonly SetPart[]
   const made: Record<string, Kernel<string>> = {}
   for (const { name, key } of parts) made[name] = caches.kernels.get(key)!.kernel!
   const { occlusion, temporal, young, youngCopy, ...rest } = made
-  const { extraAo, gatherMips, integrate, heightFog, nearBounce, light } = asked.shape
+  const { extraAo, gatherMips, integrate, heightFog, nearBounce, light, amortized } = asked.shape
   // The kernels of the coarser levels of the filtered radiance are kept in the order of their levels.
   const mips: Kernel<string>[] = [],
     cast: Record<string, Kernel<string> | Kernel<string>[]> = { mips }
@@ -489,7 +489,7 @@ function madeSet(caches: KernelCaches, asked: ShapeOf, parts: readonly SetPart[]
     else cast[name] = kernel
   }
   const set = {
-    features: { extraAo, gatherMips, integrate, heightFog, nearBounce, light },
+    features: { extraAo, gatherMips, integrate, heightFog, nearBounce, light, amortized },
     occlusion,
     temporal,
     young,

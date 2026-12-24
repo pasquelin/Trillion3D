@@ -57,7 +57,7 @@ function sumsOf(pdf: readonly number[]) {
 /** The guided rays of a probe of probabilities `pdf`, read by a composite that holds a ray to `maxRay`. */
 export function guidedProbe(pdf: readonly number[], maxRay: number) {
   const g = shaderRun<Guided>(
-    raysShader(SIDE, SIDE, [4, 4]),
+    raysShader(SIDE, SIDE, [4, 4], undefined, true),
     [
       'spGuidedRay',
       'spPackRay',
@@ -70,7 +70,7 @@ export function guidedProbe(pdf: readonly number[], maxRay: number) {
     { sp: { weights: [0, 0, MIN_PDF, maxRay] }, guidedSums: sumsOf(pdf) },
   )
   const c = shaderRun<Composite>(
-    compositeShader(SIDE, SIDE, [4, 4]),
+    compositeShader(SIDE, SIDE, [4, 4], false, true),
     ['spRayLight', 'spRayPlace'],
     {
       spMaxRay: () => maxRay,
