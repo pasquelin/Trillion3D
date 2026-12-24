@@ -88,12 +88,13 @@ function letSceneGo(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** The scene buffers mounted over the items that stay once the lists follow a compaction that let
- *  some go (`items`), as a growth mounts them; let go where none stays drawn (`letSceneGo`). None
- *  where none were mounted. */
+ *  some go (`items`), as a growth mounts them; let go where none stays drawn (`letSceneGo`),
+ *  the lists written again without the items gone where they were let go before. None where none were mounted. */
 export function followItemRanks(rt: WebgpuPagesRuntime, items: Renumbering) {
   const { blendState } = rt,
     device = rt.gpu.device
-  if (!device || !blendState.itemBuffer || items.kept === items.before) return
+  if (!device || !(blendState.itemBuffer || blendState.parkedUnmounted)) return
+  if (items.kept === items.before) return
   if (drawnBlendItems(blendState) > 0) return mountBlendResources(rt, device)
   letSceneGo(rt, device)
 }
@@ -105,7 +106,5 @@ export function followDrawnItems(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { blendState } = rt
   const drawn = drawnBlendItems(blendState) > 0
   if (blendState.itemBuffer && !drawn && blendState.blendGpu.length) return letSceneGo(rt, device)
-  if (!blendState.parkedUnmounted || !drawn) return
-  blendState.parkedUnmounted = false
-  mountBlendResources(rt, device)
+  if (blendState.parkedUnmounted && drawn) mountBlendResources(rt, device)
 }

@@ -113,3 +113,19 @@ test('the scene buffers are let go once every item standing is retired, and moun
   followDrawnItems(rt, {} as GPUDevice)
   assert.deepEqual(destroyed.length, 2)
 })
+
+// The page's one water removed: its buffers let go at the next image, then a compaction takes the item out of the list (#1679).
+test('a compaction that empties the pass once its buffers are let go lets the lists of what it drew go too', () => {
+  const { blendState, rt } = retiredPass({ itemBuffer: 'items' })
+  followDrawnItems(rt, {} as GPUDevice)
+  blendState.waterItems.push(blendState.blendGpu[0])
+  blendState.blendGpu.length = 0
+  blendState.retiredItems = 0
+  followItemRanks(
+    rt,
+    renumberingOf(1, () => false),
+  )
+  assert.deepEqual(blendState.waterItems, [], 'the water removed held no more')
+  assert.equal(blendState.responsive, false)
+  assert.equal(blendState.parkedUnmounted, false)
+})

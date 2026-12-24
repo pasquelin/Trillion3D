@@ -47,6 +47,7 @@ export async function prepareBlendKernels(rt: WebgpuPagesRuntime, device: GPUDev
 export function mountBlendResources(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { blendState, vis } = rt,
     items = blendState.blendGpu
+  blendState.parkedUnmounted = false
   blendState.expand?.dispose()
   blendState.expand = undefined
   // An item without quantized pages reads the float pool, the very same as the opaque pass: its
