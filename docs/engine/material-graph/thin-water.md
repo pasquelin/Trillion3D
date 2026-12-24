@@ -50,6 +50,8 @@ Bed motion: a ripple bends the way to the bed anew at each image, so the bed sli
 surface keeps the bed's old edges under some display pixels and shows the new ones under others: dots. Where more than half of
 the bed's light reaches the eye (`WaterVolume.bend`), the vector goes to where the last image drew the same point of the bed. What moves by itself there brings its own motion: its vector is
 kept before the water's covers it (`encodeWaterMovers`), in the images where something moves (`velocity.movers`).
+The surface that showed the point then lies a little aside, and leaned otherwise: its normal is read again there, three times at the most, until
+the place stands. Read once, the vector fell short under each ripple, and the history drifted off the edges image after image.
 The shading tells the index in the water flag, a byte it wrote already (`waterFlag`); the pass keeps the water's normal, a word a
 texel, from one image to the next. It adds no colour target. Nothing runs, and nothing is held, without water, without a temporal pass, or at the
 display's own size; `thinWaterVelocityOutputPass: 'none'` turns it off with the rest of the water's vectors.
