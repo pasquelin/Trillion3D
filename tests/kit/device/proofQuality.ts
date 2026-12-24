@@ -10,6 +10,7 @@ import type { WorldOptions } from '../../../packages/sdk-browser/src/session/wor
 
 export const PROOF_QUALITY: NonNullable<WorldOptions['quality']> = { preset: 'balanced' }
 
-/** The top level, the settings' defaults: the proofs of the view probes, whose gather `balanced`
- *  replaces by the diffuse grid, and of the reference capture they were written with. */
+/** The top level, the settings' defaults, for the proofs of what `balanced` thins or replaces: the
+ *  view probes, whose gather the diffuse grid takes there, the reference capture they were written
+ *  with, the grass, the translucent object shadows' table. */
 export const TOP_QUALITY: NonNullable<WorldOptions['quality']> = { preset: 'max' }
