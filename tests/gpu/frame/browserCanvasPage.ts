@@ -30,7 +30,7 @@ import { latestMade, listenToWorldDevices } from '../../kit/device/worldErrors.t
 import type { World } from '../world/appendProof.ts'
 import { settleBy } from '../world/proofWorld.ts'
 import { FACING, FIXED_EXPOSURE, openFacingWorld } from './facingWorld.ts'
-import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
+import { TOP_QUALITY } from '../../kit/device/proofQuality.ts'
 
 /** What a frame left on the canvas: its pixels lit — a channel of colour above zero; a canvas
  *  shown black has none — and those that differ from the image last submitted, both outside the
@@ -110,7 +110,7 @@ function glassWorld() {
   const canvas = fake as unknown as HTMLCanvasElement
   document.body.append(canvas)
   const world = createWorld(canvas, {
-    quality: PROOF_QUALITY,
+    quality: TOP_QUALITY,
     interactive: false,
     pixelRatio: 1,
     temporalAntialiasing: false,

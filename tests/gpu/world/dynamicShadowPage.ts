@@ -4,6 +4,7 @@
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
+import { TOP_QUALITY } from '../../kit/device/proofQuality.ts'
 import { apartOfImages, changed, frame, imageOf, open, type Image } from './appendProof.ts'
 
 /** The sphere's detail in each case: its segments around and down, a dozen pieces then about a hundred. */
@@ -33,7 +34,8 @@ function shadowOf({ body, w, h }: Image) {
 export async function run() {
   const shadows: Record<string, DynamicShadow> = {}
   for (const [name, [around, down]] of Object.entries(CASES)) {
-    const { world, close } = open()
+    // The shadow's pixels were counted on the top level's maps.
+    const { world, close } = open(true, { quality: TOP_QUALITY })
     try {
       const shape = geometry.sphere(0.9, around, down)
       shape.usage = 'dynamic'
