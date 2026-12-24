@@ -125,6 +125,22 @@ function updateGroup(
   return group
 }
 
+/** What the last image encoded ran — its layers, its half-size image, its execution, and whether it showed a view —, and whether the
+ *  update of the same that takes samples where they were read is compiled (`places`). */
+function lastRun(resolves: HistoryUpdateParts['resolves']) {
+  let [filtered, half, shown] = [false, false, false]
+  let run: TaaExecution | undefined
+  return {
+    note(layers: boolean, wrote: boolean, execution: TaaExecution, viewed: boolean) {
+      filtered = layers
+      half = wrote
+      run = execution
+      shown = viewed
+    },
+    places: () => !!run && !shown && !!resolves.placedOf(filtered, half, run),
+  }
+}
+
 /**
  * The history update of the temporal pass: a compute dispatch over the history, composing the image
  * from the last image's frame and, where a pixel is resurrected, the frame it is resurrected from,
@@ -154,18 +170,11 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
   const shown = {} as HistoryFrame
   /** The update's chain then its resolve's (`stages`), held: rewritten in place at each ask, nothing allocated. */
   const chain: UpdateChain = [undefined, undefined, undefined]
-  /** What the last image encoded ran: its layers, its half-size image, its execution, and whether it showed a view. */
-  const ran = {
-    filtered: false,
-    wrote: false,
-    viewed: true,
-    execution: undefined as TaaExecution | undefined,
-  }
+  const last = lastRun(resolves)
   return {
     /** Whether an image as the last one takes the water's samples where they were read: its update of that form is compiled,
      *  off the frame from the first ask on. Asked by the water alone, before it samples. */
-    places: () =>
-      !!ran.execution && !ran.viewed && !!resolves.placedOf(ran.filtered, ran.wrote, ran.execution),
+    places: last.places,
     /** The programs the update of `inputs` runs, then its resolve where the history is larger than
      *  the display (`half`, `execution`, `viewed` as `encode`): the chain, run whole or not at all.
      *  As `encode`, drops the layers `inputs` carries while their program is not compiled. One list
@@ -196,10 +205,7 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
       viewed = false,
     ): AccumulatedImage {
       const { update, upscaled, wrote } = chooseUpdate(parts, inputs, half, execution, viewed)
-      ran.filtered = !!inputs.filter
-      ran.wrote = wrote
-      ran.viewed = viewed
-      ran.execution = execution
+      last.note(!!inputs.filter, wrote, execution, viewed)
       const groups = heldGroups(identity, held, update.layout, inputs)
       const group = updateGroup(device, parts, groups, inputs, slices, update, wrote, layersRead)
       const frame = writtenFrame(history, slices.current, update.viewed, shown)

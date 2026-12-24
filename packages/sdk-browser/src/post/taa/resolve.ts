@@ -136,6 +136,9 @@ function fallbackOf(device: GPUDevice, { execution, formats }: UpdateState) {
   return core === formats ? undefined : { execution, formats: core }
 }
 
+/** `update` where its programs are compiled. */
+const readied = (update: Update | undefined) => (update?.stage.ready ? update : undefined)
+
 /**
  * The pass's history updates (`taaResolveShader`, one program for every render scale and history
  * size, the display's size its ratio one), compute stages over the history in the formats the device
@@ -196,14 +199,9 @@ export async function createTaaResolves(device: GPUDevice, initial: TaaExecution
       return shown && shown.stage.ready ? shown : of(filtered, half, run)
     }
     const held = updates.variant(filtered, half, run)
-    if (held?.stage.ready) return held
+    if (readied(held)) return held
     if (run !== state.execution) return of(filtered, half, state.execution)
     return filtered ? undefined : held
-  }
-  /** The update `of` gives, in the form that takes the water's samples where they were read; none until it is compiled. */
-  const placedOf = (filtered: boolean, half: boolean, run: TaaExecution) => {
-    const held = updates.variant(filtered, half, run, false, true)
-    return held?.stage.ready ? held : undefined
   }
   return {
     /** Whether a device of these limits binds the storage textures of an update that resolves
@@ -213,7 +211,9 @@ export async function createTaaResolves(device: GPUDevice, initial: TaaExecution
      *  half-size image) or of a larger one run, compiled off the frame. */
     ask: (half: boolean) => void updates.variant(false, half && halfFits, state.execution),
     of,
-    placedOf,
+    /** The update `of` gives, in the form that takes the water's samples where they were read; none until it is compiled. */
+    placedOf: (filtered: boolean, half: boolean, run: TaaExecution) =>
+      readied(updates.variant(filtered, half, run, false, true)),
   }
 }
 
