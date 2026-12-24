@@ -6,7 +6,7 @@ export const waterBedFollowed = ({ gpu }: Pick<WebgpuPagesRuntime, 'gpu'>) =>
   !!gpu.temporal?.frame.active &&
   (gpu.targetSize[0]! < gpu.displaySize[0]! || gpu.targetSize[1]! < gpu.displaySize[1]!)
 
-/** Whether the water of this image reads one texel of the scene's copy for its bed and says where (`waterTexel`): in an image
+/** Whether the water of this image reads its bed at the nearest texel of the scene's copy and says where (`waterNearest`): in an image
  *  drawn smaller than its display, once the temporal pass's update that takes a sample where it was read is compiled, the copy at the
  *  image's own size. Between four texels otherwise. */
 export const waterPlaced = (

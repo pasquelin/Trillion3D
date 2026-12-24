@@ -59,7 +59,6 @@ const LEVEL_SPREAD = -0.086
 
 type Read = { color: number[]; place: number[] }
 type Behind = { depth: number; weights: number[]; mask: number[] }
-type Told = { uv: number[]; place: number[]; share: number }
 /** An image's texel: its light, how far off it was read, and where it was the image before. */
 interface Texel {
   readonly light: number
@@ -71,7 +70,7 @@ interface Texel {
 function shippedReads(jitter: () => readonly number[]) {
   const light = (x: number, y: number) => bedAt(x + 0.5 - jitter()[0]!, y + 0.5 - jitter()[1]!)
   return shaderRun<{
-    waterBedColor: (uv: number[], behind: Behind, texel: Told, sole: number) => Read
+    waterBedColor: (uv: number[], behind: Behind, sole: number) => Read
     waterSole: (spread: number) => number
   }>(wgslProgram('', [WATER_COMMON_WGSL]), ['waterBedColor', 'waterSole'], {
     // A copy whose texel is its unit, so a place is its own.
@@ -109,7 +108,6 @@ function drawnImage(
     const level = [i + 0.5 - jitter[0]!, j + 0.5 - jitter[1]!].map((v) => v * LEVEL_SPREAD)
     const uv = [i + 0.5 + level[0]! + right, j + 0.5 + level[1]! + down]
     const past = uv.map((v) => v - 0.5 - Math.floor(v - 0.5)) as [number, number]
-    const ends = uv.map((v) => Math.floor(v) + 0.5)
     const weights = [
       (1 - past[0]) * past[1],
       past[0] * past[1],
@@ -119,8 +117,6 @@ function drawnImage(
     const { color, place } = reads.waterBedColor(
       uv,
       { depth: 1, weights, mask: [1, 1, 1, 1] },
-      // On a level bed the texel the ray ends in is as far off as its centre is.
-      { uv: ends, place: ends.map((v, axis) => v - uv[axis]!), share: 1 },
       sole,
     )
     const before = ripple(i, j, n - 1)

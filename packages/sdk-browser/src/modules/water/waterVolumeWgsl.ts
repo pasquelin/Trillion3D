@@ -2,7 +2,6 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
 import { LIT_VIEW } from '../../lighting/direct/litViewWgsl.ts'
 import { WATER_REFLECTION_CODE } from './waterLayout.ts'
-import { WATER_TEXEL_WGSL } from './waterTexelWgsl.ts'
 import { WATER_WAY_WGSL } from './waterWayWgsl.ts'
 
 const WATER_VOLUME_TEXT = `struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
@@ -22,14 +21,12 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  let facing=N-V*away;
  let r=waterRefract(V,facing/max(length(facing),1e-4),1.0/ior);
  let straight=max(dot(water.depthRow.xyz,-V),WATER_SLANT);
- let eye=WaterEye(in.position.xy,uv0,size,in.view,V,surfaceDepth,slope,straight);
- let ray=waterBentRay(V,r,ior);
  // The read at the pixel, but where the bent ray meets a bed.
  var uv1=uv0;
  var moved=pixel;
  var toward=-V;
  if(r.w>0.5&&r.y<0.0&&V.y>0.0&&below>0.0&&pixel.depth<WATER_NO_BED){
-  let met=waterMet(eye,ray,pixel);
+  let met=waterMet(WaterEye(in.position.xy,uv0,size,in.view,V,surfaceDepth,slope,straight),waterBentRay(V,r,ior),pixel);
   moved=met.behind;
   uv1=uv0+met.offset;
   toward=met.toward;
@@ -70,9 +67,7 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
   if(out.bend>0.0){sole=waterSole(turned*(1.0-1.0/ior)*fall/WATER_CM);}
  }
  if(useMoved){pixel=moved;}
- var texel=WATER_NO_TEXEL;
- if(useMoved&&sole>0.0){texel=waterTexel(eye,ray,uv1-uv0);}
- let bed=waterBedColor(behindUv,pixel,texel,sole);
+ let bed=waterBedColor(behindUv,pixel,sole);
  let behindColor=bed.color;
  out.place=bed.place;
  out.luminance=visibility*(scattered+passed*(behindColor*toLight/uni.preExposure*scaleBehind));
@@ -119,6 +114,6 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
 export const WATER_VOLUME_WGSL = (pyramid: boolean) =>
   wgslBlock(
     `WATER_VOLUME_WGSL(${pyramid})`,
-    [WATER_WAY_WGSL(pyramid), WATER_TEXEL_WGSL(pyramid), INVERSE_PI],
+    [WATER_WAY_WGSL(pyramid), INVERSE_PI],
     WATER_VOLUME_TEXT,
   )
