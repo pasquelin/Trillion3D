@@ -179,6 +179,7 @@ function runGate(
   | 'drawnTime'
   | 'shading'
   | 'frameHeld'
+  | 'besideAwaited'
   | 'heldEmpty'
   | 'stillImage'
   | 'heldOn'
@@ -197,6 +198,7 @@ function runGate(
     drawnTime: NaN,
     shading: new Float64Array(SHADING.length),
     frameHeld: false,
+    besideAwaited: false,
     heldEmpty: false,
     ...newHeldCensus(),
     stillImage: false,

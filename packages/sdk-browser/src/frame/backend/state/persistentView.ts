@@ -161,7 +161,7 @@ export function renderWebgpuView(
   view.drawnBeside = views.mainImages
   view.index = index
   const metrics = onView(rt, view, drawView, camera)
-  noteAnswer(view, views.mainImages, run.heldEmpty)
+  noteAnswer(view, metrics.frameVerdict === 'targetsAwaited')
   run.frameHeld &&= mainHeld
   return metrics
 }

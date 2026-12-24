@@ -9,6 +9,7 @@ import type { ReferenceStand } from './referenceStand.ts'
 export type ReferenceMetrics = Pick<
   FrameMetrics,
   | 'frameHeld'
+  | 'besideAwaited'
   | 'frameVerdict'
   | 'drawnBecause'
   | 'shadowResolutionBias'
@@ -50,9 +51,10 @@ const sizeOf = (metrics: ReferenceMetrics) => [metrics.renderWidth ?? 0, metrics
 const owedToClock = (reason: string | null | undefined) =>
   !!reason && Object.hasOwn(CLOCK_ONLY, reason) && CLOCK_ONLY[reason as DrawnBecause]
 
-/** The view holds its image: the frame held it still, or drew it only for a clock that stands. */
+/** The view holds its image: the frame held it still, no view beside awaited for a light that may change it, or drew it only for a clock
+ *  that stands. */
 const held = (metrics: ReferenceMetrics) =>
-  (metrics.frameHeld === true && metrics.frameVerdict === 'still') ||
+  (metrics.frameHeld === true && metrics.frameVerdict === 'still' && !metrics.besideAwaited) ||
   owedToClock(metrics.drawnBecause)
 
 /** Shadows that draw coarser than they ask because of their page pool (`shadowResolutionBias` above

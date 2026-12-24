@@ -135,11 +135,11 @@ made for, mismatch = none. View probes find eight probes round a point in it, re
   once more, for the maps beside the cells its own images opened.
 - A view is let go at once when it is released, parked, or held without wanting that light
   (`frame/loop/flightsLeft.ts`): no other view waits for it. A view of `world.addView` has a next image until it is removed, however low its
-  `maxFrameRate`: it is never let go between two images, and `frameHeld` is false till its light
+  `maxFrameRate`: it is never let go between two images, and `besideAwaited` is true till its light
   is settled. The loop has an image at every display tick either way: the views that hold draw
   nothing in those. A host that calls `Engine.addView` itself says so by `scheduled`; without it, a view
-  not drawn for 60 main images is let go. So is a view asked for more than 60 main images whose
-  targets the device refuses. What a view let go still owes is drawn when it comes back.
+  not drawn for 60 main images is let go. So is a view the device refuses
+  its targets at more than 60 asks in a row. What a view let go still owes is drawn when it comes back.
 - `converged` is false while a view that wants the light waits for it, its own move included.
 - A change that only the image shows wakes no probe: a cut read back, the render scale, the clear
   colour (`frame/gate/imageCauses.ts`). Any other change of the resources wakes them.

@@ -42,6 +42,7 @@ function publishImageMetrics(into: FrameMetrics, from: EngineMetrics) {
  *  images cut at their fills, and the triangles and see-through items it sent. */
 function publishVerdictMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.frameHeld = from.frameHeld ?? null
+  into.besideAwaited = from.besideAwaited ?? null
   into.frameVerdict = from.frameVerdict ?? null
   into.frame = from.frame ?? null
   into.image = from.image ?? null

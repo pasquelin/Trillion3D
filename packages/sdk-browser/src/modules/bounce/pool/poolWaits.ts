@@ -77,7 +77,9 @@ function judgeViews(waiting: Set<View>, frame: number, { oldest, unfilled }: Poo
       raise(view, frame, 1)
       judge(view, frame, oldest)
     }
-    if (view.rounds === 0 && view.cells === 'none' && !moves(view)) waiting.delete(view)
+    // A view let go whose last image was lost since owes its move again, which only its next image enters here.
+    const owed = view.left && (view.moved || view.turned)
+    if (owed || (view.rounds === 0 && view.cells === 'none' && !moves(view))) waiting.delete(view)
   }
 }
 
@@ -199,6 +201,10 @@ export function createPoolWaits(asked: Asked) {
     awaited(view: object) {
       const it = views.get(view)
       return !!it && awaits(it) && (waiting.has(it) || unread.has(it))
+    },
+    /** The views it holds anything for, read by the tests: none at rest. */
+    get kept() {
+      return waiting.size
     },
     /** The view the image in hand is drawn for, none where none was named. */
     get drawn() {

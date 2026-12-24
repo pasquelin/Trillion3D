@@ -18,6 +18,9 @@ two, else `INVALID_VIEW`.
   `temporalAntialiasing` (`true`) and `maxFrameRate` (`Infinity`: every frame of the world) read as
   the world's own, and are written on the returned `WorldView` from its next image, as are `camera`
   and `viewport`.
+- A view capped by `maxFrameRate` settles its bounced light at its own images. After one move of its
+  camera, at the default quality, that is 12 images for 800 light probes in sight, 18 for 1,300 and
+  32 for 2,400 (counted on a simulated pool): 12 to 32 seconds at 1 image a second.
 - `view.onFrame(({ delta, metrics }) => …)` runs after each frame that drew it; `metrics`
   (`ViewFrameMetrics`) carries its GPU time, passes, drawn size and scale, triangles and target
   bytes, and the world's frame lists the views it drew in `metrics.views`.
