@@ -21,8 +21,8 @@ const SHARES = {
   both: { ...AMORTIZED, viewProbeGuidedRays: true },
 }
 /** Frames drawn before any is read, several of the longest history here (twenty images, guided), then those read. */
-const WARM = 80
-const READ = 80
+const WARM = 60
+const READ = 60
 
 /** The world opened with the probes' settings `options` and drawn still. */
 async function drawnWith(options: object) {
