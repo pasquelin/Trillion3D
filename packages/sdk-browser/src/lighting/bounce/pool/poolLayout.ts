@@ -153,10 +153,11 @@ const UNLIMITED = 0xffffffff
 /**
  * What a frame's pass is limited by (`POOL_PARAMS`): `room`, the budget in cost; `cap`, the probes it may queue, which the block of its
  * queue holds (`probeQueueShapeOf`); `fullUpdate`, whether every probe is given back. A full update has no budget, queues the whole pool
- * and gives every probe back.
+ * and gives every probe back; a renewal (`renew`) gives them back too, and traces those the image reads as any image does its new ones:
+ * all, at half their side once the budget is spent.
  */
-export const poolLimits = (probesPerFrame: number, full: boolean, cap: number) => ({
+export const poolLimits = (probesPerFrame: number, full: boolean, cap: number, renew = full) => ({
   room: full ? UNLIMITED : probesPerFrame * POOL_COST.normal,
   cap,
-  fullUpdate: full ? 1 : 0,
+  fullUpdate: renew ? 1 : 0,
 })

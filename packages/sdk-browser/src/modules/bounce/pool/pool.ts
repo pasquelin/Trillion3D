@@ -301,12 +301,12 @@ function createPoolStats(device: GPUDevice) {
 }
 
 /** The writer of the pool's parameters (`POOL_PARAMS`) for the work of an image, which is a full update where `full`: no budget, every probe
- *  given back. The probes it may queue are the work's. */
+ *  given back; where `renew`, they are given back at the image's budget. The probes it may queue are the work's. */
 function createPoolParams(device: GPUDevice, buffer: GPUBuffer, adaptive: boolean) {
   const { u: words, f: floats } = wordViews(new ArrayBuffer(POOL_PARAMS_BYTES))
   const P = POOL_PARAMS.at
-  return (work: PoolWork, full: boolean) => {
-    const limits = poolLimits(work.probesPerFrame, full, work.queueProbes)
+  return (work: PoolWork, full: boolean, renew: boolean) => {
+    const limits = poolLimits(work.probesPerFrame, full, work.queueProbes, renew)
     words[P.room] = limits.room
     words[P.keep] = work.keepFrames
     words[P.cap] = limits.cap
@@ -409,6 +409,8 @@ interface PoolKit {
   pendingRestart: boolean
   /** The next pass is a full update: every probe is given back, those the image reads are traced all, at no budget. */
   pendingDiscard: boolean
+  /** The next pass gives every probe back (`BouncePool.renew`), a full update or not. */
+  pendingRenew: boolean
   /** The count of statistics read (`PoolStats.reads`) from which the pass that kept the change's frame is counted: the series stays open
    *  till it is. */
   restartRead: number
@@ -425,7 +427,7 @@ function dispatchPool(
   work: PoolWork,
   surface: MarkSurface | undefined,
 ) {
-  kit.writeParams(work, kit.pendingDiscard)
+  kit.writeParams(work, kit.pendingDiscard, kit.pendingRenew)
   if (kit.pendingRestart) kit.restartRead = kit.stats.reads + kit.ring.held()
   const mark = () => {
     if (!surface) return
@@ -444,7 +446,7 @@ function dispatchPool(
     kit.pendingRestart,
     mark,
   )
-  kit.pendingRestart = kit.pendingDiscard = false
+  kit.pendingRestart = kit.pendingDiscard = kit.pendingRenew = false
 }
 
 /** The pool's buffers, kernels and marks, made: the kernels and the two mark passes compiled side by
@@ -486,6 +488,7 @@ async function createPoolKit(
     pendingRestart: false,
     // The first pass has no history: it is a full update.
     pendingDiscard: true,
+    pendingRenew: true,
     restartRead: 0,
   }
 }
@@ -569,7 +572,14 @@ export async function createBouncePool(
     /** The cache the probes hold is discarded (the maps were made again, or the lighting changed by a great deal): the next pass is a full
      *  update, which also restarts the series. */
     discard() {
-      kit.pendingRestart = kit.pendingDiscard = true
+      kit.pendingRestart = kit.pendingDiscard = kit.pendingRenew = true
+    },
+    /** The probes were not worked for longer than one nothing reads is kept, or the light moved greatly meanwhile: the next pass gives each
+     *  back, and traces those the image reads as new ones, within its budget (`poolLimits`), which also restarts the series. A full update
+     *  that waited for that pass, the first one's included, asked no more than this. */
+    renew() {
+      kit.pendingRestart = kit.pendingRenew = true
+      kit.pendingDiscard = false
     },
     /** Whether the next pass is a full update (`discard`): known before it, as the block of its queue (`work.queueProbes`) follows it. */
     get full() {

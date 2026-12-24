@@ -105,6 +105,7 @@ function probeApi(
     encode: encoder.encode,
     restart: encoder.restart,
     discard: encoder.discard,
+    renew: encoder.renew,
     get working() {
       return encoder.working
     },
