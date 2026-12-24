@@ -34,7 +34,7 @@ test('a view turned from the water rests alone: the one beside it that shows the
       settled = unsettledMask(rt, rt.run.frame),
       given = givenBack(session)
     // More views at rest between two images of this one than the images a probe nothing reads is kept.
-    const sides = []
+    const sides: Awaited<ReturnType<typeof beside>>[] = []
     for (let k = 0; k < 9; k++) sides.push(await beside(session))
     const around = () => sides.forEach((side) => renderWebgpuView(rt, side, eye(AWAY), 0))
     for (let k = 0; k < 3; k++) {
