@@ -131,16 +131,15 @@ made for, mismatch = none. View probes find eight probes round a point in it, re
 - A frozen cache keeps no view awake, and a pool keeps awake only the views whose images want it.
 - A view that turns on the spot traces nothing again. It traces the cells it newly reads, and the
   probes behind it leave after the frames the pool keeps an unread probe.
-- A view's flight ends when its light is settled. The view is let go at once when it is released,
-  parked, or held without wanting that light (`frame/loop/flightsLeft.ts`): no other view waits
-  for it. A view of `world.addView` has a next image until it is removed, however low its
+- A view's flight ends when its light is settled. A still view held on that flight is then drawn
+  once more, for the maps beside the cells its own images opened.
+- A view is let go at once when it is released, parked, or held without wanting that light
+  (`frame/loop/flightsLeft.ts`): no other view waits for it. A view of `world.addView` has a next image until it is removed, however low its
   `maxFrameRate`: it is never let go between two images, and `frameHeld` is false till its light
   is settled. The loop has an image at every display tick either way: the views that hold draw
   nothing in those. A host that calls `Engine.addView` itself says so by `scheduled`; without it, a view
   not drawn for 60 main images is let go. So is a view asked for more than 60 main images whose
   targets the device refuses. What a view let go still owes is drawn when it comes back.
-  A still view held on that flight is then drawn once more, for the maps beside the cells its own
-  images opened.
 - `converged` is false while a view that wants the light waits for it, its own move included.
 - A change that only the image shows wakes no probe: a cut read back, the render scale, the clear
   colour (`frame/gate/imageCauses.ts`). Any other change of the resources wakes them.
