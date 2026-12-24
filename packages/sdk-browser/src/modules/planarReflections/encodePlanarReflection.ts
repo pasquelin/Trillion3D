@@ -28,13 +28,12 @@ import {
 } from './held.ts'
 import {
   mirroredCameraMatrix,
-  planarBoxInFrustum,
   planarSide,
   planarPlane,
-  planeDistance,
   widenedField,
   type PlanarPlane,
 } from './mirror.ts'
+import { mirrorInView } from './mirrorSight.ts'
 import { createPlanarPipelines, type PlanarPipelines } from './pipelines.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { layerView } from '../../gpu/core/textureViews.ts'
@@ -311,10 +310,7 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
     const held = heldFor(rt, device, state, reflection)
     held.sweep = sweep
     // The viewer faces the plane and the reflection's box meets the view's frustum; a perspective camera only.
-    held.active =
-      main.perspective !== 0 &&
-      planeDistance(held.plane, main.eye[0], main.eye[1], main.eye[2]) > 0 &&
-      planarBoxInFrustum(held.plane, main.planes)
+    held.active = mirrorInView(held.plane, main)
     // Parked while it draws nothing or has failed: its cut and targets are kept, its per-view passes
     // given back (`park`); every sweep over the persistent views still reaches it.
     park(held.view, !held.active || held.failed)
