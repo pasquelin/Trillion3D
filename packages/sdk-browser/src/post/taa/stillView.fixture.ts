@@ -44,6 +44,20 @@ export function texture(width: number, height: number, fill: (x: number, y: numb
 }
 type Texture = ReturnType<typeof texture>
 
+/** The four texels a filtering sampler reads round a coordinate, in texels (a texel's centre at its
+ *  index plus a half): each its column, its row and its weight. */
+export function bilinearTexels(at: readonly number[]) {
+  const [x, y] = [at[0] - 0.5, at[1] - 0.5]
+  const [x0, y0] = [Math.floor(x), Math.floor(y)]
+  const [fx, fy] = [x - x0, y - y0]
+  return [
+    [x0, y0, (1 - fx) * (1 - fy)],
+    [x0, y0 + 1, (1 - fx) * fy],
+    [x0 + 1, y0, fx * (1 - fy)],
+    [x0 + 1, y0 + 1, fx * fy],
+  ]
+}
+
 /** The most an image moves a still pixel between a line `dark` and a wall `lit` (linear greys), its
  *  whole history kept: an image of full alignment taken at its share (`hysteresis`), the line's tone
  *  weight over the wall's at most more, as far as the contrast; the store's rounding beside. */

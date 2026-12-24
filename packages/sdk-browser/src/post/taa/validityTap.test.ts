@@ -12,7 +12,13 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { VALIDITY_TAP_BOUND } from './historyWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
-import { runImages, texture, type StillRun, type Texel } from './stillView.fixture.ts'
+import {
+  bilinearTexels,
+  runImages,
+  texture,
+  type StillRun,
+  type Texel,
+} from './stillView.fixture.ts'
 
 const SHIPPED = taaResolveShader(),
   ONE_TAP = taaResolveShader(false, undefined, { oneTap: true })
@@ -27,24 +33,13 @@ type Reads = {
 }
 
 /** The weight each texel takes in bilinear reads of `taps` (coordinates and weights). */
-function texelWeights(taps: { uv: number[][]; weight: number[] }) {
+function texelWeights(taps: Taps) {
   const weights = new Map<string, number>()
   taps.uv.forEach((uv, k) => {
-    const x = uv[0] * WIDTH - 0.5,
-      y = uv[1] * HEIGHT - 0.5
-    const x0 = Math.floor(x),
-      y0 = Math.floor(y)
-    for (const [dx, wx] of [
-      [0, 1 - (x - x0)],
-      [1, x - x0],
-    ])
-      for (const [dy, wy] of [
-        [0, 1 - (y - y0)],
-        [1, y - y0],
-      ]) {
-        const key = `${x0 + dx} ${y0 + dy}`
-        weights.set(key, (weights.get(key) ?? 0) + taps.weight[k] * wx * wy)
-      }
+    for (const [x, y, share] of bilinearTexels([uv[0] * WIDTH, uv[1] * HEIGHT])) {
+      const key = `${x} ${y}`
+      weights.set(key, (weights.get(key) ?? 0) + taps.weight[k] * share)
+    }
   })
   return weights
 }
