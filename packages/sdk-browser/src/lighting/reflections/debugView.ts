@@ -12,6 +12,7 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import {
   REFLECTION_DEBUG_BINDING as D,
   REFLECTION_DEBUG_WGSL,
+  REFLECTION_FRONT_DEBUG_WGSL,
   REFLECTION_HISTORY_ENTRY,
   REFLECTION_STAGES_ENTRY,
 } from './debugViewWgsl.ts'
@@ -53,14 +54,24 @@ const programs = oncePerDevice((device: GPUDevice) => {
     label: `${LABEL} view`,
     entries: [uniform(REFLECTION_VIEW_BINDING), uniform(REFLECTION_LIGHT_VIEW_BINDING)],
   })
-  const pipeline = (entry: string) =>
-    screenPassPipeline(device, `${LABEL} ${entry}`, REFLECTION_DEBUG_WGSL, entry, [own, view])
+  const pipeline = (entry: string, front = false) =>
+    screenPassPipeline(
+      device,
+      `${LABEL} ${entry}${front ? ' front' : ''}`,
+      front ? REFLECTION_FRONT_DEBUG_WGSL : REFLECTION_DEBUG_WGSL,
+      entry,
+      [own, view],
+    )
   return {
     own,
     view,
     shown: uniformBuffer(device, LABEL, 16),
     stages: pipeline(REFLECTION_STAGES_ENTRY),
     history: pipeline(REFLECTION_HISTORY_ENTRY),
+    front: {
+      stages: pipeline(REFLECTION_STAGES_ENTRY, true),
+      history: pipeline(REFLECTION_HISTORY_ENTRY, true),
+    },
   }
 })
 type Programs = ReturnType<typeof programs>
@@ -73,11 +84,14 @@ const kept = new WeakMap<
   { identity: ReturnType<typeof createWebgpuBindIdentity>; groups: Groups }
 >()
 
+/** The surface a view's pass reads: its flags, normals and lobes, as its trace's group binds them. */
+type DebugSurface = Pick<TraceInputs, 'flags' | 'normals' | 'lobes'>
+
 function groupsOf(
   device: GPUDevice,
   made: Programs,
   grids: ReflectionGrids,
-  inputs: TraceInputs,
+  inputs: DebugSurface,
   uniform: GPUBuffer,
   light: GPUBuffer,
 ): Groups {
@@ -120,7 +134,7 @@ const shown = new Float32Array(4)
 
 /** Draws the view of the reflections' state `rt` shows (`'reflection-stages'`, `'reflection-history'`) over its display image: the opaque
  *  surface's fresh texels where this image cast their rays, and the history its accumulation wrote this image (`trace.parity`) beside
- *  the one it read. */
+ *  the one it read; then, where this image traced the transparents' front surface, the front's own, over the pixels where it reflects. */
 export function encodeReflectionDebug(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -132,7 +146,8 @@ export function encodeReflectionDebug(
   // Grids made: an image traced, its surface bound into the inputs before (`traceReflections`).
   if (!reflection || !reflectionDebugDrawn(rt) || !light || !gpu.displayView) return
   const made = programs(device)
-  const pipeline = (rt.run.diagnostic === 'reflection-stages' ? made.stages : made.history).get()
+  const stages = rt.run.diagnostic === 'reflection-stages'
+  const pipeline = (stages ? made.stages : made.history).get()
   if (!pipeline) return
   shown[0] = gpu.targetSize[0] / gpu.displaySize[0]
   shown[1] = gpu.targetSize[1] / gpu.displaySize[1]
@@ -142,5 +157,15 @@ export function encodeReflectionDebug(
   drawScreenPass(encoder, `${LABEL} ${rt.run.diagnostic}`, pipeline, gpu.displayView, [
     groups.own[trace.parity]!,
     groups.view,
+  ])
+  // The front surface's, over it where a front pixel reflects, where this image traced the front: a glass shows its own state, not the
+  // state of the surface behind it.
+  const front = reflection.frame.front ? reflection.front : undefined
+  const frontPipeline = front && (stages ? made.front.stages : made.front.history).get()
+  if (!front || !frontPipeline) return
+  const frontGroups = groupsOf(device, made, front.grids, front.views, reflection.uniform, light)
+  drawScreenPass(encoder, `${LABEL} ${rt.run.diagnostic} front`, frontPipeline, gpu.displayView, [
+    frontGroups.own[trace.parity]!,
+    frontGroups.view,
   ])
 }
