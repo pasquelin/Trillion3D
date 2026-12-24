@@ -79,7 +79,7 @@ const FIXTURE: Record<string, string> = {
   'site/.engine/value.ts': "export const VALUE = 'the site engine'",
   'site/scripts/docs/build-runtime.ts': [
     "const ENGINE_ENTRY = 'site/examples/engine.ts'",
-    "const PAGE_ENTRIES = {\n  kit: 'site/examples/kit.ts',\n}",
+    "const PAGE_ENTRIES = {\n  kit: 'site/examples/kit.ts',\n  value: '.engine/value.ts',\n}",
   ].join('\n'),
   'site/scripts/docs/build-portal.ts': "build({ entryPoints: { portal: 'site/app/main.tsx' } })",
   'site/scripts/docs/inline-modules.ts': INLINE_PLUGIN,
@@ -151,6 +151,8 @@ test('the portal is built beside the pages, its engine external, its build-time 
   for (const name of ['engine.js', 'kit.js'])
     assert.ok(existsSync(join(out, name)), `${name}, the pages’ modules beside it`)
   assert.deepEqual(readFileSync(join(out, WASM)), COMPILER, 'the built site’s compiler, served')
+  const value = readFileSync(join(out, 'value.js'), 'utf8')
+  assert.match(value, /the played engine/, 'a page’s module of the engine, the played one’s')
   const from = "the built site's runtime"
   assert.deepEqual(compilers, [{ name: WASM, from, hash: HASH }], 'where it came from, said')
 })

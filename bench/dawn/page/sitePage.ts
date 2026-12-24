@@ -68,7 +68,8 @@ export function siteRuntime(
   const refuse = (held: string) =>
     new Error(
       `${code}: ${build} ${held}: the site's pages cannot be read, its form is another than the ` +
-        'one read here (bench/dawn/page/sitePage.ts)',
+        'one read here (bench/dawn/page/sitePage.ts); a site older than this bench is to be brought ' +
+        'up to date',
     )
   const pages = pageEntries(text, refuse)
   if (!engine || !pages) {
