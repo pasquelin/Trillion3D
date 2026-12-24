@@ -88,6 +88,11 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
 - Transparents' front layer traced like an opaque surface only where level allows and level or
   project asks (`reflectionFrontLayer`, true default: on from `high`, always at `cinematic`), a ray
   for `reflectionFrontLayerDownsample` pixels a side over opaque block (1).
+  A pane's ray the screen missed meets the meshes' own fields first (`reflectionMeshFieldTrace`,
+  `reflectionFrontMeshesOf`), through the grid cell of the opaque surface behind its pixel, as far as
+  that cell lists every mesh from the pane: `meshFieldTraceDistance` less the way between the two. A
+  hit answers it; without one, or with the surface behind too far, it is marched through the field
+  from where the screen left it.
   Without it a transparent surface reflects, along mirror direction, view probes' probe cache
   where it covers its point (`reflectionTranslucencyProbeCache`, true), else environment, and,
   asked, last lit image via 12-step depth-pyramid march (`reflectionTranslucencyScreenQuality`, 0) on a
