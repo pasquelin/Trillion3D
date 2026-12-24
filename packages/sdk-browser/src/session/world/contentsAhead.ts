@@ -5,7 +5,13 @@ import type { WorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import { families } from '../host/families.ts'
 import type { AssemblyHooks } from './assemblies/assemblyState.ts'
 import type { contentsOn } from './contents.ts'
-import { cutAhead, heldContents, take, type HeldContents } from './contentsHeld.ts'
+import {
+  cutAhead,
+  heldContents,
+  readAgain,
+  takePending,
+  type HeldContents,
+} from './contentsHeld.ts'
 import { releasePlacement, type LoadedModel } from './models/loadedModel.ts'
 
 /** A world's contents (`contents.ts`), as its runtime, its link and its session read them. */
@@ -50,6 +56,8 @@ function arrive({ contents, held, moved, disposed }: Ahead, code: Code) {
   Object.setPrototypeOf(contents, made)
   moved.forEach((node) => made.moved(node))
   moved.clear()
+  // Read before the code alone: kept, it would hold each mesh for the world's life.
+  held.cutting.clear()
 }
 
 /** The code of the contents, the `session` family's (`../explorer.ts`). */
@@ -77,10 +85,7 @@ export function worldContents(
   family: CodeFamily = families.session,
 ) {
   const held = heldContents(scene, notices, clock, hooks)
-  const ahead: Ahead = {
-    ...{ held, moved: new Set(), disposed: false },
-    contents: undefined!,
-  }
+  const ahead: Ahead = { held, moved: new Set(), disposed: false, contents: undefined! }
   ahead.contents = Object.create(beforeCode(ahead)) as WorldContents
   family.waitArrival(ahead, arrive)
   return {
@@ -99,7 +104,7 @@ export function worldContents(
 /** `ahead`'s contents before their code: what the scene tells them kept, nothing drawn. */
 function beforeCode(ahead: Ahead): Before {
   const { held, moved } = ahead,
-    { members, stale, cuts, cutting } = held
+    { members, cuts } = held
   const nothing = () => undefined
   return {
     moved: (node: Object3D) => void moved.add(node),
@@ -107,12 +112,7 @@ function beforeCode(ahead: Ahead): Before {
     entered: members.entered,
     // A session about to open reads every row as it stands, and every model's dress.
     ...{ instances: nothing, restyle: nothing, seat: nothing },
-    stale(mesh: Mesh) {
-      members.retype(mesh)
-      stale.add(mesh)
-      cutting.delete(mesh)
-      cuts.dynamic.heard(mesh.geometry)
-    },
+    stale: (mesh: Mesh) => readAgain(held, mesh),
     writeValues: () => false,
     handOver: () => (applyHeld(held), false),
     ...{ seatEpoch: 0, seats: new Map(), joining: undefined, joined: 0 },
@@ -137,10 +137,7 @@ function beforeCode(ahead: Ahead): Before {
 /** The frame's change set applied with nothing drawn: what the scene lost is let go, what it
  *  gained waits for no other (`contents.ts`, `applyChanges`). */
 function applyHeld(held: HeldContents) {
-  if (held.members.pending) {
-    take(held)
-    held.watch.asked()
-  }
+  takePending(held)
   for (const node of held.went)
     if (!isLoadedModel<LoadedModel>(node)) held.drawn.forget(node as Mesh)
     else if (held.destroyed.delete(node)) held.drawn.told(node)

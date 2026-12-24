@@ -7,8 +7,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules that draw in the image — the path tracer, the density volumes, the
  *  decals, the tyre marks, the subsurface scattering, the thin water, the hair strands, the
  *  displacement, the virtual textures, the instruments, the sorted translucency — and what a world's
- *  scene draws, each with its
- *  folders and the files of it the core holds all the same (`NotInCore`). */
+ *  scene draws, each with its folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_DRAWING: readonly NotInCore[] = [
   {
     // What a world's scene draws once a session opens — its batches, poses and model joins,
