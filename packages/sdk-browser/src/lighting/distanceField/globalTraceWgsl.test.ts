@@ -115,7 +115,7 @@ test('the steps a clipmap are bounded, and counted', () => {
   assert.deepEqual([spent.hitTime, spent.steps], [-1, 3])
 })
 
-test('a ray that spends its steps in the last clipmap within a voxel of a surface meets it where it stopped; further off, it met nothing', () => {
+test('a ray that reads light and spends its steps in the last clipmap within a voxel of a surface meets it at its last sample; further off, or asking only what stands in its way, it met nothing', () => {
   // The clipmap's half voxel is 5 cm. A ray 7 cm over the plane, along it, takes 7 cm steps: the third samples 14 cm on, the
   // plane a voxel and a half under it — no coarser clipmap to go on in, it skims the plane and meets it there. 20 cm over
   // the plane, four half voxels, a ray out of steps is not skimming it: it met nothing, as before.
