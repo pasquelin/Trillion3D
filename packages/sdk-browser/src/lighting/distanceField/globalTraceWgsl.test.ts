@@ -115,6 +115,22 @@ test('the steps a clipmap are bounded, and counted', () => {
   assert.deepEqual([spent.hitTime, spent.steps], [-1, 3])
 })
 
+test('a ray that spends its steps in the last clipmap within a voxel of a surface meets it where it stopped; further off, it met nothing', () => {
+  // The clipmap's half voxel is 5 cm. A ray 7 cm over the plane, along it, takes 7 cm steps: three are spent 21 cm on, the
+  // plane a voxel and a half under it — no coarser clipmap to go on in, it skims the plane and meets it there. 20 cm over
+  // the plane, four half voxels, a ray out of steps is not skimming it: it met nothing, as before.
+  const skim = (height: number, steps: number) =>
+    march(build({ extents: [140], sdf: plane, steps }), [-130, height, 0], [1, 0, 0], 400)
+  const low = skim(27, 3)
+  assert.deepEqual([low.clipmap, low.steps], [0, 3])
+  assert.ok(Math.abs(low.hitTime - 21) < 1, `${low.hitTime}`)
+  assert.equal(skim(40, 3).hitTime, -1)
+  assert.equal(skim(27, 256).hitTime, -1, 'with the steps to cross the clipmap it leaves it, never under the plane')
+  // In a clipmap before the last the ray goes on in the next, as before.
+  const on = march(build({ extents: [140, 280], sdf: plane, steps: 3 }), [-130, 27, 0], [1, 0, 0], 400)
+  assert.equal(on.clipmap, 1)
+})
+
 test('a ray goes on in the next clipmap where it leaves the first, and meets a surface only the next one holds', () => {
   // The plane at y = 200 lies outside the first clipmap (±140) and inside the second (±280).
   const high = (p: Vec3) => 200 - p[1]
