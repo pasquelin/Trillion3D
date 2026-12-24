@@ -5,6 +5,7 @@ import { waterBedFollowed } from './waterPlaced.ts'
 import { bindableBuffer } from '../../../gpu/core/storageBuffer.ts'
 import {
   computeBufferEntry,
+  computeSamplerEntry,
   computeStorageTextureEntry,
   computeTextureEntry,
   namedEntries,
@@ -43,11 +44,13 @@ const programs = oncePerDevice((device) => {
       computeBufferEntry(B.tiles, 'read-only-storage'),
       computeBufferEntry(B.args, 'read-only-storage'),
       computeTextureEntry(B.ownVectors, 'uint'),
+      computeSamplerEntry(B.lastPoint, 'non-filtering'),
     ],
   })
   const module = device.createShaderModule({ label: LABEL, code: waterBedMotionWgsl() })
   const stage = (entry: string) => moduleStageOver(device, [layout], module, entry, LABEL)
-  return { layout, view: stage('csWaterBedView'), tiles: stage('csWaterBed') }
+  const lastPoint = device.createSampler({ label: LABEL })
+  return { layout, lastPoint, view: stage('csWaterBedView'), tiles: stage('csWaterBed') }
 })
 
 /** What the bed's motion keeps from image to image, beside the water's targets: the water's normals of this image and the last, the
@@ -103,10 +106,11 @@ function bedGroups(f: WaterFrame, bed: WaterBed, uniform: GPUBuffer, vectors: GP
   const views = bed.textures.map((texture) => texture.createView())
   bed.named = named
   const ownVectors = own.createView()
+  const { layout, lastPoint } = programs(f.device)
   return (bed.groups = [0, 1].map((at) =>
     f.device.createBindGroup({
       label: LABEL,
-      layout: programs(f.device).layout,
+      layout,
       entries: namedEntries(WATER_BED_BINDINGS, {
         view: { buffer: uniform },
         since: { buffer: bed.since },
@@ -120,6 +124,7 @@ function bedGroups(f: WaterFrame, bed: WaterBed, uniform: GPUBuffer, vectors: GP
         tiles: { buffer: targets.tileList },
         args: { buffer: targets.tileArgs },
         ownVectors,
+        lastPoint,
       }),
     }),
   ))

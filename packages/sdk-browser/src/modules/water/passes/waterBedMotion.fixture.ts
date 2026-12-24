@@ -21,6 +21,8 @@ const unit = (v: Vec) => v.map((c) => c / Math.hypot(...v))
 
 /** The render grid. */
 const GRID = [32, 32] as const
+/** The column a wave's lean is told from. */
+const MIDDLE = 16
 const NEAR = 0.1
 const ZOOM = 2
 
@@ -29,6 +31,8 @@ export interface BedView {
   readonly eye: Vec
   readonly pitch: number
   readonly normal: Vec
+  /** How much more the surface leans to the right from one texel to the next, about the middle texel: a wave. */
+  readonly curl?: number
   /** How many times narrower than a right angle's the view's half width is: 2 unless said. */
   readonly zoom?: number
 }
@@ -78,7 +82,8 @@ function levelAt(v: BedView, at: Vec, height: number) {
 /** The bed's point the pixel `at` of `v` shows through the water, `depth` under it, of index `ior` (Snell's law). */
 export function bedSeen(v: BedView, at: Vec, depth: number, ior: number) {
   const P = levelAt(v, at, 0)
-  const N = unit(v.normal)
+  const [lean, up, away] = v.normal as [number, number, number]
+  const N = unit([lean + (v.curl ?? 0) * (at[0]! - MIDDLE - 0.5), up, away])
   const toward = unit(P.map((c, i) => c - v.eye[i]!))
   const cos = -dot(toward, N)
   const inside = Math.sqrt(1 - (1 - cos * cos) / (ior * ior))
@@ -148,7 +153,11 @@ export function bedMotion(now: BedView, before: BedView, p: Vec, run: BedRun, te
     drawn(now, levelAt(now, [c[0]! + 0.5, c[1]! + 0.5], level)).z
   // The normal the texel `c` holds: the surface's where the jitter brings its centre from.
   const leant = (v: BedView, c: Vec, jitter: number) =>
-    unit([v.normal[0]! + curl * (c[0]! - p[0]! - jitter), v.normal[1]!, v.normal[2]!])
+    unit([
+      v.normal[0]! + curl * (c[0]! - p[0]! - jitter) + (v.curl ?? 0) * (c[0]! - MIDDLE - jitter),
+      v.normal[1]!,
+      v.normal[2]!,
+    ])
   // The vector the velocity stage gave the bed there, before the water covered it: seen straight, the camera's motion in it.
   const ownAt = (c: Vec) => {
     const at = [c[0]! + 0.5, c[1]! + 0.5]
@@ -186,6 +195,18 @@ export function bedMotion(now: BedView, before: BedView, p: Vec, run: BedRun, te
     pack2x16unorm: ([a, b]: number[]) =>
       (Math.round(a! * 65535) | (Math.round(b! * 65535) << 16)) >>> 0,
     unpack2x16unorm: (word: number) => [(word & 0xffff) / 65535, (word >>> 16) / 65535],
+    // The last normals about the corner `at`, in a gather's order.
+    textureDimensions: () => GRID,
+    lastPoint: null,
+    textureGather: (_: number, read: (c: Vec) => number[], __: null, at: Vec) => {
+      const [x, y] = at.map((v, axis) => Math.floor(v * GRID[axis]! - 0.5)) as [number, number]
+      return [
+        [x, y + 1],
+        [x + 1, y + 1],
+        [x + 1, y],
+        [x, y],
+      ].map((c) => read(c)[0]!)
+    },
     normalsOut: 'normals',
     vectorOut: 'vectors',
     textureLoad: (read: (c: Vec) => number | number[], c: Vec) => read(c),

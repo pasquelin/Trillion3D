@@ -16,6 +16,7 @@
 // come from making the image larger, not from the bed the ripples bend. Between four texels an edge of still water shows twice, a rendered
 // pixel apart, at places no jitter moves; so level water reads one texel (`waterBedColor`), and ripples, which would skip places of the bed
 // so, read between four.
+// Those numbers are of before the bed's vector was told where the point was drawn (`BED_STEPS`, `waterBedMotionWgsl.ts`): not played since.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'

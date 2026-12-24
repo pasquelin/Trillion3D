@@ -32,6 +32,7 @@ export const WATER_BED_BINDINGS = {
   tiles: 9,
   args: 10,
   ownVectors: 11,
+  lastPoint: 12,
 } as const
 
 const B = WATER_BED_BINDINGS
@@ -53,7 +54,8 @@ struct WaterBedSince{apart:vec2f,held:u32,moves:u32,}
 @group(0) @binding(${B.vectors}) var vectorOut:texture_storage_2d<${VECTOR_FORMAT},write>;
 @group(0) @binding(${B.tiles}) var<storage,read> waterTiles:array<u32>;
 @group(0) @binding(${B.args}) var<storage,read> waterTileArgs:array<u32>;
-@group(0) @binding(${B.ownVectors}) var ownVectors:texture_2d<u32>;`
+@group(0) @binding(${B.ownVectors}) var ownVectors:texture_2d<u32>;
+@group(0) @binding(${B.lastPoint}) var lastPoint:sampler;`
 
 /** The normals kept from an image to the next, the way bent under the surface and the bed's depth. */
 const BENT_WAY = `fn keptNormal(N:vec3f)->u32{return select(0u,max(pack2x16unorm(N.xz*0.5+0.5),1u),N.y>0.0);}
@@ -67,12 +69,10 @@ fn lastNormalAt(at:vec2f)->vec4f{
  let f=at-0.5-low;
  let c=vec2i(low);
  if(any(c<vec2i(0))||any(c+1>=vec2i(view.prevRender.xy))){return vec4f(0.0);}
- let a=textureLoad(lastNormals,c,0).r;
- let b=textureLoad(lastNormals,c+vec2i(1,0),0).r;
- let d=textureLoad(lastNormals,c+vec2i(0,1),0).r;
- let e=textureLoad(lastNormals,c+vec2i(1,1),0).r;
- if(a==0u||b==0u||d==0u||e==0u){return vec4f(0.0);}
- return vec4f(normalize(mix(mix(normalOf(a),normalOf(b),f.x),mix(normalOf(d),normalOf(e),f.x),f.y)),1.0);
+ // The corner the four share: below left, below right, above right, above left.
+ let four=textureGather(0,lastNormals,lastPoint,(low+1.0)/vec2f(textureDimensions(lastNormals)));
+ if(any(four==vec4u(0u))){return vec4f(0.0);}
+ return vec4f(normalize(mix(mix(normalOf(four.w),normalOf(four.z),f.x),mix(normalOf(four.x),normalOf(four.y),f.x),f.y)),1.0);
 }
 // The way from the surface to the depth \`fall\` under it along the eye's ray bent by \`N\`; none (\`w\` 0) where it does not go down.
 fn bentWay(toEye:vec3f,N:vec3f,ior:f32,fall:f32)->vec4f{
@@ -85,6 +85,10 @@ fn fallTo(P:vec3f,p:vec2i,z:f32)->f32{
  if(z<=0.0){return 0.0;}
  return P.y-unprojectPoint(view.invViewProj,vec3f(screenOfTexel(p),z)).y;
 }`
+
+/** How many times the most the place the bed was drawn at is told, and the least it moves by to be told again, render pixels. */
+const BED_STEPS = 3
+const BED_STOOD = 1 / 256
 
 /** The vector of the texel `p`, and its normal kept. */
 const BED_AT = `// The least depth, a share of the texel's own and nearer the greater, of a neighbour it takes the motion of: a bed seen aslant falls away less.
@@ -124,7 +128,8 @@ fn waterBedAt(p:vec2i){
  let z=max(surface,opaque);
  let motion=cameraMotion(screen,z);
  let P=unprojectPoint(view.invViewProj,vec3f(screen,z));
- let before=lastNormalAt(vec2f(p)+0.5-pixelVelocity(motion.xy)+since.apart);
+ let last=vec2f(p)+0.5-pixelVelocity(motion.xy)+since.apart;
+ var before=lastNormalAt(last);
  if(before.w==0.0){return;}
  let toEye=normalize(unprojectPoint(view.invViewProj,vec3f(screen,1.0))-P);
  var toEyeBefore=toEye;
@@ -140,15 +145,28 @@ fn waterBedAt(p:vec2i){
  let foot=clamp(ends,vec2i(0),vec2i(view.render.xy)-1);
  let there=fallTo(P,foot,min(textureLoad(opaqueDepth,foot,0),textureLoad(waterDepth,foot,0)));
  if(there>0.0){way*=there/fall;fall=there;}
- let wayBefore=bentWay(toEyeBefore,before.xyz,ior,fall);
  let now=base+view.prevViewProj*vec4f(way.xyz,0.0);
- let then=base+view.prevViewProj*vec4f(wayBefore.xyz,0.0);
- if(wayBefore.w==0.0||now.w<=0.0||then.w<=0.0){return;}
- // The way apart of the two points of the bed, as large as the surface shows it: at the bed's apparent depth, the index's share of it.
- let apart=then-now;
+ if(now.w<=0.0){return;}
+ let own=ownMotionAt(foot)*now.w;
  let shownAt=mix(base.w,now.w,1.0/ior);
- let slid=(apart.xy-perspectiveDivide(now).xy*apart.w+ownMotionAt(foot)*now.w)/shownAt;
- let pixels=pixelVelocity(slid);
+ var slid=vec2f(0.0);
+ var pixels=vec2f(0.0);
+ // The surface that showed the point then lies as far off as the point slid, and leaned otherwise: its normal is read there, until the place
+ // stands. One read alone falls short under each ripple the same way, image after image.
+ for(var turn=0;turn<${BED_STEPS};turn++){
+  let wayBefore=bentWay(toEyeBefore,before.xyz,ior,fall);
+  let then=base+view.prevViewProj*vec4f(wayBefore.xyz,0.0);
+  if(wayBefore.w==0.0||then.w<=0.0){return;}
+  // The way apart of the two points of the bed, as large as the surface shows it: at the bed's apparent depth, the index's share of it.
+  let apart=then-now;
+  slid=(apart.xy-perspectiveDivide(now).xy*apart.w+own)/shownAt;
+  let stood=pixels;
+  pixels=pixelVelocity(slid);
+  if(turn==${BED_STEPS - 1}||all(abs(pixels-stood)<vec2f(${wgslF32(BED_STOOD)}))){break;}
+  let leant=lastNormalAt(last-pixels);
+  if(leant.w==0.0){break;}
+  before=leant;
+ }
  if(dot(pixels,pixels)<${wgslF32(LAYER_APART * LAYER_APART)}){return;}
  textureStore(vectorOut,p,vec4u(encodeOwnVector(motion.xy+slid,true),withDepthStep(0u,motion.z),0u,0u));
 }`

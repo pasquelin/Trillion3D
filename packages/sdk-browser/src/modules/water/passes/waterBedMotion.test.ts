@@ -40,6 +40,23 @@ for (const [name, [now, before]] of Object.entries(CASES))
     })
   })
 
+/** And where a wave leans the surface otherwise from texel to texel. */
+const NEAR_WAVE = 0.003
+test('under a wave the history comes from where the bed was drawn, its surface leaning otherwise there', () => {
+  for (const curl of [-0.1, 0.1])
+    for (const lean of [-0.06, 0.06]) {
+      const [now, before] = [
+        { ...ASLANT, normal: [lean, 1, 0], curl },
+        { ...ASLANT, curl },
+      ]
+      const from = pixelShowing(before, bedSeen(now, CENTRE, DEPTH, IOR), CENTRE, DEPTH, IOR)
+      const off = bedMotion(now, before, TEXEL, { depth: DEPTH })!.pixels.map(
+        (moved, axis) => moved - (CENTRE[axis]! - from[axis]!),
+      )
+      assert.ok(Math.hypot(...off) < NEAR_WAVE, `curl ${curl}, lean ${lean}: ${off} pixels off`)
+    }
+})
+
 const MOVED = [0.03, 0, -0.02]
 for (const [name, [now, before]] of Object.entries({
   ...CASES,
