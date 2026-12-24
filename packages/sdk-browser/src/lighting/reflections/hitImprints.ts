@@ -138,7 +138,7 @@ function createInstanceTable(device: GPUDevice) {
         ranks.rankOf,
         table?.scratch ?? new Uint32Array(0),
       )
-      const count = 1 + words[0]
+      const count = 2 + words[0]! + words[1]!
       if (table && sameValues(table.uploaded, words.subarray(0, count))) return table.buffer
       const held = table
       const buffer = sizedBuffer(

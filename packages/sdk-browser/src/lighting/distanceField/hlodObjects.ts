@@ -32,15 +32,17 @@ interface WorldRoot {
   readonly rank: number
 }
 
-/** The stand-in for `world` that places `field` in instance `instance`. It is listed only while
+/** The stand-in for `world` that places `field` in instance `instance`, its own id `id` (`TrackedRoot.standIn`: the instance and
+ *  the cell's field numbered, the same whatever rows stream before it). It is listed only while
  *  the cut draws its cell's actor (`createHlodObjects`), so it is hidden as its root is; every
  *  value is read from the root as it stands. */
-function standIn(world: WorldRoot, instance: number, field: MeshField) {
+function standIn(world: WorldRoot, instance: number, field: MeshField, id: number) {
   const { root, rank } = world
   return {
     field,
     instance,
     standsFor: rank,
+    standIn: id,
     get world() {
       return root.world
     },
@@ -140,7 +142,7 @@ export function createHlodObjects(fields: readonly MeshField[]) {
           if (isWorldRoot(root)) worlds.push({ root, rank })
         })
         standIns = worlds.flatMap((at, instance) =>
-          cells.map((field) => standIn(at, instance, field)),
+          cells.map((field, cell) => standIn(at, instance, field, instance * cells.length + cell)),
         )
         placed = new Uint8Array(standIns.length)
       }

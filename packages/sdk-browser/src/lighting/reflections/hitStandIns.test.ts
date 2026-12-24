@@ -1,0 +1,76 @@
+// A field's hit on a merged HLOD cell finds that cell's imprints (#1342): every stand-in of the world DAG's cells named the world's
+// root in the field's records, which all their placements answered to, so the table told it no placement and every such hit took the
+// light a surface no imprint lights is taken to give — far towers and buildings flat and pale, in the reflections and the scene view.
+// Each stand-in now names its own id, which the rows streaming before it in the roots' list never move.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
+import { surfaceHitImprintsWgsl } from '../surfaceAtlas/hitWgsl.ts'
+import { createHlodObjects } from '../distanceField/hlodObjects.ts'
+import { atlas, field, rootAt } from '../distanceField/objectTracker.fixture.ts'
+import { createObjectTracker, type TrackedRoot } from '../distanceField/objectTracker.ts'
+import { REFLECTION_HIT_BINDINGS } from './trace/traceBindings.ts'
+import { instanceWords } from './hitInstances.ts'
+
+/** The placement a hit on the object of the grid named `instance` reads, by the shipped `scHitPlacement` over the table `words`. */
+function placementOf(words: Uint32Array, instance: number) {
+  const run = shaderRun<{ scHitPlacement: (instance: number) => number }>(
+    wgslModule(surfaceHitImprintsWgsl(REFLECTION_HIT_BINDINGS, WORD_LIGHT_FORMAT)),
+    ['scHitPlacement'],
+    { hitInstances: [...words] },
+  )
+  return run.scHitPlacement(instance) >>> 0
+}
+
+// Mutant: a stand-in's records name the world DAG's root (`standsFor`), as they did.
+test('a field’s hit on each merged HLOD cell finds that cell’s placement, and rows streamed before them move none of their records', () => {
+  const cells = [7, 8].map((mesh) => ({ ...field, mesh, hlodCell: true }) as unknown as MeshField)
+  const roots = [rootAt(0), rootAt(100), rootAt(200)]
+  roots[2].hlod = {}
+  delete roots[2].mesh
+  const hlod = createHlodObjects([field, ...cells])
+  const world = { draws: () => true }
+  const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
+  const sync = (list: readonly TrackedRoot[]) => {
+    const joined = hlod.join(list, world)
+    tracker.sync(joined, () => false, 0, 1e9)
+    return joined
+  }
+  const joined = sync(roots)
+  const standIns = joined.filter((root) => root.standsFor !== undefined)
+  assert.equal(standIns.length, 2)
+  // The cache's placements: 10 and 11 the two cells', 4 the first root's.
+  const placements = new Map<number, TrackedRoot>([
+    [10, standIns[0]!],
+    [11, standIns[1]!],
+    [4, roots[0]!],
+  ])
+  const ranks = new Map(joined.map((root, rank) => [root, rank] as const))
+  const words = instanceWords(
+    placements.keys(),
+    (id) => [placements.get(id)!],
+    (root) => ranks.get(root),
+    new Uint32Array(0),
+  )
+  const instanceOf = (root: TrackedRoot) =>
+    tracker.objects.find((entry) => entry.root === root)!.instance
+  assert.deepEqual(
+    standIns.map((root) => placementOf(words, instanceOf(root))),
+    [10, 11],
+    'each cell its own imprints',
+  )
+  assert.equal(placementOf(words, instanceOf(roots[0]!)), 4, 'a root of the cut its own')
+  // Rows stream in before the stand-ins: their ranks move, their records do not.
+  const before = standIns.map(instanceOf)
+  const streamed = sync([...roots, rootAt(300), rootAt(400)])
+  const after = streamed.filter((root) => root.standsFor !== undefined)
+  assert.deepEqual(
+    after.map((root) => streamed.indexOf(root)),
+    [5, 6],
+    'their ranks moved',
+  )
+  assert.deepEqual(after.map(instanceOf), before, 'their instances did not')
+})
