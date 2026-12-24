@@ -1,18 +1,20 @@
 // What the content churn proof reads of a round beside the device's bytes (`contentChurnPage.ts`): the
 // main thread's time — the event loop's active time over the round (`eventLoopUtilization`) and the
 // time of each frame the world was asked (`world.render`) —, the device's time of each frame drawn
-// (`gpuFrameMs`), and the compactions of the session's ranks the round saw (`layout.ranksEpoch`).
+// (`gpuFrameMs`), the compactions of the session's ranks the round saw (`layout.ranksEpoch`), and the
+// roots let go for good the ranks still hold once it ended (`layout.rootsLeft`).
 import { performance } from 'node:perf_hooks'
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 
 /** A round's times: the main thread's active time (ms), the slowest frame it asked on the main
- *  thread and on the device (ms), and the compactions it saw. */
+ *  thread and on the device (ms), the compactions it saw, and the roots let go the ranks still hold. */
 export type RoundTimes = {
   active: number
   worstFrame: number
   worstGpu: number
   compactions: number
+  left: number
 }
 
 type Renders = { render(): unknown }
@@ -37,7 +39,9 @@ export function roundTimer(world: Renders, runtime: () => WebgpuPagesRuntime | u
   return {
     round(): RoundTimes {
       const used = performance.eventLoopUtilization(loop)
-      const times = { active: used.active, worstFrame, worstGpu, compactions: epoch() - at }
+      const compactions = epoch() - at,
+        left = runtime()?.layout.rootsLeft ?? 0
+      const times = { active: used.active, worstFrame, worstGpu, compactions, left }
       loop = performance.eventLoopUtilization()
       at = epoch()
       worstFrame = worstGpu = 0

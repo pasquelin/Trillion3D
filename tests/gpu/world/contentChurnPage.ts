@@ -4,7 +4,8 @@
 // cube capture and another box of the first's shape and material, each drawn until its image
 // settled, then taken all away and drawn again until it settled. The roots each round lets go keep
 // their ranks until the session's ranks are compacted (`compactionDue`): the rounds go on until
-// `COMPACTIONS` compactions passed and `PAST` rounds more. After each round, the collector run, the
+// `COMPACTIONS` compactions alike passed — as many roots let go held after each (`left`) — and `PAST`
+// rounds more. After each round, the collector run, the
 // page reads the bytes its device allocated (`gpuAllocatedBytes`), the pipelines it keeps and holds
 // (`pipelinesKept`), its modules that hold a material's program (`programModulesLive`), the heap in
 // use, and the round's times and compactions (`roundTimer`). `churned(rule)` draws the rounds under
@@ -26,7 +27,7 @@ import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { changed, flatWorld, HELD_LIGHT, settled, type Look } from './appendProof.ts'
 import { roundTimer, type RoundTimes } from './contentChurnMeasure.ts'
 
-/** The compactions the rounds pass, the rounds drawn past the last, and the rounds at most. */
+/** The compactions alike the rounds pass, the rounds drawn past the last, and the rounds at most. */
 const COMPACTIONS = 2
 const PAST = 4
 const ROUNDS_MAX = 160
@@ -80,7 +81,7 @@ async function staged(world: ReturnType<typeof flatWorld>['world']) {
 }
 
 /** The rounds drawn under `rule` — the engine's own when none —, until `COMPACTIONS` compactions
- *  and `PAST` rounds more, `ROUNDS_MAX` at most: each round's reads, and the device's bytes by
+ *  alike and `PAST` rounds more, `ROUNDS_MAX` at most: each round's reads, and the device's bytes by
  *  label after each round that compacted, then after the last round. */
 export async function churned(rule?: Rule) {
   const own = { ...compactionRule }
@@ -98,13 +99,10 @@ export async function churned(rule?: Rule) {
     const reads: Read[] = [],
       byLabel: Record<string, number>[] = []
     timer.round()
-    let compactions = 0,
-      since = 0
-    for (
-      let round = 1;
-      round <= ROUNDS_MAX && (compactions < COMPACTIONS || since < PAST);
-      round++
-    ) {
+    /** The compactions passed, by the roots let go held after them. */
+    const alike = new Map<number, number>()
+    let since = 0
+    for (let round = 1; round <= ROUNDS_MAX && since < PAST; round++) {
       const given = content(lit.shape, lit.paint)
       for (const node of given) world.scene.add(node)
       image = await settled(world, device, image, LOOK)
@@ -124,8 +122,8 @@ export async function churned(rule?: Rule) {
         ...times,
       })
       if (times.compactions) byLabel.push({ ...metrics.gpuAllocatedByLabel })
-      compactions += times.compactions
-      since = compactions >= COMPACTIONS ? since + 1 : 0
+      if (times.compactions) alike.set(times.left, (alike.get(times.left) ?? 0) + 1)
+      since = [...alike.values()].some((passed) => passed >= COMPACTIONS) ? since + 1 : 0
     }
     byLabel.push({ ...engine.metrics().gpuAllocatedByLabel })
     return { reads, byLabel, rule: { ...compactionRule } }
