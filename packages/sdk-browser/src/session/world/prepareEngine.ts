@@ -2,6 +2,7 @@ import { families } from '../host/families.ts'
 import { yieldToEventLoop } from '../../frame/scheduling.ts'
 import { keepWorldDevice, pageDeviceDrawn } from './sharedDevice.ts'
 import { pageHidden, pageShown } from './pageLeave.ts'
+import { warmOpening } from './runtimeParts.ts'
 import type { WorldLoading } from './loading/state.ts'
 import type { WorldOptions } from './options.ts'
 
@@ -73,8 +74,11 @@ function preparationOn(
   const ready = (async () => {
     await yieldToEventLoop() // the page's own task ends first
     const granted = await device
-    // What prepares is the session's code (`prepareEngineCode.ts`), which it opens one with.
-    if (granted) await (await families.session.load()).preparedOn(granted, options, state)
+    if (!granted) return
+    // What prepares is the session's code (`prepareEngineCode.ts`), which it opens one with: all its
+    // opening loads is asked beside it, never after.
+    warmOpening('engine' in options)
+    await (await families.session.load()).preparedOn(granted, options, state)
   })()
     .catch(() => {})
     .finally(() => void (state.loading = null))
