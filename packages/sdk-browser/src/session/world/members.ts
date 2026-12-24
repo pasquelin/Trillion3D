@@ -226,12 +226,14 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     /** `node` entered the scene: compared at the next `take` when it is known — it left and came
      *  back since —, otherwise entered whole with its parent, at no cost of its own. One back
      *  under the same parent neither left nor entered by the children compared, yet nobody was
-     *  told what was written to it meanwhile: a mesh is read again, a model listed again. */
+     *  told what was written to it meanwhile: a mesh is read again, a model listed again. Whether
+     *  it was known. */
     entered(node: Object3D) {
-      if (!known.has(node)) return
+      if (!known.has(node)) return false
       changed.add(node)
       retype(node as Mesh)
       if (models.has(node as LoadedModel)) listed(node as LoadedModel)
+      return true
     },
     /**
      * What entered the scene and what left it since the last call. Every subtree that left any

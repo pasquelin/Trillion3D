@@ -92,8 +92,13 @@ export function contentsOn(held: HeldContents) {
       opened: OPENED,
       /** `parent`'s children changed: read at the next resolve. */
       changed: members.changed,
-      /** A node entered the scene (`SceneLink.entered`). */
-      entered: members.entered,
+      /** A node entered the scene (`SceneLink.entered`): one that left and came back since the last
+       *  take may keep its rows, written again — its instances' too — where it stands now. */
+      entered(node: Object3D) {
+        if (!members.entered(node)) return
+        moved(state, node)
+        state.poses.instances(node, 0, Infinity)
+      },
       /** Whether the session draws `model`: joined and shown (`ModelJoins.shown`). */
       modelDrawn: (model: object) => state.joins.shown(model as LoadedModel),
       /** Settles once the batches and models handed to the session have been taken or refused. */
