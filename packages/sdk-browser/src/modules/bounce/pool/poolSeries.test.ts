@@ -3,30 +3,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createBounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import { createBouncePool } from './pool.ts'
+import { poolParts } from './poolParts.fixture.ts'
 import { commitSubmitted, dropSubmitted } from '../../../gpu/core/frameRetire.ts'
 
 /** A pool on a fake device, and one image of it — the marks cleared, the pass, the statistics copied —, submitted. */
 async function poolImages() {
   const { device } = fakeDevice()
-  const parts = {
-    grid: device.createBuffer({
-      size: 256,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE,
-    }),
-    published: device
-      .createTexture({
-        size: [8, 8],
-        format: 'rgba32float',
-        usage: GPUTextureUsage.STORAGE_BINDING,
-      })
-      .createView(),
-    queue: device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE }),
-    surfaceMarks: false,
-    adaptive: false,
-  }
-  const cascades = { ...createBounceCascades([0, 0, 0, 10, 10, 10]), probes: 64 }
+  const { parts, cascades } = poolParts(device, false)
   const pool = await createBouncePool(device, cascades, parts)
   const work = {
     probesPerFrame: 8,
