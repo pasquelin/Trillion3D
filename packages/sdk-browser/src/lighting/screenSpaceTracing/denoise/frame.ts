@@ -20,6 +20,7 @@ import {
   DENOISE_FORMAT_A,
   DENOISE_FORMAT_B,
   denoiseAccumulationPipeline,
+  denoiseKeepDepthPipeline,
   denoiseKeepPipeline,
   denoiseLayouts,
   denoiseSpatialPipeline,
@@ -102,8 +103,14 @@ export function createDenoiseSignal(
 }
 export type DenoiseSignalState = ReturnType<typeof createDenoiseSignal>
 
-/** The surface of the last two images (depth, then normal with the roughness), one slot for each, kept for the accumulation to compare with. */
-export function createDenoiseMeta(device: GPUDevice, width: number, height: number) {
+/** The surface of the last two images (depth, then normal with the roughness), one slot for each, kept for the accumulation to compare with; their
+ *  depth alone without `withNormals`, where no accumulation runs. */
+export function createDenoiseMeta(
+  device: GPUDevice,
+  width: number,
+  height: number,
+  withNormals = true,
+) {
   const make = (label: string, format: GPUTextureFormat) =>
     [0, 1].map((slot) =>
       device.createTexture({
@@ -114,7 +121,7 @@ export function createDenoiseMeta(device: GPUDevice, width: number, height: numb
       }),
     )
   const depth = make('depth', 'r32float')
-  const normals = make('normals', 'rgba16float')
+  const normals = withNormals ? make('normals', 'rgba16float') : []
   return {
     depth,
     normals,
@@ -280,7 +287,7 @@ export function encodeDenoise(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   state: DenoiseSignalState,
-  meta: DenoiseMeta,
+  meta: DenoiseMeta | undefined,
   inputs: ScreenSpaceInputs,
   color: GPUTextureView,
   source: DenoiseSource,
@@ -309,7 +316,7 @@ export function encodeDenoise(
       fields: { previousCumulative: Math.pow(run.samples, 1 + p), cut: false },
     })
   }
-  return run.temporal ? encodeAccumulation(context, meta, current) : current
+  return run.temporal && meta ? encodeAccumulation(context, meta, current) : current
 }
 
 /**
@@ -334,23 +341,24 @@ export function encodeDenoiseKeep(
   // kept this image.
   const staged = stampRecord(encoder, meta, KEEP)
   if (staged.frame === frame) return meta.depthViews[staged.slot]
-  const slot = 1 - meta.slot
+  const slot = 1 - meta.slot,
+    normals: GPUTextureView | undefined = meta.normalViews[slot]
   const group = groupFor(
     device,
     meta,
     `keep${slot}`,
-    denoiseLayouts(device).keep,
-    [...inputDeps(inputs, color), meta.depthViews[slot], meta.normalViews[slot]],
+    denoiseLayouts(device)[normals ? 'keep' : 'keepDepth'],
+    [...inputDeps(inputs, color), meta.depthViews[slot], normals],
     () => [
       ...inputGroupEntries(inputs, color),
       { binding: D.keepDepth, resource: meta.depthViews[slot] },
-      { binding: D.keepNormals, resource: meta.normalViews[slot] },
+      ...(normals ? [{ binding: D.keepNormals, resource: normals }] : []),
     ],
   )
   const pass = encoder.beginComputePass({ label: 'Trillion3D screen space denoise keep' })
   dispatchOn(
     pass,
-    denoiseKeepPipeline(device),
+    (normals ? denoiseKeepPipeline : denoiseKeepDepthPipeline)(device),
     group,
     ceilDiv(width, SCREEN_SPACE_GROUP_SIDE),
     ceilDiv(height, SCREEN_SPACE_GROUP_SIDE),

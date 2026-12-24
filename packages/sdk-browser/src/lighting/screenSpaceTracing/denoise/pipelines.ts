@@ -52,6 +52,10 @@ export const denoiseLayouts = oncePerDevice((device: GPUDevice) => {
       ],
       'keep',
     ),
+    keepDepth: make(
+      [...inputEntries(COMPUTE), computeStorageTextureEntry(D.keepDepth, 'r32float')],
+      'keep depth',
+    ),
   }
 })
 
@@ -90,11 +94,19 @@ export const denoiseAccumulationPipeline = oncePerDeviceKey(
     denoiseStage(device, 'accumulation', denoiseAccumulationWgsl(signal)),
 )
 
-export const denoiseKeepPipeline = oncePerDevice((device: GPUDevice) =>
-  stageOf(
-    device,
-    denoiseLayouts(device).keep,
-    device.createShaderModule({ label: 'Trillion3D screen space denoise keep', code: keepWgsl() }),
-    'keepCompute',
-  ),
-)
+const keepOf = (normals: boolean) =>
+  oncePerDevice((device: GPUDevice) =>
+    stageOf(
+      device,
+      denoiseLayouts(device)[normals ? 'keep' : 'keepDepth'],
+      device.createShaderModule({
+        label: `Trillion3D screen space denoise keep${normals ? '' : ' depth'}`,
+        code: keepWgsl(normals),
+      }),
+      'keepCompute',
+    ),
+  )
+/** The keep of the surface, its depth and its normals. */
+export const denoiseKeepPipeline = keepOf(true)
+/** The keep of the depth alone. */
+export const denoiseKeepDepthPipeline = keepOf(false)

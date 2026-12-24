@@ -105,6 +105,7 @@ function encodeIndirectWords(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
+  reflections: 'scene' | 'screen' | undefined,
 ) {
   const source = indirectSourceOf(rt)
   const code = bounceCode(rt)
@@ -116,7 +117,7 @@ function encodeIndirectWords(
     rt,
     device,
     encoder,
-    screenIndirectSource(rt, encodeScreenSpaceIndirect(rt, device, encoder, cam)),
+    screenIndirectSource(rt, encodeScreenSpaceIndirect(rt, device, encoder, cam, reflections)),
   )
 }
 
@@ -151,6 +152,8 @@ function encodeIndirectLight(
   overrides: ViewOverrides,
 ) {
   const reflections = stageReflections(rt, reflects(overrides))
+  // Where the view's method is the screen's, the rays march the depth and read the last lit image, in the place of the scene's trace.
+  const screen = screenReflectionsAsked(rt, reflects(overrides), !!reflections)
   // The pixels' indirect light, from the probes placed on the image: after the reflection view is staged, and before the lighting, which reads them.
   // Where the bounce's code is absent no probe is placed, and the lighting is told so, as the probes' pass tells it where they cast none.
   const code = bounceCode(rt)
@@ -166,12 +169,12 @@ function encodeIndirectLight(
   // The world probes' radiance maps the image queued, where the view probes made none of the update: before the lighting.
   code?.flushProbeCache(rt, encoder)
   // The light of the sources other than the probes (the diffuse grid's gather, the screen's own indirect light), written as the one set of words the lighting reads.
-  encodeIndirectWords(rt, device, encoder, cam)
+  // Told what draws the image's reflections: the scene's trace keeps the depth the next image reads, which the screen's light then keeps no copy of.
+  const by = screen ? 'screen' : reflections && !overrides.environment ? 'scene' : undefined
+  encodeIndirectWords(rt, device, encoder, cam, by)
   // The see-through surfaces' indirect light, traced from the probe cache just brought up to date: before the blends, which read it.
   code?.encodeTranslucentBounce(rt, device, encoder, cam)
   // The reflections, traced after the probes: they read the vectors the probes made of this image, and the probes' light, which they take the place of past the rays.
-  // Where the view's method is the screen's, the rays march the depth and read the last lit image, in the place of the scene's trace.
-  const screen = screenReflectionsAsked(rt, reflects(overrides), !!reflections)
   if (screen) encodeScreenSpaceReflections(rt, device, encoder, cam)
   // A view that traces none and says what its surfaces reflect instead: a planar reflection's.
   else if (overrides.environment) overrides.environment(encoder)
