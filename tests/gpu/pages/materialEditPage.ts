@@ -5,7 +5,12 @@
 // The page reports both held images and the rows each edit sent up.
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
 import { batisseur, cameraFace } from '../../kit/device/sharedSceneProof.ts'
-import { countsStep, sunlitEngine, untilHeld } from '../../kit/device/sceneImageProof.ts'
+import {
+  HELD_WITHIN,
+  countsStep,
+  sunlitEngine,
+  untilHeld,
+} from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { surfaceWritten } from '../../../packages/sdk-browser/src/geometry/pages/surfaceWrites.ts'
@@ -46,12 +51,17 @@ const repaintGlass = (glass: PageSurface) => {
 async function held(backend: Engine) {
   let rows = 0
   const camera = cameraFace()
-  const frames = await untilHeld(backend, camera, () => {
-    rows += countsStep(backend, 'encode')?.rowsUploaded ?? 0
-  })
+  const frames = await untilHeld(
+    backend,
+    camera,
+    () => {
+      rows += countsStep(backend, 'encode')?.rowsUploaded ?? 0
+    },
+    HELD_WITHIN,
+  )
   return {
-    pixels: Uint8Array.from(frames.settled ?? frames.rendered ?? []),
-    held: !!frames.settled,
+    pixels: Uint8Array.from(frames.settled),
+    held: frames.held,
     rows,
   }
 }

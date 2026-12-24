@@ -4,6 +4,7 @@
 // runtime kept, held, and the words the lighting reads (`writeIndirectWords`) read back over the whole image: the mean of the irradiance
 // they hold, out of the image's pre-exposure. Where the reservoirs do not gather the light — the device grants no ray tracing, the scene holds no
 // trace — the reading says why, in words.
+import { TOP_QUALITY } from '../../kit/device/proofQuality.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { readViewProbeSetting } from '../../../packages/sdk-core/src/bounce/viewProbeOptions.ts'
@@ -68,6 +69,7 @@ export async function run(): Promise<ReservoirReading> {
   document.body.append(canvas)
   const kept = runtimeKeepingEngine()
   const world = createWorld(canvas, {
+    quality: TOP_QUALITY,
     interactive: false,
     pixelRatio: 1,
     temporalAntialiasing: false,
