@@ -1,7 +1,7 @@
 // The 120 Hz display the moving-vehicle cadence proof plays (`vehicleCadencePage.ts`): its refresh,
 // the window of it the proof judges, the animation frames the page asks for, run when a refresh
 // comes at its timestamp — the task the loop posts from them to draw its frame past the rendering
-// update is the page's own, waited for by the played queue (`playedQueue.ts` `playRefresh`) —,
+// update is the page's own, waited for by the played queue (`playedRefresh.ts` `playRefresh`) —,
 // the world drawing on a device the page hands it, so the page hears its submits and when their
 // work is done. What the display shows is the pace grid's model, the browser's order with it, fed with them
 // (`playedQueue.ts`).
