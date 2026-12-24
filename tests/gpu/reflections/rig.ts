@@ -144,7 +144,11 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
     imprints.dispose()
     throw error
   }
-  const hit = cache?.hit ?? imprints.resources({} as WebgpuPagesRuntime, WORD_LIGHT_FORMAT)
+  // A session of no root: the hits' table names no stand-in.
+  const rootless = {
+    layout: { selectionRoots: [], ranksEpoch: 0 },
+  } as unknown as WebgpuPagesRuntime
+  const hit = cache?.hit ?? imprints.resources(rootless, WORD_LIGHT_FORMAT)
   const inputs = {
     hit,
     field: marched.field,
