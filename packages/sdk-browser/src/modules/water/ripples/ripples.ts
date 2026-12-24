@@ -35,6 +35,7 @@ import {
   type Ripples,
 } from './ripplePlan.ts'
 import { waterWanted } from '../waterTargets.ts'
+import { drawnFrustum } from '../waterShown.ts'
 import { waterOrFloorShown } from '../caustics/floorShown.ts'
 import { frontRipplesLayout, waterRipplesLayout, waterRipplesOn } from './ripplesLent.ts'
 import { rippleImageShader } from './ripplesWgsl.ts'
@@ -203,7 +204,8 @@ export function writeImageRipples(
     read.ripples,
     shown ? rt.blendState.waterItems : NO_WATER,
     drawnOf(rt).waters,
-    rt.run.gate.cam,
+    rt.run.gate.cam.eye,
+    drawnFrustum(rt),
   )
 }
 

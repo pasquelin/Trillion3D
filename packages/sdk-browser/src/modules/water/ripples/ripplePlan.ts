@@ -1,6 +1,6 @@
 import { boxPointDistance } from '../../../../../math/src/geometry/boxDistance.ts'
-import { frustumExcludesBox } from '../../../../../math/src/geometry/frustum/box.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
+import { surfaceInView } from '../waterShown.ts'
 import { carriedBy, onWorldTime, type WaterItem } from '../waterWaves.ts'
 import { type RIPPLE_FIELDS, RIPPLE_RATIO, RIPPLE_TURNS, RIPPLE_WATERS } from './layout.ts'
 
@@ -120,34 +120,22 @@ function rankWater(level: number, reach: number, rank: number) {
   ranked.reaches[at] = reach
 }
 
-/** Gives the places of `held` to the waters of `items` the view of `cam` shows: those that wave first, then the nearest.
+/** Gives the places of `held` to the waters of `items` the frustum `planes` may show (`surfaceInView`), seen from `eye`: those that wave first, then the nearest.
  *  A water that keeps its place keeps the very same one. */
 function placeWaters(
   held: RippleWaters,
   items: readonly WaterItem[],
-  { eye, planes }: Pick<EngineCamera, 'eye' | 'planes'>,
+  eye: EngineCamera['eye'],
+  planes: Float64Array,
 ) {
   ranks.fill(Infinity)
   ranked.reaches.fill(-1)
   for (let k = 0; k < items.length; k++) {
     const water = carriedBy(items[k]!)
-    if (!water) continue
+    if (!water || !surfaceInView(items[k]!, planes)) continue
     const box = items[k]!.bounds!,
-      far = water.crest + SLACK
-    if (
-      frustumExcludesBox(
-        planes,
-        box[0]! - far,
-        box[1]! - far,
-        box[2]! - far,
-        box[3]! + far,
-        box[4]! + far,
-        box[5]! + far,
-      )
-    )
-      continue
-    const level = Math.fround(water.level),
-      reach = Math.fround(far)
+      level = Math.fround(water.level),
+      reach = Math.fround(water.crest + SLACK)
     let rank = boxPointDistance(box, 0, eye[0]!, eye[1]!, eye[2]!)
     if (placeOf(held, level, reach) >= 0) rank = keptRank(rank)
     rankWater(level, reach, water.crest > 0 ? rank - WAVED : rank)
@@ -166,17 +154,18 @@ function placeWaters(
   }
 }
 
-/** Writes the ripples of the waters of `items` (`writeHeldRipples`), the few the view of `cam` gives a place in `held`
- *  (`placeWaters`). */
+/** Writes the ripples of the waters of `items` (`writeHeldRipples`), the few that `planes` and `eye` give a place in
+ *  `held` (`placeWaters`). */
 export function writeRipples(
   out: Float32Array,
   R: RipplePlaces,
   ripples: Ripples,
   items: readonly WaterItem[],
   held: RippleWaters,
-  cam: Pick<EngineCamera, 'eye' | 'planes'>,
+  eye: EngineCamera['eye'],
+  planes: Float64Array,
 ) {
-  placeWaters(held, items, cam)
+  placeWaters(held, items, eye, planes)
   writeHeldRipples(out, R, ripples, held)
 }
 
