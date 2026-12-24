@@ -9,18 +9,13 @@
 // Mutant, red: the direction marched as drawn (`reflectionsWgsl.ts`, `ssAboveSurface` returning `L`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { reverseBits32 } from '../../../../math/src/scalar/bits.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { screenReflectionsWgsl } from './reflectionsWgsl.ts'
 
 type V = number[]
 
 const FLOOR_N = [0, 1, 0]
-/** WGSL's `reverseBits` of a 32-bit word, which the run's built-ins do not hold. */
-const reverseBits = (word: number) => {
-  let out = 0
-  for (let bit = 0; bit < 32; bit++) out = (out << 1) | ((word >>> bit) & 1)
-  return out >>> 0
-}
 const normalized = (v: V) => {
   const l = Math.hypot(...v)
   return v.map((c) => c / l)
@@ -52,7 +47,7 @@ function marched(code: number, denoised: boolean, roughness: number, toward: V) 
       ssRayFromWorld: (_origin: V, dir: V) => (dirs.push(dir), {}),
       ssCast: () => ({ hit: [0, 0, 0], level: 0, found: false, uncertain: false }),
       ssHitSquaredDistance: () => 1,
-      reverseBits,
+      reverseBits: reverseBits32,
     },
   )
   for (frame = 0; frame < 8; frame++)

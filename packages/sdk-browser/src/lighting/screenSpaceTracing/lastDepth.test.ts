@@ -15,12 +15,14 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commitSubmitted } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
+import { heldImage } from '../reflections/heldImage.fixture.ts'
 import { PREV_FRAME_BINDINGS } from './prevFrameWgsl.ts'
 import { encodeScreenSpaceIndirect } from './stage.ts'
 
 const SIZE = 16
 const TEXTURE = 4 | 8 | 16
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+const IDENTITY = Float64Array.from(IDENTITY_MATRIX4)
 
 /** A view whose reflections and indirect light are the screen's, on the kit's device: its runtime, its camera, the depth the scene's
  *  trace kept, and the image `image` encoded (`depthKept`: whether the scene's trace kept the last image's depth), submitted. */
@@ -37,13 +39,12 @@ function screenView() {
     image: 0,
     depthKept: true,
   }
-  const held = {
+  const held = heldImage({
+    valid: true,
     viewProjection: IDENTITY,
     size: [SIZE, SIZE],
-    preExposure: 1,
-    valid: true,
     image: 0,
-  }
+  })
   const normals = view('rgba16float')
   const flags = view('r32uint')
   const hiz = {
