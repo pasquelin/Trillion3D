@@ -202,8 +202,12 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
    return;
   }
  }
- // A pane's ray no mesh answered is the field's from where the screen left it: what the meshes do not hold, a landscape before the pane, is met.
- if(REFLECTION_LAYER==1u){return;}
+ // A pane's ray that neared no mesh the cell lists is the field's from where the screen left it: what the meshes do not hold, a landscape
+ // before the pane, is met. One that passed within a voxel of a mesh missed it: the field, which holds that mesh a voxel thicker, takes it up past them.
+ if(REFLECTION_LAYER==1u){
+  let voxel=200.0*max(reflectionView.fieldVoxel,reflectionView.fieldSlope*eye*0.01);
+  if(!reflectionMeshBoxMet(cell,start,start+R*listed,voxel)){return;}
+ }
  // A ray the screen met a surface with that the box of no mesh of the cell holds, grown by the screen's thickness there — a landscape, a
  // stand-in: what the meshes' fields do not hold — goes on as the screen told it: the scene stage meets that surface or keeps the screen's
  // light (\`reflectionMetAnswers\`). One that met a mesh's box and that mesh's field left skimmed past it: the miss stands.
