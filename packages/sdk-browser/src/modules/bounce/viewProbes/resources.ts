@@ -1,4 +1,4 @@
-import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { alignUp, ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { IRRADIANCE_PROBE_SIDE } from '../../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import { listBytes } from '../../../gpu/dispatch/listBytes.ts'
@@ -194,7 +194,7 @@ function closureTextures(
 
 /** The words of each half of the placement's mask for `tiles` tiles (`spHeaderAt`): a multiple of 64, so that the second half starts where a
  *  storage binding may (256 bytes, WebGPU's alignment of a binding's offset). */
-const headerWords = (tiles: number) => Math.ceil(tiles / 64) * 64
+const headerWords = (tiles: number) => alignUp(tiles, 64)
 
 /** The integration's binding of the kept ranks of each tile: the second half of the placement's mask (`spHeaderAt`). */
 export function headerBinding(r: Pick<ViewProbeResources, 'mask'>): GPUBufferBinding {
@@ -206,7 +206,7 @@ export function headerBinding(r: Pick<ViewProbeResources, 'mask'>): GPUBufferBin
 const occlusionTiles = (
   capacity: Pick<ViewProbeGeometry, 'width' | 'height'>,
   downsample: number,
-) => Math.ceil(capacity.width / (8 * downsample)) * Math.ceil(capacity.height / (8 * downsample))
+) => ceilDiv(capacity.width, 8 * downsample) * ceilDiv(capacity.height, 8 * downsample)
 
 /**
  * What a view's view probes keep, at the sizes of `capacity` (`viewProbeGeometry`, of the size the view's targets are made at):
