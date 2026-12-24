@@ -48,21 +48,26 @@ test('the items let go leave the pass and their copies the list, those that stay
   assert.equal(blendState.blendIndex.revision, 1, 'the index by node made again')
 })
 
+/** A pass whose one item is retired, holding the scene buffers `held` (a field of its state, the name `destroyed` lists it under). */
+function retiredPass(held: Record<string, string>) {
+  const blendState = createWebgpuBlendState()
+  blendState.blendGpu.push({ retired: true } as unknown as BlendGpuItem)
+  const destroyed: string[] = []
+  Object.assign(blendState, { retiredItems: 1 })
+  for (const [field, name] of Object.entries(held))
+    Object.assign(blendState, { [field]: { destroy: () => void destroyed.push(name) } })
+  return { blendState, destroyed, rt: { blendState, gpu: { device: {} }, vis: {} } as never }
+}
+
 // A compaction that keeps only parked items — generations a removal parked for their source's move
 // back, which no image draws — held a whole set of the pass's scene buffers for them: the content
 // churn proof found it staying from the second compaction on (#1679). They are let go, and noted.
 test('a compaction that keeps parked items alone lets the scene buffers go until one is drawn again', () => {
-  const blendState = createWebgpuBlendState()
-  blendState.blendGpu.push({ retired: true } as unknown as BlendGpuItem)
-  const destroyed: string[] = []
-  const buffer = (name: string) => ({ destroy: () => void destroyed.push(name) }) as GPUBuffer
-  Object.assign(blendState, {
-    retiredItems: 1,
-    itemBuffer: buffer('items'),
-    viewBuffer: buffer('view'),
-    reducedBuffer: buffer('reduced'),
+  const { blendState, destroyed, rt } = retiredPass({
+    itemBuffer: 'items',
+    viewBuffer: 'view',
+    reducedBuffer: 'reduced',
   })
-  const rt = { blendState, gpu: { device: {} }, vis: {} } as never
   followItemRanks(
     rt,
     renumberingOf(2, (old) => old === 0),
@@ -78,16 +83,7 @@ test('a compaction that keeps parked items alone lets the scene buffers go until
 // Every transparent of a round taken away leaves its items retired, their ranks held till a
 // compaction: the scene buffers stayed held for them, a whole set no image draws (#1679).
 test('the scene buffers are let go once every item standing is retired, and mounted again for none still retired', () => {
-  const blendState = createWebgpuBlendState()
-  blendState.blendGpu.push({ retired: true } as unknown as BlendGpuItem)
-  const destroyed: string[] = []
-  const buffer = (name: string) => ({ destroy: () => void destroyed.push(name) }) as GPUBuffer
-  Object.assign(blendState, {
-    retiredItems: 1,
-    itemBuffer: buffer('items'),
-    viewBuffer: buffer('view'),
-  })
-  const rt = { blendState, gpu: { device: {} }, vis: {} } as never
+  const { blendState, destroyed, rt } = retiredPass({ itemBuffer: 'items', viewBuffer: 'view' })
   followDrawnItems(rt, {} as GPUDevice)
   assert.deepEqual(destroyed.sort(), ['items', 'view'])
   assert.equal(blendState.parkedUnmounted, true)
