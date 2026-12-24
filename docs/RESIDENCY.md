@@ -248,6 +248,13 @@ camera reaches it (`partition/`, `scene/drive/partitionFrame.ts`).
   way when the rest had loaded is waited for, not what the scene asks after: a scene that changes at
   every frame shows its first image all the same. A model loading over the network is not waited
   for. Once shown, none is withheld again.
+- Loaded, that view waits once more, to be drawn whole (`frame/loop/firstImageWaits.ts`): for the
+  readback of a cut over the roots then in place and the list of visible clusters it asks, for the
+  code of each pass the first view shows — thin water in view, never water beside or behind it —,
+  then for the programs its frames are held on. Each is what was on its way at that moment, waited
+  for once; all of them five seconds at most (`FIRST_IMAGE_WAITS_MS`), a network cut off included:
+  past it, the image is shown as it is and the rest joins it as it lands. With `loadingVeil` off,
+  none of these waits is made.
 - Placements are sized by reach, cell size, stretch; outgrown, they grow in place (`growsInPlace`):
   appended into room the cut's tables kept (`dag/pack/pack.ts`, `appendDagRoots`); past it, cut
   remade over every root at twice the capacity, first main cut whole (`growth/webgpuGrowth.ts`;

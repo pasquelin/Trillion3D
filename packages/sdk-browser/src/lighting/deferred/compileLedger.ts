@@ -19,10 +19,14 @@ const AHEAD = 0,
   SWAPPED = 1,
   HELD = 2
 
+/** A compile in flight: what waits for it, the name it was tracked under, and whether the frames wait
+ *  for it for the load alone — a program its caller swaps in (`askedWhileLoading`). */
+type Compile = { waits: number; label: string; load?: boolean }
+
 /** The compiles in flight on a device — a session's handle, or the device itself —, each with
  *  what waits for it and the name it was tracked under, and how many the frames wait for. */
 type Ledger = {
-  compiles: Map<Promise<unknown>, { waits: number; label: string }>
+  compiles: Map<Promise<unknown>, Compile>
   held: number
   /** The label of the last compile the frames wait for of those in flight, `null` with none
    *  (`heldCompileLabel`): kept as they enter and leave, so a held frame reads it. */
@@ -88,8 +92,37 @@ export function askedWhileLoading(
 ) {
   const shown = firstImageShown(device)
   if (shown) pipeline.start()
-  else pipeline.ask()
+  else {
+    askedForLoad = true
+    try {
+      pipeline.ask()
+    } finally {
+      askedForLoad = false
+    }
+  }
   return shown
+}
+
+/** Whether what is tracked now is asked by a caller that swaps it in (`askedWhileLoading`). */
+let askedForLoad = false
+
+/** The programs `device`'s frames wait for only because they were asked while its session loaded
+ *  (`askedWhileLoading`) hold no frame from now on: swapped in, as if asked after the first image.
+ *  What ends the load where its waits outlast their bound (`../../frame/loop/firstImageWaits.ts`). */
+export function releaseLoadHeld(device: GPUDevice) {
+  const ledger = ledgers.get(device),
+    under = beneath.get(sharedGpuDevice(device))
+  if (!ledger) return
+  ledger.heldLabel = null
+  for (const [compile, known] of ledger.compiles) {
+    if (known.load && known.waits === HELD) {
+      known.waits = SWAPPED
+      ledger.held--
+      const shared = under?.get(compile)
+      if (shared) shared.waits = SWAPPED
+    }
+    if (known.waits === HELD) ledger.heldLabel = known.label
+  }
 }
 
 /** What a program's landing tells (`followLanding`): the frame gate, whose revision of the
@@ -364,9 +397,13 @@ function enter(
       ledger.asked++
       ledger.lastAsked = label ?? UNNAMED
     }
-  } else if (known.waits >= waits) return
+  } else if (known.waits >= waits) {
+    // Asked as one a frame binds: held past the load too.
+    if (waits === HELD && !askedForLoad) known.load = false
+    return
+  }
   const named = label ?? known?.label ?? UNNAMED
-  ledger.compiles.set(compile, { waits, label: named })
+  ledger.compiles.set(compile, { waits, label: named, load: askedForLoad })
   noteBeneath(device, compile, waits, named)
   if (waits < HELD) return
   ledger.held++

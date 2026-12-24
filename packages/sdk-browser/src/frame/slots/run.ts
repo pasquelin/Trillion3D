@@ -26,6 +26,7 @@ import type {
   PassSlotCode,
   PassSlotFamily,
   SlotMetricKey,
+  ViewHolds,
 } from './passSlot.ts'
 
 /** The code of `slot` once its family arrived; none before. Read by what the family holds
@@ -148,12 +149,12 @@ export function slotsClosuresLanded(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** The code of each row fetched as the preparation of the session `rt` starts (`PassSlot.early`)
- *  that its image would draw (`PassSlot.wanted`), asked: on its way beside the preparation's steps,
+ *  that its first images would draw, asked: on its way beside the preparation's steps,
  *  where it was asked only at their end (`askPassSlots`), a round trip after them (#1677). Asked
  *  even once arrived, which costs nothing: each session that draws it asks it, as the frame census
- *  records. Nothing awaited: the preparation's end waits for it as for any row it wants. */
+ *  records. Nothing awaited: the preparation's end waits for it where the image wants its row. */
 export function fetchSlotsEarly(rt: WebgpuPagesRuntime) {
-  for (const slot of PASS_SLOTS) if (slot.early && slot.wanted(rt)) families[slot.family].get()
+  for (const slot of PASS_SLOTS) if (slot.early?.(rt)) families[slot.family].get()
 }
 
 /** The rows whose code asks the programs the next image binds (`askSlotPrograms`), by rank, read
@@ -195,11 +196,18 @@ export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparin
 }
 
 /** Whether the code of a row the image wants is on its way, but for a row no image waits for
- *  (`PassSlot.ahead`) and a round refused, within its pause: what the session's first image waits for
- *  (`viewLoading`), the frames loading the rest meanwhile. Read every image: allocation-free. */
-export function slotsArriving(rt: WebgpuPagesRuntime) {
+ *  (`PassSlot.ahead`), a round refused, within its pause, and a row that shows nothing in the boxes
+ *  `holds` keeps (`PassSlot.shows`): what the session's first image waits for
+ *  (`../loop/firstImageWaits.ts`), the frames loading the rest meanwhile. Not read past it. */
+export function slotsArriving(rt: WebgpuPagesRuntime, holds?: ViewHolds) {
   for (const slot of PASS_SLOTS)
-    if (!slot.ahead && wantedAbsent(slot, rt) && !families[slot.family].resting()) return true
+    if (
+      !slot.ahead &&
+      wantedAbsent(slot, rt) &&
+      !families[slot.family].resting() &&
+      (slot.shows?.(rt, holds) ?? true)
+    )
+      return true
   return false
 }
 

@@ -93,6 +93,9 @@ export interface PassFrame {
 export const SLOT_METRIC_KEYS = ['ambientOcclusion'] as const
 export type SlotMetricKey = (typeof SLOT_METRIC_KEYS)[number]
 
+/** Whether a view may hold a world box, six bounds flat. */
+export type ViewHolds = (box: ArrayLike<number>) => boolean
+
 /** A drawing module's code, as its family exports it (`passSlot`): what the renderer calls once it
  *  arrived, every frame, exactly where it called the module before it moved. */
 export interface PassSlotCode {
@@ -186,9 +189,14 @@ export interface PassSlot {
    *  first image binds landed (`startSlotsAhead`); the images are drawn without the row until its
    *  code and programs landed, as while its code is absent. */
   readonly ahead?: boolean
-  /** Whether its code is fetched as the preparation starts, where the image would draw it
-   *  (`fetchSlotsEarly`): beside the preparation's steps, not a round trip after them (#1677). */
-  readonly early?: boolean
+  /** Whether its code is fetched as the preparation starts (`fetchSlotsEarly`): beside the
+   *  preparation's steps, not a round trip after them (#1677), which wait for it where the image
+   *  wants the row alone. */
+  early?(rt: WebgpuPagesRuntime): boolean
+  /** Whether what it draws may stand in a view, by its boxes the view `holds`, every one where none
+   *  is given: a row that shows nothing there holds no first image (`slotsArriving`); one that
+   *  answers none is always taken to show. */
+  shows?(rt: WebgpuPagesRuntime, holds?: ViewHolds): boolean
   /** The term of a quiet view drawn again its code answers (`PassSlotCode.drawsAgain`): none
    *  while its code is absent, which holds no run. */
   readonly term?: EveryImageTerm

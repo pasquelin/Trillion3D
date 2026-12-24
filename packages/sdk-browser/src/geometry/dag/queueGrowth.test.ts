@@ -63,23 +63,30 @@ test('a growth that throws while nothing drains is no unhandled rejection, and a
   await assert.rejects(state.pending, failure, 'a drain takes the failure')
 })
 
-// What a session's first image reads of its cut's list of visible clusters (`viewLoading`, #1745). Mutants: `state.growing`
-// dropped from `short`, `state.growVisible` dropped from it, a join's `voidCuts` unread by `unread`; each red.
-test('the cut says its list short from the readback that asks a longer one until it is made, and unread after a join', async () => {
+// What a session's first image reads of its cut's list of visible clusters (`firstImageWaits.ts`, #1745). Mutants: `makingVisible`
+// unread, or kept past the growth; the flags laid out anew counted; each red.
+test('the cut says the list asked of it till it is made or refused, a second readback meanwhile too', async () => {
   const { resources, state } = throwingGrowth(new Error('refused'))
   const tables = {
-    packed: {},
+    packed: { pageCount: 8 },
+    listCaps: {},
     frames: { rows: {}, worlds: {}, previous: { table: {} } },
     workLayout: {},
   }
   const run = { resources: Object.assign(resources, tables), state } as unknown as DagRun
   const face = selectionTables(run)
-  assert.deepEqual([face.unread, face.short], [true, true], 'asked')
-  state.last = {} as NonNullable<typeof state.last>
+  assert.equal(face.visibleAsked, 8, 'asked')
   tablesHeld(resources, state)
-  assert.deepEqual([face.unread, face.short], [false, true], 'made beside the one in place')
+  assert.equal(face.visibleAsked, 8, 'made beside the one in place')
+  // A readback of a cut made meanwhile, on the list in place, asks the same again.
+  state.growVisible = 8
   await assert.rejects(state.pending)
-  assert.equal(face.short, false, 'refused: the list in place is the one it has')
+  Object.assign(resources, { visibleCap: 8 })
+  assert.equal(face.visibleAsked > face.visibleCap, false, 'in place: nothing more is asked')
+  state.growVisible = 0
+  state.growing = Promise.resolve()
+  assert.equal(face.visibleAsked, 0, 'other tables made again ask no list')
+  const roots = face.rootsRevision
   voidCuts(state, true)
-  assert.equal(face.unread, true, 'the roots changed')
+  assert.ok(face.rootsRevision > roots && face.readRevision < face.rootsRevision, 'none read yet')
 })

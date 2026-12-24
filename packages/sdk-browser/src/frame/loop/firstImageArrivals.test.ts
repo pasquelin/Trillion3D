@@ -7,10 +7,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { followFirstImage } from './firstImage.ts'
 import { settledRt } from './hold.fixture.ts'
-import { unsettledMask } from './unsettled.ts'
-import { track } from '../../lighting/deferred/compileLedger.ts'
-import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
-import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A session whose view loaded but for the world's content, its first image withheld; the diagnostics it says. */
 function loadingRt(arriving?: () => boolean) {
@@ -57,37 +53,4 @@ test('content on its way after the first image holds no image: the scene it join
   Object.assign(rt.context, { arriving: () => true })
   followFirstImage(rt)
   assert.equal(rt.run.imageWithheld, false, 'shown on: a join after it is drawn as it lands')
-})
-
-// A cut whose list of visible clusters is too short draws what fits: a bed of pebbles had holes, or was missing, in the first
-// images shown (#1745). The roots a join brought are in no readback yet, then the readback asks a longer list, made beside.
-// Mutants: `selection.unread` dropped from `viewLoading`, `selection.short` dropped from the mask of the run; each red.
-test('the first image waits for the first readback of the roots that joined, then for the list their cut asked', () => {
-  const { rt } = loadingRt()
-  const cut = { unread: true, short: false }
-  Object.assign(rt.run, { gpuSelection: cut })
-  const withheld = () => (followFirstImage(rt), rt.run.imageWithheld)
-  assert.equal(withheld(), true, 'no readback counted the roots that joined')
-  Object.assign(cut, { unread: false, short: true })
-  assert.equal(withheld(), true, 'the list is made longer beside the one in place')
-  assert.ok(unsettledMask(rt), 'a still view draws on until the longer list is in place')
-  cut.short = false
-  assert.equal(withheld(), false)
-  cut.unread = true
-  assert.equal(withheld(), false, 'shown on: a join after the first image withholds none')
-})
-
-test('the first image waits for the programs its frames are held on', async () => {
-  const { rt } = loadingRt()
-  const { promise, resolve } = createDeferred<void>()
-  const device = {} as GPUDevice
-  Object.assign(rt.gpu, { device })
-  track(device, promise, true, 'a program')
-  followFirstImage(rt)
-  assert.equal(rt.run.initialLoad, true, 'no image is drawn yet: none was shown')
-  resolve()
-  await promise
-  await turns(1)
-  followFirstImage(rt)
-  assert.equal(rt.run.initialLoad, false)
 })

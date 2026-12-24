@@ -39,8 +39,9 @@ type TablesFace = JoinedObject &
     | 'hostBytes'
     | 'visible'
     | 'visibleCap'
-    | 'unread'
-    | 'short'
+    | 'rootsRevision'
+    | 'readRevision'
+    | 'visibleAsked'
     | 'info'
     | 'edges'
     | 'infoShift'
@@ -75,11 +76,14 @@ export function selectionTables(run: DagRun): TablesFace {
     get visibleCap() {
       return resources.visibleCap
     },
-    get unread() {
-      return !state.last
+    get rootsRevision() {
+      return state.withdrawnRevision
     },
-    get short() {
-      return !!state.growing || state.growVisible > 0
+    get readRevision() {
+      return state.readRevision
+    },
+    get visibleAsked() {
+      return Math.max(state.growVisible, state.makingVisible)
     },
     info: resources.info,
     edges: resources.edges,

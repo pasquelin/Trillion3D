@@ -66,4 +66,10 @@ test('a readback copied from the readout before a growth is read at its own rank
   assert.equal(result.peaks?.visible, 11, 'what its passes asked')
   assert.deepEqual(Array.from(result.pageIds).slice(0, 3), [40, 41, 42], 'its request, its count')
   assert.deepEqual(judged, [OLD_CAPS], 'its peaks against the caps its lists held, not the new')
+  // The roots changed since: never adopted, but what it was made over is read (#1745).
+  assert.equal(state.readRevision, 0)
+  state.withdrawnRevision = 3
+  state.last = null
+  landMain(copiedAt(OLD), {} as GPUBuffer, Object.assign(tag, { withdrawn: 2 }))
+  assert.deepEqual([state.last, state.readRevision], [null, 2])
 })

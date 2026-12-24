@@ -89,6 +89,7 @@ export function landMain(range: ArrayBuffer, _staging: GPUBuffer, read: MainCopy
   // What the cut asked of its lists moves the readout's ranks and the visible list's room, made
   // again before the next cut.
   if (!state.disposed) askListCap(resources, state, demand, parsed?.peaks)
+  if (parsed) state.readRevision = read.withdrawn
   // A page withdrawn since makes the readback a lie; pages that arrived, or a pose that moved,
   // only make the cut a frame late, as a camera's.
   if (parsed && read.withdrawn === state.withdrawnRevision) {
