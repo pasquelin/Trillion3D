@@ -124,61 +124,56 @@ test('a still probe reads its own last record; one beside it on another plane, w
   assert.equal(around([-3, 40], plane).reused, false)
 })
 
-test('a reused ray reads the probes’ filtered light along its direction by their weights, and their nearest hit, not moving', () => {
+/** The ray of lane `[2, 7]` of a probe that reuses with `weights` those from [5, 2] on, each texel `kept(at)`. */
+function reusedRay(weights: number[], kept: (at: number[]) => number[], reuseMoving: object) {
   const reads: number[][] = []
   const { spReusedRay } = shaderRun<{
-    spReusedRay: (reuse: Reuse, d: Vec3) => { light: number[]; hit: number }
+    spReusedRay: (reuse: Reuse, t: number[]) => { light: number[]; hit: number }
   }>(SCREEN, ['spReusedRay'], {
     sp: { counts: [10, 0, 0, 8], grid: [60, 34, 40, 0] },
-    reuseGather: {},
-    equalAreaEncode: () => [0.3, 0.9],
-    textureLoad: (_texture: unknown, at: number[]) => (
-      reads.push([...at]),
-      at[0]! < 48 ? [1, 2, 3, 128] : [3, 2, 1, 64]
-    ),
+    reuseGather: { load: (at: number[]) => (reads.push([...at]), kept(at)) },
+    reuseMoving,
   })
-  const ray = spReusedRay({ reused: true, base: [5, 2], weights: [0.75, 0.25, 0, 0] }, [0, 0, 1])
-  assert.deepEqual(reads, [
+  const { light, hit } = spReusedRay({ reused: true, base: [5, 2], weights }, [2, 7])
+  return { light, hit: hit >>> 0, reads }
+}
+
+test('a reused ray reads its lane’s own texel of the probes by their weights, the hit code of the heaviest as it stood, and their moving share', () => {
+  const ray = reusedRay(
+    [0.75, 0.25, 0, 0],
+    (at) => (at[0]! < 48 ? [1, 2, 3, 128] : [3, 2, 1, 64]),
+    { [2 * 60 + 5]: 1, [2 * 60 + 6]: 0 },
+  )
+  assert.deepEqual(ray.reads, [
     [5 * 8 + 2, 2 * 8 + 7],
     [6 * 8 + 2, 2 * 8 + 7],
   ])
   assert.deepEqual(ray.light, [1.5, 2, 2.5])
-  assert.equal(ray.hit & 1, 0, 'not moving')
+  assert.equal((ray.hit >>> 1) & 255, 128, 'the code, never decoded')
+  assert.equal((ray.hit >>> 9) & 255, 191, 'three quarters of it moves')
 })
 
-test('the screen stage marches and lists no ray of a reused probe, and writes the light of its lane’s own texel, read whole', () => {
-  assert.match(SCREEN, /let live=probe\.depth>0\.0&&!reuse\.reused&&/)
-  assert.match(SCREEN, /let answer=spReusedOr\(reuse,t,index,seen\.radiance,/)
-  const asked: number[][] = []
-  const { spReusedOr } = shaderRun<{
-    spReusedOr: (...args: [Reuse, number[], number, number[], number]) => object
-  }>(SCREEN, ['spReusedOr'], {
-    sp: { mode: [0, 0, 0, 0] },
-    probePixels: [0, 0, 0, 0, 0, 0],
-    spProbeTile: () => [0, 0],
-    blueNoiseVec2: () => [0.5, 0.5],
-    equalAreaDecode: (uv: number[]) => (asked.push(uv), [0, 0, 1]),
-    spReusedRay: () => ({ light: [9, 9, 9], hit: 0x80000004 }),
+test('a probe whose texel gathered no light lends none, and one with none of the four says so in its end word', () => {
+  const lit = reusedRay([0.5, 0.5, 0, 0], (at) => (at[0]! < 48 ? [0, 0, 0, 0] : [4, 4, 4, 9]), {
+    [2 * 60 + 5]: 0,
+    [2 * 60 + 6]: 0,
   })
+  assert.deepEqual(lit.light, [4, 4, 4])
+  const none = reusedRay([1, 0, 0, 0], () => [0, 0, 0, 0], { [2 * 60 + 5]: 0 })
+  assert.equal(none.hit, 0x80000000)
+})
+
+test('the screen stage marches and lists no ray of a reused probe, within the eight storage buffers every device binds', () => {
+  assert.match(SCREEN, /let live=probe\.depth>0\.0&&!reuse\.reused&&/)
+  assert.match(SCREEN, /let answer=spReusedOr\(reuse,t,seen\.radiance,/)
+  assert.ok([...SCREEN.matchAll(/var<storage/g)].length <= 8)
+  const { spReusedOr } = shaderRun<{
+    spReusedOr: (...args: [Reuse, number[], number[], number]) => object
+  }>(SCREEN, ['spReusedOr'], { spReusedRay: () => ({ light: [9, 9, 9], hit: 0x80000004 }) })
   const traced = { reused: false, base: [0, 0], weights: [0, 0, 0, 0] }
-  assert.deepEqual(spReusedOr(traced, [2, 3], 5, [1, 2, 3], 7), { light: [1, 2, 3], hit: 7 })
-  assert.deepEqual(spReusedOr({ ...traced, reused: true }, [2, 3], 5, [1, 2, 3], 7), {
+  assert.deepEqual(spReusedOr(traced, [2, 3], [1, 2, 3], 7), { light: [1, 2, 3], hit: 7 })
+  assert.deepEqual(spReusedOr({ ...traced, reused: true }, [2, 3], [1, 2, 3], 7), {
     light: [9, 9, 9],
     hit: 0x80000004,
   })
-  // The lane's own texel, whatever its ray word: the guided rays never draw a reused probe's light again.
-  assert.deepEqual(asked, [[2.5 / 8, 3.5 / 8]])
-})
-
-test('a reused ray says so in its end word, with no distance where the last image gathered none', () => {
-  const { spReusedRay } = shaderRun<{
-    spReusedRay: (reuse: Reuse, d: Vec3) => { light: number[]; hit: number }
-  }>(SCREEN, ['spReusedRay'], {
-    sp: { counts: [10, 0, 0, 8], grid: [60, 34, 40, 0] },
-    reuseGather: {},
-    equalAreaEncode: () => [0.3, 0.9],
-    textureLoad: () => [0, 0, 0, 0],
-  })
-  const ray = spReusedRay({ reused: true, base: [5, 2], weights: [1, 0, 0, 0] }, [0, 0, 1])
-  assert.equal(ray.hit >>> 0, 0x80000000)
 })

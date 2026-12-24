@@ -42,7 +42,8 @@ function putWords(
     words,
     at.frames,
     lighting >= 0 ? lighting : stateIndex >= 0 ? stateIndex : view,
-    0,
+    // The images the near occlusion is held over where the light's are lengthened for its fewer rays (`settledFrames`): read there alone.
+    settings.guidedRays > 0 ? settings.occlusionFramesAccumulated : 0,
     lighting >= 0 ? lighting : view,
     values.viewProbeScreenTracesMinimumOccupancy,
   )

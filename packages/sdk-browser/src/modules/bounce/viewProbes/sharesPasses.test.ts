@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { imagePasses } from './passSplit.fixture.ts'
 import { kernelShapeOf, viewProbeSources, type KernelSource } from './kernels.ts'
+import { raysShader } from './importanceWgsl.ts'
 import { createViewProbeParams } from './params.ts'
 import { IMAGE_READS } from './imageReads.fixture.ts'
 import {
@@ -50,6 +51,12 @@ test('the kernels read the period and the guided rays only where they are on and
   assert.deepEqual(shares(both), [4, 32])
   assert.deepEqual(shares(both, false), [0, 32], 'no history: every probe is traced')
   assert.deepEqual(shares({ ...both, viewProbeImportanceSampling: false }), [4, 0])
+  // The images the occlusion is held over, where the guided rays lengthen the light's alone.
+  const { at } = VIEW_PROBE_PARAMS
+  shares(both)
+  assert.deepEqual([held[at.counts], held[at.frames + 1]], [20, 10])
+  shares({})
+  assert.deepEqual([held[at.counts], held[at.frames + 1]], [10, 0])
 })
 
 test('each setting changes the text of its own kernels alone, and the binding of what they read', () => {
@@ -72,9 +79,22 @@ test('each setting changes the text of its own kernels alone, and the binding of
       })
   assert.deepEqual(changed({ viewProbeAmortizedTracing: true }), [
     'screenData+0',
-    'traceScreen+3',
+    'traceScreen+4',
     'composite+0',
     'spatial+0',
   ])
-  assert.deepEqual(changed({ viewProbeGuidedRays: true }), ['rays+0', 'composite+0'])
+  assert.deepEqual(changed({ viewProbeGuidedRays: true }), [
+    'rays+0',
+    'composite+0',
+    'spatial+0',
+    'temporal+0',
+    'young+0',
+  ])
+})
+
+test('the guided rays’ kernel holds none of the sort it does not run, nor its merges', () => {
+  const guided = raysShader(8, 8, [4, 4], undefined, true)
+  for (const name of ['raysSort(', 'fn spRefine', '> subdivided', '> rays:'])
+    assert.ok(!guided.includes(name), name)
+  assert.ok(raysShader(8, 8, [4, 4]).includes('fn raysSort'))
 })

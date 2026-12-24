@@ -277,8 +277,8 @@ const castFilterSources = (shape: KernelShape, waves: number) => {
       'composite',
     ),
     spatial: sourceOf(
-      `${probes}|${extraAo}${variantKey('amortized', shape.amortized)}`,
-      spatialFilterShader(gather, samples, extraAo, shape.amortized),
+      `${probes}|${extraAo}${variantKey('amortized', shape.amortized)}${variantKey('guided', shape.guided)}`,
+      spatialFilterShader(gather, samples, extraAo, shape.amortized, shape.guided),
       spatialEntries(extraAo),
       'spatialFilter',
     ),
@@ -418,13 +418,14 @@ export const viewProbeSources = (
     // The temporal pass appends to the list of the young tiles, which the young history's filter is dispatched over: both at the device's width.
     temporal: withList(
       sourceOf(
-        `${samples}|${occlusion.downsample}|${occlusion.bentNormal}|${shape.integrate}|${occlusion.gi}`,
+        `${samples}|${occlusion.downsample}|${occlusion.bentNormal}|${shape.integrate}|${occlusion.gi}${variantKey('guided', shape.guided)}`,
         temporalShader(
           occlusion.downsample,
           samples,
           occlusion.bentNormal,
           shape.integrate,
           occlusion.gi,
+          shape.guided,
         ),
         temporalEntries(occlusion.bentNormal, shape.integrate, occlusion.gi),
         'temporal',
@@ -433,8 +434,8 @@ export const viewProbeSources = (
     ),
     young: withList(
       sourceOf(
-        `${occlusion.bentNormal}`,
-        youngShader(occlusion.bentNormal),
+        `${occlusion.bentNormal}${variantKey('guided', shape.guided)}`,
+        youngShader(occlusion.bentNormal, shape.guided),
         YOUNG_BINDINGS.entries,
         'youngFilter',
       ),

@@ -1,0 +1,164 @@
+// A still view of a square of probes on one surface, image after image, on the shipped WGSL of what a probe keeps: the light a reused probe
+// reads (`spReusedOr`), the composite whole — the horizon, the landing of each ray by the tile's noise (`spLanding`, `octWrapBorder`), its
+// texels, its share of moving light and its extra occlusion — with the filter's holes filled by the four neighbours, as `spFilterTexel`
+// fills them. Its trace is the test's: the light and end of each lane. For `stillReuse.test.ts` and `guidedReuse.test.ts`.
+import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { compositeShader } from './compositeWgsl.ts'
+import { traceScreenShader } from './traceWgsl.ts'
+
+export const SIDE = 8
+const RAYS = SIDE * SIDE
+/** Probes a side of the square: each has four neighbours on a grid that wraps. */
+const TILES = 3
+const PROBES = TILES * TILES
+/** The furthest hit the extra occlusion counts, metres. */
+const NEAR = 1
+
+export type Hit = { light: number; distance: number; moving?: boolean; word?: number }
+type Reuse = { reused: boolean; base: number[]; weights: number[] }
+type Trace = {
+  spReusedOr: (
+    reuse: Reuse,
+    t: number[],
+    light: number[],
+    hit: number,
+  ) => { light: number[]; hit: number }
+  spHitWord: (distance: number, moving: boolean) => number
+  packLight: (c: number[]) => number
+}
+type Composite = { composite: (group: number[], lane: number) => Generator }
+/** A texture of `size` texels a side a kernel loads and stores. */
+const picture = (size: number) => {
+  const texels: number[][] = Array.from({ length: size * size }, () => [0, 0, 0, 0])
+  return {
+    texels,
+    load: (at: number[]) => texels[at[1]! * size + at[0]!]!,
+    store: (at: number[], value: number[]) => void (texels[at[1]! * size + at[0]!] = [...value]),
+  }
+}
+
+/** A still view: `trace` gives the end of the ray `lane` of a probe traced at image `image`; `weights`, those of the four probes a reused
+ *  one reads, by image. `run` plays `images` of them, every probe traced once in `period`. */
+export function stillProbes(
+  trace: (lane: number, image: number, probe: number) => Hit,
+  weights: (image: number) => number[] = () => [1, 0, 0, 0],
+) {
+  const size = TILES * SIDE,
+    random = mulberry32(1663)
+  const rayWords = picture(size),
+    radiance = picture(size),
+    ends = picture(size),
+    ao = picture(size)
+  const gathered = picture(size)
+  let kept = picture(size)
+  const moving = new Array<number>(PROBES).fill(0)
+  let noise: number[][] = []
+  const shared = {
+    sp: {
+      counts: [10, PROBES, 0, SIDE],
+      grid: [TILES, TILES, TILES, 0],
+      mode: [0, 0, 0, 0],
+      size: [0, 0, 16, 0],
+      weights: [0, 0, 0, 40],
+      screen: [0, 0, NEAR, 1],
+    },
+    view: { preExposure: [1, 1] },
+    probePixels: new Array<number>(PROBES).fill(0),
+    spProbeTile: (index: number) => [index % TILES, Math.floor(index / TILES)],
+  }
+  const t = shaderRun<Trace>(
+    traceScreenShader(SIDE, [4, 2], 'none', true, undefined, true),
+    ['spReusedOr', 'spHitWord', 'packLight'],
+    { ...shared, reuseGather: { load: (at: number[]) => kept.load(at) }, reuseMoving: moving },
+  )
+  const c = shaderRun<Composite>(compositeShader(SIDE, SIDE, [4, 2], true, true), ['composite'], {
+    ...shared,
+    rayWords,
+    radianceIn: radiance,
+    hitIn: ends,
+    gatherOut: { store: (at: number[], value: number[]) => gathered.store(at, value) },
+    aoOut: ao,
+    accumulated: new Array<number>(RAYS * 6).fill(0),
+    movingBytes: 0,
+    nearSum: 0,
+    nearCount: 0,
+    spCornerWanted: [],
+    probeMoving: moving,
+    spProbeOrDead: () => ({ depth: 1 }),
+    workgroupBarrier: function* () {
+      yield
+    },
+    SP_FLAG_IMPORTANCE: 1,
+    // The importance names the rays only where the trace gives their words; no other flag.
+    spFlag: (flag: number) => flag === 1 && imported,
+    // The surface's normal, along the octahedron's axis: a texel is whole above the horizon.
+    spPdfWanted: (_index: number, d: number[]) => d[2]! >= 0,
+    blueNoiseVec2: (tile: number[], turn: number) =>
+      noise[(tile[1]! * TILES + tile[0]!) * 2 + (turn ? 1 : 0)]!,
+  })
+  let imported = false
+  const probeImage = (p: number, image: number, period: number) => {
+    const atlas = [p % TILES, Math.floor(p / TILES)]
+    const reused = image > 0 && image % period !== p % period
+    const reuse = { reused, base: atlas, weights: weights(image) }
+    for (let lane = 0; lane < RAYS; lane++) {
+      const at = [lane % SIDE, Math.floor(lane / SIDE)]
+      const texel = [atlas[0]! * SIDE + at[0]!, atlas[1]! * SIDE + at[1]!]
+      const hit = trace(lane, image, p)
+      imported = hit.word !== undefined
+      const end = t.spReusedOr(
+        reuse,
+        at,
+        [hit.light, hit.light, hit.light],
+        t.spHitWord(hit.distance, hit.moving ?? false),
+      )
+      radiance.store(texel, [t.packLight(end.light)])
+      ends.store(texel, [end.hit])
+      rayWords.store(texel, [hit.word ?? 0])
+    }
+  }
+  return {
+    moving,
+    /** Plays `images` images; `seen` reads each one's filtered probes: the light, the codes and the occlusion by texel. */
+    run(
+      period: number,
+      images: number,
+      seen: (image: number, texels: number[][], ao: number[][]) => void,
+    ) {
+      for (let image = 0; image < images; image++) {
+        noise = Array.from({ length: PROBES * 2 }, () => [random(), random()])
+        shared.sp.size[3] = image
+        for (let p = 0; p < PROBES; p++) probeImage(p, image, period)
+        for (let p = 0; p < PROBES; p++) composite(p)
+        filter()
+        seen(image, kept.texels, ao.texels)
+      }
+    },
+  }
+  /** The composite's group of the probe `p`, its lanes in turn from one barrier to the next. */
+  function composite(p: number) {
+    const atlas = [p % TILES, Math.floor(p / TILES), 0]
+    let lanes = Array.from({ length: RAYS }, (_, lane) => c.composite(atlas, lane))
+    while (lanes.length) lanes = lanes.filter((lane) => !lane.next().done)
+  }
+  /** Each texel the mean of its own and its four neighbours' that gathered light, its own code kept (`spFilterTexel`). */
+  function filter() {
+    const next = picture(size)
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const own = gathered.load([x, y])
+        const near = [
+          own,
+          ...[-SIDE, SIDE].flatMap((d) => [
+            gathered.load([(x + d + size) % size, y]),
+            gathered.load([x, (y + d + size) % size]),
+          ]),
+        ].filter((texel) => texel[3]! > 0)
+        const mean = (k: number) =>
+          near.reduce((sum, texel) => sum + texel[k]!, 0) / (near.length || 1)
+        next.store([x, y], [mean(0), mean(1), mean(2), own[3]!])
+      }
+    kept = next
+  }
+}
