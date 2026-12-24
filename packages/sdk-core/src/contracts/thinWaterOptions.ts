@@ -56,9 +56,11 @@ import {
  * water's volume is `thinWaterCloudShadow`.
  *
  * THE PASSES. `thinWaterDepthPrepass` draws the water's depth first, `thinWaterTiledComposite`
- * and `thinWaterTiledSceneColorCopy` restrict the reflection composite and the scene copy to the
- * 8 by 8 tiles that hold water, and `thinWaterWaveOps` lists those tiles with subgroup operations where the
- * device grants them.
+ * restricts the reflection composite to the 8 by 8 tiles that hold water, and `thinWaterTiledSceneColorCopy`
+ * every pass that writes over the scene: the water reads the scene where it was lit, no copy of it is made. The
+ * scene is copied whole without the depth prepass, with `thinWaterRefractionDownsample` at 2, with the fog laid
+ * behind the water, and for a camera the surface may cross. The image is the same either way. `thinWaterWaveOps`
+ * lists those tiles with subgroup operations where the device grants them.
  * `thinWaterUnderwaterFogWhenCameraIsAboveWater` lays the height fog on the scene copy behind the water, at the depths of the copy,
  * even when the camera is above the water.
  *
@@ -153,8 +155,8 @@ export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
     /** Whether the reflection composite over the water draws only the 8 by 8 tiles that hold water;
      *  true by default. @defaultValue true */
     thinWaterTiledComposite: flag('thinWaterTiledComposite', true),
-    /** Whether the copy of the scene the water refracts is made only on the tiles that hold water;
-     *  true by default. @defaultValue true */
+    /** Whether the water's passes write only the 8 by 8 tiles that hold water, the scene it refracts read
+     *  with no copy of it where the other settings allow; true by default. @defaultValue true */
     thinWaterTiledSceneColorCopy: flag('thinWaterTiledSceneColorCopy', true),
     /** Whether the tiles that hold water are listed with subgroup operations where the device
      *  grants them; true by default. @defaultValue true */

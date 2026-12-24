@@ -21,7 +21,7 @@ export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
   thinWaterTiledComposite:
     'Whether the reflection composite over the water draws only the 8 by 8 tiles that hold water; true by default.',
   thinWaterTiledSceneColorCopy:
-    'Whether the copy of the scene the water refracts is made only on the tiles that hold water; true by default.',
+    "Whether the water's passes write only the 8 by 8 tiles that hold water, the scene it refracts read with no copy of it where the other settings allow; true by default.",
   thinWaterWaveOps:
     'Whether the tiles that hold water are listed with subgroup operations where the device grants them; true by default.',
   thinWaterDepthPrepass:

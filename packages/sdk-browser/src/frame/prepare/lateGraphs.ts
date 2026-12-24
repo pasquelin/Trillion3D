@@ -28,6 +28,7 @@ import { mirrorKernels } from '../../visibility/tessellation/ready.ts'
 import { tessellationPrograms } from '../../modules/displacement/engine.ts'
 import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { hairWanted } from '../../modules/hair/engine.ts'
+import { waterWanted } from '../../modules/water/engine.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import { clippedAside } from '../render/clippedRelease.ts'
 import { isCancelled } from '../../session/engine/common.ts'
@@ -421,10 +422,11 @@ async function trialOver(
 }
 
 /** What the velocity stage's programs are compiled for over a set made aside (`temporalAside`): the
- *  displaced images where the image may tessellate, the strands' where it may draw strands. */
+ *  displaced images where the image may tessellate, the strands' where it may draw strands, the water's tiles' where it may draw water. */
 const stageReach = (rt: WebgpuPagesRuntime) => ({
   displaced: tessellationDrawable(rt),
   strands: hairWanted(rt),
+  water: waterWanted(rt),
 })
 
 /** The set aside the next round makes: the one put aside now, where it brings a program the set in

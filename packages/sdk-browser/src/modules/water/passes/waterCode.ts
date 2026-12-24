@@ -13,6 +13,7 @@ import { heldDirectLightResources, pickKeyOf } from '../../../frame/prepare/cont
 import { countBlendDraws, litBlendPipelines } from '../../../blend/draw.ts'
 import { encodeWater, encodeWaterDepth } from './waterPass.ts'
 import { startWaterWaved } from './waterFrame.ts'
+import { askWaterVelocity } from '../../../post/taa/velocityFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import { waterTargetsOf, waterWanted } from '../waterTargets.ts'
 import { releaseWater } from './waterRelease.ts'
@@ -62,6 +63,7 @@ export const passSlot: PassSlotCode = {
   // a resolve of the passes' resources here would move the state the image's own resolve reads.
   ask(rt, device) {
     if (!rt.vis.blendPipelines?.water || !waterWanted(rt)) return
+    askWaterVelocity(rt, device)
     const water = litBlendPipelines(rt, device, pickKeyOf(rt)).water
     if (water && waterProgramsLanded(device, water, rt.run.gate)) startWaterWaved(rt, device)
   },

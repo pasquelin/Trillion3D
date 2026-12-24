@@ -12,6 +12,8 @@ import {
   WATER_PARAMS_WORDS,
   WATER_SPECULAR_FORMAT,
   WATER_SUN_FORMAT,
+  WATER_TILE_ARGS,
+  WATER_TILE_DRAWS,
   WATER_TILE_PIXELS,
 } from './waterLayout.ts'
 
@@ -22,7 +24,7 @@ const RIPPLE_BYTES = textureBytesOf(RIPPLE_TEXTURE)!
  * WHAT THE THIN WATER'S TARGETS COST (`WaterTargets`), counted with the frame's extras
  * (`frameExtraBytes`) where the plan holds a water the settings draw: the copy of the scene's colour and
  * depth at `1 / thinWaterRefractionDownsample` of the render size, the water's depth, the
- * refraction mask, the water's surface (normal and reflectance), the separated sun where the programs keep it, the tile mask, list and arguments, and
+ * refraction mask, the water's surface (normal and reflectance), the separated sun where the programs keep it, the tile mask, the two lists, their counts and draws, and
  * the uniform, and the ripples' images where `thinWaterRipples` draws them. The caustics' map is counted with its view
  * (`viewStateBytes`). Zero without water.
  */
@@ -42,8 +44,9 @@ export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number
         texel(WATER_SPECULAR_FORMAT) +
         (waterSeparates(rt) ? texel(WATER_SUN_FORMAT) : 0)) +
     ceilDiv(tiles, 32) * 4 +
-    tiles * 4 +
-    16 +
+    // The list and the grown one; the counts, the draws, the indirect dispatch and the count alone.
+    tiles * 8 +
+    (WATER_TILE_ARGS.words + WATER_TILE_DRAWS.words + 4) * 4 +
     WATER_PARAMS_WORDS * 4 +
     (readThinWaterSetting(rt, 'thinWaterRipples') ? RIPPLE_BYTES : 0)
   )

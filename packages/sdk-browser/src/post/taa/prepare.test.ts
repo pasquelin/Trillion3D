@@ -189,7 +189,7 @@ test('the temporal pass is made aside over the offsets a session gained, swapped
   await prepareTemporalAntialiasing(rt, device)
   const { temporal, velocity } = rt.gpu
   assert.ok(temporal && velocity)
-  const reach = { displaced: false, strands: false }
+  const reach = { displaced: false, strands: false, water: false }
   ;(await temporalAside(rt, device, rt.vis.rasters.offsets, reach)).swap()
   assert.ok(rt.gpu.temporal === temporal && rt.gpu.velocity === velocity, 'the offsets stand')
   const g = material.graph('surface')
@@ -232,7 +232,11 @@ test('a temporal pass made aside for a set dropped is retired, the view keeping 
   g.output('worldPositionOffset', g.multiply(g.time(), g.constant(0, 1, 0)))
   const next = graphRastersOf([{ graph: g }], rt.vis.rasters)
   const retired = retireBacklog(device).retired
-  const aside = await temporalAside(rt, device, next.offsets, { displaced: false, strands: false })
+  const aside = await temporalAside(rt, device, next.offsets, {
+    displaced: false,
+    strands: false,
+    water: false,
+  })
   aside.drop()
   assert.ok(rt.gpu.temporal === temporal && rt.gpu.velocity === velocity, 'its own kept')
   assert.equal(retireBacklog(device).retired, retired + 1, 'the one made aside retired')

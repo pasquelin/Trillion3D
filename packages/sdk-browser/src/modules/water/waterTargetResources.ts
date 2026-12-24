@@ -6,6 +6,8 @@ import {
   WATER_NORMALS_FORMAT,
   WATER_SPECULAR_FORMAT,
   WATER_SUN_FORMAT,
+  WATER_TILE_ARGS,
+  WATER_TILE_DRAWS,
 } from './waterLayout.ts'
 import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 import { bindableBuffer } from '../../gpu/core/storageBuffer.ts'
@@ -50,7 +52,7 @@ export const waterViews = (textures: ReturnType<typeof waterTextures>) => ({
   sun: textures.sun?.createView(),
 })
 
-/** The tiles' buffers: a bit a tile, the list, the indirect draw's arguments (six vertices a tile), the arguments of
+/** The tiles' buffers: a bit a tile, the list and the grown one, the draws of both (`tileDraws`), the indirect draw's arguments (six vertices a tile), the arguments of
  *  the indirect dispatch a workgroup a listed tile (`csWaterDispatch`) and the count of the list as a uniform. */
 export function waterTileBuffers(device: GPUDevice, tilesAcross: number, tilesDown: number) {
   const buffer = (label: string, bytes: number, usage: number) =>
@@ -62,9 +64,10 @@ export function waterTileBuffers(device: GPUDevice, tilesAcross: number, tilesDo
     GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   )
   const tileList = buffer('tile list', tiles * 4, GPUBufferUsage.STORAGE)
+  const tileGrown = buffer('grown tile list', tiles * 4, GPUBufferUsage.STORAGE)
   const tileArgs = buffer(
     'tile arguments',
-    16,
+    WATER_TILE_ARGS.words * 4,
     GPUBufferUsage.STORAGE |
       GPUBufferUsage.INDIRECT |
       GPUBufferUsage.COPY_DST |
@@ -73,6 +76,11 @@ export function waterTileBuffers(device: GPUDevice, tilesAcross: number, tilesDo
   // The draw of a tile is six vertices; the instance count is the list's, counted each image.
   device.queue.writeBuffer(tileArgs, 0, new Uint32Array([6, 0, 0, 0]))
   const tileDispatch = buffer('tile dispatch', 12, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT)
+  const tileDraws = buffer(
+    'tile draws',
+    WATER_TILE_DRAWS.words * 4,
+    GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
+  )
   const tileCount = buffer('tile count', 4, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST)
-  return { tileMask, tileList, tileArgs, tileDispatch, tileCount }
+  return { tileMask, tileList, tileGrown, tileArgs, tileDraws, tileDispatch, tileCount }
 }

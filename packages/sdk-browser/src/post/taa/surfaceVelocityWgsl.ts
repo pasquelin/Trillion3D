@@ -1,4 +1,5 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { FLAT_INDEX_WGSL } from '../../gpu/dispatch/grid.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { wpoGraphWgsl } from '../../visibility/shader/wpoGraphWgsl.ts'
 import { SURFACE_MOTION_WGSL, VELOCITY_INPUT_BINDINGS } from './nearestSurfaceWgsl.ts'
@@ -26,6 +27,32 @@ export const HAIR_VELOCITY_BINDINGS = {
  *  hold 0 to 5). */
 export const GRASS_VELOCITY_BINDING = 6
 
+/** The bindings of the water's velocity entries, in group 1: the other depth, and the list of the tiles that hold water with its
+ *  count (the second word of its draw), which the entry over the tiles reads. */
+export const WATER_VELOCITY_BINDINGS = { depth: 0, tiles: 1, args: 2 } as const
+
+/** The thin water's velocity, over the view and over the listed tiles, a workgroup each. */
+const WATER_VELOCITY_TEXT = `@group(1) @binding(${WATER_VELOCITY_BINDINGS.depth}) var waterDepth:texture_depth_2d;
+@group(1) @binding(${WATER_VELOCITY_BINDINGS.tiles}) var<storage,read> waterTiles:array<u32>;
+@group(1) @binding(${WATER_VELOCITY_BINDINGS.args}) var<storage,read> waterTileArgs:array<u32>;
+fn storeWaterVelocity(p:vec2i){
+ if(any(p>=vec2i(view.render.xy))){return;}
+ let other=textureLoad(waterDepth,p,0);
+ let own=textureLoad(depth,p,0);
+ if(other==own){return;}
+ textureStore(vectorOut,p,vec4u(encodeOwnVector(cameraOnlyMotion(screenOfTexel(p),max(other,own)),false),0u,0u,0u));
+}
+@compute @workgroup_size(${TEXEL_TILE},${TEXEL_TILE})
+fn waterVelocity(@builtin(global_invocation_id) gid:vec3u){storeWaterVelocity(vec2i(gid.xy));}
+@compute @workgroup_size(${TEXEL_TILE},${TEXEL_TILE})
+fn waterTileVelocity(@builtin(workgroup_id) group:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) lane:vec3u){
+ let rank=flatIndex(group,groups,1u);
+ if(rank>=waterTileArgs[1]){return;}
+ let packed=waterTiles[rank];
+ storeWaterVelocity(vec2i(vec2u(packed&0xffffu,packed>>16u)*${TEXEL_TILE}u+lane.xy));
+}
+`
+
 /**
  * THE VELOCITY STAGE: the motion of each render texel's own surface, drawn once an image before the lighting for every pass that reads it — the
  * indirect light, the depth of field, the temporal pass, the motion blur — into one target, the velocity of the image: the reprojection vector
@@ -37,7 +64,8 @@ export const GRASS_VELOCITY_BINDING = 6
  * `wpo`, the vertices of a surface whose offset is a motion are placed where the offset puts them now and before (`pagePosition`,
  * `pagePreviousPosition`). `waterVelocity` is its second entry: where the thin water is nearer than the surface the texel shows
  * (`group(1)`: the depth of the other of the two, the scene's before the water or the water's, the nearer being the water's), the texel's
- * vector is the camera's alone at the water's depth, its flags none — the water's own velocity (`thinWaterVelocityOutputPass`).
+ * vector is the camera's alone at the water's depth, its flags none — the water's own velocity (`thinWaterVelocityOutputPass`); `waterTileVelocity`
+ * is the same over the tiles the water's passes listed (`WaterVelocityTiles`).
  * `hairVelocity` and `hairVelocityOfSamples` are its third, one a mode of `hairVelocityType`: where the strands cover
  * the texel's pixel to `hairVisibilityWriteVelocityCoverageThreshold` (`group(1)`: the share covered, the pixel's samples, the nearest strand's
  * depth, 0 for none, reverse-Z) and are nearer than the surface the texel shows, the texel's vector is the camera's alone at the depth of the
@@ -63,17 +91,7 @@ fn surfaceVelocity(@builtin(global_invocation_id) gid:vec3u){
  let flags=select(0u,${PIXEL_ANIMATED}u,page.animated>0.0)|page.responsive;
  textureStore(vectorOut,p,vec4u(encodeOwnVector(motion.xy,moves),withDepthStep(flags,motion.z),0u,0u));
 }
-@group(1) @binding(0) var waterDepth:texture_depth_2d;
-@compute @workgroup_size(${TEXEL_TILE},${TEXEL_TILE})
-fn waterVelocity(@builtin(global_invocation_id) gid:vec3u){
- let p=vec2i(gid.xy);
- if(any(p>=vec2i(view.render.xy))){return;}
- let other=textureLoad(waterDepth,p,0);
- let own=textureLoad(depth,p,0);
- if(other==own){return;}
- textureStore(vectorOut,p,vec4u(encodeOwnVector(cameraOnlyMotion(screenOfTexel(p),max(other,own)),false),0u,0u,0u));
-}
-@group(1) @binding(${HAIR_VELOCITY_BINDINGS.depth}) var hairDepth:texture_2d<f32>;
+${WATER_VELOCITY_TEXT}@group(1) @binding(${HAIR_VELOCITY_BINDINGS.depth}) var hairDepth:texture_2d<f32>;
 struct HairVelocityRule{coverage:f32,threshold:f32}
 @group(1) @binding(${HAIR_VELOCITY_BINDINGS.rule}) var<uniform> hairRule:HairVelocityRule;
 @group(1) @binding(${HAIR_VELOCITY_BINDINGS.coverage}) var hairCoverage:texture_2d<f32>;
@@ -130,7 +148,12 @@ fn storeHairVelocity(p:vec2i,motion:vec3f,fast:bool){
  let flags=withDepthStep(${PIXEL_ANIMATED}u,motion.z)|select(0u,${PIXEL_RESTARTS}u,fast);
  textureStore(vectorOut,p,vec4u(encodeOwnVector(motion.xy,true),flags,0u,0u));
 }`,
-    [PAGE_OF_WGSL, SURFACE_MOTION_WGSL, ...(wpo.programs.length ? [wpoGraphWgsl(wpo)] : [])],
+    [
+      PAGE_OF_WGSL,
+      SURFACE_MOTION_WGSL,
+      ...(wpo.programs.length ? [wpoGraphWgsl(wpo)] : []),
+      FLAT_INDEX_WGSL,
+    ],
   )
 
 /** The velocity stage's program. */

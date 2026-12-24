@@ -6,10 +6,11 @@ import { waterScenePipelines } from './waterSceneStages.ts'
 import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { shadowsCode, type ForwardFieldSun } from '../../shadows/engine.ts'
 import { waterExclusionsOf } from '../waterExclusions.ts'
+import { waterViewOf } from '../waterView.ts'
+import { waterSceneGroups } from './waterSceneGroups.ts'
 import {
   waterFiltersField,
   waterFiltersSun,
-  waterSceneGroups,
   waterSeparated,
   writeWaterParams,
 } from './waterGroups.ts'
@@ -75,33 +76,49 @@ export interface WaterFrame {
   masked: boolean
   /** The tiles that hold water are listed, for the colour copy, the composite or the sun's shadow. */
   listed: boolean
-  /** The colour copy and the composite are drawn over the listed tiles alone. */
+  /** The water's passes touch the tiles that hold water alone, and those about them (`drawsOverTiles`): the scene is read where it was
+   *  lit, and what is written on it is laid on the tiles. The scene is copied nowhere. */
+  tiled: boolean
+  /** The colour copy, where the scene is copied, and the composite are drawn over the listed tiles alone. */
   tiledCopy: boolean
   tiledComposite: boolean
 }
 
-/** Which passes run over the tiles that hold water, listed from the water's depth (before the shading with the
- *  depth pass, after it without); `copyable` whether the colour copy may be tiled, `composited` whether the composite is drawn,
- *  `shadowed` whether the sun's shadow is projected over them. */
-function tilingOf(
-  settings: WaterSettings,
-  prepass: boolean,
-  copyable: boolean,
-  composited: boolean,
-  shadowed: boolean,
-) {
-  const copiesTiled = settings.thinWaterTiledSceneColorCopy && copyable
-  const compositeTiled = settings.thinWaterTiledComposite && composited
-  // Without the depth pass the list is made once the water is shaded: the colour copy before it cannot use it.
-  const listed = shadowed || compositeTiled || (prepass && copiesTiled)
-  return { listed, tiledCopy: listed && prepass && copiesTiled, tiledComposite: compositeTiled }
+/** Whether the water's passes touch its tiles alone (`WaterFrame.tiled`): `thinWaterTiledSceneColorCopy` asks it, with the depth pass that
+ *  says where the water is. The scene is copied whole where the water does not see it as it was lit: a copy at half its size
+ *  (`thinWaterRefractionDownsample`), the fog laid behind the water (`thinWaterUnderwaterFogWhenCameraIsAboveWater`), or a camera that may
+ *  cross the surface, behind which the clouds are laid (`encodeCloudsBehindWater`). The same answer all through an image: the depth pass
+ *  may be drawn before the lights. */
+const drawsOverTiles = (rt: WebgpuPagesRuntime, settings: WaterSettings, factor: number) =>
+  settings.thinWaterDepthPrepass &&
+  settings.thinWaterTiledSceneColorCopy &&
+  factor === 1 &&
+  !settings.thinWaterUnderwaterFogWhenCameraIsAboveWater &&
+  waterViewOf(rt).intersection !== 'possibly'
+
+/** The frame of water the passes share, one record for all the images, written again at each. */
+const held = frameRecord({} as WaterFrame)
+
+/** Writes into `f`, whose other fields are, which passes run over the tiles that hold water, listed from the water's depth (before the
+ *  shading with the depth pass, after it without). */
+function putTiling(f: WaterFrame) {
+  const { settings, prepass, tiled } = f
+  f.tiledComposite = settings.thinWaterTiledComposite && (f.reflects || f.separated)
+  // Of a whole copy, the texels the refraction mask lets the water read alone. Without the depth pass the list is made once the
+  // water is shaded: the colour copy before it cannot use it.
+  f.tiledCopy =
+    !tiled && prepass && settings.thinWaterTiledSceneColorCopy && f.masked && f.targets.factor === 1
+  f.listed = tiled || f.sunLayer >= 0 || f.fieldSunLayer >= 0 || f.tiledComposite || f.tiledCopy
 }
 
 /** The forward sun's shadows on the water of the image, refilled at each image (`writeWaterSun`). */
-const waterSun: Pick<WaterFrame, 'sunLayer' | 'fieldSunLayer' | 'fieldSun'> = frameRecord({
+const waterSun = frameRecord({
   sunLayer: -1,
   fieldSunLayer: -1,
-  fieldSun: undefined,
+  fieldSun: undefined as ForwardFieldSun | undefined,
+  /** The one layer both masks are read at (−1 none), and whether the projection lays the sun's shadow. */
+  layer: -1,
+  projected: false,
 })
 
 /** The forward sun's shadows on the water, where the sun is kept apart (`separated`), into `waterSun`: the layer of the projection's
@@ -113,6 +130,7 @@ function writeWaterSun(
   targets: WaterTargets,
   settings: WaterSettings,
   separated: boolean,
+  tiled: boolean,
 ) {
   // The sun's shadow is projected over the listed tiles (from the water's depth, before or after the shading).
   // The shadows' code projects them, none while it is absent: no light takes a shadow then.
@@ -133,10 +151,9 @@ function writeWaterSun(
   waterSun.fieldSun = fieldSun
   // Both masks have a layer a sun of the frame, so the one layer names the forward sun in either. Only the projection of the shadow maps
   // replaces the water's own shadow of the sun: the distance-field mask is multiplied on top of the water's own cascades.
-  return writeWaterParams(rt, device, targets, settings, separated, {
-    layer: fieldSunLayer >= 0 ? fieldSunLayer : sunLayer,
-    projected: sunLayer >= 0,
-  })
+  waterSun.layer = fieldSunLayer >= 0 ? fieldSunLayer : sunLayer
+  waterSun.projected = sunLayer >= 0
+  return writeWaterParams(rt, device, targets, settings, separated, waterSun, tiled)
 }
 
 /** The frame of water of this image, or none where the image draws no water or lacks what it needs. */
@@ -160,7 +177,7 @@ export function openWaterFrame(
 }
 
 /** The frame of water of an image that draws water with `pipelines` over the scene's colour `hdrView` and depth: its targets, the
- *  settings read once and the choices they make. */
+ *  settings read once and the choices they make. One record, written again at each image. */
 function waterFrameOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -174,42 +191,32 @@ function waterFrameOf(
   // The settings of the image, one reading; the sun kept apart where the programs hold it and a setting asks.
   const settings = targets.watch.read(rt.context)
   const separated = pipelines.separate && !!waterSeparated(settings, !!rt.distanceFields)
-  const prepass = settings.thinWaterDepthPrepass
-  const masked = writeWaterSun(rt, device, targets, settings, separated)
-  const { sunLayer, fieldSunLayer, fieldSun } = waterSun
-  const [width, height] = rt.gpu.targetSize
-  const reflects = settings.thinWaterReflection !== 'disabled'
-  const tiling = tilingOf(
-    settings,
-    prepass,
-    masked && targets.factor === 1,
-    reflects || separated,
-    sunLayer >= 0 || fieldSunLayer >= 0,
-  )
-  return {
-    rt,
-    device,
-    encoder,
-    hdrView,
-    depthView,
-    depthTexture,
-    pipelines,
-    exclusions: pipelines.exclusion ? waterExclusionsOf(rt, device, targets) : undefined,
-    targets,
-    stages: waterScenePipelines(device),
-    scene: waterSceneGroups(device, targets, hdrView, depthView),
-    settings,
-    width,
-    height,
-    copyWidth: ceilDiv(width, targets.factor),
-    copyHeight: ceilDiv(height, targets.factor),
-    prepass,
-    reflects,
-    separated,
-    sunLayer,
-    fieldSunLayer,
-    fieldSun,
-    masked,
-    ...tiling,
-  }
+  const tiled = drawsOverTiles(rt, settings, targets.factor)
+  const f = held
+  f.masked = writeWaterSun(rt, device, targets, settings, separated, tiled)
+  f.sunLayer = waterSun.sunLayer
+  f.fieldSunLayer = waterSun.fieldSunLayer
+  f.fieldSun = waterSun.fieldSun
+  f.rt = rt
+  f.device = device
+  f.encoder = encoder
+  f.hdrView = hdrView
+  f.depthView = depthView
+  f.depthTexture = depthTexture
+  f.pipelines = pipelines
+  f.targets = targets
+  f.stages = waterScenePipelines(device)
+  f.scene = waterSceneGroups(device, targets, hdrView, depthView, tiled)
+  f.exclusions = pipelines.exclusion ? waterExclusionsOf(rt, device, targets, f.scene) : undefined
+  f.settings = settings
+  f.width = rt.gpu.targetSize[0]
+  f.height = rt.gpu.targetSize[1]
+  f.copyWidth = ceilDiv(f.width, targets.factor)
+  f.copyHeight = ceilDiv(f.height, targets.factor)
+  f.prepass = settings.thinWaterDepthPrepass
+  f.reflects = settings.thinWaterReflection !== 'disabled'
+  f.separated = separated
+  f.tiled = tiled
+  putTiling(f)
+  return f
 }

@@ -30,6 +30,21 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
     (`surfaceReflection`), faded in over 50 cm above scene, dimmed by fog;
 11. water depth copied over the scene's.
 
+Tiled (`thinWaterTiledSceneColorCopy`, `drawsOverTiles` in `passes/waterFrame.ts`) the scene is not copied: the bent ray may
+read as far as the image's edge, so tiles grown by its reach would be the whole view. The water reads the lit scene and
+its depth where they are, is shaded in `sceneColor`, and is laid back. Same image; what changes in the steps:
+
+- 1: water drawn alone into a cleared depth, tiles listed (3), scene depth laid (`fsWaterDepthLaid`) on them and on
+  each tile beside (`tileGrown`), which the shadow upsample and the derivatives read;
+- 2 and 4: none; `water.filters.w` is 1, `waterFourDepths` turns the scene's depth into metres at the read;
+- 5, 7, 11: over the listed tiles (`csWaterTileIds`, `waterTileVelocity` for 7);
+- 6: shaded colour laid on the scene over the listed tiles (`fsWaterColorLaid`), a pixel the water did not shade left.
+
+Past three quarters of the view's tiles (`WATER_WHOLE_QUARTERS`) a draw is one triangle over the view: a tile costs
+its 64 pixels, some 16 helper pixels on its diagonal and 6 vertices. Whole copies stay without the depth prepass, with the copy at
+half size, with the fog behind the water, and for a camera the surface may cross (clouds laid on the copy).
+`tileMask`, `tileList`, `tileGrown`, `tileDraws` and `tileDispatch` (`WaterTargets`) are the one list of water tiles.
+
 Refraction: the bent ray is followed under the surface on the depth copy (`waterWayWgsl.ts`),
 `thinWaterRefractionStride` at a time (6 pixels of a view 1080 high), in `thinWaterRefractionReads` reads at most (12) and one more to refine: a level bed whose shift is under a
 stride takes one. A way of more than three strides first looks at the depth pyramid once (one to four cells of its
