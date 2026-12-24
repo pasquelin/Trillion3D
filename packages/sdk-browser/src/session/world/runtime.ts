@@ -167,12 +167,9 @@ function worldServices(inputs: WorldRuntimeInputs, hooks: AssemblyHooks) {
 function worldResolution(parts: WorldRuntimeParts, reopens: WorldReopens, apply: () => void) {
   const { inputs, state, contents, invalidate } = parts
   const counted = (completed: number, total: number) => {
-    // Forward only: the first resolve counts again those cut before its code arrived.
-    const landed = Math.min(completed, total)
-    if (landed > state.prepared) state.prepared = landed
-    const said = { completed: Math.min(state.prepared, total), total }
+    state.prepared = completed
     if (!state.explorer && !state.settingsRead && !reopens.running)
-      inputs.noted?.('contents', 'Preparing the meshes', said)
+      inputs.noted?.('contents', 'Preparing the meshes', { completed, total })
   }
   // A mesh whose resource landed is seated at once where a session draws, the meshes of a burst
   // together (`seatLanded`): its batch joins it now, and the next frame draws it. Without one, it

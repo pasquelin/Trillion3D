@@ -3,15 +3,14 @@
 import test, { type TestContext } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 import assert from 'node:assert/strict'
-import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
-import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { geometry, Geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 import { until } from '../../geometry/streaming/eventually.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 import { families } from '../host/families.ts'
+import { box, heldDigests, widthOf } from './contentsAhead.fixture.ts'
 import { contentsOn } from './contents.ts'
 import type { Cut } from './cuts.ts'
 import { regrantedDevice, worldOn } from './worldOpening.fixture.ts'
@@ -34,10 +33,20 @@ function lateWorld(t: TestContext) {
   t.mock.method(session, 'waitArrival', (holder: never, tell: (...told: never[]) => void) => {
     told.push(() => tell(holder, { contentsOn } as never))
   })
-  t.mock.method(session, 'load', () => (asked ??= download()).promise)
-  const failed: unknown[] = []
+  // The refusal the page was told of stands till the code is asked again, or is there.
+  let refused = false
+  t.mock.method(session, 'load', () => ((refused = false), (asked ??= download()).promise))
+  const failed: unknown[] = [],
+    counts: (Record<string, unknown> | undefined)[] = [],
+    overRefusal: unknown[] = []
   const world = worldOn(regrantedDevice().device, () => undefined, {
-    failed: (error) => failed.push(error),
+    failed: (error) => ((refused = true), failed.push(error)),
+    noted: (phase, _message, context) => {
+      if (phase !== 'contents') return
+      counts.push(context)
+      // The count said as the code is asked goes with that ask, made in the same turn.
+      if (refused) queueMicrotask(() => void (refused && overRefusal.push(context)))
+    },
   })
   t.after(() => world.runtime.dispose())
   // Its sessions hold every page: what replaces a row draws at the next frame.
@@ -52,6 +61,8 @@ function lateWorld(t: TestContext) {
   }
   return {
     ...{ ...world, failed },
+    /** What its openings noted of the meshes, and what of it was said over a refusal. */
+    ...{ counts, overRefusal },
     /** `hears` runs as each session opens, on what the world hands it. */
     onOpen: (hears: () => void) => void (opened = hears),
     /** Whether a download is under way. */
@@ -64,6 +75,7 @@ function lateWorld(t: TestContext) {
     land() {
       if (session.arrived) return
       Object.assign(session, { arrived: true })
+      refused = false
       for (const tell of told) tell()
       asked ??= download()
       asked.resolve({ contentsOn, openMeasuredWorld })
@@ -71,17 +83,10 @@ function lateWorld(t: TestContext) {
   }
 }
 
-const box = (width: number) =>
-  object.mesh(geometry.box(width, 1, 1), material.meshStandard()) as Mesh
-
 /** The width of the geometry `mesh` is drawn from, none while it draws nothing. */
 function drawnWidth({ runtime }: ReturnType<typeof lateWorld>, mesh: Mesh) {
   const cut = runtime.drawnFrom(mesh) as Cut | undefined
-  if (!cut) return undefined
-  let most = 0
-  const { positions } = cut.drawn
-  for (let at = 0; at < positions.length; at += 3) most = Math.max(most, positions[at] * 2)
-  return most
+  return cut && widthOf(cut)
 }
 
 test('a world whose code arrives late opens a session that draws its scene', async (t) => {
@@ -114,6 +119,34 @@ test('a world whose code was refused draws its scene once a wait for its image a
   assert.equal(drawnWidth(world, mesh), 3)
 })
 
+// Mutant: `code.refused()` out of `contentsArrived`, red: the count said over the fault takes it away.
+test('a cut that lands once the code was refused says no count over the refusal', async (t) => {
+  const held = heldDigests(t)
+  const world = lateWorld(t)
+  world.scene.add(box(3))
+  await until(() => held.length === 1 && world.asked())
+  world.refuse()
+  await until(() => world.failed.length > 0)
+  const said = world.counts.length
+  t.mock.restoreAll()
+  held.shift()!()
+  await sleep(SLOWEST_MS * 3)
+  assert.deepEqual([world.counts.length - said, world.overRefusal], [0, []])
+})
+
+// Mutant: `state.prepared` only raised in `worldResolution`, red: 2 of 2 said, none landed.
+test('two meshes that replace ten are said none landed, till they land', async (t) => {
+  const world = lateWorld(t)
+  const ten = Array.from({ length: 10 }, (_, at) => box(at + 1))
+  for (const mesh of ten) world.scene.add(mesh)
+  await until(() => world.counts.at(-1)?.completed === 10)
+  heldDigests(t)
+  for (const mesh of ten) world.scene.remove(mesh)
+  world.scene.add(box(11), box(12))
+  await turns(20)
+  assert.deepEqual(world.counts.at(-1), { completed: 0, total: 2 })
+})
+
 /** What the slowest digest takes, ms: longer than the cut of a box. */
 const SLOWEST_MS = 40
 
@@ -138,13 +171,14 @@ test('whatever its scene lived before its code arrived, the session draws the sc
       const { scene } = world
       const standing: Mesh[] = [],
         gone: Mesh[] = []
-      const widths = new Map<Mesh, number>()
+      // The width of each mesh's last geometry, none for an empty one.
+      const widths = new Map<Mesh, number | undefined>()
       let width = 0
-      const released: number[] = []
+      const released: unknown[] = []
       world.onOpen(() => {
         for (const mesh of standing) {
           const seat = scene._link!.seat!(mesh) as unknown as { batch: { cut: Cut } } | undefined
-          if (seat?.batch.cut.released) released.push(widths.get(mesh)!)
+          if (seat?.batch.cut.released) released.push(widths.get(mesh))
         }
       })
       const drawn = (list: Mesh[]) => Math.floor(random() * list.length)
@@ -153,6 +187,12 @@ test('whatever its scene lived before its code arrived, the session draws the sc
         widths.set(mesh, width)
         standing.push(mesh)
         scene.add(mesh)
+      }
+      const write = (list: Mesh[], empty = false) => {
+        const mesh = list[drawn(list)]
+        if (!mesh) return
+        widths.set(mesh, empty ? undefined : ++width)
+        mesh.geometry = empty ? new Geometry() : geometry.box(width, 1, 1)
       }
       const acts = [
         add,
@@ -167,12 +207,11 @@ test('whatever its scene lived before its code arrived, the session draws the sc
           if (mesh) standing.push(mesh)
           if (mesh) scene.add(mesh)
         },
-        () => {
-          const mesh = standing[drawn(standing)]
-          if (!mesh) return
-          widths.set(mesh, ++width)
-          mesh.geometry = geometry.box(width, 1, 1)
-        },
+        () => write(standing),
+        () => write(standing, true),
+        // Written while the scene does not hold it: nobody is told. Only till the code arrives: a
+        // busy resolve may take the leave and the return at once (`members.ts`), a defect of its own.
+        () => void (world.runtime.explorer || families.session.arrived || write(gone)),
         () => standing[drawn(standing)]?.position.set(random() * 9, 0, 0),
         () => world.refuse(),
         () => void world.runtime.drawable(),
@@ -184,7 +223,7 @@ test('whatever its scene lived before its code arrived, the session draws the sc
       for (let step = 0; step < STEPS; step++) {
         if (step === arrives) world.land()
         acts[Math.floor(random() * acts.length)]()
-        await turns(Math.floor(random() * 4))
+        await turns(1 + Math.floor(random() * 3))
       }
       if (last) {
         void world.runtime.drawable()
@@ -207,11 +246,13 @@ test('whatever its scene lived before its code arrived, the session draws the sc
       await until(() => (world.runtime.beforeFrame(), !wrong().length))
       // The slowest read still under way ends.
       await sleep(SLOWEST_MS * 2)
-      for (const mesh of standing) {
+      assert.deepEqual(world.overRefusal, [], 'no count over a refusal')
+      const filled = standing.filter((mesh) => widths.get(mesh) !== undefined)
+      for (const mesh of filled) {
         const cut = world.runtime.drawnFrom(mesh) as Cut
         assert.ok(!cut.released, 'the resource it draws is held')
       }
-      for (const mesh of standing) {
+      for (const mesh of filled) {
         const seat = scene._link!.seat!(mesh) as unknown as {
           row: number
           batch: { rows: { matrices: Float32Array } }
