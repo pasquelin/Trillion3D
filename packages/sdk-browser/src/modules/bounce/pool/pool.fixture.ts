@@ -9,6 +9,7 @@ import {
   createBounceCascades,
   type BounceCascades,
 } from '../../../../../sdk-core/src/bounce/cascades.ts'
+import { poolEntryOf } from './poolCells.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { simulatedAtlas, ATLAS_CALLS } from '../../../lighting/bounce/atlas.fixture.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
@@ -58,6 +59,8 @@ export type PoolImage = {
   distances?: [number, number]
   /** The direction an orthographic view looks along; none under a perspective one. */
   forward?: number[]
+  /** Whether what the traces read moved with no restart said (`PoolParams.inputsMoved`): none without. */
+  inputs?: boolean
 }
 
 const NAMES = [
@@ -74,36 +77,6 @@ const NAMES = [
   'tallyProbes',
   'publishTable',
 ] as const
-
-/** The remainders of a cell modulo the side: the entry of the table that names it, in the order level, z, y, x. */
-const poolEntryOf = (cascades: BounceCascades, level: number, x: number, y: number, z: number) => {
-  const { size } = cascades
-  const wrap = (v: number) => ((v % size) + size) % size
-  return ((level * size + wrap(z)) * size + wrap(y)) * size + wrap(x)
-}
-
-/** The cells a bitmap of marks names, as the levels hold them now: each bit an entry — the remainders of a cell modulo the side, in the order
- *  level, z, y, x —, the cell of the level's cube those remainders name. */
-export function markedCells(cascades: BounceCascades, bits: Uint32Array) {
-  const { size, cells } = cascades
-  const cells3 = [] as { level: number; cell: number[] }[]
-  for (let entry = 0; entry < cascades.levels.length * cells; entry++) {
-    if (!((bits[entry >> 5] >>> (entry & 31)) & 1)) continue
-    const level = Math.floor(entry / cells)
-    const rest = entry - level * cells
-    const remainder = [
-      rest % size,
-      Math.floor(rest / size) % size,
-      Math.floor(rest / (size * size)),
-    ]
-    const { base } = cascades.levels[level]
-    cells3.push({
-      level,
-      cell: remainder.map((r, axis) => base[axis] + ((((r - base[axis]) % size) + size) % size)),
-    })
-  }
-  return cells3
-}
 
 /**
  * The pool over `cascades` with `slotCount` slots, its own state and its kernels run as the shipped text. `marked` reads the cells
@@ -139,6 +112,7 @@ export function simulatedPool(
     fullUpdate: 0,
     distances: [0, 0],
     adaptive: adaptive ? 1 : 0,
+    inputsMoved: 0,
   }
   const kit = shaderRun<Record<(typeof NAMES)[number], (id?: number[]) => void>>(
     POOL_SHADER,
@@ -209,6 +183,7 @@ export function simulatedPool(
       over('clearIndirection', table.length)
       overSlots('updateProbes')
       overSlots('updateAdaptive')
+      pool.inputsMoved = image.inputs ? 1 : 0
       over('clearWork', POOL_WORK.stack)
       if (image.restart) kit.stampChange()
       over('allocateProbes', shape.markWords)
