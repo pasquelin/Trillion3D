@@ -55,7 +55,7 @@ export interface Shot {
   pyramid?: 'none' | 'water'
   /** The water's settings, their defaults unless said. */
   settings?: ThinWaterOptions
-  nearest?: boolean // The temporal pass takes the sample where the bed was read.
+  nearest?: number // The spread of the bent places, where the temporal pass takes the sample where the bed was read.
   reflection?: number
   /** The view of the lit image shown (`LIT_VIEW`), the image itself unless said. */
   view?: number
@@ -190,14 +190,14 @@ export function seen(shot: Shot) {
     uni: {
       viewProj: new Mat([...viewProj]),
       clipW: [3, 7, 11, 15].map((i) => viewProj[i]!),
-      viewport: size,
-      ...{ preExposure: 1, lightView: shot.view ?? 0 },
+      ...{ viewport: size, preExposure: 1, lightView: shot.view ?? 0 },
     },
     water: {
       ...{ ...water, modes: [shot.reflection ?? 0, 0, 0, factor] },
-      refraction: water.refraction.with(3, shot.nearest ? 1 : 0),
+      refraction: water.refraction.with(3, shot.nearest === undefined ? 0 : 1),
     },
     textureLoad: (_: object, texel: Vec) => ((loaded = texel), [1, 0, 0, 1]),
+    ...{ dpdxFine: () => [shot.nearest, 0], dpdyFine: () => [0, 0] },
     ...{ waterDepth, waterColor, waterMask: {}, waterPoint: null },
     hizLevels: {
       count: [shot.pyramid === 'none' ? 1 : 12, shot.pyramid === 'water' ? 1 : 0, 0, 0],
