@@ -162,6 +162,16 @@ function move(t: ScaleTail, s: number) {
   t.moved = t.asked = 0
 }
 
+/** The scale lowered to `goal`. On an unknown fixed part, a rise reads its own images first — told
+ *  from the others, as pixels alone, the tail costs it too much —, and two lowerings that were not
+ *  enough are followed by a whole step, which tells that part, rather than by as small ones without
+ *  end. */
+function lower(w: TailWindow, t: ScaleTail, goal: number) {
+  if (!t.known && t.rose && t.moved < HALF) return
+  const again = !t.known && t.lowered > 1 && t.moved < FRAMES
+  move(t, again ? Math.min(goal, floored(w, t.s)) : goal)
+}
+
 /**
  * The scale moved toward its goal (`setGoal`): lowered to it where the tail passes the budget,
  * `dynamicResolutionChangePeriod` GPU times at least after it last moved, whatever the change
@@ -182,13 +192,7 @@ function fit(w: TailWindow, t: ScaleTail, slowest: number) {
   setGoal(w, t, t.k, slowest)
   const { goal } = t
   if (ms > t.budget && goal < s) {
-    // On an unknown fixed part, a rise reads its own images first — told from the others, as pixels
-    // alone, the tail costs it too much —, and two lowerings that were not enough are followed by a
-    // whole step, which tells that part, rather than by as small ones without end.
-    if (t.known) move(t, goal)
-    else if (!t.rose)
-      move(t, t.lowered > 1 && t.moved < FRAMES ? Math.min(goal, floored(w, s)) : goal)
-    else if (t.moved >= HALF) move(t, goal)
+    lower(w, t, goal)
     return
   }
   const least = leastRise(w, s),

@@ -21,6 +21,7 @@ function createWindow() {
     },
     dynamic,
     aim: createScaleAim(dynamic.cost),
+    tail: undefined,
     retry: createScaleRetry(),
   }
 }
