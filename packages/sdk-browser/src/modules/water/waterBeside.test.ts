@@ -11,8 +11,8 @@ const LOW = { depth: 0.4, pitch: 8.8, eye: 0.82, display: VIEW, scale: 0.5 }
 const POLE: Shot = { ...LOW, pole: { x: -0.17, z: -3.3, lean: -0.255, half: 0.026, top: 1 } }
 const ROCK: Shot = { ...LOW, pole: { x: 0, z: -3.3, lean: 0, half: 0.4, top: 0.15, deep: 0.2 } }
 
-/** How far from the place aimed at the bed behind the rock was read along the ray alone, in pixels, on the mean. */
-const ROCK_ALONG = 33
+/** The most the bed behind the rock is read from the place aimed at, in pixels, on the mean: 33 along the ray alone. */
+const ROCK_ALONG = 30
 
 /** What each pixel of the row `y` of the image as drawn shows, from the column `from` to `to`. */
 const row = (shot: Shot, y: number, from: number, to: number) =>
@@ -31,13 +31,34 @@ for (const [how, pyramid] of [
   test(`behind a leaning pole the bed is read beside it, no farther than its width, with ${how}`, () => {
     let count = 0
     for (let y = 180; y < 214; y += 3)
-      for (const { off, reads } of veiled(row({ ...POLE, pyramid }, y, 270, 310))) {
+      for (const { off, reads, pole } of veiled(row({ ...POLE, pyramid }, y, 270, 310))) {
         count++
-        assert.ok(off <= 14, `row ${y}: read ${off} pixels from the place aimed at`)
+        assert.ok(off <= 7, `row ${y}: read ${off} pixels from the place aimed at`)
+        assert.ok(pole < 0.5, `row ${y}: shows ${pole} of the pole`)
         assert.ok(reads < 22, `${reads} reads`)
       }
     assert.ok(count > 40, `the pole hides the place ${count} pixels aim at`)
   })
+
+test('how far beside the pole the bed is looked for does not follow the stride of the way', () => {
+  const thick = { ...POLE.pole!, half: 0.05 }
+  for (const [thinWaterRefractionReads, thinWaterRefractionStride] of [
+    [24, 3],
+    [12, 6],
+  ]) {
+    const settings = { thinWaterRefractionReads, thinWaterRefractionStride }
+    let count = 0
+    for (let y = 182; y < 210; y += 4)
+      for (const { off } of veiled(row({ ...POLE, pole: thick, settings }, y, 262, 318))) {
+        count++
+        assert.ok(
+          off <= 14,
+          `stride ${thinWaterRefractionStride}, row ${y}: read ${off} pixels away`,
+        )
+      }
+    assert.ok(count > 40, `the pole hides the place ${count} pixels aim at`)
+  }
+})
 
 test('the bed goes on without a seam on both sides of the pole: one step a row, from one side of it to the other', () => {
   for (let y = 180; y < 214; y += 3) {
