@@ -194,8 +194,8 @@ export interface PassSlot {
    *  wants the row alone. */
   early?(rt: WebgpuPagesRuntime): boolean
   /** Whether what it draws may stand in a view, by its boxes the view `holds`, every one where none
-   *  is given: a row that shows nothing there holds no first image (`slotsArriving`); one that
-   *  answers none is always taken to show. */
+   *  is given: a row that shows nothing there holds no first image (`slotsArriving`), nor
+   *  does one without this answer: it joins a later image. */
   shows?(rt: WebgpuPagesRuntime, holds?: ViewHolds): boolean
   /** The term of a quiet view drawn again its code answers (`PassSlotCode.drawsAgain`): none
    *  while its code is absent, which holds no run. */

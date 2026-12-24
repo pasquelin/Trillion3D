@@ -250,8 +250,9 @@ camera reaches it (`partition/`, `scene/drive/partitionFrame.ts`).
   for. Once shown, none is withheld again.
 - Loaded, that view waits still while it would be drawn with a part missing
   (`frame/loop/firstImageWaits.ts`): its roots' cut not read back, the list of visible clusters it
-  asks not in place, the code of a pass this view shows on its way — thin water in the view's cone
-  or under the eye, never water beside or behind it — or, water in that view, a program compiling.
+  asks not in place, the code of a pass that says this view shows it (`PassSlot.shows`) on its way —
+  thin water in the view's cone or under the eye, never water beside or behind it; a pass that says
+  nothing joins a later image — or, water in that view, a program compiling.
   Bounds: five seconds past the load in all (`FIRST_IMAGE_WAITS_MS`), never set back before the
   first image, a network cut off included, a gap between two frames counted for a second at most, a
   hidden page's included; for each readback, three images drawn, so that a scene that changes at

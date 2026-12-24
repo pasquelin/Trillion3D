@@ -222,6 +222,29 @@ test('water out of the first view holds no first image', async () => {
   })
 })
 
+// A pass that says nothing of the view (`PassSlot.shows`) comes in a later image, as it did: a scene without water opened four
+// seconds later for them. Mutant: such a row waited for, red: withheld for a code no one says the view shows.
+test('a pass that does not say what the view shows holds no first image', async () => {
+  const served = servedFamily('water', loadWaterCode)
+  const { shows } = WATER_SLOT
+  const session = waterSession({ thinWater: false })
+  await servedRun(served, session, async () => {
+    await session.backend.prepare()
+    Object.assign(WATER_SLOT, { shows: undefined })
+    try {
+      session.switchWater(true)
+      assert.equal(slotsArriving(session.rt), false)
+      for (let image = 0; image < 8; image++) {
+        session.backend.render(cameraAt(0.1, 5))
+        await turns(4)
+      }
+      assert.equal(session.rt.run.initialLoad, false, 'shown')
+    } finally {
+      Object.assign(WATER_SLOT, { shows })
+    }
+  })
+})
+
 // Mutants: the declared surfaces unread by `WATER_SLOT.early`, red: the code asked a round trip later, as the water joins; read by
 // `wanted`, red: the preparation held on water no view may show.
 test('a scene that declares water not cut yet has the code asked as its session prepares, and waits for none', async () => {
