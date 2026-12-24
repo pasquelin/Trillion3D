@@ -158,6 +158,8 @@ export function createProbeEncoder(
     restart: pool.restart,
     /** The maps of the probe cache were made again, or the lighting changed by a great deal: the next pass is a full update (`pool.discard`). */
     discard: pool.discard,
+    /** The probes were not worked for a while: the next pass takes them all anew, within its budget (`pool.renew`). */
+    renew: pool.renew,
     /** The series is open: a probe holding nothing or not traced since the last change, or statistics still to come back. */
     get working() {
       return pool.working

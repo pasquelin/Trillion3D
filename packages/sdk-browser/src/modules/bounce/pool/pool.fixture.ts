@@ -53,6 +53,8 @@ export type PoolImage = {
   eye: ArrayLike<number>
   restart?: boolean
   full?: boolean
+  /** Every probe given back, those read traced within the budget (`BouncePool.renew`). */
+  renew?: boolean
   budget: number
   keep?: number
   distances?: [number, number]
@@ -202,6 +204,7 @@ export function simulatedPool(
           image.budget,
           full,
           probeQueueShapeOf(image.budget, ATLAS_DOWNSAMPLE, full, POOL_QUEUE).probes,
+          full || image.renew,
         ),
       )
       pool.keep = image.keep ?? KEEP_FRAMES
