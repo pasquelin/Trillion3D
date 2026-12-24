@@ -1,7 +1,7 @@
 // The lobe the engine traces over the family's floor, as its shipped rules draw it: the roughness the smooth bias pulls toward a
 // mirror (`reflectionSmoothed`), held to the engine's smoothest lobe (`lobeAlpha`), its rays drawn among the visible normals
 // (`visibleGgxHalf`) over all but the sampling bias's share of the cap nearest the horizon (`reflectionSampleDirection`,
-// `sampleWgsl.ts`) — so the mean of the reference's rays is the mean the history of the engine's rays converges to.
+// `sampleWgsl.ts`) — so the mean of the expected image's rays is the mean the history of the engine's rays converges to.
 import type { Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'
 import { reflect } from '../../../packages/math/src/vector/vectorTuple.fixture.ts'
 import { TAU } from '../../../packages/math/src/constants.ts'
@@ -22,7 +22,7 @@ export function tracedRoughness(rough: number) {
 export const tracedAlpha = (rough: number) => clamp(tracedRoughness(rough), ROUGHNESS_FLOOR, 1) ** 2
 
 /** A half vector among the normals the eye sees, in the frame of the normal (z), the view `v` in it: the engine's `visibleGgxHalf`, isotropic. */
-export function visibleHalf(e: [number, number], alpha: number, v: Vec3): Vec3 {
+function visibleHalf(e: [number, number], alpha: number, v: Vec3): Vec3 {
   const seenLength = length3(alpha * v[0], alpha * v[1], v[2])
   const seen: Vec3 = [(alpha * v[0]) / seenLength, (alpha * v[1]) / seenLength, v[2] / seenLength]
   const a = clamp(alpha, 0, 1)
@@ -43,7 +43,7 @@ export function visibleHalf(e: [number, number], alpha: number, v: Vec3): Vec3 {
 const T: Vec3 = [-1, 0, 0],
   B: Vec3 = [0, 0, 1]
 
-/** The `count` directions of the lobe of a floor of roughness `rough` seen along `v` (unit, from the floor to the eye) the reference averages:
+/** The `count` directions of the lobe of a floor of roughness `rough` seen along `v` (unit, from the floor to the eye) the expected image averages:
  *  the engine's draw on a Hammersley set, `(halton₂(k), (k + ½) / count)` in place of its blue noise. */
 export function lobeDirections(rough: number, v: Vec3, count: number): Vec3[] {
   const alpha = tracedAlpha(rough),

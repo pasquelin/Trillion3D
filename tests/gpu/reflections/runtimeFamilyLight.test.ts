@@ -1,6 +1,6 @@
 // The family's reference counts the light a body sends back of what the others throw on it (`runtimeFamilyLight.ts`): a body of the
 // standard material, lit by the emitting bodies and by what the floor reflects of them, brings that light back along a ray as well as its
-// own emission. Each case here has a closed form the reference's draws must find.
+// own emission. Each case here has a closed form the expected image's draws must find.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lcgRandom } from '../../../packages/math/src/sequence/random.ts'
