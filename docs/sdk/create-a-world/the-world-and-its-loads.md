@@ -150,9 +150,10 @@ image stays on screen —, and the world moves on right after; it
 waits for the shadow maps to be drawn, not for a moving caster to stop redrawing them (a capture
 waits for that). Nor does it wait for still meshes to be merged into cells (see « Run-time
 assemblies » in [assemblies](../../compiler/assemblies.md#run-time-assemblies)): every mesh draws
-itself before its cell is merged, so the count of resident pages (`metrics.residentPages`) can rise after the wait with no mesh missing
-from the image. A page it reads that cannot arrive for good — a 404, a 403, bytes not those
-announced, its tries through (see « Files over HTTP ») — rejects it with `PAGE_STREAM_FAILED`:
+itself before its cell is merged, so the count of resident pages (`metrics.residentPages`) can rise
+after the wait with no mesh missing from the image. A page it reads that cannot arrive for good —
+a 404, a 403, bytes not those announced, its tries through (see « Files over HTTP ») — rejects it
+with `PAGE_STREAM_FAILED`:
 `details.key` the page, `details.attempts`, `details.model` the manifest of the model whose folder
 holds it, also at the head of the message. A page that waits on the network, a timeout or a server
 error never rejects it: the wait goes on until the page lands.
