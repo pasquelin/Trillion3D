@@ -19,6 +19,8 @@ import {
   wantedLater,
 } from '../../frame/slots/slotArrival.fixture.ts'
 import { loadWaterCode } from './kit.fixture.ts'
+import { WATER_SLOT } from './engine.ts'
+import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { waterSession } from './waterSession.fixture.ts'
 
 /** The round of its code on the compile ledger (`askPassSlots`). */
@@ -74,4 +76,44 @@ test("a scene without water runs its frames and never loads the water's code", a
   const served = servedFamily('water', loadWaterCode)
   const session = waterSession({}, false)
   await drawnNeverLoading(served, session, () => assert.equal(session.waterCommands(), 0))
+})
+
+// Mutants: `slotsArriving` dropped from `viewLoading`, red: shown without the water; the refusal's pause unread there, red:
+// withheld for good.
+for (const refused of [false, true])
+  test(`water that joins before the first image is in it${refused ? ', unless its code is refused' : ''} (#1745)`, async () => {
+    const served = refused ? refusedFamily('water') : servedFamily('water', loadWaterCode)
+    // The rest of the view loaded, what the scene holds still on its way: the water, then in.
+    let arriving = true
+    const session = waterSession({ thinWater: false }, true, undefined, {
+      arriving: () => arriving,
+    })
+    const { run } = session.rt
+    await servedRun(served, session, async () => {
+      await session.backend.prepare()
+      await session.draw(3)
+      session.switchWater(true)
+      arriving = false
+      for (let image = 0; image < 3; image++) session.backend.render(cameraAt(0.1, 5))
+      if (!refused) assert.equal(run.initialLoad, true, 'withheld while the code is on its way')
+      served.open()
+      await served.demand.settled()
+      await session.draw(3)
+      assert.equal(run.initialLoad, false, 'shown')
+      assert.equal(session.waterCommands() > 0, !refused)
+    })
+  })
+
+// Mutant: the declared surfaces unread by `WATER_SLOT.wanted`, red: the code asked a round trip later, as the water joins.
+test('a scene that declares water not cut yet has the code asked as its session prepares', async () => {
+  const declared = { revision: 1, surfaces: [{ surface: { water: true }, blended: true }] }
+  const wanted = (settings = {}) => {
+    const { rt } = waterSession(settings, false, undefined, { declared } as never)
+    return WATER_SLOT.wanted(rt)
+  }
+  assert.equal(WATER_SLOT.early, true)
+  assert.equal(wanted(), true)
+  assert.equal(wanted({ thinWater: false }), false, 'switched off')
+  declared.surfaces = []
+  assert.equal(wanted(), false, 'it joined, or left')
 })

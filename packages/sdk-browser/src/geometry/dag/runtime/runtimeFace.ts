@@ -39,6 +39,8 @@ type TablesFace = JoinedObject &
     | 'hostBytes'
     | 'visible'
     | 'visibleCap'
+    | 'unread'
+    | 'short'
     | 'info'
     | 'edges'
     | 'infoShift'
@@ -54,7 +56,7 @@ type TablesFace = JoinedObject &
 
 /** The cut's tables the passes beside it bind, and their sizes. */
 export function selectionTables(run: DagRun): TablesFace {
-  const { resources, uploadResidency, links } = run
+  const { resources, state, uploadResidency, links } = run
   const { packed, pageCount, frames } = resources
   return joined({
     // The tables its growth made beside it and not in place yet among them, from their making.
@@ -72,6 +74,12 @@ export function selectionTables(run: DagRun): TablesFace {
     },
     get visibleCap() {
       return resources.visibleCap
+    },
+    get unread() {
+      return !state.last
+    },
+    get short() {
+      return !!state.growing || state.growVisible > 0
     },
     info: resources.info,
     edges: resources.edges,

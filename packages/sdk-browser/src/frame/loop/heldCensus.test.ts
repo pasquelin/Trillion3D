@@ -89,8 +89,9 @@ test('the programs asked after the first image are counted once each, the last o
   // The loop's frame clock and the diagnostic the opening is said on.
   Object.assign(rt, { clock: { narrow: () => {}, widen: () => {} } })
   Object.assign(rt.diag, { engineDiagnostic: () => {} })
+  // Swapped in: the first image waits for a program the frames are held on.
   const before = new Promise<void>(() => {})
-  track(device, before, true, 'asked while loading')
+  track(device, before, false, 'asked while loading')
   assert.deepEqual(
     [metricsOf(rt).programsAskedLate, metricsOf(rt).lastProgramAskedLate],
     [0, null],

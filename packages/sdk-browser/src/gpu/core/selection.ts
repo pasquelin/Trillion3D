@@ -115,6 +115,12 @@ export type GpuSelection = JoinedObject & {
   /** The records `visible` holds room for, followed as the cut's demand moves it
    *  (`../../geometry/dag/visible/visibleGrowth.ts`). */
   readonly visibleCap: number
+  /** Whether no readback of a cut over the roots in place was adopted yet: none after a join, which
+   *  voids the cuts in hand, so nothing says that `visible` holds what they ask. */
+  readonly unread: boolean
+  /** Whether a readback asked `visible` longer than it is, or the cut's tables are being made again
+   *  beside it (`../../geometry/dag/queueGrowth.ts`): the cuts meanwhile draw what fits. */
+  readonly short: boolean
   /** The cluster records the cut reads (`../../geometry/dag/info/clusterInfoLayout.ts`), one for each
    *  page of each distinct page array its packing holds, and the longest edge of each cluster, one
    *  float a record, zero until measured (`../../geometry/dag/info/measureWgsl.ts`): the host writes

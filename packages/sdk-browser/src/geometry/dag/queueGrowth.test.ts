@@ -8,6 +8,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { tablesHeld } from './queueGrowth.ts'
 import { createDagRuntimeState } from './runtime/runtimeState.ts'
+import { selectionTables } from './runtime/runtimeFace.ts'
+import { voidCuts, type DagRun } from './runtime/runtimeOps.ts'
 import type { DagResources } from './resources.ts'
 
 /** The visible list asked to grow, on a device whose limits throw `failure` as it reads them. */
@@ -59,4 +61,25 @@ test('a growth that throws while nothing drains is no unhandled rejection, and a
     process.off('unhandledRejection', tell)
   }
   await assert.rejects(state.pending, failure, 'a drain takes the failure')
+})
+
+// What a session's first image reads of its cut's list of visible clusters (`viewLoading`, #1745). Mutants: `state.growing`
+// dropped from `short`, `state.growVisible` dropped from it, a join's `voidCuts` unread by `unread`; each red.
+test('the cut says its list short from the readback that asks a longer one until it is made, and unread after a join', async () => {
+  const { resources, state } = throwingGrowth(new Error('refused'))
+  const tables = {
+    packed: {},
+    frames: { rows: {}, worlds: {}, previous: { table: {} } },
+    workLayout: {},
+  }
+  const run = { resources: Object.assign(resources, tables), state } as unknown as DagRun
+  const face = selectionTables(run)
+  assert.deepEqual([face.unread, face.short], [true, true], 'asked')
+  state.last = {} as NonNullable<typeof state.last>
+  tablesHeld(resources, state)
+  assert.deepEqual([face.unread, face.short], [false, true], 'made beside the one in place')
+  await assert.rejects(state.pending)
+  assert.equal(face.short, false, 'refused: the list in place is the one it has')
+  voidCuts(state, true)
+  assert.equal(face.unread, true, 'the roots changed')
 })
