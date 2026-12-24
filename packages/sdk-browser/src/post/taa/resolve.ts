@@ -156,10 +156,8 @@ const readied = (update: Update | undefined) => (update?.stage.ready ? update : 
  * (`refusePackedFormats`).
  */
 export async function createTaaResolves(device: GPUDevice, initial: TaaExecution, packed: boolean) {
-  const state: UpdateState = {
-    execution: initial,
-    formats: historyFormatsOf(device.features, packed),
-  }
+  const formats = historyFormatsOf(device.features, packed)
+  const state: UpdateState = { execution: initial, formats }
   const updates = createUpdates(device, state)
   const fits = (filtered: boolean, half: boolean, viewed = false) =>
     storageTextures(filtered, half, viewed) <=
