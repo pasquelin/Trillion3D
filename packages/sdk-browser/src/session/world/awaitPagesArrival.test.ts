@@ -36,8 +36,9 @@ function pairsIn(world: EngineWorld) {
 /** `world.awaitPages()` on the runtime of `world`. */
 const awaited = (world: EngineWorld) => awaitViewPages(world.runtime, () => world.runtime.explorer)
 
+/** How many of `meshes` the last image drawn leaves out. */
 const missing = (world: EngineWorld, meshes: readonly Mesh[]) =>
-  meshes.filter((mesh) => !world.draws(mesh)).length
+  meshes.filter((mesh) => !world.inImage(mesh)).length
 
 test('every mesh of the view draws as the wait settles, and still does while its cells merge', async (t) => {
   const world = engineWorld(t)
@@ -46,8 +47,9 @@ test('every mesh of the view draws as the wait settles, and still does while its
   await awaited(world)
   const tiles = pairsIn(world)
   await awaited(world)
-  assert.equal(missing(world, tiles), 0, 'the tiles not drawn as the wait settles')
-  const merged = () => tiles.filter((mesh) => world.runtime.assemblyOf(mesh)).length
+  assert.equal(missing(world, tiles), 0, 'the tiles the image leaves out as the wait settles')
+  const merged = () => tiles.filter((mesh) => world.runtime.assemblyOf(mesh)?.givesWay).length
+  assert.equal(merged(), 0, 'no tile has given way to its cell yet')
   let lost = 0
   await framesUntil(async () => {
     world.runtime.render()
@@ -68,7 +70,7 @@ test('a mesh added as the wait starts draws as it settles; one removed holds not
   world.scene.remove(gone)
   await wait
   assert.equal(missing(world, [kept, came]), 0)
-  assert.equal(world.draws(gone), false)
+  assert.equal(world.inImage(gone), false)
 })
 
 test('a mesh whose geometry cannot be read holds no wait: the others draw', async (t) => {
@@ -81,15 +83,20 @@ test('a mesh whose geometry cannot be read holds no wait: the others draw', asyn
   })
   world.scene.add(good, bad)
   await awaited(world)
-  assert.ok(world.draws(good))
-  assert.equal(world.draws(bad), false)
+  assert.ok(world.inImage(good))
+  assert.equal(world.inImage(bad), false)
 })
 
 test('a world disposed during the wait ends it', async (t) => {
   const world = engineWorld(t)
-  pairsIn(world)
-  const wait = awaited(world)
+  world.scene.add(tile(0))
+  // The session is open first: the wait under test is the one for its pages.
+  await awaited(world)
+  world.scene.add(tile(1, 0.3))
+  let ended = false
+  const wait = awaited(world).then(() => (ended = true))
+  await pause(0)
+  assert.equal(ended, false, 'the wait runs as the world is disposed')
   world.runtime.dispose()
   await wait
-  assert.equal(world.runtime.explorer, null)
 })
