@@ -110,6 +110,13 @@ fn reflectionFieldBand(N:vec3f,R:vec3f,eye:f32)->f32{
 fn reflectionMeshReach(handover:f32,band:f32,most:f32)->f32{
  return max(handover,min(band,min(REFLECTION_MESH_BAND_MOST*msdf.distances.y*0.01,most)));
 }
+/** How far from a pane's point \`P\` (the front layer's, at pixel \`coord\`) the cell of the opaque surface behind it, of device depth \`z\`, lists every
+ *  mesh, centimetres: the grid's slices are cut on the opaque depth, so the pane stands in none of its own, and a cell lists the meshes within a trace
+ *  distance of its surface — of the pane, those within what the way between the two leaves of it. Negative where no surface stands near enough behind. */
+fn reflectionPaneReach(P:vec3f,coord:vec2i,z:f32)->f32{
+ if(z<=0.0){return -1.0;}
+ return msdf.distances.y-100.0*distance(P,surfacePointAt(0u,coord));
+}
 /** Whether the box of a mesh the cell \`cell\` lists, grown by \`grow\` centimetres, holds a point of the segment from \`head\` to \`tail\`
  *  (centimetres of the world; a point where they are one): the box a mesh's march clips a ray to (\`msdfTraceMesh\`). */
 fn reflectionMeshBoxMet(cell:u32,head:vec3f,tail:vec3f,grow:f32)->bool{
@@ -154,15 +161,25 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  let begin=max(told-bias-back,0.0);
  // Where the field takes the ray up: the trace distance, not past the longest ray. A hit is looked for farther while the ray stands in the
  // field's band over its surface, where the field would not tell what stands on it from it.
- let handover=min(msdf.distances.y*0.01,reflectionFar()-bias);
+ // A pane's cell is the opaque surface's behind it (\`reflectionPaneReach\`) — none past what that cell lists of what stands about the pane.
+ var behind=viewDepthCmOfDevice(msdf.depth,own.z);
+ var listed=msdf.distances.y;
+ if(REFLECTION_LAYER==1u){
+  let z=surfaceDepthAt(0u,coord);
+  behind=viewDepthCmOfDevice(msdf.depth,z);
+  listed=reflectionPaneReach(own.P,coord,z);
+  if(behind>=msdf.distances.x||told*100.0>listed){return;}
+ }
+ let handover=min(listed*0.01,reflectionFar()-bias);
  // The pixel's distance from the eye (centimetres), the view's own (its depth under an orthographic view).
  let eye=100.0*viewEyeDistance(own.P);
- let farthest=reflectionMeshReach(handover,reflectionFieldBand(own.N,R,eye*0.01),reflectionFar()-bias);
+ var farthest=handover;
+ if(REFLECTION_LAYER==0u){farthest=reflectionMeshReach(handover,reflectionFieldBand(own.N,R,eye*0.01),reflectionFar()-bias);}
  let start=(own.P+R*bias)*100.0;
  let traced=MsdfRay(start,R,begin*100.0,farthest*100.0,false,0.0,false,vec2f(g));
  // The cell of the pixel at its depth along the view, centimetres, turned back from its device depth by the grid's terms, as the grid's
  // scatter cut its slices (\`msdfSliceSpan\`).
- let cell=msdfCellIndex(vec2u(coord),viewDepthCmOfDevice(msdf.depth,own.z));
+ let cell=msdfCellIndex(vec2u(coord),behind);
  let hit=msdfTraceCell(traced,cell);
  var left=max(handover,begin);
  if(hit.distance<traced.maxTrace){
@@ -171,7 +188,7 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
   var face=derived.normal;
   if(dot(face,R)>0.0){face=-face;}
   // Faded out over the last third of the reach it was looked for in (centimetres).
-  let reach=select(msdf.distances.y,farthest*100.0,farthest>handover);
+  let reach=select(listed,farthest*100.0,farthest>handover);
   var fade=saturate(4.0*eye/msdf.distances.x-3.0);
   fade=max(fade,saturate((hit.distance-reach*0.7)/(reach*0.3)));
   if(fade<interleavedGradientNoise(vec2f(g)+vec2f(0.5),0.0)){
@@ -185,6 +202,8 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
    return;
   }
  }
+ // A pane's ray no mesh answered is the field's from where the screen left it: what the meshes do not hold, a landscape before the pane, is met.
+ if(REFLECTION_LAYER==1u){return;}
  // A ray the screen met a surface with that the box of no mesh of the cell holds, grown by the screen's thickness there — a landscape, a
  // stand-in: what the meshes' fields do not hold — goes on as the screen told it: the scene stage meets that surface or keeps the screen's
  // light (\`reflectionMetAnswers\`). One that met a mesh's box and that mesh's field left skimmed past it: the miss stands.

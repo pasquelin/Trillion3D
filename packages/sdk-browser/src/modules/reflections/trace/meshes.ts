@@ -28,9 +28,16 @@ import type { TraceLayouts } from './traceGroups.ts'
 import { viewProbeStoreHeld } from '../../../lighting/bounce/screen/storeOf.ts'
 import type { ReflectionTrace } from '../../../lighting/reflections/traceState.ts'
 
+/** The kernels of the reflections' meshes' fields stage for each surface, over the same layouts: the opaque one's, and the front one's, compiled off the frame from the first time they are asked for,
+ *  so a session that shows no reflecting pane compiles none. */
+export interface ReflectionMeshKernels {
+  opaque: MeshStageKernel
+  front: () => MeshStageKernel
+}
+
 /**
  * @internal THE KERNELS OF THE MESHES' FIELDS STAGE of the reflections (`meshesWgsl.ts`) for the surface atlas's final light stored in `light`: the first compaction and the trace, both from one module of the
- * reflection's program (`reflectionTraceShader` with `meshes`) and over the opaque surface (the layer 0). Each is over the trace's group 0 of its own (`meshCompact`, `meshTrace`), the reflection
+ * reflection's program (`reflectionTraceShader` with `meshes`) and over the opaque surface (the layer 0); `front` makes those of the front surface (the layer 1) over the same module and layouts. Each is over the trace's group 0 of its own (`meshCompact`, `meshTrace`), the reflection
  * group, the meshes' fields and the grid's group 2 and the list of the rays traced in a group 3 — the shape the view probes' stage has, so one `meshStageOf` makes the grid and the groups of both. Compiled off the
  * frame and not waited for, the session's first image included (`started`, #1677): until they landed the rays go to the scene stage as the screen left them.
  */
@@ -38,7 +45,7 @@ export function reflectionMeshKernel(
   device: GPUDevice,
   layouts: TraceLayouts,
   light: LightAtlasFormat,
-): MeshStageKernel {
+): ReflectionMeshKernels {
   const label = 'Trillion3D reflection meshes'
   const module = device.createShaderModule({
     label,
@@ -58,16 +65,26 @@ export function reflectionMeshKernel(
     label: `${label} grid`,
     entries: traceMeshParamsEntries(),
   })
-  const halves = { device, label, module, layouts, paramsGroup, group }
-  const compact = meshKernelHalf(halves, true),
-    trace = meshKernelHalf(halves, false)
-  return {
-    group,
-    paramsGroup,
-    compact,
-    trace,
-    started: (gate: LandingGate) => bothStarted(compact, trace, gate),
+  const lists = [true, false].map((compaction) =>
+    device.createBindGroupLayout({
+      label: `${label} ${compaction ? 'written' : 'read'} list`,
+      entries: traceMeshListEntries(compaction),
+    }),
+  )
+  const halves = { device, label, module, layouts, paramsGroup, group, lists }
+  const surface = (layer: number): MeshStageKernel => {
+    const compact = meshKernelHalf(halves, true, layer),
+      trace = meshKernelHalf(halves, false, layer)
+    return {
+      group,
+      paramsGroup,
+      compact,
+      trace,
+      started: (gate: LandingGate) => bothStarted(compact, trace, gate),
+    }
   }
+  let front: MeshStageKernel | undefined
+  return { opaque: surface(0), front: () => (front ??= surface(1)) }
 }
 
 /** One half of the meshes' kernels (`reflectionMeshKernel`): the compaction, which writes the list
@@ -81,6 +98,7 @@ function meshKernelHalf(
     layouts,
     paramsGroup,
     group,
+    lists,
   }: {
     device: GPUDevice
     label: string
@@ -88,17 +106,16 @@ function meshKernelHalf(
     layouts: TraceLayouts
     paramsGroup: GPUBindGroupLayout
     group: GPUBindGroupLayout
+    lists: readonly GPUBindGroupLayout[]
   },
   compaction: boolean,
+  layer: number,
 ) {
   const entry = compaction ? 'compactReflectionMeshes' : 'traceReflectionMeshes'
-  const list = device.createBindGroupLayout({
-    label: `${label} ${compaction ? 'written' : 'read'} list`,
-    entries: traceMeshListEntries(compaction),
-  })
+  const list = lists[compaction ? 0 : 1]!
   const stages = startedComputeStages(
     device,
-    `${label} ${compaction ? 'compaction' : 'trace'}`,
+    `${label} ${layer ? 'front ' : ''}${compaction ? 'compaction' : 'trace'}`,
     device.createPipelineLayout({
       bindGroupLayouts: [
         compaction ? layouts.meshCompact : layouts.meshTrace,
@@ -109,7 +126,7 @@ function meshKernelHalf(
     }),
     module,
     [entry],
-    { REFLECTION_LAYER: 0 },
+    { REFLECTION_LAYER: layer },
   )
   return {
     list,
@@ -119,7 +136,7 @@ function meshKernelHalf(
 }
 
 /** The kernels made, by the layouts they were made over (a view's kernels follow the format of the cache's final light: the layouts are those of one). */
-const kernels = new WeakMap<TraceLayouts, MeshStageKernel>()
+const kernels = new WeakMap<TraceLayouts, ReflectionMeshKernels>()
 
 /**
  * THE STAGE MADE AHEAD, with the reflection's kernels it runs beside (`createReflectionPipelines`, `layouts` theirs, `light` the format of the
@@ -159,14 +176,48 @@ export function reflectionMeshesOf(
   // The view's one grid: the view probes' (where they keep one), so the meshes are culled once for both.
   const screen = viewProbeStoreHeld(rt)
   if (screen) traced.borrowMeshes(screen.meshes.grid)
-  return meshStageOf(rt, device, encoder, traced.meshes, kernel, trace, viewProjection, rays)
+  return meshStageOf(rt, device, encoder, traced.meshes, kernel.opaque, trace, viewProjection, rays)
+}
+
+/** The front surface's run of each opaque run, written over at each image: nothing made once warm. */
+const frontRuns = new WeakMap<MeshStageRun, MeshStageRun>()
+
+/**
+ * THE MESHES' FIELDS STAGE OF THIS IMAGE's FRONT REFLECTIONS, the panes' (`opaque` the opaque surface's run of the image, `reflectionMeshesOf`): the same grid and
+ * group 2, the front kernels (`ReflectionMeshKernels.front`) over the list of the front surface's rays `rays`; none while the opaque surface's stage does not run, the
+ * scene stage of the front surface is off (`frontSceneTraces`) or the front kernels are not compiled yet, its rays then marched through the field alone.
+ */
+export function reflectionFrontMeshesOf(
+  rt: Pick<WebgpuPagesRuntime, 'run'>,
+  device: GPUDevice,
+  stages: { layouts: TraceLayouts },
+  settings: Pick<ReflectionSettings, 'frontSceneTraces'>,
+  opaque: MeshStageRun | undefined,
+  rays: GPUBuffer | undefined,
+): MeshStageRun | undefined {
+  if (!opaque || !rays || !settings.frontSceneTraces) return undefined
+  const kernel = kernels.get(stages.layouts)?.front()
+  if (!kernel?.started(rt.run.gate)) return undefined
+  const [written, read] = reflectionMeshLists(stages.layouts, device, rays)!
+  const run = frontRuns.get(opaque) ?? {
+    compact: { ...opaque.compact },
+    trace: { ...opaque.trace },
+  }
+  frontRuns.set(opaque, run)
+  run.compact.pipeline = kernel.compact.pipeline()
+  run.compact.group = opaque.compact.group
+  run.compact.list = written
+  run.trace.pipeline = kernel.trace.pipeline()
+  run.trace.group = opaque.trace.group
+  run.trace.list = read
+  return run
 }
 
 /** The groups of the lists of the rays traced (written by the first compaction, read by the trace) over a buffer, kept for the buffer. */
 const listGroups = new WeakMap<GPUBuffer, [GPUBindGroup, GPUBindGroup]>()
 
 /**
- * The groups of the list of the rays traced for a surface of its own buffer `rays` (a closure past the first, whose grids hold a list of their own), the stage's pipelines and group 2 (`reflectionMeshesOf`) being the
+ * The groups of the list of the rays traced for a surface of its own buffer `rays` (a closure past the first, whose grids hold a list of their own, or the front surface), the stage's pipelines and group 2 (`reflectionMeshesOf`) being the
  * view's: none while the stage's kernels are not made.
  */
 export function reflectionMeshLists(layouts: TraceLayouts, device: GPUDevice, rays: GPUBuffer) {
@@ -174,7 +225,7 @@ export function reflectionMeshLists(layouts: TraceLayouts, device: GPUDevice, ra
   if (!kernel) return undefined
   let held = listGroups.get(rays)
   if (!held) {
-    held = rayListGroups(device, kernel, rays)
+    held = rayListGroups(device, kernel.opaque, rays)
     listGroups.set(rays, held)
   }
   return held

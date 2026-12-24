@@ -2,6 +2,7 @@
 // a ray the stage answered.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { MeshStageKernel } from '../../../lighting/bounce/screen/meshStage.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { valid } from '../../../gpu/core/wgslNames.fixture.ts'
@@ -52,17 +53,27 @@ test('the stage tells a hit’s light a mover’s where the hit lies in the box 
 test('the stage’s kernels are ready once compiled, and say so live', async () => {
   const gpu = fakeDevice({ limits: { maxStorageBuffersPerShaderStage: 16 } })
   const device = gpu.device as GPUDevice
-  const kernel = reflectionMeshKernel(device, traceLayouts(device, false), WORD_LIGHT_FORMAT)
-  assert.equal(kernel.started(NO_GATE), false, 'nothing is compiled at the call')
-  await stepUntil(() => kernel.started(NO_GATE), 20, turns, 1)
-  assert.equal(kernel.compact.started(NO_GATE) && kernel.trace.started(NO_GATE), true)
-  assert.equal(kernel.started(NO_GATE), true)
-  assert.ok(kernel.compact.pipeline() && kernel.trace.pipeline())
+  const kernels = reflectionMeshKernel(device, traceLayouts(device, false), WORD_LIGHT_FORMAT)
+  const ready = async (kernel: MeshStageKernel) => {
+    assert.equal(kernel.started(NO_GATE), false, 'nothing is compiled at the call')
+    await stepUntil(() => kernel.started(NO_GATE), 20, turns, 1)
+    assert.equal(kernel.compact.started(NO_GATE) && kernel.trace.started(NO_GATE), true)
+    assert.ok(kernel.compact.pipeline() && kernel.trace.pipeline())
+  }
+  await ready(kernels.opaque)
+  // The panes' are compiled from the first time they are asked for (`ready` sees them not started), once, over the opaque surface's layouts:
+  // one group 2 and one pair of lists serve both.
+  const front = kernels.front()
+  await ready(front)
+  assert.equal(kernels.front(), front)
+  assert.equal(front.group, kernels.opaque.group)
+  assert.equal(front.compact.list, kernels.opaque.compact.list)
+  assert.equal(front.trace.list, kernels.opaque.trace.list)
 })
 
 test('read before the session’s first image, the stage’s kernels hold no frame: the traced reflections are no image’s to wait for (#1677)', async () => {
   const device = fakeDevice({ limits: { maxStorageBuffersPerShaderStage: 16 } }).device as GPUDevice
-  const kernel = reflectionMeshKernel(device, traceLayouts(device, false), WORD_LIGHT_FORMAT)
+  const kernel = reflectionMeshKernel(device, traceLayouts(device, false), WORD_LIGHT_FORMAT).opaque
   assert.equal(kernel.started(NO_GATE), false, 'compiling')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
   await pipelinesSettled(device)

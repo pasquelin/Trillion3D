@@ -436,6 +436,8 @@ interface TraceRun {
   /** The kernels of the own rays of the blocks on an outline, where the image casts them through that trace (`ownRaysRun`, `hardwareOwnRays`). */
   own: OwnRayStage | undefined
   meshes: MeshStageRun | undefined
+  /** The front surface's meshes' fields stage, the panes' (`reflectionFrontMeshesOf`), where the image runs it. */
+  frontMeshes: MeshStageRun | undefined
   cache: ProbeCacheStage | undefined
   lit: HitShadingRun | undefined
   closures: ClosureInputs | undefined
@@ -484,7 +486,8 @@ function resetLitSides(encoder: GPUCommandEncoder, run: TraceRun) {
 }
 
 /** The kernels `kernels` of the surface `side` over its lists `grids`: the clear of the unused tracing tiles only where its resolve reads a texel of another tile; for the
- *  opaque surface, the probe cache's limits before the screen stage, the meshes' fields stage before the scene stage and the trace through the triangles after it. */
+ *  opaque surface, the probe cache's limits before the screen stage, the meshes' fields stage before the scene stage and the trace through the triangles after it;
+ *  for the front one, its meshes' fields stage before its scene stage where the image runs it (`TraceRun.frontMeshes`). */
 function dispatchSurfaceKernels(
   pass: GPUComputePassEncoder,
   run: TraceRun,
@@ -503,6 +506,8 @@ function dispatchSurfaceKernels(
     if (kernel === 'screen' && opaque) run.cache?.limits(pass, grids.tracing)
     if (kernel === 'scene' && opaque && meshes)
       dispatchReflectionMeshes(pass, groups.opaque, parity, meshes, reflection.grids)
+    if (kernel === 'scene' && !opaque && run.frontMeshes)
+      dispatchReflectionMeshes(pass, groups.front, parity, run.frontMeshes, reflection.front.grids)
     pass.setPipeline(stages[side][kernel])
     pass.setBindGroup(0, groups[side][kernel][parity])
     pass.dispatchWorkgroupsIndirect(grids[LISTS[kernel]], 0)
@@ -700,7 +705,7 @@ function copyUnwrittenClosures(encoder: GPUCommandEncoder, run: TraceRun) {
  * of their own between the clear and the resolve (`encodeOwnRaysPass`, `ownRaysWgsl.ts`), after the answer of the sharp rays has read the hits' records and
  * the hit shading has lit them, each round's hits lit in the round where `lit` runs. With
  * `meshes` (`meshes.ts`) the opaque surface's scene pass starts with the meshes' fields stage over the
- * rays the screen missed. With `cache` (`../probeCache/stage.ts`) the opaque surface's rays are shortened before the screen stage and the ones that met nothing
+ * rays the screen missed, and with `frontMeshes` the front surface's does too, over its own (`reflectionFrontMeshesOf`). With `cache` (`../probeCache/stage.ts`) the opaque surface's rays are shortened before the screen stage and the ones that met nothing
  * within their distance read the probe cache after the scene stage. The history's parity turns every call.
  * With `closures` and the sides of the closures past the first (`TraceResources.closureSides`), each such closure is traced after the opaque surface, by the same
  * kernels over its own textures (a classification, a trace and a resolve for each closure of the overflow region): its flags written first, over its
@@ -726,6 +731,7 @@ export function encodeReflectionTrace(
   cache?: ProbeCacheStage,
   lit?: HitShadingRun,
   closures?: ClosureInputs,
+  frontMeshes?: MeshStageRun,
 ) {
   const run = traceRun
   run.reflection = reflection
@@ -738,6 +744,7 @@ export function encodeReflectionTrace(
   run.grid = grid
   run.reconstruct = reconstruct
   run.meshes = meshes
+  run.frontMeshes = frontMeshes
   run.cache = cache
   run.lit = lit
   run.closures = closures

@@ -104,7 +104,7 @@ export const resolvedBytes = (width: number, height: number) =>
 /** Bytes of a surface's textures over targets of `width × height` pixels: the grid's 8 + 3 · 4 = 20
  *  a texel, a pixel's, the history's 2 · 16 = 32 a pixel, the four tile lists, the marks of the tiles a clear left empty, three words a tile, the list of the rays the screen
  *  missed, 8 a texel at most, and with `meshes` the list of the rays the meshes' fields stage traces, 4 a texel at most, and of the mirror rays, 8. */
-export const gridBytes = (width: number, height: number, meshes = false) => {
+export const gridBytes = (width: number, height: number, meshes = false, triangles = meshes) => {
   const [w, h] = gridExtent(width, height)
   return (
     w * h * (REFLECTION_GRID_TEXEL_BYTES + REFLECTION_RAY_BYTES) +
@@ -113,7 +113,7 @@ export const gridBytes = (width: number, height: number, meshes = false) => {
     2 * listBytes(tilesOf(width, height), 1) +
     tilesOf(width, height) * REFLECTION_EMPTY_LAYERS * texelBytesOf(REFLECTION_EMPTY_FORMAT) +
     listBytes(w * h, REFLECTION_PENDING_WORDS) +
-    listBytes(meshes ? w * h : 1, REFLECTION_PENDING_WORDS) +
+    listBytes(triangles ? w * h : 1, REFLECTION_PENDING_WORDS) +
     (meshes ? listBytes(w * h, 1) : 0)
   )
 }
@@ -321,12 +321,14 @@ class HitKeeping {
 }
 
 /** A surface's lists over a grid of `size` texels and targets of `pixels`, each list's head set to no workgroup, one deep, no entry; every image sets it again
- *  (`resetListIn`, `encodeReflectionTrace`). `meshes` for a surface the meshes' fields stage traces (`createReflectionGrids`). */
+ *  (`resetListIn`, `encodeReflectionTrace`). `meshes` for a surface the meshes' fields stage traces, `triangles` for one whose rays are sent whole to the
+ *  scene's triangles (`createReflectionGrids`). */
 function createGridLists(
   device: GPUDevice,
   size: readonly [number, number],
   pixels: readonly [number, number],
   meshes: boolean,
+  triangles: boolean,
 ) {
   const list = (name: string, entries: number, words = 1) => {
     const made = createList(device, `Trillion3D reflection ${name}`, entries, words)
@@ -343,7 +345,11 @@ function createGridLists(
     /** The rays the screen missed, listed every image (`../../modules/reflections/trace/trace.ts`). */
     pending: list('rays missed', size[0] * size[1], REFLECTION_PENDING_WORDS),
     /** The rays the ray generation sends whole to the scene's triangles, which answer them from their start (`../../modules/reflections/trace/trace.ts`). */
-    triangleRays: list('rays sent whole', meshes ? size[0] * size[1] : 1, REFLECTION_PENDING_WORDS),
+    triangleRays: list(
+      'rays sent whole',
+      triangles ? size[0] * size[1] : 1,
+      REFLECTION_PENDING_WORDS,
+    ),
     /** The rays of `pending` the meshes' fields stage traces, the rank of each in it (`../../modules/reflections/trace/meshes.ts`); only where `meshes`. */
     ...(meshes ? { meshRays: list('rays near the meshes', size[0] * size[1]) } : {}),
   }
@@ -365,17 +371,19 @@ function createGridTextures(
 }
 
 /** A surface's textures and lists over targets of `pixels`, each written by one kernel and read by the
- *  next. `meshes` for a surface the meshes' fields stage traces (the opaque one, a closure past the first): the lists of its rays and of its mirror rays are made for it alone, a list of one standing for the second on the front surface. */
+ *  next. `meshes` for a surface the meshes' fields stage traces (the opaque one, a closure past the first, the front one): the list of its rays is made for it alone;
+ *  `triangles` (as `meshes` unless told) for one whose mirror rays go whole to the scene's triangles, a list of one standing for theirs on the front surface. */
 export function createReflectionGrids(
   device: GPUDevice,
   label: string,
   pixels: [number, number],
   meshes = false,
+  triangles = meshes,
 ) {
   const size = gridExtent(pixels[0], pixels[1])
   const textures = createGridTextures(device, label, size, pixels)
   const views = textures.map((texture) => texture.createView())
-  const lists = createGridLists(device, size, pixels, meshes)
+  const lists = createGridLists(device, size, pixels, meshes, triangles)
   const keeping = new HitKeeping(device, label)
   let empty = createEmptyMarks(device, label, pixels)
   // The resolved pixels the marks tell of (`emptyMarks`): none until the first classification binds them.
