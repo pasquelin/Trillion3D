@@ -215,9 +215,10 @@ test('whatever its scene lived before its code arrived, the session draws the sc
         // Gone, written and back in one turn.
         () => {
           const mesh = standing[drawn(standing)]
-          mesh?.removeFromParent()
-          if (mesh) write([mesh])
-          if (mesh) scene.add(mesh)
+          if (!mesh) return
+          mesh.removeFromParent()
+          write([mesh])
+          scene.add(mesh)
         },
         () => standing[drawn(standing)]?.position.set(random() * 9, 0, 0),
         () => world.refuse(),

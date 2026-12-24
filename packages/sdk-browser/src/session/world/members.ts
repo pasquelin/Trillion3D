@@ -15,9 +15,7 @@ type Members = {
   known: Map<Object3D, readonly Object3D[]>
   meshes: RevisedSet<Mesh>
   models: RevisedSet<LoadedModel>
-  /** The meshes wearing a volume material: voxelised into the fog's volume, drawn as no surface.
-   *  `retyped` holds the members written, or gone and back, since the last `take`: their domain is
-   *  read again there, and those drawn are said `moved`. */
+  /** The meshes wearing a volume material: voxelised into the fog's volume, drawn as no surface. */
   volumes: Set<Mesh>
   /** The meshes wearing a decal material: projected onto the surfaces in their box, drawn as no
    *  surface. */
@@ -25,6 +23,8 @@ type Members = {
   /** The planar reflections, cube captures and fog spheres: nodes the session draws an object of its own for, kept as
    *  they enter and leave, never looked for through the scene. */
   placedObjects: Set<PlacedObject<object>>
+  /** The members written, or gone and back, since the last `take`: their domain is read again
+   *  there, and those drawn are said `moved`. */
   retyped: Set<Mesh>
   /** Raised when a light entered or left: the session's light store is written again. */
   lit: boolean
@@ -174,7 +174,7 @@ function takeMembers(
   // A mesh that left and came back: moved, its row kept.
   const back = added.length && removed.length ? new Set(removed) : undefined
   // A model that left and came back: moved, neither.
-  const moved = entered.length && left.length ? new Set(left) : undefined
+  const backModels = entered.length && left.length ? new Set(left) : undefined
   return {
     added: back ? added.filter((mesh) => !back.has(mesh)) : added,
     moved: back ? taken.moved.concat(added.filter((mesh) => back.has(mesh))) : taken.moved,
@@ -182,7 +182,7 @@ function takeMembers(
     lights: members.lit,
     /** The loaded models that entered and those that left, a model moved neither. */
     models: {
-      added: moved ? entered.filter((model) => !moved.has(model)) : entered,
+      added: backModels ? entered.filter((model) => !backModels.has(model)) : entered,
       removed: left.length ? left.filter((model) => !models.has(model)) : left,
     },
   }
@@ -216,7 +216,8 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     decals,
     placedObjects: members.placedObjects,
     models,
-    /** Whether a `take` would find a change: a parent's children, or a material's domain. */
+    /** Whether a `take` would find a change: a parent's children, or a mesh to read
+     *  again (`retyped`). */
     get pending() {
       return changed.size > 0 || retyped.size > 0
     },

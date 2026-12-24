@@ -122,12 +122,8 @@ test('a scene emptied before the code arrives says once that no mesh is waited f
 })
 
 /** What leaves `scene` and comes back: `mesh` itself, or a group two levels above it. */
-function hung(mesh: ReturnType<typeof box>, deep: boolean) {
-  if (!deep) return mesh
-  const inner = object.group()
-  inner.add(mesh)
-  return object.group().add(inner)
-}
+const hung = (mesh: ReturnType<typeof box>, deep: boolean) =>
+  deep ? object.group().add(object.group().add(mesh)) : mesh
 
 // Mutant: `retype` out of `cameBack` (`members.ts`), red: 1 wide, the geometry it wore before.
 for (const [what, deep] of [
