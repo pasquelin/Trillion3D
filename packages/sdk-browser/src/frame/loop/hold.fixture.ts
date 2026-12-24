@@ -53,6 +53,7 @@ export function settledRt() {
     viewFrames: FRAMES_NOT_DRAWN,
     viewImages: 0,
     frameHeld: false,
+    besideAwaited: false,
     heldEmpty: false,
     heldOn: -1,
     imageAsked: { verdict: -1, because: -1, unsettled: 0, forSlot: false },

@@ -169,6 +169,9 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   /** True when the current image was held and nothing more will be drawn unasked: no CPU step
    *  was executed, and no device answer in flight asks another — targets refused included. */
   frameHeld: boolean
+  /** Whether a view beside the main one is awaited for its light (`../../loop/flightsLeft.ts`), as the last image asked of the main view
+   *  found it: held or not, that image may be drawn once more when it comes. */
+  besideAwaited: boolean
   /** The answer the last frame asked was held on, its index in `DEVICE_ANSWERS`, -1 none
    *  (`deviceAnswering`, `../../loop/deviceAnswer.ts`); a frame held on targets not granted, the
    *  grant it waits for (`targetsAwaitedOn`). */

@@ -81,7 +81,7 @@ async function page(budget: number, { refreshMs, rate } = EVERY_IMAGE) {
       held.images++
       held.submits += submits.length - from
     } else draw(main)
-    const rests = holds && rt.run.frameHeld
+    const rests = holds && rt.run.frameHeld && !rt.run.besideAwaited
     now += refreshMs
     let drawn = false
     if (!capSkips(rate, refreshMs, now - panel.drawnAt)) {

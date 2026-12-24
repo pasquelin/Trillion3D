@@ -9,18 +9,23 @@ function closedPool() {
   const changes = createPoolChanges()
   const waits = createPoolWaits(changes.asked)
   let frame = 0
-  const image = (view: object, moved: boolean, { wanted = true, lost = false } = {}) => {
+  const image = (
+    view: object,
+    moved: boolean,
+    { wanted = true, lost = false, left = false } = {},
+  ) => {
     waits.viewDrawn(view, moved, false)
     if (!wanted) return
     waits.wanted()
     const flight = changes.flight()
     waits.encoded(++frame, changes.take(waits.drawn), true)
+    if (left) waits.viewLeft(view)
     if (lost) flight.settled()
     else flight.submitted()
   }
   const read = (oldest: number, unfilled: number, given: number, late = 0) =>
     waits.read(frame - late, { oldest, unfilled, given })
-  return { waits, image, read, asked: changes.asked }
+  return { waits, image, read, asked: changes.asked, held: () => waits.kept }
 }
 
 // Mutant: a view that no longer wants the pool counted as moving in it (`flownBeside`), red: the still one holds on for ever.
@@ -131,4 +136,21 @@ test('an image lost while the statistics of those before it are in flight leaves
   image(view, false)
   read(Infinity, 0, 7)
   assert.equal(waits.waits(view), false, 'traced: it holds')
+})
+
+// Mutants, each red: a move no pass took left in the waits of a view let go; one owed again since, its last image lost after it was.
+test('the waits keep nothing of a view let go whose move no pass is to take', () => {
+  const { waits, image, read, held } = closedPool()
+  const [other, untaken, lost] = [{}, {}, {}]
+  image(other, false)
+  waits.viewDrawn(untaken, true, false)
+  waits.wanted()
+  assert.equal(held(), 1)
+  waits.viewLeft(untaken)
+  assert.equal(held(), 0, 'its next image enters it again')
+  image(lost, true, { lost: true, left: true })
+  image(other, false)
+  read(Infinity, 0, 6)
+  assert.equal(held(), 0)
+  assert.equal(waits.waits(lost), true, 'the move is still owed')
 })
