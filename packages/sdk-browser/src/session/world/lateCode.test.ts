@@ -187,6 +187,7 @@ test('whatever its scene lived before its code arrived, the session draws the sc
         await turns(Math.floor(random() * 4))
       }
       if (last) {
+        void world.runtime.drawable()
         await until(world.asked)
         world.refuse()
         await turns(20)
