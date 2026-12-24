@@ -88,15 +88,20 @@ test('sharing the world’s probes, the volume marks its own in the very image i
   )
 })
 
+/** A second view drawn over the water while the first looks away, and the count of what is given back. */
+async function besideOverWater(session: Session) {
+  const side = await beside(session)
+  for (let k = 0; k < 3; k++) {
+    renderWebgpuView(session.rt, side, eye(FRONT), 0)
+    await commandsUnder(session, AWAY)
+  }
+  return { side, given: givenBack(session) }
+}
+
 test('a view that stands over the water keeps its probes, however long another looks elsewhere, until it is let go', async () => {
   await over([water], AWAY, async (session) => {
     const { rt } = session,
-      side = await beside(session)
-    for (let k = 0; k < 3; k++) {
-      renderWebgpuView(rt, side, eye(FRONT), 0)
-      await commandsUnder(session, AWAY)
-    }
-    const given = givenBack(session)
+      { side, given } = await besideOverWater(session)
     for (let k = 0; k < LONG; k++) await commandsUnder(session, AWAY)
     await commandsUnder(session, FRONT)
     assert.equal(given.times, 0, 'it stood on them')
@@ -112,12 +117,7 @@ test('a view that stands over the water keeps its probes, however long another l
 test('a view drawn once stands on its probes until the light moves, by however small a step', async () => {
   await over([water], AWAY, async (session) => {
     const { rt } = session,
-      side = await beside(session)
-    for (let k = 0; k < 3; k++) {
-      renderWebgpuView(rt, side, eye(FRONT), 0)
-      await commandsUnder(session, AWAY)
-    }
-    const given = givenBack(session)
+      { given } = await besideOverWater(session)
     for (let k = 1; k <= LONG; k++) {
       rt.lights.store.set(SUN.id, { intensity: SUN.intensity! * 1.2 ** k })
       await commandsUnder(session, AWAY)
