@@ -63,10 +63,10 @@ export const spread = (image: number) => {
   return [(1 - f) * 0.7, f * 0.7, (1 - f) * 0.3, f * 0.3]
 }
 
-/** A still view: `trace` gives the end of the ray `lane` of a probe traced at image `image`; `weights`, those of the four probes a reused
+/** A still view: `trace` gives the end of the ray `lane` of a probe traced at image `image`, `noise` the point of its texel its direction takes; `weights`, those of the four probes a reused
  *  one reads, by image. `run` plays `images` of them, every probe traced once in `period`. */
 export function stillProbes(
-  trace: (lane: number, image: number, probe: number) => Hit,
+  trace: (lane: number, image: number, probe: number, noise: number[]) => Hit,
   weights: (image: number) => number[] = () => [1, 0, 0, 0],
   { guided = false, passes = 1 } = {},
 ) {
@@ -154,7 +154,7 @@ export function stillProbes(
     for (let lane = 0; lane < RAYS; lane++) {
       const at = [lane % SIDE, Math.floor(lane / SIDE)]
       const texel = [atlas[0]! * SIDE + at[0]!, atlas[1]! * SIDE + at[1]!]
-      const hit = trace(lane, image, p)
+      const hit = trace(lane, image, p, noise[p * 2]!)
       imported = hit.word !== undefined
       const end = t.spReusedOr(
         reuse,
