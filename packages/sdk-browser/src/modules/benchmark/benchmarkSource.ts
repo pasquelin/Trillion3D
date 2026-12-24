@@ -27,7 +27,7 @@ export interface HardwareBenchmarkOptions {
 
 /** Where the world's quality finds the benchmark: the result kept for the world's adapter, and a
  *  run, which keeps what it finds — or, asked with `known` (the run `'auto'` makes), measures only
- *  once the world's first image is shown, and nothing where a result is there by then: the one the
+ *  once the world's first image is shown and no compile is in flight on its device, and nothing where a result is there by then: the one the
  *  world knows (`known`), kept or not, the one kept for its adapter, or what the measure of the
  *  adapter it waited for just found on another device. A run that cannot start (the module off,
  *  the world disposed) throws as it is asked: `'auto'` knows then that none measures, before the
@@ -227,9 +227,9 @@ export function benchmarkLife(state: () => ModuleState, disposed: () => boolean)
  * module is off, waits on the measure of its device (`measureOf`, one at a time on an adapter whichever world
  * asks) under the world's own stop, which refuses it at once wherever the measure stands; the
  * measure goes on while another world waits on it, and is stopped once none does. The run
- * `'auto'` makes (`known`) starts once the world's first image is shown (`shown`) and its page is
- * shown: the compiles that image waited for are done, while those asked after it and the
- * streaming's fills may still run beside it. It takes the result the world
+ * `'auto'` makes (`known`) starts once the world's first image is shown, no compile in flight on its
+ * device any more (`shown`: `compilesDone`), and its page is shown: the streaming's fills alone may
+ * still run beside it. It takes the result the world
  * knows by then, else the one kept for the adapter, and measures nothing.
  */
 function pageBenchmark(
