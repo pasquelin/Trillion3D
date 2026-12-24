@@ -21,7 +21,7 @@ import {
 } from '../../../packages/sdk-browser/src/gpu/core/pipelineCache.ts'
 import { sharedGpuDevice } from '../../../packages/sdk-browser/src/gpu/core/sessionHandle.ts'
 import { compactionRule } from '../../../packages/sdk-browser/src/placement/growth/grownCutStart.ts'
-import { gcOf } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
+import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { changed, flatWorld, HELD_LIGHT, settled, type Look } from './appendProof.ts'
@@ -45,8 +45,6 @@ export type Read = {
 
 /** A compaction rule (`compactionRule`). */
 export type Rule = { leftMin: number; perKept: number }
-
-type Metrics = { gpuAllocatedBytes?: number; gpuAllocatedByLabel?: Record<string, number> | null }
 
 /** One round's content: a light of each kind that shines on the box, a sprite, a fog sphere,
  *  a cube capture and another box worn as the first. */
@@ -82,7 +80,7 @@ async function staged(world: ReturnType<typeof flatWorld>['world']) {
 
 /** The rounds drawn under `rule` — the engine's own when none —, until `COMPACTIONS` compactions
  *  alike and `PAST` rounds more, `ROUNDS_MAX` at most: each round's reads, and the device's bytes by
- *  label after each round that compacted, then after the last round. */
+ *  label after each round that compacted. */
 export async function churned(rule?: Rule) {
   const own = { ...compactionRule }
   if (rule) Object.assign(compactionRule, rule)
@@ -95,7 +93,7 @@ export async function churned(rule?: Rule) {
     let image = lit.image
     const device = sessionOf(world).gpuDevice!
     const shared = sharedGpuDevice(device)
-    const engine = (sessionOf(world) as unknown as { engine: { metrics(): Metrics } }).engine
+    const { engine } = sessionOf(world)
     const reads: Read[] = [],
       byLabel: Record<string, number>[] = []
     timer.round()
@@ -109,10 +107,7 @@ export async function churned(rule?: Rule) {
       for (const node of given) world.scene.remove(node)
       image = await settled(world, device, image, LOOK)
       const times = timer.round()
-      for (let turn = 0; turn < 4; turn++) {
-        await new Promise((done) => setTimeout(done, 30))
-        gcOf()()
-      }
+      await collectUntil(() => false, 4, 30)
       const metrics = engine.metrics()
       reads.push({
         gpu: metrics.gpuAllocatedBytes ?? 0,
@@ -121,11 +116,12 @@ export async function churned(rule?: Rule) {
         heap: process.memoryUsage().heapUsed,
         ...times,
       })
-      if (times.compactions) byLabel.push({ ...metrics.gpuAllocatedByLabel })
-      if (times.compactions) alike.set(times.left, (alike.get(times.left) ?? 0) + 1)
+      if (times.compactions) {
+        byLabel.push({ ...metrics.gpuAllocatedByLabel })
+        alike.set(times.left, (alike.get(times.left) ?? 0) + 1)
+      }
       since = [...alike.values()].some((passed) => passed >= COMPACTIONS) ? since + 1 : 0
     }
-    byLabel.push({ ...engine.metrics().gpuAllocatedByLabel })
     return { reads, byLabel, rule: { ...compactionRule } }
   } finally {
     timer.release()

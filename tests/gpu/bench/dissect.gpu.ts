@@ -9,6 +9,7 @@ import test from 'node:test'
 import { setDissect } from '../../../bench/dawn/passes/dissectHooks.ts'
 import { stepsOf, type Variant } from '../../../bench/dawn/passes/dissectReport.ts'
 import { cutsOf, hashOf } from '../../../bench/dawn/passes/shaderCuts.ts'
+import { spread } from '../../../bench/dawn/report/summary.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openBenchDevice } from '../../kit/device/benchDevice.ts'
 import { kernelOn } from '../../kit/device/computeReadback.ts'
@@ -64,9 +65,8 @@ async function play({ gpu, device }: Device, kernel: ReturnType<typeof variantOf
 
 /** A variant's rounds: its fastest one, and the spread of the middle half. */
 function variantFrom(cut: string | null, runs: number[]): Variant {
-  const sorted = [...runs].sort((a, b) => a - b)
-  const quarter = (q: number) => sorted[Math.round(q * (sorted.length - 1))]
-  return { cut, frameMs: sorted[0], passMs: sorted[0], iqrMs: quarter(0.75) - quarter(0.25) }
+  const { min, iqr } = spread(runs)!
+  return { cut, frameMs: min, passMs: min, iqrMs: iqr }
 }
 
 /** The whole shader first and last — how far the machine drifted —, each cut between, in

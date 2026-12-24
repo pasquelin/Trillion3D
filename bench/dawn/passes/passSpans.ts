@@ -41,7 +41,8 @@ const coveredMs = (stretches: readonly (readonly [from: number, to: number])[]) 
  *  less what the passes before it in that order already covered — the engine's own rule
  *  (`packages/sdk-browser/src/diagnostic/time/gpu/sample.ts`), so the bench's shares and the
  *  engine's agree: an overlapped GPU runs passes together, and the earlier one keeps the time. A
- *  pass whose slot holds no stamp of its frame — a zero, or an end before its begin — is left out of the union and says why (`unstamped`). */
+ *  pass whose slot holds no stamp of its frame — a zero, or an end before its begin — is left out of
+ *  the union and says why (`unstamped`). */
 export function readPasses(
   stamps: ArrayLike<bigint>,
   passes: readonly ({ label: string; kind: TimedPass['kind']; at: number } & PassWork)[],
