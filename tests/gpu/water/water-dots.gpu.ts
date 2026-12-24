@@ -7,14 +7,15 @@
 // water or without, and still water over them, that does not ripple, already counted more dots than the dry bank. The scene changed
 // for that alone; the bounds are those written before the first run, the dots of still water held to the same.
 //
-// It was not the reason: apart, the stones are dotted as much, dry and still. Some are drawn with holes, a pixel here and there, even at
-// the display's own size and without a history, as a mesh that arrives is (`loadingDither`). The proof does not hold its bounds while
-// they are counted.
+// It was not the reason: apart, the stones were dotted as much, dry and still. They arrive a few an image after the first one, each
+// through a dither (`loadingDither`), and the images were counted while they did. So the dither is off, and nothing is counted before
+// every stone is there. A third world has its stones move by themselves under still water, held to the same bound of dots.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { soundPageProof, type PageProofResult } from '../../kit/device/enginePageProof.ts'
 import type { Dotted } from './waterDotsPage.ts'
+import { stonesOf } from './waterDotsStones.ts'
 import type { Shown } from './waterTargetSizePage.ts'
 
 /** The most places that alternate under the water, for one on the dry bank and beside: ripples bend straight edges, and show more of them. */
@@ -30,11 +31,12 @@ test('the bed under rippled water is drawn with no more dots than the dry one, a
     'run',
   )) as PageProofResult & { images?: (Dotted & Shown)[] }
   console.log(JSON.stringify(images))
-  assert.equal(images.length, 2)
-  for (const { water, failed, errors, passes, drawn } of images) {
+  assert.equal(images.length, 3)
+  for (const { water, there, failed, errors, passes, drawn } of images) {
     assert.deepEqual([failed ?? null, errors], [null, []], water)
     assert.deepEqual(drawn, [320, 240], `${water}: half the display's side`)
     assert.ok(passes.length, `${water}: the water is drawn`)
+    assert.ok(there >= 2 * stonesOf().length, `${water}: every stone is there: ${there}`)
   }
   const [, still] = images as [Dotted, Dotted]
   for (const { water, wet, dry } of images)
