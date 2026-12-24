@@ -161,7 +161,9 @@ const freeTargets = (targets: WaterTargets, free: (resource: { destroy(): void }
   for (const resource of [sceneColor, sceneDepth, waterDepth, mask, normals, specular])
     free(resource)
   if (sun) free(sun)
-  if (targets.bed) for (const held of [...targets.bed.textures, targets.bed.since]) free(held)
+  if (targets.bed)
+    for (const held of [...targets.bed.textures, targets.bed.movers.texture, targets.bed.since])
+      free(held)
   for (const resource of [
     targets.tileMask,
     targets.tileList,

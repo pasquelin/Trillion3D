@@ -11,6 +11,8 @@ import { DEPTH_FORMAT } from '../../../scene/targetFormats.ts'
 import { bindableBuffer } from '../../../gpu/core/storageBuffer.ts'
 import { WATER_BED_FORMAT } from './waterBedMotionWgsl.ts'
 import { encodeBedMotion } from './waterBedMotion.ts'
+import { encodeWaterMovers } from './waterMovers.ts'
+import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { waterTextures, waterTileBuffers, waterViews } from '../waterTargetResources.ts'
 import { releaseWaterTargets, type WaterTargets } from '../waterTargets.ts'
 import type { WaterFrame } from './waterFrame.ts'
@@ -26,7 +28,8 @@ function bench() {
   const create = device.createTexture.bind(device)
   device.createTexture = (descriptor) => {
     const texture = create(descriptor)
-    if (descriptor.format !== WATER_BED_FORMAT) return texture
+    // The own vectors' texture is a texel while nothing moves.
+    if (descriptor.format !== WATER_BED_FORMAT || texture.width === 1) return texture
     const entry = { destroyed: false }
     made.push(entry)
     const destroy = texture.destroy.bind(texture)
@@ -49,9 +52,12 @@ function bench() {
       displaySize: [2 * WIDTH, 2 * HEIGHT],
       temporal: { frame: { active: true } },
       velocity: {
-        ...{ measured: true, frame: state },
+        ...{ measured: true, movers: false, frame: state },
         uniform: bindableBuffer(device, 'view', TAA_VIEW_BYTES, GPUBufferUsage.UNIFORM),
-        vectors: view(VECTOR_FORMAT, GPUTextureUsage.STORAGE_BINDING),
+        vectors: view(
+          VECTOR_FORMAT,
+          GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+        ),
       },
     },
   }
@@ -67,7 +73,13 @@ function bench() {
     encode()
     await gpu.land()
   }
-  return { ...gpu, rt, frame, made, targets, encode, landed }
+  const steps = new ComputeRun()
+  /** The movers' vectors kept, as the water's velocity asks them. */
+  const movers = () => {
+    encodeWaterMovers(frame as unknown as WaterFrame, steps.begin(frame.encoder))
+    steps.end()
+  }
+  return { ...gpu, movers, rt, frame, made, targets, encode, landed }
 }
 
 test('the bed’s motion is drawn once its program landed, no frame waiting for it, over two textures that take turns', async () => {
@@ -91,6 +103,27 @@ test('the bed’s motion is drawn once its program landed, no frame waiting for 
   assert.equal(made.length, 2)
   releaseWaterTargets({ waterTargets: targets }, device)
   await device.queue.onSubmittedWorkDone()
+})
+
+test('the own vectors are kept, and told to the bed’s motion, in the images where something moves alone', async () => {
+  const { rt, targets, encode, movers, land, landed, compiled } = bench()
+  await landed()
+  const image = () => {
+    movers()
+    encode()
+    rt.run.viewFrames++
+    return [targets.bed!.held[3], targets.bed!.movers.texture.width]
+  }
+  assert.deepEqual(image(), [0, 1])
+  const before = compiled.async
+  assert.deepEqual(image(), [0, 1], 'nothing moves: no program, no memory')
+  assert.equal(compiled.async, before)
+  rt.gpu.velocity.movers = true
+  assert.deepEqual(image(), [0, 1], 'its program compiles')
+  await land()
+  assert.deepEqual(image(), [1, WIDTH])
+  rt.gpu.velocity.movers = false
+  assert.deepEqual(image(), [0, WIDTH], 'nothing moves any more')
 })
 
 test('nothing runs nor is made without a temporal pass, at the display’s size, or where the water draws no vectors', async () => {

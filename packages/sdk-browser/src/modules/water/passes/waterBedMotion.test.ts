@@ -12,6 +12,8 @@ const TEXEL = [16, 14]
 const CENTRE = TEXEL.map((c) => c + 0.5)
 /** The most the vector may be off, render pixels. */
 const NEAR = 0.01
+/** And where the bed moves by itself: its own vector is told at the texel the way ends in, not between two. */
+const NEAR_MOVING = 0.02
 
 const DOWN: BedView = { eye: [0, 2, 0], pitch: Math.PI / 2, normal: [0, 1, 0] }
 const ASLANT: BedView = { ...DOWN, pitch: 0.8 }
@@ -36,6 +38,21 @@ for (const [name, [now, before]] of Object.entries(CASES))
       const want = CENTRE[axis]! - from[axis]!
       assert.ok(Math.abs(moved - want) < NEAR, `axis ${axis}: ${moved}, not ${want}`)
     })
+  })
+
+const MOVED = [0.03, 0, -0.02]
+for (const [name, [now, before]] of Object.entries({
+  ...CASES,
+  'nothing else moving': [ASLANT, ASLANT] as const,
+}))
+  test(`the history of what moves by itself under the water comes from where it was: ${name}`, () => {
+    const was = bedSeen(now, CENTRE, DEPTH, IOR).map((c, i) => c - MOVED[i]!)
+    const from = pixelShowing(before, was, CENTRE, DEPTH, IOR)
+    const motion = bedMotion(now, before, TEXEL, { depth: DEPTH, moved: MOVED })
+    const off = Math.hypot(
+      ...[0, 1].map((axis) => (motion?.pixels[axis] ?? 0) - (CENTRE[axis]! - from[axis]!)),
+    )
+    assert.ok(off < NEAR_MOVING, `${off} pixels off`)
   })
 
 test('the bed is as deep as it is where the bent way ends, whatever lies straight under the texel', () => {

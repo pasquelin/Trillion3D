@@ -1,7 +1,11 @@
 // A bed under water that ripples, drawn at half its display's side while the view turns slowly, shows no more dots than the same bed
 // dry (#1774, `waterDotsPage.ts`): its history follows the bed the water bends the eye to, not the water's surface. And under water
-// that does not ripple, the view standing, the bed shimmers no more than the dry one.
-// The bounds were written before the first run. Without the bed's own vectors the count under water is several times the dry bank's.
+// that does not ripple, the view standing, the bed shows no more dots than the dry one either, and shimmers no more.
+//
+// The stones lie 5 mm at least from the bed and from those beside them, and none overlaps another (`waterDotsStones.ts`). The first
+// scene laid 420 of them over one another, a hundredth of a millimetre apart: two surfaces that near may fight for the depth, with
+// water or without, and still water over them, that does not ripple, already counted more dots than the dry bank. The scene changed
+// for that alone; the bounds are those written before the first run, the dots of still water held to the same.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -28,11 +32,12 @@ test('the bed under rippled water is drawn with no more dots than the dry one, a
     assert.deepEqual(drawn, [320, 240], `${water}: half the display's side`)
     assert.ok(passes.length, `${water}: the water is drawn`)
   }
-  const [rippled, still] = images as [Dotted, Dotted]
-  assert.ok(
-    rippled.wet.dots <= MORE * rippled.dry.dots + BESIDE,
-    `${rippled.wet.dots} places alternate under the water, ${rippled.dry.dots} on the dry bank`,
-  )
+  const [, still] = images as [Dotted, Dotted]
+  for (const { water, wet, dry } of images)
+    assert.ok(
+      wet.dots <= MORE * dry.dots + BESIDE,
+      `${water}: ${wet.dots} places alternate under the water, ${dry.dots} on the dry bank`,
+    )
   assert.ok(
     still.wet.change <= still.dry.change + SHIMMER,
     `a pixel changes by ${still.wet.change} levels an image under still water, ${still.dry.change} on the dry bank`,

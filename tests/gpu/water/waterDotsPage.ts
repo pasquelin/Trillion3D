@@ -7,27 +7,19 @@ import { camera } from '../../../packages/sdk-core/src/world/camera/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
-import { mulberry32 } from '../../../packages/math/src/sequence/random.ts'
 import { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
 import { canvasImage } from '../../kit/device/patternImage.ts'
 import { inTurn } from '../../kit/turns.ts'
 import type { World } from '../world/appendProof.ts'
+import { stonesOf } from './waterDotsStones.ts'
 import { flat, shown } from './waterTargetSizePage.ts'
 
 const CANVAS = [640, 480] as const
 const SCALE = 0.5
 const DEPTH = 0.5
 const PALE = 0.3
-/** The light of the darkest stone and of the palest. */
-const SHADES = [0.04, 0.45] as const
-/** The stones of a side, and where they lie: from the middle out, and along the view. */
-const STONES = 420
-const [ASIDE, ALONG] = [
-  [0.04, 1.3],
-  [-1.3, 0.9],
-] as const
 /** The images drawn before the first counted, those counted, those the histories fill in before one is read, and how many apart those read are. */
 const OPENING = 30
 const IMAGES = 90
@@ -38,8 +30,7 @@ const STEP = 1 / 60
 const TURN = 0.03
 /** The ripples' height, as the slope of the normal. */
 const RIPPLES = 0.1
-/** The sides of the stones, metres, and the eye's height over the bed and its distance from what it looks at. */
-const SIZES = [0.03, 0.09] as const
+/** The eye's height over the bed and its distance from what it looks at, metres. */
 const EYE = [1.25, 1.4] as const
 /** The pixels about the middle, and at the image's edges, left out of both sides. */
 const MIDDLE = 24
@@ -129,25 +120,16 @@ function changeOf(a: ArrayLike<number>, b: ArrayLike<number>, from: number, to: 
 /** Plays `water` in `world` and reads both sides. */
 async function play(world: World, water: Water): Promise<Dotted> {
   const { graph, surface } = rippledWater(water === 'rippled' ? RIPPLES : 0)
-  const random = mulberry32(11)
-  const between = ([low, high]: readonly [number, number]) => low + (high - low) * random()
   const paint = (shade: number) => material.meshBasic({ color: [shade, shade, shade] })
   // The proofs' worlds draw without it.
   world.temporalAntialiasing = true
   world.thinWater = { thinWaterReflection: 'disabled' }
   world.scene.add(light.directional({ intensity: 2, position: [6, 6, 0] }))
   world.scene.add(flat(60, 60, [0, 0, 0], paint(PALE)))
-  for (let k = 0; k < STONES; k++) {
-    const [x, z, wide, long, turn] = [
-      between(ASIDE),
-      between(ALONG),
-      between(SIZES),
-      between(SIZES),
-      between([0, Math.PI]),
-    ]
-    const worn = paint(between(SHADES))
+  for (const { at, size, turn, shade } of stonesOf()) {
+    const worn = paint(shade)
     for (const side of [-1, 1]) {
-      const stone = flat(wide, long, [side * x, 0.002 + k * 1e-5, z], worn)
+      const stone = flat(...size, [side * at[0], at[1], at[2]], worn)
       stone.rotation.z = side * turn
       world.scene.add(stone)
     }

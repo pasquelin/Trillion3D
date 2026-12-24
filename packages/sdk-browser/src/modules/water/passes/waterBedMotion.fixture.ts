@@ -112,6 +112,7 @@ type Run = {
   keptNormal: (n: number[]) => number
   decodeVector: (word: number) => number[]
   hasOwnMotion: (word: number) => boolean
+  encodeOwnVector: (v: number[], own: boolean) => number
 }
 
 /** What the pass is given beside its two images: the water's depth and flag, whether the last normals are held, and what the two
@@ -126,13 +127,15 @@ export interface BedRun {
   /** How much more the surface leans to the right from one texel to the next, and the two images' jitters to the right. */
   readonly curl?: number
   readonly jitters?: readonly [now: number, before: number]
+  /** How far the bed moved by itself since the last image, metres, along the level. */
+  readonly moved?: Vec
 }
 
 /** The motion written at the texel `p` of the image `now` after the image `before`, in pixels; none where the surface's vector
  *  stays. */
 export function bedMotion(now: BedView, before: BedView, p: Vec, run: BedRun, text = PROGRAM) {
   const { depth, flag = FLAG_OF_WATER, held = true, dry = false } = run
-  const { stone = depth, curl = 0, jitters = [0, 0] } = run
+  const { stone = depth, curl = 0, jitters = [0, 0], moved } = run
   const stored: number[][] = []
   const [w, h] = GRID
   const { inverse } = matricesOf(now, now.eye)
@@ -143,6 +146,15 @@ export function bedMotion(now: BedView, before: BedView, p: Vec, run: BedRun, te
   // The normal the texel `c` holds: the surface's where the jitter brings its centre from.
   const leant = (v: BedView, c: Vec, jitter: number) =>
     unit([v.normal[0]! + curl * (c[0]! - p[0]! - jitter), v.normal[1]!, v.normal[2]!])
+  // The vector the velocity stage gave the bed there, before the water covered it: seen straight, the camera's motion in it.
+  const ownAt = (c: Vec) => {
+    const at = [c[0]! + 0.5, c[1]! + 0.5]
+    const from = drawn(
+      before,
+      levelAt(now, at, -depth).map((v, i) => v - (moved?.[i] ?? 0)),
+    ).at
+    return [((at[0]! - from[0]!) * 2) / w, (-(at[1]! - from[1]!) * 2) / h]
+  }
   const scope = {
     view: {
       prevViewProj: new Mat([...last.columns]),
@@ -153,7 +165,8 @@ export function bedMotion(now: BedView, before: BedView, p: Vec, run: BedRun, te
       params: [0, 0, 0, 0],
       draws: [0, stood ? 1 : 0, 0, 0],
     },
-    since: { apart: [jitters[1] - jitters[0], 0], held: held ? 1 : 0 },
+    since: { apart: [jitters[1] - jitters[0], 0], held: held ? 1 : 0, moves: moved ? 1 : 0 },
+    ownVectors: (c: Vec) => [moved ? pass.encodeOwnVector(ownAt(c), true) : 0, 0, 0, 0],
     waterDepth: (c: Vec) => zAt(c, 0),
     opaqueDepth: (c: Vec) => zAt(c, c[0] === p[0] && c[1] === p[1] ? -stone : -depth),
     waterNormals: (c: Vec) => [...leant(now, c, jitters[0]), 0],
@@ -170,7 +183,7 @@ export function bedMotion(now: BedView, before: BedView, p: Vec, run: BedRun, te
   }
   const pass = shaderRun<Run>(
     text,
-    ['waterBedAt', 'keptNormal', 'decodeVector', 'hasOwnMotion'],
+    ['waterBedAt', 'keptNormal', 'decodeVector', 'hasOwnMotion', 'encodeOwnVector'],
     scope,
   )
   pass.waterBedAt([...p])
