@@ -36,6 +36,8 @@
 //                work(MANY) ≤ MANY / REFERENCE · work(REFERENCE), a kind the base world makes none
 //                of held to none, named — the software raster of the small clusters (`clusterDepth`)
 //                among them, should the base world's cubes draw it nowhere (`growthRule.ts`)
+//                (`growthRule.ts`); from one cube to the base world, work(REFERENCE) ≤ REFERENCE ·
+//                work(1), the mechanisms that world opens each held to its own most (`OPENED`)
 //                                                              not verified
 //
 // The worlds are read once; each rule is a test of its own, so a rule that holds stays guarded
@@ -58,7 +60,7 @@ import {
 } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import type { CostReading, State } from './costPage.ts'
 import type { Work } from './passWork.ts'
-import { growthFailures, named } from './growthRule.ts'
+import { growthFailures, named, type Opened } from './growthRule.ts'
 
 /** What follows change, by the kinds of work it makes. */
 const RESTING: readonly { name: string; holds: (work: Work) => boolean }[] = [
@@ -69,6 +71,23 @@ const RESTING: readonly { name: string; holds: (work: Work) => boolean }[] = [
   },
   { name: 'the cluster selection', holds: (w) => w.pass === DAG_SELECTION_PASS },
   { name: "the probe cache's trace", holds: (w) => w.program.includes('CACHE_TRACE') },
+]
+
+/** The kinds of work `REFERENCE` cubes open and one cube makes none of, each with its most: what this
+ *  proof measured there on an Apple GPU, with a margin of a workgroup or two for the few that count
+ *  levels, of none for those that count cubes, which one a cube bounds. */
+const OPENED: readonly Opened[] = [
+  // The placement tree: its leaves and its refit (2 each), its level in the cut (2).
+  { program: 'placement tree leaves main', most: 4 },
+  { program: 'placement tree refit main', most: 4 },
+  { program: 'dagLevel2', most: 4 },
+  // The shadow classes of its groups (64) and of its cells (1).
+  { program: 'pagedShadowDescentGroupClasses', most: 65 },
+  { program: 'pagedShadowDescentCellClasses', most: 4 },
+  // The cubes before others that the software raster draws the occluders' depth of (65).
+  { program: 'clusterDepth', most: 65 },
+  // The world field's pages the moving cubes leave, given back (1).
+  { program: 'returnToFreeList', most: 4 },
 ]
 
 /** The looks at the image's tiles that find where the view probes have content. */
@@ -131,6 +150,22 @@ test(
   WITHIN,
   async () => {
     const { read, many, reference } = await readCubes()
-    assert.deepEqual(growthFailures(read.works, { many, reference }), [])
+    assert.deepEqual(
+      growthFailures(
+        { more: read.works.many, base: read.works.reference },
+        { more: many, base: reference },
+      ),
+      [],
+    )
+  },
+)
+
+test(
+  'no work grows faster than the cubes from one to the base world, but the mechanisms it opens',
+  WITHIN,
+  async () => {
+    const { read, reference } = await readCubes()
+    const works = { more: read.works.reference, base: read.works.one }
+    assert.deepEqual(growthFailures(works, { more: reference, base: 1 }, OPENED), [])
   },
 )
