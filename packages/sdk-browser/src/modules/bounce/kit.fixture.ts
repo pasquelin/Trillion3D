@@ -194,5 +194,6 @@ export {
 export { filterGiProgram } from './translucentBounce/filterWgsl.ts'
 export { integrateGiProgram } from './translucentBounce/integrateWgsl.ts'
 export { MARK_GI_PROGRAM } from './translucentBounce/markWgsl.ts'
+export { volumeRests } from './translucentBounce/rest.ts'
 export { traceGiEntries, traceGiProgram } from './translucentBounce/traceWgsl.ts'
 export { traceGiTrianglesProgram } from './translucentBounce/traceTrianglesWgsl.ts'

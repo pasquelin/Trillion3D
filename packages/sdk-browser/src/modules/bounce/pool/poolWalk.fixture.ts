@@ -1,6 +1,9 @@
 // A pool as the images of several views drive it (`probeEncode.ts`), its card the shipped kernels (`simulatedPool`): the statistics come
 // back when the walk says, an image may be lost or undecided, and a ledger of its own keeps when each probe was traced, for whom.
-import { createBounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
+import {
+  createBounceCascades,
+  type BounceCascades,
+} from '../../../../../sdk-core/src/bounce/cascades.ts'
 import { BOUNCE_SETTINGS } from '../../../../../sdk-core/src/bounce/contracts.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commitSubmitted, dropSubmitted } from '../../../gpu/core/frameRetire.ts'
@@ -65,10 +68,14 @@ function heldMappings(device: GPUDevice) {
 }
 
 /** The probes a card traced, as its slots and its queue say, on the walk's `clock`. */
-function traceLedger(card: ReturnType<typeof simulatedPool>, clock: WalkClock) {
+function traceLedger(
+  card: ReturnType<typeof simulatedPool>,
+  cascades: BounceCascades,
+  clock: WalkClock,
+) {
   const probes = new Map<number, Probe>()
   const slotWord = (slot: number, word: number) => card.slots[slot * POOL_SLOT.words + word]
-  const entryOf = (cell: number[]) => poolEntryOf({ size: SIDE }, 0, cell[0], cell[1], cell[2])
+  const entryOf = (cell: number[]) => poolEntryOf(cascades, 0, cell[0], cell[1], cell[2])
   const at = (cell: number[]) => probes.get((card.table[entryOf(cell)] & 0xffff) - 1)
   /** Why the image `view` just drew may not be held, none where every probe it read is as the last change it depends on left it. */
   const flawOf = (view: WalkView, cells: number[][]) => {
@@ -121,7 +128,7 @@ export async function walkedPool(clock: WalkClock, slots: number) {
   const cascades = { ...createBounceCascades([0, 0, 0, 4, 4, 4], LEVELS), probes: slots }
   const pool = await createBouncePool(device, cascades, parts)
   const card = simulatedPool(cascades, slots)
-  const ledger = traceLedger(card, clock)
+  const ledger = traceLedger(card, cascades, clock)
   const words = (label: string) =>
     new Uint32Array(buffers.find((buffer) => buffer.label?.includes(`pool ${label}`))!.data!.buffer)
   const params = words('parameters'),

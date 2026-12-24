@@ -14,7 +14,7 @@ import { lightingPhase } from '../../../lighting/surfaceAtlas/lighting/phase.ts'
 
 /** The images a cache of probes, or a volume, that is no longer wanted keeps what it made before it gives it back (a camera that is
  *  not a perspective for a moment, a setting turned off and on). */
-const KEEP_IMAGES = 8
+export const KEEP_IMAGES = 8
 
 /**
  * A probe cache of its own beside the world's (the diffuse grid's, the translucent light volume's), kept between two images: its
@@ -128,6 +128,13 @@ export function startHeldProbes(
   })
 }
 
+/** The levels of a held cache set round the eye and its maps made for the image's settings, no pass of them encoded. */
+export const trackHeldProbes = (
+  rt: WebgpuPagesRuntime,
+  probes: GpuBounceProbes,
+  frame: Pick<ProbeFrame, 'viewpoint'>,
+) => probes.track(frame.viewpoint, storedLightExposureOf(rt), bounceHitShadingFollowOf(rt))
+
 /** The probe pass of a held cache in this image: a great change of the lighting (`bounce.historyLost`) discards what it holds, its
  *  levels follow the eye, the cells its surface marks take probes. */
 export function encodeHeldProbes(
@@ -138,18 +145,16 @@ export function encodeHeldProbes(
   frame: ProbeFrame,
 ) {
   if (rt.bounce.historyLost) probes.discard()
-  const exposure = storedLightExposureOf(rt)
-  const followed = bounceHitShadingFollowOf(rt)
-  probes.track(frame.viewpoint, exposure, followed)
+  trackHeldProbes(rt, probes, frame)
   probes.encode(
     encoder,
     frame.viewpoint,
     skyLightReadOf(rt),
     frame.reads,
-    exposure,
+    storedLightExposureOf(rt),
     surface,
     frame.rays,
     frame.forward,
-    followed,
+    bounceHitShadingFollowOf(rt),
   )
 }

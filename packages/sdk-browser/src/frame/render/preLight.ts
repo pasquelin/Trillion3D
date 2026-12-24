@@ -158,6 +158,8 @@ function encodeIndirectLight(
   // Where the view's method is the screen's, the rays march the depth and read the last lit image, in the place of the scene's trace.
   const screen = screenReflectionsAsked(rt, reflects(overrides), !!reflections)
   if (screen) encodeScreenSpaceReflections(rt, device, encoder, cam)
+  // A view that traces none and says what its surfaces reflect instead: a planar reflection's.
+  else if (overrides.environment) overrides.environment(encoder)
   else reflectionsCode(rt)?.traceReflections(rt, encoder, reflections)
   // The planar reflections laid over them, winning over the rest.
   encodePlanarReflections(rt, device, encoder, cam, screen ? 'screen' : reflections && 'scene')

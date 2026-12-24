@@ -23,6 +23,7 @@ import {
   type ImageWait,
 } from './readiness.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
+import { pageFrames } from './frames/pageFrames.ts'
 import { askedRender, worldFrame } from './frames/worldFrame.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
 import { microtaskOnce } from '../../../../sdk-core/src/runtime/microtaskOnce.ts'
@@ -204,6 +205,20 @@ const refused = (inputs: WorldRuntimeParts['inputs']) =>
     () => true,
   )
 
+/** What a world reads of the scene its runtime draws: the chain, the page's lead, the models, the meshes and the assemblies. */
+const sceneReads = ({ contents, state, led }: WorldRuntimeParts) => ({
+  /** The chain its session draws, read from its models at each read (`worldChain`). */
+  chain: worldChain(contents, () => state.explorer !== null),
+  /** Whether the page leads the world's frames (`interactive: false`). */
+  led,
+  /** The loaded models the scene holds now (`world.raycast` names a placement's node by them). */
+  models: contents.loaded,
+  /** The meshes the scene draws now (the grass's undersides read them, `worldParts.ts`). */
+  meshes: contents.meshes,
+  /** The run-time assembly `object` is placed in now (`assemblies/assemblyOf.ts`), or `null`. */
+  assemblyOf: contents.assemblies.of,
+})
+
 /** What a world reads of its runtime. */
 function runtimeHandle(
   parts: WorldRuntimeParts,
@@ -211,7 +226,7 @@ function runtimeHandle(
   { beforeFrame, afterDraw, draw }: ReturnType<typeof worldFrame>,
   { relight, unwatch }: { relight: () => void; unwatch: () => void },
 ) {
-  const { state, contents, track } = parts
+  const { state, track } = parts
   return joined({
     beforeFrame,
     afterDraw,
@@ -243,14 +258,7 @@ function runtimeHandle(
     get explorer() {
       return state.explorer
     },
-    /** The chain its session draws, read from its models at each read (`worldChain`). */
-    chain: worldChain(contents, () => state.explorer !== null),
-    /** The loaded models the scene holds now (`world.raycast` names a placement's node by them). */
-    models: contents.loaded,
-    /** The meshes the scene draws now (the grass's undersides read them, `worldParts.ts`). */
-    meshes: contents.meshes,
-    /** The run-time assembly `object` is placed in now (`assemblies/assemblyOf.ts`), or `null`. */
-    assemblyOf: contents.assemblies.of,
+    ...sceneReads(parts),
     /** Settles once the session reflects every change made so far. */
     settled: () => settledOf(parts, reopens),
     /** Whether the world holds a live session once its opening is through (`openedOf`). */
@@ -261,7 +269,7 @@ function runtimeHandle(
     /** Whether `wait`, its view's pages drawn, still waits on a mesh's hand-over (`handingOf`). */
     handing: (wait: ImageWait) => handingOf(parts, wait),
     /** A frame, `ahead` stepping first: drawn now, or once the world can (`frames/askedFrame.ts`). */
-    render: askedRender(parts, reopens, draw),
+    ...pageFrames(askedRender(parts, reopens, draw)),
     dispose: () => (unwatch(), disposeRuntime(parts)),
   })
 }

@@ -108,6 +108,7 @@ function probeApi(
     viewDrawn: pool.viewDrawn,
     workingFor: pool.workingFor,
     discard: encoder.discard,
+    resume: encoder.resume,
     get working() {
       return encoder.working
     },

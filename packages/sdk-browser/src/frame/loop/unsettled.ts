@@ -143,8 +143,14 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
       : bounce.wanted && !bounce.probes && bounce.pending && !bounce.reason
   )
     mask |= BIT.bounceProbes
-  // The translucent light volume's own cache, and the diffuse grid's, close their series the same way.
-  if (probes && bounce.translucency?.probes?.workingFor(view)) mask |= BIT.bounceProbes
+  // The translucent light volume's own cache closes its series the same way, unless it rests in this view: no image of it works them. The
+  // diffuse grid's too.
+  if (
+    probes &&
+    bounce.translucency?.probes?.workingFor(view) &&
+    !rt.gpu.translucentBounce?.rest?.images
+  )
+    mask |= BIT.bounceProbes
   if (probes && bounce.diffuseGrid?.probes?.workingFor(view)) mask |= BIT.bounceProbes
   // Deformation advances its own temporal history; its answers serve `frame`'s update alone.
   if (vis.deformation?.frame.pending(frame)) mask |= BIT.deforming

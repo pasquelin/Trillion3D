@@ -7,6 +7,7 @@ import type { Engine, EngineContext } from '../session/engine/types.ts'
 import type { MeasuredWorldOptions } from '../session/options.ts'
 import { createExplorerLightApi } from '../api/lightApi.ts'
 import { createExplorerMaterialApi } from '../api/materialApi.ts'
+import { cubeCapturesWanted } from '../modules/cubeCaptures/engine.ts'
 import { createExplorerCubeCaptureApi } from '../api/cubeCaptureApi.ts'
 import { createExplorerRuleApi } from '../api/ruleApi.ts'
 import { createExplorerViewportApi } from '../api/viewportApi.ts'
@@ -29,6 +30,7 @@ export function sessionApis(
     materials: createExplorerMaterialApi({ check, draws: context.draws, engine }),
     captures: createExplorerCubeCaptureApi({
       ...{ check, store: context.sceneCubeCapture, engine },
+      wanted: () => cubeCapturesWanted(context),
     }),
     viewport: createExplorerViewportApi({
       ...{ check, engine, camera, canvas, viewport: context.viewport! },

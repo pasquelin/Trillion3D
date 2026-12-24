@@ -1,12 +1,17 @@
-/** What the world changed since a pool's last pass: the lights (`restart`), the cache discarded (`discard`, a full update), what the
- *  traces read with no restart said (`inputs`). */
-type WorldChange = { restart: boolean; discard: boolean; inputs: boolean }
+/** What the world changed since a pool's last pass: the lights (`restart`), the cache discarded (`discard`, a full update; where the pool
+ *  is worked again after a rest it keeps to the image's budget, `budgeted`), what the traces read with no restart said (`inputs`). */
+type WorldChange = { restart: boolean; discard: boolean; budgeted: boolean; inputs: boolean }
 /** What a view changed since its own last pass in a pool: its eye (`moved`), what it frames about its eye (`turned`). */
 type ViewChange = { moved: boolean; turned: boolean }
 /** A view as a pool's passes know it: what it asks of its next one, and the frame of its last (`poolWaits.ts`), none at zero. */
 export type PoolView = ViewChange & { last: number }
 
-const NONE: Readonly<WorldChange> = { restart: false, discard: false, inputs: false }
+const NONE: Readonly<WorldChange> = {
+  restart: false,
+  discard: false,
+  budgeted: false,
+  inputs: false,
+}
 const KEYS = Object.keys(NONE) as (keyof WorldChange)[]
 const STILL: Readonly<ViewChange> = { moved: false, turned: false }
 
