@@ -10,6 +10,9 @@
 // It was not the reason: apart, the stones were dotted as much, dry and still. They arrive a few an image after the first one, each
 // through a dither (`loadingDither`), and the images were counted while they did. So the dither is off, and nothing is counted before
 // every stone is there. A third world has its stones move by themselves under still water, held to the same bound of dots.
+//
+// It does not hold its bounds yet. With the dry bank clean (49 dots an image), 386 are left under ripples, and 584 under water that does
+// not ripple, where the bed's motion has no part: another defect of the water drawn below its display.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -36,7 +39,9 @@ test('the bed under rippled water is drawn with no more dots than the dry one, a
     assert.deepEqual([failed ?? null, errors], [null, []], water)
     assert.deepEqual(drawn, [320, 240], `${water}: half the display's side`)
     assert.ok(passes.length, `${water}: the water is drawn`)
-    assert.ok(there >= 2 * stonesOf().length, `${water}: every stone is there: ${there}`)
+    // Two stones that move, a side each, are drawn from one page.
+    const pages = stonesOf().length * (water === 'swum' ? 1 : 2)
+    assert.ok(there >= pages, `${water}: every stone is there: ${there}`)
   }
   const [, still] = images as [Dotted, Dotted]
   for (const { water, wet, dry } of images)
