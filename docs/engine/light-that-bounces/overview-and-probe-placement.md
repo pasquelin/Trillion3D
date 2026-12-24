@@ -134,8 +134,9 @@ made for, mismatch = none. View probes find eight probes round a point in it, re
 - A view's flight ends when its light is settled. The view is let go at once when it is released,
   parked, or held without wanting that light (`frame/loop/flightsLeft.ts`): no other view waits
   for it. A view of `world.addView` has a next image until it is removed, however low its
-  `maxFrameRate`: it is never let go between two images, and the loop asks images till its light
-  is settled. A host that calls `Engine.addView` itself says so by `scheduled`; without it, a view
+  `maxFrameRate`: it is never let go between two images, and `frameHeld` is false till its light
+  is settled. The loop has an image at every display tick either way: the views that hold draw
+  nothing in those. A host that calls `Engine.addView` itself says so by `scheduled`; without it, a view
   not drawn for 60 main images is let go. So is a view asked for more than 60 main images whose
   targets the device refuses. What a view let go still owes is drawn when it comes back.
   A still view held on that flight is then drawn once more, for the maps beside the cells its own
