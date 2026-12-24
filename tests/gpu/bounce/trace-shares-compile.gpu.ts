@@ -18,10 +18,16 @@ import { expectGpuErrors } from '../../kit/gpuErrors.ts'
 import type { ProgramText } from './integrateTileCompilePage.ts'
 
 const LEVELS = ['high', 'ultra', 'cinematic'] as const
+const EXTRA = { viewProbeExtraAmbientOcclusion: true }
 const SETTINGS = {
   amortized: { viewProbeAmortizedTracing: true },
   guided: { viewProbeGuidedRays: true },
   both: { viewProbeAmortizedTracing: true, viewProbeGuidedRays: true },
+  'both, extra occlusion': {
+    viewProbeAmortizedTracing: true,
+    viewProbeGuidedRays: true,
+    ...EXTRA,
+  },
 }
 
 const sourcesOf = (viewProbes: (typeof LEVELS)[number], options = {}) =>
@@ -36,7 +42,9 @@ const sourcesOf = (viewProbes: (typeof LEVELS)[number], options = {}) =>
 
 /** The kernels each setting changes, by level: every text its own. */
 const probes: ProgramText[] = LEVELS.flatMap((level) => {
-  const plain = new Set(Object.values(sourcesOf(level)).map(({ code }) => code))
+  const plain = new Set(
+    [{}, EXTRA].flatMap((o) => Object.values(sourcesOf(level, o)).map(({ code }) => code)),
+  )
   return Object.entries(SETTINGS).flatMap(([setting, options]) =>
     Object.entries(sourcesOf(level, options))
       .filter(([, { code }]) => !plain.has(code))
@@ -63,8 +71,8 @@ test('every kernel the probes’ shares change, and the update of one validity t
     entries: ['resolve'],
   }
   const { adapter, verdicts, uncaptured } = await compiled([...probes, oneTap])
-  // Four kernels of the amortized trace, two of the guided rays, five of both, a level.
-  assert.equal(verdicts.length, LEVELS.length * (4 + 2 + 5) + 1)
+  // Four kernels of the amortized trace, five of the guided rays, seven of both, with the extra occlusion or not, a level.
+  assert.equal(verdicts.length, LEVELS.length * (4 + 5 + 7 + 7) + 1)
   for (const { name, errors } of verdicts) assert.deepEqual(errors, [], name)
   assert.deepEqual(uncaptured, [])
   console.log(JSON.stringify({ adapter, programs: verdicts.length }))
