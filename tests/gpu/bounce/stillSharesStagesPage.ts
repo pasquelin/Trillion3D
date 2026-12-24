@@ -2,10 +2,8 @@
 // adaptive probe standing on the far wall, as a mean radiance over the sphere: what its rays traced (with and without the most a ray adds),
 // what the composite gathered (where a texture keeps it), what the filter left; then, on the far wall's pixels, the light integrated this
 // image and the light the history holds.
-import { openWorld } from '../frame/referenceWorld.ts'
-import { heldReading } from '../frame/heldReading.ts'
 import { H, W } from '../frame/referenceReads.ts'
-import { lampWorld, wallRegions } from '../frame/referenceTruth.ts'
+import { wallRegions } from '../frame/referenceTruth.ts'
 import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
 import { VIEW_PROBE_CONSTANTS } from '../../../packages/sdk-core/src/bounce/viewProbeLevels.ts'
 import { unpackLight } from '../../../packages/sdk-browser/src/gpu/core/smallFloatWgsl.ts'
@@ -14,7 +12,7 @@ import { preExposureOf } from '../../../packages/sdk-browser/src/post/exposure/p
 import { equalAreaDecode } from '../../../packages/math/src/wgsl/octahedral.ts'
 import { wgslModule } from '../../../packages/math/src/wgsl/assemble.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
-import { DRAWN, KERNEL } from './stillBounceUnderJitterPage.ts'
+import { drawnStill } from './stillSharesPage.ts'
 
 /** The words a probe reads into: whether it stands on the wall, its place, the stages' lights, the share of its lanes reused. */
 const WORDS = 10
@@ -84,31 +82,24 @@ const WARM = 40
 const READ = 80
 
 async function drawnWith(options: Record<string, unknown>) {
-  const lit = await openWorld(undefined, lampWorld(true), options)
-  const { device, engine, pipeline } = await heldReading(lit, KERNEL)
-  const stages = device.createComputePipeline(
-    autoKernel(device.createShaderModule({ code: STAGES })),
-  )
   const { far } = wallRegions()
-  const lightOf = async (view: GPUTextureView) => {
+  let stages: GPUComputePipeline | undefined
+  const lightOf = async (device: GPUDevice, pipeline: GPUComputePipeline, view: GPUTextureView) => {
     const words = (await computeReadback(device, pipeline, W * H * 4, [W / 8, H / 8], {
       inputs: [view],
       words: 'u32',
     })) as number[]
     return mean(far.map((p) => (words[p] ? mean(unpackLightWord(words[p]!)) : 0)))
   }
-  const reader = await lit.world.diagnostic.time.open({ drawStill: true })
   const probes: number[][][] = [],
     fresh: number[] = [],
     kept: number[] = []
   let shape = ''
-  for (let frame = 0, shown = 0; shown < WARM + READ && frame < 4 * (WARM + READ); frame++) {
-    lit.world.render()
-    await engine.flush({ image: false })
-    if (!DRAWN.has(lit.frames.at(-1)!.shown ?? '') || ++shown <= WARM) continue
-    const rt = lit.runtime()!
+  const still = await drawnStill(options, { warm: WARM, read: READ }, async (reading, rt) => {
+    const { device, pipeline } = reading
     const { viewProbes: v } = rt.gpu
-    if (!v?.indirect || !v.image) continue
+    if (!v?.indirect || !v.image) return
+    stages ??= device.createComputePipeline(autoKernel(device.createShaderModule({ code: STAGES })))
     const { resources: r, image: g } = v
     const cap = Number(options.viewProbeMaxRayIntensity ?? 10) / preExposureOf(rt).exposure
     const exact = !!options.viewProbeExactMode
@@ -135,15 +126,14 @@ async function drawnWith(options: Record<string, unknown>) {
       words.slice(i * WORDS, (i + 1) * WORDS),
     )
     probes.push(rows.filter((row) => row[0]! > 0))
-    fresh.push(await lightOf(r.integrated))
-    kept.push(await lightOf(v.indirect))
-  }
-  reader.close()
-  lit.close()
+    fresh.push(await lightOf(device, pipeline, r.integrated))
+    kept.push(await lightOf(device, pipeline, v.indirect))
+  })
   const half = kept.length >> 1
   const all = probes.flat()
   const of = (k: number) => mean(all.map((row) => row[k]!))
   return {
+    still,
     shape,
     frames: kept.length,
     standing: all.length / probes.length,
