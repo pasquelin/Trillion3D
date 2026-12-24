@@ -367,6 +367,10 @@ export const screenSpaceExposure = (
   weight: 1 / now,
 })
 
+/** Where a view of `width` × `height` pixels, held whole from its corner, reads its reduced colour chain. */
+const reducedChain = (width: number, height: number) =>
+  reducedColorScaleBias([width, height], [width, height], [0, 0], reducedColorSize(width, height))
+
 /** The fields of the view uniform of this image: the matrices, the sizes of the chain, the frame, the reflections' parameters and the temporal filter's jitter. */
 function viewFields(
   rt: WebgpuPagesRuntime,
@@ -389,12 +393,7 @@ function viewFields(
   const turn = screenReflectionTurn(!!taa?.active, taa?.sample ?? 0, noiseFrame(rt))
   const jitter = frame.jitter ?? [0, 0]
   const exposure = screenSpaceExposure(preExposureOf(rt), lastHeld.preExposure)
-  const chain = reducedColorScaleBias(
-    [width, height],
-    [width, height],
-    [0, 0],
-    reducedColorSize(width, height),
-  )
+  const chain = reducedChain(width, height)
   return {
     worldToClip: vp,
     clipToWorld,

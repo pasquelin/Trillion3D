@@ -265,6 +265,39 @@ export const heldOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>): Held => {
   return state
 }
 
+/** Writes the limits of the reuse over space, of the upsampling, of the accumulation and of the blurs in the first rays' slot (`writeCommon`),
+ *  `rw` the reduced image's width. */
+function writeFilters(floats: Float32Array, values: ReservoirValues, rw: number) {
+  const slot = PARAM_SLOT.rays
+  let at = wordOf(slot, 'spatial')
+  floats[at] = values.resampledGatherSpatialResamplingKernelRadius * rw
+  floats[at + 1] = values.resampledGatherSpatialResamplingOcclusionScreenTraceDistance
+  floats[at + 2] = values.resampledGatherSpatialResamplingNumSamples
+  floats[at + 3] = 0
+  at = wordOf(slot, 'upsample')
+  floats[at] = UPSAMPLE_METHODS.indexOf(values.resampledGatherUpsampleMethod)
+  floats[at + 1] = values.resampledGatherUpsampleKernelSize
+  floats[at + 2] = values.resampledGatherUpsampleNumSamples
+  // The passthrough computes no variance of its own: only the disocclusions the accumulation finds are blurred.
+  floats[at + 3] = values.resampledGatherBilateralFilter ? 1 : 0
+  const speed = 1 / Math.sqrt(clamp(values.viewProbeUpdateSpeed, 0.5, 8))
+  at = wordOf(slot, 'accumulate')
+  floats[at] = Math.max(1, Math.round(values.resampledGatherTemporalMaxFramesAccumulated * speed))
+  floats[at + 1] = values.resampledGatherTemporalDistanceThreshold
+  floats[at + 2] = 0
+  floats[at + 3] = 0
+  at = wordOf(slot, 'bilateral')
+  floats[at] = values.resampledGatherBilateralFilterSpatialKernelRadius
+  floats[at + 1] = values.resampledGatherBilateralFilterNumSamples
+  floats[at + 2] = values.resampledGatherBilateralFilterDepthWeightScale
+  floats[at + 3] = values.resampledGatherBilateralFilterNormalAngleThresholdScale
+  at = wordOf(slot, 'strong')
+  floats[at] = values.resampledGatherBilateralFilterStrongBlurVarianceThreshold
+  floats[at + 1] = 0
+  floats[at + 2] = 0
+  floats[at + 3] = 0
+}
+
 /**
  * Writes the fields every dispatch's slot shares in the slot of the first rays, the one every image dispatches, which the other slots the
  * image dispatches copy (`copyCommon`): the reservoir view, the image, the exposure, the limits, the imprints' sampling, the sky light that leaks;
@@ -308,33 +341,7 @@ function writeCommon(
   floats[at + 1] = Math.cos(values.resampledGatherResamplingAngleThreshold * DEG2RAD)
   floats[at + 2] = 0
   floats[at + 3] = 0
-  at = wordOf(slot, 'spatial')
-  floats[at] = values.resampledGatherSpatialResamplingKernelRadius * rw
-  floats[at + 1] = values.resampledGatherSpatialResamplingOcclusionScreenTraceDistance
-  floats[at + 2] = values.resampledGatherSpatialResamplingNumSamples
-  floats[at + 3] = 0
-  at = wordOf(slot, 'upsample')
-  floats[at] = UPSAMPLE_METHODS.indexOf(values.resampledGatherUpsampleMethod)
-  floats[at + 1] = values.resampledGatherUpsampleKernelSize
-  floats[at + 2] = values.resampledGatherUpsampleNumSamples
-  // The passthrough computes no variance of its own: only the disocclusions the accumulation finds are blurred.
-  floats[at + 3] = values.resampledGatherBilateralFilter ? 1 : 0
-  const speed = 1 / Math.sqrt(clamp(values.viewProbeUpdateSpeed, 0.5, 8))
-  at = wordOf(slot, 'accumulate')
-  floats[at] = Math.max(1, Math.round(values.resampledGatherTemporalMaxFramesAccumulated * speed))
-  floats[at + 1] = values.resampledGatherTemporalDistanceThreshold
-  floats[at + 2] = 0
-  floats[at + 3] = 0
-  at = wordOf(slot, 'bilateral')
-  floats[at] = values.resampledGatherBilateralFilterSpatialKernelRadius
-  floats[at + 1] = values.resampledGatherBilateralFilterNumSamples
-  floats[at + 2] = values.resampledGatherBilateralFilterDepthWeightScale
-  floats[at + 3] = values.resampledGatherBilateralFilterNormalAngleThresholdScale
-  at = wordOf(slot, 'strong')
-  floats[at] = values.resampledGatherBilateralFilterStrongBlurVarianceThreshold
-  floats[at + 1] = 0
-  floats[at + 2] = 0
-  floats[at + 3] = 0
+  writeFilters(floats, values, rw)
   at = wordOf(slot, 'trace')
   floats[at] = rays.depthBias
   floats[at + 1] = rays.minHitDistance
