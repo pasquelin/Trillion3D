@@ -355,7 +355,7 @@ const reflectionFields = (
  * indirect light and the denoiser's history — is held under the image's pre-exposure `now`, as the view probes keep theirs, so that their half
  * floats neither clip a bright light nor lose a dark one's precision. `held`, what the held lit image's light (under its own pre-exposure
  * `heldUnder`) is multiplied by to be this image's; `history`, what the histories written at the image before (`previous`) are; `weight`, the
- * scale of the temporal filter's luma weight, which weighs the light as the scene's (its pre-exposure taken out), as before it was kept so.
+ * scale of the temporal filter's luma weight, which weighs the light as the scene's (its pre-exposure taken out).
  */
 export const screenSpaceExposure = (
   { now, previous }: { now: number; previous: number },
@@ -645,9 +645,7 @@ export function screenIndirectAsked(rt: WebgpuPagesRuntime, sceneOn: boolean) {
  * Traces the screen indirect light of this image (the last lit image reduced, then the rays) and returns its output (`ScreenIndirectOutput`). The
  * reduction places the last image's light by the depth that image showed: the one the scene's reflection trace kept (`ScreenReflection.depthView`)
  * where it ran in that image (`ReflectionFrame.depthKept`), else the one these traces keep of every image they run in (`encodeDenoiseKeep`); where
- * neither holds it, this image's own, as the scene's trace reads where it holds none (`reflectionKeptDepth`, `past.ts`). Never the scene trace's
- * depth of an image long gone: a view whose reflections are the screen's too traces the scene at its first image alone, and a camera that moved
- * since would place the last image's light against the first image's view for as long as it stands.
+ * neither holds it, this image's own, as the scene's trace reads where it holds none (`reflectionKeptDepth`, `past.ts`).
  */
 export function encodeScreenSpaceIndirect(
   rt: WebgpuPagesRuntime,
@@ -660,20 +658,20 @@ export function encodeScreenSpaceIndirect(
   const meta = (state.denoise.meta ??= createDenoiseMeta(device, targets.width, targets.height))
   const image = rt.run.viewImages
   const kept = reflection.frame.depthKept ? reflection.depthView : keptDepthBefore(meta, image)
+  const { diffuseView, occlusionView } = targets.indirectTargets()
   // This image's surface, kept for the next image's reduction and accumulation (the denoiser's own keep then finds it done).
   const own = encodeDenoiseKeep(
     device,
     encoder,
     meta,
     inputs,
-    targets.indirectTargets().diffuseView,
+    diffuseView,
     image,
     targets.width,
     targets.height,
   )
   encodeReducedColor(device, encoder, targets, inputs, reflection.lit.image.view, kept ?? own)
   encodeScreenDiffuse(device, encoder, targets, inputs, values.screenGiLevel)
-  const { diffuseView, occlusionView } = targets.indirectTargets()
   stampScreenHistory(rt, 'indirect', screenIndirectHistoryMost(values))
   const size = [
     ceilDiv(targets.width, targets.ratio),
