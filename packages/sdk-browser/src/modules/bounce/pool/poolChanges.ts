@@ -1,12 +1,13 @@
 /** What the world changed since a pool's last pass: the lights (`restart`), the cache discarded (`discard`, a full update; where the pool
  *  is worked again after a rest it keeps to the image's budget, `budgeted`; where every image is one by a setting, `forced`, it says nothing of the light), what the traces read with no
- *  restart said (`inputs`). */
+ *  restart said (`inputs`), and that they settle by themselves, image after image (`settling`): traced again, waited for by no view. */
 type WorldChange = {
   restart: boolean
   discard: boolean
   budgeted: boolean
   forced: boolean
   inputs: boolean
+  settling: boolean
 }
 /** What a view changed since its own last pass in a pool: its eye (`moved`), what it frames about its eye (`turned`). */
 type ViewChange = { moved: boolean; turned: boolean }
@@ -19,6 +20,7 @@ const NONE: Readonly<WorldChange> = {
   budgeted: false,
   forced: false,
   inputs: false,
+  settling: false,
 }
 const KEYS = Object.keys(NONE) as (keyof WorldChange)[]
 const STILL: Readonly<ViewChange> = { moved: false, turned: false }

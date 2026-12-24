@@ -325,7 +325,7 @@ function createPoolParams(device: GPUDevice, buffer: GPUBuffer, adaptive: boolea
     words[P.markDownsample] = work.markDownsample
     words[P.markDownsample + 1] = work.interpolateDownsample
     words[P.adaptive] = adaptive ? 1 : 0
-    words[P.inputsMoved] = change.inputs || change.moved ? 1 : 0
+    words[P.inputsMoved] = change.inputs || change.settling || change.moved ? 1 : 0
     words[P.viewTurned] = change.turned ? 1 : 0
     floats[P.distances] = work.downsampleSq
     floats[P.distances + 1] = work.supersampleSq
@@ -565,6 +565,22 @@ function poolPasses(kit: PoolKit) {
   }
 }
 
+/** What tells the pool of what its probes' traces read (`BouncePool.inputsMoved`, `BouncePool.inputsSettling`). */
+function poolInputs(kit: PoolKit) {
+  return {
+    /** What the probes' traces read moved, with no restart said — the surface atlas following what landed, a field built, a page of
+     *  geometry, a material, the world's time —: the next pass traces every probe again, twice (`judgeMoves`). */
+    inputsMoved() {
+      kit.changes.asked.inputs = true
+    },
+    /** What the traces read settles by itself in this image, the surface atlas at work: the next pass traces every probe again, so the atlas,
+     *  which reads the probes' light back, settles on theirs; no image is asked for it, the atlas settling faster on a still view. */
+    inputsSettling() {
+      kit.changes.asked.settling = true
+    },
+  }
+}
+
 /** What has the pool give its probes back (`BouncePool.discard`, `BouncePool.resume`). */
 function poolDiscards(kit: PoolKit) {
   return {
@@ -621,11 +637,7 @@ export async function createBouncePool(
     restart() {
       kit.changes.asked.restart = true
     },
-    /** What the probes' traces read moved, with no restart said — the surface atlas following what landed, a field built, a page of
-     *  geometry, a material, the world's time —: the next pass traces every probe again, twice (`judgeMoves`). */
-    inputsMoved() {
-      kit.changes.asked.inputs = true
-    },
+    ...poolInputs(kit),
     /** The view `view` (`viewKey`) is drawn, told at each image, before what moved: `moved`, its eye since its own last image — the
      *  traces are cut for it, so the next pass traces every probe again, for that view alone to wait for —; `turned`, what it frames,
      *  about its eye: nothing is traced again, and the probes it read before are kept as any probe nothing reads (`readAtRest`). */
