@@ -1,7 +1,7 @@
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 import { MOVE_MOVING, MOVE_NONE, MOVE_PROMOTED } from '../../../placement/update.ts'
 import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
-import { MOBILITY_CACHE_STATIC } from '../mobilityBits.ts'
+import { MOBILITY_CACHE_STATIC, MOBILITY_SHADOWLESS } from '../mobilityBits.ts'
 import { holdsPose, promoteRank, touchRank, type MobilityState } from './mobilityState.ts'
 
 /**
@@ -21,7 +21,7 @@ export function moveRank(
   if (rank < 0 || rank >= s.count) return MOVE_PROMOTED
   if (!forced && holdsPose(s, rank, world)) return MOVE_NONE
   s.poses.set(world, rank * 16)
-  s.lastMoved[rank] = s.frame
+  noteMove(s, rank)
   if (s.moving[rank]) return MOVE_MOVING
   promoteRank(s, rank)
   return MOVE_PROMOTED
@@ -34,7 +34,7 @@ export function moveRank(
  */
 export function invalidateRank(s: MobilityState, rank: number) {
   if (rank < 0 || rank >= s.count || s.words[rank] & MOBILITY_CACHE_STATIC) return false
-  s.lastMoved[rank] = s.frame
+  noteMove(s, rank)
   if (s.moving[rank]) return false
   promoteRank(s, rank)
   return true
@@ -56,6 +56,13 @@ export function followLead(s: MobilityState, rank: number, lead: number) {
   if (!(rank < s.count && s.moving[rank])) s.leadMoving[lead] = 0
 }
 
+/** Placement `rank` moved at this frame: its age begins again, and the moves count it unless it casts no shadow. One that pins its
+ *  shadows counts too: drawn anew at each image, no cache pins them. */
+function noteMove(s: MobilityState, rank: number) {
+  s.lastMoved[rank] = s.frame
+  if (!(s.words[rank] & MOBILITY_SHADOWLESS)) s.moves++
+}
+
 /** The per-slot arrays hold `size` slots, the ones they held kept. */
 function growSlots(s: MobilityState, size: number) {
   s.leadMoved = resized(s.leadMoved, size)
@@ -71,6 +78,7 @@ function growSlots(s: MobilityState, size: number) {
 export function moveLeadSlot(s: MobilityState, lead: number, ranks: readonly number[]) {
   if (lead < 0 || lead >= s.leadMoved.length) return MOVE_PROMOTED
   s.leadMoved[lead] = s.frame
+  s.moves++
   if (s.leadMoving[lead]) return MOVE_MOVING
   let promoted = false
   for (const rank of ranks) {

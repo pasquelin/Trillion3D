@@ -1,3 +1,4 @@
+import { IMAGE_CAUSES } from './imageCauses.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { ViewHold } from '../view/viewRevision.ts'
 import { createEngineCamera } from '../../camera/engineCamera.ts'
@@ -65,6 +66,7 @@ function sceneSteps(core: GateState) {
 export function createFrameGateCore(holdValues: number, why?: WhyRecord) {
   const core = gateState(holdValues, why)
   const { revisions } = core
+  let imageResources = 0
   const gate = joined({
     revisions,
     /** The world's record of why each image was drawn or held, which the hold writes
@@ -88,8 +90,13 @@ export function createFrameGateCore(holdValues: number, why?: WhyRecord) {
       return core.pixelError
     },
     ...sceneSteps(core),
+    /** The changes of the resources that no ray of the bounce's probes meets (`IMAGE_CAUSES`), among all `revisions.resources` counts. */
+    get imageResources() {
+      return imageResources
+    },
     resourcesChanged(cause: number) {
       revisions.resources++
+      if (IMAGE_CAUSES.has(cause)) imageResources++
       stampCause(why, cause)
     },
     /** The drawn view's target will no longer carry its held frame, or a view drawn aside's,

@@ -10,6 +10,7 @@ import { createPagedShadowViewSettles } from '../backend/state/pagedShadowSettle
 import { servedFamily } from '../slots/passSlot.fixture.ts'
 import { bounceSlotCode as passSlot } from '../../modules/bounce/kit.fixture.ts'
 import { atImage } from './imageCount.fixture.ts'
+import { casterMovesSeen, castersSettling } from '../prepare/castersSettling.ts'
 
 /** The bounce's code arrived, as a session's preparation has it: the view probes' convergence is
  *  its to answer (`passSlot.settling`), read through its row of the pass slots. */
@@ -46,9 +47,9 @@ test('probes still converging keep the frame drawn, a closed series lets it hold
   // The session's bounce state, the host's word on: the image's word read from it as the frame reads it.
   const rt = sessionBounce(settledRt(), true)
   type Probes = NonNullable<typeof rt.bounce.probes>
-  rt.bounce.probes = { working: true } as unknown as Probes
+  rt.bounce.probes = { workingFor: () => true } as unknown as Probes
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
-  rt.bounce.probes = { working: false } as unknown as Probes
+  rt.bounce.probes = { workingFor: () => false } as unknown as Probes
   assert.equal(unsettledMask(rt), 0, 'a converged series is a steady state')
 })
 
@@ -56,8 +57,8 @@ test('probes a view does not work keep no frame drawn: no image of it would clos
   // The session's bounce state, the host's word on: the image's word read from it as the frame reads it.
   const rt = sessionBounce(settledRt(), true)
   type Probes = NonNullable<typeof rt.bounce.probes>
-  rt.bounce.probes = { working: true } as unknown as Probes
-  ;(rt.bounce as { translucency?: unknown }).translucency = { probes: { working: true } }
+  rt.bounce.probes = { workingFor: () => true } as unknown as Probes
+  ;(rt.bounce as { translucency?: unknown }).translucency = { probes: { workingFor: () => true } }
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
   const lighting = (on: boolean) => {
     rt.views.active = {
@@ -184,9 +185,22 @@ test('a caster that moved keeps only an image that ages it: no lamp left or a vi
 test('a diffuse grid whose series is open keeps the frame drawn, a closed one lets it hold', () => {
   const rt = sessionBounce(settledRt(), true)
   type Probes = NonNullable<typeof rt.bounce.probes>
-  rt.bounce.probes = { working: false } as unknown as Probes
-  ;(rt.bounce as { diffuseGrid?: unknown }).diffuseGrid = { probes: { working: true } }
+  rt.bounce.probes = { workingFor: () => false } as unknown as Probes
+  ;(rt.bounce as { diffuseGrid?: unknown }).diffuseGrid = { probes: { workingFor: () => true } }
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
-  ;(rt.bounce as { diffuseGrid?: unknown }).diffuseGrid = { probes: { working: false } }
+  ;(rt.bounce as { diffuseGrid?: unknown }).diffuseGrid = { probes: { workingFor: () => false } }
   assert.equal(unsettledMask(rt), 0)
+})
+
+// Mutant: `casterMovesSeen` read behind the cache's word as `castersSettling` is, red: with `shadowCache` off, no image tells the probes.
+test('with no shadow cache, a caster that moved keeps no image drawn, and the probes are told of its move', () => {
+  const { rt, moved } = casterRt()
+  rt.lights.pagedShadow!.state.cache.acceptsInvalidations = () => false
+  const before = casterMovesSeen(rt)
+  assert.ok(before >= 0, 'an image that draws shadows')
+  moved()
+  assert.equal(castersSettling(rt), false, 'nothing cached, nothing waits')
+  assert.notEqual(casterMovesSeen(rt), before)
+  ;(rt.lights.store as { count: number }).count = 0
+  assert.equal(casterMovesSeen(rt), -1, 'no lamp, no shadow')
 })

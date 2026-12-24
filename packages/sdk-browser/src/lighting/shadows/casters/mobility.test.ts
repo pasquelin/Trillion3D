@@ -175,3 +175,20 @@ test('a mover that casts no shadow, or pins its shadows, keeps no image drawn wh
   write()
   assert.equal(mobility.settling, true, 'it casts again while it moves')
 })
+
+// Mutant: the moves of a shadowless placement counted, red; those of a deformed one (`forced`) or of a slot's followers not, red.
+test('each move of a caster is counted, whatever caches its shadow; a shadowless one’s never', () => {
+  const mobility = createShadowMobility()
+  const origin = new Float64Array(16)
+  mobility.ensure(2, () => origin)
+  mobility.writeRoots(() => {}, { castFlags: (rank) => (rank ? 0 : MOBILITY_SHADOWLESS) })
+  mobility.move(0, origin, true)
+  assert.equal(mobility.casterMoves, 0, 'it casts no shadow')
+  mobility.move(1, origin)
+  assert.equal(mobility.casterMoves, 0, 'posed where it stands')
+  mobility.move(1, origin, true)
+  mobility.invalidate(1)
+  mobility.follow(1, 0)
+  mobility.moveLead(0, [1])
+  assert.equal(mobility.casterMoves, 3)
+})

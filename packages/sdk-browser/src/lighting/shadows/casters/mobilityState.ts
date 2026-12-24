@@ -40,6 +40,8 @@ export function createMobilityState() {
     count: 0,
     moving: new Uint8Array(0),
     lastMoved: new Uint32Array(0),
+    /** The moves of the shadow casters since the state was made: another count, and a shadow moved, whether or not a cache holds it. */
+    moves: 0,
     frame: 0,
     movingList: [] as number[],
     changed: createChangedRuns(),

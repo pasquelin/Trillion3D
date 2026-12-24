@@ -5,6 +5,7 @@ export type ProbeInputs = {
   pages: number
   waiting: boolean
   busy: boolean
+  casters: number
 }
 
 /** What no image has left yet: the first image is a move. */
@@ -14,4 +15,5 @@ export const newProbeInputs = (): ProbeInputs => ({
   pages: -1,
   waiting: false,
   busy: false,
+  casters: -1,
 })
