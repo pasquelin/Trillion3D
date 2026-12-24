@@ -2,6 +2,7 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../host/families.ts'
 import type { Batch } from './batches.ts'
+import type { Stands } from './poses/drawnFrom.ts'
 import type { ModelSession } from './models/modelJoin.ts'
 import type { Parts } from './assemblies/assemblyState.ts'
 import type { createWorldAssemblies } from './assemblies/assemblies.ts'
@@ -87,7 +88,7 @@ export function worldAssemblies(parts: Parts, family: AssembliesFamily = familie
     /** `node` moved, hid, showed or changed how it casts (`Assemblies.moved`). */
     moved: (node: Object3D) => held.made?.moved(node),
     /** `mesh` left and came back (`Assemblies.back`). */
-    back: (mesh: Mesh, stood?: number) => held.made?.back(mesh, stood),
+    back: (mesh: Mesh, stands: Stands) => held.made?.back(mesh, stands),
     /** The run-time assembly `object` is placed in now (`Assemblies.of`): `null` before the code
      *  arrived, no placement having joined one. */
     of: (object: Object3D) => held.made?.of(object) ?? null,

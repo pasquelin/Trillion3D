@@ -69,7 +69,6 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
       lights.structure()
       schedule()
     },
-    left: (node: Object3D) => contents.left(node),
     entered: (node: Object3D) => enteredNode(parts, node),
     // A mesh's row carries the flag, written as a pose is; a light's is written with the lights.
     shadow(node: Object3D) {

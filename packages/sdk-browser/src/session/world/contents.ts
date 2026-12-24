@@ -27,7 +27,7 @@ import { leave, settle, waits, type Arrival, type Leavings } from './leaving.ts'
 import type { Walks } from './models/modelArrivalCode.ts'
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import { msOn } from './quietWindow.ts'
-import { createReturns } from './returns.ts'
+import { entered } from './returns.ts'
 import {
   noticeFolds,
   noticeNotDrawn,
@@ -66,7 +66,6 @@ export const createWorldContents = (
 export function contentsOn(held: HeldContents) {
   const state = newContentsState(held)
   const { materials, members, stale } = state
-  const returns = createReturns(state)
   return joined(
     {
       ...contentsTables(state),
@@ -94,10 +93,9 @@ export function contentsOn(held: HeldContents) {
       opened: OPENED,
       /** `parent`'s children changed: read at the next resolve. */
       changed: members.changed,
-      /** A node leaves the scene, or entered it (`SceneLink`): one back as it left keeps its rows
+      /** A node entered the scene (`SceneLink`): one back as it is drawn keeps its rows
        *  (`returns.ts`). */
-      left: returns.left,
-      entered: returns.entered,
+      entered: (node: Object3D) => entered(state, node),
       /** Whether the session draws `model`: joined and shown (`ModelJoins.shown`). */
       modelDrawn: (model: object) => state.joins.shown(model as LoadedModel),
       /** Settles once the batches and models handed to the session have been taken or refused. */

@@ -46,3 +46,26 @@ test('meshes gone and back as they stood each frame leave their merged cell as i
   await cell.merged('the cell merged again, the mesh back elsewhere')
   assert.notDeepEqual(cell.mergedKeys(), before[1])
 })
+
+// Mutant: `Joined.world` read again out of `back` (`assemblies.ts`), red: undone each time.
+test('a mesh whose shadow is written while away undoes its cell once, as in the scene', async (t) => {
+  const { world, meshes, frame, ...cell } = await remergingCell(t)
+  const state = () => [cell.mergedLive(), cell.mergedKeys(), cell.counts().joins]
+  // Its cell is merged without it from then on.
+  const flip = async () => {
+    world.scene.remove(meshes[1])
+    meshes[1].castShadow = !meshes[1].castShadow
+    world.scene.add(meshes[1])
+    await frame()
+    const at = state()
+    await cell.settled('its shadow written')
+    return [at, state()]
+  }
+  await flip()
+  await flip()
+  meshes[0].position.x -= 0.01
+  await cell.settled('the cell merged again for another')
+  const once = state()
+  assert.deepEqual(once[0], [true])
+  for (let k = 0; k < 3; k++) assert.deepEqual(await flip(), [once, once], `flip ${k}`)
+})

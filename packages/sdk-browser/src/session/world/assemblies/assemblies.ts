@@ -19,6 +19,7 @@ import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { ModelSession } from '../models/modelJoin.ts'
 import type { Batch } from '../batches.ts'
+import type { Stands } from '../poses/drawnFrom.ts'
 import { assemblyGroup, type Joined } from './cells.ts'
 import { Waiting } from './waiting.ts'
 import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
@@ -174,16 +175,14 @@ function movedOne(state: AssemblyState, mesh: Mesh, t: number) {
   return true
 }
 
-/** `mesh` left the scene and came back, none under it told: as it stood when its world's version was
- *  `stood`, it keeps its place in its cell, at the version its return gave it; else it moved. */
-function back(state: AssemblyState, mesh: Mesh, stood?: number) {
+/** `mesh` left the scene and came back, none under it told, and stands so to its row (`stands`): at
+ *  the pose drawn, its world's version alone moved, and is read again; drawn as it stands, it keeps
+ *  its place in its cell, else it moved or changed in place. */
+function back(state: AssemblyState, mesh: Mesh, stands: Stands) {
   if (!state.eligible) return
-  if (stood === undefined) {
-    if (movedOne(state, mesh, quietNow(state))) later(state)
-    return
-  }
   const joined = state.joined.get(mesh)
-  if (joined?.world === stood) joined.world = worldNow(mesh)
+  if (joined && stands !== 'moved') joined.world = worldNow(mesh)
+  if (stands !== 'drawn' && movedOne(state, mesh, quietNow(state))) later(state)
 }
 
 /** A placement that only waited again (`moved`) joins the group it names now, if any, before it is
@@ -309,9 +308,8 @@ export function createWorldAssemblies(parts: Parts) {
     /** `node` moved, hid, showed or changed how it casts: every placement under it leaves its cell
      *  and joins its group again — the one its casting names now —, placed again once quiet. */
     moved: (node: Object3D) => state.disposed || moved(state, node),
-    /** `mesh` alone left the scene and came back, `stood` its world's version as it left when it
-     *  stands as it did then. */
-    back: (mesh: Mesh, stood?: number) => state.disposed || back(state, mesh, stood),
+    /** `mesh` alone left the scene and came back, and stands so to what it is drawn from. */
+    back: (mesh: Mesh, stands: Stands) => state.disposed || back(state, mesh, stands),
     /** One step before a frame: quiet placements placed in their cells, quiet cells merged, merged
      *  cells resident given way to. True while something waits on a frame. */
     step: (session: ModelSession | undefined) => !state.disposed && stepAll(state, session),

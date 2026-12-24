@@ -24,6 +24,7 @@ import {
   type RowsOwner,
 } from './poseState.ts'
 import { writeHidden, writeSeat } from './poseSeat.ts'
+import { pieceWritten, placementsWritten, standsToDrawn } from './drawnFrom.ts'
 import { markInstances, sendHeldMoves, writeInstanced, writeInstanceRuns } from './poseInstances.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import {
@@ -69,8 +70,9 @@ const newPoseState = (
   heldMoves: [],
   held,
   keeps,
-  composedCasting: new WeakMap(),
-  composedDistance: new WeakMap(),
+  drawnFrom: new WeakMap(),
+  linkedAt: new WeakMap(),
+  stale: new WeakSet(),
   movesOf,
 })
 
@@ -128,8 +130,7 @@ export function createWorldPoses({
     instances: (node: Object3D, from: number, to: number) => markInstances(state, node, from, to),
     /** `parent`'s children changed: written whole at the next frame (`restructure`). */
     structure: (parent: Object3D) => restructure(state, parent),
-    /** Whether the session composes what hangs from `node`. */
-    composes: (node: Object3D) => state.composed.has(node),
+    ...comparisons(state),
     get pending() {
       return state.moved.count > 0 || state.ranges.size > 0 || state.instances.size > 0
     },
@@ -153,6 +154,22 @@ export function createWorldPoses({
     /** A session about to open reads every row as written (`settleRows`). */
     settle: () => settleRows(state),
   })
+}
+
+/** What a node back in the scene is compared with (`../returns.ts`, `drawnFrom.ts`). */
+function comparisons(state: PoseState) {
+  return {
+    standsToDrawn: (node: Object3D, seat: Seat | undefined, chain: boolean) =>
+      standsToDrawn(state, node, seat, chain),
+    placementsWritten: (node: Object3D) => placementsWritten(state, node),
+    pieceWritten: (node: Object3D) => pieceWritten(state, node),
+    /** `node` is back, `before` its children at the last take: composed over others, or its
+     *  children's rows left behind its world, it is written whole and linked again. */
+    regrouped(node: Object3D, before: readonly Object3D[] | undefined) {
+      if (composesOwn(node) || (before === node.children && state.linkedAt.has(node))) return
+      restructure(state, node)
+    },
+  }
 }
 
 /** The writes of a world's models outside a frame's walk (`createWorldPoses`). */
