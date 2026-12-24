@@ -21,7 +21,7 @@ import { drawBlendRuns } from '../../../blend/draw.ts'
 import { waterBlendGroup } from '../waterBlendGroups.ts'
 import { emptyGroup } from '../../../blend/transmission/distortionGroups.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { WATER_GROUP, WATER_TILE_PIXELS } from '../waterLayout.ts'
+import { WATER_AT, WATER_GROUP, WATER_TILE_PIXELS } from '../waterLayout.ts'
 import type { WaterFrame } from './waterFrame.ts'
 import { waterViewOf } from '../waterView.ts'
 import { waterCompositeGroup, waterIdsGroup, waterSunShadowGroup } from './waterGroups.ts'
@@ -253,6 +253,9 @@ function shadeAttachments(f: WaterFrame) {
 export function encodeShading(f: WaterFrame) {
   const { encoder, targets, prepass } = f
   if (!prepass) copySceneDepth(f)
+  // The temporal pass takes the bed where the shading read it.
+  if (targets.paramWords[WATER_AT.refraction + 3])
+    f.rt.gpu.temporal!.inputs.place = targets.views.normals
   const pass = encoder.beginRenderPass({
     label: WATER_PASS,
     colorAttachments: shadeAttachments(f),

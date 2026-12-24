@@ -31,7 +31,8 @@ export interface HistoryUpdateParts {
 /** The update program an image runs, and what it writes: whether the history is larger than the
  *  display (`upscaled`) and whether the update writes the half-size image (`wrote`). Where a
  *  diagnostic view is shown (`viewed`), the update that stores it to the view's own target once it
- *  is compiled and the device binds it (`Update.viewed`); the beauty's else. */
+ *  is compiled and the device binds it (`Update.viewed`); the beauty's else. Where the water told where it sampled its colour
+ *  (`inputs.place`), the update that takes it there. */
 function chooseUpdate(
   { resolves, history, filterHistory }: HistoryUpdateParts,
   inputs: TaaInputs,
@@ -50,7 +51,9 @@ function chooseUpdate(
     : undefined
   if (!layered) inputs.filter = undefined
   const wrote = writing && resolves.fits(!!layered, true)
-  const update = layered ?? resolves.of(false, wrote, execution, viewed)!
+  const plain = layered ?? resolves.of(false, wrote, execution, viewed)!
+  const placed = inputs.place && !viewed && resolves.placedOf(!!layered, wrote, execution)
+  const update = placed || plain
   filterHistory.follow(inputs.filter, history.width, history.height)
   return { update, upscaled, wrote }
 }
@@ -113,6 +116,7 @@ function updateGroup(
         validityOut: frame.validity,
         ...(wrote && { halfOut: history.half! }),
         ...(update.viewed && { viewOut: history.view() }),
+        ...(update.placed && { place: inputs.place }),
       }),
     )
     group = device.createBindGroup({ layout: update.layout, entries })
@@ -150,7 +154,18 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
   const shown = {} as HistoryFrame
   /** The update's chain then its resolve's (`stages`), held: rewritten in place at each ask, nothing allocated. */
   const chain: UpdateChain = [undefined, undefined, undefined]
+  /** What the last image encoded ran: its layers, its half-size image, its execution, and whether it showed a view. */
+  const ran = {
+    filtered: false,
+    wrote: false,
+    viewed: true,
+    execution: undefined as TaaExecution | undefined,
+  }
   return {
+    /** Whether an image as the last one takes the water's samples where they were read: its update of that form is compiled,
+     *  off the frame from the first ask on. Asked by the water alone, before it samples. */
+    places: () =>
+      !!ran.execution && !ran.viewed && !!resolves.placedOf(ran.filtered, ran.wrote, ran.execution),
     /** The programs the update of `inputs` runs, then its resolve where the history is larger than
      *  the display (`half`, `execution`, `viewed` as `encode`): the chain, run whole or not at all.
      *  As `encode`, drops the layers `inputs` carries while their program is not compiled. One list
@@ -181,6 +196,10 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
       viewed = false,
     ): AccumulatedImage {
       const { update, upscaled, wrote } = chooseUpdate(parts, inputs, half, execution, viewed)
+      ran.filtered = !!inputs.filter
+      ran.wrote = wrote
+      ran.viewed = viewed
+      ran.execution = execution
       const groups = heldGroups(identity, held, update.layout, inputs)
       const group = updateGroup(device, parts, groups, inputs, slices, update, wrote, layersRead)
       const frame = writtenFrame(history, slices.current, update.viewed, shown)

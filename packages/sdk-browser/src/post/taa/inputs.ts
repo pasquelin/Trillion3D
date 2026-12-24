@@ -55,6 +55,9 @@ export interface TaaInputs {
   flatten?: FusedFlatten
   /** The display layers of a frame whose blends filter (`../../blend/display/displayFilter.ts`). */
   filter?: DisplayLayers
+  /** The normals the water wrote this image, as long as says where each texel sampled its colour (`samplePlaceWgsl.ts`): given by
+   *  the water that read it so (`waterPlaced`), once the update that takes it is compiled (`places`); absent, none did. */
+  place?: GPUTextureView
   /** The page pool, the float pool — positions, texture coordinates — and its normal atlas a
    *  deformed or displaced pixel's triangle is read from (`deformWgsl.ts`). */
   pool: GPUBuffer
@@ -71,7 +74,7 @@ export interface TaaInputs {
   sampler: GPUSampler
 }
 /** What the history update's groups name, in their identity order. */
-export const INPUTS = ['current', 'filter'] as const
+export const INPUTS = ['current', 'filter', 'place'] as const
 
 /**
  * The history update's bindings but the display layers', reading the last image's frame `image` and

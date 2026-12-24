@@ -300,6 +300,8 @@ function passMembers(
      *  `reduced` (`chainCompiled`); else one of these the device refused for good, or compiling. The
      *  analysis an image swaps to once they are (`drawnWork`). */
     swapTo: createSwapTo(targets),
+    /** Whether the update takes the water's samples where they were read (`TaaInputs.place`, `places` of the update). */
+    places: update.places,
     encode: createTaaEncoding({ analysis, update, history }, execution, standIns),
     /** Releases the targets with the frame targets, history gone, until the next `resize`. */
     release: targets.drop,

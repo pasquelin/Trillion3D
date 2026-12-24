@@ -156,11 +156,12 @@ const rejectionShownText = ({ F, V3 }: Precision) =>
 
 /** What the update is made for beside its layers: the format of the validity it stores to, whether
  *  it writes the half-size image (`halfOut`), whether it stores a diagnostic view to the view's own
- *  target (`viewed`, `viewOut`), the wave variant it runs as (`Wave`), none the plain program. */
+ *  target (`viewed`, `viewOut`), whether it takes the water's samples where they were read (`placed`), the wave variant it runs as (`Wave`), none the plain program. */
 export interface UpdateOptions {
   validity?: GPUTextureFormat
   half?: boolean
   viewed?: boolean
+  placed?: boolean
   wave?: Wave
   /** The precision of its colours and weights (`Precision`). */
   precision?: Precision
@@ -209,6 +210,7 @@ interface UpdateText {
   readonly wave: Wave | undefined
   readonly half: boolean
   readonly viewed: boolean
+  readonly placed: boolean
 }
 
 /**
@@ -374,11 +376,12 @@ const updatePastText = ({ p }: UpdateText) => {
  // @cut past keep: if(f32(past.color.x)+f32(past.color.y)+f32(past.color.z)+f32(past.color.w)+f32(past.tag.x)+f32(speed)+f32(noise)+select(0.0,1.0,restarts)+select(0.0,1.0,disoccluded)+f32(lowFrequency)+f32(antiAliased.x)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
-/** The kernel's centre, and the image's and the history's weights. */
-const updateWeightsText = ({ p }: UpdateText) => {
+/** The kernel's centre — moved, in a `placed` program, by how far off its centre the render texel the pixel falls in sampled its
+ *  colour (`samplePlaceWgsl.ts`) —, and the image's and the history's weights. */
+const updateWeightsText = ({ p, placed }: UpdateText) => {
   const { F, V2, S } = p
   return ` let shiftShare=select(saturate(1.0-lowFrequency*4.0),1.0,restarts);
- ppco+=vec2f(${V2}(decodeAntiAliasOffset(antiAliased.x))*shiftShare);
+ ppco+=vec2f(${V2}(decodeAntiAliasOffset(antiAliased.x))*shiftShare);${placed ? '\n ppco-=placeOf(textureLoad(place,at,0).xyz);' : ''}
  let k=clampTexel(vec2i(ppco));
  let ko=${V2}(ppco-(floor(ppco)+0.5));
  let d2=dot(ko,ko);
@@ -562,6 +565,7 @@ export const taaResolveShader = (
     validity = 'rgba8unorm',
     half = false,
     viewed = false,
+    placed = false,
     wave,
     precision = FULL_PRECISION,
   }: UpdateOptions = {},
@@ -574,6 +578,7 @@ export const taaResolveShader = (
     wave,
     half,
     viewed,
+    placed,
   }
   return wgslProgram(
     [
@@ -589,7 +594,7 @@ export const taaResolveShader = (
       .join('\n'),
     [
       ...p.enable,
-      taaPrelude({ filtered, half, viewed, color: historyFormat, validity }, p),
+      taaPrelude({ filtered, half, viewed, placed, color: historyFormat, validity }, p),
       taaWindowWgsl(p),
       TILE_CLAMP_WGSL,
       REPROJECTION_FIELD_WGSL,

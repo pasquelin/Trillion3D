@@ -27,6 +27,7 @@ import {
 import { waterGroupLayout } from '../waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import type { WaterSettings, WaterTargets } from '../waterTargets.ts'
+import { waterPlaced } from './waterPlaced.ts'
 
 /** The guard band, in texels of the copy, the safe range of texture coordinates leaves at the view's
  *  edge so that a gather never reads past it: a little over half a texel. */
@@ -283,6 +284,7 @@ export function writeWaterParams(
   // The projection's own scale down the image, whatever way the camera looks: the image is two of its units high.
   const down = length3(viewProj[1]!, viewProj[5]!, viewProj[9]!)
   words[WATER_AT.refraction + 2] = 2 / (down * downInCopy)
+  words[WATER_AT.refraction + 3] = waterPlaced(rt, targets) ? 1 : 0
   putStrands(words, rt.gpu.hair?.depthRect)
   ints[WATER_AT.tiles] = ceilDiv(width, WATER_TILE_PIXELS)
   ints[WATER_AT.tiles + 1] = ceilDiv(height, WATER_TILE_PIXELS)
