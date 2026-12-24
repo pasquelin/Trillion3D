@@ -531,7 +531,7 @@ function encodeBounce(
   // The sky light their rays reach is captured this image, before the imprints (`encodeSkyCapture`): the probes wait only while no cube of it is ready.
   if (skyLightPending(rt)) return
   restartOnLightChange(rt, probes)
-  followProbeInputs(rt, probes)
+  followProbeInputs(rt, cam, probes)
   followGlobalLighting(rt, probes)
   // Camera world position, posted by image entry: the levels re-centre on it by cell step. No
   // allocation. What the image draws tells which cells it reads (`drawnSurface`): a pivoting camera

@@ -21,7 +21,6 @@ import {
   POOL_PRIORITY_BUCKETS,
   POOL_SLOT,
   POOL_WORK,
-  POOL_VIEW_WORDS,
 } from '../../../lighting/bounce/pool/poolLayout.ts'
 
 /** The constants the pool's kernels share: the slot's words, the work buffer's words, the buckets and costs, what the settings bound. */
@@ -58,8 +57,6 @@ const POOL_CONSTS = wgslBlock(
     W_SECOND: POOL_WORK.second,
     W_OWED: POOL_WORK.owed,
     W_ROUND: POOL_WORK.round,
-    W_VIEW: POOL_WORK.view,
-    VIEW_WORDS: POOL_VIEW_WORDS,
     STALE: 0xffffffff,
     W_PRIORITY: POOL_WORK.priority,
     W_STACK: POOL_WORK.stack,
@@ -146,8 +143,8 @@ fn marked(entry:u32)->bool{return ((atomicLoad(&marks[entry>>5u])>>(entry&31u))&
  *   frame's budget of new probes) or, with room enough, since the view and the inputs last moved (`readAtRest`); else it is given back (its published half cleared, its
  *   slot on the stack); in a full update (`fullUpdate`) every probe is given back, so that the cells the image reads take new ones, all never traced.
  *   It touches only the stack of free slots and the slots, nothing `clearWork` zeroes.
- * - `clearWork`: the counters, the histogram and the cut of the image, zeroed; its first thread judges the moves (`judgeMoves`): a view or
- *   inputs that moved make this pass's frame that of the last move (`moved`), and a round owed whose first traces are all made begins its
+ * - `clearWork`: the counters, the histogram and the cut of the image, zeroed; its first thread judges the moves (`judgeMoves`):
+ *   inputs that moved, the view's own among them, make this pass's frame that of the last move (`moved`), and a round owed whose first traces are all made begins its
  *   second (`second`) — words the others keep.
  * - `stampChange`, where the lights changed: the frame number kept as the frame of the change (`changed`), whose second round is owed.
  * - `allocateProbes`, a thread a word of the marks' bitmap: each cell marked that holds no probe takes one from the stack, or, with none
@@ -257,25 +254,14 @@ fn stampChange(){
  atomicStore(&work[W_CHANGED],frameNumber());
  atomicStore(&work[W_ROUND],1u);
 }
-/** Whether the eye, or the direction an orthographic view looks along, is another than the last pass's (\`W_VIEW\`), which this one's
- *  replace: the tiles a probe is traced in and its cost follow them. */
-fn viewMoved()->bool{
- let now=array<f32,VIEW_WORDS>(bounce.eye.x,bounce.eye.y,bounce.eye.z,bounce.forward.x,bounce.forward.y,bounce.forward.z);
- var moved=false;
- for(var k=0u;k<VIEW_WORDS;k++){
-  let bits=bitcast<u32>(now[k]);
-  if(atomicExchange(&work[W_VIEW+k],bits)!=bits){moved=true;}
- }
- return moved;
-}
-/** The moves judged, one thread, the frame of this pass then kept as the last (\`last\`). A view that moved, or inputs of the traces that
- *  moved with no restart said (\`pool.inputsMoved\`), are a move of this pass: every probe traced before it owes a trace, and a second round
+/** The moves judged, one thread, the frame of this pass then kept as the last (\`last\`). Inputs of the traces that moved with no
+ *  restart said, the view they are cut for among them (\`pool.inputsMoved\`), are a move of this pass: every probe traced before it owes a trace, and a second round
  *  is owed. Else, where a round is owed and the last pass left no probe owing its first trace (\`owed\`), the second begins: every probe
  *  traced at that pass or before is traced once more — a map whose filter read a neighbour's old map is made again from its new one. A
  *  trace reads nothing that changes between two images of a still world: twice traced since the last move, a probe holds. Run by
  *  \`clearWork\`'s first thread. */
 fn judgeMoves(){
- if(viewMoved()||pool.inputsMoved!=0u){
+ if(pool.inputsMoved!=0u){
   atomicMax(&work[W_MOVED],frameNumber());
   atomicStore(&work[W_ROUND],1u);
  }else if(atomicLoad(&work[W_ROUND])!=0u&&atomicLoad(&work[W_OWED])==0u){
@@ -289,7 +275,7 @@ fn judgeMoves(){
 fn clearWork(@builtin(global_invocation_id) id:vec3u){
  // What lasts from one pass to the next (\`POOL_WORK\`): the stack's top, the refusals, the highest slot, the frames of the last change and
  // move, the last pass's, the second round's and what the last pass left owing — which the first thread judges.
- let kept=id.x==W_FREE||id.x==W_REFUSED||id.x==W_HIGH||id.x==W_CHANGED||(id.x>=W_MOVED&&id.x<W_VIEW+VIEW_WORDS);
+ let kept=id.x==W_FREE||id.x==W_REFUSED||id.x==W_HIGH||id.x==W_CHANGED||(id.x>=W_MOVED&&id.x<=W_ROUND);
  if(id.x<W_STACK&&!kept){atomicStore(&work[id.x],0u);}
  if(id.x==0u){judgeMoves();}
 }

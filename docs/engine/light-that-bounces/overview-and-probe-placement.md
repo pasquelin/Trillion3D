@@ -114,6 +114,8 @@ made for, mismatch = none. View probes find eight probes round a point in it, re
   first is complete: a probe's filter reads its six neighbours, so it reads their new maps. A
   probe's first trace also asks its six neighbours for one more. Then the series closes and the
   frame holds.
+- Each view is judged against its own last image (`frame/render/probeView.ts`). Two still views
+  drawn in turn, such as a placed view beside the main one, both hold.
 - The image that carried a change may be dropped: the pool asks that change again of the next one
   (`modules/bounce/pool/poolChanges.ts`).
 - A probe costs a whole map's cost, 1/4 past `viewProbeCacheDownsampleDistance`, 4× within
