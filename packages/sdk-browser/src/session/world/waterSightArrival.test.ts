@@ -27,7 +27,7 @@ function refusedSight(t: TestContext) {
 }
 
 /** A world that ticks, a sheet of its water of `waves` in view: whether a frame asks the next. */
-async function sheeted(t: TestContext, waves: readonly (typeof SWELL)[]) {
+async function sheeted(t: TestContext, waves: (typeof SWELL)[]) {
   const world = await tickingWorld(t)
   world.physics.water = { level: 0, waves }
   const sheet = object.mesh(geometry.plane(4, 4), material.meshStandard())
