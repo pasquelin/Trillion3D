@@ -9,3 +9,7 @@
 import type { WorldOptions } from '../../../packages/sdk-browser/src/session/world/options.ts'
 
 export const PROOF_QUALITY: NonNullable<WorldOptions['quality']> = { preset: 'balanced' }
+
+/** The top level, the settings' defaults: the proofs of the view probes, whose gather `balanced`
+ *  replaces by the diffuse grid, and of the reference capture they were written with. */
+export const TOP_QUALITY: NonNullable<WorldOptions['quality']> = { preset: 'max' }
