@@ -184,6 +184,17 @@ export function build(field: Field, near = false) {
       expand: number
       nearTime: number
     }
+    gdfTraceRay: (
+      start: Vec3,
+      dir: Vec3,
+      begin: number,
+      end: number,
+      stepFactor: number,
+      expandByTime: boolean,
+      dithered: boolean,
+      coord: [number, number],
+      turn: number,
+    ) => { hitTime: number; clipmap: number; steps: number }
     gdfNormal: (p: Vec3, clipmap: number, fallback: Vec3) => Vec3
     gdfClipmapAt: (p: Vec3) => number
     gdfClipRayOutside: (
@@ -198,6 +209,7 @@ export function build(field: Field, near = false) {
     [
       'gdfTraceInput',
       'gdfTrace',
+      'gdfTraceRay',
       'gdfNormal',
       'gdfClipmapAt',
       'gdfClipRayOutside',

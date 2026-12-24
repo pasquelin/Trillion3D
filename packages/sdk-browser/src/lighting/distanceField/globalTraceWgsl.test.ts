@@ -116,27 +116,44 @@ test('the steps a clipmap are bounded, and counted', () => {
 })
 
 test('a ray that spends its steps in the last clipmap within a voxel of a surface meets it where it stopped; further off, it met nothing', () => {
-  // The clipmap's half voxel is 5 cm. A ray 7 cm over the plane, along it, takes 7 cm steps: three are spent 21 cm on, the
+  // The clipmap's half voxel is 5 cm. A ray 7 cm over the plane, along it, takes 7 cm steps: the third samples 14 cm on, the
   // plane a voxel and a half under it — no coarser clipmap to go on in, it skims the plane and meets it there. 20 cm over
   // the plane, four half voxels, a ray out of steps is not skimming it: it met nothing, as before.
-  const skim = (height: number, steps: number) =>
-    march(build({ extents: [140], sdf: plane, steps }), [-130, height, 0], [1, 0, 0], 400)
-  const low = skim(27, 3)
+  // A ray that reads light (`gdfTraceRay`), beside one that asks only whether something stands in its way (`gdfTraceInput`).
+  const lit = (extents: number[], height: number, steps: number) =>
+    build({ extents, sdf: plane, steps }).gdfTraceRay(
+      [-130, height, 0],
+      [1, 0, 0],
+      0,
+      400,
+      1,
+      true,
+      false,
+      [0, 0],
+      0,
+    )
+  const low = lit([140], 27, 3)
   assert.deepEqual([low.clipmap, low.steps], [0, 3])
-  assert.ok(Math.abs(low.hitTime - 21) < 1, `${low.hitTime}`)
-  assert.equal(skim(40, 3).hitTime, -1)
-  assert.equal(
-    skim(27, 256).hitTime,
-    -1,
-    'with the steps to cross the clipmap it leaves it, never under the plane',
-  )
-  // In a clipmap before the last the ray goes on in the next, as before.
-  const on = march(
-    build({ extents: [140, 280], sdf: plane, steps: 3 }),
+  assert.ok(Math.abs(low.hitTime - 14) < 1, `${low.hitTime}`)
+  assert.equal(lit([140], 40, 3).hitTime, -1)
+  const shadow = march(
+    build({ extents: [140], sdf: plane, steps: 3 }),
     [-130, 27, 0],
     [1, 0, 0],
     400,
   )
+  assert.equal(
+    shadow.hitTime,
+    -1,
+    'a ray that asks only whether something stands in its way is not stopped',
+  )
+  assert.equal(
+    lit([140], 27, 256).hitTime,
+    -1,
+    'with the steps to cross the clipmap it leaves it, never under the plane',
+  )
+  // In a clipmap before the last the ray goes on in the next, as before.
+  const on = lit([140, 280], 27, 3)
   assert.equal(on.clipmap, 1)
 })
 
