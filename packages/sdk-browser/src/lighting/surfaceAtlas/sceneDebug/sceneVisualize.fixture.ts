@@ -27,6 +27,7 @@ export function sceneViewSession(
   const fog = { heightFog: false, fogSkyDistance: 0 }
   const rt = {
     context: trackSettings(context),
+    layout: { selectionRoots: [], ranksEpoch: 0 },
     run: { frame: 1, diagnostic: 'scene-visualization' },
     gpu: {
       device,
