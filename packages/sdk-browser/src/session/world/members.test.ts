@@ -115,7 +115,8 @@ test('a drawn mesh moved to another parent is said moved, read again, never one 
   assert.deepEqual([added.length, removed.length, moved], [0, 0, [mesh]])
 })
 
-// Mutant: `retype` out of `cameBack`, red on each: the mesh stays where its former material put it.
+// Mutant: `retype` out of `cameBack`, red on each but a volume or a decal that stays one: the mesh is
+// left where its former material put it.
 const DOMAINS = {
   surface: () => material.meshStandard(),
   volume: () => material.volume(),
