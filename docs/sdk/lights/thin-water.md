@@ -18,7 +18,8 @@ reflectance. The scene behind is read where the ray the surface refracts (index 
 `specular` or the `refraction` output, waves included) meets a level bed, at the depth found under the
 pixel: the shift follows water depth and is zero at the shore, for an index of 1, and where nothing lies behind the water; it shrinks
 from half the room left toward an edge of the image, so that the read stays inside and the bed is stretched, never smeared: a thin band
-under shallow water, up to a quarter of the water's pixels over a deep bed seen at a low angle. It is dimmed by colour
+under shallow water, up to a quarter of the water's pixels over a deep bed seen at a low angle. Where an object hides that place, the bed
+nearest beside it stands for it, or behind a wide one the bed before it along the ray. It is dimmed by colour
 absorption over the way along that ray and by the fall
 from scene to water height, times `colorScaleBehindWater`. Reflection = transparents' front-layer
 trace weighed on surface reflectance, faded in over the first 50 cm of water above the scene, traced
