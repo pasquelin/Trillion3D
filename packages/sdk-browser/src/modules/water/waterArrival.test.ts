@@ -114,29 +114,35 @@ for (const refused of [false, true])
     })
   })
 
-// Mutant: the code on its way unread while the view loads, red: the image kept, bare, put on screen.
-test('water whose code lands while the rest still loads has its programs waited for', async () => {
-  const served = servedFamily('water', loadWaterCode)
-  let arriving = true
-  const session = waterSession({ thinWater: false }, true, undefined, { arriving: () => arriving })
-  const { run, gpu } = session.rt
-  await servedRun(served, session, async () => {
-    await session.backend.prepare()
-    await session.draw(3)
-    session.switchWater(true)
-    session.backend.render(cameraAt(0.1, 5))
-    served.open()
-    await served.demand.settled()
-    const compiling = createDeferred<void>()
-    track(gpu.device!, compiling.promise, true, 'a water program')
-    arriving = false
-    session.backend.render(cameraAt(0.1, 5))
-    assert.equal(run.initialLoad, true, 'withheld while its programs compile')
-    compiling.resolve()
-    await session.draw(3)
-    assert.equal(run.initialLoad, false, 'shown')
+// Its code asked early, for water declared and not cut yet, or landed while the rest loads: no entry past the load sees it on its
+// way. Mutant: the programs of a pass in view not waited for, red: the image kept, bare, put on screen.
+for (const joined of ['before', 'after'])
+  test(`water that joins ${joined} its code lands has its programs waited for`, async () => {
+    const served = servedFamily('water', loadWaterCode)
+    let arriving = true
+    const session = waterSession({ thinWater: false }, true, undefined, {
+      arriving: () => arriving,
+    })
+    const { run, gpu } = session.rt
+    await servedRun(served, session, async () => {
+      await session.backend.prepare()
+      await session.draw(3)
+      if (joined === 'before') session.switchWater(true)
+      else served.demand.get()
+      session.backend.render(cameraAt(0.1, 5))
+      served.open()
+      await served.demand.settled()
+      session.switchWater(true)
+      const compiling = createDeferred<void>()
+      track(gpu.device!, compiling.promise, true, 'a water program')
+      arriving = false
+      session.backend.render(cameraAt(0.1, 5))
+      assert.equal(run.initialLoad, true, 'withheld while its programs compile')
+      compiling.resolve()
+      await session.draw(3)
+      assert.equal(run.initialLoad, false, 'shown')
+    })
   })
-})
 
 // A network cut off: the code neither arrives nor is refused. Mutant: the bound dropped, red.
 test('water whose code never arrives holds the first image a bounded time', async (t) => {

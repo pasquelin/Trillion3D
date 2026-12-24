@@ -112,19 +112,37 @@ test('a scene that loads again at every other image reaches the bound too', (t) 
   assert.equal(images, (2 * BOUND_MS) / 100, 'the half of the time it was loaded')
 })
 
-// Mutant: the images unread kept past a readback, or past a load; each red: shown with holes.
-for (const between of ['a readback', 'a load'])
-  test(`meshes that join one after the other, ${between} between, are each waited for`, (t) => {
+// Mutant: the images unread kept past a readback, or a readback landed during a load unread; each red: shown with holes.
+for (const loads of [false, true])
+  test(`meshes that join one after the other${loads ? ', the view loading between' : ''}, are each waited for`, (t) => {
     let arriving = false
     const { cut, loading } = loadedRt(t, { arriving: () => arriving })
     assert.deepEqual([loading(), loading(), loading()], [true, true, true])
-    if (between === 'a load') arriving = true
-    else Object.assign(cut, { unread: false, visibleAsked: 98 })
+    arriving = loads
+    Object.assign(cut, { unread: false, visibleAsked: 98 })
     assert.equal(loading(), true)
     arriving = false
     Object.assign(cut, { unread: true, visibleAsked: 0 })
     assert.equal(loading(), true, 'the roots of the next one, not read back')
   })
+
+// Mutant: the count set back by a load, red: withheld till the bound.
+test('a scene whose roots change while it loads at every other image is shown three images later too', (t) => {
+  let arriving = false
+  const { loading } = loadedRt(t, { arriving: () => arriving })
+  let images = 0
+  for (; loading() && images < 400; images++) arriving = !arriving
+  assert.equal(images, 6, 'three of them loaded')
+})
+
+// Mutant: a gap counted for less than a slow image takes, red: withheld longer than the bound.
+test('a device that draws two images a second waits the bound, no longer', (t) => {
+  const { cut, loading, pass } = loadedRt(t)
+  Object.assign(cut, { unread: false, visibleAsked: 98 })
+  let images = 0
+  for (; loading() && images < 400; images++) pass(500)
+  assert.equal(images, BOUND_MS / 500)
+})
 
 // Mutant: the whole gap counted, red: shown at once with a part missing.
 test('a page hidden meanwhile finds the wait where it left it', (t) => {

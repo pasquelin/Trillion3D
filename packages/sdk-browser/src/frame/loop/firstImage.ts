@@ -23,8 +23,8 @@ const readLoading = contextReader(LOADING_RULES)
  * started, they build at the load's pace till those asked before the first image end, its traces
  * meeting each mesh as its field lands (`../../lighting/distanceField/runtime/sessionFields.ts`).
  * Loaded, the view waits still while it would be drawn with a part missing — the list of visible
- * clusters its roots ask, the code of a pass it shows, thin water's, and its programs —, five seconds
- * in all at most (`firstImageWaits.ts`), then is shown as it is.
+ * clusters its roots ask, the code of a pass it shows, thin water's, and its programs —, a bounded
+ * time (`firstImageWaits.ts`), then is shown as it is.
  * Every view's images are withheld with the main view's. During it the partition holds no cell
  * back from loading and weighs no slow streaming (`Engine.initialLoad`), and no HLOD switch waits
  * on a warm-up; it ends with the first image (`WorldCells.firstImageShown`).

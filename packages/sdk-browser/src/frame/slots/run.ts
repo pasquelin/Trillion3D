@@ -195,6 +195,14 @@ export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparin
   }
 }
 
+/** Whether a row that says what it draws (`PassSlot.shows`) is wanted and may stand in the boxes
+ *  `holds` keeps: the session's first image waits for its programs (`../loop/firstImageWaits.ts`). */
+export function slotsInView(rt: WebgpuPagesRuntime, holds?: ViewHolds) {
+  for (const slot of PASS_SLOTS)
+    if (slot.shows && slot.wanted(rt) && slot.shows(rt, holds)) return true
+  return false
+}
+
 /** Whether the code of a row the image wants is on its way, but for a row no image waits for
  *  (`PassSlot.ahead`), a round refused, within its pause, and a row that shows nothing in the boxes
  *  `holds` keeps (`PassSlot.shows`): what the session's first image waits for
