@@ -47,8 +47,15 @@ function putWords(
     values.viewProbeScreenTracesMinimumOccupancy,
   )
   putVec4(words, at.grid, geometry.tilesX, geometry.tilesY, geometry.rows, geometry.maxAdaptive)
-  putVec4(words, at.lit, image.hitLight ?? 0, 0, 0, 0)
-  putVec4(words, at.shares, settings.tracePeriod, settings.guidedRays, 0, 0)
+  putVec4(
+    words,
+    at.lit,
+    image.hitLight ?? 0,
+    0,
+    // No history to reuse, or no importance to guide by: every probe traced, a ray a texel.
+    image.history && settings.tracePeriod > 1 ? settings.tracePeriod : 0,
+    values.viewProbeImportanceSampling ? settings.guidedRays : 0,
+  )
   putVec4(
     words,
     at.mode,

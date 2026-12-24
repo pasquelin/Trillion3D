@@ -81,7 +81,7 @@ test('a word of no weight weighs one, as every ray did before the guided rays; n
   assert.ok(probe.spRayNone(probe.spGuidedRay(0, 32, 0.5)))
   // The strata turn with the probes' gather state, not the eight directions' turn: a heavy ray did not stand still every eighth image.
   assert.match(
-    raysShader(8, 8, [4, 4]),
+    raysShader(8, 8, [4, 4], undefined, true),
     /let xi=blueNoiseScalar\(spProbeTile\(index,probePixels\[index\]\),sp\.frames\.x\);/,
   )
   // Off: a ray's light held to the most a ray adds, as before.

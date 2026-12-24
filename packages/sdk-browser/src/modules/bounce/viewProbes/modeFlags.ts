@@ -67,8 +67,6 @@ export function viewProbeFlags(settings: ViewProbeSettings, image: ViewProbeImag
     flagIf(sampled && settings.importanceLighting, F.importanceLighting) |
     flagIf(sampled && image.history && values.viewProbeRadianceHistory, F.radianceHistory) |
     flagIf(image.history && values.viewProbeTemporal, F.temporal) |
-    flagIf(image.history && settings.tracePeriod > 1, F.amortizedTracing) |
-    flagIf(sampled && settings.guidedRays > 0, F.guidedRays) |
     flagIf(image.cache, F.cache) |
     flagIf(settings.irradianceFormat === 'octahedral', F.octahedral) |
     flagIf(settings.occlusion, F.occlusion) |

@@ -5,6 +5,7 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import type { RenderScaleBounds } from './renderScaleOption.ts'
 import { createDynamicResolution, resetDynamicResolution } from './dynamicResolution.ts'
 import { createScaleAim, forgetAim } from './scaleAim.ts'
+import { createScaleRetry } from './scaleRetry.ts'
 import { createScaleTail, forgetTail } from './scaleTail.ts'
 
 /**
@@ -20,7 +21,8 @@ import { createScaleTail, forgetTail } from './scaleTail.ts'
  * on, and whether the last one was; whether the GPU timer answers; `aim` the cadence an automatic
  * scale's budget is for (`scaleAim.ts`), read on the history's cost model (`dynamic.cost`), and
  * `floor` the least a step toward a faster one draws at, 0 for none; `tail` the guard's newest GPU
- * times, where it aims on its slowest frames (`scaleTail.ts`).
+ * times, where it aims on its slowest frames (`scaleTail.ts`); `retry` how long the aim stood, where
+ * a faster one is tried again (`scaleRetry.ts`).
  */
 export function createScaleWindow(bounds: RenderScaleBounds) {
   const dynamic = createDynamicResolution()
@@ -45,6 +47,7 @@ export function createScaleWindow(bounds: RenderScaleBounds) {
     aim: createScaleAim(dynamic.cost),
     floor: 0,
     tail: createScaleTail(),
+    retry: createScaleRetry(),
   }
 }
 

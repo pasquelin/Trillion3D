@@ -57,14 +57,10 @@ const HISTORY_SIZES: SettingRange = [1, 4096]
  *    `renderScale` and no budget) aims at the display's fastest whole cadence its slowest frames
  *    hold, at once and then one cadence at a time — 60 images a second on a 120 Hz display, 120 where cheap
  *    enough —, judged on the 95th percentile of its last GPU times with the frame's margin, rather
- *    than at 30 images a second on their mean (`packages/sdk-browser/src/frame/scale/scaleTail.ts`). */
-/** Whether the engine's own render scale — a page that names no renderScale and no budget — aims at
- *  the display's fastest whole cadence its slowest frames hold, at once and then one at a time, judged
- *  on the 95th percentile of its last GPU times: the scale lowered before that percentile passes the
- *  cadence's interval less the frame's margin, raised slowly, never under its floor; false by
- *  default, the aim 30 images a second on the mean. @defaultValue false */
-const FASTER_CADENCE = /* @__PURE__ */ flag('dynamicResolutionFasterCadence', false)
-
+ *    than at 30 images a second on their mean (`packages/sdk-browser/src/frame/scale/scaleTail.ts`);
+ *  - `dynamicResolutionCadenceRetrySeconds`, 0 — never: how long a cadence is held before the next
+ *    faster one is tried again on a load whose cost was learnt
+ *    (`packages/sdk-browser/src/frame/scale/scaleRetry.ts`). */
 export const DYNAMIC_RESOLUTION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The frame's GPU time budget the render scale is fitted to, in milliseconds (default 0).
@@ -123,7 +119,19 @@ export const DYNAMIC_RESOLUTION_RULES = /* @__PURE__ */ (() =>
      *  their GPU time, since a lower resolution would not shorten it; false by default.
      *  @defaultValue false */
     dynamicResolutionUseCpuTimeLogic: flag('dynamicResolutionUseCpuTimeLogic', false),
-    dynamicResolutionFasterCadence: FASTER_CADENCE,
+    /** Whether the engine's own render scale, where the page names no renderScale and no budget,
+     *  aims at the display's fastest whole cadence its slowest frames hold, at once — switched on
+     *  at load or while the page runs — and then one cadence at a time — 60 images a second on a
+     *  120 Hz display, 120 where cheap enough —, judged on the 95th percentile of its last GPU
+     *  times rather than their mean: the scale is lowered before that percentile passes the
+     *  cadence's interval less the frame's margin, raised slowly, never under its floor; the
+     *  cadence slows again only where the floor no longer holds it. @defaultValue false */
+    dynamicResolutionFasterCadence: flag('dynamicResolutionFasterCadence', false),
+    /** How long, in seconds, a render scale the engine fits holds a cadence before it tries the
+     *  next faster one again, though a try failed or the load's learnt fixed part said no: a load
+     *  drawn at one scale never shows that its fixed part shrank. Takes a finite number of at least
+     *  0. @defaultValue 0 */
+    dynamicResolutionCadenceRetrySeconds: nonNegative('dynamicResolutionCadenceRetrySeconds', 0),
   }))()
 /** The field of one setting of the dynamic resolution. */
 export type DynamicResolutionField = keyof typeof DYNAMIC_RESOLUTION_RULES

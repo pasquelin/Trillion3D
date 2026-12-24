@@ -101,9 +101,8 @@ export interface StillRun {
   readonly images: number
   readonly first?: number
   readonly stubs?: Record<string, unknown>
-  /** How the history is read back (`TaaView.reads`, none by default), and whether its sampler
-   *  filters (`bilinear`; else the texel a coordinate falls in, as a still view reads it). */
-  readonly reads?: readonly number[]
+  /** Whether the history's sampler filters; else the texel a coordinate falls in, as a still view
+   *  reads it. */
   readonly bilinear?: boolean
 }
 
@@ -175,7 +174,6 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
         preExposure: [1, 1, 0, 0],
         quality: [0, 0, 1, 0],
         layers: [...(run.layers ?? [0, 0, 0, 0])],
-        reads: [...(run.reads ?? [0, 0, 0, 0])],
       },
       { get: (fields, name: string) => fields[name] ?? [0, 0, 0, 0] },
     )
