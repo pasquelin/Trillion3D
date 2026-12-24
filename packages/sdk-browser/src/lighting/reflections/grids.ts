@@ -103,7 +103,9 @@ export const resolvedBytes = (width: number, height: number) =>
 
 /** Bytes of a surface's textures over targets of `width × height` pixels: the grid's 8 + 3 · 4 = 20
  *  a texel, a pixel's, the history's 2 · 16 = 32 a pixel, the four tile lists, the marks of the tiles a clear left empty, three words a tile, the list of the rays the screen
- *  missed, 8 a texel at most, and with `meshes` the list of the rays the meshes' fields stage traces, 4 a texel at most, and of the mirror rays, 8. */
+ *  missed, 8 a texel at most, with `meshes`
+ *  the list of the rays the meshes' fields stage traces, 4 a texel at most, and with `triangles` the list of the rays that go whole to the scene's
+ *  triangles, 8 (a texel of it without). */
 export const gridBytes = (width: number, height: number, meshes = false, triangles = meshes) => {
   const [w, h] = gridExtent(width, height)
   return (

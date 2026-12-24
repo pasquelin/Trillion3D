@@ -54,7 +54,13 @@ import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { HIZ_LEVEL0_FORMAT } from '../../visibility/hiz/gpu/level0.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { TRANSPARENT_FRONT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { REFLECTION_GRID_FORMAT, createReflectionGrids, gridBytes, resolvedBytes } from './grids.ts'
+import {
+  REFLECTION_GRID_FORMAT,
+  createReflectionGrids,
+  gridBytes,
+  resolvedBytes,
+  type ReflectionGrids,
+} from './grids.ts'
 import { storageTextureLayout } from '../../gpu/core/computeBindings.ts'
 import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { createFrontTiles, frontTileBytes, type FrontTiles } from './frontTiles.ts'
@@ -102,10 +108,11 @@ const LABEL = 'Trillion3D reflection front layer'
 const createFrontTraced = (device: GPUDevice, size: GPUExtent3D) =>
   storageTexture(device, `${LABEL} traced`, size, FRONT_TRACED_FORMAT)
 
-/** The front surface's grids over targets of `pixels`, and their bytes: the meshes' fields stage traces its rays, none goes whole to the scene's triangles. */
-const createFrontGrids = (device: GPUDevice, pixels: [number, number]) =>
-  createReflectionGrids(device, LABEL, pixels, true, false)
-const frontGridBytes = (width: number, height: number) => gridBytes(width, height, true, false)
+/** The front surface's grids over targets of `pixels`, and their bytes: with `meshes` the list of the rays the meshes' fields stage traces, none goes whole to the scene's triangles. */
+const createFrontGrids = (device: GPUDevice, pixels: [number, number], meshes = false) =>
+  createReflectionGrids(device, LABEL, pixels, meshes, false)
+const frontGridBytes = ({ pixels, meshRays }: Pick<ReflectionGrids, 'pixels' | 'meshRays'>) =>
+  gridBytes(pixels[0], pixels[1], !!meshRays, false)
 
 /** Bytes of the front layer of a view at `width × height` as it is made: its depth and flags at that
  *  size where the scene has `blends`, a texel without; its normals, grids, radiance and lobes a texel. */
@@ -113,7 +120,7 @@ export const frontLayerBytes = (width: number, height: number, blends: boolean) 
   (blends ? width * height : 1) *
     (texelBytesOf(DEPTH_FORMAT) + texelBytesOf(FRONT_OUTPUT.flags.format)) +
   texelBytesOf(FRONT_OUTPUT.normal.format) +
-  frontGridBytes(1, 1) +
+  gridBytes(1, 1) +
   texelBytesOf(FRONT_TRACED_FORMAT) +
   PHYSICAL_LOBES_TARGET.bytes(width, height, false)
 
@@ -262,6 +269,7 @@ function growFrontTraced(
   size: { width: number; height: number },
   held: FrontHeld,
   bytes: { targetBytes: number },
+  meshes: boolean,
 ) {
   const { width, height } = size
   if (!held.resolved) {
@@ -269,10 +277,11 @@ function growFrontTraced(
     held.views.resolved = held.resolved.createView()
     bytes.targetBytes += resolvedBytes(width, height)
   }
-  if (held.grids.pixels[0] < width || held.grids.pixels[1] < height) {
-    retire(device, held.grids)
-    held.grids = createFrontGrids(device, [width, height])
-    bytes.targetBytes += frontGridBytes(width, height) - frontGridBytes(1, 1)
+  const { grids } = held
+  if (grids.pixels[0] < width || grids.pixels[1] < height || !!grids.meshRays !== meshes) {
+    retire(device, grids)
+    held.grids = createFrontGrids(device, [width, height], meshes)
+    bytes.targetBytes += frontGridBytes(held.grids) - frontGridBytes(grids)
   }
 }
 
@@ -316,6 +325,7 @@ function growFrontHeld(
   bytes: { targetBytes: number },
   normalsOnly: boolean,
   shaded: boolean,
+  meshes: boolean,
 ) {
   const { width, height } = size,
     { views } = held
@@ -325,7 +335,7 @@ function growFrontHeld(
     )
     if (n.texture !== held.normals) views.normals = (held.normals = n.texture).createView()
     bytes.targetBytes += n.bytes
-    if (!normalsOnly) growFrontTraced(device, size, held, bytes)
+    if (!normalsOnly) growFrontTraced(device, size, held, bytes, meshes)
   }
   growFrontBands(device, size, held, outputs, normalsOnly, shaded, bytes)
   if (outputs > 1) {
@@ -385,7 +395,7 @@ function releaseFrontGrids(device: GPUDevice, held: FrontHeld, bytes: { targetBy
   if (width * height <= 1) return false
   retire(device, grids)
   held.grids = createFrontGrids(device, [1, 1])
-  const freed = frontGridBytes(width, height) - frontGridBytes(1, 1)
+  const freed = frontGridBytes(grids) - frontGridBytes(held.grids)
   bytes.targetBytes = Math.max(0, bytes.targetBytes - freed)
   return true
 }
@@ -435,10 +445,11 @@ function beginFrontOutputs(
   split: boolean,
   normalsOnly: boolean,
   shaded: boolean,
+  meshes: boolean,
 ) {
   const { out, colours, surface, pass } = targets
   pass.colorAttachments = split ? surface : colours[outputs]
-  growFrontHeld(device, size, held, outputs, bytes, normalsOnly, shaded)
+  growFrontHeld(device, size, held, outputs, bytes, normalsOnly, shaded, meshes)
   if (outputs > 0) out.normal.view = held.views.normals
   if (outputs > 1) out.lobes.view = held.views.lobes
   if (outputs > 2) out.base.view = held.surface!.baseView
@@ -545,7 +556,8 @@ function frontPasses(
      *  in two passes (`FRONT_SPLIT_OUTPUTS`): the first's descriptor, the base colour's after it
      *  (`basePass`). With `normalsOnly`, a pass of `outputs` 1 whose normals alone are read — the
      *  projection of the suns' shadow on the layer —: the trace's targets are not made. With `shaded`,
-     *  the traced radiance holds the band of the suns' shadow (`growFrontBands`, `shadowRow`). */
+     *  the traced radiance holds the band of the suns' shadow (`growFrontBands`, `shadowRow`). With `meshes`, the grids
+     *  hold the list of the rays the meshes' fields stage traces (`reflectionFrontMeshesTraced`). */
     begin(
       this: { drawn: number; reflected: number },
       stamp: number,
@@ -555,6 +567,7 @@ function frontPasses(
       split = false,
       normalsOnly = false,
       shaded = false,
+      meshes = false,
     ) {
       this.drawn = stamp
       targets.out.front.view = front
@@ -569,6 +582,7 @@ function frontPasses(
         split,
         normalsOnly,
         shaded,
+        meshes,
       )
     },
     /** The second pass of a lit layer drawn in two, after the first `begin` gave (`split`): the base
