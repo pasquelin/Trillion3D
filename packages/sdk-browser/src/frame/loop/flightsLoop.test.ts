@@ -87,6 +87,8 @@ test('a panel hidden at any image of its flight leaves the light converged and n
   for (const budget of [1, 2, 4, 8, 24])
     for (const shown of [1, 2, 3, 4, 6, 9])
       for (const opens of [0, 1, 3]) {
+        // Shown once, the mirror has no image to be drawn 1 or 3 before: one page plays both.
+        if (shown === 1 && opens === 3) continue
         const { pool, main, mirror, panel, image, rest, move } = await page(budget)
         await rest()
         for (let k = 0; k < shown; k++) {

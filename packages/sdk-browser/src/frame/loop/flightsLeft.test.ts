@@ -92,7 +92,7 @@ test('a view rarely drawn is let go within a bounded run of images', () => {
   beside.every = 3600
   pools[0].add(viewKey(beside.gpu))
   let images = 0
-  while (!asked()) images++
+  while (images < 100 && !asked()) images++
   assert.ok(images > 30 && images < 70, `${images} images`)
 })
 

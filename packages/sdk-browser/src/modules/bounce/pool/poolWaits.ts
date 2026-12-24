@@ -191,7 +191,7 @@ export function createPoolWaits(asked: Asked) {
     /** Whether `view` waits for a light that it wants: its move, its turn, its cells, or the statistics that will tell of them. */
     awaited(view: object) {
       const it = views.get(view)
-      return !!it && it.wants && (waiting.has(it) || unread.has(it))
+      return !!it?.wants && (waiting.has(it) || unread.has(it))
     },
     /** The view the image in hand is drawn for, none where none was named. */
     get drawn() {
