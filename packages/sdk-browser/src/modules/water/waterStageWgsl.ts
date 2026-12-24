@@ -41,7 +41,7 @@ import { RIPPLE_SURFACE_WGSL } from './ripples/ripplesWgsl.ts'
 import { WATER_EXCLUSION_WGSL } from './waterExclusionTable.ts'
 
 /** The sun and reflection helpers of the water's shading: the forward sun's light, the
- *  reflection by mode and the split sun. */
+ *  reflection by mode. */
 const WATER_LIGHT_HELPERS_TEXT = `// No sun: what the volume is lit by where the scene has no forward directional light, or a view of the lit image shows no light of it.
 const WATER_NO_SUN=WaterSun(vec3f(0.0),vec3f(0.0,1.0,0.0),1.0,vec3f(0.0));
 fn waterSunOf(P:vec3f,N:vec3f)->WaterSun{
@@ -68,14 +68,6 @@ const WATER_NONE=WaterOut(vec4f(0.0),0u,vec4f(0.0),vec4u(0u),vec4f(0.0));
 // The reflectance and the water flag as the surface's integer target holds them (\`WATER_SPECULAR_FORMAT\`): the bytes a
 // normalized target would store, read back over 255 (\`fsWaterComposite\`, the clouds' \`isWaterPixel\`).
 fn waterSpecularBytes(specular:vec4f)->vec4u{return vec4u(round(saturate(specular)*255.0));}
-// The forward directional light alone, lit as the walk of the lights lights it (\`sliceLightingSplit\`), for the
-// water that keeps its sun apart: the walk's sum less this, and this written beside.
-fn waterSunSplit(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f)->LightSplit{
- let rank=directLights.forwardRank;
- if(rank==0u){return LightSplit(vec3f(0.0),vec3f(0.0));}
- let shading=clothSurface(lobeSurface(rgb,metal,rough,N,V));lobeView(shading);
- return declaredLightSplit(rank-1u,rgb,metal,rough,N,V,P,shading);
-}
 `
 
 /** The cut of the variant for a world with an exclusion volume: the fragment lies in a volume that excludes its body, so neither its colour
@@ -165,7 +157,7 @@ ${waterSurfaceText(o)}
   if(lightView==${LIT_VIEW.shadows}u){
    shadowSkipSun=false;
    surfaceModel=${MODEL_FLAG.shadow}u;
-   shown=litViewVisibility(declaredLightingSplit(s.rgb,s.metal,s.rough,s.N,V,in.view,in.position.xy,in.position.z).specular);
+   shown=litViewVisibility(declaredLightingApart(s.rgb,s.metal,s.rough,s.N,V,in.view,in.position.xy,in.position.z,false).specular);
   }else if(lightView==${LIT_VIEW.reflections}u){reflects=1.0;}
   else if(lightView==${LIT_VIEW.indirectDiffuse}u){
   let f0=surfaceF0(s.rgb,s.metal);
@@ -183,13 +175,9 @@ ${waterSurfaceText(o)}
   shadowSkipSun=water.filters.x!=0u;
   ${o.graphs ? 'surfaceSpecular=s.specular;' : ''}
   let f0=surfaceF0(s.rgb,s.metal);
-  var lit=declaredLightingSplit(s.rgb,s.metal,s.rough,s.N,V,in.view,in.position.xy,in.position.z);
   let separate=water.filters.y!=0u;
-  if(separate){
-   let sun=waterSunSplit(s.rgb,s.metal,s.rough,s.N,V,in.view);
-   lit=LightSplit(max(lit.diffuse-sun.diffuse,vec3f(0.0)),max(lit.specular-sun.specular,vec3f(0.0)));
-   sunLuminance=coverage*sun.diffuse+sun.specular;
-  }
+  let lit=declaredLightingApart(s.rgb,s.metal,s.rough,s.N,V,in.view,in.position.xy,in.position.z,separate);
+  if(separate){sunLuminance=coverage*sunApart.diffuse+sunApart.specular;}
   // The base material's diffuse, over the water, and what it takes of the ambient light.
   let indirect=translucentGiIrradiance(in.view,s.N,false);
   rgb+=coverage*(lit.diffuse+lambertDiffuse(s.rgb,s.metal,indirect,s.ao)+environmentLighting(s.rgb,s.metal,s.N,s.ao))+lit.specular;
@@ -236,8 +224,9 @@ const waterCompositeWgsl =
  let delta=(behind.depth-surfaceDepth)*WATER_CM;
  if(delta<=0.0){discard;}
  let reflection=waterReflection(specular.rgb,surface.w,normalize(surface.xyz),V,P,vec4f(position.xy,z,1.0));
- // The separated sun, already multiplied by its shadow (waterSunShadow.ts).
- let sun=textureLoad(waterSun,at,0).rgb;
+ // The separated sun, already multiplied by its shadow (waterSunShadow.ts), in an image that keeps it apart.
+ var sun=vec3f(0.0);
+ if(water.filters.y!=0u){sun=textureLoad(waterSun,at,0).rgb;}
  return vec4f(preExposed(reflection*saturate(delta*0.02))+sun,1.0);
 }
 `
@@ -320,7 +309,7 @@ export const waterWgsl = (
     `waterWgsl(${stageLabel(o)}${exclusion ? ', exclusion volumes' : ''}${ripples ? ', ripples' : ''})`,
     [
       stageSurface(stageLobes(o), graphs),
-      declaredLightingSplitWgsl(lit),
+      declaredLightingSplitWgsl(lit, true),
       waterStage(o, exclusion, ripples),
     ],
     '',

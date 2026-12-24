@@ -145,8 +145,8 @@ type BlendProgramSetup = {
   scene: TranslucentScene
   /** Whether the scene holds a thin water: the programs hold its stage (`waterWgsl`). */
   water: boolean
-  /** Whether the water pipelines write the separated sun (`BlendPipelineOptions.waterSeparate`). */
-  waterSeparate: boolean
+  /** Whether a filter reads the water's separated sun now (`BlendPipelineOptions.waterSeparate`). */
+  waterSeparate: () => boolean
   /** The format the programs read the probe cache's final maps in where their fragments reflect the scene (`grantsTranslucentReflection`), else none. */
   reflectScene: LightAtlasFormat | undefined
   /** Whether the programs hold the stage that collects the layers the pixels sort (the variant's `oit`, the project switch `sortedTranslucentPixels`, outside a diagnostic variant, on a device that grants the buffer: `grantsOit`). */
@@ -269,10 +269,9 @@ export interface BlendPipelineOptions {
    *  `thinWaterPagedShadowFiltering` marks it with (`thinWaterShadersSupportPagedShadowFiltering`, read when the
    *  session opens, a later write refused by name). */
   waterSunTrace?: boolean
-  /** Whether the programs keep the water's sun apart from the rest of its light (the separated sun,
-   *  `thinWaterShadersSupportFieldShadow` or `…PagedShadowFiltering`, read when the session opens, a later
-   *  write refused by name). */
-  waterSeparate?: boolean
+  /** Whether a filter reads the water's sun apart from the rest of its light (the separated sun, `waterKeepsSun`), asked as the
+   *  programs are prepared: the shading that writes it is compiled with them then, by the first image that wants it else. */
+  waterSeparate?: () => boolean
   /** Whether the settings mark the probe cache from the translucent surfaces (`viewProbeTranslucencyReflectionsProbeCache`): the mark stage
    *  (`radianceMarkStage.ts`) is then compiled with the scene, else at the first frame that asks it. */
   radianceMark?: boolean
@@ -379,7 +378,7 @@ function blendProgramSetup(
     fogSphere = true,
     rasters = NO_RASTERS,
     waterSunTrace = false,
-    waterSeparate = false,
+    waterSeparate = () => false,
     world = PLAIN_VARIANT,
     closures,
     layerMotion = false,
