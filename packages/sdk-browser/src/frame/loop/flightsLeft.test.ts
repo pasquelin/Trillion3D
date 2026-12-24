@@ -13,7 +13,7 @@ import {
   removeWebgpuView,
   renderWebgpuView,
 } from '../backend/state/persistentView.ts'
-import { noteAnswer } from '../backend/state/viewAsked.ts'
+import { noteAnswer, type FlownView } from '../backend/state/viewAsked.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -43,7 +43,14 @@ function flownPools(rt: WebgpuPagesRuntime) {
 function besideHeld() {
   const { device } = fakeDevice()
   const rt = heldImage(quietRt(), device)
-  const beside = { gpu: {}, every: 1, drawnBeside: 0, parked: false }
+  const beside: FlownView & {
+    gpu: object
+    every: number
+    drawnBeside: number
+    emptySince?: number
+  } = {
+    ...{ gpu: {}, every: 1, drawnBeside: 0 },
+  }
   Object.assign(rt.views, { mainImages: 0, persistent: [beside] })
   /** An image asked of the main view: whether the loop rests after it. */
   const asked = () => {
@@ -69,7 +76,7 @@ test('the flight of a view its host draws no more ends in each pool, the loop as
     assert.equal(flying.size, 0)
   }
   pools[0].add(viewKey(beside.gpu))
-  beside.parked = true
+  Object.assign(beside, { parked: true })
   assert.equal(asked(), true)
   assert.equal(pools[0].size, 0, 'parked: over at once')
 })
