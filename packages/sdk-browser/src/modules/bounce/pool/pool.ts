@@ -437,7 +437,7 @@ interface PoolKit {
  *  dropped, or one that could not decide its hits' shading —, or not settled yet; or what a view that wants the light waits for, its move, its turn, the cells its images opened. Probes that owe
  *  a trace no view waits for leave it closed: every view holds, and no pass will trace them. Never while the cache is frozen: no pass will take what is asked, nor trace. */
 const poolWorking = ({ changes: { asked }, frozen, waits }: PoolKit) =>
-  !frozen && (asked.restart || asked.inputs || waits.open())
+  !frozen && (asked.restart || asked.inputs || asked.forced || waits.open())
 
 /** The pool's work in the bounce pass (`BouncePool.dispatch`). */
 function dispatchPool(
@@ -463,7 +463,7 @@ function dispatchPool(
     kit.buffers.args,
     kit.shape,
     kit.adaptive,
-    change.restart,
+    change.restart || change.forced,
     mark,
   )
 }
@@ -624,10 +624,13 @@ export async function createBouncePool(
       kit.waits.wanted()
     },
     /** The cache the probes hold is discarded (the maps were made again, or the lighting changed by a great deal): the next pass is a full
-     *  update, which also restarts the series, held to the budget in the image that called `resume` unless `forced`. */
+     *  update, which also restarts the series, held to the budget in the image that called `resume`; `forced`, by the setting that asks one of
+     *  every image: at no budget, and no change of the light a view would wait for. */
     discard(forced = false) {
-      kit.changes.asked.restart = kit.changes.asked.discard = true
-      if (forced || !kit.resuming) kit.changes.asked.budgeted = false
+      const { asked } = kit.changes
+      asked.discard = true
+      asked[forced ? 'forced' : 'restart'] = true
+      if (forced || !kit.resuming) asked.budgeted = false
     },
     /** The probes are worked again after images that left them (`stale`: what they hold no longer stands, each is given back): a full
      *  update the next pass owes, asked before this or after it by the maps it makes, keeps to the image's budget (`poolLimits`). */
