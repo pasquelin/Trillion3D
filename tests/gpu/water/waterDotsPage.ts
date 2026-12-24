@@ -53,6 +53,8 @@ export interface Side {
 }
 export interface Dotted {
   water: Water
+  /** The share of the display's side drawn. */
+  scale: number
   /** The pages of the scene there when the first image was counted. */
   there: number
   wet: Side
@@ -168,7 +170,7 @@ function laid(world: World, water: Water) {
 }
 
 /** Plays `water` in `world` and reads both sides. */
-async function play(world: World, water: Water): Promise<Dotted> {
+async function play(world: World, water: Water): Promise<Omit<Dotted, 'scale'>> {
   const { graph, swimmers } = laid(world, water)
   world.camera = camera.perspective({ fov: 45 })
   const eyeAt = (n: number) => {
@@ -213,20 +215,29 @@ async function play(world: World, water: Water): Promise<Dotted> {
   return { water, there, wet: told(read.wet), dry: told(read.dry) }
 }
 
-/** The water that ripples, the one that does not, then the one whose stones move by themselves under it, a world each. */
+/** The water that ripples, the one that does not, then the one whose stones move by themselves under it, a world each; then the first
+ *  two drawn at the display's own size, what the bed shows when nothing is made larger. */
+const WORLDS = [
+  { water: 'rippled', scale: SCALE },
+  { water: 'still', scale: SCALE },
+  { water: 'swum', scale: SCALE },
+  { water: 'rippled', scale: 1 },
+  { water: 'still', scale: 1 },
+] as const
+
 export async function run() {
   const watch = watchDevices(() => false)
   return {
-    images: await inTurn(['rippled', 'still', 'swum'] as const, async (water) => {
-      let told: Dotted | undefined
-      const { failed, errors, passes, drawn } = await shown(
+    images: await inTurn(WORLDS, async ({ water, scale }) => {
+      let told: Omit<Dotted, 'scale'> | undefined
+      const { failed, errors, passes, drawn, pixels } = await shown(
         water,
         CANVAS,
-        SCALE,
+        scale,
         watch,
         async (world) => void (told = await play(world, water)),
       )
-      return { water, failed, errors, passes, drawn, ...told }
+      return { water, scale, failed, errors, passes, drawn, pixels, ...told }
     }),
   }
 }
