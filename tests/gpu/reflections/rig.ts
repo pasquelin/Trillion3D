@@ -5,7 +5,7 @@
 // trace, then the lit image kept (`holdLitImage`), adopted as the next image's (`adoptLitImage`). Consecutive
 // still images, whose reflection targets are read back to the bit.
 import { rigField } from './rigField.ts'
-import { rigCache } from './rigCache.ts'
+import { rigCache, ROOTLESS } from './rigCache.ts'
 import { clearValueOf } from '../../../packages/sdk-core/src/world/math/packedColour.ts'
 import {
   createScreenReflection,
@@ -13,7 +13,6 @@ import {
 } from '../../../packages/sdk-browser/src/lighting/reflections/gpu.ts'
 import { reflectionGroup } from '../../../packages/sdk-browser/src/lighting/rays/view/group.ts'
 import { createHitImprints } from '../../../packages/sdk-browser/src/lighting/reflections/hitImprints.ts'
-import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import {
   createReflectionPipelines,
   encodeReflectionTrace,
@@ -144,11 +143,7 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
     imprints.dispose()
     throw error
   }
-  // A session of no root: the hits' table names no stand-in.
-  const rootless = {
-    layout: { selectionRoots: [], ranksEpoch: 0 },
-  } as unknown as WebgpuPagesRuntime
-  const hit = cache?.hit ?? imprints.resources(rootless, WORD_LIGHT_FORMAT)
+  const hit = cache?.hit ?? imprints.resources(ROOTLESS, WORD_LIGHT_FORMAT)
   const inputs = {
     hit,
     field: marched.field,
