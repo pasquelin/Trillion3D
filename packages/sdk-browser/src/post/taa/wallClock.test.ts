@@ -19,7 +19,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
  *  handed the frame length `handed` (ms, `null` for none). */
 function uniforms(intervals: number[], handed: number | null = null) {
   const frame = createTaaFrameState(),
-    temporal = { frame },
+    temporal = { frame, inputs: {} },
     size = () => [64, 32],
     revisions = { scene: 0, view: 0, resources: 0 }
   const rt = {

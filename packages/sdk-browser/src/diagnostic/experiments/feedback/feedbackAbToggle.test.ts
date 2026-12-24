@@ -91,7 +91,7 @@ test('forced full renders run the temporal pass and never replace the held frame
       targetSize: [20, 10],
       allocatedSize: [20, 10],
       displaySize: [20, 10],
-      temporal: { frame },
+      temporal: { frame, inputs: {} },
     },
     capture: { capturing: false },
     vis: {},
