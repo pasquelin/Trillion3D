@@ -21,6 +21,7 @@ import {
   objectShadowHoldKey,
 } from '../../../lighting/shadows/perObject/objectShadowHold.ts'
 import type { ObjectShadowFrame } from './objectShadowFrame.ts'
+import { transparentsReady } from './objectShadowRest.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { objectShadowDrawLayout } from '../../../blend/objectShadow/objectShadowStage.ts'
 import { WATER_GROUP, waterExclusionRevision, waterTableGroup } from '../../water/engine.ts'
@@ -347,7 +348,7 @@ export function encodeObjectShadowDepths(
   frame: ObjectShadowFrame,
 ) {
   frame.drawn = false
-  const state = drawReady(rt, device)
+  const state = drawReady(rt, device, encoder)
   const pipelines = rt.vis.blendPipelines
   const pipeline = state && pipelines?.objectShadow.at(0)
   if (!state || !pipeline) return 0
@@ -406,10 +407,9 @@ function noteDrawn(
 /** The stage's state, its objects and their materials written, ready to draw the atlases with once its pipeline is there; none where
  *  the transparents were not prepared for this image, the stage is still compiling (asked here, the last resort) or the items and
  *  their materials do not exist yet (`encodeObjectShadowDepths`). */
-function drawReady(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  const { blendState, vis, run } = rt
-  if (blendState.preparedFrame !== run.frame || !vis.blendPipelines) return undefined
-  const { blendPipelines } = vis
+function drawReady(rt: WebgpuPagesRuntime, device: GPUDevice, encoder: GPUCommandEncoder) {
+  const { blendPipelines } = rt.vis
+  if (!blendPipelines || !transparentsReady(rt, device, encoder)) return undefined
   const set = blendPipelines.objectShadow
   if (!set.ready) {
     set.ask()

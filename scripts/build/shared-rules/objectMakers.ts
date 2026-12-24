@@ -4,7 +4,8 @@
 // sound's attenuation, a volume's reverb — is read through the engine's own reading of `{}`
 // (`modules/audio/defaults.ts`), the one its sounds go through; a character's body, head and arm
 // off the tables its controller is made of (`createCharacterCameraControls`); an avatar's arm camera
-// off its table (`ARM_CAMERA_DEFAULTS`), which a possessed avatar's arm starts from; each effect
+// off its table (`ARM_CAMERA_DEFAULTS`), which a possessed avatar's arm starts from; a planar
+// reflection and a cube capture as the session resolves one that names nothing; each effect
 // pass the fields by name take (`fieldPasses`) made of no option.
 import { Material, material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { heldParameters } from '../../../packages/sdk-core/src/world/material/material.ts'
@@ -53,6 +54,10 @@ import {
   ARM_CAMERA_DEFAULTS,
   ARM_CAMERA_RULES,
 } from '../../../packages/sdk-core/src/collision/armCameraDefaults.ts'
+import { resolvePlanarReflection } from '../../../packages/sdk-core/src/scene/planarReflection/contracts.ts'
+import { PLANAR_REFLECTION_RULES } from '../../../packages/sdk-core/src/scene/planarReflection/rules.ts'
+import { resolveCubeCapture } from '../../../packages/sdk-core/src/scene/cubeCapture/contracts.ts'
+import { CUBE_CAPTURE_OBJECT_RULES } from '../../../packages/sdk-core/src/scene/cubeCapture/rules.ts'
 import { fieldPasses } from '../../../packages/sdk-core/src/world/fields/fieldOwners.ts'
 import { classDefault } from '../../../packages/sdk-core/src/world/fields/fieldDefaults.ts'
 import type { PassOwner } from '../../../packages/sdk-core/src/world/fields/fieldTypes.ts'
@@ -236,5 +241,14 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
   CharacterArmSettings: spread(ARM_DEFAULTS),
   // Its numbers bounded (`ARM_CAMERA_RULES`).
   ArmCameraSettings: { ...spread(ARM_CAMERA_DEFAULTS), ranges: [ARM_CAMERA_RULES] },
+  // A placed object's settings, as the session resolves one that names none.
+  PlanarReflectionSettings: {
+    ...spread(resolvePlanarReflection({ id: 'default' })),
+    ranges: [PLANAR_REFLECTION_RULES],
+  },
+  CubeCaptureSettings: {
+    ...spread(resolveCubeCapture({ id: 'default' })),
+    ranges: [CUBE_CAPTURE_OBJECT_RULES],
+  },
   ...PASS_MAKERS,
 }

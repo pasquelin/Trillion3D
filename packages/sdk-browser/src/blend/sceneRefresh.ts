@@ -58,7 +58,9 @@ export function refreshBlendScene(
     blendState.translucencyPasses = 0
     blendState.frontOutputs = 0
     blendState.frontLit = false
-    // And no water body: the camera's test reads none (`waterViewOf`).
+    // And no water body: the camera's test reads none (`waterViewOf`), and what was held by the plan's
+    // ranks goes (`waterExclusionVolumes`).
+    if (blendState.waterItems.length) blendState.planPass++
     blendState.waterItems = []
     blendState.waterRanks = []
     return
