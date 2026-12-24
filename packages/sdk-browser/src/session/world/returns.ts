@@ -51,16 +51,18 @@ export function createReturns(state: ContentsState) {
     left(node: Object3D) {
       if (seated(node) || isLoadedModel(node)) stood.set(node, read(node))
     },
+    /** Whether `node` was known: it left and came back since the last take. */
     entered(node: Object3D) {
       const known = members.entered(node)
       const drawn = seated(node) || (isLoadedModel(node) && (known || stays(state, node)))
       const was = known ? stood.get(node) : undefined
       stood.delete(node)
-      if (!drawn) return
+      if (!drawn) return known
       const same = !!was && sameStand(was, read(node))
       if (!same) poses.moved(node)
       assemblies.back(node as Mesh, same ? was.version : undefined)
       if (!was || writtenSince(node, was.writes)) poses.instances(node, 0, Infinity)
+      return known
     },
   }
 }

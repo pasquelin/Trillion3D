@@ -101,10 +101,10 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
 }
 
 /** `node` entered: its parent's `structure` follows, which schedules the resolution that reads it. A
- *  light is compared with what the session holds of it: written while away, nobody was told. */
+ *  light back since the last take is compared with what the session holds of it: written while away,
+ *  nobody was told. A new one is said by the take that finds it. */
 function enteredNode(parts: Parts, node: Object3D) {
-  parts.contents.entered(node)
-  if (isLightNode(node)) parts.relight()
+  if (parts.contents.entered(node) && isLightNode(node)) parts.relight()
 }
 
 /** A model's image was shown live or given back: `notice` said, a frame asked, whose follow of the

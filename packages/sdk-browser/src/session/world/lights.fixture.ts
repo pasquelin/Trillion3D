@@ -42,6 +42,7 @@ export function wiredLights(scene: Object3D = object.group()) {
     poses: { structure() {}, touchRange() {} },
     moved() {},
     changed() {},
+    left() {},
     entered() {},
     stale() {},
   }
