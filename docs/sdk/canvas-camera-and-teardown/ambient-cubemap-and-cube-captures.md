@@ -65,9 +65,12 @@ until they are read back, from its box or ball grown to the box captures it meet
 a face per image, the six faces of one capture before another's, the capture waiting longest first,
 its cube read as it was until the six are drawn (each face draws the views once, the cause
 `captureDue`); a change while it is redrawn has it redrawn once more after. Its own brightness, shape or transition asks
-none. `explorer.recaptureCubeCaptures()` redraws all, a still view's too: the ask
-draws the main view once to start them (the cause `reflectionRecapture`), nothing where no capture
-is held. Each capture made draws the
+none. `world.recaptureCubeCaptures()` — `explorer.recaptureCubeCaptures()` on a session — redraws
+all, a still view's too: the ask draws the main view once to start them (the cause
+`reflectionRecapture`), nothing where no capture is held. Its promise is kept once an image was drawn
+with every new cube, at once where there is none to make; a capture the device refuses keeps the cube
+it had, a page hidden draws nothing until it is shown. An ask made while a capture is drawn has it
+drawn once more. A planar reflection is drawn at each image and asks none. Each capture made draws the
 views again, lit with it, a still one too (the cause `cubeCaptured` of `world.diagnostic.why`):
 the image shows it without the camera moving. A capture refused for good while another is due draws
 the views once (the cause `captureDue`), whose next image starts that one; one refused with none
@@ -167,7 +170,16 @@ test in every world, a view without a plane keeping all. The fog of the mirrored
 the plane. Read
 by the main view's opaque surfaces alone (not translucent surfaces, strands, water's own reflection or
 `world.addView` views); wins over screen, scene and environment reflection where its fade is whole.
-Lit by lights and sky light, no traced reflection, light shaft or effect. Drawn before the main view.
+Lit by lights and sky light, no light shaft or effect. Its surfaces trace no reflection: a polished
+metal or a coat in it reflects the cube captures around it, then the sky light's image at its
+roughness — the background with no sky light. Where the view probes find the sky hidden, as in a closed
+room or deep under a porch, it reflects their light instead, the mean of what stands around it: one pass over the mirrored image, no ray.
+What stands near a metal is seen in it only where a cube capture holds it. Four closed rooms still show
+the sky in their mirrored metals: one lit over a fifth as much as the open sky would light it; one in real
+lux, whose walls and sky are both brighter than `viewProbeMaxRayIntensity`; one
+under a sky lit from one side only, on the few surfaces turned away from that side; and any with
+`globalIlluminationMethod: 'screen'`. Place a cube capture in the room: it takes the sky's place.
+Drawn before the main view.
 The first one added after the first image holds no frame: its programs compile behind the images, the
 image showing no mirror meanwhile, and the views are drawn again once they land (`reflectionPrograms`).
 
