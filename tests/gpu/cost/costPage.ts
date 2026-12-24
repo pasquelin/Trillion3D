@@ -28,7 +28,7 @@ const PRESET: QualityPreset = 'fine'
 
 /** The cubes of the many world: twenty rows of twenty. */
 export const MANY = 400
-/** The cubes of the reference world: one more than a group of the placement tree holds, the fewest
+/** The cubes of the base world: one more than a group of the placement tree holds, the fewest
  *  a world opens its tree, its levels and its shadow classes with (`treeAsked`, `TREE_SPAN`). */
 export const REFERENCE = TREE_SPAN + 1
 /** The frames a turning world draws before it is read: its programs compiled, its pages resident,
