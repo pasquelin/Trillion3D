@@ -208,3 +208,18 @@ The memory of the light:
   angle to a neighbour's hit stays the texel's. Cost: a probe's pairs, a depth read each on the
   plane and a walk off it, per workgroup and pass; each texel reads its neighbour's gathered texel
   alone, where it read the neighbour's record too.
+
+## Fewer rays an image
+
+Two settings of `world.bounce` spare rays, each off by default. Off, no kernel holds a line of them:
+the kernels are other programs where one is on (`KernelShape.amortized`, `KernelShape.guided`).
+
+- `viewProbeAmortizedTracing` (`false`): each image traces the probes of one tile in
+  `viewProbeAmortizedTracingPeriod` (4), in an ordered dither. The others read the light the last
+  image's probes hold where their surface stood (`reuseWgsl.ts`). A probe is traced out of its turn
+  where one of its pixels holds a history younger than the period: it was uncovered, or its light
+  changed. A probe is also traced where the last image's probes stand on another plane.
+- `viewProbeGuidedRays` (`false`, with `viewProbeImportanceSampling`): a probe traces
+  `viewProbeGuidedRayShare` of its rays (0.5), drawn where the last image's light comes from and
+  weighed by the inverse of their probability (`guidedWgsl.ts`). A pixel's history holds more
+  frames by the same ratio, so the image keeps its count of rays.

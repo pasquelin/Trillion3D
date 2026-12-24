@@ -313,14 +313,12 @@ function writeRates(
 }
 
 /** What the level runs: the flicker measure, the anti-aliaser's iterations, the far neighbour's
- *  move, and the thin geometry detection; beside it, how the update reads its history's validity
- *  back (`TaaView.reads`). */
+ *  move, and the thin geometry detection. */
 function writeQuality(knobs: TaaLevelKnobs, work: AnalysisWork, settings: TemporalValues) {
   packed[T.quality] = flickers(knobs, settings) ? 1 : 0
   packed[T.quality + 1] = knobs.antiAliasIterations
   packed[T.quality + 2] = knobs.movesFar ? 1 : 0
   packed[T.quality + 3] = Number(work.thin)
-  packed[T.reads] = settings.temporalHistoryValidityBilinear ? 1 : 0
 }
 
 /**

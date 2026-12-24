@@ -682,7 +682,7 @@ function lineWeights(learnt: Float64Array, k: number, tilt: number, bend: number
 /** The cost model's split and sums of a load that changed forgotten, the noise's kept: another
  *  split is learnt from the times to come, the proportional model meanwhile, and a step that failed
  *  may be tried again (`CostModel.changes`). */
-function forgetLoad(h: DynamicResolution) {
+export function forgetLoad(h: DynamicResolution) {
   for (let i = 0; i < LOAD_SUMS; i++) h.learnt[i] = 0
   h.cost.fixedMs = h.cost.fixedErrorMs = 0
   h.cost.fixedMostMs = Infinity

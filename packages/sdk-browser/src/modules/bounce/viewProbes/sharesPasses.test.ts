@@ -4,11 +4,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { imagePasses } from './passSplit.fixture.ts'
+import { kernelShapeOf, viewProbeSources, type KernelSource } from './kernels.ts'
 import { createViewProbeParams } from './params.ts'
-import { viewProbeFlags } from './modeFlags.ts'
 import { IMAGE_READS } from './imageReads.fixture.ts'
 import {
-  VIEW_PROBE_FLAGS as F,
   VIEW_PROBE_PARAMS,
   VIEW_PROBE_PARAMS_BYTES,
   viewProbeGeometry,
@@ -18,30 +17,20 @@ import { viewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeO
 const keysOf = async (options: Record<string, unknown>) =>
   (await imagePasses(options)).map((pass) => pass.map((dispatch) => dispatch.key))
 
-test('the settings off or on, an image dispatches the same kernels over the same groups and grids', async () => {
+test('off, an image is the one it was; on, it dispatches the same kernels over the same grids, the screen trace alone reading more', async () => {
   const plain = await keysOf({})
   assert.deepEqual(
     await keysOf({ viewProbeAmortizedTracing: false, viewProbeGuidedRays: false }),
     plain,
   )
-  assert.deepEqual(
-    await keysOf({ viewProbeAmortizedTracing: true, viewProbeGuidedRays: true }),
-    plain,
-  )
+  const elseThanTrace = (keys: string[][]) =>
+    keys.map((pass) => pass.map((key) => (key.startsWith('traceScreen:') ? 'traceScreen' : key)))
+  const both = await keysOf({ viewProbeAmortizedTracing: true, viewProbeGuidedRays: true })
+  assert.deepEqual(elseThanTrace(both), elseThanTrace(plain))
+  assert.notDeepEqual(both, plain)
 })
 
-test('their flags rise only where they are on and the image can take them: a history to reuse, the importance sampling to guide', () => {
-  const image = IMAGE_READS
-  const flags = (options: Record<string, unknown>, at = image) =>
-    viewProbeFlags(viewProbeSettings(options), at) & (F.amortizedTracing | F.guidedRays)
-  assert.equal(flags({}), 0)
-  assert.equal(flags({ viewProbeAmortizedTracing: true }), F.amortizedTracing)
-  assert.equal(flags({ viewProbeAmortizedTracing: true }, { ...image, history: false }), 0)
-  assert.equal(flags({ viewProbeGuidedRays: true }), F.guidedRays)
-  assert.equal(flags({ viewProbeGuidedRays: true, viewProbeImportanceSampling: false }), 0)
-})
-
-test('the kernels read the period and the guided rays in the parameters’ shares: one image and none where off', () => {
+test('the kernels read the period and the guided rays only where they are on and the image can take them: a history to reuse, the importance sampling to guide', () => {
   const held = new Uint32Array(VIEW_PROBE_PARAMS.words)
   const device = {
     queue: {
@@ -50,15 +39,42 @@ test('the kernels read the period and the guided rays in the parameters’ share
       },
     },
   } as unknown as GPUDevice
-  const shares = (options: Record<string, unknown>) => {
+  const shares = (options: Record<string, unknown>, history = true) => {
     const settings = viewProbeSettings(options)
     const write = createViewProbeParams(device, { size: VIEW_PROBE_PARAMS_BYTES } as GPUBuffer)
-    write(viewProbeGeometry(1920, 1080, settings), settings, { ...IMAGE_READS, frame: 3 })
-    return Array.from(held.subarray(VIEW_PROBE_PARAMS.at.shares, VIEW_PROBE_PARAMS.at.shares + 4))
+    write(viewProbeGeometry(1920, 1080, settings), settings, { ...IMAGE_READS, history, frame: 3 })
+    return Array.from(held.subarray(VIEW_PROBE_PARAMS.at.lit + 2, VIEW_PROBE_PARAMS.at.lit + 4))
   }
-  assert.deepEqual(shares({}), [1, 0, 0, 0])
-  assert.deepEqual(
-    shares({ viewProbeAmortizedTracing: true, viewProbeGuidedRays: true }),
-    [4, 32, 0, 0],
-  )
+  const both = { viewProbeAmortizedTracing: true, viewProbeGuidedRays: true }
+  assert.deepEqual(shares({}), [0, 0])
+  assert.deepEqual(shares(both), [4, 32])
+  assert.deepEqual(shares(both, false), [0, 32], 'no history: every probe is traced')
+  assert.deepEqual(shares({ ...both, viewProbeImportanceSampling: false }), [4, 0])
+})
+
+test('each setting changes the text of its own kernels alone, and the binding of what they read', () => {
+  const sourcesOf = (options: Record<string, unknown>) =>
+    viewProbeSources(
+      kernelShapeOf(viewProbeSettings(options)),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      false,
+    ) as Record<string, KernelSource<string>>
+  const plain = sourcesOf({})
+  const changed = (options: Record<string, unknown>) =>
+    Object.entries(sourcesOf(options))
+      .filter(([name, source]) => source.code !== plain[name].code)
+      .map(([name, source]) => {
+        assert.notEqual(source.key, plain[name].key, `${name} keyed apart`)
+        return `${name}+${source.entries.length - plain[name].entries.length}`
+      })
+  assert.deepEqual(changed({ viewProbeAmortizedTracing: true }), [
+    'screenData+0',
+    'traceScreen+3',
+    'composite+0',
+    'spatial+0',
+  ])
+  assert.deepEqual(changed({ viewProbeGuidedRays: true }), ['rays+0', 'composite+0'])
 })

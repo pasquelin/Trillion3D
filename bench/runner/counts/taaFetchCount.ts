@@ -142,9 +142,8 @@ export const TAA_PASS_FETCHES = {
   // one, the history's centre tap a colour of negative lobes falls back to, the bits of a grid
   // texel alone (`analysisBitsAt`), which the anti-aliaser reads, and the five Catmull-Rom taps of
   // the colour and of the validity a pixel that slides reads in place of its own texel
-  // (`historyRead`), or the validity's one bilinear tap where `temporalHistoryValidityBilinear`
-  // asks for it (`validityRead`).
-  update: { perPixel: { 1: 3, 2: 5 }, history: 2, field: 1 + 1, sites: 16 },
+  // (`historyRead`).
+  update: { perPixel: { 1: 3, 2: 5 }, history: 2, field: 1 + 1, sites: 15 },
   // Per display pixel, where the history is larger than the display's: the sixteen history pixels
   // around it, their colour.
   resolveHistory: { perPixel: 16, sites: 1 },

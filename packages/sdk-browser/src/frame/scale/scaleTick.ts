@@ -6,6 +6,7 @@ import type { createScaleMemory } from './scaleMemory.ts'
 import { forgetHistory, type ScaleWindow } from './scaleWindow.ts'
 import { recordFrame, refreshFraction } from './dynamicResolution.ts'
 import { aimOf, aimScale, boundOf, guardAim, unpaced } from './scaleAim.ts'
+import { retryCadence } from './scaleRetry.ts'
 import { forgetTail, steerTail } from './scaleTail.ts'
 
 /** What a tick reads and moves: the controller's state, the display's clock and size, the
@@ -25,7 +26,8 @@ export interface ScaleParts {
  * dynamic resolution has nothing to record, its history forgotten and its fraction back to 1 —
  * the frame drawn at the bounds' maximum, since without a cost to fit there is no reason to draw
  * below it —, and the pace back at every refresh. A frame drawn on a known refresh is one of the
- * pace's (`paceDrawn`), but one whose image the page is not shown (`withheld`).
+ * pace's (`paceDrawn`), but one whose image the page is not shown (`withheld`). A cadence held long
+ * enough is tried faster again where the settings say so (`scaleRetry.ts`).
  */
 export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: boolean) {
   const { w, refresh, cap } = p,
@@ -61,6 +63,7 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
   w.holding = false
   if (refresh.settled) paceDrawn(p, now, withheld)
   cap.drawnAt = now
+  retryCadence(w, cap)
 }
 
 /** A frame drawn at `now` on the display's refresh, one of the pace's where the pace is the

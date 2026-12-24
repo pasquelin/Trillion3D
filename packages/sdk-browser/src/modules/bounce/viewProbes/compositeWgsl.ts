@@ -1,3 +1,5 @@
+import { SP_RAY_WEIGHT } from './guidedWgsl.ts'
+import { SP_REUSED_HIT } from './reuseWgsl.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
@@ -40,22 +42,31 @@ const ACCUMULATED = 6
 const HIT_WORD = 4
 const MOVING_WORD = 5
 
-/**
- * One ray of a probe added to the texel of its octahedron it lands in (`spCompositeRay`): held to `maxRayIntensity`, weighed by the
- * share of the sphere it stands for ((`G / mip`)², `G` the gather's side: a refined ray, four times finer, a quarter), and added — in fixed
- * point, in workgroup memory: `0xFFFFFFFF` over the rays, so that no sum overflows — to one of the four texels round the point of
- * the octahedron it was traced through, the one the tile's blue noise picks by how near it is (`blueNoiseVec2` at the rays'
- * turn, offset by half the frames' period from the read that picked the ray's point): the octahedron's low resolution does not show, and a ray that moves a little moves
- * its light by a share of a texel. A ray lands in its own texel where that one or the one picked is not whole (`SP_HORIZON`): the light of
- * a direction above the horizon never lands where it is read as coming from below it (#1598: in a white furnace a flat probe read 0.94,
- * the light of its grazing directions spread into the texels the horizon cuts, read at their centres on it or under it). A texel keeps the
- * distance of the nearest hit it received and the weights of the rays that move, in the same fixed point.
- */
-const SP_COMPOSITE_RAY = wgslBlock(
-  'SP_COMPOSITE_RAY',
-  [unpackLight, SP_HORIZON],
-  `const SP_ACCUMULATED_WORDS:u32=SP_TEXELS*${ACCUMULATED}u;
-/** The light a ray of radiance \`radiance\` adds to its texel, weighing \`weight\` (its share of the sphere, by its guided weight), held to the most
+/** Where a probe's ray lands and the light it adds: its texel the importance's or its lane's, its weight its share of the sphere. */
+const OWN_RAY = ` let word=textureLoad(rayWords,at,0).r;
+ let imported=spFlag(SP_FLAG_IMPORTANCE);
+ // A ray cast nowhere (a direction no pixel asks, \`SP_RAY_NONE\`) adds nothing: neither light nor a landing.
+ if(imported&&spRayNone(word)){return;}
+ let hitWord=textureLoad(hitIn,at,0).r;
+ let coord=select(t,spRayCoord(word),imported);
+ let mip=f32(select(SP_TRACE,spRayMip(spRayLevel(word),SP_TRACE),imported));
+ let weight=(f32(SP_GATHER)/mip)*(f32(SP_GATHER)/mip);
+ var lighting=unpackLight(textureLoad(radianceIn,at,0).r)*weight;
+ let strongest=max(lighting.x,max(lighting.y,lighting.z));
+ if(strongest>spMaxRay()){lighting*=spMaxRay()/strongest;}
+`
+
+/** The same where a ray may be a reused probe's or a guided one (`KernelShape.amortized`, `KernelShape.guided`). */
+const PLACED_RAY = ` let hitWord=textureLoad(hitIn,at,0).r;
+ let place=spRayPlace(textureLoad(rayWords,at,0).r,hitWord,t);
+ if(place.asked){spGatheredAsked(t);}
+ if(!place.adds){return;}
+ let coord=place.coord;
+ let mip=place.mip;
+ let weight=(f32(SP_GATHER)/mip)*(f32(SP_GATHER)/mip);
+ let lighting=spRayLight(unpackLight(textureLoad(radianceIn,at,0).r),weight,place.guided);
+`
+const RAY_PLACE = `/** The light a ray of radiance \`radiance\` adds to its texel, weighing \`weight\` (its share of the sphere, by its guided weight), held to the most
  *  a ray adds (\`spMaxRay\`). */
 fn spRayLight(radiance:vec3f,share:f32,guided:f32)->vec3f{
  var lighting=radiance*(share*guided);
@@ -84,22 +95,32 @@ fn spGatheredAsked(t:vec2u){
   for(var x=0u;x<span;x++){atomicStore(&accumulated[((first.y+y)*SP_GATHER+first.x+x)*${ACCUMULATED}u+3u],1u);}
  }
 }
-@group(0) @binding(${C.pixels}) var<storage,read> probePixels:array<u32>;
+`
+
+/**
+ * One ray of a probe added to the texel of its octahedron it lands in (`spCompositeRay`): held to `maxRayIntensity`, weighed by the
+ * share of the sphere it stands for ((`G / mip`)², `G` the gather's side: a refined ray, four times finer, a quarter), and added — in fixed
+ * point, in workgroup memory: `0xFFFFFFFF` over the rays, so that no sum overflows — to one of the four texels round the point of
+ * the octahedron it was traced through, the one the tile's blue noise picks by how near it is (`blueNoiseVec2` at the rays'
+ * turn, offset by half the frames' period from the read that picked the ray's point): the octahedron's low resolution does not show, and a ray that moves a little moves
+ * its light by a share of a texel. A ray lands in its own texel where that one or the one picked is not whole (`SP_HORIZON`): the light of
+ * a direction above the horizon never lands where it is read as coming from below it (#1598: in a white furnace a flat probe read 0.94,
+ * the light of its grazing directions spread into the texels the horizon cuts, read at their centres on it or under it). A texel keeps the
+ * distance of the nearest hit it received and the weights of the rays that move, in the same fixed point.
+ */
+const spCompositeRay = (placed: boolean) =>
+  wgslBlock(
+    `SP_COMPOSITE_RAY${placed ? '(placed)' : ''}`,
+    placed ? [unpackLight, SP_HORIZON, SP_REUSED_HIT, SP_RAY_WEIGHT] : [unpackLight, SP_HORIZON],
+    `const SP_ACCUMULATED_WORDS:u32=SP_TEXELS*${ACCUMULATED}u;
+${placed ? RAY_PLACE : ''}@group(0) @binding(${C.pixels}) var<storage,read> probePixels:array<u32>;
 @group(0) @binding(${C.ray}) var rayWords:texture_2d<u32>;
 @group(0) @binding(${C.radiance}) var radianceIn:texture_2d<u32>;
 @group(0) @binding(${C.hit}) var hitIn:texture_2d<u32>;
 var<workgroup> accumulated:array<atomic<u32>,SP_ACCUMULATED_WORDS>;
 fn spCompositeRay(atlas:vec2u,index:u32,t:vec2u){
  let at=vec2i(atlas*SP_TRACE+t);
- let hitWord=textureLoad(hitIn,at,0).r;
- let place=spRayPlace(textureLoad(rayWords,at,0).r,hitWord,t);
- if(place.asked){spGatheredAsked(t);}
- if(!place.adds){return;}
- let coord=place.coord;
- let mip=place.mip;
- let weight=(f32(SP_GATHER)/mip)*(f32(SP_GATHER)/mip);
- let lighting=spRayLight(unpackLight(textureLoad(radianceIn,at,0).r),weight,place.guided);
- let tile=spProbeTile(index,probePixels[index]);
+${placed ? PLACED_RAY : OWN_RAY} let tile=spProbeTile(index,probePixels[index]);
  let texel=(vec2f(coord)+blueNoiseVec2(tile,sp.mode.w))*(f32(SP_GATHER)/mip)-vec2f(0.5);
  let floored=floor(texel);
  let shifted=select(vec2i(1),vec2i(0),texel-floored<blueNoiseVec2(tile,sp.mode.w+${BLUE_NOISE_HALF_PERIOD}u));
@@ -114,7 +135,7 @@ fn spCompositeRay(atlas:vec2u,index:u32,t:vec2u){
  atomicMin(&accumulated[base+${HIT_WORD}u],bitcast<u32>(spHitDistance(hitWord)));
  atomicAdd(&accumulated[base+${MOVING_WORD}u],select(0u,u32(weight*share),spHitMoves(hitWord)));
 }`,
-)
+  )
 
 /**
  * THE COMPOSITE: a probe's traced rays gathered into its octahedron of `G × G` texels, the filter's (`G` the gather's side, the
@@ -127,10 +148,10 @@ fn spCompositeRay(atlas:vec2u,index:u32,t:vec2u){
  * ambient occlusion, a texel keeps beside them how near its nearest hit lies, as an eight-bit number (`spExtraAoStored`): the distance over the furthest that counts
  * (`sp.screen.z`) to the power `sp.screen.w`, one where no ray fell in it and on a probe on no surface.
  */
-const spComposite = (extraAo: boolean) =>
+const spComposite = (extraAo: boolean, placed: boolean) =>
   wgslBlock(
-    `SP_COMPOSITE(${extraAo})`,
-    [SP_COMPOSITE_RAY, SP_QUANTIZE, SP_TARGET_DITHER, spPdfLobes(C.brdf)],
+    `SP_COMPOSITE(${extraAo}${placed ? ', placed' : ''})`,
+    [spCompositeRay(placed), SP_QUANTIZE, SP_TARGET_DITHER, spPdfLobes(C.brdf)],
     `@group(0) @binding(${C.gather}) var gatherOut:texture_storage_2d<${F.gather},write>;
 ${extraAo ? `@group(0) @binding(${C.ao}) var aoOut:texture_storage_2d<${F.extraAo},write>;\n` : ''}@group(0) @binding(${C.moving}) var<storage,read_write> probeMoving:array<f32>;
 var<workgroup> movingBytes:atomic<u32>;
@@ -182,6 +203,7 @@ export const compositeShader = (
   gather: number,
   samples: readonly [number, number],
   extraAo = false,
+  placed = false,
 ) =>
   wgslProgram(
     `${spParams(C.params)}
@@ -190,6 +212,6 @@ ${wgslConsts({ SP_TRACE: side, SP_RAYS: side * side, SP_GATHER: gather, SP_TEXEL
       spCommon(samples),
       spProbes(C.info, C.normal, C.counts),
       blueNoiseWgsl(0, C.blue),
-      spComposite(extraAo),
+      spComposite(extraAo, placed),
     ],
   )

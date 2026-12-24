@@ -11,7 +11,7 @@ import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { traceScreenShader } from './traceWgsl.ts'
 import { YOUNG_PIXELS_BIT } from './reuseWgsl.ts'
 
-const SCREEN = traceScreenShader(8, [4, 4])
+const SCREEN = traceScreenShader(8, [4, 4], 'none', true, 'polyfill', true)
 
 type Reuse = { reused: boolean; base: number[]; weights: number[] }
 type Turn = { spTracedAt: (tile: number[], frame: number) => boolean }
@@ -19,7 +19,7 @@ type Turn = { spTracedAt: (tile: number[], frame: number) => boolean }
 /** The tiles of a 1920 × 1080 image at 32 pixels a tile traced at image `frame` of a period of `period` images. */
 function tracedAt(period: number, frame: number) {
   const { spTracedAt } = shaderRun<Turn>(SCREEN, ['spTracedAt'], {
-    sp: { shares: [period, 0, 0, 0] },
+    sp: { lit: [0, 0, period, 0] },
   })
   const tiles: number[][] = []
   for (let y = 0; y < 34; y++)
@@ -61,8 +61,7 @@ function reuses(frame: number, word: number, held = true, on = true) {
   const { spReuseOf } = shaderRun<{
     spReuseOf: (index: number, probe: object, pixel: number[], tile: number[]) => Reuse
   }>(SCREEN, ['spReuseOf'], {
-    sp: { shares: [4, 0, 0, 0], size: [1920, 1080, 32, frame] },
-    spFlag: () => on,
+    sp: { lit: [0, 0, on ? 4 : 0, 0], size: [1920, 1080, 32, frame] },
     reuseFlags: [0, 0, 0, word],
     spReuseAround: () => ({ reused: held, base: [5, 2], weights: [1, 0, 0, 0] }),
   })

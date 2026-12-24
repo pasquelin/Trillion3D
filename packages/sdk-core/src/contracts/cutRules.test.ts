@@ -92,12 +92,12 @@ test('the cut’s GPU time budget is off, its lowest scale 30 % from 1 to 100, t
   assert.throws(() => resolveSetting(bandwidth, '1' as never), /a number from/)
 })
 
-test('the dynamic resolution’s twelve settings default to their own values but the budget, and refuse what they do not take', () => {
+test('the dynamic resolution’s thirteen settings default to their own values but the budget, and refuse what they do not take', () => {
   const rules = DYNAMIC_RESOLUTION_RULES
   // The budget 0: the frame cap interval, the display refresh by default.
   assert.deepEqual(
     Object.values(rules).map((rule) => resolveSetting(rule)),
-    [0, 0, 10, 0, 16, 0.9, 8, 0.9, 2, 2, false, false],
+    [0, 0, 10, 0, 16, 0.9, 8, 0.9, 2, 2, false, false, 0],
   )
   assert.equal(resolveSetting(rules.dynamicResolutionHistorySize, 4), 4)
   assert.throws(() => resolveSetting(rules.dynamicResolutionHistorySize, 0), /whole number/)
@@ -122,6 +122,7 @@ test('the dynamic resolution’s twelve settings default to their own values but
     () => resolveSetting<SettingRule>(rules.dynamicResolutionFasterCadence, 1),
     /true or false/,
   )
+  assert.throws(() => resolveSetting(rules.dynamicResolutionCadenceRetrySeconds, -1), /number/)
 })
 
 test('the cut’s secondary view distance scale is off and 1, a non-negative number', () => {

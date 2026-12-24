@@ -4,8 +4,23 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
  *  holds a ray's weight under `1 / (share · rays)` times the directions asked, however dark the light makes them. */
 export const GUIDED_EVEN_SHARE = 0.25
 
+/** What a guided ray's word (`SP_HITS`) carries in the fifteen bits above those of its texel: its weight, a half float with no sign and nine
+ *  bits of mantissa, in bits 17 to 30 (`spRayWeight`; none, a ray of the texel's own share, weighs one), and whether the texel of its lane is
+ *  one its probe's pixels ask (`spRayAsked`): gathered, at zero where no guided ray fell in it, never a hole the filter fills. */
+export const SP_RAY_WEIGHT = wgslBlock(
+  'SP_RAY_WEIGHT',
+  [],
+  `fn spRayWeightBits(weight:f32)->u32{return (((pack2x16float(vec2f(weight,0.0))&0x7fffu)+1u)>>1u)<<17u;}
+const SP_RAY_ASKED:u32=0x80000000u;
+fn spRayAsked(word:u32)->bool{return (word&SP_RAY_ASKED)!=0u;}
+fn spRayWeight(word:u32)->f32{
+ let bits=(word>>17u)&0x3fffu;
+ return select(1.0,unpack2x16float(bits<<1u).x,bits!=0u);
+}`,
+)
+
 /**
- * THE GUIDED RAYS (`viewProbeGuidedRays`, `SP_FLAG_GUIDED_RAYS`): `sp.shares.y` rays a probe in place of one a texel, drawn where the light
+ * THE GUIDED RAYS (`viewProbeGuidedRays`): `sp.lit.w` rays a probe in place of one a texel, drawn where the light
  * comes from. A texel's probability is a mixture: three quarters its share of the importance sampling's probabilities (`spRayPdf`: the cosine
  * lobes of the probe's pixels times the light the last image gathered there), one quarter an even share of the texels its pixels ask
  * (`GUIDED_EVEN_SHARE`); a texel no pixel asks, or under the least probability traced, takes none, as the merges of the sorted rays leave it.
@@ -22,7 +37,7 @@ export const GUIDED_EVEN_SHARE = 0.25
  */
 export const SP_GUIDED = wgslBlock(
   'SP_GUIDED',
-  [],
+  [SP_RAY_WEIGHT],
   `const SP_GUIDED_EVEN:f32=${GUIDED_EVEN_SHARE};
 /** The inclusive sums of the texels' probabilities (\`x\`) and of the texels asked (\`y\`), in the order of the lanes. */
 var<workgroup> guidedSums:array<vec2f,SP_RAYS>;

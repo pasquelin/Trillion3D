@@ -1,13 +1,12 @@
-// The history's validity read back by one bilinear tap (`validityRead`, `view.reads.x`, the setting
+// The history's validity read back by one bilinear tap (`oneTap`, the setting
 // `temporalHistoryValidityBilinear`) where the colour keeps its five Catmull-Rom taps: four texture
-// reads fewer a moving display pixel. Off, the update is the five taps' to the bit; on, the validity
+// reads fewer a moving display pixel. Off, the update's text holds none of it; on, the validity
 // read differs from theirs by `VALIDITY_TAP_BOUND` of the step it meets at most, by none at a texel's
 // centre, and the colour stays held to the kernel's box: a moving edge leaves no ghost.
 // The shipped texts (`taaResolveShader`), the fixture's textures (`stillView.fixture.ts`).
-// Mutants, each red here, in `historyWgsl.ts`: `s/if(view.reads.x!=0.0)/if(true)/` (always one
-// tap), `s/if(view.reads.x!=0.0)/if(false)/` (never),
-// `s/tag=validityRead\${S}(validityResurrected,/tag=validityRead${S}(validityHistory,/` (a resurrected
-// pixel's validity of the last frame).
+// Mutants, each red here, in `historyWgsl.ts`: `oneTap` read as always true, as always false, and
+// `tagRead('validityResurrected',` read of `'validityHistory'` (a resurrected pixel's validity of the
+// last frame).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -15,7 +14,8 @@ import { VALIDITY_TAP_BOUND } from './historyWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
 import { runImages, texture, type StillRun, type Texel } from './stillView.fixture.ts'
 
-const SHIPPED = taaResolveShader()
+const SHIPPED = taaResolveShader(),
+  ONE_TAP = taaResolveShader(false, undefined, { oneTap: true })
 const WIDTH = 16,
   HEIGHT = 8
 
@@ -77,18 +77,17 @@ test("the one tap differs from the five by VALIDITY_TAP_BOUND of a step at most,
   assert.ok(Math.abs(widest - VALIDITY_TAP_BOUND) < 1e-9, `${widest}`)
 })
 
-/** The history's reads of `validity` (one value a texel) at the setting `reads`, through a
+/** The history's reads of `validity` (one value a texel) in the text `program`, through a
  *  filtering sampler. */
-function reads(validity: (x: number, y: number) => number, reads: number) {
+function reads(validity: (x: number, y: number) => number, program: string) {
   const color = texture(WIDTH, HEIGHT, () => [0.5, 0.5, 0.5, 1])
   const tags = texture(WIDTH, HEIGHT, (x, y) => [validity(x, y), 0, 0, 0])
   const other = texture(WIDTH, HEIGHT, () => [0, 0, 0, 0])
-  return shaderRun<Reads>(SHIPPED, ['historyRead'], {
+  return shaderRun<Reads>(program, ['historyRead'], {
     view: {
       viewport: [WIDTH, HEIGHT, 1 / WIDTH, 1 / HEIGHT],
       preExposure: [1, 1, 0, 0],
       resurrection: [0, 1, 0, 0],
-      reads: [reads, 0, 0, 0],
     },
     history: color,
     validityHistory: tags,
@@ -102,8 +101,8 @@ function reads(validity: (x: number, y: number) => number, reads: number) {
 
 test('the validity read by one tap stays within the bound of the five, equal at the centres, of the frame read', () => {
   const step = (x: number, y: number) => (x + y >= 12 ? 1 : 0.2)
-  const five = reads(step, 0),
-    one = reads(step, 1)
+  const five = reads(step, SHIPPED),
+    one = reads(step, ONE_TAP)
   for (let y = 1; y < 2 * HEIGHT - 1; y++)
     for (let x = 1; x < 2 * WIDTH - 1; x++) {
       const uv = [(x + 0.5) / (2 * WIDTH), (y + 0.5) / (2 * HEIGHT)]
@@ -122,8 +121,8 @@ test('the validity read by one tap stays within the bound of the five, equal at 
 
 /** A moving run over a lit wall with a dark line, its history of a colour the scene never shows
  *  (`ghost`), whole on one side of a diagonal and nearly empty on the other, read through a
- *  filtering sampler, the setting `reads`. */
-function movingRun(program: string, reads: number) {
+ *  filtering sampler in the text `program`. */
+function movingRun(program: string) {
   const ghost = [2, 0.1, 0.1, 1]
   const run: StillRun = {
     history: [WIDTH, HEIGHT],
@@ -140,25 +139,23 @@ function movingRun(program: string, reads: number) {
     },
     pixels: Array.from({ length: WIDTH * HEIGHT }, (_, i) => [i % WIDTH, i >> 4] as const),
     images: 6,
-    reads: [reads, 0, 0, 0],
     bilinear: true,
   }
   return runImages(run, program)
 }
 
-test('off, the update is the five taps’ to the bit', () => {
-  const branch = /if\(view\.reads\.x!=0\.0\)\{return [^}]*\}/
-  assert.match(SHIPPED, branch, 'the branch the run removes')
-  const before = SHIPPED.replace(branch, '')
-  const off = movingRun(SHIPPED, 0),
-    today = movingRun(before, 0)
-  assert.deepEqual(off.colours, today.colours)
-  assert.deepEqual(off.validities, today.validities)
+test('off, the update holds no text of the one tap: five taps of the validity, one of them on', () => {
+  const taps = (program: string) => ({
+    five: program.match(/tag=bicubicRead\w*\(/g)?.length ?? 0,
+    one: program.match(/tag=vec4\w+\(textureSampleLevel\(/g)?.length ?? 0,
+  })
+  assert.deepEqual(taps(SHIPPED), { five: 2, one: 0 })
+  assert.deepEqual(taps(ONE_TAP), { five: 0, one: 2 })
 })
 
 test('on, a moving history stays held to the kernel’s box: no ghost, its validity near the five taps’', () => {
-  const off = movingRun(SHIPPED, 0),
-    on = movingRun(SHIPPED, 1)
+  const off = movingRun(SHIPPED),
+    on = movingRun(ONE_TAP)
   let differs = false
   on.colours.forEach((image, n) =>
     image.forEach((colour, p) => {

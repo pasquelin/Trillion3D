@@ -118,7 +118,7 @@ export function createScaleAim(cost: CostModel = createCostModel()) {
   }
 }
 
-type ScaleAim = ReturnType<typeof createScaleAim>
+export type ScaleAim = ReturnType<typeof createScaleAim>
 
 /** The aim, the cap's `floor` refreshes at least. */
 export const aimOf = (a: ScaleAim, floor: number) => Math.max(a.aim, floor)

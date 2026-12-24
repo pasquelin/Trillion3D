@@ -92,11 +92,12 @@ Settings read each image (`world.temporal`, `TEMPORAL_RULES`):
   pixels of an image where something moves.
 - Flicker period, frame rate cap and parallax speed: `view.exposure.zw` and `view.rates.x`
   (`flickerRates.ts`); a period of 0 skips the measure.
-- `temporalHistoryValidityBilinear` (`false`): `view.reads.x`; the update reads the history's
-  validity by one bilinear tap where the colour takes five Catmull-Rom taps (`validityRead`), four
+- `temporalHistoryValidityBilinear` (`false`): a program of its own (`TaaExecution.oneTap`),
+  compiled off the frame as it is turned on; the update reads the history's
+  validity by one bilinear tap where the colour takes five Catmull-Rom taps, four
   reads fewer a moving pixel. The validity read differs from the five taps' by `VALIDITY_TAP_BOUND`
   (9/32) of a step it meets at a texel's corner, by none at a texel's centre or where it is even;
-  off, the update is the five taps' to the bit (`validityTap.test.ts`).
+  off, the update's text holds none of it (`validityTap.test.ts`).
 - Offset in stops: `view.preExposure.y`, multiplying the exposure in the flicker, thin geometry and
   rejection measures, not the history update.
 - The thin geometry thresholds are `view.thin` and `view.thinFade` (`writeThin`; `thinFade.z` is
