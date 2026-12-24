@@ -945,9 +945,11 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
 /** The share of the probes an image traces. */
 const SHARE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Whether each image traces a share of the view probes alone (off by default): a probe is
-     *  traced once in viewProbeAmortizedTracingPeriod images, the tiles taking their turns in an
-     *  ordered dither, and between its turns its rays read the light the last image's probes
+    /** Whether each image traces a share of the view probes alone (off by default; every probe at
+     *  every image where the probes gather more texels than they trace rays: viewProbeGatherScale
+     *  from 1.5, unless the tracing already takes the sixteen rays a side the gather is held to): a
+     *  probe is traced once in viewProbeAmortizedTracingPeriod images, the tiles taking their turns
+     *  in an ordered dither, and between its turns its rays read the light the last image's probes
      *  gathered where its surface stood (the four round it on its plane, by their bilinear weights)
      *  in place of tracing. @defaultValue false */
     viewProbeAmortizedTracing: flag('viewProbeAmortizedTracing', false),
