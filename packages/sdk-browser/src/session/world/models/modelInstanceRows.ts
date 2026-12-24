@@ -145,7 +145,7 @@ export function instanceRowsWriter(
         multiplyMatrix4(local, copy, source.local as Float64Array)
         if (links) links.push({ rows: source.rows, index: row, local })
         const matrix = links ? null : multiplyMatrix4(composed, world, local)
-        source.source.draw(row, source.object)
+        source.source.draw(row, source.object, model)
         writePlacementRow(source.rows, row, matrix, source.live && drawn, source.casting)
         seatMaxDrawDistance(source.rows, row, source.max, true)
         if (data) data.seat(source.rows, row, at, centres![s]!)
