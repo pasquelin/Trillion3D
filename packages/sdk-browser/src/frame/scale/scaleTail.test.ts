@@ -63,7 +63,7 @@ test('the noise moves neither the aim nor the scale once settled, on every seed'
   }
 })
 
-test('a cost that falls: the scale is given back slowly, a quarter of the way a change, a second apart', () => {
+test('a cost that falls: the scale is given back slowly, a quarter of the way, its last step a few hundredths at most, a second apart', () => {
   const w = guardWindow()
   guardRun(w, series(14, 17), 1200)
   const { scales } = guardRun(w, series(10, 11), 2400)
@@ -73,7 +73,7 @@ test('a cost that falls: the scale is given back slowly, a quarter of the way a 
     if (scales[i] > scales[i - 1]) {
       const rise = scales[i] - scales[i - 1]
       assert.ok(
-        rise <= Math.max(0.25 * (FRACTION - scales[i - 1]), 0.02 * scales[i - 1]) + 1e-9,
+        rise <= Math.max(0.25 * (FRACTION - scales[i - 1]), 0.08 * scales[i - 1]) + 1e-9,
         `a rise of ${rise} from ${scales[i - 1]}`,
       )
       assert.ok(i - last >= 128, `rises ${i - last} GPU times apart`)

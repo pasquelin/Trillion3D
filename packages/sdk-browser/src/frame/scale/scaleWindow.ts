@@ -6,7 +6,7 @@ import type { RenderScaleBounds } from './renderScaleOption.ts'
 import { createDynamicResolution, resetDynamicResolution } from './dynamicResolution.ts'
 import { createScaleAim, forgetAim } from './scaleAim.ts'
 import { createScaleRetry, forgetRetry } from './scaleRetry.ts'
-import { createScaleTail, forgetTail } from './scaleTail.ts'
+import { forgetTail, type TailWindow } from './scaleTail.ts'
 
 /**
  * The state of the render scale controller (`scaleControl.ts`), fields of one object stored in
@@ -46,7 +46,7 @@ export function createScaleWindow(bounds: RenderScaleBounds) {
     timed: false,
     aim: createScaleAim(dynamic.cost),
     floor: 0,
-    tail: createScaleTail(),
+    tail: undefined as TailWindow['tail'],
     retry: createScaleRetry(),
   }
 }

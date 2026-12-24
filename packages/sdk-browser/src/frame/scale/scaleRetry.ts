@@ -4,6 +4,8 @@
 // the same total is never seen, and the faster cadence it refused is never tried.
 import { aimOf, type ScaleAim } from './scaleAim.ts'
 import { forgetLoad, type DynamicResolution } from './dynamicResolution.ts'
+import type { TailWindow } from './scaleTail.ts'
+import { forgetFixed } from './scaleTailCost.ts'
 
 /** The most times the first wait a failed try's doubling takes the next one to. */
 const MOST_WAITS = 8
@@ -53,6 +55,7 @@ interface RetryWindow {
   }
   dynamic: DynamicResolution
   aim: ScaleAim
+  tail: TailWindow['tail']
   retry: ReturnType<typeof createScaleRetry>
 }
 
@@ -89,11 +92,14 @@ export function retryCadence(w: RetryWindow, cap: { floor: number; drawnAt: numb
     r.since = now
     return
   }
-  if (held <= Math.max(floor, 1) || !(cost.fixedMs > 0 || aim.failed === cost.changes)) return
+  // A guard on its slowest frames holds the fixed part the model forgot (`scaleTail.ts`).
+  const refused = cost.fixedMs > 0 || (w.tail ? w.tail.known : aim.failed === cost.changes)
+  if (held <= Math.max(floor, 1) || !refused) return
   // Where the last try left a faster aim, one wait held is enough: the waits start again.
   const waits = held < r.tried ? 1 : r.waits
   if (now - r.since < wait * waits) return
   r.waits = Math.min(2 * waits, MOST_WAITS)
   r.tried = held
   forgetLoad(w.dynamic)
+  if (w.tail) forgetFixed(w.tail)
 }

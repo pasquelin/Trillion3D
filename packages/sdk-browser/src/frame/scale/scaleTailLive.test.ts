@@ -6,7 +6,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { imagesPerSecond, run } from '../cadence.fixture.ts'
-import { guardedControl, series } from './scaleTail.fixture.ts'
+import { createFrameCap } from '../cadence.ts'
+import { createRefreshClock } from '../refreshClock.ts'
+import { NO_TIMING } from './dynamicResolution.ts'
+import { createScaleMemory } from './scaleMemory.ts'
+import { FRACTION, guardedControl, series } from './scaleTail.fixture.ts'
+import { createTargetCap, FALLBACK_REFRESH_MS } from './scaleTargets.ts'
+import { observeFrame } from './scaleTick.ts'
+import { createScaleWindow } from './scaleWindow.ts'
 
 /** The page as the browser runs it: 7 ms of script a frame, a present of 0.3 ms. */
 const PAGE = { steer: true, cpu: () => 7, present: 0.3 }
@@ -48,4 +55,34 @@ test('the setting written again every second changes nothing: the tail is not fo
   const once = play(20, 10, false),
     rewritten = play(20, 10, true)
   assert.deepEqual(rewritten, once)
+})
+
+test('off, the setting holds no tail and counts nothing; on, it makes one, which off again lets go', () => {
+  const w = createScaleWindow({ auto: true, guarded: true, min: 0.35, max: FRACTION }),
+    memory = createScaleMemory(w, createTargetCap(FRACTION)),
+    parts = {
+      w,
+      memory,
+      refresh: createRefreshClock(FALLBACK_REFRESH_MS),
+      display: { width: 1920, height: 1080, ratio: 1 },
+      cap: createFrameCap(undefined),
+    }
+  w.timed = true
+  w.rules.dynamicResolutionFrameTimeBudgetMs = 0
+  const observe = (on: boolean) => {
+    w.rules.dynamicResolutionFasterCadence = on
+    for (let i = 0; i < 40; i++) {
+      w.images++
+      observeFrame(parts, 14, w.s, true, NO_TIMING, NO_TIMING)
+    }
+  }
+  observe(false)
+  assert.equal(w.tail, undefined)
+  assert.equal(w.aim.tail, 0)
+  observe(true)
+  // The times its history held before the switch, the first image's own among them, are read at once.
+  assert.equal(w.tail!.count, w.rules.dynamicResolutionHistorySize + 39)
+  observe(false)
+  assert.equal(w.tail, undefined)
+  assert.equal(w.aim.tail, 0)
 })

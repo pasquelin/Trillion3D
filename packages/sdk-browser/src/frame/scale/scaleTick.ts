@@ -63,7 +63,7 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
   w.holding = false
   if (refresh.settled) paceDrawn(p, now, withheld)
   cap.drawnAt = now
-  retryCadence(w, cap)
+  if (w.rules.dynamicResolutionCadenceRetrySeconds > 0 || w.retry.seconds > 0) retryCadence(w, cap)
 }
 
 /** A frame drawn at `now` on the display's refresh, one of the pace's where the pace is the
@@ -82,6 +82,15 @@ function paceDrawn(p: ScaleParts, now: number, withheld: boolean) {
   cap.pace.bound = boundOf(w.aim, w.bounds, s, cap.floor)
   if (withheld || unpaced(w.aim, w.bounds, s, cap.floor)) resetCadence(cap)
   else paceFrame(cap.pace, now, refresh.gap, refresh.display, spans(cap), w.cpuMs)
+}
+
+/** The fractions refreshed, the render scale then its tail's where the guard aims `onTail`, under
+ *  the cap's `floor` refreshes. */
+function refreshTailed(w: ScaleWindow, onTail: boolean, floor: number) {
+  const byTail = onTail && steerTail(w, floor)
+  refreshFraction(w.dynamic, w)
+  if (byTail) w.s = w.tail!.s
+  else if (!onTail && w.tail) forgetTail(w)
 }
 
 /**
@@ -131,9 +140,5 @@ export function observeFrame(
   w.dynamic.budgetMs = (named > 0 ? named : aimOf(w.aim, cap.floor) * period) * cost.budgetShare
   w.dynamic.refreshMs = period
   w.dynamic.now = cap.drawnAt
-  const guard = w.bounds.guarded && !(named > 0),
-    byTail = guard && steerTail(w, gpuMs, scale, period, cap.floor, faster)
-  refreshFraction(w.dynamic, w)
-  if (byTail) w.s = w.tail.s
-  else if (!guard && w.tail.count) forgetTail(w)
+  refreshTailed(w, faster && w.bounds.guarded === true && !(named > 0), cap.floor)
 }
