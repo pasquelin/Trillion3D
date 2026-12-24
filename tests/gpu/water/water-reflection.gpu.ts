@@ -35,6 +35,12 @@ test('thin water reflects the box that stands in it, and nothing with its reflec
     slant = drop / length2(drop, eye[2] - BOX.front),
     reflectance = 0.02 + 0.98 * (1 - slant) ** 5
   const linear = (shown: Shown) => pixelOf(shown, ...at).map((c) => srgbToLinear(c / 255))
+  // The box itself first: a box that has not landed would read as a reflection that finds nothing.
+  const face = placeOf('box', [0, height, BOX.front]).map(Math.round) as [number, number]
+  for (const shown of [box, boxOff]) {
+    const [red, green] = pixelOf(shown, ...face) as [number, number, number]
+    assert.ok(red > 2 * green, `${shown.name}: the box is drawn at ${face}: ${red}, ${green}`)
+  }
   const [on, off] = [linear(box), linear(boxOff)]
   console.log(JSON.stringify({ at, reflectance, on, off }))
   assert.ok(Math.abs(off[0]! - BED[0]) < 0.01, `with no reflection the bed shows: ${off}`)
