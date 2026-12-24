@@ -402,6 +402,18 @@ function endShared(image: SceneImage) {
   image.pass = undefined
 }
 
+/** @internal The centimetres the draw of mode `mode` traces to: the reflection view as far as a reflection's ray goes
+ *  (`reflectionMaxTraceDistance`, `ReflectionSettings.traceDistance`), so that it shows what such a ray meets — the march
+ *  ends where the field's last clipmap does in any case —; every other mode as far as the view asks (`showTraceDistanceMax`). */
+export const sceneReachOf = (
+  mode: number,
+  view: Pick<SceneImage['view'], 'sceneMaxTrace'>,
+  image: Pick<SceneImage, 'fog'>,
+) =>
+  mode === VISUALIZE_MODE.reflectionView
+    ? image.fog.traceDistance * CENTIMETRES_PER_METRE
+    : view.sceneMaxTrace
+
 /** Draws number `at` of the image, `each`: its labels, then the dedicated reflection rays, the
  *  trace through the scene's triangles or the march of the field. */
 function drawSceneTile(
@@ -435,11 +447,7 @@ function drawSceneTile(
     return
   }
   if (!visualizeTracesScene(each.mode)) return
-  // The reflection view traces as far as the reflections do.
-  const reach =
-    each.mode === VISUALIZE_MODE.reflectionView
-      ? image.settings.values.viewProbeMaxTraceDistance * CENTIMETRES_PER_METRE
-      : view.sceneMaxTrace
+  const reach = sceneReachOf(each.mode, view, image)
   if (view.sceneHardware) {
     endShared(image)
     if (
