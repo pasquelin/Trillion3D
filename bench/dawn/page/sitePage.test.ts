@@ -94,7 +94,10 @@ test("a site's runtime build of another form is refused, by what it names and wh
     assert.throws(() => siteRuntime(site, engine), message)
   }
   const old = "const RUNTIME_ENTRIES = {\n  engine: 'site/examples/engine.ts',\n}\n"
-  refused(old, /^Error: BENCH_SITE: .*build-runtime\.ts names RUNTIME_ENTRIES, not .*ENGINE_ENTRY/)
+  refused(
+    old,
+    /^Error: BENCH_SITE: .*build-runtime\.ts names RUNTIME_ENTRIES, not .*ENGINE_ENTRY.* up to date$/,
+  )
   refused('export {}\n', /names no entries, not /)
   const engineOnly = BUILD.replace(/const PAGE_ENTRIES = \{[\s\S]*?\n\}/, '')
   refused(engineOnly, /names ENGINE_ENTRY, not /)
