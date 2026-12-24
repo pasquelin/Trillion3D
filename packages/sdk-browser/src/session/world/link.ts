@@ -69,8 +69,13 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
       lights.structure()
       schedule()
     },
-    // Its parent's `structure` follows, which schedules the resolution that reads it.
-    entered: (node: Object3D) => contents.entered(node),
+    left: (node: Object3D) => contents.left(node),
+    // Its parent's `structure` follows, which schedules the resolution that reads it. A light is
+    // compared with what the session holds of it: written while away, nobody was told.
+    entered(node: Object3D) {
+      contents.entered(node)
+      if (isLightNode(node)) parts.relight()
+    },
     // A mesh's row carries the flag, written as a pose is; a light's is written with the lights.
     shadow(node: Object3D) {
       if (isLightNode(node)) return parts.relight()

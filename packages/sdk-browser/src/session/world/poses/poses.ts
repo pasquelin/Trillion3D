@@ -128,6 +128,8 @@ export function createWorldPoses({
     instances: (node: Object3D, from: number, to: number) => markInstances(state, node, from, to),
     /** `parent`'s children changed: written whole at the next frame (`restructure`). */
     structure: (parent: Object3D) => restructure(state, parent),
+    /** Whether the session composes what hangs from `node`. */
+    composes: (node: Object3D) => state.composed.has(node),
     get pending() {
       return state.moved.count > 0 || state.ranges.size > 0 || state.instances.size > 0
     },

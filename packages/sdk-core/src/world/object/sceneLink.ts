@@ -22,6 +22,9 @@ export interface SceneLink {
    *  that left and came back in the same burst has its children read again — those it gained while
    *  out of the world included. A node the world never knew is read with its parent. */
   entered?(node: Object3D): void
+  /** A node leaves this world, still where it stood: told for each node of a subtree before a remove
+   *  takes it off, so what comes back as it left is known to (`entered`). */
+  left?(node: Object3D): void
   /** A node's shape or material changed. */ content(node: Object3D): void
   /** Only the picture a light holds was written in place (a rect light's `sourceTexture`, its
    *  `needsUpdate`): the light's record is as it was, the picture is handed again. A link without

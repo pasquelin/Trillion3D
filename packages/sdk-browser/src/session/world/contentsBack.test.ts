@@ -1,0 +1,197 @@
+// What a node that left the scene and came back costs, and what is read of it (#1787,
+// `returns.ts`): one back as it stood sends no row and cuts nothing, whatever its kind; one written
+// meanwhile is drawn as it was written, a resolve come between or not.
+import test, { type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { Light, light } from '../../../../sdk-core/src/world/light/light.ts'
+import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import '../../wasm/sdkWasm.fixture.ts'
+import { placedOrder } from '../../placement/coplanar/placedOrder.ts'
+import { box } from './contentsAhead.fixture.ts'
+import { contentsLinked } from './contentsLinked.fixture.ts'
+import { loadedModel, meshLinks, rowAt } from './models/models.fixture.ts'
+
+/** What a session that composes the poses is told: the nodes linked or sent, in order. */
+function composing() {
+  const told: Object3D[] = []
+  const composer = { key: {}, epoch: 0, link: (node: Object3D) => void told.push(node) }
+  return { told, composer }
+}
+
+/** The world of `nodes`, drawn once; `image` draws what stands, `frame` resolves first. Each answers
+ *  how many rows it sent; the poses are composed by the session where `composed`. */
+async function drawn(t: TestContext, nodes: Object3D[], composed = false) {
+  const scene = object.group().add(...nodes)
+  const { contents, link } = contentsLinked(scene)
+  t.after(() => (contents.dispose(), contents.cuts.dispose()))
+  scene.traverse((node) => (node._link = link))
+  contents.changed(scene)
+  const { told, composer } = composing()
+  const image = () => {
+    contents.handOver()
+    let rows = 0
+    const send = (_: unknown, pairs: ArrayLike<number>, count: number) => {
+      for (let k = 0; k < count; k++) rows += pairs[2 * k + 1] - pairs[2 * k] + 1
+    }
+    contents.poses.apply(
+      scene,
+      contents.seats,
+      contents.models,
+      send,
+      composed ? (composer as never) : undefined,
+    )
+    contents.cuts.dynamic.drew({} as never)
+    return rows
+  }
+  const frame = async () => {
+    await contents.resolve()
+    contents.seat()
+    return image()
+  }
+  await frame()
+  contents.plan()
+  contents.poses.moved(scene)
+  image()
+  told.length = 0
+  const x = (mesh: Object3D, at = 0) => {
+    const { batch, row } = contents.seats.get(mesh as Mesh)!
+    return rowAt(batch.rows!, row + at)[0]
+  }
+  return { scene, contents, image, frame, told, x }
+}
+
+const kinds = () => {
+  const trees = object.instanced(geometry.box(1, 1, 1), undefined, 100)
+  const { loaded } = loadedModel(meshLinks(3))
+  return { mesh: box(1), group: object.group().add(object.group().add(box(2))), trees, loaded }
+}
+
+// Mutant: the comparison out of `cameBack` (`returns.ts`), red: a row a mesh, 100 for the instances.
+for (const composed of [false, true])
+  test(`a pool that turns each frame, nothing written, sends no row and cuts nothing${composed ? ', its poses composed' : ''}`, async (t) => {
+    const pool = Object.values(kinds())
+    const world = await drawn(t, pool, composed)
+    const { cuts } = world.contents.cuts.counts
+    for (let turn = 0; turn < 4; turn++) {
+      world.scene.remove(...pool)
+      world.scene.add(...pool)
+      const early = turn % 2 ? world.image() : 0
+      assert.deepEqual([early, await world.frame()], [0, 0], `turn ${turn}: no row sent`)
+    }
+    assert.equal(world.contents.cuts.counts.cuts, cuts, 'nothing cut')
+    assert.equal(
+      world.told.filter((node) => node !== world.scene).length,
+      0,
+      'nothing composed again',
+    )
+  })
+
+// Mutants, each red on its case: `moved` out of `cameBack`; `instances` out of it, or the read of
+// what was written of them (`contentsWrittenSince`).
+for (const composed of [false, true])
+  for (const early of [false, true])
+    test(`what was written of a node gone and back is drawn${composed ? ', its poses composed' : ''}${early ? ', an image before the resolve' : ''}`, async (t) => {
+      const { mesh, group, trees } = kinds()
+      const world = await drawn(t, [mesh, group, trees], composed)
+      const deep = group.children[0].children[0]
+      const turn = async (write: () => void) => {
+        world.scene.remove(mesh, group, trees)
+        write()
+        world.scene.add(mesh, group, trees)
+        if (early) world.image()
+        await world.frame()
+      }
+      await turn(() => trees.setMatrixAt(1, new Matrix4().makeTranslation(9, 0, 0)))
+      assert.equal(world.x(trees, 1), 9, 'the instance written')
+      world.told.length = 0
+      await turn(() => {
+        mesh.position.x = 7
+        group.position.x = 5
+        trees.position.x = 3
+      })
+      // A session that composes the instances' world is sent it alone: their rows stand.
+      assert.deepEqual([world.x(mesh), world.x(deep)], [7, 5])
+      if (composed) assert.ok(world.told.includes(trees), 'its world sent')
+      else assert.deepEqual([world.x(trees), world.x(trees, 1)], [3, 12])
+    })
+
+test('a mesh hidden, or that casts no more, while it was away is drawn so', async (t) => {
+  const mesh = box(1)
+  const world = await drawn(t, [mesh])
+  const { batch, row } = world.contents.seats.get(mesh)!
+  const flags = () => [batch.rows!.live[row], batch.rows!.casting[row]]
+  const [, casts] = flags()
+  world.scene.remove(mesh)
+  mesh.castShadow = !mesh.castShadow
+  world.scene.add(mesh)
+  await world.frame()
+  assert.notEqual(flags()[1], casts)
+  world.scene.remove(mesh)
+  mesh.visible = false
+  world.scene.add(mesh)
+  await world.frame()
+  assert.equal(flags()[0], 0)
+})
+
+// Mutant: `cameBack` answered by what the members know alone, red: 0, where it stood.
+test('a mesh a resolve took away, moved, then back while it is still drawn stands where it is', async (t) => {
+  const [mesh, other] = [box(1), box(2)]
+  const world = await drawn(t, [mesh])
+  world.scene.remove(mesh)
+  world.scene.add(other)
+  await world.contents.resolve()
+  world.contents.seat()
+  mesh.position.x = 7
+  world.scene.add(mesh)
+  await world.frame()
+  assert.equal(world.x(mesh), 7)
+})
+
+// Mutant: `heard` out of `take` (`contentsHeld.ts`), red: a cut a frame.
+test('a geometry written each frame while its mesh is away is cut as one written in the scene', async (t) => {
+  const cutsOf = async (away: boolean) => {
+    const mesh = box(1)
+    const world = await drawn(t, [mesh])
+    const { counts } = world.contents.cuts,
+      before = counts.cuts
+    const { position } = mesh.geometry.attributes
+    for (let k = 0; k < 8; k++) {
+      if (away) world.scene.remove(mesh)
+      position.array[0] = 1 + k * 0.01
+      position.needsUpdate = true
+      if (away) world.scene.add(mesh)
+      await world.frame()
+    }
+    return counts.cuts - before
+  }
+  assert.equal(await cutsOf(true), await cutsOf(false))
+})
+
+// Mutant: `notePlaced` out of `cameBack` (`members.ts`), red: the order it was first placed in.
+test('a mesh gone and back is placed after every mesh placed before', async (t) => {
+  const [first, second] = [box(1), box(1)]
+  const world = await drawn(t, [first, second])
+  assert.ok(placedOrder(first) < placedOrder(second))
+  world.scene.remove(first)
+  world.scene.add(first)
+  await world.frame()
+  assert.ok(placedOrder(first) > placedOrder(second))
+})
+
+// Mutant: `relight` out of the link's `entered`, red: no light is told.
+test('a lamp written while away, or in a group moved meanwhile, asks the lights again', () => {
+  const lamp = light.point() as Light,
+    scene = object.group().add(object.group().add(lamp))
+  const { asked, link } = contentsLinked(scene)
+  scene.traverse((node) => (node._link = link))
+  const [group] = scene.children
+  scene.remove(group)
+  lamp.intensity = 42
+  assert.equal(asked.relights, 0)
+  scene.add(group)
+  assert.equal(asked.relights, 1)
+})
