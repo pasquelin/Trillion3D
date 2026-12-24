@@ -16,7 +16,7 @@ const CADENCE_RULES = /* @__PURE__ */ (() =>
      *  aims at the display's fastest whole cadence its slowest frames hold, at once — switched on
      *  at load or while the page runs — and then one cadence at a time — 60 images a second on a
      *  120 Hz display, 120 where cheap enough —, judged on the 95th percentile of its last GPU
-     *  times rather than their mean: the scale is lowered before that percentile passes the
+     *  times rather than their mean: the scale is lowered only where that percentile passes the
      *  cadence's interval less the frame's margin, raised slowly, never under its floor; the
      *  cadence slows again only where the floor no longer holds it. @defaultValue false */
     dynamicResolutionFasterCadence: flag('dynamicResolutionFasterCadence', false),

@@ -14,7 +14,8 @@ const LONGEST_GAP_MS = 1000
 
 /** What the retry keeps, fields stored in place: the aim held and the cost model's changes as last
  *  read, and since when, ms; the last display frame it read, ms; the waits the next try takes where
- *  the last left the aim no faster; the aim the last try left, 0 for none. */
+ *  the last left the aim no faster; the aim the last try left, 0 for none; the setting its waits
+ *  were counted under, seconds. */
 export const createScaleRetry = () => ({
   aim: 0,
   changes: 0,
@@ -22,9 +23,11 @@ export const createScaleRetry = () => ({
   last: 0,
   waits: 1,
   tried: 0,
+  seconds: 0,
 })
 
-/** The tries forgotten with the history they judged: another load, display or bounds. */
+/** The tries forgotten: with the controller's history (`forgetHistory`: another display or other
+ *  bounds), or as the setting changes. A load that changes begins the wait again alone. */
 export function forgetRetry(r: ReturnType<typeof createScaleRetry>) {
   r.aim = r.tried = 0
   r.waits = 1
@@ -59,16 +62,22 @@ interface RetryWindow {
  * left the aim no faster — and the model or a failed step refuses the next faster cadence, its split
  * is forgotten (`forgetLoad`), as on a load that changed: the aim's own step then tries that
  * cadence, and learns the split anew. The wait is of frames shown one after the other: a scale not
- * retried, or a page that showed none for a while (`LONGEST_GAP_MS`), begins it again. Fields read of objects: a
+ * retried, or a page that showed none for a while (`LONGEST_GAP_MS`), begins it again; the setting
+ * switched or changed also forgets the doubled waits. Fields read of objects: a
  * call passes no number boxed.
  */
 export function retryCadence(w: RetryWindow, cap: { floor: number; drawnAt: number }) {
-  const { retry: r, aim } = w
+  const { retry: r, aim } = w,
+    seconds = w.rules.dynamicResolutionCadenceRetrySeconds
+  if (seconds !== r.seconds) {
+    forgetRetry(r)
+    r.seconds = seconds
+  }
   if (!retried(w)) {
     r.aim = 0
     return
   }
-  const wait = w.rules.dynamicResolutionCadenceRetrySeconds * 1000,
+  const wait = seconds * 1000,
     { cost } = w.dynamic,
     { floor, drawnAt: now } = cap,
     held = aimOf(aim, floor),

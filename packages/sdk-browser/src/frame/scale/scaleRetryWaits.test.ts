@@ -68,6 +68,21 @@ test('a load, a display or bounds forgotten forget the waits its tries doubled',
   assert.deepEqual(forgotten, [20, 60, 140, 170])
 })
 
+test('the setting switched off then on, or given another value, forgets the waits its failed tries doubled', () => {
+  const set = (changed: number) =>
+    triesOf(
+      185,
+      () => 3,
+      (w, second) => {
+        if (second >= 145 && second < 150) w.rules.dynamicResolutionCadenceRetrySeconds = changed
+        else if (second >= 150 && !changed) w.rules.dynamicResolutionCadenceRetrySeconds = RETRY_S
+        return true
+      },
+    )
+  assert.deepEqual(set(0), [20, 60, 140, 170])
+  assert.deepEqual(set(10), [20, 60, 140, 155, 175])
+})
+
 test('the wait is of frames shown: the setting switched off then on, or a page hidden, begins it again', () => {
   const off = triesOf(
     95,
