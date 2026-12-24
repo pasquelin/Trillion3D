@@ -1,5 +1,6 @@
 // The meshes' fields stage of the reflections run on one ray (`traceReflectionMeshes`, `meshesWgsl.ts`, the shipped program run in JavaScript by
 // `shaderRun`): the stand-ins its tests share — the pixel and the ray it casts, the view's band, the grid's uniform, the meshes its cell lists.
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { REFLECTION_COUNTS } from '../../../lighting/reflections/constants.ts'
@@ -79,7 +80,7 @@ function listed(boxes: readonly MeshBox[]) {
       const p = world.hi.map((x, k) => x + world.lo[k]!)
       const cube = () => {
         const out = p.map((x, k) => Math.abs(x - box.centre[k]!) - box.half)
-        return Math.hypot(...out.map((d) => Math.max(d, 0))) + Math.min(Math.max(...out), 0)
+        return Math.hypot(...out.map((d) => Math.max(d, 0))) + Math.min(maxOf(out), 0)
       }
       return Math.min((box.field ?? cube)(p), most)
     },
