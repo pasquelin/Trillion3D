@@ -132,7 +132,7 @@ test('their setting turned off, the look at an image gives the captures back thr
     gpu: { device },
   } as unknown as WebgpuPagesRuntime
   const quiet = () => {}
-  const hearers = { failed: quiet, landed: quiet, captured: quiet, due: quiet }
+  const hearers = { failed: quiet, landed: quiet, captured: quiet, due: quiet, rested: quiet }
   heldCubeCaptures.set(rt, createCubeCaptures(device, hearers))
   const theirs = () =>
     destroyed.filter(({ label }) => label?.startsWith('Trillion3D cube capture')).length
