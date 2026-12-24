@@ -179,3 +179,14 @@ test('a caster that moved keeps only an image that ages it: no lamp left or a vi
   }
   assert.equal(unsettledMask(rt), 0, 'a view of no light')
 })
+
+// Mutant: the diffuse grid's series not read (`historyMask`), red: a still view held while its grid still refines.
+test('a diffuse grid whose series is open keeps the frame drawn, a closed one lets it hold', () => {
+  const rt = sessionBounce(settledRt(), true)
+  type Probes = NonNullable<typeof rt.bounce.probes>
+  rt.bounce.probes = { working: false } as unknown as Probes
+  ;(rt.bounce as { diffuseGrid?: unknown }).diffuseGrid = { probes: { working: true } }
+  assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
+  ;(rt.bounce as { diffuseGrid?: unknown }).diffuseGrid = { probes: { working: false } }
+  assert.equal(unsettledMask(rt), 0)
+})

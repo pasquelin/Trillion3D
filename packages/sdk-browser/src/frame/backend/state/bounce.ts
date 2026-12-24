@@ -1,3 +1,4 @@
+import { newProbeInputs, type ProbeInputs } from '../../render/probeInputs.ts'
 import type { BounceFrameMetrics } from '../../../../../sdk-core/src/contracts/shadowMetrics.ts'
 import type { MarkSurface } from '../../../lighting/bounce/pool/marks.ts'
 import type { GpuBounceProbes, ViewProbeStage } from '../../../modules/bounce/engine.ts'
@@ -67,6 +68,8 @@ export interface WebgpuBounceState {
   lightPatterns: number
   /** The surface atlas's switch as already seen (`surfaceAtlasOn`): a turn restarts it too. */
   surfaceAtlasOn: boolean
+  /** What the probes trace as the last image left it (`../../render/probeInputs.ts`): a move the pools are told of. */
+  inputs: ProbeInputs
   /** How many times the sky light's own light changed, its colour or its cube, which no light table holds (`restartOnLightChange`). */
   skyEpoch: number
   /** Scene revision the probes last followed the placements at, -1 before any
@@ -183,6 +186,7 @@ export function createWebgpuBounceState(
     lightEpoch: 0,
     lightPatterns: -1,
     surfaceAtlasOn: true,
+    inputs: newProbeInputs(),
     skyEpoch: 0,
     sceneEpoch: -1,
     probesUpdated: 0,
