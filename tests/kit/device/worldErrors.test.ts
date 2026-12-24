@@ -8,7 +8,7 @@
 // whose wait refuses left uncaught (the case never listens).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { listenToWorldDevices } from './worldErrors.ts'
+import { lateErrorsIn, listenToWorldDevices } from './worldErrors.ts'
 
 test('every case listens through one hook, what each device makes and raises filling the case listening then', async () => {
   // An error the device raises in a task of its own as it finishes the work submitted to it; a wait it refuses.
@@ -55,6 +55,10 @@ test('every case listens through one hook, what each device makes and raises fil
       [['late'], []],
       'the late error is the kept case’s',
     )
+    // Raised as its own run ends (`runOnDawn`), the error is there for its checks.
+    late.push('own')
+    await lateErrorsIn()
+    assert.deepEqual(after.errors, ['own'])
     refuse = true
     const refused = await listenToWorldDevices()
     assert.deepEqual(refused.errors, [], 'a device whose wait refuses holds no case')

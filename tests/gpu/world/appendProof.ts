@@ -123,12 +123,12 @@ export async function changed(world: World, before: string, look = LOOK_DOWN) {
 }
 
 /** `world` drawn until the compiles its device was asked landed and its image settled, seen from
- *  `look`. */
+ *  `look`: no change is waited for after them, the image told being the settled one already. */
 export async function settled(world: World, device: GPUDevice, image: string, look: Look) {
-  image = await changed(world, image, look)
+  await changed(world, image, look)
   for (let landing = pipelinesSettled(device); landing; landing = pipelinesSettled(device))
     await landing
-  return changed(world, image, look)
+  return changed(world, '', look)
 }
 
 /** A lit world's settings that hold its image as the shadow proofs' do: its sequences frozen, its
