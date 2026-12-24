@@ -27,7 +27,6 @@ import {
   INTEGRATE_TILE_MODE,
   INTEGRATE_TILE_MODE_COUNT,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
-import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 
 /** Where the integration finds what it reads: the probes' pixels, each tile's adaptive probes (their count, their list), the
  *  probes' share of rays that move, their irradiance and their filtered radiance, the lobes of the pixels (the physical lobes target), the surfaces' base colour
@@ -322,9 +321,10 @@ fn spRoughLevel()->u32{
  let texels=sqrt(1.0-cosHalf)*f32(sp.counts.w);
  return u32(floor(clamp(log2(texels),0.0,f32(SP_MIP_LEVELS-1u))+0.5));
 }
-// The probes' light is pre-exposed; the samples are tonemapped as the light is, the pre-exposure taken out and put back.
-fn spTonemap(c:vec3f)->vec3f{return preExposed(weightedTonemap(unPreExposed(c),1.0));}
-fn spUntonemap(c:vec3f)->vec3f{return preExposed(weightedUntonemap(unPreExposed(c),1.0));}`
+// The probes' light is pre-exposed; the samples are tonemapped as the light is, by the luminance the pre-exposure is taken out of.
+fn spToneScale()->f32{return 1.0/max(view.preExposure.x,1e-20);}
+fn spTonemap(c:vec3f)->vec3f{return weightedTonemap(c,spToneScale());}
+fn spUntonemap(c:vec3f)->vec3f{return weightedUntonemap(c,spToneScale());}`
 
 /** The rough specular of a lit pixel: the lobe's frame and widths, the samples drawn over the lobe or the sphere, their light averaged in the tonemapped space. */
 const roughSpecularBody = (
@@ -404,7 +404,6 @@ const roughSpecularWgsl = (lobes: number, extraAo: boolean, mips: number) =>
       sampleSphereEven,
       weightedTonemap,
       weightedUntonemap,
-      VIEW_PRE_EXPOSED_WGSL,
       INVERSE_PI,
       visibleGgxHalf,
       directionVisibility,
