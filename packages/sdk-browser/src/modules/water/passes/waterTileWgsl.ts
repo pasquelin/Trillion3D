@@ -130,10 +130,10 @@ ${
  let count=subgroupAdd(one);
  let before=subgroupExclusiveAdd(one);
  var first=0u;
- if(subgroupElect()&&count>0u){first=atomicAdd(&args[1],count);}
+ if(subgroupElect()&&count>0u){first=atomicAdd(&args[${A.count}],count);}
  first=subgroupBroadcastFirst(first);
  if(used){tileList[first+before]=packed;}`
-    : ` if(used){tileList[atomicAdd(&args[1],1u)]=packed;}`
+    : ` if(used){tileList[atomicAdd(&args[${A.count}],1u)]=packed;}`
 }
 }`
 
