@@ -32,10 +32,9 @@ export interface CoplanarSource {
   world(rank: number): ArrayLike<number>
   /** Its object's `renderOrder`. */
   order(rank: number): number
-  /** The order its object was placed in by the scene (`placedOrder.ts`), which orders two placements of equal `renderOrder` —
-   *  two of one object, which share it, in the order placed here —;
-   *  absent, the order the placements were placed in here (`place`). */
-  placed?(rank: number): number
+  /** The keys it was placed with, read when it is looked at again (`placedSerial.ts`), into `out`:
+   *  its serial, then the second key; false where it keeps its own — none read, `out` unwritten. */
+  placed?(rank: number, out: Float64Array): boolean
   /** Whether it is drawn over the faces it lies on, by a layer of its own (lines, `LINE_DEPTH_LAYER`): it takes the deepest
    *  layer a face is drawn on, a placement's or a compiled primitive's own, which its own lifts it above (`layerOf`). */
   drawnOver(rank: number): boolean
@@ -94,6 +93,8 @@ export interface Detector {
   entry: ByEntry
   readonly queue: CoplanarQueue
   serials: number
+  /** The keys a placement's source gives when it is looked at again (`CoplanarSource.placed`). */
+  read: Float64Array
   /** The placements to look at again at the next flush. */
   dirty: Int32Array
   dirtyCount: number
@@ -343,9 +344,13 @@ function settle(s: Detector, r: number, changed: Changed) {
   const order = s.source.order(r)
   ranks.order[r] = Number.isFinite(order) ? order : 0
   if (ranks.nextSerial[r]) {
-    ranks.serial[r] = s.source.placed?.(r) ?? ranks.nextSerial[r]
-    ranks.tie[r] = ranks.nextSerial[r]
+    ranks.serial[r] = ranks.nextSerial[r]
+    ranks.after[r] = ranks.nextAfter[r]
     ranks.nextSerial[r] = 0
+  } else if (s.source.placed?.(r, s.read)) {
+    // Its keys read again at every look: a row taken by another object is what changes them.
+    ranks.serial[r] = s.read[0]
+    ranks.after[r] = s.read[1]
   }
   const placed = place(s, r)
   const walk = s.visits
@@ -513,7 +518,9 @@ function flush(s: Detector, changed: Changed, compiled: number): CoplanarFlush {
  * overlapping placements under it, ordered by `renderOrder`, then by the serial it took when placed (the later placed shows):
  * two equal orders, the later placed is one layer up; a poster on a wall holding another, two up; a wall holding many posters
  * that do not overlap each other lifts each of them one. A placement that overlaps nothing stays on layer 0. The layers are a
- * function of the placements' faces, orders and serials alone: every order of arrival gives the same. A placement drawn over
+ * function of the placements' faces, orders and serials alone: every order of arrival gives the same. A serial tells apart
+ * the objects placed, a second key the meshes of a loaded model and the instances of one mesh (`placedSerial.ts`); the
+ * roots of one mesh — its primitives — share both, and are told apart by their rank. A placement drawn over
  * the faces it lies on by a layer of its own — a line, a guide — takes the deepest layer a face is drawn on, a placement's or
  * the one the compiler stacked a primitive's own surfaces to (a decal compiled onto a face), so that its own shows it over
  * every face, layered or not (`CoplanarSource.drawnOver`).
@@ -537,16 +544,19 @@ export function createCoplanarLayers(source: CoplanarSource) {
   const s = detectorOf(source)
   const fit = (r: number) => fitRanks(s.ranks, r)
   return joined({
-    /** Placement `r` placed, or seated on another object: it takes the next serial, above every
-     *  placement before it, when it is next looked at. */
-    place(r: number) {
+    /** Placement `r` placed, or seated on another object: it takes `serial` and the second key
+     *  `after` when it is next looked at — the order it was placed in (`placedSerial.ts`) —, by
+     *  default the next of the detector's, above every placement before it. */
+    place(r: number, serial = ++s.serials, after = 0) {
       fit(r)
-      s.ranks.nextSerial[r] = ++s.serials
+      s.ranks.nextSerial[r] = serial
+      s.ranks.nextAfter[r] = after
       s.ranks.mark[MARK_WORDS * r + 4] = s.queue.flush
       markDirty(s, r)
     },
     /** Placement `r` moved, shown or hidden — a hidden one has no faces (`CoplanarSource.faces`): its layer falls to 0, those
-     *  above it come down —, or its object's `renderOrder` changed: looked at again at the next flush. */
+     *  above it come down —, its object's `renderOrder` changed, or its row was taken by another object: looked at again at
+     *  the next flush, the keys it was placed with read then (`CoplanarSource.placed`). */
     move(r: number) {
       fit(r)
       if (!s.ranks.serial[r] && !s.ranks.nextSerial[r]) return
@@ -583,8 +593,9 @@ function detectorOf(source: CoplanarSource): Detector {
     levelCount: new Int32Array(GRID_LEVELS),
     ranks: {
       serial: new Float64Array(0),
-      tie: new Float64Array(0),
       nextSerial: new Float64Array(0),
+      after: new Float64Array(0),
+      nextAfter: new Float64Array(0),
       order: new Float64Array(0),
       layer: new Uint8Array(0),
       over: new Uint8Array(0),
@@ -607,6 +618,7 @@ function detectorOf(source: CoplanarSource): Detector {
     },
     queue: createCoplanarQueue(),
     serials: 0,
+    read: new Float64Array(2),
     dirty: new Int32Array(8),
     dirtyCount: 0,
     found: new Int32Array(8),
@@ -628,8 +640,9 @@ function detectorOf(source: CoplanarSource): Detector {
 function fitRanks(ranks: RankWords, r: number) {
   if (r < ranks.serial.length) return
   ranks.serial = grownWords(ranks.serial, r + 1)
-  ranks.tie = grownWords(ranks.tie, r + 1)
   ranks.nextSerial = grownWords(ranks.nextSerial, r + 1)
+  ranks.after = grownWords(ranks.after, r + 1)
+  ranks.nextAfter = grownWords(ranks.nextAfter, r + 1)
   ranks.order = grownWords(ranks.order, r + 1)
   ranks.layer = grownWords(ranks.layer, r + 1)
   ranks.over = grownWords(ranks.over, r + 1)

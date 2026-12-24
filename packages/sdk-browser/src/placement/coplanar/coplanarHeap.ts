@@ -20,15 +20,16 @@ export function grownWords<T extends Words>(list: T, count: number, fill = 0): T
 export const MARK_WORDS = 6
 
 /** What the coplanar detector holds by placement rank: its serial as last looked at (0, not
- *  yet), the detector's own serial it took then, which parts the placements of one object that
- *  share the scene's serial (`CoplanarSource.placed`), the serial a placement or a seat gave it
- *  since, which it takes when next looked at (0, none), its order, its layer, whether it is drawn over the faces it lies on (1,
+ *  yet), the serial a placement or a seat gave it since, which it takes when next looked at (0,
+ *  none), the second key that orders the placements of one serial (`after`, `nextAfter`, beside
+ *  them), its order, its layer, whether it is drawn over the faces it lies on (1,
  *  `CoplanarSource.drawnOver`), its first placed face, its marks (`MARK_WORDS`), and the last
  *  stamps of a look and of a walk (`nextLook`, `nextWalk`). */
 export type RankWords = {
   serial: Float64Array
-  tie: Float64Array
   nextSerial: Float64Array
+  after: Float64Array
+  nextAfter: Float64Array
   order: Float64Array
   layer: Uint8Array
   over: Uint8Array
@@ -60,13 +61,15 @@ export const nextLook = (ranks: RankWords) => (ranks.look = stampAfter(ranks, 0,
 /** The next stamp of a walk (`neighbours`): the marks' third word. */
 export const nextWalk = (ranks: RankWords) => (ranks.walk = stampAfter(ranks, 2, ranks.walk))
 
-/** Whether placement `a` comes under `b`: a lower order, else an earlier serial, else — two
- *  placements of one object, which share its serial — the earlier placed in the detector. */
-export const under = (ranks: RankWords, a: number, b: number) =>
-  ranks.order[a] < ranks.order[b] ||
-  (ranks.order[a] === ranks.order[b] &&
-    (ranks.serial[a] < ranks.serial[b] ||
-      (ranks.serial[a] === ranks.serial[b] && ranks.tie[a] < ranks.tie[b])))
+/** Whether placement `a` comes under `b`: a lower order, else an earlier serial, else a lower
+ *  second key (a model's meshes, then rows, `../coplanar/placedSerial.ts`), else — the primitives of
+ *  one mesh — a lower rank. */
+export function under(ranks: RankWords, a: number, b: number) {
+  const { order, serial, after } = ranks
+  if (order[a] !== order[b]) return order[a] < order[b]
+  if (serial[a] !== serial[b]) return serial[a] < serial[b]
+  return after[a] !== after[b] ? after[a] < after[b] : a < b
+}
 
 /** `r` set in `heap` from its slot `i` up, past each placement over it (`under`), each step
  *  counted (`RankWords.steps`). */

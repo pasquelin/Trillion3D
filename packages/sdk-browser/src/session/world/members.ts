@@ -6,7 +6,7 @@ import type { LoadedModel } from './models/loadedModel.ts'
 import { isDecalNode, isLightNode, isVolumeNode } from '../../scene/host/graph/kinds.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { PlacedObject } from '../../../../sdk-core/src/world/object/placedObjects.ts'
-import { notePlaced } from '../../placement/coplanar/placedOrder.ts'
+import { enteredWorld } from '../../placement/coplanar/placedSerial.ts'
 
 /** What a world's members are kept in: what each node's children were when last compared, the
  *  meshes, models and volumes, and whether a light entered or left. The meshes and the models count
@@ -48,11 +48,12 @@ const enter = (members: Members, node: Object3D, taken: Taken) =>
       else if (!members.meshes.has(child as Mesh)) {
         members.meshes.add(child as Mesh)
         taken.added.push(child as Mesh)
-        notePlaced(child)
+        enteredWorld(child)
       }
     }
     if ((child as LoadedModel).isLoadedModel && !members.models.has(child as LoadedModel)) {
       members.models.add(child as LoadedModel)
+      enteredWorld(child)
       taken.entered.push(child as LoadedModel)
       members.listed(child as LoadedModel)
     }
