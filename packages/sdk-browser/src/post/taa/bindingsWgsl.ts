@@ -30,16 +30,20 @@ export const TAA_BINDINGS = {
   validityOut: 19,
   halfOut: 20,
   viewOut: 23,
+  // The normals whose length says where the water's texels sampled their colour (`samplePlaceWgsl.ts`).
+  place: 24,
 } as const
 
 /** What a history update is made for: whether it resolves the display layers too (`filtered`),
  *  whether it writes the half-size image beside the colour (`half`), whether it stores a diagnostic
- *  view to the view's own target (`viewed`, none said none), and the formats of the colour and the
+ *  view to the view's own target (`viewed`, none said none), whether it reads where the water's texels
+ *  sampled their colour (`placed`, none said none), and the formats of the colour and the
  *  validity it stores to. */
 export interface UpdateShape {
   readonly filtered: boolean
   readonly half: boolean
   readonly viewed?: boolean
+  readonly placed?: boolean
   readonly color: GPUTextureFormat
   readonly validity: GPUTextureFormat
 }
@@ -82,6 +86,7 @@ export function createTaaLayout(device: GPUDevice, shape: UpdateShape) {
       ...(shape.half ? [computeStorageTextureEntry(TAA_BINDINGS.halfOut, shape.color)] : []),
       // The view's image at the history's size, in its colour format (`historyTargets.ts`).
       ...(shape.viewed ? [computeStorageTextureEntry(TAA_BINDINGS.viewOut, shape.color)] : []),
+      ...(shape.placed ? [computeTextureEntry(TAA_BINDINGS.place, 'unfilterable-float')] : []),
     ],
   })
 }
@@ -229,9 +234,11 @@ export const packedStorageWgsl = (...formats: GPUTextureFormat[]) =>
 
 /** The history update's bindings (`resolveWgsl.ts`): the storage textures it writes in the
  *  formats of `shape`, the half-size image's where it writes one, the view's where `viewed`. */
-export const bindingsWgsl = (shape: Pick<UpdateShape, 'color' | 'validity' | 'half' | 'viewed'>) =>
+export const bindingsWgsl = (
+  shape: Pick<UpdateShape, 'color' | 'validity' | 'half' | 'viewed' | 'placed'>,
+) =>
   wgslBlock(
-    `bindingsWgsl(${shape.color}, ${shape.validity}, ${shape.half}${shape.viewed ? ', viewed' : ''})`,
+    `bindingsWgsl(${shape.color}, ${shape.validity}, ${shape.half}${shape.viewed ? ', viewed' : ''}${shape.placed ? ', placed' : ''})`,
     [TAA_VIEW_WGSL, ...packedStorageWgsl(shape.color, shape.validity)],
     `
 @group(0) @binding(${TAA_BINDINGS.sceneColor}) var<storage,read> sceneColor:array<u32>;
@@ -256,6 +263,11 @@ export const bindingsWgsl = (shape: Pick<UpdateShape, 'color' | 'validity' | 'ha
       shape.viewed
         ? `
 @group(0) @binding(${TAA_BINDINGS.viewOut}) var viewOut:texture_storage_2d<${shape.color},write>;`
+        : ''
+    }${
+      shape.placed
+        ? `
+@group(0) @binding(${TAA_BINDINGS.place}) var place:texture_2d<f32>;`
         : ''
     }`,
   )

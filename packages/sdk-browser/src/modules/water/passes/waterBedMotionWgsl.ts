@@ -88,17 +88,35 @@ fn fallAt(P:vec3f,p:vec2i)->f32{
 }`
 
 /** The vector of the texel `p`, and its normal kept. */
-const BED_AT = `// How far what lies at \`p\` under the water moved by itself, the camera's motion taken off; nothing where it stands.
+const BED_AT = `// The least depth, a share of the texel's own and nearer the greater, of a neighbour it takes the motion of: a bed seen aslant falls away less.
+const BESIDE=0.98;
+// How far what lies at \`p\` under the water moved by itself, the camera's motion taken off; nothing where it stands.
+// Beside something that moves it is that thing's, a texel around, as over the water: its edge lies between the two texels, and would leave a
+// trail of its light in the history of a bed that stands.
 fn ownMotionAt(p:vec2i)->vec2f{
  if(since.moves==0u){return vec2f(0.0);}
- let word=textureLoad(ownVectors,p,0).r;
- if(!hasOwnMotion(word)){return vec2f(0.0);}
- return decodeVector(word)-cameraMotion(screenOfTexel(p),textureLoad(opaqueDepth,p,0)).xy;
+ let last=vec2i(view.render.xy)-1;
+ var word=textureLoad(ownVectors,p,0).r;
+ var mover=p;
+ if(!hasOwnMotion(word)){
+  // Not one that passes behind what stands there.
+  let least=textureLoad(opaqueDepth,p,0)*BESIDE;
+  for(var k=0;k<9&&!hasOwnMotion(word);k++){
+   let beside=clamp(p+vec2i(k%3,k/3)-1,vec2i(0),last);
+   if(textureLoad(opaqueDepth,beside,0)<least){continue;}
+   word=textureLoad(ownVectors,beside,0).r;
+   mover=beside;
+  }
+  if(!hasOwnMotion(word)){return vec2f(0.0);}
+ }
+ return decodeVector(word)-cameraMotion(screenOfTexel(mover),textureLoad(opaqueDepth,mover,0)).xy;
 }
 fn waterBedAt(p:vec2i){
  if(any(p>=vec2i(view.render.xy))){return;}
  let flag=textureLoad(waterSpecular,p,0).a;
- let N=textureLoad(waterNormals,p,0).xyz;
+ // Its length says where the bed was read (withPlace); zero where no water is.
+ let told=textureLoad(waterNormals,p,0).xyz;
+ let N=told/max(length(told),1e-4);
  textureStore(normalsOut,p,vec4u(select(0u,keptNormal(N),flag>=128u),0u,0u,0u));
  let ior=waterBendOf(flag);
  if(ior==0.0||since.held==0u||view.params.x!=0.0){return;}
@@ -148,7 +166,7 @@ fn waterBedAt(p:vec2i){
  *   the one the normal of then, from the eye of then, bent the ray to at the same depth. That normal is the last image's at the surface's
  *   place in it, read between four texels, the two jitters' difference taken off.
  * - What moves by itself there (`ownVectors`, `waterMovers.ts`) brings its own motion, read where the way ends and drawn as near as
- *   the bed shows; how much deeper it went is left out.
+ *   the bed shows; how much deeper it went is left out. The texels beside it bring it too, one around.
  * - The vector is written as the texel's own motion (`encodeOwnVector`): no pass works it out again from the depth. One nearer than
  *   `LAYER_APART` to the surface's leaves the surface's: still water under a still camera is as it was, to the bit.
  *

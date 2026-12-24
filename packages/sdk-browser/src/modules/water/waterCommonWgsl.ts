@@ -18,6 +18,9 @@ import { waterTileVertexWgsl } from './waterTileVertexWgsl.ts'
  * finite so that a weight of zero kills the sky's. `uv` is a fraction of the view, which takes the corner of
  * the copy's texture (`water.scene`); the mask, at the image's own size, is read at the same place of it. `mask` is each texel's share of the refraction.
  * `waterBehindColor` reads the colour of the same texels by the same weights.
+ * `waterNearest` reads it at the nearest of them alone, `place` how far right and down of `uv` that texel lies, in texels, where the read
+ * keeps that texel (`found`). Between four texels an edge of the bed shows twice, a texel apart: the copy and the water's pixel share the
+ * image's jitter, so the two stand where they are image after image, and a display larger than the image shows stairs.
  */
 export const WATER_COMMON_WGSL = wgslBlock(
   'WATER_COMMON_WGSL',
@@ -65,6 +68,15 @@ fn waterBehindColor(uv:vec2f,weights:vec4f)->vec3f{
   dot(textureGather(0,waterColor,waterPoint,at),weights),
   dot(textureGather(1,waterColor,waterPoint,at),weights),
   dot(textureGather(2,waterColor,waterPoint,at),weights));
+}
+struct WaterNearest{color:vec3f,place:vec2f,found:bool,}
+fn waterNearest(uv:vec2f,behind:WaterBehind)->WaterNearest{
+ let texel=uv*water.scene.xy-0.5+0.5/256.0;
+ let past=fract(texel);
+ let on=select(vec2f(0.0),vec2f(1.0),past>=vec2f(0.5));
+ let one=vec4f((1.0-on.x)*on.y,on.x*on.y,on.x*(1.0-on.y),(1.0-on.x)*(1.0-on.y));
+ if(dot(one,behind.weights)<=0.0){return WaterNearest(vec3f(0.0),vec2f(0.0),false);}
+ return WaterNearest(textureLoad(waterColor,vec2i(floor(texel)+on),0).rgb*dot(one,behind.mask),on-past,true);
 }
 `,
 )

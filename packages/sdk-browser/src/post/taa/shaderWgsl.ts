@@ -16,6 +16,7 @@ import {
   type Precision,
 } from './colorSpaceWgsl.ts'
 import { REPROJECTION_VECTOR_WGSL } from './velocityWgsl.ts'
+import { SAMPLE_PLACE_WGSL } from './samplePlaceWgsl.ts'
 import { ANTI_ALIAS_OFFSET_WGSL } from './spatialAntiAliasingWgsl.ts'
 
 /** What the history update opens with: bindings, uniform, the colour spaces, the scene colour's
@@ -25,7 +26,7 @@ import { ANTI_ALIAS_OFFSET_WGSL } from './spatialAntiAliasingWgsl.ts'
  *  anti-aliaser's offset (`spatialAntiAliasingWgsl.ts`), and the layers' bindings (`layers.ts`). */
 export const taaPrelude = (shape: UpdateShape, p: Precision = FULL_PRECISION) =>
   wgslBlock(
-    `taaPrelude(${shape.filtered}, ${shape.color}, ${shape.validity}, ${shape.half}, ${p.F}${shape.viewed ? ', viewed' : ''})`,
+    `taaPrelude(${shape.filtered}, ${shape.color}, ${shape.validity}, ${shape.half}, ${p.F}${shape.viewed ? ', viewed' : ''}${shape.placed ? ', placed' : ''})`,
     [
       bindingsWgsl(shape),
       COLOR_SPACES_WGSL,
@@ -37,6 +38,7 @@ export const taaPrelude = (shape: UpdateShape, p: Precision = FULL_PRECISION) =>
       historyWeightsWgsl(p),
       REPROJECTION_VECTOR_WGSL,
       ANTI_ALIAS_OFFSET_WGSL,
+      ...(shape.placed ? [SAMPLE_PLACE_WGSL] : []),
       RANGE_BOUND,
       clampToExtent,
       ndcToUv,

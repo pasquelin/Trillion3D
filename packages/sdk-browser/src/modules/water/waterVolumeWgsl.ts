@@ -5,9 +5,9 @@ import { WATER_REFLECTION_CODE } from './waterLayout.ts'
 import { WATER_WAY_WGSL } from './waterWayWgsl.ts'
 
 const WATER_VOLUME_TEXT = `struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
-struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,bend:f32,}
+struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,bend:f32,place:vec2f,}
 fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,graphIor:f32,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec3f,sun:WaterSun,ambient:vec3f,fresnel:vec3f,visibility:f32,separate:bool)->WaterVolume{
- var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0),0.0);
+ var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0),0.0,vec2f(0.0));
  if(visibility<=0.0){return out;}
  let size=uni.viewport;
  let ior=select(waterIor(0.08*specular),graphIor,graphIor>0.0);
@@ -47,7 +47,6 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  let behind=waterWorldAt(behindUv*size,size,behindDepth);
  let fall=max(0.0,(in.view.y-behind.y)*WATER_CM);
  let toLight=exp(-fall*extinction);
- let behindLuminance=waterBehindColor(behindUv,behindWeights)*toLight/uni.preExposure;
  let sunScattered=phaseValue*sun.illuminance;
  let ambientScattered=ambient*(0.25*INVERSE_PI);
  let optical=extinction*volumeDepth;
@@ -60,9 +59,17 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  // what lies behind. Where nothing is added, no reflection or the view of the indirect diffuse light, nothing is taken.
  let entering=vec3f(1.0)-fresnel*select(out.shore,0.0,water.modes.x==${WATER_REFLECTION_CODE.disabled}u||uni.lightView==${LIT_VIEW.indirectDiffuse}u);
  let passed=transmittance*entering;
- out.luminance=visibility*(scattered+passed*(behindLuminance*scaleBehind));
  // The bed is most of what the pixel shows where more than half of its light comes to the eye.
  if(behindDepth<WATER_NO_BED&&visibility*(passed.x+passed.y+passed.z)>1.5){out.bend=ior;}
+ // There, and where the temporal pass takes it so, one texel of it is read, and its place said; else the light between four.
+ var nearest=WaterNearest(vec3f(0.0),vec2f(0.0),false);
+ if(water.refraction.w!=0.0&&out.bend>0.0){
+  if(useMoved){nearest=waterNearest(uv1,moved);}else{nearest=waterNearest(uv0,pixel);}
+ }
+ var behindColor=nearest.color;
+ if(!nearest.found){behindColor=waterBehindColor(behindUv,behindWeights);}
+ out.place=nearest.place;
+ out.luminance=visibility*(scattered+passed*(behindColor*toLight/uni.preExposure*scaleBehind));
  out.toScene=transmittance;
  out.toSceneToLight=transmittance*toLight;
  // The sun's in-scattering kept apart (the separated sun), faded by the Fresnel and the visibility as the rest is.
