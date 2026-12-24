@@ -11,10 +11,11 @@
 // through a dither (`loadingDither`), and the images were counted while they did. So the dither is off, and nothing is counted before
 // every stone is there. A third world has its stones move by themselves under still water, held to the same bound of dots.
 //
-// It does not hold its bounds yet, but for the stones that swim. Dots an image, the bed read between four texels of the scene's copy, then
-// at the nearest one and taken by the history where it was read (`waterNearest`): still water 584 then 250, stones that swim 523 then 442
-// (485 allowed), ripples 386 then 746; dry, 49, 310 and 49. Between four texels an edge of still water shows twice, a rendered pixel apart, at
-// places no jitter moves. At the nearest one, ripples make texels beside each other skip or repeat a place of the bed.
+// It does not hold its bounds yet. Dots an image, before the bed's history was followed, then now: ripples 656 and 369 (89 allowed), still
+// water 594 and 242 (85), stones that swim 1354 and 525 (458). Drawn at the display's own size the same waters show 10 and 16: the dots
+// come from making the image larger, not from the bed the ripples bend. Between four texels an edge of still water shows twice, a rendered
+// pixel apart, at places no jitter moves; so level water reads one texel (`waterBedColor`), and ripples, which would skip places of the bed
+// so, read between four.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
