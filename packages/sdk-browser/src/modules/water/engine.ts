@@ -53,8 +53,16 @@ export { waterViewOf } from './waterView.ts'
 
 /** Whether a mesh the scene declares, not cut yet, is water. */
 const isWater = ({ surface }: DeclaredSurface) => surface.water === true
-const declaresWater = (rt: WebgpuPagesRuntime) =>
-  rt.context.declared?.surfaces.some(isWater) === true && waterRuns(rt)
+/** Whether each list of declared surfaces holds water, walked once: a list is replaced, never
+ *  changed (`../../session/world/declared.ts`), and the row's `wanted` is read every image. */
+const listsWater = new WeakMap<readonly DeclaredSurface[], boolean>()
+function declaresWater(rt: WebgpuPagesRuntime) {
+  const surfaces = rt.context.declared?.surfaces
+  if (!surfaces?.length) return false
+  let water = listsWater.get(surfaces)
+  if (water === undefined) listsWater.set(surfaces, (water = surfaces.some(isWater)))
+  return water && waterRuns(rt)
+}
 
 /** The water's row of the pass slots: its depth among the layers the sun's page marking reads where
  *  the marking reads it (`markedLayers`), its passes within the transparents, before the layers
