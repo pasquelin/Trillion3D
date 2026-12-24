@@ -52,9 +52,9 @@ function putWords(
     at.lit,
     image.hitLight ?? 0,
     0,
-    // No history to reuse, or no importance to guide by: every probe traced, a ray a texel.
+    // No history to reuse: every probe traced. No importance to guide by: no guided ray (`guidedRays`).
     image.history && settings.tracePeriod > 1 ? settings.tracePeriod : 0,
-    values.viewProbeImportanceSampling ? settings.guidedRays : 0,
+    settings.guidedRays,
   )
   putVec4(
     words,

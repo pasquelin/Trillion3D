@@ -27,10 +27,10 @@ interface RetryWindow {
 }
 
 /**
- * Judged as a display frame begins, `cap` its frame cap, on a timed scale that chooses its cadence — one
- * with no budget named, and the engine's own only where it aims on its slowest frames —: where the aim (`aimOf`) and the
- * cost model stood a whole wait — the setting's, doubled by each try that left the
- * aim no faster — and the model or a failed step refuses the next faster cadence, the model's split
+ * Judged as a display frame begins, `cap` its frame cap, on a timed scale that chooses its cadence —
+ * one with no budget named, and the engine's own only where it aims on its slowest frames —: where
+ * the aim (`aimOf`) and the cost model stood a whole wait — the setting's, doubled by each try that
+ * left the aim no faster — and the model or a failed step refuses the next faster cadence, its split
  * is forgotten (`forgetLoad`), as on a load that changed: the aim's own step then tries that
  * cadence, and learns the split anew. The setting at 0 reads nothing more. Fields read of objects: a
  * call passes no number boxed.

@@ -91,9 +91,9 @@ fn spReuseOf(index:u32,probe:SpProbe,pixel:vec2u,tile:vec2u)->SpReuse{
   )
 
 /**
- * WHAT A RAY OF A PROBE THAT REUSES READS (\`spReuse\`), the last image's filtered radiance at kernel binding \`gather\`: the light of the probes
- * it names along the ray's direction, by their weights, and their nearest hit (\`spReusedRay\`); a ray of a probe that does not reuse keeps the
- * light and end its trace found (\`spReusedOr\`). A kernel that reads it names the rays' directions (\`spRayDirection\`, \`traceWgsl.ts\`).
+ * WHAT A RAY OF A PROBE THAT REUSES READS (`spReuse`), the last image's filtered radiance at kernel binding `gather`: the light of the probes
+ * it names along the ray's direction, by their weights, and their nearest hit (`spReusedRay`); a ray of a probe that does not reuse keeps the
+ * light and end its trace found (`spReusedOr`). A kernel that reads it names the rays' directions (`spRayDirection`, `traceWgsl.ts`).
  */
 export const spReusedRays = (gather: number) =>
   wgslBlock(

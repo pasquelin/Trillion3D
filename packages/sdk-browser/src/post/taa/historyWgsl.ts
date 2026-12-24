@@ -151,19 +151,15 @@ fn historyAt${S}(hp:vec2i)->TaaPast${S}{
  *  `validityTap.test.ts`. */
 export const VALIDITY_TAP_BOUND = 9 / 32
 
-const readBlock = (p: Precision, oneTap: boolean) =>
+/** The history's read in precision `p` (`historyRead`, `historyReadH`): in 16 bits each tap's
+ *  colour and weight are converted before they are summed (`bicubicReadH`); the validity by one
+ *  bilinear tap where `oneTap`. */
+export const historyReadWgsl = (p: Precision, oneTap = false) =>
   wgslBlock(
     `HISTORY_READ_${p === HALF_PRECISION ? 'HALF_' : ''}WGSL${oneTap ? '(one tap)' : ''}`,
     [CATMULL_ROM_TAPS_WGSL, ...p.enable],
     historyReadText(p, oneTap),
   )
-/** The reads by precision, then by the validity's taps: five, or one. */
-const READS = [FULL_PRECISION, HALF_PRECISION].map((p) => [readBlock(p, false), readBlock(p, true)])
-/** The history's read in precision `p` (`historyRead`, `historyReadH`): in 16 bits each tap's
- *  colour and weight are converted before they are summed (`bicubicReadH`); the validity by one
- *  bilinear tap where `oneTap`. */
-export const historyReadWgsl = (p: Precision, oneTap = false) =>
-  READS[p === HALF_PRECISION ? 1 : 0][oneTap ? 1 : 0]
 
 /**
  * The most whole histories a still pixel's history weighs once its view has stood long enough

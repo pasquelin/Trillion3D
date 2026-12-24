@@ -47,12 +47,12 @@ const SP_NEIGHBOURS = wgslBlock(
  vec2i(-2,0),vec2i(2,0),vec2i(0,-2),vec2i(0,2),vec2i(-1,1),vec2i(1,1),vec2i(-1,-1),vec2i(1,-1));`,
 )
 
-/** The declarations of the spatial filter: the probes' pixels, the disocclusion, the motion, the gathered radiance in and out, and the extra occlusion where it is kept. */
 /** Whether the probe `index` is flagged disoccluded, in WGSL: its word, or its lowest bit where the word also flags its young pixels
  *  (`YOUNG_PIXELS_BIT`, the probes traced a share an image). */
 const disoccluded = (amortized: boolean) =>
   amortized ? '(disocclusion[index]&1u)!=0u' : 'disocclusion[index]!=0u'
 
+/** The declarations of the spatial filter: the probes' pixels, the disocclusion, the motion, the gathered radiance in and out, and the extra occlusion where it is kept. */
 const spatialDeclarations = (
   extraAo: boolean,
 ) => `@group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
