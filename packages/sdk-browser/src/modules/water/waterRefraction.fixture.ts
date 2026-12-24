@@ -55,6 +55,7 @@ export interface Shot {
   pyramid?: 'none' | 'water'
   /** The water's settings, their defaults unless said. */
   settings?: ThinWaterOptions
+  nearest?: boolean // The temporal pass takes the sample where the bed was read.
   reflection?: number
   /** The view of the lit image shown (`LIT_VIEW`), the image itself unless said. */
   view?: number
@@ -81,6 +82,9 @@ const pyramids = new Map<string, Map<string, number>>()
 
 /** What the volume makes of `shot`: the pixels of the display the bed is read from its place without the water by, those
  *  Snell's law gives, and the water's path in centimetres with that of the law. */
+/** The four texels in a gather's order, right and down. */
+const GATHERED = [0, 1, 2, 3].map((i) => [Number(i === 1 || i === 2), Number(i < 2)] as const)
+
 export function seen(shot: Shot) {
   const { depth, ior = IOR, display = [640, 360], scale = 1, factor = 1 } = shot,
     [lean, turn] = [shot.lean ?? 0, shot.turn ?? 0].map((degrees) => degrees * DEG2RAD),
@@ -179,9 +183,9 @@ export function seen(shot: Shot) {
   const places: number[][] = [],
     waterDepth = {},
     waterColor = {}
-  let shown: number[] = []
+  let [shown, loaded]: [Vec, Vec?] = [[]]
   const { waterVolume } = shaderRun<{
-    waterVolume: (...args: unknown[]) => { depth: number; luminance: number[] }
+    waterVolume: (...args: unknown[]) => { depth: number; luminance: number[]; place: Vec }
   }>(WATER_VOLUME_WGSL(true), ['waterVolume'], {
     uni: {
       viewProj: new Mat([...viewProj]),
@@ -189,7 +193,11 @@ export function seen(shot: Shot) {
       viewport: size,
       ...{ preExposure: 1, lightView: shot.view ?? 0 },
     },
-    water: { ...water, modes: [shot.reflection ?? 0, 0, 0, factor] },
+    water: {
+      ...{ ...water, modes: [shot.reflection ?? 0, 0, 0, factor] },
+      refraction: water.refraction.with(3, shot.nearest ? 1 : 0),
+    },
+    textureLoad: (_: object, texel: Vec) => ((loaded = texel), [1, 0, 0, 1]),
     ...{ waterDepth, waterColor, waterMask: {}, waterPoint: null },
     hizLevels: {
       count: [shot.pyramid === 'none' ? 1 : 12, shot.pyramid === 'water' ? 1 : 0, 0, 0],
@@ -201,12 +209,7 @@ export function seen(shot: Shot) {
     textureGather: (channel: number, from: object, __: unknown, uv: number[]) => {
       if (from !== waterDepth && from !== waterColor) return [1, 1, 1, 1]
       const [x, y] = uv.map((c, i) => Math.floor(c * copy[i]! - 0.5)) as [number, number]
-      const texels = [
-        [x, y + 1],
-        [x + 1, y + 1],
-        [x + 1, y],
-        [x, y],
-      ]
+      const texels = GATHERED.map(([right, down]) => [x + right, y + down])
       const placeOfTexel = (texel: Vec) => texel.map((c, i) => ((c + 0.5) * factor) / size[i]!)
       if (from === waterColor) {
         shown = uv
@@ -271,8 +274,8 @@ export function seen(shot: Shot) {
   return {
     ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
     ...{ read, reads: places.length, blocks, light: out.luminance[0]! },
-    /** The index the bed is seen through, 0 where it is not most of what is shown. */
-    bend: out.bend,
+    /** The index the bed is seen through, 0 where it is not most of what is shown; the texel read alone, and how far off it lies. */
+    ...{ bend: out.bend, loaded, place: out.place },
     /** How much of what is shown is the pole, and its part above the water; whether the pole stands there before the water;
      *  whether the ray Snell's law bends meets it. */
     pole: out.luminance[1]!,
