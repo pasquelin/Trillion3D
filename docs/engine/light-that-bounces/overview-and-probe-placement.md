@@ -230,6 +230,7 @@ full view runs what it ran over the whole image.
 - The tiles of the near occlusion that show a surface within a texel of their edge
   (`spListOcclusionTiles`).
 
-A uniform probe takes its own pixel's surface at the jitter's first phase (`canonicalJitter`), and
-stays on it at the others. Two worlds that reach one still view by other paths then place their
-probes alike.
+In a still view, a uniform probe takes its own pixel's surface at the jitter's first phase
+(`canonicalJitter`), and stays on it at the others. Two worlds that reach one still view by other
+paths then place their probes alike. While the camera moves, a probe follows the surface it stood on
+at every phase.
