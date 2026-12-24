@@ -116,8 +116,8 @@ async function open(opening: Opening, watch: ReturnType<typeof watchDevices>): P
     world.camera.position.set(0, 15, 0)
     world.camera.lookAt(0, 0, 0)
     world.camera.updateMatrixWorld(true)
-    const order = opening === 'water last' ? [bed, water] : [water, bed]
-    world.scene.add(order[0]!())
+    const [first, last] = opening === 'water last' ? [bed, water] : [water, bed]
+    world.scene.add(first())
     let joined = false
     const until = performance.now() + OPENING_MS
     while (images.length < IMAGES && performance.now() < until) {
@@ -126,7 +126,7 @@ async function open(opening: Opening, watch: ReturnType<typeof watchDevices>): P
       world.render()
       if (!joined && runtime()) {
         joined = true
-        world.scene.add(order[1]!())
+        world.scene.add(last())
       }
       const image = await seen(world)
       if (image) images.push(image)
