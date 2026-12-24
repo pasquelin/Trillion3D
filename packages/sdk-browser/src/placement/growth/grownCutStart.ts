@@ -39,7 +39,7 @@ export function compactionDue({ layout, growth }: Pick<WebgpuPagesRuntime, 'layo
     kept = layout.selectionRoots.length - left
   return (
     left >= Math.max(kept * compactionRule.perKept, compactionRule.leftMin) &&
-    (refused === undefined || left >= refused + LEFT_ROOTS_MIN)
+    (refused === undefined || left >= refused + compactionRule.leftMin)
   )
 }
 

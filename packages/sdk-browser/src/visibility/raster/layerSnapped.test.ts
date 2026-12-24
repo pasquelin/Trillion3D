@@ -25,7 +25,7 @@ const snapped = ([x, y]: Point, shift: Point): Point => [
 ]
 
 /** The depth at `p` of a triangle whose corners stand at `at`, each holding depth `z`, and the depth's
- *  change a pixel across and a pixel down together (`triSlope`). */
+ *  change a pixel across and a pixel down together (`triDepthSlope`). */
 function face(at: readonly Point[], z: readonly number[], p: Point) {
   const [a, b, c] = at
   const area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
