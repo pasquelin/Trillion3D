@@ -96,7 +96,7 @@ function bodyReflects(
     const f = fresnel(BODY.f0, dotVector3(v, h))
     const specular =
       PI * f * ggxDistribution(dotVector3(n, h), BODY.alpha ** 2) * visibility(nv, nl, BODY.alpha)
-    const coming = radiance(c, lifted(p, n), l, random, bounces).rgb
+    const coming = radiance(c, lifted(p, n), l, random, bounces)
     for (let m = 0; m < 3; m++) out[m] += (((1 - f) * albedo[m] + specular) * coming[m]) / rays
   }
   return out
@@ -120,14 +120,14 @@ function floorReflects(c: FamilyCase, p: Vec3, v: Vec3, random: Random, bounces:
     // The lobe over the visible normals' density: F G₂(v, l) / G₁(v).
     const seen = lambda(Math.max(v[1], 1e-6), alpha)
     const weight = (f * (1 + seen)) / (1 + seen + lambda(l[1], alpha))
-    const coming = radiance(c, from, l, random, bounces).rgb
+    const coming = radiance(c, from, l, random, bounces)
     const tint = metal ? albedo : [1, 1, 1]
     for (let m = 0; m < 3; m++) out[m] += weight * tint[m] * coming[m]
   }
   if (!metal) {
     const d = cosineDirection(up, random)
     const hd = unit([d[0] + v[0], d[1] + v[1], d[2] + v[2]])
-    const coming = radiance(c, from, d, random, bounces).rgb
+    const coming = radiance(c, from, d, random, bounces)
     const kept = 1 - fresnel(f0, dotVector3(v, hd))
     for (let m = 0; m < 3; m++) out[m] += kept * albedo[m] * coming[m]
   }
@@ -170,15 +170,9 @@ function floorT(o: Vec3, d: Vec3) {
 /**
  * What the ray `o + t d` brings back: at each surface it meets, the emission and, `bounces` deep still, the light the surface sends back
  * of what reaches it, a blended one weighing them by its opacity and letting the rest through, an opaque one (or the floor) ending it;
- * the third layer is the last. `first` names the shape met first, or -1. `random` draws the rays the reflections are estimated by.
+ * the third layer is the last. `random` draws the rays the reflections are estimated by.
  */
-export function radiance(
-  c: FamilyCase,
-  o: Vec3,
-  d: Vec3,
-  random: Random,
-  bounces = BOUNCES,
-): { rgb: Rgb; first: number } {
+export function radiance(c: FamilyCase, o: Vec3, d: Vec3, random: Random, bounces = BOUNCES): Rgb {
   const floor = floorT(o, d)
   const hits = hitsOf(c, o, d).filter(({ t }) => t < floor)
   // The surface the expected image's own ray meets draws `SPLIT` rays; the reflections past it one each.
@@ -197,12 +191,12 @@ export function radiance(
     }
     for (let k = 0; k < 3; k++) rgb[k] += weight * leaving[k]
     through *= 1 - s.opacity
-    if (s.opacity === 1) return { rgb, first: hits[0].at }
+    if (s.opacity === 1) return rgb
   }
   if (floor < Infinity && bounces > 0 && hits.length < LAYERS) {
     const p: Vec3 = [o[0] + floor * d[0], 0, o[2] + floor * d[2]]
     const back = floorReflects(c, p, v, random, bounces - 1)
     for (let k = 0; k < 3; k++) rgb[k] += through * back[k]
   }
-  return { rgb, first: hits.length ? hits[0].at : -1 }
+  return rgb
 }

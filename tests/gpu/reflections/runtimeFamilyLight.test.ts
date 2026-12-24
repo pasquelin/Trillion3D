@@ -43,7 +43,7 @@ const scene = (shapes: Shape[], metal: boolean, roughness: number): FamilyCase =
 function mean(c: FamilyCase, o: Vec3, d: Vec3, count = 4000) {
   const random = lcgRandom(7)
   let sum = 0
-  for (let k = 0; k < count; k++) sum += radiance(c, o, d, random).rgb[0]
+  for (let k = 0; k < count; k++) sum += radiance(c, o, d, random)[0]
   return sum / count
 }
 
