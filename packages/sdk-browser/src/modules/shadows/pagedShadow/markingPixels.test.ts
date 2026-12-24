@@ -100,10 +100,10 @@ test("the pixel pass marks the water's surface in a program of its own, the suns
     ),
   )
   assert.notEqual(PAGED_SHADOW_WATER_DEPTH_BINDING, PAGED_SHADOW_FRONT_DEPTH_BINDING)
-  // The depth the water drew against the scene's: the water's position where they differ, marked in every sun's clipmap.
+  // The depth the water drew against the scene's: the water's position where it is nearer (away from its tiles the water's depth holds none of the scene), marked in every sun's clipmap.
   const mark = water.slice(water.indexOf('fn pagedShadowMarkWater'), water.indexOf('@compute'))
   assert.ok(mark.includes('let waterZ=textureLoad(waterDepth,coord,0);'))
-  assert.ok(mark.includes('if(waterZ==deviceZ){return;}'))
+  assert.ok(mark.includes('if(waterZ<=deviceZ){return;}'))
   assert.ok(mark.includes('pagedShadowMarkSunsAt((worldAt(svPosition,waterZ)'))
   assert.ok(
     !mark.includes('pagedShadowMarkPageLocal'),

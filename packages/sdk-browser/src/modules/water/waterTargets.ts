@@ -55,7 +55,11 @@ export interface WaterTargets {
   }
   tileMask: GPUBuffer
   tileList: GPUBuffer
+  /** The tiles that hold water and those beside them (`csWaterGrow`). */
+  tileGrown: GPUBuffer
   tileArgs: GPUBuffer
+  /** The draws of the list and of the grown list (`WATER_TILE_DRAWS`). */
+  tileDraws: GPUBuffer
   tileDispatch: GPUBuffer
   tileCount: GPUBuffer
   params: GPUBuffer
@@ -69,26 +73,36 @@ export interface WaterTargets {
   masked: boolean
   /** The settings this image reads, and whether any moved. */
   watch: ReturnType<typeof settingsWatch<typeof THIN_WATER_RULES>>
-  /** The group of the shading, and of the composite. */
-  shadeGroup: GPUBindGroup
+  /** The groups of the sun's shadow draw, one for each mask it was made for (the projection's and the distance-field one both draw). */
+  sunShadow?: WeakMap<GPUTextureView, GPUBindGroup>
+  /** The groups on the scene this image lights, and those on the other of its two colour targets, which trade places at each image
+   *  (`adoptLitImage`): neither is made again while the targets stand. */
+  scene?: WaterSceneGroups
+  sceneBefore?: WaterSceneGroups
+}
+
+/** The groups that name the scene's colour `hdr` and depth `depth`, made on them (`waterSceneGroups`): the shading's and the
+ *  composite's, the copy's, the mask's and the kernels'. */
+export interface WaterSceneGroups {
+  hdr: GPUTextureView
+  depth: GPUTextureView
+  /** Whether the water reads the scene where it was lit (`WaterFrame.tiled`), else its copy. */
+  tiled: boolean
+  shade: GPUBindGroup
   composite?: GPUBindGroup
   /** The groups of the variant for a world that holds exclusion volumes, the record `waterExclusionsOf` answers: the session's table
    *  alone, and the shading's made on the view of that table it names (`WaterSessionTable`), again when that moves. */
   exclusionShade?: { view: GPUTextureView; table: GPUBindGroup; shade: GPUBindGroup }
-  /** The groups of the sun's shadow draw, one for each mask it was made for (the projection's and the distance-field one both draw). */
-  sunShadow?: WeakMap<GPUTextureView, GPUBindGroup>
-  /** The groups of the copy, the mask, the tiles' kernels and the identifiers' kernel, made on the views of the scene's
-   *  colour and depth they read (and again when those move). */
-  scene?: {
-    hdr: GPUTextureView
-    depth: GPUTextureView
-    copy: GPUBindGroup
-    mask: GPUBindGroup
-    kernels: GPUBindGroup
-    /** The same kernels with the two depths swapped, for the list made once the water is shaded into the scene's depth. */
-    shaded: GPUBindGroup
-    ids?: { view: GPUTextureView; group: GPUBindGroup }
-  }
+  copy: GPUBindGroup
+  /** The scene's depth laid over the grown list, under the water's. */
+  under: GPUBindGroup
+  /** The water's colour and its depth laid over the list, on the scene. */
+  over: GPUBindGroup
+  mask: GPUBindGroup
+  kernels: GPUBindGroup
+  /** The same kernels with the two depths swapped, for the list made once the water is shaded into the scene's depth. */
+  shaded: GPUBindGroup
+  ids?: { view: GPUTextureView; group: GPUBindGroup }
 }
 
 function createTargets(
@@ -99,7 +113,7 @@ function createTargets(
   separate: boolean,
 ) {
   const textures = waterTextures(device, width, height, factor, separate)
-  const { tileMask, tileList, tileArgs, tileDispatch, tileCount } = waterTileBuffers(
+  const tiles = waterTileBuffers(
     device,
     ceilDiv(width, WATER_TILE_PIXELS),
     ceilDiv(height, WATER_TILE_PIXELS),
@@ -107,18 +121,14 @@ function createTargets(
   const params = uniformBuffer(device, 'Trillion3D water view', WATER_PARAMS_WORDS * 4)
   const paramWords = new Float32Array(WATER_PARAMS_WORDS)
   const views = waterViews(textures)
-  const targets = {
+  return {
     width,
     height,
     factor,
     extent: [width, height],
     ...textures,
     views,
-    tileMask,
-    tileList,
-    tileArgs,
-    tileDispatch,
-    tileCount,
+    ...tiles,
     params,
     paramWords,
     paramInts: new Uint32Array(paramWords.buffer),
@@ -128,15 +138,20 @@ function createTargets(
     masked: false,
     watch: settingsWatch(THIN_WATER_RULES),
   } as WaterTargets
-  targets.shadeGroup = waterShadeGroup(device, targets)
-  return targets
 }
 
-/** The shading's water group (`WATER_GROUP`, `waterGroupEntries`) of `targets`: the scene's copy, its depth and the refraction mask, and with
- *  `exclusions` the volumes' table. */
+/** What the water reads behind it: the scene where it was lit (`tiled`), its depth as it is, else its copy. */
+export const behindWater = (
+  { views }: WaterTargets,
+  { hdr, depth, tiled }: Pick<WaterSceneGroups, 'hdr' | 'depth' | 'tiled'>,
+) => (tiled ? { color: hdr, depth } : { color: views.sceneColor, depth: views.sceneDepth })
+
+/** The shading's water group (`WATER_GROUP`, `waterGroupEntries`) of `targets` over `scene`: the scene behind the water (`behindWater`), its
+ *  depth and the refraction mask, and with `exclusions` the volumes' table. */
 export const waterShadeGroup = (
   device: GPUDevice,
   targets: WaterTargets,
+  scene: Pick<WaterSceneGroups, 'hdr' | 'depth' | 'tiled'>,
   exclusions?: GPUTextureView,
 ) =>
   device.createBindGroup({
@@ -144,8 +159,8 @@ export const waterShadeGroup = (
     layout: waterGroupLayout(device, 'shade', !!exclusions),
     entries: [
       { binding: WATER_BINDINGS.params, resource: { buffer: targets.params } },
-      { binding: WATER_BINDINGS.color, resource: targets.views.sceneColor },
-      { binding: WATER_BINDINGS.depth, resource: targets.views.sceneDepth },
+      { binding: WATER_BINDINGS.color, resource: behindWater(targets, scene).color },
+      { binding: WATER_BINDINGS.depth, resource: behindWater(targets, scene).depth },
       { binding: WATER_BINDINGS.mask, resource: targets.views.mask },
       { binding: WATER_BINDINGS.point, resource: postSamplers(device).point },
       ...(exclusions ? [{ binding: WATER_EXCLUSION_BINDING, resource: exclusions }] : []),
@@ -161,6 +176,8 @@ const freeTargets = (targets: WaterTargets, free: (resource: { destroy(): void }
   for (const resource of [
     targets.tileMask,
     targets.tileList,
+    targets.tileGrown,
+    targets.tileDraws,
     targets.tileArgs,
     targets.tileDispatch,
     targets.tileCount,

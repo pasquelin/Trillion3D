@@ -108,7 +108,7 @@ for (const factor of [1, 2]) {
       }>(WATER_COMMON_WGSL, ['waterBehind', 'waterBehindColor'], {
         water: {
           scene: [...inCopy, ...size.map((side) => 1 / side)],
-          ...{ modes: [0, 0, 0, factor], eye: [0, 1, 0, 0], refraction },
+          ...{ modes: [0, 0, 0, factor], eye: [0, 1, 0, 0], refraction, filters: [0, 0, 0, 0] },
         },
         ...{ waterDepth: plane, waterColor: plane, waterMask: plane, waterPoint: null },
         textureGather: (_: number, from: Plane, __: unknown, uv: number[]) => gather(from, uv),
@@ -237,7 +237,12 @@ test("the refraction's mask is read at the pixel's own place, in targets of odd 
   }>(WATER_COMMON_WGSL, ['waterBehind'], {
     water: {
       scene: [...view.map((side) => side / 2), ...halved.map((side) => 1 / side)],
-      ...{ modes: [0, 1, 0, 2], eye: [0, 0, 0, 1], refraction: [0, 0, 0, 0] },
+      ...{
+        modes: [0, 1, 0, 2],
+        eye: [0, 0, 0, 1],
+        refraction: [0, 0, 0, 0],
+        filters: [0, 0, 0, 0],
+      },
     },
     ...{ waterDepth: {}, waterMask, waterPoint: null },
     textureDimensions: () => size,

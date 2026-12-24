@@ -5,11 +5,19 @@ import {
   computeTextureEntry,
   namedEntries,
 } from '../../gpu/core/computeBindings.ts'
-import { preparedComputeStage, type ComputeStage } from '../../gpu/core/computeStages.ts'
+import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { storageTextureDescriptor } from '../../gpu/core/storageTexture.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { velocityWpo } from './velocityWpo.ts'
+import {
+  dispatchPatch,
+  landedStage,
+  PASS,
+  waterPatch,
+  waterPrograms,
+  type WaterVelocityTiles,
+} from './velocityWater.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { VELOCITY_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createLayer } from '../filters/sizedImage.ts'
@@ -30,8 +38,6 @@ import {
 } from './surfaceVelocityWgsl.ts'
 import { TEXEL_TILE, VECTOR_FORMAT } from './velocityWgsl.ts'
 import { uniformBlock, uniformBuffer, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
-
-const PASS: GPUComputePassDescriptor = { label: VELOCITY_PASS }
 
 /**
  * The velocity stage's programs once a device and a set of offsets, compiled off the thread
@@ -72,36 +78,16 @@ function makeProgram(device: GPUDevice, wpo: WpoSet) {
   })
   const stage = (constants?: Record<string, number>) =>
     preparedComputeStage(device, pipeline, module, 'surfaceVelocity', constants, VELOCITY_PASS)
-  // The water's velocity patch: the stage's group, then a group of the water's depth.
-  const waterLayout = device.createBindGroupLayout({
-    label: VELOCITY_PASS,
-    entries: [
-      {
-        binding: 0,
-        visibility: GPUShaderStage.COMPUTE,
-        texture: { sampleType: 'depth' },
-      },
-    ],
-  })
   // The hair strands' patch, made at its first ask: a page that draws no strand compiles none of
   // it.
   let hair: ReturnType<typeof hairPrograms> | undefined
   // The grass's patch, made at its first ask: a page that draws no blade compiles none of it.
   let grass: ReturnType<typeof grassPrograms> | undefined
-  const water = preparedComputeStage(
-    device,
-    device.createPipelineLayout({ bindGroupLayouts: [layout, waterLayout] }),
-    module,
-    'waterVelocity',
-    undefined,
-    VELOCITY_PASS,
-  )
   return {
     layout,
     flat: stage(),
     displaced: stage({ DISPLACED: 1 }),
-    water,
-    waterLayout,
+    ...waterPrograms(device, layout, module),
     /** The strands' patch (`hairPrograms`), made at the first call. */
     hair: () => (hair ??= hairPrograms(device, layout, module)),
     /** The grass's patch (`grassPrograms`), made at the first call. */
@@ -246,25 +232,6 @@ function rememberHair(over: HairNamed, hair?: HairVelocityInputs) {
 /** `over` holds no resource. */
 const forgetHair = (over: HairNamed) => rememberHair(over)
 
-/** `stage`'s pipeline where it landed, none while it compiles: a compile in flight is read, never
- *  asked again — whoever started it said whether the frames wait for it (`askVelocity`: asked, or
- *  swapped in with no frame held, `programSwapped`) —, and one nothing started is asked
- *  (`PreparedPipeline.get`). */
-const landedStage = (stage: ComputeStage & { readonly pending: boolean }) =>
-  stage.pending ? undefined : stage.get()
-
-/** A patch pass (the water's, the hair strands') over the `last` render grid: the stage's `group`, then the patch's own. */
-function dispatchPatch(
-  steps: ComputeRun,
-  pipeline: GPUComputePipeline | undefined,
-  group: GPUBindGroup,
-  depthGroup: GPUBindGroup,
-  last: readonly number[],
-) {
-  if (pipeline)
-    steps.tiled(PASS, pipeline, group, last[0], last[1], TEXEL_TILE, TEXEL_TILE, depthGroup)
-}
-
 /** The hair strands' patch of the vectors (`encodeHair`): their rule, made by the first image
  *  that patches them — a view that draws no strand holds none —, the group of their samples kept
  *  for what it names — made again where it moved —, given back with the stage (`destroy`). What
@@ -346,31 +313,6 @@ function grassPatch(device: GPUDevice, { grass }: ReturnType<typeof velocityProg
   }
 }
 
-/** The thin water's patch of the vectors (`encodeWater`): the group of its depth, kept for
- *  the view it names — made again where the depth moved. None while its program compiles
- *  (`landedStage`): the water's texels keep the surfaces' own vectors meanwhile. */
-function waterPatch(device: GPUDevice, { water, waterLayout }: ReturnType<typeof velocityProgram>) {
-  let depthGroup: GPUBindGroup | undefined, depthOver: GPUTextureView | undefined
-  return {
-    encode(
-      steps: ComputeRun,
-      waterDepth: GPUTextureView,
-      group: GPUBindGroup,
-      last: readonly number[],
-    ) {
-      if (depthOver !== waterDepth || !depthGroup) {
-        depthGroup = device.createBindGroup({
-          layout: waterLayout,
-          entries: [{ binding: 0, resource: waterDepth }],
-        })
-        depthOver = waterDepth
-      }
-      dispatchPatch(steps, landedStage(water), group, depthGroup, last)
-    },
-    forget: () => void (depthGroup = depthOver = undefined),
-  }
-}
-
 /** The stage's group over `inputs` and the vectors target `target`, made where what it names moved. */
 function velocityGroup(
   device: GPUDevice,
@@ -419,9 +361,15 @@ function velocityPass(
     },
     /** The vectors of the texels the thin water covers (its depth `waterDepth` nearer than the
      *  stage's own), rewritten as the camera's alone at the water's depth. None before the stage ran
-     *  this image. */
-    encodeWater(steps: ComputeRun, waterDepth: GPUTextureView) {
-      if (pass.group && pass.last) pass.waters.encode(steps, waterDepth, pass.group, pass.last)
+     *  this image. Over `tiles` alone where they are `listed`, else over the view. */
+    encodeWater(
+      steps: ComputeRun,
+      waterDepth: GPUTextureView,
+      tiles: WaterVelocityTiles,
+      listed: boolean,
+    ) {
+      if (pass.group && pass.last)
+        pass.waters.encode(steps, waterDepth, tiles, listed, pass.group, pass.last)
     },
     /** The vectors of the texels the hair strands cover (`hair`: the strands' samples), rewritten as the camera's alone at the depth
      *  of their nearest sample, the mean of them or the largest (`type`), flagged as a pixel that moves by itself, and as one resolved

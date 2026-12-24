@@ -214,8 +214,13 @@ export async function temporalAside(
 
 /** What the velocity stage's programs are compiled for beside the flat one and the thin water's
  *  patch: the images that draw displaced surfaces, where the image may tessellate (`displaced`), and
- *  the strands' patch, where it may draw strands (`strands`). */
-export type StageReach = { readonly displaced: boolean; readonly strands: boolean }
+ *  the strands' patch, where it may draw strands (`strands`), and the water's over
+ *  its tiles, where it may draw water (`water`). */
+export type StageReach = {
+  readonly displaced: boolean
+  readonly strands: boolean
+  readonly water: boolean
+}
 
 /** The compiles of the velocity stage's programs over `wpo` (`velocityProgram`) that `reach` takes,
  *  each started off the frame, none asked. */
@@ -223,6 +228,7 @@ function stagePrograms(device: GPUDevice, wpo: WpoSet, reach: StageReach) {
   const programs = velocityProgram(device, wpo)
   const stages = [programs.flat, programs.water]
   if (reach.displaced) stages.push(programs.displaced)
+  if (reach.water) stages.push(programs.waterTiles())
   if (reach.strands) {
     const hair = programs.hair()
     stages.push(hair.closest, hair.average, hair.max)

@@ -4,7 +4,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
-import { holds, seen, type Shot } from './waterRefraction.fixture.ts'
+import { holds, seen } from './waterRefraction.fixture.ts'
+import type { Shot } from './waterShot.fixture.ts'
 import { WATER_REFLECTION_CODE } from './waterLayout.ts'
 
 for (const flat of [false, true])

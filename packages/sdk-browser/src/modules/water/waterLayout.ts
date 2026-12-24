@@ -35,6 +35,7 @@ export const WATER_MASK_BINDINGS = {
   waterDepth: 1,
   opaqueDepth: 2,
   sceneLinear: 3,
+  tiles: 4,
 } as const
 export const WATER_TILE_BINDINGS = {
   params: 0,
@@ -45,11 +46,25 @@ export const WATER_TILE_BINDINGS = {
   args: 5,
   ids: 6,
   dispatch: 7,
+  grown: 8,
+  draws: 9,
 } as const
 
 /** The bindings of group 0 of the sun shadow's draw over the listed tiles (`waterSunShadow.ts`): the uniform, the
  *  suns' mask the projection wrote (`pagedShadow/projection/waterSunProjection.ts`) and the list. */
 export const WATER_SHADOW_BINDINGS = { params: 0, mask: 1, tiles: 2 } as const
+
+/** The words of the tiles' counts (`tileArgs`): the indirect draw of the list, six vertices a tile, then the count of the grown
+ *  list; and of the draws the passes over either list run by (`tileDraws`), four words each, the grown list's after the list's. */
+export const WATER_TILE_ARGS = { count: 1, grownCount: 4, words: 5 } as const
+export const WATER_TILE_DRAWS = { listed: 0, grown: 4, words: 8 } as const
+/** The first vertex of the draw of the whole view, past the six of a tile (`waterTileVertex`). */
+export const WATER_VIEW_VERTEX = 6
+
+/** The share of the view's tiles, in quarters, past which a pass over a list draws one triangle over the whole view in its place.
+ *  A listed tile is two triangles: 64 pixels, 16 more shaded beside the four blocks of two by two its diagonal crosses, and 6
+ *  vertices, 86 in all. The triangle shades each tile of the view 64 times, listed or not: it costs less from 64 / 86 of them on. */
+export const WATER_WHOLE_QUARTERS = 3
 
 /** The pixels across a tile of the lists (`waterTileKernels`) and the water's surface targets' formats:
  *  the normal and the roughness in half floats, the reflectance and the water flag in bytes — an
@@ -81,7 +96,8 @@ export const WATER_REFLECTION_CODE = {
  * `tiles` the tiles across and down the view (`xy`) and its size in pixels (`zw`); `filters` whether the
  * water's own shadow of the sun is left to the projection's (`x`, `thinWaterPagedShadowFiltering`, set for an image that
  * projects it; the distance-field mask leaves it as it is), whether the sun is kept apart from the rest of the water's light (`y`, the separated sun) and the
- * layer of the projection's and the distance-field mask the forward sun is (`z`); `refraction` how the bent ray is followed (`waterMet`): the way across the
+ * layer of the projection's and the distance-field mask the forward sun is (`z`), and whether the scene is read where it was lit, with no copy
+ * of it (`w`, `WaterFrame.tiled`): the depth read behind the water is then the scene's own, not yet linear; `refraction` how the bent ray is followed (`waterMet`): the way across the
  * image from one place it reads to the next, a share of the view's height (`x`), and the most places it reads (`y`);
  * the metres a texel of the copy covers a metre from the eye, at any depth in an orthographic view (`z`); `strands` the pixels
  * (`xy` to `zw`, none where the end lies before the start) in which hair strands wrote the scene's depth after its pyramid was built, which bounds nothing there.

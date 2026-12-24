@@ -683,7 +683,7 @@ export const PAGED_SHADOW_WATER_DEPTH_BINDING = 10
 
 /** The front layer's depth, the Hi-Z's level 0 with its two layers (`HIZ_FRONT_LAYER`). */
 const FRONT_DEPTH_WGSL = `@group(1) @binding(${PAGED_SHADOW_FRONT_DEPTH_BINDING}) var frontDepth:texture_2d_array<f32>;`
-/** The scene's depth with the water drawn into it (`WaterTargets.waterDepth`). */
+/** The water's depth, with the scene's on the water's tiles and about them (`WaterTargets.waterDepth`). */
 const WATER_DEPTH_WGSL = `@group(1) @binding(${PAGED_SHADOW_WATER_DEPTH_BINDING}) var waterDepth:texture_depth_2d;`
 
 /** Marks the page of a position, translated, in every sun's clipmap: the pixel's page dilation, no
@@ -721,13 +721,13 @@ fn pagedShadowMarkTranslucent(svPosition:vec2f,shiftedPosition:vec3f,marginSide:
 }`
 
 /**
- * The marks of the water's surface: where the water drew over the pixel, its depth there differs
- * from the scene's, and the position that depth has is marked in every sun's clipmap.
+ * The marks of the water's surface: where the water drew over the pixel, its depth there is nearer
+ * than the scene's (away from its tiles the water's depth holds none of the scene), and the position that depth has is marked in every sun's clipmap.
  */
 const WATER_MARKING_WGSL = `
 fn pagedShadowMarkWater(coord:vec2i,svPosition:vec2f,deviceZ:f32,marginSide:vec2f){
  let waterZ=textureLoad(waterDepth,coord,0);
- if(waterZ==deviceZ){return;}
+ if(waterZ<=deviceZ){return;}
  pagedShadowMarkSunsAt((worldAt(svPosition,waterZ)+pagedShadowMarking.originShiftHigh)+pagedShadowMarking.originShiftLow,marginSide);
 }`
 

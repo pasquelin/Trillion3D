@@ -8,7 +8,8 @@ import { viewProj } from '../../frame/backend/helpers.ts'
 import { waterCamera, waterWords } from './waterCamera.fixture.ts'
 import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
 import { WATER_WAY_WGSL } from './waterWayWgsl.ts'
-import { seen, type Shot } from './waterRefraction.fixture.ts'
+import { seen } from './waterRefraction.fixture.ts'
+import type { Shot } from './waterShot.fixture.ts'
 import { LIT_VIEW } from '../../lighting/direct/litViewWgsl.ts'
 
 const SIZE = [640, 360] as const

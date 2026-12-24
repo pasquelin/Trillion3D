@@ -1,5 +1,5 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { WATER_TILE_PIXELS } from './waterLayout.ts'
+import { WATER_TILE_PIXELS, WATER_VIEW_VERTEX } from './waterLayout.ts'
 import { WATER_MATH_WGSL } from './waterMathWgsl.ts'
 
 /** `waterTileVertex` draws a tile of the water's list (`waterTileWgsl.ts`) as two triangles, the
@@ -11,6 +11,8 @@ export const waterTileVertexWgsl = (group: number, binding: number) =>
     [WATER_MATH_WGSL],
     `@group(${group}) @binding(${binding}) var<storage,read> waterTiles:array<u32>;
 @vertex fn waterTileVertex(@builtin(vertex_index) v:u32,@builtin(instance_index) i:u32)->@builtin(position) vec4f{
+ // Past a tile's vertices, one triangle over the whole view.
+ if(v>=${WATER_VIEW_VERTEX}u){return vec4f(select(-1.0,3.0,v==${WATER_VIEW_VERTEX + 1}u),select(1.0,-3.0,v==${WATER_VIEW_VERTEX + 2}u),0.0,1.0);}
  let packed=waterTiles[i];
  let tile=vec2u(packed&0xffffu,packed>>16u);
  // The corners of the two triangles: (0,0) (1,0) (0,1), (0,1) (1,0) (1,1).

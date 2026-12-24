@@ -78,6 +78,15 @@ export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   programSwapped(device, programs.water, rt.run.gate)
 }
 
+/** Asks the thin water's patch over its tiles where the stage's own program is asked (`askVelocity`), off the frame, the session's first
+ *  image alone waiting for it: called by the water's code at each frame's entry where the image may draw water (`PassSlotCode.ask`). */
+export function askWaterVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (!drawsVelocity(rt)) return
+  const patch = velocityProgram(device, velocityWpo(rt.vis.rasters.offsets)).waterTiles()
+  if (firstImageShown(device)) programSwapped(device, patch, rt.run.gate)
+  else patch.ask()
+}
+
 /** Asks the hair strands' patch of the stage's program (`askHairVelocityProgram`) where the
  *  stage's own is asked (`askVelocity`), off the frame: called by the strands' code at each frame's
  *  entry where the image may draw strands (`PassSlotCode.ask`, `modules/hair/hairCode.ts`), so a

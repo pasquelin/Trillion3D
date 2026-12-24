@@ -110,7 +110,7 @@ const waterFragmentHeadText = (
  let slope=max(abs(dpdxFine(surfaceDepth)),abs(dpdyFine(surfaceDepth)));
  let g=blendGrads(in);
  let base=blendBase(in,g);
- if(!waterKeeps(in,base,front)){discard;return WATER_NONE;}
+ if(!waterKeeps(in,base,front)||waterHidden(in.position)){discard;return WATER_NONE;}
  var s=blendLayerBegin(in,front,g,base);
 ${ripples ? WATER_RIPPLED_TEXT : ''} if((flags&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){return WaterOut(blendDiagnosticOut(in,s,deltas).color,s.request,vec4f(0.0),vec4u(0u),vec4f(0.0));}
  let V=blendToEye(in);

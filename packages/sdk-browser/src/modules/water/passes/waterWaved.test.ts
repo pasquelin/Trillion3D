@@ -12,7 +12,7 @@ import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { landUntil } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
-import { encodeTileList } from './waterPassPhases.ts'
+import { encodeTileList } from './waterDepthPhases.ts'
 import { startWaterWaved, type WaterFrame } from './waterFrame.ts'
 import { passSlot } from './waterCode.ts'
 import { litBlendPipelines } from '../../../blend/draw.ts'
@@ -34,6 +34,8 @@ const waterRt = (waveOps: boolean, items = 1, lit = { programs: [] }) =>
     vis: { blendPipelines: { water: { programs: [] }, lit: () => ({ water: lit }) } },
     blendState: { waterItems: Array.from({ length: items }, () => ({})) },
     context: { thinWaterWaveOps: waveOps },
+    // No pass of it reads the vectors: the water's patch of them is asked by none.
+    ...{ gpu: {}, bounce: { wanted: false } },
   }) as unknown as WebgpuPagesRuntime
 
 test('the subgroup tile list is started ahead where the scene holds water and its setting asks it, never by the held preparation', async () => {

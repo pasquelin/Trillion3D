@@ -11,11 +11,8 @@ import { WATER_AT } from './waterLayout.ts'
 import { watchPasses } from './waterPasses.fixture.ts'
 import { WATER_MASK_PASS, WATER_TILES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { openWaterFrame } from './passes/waterFrame.ts'
-import {
-  encodeCloudsBehindWater,
-  encodeFogBehindWater,
-  encodeTileList,
-} from './passes/waterPassPhases.ts'
+import { encodeCloudsBehindWater, encodeFogBehindWater } from './passes/waterPassPhases.ts'
+import { encodeTileList } from './passes/waterDepthPhases.ts'
 import { waterViewOf, type WaterView } from './waterView.ts'
 
 /** A culling that has the refraction's mask drawn. */

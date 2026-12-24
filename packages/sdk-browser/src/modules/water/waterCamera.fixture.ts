@@ -42,6 +42,7 @@ export function waterWords(
   factor: number,
   options: ThinWaterOptions = {},
   strands?: readonly number[],
+  tiled = false,
 ) {
   viewProj.set(camera.viewProjection)
   const copy = size.map((side) => ceilDiv(side, factor)),
@@ -64,7 +65,7 @@ export function waterWords(
       readThinWaterSetting({ context: options }, field as ThinWaterField),
     ]),
   ) as ThinWaterValues
-  writeWaterParams(rt as never, device as never, targets as never, settings, false, sun)
+  writeWaterParams(rt as never, device as never, targets as never, settings, false, sun, tiled)
   const word = (from: number, count = 4) => [...paramWords.subarray(from, from + count)]
   const water = {
     inverseViewProjection: new Mat(word(WATER_AT.inverseViewProjection, 16)),
@@ -76,6 +77,7 @@ export function waterWords(
     strands: word(WATER_AT.strands),
     tiles: [0, 0, ...size],
     modes: [0, 0, 0, factor],
+    filters: [...targets.paramInts.subarray(WATER_AT.filters, WATER_AT.filters + 4)],
   }
   return { water, copy }
 }
