@@ -170,9 +170,11 @@ function servedCompilers(built: readonly string[], siteRuntime: string, sources:
 }
 
 /**
- * Builds the examples' runtime into `outdir` as the site builds its own, from the engine sources at
- * `engine`: the engine's and the pages' modules (`siteModules`) bundled and split, the engine's
- * workers (`engineLists`) each standalone as `<name>.js` beside them, and the site's portal
+ * Builds the examples' runtime into `outdir` from the engine sources at `engine`: the modules the
+ * site's build names, the engine's and the pages' (`siteModules`), bundled and split together — the
+ * site bundles the engine alone, its pages beside it: the files a page loads differ, and a load
+ * timed here is not the site's —, the engine's workers (`engineLists`) each standalone as
+ * `<name>.js` beside them, and the site's portal
  * (`buildPortal`) — three builds into one flat folder —, then its resources and the third parties'
  * notices copied beside, and the compiler built from the engine's `sources`, its own or the built
  * site's runtime's (`servedCompilers`), checked before any build — none where neither is, its
