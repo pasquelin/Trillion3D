@@ -115,7 +115,7 @@ fn reflectionMeshReach(handover:f32,band:f32,most:f32)->f32{
  *  distance of its surface — of the pane, those within what the way between the two leaves of it. Negative where no surface stands near enough behind. */
 fn reflectionPaneReach(P:vec3f,coord:vec2i,z:f32)->f32{
  if(z<=0.0){return -1.0;}
- return msdf.distances.y-100.0*distance(P,surfacePointAt(0u,coord));
+ return msdf.distances.y-100.0*distance(P,worldAt(vec2f(coord)+vec2f(0.5),z));
 }
 /** Whether the box of a mesh the cell \`cell\` lists, grown by \`grow\` centimetres, holds a point of the segment from \`head\` to \`tail\`
  *  (centimetres of the world; a point where they are one): the box a mesh's march clips a ray to (\`msdfTraceMesh\`). */

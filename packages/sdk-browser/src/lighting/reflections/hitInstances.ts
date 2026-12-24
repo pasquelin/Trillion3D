@@ -83,9 +83,12 @@ export function createInstanceWords() {
         if (root.standIn !== undefined) standIns.tell(root.standIn, placement)
       }
     }
-    for (const root of roots)
-      if (root.standIn !== undefined && root.standsFor !== undefined)
-        poses.tell(root.standIn, root.standsFor)
+    // The stand-ins follow every root of the cut (`HlodObjects.join`): read from the end, so a world of many roots, or with no stand-in, is not walked.
+    for (let at = roots.length - 1; at >= 0; at--) {
+      const { standIn, standsFor } = roots[at]!
+      if (standIn === undefined || standsFor === undefined) break
+      poses.tell(standIn, standsFor)
+    }
     const ranked = ranks.end,
       stood = Math.max(standIns.end, poses.end)
     const count = HIT_INSTANCES_HEAD + ranked + 2 * stood

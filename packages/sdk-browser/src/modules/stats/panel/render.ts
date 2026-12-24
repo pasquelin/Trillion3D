@@ -108,22 +108,15 @@ function renderScreen(
   setTitle(line, [word(key, 'hint'), shares.join(' · ')].filter(Boolean).join(' '))
 }
 
+/** The summary lines that show a time. */
+type TimeLine = Exclude<SummaryLine, 'screen' | 'bound' | 'still' | 'camera' | 'rotation'>
+
 /** The time of each time line but the saving's, by line. */
-type LineTimes = Readonly<
-  Record<
-    Exclude<SummaryLine, 'screen' | 'bound' | 'toNext' | 'still' | 'camera' | 'rotation'>,
-    number | null
-  >
->
+type LineTimes = Readonly<Record<Exclude<TimeLine, 'toNext'>, number | null>>
 
 /** A time line's value: its milliseconds (`times`); the saving that lands an image one refresh
  *  sooner with the rate it buys; none where it was not measured. */
-function timeText(
-  id: Exclude<SummaryLine, 'screen' | 'bound' | 'still' | 'camera' | 'rotation'>,
-  s: Summary,
-  times: LineTimes,
-  { labelOf }: PanelWords,
-) {
+function timeText(id: TimeLine, s: Summary, times: LineTimes, { labelOf }: PanelWords) {
   if (id !== 'toNext') return times[id] === null ? null : `${format(times[id], 'ms')} ms`
   if (s.toNextRefreshMs === null) return null
   const rate = s.rateAtNextRefresh === null ? '—' : String(Math.round(s.rateAtNextRefresh))

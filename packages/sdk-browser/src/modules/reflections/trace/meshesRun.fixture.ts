@@ -99,7 +99,7 @@ export function meshRayRun(ray: MeshRay) {
     ['traceReflectionMeshes'],
     {
       REFLECTION_LAYER: ray.layer ?? 0,
-      surfacePointAt: () => [0, ray.gap ?? 0, 0],
+      worldAt: () => [0, ray.gap ?? 0, 0],
       surfaceDepthAt: (layer: number) => (
         (behindReads += layer === 0 ? 1 : 0),
         layer === 0 ? (ray.behind ?? ray.z ?? NEAR / 10) : (ray.z ?? NEAR / 10)

@@ -206,11 +206,11 @@ export function reflectionFrontMeshesOf(
   const kernel = kernels.get(stages.layouts)?.front()
   if (!kernel?.started(rt.run.gate)) return undefined
   const [written, read] = reflectionMeshLists(stages.layouts, device, rays)!
-  const run = frontRuns.get(opaque) ?? {
-    compact: { ...opaque.compact },
-    trace: { ...opaque.trace },
+  let run = frontRuns.get(opaque)
+  if (!run) {
+    run = { compact: { ...opaque.compact }, trace: { ...opaque.trace } }
+    frontRuns.set(opaque, run)
   }
-  frontRuns.set(opaque, run)
   run.compact.pipeline = kernel.compact.pipeline()
   run.compact.group = opaque.compact.group
   run.compact.list = written

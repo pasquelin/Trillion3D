@@ -102,13 +102,18 @@ const LABEL = 'Trillion3D reflection front layer'
 const createFrontTraced = (device: GPUDevice, size: GPUExtent3D) =>
   storageTexture(device, `${LABEL} traced`, size, FRONT_TRACED_FORMAT)
 
+/** The front surface's grids over targets of `pixels`, and their bytes: the meshes' fields stage traces its rays, none goes whole to the scene's triangles. */
+const createFrontGrids = (device: GPUDevice, pixels: [number, number]) =>
+  createReflectionGrids(device, LABEL, pixels, true, false)
+const frontGridBytes = (width: number, height: number) => gridBytes(width, height, true, false)
+
 /** Bytes of the front layer of a view at `width × height` as it is made: its depth and flags at that
  *  size where the scene has `blends`, a texel without; its normals, grids, radiance and lobes a texel. */
 export const frontLayerBytes = (width: number, height: number, blends: boolean) =>
   (blends ? width * height : 1) *
     (texelBytesOf(DEPTH_FORMAT) + texelBytesOf(FRONT_OUTPUT.flags.format)) +
   texelBytesOf(FRONT_OUTPUT.normal.format) +
-  gridBytes(1, 1, true, false) +
+  frontGridBytes(1, 1) +
   texelBytesOf(FRONT_TRACED_FORMAT) +
   PHYSICAL_LOBES_TARGET.bytes(width, height, false)
 
@@ -208,7 +213,7 @@ function createFrontHeld(
     traced,
     litBand: -1,
     shadowBand: -1,
-    grids: createReflectionGrids(device, LABEL, one, true, false),
+    grids: createFrontGrids(device, one),
     views,
   }
 }
@@ -266,8 +271,8 @@ function growFrontTraced(
   }
   if (held.grids.pixels[0] < width || held.grids.pixels[1] < height) {
     retire(device, held.grids)
-    held.grids = createReflectionGrids(device, LABEL, [width, height], true, false)
-    bytes.targetBytes += gridBytes(width, height, true, false) - gridBytes(1, 1, true, false)
+    held.grids = createFrontGrids(device, [width, height])
+    bytes.targetBytes += frontGridBytes(width, height) - frontGridBytes(1, 1)
   }
 }
 
@@ -379,8 +384,8 @@ function releaseFrontGrids(device: GPUDevice, held: FrontHeld, bytes: { targetBy
   const [width, height] = grids.pixels
   if (width * height <= 1) return false
   retire(device, grids)
-  held.grids = createReflectionGrids(device, LABEL, [1, 1], true, false)
-  const freed = gridBytes(width, height, true, false) - gridBytes(1, 1, true, false)
+  held.grids = createFrontGrids(device, [1, 1])
+  const freed = frontGridBytes(width, height) - frontGridBytes(1, 1)
   bytes.targetBytes = Math.max(0, bytes.targetBytes - freed)
   return true
 }
