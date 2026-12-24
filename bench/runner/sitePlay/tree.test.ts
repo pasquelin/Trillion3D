@@ -1,8 +1,7 @@
 // The scratch page tree's plan (`tree.ts`, `runtime.ts`): every entry of the built site linked but
 // its runtime, a built site without its pages refused; the portal's entry read off the site's own
-// build, one whose shape changed refused; the runtime's workers, resources and built ones the engine's
-// own lists, an engine older than them refused. The builds themselves:
-// `runtime.test.ts`.
+// build, one whose shape changed refused; the runtime's workers, resources and built ones the
+// engine's own lists, an engine older than them refused. The builds themselves: `runtime.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
