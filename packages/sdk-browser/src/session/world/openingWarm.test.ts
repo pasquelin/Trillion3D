@@ -46,8 +46,8 @@ test('a world whose sessions are handed their engine asks no renderer family as 
 
 // The code of the scene's contents is the session's (#1652): it is asked in the turn the scene gains
 // its first mesh, and the mesh is cut meanwhile, as when the core held that code: the first image
-// never waits for the code, then for the cut. Mutant: `code.cut()` dropped from `runtime.ts` and
-// `cutsAhead`, red: nothing read for a cut.
+// never waits for the code, then for the cut. Mutants, each red: `code.cut()` dropped from
+// `askContents` or from `cutsAhead` (`runtimeParts.ts`): nothing read for a cut.
 test('a world cuts its meshes while the session’s code is still on its way, asked in the same turn', async (t) => {
   const asked = heardAsks(t)
   t.mock.property(families.session, 'arrived', false)
