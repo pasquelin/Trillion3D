@@ -91,3 +91,34 @@ test('a placement written in the frame its mesh moves to another batch reaches t
   assert.deepEqual([x(held.batch.rows!), x(next.rows!)], [9, 9], 'the placement in both')
   contents.cuts.dispose()
 })
+
+// Mutant: `moved` or `instances` out of the contents' `entered`, red: 0, where it stood before.
+test('nodes gone, moved and back in one turn are drawn where they stand, each instance too (#1787)', async () => {
+  const scene = object.group(),
+    group = object.group(),
+    mesh = object.mesh(geometry.box(1, 1, 1)),
+    trees = object.instanced(geometry.box(1, 1, 1), undefined, 2)
+  scene.add(group.add(mesh), trees)
+  const { contents, link } = contentsLinked(scene)
+  scene.traverse((node) => (node._link = link))
+  contents.changed(scene)
+  const frame = async () => {
+    await contents.resolve()
+    contents.seat()
+    contents.poses.apply(scene, contents.seats, contents.models, () => {})
+  }
+  await frame()
+  contents.plan()
+  scene.remove(group, trees)
+  group.position.x = 7
+  trees.setMatrixAt(1, new Matrix4().makeTranslation(9, 0, 0))
+  scene.add(group, trees)
+  await frame()
+  const x = (of: typeof mesh, at = 0) => {
+    const { batch, row } = contents.seats.get(of)!
+    return batch.rows!.matrices[(row + at) * 16 + 12]
+  }
+  assert.deepEqual([x(mesh), x(trees), x(trees, 1)], [7, 0, 9])
+  assert.equal(contents.poses.pending, false, 'nothing left to write')
+  contents.dispose()
+})
