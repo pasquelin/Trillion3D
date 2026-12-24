@@ -1,13 +1,14 @@
 // `world.awaitPages()` settles once every mesh the view shows draws with its pages (#1785). What lands after it is the merged mesh of a
 // cell of still placements (`worldAssemblies.ts`), which no image waits for: its placements draw themselves until it stands in for them.
 
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as pause } from 'node:timers/promises'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import type { Batch } from './batches.ts'
 import { engineWorld, framesUntil } from './engineWorld.fixture.ts'
 import { awaitViewPages } from './session.ts'
 
@@ -33,44 +34,74 @@ function pairsIn(world: EngineWorld) {
   return tiles
 }
 
-/** `world.awaitPages()` on the runtime of `world`. */
-const awaited = (world: EngineWorld) => awaitViewPages(world.runtime, () => world.runtime.explorer)
+/** `world.awaitPages()` on the runtime of `world`, `heard` told its progress. */
+const awaited = (world: EngineWorld, heard?: Parameters<typeof awaitViewPages>[2]) =>
+  awaitViewPages(world.runtime, () => world.runtime.explorer, heard)
+
+/** The merged meshes of cells that join the session `world` has open, from now on. */
+function mergedOf(t: TestContext, world: EngineWorld) {
+  const explorer = world.runtime.explorer!,
+    joins = t.mock.method(explorer, 'addPlacements')
+  return () =>
+    joins.mock.calls
+      .map((call) => call.arguments[0] as unknown as Batch)
+      .filter((batch) => batch.cut.key.startsWith('assembly:'))
+}
 
 /** How many of `meshes` the last image drawn leaves out. */
 const missing = (world: EngineWorld, meshes: readonly Mesh[]) =>
   meshes.filter((mesh) => !world.inImage(mesh)).length
 
-test('every mesh of the view draws as the wait settles, and still does while its cells merge', async (t) => {
-  const world = engineWorld(t)
+test('every mesh of the view draws as the wait settles; no cell stands in for its tiles before its pages land', async (t) => {
+  // The world's clock stands still through the wait: no cell is quiet before it moves, however slow
+  // the machine.
+  const clock = new Float64Array(1)
+  const world = engineWorld(t, undefined, undefined, { clock })
   // The session is open first: the tiles join it, as those of a page that adds them while it draws.
   world.scene.add(tile(0, 0.4))
   await awaited(world)
+  const cells = mergedOf(t, world)
   const tiles = pairsIn(world)
   await awaited(world)
   assert.equal(missing(world, tiles), 0, 'the tiles the image leaves out as the wait settles')
   const merged = () => tiles.filter((mesh) => world.runtime.assemblyOf(mesh)?.givesWay).length
   assert.equal(merged(), 0, 'no tile has given way to its cell yet')
-  let lost = 0
+  // Mutant: the merged mesh's pages not waited for (`assemblies/stepping.ts`, `stepCell`), red.
+  const { sourceResident } = world.runtime.explorer!
+  let live = 0,
+    early = 0
   await framesUntil(async () => {
+    clock[0] += 100
     world.runtime.render()
-    lost += missing(world, tiles)
+    for (const { rows } of cells()) {
+      if (rows?.live[0] !== 1) continue
+      live++
+      if (!sourceResident!(rows, 0)) early++
+    }
     await pause(16)
   })(() => merged() === tiles.length, 'the pairs are merged after the wait')
-  assert.equal(lost, 0, 'no frame lost a tile to a merge')
+  assert.ok(live >= PAIRS, 'each cell seen standing in')
+  assert.equal(early, 0, 'a cell that stands in for its tiles has its pages')
 })
 
 test('a mesh added as the wait starts draws as it settles; one removed holds nothing', async (t) => {
   const world = engineWorld(t)
   const [kept, gone, came] = [tile(-1), tile(0, 0.3), tile(1, 0.4)]
-  world.scene.add(tile(0, 0.5))
+  // Another tile shares its rows' batch, which stays in the image when it leaves.
+  const twin = object.mesh(gone.geometry, gone.material)
+  twin.position.set(0, 1, -6)
+  world.scene.add(tile(0, 0.5), gone, twin)
   await awaited(world)
-  world.scene.add(kept, gone)
+  // The row it draws from is read after it lost its seat: one left in the image would show.
+  const row = { ...world.seatOf(gone)! }
+  assert.ok(world.seatInImage(row), 'drawn before it is removed')
+  world.scene.add(kept)
   const wait = awaited(world)
   world.scene.add(came)
   world.scene.remove(gone)
   await wait
-  assert.equal(missing(world, [kept, came]), 0)
-  assert.equal(world.inImage(gone), false)
+  assert.equal(missing(world, [kept, came, twin]), 0)
+  assert.equal(world.seatInImage(row), false, 'its row left the image')
 })
 
 test('a mesh whose geometry cannot be read holds no wait: the others draw', async (t) => {
@@ -87,16 +118,24 @@ test('a mesh whose geometry cannot be read holds no wait: the others draw', asyn
   assert.equal(world.inImage(bad), false)
 })
 
-test('a world disposed during the wait ends it', async (t) => {
+test('a world disposed while its pages are waited for ends the wait, opens no session and fails nothing', async (t) => {
   const world = engineWorld(t)
   world.scene.add(tile(0))
   // The session is open first: the wait under test is the one for its pages.
   await awaited(world)
+  const opened = world.runtime.explorer
   world.scene.add(tile(1, 0.3))
   let ended = false
-  const wait = awaited(world).then(() => (ended = true))
-  await pause(0)
-  assert.equal(ended, false, 'the wait runs as the world is disposed')
+  let reached = () => {}
+  const pages = new Promise<void>((resolve) => (reached = resolve))
+  const wait = awaited(world, ({ phase }) => void (phase === 'pages' && reached())).then(
+    () => (ended = true),
+  )
+  await pages
+  assert.equal(ended, false, 'its pages are waited for as the world is disposed')
   world.runtime.dispose()
   await wait
+  assert.ok(!(await world.runtime.drawable()), 'a world disposed draws no more')
+  assert.ok(world.runtime.explorer === opened, 'no session opened since')
+  assert.deepEqual(world.said.failed, [])
 })
