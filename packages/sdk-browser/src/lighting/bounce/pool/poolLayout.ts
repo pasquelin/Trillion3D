@@ -44,7 +44,7 @@ export function poolShapeOf({ levels, cells }: Pick<BounceCascades, 'levels' | '
 /** The sizes of a pool (`poolShapeOf`). */
 export type PoolShape = ReturnType<typeof poolShapeOf>
 
-const COUNTERS = 20
+const COUNTERS = 22
 
 /**
  * The words of the pool's work buffer (`work`, atomic): the counters, the histogram and the stack of free slots.
@@ -54,12 +54,14 @@ const COUNTERS = 20
  * a probe traced before it owes a trace, one of that pass reads what moved), `last` (the frame of the last pass), `second` (the frame of the last pass before a
  * second round began: a probe traced at it or before is traced once more, `judgeMoves`), `owed` (the probes the last pass left owing
  * their first trace since the last change or move), `round` (one while a change or a move owes its second round), `turned` (the frame of the
- * last pass whose view turned about its eye), `spare` (the free slots the last pass left once its cells were served)
+ * last pass whose view turned about its eye), `spare` (the free slots the last pass left once its cells were served), `given` (the slots given
+ * to cells, in all)
  * and the stack. The rest is cleared at the start of each pass: `queued`, the probes
  * the image traces (its entries' count); `spent`, the cost the probes first traced take, begun at the cheapest every one of them could
  * cost, and `taken`, what the probes of the bucket the budget stops in have taken of its room; the cut of the selection (`cut`: the
  * bucket the budget stops in, `room`: what is left of it for that bucket); `marked`, the cells the image marked; the tally the CPU reads
- * (`live`, `unfilled`, `refreshing`: the probes that still refine, `refines`); then the histogram of the probes by priority, each in its
+ * (`live`, `unfilled`, `refreshing`: the probes that still refine, `refines`; `behind`: how old the oldest
+ * trace among those is, as the complement of its frame, zero where none is); then the histogram of the probes by priority, each in its
  * cost.
  * `stats` words from the first are what the CPU reads back.
  */
@@ -84,6 +86,8 @@ export const POOL_WORK = {
   round: 17,
   turned: 18,
   spare: 19,
+  given: 20,
+  behind: 21,
   priority: COUNTERS,
   stack: COUNTERS + POOL_PRIORITY_BUCKETS,
   /** The counters the CPU reads back. */

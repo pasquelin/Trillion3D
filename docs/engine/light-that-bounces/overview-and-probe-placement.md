@@ -83,8 +83,8 @@ for a cell the image reads, from a 16 384 pool (`probePool`), all GPU (`bounce/p
   the free-slot stack; given-back probes come first. Pool with none left refuses a mark: cell
   unanswered, next level or sky light answers (`refusedMarks` in diagnostic).
 - Counters return to CPU a few images late via a readback ring (`modules/bounce/pool/pool.ts`): probes
-  alive, probes holding nothing yet, probes that still owe a trace, marks refused, probes
-  queued, cells marked; series stays open while any probe holds nothing or owes a trace.
+  alive, probes holding nothing yet, probes that still owe a trace and the oldest trace among
+  them, marks refused, slots given, probes queued, cells marked; series stays open while any probe holds nothing or owes a trace.
 
 Full update (`modules/bounce/pool/pool.ts`, `discard`): gives every probe back, takes new ones for cells the
 image marks, traces all in that image, no budget. Happens on pool's first pass, the pass after
@@ -118,13 +118,20 @@ made for, mismatch = none. View probes find eight probes round a point in it, re
   frame holds.
 - Each view is judged against its own last image (`frame/render/probeView.ts`). Two still views
   drawn in turn, such as a placed view beside the main one, both hold.
-- A view that moves waits for its own probes alone; a still view beside it holds. A change of the
-  world wakes every view (`modules/bounce/pool/poolOwners.ts`).
+- A view holds if and only if its image was drawn since the pass that settled the last change it
+  depends on, and no pool it wants has a change still to take (`modules/bounce/pool/poolWaits.ts`).
+  It depends on the world, on its own move or turn, and on the cells its own images opened. The
+  statistics give the oldest trace among the probes that still owe one: a change is settled once
+  none is older, twice over where the light moved.
+- A view in flight keeps itself awake alone. Beside it, a still view takes a change of the world,
+  then holds. If its jitter opened cells meanwhile, it is drawn once more after the flight.
+- A frozen cache keeps no view awake, and a pool keeps awake only the views whose images want it.
 - A view that turns on the spot traces nothing again. It traces the cells it newly reads, and the
   probes behind it leave after the frames the pool keeps an unread probe.
 - A change that only the image shows wakes no probe: a cut read back, the render scale, the clear
   colour (`frame/gate/imageCauses.ts`). Any other change of the resources wakes them.
-- A shadow caster's move wakes the probes, with or without a shadow cache.
+- A shadow caster's move wakes the probes, with or without a shadow cache, and also where its
+  shadow is pinned to the static cache.
 - The image that carried a change may be dropped: the pool asks that change again of the next one
   (`modules/bounce/pool/poolChanges.ts`).
 - A probe costs a whole map's cost, 1/4 past `viewProbeCacheDownsampleDistance`, 4× within

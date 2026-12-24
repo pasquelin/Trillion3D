@@ -66,6 +66,8 @@ export type PoolImage = {
   view?: object
   /** What the view frames, in radians about its eye: it turned where this changed. */
   heading?: number
+  /** What the pool was told the view did, where its own parameters say it: judged from the images without. */
+  told?: { moved: boolean; turned: boolean }
 }
 
 const NAMES = [
@@ -200,8 +202,8 @@ export function simulatedPool(
         viewPoint: Float64Array.of(x!, y!, z!, image.forward ? 0 : 1),
         viewProjection: framed,
       })
-      pool.inputsMoved = image.inputs || change & VIEW_MOVED ? 1 : 0
-      pool.viewTurned = change & VIEW_TURNED ? 1 : 0
+      pool.inputsMoved = image.inputs || (image.told?.moved ?? change & VIEW_MOVED) ? 1 : 0
+      pool.viewTurned = (image.told?.turned ?? change & VIEW_TURNED) ? 1 : 0
       over('clearWork', POOL_WORK.stack)
       if (image.restart) kit.stampChange()
       over('allocateProbes', shape.markWords)

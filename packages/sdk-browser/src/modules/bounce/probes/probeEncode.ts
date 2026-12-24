@@ -36,13 +36,14 @@ function encodePass(
   encoder: GPUCommandEncoder,
   surface: MarkSurface | undefined,
   work: PoolWork,
+  frame: number,
   atlasDownsample: number,
 ) {
   const { pool, cascades } = parts
   const full = pool.full
   const queue = probeQueueShapeOf(work.probesPerFrame, atlasDownsample, full, cascades.probes)
   work.queueProbes = queue.probes
-  pool.clear(encoder)
+  pool.clear(encoder, frame)
   pool.markTranslucent(encoder, work.translucent, surface)
   const pass = encoder.beginComputePass({ label: BOUNCE_PASS })
   pool.dispatch(pass, work, surface)
@@ -118,6 +119,7 @@ function queueImage(
   parts: ProbeParts,
   now: ViewProbeSettings,
   work: ReturnType<typeof newWork>,
+  frame: number,
   encoder: GPUCommandEncoder,
   surface: MarkSurface | undefined,
   inputs: QueuedInputs,
@@ -132,7 +134,7 @@ function queueImage(
     parts.cache.clear(encoder)
     parts.pool.discard()
   }
-  const queue = encodePass(parts, encoder, surface, work, now.cache.temporaryAtlasDownsample)
+  const queue = encodePass(parts, encoder, surface, work, frame, now.cache.temporaryAtlasDownsample)
   parts.cache.queued(now, { args: parts.pool.args, ...inputs, queue })
 }
 
@@ -188,7 +190,7 @@ export function createProbeEncoder(
       const now = settings()
       frame++
       writeImageParams(parts, work, now, frame, phase, viewpoint, preExposure, forward)
-      queueImage(parts, now, work, encoder, surface, {
+      queueImage(parts, now, work, frame, encoder, surface, {
         lights: lights(),
         sky,
         reads,
