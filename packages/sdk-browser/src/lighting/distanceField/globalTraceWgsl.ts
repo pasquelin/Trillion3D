@@ -47,7 +47,8 @@ const GDF_NEAR_VOXELS = 2
 const GDF_LEFT_VOXELS = 4
 /** The half voxels of the last clipmap within which a ray that spent its steps there stands on a surface it skims: it meets it where it stopped. */
 const GDF_SKIM_VOXELS = 2
-const gdfTraceText = (near: boolean) => `
+/** The march's types, the rays given to it, and the clipmap a point begins in. */
+const gdfRayText = (near: boolean) => `
 struct GdfTraceInput{start:vec3f,dir:vec3f,minTrace:f32,maxTrace:f32,stepFactor:f32,minStepFactor:f32,expandByTime:bool,initialMax:f32,rayBias:f32,rayEndBias:f32,dithered:bool,ditherCoord:vec2f,turn:f32,}
 struct GdfTraceResult{hitTime:f32,clipmap:u32,steps:u32,expand:f32,${near ? 'nearTime:f32,' : ''}}
 struct GdfClipped{start:f32,length:f32,}
@@ -72,7 +73,25 @@ fn gdfClipmapAt(p:vec3f)->u32{
  }
  return 0u;
 }
-fn gdfTrace(input:GdfTraceInput)->GdfTraceResult{
+`
+
+/** What the march reads where it stands: the distance to the surface, and whether the meshes cover that page. */
+const GDF_SAMPLE_TEXT = `    let at=input.start+input.dir*time;
+    let mipValue=gdfMipSample(gdfMipUv(at,clipmap));
+    var toSurface=gdfDecode(mipValue,gdfView.mipFactor*range);
+    var coverage=1.0;
+    let page=gdfPageAt(gdfVolumeUv(at,clipmap),clipmap);
+    if(page.valid&&mipValue<gdfView.mipTransition){
+     if(page.coverage){
+      coverage=0.0;
+      if((gdfView.flags&GDF_FLAG_SIMPLE_COVERAGE)==0u){coverage=gdfCoverageSample(page.page,page.local);}
+     }
+     toSurface=gdfDecode(gdfAtlasSample(page.page,page.local),range);
+    }
+`
+
+/** The march itself, clipmap after clipmap. */
+const gdfMarchText = (near: boolean) => `fn gdfTrace(input:GdfTraceInput)->GdfTraceResult{
  var out=GdfTraceResult(-1.0,0u,0u,0.0${near ? ',-1.0' : ''});
  let traceNoise=interleavedGradientNoise(input.ditherCoord,input.turn);
 ${near ? ' var leftOrigin=false;\n' : ''} var maxDistance=input.initialMax;
@@ -94,19 +113,7 @@ ${near ? ' var leftOrigin=false;\n' : ''} var maxDistance=input.initialMax;
    var taken=0u;
    var nearest=0.0;
    while(taken<gdfView.traceSteps){
-    let at=input.start+input.dir*time;
-    let mipValue=gdfMipSample(gdfMipUv(at,clipmap));
-    var toSurface=gdfDecode(mipValue,gdfView.mipFactor*range);
-    var coverage=1.0;
-    let page=gdfPageAt(gdfVolumeUv(at,clipmap),clipmap);
-    if(page.valid&&mipValue<gdfView.mipTransition){
-     if(page.coverage){
-      coverage=0.0;
-      if((gdfView.flags&GDF_FLAG_SIMPLE_COVERAGE)==0u){coverage=gdfCoverageSample(page.page,page.local);}
-     }
-     toSurface=gdfDecode(gdfAtlasSample(page.page,page.local),range);
-    }
-    maxDistance=max(maxDistance,toSurface);
+${GDF_SAMPLE_TEXT}    maxDistance=max(maxDistance,toSurface);
     nearest=toSurface;
 ${near ? `    let nearNow=toSurface<${GDF_NEAR_VOXELS}.0*voxelExtent;\n    if(leftOrigin&&nearNow&&out.nearTime<0.0){out.nearTime=min(time,time+toSurface);}\n    if(!nearNow||time>=${GDF_LEFT_VOXELS}.0*voxelExtent){leftOrigin=true;}\n` : ''}    let expandTime=select(maxDistance,time-bias,input.expandByTime);
     let expandScale=mix(gdfView.expandNotCovered,gdfView.expandCovered,coverage);
@@ -138,7 +145,10 @@ ${near ? `    let nearNow=toSurface<${GDF_NEAR_VOXELS}.0*voxelExtent;\n    if(le
  }
  return out;
 }
-fn gdfNormal(p:vec3f,clipmap:u32,fallback:vec3f)->vec3f{
+`
+
+/** The surface's normal, and the part of a ray that lies outside the outermost clipmap. */
+const GDF_AFTER_TEXT = `fn gdfNormal(p:vec3f,clipmap:u32,fallback:vec3f)->vec3f{
  let uv=gdfVolumeUv(p,clipmap);
  let offset=0.5*gdfView.texel;
  let gradient=vec3f(
@@ -161,6 +171,7 @@ fn gdfClipRayOutside(origin:vec3f,dir:vec3f,span:f32,steps:u32)->GdfClipped{
  return out;
 }`
 
+const gdfTraceText = (near: boolean) => gdfRayText(near) + gdfMarchText(near) + GDF_AFTER_TEXT
 /** The march through the field and the helpers around it, over the reads at the bindings `first` on of the
  *  group `group` (`worldFieldReadWgsl`, which says what `filterableMip` is). */
 export function worldFieldTraceWgsl(

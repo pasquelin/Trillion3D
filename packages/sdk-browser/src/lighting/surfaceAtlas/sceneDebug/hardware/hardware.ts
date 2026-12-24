@@ -186,24 +186,17 @@ const passLabelOf = (mode: number) => {
   return label
 }
 
-/** The groups of the draw `kept.call` names: its three kernels over its uniform, the tiles and
- *  rays, the target's textures, the lit view, the lights, the composition's table and the scene's
- *  rays, each made again only where what it names moved. */
-function hardwareGroups(rt: WebgpuPagesRuntime, device: GPUDevice, kept: HardwareKept) {
-  const { draw, parameters, lists, trace, answer, tone, rays } = kept.call
+type HardwareTextures = ReturnType<HardwareKept['target']['texturesOf']>
+type HardwareGroups = NonNullable<HardwareKept['groups'][HardwareKept['call']['draw']]>
+
+/** The group of the kernel that lists the draw's tiles and rays (`hardwareGroups`). */
+function listGroup(device: GPUDevice, kept: HardwareKept, groups: HardwareGroups) {
+  const { parameters, lists } = kept.call
   const tiles = kept.tiles!,
     work = kept.work!
-  const textures = kept.target.texturesOf(kept.fields.draw, true)
-  const deferred = rt.gpu.deferred!
-  const lights = rt.lights.buffer!
-  const groups = (kept.groups[draw] ??= {
-    list: keptGroup(),
-    trace: keptGroup(),
-    answer: keptGroup(),
-  })
   const L = RAY_LIST_BINDINGS
   const list = groups.list
-  let next = list.identity.next
+  const next = list.identity.next
   next.length = 4
   next[0] = lists.layout
   next[1] = parameters
@@ -219,9 +212,22 @@ function hardwareGroups(rt: WebgpuPagesRuntime, device: GPUDevice, kept: Hardwar
         { binding: L.rays, resource: { buffer: work } },
       ],
     })
+}
+
+/** The group of the kernel that traces the draw's rays (`hardwareGroups`). */
+function tracedGroup(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  kept: HardwareKept,
+  groups: HardwareGroups,
+  textures: HardwareTextures,
+) {
+  const { parameters, trace, rays } = kept.call
+  const work = kept.work!,
+    deferred = rt.gpu.deferred!
   const traced = groups.trace
   const layout = trace.layouts[0]!
-  next = traced.identity.next
+  const next = traced.identity.next
   next.length = 9
   next[0] = layout
   next[1] = parameters
@@ -244,11 +250,25 @@ function hardwareGroups(rt: WebgpuPagesRuntime, device: GPUDevice, kept: Hardwar
         ...dagReadGroupEntries(rays.views),
       ],
     })
+}
+
+/** The group of the kernel that shades what the draw's rays met (`hardwareGroups`). */
+function answeredGroup(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  kept: HardwareKept,
+  groups: HardwareGroups,
+  textures: HardwareTextures,
+) {
+  const { parameters, answer, tone } = kept.call
+  const work = kept.work!,
+    deferred = rt.gpu.deferred!,
+    lights = rt.lights.buffer!
   const reads = surfaceHitReads(rt, device, kept.reads, kept.call.light)
   const sky = skyLightReadOf(rt)
   const fogRead = rayFogReadOf(rt.gpu, deferred.placeholders)
   const answered = groups.answer
-  next = answered.identity.next
+  const next = answered.identity.next
   next[0] = answer.layout
   next[1] = parameters
   next[2] = work
@@ -278,6 +298,21 @@ function hardwareGroups(rt: WebgpuPagesRuntime, device: GPUDevice, kept: Hardwar
       ],
     })
   }
+}
+
+/** The groups of the draw `kept.call` names: its three kernels over its uniform, the tiles and
+ *  rays, the target's textures, the lit view, the lights, the composition's table and the scene's
+ *  rays, each made again only where what it names moved. */
+function hardwareGroups(rt: WebgpuPagesRuntime, device: GPUDevice, kept: HardwareKept) {
+  const textures = kept.target.texturesOf(kept.fields.draw, true)
+  const groups = (kept.groups[kept.call.draw] ??= {
+    list: keptGroup(),
+    trace: keptGroup(),
+    answer: keptGroup(),
+  })
+  listGroup(device, kept, groups)
+  tracedGroup(rt, device, kept, groups, textures)
+  answeredGroup(rt, device, kept, groups, textures)
   return groups
 }
 
