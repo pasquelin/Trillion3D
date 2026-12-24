@@ -7,6 +7,7 @@ import {
 import { computeBufferEntry } from '../../gpu/core/computeBindings.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { worldFieldTraceWgsl } from '../distanceField/globalTraceWgsl.ts'
+import { STAND_IN_OBJECT } from '../distanceField/layout.ts'
 import { globalObjectGridReadWgsl } from '../distanceField/objectGridWgsl.ts'
 import { globalReadLayoutEntries, type GlobalFieldRead } from '../distanceField/view.ts'
 import { isLayerMode, VISUALIZE_MODE, visualizeLayersOf } from './visualizeModes.ts'
@@ -261,10 +262,16 @@ export function surfaceHitImprintsWgsl(
     `SURFACE_HIT_IMPRINTS_WGSL(${b.group},${b.imprints},${b.instances},${!!b.feedback},${light}${b.material ? `,material,${!!b.compressed}` : ''}${b.visualize ? ',visualize' : ''})`,
     [surfaceAtlasSampleWgsl(b.group, b.imprints, readOf(b, light)), sinFromCosUnclamped],
     `@group(${b.group}) @binding(${b.instances}) var<storage,read> hitInstances:array<u32>;
-/** The placement of the cache that the object of the grid named \`instance\` is, none for an instance past the table. */
+/** The placement of the cache that the object of the grid named \`instance\` is — a rank of the roots, or an HLOD cell's stand-in by its own id
+ *  (\`STAND_IN_OBJECT\`), in the table's second section (\`../reflections/hitInstances.ts\`) —, none for one past the table. */
 fn scHitPlacement(instance:u32)->u32{
+ if((instance&${STAND_IN_OBJECT}u)!=0u){
+  let id=instance&~${STAND_IN_OBJECT}u;
+  if(id>=hitInstances[1]){return SC_NONE;}
+  return hitInstances[2u+hitInstances[0]+id];
+ }
  if(instance>=hitInstances[0]){return SC_NONE;}
- return hitInstances[1u+instance];
+ return hitInstances[2u+instance];
 }
 /** The tangent of the half angle of the cone of a ray that is one of \`side²\` that share the sphere's solid angle: \`acos(1 - 1 / side²)\`. */
 fn scConeTangent(side:f32)->f32{

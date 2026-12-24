@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
-import { OBJECT_FLAGS as F } from './layout.ts'
+import { OBJECT_FLAGS as F, STAND_IN_OBJECT } from './layout.ts'
 import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { atlas, field, rootAt, tracked, type Root } from './objectTracker.fixture.ts'
@@ -187,7 +187,12 @@ test('a source is read before the next is asked: the tracker keeps one', () => {
   const elements = Float64Array.from(IDENTITY_MATRIX4)
   const drawDistance = { min: 1, max: 2 }
   const tracker = createObjectTracker(new Map([[0, tiles]]), atlas)
-  tracker.sync([{ mesh: 0, world: { elements }, drawDistance, standsFor: 7 }], () => true, 0, 1e9)
+  tracker.sync(
+    [{ mesh: 0, world: { elements }, drawDistance, standsFor: 7, standIn: 3 }],
+    () => true,
+    0,
+    1e9,
+  )
   const first = tracker.sourceOf(0)
   assert.deepEqual(
     { ...first },
@@ -195,7 +200,8 @@ test('a source is read before the next is asked: the tracker keeps one', () => {
       world: elements,
       field: tiles[0],
       asset: 0,
-      instance: 7,
+      // A stand-in's own id (`STAND_IN_OBJECT`), not the world root's rank it stands for.
+      instance: STAND_IN_OBJECT | 3,
       flags: F.oftenMoving | F.visible | F.castShadow,
       drawDistance,
       // Written over for each record, every field each time: the view distance's scale, whether an

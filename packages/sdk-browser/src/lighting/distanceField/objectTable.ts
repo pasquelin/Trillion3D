@@ -7,6 +7,7 @@ import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
 import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import { NO_DISTANCE_FIELD_ROOT, NO_INDIRECT_ROOT } from '../../visibility/shader/castingMark.ts'
 import { halfExtent, holding } from './objectBoxes.ts'
+import { STAND_IN_OBJECT } from './layout.ts'
 import { minimumAxisScale, objectWorldBox, type ObjectSource } from './objectRecords.ts'
 import { holdBox, MAX_PARTIAL_REGIONS } from './regionBounds.ts'
 import type { PlacementOf } from '../../placement/rows/rows.ts'
@@ -28,6 +29,8 @@ export interface TrackedRoot {
   readonly field?: MeshField
   readonly instance?: number
   readonly standsFor?: number
+  /** Its own id among the world DAG's stand-ins: the instance of the world and the cell's field, numbered once (`hlodObjects.ts`). */
+  readonly standIn?: number
   /** Whether its primitive was cut at run time (`ClusterRoot.runtime`), and the tree its triangles are walked by: a field is built over them
    *  where none was compiled (`runtime/runtimeFields.ts`). */
   readonly runtime?: boolean
@@ -90,8 +93,10 @@ const MOST_NAMED = 4 * MAX_PARTIAL_REGIONS
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
 
 /** The instance the records of `root`'s placement at rank `rank` of the roots name: its rank, or for
- *  the stand-in of an HLOD cell's actors the rank of the world DAG's root it stands for. */
-const instanceOf = (root: TrackedRoot, rank: number) => root.standsFor ?? rank
+ *  the stand-in of an HLOD cell's actors its own id (`STAND_IN_OBJECT`): one the streaming of the rows
+ *  before it never moves, and that no other stand-in shares. */
+const instanceOf = (root: TrackedRoot, rank: number) =>
+  root.standIn === undefined ? rank : STAND_IN_OBJECT | root.standIn
 
 const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark: number) =>
   !(parked || hidden) && !(mark & NO_DISTANCE_FIELD_ROOT)
