@@ -1,12 +1,18 @@
 // The engine's own render scale on the bench's page-scale drawing buffer, and the seeded GPU times it
 // is judged on by its slowest frames. For `scaleTail.test.ts` and `scaleTailLive.test.ts`.
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
+import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
+import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { HZ120 } from './scaleFit.fixture.ts'
+import { createScaleTail, steerTail } from './scaleTail.ts'
 import { createScaleControl } from './scaleControl.ts'
 
 /** The bench's page-scale drawing buffer: its default fraction is half the display. */
 const WIDTH = 4112,
   HEIGHT = 2294
 export const FRACTION = 0.5
+/** The scale's floor: √½ of the engine's fraction. */
+export const FLOOR = FRACTION * Math.SQRT1_2
 
 /** GPU times at the fraction of median `p50` and 95th percentile `p95`, ms, log-normal, from the
  *  seeded generator of `seed`, going as the area drawn: the same series on every run. */
@@ -25,4 +31,38 @@ export function guardedControl() {
   control.fit(WIDTH, HEIGHT)
   control.rules.dynamicResolutionFrameTimeBudgetMs = 0
   return control
+}
+
+/** The guard's window alone on the drawing buffer, the settings' defaults. */
+export function guardWindow() {
+  return {
+    s: FRACTION,
+    max: FRACTION,
+    bounds: { min: FLOOR, max: FRACTION },
+    rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
+    dynamic: { cost: { fixedMs: 0 } },
+    aim: { tail: 0 },
+    tail: createScaleTail(),
+  }
+}
+
+/** `frames` GPU times of `gpu` read by the guard at 120 Hz under a frame cap of `capFloor` refreshes; the times, scales and aims per frame. */
+export function guardRun(
+  w: ReturnType<typeof guardWindow>,
+  gpu: (s: number) => number,
+  frames: number,
+  capFloor = 1,
+) {
+  const times: number[] = [],
+    scales: number[] = [],
+    aims: number[] = []
+  for (let f = 0; f < frames; f++) {
+    const s = w.s,
+      ms = gpu(s)
+    if (steerTail(w, ms, s, HZ120, capFloor, true)) w.s = w.tail.s
+    times.push(ms)
+    scales.push(s)
+    aims.push(w.aim.tail)
+  }
+  return { times, scales, aims }
 }

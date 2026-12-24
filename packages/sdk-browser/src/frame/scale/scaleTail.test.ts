@@ -6,51 +6,25 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { HZ120, simulate } from './scaleFit.fixture.ts'
-import { createScaleTail, steerTail } from './scaleTail.ts'
-import { FRACTION, guardedControl, series } from './scaleTail.fixture.ts'
+import {
+  FLOOR,
+  FRACTION,
+  guardedControl,
+  guardRun,
+  guardWindow,
+  series,
+} from './scaleTail.fixture.ts'
 
-/** The scale's floor: √½ of the engine's fraction. */
-const FLOOR = FRACTION * Math.SQRT1_2
 /** 60 images a second's budget on the tail: two refreshes less the frame's margin. */
 const SIXTY = 2 * HZ120 - 1
 
 /** The 95th percentile of `list`. */
 const p95Of = (list: number[]) => [...list].sort((a, b) => a - b)[Math.ceil(0.95 * list.length) - 1]
 
-/** The guard's window alone on the drawing buffer, the settings' defaults. */
-function guardWindow() {
-  return {
-    s: FRACTION,
-    max: FRACTION,
-    bounds: { min: FLOOR, max: FRACTION },
-    rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
-    dynamic: { cost: { fixedMs: 0 } },
-    aim: { tail: 0 },
-    tail: createScaleTail(),
-  }
-}
-
-/** `frames` GPU times of `gpu` read by the guard at 120 Hz; the times, scales and aims per frame. */
-function run(w: ReturnType<typeof guardWindow>, gpu: (s: number) => number, frames: number) {
-  const times: number[] = [],
-    scales: number[] = [],
-    aims: number[] = []
-  for (let f = 0; f < frames; f++) {
-    const s = w.s,
-      ms = gpu(s)
-    if (steerTail(w, ms, s, HZ120, 1, true)) w.s = w.tail.s
-    times.push(ms)
-    scales.push(s)
-    aims.push(w.aim.tail)
-  }
-  return { times, scales, aims }
-}
-
 test('14 ms, 17 at the 95th percentile, at 120 Hz: the guard aims at 60 and lowers the scale until the tail holds its budget', () => {
   const w = guardWindow(),
-    { times, scales, aims } = run(w, series(14, 17), 2400)
+    { times, scales, aims } = guardRun(w, series(14, 17), 2400)
   assert.equal(w.aim.tail, 2, 'two refreshes: 60 images a second')
   assert.ok(w.s < FRACTION && w.s >= FLOOR, `${w.s}`)
   const last = times.slice(-600)
@@ -61,14 +35,14 @@ test('14 ms, 17 at the 95th percentile, at 120 Hz: the guard aims at 60 and lowe
 
 test('a cheap series: the guard aims at every refresh, 120 images a second, at the full fraction', () => {
   const w = guardWindow()
-  run(w, series(4, 5), 1200)
+  guardRun(w, series(4, 5), 1200)
   assert.equal(w.aim.tail, 1)
   assert.equal(w.s, FRACTION)
 })
 
 test('too heavy for 60 at a quarter of the pixels: the aim stays at 40, the scale given back', () => {
   const w = guardWindow()
-  run(w, series(18, 21), 1200)
+  guardRun(w, series(18, 21), 1200)
   assert.equal(w.aim.tail, 3)
   assert.equal(w.s, FRACTION)
 })
@@ -76,7 +50,7 @@ test('too heavy for 60 at a quarter of the pixels: the aim stays at 40, the scal
 test('the noise moves neither the aim nor the scale once settled, on every seed', () => {
   for (let seed = 1; seed <= 12; seed++) {
     const w = guardWindow(),
-      { scales, aims } = run(w, series(14, 17, seed), 4800)
+      { scales, aims } = guardRun(w, series(14, 17, seed), 4800)
     const settled = scales.slice(-2400)
     let changes = 0
     for (let i = 1; i < settled.length; i++) if (settled[i] !== settled[i - 1]) changes++
@@ -90,8 +64,8 @@ test('the noise moves neither the aim nor the scale once settled, on every seed'
 
 test('a cost that falls: the scale is given back slowly, a quarter of the way a change, a second apart', () => {
   const w = guardWindow()
-  run(w, series(14, 17), 1200)
-  const { scales } = run(w, series(10, 11), 2400)
+  guardRun(w, series(14, 17), 1200)
+  const { scales } = guardRun(w, series(10, 11), 2400)
   assert.ok(scales[60] < FRACTION, 'not at once')
   let last = -Infinity
   for (let i = 1; i < scales.length; i++)
