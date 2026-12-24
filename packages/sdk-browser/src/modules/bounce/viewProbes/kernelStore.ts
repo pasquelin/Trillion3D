@@ -23,6 +23,7 @@ import {
   mipLevelOf,
   occlusionSource,
   raysKey,
+  variantKey,
   viewProbeSources,
   shapeKey,
   type Kernel,
@@ -274,7 +275,7 @@ function sceneKernels(
       own(device)
       const asked = shapeOf(wanted)
       const { light } = set.features
-      const key = tracedKeyOf(asked, light)
+      const key = tracedKeyOf(asked, light) + variantKey('amortized', asked.shape.amortized)
       caches.used(key)
       let kernel = meshStages.get(key)
       if (!kernel) {

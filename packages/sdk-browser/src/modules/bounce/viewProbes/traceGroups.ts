@@ -160,6 +160,7 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
           ...buffers({ disocclusion: r.disocclusion, moving: r.moving }),
           historyInfo: r.info[last],
           historyGather: gatheredFirst(g),
+          ...(features.extraAo && { historyOpen: openFirst(g) }),
         }),
       }),
     ),
@@ -191,6 +192,9 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
  *  filtered again at each image of the period, and a small lamp's grew with it (#1663). With no pass, the composite's is the final one. */
 const gatheredFirst = ({ r, ranks }: GroupParts) =>
   (ranks.length ? r.unfiltered : undefined) ?? r.gather[0]
+/** The same of the extra ambient occlusion. */
+const openFirst = ({ r, ranks }: GroupParts) =>
+  (ranks.length ? r.unfilteredAo : undefined) ?? r.extraAo[0]
 
 /** The composite into the octahedron, into the spatial passes' first input (`gatheredFirst`; the rays read the last image's final one,
  *  `historyGather`, before it is written again). */
@@ -207,7 +211,7 @@ function compositeGroup(g: GroupParts, kernels: CastKernels) {
       hit: r.hit,
       gather: gatheredFirst(g),
       blue: inputs.blue,
-      ...(features.extraAo && { ao: r.extraAo[0] }),
+      ...(features.extraAo && { ao: openFirst(g) }),
       ...buffers({ moving: r.moving, brdf: r.brdf }),
     }),
   )
@@ -228,7 +232,10 @@ function spatialGroups(g: GroupParts, kernels: CastKernels) {
         gatherIn: pass ? r.gather[pass % 2] : gatheredFirst(g),
         gatherOut: r.gather[1 - (pass % 2)],
         blue: inputs.blue,
-        ...(extraAo && { aoIn: r.extraAo[pass % 2], aoOut: r.extraAo[1 - (pass % 2)] }),
+        ...(extraAo && {
+          aoIn: pass ? r.extraAo[pass % 2] : openFirst(g),
+          aoOut: r.extraAo[1 - (pass % 2)],
+        }),
       }),
     ),
   )

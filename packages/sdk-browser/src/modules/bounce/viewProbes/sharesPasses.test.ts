@@ -10,6 +10,7 @@ import type { GroupParts } from './groupParts.ts'
 import { COMPOSITE_BINDINGS } from './compositeWgsl.ts'
 import { SPATIAL_BINDINGS } from './spatialWgsl.ts'
 import { TRACE_SCREEN_BINDINGS } from './traceWgsl.ts'
+import { reservedNames, unbalanced, unresolvedNames } from '../../../gpu/core/wgslNames.fixture.ts'
 import { createViewProbeParams } from './params.ts'
 import { IMAGE_READS } from './imageReads.fixture.ts'
 import {
@@ -57,16 +58,17 @@ test('the kernels read the period only where it is on and the image can take it:
   assert.equal(shares(on, false), 0, 'no history: every probe is traced')
 })
 
+const sourcesOf = (options: Record<string, unknown>) =>
+  viewProbeSources(
+    kernelShapeOf(viewProbeSettings(options)),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    false,
+  ) as Record<string, KernelSource<string>>
+
 test('the setting changes the text of its own kernels alone, and the bindings of the trace', () => {
-  const sourcesOf = (options: Record<string, unknown>) =>
-    viewProbeSources(
-      kernelShapeOf(viewProbeSettings(options)),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      false,
-    ) as Record<string, KernelSource<string>>
   const plain = sourcesOf({})
   const changed = (options: Record<string, unknown>) =>
     Object.entries(sourcesOf(options))
@@ -78,22 +80,53 @@ test('the setting changes the text of its own kernels alone, and the bindings of
   assert.deepEqual(changed({ viewProbeAmortizedTracing: true }), [
     'screenData+0',
     'traceScreen+4',
+    'traceScene+0',
     'composite+0',
     'spatial+0',
   ])
+  // The extra occlusion of the last image is one more, where the probes keep one.
+  const open = { viewProbeExtraAmbientOcclusion: true }
+  const screen = (options: Record<string, unknown>) =>
+    sourcesOf({ ...open, ...options }).traceScreen!.entries.length
+  assert.equal(screen({ viewProbeAmortizedTracing: true }) - screen({}), 5)
+})
+
+test('the setting’s programs declare every name they use, none reserved, and read what their groups bind, the extra occlusion kept or not', () => {
+  // The bindings a program declares that its group has none for: a scene stage holds some no entry of its own reaches.
+  const unbound = ({ code, entries }: KernelSource<string>) => {
+    const bound = new Set(entries.map(({ binding }) => binding))
+    const named = [...code.matchAll(/@group\(0\) @binding\((\d+)\)/g)].map((m) => Number(m[1]))
+    return named.filter((binding) => !bound.has(binding))
+  }
+  for (const viewProbeExtraAmbientOcclusion of [false, true]) {
+    const plain = sourcesOf({ viewProbeExtraAmbientOcclusion })
+    const on = sourcesOf({ viewProbeExtraAmbientOcclusion, viewProbeAmortizedTracing: true })
+    for (const name of ['screenData', 'traceScreen', 'traceScene', 'composite', 'spatial']) {
+      const { code } = on[name]!
+      const faults = [unresolvedNames(code), reservedNames(code), unbalanced(code)]
+      assert.deepEqual(faults, [[], [], ''], name)
+      assert.deepEqual(unbound(on[name]!), unbound(plain[name]!), name)
+    }
+  }
 })
 
 test('the light a probe reuses is the composite’s, in a texture no pass of the filter writes; off, the two that take turns are the only ones', () => {
   type Group = { entries: { binding: number; resource: unknown }[] }
   /** The textures the composite writes, each pass of the filter reads then writes, and a reused probe reads. */
   const wired = (unfiltered: string | undefined, passes: number) => {
-    const named = { gather: ['g0', 'g1'], unfiltered, mips: { levels: [] } }
+    const named = {
+      gather: ['g0', 'g1'],
+      unfiltered,
+      extraAo: ['a0', 'a1'],
+      unfilteredAo: unfiltered && 'open',
+      mips: { levels: [] },
+    }
     const r = new Proxy(named, { get: (of, k) => Reflect.get(of, k) ?? (k in of ? undefined : []) })
     const parts = {
       device: { createBindGroup: (group: Group) => group },
       r,
       inputs: { field: { readEntries: () => [] }, hit: {} },
-      features: { amortized: true },
+      features: { amortized: true, extraAo: true },
       turn: 0,
       last: 1,
       final: passes % 2,
@@ -106,14 +139,24 @@ test('the light a probe reuses is the composite’s, in a texture no pass of the
     const at = (group: unknown, binding: number) =>
       (group as Group).entries.find((entry) => entry.binding === binding)?.resource
     const filter = filterGroups(parts, kernels)
-    const { gatherIn, gatherOut } = SPATIAL_BINDINGS.at
+    const { gatherIn, gatherOut, aoIn, aoOut } = SPATIAL_BINDINGS.at
     return [
       at(filter.composite, COMPOSITE_BINDINGS.at.gather),
       filter.spatial.map((pass) => `${at(pass, gatherIn)}>${at(pass, gatherOut)}`).join(),
       at(traceGroups(parts, kernels).traceScreen, TRACE_SCREEN_BINDINGS.at.historyGather),
+      at(filter.composite, COMPOSITE_BINDINGS.at.ao),
+      filter.spatial.map((pass) => `${at(pass, aoIn)}>${at(pass, aoOut)}`).join(),
+      at(traceGroups(parts, kernels).traceScreen, TRACE_SCREEN_BINDINGS.at.historyOpen),
     ]
   }
-  assert.deepEqual(wired('own', 3), ['own', 'own>g1,g1>g0,g0>g1', 'own'])
-  assert.deepEqual(wired('own', 0), ['g0', '', 'g0'], 'no pass: the composite’s is the final one')
+  assert.deepEqual(wired('own', 3), [
+    ...['own', 'own>g1,g1>g0,g0>g1', 'own'],
+    ...['open', 'open>a1,a1>a0,a0>a1', 'open'],
+  ])
+  assert.deepEqual(
+    wired('own', 0),
+    ['g0', '', 'g0', 'a0', '', 'a0'],
+    'no pass: the composite’s is the final one',
+  )
   assert.equal(wired(undefined, 3)[1], 'g0>g1,g1>g0,g0>g1')
 })

@@ -28,3 +28,9 @@ test('a period longer than the history is the history’s: past it, every pixel 
   // A history as long: the whole period fits it.
   assert.equal(period({ ...sixteen, viewProbeMaxFramesAccumulated: 16 }), 16)
 })
+
+test('probes that gather more texels than they trace rays are all traced: a reused ray copies one texel of theirs', () => {
+  const at = (viewProbeGatherScale: number) =>
+    viewProbeSettings({ viewProbeAmortizedTracing: true, viewProbeGatherScale }).tracePeriod
+  assert.deepEqual([0.5, 1, 1.4, 1.5, 2].map(at), [4, 4, 4, 1, 1])
+})

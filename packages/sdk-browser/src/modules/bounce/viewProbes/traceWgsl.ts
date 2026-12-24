@@ -63,14 +63,18 @@ export const TRACE_SCREEN_BINDINGS = bindingTable({
   blue: [14, 'float'],
   disocclusion: [15, 'buffer-read'],
   moving: [16, 'buffer-read'],
+  historyOpen: [17, 'float'],
 })
 
 const S = TRACE_SCREEN_BINDINGS.at
 /** What the screen's stage reads of the last image for the probes that reuse it, where they are traced a share an image. */
 const REUSED: readonly number[] = [S.historyInfo, S.historyGather, S.disocclusion, S.moving]
-/** The entries of the screen trace's group, the last image's with them where the probes are traced a share an image (`amortized`). */
-export const traceScreenEntries = (amortized: boolean) =>
-  TRACE_SCREEN_BINDINGS.entries.filter((entry) => amortized || !REUSED.includes(entry.binding))
+/** The entries of the screen trace's group, the last image's with them where the probes are traced a share an image (`amortized`), its extra
+ *  occlusion too where they keep one (`extraAo`). */
+export const traceScreenEntries = (amortized: boolean, extraAo: boolean) =>
+  TRACE_SCREEN_BINDINGS.entries.filter(({ binding }) =>
+    binding === S.historyOpen ? amortized && extraAo : amortized || !REUSED.includes(binding),
+  )
 
 /** The list of the rays the screen left to the scene, as the screen stage appends to it. */
 const SCENE_RAYS_LIST = listWgsl({
@@ -397,7 +401,7 @@ ${amortized ? REUSE_ASKED : ''} let live=probe.depth>0.0${amortized ? '&&!reuse.
  ${lanes === 'polyfill' ? 'screenMarchLane=lane;\n ' : ''}workgroupBarrier();
  var seen=SpSeen(false,false,vec3f(0.0),0.0);
  // The noise of a ray is drawn at its texel of the traces' atlas.
- let noise=interleavedGradientNoise(vec2f(at)+vec2f(0.5),f32(sp.frames.x%SP_TILE_JITTERS));
+ let noise=interleavedGradientNoise(vec2f(at)+vec2f(0.5),f32(sp.frames.${amortized ? 'y' : 'x'}%SP_TILE_JITTERS));
 ${
   lanes === 'none'
     ? ` if(live&&spFlag(SP_FLAG_SCREEN_TRACES)){
@@ -425,7 +429,8 @@ ${
 ${amortized ? REUSED_ENDS : TRACED_ENDS}}`,
   )
 
-/** The screen trace's program over `side × side` rays a probe and `samples` of a tile. */
+/** The screen trace's program over `side × side` rays a probe and `samples` of a tile; where the probes are traced a share an image
+ *  (`amortized`), the last image's light read for the others, its extra occlusion with it where they keep one (`extraAo`). */
 export const traceScreenShader = (
   side: number,
   samples: readonly [number, number],
@@ -433,6 +438,7 @@ export const traceScreenShader = (
   hierarchical = true,
   compaction: SceneCompaction = 'polyfill',
   amortized = false,
+  extraAo = false,
 ) =>
   wgslProgram(
     `${spParams(S.params)}
@@ -452,7 +458,10 @@ ${wgslConsts({ SP_TRACE: side })}`,
       spHistoryDepth(S.keptDepth),
       spScreenTraceBlock(lanes, hierarchical),
       ...(amortized
-        ? [spReuse(S.historyInfo, S.disocclusion), spReusedRays(S.historyGather, S.moving)]
+        ? [
+            spReuse(S.historyInfo, S.disocclusion),
+            spReusedRays(S.historyGather, S.moving, extraAo ? S.historyOpen : undefined),
+          ]
         : []),
       spTraceScreenEntry(lanes, hierarchical, compaction, amortized),
     ],

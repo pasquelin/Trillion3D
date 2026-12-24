@@ -95,9 +95,9 @@ export function stillProbes(
     spProbeTile: (index: number) => [index % TILES, Math.floor(index / TILES)],
   }
   const t = shaderRun<Trace>(
-    traceScreenShader(SIDE, [4, 2], 'none', true, undefined, true),
+    traceScreenShader(SIDE, [4, 2], 'none', true, undefined, true, true),
     ['spReusedOr', 'spHitWord', 'packLight'],
-    { ...shared, reuseGather: gathered, reuseMoving: moving },
+    { ...shared, reuseGather: gathered, reuseMoving: moving, reuseOpen: ao },
   )
   const c = shaderRun<Composite>(compositeShader(SIDE, SIDE, [4, 2], true, true), ['composite'], {
     ...shared,

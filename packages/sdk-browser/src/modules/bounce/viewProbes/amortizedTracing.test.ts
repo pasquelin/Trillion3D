@@ -61,7 +61,7 @@ function reuses(frame: number, word: number, held = true, on = true) {
   const { spReuseOf } = shaderRun<{
     spReuseOf: (index: number, probe: object, pixel: number[], tile: number[]) => Reuse
   }>(SCREEN, ['spReuseOf'], {
-    sp: { lit: [0, 0, on ? 4 : 0, 0], size: [1920, 1080, 32, frame] },
+    sp: { lit: [0, 0, on ? 4 : 0, frame], size: [1920, 1080, 32, 0] },
     reuseFlags: [0, 0, 0, word],
     spReuseAround: () => ({ reused: held, base: [5, 2], weights: [1, 0, 0, 0] }),
   })
@@ -149,8 +149,8 @@ test('a reused ray reads its lane’s own texel of the probes by their weights, 
     [6 * 8 + 2, 2 * 8 + 7],
   ])
   assert.deepEqual(ray.light, [1.5, 2, 2.5])
-  assert.equal((ray.hit >>> 1) & 255, 128, 'the code, never decoded')
-  assert.equal((ray.hit >>> 9) & 255, 191, 'three quarters of it moves')
+  assert.equal(ray.hit & 255, 128, 'the code, never decoded')
+  assert.equal((ray.hit >>> 8) & 255, 191, 'three quarters of it moves')
 })
 
 test('a probe whose texel gathered no light lends none, and one with none of the four says so in its end word', () => {
@@ -160,7 +160,8 @@ test('a probe whose texel gathered no light lends none, and one with none of the
   })
   assert.deepEqual(lit.light, [4, 4, 4])
   const none = reusedRay([1, 0, 0, 0], () => [0, 0, 0, 0], { [2 * 60 + 5]: 0 })
-  assert.equal(none.hit, 0x7f800000)
+  assert.equal(none.hit & 255, 0, 'no code')
+  assert.equal(none.hit >>> 16, 0x7fff, 'reused, and wholly open')
 })
 
 test('the screen stage marches and lists no ray of a reused probe, within the eight storage buffers every device binds', () => {

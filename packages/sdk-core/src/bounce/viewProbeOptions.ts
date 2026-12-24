@@ -949,7 +949,8 @@ const SHARE_RULES = /* @__PURE__ */ (() =>
      *  traced once in viewProbeAmortizedTracingPeriod images, the tiles taking their turns in an
      *  ordered dither, and between its turns its rays read the light the last image's probes
      *  gathered where its surface stood (the four round it on its plane, by their bilinear weights)
-     *  in place of tracing. @defaultValue false */
+     *  in place of tracing. Every probe is traced where viewProbeGatherScale is 1.5 or more.
+     *  @defaultValue false */
     viewProbeAmortizedTracing: flag('viewProbeAmortizedTracing', false),
     /** The images over which every view probe is traced once with viewProbeAmortizedTracing on: 4,
      *  the default, traces a quarter of them an image. Takes a whole number from 2 to 16.
