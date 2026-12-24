@@ -11,6 +11,7 @@ import { until } from '../../geometry/streaming/eventually.fixture.ts'
 import { regrantedDevice, turns, worldOn } from './worldOpening.fixture.ts'
 import { families } from '../host/families.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import './sessionCode.fixture.ts'
 
 test('the meshes a world made are cut while a model it asked loads; its session opens once the model is in', async (t) => {
   const model = createDeferred<void>()
