@@ -2,7 +2,7 @@
 // Mutant: `resourcesChanged` dropped from `joinLandedRoots`, red: the view held on.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { waterSession } from '../../modules/water/waterSession.fixture.ts'
+import { waterSession } from './waterSession.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 
