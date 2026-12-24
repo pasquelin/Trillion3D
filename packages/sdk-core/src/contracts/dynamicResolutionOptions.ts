@@ -13,12 +13,10 @@ import {
 const CADENCE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the engine's own render scale, where the page names no renderScale and no budget,
-     *  aims at the display's fastest whole cadence its slowest frames hold, at once — switched on
-     *  at load or while the page runs — and then one cadence at a time — 60 images a second on a
-     *  120 Hz display, 120 where cheap enough —, judged on the 95th percentile of its last GPU
-     *  times rather than their mean: the scale is lowered only where that percentile passes the
-     *  cadence's interval less the frame's margin, raised slowly, never under its floor; the
-     *  cadence slows again only where the floor no longer holds it. @defaultValue false */
+     *  aims at the display's fastest whole cadence its slowest frames hold — 60 images a second on
+     *  a 120 Hz display, 120 where cheap enough —, at once, switched on at load or while the page
+     *  runs, then one judgement a tail of GPU times: false by default, the engine's own scale
+     *  aiming at 30 images a second. @defaultValue false */
     dynamicResolutionFasterCadence: flag('dynamicResolutionFasterCadence', false),
     /** How long, in seconds, a render scale the engine fits holds a cadence before it tries the
      *  next faster one again, though a try failed or the load's learnt fixed part said no: a load

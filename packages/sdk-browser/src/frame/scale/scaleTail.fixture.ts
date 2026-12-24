@@ -4,7 +4,8 @@ import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { HZ120 } from './scaleFit.fixture.ts'
-import { createScaleTail, steerTail } from './scaleTail.ts'
+import { createDynamicResolution } from './dynamicResolution.ts'
+import { steerTail, type TailWindow } from './scaleTail.ts'
 import { createScaleControl } from './scaleControl.ts'
 
 /** The bench's page-scale drawing buffer: its default fraction is half the display. */
@@ -40,9 +41,9 @@ export function guardWindow() {
     max: FRACTION,
     bounds: { min: FLOOR, max: FRACTION },
     rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
-    dynamic: { framesSinceChange: 0, cost: { fixedMs: 0, targetShare: 0.9 } },
+    dynamic: { ...createDynamicResolution(), size: 0, cost: { budgetShare: 1 } },
     aim: { tail: 0 },
-    tail: createScaleTail(),
+    tail: undefined as TailWindow['tail'],
   }
 }
 
@@ -59,7 +60,11 @@ export function guardRun(
   for (let f = 0; f < frames; f++) {
     const s = w.s,
       ms = gpu(s)
-    if (steerTail(w, ms, s, HZ120, capFloor, true)) w.s = w.tail.s
+    // As the controller's history records it (`recordFrame`).
+    Object.assign(w.dynamic, { newest: 0, size: 1, refreshMs: HZ120 })
+    w.dynamic.gpuMs[0] = ms
+    w.dynamic.fractions[0] = s
+    if (steerTail(w, capFloor)) w.s = w.tail!.s
     times.push(ms)
     scales.push(s)
     aims.push(w.aim.tail)
