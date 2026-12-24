@@ -17,7 +17,7 @@ import type { WaterItem } from './waterWaves.ts'
 /** The box under test. */
 const grown = new Float64Array(BOX_VALUES)
 
-/** @internal Whether the frustum `planes` may hold a pixel of the surface: its box where its waves may carry it (`readWavedBox`), or any
+/** Whether the frustum `planes` may hold a pixel of the surface: its box where its waves may carry it (`readWavedBox`), or any
  *  where no box holds it. */
 export const surfaceInView = (item: WaterItem, planes: Float64Array) =>
   !notDrawn(item) && boxInView(item, planes)
