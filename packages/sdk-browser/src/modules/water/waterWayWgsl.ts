@@ -168,21 +168,21 @@ const EDGE_NEAR = 2
 const WATER_EDGE_TEXT = `// The ray, before all it was shown \`span.x\` metres on, lies \`past\` behind what \`met\` shows \`span.y\` metres on. Met on the way: that thing, where the ray
 // meets it. Passed behind, beyond its edge: no weights. The way between is halved until the two are told apart, first at \`first\`, where a level bed is met.
 fn waterEdge(e:WaterEye,ray:WaterRay,met:WaterMet,span:vec2f,first:f32,past:f32)->WaterMet{
- var from=span.x;
- var to=span.y;
+ var before=span.x;
+ var beyond=span.y;
  var behind=past;
  var shown=met;
- var at=max(from,first);
+ var at=max(before,first);
  for(var left=${EDGE_READS};left>0;left--){
   let way=waterWay(e,ray,at);
   let read=waterBehind(e.uv+way.offset,way.surface,e.slope);
   if(!any(read.weights!=vec4f(0.0))){break;}
   let gap=way.depth-read.depth;
-  if(gap>=0.0){shown=WaterMet(read,way.offset,way.toward);to=at;behind=gap;}else{from=at;}
+  if(gap>=0.0){shown=WaterMet(read,way.offset,way.toward);beyond=at;behind=gap;}else{before=at;}
   if(abs(gap)<=WATER_NEAR*(way.depth-way.surface)){return WaterMet(read,way.offset,way.toward);}
-  at=0.5*(from+to);
+  at=0.5*(before+beyond);
  }
- if(behind>(to-from)*dot(water.depthRow.xyz,shown.toward)+WATER_NEAR*to){shown.behind.weights=vec4f(0.0);}
+ if(behind>(beyond-before)*dot(water.depthRow.xyz,shown.toward)+WATER_NEAR*beyond){shown.behind.weights=vec4f(0.0);}
  return shown;
 }
 `
