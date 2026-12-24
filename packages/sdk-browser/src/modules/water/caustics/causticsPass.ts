@@ -358,7 +358,10 @@ export function planImageCaustics(
   image.height = rt.gpu.targetSize[1]
   image.fadeDepth = readThinWaterSetting(rt, 'thinWaterCausticsDepth')
   image.depth = depth
-  if (!planCaustics(held, image)) return
+  const planned = planCaustics(held, image)
+  // The plan alone reads the scene's items: none is held past it, by a view that plans no other.
+  image.items = NO_IMAGE.items
+  if (!planned) return
   sendPlan(held)
   held.planned = rt.run.frame
 }
@@ -381,8 +384,9 @@ export function encodeCaustics(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
 /** The caustics a view holds given back. Whether it held any. */
 export const releaseCaustics = views.release
 
-/** Gives back what every view of `rt` holds of the caustics once they are off or the world holds no water: read each
- *  image, whether it plans any or not. Water out of the image, or a sun not projected, keeps them for its return. */
+/** Gives back what every view of `rt` holds of the caustics once they are off: read each image of a world that holds water,
+ *  whether it plans any or not. Water out of the image, or a sun not projected, keeps them for its return; those of a water that left go with
+ *  the rest it held (`followWater`). */
 export function settleCaustics(rt: WebgpuPagesRuntime) {
   if (!holding.has(rt) || waterCausticsOn(rt)) return
   holding.delete(rt)

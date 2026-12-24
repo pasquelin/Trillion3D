@@ -15,7 +15,7 @@ import { encodeWater, encodeWaterDepth } from './waterPass.ts'
 import { startWaterWaved } from './waterFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import { waterTargetsOf, waterWanted } from '../waterTargets.ts'
-import { releaseWater } from './waterRelease.ts'
+import { followWater, releaseWater } from './waterRelease.ts'
 import { ripplesFrontGroup, ripplesMoving, settleRipples } from '../ripples/ripples.ts'
 import { lendWaterRipples } from '../ripples/ripplesLent.ts'
 import { lendWaterCaustics } from '../caustics/causticsLent.ts'
@@ -45,10 +45,13 @@ export const passSlot: PassSlotCode = {
     if (drawn) frame.water = waterTargetsOf(rt, device).views.specular
   },
   drawsAgain: ripplesMoving,
-  // Read each image, water in the plan or not: what a setting turned off left held goes here.
+  // Read each image, water in the plan or not: what a setting turned off left held goes here, and all of it once no water is
+  // left (`followWater`).
   resources(rt, into, lit) {
-    settleCaustics(rt)
-    settleRipples(rt)
+    if (followWater(rt)) {
+      settleCaustics(rt)
+      settleRipples(rt)
+    }
     into.waterCaustics = lit ? imageCaustics(rt) : undefined
   },
   // Where the scene may draw water with the programs that cut it, the water's programs made as one
