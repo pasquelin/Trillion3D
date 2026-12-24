@@ -156,8 +156,7 @@ export function createProbeEncoder(
     /** The lights changed, or the placements, or the maps of the probe cache were made again: the series is open till every probe is
      *  traced since. */
     restart: pool.restart,
-    /** The maps of the probe cache were made again, or the lighting changed by a great deal: the next pass is a full update, held to the budget after
-     *  `resume` (`pool.discard`). */
+    /** The maps were made again, or the lighting changed by a great deal: the next pass is a full update, budgeted after `resume` (`pool.discard`). */
     discard: () => pool.discard(),
     /** The probes are worked again after a rest: the next pass keeps to its budget (`pool.resume`). */
     resume: pool.resume,
