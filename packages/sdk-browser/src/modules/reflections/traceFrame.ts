@@ -18,7 +18,7 @@ import { demandSurfaceAtlas, surfaceHitOf } from '../../lighting/surfaceAtlas/fr
 import { mostClosures } from '../../frame/prepare/closures.ts'
 import { encodeReflectionTrace, type ClosureInputs } from './trace/traceEncode.ts'
 import { closureTilesOf } from '../../visibility/closureTiles/closureTiles.ts'
-import { reflectionMeshesOf } from './trace/meshes.ts'
+import { reflectionFrontMeshesOf, reflectionMeshesOf } from './trace/meshes.ts'
 import { probeCacheStage } from './probeCache/stage.ts'
 import { viewProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
 import { layerMotionTarget, noLayerMotion } from '../../blend/layerMotionHeld.ts'
@@ -220,6 +220,17 @@ export function traceReflections(
     reflection.frame.viewProjection,
     traced.grids.meshRays,
   )
+  // The panes' own, over the same grid, where the front surface is traced this image.
+  const frontMeshes = reflection.frame.front
+    ? reflectionFrontMeshesOf(
+        rt,
+        reflection.device,
+        stages,
+        settings,
+        meshes,
+        reflection.front.grids.meshRays,
+      )
+    : undefined
   encodeReflectionTrace(
     encoder,
     traced,
@@ -238,6 +249,7 @@ export function traceReflections(
     probeCacheStage(rt, traced, traced.inputs, settings),
     hitRun,
     closuresOf(rt, surfaces),
+    frontMeshes,
   )
   reflection.depthImage = reflection.frame.image ?? NEVER_SEEN
   reflection.census.copy(encoder, rt.run.frame)

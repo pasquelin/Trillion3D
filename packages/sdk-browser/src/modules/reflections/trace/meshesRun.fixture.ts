@@ -48,6 +48,11 @@ export interface MeshRay {
   told?: number
   met?: boolean
   boxes?: readonly MeshBox[]
+  /** The surface's layer (`REFLECTION_LAYER`, 0 the opaque one by default), and the device depth of the opaque surface behind the pixel
+   *  (`surfaceDepthAt` of the layer 0: the pixel's own `z` by default), each read of it counted in `behindReads`. */
+  layer?: number
+  behind?: number
+  gap?: number
 }
 
 /** What the grid's lists and the meshes' records hold for the boxes `boxes`, listed by the cell 0 (`MeshRay.boxes` puts every pixel in it). */
@@ -85,6 +90,7 @@ export function meshRayRun(ray: MeshRay) {
   const reaches: number[] = []
   const begins: number[] = []
   const cells: number[] = []
+  let behindReads = 0
   const stores: { radiance: number[]; distance: number }[] = []
   const [x, y] = ray.texel ?? [3, 4]
   const entries = [[x | (y << 16), ((bitsOf(ray.told ?? 0.02) & ~1) | (ray.met ? 1 : 0)) >>> 0]]
@@ -92,7 +98,12 @@ export function meshRayRun(ray: MeshRay) {
     MESHES_PROGRAM,
     ['traceReflectionMeshes'],
     {
-      REFLECTION_LAYER: 0,
+      REFLECTION_LAYER: ray.layer ?? 0,
+      surfacePointAt: () => [0, ray.gap ?? 0, 0],
+      surfaceDepthAt: (layer: number) => (
+        (behindReads += layer === 0 ? 1 : 0),
+        layer === 0 ? (ray.behind ?? ray.z ?? NEAR / 10) : (ray.z ?? NEAR / 10)
+      ),
       flatIndex: () => 0,
       meshRaysIn: { count: 1, entries: [0] },
       pendingMesh: { entries },
@@ -135,5 +146,12 @@ export function meshRayRun(ray: MeshRay) {
         stores.push(value),
     },
   ).traceReflectionMeshes([0, 0, 0], [1, 1, 1])
-  return { reach: reaches[0]!, begin: begins[0]!, cell: cells[0]!, stores, entry: entries[0]! }
+  return {
+    reach: reaches[0]!,
+    begin: begins[0]!,
+    cell: cells[0]!,
+    stores,
+    entry: entries[0]!,
+    behindReads,
+  }
 }

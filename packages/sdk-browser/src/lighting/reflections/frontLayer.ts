@@ -37,7 +37,7 @@
  * ray. Floor: the opaque trace's own cost, on the T pixels the reflecting transparents cover.
  *
  * Bytes: 4 + 4 a pixel (depth, flags) with blends; 8 + 8 + 23 more (normals, radiance, the grid's 28
- * a texel and the history's 16 a pixel, a word a tile, `gridBytes`) once a transparent reflects, the
+ * a texel, the meshes' fields stage's list's 4 and the history's 16 a pixel, a word a tile, `gridBytes`) once a transparent reflects, the
  * lobes target's once one carries a lobe; the normals' 8 alone where only the projection of the suns'
  * shadow on the layer reads it (`normalsOnly`, `../shadows/pagedShadow/frame/pagedShadowGates.ts`'s
  * `projectsFrontSuns`).
@@ -108,7 +108,7 @@ export const frontLayerBytes = (width: number, height: number, blends: boolean) 
   (blends ? width * height : 1) *
     (texelBytesOf(DEPTH_FORMAT) + texelBytesOf(FRONT_OUTPUT.flags.format)) +
   texelBytesOf(FRONT_OUTPUT.normal.format) +
-  gridBytes(1, 1) +
+  gridBytes(1, 1, true, false) +
   texelBytesOf(FRONT_TRACED_FORMAT) +
   PHYSICAL_LOBES_TARGET.bytes(width, height, false)
 
@@ -208,7 +208,7 @@ function createFrontHeld(
     traced,
     litBand: -1,
     shadowBand: -1,
-    grids: createReflectionGrids(device, LABEL, one),
+    grids: createReflectionGrids(device, LABEL, one, true, false),
     views,
   }
 }
@@ -266,8 +266,8 @@ function growFrontTraced(
   }
   if (held.grids.pixels[0] < width || held.grids.pixels[1] < height) {
     retire(device, held.grids)
-    held.grids = createReflectionGrids(device, LABEL, [width, height])
-    bytes.targetBytes += gridBytes(width, height) - gridBytes(1, 1)
+    held.grids = createReflectionGrids(device, LABEL, [width, height], true, false)
+    bytes.targetBytes += gridBytes(width, height, true, false) - gridBytes(1, 1, true, false)
   }
 }
 
@@ -379,8 +379,8 @@ function releaseFrontGrids(device: GPUDevice, held: FrontHeld, bytes: { targetBy
   const [width, height] = grids.pixels
   if (width * height <= 1) return false
   retire(device, grids)
-  held.grids = createReflectionGrids(device, LABEL, [1, 1])
-  const freed = gridBytes(width, height) - gridBytes(1, 1)
+  held.grids = createReflectionGrids(device, LABEL, [1, 1], true, false)
+  const freed = gridBytes(width, height, true, false) - gridBytes(1, 1, true, false)
   bytes.targetBytes = Math.max(0, bytes.targetBytes - freed)
   return true
 }

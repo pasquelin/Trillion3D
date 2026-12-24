@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { MESH_GRID_SCATTER_WGSL } from '../../../lighting/rays/meshTrace/cullWgsl.ts'
 import {
+  floatOf,
   BAND,
   MESHES_PROGRAM,
   MSDF,
@@ -116,4 +117,44 @@ test('the first compaction lists the rays of the pixels nearer than the farthest
   })
   for (const k of rays.keys()) run.compactReflectionMeshes([k, 0, 0], [1, 1, 1], 0)
   assert.deepEqual(listed, [true, true, false, false])
+})
+
+/** A ray cast 30° off a pane 5 m along the view, a wall `gap` metres behind it (none where Infinity); the meshes of the cell meet it at `meets` centimetres. */
+const paneRay = (gap: number, meets = Infinity, layer = 1) =>
+  meshRayRun({
+    R: toward(30),
+    field: BAND,
+    meets,
+    texel: PIXEL,
+    z: NEAR / 5,
+    behind: gap === Infinity ? 0 : NEAR / (5 + gap),
+    gap,
+    layer,
+    msdf: PERSPECTIVE,
+  })
+/** Whether the ray is left to the field as the screen told it, 2 cm on, no mesh looked for. */
+const untouched = (ray: ReturnType<typeof paneRay>) =>
+  ray.reach === undefined && !ray.stores.length && Math.abs(floatOf(ray.entry[1]!) - 0.02) < 1e-6
+
+test('a pane’s ray meets the meshes its surface’s cell behind lists, the slice the scatter fills for that column, as far as that cell lists every one of them from the pane (kills: the pane’s own depth, a slice no scatter fills; the whole trace distance, past which an unlisted mesh stands)', () => {
+  // The wall 1 m behind the pane: 6 m along the view, log2(6 + 1) · 4 = 11.2, the eleventh slice; the pane's 5 m is the tenth.
+  const near = paneRay(1, 40)
+  assert.equal(sliceOf(near.cell), 11)
+  assert.equal(near.cell % (65 * 36), CELL_XY)
+  assert.ok(Math.abs(near.reach - 80) < 1e-3, `180 cm less the metre between them: ${near.reach}`)
+  assert.equal(near.stores.length, 1, 'the mesh 40 cm on answers')
+  // A ray that met none is the field's from where the screen left it: a landscape before the pane is in no mesh's field.
+  const open = paneRay(1)
+  assert.equal(open.stores.length, 0)
+  assert.ok(Math.abs(floatOf(open.entry[1]!) - 0.02) < 1e-6, `${floatOf(open.entry[1]!)}`)
+})
+
+test('a pane whose surface behind stands past the trace distance, or that has none, leaves its rays to the field from where the screen lost them (kills: a thing before a shop window skipped, listed by no cell of the wall far behind)', () => {
+  assert.ok(untouched(paneRay(2, 40)), 'the wall 2 m behind')
+  assert.ok(untouched(paneRay(Infinity, 40)), 'the sky behind')
+  // 1.79 m behind leaves 1 cm, less than the screen already went.
+  assert.ok(untouched(paneRay(1.79, 40)))
+  const opaque = paneRay(2, 40, 0)
+  assert.equal(opaque.stores.length, 1, 'the opaque surface reads its own cell')
+  assert.equal(opaque.behindReads, 0)
 })
