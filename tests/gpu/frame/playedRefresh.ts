@@ -74,9 +74,10 @@ export async function playRefresh<T extends Read & { gpu: number; answer: number
   display.refresh(k)
   const handed = watch.elapsed()
   // A tick that put an image on the canvas draws its frame in a task of its own, once the rendering
-  // update after the callbacks showed that image (`frameScheduler.ts` `framesApart`): waited for.
-  await stepUntil(() => !runtime?.run.slotPut || drawnOf(), APART_TURNS, turns, 1)
-  const heard = watch.end(runtime?.run.gpuFramesInFlight ?? 0, handed),
+  // update after the callbacks showed that image (`frameScheduler.ts` `framesApart`): waited for,
+  // where the tick left one to draw; one left out at a reduced rate put its image alone.
+  await stepUntil(() => !watch.apart() || drawnOf(), APART_TURNS, turns, 1)
+  const heard = watch.end(handed),
     drawn = drawnOf()
   clock.idle((k + 1) * REFRESH)
   if (!drawn || !device || !runtime) return images.refresh(k, heard)

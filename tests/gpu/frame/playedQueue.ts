@@ -5,7 +5,7 @@
 // the page made it, from its refresh's callbacks' start (the real CPU lead, never the engine's
 // reading of it), each canvas texture taken between two submits, each frame's GPU time as the
 // device timed it —, never with the engine's own idea of when an image shows: a submit after which
-// the loop's images in flight rose is a frame's work, the frames' in draw order; a canvas texture
+// the loop's images in flight rose, read as the task that made it ends, is a frame's work, the frames' in draw order; a canvas texture
 // taken carries the image the engine's slot names as it takes it — the owed image its release has
 // just cleared (`loop/slot.ts` `release`), else the image whose slot is due (`presentDue`) —, or
 // the frame's own with its work, never the oldest waiting.
@@ -31,13 +31,13 @@ import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame
 import { REFRESH } from './playedDisplay.ts'
 
 /** A submit of one refresh: ms after its callbacks began, whether a canvas texture was taken since
- *  the submit before and the slot's due it was named for (`named`, NaN: none named), and the
- *  loop's images in flight before it. */
-type Submit = { at: number; took: boolean; due: number; inflight: number }
-/** A refresh's submits, each a frame's work where the images in flight rose after it (`main`), the
+ *  the submit before and the slot's due it was named for (`named`, NaN: none named), the loop's
+ *  images in flight before it, and whether they rose right after it (`main`): a frame's work. */
+type Submit = { at: number; took: boolean; due: number; inflight: number; main?: boolean }
+/** A refresh's submits, each a frame's work or not (`main`), the
  *  time its callbacks ended at (`handed`: what they put on the canvas handed over then) and the
  *  time its work on the main thread took, a frame drawn apart after them included, ms. */
-type Refresh = { ended: number; handed: number; submits: (Submit & { main: boolean })[] }
+type Refresh = { ended: number; handed: number; submits: readonly Submit[] }
 type Run = WebgpuPagesRuntime['run']
 type Owed = NonNullable<Run['owed']>
 
@@ -69,6 +69,24 @@ function hearReleases(run: Run) {
   return heard
 }
 
+/** Whether the loop left the frame of a tick that put an image to a task of its own: `slotPut` read
+ *  since the tick wrote it. The scheduler asks it for a tick it draws alone
+ *  (`frameScheduler.ts`, `drawsApartWebgpuFrame`), never for one left out. */
+function hearApart(run: Run) {
+  const heard = { apart: false }
+  let put = run.slotPut
+  Object.defineProperty(run, 'slotPut', {
+    configurable: true,
+    enumerable: true,
+    get: () => ((heard.apart = put), put),
+    set(value: boolean) {
+      heard.apart = false
+      put = value
+    },
+  })
+  return heard
+}
+
 /** The device's submits and the canvas's takes as the page makes them, refresh by refresh, each
  *  take named by the slot of the runtime `runOf` gives — the owed image just released, else the
  *  image whose slot is due —; the images in flight read on it. */
@@ -79,18 +97,35 @@ export function watchSubmits(
 ) {
   const log: Submit[] = [],
     at = { start: 0, took: false, due: NaN },
-    heard = { of: undefined as Run | undefined, releases: { released: NaN } },
+    heard = {
+      of: undefined as Run | undefined,
+      releases: { released: NaN },
+      tick: { apart: false },
+    },
     { queue } = device,
     submit = queue.submit.bind(queue)
   const hear = () => {
     const run = runOf()?.run
-    if (run && heard.of !== run) Object.assign(heard, { of: run, releases: hearReleases(run) })
+    if (run && heard.of !== run)
+      Object.assign(heard, { of: run, releases: hearReleases(run), tick: hearApart(run) })
     return run
+  }
+  /** `entry` told the images in flight right after it: at the next submit of its task, else as that task ends — before the device answers for any. */
+  const settle = (entry: Submit | undefined, inflight: number) => {
+    if (entry) entry.main ??= inflight > entry.inflight
   }
   hear()
   queue.submit = (buffers: Iterable<GPUCommandBuffer>) => {
     const inflight = hear()?.gpuFramesInFlight ?? 0
-    log.push({ at: performance.now() - at.start, took: at.took, due: at.due, inflight })
+    settle(log.at(-1), inflight)
+    const entry: Submit = {
+      at: performance.now() - at.start,
+      took: at.took,
+      due: at.due,
+      inflight,
+    }
+    log.push(entry)
+    queueMicrotask(() => settle(entry, hear()?.gpuFramesInFlight ?? 0))
     // A release whose present took no texture before this submit put nothing on the canvas.
     at.took = false
     at.due = heard.releases.released = NaN
@@ -113,19 +148,20 @@ export function watchSubmits(
       at.start = performance.now()
       at.took = false
       at.due = NaN
+      hear()
+      heard.tick.apart = false
     },
+    /** Whether the refresh's tick left its frame to a task of its own. */
+    apart: () => heard.tick.apart,
     /** The ms since the refresh's callbacks began. */
     elapsed: () => performance.now() - at.start,
     /** The device's queue given back as it was found. */
     restore: () => void (queue.submit = submit),
-    /** The refresh's work ended, `after` images in flight, its callbacks at `handed` ms. */
-    end: (after: number, handed: number): Refresh => ({
+    /** The refresh's work ended, its callbacks at `handed` ms. */
+    end: (handed: number): Refresh => ({
       ended: performance.now() - at.start,
       handed,
-      submits: log.map((entry, i) => ({
-        ...entry,
-        main: (log[i + 1]?.inflight ?? after) > entry.inflight,
-      })),
+      submits: [...log],
     }),
   }
 }

@@ -221,14 +221,17 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         throw new Error(`the world drew no frame in ${OPENING} refreshes of its opening`)
       why.close()
       time.close()
-      // The images begun in the last refreshes may still be owed as the run stops: not judged.
+      // The images begun in the last refreshes and never put on the canvas may still be owed as the run
+      // stops: not judged. One put there and never shown is dropped wherever it began.
       const judged = k - 8
       result.rule = ruleOf(images.shots, opening + played.UNDER_WAY, judged, k)
       result.frames = images.shots.flatMap((shot, i) =>
         Number.isFinite(shot.shown) ? [{ ...images.infos[i], shown: shot.shown - opening }] : [],
       )
       result.dropped = images.shots.flatMap((shot, i) =>
-        Number.isFinite(shot.shown) || shot.k >= judged ? [] : [images.infos[i].drawn],
+        Number.isFinite(shot.shown) || (shot.k >= judged && shot.presents === 0)
+          ? []
+          : [images.infos[i].drawn],
       )
       result.opening = opening
       result.refreshes = k - opening
