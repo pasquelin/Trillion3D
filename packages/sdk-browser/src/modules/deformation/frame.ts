@@ -273,6 +273,8 @@ export function createDeformationFrame(placed: readonly (Deformed | null)[] = []
        *  for any other. */
       posedBox: (i: number, out: Float32Array, o = 0) => posedBoxOf(r, i, out, o),
       wavesAlone: (i: number) => wavesAloneOf(r, i),
+      /** Whether a soft body's source moves placement `i`. */
+      softens: (i: number) => !!r.placed[i]?.mesh.softSource,
       /** How many waves placement `i`'s record draws: its count when the session opened. */
       drawnWaves: (i: number) => r.placed[i]?.shape.waves ?? 0,
       /** Wave placement `i`'s world `elements` inverted, as its record holds it (`heldInverse`). */

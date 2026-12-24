@@ -2,6 +2,7 @@ import {
   KEY_DRAWN,
   KEY_FILED,
   KEY_HAS_BOX,
+  KEY_OUTGROWS,
   KEY_RECORD_WORDS,
   KEY_TRANSMITS,
   KEY_WORD,
@@ -12,6 +13,7 @@ import { resized } from '../../../math/src/sequence/resized.ts'
 import { filedCell, placementCell, type RowCell } from '../geometry/partition/rowCells.ts'
 import { NO_INDEX } from '../../../math/src/constants.ts'
 import { ACTOR_ROW } from '../geometry/dag/worlds/worldLinks.ts'
+import { outgrowsBox, readWavedBox } from './worlds.ts'
 import type { BlendGpuItem, WebgpuBlendState } from './state.ts'
 
 const RECORD_DOUBLES = KEY_RECORD_WORDS / 2
@@ -21,9 +23,9 @@ const RECORD_DOUBLES = KEY_RECORD_WORDS / 2
 export type FileSlots = (instance: number, file: number) => number
 
 /**
- * WHAT THE KERNELS KNOW OF AN ITEM (`keyLayout.ts`): the six doubles of its world box, or the three
- * of its world origin when it has none, then its flags — a box, drawn, transmissive, in a cell file
- * —, its sort priority, the HLOD 0 cell its row lies in with its world instance, and the slot of its
+ * WHAT THE KERNELS KNOW OF AN ITEM (`keyLayout.ts`): the six doubles of its world box, its waves included (`readWavedBox`), or the three
+ * of its world origin when it has none, then its flags — a box, drawn, transmissive, in a cell file,
+ * a water moved past its box —, its sort priority, the HLOD 0 cell its row lies in with its world instance, and the slot of its
  * cell file's word as `slots` gives it, `NO_INDEX` for none. Drawn as `notDrawn` reads it; whether
  * its file or its HLOD 0 cell draws its placements is their words, read by the verdict on the GPU
  * (`verdict/verdictWgsl.ts`). The doubles are copied bit for bit: the order and the frustum verdict
@@ -62,24 +64,21 @@ function writeKeyRecord(
 
 /** The doubles of an item's record at `at`: its world box, or its world origin when it has none. */
 function writeKeyBounds(packed: Float64Array, at: number, item: BlendGpuItem) {
-  const box = item.bounds
-  if (box) {
-    packed.set(box, at)
-    return
-  }
+  if (readWavedBox(item, packed, at)) return
   const m = item.matrix.elements
   packed[at] = m[12]
   packed[at + 1] = m[13]
   packed[at + 2] = m[14]
 }
 
-/** The flag word of a record: a box, drawn, transmissive, `filed` in a cell file. */
+/** The flag word of a record: a box, drawn, transmissive, `filed` in a cell file, a water moved past its box. */
 function keyFlags(item: BlendGpuItem, filed: boolean) {
   return (
     (item.bounds ? KEY_HAS_BOX : 0) |
     (notDrawn(item) ? 0 : KEY_DRAWN) |
     (item.transmissive ? KEY_TRANSMITS : 0) |
-    (filed ? KEY_FILED : 0)
+    (filed ? KEY_FILED : 0) |
+    (item.water && outgrowsBox(item) ? KEY_OUTGROWS : 0)
   )
 }
 
@@ -136,6 +135,14 @@ export function noteKeyRecord(blendState: WebgpuBlendState, rank: number) {
   if (rank > moved.to) moved.to = rank
 }
 
+/** Every record went stale between two plans. */
+export function noteKeyRecords(blendState: WebgpuBlendState) {
+  const last = blendState.blendGpu.length - 1
+  if (last < 0) return
+  noteKeyRecord(blendState, 0)
+  noteKeyRecord(blendState, last)
+}
+
 /** The slots of the files of `world` (`WorldCells.slotRevision`) stand at `revision`: every record
  *  noted stale when they moved since the records were written and one lies in a file. */
 export function noteFileSlots(
@@ -147,9 +154,7 @@ export function noteFileSlots(
   if (known.world === world && known.revision === revision) return
   known.world = world
   known.revision = revision
-  if (!blendState.keyFiled) return
-  noteKeyRecord(blendState, 0)
-  noteKeyRecord(blendState, blendState.blendGpu.length - 1)
+  if (blendState.keyFiled) noteKeyRecords(blendState)
 }
 
 /** The records noted since the last send, written again from their items with `slots`: their

@@ -12,10 +12,11 @@ import {
   translucentBounceSettings,
 } from '../../../lighting/translucentBounce/settings.ts'
 import { MARK_GI_BINDING } from './markWgsl.ts'
+import { volumeRests } from './rest.ts'
 
 /**
  * The marks a pool runs for the cells' probes (`MarkSurface.markers`): the cells' mark while the volume is made and reads the probe
- * cache, of the pool that holds it: the world's (`'shared'`) or the volume's own (`'own'`), else none.
+ * cache (never at rest, `volumeRests`), of the pool that holds it: the world's (`'shared'`) or the volume's own (`'own'`), else none.
  *
  * WHEN IT RUNS. In the pool's pass (`encodePass`, `encodeDirectLights`), ahead of the update that consumes the marks, and AFTER the visibility passes of
  * this very image (`encodeVis.ts`: `encodeWebgpuVisibilityPasses` — the opaque depth in level 0 and the culling layer's farthest built from the whole
@@ -36,7 +37,9 @@ export function translucentBounceMarkers(
   pool: 'shared' | 'own',
 ): readonly PoolMarker[] {
   const held = rt.gpu.translucentBounce
-  return held?.marks === pool && held.resources ? held.markers : NO_MARKERS
+  return held?.marks === pool && held.resources && !volumeRests(rt, translucentBounceSettings(rt))
+    ? held.markers
+    : NO_MARKERS
 }
 
 /** The mark of the cells' probes (`PoolMarker`), its bind group made again only when the pool's buffers moved. */
