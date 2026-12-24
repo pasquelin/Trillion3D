@@ -12,7 +12,12 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { WATER_BINDINGS, WATER_PARAMS_WORDS, WATER_TILE_PIXELS } from './waterLayout.ts'
 import { waterGroupLayout } from './waterPipelines.ts'
 import { WATER_EXCLUSION_BINDING, type WaterSessionTable } from './waterExclusionTable.ts'
-import { waterTextures, waterTileBuffers, waterViews } from './waterTargetResources.ts'
+import {
+  waterDepthCopy,
+  waterTextures,
+  waterTileBuffers,
+  waterViews,
+} from './waterTargetResources.ts'
 import { waterRuns } from './waterRuns.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
@@ -38,7 +43,8 @@ export interface WaterTargets {
   /** The whole of the depth, which a copy of a depth texture covers (`copySceneDepth`, `handOverDepth`). */
   extent: [number, number]
   sceneColor: GPUTexture
-  sceneDepth: GPUTexture
+  /** The copy of the scene's depth, held while the images copy the scene (`holdDepthCopy`). */
+  sceneDepth: GPUTexture | undefined
   waterDepth: GPUTexture
   mask: GPUTexture
   normals: GPUTexture
@@ -46,7 +52,7 @@ export interface WaterTargets {
   sun: GPUTexture | undefined
   views: {
     sceneColor: GPUTextureView
-    sceneDepth: GPUTextureView
+    sceneDepth: GPUTextureView | undefined
     waterDepth: GPUTextureView
     mask: GPUTextureView
     normals: GPUTextureView
@@ -120,13 +126,14 @@ function createTargets(
   )
   const params = uniformBuffer(device, 'Trillion3D water view', WATER_PARAMS_WORDS * 4)
   const paramWords = new Float32Array(WATER_PARAMS_WORDS)
-  const views = waterViews(textures)
+  const views = { ...waterViews(textures), sceneDepth: undefined }
   return {
     width,
     height,
     factor,
     extent: [width, height],
     ...textures,
+    sceneDepth: undefined,
     views,
     ...tiles,
     params,
@@ -140,11 +147,26 @@ function createTargets(
   } as WaterTargets
 }
 
+/** Has `targets` hold the copy of the scene's depth where the images copy the scene, and give it back where the water reads the scene
+ *  itself (`tiled`), with the groups that name it. Nothing is made while the images go on one way. */
+export function holdDepthCopy(device: GPUDevice, targets: WaterTargets, tiled: boolean) {
+  const held = targets.sceneDepth
+  if (!held === tiled) return
+  if (held) {
+    retire(device, held)
+    if (!targets.scene?.tiled) targets.scene = undefined
+    if (!targets.sceneBefore?.tiled) targets.sceneBefore = undefined
+  }
+  const { width, height, factor } = targets
+  targets.sceneDepth = tiled ? undefined : waterDepthCopy(device, width, height, factor)
+  targets.views.sceneDepth = targets.sceneDepth?.createView()
+}
+
 /** What the water reads behind it: the scene where it was lit (`tiled`), its depth as it is, else its copy. */
 export const behindWater = (
   { views }: WaterTargets,
   { hdr, depth, tiled }: Pick<WaterSceneGroups, 'hdr' | 'depth' | 'tiled'>,
-) => (tiled ? { color: hdr, depth } : { color: views.sceneColor, depth: views.sceneDepth })
+) => (tiled ? { color: hdr, depth } : { color: views.sceneColor, depth: views.sceneDepth! })
 
 /** The shading's water group (`WATER_GROUP`, `waterGroupEntries`) of `targets` over `scene`: the scene behind the water (`behindWater`), its
  *  depth and the refraction mask, and with `exclusions` the volumes' table. */
@@ -153,26 +175,27 @@ export const waterShadeGroup = (
   targets: WaterTargets,
   scene: Pick<WaterSceneGroups, 'hdr' | 'depth' | 'tiled'>,
   exclusions?: GPUTextureView,
-) =>
-  device.createBindGroup({
+) => {
+  const { color, depth } = behindWater(targets, scene)
+  return device.createBindGroup({
     label: 'Trillion3D water shade',
     layout: waterGroupLayout(device, 'shade', !!exclusions),
     entries: [
       { binding: WATER_BINDINGS.params, resource: { buffer: targets.params } },
-      { binding: WATER_BINDINGS.color, resource: behindWater(targets, scene).color },
-      { binding: WATER_BINDINGS.depth, resource: behindWater(targets, scene).depth },
+      { binding: WATER_BINDINGS.color, resource: color },
+      { binding: WATER_BINDINGS.depth, resource: depth },
       { binding: WATER_BINDINGS.mask, resource: targets.views.mask },
       { binding: WATER_BINDINGS.point, resource: postSamplers(device).point },
       ...(exclusions ? [{ binding: WATER_EXCLUSION_BINDING, resource: exclusions }] : []),
     ],
   })
+}
 
 /** `free` of every texture and buffer of `targets`. */
 const freeTargets = (targets: WaterTargets, free: (resource: { destroy(): void }) => void) => {
   const { sceneColor, sceneDepth, waterDepth, mask, normals, specular, sun } = targets
-  for (const resource of [sceneColor, sceneDepth, waterDepth, mask, normals, specular])
-    free(resource)
-  if (sun) free(sun)
+  for (const resource of [sceneColor, sceneDepth, waterDepth, mask, normals, specular, sun])
+    if (resource) free(resource)
   for (const resource of [
     targets.tileMask,
     targets.tileList,

@@ -151,6 +151,50 @@ test('the scene is copied whole where the water does not see it as it was lit, a
   }
 })
 
+test("the copy of the scene's depth is held only while the scene is copied: made once when it starts, given back when it ends", async () => {
+  const session = waterSession()
+  try {
+    await session.backend.prepare()
+    await session.draw(3)
+    const { rt, gpu } = session,
+      own = rt.gpu.hdrView!,
+      other = rt.gpu.hdrTexture!.createView()
+    const copies = () =>
+      gpu.textures.filter(({ label }) => label === 'Trillion3D water scene depth')
+    const view = waterViewOf(rt) as WaterView
+    /** Four images over the two colour targets by turns, the camera crossing the surface or not. */
+    const images = (intersection: WaterView['intersection']) => {
+      view.intersection = intersection
+      for (let image = 0; image < 4; image++) {
+        rt.gpu.hdrView = image & 1 ? other : own
+        const { tiled, targets, scene } = openWaterFrame(
+          rt,
+          rt.gpu.device!,
+          {} as GPUCommandEncoder,
+        )!
+        assert.equal(tiled, intersection !== 'possibly')
+        assert.equal(!targets.sceneDepth, tiled)
+        assert.equal(scene.tiled, tiled)
+        const before = targets.sceneBefore
+        assert.ok(!before || !tiled || before.tiled, 'no group names a copy given back')
+      }
+      rt.gpu.hdrView = own
+    }
+    const { intersection } = view
+    assert.equal(copies().length, 0, 'none where the scene is never copied')
+    for (const made of [1, 2]) {
+      images('possibly')
+      assert.equal(copies().length, made, 'one for the images that copy')
+      images(intersection)
+      assert.equal(copies().length, made)
+    }
+    await session.draw(2)
+    assert.ok(copies().every((copy) => gpu.destroyed.includes(copy as never)))
+  } finally {
+    await session.close()
+  }
+})
+
 test("the tiles' buffers are counted, and given back with the water's other targets; a scene without water holds none", async () => {
   const session = waterSession(),
     dry = waterSession({}, false)
@@ -174,16 +218,20 @@ test("the tiles' buffers are counted, and given back with the water's other targ
     ]
     assert.ok(owned.every((buffer) => named.includes(buffer)))
     const textures = [
-      ...[targets.sceneColor, targets.sceneDepth, targets.waterDepth, targets.mask],
+      ...[targets.sceneColor, targets.waterDepth, targets.mask],
       ...[targets.normals, targets.specular, ...(targets.sun ? [targets.sun] : [])],
     ]
     const texels: Record<string, number> = { rgba16float: 8, r32float: 4, depth32float: 4 }
+    // The copy of the scene's depth, counted ahead: these images copy nothing.
+    assert.equal(targets.sceneDepth, undefined)
     const bytes =
+      targets.sceneColor.width * targets.sceneColor.height * texels.r32float! +
       textures.reduce(
         (sum, t) =>
           sum + t.width * t.height * (texels[t.format] ?? (t.format === 'r8unorm' ? 1 : 4)),
         0,
-      ) + named.reduce((sum, buffer) => sum + buffer.size, 0)
+      ) +
+      named.reduce((sum, buffer) => sum + buffer.size, 0)
     // A buffer a program binds is made a multiple of 16 bytes: the most each can pass its count.
     const past = bytes - waterBytes(rt, width, height)
     assert.ok(

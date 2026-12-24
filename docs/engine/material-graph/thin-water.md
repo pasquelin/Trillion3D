@@ -43,6 +43,7 @@ its depth where they are, is shaded in `sceneColor`, and is laid back. Same imag
 Past three quarters of the view's tiles (`WATER_WHOLE_QUARTERS`) a draw is one triangle over the view: a tile costs
 its 64 pixels, some 16 helper pixels on its diagonal and 6 vertices. Whole copies stay without the depth prepass, with the copy at
 half size, with the fog behind the water, and for a camera the surface may cross (clouds laid on the copy).
+The texture of the copied depth lives only while the scene is copied (`holdDepthCopy`).
 `tileMask`, `tileList`, `tileGrown`, `tileDraws` and `tileDispatch` (`WaterTargets`) are the one list of water tiles.
 
 Refraction: the bent ray is followed under the surface on the depth copy (`waterWayWgsl.ts`),

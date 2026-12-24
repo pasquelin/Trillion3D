@@ -41,7 +41,7 @@ const SCENE_COPY = frameRecord(clearedColourTarget(WATER_COPY_PASS)),
 export function encodeSceneDepth(f: WaterFrame) {
   const pipeline = f.stages.depthCopy.pipeline.get()
   if (f.tiled || !pipeline) return 0
-  SCENE_COPY.target.view = f.targets.views.sceneDepth
+  SCENE_COPY.target.view = f.targets.views.sceneDepth!
   const pass = f.encoder.beginRenderPass(SCENE_COPY.descriptor)
   pass.setViewport(0, 0, f.copyWidth, f.copyHeight, 0, 1)
   pass.setPipeline(pipeline)
@@ -54,8 +54,7 @@ export function encodeSceneDepth(f: WaterFrame) {
 /** The scene's colour, over the image or over the listed tiles alone; none where the water reads the scene
  *  itself (`tiled`). Returns the draws encoded. */
 export function encodeColourCopy(f: WaterFrame) {
-  const { stages, targets } = f
-  const { tiledCopy } = f
+  const { stages, targets, tiledCopy } = f
   const pipeline = (tiledCopy ? stages.colorTiled : stages.color).pipeline.get()
   if (f.tiled || !pipeline) return 0
   const copy = tiledCopy ? TILED_COPY : SCENE_COPY
@@ -86,7 +85,7 @@ export function encodeFogBehindWater(f: WaterFrame) {
   deferred.fogBehindWater(
     f.encoder,
     targets.views.sceneColor,
-    targets.views.sceneDepth,
+    targets.views.sceneDepth!,
     f.copyWidth,
     f.copyHeight,
   )
@@ -109,7 +108,7 @@ export function encodeCloudsBehindWater(f: WaterFrame) {
     return 0
   held.behindWater(
     targets.views.sceneColor,
-    targets.views.sceneDepth,
+    targets.views.sceneDepth!,
     f.copyWidth,
     f.copyHeight,
     targets.factor,

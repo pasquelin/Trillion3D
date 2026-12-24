@@ -8,6 +8,7 @@ import {
 } from '../waterLayout.ts'
 import {
   behindWater,
+  holdDepthCopy,
   waterShadeGroup,
   type WaterSceneGroups,
   type WaterTargets,
@@ -72,6 +73,7 @@ export function waterSceneGroups(
   depth: GPUTextureView,
   tiled: boolean,
 ): WaterSceneGroups {
+  holdDepthCopy(device, targets, tiled)
   const { scene: last, sceneBefore: before, views } = targets
   if (last && holds(last, hdr, depth, tiled)) return last
   targets.sceneBefore = last
