@@ -3,6 +3,7 @@ import { FLAT_INDEX_WGSL } from '../../gpu/dispatch/grid.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { wpoGraphWgsl } from '../../visibility/shader/wpoGraphWgsl.ts'
 import { SURFACE_MOTION_WGSL, VELOCITY_INPUT_BINDINGS } from './nearestSurfaceWgsl.ts'
+import { WATER_AT, WATER_PARAMS_WORDS } from '../../modules/water/engine.ts'
 import { PAGE_OF_WGSL } from './pageIdWgsl.ts'
 import {
   HAIR_NODE_DATA_WORDS,
@@ -28,18 +29,21 @@ export const HAIR_VELOCITY_BINDINGS = {
 export const GRASS_VELOCITY_BINDING = 6
 
 /** The bindings of the water's velocity entries, in group 1: the other depth, and the list of the tiles that hold water with its
- *  count (the second word of its draw), which the entry over the tiles reads. */
-export const WATER_VELOCITY_BINDINGS = { depth: 0, tiles: 1, args: 2 } as const
+ *  count (the second word of its draw), which the entry over the tiles reads; the water's uniform, whose
+ *  `filters.w` says that its depth holds the scene's about its tiles alone. */
+export const WATER_VELOCITY_BINDINGS = { depth: 0, tiles: 1, args: 2, view: 3 } as const
 
 /** The thin water's velocity, over the view and over the listed tiles, a workgroup each. */
 const WATER_VELOCITY_TEXT = `@group(1) @binding(${WATER_VELOCITY_BINDINGS.depth}) var waterDepth:texture_depth_2d;
 @group(1) @binding(${WATER_VELOCITY_BINDINGS.tiles}) var<storage,read> waterTiles:array<u32>;
 @group(1) @binding(${WATER_VELOCITY_BINDINGS.args}) var<storage,read> waterTileArgs:array<u32>;
+@group(1) @binding(${WATER_VELOCITY_BINDINGS.view}) var<uniform> waterView:array<vec4u,${WATER_PARAMS_WORDS / 4}>;
 fn storeWaterVelocity(p:vec2i){
  if(any(p>=vec2i(view.render.xy))){return;}
  let other=textureLoad(waterDepth,p,0);
  let own=textureLoad(depth,p,0);
- if(other==own){return;}
+ // Away from the tiles the water's depth is the far plane, or water the scene hides: neither covers the texel.
+ if(other==own||(other<own&&waterView[${WATER_AT.filters / 4}].w!=0u)){return;}
  textureStore(vectorOut,p,vec4u(encodeOwnVector(cameraOnlyMotion(screenOfTexel(p),max(other,own)),false),0u,0u,0u));
 }
 @compute @workgroup_size(${TEXEL_TILE},${TEXEL_TILE})
@@ -63,7 +67,7 @@ fn waterTileVelocity(@builtin(workgroup_id) group:vec3u,@builtin(num_workgroups)
  * depth of field, the motion blur — each do it with their own rule. One depth load, one identifier load and one reprojection per texel. With
  * `wpo`, the vertices of a surface whose offset is a motion are placed where the offset puts them now and before (`pagePosition`,
  * `pagePreviousPosition`). `waterVelocity` is its second entry: where the thin water is nearer than the surface the texel shows
- * (`group(1)`: the depth of the other of the two, the scene's before the water or the water's, the nearer being the water's), the texel's
+ * (`group(1)`: the depth of the other of the two, the scene's before the water or the water's, the nearer being the water's, but the farther water of an image drawn over the tiles alone, which the scene hides), the texel's
  * vector is the camera's alone at the water's depth, its flags none — the water's own velocity (`thinWaterVelocityOutputPass`); `waterTileVelocity`
  * is the same over the tiles the water's passes listed (`WaterVelocityTiles`).
  * `hairVelocity` and `hairVelocityOfSamples` are its third, one a mode of `hairVelocityType`: where the strands cover

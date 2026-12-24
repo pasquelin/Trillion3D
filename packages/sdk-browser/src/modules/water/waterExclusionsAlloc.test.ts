@@ -61,7 +61,7 @@ test('the groups of the variant that cuts the water are one record the groups of
   })
   const targets = waterTargetsOf(rt, device)
   const view = targets.views.sceneColor
-  const scene = waterSceneGroups(device, targets, view, targets.views.waterDepth, false)
+  const scene = waterSceneGroups(device, targets, view, targets.views.waterDepth, false, 1)
   const first = waterExclusionsOf(rt, device, targets, scene)
   const { table, shade } = first
   assert.ok(table && shade, 'the table alone and the shading')
