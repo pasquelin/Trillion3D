@@ -33,7 +33,7 @@ import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
  * return is an arrival whatever the word they were written with says. `leads`: the parent slot each placement follows on the GPU
  * (`../../../placement/compose/gpuCompose.ts`), -1 for none — it takes no CPU pose while the parent
  * moves — sized by `follow` itself, since a link may come before `ensure`; per slot, `leadMoved`
- * the `settle` frame its parent last moved at, `leadMoving` 1 once its followers were made moving, `leadCasts` whether any of them casts a shadow (`slotCasts`).
+ * the `settle` frame its parent last moved at, `leadMoving` 1 once its followers were made moving, `leadCasts` how they cast (`slotCast`).
  */
 export function createMobilityState() {
   return {
@@ -42,6 +42,8 @@ export function createMobilityState() {
     lastMoved: new Uint32Array(0),
     /** The moves of the shadow casters since the state was made: another count, and a shadow moved, whether or not a cache holds it. */
     moves: 0,
+    /** The moves of those that pin their shadows to the cache (`MOBILITY_CACHE_STATIC`): a shadow moved only where no cache holds it. */
+    pinnedMoves: 0,
     frame: 0,
     movingList: [] as number[],
     changed: createChangedRuns(),
@@ -78,21 +80,34 @@ export function createMobilityState() {
 
 export type MobilityState = ReturnType<typeof createMobilityState>
 
-/** What `leadCasts` holds of a parent slot: not weighed since a follower came, left or changed how it casts; or whether one casts. */
+/** What `leadCasts` holds of a parent slot: not weighed since a follower came, left or changed how it casts; or whether one casts,
+ *  and none but to the cache it pins its shadows to. */
 const UNWEIGHED = 0,
   CASTS = 1,
-  CASTS_NOTHING = 2
+  CASTS_NOTHING = 2,
+  CASTS_PINNED = 3
 
-/** Whether a follower of parent slot `lead`, among `ranks`, casts a shadow: weighed once, then held till `unweighSlot`. */
-export function slotCasts(s: MobilityState, lead: number, ranks: readonly number[]) {
-  if (s.leadCasts[lead] === UNWEIGHED) {
-    const casts = (rank: number) => s.leads[rank] === lead && !(s.words[rank] & MOBILITY_SHADOWLESS)
-    s.leadCasts[lead] = ranks.some(casts) ? CASTS : CASTS_NOTHING
+/** The followers of parent slot `lead`, among `ranks`, weighed: how they cast. */
+function weighSlot(s: MobilityState, lead: number, ranks: readonly number[]) {
+  let pinned = false
+  for (const rank of ranks) {
+    if (s.leads[rank] !== lead || s.words[rank] & MOBILITY_SHADOWLESS) continue
+    if (!(s.words[rank] & MOBILITY_CACHE_STATIC)) return CASTS
+    pinned = true
   }
-  return s.leadCasts[lead] === CASTS
+  return pinned ? CASTS_PINNED : CASTS_NOTHING
 }
 
-/** Placement `rank` joins or leaves the slot it follows, or changes how it casts: the slot is weighed again (`slotCasts`). */
+/** How the followers of parent slot `lead`, among `ranks`, cast, as one placement's word says it (`countMove`): weighed once, then held till
+ *  `unweighSlot`. */
+export function slotCast(s: MobilityState, lead: number, ranks: readonly number[]) {
+  if (s.leadCasts[lead] === UNWEIGHED) s.leadCasts[lead] = weighSlot(s, lead, ranks)
+  const cast = s.leadCasts[lead]
+  if (cast === CASTS) return 0
+  return cast === CASTS_PINNED ? MOBILITY_CACHE_STATIC : MOBILITY_SHADOWLESS
+}
+
+/** Placement `rank` joins or leaves the slot it follows, or changes how it casts: the slot is weighed again (`slotCast`). */
 export function unweighSlot(s: MobilityState, rank: number) {
   const lead = rank < s.leads.length ? s.leads[rank] : -1
   if (lead >= 0) s.leadCasts[lead] = UNWEIGHED

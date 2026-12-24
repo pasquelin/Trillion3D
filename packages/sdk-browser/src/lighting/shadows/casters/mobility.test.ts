@@ -193,13 +193,26 @@ test('each move of a caster is counted, whatever caches its shadow; a shadowless
   assert.equal(mobility.casterMoves, 3)
 })
 
-// Mutant: a deformed caster left out where its object pins its shadows (`invalidateRank` returning before the count), red.
-test('a caster pinned to the static cache counts its moves, and stays out of the dynamic layer', () => {
+// Mutants, each red: a pinned caster's moves counted with the others; not counted at all; those of a slot whose followers are all pinned counted
+// with the others.
+test('the moves of a caster pinned to the static cache are counted apart, and it stays out of the dynamic layer', () => {
   const mobility = createShadowMobility()
-  mobility.ensure(1, () => new Float64Array(16))
-  mobility.writeRoots(() => {}, { castFlags: () => MOBILITY_CACHE_STATIC })
+  const origin = new Float64Array(16)
+  mobility.ensure(2, () => origin)
+  const cast = [MOBILITY_CACHE_STATIC, MOBILITY_CACHE_STATIC]
+  const write = () => mobility.writeRoots(() => {}, { castFlags: (rank) => cast[rank] })
+  write()
   assert.equal(mobility.invalidate(0), false)
-  assert.equal(mobility.casterMoves, 1, 'no cache holds its shadow where the shadow cache is off')
+  mobility.move(0, origin, true)
+  mobility.follow(0, 0)
+  mobility.follow(1, 0)
+  mobility.moveLead(0, [0, 1])
+  assert.deepEqual([mobility.casterMoves, mobility.pinnedMoves], [0, 3])
+  cast[1] = 0
+  mobility.touch(1)
+  write()
+  mobility.moveLead(0, [0, 1])
+  assert.deepEqual([mobility.casterMoves, mobility.pinnedMoves], [1, 3], 'one is free')
 })
 
 // Mutants, each red: a slot's move always counted; the slot weighed once and for ever (`unweighSlot` doing nothing).
