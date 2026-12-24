@@ -203,6 +203,8 @@ fn waterMet(e:WaterEye,bent:vec3f,own:WaterBehind)->WaterMet{
  var sight=vec2f(0.0);
  var lost=vec2f(0.0);
 ${pyramid ? ' var looked=false;\n' : ''} var hidden=false;
+ // One edge is judged at the most: the reads stay bounded behind however many thin things.
+ var judged=false;
  var to=before/e.straight;
  for(var left=u32(water.refraction.y);left>0u;left--){
   let aim=waterHeld(e.uv,waterBend(ray,to));
@@ -214,7 +216,9 @@ ${pyramid ? WATER_LOOK_TEXT : ''}  let next=select(to,along+(to-along)/count,cou
   let near=WATER_NEAR*(way.depth-way.surface);
   let none=!any(read.weights!=vec4f(0.0));
   let thick=max((next-along)*dot(water.depthRow.xyz,way.toward),near);
-  if(!none&&!hidden&&past>near&&past<=${EDGE_NEAR}.0*thick){
+  if(judged&&!none&&!hidden&&past>near&&past<=thick){return WaterMet(read,way.offset,way.toward);}
+  if(!judged&&!none&&!hidden&&past>near&&past<=${EDGE_NEAR}.0*thick){
+   judged=true;
    let edge=waterEdge(e,ray,WaterMet(read,way.offset,way.toward),vec2f(along,next),mix(last,next,before/(before+past)),past);
    if(waterShows(edge)){return edge;}
   }

@@ -31,7 +31,8 @@ function stretches(image: Shown, y: number, part: number) {
 const rowOf = (images: readonly Shown[], y: number, from: readonly number[]) =>
   images.map((image, i) => {
     const columns = Array.from({ length: from.at(-1)! - from[0]! + 6 }, (_, k) => from[0]! - 2 + k)
-    return `${i ? 'wet' : 'dry'} ${columns.map((x) => pixelOf(image, x, y).join('/')).join(' ')}`
+    const inside = columns.filter((x) => x >= 0 && x < CANVAS[0])
+    return `${i ? 'wet' : 'dry'} ${inside.map((x) => pixelOf(image, x, y).join('/')).join(' ')}`
   })
 
 test('a pole planted in thin water is shown once, its upper part never copied in the water', async () => {
