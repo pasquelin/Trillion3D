@@ -166,8 +166,8 @@ function placeWaters(
   }
 }
 
-/** Writes the ripples into words, at `R`: the slide, and the rest levels of the water they lie on, each with how far
- *  its crests reach from it — the few waters `held` gives a place (`placeWaters`). */
+/** Writes the ripples of the waters of `items` (`writeHeldRipples`), the few the view of `cam` gives a place in `held`
+ *  (`placeWaters`). */
 export function writeRipples(
   out: Float32Array,
   R: RipplePlaces,
@@ -176,10 +176,21 @@ export function writeRipples(
   held: RippleWaters,
   cam: Pick<EngineCamera, 'eye' | 'planes'>,
 ) {
+  placeWaters(held, items, cam)
+  writeHeldRipples(out, R, ripples, held)
+}
+
+/** Writes the ripples into words, at `R`: the slide, and the rest levels of the waters `held` gives a place, each with how
+ *  far its crests reach from it. */
+export function writeHeldRipples(
+  out: Float32Array,
+  R: RipplePlaces,
+  ripples: Ripples,
+  held: RippleWaters,
+) {
   writeRippleSlide(out, R.rippleSlide, ripples)
   out[R.ripplePerMetre] = 1 / ripples.tile
   out[R.rippleStrength] = ripples.strength
-  placeWaters(held, items, cam)
   // No height lies under a reach below zero from any level.
   for (let k = 0; k < RIPPLE_WATERS; k++) {
     const empty = held.reaches[k]! < 0

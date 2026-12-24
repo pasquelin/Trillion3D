@@ -22,6 +22,11 @@ import { IRRADIANCE_PROBE_SIDE } from '../../../../../sdk-core/src/bounce/viewPr
  * same atlas, each probe a square of them.
  */
 
+/** The most a ray's intensity may be held to: the composite quantises it to a whole number, so a larger bound would only coarsen the step. */
+const MAX_RAY_INTENSITY_CEILING = 100000
+/** The intensity a probe's ray is held to under the setting `viewProbeMaxRayIntensity`, before the view's pre-exposure. */
+export const maxRayIntensity = (setting: number) => Math.min(setting, MAX_RAY_INTENSITY_CEILING)
+
 /** The largest tile, in pixels, the atlas is cut at. */
 const MAX_TILE = 64
 
