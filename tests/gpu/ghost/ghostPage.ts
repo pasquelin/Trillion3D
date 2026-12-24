@@ -196,7 +196,7 @@ async function readChart(
   const normal = dressed.motions[MOTIONS[0]]!
   const final = normal.at(normal.seconds)
   const rest = { size, final, step: 1000 / plan[0]!.cadence, preset }
-  const cases = askedCases(casesOf(plan, dressed), only)
+  const cases = askedCases(casesOf(plan, dressed), only, regime.name)
   const { law, signature, black, quality, presence } = await beforePlays(
     chart,
     dressed,
