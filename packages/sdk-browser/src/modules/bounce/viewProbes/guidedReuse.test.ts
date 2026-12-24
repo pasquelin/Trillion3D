@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { LIGHT, PDF, RAYS, asked, guidedProbe } from './guidedRays.fixture.ts'
 import { spatialFilterShader } from './spatialWgsl.ts'
-import { SIDE, stillProbes, type Hit } from './stillProbes.fixture.ts'
+import { SIDE, spread, stillProbes, type Hit } from './stillProbes.fixture.ts'
 
 const probe = guidedProbe(PDF, 1e6)
 
@@ -24,23 +24,33 @@ test('every texel a guided probe asks counts as gathered at every image, at zero
 /** Probabilities that ask every texel: a bright patch, a dim floor. */
 const EVERY = Array.from({ length: RAYS }, (_, t) => (t % SIDE >= 5 && t < 3 * SIDE ? 4 : 0.05))
 /** The end of each lane of a probe of thirty-two guided rays, its light the texel's it is drawn in, its hit `end`. */
-const guidedTrace = (end: Omit<Hit, 'light' | 'word'>) => {
-  const { spGuidedRay, spRayNone, spRayCoord, spRayLevel } = guidedProbe(EVERY, 1e6)
+const guidedTrace = (ofTexel: (t: number) => Hit, pdf = EVERY) => {
+  const { spGuidedRay, spRayNone, spRayCoord, spRayLevel } = guidedProbe(pdf, 1e6)
   return (lane: number, image: number, p: number): Hit => {
     const word = spGuidedRay(lane, 32, (0.5 + 0.6180339887 * (image * 9 + p)) % 1)
     if (spRayNone(word)) return { light: 0, distance: 0, word }
     const [x, y] = spRayCoord(word).map((k) => (spRayLevel(word) === 1 ? k : k >> 1))
-    return { light: LIGHT[y! * SIDE + x!]!, word, ...end }
+    return { ...ofTexel(y! * SIDE + x!), word }
   }
 }
+/** The end `end` with the texel's light of `LIGHT`. */
+const lit =
+  (end: Omit<Hit, 'light' | 'word'>) =>
+  (t: number): Hit => ({ light: LIGHT[t]!, ...end })
 const mean = (values: readonly number[]) => values.reduce((a, b) => a + b, 0) / values.length
 
 test('reused and guided together hold, over a still view, the light of the texels’ own rays', () => {
   const held = (period: number) => {
     const images: number[] = []
-    stillProbes(guidedTrace({ distance: 3 })).run(period, 200, (image, texels) => {
-      if (image >= 40) images.push(mean(texels.map((texel) => texel[0]!)))
-    })
+    const still = stillProbes(guidedTrace(lit({ distance: 3 })), undefined, { guided: true })
+    still.run(
+      period,
+      200,
+      (image, texels) => {
+        if (image >= 40) images.push(mean(texels.map((texel) => texel[0]!)))
+      },
+      5,
+    )
     return mean(images)
   }
   const own = mean(LIGHT)
@@ -50,8 +60,42 @@ test('reused and guided together hold, over a still view, the light of the texel
   }
 })
 
+test('a small near lamp before a dim far wall gives the light of its own rays, guided, reused or both, through the filter’s three passes', () => {
+  const LAMP = 3 * SIDE + 3
+  const bright = (t: number): Hit => ({
+    light: t === LAMP ? 20 : 0.1,
+    distance: t === LAMP ? 1.2 : 6,
+  })
+  // The importance leads the rays to the lamp and to the four texels its light spread into.
+  const pdf = Array.from({ length: RAYS }, (_, t) =>
+    [LAMP, LAMP + 1, LAMP - 1, LAMP + SIDE, LAMP - SIDE].includes(t) ? 6 : 0.6,
+  )
+  const seen = (period: number, guided: boolean) => {
+    const images: number[] = []
+    const trace = guided ? guidedTrace(bright, pdf) : bright
+    stillProbes(trace, spread, { guided, passes: 3 }).run(
+      period,
+      60,
+      (image, texels) => {
+        if (image >= 12) images.push(mean(texels.map((texel) => texel[0]!)))
+      },
+      3,
+    )
+    return mean(images)
+  }
+  const off = seen(1, false)
+  for (const [period, guided] of [
+    [10, false],
+    [1, true],
+    [4, true],
+  ] as const) {
+    const light = seen(period, guided)
+    assert.ok(Math.abs(light / off - 1) < 0.08, `${period}, ${guided}: ${light} for ${off}`)
+  }
+})
+
 test('a texel no guided ray fell in opens no occlusion: a corner of hits at 0.3 m reads 0.3 in every texel', () => {
-  stillProbes(guidedTrace({ distance: 0.3 })).run(4, 6, (image, texels, ao) => {
+  stillProbes(guidedTrace(lit({ distance: 0.3 }))).run(4, 6, (image, texels, ao) => {
     assert.ok(
       texels.some((texel) => texel[3] === 1),
       'some texels are asked and take no ray',
@@ -61,13 +105,13 @@ test('a texel no guided ray fell in opens no occlusion: a corner of hits at 0.3 
 })
 
 test('guided rays that all meet what moves say the whole probe moves', () => {
-  const still = stillProbes(guidedTrace({ distance: 3, moving: true }))
+  const still = stillProbes(guidedTrace(lit({ distance: 3, moving: true })))
   still.run(4, 6, () =>
     still.moving.forEach((share) => assert.ok(share > 0.9, `${share} of the light moves`)),
   )
 })
 
-test('the filter weighs a guided probe’s neighbours alike in a texel no ray fell in, and an empty neighbour by the texel’s own hit', () => {
+test('a guided probe’s texel no ray fell in and its neighbour weigh each other both ways by the one hit they name', () => {
   const kept = { texel: [0, 0, 0, 0] }
   const { spGatherNeighbour } = shaderRun<{
     spGatherNeighbour: (...args: unknown[]) => { light: number[] }
@@ -83,7 +127,7 @@ test('the filter weighs a guided probe’s neighbours alike in a texel no ray fe
   }
   const NONE = -2
   assert.equal(weight(1, NONE), 1)
-  assert.equal(weight(8, NONE), 1, 'a lit neighbour no less than an empty one')
+  assert.ok(weight(8, NONE) < 0.1, 'by the one hit the two name, whichever names it')
   assert.ok(weight(1, 30) > 0.9 && weight(1, 30) < 1, 'by the hit of the texel itself')
   assert.ok(weight(8, 30) < 0.1, 'a near hit seen from aside, as before')
 })
