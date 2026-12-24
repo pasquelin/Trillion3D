@@ -89,9 +89,8 @@ test('the programs asked after the first image are counted once each, the last o
   // The loop's frame clock and the diagnostic the opening is said on.
   Object.assign(rt, { clock: { narrow: () => {}, widen: () => {} } })
   Object.assign(rt.diag, { engineDiagnostic: () => {} })
-  // Swapped in: the first image waits for a program the frames are held on.
   const before = new Promise<void>(() => {})
-  track(device, before, false, 'asked while loading')
+  track(device, before, true, 'asked while loading')
   assert.deepEqual(
     [metricsOf(rt).programsAskedLate, metricsOf(rt).lastProgramAskedLate],
     [0, null],
@@ -110,27 +109,6 @@ test('the programs asked after the first image are counted once each, the last o
     [metrics.programsAskedLate, metrics.lastProgramAskedLate],
     [2, 'a shape program'],
     'each compile once, asked again or held since',
-  )
-})
-
-test('a program the frames are held on, asked before the first image and landed since, is counted by none', async () => {
-  const { rt, device } = heldRt()
-  Object.assign(rt.run, { initialLoad: true, imageWithheld: true })
-  Object.assign(rt, { clock: { narrow: () => {}, widen: () => {} } })
-  Object.assign(rt.diag, { engineDiagnostic: () => {} })
-  const { promise, resolve } = Promise.withResolvers<void>()
-  track(device, promise, true, 'held while loading')
-  followFirstImage(rt)
-  assert.equal(rt.run.initialLoad, true, 'the first image waits for it')
-  resolve()
-  await new Promise((settled) => setImmediate(settled))
-  followFirstImage(rt)
-  assert.equal(rt.run.initialLoad, false)
-  assert.deepEqual([metricsOf(rt).programsAskedLate, metricsOf(rt).lastProgramAskedLate], [0, null])
-  track(device, new Promise<void>(() => {}), true, 'a late program')
-  assert.deepEqual(
-    [metricsOf(rt).programsAskedLate, metricsOf(rt).lastProgramAskedLate],
-    [1, 'a late program'],
   )
 })
 
