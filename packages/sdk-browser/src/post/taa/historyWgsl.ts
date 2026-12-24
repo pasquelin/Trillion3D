@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { safeRcp } from '../../../../math/src/wgsl/reals.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
-import { FULL_PRECISION, HALF_PRECISION, type Precision } from './colorSpaceWgsl.ts'
+import { HALF_PRECISION, type Precision } from './colorSpaceWgsl.ts'
 import {
   TEMPORAL_DEFAULTS,
   type TemporalValues,
