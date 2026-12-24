@@ -1,4 +1,4 @@
-import { newProbeInputs, type ProbeInputs } from '../../render/probeInputs.ts'
+import { newProbeInputs, type ProbeInputs } from './probeInputs.ts'
 import type { BounceFrameMetrics } from '../../../../../sdk-core/src/contracts/shadowMetrics.ts'
 import type { MarkSurface } from '../../../lighting/bounce/pool/marks.ts'
 import type { GpuBounceProbes, ViewProbeStage } from '../../../modules/bounce/engine.ts'

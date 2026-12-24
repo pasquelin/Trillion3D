@@ -5,8 +5,7 @@ import { unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
 import { SP_HITS } from '../../bounce/screen/commonWgsl.ts'
 import type { ViewProbeResources } from '../../../modules/bounce/engine.ts'
-import { headerBinding } from '../../../modules/bounce/viewProbes/resources.ts'
-import type { ViewProbeGeometry } from '../../bounce/screen/viewProbeLayout.ts'
+import { headerBinding, type ViewProbeGeometry } from '../../bounce/screen/viewProbeLayout.ts'
 import {
   bindBuffer,
   gpuLineSink,
