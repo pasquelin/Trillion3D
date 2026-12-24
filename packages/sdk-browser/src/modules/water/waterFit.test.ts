@@ -88,7 +88,7 @@ test('the water is drawn on a device of 16, 26 and 48 sampled textures a stage, 
         waterModule(device, exclusion, ripples),
         full,
         true,
-        true,
+        () => true,
         world,
       ).prepare()
       // The pass's own programs, its code's since they left the blend program (`PassSlotCode.ask`).
@@ -138,7 +138,7 @@ test('every water pipeline fits every rung of the grant ladder, its object shado
         const module = device.createShaderModule({ code: '' })
         const world = { exclusion: true, objectShadow }
         await assert.doesNotReject(
-          async () => createWaterPipelines(device, module, full, true, true, world).prepare(),
+          async () => createWaterPipelines(device, module, full, true, () => true, world).prepare(),
           where,
         )
         await assert.doesNotReject(async () => waterScenePipelines(device).prepare(), where)
