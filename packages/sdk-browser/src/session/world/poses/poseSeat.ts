@@ -17,6 +17,7 @@ import {
   sendSlotMoves,
   type SlotMoves,
 } from './poseSlots.ts'
+import { noteDrawn } from './drawnFrom.ts'
 
 /** A sprite's row, rewritten at every write (`spriteRow`). */
 const spriteScratch = new Float64Array(16)
@@ -102,6 +103,7 @@ export function writeSeat(
     const moves = followEverySlot(state.slots, mesh, shown)
     if (handed) sendHanded(state, mesh, seat, handed, moves)
     else holdMoves(state.heldMoves, mesh, moves)
+    if (seat.batch.rows && seat.row >= 0) noteDrawn(state, mesh, shown)
   } else if (handed) sendHanded(state, mesh, seat, handed, IN_PLACE)
   writeRows(state, mesh, seat, shown)
   writeMoves(state, mesh)
@@ -148,6 +150,11 @@ export function writeMoves(state: PoseState, mesh: Mesh, from = 0, to = Infinity
     else writeRows(state, mesh, moves[k], false)
 }
 
+/** The matrix the row of `mesh`, no instanced mesh, holds as it stands: its world, or a sprite's row
+ *  (`spriteRow`), read before the next call. */
+export const rowMatrix = (mesh: Mesh): ArrayLike<number> =>
+  mesh.primitive === 'sprite' ? spriteRow(mesh.matrixWorld.elements) : mesh.matrixWorld.elements
+
 /** Writes `mesh`'s world matrix — a sprite's row (`spriteRow`), an instanced mesh's placements
  *  (`writeInstances`) — and flags into the rows of `seat`: whether they are shown, how it casts
  *  (`nodeCasting`) and the distance it is drawn within (`seatMaxDrawDistance`). */
@@ -156,10 +163,8 @@ function writeRows(state: PoseState, mesh: Mesh, seat: Seat, shown: boolean) {
     return writeInstances(state, mesh, seat, shown, 0, mesh.instanceMatrix.count - 1)
   const rows = seat.batch.rows
   if (!rows || seat.row < 0) return
-  const world = mesh.matrixWorld.elements
-  const matrix = mesh.primitive === 'sprite' ? spriteRow(world) : world
   const switches = offsetSwitchesOf(mesh)
-  writePlacementRow(rows, seat.row, matrix, shown, nodeCasting(mesh, switches))
+  writePlacementRow(rows, seat.row, rowMatrix(mesh), shown, nodeCasting(mesh, switches))
   seatMaxDrawDistance(rows, seat.row, switches.maxDrawDistance, false)
   touchRows(state, seat.batch, seat.row, seat.row)
 }

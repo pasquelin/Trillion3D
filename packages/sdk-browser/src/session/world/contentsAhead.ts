@@ -22,7 +22,7 @@ export type WorldContents = ReturnType<typeof contentsOn>
 /** What is read of them before their code arrives: no session is open. */
 type Before = Pick<
   WorldContents,
-  | ('moved' | 'changed' | 'entered' | 'left' | 'instances' | 'restyle' | 'stale' | 'writeValues')
+  | ('moved' | 'changed' | 'entered' | 'instances' | 'restyle' | 'stale' | 'writeValues')
   | ('seat' | 'handOver' | 'seatEpoch' | 'seats' | 'handing' | 'waitsOnHandOver')
   | ('joining' | 'joined' | 'repaintPending' | 'repainted' | 'leftBehind' | 'modelDrawn')
   | (
@@ -111,7 +111,7 @@ function beforeCode(ahead: Ahead): Before {
     changed: members.changed,
     entered: members.entered,
     // A seat writes its row as its mesh stands, and every model's dress is read once listed.
-    ...{ left: nothing, moved: nothing, instances: nothing, restyle: nothing, seat: nothing },
+    ...{ moved: nothing, instances: nothing, restyle: nothing, seat: nothing },
     stale: (mesh: Mesh) => readAgain(held, mesh),
     writeValues: () => false,
     handOver: () => (applyHeld(held), false),
