@@ -33,4 +33,7 @@ test('probes that gather more texels than they trace rays are all traced: a reus
   const at = (viewProbeGatherScale: number) =>
     viewProbeSettings({ viewProbeAmortizedTracing: true, viewProbeGatherScale }).tracePeriod
   assert.deepEqual([0.5, 1, 1.4, 1.5, 2].map(at), [4, 4, 4, 1, 1])
+  // The gather held to the tracing's own sixteen a side: as many texels as rays.
+  const wide = { viewProbeAmortizedTracing: true, viewProbeQuality: 4, viewProbeGatherScale: 2 }
+  assert.equal(viewProbeSettings(wide).tracePeriod, 4)
 })

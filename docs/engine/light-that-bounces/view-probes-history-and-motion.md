@@ -227,5 +227,6 @@ are other programs where it is on (`KernelShape.amortized`).
   advance so that a probe meets each of them once in as many periods (`turnOf`): by the image's index
   alone, a period of four gave a probe two directions of eight for ever. A view at rest is drawn for
   one period more, so that its last probes take a change in (`viewProbesSettling`). Probes that gather
-  more texels than they trace rays (`viewProbeGatherScale` from 1.5) are all traced at every image: a
-  reused ray copies one texel, and would leave the others out.
+  more texels than they trace rays are all traced at every image: a reused ray copies one texel, and
+  would leave the others out. That is `viewProbeGatherScale` from 1.5, unless the tracing already takes
+  the sixteen rays a side the gather is held to (`viewProbeQuality: 4`).
