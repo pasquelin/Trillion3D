@@ -127,9 +127,13 @@ test('water whose code never arrives holds the first image a bounded time', asyn
     arriving = false
     session.backend.render(cameraAt(0.1, 5))
     assert.equal(run.initialLoad, true)
-    const later = performance.now() + 5000 // the bound of the waits (`firstImageWaits.ts`)
-    t.mock.method(performance, 'now', () => later)
-    session.backend.render(cameraAt(0.1, 5))
+    let now = performance.now()
+    t.mock.method(performance, 'now', () => now)
+    // The bound of the waits, five seconds, an image every tenth of one (`firstImageWaits.ts`).
+    for (let image = 0; image <= 50; image++) {
+      now += 100
+      session.backend.render(cameraAt(0.1, 5))
+    }
     assert.equal(run.initialLoad, false, 'shown without the water')
   })
 })
