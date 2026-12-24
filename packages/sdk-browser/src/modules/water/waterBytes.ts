@@ -1,8 +1,9 @@
 import { texelBytesOf, textureBytesOf } from '../../gpu/core/textureBytes.ts'
+import { bindableBytes } from '../../gpu/core/storageBuffer.ts'
 import { DEPTH_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
-import { RIPPLE_TEXTURE } from './ripples/layout.ts'
+import { RIPPLE_LAYOUT, RIPPLE_TEXTURE } from './ripples/layout.ts'
 import { waterSeparates, waterWanted } from './waterTargets.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
@@ -16,25 +17,26 @@ import {
 } from './waterLayout.ts'
 import { WATER_BED_FORMAT } from './passes/waterBedMotionWgsl.ts'
 
-/** What the images of the fine ripples weigh, with their levels. */
-const RIPPLE_BYTES = textureBytesOf(RIPPLE_TEXTURE)!
+/** What the images of the fine ripples weigh, with their levels, and the uniform that says where they lie. */
+const RIPPLE_BYTES = textureBytesOf(RIPPLE_TEXTURE)! + RIPPLE_LAYOUT.words * 4
+/** What the tiles' buffers weigh whatever the size: the arguments of the draw, those of the dispatch and the count (`waterTileBuffers`). */
+const TILE_ARGUMENT_BYTES = bindableBytes(16) + bindableBytes(12) + bindableBytes(4)
 
-/**
- * WHAT THE THIN WATER'S TARGETS COST (`WaterTargets`), counted with the frame's extras
- * (`frameExtraBytes`) where the plan holds a water the settings draw: the copy of the scene's colour and
- * depth at `1 / thinWaterRefractionDownsample` of the render size, the water's depth, the
- * refraction mask, the water's surface (normal and reflectance), the separated sun where the programs keep it, the tile mask, list and arguments, and
- * the uniform, the ripples' images where `thinWaterRipples` draws them, and the normals kept for the bed's motion once it is drawn (`WaterBed`),
- * with the own vectors of what moved under the water (`WaterMovers`). The caustics' map is counted with its view
- * (`viewStateBytes`). Zero without water.
- */
-export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number) {
-  if (!waterWanted(rt)) return 0
-  const factor = readThinWaterSetting(rt, 'thinWaterRefractionDownsample')
+/** What the bed's motion keeps once an image drew it (`WaterBed`), for `texels`: the water's normals of two images, and the own vectors
+ *  of what moved under it (`WaterMovers`) once something did. */
+function bedBytes(rt: WebgpuPagesRuntime, texels: number) {
+  const bed = rt.blendState.waterTargets?.bed
+  if (!bed) return 0
+  return (bed.movers.texture.width > 1 ? 3 : 2) * texels * texelBytesOf(WATER_BED_FORMAT)!
+}
+
+/** What targets of `width` × `height` weigh (`WaterTargets`): the copy of the scene's colour and depth at `1 / factor` of that size, the
+ *  water's depth, the refraction mask, the water's surface (normal and reflectance), the sun apart where `separate`, the tiles' buffers
+ *  and the uniform. */
+function targetBytes(width: number, height: number, factor: number, separate: boolean) {
   const copy = ceilDiv(width, factor) * ceilDiv(height, factor),
     full = width * height,
     tiles = ceilDiv(width, WATER_TILE_PIXELS) * ceilDiv(height, WATER_TILE_PIXELS)
-  const bed = rt.blendState.waterTargets?.bed
   const texel = (format: GPUTextureFormat) => texelBytesOf(format)!
   return (
     copy * (texel(HDR_FORMAT) + texel(WATER_DEPTH_FORMAT)) +
@@ -43,12 +45,30 @@ export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number
         texel(WATER_MASK_FORMAT) +
         texel(WATER_NORMALS_FORMAT) +
         texel(WATER_SPECULAR_FORMAT) +
-        (waterSeparates(rt) ? texel(WATER_SUN_FORMAT) : 0)) +
-    ceilDiv(tiles, 32) * 4 +
-    tiles * 4 +
-    16 +
-    WATER_PARAMS_WORDS * 4 +
+        (separate ? texel(WATER_SUN_FORMAT) : 0)) +
+    bindableBytes(ceilDiv(tiles, 32) * 4) +
+    bindableBytes(tiles * 4) +
+    TILE_ARGUMENT_BYTES +
+    WATER_PARAMS_WORDS * 4
+  )
+}
+
+/**
+ * WHAT THE THIN WATER'S TARGETS COST, counted with the frame's extras (`frameExtraBytes`): where the plan holds a water the settings
+ * draw, the targets of a frame allocated at `width` × `height` (`FrameSize.renderWidth`), with the ripples where `thinWaterRipples`
+ * draws them and what the bed's motion keeps; zero where it holds none. What is still kept a second for a water that left (`followWater`) is asked of no budget: the
+ * device's ledger counts it live, which the funding reads beside what a frame asks (`fundFrameTargets`). The caustics' map is counted with its view (`viewStateBytes`).
+ */
+export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number) {
+  if (!waterWanted(rt)) return 0
+  return (
+    targetBytes(
+      width,
+      height,
+      readThinWaterSetting(rt, 'thinWaterRefractionDownsample'),
+      waterSeparates(rt),
+    ) +
     (readThinWaterSetting(rt, 'thinWaterRipples') ? RIPPLE_BYTES : 0) +
-    (bed ? (bed.movers.texture.width > 1 ? 3 : 2) * full * texel(WATER_BED_FORMAT) : 0)
+    bedBytes(rt, width * height)
   )
 }
