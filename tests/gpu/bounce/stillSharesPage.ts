@@ -9,6 +9,7 @@ import { lampWorld, wallRegions } from '../frame/referenceTruth.ts'
 import { computeReadback } from '../../kit/device/computeReadback.ts'
 import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smallFloat.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
+import type { WebgpuPagesRuntime as Runtime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { DRAWN, grainOf, KERNEL, pairsOf } from './stillBounceUnderJitterPage.ts'
 
 const AMORTIZED = { viewProbeAmortizedTracing: true }
@@ -38,39 +39,47 @@ const SHARES = {
 const WARM = 80
 const READ = 160
 
-/** The world opened with the probes' settings `options` and drawn still. */
-async function drawnWith(options: object) {
+/** The world opened with the probes' settings `options` and drawn still: `warm` images, then `read` of them, each given to `seen` once its
+ *  probes hold a light. Whether the view was held, before the images and after. */
+export async function drawnStill(
+  options: object,
+  { warm, read }: { warm: number; read: number },
+  seen: (reading: Awaited<ReturnType<typeof heldReading>>, runtime: Runtime) => Promise<unknown>,
+) {
   const lit = await openWorld(undefined, lampWorld(true), options)
-  const { steadyHeld, device, engine, pipeline } = await heldReading(lit, KERNEL)
-  const { far } = wallRegions()
-  const pairs = pairsOf(far)
-  const reading = { inputs: [] as GPUTextureView[], words: 'u32' as const }
+  const reading = await heldReading(lit, KERNEL)
   const reader = await lit.world.diagnostic.time.open({ drawStill: true })
-  const lights: number[] = [],
-    grains: number[] = []
-  for (let frame = 0, shown = 0; shown < WARM + READ && frame < 4 * (WARM + READ); frame++) {
+  for (let frame = 0, shown = 0; shown < warm + read && frame < 4 * (warm + read); frame++) {
     lit.world.render()
-    await engine.flush({ image: false })
-    if (!DRAWN.has(lit.frames.at(-1)!.shown ?? '') || ++shown <= WARM) continue
-    const { viewProbes } = lit.runtime()!.gpu
-    if (!viewProbes?.indirect) continue
-    reading.inputs = [viewProbes.indirect]
-    const words = (await computeReadback(
-      device,
-      pipeline,
-      W * H * 4,
-      [W / 8, H / 8],
-      reading,
-    )) as number[]
-    lights.push(mean(far.map((p) => (words[p] ? mean(unpackLightWord(words[p]!)) : 0))))
-    grains.push(grainOf(words, pairs))
+    await reading.engine.flush({ image: false })
+    if (!DRAWN.has(lit.frames.at(-1)!.shown ?? '') || ++shown <= warm) continue
+    const runtime = lit.runtime()!
+    if (runtime.gpu.viewProbes?.indirect) await seen(reading, runtime)
   }
   reader.close()
   const stillHeld = await held(lit.world)
   lit.close()
+  return reading.steadyHeld && stillHeld
+}
+
+/** The light and the grain of the far wall over the frames read of the probes under `options`. */
+async function drawnWith(options: object) {
+  const { far } = wallRegions()
+  const pairs = pairsOf(far)
+  const lights: number[] = [],
+    grains: number[] = []
+  const still = await drawnStill(options, { warm: WARM, read: READ }, async (reading, rt) => {
+    const { device, pipeline } = reading
+    const words = (await computeReadback(device, pipeline, W * H * 4, [W / 8, H / 8], {
+      inputs: [rt.gpu.viewProbes!.indirect!],
+      words: 'u32',
+    })) as number[]
+    lights.push(mean(far.map((p) => (words[p] ? mean(unpackLightWord(words[p]!)) : 0))))
+    grains.push(grainOf(words, pairs))
+  })
   const half = lights.length >> 1
   return {
-    held: steadyHeld && stillHeld,
+    held: still,
     frames: lights.length,
     light: mean(lights),
     grain: mean(grains),
