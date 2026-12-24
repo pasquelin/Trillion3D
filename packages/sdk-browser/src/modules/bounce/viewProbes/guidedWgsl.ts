@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 
 /** The share of a probe's guided rays drawn evenly over the directions its pixels ask: the defensive half of the mixture, which
  *  holds a ray's weight under `1 / (share · rays)` times the directions asked, however dark the light makes them. */
-export const GUIDED_EVEN_SHARE = 0.25
+const GUIDED_EVEN_SHARE = 0.25
 
 /** What a guided ray's word (`SP_HITS`) carries in the fifteen bits above those of its texel: its weight, a half float with no sign and nine
  *  bits of mantissa, in bits 17 to 30 (`spRayWeight`; none, a ray of the texel's own share, weighs one), and whether the texel of its lane is
