@@ -1,4 +1,4 @@
-import { endHeldFlight, endLeftFlights } from './flightsLeft.ts'
+import { endUnwantedFlight, endLeftFlights } from './flightsLeft.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { sampleWebgpuFrame } from './signature.ts'
 import { CPU_STEP } from '../../diagnostic/time/stage/cpuStepTable.ts'
@@ -128,9 +128,9 @@ const drawnVerdict = ({ run }: WebgpuPagesRuntime, swapped: boolean) =>
  *  holds is this frame. Nor is one held while targets are made aside: the frame that swaps them in
  *  is drawn; nor while the device's verdict on targets made at once is in flight: refused, the next
  *  is drawn at another size; nor while the targets are kept for a display that moves: its exact size
- *  is drawn once it rests; nor while a view beside is `flying`, or where its own flight ends (`flightsLeft.ts`): a view may be held on it. */
-const isStillFrame = (rt: WebgpuPagesRuntime, flying: boolean) =>
-  !flying && !asidePending(rt) && !madePending(rt.gpu) && !displayOwed(rt) && !endHeldFlight(rt)
+ *  is drawn once it rests; nor while a view beside is awaited (`flights`, `endLeftFlights`). */
+const isStillFrame = (rt: WebgpuPagesRuntime, flights: boolean) =>
+  !flights && !asidePending(rt) && !madePending(rt.gpu) && !displayOwed(rt)
 
 /**
  * A frame whose targets the device has not granted (`targetGrant.ts`) would be drawn without
@@ -156,7 +156,7 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { run } = rt,
     awaited = frameTargetsAwaited(rt),
     answered = !deviceAnswering(rt)
-  const flying = endLeftFlights(rt)
+  const flights = endLeftFlights(rt)
   run.stillImage = false
   if ((answered && !awaited) || rt.capture.capturing) {
     const { unsettled, established, because } = holdDecision(rt)
@@ -177,7 +177,7 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // never forced: the hold draws it for its term (`capturing`), as with no measurement.
   if (drawsForced(rt) && answered && !awaited)
     return drawImage(rt, drawnVerdict(rt, false), BECAUSE.forced, 0)
-  run.frameHeld = answered && isStillFrame(rt, flying)
+  run.frameHeld = answered && isStillFrame(rt, flights)
   run.presentFrom = NaN // no image of this tick waits for a slot: a later render presents its own
   const verdict = !answered
     ? VERDICT.heldOnAnswer
@@ -193,7 +193,7 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
     noteHeldEmpty(rt)
     rt.timing.gpuTiming?.skippedAnswering()
     if (rt.diag.traceEnabled) traceHeldOnAnswer(rt, verdict)
-  }
+  } else endUnwantedFlight(rt)
   recordHeld(rt, verdict)
   // Whether this held frame is an image of the view's number is `advanceImageNumber`'s rule (`imageNumber.ts`), applied by the frame entry.
   // An image waiting for its slot goes on the canvas there, never earlier (`slot.ts`).

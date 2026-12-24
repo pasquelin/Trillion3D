@@ -648,10 +648,10 @@ export async function createBouncePool(
       asked.budgeted &&= asked.discard
       kit.waits.viewDrawn(view, moved, turned)
     },
-    /** The view `view` is released, or its host draws it no more (`endLeftFlights`): what it did keeps no other view's light waiting. */
+    /** The view `view` is let go (`frame/loop/flightsLeft.ts`): what it did keeps no other view's light waiting. */
     viewLeft: kit.waits.viewLeft,
-    /** Whether the light of a move or a turn of `view` that it wants is not settled. */
-    viewMoves: (view: object) => !kit.frozen && kit.waits.flies(view),
+    /** Whether `view` waits for a light it wants of this pool (`PoolWaits.awaited`): none comes of a frozen cache. */
+    viewAwaited: (view: object) => !kit.frozen && kit.waits.awaited(view),
     /** The image in hand wants the pool's light, the cache `frozen` or running: said by each image that would encode a pass. */
     freeze(frozen: boolean) {
       kit.frozen = frozen

@@ -186,12 +186,12 @@ export function createPoolWaits(asked: Asked) {
       s.drawn.wants = true
       if (moves(s.drawn)) waiting.add(s.drawn)
     },
-    /** `view` is let go, or its host draws it no more: it keeps no other view's light waiting. */
+    /** `view` is let go (`endFlight`): it keeps no other view's light waiting. */
     viewLeft: (view: object) => leave(waiting, unread, views.get(view)),
-    /** Whether the light of a move or a turn of `view`, that it wants, is not settled. */
-    flies(view: object) {
+    /** Whether `view` waits for a light that it wants: its move, its turn, its cells, or the statistics that will tell of them. */
+    awaited(view: object) {
       const it = views.get(view)
-      return !!it && it.wants && waiting.has(it) && moves(it)
+      return !!it && it.wants && (waiting.has(it) || unread.has(it))
     },
     /** The view the image in hand is drawn for, none where none was named. */
     get drawn() {

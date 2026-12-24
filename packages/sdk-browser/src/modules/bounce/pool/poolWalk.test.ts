@@ -82,7 +82,9 @@ async function walk(seed: number, runs: number) {
   }
   /** The host draws `view` no more: past a few images, its flight is over. */
   const away = (view: Walker) => {
-    if (++view.gone === LEFT_AFTER + 1) for (const { pool } of pools) pool.viewLeft(view.key)
+    if (++view.gone <= LEFT_AFTER) return
+    // As the loop lets it go (`flightsLeft.ts`): where a pool awaits it, whatever it waits for.
+    for (const { pool } of pools) if (pool.viewAwaited(view.key)) pool.viewLeft(view.key)
   }
   /** An image of the loop: each view that is due or does not hold is drawn, then the statistics old enough land. */
   const step = async (how: () => WalkImage) => {

@@ -1,3 +1,5 @@
+import { endFlight } from '../../loop/flightsLeft.ts'
+import { viewKey } from './viewKey.ts'
 import type { ViewCamera } from '../../../camera/world.ts'
 import { viewTargetBytes } from './gpu.ts'
 import type { ViewFrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
@@ -191,6 +193,8 @@ export async function removeWebgpuView(rt: WebgpuPagesRuntime, view: WebgpuView)
   const at = rt.views.persistent.indexOf(view)
   if (at < 0) return
   rt.views.persistent.splice(at, 1)
+  // Drawn no more from now on, whenever its targets go: no view waits for its light.
+  endFlight(rt, viewKey(view.gpu))
   await releaseSettledCapture(rt, view)
 }
 
