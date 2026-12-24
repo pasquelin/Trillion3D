@@ -147,6 +147,7 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
   state.reshaping = reshape
   state.growList = 0
   state.growVisible = 0
+  state.makingVisible = visible > resources.visibleCap ? visible : 0
   // Held as the cut's growth till its tables are in place or refused: no root is appended meanwhile
   // (`appendRoots`, `startGrownCut`). Settled once they are made or refused, never at a frame: a
   // join that lands waits for it (`cutAhead`), the entry that puts them in place taking its roots,
@@ -160,6 +161,7 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
   const settle = () => {
     state.growing = undefined
     state.reshaping = undefined
+    state.makingVisible = 0
     // What it made is the cut's own now, or freed.
     resources.beside.bytes = 0
     recutMain(resources.owner, state)

@@ -113,6 +113,27 @@ test('the programs asked after the first image are counted once each, the last o
   )
 })
 
+test('a program the frames are held on, asked before the first image and landed since, is counted by none', async () => {
+  const { rt, device } = heldRt()
+  Object.assign(rt.run, { initialLoad: true, imageWithheld: true })
+  Object.assign(rt, { clock: { narrow: () => {}, widen: () => {} } })
+  Object.assign(rt.diag, { engineDiagnostic: () => {} })
+  const { promise, resolve } = Promise.withResolvers<void>()
+  track(device, promise, true, 'held while loading')
+  followFirstImage(rt)
+  assert.equal(rt.run.initialLoad, true, 'the first image waits for it')
+  resolve()
+  await new Promise((settled) => setImmediate(settled))
+  followFirstImage(rt)
+  assert.equal(rt.run.initialLoad, false)
+  assert.deepEqual([metricsOf(rt).programsAskedLate, metricsOf(rt).lastProgramAskedLate], [0, null])
+  track(device, new Promise<void>(() => {}), true, 'a late program')
+  assert.deepEqual(
+    [metricsOf(rt).programsAskedLate, metricsOf(rt).lastProgramAskedLate],
+    [1, 'a late program'],
+  )
+})
+
 test('a program its caller swaps in is asked while the view loads, started once the first image is shown', () => {
   const { rt, device } = heldRt()
   Object.assign(rt.run, { initialLoad: true, imageWithheld: true })

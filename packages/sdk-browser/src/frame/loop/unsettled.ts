@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { shadowsUnsettled } from '../backend/state/lights.ts'
 import { shadowsOn } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
-import { slotsArriving, slotsSettling } from '../slots/run.ts'
+import { slotsSettling } from '../slots/run.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
 import { keepsLitImage, reflectionsSettling } from '../../lighting/reflections/frame.ts'
@@ -13,7 +13,6 @@ import { texturesVerifying } from '../../modules/virtualTextures/hearing/engine.
 import { exposureAdapting, exposureChanged } from '../../post/exposure/frame.ts'
 import { finishMoving } from '../../post/finish/frame.ts'
 import { worldTimeMoved } from '../../materials/graph/clocks.ts'
-import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { ALL_ASKS, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
 import { litByLamps, litProbes } from '../prepare/lit.ts'
@@ -65,9 +64,7 @@ function runMask(rt: WebgpuPagesRuntime) {
   if (capture.capturePending) mask |= BIT.capturePending
   if (timing.frameEncoder) mask |= BIT.frameEncoder
   // The image's GPU cut has not been read back yet: its counts are still on their way.
-  // Read, it may have asked a longer list of visible clusters than it drew into: the next cut, on
-  // that list, draws the image whole.
-  if (!run.gpuMetricsReady || run.gpuSelection?.short) mask |= BIT.metricsPending
+  if (!run.gpuMetricsReady) mask |= BIT.metricsPending
   // A cut taken under other poses or another camera: the next readback may still ask pages. Its lists themselves may
   // move with the view still: the occlusion verdicts wander under the jitter, the image unchanged,
   // and the pages a still cut asks are waited for by `cutPending` and `residencyBusy`.
@@ -195,23 +192,17 @@ export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
  * while the session opened — a terrain whose material's program compiles seconds — joins the
  * session after its opening, outside the image until its classes compiled (`classGate.ts`), and its
  * first image would show the sky's ground where it stands.
- * So is a cut over the roots that joined not read back yet, whose list may be too short for them
- * (`GpuSelection.unread`, `short`), the code of a pass the image wants (`slotsArriving`: thin water
- * was missing over its bed) and the programs the frames are held on.
  * What the session's first image waits for (`firstImage.ts`): the streaming of the cells
- * completed and what the scene held joined. The fields of the meshes made at run time, textures, shadows, the finer pages and the
+ * completed and what the scene held joined; then, once and for a bounded time, what draws the
+ * loaded view whole (`firstImageWaits.ts`). The fields of the meshes made at run time, textures, shadows, the finer pages and the
  * temporal histories refine an image already shown, and wait for nothing here: a world of blocks showed nothing for 7 s while its
  * fields built (`../../lighting/distanceField/runtime/sessionFields.ts`).
  */
 export function viewLoading(rt: WebgpuPagesRuntime) {
-  const cut = rt.run.gpuSelection,
-    world = cut?.world
+  const world = rt.run.gpuSelection?.world
   return (
     ((runMask(rt) | loadMask(rt)) & LOADING) !== 0 ||
     (!!world && !world.shown) ||
-    cut?.unread === true ||
-    slotsArriving(rt) ||
-    pipelinesCompiling(rt.gpu.device) ||
     rt.context.arriving?.(bandOne(rt)) === true
   )
 }
