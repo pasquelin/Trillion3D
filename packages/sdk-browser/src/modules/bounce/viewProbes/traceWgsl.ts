@@ -351,11 +351,14 @@ const spScreenTraceBlock = (lanes: MarchLanes, hierarchical: boolean) =>
 const REUSE_ASKED = ` let stands=probePixels[index];
  let reuse=spReuseOf(index,probe,vec2u(stands&0xffffu,stands>>16u),spProbeTile(index,stands));
 `
+/** The end word of a ray's own trace: none where it was not marched. */
+const TRACED_END =
+  'select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES))'
 /** The light and the end a ray's lane writes: those its trace found, or, where its probe may reuse, those `spReusedOr` gives it. */
 const TRACED_ENDS = ` textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(seen.radiance,noise)),0u,0u,0u));
- textureStore(hitOut,vec2i(at),vec4u(select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES)),0u,0u,0u));
+ textureStore(hitOut,vec2i(at),vec4u(${TRACED_END},0u,0u,0u));
 `
-const REUSED_ENDS = ` let answer=spReusedOr(reuse,t,seen.radiance,select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES)));
+const REUSED_ENDS = ` let answer=spReusedOr(reuse,t,seen.radiance,${TRACED_END});
  textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(answer.light,noise)),0u,0u,0u));
  textureStore(hitOut,vec2i(at),vec4u(answer.hit,0u,0u,0u));
 `

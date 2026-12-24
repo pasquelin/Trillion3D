@@ -1269,7 +1269,7 @@ export type ViewProbeSettings = LevelKnobs & {
   gatherResolution: number
   /** The passes of the spatial filter: none where it is off or its kernel is. */
   spatialFilterPasses: number
-  /** The frames a pixel's light is held over at most, scaled by the update speed. */
+  /** The frames a pixel's history holds at most, scaled by the update speed. */
   maxFramesAccumulated: number
   /** Whether the near occlusion is searched and applied. */
   occlusion: boolean
