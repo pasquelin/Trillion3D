@@ -57,7 +57,7 @@ for (const heightFog of [false, true])
     })
     meshStageKernel(
       device,
-      { side: 8, samples: [4, 2], heightFog, light },
+      { side: 8, samples: [4, 2], heightFog, light, amortized: false },
       { traceScene: { layout } as never },
     )
     assert.equal(layouts.length, 2, 'the compaction and the trace')

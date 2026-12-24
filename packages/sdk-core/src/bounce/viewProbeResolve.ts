@@ -255,10 +255,12 @@ function switchesOf(
 
 /** The share of the probes an image traces (`tracePeriod`: none of it in the exact reference) and the frames a pixel's history holds at the update
  *  speed's `speed`. The period is held to them: a probe is traced at once while a pixel of its holds fewer images than the period, which a longer
- *  one would make every probe, at every image. */
-function sharesOf(values: ViewProbeValues, casts: boolean, speed: number) {
+ *  one would make every probe, at every image. Every probe is traced where it gathers more texels than it traces rays (`gathers`): a ray of
+ *  a probe that reuses reads one texel, so three of every four, or more, would be left out. */
+function sharesOf(values: ViewProbeValues, casts: boolean, speed: number, gathers: boolean) {
   const maxFramesAccumulated = Math.max(1, Math.round(values.viewProbeMaxFramesAccumulated * speed))
-  const amortized = casts && !values.viewProbeExactMode && values.viewProbeAmortizedTracing
+  const amortized =
+    casts && !values.viewProbeExactMode && !gathers && values.viewProbeAmortizedTracing
   return {
     maxFramesAccumulated,
     tracePeriod: amortized
@@ -322,7 +324,7 @@ export function resolveViewProbes(
       values.viewProbeSpatialFilter && values.viewProbeSpatialFilterKernel > 0
         ? values.viewProbeSpatialFilterPasses
         : 0,
-    ...sharesOf(values, casts, speed),
+    ...sharesOf(values, casts, speed, gatherResolution > tracingResolution),
     probeCache: values.viewProbeCache && casts,
     cache: resolveProbeCache(values, rows, light),
     occlusion,

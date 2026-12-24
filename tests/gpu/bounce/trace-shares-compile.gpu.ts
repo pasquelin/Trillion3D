@@ -64,8 +64,8 @@ test('every kernel the probes’ shares change, and the update of one validity t
     entries: ['resolve'],
   }
   const { adapter, verdicts, uncaptured } = await compiled([...probes, oneTap])
-  // Four kernels of the amortized trace, with the extra occlusion or not, a level.
-  assert.equal(verdicts.length, LEVELS.length * (4 + 4) + 1)
+  // Five kernels of the amortized trace, with the extra occlusion or not, a level.
+  assert.equal(verdicts.length, LEVELS.length * (5 + 5) + 1)
   for (const { name, errors } of verdicts) assert.deepEqual(errors, [], name)
   assert.deepEqual(uncaptured, [])
   console.log(JSON.stringify({ adapter, programs: verdicts.length }))

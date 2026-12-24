@@ -1,6 +1,7 @@
 import { withoutBindings } from '../../../gpu/core/computeBindings.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { wgslBlock, type WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
+import { rayNoiseTexel } from './reuseWgsl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { ditherLight, packLight } from '../../../gpu/core/smallFloatWgsl.ts'
@@ -278,9 +279,14 @@ fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32,a
 
 /** The scene stage, a thread a listed ray: its texel and where the screen left it read, its radiance and end written. `traceFar` is the
  *  probe cache's answer to the rays the traced stage left (`SP_FAR_PENDING`): the rays whose word carries the mark, alone. */
-const traceSceneStage = (fog: boolean, light: LightAtlasFormat, filterableMip: boolean) =>
+const traceSceneStage = (
+  fog: boolean,
+  light: LightAtlasFormat,
+  filterableMip: boolean,
+  amortized: boolean,
+) =>
   wgslBlock(
-    `SP_TRACE_SCENE(${fog},${light},${filterableMip})`,
+    `SP_TRACE_SCENE(${fog},${light},${filterableMip}${amortized ? ',amortized' : ''})`,
     [
       spListedRays(C.sceneRays),
       SP_RAY_CONE,
@@ -306,7 +312,7 @@ fn traceScene(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) g
  if((textureLoad(hitIo,texel).r&SP_MESH_HIT)!=0u){return;}
  let t=ray.at%SP_TRACE;
  let index=spIndexOf(ray.atlas);
- let scene=spSceneRay(ray.probe,spRayDirection(ray.atlas,t,index),spHitDistance(textureLoad(hitIo,texel).r),spRayNoiseTexel(index,t),spRayCone(ray.atlas,t),spCacheDither(index),ray.atlas);
+ let scene=spSceneRay(ray.probe,spRayDirection(ray.atlas,t,index),spHitDistance(textureLoad(hitIo,texel).r),${rayNoiseTexel(amortized)},spRayCone(ray.atlas,t),spCacheDither(index),ray.atlas);
  textureStore(radianceOut,texel,vec4u(spTraceLight(scene.radiance,texel),0u,0u,0u));
  textureStore(hitIo,texel,vec4u(scene.word,0u,0u,0u));
 }
@@ -336,6 +342,8 @@ export const traceSceneShader = (
   light: LightAtlasFormat = WORD_LIGHT_FORMAT,
   /** Whether the field's coarse mip is read through the hardware's filter (`spMarchWgsl`). */
   filterableMip: boolean,
+  /** Whether a probe is traced once in a period of images (`rayNoiseTexel`). */
+  amortized = false,
 ) =>
   wgslProgram(
     `${spParams(C.params)}
@@ -348,7 +356,7 @@ ${wgslConsts({ SP_TRACE: side })}`,
       spProbeRecords(C.info, C.normal, true),
       spCacheRead(C.cacheFinal, C.cacheRaw, C.cacheSky, 'private', light),
       spRays(C.ray, C.pixels, C.blue, true),
-      traceSceneStage(fog, light, filterableMip),
+      traceSceneStage(fog, light, filterableMip, amortized),
       ...extra,
     ],
   )
