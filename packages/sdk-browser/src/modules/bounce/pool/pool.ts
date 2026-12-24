@@ -1,4 +1,5 @@
 import { createPoolChanges } from './poolChanges.ts'
+import { createSeriesOwners } from './poolOwners.ts'
 import { ceilDiv, workgroupCount } from '../../../../../math/src/scalar/integers.ts'
 import type { BounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import type { TranslucentMarkSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
@@ -307,7 +308,7 @@ function createPoolStats(device: GPUDevice) {
 function createPoolParams(device: GPUDevice, buffer: GPUBuffer, adaptive: boolean) {
   const { u: words, f: floats } = wordViews(new ArrayBuffer(POOL_PARAMS_BYTES))
   const P = POOL_PARAMS.at
-  return (work: PoolWork, full: boolean, inputsMoved: boolean) => {
+  return (work: PoolWork, full: boolean, inputsMoved: boolean, viewTurned: boolean) => {
     const limits = poolLimits(work.probesPerFrame, full, work.queueProbes)
     words[P.room] = limits.room
     words[P.keep] = work.keepFrames
@@ -317,6 +318,7 @@ function createPoolParams(device: GPUDevice, buffer: GPUBuffer, adaptive: boolea
     words[P.markDownsample + 1] = work.interpolateDownsample
     words[P.adaptive] = adaptive ? 1 : 0
     words[P.inputsMoved] = inputsMoved ? 1 : 0
+    words[P.viewTurned] = viewTurned ? 1 : 0
     floats[P.distances] = work.downsampleSq
     floats[P.distances + 1] = work.supersampleSq
     writeChanged(device, buffer, words, 0, POOL_PARAMS.words)
@@ -416,13 +418,22 @@ interface PoolKit {
   /** The count of statistics read (`PoolStats.reads`) from which the pass that kept the change's frame is counted: the series stays open
    *  till it is. */
   restartRead: number
+  /** Whether the cache is frozen (`viewProbeCacheUpdate` off): no pass takes what is asked. */
+  frozen: boolean
+  /** The views the open series keeps awake. */
+  readonly owners: ReturnType<typeof createSeriesOwners>
 }
 
-/** Whether the series is open (`BouncePool.working`): a restart not yet encoded, a pass that took a restart or inputs that moved whose
- *  statistics are not read yet (`restartRead`) — inputs asked and never encoded, a frozen cache's, open nothing —, or probes that hold nothing or still refine (`refreshing`: owing a trace
+/** Whether the series is open (`BouncePool.working`): a restart or inputs that moved not yet encoded — an image dropped, or one that could
+ *  not decide its hits' shading —, but for a frozen cache's inputs, which no pass will take; a pass that took either whose statistics are
+ *  not read yet (`restartRead`); or probes that hold nothing or still refine (`refreshing`: owing a trace
  *  of the first round or of the second since the last change or move). */
-const poolWorking = ({ changes, restartRead, stats }: PoolKit) =>
-  changes.asked.restart || stats.reads < restartRead || stats.unfilled > 0 || stats.refreshing > 0
+const poolWorking = ({ changes, frozen, restartRead, stats }: PoolKit) =>
+  changes.asked.restart ||
+  (changes.asked.inputs && !frozen) ||
+  stats.reads < restartRead ||
+  stats.unfilled > 0 ||
+  stats.refreshing > 0
 
 /** The pool's work in the bounce pass (`BouncePool.dispatch`). */
 function dispatchPool(
@@ -432,9 +443,11 @@ function dispatchPool(
   surface: MarkSurface | undefined,
 ) {
   const change = kit.changes.take()
-  kit.writeParams(work, change.discard, change.inputs)
+  kit.writeParams(work, change.discard, change.inputs, change.turned)
   // The series stays open till this pass's statistics are read: the probes it traces again are counted then.
-  if (change.restart || change.inputs) kit.restartRead = kit.stats.reads + kit.ring.held()
+  const read = kit.stats.reads + kit.ring.held()
+  if (change.restart || change.inputs) kit.restartRead = read
+  kit.owners.encoded(read)
   const mark = () => {
     if (!surface) return
     const { surfaceMarks } = kit
@@ -493,6 +506,8 @@ async function createPoolKit(
     // The first pass has no history: it is a full update.
     changes: createPoolChanges(),
     restartRead: 0,
+    frozen: false,
+    owners: createSeriesOwners(stats),
   }
 }
 
@@ -506,8 +521,9 @@ function poolPasses(kit: PoolKit) {
     clear(encoder: GPUCommandEncoder) {
       kit.staging = ring.take()
       encoder.clearBuffer(buffers.marks)
-      commitOnSubmit(encoder, kit.changes.submitted)
-      onSettled(encoder, kit.changes.dropped)
+      const flight = kit.changes.flight()
+      commitOnSubmit(encoder, flight.submitted)
+      onSettled(encoder, flight.settled)
     },
     /**
      * The pool's work in the bounce pass: the indirection cleared, the cells the image reads marked (from the view probes' points where `surface`
@@ -571,19 +587,37 @@ export async function createBouncePool(
     get working() {
       return poolWorking(kit)
     },
+    /** Whether the series is open and `view` (`viewKey`) waits for it (`createSeriesOwners`): a probe that holds nothing keeps every view. */
+    workingFor: (view: object) =>
+      poolWorking(kit) && (stats.unfilled > 0 || kit.owners.waits(view)),
     /** The lights changed: the next pass keeps its frame as the frame of the change; the series is open till every probe is traced since. */
     restart() {
       kit.changes.asked.restart = true
+      kit.owners.worldChanged()
     },
     /** What the probes' traces read moved, with no restart said — the surface atlas following what landed, a field built, a page of
-     *  geometry, a material, the world's time, the view the traces are cut for —: the next pass traces every probe again, twice (`judgeMoves`). */
+     *  geometry, a material, the world's time —: the next pass traces every probe again, twice (`judgeMoves`). */
     inputsMoved() {
       kit.changes.asked.inputs = true
+      kit.owners.worldChanged()
+    },
+    /** The view `view` (`viewKey`) is drawn, told at each image, before what moved: `moved`, its eye since its own last image — the
+     *  traces are cut for it, so the next pass traces every probe again, for that view alone to wait for —; `turned`, what it frames,
+     *  about its eye: nothing is traced again, and the probes it read before are kept as any probe nothing reads (`readAtRest`). */
+    viewDrawn(view: object, moved: boolean, turned: boolean) {
+      kit.owners.viewDrawn(view, poolWorking(kit), moved || turned)
+      kit.changes.asked.inputs ||= moved
+      kit.changes.asked.turned ||= turned
+    },
+    /** The cache is frozen, or runs again: read by each image that would encode a pass. */
+    freeze(frozen: boolean) {
+      kit.frozen = frozen
     },
     /** The cache the probes hold is discarded (the maps were made again, or the lighting changed by a great deal): the next pass is a full
      *  update, which also restarts the series. */
     discard() {
       kit.changes.asked.restart = kit.changes.asked.discard = true
+      kit.owners.worldChanged()
     },
     /** Whether the next pass is a full update (`discard`): known before it, as the block of its queue (`work.queueProbes`) follows it. */
     get full() {

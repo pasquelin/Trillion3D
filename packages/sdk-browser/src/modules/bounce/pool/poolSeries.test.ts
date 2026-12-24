@@ -46,8 +46,6 @@ async function poolImages() {
 test('inputs that moved keep the series open till the statistics of their pass are read', async () => {
   const { pool, image } = await poolImages()
   for (let k = 0; k < 4; k++) await image()
-  // Asked, and encoded in the same image (`followProbeInputs`, before the bounce's pass): asked alone opens nothing — a frozen cache
-  // never encodes what it is asked.
   pool.inputsMoved()
   const pending = image()
   assert.equal(pool.working, true, 'encoded, its statistics not read yet: open')
@@ -66,5 +64,40 @@ test('what a pass took is asked again where its encoder is dropped, never once i
   assert.equal(pool.full, false, 'submitted: taken')
   dropSubmitted(encode())
   assert.equal(pool.full, false, 'a later drop asks nothing a submitted pass took')
+  pool.dispose()
+})
+
+// Mutant: `asked.inputs` left out of `poolWorking`, red on the drop: a view held after an image that never ran keeps the old light.
+test('inputs asked and not encoded keep the series open, but for a frozen cache, which will encode none', async () => {
+  const { pool, image, encode } = await poolImages()
+  for (let k = 0; k < 4; k++) await image()
+  assert.equal(pool.working, false)
+  pool.inputsMoved()
+  assert.equal(pool.working, true, 'asked')
+  pool.freeze(true)
+  assert.equal(pool.working, false, 'frozen')
+  pool.freeze(false)
+  dropSubmitted(encode())
+  await image()
+  await image()
+  pool.inputsMoved()
+  dropSubmitted(encode())
+  assert.equal(pool.working, true, 'its image dropped: asked again')
+  pool.dispose()
+})
+
+// Mutant: a view's move told as the world's (`viewDrawn` calling `worldChanged`), red: the view held beside it is drawn for nothing.
+test('a view that moves keeps itself awake, and no view beside it', async () => {
+  const { pool, image } = await poolImages()
+  const main = {},
+    placed = {}
+  pool.viewDrawn(main, true, true)
+  await image()
+  await image()
+  assert.equal(pool.working, false)
+  pool.viewDrawn(main, true, false)
+  assert.deepEqual([pool.workingFor(main), pool.workingFor(placed)], [true, false])
+  pool.inputsMoved()
+  assert.deepEqual([pool.workingFor(main), pool.workingFor(placed)], [true, true], 'the world')
   pool.dispose()
 })

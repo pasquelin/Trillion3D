@@ -9,12 +9,15 @@ import { newProbeInputs } from '../backend/state/probeInputs.ts'
 import type { CloudPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { WORLD_TIME } from '../../materials/graph/clocks.ts'
+import { createFrameGateCore } from '../gate/gateCore.ts'
+import { IMAGE_CAUSES } from '../gate/imageCauses.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** A runtime at rest: nothing written, no page landed, the atlas idle, no graph that reads a clock. */
 function resting() {
   return {
     run: {
-      gate: { revisions: { scene: 4, view: 2, resources: 7 } },
+      gate: createFrameGateCore(1),
       pageArrayEpoch: 3,
       drawnTime: 1,
     },
@@ -31,13 +34,18 @@ const moves = (
   change: (rt: ReturnType<typeof resting>) => unknown,
   timed = STILL,
   casting = false,
+  casters = 0,
 ) => {
   const rt = resting(),
     seen = newProbeInputs()
-  probeInputsMoved(rt as never, seen, timed, false)
-  assert.equal(probeInputsMoved(rt as never, seen, timed, false), false, 'at rest, nothing moved')
+  probeInputsMoved(rt as never, seen, timed, false, 0)
+  assert.equal(
+    probeInputsMoved(rt as never, seen, timed, false, 0),
+    false,
+    'at rest, nothing moved',
+  )
   change(rt)
-  return probeInputsMoved(rt as never, seen, timed, casting)
+  return probeInputsMoved(rt as never, seen, timed, casting, casters)
 }
 const clockMoved = (rt: ReturnType<typeof resting>) => (rt.context.worldClock[0] = 2)
 
@@ -45,7 +53,8 @@ const clockMoved = (rt: ReturnType<typeof resting>) => (rt.context.worldClock[0]
 test('a scene, a resource, a page, the atlas, an animated material or drifting clouds moved: the probes are told; at rest, never', () => {
   const moved: [string, (rt: ReturnType<typeof resting>) => unknown][] = [
     ['scene', (rt) => rt.run.gate.revisions.scene++],
-    ['resources', (rt) => rt.run.gate.revisions.resources++],
+    ['resources', (rt) => rt.run.gate.resourcesChanged(CAUSE.materialChanged)],
+    ['settings', (rt) => rt.run.gate.revisions.resources++],
     ['pages', (rt) => rt.run.pageArrayEpoch++],
     ['atlas at work', (rt) => (rt.surfaceAtlas.busy = true)],
     ['atlas owes what landed', (rt) => (rt.surfaceAtlas.landings.waiting = true)],
@@ -75,15 +84,23 @@ test('a caster that moves, its scene never written, is a move at each image it l
   )
 })
 
+// Mutant: `casters` left out of `probeInputsMoved`, red: with no shadow cache to settle, a walking character's old shadow stays in the bounce.
+test('a caster that moved is a move, whether or not its shadow is cached', () => {
+  assert.equal(
+    moves(() => {}, STILL, false, 1),
+    true,
+  )
+})
+
 // Mutant: the image after the atlas followed what landed not a move (`waiting` not kept), red.
 test('the image the atlas follows what landed is a move too', () => {
   const rt = resting(),
     seen = newProbeInputs()
   rt.surfaceAtlas.landings.waiting = true
-  probeInputsMoved(rt as never, seen, STILL, false)
+  probeInputsMoved(rt as never, seen, STILL, false, 0)
   rt.surfaceAtlas.landings.waiting = false
-  assert.equal(probeInputsMoved(rt as never, seen, STILL, false), true)
-  assert.equal(probeInputsMoved(rt as never, seen, STILL, false), false)
+  assert.equal(probeInputsMoved(rt as never, seen, STILL, false, 0), true)
+  assert.equal(probeInputsMoved(rt as never, seen, STILL, false, 0), false)
 })
 
 // Mutant: the atlas's work a move at every image it lasts (`atlas.busy` read alone, not its edges), red: the probes' series then stays
@@ -92,22 +109,22 @@ test('the image the atlas follows what landed is a move too', () => {
 test('an atlas at work is a move where it begins and once it ends, not at each image it lasts', () => {
   const rt = resting(),
     seen = newProbeInputs()
-  probeInputsMoved(rt as never, seen, STILL, false)
+  probeInputsMoved(rt as never, seen, STILL, false, 0)
   rt.surfaceAtlas.busy = true
-  assert.equal(probeInputsMoved(rt as never, seen, STILL, false), true, 'it begins')
+  assert.equal(probeInputsMoved(rt as never, seen, STILL, false, 0), true, 'it begins')
   for (let image = 0; image < 3; image++)
     assert.equal(
-      probeInputsMoved(rt as never, seen, STILL, false),
+      probeInputsMoved(rt as never, seen, STILL, false, 0),
       false,
       'it lasts: its light settles',
     )
   rt.surfaceAtlas.busy = false
   assert.equal(
-    probeInputsMoved(rt as never, seen, STILL, false),
+    probeInputsMoved(rt as never, seen, STILL, false, 0),
     true,
     'it ended: its settled light is traced',
   )
-  assert.equal(probeInputsMoved(rt as never, seen, STILL, false), false, 'at rest')
+  assert.equal(probeInputsMoved(rt as never, seen, STILL, false, 0), false, 'at rest')
 })
 
 /** A sun, as the store holds it for the air's first light, casting the clouds' shade or not. */
@@ -145,4 +162,22 @@ test('the world’s time is read where drifting clouds shade the surface atlas t
   assert.equal(cloudClock(clouds(true), undefined, store(sun(true))), 0, 'no atlas')
   assert.equal(cloudClock(clouds(true), on, store(sun(false))), 0, 'no light casts')
   assert.equal(cloudClock(clouds(true), on, store()), 0, 'no light')
+})
+
+// Mutant: the whole count of the resources' changes read (`imageResources` left out), red: a dynamic render scale or a cut read back traces
+// every probe again.
+test('a change of the resources only the image shows is no move of the probes; one beside it is', () => {
+  for (const cause of IMAGE_CAUSES)
+    assert.equal(
+      moves((rt) => rt.run.gate.resourcesChanged(cause)),
+      false,
+      `cause ${cause}`,
+    )
+  assert.equal(
+    moves((rt) => {
+      rt.run.gate.resourcesChanged(CAUSE.renderScale)
+      rt.run.gate.resourcesChanged(CAUSE.textureAppended)
+    }),
+    true,
+  )
 })

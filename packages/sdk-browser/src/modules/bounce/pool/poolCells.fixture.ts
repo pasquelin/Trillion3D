@@ -37,3 +37,15 @@ export function markedCells(cascades: BounceCascades, bits: Uint32Array) {
   }
   return cells3
 }
+
+/** The misses of the entry: `count` of them, each at the offset `units` (the units of the precision, `POOL_ADAPTIVE.precision`). */
+export const miss = (
+  misses: Uint32Array,
+  entries: number,
+  entry: number,
+  count: number,
+  units: [number, number, number],
+) => {
+  misses[entry] = count
+  for (let axis = 0; axis < 3; axis++) misses[(axis + 1) * entries + entry] = count * units[axis]
+}

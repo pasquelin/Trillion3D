@@ -78,7 +78,8 @@ for a cell the image reads, from a 16 384 pool (`probePool`), all GPU (`bounce/p
   `clearWork`, `allocateProbes`, then choice of probes to trace and dispatch arguments): a probe
   whose cell left its level when it slid is given back, so is one nothing read for
   `viewProbeCacheFramesToKeepProbes` frames (8), unless the pool has room and the probe was read
-  since the view and its inputs last moved; a marked cell with no probe takes one from
+  since its inputs last moved and the view last moved or turned; an adaptive probe follows the
+  same rule; a marked cell with no probe takes one from
   the free-slot stack; given-back probes come first. Pool with none left refuses a mark: cell
   unanswered, next level or sky light answers (`refusedMarks` in diagnostic).
 - Counters return to CPU a few images late via a readback ring (`modules/bounce/pool/pool.ts`): probes
@@ -112,10 +113,18 @@ made for, mismatch = none. View probes find eight probes round a point in it, re
   follows a change of the lights, of the view or of what the traces read: the surface atlas, a page
   of geometry, clouds that drift (`frame/render/probeInputs.ts`). The second round starts once the
   first is complete: a probe's filter reads its six neighbours, so it reads their new maps. A
-  probe's first trace also asks its six neighbours for one more. Then the series closes and the
+  probe's first trace also asks every probe of the six neighbouring cells for one more, adaptive
+  ones included. Then the series closes and the
   frame holds.
 - Each view is judged against its own last image (`frame/render/probeView.ts`). Two still views
   drawn in turn, such as a placed view beside the main one, both hold.
+- A view that moves waits for its own probes alone; a still view beside it holds. A change of the
+  world wakes every view (`modules/bounce/pool/poolOwners.ts`).
+- A view that turns on the spot traces nothing again. It traces the cells it newly reads, and the
+  probes behind it leave after the frames the pool keeps an unread probe.
+- A change that only the image shows wakes no probe: a cut read back, the render scale, the clear
+  colour (`frame/gate/imageCauses.ts`). Any other change of the resources wakes them.
+- A shadow caster's move wakes the probes, with or without a shadow cache.
 - The image that carried a change may be dropped: the pool asks that change again of the next one
   (`modules/bounce/pool/poolChanges.ts`).
 - A probe costs a whole map's cost, 1/4 past `viewProbeCacheDownsampleDistance`, 4× within
