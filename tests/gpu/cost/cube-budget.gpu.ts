@@ -30,12 +30,12 @@
 //                  and the `temporal` pass (over the whole image), `stochasticOffsets` where the
 //                  level interpolates so (`lighting/bounce/viewProbes/encode.ts`)       RED; cure:
 //                  each dispatched over what the placement and the classification found
-//   many cubes   no work grows faster than the cubes from the reference world, the smallest where
+//   many cubes   no work grows faster than the cubes from the base world, the smallest where
 //                every mechanism of a large scene already runs (`REFERENCE`, 65 cubes: the placement
 //                tree, its levels, its shadow classes): for each kind of work the many world makes,
-//                work(MANY) ≤ MANY / REFERENCE · work(REFERENCE), a kind the reference makes none
+//                work(MANY) ≤ MANY / REFERENCE · work(REFERENCE), a kind the base world makes none
 //                of held to none, named — the software raster of the small clusters (`clusterDepth`)
-//                among them, should the reference's cubes draw it nowhere (`growthRule.ts`)
+//                among them, should the base world's cubes draw it nowhere (`growthRule.ts`)
 //                                                              not verified
 //
 // The worlds are read once; each rule is a test of its own, so a rule that holds stays guarded
@@ -127,7 +127,7 @@ test('in a view of nothing, the view probes light no surface', WITHIN, async () 
 })
 
 test(
-  'no work grows faster than the cubes from the reference world, a kind it makes none of included',
+  'no work grows faster than the cubes from the base world, a kind it makes none of included',
   WITHIN,
   async () => {
     const { read, many, reference } = await readCubes()

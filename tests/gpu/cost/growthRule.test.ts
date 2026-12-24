@@ -1,5 +1,5 @@
 // The cost proof's rule of growth (`growthRule.ts`), with no GPU: a kind of work of the many world is
-// held to the reference world's times the cubes' ratio, a kind the reference makes none of to none.
+// held to the base world's times the cubes' ratio, a kind the base world makes none of to none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { growthFailures } from './growthRule.ts'
@@ -14,8 +14,8 @@ const work = (program: string, size: number): Work => ({
 })
 
 // Mutants: the ratio taken as the many world's count alone (`many * single`), green where it must
-// be red on `grown`; a kind absent at the reference skipped, red on `absent`.
-test('a kind grows at most as the cubes from the reference world, one it makes none of held to none', () => {
+// be red on `grown`; a kind absent at the base world skipped, red on `absent`.
+test('a kind grows at most as the cubes from the base world, one it makes none of held to none', () => {
   const reference = [work('kept', 2), work('grown', 1)]
   const many = [work('kept', 12), work('grown', 7), work('absent', 1)]
   assert.deepEqual(growthFailures({ many, reference }, { many: 400, reference: 65 }), [
