@@ -18,7 +18,7 @@ export function runtime(option: RenderScale = { min: 0.5, max: 1 }, display = DI
   lowered(scale, 20, clock)
   const rt = {
     gpu: {
-      temporal: { frame: createTaaFrameState() },
+      temporal: { frame: createTaaFrameState(), inputs: {} },
       temporalLevel: 'max',
       targetSize: [...display],
       allocatedSize: [...display],
