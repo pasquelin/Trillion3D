@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { createAtlasState } from './atlasState.ts'
 import { createHlodObjects, isWorldRoot, movingOf, type HlodDraws } from './hlodObjects.ts'
-import { OBJECT_FLAGS as F } from './layout.ts'
+import { OBJECT_FLAGS as F, STAND_IN_OBJECT } from './layout.ts'
 import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
@@ -64,7 +64,9 @@ test('a world DAG’s root places the fields of the HLOD cells whose actors draw
   // The shells cast.
   assert.equal(tracker.sourceOf(1).flags & F.castShadow, F.castShadow)
   assert.equal(tracker.sourceOf(1).flags & F.visible, F.visible)
-  assert.equal(tracker.sourceOf(1).instance, 1, 'the rank of the root it stands for')
+  // Named by its own id — the world's first instance, the first cell —, never by the world's root, which every stand-in shares.
+  assert.equal(tracker.sourceOf(1).instance, STAND_IN_OBJECT | 0, 'its own id')
+  assert.equal(tracker.sourceOf(2).instance, STAND_IN_OBJECT | 1, 'the next cell’s')
 })
 
 test('an actor the cut does not draw holds no placement nor room in the atlas, and comes and goes as the cut draws it', () => {

@@ -7,13 +7,15 @@ import { instanceWords } from './hitInstances.ts'
 /** The word of an instance with no placement. */
 const NO_PLACEMENT = 0xffffffff
 
-/** A root of the cut: the world is of no matter here. */
-const root = (standsFor?: number): TrackedRoot => ({
+/** A root of the cut, or an HLOD cell's stand-in of id `standIn` for the world root at `standsFor`: the world is of no matter here. */
+const root = (standsFor?: number, standIn?: number): TrackedRoot => ({
   world: { elements: [] },
   ...(standsFor === undefined ? {} : { standsFor }),
+  ...(standIn === undefined ? {} : { standIn }),
 })
 
-/** The words the table makes of the placements `held` — each its number and its root, or its roots — over `rankOf`. */
+/** The words the table makes of the placements `held` — each its number and its root, or its roots — over `rankOf`: the placement of
+ *  each rank, then of each stand-in. */
 function table(
   held: [number, TrackedRoot | TrackedRoot[]][],
   rankOf: (root: TrackedRoot) => number | undefined,
@@ -26,7 +28,12 @@ function table(
     rankOf,
     scratch,
   )
-  return { words, listed: [...words.subarray(0, 1 + words[0])] }
+  const [ranks, standIns] = [words[0]!, words[1]!]
+  return {
+    words,
+    ranks: [...words.subarray(2, 2 + ranks)],
+    standIns: [...words.subarray(2 + ranks, 2 + ranks + standIns)],
+  }
 }
 
 test('a placement is told by the rank of its root, an instance with none by no placement', () => {
@@ -35,14 +42,15 @@ test('a placement is told by the rank of its root, an instance with none by no p
     [a, 0],
     [b, 2],
   ])
-  const { listed } = table(
+  const told = table(
     [
       [7, a],
       [4, b],
     ],
     (r) => ranks.get(r),
   )
-  assert.deepEqual(listed, [3, 7, NO_PLACEMENT, 4])
+  assert.deepEqual(told.ranks, [7, NO_PLACEMENT, 4])
+  assert.deepEqual(told.standIns, [])
 })
 
 test('every root that stands as a placement is told it: a hit of any primitive of its mesh finds its imprints', () => {
@@ -52,50 +60,61 @@ test('every root that stands as a placement is told it: a hit of any primitive o
     [b, 1],
     [c, 3],
   ])
-  const { listed } = table(
+  const { ranks: listed } = table(
     [
       [9, [a, b]],
       [4, c],
     ],
     (r) => ranks.get(r),
   )
-  assert.deepEqual(listed, [4, 9, 9, NO_PLACEMENT, 4])
+  assert.deepEqual(listed, [9, 9, NO_PLACEMENT, 4])
 })
 
-test('several roots of one placement sharing an instance are told that placement, not several', () => {
-  const [a, b] = [root(2), root(2)]
-  assert.deepEqual(table([[6, [a, b]]], () => undefined).listed, [3, NO_PLACEMENT, NO_PLACEMENT, 6])
+test('a root the field’s scene does not hold has no rank, and is not told', () => {
+  const { words } = table([[1, root()]], () => undefined)
+  assert.deepEqual([words[0], words[1]], [0, 0])
 })
 
-test('a root the field’s scene does not hold has no instance, and is not told', () => {
-  assert.equal(table([[1, root()]], () => undefined).words[0], 0)
-})
-
-test('the stand-ins of an HLOD cell’s actors are told by their own rank, and by the root of the world they stand for, where an instance of several is no placement', () => {
+test('the stand-ins of an HLOD cell’s actors are told by their own rank and their own id, never by the world’s root they stand for', () => {
   // A placement of its own at rank 0, the root of the world DAG at rank 1, three cells' stand-ins after the cut's roots.
-  const [own, ...standIns] = [root(), root(1), root(1), root(1)]
+  const [own, ...standIns] = [root(), root(1, 0), root(1, 1), root(1, 2)]
   const ranks = new Map([[own, 0], ...standIns.map((stand, at) => [stand, 2 + at] as const)])
-  const { listed } = table(
+  const told = table(
     [
       [2, own],
-      [5, standIns[0]],
-      [6, standIns[1]],
-      [8, standIns[2]],
+      [5, standIns[0]!],
+      [6, standIns[1]!],
+      [8, standIns[2]!],
     ],
     (r) => ranks.get(r),
   )
-  // The instance of the world's root is told no placement; each stand-in is its own object, the one a hit of
-  // the scene's triangles on its cell's actor names.
-  assert.deepEqual(listed, [5, 2, NO_PLACEMENT, 5, 6, 8])
+  // The world's root has no placement: the objects of the field and the triangles each name their stand-in.
+  assert.deepEqual(told.ranks, [2, NO_PLACEMENT, 5, 6, 8])
+  assert.deepEqual(told.standIns, [5, 6, 8])
 })
 
-test('a table that fits the array given is written in it, the words past its count left none; a larger instance grows it', () => {
+test('an id two placements answer to is told no placement; the roots of one placement that share it, that placement', () => {
+  const shared = [root(1, 0), root(1, 0)]
+  assert.deepEqual(table([[6, shared]], () => undefined).standIns, [6])
+  assert.deepEqual(
+    table(
+      [
+        [6, shared[0]!],
+        [7, shared[1]!],
+      ],
+      () => undefined,
+    ).standIns,
+    [NO_PLACEMENT],
+  )
+})
+
+test('a table that fits the array given is written in it, the words past its count left none; a larger one grows it', () => {
   const scratch = new Uint32Array(8).fill(9)
-  const { words, listed } = table([[3, root()]], () => 1, scratch)
-  assert.equal(words, scratch)
-  assert.deepEqual(listed, [2, NO_PLACEMENT, 3])
-  assert.equal(words[5], NO_PLACEMENT)
+  const told = table([[3, root()]], () => 1, scratch)
+  assert.equal(told.words, scratch)
+  assert.deepEqual(told.ranks, [NO_PLACEMENT, 3])
+  assert.equal(scratch[5], NO_PLACEMENT)
   const grown = table([[3, root()]], () => 20, scratch)
   assert.notEqual(grown.words, scratch)
-  assert.deepEqual([grown.listed.length, grown.listed[21]], [22, 3])
+  assert.deepEqual([grown.ranks.length, grown.ranks[20]], [21, 3])
 })

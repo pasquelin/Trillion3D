@@ -75,7 +75,8 @@ function hitSurface({
       coord: number[],
     ) => { radiance: Vec3; face: Vec3; valid: boolean; instance: number }
   }>(text, ['scGlobalHit'], {
-    hitInstances: instances,
+    // The table's ranks (`hitInstances.ts`): their count, no stand-in, then each rank's placement.
+    hitInstances: [instances[0], 0, ...instances.slice(1)],
     gdfView: {
       centerExtent: [
         [0, 0, 0, 630],
