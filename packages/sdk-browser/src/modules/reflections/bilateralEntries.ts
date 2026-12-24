@@ -9,7 +9,8 @@ const SEEN = {
 } as const
 
 /** What a surface writes of what it reflects, before the resolve weighs it, under the image's pre-exposure (\`preExposed\`: the target's half floats and the
- *  front's shared exponent clip no bright light; their readers take it out): the opaque one into the reflection target the resolve reads —
+ *  front's shared exponent clip no bright light of the environment, a ray's own being held to the halves' range as its history was packed, before the pre-exposure,
+ *  `texelWords`; their readers take it out): the opaque one into the reflection target the resolve reads —
  *  layer 0 the rays' answer, the radiance of the lobe the ray serves (a bare pixel's base lobe by its share, a coated pixel's coat whole), with the base lobe's share in its alpha, or, flagged
  *  where it left its base lobe to the rough light (`REFLECTION_PROBES_LEFT`: no ray traced for it, or none for the base lobe), the ray's answer for the coat alone;
  *  layer 1 the share of the coat's lobe the rays leave to the rough light, in its alpha, written only where the surface has a coat
