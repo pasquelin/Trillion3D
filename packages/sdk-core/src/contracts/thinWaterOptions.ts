@@ -37,8 +37,8 @@ import {
  *
  * THE REFRACTION. What lies behind the water is read on a copy of the scene at
  * `thinWaterRefractionDownsample` times fewer pixels a side (1 or 2). The ray the water bends is followed
- * under the surface to the first thing it meets, in at most `thinWaterRefractionReads` reads, `thinWaterRefractionStride` pixels
- * apart (counted in a view 1080 pixels high) where that many allow it; the depth pyramid spares the reads of the way nothing stands near. With
+ * under the surface to the first thing it meets, at `thinWaterRefractionReads` places at most, `thinWaterRefractionStride` pixels
+ * apart (counted in a view 1080 pixels high) where that many allow it, and a few more reads close to an object's edge; the depth pyramid spares the reads of the way nothing stands near. With
  * `thinWaterRefractionCulling`, the pixels where the refraction would show nothing worth the cost are
  * skipped: those farther than `thinWaterRefractionDistanceCulling` metres from the camera, whose Fresnel
  * reflection is above `thinWaterRefractionFresnelCulling`, or where the water is deeper than

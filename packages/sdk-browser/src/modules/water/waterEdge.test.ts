@@ -23,7 +23,7 @@ test('the pole keeps one whole edge on every row under the reads and strides of 
         const got = seen({ ...NEAR_POLE, settings, at: [(x + 0.5) / 480, (y + 0.5) / 360] })
         shown += !got.covered && got.pole > 0.5 ? '#' : ' '
       }
-      const stretches = shown.trim().split(/ +/).length
+      const stretches = (shown.match(/#+/g) ?? []).length
       assert.equal(stretches, 1, `${thinWaterRefractionReads} reads, row ${y}: "${shown}"`)
     }
 })
