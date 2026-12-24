@@ -122,6 +122,7 @@ function queueImage(
   surface: MarkSurface | undefined,
   inputs: QueuedInputs,
 ) {
+  parts.pool.freeze(!now.values.viewProbeCacheUpdate)
   if (!now.values.viewProbeCacheUpdate) return
   // No information on the hit shading while the last decided image wanted it: the cache is left as it is, like a frozen one (no pool stamps, no clear, no discard), the update waits for the next image.
   if (parts.cache.undecided(now, inputs.hit)) return
@@ -158,6 +159,10 @@ export function createProbeEncoder(
     restart: pool.restart,
     /** What the traces read moved with no restart said: the next pass traces every probe again (`pool.inputsMoved`). */
     inputsMoved: pool.inputsMoved,
+    /** The view drawn, told at each image: whether its eye moved, whether it turned (`pool.viewDrawn`). */
+    viewDrawn: pool.viewDrawn,
+    /** Whether a view waits for the open series (`pool.workingFor`). */
+    workingFor: pool.workingFor,
     /** The maps of the probe cache were made again, or the lighting changed by a great deal: the next pass is a full update (`pool.discard`). */
     discard: pool.discard,
     /** The series is open: a probe holding nothing or that still owes a trace, a change not encoded, or statistics still to come back. */

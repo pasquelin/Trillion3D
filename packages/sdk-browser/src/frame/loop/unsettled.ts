@@ -1,3 +1,4 @@
+import { viewKey } from '../backend/state/viewKey.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { shadowsUnsettled } from '../backend/state/lights.ts'
 import { slotsSettling } from '../slots/run.ts'
@@ -135,11 +136,16 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   let mask = 0
   // Closed probe series hold; a pending unrefused series still needs a frame. Switched off, or in a view that does not work them, nothing is waited for.
   const probes = litProbes(rt)
-  if (probes ? probes.working : bounce.wanted && !bounce.probes && bounce.pending && !bounce.reason)
+  const view = viewKey(rt.gpu)
+  if (
+    probes
+      ? probes.workingFor(view)
+      : bounce.wanted && !bounce.probes && bounce.pending && !bounce.reason
+  )
     mask |= BIT.bounceProbes
   // The translucent light volume's own cache, and the diffuse grid's, close their series the same way.
-  if (probes && bounce.translucency?.probes?.working) mask |= BIT.bounceProbes
-  if (probes && bounce.diffuseGrid?.probes?.working) mask |= BIT.bounceProbes
+  if (probes && bounce.translucency?.probes?.workingFor(view)) mask |= BIT.bounceProbes
+  if (probes && bounce.diffuseGrid?.probes?.workingFor(view)) mask |= BIT.bounceProbes
   // Deformation advances its own temporal history; its answers serve `frame`'s update alone.
   if (vis.deformation?.frame.pending(frame)) mask |= BIT.deforming
   // The fog's volume blends its history in over images: a still view draws till it is whole.

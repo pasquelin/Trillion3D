@@ -16,13 +16,13 @@ type InputsRuntime = Pick<WebgpuPagesRuntime, 'surfaceAtlas' | 'context' | 'vis'
 /**
  * WHETHER WHAT THE BOUNCE'S PROBES TRACE MOVED WITH NO RESTART SAID (#1598), since the image that left `seen`, which this one's
  * replace: the scene written — its world matrices, materials, source geometry — or its resources — a page, a texture, a buffer, a
- * field built — (`FrameRevisions`), a page that received or lost its bytes (`pageArrayEpoch`), the surface atlas set to work or done
+ * field built — (`FrameRevisions`), but for those only the image shows (`IMAGE_CAUSES`), a page that received or lost its bytes (`pageArrayEpoch`), the surface atlas set to work or done
  * with it — its light settling, requests unserved (`busy`): where it begins and once it ends, never at each image it lasts, which would
  * keep the probes' series open, so the image never still, and the atlas, which settles faster on a still image (`stillRuns`), never
  * done — or owing its imprints what landed, and the image it follows them (`landings.waiting`),
  * a graph of the classes drawn that reads a clock that moved (`graphsAnimated`, `clockMoves`), clouds that drift by the world's time
  * that moved where their shade reaches what the probes trace (`timed`, `cloudClock`), whatever the view shows of them, or a shadow
- * caster that moves or settles (`casting`, `castersSettling`), at each image it does: a skeleton's, a morph's or a crowd's pose writes no
+ * caster that moved (`casters`, `casterMovesSeen`) or settles (`casting`, `castersSettling`), at each image it does: a skeleton's, a morph's or a crowd's pose writes no
  * scene, and its shadow crosses the atlas the probes trace while the atlas stays at work. Each changes the light a probe's rays
  * meet, where no change of the lights, no placement that moved restarts the series: the pools trace every probe again
  * (`BouncePool.inputsMoved`), twice.
@@ -32,25 +32,29 @@ export function probeInputsMoved(
   seen: ProbeInputs,
   timed: number,
   casting: boolean,
+  casters: number,
 ) {
-  const { revisions } = rt.run.gate,
-    atlas = rt.surfaceAtlas
+  const { revisions, imageResources } = rt.run.gate,
+    atlas = rt.surfaceAtlas,
+    resources = revisions.resources - imageResources
   const waiting = !!atlas?.landings.waiting,
     busy = !!atlas?.busy
   const moved =
     seen.scene !== revisions.scene ||
-    seen.resources !== revisions.resources ||
+    seen.resources !== resources ||
     seen.pages !== rt.run.pageArrayEpoch ||
     waiting ||
     seen.waiting ||
     busy !== seen.busy ||
     casting ||
+    seen.casters !== casters ||
     clockMoves(rt, rt.vis.graphsAnimated | timed)
   seen.scene = revisions.scene
-  seen.resources = revisions.resources
+  seen.resources = resources
   seen.pages = rt.run.pageArrayEpoch
   seen.waiting = waiting
   seen.busy = busy
+  seen.casters = casters
   return moved
 }
 

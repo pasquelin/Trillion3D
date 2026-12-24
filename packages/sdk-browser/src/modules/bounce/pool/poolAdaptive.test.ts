@@ -4,20 +4,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { POOL_ADAPTIVE, POOL_SLOT } from '../../../lighting/bounce/pool/poolLayout.ts'
 import { poolAt } from './pool.fixture.ts'
+import { miss } from './poolCells.fixture.ts'
 
 const EYE = [5, 5, 5]
-
-/** The misses of the entry: `count` of them, each at the offset `units` (the units of the precision, `POOL_ADAPTIVE.precision`). */
-const miss = (
-  misses: Uint32Array,
-  entries: number,
-  entry: number,
-  count: number,
-  units: [number, number, number],
-) => {
-  misses[entry] = count
-  for (let axis = 0; axis < 3; axis++) misses[(axis + 1) * entries + entry] = count * units[axis]
-}
 
 test('a cell whose interpolation was missed more than four times takes an adaptive probe at the mean offset of the misses, a cell short of that none', () => {
   const { pool, around, entryOf, cascades } = poolAt(EYE, 16, true)
