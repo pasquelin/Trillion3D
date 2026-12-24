@@ -2,16 +2,15 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { PI } from '../../../../math/src/wgsl/constants.ts'
 import { unprojectPoint } from '../../../../math/src/wgsl/projection.ts'
 import { PAGED_SHADOW_CM_PER_UNIT } from '../../lighting/shadows/pagedShadow/constants.ts'
+import { WATER_BEND_WGSL } from './waterBendWgsl.ts'
 import { WATER_PARAMS_WGSL } from './waterLayout.ts'
 
 /**
  * THE WATER'S PURE READS, on the uniform `water` (`WaterParams`) that the module declares at its
- * own group: the refraction law, the phase function of the water's scattering, the dielectric's
+ * own group, beside the refraction law (`WATER_BEND_WGSL`): the phase function of the water's scattering, the dielectric's
  * index from its reflectance, the packed refraction mask, the world point of a pixel at a depth and
  * the linear depth of a point of the depth buffer.
  *
- * - `waterRefract` is the refracted direction of the eye vector `V` through a surface of normal `N`
- *   and relative index `eta`, `w` 1; the reflected one and `w` 0 under a total internal reflection.
  * - `waterPhase` is Schlick's approximation of the Henyey-Greenstein phase function of the medium's
  *   anisotropy `g` (-1 to 1), normalised over the sphere.
  * - The mask packs a flag (bit 8) and the share of the refraction kept (the seven bits below) in a
@@ -23,18 +22,11 @@ import { WATER_PARAMS_WGSL } from './waterLayout.ts'
  */
 export const WATER_MATH_WGSL = wgslBlock(
   'WATER_MATH_WGSL',
-  [WATER_PARAMS_WGSL, PI, unprojectPoint],
+  [WATER_PARAMS_WGSL, WATER_BEND_WGSL, PI, unprojectPoint],
   `const WATER_CM:f32=${PAGED_SHADOW_CM_PER_UNIT}.0;
 const WATER_MASK_IS_WATER:f32=128.0/255.0;
 const WATER_MASK_REFRACTION:f32=127.0/255.0;
 const WATER_FAR:f32=1e30;
-fn waterRefract(V:vec3f,N:vec3f,eta:f32)->vec4f{
- let cosI=dot(V,N);
- let cosT2=1.0-eta*eta*(1.0-cosI*cosI);
- if(cosT2<0.0){return vec4f(reflect(-V,N),0.0);}
- let cosT=-select(-1.0,1.0,cosI>=0.0)*sqrt(cosT2);
- return vec4f((eta*cosI+cosT)*N-eta*V,1.0);
-}
 fn waterPhase(g:f32,cosTheta:f32)->f32{
  let k=1.55*g-0.55*g*g*g;
  let t=1.0+k*cosTheta;

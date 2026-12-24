@@ -1,0 +1,111 @@
+// When the bed's motion is drawn (`encodeBedMotion`), and what it holds: where a temporal pass draws a display larger than the image,
+// and the water draws its vectors, two textures of a word a texel that take turns, given back with the water's targets; nothing made
+// nor run anywhere else, nor while its program compiles, which no frame waits for.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { gatedDevice, tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
+import { TAA_VIEW_BYTES } from '../../../post/taa/bindingsWgsl.ts'
+import { VECTOR_FORMAT } from '../../../post/taa/velocityWgsl.ts'
+import { DEPTH_FORMAT } from '../../../scene/targetFormats.ts'
+import { bindableBuffer } from '../../../gpu/core/storageBuffer.ts'
+import { WATER_BED_FORMAT } from './waterBedMotionWgsl.ts'
+import { encodeBedMotion } from './waterBedMotion.ts'
+import { waterTextures, waterTileBuffers, waterViews } from '../waterTargetResources.ts'
+import { releaseWaterTargets, type WaterTargets } from '../waterTargets.ts'
+import type { WaterFrame } from './waterFrame.ts'
+
+const [WIDTH, HEIGHT] = [64, 48]
+
+/** A frame of water on a gated device, half its display's side, and the textures of the bed's motion made. */
+function bench() {
+  const gpu = gatedDevice()
+  const { device } = gpu
+  noteFirstImage(device)
+  const made: { destroyed: boolean }[] = []
+  const create = device.createTexture.bind(device)
+  device.createTexture = (descriptor) => {
+    const texture = create(descriptor)
+    if (descriptor.format !== WATER_BED_FORMAT) return texture
+    const entry = { destroyed: false }
+    made.push(entry)
+    const destroy = texture.destroy.bind(texture)
+    texture.destroy = () => ((entry.destroyed = true), destroy())
+    return texture
+  }
+  const textures = waterTextures(device, WIDTH, HEIGHT, 1, false)
+  const targets = {
+    ...{ width: WIDTH, height: HEIGHT, ...textures, views: waterViews(textures) },
+    ...waterTileBuffers(device, WIDTH / 8, HEIGHT / 8),
+    params: bindableBuffer(device, 'params', 16, GPUBufferUsage.UNIFORM),
+  } as unknown as WaterTargets
+  const view = (format: GPUTextureFormat, usage: number) =>
+    create({ size: [WIDTH, HEIGHT], format, usage }).createView()
+  const state = { jitter: new Float64Array([0.25, -0.125]) }
+  const rt = {
+    run: { viewFrames: 1, gate: tellingGate() },
+    gpu: {
+      targetSize: [WIDTH, HEIGHT],
+      displaySize: [2 * WIDTH, 2 * HEIGHT],
+      temporal: { frame: { active: true } },
+      velocity: {
+        ...{ measured: true, frame: state },
+        uniform: bindableBuffer(device, 'view', TAA_VIEW_BYTES, GPUBufferUsage.UNIFORM),
+        vectors: view(VECTOR_FORMAT, GPUTextureUsage.STORAGE_BINDING),
+      },
+    },
+  }
+  const frame = {
+    ...{ rt, device, targets, listed: true, width: WIDTH, height: HEIGHT },
+    encoder: device.createCommandEncoder(),
+    depthView: view(DEPTH_FORMAT, GPUTextureUsage.TEXTURE_BINDING),
+    settings: { thinWaterVelocityOutputPass: 'depthPrepass' },
+  }
+  const encode = () => encodeBedMotion(frame as unknown as WaterFrame)
+  /** The program asked and landed. */
+  const landed = async () => {
+    encode()
+    await gpu.land()
+  }
+  return { ...gpu, rt, frame, made, targets, encode, landed }
+}
+
+test('the bed’s motion is drawn once its program landed, no frame waiting for it, over two textures that take turns', async () => {
+  const { device, rt, made, targets, encode, land } = bench()
+  assert.equal(encode(), 0, 'its program compiles')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+  assert.equal(made.length, 0, 'nothing is held for it')
+  await land()
+  const at: number[] = [],
+    held: number[] = []
+  for (; rt.run.viewFrames <= 3; rt.run.viewFrames++) {
+    assert.equal(encode(), 1)
+    at.push(targets.bed!.at)
+    held.push(targets.bed!.held[2]!)
+  }
+  assert.deepEqual(at, [1, 0, 1], 'each image writes the texture the last one read')
+  assert.deepEqual(held, [0, 1, 1], 'the first image has none before it')
+  rt.run.viewFrames++
+  encode()
+  assert.equal(targets.bed!.held[2], 0, 'nor has one that follows an image without water')
+  assert.equal(made.length, 2)
+  releaseWaterTargets({ waterTargets: targets }, device)
+  await device.queue.onSubmittedWorkDone()
+})
+
+test('nothing runs nor is made without a temporal pass, at the display’s size, or where the water draws no vectors', async () => {
+  const off: Record<string, (b: ReturnType<typeof bench>) => void> = {
+    'no temporal pass': ({ rt }) => void (rt.gpu.temporal.frame.active = false),
+    'the display’s own size': ({ rt }) => void (rt.gpu.displaySize = [WIDTH, HEIGHT]),
+    'no vectors of the water': ({ frame }) =>
+      void (frame.settings.thinWaterVelocityOutputPass = 'none'),
+    'no vectors measured': ({ rt }) => void (rt.gpu.velocity.measured = false),
+  }
+  for (const [what, set] of Object.entries(off)) {
+    const run = bench()
+    set(run)
+    await run.landed()
+    assert.equal(run.encode(), 0, what)
+    assert.deepEqual([run.compiled.async, run.made.length], [0, 0], what)
+  }
+})

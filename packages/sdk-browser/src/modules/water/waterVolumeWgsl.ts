@@ -5,9 +5,9 @@ import { WATER_REFLECTION_CODE } from './waterLayout.ts'
 import { WATER_WAY_WGSL } from './waterWayWgsl.ts'
 
 const WATER_VOLUME_TEXT = `struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
-struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,}
+struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,bend:f32,}
 fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,graphIor:f32,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec3f,sun:WaterSun,ambient:vec3f,fresnel:vec3f,visibility:f32,separate:bool)->WaterVolume{
- var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0));
+ var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0),0.0);
  if(visibility<=0.0){return out;}
  let size=uni.viewport;
  let ior=select(waterIor(0.08*specular),graphIor,graphIor>0.0);
@@ -59,7 +59,10 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  // The light the surface reflects is not let in: the share the composite adds, faded in from the shore as there, is taken off
  // what lies behind. Where nothing is added, no reflection or the view of the indirect diffuse light, nothing is taken.
  let entering=vec3f(1.0)-fresnel*select(out.shore,0.0,water.modes.x==${WATER_REFLECTION_CODE.disabled}u||uni.lightView==${LIT_VIEW.indirectDiffuse}u);
- out.luminance=visibility*(scattered+transmittance*entering*(behindLuminance*scaleBehind));
+ let passed=transmittance*entering;
+ out.luminance=visibility*(scattered+passed*(behindLuminance*scaleBehind));
+ // The bed is most of what the pixel shows where more than half of its light comes to the eye.
+ if(behindDepth<WATER_NO_BED&&visibility*(passed.x+passed.y+passed.z)>1.5){out.bend=ior;}
  out.toScene=transmittance;
  out.toSceneToLight=transmittance*toLight;
  // The sun's in-scattering kept apart (the separated sun), faded by the Fresnel and the visibility as the rest is.
@@ -96,7 +99,8 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  *    behind: the light reflected is not let in. Off the second, by the share of the reflection the
  *    composite adds (`shore`; none with `thinWaterReflection: 'disabled'`, nor in the view of the indirect diffuse light).
  * `luminance` is the visibility times the in-scattering plus the transmittance times what enters of what lies
- * behind (un-exposed, then times the colour scale), `toScene` the transmittance, `toSceneToLight`
+ * behind (un-exposed, then times the colour scale), `bend` the index the bed is seen through where more than half of its light
+ * reaches the eye, 0 elsewhere: what the surface reflects, the water scatters or a coverage hides is then the most of the pixel, `toScene` the transmittance, `toSceneToLight`
  * that and the one toward the light.
  */
 export const WATER_VOLUME_WGSL = (pyramid: boolean) =>
