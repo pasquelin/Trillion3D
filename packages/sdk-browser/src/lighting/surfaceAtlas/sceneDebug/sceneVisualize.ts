@@ -23,7 +23,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { atlasEntry } from '../../bounce/atlas.ts'
 import { BOUNCE_GRID_BYTES } from '../../bounce/uniform.ts'
 import { viewProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
-import { surfaceHitEntries, surfaceHitLayoutEntries } from '../hitWgsl.ts'
+import { surfaceHitEntries, surfaceHitLayoutEntries, surfaceHitNames } from '../hitWgsl.ts'
 import { surfaceHitReads } from '../frame.ts'
 import { surfaceAtlasLightOf } from '../light.ts'
 import { probeSourceOf } from './radianceProbes.ts'
@@ -327,7 +327,6 @@ function tileGroup(
   const params = paramsBufferOf(device, kept, at)
   const held = (kept.groups[at] ??= { identity: createWebgpuBindIdentity() })
   const { next } = held.identity
-  next.length = 16
   next[0] = made.layout
   next[1] = grid
   next[2] = table
@@ -337,10 +336,10 @@ function tileGroup(
   next[6] = skyMap
   for (let k = 0; k < 4; k++) next[7 + k] = tone.resources[k]
   next[11] = sky
-  next[12] = reads.field
-  next[13] = reads.hit
-  next[14] = lights
-  next[15] = fogRead
+  next[12] = lights
+  next[13] = fogRead
+  const n = surfaceHitNames(next, 14, reads.hit, reads.field)
+  if (next.length !== n) next.length = n
   if (held.identity.moved())
     held.group = device.createBindGroup({
       layout: made.layout,

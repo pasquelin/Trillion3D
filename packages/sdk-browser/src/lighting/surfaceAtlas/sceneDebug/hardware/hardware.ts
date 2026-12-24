@@ -24,7 +24,7 @@ import { stagesPending, stagesSwapped } from '../../../rays/sceneTrace/sceneMask
 import { rayFogBindEntries, rayFogReadOf } from '../../../rays/view/rayFog.ts'
 import { sceneRaysOf } from '../../lighting/surfaceLighting.ts'
 import { surfaceHitReads } from '../../frame.ts'
-import { surfaceHitImprintsEntries } from '../../hitWgsl.ts'
+import { surfaceHitImprintsEntries, surfaceHitNames } from '../../hitWgsl.ts'
 import { surfaceAtlasLightOf } from '../../light.ts'
 import { VISUALIZE_LAST_USED_MODES, visualizeLabelOf, type TileRect } from '../../visualizeModes.ts'
 import type { ProbeDebug } from '../probeTables.ts'
@@ -249,7 +249,6 @@ function hardwareGroups(rt: WebgpuPagesRuntime, device: GPUDevice, kept: Hardwar
   const fogRead = rayFogReadOf(rt.gpu, deferred.placeholders)
   const answered = groups.answer
   next = answered.identity.next
-  next.length = 13
   next[0] = answer.layout
   next[1] = parameters
   next[2] = work
@@ -257,9 +256,10 @@ function hardwareGroups(rt: WebgpuPagesRuntime, device: GPUDevice, kept: Hardwar
   next[4] = textures.radianceView
   for (let k = 0; k < 4; k++) next[5 + k] = tone.resources[k]
   next[9] = sky
-  next[10] = reads.hit
-  next[11] = lights
-  next[12] = fogRead
+  next[10] = lights
+  next[11] = fogRead
+  const n = surfaceHitNames(next, 12, reads.hit)
+  if (next.length !== n) next.length = n
   if (answered.identity.moved()) {
     const { mode, feedback, compressed } = kept.call
     const hit = hardwareAnswerHit(mode, feedback, compressed)
