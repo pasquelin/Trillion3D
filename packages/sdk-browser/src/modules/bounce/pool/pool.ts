@@ -311,12 +311,13 @@ function createPoolStats(device: GPUDevice, read: (frame: number, reading: PoolR
 }
 
 /** The writer of the pool's parameters (`POOL_PARAMS`) for the work of an image, which is a full update where `full`: no budget, every probe
- *  given back. The probes it may queue are the work's. */
+ *  given back; where `giveBack`, they are given back at the image's budget. The probes it may queue are the work's. */
 function createPoolParams(device: GPUDevice, buffer: GPUBuffer, adaptive: boolean) {
   const { u: words, f: floats } = wordViews(new ArrayBuffer(POOL_PARAMS_BYTES))
   const P = POOL_PARAMS.at
-  return (work: PoolWork, full: boolean, inputsMoved: boolean, viewTurned: boolean) => {
-    const limits = poolLimits(work.probesPerFrame, full, work.queueProbes)
+  return (work: PoolWork, change: ReturnType<ReturnType<typeof createPoolChanges>['take']>) => {
+    const full = change.discard && !change.budgeted
+    const limits = poolLimits(work.probesPerFrame, full, work.queueProbes, change.discard)
     words[P.room] = limits.room
     words[P.keep] = work.keepFrames
     words[P.cap] = limits.cap
@@ -324,8 +325,8 @@ function createPoolParams(device: GPUDevice, buffer: GPUBuffer, adaptive: boolea
     words[P.markDownsample] = work.markDownsample
     words[P.markDownsample + 1] = work.interpolateDownsample
     words[P.adaptive] = adaptive ? 1 : 0
-    words[P.inputsMoved] = inputsMoved ? 1 : 0
-    words[P.viewTurned] = viewTurned ? 1 : 0
+    words[P.inputsMoved] = change.inputs || change.moved ? 1 : 0
+    words[P.viewTurned] = change.turned ? 1 : 0
     floats[P.distances] = work.downsampleSq
     floats[P.distances + 1] = work.supersampleSq
     writeChanged(device, buffer, words, 0, POOL_PARAMS.words)
@@ -445,7 +446,7 @@ function dispatchPool(
   surface: MarkSurface | undefined,
 ) {
   const change = kit.changes.take(kit.waits.drawn)
-  kit.writeParams(work, change.discard, change.inputs || change.moved, change.turned)
+  kit.writeParams(work, change)
   kit.waits.encoded(kit.frame, change, !!kit.staging)
   const mark = () => {
     if (!surface) return
@@ -611,13 +612,21 @@ export async function createBouncePool(
       kit.waits.wanted()
     },
     /** The cache the probes hold is discarded (the maps were made again, or the lighting changed by a great deal): the next pass is a full
-     *  update, which also restarts the series. */
-    discard() {
+     *  update, which also restarts the series, held to the budget after `resume` unless `forced`. */
+    discard(forced = false) {
       kit.changes.asked.restart = kit.changes.asked.discard = true
+      if (forced) kit.changes.asked.budgeted = false
     },
-    /** Whether the next pass is a full update (`discard`): known before it, as the block of its queue (`work.queueProbes`) follows it. */
+    /** The probes are worked again after images that left them (`stale`: what they hold no longer stands, each is given back): a full
+     *  update the next pass owes, asked before this or after it by the maps it makes, keeps to the image's budget (`poolLimits`). */
+    resume(stale: boolean) {
+      const { asked } = kit.changes
+      if (stale) asked.restart = asked.discard = true
+      asked.budgeted = true
+    },
+    /** Whether the next pass is a full update at no budget (`discard`, not `resume`): known before it, as the block of its queue (`work.queueProbes`) follows it. */
     get full() {
-      return kit.changes.asked.discard
+      return kit.changes.asked.discard && !kit.changes.asked.budgeted
     },
     ...poolPasses(kit),
   }

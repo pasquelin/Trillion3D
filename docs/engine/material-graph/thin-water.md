@@ -30,6 +30,12 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
     (`surfaceReflection`), faded in over 50 cm above scene, dimmed by fog;
 11. water depth copied over the scene's.
 
+None of these passes is encoded for an image whose camera sees no water (`waterShown`): the box of each
+surface, grown by its waves, against the frustum on the CPU, read for the image to draw. A surface that bones,
+a morph, rewritten vertices or a material's offset may move past that box counts as seen. The front pass
+goes too where every transparent is such a water. The targets and programs stay ready for the image the
+water enters in; the caustics follow the floor they light, not the surface.
+
 Reflections: `waterFrontOf` asks the settings for the front layer (`resolveReflections`, `water`),
 traced at every level that traces, in blocks of the water's own side, with the reconstruction and
 denoising its settings leave on (`ReflectionSettings.frontBlock`, `frontReconstruction`,
@@ -68,8 +74,20 @@ alone, and blend without a double image; the contrast two blended depths lose is
 that stand still draw every depth once, and the map is kept; a map is drawn again only when a word it
 reads moved. The read takes the
 level the pixel's footprint and the sun's disk ask for. The map and its samples weigh 14 MB a view. They are
-given back when the setting goes off, when the view closes, or when the world holds no water; water out of
-the image keeps them for its return.
+given back when the setting goes off, when the view closes, or a second after the world's last water left
+or `thinWater` went off, with all the water holds (`followWater`): its targets, the ripples, the masks of
+its sun. A water back within that second finds them in place; water out of the image keeps them for its
+return.
+
+Out of the image, a water costs no pass but its shadow's. Where every surface the transparent pass draws is a water the
+camera does not see (`onlyWaterUnseen`), `prepareBlend` leaves the transparents out, and the image is
+encoded as one without them. The translucent light volume keeps a history, so it stops a little later:
+once the water lies eight of its cells past the image's edge (`volumeRests`). A water that comes back then
+finds the volume started before it shows. On a turn faster than that, the first image marks the probes of the
+cells it uncovers and traces them as it would had the volume never stopped: all that its queue holds,
+at half their side once the budget is spent, from a cache of its own or from the world's. Those cells
+have no history in either case. A pane, the fog or a density volume keeps every one of these passes, and
+the shadow a water casts through its object's own map is still drawn (`transparentsReady`).
 
 Fine ripples (`thinWaterRipples`, off by default; `modules/water/ripples/`) are normals alone. The
 `water` family's code makes their images once, on the GPU (`csRippleImage`): two layers of 256²
@@ -80,5 +98,7 @@ square a level lost widens the roughness. The water's shading and the front stag
 reflection is traced from, hold it as a variant of the blend programs (`BlendVariant.ripples`), the
 images in group 3. The caustics' draw reads the same images in its vertex stage, at the level whose
 texel is a quad of the grid: floor and surface share the slope to the grid's resolution. A
-quiet view is drawn again only when the water's time moved (`ripplesMoving`). Cost: two trilinear
-reads, four times anisotropic, a pixel of water; 1.4 MB, given back when the setting goes off.
+quiet view is drawn again only when the water's time moved and it shows the water or its lit floor
+(`ripplesMoving`). Cost: two trilinear
+reads, four times anisotropic, a pixel of water; 1.4 MB, given back when the setting goes
+off, or a second after the last water left.
