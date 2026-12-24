@@ -359,10 +359,9 @@ function velocityPass(
     ) {
       return encodeVelocityPass(pass, encoder, inputs, render, tessellated)
     },
-    /** The vectors of the texels the thin water covers (its depth `waterDepth` nearer than the
-     *  stage's own), rewritten as the camera's alone at the water's depth. None before the stage ran
-     *  this image. Over `tiles` alone where they are `listed` and the program over them landed, else over the
-     *  view: that program runs until the other lands, and writes the same vectors. */
+    /** The vectors of the texels the thin water covers (nearer in `waterDepth` than the stage's own), rewritten as the camera's alone at
+     *  its depth; none before the stage ran this image. Over `tiles` where they are `listed` and the program over them landed; until
+     *  then, or where they are not, the program over the view runs, and writes the same vectors. */
     encodeWater(
       steps: ComputeRun,
       waterDepth: GPUTextureView,
