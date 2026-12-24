@@ -343,16 +343,14 @@ function settle(s: Detector, r: number, changed: Changed) {
   unplace(s, r)
   const order = s.source.order(r)
   ranks.order[r] = Number.isFinite(order) ? order : 0
-  if (ranks.nextSerial[r]) {
-    ranks.serial[r] = ranks.nextSerial[r]
-    ranks.after[r] = ranks.nextAfter[r]
-    ranks.nextSerial[r] = 0
-  } else if (s.source.placed?.(r, s.read)) {
-    // Its keys read again at every look: a row taken by another object is what changes them.
+  const placed = place(s, r)
+  // Its keys read at the look itself — a row taken by another object is what changes them —, and only
+  // where it has faces: they order no other placement.
+  if (placed && s.source.placed?.(r, s.read)) {
     ranks.serial[r] = s.read[0]
     ranks.after[r] = s.read[1]
-  }
-  const placed = place(s, r)
+  } else if (ranks.nextSerial[r]) ranks.serial[r] = ranks.nextSerial[r]
+  ranks.nextSerial[r] = 0
   const walk = s.visits
   neighbours(s, r)
   const walked = s.visits - walk
@@ -544,13 +542,12 @@ export function createCoplanarLayers(source: CoplanarSource) {
   const s = detectorOf(source)
   const fit = (r: number) => fitRanks(s.ranks, r)
   return joined({
-    /** Placement `r` placed, or seated on another object: it takes `serial` and the second key
-     *  `after` when it is next looked at — the order it was placed in (`placedSerial.ts`) —, by
-     *  default the next of the detector's, above every placement before it. */
-    place(r: number, serial = ++s.serials, after = 0) {
+    /** Placement `r` placed, or seated on another object: when it is next looked at, it takes the keys
+     *  its source gives (`CoplanarSource.placed`), else the next of the detector's serials, above
+     *  every placement before it. */
+    place(r: number) {
       fit(r)
-      s.ranks.nextSerial[r] = serial
-      s.ranks.nextAfter[r] = after
+      s.ranks.nextSerial[r] = ++s.serials
       s.ranks.mark[MARK_WORDS * r + 4] = s.queue.flush
       markDirty(s, r)
     },
@@ -595,7 +592,6 @@ function detectorOf(source: CoplanarSource): Detector {
       serial: new Float64Array(0),
       nextSerial: new Float64Array(0),
       after: new Float64Array(0),
-      nextAfter: new Float64Array(0),
       order: new Float64Array(0),
       layer: new Uint8Array(0),
       over: new Uint8Array(0),
@@ -642,7 +638,6 @@ function fitRanks(ranks: RankWords, r: number) {
   ranks.serial = grownWords(ranks.serial, r + 1)
   ranks.nextSerial = grownWords(ranks.nextSerial, r + 1)
   ranks.after = grownWords(ranks.after, r + 1)
-  ranks.nextAfter = grownWords(ranks.nextAfter, r + 1)
   ranks.order = grownWords(ranks.order, r + 1)
   ranks.layer = grownWords(ranks.layer, r + 1)
   ranks.over = grownWords(ranks.over, r + 1)

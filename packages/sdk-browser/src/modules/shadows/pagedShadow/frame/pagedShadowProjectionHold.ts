@@ -17,8 +17,8 @@ const FIELD_WORDS = 7
 
 /** The words of a key, in `write`'s order: the view and the projection, the three revisions, the
  *  two epochs, the phase, the trace key, the two sizes, the light count, the light grid's two sizes
- *  and whether the depth pyramid cut it, the back-face cull, the distance-field cascade's inputs (`field`), the key of the shadows laid into the masks beside the projection (`contributors`), the passes of the masks' denoise (`denoise`), the suns' penumbra (`penumbra`) and the lights' first ids. */
-const KEY_WORDS = 16 + 16 + 16 + FIELD_WORDS + 3 + PAGED_SHADOW_PROJECTION_MAX_PASS_LIGHTS
+ *  and whether the depth pyramid cut it, the back-face cull, the distance-field cascade's inputs (`field`), the key of the shadows laid into the masks beside the projection (`contributors`), the passes of the masks' denoise (`denoise`), the suns' penumbra (`penumbra`), whether a cluster still appears (`arriving`) and the lights' first ids. */
+const KEY_WORDS = 16 + 16 + 16 + FIELD_WORDS + 4 + PAGED_SHADOW_PROJECTION_MAX_PASS_LIGHTS
 
 /** The radix of a light's first id in its key word, over any map id. */
 const MAP_RADIX = 2 ** 24
@@ -139,13 +139,8 @@ export function createPagedShadowProjectionHold() {
       asked[3] = grid
       return !inputs.arriving && sameMasks(masks, asked) && sameValues(next, kept)
     },
-    /** The projection ran from the inputs and into the targets of the last `held` question: its mask held from now on, but the one of
-     *  an image a cluster still appears in, whose next image projects again whether or not it was the last. */
+    /** The projection ran from the inputs and into the targets of the last `held` question. */
     keep() {
-      if (inputs.arriving) {
-        masks.fill(undefined)
-        return
-      }
       kept.set(next)
       for (let k = 0; k < asked.length; k++) masks[k] = asked[k]
     },
@@ -186,6 +181,7 @@ function write(key: Float64Array, inputs: PagedShadowProjectionInputs) {
   key[at++] = inputs.denoise
   key[at++] = inputs.denoiseDirectional
   key[at++] = inputs.penumbra
+  key[at++] = inputs.arriving ? 1 : 0
   const { field } = inputs
   key[at++] = field.generation
   key[at++] = field.revision
