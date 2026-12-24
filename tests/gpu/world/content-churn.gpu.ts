@@ -50,11 +50,11 @@ test('content given and taken away round after round holds the device on one pla
   )
   const first = compacted[0]!,
     last = reads.at(-1)!
-  // Each plateau against the first alike, what grew named from one compaction's labels to the next's.
+  // Each plateau against the first alike, what grew named from that one's labels to its own.
   compacted.forEach((plateau, k) =>
     assert.ok(
       plateau.gpu <= alike(plateau).gpu,
-      `${says('gpu')}; ${says('left')}; grown at compaction ${k + 1}: ${grown(byLabel[k - 1], byLabel[k])}`,
+      `${says('gpu')}; ${says('left')}; grown at compaction ${k + 1}: ${grown(byLabel[compacted.indexOf(alike(plateau))], byLabel[k])}`,
     ),
   )
   assert.ok(last.kept <= first.kept && last.held <= first.held, says('held'))

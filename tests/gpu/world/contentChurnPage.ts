@@ -83,11 +83,11 @@ async function staged(world: ReturnType<typeof flatWorld>['world']) {
  *  label after each round that compacted. */
 export async function churned(rule?: Rule) {
   const own = { ...compactionRule }
-  if (rule) Object.assign(compactionRule, rule)
   const runtime = keepWorldRuntime()
   const { world, canvas, ready } = flatWorld('#000000', HELD_LIGHT)
   const timer = roundTimer(world, runtime)
   try {
+    if (rule) Object.assign(compactionRule, rule)
     await ready
     const lit = await staged(world)
     let image = lit.image
@@ -100,7 +100,7 @@ export async function churned(rule?: Rule) {
     /** The compactions passed, by the roots let go held after them. */
     const alike = new Map<number, number>()
     let since = 0
-    for (let round = 1; round <= ROUNDS_MAX && since < PAST; round++) {
+    for (let round = 1; round <= ROUNDS_MAX && since <= PAST; round++) {
       const given = content(lit.shape, lit.paint)
       for (const node of given) world.scene.add(node)
       image = await settled(world, device, image, LOOK)
@@ -116,6 +116,8 @@ export async function churned(rule?: Rule) {
         heap: process.memoryUsage().heapUsed,
         ...times,
       })
+      // The next round's time starts past this one's collections and reads.
+      timer.round()
       if (times.compactions) {
         byLabel.push({ ...metrics.gpuAllocatedByLabel })
         alike.set(times.left, (alike.get(times.left) ?? 0) + 1)
@@ -138,8 +140,14 @@ export async function rules() {
   const named = (process.env.TRILLION3D_COMPACTION_RULES ?? '').split(',').filter(Boolean)
   const drawn: Record<string, Awaited<ReturnType<typeof churned>>> = {}
   for (const name of named) {
-    const [leftMin, perKept = '1'] = name.split('x')
-    drawn[name] = await churned({ leftMin: Number(leftMin), perKept: Number(perKept) })
+    const [leftMin, perKept] = `${name}x1`
+      .split('x')
+      .map((part) => (part.trim() ? Number(part) : NaN))
+    if (!Number.isFinite(leftMin) || !Number.isFinite(perKept))
+      throw new Error(
+        `TRILLION3D_COMPACTION_RULES: "${name}" is no <leftMin> or <leftMin>x<perKept>`,
+      )
+    drawn[name] = await churned({ leftMin, perKept })
   }
   return { drawn }
 }
