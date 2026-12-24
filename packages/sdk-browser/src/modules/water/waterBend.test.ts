@@ -1,5 +1,6 @@
 // What the water's shading tells the bed's motion of a texel (`waterFlag`, `waterBendOf`): that it is water, as the composite and the
-// clouds read it, and the index the bed is seen through where the bed is most of what it shows (`waterVolume`).
+// clouds read it, and the index the bed is seen through where the bed is most of what it shows (`waterVolume`); and there, read at one texel, how far off
+// it lies (`waterNearest`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -35,4 +36,23 @@ test('the bed is told where more than half of its light reaches the eye', () => 
     'the surface reflects less than half',
   )
   assert.equal(seen({ ...shot, fresnel: 0.6 }).bend, 0, 'the surface reflects more')
+})
+
+test('the bed is read at one texel, and its place told, where the temporal pass takes it and the bed is most of the light', () => {
+  const shot = { depth: 0.5, pitch: 45, ior: 1.33, nearest: true }
+  const { loaded, place, light } = seen(shot)
+  const between = seen({ ...shot, nearest: false })
+  assert.ok(loaded, 'one texel')
+  place.forEach((v, axis) => {
+    const off = loaded[axis]! + 0.5 - between.read[axis]! * [640, 360][axis]!
+    assert.ok(Math.abs(v - off) < 0.003 && Math.abs(v) <= 0.5, `axis ${axis}: ${v}, ${off} off`)
+  })
+  assert.ok(Math.abs(light - between.light) < 1e-6, 'an even bed is as bright')
+  for (const [name, got] of Object.entries({
+    'where it takes no place': between,
+    'where the surface reflects more': seen({ ...shot, fresnel: 0.6 }),
+  })) {
+    assert.equal(got.loaded, undefined, name)
+    assert.deepEqual(got.place, [0, 0], name)
+  }
 })
