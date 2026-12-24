@@ -24,8 +24,6 @@ export type DagRuntimeState = {
    *  copied under an older one may name what the kernel can no longer draw, and is never adopted.
    *  Pages that only arrived leave a readback adoptable: everything it draws is still resident. */
   withdrawnRevision: number
-  /** `withdrawnRevision` as the last main cut read back was made, adopted or not; -1 before any. */
-  readRevision: number
   /** Serial of the main cut whose lists `out` holds and no readback copied yet; -1 none
    *  (`../dispatch.ts`, `copyOwed`). */
   owed: number
@@ -75,7 +73,6 @@ export const createDagRuntimeState = (): DagRuntimeState => ({
   worldRevision: 0,
   residencyRevision: 0,
   withdrawnRevision: 0,
-  readRevision: -1,
   owed: -1,
   growing: undefined,
   growList: 0,

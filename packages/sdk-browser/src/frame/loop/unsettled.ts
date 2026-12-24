@@ -193,8 +193,8 @@ export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
  * session after its opening, outside the image until its classes compiled (`classGate.ts`), and its
  * first image would show the sky's ground where it stands.
  * What the session's first image waits for (`firstImage.ts`): the streaming of the cells
- * completed and what the scene held joined; then, once and for a bounded time, what draws the
- * loaded view whole (`firstImageWaits.ts`). The fields of the meshes made at run time, textures, shadows, the finer pages and the
+ * completed and what the scene held joined; then, a bounded time, a part the loaded
+ * view would lack (`firstImageWaits.ts`). The fields of the meshes made at run time, textures, shadows, the finer pages and the
  * temporal histories refine an image already shown, and wait for nothing here: a world of blocks showed nothing for 7 s while its
  * fields built (`../../lighting/distanceField/runtime/sessionFields.ts`).
  */

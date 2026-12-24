@@ -21,6 +21,7 @@ import { takeGrownCopies, type GrowthInFlight } from './growth/webgpuGrowth.ts'
 import { heldBy, startGrownCut } from './growth/grownCutStart.ts'
 import { compactSession } from './ranks/compactSession.ts'
 import type { Renumbering } from './ranks/rankMap.ts'
+import { CAUSE } from '../diagnostic/why/names.ts'
 import { shut } from './growth/growthOf.ts'
 import { growBlend, waitsForFrontDepth, waitsForRefraction } from '../blend/growth.ts'
 import { announceGrowth } from './growth/growthAnnounce.ts'
@@ -43,8 +44,9 @@ export function joinLandedRoots(rt: WebgpuPagesRuntime) {
   if (shut(rt)) return
   // The tables the cut's growth made beside the ones it cuts on go in place first, between two
   // images, before roots join their room and anything is encoded against them: no image waits for
-  // them, and a hand-over finds the room they hold (`commitGrownTables`).
-  rt.run.gpuSelection?.commitGrownTables()
+  // them, and a hand-over finds the room they hold (`commitGrownTables`). A view at rest is drawn
+  // again on them: its image may lack what the list in place had no room for (#1745).
+  if (rt.run.gpuSelection?.commitGrownTables()) rt.run.gate.resourcesChanged(CAUSE.cutAdopted)
   adoptGrownCut(rt)
   if (startGrownCut(rt)) adoptGrownCut(rt)
 }

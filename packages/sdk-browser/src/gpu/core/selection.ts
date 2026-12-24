@@ -115,11 +115,9 @@ export type GpuSelection = JoinedObject & {
   /** The records `visible` holds room for, followed as the cut's demand moves it
    *  (`../../geometry/dag/visible/visibleGrowth.ts`). */
   readonly visibleCap: number
-  /** Advanced as the roots in place change, or a page a cut may name leaves; and where it stood as
-   *  the last cut read back was made: behind, no readback says yet what the roots in place ask of
-   *  `visible`. */
-  readonly rootsRevision: number
-  readonly readRevision: number
+  /** Whether no readback of a cut over the roots in place was adopted yet: nothing says what they
+   *  ask of `visible`. */
+  readonly unread: boolean
   /** The records `visible` is asked for or being made for beside the cut
    *  (`../../geometry/dag/queueGrowth.ts`), 0 for none: past `visibleCap`, the cuts meanwhile draw
    *  what fits. */
