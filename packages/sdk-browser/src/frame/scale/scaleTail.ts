@@ -147,17 +147,18 @@ function aimTail(
 ) {
   const t = w.tail,
     fastest = Math.max(1, capFloor),
-    least = leastTaken(w, fixed, part, slowest * period),
     first = !(w.aim.tail > 0)
   let k = first ? slowest : clamp(w.aim.tail, fastest, slowest)
   if (first || ++t.aimed >= FRAMES) {
     const last = k
     if (k < slowest && scaleFor(fixed, part, budgetOf(k, period)) < w.bounds.min) k++
-    else
+    else {
+      const least = leastTaken(w, fixed, part, slowest * period)
       while (k > fastest && scaleFor(fixed, part, budgetOf(k - 1, period) * FITTED) >= least) {
         k--
         if (!first) break
       }
+    }
     if (first || k !== last) t.aimed = 0
   }
   w.aim.tail = k
@@ -217,7 +218,7 @@ export function steerTail(
   // The model's own fixed part where it knows it: the one held, older, is dropped.
   const { fixedMs } = w.dynamic.cost
   if (fixedMs > 0) t.fixedMs = 0
-  const fixed = fixedMs > 0 ? fixedMs : t.fixedMs,
+  const fixed = Math.max(fixedMs, t.fixedMs),
     part = tailPart(t, fixed),
     slowest = Math.max(leastRate(period), capFloor)
   // A tail under the fixed part held is a lighter load: it is learnt again.
