@@ -77,7 +77,7 @@ const YOUNG_SUMS = `  // Disoccluded: fewer images than the filter waits for; yo
   }`
 
 /** What a pixel of a probe's footprint adds to its sums (`spFootprint`). */
-const footprintWgsl = (amortized: boolean) => `${amortized ? HELD_FRAMES : DISOCCLUDED}
+const footprintText = (amortized: boolean) => `${amortized ? HELD_FRAMES : DISOCCLUDED}
 /** What the thread \`lane\` of the probe adds: the footprint pixel it stands on, its lobe, one pixel, whether it has no history. */
 fn spFootprint(lane:u32,probe:SpProbe,own:vec2f)->array<f32,${sumsOf(amortized)}>{
  var mine=array<f32,${sumsOf(amortized)}>();
@@ -140,7 +140,7 @@ const screenDataWgsl = (amortized: boolean) =>
 @group(0) @binding(${B.disocclusion}) var<storage,read_write> disocclusion:array<u32>;
 const SP_SUMS:u32=${sumsOf(amortized)}u;
 var<workgroup> partial:array<array<f32,${sumsOf(amortized)}>,${FOOTPRINT}>;
-${footprintWgsl(amortized)}@compute @workgroup_size(8,8)
+${footprintText(amortized)}@compute @workgroup_size(8,8)
 fn screenData(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
  let index=spIndexOf(group.xy);
  let probe=spProbeOrDead(group.xy);
