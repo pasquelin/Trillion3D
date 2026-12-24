@@ -12,6 +12,7 @@
 // passes shaded is handed back on the pass frame (`PassFrame.water`).
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { notDrawn } from '../../placement/hidden.ts'
 import type { DeclaredSurface } from '../../visibility/passes/shadeCensus.ts'
 import { waterRuns } from './waterRuns.ts'
 import { waterWanted } from './waterTargets.ts'
@@ -53,34 +54,32 @@ export { waterViewOf } from './waterView.ts'
 
 /** Whether a mesh the scene declares, not cut yet, is water. */
 const isWater = ({ surface }: DeclaredSurface) => surface.water === true
-/** Whether each list of declared surfaces holds water, walked once: a list is replaced, never
- *  changed (`../../session/world/declared.ts`), and the row's `wanted` is read every image. */
-const listsWater = new WeakMap<readonly DeclaredSurface[], boolean>()
-function declaresWater(rt: WebgpuPagesRuntime) {
-  const surfaces = rt.context.declared?.surfaces
-  if (!surfaces?.length) return false
-  let water = listsWater.get(surfaces)
-  if (water === undefined) listsWater.set(surfaces, (water = surfaces.some(isWater)))
-  return water && waterRuns(rt)
-}
+const declaresWater = (rt: WebgpuPagesRuntime) =>
+  !!rt.context.declared?.surfaces.some(isWater) && waterRuns(rt)
 
 /** The water's row of the pass slots: its depth among the layers the sun's page marking reads where
  *  the marking reads it (`markedLayers`), its passes within the transparents, before the layers
  *  drawn over it (`inTransparents`), and, before the lit passes (`litPass`), the map of the caustics
  *  its sun's pass reads (`DirectLightResources.waterCaustics`), its to fill; wanted where the image may draw water under the module's word
  *  and the settings (`waterWanted`: the plan holds a water item, the module runs and
- *  `thinWater` is on, `waterRuns`), or once water the scene declares joins, its code fetched beside
- *  the preparation (`early`); a SUPERSET of what
+ *  `thinWater` is on, `waterRuns`); a SUPERSET of what
  *  its code draws, writes or asks — it opens no frame of water elsewhere (`openWaterFrame`), its
  *  depth, its velocity, its sun's masks and the surface the clouds read are all written inside that
  *  frame, and it asks its programs under the same word. No history nor metric: while
  *  its code is absent the image is drawn as one whose water's programs still compile — no water
- *  shaded, its depth not marked, what was held back for it laid without its flag. */
+ *  shaded, its depth not marked, what was held back for it laid without its flag. Its code is asked
+ *  as the preparation starts where the scene holds water or declares some not cut yet (`early`),
+ *  which the preparation waits for in the first case alone; the first image waits for it, a bounded
+ *  time, where water stands in its view (`shows`, `../../frame/loop/firstImageWaits.ts`, #1745). */
 export const WATER_SLOT: PassSlot = {
   family: 'water',
   points: ['markedLayers', 'inTransparents', 'litPass'],
   fills: ['waterCaustics'],
   term: 'waterRipples',
-  early: true,
-  wanted: (rt) => waterWanted(rt) || declaresWater(rt),
+  early: (rt) => waterWanted(rt) || declaresWater(rt),
+  shows: ({ blendState }, holds) =>
+    blendState.waterItems.some(
+      (item) => !notDrawn(item) && (!holds || !item.bounds || holds(item.bounds)),
+    ),
+  wanted: waterWanted,
 }
