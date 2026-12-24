@@ -13,6 +13,7 @@ import { worldContents } from './contentsAhead.ts'
 import { contentsOn } from './contents.ts'
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
 import { placeModel, placementIndex } from './models/loadedModel.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 type Family = NonNullable<Parameters<typeof worldContents>[4]>
 
@@ -110,4 +111,29 @@ test('a world disposed before the code arrives makes no contents', async () => {
   land()
   await loading
   assert.equal(contents.resolve, undefined)
+})
+
+// Mutant: `held.cutting.clear()` dropped from `arrive` (`contentsAhead.ts`), red: the world keeps
+// each mesh it cut before its code arrived.
+test('a mesh cut before the code arrived, removed since, is kept by the world no more', async () => {
+  const { scene, contents, code, land } = ahead([])
+  const removed = await (async () => {
+    const mesh = box(1)
+    scene.add(mesh)
+    contents.changed(scene)
+    assert.equal(code.cut(), 1, 'cut before the code is there')
+    land()
+    await contents.resolve()
+    contents.seat()
+    assert.equal(contents.seats.size, 1)
+    scene.remove(mesh)
+    contents.changed(scene)
+    await contents.resolve()
+    contents.handOver()
+    return new WeakRef(mesh)
+  })()
+  assert.equal(contents.seats.size, 0)
+  await collectUntil(() => !removed.deref())
+  assert.equal(removed.deref(), undefined, 'let go with the scene')
+  contents.dispose()
 })
