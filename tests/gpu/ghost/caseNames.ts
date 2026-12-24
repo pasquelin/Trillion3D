@@ -23,7 +23,7 @@ export function askedCases<C extends { name: string; speed: string; cadence: num
   for (const name of names)
     if (!cases.some((each) => asks(name, each)))
       throw new Error(
-        `TRILLION3D_GHOST_CASES=${name} names no case of this ghost proof (${cases.map(called).join(', ')})`,
+        `TRILLION3D_GHOST_CASES=${name} names no case of this regime (${cases.map(called).join(', ')}): name its own by TRILLION3D_GHOST_REGIME`,
       )
   return cases.filter((each) => names.some((name) => asks(name, each)))
 }
