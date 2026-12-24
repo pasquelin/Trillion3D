@@ -102,6 +102,26 @@ test('a mesh cut before the code arrived, removed since, is kept by the world no
   contents.dispose()
 })
 
+// Mutant: `dropAllAhead` left out of the end of the contents held, then of the full ones, red each.
+for (const arrives of [true, false])
+  test(`a world disposed before its first resolve keeps no cut asked ahead, its code ${arrives ? 'arrived' : 'absent'}`, async () => {
+    const { contents, code, land } = ahead([box(1)])
+    const kept = await (async () => {
+      const cut = await contents.cuts.of(box(2))
+      contents.cuts.of = async () => cut
+      code.cut()
+      await turns(3)
+      return new WeakRef(cut!)
+    })()
+    contents.cuts.of = async () => null
+    if (arrives) land()
+    contents.dispose()
+    contents.cuts.dispose()
+    await collectUntil(() => !kept.deref())
+    assert.equal(kept.deref(), undefined, 'let go with the world')
+    assert.equal(contents.meshes.size, 1, 'the page holds the world still')
+  })
+
 // One cut under way for a mesh at most (`cutAhead`). Mutant: a mesh written while its cut is under
 // way cut again at once, red: 31 reads, the oldest worn last.
 test('a mesh written thirty times while it is cut is cut once more, and draws its last geometry', async (t) => {

@@ -210,7 +210,7 @@ test('whatever its scene lived before its code arrived, the session draws the sc
         () => write(standing),
         () => write(standing, true),
         // Written while the scene does not hold it: nobody is told. Only till the code arrives: a
-        // busy resolve may take the leave and the return at once (`members.ts`), a defect of its own.
+        // busy resolve may take the leave and the return at once (`members.ts`, #1787).
         () => void (world.runtime.explorer || families.session.arrived || write(gone)),
         () => standing[drawn(standing)]?.position.set(random() * 9, 0, 0),
         () => world.refuse(),
