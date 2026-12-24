@@ -5,7 +5,10 @@ import type { BlendGpuItem } from '../../blend/state.ts'
 import { blendNodeOf, notDrawn } from '../../placement/hidden.ts'
 
 /** A water item as what follows its waves reads it. */
-export type WaterItem = Pick<BlendGpuItem, 'bounds' | 'drawSource' | 'placement' | 'hidden'>
+export type WaterItem = Pick<
+  BlendGpuItem,
+  'bounds' | 'drawSource' | 'placement' | 'hidden' | 'surface'
+>
 
 /** The mesh of a water item, with what the water of a world gives it. */
 export const waterNodeOf = (item: WaterItem) =>
