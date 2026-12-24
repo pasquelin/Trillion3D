@@ -86,7 +86,8 @@ test('the cut says the list asked of it till it is made or refused, a second rea
   state.growVisible = 0
   state.growing = Promise.resolve()
   assert.equal(face.visibleAsked, 0, 'other tables made again ask no list')
-  const roots = face.rootsRevision
+  state.last = {} as NonNullable<typeof state.last>
+  assert.equal(face.unread, false)
   voidCuts(state, true)
-  assert.ok(face.rootsRevision > roots && face.readRevision < face.rootsRevision, 'none read yet')
+  assert.equal(face.unread, true, 'the roots changed: none read yet')
 })

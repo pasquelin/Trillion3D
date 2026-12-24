@@ -20,8 +20,9 @@ import {
 } from '../../frame/slots/slotArrival.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 import { loadWaterCode } from './kit.fixture.ts'
+import { track } from '../../lighting/deferred/compileLedger.ts'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { WATER_SLOT } from './engine.ts'
-import { FIRST_IMAGE_WAITS_MS } from '../../frame/loop/firstImageWaits.ts'
 import { slotsArriving } from '../../frame/slots/run.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { waterSession } from './waterSession.fixture.ts'
@@ -101,6 +102,12 @@ for (const refused of [false, true])
       if (!refused) assert.equal(run.initialLoad, true, 'withheld while the code is on its way')
       served.open()
       await served.demand.settled()
+      // Its programs asked as the code arrived: the image kept, bare, is not put on screen meanwhile.
+      const compiling = createDeferred<void>()
+      track(session.rt.gpu.device!, compiling.promise, true, 'a water program')
+      session.backend.render(cameraAt(0.1, 5))
+      if (!refused) assert.equal(run.initialLoad, true, 'withheld while its programs compile')
+      compiling.resolve()
       await session.draw(3)
       assert.equal(run.initialLoad, false, 'shown')
       assert.equal(session.waterCommands() > 0, !refused)
@@ -120,7 +127,7 @@ test('water whose code never arrives holds the first image a bounded time', asyn
     arriving = false
     session.backend.render(cameraAt(0.1, 5))
     assert.equal(run.initialLoad, true)
-    const later = performance.now() + FIRST_IMAGE_WAITS_MS
+    const later = performance.now() + 5000 // the bound of the waits (`firstImageWaits.ts`)
     t.mock.method(performance, 'now', () => later)
     session.backend.render(cameraAt(0.1, 5))
     assert.equal(run.initialLoad, false, 'shown without the water')
