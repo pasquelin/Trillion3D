@@ -121,10 +121,11 @@ export const NOT_IN_CORE_DRAWING: readonly NotInCore[] = [
     under: ['sdk-browser/src/modules/water/', 'sdk-core/src/modules/water/'],
     // The module's price, which the core reads through its light doors
     // (`modules/water/world/engine.ts`, `sdk-core/src/modules/water/engine.ts`): the world's gate on
-    // its images, which its life (`session/world/slotLife.ts`) turns, and the descriptor the table
-    // lists.
+    // its images, which its life (`session/world/slotLife.ts`) turns, whether anything moves a
+    // world's water, asked before its sight is fetched, and the descriptor the table lists.
     held: [
       'sdk-browser/src/modules/water/world/gate.js',
+      'sdk-browser/src/modules/water/world/moves.js',
       'sdk-core/src/modules/water/descriptor.js',
     ],
   },

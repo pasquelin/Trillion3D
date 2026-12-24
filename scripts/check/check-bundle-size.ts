@@ -55,8 +55,7 @@ import { NOT_IN_RENDERER } from '../build/not-in-renderer.ts'
  *  for its cuts, asked before that code arrives
  *  (`sdk-browser/src/session/world/contentsHeld.ts`). The levers left: the catalogue's sentences
  *  apart from its rows, and the smaller settings' resolutions still beside their rules (ambient
- *  occlusion, subsurface scattering, the field's sky occlusion, the mesh field trace, the screen
- *  tracing: about 3 kB). A Mac's zlib measures the same core about 2 kB smaller. */
+ *  occlusion, subsurface scattering, the screen tracing: a few kB). A Mac's zlib measures the same core about 2 kB smaller. */
 const CORE_BUDGET_BYTES = 415_000
 
 /** `from"./x.js"` and a bare `import"./x.js"`, as esbuild writes them, never `import("./x.js")`. */

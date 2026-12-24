@@ -5,6 +5,7 @@ import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { joined } from '../../../sdk-core/src/runtime/joined.ts'
 import { listen } from '../../../sdk-core/src/world/observed.ts'
 import type { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
+import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Engine } from '../session/engine/types.ts'
 import type { PhysicsLife } from '../session/world/worldModules.ts'
@@ -21,12 +22,15 @@ import {
   type GravityInput,
   type WorldPhysicsOptions,
 } from './worldPhysicsOptions.ts'
+import type { WaterSight } from './water/waterCarry.ts'
 import type { PhysicsBudget } from '../../../sdk-core/src/physics/options.ts'
 import {
   clock,
   clocked,
+  drawWater,
   enable,
   physicsState,
+  runWater,
   setBudget,
   setFixedStep,
   setGravity,
@@ -176,13 +180,16 @@ function worldControls(s: PhysicsState) {
       // the same one set again: what holds it (`mesh.waves`) is carried by the new waves.
       if (spec) s.surface = s.surface?._declare(spec) ?? new WaterSurface(spec)
       s.water = spec
+      s.waterRun = 0
       s.carry.water()
       s.session?.setWater(spec)
       s.invalidate()
     },
     /** The water's surface at the simulation's time: the waves buoyancy reads, the same numbers
-     *  (`height`, `point`, `normal`). A mesh whose `mesh.waves` the page set to this surface is the
-     *  water's drawn surface: carried by it, on the GPU. None without water. @defaultValue null */
+     *  (`height`, `point`, `normal`). Its time runs with the world's while the physics is off too,
+     *  and stands while `world.physics.paused` or the world's clock does. A mesh whose `mesh.waves`
+     *  the page set to this surface is the water's drawn surface: carried by it, on the GPU. None
+     *  without water. @defaultValue null */
     get waterSurface(): WaterSurface | null {
       return clocked(s)
     },
@@ -203,7 +210,15 @@ function worldControls(s: PhysicsState) {
  *  mesh to read again. */
 function linkPhysics(s: PhysicsState) {
   const hear = (node: Object3D) => s.water && s.carry.heard(node)
+  const hold = (node: Object3D) => void (s.carry.hold(node as Mesh) && s.invalidate())
   s.root._link = physicsLink(s.root._link, {
+    flatWater: {
+      surface: s.flat,
+      get sea() {
+        return s.water && s.surface
+      },
+      hold,
+    },
     structure: (node) => (hear(node), s.session?.structure(node)),
     entered: (node) => s.session?.entered(node),
     content: (node) => (hear(node), s.session?.content(node)),
@@ -218,9 +233,25 @@ function linkPhysics(s: PhysicsState) {
 /** What the physics asks of the engine that draws. */
 type PhysicsEngine = Pick<Engine, 'cpuStep' | 'setViewOriginCast' | 'drawnCamera' | 'parentsOnGpu'>
 
-/** Runs the frame's physics, timed into the `physics` CPU stage of `engine`, then clocks the water's
- *  surface and finds the meshes that hold it (`water/waterCarry.ts`); returns whether a body is
- *  still on its way, or waves still move a mesh that holds the surface. An orthographic camera's view
+/** The water of a frame, `moving` whether a body moves in it:
+ *  its time run on where no session runs it (`runWater`), its surface clocked, at each frame the world
+ *  lives, whatever a view shows: the page reads its height too. What is drawn of it follows while a view shows
+ *  it alone (`drawWater`): moved unseen, it would draw the images again without end. Returns whether the next frame is asked: a body on its way,
+ *  or water a view shows move. */
+function waterFrame(s: PhysicsState, moving: boolean) {
+  const held = s.carry.frame(s.water && s.surface)
+  if (!s.water && !held) return moving
+  const runs = !stands(s) && s.timeScale > 0
+  if (runs) runWater(s)
+  const water = clocked(s) ?? s.flat,
+    seen = !held || s.carry.seen(water, s.sight)
+  if (seen) drawWater(s, water)
+  return moving || (runs && held && seen)
+}
+
+/** Runs the frame's physics, timed into the `physics` CPU stage of `engine`, then finds the meshes
+ *  that hold the water's surface (`water/waterCarry.ts`) and clocks it (`waterFrame`); returns
+ *  whether a body is still on its way, or a view shows the water move (`WaterSight`). An orthographic camera's view
  *  is the engine's drawn one (`Engine.drawnCamera`). The engine is handed the
  *  cast of the view origin while a session runs (`ViewOriginCast`) at each frame, not once: it may
  *  open after the session, or be made again. */
@@ -242,9 +273,7 @@ function physicsFrame(
     session.stats.mainMs += msSince(start)
     engine?.cpuStep('physicsMs', session.stats.mainMs)
   }
-  const drawn = clocked(s),
-    held = s.carry.frame(drawn)
-  return moving || (held && !!session && !stands(s) && s.timeScale > 0 && drawn!.crest > 0)
+  return waterFrame(s, moving)
 }
 
 /** The session a query asks (`physicsRaycast`, `physicsOverlap`): the running one, none while the
@@ -302,7 +331,8 @@ const physicsHandle = (
  * so a world that simulates nothing starts none, its fields its own.
  * Its life (`PhysicsLife`) is the physics module's: `bind` hands it to the world's modules, whose
  * hooks alone start and stop it, and gives back the switch `enabled` writes, the page's word on
- * the module (`WorldModules.bindPhysics`); `options` given, that word is written at once.
+ * the module (`WorldModules.bindPhysics`); `options` given, that word is written at once. `sight`
+ * says whether a view shows the water move.
  */
 export function createWorldPhysics(
   runtime: PhysicsRuntime,
@@ -311,9 +341,10 @@ export function createWorldPhysics(
   options: boolean | WorldPhysicsOptions | undefined,
   headless: { refusal: () => Error } | undefined,
   bind: (life: PhysicsLife) => (on: boolean) => void,
+  sight?: WaterSight,
 ) {
   const settings = typeof options === 'object' ? options : {}
-  const s = physicsState(() => runtime.invalidate(), root, settings, !headless)
+  const s = physicsState(() => runtime.invalidate(), root, settings, !headless, sight)
   const queried = queriedOf(s, headless)
   listen(s.gravity, () => {
     s.session?.writer.gravity(s.gravity.elements)
@@ -331,7 +362,10 @@ export function createWorldPhysics(
     budget: s.budget,
     /** Sets the frame's time, `seconds` of the world's time after the last frame
      *  (`FrameInfo.delta`), at its start: what the frame draws reads it (`frames/frames.ts`). */
-    time: (seconds: number) => void s.session?.time(seconds),
+    time(seconds: number) {
+      s.span = seconds
+      s.session?.time(seconds)
+    },
     /** The world's clock paused or resumed (`world.clock.paused`): the simulation stands as a pause
      *  of its own stands it — only the steps a page asks (`step`) taken, what was written run in
      *  place. */
@@ -340,8 +374,8 @@ export function createWorldPhysics(
       clock(s)
     },
     /** Runs the frame's physics (`physicsFrame`), its tiles streamed around the view target's
-     *  `eyes` where `world.controls` give them: whether a body is still on its way, or waves still
-     *  move a mesh that holds the surface. */
+     *  `eyes` where `world.controls` give them: whether a body is still on its way, or a view
+     *  shows the water move. */
     frame: (eyes?: ViewTargetEyes) =>
       physicsFrame(s, camera(), runtime.explorer?.engine, viewOriginCast, eyes),
     character: characterSource(s),

@@ -13,6 +13,7 @@ import { webgpuAudits } from '../io/audits.ts'
 import { dropTaaHistory } from '../../post/taa/landing.ts'
 import { followFrameDifference } from '../../diagnostic/see/frameDifference.ts'
 import { giveSky, skyCode } from '../../modules/sky/engine.ts'
+import { mirrorSight } from '../../modules/planarReflections/engine.ts'
 import { releaseParticles } from '../../modules/particles/gpu/engine.ts'
 import { releaseEffects } from '../../modules/effects/engine.ts'
 import { releaseGuidePass } from '../render/encodeGuides.ts'
@@ -125,6 +126,8 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     // The engine draws the scene aside for a captured sky light (`captureHdrViews`); the word kept
     // for the sky's code, which takes it once it arrived (`giveSky`).
     applySky: (sky) => giveSky(rt, sky, backend),
+    mirrorSight: (at, main) => mirrorSight(rt, at, main),
+    lightSlot: (id) => rt.lights.store.slotOf(id),
     releaseParticles: () => releaseParticles(rt.gpu),
     releaseEffects: (off) => releaseEffects(rt, off, viewGpu),
     releaseGuides: () => releaseGuidePass(rt.gpu),
