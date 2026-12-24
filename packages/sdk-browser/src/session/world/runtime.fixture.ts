@@ -126,7 +126,7 @@ export function sessionStandIn() {
     setClearColor() {},
     /** No rectangle's picture to draw, no placed object to draw. */
     syncRectLightPictures() {},
-    syncPlacedObjects() {},
+    syncPlacedObjects: () => false,
     /** No sky to draw. */
     applySky() {},
     render: () => ({}),
