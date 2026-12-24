@@ -71,6 +71,9 @@ export interface PagedShadowProjectionInputs {
   denoiseDirectional: number
   /** Whether the suns' penumbra spreads their shadow in the mask (`sunPenumbraOf`; 1, else 0), held the same way. */
   penumbra: number
+  /** Whether a cluster that arrived still appears in its dither (`services.clustersArriving`): the depth gains pixels at each image
+   *  with no revision, so no mask of such an image is held. */
+  arriving: boolean
   /** What the classic suns' distance-field cascade is laid from, which the mask holds: the generation of the meshes' fields, their revision (placements and bricks changing) and the settings of the cascade. */
   field: {
     generation: number
@@ -107,6 +110,7 @@ export function createPagedShadowProjectionHold() {
       denoise: 0,
       denoiseDirectional: 0,
       penumbra: 0,
+      arriving: false,
       field: {
         generation: 0,
         revision: 0,
@@ -130,10 +134,15 @@ export function createPagedShadowProjectionHold() {
       asked[1] = locals
       asked[2] = tiles
       asked[3] = grid
-      return sameMasks(masks, asked) && sameValues(next, kept)
+      return !inputs.arriving && sameMasks(masks, asked) && sameValues(next, kept)
     },
-    /** The projection ran from the inputs and into the targets of the last `held` question. */
+    /** The projection ran from the inputs and into the targets of the last `held` question: its mask held from now on, but the one of
+     *  an image a cluster still appears in, whose next image projects again whether or not it was the last. */
     keep() {
+      if (inputs.arriving) {
+        masks.fill(undefined)
+        return
+      }
       kept.set(next)
       for (let k = 0; k < asked.length; k++) masks[k] = asked[k]
     },

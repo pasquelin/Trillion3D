@@ -615,6 +615,7 @@ function writeProjectionHold(
   hold.gridCulled = lightGridCulled()
   hold.cullBackfacing = shadows.shadowCullBackfacingPixels
   hold.contributors = contributorsHoldKey(contributors)
+  hold.arriving = rt.services.clustersArriving?.() === true
   const { field } = hold
   // The cascade of the distance fields is the classic suns' alone: the virtual maps' projection reads none of its settings, which then stay at their idle values.
   if (!context.classic) {
