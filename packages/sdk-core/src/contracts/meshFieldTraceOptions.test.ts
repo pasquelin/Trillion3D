@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettingsInto, type SettingValues } from './settingRules.ts'
-import { MESH_FIELD_TRACE_RULES, resolveMeshFieldTrace } from './meshFieldTraceOptions.ts'
+import { MESH_FIELD_TRACE_RULES } from './meshFieldTraceOptions.ts'
+import { resolveMeshFieldTrace } from './meshFieldTraceResolve.ts'
 
 /** The cell size the trace resolves for the setting `pixels`. */
 function cell(pixels: number) {

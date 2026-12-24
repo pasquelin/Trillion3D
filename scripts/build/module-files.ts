@@ -111,7 +111,8 @@ export const MODULE_FILES = {
   // at rest, nothing of the stage asked; a turn on asks it only where a session's models deform.
   deformation: { families: ['deformation'], workers: [], resources: [] },
   // A world whose water is off asks it not, nor one whose scene holds no water surface: its row
-  // wants no image.
+  // wants no image. Whether a view shows its water move is the `waterSight` family's, no module's:
+  // a sheet of any material on the waves asks it too.
   water: { families: ['water'], workers: [], resources: [] },
   // A world whose ambient occlusion is off asks it not, nor one whose settings, bounce and views
   // draw none: its row wants no image, the lighting applying none.
