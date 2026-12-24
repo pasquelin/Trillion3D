@@ -6,6 +6,7 @@ import { selectByKey } from '../../../../math/src/select.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { FRAME_MARGIN_MS } from '../framePaceLaw.ts'
 import { leastRate, STEP_SCALE } from './scaleAim.ts'
+import { scaleTop } from './dynamicResolution.ts'
 
 /** The GPU times the tail is read over: about a second at 120 images a second, its 95th percentile
  *  then within a few hundredths of itself. An aim moves at most once per as many GPU times, and the
@@ -48,6 +49,7 @@ interface TailWindow {
     dynamicResolutionHeadroomPercent: number
     dynamicResolutionChangePeriod: number
     dynamicResolutionChangePercentThreshold: number
+    dynamicResolutionThrottlingMaxPercent: number
   }
   dynamic: { cost: { fixedMs: number } }
   aim: { tail: number }
@@ -95,11 +97,11 @@ function faster(
   period: number,
   capFloor: number,
 ) {
-  const { min, max } = w.bounds,
+  const top = scaleTop(w.rules, w.bounds),
     headed = 1 - w.rules.dynamicResolutionHeadroomPercent / 100
   return (
     k >= Math.max(1, capFloor) &&
-    scaleFor(fixed, part, budgetOf(k, period) * headed) >= Math.max(min, max * STEP_SCALE)
+    scaleFor(fixed, part, budgetOf(k, period) * headed) >= Math.max(w.bounds.min, top * STEP_SCALE)
   )
 }
 
@@ -109,11 +111,13 @@ function faster(
  * while the page runs as when it opens. Then one cadence at a time and a whole tail apart
  * (`FRAMES`): a cadence slower where the scale's floor no longer holds the tail within the aim's
  * budget; one faster where it takes it. The floor and the headroom between them hold the aim
- * through the noise.
+ * through the noise. The slowest is the display's frame cap where that is slower still: a budget of
+ * fewer refreshes would lower the image for a cadence the cap never shows; a cap that moves holds the
+ * aim within the two at once.
  */
 function aimTail(w: TailWindow, fixed: number, part: number, period: number, capFloor: number) {
   const t = w.tail,
-    slowest = leastRate(period)
+    slowest = Math.max(leastRate(period), capFloor)
   if (!(w.aim.tail > 0)) {
     let k = slowest
     while (faster(w, fixed, part, k - 1, period, capFloor)) k--
@@ -121,8 +125,8 @@ function aimTail(w: TailWindow, fixed: number, part: number, period: number, cap
     t.aimed = 0
     return
   }
+  const k = (w.aim.tail = clamp(w.aim.tail, Math.max(1, capFloor), slowest))
   if (++t.aimed < FRAMES) return
-  const k = w.aim.tail
   if (k < slowest && scaleFor(fixed, part, budgetOf(k, period)) < w.bounds.min) w.aim.tail = k + 1
   else if (faster(w, fixed, part, k - 1, period, capFloor)) w.aim.tail = k - 1
   else return
@@ -133,9 +137,10 @@ function aimTail(w: TailWindow, fixed: number, part: number, period: number, cap
  * The scale on the tail: lowered, `dynamicResolutionChangePeriod` GPU times at least after it last
  * moved, to the scale whose tail is the aim's budget less the headroom where its tail passes the
  * budget less half of it — before it passes the budget —; raised, a whole tail after it last moved
- * (`FRAMES`), a quarter of the way to it (`RISE`) where its tail is under the budget less twice
- * the headroom; held between. The band and the wait hold it through the noise; it never leaves its
- * bounds nor the targets' upper bound.
+ * (`FRAMES`), a quarter of the way to it (`RISE`) where its tail is under that lowered budget less
+ * the headroom again — a share of it, so above zero whatever the headroom —; held between. The band
+ * and the wait hold it through the noise; it never leaves its bounds, the throttling's most
+ * (`scaleTop`) nor the targets' upper bound.
  */
 function fitTail(w: TailWindow, fixed: number, part: number, period: number) {
   const t = w.tail,
@@ -145,12 +150,12 @@ function fitTail(w: TailWindow, fixed: number, part: number, period: number) {
   const budget = budgetOf(w.aim.tail, period),
     headroom = rules.dynamicResolutionHeadroomPercent / 100,
     { min } = w.bounds,
-    top = Math.min(w.bounds.max, w.max),
+    top = Math.min(scaleTop(rules, w.bounds), w.max),
     tail = fixed + part * s * s,
     fit = clamp(scaleFor(fixed, part, budget * (1 - headroom)), min, top)
   let next = s
   if (tail > budget * (1 - headroom / 2)) next = Math.min(s, fit)
-  else if (t.moved >= FRAMES && tail < budget * (1 - 2 * headroom) && fit > s) {
+  else if (t.moved >= FRAMES && tail < budget * (1 - headroom) ** 2 && fit > s) {
     const least = (s * rules.dynamicResolutionChangePercentThreshold) / 100
     next = Math.min(fit, s + Math.max((fit - s) * RISE, least))
   }

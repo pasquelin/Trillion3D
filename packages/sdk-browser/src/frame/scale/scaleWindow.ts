@@ -5,7 +5,7 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import type { RenderScaleBounds } from './renderScaleOption.ts'
 import { createDynamicResolution, resetDynamicResolution } from './dynamicResolution.ts'
 import { createScaleAim, forgetAim } from './scaleAim.ts'
-import { createScaleRetry } from './scaleRetry.ts'
+import { createScaleRetry, forgetRetry } from './scaleRetry.ts'
 import { createScaleTail, forgetTail } from './scaleTail.ts'
 
 /**
@@ -100,5 +100,6 @@ export function forgetHistory(w: ScaleWindow) {
   resetDynamicResolution(w.dynamic, w)
   forgetAim(w.aim)
   forgetTail(w)
+  forgetRetry(w.retry)
   w.floor = 0
 }
