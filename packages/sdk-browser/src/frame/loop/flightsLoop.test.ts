@@ -61,6 +61,11 @@ async function page(budget: number, { refreshMs, rate } = EVERY_IMAGE) {
     if (draws) draw(it)
     return draws
   }
+  // What the main view's own images ask of the device: the images it is held in, and the submits of those.
+  const held = { images: 0, submits: 0 }
+  let submits = 0
+  const { submit } = device.queue
+  device.queue.submit = (commands) => (submits++, submit.call(device.queue, commands))
   let established = false,
     now = 0
   /** An image of the page: whether the loop rests after it. */
@@ -73,9 +78,13 @@ async function page(budget: number, { refreshMs, rate } = EVERY_IMAGE) {
       heldImage(rt, device)
       established = true
     }
-    const held = !main.due && holdWebgpuFrame(rt, device)
-    if (!held) draw(main)
-    const rests = held && rt.run.frameHeld
+    const from = submits
+    const holds = !main.due && holdWebgpuFrame(rt, device)
+    if (holds) {
+      held.images++
+      held.submits += submits - from
+    } else draw(main)
+    const rests = holds && rt.run.frameHeld
     now += refreshMs
     let drawn = false
     if (!capSkips(rate, refreshMs, now - panel.drawnAt)) {
@@ -97,7 +106,7 @@ async function page(budget: number, { refreshMs, rate } = EVERY_IMAGE) {
   }
   /** The page stands at rest for `ms`: no image is asked. */
   const stand = (ms: number) => void (now += ms)
-  return { pool, main, mirror, panel, image, rest, move, stand }
+  return { pool, held, main, mirror, panel, image, rest, move, stand }
 }
 
 // Mutants, each red: a view awaited for its flight alone, not its cells (the light never converges once it is hidden); the loop at rest while
@@ -137,16 +146,25 @@ for (const { name, ...cadence } of [
   test(`a panel capped at ${name} images a second, moved once, ends on its own light before the loop rests`, async () => {
     for (const budget of [1, 4, 24])
       for (const wakes of [true, false]) {
-        const { pool, main, mirror, panel, image, rest, move, stand } = await page(budget, cadence)
+        const { pool, held, main, mirror, panel, image, rest, move, stand } = await page(
+          budget,
+          cadence,
+        )
         await rest(SLOW_RESTS_WITHIN)
         // Woken from a rest, its image comes at once, whatever its rhythm; else at its turn, the loop kept drawing.
         if (wakes) stand(5000)
         else for (let k = 0; k < 250; k++) await image()
+        const before = [main.walk.images, mirror.walk.images]
         move(panel, 1)
         await rest(SLOW_RESTS_WITHIN)
         const at = `budget ${budget}, ${wakes ? 'just woken' : 'at its rhythm'}`
         for (const it of [main, mirror, panel]) assert.equal(pool.flaw(it.walk), undefined, at)
         assert.equal(pool.pool.working, false, `${at}: converged`)
+        // The loop has an image at each display tick, at rest or not (`../schedule/frameScheduler.ts`): those waited in cost no draw.
+        assert.deepEqual([main.walk.images, mirror.walk.images], before, `${at}: the others hold`)
+        assert.equal(held.submits, 0, `${at}: an image held asks nothing of the device`)
+        assert.ok(panel.walk.images <= 20, `${at}: the panel alone is drawn, at its turns`)
+        assert.ok(held.images >= panel.walk.images)
         pool.pool.dispose()
       }
   })
