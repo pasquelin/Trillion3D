@@ -14,7 +14,6 @@ import { canvasOf } from './engineWorld.fixture.ts'
 import { fakePage } from './fakePage.fixture.ts'
 import { createWorld } from './world.ts'
 import type { WorldOptions } from './options.ts'
-import './sessionCode.fixture.ts'
 
 /** The options the preparation and the world are made with: a named preset, which runs no
  *  hardware benchmark. */

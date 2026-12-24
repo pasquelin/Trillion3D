@@ -16,7 +16,8 @@ import type { Batch } from './seats.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
-import { ListedSet, heldContents, stays, take, type HeldContents } from './contentsHeld.ts'
+import { ListedSet, heldContents, readAgain, stays, take, takePending } from './contentsHeld.ts'
+import type { HeldContents } from './contentsHeld.ts'
 import { modelTarget, worldPlacedTargets } from './models/placedTargets.ts'
 import { worldAssemblies } from './worldAssemblies.ts'
 import type { AssemblyHooks } from './assemblies/assemblyState.ts'
@@ -76,13 +77,8 @@ export function contentsOn(held: HeldContents) {
       resolve: (landed?: () => void, counted?: Counted) => resolve(state, landed, counted),
       seat: (session?: ModelSession) => seat(state, session),
       handOver: (session?: ModelSession) => handOver(state, session),
-      /** A mesh's geometry or material was written: it is read again on the next resolve, its
-       *  geometry's change heard on this frame (`dynamic/dynamic.ts`, `heard`). */
-      stale(mesh: Mesh) {
-        members.retype(mesh)
-        stale.add(mesh)
-        state.cuts.dynamic.heard(mesh.geometry)
-      },
+      /** A mesh's geometry or material was written (`readAgain`). */
+      stale: (mesh: Mesh) => readAgain(state, mesh),
       /** Whether an entry was repainted since the last take (`repainted`). */
       get repaintPending() {
         return materials.repaintPending
@@ -548,10 +544,7 @@ function handOver(state: ContentsState, session?: ModelSession) {
   session?.joinLanded?.()
   // What changed since the last resolve took, taken now — read by the resolve it asks —, then the
   // frame's change set: what it takes away leaves now, or once what it brings draws.
-  if (state.members.pending) {
-    take(state)
-    state.watch.asked()
-  }
+  takePending(state)
   if (state.came.size || state.went.size) applyChanges(state, session)
   // The rows let go since leave the camera's ask list before any row is asked for: one a mesh took
   // again is asked for anew.

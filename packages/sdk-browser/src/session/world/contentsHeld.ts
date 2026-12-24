@@ -91,6 +91,15 @@ export function heldContents(
   return held
 }
 
+/** `mesh`'s geometry or material was written: it is read again on the next resolve, its geometry's
+ *  change heard on this frame (`dynamic/dynamic.ts`, `heard`). */
+export function readAgain({ members, stale, cutting, cuts }: HeldContents, mesh: Mesh) {
+  members.retype(mesh)
+  stale.add(mesh)
+  cutting.delete(mesh)
+  cuts.dynamic.heard(mesh.geometry)
+}
+
 /** The view the page workers take a world's cuts by: its own camera (`CutOrder`), read once per
  *  post of their queue into one view (`viewPerScan`). */
 function cutView(camera: AssemblyHooks['camera']) {
@@ -192,6 +201,13 @@ export function take(state: HeldContents) {
   queue(state, added, removed, models)
   for (const list of [added, moved]) for (const mesh of list) state.stale.add(mesh)
   state.lit ||= lights
+}
+
+/** What none took yet, taken before an image, and the resolve that reads it asked. */
+export function takePending(state: HeldContents) {
+  if (!state.members.pending) return
+  take(state)
+  state.watch.asked()
 }
 
 /**
