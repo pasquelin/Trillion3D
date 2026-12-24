@@ -23,6 +23,36 @@ function heardAsks(t: TestContext) {
   return asked
 }
 
+// On a browser that offers no WebGPU, the world asking to open fetched the session's code, the
+// renderer's, the SDK module and the blue noise, started the page workers and cut every mesh — and
+// no session opened (#1677). It now asks none of them and cuts nothing: its refusal is said. Mutants,
+// each red: `warmOpening` asked whatever the browser offers; the session's code fetched before the
+// refusal; the scene cut before it.
+// First of the file: a cut an earlier world left under way would be read as its own.
+test('a world on a browser that offers no WebGPU fetches nothing for a session and cuts nothing: its refusal is said', async (t) => {
+  const asked = heardAsks(t)
+  const load = t.mock.method(families.session, 'load', () => new Promise(() => {}))
+  const digest = t.mock.method(crypto.subtle, 'digest')
+  const ready = Promise.reject(new Error('the browser exposes no navigator.gpu'))
+  ready.catch(() => {})
+  const device = {
+    ...{ ready, gpuDevice: undefined, opened() {}, dispose() {} },
+    get pending() {
+      return ready
+    },
+  } as unknown as WorldDevice
+  const failed: unknown[] = []
+  const world = worldOn(device, () => undefined, { failed: (error) => failed.push(error) })
+  t.after(() => world.runtime.dispose())
+  world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
+  world.runtime.ask()
+  await turns()
+  assert.deepEqual(asked, [], 'no family asked')
+  assert.equal(load.mock.callCount(), 0, "the session's code never fetched")
+  assert.equal(digest.mock.callCount(), 0, 'no mesh read for a cut')
+  assert.equal(failed.length, 1, 'the refusal said')
+})
+
 test('a world asking to open asks the code every opening needs at once, beside its scene’s resolve', async (t) => {
   const asked = heardAsks(t)
   const world = heldOpening(t, {} as never, () => {})
@@ -70,33 +100,4 @@ test('a world cuts its meshes while the session’s code is still on its way, as
   assert.equal(ballRead(), false)
   world.scene.add(object.mesh(geometry.sphere(1, 64, 32), material.meshStandard()))
   await until(ballRead)
-})
-
-// On a browser that offers no WebGPU, the world asking to open fetched the session's code, the
-// renderer's, the SDK module and the blue noise, started the page workers and cut every mesh — and
-// no session opened (#1677). It now asks none of them and cuts nothing: its refusal is said. Mutants,
-// each red: `warmOpening` asked whatever the browser offers; the session's code fetched before the
-// refusal; the scene cut before it.
-test('a world on a browser that offers no WebGPU fetches nothing for a session and cuts nothing: its refusal is said', async (t) => {
-  const asked = heardAsks(t)
-  const load = t.mock.method(families.session, 'load', () => new Promise(() => {}))
-  const digest = t.mock.method(crypto.subtle, 'digest')
-  const ready = Promise.reject(new Error('the browser exposes no navigator.gpu'))
-  ready.catch(() => {})
-  const device = {
-    ...{ ready, gpuDevice: undefined, opened() {}, dispose() {} },
-    get pending() {
-      return ready
-    },
-  } as unknown as WorldDevice
-  const failed: unknown[] = []
-  const world = worldOn(device, () => undefined, { failed: (error) => failed.push(error) })
-  t.after(() => world.runtime.dispose())
-  world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
-  world.runtime.ask()
-  await turns()
-  assert.deepEqual(asked, [], 'no family asked')
-  assert.equal(load.mock.callCount(), 0, "the session's code never fetched")
-  assert.equal(digest.mock.callCount(), 0, 'no mesh read for a cut')
-  assert.equal(failed.length, 1, 'the refusal said')
 })
