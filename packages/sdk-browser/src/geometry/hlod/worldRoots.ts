@@ -90,12 +90,12 @@ export async function openWorldRoots(
   // Bound first: the queue's catalogue takes every bundle and page once.
   bundles.bind(queue)
   const dag = dagFile && (await openDag(table, url, dagFile, (page) => bundles.file(page, signal)))
-  return worldRootsHold(table, bundles, dag, dag ? dagFile.bytes : 0)
+  return worldRootsHold([table, base], bundles, dag, dag ? dagFile.bytes : 0)
 }
 
-/** The hold of `table` over its `bundles` and its DAG `dag`, of `dagBytes`. */
+/** The hold of `table`, read from the cache at `base`, over its `bundles` and its DAG `dag`, of `dagBytes`. */
 function worldRootsHold(
-  table: WorldRoots,
+  [table, base]: readonly [WorldRoots, string],
   bundles: ReturnType<typeof createWorldBundles>,
   dag: Awaited<ReturnType<typeof openDag>>,
   dagBytes: number,
@@ -104,6 +104,8 @@ function worldRootsHold(
     worn: readonly PageSurface[] = []
   return {
     table,
+    /** The folder of its cache: whose cells light the scene while it is drawn (`meshFiles.ts`). */
+    base,
     /** The world DAG the cut packs and draws, and whose switch it follows — one of no cluster for
      *  actors all rows (`worldRootDag`) —; `undefined` for a chain of no cell. */
     dag,
