@@ -92,6 +92,10 @@ function heldMovingOf() {
   }
 }
 
+/** A stand-in for each of `cells` at each of `worlds`, whose order is their instance. */
+const standInsOf = (worlds: readonly WorldRoot[], cells: readonly MeshField[]) =>
+  worlds.flatMap((at, instance) => cells.map((field) => standIn(at, instance, field)))
+
 /**
  * The stand-ins for the cells whose fields are `fields` (those flagged `hlodCell`; the others are
  * left alone). `join` returns the cut's roots as they are when there is nothing to place, else a
@@ -144,13 +148,8 @@ export function createHlodObjects(fields: readonly MeshField[]) {
         length = roots.length
         rootsAt = index
         cut = world
-        worlds = []
-        roots.forEach((root, rank) => {
-          if (isWorldRoot(root)) worlds.push({ root, rank })
-        })
-        standIns = worlds.flatMap((at, instance) =>
-          cells.map((field) => standIn(at, instance, field)),
-        )
+        worlds = roots.flatMap((root, rank) => (isWorldRoot(root) ? { root, rank } : []))
+        standIns = standInsOf(worlds, cells)
         placed = new Uint8Array(standIns.length)
       }
       for (let at = 0; at < standIns.length; at++) {
