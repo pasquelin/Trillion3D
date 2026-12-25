@@ -21,7 +21,7 @@ import {
   nodesWrittenSince,
   nodeWrites,
 } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
-import { rowDrawDistance } from '../../../placement/rows/rows.ts'
+import { placementWorld, rowDrawDistance } from '../../../placement/rows/rows.ts'
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import type { Seat } from '../batches.ts'
 import { placedNodes, type LoadedModel } from '../models/loadedModel.ts'
@@ -121,9 +121,9 @@ export function standsToDrawn(
   const { rows } = seat.batch,
     { row } = seat
   if (state.stale.delete(node) || !rows || row < 0) return 'moved'
-  const matrix = rowMatrix(node as Mesh)
-  for (let k = 0; k < MATRIX_VALUES; k++)
-    if (rows.matrices[row * MATRIX_VALUES + k] !== Math.fround(matrix[k])) return 'moved'
+  const matrix = rowMatrix(node as Mesh),
+    { elements } = placementWorld(rows, row)
+  for (let k = 0; k < MATRIX_VALUES; k++) if (elements[k] !== Math.fround(matrix[k])) return 'moved'
   const same =
     rows.live[row] === (shown ? 1 : 0) &&
     rows.casting[row] === nodeCasting(node) &&
