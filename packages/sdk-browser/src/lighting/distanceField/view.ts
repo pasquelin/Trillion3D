@@ -79,7 +79,7 @@ function writeClipmapView(
 
 /** Writes the view block of `plans` (the clipmaps of the movable cache, all of them) at word `at`
  *  of `words`, for a camera at `origin` (centimetres) and the sky light's `occlusionDistance`, the
- *  page atlas kept as `atlas` says, and `held` the box that holds every placement (`holdPlacements`), where known. */
+ *  page atlas kept as `atlas` says, and `held` the box that holds what the field does (`heldBox.ts`), where known. */
 export function writeGdfView(
   words: Float32Array,
   at: number,

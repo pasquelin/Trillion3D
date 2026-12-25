@@ -64,6 +64,8 @@ export interface MeshFieldFrame {
 export interface MeshFieldState {
   readonly group: GPUBindGroup
   readonly objects: number
+  /** The placements, `objects` of them, each with its world box: read within the frame, never kept. */
+  readonly placements: readonly { readonly box: Float64Array }[]
   readonly modified: ModifiedBoxes
   /** Whether a buffer or the atlas was made anew: the bind group is not the one before. */
   readonly remade: boolean
@@ -138,6 +140,7 @@ function updateScene(
   return {
     group,
     objects: count,
+    placements: tracker.objects,
     modified: tracker.takeModified(),
     remade,
   }
