@@ -4,7 +4,8 @@ import { bufferEntries } from '../../../gpu/core/computeBindings.ts'
 import { heldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import { dispatchRows } from '../../../gpu/dispatch/grid.ts'
 import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
-import { resized } from '../../../../../math/src/sequence/resized.ts'
+import { createMeasureList } from './measureList.ts'
+import { commitOnSubmit, onSettled } from '../../../gpu/core/frameRetire.ts'
 import { CLUSTER_MEASURE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { measureSource } from './measureWgsl.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
@@ -57,8 +58,7 @@ function bindMeasure(
  * zero — a cluster of no edge goes to the hardware raster — until it is.
  */
 export function createClusterMeasure(device: GPUDevice) {
-  let listed = new Uint32Array(64),
-    pending = 0
+  const list = createMeasureList()
   let buffer: GPUBuffer | undefined
   const count = uniformBuffer(device, 'Trillion3D cluster measure count', 16)
   const held = heldGroup()
@@ -67,19 +67,17 @@ export function createClusterMeasure(device: GPUDevice) {
     /** Asks the kernel off the thread: the frame waits for it. */
     ask: () => measureKernel(device).ask(),
     /** The first `n` of `records` listed to be measured at the next `encode`. */
-    queue(records: Uint32Array, n: number) {
-      listed = resized(listed, pending + n)
-      listed.set(records.subarray(0, n), pending)
-      pending += n
-    },
+    queue: list.queue,
     /** The records listed and not measured yet. */
     get pending() {
-      return pending
+      return list.pending
     },
-    /** The listed records measured, in a compute pass of its own, into `buffers`'s edges. */
+    /** The listed records measured, in a compute pass of its own, into `buffers`'s edges; whether
+     *  any was. */
     encode(encoder: GPUCommandEncoder, buffers: MeasureBuffers) {
       const pipeline = measureKernel(device).get()
-      if (!pending || !pipeline) return
+      const pending = list.pending
+      if (!pending || !pipeline) return false
       buffer = sizedBuffer(
         device,
         buffer,
@@ -87,7 +85,11 @@ export function createClusterMeasure(device: GPUDevice) {
         GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
         'Trillion3D cluster measure list',
       )
-      device.queue.writeBuffer(buffer, 0, listed, 0, pending)
+      // Measured once `encoder` is submitted; listed again for the next image where it is dropped (`createMeasureList`): told before
+      // the list is taken, so that nothing taken is ever left without its settlement.
+      commitOnSubmit(encoder, list.submitted)
+      onSettled(encoder, list.dropped)
+      device.queue.writeBuffer(buffer, 0, list.take(), 0, pending)
       words[0] = pending
       device.queue.writeBuffer(count, 0, words)
       bindMeasure(device, held, count, pipeline, buffers, buffer)
@@ -96,7 +98,7 @@ export function createClusterMeasure(device: GPUDevice) {
       pass.setBindGroup(0, held.group!)
       dispatchRows(pass, pending)
       pass.end()
-      pending = 0
+      return true
     },
     dispose() {
       buffer?.destroy()

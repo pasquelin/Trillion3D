@@ -150,7 +150,9 @@ const SP_IRRADIANCE_AT_WGSL = `fn spIrradianceAt(n:vec3f)->vec3f{
 /** The conversion's kernel up to its barrier: the basis and the light (and the occlusion) of every texel of the probe. */
 const convertLoad = (extraAo: boolean) => `@compute @workgroup_size(SP_TRACE,SP_TRACE)
 fn convert(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
- let atlas=group.xy;
+ // A group a probe of the list of those on a lit surface (\`spListedAtlas\`), past its end none: the same for every lane of the group.
+ if(!spListed(group.xy)){return;}
+ let atlas=spListedAtlas(group.xy);
  let index=spIndexOf(atlas);
  let valid=spProbeOrDead(atlas).depth>0.0;
  spFillHorizon(index,valid,lane);
@@ -218,10 +220,10 @@ ${
  * and kept as the pixels read it. A group a probe, a thread each texel (and more, where the gather is coarser than the rays). The nine coefficients of each channel are the
  * probe's: stored as they are (a texel a coefficient, nine to a probe) where the format is the harmonics', or evaluated at the
  * normals of an octahedral map of `IRRADIANCE_PROBE_SIDE` texels a side and a border of one (`irradianceShader`; the border the texel its wrap names, `octWrapBorder`) where it is the octahedral irradiance. The irradiance, and the constant
- * coefficient, are kept as an 11-11-10 target holds them (`spQuantize`), dithered by a hash of the texel and the frame. A probe that stands on
- * no lit surface holds zero. With the extra ambient occlusion, the texels' occlusion (`ao`, one where the texel received no ray: `aoWeight` zero) is projected on the same basis, with
+ * coefficient, are kept as an 11-11-10 target holds them (`spQuantize`), dithered by a hash of the texel and the frame. A group a probe of
+ * the list of those on a lit surface (`spListedAtlas`): a probe on no lit surface is not written, and no pixel reads it (`spInterpolation`). With the extra ambient occlusion, the texels' occlusion (`ao`, one where the texel received no ray: `aoWeight` zero) is projected on the same basis, with
  * the weight of the texels that hold one, and the alpha of the irradiance's block of the octahedron's side and border holds, at each normal, the first
- * evaluated with the cosine lobe (`spCosine`) over the second's, as its eight-bit code (`spExtraAoCode`): the occlusion the probe finds there; zero on a probe on no lit surface.
+ * evaluated with the cosine lobe (`spCosine`) over the second's, as its eight-bit code (`spExtraAoCode`): the occlusion the probe finds there.
  * The block of a probe then holds its harmonics, where they are the format, in its first nine texels (`spCoefficientTexel`): the one texture carries both, a sampled texture of the integration spared.
  * The projection's sums are wave sums where `waves` is not zero, the lanes a subgroup holds (`subgroupAdd` of the thread a texel, the subgroups' sums added in the
  * workgroup's memory); else the same sums, one thread a coefficient adding the texels in turn.

@@ -1,6 +1,6 @@
+import { viewKey } from '../backend/state/viewKey.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { shadowsUnsettled } from '../backend/state/lights.ts'
-import { shadowsOn } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { slotsSettling } from '../slots/run.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
@@ -15,7 +15,8 @@ import { finishMoving } from '../../post/finish/frame.ts'
 import { worldTimeMoved } from '../../materials/graph/clocks.ts'
 import { ALL_ASKS, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
-import { litByLamps, litProbes } from '../prepare/lit.ts'
+import { castersSettling } from '../prepare/castersSettling.ts'
+import { litProbes } from '../prepare/lit.ts'
 import { layersGranting } from '../prepare/layerGrowth.ts'
 import { VIEW_CONE_HALF_ANGLE, veilHoldsBox, viewStep } from '../../geometry/streaming/viewBand.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
@@ -95,17 +96,8 @@ function loadMask(rt: WebgpuPagesRuntime) {
   // (`shadowsUnsettled`).
   if (shadowsUnsettled(lights)) mask |= BIT.shadowsPending
   // A caster that moved stays cached as dynamic until enough still frames are drawn
-  // (`mobility.settle`): a view held before shows other shadows. The age advances in the shadows'
-  // plan, and turns a caster static only over a previous frame's maps (`acceptsInvalidations`):
-  // with none, nothing is cached and nothing waits. An image that plans no shadow, no lamp left or
-  // a view of no light, ages no caster and shows no shadow of one: nothing waits either.
-  if (
-    lights.mobility?.settling &&
-    litByLamps(rt) &&
-    shadowsOn(rt) &&
-    lights.pagedShadow?.state.cache.acceptsInvalidations()
-  )
-    mask |= BIT.casterSettling
+  // (`castersSettling`): a view held before shows other shadows.
+  if (castersSettling(rt)) mask |= BIT.casterSettling
   // Pending cut pages must land before holding; the cut difference keeps this count.
   if (services.cutPending.count) mask |= BIT.cutPending
   // Placements placed or moved past what one flush looks at wait for the next (`FLUSH_COST`,
@@ -144,11 +136,22 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   let mask = 0
   // Closed probe series hold; a pending unrefused series still needs a frame. Switched off, or in a view that does not work them, nothing is waited for.
   const probes = litProbes(rt)
-  if (probes ? probes.working : bounce.wanted && !bounce.probes && bounce.pending && !bounce.reason)
+  const view = viewKey(rt.gpu)
+  if (
+    probes
+      ? probes.workingFor(view)
+      : bounce.wanted && !bounce.probes && bounce.pending && !bounce.reason
+  )
     mask |= BIT.bounceProbes
-  // The translucent light volume's own cache closes its series the same way, unless it rests in this view: no image of it works them.
-  if (probes && bounce.translucency?.probes?.working && !rt.gpu.translucentBounce?.rest?.images)
+  // The translucent light volume's own cache closes its series the same way, unless it rests in this view: no image of it works them. The
+  // diffuse grid's too.
+  if (
+    probes &&
+    bounce.translucency?.probes?.workingFor(view) &&
+    !rt.gpu.translucentBounce?.rest?.images
+  )
     mask |= BIT.bounceProbes
+  if (probes && bounce.diffuseGrid?.probes?.workingFor(view)) mask |= BIT.bounceProbes
   // Deformation advances its own temporal history; its answers serve `frame`'s update alone.
   if (vis.deformation?.frame.pending(frame)) mask |= BIT.deforming
   // The fog's volume blends its history in over images: a still view draws till it is whole.
