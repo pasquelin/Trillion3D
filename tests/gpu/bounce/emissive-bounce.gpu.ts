@@ -1,7 +1,7 @@
 // A world lit by its emissive surfaces alone bounces their light: the probes are rigged by an emissive surface as by a lamp or a sky
 // light (`bounceHasLight`), and the floor before an emissive panel is lit, where the same floor before a dark panel is black; the
 // panel switched off or on once the world held, the floor follows (`emissiveBouncePage.ts`). At the level of each gather: the view
-// probes' and the diffuse grid's.
+// probes' and the diffuse grid's; and a world that climbs from the second to the first once it held is lit as one opened there.
 //
 //   node bench/dawn/proofs.ts tests/gpu/bounce/emissive-bounce.gpu.ts
 import test from 'node:test'
@@ -16,7 +16,7 @@ test('a world lit by an emissive panel alone lights its floor by the bounce, and
     'emissiveBounce',
     'run',
   )) as PageProofResult & Awaited<ReturnType<typeof run>>
-  console.log(JSON.stringify(result.floors))
+  console.log(JSON.stringify({ ...result.floors, climbed: result.climbed }))
   for (const [level, floors] of Object.entries(result.floors)) {
     const { lit, dark, dimmed, brightened, low, lowered } = floors
     for (const [name, floor] of Object.entries(floors))
@@ -39,4 +39,10 @@ test('a world lit by an emissive panel alone lights its floor by the bounce, and
       `${level}: the panel lowered, the floor is as dim as the world opened so: ${lowered.mean} against ${low.mean}`,
     )
   }
+  const { climbed, floors } = result
+  assert.ok(climbed.held, 'the world whose level climbed holds')
+  assert.ok(
+    Math.abs(climbed.mean - floors.max.lit.mean) < floors.max.lit.mean / 10,
+    `the level climbed once the world held, the floor is lit as the world opened there: ${climbed.mean} against ${floors.max.lit.mean}`,
+  )
 })
