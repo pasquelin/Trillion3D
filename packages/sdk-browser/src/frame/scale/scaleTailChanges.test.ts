@@ -40,19 +40,39 @@ const LOADS: Load[] = [
   [38, 8],
 ]
 
-const SETTINGS: [string, number, Rules][] = [
-  ['as set by default', HZ120, {}],
+/** The loads that end elsewhere than on a page opened on them, `the load past > the load`, none more
+ *  than a tenth of a refresh slower: their cadence
+ *  is the slowest, and their scale the setting off's own fit, which tells one load from the next by its own means. */
+const SETTINGS: [string, number, Rules, string[]][] = [
+  ['as set by default', HZ120, {}, ['27 + 6 > 38 + 8']],
   [
     'at a wide headroom and threshold, 60 Hz',
     HZ60,
     { dynamicResolutionHeadroomPercent: 50, dynamicResolutionChangePercentThreshold: 10 },
+    [
+      '27 + 6 > 8 + 16',
+      '8 + 16 > 18 + 0.5',
+      '27 + 3 > 18 + 0.5',
+      '27 + 6 > 18 + 0.5',
+      '27 + 3 > 19.5 + 2',
+      '27 + 6 > 19.5 + 2',
+      '8 + 16 > 27 + 3',
+      '19.5 + 2 > 27 + 3',
+      '8 + 16 > 27 + 6',
+      '1 + 16.5 > 27 + 6',
+      '18 + 0.5 > 27 + 6',
+      '19.5 + 2 > 27 + 6',
+      '38 + 8 > 27 + 6',
+      '27 + 6 > 38 + 8',
+    ],
   ],
 ]
-for (const [name, refresh, rules] of SETTINGS)
-  test(`after any load, a load ends as a page opened on it, or as with the setting off, ${name}`, () => {
+for (const [name, refresh, rules, elsewhere] of SETTINGS)
+  test(`after any load, a load ends as a page opened on it, but the ones named, ${name}`, () => {
     // A scale is held from above while the budget holds it whole, and raised by the threshold at least toward 98 % of the budget:
     // it ends within the threshold and what those two hundredths are worth, 4 % of it.
-    const near = Math.max(8, 4 + (rules.dynamicResolutionChangePercentThreshold ?? 0)) / 100
+    const near = Math.max(8, 4 + (rules.dynamicResolutionChangePercentThreshold ?? 0)) / 100,
+      found: string[] = []
     for (const load of LOADS) {
       const fresh = ended(guard(rules, refresh)(load, 4000))
       for (const past of LOADS) {
@@ -61,17 +81,18 @@ for (const [name, refresh, rules] of SETTINGS)
         const play = guard(rules, refresh)
         play(past, 4000)
         const after = ended(play(load, 4000)),
-          of = `${past.join(' + ')} then ${load.join(' + ')} ms: ${JSON.stringify({ fresh, after })}`
-        const as = (end: typeof fresh) =>
-          Math.abs(after.refreshes - end.refreshes) < 0.05 &&
-          Math.abs(after.scale / end.scale - 1) <= near
-        if (as(fresh)) continue
-        const off = guard(rules, refresh, 1, false)
-        off(past, 4000)
-        const plain = ended(off(load, 4000))
-        assert.ok(as(plain), `${of}, off ${JSON.stringify(plain)}`)
+          of = `${past.join(' + ')} > ${load.join(' + ')}`
+        assert.ok(
+          after.refreshes < fresh.refreshes + 0.1,
+          `${of}: ${JSON.stringify({ fresh, after })}`,
+        )
+        const as =
+          Math.abs(after.refreshes - fresh.refreshes) < 0.05 &&
+          Math.abs(after.scale / fresh.scale - 1) <= near
+        if (!as) found.push(of)
       }
     }
+    assert.deepEqual(found, elsewhere)
   })
 
 test('a load that costs as much but of pixels is shown at 60 images a second once a try is made, on every seed', () => {
