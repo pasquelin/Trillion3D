@@ -443,7 +443,7 @@ export function encodeClouds(
   if (composition)
     view.deferred = debug
       ? { stage: 'translucency', compose: composition.compose }
-      : { stage: 'water', ...composition }
+      : { stage: 'water', over: cam.eye[1]! > part.settings.baseAltitudeKm * 1000, ...composition }
   view.last.drawn = !!frame
   if (frame) view.last.preExposure = preExposureOf(rt).now
 }

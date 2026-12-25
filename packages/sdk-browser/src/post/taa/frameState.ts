@@ -148,7 +148,7 @@ export function createTaaFrameState(): TaaFrameState {
 export const stochasticPhase = (taa: TaaFrameState | undefined) => taa?.stochasticSample ?? 0
 
 /** Tells the temporal pass that this image laid something on the lit image over the water, apart from the targets of the layers it reads: the
- *  layers composed before the depth of field, those drawn by rays, the hair strands. Where the water shows its bed is then unknown to it, so
+ *  layers composed before the depth of field, those drawn by rays, the hair strands, the clouds under the eye. Where the water shows its bed is then unknown to it, so
  *  this image takes no place, and the next one's water reads its bed as if there were none to tell (`waterPlaced`). */
 export function laidOverWater({ gpu }: Pick<WebgpuPagesRuntime, 'gpu'>) {
   const { temporal } = gpu
