@@ -106,6 +106,8 @@ export function createWebgpuBlendState(context: SkyQualityOptions = {}) {
      *  none drawn (`followItemRanks`, `followDrawnItems`) —: an item drawn again mounts them anew
      *  (`followDrawnItems`). */
     parkedUnmounted: false,
+    /** The first image entered with the scene buffers held and no item drawn (`followDrawnItems`); none while one is. */
+    undrawnSince: undefined as number | undefined,
     /** Moves at each park and each move back of a class move (`classMoveParked.ts`): what the walks
      *  that skip retired items and roots are found again by (the object shadows' casters and ranges),
      *  where a count stays the same through a swap. */
