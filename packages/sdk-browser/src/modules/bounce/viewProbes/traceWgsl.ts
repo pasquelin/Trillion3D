@@ -371,8 +371,8 @@ const REUSED_ENDS = ` let answer=spReusedOr(reuse,t,seen.radiance,${TRACED_END})
  * THE SCREEN STAGE, a group a probe, a thread each of its rays. It writes every ray's radiance (`packLight`, dithered by the ray's noise) and end, and lists, for the scene stage,
  * every ray the screen did not answer — those that left the screen, whose hit was dropped or that reached the end of the screen's range: the probe cache answers what the near
  * scene leaves of them —: the threads that want a place rank themselves in the order of their lanes (`spCompact`), the group takes its place in the list once (`sceneRaysAppend`,
- * the dispatch raised with it), each entry the ray's texel (the distance the screen left it at is its end's, which the scene stage reads). A probe that stands on no lit surface
- * lists none.
+ * the dispatch raised with it), each entry the ray's texel (the distance the screen left it at is its end's, which the scene stage reads). A group a probe of the
+ * list of those on a lit surface (`spListedAtlas`); a ray the importance casts nowhere lists none.
  */
 const spTraceScreenEntry = (
   lanes: MarchLanes,
@@ -388,7 +388,9 @@ const spTraceScreenEntry = (
 var<workgroup> sceneBase:u32;
 @compute @workgroup_size(SP_TRACE,SP_TRACE)
 fn traceScreen(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
- let atlas=group.xy;
+ // A group a probe of the list of those on a lit surface (\`spListedAtlas\`), past its end none: the same for every lane of the group.
+ if(!spListed(group.xy)){return;}
+ let atlas=spListedAtlas(group.xy);
  let index=spIndexOf(atlas);
  let probe=spProbeOrDead(atlas);
  let t=vec2u(lane%SP_TRACE,lane/SP_TRACE);

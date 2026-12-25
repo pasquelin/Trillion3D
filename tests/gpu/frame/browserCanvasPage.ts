@@ -228,7 +228,8 @@ async function splitPlay(world: FacingWorld, side: EngineView) {
   const held = await settleBy(world.gpuDevice, () => {
     const metrics = world.render(FACING)
     drawSide(0)
-    return metrics
+    // The view beside is still to be drawn for its light: the image held meanwhile is not the last.
+    return metrics && { frameHeld: metrics.frameHeld && !metrics.besideAwaited }
   })
   const frames: SplitFrame[] = []
   for (let step = 1; step <= SPLIT_FRAMES; step++) {

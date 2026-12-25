@@ -61,6 +61,9 @@ export interface ViewProbeImage {
   /** The young history's filtered words are held (`admitYoungWords`): the temporal pass sets young pixels aside for its filter; none while
    *  the budget refuses them, and the probes are then drawn without the young history's filter (the occlusion keeps its own count). */
   youngHistory?: boolean
+  /** The image is drawn at the jitter's first phase (the temporal pass's `sample` zero, the one a still view is held on), or at none (no
+   *  temporal pass): the uniform probes take their own pixels' surfaces (`spStayingPixel`). */
+  canonicalJitter?: boolean
 }
 
 /** The mode word's flags of an image at `settings`: each bit its meaning (`VIEW_PROBE_FLAGS`). */
@@ -93,6 +96,7 @@ export function viewProbeFlags(settings: ViewProbeSettings, image: ViewProbeImag
     flagIf(values.viewProbeDebugForceTracesMoving, F.forceMoving) |
     flagIf(!!image.historyView, F.historyView) |
     flagIf(!!image.youngHistory, F.youngHistory) |
+    flagIf(!!image.canonicalJitter, F.canonicalJitter) |
     flagIf(!!image.movers, F.movers)
   )
 }
