@@ -234,7 +234,7 @@ export function temporalRt() {
     targetSize: [64, 32],
     allocatedSize: [64, 32],
     displaySize: [64, 32],
-    temporal: { frame },
+    temporal: { frame, inputs: {} },
   })
   Object.assign(rt.run, { diagnostic: 'beauty', textureConverging: false })
   armHold(rt)
