@@ -6,6 +6,7 @@ import type { ParentsOnGpu } from './compose/gpuParents.ts'
 import type { DrawSource } from '../geometry/selection/drawSource.ts'
 import type { ClusterManifest, Primitive } from '../../../sdk-core/src/contracts/geometry.ts'
 import type { WorldCells } from '../geometry/dag/worlds/worldCells.ts'
+import type { MeshFile } from '../lighting/meshFiles.ts'
 import type { TextureCache } from '../materials/texture/textureCaches.ts'
 import type { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import type { PageMaterials } from '../geometry/pages/pageMesh.ts'
@@ -93,6 +94,10 @@ export type PlacementGrowth = {
    *  read from —, handed before its sources: each texture it draws reads its own cache's levels,
    *  as the open's do (`materials/texture/textureCaches.ts`). */
   addTextureCaches?(caches: readonly TextureCache[]): void
+  /** The scene draws the meshes of `files` and no other cache's: the distance fields and imprints
+   *  of a new one are read beside its pages, waited for by nothing, those of one gone let go
+   *  (`lighting/meshFiles.ts`). */
+  followMeshFiles?(files: readonly MeshFile[]): void
   /** The world DAG a model joined with (a `WorldRootsHold`, its sources handed to `addPlacements`
    *  first) is drawn from now on, its cells held far where the cut says: its root joins the cut
    *  made over every root. `undefined` once it waits to join, or when there is nothing to draw —
