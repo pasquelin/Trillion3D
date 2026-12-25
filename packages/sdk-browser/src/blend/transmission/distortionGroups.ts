@@ -23,7 +23,7 @@ export const distortionLayout = oncePerDevice((device: GPUDevice) =>
 )
 
 /** The distortion's application group: the deferred view, the offsets, the scene copy — read
- *  bilinear by the sampler, rgba16float filtering — and the sampler. */
+ *  bilinear by the sampler, rgba16float filtering —, the sampler, and where the water read its bed. */
 const applyLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
     label: 'Trillion3D distortion apply',
@@ -37,6 +37,12 @@ const applyLayout = oncePerDevice((device: GPUDevice) =>
       ),
       computeTextureEntry(DISTORTION_BINDINGS.scene, 'float', '2d', GPUShaderStage.FRAGMENT),
       computeSamplerEntry(DISTORTION_BINDINGS.sampler, 'filtering', GPUShaderStage.FRAGMENT),
+      computeTextureEntry(
+        DISTORTION_BINDINGS.place,
+        'unfilterable-float',
+        '2d',
+        GPUShaderStage.FRAGMENT,
+      ),
     ],
   }),
 )
@@ -49,7 +55,7 @@ export const emptyGroup = oncePerDevice((device: GPUDevice) =>
   device.createBindGroup({ label: 'Trillion3D empty', layout: emptyLayout(device), entries: [] }),
 )
 
-/** The engine's held group (`heldGroup`) of `layout` over a uniform buffer and one or two texture
+/** The engine's held group (`heldGroup`) of `layout` over a uniform buffer and one to three texture
  *  views at `bindings`, in that order, with the fixed entries `fixed` beside them: made again only
  *  when one of them moved, a frame that names the same resources allocating nothing. */
 function viewsGroup(
@@ -60,14 +66,20 @@ function viewsGroup(
   fixed: readonly GPUBindGroupEntry[] = [],
 ) {
   const held = heldGroup()
-  return (buffer: GPUBuffer, first: GPUTextureView, second?: GPUTextureView) => {
+  return (
+    buffer: GPUBuffer,
+    first: GPUTextureView,
+    second?: GPUTextureView,
+    third?: GPUTextureView,
+  ) => {
     const { identity } = held,
       { next } = identity
     next[0] = buffer
     next[1] = first
     next[2] = second
+    next[3] = third
     if (identity.moved() || !held.group) {
-      const resources = [{ buffer }, first, second]
+      const resources = [{ buffer }, first, second, third]
       held.group = device.createBindGroup({
         label,
         layout: layout(),
@@ -97,7 +109,12 @@ export function distortionApply(
     device,
     'Trillion3D distortion apply',
     () => applyLayout(device),
-    [DISTORTION_BINDINGS.view, DISTORTION_BINDINGS.offsets, DISTORTION_BINDINGS.scene],
+    [
+      DISTORTION_BINDINGS.view,
+      DISTORTION_BINDINGS.offsets,
+      DISTORTION_BINDINGS.scene,
+      DISTORTION_BINDINGS.place,
+    ],
     [{ binding: DISTORTION_BINDINGS.sampler, resource: postSamplers(device).clamped }],
   )
   // The application, full screen: no vertex buffer, no

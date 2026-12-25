@@ -22,9 +22,9 @@ export const HOLD_TILE = 8
 const SPAN = HOLD_TILE + 2
 /** @internal How many texels a tile reads. */
 export const HOLD_READS = SPAN * SPAN
-/** The most what the layers do to the scene may change over the texels around one whose bed is moved: a share of the brightest of them for
- *  the light they add, of what they let through for the rest, of the whole display for the display layers. Half a texel of it is some one
- *  level of 255 at the most. */
+/** The most what the layers do to the scene may change over the texels around one whose bed is moved: a share of the brightest of
+ *  them, the display's white at the most, for the light they add; a share of the most they let through; and of the whole display
+ *  for the display layers. Half a texel of it is some one level of 255 at the most. */
 const STEADY = 0.01
 
 /** The pass's bindings, and what a tile keeps of the texels it reads. */
@@ -61,11 +61,13 @@ fn readWater(i:u32,group:vec2u){
  wet[i]=seen;
 }
 fn layersOver()->bool{return textureDimensions(translucency).x>1u;}
+// Whether a glass bends the scene: by its target, since the view's word is 0 in a still image, which it bends as well.
+fn bentOver()->bool{return textureDimensions(distortionOffsets).x>1u;}
 fn filtersOver()->bool{return textureDimensions(filterNow).x>1u;}
 fn readLayers(i:u32,group:vec2u){
  if(atomicLoad(&tells)==0u){return;}
  let p=texelRead(i,group);
- if(view.layers.y!=0.0){
+ if(bentOver()){
   let o=textureLoad(distortionOffsets,p,0);
   if(any(o.rg!=o.ba)){wet[i]+=4u;}
  }
@@ -109,7 +111,7 @@ const HOLD_TEXT = `fn holds(lane:u32)->bool{
   }
  }
  let filtersApart=filters&&any(max(tintMost-tintLeast,addedMost-addedLeast)>vec3f(${STEADY}));
- return apart||filtersApart||(layered&&(any(lit-dim>vec3f(${STEADY}*most))||any(clear-veiled>${STEADY}*clear)));
+ return apart||filtersApart||(layered&&(any(lit-dim>vec3f(${STEADY}*min(most,1.0)))||any(clear-veiled>${STEADY}*clear)));
 }
 @compute @workgroup_size(${HOLD_TILE},${HOLD_TILE}) fn holdPlaces(@builtin(workgroup_id) id:vec3u,@builtin(local_invocation_index) lane:u32){
  let more=lane+${HOLD_TILE * HOLD_TILE}u;

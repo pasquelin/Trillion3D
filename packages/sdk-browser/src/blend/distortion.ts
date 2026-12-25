@@ -2,6 +2,7 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { listSwapped } from '../lighting/deferred/fullscreen.ts'
 import { clearedAttachment, loadedColourTarget } from '../gpu/core/passTargets.ts'
 import { drawBlendRuns } from './draw.ts'
+import { noModulationView } from './translucencyLayers.ts'
 import { DISTORTION_APPLY_PASS, DISTORTION_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { DISTORTION_GROUP, type TransmitPipelines } from './stagePipelines.ts'
 import { drawsDistortion } from './distortionDrawn.ts'
@@ -67,13 +68,20 @@ export function encodeDistortion(
     height,
   ])
   applyTarget.view = gpu.hdrView!
+  // The water shaded under these layers says where it read its bed (`TaaInputs.place`).
+  const water = gpu.temporal?.inputs
   const apply = encoder.beginRenderPass(APPLY)
   apply.setViewport(0, 0, width, height, 0, 1)
   apply.setPipeline(applying)
   apply.setBindGroup(0, transmission.applyEmpty)
   apply.setBindGroup(
     DISTORTION_GROUP,
-    transmission.applyGroup(view, backdrop.distortionView, backdrop.colorView),
+    transmission.applyGroup(
+      view,
+      backdrop.distortionView,
+      backdrop.colorView,
+      (water?.placeVaries && water.place) || noModulationView(device),
+    ),
   )
   apply.draw(3)
   apply.end()

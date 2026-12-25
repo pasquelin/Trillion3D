@@ -42,7 +42,8 @@ export function heldTexels(image: HeldImage) {
     view: {
       render: [...render, 1 / render[0], 1 / render[1]],
       resurrection: [0, 0, ...(drawn ?? [0, 0])],
-      layers: [0, image.distortion ? 1 : 0, 0, 0],
+      // A still image: the view's word of the refraction is 0 there, whatever a glass bends.
+      layers: [0, 0, 0, 0],
     },
     place: texture(image.place, [0, 0, 0, 0]),
     distortionOffsets: texture(image.distortion, [0, 0, 0, 0]),
