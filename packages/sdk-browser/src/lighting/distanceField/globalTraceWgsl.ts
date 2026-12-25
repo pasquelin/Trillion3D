@@ -48,7 +48,7 @@ const GDF_NEAR_VOXELS = 2
 const GDF_LEFT_VOXELS = 4
 /** The half voxels of the last clipmap within which a ray that spent its steps there skims a surface: one that reads light (`skims`) meets it at its last sample. */
 const GDF_SKIM_VOXELS = 2
-/** The half voxels of a clipmap by which the box of every placement is grown for a march to end past it: twice the reach of a page's distances (four
+/** The half voxels of a clipmap by which the box of every placement is grown for a march to end past it, over the most the settings expand a surface by: twice the reach of a page's distances (four
  *  voxels), so that neither a page nor the coarse mip, off by its own voxel, reads near a surface there. */
 const GDF_HELD_VOXELS = 16
 /** The march's types, the rays given to it, and the clipmap a point begins in. */
@@ -104,7 +104,7 @@ const GDF_SAMPLE_TEXT = `    let at=input.start+input.dir*time;
 const GDF_END_TEXT = `   // Past the box of every placement, grown by what a clipmap says of a surface it is off, there is nothing to meet: a ray for the sky ends there.
    var end=times.y;
    if(gdfView.heldLow.w>0.0){
-    let grown=vec3f(${GDF_HELD_VOXELS}.0*voxelExtent);
+    let grown=vec3f((${GDF_HELD_VOXELS}.0+max(gdfView.expandCovered,gdfView.expandNotCovered))*voxelExtent);
     end=min(end,segmentBoxSpan(input.start,input.start+input.dir*span,gdfView.heldLow.xyz-grown,gdfView.heldHigh.xyz+grown).y*span);
    }
 `
