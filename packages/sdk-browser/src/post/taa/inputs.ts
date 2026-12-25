@@ -61,6 +61,8 @@ export interface TaaInputs {
   /** The normals the water wrote this image, as long as says where each texel sampled its colour (`samplePlaceWgsl.ts`): given by
    *  the water that read it so (`waterPlaced`), once the update that takes it is compiled (`places`); absent, none did. */
   place?: GPUTextureView
+  /** Whether they tell places off the texels' centres: not where the water read its bed between four texels of a smaller copy. */
+  placeVaries?: boolean
   /** The page pool, the float pool — positions, texture coordinates — and its normal atlas a
    *  deformed or displaced pixel's triangle is read from (`deformWgsl.ts`). */
   pool: GPUBuffer

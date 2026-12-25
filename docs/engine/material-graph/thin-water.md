@@ -70,17 +70,21 @@ word of a buffer where a place is told. There the kernel
 is held wider, 2.2 history pixels a rendered one at the steepest (`TOLD_SLOPE`): the water bends each pixel's samples to places of its
 own, too few a cycle under a narrower one to weigh alike from one pixel to the next.
 The bed alone lies off the texels' centres: a rock, a board or a pane was sampled at them. A pass before the update (`placeHoldWgsl.ts`)
-holds the bed at its centre where one of the nine texels about it shows no water or is bent by a glass, and where what the layers do to the
+holds the bed at its centre where one of the nine texels about it shows no water or is bent by a glass, in a still image too, and where what the layers do to the
 scene changes over the nine by more than a hundredth. It reads the light they add, their transmittance and their modulation, and the tint and
 the value of the layers that act on the display (`displayFilter.ts`), so every blend mode counts; under a pane all alike the bed moves as in the open. Reads a rendered texel, shared by its tile of 8 x 8: 1.6 of the normals;
 where a place is told, 1.6 of the image and of each of the layers' four targets if the image draws layers in them, 1.6 of the glass's offsets if it bends
 the scene. Layers drawn smaller than the image cost four times theirs. The answer is one bit of a word the update's buffer holds already.
 What is laid on the lit image itself after the water is unknown to the pass: the layers composed before a depth of field, those drawn by
-rays, the hair strands. An image that lays one makes the next image's water read between four texels, no place told (`laidOverWater`).
+rays, the hair strands, the clouds where the eye stands above their base. An image that lays one makes the next image's water read between four texels, no place told (`laidOverWater`).
 
 Beside what hides the bed the bent ray aims at, the bed next to it stands for it (`waterBeside`): the pixels of a row across the ray all
 read one place. A shift of the pixel along that row changes nothing, so the place told takes the image's own shift out along it
 (`WaterParams.jitter`): else each column of the display keeps the images shifted its way, and the bed stands in teeth. No read is added.
+
+A glass that bends the scene takes the bed of another texel, which lies off that texel's centre as well: it samples the scene as far the
+other way (`distortedScene`), one read of the normals a rendered pixel it bends. The fog laid after the water changes too little from one
+pixel to the next to show.
 
 The water asks for that form and that pass, which compile off the frame; before they land, and in every other image, the read is between
 four texels. With `thinWaterRefractionDownsample: 2` the read is between four texels too, and the water says that it shows its bed

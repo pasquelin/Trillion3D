@@ -7,6 +7,7 @@ import { encodeHeightFog } from './encodeHeightFog.ts'
 import { encodeSeparateFog, finishSeparateFog, planSeparateFog } from './encodeFogSeparate.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { waterViewOf } from '../../modules/water/engine.ts'
+import { laidOverWater } from '../../post/taa/frameState.ts'
 
 /**
  * THE SKY, THE FOG AND THE HAZE OVER THE VIEW'S LIT IMAGE, then its clouds: the sky where no surface
@@ -92,8 +93,11 @@ function composeDeferredClouds(
   const held = view?.deferred
   if (!view || !held || held.stage !== stage) return
   view.deferred = undefined
-  if (held.stage === 'water') held.compose(water)
-  else held.compose()
+  if (held.stage === 'water') {
+    held.compose(water)
+    // A cloud's edge before the water would move with the bed, which the temporal pass takes where it was read.
+    if (held.over) laidOverWater(rt)
+  } else held.compose()
 }
 
 /** The debug view of the cloud tracing (`cloudDebugView`), laid over the lit image once the translucent surfaces are drawn: the
