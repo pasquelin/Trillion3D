@@ -64,7 +64,9 @@ light and ripples do not part the places texels side by side are bent to by more
 between four again; in between, a share of each (`waterSole`). Ripples make texels beside each other skip or repeat a place of the bed,
 and the history, held to the colours about the sample, would lose its edges. How far they part comes from how the surface's normal turns
 over the quad and how deep the bed lies (`waterTurned`): level water reads one texel at any depth, at the edge of a stone too. It says how far off that texel lies in the length of the normal it writes (`samplePlaceWgsl.ts`), in sixteenths of a texel. The
-temporal pass's history update has a second form, `placed`, that moves its kernel by as much: one more read a display pixel. The water
+temporal pass's history update has a second form, `placed`, that moves its kernel by as much: one more read a display pixel. There the kernel
+is held wider, 2.2 history pixels a rendered one at the steepest (`TOLD_SLOPE`): the water bends each pixel's samples to places of its
+own, too few a cycle under a narrower one to weigh alike from one pixel to the next. The water
 asks for that form, which compiles off the frame; before it lands, and in every other image, the read is between four texels. A scene
 without this water compiles and runs the first form alone. No texture and no buffer is added.
 
