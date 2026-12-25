@@ -1,3 +1,4 @@
+import './sessionCode.fixture.ts'
 import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
