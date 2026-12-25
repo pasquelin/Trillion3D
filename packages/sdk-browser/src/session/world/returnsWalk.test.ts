@@ -1,12 +1,11 @@
 // The nodes that leave a scene and come back (#1787, `returns.ts`), by a random walk. They are taken
 // out, written, and put back under any parent, itself out or not: a group, a leaf, or the crate a body
-// of the physics places. An image, a resolve or nothing comes in between. At each turn's end:
+// of the physics places. Some are given straight to it, never out (#1791). An image, a resolve or nothing comes in between. At each turn's end:
 //  - every row a session draws, its poses composed by it or not, is the one a world made new draws;
 //  - each mesh back is placed over the others;
 //  - a node back unwritten, the second time in a row, sends no row;
 //  - the links are made again no more often than when each seating did, and once for a new mesh.
-// Not drawn here: a node given straight to another parent, a first return's rows (`reparented.test.ts`,
-// `contentsBack.test.ts`). `RETURNS_WALK_TURNS` plays more turns than the CI's.
+// Not drawn here: a first return's rows (`reparented.test.ts`, `contentsBack.test.ts`). `RETURNS_WALK_TURNS` plays more turns than the CI's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -93,8 +92,10 @@ async function walked({ groups, nodes, movable }: Cast, composed: boolean) {
   let bound = false
   return {
     enter(parent: Object3D, node: Object3D) {
-      const was = inScene(leaves)
-      if (!was.includes(crate)) bound = false
+      // A leaf given straight to another parent is placed over the others as one back is.
+      const given = node.parent && node.parent !== parent,
+        was = inScene(leaves).filter((leaf) => !given || !under(leaf, node))
+      if (!under(crate, scene)) bound = false
       parent.add(node)
       for (const leaf of inScene(leaves).filter((one) => !was.includes(one))) {
         back.add(leaf)
@@ -183,7 +184,7 @@ function write({ shapes, coats, placed }: Cast, { random, pick }: Picks, near: O
   return [what, node] as const
 }
 
-/** One trip of a random node: taken out, written, put back or, rarely, left out; now and then what is
+/** One trip of a random node: taken out, written, put back or, rarely, left out, or given straight; now and then what is
  *  around it is written too, before or after, a child of it stays behind, or an image is drawn. What
  *  it did, told to `said`. */
 async function trip(
@@ -209,7 +210,9 @@ async function trip(
   }
   const near = [...node.children, ...(former ? [former, ...former.children] : [node])]
   await some(0.2, near)
-  out(node)
+  // A piece goes back to its own parent: it is given to no other.
+  const piece = actors.pieces.includes(node)
+  if (piece || random() < 0.7) out(node)
   // A model is written through its nodes too.
   await some(0.5, node === actors.model ? [node, ...actors.pieces] : [node])
   await some(0.1, near)
@@ -218,12 +221,11 @@ async function trip(
   // A group gains a node while it is out.
   const gained = pick(actors.nodes)
   if (actors.groups.includes(node as never) && random() < 0.3 && !under(node, gained)) {
-    out(gained)
+    if (gained.parent === node || random() < 0.7) out(gained)
     said(`in the group ${actors.groups.indexOf(node as never)}:`, gained)
-    node.add(gained)
+    world.enter(node, gained)
   }
   // A piece of a model goes back to it alone; now and then another, written too, stays out.
-  const piece = actors.pieces.includes(node)
   const other = piece && random() < 0.5 && actors.pieces.find((one) => one !== node)
   if (other) {
     out(other)
@@ -233,7 +235,9 @@ async function trip(
   const parent = piece
     ? actors.homes.get(node)!
     : pick(former ? [former, former, ...world.parents] : world.parents)
-  if ((!piece && random() < 0.05) || under(parent, node)) return
+  if ((!piece && random() < 0.05) || under(parent, node)) return out(node)
+  // One given to its own parent goes nowhere: it comes back to it.
+  if (node.parent === parent) out(node)
   said(`in ${world.parents.indexOf(parent)}:`, node)
   // A group comes back at another pose, its children where they stood; then it moves.
   const recentred = actors.groups.includes(node as never) && random() < 0.3
