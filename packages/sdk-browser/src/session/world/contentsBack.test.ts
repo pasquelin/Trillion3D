@@ -90,7 +90,7 @@ for (const composed of [false, true])
     )
   })
 
-// Mutant: the read of `linkedAt` out of `regrouped` (`poses/poses.ts`), red: rows sent every turn.
+// Mutant: `regrouped` (`poses/poses.ts`) links every composed group back again, red: rows sent each turn.
 test('a pool out in a group of its own, then back, sends nothing once the group composed has moved', async (t) => {
   const pool = [...Object.values(kinds()), object.group().add(box(3))]
   const world = await drawn(t, pool, true)
