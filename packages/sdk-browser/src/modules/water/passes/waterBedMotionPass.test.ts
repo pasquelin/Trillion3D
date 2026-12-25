@@ -62,7 +62,8 @@ function bench() {
     },
   }
   const frame = {
-    ...{ rt, device, targets, listed: true, width: WIDTH, height: HEIGHT },
+    ...{ rt, device, targets, listed: true, prepass: true },
+    ...{ width: WIDTH, height: HEIGHT },
     encoder: device.createCommandEncoder(),
     depthView: view(DEPTH_FORMAT, GPUTextureUsage.TEXTURE_BINDING),
     settings: { thinWaterVelocityOutputPass: 'depthPrepass' },
@@ -122,6 +123,10 @@ test('the own vectors are kept, and told to the bed’s motion, in the images wh
   assert.deepEqual(image(), [0, 1], 'its program compiles')
   await land()
   assert.deepEqual(image(), [1, WIDTH])
+  rt.gpu.displaySize = [WIDTH, HEIGHT]
+  movers()
+  assert.equal(targets.bed!.movers.drawn, false, 'at the display’s own size nothing reads them')
+  rt.gpu.displaySize = [2 * WIDTH, 2 * HEIGHT]
   rt.gpu.velocity.movers = false
   assert.deepEqual(image(), [0, WIDTH], 'nothing moves any more')
 })
@@ -132,6 +137,7 @@ test('nothing runs nor is made without a temporal pass, at the display’s size,
     'the display’s own size': ({ rt }) => void (rt.gpu.displaySize = [WIDTH, HEIGHT]),
     'no vectors of the water': ({ frame }) =>
       void (frame.settings.thinWaterVelocityOutputPass = 'none'),
+    'no depth of the water apart from the scene’s': ({ frame }) => void (frame.prepass = false),
     'no vectors measured': ({ rt }) => void (rt.gpu.velocity.measured = false),
   }
   for (const [what, set] of Object.entries(off)) {

@@ -90,6 +90,17 @@ test('a ripple that stands moves nothing, wherever the jitters shift its texels'
     assert.equal(bedMotion(view, view, TEXEL, { depth: DEPTH, curl: 0.02, jitters }), undefined)
 })
 
+test('a wave that stands moves nothing in the image after the resolution’s scale moved', () => {
+  const view = { ...ASLANT, zoom: 12, curl: 0.02 }
+  for (const grown of [0.9, 0.98, 1.05])
+    for (const jitters of [
+      [0, 0],
+      [0.45, -0.3],
+    ] as const)
+      for (const x of [6, 16, 24])
+        assert.equal(bedMotion(view, view, [x, 14], { depth: DEPTH, grown, jitters }), undefined)
+})
+
 test('the water keeps its surface’s vector where the bed is not followed', () => {
   const [now, before] = CASES['a ripple, seen aslant']!
   const kept = (what: string, ...run: Parameters<typeof bedMotion>) =>
@@ -116,4 +127,8 @@ test('what moves by itself moves the history of the texels beside it, one around
   assert.equal(beside.length, 3, `columns ${beside}`)
   assert.equal(beside[2]! - beside[0]!, 2)
   assert.deepEqual(moversOf(2 * DEPTH), [beside[1]])
+})
+
+test('what moves over the water leaves the history of a bed that stands', () => {
+  for (const over of [0.01, 0.2]) assert.deepEqual(moversOf(-over), [])
 })

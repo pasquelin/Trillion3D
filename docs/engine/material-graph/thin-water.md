@@ -53,9 +53,10 @@ kept before the water's covers it (`encodeWaterMovers`), in the images where som
 The surface that showed the point then lies a little aside, and leaned otherwise: its normal is read again there, three times at the most, until
 the place stands. Read once, the vector fell short under each ripple, and the history drifted off the edges image after image.
 The shading tells the index in the water flag, a byte it wrote already (`waterFlag`); the pass keeps the water's normal, a word a
-texel, from one image to the next. It adds no colour target. Nothing runs, and nothing is held, without water, without a temporal pass, or at the
-display's own size; `thinWaterVelocityOutputPass: 'none'` turns it off with the rest of the water's vectors.
-What moves gives its motion to the texels beside it too, the four about it, where it does not pass behind them.
+texel, from one image to the next. It adds no colour target. Nothing runs, and nothing is held, without water, without a temporal pass, at the
+display's own size, or without the water's depth pass (`thinWaterDepthPrepass`), which alone tells the bed from the surface; `thinWaterVelocityOutputPass: 'none'` turns it off with the rest of the water's vectors.
+What moves gives its motion to the texels beside it too, the four about it, where it does not pass behind them. What floats or flies
+over the water gives the bed none.
 
 Bed samples: the bent ray ends between texels of the scene's copy. Read between four, an edge shows twice, one drawn pixel apart. The
 copy and the water share the image's jitter, so the two stay in place image after image and a larger display shows stairs. In an image

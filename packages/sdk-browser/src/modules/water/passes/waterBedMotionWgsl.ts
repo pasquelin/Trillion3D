@@ -40,7 +40,7 @@ const B = WATER_BED_BINDINGS
 /** The format the water's normal is kept in for the next image: `x` and `z`, 16 bits each. */
 export const WATER_BED_FORMAT: GPUTextureFormat = 'r32uint'
 
-const BINDINGS = `// What the last image's texels lie off this one's by the two jitters, in texels (\`apart\`), whether that image kept its normals,
+const BINDINGS = `// What the last image's texels lie off this one's by the two jitters, in shares of the image (\`apart\`), whether that image kept its normals,
 // and whether this one kept the own vectors of what moves by itself under the water (\`moves\`).
 struct WaterBedSince{apart:vec2f,held:u32,moves:u32,}
 @group(0) @binding(${B.view}) var<uniform> view:TaaView;
@@ -74,6 +74,8 @@ fn lastNormalAt(at:vec2f)->vec4f{
  if(any(four==vec4u(0u))){return vec4f(0.0);}
  return vec4f(normalize(mix(mix(normalOf(four.w),normalOf(four.z),f.x),mix(normalOf(four.x),normalOf(four.y),f.x),f.y)),1.0);
 }
+// Where the last image, on its own grid, drew what this one's jitter shows at \`screen\`, in its texels.
+fn lastPlace(screen:vec2f)->vec2f{return ndcToPixel(screen,view.prevRender.xy)+since.apart*view.prevRender.xy;}
 // The way from the surface to the depth \`fall\` under it along the eye's ray bent by \`N\`; none (\`w\` 0) where it does not go down.
 fn bentWay(toEye:vec3f,N:vec3f,ior:f32,fall:f32)->vec4f{
  let r=waterRefract(toEye,N,1.0/ior);
@@ -95,23 +97,21 @@ const BED_AT = `// The least depth, a share of the texel's own and nearer the gr
 const BESIDE=0.98;
 // How far what lies at \`p\` under the water moved by itself, the camera's motion taken off; nothing where it stands.
 // Beside something that moves it is that thing's, a texel around, as over the water: its edge lies between the two texels, and would leave a
-// trail of its light in the history of a bed that stands.
+// trail of its light in the history of a bed that stands. Not what floats or flies over the water, nor what passes behind what stands there.
 fn ownMotionAt(p:vec2i)->vec2f{
  if(since.moves==0u){return vec2f(0.0);}
  let last=vec2i(view.render.xy)-1;
- var word=textureLoad(ownVectors,p,0).r;
- var mover=p;
- if(!hasOwnMotion(word)){
-  // The first of the four beside that moves, unless it passes behind what stands there.
-  for(var k=0;k<4;k++){
-   let way=(k&2)-1;
-   mover=clamp(p+select(vec2i(way,0),vec2i(0,way),(k&1)!=0),vec2i(0),last);
-   word=textureLoad(ownVectors,mover,0).r;
-   if(hasOwnMotion(word)){break;}
-  }
-  if(!hasOwnMotion(word)||textureLoad(opaqueDepth,mover,0)<textureLoad(opaqueDepth,p,0)*BESIDE){return vec2f(0.0);}
+ let least=textureLoad(opaqueDepth,p,0)*BESIDE;
+ // The texel itself, then the four beside it.
+ for(var k=0;k<5;k++){
+  let way=min(k,1)*((k&2)-1);
+  let mover=clamp(p+select(vec2i(way,0),vec2i(0,way),(k&1)!=0),vec2i(0),last);
+  let word=textureLoad(ownVectors,mover,0).r;
+  if(!hasOwnMotion(word)){continue;}
+  let z=textureLoad(opaqueDepth,mover,0);
+  if(z>=least&&z<textureLoad(waterDepth,mover,0)){return decodeVector(word)-cameraMotion(screenOfTexel(mover),z).xy;}
  }
- return decodeVector(word)-cameraMotion(screenOfTexel(mover),textureLoad(opaqueDepth,mover,0)).xy;
+ return vec2f(0.0);
 }
 fn waterBedAt(p:vec2i){
  if(any(p>=vec2i(view.render.xy))){return;}
@@ -128,12 +128,12 @@ fn waterBedAt(p:vec2i){
  let z=max(surface,opaque);
  let motion=cameraMotion(screen,z);
  let P=unprojectPoint(view.invViewProj,vec3f(screen,z));
- let last=vec2f(p)+0.5-pixelVelocity(motion.xy)+since.apart;
- var before=lastNormalAt(last);
+ let last=screen-motion.xy;
+ var before=lastNormalAt(lastPlace(last));
  if(before.w==0.0){return;}
  let toEye=normalize(unprojectPoint(view.invViewProj,vec3f(screen,1.0))-P);
  var toEyeBefore=toEye;
- if(view.draws.y==0u){toEyeBefore=normalize(unprojectPoint(view.prevInvViewProj,vec3f(screen-motion.xy,1.0))-P);}
+ if(view.draws.y==0u){toEyeBefore=normalize(unprojectPoint(view.prevInvViewProj,vec3f(last,1.0))-P);}
  let base=transformHomogeneousPoint(view.prevViewProj,P);
  var fall=fallTo(P,p,min(surface,opaque));
  if(fall<=0.0||base.w<=0.0){return;}
@@ -163,7 +163,7 @@ fn waterBedAt(p:vec2i){
   let stood=pixels;
   pixels=pixelVelocity(slid);
   if(turn==${BED_STEPS - 1}||all(abs(pixels-stood)<vec2f(${wgslF32(BED_STOOD)}))){break;}
-  let leant=lastNormalAt(last-pixels);
+  let leant=lastNormalAt(lastPlace(last-slid));
   if(leant.w==0.0){break;}
   before=leant;
  }

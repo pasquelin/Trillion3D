@@ -132,6 +132,8 @@ export interface BedRun {
   /** How much more the surface leans to the right from one texel to the next, and the two images' jitters to the right. */
   readonly curl?: number
   readonly jitters?: readonly [now: number, before: number]
+  /** The last image's grid over this one's: 1 unless the scale of the resolution moved. */
+  readonly grown?: number
   /** How far the bed moved by itself since the last image, metres, along the level. */
   readonly moved?: Vec
   /** The columns of texels that hold what moved, all unless told, and how deep it lies there. */
@@ -142,7 +144,7 @@ export interface BedRun {
  *  stays. */
 export function bedMotion(now: BedView, before: BedView, p: Vec, run: BedRun, text = PROGRAM) {
   const { depth, flag = FLAG_OF_WATER, held = true, dry = false } = run
-  const { stone = depth, curl = 0, jitters = [0, 0], moved, movedIn } = run
+  const { stone = depth, curl = 0, jitters = [0, 0], grown = 1, moved, movedIn } = run
   const moves = (c: Vec) => !movedIn || movedIn.columns.includes(c[0]!)
   const stored: number[][] = []
   const [w, h] = GRID
@@ -158,6 +160,13 @@ export function bedMotion(now: BedView, before: BedView, p: Vec, run: BedRun, te
       v.normal[1]!,
       v.normal[2]!,
     ])
+  // The one the last image's texel `c` held, on its own grid.
+  const leantBefore = (c: Vec) =>
+    leant(
+      before,
+      c.map((v) => (v + 0.5) / grown - 0.5),
+      jitters[1] / grown,
+    )
   // The vector the velocity stage gave the bed there, before the water covered it: seen straight, the camera's motion in it.
   const ownAt = (c: Vec) => {
     const at = [c[0]! + 0.5, c[1]! + 0.5]
@@ -173,11 +182,15 @@ export function bedMotion(now: BedView, before: BedView, p: Vec, run: BedRun, te
       invViewProj: new Mat([...inverse]),
       prevInvViewProj: new Mat([...last.inverse]),
       render: [w, h, 1 / w, 1 / h],
-      prevRender: [w, h, 1 / w, 1 / h],
+      prevRender: [w * grown, h * grown, 1 / (w * grown), 1 / (h * grown)],
       params: [0, 0, 0, 0],
       draws: [0, stood ? 1 : 0, 0, 0],
     },
-    since: { apart: [jitters[1] - jitters[0], 0], held: held ? 1 : 0, moves: moved ? 1 : 0 },
+    since: {
+      apart: [(jitters[1] / grown - jitters[0]) / w, 0],
+      held: held ? 1 : 0,
+      moves: moved ? 1 : 0,
+    },
     ownVectors: (c: Vec) => [moved && moves(c) ? pass.encodeOwnVector(ownAt(c), true) : 0, 0, 0, 0],
     waterDepth: (c: Vec) => zAt(c, 0),
     opaqueDepth: (c: Vec) =>
@@ -191,7 +204,7 @@ export function bedMotion(now: BedView, before: BedView, p: Vec, run: BedRun, te
       ),
     waterNormals: (c: Vec) => [...leant(now, c, jitters[0]), 0],
     waterSpecular: () => [0, 0, 0, flag],
-    lastNormals: (c: Vec) => [dry ? 0 : pass.keptNormal(leant(before, c, jitters[1])), 0, 0, 0],
+    lastNormals: (c: Vec) => [dry ? 0 : pass.keptNormal(leantBefore(c)), 0, 0, 0],
     pack2x16unorm: ([a, b]: number[]) =>
       (Math.round(a! * 65535) | (Math.round(b! * 65535) << 16)) >>> 0,
     unpack2x16unorm: (word: number) => [(word & 0xffff) / 65535, (word >>> 16) / 65535],
