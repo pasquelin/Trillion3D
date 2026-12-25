@@ -151,7 +151,6 @@ export function seen(shot: Shot) {
     toEye = rayOf(at).by.map((c) => -c),
     tilt = Math.sin(lean!),
     N = [tilt * Math.cos(turn!), Math.cos(lean!), tilt * Math.sin(turn!)]
-
   // The surface's depth across the pixel, as the fragment's derivatives give it.
   const slope = maxOf(
     [0, 1].map((axis) => {
@@ -180,6 +179,11 @@ export function seen(shot: Shot) {
     waterDepth = {},
     waterColor = {}
   let shown: number[] = []
+  // A whole read, the depths weighed as the surface about them, asks once what a texel covers.
+  let whole = 0
+  const refraction = Object.defineProperty([...water.refraction], 2, {
+    get: () => (whole++, water.refraction[2]),
+  })
   const { waterBed, waterVolume } = shaderRun<{
     waterBed: (...args: unknown[]) => unknown
     waterVolume: (...args: unknown[]) => { depth: number; luminance: number[] }
@@ -190,7 +194,7 @@ export function seen(shot: Shot) {
       viewport: size,
       ...{ preExposure: 1, lightView: shot.view ?? 0 },
     },
-    water: { ...water, modes: [shot.reflection ?? 0, 0, 0, factor] },
+    water: { ...water, refraction, modes: [shot.reflection ?? 0, 0, 0, factor] },
     ...{ waterDepth, waterColor, waterMask: {}, waterPoint: null },
     hizLevels: {
       count: [shot.pyramid === 'none' ? 1 : 12, shot.pyramid === 'water' ? 1 : 0, 0, 0],
@@ -271,7 +275,7 @@ export function seen(shot: Shot) {
   const to = along(meets(read, -depth), P, -1)
   return {
     ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
-    ...{ read, reads: places.length, blocks, light: out.luminance[0]! },
+    ...{ read, reads: places.length, whole, blocks, light: out.luminance[0]! },
     /** How much of what is shown is the pole, and its part above the water; whether the pole stands there before the water;
      *  whether the ray Snell's law bends meets it. */
     pole: out.luminance[1]!,
