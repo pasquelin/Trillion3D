@@ -162,8 +162,11 @@ const createPlacedOf = (
     if (held && gate) followLanding(device, held.stage, gate, CAUSE.programLanded)
     return readied(held)
   }
-  // A view that stands asks nothing more: the one that stands in for a refused update is asked at its refusal.
-  updates.onPlacedRefused((filtered, half) => void placedOf(filtered, half, state.execution))
+  // A view that stands asks nothing more: the one that stands in for a refused update is asked at its refusal, and draws the view again at
+  // once where it is compiled already (`followLanding` follows a compile alone).
+  updates.onPlacedRefused((filtered, half) => {
+    if (placedOf(filtered, half, state.execution)) waiting?.resourcesChanged(CAUSE.programLanded)
+  })
   return placedOf
 }
 

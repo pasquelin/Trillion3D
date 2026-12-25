@@ -12,6 +12,8 @@ import { pageWorld, quietPage } from '../../../session/world/drawingWorld.fixtur
 import { WATER_AT } from '../waterLayout.ts'
 
 const PLACED = / placed /
+/** The pass that holds the bed beside something else. */
+const HOLD = 'TAA_HOLD_PLACES'
 
 /** What a world of a bed, under water or not, asks of its device over its images: the updates it runs, and whether the water's uniform
  *  asks for the nearest texel, image after image. */
@@ -25,7 +27,7 @@ async function played(
   const asked: number[] = []
   const module = device.createShaderModule.bind(device)
   device.createShaderModule = (descriptor) => {
-    if (descriptor.label?.startsWith('TAA_UPDATE')) compiled.add(descriptor.label)
+    if (/^TAA_(UPDATE|HOLD)/.test(descriptor.label ?? '')) compiled.add(descriptor.label)
     return module(descriptor)
   }
   const { queue } = device
@@ -59,6 +61,10 @@ test('drawn smaller than its display, the water reads the nearest texel once the
     compiled.some((label) => PLACED.test(label)),
     compiled.join(),
   )
+  assert.ok(
+    compiled.some((label) => label.startsWith(HOLD)),
+    compiled.join(),
+  )
   assert.equal(asked[0], 0, 'not before it is compiled')
   assert.equal(asked.at(-1), 1)
 })
@@ -81,7 +87,7 @@ for (const [name, options] of Object.entries<{
   test(`${name}, the pass compiles no other update and the water reads between four texels`, async (t) => {
     const { compiled, asked } = await played(t, options)
     assert.deepEqual(
-      compiled.filter((label) => PLACED.test(label)),
+      compiled.filter((label) => PLACED.test(label) || label.startsWith(HOLD)),
       [],
     )
     assert.equal(asked.length > 0, options.water ?? true)

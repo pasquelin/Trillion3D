@@ -9,6 +9,7 @@ import { rand3dPcg16 } from '../../materials/graph/noiseHash.fixture.ts'
 import { historySampleLaws } from './historyWgsl.ts'
 import { taaJitter, upscalePhases } from './jitter.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
+import { HELD_BIT } from './samplePlaceWgsl.ts'
 
 export type Texel = number[]
 
@@ -99,6 +100,8 @@ export interface StillRun {
   readonly images: number
   readonly first?: number
   readonly stubs?: Record<string, unknown>
+  /** The texels the bed is held at the centre of (`placeHold.fixture.ts`), none said none. */
+  readonly held?: (c: readonly number[]) => boolean
 }
 
 type Update = { resolve: (wg: number[], lane: number) => void }
@@ -176,11 +179,7 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
       ...FIELD_OFF,
       // The draws of the stochastic rounding in wrapping 32-bit words, as the device hashes them.
       rand3dPcg16,
-      // No layer over the water, and the normals the render's size, where a test gives any (`shownPlace`).
-      placePoint: {},
-      placeLayers: { size: [1, 1], load: () => [0, 0, 0, 1] },
       ...run.stubs,
-      place: { size: run.render, ...(run.stubs?.place as object) },
       view,
       history: past.color,
       validityHistory: past.validity,
@@ -190,7 +189,7 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
       historyOut: next.color,
       validityOut: next.validity,
       viewOut,
-      sceneWordAt: () => word,
+      sceneWordAt: (c: number[]) => (run.held?.(c) ? word | HELD_BIT : word),
       vectors: { load: () => [vectorWord, 0, 0, 0] },
       // Texel `c` of the jittered image samples the scene where the jitter brings its centre from.
       sceneColorAt: (c: number[]) => [...run.scene(c[0] + 0.5 - jx, c[1] + 0.5 + jy)],

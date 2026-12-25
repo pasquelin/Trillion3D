@@ -5,6 +5,7 @@ import { ensureSet, type HeldSet } from '../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import type { HairVelocityInputs } from '../../post/taa/velocity.ts'
+import { laidOverWater } from '../../post/taa/frameState.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
@@ -737,6 +738,7 @@ export function composeHairStrands(
     gpu.hdrView,
     size,
   )
+  laidOverWater(rt)
   // The strands written into the surfaces, for the passes that read them next.
   encodeHairGbufferOverride(
     device,

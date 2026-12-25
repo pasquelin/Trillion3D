@@ -11,6 +11,7 @@ import { writtenFilter } from '../../blend/display/displayFilter.ts'
 import {
   shownTranslucency,
   shownTranslucencyDrawn,
+  shownModulation,
   shownTranslucencyScaled,
 } from '../../blend/translucency.ts'
 import {
@@ -145,6 +146,8 @@ export function beginTaaFrame(rt: WebgpuPagesRuntime, cam: EngineCamera) {
     temporal.frame.active = active
     // The water of this image has yet to say where it samples.
     temporal.inputs.place = undefined
+    temporal.frame.laidBefore = temporal.frame.laid
+    temporal.frame.laid = false
   }
   // The motion the passes read is measured once, by the velocity stage (`encodeVelocity`).
   followVelocity(rt, active)
@@ -306,6 +309,7 @@ function readSharedInputs(
 ) {
   inputs.current = current
   inputs.translucency = shownTranslucency(rt.gpu)
+  inputs.modulation = shownModulation(rt.gpu)
   inputs.reducedTranslucency = shownTranslucencyScaled(rt.gpu)
   // Bound where the blends wrote it; else the 1×1 zero: none (`writesResponsive`).
   inputs.responsive = writesResponsive(rt) ? responsive?.view : undefined

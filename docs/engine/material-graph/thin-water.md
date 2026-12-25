@@ -65,11 +65,23 @@ light and ripples do not part the places texels side by side are bent to by more
 between four again; in between, a share of each (`waterSole`). Ripples make texels beside each other skip or repeat a place of the bed,
 and the history, held to the colours about the sample, would lose its edges. How far they part comes from how the surface's normal turns
 over the quad and how deep the bed lies (`waterTurned`): level water reads one texel at any depth, at the edge of a stone too. It says how far off that texel lies in the length of the normal it writes (`samplePlaceWgsl.ts`), in sixteenths of a texel. The
-temporal pass's history update has a second form, `placed`, that moves its kernel by as much: one more read a display pixel. There the kernel
+temporal pass's history update has a second form, `placed`, that moves its kernel by as much: one more texture read a history pixel, and one
+word of a buffer where a place is told. There the kernel
 is held wider, 2.2 history pixels a rendered one at the steepest (`TOLD_SLOPE`): the water bends each pixel's samples to places of its
-own, too few a cycle under a narrower one to weigh alike from one pixel to the next. The water
-asks for that form, which compiles off the frame; before it lands, and in every other image, the read is between four texels. A scene
-without this water compiles and runs the first form alone. No texture and no buffer is added.
+own, too few a cycle under a narrower one to weigh alike from one pixel to the next.
+The bed alone lies off the texels' centres: a rock, a board or a pane was sampled at them. A pass before the update (`placeHoldWgsl.ts`)
+holds the bed at its centre where one of the nine texels about it shows no water or is bent by a glass, and where what the layers do to the
+scene changes over the nine by more than a hundredth. It reads the light they add, their transmittance and their modulation, so every blend
+mode counts; under a pane all alike the bed moves as in the open. Reads a rendered texel, shared by its tile of 8 x 8: 1.6 of the normals;
+where a place is told, 1.6 of the image and of each of the layers' targets if the image draws layers, 1.6 of the glass's offsets if it bends
+the scene. Layers drawn smaller than the image cost four times theirs. The answer is one bit of a word the update's buffer holds already.
+What is laid on the lit image itself after the water is unknown to the pass: the layers composed before a depth of field, those drawn by
+rays, the hair strands. An image that lays one makes the next image's water read between four texels, no place told (`laidOverWater`).
+
+The water asks for that form and that pass, which compile off the frame; before they land, and in every other image, the read is between
+four texels. With `thinWaterRefractionDownsample: 2` the read is between four texels too, and the water says that it shows its bed
+(`waterPlaced` gives 2): the update then keeps the history of a pixel no sample falls on. A scene without this water compiles and runs the
+first form alone. No texture and no buffer is added.
 
 None of these passes is encoded for an image whose camera sees no water (`waterShown`): the box of each
 surface, grown by its waves, against the frustum on the CPU, read for the image to draw. A surface that bones,

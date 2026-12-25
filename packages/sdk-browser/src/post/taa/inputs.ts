@@ -1,4 +1,3 @@
-import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { TAA_BINDINGS } from './bindingsWgsl.ts'
 import type { DisplayLayers } from './layers.ts'
 import type { HistoryFrame } from './historyTargets.ts'
@@ -35,6 +34,9 @@ export interface TaaInputs {
    *  layers add and the transmittance, which the thin geometry and the flicker measure read
    *  (`translucencyWgsl.ts`); absent, a 1×1 of no light and 1 is bound. */
   translucency?: GPUTextureView
+  /** What its layers that multiply the scene multiplied it by, which the pass that holds the bed beside them reads (`placeHoldWgsl.ts`);
+   *  absent, none did. */
+  modulation?: GPUTextureView
   /** Whether those layers were drawn smaller than the image (`shownTranslucencyScaled`): the programs that read them compile the
    *  bilinear read through the size they were drawn at (`translucencyWgsl.ts`); else the texel itself. */
   reducedTranslucency?: boolean
@@ -75,15 +77,7 @@ export interface TaaInputs {
   sampler: GPUSampler
 }
 /** What the history update's groups name, in their identity order. */
-export const INPUTS = ['current', 'filter', 'place', 'translucency'] as const
-
-/** What the update that takes the water's samples where they were read binds of `inputs` beside the rest: where they were, and the
- *  layers drawn over them. */
-export const placeEntries = (device: GPUDevice, inputs: TaaInputs) => ({
-  place: inputs.place,
-  placeLayers: inputs.translucency,
-  placePoint: postSamplers(device).point,
-})
+export const INPUTS = ['current', 'filter', 'place'] as const
 
 /**
  * The history update's bindings but the display layers', reading the last image's frame `image` and

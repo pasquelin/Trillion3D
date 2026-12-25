@@ -236,6 +236,7 @@ export const TAA_DETECT_THIN_GEOMETRY_PASS = 'Trillion3D temporal detect thin ge
 export const TAA_RELAX_THIN_GEOMETRY_PASS = 'Trillion3D temporal thin geometry weight relaxation'
 export const TAA_REJECT_SHADING_PASS = 'Trillion3D temporal reject shading'
 export const TAA_SPATIAL_ANTI_ALIASING_PASS = 'Trillion3D temporal spatial anti-aliasing'
+export const TAA_HOLD_PLACES_PASS = 'Trillion3D temporal hold places'
 export const TAA_UPDATE_HISTORY_PASS = 'Trillion3D temporal update history'
 export const TAA_RESOLVE_HISTORY_PASS = 'Trillion3D temporal resolve history'
 export const TAA_RESOLVE_LAYERS_PASS = 'Trillion3D temporal resolve display layers'
@@ -513,6 +514,7 @@ export const ENGINE_PASSES = [
   definePass({ label: TAA_RELAX_THIN_GEOMETRY_PASS, stage: 'antialiasing', block: 'other' }),
   definePass({ label: TAA_REJECT_SHADING_PASS, stage: 'antialiasing', block: 'other' }),
   definePass({ label: TAA_SPATIAL_ANTI_ALIASING_PASS, stage: 'antialiasing', block: 'other' }),
+  definePass({ label: TAA_HOLD_PLACES_PASS, stage: 'antialiasing', block: 'other' }),
   definePass({ label: TAA_UPDATE_HISTORY_PASS, stage: 'antialiasing', block: 'other' }),
   definePass({ label: TAA_RESOLVE_HISTORY_PASS, stage: 'antialiasing', block: 'other' }),
   definePass({ label: TAA_RESOLVE_LAYERS_PASS, stage: 'antialiasing', block: 'other' }),
