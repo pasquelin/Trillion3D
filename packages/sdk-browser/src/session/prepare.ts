@@ -208,6 +208,7 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
     orthographic: !!cameraState.camera.orthographic,
     draws: loadedScene.draws,
     textureCaches: loadedScene.textureCaches,
+    meshOffset: loadedScene.meshOffset,
     worldRoots: loadedScene.worldRoots,
   })
   resources.engine = built.engine

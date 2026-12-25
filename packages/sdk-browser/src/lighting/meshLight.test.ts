@@ -1,0 +1,95 @@
+// The meshes' fields and imprints set while the session draws (`meshLight.ts`): the scene then
+// places what a session opened with them places, the placements that keep theirs left as they
+// stand, and an image after asks nothing more (#1807).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { MeshField } from '../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { PageRec } from '../geometry/selection/types.ts'
+import { CAUSE } from '../diagnostic/why/names.ts'
+import { rig } from './distanceField/frameRig.fixture.ts'
+import { setMeshLight } from './meshLight.ts'
+
+/** The rig's world of `count` placements, every other one of mesh 1, one page each mesh. */
+function world(count: number, fields: 'one' | 'both') {
+  const world = rig(count),
+    { rt, roots } = world
+  const [first] = rt.context.distanceFields!,
+    second: MeshField = { ...first, mesh: 1 }
+  const pages = [0, 1].map(() => [{ drawSource: { casting: 0 } } as unknown as PageRec])
+  pages[0][0].distanceField = true
+  roots.forEach((root, k) => Object.assign(root, { mesh: k % 2, pages: pages[k % 2] }))
+  const rewritten: number[] = []
+  Object.assign(rt.layout, {
+    placement: { baseOfRoot: roots.map((_, k) => k) },
+    clusters: { rewritePage: (page: number) => void rewritten.push(page) },
+  })
+  if (fields === 'both') rt.context.distanceFields = [first, second]
+  const placed = () =>
+    rt.distanceFields!.scene.meshes.placements.map((at) => [at.root, at.field.mesh] as const)
+  // The first image waits for the passes' programs, and places nothing.
+  const settled = async () => (await world.image(), await world.image())
+  return { ...world, settled, both: [first, second], pages, rewritten, placed }
+}
+const named = (placed: ReturnType<ReturnType<typeof world>['placed']>, roots: readonly unknown[]) =>
+  placed.map(([root, mesh]) => [roots.indexOf(root), mesh]).sort(([a], [b]) => a - b)
+
+test('fields that land while the session draws place what a session opened with them places', async () => {
+  const opened = world(6, 'both'),
+    joined = world(6, 'one')
+  await opened.settled()
+  await joined.settled()
+  assert.equal(joined.placed().length, 3, 'the meshes joined have no field yet')
+  setMeshLight(joined.rt, { fields: joined.both, imprints: [] })
+  await joined.image()
+  const placed = named(joined.placed(), joined.roots)
+  assert.deepEqual(
+    placed.map(([rank]) => rank),
+    [0, 1, 2, 3, 4, 5],
+  )
+  assert.deepEqual(placed, named(opened.placed(), opened.roots))
+  assert.deepEqual(joined.told.slice(-1), [CAUSE.distanceFieldBuilt], 'a held view draws them')
+})
+
+test('the clusters of the meshes that gained a field alone are written again, once', async () => {
+  const { rt, image, both, pages, rewritten } = world(6, 'one')
+  await image()
+  setMeshLight(rt, { fields: both, imprints: [] })
+  assert.deepEqual([pages[1][0].distanceField, rewritten], [true, [1]])
+  setMeshLight(rt, { fields: both, imprints: [] })
+  assert.deepEqual(rewritten, [1])
+})
+
+test('fields let go take their placements and their atlas room with them, 200 times over', async () => {
+  const { rt, image, settled, both, placed, pages } = world(6, 'one')
+  await settled()
+  const { meshes } = rt.distanceFields!.scene
+  const held = () => [
+    placed().length,
+    meshes.atlas.assets.filter(Boolean).length,
+    meshes.atlas.blocks.used,
+  ]
+  const before = held()
+  for (let k = 0; k < 200; k++) {
+    setMeshLight(rt, { fields: both, imprints: [] })
+    await image()
+    assert.equal(placed().length, 6)
+    setMeshLight(rt, { fields: [both[0]], imprints: [] })
+    await image()
+  }
+  assert.deepEqual(held(), before)
+  assert.equal(pages[1][0].distanceField, false)
+})
+
+test('an image after the one that placed them reads no root again', async () => {
+  const { rt, image, both, asked } = world(6, 'one')
+  await image()
+  await image()
+  asked.now = 0
+  await image()
+  const still = asked.now
+  setMeshLight(rt, { fields: both, imprints: [] })
+  await image()
+  asked.now = 0
+  await image()
+  assert.equal(asked.now, still)
+})

@@ -11,14 +11,11 @@ import type { WorldRootsHold } from '../geometry/hlod/worldRoots.ts'
 import { drawnWorldRoots } from '../geometry/hlod/drawnChain.ts'
 import { isCancelled, pixelRatioOf } from './engine/common.ts'
 import { resolvedFamilies } from './engine/familySettings.ts'
-import { readDistanceFields } from '../lighting/distanceField/fieldsLoad.ts'
-import { readMeshImprints } from '../lighting/surfaceAtlas/imprintsLoad.ts'
+import { createMeshFiles, readMeshLight, type MeshLight } from '../lighting/meshFiles.ts'
 import { rayTracingReader } from '../lighting/rays/sceneTrace/rayTracingLoad.ts'
 import { hairStrandsReader } from '../modules/hair/file/engine.ts'
 import { lightmapAtOpen, bakedLightVolumeReader } from '../modules/bakedLight/file/engine.ts'
 import { unmetered } from '../geometry/cluster/byteMeter.ts'
-import type { MeshField } from '../../../sdk-core/src/lighting/distanceFieldFile.ts'
-import type { MeshImprints } from '../../../sdk-core/src/lighting/meshImprintsFile.ts'
 import {
   createSceneLightStore,
   type SceneLightStore,
@@ -49,6 +46,9 @@ type Inputs = {
   draws: EngineContext['draws']
   /** The caches the scene's textures come from: its own, or each model of a world. */
   textureCaches: readonly TextureCache[]
+  /** The first rank of the meshes of the scene's own cache in a world (`WorldRanks.model`): none for
+   *  a world opened on no model, or a scene that is no world's. */
+  meshOffset?: number
   pageSources: ExplorerPageSources
   gpuDevice?: GPUDevice
   /** What builds the session's engine: the WebGPU page raster's factory. */
@@ -173,13 +173,24 @@ type LightmapContext = Pick<
   'bakedLightVolumeFile' | 'bakedLightVolumeData' | 'readBakedLightVolumeCell'
 >
 
+/** The caches whose meshes light the session's scene, opened on `light`, its first one's. */
+const meshFilesOf = (
+  { options, signal }: ExplorerSession,
+  { meshOffset, pageSources }: Inputs,
+  light: MeshLight,
+) =>
+  createMeshFiles(meshOffset === undefined ? undefined : [meshOffset, light], {
+    read: (file, stop) => readMeshLight(file, stop, pageSources.pageCache.readRange),
+    signal,
+    refused: (what, reason) => options.onContentRefused?.(what, reason),
+  })
+
 /** The context the engine is built on: the scene, the readers of the cache, the session's lights. */
 function engineContext(
   session: ExplorerSession,
   inputs: Inputs,
   lights: Awaited<ReturnType<typeof sessionLights>>,
-  distanceFields: MeshField[] | undefined,
-  meshImprints: MeshImprints[] | undefined,
+  light: MeshLight,
   lightmap: LightmapContext,
 ): EngineContext {
   const { canvas, metadata, signal, diagnosticChannel, diagnose } = session
@@ -223,8 +234,9 @@ function engineContext(
     gpuCanvas: canvas,
     textureCaches,
     ...lights,
-    distanceFields,
-    meshImprints,
+    distanceFields: light.fields,
+    meshImprints: light.imprints,
+    meshFiles: meshFilesOf(session, inputs, light),
     rayTracingFile: rayTracingReader(metadata, inputs.base, signal, unmetered),
     hairStrandsFile: hairStrandsReader(metadata, inputs.base, signal, unmetered),
     sparseVolumesFile: sparseVolumesReader(metadata, inputs.base, signal, unmetered),
@@ -284,16 +296,19 @@ export async function prepareExplorerEngine(session: ExplorerSession, inputs: In
   const failed = new AbortController()
   const reading = signalWith(failed.signal, session.signal)
   const file = bakedLightVolumeReader(session.metadata, inputs.base, reading, unmetered, readRange)
-  const [lights, distanceFields, meshImprints, read] = await Promise.all([
+  const [lights, light, read] = await Promise.all([
     sessionLights(session, inputs.base, inputs.lights),
-    readDistanceFields(session.metadata, inputs.base, reading, unmetered, readRange),
-    readMeshImprints(session.metadata, inputs.base, reading, unmetered),
+    readMeshLight(
+      { metadata: session.metadata, base: inputs.base, offset: inputs.meshOffset ?? 0 },
+      reading,
+      readRange,
+    ),
     lightmapAtOpen(session.options, file),
   ]).catch((error) => {
     failed.abort(error)
     throw error
   })
-  const context = engineContext(session, inputs, lights, distanceFields, meshImprints, {
+  const context = engineContext(session, inputs, lights, light, {
     bakedLightVolumeFile: file,
     bakedLightVolumeData: read?.data,
     readBakedLightVolumeCell: read?.readCell,
