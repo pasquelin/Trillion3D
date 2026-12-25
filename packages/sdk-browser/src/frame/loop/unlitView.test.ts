@@ -26,7 +26,7 @@ for (const [name, own] of [
   test(`${name} waits for no light of the scene, and for what it loads`, () => {
     const works = (rt: ReturnType<typeof view>) => {
       Object.assign(rt.gpu, { fogVolume: { gpu: { settling: true } } })
-      Object.assign(rt.bounce, { wanted: true, probes: { working: true } })
+      Object.assign(rt.bounce, { wanted: true, probes: { workingFor: () => true } })
       return unsettledReasons(unsettledMask(rt))
     }
     assert.deepEqual(works(view({})).toSorted(), ['bounceProbes', 'fogVolume'])

@@ -47,6 +47,14 @@ function mobilityReaders(s: ReturnType<typeof createMobilityState>) {
       for (let k = 0; k < list.length; k++) if (movesPages(s, list[k]!)) return true
       return false
     },
+    /** The moves of the shadow casters so far (`MobilityState.moves`). */
+    get casterMoves() {
+      return s.moves
+    },
+    /** Those of the casters that pin their shadows to the cache (`MobilityState.pinnedMoves`). */
+    get pinnedMoves() {
+      return s.pinnedMoves
+    },
     get words() {
       return s.words
     },

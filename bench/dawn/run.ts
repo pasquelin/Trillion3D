@@ -103,24 +103,25 @@ if (options.abSwitch) {
 }
 
 if (options.dissect) {
-  const { stem, text } = await dissect(options, options.dissect, options.dissectSegment)
+  const { stem, text, errors } = await dissect(options, options.dissect, options.dissectSegment)
   console.log(text)
   console.log(`report: ${stem}.md`)
-  process.exit(0)
+  process.exit(errors.length ? 1 : 0)
 }
 
 if (options.ab && options.abImages) {
-  const { dir, text } = await abImages(options, options.ab)
+  const { dir, text, errors } = await abImages(options, options.ab)
   console.log(text)
   console.log(`images: ${dir}`)
-  process.exit(0)
+  process.exit(errors.length ? 1 : 0)
 }
 
 if (options.ab) {
-  const { stem, text } = await abTest(options, options.ab, options.rounds, options.least, truths)
+  const { ab, rounds, least } = options
+  const { stem, text, errors } = await abTest(options, ab, rounds, least, truths)
   console.log(text)
   console.log(`report: ${stem}.md`)
-  process.exit(0)
+  process.exit(errors.length ? 1 : 0)
 }
 
 const out = measureOutput('bench-gpu')
