@@ -111,7 +111,7 @@ fn waterAt(e:WaterEye,ray:WaterRay,along:f32)->WaterMet{
 // The read where the way \`way\` ends out of the ray's sight. The bed there is hidden: another place of it stands for it.
 // First the bed beside what hides it (\`waterAside\`), no farther than the way back along the ray would read, nor than \`WATER_ASIDE\`.
 // Else the last place before what hides it, between \`sight\`, the last one in sight, and \`hidden\`, the first out of it since.
-// From that place the read goes back over the bed by half of what is left. Where that is hidden too: what was met before.
+// From that place the read goes back over the bed by half of what is left. Where that is hidden too: what was met before, nothing where nothing was.
 fn waterBeside(e:WaterEye,ray:WaterRay,way:WaterWay,sight:f32,hidden:f32,thick:f32)->WaterMet{
  let whole=max(dot(way.offset,way.offset),1e-20);
  var free=saturate(dot(waterHeld(e.uv,waterBend(ray,sight)),way.offset)/whole);
@@ -131,8 +131,7 @@ fn waterBeside(e:WaterEye,ray:WaterRay,way:WaterWay,sight:f32,hidden:f32,thick:f
  }
  let over=waterSeenOn(e,way,1.5*free-0.5,thick);
  if(waterShows(over)){return over;}
- if(waterShows(met)){return met;}
- return waterAt(e,ray,sight);
+ return met;
 }
 `,
 )
