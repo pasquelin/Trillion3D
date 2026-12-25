@@ -191,18 +191,22 @@ const refusalsHeard = (
     }
   })
 
-/** The caches whose meshes light the session's scene, opened on `light`, its first one's. */
-const meshFilesOf = (
+/** The fields and imprints the session opens on, `light`, its first cache's, and the caches whose
+ *  meshes light its scene from then on, `heard` told of one refused. */
+const lightOfMeshes = (
   signal: ExplorerSession['signal'],
   { meshOffset, pageSources }: Inputs,
   light: MeshLight,
   heard: EngineContext['onContentRefused'],
-) =>
-  createMeshFiles(meshOffset === undefined ? undefined : [meshOffset, light], {
+) => ({
+  distanceFields: light.fields,
+  meshImprints: light.imprints,
+  meshFiles: createMeshFiles(meshOffset === undefined ? undefined : [meshOffset, light], {
     read: (file, stop) => readMeshLight(file, stop, pageSources.pageCache.readRange),
     signal,
     refused: (what, reason) => heard?.(what, reason),
-  })
+  }),
+})
 
 /** The context the engine is built on: the scene, the readers of the cache, the session's lights. */
 function engineContext(
@@ -254,9 +258,7 @@ function engineContext(
     gpuCanvas: canvas,
     textureCaches,
     ...lights,
-    distanceFields: light.fields,
-    meshImprints: light.imprints,
-    meshFiles: meshFilesOf(signal, inputs, light, onContentRefused),
+    ...lightOfMeshes(signal, inputs, light, onContentRefused),
     rayTracingFile: rayTracingReader(metadata, inputs.base, signal, unmetered),
     hairStrandsFile: hairStrandsReader(metadata, inputs.base, signal, unmetered),
     sparseVolumesFile: sparseVolumesReader(metadata, inputs.base, signal, unmetered),
