@@ -4,6 +4,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { mean } from '../../../../math/src/scalar/quantile.ts'
+import { FRAME_MARGIN_MS } from '../framePaceLaw.ts'
 import { simulate } from './scaleFit.fixture.ts'
 import {
   FLOOR,
@@ -48,6 +50,19 @@ test('a memory cap on the targets lowers what a cadence is judged on: 120 images
   const { scales } = guardRun(w, (s) => 38.75 * s * s, 1200)
   assert.equal(w.aim.tail, 1)
   assert.ok(scales.every((s) => s === 0.4))
+})
+
+test('a card that refuses larger targets: the scale drawn is the one judged, and 60 images a second are held within it', () => {
+  const control = guardedControl()
+  control.rules.dynamicResolutionFasterCadence = true
+  // 16 ms at the 0.375 left of the 0.5 asked for: a step under it holds two refreshes.
+  const gpu = (s: number, i: number) => {
+    if (i === 10) control.capMemory('refused')
+    return 16 * (s / 0.375) ** 2
+  }
+  const { shown } = simulate(control, 6000, { gpu, other: () => FRAME_MARGIN_MS })
+  assert.equal(control.memoryCapped, true)
+  assert.ok(mean(shown.slice(-1500)) < 2.05, `${mean(shown.slice(-1500))} at ${control.wanted()}`)
 })
 
 test('with a headroom of 50 %, the scale a heavy moment lowered is given back once it is over', () => {

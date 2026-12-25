@@ -457,7 +457,7 @@ function weigh(h: DynamicResolution, f: Fraction, b: number, m: Model, size: num
 }
 
 /** The fraction the newest `reach` entries of budget `b` suggest on its record `m` (`weigh`), into
- *  `h.weighed[0]`: left as it is where the fixed part alone is at or over the target. The target is
+ *  `h.weighed[0]`: the highest one where the fixed part alone is at or over the target. The target is
  *  the budget less its headroom; a fixed part that nears it, or passes it, eats that headroom: the
  *  frames are shown at the budget's cadence at any scale, which then keeps for its pixels the time
  *  the headroom frees beyond the times' noise about the model (`NOISE_MARGIN` standard deviations),

@@ -102,7 +102,7 @@ stops.
 | `dynamicResolutionMaxOverBudgetFrames`       | Frames in a row over budget past which older ones do not count; whole, at least 0, read no lower than 2 | `2`     |
 | `dynamicResolutionUseCpuTimeLogic`           | A frame whose CPU time passes the budget (or budget less headroom) is not over budget by GPU time       | `false` |
 | `dynamicResolutionFasterCadence`             | The engine's own scale aims at the fastest whole cadence the 95th percentile of its GPU times holds     | `false` |
-| `dynamicResolutionCadenceRetrySeconds`       | How long a cadence is held before the next faster one is tried again, seconds; 0 never                  | `0`     |
+| `dynamicResolutionCadenceRetrySeconds`       | How long a cadence is held before the next faster one is tried again, seconds; 0 no such try            | `0`     |
 
 The thirteen settings are each also a `createWorld` option, set by `world.dynamicResolution`,
 `explorer.setDynamicResolution(field, value)` and tool `trillion3d_set_dynamic_resolution`, applied
