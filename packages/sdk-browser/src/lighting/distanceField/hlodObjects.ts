@@ -101,7 +101,8 @@ function heldMovingOf() {
  * moves) —, its world cells or the actors it draws change, and then it is another list.
  */
 export function createHlodObjects(fields: readonly MeshField[]) {
-  const cells = fields.filter((field) => field.hlodCell)
+  const cellsOf = (of: readonly MeshField[]) => of.filter((field) => field.hlodCell)
+  let cells = cellsOf(fields)
   let joined: readonly TrackedRoot[] = []
   let source: readonly TrackedRoot[] | undefined
   let length = -1,
@@ -122,7 +123,15 @@ export function createHlodObjects(fields: readonly MeshField[]) {
   return {
     movingOf: heldMovingOf(),
     /** How many HLOD cells have a field. */
-    count: cells.length,
+    get count() {
+      return cells.length
+    },
+    /** The cells whose fields are `fields` from the next `join` on. */
+    setFields(fields: readonly MeshField[]) {
+      cells = cellsOf(fields)
+      joined = []
+      source = undefined
+    },
     join(
       roots: readonly TrackedRoot[],
       world: HlodDraws | undefined,
