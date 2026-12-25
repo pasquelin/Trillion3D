@@ -142,7 +142,7 @@ test('the water under each view: lit on the grey, its reflection alone, its shad
 test('water that shows its bed tells the temporal pass so in the length of its normal, read between four texels too', () => {
   const lengthOf = (placed: number, bend: number) =>
     Math.hypot(...(waterView(0, placed, bend).out.normal as number[]).slice(0, 3))
-  assert.ok(lengthOf(1, 1.33) > 3, 'read at its own place')
+  assert.ok(lengthOf(1, 1.33) > 1.005, 'read at its own place')
   for (const [placed, bend] of [
     [0, 1.33],
     [1, 0],

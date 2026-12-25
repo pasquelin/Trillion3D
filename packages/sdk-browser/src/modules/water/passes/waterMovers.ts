@@ -53,7 +53,8 @@ export interface WaterMovers {
 }
 
 /** Keeps the vectors `vectors` of what moves by itself in the image, ahead of the water's own over them. Nothing where nothing moves,
- *  before the bed's motion is first drawn (`bed`), where no such motion reads them (`waterBedMoves`), nor while the program compiles: the bed is then taken to stand. */
+ *  before the bed's motion is first drawn (`bed`), where no such motion reads them (`waterBedMoves`), nor while the program
+ *  compiles: the bed is then taken to stand. */
 export function encodeWaterMovers(f: WaterFrame, steps: ComputeRun) {
   const { rt, device, targets } = f
   const { velocity } = rt.gpu

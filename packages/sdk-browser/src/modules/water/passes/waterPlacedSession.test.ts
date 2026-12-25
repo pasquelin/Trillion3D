@@ -15,7 +15,10 @@ const PLACED = / placed /
 
 /** What a world of a bed, under water or not, asks of its device over its images: the updates it runs, and whether the water's uniform
  *  asks for the nearest texel, image after image. */
-async function played(t: TestContext, { water = true, scale = 0.5, temporal = true } = {}) {
+async function played(
+  t: TestContext,
+  { water = true, scale = 0.5, temporal = true, copy = 1 } = {},
+) {
   const gpu = quietPage(t)
   const { device } = gpu
   const compiled = new Set<string>()
@@ -37,6 +40,7 @@ async function played(t: TestContext, { water = true, scale = 0.5, temporal = tr
   await world.ready
   world.temporalAntialiasing = temporal
   world.renderScale = scale
+  world.thinWater = { thinWaterRefractionDownsample: copy }
   world.scene.add(flat(9, 9, [0, 0, 0], material.meshBasic({ color: [0.3, 0.3, 0.3] })))
   if (water) world.scene.add(flat(8, 8, [0, 0.5, 0], waterMaterial([0, 0, 0], 1.33)))
   world.camera = camera.perspective({ fov: 45 })
@@ -57,6 +61,12 @@ test('drawn smaller than its display, the water reads the nearest texel once the
   )
   assert.equal(asked[0], 0, 'not before it is compiled')
   assert.equal(asked.at(-1), 1)
+})
+
+test('over a copy smaller than the image, the water reads between four texels and says that it shows its bed', async (t) => {
+  const { asked } = await played(t, { copy: 2 })
+  assert.equal(asked[0], 0, 'not before it is compiled')
+  assert.equal(asked.at(-1), 2)
 })
 
 for (const [name, options] of Object.entries<{

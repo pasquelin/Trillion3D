@@ -219,7 +219,8 @@ export const TAA_VIEW_BYTES = TAA_VIEW.words * 4
  *   `reprojectHelpersWgsl.ts`): whether the layers drew their own motion this image (`x`, 1 or 0,
  *   `TaaInputs.layerMotion`), whether the opaque scene seen at a pixel was moved by the distortion of
  *   a refracting layer (`y`, 1 or 0, `TaaInputs.distortion`), whether surfaces may move apart this
- *   image (`z`, 0 where they may not, 2 where something moves by itself beside water that says where it read its bed, 1 else: the history update's box then takes another surface's sample toward the
+ *   image (`z`, 0 where they may not, 2 where something moves by itself beside water that says where it read its bed, 1 else: the
+ *   history update's box then takes another surface's sample toward the
  *   kernel's centre, by the share of the pixel its own surface cannot cover, `otherSurface`,
  *   `boxedTowardCentre`, `resolveWgsl.ts`; the rejection seeks the edges of what moves by itself,
  *   `movesApart`), and the whole histories beyond one a still pixel's
