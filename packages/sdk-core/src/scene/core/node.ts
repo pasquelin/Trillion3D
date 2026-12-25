@@ -19,9 +19,17 @@ import { refuseSceneRoot, sceneNodeFail, sceneNodeVisibility } from './nodeError
 import type { SceneNodeOptions, SceneState } from './nodeContracts.ts'
 import type { SceneRoot } from './root.ts'
 
+/** Rank the last child spliced out stood at: its next sibling stands there now. A hint every parent
+ *  shares, checked where it is read. */
+let lastRank = 0
+/** The parent several children leave together (`leaveTogether`), and the entries of theirs its list
+ *  still holds, closed up where the list is next read (`closedList`). */
+let leaving: SceneNode | null = null,
+  gaps = 0
+
 /** A stable handle into one engine-owned transform hierarchy. */
 export class SceneNode {
-  /** Children in insertion order; `children` hands out a frozen copy, remade after a change. */
+  /** Children in insertion order, read through `closedList`; `children` hands out a frozen copy, remade after a change. */
   private childNodes: SceneNode[] = []
   private childView: readonly SceneNode[] | null = null
   private parentNode: SceneNode | null = null // Held here: a node map would keep it alive.
@@ -62,7 +70,7 @@ export class SceneNode {
   /** Attached children in insertion order. The returned list cannot be mutated. */
   get children(): readonly SceneNode[] {
     this.assertAlive()
-    return (this.childView ??= Object.freeze(this.childNodes.slice()))
+    return (this.childView ??= Object.freeze(this.closedList().slice()))
   }
   // Both matrices are views of the node's slot, reused once the node is gone: never keep one past it.
   /** Read-only by contract, valid while the node lives; setLocalMatrix marks the transform dirty. */
@@ -99,7 +107,7 @@ export class SceneNode {
     refuseSceneRoot(this.state, child.index)
     reparentTransformNode(this.state.tree, child.index, this.index)
     child.parentNode?.detachChild(child)
-    this.childNodes.push(child)
+    this.closedList().push(child)
     this.childView = null
     child.parentNode = this
     return this
@@ -205,16 +213,45 @@ export class SceneNode {
       })
   }
 
-  /** From the end: `clear` detaches in O(1); an absent child (−1 >>> 0) splices none. */
+  /** Runs `leave`, which takes children off this node: their places close in one pass. */
+  protected leaveTogether(leave: () => void) {
+    const outer = leaving
+    outer?.closedList()
+    leaving = this
+    try {
+      leave()
+    } finally {
+      this.closedList()
+      leaving = outer
+    }
+  }
+  /** The list without the gaps of those leaving together: read from the end to the first gap. */
+  private closedList() {
+    const list = this.childNodes
+    if (leaving !== this || !gaps) return list
+    let end = list.length
+    while (gaps) if (list[--end].parentNode !== this) gaps--
+    for (let i = end + 1; i < list.length; i++)
+      if (list[i].parentNode === this) list[end++] = list[i]
+    list.length = end
+    return list
+  }
+  /** Children leaving in the list's order are found at `lastRank`, in the reverse order from the
+   *  end: `clear` detaches in O(1). An absent child (−1 >>> 0) splices none. */
   private detachChild(child: SceneNode) {
-    this.childNodes.splice(this.childNodes.lastIndexOf(child) >>> 0, 1)
+    const list = this.childNodes
+    if (leaving === this) gaps++
+    else {
+      if (list[lastRank] !== child) lastRank = list.lastIndexOf(child) >>> 0
+      list.splice(lastRank, 1)
+    }
     this.childView = child.parentNode = null
   }
   private invalidate() {
     const pending: SceneNode[] = [this]
     while (pending.length) {
       const node = pending.pop()!
-      for (const child of node.childNodes) pending.push(child)
+      for (const child of node.closedList()) pending.push(child)
       node.childNodes = []
       node.#alive = false
       this.state.ids.delete(node.id)
