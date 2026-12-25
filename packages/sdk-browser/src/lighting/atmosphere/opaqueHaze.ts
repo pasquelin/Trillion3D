@@ -59,7 +59,7 @@ function opaqueHazePipeline(
     layout,
     'opaqueHazeMain',
     // The haze is laid over the lit image premultiplied: its light added, what is under it kept by
-    // its transmittance (the alpha), the image's own alpha, the share of the background left
+    // one minus its coverage (the alpha), the image's own alpha, the share of the background left
     // visible, kept the same way.
     [{ format: HDR_FORMAT, blend: { color: OVER, alpha: TRANSMIT } }],
     'Trillion3D opaque haze',
