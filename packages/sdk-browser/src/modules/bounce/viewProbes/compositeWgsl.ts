@@ -167,9 +167,10 @@ const movingShare = (
  * its rays gave, the sum of their weights, zero where none fell, as an 11-11-10 target holds it (`spQuantize`, dithered by a hash of the
  * texel and the frame). A texel's share of moving light is its rays' moving weights (`spHitMoves`), held to an unsigned normalised byte; a
  * probe keeps (`probeMoving`) the mean of its texels' bytes, as a byte too: what the spatial filter and the pixels' share of moving light read.
- * A probe on no lit surface holds zero light and the greatest distance. With the extra
+ * A group a probe of the list of those on a lit surface (`spListedAtlas`): a probe on no lit surface is not written, and no neighbour or
+ * pixel reads it (`spFilterPosition`, `spInterpolation`). With the extra
  * ambient occlusion, a texel keeps beside them how near its nearest hit lies, as an eight-bit number (`spExtraAoStored`): the distance over the furthest that counts
- * (`sp.screen.z`) to the power `sp.screen.w`, one where no ray fell in it and on a probe on no surface.
+ * (`sp.screen.z`) to the power `sp.screen.w`, one where no ray fell in it.
  */
 const spComposite = (extraAo: boolean, amortized: boolean) =>
   wgslBlock(
@@ -189,7 +190,9 @@ ${amortized ? reusingTexel(extraAo) : ownTexel(extraAo)} }
 ${extraAo ? ' textureStore(aoOut,vec2i(texel),vec4f(spExtraAoStored(ao),0.0,0.0,0.0));\n' : ''}}
 @compute @workgroup_size(SP_TRACE,SP_TRACE)
 fn composite(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
- let atlas=group.xy;
+ // A group a probe of the list of those on a lit surface (\`spListedAtlas\`), past its end none: the same for every lane of the group.
+ if(!spListed(group.xy)){return;}
+ let atlas=spListedAtlas(group.xy);
  let index=spIndexOf(atlas);
  let t=vec2u(lane%SP_TRACE,lane/SP_TRACE);
  for(var texelLane=lane;texelLane<SP_TEXELS;texelLane+=SP_RAYS){

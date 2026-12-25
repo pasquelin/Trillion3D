@@ -114,7 +114,7 @@ export function worldOn(
     // The world's pools: none asked, its page cache the one every session reads through.
     pools: worldPools(),
     diagnostic: { notices: createWorldNotices(), failed, opening() {}, apply() {} },
-    views: { list: [], attach() {}, drawnIn() {}, dispatch() {} },
+    views: { list: [], attach() {}, drawnIn() {}, dispatch() {}, mainRect: () => undefined },
     modules,
     ...{ loading, flying: () => undefined },
   } as never)

@@ -82,6 +82,7 @@ import {
   SCREEN_CLOSURES_GATHERED,
   type ViewProbeGeometry,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
+import { temporalActive } from '../../../post/taa/frameState.ts'
 import { admitYoungWords, ensureViewProbeView, imageGeometry, type ViewProbeView } from './view.ts'
 import { viewProbeVectors } from '../../../lighting/bounce/screen/vectorSource.ts'
 import { closureTilesOf } from '../../../visibility/closureTiles/closureTiles.ts'
@@ -347,6 +348,9 @@ function writeImageParameters(
   image.exposure = preExposureOf(rt).exposure
   image.historyView = rt.run.diagnostic === 'view-probe-history-frames'
   image.youngHistory = !!state.young
+  // The jitter's first phase, the one two worlds that reached one still view meet alike (`spStayingPixel`); every image where none turns.
+  const taa = rt.gpu.temporal?.frame
+  image.canonicalJitter = !temporalActive(taa) || taa!.sample === 0
   state.write(geometry, settings, image)
 }
 

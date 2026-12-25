@@ -92,6 +92,8 @@ export function stillProbes(
     },
     view: { preExposure: [1, 1] },
     probePixels: new Array<number>(PROBES).fill(0),
+    // The list of the probes on a lit surface: every one of the square.
+    probeCounts: [0, PROBES, ...Array.from({ length: PROBES }, (_, index) => index)],
     spProbeTile: (index: number) => [index % TILES, Math.floor(index / TILES)],
   }
   const t = shaderRun<Trace>(

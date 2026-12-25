@@ -142,8 +142,11 @@ const SP_SUMS:u32=${sumsOf(amortized)}u;
 var<workgroup> partial:array<array<f32,${sumsOf(amortized)}>,${FOOTPRINT}>;
 ${footprintText(amortized)}@compute @workgroup_size(8,8)
 fn screenData(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
- let index=spIndexOf(group.xy);
- let probe=spProbeOrDead(group.xy);
+ // A group a probe of the list of those on a lit surface (\`spListedAtlas\`), past its end none: the same for every lane of the group.
+ if(!spListed(group.xy)){return;}
+ let atlas=spListedAtlas(group.xy);
+ let index=spIndexOf(atlas);
+ let probe=spProbeOrDead(atlas);
  var mine=array<f32,${sumsOf(amortized)}>();
  if(probe.depth>0.0){
   let word=probePixels[index];

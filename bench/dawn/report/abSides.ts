@@ -14,7 +14,7 @@ import { frozenScenario, sidePage } from '../runs/runInputs.ts'
 import { namesOverride, readOverride } from '../runs/worldOverride.ts'
 import { benchEngine, engineName } from '../page/engineRoot.ts'
 import { instrumentLines } from '../page/instrumentReads.ts'
-import { ms } from './reportText.ts'
+import { errorLines, ms, sideErrors } from './reportText.ts'
 import {
   abPairs,
   pairRows,
@@ -135,6 +135,7 @@ export async function abImages(options: BenchOptions, named: [string, string]) {
       ms(other?.numbers.gpuMs?.median ?? Number.NaN),
     ]
   })
+  const errors = sideErrors({ a: [plays.get('a')!], b: [plays.get('b')!] })
   const text = [
     `# A/B images — ${options.name}, scenario ${options.scenario.name}`,
     '',
@@ -150,6 +151,7 @@ export async function abImages(options: BenchOptions, named: [string, string]) {
     table(['image', 'pixels apart', '> 3 levels', 'worst', 'A phase', 'B phase'], pairRows(pairs)),
     '',
     ...drawn.lines,
+    ...errorLines(errors),
     `Images: ${dir}/a and ${dir}/b. Compare: node .mesure/chef/abImages.ts ${dir}/a ${dir}/b`,
     '',
   ].join('\n')
@@ -158,5 +160,5 @@ export async function abImages(options: BenchOptions, named: [string, string]) {
   refuseSideRefusals(drawn.refused)
   refuseAbCensus(drawn.moved)
   refuseAbPhases(pairs)
-  return { dir, text }
+  return { dir, text, errors }
 }

@@ -28,6 +28,7 @@ function runCounters(
   | 'lodLevel'
   | 'occluded'
   | 'postHidden'
+  | 'cutOcclusion'
   | 'frame'
   | 'images'
   | 'viewFrames'
@@ -48,6 +49,7 @@ function runCounters(
     lodLevel: 0,
     occluded: 0,
     postHidden: 0,
+    cutOcclusion: 0,
     frame: 0,
     images: 0,
     viewFrames: 0,
@@ -96,6 +98,7 @@ function runDraws(): Pick<
   | 'blendDrawCalls'
   | 'blendFrustumRejected'
   | 'gpuDrawCalls'
+  | 'postDrawCalls'
   | 'gpuComputeDispatches'
   | 'lastProgressMs'
   | 'renderPathLogged'
@@ -112,6 +115,7 @@ function runDraws(): Pick<
     blendDrawCalls: 0,
     blendFrustumRejected: 0,
     gpuDrawCalls: 0,
+    postDrawCalls: 0,
     gpuComputeDispatches: 0,
     lastProgressMs: 0,
     renderPathLogged: false,
@@ -175,6 +179,7 @@ function runGate(
   | 'drawnTime'
   | 'shading'
   | 'frameHeld'
+  | 'besideAwaited'
   | 'heldEmpty'
   | 'stillImage'
   | 'heldOn'
@@ -193,6 +198,7 @@ function runGate(
     drawnTime: NaN,
     shading: new Float64Array(SHADING.length),
     frameHeld: false,
+    besideAwaited: false,
     heldEmpty: false,
     ...newHeldCensus(),
     stillImage: false,

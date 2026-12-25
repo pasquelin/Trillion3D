@@ -15,10 +15,15 @@ import { COMPOSITE_BINDINGS } from './compositeWgsl.ts'
 import { CONVERT_BINDINGS } from './gatherWgsl.ts'
 import { FIXUP_BINDINGS, MIP_BINDINGS } from './gatherMipsWgsl.ts'
 import { buffers, groupOf, type GroupParts } from './groupParts.ts'
+import { headerBinding } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import { hitShadedBinder } from './hitShadedStage.ts'
 import type { CastKernels, ViewProbeKernels } from './kernels.ts'
 import { INTEGRATE_BINDINGS, TILE_OVERFLOW_BINDINGS } from './integratePassWgsl.ts'
-import { OCCLUSION_BINDINGS, OCCLUSION_OVERFLOW_BINDING } from './occlusionWgsl.ts'
+import {
+  OCCLUSION_BINDINGS,
+  OCCLUSION_LISTED_BINDING,
+  OCCLUSION_OVERFLOW_BINDING,
+} from './occlusionWgsl.ts'
 import { SPATIAL_BINDINGS } from './spatialWgsl.ts'
 import { STOCHASTIC_BINDINGS } from './stochasticWgsl.ts'
 import { TEMPORAL_BINDINGS } from './temporalWgsl.ts'
@@ -277,6 +282,7 @@ function convertGroups(g: GroupParts, kernels: CastKernels) {
           ...common,
           parent: mips.levels[at],
           child: mips.levels[at + 1],
+          ...buffers({ counts: r.counts }),
         }),
       ),
     ),
@@ -311,7 +317,10 @@ function occlusionGroup(g: GroupParts, kernels: ViewProbeKernels) {
         nearBounce: r.nearBounce,
       }),
     }),
-    ...(g.overflow ? [{ binding: OCCLUSION_OVERFLOW_BINDING, resource: g.overflow }] : []),
+    // A closure past the first over its overflow tiles, the first over the tiles of the occlusion the placement listed.
+    g.overflow
+      ? { binding: OCCLUSION_OVERFLOW_BINDING, resource: g.overflow }
+      : { binding: OCCLUSION_LISTED_BINDING, resource: { buffer: r.occlusionList } },
   ])
 }
 
@@ -344,7 +353,12 @@ function integrationGroups(g: GroupParts, kernels: ViewProbeKernels) {
       groupOf(
         device,
         cast.stochastic,
-        namedEntries(STOCHASTIC_BINDINGS.at, { ...common, ...surface, offsets: r.offsets }),
+        namedEntries(STOCHASTIC_BINDINGS.at, {
+          ...common,
+          ...surface,
+          offsets: r.offsets,
+          ...buffers({ pixelTiles: r.pixelList }),
+        }),
       ),
     integrate: integration && integrateGroup(g, integration, tiles),
   }
@@ -376,12 +390,13 @@ function integrateGroup(
       emissiveAo: inputs.emissiveAo,
       ...buffers({
         pixels: r.pixels,
-        header: r.header,
         indices: r.indices,
         moving: r.moving,
         counts: r.counts,
       }),
       ...(tiles && buffers({ tiles: r.tileList, args: r.tileArgs })),
+      // The kept ranks of each tile: the second half of the placement's mask (`spHeaderAt`).
+      header: headerBinding(r),
     }),
   )
 }
@@ -407,7 +422,7 @@ function temporalGroup(g: GroupParts, kernels: ViewProbeKernels) {
       keptDepthOut: r.keptDepth[turn],
       vectors: inputs.vectors,
       blue: inputs.blue,
-      ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks }),
+      ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks, pixelTiles: r.pixelList }),
       ...(features.nearBounce && {
         giNew: r.nearBounce,
         giHistory: r.nearBounceHistory[last],

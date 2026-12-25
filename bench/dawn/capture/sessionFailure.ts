@@ -37,3 +37,31 @@ export function worldFailure(world: object) {
     .filter(Boolean)
     .join('\n')
 }
+
+type PhysicsHeld = {
+  physics?: { enabled?: boolean; error?: { code?: string; message?: string } | null }
+}
+
+/**
+ * The failures of `world`'s physics, as a play's report says them: the play went on without its
+ * physics, or with less of it, so its times are not the scene's. The engine holds the last one
+ * alone: `look`, called at each image, keeps each it finds; `said` looks a last time, and says each
+ * with whether the simulation still runs.
+ */
+export function watchPhysics(world: object) {
+  const seen = new Set<NonNullable<NonNullable<PhysicsHeld['physics']>['error']>>()
+  const look = () => {
+    const error = (world as PhysicsHeld).physics?.error
+    if (error) seen.add(error)
+  }
+  return {
+    look,
+    said() {
+      look()
+      const now = (world as PhysicsHeld).physics?.enabled ? 'it still runs' : 'it stopped'
+      return Array.from(seen, ({ code = 'ERROR', message = '' }) =>
+        `physics failed (${now}): ${code} ${message}`.trim(),
+      )
+    },
+  }
+}
