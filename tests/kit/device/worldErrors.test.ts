@@ -47,6 +47,7 @@ test('every case listens through one hook, what each device makes and raises fil
     )
     assert.deepEqual([...cases[2].textures.keys()], [], 'nothing of the case after it')
     assert.deepEqual([...kept.textures.keys()], ['kept'], 'the kept device fills the case now')
+    const answers = made!.queue.onSubmittedWorkDone
     // The kept case's world closed, its work raises an error as the device finishes it: the case after it listens then.
     late.push('late')
     const after = await listenToWorldDevices()
@@ -55,6 +56,16 @@ test('every case listens through one hook, what each device makes and raises fil
       [['late'], []],
       'the late error is the kept case’s',
     )
+    // A device that answers neither its work nor its loss: the run's own failure still comes out.
+    made!.queue.onSubmittedWorkDone = () => new Promise(() => {})
+    assert.equal(
+      await Promise.race([
+        lateErrorsIn(20).then(() => 'out'),
+        new Promise((late) => setTimeout(late, 2000, 'held')),
+      ]),
+      'out',
+    )
+    made!.queue.onSubmittedWorkDone = answers
     // Raised as its own run ends (`runOnDawn`), the error is there for its checks.
     late.push('own')
     await lateErrorsIn()
