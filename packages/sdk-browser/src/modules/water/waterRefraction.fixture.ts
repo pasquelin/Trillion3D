@@ -16,6 +16,7 @@ const IOR = 1.33
 /** The shift the gather's place takes, in texels of the copy. */
 const SHIFT = 0.5 / 256
 type Vec = readonly number[]
+type VolumeOut = Record<'depth' | 'bend', number> & Record<'luminance' | 'place', Vec>
 const dot = (a: Vec, b: Vec) => a.reduce((sum, value, i) => sum + value * b[i]!, 0)
 const along = (from: Vec, by: Vec, t: number) => from.map((value, i) => value + by[i]! * t)
 const unit = (v: Vec) => v.map((c) => c / Math.sqrt(dot(v, v)))
@@ -185,12 +186,7 @@ export function seen(shot: Shot) {
     waterColor = {}
   let [shown, loaded]: [Vec, Vec?] = [[]]
   const { waterVolume } = shaderRun<{
-    waterVolume: (...args: unknown[]) => {
-      depth: number
-      luminance: number[]
-      bend: number
-      place: Vec
-    }
+    waterVolume: (...args: unknown[]) => VolumeOut
   }>(WATER_VOLUME_WGSL(true), ['waterVolume'], {
     uni: {
       viewProj: new Mat([...viewProj]),
