@@ -25,6 +25,19 @@ function countWalks(scene: Object3D) {
   return walks
 }
 
+/** Runs `act`, and says how many errors were logged meanwhile. */
+function errorsOf(act: () => void) {
+  const said = console.error
+  let count = 0
+  console.error = () => void count++
+  try {
+    act()
+  } finally {
+    console.error = said
+  }
+  return count
+}
+
 /** A running world over a scene of 50 meshes that ask no body and one static body, its first
  *  frame run: the one that reads the whole scene, and makes the body it held before. */
 async function runningWorld() {
@@ -92,15 +105,11 @@ test('a body refused where it stands is tried again at each change, and made onc
     scene.add(crib)
     shelf.remove(loose)
     crib.add(loose)
-    const said = console.error
-    let refusals = 0
-    console.error = () => void refusals++
-    try {
-      physics.frame()
-    } finally {
-      console.error = said
-    }
-    assert.equal(refusals, 1, 'refused once at a reconcile')
+    assert.equal(
+      errorsOf(() => physics.frame()),
+      1,
+      'refused once at a reconcile',
+    )
     // Moved within the world: no node comes into it, the refused one is tried again.
     scene.add(loose)
     physics.frame()
@@ -158,3 +167,38 @@ test('a compiled model that comes into a running world has its collision read, a
     restore()
   }
 })
+
+// Mutants: `reconcileBodies` keeps a misplaced body, red at both scales; the follower follows one, red
+// under the scaled group: refused twice.
+for (const scale of [1, 2])
+  test(`a dynamic body given to a group at scale ${scale} leaves the simulation, refused once, and is made again at the root`, async () => {
+    const { scene, physics, restore } = await runningWorld()
+    try {
+      const shelf = new Group(),
+        loose = crate('dynamic')
+      shelf.position.x = 5
+      shelf.scale.setScalar(scale)
+      loose.position.x = 1
+      scene.add(shelf, loose)
+      physics.frame()
+      const { bodies } = physics.handle.stats
+      assert.ok(loose.physics!._index >= 0)
+      const refusals = errorsOf(() => {
+        shelf.add(loose)
+        physics.frame()
+        shelf.position.x = 6
+        physics.frame()
+      })
+      assert.equal(refusals, 1)
+      assert.equal(physics.handle.error?.code, 'PHYSICS_NESTED')
+      assert.equal(loose.physics!._index, -1)
+      assert.equal(physics.handle.stats.bodies, bodies - 1)
+      assert.equal(loose.position.x, 1, 'its own place, the offset of the group counted once')
+      scene.add(loose)
+      physics.frame()
+      assert.ok(loose.physics!._index >= 0)
+      physics.dispose()
+    } finally {
+      restore()
+    }
+  })

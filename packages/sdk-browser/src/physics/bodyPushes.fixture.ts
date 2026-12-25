@@ -70,7 +70,7 @@ export async function pushRig(gravity = 0) {
   const bodies = createPhysicsBodies(writer, budget, host, scene, poses.state, {
     fixedStep: PHYSICS_STEP,
   })
-  const follow = createNodeFollower(bodies, writer, { moved() {} }, poses.follow, thrown)
+  const follow = createNodeFollower(bodies, writer, { moved() {} }, poses.follow, thrown, scene)
   const jolt = await startModule(budget)
   const clock = createStepClock(PHYSICS_STEP)
   const queued: Uint32Array[] = []
