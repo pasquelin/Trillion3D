@@ -21,20 +21,23 @@ import type { ContentsState } from './contents.ts'
 import { stays } from './contentsHeld.ts'
 import { isModelInstances } from './models/modelInstances.ts'
 import { pieceWaits } from './models/modelNodes.ts'
+import { modelAbove } from './models/nodeRows.ts'
 
 /** `node` entered the scene of `state`. The children it had at the last take, none for one not known:
  *  a node known left and came back since. */
 export function entered(state: ContentsState, node: Object3D) {
   const { batches, poses, members, scene, assemblies } = state
   const before = members.entered(node),
-    known = !!before
-  if (known && members.meshes.has(node as Mesh)) notePlacedAgain(node)
+    known = !!before,
+    seat = batches.seats.get(node as Mesh)
+  // Numbered by the next take where it is not known, which every image makes first.
+  if (seat || members.meshes.has(node as Mesh)) notePlacedAgain(node)
   // A group the session composes, back with other children or moved since its link: linked again.
   poses.regrouped(node, before)
-  const seat = batches.seats.get(node as Mesh)
   if (!seat && !(isLoadedModel(node) && (known || stays(state, node)))) {
-    // A node of a loaded model posed while away: its model is written.
-    if (pieceWaits(node)) poses.moved(node)
+    // A node of a loaded model written while away: its model is written.
+    const model = modelAbove(node)
+    if (model && (pieceWaits(node) || poses.pieceWritten(model))) poses.moved(node)
     return before
   }
   const placements = isInstancedNode(node) || isModelInstances(node)

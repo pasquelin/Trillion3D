@@ -14,6 +14,7 @@ import { placedOrder } from '../../placement/coplanar/placedOrder.ts'
 import { box } from './contentsAhead.fixture.ts'
 import { contentsLinked } from './contentsLinked.fixture.ts'
 import { loadedModel, meshLinks, rowAt } from './models/models.fixture.ts'
+import { drawInto, heldBySession, settleInto } from './returnsWalk.fixture.ts'
 import { eachRun } from './poses/rowRuns.fixture.ts'
 
 /** What a session that composes the poses is told: the nodes linked or sent, in order. */
@@ -42,7 +43,7 @@ async function drawn(t: TestContext, nodes: Object3D[], composed = false) {
       contents.seats,
       contents.models,
       send,
-      composed ? (composer as never) : undefined,
+      composed ? ({ ...composer, epoch: contents.seatEpoch } as never) : undefined,
     )
     contents.cuts.dynamic.drew({} as never)
     return rows
@@ -74,7 +75,14 @@ const kinds = () => {
 for (const composed of [false, true])
   test(`a pool that turns each frame, nothing written, sends no row and cuts nothing${composed ? ', its poses composed' : ''}`, async (t) => {
     const pool = Object.values(kinds())
-    const world = await drawn(t, pool, composed)
+    // A pose no 32-bit number holds: the row keeps it whole.
+    for (const node of pool) {
+      node.position.set(0.1, 0.2, 0.3)
+      node.rotation.y = 0.3
+    }
+    // Apart from the pool, a group the session composes, which a seating leaves as it is.
+    const apart = object.group().add(box(3), box(3))
+    const world = await drawn(t, [...pool, apart], composed)
     const { cuts } = world.contents.cuts.counts
     for (let turn = 0; turn < 4; turn++) {
       for (const node of pool) world.scene.remove(node)
@@ -89,6 +97,45 @@ for (const composed of [false, true])
       'nothing composed again',
     )
   })
+
+// Mutant: `Math.fround` in the comparison of the pose (`poses/drawnFrom.ts`), red: left at 2 ** 24.
+test('a mesh back a little further, far from the origin, is written', async (t) => {
+  const mesh = box(1)
+  mesh.position.x = 2 ** 24
+  const world = await drawn(t, [mesh])
+  world.scene.remove(mesh)
+  mesh.position.x += 0.4
+  world.scene.add(mesh)
+  assert.equal(world.image(), 1)
+  const { batch, row } = world.contents.seats.get(mesh)!
+  assert.equal(batch.rows!.matrices[row * 16 + 12], 2 ** 24 + 0.4)
+})
+
+// Mutant: `regrouped` reads whether `linkedAt` is held alone, red: 14.
+test('a group back at another pose, its leaves where they were, is linked again before it moves', async () => {
+  const leaves = [box(1), box(2)],
+    group = object.group().add(leaves[0], leaves[1]),
+    scene = object.group().add(group)
+  for (const leaf of leaves) leaf.position.x = 5
+  const { contents, link } = contentsLinked(scene),
+    held = heldBySession(true)
+  scene.traverse((node) => (node._link = link))
+  contents.changed(scene)
+  await settleInto(contents, scene, held)
+  group.position.y = 1
+  drawInto(contents, scene, held)
+  scene.remove(group)
+  group.position.x = 5
+  for (const leaf of leaves) leaf.position.x = 0
+  scene.add(group)
+  drawInto(contents, scene, held)
+  group.position.x = 9
+  drawInto(contents, scene, held)
+  const { batch, row } = contents.seats.get(leaves[0])!
+  assert.equal(held.row(batch.rows!, row)[12], 9)
+  contents.dispose()
+  contents.cuts.dispose()
+})
 
 // Mutant: `regrouped` (`poses/poses.ts`) links every composed group back again, red: rows sent each turn.
 test('a pool out in a group of its own, then back, sends nothing once the group composed has moved', async (t) => {

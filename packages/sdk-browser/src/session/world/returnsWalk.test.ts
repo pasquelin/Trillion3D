@@ -1,8 +1,9 @@
 // The nodes that leave a scene and come back (#1787, `returns.ts`), by a random walk: they are taken
 // out, put back — under any parent, itself out or not —, and written — pose, visibility, shadow,
 // switches, geometry, material, placements, a model's nodes —, with an image, a resolve or nothing in
-// between. At each turn's end every row a session draws, its poses composed by it or not, is the one a
-// world made new on the same scene draws. `RETURNS_WALK_TURNS` plays more turns than the CI's.
+// between; a group comes back at another pose, its leaves where they were. At each turn's end every row a session draws, its poses composed by it or not, is the one a
+// world made new on the same scene draws, each mesh
+// back is placed over the others, and one back unwritten sends no row. `RETURNS_WALK_TURNS` plays more turns than the CI's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
@@ -13,6 +14,8 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import '../../wasm/sdkWasm.fixture.ts'
+import { placedAgain, placedAgainSince } from '../../placement/coplanar/placedAgain.ts'
+import { placedOrder } from '../../placement/coplanar/placedOrder.ts'
 import { box } from './contentsAhead.fixture.ts'
 import { contentsLinked } from './contentsLinked.fixture.ts'
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
@@ -83,7 +86,49 @@ async function walked({ groups, nodes, movable }: Cast, composed: boolean) {
     await (settled ? settleInto : frameInto)(contents, scene, held)
   }
   await frame(true)
+  const leaves = nodes.filter((node) => (node as Mesh).isMesh)
+  // The meshes back since the last check, and those of them a row drew as they came back.
+  const back = new Set<Object3D>(),
+    drawnBack = new Set<Object3D>()
+  let from = placedAgain()
   return {
+    enter(parent: Object3D, node: Object3D) {
+      const was = inScene(leaves)
+      parent.add(node)
+      for (const leaf of inScene(leaves).filter((one) => !was.includes(one))) {
+        back.add(leaf)
+        if (contents.seats.has(leaf as Mesh)) drawnBack.add(leaf)
+      }
+    },
+    /** The meshes back are placed over every other, and the coplanar layers told of each drawn. */
+    checkOrder() {
+      const orders = (of: Object3D[]) => of.map((leaf) => placedOrder(leaf)),
+        inside = inScene(leaves)
+      const last = orders(inside.filter((leaf) => !back.has(leaf))),
+        over = orders(inside.filter((leaf) => back.has(leaf)))
+      const told = new Set<number>()
+      placedAgainSince(from, (slot) => void told.add(slot))
+      const missed = [...drawnBack].filter((leaf) => !told.has(leaf.index))
+      back.clear()
+      drawnBack.clear()
+      from = placedAgain()
+      if (missed.length) return `${missed.length} mesh back, its layer not told`
+      if (last.some((order) => over.some((one) => one < order))) return 'a mesh back under another'
+    },
+    /** The rows sent as `node`, at rest, leaves and comes back unwritten, its second time: the first
+     *  writes what a parent left behind the image. */
+    async quiet(node: Object3D) {
+      const parent = node.parent!
+      let rows = 0
+      for (let k = 0; k < 2; k++) {
+        parent.remove(node)
+        this.enter(parent, node)
+        rows = held.counts.rows
+        drawInto(contents, scene, held)
+        await frameInto(contents, scene, held)
+      }
+      return held.counts.rows - rows
+    },
     parents: [scene, ...groups] as Object3D[],
     frame,
     image() {
@@ -136,7 +181,7 @@ async function trip(
   said: (what: string, node?: Object3D) => void,
 ) {
   const { random, pick } = by,
-    node = pick(actors.movable),
+    node = pick(random() < 0.05 ? actors.pieces : actors.movable),
     former = node.parent
   const some = async (odds: number, around: Object3D[]) => {
     while (random() < odds) said(...write(actors, by, around))
@@ -165,10 +210,24 @@ async function trip(
     said(`in the group ${actors.groups.indexOf(node as never)}:`, gained)
     node.add(gained)
   }
-  const parent = pick(former ? [former, former, ...world.parents] : world.parents)
-  if (random() < 0.05 || under(parent, node)) return
+  // A piece of a model goes back to it alone.
+  const piece = actors.pieces.includes(node)
+  const parent = piece ? former! : pick(former ? [former, former, ...world.parents] : world.parents)
+  if ((!piece && random() < 0.05) || under(parent, node)) return
   said(`in ${world.parents.indexOf(parent)}:`, node)
-  parent.add(node)
+  // A group comes back at another pose, its children where they stood; then it moves.
+  const recentred = actors.groups.includes(node as never) && random() < 0.3
+  if (recentred) {
+    const by = node.position.x ? -5 : 5
+    said('recentred')
+    node.position.x += by
+    for (const one of node.children) one.position.x -= by
+  }
+  world.enter(parent, node)
+  if (recentred) {
+    world.image()
+    node.position.y = 1 - node.position.y
+  }
   await some(0.1, near)
 }
 
@@ -188,7 +247,14 @@ async function walk(seed: number, composed: boolean) {
     if (settled) await world.frame(true)
     else world.image()
     tell(settled ? 'settled |' : 'image |')
-    const wrong = await world.check(settled)
+    const top = by.pick(actors.movable.filter((node) => node.parent === world.parents[0]))
+    const sent = settled && top ? await world.quiet(top) : 0
+    assert.equal(
+      sent,
+      0,
+      `rows sent for an unwritten return; seed ${seed}, turn ${turn}: ${said.join(', ')}`,
+    )
+    const wrong = world.checkOrder() ?? (await world.check(settled))
     assert.equal(wrong, undefined, `${wrong}; seed ${seed}, turn ${turn}: ${said.join(', ')}`)
   }
   world.dispose()

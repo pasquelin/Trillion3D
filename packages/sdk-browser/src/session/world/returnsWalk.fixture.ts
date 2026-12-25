@@ -110,7 +110,7 @@ export async function settleInto(contents: Contents, scene: Object3D, held: Held
 /** Draws what stands in `contents` into `held`. */
 export function drawInto(contents: Contents, scene: Object3D, held: Held) {
   contents.handOver(session)
-  // A seating frees and gives rows: every link is made again after one, as `sessionWrites.ts` asks.
+  // Every link is made again once rows were taken or freed, as `sessionWrites.ts` asks.
   const composer = held.composer && { ...held.composer, epoch: contents.seatEpoch }
   contents.poses.apply(scene, contents.seats, contents.models, held.send, composer)
   contents.cuts.dynamic.drew({} as never)
