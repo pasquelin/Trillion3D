@@ -462,7 +462,8 @@ function restartOnLightChange(
   // stopped reading it (`lightPatternBounce`), and the probes are traced again.
   // The atlas turned on or off gives the rays that meet a surface another light. So does its light reaching its end: a page
   // captured after the probes traced it — an emitter's, as the compiles of a cold start fall — was read black, and a series
-  // closed on it would hold that for good, the image then hanging on which of the two came first.
+  // closed on it would hold that for good, the image then hanging on which of the two came first. A light that changed
+  // likewise: the series it opened closes before the pages took it, and their light's end opens one more.
   const functions = lightPatternRevision(rt, 'lightPatternBounce'),
     epoch = lightTransportEpoch(lights) + bounce.skyEpoch,
     atlas = atlasOn(rt),
