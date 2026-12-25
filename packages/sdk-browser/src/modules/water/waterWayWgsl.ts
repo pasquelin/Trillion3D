@@ -40,6 +40,26 @@ const WATER_LOOK_TEXT = `  if(!looked&&count>${LOOK_LEAST}.0){
   }
 `
 
+/** The places a way starts by that the ray surely passes, gone by at once; `depths` are then those about the next one, where `known`. */
+const WATER_SKIP_TEXT = `  // The places before the end the ray surely passes are gone by at once, where it is held nowhere up to there, and no mask is read.
+  var known=false;
+  var depths=vec4f(0.0);
+  if(count>1.0&&!hidden&&water.modes.y==0u&&all(abs(end.offset-waterBend(ray,to))*e.size<vec2f(0.01))){
+   // A place as near the end as counts as met there is the end.
+   let most=clamp(floor((to*(1.0-WATER_NEAR)-along)/step),0.0,count-1.0);
+   let free=waterFree(e,ray,along,step,most);
+   known=free.count<most;
+   depths=free.next;
+   count=select(1.0,count-free.count,known);
+   if(free.count>0.0){
+    along+=free.count*step;
+    sight=along;
+    before=free.room;
+    left-=u32(free.count);
+   }
+  }
+`
+
 /** How many reads tell what the ray met from what it passed behind, and how many times the depth gone since the last place it may lie behind for it to
  *  be in doubt: farther behind, it was passed. */
 const EDGE_READS = 4
@@ -108,24 +128,7 @@ ${pyramid ? ' var looked=false;\n' : ''} // First as far as a bed as deep as the
   let end=waterWay(e,ray,to);
   var count=clamp(ceil(length((end.offset-place)*e.size)/stride),1.0,f32(left));
 ${pyramid ? WATER_LOOK_TEXT : ''}  let step=(to-along)/count;
-  // The places before the end the ray surely passes are gone by at once, where it is held nowhere up to there, and no mask is read.
-  var known=false;
-  var depths=vec4f(0.0);
-  if(count>1.0&&!hidden&&water.modes.y==0u&&all(abs(end.offset-waterBend(ray,to))*e.size<vec2f(0.01))){
-   // A place as near the end as counts as met there is the end.
-   let most=clamp(floor((to*(1.0-WATER_NEAR)-along)/step),0.0,count-1.0);
-   let free=waterFree(e,ray,along,step,most);
-   known=free.count<most;
-   depths=free.next;
-   count=select(1.0,count-free.count,known);
-   if(free.count>0.0){
-    along+=free.count*step;
-    sight=along;
-    before=free.room;
-    left-=u32(free.count);
-   }
-  }
-  let next=select(to,along+step,count>1.0);
+${WATER_SKIP_TEXT}  let next=select(to,along+step,count>1.0);
   var way=end;
   if(count>1.0){way=waterWay(e,ray,next);}
   if(!known){depths=waterDepths(e.uv+way.offset);}
