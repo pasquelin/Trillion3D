@@ -50,6 +50,22 @@ test('the update that takes the water’s samples where they were read tells the
   assert.ok(resolves.placedOf(false, false, run, gate)?.placed)
 })
 
+test('a view that stands asks the pass’s own placed update once an execution’s is refused, and is drawn again with it', async () => {
+  const { resolves, land, gate } = await refusing('other')
+  const other = {
+    ...taaExecutionOf({ features: new Set() } as unknown as GPUDevice, false, 0, false),
+    key: 'other',
+  }
+  // One image asks, and none after it.
+  assert.equal(resolves.placedOf(false, false, other, gate), undefined)
+  for (let i = 0; i < 4; i++) {
+    await land()
+    await turns(3)
+  }
+  assert.equal(gate.told.length, 1)
+  assert.ok(resolves.placedOf(false, false, other, gate)?.placed)
+})
+
 test('where the device refuses the placed update of an execution, the pass’s own is taken', async () => {
   const { resolves, land, gate } = await refusing('other')
   const other = {

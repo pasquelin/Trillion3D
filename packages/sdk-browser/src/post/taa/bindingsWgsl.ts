@@ -32,6 +32,9 @@ export const TAA_BINDINGS = {
   viewOut: 23,
   // The normals whose length says where the water's texels sampled their colour (`samplePlaceWgsl.ts`).
   place: 24,
+  // The layers drawn over that water, whose alpha is the share of the scene they let through, and the sampler of the gathers of both.
+  placeLayers: 25,
+  placePoint: 26,
 } as const
 
 /** What a history update is made for: whether it resolves the display layers too (`filtered`),
@@ -90,7 +93,13 @@ export function createTaaLayout(device: GPUDevice, shape: UpdateShape) {
       ...(shape.half ? [computeStorageTextureEntry(TAA_BINDINGS.halfOut, shape.color)] : []),
       // The view's image at the history's size, in its colour format (`historyTargets.ts`).
       ...(shape.viewed ? [computeStorageTextureEntry(TAA_BINDINGS.viewOut, shape.color)] : []),
-      ...(shape.placed ? [computeTextureEntry(TAA_BINDINGS.place, 'unfilterable-float')] : []),
+      ...(shape.placed
+        ? [
+            computeTextureEntry(TAA_BINDINGS.place, 'unfilterable-float'),
+            computeTextureEntry(TAA_BINDINGS.placeLayers, 'unfilterable-float'),
+            computeSamplerEntry(TAA_BINDINGS.placePoint, 'non-filtering'),
+          ]
+        : []),
     ],
   })
 }
@@ -272,7 +281,9 @@ export const bindingsWgsl = (
     }${
       shape.placed
         ? `
-@group(0) @binding(${TAA_BINDINGS.place}) var place:texture_2d<f32>;`
+@group(0) @binding(${TAA_BINDINGS.place}) var place:texture_2d<f32>;
+@group(0) @binding(${TAA_BINDINGS.placeLayers}) var placeLayers:texture_2d<f32>;
+@group(0) @binding(${TAA_BINDINGS.placePoint}) var placePoint:sampler;`
         : ''
     }`,
   )

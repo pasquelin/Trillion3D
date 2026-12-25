@@ -176,7 +176,11 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
       ...FIELD_OFF,
       // The draws of the stochastic rounding in wrapping 32-bit words, as the device hashes them.
       rand3dPcg16,
+      // No layer over the water, and the normals the render's size, where a test gives any (`shownPlace`).
+      placePoint: {},
+      placeLayers: { size: [1, 1], load: () => [0, 0, 0, 1] },
       ...run.stubs,
+      place: { size: run.render, ...(run.stubs?.place as object) },
       view,
       history: past.color,
       validityHistory: past.validity,
@@ -192,6 +196,9 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
       sceneColorAt: (c: number[]) => [...run.scene(c[0] + 0.5 - jx, c[1] + 0.5 + jy)],
       analysisAt: (c: number[]) => [...wordsAt(c)],
       textureSampleLevel: (t: Texture, _sampler: unknown, uv: number[]) => t.sample(uv),
+      // Named in the scope for the gathers (`gatherOver`).
+      textureLoad: (t: Texture, p: number[]) => t.load(p),
+      textureDimensions: (t: Texture) => t.size,
       textureStore: (t: Texture, p: number[], value: Texel) => t.store(p, value),
     })
     for (const [x, y] of run.pixels) resolve([x >> 3, y >> 3, 0], laneAt[(y & 7) * 8 + (x & 7)])

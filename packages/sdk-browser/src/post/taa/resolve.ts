@@ -90,7 +90,12 @@ function createUpdates(device: GPUDevice, state: UpdateState) {
   const made = new Map<string, Update>()
   /** The updates whose off-frame compile failed: not asked again. */
   const refused = new Set<string>()
+  let placedRefused: ((filtered: boolean, half: boolean) => void) | undefined
   return {
+    /** `told` each update that takes the samples' places the device refused. */
+    onPlacedRefused(told: typeof placedRefused) {
+      placedRefused = told
+    },
     /** The update of layers, half-size image, view's target (`viewed`) and samples' places (`placed`) as `run` executes it,
      *  asked (the frames held on it) when it is `state.execution`'s without layers, view nor places, else
      *  compiling off the frame. */
@@ -113,6 +118,7 @@ function createUpdates(device: GPUDevice, state: UpdateState) {
           // Left without it, never an unhandled rejection.
           refused.add(key)
           made.delete(key)
+          if (placed) placedRefused?.(filtered, half)
         })
       return held
     },
@@ -143,14 +149,23 @@ const readied = (update: Update | undefined) => (update?.stage.ready ? update : 
 
 /** The update `createTaaResolves`' `of` gives, in the form that takes the water's samples where they were read, as the pass executes it
  *  where the device refused `run`'s; none until it is compiled, `gate` told once it is: a view that stands is drawn again with it. */
-const createPlacedOf =
-  (device: GPUDevice, state: UpdateState, updates: ReturnType<typeof createUpdates>) =>
-  (filtered: boolean, half: boolean, run: TaaExecution, gate?: LandingGate) => {
+const createPlacedOf = (
+  device: GPUDevice,
+  state: UpdateState,
+  updates: ReturnType<typeof createUpdates>,
+) => {
+  let waiting: LandingGate | undefined
+  const placedOf = (filtered: boolean, half: boolean, run: TaaExecution, gate = waiting) => {
     const by = (execution: TaaExecution) => updates.variant(filtered, half, execution, false, true)
     const held = by(run) ?? (run === state.execution ? undefined : by(state.execution))
+    waiting = gate
     if (held && gate) followLanding(device, held.stage, gate, CAUSE.programLanded)
     return readied(held)
   }
+  // A view that stands asks nothing more: the one that stands in for a refused update is asked at its refusal.
+  updates.onPlacedRefused((filtered, half) => void placedOf(filtered, half, state.execution))
+  return placedOf
+}
 
 /**
  * The pass's history updates (`taaResolveShader`, one program for every render scale and history

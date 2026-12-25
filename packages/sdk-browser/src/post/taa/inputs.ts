@@ -1,3 +1,4 @@
+import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { TAA_BINDINGS } from './bindingsWgsl.ts'
 import type { DisplayLayers } from './layers.ts'
 import type { HistoryFrame } from './historyTargets.ts'
@@ -74,7 +75,15 @@ export interface TaaInputs {
   sampler: GPUSampler
 }
 /** What the history update's groups name, in their identity order. */
-export const INPUTS = ['current', 'filter', 'place'] as const
+export const INPUTS = ['current', 'filter', 'place', 'translucency'] as const
+
+/** What the update that takes the water's samples where they were read binds of `inputs` beside the rest: where they were, and the
+ *  layers drawn over them. */
+export const placeEntries = (device: GPUDevice, inputs: TaaInputs) => ({
+  place: inputs.place,
+  placeLayers: inputs.translucency,
+  placePoint: postSamplers(device).point,
+})
 
 /**
  * The history update's bindings but the display layers', reading the last image's frame `image` and

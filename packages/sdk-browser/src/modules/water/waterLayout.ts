@@ -85,8 +85,8 @@ export const WATER_REFLECTION_CODE = {
  * projects it; the distance-field mask leaves it as it is), whether the sun is kept apart from the rest of the water's light (`y`, the separated sun) and the
  * layer of the projection's and the distance-field mask the forward sun is (`z`); `refraction` how the bent ray is followed (`waterMet`): the way across the
  * image from one place it reads to the next, a share of the view's height (`x`), and the most places it reads (`y`);
- * the metres a texel of the copy covers a metre from the eye, at any depth in an orthographic view (`z`), whether the bed is read at the nearest texel and its place told
- * (`w`, `waterPlaced`); `strands` the pixels
+ * the metres a texel of the copy covers a metre from the eye, at any depth in an orthographic view (`z`), what is told of the bed: 1 read at the nearest texel
+ * and its place told, 2 that it is shown alone (`w`, `waterPlaced`); `strands` the pixels
  * (`xy` to `zw`, none where the end lies before the start) in which hair strands wrote the scene's depth after its pyramid was built, which bounds nothing there.
  */
 const FIELDS = [

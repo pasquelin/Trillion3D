@@ -21,33 +21,28 @@ const windowText = ({ F, S }: Precision) => `fn taaKernel${S}(d2:${F},minimal:${
 fn taaWindow${S}(d2:${F})->${F}{return taaKernel${S}(d2,${MINIMAL_CONTRIBUTION});}
 fn taaAlignment${S}(d2:${F})->${F}{return taaKernel${S}(d2,0.0);}`
 
-const TAA_WINDOW_WGSL = wgslBlock('TAA_WINDOW_WGSL', [], windowText(FULL_PRECISION))
-const TAA_WINDOW_HALF_WGSL = wgslBlock(
-  'TAA_WINDOW_HALF_WGSL',
-  HALF_PRECISION.enable,
-  windowText(HALF_PRECISION),
-)
+/** The block `name` of `text` in either precision, over the blocks `uses` gives in it. */
+function inBoth(
+  name: string,
+  text: (p: Precision) => string,
+  uses: (p: Precision) => Parameters<typeof wgslBlock>[1],
+) {
+  const full = wgslBlock(`${name}_WGSL`, uses(FULL_PRECISION), text(FULL_PRECISION))
+  const half = wgslBlock(`${name}_HALF_WGSL`, uses(HALF_PRECISION), text(HALF_PRECISION))
+  return (p: Precision) => (p === HALF_PRECISION ? half : full)
+}
+
 /** The window in precision `p`, its names suffixed by `p.S` (`Precision`). */
-export const taaWindowWgsl = (p: Precision) =>
-  p === HALF_PRECISION ? TAA_WINDOW_HALF_WGSL : TAA_WINDOW_WGSL
+export const taaWindowWgsl = inBoth('TAA_WINDOW', windowText, (p) => p.enable)
 
 const toldText = ({ F, S }: Precision) => `fn taaAlignmentTold${S}(d2:${F},told:bool)->${F}{
  let x2=saturate(d2);
  return select(taaAlignment${S}(d2),saturate((1.0-x2)*(1.0-0.9*x2)),told);
 }`
-const TAA_ALIGNMENT_TOLD_WGSL = wgslBlock(
-  'TAA_ALIGNMENT_TOLD_WGSL',
-  [TAA_WINDOW_WGSL],
-  toldText(FULL_PRECISION),
-)
-const TAA_ALIGNMENT_TOLD_HALF_WGSL = wgslBlock(
-  'TAA_ALIGNMENT_TOLD_HALF_WGSL',
-  [TAA_WINDOW_HALF_WGSL],
-  toldText(HALF_PRECISION),
-)
 /** The alignment of the nearest texel in a program that takes the water's samples where they were read (`placed`). Where the texel
  *  told its place it is zero from one footprint on in 16 bits too: rounded there, the sum of `taaAlignment` leaves 2⁻¹¹, which the
  *  update takes for a sample, and a history that slides under the ripples was thrown away at each pixel without one (#1774). Any other
  *  pixel keeps `taaAlignment`: the finest detail lies nearer the scene with it, dots and all. */
-export const taaAlignmentToldWgsl = (p: Precision) =>
-  p === HALF_PRECISION ? TAA_ALIGNMENT_TOLD_HALF_WGSL : TAA_ALIGNMENT_TOLD_WGSL
+export const taaAlignmentToldWgsl = inBoth('TAA_ALIGNMENT_TOLD', toldText, (p) => [
+  taaWindowWgsl(p),
+])

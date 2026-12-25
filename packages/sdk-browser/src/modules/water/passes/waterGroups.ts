@@ -284,7 +284,7 @@ export function writeWaterParams(
   // The projection's own scale down the image, whatever way the camera looks: the image is two of its units high.
   const down = length3(viewProj[1]!, viewProj[5]!, viewProj[9]!)
   words[WATER_AT.refraction + 2] = 2 / (down * downInCopy)
-  words[WATER_AT.refraction + 3] = waterPlaced(rt, targets) ? 1 : 0
+  words[WATER_AT.refraction + 3] = waterPlaced(rt, targets)
   putStrands(words, rt.gpu.hair?.depthRect)
   ints[WATER_AT.tiles] = ceilDiv(width, WATER_TILE_PIXELS)
   ints[WATER_AT.tiles + 1] = ceilDiv(height, WATER_TILE_PIXELS)

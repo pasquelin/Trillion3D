@@ -148,9 +148,10 @@ export function encodeBedMotion(f: WaterFrame) {
   const { frame: state } = velocity
   const group = bedGroups(f, bed, velocity.uniform, velocity.vectors)[bed.at]
   // The jitters shift what the texels show right and up: rows go down.
-  const jitter = [state.jitter[0]! / f.width, state.jitter[1]! / f.height] as const
-  bed.words[0] = bed.jitter[0]! - jitter[0]
-  bed.words[1] = jitter[1] - bed.jitter[1]!
+  const right = state.jitter[0]! / f.width
+  const up = state.jitter[1]! / f.height
+  bed.words[0] = bed.jitter[0]! - right
+  bed.words[1] = up - bed.jitter[1]!
   bed.held[2] = bed.state === state && followsLast(bed.image, rt.run.viewFrames) ? 1 : 0
   bed.held[3] = bed.movers.drawn ? 1 : 0
   bed.movers.drawn = false
@@ -168,6 +169,7 @@ export function encodeBedMotion(f: WaterFrame) {
   bed.at = 1 - bed.at
   bed.state = state
   bed.image = rt.run.viewFrames
-  bed.jitter.set(jitter)
+  bed.jitter[0] = right
+  bed.jitter[1] = up
   return 1
 }
