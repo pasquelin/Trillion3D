@@ -1,5 +1,7 @@
 // The scene of the proof of what stands in clear water or before it (`waterOutlinePage.ts`), and where its plates lie in the image.
 
+import { DEG2RAD } from '../../../packages/math/src/constants.ts'
+
 export const CANVAS = [640, 480] as const
 export const FOV = 45
 export const EYE = [0, 1.25, 1.4] as const
@@ -17,10 +19,10 @@ export const PLATES = [
 ] as const
 
 export const SIDES = ['left', 'right', 'top', 'bottom'] as const
-export type SideName = (typeof SIDES)[number]
+type SideName = (typeof SIDES)[number]
 
 /** How many display pixels a metre spans at `away` from the eye. */
-const scaleAt = (away: number) => CANVAS[1] / 2 / Math.tan((FOV * Math.PI) / 360) / away
+const scaleAt = (away: number) => CANVAS[1] / 2 / Math.tan((FOV / 2) * DEG2RAD) / away
 
 /** The pixels, by index in an image whose first row is the bottom one, from `from` to `to` pixels outside each side of `plate`, the corners
  *  left out. */
