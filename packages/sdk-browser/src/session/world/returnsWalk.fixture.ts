@@ -1,6 +1,7 @@
 // What the random walk of the nodes that leave a scene and come back reads (`returnsWalk.test.ts`): what
 // a session holds of the rows it was sent and of the links it was given, and the same for a world made
 // new on the same scene.
+import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
@@ -11,6 +12,7 @@ import { rowSwitches } from './models/placedRows.ts'
 import type { ModelSession } from './models/modelJoin.ts'
 import type { PoseComposer } from './poses/poseState.ts'
 import { eachRun } from './poses/rowRuns.fixture.ts'
+import { box } from './contentsAhead.fixture.ts'
 import { contentsLinked } from './contentsLinked.fixture.ts'
 
 type Contents = ReturnType<typeof contentsLinked>['contents']
@@ -26,7 +28,9 @@ export function heldBySession(composed: boolean) {
     objects = new Map<PlacementRows, unknown[]>(),
     links = new Map<PlacementRows, Map<number, Link>>(),
     worlds = new Map<object, Float64Array>()
-  const counts = { rows: 0, links: 0 }
+  // `relinks`: the images that made every link again; `due`: the most the rule before #1787 made, one
+  // for each seating, and one for each image since, whose own is to come.
+  const counts = { rows: 0, links: 0, relinks: 0, seatings: 0, due: 0, epoch: -1 }
   const read = (rows: PlacementRows, index: number): Row => [
     ...rows.matrices.subarray(index * 16, index * 16 + 16),
     rows.live[index],
@@ -98,6 +102,7 @@ const session: ModelSession = {
 export async function frameInto(contents: Contents, scene: Object3D, held: Held) {
   await contents.resolve()
   contents.seat(session)
+  held.counts.due = held.counts.seatings++
   drawInto(contents, scene, held)
   await contents.joining
 }
@@ -110,6 +115,10 @@ export async function settleInto(contents: Contents, scene: Object3D, held: Held
 /** Draws what stands in `contents` into `held`. */
 export function drawInto(contents: Contents, scene: Object3D, held: Held) {
   contents.handOver(session)
+  const { counts } = held
+  counts.due++
+  if (counts.epoch !== contents.seatEpoch) counts.relinks++
+  counts.epoch = contents.seatEpoch
   // Every link is made again once rows were taken or freed, as `sessionWrites.ts` asks.
   const composer = held.composer && { ...held.composer, epoch: contents.seatEpoch }
   contents.poses.apply(scene, contents.seats, contents.models, held.send, composer)
@@ -170,4 +179,31 @@ export function differs(drawn: Record<string, Row>, wanted: Record<string, Row>,
       return `${key}: drawn ${a}, wanted ${b}`
   }
   return undefined
+}
+
+export type Picks = { random: () => number; pick: <T>(list: readonly T[]) => T }
+
+export const picks = (seed: number): Picks => {
+  const random = mulberry32(seed)
+  return { random, pick: (list) => list[Math.floor(random() * list.length)] }
+}
+
+/** Whether `node` is `above` or hangs under it. */
+export function under(node: Object3D, above: Object3D) {
+  for (let up: Object3D | null = node; up; up = up.parent) if (up === above) return true
+  return false
+}
+
+/** The times a new mesh of `scene`, then its leaving, had every link made again. */
+export async function spawnInto(contents: Contents, scene: Object3D, held: Held) {
+  const node = box(1),
+    made: number[] = []
+  for (const act of ['add', 'remove'] as const) {
+    const before = held.counts.relinks
+    scene[act](node)
+    drawInto(contents, scene, held)
+    await settleInto(contents, scene, held)
+    made.push(held.counts.relinks - before)
+  }
+  return made
 }

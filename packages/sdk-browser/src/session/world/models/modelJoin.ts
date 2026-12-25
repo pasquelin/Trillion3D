@@ -253,9 +253,9 @@ function reconcileJoins(
   // grown in place, as a placement joining takes its own — written unless they stay as they were,
   // the scene lost them or destroyed them, never read again (`stays`).
   ctx.models.joinCells(session, (model, why) => {
+    if (why) return void ctx.refused(`the copies of ${model.record.manifestUrl}`, why)
     ctx.written++
-    if (why) ctx.refused(`the copies of ${model.record.manifestUrl}`, why)
-    else if (held.get(model)?.state !== 'refused' && !stays?.(model)) write(model)
+    if (held.get(model)?.state !== 'refused' && !stays?.(model)) write(model)
   })
   for (const model of members) {
     const entry = held.get(model)

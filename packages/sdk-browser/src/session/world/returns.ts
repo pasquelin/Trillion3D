@@ -35,11 +35,10 @@ export function entered(state: ContentsState, node: Object3D) {
   // A group the session composes, back with other children or moved since its link: linked again.
   poses.regrouped(node, before)
   if (!seat && !(isLoadedModel(node) && (known || stays(state, node)))) {
-    // A node of a loaded model written while away: its model is written.
+    // A node of a loaded model back, one of them written while away: its model is written, heard by
+    // the node back — the one written may still be out, where no model is above it.
     const model = graphNodeOf(node) && modelAbove(node)
-    const piece = model && poses.pieceWritten(model)
-    if (piece) poses.moved(piece)
-    if (model && pieceWaits(node)) poses.moved(node)
+    if (model && (poses.pieceWritten(model, node) || pieceWaits(node))) poses.moved(node)
     return before
   }
   const placements = isInstancedNode(node) || isModelInstances(node)
@@ -47,8 +46,6 @@ export function entered(state: ContentsState, node: Object3D) {
     ? poses.standsToDrawn(node, placements ? undefined : seat, rootedUnder(node, scene, true))
     : 'moved'
   if (stands !== 'drawn') poses.moved(node)
-  const piece = poses.pieceWritten(node)
-  if (piece) poses.moved(piece)
   assemblies.back(node as Mesh, stands)
   if (placements && (!known || poses.placementsWritten(node))) poses.instances(node, 0, Infinity)
   return before

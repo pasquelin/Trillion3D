@@ -351,6 +351,7 @@ function newContentsState(held: HeldContents): ContentsState {
     forget: (mesh) => forget(state, mesh),
     told: joins.told,
     leaves: (node) => waits(state.leavings, node, 'leavers'),
+    draws: (node) => drawing(state, node),
     restyle: dressing.restyle,
   }
   members.models.forEach(dressing.restyle)

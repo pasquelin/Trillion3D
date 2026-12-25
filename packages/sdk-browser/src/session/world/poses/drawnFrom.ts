@@ -25,6 +25,7 @@ import { placementWorld, rowDrawDistance } from '../../../placement/rows/rows.ts
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import type { Seat } from '../batches.ts'
 import { placedNodes, type LoadedModel } from '../models/loadedModel.ts'
+import { modelAbove } from '../models/nodeRows.ts'
 import { rootCasting } from '../models/placedRows.ts'
 import { rowMatrix } from './rowMatrix.ts'
 import { drawnAs, type PoseState } from './poseState.ts'
@@ -134,18 +135,20 @@ export function standsToDrawn(
 
 /** A node `node`, a model, built that was shown, hidden or given other flags since the model's rows
  *  were written, or may have been: written as one written in the scene, it has them written again.
- *  The writes noted since are read for a model that built one alone. */
-export function pieceWritten(state: PoseState, node: Object3D) {
+ *  The writes noted since are read for a model that built one alone, and no more once `back`, a node
+ *  of it the caller marks moved, was told of one — while it still hangs under the model. */
+export function pieceWritten(state: PoseState, node: Object3D, back?: Object3D) {
   const from = state.drawnFrom.get(node),
     built = isModel(node) ? placedNodes(node) : undefined
   if (!from || !built?.size || from.nodes === nodeWrites()) return undefined
-  if (from.told && state.moved.has(from.told)) return undefined
+  if (from.told && state.moved.has(from.told) && modelAbove(from.told) === node) return undefined
   const bySlot = new Map(Array.from(built.values(), (piece) => [piece.index, piece]))
   let written: Object3D | undefined
   const whole = nodesWrittenSince(from.nodes, (slot) => void (written ??= bySlot.get(slot)))
   if (!whole) written ??= bySlot.values().next().value
   if (!written) from.nodes = nodeWrites()
-  return (from.told = written)
+  if (written) from.told = back
+  return written
 }
 
 /** Whether a placement of `node` was written since its rows were, or may have been. */

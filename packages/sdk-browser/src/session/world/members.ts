@@ -31,8 +31,11 @@ type Members = {
   /** How many times a `take` found the scene's shape changed: a node entered, left or moved to
    *  another parent — where a loaded model hangs among the page's nodes may differ since. */
   shape: number
-  /** The children found under a parent that did not hold them at the last take, so far. */
+  /** The children found under a parent that did not hold them at the last take, so far; but for one
+   *  that brings only nodes with no row yet, counted as they take theirs. */
   hung: number
+  /** Whether the session draws a mesh or a model from rows it holds already. */
+  draws: (node: Object3D) => boolean
   /** Told each loaded model the scene holds once it is listed. */
   listed: (model: LoadedModel) => void
 }
@@ -47,13 +50,21 @@ type Taken = {
   left: LoadedModel[]
 }
 
-const enter = (members: Members, node: Object3D, taken: Taken) =>
+/** `node`'s subtree joins the members. What hangs from its parent is counted (`Members.hung`). */
+function enter(members: Members, node: Object3D, taken: Taken) {
+  let drawn = false,
+    coming = false
+  const row = (child: Object3D) => {
+    if (members.draws(child)) drawn = true
+    else coming = true
+  }
   node.traverse((child) => {
     members.known.set(child, child.children)
     members.lit ||= isLightNode(child)
     if (child instanceof PlacedObject) members.placedObjects.add(child)
     if ((child as Mesh).isMesh) {
       const apart = apartOf(members, child)
+      if (!apart) row(child)
       if (apart) apart.add(child as Mesh)
       else if (!members.meshes.has(child as Mesh)) {
         members.meshes.add(child as Mesh)
@@ -61,12 +72,15 @@ const enter = (members: Members, node: Object3D, taken: Taken) =>
         notePlaced(child)
       }
     }
-    if ((child as LoadedModel).isLoadedModel && !members.models.has(child as LoadedModel)) {
-      members.models.add(child as LoadedModel)
-      taken.entered.push(child as LoadedModel)
-      members.listed(child as LoadedModel)
-    }
+    if (!(child as LoadedModel).isLoadedModel) return
+    row(child)
+    if (members.models.has(child as LoadedModel)) return
+    members.models.add(child as LoadedModel)
+    taken.entered.push(child as LoadedModel)
+    members.listed(child as LoadedModel)
   })
+  if (drawn || !coming) members.hung++
+}
 
 /** What left with `node`: the subtree as it was known, never read again from the node, which may
  *  be destroyed by now. */
@@ -144,11 +158,7 @@ function applyDiffs(members: Members, diffs: Diff[], taken: Taken) {
   for (const { parent, inScene, before, now } of diffs) {
     if (!inScene) continue
     const held = new Set(before)
-    for (const child of now)
-      if (!held.has(child)) {
-        members.hung++
-        enter(members, child, taken)
-      }
+    for (const child of now) if (!held.has(child)) enter(members, child, taken)
     members.known.set(parent, now)
   }
 }
@@ -197,26 +207,33 @@ function takeMembers(
   }
 }
 
+/** The members of a scene nothing entered yet. */
+const noMembers = (listed: Members['listed'], draws: Members['draws']): Members => ({
+  known: new Map(),
+  meshes: new RevisedSet(),
+  models: new RevisedSet(),
+  volumes: new Set(),
+  decals: new Set(),
+  placedObjects: new Set(),
+  retyped: new Set(),
+  lit: false,
+  shape: 0,
+  hung: 0,
+  ...{ listed, draws },
+})
+
 /**
  * Who a world's scene draws — its meshes and its loaded models —, kept up to date from the
  * parents whose children changed: each is compared with the children it had, and only the
  * subtrees that left or entered are walked. Adding one mesh to a scene of ten thousand reads
  * the scene root's list of children, never the ten thousand subtrees.
  */
-export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel) => void) {
-  const members: Members = {
-    known: new Map(),
-    meshes: new RevisedSet(),
-    models: new RevisedSet(),
-    volumes: new Set(),
-    decals: new Set(),
-    placedObjects: new Set(),
-    retyped: new Set(),
-    lit: false,
-    shape: 0,
-    hung: 0,
-    listed,
-  }
+export function createWorldMembers(
+  scene: Object3D,
+  listed: Members['listed'],
+  draws: Members['draws'] = () => false,
+) {
+  const members = noMembers(listed, draws)
   const { meshes, models, volumes, decals, retyped } = members
   const changed = new Set<Object3D>()
   const rooted = (node: Object3D) => rootedUnder(node, scene)

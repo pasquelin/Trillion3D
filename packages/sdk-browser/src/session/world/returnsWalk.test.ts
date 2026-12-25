@@ -3,12 +3,12 @@
 // of the physics places. An image, a resolve or nothing comes in between. At each turn's end:
 //  - every row a session draws, its poses composed by it or not, is the one a world made new draws;
 //  - each mesh back is placed over the others;
-//  - a node back unwritten, the second time in a row, sends no row.
+//  - a node back unwritten, the second time in a row, sends no row;
+//  - the links are made again no more often than when each seating did, and once for a new mesh.
 // Not drawn here: a node given straight to another parent, a first return's rows (`reparented.test.ts`,
 // `contentsBack.test.ts`). `RETURNS_WALK_TURNS` plays more turns than the CI's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
@@ -25,6 +25,10 @@ import { loadedModel, meshLinks } from './models/models.fixture.ts'
 import { ModelInstances } from './models/modelInstances.ts'
 import {
   differs,
+  picks,
+  spawnInto,
+  under,
+  type Picks,
   drawInto,
   frameInto,
   settleInto,
@@ -50,27 +54,16 @@ function cast() {
   const { loaded, drawn } = loadedModel(meshLinks(2))
   drawn.forEach((mesh, k) => (mesh.name = `part ${k}`))
   const pieces = drawn.map(({ name }) => loaded.getObjectByName(name)!)
+  const homes = new Map<Object3D, Object3D>(pieces.map((piece) => [piece, piece.parent!]))
   const copies = new ModelInstances(loadedModel(meshLinks(1)).loaded, 3)
   copies.count = 3
   const nodes = [...leaves, trees, copies, loaded],
     movable = [...groups, ...nodes]
-  return { shapes, coats, groups, nodes, movable, pieces, model: loaded, placed: [trees, copies] }
+  const model = { pieces, homes, model: loaded }
+  return { shapes, coats, groups, nodes, movable, ...model, placed: [trees, copies] }
 }
 
 type Cast = ReturnType<typeof cast>
-type Picks = { random: () => number; pick: <T>(list: readonly T[]) => T }
-
-const picks = (seed: number): Picks => {
-  const random = mulberry32(seed)
-  return { random, pick: (list) => list[Math.floor(random() * list.length)] }
-}
-
-/** Whether `node` is `above` or hangs under it. */
-function under(node: Object3D, above: Object3D) {
-  for (let up: Object3D | null = node; up; up = up.parent) if (up === above) return true
-  return false
-}
-
 /** The world of `movable`'s tops, and a session that draws it: `frame`, resolved and seated once or
  *  till it settles; `image`, what stands. `check` compares it with a new one. */
 async function walked({ groups, nodes, movable }: Cast, composed: boolean) {
@@ -146,6 +139,8 @@ async function walked({ groups, nodes, movable }: Cast, composed: boolean) {
       }
       return held.counts.rows - rows
     },
+    spawn: () => spawnInto(contents, scene, held),
+    counts: held.counts,
     parents: [scene, ...groups, leaves[0], crate] as Object3D[],
     frame,
     image() {
@@ -198,7 +193,7 @@ async function trip(
   said: (what: string, node?: Object3D) => void,
 ) {
   const { random, pick } = by,
-    node = pick(random() < 0.05 ? actors.pieces : actors.movable),
+    node = pick(random() < 0.1 ? actors.pieces : actors.movable),
     former = node.parent
   const some = async (odds: number, around: Object3D[]) => {
     while (random() < odds) said(...write(actors, by, around))
@@ -227,9 +222,17 @@ async function trip(
     said(`in the group ${actors.groups.indexOf(node as never)}:`, gained)
     node.add(gained)
   }
-  // A piece of a model goes back to it alone.
+  // A piece of a model goes back to it alone; now and then another, written too, stays out.
   const piece = actors.pieces.includes(node)
-  const parent = piece ? former! : pick(former ? [former, former, ...world.parents] : world.parents)
+  const other = piece && random() < 0.5 && actors.pieces.find((one) => one !== node)
+  if (other) {
+    out(other)
+    said(...write(actors, by, [other]))
+    said(...write(actors, by, [node]))
+  }
+  const parent = piece
+    ? actors.homes.get(node)!
+    : pick(former ? [former, former, ...world.parents] : world.parents)
   if ((!piece && random() < 0.05) || under(parent, node)) return
   said(`in ${world.parents.indexOf(parent)}:`, node)
   // A group comes back at another pose, its children where they stood; then it moves.
@@ -275,6 +278,9 @@ async function walk(seed: number, composed: boolean) {
       0,
       `rows sent for an unwritten return; seed ${seed}, turn ${turn}: ${said.join(', ')}`,
     )
+    const { relinks, due } = world.counts
+    assert.ok(relinks <= due, `linked ${relinks} times, ${due} due; seed ${seed}, turn ${turn}`)
+    if (settled) assert.deepEqual(await world.spawn(), [1, 1], `seed ${seed}, turn ${turn}`)
     const wrong = world.checkOrder() ?? (await world.check(settled))
     assert.equal(wrong, undefined, `${wrong}; seed ${seed}, turn ${turn}: ${said.join(', ')}`)
   }
