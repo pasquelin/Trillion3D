@@ -17,8 +17,10 @@ import { CANVAS, EYE, FOV, LOOK_DOWN, PLATES, type Bed } from './waterOutlineCas
 import { flat, shown, waterMaterial } from './waterTargetSizePage.ts'
 
 const DEPTH = 0.5
-/** The images drawn: the plates and the programs land, then the history fills. */
+/** The images drawn once the first one shows the scene: the plates and the programs land, then the history fills. */
 const IMAGES = 240
+/** How long a busy machine has to open a world. */
+const OPENS_WITHIN_MS = 240_000
 /** The stripes of the bed: how many, how far apart and how wide, metres. */
 const STRIPES = { count: 90, apart: 0.041, wide: 0.017 } as const
 
@@ -68,7 +70,9 @@ export async function run() {
     images: await inTurn(worlds, async ({ bed, scale }) => {
       const told = await shown(bed, CANVAS, scale, watch, async (world) => {
         laid(world, bed)
-        for (let n = 0; n < IMAGES; n++) {
+        const refused = performance.now() + OPENS_WITHIN_MS
+        for (let n = 0; n < IMAGES; n += lastFrameOf(world)?.residentPages ? 1 : 0) {
+          if (!n && performance.now() > refused) throw new Error('the world never opened')
           await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
           world.render()
         }

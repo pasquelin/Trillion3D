@@ -11,11 +11,39 @@ export const LOOK_DOWN = Math.atan2(EYE[1], EYE[2])
 export type Bed = 'plain' | 'striped'
 
 /** The plates: how far from the eye along its axis, where across it and up, their side, metres, the angle they lean by in the image, and
- *  their paint. The rock's lower half is under the water: its bottom is no side of the image. */
+ *  their paint, and the lowest of it that is read, up from its middle. The rock's lower half is under the water: its bottom is no side of
+ *  the image, and its left and right are read above the water alone. */
 export const PLATES = [
-  { name: 'rock', away: 1.05, at: [0, -0.1], side: 0.2, lean: 0.07, shade: 0.5, opacity: 1 },
-  { name: 'board', away: 0.6, at: [0.14, 0.1], side: 0.13, lean: -0.06, shade: 0.5, opacity: 1 },
-  { name: 'pane', away: 0.6, at: [-0.14, 0.1], side: 0.13, lean: 0.05, shade: 0.8, opacity: 0.5 },
+  {
+    name: 'rock',
+    away: 1.05,
+    at: [0, -0.1],
+    side: 0.2,
+    lean: 0.07,
+    shade: 0.5,
+    opacity: 1,
+    from: 0.05,
+  },
+  {
+    name: 'board',
+    away: 0.6,
+    at: [0.14, 0.1],
+    side: 0.13,
+    lean: -0.06,
+    shade: 0.5,
+    opacity: 1,
+    from: -1,
+  },
+  {
+    name: 'pane',
+    away: 0.6,
+    at: [-0.14, 0.1],
+    side: 0.13,
+    lean: 0.05,
+    shade: 0.8,
+    opacity: 0.5,
+    from: -1,
+  },
 ] as const
 
 export const SIDES = ['left', 'right', 'top', 'bottom'] as const
@@ -40,8 +68,9 @@ export function bandsOf(plate: (typeof PLATES)[number], from: number, to: number
       const within = (out: number, along: number) =>
         out - half >= from && out - half < to && Math.abs(along) < half - 8
       const i = y * width + x
-      if (within(right, up)) bands.right.push(i)
-      else if (within(-right, up)) bands.left.push(i)
+      const read = up > plate.from * scale
+      if (read && within(right, up)) bands.right.push(i)
+      else if (read && within(-right, up)) bands.left.push(i)
       else if (within(up, right)) bands.top.push(i)
       else if (within(-up, right)) bands.bottom.push(i)
     }
