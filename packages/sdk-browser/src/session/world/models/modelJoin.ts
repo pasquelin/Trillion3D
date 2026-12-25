@@ -1,5 +1,7 @@
+import { followFiles } from './modelJoinFiles.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { EngineSceneUpdates, PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
+import type { MeshFile } from '../../../lighting/meshFiles.ts'
 import type { PartitionCells } from '../../../geometry/partition/cells.ts'
 import type { WorldRootsHold } from '../../../geometry/hlod/worldRoots.ts'
 import { modelPartitions, type LoadedModel, type ModelRecord } from './loadedModel.ts'
@@ -59,6 +61,9 @@ export type JoinContext = {
   /** The records whose cells the session primed, its join refused after or not: its engine reads
    *  their rows. Held weakly: a record no model holds any more is let go. */
   primed: WeakSet<ModelRecord>
+  /** The caches whose meshes' fields and imprints the session follows, by the record they are of
+   *  (`PlacementGrowth.followMeshFiles`); none before the session is told a first time. */
+  files?: Map<ModelRecord, MeshFile>
   /** How many sessions opened: what a join knows the session it primed for by. */
   openings: number
   /** The models whose rows were written whole so far, as they join, come back or are parked, or took
@@ -129,6 +134,7 @@ export function createModelJoins(inputs: Inputs) {
       held.clear()
       records.clear()
       ctx.primed = new WeakSet()
+      ctx.files = undefined
       ctx.openings++
       for (const model of members) {
         held.set(model, { state: 'shown' })
@@ -249,6 +255,7 @@ function reconcileJoins(
   const { held, write, fates } = ctx
   fates.forget(session)
   if (!session) return
+  followFiles(ctx, members, session)
   // Copies placed while their model's one cell was still to read take its rows once it is,
   // grown in place, as a placement joining takes its own — written unless they stay as they were,
   // the scene lost them or destroyed them, never read again (`stays`).

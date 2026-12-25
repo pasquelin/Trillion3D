@@ -149,7 +149,8 @@ const ensure = (
 ) => {
   const { clusters } = r
   const held = r.slotOf.get(n) - 1
-  if (held === offset && r.epochOf.get(n) === clusters.infoEpoch) return
+  const rewritten = clusters.rewritten.has(rec)
+  if (held === offset && r.epochOf.get(n) === clusters.infoEpoch && !rewritten) return
   const written = r.write(rec, offset)
   // A row moved in its slot, or written at another epoch, while its dither runs keeps its stamp,
   // at its first time: written without it, it would show whole at once.

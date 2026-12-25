@@ -32,6 +32,7 @@ import {
   type LapSegment,
 } from '../report/abLaps.ts'
 import { abPlayText, type AbHeader, type PoseImage } from '../report/abLapsText.ts'
+import { errorLines } from '../report/reportText.ts'
 import { spread } from '../report/summary.ts'
 import { voidOf } from '../report/voidPairs.ts'
 import { installCostPlant } from './abPlants.ts'
@@ -123,7 +124,7 @@ async function settleView(
   }
 }
 
-/** The A/B, played in this process: its header, its timed laps, its images and the GPU's errors. */
+/** The A/B, played in this process: its header, its timed laps, its images and its errors. */
 export async function abPlay(options: BenchOptions) {
   const began = performance.now()
   const opened = await openPlay(options)
@@ -245,7 +246,9 @@ export async function abSwitchRun(options: BenchOptions) {
     'BENCH_AB: the play',
     options.timeoutS,
   )) as unknown as AbPlay
-  const text = abPlayText(play.header, play.laps, play.images)
+  const text = [abPlayText(play.header, play.laps, play.images), ...errorLines(play.errors)].join(
+    '\n',
+  )
   writeFileSync(`${stem}.md`, text)
   writeFileSync(
     `${stem}.json`,

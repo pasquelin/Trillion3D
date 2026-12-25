@@ -243,7 +243,7 @@ function settleFrameSelection(timing: WebgpuPagesCore['timing'], submitted: bool
 
 /** What the image copied for the CPU maps only once the image that copied it is submitted: the
  *  counts of a sampled image, the transparents' verdict counts (`verdictRead.ts`), the texture
- *  feedback where it was published, the light tiles, the cells its bounce pass marked (the translucent light volume's own cache's too), the sky's
+ *  feedback where it was published, the light tiles, the cells its bounce pass marked (the translucent light volume's own cache's and the diffuse grid's too), the sky's
  *  harmonics, the exposure it left (`../../post/exposure/meter.ts`), the particles' live counts
  *  (`../../modules/particles/gpu/poolCount.ts`), the reflections' counters
  *  (`../../lighting/reflections/census.ts`), the shadow pages and what the pass slots' code copied
@@ -256,6 +256,7 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   rt.lights.tiles?.submitted()
   rt.bounce.probes?.submitted()
   rt.bounce.translucency?.probes?.submitted()
+  rt.bounce.diffuseGrid?.probes?.submitted()
   rt.gpu.reflection?.census.submitted()
   rt.gpu.exposure?.submitted()
   rt.gpu.particles?.submitted()
