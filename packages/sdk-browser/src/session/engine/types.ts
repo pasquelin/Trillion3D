@@ -17,6 +17,7 @@ import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldF
 import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
 import type { HairStrandsReader } from '../../modules/hair/file/engine.ts'
 import type { LightProfileReader } from '../../modules/lightProfiles/file/engine.ts'
+import type { MeshFiles } from '../../lighting/meshFiles.ts'
 import type { RectLightImages } from '../../lighting/rectLightAtlas/images.ts'
 import type { RayTracing } from '../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import type { RayTracingReader } from '../../lighting/rays/sceneTrace/rayTracingLoad.ts'
@@ -471,6 +472,8 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   distanceFields?: readonly MeshField[]
   /** The imprints the meshes keep (`meshImprints.bin`), none for a cache whose meshes kept none. */
   meshImprints?: readonly MeshImprints[]
+  /** The caches those two come from, one joined or let go while the session runs among them. */
+  meshFiles?: MeshFiles
   /** The reader of the strands of the cache's curves (`hairStrands.bin`), none for a cache whose scene
    *  carries none; called only while the strands are on (`hairStrands`). */
   hairStrandsFile?: HairStrandsReader

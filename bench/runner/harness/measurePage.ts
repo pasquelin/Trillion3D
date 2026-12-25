@@ -71,7 +71,7 @@ export async function calmPose(
     const frame = explorer.render(pose)
     await explorer.flush()
     if (typeof frame.frameHeld !== 'boolean') return null
-    if (frame.frameHeld) return i
+    if (frame.frameHeld && !frame.besideAwaited) return i
   }
   return limit
 }

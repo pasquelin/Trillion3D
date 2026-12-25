@@ -36,13 +36,14 @@ function encodePass(
   encoder: GPUCommandEncoder,
   surface: MarkSurface | undefined,
   work: PoolWork,
+  frame: number,
   atlasDownsample: number,
 ) {
   const { pool, cascades } = parts
   const full = pool.full
   const queue = probeQueueShapeOf(work.probesPerFrame, atlasDownsample, full, cascades.probes)
   work.queueProbes = queue.probes
-  pool.clear(encoder)
+  pool.clear(encoder, frame)
   pool.markTranslucent(encoder, work.translucent, surface)
   const pass = encoder.beginComputePass({ label: BOUNCE_PASS })
   pool.dispatch(pass, work, surface)
@@ -118,10 +119,12 @@ function queueImage(
   parts: ProbeParts,
   now: ViewProbeSettings,
   work: ReturnType<typeof newWork>,
+  frame: number,
   encoder: GPUCommandEncoder,
   surface: MarkSurface | undefined,
   inputs: QueuedInputs,
 ) {
+  parts.pool.freeze(!now.values.viewProbeCacheUpdate)
   if (!now.values.viewProbeCacheUpdate) return
   // No information on the hit shading while the last decided image wanted it: the cache is left as it is, like a frozen one (no pool stamps, no clear, no discard), the update waits for the next image.
   if (parts.cache.undecided(now, inputs.hit)) return
@@ -131,7 +134,7 @@ function queueImage(
     parts.cache.clear(encoder)
     parts.pool.discard(true)
   }
-  const queue = encodePass(parts, encoder, surface, work, now.cache.temporaryAtlasDownsample)
+  const queue = encodePass(parts, encoder, surface, work, frame, now.cache.temporaryAtlasDownsample)
   parts.cache.queued(now, { args: parts.pool.args, ...inputs, queue })
 }
 
@@ -153,21 +156,21 @@ export function createProbeEncoder(
   /** The work of the image in hand, refilled each image. */
   const work = newWork()
   return {
-    /** The lights changed, or the placements, or the maps of the probe cache were made again: the series is open till every probe is
-     *  traced since. */
+    /** The lights, the placements or the cache's maps changed: the series is open till every probe is traced since. */
     restart: pool.restart,
+    /** What the traces read moved with no restart said, or settles by itself: the next pass traces every probe again. */
+    inputsMoved: pool.inputsMoved,
+    inputsSettling: pool.inputsSettling,
     /** The maps were made again, or the lighting changed by a great deal: the next pass is a full update, budgeted after `resume` (`pool.discard`). */
     discard: () => pool.discard(),
     /** The probes are worked again after a rest: the next pass keeps to its budget (`pool.resume`). */
     resume: pool.resume,
-    /** The series is open: a probe holding nothing or not traced since the last change, or statistics still to come back. */
+    /** The series is open: a change not encoded or not settled, or a view that waits for its light (`BouncePool.working`). */
     get working() {
       return pool.working
     },
     /** The levels re-centred on the image's viewpoint, before anything reads them this image. */
-    follow(viewpoint: ArrayLike<number>) {
-      cascades.follow(viewpoint)
-    },
+    follow: (viewpoint: ArrayLike<number>) => void cascades.follow(viewpoint),
     /** Encodes an image's marks (`surface`: what it drew) and a probe batch, whose maps the probe cache traces through the world field — or, where the image made the scene trace (`rays`), through the scene's triangles —, its hits reading the
      *  surface atlas (`reads`), those that leave the scene reaching the sky light (`sky`), the light kept under the pre-exposure
      *  `preExposure` (`storedLightExposureOf`). Under an orthographic view, `forward` is the
@@ -187,7 +190,7 @@ export function createProbeEncoder(
       const now = settings()
       frame++
       writeImageParams(parts, work, now, frame, phase, viewpoint, preExposure, forward)
-      queueImage(parts, now, work, encoder, surface, {
+      queueImage(parts, now, work, frame, encoder, surface, {
         lights: lights(),
         sky,
         reads,

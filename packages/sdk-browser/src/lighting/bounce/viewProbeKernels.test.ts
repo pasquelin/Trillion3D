@@ -82,9 +82,10 @@ test('every kernel reads the blue noise where the probes need a random number â€
       'rand3dPcg16(vec3i(vec2i(texel),i32(sp.size.w%SP_TILE_JITTERS)+salt))',
     ],
     convert: ['rand3dPcg16(vec3i(vec2i(texel),i32(sp.size.w%SP_TILE_JITTERS)+salt))'],
-    fixup: ['spTargetDither(id.xy,0)'],
-    mip1: ['spTargetDither(id.xy,i32(SP_MIP_LEVEL)+13)'],
-    // The texel's dither is drawn where the entry hands it its texel (`spFilterTexel(id.xy,â€¦)`, its `id`): the same noise as ever.
+    // The levels draw at the probe's own texel of the atlas, whatever its place in the list of the probes on a lit surface.
+    fixup: ['spTargetDither(texel,0)'],
+    mip1: ['spTargetDither(texel,i32(SP_MIP_LEVEL)+13)'],
+    // The texel's dither is drawn at the probe's own texel of the atlas (`spFilterTexel`'s `id`), whatever its place in the list: the same noise as ever.
     spatial: [
       'blueNoiseVec2(tile,sp.mode.w)',
       'spFilterTexel(id.xy,wg.xy)',
@@ -279,9 +280,10 @@ test('the kernels of a shape no longer asked are let go when another is made; th
 })
 
 // Caught: a made set answered with its kernels left unasked (`KernelCaches.usedSet`): once a kernel
-// was made after `KEEP_ASKS` asks, the set's kernels were let go, and the occlusion alone, which
-// shares the set's, compiled it again.
-test("a set in use keeps the kernels it is made of: the occlusion alone shares the set's at once", async () => {
+// was made after `KEEP_ASKS` asks, the set's kernels were let go and compiled again. The view probes'
+// occlusion runs over the tiles the placement lists (#1598), the diffuse grid's alone over every
+// texel: the set is asked for itself.
+test('a set in use keeps the kernels it is made of: asked again after another shape, it answers at once', async () => {
   const { device } = fakeDevice()
   const kernels = viewProbeKernelsOf(createViewProbeStore())
   const settings = viewProbeSettings({ viewProbes: 'ultra' })
@@ -292,5 +294,5 @@ test("a set in use keeps the kernels it is made of: the occlusion alone shares t
   for (let image = 0; image < 100; image++) kernels.kernelsFor(device, settings, WORD_LIGHT_FORMAT)
   // A kernel made for another shape lets go of those no longer asked.
   kernels.tracedMakerFor(device, viewProbeSettings({ viewProbeQuality: 4 }), WORD_LIGHT_FORMAT)
-  assert.ok(kernels.occlusionFor(device, settings), "the set's occlusion kernel, kept")
+  assert.ok(kernels.kernelsFor(device, settings, WORD_LIGHT_FORMAT), 'the set, kept')
 })
