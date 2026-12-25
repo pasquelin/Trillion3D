@@ -106,6 +106,9 @@ function pinnedRepository(t: TestContext) {
   const pin = commitAll(library, 'pinned')
   git(main, 'init', '-q')
   writeFileSync(join(main, 'packages', 'engine.ts'), 'engine')
+  const index = join(main, 'packages', 'sdk-browser', 'src')
+  mkdirSync(index, { recursive: true })
+  writeFileSync(join(index, 'index.ts'), 'index')
   git(main, 'update-index', '--add', '--cacheinfo', `160000,${pin},packages/lib`)
   const commit = commitAll(main, 'engine')
   writeFileSync(join(library, 'drivers', 'worker.ts'), 'later')
@@ -160,6 +163,14 @@ test('a submodule commit held nowhere here is refused before anything is exporte
     assert.ok(error.message.endsWith(`Run: ${init}`), error.message)
     return true
   })
+})
+
+test('a checkout whose submodule is empty is refused before it plays, with the command that fills it there', (t) => {
+  const { main, bare } = pinnedRepository(t)
+  assert.throws(() => engineRoot(bare, true), {
+    message: `BENCH_ENGINE: ${join(bare, 'packages/lib')} is empty.\nRun: git -C ${bare} submodule update --init packages/lib`,
+  })
+  assert.equal(engineRoot(main, true).root, main)
 })
 
 /** A process that resolves `--engine <HEAD>` as a run does, says the engine, then runs `tail`. */

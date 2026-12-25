@@ -13,7 +13,7 @@ import { stamp, type BenchOptions } from '../runs/options.ts'
 import type { BenchPlay } from '../runs/play.ts'
 import { engineName } from '../page/engineRoot.ts'
 import { abSides, playSide } from './abSides.ts'
-import { heldAny, ms, percent, sideErrorLines } from './reportText.ts'
+import { errorLines, heldAny, ms, percent, sideErrors } from './reportText.ts'
 import { table } from '../../core/table.ts'
 import { judgeShots } from '../truth/judge.ts'
 import type { TruthRecord } from '../truth/record.ts'
@@ -81,8 +81,15 @@ export function roundsCell(
 const numbersOf = (play: BenchPlay, name: string): Numbers =>
   play.segments.find((s) => s.name === name)?.numbers
 
-/** The segments' comparisons of the rounds `a` and `b` (plays of A and of B, in round order). */
-export function compareRounds(a: readonly BenchPlay[], b: readonly BenchPlay[], least: number) {
+/** The segments' comparisons of the rounds `a` and `b` (plays of A and of B, in round order): no
+ *  verdict on any where a play of either had an error (`errors`, `sideErrors`) — the sides did not
+ *  play one scene. */
+export function compareRounds(
+  a: readonly BenchPlay[],
+  b: readonly BenchPlay[],
+  least: number,
+  errors: readonly string[] = sideErrors({ a, b }),
+) {
   return a[0].segments
     .filter((segment) => segment.measured)
     .filter((segment) =>
@@ -100,6 +107,8 @@ export function compareRounds(a: readonly BenchPlay[], b: readonly BenchPlay[], 
       const unread: [number, number] = [unreadPlays(numbersA), unreadPlays(numbersB)]
       const still: [number, number] = [stillPlays(numbersA), stillPlays(numbersB)]
       const counted = { name: segment.name, read, held, unread, still }
+      if (errors.length)
+        return { ...counted, failed: `a play had an error, ${errors[0]} (see Errors)` }
       try {
         return { ...counted, ...compare(timesA, timesB, least) }
       } catch (error) {
@@ -165,8 +174,10 @@ export async function abTest(
   }
   const done = Math.min(plays.a.length, plays.b.length)
   if (done < 2) throw new Error(`BENCH_AB: ${stopped || 'fewer than two rounds'}`)
+  // Those of a round one side alone finished included.
+  const errors = sideErrors(plays)
   plays.a.length = plays.b.length = done
-  const results = compareRounds(plays.a, plays.b, least)
+  const results = compareRounds(plays.a, plays.b, least, errors)
   const judged = truths ? sideTruths(plays, truths) : []
   const named: [string, string] = [engineName(engines[0]), engineName(engines[1])]
   // What each side drew in its first round: a verdict on times is never read without it.
@@ -175,14 +186,14 @@ export async function abTest(
     abText(options, named, results, done, least, stopped, played.inputs),
     ...drawn.lines,
     ...judged,
-    ...sideErrorLines(plays),
+    ...errorLines(errors),
   ].join('\n')
   writeFileSync(`${stem}.md`, text)
   const inputs = played.inputs
   writeFileSync(
     `${stem}.json`,
     JSON.stringify(
-      { sides: [a, b], engines, inputs, rounds: done, stopped, least, results },
+      { sides: [a, b], engines, inputs, rounds: done, stopped, least, results, errors },
       null,
       1,
     ),
@@ -190,7 +201,7 @@ export async function abTest(
   // Sides that could not draw the same, or drew two scenes, end by name, their report written first.
   refuseSideRefusals(drawn.refused)
   refuseAbCensus(drawn.moved)
-  return { stem, text, results }
+  return { stem, text, results, errors }
 }
 
 const WORDS = { gain: 'REAL GAIN', loss: 'LOSS', noise: 'noise' } as const
