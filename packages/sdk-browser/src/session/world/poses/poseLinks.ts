@@ -7,8 +7,6 @@ import { families } from '../../host/families.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
-import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
-import { rootCasting } from '../models/placedRows.ts'
 import {
   drawnAs,
   dropInstanceMarks,
@@ -21,29 +19,30 @@ import {
   type RowsOwner,
 } from './poseState.ts'
 import { writeSeat } from './poseSeat.ts'
+import { drawnFlags, noteDrawn, noteFollowed, noteLinked, noteSent } from './drawnFrom.ts'
 import type { ModelDraws } from '../models/models.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import { followEverySlot, holdMoves, sendSlotMoves, type SlotMoves } from './poseSlots.ts'
 
 /** Whether `model`, linked under the session's composition, is linked as it stands: drawn, and
- *  its rows taking of it what they took then (`rootCasting`, `maxDrawDistance`). */
-const linkedAsIs = (state: PoseState, model: LoadedModel, shown: boolean) =>
-  state.composed.get(model) === shown &&
-  state.composedCasting.get(model) === rootCasting(model) &&
-  state.composedDistance.get(model) === offsetSwitchesOf(model).maxDrawDistance
-
-/** `model` is linked under the session's composition, drawn as `shown` says, its rows taking of
- *  it what they take now. */
-function holdLinked(state: PoseState, model: LoadedModel, shown: boolean) {
-  state.composed.set(model, shown)
-  state.composedCasting.set(model, rootCasting(model))
-  state.composedDistance.set(model, offsetSwitchesOf(model).maxDrawDistance)
+ *  its rows taking of it what they took then (`drawnFlags`). Its world is then sent alone. */
+function followsAsIs(
+  { composer }: PoseFrame,
+  state: PoseState,
+  model: LoadedModel,
+  shown: boolean,
+) {
+  if (!composer || state.composed.get(model) !== shown || !drawnFlags(state, model, shown))
+    return false
+  composer.link(model, model.matrixWorld.elements, NONE, false)
+  noteSent(state, model)
+  return true
 }
 
 /**
  * `model`'s rows: the model's world times each mesh's as this placement poses it, written and
  * noted for the session — or, the model only moved (`moved`) while it stands linked as it is
- * under the session's composition (`linkedAsIs`), its world sent alone, no row written. Written
+ * under the session's composition (`followsAsIs`), its world sent alone, no row written. Written
  * whole, the rows are then linked to the model's world, each at its mesh's own in the placement's
  * pose (`ModelMeshSource.localOf`, `PoseComposer`): the session composes them from then on — or,
  * refused, their matrices are written as with no composer, and its next write links them. A
@@ -59,10 +58,7 @@ export function writeModel(
   const { models, composer } = frame,
     shown = drawnAs(state, model, chain)
   if (isModelInstances(model)) return writeCopiesWhole(state, frame, model, shown, moved)
-  if (moved && composer && linkedAsIs(state, model, shown)) {
-    composer.link(model, model.matrixWorld.elements, NONE, false)
-    return
-  }
+  if (moved && followsAsIs(frame, state, model, shown)) return
   // The rows the model's pose writes, each linked at the mesh's own world within its graph once the
   // graph is current: a session is given no matrix (`WorldModels.pose`); without one the rows are
   // written, the pose it opens on.
@@ -86,13 +82,14 @@ export function writeModel(
       }),
   )
   modelRowsWritten(state, model, draws)
-  if (accepted) holdLinked(state, model, shown)
+  if (draws) noteDrawn(state, model, shown)
+  if (accepted) state.composed.set(model, shown)
   else dropLink(state, model)
 }
 
 /**
  * `model`, a model's instances, moved (`moved`) while linked under the session's composition as it
- * stands — drawn, its copies taking of it what they took then (`linkedAsIs`) —: its world sent
+ * stands — drawn, its copies taking of it what they took then (`followsAsIs`) —: its world sent
  * alone — copies written meanwhile are written after every move (`writeInstanceRuns`) —, whatever
  * the number of copies; a switch its copies do not take (`rootCasting`) writes none of them.
  * Otherwise every copy that may be drawn is written (`writeEveryCopy`) and, where the session
@@ -109,8 +106,7 @@ function writeCopiesWhole(
   moved: boolean,
 ) {
   const { models, composer } = frame
-  if (moved && composer && linkedAsIs(state, model, shown))
-    return void composer.link(model, model.matrixWorld.elements, NONE, false)
+  if (moved && followsAsIs(frame, state, model, shown)) return
   // Every copy written below: the runs written since are no longer to write.
   dropInstanceMarks(state, model)
   const moves = followEverySlot(state.slots, model, shown)
@@ -119,9 +115,10 @@ function writeCopiesWhole(
   // Outside a frame's write, the frame's write tells them (`PoseState.heldMoves`).
   if (frame.follow) sendCopyMoves(frame, model, draws, moves)
   else if (draws) holdMoves(state.heldMoves, model, moves, draws)
+  if (draws) noteDrawn(state, model, shown)
   if (!composer || !links?.length) return void dropLink(state, model)
   if (composer.link(model, model.matrixWorld.elements, links, true) !== false)
-    return holdLinked(state, model, shown)
+    return void state.composed.set(model, shown)
   writeEveryCopy(state, models, model, shown)
   dropLink(state, model)
 }
@@ -253,6 +250,7 @@ export function linkChildren(
   if (!links || !composer || composer.link(node, node.matrixWorld.elements, links, true) === false)
     return
   state.composed.set(node, drawn)
+  noteLinked(state, node)
   // The session composes their worlds: the transform pass walks none of them, a read refreshes.
   for (const child of node.children) child._setWorldLazy(true)
 }
@@ -275,6 +273,7 @@ export function followParent(state: PoseState, node: Object3D, drawn: boolean, f
   const links = state.composed.get(node) === drawn ? linksOf(children, seats, state.movesOf) : null
   if (composer && links) {
     composer.link(node, node.matrixWorld.elements, links, false)
+    noteFollowed(state, node)
     for (const child of children)
       writeSeat(state, child as Mesh, seats.get(child as Mesh)!, drawn && child.visible)
     return true
