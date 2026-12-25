@@ -16,7 +16,8 @@ import { waterTileVertexWgsl } from './waterTileVertexWgsl.ts'
  * covers (`water.refraction.z`) bounds how far it falls across one. The weights are normalised; their sum too small, all
  * zero, which says the read found nothing. Depths are linear (`water.depthRow`), in metres, and held
  * finite so that a weight of zero kills the sky's. `uv` is a fraction of the view, which takes the corner of
- * the copy's texture (`water.scene`); the mask, at the image's own size, is read at the same place of it. `mask` is each texel's share of the refraction.
+ * the copy's texture (`water.scene`); the mask, at the image's own size, is read at the same place of it. The weights given are taken by each texel's share of the refraction
+ * (the mask's), `found` whether they were all zero before.
  * `waterBehindColor` reads the colour of the same texels by the same weights.
  */
 export const WATER_COMMON_WGSL = wgslBlock(
@@ -34,14 +35,16 @@ export const WATER_COMMON_WGSL = wgslBlock(
 // How far two texels of one surface lie apart: so many metres for each a texel of the copy covers there (a bank that steep) or for each the
 // water's own depth changes across it, and a share of the depth under it.
 const WATER_STEP=vec2f(4.0,0.1);
-struct WaterBehind{depth:f32,weights:vec4f,mask:vec4f,}
+// \`found\` whether anything weighs in the read; the weights hold each texel's share of the refraction.
+struct WaterBehind{depth:f32,weights:vec4f,found:bool,}
 // The depths of the four texels about \`uv\`.
 fn waterDepths(uv:vec2f)->vec4f{
  return min(textureGather(0,waterDepth,waterPoint,(uv*water.scene.xy+0.5/256.0)*water.scene.zw),vec4f(WATER_FAR));
 }
-fn waterBehind(uv:vec2f,surfaceDepth:f32,slope:f32)->WaterBehind{
+fn waterBehind(uv:vec2f,surfaceDepth:f32,slope:f32)->WaterBehind{return waterWeighed(waterDepths(uv),uv,surfaceDepth,slope);}
+// The same of the depths \`d4\` already read there.
+fn waterWeighed(d4:vec4f,uv:vec2f,surfaceDepth:f32,slope:f32)->WaterBehind{
  let texel=uv*water.scene.xy+0.5/256.0;
- let d4=waterDepths(uv);
  let t=fract(texel-0.5);
  let bilinear=vec4f((1.0-t.x)*t.y,t.x*t.y,t.x*(1.0-t.y),(1.0-t.x)*(1.0-t.y));
  var keep=select(vec4f(0.0),vec4f(1.0),(d4+vec4f(slope))>=vec4f(surfaceDepth));
@@ -60,7 +63,7 @@ fn waterBehind(uv:vec2f,surfaceDepth:f32,slope:f32)->WaterBehind{
  w*=select(vec4f(0.0),vec4f(1.0),abs(d4-main)<=vec4f(WATER_STEP.x*max(slope*f32(water.modes.w),covers)+WATER_STEP.y*(main-surfaceDepth)));
  let total=w.x+w.y+w.z+w.w;
  w*=select(0.0,1.0/total,total>1e-5);
- return WaterBehind(dot(d4,w),w,share);
+ return WaterBehind(dot(d4,w),w*share,any(w!=vec4f(0.0)));
 }
 fn waterBehindColor(uv:vec2f,weights:vec4f)->vec3f{
  let at=(uv*water.scene.xy+0.5/256.0)*water.scene.zw;
