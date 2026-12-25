@@ -323,13 +323,14 @@ function remakeBody(
 }
 
 /**
- * Brings the bodies in line with the scene, once per frame that changed it: a body whose mesh
- * left the scene, whose `physics` was replaced, whose shape or matter changed (`stale`) or that
- * stands where none may (`misplaced`) is removed; a mesh under the scene with physics and no body gets one. Which meshes are read: every
- * one of the scene where `arrived` is none — a session's first reconcile —, else those refused
- * before, the stale ones and those that came into the scene since (`arrived`), never by a walk of the scene. A request past a
- * budget is refused and handed to `refused`, the other bodies proceed; it is tried again at each
- * reconcile while it stands in the scene (`waiting`).
+ * Brings the bodies in line with the scene, once per frame that changed it: a body whose mesh left
+ * the scene, whose `physics` was replaced, whose shape or matter changed (`stale`) or that stands
+ * where none may (`misplaced`) is removed; a mesh under the scene with physics and no body gets
+ * one. Which meshes are read: every one of the scene where `arrived` is none — a session's first
+ * reconcile —, else those refused before, the stale ones and those that came into the scene since
+ * (`arrived`), never by a walk of the scene. A request past a budget is refused and handed to
+ * `refused`, the other bodies proceed; it is tried again at each reconcile while it stands in the
+ * scene (`waiting`).
  */
 function reconcileBodies(
   root: Object3D,
