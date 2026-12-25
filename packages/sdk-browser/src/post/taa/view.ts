@@ -33,7 +33,8 @@ const T = TAA_VIEW.at,
  *  distortion of a refracting layer was drawn this image (`refracted`, `TaaInputs.distortion`), and
  *  whether the image shows what the last one did (`still`, the velocity stage's verdict
  *  `Velocity.still`: the camera, the placements, the deformations, the offsets that read a clock and
- *  the resources as they were); and, beside them, the whole histories beyond one a still pixel's
+ *  the resources as they were), and whether something moves by itself (`movers`, `Velocity.movers`);
+ *  and, beside them, the whole histories beyond one a still pixel's
  *  history may weigh this image (`reach`, `stillReachOf`; none where untold), which an image where
  *  something moves alone is told (`layersOf`, `frame.ts`); and whether the images before it were
  *  still as many as settle a view (`settled`, `viewSettled`; not where untold), which a still image
@@ -42,6 +43,7 @@ export interface TaaLayerTerms {
   readonly motion: boolean
   readonly refracted: boolean
   readonly still: boolean
+  readonly movers?: boolean
   readonly reach?: number
   readonly settled?: boolean
 }
@@ -409,7 +411,8 @@ function writeLayers(terms: TaaLayerTerms | undefined) {
   // Whether surfaces may move apart this image: the history update's box then takes a sample of
   // another surface than the one a pixel follows toward the kernel's centre, by the share of the
   // pixel its own surface cannot cover (`otherSurface`, `boxedTowardCentre`, `resolveWgsl.ts`).
-  packed[T.layers + 2] = moving ? 1 : 0
+  // Told apart where something moves by itself, whose edges the rejection seeks (`movesApart`).
+  packed[T.layers + 2] = moving ? (terms.movers ? 2 : 1) : 0
   // The whole histories beyond one a still pixel's history weighs (`stillReach`, `resolveWgsl.ts`).
   packed[T.layers + 3] = terms?.reach ?? 0
   // Whether the view settled still, which a still image alone tells (`layersOf`, `frame.ts`): the
