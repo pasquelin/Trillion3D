@@ -33,8 +33,8 @@ rubber?, print? }`, at most 254, a value left out the body's) by its rank in `qu
   ([terrain](../sdk/terrain.md#collision)). Unbuildable shape, or stretched/mirrored compound:
   `PHYSICS_FAILED` (mesh named).
 - **Place.** Dynamic body = direct scene child (`PHYSICS_NESTED`); given to a group, it leaves the
-  simulation. `position.set` teleports dynamic, drives kinematic after it over the frame's fixed steps, pushing what it meets, decided as the
-  frame's commands go: to where the node's move carries it by the time those steps reach — the
+  simulation. `position.set` teleports dynamic, drives kinematic after it over the frame's fixed
+  steps, pushing what it meets, decided as the frame's commands go: to where the node's move carries it by the time those steps reach — the
   frame's time less what the clock keeps short of a step; a position set after a frame (`onFrame`)
   stands at that frame's time —, less the lead it had as it set off, never one ahead of the
   simulation, so a node at a steady speed moves its body at that speed at every step, whatever the
