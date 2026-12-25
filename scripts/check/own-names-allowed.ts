@@ -121,6 +121,13 @@ export const ALLOWED: readonly Allowed[] = [
   // links it.
   { file: 'docs/sdk/migration-from-threejs.md', terms: [THREE_JS] },
   { file: 'docs/SDK.md', terms: [THREE_JS] },
+  // The census's digests are hashes in letters and digits, which can spell a two-letter term by chance.
+  // Only the lines that hold a digest, and that term alone.
+  {
+    file: 'packages/sdk-browser/src/frame/slots/census.golden.json',
+    line: /^\s*"[^"]+": "[\w-]{12} \d+",?$/,
+    terms: ['UE'],
+  },
   // The guard that proves the package ships none of that library names it to refuse it.
   { file: 'tests/integration/installed-package.test.ts', terms: [THREE_JS] },
   // The bench loads that library as a witness whose frames ours are compared with: its two files

@@ -27,7 +27,7 @@ test('the view block holds the box of every placement the scene named, where one
   }
   for (let k = 0; k < 4; k++) await seen.image()
   assert.deepEqual(box(), { known: 1, low: [-100, -100, -100], high: [2100, 100, 100] })
-  seen.roots[0].world.elements[13] = 30
+  ;(seen.roots[0].world.elements as Float32Array)[13] = 30
   worldMoved(seen.roots[0])
   await seen.image()
   assert.deepEqual(box(), { known: 1, low: [-100, -100, -100], high: [2100, 3100, 100] })
