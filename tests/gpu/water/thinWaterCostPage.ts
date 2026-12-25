@@ -32,7 +32,7 @@ import {
   type Case,
 } from './thinWaterCostScene.ts'
 
-export type Size = readonly [number, number]
+type Size = readonly [number, number]
 
 /** How far the bed lies under the water, in metres. */
 const DEPTH = 1.2
@@ -41,7 +41,7 @@ const MOST_CUTS = 256,
   CUTS = 10
 
 /** The waves of the pool: a calm lake's, the shortest eighty centimetres long. */
-export const lakeWaves = () =>
+const lakeWaves = () =>
   new WaterSurface({
     level: 0,
     waves: [
@@ -131,7 +131,7 @@ export function openPool(size: Size, settings: WorldSettings = {}) {
     (!shown || !!drawnFromIn(world, shown)) && !(left && drawnFromIn(world, left))
   return { world, canvas, waves, ready, show, landed, close }
 }
-export type Pool = ReturnType<typeof openPool>
+type Pool = ReturnType<typeof openPool>
 
 /** One timed image: the time its submissions cover, each pass's own share of it by label, and each pass's whole span. A pass the device
  *  runs beside one submitted before it has no share of its own: its span alone tells it ran. */
@@ -177,7 +177,7 @@ export async function landing(pool: Pool, pass?: string) {
   throw new Error(`the water shown never landed${pass ? `, or ${pass} never ran` : ''}`)
 }
 
-export interface CostOptions {
+interface CostOptions {
   size: Size
   rounds: number
   warmup: number
