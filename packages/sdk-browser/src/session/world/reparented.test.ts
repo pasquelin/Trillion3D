@@ -1,6 +1,6 @@
 // An object given another parent, its row the same (#1787): what hangs from a parent is posed by it,
 // so the seat epoch moves (`Members.hung`), and whoever keeps rows by it — the links of the poses
-// composed, the bodies placed — reads the parent again.
+// composed, the bodies placed — reads the parent again. Then a group back, its leaves posed anew.
 //
 // Mutant of all of it: `hung` left as it is in `applyDiffs` (`members.ts`), red: each stays behind.
 import test, { type TestContext } from 'node:test'
@@ -10,7 +10,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import '../../wasm/sdkWasm.fixture.ts'
-import { createPosePlacer } from '../../physics/placer.ts'
+import { createPosePlacer } from '../../physics/kit.fixture.ts'
 import { box } from './contentsAhead.fixture.ts'
 import { contentsLinked } from './contentsLinked.fixture.ts'
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
@@ -141,3 +141,22 @@ for (const [what, make] of [
     assert.equal(posed.length, 2, 'the world hears each of its poses')
     assert.equal(await world.wrong(), undefined)
   })
+
+// Mutant: `regrouped` (`poses/poses.ts`) reads whether `linkedAt` is held alone, red: 14.
+test('a group back at another pose, its leaves where they were, is linked again before it moves', async (t) => {
+  const leaves = [box(1), box(2)],
+    group = object.group().add(leaves[0], leaves[1])
+  for (const leaf of leaves) leaf.position.x = 5
+  const { scene, contents, held, image } = await drawn(t, [group], true)
+  group.position.y = 1
+  image()
+  scene.remove(group)
+  group.position.x = 5
+  for (const leaf of leaves) leaf.position.x = 0
+  scene.add(group)
+  image()
+  group.position.x = 9
+  image()
+  const { batch, row } = contents.seats.get(leaves[0])!
+  assert.equal(held.row(batch.rows!, row)[12], 9)
+})

@@ -14,7 +14,6 @@ import { placedOrder } from '../../placement/coplanar/placedOrder.ts'
 import { box } from './contentsAhead.fixture.ts'
 import { contentsLinked } from './contentsLinked.fixture.ts'
 import { loadedModel, meshLinks, rowAt } from './models/models.fixture.ts'
-import { drawInto, heldBySession, settleInto } from './returnsWalk.fixture.ts'
 import { eachRun } from './poses/rowRuns.fixture.ts'
 
 /** What a session that composes the poses is told: the nodes linked or sent, in order. */
@@ -109,32 +108,6 @@ test('a mesh back a little further, far from the origin, is written', async (t) 
   assert.equal(world.image(), 1)
   const { batch, row } = world.contents.seats.get(mesh)!
   assert.equal(batch.rows!.matrices[row * 16 + 12], 2 ** 24 + 0.4)
-})
-
-// Mutant: `regrouped` reads whether `linkedAt` is held alone, red: 14.
-test('a group back at another pose, its leaves where they were, is linked again before it moves', async () => {
-  const leaves = [box(1), box(2)],
-    group = object.group().add(leaves[0], leaves[1]),
-    scene = object.group().add(group)
-  for (const leaf of leaves) leaf.position.x = 5
-  const { contents, link } = contentsLinked(scene),
-    held = heldBySession(true)
-  scene.traverse((node) => (node._link = link))
-  contents.changed(scene)
-  await settleInto(contents, scene, held)
-  group.position.y = 1
-  drawInto(contents, scene, held)
-  scene.remove(group)
-  group.position.x = 5
-  for (const leaf of leaves) leaf.position.x = 0
-  scene.add(group)
-  drawInto(contents, scene, held)
-  group.position.x = 9
-  drawInto(contents, scene, held)
-  const { batch, row } = contents.seats.get(leaves[0])!
-  assert.equal(held.row(batch.rows!, row)[12], 9)
-  contents.dispose()
-  contents.cuts.dispose()
 })
 
 // Mutant: `regrouped` (`poses/poses.ts`) links every composed group back again, red: rows sent each turn.
