@@ -9,7 +9,7 @@ import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { quantileOf, sum } from '../../../packages/math/src/scalar/quantile.ts'
 import { loadPage, runOnDawn } from '../../../tests/kit/device/onDawn.ts'
-import { WATER_PASS as WATER } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
+import { WATER_PASS } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import type { run, TimedImage } from '../../../tests/gpu/water/thinWaterCostPage.ts'
 
 type Taken = Pick<Awaited<ReturnType<typeof run>>['taken'][number], 'name' | 'images'>
@@ -49,22 +49,22 @@ export const SPAN = ' (span)'
 /** The calmest time of each pass in each case, 0 where the case's images run it not, with the whole image and its unnamed part. A water
  *  pass has a second row, its span: the device may run it whole beside another, which leaves it no share of the image. */
 export function costTable(taken: readonly Taken[]) {
-  const cases = [...new Set(taken.map(({ name }) => name))],
-    imagesOf = (name: Taken['name']) =>
-      taken.filter((round) => round.name === name).flatMap(({ images }) => images),
-    labels = new Set(
-      taken.flatMap(({ images }) => images.flatMap(({ passes }) => Object.keys(passes))),
-    ),
+  const cases = new Map<Taken['name'], TimedImage[]>(),
+    labels = new Set<string>(),
     table: Record<string, Record<string, number>> = {}
+  for (const { name, images } of taken) {
+    cases.set(name, [...(cases.get(name) ?? []), ...images])
+    for (const { passes } of images) for (const label of Object.keys(passes)) labels.add(label)
+  }
   const row = (label: string, time: (image: TimedImage) => number) => {
     table[label] = Object.fromEntries(
-      cases.map((name) => [name, calmest(imagesOf(name).map(time))]),
+      [...cases].map(([name, images]) => [name, calmest(images.map(time))]),
     )
   }
   row(IMAGE, ({ imageMs }) => imageMs)
   for (const label of labels) {
     row(label, ({ passes }) => passes[label] ?? 0)
-    if (label.startsWith(WATER)) row(label + SPAN, ({ spans }) => spans[label] ?? 0)
+    if (label.startsWith(WATER_PASS)) row(label + SPAN, ({ spans }) => spans[label] ?? 0)
   }
   row(UNNAMED, ({ imageMs, passes }) => imageMs - sum(Object.values(passes)))
   return table
