@@ -61,7 +61,7 @@ const guarded = (field: MeshField, lost: (error: unknown) => void): MeshField =>
   }),
 })
 
-/** `lights`' lists end to end. The session draws one world DAG, the first of its caches' that has
+/** `lists` end to end. The session draws one world DAG, the first of its caches' that has
  *  one (`addWorldRoots`): only the first list that holds cells gives its own. */
 function merged<T extends { readonly hlodCell: boolean }>(lists: readonly (readonly T[])[]) {
   let celled = false

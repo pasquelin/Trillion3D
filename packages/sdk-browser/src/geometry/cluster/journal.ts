@@ -102,7 +102,10 @@ function createRewrites(touchPage: (page: number) => void) {
       records.add(rec)
       touchPage(page)
     },
-    clear: () => records.clear(),
+    // `Set.clear` makes a table anew even for an empty set: an image that streams pages makes none.
+    clear() {
+      if (records.size) records.clear()
+    },
   }
 }
 
