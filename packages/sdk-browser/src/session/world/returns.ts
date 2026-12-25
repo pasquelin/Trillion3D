@@ -22,8 +22,8 @@ import { stays } from './contentsHeld.ts'
 import { isModelInstances } from './models/modelInstances.ts'
 import { pieceWaits } from './models/modelNodes.ts'
 
-/** `node` entered the scene of `state`. Whether it was known: it left and came back since the last
- *  take. */
+/** `node` entered the scene of `state`. The children it had at the last take, none for one not known:
+ *  a node known left and came back since. */
 export function entered(state: ContentsState, node: Object3D) {
   const { batches, poses, members, scene, assemblies } = state
   const before = members.entered(node),
@@ -35,7 +35,7 @@ export function entered(state: ContentsState, node: Object3D) {
   if (!seat && !(isLoadedModel(node) && (known || stays(state, node)))) {
     // A node of a loaded model posed while away: its model is written.
     if (pieceWaits(node)) poses.moved(node)
-    return known
+    return before
   }
   const placements = isInstancedNode(node) || isModelInstances(node)
   const stands = known
@@ -46,5 +46,5 @@ export function entered(state: ContentsState, node: Object3D) {
   if (piece) poses.moved(piece)
   assemblies.back(node as Mesh, stands)
   if (placements && (!known || poses.placementsWritten(node))) poses.instances(node, 0, Infinity)
-  return known
+  return before
 }
