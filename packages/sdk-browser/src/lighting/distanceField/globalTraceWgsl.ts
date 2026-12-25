@@ -48,6 +48,9 @@ const GDF_NEAR_VOXELS = 2
 const GDF_LEFT_VOXELS = 4
 /** The half voxels of the last clipmap within which a ray that spent its steps there skims a surface: one that reads light (`skims`) meets it at its last sample. */
 const GDF_SKIM_VOXELS = 2
+/** The half voxels of a clipmap by which the box of every placement is grown for a march to end past it: twice the reach of a page's distances (four
+ *  voxels), so that neither a page nor the coarse mip, off by its own voxel, reads near a surface there. */
+const GDF_HELD_VOXELS = 16
 /** The march's types, the rays given to it, and the clipmap a point begins in. */
 const gdfRayText = (near: boolean) => `
 struct GdfTraceInput{start:vec3f,dir:vec3f,minTrace:f32,maxTrace:f32,stepFactor:f32,minStepFactor:f32,expandByTime:bool,initialMax:f32,rayBias:f32,rayEndBias:f32,dithered:bool,ditherCoord:vec2f,turn:f32,skims:bool,}
@@ -115,12 +118,18 @@ ${near ? ' var leftOrigin=false;\n' : ''} var maxDistance=input.initialMax;
   let begin=max(max(times.x,minTime),bias);
   if(begin<times.y){
    minTime=times.y;
+   // Past the box of every placement, grown by what a clipmap says of a surface it is off, there is nothing to meet: a ray for the sky ends there.
+   var end=times.y;
+   if(gdfView.heldLow.w>0.0){
+    let grown=vec3f(${GDF_HELD_VOXELS}.0*voxelExtent);
+    end=min(end,segmentBoxSpan(input.start,input.start+input.dir*span,gdfView.heldLow.xyz-grown,gdfView.heldHigh.xyz+grown).y*span);
+   }
    var time=begin;
    let range=gdfInfluenceRange(clipmap);
    var taken=0u;
    var nearest=0.0;
    var sampled=begin;
-   while(taken<gdfView.traceSteps){
+   while(taken<gdfView.traceSteps&&time<=end){
 ${GDF_SAMPLE_TEXT}    maxDistance=max(maxDistance,toSurface);
     nearest=toSurface;
     sampled=time;
@@ -139,8 +148,7 @@ ${near ? `    let nearNow=toSurface<${GDF_NEAR_VOXELS}.0*voxelExtent;\n    if(le
      break;
     }
     time+=max(toSurface*input.stepFactor,minStep*mix(gdfView.minStepNotCovered,1.0,coverage));
-    if(time>times.y){break;}
-    taken++;
+    if(time<=end){taken++;}
    }
    out.steps+=taken;
    // A RAY THAT SPENT ITS STEPS IN THE LAST CLIPMAP within a voxel of a surface (two half voxels): there is no coarser clipmap to go on in,

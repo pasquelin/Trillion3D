@@ -143,6 +143,9 @@ main-view image calls `encodeDistanceFields`, `frame.ts`):
     in the last clipmap within a voxel of a surface meets that surface at its last sample (a ray
     skimming a floor out of a door, which would otherwise read the sky), if it reads light
     (`skims`, set by `gdfTraceRay`); a shadow's ray meets nothing there.
+    The coarse mip is read first: a page is looked up only where that mip says a surface is near. A ray
+    ends eight voxels past the box of every placement the field was given (`GdfView.heldLow`,
+    `heldHigh`), where it could meet nothing: a ray for the sky does not cross the outer clipmaps.
   - `gdfNormal` = central difference of the pages; `gdfClipRayOutside` draws a ray out of the
     outermost clipmap.
   - While rays march, the field takes `worldFieldTraceResolution` (252 voxels) and

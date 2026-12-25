@@ -51,7 +51,8 @@ const INFLUENCE = WORLD_FIELD_INFLUENCE_RANGE_IN_VOXELS
  *  and the options of a ray marched through it (`globalTraceWgsl.ts`: the expand scales of the pages the
  *  meshes cover and of those only two-sided meshes reach, the scale of the least step in the latter, the
  *  two thresholds of the dithered transparency), the word of the page atlas's buffer the coverage atlas begins at, the translation
- *  from the world and the flags (`GDF_VIEW_FLAG`). */
+ *  from the world and the flags (`GDF_VIEW_FLAG`); then the translated box that holds every placement the field was
+ *  ever given, `heldLow.w` over 0 where it is known: past it a march meets nothing. */
 export const GDF_VIEW = fieldLayout('GdfView', [
   ['centerExtent', vec4Array(MAX)],
   ['uvAddMul', vec4Array(MAX)],
@@ -73,6 +74,8 @@ export const GDF_VIEW = fieldLayout('GdfView', [
   ['coverageBase', 'u32'],
   ['translation', 'vec3f'],
   ['flags', 'u32'],
+  ['heldLow', 'vec4f'],
+  ['heldHigh', 'vec4f'],
 ] as const)
 
 /** The bits of the view block's `flags`: the page atlas is a texture, not a buffer; a page only two-sided
