@@ -130,7 +130,7 @@ test('a load that doubles right after a rise is met as with the setting off', ()
   }
 })
 
-test('each rise taken back doubles the wait before the next, without end', () => {
+test('each rise taken back doubles the wait before the next, up to 8192 images', () => {
   const w = guardWindow()
   guardRun(w, (s) => 66 * s * s, 400)
   const held = w.s
@@ -140,7 +140,8 @@ test('each rise taken back doubles the wait before the next, without end', () =>
   const rises = scales.flatMap((s, i) => (i > 0 && s > scales[i - 1]! ? [i] : [])),
     waits = rises.slice(1).map((at, i) => at - rises[i]!)
   assert.ok(waits.length >= 6, `${waits}`)
-  waits.forEach((n, i) => assert.ok(n >= 512 * 2 ** i, `${waits}`))
+  waits.forEach((n, i) => assert.ok(n >= 512 * Math.min(2 ** i, 16), `${waits}`))
+  assert.ok(waits.at(-1)! < 8192 + 256, `${waits}`)
 })
 
 test('one slow image as the page opens lowers nothing', () => {
@@ -223,3 +224,46 @@ for (const [name, slow] of [
       assert.ok(on.refreshes <= 1.02 * off.refreshes, of)
     }
   })
+
+test('a load that falls at once is met as soon as with the setting off, whenever it falls', () => {
+  for (const [heavy, light] of [
+    [
+      [24, 4],
+      [4, 8],
+    ],
+    [
+      [24, 4],
+      [0, 14],
+    ],
+    [
+      [22, 6],
+      [6, 6],
+    ],
+  ] as [Load, Load][])
+    for (const at of [1000, 1017, 1040, 1063, 6000, 6017]) {
+      const over = (on: boolean) =>
+        played(on, at + 300, (i) => (i < at ? heavy : light))
+          .refreshes.slice(at)
+          .reduce((sum, n) => sum + n, 0)
+      const on = over(true),
+        off = over(false)
+      assert.ok(on <= off + 5, `${heavy} > ${light} ms at ${at}: ${on} refreshes, ${off} off`)
+    }
+})
+
+test('a wait begins again after a cadence held long, a rise held with it, not after one just come', () => {
+  const load = (fixed: number, part: number) => (s: number) => fixed + part * (s / FRACTION) ** 2
+  const risen = guardWindow()
+  for (const part of [16, 14.6, 14, 13.4, 12.8]) guardRun(risen, load(2, part), 6000)
+  assert.ok(risen.tail!.s > 0.49, `${risen.tail!.s}`)
+  guardRun(risen, load(9, 20), 220)
+  assert.equal(risen.tail!.wait, 512)
+  const come = guardWindow()
+  guardRun(come, load(24.4, 0.1), 9000)
+  const { wait } = come.tail!
+  guardRun(come, load(23.5, 0.1), 200)
+  assert.equal(come.tail!.k, 3)
+  guardRun(come, load(24.4, 0.1), 60)
+  assert.equal(come.tail!.k, 4)
+  assert.ok(come.tail!.wait >= wait && wait > 512, `${wait}, then ${come.tail!.wait}`)
+})
