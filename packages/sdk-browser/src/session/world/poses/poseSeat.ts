@@ -1,11 +1,11 @@
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Seat } from '../batches.ts'
+import { instanceWorld } from './instanceWorld.ts'
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { drawnAs, dropInstanceMarks, touchRows, type Handed, type PoseState } from './poseState.ts'
 import { rowsOf } from '../seats.ts'
 import { seatMaxDrawDistance, writePlacementRow } from '../../../placement/rows/rows.ts'
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
-import { copyMatrix4, multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import type { PageInstancedMesh } from '../../../geometry/pages/pageMesh.ts'
 import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
@@ -44,16 +44,8 @@ function spriteRow(world: ArrayLike<number>) {
   return spriteScratch
 }
 
-/** Scratch of `instanceWorld`, then of `writeInstances`. */
-const local = new Float64Array(16),
-  placed = new Float64Array(16)
-
-/** Placement `at` of an instanced mesh in the world, into `out`: the mesh's world times the
- *  placement's matrix, the one product of a world and a local matrix (`multiplyMatrix4`). */
-export function instanceWorld(out: Float64Array, mesh: PageInstancedMesh, at: number) {
-  copyMatrix4(local, mesh.instanceMatrix.array, 0, at * 16)
-  return multiplyMatrix4(out, mesh.matrixWorld.elements, local)
-}
+/** Scratch of `writeInstances`. */
+const placed = new Float64Array(16)
 
 /**
  * Writes placements `from` to `to` of a seated instanced mesh into their rows: each at its world

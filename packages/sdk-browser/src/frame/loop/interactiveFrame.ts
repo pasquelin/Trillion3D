@@ -164,8 +164,8 @@ export async function pendingWebgpuFrame(rt: WebgpuPagesRuntime) {
     return true
   }
   // A held frame asks nothing more: what it waited for — the lit program among them — is answered
-  // above (`deviceAnswer`), and a failed compile leaves the loop idle.
-  if (run.frameHeld) return false
+  // above (`deviceAnswer`), and a failed compile leaves the loop idle. A view beside may still be awaited.
+  if (run.frameHeld) return run.besideAwaited
   // Asked at the frame's submit, all three: the feedback answers for this frame's GPU work and the
   // reads it queued, never for a frame the loop draws meanwhile (`FRAMES_IN_FLIGHT`).
   // The main submit's answer stands only while nothing was submitted after it — a view drawn

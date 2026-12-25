@@ -100,7 +100,8 @@ const closureResources = (closures: unknown) =>
     counts: {},
     pixels: {},
     normal: {},
-    header: {},
+    // The placement's mask, whose second half the integration binds as the kept ranks (`headerBinding`).
+    mask: { size: 512 },
     indices: {},
     moving: {},
     tileList: {},

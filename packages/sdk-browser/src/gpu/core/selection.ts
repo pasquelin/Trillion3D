@@ -340,6 +340,9 @@ export type GpuSelection = JoinedObject & {
   /** The next dispatch reads its cut back: the main view's readback in hand stands on no residency
    *  any more. */
   recut(): void
+  /** The clusters' longest edges were measured into `edges` (`../../geometry/dag/info/measure.ts`):
+   *  a cut made before read others, and stands no more (`../../geometry/dag/cutStands.ts`). */
+  measured?(): void
   /** Encodes the selection. Given `shared`, the caller owns the command buffer and calls the
    *  settlement back, `true` once it is queued, `false` if dropped: no readback before `true`. A
    *  cut whose `uniforms.occlusion` runs two passes encodes its main pass alone: its post pass, the

@@ -70,8 +70,11 @@ export const CAUSTIC_VIEW_AT = {
   size: 26,
   rect: 28,
   camera: 32,
+  feet: 36,
 } as const
-export const CAUSTIC_VIEW_FLOATS = 36
+/** The basins of one level a view's pattern is laid in, a dry ground between them. */
+export const CAUSTIC_FEET = 4
+export const CAUSTIC_VIEW_FLOATS = 36 + 4 * CAUSTIC_FEET
 
 /** What an image draws of the map (`reach`), in words: from the first a window's indirect draw, then the slices its instances take,
  *  then the slices drawn, a bit each, then the images each slice is still drawn for, then the count of the images read. */

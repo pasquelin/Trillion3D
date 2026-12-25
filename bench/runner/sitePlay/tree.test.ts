@@ -1,25 +1,20 @@
 // The scratch page tree's plan (`tree.ts`, `runtime.ts`): every entry of the built site linked but
-// its runtime, a built site without its pages refused; the entries of the runtime's pages and of
-// the portal read off the site's own builds, an entry under its `.engine/` read in the chosen
-// engine, a build whose shape changed refused; its workers, resources and built ones the engine's
-// own lists, an engine older than them refused. The builds themselves:
-// `runtime.test.ts`.
+// its runtime, a built site without its pages refused; the portal's entry read off the site's own
+// build, one whose shape changed refused; the runtime's workers, resources and built ones the
+// engine's own lists, an engine older than them refused. The builds themselves: `runtime.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { linkPlan } from './tree.ts'
-import { buildEntries, engineLists } from './runtime.ts'
+import { engineLists, portalEntry } from './runtime.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { WORKERS } from '../../../scripts/build/workers.ts'
 import { RESOURCES } from '../../../scripts/build/build-bundle.ts'
 import { BUILT_RESOURCES } from '../../../scripts/build/built-resources.ts'
 
 const BUILT = '/site/dist/site'
-/** The site's runtime and portal builds, as `runtime.ts` names them in a refusal. */
-const RUNTIME_FILE = 'scripts/docs/build-runtime.ts'
-const PORTAL_FILE = 'scripts/docs/build-portal.ts'
 const TREE = '/engine/.mesure/site-play/now/pages'
 const NAMES = ['runtime', 'examples', 'assets', 'css', 'data', 'flags', 'favicon.ico', 'index.html']
 
@@ -38,42 +33,6 @@ test('a built site without its pages or their assets is refused: the site is bui
   assert.throws(() => linkPlan(BUILT, without('assets'), TREE), /has no assets/)
 })
 
-/** The site's runtime build as it reads (`scripts/docs/build-runtime.ts` of the site), its
- *  comments cut. */
-const RUNTIME_SOURCE = `const RUNTIME_ENTRIES = {
-  engine: 'site/examples/engine.ts',
-  kit: 'site/examples/kit/index.ts',
-  chase: 'site/examples/chase/index.ts',
-  tools: 'site/examples/tools.ts',
-  charts: '.engine/bench/kit/charts/index.ts',
-}
-export async function buildRuntime(root: string, outdir: string) {
-  await Promise.all([
-    build({ ...COMMON, outdir, entryPoints: RUNTIME_ENTRIES, splitting: true }),
-    build({ ...COMMON, outdir, entryPoints: WORKERS.map(sourceOf), entryNames: '[name]' }),
-  ])
-  for (const resource of [...RESOURCES, ...built])
-    await copyFile(sourceOf(resource), resolve(outdir, basename(resource)))
-}`
-
-test('the runtime’s pages are the ones the site’s build names, one under its engine read in the chosen engine', () => {
-  assert.deepEqual(buildEntries(RUNTIME_SOURCE, '/engine', RUNTIME_FILE), [
-    ['engine', 'site/examples/engine.ts'],
-    ['kit', 'site/examples/kit/index.ts'],
-    ['chase', 'site/examples/chase/index.ts'],
-    ['tools', 'site/examples/tools.ts'],
-    ['charts', '/engine/bench/kit/charts/index.ts'],
-  ])
-})
-
-test('a site build that names no page is refused: its shape changed', () => {
-  const noPages = RUNTIME_SOURCE.replace(/^\s*\w+: '(?:site|\.engine)\/[^']+',\n/gm, '')
-  assert.throws(
-    () => buildEntries(noPages, '/engine', RUNTIME_FILE),
-    /build-runtime\.ts names no entries: its shape changed/,
-  )
-})
-
 /** The site's portal build as it reads (`scripts/docs/build-portal.ts` of the site), cut. */
 const PORTAL_SOURCE = `export async function buildPortal(root: string, outdir: string) {
   await build({
@@ -85,9 +44,14 @@ const PORTAL_SOURCE = `export async function buildPortal(root: string, outdir: s
 }`
 
 test('the portal’s entry is the one the site’s portal build names, written on one line', () => {
-  assert.deepEqual(buildEntries(PORTAL_SOURCE, '/engine', PORTAL_FILE), [
-    ['portal', 'site/app/main.tsx'],
-  ])
+  assert.deepEqual(portalEntry(PORTAL_SOURCE), { portal: 'site/app/main.tsx' })
+})
+
+test('a site’s portal build that names no portal is refused: its shape changed', () => {
+  assert.throws(
+    () => portalEntry(PORTAL_SOURCE.replace("portal: 'site/app/main.tsx'", '')),
+    /build-portal\.ts names no portal: its shape changed/,
+  )
 })
 
 test('the runtime’s workers and resources are the engine’s own lists, read under its packages', async () => {

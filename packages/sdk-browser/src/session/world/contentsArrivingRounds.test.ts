@@ -3,7 +3,7 @@
 // again, new at every round, behind the view, or asked and landed between two calls (#1677).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { contentsArriving } from './runtimeParts.ts'
+import { contentsArriving } from './contentsArriving.ts'
 import { aheadOnly, flight, meshAt, resolvingWorld, turn } from './contentsArriving.fixture.ts'
 
 // a-meadow-in-the-wind (#1677): the round under way when the session first asked read 9 meshes
