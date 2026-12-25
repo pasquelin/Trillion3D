@@ -376,12 +376,18 @@ const updatePastText = ({ p }: UpdateText) => {
  // @cut past keep: if(f32(past.color.x)+f32(past.color.y)+f32(past.color.z)+f32(past.color.w)+f32(past.tag.x)+f32(speed)+f32(noise)+select(0.0,1.0,restarts)+select(0.0,1.0,disoccluded)+f32(lowFrequency)+f32(antiAliased.x)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
+/** The steepest slope of the kernel, in history pixels a render pixel, where the texel told a place. Where
+ *  none is told, every pixel of a phase has its samples at the same places. Bent by the water, each pixel
+ *  has places of its own: at a history four times the render's side some seven a cycle fall under the
+ *  kernel, too few to weigh alike from one pixel to the next, and the bed's edges alternated (#1774). */
+const TOLD_SLOPE = 2.2
+
 /** The kernel's centre — moved, in a `placed` program, by how far off its centre the render texel the pixel falls in sampled its
  *  colour (`samplePlaceWgsl.ts`) —, and the image's and the history's weights. */
 const updateWeightsText = ({ p, placed }: UpdateText) => {
   const { F, V2, S } = p
   return ` let shiftShare=select(saturate(1.0-lowFrequency*4.0),1.0,restarts);
- ppco+=vec2f(${V2}(decodeAntiAliasOffset(antiAliased.x))*shiftShare);${placed ? '\n ppco-=placeOf(textureLoad(place,at,0).xyz);' : ''}
+ ppco+=vec2f(${V2}(decodeAntiAliasOffset(antiAliased.x))*shiftShare);${placed ? `\n let told=placeOf(textureLoad(place,at,0).xyz);ppco-=told;\n let slope=select(ratioP,min(ratioP,${F}(${TOLD_SLOPE})),any(told!=vec2f(0.0)));` : '\n let slope=ratioP;'}
  let k=clampTexel(vec2i(ppco));
  let ko=${V2}(ppco-(floor(ppco)+0.5));
  let d2=dot(ko,ko);
@@ -395,8 +401,8 @@ const updateWeightsText = ({ p, placed }: UpdateText) => {
  let refiningPrev=min(coarseCurrent*prevMultiplier${S}(refiningShare),1.0);
  let refining=min(select(${F}(1.0),${F}(0.0),rejectedPrev<refiningPrev),saturate(held*${F}(historySamples())));
  let kernelLerp=select(saturate(lowFrequency*16.0-13.0)*refining,0.0,restarts);
- let factor=mix(1.0-0.5*noise,ratioP,kernelLerp);
- let align=mix(${F}(1.0),ratioP,kernelLerp);
+ let factor=mix(1.0-0.5*noise,slope,kernelLerp);
+ let align=mix(${F}(1.0),slope,kernelLerp);
  let currentWeight=taaAlignment${S}(d2*align*align)*hysteresis;
  // The most whole histories the history weighs: one, more where the pixel and its view stand (\`stillReach\`).
  let reach=${F}(stillReach(f32(speed),f32(held),isAnimated(word)));
