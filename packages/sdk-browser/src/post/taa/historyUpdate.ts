@@ -2,6 +2,7 @@ import { TAA_UPDATE_HISTORY_PASS } from '../../diagnostic/time/stage/passLabels.
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import type { AccumulatedImage } from '../../lighting/deferred/program.ts'
 import type { createTaaAnalysis } from './analysis.ts'
 import { TAA_BINDINGS } from './bindingsWgsl.ts'
@@ -167,7 +168,7 @@ function lastRun(resolves: HistoryUpdateParts['resolves']) {
       run = execution
       shown = viewed
     },
-    places: () => !!run && !shown && !!resolves.placedOf(filtered, half, run),
+    places: (gate: LandingGate) => run && !shown && resolves.placedOf(filtered, half, run, gate),
   }
 }
 
@@ -189,8 +190,7 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
   const chain: UpdateChain = [undefined, undefined, undefined]
   const last = lastRun(resolves)
   return {
-    /** Whether an image as the last one takes the water's samples where they were read: its update of that form is compiled,
-     *  off the frame from the first ask on. Asked by the water alone, before it samples. */
+    /** Whether an image as the last one takes the water's samples where they were read: asked by the water, before it samples. */
     places: last.places,
     /** The programs the update of `inputs` runs, then its resolve where the history is larger than
      *  the display (`half`, `execution`, `viewed` as `encode`): the chain, run whole or not at all.

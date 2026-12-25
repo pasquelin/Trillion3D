@@ -1,5 +1,7 @@
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
-import { createTaaLayout, type UpdateShape } from './bindingsWgsl.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { followLanding, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { createTaaLayout, formOf, type UpdateShape } from './bindingsWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
 import { FULL_PRECISION, HALF_PRECISION } from './colorSpaceWgsl.ts'
 import { historyFormatsOf, refusePackedFormats, type HistoryFormats } from './historyShape.ts'
@@ -43,7 +45,7 @@ function makeUpdate(
   run: TaaExecution,
 ): Update {
   const { filtered, half, viewed = false, placed = false } = shape
-  const layoutKey = `${filtered} ${half}${viewed ? ' viewed' : ''}${placed ? ' placed' : ''}`
+  const layoutKey = `${filtered} ${half}${formOf(shape)}`
   let layout = layouts.get(layoutKey)
   if (!layout)
     layouts.set(
@@ -93,7 +95,7 @@ function createUpdates(device: GPUDevice, state: UpdateState) {
      *  asked (the frames held on it) when it is `state.execution`'s without layers, view nor places, else
      *  compiling off the frame. */
     variant(filtered: boolean, half: boolean, run: TaaExecution, viewed = false, placed = false) {
-      const key = `${filtered} ${half} ${run.key}${viewed ? ' viewed' : ''}${placed ? ' placed' : ''}`
+      const key = `${filtered} ${half} ${run.key}${formOf({ viewed, placed })}`
       let held = made.get(key)
       if (held || refused.has(key)) return held
       held = makeUpdate(
@@ -209,9 +211,15 @@ export async function createTaaResolves(device: GPUDevice, initial: TaaExecution
      *  half-size image) or of a larger one run, compiled off the frame. */
     ask: (half: boolean) => void updates.variant(false, half && halfFits, state.execution),
     of,
-    /** The update `of` gives, in the form that takes the water's samples where they were read; none until it is compiled. */
-    placedOf: (filtered: boolean, half: boolean, run: TaaExecution) =>
-      readied(updates.variant(filtered, half, run, false, true)),
+    /** The update `of` gives, in the form that takes the water's samples where they were read, as the pass executes it where the
+     *  device refused `run`'s; none until it is compiled, `gate` told once it is: a view that stands is drawn again with it. */
+    placedOf(filtered: boolean, half: boolean, run: TaaExecution, gate?: LandingGate) {
+      const by = (execution: TaaExecution) =>
+        updates.variant(filtered, half, execution, false, true)
+      const held = by(run) ?? (run === state.execution ? undefined : by(state.execution))
+      if (held && gate) followLanding(device, held.stage, gate, CAUSE.programLanded)
+      return readied(held)
+    },
   }
 }
 
