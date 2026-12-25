@@ -306,6 +306,11 @@ const MOTION_SHOWN_FULL = 16
  *  move on screen (`nearerMoves`): a still image's vectors are none. */
 const NEARER_MOVES_PX = 1 / 64
 
+/** How far, render pixels an image, a texel's motion and the least and the most of its 3×3 may stand
+ *  out of balance before an object is taken to move there apart from what lies beside it
+ *  (`movesApart`): a view that turns or walks, whose motion changes evenly, balances them. */
+const MOVES_APART_PX = 1 / 16
+
 /** The thin geometry detection's relaxation weight of a texel (`relaxationOf`), and what holds a
  *  quad's history where it moves or stands: a depth edge whose nearer surface moves
  *  (`nearerMoves`), a quad that shows what the last image showed there (`standsStill`) under
@@ -321,6 +326,12 @@ fn relaxationOf(c:vec2i)->f32{return f32(measureByte(textureLoad(thin,c,0).r)>>$
 fn nearerMoves(word:u32,vector:vec2f)->bool{
  let moved=pixelVelocity(vector);
  return besideNearer(word)&&dot(moved,moved)>${wgslF32(NEARER_MOVES_PX * NEARER_MOVES_PX)};
+}
+/** Whether an object moves apart from what lies beside it: a texel's motion \`own\` and the least and the
+ *  most of its 3×3, render pixels an image, out of balance by more than \`MOVES_APART_PX\`. */
+fn movesApart(own:vec2f,least:vec2f,most:vec2f)->bool{
+ let apart=(most-own)-(own-least);
+ return dot(apart,apart)>${wgslF32(MOVES_APART_PX * MOVES_APART_PX)};
 }
 /** Whether a quad shows this image what the last one showed at the same place of the screen, so the
  *  rejection measures it against the colour history where its texels sampled (\`phaseColorAt\`): the
@@ -452,13 +463,13 @@ const entryHeadText = (
  var pixel:array<vec2i,${rows}>;var place:array<vec2i,${rows}>;
  var inner:array<bool,${rows}>;var writes:array<bool,${rows}>;
  var word:array<u32,${rows}>;var composed:array<vec3f,${rows}>;var layers:array<vec4f,${rows}>;var opaque:array<vec3f,${rows}>;
- var closest:array<vec2i,${rows}>;var back:array<vec2f,${rows}>;var astray:array<${F},${rows}>;var nearMoves:array<bool,${rows}>;
+ var closest:array<vec2i,${rows}>;var back:array<vec2f,${rows}>;var astray:array<${F},${rows}>;var nearMoves:array<bool,${rows}>;var moves:PxW2;
  var relax:array<${F},${rows}>;var phased:array<bool,${rows}>;var settled:array<bool,${rows}>;`
 
 /** Each texel of the tile loaded once, a grid texel's quad pooled (`analysisGridWgsl.ts`): the
  *  translucency at the quad's centre, by one bilinear tap, or through the size it was drawn at
  *  (`layersAt`). */
-const loadText = (rows: LaneRows, reduced: boolean, { F, cast }: RejectionTypes) => {
+const loadText = (rows: LaneRows, reduced: boolean, { F, V2, cast }: RejectionTypes) => {
   const tile = REJECT_SHADING_TILE
   const overscan = REJECT_SHADING_OVERSCAN
   return ` for(var r=0;r<${rows};r++){
@@ -479,6 +490,7 @@ const loadText = (rows: LaneRows, reduced: boolean, { F, cast }: RejectionTypes)
   let followed=followedVector(closest[r]);
   back[r]=historyPlace(c,followed.vector);
   nearMoves[r]=nearerMoves(word[r],followed.vector);
+  moves[r]=${cast(V2, 'pixelVelocity(followed.vector)')};
   if(view.layers.x!=0.0&&followed.astray&&!isAnimated(word[r])){astray[r]=${cast(F, 'translucencyRatio(composed[r],lay)')};}
   phased[r]=standsStill(word[r],followed,c,lay);
   // A still quad that holds still thin geometry seen within the jitter's last cycle
@@ -488,6 +500,21 @@ const loadText = (rows: LaneRows, reduced: boolean, { F, cast }: RejectionTypes)
  }
  // @cut load keep: if(f32(composed[0].x)+f32(composed[1].y)+f32(composed[${Math.min(2, rows - 1)}].z)+f32(composed[${Math.min(3, rows - 1)}].x)+f32(layers[0].w)+f32(word[0])+f32(word[1])+f32(word[${Math.min(2, rows - 1)}])+f32(word[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(1.0));}`
 }
+
+/** The edges of the objects that move, told from the motion around each texel. */
+const movingEdgesText = (
+  rows: LaneRows,
+) => ` // Where an object moves apart from what lies beside it (\`movesApart\`), its edge moves: the history
+ // there is held to its box as beside a depth edge that moves (\`keptEdge\`). The mark of a depth edge
+ // tells only the texel that took a nearer texel's motion, and under water, whose depth is its
+ // surface's, none is marked: the bed a stone left kept the stone's colour past its box, a trail
+ // (#1774). A still image (\`view.layers.z\` 0) has none.
+ if(view.layers.z!=0.0){
+  let around=minMax3x3W2(moves);
+  for(var r=0;r<${rows};r++){
+   nearMoves[r]=nearMoves[r]||movesApart(vec2f(moves[r]),vec2f(around.lo[r]),vec2f(around.hi[r]));
+  }
+ }`
 
 /** The thin geometry's relaxation, where the detection runs and some texel has one. */
 const relaxationText = (
@@ -721,6 +748,7 @@ const entryText = (rows: LaneRows, t: RejectionTypes, wave: Wave | undefined, re
   [
     entryHeadText(rows, t, wave),
     loadText(rows, reduced, t),
+    movingEdgesText(rows),
     relaxationText(rows, t),
     flickerReadText(rows),
     historiesText(rows, t),
