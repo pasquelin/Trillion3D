@@ -118,6 +118,35 @@ test('a node given to another parent of its world is told moved once, at the pos
   sameNodes(entered, [])
 })
 
+// Mutants: `attach` keeps every node silent, red; a nested one ends the silence of the first, red.
+test('an object an overridden `add` moves while another is attached is told moved', () => {
+  const told: Object3D[] = [],
+    scene = new Object3D(),
+    from = new Object3D(),
+    child = new Object3D(),
+    other = new Object3D(),
+    third = new Object3D()
+  class Shelf extends Object3D {
+    override add(...objects: Object3D[]) {
+      if (objects[0] === child) {
+        from.add(other)
+        from.attach(third)
+        told.length = 0
+        scene.add(other)
+      }
+      return super.add(...objects)
+    }
+  }
+  const shelf = new Shelf()
+  scene.add(from, shelf, other, third)
+  from.add(child)
+  const { world } = link()
+  world.pose = (node) => told.push(node)
+  scene.traverse((node) => (node._link = world))
+  shelf.attach(child)
+  sameNodes(told, [other, child])
+})
+
 test('visible traversal skips hidden subtrees while regular traversal and copy keep them', () => {
   const root = new Object3D(),
     hidden = new Object3D(),
