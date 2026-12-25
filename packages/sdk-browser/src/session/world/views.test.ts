@@ -21,10 +21,22 @@ const worldGuides = createGuideSet(),
 
 /** A session whose engine makes views that record what they draw. */
 function session() {
-  const made: { rect?: unknown; drawn: number; scale?: unknown; released: boolean }[] = []
+  const made: {
+    rect?: unknown
+    scheduled?: boolean
+    drawn: number
+    scale?: unknown
+    released: boolean
+  }[] = []
   const engine = {
-    async addView(options: { rect?: unknown }) {
-      const record = { rect: options.rect, drawn: 0, scale: undefined as unknown, released: false }
+    async addView(options: { rect?: unknown; scheduled?: boolean }) {
+      const record = {
+        rect: options.rect,
+        scheduled: options.scheduled,
+        drawn: 0,
+        scale: undefined as unknown,
+        released: false,
+      }
       made.push(record)
       const metrics = {} as ViewFrameMetrics
       return {
@@ -102,6 +114,11 @@ test('views are made in the open session, drawn after the main image, their metr
   views.attach(world)
   await settle()
   assert.equal(made.length, 2)
+  // Mutant: `scheduled` left out, red: a view drawn rarely would be let go between two of its images (#1773).
+  assert.deepEqual(
+    made.map((view) => view.scheduled),
+    [true, true],
+  )
   assert.deepEqual(made[1].rect, { x: 100, y: 0, width: 100, height: 100 }, 'canvas pixels')
   assert.ok(asked > 0, 'a frame asked once made')
   const seen: number[] = []
