@@ -32,11 +32,10 @@ fn waterBed(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,gra
   uv1=uv0+met.offset;
   toward=met.toward;
  }
- let weightsMoved=moved.weights*moved.mask;
- let useMoved=any(moved.weights!=vec4f(0.0));
+ let useMoved=moved.found;
  let behindDepth=select(pixel.depth,moved.depth,useMoved);
  let behindUv=select(uv0,uv1,useMoved);
- let behindWeights=select(pixel.weights*pixel.mask,weightsMoved,useMoved);
+ let behindWeights=select(pixel.weights,moved.weights,useMoved);
  // The water's path along the way to what was read: the eye's own where the moved read found nothing.
  let onward=select(straight,max(dot(water.depthRow.xyz,normalize(toward)),WATER_SLANT),useMoved);
  let volumeDepth=max(0.0,behindDepth-surfaceDepth)/onward*WATER_CM;
