@@ -334,8 +334,6 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  let told=bitcast<f32>(entry.y);
  let met=(entry.y&1u)!=0u;
  let begin=reflectionMeshBegin(own.P,R,entry.y);
- // Where the field takes the ray up: the trace distance, not past the longest ray. A hit is looked for farther while the ray stands in the
- // field's band over its surface, where the field would not tell what stands on it from it.
  // The cell of the pixel at its depth along the view, centimetres, turned back from its device depth by the grid's terms, as the grid's
  // scatter cut its slices (\`msdfSliceSpan\`); a pane's is the opaque surface's behind it (\`reflectionPaneCell\`).
  var cell=0u;
@@ -348,6 +346,8 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  }else{
   cell=msdfCellIndex(vec2u(coord),viewDepthCmOfDevice(msdf.depth,own.z));
  }
+ // Where the field takes the ray up: the trace distance, not past the longest ray. A hit is looked for farther while the ray stands in the
+ // field's band over its surface, where the field would not tell what stands on it from it.
  let handover=reflectionMeshHandover(listed);
  // The pixel's distance from the eye (centimetres), the view's own (its depth under an orthographic view).
  let eye=100.0*viewEyeDistance(own.P);
