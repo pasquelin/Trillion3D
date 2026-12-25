@@ -40,3 +40,17 @@ for (const [how, shot, whole, all] of [
     assert.ok(got.all <= all, `${got.all} reads a pixel`)
     assert.ok(got.most <= 21, `${got.most} reads for one pixel`)
   })
+
+test('a long way under deep water meets a pole where a finer one does, within a pixel on the mean', () => {
+  const shot: Shot = { ...BANK, depth: 2.2, pole: { ...POLE, z: -4.5 } }
+  const finest = { thinWaterRefractionReads: 64, thinWaterRefractionStride: 1 }
+  let [off, count] = [0, 0]
+  for (let y = 351; y < 374; y += 2) {
+    const at = [520.5 / VIEW[0], y / VIEW[1]],
+      [got, fine] = [seen({ ...shot, at }), seen({ ...shot, at, settings: finest })]
+    assert.equal(got.pole, 1, `the row ${y} shows the pole`)
+    off += Math.hypot(got.got[0]! - fine.got[0]!, got.got[1]! - fine.got[1]!)
+    count++
+  }
+  assert.ok(off / count < 1, `${off / count} pixels away on the mean`)
+})
