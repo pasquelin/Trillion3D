@@ -10,6 +10,7 @@ import { createTransparentTable } from './transparent/table.ts'
 import type { BlendCopy } from '../geometry/cluster/blendCopyContract.ts'
 import { renumberHeld, renumberingOf } from '../placement/ranks/rankMap.ts'
 import { followItemRanks, followDrawnItems, holdItemRanks } from './itemRanks.ts'
+import { IDLE_KEEP_IMAGES } from '../gpu/core/idleKeep.ts'
 import * as G from '../scene/host/graph/graph.fixture.ts'
 import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
@@ -70,11 +71,15 @@ function retiredPass(held: Record<string, string>) {
   for (const [field, name] of Object.entries(held))
     Object.assign(blendState, { [field]: { destroy: () => void destroyed.push(name) } })
   const vis = { mapLayer: new Map(), dataLayer: new Map(), materialTable: createMaterialTable() }
-  const run = { gate: { movedInPlace() {} } }
+  const run = { gate: { movedInPlace() {} }, frame: 7 }
   const layout = { clusters: { infoEpoch: 0 } }
   return {
     blendState,
     destroyed,
+    /** `count` images entered, the first the next one. */
+    enter(count: number) {
+      for (let at = 0; at < count; at++, run.frame++) followDrawnItems(this.rt, {} as GPUDevice)
+    },
     rt: { blendState, gpu: { device: {} }, vis, run, layout } as never,
   }
 }
@@ -102,22 +107,41 @@ test('a compaction that keeps parked items alone lets the scene buffers go until
 
 // Every transparent of a round taken away leaves its items retired, their ranks held till a
 // compaction: the scene buffers stayed held for them, a whole set no image draws (#1679).
-test('the scene buffers are let go once every item standing is retired, and mounted again for none still retired', () => {
-  const { blendState, destroyed, rt } = retiredPass({ itemBuffer: 'items', viewBuffer: 'view' })
-  followDrawnItems(rt, {} as GPUDevice)
+test('the scene buffers are let go once every item standing stayed retired for the images a resource is kept, and mounted again for none still retired', () => {
+  const pass = retiredPass({ itemBuffer: 'items', viewBuffer: 'view' })
+  const { blendState, destroyed } = pass
+  pass.enter(IDLE_KEEP_IMAGES)
+  assert.deepEqual(destroyed, [], 'kept a short pause')
+  pass.enter(1)
   assert.deepEqual(destroyed.sort(), ['items', 'view'])
   // What the programs are compiled for reads the retired item still: built for none, its move back held an image on a compile.
   assert.equal(blendState.responsive, true)
   assert.equal(blendState.parkedUnmounted, true)
   // Nothing more while none is drawn.
-  followDrawnItems(rt, {} as GPUDevice)
+  pass.enter(2 * IDLE_KEEP_IMAGES)
   assert.deepEqual(destroyed.length, 2)
 })
 
-// The page's one water removed: its buffers let go at the next image, then a compaction takes the item out of the list (#1679).
+// The one transparent's material turned opaque and back in a loop: each turn made the pass's buffers again, which develop kept (#1679).
+test('an item that goes opaque and back keeps every scene buffer, however often', () => {
+  const pass = retiredPass({ itemBuffer: 'items', viewBuffer: 'view' })
+  const { blendState, destroyed } = pass
+  const { itemBuffer } = blendState
+  for (let turn = 0; turn < 6; turn++) {
+    blendState.retiredItems = 1
+    pass.enter(IDLE_KEEP_IMAGES / 2)
+    blendState.retiredItems = 0
+    pass.enter(1)
+  }
+  assert.deepEqual([destroyed, blendState.itemBuffer === itemBuffer], [[], true])
+})
+
+// The page's one water removed: its buffers let go after a pause, then a compaction takes the item out of the list (#1679).
 test('a compaction that empties the pass once its buffers are let go lets the lists of what it drew go too', () => {
-  const { blendState, rt } = retiredPass({ itemBuffer: 'items' })
-  followDrawnItems(rt, {} as GPUDevice)
+  const pass = retiredPass({ itemBuffer: 'items' })
+  const { blendState, rt } = pass
+  pass.enter(IDLE_KEEP_IMAGES + 1)
+  assert.equal(blendState.itemBuffer, undefined)
   blendState.waterItems.push(blendState.blendGpu[0])
   blendState.blendGpu.length = 0
   blendState.retiredItems = 0

@@ -13,6 +13,7 @@
  * compaction.
  */
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { idleTooLong } from '../gpu/core/idleKeep.ts'
 import type { BlendCopy } from '../geometry/cluster/blendCopyContract.ts'
 import {
   compactList,
@@ -84,6 +85,7 @@ function letSceneGo(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { blendState } = rt
   disposeBlendResources(blendState)
   blendState.parkedUnmounted = blendState.blendGpu.length > 0
+  blendState.undrawnSince = undefined
   refreshBlendScene(rt, device)
 }
 
@@ -99,12 +101,17 @@ export function followItemRanks(rt: WebgpuPagesRuntime, items: Renumbering) {
   letSceneGo(rt, device)
 }
 
-/** At an image's entry: the scene buffers let go once every item standing is retired — removed or
- *  parked, none drawn, their ranks held till a compaction —, as a compaction that keeps such items
- *  alone lets them go (`followItemRanks`), and mounted again over every item once one is drawn again. */
+/** At an image's entry: the scene buffers let go once every item standing stayed retired — removed or
+ *  parked, none drawn, their ranks held till a compaction — for the images a resource is kept (`idleTooLong`:
+ *  one that goes opaque and back remakes nothing), as a compaction that keeps such items
+ *  alone lets them go at once (`followItemRanks`), and mounted again over every item once one is drawn again. */
 export function followDrawnItems(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { blendState } = rt
-  const drawn = drawnBlendItems(blendState) > 0
-  if (blendState.itemBuffer && !drawn && blendState.blendGpu.length) return letSceneGo(rt, device)
-  if (blendState.parkedUnmounted && drawn) mountBlendResources(rt, device)
+  if (drawnBlendItems(blendState) > 0) {
+    blendState.undrawnSince = undefined
+    if (blendState.parkedUnmounted) mountBlendResources(rt, device)
+  } else if (blendState.itemBuffer && blendState.blendGpu.length) {
+    const since = (blendState.undrawnSince ??= rt.run.frame)
+    if (idleTooLong(rt.run.frame, since)) letSceneGo(rt, device)
+  }
 }
