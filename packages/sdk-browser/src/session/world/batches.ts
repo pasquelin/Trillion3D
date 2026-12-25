@@ -164,10 +164,6 @@ export function createWorldBatches(
       get emptied() {
         return state.emptied.size > 0
       },
-      /** Rows taken, freed or reallocated so far (`SceneLink.seatEpoch`). */
-      get rowChanges() {
-        return state.rowChanges
-      },
       /** Whether a mesh moves to a row that does not draw yet, drawn meanwhile from the one it holds. */
       get moving() {
         return state.next.size > 0
@@ -184,9 +180,15 @@ export function createWorldBatches(
   )
 }
 
-/** The joins of the batches handed to the session, as what waits for them reads them. */
-function batchJoins({ flights }: BatchState) {
+/** The joins of the batches handed to the session, as what waits for them reads them, and the count
+ *  of the rows' changes. */
+function batchJoins(state: BatchState) {
+  const { flights } = state
   return {
+    /** Rows taken, freed or reallocated so far (`SceneLink.seatEpoch`). */
+    get rowChanges() {
+      return state.rowChanges
+    },
     /** Settles once the batches handed to the session have been taken or refused; none, nothing. */
     get flying() {
       return flights.flying
