@@ -41,7 +41,9 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
   onPartitionOutgrown?: () => void
   /** Asked when the session running cannot take content it was handed after its opening, in a
    *  step that ends after the hand-over (a cut the device refuses): `what` the content, `reason`
-   *  the limit. The session goes on with the cut it runs; the owner says it by name. */
+   *  the limit. The session goes on with the cut it runs; the owner says it by name. What it throws
+   *  stops no step of the engine: it is said on the console and reported to the page as an uncaught
+   *  error is (`reportError`). */
   onContentRefused?: (what: string, reason: string) => void
   /** @internal The nodes a page names as the engine's roots name them, a loaded model one
    *  placement at a time (`PlacedTargets`): set by the world. */
