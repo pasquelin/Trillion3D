@@ -13,7 +13,7 @@ import type { AirShape } from './shape.ts'
  * drawn on, from the eye (an orthographic view's pixel: its own point, `airRay`) to the surface's depth (`cloudHaze`: the same march, its samples jittered
  * by the blue noise of the pixel, the air's lights shaded by the shadow maps and the clouds), and
  * lays the light it scatters over the pixel, what is under it kept by the air's transmittance: the
- * pass draws premultiplied, an alpha of the transmittance. A pixel no surface was drawn on is left
+ * pass draws premultiplied, an alpha of the haze's coverage, one minus the transmittance. A pixel no surface was drawn on is left
  * (the sky draws it, `skyWgsl.ts`), but where the thin water was shaded since (`frame.hidden.z`): its depth tells it. The translucent surfaces keep reading the volume.
  */
 const opaqueHazeAir = (shape: AirShape): AirBindings => ({
@@ -42,7 +42,7 @@ export const opaqueHazeProgram = (shape: AirShape) =>
  let reach=airUnproject(ndc,depth)-begin;
  let ray=airRayOf(begin,normalize(reach));
  let haze=cloudHaze(ray.origin,ray.dir,length(reach)*0.001,blueNoiseScalar(vec2u(pixel.xy),frame.index.x));
- return vec4f(preExposed(haze.rgb)*select(1.0,0.0,frame.hidden.y!=0.0),haze.a);
+ return vec4f(preExposed(haze.rgb)*select(1.0,0.0,frame.hidden.y!=0.0),1.0-haze.a);
 }`,
     [CLOUD_HAZE_WGSL, AIR_RAY_WGSL, preExposedWgsl('frame.preExposure.x'), FULLSCREEN_VERTEX],
     shape,
