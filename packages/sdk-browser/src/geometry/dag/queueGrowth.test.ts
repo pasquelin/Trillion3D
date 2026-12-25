@@ -8,6 +8,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { tablesHeld } from './queueGrowth.ts'
 import { createDagRuntimeState } from './runtime/runtimeState.ts'
+import { askVisibleCap } from './visible/visibleGrowth.ts'
+import { selectionTables } from './runtime/runtimeFace.ts'
+import { voidCuts, type DagRun } from './runtime/runtimeOps.ts'
 import type { DagResources } from './resources.ts'
 
 /** The visible list asked to grow, on a device whose limits throw `failure` as it reads them. */
@@ -59,4 +62,41 @@ test('a growth that throws while nothing drains is no unhandled rejection, and a
     process.off('unhandledRejection', tell)
   }
   await assert.rejects(state.pending, failure, 'a drain takes the failure')
+})
+
+// What a session's first image reads of its cut's list of visible clusters (`firstImageWaits.ts`, #1745). Mutants: `makingVisible`
+// unread, or kept past the growth; the flags laid out anew counted; each red.
+test('the cut says the list asked of it till it is made or refused, a second readback meanwhile too', async () => {
+  const { resources, state } = throwingGrowth(new Error('refused'))
+  const tables = {
+    packed: { pageCount: 8 },
+    listCaps: { visible: 8 },
+    frames: { rows: {}, worlds: {}, previous: { table: {} } },
+    workLayout: {},
+  }
+  const run = { resources: Object.assign(resources, tables), state } as unknown as DagRun
+  const face = selectionTables(run)
+  assert.equal(face.visibleAsked, 8, 'asked')
+  tablesHeld(resources, state)
+  assert.equal(face.visibleAsked, 8, 'made beside the one in place')
+  // A readback of a cut made meanwhile, on the list in place, asks the same again.
+  state.growVisible = 8
+  await assert.rejects(state.pending)
+  // The next readback asks again: a size the device refused is asked no more.
+  askVisibleCap(resources, state, 6)
+  const wanted = face.visibleAsked
+  assert.ok(wanted > 0)
+  state.refusedVisible = wanted
+  askVisibleCap(resources, state, 6)
+  assert.equal(face.visibleAsked, 0, 'refused: the list in place is kept')
+  state.growVisible = wanted
+  Object.assign(resources, { visibleCap: wanted })
+  assert.equal(face.visibleAsked > face.visibleCap, false, 'in place: nothing more is asked')
+  state.growVisible = 0
+  state.growing = Promise.resolve()
+  assert.equal(face.visibleAsked, 0, 'other tables made again ask no list')
+  state.last = {} as NonNullable<typeof state.last>
+  assert.equal(face.unread, false)
+  voidCuts(state, true)
+  assert.equal(face.unread, true, 'the roots changed: none read yet')
 })
