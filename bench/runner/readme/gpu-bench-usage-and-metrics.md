@@ -30,8 +30,8 @@ adds each engine area's CPU per image. Each run plays `--repeat` fresh processes
 <checkout>` measures another clean checkout, as it is on disk; `--engine <commit>` (any word that is
 no directory: a hash, a branch, `HEAD~2`) measures a commit of this repository while sessions write
 in the checkout: its packages, the physics library's at the commit it pins among them, the bench's
-kit and the scale laws' world are exported out of git (`git archive`, no checkout made, `bench/dawn/page/engineRoot.ts` `benchEngine`, the one exporter the
-site play shares) into `.mesure/engine/<pid>-<ref>/` (the ref as named, `HEAD~2` as `HEAD-2`),
+kit and the scale laws' world are exported out of git (`git archive`, no checkout made,
+`bench/dawn/page/engineRoot.ts` `benchEngine`, the one exporter the site play shares) into `.mesure/engine/<pid>-<ref>/` (the ref as named, `HEAD~2` as `HEAD-2`),
 which every play of the run reads and no one writes, removed when the run ends, a failure or a
 catchable signal included; a run killed outright (SIGKILL, as a bound kills its group) leaves it,
 and the next run with a commit sweeps every export whose process is no live bench
@@ -43,8 +43,11 @@ side of an A/B plays a bench scene from its own tree (a commit's export), and a 
 checked unchanged around every play (`BENCH_INPUT_MOVED`, `bench/dawn/runs/runInputs.ts`); the
 report says the page, its commit and digest, and the scenario's source (`What the plays read`).
 The library is read in whichever worktree here holds that commit; where none does, the run stops
-before its first play with the command that brings it (`submodulesOf`). A play whose physics failed
-says so under its report's `Errors`, each side of an A/B by its letter.
+before its first play with the command that brings it (`submodulesOf`), as it does on a checkout whose
+submodule is empty. A play whose physics failed says so under its report's `Errors`, with whether
+the simulation still runs, and the run ends with code 1: `--dissect` too, and an A/B of two engines
+or two overrides, which names the side by its letter and gives no verdict. `--ab <setting>`, one play
+of one engine, names no side.
 What the export does not hold is read from the checkout: `node_modules` by walking up from
 `.mesure/`; a bench scene's models and their caches (`tests/fixtures/scenes`, built by `pnpm run
 compile:caches`, never in git) through a link, so a scene plays the checkout's caches; the bench's

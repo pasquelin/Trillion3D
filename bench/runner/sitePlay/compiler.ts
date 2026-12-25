@@ -61,12 +61,12 @@ function blobsAt(repository: string, commit: string, paths: readonly string[]) {
  *  own tree holds those files, from before they were a submodule's. */
 const libraryAt = (repository: string, commit: string) =>
   submodulesOf(repository, commit, [PHYSICS_LIBRARY]).find(({ path }) => path === PHYSICS_LIBRARY)
+type Library = ReturnType<typeof libraryAt>
 
-/** The blobs of `paths` at `commit` in `repository`, those of the physics library read in its own
+/** The blobs of `paths` at `commit` in `repository`, those of the physics `library` read in its own
  *  repository at the commit pinned: null where no checkout here holds it. */
-function sourcesAt(repository: string, commit: string, paths: readonly string[]) {
+function sourcesAt(repository: string, commit: string, library: Library, paths: readonly string[]) {
   const blobs = blobsAt(repository, commit, paths)
-  const library = libraryAt(repository, commit)
   if (!library?.folder) return blobs
   const inner = `${PHYSICS_LIBRARY}/`
   const held = paths.flatMap((path, at) => (path.startsWith(inner) ? [at] : []))
@@ -79,9 +79,8 @@ function sourcesAt(repository: string, commit: string, paths: readonly string[])
   return blobs
 }
 
-/** The physics engine's commit that `commit` pins in `repository`, through the physics library. */
-function joltAt(repository: string, commit: string) {
-  const library = libraryAt(repository, commit)
+/** The physics engine's commit that `commit` pins in `repository`, through the physics `library`. */
+function joltAt(repository: string, commit: string, library: Library) {
   if (!library) return gitSays(repository, 'rev-parse', `${commit}:${JOLT}`)
   if (!library.folder) return null
   return gitSays(library.folder, 'rev-parse', `${library.pin}:JoltPhysics`)
@@ -105,15 +104,19 @@ export function engineSources(
     return {
       where: root,
       read: (paths) => paths.map((path) => fileOrNull(join(root, path))),
-      jolt: repositoryRoot(jolt) ? gitSays(jolt, 'rev-parse', 'HEAD') : joltAt(root, 'HEAD'),
+      jolt: repositoryRoot(jolt)
+        ? gitSays(jolt, 'rev-parse', 'HEAD')
+        : joltAt(root, 'HEAD', libraryAt(root, 'HEAD')),
     }
   }
-  if (commit)
+  if (commit) {
+    const library = libraryAt(repository, commit)
     return {
       where: `${repository} at ${commit}`,
-      read: (paths) => sourcesAt(repository, commit, paths),
-      jolt: joltAt(repository, commit),
+      read: (paths) => sourcesAt(repository, commit, library, paths),
+      jolt: joltAt(repository, commit, library),
     }
+  }
   return {
     where: `${root}, which git cannot read`,
     read: (paths) => paths.map(() => null),

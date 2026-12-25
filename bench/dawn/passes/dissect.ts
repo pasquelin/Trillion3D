@@ -16,6 +16,7 @@ import { stamp, type BenchOptions } from '../runs/options.ts'
 import type { BenchPlay } from '../runs/play.ts'
 import type { Scenario } from '../runs/scenario.ts'
 import { playChild } from '../runs/playChild.ts'
+import { errorLines } from '../report/reportText.ts'
 import { passKey } from '../report/summary.ts'
 
 /** The tries a variant's play gets, and the wait between them: a play is a fresh process that reads
@@ -219,6 +220,7 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
       quality: {},
       scale: null,
     })
+    const plays = [listing]
     const quality = listedQuality(listing)
     if (quality.BENCH_QUALITY_GROUPS)
       console.error(`dissect: the plays after it at its levels, ${quality.BENCH_QUALITY_GROUPS}`)
@@ -243,8 +245,8 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
       )
     }
     const { hash, cuts } = cutModule(modules, pass, options.dissectCut)
-    const run = (cut: string | null) =>
-      playVariant(
+    const run = async (cut: string | null) => {
+      const play = await playVariant(
         options,
         scenario,
         { pass, hash, cut },
@@ -252,6 +254,9 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
         { listing: false, quality, scale },
         cut === null ? VARIANT_TRIES : CUT_TRIES,
       )
+      plays.push(play)
+      return play
+    }
     const variants: Variant[] = []
     // Each play's numbers said as it ends: a run stopped before its report keeps what it measured.
     const keep = (variant: Variant) => {
@@ -280,16 +285,29 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
       throw new Error(`BENCH_DISSECT: no cut of "${pass}" played (${failed.join(', ')})`)
     const result = stepsOf(kept, variants)
     const stem = join(out, `${stamp()}-dissect-${pass.replace(/\W+/g, '-')}`)
-    writeFileSync(`${stem}.md`, dissectText(pass, segment.name, result, variants, failed))
+    // What its plays failed: the times of a scene without its physics are not the scene's.
+    const errors = [...new Set(plays.flatMap((play) => play.errors))]
+    const report = dissectText(pass, segment.name, result, variants, failed)
+    const text = [report, ...errorLines(errors)].join('\n')
+    writeFileSync(`${stem}.md`, text)
     writeFileSync(
       `${stem}.json`,
       JSON.stringify(
-        { pass, segment: segment.name, module: hash, cuts: kept, failed, ...result, variants },
+        {
+          pass,
+          segment: segment.name,
+          module: hash,
+          cuts: kept,
+          failed,
+          errors,
+          ...result,
+          variants,
+        },
         null,
         1,
       ),
     )
-    return { stem, text: dissectText(pass, segment.name, result, variants, failed) }
+    return { stem, text, errors }
   } finally {
     rmSync(scenario, { force: true })
   }

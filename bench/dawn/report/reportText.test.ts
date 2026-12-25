@@ -9,7 +9,7 @@ import { sampleOf } from '../capture/imageNumbers.ts'
 import type { Counts } from '../capture/captureGpu.ts'
 import type { BenchPlay } from '../runs/play.ts'
 import { mergePlays, type BenchReport } from './merge.ts'
-import { errorLines, reportText, sideErrorLines } from './reportText.ts'
+import { errorLines, reportText, sideErrors } from './reportText.ts'
 import { segmentDetail } from './segmentText.ts'
 import { passTimes, roundNumbers } from './summary.ts'
 
@@ -249,6 +249,6 @@ test("a report says each error of its plays once, an A/B's by its side, and none
   const failed = 'physics failed: PHYSICS_FAILED Cannot find module'
   assert.deepEqual(errorLines([failed, failed]), ['## Errors', '', `- ${failed}`, ''])
   const sides = { a: [{ errors: [failed] }, { errors: [failed] }], b: [{ errors: [] }] }
-  assert.deepEqual(sideErrorLines(sides), ['## Errors', '', `- A: ${failed}`, ''])
+  assert.deepEqual(sideErrors(sides), [`A: ${failed}`])
   assert.deepEqual(errorLines([]), ['## Errors', '', 'None.', ''])
 })

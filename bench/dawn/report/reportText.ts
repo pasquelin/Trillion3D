@@ -7,6 +7,7 @@ import { MIB } from '../../../packages/math/src/constants.ts'
 import { sum } from '../../../packages/math/src/scalar/quantile.ts'
 import { REFRESH_MS } from '../capture/frames.ts'
 import type { BenchReport } from './merge.ts'
+import type { BenchPlay } from '../runs/play.ts'
 import { insightsText, type Insights } from './insights.ts'
 import { segmentDetail } from './segmentText.ts'
 import type { Spread } from './summary.ts'
@@ -27,20 +28,18 @@ const drawnScene = (census: Record<string, number> | undefined) =>
 export const ms = (value: number | null | undefined, digits = 2) =>
   value === null || value === undefined || !Number.isFinite(value) ? '—' : value.toFixed(digits)
 const range = (s: Spread | null) => (s ? `${ms(s.median)} (${ms(s.min)}–${ms(s.max)})` : '—')
-/** A report's errors, its plays': the GPU's and a failed physics', each said once. */
+/** The section of a report's `errors`, its plays': the GPU's and a failed physics'. */
 export const errorLines = (errors: readonly string[]) => [
   '## Errors',
   '',
   ...(errors.length ? [...new Set(errors)].map((error) => `- ${error}`) : ['None.']),
   '',
 ]
-/** The errors of an A/B's sides, each error named by its side. */
-export const sideErrorLines = (
-  sides: Record<'a' | 'b', readonly { errors: readonly string[] }[]>,
-) =>
-  errorLines(
-    (['a', 'b'] as const).flatMap((side) =>
-      sides[side].flatMap(({ errors }) => errors.map((error) => `${side.toUpperCase()}: ${error}`)),
+/** The errors of an A/B's `plays`, each named by its side, said once a side. */
+export const sideErrors = (plays: Record<'a' | 'b', readonly Pick<BenchPlay, 'errors'>[]>) =>
+  (['a', 'b'] as const).flatMap((side) =>
+    [...new Set(plays[side].flatMap(({ errors }) => errors))].map(
+      (error) => `${side.toUpperCase()}: ${error}`,
     ),
   )
 /** Bytes as mebibytes, `digits` decimals. */
