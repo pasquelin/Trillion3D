@@ -390,7 +390,7 @@ const updateWeightsText = ({ p, placed }: UpdateText) => {
   const align = (d2: string) =>
     placed ? `taaAlignmentTold${S}(${d2},told.z!=0.0)` : `taaAlignment${S}(${d2})`
   return ` let shiftShare=select(saturate(1.0-lowFrequency*4.0),1.0,restarts);
- ppco+=vec2f(${V2}(decodeAntiAliasOffset(antiAliased.x))*shiftShare);${placed ? `\n let told=placeOf(textureLoad(place,at,0).xyz);ppco-=told.xy;let bent=any(told.xy!=vec2f(0.0));\n let slope=select(ratioP,min(ratioP,${F}(${TOLD_SLOPE})),bent);` : ''}
+ ppco+=vec2f(${V2}(decodeAntiAliasOffset(antiAliased.x))*shiftShare);${placed ? `\n let told=shownPlace(at);ppco-=told.xy;let bent=any(told.xy!=vec2f(0.0));\n let slope=select(ratioP,min(ratioP,${F}(${TOLD_SLOPE})),bent);` : ''}
  let k=clampTexel(vec2i(ppco));
  let ko=${V2}(ppco-(floor(ppco)+0.5));
  let d2=dot(ko,ko);

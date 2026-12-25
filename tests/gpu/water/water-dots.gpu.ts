@@ -12,7 +12,7 @@
 // every stone is there. A third world has its stones move by themselves under still water, held to the same bound of dots.
 //
 // Dots an image, before the bed's history was followed, then now: ripples 656 and 15 (38 allowed), stones that swim 1354 and 94 (298),
-// still water 594 and 51 (94). Three causes were left once the history followed the bed. A pixel no sample fell on lost its history as
+// still water 594 and 49 (87). Three causes were left once the history followed the bed. A pixel no sample fell on lost its history as
 // soon as it slid (`filterWeights.test.ts`); the dry bank, whose finest detail that cure would blur, keeps `develop`'s weight. The bed a stone left kept the stone's colour, a trail (`moverTrail.test.ts`).
 // And each pixel under still water has its samples at places of its own, too few a cycle for the kernel (`bentBed.test.ts`). Between four
 // texels an edge of still water shows twice, a rendered pixel apart, at places no jitter moves; so level water
@@ -30,12 +30,14 @@ import type { Shown } from './waterTargetSizePage.ts'
 /** The most places that alternate under the water, for one on the dry bank and beside: ripples bend straight edges, and show more of them. */
 const MORE = 1.5
 const BESIDE = 20
-/** The dots of the dry bank the places allowed under the water are counted from at the most, by world: the fewest a version of this scene
- *  showed there, so a bank that shows more allows the water no more. */
-const COUNTED = { rippled: 12.1, still: 49.8, swum: 185.7 } as const
-/** The dots `develop` shows on the dry bank, by world (`b2f24eb67e`), and the most this bank may show for one: what the water is given
- *  takes nothing from what lies dry. Runs of one version differ by a fifth. */
-const DRY = { rippled: 54.1, still: 45.7, swum: 347.2 } as const
+/** The dry bank's dots, by world: the fewest a version of this scene showed (`fewest`), which the places allowed under the water are counted
+ *  from at the most, so a bank that shows more allows the water no more; and `develop`'s (`develop`, `b2f24eb67e`), a fifth more of which
+ *  this bank may show, as runs of one version differ by it: what the water is given takes nothing from what lies dry. */
+const DRY = {
+  rippled: { fewest: 12.1, develop: 54.1 },
+  still: { fewest: 44.7, develop: 45.7 },
+  swum: { fewest: 185.7, develop: 347.2 },
+} as const
 const DRY_SPREAD = 1.2
 /** The most a pixel under still water may change an image over one of the dry bank, levels. */
 const SHIMMER = 0.05
@@ -83,12 +85,12 @@ test('the bed under rippled water is drawn with no more dots than the dry one, a
   // The two drawn at the display's own size are told, held to nothing: how near the bound any upscaled image could come.
   for (const { water, wet, dry } of images.filter(({ scale }) => scale < 1)) {
     assert.ok(
-      wet.dots <= MORE * Math.min(dry.dots, COUNTED[water]) + BESIDE,
+      wet.dots <= MORE * Math.min(dry.dots, DRY[water].fewest) + BESIDE,
       `${water}: ${wet.dots} places alternate under the water, ${dry.dots} on the dry bank`,
     )
     assert.ok(
-      dry.dots <= DRY_SPREAD * DRY[water],
-      `${water}: ${dry.dots} places alternate on the dry bank, ${DRY[water]} on develop`,
+      dry.dots <= DRY_SPREAD * DRY[water].develop,
+      `${water}: ${dry.dots} places alternate on the dry bank, ${DRY[water].develop} on develop`,
     )
   }
   assert.ok(

@@ -16,10 +16,11 @@ export const waterBedMoves = ({ rt, settings, prepass }: WaterFrame) =>
   !!rt.gpu.velocity?.measured &&
   waterBedFollowed(rt)
 
-/** Whether the water of this image reads its bed at the nearest texel of the scene's copy and says where (`waterNearest`): in an image
- *  drawn smaller than its display, once the temporal pass's update that takes a sample where it was read is compiled, the copy at the
- *  image's own size. Between four texels otherwise. */
+/** What the water of this image tells the temporal pass of its bed: 1 where it reads it at the nearest texel of the scene's copy and says
+ *  where (`waterNearest`), the copy at the image's own size; 2 where it reads between four texels of a smaller copy, and says that it
+ *  shows its bed alone; 0 nothing, where the image is not drawn smaller than its display or the update that takes a sample where it was
+ *  read is not compiled. */
 export const waterPlaced = (
   rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run'>,
   { factor }: Pick<WaterTargets, 'factor'>,
-) => factor === 1 && waterBedFollowed(rt) && rt.gpu.temporal!.places(rt.run.gate)
+) => (waterBedFollowed(rt) && rt.gpu.temporal!.places(rt.run.gate) ? (factor === 1 ? 1 : 2) : 0)
