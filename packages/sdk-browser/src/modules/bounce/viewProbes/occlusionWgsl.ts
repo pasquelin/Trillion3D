@@ -27,6 +27,7 @@ import {
   VIEW_PROBE_FORMATS as F,
   bindingTable,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 
 /** The occlusion's bindings: the image's normals and flags beside its depth, the occlusion written (as `F.occlusion` says; with the
  *  bent normal, `occlusionEntries` binds it as `F.bentOcclusion`). */
@@ -113,18 +114,18 @@ fn spHorizonCos(at:vec2f,P:vec3f,V:vec3f,depth:f32,invForeground:f32,low:f32,cur
  */
 const SP_HORIZON_LIGHT = wgslBlock(
   'SP_HORIZON_LIGHT',
-  [PI, fastAcos, SP_HIT_HISTORY, interleavedGradientNoise, makeFinite3],
-  `/** The colour of the last image at the sample: the light it lit it with, taken out of its pre-exposure, kept where the sample is in view of both images, the last image agrees with the depth
- *  it expects there (the history thickness of the light, widened or narrowed by the noise), and held to the most a sample adds. */
+  [PI, fastAcos, SP_HIT_HISTORY, interleavedGradientNoise, makeFinite3, VIEW_PRE_EXPOSED_WGSL],
+  `/** The colour of the last image at the sample: the light it lit it with, kept where the sample is in view of both images, the last image agrees with the depth
+ *  it expects there (the history thickness of the light, widened or narrowed by the noise), held to the most a sample adds in its own pre-exposed light (the unit of \`viewProbeNearBounceMaxRayIntensity\`), then taken out of that pre-exposure and put under this image's, as the probes keep every light. */
 fn spSampleColor(at:vec2f,Q:vec3f,z:f32)->vec3f{
  let noise=interleavedGradientNoise(at,f32(sp.frames.x%8u));
  let previous=spHitHistory(vec3f(at,z),Q,noise);
  if(!previous.kept){return vec3f(0.0);}
  if(spDeviceGap(spKeptDepth(previous.texel),previous.expected)>=sp.gi.w*mix(0.5,2.0,noise)){return vec3f(0.0);}
- var colour=max(makeFinite3(textureLoad(reflectionImage,previous.texel,0).rgb),vec3f(0.0))*reflectionView.radiance.w;
+ var colour=max(makeFinite3(textureLoad(reflectionImage,previous.texel,0).rgb),vec3f(0.0));
  let strongest=max(colour.x,max(colour.y,colour.z));
  if(strongest>sp.gi.z){colour*=sp.gi.z/strongest;}
- return colour;
+ return preExposed(colour*reflectionView.radiance.w);
 }
 fn spHorizonLight(at:vec2f,s:SpSurface,V:vec3f,depth:f32,invForeground:f32,fade:f32,lit:f32)->vec4f{
  if(any(at<=vec2f(0.0))||any(at>=vec2f(sp.size.xy))){return vec4f(0.0,0.0,0.0,lit);}

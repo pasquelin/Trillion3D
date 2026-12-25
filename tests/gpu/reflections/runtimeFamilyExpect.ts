@@ -1,31 +1,35 @@
 // What the family's floor must show (`runtimeFamilyCases.ts`): at each pixel of the grid the page read, the
-// floor point its primary ray meets, the lobe of its reflection — the engine's GGX lobe at the floor's
-// roughness, a deterministic many-sample reference over the exact geometry (`runtimeFamilyRays.ts`) —, weighed
-// by the split-sum term of the floor's reflectance and by the share of the lobe the rays answer
-// (`tracedShare`): the reflection target holds that share alone, the rest being the view probes' rough light.
+// floor point its primary ray meets, the mean of the lobe the engine traces there — its rays as the engine draws them
+// (`runtimeFamilyLobe.ts`), a deterministic many-sample reference over the exact geometry (`runtimeFamilyRays.ts`), each body bringing back its emission and the
+// light it sends back of what the others and the floor throw on it (`runtimeFamilyLight.ts`) —, times
+// the share of the lobe the rays answer (`tracedShare`): the reflection target holds that share alone, the rest being the view
+// probes' rough light, and holds it before any weight — the opaque resolve weighs it on the floor's reflectance after
+// (`bilateralEntries.ts`), so no Fresnel or split-sum term enters here.
 // A pixel is decided when it is floor alone and neither it
 // nor its four neighbours have their mirror ray end on another shape: the pixels on the edge of a reflected
 // shape are antialiased, which no ray answers whole.
-import { DEG2RAD, TAU } from '../../../packages/math/src/constants.ts'
+import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import type { Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'
-import { add, reflect, scale } from '../../../packages/math/src/vector/vectorTuple.fixture.ts'
+import { add, scale } from '../../../packages/math/src/vector/vectorTuple.fixture.ts'
 import { camera } from '../../../packages/sdk-browser/src/lighting/reflections/boxes.fixture.ts'
-import { halton } from '../../../packages/math/src/sequence/halton.ts'
 import { gridPixels, type FamilyCase, type Rgb } from './runtimeFamilyCases.ts'
-import { crossings, radiance } from './runtimeFamilyRays.ts'
+import { lobeDirections, tracedRoughness } from './runtimeFamilyLobe.ts'
+import { crossings } from './runtimeFamilyRays.ts'
+import { FLOOR_REACH, firstMet, radiance } from './runtimeFamilyLight.ts'
+import { lcgRandom, type Random } from '../../../packages/math/src/sequence/random.ts'
+import { halton } from '../../../packages/math/src/sequence/halton.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionResolve.ts'
 
 /**
- * The lobe's reference samples: the mean of the GGX lobe over this many directions, on every floor — the
+ * The lobe's reference samples: the mean of the traced lobe over this many directions, on every floor — the
  * engine samples every lobe, a mirror's draws within a fraction of a degree of its centre (`sampleWgsl.ts`),
  * its images and neighbours averaging them.
  */
 const LOBE_SAMPLES = 4096
 /** The error the proof declares: relative to the expected value, plus an absolute floor. */
 export const TOLERANCE = { relative: 0.25, absolute: 0.02 }
-const FLOOR_REACH = 30
 
 /**
  * The share of a lobe of roughness `rough` the engine's rays answer, by its rule (`reflectionTraceShare`, `reach.ts`) and its default
@@ -34,18 +38,41 @@ const FLOOR_REACH = 30
  * light, added by the opaque resolve: the reflection target the page reads never holds it.
  */
 export function tracedShare(rough: number) {
-  const { maxRoughness, roughnessFade, smoothBias } = defaultReflections()
-  const x = smoothBias > 0 ? clamp(rough / smoothBias, 0, 1) : 1
-  return clamp((maxRoughness - rough * x * x * (3 - 2 * x)) / roughnessFade, 0, 1)
+  const { maxRoughness, roughnessFade } = defaultReflections()
+  return clamp((maxRoughness - tracedRoughness(rough)) / roughnessFade, 0, 1)
 }
 
-/** The split-sum term `f0 · A + B` of the GGX lobe (a public analytic fit of it). */
-function splitSum(f0: number, rough: number, nov: number) {
-  const c0 = [-1, -0.0275, -0.572, 0.022],
-    c1 = [1, 0.0425, 1.04, -0.04]
-  const r = c0.map((v, k) => v * rough + c1[k])
-  const a004 = Math.min(r[0] * r[0], 2 ** (-9.28 * nov)) * r[0] + r[1]
-  return f0 * (-1.04 * a004 + r[2]) + 1.04 * a004 + r[3]
+/** Of the lobe's samples, one in this many, spread over the lobe, also draws the light the surfaces it meets send back of
+ *  what reaches them; every sample counts their emission. The emission is the light the target mostly holds and costs one
+ *  walk of the shapes; the light sent back costs a path some ten walks long, `SPLIT` rays at its first surface: drawn on
+ *  every sample, a case of forty shapes took some seventeen minutes, past its test's five. Weighed by the stride, the
+ *  estimate keeps its mean where the samples are picked apart from the lobe's draws: not every stride-th one, whose
+ *  Hammersley draws all lie within a sixteenth of a turn, nor by `random`, whose next draws a pick made by it leans. */
+export const REFLECTED_STRIDE = 16
+
+/** The mean radiance of the floor's traced lobe at `here` seen along `v`, over `count` of its rays: each ray's emission, and
+ *  one in `stride` of them the light each surface they meet sends back, `random` drawing it (`radiance`), weighed by `stride`;
+ *  a ray under the floor brings nothing back. */
+export function lobeMean(
+  c: FamilyCase,
+  here: Vec3,
+  v: Vec3,
+  count: number,
+  random: Random,
+  stride = REFLECTED_STRIDE,
+): Rgb {
+  const total: Rgb = [0, 0, 0]
+  let k = 0
+  for (const l of lobeDirections(c.floor.roughness, v, count)) {
+    if (l[1] <= 0) continue
+    const emitted = radiance(c, here, l, random, 0)
+    for (let m = 0; m < 3; m++) total[m] += emitted[m] / count
+    // Picked by the base-3 radical inverse of the sample's rank: spread over the lobe's base-2 draws, and apart from `random`.
+    if (halton(k++, 3) * stride >= 1) continue
+    const rgb = radiance(c, here, l, random)
+    for (let m = 0; m < 3; m++) total[m] += (stride * (rgb[m] - emitted[m])) / count
+  }
+  return total
 }
 
 type Decided = {
@@ -81,11 +108,13 @@ export function expectedFloor(
   // No ray past the bar: the target holds nothing of the lobe, which needs no sample.
   const share = tracedShare(rough),
     count = share > 0 ? lobeSamples : 0
+  // The draws of the reflected light, the case's own: the same case expects the same values at every run.
+  const random = lcgRandom(c.seed)
   const out: Decided[] = []
   for (const [index, [i, j]] of gridPixels(width, height).entries()) {
     const here = floorPoint(primary(i, j))
     if (!here) continue
-    const first = (p: Vec3, d: Vec3) => radiance(c, p, mirror(d)).first
+    const first = (p: Vec3, d: Vec3) => firstMet(c, p, mirror(d))
     const own = first(here, primary(i, j))
     let rim = false
     for (const [di, dj] of [
@@ -100,27 +129,10 @@ export function expectedFloor(
     }
     if (rim) continue
     const d = primary(i, j),
-      v: Vec3 = [-d[0], -d[1], -d[2]],
-      nov = v[1]
-    const alpha = Math.max(rough * rough, 1e-4)
-    const total: Rgb = [0, 0, 0]
-    for (let k = 0; k < count; k++) {
-      // The half vector of the lobe's D·cosθ, on a Hammersley set.
-      const u = (k + 0.5) / count
-      const cosT = Math.sqrt((1 - u) / (1 + (alpha * alpha - 1) * u)),
-        sinT = Math.sqrt(1 - cosT * cosT),
-        phi = TAU * halton(k, 2)
-      // The eye's direction mirrored about the half vector: the light's.
-      const l = reflect(scale(v, -1), [sinT * Math.cos(phi), cosT, sinT * Math.sin(phi)])
-      if (l[1] <= 0) continue
-      const { rgb } = radiance(c, here, l)
-      for (let m = 0; m < 3; m++) total[m] += rgb[m] / count
-    }
-    const f0 = c.floor.metal ? 1 : 0.04,
-      w = splitSum(f0, rough, nov)
+      v: Vec3 = [-d[0], -d[1], -d[2]]
     out.push({
       index,
-      expected: total.map((e) => e * w * share) as Rgb,
+      expected: lobeMean(c, here, v, count, random).map((e) => e * share) as Rgb,
       at: [i, j],
       hit: own,
       point: here,
@@ -149,6 +161,8 @@ export function judge(decided: Decided[], samples: number[], c?: FamilyCase) {
   // shown where nothing is (`spurious`), both nonzero but off (`energy`: `over` brighter, `under` darker).
   const kinds = { missing: 0, spurious: 0, over: 0, under: 0 }
   const byFirst: Record<string, [failed: number, decided: number]> = {}
+  // The same tallies by the shape met first: a shape the reflection loses whole fails all its pixels.
+  const byShape: Record<number, [failed: number, decided: number]> = {}
   let worst = {
     index: -1,
     got: [0, 0, 0] as Rgb,
@@ -174,6 +188,11 @@ export function judge(decided: Decided[], samples: number[], c?: FamilyCase) {
       else if (g > e) kinds.over++
       else kinds.under++
     }
+    if (hit >= 0) {
+      const tally = (byShape[hit] ??= [0, 0])
+      tally[0] += failed ? 1 : 0
+      tally[1]++
+    }
     for (const k of classesOf(c, hit)) {
       const tally = (byFirst[k] ??= [0, 0])
       tally[0] += failed ? 1 : 0
@@ -184,6 +203,7 @@ export function judge(decided: Decided[], samples: number[], c?: FamilyCase) {
   return {
     kinds,
     byFirst,
+    byShape,
     decided: decided.length,
     passed,
     rate: decided.length ? passed / decided.length : 1,

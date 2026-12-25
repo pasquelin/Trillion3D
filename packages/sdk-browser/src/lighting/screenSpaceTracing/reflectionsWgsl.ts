@@ -44,7 +44,7 @@ const reflectionMultiRayText = (
   if(roughness<0.1){L=reflect(-V,surface.N);}
   else{
    let H=outOfFrame(visibleGgxHalf(E,vec2f(a),tangentV),basis);
-   L=2.0*dot(V,H)*H-V;
+   L=ssAboveSurface(2.0*dot(V,H)*H-V,surface.N);
   }
   let ray=ssRayFromWorld(P,L,sceneDepth,sceneDepth,4.0,true);
   let marched=ssCast(ray,roughness,numSteps,stepOffset,1.0);
@@ -67,7 +67,7 @@ const reflectionGlossyText = (glossy: boolean, denoised: boolean) =>
 ${denoised ? '  E.y*=0.9;\n' : ''}
   let basis=frameAround(surface.N);
   let H=outOfFrame(visibleGgxHalf(E,vec2f(a),intoFrame(basis,V)),basis);
-  L=2.0*dot(V,H)*H-V;
+  L=ssAboveSurface(2.0*dot(V,H)*H-V,surface.N);
  }
 `
     : ''
@@ -138,6 +138,9 @@ const reflectionPixelWgsl = (code: number, denoised: boolean) =>
       FINITE_SENTINEL,
     ],
     `${denoised ? 'var<private> reflectionConfusion:f32=-1.0;\n' : ''}
+/** A ray's direction drawn from the lobe, held above the surface it leaves: one the half vector reflected under it (the eye at a
+ *  grazing angle) is mirrored back over the surface's plane, else it would meet that surface at its first steps and read its own colour. */
+fn ssAboveSurface(L:vec3f,N:vec3f)->vec3f{return L-2.0*min(dot(L,N),0.0)*N;}
 /** The reflection of the pixel pixel of the view: transparent black where the pixel casts no ray. */
 fn screenReflectionAt(pixel:vec2i)->vec4f{
 ${denoised ? ' reflectionConfusion=-1.0;\n' : ''} let surface=ssSurfaceAt(pixel);

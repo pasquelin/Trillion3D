@@ -2,7 +2,7 @@
 // it is held — a moving case moved and held again —, the reflection target the engine wrote read back at a
 // grid of its pixels, and the frames timed.
 import { proofCanvas } from '../../kit/device/renderHarness.ts'
-import { animationFrame } from '../../kit/device/frame.ts'
+import { animationFrame, compiledFrame } from '../../kit/device/frame.ts'
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { readTexture } from '../../kit/device/computeReadback.ts'
@@ -10,11 +10,15 @@ import { latestMade, listenToWorldDevices } from '../../kit/device/worldErrors.t
 import { familyCase, gridPixels } from './runtimeFamilyCases.ts'
 import { texelBytesOf } from '../../../packages/sdk-browser/src/gpu/core/textureBytes.ts'
 import { familyWorld } from './runtimeFamilyWorld.ts'
+import { openedSession } from '../world/proofWorld.ts'
 import { rgbAt } from './rigFrame.ts'
 
 type FamilyReading = {
+  /** The reflection target's size, the grid's. */
   width: number
   height: number
+  /** The size the last image was drawn at (`FrameMetrics.renderWidth`, `renderHeight`), the target's under a render scale of 1. */
+  drawn: [width: number, height: number]
   /** The reflection target's RGB at each grid pixel, row by row, `GRID` pixels apart from the middle of a cell. */
   samples: number[]
   frames: number
@@ -25,17 +29,18 @@ type FamilyReading = {
 
 type Canvas = HTMLCanvasElement & { readable: boolean }
 
-/** Frames drawn until the world holds three in a row, at most `limit`, and whether it did: each asked by the page
+/** Frames drawn until the world holds three in a row, at most `limit`, and whether it did, none while a pipeline compiles (`compiledFrame`): each asked by the page
  *  (`world.render`) and read on the frame the session last made (`lastFrameOf`), held or drawn — a
  *  held frame asks its loop for none, and the hooks of `onFrame` run on drawn frames alone. */
 async function hold(
   world: ReturnType<typeof familyWorld>['world'],
+  device: GPUDevice,
   limit = 400,
 ): Promise<[frames: number, held: boolean]> {
   let held = 0,
     frames = 0
   for (; frames < limit && held < 3; frames++) {
-    await animationFrame()
+    await compiledFrame(device)
     world.render()
     held = lastFrameOf(world)?.frameHeld ? held + 1 : 0
   }
@@ -44,34 +49,37 @@ async function hold(
 
 async function draw(index: number, limit: number) {
   const c = familyCase(index)
-  const { errors: worldErrors, textures } = listenToWorldDevices()
+  const { errors: worldErrors, textures } = await listenToWorldDevices()
   const canvas = proofCanvas(`runtime-family-${index}`) as unknown as Canvas
   canvas.readable = true
   const { world, moved } = familyWorld(canvas, c)
-  await world.ready
-  const holds = [await hold(world, limit)]
-  if (c.shapes.some((s) => s.move.some((v) => v !== 0))) {
-    moved()
-    await animationFrame()
-    await animationFrame()
-    holds.push(await hold(world, limit))
-  }
-  const frames = holds.reduce((sum, [n]) => sum + n, 0)
-  const target = latestMade(textures, (label) => /^Trillion3D reflection( @t3d:\d+)?$/.test(label))
-  if (!target) throw new Error(`no reflection target among ${[...textures.keys()].join(' | ')}`)
-  const { width, height } = target
-  const raw = await readTexture(canvasDevice(canvas), target, texelBytesOf(target.format))
-  const half = new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2)
-  const samples = gridPixels(width, height).flatMap(([i, j]) => rgbAt(half, j * width + i))
-  world.dispose()
-  canvas.remove()
-  return {
-    width,
-    height,
-    samples,
-    frames,
-    holds,
-    worldErrors,
+  // Disposed whatever the case met: a world left drawing keeps its loop, and the proof's process, alive.
+  try {
+    await world.ready
+    // Its session opened first: a cold compile on a busy machine eats the frames a hold counts, the canvas unconfigured past them.
+    await openedSession(world, { what: `case ${index}` })
+    const holds = [await hold(world, canvasDevice(canvas), limit)]
+    if (c.shapes.some((s) => s.move.some((v) => v !== 0))) {
+      moved()
+      await animationFrame()
+      await animationFrame()
+      holds.push(await hold(world, canvasDevice(canvas), limit))
+    }
+    const frames = holds.reduce((sum, [n]) => sum + n, 0)
+    const target = latestMade(textures, (label) =>
+      /^Trillion3D reflection( @t3d:\d+)?$/.test(label),
+    )
+    if (!target) throw new Error(`no reflection target among ${[...textures.keys()].join(' | ')}`)
+    const { width, height } = target
+    const raw = await readTexture(canvasDevice(canvas), target, texelBytesOf(target.format))
+    const half = new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2)
+    const samples = gridPixels(width, height).flatMap(([i, j]) => rgbAt(half, j * width + i))
+    const last = lastFrameOf(world)
+    const drawn: [number, number] = [last?.renderWidth ?? 0, last?.renderHeight ?? 0]
+    return { width, height, drawn, samples, frames, holds, worldErrors }
+  } finally {
+    world.dispose()
+    canvas.remove()
   }
 }
 

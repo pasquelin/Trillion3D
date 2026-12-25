@@ -19,7 +19,7 @@ import { availableParallelism, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { MIB } from '../../../packages/math/src/constants.ts'
 import { parseArgs } from '../harness/flags.ts'
-import { ASSETS, sceneDerived } from './scene.ts'
+import { ASSETS, sceneDerived, sceneManifest } from './scene.ts'
 import { SAMPLE_MODELS, kebab, sceneGltfFile, scenesOnDisk } from './assetsCatalogue.ts'
 import { fetchModels } from './assetsFetch.ts'
 import { TRIANGLE_BUDGET, requireNativeCompiler } from '../../../scripts/native/native-compiler.ts'
@@ -48,8 +48,7 @@ export function selectedScenes(only: string | undefined, onDisk: string[], model
   return { fetch: models.filter((name) => asked.includes(kebab(name))), compile: asked }
 }
 
-const cacheReady = (scene: string) =>
-  existsSync(join(sceneDerived(scene), 'native/full/manifest.json'))
+const cacheReady = (scene: string) => existsSync(sceneManifest(scene))
 
 /** One compile job, with the repository's own compiler and the README's own arguments. */
 function compile(scene: string, budget: ReturnType<typeof machineBudget>) {

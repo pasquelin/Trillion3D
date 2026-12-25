@@ -141,7 +141,7 @@ function putTraced(staged: Float32Array, settings: ViewProbeSettings, image: Vie
   staged[at.tracedHit + 2] = rays?.selfIntersections ?? 0
   staged[at.tracedHit + 3] = 0
   staged[at.projection] = image.depthThicknessScale
-  staged[at.projection + 1] = 0
+  staged[at.projection + 1] = image.historyExposure ?? 1
   staged[at.projection + 2] = 0
   staged[at.projection + 3] = 0
   // The exposure the hit shading's lights are strengthened under, in the unused word of the mode word of the hit shading (`lit.y`, read as a float).

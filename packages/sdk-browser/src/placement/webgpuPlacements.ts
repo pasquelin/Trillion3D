@@ -12,6 +12,7 @@ import type { DrawDistance, RootParent } from '../geometry/selection/types.ts'
 import { askNodeRoom } from './growth/growthOf.ts'
 import { shadowsFollowDrawDistance } from '../lighting/shadows/casters/followChanges.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
+import { placerMarks } from './coplanar/placedSerial.ts'
 
 /** What a GPU cut holds of a root that its rows decide: parked or taken, its mark, the distances it
  *  is drawn at, the group above its root — its row's (`rootParentOf`), or its node's for a root no
@@ -126,13 +127,18 @@ export function updateWebgpuPlacementRuns(
     posed = posedWorld(rt)
   // A copy's data changed where nothing moved: the image is drawn again all the same.
   let seated = false
+  // The rows another placement wrote since (`placerMarks`), read once: none, no row to check.
+  const marks = rt.vis.coplanar && placerMarks(rows)
   const follow = (rank: number, distant: boolean, reseated: boolean, shown: boolean) => {
-    // A row seated on another mesh is another primitive: it arrives anew (`mobility.reseat`), placed after every other.
+    // A row seated on another mesh is another primitive: it arrives anew (`mobility.reseat`), in
+    // the order the object it draws now was placed in (`coplanar/placedSerial.ts`).
     if (reseated) {
       mobility.reseat(rank)
       rt.vis.coplanar?.seated(rank)
       arrives(rt, rank, false)
     } else if (shown) arrives(rt, rank, true)
+    // Another placement wrote the row: it reads the order that one was placed in.
+    if (marks?.delete(layout.selectionRoots[rank].placement!.index)) rt.vis.coplanar!.looked(rank)
     moveRootRows(rt, layout.selectionRoots[rank], rank)
     if (distant) shadowsFollowDrawDistance(rt, rank)
     if (remakeCopy(rt, rows, rank)) seated = true

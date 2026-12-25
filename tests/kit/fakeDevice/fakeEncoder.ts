@@ -137,11 +137,17 @@ export function createFakeCommandEncoderFactory(
             },
             // Dynamic offsets count: plan expansion reads the uniform region of ITS pass, and two
             // passes follow each other in the same compute pass.
-            setBindGroup(i: number, group: typeof computeBind, offsets?: readonly number[]) {
+            setBindGroup(
+              i: number,
+              group: typeof computeBind,
+              offsets?: readonly number[],
+              _start?: number,
+              taken?: number,
+            ) {
               computeBind = group
               computeOffsets = offsets
               computeGroups[i] = { bind: group, offsets: offsets?.slice() }
-              scope.setBindGroup(i, group, offsets)
+              scope.setBindGroup(i, group, offsets, taken)
             },
             // Kernels that spread over the live-cluster list go through here: the double replays the
             // same kernel whichever path the GPU launches it on.

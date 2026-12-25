@@ -6,7 +6,7 @@ import type { LoadedModel } from './models/loadedModel.ts'
 import { isDecalNode, isLightNode, isVolumeNode } from '../../scene/host/graph/kinds.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { PlacedObject } from '../../../../sdk-core/src/world/object/placedObjects.ts'
-import { notePlaced } from '../../placement/coplanar/placedOrder.ts'
+import { enteredWorld } from '../../placement/coplanar/placedSerial.ts'
 
 /** What a world's members are kept in: what each node's children were when last compared, the
  *  meshes, models and volumes, and whether a light entered or left. The meshes and the models count
@@ -35,7 +35,14 @@ type Members = {
 }
 
 /** What a `take` found entered and left: the drawn meshes, and the loaded models. */
-type Taken = { added: Mesh[]; removed: Mesh[]; entered: LoadedModel[]; left: LoadedModel[] }
+type Taken = {
+  added: Mesh[]
+  removed: Mesh[]
+  entered: LoadedModel[]
+  left: LoadedModel[]
+  /** The meshes and models of both, in the order they entered: the one they are placed in (`enteredWorld`). */
+  placed: (Mesh | LoadedModel)[]
+}
 
 const enter = (members: Members, node: Object3D, taken: Taken) =>
   node.traverse((child) => {
@@ -48,11 +55,12 @@ const enter = (members: Members, node: Object3D, taken: Taken) =>
       else if (!members.meshes.has(child as Mesh)) {
         members.meshes.add(child as Mesh)
         taken.added.push(child as Mesh)
-        notePlaced(child)
+        taken.placed.push(child as Mesh)
       }
     }
     if ((child as LoadedModel).isLoadedModel && !members.models.has(child as LoadedModel)) {
       members.models.add(child as LoadedModel)
+      taken.placed.push(child as LoadedModel)
       taken.entered.push(child as LoadedModel)
       members.listed(child as LoadedModel)
     }
@@ -80,7 +88,7 @@ const apartOf = (members: Members, node: object) =>
 
 /** A mesh whose material was written moves between the drawn meshes, the volumes and the decals
  *  where the material's domain changed. */
-function retypeMembers(members: Members, { added, removed }: Taken) {
+function retypeMembers(members: Members, { added, removed, placed }: Taken) {
   const { meshes, volumes, decals, retyped } = members
   for (const mesh of retyped) {
     const apart = apartOf(members, mesh)
@@ -92,6 +100,7 @@ function retypeMembers(members: Members, { added, removed }: Taken) {
     } else if (wasVolume || wasDecal) {
       meshes.add(mesh)
       added.push(mesh)
+      placed.push(mesh)
     }
   }
   retyped.clear()
@@ -129,7 +138,7 @@ function takeMembers(
   rooted: (node: Object3D) => boolean,
 ) {
   const { known, meshes, models } = members
-  const taken: Taken = { added: [], removed: [], entered: [], left: [] }
+  const taken: Taken = { added: [], removed: [], entered: [], left: [], placed: [] }
   members.lit = false
   // A parent destroyed since it was heard holds nothing in the scene any more.
   const diffs = [...changed].map((parent) => {
@@ -150,6 +159,9 @@ function takeMembers(
   const back = added.length && removed.length ? new Set(removed) : undefined
   // A model that left and came back: moved, neither.
   const moved = entered.length && left.length ? new Set(left) : undefined
+  // What only moved to another parent keeps the place it was given in the scene's order.
+  for (const node of taken.placed)
+    if (!back?.has(node as Mesh) && !moved?.has(node as LoadedModel)) enteredWorld(node)
   return {
     added: back ? added.filter((mesh) => !back.has(mesh)) : added,
     moved: back ? added.filter((mesh) => back.has(mesh)) : [],

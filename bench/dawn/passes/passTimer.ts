@@ -146,7 +146,8 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
     labelOf: (pass: object) => labels.get(pass),
     /** Opens a frame's window on `on`, the device the engine draws with: the next of the ring's
      *  windows, which the handle names for its `close`. A window is reused once the frame before
-     *  last has been closed: every stamp written since lies above what that close read (`floor`). */
+     *  last has been closed: a slot still holding what that close read is none of the new frame's
+     *  (`unwrittenAsZero`). */
     open(on: GPUDevice) {
       if (device !== on)
         quiet(() => {
@@ -159,7 +160,6 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
             slot: 0,
             engineTimed: false,
             borrowed: [],
-            floor: 0n,
             passes: [],
             memory: createSlotMemory(SET_SLOTS),
             frame: 0,
@@ -199,12 +199,12 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
       })
       const stamps = new BigInt64Array(words!.buffer)
       const engineTimed = handle.engineTimed || refused !== null
-      const floor = handle.floor
-      for (const stamp of stamps) if (stamp > handle.floor) handle.floor = stamp
-      const stale = refused ? [] : borrowedStale(stamps, borrowed, frame, memoryOf)
-      const written = unwrittenAsZero(stamps, memory.read(frame), floor)
+      // A copy refused brought nothing in: every slot is the window's own.
+      const copied = refused ? [] : borrowed
+      const stale = borrowedStale(stamps, copied, frame, memoryOf)
+      const written = unwrittenAsZero(stamps, memory.read(frame), copied)
       for (const slot of stale) written[slot] = 0n
-      return readPasses(written, passes, notWholeOf(engineTimed, written, passes), floor)
+      return readPasses(written, passes, notWholeOf(engineTimed, written, passes))
     },
   }
 }

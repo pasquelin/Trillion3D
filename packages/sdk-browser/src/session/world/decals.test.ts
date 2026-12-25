@@ -7,6 +7,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
+import { placedSerial } from '../../placement/coplanar/placedSerial.ts'
 import { createWorldDecals } from './decals.ts'
 import type { MeshRefusal } from './meshRecords.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -54,6 +55,8 @@ test('a mesh wearing a decal material is a decal, not a drawn mesh, and moves ba
   const { added } = members.take()
   assert.ok(members.meshes.has(decal) && !members.decals.has(decal))
   assert.deepEqual(added, [decal])
+  // Drawn as a surface from here, it is placed from here: the coplanar layers read that place (#1679).
+  assert.ok(placedSerial(new Float64Array(2), decal), 'no place in the scene’s order')
 })
 
 test('the session holds each shown decal mesh with its box, its values and its order, none once hidden', () => {

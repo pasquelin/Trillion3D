@@ -156,6 +156,7 @@ test('the lit passes of several closures read the layers of the closure they lig
     }>(layered, ['resolvedReflectionTexel', 'resolvedCoatLeft'], {
       surfaceModel: 2,
       hasCoat: () => true,
+      view: { preExposure: [1, 1, 0, 0] },
       reflectionClosure: closure,
       reflectionTarget: { load: (_: number[], layer: number) => [layer, 0, 0, layer + 0.5] },
     })

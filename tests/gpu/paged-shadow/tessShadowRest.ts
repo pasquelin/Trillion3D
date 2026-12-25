@@ -22,6 +22,7 @@ import {
   programsAsked,
 } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
+import { picked, shadowSetOf } from './tessShadowGates.ts'
 
 type World = ReturnType<typeof createWorld>
 
@@ -234,6 +235,21 @@ export function restOf(
     ...surfaceLight(rt),
     ...histories(rt),
     shadows: shadowPages(held),
+    // Why a world may hold no paged shadow set: the reason its lights read none, its set, its refusal.
+    shadowSet: shadowSetOf(rt),
+    // What the maps are sized by: the drawn size, the scale and the pool, which two worlds of one
+    // scene must share for their shadows to agree.
+    drawn: {
+      target: [...rt.gpu.targetSize],
+      allocated: [...rt.gpu.allocatedSize],
+      ...picked(held, [
+        'renderWidth',
+        'renderHeight',
+        'renderScale',
+        'shadowPoolBytes',
+        'shadowResolutionBias',
+      ]),
+    },
     programs: programsAtRest(held, why, asked, handed),
     why: {
       dropped: why.dropped(),

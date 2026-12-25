@@ -15,6 +15,7 @@ import {
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { reflects } from '../../frame/backend/state/viewOverrides.ts'
+import { exposureChange, preExposureOf } from '../../post/exposure/pre.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { LandingGate } from '../deferred/compileLedger.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -49,6 +50,7 @@ import {
   createDenoiseSignal,
   encodeDenoise,
   encodeDenoiseKeep,
+  keptDepthBefore,
   type DenoiseMeta,
   type DenoiseRun,
   type DenoiseSignalState,
@@ -61,6 +63,8 @@ import {
   writeScreenSpaceView,
   type ScreenSpaceViewFields,
 } from './screenSpaceView.ts'
+import { turnOnSubmit } from '../../gpu/core/turnOnSubmit.ts'
+import { followsLast } from '../../frame/loop/imageNumber.ts'
 import { retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
 import type { HeldImage } from '../reflections/litImage.ts'
@@ -91,7 +95,9 @@ interface Held {
   sampler: GPUSampler
   /** The bilinear sampler the half-resolution image is read with. */
   bilinear: GPUSampler
+  /** The turn of the reflections' temporal history, and the view's image that last wrote it (`turnOnSubmit`). */
   turn: number
+  lastFrame: number
   /** The inputs written for the image `inputsFrame`: the passes beside the traces read them as they are. */
   inputs?: ScreenSpaceInputs
   inputsFrame?: number
@@ -309,6 +315,7 @@ export function heldFor(
       sampler: device.createSampler({ magFilter: 'nearest', minFilter: 'nearest' }),
       bilinear: device.createSampler({ magFilter: 'linear', minFilter: 'linear' }),
       turn: 0,
+      lastFrame: -2,
       denoise: { signals: {} },
     }
     held.set(viewKey(rt.gpu), state)
@@ -332,11 +339,11 @@ function writeViewMatrices(
   multiplyMatrix4(clipToPrevClip, lastViewProjection, clipToWorld)
 }
 
-/** The reflections' four numbers of the view: the parameters' first three, then the held image's pre-exposure undone (the held image is lit multiplied by it; the reflection target is read before it). */
+/** The reflections' four numbers of the view: the parameters' first three, then what the held image's light is multiplied by to be this image's (`held`). */
 const reflectionFields = (
   code: number,
   turn: number,
-  preExposure: number,
+  held: number,
 ): [number, number, number, number] => [
   ...(screenReflectionParams(
     values.screenReflectionIntensity,
@@ -345,10 +352,32 @@ const reflectionFields = (
     false,
     turn,
   ).slice(0, 3) as [number, number, number]),
-  1 / preExposure,
+  held,
 ]
 
-/** The fields of the view uniform of this image: the matrices, the sizes of the chain, the frame, the reflections' parameters and the temporal filter's jitter. */
+/** @internal
+ * THE SCREEN TRACES' PRE-EXPOSURE: every light they keep — the rays' answers, the reduced image, the reflections and their history, the
+ * indirect light and the denoiser's history — is held under the image's pre-exposure `now`, as the view probes keep theirs, so that their half
+ * floats neither clip a bright light nor lose a dark one's precision. `held`, what the held lit image's light (under its own pre-exposure
+ * `heldUnder`) is multiplied by to be this image's; `history`, what the histories written at the image before (`previous`) are; `weight`, the
+ * scale of the temporal filter's luma weight, which weighs the light as the scene's (its pre-exposure taken out).
+ */
+export const screenSpaceExposure = (
+  { now, previous }: { now: number; previous: number },
+  heldUnder: number,
+) => ({
+  now,
+  held: exposureChange(now, heldUnder),
+  history: exposureChange(now, previous),
+  weight: 1 / now,
+})
+
+/** Where a view of `width` × `height` pixels, held whole from its corner, reads its reduced colour chain. */
+const reducedChain = (width: number, height: number) =>
+  reducedColorScaleBias([width, height], [width, height], [0, 0], reducedColorSize(width, height))
+
+/** The fields of the view uniform of this image: the matrices, the sizes of the chain, the frame, the reflections' parameters and the temporal filter's jitter;
+ *  `history`, whether that filter ran in the image before: its history is under that image's pre-exposure, and one older is left unread. */
 function viewFields(
   rt: WebgpuPagesRuntime,
   cam: EngineCamera,
@@ -356,6 +385,7 @@ function viewFields(
   plan: ReturnType<typeof screenReflectionPlan>,
   reflection: NonNullable<WebgpuPagesRuntime['gpu']['reflection']>,
   lastHeld: PreviousImage,
+  history: boolean,
 ): ScreenSpaceViewFields {
   const [width, height] = rt.gpu.targetSize
   const { frame } = reflection
@@ -369,12 +399,8 @@ function viewFields(
   const frameIndex = noiseFrame(rt) % 8
   const turn = screenReflectionTurn(!!taa?.active, taa?.sample ?? 0, noiseFrame(rt))
   const jitter = frame.jitter ?? [0, 0]
-  const chain = reducedColorScaleBias(
-    [width, height],
-    [width, height],
-    [0, 0],
-    reducedColorSize(width, height),
-  )
+  const exposure = screenSpaceExposure(preExposureOf(rt), lastHeld.preExposure)
+  const chain = reducedChain(width, height)
   return {
     worldToClip: vp,
     clipToWorld,
@@ -393,13 +419,22 @@ function viewFields(
     reduced: [...chain.scaleBias],
     reducedLimit: [chain.uvMax[0], chain.uvMax[1], targets.ratio, 0.5],
     frame: [frameIndex, turn, rt.run.frame, code],
-    reflection: reflectionFields(code, turn, lastHeld.preExposure),
+    reflection: reflectionFields(code, turn, exposure.held),
     tiles: [targets.tilesAcross, targets.tilesDown, 0, screenReflectionTileMaxRoughness(values)],
     minSpecular: values.screenReflectionTilesMinSpecular,
-    preExposure: frame.preExposure ?? 1,
-    sky: [values.screenGiSkyDistance, 1 / lastHeld.preExposure],
-    temporal: [(jitter[0] * width) / 2, (jitter[1] * height) / 2, 1, frame.historyCut ? 1 : 0],
-    blur: [values.screenReflectionFilterSize, values.screenReflectionCatmullRom ? 1 : 0, 1],
+    preExposure: exposure.now,
+    sky: [values.screenGiSkyDistance, exposure.held],
+    temporal: [
+      (jitter[0] * width) / 2,
+      (jitter[1] * height) / 2,
+      exposure.history,
+      frame.historyCut || !history ? 1 : 0,
+    ],
+    blur: [
+      values.screenReflectionFilterSize,
+      values.screenReflectionCatmullRom ? 1 : 0,
+      exposure.weight,
+    ],
   }
 }
 
@@ -408,7 +443,17 @@ function prepare(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
   const reflection = rt.gpu.reflection!
   const [width, height] = rt.gpu.targetSize
   const state = heldFor(rt, device, width, height, plan)
-  const inputs = writeInputs(rt, device, cam, state.targets, plan, state.view, state.sampler)
+  const inputs = writeInputs(
+    rt,
+    device,
+    cam,
+    state.targets,
+    plan,
+    state.view,
+    state.sampler,
+    reflection.lit.held,
+    followsLast(state.lastFrame, rt.run.viewImages),
+  )
   state.inputs = inputs
   state.inputsFrame = rt.run.frame
   return { state, inputs, plan, reflection }
@@ -424,10 +469,15 @@ function writeInputs(
   view: GPUBuffer,
   sampler: GPUSampler,
   previous: PreviousImage = rt.gpu.reflection!.lit.held,
+  history = false,
 ): ScreenSpaceInputs {
   const reflection = rt.gpu.reflection!
   const surfaces = rt.gpu.surfaces!
-  writeScreenSpaceView(words, unsigned, viewFields(rt, cam, targets, plan, reflection, previous))
+  writeScreenSpaceView(
+    words,
+    unsigned,
+    viewFields(rt, cam, targets, plan, reflection, previous, history),
+  )
   device.queue.writeBuffer(view, 0, words)
   const views = surfaces.views()
   return {
@@ -497,6 +547,22 @@ export function screenSpaceFrameInputs(
   ))
 }
 
+/** The surfaces the view keeps for its next image: the depth, with the normals an accumulation compares where `normals`; made where it holds none or
+ *  the others, those retired. */
+function keptSurface(device: GPUDevice, state: Held, normals: boolean) {
+  const { denoise, targets } = state
+  if (denoise.meta && denoise.meta.normals.length > 0 !== normals) letSurfaceGo(state)
+  return (denoise.meta ??= createDenoiseMeta(device, targets.width, targets.height, normals))
+}
+
+/** Frees the kept surfaces, retired with their bytes: earlier commands of this image may name them. */
+function letSurfaceGo(state: Held) {
+  const { meta } = state.denoise
+  if (!meta) return
+  retireDisposable(state.device, { bytes: meta.bytes, dispose: () => meta.destroy() })
+  state.denoise.meta = undefined
+}
+
 /** Denoises `source` (the trace's output) as `signal`, at `ratio` pixels a texel, and keeps the surface for the next image when it accumulates. */
 function runDenoise(
   device: GPUDevice,
@@ -511,10 +577,9 @@ function runDenoise(
   const { width, height } = state.targets
   const signals = state.denoise.signals
   const mine = (signals[signal] ??= createDenoiseSignal(device, signal, width, height, ratio))
-  const meta = (state.denoise.meta ??= createDenoiseMeta(device, width, height))
+  const meta = run.temporal ? keptSurface(device, state, true) : undefined
   const result = encodeDenoise(device, encoder, mine, meta, inputs, source.a, source, run)
-  if (run.temporal)
-    encodeDenoiseKeep(device, encoder, meta, inputs, source.a, run.frame, width, height)
+  if (meta) encodeDenoiseKeep(device, encoder, meta, inputs, source.a, run.frame, width, height)
   return result
 }
 
@@ -563,7 +628,7 @@ export function encodeScreenSpaceReflections(
   } else if (screenReflectionTemporalRequired(values, taaActive)) {
     encodeScreenReflectionTemporal(device, encoder, state.targets, inputs, state.turn)
     traced = state.targets.historyViews[state.turn % 2]
-    state.turn++
+    turnOnSubmit(encoder, state, state.turn + 1, rt.run.viewImages)
   }
   encodeScreenReflectionCompose(
     device,
@@ -580,8 +645,8 @@ export function encodeScreenSpaceReflections(
  * THE SCREEN INDIRECT LIGHT'S OUTPUT, for the pass that composes it with the indirect light (the view probes' integration):
  * - `diffuse`: a view of an `rgba16float` texture of `size` texels, one per `ratio` (1 or 2) pixels of the image on each axis (texel `t` stands for the
  *   pixel centre `t * ratio + 0.5`; a pixel reads the texel `floor(pixel / ratio)`). `rgb` is the MEAN RADIANCE the
- *   cosine-weighted rays brought back, in the units of the reflection target (the last lit image divided by the pre-exposure it was lit with; not
- *   pre-exposed): the irradiance is pi times it, the diffuse light albedo times it. A ray that hit nothing brought none. `a` is 1.
+ *   cosine-weighted rays brought back, under the image's pre-exposure (`screenSpaceExposure`; the words' writer is told so,
+ *   `IndirectSource.preExposure`): the irradiance is pi times it, the diffuse light albedo times it. A ray that hit nothing brought none. `a` is 1.
  * - `occlusion`: a view of a texture of the same texels (`r32float`, or, from the denoiser, `rg32float`: the first channel is the one): ONE MINUS the share of the rays that hit (0 where all hit, 1 where none): the
  *   openness the rays found, the ambient occlusion factor to multiply the sky light by; 1 at a pixel nothing was traced for.
  * A pixel nothing was traced for (no surface, the far plane, an unlit surface) holds zero radiance and an occlusion of 1. With `screenGiDenoiser` the two are
@@ -613,26 +678,47 @@ export function screenIndirectAsked(rt: WebgpuPagesRuntime, sceneOn: boolean) {
   )
 }
 
-/** Traces the screen indirect light of this image (the last lit image reduced, then the rays) and returns its output (`ScreenIndirectOutput`). The depth the
- *  last image kept (`ScreenReflection.depthView`) is written by the scene's reflection trace, so it is the last image's only where that trace ran. */
+/**
+ * Traces the screen indirect light of this image (the last lit image reduced, then the rays) and returns its output (`ScreenIndirectOutput`). The
+ * reduction places the last image's light by the depth that image showed: the one the scene's reflection trace kept (`ScreenReflection.depthView`)
+ * where it ran in that image (`ReflectionFrame.depthKept`), else the one these traces keep of every image they run in (`encodeDenoiseKeep`); where
+ * neither holds it, this image's own, as the scene's trace reads where it holds none (`reflectionKeptDepth`, `past.ts`).
+ * These traces keep none where nothing reads it: no denoiser accumulates, and the scene's trace, which draws this image's reflections
+ * (`reflections`), keeps the depth the next image reads.
+ */
 export function encodeScreenSpaceIndirect(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
+  reflections?: 'scene' | 'screen',
 ): ScreenIndirectOutput {
   const { state, inputs, reflection } = prepare(rt, device, cam)
   const { targets } = state
+  const image = rt.run.viewImages
+  const accumulates =
+    (values.screenGiDenoiser && values.screenGiDenoiserTemporal) ||
+    (reflections === 'screen' && plan.denoise && values.screenReflectionDenoiserTemporal)
+  const { depthKept } = reflection.frame
+  if (!accumulates && depthKept && reflections === 'scene') letSurfaceGo(state)
+  else keptSurface(device, state, accumulates)
+  const { meta } = state.denoise
+  const kept = depthKept ? reflection.depthView : keptDepthBefore(meta!, image)
+  const { diffuseView, occlusionView } = targets.indirectTargets()
+  // This image's surface, kept for the next image's reduction and accumulation (the denoiser's own keep then finds it done).
+  const { width, height } = targets
+  const own =
+    meta && encodeDenoiseKeep(device, encoder, meta, inputs, diffuseView, image, width, height)
   encodeReducedColor(
     device,
     encoder,
     targets,
     inputs,
     reflection.lit.image.view,
-    reflection.depthView,
+    (kept ?? own)!,
+    image,
   )
   encodeScreenDiffuse(device, encoder, targets, inputs, values.screenGiLevel)
-  const { diffuseView, occlusionView } = targets.indirectTargets()
   stampScreenHistory(rt, 'indirect', screenIndirectHistoryMost(values))
   const size = [
     ceilDiv(targets.width, targets.ratio),

@@ -17,8 +17,8 @@ const FIELD_WORDS = 7
 
 /** The words of a key, in `write`'s order: the view and the projection, the three revisions, the
  *  two epochs, the phase, the trace key, the two sizes, the light count, the light grid's two sizes
- *  and whether the depth pyramid cut it, the back-face cull, the distance-field cascade's inputs (`field`), the key of the shadows laid into the masks beside the projection (`contributors`), the passes of the masks' denoise (`denoise`), the suns' penumbra (`penumbra`) and the lights' first ids. */
-const KEY_WORDS = 16 + 16 + 16 + FIELD_WORDS + 3 + PAGED_SHADOW_PROJECTION_MAX_PASS_LIGHTS
+ *  and whether the depth pyramid cut it, the back-face cull, the distance-field cascade's inputs (`field`), the key of the shadows laid into the masks beside the projection (`contributors`), the passes of the masks' denoise (`denoise`), the suns' penumbra (`penumbra`), whether a cluster still appears (`arriving`) and the lights' first ids. */
+const KEY_WORDS = 16 + 16 + 16 + FIELD_WORDS + 4 + PAGED_SHADOW_PROJECTION_MAX_PASS_LIGHTS
 
 /** The radix of a light's first id in its key word, over any map id. */
 const MAP_RADIX = 2 ** 24
@@ -71,6 +71,9 @@ export interface PagedShadowProjectionInputs {
   denoiseDirectional: number
   /** Whether the suns' penumbra spreads their shadow in the mask (`sunPenumbraOf`; 1, else 0), held the same way. */
   penumbra: number
+  /** Whether a cluster that arrived still appears in its dither (`services.clustersArriving`): the depth gains pixels at each image
+   *  with no revision, so no mask of such an image is held. */
+  arriving: boolean
   /** What the classic suns' distance-field cascade is laid from, which the mask holds: the generation of the meshes' fields, their revision (placements and bricks changing) and the settings of the cascade. */
   field: {
     generation: number
@@ -83,40 +86,44 @@ export interface PagedShadowProjectionInputs {
   }
 }
 
+/** The inputs before any image wrote them, rewritten in place from then on. */
+const noInputs = (): PagedShadowProjectionInputs => ({
+  view: new Float64Array(16),
+  projection: new Float64Array(16),
+  revisions: { view: 0, scene: 0, resources: 0 },
+  lightsEpoch: 0,
+  shadowEpoch: 0,
+  phase: 0,
+  trace: 0,
+  size: [0, 0],
+  maxLights: 0,
+  lights: [],
+  gridCells: 0,
+  gridWords: 0,
+  gridCulled: false,
+  cullBackfacing: true,
+  contributors: 0,
+  denoise: 0,
+  denoiseDirectional: 0,
+  penumbra: 0,
+  arriving: false,
+  field: {
+    generation: 0,
+    revision: 0,
+    shadowing: false,
+    quality: 0,
+    fullResolution: false,
+    distanceScale: 1,
+    farTransitionScale: 1,
+  },
+})
+
 /** The projection's last inputs: `held` answers whether the frame's `inputs` (rewritten in place
  *  each frame) equal them, `keep` takes them once the projection ran from them. */
 export function createPagedShadowProjectionHold() {
   const kept = new Float64Array(KEY_WORDS),
     next = new Float64Array(KEY_WORDS),
-    inputs: PagedShadowProjectionInputs = {
-      view: new Float64Array(16),
-      projection: new Float64Array(16),
-      revisions: { view: 0, scene: 0, resources: 0 },
-      lightsEpoch: 0,
-      shadowEpoch: 0,
-      phase: 0,
-      trace: 0,
-      size: [0, 0],
-      maxLights: 0,
-      lights: [],
-      gridCells: 0,
-      gridWords: 0,
-      gridCulled: false,
-      cullBackfacing: true,
-      contributors: 0,
-      denoise: 0,
-      denoiseDirectional: 0,
-      penumbra: 0,
-      field: {
-        generation: 0,
-        revision: 0,
-        shadowing: false,
-        quality: 0,
-        fullResolution: false,
-        distanceScale: 1,
-        farTransitionScale: 1,
-      },
-    }
+    inputs = noInputs()
   // What the pass writes and reads its layout from: the last asked (`next`) and the kept ones.
   const asked: (object | undefined)[] = [undefined, undefined, undefined, undefined],
     masks: (object | undefined)[] = [undefined, undefined, undefined, undefined]
@@ -130,7 +137,7 @@ export function createPagedShadowProjectionHold() {
       asked[1] = locals
       asked[2] = tiles
       asked[3] = grid
-      return sameMasks(masks, asked) && sameValues(next, kept)
+      return !inputs.arriving && sameMasks(masks, asked) && sameValues(next, kept)
     },
     /** The projection ran from the inputs and into the targets of the last `held` question. */
     keep() {
@@ -174,6 +181,7 @@ function write(key: Float64Array, inputs: PagedShadowProjectionInputs) {
   key[at++] = inputs.denoise
   key[at++] = inputs.denoiseDirectional
   key[at++] = inputs.penumbra
+  key[at++] = inputs.arriving ? 1 : 0
   const { field } = inputs
   key[at++] = field.generation
   key[at++] = field.revision

@@ -321,8 +321,10 @@ fn spRoughLevel()->u32{
  let texels=sqrt(1.0-cosHalf)*f32(sp.counts.w);
  return u32(floor(clamp(log2(texels),0.0,f32(SP_MIP_LEVELS-1u))+0.5));
 }
-fn spTonemap(c:vec3f)->vec3f{return weightedTonemap(c,1.0);}
-fn spUntonemap(c:vec3f)->vec3f{return weightedUntonemap(c,1.0);}`
+// The probes' light is pre-exposed; the samples are tonemapped as the light is, by the luminance the pre-exposure is taken out of.
+fn spToneScale()->f32{return 1.0/max(view.preExposure.x,1e-20);}
+fn spTonemap(c:vec3f)->vec3f{return weightedTonemap(c,spToneScale());}
+fn spUntonemap(c:vec3f)->vec3f{return weightedUntonemap(c,spToneScale());}`
 
 /** The rough specular of a lit pixel: the lobe's frame and widths, the samples drawn over the lobe or the sphere, their light averaged in the tonemapped space. */
 const roughSpecularBody = (
@@ -384,7 +386,7 @@ fn spRoughSpecular(pixel:vec2u,s:SpSurface,picked:SpPicked,irradiance:vec3f,sky:
  * nearest level the cone of a sample asks, `spRoughLevel`). Where the occlusion is
  * applied during the integration (`viewProbeNearOcclusionApplyDuringIntegration`, off by default), or the probes keep an extra ambient occlusion (`extraAo`),
  * the samples are multiplied by the share of its direction the pixel's open sky leaves (`directionVisibility`: the occlusion's bent normal and amount
- * against the hemisphere); else the lighting applies the occlusion to the rough specular once, after the blend (`screenSpecularOcclusion`). The samples are averaged tonemapped (`light / (1 + luminance)`), so that one bright texel does not flicker the pixel, and the mean
+ * against the hemisphere); else the lighting applies the occlusion to the rough specular once, after the blend (`screenSpecularOcclusion`). The samples are averaged tonemapped (`light / (1 + luminance)`, of the light the pre-exposure taken out of), so that one bright texel does not flicker the pixel, and the mean
  * mapped back.
  */
 const roughSpecularWgsl = (lobes: number, extraAo: boolean, mips: number) =>

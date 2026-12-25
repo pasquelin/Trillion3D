@@ -13,6 +13,7 @@
  * compaction.
  */
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { idleTooLong } from '../gpu/core/idleKeep.ts'
 import type { BlendCopy } from '../geometry/cluster/blendCopyContract.ts'
 import {
   compactList,
@@ -22,6 +23,7 @@ import {
 } from '../placement/ranks/rankMap.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
 import { partitionBy } from '../../../math/src/select.ts'
+import { drawnBlendItems } from './drawnItems.ts'
 import { disposeBlendResources, mountBlendResources } from './resources.ts'
 import { refreshBlendScene } from './sceneRefresh.ts'
 import type { BlendGpuItem, WebgpuBlendState } from './state.ts'
@@ -76,14 +78,40 @@ export function holdItemRanks(
   })
 }
 
+/** The scene buffers let go while the pass draws no item, and what the pass is compiled for written
+ *  again: the switches of the retired items that stand, noted first so that one drawn again mounts
+ *  the buffers anew (`followDrawnItems`), none where no item stands (`refreshBlendScene`). */
+function letSceneGo(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const { blendState } = rt
+  disposeBlendResources(blendState)
+  blendState.parkedUnmounted = blendState.blendGpu.length > 0
+  blendState.undrawnSince = undefined
+  refreshBlendScene(rt, device)
+}
+
 /** The scene buffers mounted over the items that stay once the lists follow a compaction that let
- *  some go (`items`), as a growth mounts them; let go where none stays, the pass's switches with
- *  them (`refreshBlendScene`). None where none were mounted. */
+ *  some go (`items`), as a growth mounts them; let go where none stays drawn (`letSceneGo`),
+ *  the lists written again without the items gone where they were let go before. None where none were mounted. */
 export function followItemRanks(rt: WebgpuPagesRuntime, items: Renumbering) {
   const { blendState } = rt,
     device = rt.gpu.device
-  if (!device || !blendState.itemBuffer || items.kept === items.before) return
-  if (blendState.blendGpu.length) return mountBlendResources(rt, device)
-  disposeBlendResources(blendState)
-  refreshBlendScene(rt, device)
+  if (!device || !(blendState.itemBuffer || blendState.parkedUnmounted)) return
+  if (items.kept === items.before) return
+  if (drawnBlendItems(blendState) > 0) return mountBlendResources(rt, device)
+  letSceneGo(rt, device)
+}
+
+/** At an image's entry: the scene buffers let go once every item standing stayed retired — removed or
+ *  parked, none drawn, their ranks held till a compaction — for the images a resource is kept (`idleTooLong`:
+ *  one that goes opaque and back remakes nothing), as a compaction that keeps such items
+ *  alone lets them go at once (`followItemRanks`), and mounted again over every item once one is drawn again. */
+export function followDrawnItems(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const { blendState } = rt
+  if (drawnBlendItems(blendState) > 0) {
+    blendState.undrawnSince = undefined
+    if (blendState.parkedUnmounted) mountBlendResources(rt, device)
+  } else if (blendState.itemBuffer && blendState.blendGpu.length) {
+    const since = (blendState.undrawnSince ??= rt.run.frame)
+    if (idleTooLong(rt.run.frame, since)) letSceneGo(rt, device)
+  }
 }

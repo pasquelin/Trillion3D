@@ -222,6 +222,14 @@ test('the view probes parameters are the words of the settings and the image, an
   )
   write(geometry, scale, { ...image(11), rays: {} as SceneRays })
   assert.equal(floats(at.trace)[0], 1, 'with rays through the triangles, one for every pixel')
+  // The probes keep their light pre-exposed: what the last image kept is brought to this image's pre-exposure by the change (`exposureChange`).
+  assert.equal(floats(at.projection)[1], 1, 'no change said: the history as it was written')
+  write(geometry, settings, { ...image(11), historyExposure: 0.25 })
+  assert.equal(
+    floats(at.projection)[1],
+    0.25,
+    'an exposure four times darker: the history kept is a quarter, beside the depth scale',
+  )
   // The fixed indices move the noise of two families apart (`frames`: the probes' gather state, the stochastic lighting's) and the rays'
   // turn with the jitter's; the tile's jitter is held whatever they say; the view's own frame (`size.w`) stays: the noise of the passes
   // that follow no fixed index.

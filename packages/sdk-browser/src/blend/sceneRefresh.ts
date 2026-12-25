@@ -45,7 +45,11 @@ export function refreshBlendScene(
     buffer = blendState.itemBuffer,
     moved = poses === 'moved',
     flipped = moved && refreshBlendWorlds(blendState)
-  if (!buffer || !blendState.blendGpu.length) {
+  // Only retired items stand, their scene buffers let go (`followDrawnItems`): no pose to send, but their records still say what the
+  // programs are compiled for, so that the move back waits for none.
+  const parked = !buffer && blendState.parkedUnmounted
+  if (parked && poses) return
+  if ((!buffer && !parked) || !blendState.blendGpu.length) {
     // No item left: no lobe either, so the lobes target and the lobed programs are dropped too,
     // and no responsiveness.
     blendState.lobed = false
@@ -65,7 +69,7 @@ export function refreshBlendScene(
     blendState.waterRanks = []
     return
   }
-  if (poses) {
+  if (poses && buffer) {
     const written = writeBlendPoses(blendState, device.queue, buffer, rt.run.frame)
     if (moved && !flipped && !written) keepBlendPlan(blendState)
     else refreshBlendPlan(blendState, moved)
@@ -110,8 +114,8 @@ const copyFadesOfRecords = (blendState: WebgpuPagesRuntime['blendState']) =>
   blendState.itemWords === BLEND_ITEM_WORDS ? undefined : blendState.copyFades
 
 /** Every record written whole, the lobe and responsive switches derived from them, and what the
- *  front pass writes. */
-function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUBuffer) {
+ *  front pass writes; sent to `buffer` where the scene's stands. */
+function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUBuffer | undefined) {
   const { blendState, vis } = rt,
     items = blendState.blendGpu,
     packed = blendState.itemPacked
@@ -169,7 +173,7 @@ function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUB
   const layers = sky.length ? items.filter((item) => item.surface.sky !== true) : items
   blendState.frontOutputs = frontStageOf(layers)
   blendState.frontLit = layers.some((item) => blendFrontLit(item.surface))
-  queue.writeBuffer(buffer, 0, packed.buffer, 0, packed.byteLength)
+  if (buffer) queue.writeBuffer(buffer, 0, packed.buffer, 0, packed.byteLength)
 }
 
 /** The poses alone, in the image `frame`: each item whose matrix, HLOD 0 actor bit or copy's words

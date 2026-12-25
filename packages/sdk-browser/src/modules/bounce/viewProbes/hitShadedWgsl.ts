@@ -50,6 +50,7 @@ import {
   TRACE_TRACED_SCENE,
 } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
 import { spRays } from './traceWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 
 /** The bindings the hit shading's passes share with the stage that marks the hits (`traceTracedWgsl.ts`), and its own: the lists, the lights, the light patterns' atlas and the light profiles'. */
 const SHARED = {
@@ -268,6 +269,7 @@ export const probeLitFinishProgram = (
     tracedImprintLightWgsl(PROBE_LIT_HIT, light),
     ditherLight,
     packLight,
+    VIEW_PRE_EXPOSED_WGSL,
     hitLightModeWgsl('sp.lit.x'),
     LIT_RESOLVE_WGSL,
     litScaleWgsl(PROBE_LIT_HOST.scale),
@@ -300,7 +302,7 @@ fn spLitFinish(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgrou
  radiance+=spSkyLeak(direction,found);
  let lit=makeFinite3(${fog ? 'spRayFogged(radiance,spTracedStart(probe,direction),direction,found,true)' : 'radiance'});
  let noise=blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w).y;
- textureStore(radianceOut,vec2i(texel),vec4u(packLight(ditherLight(lit,noise)),0u,0u,0u));
+ textureStore(radianceOut,vec2i(texel),vec4u(packLight(ditherLight(preExposed(lit),noise)),0u,0u,0u));
 }`,
     ),
   ])

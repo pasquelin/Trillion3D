@@ -21,6 +21,7 @@ import { placedNodes, type LoadedModel } from './loadedModel.ts'
 import { isModelInstances } from './modelInstances.ts'
 import { placedObject, placedSkeleton } from './placementPose.ts'
 import type { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import { objectPlacedBy } from '../../../placement/coplanar/placedSerial.ts'
 
 /** The switches of an object that holds none. */
 const DEFAULTS = offsetSwitchesOf({})
@@ -141,7 +142,11 @@ function placedRow(model: LoadedModel, drawn: FileMesh) {
   let rows = rowsOf.get(model)
   if (!rows) rowsOf.set(model, (rows = new Map()))
   let row = rows.get(drawn)
-  if (!row) rows.set(drawn, (row = new PlacedRow(model, drawn)))
+  if (!row) {
+    rows.set(drawn, (row = new PlacedRow(model, drawn)))
+    // A cell's row draws it: it is placed when its model was (`placedSerial.ts`).
+    objectPlacedBy(row, model)
+  }
   return row
 }
 

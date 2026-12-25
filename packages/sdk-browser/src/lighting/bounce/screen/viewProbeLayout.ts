@@ -24,7 +24,7 @@ import { IRRADIANCE_PROBE_SIDE } from '../../../../../sdk-core/src/bounce/viewPr
 
 /** The most a ray's intensity may be held to: the composite quantises it to a whole number, so a larger bound would only coarsen the step. */
 const MAX_RAY_INTENSITY_CEILING = 100000
-/** The intensity a probe's ray is held to under the setting `viewProbeMaxRayIntensity`, before the view's pre-exposure. */
+/** The intensity a probe's ray is held to under the setting `viewProbeMaxRayIntensity`, read on the ray's light once under the view's pre-exposure. */
 export const maxRayIntensity = (setting: number) => Math.min(setting, MAX_RAY_INTENSITY_CEILING)
 
 /** The largest tile, in pixels, the atlas is cut at. */
@@ -313,7 +313,7 @@ export const VIEW_PROBE_FLAGS = {
  * lighting's (`z`: the pixels' history test and the occlusion texel each reads) and, in `w`, the least lanes of a subgroup that must still be marching for the screen trace of a ray to go on (`viewProbeScreenTracesMinimumOccupancy`); `traced`, the numbers of the rays cast through the scene's triangles in
  * metres (`viewProbeHardwareRayTracingBias`, `…NormalBias`, `…HairBias`, then the pull-back bias); `tracedHit`, what a hit of
  * theirs is read with (the imprints' depth bias and the nearest hit that lights anything, centimetres), the way a ray
- * avoids the geometry it starts on, `lit`, the mode word of the hit shading that lights those hits where it runs (`x`, `hitLightWord`: zero where the hits are lit from the imprints) and, as a float, the exposure of the image its lights are strengthened under (`y`), `gi`, the short-range global illumination's furthest reach as a share of the screen (`x`), its steps a slice (`y`), the most a sample adds (`z`, `viewProbeNearBounceMaxRayIntensity`) and the relative thickness its history test allows (`w`); `projection`, the depth scale of the projection (`x`: one under a perspective, a power of ten under an orthographic projection), which the near occlusion's stochastic rays scale their slope tolerance by; `eyeXY`, `eyeZ`, the eye's three doubles in words (x and y, then z in the first two words of `eyeZ`) the poses of a hit's placement are taken at (`stHitVelocity`); `previous`, the inverse of
+ * avoids the geometry it starts on, `lit`, the mode word of the hit shading that lights those hits where it runs (`x`, `hitLightWord`: zero where the hits are lit from the imprints) and, as a float, the exposure of the image its lights are strengthened under (`y`), `gi`, the short-range global illumination's furthest reach as a share of the screen (`x`), its steps a slice (`y`), the most a sample adds (`z`, `viewProbeNearBounceMaxRayIntensity`) and the relative thickness its history test allows (`w`); `projection`, the depth scale of the projection (`x`: one under a perspective, a power of ten under an orthographic projection), which the near occlusion's stochastic rays scale their slope tolerance by, and the change of the pre-exposure since the last image (`y`, `spHistoryExposure`), which the light the probes keep from it is brought to this image's by; `eyeXY`, `eyeZ`, the eye's three doubles in words (x and y, then z in the first two words of `eyeZ`) the poses of a hit's placement are taken at (`stHitVelocity`); `previous`, the inverse of
  * the view-projection the last lit image was drawn with.
  */
 export const VIEW_PROBE_PARAMS = fieldLayout('ViewProbeParams', [

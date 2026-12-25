@@ -12,6 +12,7 @@ import { REFLECTION_PIXEL_TRACES_WGSL } from '../../lighting/reflections/reach.t
 import { REFLECTION_TRACE_BINDINGS as B } from '../../lighting/reflections/trace/traceBindings.ts'
 import { REFLECTION_PROBES_LEFT_WGSL } from '../../lighting/reflections/weight.ts'
 import { surfaceReflects } from '../../materials/surface/surfaceModel.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../post/exposure/preWgsl.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 
 /** The entry of the pass and the side of its workgroups, in pixels. */
@@ -90,8 +91,8 @@ fn planarSkySeen(coord:vec2i,V:vec3f)->vec4f{
  let N=normalize(surface.xyz);
  // A sky dark all round the normal has nothing to show, whatever lone direction shines: the lobe is the probes'.
  let open=planarOpenSky(N);
- let seen=select(0.0,smoothstep(0.2,0.4,luminance(unpackLight(words.x))/open),open>1e-6);
- return vec4f((1.0-seen)*unpackLight(words.y)*screenSpecularOcclusionOf(words,N,V,surface.w),seen);
+ let seen=select(0.0,smoothstep(0.2,0.4,luminance(unPreExposed(unpackLight(words.x)))/open),open>1e-6);
+ return vec4f((1.0-seen)*unPreExposed(unpackLight(words.y))*screenSpecularOcclusionOf(words,N,V,surface.w),seen);
 }
 /** The light of the pixel's lobe, a coat's or the base's: the captures whole, then, in the share they leave, the sky seen and the probes' light. */
 fn planarAnswerAt(coord:vec2i,top:vec4f)->vec3f{
@@ -115,7 +116,7 @@ fn ${PLANAR_ENVIRONMENT_ENTRY}(@builtin(global_invocation_id) id:vec3u){
   let coated=surfaceCoatedAt(coord,flags);
   let top=surfaceTopAt(coord,flags);
   let share=select(reflectionTraceShare(lobeAlpha(top.w),flags),1.0,coated);
-  if(share>0.0){texel=vec4f(planarAnswerAt(coord,top)*share,share);}
+  if(share>0.0){texel=vec4f(preExposed(planarAnswerAt(coord,top)*share),share);}
   if(coated||share<=0.0){texel.a=REFLECTION_PROBES_LEFT;}
  }
  textureStore(planarOut,coord,0,texel);
@@ -133,6 +134,7 @@ fn ${PLANAR_ENVIRONMENT_ENTRY}(@builtin(global_invocation_id) id:vec3u){
     surfaceReflects,
     luminance,
     unpackLight,
+    VIEW_PRE_EXPOSED_WGSL,
     SCREEN_SPECULAR_OCCLUSION_WGSL,
     frameAround,
     PI,

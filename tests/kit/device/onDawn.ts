@@ -10,6 +10,7 @@ import { assertProofEntryPoint } from '../../../bench/dawn/proofs.ts'
 import { installBrowser } from '../../../bench/dawn/page/dom.ts'
 import { holdToProofProfile } from './proofProfile.ts'
 import { onGrantedDevices } from './grantedDevices.ts'
+import { followDevices, lateErrorsIn } from './worldErrors.ts'
 import { fileDeviceErrors } from '../gpuErrors.ts'
 // The engine opens on the SDK module as it opens on its device: its lots and page codec run there.
 // Node cannot fetch the module by its URL, so the kit hands it the bytes the repository ships.
@@ -33,6 +34,7 @@ export function installProofGpu() {
   // Every device granted from now on files the errors it raises against the running proof, those
   // nothing captured and those the engine's error scopes popped (`../gpuErrors.ts`).
   onGrantedDevices(fileDeviceErrors)
+  followDevices()
   const browser = installBrowser(
     { width: 800, height: 600, ratio: 1 },
     pathToFileURL(`${process.cwd()}/`).href,
@@ -56,7 +58,8 @@ export async function loadPage(input: string, name: string): Promise<Record<stri
 
 /**
  * Runs `callback(argument)` on Dawn and resolves to what it answers, the process held alive while
- * it runs — its frames may be all that is left to wait for. With `pageErrors`, an error nothing
+ * it runs — its frames may be all that is left to wait for —, once the errors its devices' last work
+ * raised came (`lateErrorsIn`): the proof's own checks read them, not the next's. With `pageErrors`, an error nothing
  * catches while it runs — a frame callback's, a rejected promise — fills it instead of ending the
  * proof.
  */
@@ -76,6 +79,7 @@ export async function runOnDawn<A, R>(
   try {
     return await callback(argument)
   } finally {
+    await lateErrorsIn()
     clearInterval(held)
     process.off('uncaughtException', caught)
     process.off('unhandledRejection', caught)

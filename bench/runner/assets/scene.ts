@@ -36,8 +36,19 @@ export const sceneNote = (scene: string) => SCENE_NOTES[scene] ?? null
 export const sceneDerived = (scene: string, assets: string = ASSETS) =>
   join(assets, `${scene}-derived`)
 
-const cachePret = (scene: string, assets: string) =>
-  existsSync(join(sceneDerived(scene, assets), 'native/full/manifest.json'))
+/** The compiled manifest of `scene`'s cache. */
+export const sceneManifest = (scene: string, assets: string = ASSETS) =>
+  join(sceneDerived(scene, assets), 'native/full/manifest.json')
+
+const cachePret = (scene: string, assets: string) => existsSync(sceneManifest(scene, assets))
+
+/** What a reader of `scene`'s missing cache says: where it was looked for and the command that
+ *  writes it — the models are fetched over the network and compiled by every core, a step run
+ *  once before the proofs and the bench, never inside them (`README.md` § Assets). */
+export const missingCache = (scene: string, assets: string = ASSETS) =>
+  `no cache for ${scene} (${sceneManifest(scene, assets)}): run ` +
+  `\`pnpm run build && pnpm run build:native && node bench/runner/assets/assets.ts --only ${scene}\`` +
+  ' (or set TRILLION3D_ASSETS to a folder that holds it)'
 
 /** `--scene nom` sets the assets cache on each side that does not have its own. */
 export function applySceneFlag(flags: Map<string, string>, assets: string = ASSETS) {
@@ -59,6 +70,6 @@ export function sceneOf(cache: string | undefined, named?: string) {
 
 /** Manifest URL of an assets scene cache. Required only if a side reads it. */
 export function assetsManifest(scene: string, needed: boolean) {
-  if (needed && !cachePret(scene, ASSETS)) throw new Error(`cache absent : ${sceneDerived(scene)}`)
+  if (needed && !cachePret(scene, ASSETS)) throw new Error(missingCache(scene))
   return `/benchmark-assets/${scene}-derived/native/full/manifest.json`
 }

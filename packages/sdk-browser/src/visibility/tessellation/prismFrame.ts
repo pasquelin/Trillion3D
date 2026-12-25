@@ -51,6 +51,13 @@ const heldOf = (rt: WebgpuPagesRuntime) => {
   return h
 }
 
+/** What a runtime holds of the displaced pixels given back as its session closes (`disposeVis`): the
+ *  buffer of the view's numbers destroyed, the group dropped with it. */
+export function disposeDisplacedResolve(vis: object) {
+  held.get(vis)?.uniform?.destroy()
+  held.delete(vis)
+}
+
 /**
  * The class keys of the clusters the image tessellates — displaced, and none of those the
  * tessellation leaves as they are (`UNTESSELLATED`) —, empty while the image tessellates nothing:

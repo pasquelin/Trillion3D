@@ -11,7 +11,8 @@ import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/sessio
 import { compiledFrame } from '../../kit/device/frame.ts'
 import { measurementSdk } from '../../kit/device/renderHarness.ts'
 import { HELD_LIGHT, changed, type Look, type World } from '../world/appendProof.ts'
-import { proofWorld } from '../world/proofWorld.ts'
+import { proofWorld, settleBy } from '../world/proofWorld.ts'
+import { TOP_QUALITY } from '../../kit/device/proofQuality.ts'
 import {
   markCasts,
   runtime,
@@ -161,6 +162,7 @@ export async function run(): Promise<WakeReading> {
     // stays there: one run's maps a level coarser than another's, the push moving no page of the
     // levels the receivers then read, its wake drawn without the blades' shadows laid with it.
     {
+      quality: TOP_QUALITY,
       ...HELD_LIGHT,
       fixedTimeStep: STEP_MS,
       windSpeed: 0,
@@ -201,8 +203,14 @@ export async function run(): Promise<WakeReading> {
       duration: defaults.trampleDuration,
       depth: defaults.trampleDepth,
     }
-    // At rest: held, its pages, its blades' family and pipelines landed, the image stable.
+    // At rest: its pages, its blades' family and pipelines landed, the image stable, then held: the
+    // probes are traced again once the atlas's light reaches its end, many still images later.
     await changed(world, '', LOOK)
+    const held = await settleBy(
+      () => sessionOf(world).gpuDevice,
+      () => (world.render(), lastFrameOf(world)),
+    )
+    if (!held) throw new Error('the meadow at rest never held its image')
     // One frame more, at rest: the image read and the shadows' counts of the same frame (`drawn`).
     await drawn(world)
     const { width, height } = world.canvas

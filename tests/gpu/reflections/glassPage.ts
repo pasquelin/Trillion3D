@@ -9,7 +9,7 @@
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
 import { batisseur } from '../../kit/device/sharedSceneProof.ts'
-import { sunlitEngine, untilHeld } from '../../kit/device/sceneImageProof.ts'
+import { HELD_WITHIN, sunlitEngine, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { flipRows } from '../../kit/device/patternImage.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import {
@@ -136,14 +136,19 @@ async function imageOf(
   })
   try {
     let census: FrontReading['census'] = null
-    const { settled: held, rendered } = await untilHeld(backend, camera, ({ metrics }) => {
-      census = metrics.reflections ?? null
-    })
-    const pixels = flipRows(Uint8Array.from(held ?? rendered ?? []), WIDTH)
+    const { settled, held } = await untilHeld(
+      backend,
+      camera,
+      ({ metrics }) => {
+        census = metrics.reflections ?? null
+      },
+      HELD_WITHIN,
+    )
+    const pixels = flipRows(Uint8Array.from(settled), WIDTH)
     const front = await frontOf(device)
     const capture = dumped ? await dumpOf(device) : undefined
     return {
-      ...{ held: held !== null, pixels: Array.from(pixels) },
+      ...{ held, pixels: Array.from(pixels) },
       ...{ front: front && { ...front, census }, capture },
     }
   } finally {

@@ -44,6 +44,7 @@ import {
   SP_THIN_FEATURE,
   SP_FIXED_TOLERANCE,
 } from '../../../lighting/bounce/screen/traceFeatureWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 
 /** The screen trace's bindings: the probes' records and pixels, the ray words, the last image's pixels (their depths, the ones it
  *  was lit at) and the surfaces' vectors, the radiance and ends written, the list the rays the screen left are
@@ -350,7 +351,7 @@ const spTraceScreenEntry = (
 ) =>
   wgslBlock(
     `SP_TRACE_SCREEN_ENTRY(${lanes}, ${hierarchical}, ${compaction})`,
-    [SCENE_RAYS_LIST, packLight, ditherLight, spCompact(compaction)],
+    [SCENE_RAYS_LIST, packLight, ditherLight, VIEW_PRE_EXPOSED_WGSL, spCompact(compaction)],
     `@group(0) @binding(${S.radiance}) var radianceOut:texture_storage_2d<${F.trace},write>;
 @group(0) @binding(${S.hit}) var hitOut:texture_storage_2d<${F.hit},write>;
 var<workgroup> sceneBase:u32;
@@ -394,7 +395,7 @@ ${
  if(lane==0u){sceneBase=sceneRaysAppend(spCompactTotal(),${WORKGROUP_THREADS}u);}
  workgroupBarrier();
  if(wants){sceneRays.entries[sceneBase+slot]=at.x|(at.y<<16u);}
- textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(seen.radiance,noise)),0u,0u,0u));
+ textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(preExposed(seen.radiance),noise)),0u,0u,0u));
  textureStore(hitOut,vec2i(at),vec4u(select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES)),0u,0u,0u));
 }`,
   )

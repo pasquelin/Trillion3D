@@ -8,6 +8,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { linkedScene } from './linkedScene.fixture.ts'
+import { placedSerial } from '../../placement/coplanar/placedSerial.ts'
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
 
 /** A scene whose link reports every changed parent to its members, as the world's does. */
@@ -29,6 +30,30 @@ test('a mesh moved between parents stays drawn when its former parent changes la
   a.add(box())
   members.take()
   assert.equal(drawn(mesh), true, 'the former parent no longer lists it')
+})
+
+// The coplanar layers read that place (`placedSerial.ts`): a new one at a move, nothing looked at again for it, changed the faces' order later, at the next pose (#1679).
+test('a mesh moved to another parent keeps the place it was given', () => {
+  const { scene, members } = world()
+  const [a, b] = [object.group(), object.group()],
+    [first, second] = [box(), box()]
+  const serial = (mesh: Mesh) => {
+    const out = new Float64Array(2)
+    placedSerial(out, mesh)
+    return out[0]
+  }
+  scene.add(a, b)
+  a.add(first, second)
+  members.take()
+  const at = [serial(first), serial(second)]
+  b.add(first)
+  members.take()
+  assert.deepEqual([serial(first), serial(second)], at)
+  scene.remove(b)
+  members.take()
+  scene.add(b)
+  members.take()
+  assert.ok(serial(first) > serial(second), 'gone, then back: placed after')
 })
 
 test('a mesh added under a node out of the world, brought back in the same burst, is drawn', () => {

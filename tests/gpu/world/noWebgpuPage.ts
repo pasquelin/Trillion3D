@@ -1,12 +1,13 @@
 // Page of the no-WebGPU proof: a world created on a page whose `navigator` offers no WebGPU, what
 // its `ready` settles with, and whether its canvas stayed untouched.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
+import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
 
 export async function execute() {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'width:320px;height:240px;display:block'
   document.body.append(canvas)
-  const world = createWorld(canvas)
+  const world = createWorld(canvas, { quality: PROOF_QUALITY })
   let code: string | null = null,
     message: string | null = null
   try {

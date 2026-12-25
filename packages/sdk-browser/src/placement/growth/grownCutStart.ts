@@ -21,19 +21,25 @@ import { growing } from './growthOf.ts'
  *  running one to let them go, however few roots stay: a few ranks held cost less than a cut. */
 const LEFT_ROOTS_MIN = 64
 
+/** @internal The rule `compactionDue` reads: the roots let go for good asked at least (`leftMin`,
+ *  `LEFT_ROOTS_MIN`), and per root that stays (`perKept`, one). The engine never changes it; the
+ *  content churn proof measures other values of it, its memory against its frames, and puts it back. */
+export const compactionRule = { leftMin: LEFT_ROOTS_MIN, perKept: 1 }
+
 /** Whether the roots let go for good that the session's ranks still hold (`rootsLeft`) number at
- *  least those that stay, and `LEFT_ROOTS_MIN`: a cut made beside the running one, no root joining,
- *  lets them go (`makeCut`) — the tables a rank names hold at most twice the roots that stay and
- *  `LEFT_ROOTS_MIN` more, however many joined and left. Once the device refused such a cut, not
- *  before `LEFT_ROOTS_MIN` more are let go than it was asked at (`GrowthInFlight.refusedLeft`): a
- *  root let go one at a time asks no whole cut each.
+ *  least those that stay, and `LEFT_ROOTS_MIN` (`compactionRule`): a cut made beside the running
+ *  one, no root joining, lets them go (`makeCut`) — the tables a rank names hold at most twice the
+ *  roots that stay and `LEFT_ROOTS_MIN` more, however many joined and left. Once the device refused
+ *  such a cut, not before `LEFT_ROOTS_MIN` more are let go than it was asked at
+ *  (`GrowthInFlight.refusedLeft`): a root let go one at a time asks no whole cut each.
  *  @internal */
 export function compactionDue({ layout, growth }: Pick<WebgpuPagesRuntime, 'layout' | 'growth'>) {
   const left = layout.rootsLeft,
-    refused = growth?.refusedLeft
+    refused = growth?.refusedLeft,
+    kept = layout.selectionRoots.length - left
   return (
-    left >= Math.max(layout.selectionRoots.length - left, LEFT_ROOTS_MIN) &&
-    (refused === undefined || left >= refused + LEFT_ROOTS_MIN)
+    left >= Math.max(kept * compactionRule.perKept, compactionRule.leftMin) &&
+    (refused === undefined || left >= refused + compactionRule.leftMin)
   )
 }
 
