@@ -133,8 +133,8 @@ export function createHlodObjects(fields: readonly MeshField[]) {
     /** The cells whose fields are `fields` from the next `join` on. */
     setFields(fields: readonly MeshField[]) {
       cells = cellsOf(fields)
-      joined = []
-      source = undefined
+      ;[joined, worlds, standIns] = [[], [], []]
+      source = cut = undefined
     },
     join(
       roots: readonly TrackedRoot[],
