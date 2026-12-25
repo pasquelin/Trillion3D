@@ -3,75 +3,99 @@
 // the 95th percentile of its GPU times holds, rather than at 30 images a second on their mean
 // (`scaleAim.ts` `guardAim`).
 //
-// One rule: the cadence and the scale are read off what the load costs, a part no scale shortens and
-// a part per pixel (`judge`, `setGoal`), never off the way the load came by — so a load that changed
-// ends as one the page opened on. What a load at one scale does not show, its fixed part, is learnt
-// by a move of the scale and held until the load costs something else (`scaleTailCost.ts`).
-import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
+// One rule, on the times drawn at the scale in force alone, no cost learnt. A faster cadence is
+// tried by lowering the scale, by no more than a quarter of its pixels; it is kept where the tail
+// holds its budget, else the scale is given back and no other try is made until the load changes or
+// the retry says so (`scaleRetry.ts`). A cadence held, the scale rises by small steps, and a rise
+// taken back doubles the wait before the next: a steady load changes its scale a bounded number of
+// times. Where no cadence faster than the slowest is held, the scale is the setting off's own fit.
+import { selectByKey } from '../../../../math/src/select.ts'
 import { FRAME_MARGIN_MS } from '../framePaceLaw.ts'
+import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { leastRate, STEP_SCALE } from './scaleAim.ts'
-import { headedTarget, scaleTop } from './dynamicResolution.ts'
-import {
-  createScaleTail,
-  forgetFixed,
-  FRAMES,
-  HALF,
-  keep,
-  learnFixed,
-  type ScaleTail,
-  scaleFor,
-  tailAt,
-  type TailTimes,
-} from './scaleTailCost.ts'
+import { scaleTop, type DynamicResolution } from './dynamicResolution.ts'
 
-/** The GPU times the first cadence is judged on: those the controller's own history holds by
- *  default (`dynamicResolutionHistorySize`), so at once where the setting is switched on. */
-const FIRST = 16
-/** How far a rise of the scale goes toward its goal at once: a quarter of the way. */
-const RISE = 0.25
-/** The share of a budget a cadence faster than the slowest is taken with and its scale fitted to:
- *  with none left free, the noise of the tail took and gave back a cadence without end. */
+/** The GPU times the tail is read over: about a second at 120 images a second, its 95th percentile
+ *  then within a few hundredths of itself. */
+const FRAMES = 128
+/** The fewest the tail is judged on, and between two judgements: two slow images pass none. */
+const SOME = 48
+/** Those a scale of the setting off's own fit stands before a faster cadence is tried from it. */
+const SETTLED = 2 * FRAMES
+/** The share of the GPU times at or under the tail: the 95th percentile. */
+const TAIL = 0.95
+/** The newest GPU times a load just grown is told on, and the share of them at or under the budget it
+ *  then passes: half, so never on one slow image, nor on regular ones. */
+const FEW = 16
+const MOST = 0.5
+/** The share of a budget a faster cadence is taken with and its scale fitted to: the tail's noise. */
 const FITTED = 0.95
-/** The share of its budget a slowest cadence is taken with and its scale fitted to, no pixel given
- *  for nothing; and the one the tail is to hold at the most for the scale to go back there: the
- *  noise of the tail. */
-const HELD = 0.98
-const WHOLE = 0.97
-/** The least time, a share of the budget, fewer pixels are to save: under it, the load is one no
- *  scale shortens. Half of it once they are fewer (`REGAINED`): on one figure alone, the noise of the
- *  tail took and gave back the same pixels without end. */
-const SAVED = 0.03
-const REGAINED = SAVED / 2
-/** The share of its budget a slowest cadence is kept with, taken with it whole: the noise. */
-const KEPT = 1.02
-/** The slowest cadence judged, refreshes: a second at 120 Hz. */
-const MOST_REFRESHES = 120
-
-/** The least a rise of the scale is worth, a share of it: under it, the noise of the tail. */
+/** The least a rise of the scale is worth, a share of it, and how far it goes toward the most. */
 const SPARE = 0.04
-/** How far apart the costs per pixel of two tails are, a share, for a rise to be tried again. */
-const TRIED = 0.1
+const RISE = 0.25
+/** How far the mean GPU time parts from the load's, a share of it, for the load to be another. */
+const CHANGE = 0.06
+/** The most whole tails waited before a rise, the wait doubled by each one taken back. */
+const MOST_WAITS = 64
+/** Two scales this close, a share, are one. */
+const SAME = 1e-6
+
 /** What the guard on its tail reads and moves of the controller (`scaleWindow.ts`): the scale and
- *  its bounds, the targets' upper bound, the settings, the cost model, the aim; its tail, none
- *  while the setting is off. */
+ *  its bounds, the targets' upper bound, the settings, its history of GPU times
+ *  (`dynamicResolution.ts`), the aim; its tail, none while the setting is off. */
 export interface TailWindow {
   readonly s: number
   max: number
   bounds: { min: number; max: number }
   rules: {
-    dynamicResolutionChangePeriod: number
     dynamicResolutionChangePercentThreshold: number
-    dynamicResolutionHeadroomPercent: number
     dynamicResolutionThrottlingMaxPercent: number
   }
-  dynamic: TailTimes & {
-    refreshMs: number
-    noise: number
-    cost: { budgetShare: number }
-  }
+  dynamic: Pick<
+    DynamicResolution,
+    'capacity' | 'newest' | 'size' | 'gpuMs' | 'fractions' | 'refreshMs'
+  >
   aim: { tail: number }
   tail: ScaleTail | undefined
 }
+
+/**
+ * The guard's tail, fields stored in place:
+ * - the newest `FRAMES` GPU times drawn at the scale in force, ms, a scratch, how many it holds and
+ *   where the next goes, and those read since it was last judged and since the scale moved;
+ * - the cadence, refreshes, and the scale it steers to, which the controller draws at
+ *   (`scaleTick.ts`); the most and the least it may be;
+ * - what a try gives back where it fails, the cadence and the scale it left, 0 refreshes where none
+ *   is held; whether one failed on this load, its scale given back then held, and whether the last one was
+ *   lowered to fit already;
+ * - the least and the most the load's mean GPU time may be at this scale, ms, and whether the load
+ *   last found is lighter;
+ * - the whole tails waited before a rise, and the scale it last rose from, 0 where it
+ *   was moved otherwise since.
+ */
+const createScaleTail = () => ({
+  ms: new Float64Array(FRAMES),
+  sorted: new Float64Array(FRAMES),
+  count: 0,
+  next: 0,
+  judged: 0,
+  moved: 0,
+  k: 0,
+  s: 0.5,
+  top: 0.5,
+  floor: 0.5,
+  keptK: 0,
+  keptS: 0.5,
+  refused: false,
+  held: false,
+  lowered: false,
+  low: 0,
+  high: Infinity,
+  lighter: false,
+  waits: 1,
+  from: 0,
+})
+export type ScaleTail = ReturnType<typeof createScaleTail>
 
 /** The tail gone, the aim back at the slowest cadence: another display or bounds, a budget named,
  *  or the setting off, which then holds nothing. */
@@ -80,168 +104,180 @@ export function forgetTail(w: Pick<TailWindow, 'tail' | 'aim'>) {
   w.aim.tail = 0
 }
 
+/** The newest `n` GPU times of the controller's own history kept, those drawn at the scale in force:
+ *  read there, a call passes no number boxed. */
+function keep(t: ScaleTail, h: TailWindow['dynamic'], n: number) {
+  for (let back = Math.min(n, h.size) - 1; back >= 0; back--) {
+    const slot = (h.newest - back + h.capacity) % h.capacity
+    if (!(h.gpuMs[slot] >= 0 && Math.abs(h.fractions[slot] - t.s) <= SAME * t.s)) continue
+    t.ms[t.next] = h.gpuMs[slot]
+    t.next = (t.next + 1) % FRAMES
+    t.count = Math.min(t.count + 1, FRAMES)
+    t.judged++
+    t.moved++
+  }
+}
+
+const itself = (ms: number) => ms
+
+/** The GPU time the share `share` of the newest `n` are at or under, ms. */
+function tailOf(t: ScaleTail, n: number, share: number) {
+  for (let i = 0; i < n; i++) t.sorted[i] = t.ms[(t.next - 1 - i + FRAMES) % FRAMES]
+  const at = (Math.ceil(share * n) - 1) | 0
+  selectByKey(t.sorted, itself, 0, n, at)
+  return t.sorted[at]
+}
+
 /** The tail's budget for a cadence of `k` refreshes of `period` ms: its interval less the margin
  *  the pace gives a frame (`../framePaceLaw.ts` `FRAME_MARGIN_MS`). */
 const budgetOf = (k: number, period: number) => k * period - FRAME_MARGIN_MS
 
-/** The most the scale is drawn at, into `t.top`: the throttling's (`scaleTop`) and the targets' upper
- *  bound, which a memory cap lowers, never under the bounds' least. */
-function setTop(w: TailWindow, t: ScaleTail) {
-  t.top = clampLowWins(scaleTop(w.rules, w.bounds), w.bounds.min, w.max)
+/** The fastest cadence from `k` refreshes on whose budget holds a tail of `ms`, `most` at the most. */
+function cadenceOf(ms: number, k: number, most: number, period: number) {
+  while (k < most && ms > budgetOf(k, period)) k++
+  return k
 }
 
-/** The scale a load ends at in a cadence of `k` refreshes, `slowest` the slowest aimed at, into
- *  `t.goal`, the cadence's budget into `t.budget`: the most where the tail holds it there, or where
- *  fewer pixels would save next to no time (`SAVED`); else the one the tail fits its share of the
- *  budget at (`FITTED`, `HELD`), within the bounds. */
-function setGoal(w: TailWindow, t: ScaleTail, k: number, slowest: number) {
-  const top = t.top,
-    budget = budgetOf(k, w.dynamic.refreshMs),
-    share = k < slowest ? FITTED : HELD,
-    fitted = clamp(scaleFor(t, budget * share), w.bounds.min, top),
-    highest = tailAt(t, top)
-  t.budget = budget
-  const saved = (t.s < top ? REGAINED : SAVED) * budget
-  t.goal = highest <= budget * WHOLE || highest - tailAt(t, fitted) < saved ? top : fitted
-}
-
-/** The least scale a cadence faster than the slowest is taken at, `slowest` refreshes that one: a
- *  quarter of the pixels fewer (`STEP_SCALE`, as an automatic scale's step) than the guard draws
- *  with the setting off (`headedTarget`), or lower by the change threshold where that is wider. */
-function leastTaken(w: TailWindow, t: ScaleTail, slowest: number) {
-  const { rules, dynamic } = w,
-    top = t.top,
-    target = headedTarget(
-      t.fixed,
-      slowest * dynamic.refreshMs * dynamic.cost.budgetShare,
-      rules.dynamicResolutionHeadroomPercent / 100,
-      dynamic.noise,
-    ),
-    own = target > t.fixed ? Math.min(top, scaleFor(t, target)) : top,
-    share = Math.min(STEP_SCALE, 1 - rules.dynamicResolutionChangePercentThreshold / 100)
-  return Math.max(w.bounds.min, own * share)
-}
-
-/**
- * The cadence judged on the tail's cost: the fastest whose budget it fits (`FITTED`) at the least
- * scale it is taken at (`leastTaken`); from the slowest, `slowest` refreshes — 30 images a second,
- * or the frame cap's —, the fastest its floor holds (`HELD`), so that a load too heavy for 30 images
- * a second is fitted to the cadence it is shown at. The one in force is kept while it holds its
- * budget whole.
- */
-function judge(w: TailWindow, t: ScaleTail, fastest: number, slowest: number) {
-  const least = leastTaken(w, t, slowest),
-    { min } = w.bounds
-  let k = fastest
-  for (; k < MOST_REFRESHES; k++) {
-    const share = k === t.k && t.firm ? (k < slowest ? 1 : KEPT) : k < slowest ? FITTED : 1
-    if (scaleFor(t, budgetOf(k, w.dynamic.refreshMs) * share) >= (k < slowest ? least : min)) break
-  }
-  t.judged = 0
-  t.firm = t.known || (t.firm && k === t.k)
-  if (k === t.k) return
-  // A slower cadence gives its pixels back at once, and leaves room to try a rise again.
-  if (k > t.k) t.tried = 0
-  setGoal(w, t, k, slowest)
-  if (t.k > 0 && k > t.k && t.goal - t.s >= leastRise(w, t.s)) move(t, t.goal)
-  t.k = k
-}
-/** The least the settings let scale `s` rise by. */
-const leastRise = (w: TailWindow, s: number) =>
-  (s * w.rules.dynamicResolutionChangePercentThreshold) / 100
-
-/** A step under scale `s` (`STEP_SCALE`), the bounds' least at least. */
-const floored = (w: TailWindow, s: number) => Math.max(w.bounds.min, s * STEP_SCALE)
-
-/** The scale moved to `s`, whether it rose kept. */
+/** The scale moved to `s`, the times at the last one gone; what the load may cost there, all of it
+ *  pixels or none. */
 function move(t: ScaleTail, s: number) {
-  if (s === t.s) return
-  t.rose = s > t.s
-  t.lowered = s < t.s ? (t.moved < FRAMES ? t.lowered : 0) + 1 : 0
+  const pixels = (s / t.s) ** 2
+  if (pixels < 1) t.low *= pixels
+  else t.high *= pixels
+  t.from = 0
   t.s = s
-  t.moved = t.asked = 0
+  t.count = t.judged = t.moved = 0
 }
 
-/** The scale lowered to `goal`. On an unknown fixed part, a rise reads its own images first — told
- *  from the others, as pixels alone, the tail costs it too much —, and two lowerings that were not
- *  enough are followed by a whole step, which tells that part, rather than by as small ones without
- *  end. */
-function lower(w: TailWindow, t: ScaleTail, goal: number) {
-  if (!t.known && t.rose && t.moved < HALF) return
-  const again = !t.known && t.lowered > 1 && t.moved < FRAMES
-  move(t, again ? Math.min(goal, floored(w, t.s)) : goal)
+/** The load read in its mean GPU time: one that parts from it (`CHANGE`) is another, whose faster
+ *  cadences and rises are tried anew, the older times gone. */
+function readLoad(t: ScaleTail) {
+  let mean = 0
+  for (let i = 0; i < FRAMES; i++) mean += t.ms[i] / FRAMES
+  const lighter = mean < t.low * (1 - CHANGE)
+  if (lighter || mean > t.high * (1 + CHANGE)) {
+    t.refused = t.held = false
+    t.waits = 1
+    t.lighter = lighter
+    t.count = FEW
+  } else if (t.low === t.high) return
+  t.low = t.high = mean
 }
 
-/**
- * The scale moved toward its goal (`setGoal`): lowered to it where the tail passes the budget,
- * `dynamicResolutionChangePeriod` GPU times at least after it last moved, whatever the change
- * threshold — a budget passed is a cadence lost; raised a quarter of the way (`RISE`), a whole tail
- * after it last moved, by the change threshold at least (`dynamicResolutionChangePercentThreshold`)
- * and what a rise is worth (`SPARE`), asked for by as many images in a row, to its goal where less
- * would be left. Where the fixed part is unknown and the goal asks for no rise, one is tried by a
- * step (`STEP_SCALE`), once a load (`TRIED`): the tail read as pixels alone, a scale a heavier load
- * left low would never rise again.
- */
-function fit(w: TailWindow, t: ScaleTail, slowest: number) {
-  const { rules } = w,
-    { s } = t,
-    top = t.top,
-    ms = tailAt(t, s)
-  if (s > top) return move(t, top)
-  if (t.moved < rules.dynamicResolutionChangePeriod) return
-  setGoal(w, t, t.k, slowest)
-  const { goal } = t
-  if (ms > t.budget && goal < s) {
-    lower(w, t, goal)
+/** The tail `ms` over the budget of the cadence in force: a scale lowered for it is lowered to fit
+ *  it, as if every millisecond were of pixels, then to its least. There, or where even so it would
+ *  not hold, the cadence is the one the tail holds, `slowest` at the most, and the scale is given back where that is no faster
+ *  than before. */
+function pass(t: ScaleTail, ms: number, slowest: number, period: number) {
+  const { from } = t,
+    fitted = fitTo(t, ms, t.k, period)
+  if (from > 0) t.waits = Math.min(2 * t.waits, MOST_WAITS)
+  t.from = 0
+  t.held = false
+  if (t.keptK > 0 && t.s > t.floor * (1 + SAME) && fitted >= t.floor) {
+    move(t, from > 0 ? Math.min(from, fitted) : t.lowered ? t.floor : fitted)
+    t.lowered = true
     return
   }
-  const least = leastRise(w, s),
-    worth = goal < top ? Math.max(SPARE * s, least) : least,
-    asked = goal > s && goal - s >= worth
-  t.asked = asked ? t.asked + 1 : 0
-  if (t.moved < FRAMES) return
-  if (asked) {
-    if (t.asked < FRAMES) return
-    const rise = Math.max((goal - s) * RISE, worth)
-    move(t, goal - s - rise < worth ? goal : s + rise)
-  } else if (
-    !t.known &&
-    top - s >= least &&
-    s < top &&
-    Math.abs(t.ratio - t.tried) > TRIED * t.ratio
-  ) {
-    t.tried = t.ratio
-    move(t, clampLowWins(s / STEP_SCALE, s + least, top))
-  }
+  t.k = cadenceOf(ms, t.k, slowest, period)
+  if (!(t.keptK > 0) || t.k < t.keptK) return
+  t.refused = t.held = true
+  t.k = t.keptK
+  t.keptK = 0
+  move(t, Math.min(t.keptS, t.top))
 }
+
+/** The scale the tail `ms` fits its share of the budget of `k` refreshes at, every millisecond of
+ *  pixels: the lowest where it is to go down, the highest sure to hold where it is to rise. */
+const fitTo = (t: ScaleTail, ms: number, k: number, period: number) =>
+  t.s * Math.sqrt((FITTED * budgetOf(k, period)) / ms)
+
+/** The scale raised toward its most where the tail `ms` leaves room for it, a quarter of the way at
+ *  once and `least` at the least; with no room left, once to its most on a load found lighter, which
+ *  may be of less pixels. Whether it is to rise, the wait since it moved over or not. */
+function rise(t: ScaleTail, ms: number, least: number, period: number) {
+  const sure = Math.min(t.top, fitTo(t, ms, t.k, period)),
+    goal = sure < t.top && sure - t.s < least && t.lighter ? t.top : sure,
+    room = goal - t.s
+  if (!(room > SAME * t.s) || (goal < t.top && room < least)) return false
+  if (t.moved < FRAMES * t.waits) return true
+  if (goal > sure) t.lighter = false
+  const step = goal > sure ? room : Math.max((t.top - t.s) * RISE, least)
+  const from = t.s
+  move(t, room - step < least ? goal : from + step)
+  t.from = from
+  return true
+}
+
+/** A faster cadence tried, `fastest` at the most: the fastest the tail `ms` would hold, every
+ *  millisecond of pixels, at the least scale, `share` of the one in force. */
+function tryFaster(w: TailWindow, t: ScaleTail, ms: number, fastest: number, share: number) {
+  const { refreshMs: period } = w.dynamic
+  if (!(t.keptK > 0)) t.floor = clamp(t.s * share, w.bounds.min, t.s)
+  const k = cadenceOf((ms * (t.floor / t.s) ** 2) / FITTED, fastest, t.k, period)
+  if (k >= t.k) return
+  t.keptK = t.k
+  t.keptS = t.s
+  t.k = k
+  move(t, clamp(fitTo(t, ms, k, period), t.floor, t.s))
+  t.lowered = true
+  t.lighter = false
+}
+
+/** A load grown on the cadence in force, told by its newest times alone; else, once in `SOME`, the
+ *  tail judged: the cadence and the scale it leaves, between `fastest` and `slowest` refreshes. */
+function judge(w: TailWindow, t: ScaleTail, fastest: number, slowest: number) {
+  const { refreshMs: period } = w.dynamic
+  if (steers(t, slowest)) {
+    const few = tailOf(t, FEW, MOST)
+    if (few > budgetOf(t.k, period)) {
+      t.count = t.judged = FEW
+      return pass(t, few, slowest, period)
+    }
+  }
+  if (t.judged < SOME) return
+  t.judged = 0
+  if (t.count === FRAMES) readLoad(t)
+  if (t.count < SOME) return
+  const ms = tailOf(t, t.count, TAIL),
+    threshold = w.rules.dynamicResolutionChangePercentThreshold / 100
+  if (steers(t, slowest) && ms > budgetOf(t.k, period)) return pass(t, ms, slowest, period)
+  t.lowered = false
+  if (t.s >= t.keptS) t.keptK = 0
+  t.k = cadenceOf(t.keptK > 0 ? ms / FITTED : ms, fastest, t.k, period)
+  if (t.k < slowest && rise(t, ms, t.s * Math.max(SPARE, threshold), period)) return
+  // A scale of the setting off's fit is tried from once it stands: at its most, or settled.
+  const stands = steers(t, slowest) || t.s >= t.top || t.moved >= SETTLED
+  if (stands && !t.refused) tryFaster(w, t, ms, fastest, Math.min(STEP_SCALE, 1 - threshold))
+}
+
+/** Whether the tail steers the scale: a cadence faster than the slowest is held, or the scale a
+ *  try gave back is. */
+const steers = (t: ScaleTail, slowest: number) => t.k < slowest || t.held
 
 /**
  * The GPU time the controller's history just recorded read into the tail — made with the first, from
- * all that history holds, so that the setting off holds and does nothing —, then, enough of them
- * read (`FIRST`), its cost, the cadence and the scale judged on it (`learnFixed`, `judge`, `fit`)
+ * all that history holds, so that the setting off holds and does nothing — and judged once in `FEW`
  * under the display's frame cap, `capFloor` refreshes. The guard's aim is the cadence, the slowest at
- * most: the pace shows a heavier load as fast as its costs allow. Whether the tail steers the scale
- * (`ScaleTail.s`).
+ * most. Whether the tail steers the scale (`ScaleTail.s`), which is else the setting off's.
  */
 export function steerTail(w: TailWindow, capFloor: number) {
   const made = !w.tail,
-    t = (w.tail ??= createScaleTail())
-  keep(t, w.dynamic, made ? FRAMES : 1)
-  t.judged++
-  t.moved++
-  t.since++
-  if (t.count < FIRST) return false
-  if (!(t.k > 0)) {
-    t.s = w.s
-    forgetFixed(t)
-    t.since = FRAMES
-  }
-  learnFixed(t)
-  setTop(w, t)
-  const fastest = Math.max(1, capFloor),
+    t = (w.tail ??= createScaleTail()),
+    fastest = Math.max(1, capFloor),
     slowest = Math.max(leastRate(w.dynamic.refreshMs), capFloor)
-  if (t.k < fastest || t.judged >= FRAMES) judge(w, t, fastest, slowest)
-  w.aim.tail = Math.min(t.k, slowest)
-  fit(w, t, slowest)
-  return true
+  if (made) {
+    t.s = w.s
+    t.k = slowest
+  }
+  t.k = clamp(t.k, fastest, slowest)
+  if (t.k >= t.keptK) t.keptK = 0
+  t.top = clampLowWins(scaleTop(w.rules, w.bounds), w.bounds.min, w.max)
+  const steered = steers(t, slowest)
+  if (!steered && w.s !== t.s) move(t, w.s)
+  if (steered && t.s > t.top) move(t, t.top)
+  keep(t, w.dynamic, made ? FRAMES : 1)
+  if (t.count >= FEW && t.judged % FEW === 0) judge(w, t, fastest, slowest)
+  w.aim.tail = t.k
+  return steered || steers(t, slowest)
 }

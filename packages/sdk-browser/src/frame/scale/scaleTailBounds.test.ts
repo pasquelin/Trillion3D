@@ -4,7 +4,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
-import { FLOOR, FRACTION, guardRun, guardWindow, series } from './scaleTail.fixture.ts'
+import { simulate } from './scaleFit.fixture.ts'
+import {
+  FLOOR,
+  FRACTION,
+  guardedControl,
+  guardRun,
+  guardWindow,
+  series,
+} from './scaleTail.fixture.ts'
 
 test('the page’s throttling holds the guard: a cheap scene never draws past it', () => {
   const w = guardWindow()
@@ -43,12 +51,14 @@ test('a memory cap on the targets lowers what a cadence is judged on: 120 images
 })
 
 test('with a headroom of 50 %, the scale a heavy moment lowered is given back once it is over', () => {
-  const w = guardWindow()
-  w.rules.dynamicResolutionHeadroomPercent = 50
-  guardRun(w, series(38, 44), 600)
-  assert.ok(w.s < FLOOR * 1.05, `lowered: ${w.s}`)
-  guardRun(w, series(0.4, 0.5), 3000)
-  assert.ok(w.s > 0.99 * FRACTION, `${w.s} of ${FRACTION}`)
+  const control = guardedControl(),
+    clock = { now: 0, frame: 0 }
+  control.rules.dynamicResolutionFasterCadence = true
+  control.rules.dynamicResolutionHeadroomPercent = 50
+  simulate(control, 600, { gpu: series(38, 44) }, clock)
+  assert.ok(control.wanted() < FLOOR * 1.05, `lowered: ${control.wanted()}`)
+  simulate(control, 3000, { gpu: series(0.4, 0.5) }, clock)
+  assert.ok(control.wanted() > 0.99 * FRACTION, `${control.wanted()} of ${FRACTION}`)
 })
 
 test('the headroom tells how low a faster cadence may draw: 40 images a second refused with none, taken at 50 %', () => {
@@ -56,10 +66,11 @@ test('the headroom tells how low a faster cadence may draw: 40 images a second r
     [0, 4],
     [50, 3],
   ] as const) {
-    const w = guardWindow()
-    w.rules.dynamicResolutionHeadroomPercent = headroom
+    const control = guardedControl()
+    control.rules.dynamicResolutionFasterCadence = true
+    control.rules.dynamicResolutionHeadroomPercent = headroom
     // 22.8 ms at 0.40 of the display: under a quarter fewer pixels than the 0.48 drawn with no headroom, not than the 0.35 at 50 %.
-    guardRun(w, (s) => 1 + 136 * s * s, 1500)
-    assert.equal(w.aim.tail, refreshes, `headroom ${headroom}, at ${w.s}`)
+    const { shown } = simulate(control, 1500, { gpu: (s) => 1 + 136 * s * s })
+    assert.equal(shown.at(-1), refreshes, `headroom ${headroom}, at ${control.wanted()}`)
   }
 })
