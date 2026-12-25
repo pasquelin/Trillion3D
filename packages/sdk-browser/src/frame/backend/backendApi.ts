@@ -6,7 +6,6 @@ import { prepareWebgpuBackend } from '../prepare/prepare.ts'
 import { setWebgpuBounce } from '../prepare/bounce.ts'
 import { setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
 import { flushWebgpuPages } from '../render/flush.ts'
-import { setMeshLight } from '../../lighting/meshLight.ts'
 import { captureSurfaceView } from '../io/surfaceCapture.ts'
 import { captureColorView } from '../io/colorCapture.ts'
 import { captureHdrViews } from '../io/hdrCapture.ts'
@@ -155,8 +154,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     releasePlacements: (source) => releaseWebgpuPlacements(rt, source),
     foreseeManifest: (metadata) => foreseeWebgpuManifest(rt, metadata),
     addTextureCaches: (caches) => rt.context.textureCaches.add(caches),
-    followMeshFiles: (files) =>
-      rt.context.meshFiles?.follow(files, (light) => setMeshLight(rt, light)),
+    followMeshFiles: (files) => rt.context.meshFiles?.follow(files),
     addWorldRoots: (roots) => addWebgpuWorldRoots(rt, roots as WorldRootsHold),
     sourceResident: (rows, row) => webgpuSourceResident(rt, rows, row),
     sourcePages: (rows, row) => webgpuSourcePages(rt, rows, row),
