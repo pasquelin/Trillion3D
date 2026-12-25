@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -45,7 +46,9 @@ export const drawingWorld = (t: TestContext) => quietWorld(t, { fixedTimeStep: S
 export async function framed(world: World, log: readonly unknown[]) {
   const heard = log.length
   world.render()
-  await until(() => log.length > heard)
+  await until(() => log.length > heard).catch((cause) =>
+    assert.fail(`the frame was lived: ${cause}`),
+  )
 }
 
 /** A world that ticks its frames and draws none, disposed after `t`. */
