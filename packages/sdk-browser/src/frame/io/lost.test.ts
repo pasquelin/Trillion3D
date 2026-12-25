@@ -14,6 +14,7 @@ function runtime() {
     run: {
       lost: false,
       frameHeld: true,
+      besideAwaited: true,
       lostCause: undefined as string | undefined,
     },
     gpu: { presenter: { ...standInPresenter(), disposed: 0 } },
@@ -41,6 +42,7 @@ test('a lost device withdraws the surface and the held frame, then announces it 
   assert.equal(rt.run.lost, true)
   assert.equal(presenter.disposed, 1, 'the presenter is disposed, which blanks its canvas')
   assert.equal(rt.run.frameHeld, false, 'no frame of a lost device is still held')
+  assert.equal(rt.run.besideAwaited, false, 'nor a view beside awaited')
   assert.deepEqual(announced, [
     {
       phase: 'gpu-device-lost',

@@ -53,6 +53,7 @@ export function settledRt() {
     viewFrames: FRAMES_NOT_DRAWN,
     viewImages: 0,
     frameHeld: false,
+    besideAwaited: false,
     heldEmpty: false,
     heldOn: -1,
     imageAsked: { verdict: -1, because: -1, unsettled: 0, forSlot: false },
@@ -67,6 +68,8 @@ export function settledRt() {
     frustumRejected: 0,
     lodLevel: 0,
     gpuDrawCalls: 2,
+    // No draw of a post pass: the signature takes them off the draws (`sampleWebgpuFrame`).
+    postDrawCalls: 0,
     blendDrawCalls: 0,
     blendSubmittedTriangles: 0,
     blendFrustumRejected: 0,

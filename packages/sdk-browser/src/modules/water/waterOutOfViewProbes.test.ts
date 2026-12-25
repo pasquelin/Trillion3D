@@ -43,7 +43,7 @@ test('a view turned from the water rests alone: the one beside it that shows the
     }
     assert.equal(given.times, 0, 'worked by this view, they are given back by none')
     around()
-    Object.defineProperty(rt.bounce.translucency!.probes, 'working', { get: () => true })
+    rt.bounce.translucency!.probes!.workingFor = () => true
     assert.notEqual(unsettledMask(rt, rt.run.frame), settled, 'its series is waited for')
   })
 })
@@ -168,7 +168,8 @@ test('a full update forced every image is one in the image of a return too', asy
     await commandsUnder(session, AWAY)
     write(session, { viewProbeCacheForceFullUpdate: true })
     await commandsUnder(session, AWAY)
-    assert.deepEqual(await roomsUnder(session, FRONT), [0xffffffff])
+    // The world's pool, told the view turned, and the volume's.
+    assert.deepEqual(await roomsUnder(session, FRONT), [0xffffffff, 0xffffffff])
   })
 })
 
