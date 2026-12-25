@@ -156,7 +156,8 @@ const rejectionShownText = ({ F, V3 }: Precision) =>
 
 /** What the update is made for beside its layers: the format of the validity it stores to, whether
  *  it writes the half-size image (`halfOut`), whether it stores a diagnostic view to the view's own
- *  target (`viewed`, `viewOut`), whether it takes the water's samples where they were read (`placed`), the wave variant it runs as (`Wave`), none the plain program. */
+ *  target (`viewed`, `viewOut`), whether it takes the water's samples where they were read (`placed`), the wave variant it runs
+ *  as (`Wave`), none the plain program. */
 export interface UpdateOptions {
   validity?: GPUTextureFormat
   half?: boolean
