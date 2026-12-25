@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -39,14 +40,23 @@ export function quietWorld(t: TestContext, options: PageWorldOptions = {}) {
 /** A world that draws: `createWorld` on a mock device, its page leading it, disposed after `t`. */
 export const drawingWorld = (t: TestContext) => quietWorld(t, { fixedTimeStep: STEP_MS })
 
+/** How long a frame nothing draws is waited for before its test fails, saying so: a hang made a red,
+ *  never a margin a slow machine's opening is held to. */
+const HANG_MS = 120_000
+
 /** One frame asked of `world`, waited for until its hooks heard it: a world that draws may draw it
  *  once its session can. What its opening waits on runs on other threads (a cut's digest), which no
- *  count of the event loop's turns bounds: the frame itself is waited for, however slow the machine,
- *  and the test's timeout alone ends a wait for one never lived. */
-export async function framed(world: World, log: readonly unknown[]) {
+ *  count of the event loop's turns bounds. `message` says what a frame never heard breaks. */
+export async function framed(
+  world: World,
+  log: readonly unknown[],
+  message = 'the frame was lived',
+) {
   const heard = log.length
   world.render()
-  await eventually(() => log.length > heard)
+  const hung = performance.now() + HANG_MS
+  await eventually(() => log.length > heard || performance.now() > hung)
+  assert.ok(log.length > heard, message)
 }
 
 /** A world that ticks its frames and draws none, disposed after `t`. */
