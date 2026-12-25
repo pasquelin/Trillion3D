@@ -68,6 +68,34 @@ interface FieldState {
   groups: GlobalGroups | undefined
   generation: number
   forcedOnceBefore: boolean
+  /** The box, centimetres, of every placement the scene named since it last held none (`holdPlacements`); none while it holds none. */
+  held: Float64Array | undefined
+}
+
+/** The box of `state` grown to the regions the scene names this frame: a placement names its box as it comes, moves or goes, so none stands
+ *  out of it, nor does what the field still holds of one that left. It starts again from a scene that holds nothing. */
+function holdPlacements(state: FieldState, { modified, objects }: MeshFieldState) {
+  if (objects === 0) {
+    state.held = undefined
+    return
+  }
+  for (let cache = 0; cache < modified.length; cache++) {
+    const boxes = modified[cache]
+    for (let at = 0; at < boxes.length; at += 6) {
+      const held = (state.held ??= Float64Array.of(
+        Infinity,
+        Infinity,
+        Infinity,
+        -Infinity,
+        -Infinity,
+        -Infinity,
+      ))
+      for (let k = 0; k < 3; k++) {
+        held[k] = Math.min(held[k], boxes[at + k])
+        held[3 + k] = Math.max(held[3 + k], boxes[at + 3 + k])
+      }
+    }
+  }
 }
 
 /** Frees the resources and forgets the field: the next time it is wanted it is composited whole. */
@@ -175,6 +203,7 @@ function updateField(
 ) {
   const { device, pipelines, viewWords, viewBuffer } = state
   const clipmaps = numClipmaps(settings)
+  holdPlacements(state, mesh)
   if (!settings.worldField || mesh.objects === 0 || clipmaps === 0) {
     release(state)
     writeGdfView(viewWords, 0, settings, [], frame.origin, 0, NO_ATLAS)
@@ -199,6 +228,7 @@ function updateField(
     frame.origin,
     frame.occlusionDistance,
     state.res!,
+    state.held,
   )
   device.queue.writeBuffer(viewBuffer, 0, viewWords)
   return encoded && composesWhole(plan)
@@ -222,6 +252,7 @@ export function createGlobalField(device: GPUDevice, pipelines: GlobalPipelines)
     groups: undefined,
     generation: 0,
     forcedOnceBefore: false,
+    held: undefined,
   }
 
   return {
