@@ -32,6 +32,8 @@ type Field = {
   steps?: number
   /** The thresholds of the dithered transparency: a step's and a trace's. */
   dither?: [number, number]
+  /** Told each read of the page table. */
+  pageRead?: () => void
 }
 
 const byte = (unit: number) => Math.round(Math.min(Math.max(unit, 0), 1) * 255)
@@ -167,7 +169,7 @@ function scopeOf(field: Field, cells: Uint32Array = new Uint32Array(4)) {
     gdfMip: {},
     textureLoad: (t: object, c: number[]) =>
       t === tableToken
-        ? [table[(c[2] * pages + c[1]) * pages + c[0]], 0, 0, 0]
+        ? (field.pageRead?.(), [table[(c[2] * pages + c[1]) * pages + c[0]], 0, 0, 0])
         : [mip[(c[2] * mipSide + c[1]) * mipSide + c[0]], 0, 0, 0],
     textureDimensions: () => [mipSide, mipSide, mipSide * count],
   }

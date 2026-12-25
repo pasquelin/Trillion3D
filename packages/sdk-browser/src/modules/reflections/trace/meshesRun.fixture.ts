@@ -152,7 +152,7 @@ export function meshRayRun(ray: MeshRay) {
     reflectionPickedPixel: (g: number[]) => g,
     surfaceFlagsAt: () => 0,
     reflectingPixelAt: () => ({ P: [0, 0, 0], N: [0, 0, 1], z: ray.z ?? NEAR / 10 }),
-    reflectingPointAt: () => ({ P: [0, 0, 0] }),
+    surfacePointAt: () => [0, 0, 0],
     reflectionStoredRay: () => ({ ray: { R: ray.R }, cone: 0.001 }),
     reflectionView: {
       reach: [BIAS, 0, 0, 0],
