@@ -18,7 +18,7 @@ import { failures, openWorld, picture, world } from '../frame/prepare/sharedPage
 import { beforeEnsureLevels } from '../frame/io/textureCaches.fixture.ts'
 import { askGuidePass } from '../frame/render/encodeGuides.ts'
 import { createGuideSet } from '../modules/guides/engine.ts'
-import { encodeImage } from '../modules/guides/guidePass.fixture.ts'
+import { encodeImage } from '../modules/guides/kit.fixture.ts'
 import { families } from './host/families.ts'
 import { NO_GATE } from '../lighting/deferred/gatedDevice.fixture.ts'
 import { pipelinesSettled } from '../lighting/deferred/compileLedger.ts'
