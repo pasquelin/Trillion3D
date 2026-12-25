@@ -49,14 +49,12 @@ const WATER_SKIP_TEXT = `  // The places before the end the ray surely passes ar
   var known=false;
   var depths=vec4f(0.0);
   if(count>1.0&&!hidden&&all(abs(end.offset-waterBend(ray,to))*e.size<vec2f(0.01))){
-   // A place as near the end as counts as met there is the end.
-   let most=clamp(floor((to*(1.0-WATER_NEAR)-along)/step),0.0,count-1.0);
    // Two of the reads left are whole ones: a long way else stops where it was first aimed, whatever its end shows.
-   let spared=min(most,f32(left)-2.0);
-   let free=waterFree(e,ray,along,step,spared,WATER_NEAR*(end.depth-end.surface)/to);
-   known=free.count<spared;
+   let most=min(count-1.0,f32(left)-2.0);
+   let free=waterFree(e,ray,along,step,most);
+   known=free.count<most;
    depths=free.next;
-   count=select(1.0,count-free.count,free.count<most);
+   count-=free.count;
    if(free.count>0.0){
     along+=free.count*step;
     sight=along;
@@ -75,17 +73,20 @@ const WATER_FREE_TEXT = `// The places of the way the ray surely passes before a
 // and the depths about the place after it.
 struct WaterFree{count:f32,room:f32,next:vec4f,}
 // Those from \`along\`, \`step\` metres apart, \`most\` at the most. The way there is held nowhere: its places lie on a line of the image and its depth goes evenly.
-// A thing the ray comes within \`near\` a metre gone of is met (\`waterMet\`), and one it could meet before the next place is aimed at: that place is not passed.
-fn waterFree(e:WaterEye,ray:WaterRay,along:f32,step:f32,most:f32,near:f32)->WaterFree{
+// A thing the ray could meet before the next place is aimed at: the place that shows it is not passed. The last place over a level bed lies a whole step
+// before it, and is passed: hence the share of a step (\`WATER_FREE_STEP\`).
+const WATER_FREE_STEP=0.75;
+fn waterFree(e:WaterEye,ray:WaterRay,along:f32,step:f32,most:f32)->WaterFree{
  let start=waterGatherAt(e.uv);
  let across=ray.across*water.scene.xy*water.scene.zw;
  let deeper=dot(water.depthRow.xyz,ray.toward);
+ let sunk=WATER_FREE_STEP*step*deeper;
  var free=WaterFree(0.0,0.0,vec4f(0.0));
  while(free.count<most){
   let at=along+(free.count+1.0)*step;
   free.next=min(textureGather(0,waterDepth,waterPoint,start+across*(at/(ray.w+at*ray.gain))),vec4f(WATER_FAR));
   let room=min(min(free.next.x,free.next.y),min(free.next.z,free.next.w))-e.depth-at*deeper;
-  if(room<=max(near*at,step*deeper)){break;}
+  if(room<=sunk){break;}
   free.count+=1.0;
   free.room=room;
  }
@@ -129,6 +130,9 @@ fn waterMet(e:WaterEye,bent:vec3f,own:WaterBehind)->WaterMet{
  var hidden=false;
  // One edge is judged at the most: the reads stay bounded behind however many thin things.
  var judged=false;
+ // The way ends out of the ray's sight, by more than \`thick\`.
+ var missed=false;
+ var thick=0.0;
 ${pyramid ? ' var looked=false;\n' : ''} // First as far as a bed as deep as the pixel's own: a ray cut short (\`waterBentRay\`) goes on up to twice its length.
  var to=before/e.straight*clamp(e.V.y/max(-bent.y,1e-4),1.0,2.0);
  for(var left=u32(water.refraction.y);left>0u;left--){
@@ -144,18 +148,18 @@ ${WATER_SKIP_TEXT}  let next=select(to,along+step,count>1.0);
   let past=way.depth-read.depth;
   let near=WATER_NEAR*(way.depth-way.surface);
   let none=!read.found;
-  let thick=max((next-along)*dot(water.depthRow.xyz,way.toward),near);
+  thick=max((next-along)*dot(water.depthRow.xyz,way.toward),near);
   if(judged&&!none&&!hidden&&past>near&&past<=thick){return WaterMet(read,way.offset,way.toward);}
   if(!judged&&!none&&!hidden&&past>near&&past<=${EDGE_NEAR}.0*thick){
    judged=true;
    let edge=waterEdge(e,ray,vec2f(along,next),mix(sight,next,before/(before+past)),past);
-   if(edge>=0.0){return waterAt(e,ray,edge);}
+   if(edge>=0.0){sight=edge;break;}
   }
   let out=none||past>near;
   if(out&&!hidden){lost=next;}
   hidden=out;
   if(hidden){
-   if(count<=1.0){return waterBeside(e,ray,way,sight,lost,thick);}
+   if(count<=1.0){missed=true;break;}
   }else{
    sight=next;
    // Past the end of the bed there is no depth to aim by: the ray goes on as far as it was going, and shows what lies there.
@@ -168,6 +172,11 @@ ${WATER_SKIP_TEXT}  let next=select(to,along+step,count>1.0);
   }
   along=next;
   place=way.offset;
+ }
+ // The rare cases read here, once out of the loop: written inside it, every pixel of the water paid for them.
+ if(missed){
+  let beside=waterBeside(e,ray,waterWay(e,ray,to),sight,lost,thick);
+  if(waterShows(beside)){return beside;}
  }
  return waterAt(e,ray,sight);
 }
@@ -190,7 +199,7 @@ ${WATER_SKIP_TEXT}  let next=select(to,along+step,count>1.0);
  * `LOOK_LEAST` strides, or than the places left to read, first looks at the pyramid's nearest depths about it (`waterClear`): the ray goes at once as far as nothing can stand
  * before it. The pyramid holds the opaque scene of this image, no water, and is no nearer than what it bounds: no object is lost by it.
  * Most places are gone by without a whole read (`waterFree`): on the image the way is a line, and a place whose four depths all lie behind the ray, by more than
- * it sinks up to the next place, is passed whatever they weigh. Nearer, the ray is aimed at what the place shows, which a thin object needs to be met. A whole read, its surface's depth and its weights, is of the first place that is not so, and of the end alone.
+ * most of what it sinks up to the next place, is passed whatever they weigh. Nearer, the ray is aimed at what the place shows, which a thin object needs to be met. A whole read, its surface's depth and its weights, is of the first place that is not so, and of the end alone.
  * Where the image shows nothing (`WATER_NO_BED`) there is no depth to aim by: the ray goes on to the place it was aimed at and no farther.
  * What stands above the water is told by the depth of the level surface at the place read (`WaterWay.surface`), not at the pixel: an
  * object farther than the pixel, but nearer than the water behind it, is out of the water and is never shown through it.
