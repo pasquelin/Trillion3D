@@ -2,6 +2,8 @@
 // history at twice the image's side.
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { taaJitter } from '../../post/taa/jitter.ts'
+import { alternates } from '../../../../../tests/kit/dots.ts'
 import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
 
 export interface BedRipples {
@@ -27,11 +29,6 @@ const WAVES = [
   [0.1, -0.55, -0.95, 0.4],
 ] as const
 
-const halton = (index: number, base: number) => {
-  let [share, sum] = [1, 0]
-  for (let i = index; i > 0; i = Math.floor(i / base)) sum += (share /= base) * (i % base)
-  return sum
-}
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
 
 /** The bed's level at a place: a dark stone in each cell of 7 texels, turned its own way. */
@@ -57,6 +54,7 @@ function rippledAt(x: number, y: number, n: number, height: number) {
 /** How much farther than its neighbour level water bends a texel, as in the proof's view: it draws the bed nearer. */
 const LEVEL_SPREAD = -0.086
 
+type Offset = ArrayLike<number>
 type Read = { color: number[]; place: number[] }
 type Behind = { depth: number; weights: number[]; mask: number[] }
 /** An image's texel: its light, how far off it was read, and where it was the image before. */
@@ -67,7 +65,7 @@ interface Texel {
 }
 
 /** The water's shipped reads over the scene's copy of the image whose jitter is `jitter()`. */
-function shippedReads(jitter: () => readonly number[]) {
+function shippedReads(jitter: () => Offset) {
   const light = (x: number, y: number) => bedAt(x + 0.5 - jitter()[0]!, y + 0.5 - jitter()[1]!)
   return shaderRun<{
     waterBedColor: (uv: number[], behind: Behind, sole: number) => Read
@@ -90,7 +88,7 @@ function shippedReads(jitter: () => readonly number[]) {
 function drawnImage(
   run: BedRipples,
   n: number,
-  jitter: readonly number[],
+  jitter: Offset,
   reads: ReturnType<typeof shippedReads>,
 ) {
   const ripple = (i: number, j: number, at = n) =>
@@ -154,11 +152,7 @@ function pastAt(held: History, x: number, y: number) {
 }
 
 /** The history `held` with the image `image` in it, each sample where it was read, the past held to the colours about it. */
-function kept(
-  held: History | undefined,
-  image: readonly Texel[],
-  jitter: readonly number[],
-): History {
+function kept(held: History | undefined, image: readonly Texel[], jitter: Offset): History {
   const next = { light: new Float64Array(ACROSS * DOWN), weight: new Float64Array(ACROSS * DOWN) }
   const texel = (i: number, j: number) =>
     image[clamp(j, 0, HEIGHT - 1) * WIDTH + clamp(i, 0, WIDTH - 1)]!
@@ -195,23 +189,19 @@ function dotsIn(light: Float64Array) {
     for (let y = 8; y < DOWN - 8; y++)
       for (let x = 8; x < ACROSS - 8; x++) {
         const at = y * ACROSS + x
-        const [a, b, c] = [0, 1, 2].map((k) => {
-          const q = at + k * step
-          return (light[q]! - (light[q - step]! + light[q + step]!) / 2) * (k % 2 ? -1 : 1)
-        }) as [number, number, number]
-        if (Math.min(a, b, c) >= DOT_LEVELS || Math.max(a, b, c) <= -DOT_LEVELS) count++
+        if (alternates((k) => light[at + k * step]!, DOT_LEVELS)) count++
       }
   return count
 }
 
 /** The dots an image of the bed shows, the mean of the last `COUNTED`. */
 export function rippledBedDots(run: BedRipples) {
-  let jitter: readonly number[] = [0, 0]
+  const jitter = new Float64Array(2)
   const reads = shippedReads(() => jitter)
   let held: History | undefined
   let dots = 0
   for (let n = 0; n < IMAGES; n++) {
-    jitter = [halton((n % 32) + 1, 2) - 0.5, halton((n % 32) + 1, 3) - 0.5]
+    taaJitter(n, jitter, 32)
     held = kept(held, drawnImage(run, n, jitter, reads), jitter)
     if (n >= IMAGES - COUNTED) dots += dotsIn(held.light) / COUNTED
   }
