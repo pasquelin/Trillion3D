@@ -80,7 +80,7 @@ fn own_volume(segments: &[Segment], shares: f64) -> Option<f64> {
     };
     let (share, volume) = (segments.iter().filter(|&s| own(s)))
         .fold((0.0, 0.0), |(share, volume), s| (share + s.1, volume + s.2));
-    (volume > 0.0).then(|| volume * shares / share)
+    (volume > 0.0).then_some(volume * shares / share)
 }
 
 /// The mean joint of the segments of role `role` among `count` joints — `of(at)` the role, the

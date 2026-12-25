@@ -59,7 +59,9 @@ pub(super) fn scene(
         thickness: settings.thickness * accuracy,
         // A speck: a hundredth of the tiny multiplier's voxels. Only dust far under a voxel is
         // dropped; any part large enough to show at the accuracy is kept, however thin.
-        tiny: settings.drop_tiny.then(|| settings.tiny * accuracy / 100.0),
+        tiny: settings
+            .drop_tiny
+            .then_some(settings.tiny * accuracy / 100.0),
     });
     let mut placed: Vec<Vec<&Mat4>> = vec![Vec::new(); placements.meshes.len()];
     for (mesh, matrix) in &placements.placed {
