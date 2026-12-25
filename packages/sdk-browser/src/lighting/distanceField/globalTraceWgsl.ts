@@ -79,18 +79,21 @@ fn gdfClipmapAt(p:vec3f)->u32{
 }
 `
 
-/** What the march reads where it stands: the distance to the surface, and whether the meshes cover that page. */
+/** What the march reads where it stands: the distance to the surface, and whether the meshes cover that page. The page is looked up only where the
+ *  coarse mip says a surface is near enough for a page to hold it: over half the steps of a ray across an open place read none. */
 const GDF_SAMPLE_TEXT = `    let at=input.start+input.dir*time;
     let mipValue=gdfMipSample(gdfMipUv(at,clipmap));
     var toSurface=gdfDecode(mipValue,gdfView.mipFactor*range);
     var coverage=1.0;
-    let page=gdfPageAt(gdfVolumeUv(at,clipmap),clipmap);
-    if(page.valid&&mipValue<gdfView.mipTransition){
-     if(page.coverage){
-      coverage=0.0;
-      if((gdfView.flags&GDF_FLAG_SIMPLE_COVERAGE)==0u){coverage=gdfCoverageSample(page.page,page.local);}
+    if(mipValue<gdfView.mipTransition){
+     let page=gdfPageAt(gdfVolumeUv(at,clipmap),clipmap);
+     if(page.valid){
+      if(page.coverage){
+       coverage=0.0;
+       if((gdfView.flags&GDF_FLAG_SIMPLE_COVERAGE)==0u){coverage=gdfCoverageSample(page.page,page.local);}
+      }
+      toSurface=gdfDecode(gdfAtlasSample(page.page,page.local),range);
      }
-     toSurface=gdfDecode(gdfAtlasSample(page.page,page.local),range);
     }
 `
 
