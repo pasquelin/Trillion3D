@@ -33,8 +33,8 @@ const T = TAA_VIEW.at,
  *  distortion of a refracting layer was drawn this image (`refracted`, `TaaInputs.distortion`), and
  *  whether the image shows what the last one did (`still`, the velocity stage's verdict
  *  `Velocity.still`: the camera, the placements, the deformations, the offsets that read a clock and
- *  the resources as they were), and whether something moves by itself in an image whose water says where it read its bed (`movers`);
- *  and, beside them, the whole histories beyond one a still pixel's
+ *  the resources as they were), and whether something moves by itself in an image whose water says
+ *  where it read its bed (`movers`); and, beside them, the whole histories beyond one a still pixel's
  *  history may weigh this image (`reach`, `stillReachOf`; none where untold), which an image where
  *  something moves alone is told (`layersOf`, `frame.ts`); and whether the images before it were
  *  still as many as settle a view (`settled`, `viewSettled`; not where untold), which a still image
