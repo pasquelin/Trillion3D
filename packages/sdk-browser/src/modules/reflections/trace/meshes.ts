@@ -24,6 +24,7 @@ import type { ReflectionSettings } from '../../../../../sdk-core/src/contracts/r
 import { meshesTraceReflections } from '../../../lighting/reflections/wanted.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { reflectionTraceShader } from './trace.ts'
+import { meshCompactionEntry } from './meshesWgsl.ts'
 import type { TraceLayouts } from './traceGroups.ts'
 import { viewProbeStoreHeld } from '../../../lighting/bounce/screen/storeOf.ts'
 import type { ReflectionTrace } from '../../../lighting/reflections/traceState.ts'
@@ -111,7 +112,9 @@ function meshKernelHalf(
   compaction: boolean,
   layer: number,
 ) {
-  const entry = compaction ? 'compactReflectionMeshes' : 'traceReflectionMeshes'
+  // The panes' compaction reads the boxes of the meshes the cells list: it binds the trace's group.
+  const pane = layer === 1
+  const entry = compaction ? meshCompactionEntry(pane) : 'traceReflectionMeshes'
   const list = lists[compaction ? 0 : 1]!
   const stages = startedComputeStages(
     device,
@@ -120,7 +123,7 @@ function meshKernelHalf(
       bindGroupLayouts: [
         compaction ? layouts.meshCompact : layouts.meshTrace,
         reflectionLayout(device),
-        compaction ? paramsGroup : group,
+        compaction && !pane ? paramsGroup : group,
         list,
       ],
     }),
@@ -212,7 +215,7 @@ export function reflectionFrontMeshesOf(
     frontRuns.set(opaque, run)
   }
   run.compact.pipeline = kernel.compact.pipeline()
-  run.compact.group = opaque.compact.group
+  run.compact.group = opaque.trace.group
   run.compact.list = written
   run.trace.pipeline = kernel.trace.pipeline()
   run.trace.group = opaque.trace.group
