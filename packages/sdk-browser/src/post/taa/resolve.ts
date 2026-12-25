@@ -141,6 +141,17 @@ function fallbackOf(device: GPUDevice, { execution, formats }: UpdateState) {
 /** `update` where its programs are compiled. */
 const readied = (update: Update | undefined) => (update?.stage.ready ? update : undefined)
 
+/** The update `createTaaResolves`' `of` gives, in the form that takes the water's samples where they were read, as the pass executes it
+ *  where the device refused `run`'s; none until it is compiled, `gate` told once it is: a view that stands is drawn again with it. */
+const createPlacedOf =
+  (device: GPUDevice, state: UpdateState, updates: ReturnType<typeof createUpdates>) =>
+  (filtered: boolean, half: boolean, run: TaaExecution, gate?: LandingGate) => {
+    const by = (execution: TaaExecution) => updates.variant(filtered, half, execution, false, true)
+    const held = by(run) ?? (run === state.execution ? undefined : by(state.execution))
+    if (held && gate) followLanding(device, held.stage, gate, CAUSE.programLanded)
+    return readied(held)
+  }
+
 /**
  * The pass's history updates (`taaResolveShader`, one program for every render scale and history
  * size, the display's size its ratio one), compute stages over the history in the formats the device
@@ -211,15 +222,7 @@ export async function createTaaResolves(device: GPUDevice, initial: TaaExecution
      *  half-size image) or of a larger one run, compiled off the frame. */
     ask: (half: boolean) => void updates.variant(false, half && halfFits, state.execution),
     of,
-    /** The update `of` gives, in the form that takes the water's samples where they were read, as the pass executes it where the
-     *  device refused `run`'s; none until it is compiled, `gate` told once it is: a view that stands is drawn again with it. */
-    placedOf(filtered: boolean, half: boolean, run: TaaExecution, gate?: LandingGate) {
-      const by = (execution: TaaExecution) =>
-        updates.variant(filtered, half, execution, false, true)
-      const held = by(run) ?? (run === state.execution ? undefined : by(state.execution))
-      if (held && gate) followLanding(device, held.stage, gate, CAUSE.programLanded)
-      return readied(held)
-    },
+    placedOf: createPlacedOf(device, state, updates),
   }
 }
 
