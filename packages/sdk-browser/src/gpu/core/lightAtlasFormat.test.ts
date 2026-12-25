@@ -62,7 +62,8 @@ test('the word format makes the layouts and the sizes the passes held before the
   // Their programs are proven, not pinned: each program another format makes binds what its twin in the word format binds, its
   // atlases of light alone in its own types, and no word program names a function a wider format reads its light through
   // (`lightAtlasFormat.surfaceGolden.test.ts`, over `formatPrograms`). Pinned by digest, they broke at every edit of a trace or a
-  // reflection shader that left the word format alone.
+  // reflection shader that left the word format alone. The distance field's view took the box of what the field holds, two vectors:
+  // the same bindings, that one binding's size alone (464 to 496, #1768).
   const shape = { resolution: 16, mipmaps: 3, skyVisibility: true, light: WORD_LIGHT_FORMAT }
   const formats = [probeCacheFormats(WORD_LIGHT_FORMAT), probeCacheTempFormats(WORD_LIGHT_FORMAT)]
   const got = {
@@ -88,7 +89,7 @@ test('the word format makes the layouts and the sizes the passes held before the
       cacheTraceBytes(512, WORD_LIGHT_FORMAT),
     ]),
   }
-  assert.deepEqual(got, { entries: 'c4c4e131b6dc6572', formats: '1f3697191cf3afc0' })
+  assert.deepEqual(got, { entries: '3918dd56e83b0a61', formats: '1f3697191cf3afc0' })
 })
 
 test('the native 11-11-10 texel holds what the word decodes to: the same rounding, stored exactly', () => {

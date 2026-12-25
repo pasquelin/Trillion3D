@@ -157,6 +157,11 @@ function fillAtlas(
     device.queue.writeTexture({ texture }, data, { bytesPerRow: side * 4 }, [side, side])
 }
 
+/** A session of no root: the hits' table names no stand-in of an HLOD cell. */
+export const ROOTLESS = {
+  layout: { selectionRoots: [], ranksEpoch: 0 },
+} as unknown as WebgpuPagesRuntime
+
 /** The cache of `faces`: a placement and six imprints for each, every imprint one page at `LEVEL`, mapped and confirmed; `instances` gives the face of each mesh imprints. */
 function cacheOf(faces: readonly RigFace[]) {
   const side = PAGE_SIZE * Math.max(2, Math.ceil(Math.sqrt(faces.length * 6)) + 1)
@@ -239,7 +244,7 @@ export function rigCache(
       return buffer
     }
     const hit: SurfaceHitResources = {
-      ...stand.resources({} as WebgpuPagesRuntime, WORD_LIGHT_FORMAT),
+      ...stand.resources(ROOTLESS, WORD_LIGHT_FORMAT),
       tables: tables.buffer,
       depth: depth.createView(),
       final: final.createView(),
