@@ -33,12 +33,16 @@ export function flat(width: number, depth: number, [x, y, z]: readonly number[],
   return mesh
 }
 
-/** Pure water of index `index`, absorbing `absorption` per centimetre and nothing else, polished. */
-export function waterMaterial(absorption: readonly [number, number, number], index: number) {
+/** Pure water of index `index`, absorbing `absorption` per centimetre and scattering `scattering`, nothing by default, polished. */
+export function waterMaterial(
+  absorption: readonly [number, number, number],
+  index: number,
+  scattering = 0,
+) {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(0, 0, 0))
   g.output('opacity', g.constant(0))
-  g.output('scatteringCoefficients', g.constant(0, 0, 0))
+  g.output('scatteringCoefficients', g.constant(scattering, scattering, scattering))
   g.output('absorptionCoefficients', g.constant(...absorption))
   g.output('roughness', g.constant(0.05))
   g.output('refraction', g.constant(index))
