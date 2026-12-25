@@ -20,8 +20,8 @@ const CADENCE_RULES = /* @__PURE__ */ (() =>
     dynamicResolutionFasterCadence: flag('dynamicResolutionFasterCadence', false),
     /** How long, in seconds, a render scale the engine fits holds a cadence before it tries the
      *  next faster one again on the same load, though a try failed or its learnt fixed part said
-     *  no: a load drawn at one scale never shows that its fixed part shrank. Takes a finite number of at least
-     *  0. @defaultValue 0 */
+     *  no: a load drawn at one scale never shows that its fixed part shrank. Takes a finite number
+     *  of at least 0. @defaultValue 0 */
     dynamicResolutionCadenceRetrySeconds: nonNegative('dynamicResolutionCadenceRetrySeconds', 0),
   }))()
 

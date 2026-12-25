@@ -16,7 +16,7 @@ function played(
   on: boolean,
   frames: number,
   cost: (i: number) => Load,
-  { slow = (_i: number) => 1, seed = 1, retry = 0 } = {},
+  { slow = (_i: number): number => 1, seed = 1, retry = 0 } = {},
 ) {
   const control = guardedControl(),
     random = mulberry32(seed)
