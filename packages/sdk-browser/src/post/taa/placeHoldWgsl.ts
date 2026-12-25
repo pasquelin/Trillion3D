@@ -13,6 +13,8 @@ export const HOLD_BINDINGS = {
   translucency: 4,
   modulation: 5,
   current: 6,
+  tint: 7,
+  added: 8,
 } as const
 /** The side of the pass's workgroup, in render texels. */
 export const HOLD_TILE = 8
@@ -21,7 +23,8 @@ const SPAN = HOLD_TILE + 2
 /** @internal How many texels a tile reads. */
 export const HOLD_READS = SPAN * SPAN
 /** The most what the layers do to the scene may change over the texels around one whose bed is moved: a share of the brightest of them for
- *  the light they add, of what they let through for the rest. Half a texel of it is under a level of 255. */
+ *  the light they add, of what they let through for the rest, of the whole display for the display layers. Half a texel of it is some one
+ *  level of 255 at the most. */
 const STEADY = 0.01
 
 /**
@@ -31,11 +34,13 @@ const STEADY = 0.01
  * - shows no water: its normal is 0 where none is drawn, about 1 long elsewhere, whichever way it leans;
  * - shows the scene bent by a layer (`distortion`), another place's colour;
  * or where what the layers do to the scene changes over the nine, on any channel: the light they add, whatever their mode, or the share of
- * the scene they let through, the transmittance times the modulation. Under a layer all alike, the bed moves as in the open.
+ * the scene they let through, the transmittance times the modulation; or, where the layers that multiply or subtract act on the display's
+ * values (`../../blend/display/displayFilter.ts`), their tint and what they add, which the update resolves by the same kernel. Under a layer
+ * all alike, the bed moves as in the open.
  *
  * Reads a render texel, shared by the tile: 1.6 of the normals; in a tile that tells a place, 1.6 of the offsets where the image bends its
  * scene, 1.6 of the image and of each of the layers' targets where it draws layers — four times that of layers drawn smaller, read
- * bilinearly as the image composed them.
+ * bilinearly as the image composed them —, 1.6 of each of the display layers where it has any.
  */
 export const placeHoldShader = () =>
   wgslProgram(
@@ -47,12 +52,16 @@ export const placeHoldShader = () =>
 @group(0) @binding(${HOLD_BINDINGS.translucency}) var translucency:texture_2d<f32>;
 @group(0) @binding(${HOLD_BINDINGS.modulation}) var modulation:texture_2d<f32>;
 @group(0) @binding(${HOLD_BINDINGS.current}) var current:texture_2d<f32>;
+@group(0) @binding(${HOLD_BINDINGS.tint}) var filterNow:texture_2d<f32>;
+@group(0) @binding(${HOLD_BINDINGS.added}) var addNow:texture_2d<f32>;
 // Of each texel read: 0 no water; 1 water; 2 water that tells a place; 4 more where a layer bends the scene there. Then the light the layers add, the share of the scene they
-// let through and the brightest channel of the image.
+// let through, the brightest channel of the image, and the display layers' tint and what they add.
 var<workgroup> wet:array<u32,${HOLD_READS}>;
 var<workgroup> light:array<vec3f,${HOLD_READS}>;
 var<workgroup> through:array<vec3f,${HOLD_READS}>;
 var<workgroup> bright:array<f32,${HOLD_READS}>;
+var<workgroup> tint:array<vec3f,${HOLD_READS}>;
+var<workgroup> added:array<vec3f,${HOLD_READS}>;
 /** Whether a texel read tells a place. */
 var<workgroup> tells:atomic<u32>;
 fn texelRead(i:u32,group:vec2u)->vec2i{
@@ -65,6 +74,7 @@ fn readWater(i:u32,group:vec2u){
  wet[i]=seen;
 }
 fn layersOver()->bool{return textureDimensions(translucency).x>1u;}
+fn filtersOver()->bool{return textureDimensions(filterNow).x>1u;}
 fn readLayers(i:u32,group:vec2u){
  if(atomicLoad(&tells)==0u){return;}
  let p=texelRead(i,group);
@@ -72,6 +82,7 @@ fn readLayers(i:u32,group:vec2u){
   let o=textureLoad(distortionOffsets,p,0);
   if(any(o.rg!=o.ba)){wet[i]+=4u;}
  }
+ if(filtersOver()){tint[i]=textureLoad(filterNow,p,0).rgb;added[i]=textureLoad(addNow,p,0).rgb;}
  if(!layersOver()){return;}
  let modulated=textureDimensions(modulation).x>1u;
  var over:vec4f;var times=vec3f(1.0);
@@ -90,9 +101,10 @@ fn readLayers(i:u32,group:vec2u){
 fn holds(lane:u32)->bool{
  let own=(lane/${HOLD_TILE}u+1u)*${SPAN}u+lane%${HOLD_TILE}u+1u;
  if((wet[own]&3u)!=2u){return false;}
- let layered=layersOver();
+ let layered=layersOver();let filters=filtersOver();
  var apart=false;var most=0.0;
  var lit=light[own];var dim=lit;var clear=through[own];var veiled=clear;
+ var tintMost=tint[own];var tintLeast=tintMost;var addedMost=added[own];var addedLeast=addedMost;
  for(var k=0u;k<9u;k++){
   let i=own-${SPAN + 1}u+k%3u+(k/3u)*${SPAN}u;
   apart=apart||wet[i]==0u||wet[i]>=4u;
@@ -101,8 +113,13 @@ fn holds(lane:u32)->bool{
    clear=max(clear,through[i]);veiled=min(veiled,through[i]);
    most=max(most,bright[i]);
   }
+  if(filters){
+   tintMost=max(tintMost,tint[i]);tintLeast=min(tintLeast,tint[i]);
+   addedMost=max(addedMost,added[i]);addedLeast=min(addedLeast,added[i]);
+  }
  }
- return apart||(layered&&(any(lit-dim>vec3f(${STEADY}*most))||any(clear-veiled>${STEADY}*clear)));
+ let filtersApart=filters&&any(max(tintMost-tintLeast,addedMost-addedLeast)>vec3f(${STEADY}));
+ return apart||filtersApart||(layered&&(any(lit-dim>vec3f(${STEADY}*most))||any(clear-veiled>${STEADY}*clear)));
 }
 @compute @workgroup_size(${HOLD_TILE},${HOLD_TILE}) fn holdPlaces(@builtin(workgroup_id) id:vec3u,@builtin(local_invocation_index) lane:u32){
  let more=lane+${HOLD_TILE * HOLD_TILE}u;

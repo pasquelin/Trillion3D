@@ -70,6 +70,22 @@ for (const [name, layer] of Object.entries(LAYERS)) {
   })
 }
 
+test('a layer that acts on the display holds the bed at its edge alone, and none where it covers the whole of it', () => {
+  const none = { tint: [1, 1, 1, 1], added: [0, 0, 0, 0] }
+  for (const [name, value] of [
+    ['tint', [0.4, 1, 1, 1]],
+    ['added', [0, 0, 0.2, 0]],
+  ] as const) {
+    const over = (covers: (x: number) => boolean) => ({
+      tint: () => none.tint,
+      added: () => none.added,
+      [name]: ([x]: number[]) => [...(covers(x!) ? value : none[name])],
+    })
+    assert.deepEqual(columns(over((x) => x >= EDGE)), [EDGE - 1, EDGE], name)
+    assert.deepEqual(columns(over(() => true)), [], name)
+  }
+})
+
 test('a veil that thickens by less than a hundredth a texel holds nothing', () => {
   const veil = ([x]: number[]) => [0.001 * x!, 0.001 * x!, 0.001 * x!, 1 - 0.003 * x!]
   assert.deepEqual(columns({ translucency: veil }), [])

@@ -100,6 +100,8 @@ export interface StillRun {
   readonly images: number
   readonly first?: number
   readonly stubs?: Record<string, unknown>
+  /** Whether the display layers' history holds the last image's (`params.y`), none said it does not. */
+  readonly layersKept?: boolean
   /** The texels the bed is held at the centre of (`placeHold.fixture.ts`), none said none. */
   readonly held?: (c: readonly number[]) => boolean
 }
@@ -163,7 +165,7 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
         viewport: [width, height, 1 / width, 1 / height],
         render: [across, down, 1 / across, 1 / down],
         analysisGrid: [across, down, 1 / across, 1 / down],
-        params: [run.fresh && n === 0 ? 1 : 0, 0, 0, 0],
+        params: [run.fresh && n === 0 ? 1 : 0, run.layersKept ? 1 : 0, 0, 0],
         jitter: [jx, jy, index, index % 8],
         draws: [index, 0, 0, 0],
         history: [laws.samples, laws.hysteresis, laws.rejectedDrop, laws.movingDrop],

@@ -71,9 +71,9 @@ is held wider, 2.2 history pixels a rendered one at the steepest (`TOLD_SLOPE`):
 own, too few a cycle under a narrower one to weigh alike from one pixel to the next.
 The bed alone lies off the texels' centres: a rock, a board or a pane was sampled at them. A pass before the update (`placeHoldWgsl.ts`)
 holds the bed at its centre where one of the nine texels about it shows no water or is bent by a glass, and where what the layers do to the
-scene changes over the nine by more than a hundredth. It reads the light they add, their transmittance and their modulation, so every blend
-mode counts; under a pane all alike the bed moves as in the open. Reads a rendered texel, shared by its tile of 8 x 8: 1.6 of the normals;
-where a place is told, 1.6 of the image and of each of the layers' targets if the image draws layers, 1.6 of the glass's offsets if it bends
+scene changes over the nine by more than a hundredth. It reads the light they add, their transmittance and their modulation, and the tint and
+the value of the layers that act on the display (`displayFilter.ts`), so every blend mode counts; under a pane all alike the bed moves as in the open. Reads a rendered texel, shared by its tile of 8 x 8: 1.6 of the normals;
+where a place is told, 1.6 of the image and of each of the layers' four targets if the image draws layers in them, 1.6 of the glass's offsets if it bends
 the scene. Layers drawn smaller than the image cost four times theirs. The answer is one bit of a word the update's buffer holds already.
 What is laid on the lit image itself after the water is unknown to the pass: the layers composed before a depth of field, those drawn by
 rays, the hair strands. An image that lays one makes the next image's water read between four texels, no place told (`laidOverWater`).
