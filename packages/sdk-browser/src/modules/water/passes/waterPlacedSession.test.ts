@@ -1,6 +1,7 @@
 // The water reads its bed at the nearest texel, and says where, in the images whose temporal pass takes the sample there (#1774): drawn
 // smaller than the display, the update of that form compiled. Everywhere else — no water, the display's own size, no temporal pass, the
 // images before it lands — it reads between four texels and the pass runs the programs it ran before.
+import type {} from '../../../../../../bench/runner/harness/pageGlobals.d.ts'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as pause } from 'node:timers/promises'
