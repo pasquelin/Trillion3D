@@ -39,8 +39,7 @@ export function createClusterState(
   /** The pool slot, in words, an address holds in the page cache, -1 none (`./pageState.ts`). */
   slotWords: (address: string) => number,
 ) {
-  const journal = createClusterJournal(),
-    rewritten = new Set<PageRec>()
+  const journal = createClusterJournal()
   const flags = pageFlagsOf(packedPages, slotWords)
   // Each member by name, never a spread: a spread reads an accessor once and keeps that value.
   const state = {
@@ -53,13 +52,8 @@ export function createClusterState(
     touchRevision: journal.touchRevision,
     watchTouched: journal.watchTouched,
     clearTouched: journal.clearTouched,
-    /** The records whose own words moved while their page stayed in its slot (`rewritePage`). */
-    rewritten,
-    /** Record `rec` of page `page` reads otherwise: its cluster record is written again, alone. */
-    rewritePage(page: number, rec: PageRec) {
-      rewritten.add(rec)
-      journal.touchPage(page)
-    },
+    rewritten: journal.rewritten,
+    rewritePage: journal.rewritePage,
     instances,
     /** A record's packed ranks all share its pool address: the address's first rank names it. A
      *  caller that needs ONE instance's rank uses the packed list the cut publishes, never this. */
@@ -92,12 +86,19 @@ export function createClusterState(
     /** The packed pages a compaction renumbered (`renumberClusterPages`). */
     renumberPages: (r: Renumbering) => renumberClusterPages(flags, journal, r),
     /** `packedPages` grew from `first` on (`addClusterPages`). */
-    addPages(first: number) {
-      state.instances.add()
-      for (let page = first; page < packedPages.length; page++) state.touchPage(page)
-    },
+    addPages: (first: number) => addClusterPages(state, packedPages, first),
   }
   return state
+}
+
+/** `packedPages` grew from `first` on: `state` names each page it gained. */
+function addClusterPages(
+  state: { readonly instances: PackedInstances; touchPage(page: number): void },
+  packedPages: PageList,
+  first: number,
+) {
+  state.instances.add()
+  for (let page = first; page < packedPages.length; page++) state.touchPage(page)
 }
 
 /** The packed pages a compaction renumbered (`../../placement/ranks/compactSession.ts`): their
