@@ -213,13 +213,14 @@ function settleRows(state: PoseState) {
 }
 
 /** Writes the rows of `node`'s subtree. A composed parent sends its world instead
- *  (`followParent`); one dropped is written whole and linked again, as `link` asks of `node`. */
+ *  (`followParent`); one dropped is written whole and linked again, as `link` asks of `node`; none
+ *  given, `node` is out of the scene: the rows its link held are written back. */
 function writeSubtree(
   state: PoseState,
   node: Object3D,
   shown: boolean,
   frame: PoseFrame,
-  link: boolean,
+  link?: boolean,
 ) {
   const drawn = shown && node.visible
   const seat = frame.seats.get(node as Mesh)
@@ -227,13 +228,16 @@ function writeSubtree(
   else if (seat) writeSeat(state, node as Mesh, seat, drawn)
   // A model's rows are linked under the model itself (`writeModel`), an instanced mesh's under
   // its own world (`writeInstanced`); their children are written as any node's, no composition of
-  // theirs beside it.
-  if (isModel(node)) writeModel(state, frame, node, drawn, true)
+  // theirs beside it. Out of the scene, none of these is under the link let go: a model is parked
+  // by then, or kept as it stood.
   const own = composesOwn(node)
+  if (own && link === undefined) return
+  if (isModel(node)) writeModel(state, frame, node, drawn, true)
   const linked = !own && state.composed.has(node)
   if (linked && followParent(state, node, drawn, frame)) return
   const { children } = node
-  for (let k = 0; k < children.length; k++) writeSubtree(state, children[k], drawn, frame, false)
+  for (let k = 0; k < children.length; k++)
+    writeSubtree(state, children[k], drawn, frame, link && false)
   if (!own && frame.composer && (link || linked)) linkChildren(state, node, drawn, frame)
 }
 
@@ -302,8 +306,8 @@ function writeMovedNodes(state: PoseState, scene: Object3D, frame: PoseFrame) {
     // (`../leaving.ts`): what was written of it before it left is not drawn, and a parent's link
     // dropped meanwhile is written back as it stood — a model's is kept (`relink`), or parked.
     if (shown !== undefined) writeSubtree(state, node, shown, frame, node !== scene)
-    else if (!isModel(node) && state.dropped.has(node))
-      writeSubtree(state, node, rootedUnder(node, null, true), frame, false)
+    else if (state.dropped.has(node))
+      writeSubtree(state, node, rootedUnder(node, null, true), frame)
   }
   // A model whose node moved is posed once, its rows reading the node's write in its pose.
   for (let k = 0; k < posed.count; k++) {
