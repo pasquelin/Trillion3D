@@ -662,6 +662,31 @@ const PLACES: Record<string, HairCompositionPlace> = {
   afterTranslucentBeforeDepthOfField: 'afterTranslucent',
 }
 
+/** The strands' velocity, where the image measures one: the camera's alone at the depth of the samples the setting takes it from. The forward
+ *  raster keeps no list of samples a pixel for it to take its pick from: the strands keep the surfaces' velocity there. */
+function writeStrandsVelocity(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  { nodes, targets }: NonNullable<NonNullable<WebgpuPagesRuntime['gpu']['hair']>['record']>,
+) {
+  const { velocity } = rt.gpu
+  if (!velocity?.measured) return
+  const steps = velocityRun.begin(encoder)
+  const strands = velocityInputs
+  strands.type = readHairStrandsSetting(rt, 'hairVelocityType')
+  strands.coverageThreshold = readHairStrandsSetting(
+    rt,
+    'hairVisibilityWriteVelocityCoverageThreshold',
+  )
+  strands.threshold = readHairStrandsSetting(rt, 'hairVelocityThreshold')
+  strands.depth = targets.hairOnlyDepthView
+  strands.coverageMap = targets.coverageView
+  strands.nodeIndex = targets.nodeIndexView
+  strands.nodes = nodes.nodeData
+  velocity.encodeHair(steps, strands)
+  steps.end()
+}
+
 /** What the composition reads of the strands (`LightingExtra.sources`), made again where a view it names moved. */
 function followSources(
   set: Pick<LightingExtra, 'sources'> & { readonly image: GPUBuffer },
@@ -711,25 +736,7 @@ export function composeHairStrands(
   const pipeline = fog && hairComposePipeline(device, fog.layout, fog.fogSphere, forward).get()
   if (!fog || !pipeline) return
   const { nodes, targets } = record
-  // The strands' velocity: the camera's alone at the depth of the samples the setting takes it from.
-  // The forward raster keeps no list of samples a pixel for the velocity to take its pick from: the strands keep the surfaces' velocity.
-  const velocity = gpu.velocity?.measured && !forward ? gpu.velocity : undefined
-  if (velocity) {
-    const steps = velocityRun.begin(encoder)
-    const strands = velocityInputs
-    strands.type = readHairStrandsSetting(rt, 'hairVelocityType')
-    strands.coverageThreshold = readHairStrandsSetting(
-      rt,
-      'hairVisibilityWriteVelocityCoverageThreshold',
-    )
-    strands.threshold = readHairStrandsSetting(rt, 'hairVelocityThreshold')
-    strands.depth = targets.hairOnlyDepthView
-    strands.coverageMap = targets.coverageView
-    strands.nodeIndex = targets.nodeIndexView
-    strands.nodes = nodes.nodeData
-    velocity.encodeHair(steps, strands)
-    steps.end()
-  }
+  if (!forward) writeStrandsVelocity(rt, encoder, record)
   const size = view.inputs.size
   set.imageWords.u[0] = size[0]
   set.imageWords.u[1] = size[1]
