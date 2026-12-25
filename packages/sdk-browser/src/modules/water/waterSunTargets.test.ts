@@ -42,7 +42,8 @@ async function drawn(t: TestContext, settings: Record<string, unknown> = {}) {
     /** The attachments of the last shading, its depth among them. */
     shaded: () => passes.findLast(({ label }) => label === WATER_PASS)?.sizes.length,
     turn: async (values: Record<string, unknown>) => {
-      for (const [name, value] of Object.entries(values)) rules.setThinWater(name as never, value)
+      for (const [name, value] of Object.entries(values))
+        rules.setThinWater(name as never, value as never)
       await draw()
     },
   }

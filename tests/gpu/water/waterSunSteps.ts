@@ -18,7 +18,6 @@ import { flatWorld, frame, HELD_LIGHT, imageOf, settled, type World } from '../w
  *  one image, but for a dozen pixels a display level apart. */
 const PINNED: Parameters<typeof flatWorld>[1] = {
   ...HELD_LIGHT,
-  bounce: false,
   quality: { preset: 'max' },
 }
 /** The dither's step under what the display holds: its pattern is new at each image. */
@@ -39,7 +38,7 @@ const FILTERS: ThinWaterOptions = {
   thinWaterShadersSupportPagedShadowFiltering: true,
   thinWaterReflection: 'disabled',
 }
-export const SUN_WORLDS: Record<string, SunWorld> = {
+const SUN_WORLDS: Record<string, SunWorld> = {
   default: {
     opened: {},
     shadow: true,
