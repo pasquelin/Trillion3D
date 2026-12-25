@@ -79,7 +79,7 @@ function writeClipmapView(
 
 /** Writes the view block of `plans` (the clipmaps of the movable cache, all of them) at word `at`
  *  of `words`, for a camera at `origin` (centimetres) and the sky light's `occlusionDistance`, the
- *  page atlas kept as `atlas` says. */
+ *  page atlas kept as `atlas` says, and `held` the box that holds every placement (`holdPlacements`), where known. */
 export function writeGdfView(
   words: Float32Array,
   at: number,
@@ -88,6 +88,7 @@ export function writeGdfView(
   origin: Vec3,
   occlusionDistance: number,
   atlas: AtlasLayout,
+  held?: ArrayLike<number>,
 ) {
   const field = GDF_VIEW.at
   words.fill(0, at, at + GDF_VIEW.words)
@@ -118,6 +119,11 @@ export function writeGdfView(
   words[at + field.ditherStep] = settings.worldFieldDitheredTransparencyStepThreshold
   words[at + field.ditherTrace] = settings.worldFieldDitheredTransparencyTraceThreshold
   for (let a = 0; a < 3; a++) words[at + field.translation + a] = -origin[a]
+  if (held) {
+    const [x, y, z] = origin
+    putVec4(words, at + field.heldLow, held[0] - x, held[1] - y, held[2] - z, 1)
+    putVec4(words, at + field.heldHigh, held[3] - x, held[4] - y, held[5] - z, 0)
+  }
   ints[at + field.coverageBase] = atlas.coverageBase
   ints[at + field.flags] =
     (atlas.textured ? GDF_VIEW_FLAG.atlasTexture : 0) |

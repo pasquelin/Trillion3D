@@ -30,6 +30,8 @@ type Field = {
   coverage?: (p: Vec3) => number
   simple?: boolean
   steps?: number
+  /** The box that holds the field's surfaces, low then high corner: unknown by default. */
+  held?: readonly [Vec3, Vec3]
   /** The thresholds of the dithered transparency: a step's and a trace's. */
   dither?: [number, number]
   /** Told each read of the page table. */
@@ -51,6 +53,7 @@ export function fieldArrays({
   simple = false,
   steps = 256,
   dither = [0.5, 0.9],
+  held,
 }: Field) {
   const count = extents.length
   const side = 7 * pages
@@ -128,6 +131,8 @@ export function fieldArrays({
     ditherStep: dither[0],
     ditherTrace: dither[1],
     translation: [0, 0, 0],
+    heldLow: held ? [...held[0], 1] : [0, 0, 0, 0],
+    heldHigh: held ? [...held[1], 0] : [0, 0, 0, 0],
   }
   return { view, table, atlas, mip, mipSide, pages, count }
 }
@@ -153,6 +158,8 @@ export function gdfViewWords(view: ReturnType<typeof fieldArrays>['view']) {
   words[at.ditherStep] = view.ditherStep
   words[at.ditherTrace] = view.ditherTrace
   words.set(view.translation, at.translation)
+  words.set(view.heldLow, at.heldLow)
+  words.set(view.heldHigh, at.heldHigh)
   return words
 }
 
