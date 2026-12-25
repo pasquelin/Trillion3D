@@ -168,8 +168,8 @@ test('a compiled model that comes into a running world has its collision read, a
   }
 })
 
-// Mutants: `reconcileBodies` keeps a misplaced body, red at both scales; the follower follows one, red
-// under the scaled group: refused twice.
+// Mutants: `reconcileBodies` keeps a misplaced body, red at both scales; the follower makes one
+// again, red under the scaled group: refused twice.
 for (const scale of [1, 2])
   test(`a dynamic body given to a group at scale ${scale} leaves the simulation, refused once, and is made again at the root`, async () => {
     const { scene, physics, restore } = await runningWorld()

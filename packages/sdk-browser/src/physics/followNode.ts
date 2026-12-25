@@ -15,9 +15,9 @@ import { createMoveFollower } from './nodePose.ts'
  * again at the new one (`bodies.remake`, a refusal handed to `failed`). A compiled model met on
  * the way carries its tiles and declared bodies (`tiles.moved`, `followModel`), and each compiled
  * node a body moves is put where it now stands (`createMoveFollower`). A body no more a direct
- * child of the scene `root` follows nothing: the next reconcile refuses it, once (`misplaced`).
- * Made once a session, the walk and what it hands `followBody` with it: a node posed every frame
- * makes no closure.
+ * child of the scene `root` is placed, never made again: the next reconcile refuses it, once
+ * (`misplaced`). Made once a session, the walk and what it hands `followBody` with it: a node posed
+ * every frame makes no closure.
  */
 export function createNodeFollower(
   bodies: Pick<
@@ -33,10 +33,12 @@ export function createNodeFollower(
   const page = pageFollowing(bodies, writer, failed)
   const visit = (child: Object3D) => {
     tiles.moved(child)
-    if (!hasBody(child) || misplaced(child, root)) return
+    if (!hasBody(child)) return
     const owner = bodies.slots.at(child.physics._index)
-    if (owner && 'mesh' in owner && owner.mesh === child)
-      followBody(child, worldPoseOf(child), page)
+    if (!owner || !('mesh' in owner) || owner.mesh !== child) return
+    const pose = worldPoseOf(child)
+    if (misplaced(child, root)) page.place(child, pose)
+    else followBody(child, pose, page)
   }
   const followMove = createMoveFollower(bodies.nested, writer, follow)
   return (node: Object3D) => {
