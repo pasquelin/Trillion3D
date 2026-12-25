@@ -24,8 +24,13 @@ import {
   TILE_OVERFLOW_BINDINGS,
   tileShader,
 } from './integratePassWgsl.ts'
-import { occlusionEntries, occlusionShader, type OcclusionShape } from './occlusionWgsl.ts'
-import { placeShader, PLACE_BINDINGS } from './placeWgsl.ts'
+import {
+  occlusionEntries,
+  occlusionShader,
+  type OcclusionShape,
+  type OcclusionWalk,
+} from './occlusionWgsl.ts'
+import { ADAPTIVE_BINDINGS, adaptiveShader, placeShader, PLACE_BINDINGS } from './placeWgsl.ts'
 import { screenDataShader, SCREEN_DATA_BINDINGS } from './screenDataWgsl.ts'
 import { adaptiveSamples } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import { STOCHASTIC_BINDINGS, stochasticShader } from './stochasticWgsl.ts'
@@ -220,20 +225,32 @@ const mipName = (level: number) => `mip${level}`
 /** The level a kernel of the name `name` makes (`mipName`), none for another kernel. */
 export const mipLevelOf = (name: string) => /^mip(\d+)$/.exec(name)?.[1]
 
-/** The sources of the placement, the screen data and the rays. */
-const castHeadSources = (shape: KernelShape) => {
-  const { side, gather, samples } = shape
+/** The sources of the placement — the uniform probes, which list the tiles with content, and the adaptive ones over those tiles, both at
+ *  the device's dispatch `width` —, the screen data and the rays. */
+const castHeadSources = (shape: KernelShape, width: number) => {
+  const { side, gather, samples, gatherMips } = shape
   return {
-    place: sourceOf(
-      `${samples}`,
-      placeShader(samples),
-      PLACE_BINDINGS.entries,
-      'placeUniform',
-      'probeArgs',
-      'adaptiveMark',
-      'adaptiveSpawn',
-      'adaptiveNumber',
-      'adaptiveWrite',
+    place: withList(
+      sourceOf(
+        `${samples}|${gatherMips}|${shape.occlusion.downsample}`,
+        placeShader(samples, gatherMips, shape.occlusion.downsample),
+        PLACE_BINDINGS.entries,
+        'placeUniform',
+        'probeArgs',
+        'adaptiveNumber',
+      ),
+      width,
+    ),
+    adaptive: withList(
+      sourceOf(
+        `${samples}`,
+        adaptiveShader(samples),
+        ADAPTIVE_BINDINGS.entries,
+        'adaptiveMark',
+        'adaptiveSpawn',
+        'adaptiveWrite',
+      ),
+      width,
     ),
     screenData: sourceOf(
       `${samples}`,
@@ -296,8 +313,20 @@ const castFilterSources = (shape: KernelShape, waves: number) => {
   }
 }
 
+/** The source of the texel each pixel reads, over the list of the tiles of pixels the placement fills: at the device's dispatch `width`. */
+const stochasticSource = (samples: KernelShape['samples'], width: number) =>
+  withList(
+    sourceOf(
+      `${samples}`,
+      stochasticShader(samples),
+      STOCHASTIC_BINDINGS.entries,
+      'stochasticOffsets',
+    ),
+    width,
+  )
+
 /** The sources of the pixels' side: the texel each pixel reads, the classification of the tiles and the integration of the probes they read. */
-const castPixelSources = (shape: KernelShape) => {
+const castPixelSources = (shape: KernelShape, width: number) => {
   const { samples, occlusion, extraAo, gatherMips, integrate, integral, classified } = shape
   const integratedOf = (overflow: boolean) => ({
     key: `${samples}|${occlusion.downsample}|${integrate}|${integral}|${classified}|${occlusion.bentNormal}|${extraAo}|${gatherMips}${overflow ? '|overflow' : ''}`,
@@ -317,14 +346,7 @@ const castPixelSources = (shape: KernelShape) => {
   const integrated = integratedOf(false)
   const overflowed = classified && shape.overflow ? integratedOf(true) : undefined
   return {
-    ...(integrate > 1 && {
-      stochastic: sourceOf(
-        `${samples}`,
-        stochasticShader(samples),
-        STOCHASTIC_BINDINGS.entries,
-        'stochasticOffsets',
-      ),
-    }),
+    ...(integrate > 1 && { stochastic: stochasticSource(samples, width) }),
     ...(classified && {
       tile: sourceOf(
         `${samples}|${integrate}|${integral}`,
@@ -375,10 +397,10 @@ const castSources = (
   compaction: SceneCompaction,
   filterableMip: boolean,
 ) => ({
-  ...castHeadSources(shape),
+  ...castHeadSources(shape, width),
   ...traceSources(shape, width, march, compaction, filterableMip),
   ...castFilterSources(shape, waves),
-  ...castPixelSources(shape),
+  ...castPixelSources(shape, width),
 })
 
 /**
@@ -400,7 +422,8 @@ export const viewProbeSources = (
   const { samples, occlusion } = shape
   return {
     ...castSources(shape, width, waves, march, compaction, filterableMip),
-    occlusion: occlusionSource(shape),
+    // The view probes' occlusion over the tiles of it the placement listed (`spListOcclusionTiles`); the diffuse grid's alone over every texel (`kernelStore.ts`).
+    occlusion: withList(occlusionSource(shape, 'listed'), width),
     // The same pass over the overflow tiles of the closures past the first, where the view holds several.
     ...(shape.overflow && { occlusionOverflow: occlusionSource(shape, true) }),
     // The temporal pass appends to the list of the young tiles, which the young history's filter is dispatched over: both at the device's width.
@@ -438,10 +461,10 @@ export const viewProbeSources = (
 /** The source of the near occlusion's kernel for a shape: the one pass the diffuse grid also runs alone. */
 export const occlusionSource = (
   { samples, occlusion }: Pick<KernelShape, 'samples' | 'occlusion'>,
-  overflow = false,
+  overflow: OcclusionWalk = false,
 ) =>
   sourceOf(
-    `${samples}|${occlusion.downsample}|${occlusion.pyramid}|${occlusion.power}|${occlusion.bentNormal}|${occlusion.bitmask}|${occlusion.rays}|${occlusion.slope}|${occlusion.gi}${overflow ? '|overflow' : ''}`,
+    `${samples}|${occlusion.downsample}|${occlusion.pyramid}|${occlusion.power}|${occlusion.bentNormal}|${occlusion.bitmask}|${occlusion.rays}|${occlusion.slope}|${occlusion.gi}${overflow ? `|${overflow === true ? 'overflow' : overflow}` : ''}`,
     occlusionShader(occlusion, samples, overflow),
     occlusionEntries(occlusion.bentNormal, occlusion.gi, overflow),
     'occlusion',
@@ -455,14 +478,9 @@ export interface Kernel<E extends string> {
 
 /** The kernels over the probes, compiled. */
 export interface CastKernels {
-  place: Kernel<
-    | 'placeUniform'
-    | 'probeArgs'
-    | 'adaptiveMark'
-    | 'adaptiveSpawn'
-    | 'adaptiveNumber'
-    | 'adaptiveWrite'
-  >
+  place: Kernel<'placeUniform' | 'probeArgs' | 'adaptiveNumber'>
+  /** The adaptive placement over the tiles with content the uniform placement lists (`spTileHasContent`). */
+  adaptive: Kernel<'adaptiveMark' | 'adaptiveSpawn' | 'adaptiveWrite'>
   screenData: Kernel<'screenData'>
   rays: Kernel<'genRays' | 'scatterLobes'>
   traceScreen: Kernel<'traceScreen'>
