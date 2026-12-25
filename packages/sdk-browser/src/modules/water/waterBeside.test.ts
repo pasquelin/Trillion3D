@@ -84,3 +84,35 @@ test('behind a wide rock the bed is read no farther than along the ray alone, by
   assert.ok(mean < ROCK_ALONG, `read ${mean} pixels away on the mean`)
   for (const { reads } of pixels) assert.ok(reads < 22, `${reads} reads`)
 })
+
+// The pixels of a row beside what hides the bed all read the one place at its edge. Told where that texel lies as elsewhere, each column of a
+// display larger than the image kept the images shifted its way, and the bed stood in teeth, a column out of two.
+test('beside what hides the bed the place told takes the shift of the image out along the row, and there alone', () => {
+  const shots = [
+    [0.4, -0.2],
+    [-0.3, 0.45],
+  ].map((jitter) => ({ ...POLE, nearest: 0, jitter }))
+  const [hidden, open] = [[], []] as [boolean[], boolean[]]
+  for (const y of [182, 195, 208]) {
+    const [one, two] = shots.map((shot) => row(shot, y, 262, 318))
+    one!.forEach((p, i) => {
+      if (p.covered || p.meets) return
+      const other = two![i]!
+      // The way is up the image, all but upright: what lies along the row is the image's shift itself.
+      const taken = [p, other].every(
+        ({ place }, k) => Math.abs(place[0]! - shots[k]!.jitter[0]!) < 0.03,
+      )
+      const down = Math.abs(p.place[1]! - other.place[1]!) < 0.03
+      if (p.veiled) hidden.push(taken && down)
+      else open.push(!taken && p.place.every((far, axis) => far === other.place[axis]))
+    })
+  }
+  // At the very edge of the pole a pixel or two fall on either side.
+  for (const [pixels, least] of [
+    [hidden, 15],
+    [open, 60],
+  ] as const) {
+    const right = pixels.filter(Boolean).length
+    assert.ok(pixels.length > least && right >= 0.85 * pixels.length, `${right}/${pixels.length}`)
+  }
+})

@@ -46,16 +46,15 @@ export interface Shot {
   /** A pole standing through the water, facing the camera: its place on the bed (x, z), how much farther right each metre up takes it,
    *  its half width and how high above the water it ends, metres, and half its depth away from the camera: a flat one unless said. */
   pole?: { x: number; z: number; lean: number; half: number; top: number; deep?: number }
-  /** How high the camera stands over the water, metres. */
-  eye?: number
+  eye?: number // How high the camera stands over the water, metres.
   /** The share of the light the surface reflects, and the water's reflection technique (`WATER_REFLECTION_CODE`). */
   fresnel?: number
-  /** How high the bumps of the bed rise, metres: a level bed unless said. */
-  rough?: number
+  rough?: number // How high the bumps of the bed rise, metres: a level bed unless said.
   /** The depth pyramid the image holds: the opaque scene's unless said, none, or one that holds the water too. */
   pyramid?: 'none' | 'water'
   /** The water's settings, their defaults unless said. */
   settings?: ThinWaterOptions
+  jitter?: Vec // How far right and down the image is shifted, in its pixels.
   nearest?: number // How much the normal turns a metre, where the temporal pass takes the sample where the bed was read.
   reflection?: number
   /** The view of the lit image shown (`LIT_VIEW`), the image itself unless said. */
@@ -195,6 +194,7 @@ export function seen(shot: Shot) {
     water: {
       ...{ ...water, modes: [shot.reflection ?? 0, 0, 0, factor] },
       refraction: water.refraction.with(3, shot.nearest === undefined ? 0 : 1),
+      jitter: [...(shot.jitter ?? [0, 0]), 0, 0],
     },
     textureLoad: (_: object, texel: Vec) => ((loaded = texel), [1, 0, 0, 1]),
     ...{ dpdxFine: () => [shot.nearest, 0, 1, 0], dpdyFine: () => [0, 0, 0, 1] },
