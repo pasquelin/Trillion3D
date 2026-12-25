@@ -71,6 +71,9 @@ export interface MeshFieldState {
 
 /** What a scene is made of: the placements and their atlas, the records and the GPU's asks. */
 type SceneParts = {
+  /** The compiled meshes' fields the tracker places, and how many times they were replaced. */
+  readonly meshes: Map<number, MeshField[]>
+  replaced: number
   atlas: ReturnType<typeof createAtlasState>
   tracker: ReturnType<typeof createObjectTracker>
   hlod: ReturnType<typeof createHlodObjects>
@@ -103,7 +106,8 @@ function updateScene(
   tracker.sync(
     roots,
     scene.hlod.movingOf(frame.roots, roots, frame.moving),
-    frame.epoch,
+    // Fields replaced are another shape of the scene: its roots are read again as a whole, once.
+    frame.epoch + 2 * scene.replaced,
     maxRadius,
     frame.revision,
     frame.writtenRank,
@@ -143,6 +147,19 @@ function updateScene(
   }
 }
 
+/** `meshes` made the fields of `fields` by compiled mesh: a mesh's tiles, in the file's order, a root
+ *  placing each of them. */
+function tilesOf(meshes: Map<number, MeshField[]>, fields: readonly MeshField[]) {
+  meshes.clear()
+  for (const field of fields) {
+    if (field.hlodCell) continue
+    const tiles = meshes.get(field.mesh)
+    if (tiles) tiles.push(field)
+    else meshes.set(field.mesh, [field])
+  }
+  return meshes
+}
+
 /** The parts of the scene `createMeshFieldScene` makes, none of them read yet. */
 function createSceneParts(
   device: GPUDevice,
@@ -152,13 +169,12 @@ function createSceneParts(
   ended: EndedFields | undefined,
 ): SceneParts {
   const atlas = createAtlasState()
-  // A mesh's tiles, in the file's order: a root places each of them.
-  const meshes = new Map<number, MeshField[]>()
-  for (const field of fields)
-    if (!field.hlodCell) meshes.set(field.mesh, [...(meshes.get(field.mesh) ?? []), field])
+  const meshes = tilesOf(new Map(), fields)
   const objects = createObjectBuffers(device)
   return {
     atlas,
+    meshes,
+    replaced: 0,
     tracker: createObjectTracker(meshes, atlas, runtime, ended),
     hlod: createHlodObjects(fields),
     objects,
@@ -212,6 +228,13 @@ export function createMeshFieldScene(
     /** Brings the scene level with `frame` and encodes the GPU's asks on `encoder`. */
     update: (encoder: GPUCommandEncoder, frame: MeshFieldFrame, settings: WorldFieldSettings) =>
       updateScene(device, scene, encoder, frame, settings),
+    /** The compiled meshes' fields are `fields` from the next frame on: a placement that keeps its
+     *  field stays as it stands, one that gains or loses its own is placed or let go. */
+    setFields(fields: readonly MeshField[]) {
+      tilesOf(scene.meshes, fields)
+      scene.hlod.setFields(fields)
+      scene.replaced++
+    },
     submitted: () => streaming.submitted(),
     dispose() {
       streaming.dispose()
