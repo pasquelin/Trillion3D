@@ -1,3 +1,4 @@
+import { endUnwantedFlight, endLeftFlights } from './flightsLeft.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { sampleWebgpuFrame } from './signature.ts'
 import { CPU_STEP } from '../../diagnostic/time/stage/cpuStepTable.ts'
@@ -39,6 +40,7 @@ import { isAsked } from '../../diagnostic/time/gpu/cadence.ts'
 function recordHeldFrameWork(rt: WebgpuPagesRuntime, presented: boolean, submitMs: number) {
   const { run, timing } = rt
   run.gpuDrawCalls = presented ? 1 : 0
+  run.postDrawCalls = 0
   run.gpuComputeDispatches = 0
   run.blendDrawCalls = 0
   run.submittedTriangles = 0
@@ -126,7 +128,7 @@ const drawnVerdict = ({ run }: WebgpuPagesRuntime, swapped: boolean) =>
  *  holds is this frame. Nor is one held while targets are made aside: the frame that swaps them in
  *  is drawn; nor while the device's verdict on targets made at once is in flight: refused, the next
  *  is drawn at another size; nor while the targets are kept for a display that moves: its exact size
- *  is drawn once it rests. */
+ *  is drawn once it rests. A view beside still awaited is said apart (`run.besideAwaited`): this image is held all the same. */
 const isStillFrame = (rt: WebgpuPagesRuntime) =>
   !asidePending(rt) && !madePending(rt.gpu) && !displayOwed(rt)
 
@@ -154,6 +156,7 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { run } = rt,
     awaited = frameTargetsAwaited(rt),
     answered = !deviceAnswering(rt)
+  endLeftFlights(rt)
   run.stillImage = false
   if ((answered && !awaited) || rt.capture.capturing) {
     const { unsettled, established, because } = holdDecision(rt)
@@ -190,7 +193,7 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
     noteHeldEmpty(rt)
     rt.timing.gpuTiming?.skippedAnswering()
     if (rt.diag.traceEnabled) traceHeldOnAnswer(rt, verdict)
-  }
+  } else endUnwantedFlight(rt)
   recordHeld(rt, verdict)
   // Whether this held frame is an image of the view's number is `advanceImageNumber`'s rule (`imageNumber.ts`), applied by the frame entry.
   // An image waiting for its slot goes on the canvas there, never earlier (`slot.ts`).
