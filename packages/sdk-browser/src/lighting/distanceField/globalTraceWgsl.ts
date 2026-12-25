@@ -100,6 +100,15 @@ const GDF_SAMPLE_TEXT = `    let at=input.start+input.dir*time;
     }
 `
 
+/** Where the march ends in a clipmap (`end`): where the ray leaves it, or the box of every placement. */
+const GDF_END_TEXT = `   // Past the box of every placement, grown by what a clipmap says of a surface it is off, there is nothing to meet: a ray for the sky ends there.
+   var end=times.y;
+   if(gdfView.heldLow.w>0.0){
+    let grown=vec3f(${GDF_HELD_VOXELS}.0*voxelExtent);
+    end=min(end,segmentBoxSpan(input.start,input.start+input.dir*span,gdfView.heldLow.xyz-grown,gdfView.heldHigh.xyz+grown).y*span);
+   }
+`
+
 /** The march itself, clipmap after clipmap. */
 const gdfMarchText = (near: boolean) => `fn gdfTrace(input:GdfTraceInput)->GdfTraceResult{
  var out=GdfTraceResult(-1.0,0u,0u,0.0${near ? ',-1.0' : ''});
@@ -118,13 +127,7 @@ ${near ? ' var leftOrigin=false;\n' : ''} var maxDistance=input.initialMax;
   let begin=max(max(times.x,minTime),bias);
   if(begin<times.y){
    minTime=times.y;
-   // Past the box of every placement, grown by what a clipmap says of a surface it is off, there is nothing to meet: a ray for the sky ends there.
-   var end=times.y;
-   if(gdfView.heldLow.w>0.0){
-    let grown=vec3f(${GDF_HELD_VOXELS}.0*voxelExtent);
-    end=min(end,segmentBoxSpan(input.start,input.start+input.dir*span,gdfView.heldLow.xyz-grown,gdfView.heldHigh.xyz+grown).y*span);
-   }
-   var time=begin;
+${GDF_END_TEXT}   var time=begin;
    let range=gdfInfluenceRange(clipmap);
    var taken=0u;
    var nearest=0.0;
