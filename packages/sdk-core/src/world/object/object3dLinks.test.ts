@@ -134,7 +134,8 @@ test('an object an overridden `add` moves while another is attached is told move
         told.length = 0
         scene.add(other)
       }
-      return super.add(...objects)
+      for (const object of objects) super.add(object)
+      return this
     }
   }
   const shelf = new Shelf()
