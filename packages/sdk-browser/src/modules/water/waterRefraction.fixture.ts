@@ -185,7 +185,12 @@ export function seen(shot: Shot) {
     waterColor = {}
   let [shown, loaded]: [Vec, Vec?] = [[]]
   const { waterVolume } = shaderRun<{
-    waterVolume: (...args: unknown[]) => { depth: number; luminance: number[]; place: Vec }
+    waterVolume: (...args: unknown[]) => {
+      depth: number
+      luminance: number[]
+      bend: number
+      place: Vec
+    }
   }>(WATER_VOLUME_WGSL(true), ['waterVolume'], {
     uni: {
       viewProj: new Mat([...viewProj]),
