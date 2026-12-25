@@ -7,6 +7,7 @@
  * in place —, a generation a class move brought replaces the one its rows drew
  * (`append/classMoveSettle.ts`), and the new placement rows follow their owner's writes.
  */
+import { markFields } from '../lighting/fieldMarks.ts'
 import { blendedPageCountOf } from '../frame/prepare/layout.ts'
 import { postPackedBases } from '../geometry/selection/placements.ts'
 import type { GpuSelection } from '../gpu/core/selection.ts'
@@ -155,6 +156,8 @@ function joinRoots(rt: WebgpuPagesRuntime, added: readonly ClusterRoot<PageRec>[
   }
   forgetRowRoots(layout.selectionRoots)
   postPackedBases(layout.selectionRoots, layout.placement) // in place: readers hold this object
+  // The meshes' fields may have landed or left since their pages were collected.
+  markFields(rt.context, added)
   setup.hostRanks.layOut()
 }
 

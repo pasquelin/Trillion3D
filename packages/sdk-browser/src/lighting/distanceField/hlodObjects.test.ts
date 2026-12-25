@@ -3,6 +3,8 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { createAtlasState } from './atlasState.ts'
 import { createHlodObjects, isWorldRoot, movingOf, type HlodDraws } from './hlodObjects.ts'
@@ -204,4 +206,43 @@ test('a root is a placement of the world DAG when it carries the table of its ce
   assert.equal(isWorldRoot({ hlod: {} }), true)
   assert.equal(isWorldRoot({}), false)
   assert.equal(isWorldRoot({ hlod: undefined }), false)
+})
+
+test('the cells’ fields set while the scene draws stand in as those it was made with', () => {
+  const roots = [worldRoot()],
+    { cut } = drawing([0, 3])
+  const joined = createHlodObjects([meshField])
+  assert.equal(joined.join(roots, cut), roots)
+  joined.setFields(fields)
+  const list = joined.join(roots, cut)
+  assert.deepEqual(
+    list.map(({ field }) => field),
+    createHlodObjects(fields)
+      .join(roots, cut)
+      .map(({ field }) => field),
+  )
+  assert.equal(joined.join(roots, cut), list, 'one list while nothing moves')
+  joined.setFields([meshField])
+  assert.equal(joined.join(roots, cut), roots)
+})
+
+test('cells whose fields leave hold neither the roots nor the world DAG they stood in for', async () => {
+  setFlagsFromString('--expose-gc')
+  const collect = runInNewContext('gc') as () => void
+  const joined = createHlodObjects(fields)
+  const gone = (() => {
+    const root = worldRoot(),
+      { cut } = drawing([0, 3])
+    joined.join([root], cut)
+    joined.setFields([meshField])
+    return [new WeakRef(root), new WeakRef(cut)]
+  })()
+  // A weak reference made in this turn holds its object until the turn ends.
+  await new Promise(setImmediate)
+  collect()
+  assert.deepEqual(
+    gone.map((held) => held.deref()),
+    [undefined, undefined],
+  )
+  assert.equal(joined.count, 0)
 })
