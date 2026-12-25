@@ -136,7 +136,7 @@ test('a picture that grew past the device: its slot stands, and it takes another
 test('a growth of the guides refused: the image draws those held, told once', async (t) => {
   const { onContentRefused, once } = await throwingListener(t)
   const gpu = fakeDevice()
-  let limit = Infinity
+  let limit = 2 ** 30
   installGpuDeviceLedger(gpu.device, { limit: () => limit })
   const guides = createGuideSet()
   const rt = {
