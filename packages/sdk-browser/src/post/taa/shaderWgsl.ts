@@ -1,5 +1,5 @@
 import * as layer from './layers.ts'
-import { bindingsWgsl, type UpdateShape } from './bindingsWgsl.ts'
+import { bindingsWgsl, formOf, type UpdateShape } from './bindingsWgsl.ts'
 import { HISTORY_WEIGHTS_WGSL, historyReadWgsl, historyWeightsWgsl } from './historyWgsl.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { RANGE_BOUND } from '../../../../math/src/wgsl/constants.ts'
@@ -26,7 +26,7 @@ import { ANTI_ALIAS_OFFSET_WGSL } from './spatialAntiAliasingWgsl.ts'
  *  anti-aliaser's offset (`spatialAntiAliasingWgsl.ts`), and the layers' bindings (`layers.ts`). */
 export const taaPrelude = (shape: UpdateShape, p: Precision = FULL_PRECISION) =>
   wgslBlock(
-    `taaPrelude(${shape.filtered}, ${shape.color}, ${shape.validity}, ${shape.half}, ${p.F}${shape.viewed ? ', viewed' : ''}${shape.placed ? ', placed' : ''})`,
+    `taaPrelude(${shape.filtered}, ${shape.color}, ${shape.validity}, ${shape.half}, ${p.F}${formOf(shape)})`,
     [
       bindingsWgsl(shape),
       COLOR_SPACES_WGSL,

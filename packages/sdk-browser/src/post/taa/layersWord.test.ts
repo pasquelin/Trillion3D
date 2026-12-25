@@ -69,6 +69,13 @@ test("the layers' own motion is followed where they drew it, on an image that is
   assert.deepEqual(layersWord({ motion: true, refracted: false, still: false }), [1, 0, 1, 0])
 })
 
+test('the word tells an image where something moves by itself from one whose view alone moves (z)', () => {
+  const moving = { motion: false, refracted: false, still: false }
+  assert.deepEqual(layersWord({ ...moving, movers: true }), [0, 0, 2, 0])
+  assert.deepEqual(layersWord({ ...moving, movers: false }), [0, 0, 1, 0])
+  assert.deepEqual(layersWord({ ...moving, movers: true, still: true }), [0, 0, 0, 0])
+})
+
 // The reach the pass tells: none on a still image, which `layersOf` decides (`stillReach.test.ts`).
 test("the word carries how far a still pixel's history reaches past one whole history as told (w)", () => {
   const reaching = { motion: false, refracted: false, reach: 1.5 }

@@ -48,6 +48,10 @@ export interface UpdateShape {
   readonly validity: GPUTextureFormat
 }
 
+/** What tells the update of `shape` apart by name, beside its first words: `viewed`, `placed`. */
+export const formOf = ({ viewed, placed }: Pick<UpdateShape, 'viewed' | 'placed'>) =>
+  `${viewed ? ' viewed' : ''}${placed ? ' placed' : ''}`
+
 /** The history update's bind group layout, seen by the compute stage: one entry per binding above.
  *  A `filtered` one binds the layers'; one that writes the half-size image binds it; a `viewed`
  *  one, the view's target. */
@@ -206,9 +210,10 @@ export const TAA_VIEW_BYTES = TAA_VIEW.words * 4
  *   `reprojectHelpersWgsl.ts`): whether the layers drew their own motion this image (`x`, 1 or 0,
  *   `TaaInputs.layerMotion`), whether the opaque scene seen at a pixel was moved by the distortion of
  *   a refracting layer (`y`, 1 or 0, `TaaInputs.distortion`), whether surfaces may move apart this
- *   image (`z`, 1 or 0: the history update's box then takes another surface's sample toward the
+ *   image (`z`, 0 where they may not, 2 where something moves by itself, 1 else: the history update's box then takes another surface's sample toward the
  *   kernel's centre, by the share of the pixel its own surface cannot cover, `otherSurface`,
- *   `boxedTowardCentre`, `resolveWgsl.ts`), and the whole histories beyond one a still pixel's
+ *   `boxedTowardCentre`, `resolveWgsl.ts`; the rejection seeks the edges of what moves by itself,
+ *   `movesApart`), and the whole histories beyond one a still pixel's
  *   history may weigh (`w`, 0 to `STILL_HISTORIES − 1`, `stillReachOf`, `stillReach`). All 0 on an
  *   image the velocity stage found still (`Velocity.still`): every pass then reads the dilated vector
  *   alone, and every history weighs one whole history at most.
@@ -238,7 +243,7 @@ export const bindingsWgsl = (
   shape: Pick<UpdateShape, 'color' | 'validity' | 'half' | 'viewed' | 'placed'>,
 ) =>
   wgslBlock(
-    `bindingsWgsl(${shape.color}, ${shape.validity}, ${shape.half}${shape.viewed ? ', viewed' : ''}${shape.placed ? ', placed' : ''})`,
+    `bindingsWgsl(${shape.color}, ${shape.validity}, ${shape.half}${formOf(shape)})`,
     [TAA_VIEW_WGSL, ...packedStorageWgsl(shape.color, shape.validity)],
     `
 @group(0) @binding(${TAA_BINDINGS.sceneColor}) var<storage,read> sceneColor:array<u32>;

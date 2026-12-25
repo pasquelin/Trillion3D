@@ -310,6 +310,8 @@ const NEARER_MOVES_PX = 1 / 64
  *  out of balance before an object is taken to move there apart from what lies beside it
  *  (`movesApart`): a view that turns or walks, whose motion changes evenly, balances them. */
 const MOVES_APART_PX = 1 / 16
+/** The share of a motion four roundings of 16 bits put out of balance at the most. */
+const MOVES_ROUNDED = 1 / 512
 
 /** The thin geometry detection's relaxation weight of a texel (`relaxationOf`), and what holds a
  *  quad's history where it moves or stands: a depth edge whose nearer surface moves
@@ -328,10 +330,11 @@ fn nearerMoves(word:u32,vector:vec2f)->bool{
  return besideNearer(word)&&dot(moved,moved)>${wgslF32(NEARER_MOVES_PX * NEARER_MOVES_PX)};
 }
 /** Whether an object moves apart from what lies beside it: a texel's motion \`own\` and the least and the
- *  most of its 3×3, render pixels an image, out of balance by more than \`MOVES_APART_PX\`. */
+ *  most of its 3×3, render pixels an image, out of balance by more than \`MOVES_APART_PX\`
+ *  and than their rounding (\`MOVES_ROUNDED\`). */
 fn movesApart(own:vec2f,least:vec2f,most:vec2f)->bool{
  let apart=(most-own)-(own-least);
- return dot(apart,apart)>${wgslF32(MOVES_APART_PX * MOVES_APART_PX)};
+ return dot(apart,apart)>max(${wgslF32(MOVES_APART_PX * MOVES_APART_PX)},dot(own,own)*${wgslF32(MOVES_ROUNDED * MOVES_ROUNDED)});
 }
 /** Whether a quad shows this image what the last one showed at the same place of the screen, so the
  *  rejection measures it against the colour history where its texels sampled (\`phaseColorAt\`): the
@@ -508,8 +511,8 @@ const movingEdgesText = (
  // there is held to its box as beside a depth edge that moves (\`keptEdge\`). The mark of a depth edge
  // tells only the texel that took a nearer texel's motion, and under water, whose depth is its
  // surface's, none is marked: the bed a stone left kept the stone's colour past its box, a trail
- // (#1774). A still image (\`view.layers.z\` 0) has none.
- if(view.layers.z!=0.0){
+ // (#1774). None is sought where the camera alone moves (\`view.layers.z\` 1).
+ if(view.layers.z>1.0){
   let around=minMax3x3W2(moves);
   for(var r=0;r<${rows};r++){
    nearMoves[r]=nearMoves[r]||movesApart(vec2f(moves[r]),vec2f(around.lo[r]),vec2f(around.hi[r]));
