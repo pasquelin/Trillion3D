@@ -48,8 +48,8 @@ async function show([air, water, floor = false]: readonly [Air, Water, boolean?]
     world.camera.lookAt(LOOK.at[0]!, LOOK.at[1]!, LOOK.at[2]!)
     world.camera.updateMatrixWorld(true)
     const device = () => (lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
-    // Three times over: the sky's code lands between two images, and what it draws after them.
-    for (let round = 0; round < 3; round++) {
+    // Over again: the sky's code and programs land between two images, the clouds' last (`landSky`).
+    for (let round = 0; round < (air === 'clouds' ? 20 : 3); round++) {
       await settleBy(device, () => {
         world.render()
         return lastFrameOf(world)
@@ -72,6 +72,8 @@ export async function run() {
       ...cases,
       ['sky', 'upright'] as const,
       ...WATERS.map((water) => ['sky', water, true] as const),
+      ['marchedHaze', 'none', true] as const,
+      ['marchedHaze', 'pure', true] as const,
     ],
     show,
   )
