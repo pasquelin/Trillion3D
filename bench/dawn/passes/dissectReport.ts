@@ -2,7 +2,7 @@
 // between one cut and the next being the cost of the code between them. Two whole runs, one at each
 // end, say how far the machine drifted meanwhile: a step smaller than that is noise.
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
-import { ms } from '../report/reportText.ts'
+import { errorLines, ms } from '../report/reportText.ts'
 import { table } from '../../core/table.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
@@ -58,6 +58,7 @@ export function dissectText(
   result: ReturnType<typeof stepsOf>,
   variants: readonly Variant[],
   failed: readonly string[] = [],
+  errors: readonly string[] = [],
 ) {
   const total = result.wholePassMs || 1
   const left = failed.length
@@ -86,5 +87,6 @@ export function dissectText(
       variants.map((v) => [v.cut ?? 'whole', ms(v.frameMs, 3), ms(v.passMs, 3), ms(v.iqrMs, 3)]),
     ),
     '',
+    ...errorLines(errors),
   ].join('\n')
 }
