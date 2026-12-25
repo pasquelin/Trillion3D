@@ -8,6 +8,8 @@
 // device (`prepareEngine.fixture.ts`); the levels it compiles at are `prepareEngineLevels.test.ts`'s.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { families } from '../host/families.ts'
+import { until } from '../../geometry/streaming/eventually.fixture.ts'
 import { LINGER_MS } from '../../gpu/core/pipelineCache.ts'
 import {
   ANSWER_MS,
@@ -43,6 +45,26 @@ for (const [when, waitMs] of [
     world.dispose()
     page.show('hidden')
   })
+
+// Mutant: `warmOpening` dropped from `preparationOn`, red: the session's code alone is asked.
+test('all an opening loads is asked while the session’s code is still on its way to the preparation', async (t) => {
+  const { page } = preparedPage(t)
+  const asked: string[] = []
+  for (const name of ['webgpu', 'pageInstall'] as const)
+    t.mock.method(families[name], 'get', () => void asked.push(name))
+  let refuse = (_: Error) => {}
+  const load = t.mock.method(
+    families.session,
+    'load',
+    () => new Promise((_, failed) => (refuse = failed)),
+  )
+  const { ready } = prepareEngine(OPTIONS)
+  await until(() => load.mock.callCount() > 0)
+  assert.deepEqual(asked, ['webgpu', 'pageInstall'])
+  refuse(new Error('no code'))
+  await ready
+  page.show('hidden')
+})
 
 test('the prepared device is kept, no world drawing, until a world takes it; then a world’s rules', async (t) => {
   const { gpu, page, asked, given } = preparedPage(t)
