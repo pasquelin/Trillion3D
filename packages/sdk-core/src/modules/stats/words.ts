@@ -1457,6 +1457,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'temporal spatial anti-aliasing',
     'Smooths the edges of the pixels whose history was dropped; rises with the render size.',
   ),
+  'pass.temporal hold places': word(
+    'temporal hold places',
+    'Finds where the bed seen through water touches an object or a layer, so that its edge stays in place; runs only where such water is drawn, and rises with the render size.',
+  ),
   'pass.temporal update history': word(
     'temporal update history',
     'Blends the image into the history to smooth the edges; rises with the history size.',
