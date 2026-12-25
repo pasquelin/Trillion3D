@@ -17,6 +17,7 @@ import { sceneBindEntries } from './sceneBindings.ts'
 import { createBudget, createSceneGroup } from './sceneParts.ts'
 import { createStreaming } from './streaming.ts'
 import type { Vec3 } from './regionBounds.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /**
  * THE MESHES' DISTANCE FIELDS IN THE SCENE: the placements that have one (`createObjectTracker`) — a
@@ -147,16 +148,13 @@ function updateScene(
   }
 }
 
+const noTiles = (): MeshField[] => []
+
 /** `meshes` made the fields of `fields` by compiled mesh: a mesh's tiles, in the file's order, a root
  *  placing each of them. */
 function tilesOf(meshes: Map<number, MeshField[]>, fields: readonly MeshField[]) {
   meshes.clear()
-  for (const field of fields) {
-    if (field.hlodCell) continue
-    const tiles = meshes.get(field.mesh)
-    if (tiles) tiles.push(field)
-    else meshes.set(field.mesh, [field])
-  }
+  for (const field of fields) if (!field.hlodCell) entryOf(meshes, field.mesh, noTiles).push(field)
   return meshes
 }
 
