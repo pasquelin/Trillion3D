@@ -103,8 +103,9 @@ fn readLayers(i:u32,group:vec2u){
 }
 `
 
-/** @internal What is said of a texel: `HELD`, its bed stays at its centre, and `STAYS`, its history follows the water's surface. */
+/** @internal What is said of a texel: its bed stays at its centre. */
 export const HELD = 1
+/** @internal What is said of a texel: its history follows the water's surface. */
 export const STAYS = 2
 
 /** What the layers do over some texels, whether they do it alike, what is said of a texel from those about it (`holds`), whether its
