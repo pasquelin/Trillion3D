@@ -31,7 +31,8 @@ function setMeshLight(rt: WebgpuPagesRuntime, { fields, imprints }: MeshLight) {
  *  cells of the world DAG the session draws by now: nothing, where neither moved. */
 export function landMeshLight(rt: WebgpuPagesRuntime) {
   const { meshFiles, worldRoots } = rt.context
-  if (rt.signal.aborted || rt.run.lost) return
+  // The images of one capture are lit alike: what lands meanwhile waits for the one after it.
+  if (rt.signal.aborted || rt.run.lost || rt.capture.capturing) return
   const light = meshFiles?.take(worldRoots?.base)
   if (light) setMeshLight(rt, light)
 }

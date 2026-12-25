@@ -192,7 +192,8 @@ const refusalsHeard = (
   })
 
 /** The fields and imprints the session opens on, `light`, its first cache's, and the caches whose
- *  meshes light its scene from then on, `heard` told of one refused. */
+ *  meshes light its scene from then on, `heard` told of one refused: the console, where the page
+ *  hears none. */
 const lightOfMeshes = (
   // No model of a world has the rank -1: one it joins first is read, not taken for the opening's.
   { base, meshOffset = -1, pageSources }: Inputs,
@@ -202,7 +203,7 @@ const lightOfMeshes = (
 ) => {
   const meshFiles = createMeshFiles([{ base, offset: meshOffset }, light], {
     read: (file, stop) => readMeshLight(file, stop, pageSources.pageCache.readRange),
-    refused: (what, reason) => heard?.(what, reason),
+    refused: heard ?? ((what, reason) => console.warn(`[trillion3d] ${what}: ${reason}`)),
   })
   const first = meshFiles.take(world?.base)
   return { distanceFields: first?.fields, meshImprints: first?.imprints, meshFiles }
