@@ -15,7 +15,7 @@ import {
   VECTOR_FORMAT,
 } from '../../../post/taa/velocityWgsl.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
-import { WATER_TILE_PIXELS } from '../waterLayout.ts'
+import { WATER_BED_FORMAT, WATER_TILE_PIXELS } from '../waterLayout.ts'
 import { WATER_BEND_WGSL } from '../waterBendWgsl.ts'
 
 /** The bindings of the bed's motion (`waterBedMotionWgsl`), all in group 0. */
@@ -36,9 +36,6 @@ export const WATER_BED_BINDINGS = {
 } as const
 
 const B = WATER_BED_BINDINGS
-
-/** The format the water's normal is kept in for the next image: `x` and `z`, 16 bits each. */
-export const WATER_BED_FORMAT: GPUTextureFormat = 'r32uint'
 
 const BINDINGS = `// What the last image's texels lie off this one's by the two jitters, in shares of the image (\`apart\`), whether that image kept its normals,
 // and whether this one kept the own vectors of what moves by itself under the water (\`moves\`).

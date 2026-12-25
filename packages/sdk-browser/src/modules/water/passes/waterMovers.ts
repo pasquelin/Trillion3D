@@ -17,10 +17,9 @@ import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { WATER_VELOCITY_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { swappedPipeline } from '../../../lighting/deferred/compileLedger.ts'
 import { VECTOR_CODEC_WGSL } from '../../../post/taa/velocityWgsl.ts'
-import { WATER_TILE_PIXELS } from '../waterLayout.ts'
+import { WATER_BED_FORMAT, WATER_TILE_PIXELS } from '../waterLayout.ts'
 import type { WaterFrame } from './waterFrame.ts'
 import { waterBedMoves } from './waterPlaced.ts'
-import { WATER_BED_FORMAT } from './waterBedMotionWgsl.ts'
 
 const LABEL = 'Trillion3D water movers'
 const PASS: GPUComputePassDescriptor = { label: WATER_VELOCITY_PASS }

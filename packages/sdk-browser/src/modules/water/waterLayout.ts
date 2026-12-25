@@ -59,6 +59,8 @@ export const WATER_SHADOW_BINDINGS = { params: 0, mask: 1, tiles: 2 } as const
 export const WATER_TILE_PIXELS = 8
 export const WATER_NORMALS_FORMAT: GPUTextureFormat = 'rgba16float'
 export const WATER_SPECULAR_FORMAT: GPUTextureFormat = 'rgba8uint'
+/** The format the water's normal is kept in for the next image: `x` and `z`, 16 bits each. */
+export const WATER_BED_FORMAT: GPUTextureFormat = 'r32uint'
 
 /** The reflection techniques as the fragment reads them (`thinWaterReflection`'s names). */
 export const WATER_REFLECTION_CODE = {

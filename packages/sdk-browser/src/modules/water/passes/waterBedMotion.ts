@@ -24,11 +24,11 @@ import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { WATER_VELOCITY_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { TaaFrameState } from '../../../post/taa/frameState.ts'
 import { VECTOR_FORMAT } from '../../../post/taa/velocityWgsl.ts'
-import { WATER_TILE_PIXELS } from '../waterLayout.ts'
+import { WATER_BED_FORMAT, WATER_TILE_PIXELS } from '../waterLayout.ts'
 import type { WaterTargets } from '../waterTargets.ts'
 import type { WaterFrame } from './waterFrame.ts'
 import { moversOf, type WaterMovers } from './waterMovers.ts'
-import { WATER_BED_BINDINGS, WATER_BED_FORMAT, waterBedMotionWgsl } from './waterBedMotionWgsl.ts'
+import { WATER_BED_BINDINGS, waterBedMotionWgsl } from './waterBedMotionWgsl.ts'
 
 const LABEL = 'Trillion3D water bed motion'
 const PASS: GPUComputePassDescriptor = { label: WATER_VELOCITY_PASS }
