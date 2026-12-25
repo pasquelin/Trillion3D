@@ -154,6 +154,9 @@ export interface StatsInstrumentsReport extends StatsKeptWindows {
    *  hardware benchmark found, the resolution asked and the last image's size and scale of the
    *  world read, as they stand when the report is made; `null` for a world with no quality. */
   readonly quality: DrawnQuality | null
+  /** The pose of the world read's camera, every digit, for a page to set it back
+   *  (`StatsCollector.camera`); `null` for a world with no camera. */
+  readonly camera: ReturnType<StatsCollector['camera']>
 }
 
 /** A panel mounted: what stops it, what opens a tab for this mount (never kept), and its
@@ -196,6 +199,7 @@ function reportOf(collector: StatsCollector, fault: string | null): StatsInstrum
     asked: { ...collector.ask, panel: collector.ask.panel && { ...collector.ask.panel } },
     timed: collector.timed(),
     quality: drawnQuality(collector.watched()),
+    camera: collector.camera(),
     ...collector.kept(),
   }
 }
