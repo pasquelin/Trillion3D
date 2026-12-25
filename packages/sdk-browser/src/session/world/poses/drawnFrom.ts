@@ -121,9 +121,7 @@ export function standsToDrawn(
   const { rows } = seat.batch,
     { row } = seat
   if (state.stale.delete(node) || !rows || row < 0) return 'moved'
-  const matrix = rowMatrix(node as Mesh),
-    { elements } = placementWorld(rows, row)
-  for (let k = 0; k < MATRIX_VALUES; k++) if (elements[k] !== Math.fround(matrix[k])) return 'moved'
+  if (!sameElements(placementWorld(rows, row).elements, rowMatrix(node as Mesh))) return 'moved'
   const same =
     rows.live[row] === (shown ? 1 : 0) &&
     rows.casting[row] === nodeCasting(node) &&
