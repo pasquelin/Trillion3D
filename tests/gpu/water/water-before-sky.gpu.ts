@@ -65,6 +65,11 @@ test('water in front of the sky alone keeps its surface and its opaque layer, an
   }
   for (const air of Object.keys(AIRS)) reads(air, '')
   reads('sky', '-floor')
+  for (const water of ['none', 'pure'])
+    hold(
+      `the marched haze keeps the ${water === 'none' ? 'floor' : 'water over it'}`,
+      apart(read[`marchedHaze-${water}-floor`]!.water, read[`sky-${water}-floor`]!.water) <= SAME,
+    )
   hold('the clouds show', apart(read['clouds-none']!.sky, read['sky-none']!.sky) >= SAME)
   hold(
     'clear water upright before the sky over the horizon shows it',
