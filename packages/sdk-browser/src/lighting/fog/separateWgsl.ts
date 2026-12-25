@@ -48,20 +48,22 @@ fn spreadWidth(absorption:f32,scattering:f32,s:f32)->f32{
  let over=fogOverPixel(pixel);
  let coord=vec2i(pixel.xy);
  let flag=textureLoad(words,coord,${SURFACE_WORDS.flags},0).r&${SURFACE_MODEL_MASK}u;
+ let bare=fogBare(flag,coord);
  var s=${wgslF32(SKY_DEPTH)};
- if(flag!=0u){s=dot(depthRow(view.viewProjection),vec4f(worldAt(pixel.xy,textureLoad(depth,coord,0)),1.0));}
+ if(!bare){s=dot(depthRow(view.viewProjection),vec4f(worldAt(pixel.xy,textureLoad(depth,coord,0)),1.0));}
  let transmittance=over.a;
- let depth=max(s,0.001);
- let extinction=-log(max(1e-7,transmittance))/depth;
+ let way=max(s,0.001);
+ let extinction=-log(max(1e-7,transmittance))/way;
  let scattering=extinction;
  let absorption=extinction-scattering;
  let coverage=saturate(1.0-transmittance);
  let base=saturate(coverage*scatter.x);
  let amount=select(pow(base,scatter.y),1.0,scatter.y==0.0);
- let scene=textureLoad(sceneColor,coord,0).rgb;
+ // The atmosphere's sky is no light the scattering takes, laid ahead of the water (2) as after the fog.
+ let scene=select(textureLoad(sceneColor,coord,0).rgb,vec3f(0.0),bare&&view.reflection.z>1.0);
  var out:SeparateOut;
  out.fog=vec4f(preExposed(over.rgb)+transmittance*amount*scene,1.0);
- out.side=vec4f(spreadWidth(absorption,scattering,depth),transmittance*saturate(1.0-amount),0.0,0.0);
+ out.side=vec4f(spreadWidth(absorption,scattering,way),transmittance*saturate(1.0-amount),0.0,0.0);
  return out;
 }`
 

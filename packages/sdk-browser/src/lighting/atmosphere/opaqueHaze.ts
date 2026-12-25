@@ -10,9 +10,14 @@ import {
   shadowMapResources,
   type AirGroups,
 } from './bindings.ts'
+import { FRAME_LAYOUT } from './frameLayout.ts'
 import { airLayoutEntries } from './programs.ts'
 import { opaqueHazeProgram } from './opaqueHazeWgsl.ts'
 import type { AirResources } from './resources.ts'
+
+/** The word of the frame that says the thin water was shaded (`FRAME_LAYOUT`, `hidden.z`), and what is written there. */
+const WATER_AT = (FRAME_LAYOUT.at.hidden + 2) * 4
+const WATER = new Float32Array([1])
 
 /** The held group's inputs. */
 interface HeldHaze {
@@ -110,7 +115,7 @@ export function createOpaqueHazeDraw(
     /** Its pipeline, which the atmosphere's work swaps in with its others (`AtmosphereGpu.swapped`). */
     pipeline,
     /** The haze over `hdr`, `width × height` pixels, on the pixels `flags` says a surface drew, at
-     *  the depths of `depth`, the march jittered by `noise`. */
+     *  the depths of `depth`, the march jittered by `noise`; `water`: and on those the thin water was shaded on. */
     draw(
       encoder: GPUCommandEncoder,
       hdr: GPUTextureView,
@@ -119,9 +124,12 @@ export function createOpaqueHazeDraw(
       width: number,
       height: number,
       noise: GPUTextureView,
+      water: boolean,
     ) {
       const over = groups()
       if (!over || !pipeline.ready) return
+      // The frame, written whole ahead of each image's air (`encode.ts`), holds 0 there.
+      if (water) device.queue.writeBuffer(resources.frameBuffer, WATER_AT, WATER)
       const same = held && sameInputs(held, over, flags, depth, noise)
       if (!bound || !same) {
         bound = group(program, layout, hazeResources(resources, over, flags, depth, noise))

@@ -25,6 +25,9 @@ trace weighed on surface reflectance, faded in over the first 50 cm of water abo
 whatever `reflectionFrontLayer` says. Water depth becomes the scene's: fog, particles and later
 transparents hide behind it.
 
+With no surface behind it, the water shows the sky: it is drawn before the water, the fog and the haze after it.
+Water that absorbs or scatters has no end there, and shows its own colour alone.
+
 The passes are the `water` module ([Modules](../modules.md)), on by default: a page that says
 nothing draws its water. The module is a switch over `thinWater`, not the setting: while it
 runs, the setting decides as before (`createWorld`'s option, `world.thinWater`, a saved

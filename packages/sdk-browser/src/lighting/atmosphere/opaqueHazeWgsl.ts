@@ -14,7 +14,7 @@ import type { AirShape } from './shape.ts'
  * by the blue noise of the pixel, the air's lights shaded by the shadow maps and the clouds), and
  * lays the light it scatters over the pixel, what is under it kept by the air's transmittance: the
  * pass draws premultiplied, an alpha of the transmittance. A pixel no surface was drawn on is left
- * (the sky draws it, `skyWgsl.ts`). The translucent surfaces keep reading the volume.
+ * (the sky draws it, `skyWgsl.ts`), but where the thin water was shaded since (`frame.hidden.z`): its depth tells it. The translucent surfaces keep reading the volume.
  */
 const opaqueHazeAir = (shape: AirShape): AirBindings => ({
   air: 'read',
@@ -33,8 +33,10 @@ export const opaqueHazeProgram = (shape: AirShape) =>
     opaqueHazeAir(shape),
     `${AIR_TO_SCENE}
 @fragment fn opaqueHazeMain(@builtin(position) pixel:vec4f)->@location(0) vec4f{
- if((textureLoad(flags,vec2i(pixel.xy),0).r&${SURFACE_MODEL_MASK}u)==0u){discard;}
+ let bare=(textureLoad(flags,vec2i(pixel.xy),0).r&${SURFACE_MODEL_MASK}u)==0u;
+ if(bare&&frame.hidden.z==0.0){discard;}
  let depth=textureLoad(depthTex,vec2i(pixel.xy),0);
+ if(bare&&depth<=0.0){discard;}
  let ndc=vec2f(pixel.x*frame.size.z*2.0-1.0,1.0-pixel.y*frame.size.w*2.0);
  let begin=airStart(ndc);
  let reach=airUnproject(ndc,depth)-begin;

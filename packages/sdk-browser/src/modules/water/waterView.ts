@@ -53,7 +53,8 @@ export interface WaterFacts {
  * - `'none'`: the image draws no thin water, none of it in view included (`waterShown`);
  * - `'before'`: the camera is under the water (`depth` above zero), so they are laid before the water, which is shaded over them, and
  *   the translucent layers are drawn before it too;
- * - `'after'`: the camera is out of the water, so they wait for the water and are laid over it.
+ * - `'after'`: the camera is out of the water, so all but the sky, which the water covers and refracts, wait for the water and are laid
+ *   over it.
  */
 export interface WaterView extends WaterFacts {
   stage: 'none' | 'before' | 'after'

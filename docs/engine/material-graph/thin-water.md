@@ -30,6 +30,11 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
     (`surfaceReflection`), faded in over 50 cm above scene, dimmed by fog;
 11. water depth copied over the scene's.
 
+With the camera out of the water (`waterViewOf`, stage `after`), the sky is laid before these passes, which cover and refract it, and
+the fog, the haze and the clouds after them (`encodeSkyAndClouds`, `encodeAfterWater`). A pixel no opaque surface drew has a surface flag of 0,
+the sky's and the water's before it alike: `view.reflection.z` (`writeWaterLaid`) has the fog tell them apart by the depth, and
+`frame.hidden.z` the marched haze. An image without water reads no depth there.
+
 None of these passes is encoded for an image whose camera sees no water (`waterShown`): the box of each
 surface, grown by its waves, against the frustum on the CPU, read for the image to draw. A surface that bones,
 a morph, rewritten vertices or a material's offset may move past that box counts as seen. The front pass
