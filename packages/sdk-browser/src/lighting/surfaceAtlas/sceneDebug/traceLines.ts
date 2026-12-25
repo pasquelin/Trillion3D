@@ -5,7 +5,7 @@ import { unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
 import { SP_HITS } from '../../bounce/screen/commonWgsl.ts'
 import type { ViewProbeResources } from '../../../modules/bounce/engine.ts'
-import type { ViewProbeGeometry } from '../../bounce/screen/viewProbeLayout.ts'
+import { headerBinding, type ViewProbeGeometry } from '../../bounce/screen/viewProbeLayout.ts'
 import {
   bindBuffer,
   gpuLineSink,
@@ -146,6 +146,9 @@ interface ProbeTracesKept {
    *  groups go with them (`runLineKernel`). */
   readonly drawn: HeldBindings
   readonly written: HeldBindings
+  /** Each tile's kept ranks, the second half of the placement's mask (`headerBinding`), made again
+   *  only where the mask moved. */
+  header?: GPUBufferBinding
 }
 
 /** Appends the lines of the rays `kept` holds to `sink`. */
@@ -222,7 +225,8 @@ function writeProbeRays(
   written.list[3] = resources.hit
   written.list[4] = resources.radiance
   bindBuffer(written, 5, resources.pixels)
-  bindBuffer(written, 6, resources.header)
+  if (kept.header?.buffer !== resources.mask) kept.header = headerBinding(resources)
+  written.list[6] = kept.header
   bindBuffer(written, 7, resources.indices)
   bindBuffer(written, 8, kept.data!)
   const groups = ceilDiv(geometry.tracing, WORKGROUP)

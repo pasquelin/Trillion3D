@@ -1,3 +1,5 @@
+import { createPoolChanges } from './poolChanges.ts'
+import { createPoolWaits, type PoolReading } from './poolWaits.ts'
 import { ceilDiv, workgroupCount } from '../../../../../math/src/scalar/integers.ts'
 import type { BounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import type { TranslucentMarkSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
@@ -11,6 +13,7 @@ import { buildComputeStages } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { createReadbackRing } from '../../../gpu/core/readbackRing.ts'
+import { commitOnSubmit, onSettled } from '../../../gpu/core/frameRetire.ts'
 import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../../gpu/core/writeChanged.ts'
@@ -268,8 +271,9 @@ function createPoolGroups(
   }
 }
 
-/** The statistics that came back (`PoolStats`), the ring they come through: no read waits, a few images late. */
-function createPoolStats(device: GPUDevice) {
+/** The statistics that came back (`PoolStats`), the ring they come through: no read waits, a few images late. `read` is told the frame
+ *  of the pass they are of, the tag of its staging buffer. */
+function createPoolStats(device: GPUDevice, read: (frame: number, reading: PoolReading) => void) {
   const stats: PoolStats = {
     reads: 0,
     live: 0,
@@ -279,14 +283,15 @@ function createPoolStats(device: GPUDevice) {
     queued: 0,
     marked: 0,
   }
-  const ring = createReadbackRing(
+  const reading: PoolReading = { oldest: Infinity, unfilled: 0, given: 0 }
+  const ring = createReadbackRing<number>(
     device,
     {
       label: 'Trillion3D bounce pool statistics readback',
       bytes: POOL_WORK.stats * 4,
       count: IN_FLIGHT,
     },
-    (mapped) => {
+    (mapped, _, frame) => {
       const words = new Uint32Array(mapped, 0, POOL_WORK.stats)
       stats.live = words[POOL_WORK.live]
       stats.unfilled = words[POOL_WORK.unfilled]
@@ -295,6 +300,11 @@ function createPoolStats(device: GPUDevice) {
       stats.queued = words[POOL_WORK.queued]
       stats.marked = words[POOL_WORK.marked]
       stats.reads++
+      const behind = words[POOL_WORK.behind]
+      reading.oldest = behind === 0 ? Infinity : ~behind >>> 0
+      reading.unfilled = stats.unfilled
+      reading.given = words[POOL_WORK.given]
+      read(frame, reading)
     },
   )
   return { stats, ring }
@@ -305,8 +315,9 @@ function createPoolStats(device: GPUDevice) {
 function createPoolParams(device: GPUDevice, buffer: GPUBuffer, adaptive: boolean) {
   const { u: words, f: floats } = wordViews(new ArrayBuffer(POOL_PARAMS_BYTES))
   const P = POOL_PARAMS.at
-  return (work: PoolWork, full: boolean, giveBack: boolean) => {
-    const limits = poolLimits(work.probesPerFrame, full, work.queueProbes, giveBack)
+  return (work: PoolWork, change: ReturnType<ReturnType<typeof createPoolChanges>['take']>) => {
+    const full = change.discard && !change.budgeted
+    const limits = poolLimits(work.probesPerFrame, full, work.queueProbes, change.discard)
     words[P.room] = limits.room
     words[P.keep] = work.keepFrames
     words[P.cap] = limits.cap
@@ -314,6 +325,8 @@ function createPoolParams(device: GPUDevice, buffer: GPUBuffer, adaptive: boolea
     words[P.markDownsample] = work.markDownsample
     words[P.markDownsample + 1] = work.interpolateDownsample
     words[P.adaptive] = adaptive ? 1 : 0
+    words[P.inputsMoved] = change.inputs || change.settling || change.moved ? 1 : 0
+    words[P.viewTurned] = change.turned ? 1 : 0
     floats[P.distances] = work.downsampleSq
     floats[P.distances + 1] = work.supersampleSq
     writeChanged(device, buffer, words, 0, POOL_PARAMS.words)
@@ -323,7 +336,8 @@ function createPoolParams(device: GPUDevice, buffer: GPUBuffer, adaptive: boolea
 /**
  * The pool's kernels over the slots, the table and the work buffer, in order, from the clear of the indirection to the table's publication:
  * the indirection is cleared, the cells the image reads marked (`mark`), and the probes of the last pass put back in it from them, then
- * the counters cleared (where the lights changed (`restart`) the frame is kept as that of the change), the cells marked that hold no
+ * the counters cleared and the moves judged (`judgeMoves`: a view or inputs that moved, a second round begun; where the lights changed
+ * (`restart`) the frame is kept as that of the change), the cells marked that hold no
  * probe take one, the probes are chosen and the arguments of the dispatches over those chosen written, then the table is counted and published.
  */
 function encodePoolKernels(
@@ -405,21 +419,25 @@ interface PoolKit {
   readonly ring: ReturnType<typeof createPoolStats>['ring']
   readonly writeParams: ReturnType<typeof createPoolParams>
   staging: GPUBuffer | undefined
-  /** The lights changed: the next pass keeps its frame as that of the change. */
-  pendingRestart: boolean
-  /** The next pass is a full update: every probe is given back, those the image reads are traced all, at no budget but where
-   *  `budgeted`. */
-  pendingDiscard: boolean
-  /** The next pass keeps to its budget, the full update it owes included (`BouncePool.resume`). */
-  budgeted: boolean
-  /** The count of statistics read (`PoolStats.reads`) from which the pass that kept the change's frame is counted: the series stays open
-   *  till it is. */
-  restartRead: number
+  /** What the next pass is told (`createPoolChanges`): the lights changed — it keeps its frame as that of the change —, a full update —
+   *  every probe given back, those the image reads traced all, at no budget —, what the traces read moved with no restart said — every
+   *  probe traced again —; asked again where the encoder that took them is dropped. */
+  readonly changes: ReturnType<typeof createPoolChanges>
+  /** The views that wait for the pool's light (`createPoolWaits`). */
+  readonly waits: ReturnType<typeof createPoolWaits>
+  /** The frame of the pass in hand (`clear`). */
+  frame: number
+  /** Whether the cache is frozen (`viewProbeCacheUpdate` off): no pass takes what is asked. */
+  frozen: boolean
+  /** Whether the image in hand works the probes again after a rest (`BouncePool.resume`). */
+  resuming: boolean
 }
 
-/** Whether the series is open (`BouncePool.working`): a change not yet counted, or probes that hold nothing or have not been traced since. */
-const poolWorking = ({ pendingRestart, restartRead, stats }: PoolKit) =>
-  pendingRestart || stats.reads < restartRead || stats.unfilled > 0 || stats.refreshing > 0
+/** Whether the series is open (`BouncePool.working`), whoever waits for it: a restart or inputs that moved not yet encoded — an image
+ *  dropped, or one that could not decide its hits' shading —, or not settled yet; or what a view that wants the light waits for, its move, its turn, the cells its images opened. Probes that owe
+ *  a trace no view waits for leave it closed: every view holds, and no pass will trace them. Never while the cache is frozen: no pass will take what is asked, nor trace. */
+const poolWorking = ({ changes: { asked }, frozen, waits }: PoolKit) =>
+  !frozen && (asked.restart || asked.inputs || asked.forced || waits.open())
 
 /** The pool's work in the bounce pass (`BouncePool.dispatch`). */
 function dispatchPool(
@@ -428,8 +446,9 @@ function dispatchPool(
   work: PoolWork,
   surface: MarkSurface | undefined,
 ) {
-  kit.writeParams(work, kit.pendingDiscard && !kit.budgeted, kit.pendingDiscard)
-  if (kit.pendingRestart) kit.restartRead = kit.stats.reads + kit.ring.held()
+  const change = kit.changes.take(kit.waits.drawn)
+  kit.writeParams(work, change)
+  kit.waits.encoded(kit.frame, change, !!kit.staging)
   const mark = () => {
     if (!surface) return
     const { surfaceMarks } = kit
@@ -444,10 +463,9 @@ function dispatchPool(
     kit.buffers.args,
     kit.shape,
     kit.adaptive,
-    kit.pendingRestart,
+    change.restart || change.forced,
     mark,
   )
-  kit.pendingRestart = kit.pendingDiscard = kit.budgeted = false
 }
 
 /** The pool's buffers, kernels and marks, made: the kernels and the two mark passes compiled side by
@@ -473,7 +491,10 @@ async function createPoolKit(
   const compiled = made.value,
     imageMarks = image.value,
     probeMarks = probe.value
-  const { stats, ring } = createPoolStats(device)
+  // The first pass has no history: it is a full update.
+  const changes = createPoolChanges(),
+    waits = createPoolWaits(changes.asked)
+  const { stats, ring } = createPoolStats(device, waits.read)
   return {
     grid: parts.grid,
     buffers,
@@ -486,11 +507,11 @@ async function createPoolKit(
     ring,
     writeParams: createPoolParams(device, buffers.params, parts.adaptive),
     staging: undefined,
-    pendingRestart: false,
-    // The first pass has no history: it is a full update.
-    pendingDiscard: true,
-    budgeted: false,
-    restartRead: 0,
+    changes,
+    waits,
+    frame: 0,
+    frozen: false,
+    resuming: false,
   }
 }
 
@@ -499,10 +520,16 @@ async function createPoolKit(
 function poolPasses(kit: PoolKit) {
   const { buffers, ring } = kit
   return {
-    /** The marks' bitmap cleared and a staging buffer taken for the statistics, before the pass. */
-    clear(encoder: GPUCommandEncoder) {
-      kit.staging = ring.take()
+    /** The marks' bitmap cleared and a staging buffer taken for the statistics, before the pass; what the pass is told (`dispatch`)
+     *  stays told once `encoder` is submitted, and is asked again of the next where it is dropped (`createPoolChanges`). `frame`, the
+     *  frame number the kernels stamp the pass by. */
+    clear(encoder: GPUCommandEncoder, frame: number) {
+      kit.frame = frame
+      kit.staging = ring.take(frame)
       encoder.clearBuffer(buffers.marks)
+      const flight = kit.changes.flight()
+      commitOnSubmit(encoder, flight.submitted)
+      onSettled(encoder, flight.settled)
     },
     /**
      * The pool's work in the bounce pass: the indirection cleared, the cells the image reads marked (from the view probes' points where `surface`
@@ -538,6 +565,45 @@ function poolPasses(kit: PoolKit) {
   }
 }
 
+/** What tells the pool of what its probes' traces read (`BouncePool.inputsMoved`, `BouncePool.inputsSettling`). */
+function poolInputs(kit: PoolKit) {
+  return {
+    /** What the probes' traces read moved, with no restart said — the surface atlas following what landed, a field built, a page of
+     *  geometry, a material, the world's time —: the next pass traces every probe again, twice (`judgeMoves`). */
+    inputsMoved() {
+      kit.changes.asked.inputs = true
+    },
+    /** What the traces read settles by itself in this image, the surface atlas at work: the next pass traces every probe again, so the atlas,
+     *  which reads the probes' light back, settles on theirs; no image is asked for it, the atlas settling faster on a still view. */
+    inputsSettling() {
+      kit.changes.asked.settling = true
+    },
+  }
+}
+
+/** What has the pool give its probes back (`BouncePool.discard`, `BouncePool.resume`). */
+function poolDiscards(kit: PoolKit) {
+  return {
+    /** The cache the probes hold is discarded (the maps were made again, or the lighting changed by a great deal): the next pass is a full
+     *  update, which also restarts the series, held to the budget in the image that called `resume`; `forced`, by the setting that asks one of
+     *  every image: at no budget, and no change of the light a view would wait for. */
+    discard(forced = false) {
+      const { asked } = kit.changes
+      asked.discard = true
+      asked[forced ? 'forced' : 'restart'] = true
+      if (forced || !kit.resuming) asked.budgeted = false
+    },
+    /** The probes are worked again after images that left them (`stale`: what they hold no longer stands, each is given back): a full
+     *  update the next pass owes, asked before this or after it by the maps it makes, keeps to the image's budget (`poolLimits`). */
+    resume(stale: boolean) {
+      const { asked } = kit.changes
+      kit.resuming = true
+      if (stale) asked.restart = asked.discard = true
+      asked.budgeted = true
+    },
+  }
+}
+
 /**
  * THE POOL OF PROBES, on the GPU (`poolWgsl.ts`): a fixed count of probes, given to the cells the image reads and given back, and
  * the choice of those traced each image, none of it read back to be decided. Every image marks the points of the view probes the last
@@ -545,7 +611,7 @@ function poolPasses(kit: PoolKit) {
  * the points take a probe from the pool or are refused one; every probe is then in the one histogram the budget chooses the probes traced
  * from, and the queue and the arguments of the dispatches over it, which the passes that read it are dispatched by (`args`), are written.
  * The CPU is told, a few images late, how many probes are alive, hold nothing yet or have not been traced since the lights last changed
- * (`stats`): the series is open while any are (`working`).
+ * (`stats`): the series is open while a view waits for one (`working`).
  */
 export async function createBouncePool(
   device: GPUDevice,
@@ -561,30 +627,40 @@ export async function createBouncePool(
     args: buffers.args,
     /** The buffers the pixels' gather of an adaptive pool reads and writes: the slots (their offsets, the frame each was last read), the adaptive probes of each entry and the interpolation misses. */
     adaptive: { slots: buffers.slots, probes: buffers.adaptive, misses: buffers.misses },
-    /** Whether the series is open: a restart not yet encoded or counted, or probes alive that hold nothing yet or have not been traced since
-     *  the lights last changed, as the last statistics counted them. */
+    /** Whether the series is open (`poolWorking`). */
     get working() {
       return poolWorking(kit)
     },
+    /** Whether `view` (`viewKey`) is to be drawn again for the light of this pool (`createPoolWaits`): never while the cache is frozen. */
+    workingFor: (view: object) => !kit.frozen && kit.waits.waits(view),
     /** The lights changed: the next pass keeps its frame as the frame of the change; the series is open till every probe is traced since. */
     restart() {
-      kit.pendingRestart = true
+      kit.changes.asked.restart = true
     },
-    /** The cache the probes hold is discarded (the maps were made again, or the lighting changed by a great deal): the next pass is a full
-     *  update, which also restarts the series, held to the budget after `resume` unless `forced`. */
-    discard(forced = false) {
-      kit.pendingRestart = kit.pendingDiscard = true
-      if (forced) kit.budgeted = false
+    ...poolInputs(kit),
+    /** The view `view` (`viewKey`) is drawn, told at each image, before what moved: `moved`, its eye since its own last image — the
+     *  traces are cut for it, so the next pass traces every probe again, for that view alone to wait for —; `turned`, what it frames,
+     *  about its eye: nothing is traced again, and the probes it read before are kept as any probe nothing reads (`readAtRest`). */
+    viewDrawn(view: object, moved: boolean, turned: boolean) {
+      // The budget of a rest that ended is its image's: kept after it for the full update it asked, alone.
+      const { asked } = kit.changes
+      kit.resuming = false
+      asked.budgeted &&= asked.discard
+      kit.waits.viewDrawn(view, moved, turned)
     },
-    /** The probes are worked again after images that left them (`stale`: what they hold no longer stands, each is given back): a full
-     *  update the next pass owes, asked before this or after it by the maps it makes, keeps to the image's budget (`poolLimits`). */
-    resume(stale: boolean) {
-      if (stale) kit.pendingRestart = kit.pendingDiscard = true
-      kit.budgeted = true
+    /** The view `view` is let go (`frame/loop/flightsLeft.ts`): what it did keeps no other view's light waiting. */
+    viewLeft: kit.waits.viewLeft,
+    /** Whether `view` waits for a light it wants of this pool (`PoolWaits.awaited`): none comes of a frozen cache. */
+    viewAwaited: (view: object) => !kit.frozen && kit.waits.awaited(view),
+    /** The image in hand wants the pool's light, the cache `frozen` or running: said by each image that would encode a pass. */
+    freeze(frozen: boolean) {
+      kit.frozen = frozen
+      kit.waits.wanted()
     },
+    ...poolDiscards(kit),
     /** Whether the next pass is a full update at no budget (`discard`, not `resume`): known before it, as the block of its queue (`work.queueProbes`) follows it. */
     get full() {
-      return kit.pendingDiscard && !kit.budgeted
+      return kit.changes.asked.discard && !kit.changes.asked.budgeted
     },
     ...poolPasses(kit),
   }

@@ -62,7 +62,8 @@ function sayMemoryAtLoss(device: GPUDevice | undefined) {
  *   publishes the canvas — a host composing from it draws as for an engine without one, and a
  *   host canvas the engine presented into goes blank rather than keeping a stale frame — save a
  *   world's, which keeps its image until the session reopened on it draws (`canvasHandover.ts`);
- * - the held frame: `frameHeld` is cleared, so nothing redisplays the target as this frame.
+ * - the held frame: `frameHeld` is cleared, so nothing redisplays the target as this frame, and
+ *   `besideAwaited`: no view beside has an image to come.
  *
  * Then, given a cause, the loss is announced once under `gpu-device-lost` with
  * `code: 'WEBGPU_LOST'` and what the GPU held (`memoryAtLoss`), and on the console, since a canvas
@@ -79,6 +80,7 @@ export function markWebgpuLost(
   if (run.lost) return false
   run.lost = true
   run.frameHeld = false
+  run.besideAwaited = false
   gpu.presenter?.dispose()
   gpu.presenter = undefined
   if (!cause) return true

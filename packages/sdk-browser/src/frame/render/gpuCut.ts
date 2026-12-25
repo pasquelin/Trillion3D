@@ -11,6 +11,7 @@ import {
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import { writeCutOcclusion } from './cutPyramid.ts'
 import { pyramidStands } from './pyramidSources.ts'
+import { restCut } from './cutRest.ts'
 import { primeHizFrame } from './primeHiz.ts'
 import { writeCutViewSet } from './cutViewSet.ts'
 import { readCutSetting as cutSetting } from '../../../../sdk-core/src/contracts/cutOptions.ts'
@@ -90,7 +91,8 @@ export function renderGpuCut(
  * them (`cutTwoPassOcclusion`, `cutOcclusionCulling`), the image draws clusters — its visibility
  * passes then encode the post pass (`../../visibility/passes/passes.ts`) — and the view's last
  * pyramid stands for it (`./cutPyramid.ts`); that pyramid bound for the next dispatch of the drawn
- * view's cut, the main one or its own aside (`cutOf`). A frozen cut keeps what it froze with.
+ * view's cut, the main one or its own aside (`cutOf`). A frozen cut keeps what it froze with; a
+ * resting one (`rests`, `./cutRest.ts`) runs in one pass.
  */
 function decideOcclusion(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   const { run, layout } = rt
@@ -99,6 +101,10 @@ function decideOcclusion(rt: WebgpuPagesRuntime, cam: EngineCamera) {
     cutSetting(rt, 'cutTwoPassOcclusion') &&
     cutSetting(rt, 'cutOcclusionCulling') &&
     layout.packedPages.length > layout.blendedPageCount
+  if (restCut(rt, cam, asked)) {
+    cutOf(rt)?.bindPyramid(undefined)
+    return
+  }
   // The pyramid the view has none of, primed from a small draw when the setting asks it.
   if (asked) primeHizFrame(rt, cam, pyramidStands)
   const pyramid = writeCutOcclusion(rt, cam, run.selectionUniforms, asked)

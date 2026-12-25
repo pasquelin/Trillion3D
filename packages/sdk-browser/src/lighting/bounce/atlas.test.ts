@@ -218,6 +218,8 @@ test('the kernels are keyed by what their code depends on: a switch of the occlu
   assert.deepEqual(
     changed(keys({ viewProbes: 'high' })).sort(),
     [
+      // The adaptive placement runs a thread a sample of a tile.
+      'adaptive',
       'composite',
       'convert',
       // The border of the filtered radiance reads the probes' records, whose program holds the samples a tile.
