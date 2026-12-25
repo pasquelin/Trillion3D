@@ -104,6 +104,21 @@ test('a dithered ray is stopped by a flagged page only where the noise lets it, 
   assert.equal(hit(true, [0, 1]), -1)
 })
 
+test('a step far from every surface looks up no page: the coarse mip alone tells it', () => {
+  let reads = 0
+  const field = build({ extents: [140], sdf: plane, pageRead: () => reads++ })
+  // The mip answers past 40 cm of the plane, a page's reach: a ray that stays 60 cm over it or more reads none.
+  const far = march(field, [-130, 100, 0], [1, 0, 0], 400)
+  assert.ok(far.steps > 0)
+  assert.equal(reads, 0)
+  // One that falls on the plane reads the pages of its last steps alone.
+  const hit = march(field, START, DOWN, 400)
+  assert.ok(
+    hit.hitTime >= 0 && reads > 0 && reads <= hit.steps,
+    `${reads} of ${hit.steps + 1} samples`,
+  )
+})
+
 test('the steps a clipmap are bounded, and counted', () => {
   // A ray that skims the plane 20 cm above it, across the clipmap: a dozen steps of the distance, three where it is bounded.
   const skim = (steps: number) =>
@@ -113,6 +128,48 @@ test('the steps a clipmap are bounded, and counted', () => {
   assert.ok(free.steps > 5 && free.steps < 30, `${free.steps}`)
   const spent = skim(3)
   assert.deepEqual([spent.hitTime, spent.steps], [-1, 3])
+})
+
+test('a ray that reads light and spends its steps in the last clipmap within a voxel of a surface meets it at its last sample; further off, or asking only what stands in its way, it met nothing', () => {
+  // The clipmap's half voxel is 5 cm. A ray 7 cm over the plane, along it, takes 7 cm steps: the third samples 14 cm on, the
+  // plane a voxel and a half under it — no coarser clipmap to go on in, it skims the plane and meets it there. 20 cm over
+  // the plane, four half voxels, a ray out of steps is not skimming it: it met nothing, as before.
+  // A ray that reads light (`gdfTraceRay`), beside one that asks only whether something stands in its way (`gdfTraceInput`).
+  const lit = (extents: number[], height: number, steps: number) =>
+    build({ extents, sdf: plane, steps }).gdfTraceRay(
+      [-130, height, 0],
+      [1, 0, 0],
+      0,
+      400,
+      1,
+      true,
+      false,
+      [0, 0],
+      0,
+    )
+  const low = lit([140], 27, 3)
+  assert.deepEqual([low.clipmap, low.steps], [0, 3])
+  assert.ok(Math.abs(low.hitTime - 14) < 1, `${low.hitTime}`)
+  assert.equal(lit([140], 40, 3).hitTime, -1)
+  const shadow = march(
+    build({ extents: [140], sdf: plane, steps: 3 }),
+    [-130, 27, 0],
+    [1, 0, 0],
+    400,
+  )
+  assert.equal(
+    shadow.hitTime,
+    -1,
+    'a ray that asks only whether something stands in its way is not stopped',
+  )
+  assert.equal(
+    lit([140], 27, 256).hitTime,
+    -1,
+    'with the steps to cross the clipmap it leaves it, never under the plane',
+  )
+  // In a clipmap before the last the ray goes on in the next, as before.
+  const on = lit([140, 280], 27, 3)
+  assert.equal(on.clipmap, 1)
 })
 
 test('a ray goes on in the next clipmap where it leaves the first, and meets a surface only the next one holds', () => {

@@ -30,6 +30,13 @@ const reflectionMeshesTraced = (
   settings: Pick<ReflectionSettings, 'sceneTraces'>,
 ) => meshesTraceReflections(meshTraceSettingsOf(rt, device), settings.sceneTraces)
 
+/** Whether this image's front reflections, the panes', can trace the meshes' fields on `device`: the opaque ones do
+ *  (`reflectionMeshesTraced`) and the front surface's scene stage runs. The front layer then holds the list of its rays. */
+export function reflectionFrontMeshesTraced(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const settings = rt.gpu.reflection!.settings(rt.context, waterFrontOf(rt))
+  return settings.frontSceneTraces && reflectionMeshesTraced(rt, device, settings)
+}
+
 /**
  * THE SCENE STAGE'S RAYS THROUGH THE SCENE'S TRIANGLES (`sceneTraceHardware.ts`), whether this image casts them: the view is the main one — the
  * scene trace the lighting makes is written for its eye, `SceneRays` — and traces its reflections of a lit image through the scene, and either the
