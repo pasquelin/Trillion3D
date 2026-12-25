@@ -81,9 +81,9 @@ export type JoinContext = {
 }
 
 /** Parks `model`, which the scene lost — rows down, cells given back —, or draws it again, the
- *  scene took it back. */
+ *  scene took it back: its rows count as taken or freed here, not at each write its join makes. */
 function setParked(
-  write: (model: LoadedModel) => void,
+  ctx: JoinContext,
   model: LoadedModel,
   entry: Held,
   session: ModelSession,
@@ -91,7 +91,8 @@ function setParked(
 ) {
   const partitions = modelPartitions(model)
   entry.state = parked ? 'parked' : 'shown'
-  write(model)
+  ctx.written++
+  ctx.write(model)
   if (!partitions.length) return
   if (parked) session.leavePartitions?.(partitions)
   else session.followPartitions?.(partitions)
@@ -199,7 +200,7 @@ function leavingJoins(ctx: JoinContext, poses: Inputs['poses']) {
      *  that draws what replaces it. */
     park(model: LoadedModel, session: ModelSession) {
       const entry = held.get(model)
-      if (entry?.state === 'shown') setParked(ctx.write, model, entry, session, true)
+      if (entry?.state === 'shown') setParked(ctx, model, entry, session, true)
     },
   }
 }
@@ -210,7 +211,6 @@ function joinContext({ scene, models, poses, refused }: Inputs): JoinContext {
   const held = new Map<LoadedModel, Held>()
   const records: JoinContext['records'] = new Map()
   const write = (model: LoadedModel) => {
-    ctx.written++
     model.updateWorldMatrix(true, false)
     poses.writeModel(models, model, rootedUnder(model, scene, true))
   }
@@ -230,7 +230,7 @@ function joinContext({ scene, models, poses, refused }: Inputs): JoinContext {
     ),
     settle: (model, entry, session, members) => {
       if (model._alive && held.get(model) === entry)
-        setParked(write, model, entry, session, !members.has(model))
+        setParked(ctx, model, entry, session, !members.has(model))
     },
   }
   return ctx
@@ -263,9 +263,9 @@ function reconcileJoins(
       const joining: Held = { state: 'joining' }
       held.set(model, joining)
       flights.fly(join(ctx, model, joining, session, members))
-    } else if (entry.state === 'parked') setParked(write, model, entry, session, false)
+    } else if (entry.state === 'parked') setParked(ctx, model, entry, session, false)
   }
   for (const [model, entry] of held)
     if (!members.has(model) && entry.state === 'shown' && !stays?.(model))
-      setParked(write, model, entry, session, true)
+      setParked(ctx, model, entry, session, true)
 }

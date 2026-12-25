@@ -136,12 +136,14 @@ export function standsToDrawn(
 /** A node `node`, a model, built that was shown, hidden or given other flags since the model's rows
  *  were written, or may have been: written as one written in the scene, it has them written again.
  *  The writes noted since are read for a model that built one alone, and no more once `back`, a node
- *  of it the caller marks moved, was told of one — while it still hangs under the model. */
+ *  of it the caller marks moved, was told of one — while it still hangs under the model. Each node
+ *  back after it is told too: the first may leave again. */
 export function pieceWritten(state: PoseState, node: Object3D, back?: Object3D) {
   const from = state.drawnFrom.get(node),
     built = isModel(node) ? placedNodes(node) : undefined
   if (!from || !built?.size || from.nodes === nodeWrites()) return undefined
-  if (from.told && state.moved.has(from.told) && modelAbove(from.told) === node) return undefined
+  if (from.told && state.moved.has(from.told) && modelAbove(from.told) === node)
+    return back && from.told
   const bySlot = new Map(Array.from(built.values(), (piece) => [piece.index, piece]))
   let written: Object3D | undefined
   const whole = nodesWrittenSince(from.nodes, (slot) => void (written ??= bySlot.get(slot)))
