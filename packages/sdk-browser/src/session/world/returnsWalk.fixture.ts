@@ -69,15 +69,12 @@ export function heldBySession(composed: boolean) {
     }),
     /** Row `at` of `rows` as the session draws it: one hidden, at no pose. */
     row(rows: PlacementRows, at: number): Row {
-      const row = [...take(rows)[at]],
+      const sentRow = take(rows)[at],
         link = links.get(rows)?.get(at)
-      if (!row[16]) return [0]
-      if (link)
-        row.splice(
-          0,
-          16,
-          ...multiplyMatrix4(new Float64Array(16), worlds.get(link.parent)!, link.local),
-        )
+      if (!sentRow[16]) return [0]
+      const world =
+        link && multiplyMatrix4(new Float64Array(16), worlds.get(link.parent)!, link.local)
+      const row = world ? [...world, ...sentRow.slice(16)] : [...sentRow]
       const object = objects.get(rows)![at]
       if (object) row.push(Number(rowSwitches(object as never).ownerNoSee))
       return row
