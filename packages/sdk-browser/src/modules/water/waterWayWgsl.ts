@@ -55,7 +55,8 @@ const WATER_SKIP_TEXT = `  // The places before the end the ray surely passes ar
     along+=free.count*step;
     sight=along;
     before=free.room;
-    left-=u32(free.count);
+    // One whole read is left after the next: a long way else stops where it was first aimed, whatever its end shows.
+    left=max(left-u32(free.count),2u);
    }
   }
 `
