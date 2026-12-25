@@ -106,15 +106,17 @@ for (const [kind, make] of Object.entries(kinds)) {
     })
 }
 
-for (const [what, make] of [
-  ['mesh', () => box(2)],
-  ['group, which has no row,', () => object.group()],
-  ['new group, which has no row,', undefined],
+for (const [what, make, fresh] of [
+  ['mesh', () => box(2), false],
+  ['group, which has no row,', () => object.group(), false],
+  ['new group, which has no row,', () => object.group(), true],
+  ['model', () => loadedModel(meshLinks(1)).loaded, false],
+  ['new model', () => loadedModel(meshLinks(1)).loaded, true],
 ] as const)
   test(`a ${what} given to a body that falls is posed by it`, async (t) => {
     const crate = box(1),
-      child: Object3D = make?.() ?? object.group(),
-      world = await drawn(t, make ? [crate, child] : [crate], false),
+      child: Object3D = make(),
+      world = await drawn(t, fresh ? [crate] : [crate, child], false),
       posed: Object3D[] = [],
       link = world.scene._link!,
       told = link.posed!.bind(link)
@@ -133,7 +135,7 @@ for (const [what, make] of [
     fall(5)
     fall(4)
     assert.equal(posed.length, 0, 'its row alone is written')
-    if (make) world.scene.remove(child)
+    if (!fresh) world.scene.remove(child)
     crate.add(child)
     world.image()
     await world.settle()
@@ -166,6 +168,7 @@ test('a group back at another pose, its leaves where they were, is linked again 
 for (const [what, make] of [
   ['mesh', () => box(1)],
   ['group of a mesh', () => object.group().add(box(1))],
+  ['model', () => loadedModel(meshLinks(1)).loaded],
   ['empty group', () => object.group()],
 ] as const)
   test(`a new ${what} has the composed groups linked again once`, async (t) => {
@@ -176,9 +179,11 @@ for (const [what, make] of [
       image()
       await settle()
     }
-    const { links } = held.counts
+    const { links, relinks } = held.counts
     scene.add(make())
     image()
     await settle()
-    assert.equal(held.counts.links - links, groups.length)
+    assert.equal(held.counts.relinks - relinks, 1)
+    // A model is linked under itself too.
+    if (what !== 'model') assert.equal(held.counts.links - links, groups.length)
   })
