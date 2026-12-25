@@ -27,24 +27,8 @@ export const HOLD_READS = SPAN * SPAN
  *  level of 255 at the most. */
 const STEADY = 0.01
 
-/**
- * WHICH TEXELS OF THE BED STAY AT THEIR CENTRE. The bed alone lies off the centres (`samplePlaceWgsl.ts`): what stands in the water or
- * before it was sampled at them, and the update moves its whole kernel. So a texel is held (`HELD_BIT`, laid on its word of the scene
- * colour's buffer) where one of the nine about it
- * - shows no water: its normal is 0 where none is drawn, about 1 long elsewhere, whichever way it leans;
- * - shows the scene bent by a layer (`distortion`), another place's colour;
- * or where what the layers do to the scene changes over the nine, on any channel: the light they add, whatever their mode, or the share of
- * the scene they let through, the transmittance times the modulation; or, where the layers that multiply or subtract act on the display's
- * values (`../../blend/display/displayFilter.ts`), their tint and what they add, which the update resolves by the same kernel. Under a layer
- * all alike, the bed moves as in the open.
- *
- * Reads a render texel, shared by the tile: 1.6 of the normals; in a tile that tells a place, 1.6 of the offsets where the image bends its
- * scene, 1.6 of the image and of each of the layers' targets where it draws layers — four times that of layers drawn smaller, read
- * bilinearly as the image composed them —, 1.6 of each of the display layers where it has any.
- */
-export const placeHoldShader = () =>
-  wgslProgram(
-    `
+/** The pass's bindings, and what a tile keeps of the texels it reads. */
+const HOLD_BINDINGS_TEXT = `
 @group(0) @binding(${HOLD_BINDINGS.view}) var<uniform> view:TaaView;
 @group(0) @binding(${HOLD_BINDINGS.sceneColor}) var<storage,read_write> sceneColor:array<u32>;
 @group(0) @binding(${HOLD_BINDINGS.place}) var place:texture_2d<f32>;
@@ -64,7 +48,10 @@ var<workgroup> tint:array<vec3f,${HOLD_READS}>;
 var<workgroup> added:array<vec3f,${HOLD_READS}>;
 /** Whether a texel read tells a place. */
 var<workgroup> tells:atomic<u32>;
-fn texelRead(i:u32,group:vec2u)->vec2i{
+`
+
+/** What a tile reads of a texel: the water, then, where a texel tells a place, the layers over it. */
+const HOLD_READS_TEXT = `fn texelRead(i:u32,group:vec2u)->vec2i{
  return clamp(vec2i(group*${HOLD_TILE}u+vec2u(i%${SPAN}u,i/${SPAN}u))-1,vec2i(0),vec2i(view.render.xy)-1);
 }
 fn readWater(i:u32,group:vec2u){
@@ -98,7 +85,10 @@ fn readLayers(i:u32,group:vec2u){
  let seen=textureLoad(current,p,0).rgb;
  bright[i]=max(seen.r,max(seen.g,seen.b));
 }
-fn holds(lane:u32)->bool{
+`
+
+/** Whether a texel is held, from those about it, and the pass. */
+const HOLD_TEXT = `fn holds(lane:u32)->bool{
  let own=(lane/${HOLD_TILE}u+1u)*${SPAN}u+lane%${HOLD_TILE}u+1u;
  if((wet[own]&3u)!=2u){return false;}
  let layered=layersOver();let filters=filtersOver();
@@ -132,6 +122,26 @@ fn holds(lane:u32)->bool{
  let at=id.xy*${HOLD_TILE}u+vec2u(lane%${HOLD_TILE}u,lane/${HOLD_TILE}u);
  if(any(at>=vec2u(view.render.xy))||!holds(lane)){return;}
  sceneColor[(at.y*u32(view.analysisGrid.x)+at.x)*${SCENE_TEXEL_WORDS}u+${SCENE_COLOR_WORDS}u]|=${HELD_BIT}u;
-}`,
-    [TAA_VIEW_WGSL, SAMPLE_PLACE_WGSL, REDUCED_LAYERS_WGSL],
-  )
+}`
+
+/**
+ * WHICH TEXELS OF THE BED STAY AT THEIR CENTRE. The bed alone lies off the centres (`samplePlaceWgsl.ts`): what stands in the water or
+ * before it was sampled at them, and the update moves its whole kernel. So a texel is held (`HELD_BIT`, laid on its word of the scene
+ * colour's buffer) where one of the nine about it
+ * - shows no water: its normal is 0 where none is drawn, about 1 long elsewhere, whichever way it leans;
+ * - shows the scene bent by a layer (`distortion`), another place's colour;
+ * or where what the layers do to the scene changes over the nine, on any channel: the light they add, whatever their mode, or the share of
+ * the scene they let through, the transmittance times the modulation; or, where the layers that multiply or subtract act on the display's
+ * values (`../../blend/display/displayFilter.ts`), their tint and what they add, which the update resolves by the same kernel. Under a layer
+ * all alike, the bed moves as in the open.
+ *
+ * Reads a render texel, shared by the tile: 1.6 of the normals; in a tile that tells a place, 1.6 of the offsets where the image bends its
+ * scene, 1.6 of the image and of each of the layers' targets where it draws layers — four times that of layers drawn smaller, read
+ * bilinearly as the image composed them —, 1.6 of each of the display layers where it has any.
+ */
+export const placeHoldShader = () =>
+  wgslProgram(`${HOLD_BINDINGS_TEXT}${HOLD_READS_TEXT}${HOLD_TEXT}`, [
+    TAA_VIEW_WGSL,
+    SAMPLE_PLACE_WGSL,
+    REDUCED_LAYERS_WGSL,
+  ])
