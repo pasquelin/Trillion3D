@@ -174,16 +174,20 @@ type LightmapContext = Pick<
   'bakedLightVolumeFile' | 'bakedLightVolumeData' | 'readBakedLightVolumeCell'
 >
 
-/** The page's `listener` of the contents the session refuses, as the engine calls it from inside its
+/** The page's `listener` of the contents the session on `canvas` refuses, as the engine calls it from inside its
  *  own steps: what it throws is reported to the page (`reportUncaught`), and the step ends as if it
  *  had returned. None where the page gives none. */
-const refusalsHeard = (listener: EngineContext['onContentRefused']) =>
+const refusalsHeard = (
+  listener: EngineContext['onContentRefused'],
+  canvas: ExplorerSession['canvas'],
+) =>
   listener &&
   ((what: string, reason: string) => {
     try {
       listener(what, reason)
     } catch (error) {
-      reportUncaught("A refused content's listener threw; the session went on", error)
+      const view = canvas.ownerDocument?.defaultView ?? undefined
+      reportUncaught("A refused content's listener threw; the session went on", error, view)
     }
   })
 
@@ -218,7 +222,7 @@ function engineContext(
     readPage: (url) => streamer.read(url, streamer.signal),
     admitPages: (pages) => streamer.admit(pages),
     forgetPages: (urls) => streamer.forget(urls),
-    onContentRefused: refusalsHeard(session.options.onContentRefused),
+    onContentRefused: refusalsHeard(session.options.onContentRefused, canvas),
     placedTargets: session.options.placedTargets,
     arriving: session.options.arriving,
     declared: session.options.declared,
