@@ -54,3 +54,15 @@ test('a long way under deep water meets a pole where a finer one does, within a 
   }
   assert.ok(off / count < 1, `${off / count} pixels away on the mean`)
 })
+
+test('a mask that refracts all the water moves no pixel of what it shows, by as many reads', () => {
+  for (const shot of [{ depth: 2 }, { rough: 0.09 }, { ...WAVE, depth: 2 }] as Partial<Shot>[])
+    for (const at of [
+      [0.2, 0.3],
+      [0.5, 0.45],
+      [0.8, 0.7],
+    ]) {
+      const [bare, masked] = [false, true].map((masked) => seen({ ...BANK, ...shot, at, masked }))
+      assert.deepEqual([masked!.got, masked!.reads], [bare!.got, bare!.reads])
+    }
+})

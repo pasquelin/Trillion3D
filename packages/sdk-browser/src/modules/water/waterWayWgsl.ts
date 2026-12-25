@@ -41,10 +41,11 @@ const WATER_LOOK_TEXT = `  if(!looked&&count>${LOOK_LEAST}.0){
 `
 
 /** The places a way starts by that the ray surely passes, gone by at once; `depths` are then those about the next one, where `known`. */
-const WATER_SKIP_TEXT = `  // The places before the end the ray surely passes are gone by at once, where it is held nowhere up to there, and no mask is read.
+const WATER_SKIP_TEXT = `  // The places before the end the ray surely passes are gone by at once, where it is held nowhere up to there. What the mask
+  // leaves out of the refraction is asked where the ray ends, as nothing is shown of a place gone by.
   var known=false;
   var depths=vec4f(0.0);
-  if(count>1.0&&!hidden&&water.modes.y==0u&&all(abs(end.offset-waterBend(ray,to))*e.size<vec2f(0.01))){
+  if(count>1.0&&!hidden&&all(abs(end.offset-waterBend(ray,to))*e.size<vec2f(0.01))){
    // A place as near the end as counts as met there is the end.
    let most=clamp(floor((to*(1.0-WATER_NEAR)-along)/step),0.0,count-1.0);
    let free=waterFree(e,ray,along,step,most);
