@@ -1,9 +1,11 @@
-// The nodes that leave a scene and come back (#1787, `returns.ts`), by a random walk: they are taken
-// out, put back — under any parent, itself out or not —, and written — pose, visibility, shadow,
-// switches, geometry, material, placements, a model's nodes —, with an image, a resolve or nothing in
-// between; a group comes back at another pose, its leaves where they were. At each turn's end every row a session draws, its poses composed by it or not, is the one a
-// world made new on the same scene draws, each mesh
-// back is placed over the others, and one back unwritten sends no row. `RETURNS_WALK_TURNS` plays more turns than the CI's.
+// The nodes that leave a scene and come back (#1787, `returns.ts`), by a random walk. They are taken
+// out, written, and put back under any parent, itself out or not: a group, a leaf, or the crate a body
+// of the physics places. An image, a resolve or nothing comes in between. At each turn's end:
+//  - every row a session draws, its poses composed by it or not, is the one a world made new draws;
+//  - each mesh back is placed over the others;
+//  - a node back unwritten, the second time in a row, sends no row.
+// Not drawn here: a node given straight to another parent, a first return's rows (`reparented.test.ts`,
+// `contentsBack.test.ts`). `RETURNS_WALK_TURNS` plays more turns than the CI's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
@@ -14,6 +16,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import '../../wasm/sdkWasm.fixture.ts'
+import { createPosePlacer } from '../../physics/placer.ts'
 import { placedAgain, placedAgainSince } from '../../placement/coplanar/placedAgain.ts'
 import { placedOrder } from '../../placement/coplanar/placedOrder.ts'
 import { box } from './contentsAhead.fixture.ts'
@@ -91,14 +94,28 @@ async function walked({ groups, nodes, movable }: Cast, composed: boolean) {
   const back = new Set<Object3D>(),
     drawnBack = new Set<Object3D>()
   let from = placedAgain()
+  // The last box is a body where it hangs from the scene: the physics places it by its row.
+  const crate = nodes[4],
+    placer = createPosePlacer(4, scene)
+  let bound = false
   return {
     enter(parent: Object3D, node: Object3D) {
       const was = inScene(leaves)
+      if (!was.includes(crate)) bound = false
       parent.add(node)
       for (const leaf of inScene(leaves).filter((one) => !was.includes(one))) {
         back.add(leaf)
         if (contents.seats.has(leaf as Mesh)) drawnBack.add(leaf)
       }
+    },
+    /** Its body places the crate at height `y`. */
+    fall(y: number) {
+      if (crate.parent !== scene) return
+      if (!bound) placer.bind(0, 0, crate as never)
+      bound = true
+      placer.begin()
+      placer.place(0, [0, y, 0, 0, 0, 0, 1], 0)
+      placer.end()
     },
     /** The meshes back are placed over every other, and the coplanar layers told of each drawn. */
     checkOrder() {
@@ -129,7 +146,7 @@ async function walked({ groups, nodes, movable }: Cast, composed: boolean) {
       }
       return held.counts.rows - rows
     },
-    parents: [scene, ...groups] as Object3D[],
+    parents: [scene, ...groups, leaves[0], crate] as Object3D[],
     frame,
     image() {
       seated = inScene(seated)
@@ -243,6 +260,10 @@ async function walk(seed: number, composed: boolean) {
     )
   for (let turn = 0; turn < LENGTH; turn++) {
     for (let k = 1 + Math.floor(by.random() * 4); k > 0; k--) await trip(actors, world, by, tell)
+    if (by.random() < 0.3) {
+      world.fall(turn % 3)
+      tell('fall')
+    }
     const settled = by.random() < 0.3
     if (settled) await world.frame(true)
     else world.image()

@@ -72,7 +72,7 @@ export function contentsOn(held: HeldContents) {
       ...contentsMaterials(state),
       moved: (node: Object3D) => moved(state, node),
       get seatEpoch() {
-        return state.openings + state.batches.rowChanges + state.joins.written
+        return state.openings + state.batches.rowChanges + state.joins.written + state.members.hung
       },
       /** Resolves what changed (`resolve`); `landed` hears each mesh ready to seat, `counted` the
        *  meshes read and landed. */

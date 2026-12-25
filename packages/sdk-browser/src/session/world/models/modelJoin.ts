@@ -61,7 +61,8 @@ export type JoinContext = {
   primed: WeakSet<ModelRecord>
   /** How many sessions opened: what a join knows the session it primed for by. */
   openings: number
-  /** The models whose rows were written whole so far, as they join, come back or are parked. */
+  /** The models whose rows were written whole so far, as they join, come back or are parked, or took
+   *  their model's cell rows. */
   written: number
   models: WorldModels
   refused: Inputs['refused']
@@ -252,6 +253,7 @@ function reconcileJoins(
   // grown in place, as a placement joining takes its own — written unless they stay as they were,
   // the scene lost them or destroyed them, never read again (`stays`).
   ctx.models.joinCells(session, (model, why) => {
+    ctx.written++
     if (why) ctx.refused(`the copies of ${model.record.manifestUrl}`, why)
     else if (held.get(model)?.state !== 'refused' && !stays?.(model)) write(model)
   })
