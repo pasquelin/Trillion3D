@@ -1,3 +1,5 @@
+import type { FrameVerdict } from '../../../../../sdk-core/src/contracts/metrics.ts'
+
 /** What tells whether a persistent view (`WebgpuView`) is still asked: whether it is parked, the main image the page last asked it beside
  *  and the main images between its last two asks (`renderWebgpuView`), none for a view the page never asked. */
 export type AskedView = {
@@ -36,7 +38,12 @@ export const drawnNoMore = (view: FlownView, mainImages: number) =>
   (!view.scheduled && mainImages - (view.drawnBeside ?? mainImages) > LONGEST_WAIT) ||
   (view.refusedAsks ?? 0) > LONGEST_WAIT
 
-/** An ask of `view` is answered: `refused`, the device had not granted the targets it asks (`VERDICT.targetsAwaited`). */
-export function noteAnswer(view: { refusedAsks?: number }, refused: boolean) {
-  view.refusedAsks = refused ? (view.refusedAsks ?? 0) + 1 : 0
+/** An ask of `view` is answered by `verdict`: `targetsAwaited`, the device had not granted the targets it asks. One held on an answer in flight,
+ *  a new try of those targets among them, tells nothing yet: the count stands. */
+export function noteAnswer(
+  view: { refusedAsks?: number },
+  verdict: FrameVerdict | null | undefined,
+) {
+  if (verdict === 'targetsAwaited') view.refusedAsks = (view.refusedAsks ?? 0) + 1
+  else if (verdict !== 'heldOnAnswer') view.refusedAsks = 0
 }
