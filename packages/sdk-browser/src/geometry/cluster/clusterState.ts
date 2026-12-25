@@ -39,7 +39,8 @@ export function createClusterState(
   /** The pool slot, in words, an address holds in the page cache, -1 none (`./pageState.ts`). */
   slotWords: (address: string) => number,
 ) {
-  const journal = createClusterJournal()
+  const journal = createClusterJournal(),
+    rewritten = new Set<PageRec>()
   const flags = pageFlagsOf(packedPages, slotWords)
   // Each member by name, never a spread: a spread reads an accessor once and keeps that value.
   const state = {
@@ -52,6 +53,13 @@ export function createClusterState(
     touchRevision: journal.touchRevision,
     watchTouched: journal.watchTouched,
     clearTouched: journal.clearTouched,
+    /** The records whose own words moved while their page stayed in its slot (`rewritePage`). */
+    rewritten,
+    /** Record `rec` of page `page` reads otherwise: its cluster record is written again, alone. */
+    rewritePage(page: number, rec: PageRec) {
+      rewritten.add(rec)
+      journal.touchPage(page)
+    },
     instances,
     /** A record's packed ranks all share its pool address: the address's first rank names it. A
      *  caller that needs ONE instance's rank uses the packed list the cut publishes, never this. */
