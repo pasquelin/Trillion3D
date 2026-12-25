@@ -94,15 +94,13 @@ ${near ? ' var leftOrigin=false;\n' : ''} var maxDistance=input.initialMax;
     let mipValue=gdfMipSample(gdfMipUv(at,clipmap));
     var toSurface=gdfDecode(mipValue,gdfView.mipFactor*range);
     var coverage=1.0;
-    if(mipValue<gdfView.mipTransition){
-     let page=gdfPageAt(gdfVolumeUv(at,clipmap),clipmap);
-     if(page.valid){
-      if(page.coverage){
-       coverage=0.0;
-       if((gdfView.flags&GDF_FLAG_SIMPLE_COVERAGE)==0u){coverage=gdfCoverageSample(page.page,page.local);}
-      }
-      toSurface=gdfDecode(gdfAtlasSample(page.page,page.local),range);
+    let page=gdfPageAt(gdfVolumeUv(at,clipmap),clipmap);
+    if(page.valid&&mipValue<gdfView.mipTransition){
+     if(page.coverage){
+      coverage=0.0;
+      if((gdfView.flags&GDF_FLAG_SIMPLE_COVERAGE)==0u){coverage=gdfCoverageSample(page.page,page.local);}
      }
+     toSurface=gdfDecode(gdfAtlasSample(page.page,page.local),range);
     }
     maxDistance=max(maxDistance,toSurface);
 ${near ? `    let nearNow=toSurface<${GDF_NEAR_VOXELS}.0*voxelExtent;\n    if(leftOrigin&&nearNow&&out.nearTime<0.0){out.nearTime=min(time,time+toSurface);}\n    if(!nearNow||time>=${GDF_LEFT_VOXELS}.0*voxelExtent){leftOrigin=true;}\n` : ''}    let expandTime=select(maxDistance,time-bias,input.expandByTime);
