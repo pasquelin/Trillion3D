@@ -156,7 +156,7 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { run } = rt,
     awaited = frameTargetsAwaited(rt),
     answered = !deviceAnswering(rt)
-  if (rt.views.active === rt.views.main) run.besideAwaited = endLeftFlights(rt)
+  endLeftFlights(rt)
   run.stillImage = false
   if ((answered && !awaited) || rt.capture.capturing) {
     const { unsettled, established, because } = holdDecision(rt)

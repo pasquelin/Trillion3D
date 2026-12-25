@@ -34,9 +34,10 @@ const wouldDraw = ({ bounce }: WebgpuPagesRuntime, key: object) =>
   drawsAgain(bounce.diffuseGrid?.probes, key)
 
 /** At each image asked of the main view: the views their host draws no more (`drawnNoMore`) are let go. Whether another is still
- *  awaited: the loop has to see its next image, or its absence. */
+ *  awaited is said (`run.besideAwaited`): the loop has to see its next image, or its absence. */
 export function endLeftFlights(rt: WebgpuPagesRuntime) {
-  const { persistent, mainImages } = rt.views
+  const { active, main, persistent, mainImages } = rt.views
+  if (active !== main) return
   let awaited = false
   for (const view of persistent) {
     const key = viewKey(view.gpu)
@@ -44,7 +45,7 @@ export function endLeftFlights(rt: WebgpuPagesRuntime) {
     if (drawnNoMore(view, mainImages)) endFlight(rt, key)
     else awaited = true
   }
-  return awaited
+  rt.run.besideAwaited = awaited
 }
 
 /** The view in hand holds its still image: let go where it waits for a light it no longer wants. */
