@@ -2,7 +2,8 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createRequestLoop } from './requestLoop.ts'
 import { drawnFrom } from './drawnFrom.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { createWorldContents } from './contents.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { worldContents } from './contentsAhead.ts'
 import type { AssemblyHooks } from './assemblies/assemblyState.ts'
 import { createWorldLights } from './lights.ts'
 import { createWorldVolumes } from './volumes.ts'
@@ -28,6 +29,9 @@ import { askedRender, worldFrame } from './frames/worldFrame.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
 import { microtaskOnce } from '../../../../sdk-core/src/runtime/microtaskOnce.ts'
 import {
+  askContents,
+  contentsArrived,
+  cutsAhead,
   offered,
   seatLanded,
   startingRuntimeState,
@@ -55,7 +59,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     invalidate()
   }
   // The world's cells merge ahead of the camera it draws from (`assemblies/ahead.ts`).
-  const { contents, lights, volumes, decals, background } = worldServices(inputs, {
+  const { contents, code, lights, volumes, decals, background } = worldServices(inputs, {
     wake,
     named: inputs.named,
     camera,
@@ -75,15 +79,16 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   const led = inputs.options().interactive === false
   const parts: WorldRuntimeParts = {
     ...{ inputs, state, contents, lights, volumes, decals, background, track, led, placeCamera },
-    moveNamed,
+    ...{ moveNamed, code },
     // The scene's resolutions: one pass at a time, a burst one pass (`worldResolution`).
     resolves: createRequestLoop(() => resolution()),
     invalidate,
   }
   const reopens = createRequestLoop(worldOpening(parts))
+  const cutBurst = cutsAhead(parts)
   const apply = worldApply(parts, reopens)
   const resolution = worldResolution(parts, reopens, apply)
-  const schedule = () => parts.resolves.request()
+  const schedule = () => (cutBurst.schedule(), parts.resolves.request())
   // A model destroyed is forgotten by the next reconcile, asked now.
   contents.watch.asked = schedule
   const frame = worldFrame(parts, apply)
@@ -123,15 +128,15 @@ function watchDrawn(parts: WorldRuntimeParts, reopens: WorldReopens) {
  *  the session and is shown (`ModelJoins.shown`). */
 const drawnOf = (contents: WorldRuntimeParts['contents']) => ({
   drawnFrom: (mesh: Mesh) => drawnFrom(contents.seats, mesh),
-  leftBehind: contents.leftBehind,
-  modelDrawn: contents.modelDrawn,
+  leftBehind: () => contents.leftBehind(),
+  modelDrawn: (model: object) => contents.modelDrawn(model),
 })
 
 /** The scene's contents, lights, volumes, decals and background, each fed by the one scene; its
  *  assemblies ask the runtime by `hooks`. */
 function worldServices(inputs: WorldRuntimeInputs, hooks: AssemblyHooks) {
   const { scene } = inputs
-  const contents = createWorldContents(scene, inputs.diagnostic.notices, inputs.clock, hooks),
+  const { contents, code } = worldContents(scene, inputs.diagnostic.notices, inputs.clock, hooks),
     lights = createWorldLights(scene, () => inputs.modules.sky),
     volumes = createWorldVolumes(contents.volumes, (_mesh, error) =>
       noticeRefused(
@@ -148,7 +153,7 @@ function worldServices(inputs: WorldRuntimeInputs, hooks: AssemblyHooks) {
       ),
     ),
     background = createWorldBackground(scene)
-  return { contents, lights, volumes, decals, background }
+  return { contents, code, lights, volumes, decals, background }
 }
 
 /** A pass of the scene's resolution, at once (#1677): no cut reads the device, nor waits for the
@@ -182,6 +187,8 @@ function worldResolution(parts: WorldRuntimeParts, reopens: WorldReopens, apply:
     if (!offered(inputs) && (await refused(inputs))) return
     // One turn first: the meshes a page adds in one run of its code are read by one pass.
     await null
+    askContents(parts, counted)
+    if (state.disposed || !(await contentsArrived(parts))) return
     try {
       while (!state.disposed) {
         if (await contents.resolve(landed, counted)) state.lightsChanged = true
@@ -205,7 +212,7 @@ const refused = (inputs: WorldRuntimeParts['inputs']) =>
     () => true,
   )
 
-/** What a world reads of the scene its runtime draws: the chain, the page's lead, the models, the meshes and the assemblies. */
+/** What a world reads of the scene its runtime draws. */
 const sceneReads = ({ contents, state, led }: WorldRuntimeParts) => ({
   /** The chain its session draws, read from its models at each read (`worldChain`). */
   chain: worldChain(contents, () => state.explorer !== null),
@@ -216,7 +223,7 @@ const sceneReads = ({ contents, state, led }: WorldRuntimeParts) => ({
   /** The meshes the scene draws now (the grass's undersides read them, `worldParts.ts`). */
   meshes: contents.meshes,
   /** The run-time assembly `object` is placed in now (`assemblies/assemblyOf.ts`), or `null`. */
-  assemblyOf: contents.assemblies.of,
+  assemblyOf: (object: Object3D) => contents.assemblies.of(object),
 })
 
 /** What a world reads of its runtime. */
