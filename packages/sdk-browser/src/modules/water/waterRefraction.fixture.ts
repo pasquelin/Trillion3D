@@ -49,6 +49,8 @@ export interface Shot {
   eye?: number
   /** The share of the light the surface reflects, and the water's reflection technique (`WATER_REFLECTION_CODE`). */
   fresnel?: number
+  /** The image holds a refraction mask, all of it refracted. */
+  masked?: boolean
   /** How high the bumps of the bed rise, metres: a level bed unless said. */
   rough?: number
   /** The depth pyramid the image holds: the opaque scene's unless said, none, or one that holds the water too. */
@@ -89,7 +91,6 @@ export function seen(shot: Shot) {
   const size = display.map((side) => side * scale) as [number, number]
   const { water, copy } = waterWords(camera, size, factor, shot.settings),
     { depthRow, scene } = water
-
   // The ray of the image's place `uv`, and where it meets the height `y`.
   const { world, projection, eye } = camera
   const axis = (column: number) => [...world.subarray(column * 4, column * 4 + 3)]
@@ -194,8 +195,8 @@ export function seen(shot: Shot) {
       viewport: size,
       ...{ preExposure: 1, lightView: shot.view ?? 0 },
     },
-    water: { ...water, refraction, modes: [shot.reflection ?? 0, 0, 0, factor] },
-    ...{ waterDepth, waterColor, waterMask: {}, waterPoint: null },
+    water: { ...water, refraction, modes: [shot.reflection ?? 0, shot.masked ? 1 : 0, 0, factor] },
+    ...{ waterDepth, waterColor, waterMask: {}, waterPoint: null, textureDimensions: () => [1, 1] },
     hizLevels: {
       count: [shot.pyramid === 'none' ? 1 : 12, shot.pyramid === 'water' ? 1 : 0, 0, 0],
     },
@@ -258,7 +259,6 @@ export function seen(shot: Shot) {
     ...[none, none, 0, [1, 1, 1], light, none, Array(3).fill(shot.fresnel ?? 0), 1, false],
   )
   const read = shown.map((c, i) => (c / scene[2 + i]! - SHIFT) / scene[i]!)
-
   // Snell's law by angles: in the plane of the eye's ray and the normal, the angle to the normal shrinks.
   const cosine = dot(toEye, N),
     side = along(N, toEye, -1 / Math.max(cosine, 1e-9)).map((c) => c * cosine),
