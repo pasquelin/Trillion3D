@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -7,7 +6,7 @@ import { headless } from '../../api/headlessFamily.ts'
 import { canvasOf } from './engineWorld.fixture.ts'
 import { createWorld, type World } from './world.ts'
 import type { WorldOptions } from './options.ts'
-import { until } from '../../geometry/streaming/eventually.fixture.ts'
+import { eventually } from '../../geometry/streaming/eventually.fixture.ts'
 
 /** Each frame lives 10 ms, whatever the wall clock. */
 export const STEP_MS = 10
@@ -42,13 +41,12 @@ export const drawingWorld = (t: TestContext) => quietWorld(t, { fixedTimeStep: S
 
 /** One frame asked of `world`, waited for until its hooks heard it: a world that draws may draw it
  *  once its session can. What its opening waits on runs on other threads (a cut's digest), which no
- *  count of the event loop's turns bounds: the frame itself is waited for (`until`). */
+ *  count of the event loop's turns bounds: the frame itself is waited for, however slow the machine,
+ *  and the test's timeout alone ends a wait for one never lived. */
 export async function framed(world: World, log: readonly unknown[]) {
   const heard = log.length
   world.render()
-  await until(() => log.length > heard).catch((cause) =>
-    assert.fail(`the frame was lived: ${cause}`),
-  )
+  await eventually(() => log.length > heard)
 }
 
 /** A world that ticks its frames and draws none, disposed after `t`. */
