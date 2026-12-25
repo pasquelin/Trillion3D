@@ -25,7 +25,7 @@ const SCENE: HeldImage = {
 }
 /** The columns held on a row past a tile's edge. */
 const columns = (image: Partial<HeldImage>) => {
-  const held = heldTexels({ ...SCENE, ...image })
+  const { held } = heldTexels({ ...SCENE, ...image })
   return Array.from({ length: SIDE }, (_, x) => x).filter((x) => held([x, 9]))
 }
 /** What each mode of a layer leaves in the layers' targets where it covers the water. */

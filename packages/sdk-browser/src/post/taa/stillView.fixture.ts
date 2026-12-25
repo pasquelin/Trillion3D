@@ -89,7 +89,7 @@ export interface StillRun {
   readonly render: readonly [number, number]
   readonly scene: (x: number, y: number) => Texel
   readonly words: Texel | ((c: readonly number[]) => Texel)
-  readonly vector?: readonly number[]
+  readonly vector?: readonly number[] | ((c: readonly number[]) => readonly number[])
   readonly word?: number
   readonly layers?: readonly number[]
   readonly colour: Texel
@@ -141,7 +141,10 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
     next = frameOf(width, height, run.colour, run.validity)
   const viewOut = texture(width, height, () => [0, 0, 0, 0])
   const helpers = shaderRun<Helpers>(program, ['encodeVector', 'lanePixel'], {})
-  const vectorWord = helpers.encodeVector(run.vector ?? [0, 0])
+  const { vector = [0, 0] } = run
+  const one = typeof vector === 'function' ? undefined : helpers.encodeVector(vector)
+  const vectorAt = (c: number[]) =>
+    one ?? helpers.encodeVector((vector as (c: readonly number[]) => readonly number[])(c))
   // The lane of each place of a workgroup's tile of 8 × 8.
   const laneAt = new Array<number>(64)
   for (let t = 0; t < 64; t++) {
@@ -192,7 +195,7 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
       validityOut: next.validity,
       viewOut,
       sceneWordAt: (c: number[]) => (run.held?.(c) ? word | HELD_BIT : word),
-      vectors: { load: () => [vectorWord, 0, 0, 0] },
+      vectors: { load: (c: number[]) => [vectorAt(c), 0, 0, 0] },
       // Texel `c` of the jittered image samples the scene where the jitter brings its centre from.
       sceneColorAt: (c: number[]) => [...run.scene(c[0] + 0.5 - jx, c[1] + 0.5 + jy)],
       analysisAt: (c: number[]) => [...wordsAt(c)],

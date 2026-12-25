@@ -3,6 +3,7 @@ import { noModulationView } from '../../blend/translucencyLayers.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import {
   computeBufferEntry,
+  computeStorageTextureEntry,
   computeTextureEntry,
   computeUniformEntry,
   namedEntries,
@@ -11,6 +12,7 @@ import { stageOver } from '../../gpu/core/computeStages.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import type { TaaInputs } from './inputs.ts'
+import { FIELD_FORMAT } from './reprojectionFieldWgsl.ts'
 import { HOLD_BINDINGS as AT, HOLD_TILE, placeHoldShader } from './placeHoldWgsl.ts'
 
 const HOLD_PASS: GPUComputePassDescriptor = { label: TAA_HOLD_PLACES_PASS }
@@ -24,7 +26,11 @@ const READ = [
   'current',
   'tint',
   'added',
+  'layerMotion',
 ] as const
+
+/** What the analysis wrote that the pass writes again: the texels' words beside the scene colour, and the vectors their history follows. */
+type Written = { readonly sceneColor: GPUBuffer; readonly field: GPUTextureView }
 
 /** The program of the pass and its layout, made at the first image that asks. */
 function createHoldProgram(device: GPUDevice) {
@@ -34,6 +40,9 @@ function createHoldProgram(device: GPUDevice) {
       computeUniformEntry(AT.view),
       computeBufferEntry(AT.sceneColor, 'storage'),
       ...READ.map((name) => computeTextureEntry(AT[name], 'unfilterable-float')),
+      computeTextureEntry(AT.vectors, 'uint'),
+      computeTextureEntry(AT.depth, 'depth'),
+      computeStorageTextureEntry(AT.field, FIELD_FORMAT, 'write-only', '2d-array'),
     ],
   })
   const code = placeHoldShader()
@@ -51,8 +60,9 @@ export function createPlaceHold(device: GPUDevice, uniform: GPUBuffer) {
     /** Whether the program is compiled; asked where it is not, `gate` told once it lands. */
     ready: (gate: LandingGate) =>
       programSwapped(device, (program ??= createHoldProgram(device)).stage, gate),
-    /** The pass over the texels of `inputs.current`, `render` of them, whose words `sceneColor` holds. */
-    encode(steps: ComputeRun, inputs: TaaInputs, sceneColor: GPUBuffer, render: ArrayLike<number>) {
+    /** The pass over the texels of `inputs.current`, `render` of them, whose words and vectors the analysis wrote (`written`). */
+    encode(steps: ComputeRun, inputs: TaaInputs, written: Written, render: ArrayLike<number>) {
+      const { sceneColor, field } = written
       const pipeline = program?.stage.get()
       if (!pipeline) return
       // One texel of white, which the program knows for none by its size.
@@ -66,6 +76,10 @@ export function createPlaceHold(device: GPUDevice, uniform: GPUBuffer) {
       next[5] = sceneColor
       next[6] = inputs.filter?.[0]
       next[7] = inputs.filter?.[1]
+      next[8] = inputs.layerMotion
+      next[9] = inputs.vectors
+      next[10] = inputs.depth
+      next[11] = field
       if (identity.moved() || !held[identity.slot])
         held[identity.slot] = device.createBindGroup({
           layout: program!.layout,
@@ -79,6 +93,10 @@ export function createPlaceHold(device: GPUDevice, uniform: GPUBuffer) {
             current: inputs.current,
             tint: inputs.filter?.[0] ?? none,
             added: inputs.filter?.[1] ?? none,
+            layerMotion: inputs.layerMotion!,
+            vectors: inputs.vectors,
+            depth: inputs.depth,
+            field,
           }),
         })
       steps.tiled(HOLD_PASS, pipeline, held[identity.slot]!, render[0]!, render[1]!, HOLD_TILE)

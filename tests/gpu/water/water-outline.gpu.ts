@@ -55,6 +55,11 @@ const DEVELOP_HIDDEN: Record<string, Hidden> = {
 }
 /** How far the striped bed seen through the lens (`LENS`) lies off the full-size one on `develop`, levels: 9.05 to 9.09. */
 const DEVELOP_LENS = 9.1
+/** Of the pixels about the sides of a dark plate before a bed under strong ripples, those on its other side at full size: the most on
+ *  `develop`, three plays. Carried by the bed, the outlines waved: 315 to 317, and 71 for the glass. */
+const DEVELOP_EDGES: Record<string, number> = { filter: 47, shade: 54, glass: 21 }
+/** The level a dark plate lies under, and the bed over. */
+const DARK = 70
 const keep = ({ bed, scale, pixels }: Image) => {
   const folder = process.env.TRILLION3D_WATER_DOTS_SHOTS
   if (!folder || !pixels) return
@@ -126,12 +131,19 @@ test('a rock that comes out of clear water, a board and a pane before it keep th
     truly: imageOf('rippled', 1).zones![k]!.change,
     off: apart(green('rippled', 0.5), green('rippled', 1), boxOf(HIDDEN[zone.name]!)),
   }))
+  const [bent, truly] = [green('rippled', 0.5), green('rippled', 1)]
+  const edges = PLATES.filter(({ name }) => name in DEVELOP_EDGES).map((plate) => ({
+    name: plate.name,
+    strays: Object.values(bandsOf(plate, -4, 4))
+      .flat()
+      .filter((i) => bent(i) < DARK !== truly(i) < DARK).length,
+  }))
   const seen = boxOf(LENS_BOX)
   const lens = {
     off: apart(green('striped', 0.5), green('striped', 1), seen),
     dots: dotsIn(striped, seen),
   }
-  console.log(JSON.stringify({ hidden, rolled, rippled, lens }))
+  console.log(JSON.stringify({ hidden, rolled, rippled, lens, edges }))
   const noMore = (where: string, dots: number, most: number) =>
     assert.ok(dots <= most, `${where}: ${dots} places alternate, ${most} at the most on develop`)
   const nearer = (where: string, levels: number, most: number) =>
@@ -144,6 +156,8 @@ test('a rock that comes out of clear water, a board and a pane before it keep th
     nearer(`${name}, rippled`, rippled[k]!.off, most.off)
   })
   nearer('through the lens', lens.off, DEVELOP_LENS)
+  for (const { name, strays } of edges)
+    assert.ok(strays <= DEVELOP_EDGES[name]!, `${name}, rippled: ${strays} pixels off its outline`)
   for (const { name, off, dots, within } of told) {
     const [beside, inside] = DEVELOP[name]!
     noMore(`beside the ${name}`, dots, beside)
