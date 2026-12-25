@@ -3,8 +3,8 @@ import { hizDepthWgsl } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { REFLECTION_DEPTH_BINDING, REFLECTION_GROUP } from '../../lighting/rays/view/viewLayout.ts'
 import { WATER_RAY_WGSL } from './waterRayWgsl.ts'
 
-/** The fewest places of a way that make a look at the pyramid worth it: a look takes two cells of it on the mean. */
-const LOOK_LEAST = 3
+/** The fewest places of a way that make a look at the pyramid worth it: a look works as much as that many places gone by (`waterFree`). */
+const LOOK_LEAST = 8
 
 const WATER_CLEAR_TEXT = `// The share of the way from \`along\`, at \`start\`, to \`to\`, at \`end\` (both in pixels), over which the ray lies before the nearest thing the image
 // shows about it: the depth pyramid's cells the way crosses, one to four of the first level whose cells are wider than it. No share of it where
@@ -95,6 +95,7 @@ fn waterMet(e:WaterEye,bent:vec3f,own:WaterBehind)->WaterMet{
  let stride=e.size.y*water.refraction.x;
  // The last place read, metres of the ray on, the last one in its sight, how far behind it the scene lies there, and the first one out of it since.
  var along=0.0;
+ var place=vec2f(0.0);
  var sight=0.0;
  var before=own.depth-e.depth;
  var lost=0.0;
@@ -105,7 +106,6 @@ ${pyramid ? ' var looked=false;\n' : ''} // First as far as a bed as deep as the
  var to=before/e.straight*clamp(e.V.y/max(-bent.y,1e-4),1.0,2.0);
  for(var left=u32(water.refraction.y);left>0u;left--){
   let end=waterWay(e,ray,to);
-  ${pyramid ? 'var' : 'let'} place=waterHeld(e.uv,waterBend(ray,along));
   var count=clamp(ceil(length((end.offset-place)*e.size)/stride),1.0,f32(left));
 ${pyramid ? WATER_LOOK_TEXT : ''}  let step=(to-along)/count;
   // The places before the end the ray surely passes are gone by at once, where it is held nowhere up to there, and no mask is read.
@@ -126,7 +126,8 @@ ${pyramid ? WATER_LOOK_TEXT : ''}  let step=(to-along)/count;
    }
   }
   let next=select(to,along+step,count>1.0);
-  let way=waterWay(e,ray,next);
+  var way=end;
+  if(count>1.0){way=waterWay(e,ray,next);}
   if(!known){depths=waterDepths(e.uv+way.offset);}
   let read=waterWeighed(depths,e.uv+way.offset,way.surface,e.slope);
   let past=way.depth-read.depth;
@@ -155,6 +156,7 @@ ${pyramid ? WATER_LOOK_TEXT : ''}  let step=(to-along)/count;
    }
   }
   along=next;
+  place=way.offset;
  }
  return waterAt(e,ray,sight);
 }
@@ -176,8 +178,8 @@ ${pyramid ? WATER_LOOK_TEXT : ''}  let step=(to-along)/count;
  * With `pyramid` (a device that grants the forward programs the depth pyramid, `grantsTranslucentReflection`), a way of more than
  * `LOOK_LEAST` places first looks at the pyramid's nearest depths about it (`waterClear`): the ray goes at once as far as nothing can stand
  * before it. The pyramid holds the opaque scene of this image, no water, and is no nearer than what it bounds: no object is lost by it.
- * A way of more than four places still reads its next four at once (`waterRoom`), the nearest or the farthest of the depths about each against the
- * ray: the card waits for the four together, not for one after the other. Those the ray surely passes are gone by; the others are read whole, in their order.
+ * Most places are gone by without a whole read (`waterFree`): on the image the way is a line, and a place whose four depths all lie behind the ray is
+ * passed whatever they weigh. A whole read, its surface's depth and its weights, is of the first place that is not so, and of the end alone.
  * Where the image shows nothing (`WATER_NO_BED`) there is no depth to aim by: the ray goes on to the place it was aimed at and no farther.
  * What stands above the water is told by the depth of the level surface at the place read (`WaterWay.surface`), not at the pixel: an
  * object farther than the pixel, but nearer than the water behind it, is out of the water and is never shown through it.

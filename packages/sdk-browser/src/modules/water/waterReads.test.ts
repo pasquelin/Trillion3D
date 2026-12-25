@@ -1,4 +1,4 @@
-// How many depths of the scene's copy a pixel of thin water reads: the bent ray's cost, bounded over calm water, waves, a rough bed and the edge of an
+// How many depths of the scene's copy a pixel of thin water reads: the bent ray's cost, bounded over calm water, waves, a rough bed and beside the edge of an
 // object standing in it (#1743). The volume is the shipped one (`waterRefraction.fixture.ts`), at the settings of the quality `max`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,34 +10,33 @@ const BANK: Shot = { depth: 0.4, eye: 1.6, pitch: 21.8, display: VIEW }
 const WAVE = { lean: 4, turn: 120 }
 const POLE = { x: 0.4, z: -1.5, lean: 0, half: 0.06, top: 2, deep: 0.06 }
 
-/** The reads of the pixels every `across` columns and `down` rows, from the column `from` to `to`: their mean and their most. */
+/** The reads of the pixels every `across` columns and `down` rows, from the column `from` to `to`: the mean of the whole ones, whose depths are weighed
+ *  and which cost ten times a place gone by, the mean of all and their most. */
 function reads(shot: Shot, across = 120, down = 80, from = 20, to: number = VIEW[0]) {
-  let [sum, most, count] = [0, 0, 0]
+  let [whole, all, most, count] = [0, 0, 0, 0]
   for (let y = 100; y < VIEW[1]; y += down)
     for (let x = from; x < to; x += across) {
-      const got = seen({ ...shot, at: [(x + 0.5) / VIEW[0], (y + 0.5) / VIEW[1]] }).reads
-      sum += got
-      most = Math.max(most, got)
+      const got = seen({ ...shot, at: [(x + 0.5) / VIEW[0], (y + 0.5) / VIEW[1]] })
+      whole += got.whole
+      all += got.reads
+      most = Math.max(most, got.reads)
       count++
     }
-  return { mean: sum / count, most }
+  return { whole: whole / count, all: all / count, most }
 }
 
-for (const [how, shot, mean, most] of [
-  ['calm water', {}, 5.1, 13],
-  ['deep calm water', { depth: 2 }, 7.5, 14],
-  ['waves', WAVE, 4.8, 13],
-  ['waves over deep water', { ...WAVE, depth: 2 }, 7, 14],
-  ['a rough bed', { rough: 0.09 }, 7.6, 20],
+for (const [how, shot, whole, all] of [
+  ['calm water', {}, 2.5, 6],
+  ['deep calm water', { depth: 2 }, 3.5, 8],
+  ['waves', WAVE, 2.7, 5.5],
+  ['waves over deep water', { ...WAVE, depth: 2 }, 3.5, 8],
+  ['a rough bed', { rough: 0.09 }, 5.2, 8],
+  ['the edge of an object', { depth: 0.5, pole: POLE }, 3, 7],
 ] as const)
-  test(`a pixel of ${how} reads the depth ${mean} times on the mean, ${most} at the most`, () => {
-    const got = reads({ ...BANK, ...shot })
-    assert.ok(got.mean <= mean, `${got.mean} reads a pixel`)
-    assert.ok(got.most <= most, `${got.most} reads for one pixel`)
+  test(`over ${how} a pixel weighs the depths of ${whole} places on the mean, reads ${all} and 21 at the most`, () => {
+    const got =
+      'pole' in shot ? reads({ ...BANK, ...shot }, 10, 24, 500, 600) : reads({ ...BANK, ...shot })
+    assert.ok(got.whole <= whole, `${got.whole} whole reads a pixel`)
+    assert.ok(got.all <= all, `${got.all} reads a pixel`)
+    assert.ok(got.most <= 21, `${got.most} reads for one pixel`)
   })
-
-test('a pixel beside an object standing in the water reads the depth 6 times on the mean, 21 at the most', () => {
-  const got = reads({ ...BANK, depth: 0.5, pole: POLE }, 10, 24, 500, 600)
-  assert.ok(got.mean <= 6, `${got.mean} reads a pixel`)
-  assert.ok(got.most <= 21, `${got.most} reads for one pixel`)
-})
