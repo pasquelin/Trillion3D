@@ -7,7 +7,7 @@ type Texel = readonly number[]
 type Texels = (at: number[]) => Texel
 
 /** What the pass reads of an image of `render` texels: the water's normals (`place`) and what the layers did to the scene, none said none;
- *  `drawn`, the size they were drawn at where it is smaller. */
+ *  `drawn`, the size they were drawn at where it is smaller; `tint` and `added`, the display layers. */
 export interface HeldImage {
   readonly render: readonly [number, number]
   readonly place: Texels
@@ -15,6 +15,8 @@ export interface HeldImage {
   readonly translucency?: Texels
   readonly modulation?: Texels
   readonly distortion?: Texels
+  readonly tint?: Texels
+  readonly added?: Texels
   readonly drawn?: readonly [number, number]
 }
 
@@ -47,12 +49,16 @@ export function heldTexels(image: HeldImage) {
     translucency: texture(image.translucency, [0, 0, 0, 1], layers),
     modulation: texture(image.modulation, [1, 1, 1, 0], layers),
     current: texture(image.current, [0, 0, 0, 1]),
+    filterNow: texture(image.tint, [1, 1, 1, 1]),
+    addNow: texture(image.added, [0, 0, 0, 0]),
     textureLoad: (t: { load: Texels }, p: number[]) => t.load(p),
     textureDimensions: (t: { size: Texel }) => t.size,
     wet,
     light: each(() => [0, 0, 0]),
     through: each(() => [0, 0, 0]),
     bright: each(() => 0),
+    tint: each(() => [0, 0, 0]),
+    added: each(() => [0, 0, 0]),
     tells: 0,
   })
   const held = new Set<number>()

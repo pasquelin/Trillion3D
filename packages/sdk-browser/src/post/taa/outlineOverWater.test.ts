@@ -11,15 +11,17 @@ import { taaJitter, upscalePhases } from './jitter.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
 import { SAMPLE_PLACE_WGSL } from './samplePlaceWgsl.ts'
 import { heldTexels } from './placeHold.fixture.ts'
-import { type HistoryFrame, runImages } from './stillView.fixture.ts'
+import { type HistoryFrame, runImages, texture } from './stillView.fixture.ts'
 
 const { withPlace } = shaderRun<{ withPlace: (N: number[], place: number[]) => number[] }>(
   wgslProgram('', [SAMPLE_PLACE_WGSL]),
   ['withPlace'],
   {},
 )
-const PLAIN = taaResolveShader(false)
-const PLACED = taaResolveShader(false, undefined, { placed: true })
+/** The update of an image whose layers act on the display (`tinted`) or none, of a scene without such water and with it. */
+const programs = (tinted: boolean) =>
+  [false, true].map((placed) => taaResolveShader(tinted, undefined, { placed })) as [string, string]
+const [PLAIN, TINTED] = [programs(false), programs(true)]
 /** The render's side, the history's pixels a render pixel, the texels of the copy a texel of the water spans, and the light of the bed. */
 const SIDE = 14
 const RATIO = 2
@@ -27,8 +29,11 @@ const BENT = 0.913
 const BED = 0.2
 type Texel = readonly number[]
 /** What covers a part of the image: the light it shows there, and, where it is a layer over the water, what it left in the targets of the
- *  layers (`translucency`, `modulation`), the light it shows then the bed seen through it. */
-const COVERS: Record<string, { front: number; translucency?: Texel; modulation?: Texel }> = {
+ *  layers (`translucency`, `modulation`), the light it shows then the bed seen through it, or what it multiplies the display by (`tint`). */
+const COVERS: Record<
+  string,
+  { front: number; translucency?: Texel; modulation?: Texel; tint?: number }
+> = {
   'a rock in the water': { front: 0.65 },
   'a pane before it': { front: 0.45 + 0.4 * BED, translucency: [0.45, 0.45, 0.45, 0.4] },
   'a layer that adds light': { front: 0.45 + BED, translucency: [0.45, 0.45, 0.45, 1] },
@@ -39,6 +44,7 @@ const COVERS: Record<string, { front: number; translucency?: Texel; modulation?:
     translucency: [0.02, 0.02, 0.02, 1],
     modulation: [0.1, 0.8, 0.8, 0],
   },
+  'a layer that multiplies the display': { front: BED, tint: 0.2 },
 }
 type Cover = (typeof COVERS)[string]
 const levelOf = (v: number) => 255 * Math.max(v, 0) ** (1 / 2.2)
@@ -60,6 +66,8 @@ function outlineOff(program: string, side: Side, edge: number, cover: Cover, hel
   )
   let from: HistoryFrame | undefined
   let shown: number[] = []
+  const history = () => texture(RATIO * SIDE, RATIO * SIDE, () => [1, 1, 1, 1])
+  let [tintPast, tintNext] = [history(), history()]
   for (let n = 0; n < phases; n++) {
     taaJitter(n, jitter, phases)
     const shift = [jitter[0]!, -jitter[1]!]
@@ -67,12 +75,16 @@ function outlineOff(program: string, side: Side, edge: number, cover: Cover, hel
     // The copy's texel nearest to where the bent ray ends, and how far off the pixel the water shows it.
     const place = (t: number[]) =>
       centre(t).map((x, i) => (Math.round(BENT * x - 0.5 + shift[i]!) + 0.5 - shift[i]!) / BENT - x)
-    const layered = !!(cover.translucency ?? cover.modulation)
+    const layered = !!(cover.translucency ?? cover.modulation ?? cover.tint)
     const lit = (at: number[]) => (covers(at) ? cover.front : BED)
     const water = (t: number[]) =>
       !layered && covers(centre(t)) ? [0, 0, 0, 0] : [...withPlace([0, 1, 0], place(t)), 0]
     const over = (value: Texel | undefined, none: Texel) =>
       layered ? (t: number[]) => (covers(centre(t)) ? (value ?? none) : none) : undefined
+    const tint = (t: number[]) => {
+      const v = covers(centre(t)) ? (cover.tint ?? 1) : 1
+      return [v, v, v, 1]
+    }
     const { colours, last } = runImages(
       {
         history: [RATIO * SIDE, RATIO * SIDE],
@@ -81,7 +93,16 @@ function outlineOff(program: string, side: Side, edge: number, cover: Cover, hel
           const v = lit([x, y])
           return [v, v, v, 1]
         },
-        stubs: { place: { load: water } },
+        stubs: {
+          place: { load: water },
+          filterNow: { load: tint },
+          filterHistory: tintPast,
+          tintOut: tintNext,
+          addNow: { load: () => [0, 0, 0, 0] },
+          addHistory: history(),
+          addOut: history(),
+        },
+        layersKept: n > 0,
         held: held
           ? heldTexels({
               render: [SIDE, SIDE],
@@ -89,6 +110,7 @@ function outlineOff(program: string, side: Side, edge: number, cover: Cover, hel
               current: (t) => [0, 1, 2].map(() => lit(centre(t))),
               translucency: over(cover.translucency, [0, 0, 0, 1]),
               modulation: over(cover.modulation, [1, 1, 1, 0]),
+              tint: cover.tint ? tint : undefined,
             })
           : undefined,
         words: [1, 1, 0, 0],
@@ -103,12 +125,16 @@ function outlineOff(program: string, side: Side, edge: number, cover: Cover, hel
       program,
     )
     from = last
-    shown = colours[0]!.map((c) => c[0]!)
+    shown = colours[0]!.map(
+      (c, i) => levelOf(c[0]!) * (cover.tint ? tintNext.load([...pixels[i]!])[0]! : 1),
+    )
+    ;[tintPast, tintNext] = [tintNext, tintPast]
   }
   const off = pixels.map((p, i) => {
     const past = Math.min(1, Math.max(0, p[axis]! + 1 - edge * RATIO))
     const share = after ? past : 1 - past
-    return Math.abs(levelOf(shown[i]!) - levelOf(BED + (cover.front - BED) * share))
+    const seen = levelOf(BED + (cover.front - BED) * share)
+    return Math.abs(shown[i]! - seen * (1 + ((cover.tint ?? 1) - 1) * share))
   })
   return off.reduce((sum, v) => sum + v, 0) / off.length
 }
@@ -116,12 +142,11 @@ function outlineOff(program: string, side: Side, edge: number, cover: Cover, hel
 for (const [what, cover] of Object.entries(COVERS))
   test(`${what} keeps the outline it has without the water, on its four sides`, () => {
     const edge = 6.6
+    const texts = cover.tint ? TINTED : PLAIN
     for (const side of ['left', 'right', 'top', 'bottom'] as const) {
-      const [now, plain] = [PLACED, PLAIN].map((text) => outlineOff(text, side, edge, cover))
+      const [plain, now] = texts.map((text) => outlineOff(text, side, edge, cover))
       assert.ok(now! <= 1.1 * plain! + 0.1, `${side}: ${now} levels, ${plain} without`)
     }
-    const [blind, plain] = [PLACED, PLAIN].map((text) =>
-      outlineOff(text, 'right', edge, cover, false),
-    )
+    const [plain, blind] = texts.map((text) => outlineOff(text, 'right', edge, cover, false))
     assert.ok(blind! > 3 * plain!, `nothing held: ${blind} levels, ${plain} without`)
   })
