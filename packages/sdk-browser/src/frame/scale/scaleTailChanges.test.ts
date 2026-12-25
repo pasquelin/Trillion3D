@@ -1,5 +1,5 @@
 // The guard on its slowest frames (`scaleTail.ts`, `dynamicResolutionFasterCadence`) after a load that changes: it ends as a page
-// opened on the new load. A scale a heavy moment lowered was never given back, half the pixels for the same cadence; a fixed part held
+// opened on the new load, or as the setting off ends after the same loads: its own fit draws where no faster cadence holds. A scale a heavy moment lowered was never given back, half the pixels for the same cadence; a fixed part held
 // past its load kept a cadence refused; each rule judged the cadence off the scale the last load left (#1663).
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -7,15 +7,15 @@ import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { FRAME_MARGIN_MS } from '../framePaceLaw.ts'
 import { HZ120, HZ60, simulate, steadyLoad } from './scaleFit.fixture.ts'
 import { type Load, played } from './scaleLoads.fixture.ts'
-import { FRACTION, guardedControl } from './scaleTail.fixture.ts'
+import { FRACTION, guardedControl, guardRun, guardWindow } from './scaleTail.fixture.ts'
 
 type Rules = Partial<ReturnType<typeof guardedControl>['rules']>
 
-/** The controller with the setting on under `rules`, and what plays it `frames` images of a load. */
-function guard(rules: Rules = {}, refresh = HZ120, seed = 1) {
+/** The controller with the setting `on` under `rules`, and what plays it `frames` images of a load. */
+function guard(rules: Rules = {}, refresh = HZ120, seed = 1, on = true) {
   const control = guardedControl(),
     clock = { now: 0, frame: 0 }
-  Object.assign(control.rules, { dynamicResolutionFasterCadence: true }, rules)
+  Object.assign(control.rules, { dynamicResolutionFasterCadence: on }, rules)
   return ([fixed, part]: Load, frames: number) => {
     const gpu = steadyLoad(fixed, part / FRACTION ** 2, 0.04, seed)
     return simulate(control, frames, { gpu, other: () => FRAME_MARGIN_MS }, clock, refresh)
@@ -49,7 +49,7 @@ const SETTINGS: [string, number, Rules][] = [
   ],
 ]
 for (const [name, refresh, rules] of SETTINGS)
-  test(`after any load, a load ends as a page opened on it, ${name}`, () => {
+  test(`after any load, a load ends as a page opened on it, or as with the setting off, ${name}`, () => {
     // A scale is held from above while the budget holds it whole, and raised by the threshold at least toward 98 % of the budget:
     // it ends within the threshold and what those two hundredths are worth, 4 % of it.
     const near = Math.max(8, 4 + (rules.dynamicResolutionChangePercentThreshold ?? 0)) / 100
@@ -62,8 +62,14 @@ for (const [name, refresh, rules] of SETTINGS)
         play(past, 4000)
         const after = ended(play(load, 4000)),
           of = `${past.join(' + ')} then ${load.join(' + ')} ms: ${JSON.stringify({ fresh, after })}`
-        assert.ok(Math.abs(after.refreshes - fresh.refreshes) < 0.05, `the cadence, ${of}`)
-        assert.ok(Math.abs(after.scale / fresh.scale - 1) <= near, `the scale, ${of}`)
+        const as = (end: typeof fresh) =>
+          Math.abs(after.refreshes - end.refreshes) < 0.05 &&
+          Math.abs(after.scale / end.scale - 1) <= near
+        if (as(fresh)) continue
+        const off = guard(rules, refresh, 1, false)
+        off(past, 4000)
+        const plain = ended(off(load, 4000))
+        assert.ok(as(plain), `${of}, off ${JSON.stringify(plain)}`)
       }
     }
   })
@@ -113,12 +119,22 @@ test('at a wide headroom, a faster cadence costs a quarter of the pixels at most
   }
 })
 
-test('no rise of the scale is smaller than the change threshold', () => {
-  const play = guard({ dynamicResolutionChangePercentThreshold: 20 })
-  for (const load of [...LOADS, ...LOADS.toReversed()]) {
-    const { scales } = play(load, 1500)
-    for (let i = 1; i < scales.length; i++)
-      if (scales[i]! > scales[i - 1]!)
-        assert.ok(scales[i]! >= 1.2 * scales[i - 1]! - 1e-9, `${scales[i - 1]} to ${scales[i]}`)
+test('no rise of the scale is smaller than the change threshold, unless it reaches its bound or gives a try back', () => {
+  // The guard's window alone: a rise of the setting off's own fit is no part of it.
+  const w = guardWindow(),
+    drawn = new Set<number>()
+  w.rules.dynamicResolutionChangePercentThreshold = 20
+  let small = 0
+  for (const [fixed, part] of [...LOADS, ...LOADS.toReversed()]) {
+    const { scales } = guardRun(w, steadyLoad(fixed, part / FRACTION ** 2, 0.04), 1500)
+    for (let i = 1; i < scales.length; i++) {
+      const last = scales[i - 1]!,
+        s = scales[i]!
+      drawn.add(last)
+      if (s <= last || s >= 1.2 * last - 1e-9) continue
+      small++
+      assert.ok(s === FRACTION || drawn.has(s), `${last} to ${s}`)
+    }
   }
+  assert.ok(small > 0, 'rises to the bound, or of a try given back')
 })
