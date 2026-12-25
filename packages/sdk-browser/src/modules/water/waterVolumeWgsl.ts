@@ -61,7 +61,7 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  if(behindDepth<WATER_NO_BED&&visibility*(passed.x+passed.y+passed.z)>1.5){out.bend=ior;}
  // There, and where the temporal pass takes it so, one texel of it is read, as far as \`sole\` says, and its place said.
  var sole=0.0;
- if(water.refraction.w!=0.0){
+ if(water.refraction.w==1.0){
   // The quad is asked whatever this pixel shows.
   let turned=waterTurned(N.xz,in.view.xz);
   if(out.bend>0.0){sole=waterSole(turned*(1.0-1.0/ior)*fall/WATER_CM);}

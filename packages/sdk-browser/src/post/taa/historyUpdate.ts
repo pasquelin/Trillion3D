@@ -10,7 +10,7 @@ import type { FrameSlices } from './historyFrames.ts'
 import { isUpscaled } from './historyShape.ts'
 import type { createTaaHistoryTargets, HistoryFrame } from './historyTargets.ts'
 import type { HistoryResolve } from './historyResolve.ts'
-import { INPUTS, taaGroupEntries, type TaaInputs } from './inputs.ts'
+import { INPUTS, placeEntries, taaGroupEntries, type TaaInputs } from './inputs.ts'
 import type { createTaaFilterHistory } from './layers.ts'
 import type { TaaResolves, Update } from './resolve.ts'
 import type { TaaExecution } from './waveOps.ts'
@@ -118,7 +118,7 @@ function updateGroup(
         validityOut: frame.validity,
         ...(wrote && { halfOut: history.half! }),
         ...(update.viewed && { viewOut: history.view() }),
-        ...(update.placed && { place: inputs.place }),
+        ...(update.placed && placeEntries(device, inputs)),
       }),
     )
     group = device.createBindGroup({ layout: update.layout, entries })
