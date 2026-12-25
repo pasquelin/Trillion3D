@@ -240,3 +240,20 @@ test('the haze marched on the opaque surfaces is made for an orthographic view t
   // The bottom row of the view starts at the eye's height.
   assert.ok(Math.abs(starts[0][1] - CAMERA[1]) < 0.02)
 })
+
+test('the haze marched on a surface keeps of it what the air lets through: its coverage is one minus the transmittance', () => {
+  // The pass draws premultiplied (`OVER`: one, one minus the source's alpha).
+  const { opaqueHazeMain } = shaderRun<{ opaqueHazeMain: (pixel: number[]) => number[] }>(
+    opaqueHazeProgram(DEFAULT_AIR_SHAPE).code,
+    ['opaqueHazeMain'],
+    {
+      frame: airFrame(true),
+      unprojectPoint: unprojected(1e6),
+      flags: { load: () => [1, 0, 0, 0] },
+      depthTex: { load: () => 0.5 },
+      blueNoiseScalar: () => 0.5,
+      cloudHaze: () => [0, 0, 0, 0.875],
+    },
+  )
+  assert.equal(opaqueHazeMain([50, 99.5, 0, 0])[3], 0.125)
+})
