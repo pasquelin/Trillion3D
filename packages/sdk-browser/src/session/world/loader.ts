@@ -1,5 +1,5 @@
 import type { CompiledInPage, LoadOptions } from './scene.ts'
-import { placeModel, whenReleased, type LoadedModel } from './models/loadedModel.ts'
+import { placeModel, type LoadedModel } from './models/loadedModel.ts'
 import type { ModelReading } from './models/modelLoad.ts'
 import { families } from '../host/families.ts'
 import { answerModelInstances } from './models/modelInstances.ts'
@@ -191,9 +191,9 @@ function refuseHeld(url: string) {
     )
 }
 
-/** A folder held for the models of one compilation: its address, the models of it standing and
- *  its loads under way. */
-type HeldFolder = { base: string; models: number; loads: number }
+/** A folder held for the models of one compilation: its address, and how many hold it: the models of
+ *  it a world may still draw and its loads under way. */
+type HeldFolder = { base: string; uses: number }
 
 /**
  * The models compiled in the page a world loads (`scene.load(compiled)`): each compilation's folder
@@ -216,9 +216,6 @@ function heldModels(
     heldFolders.release(folder.base)
     forget(folder.base)
   }
-  const settle = (files: ReadonlyMap<string, Uint8Array>, folder: HeldFolder) => {
-    if (disposed || (!folder.models && !folder.loads)) letGo(files, folder)
-  }
   return {
     async load({ files, scope }: CompiledInPage, options: LoadOptions) {
       // One truth, the compilation's scope: another asked is refused, and every load of it is read
@@ -230,21 +227,26 @@ function heldModels(
           `The model was compiled in the page at the ${scope} scope, and ${options.scope} was ` +
             'asked: leave the scope out, or compile it at the scope asked',
         )
-      const folder = folders.get(files) ?? { base: heldFolders.hold(files), models: 0, loads: 0 }
+      const folder = folders.get(files) ?? { base: heldFolders.hold(files), uses: 0 }
       folders.set(files, folder)
-      folder.loads++
+      folder.uses++
+      const done = () => {
+        if (!--folder.uses || disposed) letGo(files, folder)
+      }
       try {
         const model = await load(`${folder.base}native/${scope}/manifest.json`, {
           ...options,
           scope: scope === 'full' ? 'full' : 'progressive',
         })
-        folder.models++
+        folder.uses++
         // Destroyed, its world may draw it, and read its files, till what replaces it draws.
-        whenReleased(model, () => (folder.models--, settle(files, folder)))
+        model._released = () => {
+          model._released = undefined
+          done()
+        }
         return model
       } finally {
-        folder.loads--
-        settle(files, folder)
+        done()
       }
     },
     dispose() {
