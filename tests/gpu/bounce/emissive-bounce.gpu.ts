@@ -8,19 +8,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { type PageProofResult, soundPageProof } from '../../kit/device/enginePageProof.ts'
-import type { Floor } from './emissiveBouncePage.ts'
+import type { run } from './emissiveBouncePage.ts'
 
 test('a world lit by an emissive panel alone lights its floor by the bounce, and follows the panel, at the level of each gather', async () => {
   const result = (await soundPageProof(
     resolve(import.meta.dirname, 'emissiveBouncePage.ts'),
     'emissiveBounce',
     'run',
-  )) as PageProofResult & {
-    floors: Record<
-      'max' | 'balanced',
-      Record<'lit' | 'dark' | 'dimmed' | 'brightened' | 'low' | 'lowered', Floor>
-    >
-  }
+  )) as PageProofResult & Awaited<ReturnType<typeof run>>
   console.log(JSON.stringify(result.floors))
   for (const [level, floors] of Object.entries(result.floors)) {
     const { lit, dark, dimmed, brightened, low, lowered } = floors

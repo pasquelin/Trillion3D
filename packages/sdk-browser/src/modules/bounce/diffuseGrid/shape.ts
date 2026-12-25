@@ -23,7 +23,7 @@ export const diffuseGridShape = (field: DiffuseGridSettings): BounceShape => ({
 })
 
 /**
- * The settings the field's cache follows: the view probes' (the trace, the filter and the tiles are the one set every probe cache shares), with the maps' side, their
+ * The settings the field's cache follows: the view probes' (the trace, the filter and the tiles are the one set every probe cache shares), with the nearest a ray starts at, the maps' side, their
  * levels of detail and the probes traced an image the field's own, and the pixels' marks downsampled as the field asks (on top of the interpolation's reduction, `markDownsample`).
  */
 export const diffuseGridCacheSettings = (screen: ViewProbeSettings): ViewProbeSettings => {
