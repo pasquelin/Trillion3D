@@ -32,7 +32,7 @@ rubber?, print? }`, at most 254, a value left out the body's) by its rank in `qu
   (`heightField.test.ts`); the terrain's components are such bodies
   ([terrain](../sdk/terrain.md#collision)). Unbuildable shape, or stretched/mirrored compound:
   `PHYSICS_FAILED` (mesh named).
-- **Place.** Dynamic body = direct scene child (`PHYSICS_NESTED`). `position.set` teleports dynamic,
+- **Place.** Dynamic body = direct scene child (`PHYSICS_NESTED`); given to a group, it leaves the simulation. `position.set` teleports dynamic,
   drives kinematic after it over the frame's fixed steps, pushing what it meets, decided as the
   frame's commands go: to where the node's move carries it by the time those steps reach — the
   frame's time less what the clock keeps short of a step; a position set after a frame (`onFrame`)

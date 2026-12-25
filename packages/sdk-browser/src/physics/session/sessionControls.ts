@@ -198,7 +198,7 @@ export function createSessionControls(c: SessionParts) {
     },
     /** The page moved or hid a node: its bodies go where the page put them; hidden, no pose. The
      *  walk made once (`createNodeFollower`). */
-    pose: createNodeFollower(bodies, writer, tiles, c.poses.follow, c.failed),
+    pose: createNodeFollower(bodies, writer, tiles, c.poses.follow, c.failed, c.root),
     ...sessionQueries(c),
     /** A scene query of either kind (`ask`): what the session ended before it hands on. */
     ask: (...query: Parameters<AskQuery>) => ask(c, ...query),

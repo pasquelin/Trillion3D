@@ -48,9 +48,9 @@ const aim = new Vector3(),
   applied = new Matrix4(),
   at = new Float64Array(4)
 
-/** An `attach` is adding: the pose is told once it is the one kept, never the one between — a body
- *  told another scale is made again, its speed lost. */
-let attaching = false
+/** The object an `attach` is adding: its pose is told once it is the one kept, never the one between
+ *  — a body told another scale is made again, its speed lost. */
+let attaching: Object3D | null = null
 
 /** A node of the scene, as a page writes it: `position`, `rotation`, `quaternion` and `scale` are
  *  live values whose writes land in the engine's transform tree, and reach the world it is in. */
@@ -327,7 +327,7 @@ export class Object3D extends TransformNode {
           // The world it left hears it go; one in this same world hears its former parent changed,
           // and that it moved: it stands under another, its bodies with it.
           if (left !== link) object.traverse((node) => (node._link = null))
-          else if (!attaching) link?.pose(object)
+          else if (object !== attaching) link?.pose(object)
           left?.structure(former)
         }
         // A node entering the world is read whole again: what it gained while out of it included. One
@@ -363,11 +363,12 @@ export class Object3D extends TransformNode {
   /** Adds `child` where it stands (`SceneNode.attach`). */
   override attach(child: Object3D) {
     if (child === this) return this
-    attaching = true
+    const outer = attaching
+    attaching = child
     try {
       super.attach(child)
     } finally {
-      attaching = false
+      attaching = outer
     }
     readPose(child, this.state.tree)
     return this
