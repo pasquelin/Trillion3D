@@ -75,18 +75,18 @@ test('200 meshes come and go with their finer mips: the atlas grows no deeper th
   const atlas = createAtlasState()
   atlas.reference(fieldOf())
   refinedAt(atlas)
-  const [used, depths] = [atlas.blocks.used, new Set<number>()]
+  const [used, taken] = [atlas.blocks.used, new Set<string>()]
   for (let k = 0; k < 200; k++) {
     const joined = atlas.reference(fieldOf())
     refinedAt(atlas)
     refinedAt(atlas, [1, joined, 2])
     refinedAt(atlas)
     assert.equal(atlas.assets[joined]!.mips.length, 2)
-    depths.add(Math.max(...atlas.assets[joined]!.mips.flatMap(({ blocks }) => blocks)))
+    taken.add(String(atlas.assets[joined]!.mips.flatMap(({ blocks }) => blocks)))
     atlas.release(joined)
     refinedAt(atlas)
     assert.equal(atlas.blocks.used, used)
   }
-  assert.equal(depths.size, 1, 'the same blocks, taken again each time')
+  assert.equal(taken.size, 1, 'the same blocks, taken again each time')
   assert.equal(atlas.assets.filter(Boolean).length, 1)
 })
