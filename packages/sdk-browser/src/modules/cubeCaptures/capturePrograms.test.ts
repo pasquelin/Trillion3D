@@ -10,6 +10,7 @@ import { gatedDevice, holdApart } from '../../lighting/deferred/gatedDevice.fixt
 import { firstImageWaits, landCompiled, landUntil } from '../../lighting/deferred/swapIn.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 import { createCubeCaptures } from './capture.ts'
 import { oneHall as run } from './captureRedo.fixture.ts'
 
@@ -17,12 +18,13 @@ import { oneHall as run } from './captureRedo.fixture.ts'
  *  their frame passes the gate with that word, `encodeCubeCapture.ts`; the captures name none), and
  *  their failures. */
 function telling(device: GPUDevice) {
-  const said = { told: [] as number[], failures: [] as unknown[] }
+  const said = { told: [] as number[], failures: [] as unknown[], rests: 0 }
   const captures = createCubeCaptures(device, {
     failed: (error) => void said.failures.push(error),
     landed: () => void said.told.push(CAUSE.reflectionPrograms),
     captured: () => {},
     due: () => {},
+    rested: () => void said.rests++,
   })
   return { captures, said }
 }
@@ -72,5 +74,21 @@ test('the surface rewrite a capture draws with is one of its programs: started w
   assert.equal(said.told.length, 0, 'nothing told before all landed')
   release()
   await landedOnce(made, land, 'told once, the rewrite landed')
+  captures.dispose((held) => held.destroy())
+})
+
+// A group wholly refused wakes no view (`followCompile`): whoever waits for the captures of a still one is told by the refusal itself.
+test('programs refused for good after the last image: whoever waits is told, no image drawn', async () => {
+  const { device } = gatedDevice()
+  const refused = () => Promise.reject(new Error('refused'))
+  Object.assign(device, { createRenderPipelineAsync: refused, createComputePipelineAsync: refused })
+  noteFirstImage(device)
+  const { captures, said } = telling(device)
+  assert.equal(captures.due(run), false, 'the last image: their programs compile')
+  await turns(4)
+  assert.ok(said.failures.length > 0)
+  assert.deepEqual(said.told, [], 'the view left at rest')
+  assert.ok(said.rests > 0, 'told')
+  assert.equal(captures.whole, true, 'none will be made')
   captures.dispose((held) => held.destroy())
 })

@@ -16,6 +16,7 @@ import {
   CAUSTIC_REACH_STEP,
   CAUSTIC_REACH_WORDS,
   CAUSTIC_VIEW_AT as V,
+  CAUSTIC_FEET,
   CAUSTIC_WINDOWS,
 } from './layout.ts'
 import { causticsReadWgsl } from './causticsReadWgsl.ts'
@@ -30,9 +31,9 @@ type V4 = [number, number, number, number]
 const POOL = [-6, 0, -6, 6, 0, 6]
 
 /** The plan of a pool under `amplitude` metres of waves, and the uniform its programs read. */
-function planned(amplitude = 0.05) {
+function planned(amplitude = 0.05, items = [sheet(POOL, wavesAt(0, amplitude))]) {
   const plan = emptyPlan()
-  planCaustics(plan, lookDown([sheet(POOL, wavesAt(0, amplitude))]))
+  planCaustics(plan, lookDown(items))
   const { map, view } = plan
   const vec = (from: Float32Array, at: number, n: number) => [...from.subarray(at, at + n)]
   const causticMap = {
@@ -44,6 +45,7 @@ function planned(amplitude = 0.05) {
   }
   const causticView = {
     foot: vec(view, V.foot, 4),
+    feet: Array.from({ length: CAUSTIC_FEET }, (_, k) => vec(view, V.feet + 4 * k, 4)),
     eye: vec(view, V.eye, 2),
     pixel: vec(view, V.pixel, 2),
     level: view[V.level]!,
@@ -167,6 +169,11 @@ test('the pattern is read under the water alone, and fades out with the depth', 
   const shallow = share([0, -6, 0]),
     deep = share([0, -14, 0])
   assert.ok(shallow > 1.9 && deep > 1 && deep < shallow, `${shallow}, ${deep}`)
+  const waves = wavesAt(0),
+    basins = [-6, 2].map((x) => sheet([x, 0, -6, x + 4, 0, 6], waves))
+  const two = shareOf([2, 2, 2, 2], planned(0.05, basins)).share
+  assert.equal(two([0, -6, 0]), 1, 'dry ground between two basins of one level')
+  for (const x of [-4, 4]) assert.ok(two([x, -6, 0]) > 1.5, `the basin at ${x}`)
 })
 
 test('a map of even light leaves the sun as it is at every depth', () => {

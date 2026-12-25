@@ -1,8 +1,15 @@
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 import { MOVE_MOVING, MOVE_NONE, MOVE_PROMOTED } from '../../../placement/update.ts'
 import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
-import { MOBILITY_CACHE_STATIC } from '../mobilityBits.ts'
-import { holdsPose, promoteRank, touchRank, type MobilityState } from './mobilityState.ts'
+import { MOBILITY_CACHE_STATIC, MOBILITY_SHADOWLESS } from '../mobilityBits.ts'
+import {
+  holdsPose,
+  promoteRank,
+  slotCast,
+  touchRank,
+  unweighSlot,
+  type MobilityState,
+} from './mobilityState.ts'
 
 /**
  * Placement `rank` was posed at `world`: it moved unless `world` is the pose it was last seen
@@ -21,6 +28,7 @@ export function moveRank(
   if (rank < 0 || rank >= s.count) return MOVE_PROMOTED
   if (!forced && holdsPose(s, rank, world)) return MOVE_NONE
   s.poses.set(world, rank * 16)
+  countMove(s, s.words[rank])
   s.lastMoved[rank] = s.frame
   if (s.moving[rank]) return MOVE_MOVING
   promoteRank(s, rank)
@@ -29,11 +37,13 @@ export function moveRank(
 
 /**
  * Placement `rank` was updated where it stands — the distances it is drawn at changed —: cached as
- * dynamic from now on and last invalidated at this frame, unless its object pins its shadows to the cache (`MOBILITY_CACHE_STATIC`). Returns
- * whether it left the static slice.
+ * dynamic from now on and last invalidated at this frame, unless its object pins its shadows to the cache (`MOBILITY_CACHE_STATIC`): its
+ * move is then counted apart, for the images whose shadows no cache holds (`countMove`). Returns whether it left the static slice.
  */
 export function invalidateRank(s: MobilityState, rank: number) {
-  if (rank < 0 || rank >= s.count || s.words[rank] & MOBILITY_CACHE_STATIC) return false
+  if (rank < 0 || rank >= s.count) return false
+  countMove(s, s.words[rank])
+  if (s.words[rank] & MOBILITY_CACHE_STATIC) return false
   s.lastMoved[rank] = s.frame
   if (s.moving[rank]) return false
   promoteRank(s, rank)
@@ -47,19 +57,30 @@ export function followLead(s: MobilityState, rank: number, lead: number) {
     if (lead < 0) return
     s.leads = resized(s.leads, rank + 1, -1)
   }
+  unweighSlot(s, rank)
   s.leads[rank] = lead
   // Linked or let go, its world is another's: the pose it was last seen at is no longer the one it
   // holds — its next move weighs none (`moveRank`).
   if (rank < s.count) s.poses[rank * 16] = NaN
   if (lead < 0) return
   if (lead >= s.leadMoved.length) growSlots(s, lead + 1)
+  unweighSlot(s, rank)
   if (!(rank < s.count && s.moving[rank])) s.leadMoving[lead] = 0
+}
+
+/** A caster moved at this frame, casting as `cast` says (`MOBILITY_*`): the moves count it unless it casts no shadow. One that pins its
+ *  shadows is counted apart: only where no cache holds them are they drawn anew. */
+function countMove(s: MobilityState, cast: number) {
+  if (cast & MOBILITY_SHADOWLESS) return
+  if (cast & MOBILITY_CACHE_STATIC) s.pinnedMoves++
+  else s.moves++
 }
 
 /** The per-slot arrays hold `size` slots, the ones they held kept. */
 function growSlots(s: MobilityState, size: number) {
   s.leadMoved = resized(s.leadMoved, size)
   s.leadMoving = resized(s.leadMoving, size)
+  s.leadCasts = resized(s.leadCasts, size)
 }
 
 /**
@@ -71,6 +92,7 @@ function growSlots(s: MobilityState, size: number) {
 export function moveLeadSlot(s: MobilityState, lead: number, ranks: readonly number[]) {
   if (lead < 0 || lead >= s.leadMoved.length) return MOVE_PROMOTED
   s.leadMoved[lead] = s.frame
+  countMove(s, slotCast(s, lead, ranks))
   if (s.leadMoving[lead]) return MOVE_MOVING
   let promoted = false
   for (const rank of ranks) {
