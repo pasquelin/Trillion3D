@@ -42,7 +42,9 @@ struct WaterEye{pixel:vec2f,uv:vec2f,size:vec2f,P:vec3f,V:vec3f,depth:f32,slope:
 // The bent ray some metres on: its place from the pixel's, the way to it, its depth, the depth of the level surface at that place, and how far on
 // the ray meets a level bed for each metre the bed's depth there passes that surface's.
 struct WaterWay{offset:vec2f,toward:vec3f,depth:f32,surface:f32,reach:f32,}
-struct WaterMet{behind:WaterBehind,offset:vec2f,toward:vec3f,}
+// What a ray is shown, where from the pixel, the way to it, and, for the bed beside what hides the one aimed at, the way across the image, a
+// pixel long, it was looked for along: none else.
+struct WaterMet{behind:WaterBehind,offset:vec2f,toward:vec3f,beside:vec2f,}
 // The bent ray \`r\` as far as the bed the eye's own ray meets a metre past the surface. No longer than the most slanted one under still water.
 fn waterBentRay(V:vec3f,r:vec4f,ior:f32)->vec3f{return r.xyz*(V.y/max(-r.y,max(sqrt(max(0.0,1.0-1.0/(ior*ior))),1e-4)));}
 // The bent ray \`toward\` as the view shows it from the pixel's point, a metre on: how far across, a fraction of the view, before the division
@@ -84,7 +86,7 @@ fn waterSeen(e:WaterEye,offset:vec2f,surface:f32,depth:f32,toward:vec3f,thick:f3
  let held=clamp(e.uv+offset,water.bounds.xy,water.bounds.zw)-e.uv;
  var read=waterBehind(e.uv+held,surface,e.slope);
  if(read.depth<depth-thick){read.weights=vec4f(0.0);}
- return WaterMet(read,held,toward);
+ return WaterMet(read,held,toward,vec2f(0.0));
 }
 // The same at the share \`share\` of the way \`way\` across the image.
 fn waterSeenOn(e:WaterEye,way:WaterWay,share:f32,thick:f32)->WaterMet{
@@ -133,8 +135,12 @@ fn waterBeside(e:WaterEye,own:WaterMet,way:WaterWay,sight:vec2f,hidden:vec2f,thi
  let back=1.5*(1.0-free)*length(way.offset*e.size);
  let reach=min(back,WATER_ASIDE*e.size.y);
  if(reach>0.5){
-  let aside=waterAside(e,way,reach);
-  if(waterShows(aside)){return aside;}
+  var aside=waterAside(e,way,reach);
+  if(waterShows(aside)){
+   let aimed=way.offset*e.size;
+   aside.beside=vec2f(-aimed.y,aimed.x)/max(length(aimed),1e-6);
+   return aside;
+  }
  }
  var met=own;
  var stride=0.5*(end-free);
@@ -178,8 +184,8 @@ fn waterEdge(e:WaterEye,ray:WaterRay,met:WaterMet,span:vec2f,first:f32,past:f32)
   let read=waterBehind(e.uv+way.offset,way.surface,e.slope);
   if(!any(read.weights!=vec4f(0.0))){break;}
   let gap=way.depth-read.depth;
-  if(gap>=0.0){shown=WaterMet(read,way.offset,way.toward);beyond=at;behind=gap;}else{before=at;}
-  if(abs(gap)<=WATER_NEAR*(way.depth-way.surface)){return WaterMet(read,way.offset,way.toward);}
+  if(gap>=0.0){shown=WaterMet(read,way.offset,way.toward,vec2f(0.0));beyond=at;behind=gap;}else{before=at;}
+  if(abs(gap)<=WATER_NEAR*(way.depth-way.surface)){return WaterMet(read,way.offset,way.toward,vec2f(0.0));}
   at=0.5*(before+beyond);
  }
  if(behind>(beyond-before)*dot(water.depthRow.xyz,shown.toward)+WATER_NEAR*beyond){shown.behind.weights=vec4f(0.0);}
@@ -192,7 +198,7 @@ const waterMetText = (
 ) => `// Where the ray \`bent\` meets the scene, \`own\` what the pixel itself shows, which lies deeper than the surface.
 fn waterMet(e:WaterEye,bent:vec3f,own:WaterBehind)->WaterMet{
  let ray=waterRay(e,bent);
- let still=WaterMet(own,vec2f(0.0),-e.V);
+ let still=WaterMet(own,vec2f(0.0),-e.V,vec2f(0.0));
  var met=still;
  var along=0.0;
  var place=vec2f(0.0);
@@ -216,10 +222,10 @@ ${pyramid ? WATER_LOOK_TEXT : ''}  let next=select(to,along+(to-along)/count,cou
   let near=WATER_NEAR*(way.depth-way.surface);
   let none=!any(read.weights!=vec4f(0.0));
   let thick=max((next-along)*dot(water.depthRow.xyz,way.toward),near);
-  if(judged&&!none&&!hidden&&past>near&&past<=thick){return WaterMet(read,way.offset,way.toward);}
+  if(judged&&!none&&!hidden&&past>near&&past<=thick){return WaterMet(read,way.offset,way.toward,vec2f(0.0));}
   if(!judged&&!none&&!hidden&&past>near&&past<=${EDGE_NEAR}.0*thick){
    judged=true;
-   let edge=waterEdge(e,ray,WaterMet(read,way.offset,way.toward),vec2f(along,next),mix(last,next,before/(before+past)),past);
+   let edge=waterEdge(e,ray,WaterMet(read,way.offset,way.toward,vec2f(0.0)),vec2f(along,next),mix(last,next,before/(before+past)),past);
    if(waterShows(edge)){return edge;}
   }
   let out=none||past>near;
@@ -229,7 +235,7 @@ ${pyramid ? WATER_LOOK_TEXT : ''}  let next=select(to,along+(to-along)/count,cou
    if(count<=1.0){return waterBeside(e,met,way,sight,lost,thick);}
   }else{
    sight=way.offset;
-   met=WaterMet(read,way.offset,way.toward);
+   met=WaterMet(read,way.offset,way.toward,vec2f(0.0));
    // Past the end of the bed there is no depth to aim by: the ray goes on as far as it was going, and shows what lies there.
    if(read.depth>=WATER_NO_BED){if(count<=1.0){return met;}}
    else{

@@ -53,6 +53,7 @@ export function waterWords(
   }
   const rt = {
     run: { gate: { cam: camera } },
+    views: { active: {} },
     vis: {},
     gpu: { targetSize: size, displaySize: size, hair: strands && { depthRect: strands } },
   }
@@ -73,6 +74,7 @@ export function waterWords(
     scene: word(WATER_AT.scene),
     bounds: word(WATER_AT.bounds),
     refraction: word(WATER_AT.refraction),
+    jitter: word(WATER_AT.jitter),
     strands: word(WATER_AT.strands),
     tiles: [0, 0, ...size],
     modes: [0, 0, 0, factor],
