@@ -203,3 +203,21 @@ test('a root is a placement of the world DAG when it carries the table of its ce
   assert.equal(isWorldRoot({}), false)
   assert.equal(isWorldRoot({ hlod: undefined }), false)
 })
+
+test('the cells’ fields set while the scene draws stand in as those it was made with', () => {
+  const roots = [worldRoot()],
+    { cut } = drawing([0, 3])
+  const joined = createHlodObjects([meshField])
+  assert.equal(joined.join(roots, cut), roots)
+  joined.setFields(fields)
+  const list = joined.join(roots, cut)
+  assert.deepEqual(
+    list.map(({ field }) => field),
+    createHlodObjects(fields)
+      .join(roots, cut)
+      .map(({ field }) => field),
+  )
+  assert.equal(joined.join(roots, cut), list, 'one list while nothing moves')
+  joined.setFields([meshField])
+  assert.equal(joined.join(roots, cut), roots)
+})

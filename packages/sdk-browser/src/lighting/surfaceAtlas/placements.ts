@@ -605,12 +605,17 @@ function createRanker() {
   return Object.assign(rankOf, { forget: () => void (ranked = undefined) })
 }
 
+/** `imprints` by the compiled mesh they belong to, and those of the HLOD cells by their cell. */
+const imprintsByMesh = (imprints: readonly MeshImprints[]) => ({
+  byMesh: new Map(imprints.filter((c) => !c.hlodCell).map((c) => [c.mesh, c])),
+  byCell: new Map(imprints.filter((c) => c.hlodCell).map((c) => [c.mesh, c])),
+})
+
 /** @internal No placement held, for the meshes whose imprints are `imprints`. */
 export function emptyPlacementState(imprints: readonly MeshImprints[]): PlacementState {
   return {
     polled: 0,
-    byMesh: new Map(imprints.filter((c) => !c.hlodCell).map((c) => [c.mesh, c])),
-    byCell: new Map(imprints.filter((c) => c.hlodCell).map((c) => [c.mesh, c])),
+    ...imprintsByMesh(imprints),
     held: new Set<Held>(),
     ids: new Map<number, Held>(),
     free: [],
@@ -694,6 +699,13 @@ export function lookupsOf(state: PlacementState, rankOfRoot: ReturnType<typeof c
   }
 }
 
+/** The meshes' imprints are `imprints` from the next sync on, which reads the roots again as a whole: a
+ *  placement that keeps its imprints stays as it stands, pages and all. */
+function setImprints(state: PlacementState, imprints: readonly MeshImprints[]) {
+  Object.assign(state, imprintsByMesh(imprints))
+  state.stale = true
+}
+
 /** The placements of the scene whose meshes' imprints are `imprints`. */
 export function createImprintPlacements(imprints: readonly MeshImprints[]) {
   const state = emptyPlacementState(imprints)
@@ -746,6 +758,7 @@ export function createImprintPlacements(imprints: readonly MeshImprints[]) {
         const reread = relist(syncing, cache, roots, epoch, runtimeImprints)
         polls.due(cache, channelsOfRank, reread, channelsRevision)
       },
+      setImprints: (imprints: readonly MeshImprints[]) => setImprints(state, imprints),
       /** Stops hearing the surfaces' writes: these placements are gone. */
       dispose: reading.dispose,
     },
