@@ -2,7 +2,7 @@
 // so the seat epoch moves (`Members.hung`), and whoever keeps rows by it — the links of the poses
 // composed, the bodies placed — reads the parent again. Then a group back, its leaves posed anew.
 //
-// Mutant of all of it: `hung` left as it is in `applyDiffs` (`members.ts`), red: each stays behind.
+// Mutant of all of it: `hung` left as it is in `enter` (`members.ts`), red: each stays behind.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -109,11 +109,12 @@ for (const [kind, make] of Object.entries(kinds)) {
 for (const [what, make] of [
   ['mesh', () => box(2)],
   ['group, which has no row,', () => object.group()],
+  ['new group, which has no row,', undefined],
 ] as const)
   test(`a ${what} given to a body that falls is posed by it`, async (t) => {
     const crate = box(1),
-      child: Object3D = make(),
-      world = await drawn(t, [crate, child], false),
+      child: Object3D = make?.() ?? object.group(),
+      world = await drawn(t, make ? [crate, child] : [crate], false),
       posed: Object3D[] = [],
       link = world.scene._link!,
       told = link.posed!.bind(link)
@@ -132,7 +133,7 @@ for (const [what, make] of [
     fall(5)
     fall(4)
     assert.equal(posed.length, 0, 'its row alone is written')
-    world.scene.remove(child)
+    if (make) world.scene.remove(child)
     crate.add(child)
     world.image()
     await world.settle()
@@ -160,3 +161,24 @@ test('a group back at another pose, its leaves where they were, is linked again 
   const { batch, row } = contents.seats.get(leaves[0])!
   assert.equal(held.row(batch.rows!, row)[12], 9)
 })
+
+// Mutant: `hung` raised for every child entering (`members.ts`), red: a new mesh links all twice.
+for (const [what, make] of [
+  ['mesh', () => box(1)],
+  ['group of a mesh', () => object.group().add(box(1))],
+  ['empty group', () => object.group()],
+] as const)
+  test(`a new ${what} has the composed groups linked again once`, async (t) => {
+    const groups = [1, 2, 3].map(() => object.group().add(box(1), box(2))),
+      { scene, held, image, settle } = await drawn(t, groups, true)
+    for (const y of [1, 2]) {
+      for (const group of groups) group.position.y = y
+      image()
+      await settle()
+    }
+    const { links } = held.counts
+    scene.add(make())
+    image()
+    await settle()
+    assert.equal(held.counts.links - links, groups.length)
+  })
