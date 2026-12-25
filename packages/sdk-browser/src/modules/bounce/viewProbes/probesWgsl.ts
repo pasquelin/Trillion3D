@@ -277,14 +277,29 @@ fn spReadProbe(atlas:vec2u)->SpProbe{
 fn spHitMoving(probe:SpProbe,speed:f32)->bool{return abs(probe.speed-speed)/max(probe.depth,1.0)>sp.motion.x;}`,
   )
 
+/**
+ * THE LIST OF THE PROBES ON A LIT SURFACE (`probeCounts`, at the binding `counts`): the adaptive probes placed, the probes listed, then the
+ * index of each in the atlas, in the order the placement's threads reached the list (`spWriteProbe`). The kernels over the probes are
+ * dispatched over its rows (`probeArgs`): the group or the texels at the place `place` stand for the probe the list holds there
+ * (`spListedAtlas`), none past its end (`spListed`) — a test the same for a whole group. No kernel draws anything at a place of the list:
+ * every noise, every write is at the probe's own place in the atlas, so the order the list was made in changes nothing.
+ */
+export const spListed = (counts: number) =>
+  wgslBlock(
+    `spListed(${counts})`,
+    [],
+    `@group(0) @binding(${counts}) var<storage,read> probeCounts:array<u32>;
+fn spListed(place:vec2u)->bool{return place.x<sp.grid.x&&spIndexOf(place)<probeCounts[1];}
+fn spListedAtlas(place:vec2u)->vec2u{return spAtlasOf(probeCounts[2u+spIndexOf(place)]);}`,
+  )
+
 /** The probes' records and `probeCounts` the adaptive probes placed (`spProbeLive`), and the record of a probe placed or an
- *  empty one where the index is past them (`spProbeOrDead`). */
+ *  empty one where the index is past them (`spProbeOrDead`); the list of the probes on a lit surface (`spListed`). */
 export const spProbes = (info: number, normal: number, counts: number) =>
   wgslBlock(
     `spProbes(${info}, ${normal}, ${counts})`,
-    [spProbeRecords(info, normal)],
-    `@group(0) @binding(${counts}) var<storage,read> probeCounts:array<u32>;
-fn spProbeLive(index:u32)->bool{
+    [spProbeRecords(info, normal), spListed(counts)],
+    `fn spProbeLive(index:u32)->bool{
  return index<sp.counts.y+min(probeCounts[0],sp.grid.w);
 }
 fn spProbeOrDead(atlas:vec2u)->SpProbe{

@@ -106,7 +106,8 @@ export interface BounceFrameMetrics {
   /** The GPU duration of the bounce pass in the last image timed, in milliseconds: a measure, nothing
    *  steers by it. */
   passMs: number | null
-  /** Whether the series is closed: nothing left to trace or to mark. */
+  /** Whether the light has converged: no view that wants it waits for it. Probes no view waits for may still
+   *  owe a trace: they are traced again at the next image that works the probes. */
   converged: boolean | null
   /** The placements that held a box at the last sync of the probes with them (a parked placement holds none). */
   placements: number | null

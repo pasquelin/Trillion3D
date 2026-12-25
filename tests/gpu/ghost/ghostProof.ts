@@ -61,6 +61,7 @@ import type { QualityPreset } from '../../../packages/sdk-core/src/runtime/quali
 import { dressedOf, SIZE } from './ghostWorld.ts'
 import { lawOf } from './ghostPasses.ts'
 import { sheetFiles } from './sheetFiles.ts'
+import { caseNames } from './caseNames.ts'
 
 /** The plans of the regimes a ghost proof plays its chart in (`Regime`), each regime a test of its
  *  own, unless the chart's proof names its own (`proveChart`).
@@ -113,6 +114,8 @@ const regimesOf = (plans: Plans): readonly Regime[] => [
  *  `skippedPresets`). */
 const ONLY = process.env.TRILLION3D_GHOST_REGIME
 const ONLY_PRESET = process.env.TRILLION3D_GHOST_PRESET
+/** The cases a run plays alone, by their names (`TRILLION3D_GHOST_CASES`, `askedCases`). */
+const ONLY_CASES = caseNames(process.env.TRILLION3D_GHOST_CASES)
 /** The longest a regime's proof may take: its worlds (`PLANS`), the slowest walk 720 images. */
 const WITHIN_MS = 3_600_000
 
@@ -187,10 +190,11 @@ async function proveIn(run: Run) {
   const dir = picturesOf(run)
   const sheets = sheetFiles(process.env.TRILLION3D_GHOST_SHEETS, dir)
   try {
-    const read = await runOnDawn(page.run, { ...run, sheets }, pageErrors)
+    const read = await runOnDawn(page.run, { ...run, sheets, only: ONLY_CASES }, pageErrors)
     const { worst, ...numbers } = read
     const where = worst && { score: worst.score, where: worst.where }
     console.log(qualityWords(read.quality))
+    if (ONLY_CASES) console.log(`a part of the proof: ${read.cases.length} cases asked by name`)
     console.log(JSON.stringify({ ...numbers, worst: where }))
     // The report whole — what its worlds drew at, the run's errors, then its cases —, and the
     // worst image written, before the one assertion.

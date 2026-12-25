@@ -7,6 +7,8 @@ import {
 import { computeBufferEntry } from '../../gpu/core/computeBindings.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { worldFieldTraceWgsl } from '../distanceField/globalTraceWgsl.ts'
+import { STAND_IN_OBJECT } from '../distanceField/layout.ts'
+import { HIT_INSTANCES_HEAD } from '../reflections/hitInstances.ts'
 import { globalObjectGridReadWgsl } from '../distanceField/objectGridWgsl.ts'
 import { globalReadLayoutEntries, type GlobalFieldRead } from '../distanceField/view.ts'
 import { isLayerMode, VISUALIZE_MODE, visualizeLayersOf } from './visualizeModes.ts'
@@ -203,6 +205,38 @@ export function surfaceHitImprintsEntries(
   ]
 }
 
+/** Writes into `next` from `at` what a group over a hit's reads names, for its identity (`createWebgpuBindIdentity`): each of the cache's
+ *  resources `hit` holds, one by one — the object holding them is written in place each image (`hitImprints.ts`), so naming it alone keeps a
+ *  group over tables the cache made again and destroyed once the image that replaced them was submitted, and the next submit naming them
+ *  loses the device —, then, with `field`, the global field and the generation of its resources, which it makes again in place
+ *  (`GlobalFieldRead.readGeneration`, #1599), the last names: `next` ends there. Returns its length. */
+export function surfaceHitNames(
+  next: unknown[],
+  at: number,
+  hit: SurfaceHitResources,
+  field?: GlobalFieldRead,
+): number {
+  next[at++] = hit.tables
+  next[at++] = hit.depth
+  next[at++] = hit.final
+  next[at++] = hit.albedo
+  next[at++] = hit.normal
+  next[at++] = hit.emissive
+  next[at++] = hit.direct
+  next[at++] = hit.indirect
+  next[at++] = hit.frames
+  next[at++] = hit.factors
+  next[at++] = hit.feedback
+  next[at++] = hit.grid
+  next[at++] = hit.instances
+  if (field) {
+    next[at++] = field
+    next[at++] = field.readGeneration
+  }
+  if (next.length !== at) next.length = at
+  return at
+}
+
 /** The bind group entries of a hit's reads at `b`, over the global `field` and the cache's `hit` resources. */
 export function surfaceHitEntries(
   b: SurfaceHitBindings,
@@ -230,10 +264,25 @@ export function surfaceHitImprintsWgsl(
     `SURFACE_HIT_IMPRINTS_WGSL(${b.group},${b.imprints},${b.instances},${!!b.feedback},${light}${b.material ? `,material,${!!b.compressed}` : ''}${b.visualize ? ',visualize' : ''})`,
     [surfaceAtlasSampleWgsl(b.group, b.imprints, readOf(b, light)), sinFromCosUnclamped],
     `@group(${b.group}) @binding(${b.instances}) var<storage,read> hitInstances:array<u32>;
-/** The placement of the cache that the object of the grid named \`instance\` is, none for an instance past the table. */
+/** The placement of the cache that the object of the grid named \`instance\` is — a rank of the roots, or an HLOD cell's stand-in by its own id
+ *  (\`STAND_IN_OBJECT\`), in the table's second section (\`../reflections/hitInstances.ts\`) —, none for one past the table. */
 fn scHitPlacement(instance:u32)->u32{
+ if((instance&${STAND_IN_OBJECT}u)!=0u){
+  let id=instance&~${STAND_IN_OBJECT}u;
+  if(id>=hitInstances[1]){return SC_NONE;}
+  return hitInstances[${HIT_INSTANCES_HEAD}u+hitInstances[0]+id];
+ }
  if(instance>=hitInstances[0]){return SC_NONE;}
- return hitInstances[1u+instance];
+ return hitInstances[${HIT_INSTANCES_HEAD}u+instance];
+}
+/** The placement of the poses (\`placementMotionAtEye\`) that the object of the grid named \`instance\` moves by: a rank of the roots its own,
+ *  an HLOD cell's stand-in the rank of the root it stands for, in the table's third section — a stand-in has no pose of its own, and its id
+ *  is no index of the poses —, none for a stand-in past the table. */
+fn scHitPose(instance:u32)->u32{
+ if((instance&${STAND_IN_OBJECT}u)==0u){return instance;}
+ let id=instance&~${STAND_IN_OBJECT}u;
+ if(id>=hitInstances[1]){return SC_NONE;}
+ return hitInstances[${HIT_INSTANCES_HEAD}u+hitInstances[0]+hitInstances[1]+id];
 }
 /** The tangent of the half angle of the cone of a ray that is one of \`side²\` that share the sphere's solid angle: \`acos(1 - 1 / side²)\`. */
 fn scConeTangent(side:f32)->f32{
@@ -294,7 +343,8 @@ fn scGlobalTaken(origin:vec3f,dir:vec3f,hit:GdfTraceResult,spread:f32,fade:bool,
  return out;
 }
 /** The surface the march \`hit\` of the ray from the world point \`origin\` along \`dir\` met: its light, its face, whether the cache gave
- *  any, and the object of the grid whose imprints gave the most weight to it (all ones where none gave any), which is the rank of the cut's placement a hit of the scene's triangles names (\`StHit.object\`): the placement that carries the hit's speed. \`spread\` is the tangent of the angle of the ray's cone, \`hiRes\` whether the finest pages are read, \`coord\` the pixel the
+ *  any, and the object of the grid whose imprints gave the most weight to it (all ones where none gave any), as the grid names it: the rank of the cut's placement, as a hit of the scene's triangles names it (\`StHit.object\`), or an HLOD cell's stand-in by its own id
+ *  (\`STAND_IN_OBJECT\`). \`scHitPose\` gives the placement that carries the hit's speed. \`spread\` is the tangent of the angle of the ray's cone, \`hiRes\` whether the finest pages are read, \`coord\` the pixel the
  *  feedback is written for. */
 fn scGlobalHit(origin:vec3f,dir:vec3f,hit:GdfTraceResult,spread:f32,fade:bool,startedInside:f32,hiRes:bool,coord:vec2u)->ScHitSurface{
  let found=scGlobalTaken(origin,dir,hit,spread,fade,startedInside,hiRes);

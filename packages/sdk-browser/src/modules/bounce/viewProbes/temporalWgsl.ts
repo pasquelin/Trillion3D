@@ -17,6 +17,7 @@ import {
   VIEW_PROBE_FORMATS as F,
   bindingTable,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
+import { spPixelTileList } from './tileListWgsl.ts'
 import { spYoungTiles } from './youngWgsl.ts'
 
 /** What the temporal pass binds of the pixels: the image's normals and flags, this image's occlusion, the last image's
@@ -51,6 +52,7 @@ export const TEMPORAL_BINDINGS = bindingTable({
   ...PIXEL_BINDINGS,
   integrated: [9, 'uint'],
   offsets: [14, 'uint'],
+  pixelTiles: [21, 'buffer-read'],
 })
 
 const B = TEMPORAL_BINDINGS.at
@@ -167,7 +169,12 @@ const spTemporalHead = (gi: boolean) =>
 @group(0) @binding(${B.shadingOut}) var shadingOut:texture_storage_2d<${F.shading},write>;
 @group(0) @binding(${B.keptDepthOut}) var keptDepthOut:texture_storage_2d<${F.keptDepth},write>;
 @compute @workgroup_size(SP_GROUP,SP_GROUP)
-fn temporal(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_index) lane:u32){
+fn temporal(@builtin(workgroup_id) group:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) inGroup:vec3u,@builtin(local_invocation_index) lane:u32){
+ // A workgroup a tile of pixels of the list (\`spListedPixelTile\`): a tile that showed no surface in this image nor the two before holds
+ // zeros in both textures it is written into in turn, and is left be.
+ let listed=spListedPixelTile(group,groups);
+ if(listed.z==0u){return;}
+ let id=vec3u(listed.xy*SP_GROUP+inGroup.xy,0u);
  // Where the integration applied the occlusion to the light already, the history keeps none of it.
  let occluded=spFlag(SP_FLAG_OCCLUSION)&&!spFlag(SP_FLAG_OCCLUSION_IN_INTEGRATION);
  // Whether the occlusion's neighbourhood clamps its history (an occlusion searched and kept in time, the clamp's scale
@@ -365,6 +372,7 @@ ${wgslConsts({ SP_OCCLUSION_DOWNSAMPLE: downsample, SP_GROUP: PIXEL_TILE_SIDE })
       spSurface(B.normals, B.flags),
       spHistory(B.shading, B.keptDepth, B.vectors),
       blueNoiseWgsl(0, B.blue),
+      spPixelTileList(B.pixelTiles),
       spTemporal(bentNormal, integrate, gi),
     ],
   )

@@ -69,6 +69,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { BOUNCE_LIGHT_VIEW, lightViewCode, showsRaw } from '../../visibility/shader/shadeMode.ts'
 import { createFrameDifference } from '../../diagnostic/see/frameDifference.ts'
 import { atlasViewReady, drawAtlasView } from '../../lighting/surfaceAtlas/frame.ts'
+import { displayViewsWanted } from '../../modules/instruments/engine.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { reflects, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { encodeViewOverrides, finishUncomposed } from './viewOverrides.ts'
@@ -88,10 +89,13 @@ const source = frameRecord({
   surface: [1, 1] as readonly number[],
 })
 
-/** The frame-difference view's resources, when this image of the main view shows it
- *  (`followFrameDifference`). */
+/** Whether this image of the main view shows the frame-difference view. */
+const differenceShown = (rt: WebgpuPagesRuntime) =>
+  rt.run.diagnostic === 'frame-difference' && rt.views.active === rt.views.main
+
+/** The frame-difference view's resources, when this image shows it (`followFrameDifference`). */
 function differenceOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (rt.run.diagnostic !== 'frame-difference' || rt.views.active !== rt.views.main) return
+  if (!differenceShown(rt)) return
   return (rt.gpu.frameDifference ??= createFrameDifference(device))
 }
 
@@ -149,9 +153,18 @@ function encodeImageChain(
   return { accumulated, composed }
 }
 
+/** Whether a debug view of the `debugViews` row draws over the display colour this image (`displayViewsWanted`): the scene seen from
+ *  the camera, the probes' and the surface atlas's tables and boxes, the shadow maps' figures… — the reflections' views told apart by
+ *  whether their grids are made (`reflectionDebugDrawn`), and none where a view is drawn onto the canvas in the image's place, which
+ *  the row's views never lie over: the frame difference (`differenceShown`), the surface atlas's own atlas (`atlasViewReady`). */
+const debugViewsOverImage = (rt: WebgpuPagesRuntime) =>
+  displayViewsWanted(rt) && !differenceShown(rt) && !atlasViewReady(rt)
+
 /** Whether the image is composed onto the canvas, not offscreen: a capture, a diagnostic variant,
  *  what is drawn over the composed image — a guide (`guided`), mesh edges (`meshEdgesOf`), a view
- *  of the reflections' state (`reflectionDebugDrawn`) — or a view placed at a canvas rectangle
+ *  of the reflections' state (`reflectionDebugDrawn`), a debug view of the `debugViews` row
+ *  (`debugViewsOverImage`: composed onto the canvas, its pass wrote a display colour nobody showed —
+ *  the scene seen from the camera ran, and the screen kept the composed image) — or a view placed at a canvas rectangle
  *  composes offscreen; an image withheld — till the view has loaded, or while a load blocks on
  *  slow streaming — composes offscreen and is never shown (`../loop/firstImage.ts`). */
 const composesOnCanvas = (rt: WebgpuPagesRuntime, guided: boolean) =>
@@ -159,6 +172,7 @@ const composesOnCanvas = (rt: WebgpuPagesRuntime, guided: boolean) =>
   !guided &&
   !meshEdgesOf(rt) &&
   !reflectionDebugDrawn(rt) &&
+  !debugViewsOverImage(rt) &&
   !rt.views.active.rect &&
   !rt.run.imageWithheld &&
   !composesOffscreen(rt.context.diagnosticGpuVariant)

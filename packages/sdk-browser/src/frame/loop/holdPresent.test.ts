@@ -72,7 +72,8 @@ test('a still view at a rectangle of its canvas — a camera that keeps its shap
   assert.deepEqual(spent(), [0, 0])
   // A view placed on the canvas presents over what the main view took this frame: the main view
   // presents at each of its held frames, whole or at its rectangle.
-  rt.views.persistent.push({ rect: { x: 0, y: 0, width: 1, height: 1 } } as WebgpuView)
+  const placed = { rect: { x: 0, y: 0, width: 1, height: 1 }, gpu: {} }
+  rt.views.persistent.push(placed as unknown as WebgpuView)
   for (const rect of [rt.views.main.rect, undefined])
     for (let i = 0; i < 2; i++) {
       rt.views.main.rect = rect
