@@ -8,8 +8,12 @@
 // to wrap a WebGPU call (`hookAfter`, `bench/dawn/page/hook.ts`): a buffer that carries indirect
 // arguments is made readable by a copy (`COPY_SRC` added to its usage, which changes nothing it
 // does), and a compute pipeline is named by its label, its module's and its entry point — the
-// engine labels its modules, few of its pipelines. A render bundle's draws are not read.
+// engine labels its modules, few of its pipelines. A render bundle's draws are not read. A step of
+// a run of compute passes (`ComputeRun`) is counted under its own label: the run merges it into the
+// pass an earlier step opened on an image no timer samples, and gives it a pass of its own on a
+// sampled one, so the label of the pass alone would make one kind of work two keys by the timing.
 import { hookAfter, onMade, type Proto } from '../../../bench/dawn/page/hook.ts'
+import { ComputeRun } from '../../../packages/sdk-browser/src/gpu/core/lazyComputePass.ts'
 
 /** One kind of a frame's work: a pass's dispatches of one program, or its draws of one program. */
 export interface Work {
@@ -57,14 +61,14 @@ export function watchWork() {
   /** What gives each wrapped method back. */
   const restores: (() => void)[] = []
 
-  /** `name` of the prototype of the WebGPU global `global` made to call `hook` after it
-   *  (`hookAfter`), given back by `restore`. */
-  const after = (global: string, name: string, hook: Hook) => {
-    const proto = prototypeOf(global)
+  /** `name` of `proto` made to call `hook` after it (`hookAfter`), given back by `restore`. */
+  const wrap = (proto: Proto, name: string, hook: Hook) => {
     const original = proto[name]!
     restores.push(() => (proto[name] = original))
     hookAfter(proto, name, hook)
   }
+  /** `name` of the prototype of the WebGPU global `global` wrapped (`wrap`). */
+  const after = (global: string, name: string, hook: Hook) => wrap(prototypeOf(global), name, hook)
   /** A call of `kind` and `size` the pass `self` encodes, counted in the frame's work. */
   const add = (self: object, kind: Work['kind'], size: number) => {
     const pass = passes.get(self)
@@ -107,6 +111,11 @@ export function watchWork() {
   }
   after('GPUCommandEncoder', 'beginComputePass', begun)
   after('GPUCommandEncoder', 'beginRenderPass', begun)
+  // The step's label on the pass the run gives it, merged or its own.
+  wrap(ComputeRun.prototype as unknown as Proto, 'pass', (_run, [descriptor], open) => {
+    const pass = passes.get(open as object)
+    if (pass) pass.label = untagged((descriptor as GPUComputePassDescriptor).label)
+  })
   for (const kind of ['GPUComputePassEncoder', 'GPURenderPassEncoder'])
     after(kind, 'setPipeline', (self, [pipeline]) => {
       const pass = passes.get(self)

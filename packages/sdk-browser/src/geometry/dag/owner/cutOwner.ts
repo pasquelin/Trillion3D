@@ -19,8 +19,10 @@ type ViewCut = CutStamp & { serial: number }
 /**
  * WHOSE CUT THE SHARED TABLES HOLD. A cut draws a frame's image in the command buffer that cuts it:
  * its visible clusters are decoded, binned and rastered behind it (`../visible/layout.ts`), and the
- * next cut, the same view's or another's, writes them anew — no cut stands across frames, none is
- * brought back. What a view that cuts after another overwrites is the readout, `out`: its lists
+ * next cut, the same view's or another's, writes them anew. The main view's last cut may stand for
+ * the next image, drawn from the lists it left with nothing cut again: where it was made in one
+ * pass, no other cut ran on the tables since, and the uniforms, the residency and the poses are the
+ * same (`cutStands`, `../cutStands.ts`). What a view that cuts after another overwrites is the readout, `out`: its lists
  * are `outOwner`'s, which a copy reads, `serial` counting every cut the tables ran so that a copy is
  * believed for the one cut it came from. `cuts` is each view's last cut, `alive` the views aside
  * in use, by token.
