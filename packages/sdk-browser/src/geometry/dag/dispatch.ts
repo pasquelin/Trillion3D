@@ -17,6 +17,7 @@ import type { DagRuntimeState } from './runtime/runtimeState.ts'
 import { readFor, readMain, takeCopy, type Copy } from './dispatchRead.ts'
 import { settleOnce } from './settleOnce.ts'
 import { dropIdleRows } from './runtime/runtimeOps.ts'
+import { cutStands } from './cutStands.ts'
 
 /** What the main view's dispatches share: the tables, the state, one set of arrays per readback in
  *  flight, and the readbacks read so far — whose arrays the next one takes, in turn. */
@@ -31,7 +32,12 @@ export type MainCut = {
   /** The cut whose post pass the image encodes (`encodeMainPost`), and the copy its readback
    *  takes once it is finished. */
   post?: { copy: Copy | undefined }
+  /** The list of visible clusters the last cut wrote (`DagResources.visible`): a growth makes another, which holds none of it. */
+  visible?: GPUBuffer
 }
+
+/** The submission of an image whose cut stands (`cutStands`): nothing encoded, nothing to settle. */
+const STOOD: SelectionSubmission = () => {}
 
 /**
  * The main view's cut and the copy of its readback (`GpuSelection['dispatch']`), and `copyOwed`:
@@ -58,8 +64,9 @@ export function createDagDispatch(resources: DagResources, state: DagRuntimeStat
 }
 
 /** The main view's dispatch: it cuts, and copies the readback the host has not had yet when the
- *  ring has room. A cut stands for its own image alone: the visible clusters it leaves are the
- *  ones its raster draws. */
+ *  ring has room. A cut stands for its own image — the visible clusters it leaves are the ones its
+ *  raster draws —, and for the next ones while cutting again would make the same lists
+ *  (`cutStands`): they draw it, and nothing is encoded. */
 function dispatchMain(cut: MainCut, next: SelectionUniforms, shared?: GPUCommandEncoder) {
   const { resources, state } = cut
   // Bound for this dispatch alone: an image whose target was made again binds the new one.
@@ -67,6 +74,8 @@ function dispatchMain(cut: MainCut, next: SelectionUniforms, shared?: GPUCommand
   cut.pyramid = undefined
   // Disposed or lost: no cut. Tables to grow are made beside these, which this one cuts on.
   if (tablesHeld(resources, state)) return undefined
+  // A cut that stands is not encoded again: the image draws the lists it left (#1598).
+  if (shared && cutStands(cut, next)) return STOOD
   const needsReadback = !readFor(state, next),
     room = needsReadback && resources.readbacks.available()
   // One copy of the uniforms a dispatch, shared by all that keeps them: none is written after.
@@ -133,6 +142,7 @@ function cutMain(
   dropIdleRows(cut)
   writeCutView(resources, snap, state)
   encodeDagKernels(encoder, resources, { post, pyramid })
+  cut.visible = resources.visible
   noteCut(owner, MAIN_VIEW, {
     uniforms: snap,
     residency: state.residencyRevision,
@@ -190,14 +200,17 @@ function holdClaims(state: DagRuntimeState) {
   }
 }
 
-/** The owner's and the state's claims held together (`holdOwner`, `holdClaims`), and the post pass
- *  the dispatch leaves open: a dropped image encodes none. */
-function holdDispatch(cut: MainCut) {
+/** @internal The owner's and the state's claims held together (`holdOwner`, `holdClaims`), the post
+ *  pass the dispatch leaves open — a dropped image encodes none —, and the list of visible clusters
+ *  the cut is said to write: a cut that never ran wrote none, and none stands on it (`cutStands`). */
+export function holdDispatch(cut: MainCut) {
   const ownerBack = holdOwner(cut.resources.owner, MAIN_VIEW),
-    claimsBack = holdClaims(cut.state)
+    claimsBack = holdClaims(cut.state),
+    { visible } = cut
   return () => {
     claimsBack()
     ownerBack()
     cut.post = undefined
+    cut.visible = visible
   }
 }

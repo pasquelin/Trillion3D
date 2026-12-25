@@ -19,6 +19,7 @@ import {
 import { overflowTilesBlock } from '../../../visibility/closureTiles/closureTilesWgsl.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
+import { spOcclusionTileList } from './tileListWgsl.ts'
 import { SP_FIXED_CAST, SP_HIT_HISTORY } from './traceWgsl.ts'
 import { SP_BENT_WGSL, spHistoryDepth } from '../../../lighting/bounce/screen/historyWgsl.ts'
 import { spVectors } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
@@ -45,10 +46,20 @@ const B = OCCLUSION_BINDINGS.at
 
 /** The binding of the closure's region of the closure tiles' list (`closureRegionOf`) in the group of the occlusion over the overflow tiles of a closure past the first. */
 export const OCCLUSION_OVERFLOW_BINDING = 8
+/** The binding of the list of the occlusion's tiles the placement fills (`spListOcclusionTiles`) in the group of the occlusion run over them. */
+export const OCCLUSION_LISTED_BINDING = 9
+
+/** How the occlusion's pass walks the image: every texel (`false`, the diffuse grid's pass alone), the overflow tiles of a closure past the
+ *  first (`true`), or the tiles of the occlusion the placement listed (`'listed'`, the view probes' first closure). */
+export type OcclusionWalk = boolean | 'listed'
 
 /** The layout of the occlusion's group: its amount alone, or, with the bent normal, the word that holds the direction of the open sky too; with the short-range global illumination, the surfaces'
  *  vectors, the depth the last image kept and the colour written. */
-export const occlusionEntries = (bentNormal: boolean, nearBounce: boolean, overflow = false) => [
+export const occlusionEntries = (
+  bentNormal: boolean,
+  nearBounce: boolean,
+  overflow: OcclusionWalk = false,
+) => [
   ...OCCLUSION_BINDINGS.entries
     .filter((entry) => nearBounce || entry.binding < B.vectors)
     .map((entry) =>
@@ -56,7 +67,12 @@ export const occlusionEntries = (bentNormal: boolean, nearBounce: boolean, overf
         ? computeStorageTextureEntry(B.occlusion, F.bentOcclusion)
         : entry,
     ),
-  ...(overflow ? [computeBufferEntry(OCCLUSION_OVERFLOW_BINDING, 'read-only-storage')] : []),
+  ...(overflow === true
+    ? [computeBufferEntry(OCCLUSION_OVERFLOW_BINDING, 'read-only-storage')]
+    : []),
+  ...(overflow === 'listed'
+    ? [computeBufferEntry(OCCLUSION_LISTED_BINDING, 'read-only-storage')]
+    : []),
 ]
 
 /** What a level sets of the occlusion, beside the constants it shares. */
@@ -337,16 +353,22 @@ fn spOcclusionPixel(cell:vec2u)->vec2u{
 /** The kernel of the near occlusion: the slices of the pixel a texel stands for (`spOcclusionPixel`) summed to its visibility. */
 const spOcclusionKernel = (
   shape: OcclusionShape,
-  overflow: boolean,
+  overflow: OcclusionWalk,
 ) => `@compute @workgroup_size(8,8)
 ${
-  overflow
-    ? `fn occlusion(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u){
+  overflow === 'listed'
+    ? `fn occlusion(@builtin(workgroup_id) group:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u){
+ // A tile of the occlusion the placement listed (\`spListedOcclusionTile\`): eight by eight texels, a thread each, as the whole image's dispatch.
+ let listed=spListedOcclusionTile(group,groups);
+ if(listed.z==0u){return;}
+ let id=vec3u(listed.xy*8u+local.xy,0u);`
+    : overflow
+      ? `fn occlusion(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u){
  // A closure tile of the side of a workgroup in pixels: the texels of its pixels are the first threads of the workgroup, the side over the reduction along each way.
  let entry=overflowTileAt(group);
  if(entry.z==0u||any(local.xy>=vec2u(8u/SP_OCCLUSION_DOWNSAMPLE))){return;}
  let id=vec3u(entry.xy*(8u/SP_OCCLUSION_DOWNSAMPLE)+local.xy,0u);`
-    : 'fn occlusion(@builtin(global_invocation_id) id:vec3u){'
+      : 'fn occlusion(@builtin(global_invocation_id) id:vec3u){'
 }
  if(any(id.xy*SP_OCCLUSION_DOWNSAMPLE>=sp.size.xy)){return;}
  let pixel=spOcclusionPixel(id.xy);
@@ -404,11 +426,12 @@ ${
  * times the visibility, in one word (`spBentPack`): a pixel with no open sky keeps its normal as the direction. A pixel that is no lit surface
  * has no visibility (zero) and, in the word, the direction `(0, 0, 1)` at full length.
  */
-const SP_OCCLUSION = (shape: OcclusionShape, overflow: boolean) =>
+const SP_OCCLUSION = (shape: OcclusionShape, overflow: OcclusionWalk) =>
   wgslBlock(
-    `SP_OCCLUSION(${shape.bentNormal}, ${shape.bitmask}, ${shape.rays}, ${shape.slope}${overflow ? ', overflow' : ''})`,
+    `SP_OCCLUSION(${shape.bentNormal}, ${shape.bitmask}, ${shape.rays}, ${shape.slope}${overflow ? `, ${overflow === true ? 'overflow' : overflow}` : ''})`,
     [
-      ...(overflow ? [overflowTilesBlock(OCCLUSION_OVERFLOW_BINDING)] : []),
+      ...(overflow === true ? [overflowTilesBlock(OCCLUSION_OVERFLOW_BINDING)] : []),
+      ...(overflow === 'listed' ? [spOcclusionTileList(OCCLUSION_LISTED_BINDING)] : []),
       PI,
       fastAcos,
       SP_OCCLUSION_CELLS,
@@ -422,11 +445,11 @@ const SP_OCCLUSION = (shape: OcclusionShape, overflow: boolean) =>
 
 /** The occlusion's program over the level's `shape` and `samples` of a tile; with `overflow`, over the overflow tiles of a closure past the first
  *  alone (a workgroup a tile of the closure's region of the closure tiles' list, bound at `OCCLUSION_OVERFLOW_BINDING`, its first threads the
- *  texels of the tile's pixels), not over the whole view. */
+ *  texels of the tile's pixels), not over the whole view; `'listed'`, over the tiles of the occlusion the placement listed (`OCCLUSION_LISTED_BINDING`). */
 export const occlusionShader = (
   shape: OcclusionShape,
   samples: readonly [number, number],
-  overflow = false,
+  overflow: OcclusionWalk = false,
 ) =>
   wgslProgram(
     `${spParams(B.params)}

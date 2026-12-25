@@ -160,6 +160,7 @@ export type {
   TextureCompression,
 } from './materials/texture/blockFormats.ts'
 export type { TextureCache } from './materials/texture/textureCaches.ts'
+export type { MeshFile } from './lighting/meshFiles.ts'
 export type { WorldCells } from './geometry/dag/worlds/worldCells.ts'
 export type { ActorWarmth } from './geometry/dag/worlds/worldWarm.ts'
 export type {

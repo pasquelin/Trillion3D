@@ -5,7 +5,7 @@ import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { buffers, groupOf, type GroupParts, type ViewProbeInputs } from './groupParts.ts'
 import { RAYS_BINDINGS, RAYS_PROBES } from './importanceWgsl.ts'
 import type { CastKernels, ViewProbeKernels } from './kernels.ts'
-import { PLACE_BINDINGS } from './placeWgsl.ts'
+import { ADAPTIVE_BINDINGS, PLACE_BINDINGS } from './placeWgsl.ts'
 import type { ViewProbeResources } from './resources.ts'
 import { SCREEN_DATA_BINDINGS } from './screenDataWgsl.ts'
 import { filterGroups, pixelGroups, traceGroups } from './traceGroups.ts'
@@ -38,12 +38,32 @@ function placeGroups(g: GroupParts, kernels: CastKernels) {
           pixels: r.pixels,
           mask: r.mask,
           counts: r.counts,
-          header: r.header,
           indices: r.indices,
           args: r.args,
+          tiles: r.tiles,
+          pixelTiles: r.pixelList,
+          occlusionTiles: r.occlusionList,
         }),
         vectors: inputs.vectors,
         historyInfo: r.info[last],
+      }),
+    ),
+    /** The adaptive placement's, the list of the tiles with content read alone: the list its dispatches are driven by. */
+    adaptive: groupOf(
+      device,
+      kernels.adaptive,
+      namedEntries(ADAPTIVE_BINDINGS.at, {
+        ...common,
+        ...surface,
+        ...probe,
+        ...buffers({
+          pixels: r.pixels,
+          mask: r.mask,
+          counts: r.counts,
+          indices: r.indices,
+          tiles: r.tiles,
+        }),
+        vectors: inputs.vectors,
       }),
     ),
     screenData: groupOf(
