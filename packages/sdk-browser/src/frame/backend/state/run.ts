@@ -35,6 +35,8 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  post pass, and those the post pass's pyramid hid for good (`SelectionResult.occluded`). */
   occluded: number
   postHidden: number
+  /** The occlusion the adopted cut was made under (`SelectionUniforms.occlusion`): the counts above say nothing of one it did not test. */
+  cutOcclusion: number
   frame: number
   /** The session's images, drawn or held still (`advanceImageNumber`), every view's together:
    *  `frame` less the frames asked and not drawn (`notDrawn`). A view's noise's clock, its settling
@@ -80,6 +82,9 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   blendDrawCalls: number
   blendFrustumRejected: number
   gpuDrawCalls: number
+  /** Of `gpuDrawCalls`, the draws of the cut's post pass (`raster.rest`, `drawVis`): the slots a cut in two passes draws again, which a cut
+   *  in one pass draws in its first — what the frame's signature leaves out (`sampleWebgpuFrame`). */
+  postDrawCalls: number
   /** Compute dispatches of the image: the opaque raster is not a draw call. */
   gpuComputeDispatches: number
   lastProgressMs: number
@@ -164,6 +169,9 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   /** True when the current image was held and nothing more will be drawn unasked: no CPU step
    *  was executed, and no device answer in flight asks another — targets refused included. */
   frameHeld: boolean
+  /** Whether a view beside the main one is awaited for its light (`../../loop/flightsLeft.ts`), as the last image asked of the main view
+   *  found it: held or not, that image may be drawn once more when it comes. */
+  besideAwaited: boolean
   /** The answer the last frame asked was held on, its index in `DEVICE_ANSWERS`, -1 none
    *  (`deviceAnswering`, `../../loop/deviceAnswer.ts`); a frame held on targets not granted, the
    *  grant it waits for (`targetsAwaitedOn`). */

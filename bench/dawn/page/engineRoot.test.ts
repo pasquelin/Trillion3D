@@ -2,8 +2,9 @@
 // left nowhere, its extraction failed or not, the export named by the commit it holds; a run's
 // commit exported for it alone, its bench scenes reading the checkout's models, removed when its
 // process ends, a failure included; `--dirty` refused with a commit, a word that names neither
-// refused by name, a directory a checkout as before.
-import test from 'node:test'
+// refused by name, a directory a checkout as before. A commit's submodules are exported at the commits
+// it pins, read in whichever checkout on this machine holds them; one held nowhere is refused first.
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
@@ -63,6 +64,9 @@ test("a commit's engine is exported with the bench's kit, named by its commit, a
     assert.ok(existsSync(join(into, 'packages', 'sdk-browser', 'src', 'index.ts')))
     assert.ok(existsSync(join(into, 'bench', 'kit', 'index.ts')))
     assert.ok(!existsSync(`${into}.tar`))
+    // The worker whose absence plays the scene without its physics (#1721).
+    const library = join(into, 'packages', 'physics-jolt-wasm')
+    assert.ok(existsSync(join(library, 'drivers', 'debris-gpu', 'worker.ts')))
     // Every file the engine's sources name by a relative path outside its packages — the package's
     // manifest, which the engine reads its version in — is in the export, or the engine fails to load.
     const packages = join(into, 'packages')
@@ -81,6 +85,92 @@ test("a commit's engine is exported with the bench's kit, named by its commit, a
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
+})
+
+/** A repository `main` whose `lib` is a submodule pinned at `pin`, its library gone on since in the
+ *  checkout, and a second worktree, `bare`, whose `lib` is empty, as a new worktree's is. */
+function pinnedRepository(t: TestContext) {
+  const root = mkdtempSync(join(tmpdir(), 'engine-submodule-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const user = ['-c', 'user.name=t', '-c', 'user.email=t@t']
+  const commitAll = (repository: string, message: string) => {
+    git(repository, 'add', '.')
+    git(repository, ...user, 'commit', '-q', '-m', message)
+    return git(repository, 'rev-parse', 'HEAD')
+  }
+  const main = join(root, 'main')
+  const library = join(main, 'packages', 'lib')
+  mkdirSync(join(library, 'drivers'), { recursive: true })
+  git(library, 'init', '-q')
+  writeFileSync(join(library, 'drivers', 'worker.ts'), 'pinned')
+  const pin = commitAll(library, 'pinned')
+  git(main, 'init', '-q')
+  writeFileSync(join(main, 'packages', 'engine.ts'), 'engine')
+  const index = join(main, 'packages', 'sdk-browser', 'src')
+  mkdirSync(index, { recursive: true })
+  writeFileSync(join(index, 'index.ts'), 'index')
+  git(main, 'update-index', '--add', '--cacheinfo', `160000,${pin},packages/lib`)
+  const commit = commitAll(main, 'engine')
+  writeFileSync(join(library, 'drivers', 'worker.ts'), 'later')
+  commitAll(library, 'later')
+  const bare = join(root, 'bare')
+  git(main, 'worktree', 'add', '-q', '--detach', bare, commit)
+  return { main, bare, library, pin, commit, into: join(root, 'stamp', 'engine') }
+}
+
+test('a commit is exported with its submodule at the commit it pins, read in another worktree where this one has none', (t) => {
+  const { main, bare, commit, into } = pinnedRepository(t)
+  for (const repository of [main, bare]) {
+    exportCommit(commit, ['packages'], into, repository)
+    const read = (path: string) => readFileSync(join(into, 'packages', path), 'utf8')
+    assert.deepEqual([read('engine.ts'), read('lib/drivers/worker.ts')], ['engine', 'pinned'])
+    assert.ok(!existsSync(`${into}.tar`))
+    rmSync(into, { recursive: true })
+  }
+})
+
+test('a commit that pins Jolt itself, from before the physics library, is exported without its sources', (t) => {
+  const { main, pin, into } = pinnedRepository(t)
+  git(main, 'update-index', '--force-remove', 'packages/lib')
+  const jolt = `160000,${pin.replace(/./g, '1')},packages/physics-jolt-wasm/JoltPhysics`
+  git(main, 'update-index', '--add', '--cacheinfo', jolt)
+  git(main, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'earlier')
+  exportCommit('HEAD', ['packages'], into, main)
+  assert.ok(existsSync(join(into, 'packages', 'engine.ts')))
+})
+
+test('a submodule commit held nowhere here is refused before anything is exported, with the command that brings it', (t) => {
+  const { main, bare, library, commit, into } = pinnedRepository(t)
+  const gone = 'c0ffee'.padEnd(40, '0')
+  git(main, 'update-index', '--cacheinfo', `160000,${gone},packages/lib`)
+  git(main, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'gone')
+  const refused = (command: string) => (error: Error) => {
+    assert.match(error.message, /^BENCH_ENGINE: /)
+    assert.ok(error.message.includes(`packages/lib at ${gone}`), error.message)
+    assert.ok(error.message.endsWith(`Run: ${command}`), error.message)
+    return true
+  }
+  const missing = () => exportCommit('HEAD', ['packages'], into, main)
+  assert.throws(missing, refused(`git -C ${library} fetch origin ${gone}`))
+  assert.ok(!existsSync(into))
+  // The parts without the submodule need none of it.
+  exportCommit('HEAD', ['packages/engine.ts'], into, main)
+  // No checkout of the submodule at all: it is made first, where the export is asked.
+  rmSync(library, { recursive: true })
+  const init = `git -C ${bare} submodule update --init packages/lib`
+  const unmade = () => exportCommit(commit, ['packages'], join(into, 'none'), bare)
+  assert.throws(unmade, (error: Error) => {
+    assert.ok(error.message.endsWith(`Run: ${init}`), error.message)
+    return true
+  })
+})
+
+test('a checkout whose submodule is empty is refused before it plays, with the command that fills it there', (t) => {
+  const { main, bare } = pinnedRepository(t)
+  assert.throws(() => engineRoot(bare, true), {
+    message: `BENCH_ENGINE: ${join(bare, 'packages/lib')} is empty.\nRun: git -C ${bare} submodule update --init packages/lib`,
+  })
+  assert.equal(engineRoot(main, true).root, main)
 })
 
 /** A process that resolves `--engine <HEAD>` as a run does, says the engine, then runs `tail`. */

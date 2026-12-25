@@ -105,10 +105,13 @@ fn spPairWeight(own:SpProbe,pixel:vec2u,probe:SpProbe,to:vec2u,relax:bool,surfac
  }
  return position*angleWeight;
 }
-/** What the probe at \`atlas\` and its neighbour \`k\` (\`SP_NEIGHBOUR_OFFSETS\`) give each other, the same for every texel: the neighbour's point and
- *  its weight (\`spPairWeight\`), none where there is no such neighbour — off the grid, or past the four a probe that does not move reads. */
-fn spPairOf(atlas:vec2u,k:u32)->vec4f{
- if(atlas.x>=sp.grid.x||atlas.y>=sp.grid.z){return vec4f(0.0);}
+/** What the probe at the place \`place\` of the list of those on a lit surface (\`spListedAtlas\`) and its neighbour \`k\` (\`SP_NEIGHBOUR_OFFSETS\`)
+ *  give each other, the same for every texel: the neighbour's point and its weight (\`spPairWeight\`), none where there is no such neighbour —
+ *  off the grid, or past the four a probe that does not move reads — or no such place. A neighbour on no lit surface weighs nothing
+ *  (\`spFilterPosition\`): its texels, which no kernel wrote this image, are never read. */
+fn spPairOf(place:vec2u,k:u32)->vec4f{
+ if(!spListed(place)){return vec4f(0.0);}
+ let atlas=spListedAtlas(place);
  let own=spProbeOrDead(atlas);
  if(!(own.depth>0.0)){return vec4f(0.0);}
  let index=spIndexOf(atlas);
@@ -153,7 +156,7 @@ fn spGatherNeighbour(tile:vec2i,t:vec2u,own:SpProbe,direction:vec3f,hit:f32,rela
  *  how far it stands on the probe's own surface. */
 const spatialNeighbour = (extraAo: boolean) => SP_NEIGHBOUR_PAIRS + spGatherNeighbourWgsl(extraAo)
 
-/** The probes of the atlas the workgroup `wg`'s eight by eight texels lie in (`spGroupProbes`): the first, and how many along each axis —
+/** The places of the list of the probes (`spListedAtlas`) the workgroup `wg`'s eight by eight texels lie in (`spGroupProbes`): the first, and how many along each axis —
  *  `groupSpan(SP_GATHER)` at most. What the spatial filter makes once a probe of its workgroup read (its pairs, `spFillPairs`). */
 const SP_GROUP_PROBES = wgslBlock(
   'SP_GROUP_PROBES',
@@ -180,11 +183,14 @@ fn spFillPairs(wg:vec2u,lane:u32){
   spPairs[pair]=spPairOf(probes.first+vec2u(p%probes.span.x,p/probes.span.x),pair%SP_NEIGHBOUR_COUNT);
  }
 }
-/** The texel \`id\` of the workgroup \`wg\` filtered, its probe's pairs made. */
-fn spFilterTexel(id:vec2u,wg:vec2u){
- let atlas=id/SP_GATHER;
- if(atlas.x>=sp.grid.x||atlas.y>=sp.grid.z){return;}
- let t=id%SP_GATHER;
+/** The texel \`texel\` of the workgroup \`wg\`, of the probe at the place \`texel / SP_GATHER\` of the list (\`spListedAtlas\`), filtered, its
+ *  probe's pairs made: written at the probe's own texel of the atlas. */
+fn spFilterTexel(texel:vec2u,wg:vec2u){
+ let place=texel/SP_GATHER;
+ if(!spListed(place)){return;}
+ let atlas=spListedAtlas(place);
+ let t=texel%SP_GATHER;
+ let id=atlas*SP_GATHER+t;
  let index=spIndexOf(atlas);
  let own=textureLoad(gatherIn,vec2i(id),0);
  let probe=spProbeOrDead(atlas);
@@ -198,7 +204,7 @@ fn spFilterTexel(id:vec2u,wg:vec2u){
   let relax=disocclusion[index]!=0u||moving;
   // A probe that moves takes its neighbours whatever their hits' angle, eight more of them, but on its own surface alone (\`spPairWeight\`).
   let probes=spGroupProbes(wg);
-  let row=((atlas.y-probes.first.y)*probes.span.x+atlas.x-probes.first.x)*SP_NEIGHBOUR_COUNT;
+  let row=((place.y-probes.first.y)*probes.span.x+place.x-probes.first.x)*SP_NEIGHBOUR_COUNT;
   var total=select(vec4f(0.0),vec4f(own.rgb,1.0),ownHit>=0.0);
   var totalAo=${extraAo ? 'select(0.0,textureLoad(aoIn,vec2i(id),0).r,ownHit>=0.0)' : '0.0'};
   for(var k=0u;k<select(4u,12u,moving);k++){

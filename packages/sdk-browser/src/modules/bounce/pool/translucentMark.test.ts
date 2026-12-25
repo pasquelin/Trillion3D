@@ -6,7 +6,7 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { createBounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { markedCells } from './pool.fixture.ts'
+import { markedCells } from './poolCells.fixture.ts'
 import { poolShapeOf } from '../../../lighting/bounce/pool/poolLayout.ts'
 import {
   TRANSLUCENT_MARK_BINDINGS,
