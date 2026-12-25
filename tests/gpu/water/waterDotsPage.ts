@@ -11,6 +11,7 @@ import { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
 import { canvasImage } from '../../kit/device/patternImage.ts'
+import { alternates } from '../../kit/dots.ts'
 import { inTurn } from '../../kit/turns.ts'
 import type { World } from '../world/appendProof.ts'
 import { stonesOf } from './waterDotsStones.ts'
@@ -100,20 +101,12 @@ function rippledWater(height: number) {
 function dotsOf(image: ArrayLike<number>, from: number, to: number) {
   const [width, height] = CANVAS
   const at = (x: number, y: number) => image[(y * width + x) * 4 + 1]!
-  const alternates = (x: number, y: number, dx: number, dy: number) => {
-    let sign = 0
-    for (let k = 0; k < 3; k++) {
-      const [u, v] = [x + k * dx, y + k * dy]
-      const bent = (at(u, v) - (at(u - dx, v - dy) + at(u + dx, v + dy)) / 2) * (k % 2 ? -1 : 1)
-      if (Math.abs(bent) < DOT_LEVELS || bent * sign < 0) return false
-      sign = bent
-    }
-    return true
-  }
   let count = 0
   for (let y = EDGE; y < height - EDGE; y++)
     for (let x = from; x < to; x++)
-      count += Number(alternates(x, y, 1, 0)) + Number(alternates(x, y, 0, 1))
+      count +=
+        Number(alternates((k) => at(x + k, y), DOT_LEVELS)) +
+        Number(alternates((k) => at(x, y + k), DOT_LEVELS))
   return count
 }
 

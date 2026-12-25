@@ -81,11 +81,11 @@ const deviceDepth = (point: Vec) => {
 /** The pyramids' cells already reduced, by the scene they are of. */
 const pyramids = new Map<string, Map<string, number>>()
 
-/** What the volume makes of `shot`: the pixels of the display the bed is read from its place without the water by, those
- *  Snell's law gives, and the water's path in centimetres with that of the law. */
 /** The four texels in a gather's order, right and down. */
 const GATHERED = [0, 1, 2, 3].map((i) => [Number(i === 1 || i === 2), Number(i < 2)] as const)
 
+/** What the volume makes of `shot`: the pixels of the display the bed is read from its place without the water by, those
+ *  Snell's law gives, and the water's path in centimetres with that of the law. */
 export function seen(shot: Shot) {
   const { depth, ior = IOR, display = [640, 360], scale = 1, factor = 1 } = shot,
     [lean, turn] = [shot.lean ?? 0, shot.turn ?? 0].map((degrees) => degrees * DEG2RAD),
