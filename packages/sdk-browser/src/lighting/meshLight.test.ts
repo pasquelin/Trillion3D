@@ -7,7 +7,7 @@ import type { MeshField } from '../../../sdk-core/src/lighting/distanceFieldFile
 import type { PageRec } from '../geometry/selection/types.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
 import { rig } from './distanceField/frameRig.fixture.ts'
-import { setMeshLight } from './meshLight.ts'
+import { landed } from './meshLight.fixture.ts'
 
 /** The rig's world of `count` placements, every other one of mesh 1, one page each mesh. */
 function world(count: number, fields: 'one' | 'both') {
@@ -39,7 +39,7 @@ test('fields that land while the session draws place what a session opened with 
   await opened.settled()
   await joined.settled()
   assert.equal(joined.placed().length, 3, 'the meshes joined have no field yet')
-  setMeshLight(joined.rt, { fields: joined.both, imprints: [] })
+  landed(joined.rt, { fields: joined.both, imprints: [] })
   await joined.image()
   const placed = named(joined.placed(), joined.roots)
   assert.deepEqual(
@@ -53,9 +53,9 @@ test('fields that land while the session draws place what a session opened with 
 test('the clusters of the meshes that gained a field alone are written again, once', async () => {
   const { rt, image, both, pages, rewritten } = world(6, 'one')
   await image()
-  setMeshLight(rt, { fields: both, imprints: [] })
+  landed(rt, { fields: both, imprints: [] })
   assert.deepEqual([pages[1][0].distanceField, rewritten], [true, [1]])
-  setMeshLight(rt, { fields: both, imprints: [] })
+  landed(rt, { fields: both, imprints: [] })
   assert.deepEqual(rewritten, [1])
 })
 
@@ -70,10 +70,10 @@ test('fields let go take their placements and their atlas room with them, 200 ti
   ]
   const before = held()
   for (let k = 0; k < 200; k++) {
-    setMeshLight(rt, { fields: both, imprints: [] })
+    landed(rt, { fields: both, imprints: [] })
     await image()
     assert.equal(placed().length, 6)
-    setMeshLight(rt, { fields: [both[0]], imprints: [] })
+    landed(rt, { fields: [both[0]], imprints: [] })
     await image()
   }
   assert.deepEqual(held(), before)
@@ -87,7 +87,7 @@ test('an image after the one that placed them reads no root again', async () => 
   asked.now = 0
   await image()
   const still = asked.now
-  setMeshLight(rt, { fields: both, imprints: [] })
+  landed(rt, { fields: both, imprints: [] })
   await image()
   asked.now = 0
   await image()

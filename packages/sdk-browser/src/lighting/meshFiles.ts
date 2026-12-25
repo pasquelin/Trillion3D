@@ -41,8 +41,9 @@ export async function readMeshLight(
   return { fields: ranked(fields), imprints: ranked(imprints) }
 }
 
-/** A cache followed: what stops its read, and what it brought once read. */
-type Followed = { stop: AbortController; light?: MeshLight }
+/** A cache followed: the folder it is read from, what stops its read, whether that read ended, and
+ *  what it brings the scene: nothing before, nor once a mip of it was lost. */
+type Followed = { base: string; stop: AbortController; landed?: boolean; light?: MeshLight }
 
 /** What a mip that could not be read answers: its field is let go before any image reads it. */
 const NO_BRICKS: DistanceFieldMipData = {
@@ -51,7 +52,7 @@ const NO_BRICKS: DistanceFieldMipData = {
 }
 
 /** `field`, a finer mip of which that cannot be read once it lights the scene is told to `lost`
- *  rather than thrown in the image that waits for it: a session never stops on a model joined. */
+ *  rather than thrown in the image that waits for it: a session never stops on a model's light. */
 const guarded = (field: MeshField, lost: (error: unknown) => void): MeshField => ({
   ...field,
   mips: field.mips.map((mip) => {
@@ -61,99 +62,115 @@ const guarded = (field: MeshField, lost: (error: unknown) => void): MeshField =>
   }),
 })
 
-/** `lists` end to end. The session draws one world DAG, the first of its caches' that has
- *  one (`addWorldRoots`): only the first list that holds cells gives its own. */
-function merged<T extends { readonly hlodCell: boolean }>(lists: readonly (readonly T[])[]) {
-  let celled = false
-  return lists.flatMap((list) => {
-    const cells = list.some((one) => one.hlodCell),
-      kept = cells && celled ? list.filter((one) => !one.hlodCell) : list
-    celled ||= cells
-    return kept
-  })
-}
-
 const brings = (light: MeshLight | undefined) => !!(light?.fields.length || light?.imprints.length)
 
-/** What `held`'s caches brought so far, end to end. */
-function all(held: ReadonlyMap<number, Followed>): MeshLight {
-  const lights = [...held.values()].flatMap(({ light }) => light ?? [])
-  return {
-    fields: merged(lights.map(({ fields }) => fields)),
-    imprints: merged(lights.map(({ imprints }) => imprints)),
-  }
+/** What `held`'s caches brought so far, end to end. The session draws one world DAG, that of the
+ *  cache at `world`: its cells alone light the scene, whatever order the files landed in. */
+function all(held: ReadonlyMap<number, Followed>, world: string | undefined): MeshLight {
+  const caches = [...held.values()],
+    far = caches.find(({ base }) => base === world)
+  const drawn = <T extends MeshField | MeshImprints>(of: (light: MeshLight) => readonly T[]) =>
+    caches.flatMap((cache) => {
+      const list = cache.light ? of(cache.light) : []
+      return cache === far ? list : list.filter((one) => !one.hlodCell)
+    })
+  return { fields: drawn(({ fields }) => fields), imprints: drawn(({ imprints }) => imprints) }
 }
 
-/** What a session reads its caches with, the signal of its life and who it says a refusal to. */
+/** What a session reads its caches with, and who it says a refusal to. */
 type Reader = {
   read: (file: MeshFile, signal: AbortSignal) => Promise<MeshLight>
-  signal: AbortSignal | undefined
   refused: (what: string, reason: string) => void
 }
 
-/** `file` is held from now on, and read: `show` is told once it lands, and once a mip of it that
- *  cannot be read takes its light away. */
-function start(
-  held: Map<number, Followed>,
-  file: MeshFile,
-  { read, signal, refused }: Reader,
-  show: () => void,
-) {
-  const entry: Followed = { stop: new AbortController() },
-    { signal: stopped } = entry.stop
-  held.set(file.offset, entry)
-  const over = () => stopped.aborted || !!signal?.aborted
-  const say = (error: unknown) =>
-    refused(`the mesh fields and imprints of ${file.base}`, String(error))
+/** The caches a session holds by rank, and the engine that draws them: its close, how it is asked an
+ *  image; whether what they bring moved since the last `take`, and the world DAG drawn then. */
+type State = Reader & {
+  held: Map<number, Followed>
+  closed?: AbortSignal
+  changed: () => void
+  stale: boolean
+  drawn?: string
+}
+
+const moved = (state: State) => {
+  state.stale = true
+  state.changed()
+}
+
+const say = (state: State, { base }: Followed, error: unknown) =>
+  state.refused(`the mesh fields and imprints of ${base}`, String(error))
+
+/** `entry`, held at `offset`, brings `light` from now on, until a mip of it is refused. */
+function land(state: State, offset: number, entry: Followed, light: MeshLight) {
   const lost = (error: unknown) => {
-    if (over()) throw error
-    if (held.get(file.offset) !== entry || !entry.light) return
+    if (state.closed?.aborted) throw error
+    if (state.held.get(offset) !== entry || !entry.light) return
     entry.light = undefined
-    say(error)
-    show()
+    say(state, entry, error)
+    moved(state)
   }
-  const landed = (light: MeshLight) => {
-    if (over()) return
-    entry.light = { ...light, fields: light.fields.map((field) => guarded(field, lost)) }
-    if (brings(light)) show()
-  }
-  void read(file, signalWith(stopped, signal)).then(landed, (error) => {
-    if (!over()) say(error)
-  })
+  entry.landed = true
+  entry.light = { ...light, fields: light.fields.map((field) => guarded(field, lost)) }
+  if (brings(light)) moved(state)
+}
+
+/** `file` is held from now on, and read. */
+function start(state: State, file: MeshFile) {
+  const { offset, base } = file,
+    entry: Followed = { base, stop: new AbortController() },
+    { signal } = entry.stop
+  const over = () => signal.aborted || !!state.closed?.aborted
+  state.held.set(offset, entry)
+  void state.read(file, signalWith(signal, state.closed)).then(
+    (light) => void (over() || land(state, offset, entry, light)),
+    (error) => void (over() || say(state, entry, error)),
+  )
 }
 
 /**
  * THE MESHES' FIELDS AND IMPRINTS OF EVERY CACHE A SESSION DRAWS. The session opens on its first
  * cache's (`opened`), which its first image waits for; every other one — a model beside it, a model
  * joined while it runs — is read beside its pages and never waited for: it is drawn as its pages
- * come, and `show` is given the scene's lists again once its files land. A cache is read once,
- * however many placements draw it. One no model draws any more is let go, its read stopped; so is
- * every read once the session's `signal` aborts. A file that cannot be read,
- * whole or a mip of it later, is said (`refused`): its meshes stay drawn, without the light they
- * would give back.
+ * come, and the first image after its files land takes the scene's lists again (`take`), once for
+ * all that landed since the image before. A cache is read once, however many placements draw it.
+ * One no model draws any more is let go, its read stopped; so is every read once the engine closes
+ * (`bind`). A file that cannot be read, whole or a mip of it later, is said (`refused`): its meshes
+ * stay drawn, without the light they would give back.
  */
 export function createMeshFiles(
-  opened: readonly [offset: number, light: MeshLight] | undefined,
+  opened: readonly [file: Pick<MeshFile, 'base' | 'offset'>, light: MeshLight],
   reader: Reader,
 ) {
   const held = new Map<number, Followed>()
-  if (opened) held.set(opened[0], { stop: new AbortController(), light: opened[1] })
+  const state: State = { ...reader, held, changed: () => {}, stale: true }
+  const [{ base, offset }, light] = opened,
+    first: Followed = { base, stop: new AbortController() }
+  held.set(offset, first)
+  land(state, offset, first, light)
   return {
-    /** The session draws `files` and no other: a new one is read, one gone let go; `show` is given
-     *  the lists whenever they changed. */
-    follow(files: readonly MeshFile[], show: (light: MeshLight) => void) {
-      const wanted = new Set(files.map(({ offset }) => offset))
-      let lost = false
-      for (const [offset, entry] of held)
-        if (!wanted.has(offset)) {
+    /** The engine drawing the scene: `signal` aborts as it closes, `changed` asks it an image. */
+    bind: (signal: AbortSignal, changed: () => void) =>
+      void Object.assign(state, { closed: signal, changed }),
+    /** The session draws `files` and no other: a new one is read, one gone let go. */
+    follow(files: readonly MeshFile[]) {
+      const wanted = new Set(files.map((file) => file.offset))
+      for (const [rank, entry] of held)
+        if (!wanted.has(rank)) {
           // Once landed, its finer mips are read by the scene that places them, which drops them.
-          if (!entry.light) entry.stop.abort(ABANDONED)
-          held.delete(offset)
-          lost ||= brings(entry.light)
+          if (!entry.landed) entry.stop.abort(ABANDONED)
+          held.delete(rank)
+          if (brings(entry.light)) moved(state)
         }
-      if (lost) show(all(held))
-      for (const file of files)
-        if (!held.has(file.offset)) start(held, file, reader, () => show(all(held)))
+      for (const file of files) if (!held.has(file.offset)) start(state, file)
+    },
+    /** What lights the scene, the world DAG it draws read from `world`; none where that is what the
+     *  last call gave. */
+    take(world: string | undefined) {
+      if (!state.stale && world === state.drawn) return undefined
+      state.stale = false
+      state.drawn = world
+      return all(held, world)
     },
     /** The caches held, read or being read. */
     get count() {

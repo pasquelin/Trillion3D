@@ -194,19 +194,19 @@ const refusalsHeard = (
 /** The fields and imprints the session opens on, `light`, its first cache's, and the caches whose
  *  meshes light its scene from then on, `heard` told of one refused. */
 const lightOfMeshes = (
-  signal: ExplorerSession['signal'],
-  { meshOffset, pageSources }: Inputs,
+  // No model of a world has the rank -1: one it joins first is read, not taken for the opening's.
+  { base, meshOffset = -1, pageSources }: Inputs,
+  world: WorldRootsHold | undefined,
   light: MeshLight,
   heard: EngineContext['onContentRefused'],
-) => ({
-  distanceFields: light.fields,
-  meshImprints: light.imprints,
-  meshFiles: createMeshFiles(meshOffset === undefined ? undefined : [meshOffset, light], {
+) => {
+  const meshFiles = createMeshFiles([{ base, offset: meshOffset }, light], {
     read: (file, stop) => readMeshLight(file, stop, pageSources.pageCache.readRange),
-    signal,
     refused: (what, reason) => heard?.(what, reason),
-  }),
-})
+  })
+  const first = meshFiles.take(world?.base)
+  return { distanceFields: first?.fields, meshImprints: first?.imprints, meshFiles }
+}
 
 /** The context the engine is built on: the scene, the readers of the cache, the session's lights. */
 function engineContext(
@@ -258,7 +258,7 @@ function engineContext(
     gpuCanvas: canvas,
     textureCaches,
     ...lights,
-    ...lightOfMeshes(signal, inputs, light, onContentRefused),
+    ...lightOfMeshes(inputs, worldRoots, light, onContentRefused),
     rayTracingFile: rayTracingReader(metadata, inputs.base, signal, unmetered),
     hairStrandsFile: hairStrandsReader(metadata, inputs.base, signal, unmetered),
     sparseVolumesFile: sparseVolumesReader(metadata, inputs.base, signal, unmetered),
