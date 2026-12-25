@@ -33,7 +33,7 @@ const { withPlace } = shaderRun<{ withPlace: (N: number[], place: number[]) => n
   {},
 )
 const PLACED = taaResolveShader(false, undefined, { placed: true })
-const SLOPE = /min\(ratioP,[^)]*\)\),any/
+const SLOPE = /min\(ratioP,[^)]*\)\),bent/
 
 /** How far the levels of the history's pixels lie from the mean of their column, the root of the mean square. */
 function unevenOf(program: string) {
@@ -95,6 +95,6 @@ function unevenOf(program: string) {
 
 test('the edges of a bed the water bends are even where the history is four times the image', () => {
   assert.match(PLACED, SLOPE)
-  const [held, whole] = [unevenOf(PLACED), unevenOf(PLACED.replace(SLOPE, 'ratioP,any'))]
+  const [held, whole] = [unevenOf(PLACED), unevenOf(PLACED.replace(SLOPE, 'ratioP,bent'))]
   assert.ok(held < 0.6 * whole, `${held} levels, ${whole} under the whole slope`)
 })

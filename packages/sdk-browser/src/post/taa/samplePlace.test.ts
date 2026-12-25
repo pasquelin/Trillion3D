@@ -62,7 +62,9 @@ test("a normal's length tells the place as half floats keep it, and a unit norma
     const place = [((n * 0.31) % 1) - 0.5, ((n * 0.77) % 1) - 0.5]
     const read = placeOf(withPlace(N, place).map(half))
     place.forEach((v, axis) => assert.ok(Math.abs(read[axis]! - v) <= 1 / 32 + 1e-9, `${n}`))
-    assert.deepEqual(placeOf(N.map(half)), [0, 0])
+    assert.equal(read[2], 1)
+    assert.deepEqual(placeOf(N.map(half)), [0, 0, 0])
+    assert.deepEqual(placeOf(withPlace(N, [0, 0]).map(half)), [0, 0, 1], 'read at its own place')
   }
-  assert.deepEqual(placeOf([0, 0, 0]), [0, 0])
+  assert.deepEqual(placeOf([0, 0, 0]), [0, 0, 0])
 })

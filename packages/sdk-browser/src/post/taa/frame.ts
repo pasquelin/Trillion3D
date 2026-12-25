@@ -428,7 +428,8 @@ const layersOf = (rt: WebgpuPagesRuntime, frame: TaaFrameState) => {
     display = gpu.displaySize[0],
     most = settings.temporalHistorySampleCount
   layerTerms.still = gpu.velocity?.still !== false
-  layerTerms.movers = gpu.velocity?.movers === true
+  // Told where the water says where it read its bed, alone: any other image is drawn as without that rule.
+  layerTerms.movers = gpu.velocity?.movers === true && !!gpu.temporal?.inputs.place
   layerTerms.motion = layerMotionThisImage(rt) !== undefined
   layerTerms.refracted = distortedThisImage(rt) !== undefined
   // The reach on an image the engine finds moving alone, the verdict the still images are counted by

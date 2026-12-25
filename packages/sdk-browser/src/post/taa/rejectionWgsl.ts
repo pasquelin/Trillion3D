@@ -511,7 +511,8 @@ const movingEdgesText = (
  // there is held to its box as beside a depth edge that moves (\`keptEdge\`). The mark of a depth edge
  // tells only the texel that took a nearer texel's motion, and under water, whose depth is its
  // surface's, none is marked: the bed a stone left kept the stone's colour past its box, a trail
- // (#1774). None is sought where the camera alone moves (\`view.layers.z\` 1).
+ // (#1774). None is sought where the camera alone moves,
+ // nor in an image whose water does not say where it read its bed (\`view.layers.z\` 1).
  if(view.layers.z>1.0){
   let around=minMax3x3W2(moves);
   for(var r=0;r<${rows};r++){

@@ -21,8 +21,9 @@ import { waterWgsl } from './waterStageWgsl.ts'
 
 const WATER = blendShader(VIEW_KEY, { water: waterWgsl(VIEW_KEY) })
 
-/** The water's fragment under the view `code` (`waterFragment`), its lights, volume and sun stood in for. */
-function waterView(code: number) {
+/** The water's fragment under the view `code` (`waterFragment`), its lights, volume and sun stood in for: where the
+ *  temporal pass takes the bed where it was read (`placed`), and over a bed of which it shows most (`bend`). */
+function waterView(code: number, placed = 0, bend = 0) {
   const { calls, watched, count } = watcher()
   const none = { none: true },
     noSun = { noSun: true }
@@ -31,7 +32,12 @@ function waterView(code: number) {
     ['waterFragment'],
     {
       uni: { lightView: code, roughDiffuse: 0, shadingAccurate: 0 },
-      water: { depthRow: [0, 0, 0, 1], filters: [0, 0, 0, 0], modes: [0, 0, 0, 0] },
+      water: {
+        depthRow: [0, 0, 0, 1],
+        filters: [0, 0, 0, 0],
+        modes: [0, 0, 0, 0],
+        refraction: [0, 0, 0, placed],
+      },
       discard: undefined,
       surfaceModel: 0,
       WATER_NONE: none,
@@ -67,6 +73,8 @@ function waterView(code: number) {
       waterVolume: watched('waterVolume', () => ({
         luminance: [0.05, 0.05, 0.05],
         sunLuminance: NONE,
+        bend,
+        place: [0, 0],
       })),
       waterSunOf: watched('waterSunOf', () => noSun),
       preExposedClipped: (c: number[]) => exposed(c),
@@ -129,4 +137,15 @@ test('the water under each view: lit on the grey, its reflection alone, its shad
   const bounce = waterView(LIT_VIEW.bounce)
   assert.equal(bounce.out, bounce.none)
   assert.deepEqual(Object.keys(bounce.calls), [])
+})
+
+test('water that shows its bed tells the temporal pass so in the length of its normal, read between four texels too', () => {
+  const lengthOf = (placed: number, bend: number) =>
+    Math.hypot(...(waterView(0, placed, bend).out.normal as number[]).slice(0, 3))
+  assert.ok(lengthOf(1, 1.33) > 3, 'read at its own place')
+  for (const [placed, bend] of [
+    [0, 1.33],
+    [1, 0],
+  ] as const)
+    assert.ok(Math.abs(lengthOf(placed, bend) - 1) < 1e-6, `${placed}, ${bend}: none told`)
 })

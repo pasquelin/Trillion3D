@@ -209,9 +209,9 @@ const waterFragmentTailWgsl = (shade: CloudVertexText) => ` // The unlit view ke
  // is an opaque surface of the image: its alpha, the share of the background it leaves visible, is 0 — 1 and
  // black where its object is held out (\`holdoutPrimitive\`), where it is no water for the composite either.
  let f0=surfaceF0(s.rgb,s.metal);
- // Where the bed's colour was read, off the pixel, in the normal's length.
+ // Where the bed's colour was read, off the pixel, in the normal's length: at the pixel's own place between four texels, told too.
  var normal=s.N;
- if(any(place!=vec2f(0.0))){normal=withPlace(s.N,place);}
+ if(water.refraction.w!=0.0&&bend>0.0){normal=withPlace(s.N,place);}
  return WaterOut(vec4f(select(preExposedClipped(rgb),vec3f(0.0),held),select(0.0,1.0,held)),s.request,vec4f(normal,s.rough),waterSpecularBytes(vec4f(f0,select(waterFlag(bend),0.0,unlit||held))),vec4f(preExposed(sunLuminance),1.0));
 }
 @fragment fn fsWater(in:VSOut,@builtin(front_facing) front:bool)->WaterOut{${shade.entry}

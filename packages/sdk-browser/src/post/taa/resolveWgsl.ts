@@ -1,5 +1,5 @@
 import { taaPrelude } from './shaderWgsl.ts'
-import { taaWindowWgsl } from './filterWeights.ts'
+import { taaAlignmentToldWgsl, taaWindowWgsl } from './filterWeights.ts'
 import { layerText, taaStores } from './layers.ts'
 import { HALF_MAX, MAX_10_BIT_FLOAT } from '../../../../math/src/constants.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
@@ -386,24 +386,27 @@ const TOLD_SLOPE = 2.2
  *  colour (`samplePlaceWgsl.ts`) —, and the image's and the history's weights. */
 const updateWeightsText = ({ p, placed }: UpdateText) => {
   const { F, V2, S } = p
+  const slope = placed ? 'slope' : 'ratioP'
+  const align = (d2: string) =>
+    placed ? `taaAlignmentTold${S}(${d2},told.z!=0.0)` : `taaAlignment${S}(${d2})`
   return ` let shiftShare=select(saturate(1.0-lowFrequency*4.0),1.0,restarts);
- ppco+=vec2f(${V2}(decodeAntiAliasOffset(antiAliased.x))*shiftShare);${placed ? `\n let told=placeOf(textureLoad(place,at,0).xyz);ppco-=told;\n let slope=select(ratioP,min(ratioP,${F}(${TOLD_SLOPE})),any(told!=vec2f(0.0)));` : '\n let slope=ratioP;'}
+ ppco+=vec2f(${V2}(decodeAntiAliasOffset(antiAliased.x))*shiftShare);${placed ? `\n let told=placeOf(textureLoad(place,at,0).xyz);ppco-=told.xy;let bent=any(told.xy!=vec2f(0.0));\n let slope=select(ratioP,min(ratioP,${F}(${TOLD_SLOPE})),bent);` : ''}
  let k=clampTexel(vec2i(ppco));
  let ko=${V2}(ppco-(floor(ppco)+0.5));
  let d2=dot(ko,ko);
  let hysteresis=${F}(historyHysteresis());
  let minRejection=select(1.0-min(lowFrequency,upscale),1.0,offScreen);
- let coarseCurrent=taaAlignment${S}(d2)*hysteresis;
- let idealCurrent=taaAlignment${S}(d2*ratioP*ratioP)*hysteresis;
+ let coarseCurrent=${align('d2')}*hysteresis;
+ let idealCurrent=${align('d2*ratioP*ratioP')}*hysteresis;
  let held=min(past.tag.r,1.0-${F}(rejectedValidityDrop())*validityDrop);
  let refiningShare=select(1.0,idealCurrent/(held+idealCurrent),held+idealCurrent>0.0);
  let rejectedPrev=min(coarseCurrent*prevMultiplier${S}(minRejection),1.0);
  let refiningPrev=min(coarseCurrent*prevMultiplier${S}(refiningShare),1.0);
  let refining=min(select(${F}(1.0),${F}(0.0),rejectedPrev<refiningPrev),saturate(held*${F}(historySamples())));
  let kernelLerp=select(saturate(lowFrequency*16.0-13.0)*refining,0.0,restarts);
- let factor=mix(1.0-0.5*noise,slope,kernelLerp);
- let align=mix(${F}(1.0),slope,kernelLerp);
- let currentWeight=taaAlignment${S}(d2*align*align)*hysteresis;
+ let factor=mix(1.0-0.5*noise,${slope},kernelLerp);
+ let align=mix(${F}(1.0),${slope},kernelLerp);
+ let currentWeight=${align('d2*align*align')}*hysteresis;
  // The most whole histories the history weighs: one, more where the pixel and its view stand (\`stillReach\`).
  let reach=${F}(stillReach(f32(speed),f32(held),isAnimated(word)));
  var prevWeight=min(select(coarseCurrent,currentWeight,currentWeight>0.0)*prevMultiplier${S}(minRejection),held*reach);
@@ -601,7 +604,7 @@ export const taaResolveShader = (
     [
       ...p.enable,
       taaPrelude({ filtered, half, viewed, placed, color: historyFormat, validity }, p),
-      taaWindowWgsl(p),
+      (placed ? taaAlignmentToldWgsl : taaWindowWgsl)(p),
       TILE_CLAMP_WGSL,
       REPROJECTION_FIELD_WGSL,
       REPROJECTED_FLAGS_WGSL,
