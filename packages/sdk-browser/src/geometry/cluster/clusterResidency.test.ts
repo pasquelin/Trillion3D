@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec } from '../selection/types.ts'
 import { createClusterState, shadowCasterCount } from './clusterState.ts'
+import type { InfoTarget } from './clusterResidency.ts'
 import { residencyOf } from './clusterResidency.fixture.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
 import { CLUSTER_INFO_WORDS } from '../dag/info/clusterInfoLayout.ts'
@@ -109,4 +110,32 @@ test('a page given up for good is flagged as the journal names it, noted for the
   refused.delete('lost')
   assert.deepEqual(named(), [0], 'taken back: noted')
   assert.deepEqual([clusters.refusedFlag(0), told], [0, [0, 0]])
+})
+
+test('a record rewritten in its slot is written again, alone, and once', () => {
+  const pages = [page('one', {}), page('other', {})]
+  const clusters = createClusterState(pages, undefined, () => 0)
+  const written: string[] = []
+  // One buffer from sync to sync: another one has every record written anew.
+  const target: InfoTarget = {
+    device: { queue: { writeBuffer() {} } } as unknown as GPUDevice,
+    buffer: {} as GPUBuffer,
+    infoShift: new Uint32Array(1),
+    placement: { baseOfRoot: new Int32Array([0]), packedCount: 2 } as InfoTarget['placement'],
+    measure() {},
+  }
+  const write = (rec: PageRec) => {
+    written.push(rec.url)
+    return { words: new Uint32Array(CLUSTER_INFO_WORDS), classKey: 0, clocks: 0 }
+  }
+  const residency = residencyOf(pages, clusters, write, { target: () => target })
+  pages.forEach((_, i) => clusters.touchPage(i))
+  residency.sync()
+  written.length = 0
+  clusters.rewritePage(1, pages[1])
+  residency.sync()
+  assert.deepEqual(written, ['other'])
+  clusters.touchPage(1)
+  residency.sync()
+  assert.deepEqual([written, clusters.rewritten.size], [['other'], 0])
 })

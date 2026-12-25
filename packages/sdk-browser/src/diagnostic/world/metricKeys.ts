@@ -36,6 +36,7 @@ export const ENGINE_METRIC_KEYS = [
   'voxelStepsMax',
   'lodLevel',
   'frameHeld',
+  'besideAwaited',
   'frameVerdict',
   'frame',
   'image',
