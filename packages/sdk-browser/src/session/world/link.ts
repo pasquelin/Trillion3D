@@ -4,7 +4,7 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { createWorldLights } from './lights.ts'
 import { isInstancedNode, isLightNode } from '../../scene/host/graph/kinds.ts'
-import type { createWorldContents } from './contents.ts'
+import type { WorldContents } from './contentsAhead.ts'
 import type { WorldNotice, WorldSceneLink } from './scene.ts'
 import type { Batch } from './batches.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
@@ -12,7 +12,7 @@ import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.t
 import type { WorldNotices } from '../../diagnostic/world/worldNotices.ts'
 
 type Parts = {
-  contents: ReturnType<typeof createWorldContents>
+  contents: WorldContents
   lights: ReturnType<typeof createWorldLights>
   /** Asks the session for a new frame. */
   invalidate: () => void
