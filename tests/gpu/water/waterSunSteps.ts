@@ -14,7 +14,7 @@ import type { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { flatWorld, frame, HELD_LIGHT, imageOf, settled, type World } from '../world/appendProof.ts'
 
-/** Nothing gathered from one image to the next nor moved by the machine's load,: a world draws
+/** Nothing gathered from one image to the next nor moved by the machine's load: a world draws
  *  one image, but for a dozen pixels a display level apart. */
 const PINNED: Parameters<typeof flatWorld>[1] = {
   ...HELD_LIGHT,
