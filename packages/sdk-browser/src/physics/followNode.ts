@@ -14,9 +14,10 @@ import { createMoveFollower } from './nodePose.ts'
  * simulation kept —, hidden, its flags sent again (`flagsOf`); off the scale it was made at, made
  * again at the new one (`bodies.remake`, a refusal handed to `failed`). A compiled model met on
  * the way carries its tiles and declared bodies (`tiles.moved`, `followModel`), and each compiled
- * node a body moves is put where it now stands (`createMoveFollower`). A body no more a direct child
- * of the scene `root` follows nothing: the next reconcile refuses it, once (`misplaced`). Made once a session, the
- * walk and what it hands `followBody` with it: a node posed every frame makes no closure.
+ * node a body moves is put where it now stands (`createMoveFollower`). A body no more a direct
+ * child of the scene `root` follows nothing: the next reconcile refuses it, once (`misplaced`).
+ * Made once a session, the walk and what it hands `followBody` with it: a node posed every frame
+ * makes no closure.
  */
 export function createNodeFollower(
   bodies: Pick<
