@@ -48,6 +48,10 @@ const aim = new Vector3(),
   applied = new Matrix4(),
   at = new Float64Array(4)
 
+/** An `attach` is adding: the pose is told once it is the one kept, never the one between — a body
+ *  told another scale is made again, its speed lost. */
+let attaching = false
+
 /** A node of the scene, as a page writes it: `position`, `rotation`, `quaternion` and `scale` are
  *  live values whose writes land in the engine's transform tree, and reach the world it is in. */
 export class Object3D extends TransformNode {
@@ -314,19 +318,23 @@ export class Object3D extends TransformNode {
     try {
       for (const object of objects) {
         if (object === this) continue
-        const former = object.parent
+        const former = object.parent,
+          given = former && former !== this
         // Every refusal — a ring, a stale node, another root — comes before anything moves.
         super.add(object)
-        if (former && former !== this) {
+        if (given) {
           const left = former._link
-          // The world it left hears it go; one in this same world hears its former parent changed.
+          // The world it left hears it go; one in this same world hears its former parent changed,
+          // and that it moved: it stands under another, its bodies with it.
           if (left !== link) object.traverse((node) => (node._link = null))
+          else if (!attaching) link?.pose(object)
           left?.structure(former)
         }
-        // A node entering the world is read whole again: what it gained while out of it included.
+        // A node entering the world is read whole again: what it gained while out of it included. One
+        // given to another parent of the same world is placed again as it is.
         object.traverse((node) => {
-          if (node._link === link) return
-          node._link = link
+          if (node._link !== link) node._link = link
+          else if (!given) return
           link?.entered?.(node)
         })
       }
@@ -355,7 +363,12 @@ export class Object3D extends TransformNode {
   /** Adds `child` where it stands (`SceneNode.attach`). */
   override attach(child: Object3D) {
     if (child === this) return this
-    super.attach(child)
+    attaching = true
+    try {
+      super.attach(child)
+    } finally {
+      attaching = false
+    }
     readPose(child, this.state.tree)
     return this
   }
