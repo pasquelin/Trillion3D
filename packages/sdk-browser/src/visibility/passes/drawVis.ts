@@ -97,4 +97,6 @@ export function drawVis(
   walking.rt = walking.device = walking.raster = undefined
   if (!walk.complete) bundles.forgetLatest()
   rt.run.gpuDrawCalls += walk.draws
+  // The post pass's draws, which a cut in one pass makes in its first: the frame's signature leaves them out (`sampleWebgpuFrame`).
+  if (rest) rt.run.postDrawCalls += walk.draws
 }

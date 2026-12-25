@@ -175,3 +175,67 @@ test('a mover that casts no shadow, or pins its shadows, keeps no image drawn wh
   write()
   assert.equal(mobility.settling, true, 'it casts again while it moves')
 })
+
+// Mutant: the moves of a shadowless placement counted, red; those of a deformed one (`forced`) or of a slot's followers not, red.
+test('each move of a caster is counted, whatever caches its shadow; a shadowless one’s never', () => {
+  const mobility = createShadowMobility()
+  const origin = new Float64Array(16)
+  mobility.ensure(2, () => origin)
+  mobility.writeRoots(() => {}, { castFlags: (rank) => (rank ? 0 : MOBILITY_SHADOWLESS) })
+  mobility.move(0, origin, true)
+  assert.equal(mobility.casterMoves, 0, 'it casts no shadow')
+  mobility.move(1, origin)
+  assert.equal(mobility.casterMoves, 0, 'posed where it stands')
+  mobility.move(1, origin, true)
+  mobility.invalidate(1)
+  mobility.follow(1, 0)
+  mobility.moveLead(0, [1])
+  assert.equal(mobility.casterMoves, 3)
+})
+
+// Mutants, each red: a pinned caster's moves counted with the others; not counted at all; those of a slot whose followers are all pinned counted
+// with the others.
+test('the moves of a caster pinned to the static cache are counted apart, and it stays out of the dynamic layer', () => {
+  const mobility = createShadowMobility()
+  const origin = new Float64Array(16)
+  mobility.ensure(2, () => origin)
+  const cast = [MOBILITY_CACHE_STATIC, MOBILITY_CACHE_STATIC]
+  const write = () => mobility.writeRoots(() => {}, { castFlags: (rank) => cast[rank] })
+  write()
+  assert.equal(mobility.invalidate(0), false)
+  mobility.move(0, origin, true)
+  mobility.follow(0, 0)
+  mobility.follow(1, 0)
+  mobility.moveLead(0, [0, 1])
+  assert.deepEqual([mobility.casterMoves, mobility.pinnedMoves], [0, 3])
+  cast[1] = 0
+  mobility.touch(1)
+  write()
+  mobility.moveLead(0, [0, 1])
+  assert.deepEqual([mobility.casterMoves, mobility.pinnedMoves], [1, 3], 'one is free')
+})
+
+// Mutants, each red: a slot's move always counted; the slot weighed once and for ever (`unweighSlot` doing nothing).
+test('a parent slot counts its moves while one of its followers casts a shadow, and only then', () => {
+  const mobility = createShadowMobility()
+  mobility.ensure(3, () => new Float64Array(16))
+  const cast = [MOBILITY_SHADOWLESS, MOBILITY_SHADOWLESS, 0]
+  const write = () => mobility.writeRoots(() => {}, { castFlags: (rank) => cast[rank] })
+  write()
+  mobility.follow(0, 0)
+  mobility.follow(1, 0)
+  const counted = (ranks: number[]) => {
+    const before = mobility.casterMoves
+    mobility.moveLead(0, ranks)
+    return mobility.casterMoves - before
+  }
+  assert.equal(counted([0, 1]), 0, 'no follower casts a shadow')
+  cast[1] = 0
+  mobility.touch(1)
+  write()
+  assert.equal(counted([0, 1]), 1, 'one casts again')
+  mobility.follow(1, -1)
+  assert.equal(counted([0]), 0, 'it left')
+  mobility.follow(2, 0)
+  assert.equal(counted([0, 2]), 1, 'another came')
+})
