@@ -456,27 +456,23 @@ function weigh(h: DynamicResolution, f: Fraction, b: number, m: Model, size: num
   suggest(h, f, m, b, reach)
 }
 
-/** The time the pixels of a budget of `budgetMs` ms are fitted to beside a fixed part of `fixed`: the
- *  budget less its `headroom`, a share of it. A fixed part that nears it, or passes it, eats that
- *  headroom: the frames are shown at the budget's cadence at any scale, which then keeps for its
- *  pixels the time the headroom frees beyond the times' `noise` about the model, ms²
- *  (`NOISE_MARGIN` standard deviations), up to the budget less that noise, rather than sinking lower
- *  for nothing. */
-export function headedTarget(fixed: number, budgetMs: number, headroom: number, noise: number) {
-  const kept = budgetMs - NOISE_MARGIN * Math.sqrt(noise),
-    headed = budgetMs * (1 - headroom)
-  return clampLowWins(fixed + kept - headed, headed, kept)
-}
-
 /** The fraction the newest `reach` entries of budget `b` suggest on its record `m` (`weigh`), into
- *  `h.weighed[0]`: the most there is where the fixed part alone is at or over the target
- *  (`headedTarget`). With
+ *  `h.weighed[0]`: left as it is where the fixed part alone is at or over the target. The target is
+ *  the budget less its headroom; a fixed part that nears it, or passes it, eats that headroom: the
+ *  frames are shown at the budget's cadence at any scale, which then keeps for its pixels the time
+ *  the headroom frees beyond the times' noise about the model (`NOISE_MARGIN` standard deviations),
+ *  up to the budget less that noise, rather than sinking lower for nothing. With
  *  no fixed part each frame suggests its own fraction (`weigh`); with one, the model's (`modelled`). */
 function suggest(h: DynamicResolution, f: Fraction, m: Model, b: number, reach: number) {
   const fixed = m.quadratic ? h.cost.fixedMs : 0,
     decay = f.rules.dynamicResolutionFrameWeightExponent,
     base = b * h.capacity,
-    target = headedTarget(fixed, m.budgetMs, m.headroom, h.noise)
+    // The time the budget keeps free of the times' noise about the model, and the headroom's target.
+    kept = m.budgetMs - NOISE_MARGIN * Math.sqrt(h.noise),
+    headed = m.budgetMs * (1 - m.headroom),
+    // Where the fixed part nears it, the headroom's target leaves the pixels no more time than the
+    // headroom itself frees beyond the noise, up to the time kept.
+    target = clampLowWins(fixed + kept - headed, headed, kept)
   // The fixed part alone at or over what the budget keeps: no scale meets it, and fewer pixels buy no
   // time — the most there is (a named budget no aim relaxes; else the aim slows first, `scaleAim.ts`).
   if (target <= fixed) {
