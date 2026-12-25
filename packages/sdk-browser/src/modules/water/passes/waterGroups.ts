@@ -11,6 +11,7 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { viewProj } from '../../../frame/backend/helpers.ts'
+import { taaRenderJitter } from '../../../post/taa/frame.ts'
 import { writeDepthRow } from '../../../camera/depthRow.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import {
@@ -174,6 +175,7 @@ export function waterIdsGroup(
   return group
 }
 
+const drawnJitter: [number, number] = [0, 0]
 const invertTo = new Float64Array(16)
 /** Writes a culling's range at word `at`: its two ends and whether it is on. */
 function putRange(words: Float32Array, at: number, begin: number, end: number, on: boolean) {
@@ -285,6 +287,9 @@ export function writeWaterParams(
   const down = length3(viewProj[1]!, viewProj[5]!, viewProj[9]!)
   words[WATER_AT.refraction + 2] = 2 / (down * downInCopy)
   words[WATER_AT.refraction + 3] = waterPlaced(rt, targets)
+  const jitter = taaRenderJitter(rt, drawnJitter)
+  words[WATER_AT.jitter] = jitter[0]
+  words[WATER_AT.jitter + 1] = -jitter[1]
   putStrands(words, rt.gpu.hair?.depthRect)
   ints[WATER_AT.tiles] = ceilDiv(width, WATER_TILE_PIXELS)
   ints[WATER_AT.tiles + 1] = ceilDiv(height, WATER_TILE_PIXELS)

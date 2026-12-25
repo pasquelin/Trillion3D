@@ -25,11 +25,13 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  var uv1=uv0;
  var moved=pixel;
  var toward=-V;
+ var beside=vec2f(0.0);
  if(r.w>0.5&&r.y<0.0&&V.y>0.0&&below>0.0&&pixel.depth<WATER_NO_BED){
   let met=waterMet(WaterEye(in.position.xy,uv0,size,in.view,V,surfaceDepth,slope,straight),waterBentRay(V,r,ior),pixel);
   moved=met.behind;
   uv1=uv0+met.offset;
   toward=met.toward;
+  beside=met.beside;
  }
  let useMoved=any(moved.weights!=vec4f(0.0));
  let behindDepth=select(pixel.depth,moved.depth,useMoved);
@@ -68,7 +70,9 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  }
  if(useMoved){pixel=moved;}
  let bed=waterBedColor(behindUv,pixel,sole);
- out.place=bed.place;
+ // Beside what hides the bed, the pixels of a row all read the one place at its edge: a shift of the pixel along that row shows the same. The
+ // image's own shift is taken out along it, or each column of the display would keep the images shifted its way, and stand apart from the next.
+ out.place=bed.place+beside*(select(0.0,dot(beside,water.jitter.xy),water.refraction.w==1.0)-dot(beside,bed.place));
  out.luminance=visibility*(scattered+passed*(bed.color*toLight/uni.preExposure*scaleBehind));
  out.toScene=transmittance;
  out.toSceneToLight=transmittance*toLight;

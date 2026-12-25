@@ -87,7 +87,8 @@ export const WATER_REFLECTION_CODE = {
  * image from one place it reads to the next, a share of the view's height (`x`), and the most places it reads (`y`);
  * the metres a texel of the copy covers a metre from the eye, at any depth in an orthographic view (`z`), what is told of the bed: 1 read at the nearest texel
  * and its place told, 2 that it is shown alone (`w`, `waterPlaced`); `strands` the pixels
- * (`xy` to `zw`, none where the end lies before the start) in which hair strands wrote the scene's depth after its pyramid was built, which bounds nothing there.
+ * (`xy` to `zw`, none where the end lies before the start) in which hair strands wrote the scene's depth after its pyramid was built, which bounds nothing there;
+ * `jitter` how far right and down the image is shifted, in its pixels (`xy`).
  */
 const FIELDS = [
   ['inverseViewProjection', 'mat4x4f'],
@@ -103,6 +104,7 @@ const FIELDS = [
   ['filters', 'vec4u'],
   ['refraction', 'vec4f'],
   ['strands', 'vec4f'],
+  ['jitter', 'vec4f'],
   ...RIPPLE_FIELDS,
 ] as const
 const WATER_LAYOUT = fieldLayout('WaterParams', FIELDS)

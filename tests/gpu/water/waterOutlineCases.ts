@@ -90,6 +90,27 @@ export const PLATES: readonly {
   },
 ]
 
+/** Where the ray the water bends aims at bed that a plate hides, in display pixels of an image whose first row is the top one: the columns, then
+ *  the rows. Beside the plate the bed next to it stands for it, a band along each side; behind it, the bed back along the ray, the fold. */
+export const HIDDEN: Record<string, readonly [number, number, number, number]> = {
+  'rock, left band': [252, 270, 185, 240],
+  'rock, right band': [368, 385, 190, 300],
+  'rock, fold': [272, 365, 190, 240],
+  'board, left band': [396, 412, 10, 75],
+  'board, right band': [522, 545, 20, 120],
+  'board, fold': [412, 520, 15, 75],
+}
+
+/** The pixels of a box of `HIDDEN`, by index in an image whose first row is the bottom one. */
+export function boxOf([left, right, top, bottom]: readonly [number, number, number, number]) {
+  const [width, height] = CANVAS
+  return Array.from(
+    { length: (right - left) * (bottom - top) },
+    (_, k) =>
+      (height - 1 - top - Math.floor(k / (right - left))) * width + left + (k % (right - left)),
+  )
+}
+
 export const SIDES = ['left', 'right', 'top', 'bottom'] as const
 type SideName = (typeof SIDES)[number]
 

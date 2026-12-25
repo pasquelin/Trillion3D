@@ -78,6 +78,10 @@ the scene. Layers drawn smaller than the image cost four times theirs. The answe
 What is laid on the lit image itself after the water is unknown to the pass: the layers composed before a depth of field, those drawn by
 rays, the hair strands. An image that lays one makes the next image's water read between four texels, no place told (`laidOverWater`).
 
+Beside what hides the bed the bent ray aims at, the bed next to it stands for it (`waterBeside`): the pixels of a row across the ray all
+read one place. A shift of the pixel along that row changes nothing, so the place told takes the image's own shift out along it
+(`WaterParams.jitter`): else each column of the display keeps the images shifted its way, and the bed stands in teeth. No read is added.
+
 The water asks for that form and that pass, which compile off the frame; before they land, and in every other image, the read is between
 four texels. With `thinWaterRefractionDownsample: 2` the read is between four texels too, and the water says that it shows its bed
 (`waterPlaced` gives 2): the update then keeps the history of a pixel no sample falls on. A scene without this water compiles and runs the
