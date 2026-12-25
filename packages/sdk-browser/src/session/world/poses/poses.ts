@@ -163,7 +163,7 @@ function comparisons(state: PoseState) {
     standsToDrawn: (node: Object3D, seat: Seat | undefined, chain: boolean) =>
       standsToDrawn(state, node, seat, chain),
     placementsWritten: (node: Object3D) => placementsWritten(state, node),
-    pieceWritten: (node: Object3D) => pieceWritten(state, node),
+    pieceWritten: (model: Object3D, back?: Object3D) => pieceWritten(state, model, back),
     /** `node` is back, `before` its children at the last take: composed over others, or its
      *  world no more the one they were linked at, it is written whole and linked again. */
     regrouped(node: Object3D, before: readonly Object3D[] | undefined) {
