@@ -8,6 +8,8 @@ import type { PageRec } from '../geometry/selection/types.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
 import { rig } from './distanceField/frameRig.fixture.ts'
 import { landed } from './meshLight.fixture.ts'
+import { landMeshLight } from './meshLight.ts'
+import type { MeshLight } from './meshFiles.ts'
 
 /** The rig's world of `count` placements, every other one of mesh 1, one page each mesh. */
 function world(count: number, fields: 'one' | 'both') {
@@ -92,4 +94,23 @@ test('an image after the one that placed them reads no root again', async () => 
   asked.now = 0
   await image()
   assert.equal(asked.now, still)
+})
+
+test('files that land while a capture draws its images light the first image after it', async () => {
+  const { rt, image, both, placed, settled } = world(6, 'one')
+  await settled()
+  Object.assign(rt, { capture: { capturing: true } })
+  let stale: MeshLight | undefined = { fields: both, imprints: [] }
+  const take = () => [stale, (stale = undefined)][0]
+  Object.assign(rt, { signal: new AbortController().signal })
+  Object.assign(rt.context, { meshFiles: { take } })
+  for (let k = 0; k < 3; k++) {
+    landMeshLight(rt)
+    await image()
+    assert.equal(placed().length, 3, 'every image of the capture is lit alike')
+  }
+  rt.capture.capturing = false
+  landMeshLight(rt)
+  await image()
+  assert.equal(placed().length, 6)
 })

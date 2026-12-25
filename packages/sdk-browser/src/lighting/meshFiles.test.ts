@@ -150,9 +150,11 @@ test('a mip refused once its cache lights the scene takes that cache’s light a
   const read = () => Promise.reject(new Error('a corrupt mip'))
   await land(3, light(3, undefined, [{ read }]))
   const [, lit] = shown.at(-1)!.fields
-  assert.equal((await lit.mips[0].read!()).bricks.length, 0)
-  await lit.mips[0].read!()
+  const [first, again] = [lit.mips[0].read!(), lit.mips[0].read!()]
+  await new Promise(setImmediate)
   image()
+  assert.equal((await first).bricks.length, 0)
+  await again
   assert.deepEqual(said, ['the mesh fields and imprints of cache-3/: Error: a corrupt mip'])
   assert.deepEqual(shown.map(ranks), [[0, 3], [0]])
   engine.abort()
@@ -176,6 +178,8 @@ test('two mips under way as their cache goes, the first refused, the other after
   await land(3, light(3, undefined, [{ read: () => one.promise }, { read: () => two.promise }]))
   const reading = shown.at(-1)!.fields[1].mips.map((mip) => mip.read!())
   one.reject(new Error('a corrupt mip'))
+  await new Promise(setImmediate)
+  image()
   await reading[0]
   follow(0)
   assert.equal(signals[0].aborted, false, 'its first read ended long ago')
@@ -188,9 +192,37 @@ test('two mips under way as their cache goes, the first refused, the other after
 test('a mip refused of the cache the session opened on takes its light away as any other’s', async () => {
   const read = () => Promise.reject(new Error('a corrupt mip'))
   const { opening, said, shown, image } = followed(0, light(0, undefined, [{ read }]))
-  assert.equal((await opening.fields[0].mips[0].read!()).bricks.length, 0)
+  const mip = opening.fields[0].mips[0].read!()
+  await new Promise(setImmediate)
   image()
+  assert.equal((await mip).bricks.length, 0)
   assert.deepEqual([shown.map(ranks), said.length], [[[]], 1])
+})
+
+test('a mip refused is not there for the images drawn before the scene lets its field go', async () => {
+  const { follow, land, shown, image } = followed(0)
+  follow(0, 3)
+  const read = () => Promise.reject(new Error('a corrupt mip'))
+  await land(3, light(3, undefined, [{ read }]))
+  let answered = false
+  const mip = shown.at(-1)!.fields[1].mips[0].read!().then(() => (answered = true))
+  await new Promise(setImmediate)
+  assert.equal(answered, false, 'a capture draws on, its light unmoved')
+  image()
+  await mip
+  assert.deepEqual(ranks(shown.at(-1)), [0])
+})
+
+test('a cache read twice, its first record without light, still lights the far world', async () => {
+  const lent = { base: 'one/' } as MeshFile
+  const files = createMeshFiles([{ ...lent, offset: 0 }, NONE], {
+    read: async () => light(1, 5),
+    refused: () => {},
+  })
+  const both = [0, 1].map((offset) => ({ ...lent, offset }))
+  files.follow(both)
+  await new Promise(setImmediate)
+  assert.deepEqual(ranks(files.take('one/')), [1, 5])
 })
 
 test('200 caches come and go: nothing of them is held', async () => {

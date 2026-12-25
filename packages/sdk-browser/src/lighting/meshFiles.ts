@@ -45,7 +45,7 @@ export async function readMeshLight(
  *  what it brings the scene: nothing before, nor once a mip of it was lost. */
 type Followed = { base: string; stop: AbortController; landed?: boolean; light?: MeshLight }
 
-/** What a mip that could not be read answers: its field is let go before any image reads it. */
+/** What a mip that could not be read answers, once the scene let its field go. */
 const NO_BRICKS: DistanceFieldMipData = {
   indirection: new Uint32Array(0),
   bricks: new Uint8Array(0),
@@ -53,12 +53,15 @@ const NO_BRICKS: DistanceFieldMipData = {
 
 /** `field`, a finer mip of which that cannot be read once it lights the scene is told to `lost`
  *  rather than thrown in the image that waits for it: a session never stops on a model's light. */
-const guarded = (field: MeshField, lost: (error: unknown) => void): MeshField => ({
+const guarded = (
+  field: MeshField,
+  lost: (error: unknown) => Promise<DistanceFieldMipData>,
+): MeshField => ({
   ...field,
   mips: field.mips.map((mip) => {
     const { read } = mip
     if (!read) return mip
-    return { ...mip, read: () => read().catch((error) => (lost(error), NO_BRICKS)) }
+    return { ...mip, read: () => read().catch(lost) }
   }),
 })
 
@@ -68,7 +71,7 @@ const brings = (light: MeshLight | undefined) => !!(light?.fields.length || ligh
  *  cache at `world`: its cells alone light the scene, whatever order the files landed in. */
 function all(held: ReadonlyMap<number, Followed>, world: string | undefined): MeshLight {
   const caches = [...held.values()],
-    far = caches.find(({ base }) => base === world)
+    far = caches.find(({ base, light }) => brings(light) && base === world)
   const drawn = <T extends MeshField | MeshImprints>(of: (light: MeshLight) => readonly T[]) =>
     caches.flatMap((cache) => {
       const list = cache.light ? of(cache.light) : []
@@ -84,13 +87,15 @@ type Reader = {
 }
 
 /** The caches a session holds by rank, and the engine that draws them: its close, how it is asked an
- *  image; whether what they bring moved since the last `take`, and the world DAG drawn then. */
+ *  image; whether what they bring moved since the last `take`, the world DAG drawn then, and who
+ *  waits for the next one. */
 type State = Reader & {
   held: Map<number, Followed>
   closed?: AbortSignal
   changed: () => void
   stale: boolean
   drawn?: string
+  waiting: (() => void)[]
 }
 
 const moved = (state: State) => {
@@ -103,12 +108,16 @@ const say = (state: State, { base }: Followed, error: unknown) =>
 
 /** `entry`, held at `offset`, brings `light` from now on, until a mip of it is refused. */
 function land(state: State, offset: number, entry: Followed, light: MeshLight) {
-  const lost = (error: unknown) => {
+  const lost = async (error: unknown) => {
     if (state.closed?.aborted) throw error
-    if (state.held.get(offset) !== entry || !entry.light) return
-    entry.light = undefined
-    say(state, entry, error)
-    moved(state)
+    if (state.held.get(offset) === entry && entry.light) {
+      entry.light = undefined
+      say(state, entry, error)
+      moved(state)
+    }
+    // Until the scene lets the field go, images may still ask for its mips: this one is not there.
+    if (state.stale) await new Promise<void>((taken) => state.waiting.push(taken))
+    return NO_BRICKS
   }
   entry.landed = true
   entry.light = { ...light, fields: light.fields.map((field) => guarded(field, lost)) }
@@ -143,7 +152,7 @@ export function createMeshFiles(
   reader: Reader,
 ) {
   const held = new Map<number, Followed>()
-  const state: State = { ...reader, held, changed: () => {}, stale: true }
+  const state: State = { ...reader, held, changed: () => {}, stale: true, waiting: [] }
   const [{ base, offset }, light] = opened,
     first: Followed = { base, stop: new AbortController() }
   held.set(offset, first)
@@ -170,6 +179,7 @@ export function createMeshFiles(
       if (!state.stale && world === state.drawn) return undefined
       state.stale = false
       state.drawn = world
+      for (const taken of state.waiting.splice(0)) taken()
       return all(held, world)
     },
     /** The caches held, read or being read. */
