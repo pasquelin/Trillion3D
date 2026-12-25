@@ -94,6 +94,12 @@ function heldMovingOf() {
   }
 }
 
+/** A stand-in for each of `cells` at each of `worlds`, whose order is their instance: numbered in the order of the list. */
+const standInsOf = (worlds: readonly WorldRoot[], cells: readonly MeshField[]) =>
+  worlds.flatMap((at, instance) =>
+    cells.map((field, cell) => standIn(at, instance, field, instance * cells.length + cell)),
+  )
+
 /**
  * The stand-ins for the cells whose fields are `fields` (those flagged `hlodCell`; the others are
  * left alone). `join` returns the cut's roots as they are when there is nothing to place, else a
@@ -103,7 +109,8 @@ function heldMovingOf() {
  * moves) —, its world cells or the actors it draws change, and then it is another list.
  */
 export function createHlodObjects(fields: readonly MeshField[]) {
-  const cells = fields.filter((field) => field.hlodCell)
+  const cellsOf = (of: readonly MeshField[]) => of.filter((field) => field.hlodCell)
+  let cells = cellsOf(fields)
   let joined: readonly TrackedRoot[] = []
   let source: readonly TrackedRoot[] | undefined
   let length = -1,
@@ -124,7 +131,15 @@ export function createHlodObjects(fields: readonly MeshField[]) {
   return {
     movingOf: heldMovingOf(),
     /** How many HLOD cells have a field. */
-    count: cells.length,
+    get count() {
+      return cells.length
+    },
+    /** The cells whose fields are `fields` from the next `join` on. */
+    setFields(fields: readonly MeshField[]) {
+      cells = cellsOf(fields)
+      ;[joined, worlds, standIns] = [[], [], []]
+      source = cut = undefined
+    },
     join(
       roots: readonly TrackedRoot[],
       world: HlodDraws | undefined,
@@ -137,13 +152,8 @@ export function createHlodObjects(fields: readonly MeshField[]) {
         length = roots.length
         rootsAt = index
         cut = world
-        worlds = []
-        roots.forEach((root, rank) => {
-          if (isWorldRoot(root)) worlds.push({ root, rank })
-        })
-        standIns = worlds.flatMap((at, instance) =>
-          cells.map((field, cell) => standIn(at, instance, field, instance * cells.length + cell)),
-        )
+        worlds = roots.flatMap((root, rank) => (isWorldRoot(root) ? { root, rank } : []))
+        standIns = standInsOf(worlds, cells)
         placed = new Uint8Array(standIns.length)
       }
       for (let at = 0; at < standIns.length; at++) {
