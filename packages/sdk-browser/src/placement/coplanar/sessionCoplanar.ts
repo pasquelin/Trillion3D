@@ -120,9 +120,8 @@ function createSessionCoplanar(rt: WebgpuPagesRuntime) {
     },
     /** Placement `rank` moved, shown or hidden, or its order changed. */
     looked: (rank: number) => layers.move(rank),
-    followPlaced: () => (placed = followPlaced(rt, layers, placed)),
     /** The roots the session holds now looked at: those that joined it take their serials in rank order; the roots laid
-     *  again from none, every one. */
+     *  again from none, every one; then the placements placed again since (`followPlaced`). */
     layOut(count: number) {
       if (count < known) {
         layers = createCoplanarLayers(sourceOf(rt))
@@ -133,6 +132,7 @@ function createSessionCoplanar(rt: WebgpuPagesRuntime) {
         ownLayer(rank)
       }
       known = count
+      placed = followPlaced(rt, layers, placed)
     },
   }
 }
@@ -150,7 +150,6 @@ const said = new WeakSet<object>()
 export function flushCoplanarLayers(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const coplanar = (rt.vis.coplanar ??= createSessionCoplanar(rt))
   coplanar.layOut(rt.layout.selectionRoots.length)
-  coplanar.followPlaced()
   if (coplanar.layers.pending) {
     const { placementInfo } = rt.layout.clusters
     const done = coplanar.layers.flush((rank) => placementInfo.mark(rank), coplanar.compiled)
