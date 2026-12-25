@@ -92,7 +92,12 @@ export interface TransmitPipelines {
   distortionChain(): readonly PreparedPipeline<unknown>[]
   readonly applyEmpty: GPUBindGroup
   distortionGroup(view: GPUBuffer, depth: GPUTextureView): GPUBindGroup
-  applyGroup(view: GPUBuffer, offsets: GPUTextureView, scene: GPUTextureView): GPUBindGroup
+  applyGroup(
+    view: GPUBuffer,
+    offsets: GPUTextureView,
+    scene: GPUTextureView,
+    place: GPUTextureView,
+  ): GPUBindGroup
   precompile(reached: {
     responsive: boolean
     refracts: boolean
@@ -114,6 +119,7 @@ export const DISTORTION_BINDINGS = {
   offsets: 12,
   scene: 13,
   sampler: 14,
+  place: 15,
 } as const
 
 /** Whether `device` was granted dual-source blending (`requestExplorerDevice`): a transmissive
