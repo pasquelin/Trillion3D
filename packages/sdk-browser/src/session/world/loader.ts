@@ -1,5 +1,5 @@
 import type { CompiledInPage, LoadOptions } from './scene.ts'
-import { placeModel, watchPlacement, type LoadedModel } from './models/loadedModel.ts'
+import { placeModel, whenReleased, type LoadedModel } from './models/loadedModel.ts'
 import type { ModelReading } from './models/modelLoad.ts'
 import { families } from '../host/families.ts'
 import { answerModelInstances } from './models/modelInstances.ts'
@@ -239,8 +239,8 @@ function heldModels(
           scope: scope === 'full' ? 'full' : 'progressive',
         })
         folder.models++
-        // Destroyed, it stands no more; told whatever the worlds owe it, it owes nothing itself.
-        watchPlacement(model, () => (folder.models--, settle(files, folder), false))
+        // Destroyed, its world may draw it, and read its files, till what replaces it draws.
+        whenReleased(model, () => (folder.models--, settle(files, folder)))
         return model
       } finally {
         folder.loads--
