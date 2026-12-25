@@ -97,6 +97,8 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   does not go away from it (`reflectionPaneTrace`): a floor the ray runs along is near, the wall the
   pane stands on is not, at any angle. Where the mesh's field cannot tell (a brush shorter than a
   voxel, a surface half a voxel to a voxel off, a byte of the field), the ray may be left to the field.
+  A ray whose stretch misses the box of every listed mesh, or leaves it, is told so by the boxes
+  alone (`reflectionPaneMayNear`): the compaction does not list it, and no field is read for it.
   A mesh's surface is marched from where the ray came near it, and no other mesh's. Any other ray, or
   a surface behind too far, leaves it to the field from where the screen left it.
   Without it a transparent surface reflects, along mirror direction, view probes' probe cache

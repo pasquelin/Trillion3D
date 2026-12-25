@@ -22,6 +22,7 @@ for (const compaction of ['native', 'polyfill'] as const) {
   test(`the reflection program with the meshes' fields stage (${compaction}) declares what it uses`, () => {
     const code = reflectionTraceShader(false, false, 'none', WORD_LIGHT_FORMAT, compaction)
     assert.match(code, /fn compactReflectionMeshes\(/)
+    assert.match(code, /fn compactPaneMeshes\(/)
     assert.match(code, /fn traceReflectionMeshes\(/)
     valid(code)
   })
@@ -107,7 +108,8 @@ test('the panes’ stage of an image runs the front kernels over the opaque surf
   await pipelinesSettled(device)
   const run = stage({})!
   assert.ok(run)
-  assert.equal(run.compact.group, opaque.compact.group)
+  // The panes' compaction reads the meshes' boxes: the group of the trace, of the same grid.
+  assert.equal(run.compact.group, opaque.trace.group)
   assert.equal(run.trace.group, opaque.trace.group)
   assert.notEqual(run.trace.pipeline, opaque.trace.pipeline)
   assert.notEqual(run.trace.list, opaque.trace.list)
