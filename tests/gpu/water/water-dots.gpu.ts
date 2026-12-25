@@ -72,7 +72,7 @@ test('the bed under rippled water is drawn with no more dots than the dry one, a
     const pages = stonesOf().length * (water === 'swum' ? 1 : 2)
     assert.ok(there >= pages, `${water}: every stone is there: ${there}`)
   }
-  const [, still] = images as [Dotted, Dotted]
+  const still = images[1]!
   // The two drawn at the display's own size are told, held to nothing: how near the bound any upscaled image could come.
   for (const { water, wet, dry } of images.filter(({ scale }) => scale < 1))
     assert.ok(
