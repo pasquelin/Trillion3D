@@ -10,8 +10,9 @@ export const FIELD = 50
 export const COVERAGE_SIZE = [960, 540] as const
 
 /** The water's cases, by the share of the view its surface covers: `out` is the whole view's water, behind the camera; `none` the floor of
- *  the measure, no water in the scene. */
-export const CASES = { none: 0, sixteenth: 1 / 16, quarter: 1 / 4, whole: 1, out: 0 } as const
+ *  the measure, no water in the scene. Played in this order: `none` stands before `out`, as a water in view swapped at once for one out of
+ *  it leaves the translucent light volume running. */
+export const CASES = { sixteenth: 1 / 16, quarter: 1 / 4, whole: 1, none: 0, out: 0 } as const
 export type Case = keyof typeof CASES
 
 /** How far behind the camera the water of `out` lies, in metres. */

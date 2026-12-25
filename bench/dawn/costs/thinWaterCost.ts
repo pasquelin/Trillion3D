@@ -9,6 +9,7 @@ import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { loadPage, runOnDawn } from '../../../tests/kit/device/onDawn.ts'
+import { WATER_PASS as WATER } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import type { run, TimedImage } from '../../../tests/gpu/water/thinWaterCostPage.ts'
 
 type Taken = Pick<Awaited<ReturnType<typeof run>>['taken'][number], 'name' | 'images'>
@@ -43,7 +44,11 @@ export const calmest = (values: readonly number[]) =>
 export const IMAGE = 'whole image',
   UNNAMED = 'no pass'
 
-/** The calmest time of each pass in each case, 0 where the case's images run it not, with the whole image and its unnamed part. */
+/** The end of the row of a pass's whole span, where the device runs part of it beside a pass submitted before. */
+export const SPAN = ' (span)'
+
+/** The calmest time of each pass in each case, 0 where the case's images run it not, with the whole image and its unnamed part. A water
+ *  pass has a second row, its span: the device may run it whole beside another, which leaves it no share of the image. */
 export function costTable(taken: readonly Taken[]) {
   const cases = [...new Set(taken.map(({ name }) => name))],
     imagesOf = (name: Taken['name']) =>
@@ -58,7 +63,10 @@ export function costTable(taken: readonly Taken[]) {
     )
   }
   row(IMAGE, ({ imageMs }) => imageMs)
-  for (const label of labels) row(label, ({ passes }) => passes[label] ?? 0)
+  for (const label of labels) {
+    row(label, ({ passes }) => passes[label] ?? 0)
+    if (label.startsWith(WATER)) row(label + SPAN, ({ spans }) => spans[label] ?? 0)
+  }
   row(
     UNNAMED,
     ({ imageMs, passes }) => imageMs - Object.values(passes).reduce((sum, ms) => sum + ms, 0),

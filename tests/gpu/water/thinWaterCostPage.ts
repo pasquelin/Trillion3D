@@ -9,6 +9,7 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import type { Material } from '../../../packages/sdk-core/src/world/material/material.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import {
+  drawnFromIn,
   lastFrameOf,
   readySessionOf,
   sessionOf,
@@ -117,23 +118,31 @@ export function openPool(size: Size, settings: WorldSettings = {}) {
     world.scene.add(light.directional({ intensity: 3, position: [4, 9, 3], castShadow: true }))
     return furnish(world)
   })
+  let left: typeof shown
   const show = (name: Case, worn: Material = paint, carried: WaterSurface | null = waves) => {
-    if (shown) world.scene.remove(shown)
+    left = shown
+    if (left) world.scene.remove(left)
     shown = name === 'none' ? undefined : sheet(name, worn, carried)
     if (shown) world.scene.add(shown)
   }
-  return { world, canvas, waves, ready, show, close }
+  /** Whether the image draws the water last shown and no more the one before: a sheet lands images after it joins the scene, more of them
+   *  on a busy machine, and the one it takes the place of may be drawn till then. */
+  const landed = () =>
+    (!shown || !!drawnFromIn(world, shown)) && !(left && drawnFromIn(world, left))
+  return { world, canvas, waves, ready, show, landed, close }
 }
 export type Pool = ReturnType<typeof openPool>
 
-/** One timed image: its number, the time its submissions cover, and each pass's own share of it by label. */
+/** One timed image: the time its submissions cover, each pass's own share of it by label, and each pass's whole span. A pass the device
+ *  runs beside one submitted before it has no share of its own: its span alone tells it ran. */
 export interface TimedImage {
   imageMs: number
   passes: Record<string, number>
+  spans: Record<string, number>
 }
 
-/** Draws `count` images of the pool, `every` run before each, and answers those the GPU timed. The waves move at each: none is held. */
-export async function timedImages(pool: Pool, count: number, every?: () => void) {
+/** Draws `count` images of the pool and answers those the GPU timed. The waves move at each: none is held. */
+export async function timedImages(pool: Pool, count: number) {
   const { world, waves } = pool,
     device = () => (lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined),
     from = Number(lastFrameOf(world)?.frame ?? 0),
@@ -141,28 +150,31 @@ export async function timedImages(pool: Pool, count: number, every?: () => void)
   let last = from
   for (let k = 0; k < count; k++) {
     waves.setTime(waves.time + 1 / 60)
-    every?.()
     const metrics = await settleBy(device, () => (world.render(), lastFrameOf(world)), 0)
     await device()?.queue.onSubmittedWorkDone()
     const sample = metrics?.gpuPassMs
     if (!sample || sample.frame <= last || typeof metrics.gpuFrameMs !== 'number') continue
     last = sample.frame
-    const passes: Record<string, number> = {}
-    for (const pass of sample.passes)
-      passes[pass.name] = (passes[pass.name] ?? 0) + (pass.ownMs ?? 0)
-    images.push({ imageMs: metrics.gpuFrameMs, passes })
+    const image: TimedImage = { imageMs: metrics.gpuFrameMs, passes: {}, spans: {} }
+    for (const { name, ownMs = 0, gpuMs } of sample.passes) {
+      image.passes[name] = (image.passes[name] ?? 0) + ownMs
+      image.spans[name] = (image.spans[name] ?? 0) + (gpuMs ?? 0)
+    }
+    images.push(image)
   }
   return images
 }
 
-/** Draws the pool until its whole water does, every program of it compiled. */
-export async function warmed(pool: Pool, drawnPass: string) {
+/** Draws the pool until the water last shown is the one drawn, with every page of it; with `pass`, until an image runs it too, its
+ *  programs compiled. */
+export async function landing(pool: Pool, pass?: string) {
   for (let wait = 0; wait < 1200; wait++) {
     const images = await timedImages(pool, 4)
-    if (images.some(({ passes }) => drawnPass in passes)) return
+    if (pool.landed() && (!pass || images.some(({ passes }) => pass in passes)))
+      return pool.world.awaitPages()
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
-  throw new Error(`${drawnPass} was never drawn`)
+  throw new Error(`the water shown never landed${pass ? `, or ${pass} never ran` : ''}`)
 }
 
 export interface CostOptions {
@@ -182,10 +194,11 @@ export async function run({ size, rounds, warmup, images }: CostOptions) {
     const time = await pool.world.diagnostic.time.open({ every: 1, drawStill: true })
     const taken: { round: number; name: Case; images: TimedImage[] }[] = []
     pool.show('whole')
-    await warmed(pool, WATER_CAUSTICS_PASS)
+    await landing(pool, WATER_CAUSTICS_PASS)
     for (let round = 0; round < rounds; round++)
       for (const name of Object.keys(CASES) as Case[]) {
         pool.show(name)
+        await landing(pool)
         await timedImages(pool, warmup)
         taken.push({ round, name, images: await timedImages(pool, images) })
       }
