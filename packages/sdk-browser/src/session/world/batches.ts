@@ -103,6 +103,7 @@ const newBatchState = (
 ): BatchState => ({
   ...{ touched, wear, ranks, refused: refused ?? (() => {}), landed: landed ?? (() => {}) },
   hidden: hidden ?? (() => {}),
+  rowChanges: 0,
   released: released ?? (() => {}),
   ...{
     refusals: new Set(),
@@ -162,6 +163,10 @@ export function createWorldBatches(
       /** Whether a batch the session holds lost its last wearer. */
       get emptied() {
         return state.emptied.size > 0
+      },
+      /** Rows taken, freed or reallocated so far (`SceneLink.seatEpoch`). */
+      get rowChanges() {
+        return state.rowChanges
       },
       /** Whether a mesh moves to a row that does not draw yet, drawn meanwhile from the one it holds. */
       get moving() {
@@ -320,7 +325,7 @@ function fit(
     const seat = seatIn(state, mesh, batch)
     if (seat.row >= 0) continue
     seat.row = takeRows(batch, mesh)
-    own(mesh, seat)
+    own(state, mesh, seat)
     if (state.seats.get(mesh) === seat) seated?.(mesh)
     else state.hidden(mesh, seat)
   }
