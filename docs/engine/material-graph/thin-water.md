@@ -14,15 +14,18 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
 2. scene linear depth (metres along the view, `writeDepthRow`: orthographic views too) at `thinWaterRefractionDownsample` (`passes/waterPassWgsl.ts`);
 3. 8 by 8 pixel tiles holding water, marked then listed in Z-order (`passes/waterTileWgsl.ts`);
 4. scene colour, for listed tiles alone where the refraction mask limits what is read;
-5. refraction mask (`fsWaterMask`: distance, Fresnel and depth cullings, packed with a water flag);
+5. refraction mask (`fsWaterMask`: distance, Fresnel and depth cullings, packed with a water flag), where a
+   culling holds a range (`waterMasks`): no target is made for it else;
 6. shading (`fsWater`, no blend): forward lights split into diffuse share under the base material's
    coverage and specular share, ambient, `waterVolume` (on the bilateral read of the copy's depth, at the pixel, then where the refracted ray meets the scene, `waterMet`; sun = forward directional light), fog;
    writes water normal, roughness, reflectance and flag beside (reflectance and flag as the bytes of
    an integer target, `rgba8uint`, `waterSpecularBytes`: the shading's five targets hold in WebGPU's
    default 32 colour bytes a sample);
 7. water velocity (`waterVelocity`, `csWaterIds`);
-8. where `thinWaterShadersSupportPagedShadowFiltering` holds, sun kept apart (`waterSunSplit`: written
-   to a fifth target, in-scattering too);
+8. where a filter lays a shadow on it (`waterKeepsSun`), sun kept apart: the walk of the lights leaves it out
+   of its sum (`declaredLightingApart`, `sunApart`), lit once, and the shading writes it to a fifth target,
+   in-scattering too. No other image has that target, nor the pipelines that write it, compiled when a
+   filter first asks and the sun lit with the water meanwhile;
 9. where `thinWaterPagedShadowFiltering` is on, sun shadow (`encodeSunShadow`, input `water` of
    `waterSunProjection.ts`, then `fsWaterSunShadow` multiplies the separated sun by the forward
    sun's mask layer, `Zero, Src`);
