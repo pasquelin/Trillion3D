@@ -10,13 +10,34 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { watchDevices } from '../../kit/device/deviceWatch.ts'
+import { canvasImage } from '../../kit/device/patternImage.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
 import { inTurn } from '../../kit/turns.ts'
 import type { World } from '../world/appendProof.ts'
-import { CANVAS, EYE, FOV, LOOK_DOWN, PLATES, type Bed, type Paint } from './waterOutlineCases.ts'
+import {
+  boxOf,
+  CANVAS,
+  dotsIn,
+  EYE,
+  FOV,
+  HIDDEN,
+  LENS,
+  LOOK_DOWN,
+  PLATES,
+  RIPPLES,
+  ROLL,
+  type Bed,
+  type Paint,
+} from './waterOutlineCases.ts'
+import { rippledWater, STEP } from './waterDotsPage.ts'
 import { flat, shown, waterMaterial } from './waterTargetSizePage.ts'
 
 const DEPTH = 0.5
+/** The images read under ripples, and how many are drawn between two. */
+const READS = 12
+const APART = 4
+/** The images a history fills in before the first one is read. */
+const SETTLE = 54
 /** The images drawn once the first one shows the scene: the plates and the programs land, then the history fills. */
 const IMAGES = 240
 /** How long a busy machine has to open a world. */
@@ -44,28 +65,64 @@ function laid(world: World, bed: Bed) {
   world.thinWater = { thinWaterReflection: 'disabled' }
   world.scene.add(light.directional({ intensity: 2, position: [6, 6, 0] }))
   world.scene.add(flat(12, 12, [0, 0, 0], grey(0.2)))
-  if (bed === 'striped')
+  if (bed !== 'plain')
     for (let i = 0; i < STRIPES.count; i++) {
       const x = (i - STRIPES.count / 2) * STRIPES.apart
       const stripe = flat(STRIPES.wide, 6, [x, 0.005, 0], grey(0.6))
       stripe.rotation.z = 0.4
       world.scene.add(stripe)
     }
-  world.scene.add(flat(10, 10, [0, DEPTH, 0], waterMaterial([0, 0, 0], 1.33)))
+  const ripples = bed === 'rippled' ? rippledWater(RIPPLES) : undefined
+  const surface = ripples?.surface ?? waterMaterial([0, 0, 0], 1.33)
+  world.scene.add(flat(10, 10, [0, DEPTH, 0], surface))
   const [down, ahead] = [Math.sin(LOOK_DOWN), Math.cos(LOOK_DOWN)]
-  for (const { away, at, side, lean, color, paint: as } of PLATES) {
-    const plate = object.mesh(geometry.plane(side, side), paint(color, as))
+  const clear = { color: [1, 1, 1], metalness: 0, roughness: 0, transmission: 1 } as const
+  const glass = material.meshPhysical({ ...clear, ior: LENS.ior })
+  const plates = PLATES.map((plate) => ({
+    ...plate,
+    turn: 0,
+    worn: paint(plate.color, plate.paint),
+  }))
+  for (const { away, at, side, lean, turn, worn } of [
+    ...plates,
+    { ...LENS, lean: 0, worn: glass },
+  ]) {
+    const plate = object.mesh(geometry.plane(side, side), worn)
     plate.position.set(
       at[0],
       EYE[1] - away * down + at[1] * ahead,
       EYE[2] - away * ahead - at[1] * down,
     )
-    plate.rotation.set(-LOOK_DOWN, 0, lean)
+    plate.rotation.set(-LOOK_DOWN, turn, lean)
     world.scene.add(plate)
   }
   world.camera = camera.perspective({ fov: FOV })
   world.camera.position.set(...EYE)
   world.camera.lookAt(0, 0, 0)
+  if (bed === 'rolled') world.camera.rotateZ(ROLL)
+  return ripples?.graph
+}
+
+/** What the zones of `HIDDEN` show over the images `drawImage` draws: the places that alternate, and a pixel's change an image, the mean of
+ *  `READS` of them. */
+async function followed(world: World, drawImage: () => Promise<void>) {
+  const zones = Object.entries(HIDDEN).map(([name, box]) => ({ name, pixels: boxOf(box) }))
+  const sums = zones.map(({ name }) => ({ name, dots: 0, change: 0 }))
+  for (let read = 0; read < READS; read++) {
+    for (let n = 0; n < APART; n++) await drawImage()
+    const before = await canvasImage(world)
+    await drawImage()
+    const after = await canvasImage(world)
+    zones.forEach(({ pixels }, k) => {
+      const moved = pixels.reduce(
+        (sum, i) => sum + Math.abs(after[i * 4 + 1]! - before[i * 4 + 1]!),
+        0,
+      )
+      sums[k]!.dots += dotsIn(after, pixels) / READS
+      sums[k]!.change += moved / pixels.length / READS
+    })
+  }
+  return sums
 }
 
 export async function run() {
@@ -74,19 +131,43 @@ export async function run() {
     { bed: 'plain', scale: 0.5 },
     { bed: 'plain', scale: 1 },
     { bed: 'striped', scale: 0.5 },
+    { bed: 'striped', scale: 1 },
+    { bed: 'rolled', scale: 0.5 },
+    { bed: 'rippled', scale: 0.5 },
+    { bed: 'rippled', scale: 1 },
   ] as const
   return {
     images: await inTurn(worlds, async ({ bed, scale }) => {
+      let zones: Awaited<ReturnType<typeof followed>> | undefined
       const told = await shown(bed, CANVAS, scale, watch, async (world) => {
-        laid(world, bed)
-        const refused = performance.now() + OPENS_WITHIN_MS
-        for (let n = 0; n < IMAGES; n += lastFrameOf(world)?.residentPages ? 1 : 0) {
-          if (!n && performance.now() > refused) throw new Error('the world never opened')
+        const ripples = laid(world, bed)
+        let time = 0
+        const drawImage = async () => {
           await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
+          ripples?.set('clock', time++ * STEP)
           world.render()
         }
+        // None is presented before the programs land.
+        const canvas = world.canvas.getContext('webgpu') as unknown as { current: unknown }
+        const presented = () => !!canvas.current
+        const refused = performance.now() + OPENS_WITHIN_MS
+        for (let n = 0; n < IMAGES; n += lastFrameOf(world)?.residentPages && presented() ? 1 : 0) {
+          if (!n && performance.now() > refused) {
+            const pages = lastFrameOf(world)?.residentPages
+            throw new Error(
+              `the world never opened: ${time} images, ${pages} pages, ${presented()}`,
+            )
+          }
+          await drawImage()
+        }
+        if (ripples) {
+          // Told again from the start: every scale and every play shows the same ripples.
+          time = 0
+          for (let n = 0; n < SETTLE; n++) await drawImage()
+          zones = await followed(world, drawImage)
+        }
       })
-      return { ...told, bed, scale }
+      return { ...told, bed, scale, zones }
     }),
   }
 }
