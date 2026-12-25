@@ -1,14 +1,10 @@
+import { followFiles } from './modelJoinFiles.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { EngineSceneUpdates, PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
 import type { MeshFile } from '../../../lighting/meshFiles.ts'
 import type { PartitionCells } from '../../../geometry/partition/cells.ts'
 import type { WorldRootsHold } from '../../../geometry/hlod/worldRoots.ts'
-import {
-  modelPartitions,
-  modelsStanding,
-  type LoadedModel,
-  type ModelRecord,
-} from './loadedModel.ts'
+import { modelPartitions, type LoadedModel, type ModelRecord } from './loadedModel.ts'
 import { createModelFates } from './modelFates.ts'
 import type { WorldModels } from './models.ts'
 import type { createWorldPoses } from '../poses/poses.ts'
@@ -66,8 +62,8 @@ export type JoinContext = {
    *  their rows. Held weakly: a record no model holds any more is let go. */
   primed: WeakSet<ModelRecord>
   /** The caches whose meshes' fields and imprints the session follows, by the record they are of
-   *  (`PlacementGrowth.followMeshFiles`). */
-  files: Map<ModelRecord, MeshFile>
+   *  (`PlacementGrowth.followMeshFiles`); none before the session is told a first time. */
+  files?: Map<ModelRecord, MeshFile>
   /** How many sessions opened: what a join knows the session it primed for by. */
   openings: number
   models: WorldModels
@@ -134,7 +130,7 @@ export function createModelJoins(inputs: Inputs) {
       held.clear()
       records.clear()
       ctx.primed = new WeakSet()
-      ctx.files.clear()
+      ctx.files = undefined
       ctx.openings++
       for (const model of members) {
         held.set(model, { state: 'shown' })
@@ -220,7 +216,6 @@ function joinContext({ scene, models, poses, refused }: Inputs): JoinContext {
     held,
     records,
     primed: new WeakSet(),
-    files: new Map(),
     openings: 0,
     models,
     refused,
@@ -236,24 +231,6 @@ function joinContext({ scene, models, poses, refused }: Inputs): JoinContext {
     },
   }
   return ctx
-}
-
-/** Tells `session` whose meshes' fields and imprints the scene reads, where that changed: each
- *  record the scene holds a placement of, until none of its placements stands — one the scene lost
- *  keeps them, as it keeps its place. A joining model's are read beside its pages. */
-function followFiles(ctx: JoinContext, members: ReadonlySet<LoadedModel>, session: ModelSession) {
-  const { files, models } = ctx
-  if (!session.followMeshFiles) return
-  let changed = false
-  for (const record of files.keys()) if (!modelsStanding(record)) changed = files.delete(record)
-  for (const model of members) {
-    const { record } = model
-    if (files.has(record)) continue
-    const { metadata, base } = record
-    files.set(record, { metadata, base, offset: models.drawsOf(model).offset })
-    changed = true
-  }
-  if (changed) session.followMeshFiles([...files.values()])
 }
 
 /** `createModelJoins`'s `reconcile`: the models destroyed forgotten, a session running or not;
