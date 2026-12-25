@@ -25,6 +25,7 @@ export const TAA_SHADERS: Record<string, string> = {
   TAA_RESOLVE_PACKED: taaResolveShader(false, 'rg11b10ufloat', { validity: 'r8unorm' }),
   TAA_RESOLVE_HALF: taaResolveShader(false, 'rgba16float', { half: true }),
   TAA_RESOLVE_HALF_FILTERED: taaResolveShader(true, 'rgba16float', { half: true }),
+  TAA_RESOLVE_PLACED: taaResolveShader(false, 'rgba16float', { placed: true }),
   TAA_RESOLVE_VIEWED: taaResolveShader(false, 'rgba16float', { half: true, viewed: true }),
   TAA_RESOLVE_F16_VIEWED_WAVE: taaResolveShader(true, 'rg11b10ufloat', {
     validity: 'r8unorm',

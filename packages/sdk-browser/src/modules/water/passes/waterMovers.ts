@@ -25,7 +25,7 @@ const LABEL = 'Trillion3D water movers'
 const PASS: GPUComputePassDescriptor = { label: WATER_VELOCITY_PASS }
 
 /** Each texel's vector where its surface moves by itself, else 0. */
-const waterMoversWgsl = () =>
+export const waterMoversWgsl = () =>
   wgslProgram(
     `
 @group(0) @binding(0) var vectors:texture_2d<u32>;
