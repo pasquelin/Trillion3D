@@ -7,6 +7,7 @@ import { RIPPLE_LAYOUT, RIPPLE_TEXTURE } from './ripples/layout.ts'
 import { waterSeparates, waterWanted } from './waterTargets.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
+  WATER_BED_FORMAT,
   WATER_DEPTH_FORMAT,
   WATER_MASK_FORMAT,
   WATER_NORMALS_FORMAT,
@@ -15,7 +16,6 @@ import {
   WATER_SUN_FORMAT,
   WATER_TILE_PIXELS,
 } from './waterLayout.ts'
-import { WATER_BED_FORMAT } from './passes/waterBedMotionWgsl.ts'
 
 /** What the images of the fine ripples weigh, with their levels, and the uniform that says where they lie. */
 const RIPPLE_BYTES = textureBytesOf(RIPPLE_TEXTURE)! + RIPPLE_LAYOUT.words * 4
