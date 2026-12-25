@@ -12,7 +12,8 @@
  * the mesh in its file where a model placed it, then the row — a model's meshes, then its copies
  * or the instances of one mesh, in the order of their rows. A node that holds no number reads its
  * nearest ancestor's; one with none — in the scene before the world listened — takes one when its
- * root is first laid out; a root of neither node nor placer takes one then, and keeps it. One count
+ * root is first laid out; a root of neither node nor placer, which has no coplanar face, holds
+ * none. One count
  * for every world: the numbers only compare, each exact.
  */
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
