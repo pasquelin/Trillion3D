@@ -1,3 +1,4 @@
+import { sameElements } from '../../../../../math/src/matrix/matrixElements.ts'
 import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
@@ -164,9 +165,12 @@ function comparisons(state: PoseState) {
     placementsWritten: (node: Object3D) => placementsWritten(state, node),
     pieceWritten: (node: Object3D) => pieceWritten(state, node),
     /** `node` is back, `before` its children at the last take: composed over others, or its
-     *  children's rows left behind its world, it is written whole and linked again. */
+     *  world no more the one they were linked at, it is written whole and linked again. */
     regrouped(node: Object3D, before: readonly Object3D[] | undefined) {
-      if (composesOwn(node) || (before === node.children && state.linkedAt.has(node))) return
+      if (composesOwn(node) || !state.composed.has(node)) return
+      const at = state.linkedAt.get(node)
+      node.updateWorldMatrix(true, false)
+      if (before === node.children && at && sameElements(at, node.matrixWorld.elements)) return
       restructure(state, node)
     },
   }
