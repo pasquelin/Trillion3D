@@ -108,23 +108,29 @@ function renderScreen(
   setTitle(line, [word(key, 'hint'), shares.join(' · ')].filter(Boolean).join(' '))
 }
 
+/** The summary lines that show a time. */
+type TimeLine = Exclude<SummaryLine, 'screen' | 'bound' | 'still' | 'camera' | 'rotation'>
+
 /** The time of each time line but the saving's, by line. */
-type LineTimes = Readonly<
-  Record<Exclude<SummaryLine, 'screen' | 'bound' | 'toNext' | 'still'>, number | null>
->
+type LineTimes = Readonly<Record<Exclude<TimeLine, 'toNext'>, number | null>>
 
 /** A time line's value: its milliseconds (`times`); the saving that lands an image one refresh
  *  sooner with the rate it buys; none where it was not measured. */
-function timeText(
-  id: Exclude<SummaryLine, 'screen' | 'bound' | 'still'>,
-  s: Summary,
-  times: LineTimes,
-  { labelOf }: PanelWords,
-) {
+function timeText(id: TimeLine, s: Summary, times: LineTimes, { labelOf }: PanelWords) {
   if (id !== 'toNext') return times[id] === null ? null : `${format(times[id], 'ms')} ms`
   if (s.toNextRefreshMs === null) return null
   const rate = s.rateAtNextRefresh === null ? '—' : String(Math.round(s.rateAtNextRefresh))
   return `${format(s.toNextRefreshMs, 'ms')} ms → ${rate} ${labelOf('unit.fps')}`
+}
+
+/** The camera line's value, or its rotation's: x y z, metres to a centimetre, radians to a
+ *  thousandth, the rotation's order said beside when not XYZ; none without a camera. */
+function poseText(id: 'camera' | 'rotation', s: Summary) {
+  const pose = s.camera
+  if (!pose) return null
+  if (id === 'camera') return pose.position.map((v) => v.toFixed(2)).join(' ')
+  const turned = pose.rotation.map((v) => v.toFixed(3)).join(' ')
+  return pose.order === 'XYZ' ? turned : `${turned} ${pose.order}`
 }
 
 /** A clock's step in microseconds, to a tenth. */
@@ -218,6 +224,9 @@ function renderSummary(parts: PanelParts, words: PanelWords, s: Summary, budgetM
         line,
         s.held ? `${word(key, 'hint')} ${word('summary.stillValue', 'hint')}` : word(key, 'hint'),
       )
+    } else if (id === 'camera' || id === 'rotation') {
+      putValue(value, poseText(id, s))
+      setTitle(line, word(key, 'hint'))
     } else if (id === 'bound') {
       // What held the frame: the instrument's own answer (`details.bound`), the Overview's too.
       const { bound } = s.details

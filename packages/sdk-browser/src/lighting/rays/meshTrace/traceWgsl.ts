@@ -7,7 +7,7 @@ import { meshGridCommonWgsl } from './commonWgsl.ts'
 import { CELL_WORDS, MESH_GRID_LISTS_AT } from './layout.ts'
 
 /** The steps a ray takes in one mesh's field at most, and the least step in a share of the volume (1 over 16 a step). */
-const MESH_TRACE_STEPS = 64
+export const MESH_TRACE_STEPS = 64
 const MIN_STEP = 1 / (16 * MESH_TRACE_STEPS)
 
 /** The bindings a ray that traces the meshes takes from `first`: the meshes' fields (six, `meshFieldWgsl`, less their boxes), the
