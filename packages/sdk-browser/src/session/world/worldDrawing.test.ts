@@ -11,6 +11,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { drawingWorld, framed } from './drawingWorld.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 import { fakePage } from './fakePage.fixture.ts'
 import { HIDDEN_RELEASE_MS } from './pageLeave.ts'
 import { sessionOf, worldPartsOf } from './session.ts'
@@ -110,4 +111,22 @@ test('a page left hidden while its world does not draw gives the session back af
   assert.ok(reopened && reopened !== session, 'a session opened again')
   assert.equal(reopened.drawing, false, 'that one does not draw either')
   world.dispose() // while the page it watches is the test's
+})
+
+test('a frame asked while the session opens is waited for however long its threads take', async (t) => {
+  const { world, drawn } = heardWorld(t)
+  const { subtle } = globalThis.crypto
+  const digest = subtle.digest.bind(subtle)
+  // A cut's digest runs on another thread: on a busy machine, the event loop turns a lot meanwhile.
+  const late = t.mock.method(
+    subtle,
+    'digest',
+    async (...args: Parameters<SubtleCrypto['digest']>) => {
+      await turns(1000)
+      return digest(...args)
+    },
+  )
+  await framed(world, drawn)
+  assert.ok(late.mock.callCount() > 0, 'its opening waited on a digest')
+  assert.equal(drawn.length, 1, 'drawn once')
 })
