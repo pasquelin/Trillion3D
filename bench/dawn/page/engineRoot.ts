@@ -65,7 +65,6 @@ export function engineRoot(dir: string | undefined, dirtyOk: boolean): EngineRoo
     const { commit, subject } = JSON.parse(readFileSync(exported, 'utf8')) as EngineRoot
     return { root, commit, subject, dirty: [] }
   }
-  refuseEmpty(root)
   const dirty = git(root, 'status', '--porcelain', '--', 'packages', join('bench', 'kit'))
     .split('\n')
     .filter(Boolean)
@@ -77,6 +76,7 @@ export function engineRoot(dir: string | undefined, dirtyOk: boolean): EngineRoo
         .slice(0, 3)
         .join('; ')}…): measure a commit (--engine <commit>) or a clean checkout, or --dirty`,
     )
+  refuseEmpty(root)
   return {
     root,
     commit: git(root, 'rev-parse', 'HEAD'),
