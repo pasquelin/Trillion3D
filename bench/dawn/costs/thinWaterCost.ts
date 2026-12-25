@@ -1,5 +1,6 @@
 // What thin water costs the WebGPU engine, pass by pass: a rough bed under water, with an object planted in it, the water on a sixteenth,
-// a quarter and the whole of the view, behind the camera, and not there at all, which is the floor. Every pass of every image is timed;
+// a quarter and the whole of the view, behind the camera, and not there at all, which is the floor. Every pass of a timed image is kept;
+// the card times about one image in two, so a round holds about half of `--images`. The ripples' images are made before the first;
 // the page is `tests/gpu/water/thinWaterCostPage.ts`. Two series of the same engine, each a world of its own, say how far to trust it.
 //
 //   node bench/dawn/costs/thinWaterCost.ts [--width 1920] [--height 1080] [--series 2]
@@ -46,8 +47,9 @@ export const IMAGE = 'whole image',
 /** The end of the row of a pass's whole span, where the device runs part of it beside a pass submitted before. */
 export const SPAN = ' (span)'
 
-/** The calmest time of each pass in each case, 0 where the case's images run it not, with the whole image and its unnamed part. A water
- *  pass has a second row, its span: the device may run it whole beside another, which leaves it no share of the image. */
+/** The calmest time of each pass in each case, 0 where a tenth of the case's images or more run it not, with the whole image and its
+ *  unnamed part. A water pass has a second row, its span, as has any pass with a share of 0 where its span is not: the device may run
+ *  it whole beside another, which leaves it no share of the image. */
 export function costTable(taken: readonly Taken[]) {
   const cases = new Map<Taken['name'], TimedImage[]>(),
     labels = new Set<string>(),
@@ -56,6 +58,7 @@ export function costTable(taken: readonly Taken[]) {
     cases.set(name, [...(cases.get(name) ?? []), ...images])
     for (const { passes } of images) for (const label of Object.keys(passes)) labels.add(label)
   }
+  for (const [name, images] of cases) assert.ok(images.length, `${name}: no image was timed`)
   const row = (label: string, time: (image: TimedImage) => number) => {
     table[label] = Object.fromEntries(
       [...cases].map(([name, images]) => [name, calmest(images.map(time))]),
@@ -64,7 +67,11 @@ export function costTable(taken: readonly Taken[]) {
   row(IMAGE, ({ imageMs }) => imageMs)
   for (const label of labels) {
     row(label, ({ passes }) => passes[label] ?? 0)
-    if (label.startsWith(WATER_PASS)) row(label + SPAN, ({ spans }) => spans[label] ?? 0)
+    const span = ({ spans }: TimedImage) => spans[label] ?? 0,
+      hidden = [...cases].some(
+        ([name, images]) => !table[label]![name] && calmest(images.map(span)) > 0,
+      )
+    if (hidden || label.startsWith(WATER_PASS)) row(label + SPAN, span)
   }
   row(UNNAMED, ({ imageMs, passes }) => imageMs - sum(Object.values(passes)))
   return table

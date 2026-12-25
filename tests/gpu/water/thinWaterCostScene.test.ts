@@ -38,3 +38,7 @@ for (const size of SIZES)
       assert.ok(Math.abs(rayShare(side, size) - share) < 0.002, `${share}`)
     }
   })
+
+test('a view too wide for the widest water is refused', () => {
+  assert.throws(() => sideOf(CASES.whole, 2560 / 1080), /wider than the water/)
+})
