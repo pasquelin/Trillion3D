@@ -96,6 +96,18 @@ function placementUpdates(check: () => void, engine: Engine) {
   }
 }
 
+/** The caches of the models a session joins and lets go of while it runs. */
+const cacheJoins = (check: () => void, engine: Engine) => ({
+  /** The caches a joining model's textures come from (`Engine.addTextureCaches`). */
+  addTextureCaches: (caches: Parameters<NonNullable<Engine['addTextureCaches']>>[0]) => (
+    check(),
+    engine.addTextureCaches?.(caches)
+  ),
+  /** The caches whose meshes the scene draws (`Engine.followMeshFiles`): never refused, a session
+   *  closed reads none. */
+  followMeshFiles: (files: readonly MeshFile[]) => engine.followMeshFiles?.(files),
+})
+
 /** The sources a world joins to the session while it runs, and lets go of: a mesh's, a model's,
  *  its world DAG's. */
 function sourceJoins(check: () => void, engine: Engine) {
@@ -145,14 +157,7 @@ function sourceJoins(check: () => void, engine: Engine) {
       ((rows: PlacementRows, row: number) => (check(), engine.sourceSpan!(rows, row))),
     /** The sources whose join landed join the cut now (`Engine.joinLanded`). */
     joinLanded: () => (check(), engine.joinLanded?.()),
-    /** The caches a joining model's textures come from (`Engine.addTextureCaches`). */
-    addTextureCaches: (caches: Parameters<NonNullable<Engine['addTextureCaches']>>[0]) => (
-      check(),
-      engine.addTextureCaches?.(caches)
-    ),
-    /** The caches whose meshes the scene draws (`Engine.followMeshFiles`): never refused, a session
-     *  closed reads none. */
-    followMeshFiles: (files: readonly MeshFile[]) => engine.followMeshFiles?.(files),
+    ...cacheJoins(check, engine),
     /** The world DAG a model joined with is drawn from now on (`Engine.addWorldRoots`). */
     addWorldRoots: (roots: Parameters<NonNullable<Engine['addWorldRoots']>>[0]) => (
       check(),

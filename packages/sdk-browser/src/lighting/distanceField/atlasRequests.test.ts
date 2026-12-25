@@ -82,7 +82,7 @@ test('200 meshes come and go with their finer mips: the atlas grows no deeper th
     refinedAt(atlas, [1, joined, 2])
     refinedAt(atlas)
     assert.equal(atlas.assets[joined]!.mips.length, 2)
-    taken.add(String(atlas.assets[joined]!.mips.flatMap(({ blocks }) => blocks)))
+    taken.add(String(atlas.assets[joined]!.mips.flatMap(({ blocks }) => blocks).sort()))
     atlas.release(joined)
     refinedAt(atlas)
     assert.equal(atlas.blocks.used, used)

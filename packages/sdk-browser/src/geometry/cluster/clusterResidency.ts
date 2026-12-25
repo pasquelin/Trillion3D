@@ -149,7 +149,7 @@ const ensure = (
 ) => {
   const { clusters } = r
   const held = r.slotOf.get(n) - 1
-  const rewritten = clusters.rewritten.size > 0 && clusters.rewritten.has(rec)
+  const rewritten = clusters.rewritten.has(rec)
   if (held === offset && r.epochOf.get(n) === clusters.infoEpoch && !rewritten) return
   const written = r.write(rec, offset)
   // A row moved in its slot, or written at another epoch, while its dither runs keeps its stamp,
@@ -342,7 +342,6 @@ const syncRecords = (r: Records) => {
   r.epochHeld = clusters.infoEpoch
   r.stage!.flush(target.measure)
   clusters.clearTouched()
-  if (clusters.rewritten.size) clusters.rewritten.clear()
   return true
 }
 
