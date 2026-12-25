@@ -213,15 +213,15 @@ export class SceneNode {
       })
   }
 
-  /** Runs `leave`, which takes children off this node: their places close in one pass. */
-  protected leaveTogether(leave: () => void) {
+  /** Runs `leave`, which takes children off `parent`: their places close in one pass. */
+  protected static leaveTogether(parent: SceneNode, leave: () => void) {
     const outer = leaving
     outer?.closedList()
-    leaving = this
+    leaving = parent
     try {
       leave()
     } finally {
-      this.closedList()
+      parent.closedList()
       leaving = outer
     }
   }

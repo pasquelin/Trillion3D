@@ -27,9 +27,14 @@ function family(count: number) {
     child.name = `${i}`
     return child
   })
-  parent.add(...children)
+  for (const child of children) parent.add(child)
   return { parent, children }
 }
+
+/** `gone` taken off in one call, as a page writes it. */
+const removeAll = (parent: Object3D, gone: Object3D[]) =>
+  // eslint-disable-next-line no-restricted-syntax -- the call under test, of 2,000 children at most
+  parent.remove(...gone)
 
 const names = (parent: Object3D) => parent.children.map(({ name }) => name)
 
@@ -55,7 +60,7 @@ test('the list entries read as children leave in one call grow as their number',
     for (const count of [500, 1000, 2000]) {
       const { parent, children } = family(count)
       const gone = ranks(count).map((rank) => children[rank])
-      const reads = entriesRead(parent, () => parent.remove(...gone))
+      const reads = entriesRead(parent, () => removeAll(parent, gone))
       assert.ok(reads <= 3 * count, `${order}: ${reads} entries read for ${count} children`)
       assert.deepEqual(names(parent), [])
     }
@@ -87,7 +92,7 @@ test('the children that stay keep their order, whichever leave and however', () 
       const { parent, children } = family(60)
       const gone = ranks(60).filter((rank) => rank % 3 !== 1)
       const leaving = gone.map((rank) => children[rank])
-      if (together) parent.remove(...leaving)
+      if (together) removeAll(parent, leaving)
       else leaving.forEach((child) => parent.remove(child))
       const stay = children.filter((_, rank) => rank % 3 === 1)
       assert.deepEqual(

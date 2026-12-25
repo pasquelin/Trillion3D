@@ -338,7 +338,7 @@ export class Object3D extends TransformNode {
   /** Takes children off this node; its world hears it, a refusal on the way or not. */
   override remove(...objects: Object3D[]) {
     try {
-      if (objects.length > 1) this.leaveTogether(() => this.takeOff(objects))
+      if (objects.length > 1) Object3D.leaveTogether(this, () => this.takeOff(objects))
       else this.takeOff(objects)
     } finally {
       this._link?.structure(this)
