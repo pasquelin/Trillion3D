@@ -73,12 +73,14 @@ const heightFogBody = (fogSphere: boolean, behindWater: boolean, mist = false) =
 /** The fog of a pixel: the light it scatters toward the eye and, in the alpha, the transmittance of the
  *  way; a pixel the fog leaves is discarded. */
 export const fogOverText = `
+// Whether nothing was drawn on the pixel: no surface, nor the thin water shaded since (\`view.reflection.z\`), which leaves its depth alone.
+fn fogBare(flag:u32,coord:vec2i)->bool{return flag==0u&&(view.reflection.z==0.0||textureLoad(depth,coord,0)<=0.0);}
 fn fogOverPixel(pixel:vec4f)->vec4f{
  let coord=vec2i(pixel.xy);
  let surfaceFlag=textureLoad(words,coord,${SURFACE_WORDS.flags},0).r;let flag=surfaceFlag&${SURFACE_MODEL_MASK}u;
  let eye=view.display.yzw;
  var over=vec4f(0.0,0.0,0.0,1.0);
- if(flag==0u){
+ if(fogBare(flag,coord)){
   // A pixel no surface drew: the sky's where an atmosphere is shown, else the background's where the
   // fog shows over it; the raw output of a diagnostic view leaves it empty.
   if(view.viewport.z!=0.0){discard;}
@@ -91,7 +93,7 @@ fn fogOverPixel(pixel:vec4f)->vec4f{
  }else{
   if(flag==${AS_IS_FLAG}u||(surfaceFlag&${FOG_FREE_SURFACE_FLAG}u)!=0u){discard;}
   // A view of one lighting term shows it unfogged.
-  if(view.views.x!=0.0&&pixelTileClass(surfaceFlag)!=0u){discard;}
+  if(view.views.x!=0.0&&(flag==0u||pixelTileClass(surfaceFlag)!=0u)){discard;}
   over=fogOpaque(worldAt(pixel.xy,textureLoad(depth,coord,0)),eye,pixel.xy);
  }
  return over;
@@ -114,7 +116,7 @@ const loadingMistText = `
 fn loadingMistAt(pixel:vec4f)->f32{
  let coord=vec2i(pixel.xy);
  let flag=textureLoad(words,coord,${SURFACE_WORDS.flags},0).r&${SURFACE_MODEL_MASK}u;
- if(flag==0u){return 0.0;}
+ if(fogBare(flag,coord)){return 0.0;}
  let m=directLights.fogView[${FOG_VIEW_SLOT.mist}];
  let d=length(worldAt(pixel.xy,textureLoad(depth,coord,0))-view.display.yzw);
  return m.z*clamp((d-m.x)/max(m.y-m.x,1e-3),0.0,1.0);

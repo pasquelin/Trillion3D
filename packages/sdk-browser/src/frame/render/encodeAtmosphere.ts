@@ -254,8 +254,12 @@ export function encodeSky(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
 
 /** The haze marched on the opaque surfaces, over the lit image after the sky (`aerialFastOnOpaque`
  *  off; nothing otherwise, nor where the atmosphere is not drawn in the view): each pixel a surface
- *  drew is hazed up to its depth. */
-export function encodeOpaqueHaze(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
+ *  drew is hazed up to its depth, and each the thin water was shaded on where `water` says it was. */
+export function encodeOpaqueHaze(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  water: boolean,
+) {
   const { gpu } = rt,
     flags = gpu.surfaces?.views()[FLAGS_VIEW]
   if (
@@ -276,5 +280,6 @@ export function encodeOpaqueHaze(rt: WebgpuPagesRuntime, encoder: GPUCommandEnco
     width,
     height,
     mapsOf(rt).noise,
+    water,
   )
 }

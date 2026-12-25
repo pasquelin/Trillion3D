@@ -252,6 +252,8 @@ function viewSetters(state: LightingState, view: DeferredView) {
     setProjection: view.writeProjection,
     /** The look of the light a surface reflects (`writeReflectionLook`). */
     setReflectionLook: view.writeReflectionLook,
+    /** What the thin water asks of the fog (`writeWaterLaid`). */
+    setWaterLaid: view.writeWaterLaid,
   }
 }
 
