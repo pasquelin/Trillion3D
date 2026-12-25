@@ -104,10 +104,12 @@ export function encodeClusterMeasure(rt: WebgpuPagesRuntime, encoder: GPUCommand
   const { vis, run, gpu } = rt,
     cut = run.gpuSelection
   if (!vis.clusterMeasure?.pending || !cut || !gpu.cache || !vis.concatPos) return
-  vis.clusterMeasure.encode(encoder, {
+  const measured = vis.clusterMeasure.encode(encoder, {
     indices: gpu.cache.buffer,
     positions: vis.concatPos,
     info: cut.info,
     edges: cut.edges,
   })
+  // The cluster cull reads the edges: a cut that stood on the ones before stands no more.
+  if (measured) cut.measured?.()
 }

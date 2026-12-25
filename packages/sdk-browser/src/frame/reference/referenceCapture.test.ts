@@ -115,6 +115,12 @@ test('a frame drawn only for a clock that stands holds the view; a frame drawn f
   const forced = session(99, (frame) => (frame >= 2 ? { drawnBecause: 'forced' } : {}))
   await referenceCapture(modeOf(), forced.inputs)()
   assert.equal(forced.frames(), 2 + 4)
+  // Mutant, either way the view holds: a view beside still awaited for its light not waited for, red.
+  for (const drawnBecause of ['forced', null] as const) {
+    const beside = session(1, (frame) => ({ drawnBecause, besideAwaited: frame < 3 }))
+    await referenceCapture(modeOf(), beside.inputs)()
+    assert.equal(beside.frames(), 3 + 4, `${drawnBecause}: held once none is awaited beside`)
+  }
   const loading = session(99)
   await assert.rejects(referenceCapture(modeOf(), loading.inputs)(), {
     code: 'REFERENCE_NOT_HELD',
