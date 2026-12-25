@@ -126,9 +126,21 @@ ${ripples ? WATER_RIPPLED_TEXT : ''} if((flags&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){re
  let held=holdoutPrimitive(in);
 `
 
-/** What the water graph adds to the volume: its scattering, absorption and refraction. */
+/** The refraction index the water graph wires. */
+const WATER_GRAPH_REFRACTION_WGSL = `  if((g.graph.flags&${GRAPH_FLAG.refraction}u)!=0u){graphIor=g.graph.refraction;}
+`
+
+/** What lies behind the water (`waterBed`), looked for ahead of every light, where a volume is lit: the lit image, its lighting view and the
+ *  indirect light's. */
+const waterBedText = (o: StageOptions) => ` var bed=WATER_NO_READ;
+ if(!unlit&&!held&&coverage<1.0&&(lightView==0u||lightView==${LIT_VIEW.lighting}u||lightView==${LIT_VIEW.indirectDiffuse}u)){
+  var graphIor=0.0;
+${o.graphs ? WATER_GRAPH_REFRACTION_WGSL : ''}  bed=waterBed(in,surfaceDepth,slope,s.N,V,${o.graphs ? 's.specular' : '0.5'},graphIor);
+ }
+`
+
+/** What the water graph adds to the volume: its scattering and absorption. */
 const WATER_GRAPH_VOLUME_WGSL = ` if((g.graph.flags&${GRAPH_FLAG.water}u)!=0u){scatter=g.graph.scatter;absorb=g.graph.absorb;phaseG=g.graph.phaseG;colorScale=g.graph.colorScale;}
-  if((g.graph.flags&${GRAPH_FLAG.refraction}u)!=0u){graphIor=g.graph.refraction;}
 `
 
 /** The water's volume (`waterVolume`) under its surface, lit by the sun `sun` and the ambient light, its sun kept apart where `separate` says,
@@ -139,8 +151,8 @@ const waterVolumeText = (
   separate: string,
 ) => `  let ambient=indirect+environmentIrradiance(s.N);
   let fresnel=environmentBrdf(f0,envBrdfF90(f0),s.rough,max(0.0,dot(s.N,V)));
-  var scatter=vec3f(0.0);var absorb=vec3f(0.0);var phaseG=0.0;var colorScale=vec3f(1.0);var graphIor=0.0;
-${o.graphs ? WATER_GRAPH_VOLUME_WGSL : ''}  let volume=waterVolume(in,surfaceDepth,slope,s.N,V,${o.graphs ? 's.specular' : '0.5'},graphIor,scatter,absorb,phaseG,colorScale,${sun},ambient,fresnel,1.0-coverage,${separate});
+  var scatter=vec3f(0.0);var absorb=vec3f(0.0);var phaseG=0.0;var colorScale=vec3f(1.0);
+${o.graphs ? WATER_GRAPH_VOLUME_WGSL : ''}  let volume=waterVolume(bed,scatter,absorb,phaseG,colorScale,${sun},ambient,fresnel,1.0-coverage,${separate});
 `
 
 /** The statements every lit section of the water's fragment opens with: its surface model, the stage's prologue, its shadow marks. */
@@ -292,6 +304,7 @@ const waterStage = (o: StageOptions, exclusion: boolean, ripples: boolean, pyram
       waterKeepsText(exclusion) +
       WATER_LIGHT_HELPERS_TEXT +
       waterFragmentHeadText(ripples) +
+      waterBedText(o) +
       waterViewText(o) +
       waterLitWgsl(o) +
       waterFragmentTailWgsl(o.shade) +

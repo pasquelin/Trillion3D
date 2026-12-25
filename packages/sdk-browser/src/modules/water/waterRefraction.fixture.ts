@@ -180,9 +180,10 @@ export function seen(shot: Shot) {
     waterDepth = {},
     waterColor = {}
   let shown: number[] = []
-  const { waterVolume } = shaderRun<{
+  const { waterBed, waterVolume } = shaderRun<{
+    waterBed: (...args: unknown[]) => unknown
     waterVolume: (...args: unknown[]) => { depth: number; luminance: number[] }
-  }>(WATER_VOLUME_WGSL(true), ['waterVolume'], {
+  }>(WATER_VOLUME_WGSL(true), ['waterBed', 'waterVolume'], {
     uni: {
       viewProj: new Mat([...viewProj]),
       clipW: [3, 7, 11, 15].map((i) => viewProj[i]!),
@@ -249,7 +250,7 @@ export function seen(shot: Shot) {
     light = { illuminance: none, toward: N, shadow: 1, color: none },
     pixel = { position: [...at.map((c, i) => c * size[i]!), 0.5, 1], view: P }
   const out = waterVolume(
-    ...[pixel, depthOf(P), slope, N, toEye, 0.5, ior],
+    waterBed(pixel, depthOf(P), slope, N, toEye, 0.5, ior),
     ...[none, none, 0, [1, 1, 1], light, none, Array(3).fill(shot.fresnel ?? 0), 1, false],
   )
   const read = shown.map((c, i) => (c / scene[2 + i]! - SHIFT) / scene[i]!)

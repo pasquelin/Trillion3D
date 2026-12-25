@@ -6,15 +6,16 @@ import { WATER_WAY_WGSL } from './waterWayWgsl.ts'
 
 const WATER_VOLUME_TEXT = `struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
 struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,}
-fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,graphIor:f32,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec3f,sun:WaterSun,ambient:vec3f,fresnel:vec3f,visibility:f32,separate:bool)->WaterVolume{
- var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0));
- if(visibility<=0.0){return out;}
+// What lies behind the water where the bent ray \`bent\` meets it (\`waterRefract\`): its colour, the water's way to it and its fall under the surface, in centimetres,
+// and how far the pixel lies from the shore, 0 to 1.
+struct WaterBed{color:vec3f,way:f32,bent:vec4f,fall:f32,shore:f32,}
+const WATER_NO_READ=WaterBed(vec3f(0.0),0.0,vec4f(0.0),0.0,0.0);
+fn waterBed(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,graphIor:f32)->WaterBed{
  let size=uni.viewport;
  let ior=select(waterIor(0.08*specular),graphIor,graphIor>0.0);
  let uv0=clamp(in.position.xy/size,water.bounds.xy,water.bounds.zw);
  let pixel=waterBehind(uv0,surfaceDepth,slope);
  let below=pixel.depth-surfaceDepth;
- out.shore=saturate(below*WATER_CM*0.02);
  // A wave's normal that turns its back to the eye above the water is brought to the plane the eye sees edge on,
  // a hair on its side: on the plane itself the refraction would take either side.
  let away=min(dot(V,N)-1e-4,0.0)*select(0.0,1.0,V.y>0.0);
@@ -39,18 +40,24 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  // The water's path along the way to what was read: the eye's own where the moved read found nothing.
  let onward=select(straight,max(dot(water.depthRow.xyz,normalize(toward)),WATER_SLANT),useMoved);
  let volumeDepth=max(0.0,behindDepth-surfaceDepth)/onward*WATER_CM;
- let extinction=scatter+absorb;
- let scaleBehind=mix(vec3f(1.0),colorScale,saturate(volumeDepth*0.02));
- let extinctionSafe=max(extinction,vec3f(1e-5));
- var phaseValue=0.0;
- if(r.w>0.5){phaseValue=waterPhase(phaseG,dot(sun.toward*-1.0,r.xyz));}
  let behind=waterWorldAt(behindUv*size,size,behindDepth);
  let fall=max(0.0,(in.view.y-behind.y)*WATER_CM);
- let toLight=exp(-fall*extinction);
- let behindLuminance=waterBehindColor(behindUv,behindWeights)*toLight/uni.preExposure;
+ return WaterBed(waterBehindColor(behindUv,behindWeights),volumeDepth,r,fall,saturate(below*WATER_CM*0.02));
+}
+fn waterVolume(bed:WaterBed,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec3f,sun:WaterSun,ambient:vec3f,fresnel:vec3f,visibility:f32,separate:bool)->WaterVolume{
+ var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0));
+ if(visibility<=0.0){return out;}
+ out.shore=bed.shore;
+ let extinction=scatter+absorb;
+ let scaleBehind=mix(vec3f(1.0),colorScale,saturate(bed.way*0.02));
+ let extinctionSafe=max(extinction,vec3f(1e-5));
+ var phaseValue=0.0;
+ if(bed.bent.w>0.5){phaseValue=waterPhase(phaseG,dot(sun.toward*-1.0,bed.bent.xyz));}
+ let toLight=exp(-bed.fall*extinction);
+ let behindLuminance=bed.color*toLight/uni.preExposure;
  let sunScattered=phaseValue*sun.illuminance;
  let ambientScattered=ambient*(0.25*INVERSE_PI);
- let optical=extinction*volumeDepth;
+ let optical=extinction*bed.way;
  let transmittance=exp(-optical);
  let sunTerm=sunScattered*sun.shadow;
  let incoming=ambientScattered+select(sunTerm,vec3f(0.0),separate);
@@ -64,7 +71,7 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  out.toSceneToLight=transmittance*toLight;
  // The sun's in-scattering kept apart (the separated sun), faded by the Fresnel and the visibility as the rest is.
  out.sunLuminance=select(vec3f(0.0),sunTerm*share*(vec3f(1.0)-fresnel)*visibility,separate);
- out.depth=volumeDepth;
+ out.depth=bed.way;
  return out;
 }
 `
@@ -75,8 +82,9 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  * Depths are metres in the world, centimetres in the law (`WATER_CM`): the coefficients are per
  * centimetre.
  *
- * `waterVolume` takes the surface's point and normal, its depth and the slope of it across the pixel,
- * its specular (the refraction's index follows from its reflectance, or the graph's own), the
+ * `waterBed` takes the surface's point and normal, its depth and the slope of it across the pixel and its specular (the
+ * refraction's index follows from its reflectance, or the graph's own), and finds what lies behind. The fragment asks it before it lights
+ * anything: a card keeps what is alive across that search out of its registers. `waterVolume` takes the bed found, the
  * volume's scattering and absorption coefficients, the phase function's anisotropy and the colour
  * scale of what lies behind, the sun (`WaterSun`: its illuminance, its direction toward it and its
  * shadow), the ambient illuminance, the surface's environment reflectance `fresnel` and the
