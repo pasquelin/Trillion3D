@@ -300,7 +300,7 @@ fn reflectionMeshHandover(listed:f32)->f32{return min(listed*0.01,reflectionFar(
 fn reflectionPaneWanted(entry:vec2u)->bool{
  let g=vec2u(entry.x&0xffffu,entry.x>>16u);
  let coord=vec2i(reflectionPickedPixel(g));
- let P=reflectingPointAt(REFLECTION_LAYER,coord).P;
+ let P=surfacePointAt(REFLECTION_LAYER,coord);
  let pane=reflectionPaneCell(P,coord,bitcast<f32>(entry.y));
  if(pane.listed<0.0||pane.cell>=msdf.limits.y){return false;}
  let R=reflectionStoredRay(vec2i(g)).ray.R;

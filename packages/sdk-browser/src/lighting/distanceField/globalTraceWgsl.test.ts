@@ -104,6 +104,21 @@ test('a dithered ray is stopped by a flagged page only where the noise lets it, 
   assert.equal(hit(true, [0, 1]), -1)
 })
 
+test('a step far from every surface looks up no page: the coarse mip alone tells it', () => {
+  let reads = 0
+  const field = build({ extents: [140], sdf: plane, pageRead: () => reads++ })
+  // The mip answers past 40 cm of the plane, a page's reach: a ray that stays 60 cm over it or more reads none.
+  const far = march(field, [-130, 100, 0], [1, 0, 0], 400)
+  assert.ok(far.steps > 0)
+  assert.equal(reads, 0)
+  // One that falls on the plane reads the pages of its last steps alone.
+  const hit = march(field, START, DOWN, 400)
+  assert.ok(
+    hit.hitTime >= 0 && reads > 0 && reads <= hit.steps,
+    `${reads} of ${hit.steps + 1} samples`,
+  )
+})
+
 test('the steps a clipmap are bounded, and counted', () => {
   // A ray that skims the plane 20 cm above it, across the clipmap: a dozen steps of the distance, three where it is bounded.
   const skim = (steps: number) =>
