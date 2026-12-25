@@ -42,3 +42,17 @@ test('the table holds every pass, however cheap, the span of the water passes an
   assert.deepEqual(table[WATER_TILES_PASS + SPAN], { none: 0, whole: 0.5 })
   assert.deepEqual(table[UNNAMED], { none: 0.25, whole: 0.25 })
 })
+
+test('a pass beside another, its share 0 where its span is not, has its span told', () => {
+  const beside = 'reflection trace',
+    table = costTable([
+      { name: 'none', images: [{ imageMs: 4, passes: { [beside]: 1 }, spans: { [beside]: 1 } }] },
+      { name: 'whole', images: [{ imageMs: 4, passes: { [beside]: 0 }, spans: { [beside]: 2 } }] },
+    ])
+  assert.deepEqual(table[beside], { none: 1, whole: 0 })
+  assert.deepEqual(table[beside + SPAN], { none: 1, whole: 2 })
+})
+
+test('a case with no timed image is refused, never told as a time', () => {
+  assert.throws(() => costTable([{ name: 'whole', images: [] }]), /whole: no image was timed/)
+})

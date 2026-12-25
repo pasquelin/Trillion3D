@@ -11,7 +11,7 @@ export const COVERAGE_SIZE = [960, 540] as const
 
 /** The water's cases, by the share of the view its surface covers: `out` is the whole view's water, behind the camera; `none` the floor of
  *  the measure, no water in the scene. Played in this order: `none` stands before `out`, as a water in view swapped at once for one out of
- *  it leaves the translucent light volume running. */
+ *  it leaves the translucent light volume running (#1812). */
 export const CASES = { sixteenth: 1 / 16, quarter: 1 / 4, whole: 1, none: 0, out: 0 } as const
 export type Case = keyof typeof CASES
 
@@ -62,12 +62,16 @@ export function shareOf(side: number, aspect: number) {
   return Math.abs(doubled) / 8
 }
 
-/** The widest water of the measure, in metres: it passes every edge of the view by a metre at least. */
+/** The widest water of the measure, in metres: it passes every edge of a 16:9 view by a metre at least. */
 const WHOLE = 26
 
 /** The side of the square of water that covers `share` of the view, in metres. */
 export function sideOf(share: number, aspect: number) {
-  if (share >= 1) return WHOLE
+  if (share >= 1) {
+    if (shareOf(WHOLE, aspect) < 1 - 1e-9)
+      throw new Error(`a view of aspect ${aspect.toFixed(2)} is wider than the water`)
+    return WHOLE
+  }
   let [low, high] = [0, WHOLE]
   for (let step = 0; step < 40; step++) {
     const middle = (low + high) / 2

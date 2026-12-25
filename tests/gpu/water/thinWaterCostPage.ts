@@ -1,5 +1,5 @@
 // Page of the thin water's cost (`bench/dawn/costs/thinWaterCost.ts`, `thin-water-cost.gpu.ts`): one world, its bed, its post and its
-// sky the same all along, that takes each case's water in turn. `run` times every pass of every image, none left out, and keeps them by
+// sky the same all along, that takes each case's water in turn. `run` keeps every pass of each image the GPU timed, about one in two, by
 // case and round; `coverage` counts the pixels each case's water draws, a flat colour in its place.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { WaterSurface } from '../../../packages/sdk-core/src/fluids/waterSurface.ts'
@@ -155,6 +155,8 @@ export async function timedImages(pool: Pool, count: number) {
     const sample = metrics?.gpuPassMs
     if (!sample || sample.frame <= last || typeof metrics.gpuFrameMs !== 'number') continue
     last = sample.frame
+    // A pass whose time could not be read is no pass of 0 ms: its image is left out.
+    if (sample.passes.some(({ reason }) => reason === 'invalid-timestamps')) continue
     const image: TimedImage = { imageMs: metrics.gpuFrameMs, passes: {}, spans: {} }
     for (const { name, ownMs = 0, gpuMs } of sample.passes) {
       image.passes[name] = (image.passes[name] ?? 0) + ownMs
