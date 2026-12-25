@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createTaaResolves } from './resolve.ts'
 import { taaExecutionOf } from './waveOps.ts'
+import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('both updates are asked with the pass: asking them again when the history is made compiles nothing', async () => {
@@ -24,4 +25,41 @@ test('both updates are asked with the pass: asking them again when the history i
   resolves.ask(false)
   await turns(1)
   assert.equal(updates().length, before, 'the history made later compiles nothing new')
+})
+
+/** The updates of a device that refuses the programs whose label holds `refused`, their pass prepared, and its image's gate. */
+async function refusing(refused?: string) {
+  const { device, land } = gatedDevice()
+  const create = device.createComputePipelineAsync.bind(device)
+  device.createComputePipelineAsync = (d) =>
+    refused && d.label?.includes(refused) ? Promise.reject(new Error('refused')) : create(d)
+  const run = taaExecutionOf(device, false, 0, false)
+  const made = createTaaResolves(device, run, false)
+  for (let i = 0; i < 5; i++) await land()
+  return { resolves: await made, run, land, gate: tellingGate() }
+}
+
+test('the update that takes the water’s samples where they were read tells the image’s gate once it is compiled: a view that stands is drawn again', async () => {
+  const { resolves, run, land, gate } = await refusing()
+  assert.equal(resolves.placedOf(false, false, run, gate), undefined, 'it compiles')
+  assert.equal(resolves.placedOf(false, false, run, gate), undefined)
+  assert.equal(gate.told.length, 0)
+  await land()
+  await turns(3)
+  assert.equal(gate.told.length, 1, 'told once')
+  assert.ok(resolves.placedOf(false, false, run, gate)?.placed)
+})
+
+test('where the device refuses the placed update of an execution, the pass’s own is taken', async () => {
+  const { resolves, land, gate } = await refusing('other')
+  const other = {
+    ...taaExecutionOf({ features: new Set() } as unknown as GPUDevice, false, 0, false),
+    key: 'other',
+  }
+  for (let i = 0; i < 4; i++) {
+    resolves.placedOf(false, false, other, gate)
+    await land()
+    await turns(3)
+  }
+  assert.ok(resolves.placedOf(false, false, other, gate)?.placed)
 })
