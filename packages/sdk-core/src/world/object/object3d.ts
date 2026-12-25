@@ -338,15 +338,19 @@ export class Object3D extends TransformNode {
   /** Takes children off this node; its world hears it, a refusal on the way or not. */
   override remove(...objects: Object3D[]) {
     try {
-      for (const object of objects) {
-        if (object.parent !== this) continue
-        super.remove(object)
-        object.traverse((node) => (node._link = null))
-      }
+      if (objects.length > 1) Object3D.leaveTogether(this, () => this.takeOff(objects))
+      else this.takeOff(objects)
     } finally {
       this._link?.structure(this)
     }
     return this
+  }
+  private takeOff(objects: readonly Object3D[]) {
+    for (const object of objects) {
+      if (object.parent !== this) continue
+      super.remove(object)
+      object.traverse((node) => (node._link = null))
+    }
   }
   /** Adds `child` where it stands (`SceneNode.attach`). */
   override attach(child: Object3D) {
