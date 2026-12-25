@@ -1,3 +1,4 @@
+import { endFlight } from '../../loop/flightsLeft.ts'
 import { tradeCamera, tradeView } from '../../view/viewTrade.ts'
 import { retireDisposable } from '../../../gpu/core/frameRetire.ts'
 import { releaseTargets } from '../../prepare/targets.ts'
@@ -136,6 +137,7 @@ export function releaseWebgpuView(rt: WebgpuPagesRuntime, view: WebgpuView) {
   rt.blendState.expand?.releaseVerdict(viewKey(view.gpu))
   // The depth its guides of the foreground were ordered in (`../../../modules/guides/guidePass.ts`).
   rt.gpu.guides?.releaseView(viewKey(view.gpu))
+  endFlight(rt, viewKey(view.gpu))
   // A canvas of its own is withdrawn; the main view's, which a view placed on it presents into,
   // stays.
   if (view.gpu.presenter !== viewGpu(rt, rt.views.main).presenter) view.gpu.presenter?.dispose()

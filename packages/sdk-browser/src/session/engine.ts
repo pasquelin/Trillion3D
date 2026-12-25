@@ -40,6 +40,7 @@ import { moduleGatesOf } from './moduleGates.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { drawingSize } from '../gpu/core/drawingSize.ts'
 import { checkFixedTimeStep } from './interactiveOptions.ts'
+import { reportUncaught } from './thrown.ts'
 
 type Inputs = {
   source: Object3D
@@ -173,16 +174,34 @@ type LightmapContext = Pick<
   'bakedLightVolumeFile' | 'bakedLightVolumeData' | 'readBakedLightVolumeCell'
 >
 
+/** The page's `listener` of the contents the session on `canvas` refuses, as the engine calls it from inside its
+ *  own steps: what it throws is reported to the page (`reportUncaught`), and the step ends as if it
+ *  had returned. None where the page gives none. */
+const refusalsHeard = (
+  listener: EngineContext['onContentRefused'],
+  canvas: ExplorerSession['canvas'],
+) =>
+  listener &&
+  ((what: string, reason: string) => {
+    try {
+      listener(what, reason)
+    } catch (error) {
+      const view = canvas.ownerDocument?.defaultView ?? undefined
+      reportUncaught("A refused content's listener threw; the session went on", error, view)
+    }
+  })
+
 /** The caches whose meshes light the session's scene, opened on `light`, its first one's. */
 const meshFilesOf = (
-  { options, signal }: ExplorerSession,
+  signal: ExplorerSession['signal'],
   { meshOffset, pageSources }: Inputs,
   light: MeshLight,
+  heard: EngineContext['onContentRefused'],
 ) =>
   createMeshFiles(meshOffset === undefined ? undefined : [meshOffset, light], {
     read: (file, stop) => readMeshLight(file, stop, pageSources.pageCache.readRange),
     signal,
-    refused: (what, reason) => options.onContentRefused?.(what, reason),
+    refused: (what, reason) => heard?.(what, reason),
   })
 
 /** The context the engine is built on: the scene, the readers of the cache, the session's lights. */
@@ -196,6 +215,7 @@ function engineContext(
   const { canvas, metadata, signal, diagnosticChannel, diagnose } = session
   const { indices, streamer, pageCache } = inputs.pageSources
   const drawn = drawingSize(canvas)
+  const onContentRefused = refusalsHeard(session.options.onContentRefused, canvas)
   // The world roots the scene's own manifest opened ride the context; their pages, as every
   // geometry page, are slices of bundles the session's one reader serves
   // (`../geometry/hlod/worldRuns.ts`). The cut draws one world DAG: the first a model of the scene
@@ -215,7 +235,7 @@ function engineContext(
     readPage: (url) => streamer.read(url, streamer.signal),
     admitPages: (pages) => streamer.admit(pages),
     forgetPages: (urls) => streamer.forget(urls),
-    onContentRefused: session.options.onContentRefused,
+    onContentRefused,
     placedTargets: session.options.placedTargets,
     arriving: session.options.arriving,
     declared: session.options.declared,
@@ -236,7 +256,7 @@ function engineContext(
     ...lights,
     distanceFields: light.fields,
     meshImprints: light.imprints,
-    meshFiles: meshFilesOf(session, inputs, light),
+    meshFiles: meshFilesOf(signal, inputs, light, onContentRefused),
     rayTracingFile: rayTracingReader(metadata, inputs.base, signal, unmetered),
     hairStrandsFile: hairStrandsReader(metadata, inputs.base, signal, unmetered),
     sparseVolumesFile: sparseVolumesReader(metadata, inputs.base, signal, unmetered),

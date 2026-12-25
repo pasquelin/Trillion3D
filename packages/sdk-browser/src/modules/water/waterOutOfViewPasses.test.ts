@@ -121,7 +121,7 @@ test('a still view of a resting volume waits for no probe of it', async () => {
     const { probes } = rt.bounce.translucency!,
       at = rt.run.frame,
       still = unsettledMask(rt, at)
-    Object.defineProperty(probes, 'working', { get: () => true })
+    probes!.workingFor = () => true
     assert.equal(unsettledMask(rt, at), still)
     rt.gpu.translucentBounce!.rest.images = 0
     assert.notEqual(unsettledMask(rt, at), still, 'worked, it does')
