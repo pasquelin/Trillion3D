@@ -24,9 +24,9 @@ temporal antialiasing rebuilds the image.
   The scale is lowered where that percentile passes the budget, never on one slow image. It is
   raised by small steps.
   A cadence or a step that fails is tried again after 512 images, and each failure doubles that
-  wait, without end. A steady load is so tried ever less often, and no cadence is given up for good.
+  wait, up to 8192 images. No cadence is given up for good.
   The wait begins again after a cadence held for 3072 images, or where the median GPU time falls 4 %
-  under the load tried; `dynamicResolutionCadenceRetrySeconds` cuts it short.
+  under the lightest load tried near it; `dynamicResolutionCadenceRetrySeconds` cuts it short.
   Where no cadence faster than 30 images a second holds, the scale is the setting off's own fit, or
   the one a try gave back (`scale/scaleTail.ts`). `dynamicResolutionChangePeriod` does not act on a
   faster cadence.
@@ -37,7 +37,7 @@ temporal antialiasing rebuilds the image.
   fresh start would show 60. After that many seconds the engine lowers the scale to measure: about two
   seconds, under one with `dynamicResolutionFasterCadence`. Each try that fails doubles the wait, up
   to eight times the first (`scale/scaleRetry.ts`). At 0 a steady view keeps its scale, but for the
-  ever rarer tries `dynamicResolutionFasterCadence` makes by itself.
+  rare tries `dynamicResolutionFasterCadence` makes by itself.
 - `'auto'`: dynamic resolution, from the controller's floor to that default fraction, from GPU
   frame time against the frame time budget
   (`dynamicResolutionFrameTimeBudgetMs`, 0: the frame cap's interval, the display's refresh unless

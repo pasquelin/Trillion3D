@@ -72,11 +72,12 @@ const HISTORY_SIZES: SettingRange = [1, 4096]
  *  - `dynamicResolutionFasterCadence`, off — the engine's own render scale (a page that names no
  *    `renderScale` and no budget) aims at the display's fastest whole cadence its slowest frames
  *    hold — 60 images a second on a 120 Hz display, 120 where cheap enough —, the scale lowered for it
- *    once a load and given back where it does not hold, judged on the 95th percentile of its last GPU
- *    times with the frame's margin, rather than at 30 images a second on their mean
+ *    and given back where it does not hold, then tried again after a wait each failure doubles, up to
+ *    8192 images; judged on the 95th percentile of its last GPU times with the frame's margin,
+ *    rather than at 30 images a second on their mean
  *    (`packages/sdk-browser/src/frame/scale/scaleTail.ts`);
- *  - `dynamicResolutionCadenceRetrySeconds`, 0 — never: how long a cadence is held before the next
- *    faster one is tried again on a load that refused it
+ *  - `dynamicResolutionCadenceRetrySeconds`, 0 — no such try: how long a cadence is held before the
+ *    next faster one is tried again on a load that refused it, sooner than the faster cadence's own wait
  *    (`packages/sdk-browser/src/frame/scale/scaleRetry.ts`). */
 export const DYNAMIC_RESOLUTION_RULES = /* @__PURE__ */ (() =>
   rulesOf({

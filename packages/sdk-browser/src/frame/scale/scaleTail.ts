@@ -7,9 +7,9 @@
 // tried by lowering the scale, by no more than a quarter of its pixels; it is kept where the tail
 // holds its budget, else the scale is given back. A cadence held, the scale rises by small steps.
 // Whatever fails, a try, a rise or a cadence held a while, is tried again after a wait, and each
-// failure doubles the wait: a steady load is tried ever less often, and no cadence is given up for
-// good. The wait is the first one again after a cadence held long, or on a load clearly lighter
-// than those tried. Where no cadence faster than the slowest is held, the scale is the setting
+// failure doubles the wait up to a longest one: a steady load is tried seldom, and no cadence is
+// given up for good. The wait is the first one again after a cadence held long, or on a load clearly
+// lighter than those tried. Where no cadence faster than the slowest is held, the scale is the setting
 // off's own fit, or the one a try gave back.
 import { selectByKey } from '../../../../math/src/select.ts'
 import { FRAME_MARGIN_MS } from '../framePaceLaw.ts'
@@ -22,8 +22,6 @@ import { scaleTop, type DynamicResolution } from './dynamicResolution.ts'
 const FRAMES = 128
 /** The fewest the tail is judged on, and between two judgements: two slow images pass none. */
 const SOME = 48
-/** Those a scale of the setting off's own fit stands before a faster cadence is tried from it. */
-const SETTLED = 2 * FRAMES
 /** The share of the GPU times at or under the tail: the 95th percentile. */
 const TAIL = 0.95
 /** The newest GPU times a load just grown is told on, and the share of them at or under the budget it
@@ -35,9 +33,10 @@ const FITTED = 0.95
 /** The least a rise of the scale is worth, a share of it, and how far it goes toward the most. */
 const SPARE = 0.04
 const RISE = 0.25
-/** The images waited after a first failure, doubled by each one after it; those a cadence is to be
- *  held for its loss to count as a first one. */
+/** The images waited after a first failure, doubled by each one after it up to the longest; those a
+ *  cadence, or a rise, is to be held for its loss to count as a first one. */
 const FIRST = 512
+const LONGEST = 16 * FIRST
 const HELD = 6 * FIRST
 /** How far below the load tried the median GPU time is, a share of it, for the load to be lighter;
  *  and how many times over it for the load tried to be another one. */
@@ -167,7 +166,7 @@ function tried(t: ScaleTail, ms: number) {
 /** A try, a rise or a cadence `lost`: the next one waits twice as long, or the first wait again after
  *  a cadence held long. */
 function fail(t: ScaleTail, lost: boolean) {
-  t.wait = t.left = lost && t.since >= HELD ? FIRST : Math.max(FIRST, 2 * t.wait)
+  t.wait = t.left = lost && t.since >= HELD ? FIRST : clamp(2 * t.wait, FIRST, LONGEST)
 }
 
 /** A load clearly lighter than those tried, of the median `ms`: the waits forgotten. */
@@ -183,7 +182,7 @@ function readLoad(t: ScaleTail, ms: number) {
  *  not hold, the cadence is the one the tail holds, `slowest` at the most, and the scale is given
  *  back where that is no faster than before. */
 function pass(t: ScaleTail, ms: number, slowest: number, period: number) {
-  const { from } = t,
+  const from = t.moved < HELD ? t.from : 0,
     fitted = fitTo(t, ms, t.k, period)
   if (from > 0) fail(t, false)
   t.from = 0
@@ -248,12 +247,10 @@ function tryFaster(w: TailWindow, t: ScaleTail, ms: number, load: number, fastes
  *  tail judged: the cadence and the scale it leaves, between `fastest` and `slowest` refreshes. */
 function judge(w: TailWindow, t: ScaleTail, fastest: number, slowest: number) {
   const { refreshMs: period } = w.dynamic
-  if (steers(t, slowest)) {
-    const few = tailOf(t, FEW, MOST)
-    if (few > budgetOf(t.k, period)) {
-      t.count = t.judged = FEW
-      return pass(t, few, slowest, period)
-    }
+  const few = tailOf(t, FEW, MOST)
+  if (steers(t, slowest) && few > budgetOf(t.k, period)) {
+    t.count = t.judged = FEW
+    return pass(t, few, slowest, period)
   }
   if (t.judged < SOME) return
   t.judged = 0
@@ -264,12 +261,15 @@ function judge(w: TailWindow, t: ScaleTail, fastest: number, slowest: number) {
   readLoad(t, load)
   t.lowered = false
   if (t.s >= t.keptS) t.keptK = 0
-  t.k = cadenceOf(t.keptK > 0 ? ms / FITTED : ms, fastest, t.k, period)
-  if (t.left > 0) return
-  if (t.k < slowest && rise(t, ms, load, least, period)) return
-  // A scale of the setting off's fit is tried from once it stands: at its most, or settled.
-  const stands = steers(t, slowest) || t.s >= t.top || t.moved >= SETTLED
-  if (stands) tryFaster(w, t, ms, load, fastest)
+  const k = cadenceOf(t.keptK > 0 ? ms / FITTED : ms, fastest, t.k, period)
+  if (k < t.k) t.since = 0
+  t.k = k
+  if (t.left > 0 || (t.k < slowest && rise(t, ms, load, least, period))) return
+  // A scale of the setting off's fit is tried from once it stands: at its most, or two tails long.
+  const stands = steers(t, slowest) || t.s >= t.top || t.moved >= 2 * FRAMES
+  // Nothing is tried where the newest times hold a faster one as it is: the older ones are a load gone.
+  const holds = cadenceOf(tailOf(t, SOME, TAIL), fastest, t.k, period) < t.k
+  if (stands && !holds) tryFaster(w, t, ms, load, fastest)
 }
 
 /** Whether the tail steers the scale: a cadence faster than the slowest is held, or the scale a
