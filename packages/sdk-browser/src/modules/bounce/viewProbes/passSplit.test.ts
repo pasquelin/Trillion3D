@@ -54,52 +54,52 @@ const WORLDS: Record<WorldName, Cast> = {
  *  (`TRY keys`, where the keys differ from these) and written here. */
 const HEAD: Record<WorldName, string> = {
   high:
-    'youngCopy:f1bad023 placeUniform:b65ae204 adaptiveMark:9e56e60e adaptiveSpawn:7aa90fbe ' +
-    'adaptiveNumber:824cc582 adaptiveWrite:b2c05d6e probeArgs:b36e6658 screenData:d25fa01f ' +
-    'genRays:e776e777 traceScreen:5c9d0a20 traceScene:894788d5 composite:8e75fd6 ' +
-    'spatialFilter:94f25c93 spatialFilter:6a6992f4 spatialFilter:680c86cd convert:f5c4a938 ' +
-    'fixup:89ceecc5 occlusion:f84addb2 tileInit:439a338c tileClassify:d35e678 ' +
-    'tileFinish:15c28f95 integrateSimple:b2c40c27 integrateSampled:386aff6e ' +
-    'integrateComplete:2a367064 temporal:a7648890 youngFilter:5a5ae102 youngCopy:195c26d9',
+    'youngCopy:f1bad023 placeUniform:76916f03 adaptiveMark:19fe4e0e adaptiveSpawn:5e87ff7e ' +
+    'adaptiveNumber:392b9c5d adaptiveWrite:db3a296e probeArgs:eb3b0967 screenData:8a20e077 ' +
+    'genRays:58ccd0c1 traceScreen:bf550b62 traceScene:894788d5 composite:4bbde600 ' +
+    'spatialFilter:62f7e745 spatialFilter:8e38468e spatialFilter:20331f8b convert:d3465e82 ' +
+    'fixup:54ab5e occlusion:7d2d2ae tileInit:439a338c tileClassify:d35e678 tileFinish:15c28f95 ' +
+    'integrateSimple:d983bc3f integrateSampled:f4b891f2 integrateComplete:969a1f08 ' +
+    'temporal:94106868 youngFilter:5a5ae102 youngCopy:195c26d9',
   ultra:
-    'youngCopy:f1bad023 placeUniform:b65ae204 adaptiveMark:54f106f adaptiveSpawn:71a3731f ' +
-    'adaptiveNumber:824cc582 adaptiveWrite:bf5704cf probeArgs:b36e6658 screenData:d25fa01f ' +
-    'genRays:e776e777 traceScreen:5c9d0a20 traceScene:894788d5 composite:8e75fd6 ' +
-    'spatialFilter:94f25c93 spatialFilter:6a6992f4 spatialFilter:680c86cd convert:f5c4a938 ' +
-    'fixup:1d732a57 occlusion:51a70b32 tileInit:439a338c tileClassify:d35e678 ' +
-    'tileFinish:15c28f95 integrateSimple:b2c40c27 integrateSampled:386aff6e ' +
-    'integrateComplete:2a367064 temporal:a7648890 youngFilter:5a5ae102 youngCopy:195c26d9',
+    'youngCopy:f1bad023 placeUniform:76916f03 adaptiveMark:19fe4e0e adaptiveSpawn:5e87ff7e ' +
+    'adaptiveNumber:392b9c5d adaptiveWrite:db3a296e probeArgs:eb3b0967 screenData:8a20e077 ' +
+    'genRays:58ccd0c1 traceScreen:bf550b62 traceScene:894788d5 composite:4bbde600 ' +
+    'spatialFilter:62f7e745 spatialFilter:8e38468e spatialFilter:20331f8b convert:d3465e82 ' +
+    'fixup:54ab5e occlusion:7d2d2ae tileInit:439a338c tileClassify:d35e678 tileFinish:15c28f95 ' +
+    'integrateSimple:d983bc3f integrateSampled:f4b891f2 integrateComplete:969a1f08 ' +
+    'temporal:94106868 youngFilter:5a5ae102 youngCopy:195c26d9',
   cinematic:
-    'youngCopy:f1bad023 placeUniform:b65ae204 adaptiveMark:fe522686 adaptiveSpawn:97f267f6 ' +
-    'adaptiveNumber:824cc582 adaptiveWrite:45b9a66 probeArgs:b36e6658 screenData:d25fa01f ' +
-    'genRays:e776e777 traceScreen:5c9d0a20 traceScene:894788d5 composite:8e75fd6 ' +
-    'spatialFilter:94f25c93 spatialFilter:6a6992f4 spatialFilter:680c86cd convert:f5c4a938 ' +
-    'fixup:355950da occlusion:51a70b32 tileInit:439a338c tileClassify:d35e678 ' +
-    'tileFinish:15c28f95 integrateSimple:b2c40c27 integrateSampled:386aff6e ' +
-    'integrateComplete:2a367064 temporal:a7648890 youngFilter:5a5ae102 youngCopy:195c26d9',
+    'youngCopy:f1bad023 placeUniform:76916f03 adaptiveMark:19fe4e0e adaptiveSpawn:5e87ff7e ' +
+    'adaptiveNumber:392b9c5d adaptiveWrite:db3a296e probeArgs:eb3b0967 screenData:8a20e077 ' +
+    'genRays:58ccd0c1 traceScreen:bf550b62 traceScene:894788d5 composite:4bbde600 ' +
+    'spatialFilter:62f7e745 spatialFilter:8e38468e spatialFilter:20331f8b convert:d3465e82 ' +
+    'fixup:54ab5e occlusion:7d2d2ae tileInit:439a338c tileClassify:d35e678 tileFinish:15c28f95 ' +
+    'integrateSimple:d983bc3f integrateSampled:f4b891f2 integrateComplete:969a1f08 ' +
+    'temporal:94106868 youngFilter:5a5ae102 youngCopy:195c26d9',
   closures:
-    'youngCopy:a68a3015 youngCopy:bc30c65 youngCopy:24f196c2 placeUniform:b65ae204 ' +
-    'adaptiveMark:54f106f adaptiveSpawn:71a3731f adaptiveNumber:824cc582 adaptiveWrite:bf5704cf ' +
-    'probeArgs:b36e6658 screenData:d25fa01f genRays:e776e777 traceScreen:5c9d0a20 ' +
-    'traceScene:894788d5 composite:8e75fd6 spatialFilter:94f25c93 spatialFilter:6a6992f4 ' +
-    'spatialFilter:680c86cd convert:f5c4a938 fixup:1d732a57 occlusion:51a70b32 tileInit:439a338c ' +
-    'tileClassify:d35e678 tileFinish:15c28f95 integrateSimple:b2c40c27 integrateSampled:386aff6e ' +
-    'integrateComplete:2a367064 temporal:357d65da youngFilter:f7165316 youngCopy:6bf71460 ' +
+    'youngCopy:a68a3015 youngCopy:bc30c65 youngCopy:24f196c2 placeUniform:76916f03 ' +
+    'adaptiveMark:19fe4e0e adaptiveSpawn:5e87ff7e adaptiveNumber:392b9c5d adaptiveWrite:db3a296e ' +
+    'probeArgs:eb3b0967 screenData:8a20e077 genRays:58ccd0c1 traceScreen:bf550b62 ' +
+    'traceScene:894788d5 composite:4bbde600 spatialFilter:62f7e745 spatialFilter:8e38468e ' +
+    'spatialFilter:20331f8b convert:d3465e82 fixup:54ab5e occlusion:7d2d2ae tileInit:439a338c ' +
+    'tileClassify:d35e678 tileFinish:15c28f95 integrateSimple:d983bc3f integrateSampled:f4b891f2 ' +
+    'integrateComplete:969a1f08 temporal:8048b0f6 youngFilter:f7165316 youngCopy:6bf71460 ' +
     'occlusion:82186602 tileInit:b3cf9c26 tileClassify:ae43b9fb tileFinish:aa4b35b9 ' +
-    'integrateSimple:c171f66b integrateSampled:e0919a2 integrateComplete:8ce6df88 ' +
-    'temporal:4fb62f70 youngFilter:16e5a2f4 youngCopy:6bb7ec37 occlusion:277c11c6 ' +
-    'tileInit:3bed9eeb tileClassify:810ba913 tileFinish:ed4b0cb0 integrateSimple:fe1fa8e7 ' +
-    'integrateSampled:415b39b6 integrateComplete:844b2e9c temporal:3c2e4abe youngFilter:ea77ca73 ' +
+    'integrateSimple:db94b0c3 integrateSampled:bfdabd26 integrateComplete:9bd3cb3c ' +
+    'temporal:1910ba40 youngFilter:16e5a2f4 youngCopy:6bb7ec37 occlusion:277c11c6 ' +
+    'tileInit:3bed9eeb tileClassify:810ba913 tileFinish:ed4b0cb0 integrateSimple:92d2417f ' +
+    'integrateSampled:3be41e4a integrateComplete:1b436a10 temporal:25bd6ba6 youngFilter:ea77ca73 ' +
     'youngCopy:8a74850d',
   cache:
-    'youngCopy:f1bad023 placeUniform:b65ae204 adaptiveMark:54f106f adaptiveSpawn:71a3731f ' +
-    'adaptiveNumber:824cc582 adaptiveWrite:bf5704cf probeArgs:b36e6658 screenData:d25fa01f ' +
-    'clearLobes:8c8dee46 scatterLobes:2c6495 generateLobeTiles:e171e2f2 traceTiles:1c84efef ' +
-    'filterMaps:eae83801 fixupMaps:5637771e genRays:e37ea003 traceScreen:5c9d0a20 ' +
-    'traceScene:2844e967 composite:8e75fd6 spatialFilter:94f25c93 spatialFilter:6a6992f4 ' +
-    'spatialFilter:680c86cd convert:f5c4a938 fixup:1d732a57 occlusion:51a70b32 tileInit:439a338c ' +
-    'tileClassify:d35e678 tileFinish:15c28f95 integrateSimple:b2c40c27 integrateSampled:386aff6e ' +
-    'integrateComplete:2a367064 temporal:a7648890 youngFilter:5a5ae102 youngCopy:195c26d9',
+    'youngCopy:f1bad023 placeUniform:76916f03 adaptiveMark:19fe4e0e adaptiveSpawn:5e87ff7e ' +
+    'adaptiveNumber:392b9c5d adaptiveWrite:db3a296e probeArgs:eb3b0967 screenData:8a20e077 ' +
+    'clearLobes:8c8dee46 scatterLobes:1850475b generateLobeTiles:e171e2f2 traceTiles:1c84efef ' +
+    'filterMaps:eae83801 fixupMaps:5637771e genRays:1c7adb01 traceScreen:bf550b62 ' +
+    'traceScene:2844e967 composite:4bbde600 spatialFilter:62f7e745 spatialFilter:8e38468e ' +
+    'spatialFilter:20331f8b convert:d3465e82 fixup:54ab5e occlusion:7d2d2ae tileInit:439a338c ' +
+    'tileClassify:d35e678 tileFinish:15c28f95 integrateSimple:d983bc3f integrateSampled:f4b891f2 ' +
+    'integrateComplete:969a1f08 temporal:94106868 youngFilter:5a5ae102 youngCopy:195c26d9',
 }
 
 /** The near occlusion alone of a world the diffuse grid gathers, on a view of 64 × 64 at the

@@ -33,13 +33,17 @@ import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
  * return is an arrival whatever the word they were written with says. `leads`: the parent slot each placement follows on the GPU
  * (`../../../placement/compose/gpuCompose.ts`), -1 for none — it takes no CPU pose while the parent
  * moves — sized by `follow` itself, since a link may come before `ensure`; per slot, `leadMoved`
- * the `settle` frame its parent last moved at, `leadMoving` 1 once its followers were made moving.
+ * the `settle` frame its parent last moved at, `leadMoving` 1 once its followers were made moving, `leadCasts` how they cast (`slotCast`).
  */
 export function createMobilityState() {
   return {
     count: 0,
     moving: new Uint8Array(0),
     lastMoved: new Uint32Array(0),
+    /** The moves of the shadow casters since the state was made: another count, and a shadow moved, whether or not a cache holds it. */
+    moves: 0,
+    /** The moves of those that pin their shadows to the cache (`MOBILITY_CACHE_STATIC`): a shadow moved only where no cache holds it. */
+    pinnedMoves: 0,
     frame: 0,
     movingList: [] as number[],
     changed: createChangedRuns(),
@@ -70,10 +74,44 @@ export function createMobilityState() {
     leads: new Int32Array(0),
     leadMoved: new Uint32Array(0),
     leadMoving: new Uint8Array(0),
+    leadCasts: new Uint8Array(0),
   }
 }
 
 export type MobilityState = ReturnType<typeof createMobilityState>
+
+/** What `leadCasts` holds of a parent slot: not weighed since a follower came, left or changed how it casts; or whether one casts,
+ *  and none but to the cache it pins its shadows to. */
+const UNWEIGHED = 0,
+  CASTS = 1,
+  CASTS_NOTHING = 2,
+  CASTS_PINNED = 3
+
+/** The followers of parent slot `lead`, among `ranks`, weighed: how they cast. */
+function weighSlot(s: MobilityState, lead: number, ranks: readonly number[]) {
+  let pinned = false
+  for (const rank of ranks) {
+    if (s.leads[rank] !== lead || s.words[rank] & MOBILITY_SHADOWLESS) continue
+    if (!(s.words[rank] & MOBILITY_CACHE_STATIC)) return CASTS
+    pinned = true
+  }
+  return pinned ? CASTS_PINNED : CASTS_NOTHING
+}
+
+/** How the followers of parent slot `lead`, among `ranks`, cast, as one placement's word says it (`countMove`): weighed once, then held till
+ *  `unweighSlot`. */
+export function slotCast(s: MobilityState, lead: number, ranks: readonly number[]) {
+  if (s.leadCasts[lead] === UNWEIGHED) s.leadCasts[lead] = weighSlot(s, lead, ranks)
+  const cast = s.leadCasts[lead]
+  if (cast === CASTS) return 0
+  return cast === CASTS_PINNED ? MOBILITY_CACHE_STATIC : MOBILITY_SHADOWLESS
+}
+
+/** Placement `rank` joins or leaves the slot it follows, or changes how it casts: the slot is weighed again (`slotCast`). */
+export function unweighSlot(s: MobilityState, rank: number) {
+  const lead = rank < s.leads.length ? s.leads[rank] : -1
+  if (lead >= 0) s.leadCasts[lead] = UNWEIGHED
+}
 
 /** Placement `rank`'s word must be written again: it starts or stops casting, or is parked or
  *  taken (`MOBILITY_SHADOWLESS`). */
@@ -189,6 +227,7 @@ function resizePlacements(
   const held = { moving: s.moving, poses: s.poses, lastMoved: s.lastMoved, left: s.left }
   // Every slot's followers are weighed again at its parent's next move (`moveLead`).
   s.leadMoving.fill(0)
+  s.leadCasts.fill(UNWEIGHED)
   s.moving = new Uint8Array(room)
   rootWritten()
   s.poses = new Float64Array(room * 16)
@@ -225,6 +264,7 @@ function appendPlacements(
 ) {
   // Every slot's followers are weighed again at its parent's next move (`moveLead`).
   s.leadMoving.fill(0)
+  s.leadCasts.fill(UNWEIGHED)
   for (let rank = s.count; rank < placements; rank++) {
     s.poses.set(worldOf(rank), rank * 16)
     s.changed.mark(rank)
