@@ -61,6 +61,8 @@ export type JoinContext = {
   primed: WeakSet<ModelRecord>
   /** How many sessions opened: what a join knows the session it primed for by. */
   openings: number
+  /** The models whose rows were written whole so far, as they join, come back or are parked. */
+  written: number
   models: WorldModels
   refused: Inputs['refused']
   /** The model's rows written from the model as it stands. */
@@ -142,6 +144,10 @@ export function createModelJoins(inputs: Inputs) {
     get flying() {
       return flights.flying
     },
+    /** The models that took, changed or parked rows so far (`SceneLink.seatEpoch`). */
+    get written() {
+      return ctx.written
+    },
     /** The joins ended so far. */
     get ended() {
       return flights.ended
@@ -203,6 +209,7 @@ function joinContext({ scene, models, poses, refused }: Inputs): JoinContext {
   const held = new Map<LoadedModel, Held>()
   const records: JoinContext['records'] = new Map()
   const write = (model: LoadedModel) => {
+    ctx.written++
     model.updateWorldMatrix(true, false)
     poses.writeModel(models, model, rootedUnder(model, scene, true))
   }
@@ -211,6 +218,7 @@ function joinContext({ scene, models, poses, refused }: Inputs): JoinContext {
     records,
     primed: new WeakSet(),
     openings: 0,
+    written: 0,
     models,
     refused,
     write,
