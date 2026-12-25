@@ -4,6 +4,7 @@
 // anti-aliasing: the update too with the packed formats, with the half-size image, storing a
 // diagnostic view to the view's own target and as each wave variant runs it, the update, the shading rejection and the anti-aliasing in 16 bits, and the rejection and the anti-aliasing
 // with the mask and the LDR luma as textures.
+import { placeHoldShader } from '../../post/taa/placeHoldWgsl.ts'
 import { taaResolveShader } from '../../post/taa/resolveWgsl.ts'
 import { HALF_PRECISION } from '../../post/taa/colorSpaceWgsl.ts'
 import { spatialAntiAliasingShader } from '../../post/taa/spatialAntiAliasingWgsl.ts'
@@ -25,6 +26,7 @@ export const TAA_SHADERS: Record<string, string> = {
   TAA_RESOLVE_PACKED: taaResolveShader(false, 'rg11b10ufloat', { validity: 'r8unorm' }),
   TAA_RESOLVE_HALF: taaResolveShader(false, 'rgba16float', { half: true }),
   TAA_RESOLVE_HALF_FILTERED: taaResolveShader(true, 'rgba16float', { half: true }),
+  TAA_HOLD_PLACES: placeHoldShader(),
   TAA_RESOLVE_PLACED: taaResolveShader(false, 'rgba16float', { placed: true }),
   TAA_RESOLVE_VIEWED: taaResolveShader(false, 'rgba16float', { half: true, viewed: true }),
   TAA_RESOLVE_F16_VIEWED_WAVE: taaResolveShader(true, 'rg11b10ufloat', {

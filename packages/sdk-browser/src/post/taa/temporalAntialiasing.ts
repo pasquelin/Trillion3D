@@ -16,6 +16,7 @@ import { createFrameRing, type FrameSlices } from './historyFrames.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { createStandIns } from './frameStandIns.ts'
+import { createPlaceHold } from './placeHold.ts'
 import { chainCompiled, chainPending, listSwapped } from '../../lighting/deferred/fullscreen.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { defaultExecution, type TaaExecution } from './waveOps.ts'
@@ -36,6 +37,7 @@ interface Targets {
   readonly filterHistory: ReturnType<typeof createTaaFilterHistory>
   readonly resolve: ReturnType<typeof createHistoryResolve>
   readonly analysis: Awaited<ReturnType<typeof createTaaAnalysis>>
+  readonly hold: ReturnType<typeof createPlaceHold>
   readonly update: ReturnType<typeof createHistoryUpdate>
   readonly drop: () => void
 }
@@ -46,7 +48,7 @@ interface Targets {
  *  history. True when a history was reallocated — the analysis's go with its targets — and so is
  *  gone: the frames the history keeps are those of the new shape (`FrameRing`). */
 function resizeTargets(
-  { history, resolve, analysis, update, drop }: Targets,
+  { history, resolve, analysis, hold, update, drop }: Targets,
   frame: Velocity['frame'],
   shape: HistoryShape,
   rw: number,
@@ -58,6 +60,7 @@ function resizeTargets(
     return false
   // The groups name the render-resolution targets: made again with them.
   update.regroup()
+  hold.drop()
   if (!kept) {
     drop()
     history.allocate(shape)
@@ -96,6 +99,7 @@ async function createTargets(
   const analysis = await createTaaAnalysis(device, sampler, uniform, packed)
   const history = createTaaHistoryTargets(device)
   const resolve = createHistoryResolve(device, uniform)
+  const hold = createPlaceHold(device, uniform)
   const update = createHistoryUpdate(device, {
     resolves,
     history,
@@ -109,6 +113,7 @@ async function createTargets(
   const analysisSize = [0, 0]
   const drop = () => {
     history.drop()
+    hold.drop()
     update.drop()
     filterHistory.drop()
     resolve.drop()
@@ -119,6 +124,7 @@ async function createTargets(
     filterHistory,
     resolve,
     analysis,
+    hold,
     update,
     drop,
     /** The size the analysis's render-resolution targets are made at. */
@@ -153,7 +159,7 @@ async function createTargets(
  * `standIns`.
  */
 function createTaaEncoding(
-  { analysis, update, history }: Pick<Targets, 'analysis' | 'update' | 'history'>,
+  { analysis, hold, update, history }: Pick<Targets, 'analysis' | 'hold' | 'update' | 'history'>,
   execution: TaaExecution,
   standIns: Omit<ReturnType<typeof createStandIns>, 'destroy'>,
 ) {
@@ -177,6 +183,8 @@ function createTaaEncoding(
     inputs.distortion ??= standIns.distortion
     steps.begin(encoder)
     analysis.encode(steps, inputs, render, orthographic, slices, history.frames, work, run)
+    // The bed's texels beside something else, told on the words the analysis wrote.
+    if (inputs.place && !viewed) hold.encode(steps, inputs, analysis.views.sceneColor, render)
     const output = update.encode(steps, inputs, slices, half, run, viewed)
     steps.end()
     return output
@@ -257,7 +265,7 @@ function passMembers(
   uniform: GPUBuffer,
   standIns: ReturnType<typeof createStandIns>,
 ) {
-  const { analysis, update, history } = targets
+  const { analysis, hold, update, history } = targets
   return {
     uniform,
     /** Whether the pass was made with the packed history formats (`temporalHistoryPacked`). */
@@ -300,9 +308,13 @@ function passMembers(
      *  `reduced` (`chainCompiled`); else one of these the device refused for good, or compiling. The
      *  analysis an image swaps to once they are (`drawnWork`). */
     swapTo: createSwapTo(targets),
-    /** Whether the update takes the water's samples where they were read (`TaaInputs.place`, `places` of the update). */
-    places: update.places,
-    encode: createTaaEncoding({ analysis, update, history }, execution, standIns),
+    /** Whether the update takes the water's samples where they were read (`TaaInputs.place`): its program and the pass's that holds the
+     *  bed beside something else (`placeHold.ts`) are compiled. Both asked, whatever the first answers. */
+    places(gate: LandingGate) {
+      const held = hold.ready(gate)
+      return !!update.places(gate) && held
+    },
+    encode: createTaaEncoding({ analysis, hold, update, history }, execution, standIns),
     /** Releases the targets with the frame targets, history gone, until the next `resize`. */
     release: targets.drop,
   }

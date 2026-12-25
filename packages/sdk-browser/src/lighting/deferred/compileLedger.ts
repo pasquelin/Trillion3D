@@ -110,8 +110,8 @@ type Compiling = { readonly pending: boolean; readonly label?: string; prepare()
  * was followed. Its callers: `followLanding`, and the passes told of their programs as a group (`askedPipelines`' `settled`).
  * THE ONE RULE OF A REFUSAL: nothing wakes for it. A refused compile changes nothing a view shows — the pass draws on as it drew while it
  * compiled, without it (the sorted layers blended, no mirror, no capture, the clouds' last) or with what it drew with —, and the next
- * image that wants it follows its retry. A caller whose path a refusal changes (a fallback program chosen) would wake its view itself:
- * none does today.
+ * image that wants it follows its retry. A caller whose path a refusal changes (a fallback program chosen) wakes its view itself, as the
+ * update that takes the water's samples where they were read does (`createPlacedOf`, `../../post/taa/resolve.ts`).
  */
 export function followCompile(pipeline: Compiling, ended: (landed: boolean) => void) {
   if (!pipeline.pending) return false
