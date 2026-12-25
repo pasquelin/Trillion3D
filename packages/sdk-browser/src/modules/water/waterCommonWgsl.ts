@@ -37,14 +37,18 @@ export const WATER_COMMON_WGSL = wgslBlock(
 const WATER_STEP=vec2f(4.0,0.1);
 // \`found\` whether anything weighs in the read; the weights hold each texel's share of the refraction.
 struct WaterBehind{depth:f32,weights:vec4f,found:bool,}
+// Half a step of the texture units' own rounding, in texels: the four texels a gather takes are then those the weights are of.
+const WATER_GATHER=0.5/256.0;
+// Where the four texels about \`uv\` are gathered.
+fn waterGatherAt(uv:vec2f)->vec2f{return (uv*water.scene.xy+WATER_GATHER)*water.scene.zw;}
 // The depths of the four texels about \`uv\`.
 fn waterDepths(uv:vec2f)->vec4f{
- return min(textureGather(0,waterDepth,waterPoint,(uv*water.scene.xy+0.5/256.0)*water.scene.zw),vec4f(WATER_FAR));
+ return min(textureGather(0,waterDepth,waterPoint,waterGatherAt(uv)),vec4f(WATER_FAR));
 }
 fn waterBehind(uv:vec2f,surfaceDepth:f32,slope:f32)->WaterBehind{return waterWeighed(waterDepths(uv),uv,surfaceDepth,slope);}
 // The same of the depths \`d4\` already read there.
 fn waterWeighed(d4:vec4f,uv:vec2f,surfaceDepth:f32,slope:f32)->WaterBehind{
- let texel=uv*water.scene.xy+0.5/256.0;
+ let texel=uv*water.scene.xy+WATER_GATHER;
  let t=fract(texel-0.5);
  let bilinear=vec4f((1.0-t.x)*t.y,t.x*t.y,t.x*(1.0-t.y),(1.0-t.x)*(1.0-t.y));
  var keep=select(vec4f(0.0),vec4f(1.0),(d4+vec4f(slope))>=vec4f(surfaceDepth));
@@ -66,7 +70,7 @@ fn waterWeighed(d4:vec4f,uv:vec2f,surfaceDepth:f32,slope:f32)->WaterBehind{
  return WaterBehind(dot(d4,w),w*share,any(w!=vec4f(0.0)));
 }
 fn waterBehindColor(uv:vec2f,weights:vec4f)->vec3f{
- let at=(uv*water.scene.xy+0.5/256.0)*water.scene.zw;
+ let at=waterGatherAt(uv);
  return vec3f(
   dot(textureGather(0,waterColor,waterPoint,at),weights),
   dot(textureGather(1,waterColor,waterPoint,at),weights),
