@@ -87,6 +87,37 @@ test('reparenting tells both worlds and changes every descendant ownership', () 
   assert.ok(leaf._link === null)
 })
 
+// Mutants: `add` tells no `pose`, red; it tells one while `attach` adds, red: two, the first scaled.
+test('a node given to another parent of its world is told moved once, at the pose it keeps', () => {
+  const scene = new Object3D(),
+    small = new Object3D(),
+    large = new Object3D(),
+    child = new Linked(),
+    leaf = new Object3D(),
+    { world, structure } = link(),
+    told: number[] = [],
+    entered: Object3D[] = []
+  child.add(leaf)
+  scene.add(small, large)
+  small.add(child)
+  large.scale.set(2, 2, 2)
+  world.pose = (node) => told.push(node.updateWorldMatrix(true, false).matrixWorld.elements[0])
+  world.entered = (node) => entered.push(node)
+  scene.traverse((node) => (node._link = world))
+  large.add(child)
+  assert.deepEqual(told, [2])
+  sameNodes(structure, [small, large])
+  sameNodes(entered, [child, leaf])
+  assert.deepEqual(child.transitions, [true], 'it never left')
+  small.attach(child)
+  assert.deepEqual(told, [2, 2], 'it stands where it stood')
+  // Its own parent again: nothing moved.
+  structure.length = entered.length = 0
+  small.add(child)
+  assert.equal(told.length, 2)
+  sameNodes(entered, [])
+})
+
 test('visible traversal skips hidden subtrees while regular traversal and copy keep them', () => {
   const root = new Object3D(),
     hidden = new Object3D(),

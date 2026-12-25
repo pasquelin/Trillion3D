@@ -20,7 +20,8 @@ export interface SceneLink {
   /** A node gained or lost children. */ structure(node: Object3D): void
   /** A node entered this world: told once for each node of the subtree an add brings in, so one
    *  that left and came back in the same burst has its children read again — those it gained while
-   *  out of the world included. A node the world never knew is read with its parent. */
+   *  out of the world included. A node the world never knew is read with its parent. One given from
+   *  a parent of this world to another is told too, after its `pose`. */
   entered?(node: Object3D): void
   /** A node's shape or material changed. */ content(node: Object3D): void
   /** Only the picture a light holds was written in place (a rect light's `sourceTexture`, its
