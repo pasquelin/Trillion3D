@@ -3,6 +3,7 @@
 // is none, which the update took for a new sample: the history of every such pixel that slid was thrown away, and its image dotted.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { halfRound } from '../../../../math/src/float/half.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { HALF_PRECISION } from './colorSpaceWgsl.ts'
 import { taaWindowWgsl } from './filterWeights.ts'
@@ -13,7 +14,7 @@ const cut = (v: number) => {
   return Math.floor(v / step) * step
 }
 
-for (const [how, held] of Object.entries({ rounded: Math.f16round, cut }))
+for (const [how, held] of Object.entries({ rounded: halfRound, cut }))
   test(`the image weighs nothing one footprint from its sample and past it, the constants ${how} to 16 bits`, () => {
     const text = String(taaWindowWgsl(HALF_PRECISION).text).replace(/\d+\.\d+/g, (literal) =>
       Number(literal) ? held(Number(literal)).toFixed(20) : literal,
