@@ -35,10 +35,13 @@ export const WATER_COMMON_WGSL = wgslBlock(
 // water's own depth changes across it, and a share of the depth under it.
 const WATER_STEP=vec2f(4.0,0.1);
 struct WaterBehind{depth:f32,weights:vec4f,mask:vec4f,}
+// The depths of the four texels about \`uv\`.
+fn waterDepths(uv:vec2f)->vec4f{
+ return min(textureGather(0,waterDepth,waterPoint,(uv*water.scene.xy+0.5/256.0)*water.scene.zw),vec4f(WATER_FAR));
+}
 fn waterBehind(uv:vec2f,surfaceDepth:f32,slope:f32)->WaterBehind{
  let texel=uv*water.scene.xy+0.5/256.0;
- let at=texel*water.scene.zw;
- let d4=min(textureGather(0,waterDepth,waterPoint,at),vec4f(WATER_FAR));
+ let d4=waterDepths(uv);
  let t=fract(texel-0.5);
  let bilinear=vec4f((1.0-t.x)*t.y,t.x*t.y,t.x*(1.0-t.y),(1.0-t.x)*(1.0-t.y));
  var keep=select(vec4f(0.0),vec4f(1.0),(d4+vec4f(slope))>=vec4f(surfaceDepth));
