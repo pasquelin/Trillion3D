@@ -91,7 +91,15 @@ test('a veil that thickens by less than a hundredth a texel holds nothing', () =
   assert.deepEqual(columns({ translucency: veil }), [])
 })
 
-test('where a layer bends the scene, the bed is held', () => {
+test('a glare beside the edge of a glow hides that edge no more than the display’s white does', () => {
+  const glow = ([x]: number[]) => (x! >= EDGE ? [0.05, 0.05, 0.05, 1] : [0, 0, 0, 1])
+  assert.deepEqual(columns({ translucency: glow, current: () => [90, 90, 90, 1] }), [
+    EDGE - 1,
+    EDGE,
+  ])
+})
+
+test('where a layer bends the scene, the bed is held, in a still image too', () => {
   const bends = ([x]: number[]) => (x! >= EDGE ? [0.2, 0, 0, 0] : [0, 0, 0, 0])
   const past = Array.from({ length: SIDE - EDGE + 1 }, (_, i) => EDGE - 1 + i)
   assert.deepEqual(columns({ distortion: bends }), past)
