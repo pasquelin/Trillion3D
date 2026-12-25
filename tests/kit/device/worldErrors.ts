@@ -28,15 +28,24 @@ export function followDevices() {
   })
 }
 
+/** How long the devices' last work is waited for, ms: one that answers neither its work nor its loss lets the proof's own failure out. */
+const LATE_WITHIN_MS = 5000
+
 /** The devices granted and followed (`followDevices`) finished the work submitted to them, and the errors
- *  it raised came: a proof's run waits for it as it ends (`runOnDawn`), so its own checks read them. */
-export async function lateErrorsIn() {
+ *  it raised came: a proof's run waits for it as it ends (`runOnDawn`), so its own checks read them;
+ *  `within` ms at most. */
+export async function lateErrorsIn(within = LATE_WITHIN_MS) {
   // A device whose work never ends — lost, destroyed — answers its loss; one that refuses holds nothing.
-  await Promise.all(
-    [...granted].map((device) =>
-      Promise.race([device.queue.onSubmittedWorkDone(), device.lost]).catch(() => {}),
+  let bound: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    Promise.all(
+      [...granted].map((device) =>
+        Promise.race([device.queue.onSubmittedWorkDone(), device.lost]).catch(() => {}),
+      ),
     ),
-  )
+    new Promise((late) => (bound = setTimeout(late, within))),
+  ])
+  clearTimeout(bound)
   // The errors the work raised are dispatched as tasks of their own: one task more lets them in.
   await aMillisecond()
 }
