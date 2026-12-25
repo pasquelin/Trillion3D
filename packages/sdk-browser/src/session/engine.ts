@@ -43,6 +43,7 @@ import { moduleGatesOf } from './moduleGates.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { drawingSize } from '../gpu/core/drawingSize.ts'
 import { checkFixedTimeStep } from './interactiveOptions.ts'
+import { reportUncaught } from './thrown.ts'
 
 type Inputs = {
   source: Object3D
@@ -173,6 +174,19 @@ type LightmapContext = Pick<
   'bakedLightVolumeFile' | 'bakedLightVolumeData' | 'readBakedLightVolumeCell'
 >
 
+/** The page's `listener` of the contents the session refuses, as the engine calls it from inside its
+ *  own steps: what it throws is reported to the page (`reportUncaught`), and the step ends as if it
+ *  had returned. None where the page gives none. */
+const refusalsHeard = (listener: EngineContext['onContentRefused']) =>
+  listener &&
+  ((what: string, reason: string) => {
+    try {
+      listener(what, reason)
+    } catch (error) {
+      reportUncaught("A refused content's listener threw; the session went on", error)
+    }
+  })
+
 /** The context the engine is built on: the scene, the readers of the cache, the session's lights. */
 function engineContext(
   session: ExplorerSession,
@@ -204,7 +218,7 @@ function engineContext(
     readPage: (url) => streamer.read(url, streamer.signal),
     admitPages: (pages) => streamer.admit(pages),
     forgetPages: (urls) => streamer.forget(urls),
-    onContentRefused: session.options.onContentRefused,
+    onContentRefused: refusalsHeard(session.options.onContentRefused),
     placedTargets: session.options.placedTargets,
     arriving: session.options.arriving,
     declared: session.options.declared,
