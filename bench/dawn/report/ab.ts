@@ -13,7 +13,7 @@ import { stamp, type BenchOptions } from '../runs/options.ts'
 import type { BenchPlay } from '../runs/play.ts'
 import { engineName } from '../page/engineRoot.ts'
 import { abSides, playSide } from './abSides.ts'
-import { heldAny, ms, percent } from './reportText.ts'
+import { heldAny, ms, percent, sideErrorLines } from './reportText.ts'
 import { table } from '../../core/table.ts'
 import { judgeShots } from '../truth/judge.ts'
 import type { TruthRecord } from '../truth/record.ts'
@@ -175,6 +175,7 @@ export async function abTest(
     abText(options, named, results, done, least, stopped, played.inputs),
     ...drawn.lines,
     ...judged,
+    ...sideErrorLines(plays),
   ].join('\n')
   writeFileSync(`${stem}.md`, text)
   const inputs = played.inputs
