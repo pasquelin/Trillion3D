@@ -3,7 +3,8 @@ import { hizDepthWgsl } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { REFLECTION_DEPTH_BINDING, REFLECTION_GROUP } from '../../lighting/rays/view/viewLayout.ts'
 import { WATER_RAY_WGSL } from './waterRayWgsl.ts'
 
-/** The fewest places of a way that make a look at the pyramid worth it: a look works as much as that many places gone by (`waterFree`). */
+/** The strides of a way that make a look at the pyramid worth it: a look works as much as that many places gone by (`waterFree`). A way of more
+ *  strides than it may still read is looked at too, however few they are: its places lie farther apart than a stride. */
 const LOOK_LEAST = 8
 
 const WATER_CLEAR_TEXT = `// The share of the way from \`along\`, at \`start\`, to \`to\`, at \`end\` (both in pixels), over which the ray lies before the nearest thing the image
@@ -31,9 +32,11 @@ fn waterClear(e:WaterEye,ray:WaterRay,along:f32,start:vec2f,to:f32,aim:WaterWay)
 `
 
 /** The look at the depth pyramid a long way starts by: the ray goes on at once as far as nothing can stand before it. */
-const WATER_LOOK_TEXT = `  if(!looked&&count>${LOOK_LEAST}.0){
+const WATER_LOOK_TEXT = `  if(!looked&&strides>min(${LOOK_LEAST}.0,f32(left))){
    looked=true;
-   along=mix(along,to,waterClear(e,ray,along,(e.uv+place)*e.size,to,end));
+   let clear=waterClear(e,ray,along,(e.uv+place)*e.size,to,end);
+   along=mix(along,to,clear);
+   before*=1.0-clear;
    place=waterHeld(e.uv,waterBend(ray,along));
    sight=along;
    count=clamp(ceil(length((end.offset-place)*e.size)/stride),1.0,f32(left));
@@ -48,16 +51,17 @@ const WATER_SKIP_TEXT = `  // The places before the end the ray surely passes ar
   if(count>1.0&&!hidden&&all(abs(end.offset-waterBend(ray,to))*e.size<vec2f(0.01))){
    // A place as near the end as counts as met there is the end.
    let most=clamp(floor((to*(1.0-WATER_NEAR)-along)/step),0.0,count-1.0);
-   let free=waterFree(e,ray,along,step,most);
-   known=free.count<most;
+   // Two of the reads left are whole ones: a long way else stops where it was first aimed, whatever its end shows.
+   let spared=min(most,f32(left)-2.0);
+   let free=waterFree(e,ray,along,step,spared,WATER_NEAR*(end.depth-end.surface)/to);
+   known=free.count<spared;
    depths=free.next;
-   count=select(1.0,count-free.count,known);
+   count=select(1.0,count-free.count,free.count<most);
    if(free.count>0.0){
     along+=free.count*step;
     sight=along;
     before=free.room;
-    // One whole read is left after the next: a long way else stops where it was first aimed, whatever its end shows.
-    left=max(left-u32(free.count),2u);
+    left-=u32(free.count);
    }
   }
 `
@@ -71,8 +75,9 @@ const WATER_FREE_TEXT = `// The places of the way the ray surely passes before a
 // and the depths about the place after it.
 struct WaterFree{count:f32,room:f32,next:vec4f,}
 // Those from \`along\`, \`step\` metres apart, \`most\` at the most. The way there is held nowhere: its places lie on a line of the image and its depth goes evenly.
-fn waterFree(e:WaterEye,ray:WaterRay,along:f32,step:f32,most:f32)->WaterFree{
- let start=(e.uv*water.scene.xy+0.5/256.0)*water.scene.zw;
+// A thing the ray comes within \`near\` a metre gone of is met (\`waterMet\`), and one it could meet before the next place is aimed at: that place is not passed.
+fn waterFree(e:WaterEye,ray:WaterRay,along:f32,step:f32,most:f32,near:f32)->WaterFree{
+ let start=waterGatherAt(e.uv);
  let across=ray.across*water.scene.xy*water.scene.zw;
  let deeper=dot(water.depthRow.xyz,ray.toward);
  var free=WaterFree(0.0,0.0,vec4f(0.0));
@@ -80,7 +85,7 @@ fn waterFree(e:WaterEye,ray:WaterRay,along:f32,step:f32,most:f32)->WaterFree{
   let at=along+(free.count+1.0)*step;
   free.next=min(textureGather(0,waterDepth,waterPoint,start+across*(at/(ray.w+at*ray.gain))),vec4f(WATER_FAR));
   let room=min(min(free.next.x,free.next.y),min(free.next.z,free.next.w))-e.depth-at*deeper;
-  if(room<=0.0){break;}
+  if(room<=max(near*at,step*deeper)){break;}
   free.count+=1.0;
   free.room=room;
  }
@@ -128,7 +133,8 @@ ${pyramid ? ' var looked=false;\n' : ''} // First as far as a bed as deep as the
  var to=before/e.straight*clamp(e.V.y/max(-bent.y,1e-4),1.0,2.0);
  for(var left=u32(water.refraction.y);left>0u;left--){
   let end=waterWay(e,ray,to);
-  var count=clamp(ceil(length((end.offset-place)*e.size)/stride),1.0,f32(left));
+  let strides=length((end.offset-place)*e.size)/stride;
+  var count=clamp(ceil(strides),1.0,f32(left));
 ${pyramid ? WATER_LOOK_TEXT : ''}  let step=(to-along)/count;
 ${WATER_SKIP_TEXT}  let next=select(to,along+step,count>1.0);
   var way=end;
@@ -181,10 +187,10 @@ ${WATER_SKIP_TEXT}  let next=select(to,along+step,count>1.0);
  *    left it in place, those beside it found the bed deep and read the object from afar;
  *  - what it shows is out of the ray's sight, an object the ray passes well behind or one above the water: the ray goes on past it.
  * With `pyramid` (a device that grants the forward programs the depth pyramid, `grantsTranslucentReflection`), a way of more than
- * `LOOK_LEAST` places first looks at the pyramid's nearest depths about it (`waterClear`): the ray goes at once as far as nothing can stand
+ * `LOOK_LEAST` strides, or than the places left to read, first looks at the pyramid's nearest depths about it (`waterClear`): the ray goes at once as far as nothing can stand
  * before it. The pyramid holds the opaque scene of this image, no water, and is no nearer than what it bounds: no object is lost by it.
- * Most places are gone by without a whole read (`waterFree`): on the image the way is a line, and a place whose four depths all lie behind the ray is
- * passed whatever they weigh. A whole read, its surface's depth and its weights, is of the first place that is not so, and of the end alone.
+ * Most places are gone by without a whole read (`waterFree`): on the image the way is a line, and a place whose four depths all lie behind the ray, by more than
+ * it sinks up to the next place, is passed whatever they weigh. Nearer, the ray is aimed at what the place shows, which a thin object needs to be met. A whole read, its surface's depth and its weights, is of the first place that is not so, and of the end alone.
  * Where the image shows nothing (`WATER_NO_BED`) there is no depth to aim by: the ray goes on to the place it was aimed at and no farther.
  * What stands above the water is told by the depth of the level surface at the place read (`WaterWay.surface`), not at the pixel: an
  * object farther than the pixel, but nearer than the water behind it, is out of the water and is never shown through it.
