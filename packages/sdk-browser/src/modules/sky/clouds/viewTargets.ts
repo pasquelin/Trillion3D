@@ -64,6 +64,8 @@ export interface CloudShown {
 type CloudDeferred =
   | {
       readonly stage: 'water'
+      /** Whether the eye stands above the layer's base: clouds may then lie between it and the water. */
+      readonly over: boolean
       readonly compose: (water?: GPUTextureView) => void
       /** The clouds laid into the water's scene copy `target` (`width` by `height` texels, `factor` times fewer pixels a side than the image),
        *  `depth` the water pass's linear copy of the scene's depth, of the same size. */

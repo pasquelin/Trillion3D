@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { laidOverWater } from '../../../post/taa/frameState.ts'
+import { encodeAfterWater } from '../../../frame/render/encodeClouds.ts'
 import { waterPlaced } from './waterPlaced.ts'
 
 test('an image that lays something over the water takes no place, and the next one tells none', () => {
@@ -25,4 +26,14 @@ test('an image that lays something over the water takes no place, and the next o
   temporal.frame.laidBefore = temporal.frame.laid
   assert.equal(waterPlaced(rt, { factor: 1 }), 0)
   assert.equal(waterPlaced(rt, { factor: 2 }), 0)
+})
+
+test('clouds laid over the water take its place away where the eye stands above their base, and there alone', () => {
+  for (const over of [false, true]) {
+    let composed = 0
+    const temporal = { inputs: { place: {} as object | undefined }, frame: { laid: false } }
+    const deferred = { stage: 'water', over, compose: () => composed++ }
+    encodeAfterWater({ gpu: { clouds: { deferred }, temporal } } as never)
+    assert.deepEqual([composed, !!temporal.inputs.place, temporal.frame.laid], [1, !over, over])
+  }
 })

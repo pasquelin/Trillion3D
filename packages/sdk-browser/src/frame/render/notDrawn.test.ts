@@ -20,6 +20,8 @@ const NOT_DRAWN_BIT = 1 << UNSETTLED_REASONS.indexOf('notDrawn')
 /** A drawn quad with the why record open, the poses and temporal clocks it stands at. */
 async function quad() {
   const { rt } = await drawnQuad({ why: createWhyRecord() })
+  // The last image drawn laid something over its water (`laidOverWater`).
+  rt.gpu.temporal!.frame.laid = true
   const reader = openWhy(rt.run.gate.why!)
   return { rt, reader }
 }
@@ -32,6 +34,7 @@ const clocksOf = (rt: WebgpuPagesRuntime) => {
     guide: frame.guideDraw,
     sample: frame.sample,
     accumulated: frame.accumulated,
+    laid: frame.laid,
   }
 }
 

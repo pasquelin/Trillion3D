@@ -254,8 +254,12 @@ export function encodeShading(f: WaterFrame) {
   const { encoder, targets, prepass } = f
   if (!prepass) copySceneDepth(f)
   // The temporal pass takes the bed where the shading read it.
-  if (targets.paramWords[WATER_AT.refraction + 3])
-    f.rt.gpu.temporal!.inputs.place = targets.views.normals
+  const placed = targets.paramWords[WATER_AT.refraction + 3]
+  if (placed) {
+    const { inputs } = f.rt.gpu.temporal!
+    inputs.place = targets.views.normals
+    inputs.placeVaries = placed === 1
+  }
   const pass = encoder.beginRenderPass({
     label: WATER_PASS,
     colorAttachments: shadeAttachments(f),

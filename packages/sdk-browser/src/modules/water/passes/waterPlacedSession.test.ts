@@ -31,6 +31,20 @@ async function played(
       compiled.add(descriptor.label)
     return module(descriptor)
   }
+  // The groups the pass that holds the bed binds, made at its first dispatch.
+  let holds = 0
+  const layouts = new Set<object>()
+  const layoutOf = device.createBindGroupLayout.bind(device)
+  device.createBindGroupLayout = (descriptor) => {
+    const layout = layoutOf(descriptor)
+    if (descriptor.label?.startsWith(HOLD)) layouts.add(layout)
+    return layout
+  }
+  const groupOf = device.createBindGroup.bind(device)
+  device.createBindGroup = (descriptor) => {
+    if (layouts.has(descriptor.layout)) holds++
+    return groupOf(descriptor)
+  }
   const { queue } = device
   const write = queue.writeBuffer.bind(queue)
   queue.writeBuffer = (buffer, offset, data, ...rest) => {
@@ -53,11 +67,11 @@ async function played(
     await pause(4)
     world.render()
   }
-  return { compiled: [...compiled], asked }
+  return { compiled: [...compiled], asked, holds }
 }
 
 test('drawn smaller than its display, the water reads the nearest texel once the pass takes it', async (t) => {
-  const { compiled, asked } = await played(t)
+  const { compiled, asked, holds } = await played(t)
   assert.ok(
     compiled.some((label) => PLACED.test(label)),
     compiled.join(),
@@ -68,12 +82,14 @@ test('drawn smaller than its display, the water reads the nearest texel once the
   )
   assert.equal(asked[0], 0, 'not before it is compiled')
   assert.equal(asked.at(-1), 1)
+  assert.ok(holds > 0, 'the bed beside something else is held')
 })
 
 test('over a copy smaller than the image, the water reads between four texels and says that it shows its bed', async (t) => {
-  const { asked } = await played(t, { copy: 2 })
+  const { asked, holds } = await played(t, { copy: 2 })
   assert.equal(asked[0], 0, 'not before it is compiled')
   assert.equal(asked.at(-1), 2)
+  assert.equal(holds, 0, 'no place is told to hold')
 })
 
 for (const [name, options] of Object.entries<{

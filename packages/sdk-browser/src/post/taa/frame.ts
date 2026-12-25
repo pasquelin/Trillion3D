@@ -200,6 +200,8 @@ export function undoTaaFrame(rt: WebgpuPagesRuntime) {
   if (!frame) return
   frame.stochasticSample = frame.stochasticBefore
   frame.guideDraw = frame.guideDrawBefore
+  // The image to come follows the last one drawn.
+  frame.laid = frame.laidBefore
 }
 /** The jitter the active view's owner lends its image (`ViewOverrides.jitter`), none where it is steady. */
 function followedJitter(rt: WebgpuPagesRuntime, { overrides } = rt.views.active) {

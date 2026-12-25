@@ -184,7 +184,8 @@ function createTaaEncoding(
     steps.begin(encoder)
     analysis.encode(steps, inputs, render, orthographic, slices, history.frames, work, run)
     // The bed's texels beside something else, told on the words the analysis wrote.
-    if (inputs.place && !viewed) hold.encode(steps, inputs, analysis.views.sceneColor, render)
+    if (inputs.place && inputs.placeVaries && !viewed)
+      hold.encode(steps, inputs, analysis.views.sceneColor, render)
     const output = update.encode(steps, inputs, slices, half, run, viewed)
     steps.end()
     return output
