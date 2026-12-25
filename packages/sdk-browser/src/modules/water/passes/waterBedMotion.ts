@@ -1,8 +1,14 @@
 // The motion of the bed seen through the water (`waterBedMotionWgsl.ts`), written over the water's vectors once its surface is shaded,
 // for a temporal pass that draws a display larger than the image.
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { waterBedFollowed } from './waterPlaced.ts'
+import { waterBedMoves } from './waterPlaced.ts'
 import { bindableBuffer } from '../../../gpu/core/storageBuffer.ts'
+import { storageTexture } from '../../../gpu/core/storageTexture.ts'
+import { postSamplers } from '../../../gpu/core/postSamplers.ts'
+import {
+  createWebgpuBindIdentity,
+  type WebgpuBindIdentity,
+} from '../../../gpu/bind/bindIdentity.ts'
 import {
   computeBufferEntry,
   computeSamplerEntry,
@@ -21,7 +27,7 @@ import { VECTOR_FORMAT } from '../../../post/taa/velocityWgsl.ts'
 import { WATER_TILE_PIXELS } from '../waterLayout.ts'
 import type { WaterTargets } from '../waterTargets.ts'
 import type { WaterFrame } from './waterFrame.ts'
-import { moversTexture, type WaterMovers } from './waterMovers.ts'
+import { moversOf, type WaterMovers } from './waterMovers.ts'
 import { WATER_BED_BINDINGS, WATER_BED_FORMAT, waterBedMotionWgsl } from './waterBedMotionWgsl.ts'
 
 const LABEL = 'Trillion3D water bed motion'
@@ -49,8 +55,7 @@ const programs = oncePerDevice((device) => {
   })
   const module = device.createShaderModule({ label: LABEL, code: waterBedMotionWgsl() })
   const stage = (entry: string) => moduleStageOver(device, [layout], module, entry, LABEL)
-  const lastPoint = device.createSampler({ label: LABEL })
-  return { layout, lastPoint, view: stage('csWaterBedView'), tiles: stage('csWaterBed') }
+  return { layout, view: stage('csWaterBedView'), tiles: stage('csWaterBed') }
 })
 
 /** What the bed's motion keeps from image to image, beside the water's targets: the water's normals of this image and the last, the
@@ -64,10 +69,11 @@ export interface WaterBed {
   held: Uint32Array<ArrayBuffer>
   /** The group that writes each of the two textures, and what both name. */
   groups: GPUBindGroup[]
-  named: readonly unknown[]
+  named: WebgpuBindIdentity
   /** The texture this image writes. */
   at: number
-  /** The view's history and the image the last normals are of, and that image's jitter. */
+  /** The view's history and the image the last normals are of, and that image's jitter, in shares of
+   *  its sides. */
   state: TaaFrameState | undefined
   image: number
   jitter: Float64Array
@@ -75,21 +81,15 @@ export interface WaterBed {
 
 const makeBed = (device: GPUDevice, { width, height }: WaterTargets): WaterBed => {
   const words = new Float32Array(4)
-  const texture = () =>
-    device.createTexture({
-      label: LABEL,
-      size: { width, height },
-      format: WATER_BED_FORMAT,
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+  const texture = () => storageTexture(device, LABEL, { width, height }, WATER_BED_FORMAT)
   return {
     textures: [texture(), texture()],
-    movers: { texture: moversTexture(device), drawn: false },
+    movers: moversOf(device),
     since: bindableBuffer(device, LABEL, 16, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST),
     words,
     held: new Uint32Array(words.buffer),
     groups: [],
-    named: [],
+    named: createWebgpuBindIdentity(),
     at: 0,
     state: undefined,
     image: 0,
@@ -101,12 +101,14 @@ const makeBed = (device: GPUDevice, { width, height }: WaterTargets): WaterBed =
 function bedGroups(f: WaterFrame, bed: WaterBed, uniform: GPUBuffer, vectors: GPUTextureView) {
   const { targets, depthView } = f
   const own = bed.movers.texture
-  const named = [depthView, vectors, own]
-  if (named.every((view, i) => view === bed.named[i])) return bed.groups
+  const { next } = bed.named
+  next[0] = depthView
+  next[1] = vectors
+  next[2] = own
+  if (!bed.named.moved()) return bed.groups
   const views = bed.textures.map((texture) => texture.createView())
-  bed.named = named
   const ownVectors = own.createView()
-  const { layout, lastPoint } = programs(f.device)
+  const { layout } = programs(f.device)
   return (bed.groups = [0, 1].map((at) =>
     f.device.createBindGroup({
       label: LABEL,
@@ -124,7 +126,7 @@ function bedGroups(f: WaterFrame, bed: WaterBed, uniform: GPUBuffer, vectors: GP
         tiles: { buffer: targets.tileList },
         args: { buffer: targets.tileArgs },
         ownVectors,
-        lastPoint,
+        lastPoint: postSamplers(f.device).point,
       }),
     }),
   ))
@@ -132,14 +134,13 @@ function bedGroups(f: WaterFrame, bed: WaterBed, uniform: GPUBuffer, vectors: GP
 
 const run = new ComputeRun()
 
-/** The vectors of the water's texels that show its bed, over the listed tiles or the view. Nothing where the water draws no vectors
- *  (`thinWaterVelocityOutputPass: 'none'`), where no temporal pass draws a larger display (`waterBedFollowed`), nor while the program
+/** The vectors of the water's texels that show its bed, over the listed tiles or the view. Nothing where the water draws no vectors,
+ *  where no temporal pass draws a larger display, where the bed is not told from the surface (`waterBedMoves`), nor while the program
  *  compiles: no frame waits for it, and its landing draws the view again. Returns the passes encoded. */
 export function encodeBedMotion(f: WaterFrame) {
   const { rt, device, encoder, targets } = f
   const velocity = rt.gpu.velocity
-  if (f.settings.thinWaterVelocityOutputPass === 'none') return 0
-  if (!velocity?.measured || !waterBedFollowed(rt)) return 0
+  if (!velocity || !waterBedMoves(f)) return 0
   const { tiles, view } = programs(device)
   const pipeline = swappedPipeline(device, f.listed ? tiles : view, rt.run.gate)
   if (!pipeline) return 0
@@ -147,8 +148,9 @@ export function encodeBedMotion(f: WaterFrame) {
   const { frame: state } = velocity
   const group = bedGroups(f, bed, velocity.uniform, velocity.vectors)[bed.at]
   // The jitters shift what the texels show right and up: rows go down.
-  bed.words[0] = bed.jitter[0]! - state.jitter[0]!
-  bed.words[1] = state.jitter[1]! - bed.jitter[1]!
+  const jitter = [state.jitter[0]! / f.width, state.jitter[1]! / f.height] as const
+  bed.words[0] = bed.jitter[0]! - jitter[0]
+  bed.words[1] = jitter[1] - bed.jitter[1]!
   bed.held[2] = bed.state === state && followsLast(bed.image, rt.run.viewFrames) ? 1 : 0
   bed.held[3] = bed.movers.drawn ? 1 : 0
   bed.movers.drawn = false
@@ -166,6 +168,6 @@ export function encodeBedMotion(f: WaterFrame) {
   bed.at = 1 - bed.at
   bed.state = state
   bed.image = rt.run.viewFrames
-  bed.jitter.set(state.jitter)
+  bed.jitter.set(jitter)
   return 1
 }
