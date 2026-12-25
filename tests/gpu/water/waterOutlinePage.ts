@@ -142,14 +142,16 @@ export async function run() {
       const told = await shown(bed, CANVAS, scale, watch, async (world) => {
         const ripples = laid(world, bed)
         let time = 0
-        const drawImage = async () => {
-          await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
-          ripples?.set('clock', time++ * STEP)
-          world.render()
-        }
         // None is presented before the programs land.
         const canvas = world.canvas.getContext('webgpu') as unknown as { current: unknown }
         const presented = () => !!canvas.current
+        const drawImage = async () => {
+          await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
+          // Still until its first image: a surface written at every image can hold that one back for good.
+          if (presented()) ripples?.set('clock', time * STEP)
+          time++
+          world.render()
+        }
         const refused = performance.now() + OPENS_WITHIN_MS
         for (let n = 0; n < IMAGES; n += lastFrameOf(world)?.residentPages && presented() ? 1 : 0) {
           if (!n && performance.now() > refused) {
