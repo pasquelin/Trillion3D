@@ -351,21 +351,29 @@ var<private> sunApart:LightSplit;`
 export const sliceLightingWgsl = (
   term: 'surface' | 'split' | 'apart' = 'surface',
   models = false,
-) =>
-  wgslBlock(
+) => {
+  // What a term that sets the forward sun apart adds to the split one: its name, its parameter and the line that keeps that sun.
+  const apart =
+    term === 'apart'
+      ? {
+          kept: SUN_APART,
+          name: 'Apart',
+          parameter: ',apart:bool',
+          line: '\n  if(apart&&rank+1u==directLights.forwardRank){sunApart=l;continue;}',
+        }
+      : { kept: '', name: 'Split', parameter: '', line: '' }
+  return wgslBlock(
     `sliceLightingWgsl(${term}${models ? ', models' : ''})`,
     models ? [SHADING_MODEL_LIGHT_WGSL] : [],
     term !== 'surface'
-      ? `${term === 'apart' ? SUN_APART : ''}
-fn sliceLighting${term === 'apart' ? 'Apart' : 'Split'}(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f,slice:vec2u${term === 'apart' ? ',apart:bool' : ''})->LightSplit{
+      ? `${apart.kept}
+fn sliceLighting${apart.name}(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f,slice:vec2u${apart.parameter})->LightSplit{
  var result=LightSplit(vec3f(0.0),vec3f(0.0));
  ${SHADING_TEXT()}
  for(var index=0u;index<slice.y;index++){
   let rank=listedLight(slice,index);
   if(!listedDrawn(slice,rank)){continue;}
-  let l=declaredLightSplit(rank,rgb,metal,rough,N,V,P,shading);${
-    term === 'apart' ? '\n  if(apart&&rank+1u==directLights.forwardRank){sunApart=l;continue;}' : ''
-  }
+  let l=declaredLightSplit(rank,rgb,metal,rough,N,V,P,shading);${apart.line}
   result.diffuse+=l.diffuse;
   result.specular+=l.specular;
  }
@@ -383,3 +391,4 @@ fn sliceLighting(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f,ao:f32,sl
  return result;
 }`,
   )
+}
