@@ -7,9 +7,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { placeShader } from '../../modules/bounce/kit.fixture.ts'
+import { adaptiveShader } from '../../modules/bounce/kit.fixture.ts'
 
-const program = placeShader([4, 2])
+const program = adaptiveShader([4, 2])
 
 /** The point of the screen at pixel `at` and device depth `z` (the inverse of the depth): a pixel's footprint 5 cm at 10 m. */
 const pointAt = (at: number[], z: number) => [(at[0]! * 0.005) / z, (at[1]! * 0.005) / z, -1 / z]
