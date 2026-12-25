@@ -32,8 +32,9 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
 
 Refraction: the bent ray is followed under the surface on the depth copy (`waterWayWgsl.ts`),
 `thinWaterRefractionStride` at a time (6 pixels of a view 1080 high), in `thinWaterRefractionReads` places at most (12): a level bed whose shift is under a
-stride takes one read. Where the ray comes out a little behind what a place shows, it met that thing or passed behind it, close to
-its edge: up to four more reads, once a ray, tell which and where (`waterEdge`). A way of more than three strides first looks at the depth pyramid once (one to four cells of its
+stride takes one read. On the image the way is a line: a place whose four depths all lie behind the ray is gone by on them alone
+(`waterFree`), without the surface's depth there nor the weights; the first place that is not so and the end are read whole. Where the ray comes out a little behind what a place shows, it met that thing or passed behind it, close to
+its edge: up to four more reads, once a ray, tell which and where (`waterEdge`). A way of more than eight strides first looks at the depth pyramid once (one to four cells of its
 nearest depths, `waterClear`) and goes at once as far as nothing can stand before the ray: the pyramid holds this image's
 opaque scene, without the water; one that folds the see-through surfaces in (`hizFoldTransparents`), or a device that does not
 grant it to the forward programs, leaves the ray followed place after place. So does a way that crosses the screen rectangle of hair
