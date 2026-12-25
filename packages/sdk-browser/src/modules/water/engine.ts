@@ -42,10 +42,12 @@ export {
   disposeWaterTargets,
   waterDepthMarked,
   waterDepthPrepassWanted,
+  waterFieldAsked,
   waterSeparates,
   waterWanted,
   type WaterTargets,
 } from './waterTargets.ts'
+export { onlyWaterFar, onlyWaterUnseen, waterShown } from './waterShown.ts'
 export { waterViewOf } from './waterView.ts'
 
 /** The water's row of the pass slots: its depth among the layers the sun's page marking reads where

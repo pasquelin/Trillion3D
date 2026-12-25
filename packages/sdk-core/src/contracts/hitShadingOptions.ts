@@ -40,11 +40,11 @@ const HIT_SHADING_MAX_BOUNCES = 64
 /** The modes of `hardwareTraceShadingMode`. */
 const HIT_SHADING_MODES = ['surfaceAtlas', 'hitShading', 'hitShadingForReflections'] as const
 /** The shadow modes of the hit shading. */
-const HIT_SHADING_SHADOW_MODES = ['off', 'hard', 'soft'] as const
+export const HIT_SHADING_SHADOW_MODES = ['off', 'hard', 'soft'] as const
 /** The sky light modes of the hit shading. */
 const HIT_SHADING_SKYLIGHT_MODES = ['off', 'on', 'standalone'] as const
 /** How the shadow rays treat the translucent and masked surfaces. */
-const HIT_SHADING_TRANSLUCENCY_MODES = ['opaque', 'masked', 'fractional'] as const
+export const HIT_SHADING_TRANSLUCENCY_MODES = ['opaque', 'masked', 'fractional'] as const
 
 /** The most cells a side of the light grid has. */
 const LIGHT_GRID_MAX_RESOLUTION = 2048
@@ -202,40 +202,6 @@ export interface HitShadingSettings {
   vertices: number
   /** The grid that culls the lights the hits are lit by. */
   lightGrid: LightGridSettings
-}
-
-/** The hit shading of the reflections' values: its gates and the numbers its kernels read. */
-export function hitShadingOf(values: HitShadingValues): HitShadingSettings {
-  const allowed = values.hardwareRayTracingHitShadingAllowed
-  const forced = allowed && values.hardwareTraceShadingMode !== 'surfaceAtlas'
-  const skylight = values.hardwareRayTracingHitShadingSkylight
-  // The path's refraction stretches, the first included, are at most `HIT_SHADING_MAX_BOUNCES`: the setting's bound.
-  const refractions = values.reflectionRayTracedTranslucentRefractions
-    ? values.reflectionMaxRefractionBounces
-    : 0
-  return {
-    on: forced || (allowed && values.reflectionHardwareRayTracingHitShading),
-    forced,
-    probes: allowed && values.hardwareTraceShadingMode === 'hitShading',
-    bucket: values.reflectionHardwareRayTracingBucketMaterials,
-    direct: values.hardwareRayTracingHitShadingDirectLighting,
-    shadowMode: HIT_SHADING_SHADOW_MODES.indexOf(values.hardwareRayTracingHitShadingShadowMode),
-    skylight: skylight === 'on',
-    captures: values.hardwareRayTracingHitShadingCubeCaptures,
-    forceOpaque: values.hardwareRayTracingHitShadingForceOpaque,
-    translucencyMode: HIT_SHADING_TRANSLUCENCY_MODES.indexOf(
-      values.hardwareRayTracingHitShadingShadowTranslucencyMode,
-    ),
-    bounces: values.reflectionMaxBounces,
-    refractions,
-    vertices: values.reflectionMaxBounces * (1 + refractions),
-    lightGrid: {
-      resolution: values.hitLightCellCount,
-      maxCount: values.hitLightCellMaxLights,
-      // A negative axis is the automatic one: the builder takes any axis from 3 up as that.
-      axis: values.hitLightCellAxis < 0 ? 3 : values.hitLightCellAxis,
-    },
-  }
 }
 
 /** Whether the hit shading's passes run: it is on, and lights the hit by something that is not the surface atlas's own final light (the direct lighting or the sky light — with neither, that light is read as it stands). */
