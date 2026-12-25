@@ -18,7 +18,7 @@ const CASES = { lit: [8], dark: [0], dimmed: [8, 0], brightened: [0, 8], low: [2
 const LEVELS = ['max', 'balanced'] as const
 
 /** What a case's floor is: its mean, and whether the world held. */
-export type Floor = { mean: number; held: boolean }
+type Floor = { mean: number; held: boolean }
 
 /** The mean of the red, green and blue of the floor in front of the panel, the bottom third of the image (its first rows). */
 function floorMean({ body, w, h }: { body: Uint8Array; w: number; h: number }) {
