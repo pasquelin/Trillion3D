@@ -82,6 +82,8 @@ Beside what hides the bed the bent ray aims at, the bed next to it stands for it
 read one place. A shift of the pixel along that row changes nothing, so the place told takes the image's own shift out along it
 (`WaterParams.jitter`): else each column of the display keeps the images shifted its way, and the bed stands in teeth. No read is added.
 
+Where such a layer begins over a bed that ripples slide, the history of a texel follows the water's surface, or the layer that covers it,
+so the layer's outline stays straight: one read of the vectors a texel, in the tiles of 8 x 8 where a layer begins alone.
 A glass that bends the scene takes the bed of another texel, which lies off that texel's centre as well: it samples the scene as far the
 other way (`distortedScene`), one read of the normals a rendered pixel it bends. The fog laid after the water changes too little from one
 pixel to the next to show.
