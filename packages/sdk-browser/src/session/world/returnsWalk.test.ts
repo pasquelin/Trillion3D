@@ -141,22 +141,28 @@ async function trip(
   const some = async (odds: number, around: Object3D[]) => {
     while (random() < odds) said(...write(actors, by, around))
     const roll = random()
-    if (roll < 0.05) (said('image'), world.image())
-    else if (roll > 0.98) (said('frame'), await world.frame(false))
+    if (roll > 0.05 && roll < 0.98) return
+    said(roll < 0.5 ? 'image' : 'frame')
+    if (roll < 0.5) world.image()
+    else await world.frame(false)
+  }
+  const out = (gone: Object3D) => {
+    if (gone.parent) said('out', gone)
+    gone.parent?.remove(gone)
   }
   const near = [...node.children, ...(former ? [former, ...former.children] : [node])]
   await some(0.2, near)
-  if (former) (said('out', node), former.remove(node))
+  out(node)
   // A model is written through its nodes too.
   await some(0.5, node === actors.model ? [node, ...actors.pieces] : [node])
   await some(0.1, near)
   const child = actors.movable.find((one) => one.parent === node)
-  if (child && random() < 0.2) (said('out', child), node.remove(child))
+  if (child && random() < 0.2) out(child)
   // A group gains a node while it is out.
   const gained = pick(actors.nodes)
   if (actors.groups.includes(node as never) && random() < 0.3 && !under(node, gained)) {
-    said('gains', gained)
-    gained.parent?.remove(gained)
+    out(gained)
+    said(`in the group ${actors.groups.indexOf(node as never)}:`, gained)
     node.add(gained)
   }
   const parent = pick(former ? [former, former, ...world.parents] : world.parents)
