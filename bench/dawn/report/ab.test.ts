@@ -12,6 +12,7 @@ import { abText, compareRounds, roundsCell } from './ab.ts'
  *  frames held empty by answer, and the frames it drew. */
 const play = (ms: number | null, heldEmpty: Record<string, number> = {}, drawn = 1) =>
   ({
+    errors: [],
     segments: [
       {
         name: 'still',
@@ -74,4 +75,16 @@ test('the report’s legend names every cause a row’s rounds cell gives, by th
   assert.equal(causes.length, 3, cell)
   for (const why of causes.map((one) => one.slice(2, -2)))
     assert.ok(legend.includes(`(\`${why}\``), `the legend names \`${why}\``)
+})
+
+test('a side whose play had an error gives no verdict, whatever its times: a scene without its physics is no gain', () => {
+  const error = 'physics failed (it stopped): PHYSICS_FAILED Cannot find module'
+  const a = [play(10), play(10), play(10)],
+    b = [play(8), { ...play(8), errors: [error] }, play(8)]
+  const results = compareRounds(a, b, 0.05)
+  assert.ok('failed' in results[0]!, 'no verdict')
+  const options = { name: 'page', scenario: { name: 'still' } } as unknown as BenchOptions
+  const text = abText(options, ['a', 'b'], results, 3, 0.05, '')
+  assert.ok(text.includes(`NO VERDICT: a play had an error, B: ${error}`), text)
+  assert.doesNotMatch(text, /REAL GAIN/)
 })
