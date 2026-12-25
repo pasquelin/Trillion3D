@@ -109,9 +109,6 @@ export let placeModel: (model: LoadedModel) => LoadedModel
  *  that rows are never grown for placements no longer standing. The model its manifest was read
  *  for keeps rank 0. */
 export let releasePlacement: (model: LoadedModel) => void
-/** `told` once `model` is destroyed and every world that drew it forgot it (`releasePlacement`):
- *  till then a world may draw it still, and read its files. One teller a model. */
-export let whenReleased: (model: LoadedModel, told: () => void) => void
 /** A world draws `model`: told `gone(model)` when it, or a node above it, is destroyed, the world
  *  then owing it the release of its rank (`releasePlacement`) and the hiding of the cells it drew
  *  (`ModelJoins.told`) — unless `gone` answers `false`: a world disposed owes nothing. */
@@ -345,8 +342,9 @@ export class LoadedModel extends Object3D {
   /** Its own run of ranks among those placements (`placementIndex`, `placementRows`). */
   #index = 0
   #rows = 1
-  /** Told once it is released (`whenReleased`). */
-  #released: (() => void) | undefined
+  /** Told once it is destroyed and every world that drew it forgot it (`releasePlacement`): till
+   *  then one may draw it still, and read its files. @internal */
+  declare _released?: () => void
   /** The worlds that draw it, told of its destroy (`watchPlacement`). */
   #watchers = new Set<(model: LoadedModel) => boolean>()
   /** How many of them still owe the release of its rank, once destroyed. */
@@ -448,14 +446,12 @@ export class LoadedModel extends Object3D {
       placed.#worldRoots = first.#worldRoots
       placed.#partitions = []
     }
-    whenReleased = (model, told) => void (model.#released = told)
     releasePlacement = (model) => {
       const first = model.#first
       // A placement standing — none destroying it yet (`_destroying`) — holds its rank, whatever
       // asks it.
       if (!model.#frozen || --model.#owed > 0) return
-      model.#released?.()
-      model.#released = undefined
+      model._released?.()
       if (!first || model.#index <= 0) return
       first.#ranks?.release(model.#index - 1, model.#rows)
       // Given back once: a second release names no rank.
