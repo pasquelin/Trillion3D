@@ -15,6 +15,17 @@ import { HOLD_BINDINGS as AT, HOLD_TILE, placeHoldShader } from './placeHoldWgsl
 
 const HOLD_PASS: GPUComputePassDescriptor = { label: TAA_HOLD_PLACES_PASS }
 
+/** The textures it reads. */
+const READ = [
+  'place',
+  'distortion',
+  'translucency',
+  'modulation',
+  'current',
+  'tint',
+  'added',
+] as const
+
 /** The program of the pass and its layout, made at the first image that asks. */
 function createHoldProgram(device: GPUDevice) {
   const layout = device.createBindGroupLayout({
@@ -22,9 +33,7 @@ function createHoldProgram(device: GPUDevice) {
     entries: [
       computeUniformEntry(AT.view),
       computeBufferEntry(AT.sceneColor, 'storage'),
-      ...[AT.place, AT.distortion, AT.translucency, AT.modulation, AT.current].map((binding) =>
-        computeTextureEntry(binding, 'unfilterable-float'),
-      ),
+      ...READ.map((name) => computeTextureEntry(AT[name], 'unfilterable-float')),
     ],
   })
   const code = placeHoldShader()
@@ -46,6 +55,8 @@ export function createPlaceHold(device: GPUDevice, uniform: GPUBuffer) {
     encode(steps: ComputeRun, inputs: TaaInputs, sceneColor: GPUBuffer, render: ArrayLike<number>) {
       const pipeline = program?.stage.get()
       if (!pipeline) return
+      // One texel of white, which the program knows for none by its size.
+      const none = noModulationView(device)
       const { next } = identity
       next[0] = inputs.place
       next[1] = inputs.distortion
@@ -53,6 +64,8 @@ export function createPlaceHold(device: GPUDevice, uniform: GPUBuffer) {
       next[3] = inputs.modulation
       next[4] = inputs.current
       next[5] = sceneColor
+      next[6] = inputs.filter?.[0]
+      next[7] = inputs.filter?.[1]
       if (identity.moved() || !held[identity.slot])
         held[identity.slot] = device.createBindGroup({
           layout: program!.layout,
@@ -62,8 +75,10 @@ export function createPlaceHold(device: GPUDevice, uniform: GPUBuffer) {
             place: inputs.place!,
             distortion: inputs.distortion!,
             translucency: inputs.translucency!,
-            modulation: inputs.modulation ?? noModulationView(device),
+            modulation: inputs.modulation ?? none,
             current: inputs.current,
+            tint: inputs.filter?.[0] ?? none,
+            added: inputs.filter?.[1] ?? none,
           }),
         })
       steps.tiled(HOLD_PASS, pipeline, held[identity.slot]!, render[0]!, render[1]!, HOLD_TILE)
