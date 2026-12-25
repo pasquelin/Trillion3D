@@ -230,9 +230,7 @@ export interface SurfaceLightingState {
   why: string | null
   /** The images it still takes to settle. */
   settle: number
-  /** Whether pages were captured or copied, holding no light, since the last end (`lightSettled`). */
-  pagesDark: boolean
-  /** How many times the light of pages captured or copied reached its end, `settle` brought down to zero (`settleRuns`): what a ray read of the pages
+  /** How many times the pages' light reached its end, `settle` brought down to zero (`settleRuns`): what a ray read of the pages
    *  before is not their light, and the probes' series that read it opens again (`restartOnLightChange`). */
   lightSettled: number
   /** Whether the light has begun: its inputs were ready once (`lightInputsReady`), and the image number it began at (`noiseFrame`). */
@@ -300,7 +298,6 @@ export function createSurfaceLighting(): SurfaceLightingState {
     pass: new LazyComputePass(SURFACE_ATLAS_LIGHTING_PASS),
     why: null,
     settle: 0,
-    pagesDark: false,
     lightSettled: 0,
     begun: false,
     epoch: NaN,
@@ -884,16 +881,12 @@ function runLightingPasses(
 }
 
 /** @internal `runs` updates of the pages' light taken off what it still takes to settle; the one that ends it counts the light's end
- *  (`lightSettled`) where pages were captured or copied since the last. A change of the lights' transport or patterns alone ends uncounted: the
- *  probes opened again at the change itself (`restartOnLightChange`). */
+ *  (`lightSettled`), whatever changed it — pages captured or copied, the lights' transport, the light patterns. */
 export function settleRuns(
-  state: Pick<SurfaceLightingState, 'settle' | 'lightSettled' | 'pagesDark'>,
+  state: Pick<SurfaceLightingState, 'settle' | 'lightSettled'>,
   runs: number,
 ) {
-  if (state.settle > 0 && state.settle <= runs && state.pagesDark) {
-    state.lightSettled++
-    state.pagesDark = false
-  }
+  if (state.settle > 0 && state.settle <= runs) state.lightSettled++
   state.settle = Math.max(0, state.settle - runs)
 }
 
