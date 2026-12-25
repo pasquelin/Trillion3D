@@ -5,6 +5,9 @@ import assert from 'node:assert/strict'
 import { holdWebgpuFrame } from './hold.ts'
 import { heldImage, quietRt } from './holdFrame.fixture.ts'
 import { capSkips } from '../capRule.ts'
+import { referenceCapture } from '../reference/referenceCapture.ts'
+import { referenceOptions } from '../reference/referenceMode.ts'
+import { DRAWN_BECAUSE } from '../../diagnostic/why/names.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
 import { walkedPool, type WalkView } from '../../modules/bounce/kit.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -103,7 +106,7 @@ async function page(budget: number, { refreshMs, rate } = EVERY_IMAGE) {
   }
   /** The page stands at rest for `ms`: no image is asked. */
   const stand = (ms: number) => void (now += ms)
-  return { pool, held, main, mirror, panel, image, rest, move, stand }
+  return { rt, pool, held, main, mirror, panel, image, rest, move, stand }
 }
 
 // Mutants, each red: a view awaited for its flight alone, not its cells (the light never converges once it is hidden); the loop at rest while
@@ -164,3 +167,44 @@ for (const { name, ...cadence } of [
         pool.pool.dispose()
       }
   })
+
+// Mutant: a forced image taken for the held one whatever is awaited beside, red: the samples begin on a light that still changes.
+test('a reference capture asked while a panel flies draws its samples once the light is settled, whether the panel is drawn or not', async () => {
+  for (const budget of [1, 4, 24])
+    for (const shown of [true, false]) {
+      const { rt, pool, main, panel, image, rest, move } = await page(budget)
+      await rest()
+      move(panel, 1)
+      await image()
+      panel.shown = shown
+      // The capture forces the main view's draws (`../reference/referenceStand.ts`).
+      rt.timing.forced.ask(1)
+      const at = `budget ${budget}, the panel ${shown ? 'drawn' : 'hidden'}`
+      let drawn: Promise<boolean> | undefined,
+        sampling = false
+      const { reference } = referenceOptions({ manifestUrl: 'm.json', reference: { factor: 1 } })
+      await referenceCapture(reference!, {
+        render: () => (drawn = image()),
+        metrics: () => ({
+          ...{ frameHeld: rt.run.frameHeld, besideAwaited: rt.run.besideAwaited },
+          ...{ frameVerdict: 'drawn', renderWidth: 1, renderHeight: 1 },
+          drawnBecause: DRAWN_BECAUSE[rt.run.imageAsked.because],
+        }),
+        read: async () => new Uint8Array(4),
+        settle: async () => void (await drawn),
+        stand: () => ({
+          settleExposure() {},
+          async beginSamples() {
+            sampling = true
+            assert.equal(pool.pool.working, false, `${at}: the light is settled`)
+            // The image it holds on is drawn too: only a cell its own jitter opened there may lack the map beside it.
+            assert.doesNotMatch(pool.flaw(main.walk) ?? '', /^old light/, at)
+          },
+          ...{ sample() {}, sampleDrawn() {}, release() {} },
+        }),
+        now: () => 0,
+      })()
+      assert.ok(sampling, `${at}: held within the images a capture may take`)
+      pool.pool.dispose()
+    }
+})

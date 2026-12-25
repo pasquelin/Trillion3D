@@ -47,7 +47,6 @@ function besideHeld() {
     gpu: object
     every: number
     drawnBeside: number
-    emptySince?: number
   } = {
     ...{ gpu: {}, every: 1, drawnBeside: 0 },
   }
@@ -105,28 +104,34 @@ test('a view released in flight flies no more, in none of the pools', async () =
   )
 })
 
-// Mutant: `drawnNoMore` blind to the asks that had no image, red: the loop asks images for ever.
-test('a view whose targets the device refuses is awaited no more, though it is asked at each image', async () => {
-  const { rt, gpu } = await drawnQuad()
-  const { view: side } = await addWebgpuView(rt, { rect: SIDE, scheduled: true })
-  const make = gpu.device.createTexture.bind(gpu.device)
-  gpu.device.createTexture = (descriptor: GPUTextureDescriptor) => {
-    if (gpu.scopes.length && descriptor.label === 'Trillion3D display color')
-      raiseOutOfMemory(gpu.scopes, 'Out of memory')
-    return make(descriptor)
-  }
-  const [flying] = flownPools(rt)
-  flying.add(viewKey(side.gpu))
-  let images = 0
-  while (images < 100 && flying.size) {
-    rt.views.mainImages++
-    endLeftFlights(rt)
-    renderWebgpuView(rt, side, awayCamera(), 0)
-    await side.gpu.targetGrant?.done
-    images++
-  }
-  assert.ok(images > 60 && images < 70, `${images} images`)
-})
+// Mutants, each red: `drawnNoMore` blind to the asks that had no image, the loop asks images for ever; the count begun again by a new try in
+// flight, a view drawn slower than some 0.24 images a second is awaited for ever, fewer than 61 asks between two tries (256 s at most).
+for (const rate of [60, 1, 0.2])
+  test(`a view whose targets the device refuses is awaited no more, though it is asked ${rate} times a second`, async (t) => {
+    const from = performance.now()
+    let elapsed = 0
+    t.mock.method(performance, 'now', () => from + elapsed)
+    const { rt, gpu } = await drawnQuad()
+    const { view: side } = await addWebgpuView(rt, { rect: SIDE, scheduled: true })
+    const make = gpu.device.createTexture.bind(gpu.device)
+    gpu.device.createTexture = (descriptor: GPUTextureDescriptor) => {
+      if (gpu.scopes.length && descriptor.label === 'Trillion3D display color')
+        raiseOutOfMemory(gpu.scopes, 'Out of memory')
+      return make(descriptor)
+    }
+    const [flying] = flownPools(rt)
+    flying.add(viewKey(side.gpu))
+    let images = 0
+    while (images < 200 && flying.size) {
+      rt.views.mainImages++
+      elapsed += 1000 / rate
+      endLeftFlights(rt)
+      renderWebgpuView(rt, side, awayCamera(), 0)
+      await side.gpu.targetGrant?.done
+      images++
+    }
+    assert.ok(images > 60 && images < 90, `${images} images`)
+  })
 
 // Mutant: a scheduled view let go as any other, red. Its turn is its host's: however rare, it comes.
 test('a view its host draws at its turn keeps its flight between two images, and through its first refusals', () => {
@@ -136,7 +141,7 @@ test('a view its host draws at its turn keeps its flight between two images, and
   for (let turn = 0; turn < 3; turn++) {
     for (let k = 0; k < 120; k++) assert.equal(asked(), false)
     beside.drawnBeside = rt.views.mainImages
-    noteAnswer(beside, turn > 0)
+    noteAnswer(beside, turn > 0 ? 'targetsAwaited' : 'drawn')
   }
   assert.equal(pools[0].size, 1)
 })

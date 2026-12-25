@@ -51,11 +51,12 @@ const sizeOf = (metrics: ReferenceMetrics) => [metrics.renderWidth ?? 0, metrics
 const owedToClock = (reason: string | null | undefined) =>
   !!reason && Object.hasOwn(CLOCK_ONLY, reason) && CLOCK_ONLY[reason as DrawnBecause]
 
-/** The view holds its image: the frame held it still, no view beside awaited for a light that may change it, or drew it only for a clock
+/** The view holds its image: no view beside is awaited for a light that may change it, and the frame held it still, or drew it only for a clock
  *  that stands. */
 const held = (metrics: ReferenceMetrics) =>
-  (metrics.frameHeld === true && metrics.frameVerdict === 'still' && !metrics.besideAwaited) ||
-  owedToClock(metrics.drawnBecause)
+  !metrics.besideAwaited &&
+  ((metrics.frameHeld === true && metrics.frameVerdict === 'still') ||
+    owedToClock(metrics.drawnBecause))
 
 /** Shadows that draw coarser than they ask because of their page pool (`shadowResolutionBias` above
  *  0, `pagedShadowStats.ts`): a pool the GPU budget shrank, or a full one whose fill raised the maps'
