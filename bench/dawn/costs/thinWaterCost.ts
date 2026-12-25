@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
+import { quantileOf, sum } from '../../../packages/math/src/scalar/quantile.ts'
 import { loadPage, runOnDawn } from '../../../tests/kit/device/onDawn.ts'
 import { WATER_PASS as WATER } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import type { run, TimedImage } from '../../../tests/gpu/water/thinWaterCostPage.ts'
@@ -37,8 +37,7 @@ export function thinWaterCostOptions(args: string[]) {
 }
 
 /** The tenth percentile, nearest rank: the time the machine's other work did not lengthen. */
-export const calmest = (values: readonly number[]) =>
-  values.toSorted((a, b) => a - b)[Math.max(0, ceilDiv(values.length, 10) - 1)] ?? NaN
+export const calmest = (values: readonly number[]) => quantileOf(values, 0.1) ?? NaN
 
 /** The rows beside the passes: the whole image, and what of it no pass of the engine names (its copies among it). */
 export const IMAGE = 'whole image',
@@ -67,10 +66,7 @@ export function costTable(taken: readonly Taken[]) {
     row(label, ({ passes }) => passes[label] ?? 0)
     if (label.startsWith(WATER)) row(label + SPAN, ({ spans }) => spans[label] ?? 0)
   }
-  row(
-    UNNAMED,
-    ({ imageMs, passes }) => imageMs - Object.values(passes).reduce((sum, ms) => sum + ms, 0),
-  )
+  row(UNNAMED, ({ imageMs, passes }) => imageMs - sum(Object.values(passes)))
   return table
 }
 
