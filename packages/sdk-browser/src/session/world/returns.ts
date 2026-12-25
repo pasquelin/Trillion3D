@@ -20,7 +20,7 @@ import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import type { ContentsState } from './contents.ts'
 import { stays } from './contentsHeld.ts'
 import { isModelInstances } from './models/modelInstances.ts'
-import { pieceWaits } from './models/modelNodes.ts'
+import { graphNodeOf, pieceWaits } from './models/modelNodes.ts'
 import { modelAbove } from './models/nodeRows.ts'
 
 /** `node` entered the scene of `state`. The children it had at the last take, none for one not known:
@@ -36,8 +36,10 @@ export function entered(state: ContentsState, node: Object3D) {
   poses.regrouped(node, before)
   if (!seat && !(isLoadedModel(node) && (known || stays(state, node)))) {
     // A node of a loaded model written while away: its model is written.
-    const model = modelAbove(node)
-    if (model && (pieceWaits(node) || poses.pieceWritten(model))) poses.moved(node)
+    const model = graphNodeOf(node) && modelAbove(node)
+    const piece = model && poses.pieceWritten(model)
+    if (piece) poses.moved(piece)
+    if (model && pieceWaits(node)) poses.moved(node)
     return before
   }
   const placements = isInstancedNode(node) || isModelInstances(node)

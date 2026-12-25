@@ -69,3 +69,15 @@ test('a mesh whose shadow is written while away undoes its cell once, as in the 
   assert.deepEqual(once[0], [true])
   for (let k = 0; k < 3; k++) assert.deepEqual(await flip(), [once, once], `flip ${k}`)
 })
+
+// Mutant: `cells` unread in `own` or `park` (`../seats.ts`), red: the epoch moves.
+test('a cell undone and merged again takes and frees its own row alone: the seat epoch stands', async (t) => {
+  const { world, meshes, ...cell } = await remergingCell(t)
+  const epoch = () => world.scene._link!.seatEpoch!(),
+    before = epoch(),
+    keys = cell.mergedKeys()
+  meshes[0].position.x -= 0.01
+  await cell.merged('the cell merged again, a mesh moved')
+  assert.notDeepEqual(cell.mergedKeys(), keys)
+  assert.equal(epoch(), before)
+})

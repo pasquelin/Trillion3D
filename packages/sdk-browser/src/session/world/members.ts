@@ -31,6 +31,8 @@ type Members = {
   /** How many times a `take` found the scene's shape changed: a node entered, left or moved to
    *  another parent — where a loaded model hangs among the page's nodes may differ since. */
   shape: number
+  /** The children found under a parent that did not hold them at the last take, so far. */
+  hung: number
   /** Told each loaded model the scene holds once it is listed. */
   listed: (model: LoadedModel) => void
 }
@@ -142,7 +144,11 @@ function applyDiffs(members: Members, diffs: Diff[], taken: Taken) {
   for (const { parent, inScene, before, now } of diffs) {
     if (!inScene) continue
     const held = new Set(before)
-    for (const child of now) if (!held.has(child)) enter(members, child, taken)
+    for (const child of now)
+      if (!held.has(child)) {
+        members.hung++
+        enter(members, child, taken)
+      }
     members.known.set(parent, now)
   }
 }
@@ -208,6 +214,7 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     retyped: new Set(),
     lit: false,
     shape: 0,
+    hung: 0,
     listed,
   }
   const { meshes, models, volumes, decals, retyped } = members
@@ -227,6 +234,10 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     /** The revision of the scene's shape, as the last `take` found it (`Members.shape`). */
     get shape() {
       return members.shape
+    },
+    /** `Members.hung`: what hangs from a parent is posed by it from now on (`SceneLink.seatEpoch`). */
+    get hung() {
+      return members.hung
     },
     /** `mesh`'s material was written: its domain is read again at the next `take`. */
     retype: (mesh: Mesh) => retype(members, mesh),
