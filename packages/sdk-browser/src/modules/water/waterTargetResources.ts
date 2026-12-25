@@ -10,6 +10,12 @@ import {
 import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 import { bindableBuffer } from '../../gpu/core/storageBuffer.ts'
 
+/** The textures made only where a pass reads them: the refraction mask, and the sun apart from the rest of the light. */
+export interface WaterExtraTextures {
+  masked: boolean
+  separate: boolean
+}
+
 /** The textures of the water pass at the size of the render targets, which the passes attach beside them: the copy of
  *  the scene at `1 / factor`, the water's depth, the water's surface, and the mask and the separated sun
  *  where a pass reads them (`masked`, `separate`). */
@@ -18,8 +24,7 @@ export function waterTextures(
   width: number,
   height: number,
   factor: number,
-  masked: boolean,
-  separate: boolean,
+  { masked, separate }: WaterExtraTextures,
 ) {
   const render = attachmentUsage()
   const copy = { width: ceilDiv(width, factor), height: ceilDiv(height, factor) },
