@@ -1,7 +1,7 @@
 // What stands in clear water or before it keeps its outline where the image is drawn below its display (#1774): a rock that comes out of the
 // water, a board before it, a pane. The water tells the temporal pass where it read its bed, off the pixel's centre, and the pass once took
 // the colours of what stands beside from there too, half a rendered pixel aside. Each side of each plate, against the same view drawn at the
-// display's own size, and no farther from it than `develop` draws it (`DEVELOP`, played with this page at 8c43dc8f18).
+// display's own size: taken aside, a side lies 4.7 to 12.6 levels off it; at the pixel's centre, 1.9 to 2.5.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -14,10 +14,8 @@ import type { Shown } from './waterTargetSizePage.ts'
 
 type Image = Shown & { bed: Bed; scale: number }
 
-/** The mean levels each side lies off the full-size one on `develop`, by plate, in the order of `SIDES`. */
-const DEVELOP: Record<string, readonly number[]> = {}
-/** The levels two runs may differ by. */
-const APART = 0.3
+/** The most a band five display pixels wide along a side may lie off the full-size one, levels, on the mean. */
+const OFF = 3
 /** The levels a place that alternates stands off both its neighbours by. */
 const DOT_LEVELS = 8
 
@@ -72,9 +70,6 @@ test('a rock that comes out of clear water, a board and a pane before it keep th
   console.log(JSON.stringify(told))
   for (const { name, off } of told)
     off.forEach((levels, k) =>
-      assert.ok(
-        levels <= DEVELOP[name]![k]! + APART,
-        `${name}, ${SIDES[k]}: ${levels} levels off the full-size outline, ${DEVELOP[name]![k]} on develop`,
-      ),
+      assert.ok(levels <= OFF, `${name}, ${SIDES[k]}: ${levels} levels off the full-size outline`),
     )
 })
