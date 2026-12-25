@@ -54,7 +54,7 @@ const EXPORTED = 'engine-commit.json'
 /**
  * The checkout at `dir` (the bench's own repository when unset): its commit, and the files of the
  * engine and the bench's scene kit that differ from it. A run on a dirty checkout is refused unless
- * `dirtyOk`. An export of a commit (`commitEngine`) is named by the commit it holds, never dirty.
+ * `dirtyOk`, and one whose submodule is empty always (`refuseEmpty`). An export of a commit (`commitEngine`) is named by the commit it holds, never dirty.
  */
 export function engineRoot(dir: string | undefined, dirtyOk: boolean): EngineRoot {
   const root = resolve(dir ?? REPOSITORY_ROOT)
@@ -65,6 +65,7 @@ export function engineRoot(dir: string | undefined, dirtyOk: boolean): EngineRoo
     const { commit, subject } = JSON.parse(readFileSync(exported, 'utf8')) as EngineRoot
     return { root, commit, subject, dirty: [] }
   }
+  refuseEmpty(root)
   const dirty = git(root, 'status', '--porcelain', '--', 'packages', join('bench', 'kit'))
     .split('\n')
     .filter(Boolean)
@@ -93,53 +94,69 @@ const ENGINE_PARTS = ['packages', 'package.json', 'bench/kit']
  *  library was one —: only a build reads them, so no export holds them. */
 export const JOLT = `${PHYSICS_LIBRARY}/JoltPhysics`
 
-/** A submodule a commit pins: its path, the commit pinned, and a checkout of it on this machine:
- *  one that `holds` that commit, else the first there is, `null` where there is none. */
+/** A submodule a commit pins: its path, the commit pinned, and a checkout of it on this machine
+ *  that holds that commit, `null` where none does. */
 interface Submodule {
   path: string
   pin: string
   folder: string | null
-  holds: boolean
 }
 
 /**
- * The submodules `commit` of `repository` pins in `parts`, each looked for in that checkout, then
- * in the repository's other worktrees: a new worktree's are empty, and a checkout holds the
- * commits its last fetch brought. One nested in a submodule is not listed.
+ * The submodules `commit` of `repository` pins in `parts` but `JOLT`, each looked for in that
+ * checkout, then in the repository's other worktrees: a new worktree's are empty, and a checkout
+ * holds the commits its last fetch brought. One nested in a submodule is not listed.
  */
 export function submodulesOf(repository: string, commit: string, parts: readonly string[]) {
-  const pins = git(repository, 'ls-tree', '-r', commit, '--', ...parts)
+  const entries = git(repository, 'ls-tree', '-r', commit, '--', ...parts)
+  const pins = Array.from(entries.matchAll(/^160000 commit (\w+)\t(.+)$/gm), ([, pin, path]) => ({
+    path: path!,
+    pin: pin!,
+  })).filter(({ path }) => path !== JOLT)
+  if (!pins.length) return []
   const worktrees = git(repository, 'worktree', 'list', '--porcelain').matchAll(/^worktree (.+)$/gm)
   const roots = [repository, ...Array.from(worktrees, ([, root]) => root!)]
-  return Array.from(pins.matchAll(/^160000 commit (\w+)\t(.+)$/gm), ([, pin, path]): Submodule => {
-    let first: string | null = null
-    for (const root of roots) {
-      const folder = join(root, path!)
-      if (!repositoryRoot(folder)) continue
-      if (gitSays(folder, 'cat-file', '-e', `${pin}^{commit}`) !== null)
-        return { path: path!, pin: pin!, folder, holds: true }
-      first ??= folder
-    }
-    return { path: path!, pin: pin!, folder: first, holds: false }
+  return pins.map(({ path, pin }): Submodule => {
+    const holds = (folder: string) =>
+      repositoryRoot(folder) && gitSays(folder, 'cat-file', '-e', `${pin}^{commit}`) !== null
+    return { path, pin, folder: roots.map((root) => join(root, path)).find(holds) ?? null }
   })
 }
 
+/** The command that fills the submodule `path` of the checkout at `root`. */
+const fillCommand = (root: string, path: string) => `git -C ${root} submodule update --init ${path}`
+
 /** Refuses a submodule of `commit` whose pinned commit no checkout here holds, with the command
- *  that brings it: nothing is fetched by a run. */
-function refuseMissing({ path, pin, folder }: Submodule, repository: string, commit: string) {
-  const command = folder
-    ? `git -C ${folder} fetch origin ${pin}`
-    : `git -C ${repository} submodule update --init ${path}`
+ *  that brings it into `repository`, never into another session's worktree: a run fetches nothing. */
+function refuseMissing({ path, pin }: Submodule, repository: string, commit: string) {
+  const own = join(repository, path)
+  const command = repositoryRoot(own)
+    ? `git -C ${own} fetch origin ${pin}`
+    : fillCommand(repository, path)
   throw new Error(
     `BENCH_ENGINE: the commit ${commit} pins ${path} at ${pin}, which no checkout here holds.\nRun: ${command}`,
   )
+}
+
+/** Refuses the checkout at `root` where a submodule of its engine is an empty folder, as a new
+ *  worktree's is: it would play without its physics. */
+function refuseEmpty(root: string) {
+  const empty = submodulesOf(root, 'HEAD', ['packages']).find(({ path }) => {
+    const folder = join(root, path)
+    return !existsSync(folder) || !readdirSync(folder).length
+  })
+  if (empty)
+    throw new Error(
+      `BENCH_ENGINE: ${join(root, empty.path)} is empty.\nRun: ${fillCommand(root, empty.path)}`,
+    )
 }
 
 /**
  * The paths `parts` of the commit `commit` of `repository`, out of git (`git archive`, no checkout
  * made) into `into`, its submodules' files at the commits it pins among them, which an archive
  * leaves out — all but `JOLT`; one held nowhere here is refused before anything is written
- * (`refuseMissing`). Each archive is written beside `into`, in a folder made first, and removed, its extraction failed or not.
+ * (`refuseMissing`). Each archive is written beside `into`, in a folder made first, and removed, its
+ * extraction failed or not.
  */
 export function exportCommit(
   commit: string,
@@ -147,8 +164,8 @@ export function exportCommit(
   into: string,
   repository = REPOSITORY_ROOT,
 ) {
-  const submodules = submodulesOf(repository, commit, parts).filter(({ path }) => path !== JOLT)
-  const missing = submodules.find(({ holds }) => !holds)
+  const submodules = submodulesOf(repository, commit, parts)
+  const missing = submodules.find(({ folder }) => !folder)
   if (missing) refuseMissing(missing, repository, commit)
   const tar = `${into}.tar`
   mkdirSync(into, { recursive: true })
@@ -166,8 +183,9 @@ export function exportCommit(
 
 /**
  * The engine sources of the commit `ref` of this repository, out of git into `into`
- * (`exportCommit`): the packages, the physics library's among them, the bench's kit, and of `more` — the third parties' notices
- * always — the paths the commit has; the export names its commit (`EXPORTED`).
+ * (`exportCommit`): the packages, the physics library's among them, the bench's kit, and of `more`
+ * — the third parties' notices always — the paths the commit has; the export names its commit
+ * (`EXPORTED`).
  */
 export function commitEngine(ref: string, into: string, more: readonly string[] = []): EngineRoot {
   const commit = git(REPOSITORY_ROOT, 'rev-parse', '--verify', `${ref}^{commit}`)

@@ -19,7 +19,7 @@ const runs = suiteRuns(list)
 takeBenchLock(`suite of ${runs.length}`)
 
 const rows: (string | number)[][] = []
-/** Runs that failed, or that measured with GPU errors (`run.ts` then ends 1): the suite fails. */
+/** Runs that failed, or that measured with errors, the GPU's or a failed physics' (`run.ts` then ends 1): the suite fails. */
 let failed = 0
 for (const run of runs) {
   const [page, scenario = 'orbit'] = run.split(':')
