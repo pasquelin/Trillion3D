@@ -3,9 +3,9 @@ import { families } from '../host/families.ts'
 import { requireSdkWasm } from '../../wasm/sdkWasm.ts'
 import { warmPageWorkers } from '../../geometry/work/host.ts'
 import { blueNoiseBytes } from '../../gpu/noise/blueNoiseSource.ts'
-import { buildWorldSource } from './source.ts'
+import { microtaskOnce } from '../../../../sdk-core/src/runtime/microtaskOnce.ts'
 import type { createRequestLoop } from './requestLoop.ts'
-import type { createWorldContents } from './contents.ts'
+import type { WorldContents, worldContents } from './contentsAhead.ts'
 import type { createWorldLights } from './lights.ts'
 import type { createWorldVolumes } from './volumes.ts'
 import type { createWorldDecals } from './decals.ts'
@@ -15,10 +15,6 @@ import type { followPageCamera } from './camera.ts'
 import type { namedMove } from './sceneMethods.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
-import { NO_STAND_IN, readingHolds, type BoxHolds, type MeshStandIn } from './readingHolds.ts'
-import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { DYNAMIC_UPLOAD_BUDGET_BYTES } from './dynamic/dynamic.ts'
-import { vertexUploads } from './dynamic/dynamicRanges.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
 import { pageHidden, pageShown } from './pageLeave.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
@@ -43,6 +39,7 @@ export const startingRuntimeState = (): WorldRuntimeState => ({
   asked: false,
   settingsRead: false,
   openingWatched: false,
+  arriving: undefined,
 })
 
 /** What a world runtime holds between frames: its session, the mirror it was opened on, and what
@@ -73,13 +70,17 @@ export type WorldRuntimeState = {
   /** A session opens under its own watch (`../openWatch.ts`, `watchOpening`): from the first step
    *  it notes till it opened or failed, the first-frame watch says nothing. */
   openingWatched: boolean
+  /** The wait for the code of its contents under way (`contentsArrived`). */
+  arriving: Promise<boolean> | undefined
 }
 
 /** What the steps of a world runtime share (`runtime.ts`). */
 export type WorldRuntimeParts = {
   inputs: WorldRuntimeInputs
   state: WorldRuntimeState
-  contents: ReturnType<typeof createWorldContents>
+  contents: WorldContents
+  /** The code of its contents (`contentsAhead.ts`): there from the start where none is named. */
+  code?: ReturnType<typeof worldContents>['code']
   lights: ReturnType<typeof createWorldLights>
   volumes: ReturnType<typeof createWorldVolumes>
   decals: ReturnType<typeof createWorldDecals>
@@ -114,7 +115,7 @@ function closeForPlan(parts: WorldRuntimeParts) {
   if (state.seatWanted) contents.seat()
   state.seatWanted = false
   const plan = contents.plan()
-  const built = buildWorldSource(plan)
+  const built = contents.opened.source(plan)
   track.closing(state.explorer)
   state.explorer?.dispose()
   state.explorer = null
@@ -144,182 +145,55 @@ function declareLights({ inputs, lights }: WorldRuntimeParts, store: SceneLightS
   store.setEnvironment({ ...inputs.display(), irradiance: lights.sync(api) })
 }
 
-/** The rounds of a pass past the one under way at the first ask that may still hold the first
- *  image (`contentsArriving`): a pass that never runs dry of new meshes ahead holds it no longer. */
-const LATER_ROUNDS_HELD = 3
+/** An opening, or what it needs first, failed: said, unless disposal cut it short. */
+function openingFailed({ inputs, state }: WorldRuntimeParts, error: unknown) {
+  state.closed = 'its session failed to open'
+  if (!state.disposed) inputs.diagnostic.failed(error)
+}
 
-/**
- * Whether the world's scene still has content on its way to its session, as it stood when the
- * session first asked (`EngineContext.arriving`, read once the rest of its view loaded): the round
- * of its resolution then under way — a mesh's cut —, then the seat of what that round and the
- * changes before it landed (`seatWanted`), then what that seat and those before it handed to the
- * session and is not taken or refused yet (`contents.joining`): a batch whose classes still
- * compile, a model, a variant. A terrain made while the session opened, whose material's program
- * compiles seconds, is in its first image, never the sky's ground where it will stand.
- * While a pass runs, the rounds up to `LATER_ROUNDS_HELD` past that one hold too, for the meshes
- * they read for the first time since the first ask and those asked for the next round never read
- * since (`contents.toRead`): a terrain whose components were asked as the first round ran
- * (a-meadow-in-the-wind, #1677: 9 meshes behind, then ~1800 with 604 in band 1). Such a mesh, once
- * landed, holds till the seat that takes it and the joins then in flight are through — where the
- * view's test keeps it: the meadow's meshes behind hold nothing. The marks of what each round
- * read are the same for every call, whatever its test, so that each call of a frame answers as one
- * would. What is asked past those rounds, or a mesh read again, is not waited for: a scene that
- * changes at every frame — a page writing a mesh's geometry each frame, a resolution that never
- * runs dry, joins that follow one another — holds the first image a bounded count of rounds, one
- * seat and the joins then in flight, never forever. Never a model still loading over the network:
- * the indicator says that one, and the image the scene holds is shown meanwhile. Given the view's
- * test `holds` (`BoxHolds`), a round waits only for the meshes it still reads in the view's band 1,
- * or whose box is not known: those beside, behind or out of the view land after the first image,
- * which never held them. `standIn` tells the error, in the mesh's units, of the coarse version a
- * mesh still cut is drawn by meanwhile, none by default (`NO_STAND_IN`): `readingHolds` weighs it.
- * One answer per session: each opening asks its own.
- *  @internal */
-export function contentsArriving(
-  { state, resolves, contents }: WorldRuntimeParts,
-  standIn: MeshStandIn = NO_STAND_IN,
+/** The meshes a burst of changes brings cut at its end, the contents' code there or not
+ *  (`contentsHeld.ts`, `cutAhead`); none where no session can open. */
+export const cutsAhead = ({ inputs, state, code }: WorldRuntimeParts) =>
+  microtaskOnce(() => {
+    if (!state.disposed && !inputs.headless && offered(inputs)) code?.cut()
+  })
+
+/** The code of the world's contents on its way: what every opening loads is asked beside it, the
+ *  session's, never after, and the meshes are cut meanwhile, `counted` told of each. */
+export function askContents(
+  { inputs, state, code }: WorldRuntimeParts,
+  counted: (completed: number, total: number) => void,
 ) {
-  const marks = new ArrivalMarks(state, contents)
-  // The seat and joins the first image waits for, read at the first call past the reads.
-  const first: Joins = { seat: -1, joined: undefined }
-  /** Whether a later round of the pass reads, or asks for the next, a mesh new to it that holds. */
-  const laterHolds = (holds?: BoxHolds) =>
-    marks.inWindow() &&
-    (readingHolds(contents.reading ?? EMPTY, holds, standIn, marks.fresh) ||
-      readingHolds(contents.toRead ?? EMPTY, holds, standIn, marks.unread))
-  /** Whether a mesh new to a later round, landed, that `holds` keeps waits for its seat or joins. */
-  const landedHolds = (holds?: BoxHolds) =>
-    marks.landed.some((group) => readingHolds(group.meshes, holds, standIn))
-  return (holds?: BoxHolds) => {
-    marks.take(Boolean(resolves.running))
-    // The round under way ended, or its pass did, by a throw too; till then, only the meshes it
-    // still reads that the view's band 1 holds, or whose box is not known (`readingHolds`).
-    if (resolves.running) {
-      if (state.rounds < marks.round && readingHolds(contents.reading, holds, standIn)) return true
-      if (laterHolds(holds)) return true
-    }
-    if (landedHolds(holds)) return true
-    if (first.seat < 0) first.seat = marks.nextSeat()
-    return state.seats < first.seat || !marks.joinsThrough(first)
-  }
+  if (state.disposed || !code || code.arrived) return
+  warmOpening(inputs.ownEngine)
+  code.cut(counted)
 }
 
-/** What `contentsArriving` marks of a world's resolution, the same for every call whatever its view
- *  test: the round each mesh was first seen read in, the meshes new to a later round, and those
- *  landed, by the seat that takes them. */
-class ArrivalMarks {
-  /** The round under way at the first ask, or the next if a pass runs; -1 till then. */
-  round = -1
-  // The round each mesh was first seen read in since the first ask: one read again holds no more.
-  readonly firstRead = new WeakMap<Mesh, number>()
-  // The meshes new to a later round of the pass, still read or asked for the next round; and those
-  // landed, by the seat that takes them and the joins then in flight (`Landed`), till both are
-  // through.
-  readonly readLater = new Set<Mesh>()
-  readonly landed: Landed[] = []
-  // The count of changes of the lists last marked (`contents.listed`), and the round: a call that
-  // finds them unchanged marks nothing again. None counted (`undefined`), each call marks them.
-  readonly last = { rounds: -1, listed: undefined as number | undefined }
-  readonly state: WorldRuntimeParts['state']
-  readonly contents: WorldRuntimeParts['contents']
-  constructor(state: WorldRuntimeParts['state'], contents: WorldRuntimeParts['contents']) {
-    this.state = state
-    this.contents = contents
-  }
-  /** The marks taken for this call: the round fixed at the first ask, then marked and settled. */
-  take(running: boolean) {
-    if (this.round < 0) this.round = this.state.rounds + (running ? 1 : 0)
-    this.mark()
-    this.settle()
-  }
-  /** Whether the round under way is one of those held past the first ask's. */
-  inWindow() {
-    return this.state.rounds < this.round + LATER_ROUNDS_HELD
-  }
-  /** Whether `mesh` was first seen read in the round under way. */
-  readonly fresh = (mesh: Mesh) => this.firstRead.get(mesh) === this.state.rounds
-  /** Whether `mesh` was never seen read since the first ask. */
-  readonly unread = (mesh: Mesh) => !this.firstRead.has(mesh)
-  /** Every mesh the round reads marked with the round it was first seen read in; the meshes new to
-   *  a later round, read or asked never read, kept — one asked may be read and land between two
-   *  calls —; and those in neither list since, landed, filed by their seat. Whatever view test is
-   *  asked after: every call reads the same marks. */
-  mark() {
-    const { state, contents, last, firstRead, readLater } = this
-    const listed = contents.listed
-    if (listed !== undefined && last.listed === listed && last.rounds === state.rounds) return
-    Object.assign(last, { rounds: state.rounds, listed })
-    const reading = contents.reading ?? EMPTY,
-      toRead = contents.toRead ?? EMPTY
-    const window = this.inWindow(),
-      later = state.rounds >= this.round && window
-    for (const mesh of reading)
-      if (!firstRead.has(mesh)) {
-        firstRead.set(mesh, state.rounds)
-        if (later) readLater.add(mesh)
-      }
-    // What is asked is read by a later round.
-    if (window) for (const mesh of toRead) if (this.unread(mesh)) readLater.add(mesh)
-    let seated: Landed | undefined
-    for (const mesh of readLater)
-      if (!reading.has(mesh) && !toRead.has(mesh)) {
-        readLater.delete(mesh)
-        seated ??= this.landedBy(this.nextSeat())
-        seated.meshes.add(mesh)
-      }
-  }
-  /** The seat that takes what lands now: the one asked, or the next one. */
-  nextSeat() {
-    return this.state.seats + (this.state.seatWanted ? 1 : 0)
-  }
-  /** Whether the joins in flight once `group`'s seat was taken are through (`contents.joining`),
-   *  read at the first call that asks. */
-  joinsThrough(group: Joins) {
-    if (group.joined === undefined) {
-      const joining = this.contents.joining
-      group.joined = !joining
-      void joining?.then(() => (group.joined = true))
-    }
-    return group.joined
-  }
-  /** The meshes landed that the seat `at` takes, filed once (`landed`). */
-  landedBy(at: number) {
-    const found = this.landed.find((group) => group.seat === at)
-    if (found) return found
-    const group: Landed = { seat: at, joined: undefined, meshes: new Set() }
-    this.landed.push(group)
-    return group
-  }
-  /** The groups landed whose seat and joins are through let go; the joins of each seat taken
-   *  read as it is (`contents.joining`). Whatever view test is asked. */
-  settle() {
-    const { landed } = this
-    for (let at = landed.length - 1; at >= 0; at--) {
-      const group = landed[at]
-      if (this.state.seats >= group.seat && this.joinsThrough(group)) landed.splice(at, 1)
+/** Whether the code of the world's contents is there (`WorldRuntimeParts.code`), asked and
+ *  waited for by one wait, whoever asks; false, said once as an opening's failure, when it cannot
+ *  be, or when the browser offers no device: it fetches none. */
+export function contentsArrived(parts: WorldRuntimeParts): boolean | Promise<boolean> {
+  const { inputs, state, code, track } = parts
+  if (!code || code.arrived) return true
+  const wait = async () => {
+    try {
+      if (!offered(inputs)) await inputs.ready()
+      await code.load()
+      return true
+    } catch (error) {
+      code.refused() // the fault stands: no count is said over it
+      openingFailed(parts, error)
+      track.none()
+      return false
+    } finally {
+      state.arriving = undefined
     }
   }
+  return (state.arriving ??= wait())
 }
-
-/** A seat waited for (`contentsArriving`), and whether the joins in flight once it was taken are
- *  through; undefined till a call asks. */
-type Joins = { seat: number; joined: boolean | undefined }
-
-/** Meshes new to a later round of a pass that landed (`contentsArriving`), by the seat that takes
- *  them and its joins. */
-type Landed = Joins & { readonly seat: number; meshes: Set<Mesh> }
-
-/** No mesh: what a list absent reads as past the first round (`contentsArriving`). */
-const EMPTY: ReadonlySet<Mesh> = new Set()
-
-/** What a world tells the session it opens is still on its way (`contentsArriving`), weighing the
- *  stand-in each mesh still cut shows meanwhile (`cuts.standIn`, the coarse version of a large
- *  static surface): a mesh ahead past where its stand-in strays by a pixel holds no first image.
- *  @internal */
-export const worldArriving = (parts: WorldRuntimeParts) =>
-  contentsArriving(parts, parts.contents.cuts.standIn)
 
 /** The session opened on `built`, with the options it opens under; none, said, when it fails. */
-async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof buildWorldSource>) {
+async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof closeForPlan>) {
   const { inputs, state, placeCamera, moveNamed } = parts
   const { canvas } = inputs
   try {
@@ -347,7 +221,7 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
       scope,
       onContentRefused: (what, reason) => noticeRefused(inputs.diagnostic.notices, what, reason),
       placedTargets: parts.contents.placed,
-      arriving: worldArriving(parts),
+      arriving: parts.contents.opened.arriving(parts),
       declared: parts.contents.declared,
       onOpeningStep: (...step) => {
         state.openingWatched = true
@@ -370,8 +244,7 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
     return { explorer, options }
   } catch (error) {
     state.settingsRead = false // what it read opened nothing: the next opening reads it again
-    state.closed = 'its session failed to open'
-    if (!state.disposed) inputs.diagnostic.failed(error) // cut short by disposal, it failed nothing
+    openingFailed(parts, error)
     return undefined
   } finally {
     state.openingWatched = false
@@ -416,7 +289,7 @@ export const offered = (inputs: WorldRuntimeParts['inputs']) => inputs.offered?.
  *  its first step (`grantWebgpuPagesCache`) was asked only there, a round trip after the renderer's
  *  (#1677). A failure is the opening's to say: each is asked again there. Only where a device may
  *  be granted (`offered`): none of it serves a browser refused. */
-function warmOpening(ownEngine: boolean | undefined) {
+export function warmOpening(ownEngine: boolean | undefined) {
   families.session.get()
   if (!ownEngine) {
     families.webgpu.get()
@@ -453,6 +326,9 @@ export function worldOpening(parts: WorldRuntimeParts) {
       if (offered(inputs)) warmOpening(inputs.ownEngine)
       await awaitDevice(parts)
       if (state.disposed) return
+      if (!(await contentsArrived(parts)) || state.disposed) return
+      // The pass that asked the code ended with its refusal: what it was to read is read now.
+      if (parts.code?.owes && !parts.resolves.running) parts.resolves.request()
     }
     const opened = await openSession(parts, closeForPlan(parts))
     if (!opened) return track.none()
@@ -508,17 +384,9 @@ function repaintContents(
 
 /** The change list, applied once before a frame: rows seated, poses written, lights stored. */
 export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
-  const { inputs, state, contents, lights, volumes, decals, background, invalidate } = parts
-  const { poses, cuts } = contents
-  const uploads = vertexUploads(
-    () => state.explorer,
-    () =>
-      noticeRefused(
-        inputs.diagnostic.notices,
-        'rewritten vertices',
-        'the engine cannot write them in place: they are not drawn',
-      ),
-  )
+  const { state, contents, invalidate } = parts
+  // The session's own writes, its code's (`sessionWrites.ts`), there once one opened.
+  let write: ReturnType<typeof contents.opened.writes> | undefined
   return () => {
     const session = state.explorer
     if (state.seatWanted) seatContents(parts, reopens, session)
@@ -530,39 +398,7 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
     // The merged cells step: one waiting on its pages to draw asks the next frame.
     if (contents.assemblies.step(session ?? undefined)) invalidate()
     if (!session || state.explorer !== session) return
-    cuts.dynamic.upload(DYNAMIC_UPLOAD_BUDGET_BYTES, uploads)
-    if (poses.pending)
-      poses.apply(
-        inputs.scene,
-        contents.seats,
-        contents.models,
-        (rows, pairs, runs) => session.updatePlacementRuns(rows, pairs, runs),
-        {
-          key: session,
-          epoch: contents.seatEpoch,
-          link: (parent, world, links, whole) =>
-            session.composePlacements(parent, world, links, whole),
-        },
-        (rows, moves, count, from) => session.followPlacements(rows, moves, count, from),
-      )
-    if (state.lightsChanged) {
-      session.setEnvironment({
-        ...inputs.display(),
-        irradiance: lights.sync(session),
-      })
-      // The rectangles' pictures their lights hold, handed to the session's atlas once each, again where written.
-      session.syncRectLightPictures(lights.pictures)
-      // The sky module's parts, after the lights its sun is: the engine takes a word it holds as
-      // none (`applySkyToRuntime`), the clouds, their shadow maps and the sky light's capture
-      // reading the lights themselves.
-      session.applySky(inputs.modules.sky.resolved)
-    } else if (state.picturesChanged) session.syncRectLightPictures(lights.pictures)
-    state.lightsChanged = state.picturesChanged = false
-    volumes.sync(session)
-    decals.sync(session)
-    // A mirror that changed may show water the frame's step did not see move: the next one reads it.
-    if (session.syncPlacedObjects(contents.placedObjects, inputs.diagnostic.notices))
-      session.invalidate()
-    background.write(session)
+    write ??= contents.opened.writes(parts)
+    write(session)
   }
 }
