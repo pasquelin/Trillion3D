@@ -63,6 +63,7 @@ test('a posed model sends what the former walk sent, through one walk made once,
     now.tiles,
     () => {},
     () => {},
+    now.scene,
   )
   const walks = new Set<unknown>()
   const traverse = now.model.traverse
