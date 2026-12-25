@@ -25,6 +25,8 @@ import { pipelinesSettled } from '../lighting/deferred/compileLedger.ts'
 import { installGpuDeviceLedger } from '../gpu/core/deviceLedger.ts'
 import { askNodeRoom } from '../placement/growth/growthOf.ts'
 import { startGrownCut } from '../placement/growth/grownCutStart.ts'
+import { placedSession } from '../placement/growth/webgpuGrowth.fixture.ts'
+import { disposeWebgpuPages } from '../frame/io/metrics.ts'
 import { createPageCache } from '../geometry/streaming/pageCache.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { ClusterManifest } from '../../../sdk-core/src/contracts/geometry.ts'
@@ -165,16 +167,23 @@ test('a growth of the guides refused: the image draws those held, told once', as
 
 test('a grown cut the device refuses: its making ends, and the running cut goes on', async (t) => {
   const { onContentRefused, once } = await throwingListener(t)
-  const rt = {
-    run: { gpuSelection: { growing: false }, movedWorlds: {} },
-    layout: { selectionRoots: [], packedPages: [] },
-    gpu: {},
-    signal: new AbortController().signal,
-    context: { onContentRefused },
-  } as never as WebgpuPagesRuntime
-  askNodeRoom(rt)
-  startGrownCut(rt)
-  await rt.growth!.making
-  assert.deepEqual([rt.growth!.making, rt.growth!.asked], [undefined, false])
-  once(/^the rows the scene gained: /)
+  const { rt } = await placedSession(64)
+  try {
+    rt.context.onContentRefused = onContentRefused
+    const running = rt.run.gpuSelection,
+      device = rt.gpu.device!
+    // The device holds no buffer of a cut any more.
+    const limits = { ...device.limits, maxStorageBufferBindingSize: 4 }
+    Object.defineProperty(device, 'limits', { value: limits, configurable: true })
+    askNodeRoom(rt)
+    startGrownCut(rt)
+    await rt.growth!.making
+    assert.deepEqual([rt.growth!.making, rt.growth!.asked], [undefined, false])
+    assert.equal(rt.run.gpuSelection, running)
+    once(
+      /^the rows the scene gained: the device refused the cut over them \(camera cut past the device limits\)$/,
+    )
+  } finally {
+    disposeWebgpuPages(rt)
+  }
 })
