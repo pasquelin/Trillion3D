@@ -1,3 +1,4 @@
+import { bindMeshFiles } from '../../lighting/meshLight.ts'
 import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import type { ComposeState } from '../../placement/compose/gpuComposeState.ts'
 import type { RootWorlds } from '../../placement/roots/rootWorlds.ts'
@@ -220,5 +221,7 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
       ...blendState.blendGpu,
     ],
   }
-  return { ...core, services: createWebgpuPagesServices(core) }
+  const rt = { ...core, services: createWebgpuPagesServices(core) }
+  bindMeshFiles(rt)
+  return rt
 }

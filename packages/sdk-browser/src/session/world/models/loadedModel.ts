@@ -342,6 +342,9 @@ export class LoadedModel extends Object3D {
   /** Its own run of ranks among those placements (`placementIndex`, `placementRows`). */
   #index = 0
   #rows = 1
+  /** Told once it is destroyed and every world that drew it forgot it (`releasePlacement`): till
+   *  then one may draw it still, and read its files. @internal */
+  declare _released?: () => void
   /** The worlds that draw it, told of its destroy (`watchPlacement`). */
   #watchers = new Set<(model: LoadedModel) => boolean>()
   /** How many of them still owe the release of its rank, once destroyed. */
@@ -447,7 +450,9 @@ export class LoadedModel extends Object3D {
       const first = model.#first
       // A placement standing — none destroying it yet (`_destroying`) — holds its rank, whatever
       // asks it.
-      if (!model.#frozen || --model.#owed > 0 || !first || model.#index <= 0) return
+      if (!model.#frozen || --model.#owed > 0) return
+      model._released?.()
+      if (!first || model.#index <= 0) return
       first.#ranks?.release(model.#index - 1, model.#rows)
       // Given back once: a second release names no rank.
       model.#index = -1

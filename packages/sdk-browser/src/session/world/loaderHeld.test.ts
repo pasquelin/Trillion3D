@@ -14,7 +14,7 @@ import { coded } from '../../../../sdk-core/src/contracts/cache.fixture.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { heldFolders } from '../../geometry/streaming/heldFolders.ts'
 import { decodingImages } from '../../scene/host/prepared/decodedImages.fixture.ts'
-import { LoadedModel } from './models/loadedModel.ts'
+import { LoadedModel, releasePlacement, watchPlacement } from './models/loadedModel.ts'
 import { worldModelLoader } from './loader.ts'
 import { Scene } from './scene.ts'
 import { compiledInPage } from './sceneCache.fixture.ts'
@@ -62,6 +62,18 @@ test('its folder is held while a model of it stands, let go once the last is des
   const again = await scene.load(compiled)
   assert.notEqual(again.record, first.record, 'loaded again, it is read again from its bytes')
   assert.equal(heldFolders.size, before + 1)
+})
+
+test('a model destroyed that its world still draws keeps its folder, till the world forgets it', async (t) => {
+  const { scene, before } = sceneWithoutNetwork(t)
+  const model = await scene.load(await compiledInPage('skinned-figure'))
+  watchPlacement(model, () => true) // The world owes it its release: what replaces it is awaited.
+  model.destroy()
+  assert.equal(heldFolders.size, before + 1, 'its light’s files are read yet')
+  releasePlacement(model)
+  assert.equal(heldFolders.size, before)
+  releasePlacement(model)
+  assert.equal(heldFolders.size, before, 'let go once')
 })
 
 // Mutant: the loader's folders kept past its world, red on the count.
