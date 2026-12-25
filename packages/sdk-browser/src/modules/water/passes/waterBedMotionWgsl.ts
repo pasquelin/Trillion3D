@@ -95,13 +95,12 @@ const BED_STOOD = 1 / 256
 /** The vector of the texel `p`, and its normal kept. */
 const BED_AT = `// The least depth, a share of the texel's own and nearer the greater, of a neighbour it takes the motion of: a bed seen aslant falls away less.
 const BESIDE=0.98;
-// How far what lies at \`p\` under the water moved by itself, the camera's motion taken off; nothing where it stands.
+// How far what lies at \`p\` under the water, at the depth \`bed\`, moved by itself, the camera's motion taken off; nothing where it stands.
 // Beside something that moves it is that thing's, a texel around, as over the water: its edge lies between the two texels, and would leave a
 // trail of its light in the history of a bed that stands. Not what floats or flies over the water, nor what passes behind what stands there.
-fn ownMotionAt(p:vec2i)->vec2f{
+fn ownMotionAt(p:vec2i,bed:f32)->vec2f{
  if(since.moves==0u){return vec2f(0.0);}
  let last=vec2i(view.render.xy)-1;
- let least=textureLoad(opaqueDepth,p,0)*BESIDE;
  // The texel itself, then the four beside it.
  for(var k=0;k<5;k++){
   let way=min(k,1)*((k&2)-1);
@@ -109,7 +108,7 @@ fn ownMotionAt(p:vec2i)->vec2f{
   let word=textureLoad(ownVectors,mover,0).r;
   if(!hasOwnMotion(word)){continue;}
   let z=textureLoad(opaqueDepth,mover,0);
-  if(z>=least&&z<textureLoad(waterDepth,mover,0)){return decodeVector(word)-cameraMotion(screenOfTexel(mover),z).xy;}
+  if(z>=bed*BESIDE&&z<textureLoad(waterDepth,mover,0)){return decodeVector(word)-cameraMotion(screenOfTexel(mover),z).xy;}
  }
  return vec2f(0.0);
 }
@@ -143,11 +142,12 @@ fn waterBedAt(p:vec2i){
  // The bed is as deep as it is where the way ends, told by its depth under the texel first.
  let ends=p+vec2i(round(pixelVelocity(perspectiveDivide(met).xy-perspectiveDivide(base).xy)));
  let foot=clamp(ends,vec2i(0),vec2i(view.render.xy)-1);
- let there=fallTo(P,foot,min(textureLoad(opaqueDepth,foot,0),textureLoad(waterDepth,foot,0)));
+ let bed=textureLoad(opaqueDepth,foot,0);
+ let there=fallTo(P,foot,min(bed,textureLoad(waterDepth,foot,0)));
  if(there>0.0){way*=there/fall;fall=there;}
  let now=base+view.prevViewProj*vec4f(way.xyz,0.0);
  if(now.w<=0.0){return;}
- let own=ownMotionAt(foot)*now.w;
+ let own=ownMotionAt(foot,bed)*now.w;
  let shownAt=mix(base.w,now.w,1.0/ior);
  var slid=vec2f(0.0);
  var pixels=vec2f(0.0);
