@@ -43,7 +43,7 @@ export async function loadEngine(root: string) {
       at<typeof Light>(`${sdk}lighting/surfaceAtlas/light.ts`),
       at<typeof FieldLayout>(`${sdk}lighting/distanceField/layout.ts`),
       at<typeof Slot>(`${sdk}frame/loop/slot.ts`),
-      at<typeof ScreenLayout>(`${sdk}lighting/bounce/viewProbes/viewProbeLayout.ts`),
+      at<typeof ScreenLayout>(`${sdk}lighting/bounce/screen/viewProbeLayout.ts`),
     ])
   // The integration's program and the reflection group it reads, for the face pixel's pick
   // (`vanPick.ts`): each from its part's kit of the bounce module, none of the family's other code.

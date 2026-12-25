@@ -4,7 +4,7 @@ import { CENTIMETRES_PER_METRE } from '../page/format.ts'
 import type { ViewProbeSettings } from '../bounce/viewProbeOptions.ts'
 import { defaultViewProbes } from '../bounce/viewProbeResolve.ts'
 import { resolveSettings } from './settingRules.ts'
-import { hitShadingOf } from './hitShadingOptions.ts'
+import { hitShadingOf } from './hitShadingResolve.ts'
 import {
   DEFAULT_REFLECTION_LEVEL,
   REFLECTION_LEVEL_KNOBS,

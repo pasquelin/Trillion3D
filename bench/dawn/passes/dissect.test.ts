@@ -5,7 +5,8 @@
 // ran at, and the listing play alone measures the machine again where the run asks (#1527).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cutModule, dissectScenario, listedQuality, listedScale, variantArgs } from './dissect.ts'
+import { cutModule } from './cutModule.ts'
+import { dissectScenario, listedQuality, listedScale, variantArgs } from './dissect.ts'
 import { benchOptions } from '../runs/options.ts'
 import { CHASE_SCENARIO } from '../runs/chaseScenario.ts'
 import type { BenchPlay } from '../runs/play.ts'

@@ -270,7 +270,7 @@ pub fn run_admitted<T: Send + Sync, E: Send + Sync>(
     let admitted = Admitted {
         waited,
         most,
-        measured: (measured && most > 0).then(|| grown as f64 / most as f64),
+        measured: (measured && most > 0).then_some(grown as f64 / most as f64),
     };
     let results = (admission.results.into_iter())
         .map(|slot| slot.into_inner().expect("every job ran"))

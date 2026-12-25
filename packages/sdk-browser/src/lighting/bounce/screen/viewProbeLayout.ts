@@ -22,6 +22,11 @@ import { IRRADIANCE_PROBE_SIDE } from '../../../../../sdk-core/src/bounce/viewPr
  * same atlas, each probe a square of them.
  */
 
+/** The most a ray's intensity may be held to: the composite quantises it to a whole number, so a larger bound would only coarsen the step. */
+const MAX_RAY_INTENSITY_CEILING = 100000
+/** The intensity a probe's ray is held to under the setting `viewProbeMaxRayIntensity`, before the view's pre-exposure. */
+export const maxRayIntensity = (setting: number) => Math.min(setting, MAX_RAY_INTENSITY_CEILING)
+
 /** The largest tile, in pixels, the atlas is cut at. */
 const MAX_TILE = 64
 
@@ -157,18 +162,6 @@ export interface ViewProbeGeometry {
 export const adaptiveSamples = (count: number): readonly [number, number] =>
   count >= 16 ? [4, 4] : count >= 8 ? [4, 2] : [2, 2]
 
-/** The workgroups of the adaptive placement, a thread a sample: the samples of every tile of the image, tiles rounded up as the uniform probes' are, in
- *  groups of 8 × 8 threads. Tiles rounded down here would leave the last partial row or column of tiles adaptive samples only where a workgroup the whole
- *  tiles fill reaches it: rounded up, the image loses no row nor column. Along x (`axis` 0) or y (1): a number, nothing made. */
-export function adaptiveWorkgroups(
-  g: Pick<ViewProbeGeometry, 'width' | 'height' | 'tile' | 'samplesX' | 'samplesY'>,
-  axis: 0 | 1,
-) {
-  return axis
-    ? ceilDiv(ceilDiv(g.height, g.tile) * g.samplesY, 8)
-    : ceilDiv(ceilDiv(g.width, g.tile) * g.samplesX, 8)
-}
-
 /** The texels a side of a probe's map in the level `level` of the filtered radiance's levels of detail (`viewProbeGatherNumMips`, `mips` of them), border
  *  included: the gather's side plus a border of one texel at the coarsest level, two at the next and so on (`2 ** (mips - 1)` at the finest), halved at each level. */
 export const gatherMipSide = (gather: number, mips: number, level: number) =>
@@ -256,6 +249,7 @@ export const VIEW_PROBE_FLAGS = {
   importanceLighting: 1 << 2,
   radianceHistory: 1 << 3,
   temporal: 1 << 4,
+  canonicalJitter: 1 << 5,
   cache: 1 << 6,
   octahedral: 1 << 7,
   occlusion: 1 << 8,
@@ -340,9 +334,14 @@ export const VIEW_PROBE_PARAMS = fieldLayout('ViewProbeParams', [
 /** Bytes of the parameters. */
 export const VIEW_PROBE_PARAMS_BYTES = VIEW_PROBE_PARAMS.words * 4
 
-/** The indirect arguments the placement writes for the kernels over the probes in use (`probeArgs`): the workgroups
- *  of a kernel a probe a group at word `probes`, of one over the trace texels in groups of 8 × 8 at word `texels`. */
-export const VIEW_PROBE_ARGS = { probes: 0, texels: 3, words: 6 } as const
+/** The indirect arguments the placement writes for the kernels over the probes on a lit surface (`probeArgs`, the rows of their list): the
+ *  workgroups of a kernel a probe a group at word `probes`, of one over the gather's texels in groups of 8 × 8 at word `texels`, and from word
+ *  `levels` those of one over the texels of each level of the filtered radiance, the border included, in groups of 8 × 8, three words a level. */
+export const VIEW_PROBE_ARGS = { probes: 0, texels: 3, levels: 6 } as const
+/** Words the arguments of a gather of `mips` levels hold (`VIEW_PROBE_ARGS`). */
+export const viewProbeArgsWords = (mips: number) => VIEW_PROBE_ARGS.levels + 3 * mips
+/** The byte the arguments of the level `level` of the filtered radiance start at (`VIEW_PROBE_ARGS`). */
+export const levelArgsAt = (level: number) => (VIEW_PROBE_ARGS.levels + 3 * level) * 4
 /** Words a probe's record of the directions its pixels face holds (`spPdfLobes`): its nine coefficients, each a half float, two to a word,
  *  the tenth half empty, from word 0; from word `PDF_BALL_WORD`, the ball round its pixels' normals, its centre and radius as four
  *  halves (`spPdfBallWords`), which tells the directions below the horizon of every one of them. */
@@ -359,9 +358,10 @@ export const INTEGRATE_TILE_SIDE = 8
  *  (`youngWgsl.ts`) and the young history's filter runs over. */
 export const PIXEL_TILE_SIDE = 8
 
-/** The tiles of pixels (`PIXEL_TILE_SIDE`) of a view of the geometry's size: what the list of the young ones holds at most, and their marks. */
-export const pixelTiles = (g: Pick<ViewProbeGeometry, 'width' | 'height'>) =>
-  ceilDiv(g.width, PIXEL_TILE_SIDE) * ceilDiv(g.height, PIXEL_TILE_SIDE)
+/** The tiles of pixels (`PIXEL_TILE_SIDE`) of a view of the geometry's size: what the list of the young ones holds at most, and their marks.
+ *  With `downsample`, the tiles of as many texels a side of a pass reduced by it: the near occlusion's. */
+export const pixelTiles = (g: Pick<ViewProbeGeometry, 'width' | 'height'>, downsample = 1) =>
+  ceilDiv(g.width, PIXEL_TILE_SIDE * downsample) * ceilDiv(g.height, PIXEL_TILE_SIDE * downsample)
 
 /** The bit of the lighting's view probes word (`view.viewProbes.w`, `tellLighting`) that says the probes gathered the pixels of every closure a pixel holds, not the first alone:
  *  the lighting then reads a closure past the first from its layer of the history (`SCREEN_INDIRECT_CLOSURES_WGSL`). */
@@ -395,3 +395,9 @@ export const INTEGRATE_TILE_ARGS_WORDS = INTEGRATE_TILE_MODE_COUNT * 4
 export const INTEGRATE_TILE_COUNTS_AT = INTEGRATE_TILE_MODE_COUNT * 3
 /** Bytes at which the indirect arguments of the integration of the mode `mode` (a value of `INTEGRATE_TILE_MODE`) start. */
 export const integrateArgsAt = (mode: number) => mode * 3 * 4
+
+/** The integration's binding of the kept ranks of each tile: the second half of the placement's mask (`spHeaderAt`). */
+export function headerBinding(r: { mask: GPUBuffer }): GPUBufferBinding {
+  const half = r.mask.size / 2
+  return { buffer: r.mask, offset: half, size: half }
+}

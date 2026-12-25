@@ -16,7 +16,7 @@ const held = new WeakMap<GPUDevice, CubeCaptureReadSet>()
 const HALF_MAX_BITS = 0x7bff
 
 /** The stand-in set of a device: no capture. */
-const standIn = oncePerSharedDevice((device: GPUDevice): CubeCaptureReadSet => {
+export const noCubeCaptureRead = oncePerSharedDevice((device: GPUDevice): CubeCaptureReadSet => {
   const texture = device.createTexture({
     label: 'Trillion3D cube captures stand-in',
     size: { width: 1, height: 1, depthOrArrayLayers: CUBE_FACES },
@@ -50,7 +50,8 @@ const standIn = oncePerSharedDevice((device: GPUDevice): CubeCaptureReadSet => {
 })
 
 /** The set the captures of `device` hold, or the stand-in of none. */
-export const cubeCaptureReadOf = (device: GPUDevice) => held.get(device) ?? standIn(device)
+export const cubeCaptureReadOf = (device: GPUDevice) =>
+  held.get(device) ?? noCubeCaptureRead(device)
 
 /** The captures of `device` hold `set`, or none (`undefined`). */
 export function holdCubeCaptureRead(device: GPUDevice, set: CubeCaptureReadSet | undefined) {
@@ -60,6 +61,6 @@ export function holdCubeCaptureRead(device: GPUDevice, set: CubeCaptureReadSet |
 
 /** The stand-in's cubes, which a capture module shows before its first cube array is made. */
 export const cubeCaptureStandInCubes = (device: GPUDevice) => {
-  const { cube, distance } = standIn(device)
+  const { cube, distance } = noCubeCaptureRead(device)
   return { cube, distance }
 }

@@ -1,7 +1,8 @@
 import { joined, type JoinedObject } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
 import { commitGrownTables, dropGrownTables, holdListCaps } from '../queueGrowth.ts'
-import { recutMain } from './runtimeState.ts'
+import { recutMain, recutView } from './runtimeState.ts'
+import { MAIN_VIEW } from '../owner/cutOwner.ts'
 import { createAsideCut } from '../aside.ts'
 import { WORLD_ROOT_MARK } from '../worlds/worldLinks.ts'
 import { DRAW_MARKS, ROOT_PARENT_MARK } from '../frameTable.ts'
@@ -321,6 +322,7 @@ type CutFace = Pick<
   | 'isReady'
   | 'isChildReady'
   | 'recut'
+  | 'measured'
   | 'dispatch'
   | 'encodePost'
   | 'bindPyramid'
@@ -340,6 +342,8 @@ export function selectionCut(run: DagRun, live: () => boolean, syncTables: () =>
     finer: uploadResidency.finer,
     isReady: (page) => uploadResidency.isReady(page),
     isChildReady: (page) => uploadResidency.isChildReady(page),
+    // The cluster cull reads the edges: the main view's cut in hand stands no more (`../cutStands.ts`).
+    measured: () => recutView(resources.owner, MAIN_VIEW),
     recut() {
       if (live()) recutMain(resources.owner, state)
     },

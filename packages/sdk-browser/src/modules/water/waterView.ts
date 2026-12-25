@@ -7,7 +7,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { BlendGpuItem } from '../../blend/state.ts'
 import { floorOf, type FloorUnder } from './waterFloor.ts'
-import { waterWanted } from './waterTargets.ts'
+import { waterShown } from './waterShown.ts'
 import type { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
 import { boxesOverlap } from '../../../../math/src/geometry/box.ts'
 import { waterExclusionVolumesOf } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
@@ -50,7 +50,7 @@ export interface WaterFacts {
 
 /**
  * The water's verdict of an image, the one every stage reads: when the sky, the fog, the haze and the clouds are laid against the water.
- * - `'none'`: the image draws no thin water;
+ * - `'none'`: the image draws no thin water, none of it in view included (`waterShown`);
  * - `'before'`: the camera is under the water (`depth` above zero), so they are laid before the water, which is shaded over them, and
  *   the translucent layers are drawn before it too;
  * - `'after'`: the camera is out of the water, so they wait for the water and are laid over it.
@@ -74,7 +74,6 @@ type BodyNode = Object3D & { waves?: WaterSurface | null; waterBody?: WaterBodyO
 
 /** A body as the test reads it, resolved once an image: its node, waves and fields, and its volume. */
 interface Resolved {
-  item: Body
   node: BodyNode | undefined
   /** The waves that carry the body, none for a flat surface. */
   waves: WaterSurface | undefined
@@ -107,7 +106,6 @@ function resolve(
   const body =
     pool[index] ??
     (pool[index] = {
-      item,
       node: undefined,
       waves: undefined,
       underwater: true,
@@ -120,7 +118,6 @@ function resolve(
     })
   const node = blendNodeOf(item) as BodyNode | undefined,
     box = item.bounds!
-  body.item = item
   body.node = node
   body.waves = node?.waves ?? undefined
   const options = node?.waterBody
@@ -214,6 +211,11 @@ function reset(out: WaterFacts) {
   return out
 }
 
+/** Lets go of the nodes the test read, and of their waves: a record kept for the next image names no object of the scene. */
+function letGo() {
+  for (let k = 0; k < bodies.length; k++) bodies[k].node = bodies[k].waves = undefined
+}
+
 /**
  * @internal The verdict for a camera at `eye` among the `water` items, into `out`: `corner` the distance of the near plane's corner from the eye
  * (`nearCornerDistance`), `trace` and `precise` the radii of the two spheres (metres).
@@ -238,7 +240,13 @@ export function classifyWaterView(
     }
   if (bodies.length !== n) bodies.length = n
   sweep(found, eye, trace, trace)
-  if (!found.length) return out
+  if (found.length) weigh(out, eye, corner, precise)
+  letGo()
+  return out
+}
+
+/** The verdict of the bodies `found` near the camera, into `out` (`classifyWaterView`). */
+function weigh(out: WaterFacts, eye: ArrayLike<number>, corner: number, precise: number) {
   if (found.length > 1) found.sort(ranked)
   // The camera is under a body's impact point, or not.
   let under = false
@@ -263,7 +271,7 @@ export function classifyWaterView(
     possibly ||= Math.abs(rest) - corner <= body.crest
     // The camera is in the body when under its surface, or when the surface closest to it lies in the box round the camera.
     const immersion = heightAt(body, eye[0], eye[2]) - eye[1]
-    const box = body.item.bounds!
+    const box = body.volume
     const x = clamp(eye[0], box[0], box[3]),
       z = clamp(eye[2], box[2], box[5])
     const near =
@@ -276,7 +284,6 @@ export function classifyWaterView(
     }
   }
   out.intersection = possibly ? 'possibly' : definitely ? 'inside' : 'outside'
-  return out
 }
 
 /** The verdict of each runtime's last image, and the image it was made for. */
@@ -294,7 +301,7 @@ export function waterViewOf(rt: WebgpuPagesRuntime): Readonly<WaterView> {
   if (held.frame === rt.run.frame) return held
   held.frame = rt.run.frame
   reset(held)
-  if (!waterWanted(rt)) {
+  if (!waterShown(rt)) {
     held.stage = 'none'
     return held
   }

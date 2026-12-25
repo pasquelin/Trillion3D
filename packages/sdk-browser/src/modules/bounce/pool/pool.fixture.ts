@@ -9,6 +9,8 @@ import {
   createBounceCascades,
   type BounceCascades,
 } from '../../../../../sdk-core/src/bounce/cascades.ts'
+import { probeViewChange, VIEW_MOVED, VIEW_TURNED } from '../../../frame/render/probeView.ts'
+import { poolEntryOf } from './poolCells.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { simulatedAtlas, ATLAS_CALLS } from '../../../lighting/bounce/atlas.fixture.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
@@ -53,11 +55,21 @@ export type PoolImage = {
   eye: ArrayLike<number>
   restart?: boolean
   full?: boolean
+  /** Every probe given back, those read traced within the budget (`BouncePool.resume`). */
+  giveBack?: boolean
   budget: number
   keep?: number
   distances?: [number, number]
   /** The direction an orthographic view looks along; none under a perspective one. */
   forward?: number[]
+  /** Whether what the traces read moved with no restart said (`PoolParams.inputsMoved`): none without. */
+  inputs?: boolean
+  /** The view it is drawn for: one and the same without. */
+  view?: object
+  /** What the view frames, in radians about its eye: it turned where this changed. */
+  heading?: number
+  /** What the pool was told the view did, where its own parameters say it: judged from the images without. */
+  told?: { moved: boolean; turned: boolean }
 }
 
 const NAMES = [
@@ -75,36 +87,6 @@ const NAMES = [
   'publishTable',
 ] as const
 
-/** The remainders of a cell modulo the side: the entry of the table that names it, in the order level, z, y, x. */
-const poolEntryOf = (cascades: BounceCascades, level: number, x: number, y: number, z: number) => {
-  const { size } = cascades
-  const wrap = (v: number) => ((v % size) + size) % size
-  return ((level * size + wrap(z)) * size + wrap(y)) * size + wrap(x)
-}
-
-/** The cells a bitmap of marks names, as the levels hold them now: each bit an entry — the remainders of a cell modulo the side, in the order
- *  level, z, y, x —, the cell of the level's cube those remainders name. */
-export function markedCells(cascades: BounceCascades, bits: Uint32Array) {
-  const { size, cells } = cascades
-  const cells3 = [] as { level: number; cell: number[] }[]
-  for (let entry = 0; entry < cascades.levels.length * cells; entry++) {
-    if (!((bits[entry >> 5] >>> (entry & 31)) & 1)) continue
-    const level = Math.floor(entry / cells)
-    const rest = entry - level * cells
-    const remainder = [
-      rest % size,
-      Math.floor(rest / size) % size,
-      Math.floor(rest / (size * size)),
-    ]
-    const { base } = cascades.levels[level]
-    cells3.push({
-      level,
-      cell: remainder.map((r, axis) => base[axis] + ((((r - base[axis]) % size) + size) % size)),
-    })
-  }
-  return cells3
-}
-
 /**
  * The pool over `cascades` with `slotCount` slots, its own state and its kernels run as the shipped text. `marked` reads the cells
  * marked since the last image, `image` runs the pass (the marks are the image's alone: cleared once it ran) and answers the probes
@@ -115,6 +97,8 @@ export function simulatedPool(
   slotCount: number,
   published?: ReturnType<typeof simulatedAtlas>,
   adaptive = false,
+  /** Whether each kernel's threads run last first: no result may follow the order the card runs them in. */
+  reversed = false,
 ) {
   const slots = new Uint32Array(slotCount * POOL_SLOT.words)
   const shape = poolShapeOf(cascades)
@@ -139,6 +123,8 @@ export function simulatedPool(
     fullUpdate: 0,
     distances: [0, 0],
     adaptive: adaptive ? 1 : 0,
+    inputsMoved: 0,
+    viewTurned: 0,
   }
   const kit = shaderRun<Record<(typeof NAMES)[number], (id?: number[]) => void>>(
     POOL_SHADER,
@@ -160,11 +146,12 @@ export function simulatedPool(
     },
   )
   const over = (name: (typeof NAMES)[number], threads: number) => {
-    for (let id = 0; id < threads; id++) kit[name]([id, 0, 0])
+    for (let k = 0; k < threads; k++) kit[name]([reversed ? threads - 1 - k : k, 0, 0])
   }
   /** A kernel a slot, over the groups `sizeSlots` writes from `high`. */
   const overSlots = (name: (typeof NAMES)[number]) =>
     over(name, Math.ceil(work[POOL_WORK.high] / WORKGROUP_THREADS) * WORKGROUP_THREADS)
+  const oneView = {}
   return {
     slots,
     table,
@@ -202,6 +189,7 @@ export function simulatedPool(
           image.budget,
           full,
           probeQueueShapeOf(image.budget, ATLAS_DOWNSAMPLE, full, POOL_QUEUE).probes,
+          full || image.giveBack,
         ),
       )
       pool.keep = image.keep ?? KEEP_FRAMES
@@ -209,11 +197,20 @@ export function simulatedPool(
       over('clearIndirection', table.length)
       overSlots('updateProbes')
       overSlots('updateAdaptive')
+      // The view judged against its own last image, as the engine tells the pool (`followProbeInputs`).
+      const [x, y, z] = image.forward ?? Array.from(image.eye)
+      const framed = new Float64Array(16).fill(image.heading ?? 0)
+      const change = probeViewChange(image.view ?? oneView, {
+        eye: Float64Array.from(image.eye),
+        viewPoint: Float64Array.of(x!, y!, z!, image.forward ? 0 : 1),
+        viewProjection: framed,
+      })
+      pool.inputsMoved = image.inputs || (image.told?.moved ?? change & VIEW_MOVED) ? 1 : 0
+      pool.viewTurned = (image.told?.turned ?? change & VIEW_TURNED) ? 1 : 0
       over('clearWork', POOL_WORK.stack)
       if (image.restart) kit.stampChange()
       over('allocateProbes', shape.markWords)
       over('allocateAdaptive', shape.entries)
-      marks.fill(0)
       overSlots('countProbes')
       // The probes first traced in this pass: those the slots hold never traced as the pass finds them.
       const first = new Set<number>()
@@ -226,6 +223,8 @@ export function simulatedPool(
       kit.cutProbes()
       overSlots('emitProbes')
       overSlots('tallyProbes')
+      // The next image's marks begin on a cleared bitmap (`BouncePool.clear`).
+      marks.fill(0)
       if (published) over('publishTable', shape.tableTexels)
       const queued = Math.min(work[POOL_WORK.queued], POOL_QUEUE)
       return Array.from({ length: queued }, (_, at) => {
@@ -267,10 +266,10 @@ export function cityPool(eye: number[]) {
 }
 
 /** The levels around an eye at `eye` and a pool of `capacity` probes over them. */
-export function poolAt(eye: number[], capacity = 64, adaptive = false) {
+export function poolAt(eye: number[], capacity = 64, adaptive = false, reversed = false) {
   const cascades = { ...createBounceCascades([0, 0, 0, 10, 10, 10]), probes: capacity }
   cascades.follow(eye)
-  const pool = simulatedPool(cascades, capacity, undefined, adaptive)
+  const pool = simulatedPool(cascades, capacity, undefined, adaptive, reversed)
   /** The cell `dx, dy, dz` cells from the one the eye is in, in the level. */
   const around = (level: number, dx: number, dy: number, dz: number) => {
     const spacing = cascades.levels[level].spacing

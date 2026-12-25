@@ -25,6 +25,8 @@ export interface CaptureRun {
 
 /** Whether a pipeline is compiled: a module's predicate, a look at the captures making none. */
 export const isCompiled = (pipeline: { readonly ready: boolean }) => pipeline.ready
+/** Whether the device refused a pipeline for good. */
+export const isRefused = (pipeline: { readonly unavailable: boolean }) => pipeline.unavailable
 
 /** What the captures hold: their programs and the filter stage of the sky light's, the captures by id, the records' buffer and their
  *  words, the face copy's words, the depth bound where a face has none, the cube array, and where the runs and the looks stand. */

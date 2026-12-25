@@ -6,6 +6,7 @@
  * where it takes none of its sources or nothing can be handed, its primed cells owed back
  * (`ModelFates.ended`).
  */
+import { followFiles } from './modelJoinFiles.ts'
 import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
 import { primitiveFinder } from '../../../scene/primitiveLookup.ts'
 import { modelPartitions, type LoadedModel } from './loadedModel.ts'
@@ -48,8 +49,9 @@ export async function join(
     refuse(String(error))
   } finally {
     // Refused by the session that holds it once its cells were primed: its join owes them back.
-    const owes = entry.state === 'refused' && entry.primed === true && ctx.held.get(model) === entry
-    ctx.fates.ended(model, owes)
+    const refused = entry.state === 'refused' && ctx.held.get(model) === entry
+    if (refused) followFiles(ctx, members, session)
+    ctx.fates.ended(model, refused && entry.primed === true)
   }
 }
 

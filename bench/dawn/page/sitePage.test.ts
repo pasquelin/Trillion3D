@@ -13,10 +13,13 @@ import { envFor } from '../env.fixture.ts'
 
 /** The site's runtime build, as the site writes its list. */
 const BUILD = `import { build } from 'esbuild'
-/** The modules an example page imports, \`../runtime/<name>.js\`. */
-const RUNTIME_ENTRIES = {
-  // The SDK whole (\`site/examples/engine.ts\`).
-  engine: 'site/examples/engine.ts',
+/** The engine as an example page imports it, \`../runtime/engine.js\`. */
+const ENGINE_ENTRY = 'site/examples/engine.ts'
+const ENGINE_MODULE = './engine.js'
+
+/** The modules an example page imports beside the engine, \`../runtime/<name>.js\`. */
+const PAGE_ENTRIES = {
+  // The examples' own panels and pieces.
   kit: 'site/examples/kit/index.ts',
   // The car chase's game (\`a-coastal-city.html\`).
   chase: 'site/examples/chase/index.ts',
@@ -81,8 +84,30 @@ test("a site's page reads each runtime module its site builds, the engine's meas
     pageModules(engine, 'bench-engine.mjs', scene)['../runtime/kit.js'],
     href(join(engine, 'bench/kit/index.ts')),
   )
-  writeFileSync(join(site, 'scripts/docs/build-runtime.ts'), 'const RUNTIME_ENTRIES = {\n}\n')
-  assert.throws(() => pageModules(engine, 'e', page), /BENCH_SITE: .* names no runtime engine/)
+})
+
+test("a site's runtime build of another form is refused, by what it names and what is read", (t) => {
+  const { site, engine } = sites(t)
+  const file = join(site, 'scripts/docs/build-runtime.ts')
+  const refused = (text: string, message: RegExp) => {
+    writeFileSync(file, text)
+    assert.throws(() => siteRuntime(site, engine), message)
+  }
+  const old = "const RUNTIME_ENTRIES = {\n  engine: 'site/examples/engine.ts',\n}\n"
+  refused(
+    old,
+    /^Error: BENCH_SITE: .*build-runtime\.ts names RUNTIME_ENTRIES, not .*ENGINE_ENTRY.* up to date$/,
+  )
+  refused('export {}\n', /names no entries, not /)
+  const engineOnly = BUILD.replace(/const PAGE_ENTRIES = \{[\s\S]*?\n\}/, '')
+  refused(engineOnly, /names ENGINE_ENTRY, not /)
+  refused(
+    BUILD.replace("  kit: 'site", "  ...MORE,\n  kit: 'site"),
+    /PAGE_ENTRIES holds .*\.\.\.MORE/,
+  )
+  refused(BUILD.replace(/^ {2}\w+: .*\n/gm, ''), /PAGE_ENTRIES holds no module/)
+  writeFileSync(file, old)
+  assert.throws(() => siteRuntime(site, engine, 'SITE_PLAY_RUNTIME'), /^Error: SITE_PLAY_RUNTIME: /)
 })
 
 test("the site's sources import the measured engine, never the site's pinned one", async (t) => {

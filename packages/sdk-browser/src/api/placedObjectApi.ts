@@ -42,8 +42,9 @@ export function createExplorerPlacedObjectApi({
   let next = 0
   return {
     /** Puts each shown node of `nodes`, the scene's placed nodes as its members keep them (`members.ts`), into its store and removes
-     *  those held that are gone or hidden; a refusal is said on `notices`. */
+     *  those held that are gone or hidden; a refusal is said on `notices`. Whether a mirror changed. */
     syncPlacedObjects(nodes: ReadonlySet<PlacedObject<object>>, notices: WorldNotices) {
+      const mirrors = context.scenePlanarReflection?.revision
       for (const [node, { id, kind }] of held)
         if (!nodes.has(node) || !shown(node)) {
           kind.remove(id)
@@ -63,6 +64,7 @@ export function createExplorerPlacedObjectApi({
           if (held.delete(node)) kind.remove(id)
         }
       }
+      return mirrors !== context.scenePlanarReflection?.revision
     },
   }
 }
