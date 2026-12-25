@@ -45,7 +45,7 @@ for (const run of runs) {
       .map((pass) => `${pass.name} ${ms(pass.median)}`)
       .join(', ')
     rows.push([
-      child.status === 0 ? page : `${page} (${merged.errors.length} GPU errors)`,
+      child.status === 0 ? page : `${page} (${merged.errors.length} errors)`,
       `${scenario} · ${segment.name}`,
       ms(segment.gpuMs?.median),
       percent(segment.spread),

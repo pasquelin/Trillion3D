@@ -14,7 +14,7 @@ import { warmUp } from '../capture/warmUp.ts'
 import { createSceneQuiet, createWaitLimit } from '../capture/programWait.ts'
 import { worldSettles } from '../capture/worldSettles.ts'
 import { gpuBusy } from '../machine/gpuBusy.ts'
-import { sessionFailure, worldFailure } from '../capture/sessionFailure.ts'
+import { physicsFailure, sessionFailure, worldFailure } from '../capture/sessionFailure.ts'
 import type { BenchOptions } from './options.ts'
 import { pageAddress, readPage, runPage } from '../page/page.ts'
 import { loadPage } from './finishScript.ts'
@@ -223,9 +223,11 @@ export async function openPlay(options: BenchOptions, stem?: string) {
     calibration,
     machine,
     readySeconds,
-    /** Disposes of the world: the device it loses then is the bench's own doing. The frame log
-     *  is closed. */
+    /** Disposes of the world, its physics' failure (`physicsFailure`) added to the errors first:
+     *  the device it loses then is the bench's own doing. The frame log is closed. */
     dispose() {
+      const physics = physicsFailure(world)
+      if (physics) errors.push(physics)
       closing = true
       world.dispose()
       log?.end()

@@ -37,3 +37,11 @@ export function worldFailure(world: object) {
     .filter(Boolean)
     .join('\n')
 }
+
+/** The failure a world's physics holds, as a play's report says it, or null: the play went on
+ *  without its physics, or with less of it, so its times are not the scene's. */
+export function physicsFailure(world: object) {
+  const { error } =
+    (world as { physics?: { error?: { code?: string; message?: string } | null } }).physics ?? {}
+  return error ? `physics failed: ${error.code ?? 'ERROR'} ${error.message ?? ''}`.trim() : null
+}
