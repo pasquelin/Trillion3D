@@ -6,12 +6,12 @@ import assert from 'node:assert/strict'
 import { HZ60 } from './scaleFit.fixture.ts'
 import { gaps } from './scaleLoads.fixture.ts'
 
-/** The gaps left, by headroom: the refreshes an image is shown and its scale, off, then on. Two kinds:
+/** The gaps left, by headroom: the refreshes an image is shown and its scale, off, then on. Three kinds:
+ *  - a load on the edge of a budget: the scale of the setting off, with a try more, or a tail either side of the budget;
  *  - a load that fell while a faster cadence was tried, at a wide change threshold: a rise under it is not made;
  *  - a wide headroom, where the setting off ends at another scale by the loads it has seen, half the pixels or all of them. */
 const GAPS: Record<number, string[]> = {
-  40: ['10 % falling 7+16: 2.00 at 0.41, 2.00 at 0.39'],
-  50: ['20 % falling 7+16: 1.58 at 0.36, 1.65 at 0.39'],
+  20: ['20 % falling 7+16: 2.00 at 0.45, 1.95 at 0.44'],
 }
 
 for (const headroom of [0, 10, 20, 30, 40, 50])

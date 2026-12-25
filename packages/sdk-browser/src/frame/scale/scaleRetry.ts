@@ -91,8 +91,8 @@ export function retryCadence(w: RetryWindow, cap: { floor: number; drawnAt: numb
     r.since = now
     return
   }
-  // A guard on its slowest frames refuses by its own try (`scaleTail.ts`).
-  const refused = w.tail ? w.tail.refused : cost.fixedMs > 0 || aim.failed === cost.changes
+  // A guard on its slowest frames refuses by its own wait (`scaleTail.ts`), here cut short.
+  const refused = w.tail ? w.tail.left > 0 : cost.fixedMs > 0 || aim.failed === cost.changes
   if (held <= Math.max(floor, 1) || !refused) return
   // Where the last try left a faster aim, one wait held is enough: the waits start again.
   const waits = held < r.tried ? 1 : r.waits
@@ -100,5 +100,5 @@ export function retryCadence(w: RetryWindow, cap: { floor: number; drawnAt: numb
   r.waits = Math.min(2 * waits, MOST_WAITS)
   r.tried = held
   forgetLoad(w.dynamic)
-  if (w.tail) w.tail.refused = false
+  if (w.tail) w.tail.left = 0
 }
