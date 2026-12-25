@@ -1,3 +1,4 @@
+import type { MeshFile } from '../lighting/meshFiles.ts'
 import type { AssetScope, CameraPose, StablePreview } from '../../../sdk-core/src/contracts/base.ts'
 import type { FrameMetrics } from '../../../sdk-core/src/contracts/metrics.ts'
 import { RASTER_BACKGROUND } from '../geometry/pages/raster.ts'
@@ -149,6 +150,9 @@ function sourceJoins(check: () => void, engine: Engine) {
       check(),
       engine.addTextureCaches?.(caches)
     ),
+    /** The caches whose meshes the scene draws (`Engine.followMeshFiles`): never refused, a session
+     *  closed reads none. */
+    followMeshFiles: (files: readonly MeshFile[]) => engine.followMeshFiles?.(files),
     /** The world DAG a model joined with is drawn from now on (`Engine.addWorldRoots`). */
     addWorldRoots: (roots: Parameters<NonNullable<Engine['addWorldRoots']>>[0]) => (
       check(),
