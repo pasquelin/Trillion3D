@@ -24,6 +24,11 @@ import { referenceCapture, refusedWhileDrawing } from '../frame/reference/refere
 import type { EngineProfiler } from '../diagnostic/time/telemetry.ts'
 import { ABANDONED } from '../../../sdk-core/src/runtime/abandoned.ts'
 
+/** What a world's scene draws, made as the session's code arrives (`world/contentsAhead.ts`). */
+export { contentsOn } from './world/contents.ts'
+/** A preparation's own world, opened as the session's code arrives (`world/prepareEngine.ts`). */
+export { preparedOn } from './world/prepareEngineCode.ts'
+
 type Opened = Awaited<ReturnType<typeof createExplorerSession>>
 type Reference = ReturnType<typeof referenceOptions>['reference']
 

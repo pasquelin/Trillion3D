@@ -16,6 +16,7 @@ test('a look that makes the cube array again is not done again by the next image
     landed: () => {},
     captured: () => {},
     due: () => {},
+    rested: () => {},
   })
   let looks = 0
   // Each look walks the captures' names once (`lookAtCaptures`): counted.

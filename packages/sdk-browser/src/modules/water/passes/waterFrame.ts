@@ -1,3 +1,4 @@
+import { viewState } from '../../../frame/backend/state/viewState.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { litBlendPipelines } from '../../../blend/draw.ts'
 import type { ContractKey } from '../../../lighting/deferred/contractCuts.ts'
@@ -14,18 +15,19 @@ import {
   writeWaterParams,
 } from './waterGroups.ts'
 import {
+  waterFieldAsked,
   waterTargetsOf,
   waterWanted,
   type WaterSettings,
   type WaterTargets,
 } from '../waterTargets.ts'
+import { waterShown } from '../waterShown.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
-/** Whether the image draws water: the setting is on, the plan holds a water item and the program
+/** Whether the image may draw water: the setting is on, the plan holds a water item and the program
  *  has the pipelines for it. */
-const drawsWater = (rt: WebgpuPagesRuntime) =>
-  waterWanted(rt) && !!rt.vis.blendPipelines && !!rt.blendState.runCount
+const mayDrawWater = (rt: WebgpuPagesRuntime) => waterWanted(rt) && !!rt.vis.blendPipelines
 
 /** By each frame entry once the water's own programs landed (its code's `ask`, `./waterCode.ts`,
  *  which asks them only where the scene holds water and its programs cut it, `WaterPipelines`):
@@ -139,14 +141,39 @@ function writeWaterSun(
   })
 }
 
-/** The frame of water of this image, or none where the image draws no water or lacks what it needs. */
+/** The targets a view beside the main one drew water in, for as long as the view lives: let go, it leaves them to the main one. */
+const drawnBeside = viewState<WaterTargets>((targets) => {
+  targets.besideMain = false
+})
+
+/** Keeps ready what the image the water enters in reads, none of it in view now: its targets, kept or made at this size — the
+ *  session's one set, left at the size of the view that draws the water: a view beside the main one makes none, nor the main one while
+ *  a view beside it was the last to draw there —, and the programs of the
+ *  sun's shadow on it, which start only as an image asks for that shadow; the field shadow's mask goes as soon as none is asked.
+ *  Nothing is encoded. */
+function readyWater(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const { waterTargets } = rt.blendState
+  if (!waterTargets || (rt.views.active === rt.views.main && !waterTargets.besideMain))
+    waterTargetsOf(rt, device)
+  const shadows = shadowsCode()
+  // Each setting read alone: the targets' own watch (`WaterTargets.watch`) tells its moves to the next image drawn.
+  if (
+    readThinWaterSetting(rt, 'thinWaterShadersSupportPagedShadowFiltering') &&
+    readThinWaterSetting(rt, 'thinWaterPagedShadowFiltering')
+  )
+    shadows?.waterSunLayer(rt, device)
+  if (waterFieldAsked(rt)) shadows?.forwardFieldSun(rt, device)
+  else shadows?.releaseFieldWaterMask(rt.gpu)
+}
+
+/** The frame of water of this image, or none where the image draws no water, shows none (`waterShown`) or lacks what it needs. */
 export function openWaterFrame(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   key?: Partial<ContractKey>,
 ): WaterFrame | undefined {
-  if (!drawsWater(rt)) {
+  if (!mayDrawWater(rt)) {
     shadowsCode()?.releaseFieldWaterMask(rt.gpu)
     return undefined
   }
@@ -156,6 +183,11 @@ export function openWaterFrame(
     shadowsCode()?.releaseFieldWaterMask(gpu)
     return undefined
   }
+  if (!waterShown(rt)) {
+    readyWater(rt, device)
+    return undefined
+  }
+  if (!blendState.runCount) return undefined
   return waterFrameOf(rt, device, encoder, pipelines, gpu.hdrView, gpu.depthView, gpu.depthTexture)
 }
 
@@ -171,6 +203,8 @@ function waterFrameOf(
   depthTexture: GPUTexture,
 ): WaterFrame {
   const targets = waterTargetsOf(rt, device)
+  targets.besideMain = rt.views.active !== rt.views.main
+  if (targets.besideMain) drawnBeside.set(rt.gpu, targets)
   // The settings of the image, one reading; the sun kept apart where the programs hold it and a setting asks.
   const settings = targets.watch.read(rt.context)
   const separated = pipelines.separate && !!waterSeparated(settings, !!rt.distanceFields)

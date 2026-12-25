@@ -77,11 +77,15 @@ export const PROGRAM_TEXT = { '.txt': 'text' }`
 const FIXTURE: Record<string, string> = {
   'site/package.json': '{ "type": "module", "imports": { "#engine/*": "./.engine/*" } }',
   'site/.engine/value.ts': "export const VALUE = 'the site engine'",
-  'site/scripts/docs/build-runtime.ts': "const E = {\n  engine: 'site/examples/engine.ts',\n}",
+  'site/scripts/docs/build-runtime.ts': [
+    "const ENGINE_ENTRY = 'site/examples/engine.ts'",
+    "const PAGE_ENTRIES = {\n  kit: 'site/examples/kit.ts',\n  value: '.engine/value.ts',\n}",
+  ].join('\n'),
   'site/scripts/docs/build-portal.ts': "build({ entryPoints: { portal: 'site/app/main.tsx' } })",
   'site/scripts/docs/inline-modules.ts': INLINE_PLUGIN,
   'site/scripts/docs/external-engine.ts': EXTERNAL_PLUGIN,
   'site/site/examples/engine.ts': "export const engine = 'the pages engine module'",
+  'site/site/examples/kit.ts': "export const kit = 'the pages kit'",
   'site/site/app/value.inline.ts': "import { VALUE } from '#engine/value.ts'\nexport { VALUE }",
   'site/site/app/main.tsx': [
     "import * as sdk from '#engine/packages/sdk-browser/src/index.ts'",
@@ -144,8 +148,11 @@ test('the portal is built beside the pages, its engine external, its build-time 
   assert.match(portal, /from"\.\/engine\.js"/, 'the engine left external, beside it')
   assert.match(portal, /the played engine/, 'a `.inline.ts` value read in the engine played')
   assert.doesNotMatch(portal, /the site engine/)
-  assert.ok(existsSync(join(out, 'engine.js')), 'the pages’ modules beside it')
+  for (const name of ['engine.js', 'kit.js'])
+    assert.ok(existsSync(join(out, name)), `${name}, the pages’ modules beside it`)
   assert.deepEqual(readFileSync(join(out, WASM)), COMPILER, 'the built site’s compiler, served')
+  const value = readFileSync(join(out, 'value.js'), 'utf8')
+  assert.match(value, /the played engine/, 'a page’s module of the engine, the played one’s')
   const from = "the built site's runtime"
   assert.deepEqual(compilers, [{ name: WASM, from, hash: HASH }], 'where it came from, said')
 })

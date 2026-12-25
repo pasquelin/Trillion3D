@@ -60,6 +60,9 @@ export interface TranslucentBounceState {
   marks: 'none' | 'shared' | 'own'
   /** The images since the volume was last wanted (`frame.ts`): the textures are given back past a few. */
   idle: number
+  /** The images in a row of this view the volume rested in (`volumeRests`), its own cache kept and worked by no view since `since`
+   *  images worked it (`TranslucencyCacheHold.worked`). */
+  readonly rest: { images: number; since: number }
   /** What the trace reads of the image, filled in place. */
   readonly inputs: GiTraceInputs
   /** The mark of the cells' probes the pool runs, made with the state (`translucentBounceMarkers` hands it over while the volume marks). */
@@ -71,6 +74,7 @@ export function newGiState(rt: WebgpuPagesRuntime): TranslucentBounceState {
   const markers: PoolMarker[] = []
   const state: TranslucentBounceState = {
     markers,
+    rest: { images: 0, since: 0 },
     turn: 0,
     known: false,
     law: new Float64Array(LAW_WORDS),

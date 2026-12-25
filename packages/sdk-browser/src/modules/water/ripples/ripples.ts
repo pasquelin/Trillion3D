@@ -5,8 +5,10 @@ import { viewState } from '../../../frame/backend/state/viewState.ts'
 import { computeStorageTextureEntry, namedGroup } from '../../../gpu/core/computeBindings.ts'
 import { moduleStageOver } from '../../../gpu/core/computeStages.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
+import { oncePerSharedDevice } from '../../../gpu/core/deviceTenure.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { arrayLevelView, arrayView } from '../../../gpu/core/textureViews.ts'
+import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
@@ -23,8 +25,18 @@ import {
   RIPPLE_TEXTURE,
   WATER_LEVELS_FORMAT,
 } from './layout.ts'
-import { rippleTime, writeRipples, type RipplePlaces, type Ripples } from './ripplePlan.ts'
+import {
+  rippleTime,
+  rippleWaters,
+  type RippleWaters,
+  writeHeldRipples,
+  writeRipples,
+  type RipplePlaces,
+  type Ripples,
+} from './ripplePlan.ts'
 import { waterWanted } from '../waterTargets.ts'
+import { drawnFrustum } from '../waterShown.ts'
+import { waterOrFloorShown } from '../caustics/floorShown.ts'
 import { frontRipplesLayout, waterRipplesLayout, waterRipplesOn } from './ripplesLent.ts'
 import { rippleImageShader } from './ripplesWgsl.ts'
 
@@ -78,7 +90,7 @@ interface Held {
 const NO_WATER: readonly WaterItem[] = []
 const sessions = new WeakMap<WebgpuPagesRuntime, Held>()
 /** The water's time each view was last drawn at, none where it showed no ripple: a session's views are not drawn at once. */
-const drawnAt = viewState<{ time: number | undefined }>(() => {})
+const drawnAt = viewState<{ time: number | undefined; readonly waters: RippleWaters }>(() => {})
 
 function makeHeld(device: GPUDevice): Held {
   const texture = device.createTexture({
@@ -133,17 +145,19 @@ function makeImages({ device, texture }: Held) {
 /** Whether the water shows its ripples now: asked for, and held by the programs in place, for the floor to show no ripple its
  *  water does not. */
 const ripplesShown = (rt: WebgpuPagesRuntime) =>
-  rt.vis.blendPipelines?.world.ripples === true && waterRipplesOn(rt)
+  waterRipplesOn(rt) && rt.vis.blendPipelines?.world.ripples === true
 
-/** The session's ripples as the image wants them, followed once an image: the settings, and the time of the water. */
-function followRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
+/** What the view drawn now keeps of its ripples. */
+function drawnOf(rt: WebgpuPagesRuntime) {
+  let drawn = drawnAt.get(rt.gpu)
+  if (!drawn) drawnAt.set(rt.gpu, (drawn = { time: undefined, waters: rippleWaters() }))
+  return drawn
+}
+
+/** What the session holds of the ripples, its images drawn once their programs landed. */
+function heldRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
   let held = sessions.get(rt)
   if (held?.device !== device) sessions.set(rt, (held = makeHeld(device)))
-  if (held.frame === rt.run.frame) return held
-  held.frame = rt.run.frame
-  const { ripples } = held.read,
-    items = rt.blendState.waterItems,
-    time = rippleTime(items)
   if (
     !held.made &&
     compiledOrSwapped(device, rippleKit(device).programs, rt.run.gate, CAUSE.programLanded)
@@ -151,14 +165,28 @@ function followRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
     makeImages(held)
     held.made = true
   }
+  return held
+}
+
+/** Makes the ripples' images ahead of the image that shows them, the water in view or not. */
+export function readyRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (ripplesShown(rt)) heldRipples(rt, device)
+}
+
+/** The session's ripples as the image wants them, followed once an image: the settings, and the time of the water. */
+function followRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const held = heldRipples(rt, device)
+  if (held.frame === rt.run.frame) return held
+  held.frame = rt.run.frame
+  const { ripples } = held.read,
+    items = rt.blendState.waterItems,
+    time = rippleTime(items)
   ripples.tile = readThinWaterSetting(rt, 'thinWaterRipplesScale')
   ripples.strength = ripplesShown(rt) ? readThinWaterSetting(rt, 'thinWaterRipplesStrength') : 0
   ripples.speed = readThinWaterSetting(rt, 'thinWaterRipplesSpeed')
   ripples.time = time ?? 0
   held.shown = held.made && time !== undefined && ripples.strength > 0
-  let drawn = drawnAt.get(rt.gpu)
-  if (!drawn) drawnAt.set(rt.gpu, (drawn = { time: undefined }))
-  drawn.time = held.shown ? time : undefined
+  drawnOf(rt).time = held.shown ? time : undefined
   return held
 }
 
@@ -170,15 +198,49 @@ export function writeImageRipples(
   at: RipplePlaces,
 ) {
   const { read, shown } = followRipples(rt, device)
-  writeRipples(out, at, read.ripples, shown ? rt.blendState.waterItems : NO_WATER)
+  writeRipples(
+    out,
+    at,
+    read.ripples,
+    shown ? rt.blendState.waterItems : NO_WATER,
+    drawnOf(rt).waters,
+    rt.run.gate.cam.eye,
+    drawnFrustum(rt),
+  )
 }
 
 /** The group the water's shading reads the ripples' images from (`RIPPLE_GROUP`). */
 export const ripplesGroup = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
   followRipples(rt, device).group
 
-/** The front layer's, with where the image's ripples lie. */
+/** What the front layer reads where the world holds no water: a texel of no slope, on no water. */
+const noRipples = oncePerSharedDevice((device: GPUDevice) => {
+  const params = uniformBuffer(device, 'Trillion3D no ripples', RIPPLE_LAYOUT.words * 4),
+    words = new Float32Array(RIPPLE_LAYOUT.words)
+  writeHeldRipples(
+    words,
+    RIPPLE_LAYOUT.at,
+    { tile: 1, strength: 0, speed: 0, time: 0 },
+    rippleWaters(),
+  )
+  device.queue.writeBuffer(params, 0, words)
+  const texel = standInTexture(device, 'Trillion3D no ripples', WATER_LEVELS_FORMAT, {
+    layers: RIPPLE_LAYERS,
+  })
+  return { images: arrayView(texel), params: { buffer: params } }
+})
+/** Its group: the layer's programs keep the ripples of a water that left, for its first image back to show them. */
+const flatFront = oncePerDevice((device: GPUDevice) =>
+  namedGroup(device, frontRipplesLayout(device), B, {
+    ...noRipples(device),
+    sampler: rippleSampler(device),
+  }),
+)
+
+/** The front layer's, with where the image's ripples lie; a flat one where the world holds no water, which makes nothing of the
+ *  session's again. */
 export function ripplesFrontGroup(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (!waterWanted(rt)) return flatFront(device)
   const { frontGroup, params, words } = followRipples(rt, device)
   writeImageRipples(rt, device, words, RIPPLE_LAYOUT.at)
   device.queue.writeBuffer(params, 0, words)
@@ -193,7 +255,7 @@ export function imageRipples(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** Whether a quiet view is drawn again for its ripples: the water's time moved since that view was drawn, and
- *  slides them. */
+ *  slides them, in the water it shows or on the floor under it. */
 export function ripplesMoving(rt: WebgpuPagesRuntime) {
   const time = drawnAt.get(rt.gpu)?.time,
     now = rippleTime(rt.blendState.waterItems)
@@ -203,11 +265,12 @@ export function ripplesMoving(rt: WebgpuPagesRuntime) {
     waterWanted(rt) &&
     ripplesShown(rt) &&
     readThinWaterSetting(rt, 'thinWaterRipplesSpeed') > 0 &&
-    now !== time
+    now !== time &&
+    waterOrFloorShown(rt)
   )
 }
 
-/** Gives back the session's ripples once they are off and no program in place reads them: read each image. */
+/** Gives back the session's ripples once they are off and no program in place reads them: read each image of a world that holds water. */
 export function settleRipples(rt: WebgpuPagesRuntime) {
   if (!sessions.has(rt) || rt.vis.blendPipelines?.world.ripples) return
   if (!waterRipplesOn(rt)) releaseRipples(rt)
