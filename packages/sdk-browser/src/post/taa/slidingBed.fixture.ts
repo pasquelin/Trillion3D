@@ -3,6 +3,7 @@
 // render texels across, alike down), the analysis's words, then the history update (`runImages`) along the vector given. The guide
 // and the flicker history are carried along the same vector, as the reprojection carries them. What each image shows is read in the
 // display's levels, beside what the scene is there.
+import { alternates } from '../../../../../tests/kit/dots.ts'
 import { bilinearRead } from '../../materials/texture/bilinear.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
@@ -191,19 +192,15 @@ export function slidingBed(
 const DOT_LEVELS = 6
 
 /** How many places of `images` alternate from one display pixel to the next, by more than `DOT_LEVELS` at each of three in turn. */
-export function dotsOf(images: readonly BedShown[]) {
-  const alternates = (row: number[], i: number) => {
-    const bent = [0, 1, 2].map(
-      (k) => (row[i + k]! - (row[i + k - 1]! + row[i + k + 1]!) / 2) * (k % 2 ? -1 : 1),
-    )
-    return bent.every((v) => v > DOT_LEVELS) || bent.every((v) => v < -DOT_LEVELS)
-  }
-  return images.reduce(
+export const dotsOf = (images: readonly BedShown[]) =>
+  images.reduce(
     (sum, { shown }) =>
-      sum + shown.filter((_, i) => i > 0 && i + 3 < shown.length && alternates(shown, i)).length,
+      sum +
+      shown.filter(
+        (_, i) => i > 0 && i + 3 < shown.length && alternates((k) => shown[i + k]!, DOT_LEVELS),
+      ).length,
     0,
   )
-}
 
 /** How far `images` lie from the scene they show, levels, a pixel's mean. */
 export const strayOf = (images: readonly BedShown[]) =>

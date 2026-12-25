@@ -68,9 +68,8 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  }
  if(useMoved){pixel=moved;}
  let bed=waterBedColor(behindUv,pixel,sole);
- let behindColor=bed.color;
  out.place=bed.place;
- out.luminance=visibility*(scattered+passed*(behindColor*toLight/uni.preExposure*scaleBehind));
+ out.luminance=visibility*(scattered+passed*(bed.color*toLight/uni.preExposure*scaleBehind));
  out.toScene=transmittance;
  out.toSceneToLight=transmittance*toLight;
  // The sun's in-scattering kept apart (the separated sun), faded by the Fresnel and the visibility as the rest is.
