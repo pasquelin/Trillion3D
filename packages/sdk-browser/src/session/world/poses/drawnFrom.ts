@@ -38,6 +38,8 @@ export type DrawnFrom = {
   distance: number
   nodes: number
   contents: number
+  /** The built node found written since, told once until the next image writes it. */
+  told?: Object3D
 }
 
 /** How a node back in the scene stands to what it is drawn from: as drawn; at the pose drawn, its
@@ -137,12 +139,13 @@ export function pieceWritten(state: PoseState, node: Object3D) {
   const from = state.drawnFrom.get(node),
     built = isModel(node) ? placedNodes(node) : undefined
   if (!from || !built?.size || from.nodes === nodeWrites()) return undefined
+  if (from.told && state.moved.has(from.told)) return undefined
   const bySlot = new Map(Array.from(built.values(), (piece) => [piece.index, piece]))
   let written: Object3D | undefined
   const whole = nodesWrittenSince(from.nodes, (slot) => void (written ??= bySlot.get(slot)))
   if (!whole) written ??= bySlot.values().next().value
   if (!written) from.nodes = nodeWrites()
-  return written
+  return (from.told = written)
 }
 
 /** Whether a placement of `node` was written since its rows were, or may have been. */

@@ -284,3 +284,21 @@ test('a lamp written while away, or in a group moved meanwhile, asks the lights 
   assert.equal(asked.relights, 1, 'a new lamp is said by the take that finds it')
   contents.dispose()
 })
+
+// Mutant: `told` unread in `pieceWritten` (`poses/drawnFrom.ts`), red: read again for each piece.
+test('a model back, its pieces written while away, is looked at once', async (t) => {
+  const { loaded, drawn: parts } = loadedModel(meshLinks(3))
+  parts.forEach((part, k) => (part.name = `part ${k}`))
+  const pieces = parts.map(({ name }) => loaded.getObjectByName(name)!)
+  const world = await drawn(t, [loaded])
+  world.scene.remove(loaded)
+  for (const piece of pieces) piece.visible = false
+  world.scene.add(loaded)
+  const { poses } = world.contents
+  assert.equal(!!poses.pieceWritten(loaded), false, 'told already')
+  assert.ok(world.image() > 0)
+  world.scene.remove(loaded)
+  pieces[2].visible = true
+  world.scene.add(loaded)
+  assert.ok(world.image() > 0, 'written since: told again')
+})
