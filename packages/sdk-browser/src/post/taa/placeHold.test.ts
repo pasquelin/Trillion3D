@@ -1,0 +1,87 @@
+// The pass that says which texels of a water's bed stay at their centre (`placeHoldWgsl.ts`, #1774): beside what is no water, and wherever a
+// layer over the water begins, whatever it does to the scene. Under a layer all alike the bed moves as in the open, and a water that stands
+// upright is water. Mutants, each red here: the layers known by their transmittance alone, the water by the height of its normal.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { REPROJECT_BITS } from './reprojectWgsl.ts'
+import { HELD_BIT, SAMPLE_PLACE_WGSL } from './samplePlaceWgsl.ts'
+import { type HeldImage, heldTexels } from './placeHold.fixture.ts'
+
+const { withPlace } = shaderRun<{ withPlace: (N: number[], place: number[]) => number[] }>(
+  wgslProgram('', [SAMPLE_PLACE_WGSL]),
+  ['withPlace'],
+  {},
+)
+const SIDE = 20
+/** The first column of what stands to the right. */
+const EDGE = 11
+const water = (N = [0, 1, 0]) => [...withPlace(N, [0.3, -0.2]), 0]
+const SCENE: HeldImage = {
+  render: [SIDE, SIDE],
+  place: () => water(),
+  current: () => [0.4, 0.4, 0.4, 1],
+}
+/** The columns held on a row past a tile's edge. */
+const columns = (image: Partial<HeldImage>) => {
+  const held = heldTexels({ ...SCENE, ...image })
+  return Array.from({ length: SIDE }, (_, x) => x).filter((x) => held([x, 9]))
+}
+/** What each mode of a layer leaves in the layers' targets where it covers the water. */
+const LAYERS: Record<string, { translucency?: number[]; modulation?: number[] }> = {
+  'a pane': { translucency: [0.05, 0.05, 0.05, 0.6] },
+  'a pane that adds light alone': { translucency: [0.1, 0.1, 0.1, 1] },
+  'a pane that adds blue alone': { translucency: [0, 0, 0.1, 1] },
+  'a pane that multiplies': { modulation: [0.3, 0.3, 0.3, 0] },
+  'a pane that subtracts': { modulation: [0.7, 0.7, 0.7, 0] },
+  'a coloured glass': { translucency: [0.02, 0.02, 0.02, 1], modulation: [0.9, 0.4, 0.4, 0] },
+}
+
+test('in the open no texel is held; beside a rock, those that touch it', () => {
+  assert.deepEqual(columns({}), [])
+  const rock = (at: readonly number[]) => (at[0]! >= EDGE ? [0, 0, 0, 0] : water())
+  assert.deepEqual(columns({ place: rock }), [EDGE - 1])
+})
+
+test('a water that stands upright is water: nothing is held in it', () => {
+  assert.deepEqual(columns({ place: () => water([1, 0, 0]) }), [])
+  assert.deepEqual(columns({ place: () => water([0, 0, -1]) }), [])
+})
+
+for (const [name, layer] of Object.entries(LAYERS)) {
+  const over = (covers: (x: number) => boolean) => ({
+    translucency: ([x]: number[]) =>
+      covers(x!) && layer.translucency ? layer.translucency : [0, 0, 0, 1],
+    ...(layer.modulation && {
+      modulation: ([x]: number[]) => (covers(x!) ? layer.modulation! : [1, 1, 1, 0]),
+    }),
+  })
+  test(`${name} holds the bed at its edge alone, and none where it covers the whole of it`, () => {
+    assert.deepEqual(columns(over((x) => x >= EDGE)), [EDGE - 1, EDGE])
+    assert.deepEqual(columns(over(() => true)), [])
+  })
+  test(`${name} drawn at half the side holds the texels its edge is spread over`, () => {
+    const drawn = [SIDE / 2, SIDE / 2] as const
+    const held = columns({ ...over((x) => x >= EDGE >> 1), drawn })
+    assert.ok(held.includes(EDGE - 1) && held.includes(EDGE), `${held}`)
+    assert.ok(held.length <= 4, `${held}`)
+    assert.deepEqual(columns({ ...over(() => true), drawn }), [])
+  })
+}
+
+test('a veil that thickens by less than a hundredth a texel holds nothing', () => {
+  const veil = ([x]: number[]) => [0.001 * x!, 0.001 * x!, 0.001 * x!, 1 - 0.003 * x!]
+  assert.deepEqual(columns({ translucency: veil }), [])
+})
+
+test('where a layer bends the scene, the bed is held', () => {
+  const bends = ([x]: number[]) => (x! >= EDGE ? [0.2, 0, 0, 0] : [0, 0, 0, 0])
+  const past = Array.from({ length: SIDE - EDGE + 1 }, (_, i) => EDGE - 1 + i)
+  assert.deepEqual(columns({ distortion: bends }), past)
+})
+
+test('the bit that holds a texel is one the reprojection leaves', () => {
+  for (const bit of Object.values(REPROJECT_BITS)) assert.equal(bit & HELD_BIT, 0)
+  assert.ok(HELD_BIT < 256)
+})

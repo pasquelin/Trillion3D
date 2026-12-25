@@ -1,3 +1,4 @@
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
   NEVER_SEEN,
   NO_CAMERA,
@@ -27,6 +28,9 @@ export interface TaaFrameState {
    *  advances neither. */
   stochasticBefore: number
   guideDrawBefore: number
+  /** Whether the image under way laid something on the lit image over its water, and whether the one before did (`laidOverWater`). */
+  laid: boolean
+  laidBefore: boolean
   /** Jitter phases of the frame's render-to-display ratio (`upscalePhases`): eleven at native size. */
   phases: number
   /** This image's jitter, in the pixels it is drawn in. */
@@ -107,6 +111,8 @@ export function createTaaFrameState(): TaaFrameState {
     guideDraw: 0,
     stochasticBefore: 0,
     guideDrawBefore: 0,
+    laid: false,
+    laidBefore: false,
     phases: TAA_SAMPLES,
     jitter: new Float64Array(2),
     jitterGrid: new Float64Array(2),
@@ -140,6 +146,16 @@ export function createTaaFrameState(): TaaFrameState {
  *  `jitter.w`, `jitterWords.ts`): the view's count of images drawn (`stochasticSample`), accumulated
  *  or not, so a view without the temporal accumulation meets a new noise at each image. */
 export const stochasticPhase = (taa: TaaFrameState | undefined) => taa?.stochasticSample ?? 0
+
+/** Tells the temporal pass that this image laid something on the lit image over the water, apart from the targets of the layers it reads: the
+ *  layers composed before the depth of field, those drawn by rays, the hair strands. Where the water shows its bed is then unknown to it, so
+ *  this image takes no place, and the next one's water reads its bed as if there were none to tell (`waterPlaced`). */
+export function laidOverWater({ gpu }: Pick<WebgpuPagesRuntime, 'gpu'>) {
+  const { temporal } = gpu
+  if (!temporal) return
+  temporal.frame.laid = true
+  temporal.inputs.place = undefined
+}
 
 /** The shading history's draw index for the image being drawn (`TaaFrameState.guideDraw`), from
  *  the noise clock's index the image has (`noise`): that index itself, the noise the resolve turns

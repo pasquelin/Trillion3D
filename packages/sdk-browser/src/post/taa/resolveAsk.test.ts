@@ -79,3 +79,18 @@ test('where the device refuses the placed update of an execution, the pass’s o
   }
   assert.ok(resolves.placedOf(false, false, other, gate)?.placed)
 })
+
+test('a view that stands is drawn again at the refusal where the pass’s own placed update is compiled already', async () => {
+  const { resolves, run, land, gate } = await refusing('other')
+  const other = { ...run, key: 'other' }
+  resolves.placedOf(false, false, run, gate)
+  await land()
+  await turns(3)
+  const told = gate.told.length
+  assert.ok(resolves.placedOf(false, false, run, gate)?.placed)
+  // A setting changes the execution: one image asks its update, which the device refuses.
+  resolves.placedOf(false, false, other, gate)
+  await turns(3)
+  assert.equal(gate.told.length, told + 1)
+  assert.ok(resolves.placedOf(false, false, other, gate)?.placed)
+})

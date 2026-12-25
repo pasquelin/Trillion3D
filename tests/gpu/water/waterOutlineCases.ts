@@ -10,19 +10,29 @@ export const LOOK_DOWN = Math.atan2(EYE[1], EYE[2])
 
 export type Bed = 'plain' | 'striped'
 
-/** The plates: how far from the eye along its axis, where across it and up, their side, metres, the angle they lean by in the image, and
- *  their paint, and the lowest of it that is read, up from its middle. The rock's lower half is under the water: its bottom is no side of
- *  the image, and its left and right are read above the water alone. */
-export const PLATES = [
+/** How a plate is painted: opaque, or a layer over the water that covers it, adds its light, multiplies it or takes light away, or a glass
+ *  that lets one colour of it through more than the others. */
+export type Paint = 'opaque' | 'normal' | 'additive' | 'multiply' | 'subtractive' | 'glass'
+
+/** The plates: how far from the eye along its axis, where across it and up, their side, metres, the angle they lean by in the image, their
+ *  colour and how it is painted. */
+export const PLATES: readonly {
+  name: string
+  away: number
+  at: readonly [number, number]
+  side: number
+  lean: number
+  color: readonly [number, number, number]
+  paint: Paint
+}[] = [
   {
     name: 'rock',
     away: 1.05,
     at: [0, -0.1],
     side: 0.2,
     lean: 0.07,
-    shade: 0.5,
-    opacity: 1,
-    from: 0.05,
+    color: [0.5, 0.5, 0.5],
+    paint: 'opaque',
   },
   {
     name: 'board',
@@ -30,9 +40,8 @@ export const PLATES = [
     at: [0.14, 0.1],
     side: 0.13,
     lean: -0.06,
-    shade: 0.5,
-    opacity: 1,
-    from: -1,
+    color: [0.5, 0.5, 0.5],
+    paint: 'opaque',
   },
   {
     name: 'pane',
@@ -40,20 +49,59 @@ export const PLATES = [
     at: [-0.14, 0.1],
     side: 0.13,
     lean: 0.05,
-    shade: 0.8,
-    opacity: 0.5,
-    from: -1,
+    color: [0.8, 0.8, 0.8],
+    paint: 'normal',
   },
-] as const
+  {
+    name: 'glow',
+    away: 0.6,
+    at: [-0.24, -0.1],
+    side: 0.1,
+    lean: 0.06,
+    color: [0.4, 0.4, 0.4],
+    paint: 'additive',
+  },
+  {
+    name: 'filter',
+    away: 0.6,
+    at: [0.24, -0.1],
+    side: 0.1,
+    lean: -0.05,
+    color: [0.05, 0.05, 0.05],
+    paint: 'multiply',
+  },
+  {
+    name: 'shade',
+    away: 0.6,
+    at: [0.11, -0.17],
+    side: 0.1,
+    lean: 0.07,
+    color: [0.95, 0.95, 0.95],
+    paint: 'subtractive',
+  },
+  {
+    name: 'glass',
+    away: 0.6,
+    at: [-0.11, -0.17],
+    side: 0.1,
+    lean: -0.07,
+    color: [0.9, 0.05, 0.05],
+    paint: 'glass',
+  },
+]
 
 export const SIDES = ['left', 'right', 'top', 'bottom'] as const
 type SideName = (typeof SIDES)[number]
+
+/** How far up from the rock's middle its sides are clear of the water, metres. */
+const ABOVE_WATER = 0.05
 
 /** How many display pixels a metre spans at `away` from the eye. */
 const scaleAt = (away: number) => CANVAS[1] / 2 / Math.tan((FOV / 2) * DEG2RAD) / away
 
 /** The pixels, by index in an image whose first row is the bottom one, from `from` to `to` pixels outside each side of `plate`, the corners
- *  left out. */
+ *  left out. The rock's lower half is under the water: its bottom is no side of the image, and its left and right are read above the water
+ *  alone. */
 export function bandsOf(plate: (typeof PLATES)[number], from: number, to: number) {
   const scale = scaleAt(plate.away)
   const half = (plate.side / 2) * scale
@@ -68,7 +116,7 @@ export function bandsOf(plate: (typeof PLATES)[number], from: number, to: number
       const within = (out: number, along: number) =>
         out - half >= from && out - half < to && Math.abs(along) < half - 8
       const i = y * width + x
-      const read = up > plate.from * scale
+      const read = plate.name !== 'rock' || up > ABOVE_WATER * scale
       if (read && within(right, up)) bands.right.push(i)
       else if (read && within(-right, up)) bands.left.push(i)
       else if (within(up, right)) bands.top.push(i)
