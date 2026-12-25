@@ -2,6 +2,7 @@
 // found and its calibration made, warmed until its images are timed and its pages have landed. A
 // play of the scenario (`play.ts`) and an A/B in one play (`abPlay.ts`) both begin here.
 import { mkdirSync } from 'node:fs'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import { createCalibration } from '../machine/calibration.ts'
 import { installGpu } from '../machine/device.ts'
 import { installBrowser } from '../page/dom.ts'
@@ -14,7 +15,7 @@ import { warmUp } from '../capture/warmUp.ts'
 import { createSceneQuiet, createWaitLimit } from '../capture/programWait.ts'
 import { worldSettles } from '../capture/worldSettles.ts'
 import { gpuBusy } from '../machine/gpuBusy.ts'
-import { sessionFailure, worldFailure } from '../capture/sessionFailure.ts'
+import { sessionFailure, watchPhysics, worldFailure } from '../capture/sessionFailure.ts'
 import type { BenchOptions } from './options.ts'
 import { pageAddress, readPage, runPage } from '../page/page.ts'
 import { loadPage } from './finishScript.ts'
@@ -82,6 +83,8 @@ export async function openPlay(options: BenchOptions, stem?: string) {
   const ran = await runPage(options.file, options.engine.root, page.scripts)
   const [world] = ran.worlds
   if (!world) throw new Error(`BENCH_PAGE: ${options.name} made no world`)
+  const physics = watchPhysics(world)
+  world.onFrame(physics.look)
   if (options.scale !== 'page') world.renderScale = Number(options.scale)
   // A play drawn in a view draws every frame in it, its loading's included (`drawView`); its log
   // reads its images from the world's first (`--view-log`, `openViewLog`).
@@ -223,9 +226,10 @@ export async function openPlay(options: BenchOptions, stem?: string) {
     calibration,
     machine,
     readySeconds,
-    /** Disposes of the world: the device it loses then is the bench's own doing. The frame log
-     *  is closed. */
+    /** Disposes of the world, its physics' failures (`watchPhysics`) added to the errors first:
+     *  the device it loses then is the bench's own doing. The frame log is closed. */
     dispose() {
+      appendAll(errors, physics.said())
       closing = true
       world.dispose()
       log?.end()
