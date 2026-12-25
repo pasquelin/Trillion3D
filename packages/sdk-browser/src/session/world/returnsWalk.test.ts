@@ -84,7 +84,7 @@ async function walked({ groups, nodes, movable }: Cast, composed: boolean) {
   }
   await frame(true)
   return {
-    parents: [scene, ...groups],
+    parents: [scene, ...groups] as Object3D[],
     frame,
     image() {
       seated = inScene(seated)

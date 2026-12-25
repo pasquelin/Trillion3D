@@ -16,7 +16,7 @@ import { contentsLinked } from './contentsLinked.fixture.ts'
 type Contents = ReturnType<typeof contentsLinked>['contents']
 /** A row as a session draws it: its matrix, then whether it is drawn, how it casts, how far. */
 type Row = number[]
-type Link = { parent: Object3D; local: Float64Array }
+type Link = { parent: object; local: Float64Array }
 
 /** What a session holds: each row as it was last sent — whole as it first takes the buffer —, and
  *  each row linked, drawn at its parent's world times its local whatever matrix it was sent. */
@@ -25,7 +25,7 @@ export function heldBySession(composed: boolean) {
     // What each row was seated to draw as it was sent: a placement's own object reads its switches.
     objects = new Map<PlacementRows, unknown[]>(),
     links = new Map<PlacementRows, Map<number, Link>>(),
-    worlds = new Map<Object3D, Float64Array>()
+    worlds = new Map<object, Float64Array>()
   const counts = { rows: 0, links: 0 }
   const read = (rows: PlacementRows, index: number): Row => [
     ...rows.matrices.subarray(index * 16, index * 16 + 16),
