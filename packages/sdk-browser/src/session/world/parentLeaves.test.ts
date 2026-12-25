@@ -1,9 +1,13 @@
 // A parent written, then taken out of the scene with what hangs from it (#1799): its rows go with it,
 // and nothing below it is drawn again as its composition is let go.
 //
-// Mutant: `writeSubtree` (`poses/poses.ts`) writes the models below a dropped parent out of the
-// scene, red: 14, every model and copy under an instanced mesh, and under a group one hung in the
+// Mutant: a dropped parent out of the scene has its whole subtree written (`writeSubtree` in place of
+// `writeLeft`, `poses/poses.ts`), red: every model and copy under an instanced mesh, and under a group one hung in the
 // turn it leaves.
+//
+// What it composes and leaves drawn till its replacement draws stays where the page put it. Mutants: a
+// link let go below a moved parent is not written back, red: 8; `writeLeft` skips an instanced mesh,
+// red: 6, or the parent's own row, red: 1.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -11,6 +15,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import '../../wasm/sdkWasm.fixture.ts'
+import type { PlacementRows } from '../../placement/rows/rows.ts'
 import { box } from './contentsAhead.fixture.ts'
 import { drawnWorld } from './drawnWorld.fixture.ts'
 import { placementIndex, placementRows, type LoadedModel } from './models/loadedModel.ts'
@@ -43,10 +48,14 @@ const writes: Record<string, (node: Object3D) => void> = {
 async function drawn(t: TestContext, tops: Object3D[], composed: boolean) {
   const world = await drawnWorld(t, tops, composed),
     { contents, held } = world
+  // A mesh let go gives its seat back: the row it was drawn from is read all the same.
+  const seats = new Map<Object3D, { rows: PlacementRows; row: number }>()
   const rowsOf = (node: Object3D) => {
     if ((node as Mesh).isMesh) {
       const seat = contents.seats.get(node as Mesh)
-      return seat ? [held.row(seat.batch.rows!, seat.row)] : []
+      if (seat) seats.set(node, { rows: seat.batch.rows!, row: seat.row })
+      const { rows, row } = seats.get(node)!
+      return [held.row(rows, row)]
     }
     const model = node as LoadedModel
     return contents.models
@@ -59,6 +68,11 @@ async function drawn(t: TestContext, tops: Object3D[], composed: boolean) {
   }
   return {
     ...world,
+    /** Where the first row of `node` is drawn, `undefined` for one hidden. */
+    place: (node: Object3D) => {
+      const [row] = rowsOf(node)
+      return row.length > 1 ? [row[12], row[13]] : undefined
+    },
     live: (node: Object3D) => rowsOf(node).filter((row) => row.length > 1).length,
   }
 }
@@ -122,3 +136,58 @@ for (const composed of [false, true])
     await frame()
     assert.equal(live(copies), 2)
   })
+
+// A composed parent is let go with the scene's next seating: its rows are the CPU's again, which the
+// session's composition left at the place they were linked at, x = 0 and y = 1.
+for (const [above, makeParent] of Object.entries(parents))
+  for (const below of ['a group', 'an instanced mesh'])
+    for (const written of [false, true])
+      test(`${below} under ${above}, replaced${written ? ' as it is written' : ''}, never jumps back`, async (t) => {
+        for (const imaged of [false, true]) {
+          const parent = makeParent(),
+            child = parents[below](),
+            seen = child.children[0] ?? child
+          const { scene, image, frame, settle, place } = await drawn(t, [parent.add(child)], true)
+          for (const y of [1, 2]) {
+            child.position.y = y
+            image()
+          }
+          for (const x of [1, 7]) {
+            parent.position.x = x
+            image()
+          }
+          assert.deepEqual(place(seen), [7, 2])
+          if (written) parent.position.x = 20
+          scene.remove(parent)
+          scene.add(box(5))
+          if (imaged) {
+            image()
+            assert.deepEqual(place(seen), [7, 2], 'as it stood')
+          }
+          await frame()
+          assert.deepEqual(place(seen), [written ? 20 : 7, 2], 'till its replacement draws')
+          await settle()
+          assert.equal(place(seen), undefined, 'replaced')
+        }
+      })
+
+test('a mesh replaced as it is written stays with the leaves it composes', async (t) => {
+  const leaf = box(2),
+    parent = box(1).add(leaf)
+  const { scene, image, frame, place } = await drawn(t, [parent], true)
+  for (const x of [1, 7]) {
+    parent.position.x = x
+    image()
+  }
+  parent.position.x = 20
+  scene.remove(parent)
+  scene.add(box(5))
+  await frame()
+  assert.deepEqual(
+    [place(parent), place(leaf)],
+    [
+      [20, 0],
+      [20, 0],
+    ],
+  )
+})
