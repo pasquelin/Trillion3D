@@ -181,9 +181,8 @@ export function seen(shot: Shot) {
     ])
   if (!pyramids.has(sceneKey)) pyramids.set(sceneKey, new Map())
   const pyramid = pyramids.get(sceneKey)!
-  const places: number[][] = [],
-    waterDepth = {},
-    waterColor = {}
+  const places: number[][] = []
+  const [waterDepth, waterColor] = [{}, {}]
   let [shown, loaded]: [Vec, Vec?] = [[]]
   const { waterVolume } = shaderRun<{
     waterVolume: (...args: unknown[]) => VolumeOut
