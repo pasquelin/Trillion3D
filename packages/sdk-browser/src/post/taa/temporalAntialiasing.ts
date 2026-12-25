@@ -254,6 +254,15 @@ function createSwapTo({ analysis, history }: Pick<Targets, 'analysis' | 'history
   }
 }
 
+/** Whether the update takes the water's samples where they were read (`TaaInputs.place`): its program and the pass's that holds the bed
+ *  beside something else (`placeHold.ts`) are compiled. Both asked, whatever the first answers. */
+const placesOf =
+  ({ hold, update }: Pick<Targets, 'hold' | 'update'>) =>
+  (gate: LandingGate) => {
+    const held = hold.ready(gate)
+    return !!update.places(gate) && held
+  }
+
 /** The pass's members that are values or functions: the uniform, the histories' views, the shape
  *  memo, the frame inputs and state, and the encodings. */
 function passMembers(
@@ -308,12 +317,8 @@ function passMembers(
      *  `reduced` (`chainCompiled`); else one of these the device refused for good, or compiling. The
      *  analysis an image swaps to once they are (`drawnWork`). */
     swapTo: createSwapTo(targets),
-    /** Whether the update takes the water's samples where they were read (`TaaInputs.place`): its program and the pass's that holds the
-     *  bed beside something else (`placeHold.ts`) are compiled. Both asked, whatever the first answers. */
-    places(gate: LandingGate) {
-      const held = hold.ready(gate)
-      return !!update.places(gate) && held
-    },
+    /** Whether the update takes the water's samples where they were read (`placesOf`). */
+    places: placesOf(targets),
     encode: createTaaEncoding({ analysis, hold, update, history }, execution, standIns),
     /** Releases the targets with the frame targets, history gone, until the next `resize`. */
     release: targets.drop,

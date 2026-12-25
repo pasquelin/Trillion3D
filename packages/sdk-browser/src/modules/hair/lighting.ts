@@ -662,6 +662,33 @@ const PLACES: Record<string, HairCompositionPlace> = {
   afterTranslucentBeforeDepthOfField: 'afterTranslucent',
 }
 
+/** What the composition reads of the strands (`LightingExtra.sources`), made again where a view it names moved. */
+function followSources(
+  set: Pick<LightingExtra, 'sources'> & { readonly image: GPUBuffer },
+  targets: {
+    readonly nodeIndexView: GPUTextureView
+    readonly coverageView: GPUTextureView
+    readonly hairOnlyDepthView: GPUTextureView
+  },
+  light: GPUTextureView,
+) {
+  const { sources } = set
+  if (
+    sources?.nodeIndexView === targets.nodeIndexView &&
+    sources.coverageView === targets.coverageView &&
+    sources.nearestDepth === targets.hairOnlyDepthView &&
+    sources.light === light
+  )
+    return sources
+  return (set.sources = {
+    image: set.image,
+    nodeIndexView: targets.nodeIndexView,
+    coverageView: targets.coverageView,
+    nearestDepth: targets.hairOnlyDepthView,
+    light,
+  })
+}
+
 /**
  * Lays the lit strands on `gpu.hdrView` where the setting `hairStrandsComposition` puts them, when `at` is that place, the fog
  * along the way to the strands taken in (the fog pass's own code) and the strands' velocity written where the temporal
@@ -713,19 +740,7 @@ export function composeHairStrands(
   // Lit only once the light is there: a forward raster still compiling leaves the strands to the next call.
   if (!light) return
   set.lit = false
-  if (
-    set.sources?.nodeIndexView !== targets.nodeIndexView ||
-    set.sources.coverageView !== targets.coverageView ||
-    set.sources.nearestDepth !== targets.hairOnlyDepthView ||
-    set.sources.light !== light
-  )
-    set.sources = {
-      image: set.image,
-      nodeIndexView: targets.nodeIndexView,
-      coverageView: targets.coverageView,
-      nearestDepth: targets.hairOnlyDepthView,
-      light,
-    }
+  const sources = followSources(set, targets, light)
   encodeHairComposition(
     device,
     encoder,
@@ -734,7 +749,7 @@ export function composeHairStrands(
     set.composeBinds,
     record.buffers.tiles,
     nodes,
-    set.sources,
+    sources,
     gpu.hdrView,
     size,
   )
