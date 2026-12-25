@@ -4,28 +4,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createBounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import { createBouncePool } from './pool.ts'
+import { poolParts } from './poolParts.fixture.ts'
 
 test('a pool whose own kernels are refused lets go of its buffers, and the next compiles only those again', async () => {
   const { device } = fakeDevice()
-  const parts = {
-    grid: device.createBuffer({
-      size: 256,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE,
-    }),
-    published: device
-      .createTexture({
-        size: [8, 8],
-        format: 'rgba32float',
-        usage: GPUTextureUsage.STORAGE_BINDING,
-      })
-      .createView(),
-    queue: device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE }),
-    surfaceMarks: true,
-    adaptive: false,
-  }
-  const cascades = { ...createBounceCascades([0, 0, 0, 10, 10, 10]), probes: 64 }
+  const { parts, cascades } = poolParts(device, true)
   // Each entry point's compiles, the pool's first refused once.
   const asked = new Map<string, number>()
   let refused = false

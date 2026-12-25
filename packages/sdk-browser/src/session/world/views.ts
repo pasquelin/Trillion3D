@@ -50,7 +50,8 @@ export interface ViewOptions {
    *  @defaultValue "max" */
   temporalAntialiasing?: TemporalAntialiasingOption
   /** The most frames a second it is drawn, as `WorldOptions.maxFrameRate`: a frame of the world it
-   *  is not due in leaves it out. Left out, every frame of the world. */
+   *  is not due in leaves it out. Left out, every frame of the world. Its bounced light settles at
+   *  its own images: 12 to 32 of them after a move, at the default quality. */
   maxFrameRate?: number
 }
 
@@ -155,6 +156,8 @@ async function open(state: ViewsState, record: ViewRecord, session: MeasuredWorl
     ...(rect ? { rect } : { canvas: record.canvas }),
     renderScale,
     temporalAntialiasing,
+    // Drawn at every turn it is due in (`drawDue`), till it is released.
+    scheduled: true,
   })
   // Closed, or the view removed, while it was made: it leaves.
   if (state.explorer !== session || record.disposed) return void made.release()

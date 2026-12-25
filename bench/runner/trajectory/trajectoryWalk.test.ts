@@ -97,3 +97,21 @@ test('intermediate moving poses render once and a checkpoint settles in whole ph
   assert.equal(result.checkpoints[0].settleFrames, 66, 'a whole number of phase cycles')
   assert.deepEqual(result.coverageFailures, [])
 })
+
+// Mutant: `besideAwaited` not read, red: captured before the light a view beside waits for.
+test('a pose settles on the first held image with no view beside awaited', async () => {
+  let renders = 0
+  const result = await walkTrajectory(
+    {
+      nextFrame: async () => {},
+      render: () => ({ frameHeld: true, besideAwaited: ++renders > 1 && renders < 5 }),
+      capture: async (name) => name,
+      ...still,
+    },
+    [pose],
+    [0],
+    'candidate',
+    false,
+  )
+  assert.equal(result.checkpoints[0].settleFrames, 3)
+})
