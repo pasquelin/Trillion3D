@@ -106,7 +106,7 @@ test('two overlapping coplanar placements of one object — two rows of an insta
   )
 })
 
-// Mutant: `followPlaced` out of `flushCoplanarLayers`, red: the second poster still shows.
+// Mutant: `followPlaced` out of `layOut`, red: the second poster still shows.
 test('a poster that leaves the scene and comes back as it stood shows over the other at the next image', async (t) => {
   const posters = [box(1), box(1)],
     scene = object.group().add(posters[0], posters[1])
