@@ -78,6 +78,7 @@ function waterView(code: number, walked?: { names: string[]; scope: object }) {
         luminance: [0.05, 0.05, 0.05],
         sunLuminance: NONE,
       })),
+      waterKeepSun: () => {},
       waterSunOf: watched('waterSunOf', () => noSun),
       preExposedClipped: (c: number[]) => exposed(c),
       preExposed: (c: number[]) => exposed(c),

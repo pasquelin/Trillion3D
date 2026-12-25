@@ -44,6 +44,11 @@ import { WATER_EXCLUSION_WGSL } from './waterExclusionTable.ts'
  *  reflection by mode. */
 const WATER_LIGHT_HELPERS_TEXT = `// No sun: what the volume is lit by where the scene has no forward directional light, or a view of the lit image shows no light of it.
 const WATER_NO_SUN=WaterSun(vec3f(0.0),vec3f(0.0,1.0,0.0),1.0,vec3f(0.0));
+// Asks the walk of the lights to keep the forward sun's shadow, which \`waterSunOf\` uses again.
+fn waterKeepSun(){
+ let rank=directLights.forwardRank;
+ if(rank!=0u){shadowKeptSlice=i32(directLights.items[rank-1u].params.y);}
+}
 fn waterSunOf(P:vec3f,N:vec3f)->WaterSun{
  var sun=WATER_NO_SUN;
  let rank=directLights.forwardRank;
@@ -54,7 +59,11 @@ fn waterSunOf(P:vec3f,N:vec3f)->WaterSun{
  var color=light.colorIntensity.rgb*lightPatternOf(light,P)*airTintOf(index,light,P);
  if(water.modes.z!=0u){color*=cloudShadowOnSurface(index,P);}
  sun.illuminance=color*lightStrength(light);
- sun.shadow=select(1.0,shadowFactor(i32(light.params.y),light,P,N,true),castsShadow(light));
+ // The walk of the lights read it at the same point (\`waterKeepSun\`), but where the surface faces away or is thin, read from its back.
+ if(castsShadow(light)){
+  sun.shadow=shadowKept;
+  if(shadowKept<0.0||thinSurface()){sun.shadow=shadowFactor(i32(light.params.y),light,P,N,true);}
+ }
  return sun;
 }
 fn waterReflection(f0:vec3f,rough:f32,N:vec3f,V:vec3f,P:vec3f,position:vec4f)->vec3f{
@@ -188,6 +197,7 @@ ${waterSurfaceText(o)}
   ${o.graphs ? 'surfaceSpecular=s.specular;' : ''}
   let f0=surfaceF0(s.rgb,s.metal);
   let separate=water.filters.y!=0u;
+  waterKeepSun();
   let lit=declaredLightingApart(s.rgb,s.metal,s.rough,s.N,V,in.view,in.position.xy,in.position.z,separate);
   if(separate){sunLuminance=coverage*sunApart.diffuse+sunApart.specular;}
   // The base material's diffuse, over the water, and what it takes of the ambient light.
