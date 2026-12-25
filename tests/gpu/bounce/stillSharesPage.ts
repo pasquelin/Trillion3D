@@ -34,10 +34,12 @@ const SHARES = {
     viewProbeMaxFramesAccumulated: 16,
   },
 }
-/** Frames drawn before any is read, several of the longest history here (sixteen images), then those read: each half a whole turn of the
- *  eight directions at the longest period, eighty images, so that the halves part by the light alone. */
-const WARM = 80
-const READ = 160
+/** The images of a whole turn of the eight directions at the longest period here: sixteen images each. */
+const TURN = 8 * 16
+/** Frames drawn before any is read, a whole turn, several of the longest history here (sixteen images), then those read: each half a
+ *  whole turn, so that the halves part by the light alone. */
+const WARM = TURN
+const READ = 2 * TURN
 
 /** The world opened with the probes' settings `options` and drawn still: `warm` images, then `read` of them, each given to `seen` once its
  *  probes hold a light. Whether the view was held, before the images and after. */
