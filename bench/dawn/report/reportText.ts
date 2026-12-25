@@ -27,6 +27,22 @@ const drawnScene = (census: Record<string, number> | undefined) =>
 export const ms = (value: number | null | undefined, digits = 2) =>
   value === null || value === undefined || !Number.isFinite(value) ? '—' : value.toFixed(digits)
 const range = (s: Spread | null) => (s ? `${ms(s.median)} (${ms(s.min)}–${ms(s.max)})` : '—')
+/** A report's errors, its plays': the GPU's and a failed physics', each said once. */
+export const errorLines = (errors: readonly string[]) => [
+  '## Errors',
+  '',
+  ...(errors.length ? [...new Set(errors)].map((error) => `- ${error}`) : ['None.']),
+  '',
+]
+/** The errors of an A/B's sides, each error named by its side. */
+export const sideErrorLines = (
+  sides: Record<'a' | 'b', readonly { errors: readonly string[] }[]>,
+) =>
+  errorLines(
+    (['a', 'b'] as const).flatMap((side) =>
+      sides[side].flatMap(({ errors }) => errors.map((error) => `${side.toUpperCase()}: ${error}`)),
+    ),
+  )
 /** Bytes as mebibytes, `digits` decimals. */
 export const mib = (bytes: number, digits = 0) => (bytes / MIB).toFixed(digits)
 export const percent = (share: number | null) =>
@@ -227,10 +243,7 @@ export function reportText(
         : s.images.filter(Boolean).map((path) => `- ${s.name}: ${path}`),
     ),
     '',
-    '## Errors',
-    '',
-    report.errors.length ? report.errors.map((error) => `- ${error}`).join('\n') : 'None.',
-    '',
+    ...errorLines(report.errors),
   ]
   return lines.join('\n')
 }
