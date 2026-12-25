@@ -255,9 +255,7 @@ function relink(state: PoseState, composer: PoseComposer | undefined) {
   if (composed.size && (!sameSession || composer?.epoch !== state.composedEpoch)) {
     for (const parent of composed.keys()) {
       if (sameSession && isModel(parent) && state.keeps(parent)) continue
-      composed.delete(parent)
-      state.moved.add(parent)
-      state.dropped.add(parent)
+      restructure(state, parent)
       if (!composesOwn(parent)) composeEnded(parent)
     }
   }
