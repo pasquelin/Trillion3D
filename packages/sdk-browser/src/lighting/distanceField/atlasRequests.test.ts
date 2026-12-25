@@ -52,3 +52,41 @@ test('a coarsest mip read after its placements were composited names its mesh', 
   await read.promise
   assert.deepEqual(refinedAt(atlas), [asset])
 })
+
+test('an atlas whose room is spent keeps each mesh’s coarsest mip and loads no finer one, until a mesh goes', () => {
+  const atlas = createAtlasState()
+  // No layer for the finer mips once the coarsest ones took a block.
+  const full: AtlasBudget = { ...BUDGET, sizeXY: 1, maxDepth: 2, blockBricks: 1 }
+  const step = (answer?: number[]) => stepAtlas(atlas, full, answer && new Uint32Array(answer))
+  const [kept, joined] = [atlas.reference(fieldOf()), atlas.reference(fieldOf())]
+  step()
+  const mips = () => atlas.assets.map((asset) => asset?.mips.length)
+  assert.deepEqual(mips(), [1, 1], 'each has its coarsest, a model joined too')
+  step([1, kept, 2])
+  step()
+  assert.deepEqual(mips(), [1, 1], 'no finer one while the room is spent')
+  atlas.release(joined)
+  step([1, kept, 2])
+  step()
+  assert.deepEqual(mips(), [2, undefined], 'the room a mesh gives back is taken')
+})
+
+test('200 meshes come and go with their finer mips: the atlas grows no deeper than for one', () => {
+  const atlas = createAtlasState()
+  atlas.reference(fieldOf())
+  refinedAt(atlas)
+  const [used, depths] = [atlas.blocks.used, new Set<number>()]
+  for (let k = 0; k < 200; k++) {
+    const joined = atlas.reference(fieldOf())
+    refinedAt(atlas)
+    refinedAt(atlas, [1, joined, 2])
+    refinedAt(atlas)
+    assert.equal(atlas.assets[joined]!.mips.length, 2)
+    depths.add(Math.max(...atlas.assets[joined]!.mips.flatMap(({ blocks }) => blocks)))
+    atlas.release(joined)
+    refinedAt(atlas)
+    assert.equal(atlas.blocks.used, used)
+  }
+  assert.equal(depths.size, 1, 'the same blocks, taken again each time')
+  assert.equal(atlas.assets.filter(Boolean).length, 1)
+})
