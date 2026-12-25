@@ -1,0 +1,120 @@
+// The meshes a scene loses, gains back or replaces while its world's contents wait for the session's
+// code (#1652, `contentsHeld.ts`): each drawn from its last geometry, and none counted that is gone.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { geometry, Geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import '../../wasm/sdkWasm.fixture.ts'
+import { until } from '../../geometry/streaming/eventually.fixture.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
+import { ahead, box, changed, heldDigests, widthOf } from './contentsAhead.fixture.ts'
+
+// Mutants, each red on its case: `dropAhead` of the meshes that left, or that moved, out of `take`:
+// nothing drawn.
+for (const [when, apart] of [
+  ['added again later', true],
+  ['added at once to another parent', false],
+] as const)
+  test(`an empty mesh cut, removed, given a geometry then ${when} is drawn`, async () => {
+    const mesh = box(1)
+    mesh.geometry = new Geometry()
+    const other = object.group()
+    const world = ahead([mesh, other])
+    const { scene, contents, code, land } = world
+    const said: number[] = []
+    code.cut((completed) => said.push(completed))
+    await until(() => said.at(-1) === 1)
+    contents.handOver()
+    scene.remove(mesh)
+    if (apart) changed(world, () => {})
+    mesh.geometry = geometry.box(4, 1, 1)
+    contents.changed(other)
+    changed(world, () => (apart ? scene : other).add(mesh))
+    land()
+    await contents.resolve()
+    contents.seat()
+    assert.equal(widthOf(contents.seats.get(mesh)!.batch.cut), 4)
+    contents.cuts.dispose()
+  })
+
+// Mutant: the cuts under way that the first resolve does not read forgotten by `takeAhead`, red: the
+// first cut lands last, the resource drawn is released.
+test('a mesh gone while it is cut, back once the code arrived, wears its last geometry', async (t) => {
+  const held = heldDigests(t)
+  const mesh = box(9)
+  const world = ahead([mesh])
+  const { scene, contents, code, land } = world
+  const cut = t.mock.method(contents.cuts, 'of')
+  code.cut()
+  await until(() => held.length === 1)
+  contents.handOver()
+  changed(world, () => scene.remove(mesh))
+  land()
+  await contents.resolve()
+  mesh.geometry = geometry.box(2, 1, 1)
+  scene.add(mesh)
+  contents.changed(scene)
+  const resolved = contents.resolve()
+  await turns(20)
+  const [first, ...beside] = held.splice(0)
+  t.mock.restoreAll()
+  for (const through of beside) through()
+  // Where a second cut was asked beside the first, it ends before it.
+  const [oldest, ...later] = cut.mock.calls.map(({ result }) => result)
+  await Promise.all(later)
+  first()
+  await Promise.all([resolved, oldest])
+  contents.seat()
+  const { cut: worn } = contents.seats.get(mesh)!.batch
+  assert.equal(widthOf(worn), 2)
+  assert.ok(!worn.released, 'the resource it draws is held')
+  contents.cuts.dispose()
+})
+
+// Mutants, each red: `hold` out of `dropAhead`, the meshes gone still counted; `early` counted from
+// none by the resolve, the count goes back.
+test('the meshes counted are those the scene holds, and the resolve counts on from them', async (t) => {
+  const gone = [box(1), box(2), box(3), box(4)]
+  const world = ahead(gone)
+  const { scene, contents, code, land } = world
+  const said: number[][] = []
+  const counted = (completed: number, total: number) => said.push([completed, total])
+  code.cut(counted)
+  await until(() => said.at(-1)![0] === 4)
+  contents.handOver()
+  const held = heldDigests(t)
+  changed(world, () => {
+    gone.forEach((mesh) => scene.remove(mesh))
+    scene.add(box(5), box(6))
+  })
+  assert.deepEqual(said.at(-1), [0, 2])
+  await until(() => held.length === 2)
+  t.mock.restoreAll()
+  held.shift()!()
+  await until(() => said.at(-1)![0] === 1)
+  land()
+  const from = said.length
+  const resolved = contents.resolve(undefined, counted)
+  held.shift()!()
+  await resolved
+  assert.deepEqual(said.slice(from), [
+    [1, 2],
+    [2, 2],
+  ])
+  contents.cuts.dispose()
+})
+
+// Mutant: a count of none never said, red: the scene is empty and the page still reads 0 / 2.
+test('a scene emptied before the code arrives says once that no mesh is waited for', async () => {
+  const meshes = [box(1), box(2)],
+    world = ahead(meshes),
+    said: number[][] = []
+  world.code.cut((completed, total) => said.push([completed, total]))
+  changed(world, () => meshes.forEach((mesh) => world.scene.remove(mesh)))
+  world.code.cut()
+  assert.deepEqual(said, [
+    [0, 2],
+    [0, 0],
+  ])
+  world.contents.dispose()
+})

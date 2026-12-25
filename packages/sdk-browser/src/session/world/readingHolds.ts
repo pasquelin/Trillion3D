@@ -10,7 +10,7 @@
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { geometryBox } from './meshRecords.ts'
-import { instanceWorld } from './poses/poseSeat.ts'
+import { instanceWorld } from './poses/instanceWorld.ts'
 import { loadPriorityOf } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { LOAD_PRIORITY } from '../../../../sdk-core/src/contracts/loadPriority.ts'
 import { maxStretch } from '../../../../math/src/projection/projectionOracles.ts'
