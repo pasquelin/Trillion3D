@@ -3,6 +3,7 @@
 // rock half a rendered pixel aside, the more or the less along it. So the bed is held at its centre beside what is no water and wherever a
 // layer over it begins (`placeHoldWgsl.ts`), whatever the layer does to the scene: covers it, adds to it, multiplies it, takes from it. On
 // each of the four sides, against the edge itself and against the program of a scene without water. Mutant: nothing held, red for each.
+// Under ripples the bed's history slides, and carried the edge of a layer that stands: it follows the water's surface there.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
@@ -52,8 +53,15 @@ const levelOf = (v: number) => 255 * Math.max(v, 0) ** (1 / 2.2)
 type Side = 'left' | 'right' | 'top' | 'bottom'
 
 /** How far, levels, the outline of `cover` standing on the `side` of `edge` lies from its true coverage, on the mean, drawn by `program`:
- *  a rock, whose texels draw no water, or a layer over the water, which draws under it; `held` false, no texel held at its centre. */
-function outlineOff(program: string, side: Side, edge: number, cover: Cover, held = true) {
+ *  a rock, whose texels draw no water, or a layer over the water, which draws under it; `held` false, no texel held at its centre;
+ *  `slides`, how far the bed's history slides under ripples, render pixels, and whether it `stays` where a layer begins. */
+function outlineOff(
+  program: string,
+  side: Side,
+  edge: number,
+  cover: Cover,
+  { held = true, slides = 0, stays = true } = {},
+) {
   const axis = side === 'left' || side === 'right' ? 0 : 1
   const after = side === 'right' || side === 'bottom'
   const phases = upscalePhases(SIDE, RATIO * SIDE)
@@ -85,6 +93,20 @@ function outlineOff(program: string, side: Side, edge: number, cover: Cover, hel
       const v = covers(centre(t)) ? (cover.tint ?? 1) : 1
       return [v, v, v, 1]
     }
+    // The ripples slide the bed one way, then the other, from a pixel to the next along the edge and from an image to the next.
+    const slide = (t: readonly number[]) => {
+      const far = slides * Math.sin(1.3 * t[1 - axis]! + 0.9 * n)
+      return axis ? [0, (-2 * far) / SIDE] : [(2 * far) / SIDE, 0]
+    }
+    const kept = heldTexels({
+      vector: slide,
+      render: [SIDE, SIDE],
+      place: water,
+      current: (t) => [0, 1, 2].map(() => lit(centre(t))),
+      translucency: over(cover.translucency, [0, 0, 0, 1]),
+      modulation: over(cover.modulation, [1, 1, 1, 0]),
+      tint: cover.tint ? tint : undefined,
+    })
     const { colours, last } = runImages(
       {
         history: [RATIO * SIDE, RATIO * SIDE],
@@ -103,16 +125,8 @@ function outlineOff(program: string, side: Side, edge: number, cover: Cover, hel
           addOut: history(),
         },
         layersKept: n > 0,
-        held: held
-          ? heldTexels({
-              render: [SIDE, SIDE],
-              place: water,
-              current: (t) => [0, 1, 2].map(() => lit(centre(t))),
-              translucency: over(cover.translucency, [0, 0, 0, 1]),
-              modulation: over(cover.modulation, [1, 1, 1, 0]),
-              tint: cover.tint ? tint : undefined,
-            })
-          : undefined,
+        held: held ? kept.held : undefined,
+        vector: (t) => (stays && kept.stays(t) ? [0, 0] : slide(t)),
         words: [1, 1, 0, 0],
         colour: [BED, BED, BED, 1],
         validity: 0,
@@ -147,6 +161,23 @@ for (const [what, cover] of Object.entries(COVERS))
       const [plain, now] = texts.map((text) => outlineOff(text, side, edge, cover))
       assert.ok(now! <= 1.1 * plain! + 0.1, `${side}: ${now} levels, ${plain} without`)
     }
-    const [plain, blind] = texts.map((text) => outlineOff(text, 'right', edge, cover, false))
+    const [plain, blind] = texts.map((text) =>
+      outlineOff(text, 'right', edge, cover, { held: false }),
+    )
     assert.ok(blind! > 3 * plain!, `nothing held: ${blind} levels, ${plain} without`)
+  })
+
+for (const [what, cover] of Object.entries(COVERS).slice(1))
+  test(`${what} keeps its outline over a bed that ripples slide`, () => {
+    const program = (cover.tint ? TINTED : PLAIN)[1]
+    for (const side of ['left', 'right', 'top', 'bottom'] as const) {
+      const [still, slid, carried] = [{}, { slides: 1.2 }, { slides: 1.2, stays: false }].map(
+        (how) => outlineOff(program, side, 6.6, cover, how),
+      )
+      assert.ok(slid! <= 0.4 * carried!, `${side}: ${slid} levels, ${carried} carried with the bed`)
+      assert.ok(
+        carried! > 5 * still!,
+        `${side}: ${carried} levels carried, ${still} on a still bed`,
+      )
+    }
   })
