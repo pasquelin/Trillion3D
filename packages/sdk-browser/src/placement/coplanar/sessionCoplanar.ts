@@ -54,6 +54,20 @@ const sourceOf = (rt: WebgpuPagesRuntime): CoplanarSource => ({
 const drawnOver = (root: Roots[number] | undefined) =>
   !!root?.runtime && (root.pages[0]?.depthLayer ?? 0) > 0
 
+/** The placements of the nodes that left the scene and came back since count `from` looked at again:
+ *  the scene placed them last, whether a row of theirs was written or none. O(them); every root once
+ *  the journal no longer holds them all. The count read up to. */
+function followPlaced(rt: WebgpuPagesRuntime, layers: CoplanarLayers, from: number) {
+  const to = placedAgain()
+  if (from === to) return to
+  const { selectionRoots } = rt.layout,
+    tree = Object3D._treeOf(rt.setup.source),
+    look = (rank: number) => layers.place(rank)
+  if (!placedAgainSince(from, (slot) => eachRootAt(rt.layout, tree, slot, look)))
+    for (let rank = 0; rank < selectionRoots.length; rank++) look(rank)
+  return to
+}
+
 /**
  * THE SESSION'S COPLANAR LAYERS (`coplanarLayers.ts`): a placement is looked at when its root joins the session (`layOut`, in
  * the order of their ranks), when a row is seated on another object (`seated`), and when its root moves, is shown or hidden,
@@ -106,17 +120,7 @@ function createSessionCoplanar(rt: WebgpuPagesRuntime) {
     },
     /** Placement `rank` moved, shown or hidden, or its order changed. */
     looked: (rank: number) => layers.move(rank),
-    /** The placements of the nodes that left the scene and came back since the last call looked at
-     *  again: the scene placed them last, whether a row of theirs was written or none. O(them). */
-    followPlaced() {
-      const from = placed
-      placed = placedAgain()
-      if (from === placed) return
-      const tree = Object3D._treeOf(rt.setup.source),
-        look = (rank: number) => layers.place(rank)
-      if (!placedAgainSince(from, (slot) => eachRootAt(rt.layout, tree, slot, look)))
-        for (let rank = 0; rank < known; rank++) look(rank)
-    },
+    followPlaced: () => (placed = followPlaced(rt, layers, placed)),
     /** The roots the session holds now looked at: those that joined it take their serials in rank order; the roots laid
      *  again from none, every one. */
     layOut(count: number) {
