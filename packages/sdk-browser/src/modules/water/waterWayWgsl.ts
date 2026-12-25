@@ -31,13 +31,13 @@ fn waterClear(e:WaterEye,ray:WaterRay,along:f32,start:vec2f,to:f32,aim:WaterWay)
 `
 
 /** The look at the depth pyramid a long way starts by: the ray goes on at once as far as nothing can stand before it. */
-const WATER_LOOK_TEXT = `   if(!looked&&count>${LOOK_LEAST}.0){
-    looked=true;
-    along=mix(along,to,waterClear(e,ray,along,(e.uv+place)*e.size,to,waterWay(e,ray,to)));
-    place=waterHeld(e.uv,waterBend(ray,along));
-    sight=along;
-    count=clamp(ceil(length((aim-place)*e.size)/stride),1.0,f32(left));
-   }
+const WATER_LOOK_TEXT = `  if(!looked&&count>${LOOK_LEAST}.0){
+   looked=true;
+   along=mix(along,to,waterClear(e,ray,along,(e.uv+place)*e.size,to,end));
+   place=waterHeld(e.uv,waterBend(ray,along));
+   sight=along;
+   count=clamp(ceil(length((end.offset-place)*e.size)/stride),1.0,f32(left));
+  }
 `
 
 /** How many reads tell what the ray met from what it passed behind, and how many times the depth gone since the last place it may lie behind for it to
@@ -45,38 +45,45 @@ const WATER_LOOK_TEXT = `   if(!looked&&count>${LOOK_LEAST}.0){
 const EDGE_READS = 4
 const EDGE_NEAR = 2
 
-const WATER_ROOM_TEXT = `// How far behind the ray, \`along\` metres on, all four texels about it lie, below zero how far before it, beyond the reach of an edge
-// (\`waterMet\`), the places \`step\` metres apart. Zero where the ray may meet one of them, or one shows no bed: the place is then read whole.
-fn waterRoom(e:WaterEye,ray:WaterRay,along:f32,step:f32)->f32{
- let way=waterWay(e,ray,along);
- let d4=waterDepths(e.uv+way.offset);
- let nearest=min(min(d4.x,d4.y),min(d4.z,d4.w))-way.depth;
- let farthest=max(max(d4.x,d4.y),max(d4.z,d4.w));
- let near=WATER_NEAR*(way.depth-way.surface);
- let behind=select(0.0,nearest,nearest>near&&farthest<WATER_NO_BED);
- return select(behind,farthest-way.depth,farthest-way.depth<-${EDGE_NEAR}.0*max(step*dot(water.depthRow.xyz,way.toward),near));
+const WATER_FREE_TEXT = `// The places of the way the ray surely passes before all four texels about them: how many, how far behind it the nearest of those of the last one lies,
+// and the depths about the place after it.
+struct WaterFree{count:f32,room:f32,next:vec4f,}
+// Those from \`along\`, \`step\` metres apart, \`most\` at the most. The way there is held nowhere: its places lie on a line of the image and its depth goes evenly.
+fn waterFree(e:WaterEye,ray:WaterRay,along:f32,step:f32,most:f32)->WaterFree{
+ let start=(e.uv*water.scene.xy+0.5/256.0)*water.scene.zw;
+ let across=ray.across*water.scene.xy*water.scene.zw;
+ let deeper=dot(water.depthRow.xyz,ray.toward);
+ var free=WaterFree(0.0,0.0,vec4f(0.0));
+ while(free.count<most){
+  let at=along+(free.count+1.0)*step;
+  free.next=min(textureGather(0,waterDepth,waterPoint,start+across*(at/(ray.w+at*ray.gain))),vec4f(WATER_FAR));
+  let room=min(min(free.next.x,free.next.y),min(free.next.z,free.next.w))-e.depth-at*deeper;
+  if(room<=0.0){break;}
+  free.count+=1.0;
+  free.room=room;
+ }
+ return free;
 }
 `
 
-const WATER_EDGE_TEXT = `// The ray, before all it was shown \`span.x\` metres on, lies \`past\` behind what \`met\` shows \`span.y\` metres on. Met on the way: that thing, where the ray
-// meets it. Passed behind, beyond its edge: no weights. The way between is halved until the two are told apart, first at \`first\`, where a level bed is met.
-fn waterEdge(e:WaterEye,ray:WaterRay,met:WaterMet,span:vec2f,first:f32,past:f32)->WaterMet{
+const WATER_EDGE_TEXT = `// The ray, before all it was shown \`span.x\` metres on, lies \`past\` behind what is shown \`span.y\` metres on. Met on the way: how many metres on the ray
+// meets that thing. Passed behind, beyond its edge: below zero. The way between is halved until the two are told apart, first at \`first\`, where a level bed is met.
+fn waterEdge(e:WaterEye,ray:WaterRay,span:vec2f,first:f32,past:f32)->f32{
  var before=span.x;
  var beyond=span.y;
  var behind=past;
- var shown=met;
  var at=max(before,first);
  for(var left=${EDGE_READS};left>0;left--){
   let way=waterWay(e,ray,at);
   let read=waterBehind(e.uv+way.offset,way.surface,e.slope);
-  if(!any(read.weights!=vec4f(0.0))){break;}
+  if(!read.found){break;}
   let gap=way.depth-read.depth;
-  if(gap>=0.0){shown=WaterMet(read,way.offset,way.toward);beyond=at;behind=gap;}else{before=at;}
-  if(abs(gap)<=WATER_NEAR*(way.depth-way.surface)){return WaterMet(read,way.offset,way.toward);}
+  if(abs(gap)<=WATER_NEAR*(way.depth-way.surface)){return at;}
+  if(gap>=0.0){beyond=at;behind=gap;}else{before=at;}
   at=0.5*(before+beyond);
  }
- if(behind>(beyond-before)*dot(water.depthRow.xyz,shown.toward)+WATER_NEAR*beyond){shown.behind.weights=vec4f(0.0);}
- return shown;
+ let deeper=dot(water.depthRow.xyz,waterWay(e,ray,beyond).toward);
+ return select(beyond,-1.0,behind>(beyond-before)*deeper+WATER_NEAR*beyond);
 }
 `
 
@@ -94,46 +101,43 @@ fn waterMet(e:WaterEye,bent:vec3f,own:WaterBehind)->WaterMet{
  var hidden=false;
  // One edge is judged at the most: the reads stay bounded behind however many thin things.
  var judged=false;
-${pyramid ? ' var looked=false;\n' : ''} var to=before/e.straight;
- // The places left up to \`to\`, how far apart they lie, and what \`ready\` of the next ones showed, read together (\`waterRoom\`).
- var count=1.0;
- var step=to;
- var ready=0u;
- var rooms=vec4f(0.0);
+${pyramid ? ' var looked=false;\n' : ''} // First as far as a bed as deep as the pixel's own: a ray cut short (\`waterBentRay\`) goes on up to twice its length.
+ var to=before/e.straight*clamp(e.V.y/max(-bent.y,1e-4),1.0,2.0);
  for(var left=u32(water.refraction.y);left>0u;left--){
-  if(ready>0u){ready--;rooms=vec4f(rooms.yzw,0.0);count-=1.0;}
-  if(ready==0u){
-   to=max(to,along);
-   let aim=waterHeld(e.uv,waterBend(ray,to));
-   ${pyramid ? 'var' : 'let'} place=waterHeld(e.uv,waterBend(ray,along));
-   count=clamp(ceil(length((aim-place)*e.size)/stride),1.0,f32(left));
-${pyramid ? WATER_LOOK_TEXT : ''}   step=(to-along)/count;
-   // Four places at once, no read waits for another.
-   if(count>4.0&&water.modes.y==0u){
-    ready=4u;
-    rooms=vec4f(waterRoom(e,ray,along+step,step),waterRoom(e,ray,along+2.0*step,step),waterRoom(e,ray,along+3.0*step,step),waterRoom(e,ray,along+4.0*step,step));
+  let end=waterWay(e,ray,to);
+  ${pyramid ? 'var' : 'let'} place=waterHeld(e.uv,waterBend(ray,along));
+  var count=clamp(ceil(length((end.offset-place)*e.size)/stride),1.0,f32(left));
+${pyramid ? WATER_LOOK_TEXT : ''}  let step=(to-along)/count;
+  // The places before the end the ray surely passes are gone by at once, where it is held nowhere up to there, and no mask is read.
+  var known=false;
+  var depths=vec4f(0.0);
+  if(count>1.0&&!hidden&&water.modes.y==0u&&all(abs(end.offset-waterBend(ray,to))*e.size<vec2f(0.01))){
+   // A place as near the end as counts as met there is the end.
+   let most=clamp(floor((to*(1.0-WATER_NEAR)-along)/step),0.0,count-1.0);
+   let free=waterFree(e,ray,along,step,most);
+   known=free.count<most;
+   depths=free.next;
+   count=select(1.0,count-free.count,known);
+   if(free.count>0.0){
+    along+=free.count*step;
+    sight=along;
+    before=free.room;
+    left-=u32(free.count);
    }
   }
   let next=select(to,along+step,count>1.0);
-  if(ready>0u&&rooms.x!=0.0){
-   if(rooms.x>0.0){sight=next;before=rooms.x;}else if(!hidden){lost=next;}
-   hidden=rooms.x<0.0;
-   along=next;
-   continue;
-  }
-  // The whole read of a place of the four is one more of the way's, but for those the others and the end want.
-  if(ready>0u){left=max(left-1u,ready+1u);}
   let way=waterWay(e,ray,next);
-  let read=waterBehind(e.uv+way.offset,way.surface,e.slope);
+  if(!known){depths=waterDepths(e.uv+way.offset);}
+  let read=waterWeighed(depths,e.uv+way.offset,way.surface,e.slope);
   let past=way.depth-read.depth;
   let near=WATER_NEAR*(way.depth-way.surface);
-  let none=!any(read.weights!=vec4f(0.0));
+  let none=!read.found;
   let thick=max((next-along)*dot(water.depthRow.xyz,way.toward),near);
   if(judged&&!none&&!hidden&&past>near&&past<=thick){return WaterMet(read,way.offset,way.toward);}
   if(!judged&&!none&&!hidden&&past>near&&past<=${EDGE_NEAR}.0*thick){
    judged=true;
-   let edge=waterEdge(e,ray,WaterMet(read,way.offset,way.toward),vec2f(along,next),mix(sight,next,before/(before+past)),past);
-   if(waterShows(edge)){return edge;}
+   let edge=waterEdge(e,ray,vec2f(along,next),mix(sight,next,before/(before+past)),past);
+   if(edge>=0.0){return waterAt(e,ray,edge);}
   }
   let out=none||past>near;
   if(out&&!hidden){lost=next;}
@@ -185,5 +189,5 @@ export const WATER_WAY_WGSL = (pyramid: boolean) =>
     pyramid
       ? [WATER_RAY_WGSL, hizDepthWgsl(REFLECTION_GROUP, REFLECTION_DEPTH_BINDING)]
       : [WATER_RAY_WGSL],
-    `${pyramid ? WATER_CLEAR_TEXT : ''}${WATER_ROOM_TEXT}${WATER_EDGE_TEXT}${waterMetText(pyramid)}`,
+    `${pyramid ? WATER_CLEAR_TEXT : ''}${WATER_FREE_TEXT}${WATER_EDGE_TEXT}${waterMetText(pyramid)}`,
   )

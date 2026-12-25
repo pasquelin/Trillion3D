@@ -58,13 +58,13 @@ fn waterWay(e:WaterEye,ray:WaterRay,along:f32)->WaterWay{
  let far=e.depth/e.straight;
  return WaterWay(held,toward,depth,depth*far/(along+far),(along+far)/max(depth,1e-6));
 }
-fn waterShows(met:WaterMet)->bool{return any(met.behind.weights!=vec4f(0.0));}
-// What the image shows at \`offset\` from the pixel to a ray \`depth\` deep there, gone by \`toward\`, its weights all zero where it is out of the
+fn waterShows(met:WaterMet)->bool{return met.behind.found;}
+// What the image shows at \`offset\` from the pixel to a ray \`depth\` deep there, gone by \`toward\`, found nothing where it is out of the
 // ray's sight: above the water, whose level surface lies \`surface\` deep there, or nearer than the ray by more than \`thick\`.
 fn waterSeen(e:WaterEye,offset:vec2f,surface:f32,depth:f32,toward:vec3f,thick:f32)->WaterMet{
  let held=clamp(e.uv+offset,water.bounds.xy,water.bounds.zw)-e.uv;
  var read=waterBehind(e.uv+held,surface,e.slope);
- if(read.depth<depth-thick){read.weights=vec4f(0.0);}
+ if(read.depth<depth-thick){read.found=false;}
  return WaterMet(read,held,toward);
 }
 // The same at the share \`share\` of the way \`way\` across the image.
@@ -72,7 +72,7 @@ fn waterSeenOn(e:WaterEye,way:WaterWay,share:f32,thick:f32)->WaterMet{
  return waterSeen(e,way.offset*share,mix(e.depth,way.surface,share),mix(e.depth,way.depth,share),mix(-e.V,way.toward,max(share,0.0)),thick);
 }
 // The bed beside what hides the end of the way \`way\`, on the side where it shows nearest that end, to half a pixel. Both sides are looked at,
-// across the way, at the depth aimed at, \`reach\` pixels away at the most. No weights where neither shows. Two reads, eight at the most.
+// across the way, at the depth aimed at, \`reach\` pixels away at the most. Nothing found where neither shows. Two reads, eight at the most.
 fn waterAside(e:WaterEye,way:WaterWay,reach:f32)->WaterMet{
  // The bed lies about as deep as the depth aimed at, told by another place of it: nine tenths of that depth under the surface at the least.
  let thick=0.1*(way.depth-way.surface);
@@ -123,7 +123,7 @@ fn waterBeside(e:WaterEye,ray:WaterRay,way:WaterWay,sight:f32,hidden:f32,thick:f
   if(waterShows(aside)){return aside;}
  }
  var stride=0.5*(end-free);
- var met=WaterMet(WaterBehind(0.0,vec4f(0.0),vec4f(0.0)),vec2f(0.0),way.toward);
+ var met=WaterMet(WaterBehind(0.0,vec4f(0.0),false),vec2f(0.0),way.toward);
  for(var left=5;left>0;left--){
   let seen=waterSeenOn(e,way,free+stride,thick);
   if(waterShows(seen)){met=seen;free+=stride;}
