@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
+import { halfRound } from '../../../../math/src/float/half.ts'
 import { DISPLAY_STEP_ERROR } from './colorSpaceWgsl.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { taaJitter, upscalePhases } from './jitter.ts'
@@ -19,7 +20,7 @@ import { LANE_ROWS_GUARANTEED as ROWS } from './rejectionNetworkWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
 import { type HistoryFrame, reprojectionWord, runImages } from './stillView.fixture.ts'
 
-const MOTION = /if\(view\.layers\.z!=0\.0\)\{\s*let around=[\s\S]*?\n {2}\}\s*\}/
+const MOTION = /if\(view\.layers\.z>1\.0\)\{\s*let around=[\s\S]*?\n {2}\}\s*\}/
 const WORDS = /var kept:PxW2;[\s\S]*?raises\[r\]=select\([^\n]*\n \}/
 const RULE = /\|\|movesApart\([^;]*\);/g
 
@@ -58,6 +59,8 @@ const PHASES = upscalePhases(WIDTH, RATIO * WIDTH)
 const FROM = 12
 const SPEED = 0.3
 const IMAGES = 24
+/** The image the stone stands from, where it stops. */
+const STOPS = 16
 /** The history pixels of row 3 over the texels the stone leaves. */
 const FIRST_PIXEL = 24
 const PIXELS = Array.from({ length: 12 }, (_, i) => [FIRST_PIXEL + i, 3] as const)
@@ -65,15 +68,18 @@ const PIXELS = Array.from({ length: 12 }, (_, i) => [FIRST_PIXEL + i, 3] as cons
 type Run = { liftsOf: (input: number[][], history: number[][], moves: number[][]) => number[] }
 
 /** The most a pixel of the bed still differs from it, in the measurement space, `after` images past
- *  the first one whose stone stands two render pixels off it. */
-function trailOf(program: string, after: number) {
+ *  the first one whose stone stands two render pixels off it. Where the stone
+ *  stops, at the image `stops`, the images after are looked at from three quarters of a render pixel off it. */
+function trailOf(program: string, after: number, stops = IMAGES) {
   const view = { params: [0, 0, 0, 0], quality: [0, 0, 0, 0], layers: [0, 0, 1, 0] }
   let from: HistoryFrame | undefined
   let most = 0
   for (let n = 0; n < IMAGES; n++) {
     const jitter = new Float64Array(2)
     taaJitter(n, jitter, PHASES)
-    const side = FROM + SPEED * n
+    const side = FROM + SPEED * Math.min(n, stops)
+    const speed = n > stops ? 0 : SPEED
+    view.layers[2] = speed ? 2 : 1
     const scene = (x: number) => {
       const v = x >= side ? STONE : BED
       return [v, v, v, 1]
@@ -95,7 +101,7 @@ function trailOf(program: string, after: number) {
               const kept = PIXELS.some(([x]) => x === pixel)
               return kept ? past.color.load([pixel, 3])[0] : scene(p)[0]
             }
-            const moves = each([texels.some((p) => p >= side) ? SPEED : 0, 0])
+            const moves = each([texels.some((p) => p >= side) ? speed : 0, 0])
             return run.liftsOf(
               grey((p) => scene(p)[0]),
               grey(held),
@@ -119,8 +125,9 @@ function trailOf(program: string, after: number) {
     })
     from = last
     colours[0].forEach((colour, i) => {
-      const gone = (side - (FIRST_PIXEL + i + 1) / RATIO - 2) / SPEED
-      if (gone >= after) most = Math.max(most, Math.abs(measureOf(colour[0]) - measureOf(BED)))
+      const past = side - (FIRST_PIXEL + i + 1) / RATIO
+      if (n > stops ? past >= 0.75 : (past - 2) / SPEED >= after)
+        most = Math.max(most, Math.abs(measureOf(colour[0]) - measureOf(BED)))
     })
   }
   return most
@@ -129,6 +136,12 @@ function trailOf(program: string, after: number) {
 test('an object that no depth edge marks leaves a pixel: the bed is back within two images, where it held the object past its box', () => {
   assert.notEqual(BEFORE, SHIPPED, 'the entry holds the rule')
   const [before, now] = [trailOf(BEFORE, 2), trailOf(SHIPPED, 2)]
+  assert.ok(before > 4 * DISPLAY_STEP_ERROR, `without the rule: ${before}`)
+  assert.ok(now <= DISPLAY_STEP_ERROR, `with it: ${now}`)
+})
+
+test('an object that stops leaves no trail in the images after, which tell nothing moves', () => {
+  const [before, now] = [trailOf(BEFORE, 2, STOPS), trailOf(SHIPPED, 2, STOPS)]
   assert.ok(before > 4 * DISPLAY_STEP_ERROR, `without the rule: ${before}`)
   assert.ok(now <= DISPLAY_STEP_ERROR, `with it: ${now}`)
 })
@@ -145,4 +158,12 @@ test('an object moves apart from what lies beside it; a view that turns, whose m
   assert.equal(movesApart([0, -1], [0, -1], [0, 0]), true, 'either way')
   assert.equal(movesApart([0, 0], [0, 0], [0, 0]), false, 'nothing moves')
   assert.equal(movesApart([9, -3], [8.5, -3.5], [9.5, -2.5]), false, 'the view turns')
+  // The motions are held in 16 bits, coarser as they grow: their rounding is no object's.
+  const half = (v: number) => halfRound(v)
+  for (const speed of [40, 128, 300])
+    for (let i = 0; i < 200; i++) {
+      const at = speed * (1 + 0.003 * i)
+      const three = [at, at - 0.02, at + 0.02].map((v) => [half(v), 0])
+      assert.equal(movesApart(three[0], three[1], three[2]), false, `${at} pixels an image`)
+    }
 })
