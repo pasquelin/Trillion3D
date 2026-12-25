@@ -64,6 +64,14 @@ test('the report says the cut shader ran from its making, the way in to the segm
   assert.ok(text.includes(CUT_FROM_THE_START), text)
 })
 
+test('the report says what its plays failed, a physics among them', () => {
+  const variants = [v(null, 12, 2), v('a', 10, 0.1), v(null, 12, 2)]
+  const steps = stepsOf(['a'], variants)
+  const error = 'physics failed (it stopped): PHYSICS_FAILED Cannot find module'
+  const text = dissectText('probes', 'weave', steps, variants, [], [error])
+  assert.ok(text.includes(`## Errors\n\n- ${error}\n`), text)
+})
+
 test("each play's numbers are said on a line of their own, the cut named", () => {
   assert.equal(
     variantLine(v('decode', 11.1, 1.1)),
