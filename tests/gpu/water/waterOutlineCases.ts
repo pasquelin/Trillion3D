@@ -1,6 +1,7 @@
 // The scene of the proof of what stands in clear water or before it (`waterOutlinePage.ts`), and where its plates lie in the image.
 
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
+import { alternates } from '../../kit/dots.ts'
 
 export const CANVAS = [640, 480] as const
 export const FOV = 45
@@ -8,7 +9,16 @@ export const EYE = [0, 1.25, 1.4] as const
 /** How far below the horizon the eye looks, at the bed's middle. */
 export const LOOK_DOWN = Math.atan2(EYE[1], EYE[2])
 
-export type Bed = 'plain' | 'striped'
+/** The bed's paint and how it is seen: plain, striped, striped by an eye that leans its head, striped under strong ripples that run. */
+export type Bed = 'plain' | 'striped' | 'rolled' | 'rippled'
+/** How far the head leans, and the ripples' height, as the slope of the normal. */
+export const ROLL = 0.6
+export const RIPPLES = 0.2
+
+/** A clear glass of index 1.5 over the bed, turned about its upright so that it bends what lies behind, and the pixels well within it
+ *  (`boxOf`). */
+export const LENS = { away: 0.6, at: [0, 0.12], side: 0.1, turn: 0.5, ior: 1.5 } as const
+export const LENS_BOX = [290, 350, 92, 156] as const
 
 /** How a plate is painted: opaque, or a layer over the water that covers it, adds its light, multiplies it or takes light away, or a glass
  *  that lets one colour of it through more than the others. */
@@ -101,14 +111,35 @@ export const HIDDEN: Record<string, readonly [number, number, number, number]> =
   'board, fold': [412, 520, 15, 75],
 }
 
-/** The pixels of a box of `HIDDEN`, by index in an image whose first row is the bottom one. */
-export function boxOf([left, right, top, bottom]: readonly [number, number, number, number]) {
+/** The pixels of a box, by index in an image whose first row is the bottom one: turned by `roll` about the image's middle, as an eye that leans
+ *  its head by it sees them. */
+export function boxOf(
+  [left, right, top, bottom]: readonly [number, number, number, number],
+  roll = 0,
+) {
   const [width, height] = CANVAS
-  return Array.from(
-    { length: (right - left) * (bottom - top) },
-    (_, k) =>
-      (height - 1 - top - Math.floor(k / (right - left))) * width + left + (k % (right - left)),
-  )
+  const [cos, sin] = [Math.cos(roll), Math.sin(roll)]
+  const pixels: number[] = []
+  for (let y = 2; y < height - 2; y++)
+    for (let x = 2; x < width - 2; x++) {
+      const [dx, dy] = [x + 0.5 - width / 2, y + 0.5 - height / 2]
+      const [column, row] = [width / 2 + dx * cos + dy * sin, height / 2 + dy * cos - dx * sin]
+      if (column > left && column < right && row > top && row < bottom)
+        pixels.push((height - 1 - y) * width + x)
+    }
+  return pixels
+}
+
+/** The levels a place that alternates stands off both its neighbours by. */
+const DOT_LEVELS = 8
+/** How many of `pixels` alternate with their neighbours in `image` (RGBA), along its rows or its columns. */
+export function dotsIn(image: ArrayLike<number>, pixels: readonly number[]) {
+  const green = (i: number) => image[i * 4 + 1]!
+  return pixels.filter(
+    (i) =>
+      alternates((k) => green(i + k), DOT_LEVELS) ||
+      alternates((k) => green(i + k * CANVAS[0]), DOT_LEVELS),
+  ).length
 }
 
 export const SIDES = ['left', 'right', 'top', 'bottom'] as const

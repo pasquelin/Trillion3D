@@ -3,53 +3,58 @@
 // where it read its bed, off the pixel's centre, and the pass once took the colours of what stands beside from there too, half a rendered
 // pixel aside. Each side of each plate, against the same view drawn at the display's own size: taken aside, a side lay 3.5 to 17 levels off
 // it; at the pixel's centre, 1 to 1.6. And the places that alternate, beside each plate, within it and where it hides the bed the bent ray
-// aims at, no more than `develop` showed: beside the rock such a band stood in teeth, 151 places for 133.
+// aims at, no more than `develop` showed: beside the rock such a band stood in teeth, 151 places for 133. The same for a camera that
+// leans and under strong ripples. And a lens that bends the scene: its lines waved, 11.9 levels off the full-size view for 9.1.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { soundPageProof, type PageProofResult } from '../../kit/device/enginePageProof.ts'
-import { alternates } from '../../kit/dots.ts'
-import { bandsOf, type Bed, boxOf, CANVAS, HIDDEN, PLATES, SIDES } from './waterOutlineCases.ts'
+import {
+  bandsOf,
+  type Bed,
+  boxOf,
+  CANVAS,
+  dotsIn,
+  HIDDEN,
+  LENS_BOX,
+  PLATES,
+  ROLL,
+  SIDES,
+} from './waterOutlineCases.ts'
 import type { Shown } from './waterTargetSizePage.ts'
 
 type Bands = ReturnType<typeof bandsOf>
-type Image = Shown & { bed: Bed; scale: number }
+type Zone = { name: string; dots: number; change: number }
+type Image = Shown & { bed: Bed; scale: number; zones?: Zone[] }
 
 /** The most a band five display pixels wide along a side may lie off the full-size one, levels, on the mean. */
 const OFF = 2
-/** The places that alternate over the striped bed on `develop` (6c70e0a8db), which reads the bed between four texels, three plays of it: the
- *  middle count and how far apart the least and the most lie, all that a play moves it by. Beside each plate, then within it. */
-type Count = readonly [middle: number, spread: number]
-const NONE: Count = [0, 0]
-const DEVELOP: Record<string, readonly [beside: Count, within: Count]> = {
-  rock: [[127, 2], NONE],
-  board: [[284, 1], NONE],
-  pane: [[73, 4], NONE],
-  glow: [
-    [97, 4],
-    [150, 4],
-  ],
-  filter: [[56, 13], NONE],
-  shade: [[62, 13], NONE],
-  glass: [
-    [56, 4],
-    [50, 6],
-  ],
+/** The most places that alternate on `develop` (74c8dcdd84), which reads the bed between four texels, over nine plays: a play moves
+ *  its counts by 1 to 19. Over the striped bed, beside each plate, then within it. */
+const DEVELOP: Record<string, readonly [beside: number, within: number]> = {
+  rock: [131, 0],
+  board: [289, 0],
+  pane: [77, 1],
+  glow: [102, 160],
+  filter: [65, 0],
+  shade: [66, 0],
+  glass: [60, 54],
 }
-/** The same where a plate hides the bed the ray aims at (`HIDDEN`). */
-const DEVELOP_HIDDEN: Record<string, Count> = {
-  'rock, left band': [133, 7],
-  'rock, right band': [241, 13],
-  'rock, fold': [1203, 32],
-  'board, left band': [342, 14],
-  'board, right band': [520, 31],
-  'board, fold': [2524, 56],
+/** The same where a plate hides the bed the ray aims at (`HIDDEN`), five plays: seen upright, then by a camera that leans on its
+ *  side. Then under strong ripples, three plays: an image, and how far it lies off the full-size one, levels, on the mean. */
+type Hidden = { upright: number; rolled: number; rippled: number; off: number }
+const DEVELOP_HIDDEN: Record<string, Hidden> = {
+  'rock, left band': { upright: 136, rolled: 155, rippled: 136, off: 14.4 },
+  'rock, right band': { upright: 251, rolled: 350, rippled: 412, off: 13.1 },
+  'rock, fold': { upright: 1216, rolled: 968, rippled: 494, off: 10.6 },
+  'board, left band': { upright: 342, rolled: 244, rippled: 133, off: 10 },
+  'board, right band': { upright: 551, rolled: 564, rippled: 326, off: 8.6 },
+  'board, fold': { upright: 2536, rolled: 1490, rippled: 606, off: 6.9 },
 }
-/** The levels a place that alternates stands off both its neighbours by. */
-const DOT_LEVELS = 8
-
+/** How far the striped bed seen through the lens (`LENS`) lies off the full-size one on `develop`, levels: 9.05 to 9.09. */
+const DEVELOP_LENS = 9.1
 const keep = ({ bed, scale, pixels }: Image) => {
   const folder = process.env.TRILLION3D_WATER_DOTS_SHOTS
   if (!folder || !pixels) return
@@ -73,18 +78,20 @@ test('a rock that comes out of clear water, a board and a pane before it keep th
     assert.deepEqual(drawn, sides, `${bed}: ${scale} of the display's side`)
     assert.ok(passes.length, `${bed}: the water is drawn`)
   }
+  const imageOf = (bed: Bed, scale: number) =>
+    images.find((image) => image.bed === bed && image.scale === scale)!
   const green = (bed: Bed, scale: number) => {
-    const { pixels } = images.find((image) => image.bed === bed && image.scale === scale)!
+    const { pixels } = imageOf(bed, scale)
     return (i: number) => pixels![i * 4 + 1]!
   }
   const [small, full] = [green('plain', 0.5), green('plain', 1)]
-  const striped = green('striped', 0.5)
-  const dotsIn = (pixels: number[]) =>
-    pixels.filter(
-      (i) =>
-        alternates((k) => striped(i + k), DOT_LEVELS) ||
-        alternates((k) => striped(i + k * CANVAS[0]), DOT_LEVELS),
-    ).length
+  const striped = imageOf('striped', 0.5).pixels!
+  /** How far `one` lies off `other` over `pixels`, levels, on the mean. */
+  const apart = (
+    one: (i: number) => number,
+    other: (i: number) => number,
+    pixels: readonly number[],
+  ) => pixels.reduce((sum, i) => sum + Math.abs(one(i) - other(i)), 0) / pixels.length
   const told = PLATES.map((plate) => {
     const [edge, beside, within] = [
       [-2.5, 2.5],
@@ -95,29 +102,52 @@ test('a rock that comes out of clear water, a board and a pane before it keep th
     const sides = SIDES.filter((side) => plate.name !== 'rock' || side !== 'bottom')
     return {
       name: plate.name,
-      off: sides.map(
-        (side) =>
-          edge[side].reduce((sum, i) => sum + Math.abs(small(i) - full(i)), 0) / edge[side].length,
+      off: sides.map((side) => apart(small, full, edge[side])),
+      dots: dotsIn(
+        striped,
+        sides.flatMap((side) => beside[side]),
       ),
-      dots: dotsIn(sides.flatMap((side) => beside[side])),
-      within: dotsIn(sides.flatMap((side) => within[side])),
+      within: dotsIn(
+        striped,
+        sides.flatMap((side) => within[side]),
+      ),
     }
   })
   console.log(JSON.stringify(told))
-  const hidden = Object.entries(HIDDEN).map(([name, box]) => ({ name, dots: dotsIn(boxOf(box)) }))
-  console.log(JSON.stringify(hidden))
-  const noMore = (where: string, dots: number, [middle, spread]: Count) =>
-    assert.ok(
-      dots <= middle + spread,
-      `${where}: ${dots} places alternate, ${middle} and ${spread} more at the most on develop`,
-    )
-  for (const { name, dots } of hidden) noMore(name, dots, DEVELOP_HIDDEN[name]!)
+  const zonesOf = (bed: Bed, roll: number) =>
+    Object.entries(HIDDEN).map(([name, box]) => ({
+      name,
+      dots: dotsIn(imageOf(bed, 0.5).pixels!, boxOf(box, roll)),
+    }))
+  const hidden = zonesOf('striped', 0)
+  const rolled = zonesOf('rolled', ROLL)
+  const rippled = imageOf('rippled', 0.5).zones!.map((zone, k) => ({
+    ...zone,
+    truly: imageOf('rippled', 1).zones![k]!.change,
+    off: apart(green('rippled', 0.5), green('rippled', 1), boxOf(HIDDEN[zone.name]!)),
+  }))
+  const seen = boxOf(LENS_BOX)
+  const lens = {
+    off: apart(green('striped', 0.5), green('striped', 1), seen),
+    dots: dotsIn(striped, seen),
+  }
+  console.log(JSON.stringify({ hidden, rolled, rippled, lens }))
+  const noMore = (where: string, dots: number, most: number) =>
+    assert.ok(dots <= most, `${where}: ${dots} places alternate, ${most} at the most on develop`)
+  const nearer = (where: string, levels: number, most: number) =>
+    assert.ok(levels <= most, `${where}: ${levels} levels off the full-size image, ${most} allowed`)
+  hidden.forEach(({ name, dots }, k) => {
+    const most = DEVELOP_HIDDEN[name]!
+    noMore(name, dots, most.upright)
+    noMore(`${name}, leaning`, rolled[k]!.dots, most.rolled)
+    noMore(`${name}, rippled`, rippled[k]!.dots, most.rippled)
+    nearer(`${name}, rippled`, rippled[k]!.off, most.off)
+  })
+  nearer('through the lens', lens.off, DEVELOP_LENS)
   for (const { name, off, dots, within } of told) {
     const [beside, inside] = DEVELOP[name]!
     noMore(`beside the ${name}`, dots, beside)
     noMore(`within the ${name}`, within, inside)
-    off.forEach((levels, k) =>
-      assert.ok(levels <= OFF, `${name}, ${SIDES[k]}: ${levels} levels off the full-size outline`),
-    )
+    off.forEach((levels, k) => nearer(`${name}, ${SIDES[k]}`, levels, OFF))
   }
 })

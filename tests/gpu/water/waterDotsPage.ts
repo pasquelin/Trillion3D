@@ -31,7 +31,7 @@ const IMAGES = 90
 const SETTLE = 54
 const EACH = 4
 /** The seconds an image lasts, and the radians a second the view turns by. */
-const STEP = 1 / 60
+export const STEP = 1 / 60
 const TURN = 0.03
 /** The ripples' height, as the slope of the normal. */
 const RIPPLES = 0.1
@@ -63,7 +63,7 @@ export interface Dotted {
 }
 
 /** Clear water whose two running ripples bend its normal, their time and height parameters of its graph. */
-function rippledWater(height: number) {
+export function rippledWater(height: number) {
   const g = material.graph('surface')
   const clock = g.scalarParameter('clock', 0)
   type Three = readonly [number, number, number]
