@@ -20,7 +20,12 @@ import {
 } from './waterLayout.ts'
 import { waterGroupLayout } from './waterPipelines.ts'
 import { WATER_EXCLUSION_BINDING, type WaterSessionTable } from './waterExclusionTable.ts'
-import { waterTextures, waterTileBuffers, waterViews } from './waterTargetResources.ts'
+import {
+  waterTextures,
+  waterTileBuffers,
+  waterViews,
+  type WaterExtraTextures,
+} from './waterTargetResources.ts'
 import { waterRuns } from './waterRuns.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
@@ -110,10 +115,9 @@ function createTargets(
   width: number,
   height: number,
   factor: number,
-  masked: boolean,
-  separate: boolean,
+  extra: WaterExtraTextures,
 ) {
-  const textures = waterTextures(device, width, height, factor, masked, separate)
+  const textures = waterTextures(device, width, height, factor, extra)
   const { tileMask, tileList, tileArgs, tileDispatch, tileCount } = waterTileBuffers(
     device,
     ceilDiv(width, WATER_TILE_PIXELS),
@@ -269,14 +273,10 @@ export function waterTargetsOf(rt: WebgpuPagesRuntime, device: GPUDevice): Water
     return held
   // The targets of another size, factor or set given back as the module's stop gives them back.
   releaseWaterTargets(rt.blendState, device)
-  return (rt.blendState.waterTargets = createTargets(
-    device,
-    width,
-    height,
-    factor,
+  return (rt.blendState.waterTargets = createTargets(device, width, height, factor, {
     masked,
     separate,
-  ))
+  }))
 }
 
 /** The scene's depth with the water drawn into it, where the water's depth pass was drawn ahead of this
