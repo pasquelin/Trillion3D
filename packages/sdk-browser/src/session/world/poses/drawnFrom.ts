@@ -26,7 +26,7 @@ import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import type { Seat } from '../batches.ts'
 import { placedNodes, type LoadedModel } from '../models/loadedModel.ts'
 import { rootCasting } from '../models/placedRows.ts'
-import { rowMatrix } from './poseSeat.ts'
+import { rowMatrix } from './rowMatrix.ts'
 import { drawnAs, type PoseState } from './poseState.ts'
 
 /** What the rows of a model or an instanced mesh were last written or linked from: its world, how
