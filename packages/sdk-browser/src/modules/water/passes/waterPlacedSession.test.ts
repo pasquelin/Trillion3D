@@ -27,7 +27,8 @@ async function played(
   const asked: number[] = []
   const module = device.createShaderModule.bind(device)
   device.createShaderModule = (descriptor) => {
-    if (/^TAA_(UPDATE|HOLD)/.test(descriptor.label ?? '')) compiled.add(descriptor.label)
+    if (descriptor.label && /^TAA_(UPDATE|HOLD)/.test(descriptor.label))
+      compiled.add(descriptor.label)
     return module(descriptor)
   }
   const { queue } = device
