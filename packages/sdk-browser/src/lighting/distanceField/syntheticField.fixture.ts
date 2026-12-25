@@ -32,6 +32,8 @@ type Field = {
   steps?: number
   /** The box that holds the field's surfaces, low then high corner: unknown by default. */
   held?: readonly [Vec3, Vec3]
+  /** The expand scales of a page the meshes cover and of one only two-sided meshes reach: the settings' defaults by default. */
+  expand?: readonly [number, number]
   /** The thresholds of the dithered transparency: a step's and a trace's. */
   dither?: [number, number]
   /** Told each read of the page table. */
@@ -54,6 +56,7 @@ export function fieldArrays({
   steps = 256,
   dither = [0.5, 0.9],
   held,
+  expand = [1, 0.6],
 }: Field) {
   const count = extents.length
   const side = 7 * pages
@@ -125,8 +128,8 @@ export function fieldArrays({
     traceSteps: steps,
     flags: simple ? 2 : 0,
     coverageBase: pageWords,
-    expandCovered: 1,
-    expandNotCovered: 0.6,
+    expandCovered: expand[0],
+    expandNotCovered: expand[1],
     minStepNotCovered: 4,
     ditherStep: dither[0],
     ditherTrace: dither[1],
