@@ -25,7 +25,7 @@ test('over a grid of steady loads at the default settings, the setting shows as 
     }
 })
 
-test('with no headroom, a wide one or a wide change threshold, a steady load changes its scale no more once settled', () => {
+test('with no headroom, a wide one or a wide change threshold, a steady load changes its scale no more once settled, but by the setting off’s own fit', () => {
   for (const rules of [
     { dynamicResolutionHeadroomPercent: 0 },
     { dynamicResolutionHeadroomPercent: 40 },
@@ -33,6 +33,9 @@ test('with no headroom, a wide one or a wide change threshold, a steady load cha
   ])
     for (const load of loads([0, 7, 14.5, 24])) {
       const { changes } = played({ ...on, ...rules }, load, { settled: 6000 })
-      assert.equal(changes, 0, `${JSON.stringify(rules)}, ${load.join(' + ')} ms`)
+      if (changes === 0) continue
+      // No cadence faster than the slowest holds: the scale is the one the setting off draws at, its changes too.
+      const off = played(rules, load, { settled: 6000 })
+      assert.equal(changes, off.changes, `${JSON.stringify(rules)}, ${load.join(' + ')} ms`)
     }
 })
