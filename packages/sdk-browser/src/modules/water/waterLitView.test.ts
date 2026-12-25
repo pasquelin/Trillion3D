@@ -25,7 +25,8 @@ const WATER = blendShader(VIEW_KEY, { water: waterWgsl(VIEW_KEY) })
 function waterView(code: number) {
   const { calls, watched, count } = watcher()
   const none = { none: true },
-    noSun = { noSun: true }
+    noSun = { noSun: true },
+    noBed = { noBed: true }
   const run = shaderRun<{ waterFragment: (...args: unknown[]) => Record<string, unknown> }>(
     WATER,
     ['waterFragment'],
@@ -64,6 +65,8 @@ function waterView(code: number) {
       environmentIrradiance: () => [0.5, 0.5, 0.5],
       environmentBrdf: () => [0.04, 0.04, 0.04],
       envBrdfF90: () => 1,
+      WATER_NO_READ: noBed,
+      waterBed: watched('waterBed', () => ({ bed: true })),
       waterVolume: watched('waterVolume', () => ({
         luminance: [0.05, 0.05, 0.05],
         sunLuminance: NONE,
@@ -106,19 +109,21 @@ test('the water under each view: lit on the grey, its reflection alone, its shad
   assert.deepEqual(reflections.out.color, [0, 0, 0, 0])
   close(reflectanceOf(reflections.out), [0.04, 0.04, 0.04, 1], 'reflections reflectance', BYTE)
   assert.deepEqual(reflections.out.sun, [0, 0, 0, 1])
-  for (const name of ['declaredLightingSplit', 'waterVolume', 'waterSunOf'])
+  for (const name of ['declaredLightingSplit', 'waterBed', 'waterVolume', 'waterSunOf'])
     assert.equal(reflections.count(name), 0, name)
   // The shadows' view: the share, raw, no composite.
   const shadows = waterView(LIT_VIEW.shadows)
   assert.deepEqual(shadows.out.color, [0.25, 0.25, 0.25, 0])
   assert.equal((shadows.out.specular as number[])[3], 0)
   assert.equal(shadows.count('waterVolume'), 0)
+  assert.equal(shadows.count('waterBed'), 0)
   // The indirect diffuse view: the grey's indirect light under its coverage, the volume lit by no sun, no composite.
   const diffuse = waterView(LIT_VIEW.indirectDiffuse)
   assert.deepEqual(diffuse.calls.lambertDiffuse[0].slice(0, 2), [DIFFUSE_GREY, 0])
   const volume = diffuse.calls.waterVolume[0]
-  assert.equal(volume[11], diffuse.noSun)
-  assert.equal(volume[15], false)
+  assert.deepEqual(volume[0], { bed: true })
+  assert.equal(volume[5], diffuse.noSun)
+  assert.equal(volume[9], false)
   const indirect = 0.4 * 0.03 + 0.05
   close(diffuse.out.color as number[], [...exposed([indirect, indirect, indirect]), 0], 'indirect')
   assert.equal((diffuse.out.specular as number[])[3], 0)
