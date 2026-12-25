@@ -1,7 +1,8 @@
 // The page of the emissive bounce proof (`emissive-bounce.gpu.ts`): a world lit by an emissive panel alone — no lamp, no sky — over a
 // grey floor, as it holds; the floor in front of the panel is lit by the bounce
 // from its emissive surfaces. Its witness is the same world with the panel dark; and the panel switched off, or on, once the world
-// held, the floor follows: as dark, or as lit, as the world opened so.
+// held, the floor follows: as dark, or as lit, as the world opened so. Each world names its quality level: under `auto`, the default, the
+// hardware benchmark's answer moves the level, and the floor read hung on whether it came before the world held (#1798).
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
@@ -11,6 +12,10 @@ import { settleBy } from '../world/proofWorld.ts'
 
 /** The panel's emission in each case: as the world opens, then once it held where it changes. */
 const CASES = { lit: [8], dark: [0], dimmed: [8, 0], brightened: [0, 8], low: [2], lowered: [8, 2] }
+
+/** The levels the floor is lit at, a gather each: the view probes', then the diffuse grid's, which a world is drawn with until the
+ *  hardware benchmark answers. */
+const LEVELS = ['max', 'balanced'] as const
 
 /** What a case's floor is: its mean, and whether the world held. */
 export type Floor = { mean: number; held: boolean }
@@ -34,11 +39,11 @@ const held = async (world: World) =>
     () => (world.render(), lastFrameOf(world)),
   ))
 
-/** Each case's floor, once the world holds after its last emission, and whether it held each time. */
-export async function run() {
+/** Each case's floor at the quality level `preset`, once the world holds after its last emission, and whether it held each time. */
+async function floorsAt(preset: (typeof LEVELS)[number]) {
   const floors = {} as Record<keyof typeof CASES, Floor>
   for (const [name, [first, ...then]] of Object.entries(CASES)) {
-    const { world, close } = open(false)
+    const { world, close } = open(false, { quality: { preset } })
     try {
       await world.ready
       world.scene.sky = {
@@ -75,5 +80,12 @@ export async function run() {
       close()
     }
   }
+  return floors
+}
+
+/** Each level's floors (`floorsAt`). */
+export async function run() {
+  const floors = {} as Record<(typeof LEVELS)[number], Awaited<ReturnType<typeof floorsAt>>>
+  for (const preset of LEVELS) floors[preset] = await floorsAt(preset)
   return { floors }
 }
