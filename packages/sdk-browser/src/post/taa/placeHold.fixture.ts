@@ -3,7 +3,8 @@
 import { REJECTION_BITS } from './rejectionBits.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { STILL } from '../../materials/texture/shaderRunMatrix.fixture.ts'
-import { HELD, HOLD_READS, HOLD_TILE, placeHoldShader, STAYS } from './placeHoldWgsl.ts'
+import { HELD, HOLD_READS, placeHoldShader, STAYS } from './placeHoldWgsl.ts'
+import { HOLD_TILE } from './placeHoldOverWgsl.ts'
 
 type Texel = readonly number[]
 type Texels = (at: number[]) => Texel
