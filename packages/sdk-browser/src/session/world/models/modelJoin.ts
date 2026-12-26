@@ -200,7 +200,9 @@ function leavingJoins(ctx: JoinContext, poses: Inputs['poses']) {
       const code = families.modelArrival.get()
       const state = held.get(model)?.state
       if (state !== 'shown') return state === 'refused' ? 'whole' : 'coming'
-      return code?.drawnWhole(models.drawsOf(model), model, walks, session) ? 'whole' : 'drawn'
+      return code?.drawnWhole(models.drawsOf(model), model, walks, session, models.dressed(model))
+        ? 'whole'
+        : 'drawn'
     },
     /** `model`, which the scene lost while it drew, is parked now, in the write before the frame
      *  that draws what replaces it. */

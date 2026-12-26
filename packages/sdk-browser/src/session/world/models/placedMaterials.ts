@@ -14,7 +14,8 @@
  * A variant made while a session runs joins it as a world's batch does (`addPlacements`), once the
  * record's own join settled; the placement keeps drawing from its source until the variant draws
  * with every page resident (`sourceResident`), then both rows are written at once — no image shows
- * neither. A session opened since draws every variant from its open (`opened`), which also lets go
+ * neither. A placement no image drew yet has nothing on the screen to keep: it is held hidden till
+ * its variants joined (`fresh`), never shown in its file's material first. A session opened since draws every variant from its open (`opened`), which also lets go
  * of those no placement in the scene wears. A slot whose meshes a partition's cells place, or that
  * the compile's flattened HLOD actors draw far away, keeps the file's material there, and the
  * world says so by name (`noticeOverrideNotDrawn`).
@@ -58,6 +59,10 @@ export type PlacedMaterialsInputs = {
   /** Whether the scene lost `model` and the world draws it still, till what replaces it draws
    *  (`../contentsHeld.ts`, `stays`). */
   keeps: (model: LoadedModel) => boolean
+  /** Whether `model` is held hidden, no image having drawn it since it entered the scene. */
+  fresh: (model: LoadedModel) => boolean
+  /** `model` asks a dress: held hidden where the session does not draw it yet. */
+  hold: (model: LoadedModel) => void
   /** The session's join of `record`, while it holds or takes it (`ModelJoins.record`). */
   record: (record: ModelRecord) => Promise<boolean> | undefined
   /** Told, by name, what the session refuses. */
@@ -170,7 +175,8 @@ async function join(
 
 /** Whether `model` can be shown in `dress` in `session` — every variant joined, its pages
  *  resident for the model's row, the row it leaves drawing until then, or waited on them
- *  `LIVE_MS`, `dt` more counted (`../residentWait.ts`) —, must wait, or never can: a variant was
+ *  `LIVE_MS`, `dt` more counted (`../residentWait.ts`); one no image drew (`fresh`) waits on their
+ *  joins alone, `LIVE_MS` at most —, must wait, or never can: a variant was
  *  refused. */
 function readiness(
   state: DressState,
@@ -180,10 +186,15 @@ function readiness(
   dt: number,
 ) {
   const row = placementIndex(model)
+  const fresh = state.fresh(model)
   let waited: number | undefined
   for (const variant of dress.values()) {
     if (state.refusedBy.has(variant)) return 'refused'
-    if (state.joined.get(variant) !== state.openings) return 'wait'
+    if (state.joined.get(variant) !== state.openings) {
+      if (fresh) state.waiting.set(model, state.waiting.get(model)! + dt)
+      return 'wait'
+    }
+    if (fresh) continue
     if (!session.sourceResident || session.sourceResident(variant.rows, row)) continue
     // Counted once a step, whatever the variants it waits on.
     if (waited === undefined) state.waiting.set(model, (waited = state.waiting.get(model)! + dt))
@@ -221,6 +232,11 @@ export function createPlacedMaterials(inputs: PlacedMaterialsInputs) {
       seatDresses(state, members, session),
     /** `handDressesOver`, `dt` the time since the world's last step (`../residentWait.ts`). */
     handOver: (session?: ModelSession, dt = 0) => handDressesOver(state, dt, session),
+    /** Whether `model`, which no image drew, is held hidden for its dress: read at the next seat, or
+     *  waiting to be worn, `LIVE_MS` at most. */
+    dressing: (model: LoadedModel) =>
+      (state.restyled.has(model) && placementMaterials(model).worn.size > 0) ||
+      (state.waiting.get(model) ?? LIVE_MS) < LIVE_MS,
     /** Whether a placement waits to wear its dress. */
     get waiting() {
       return state.waiting.size > 0
@@ -252,13 +268,15 @@ function seatDresses(state: DressState, members: ReadonlySet<LoadedModel>, sessi
     const dress = dressOf(state, model, made)
     if (!made.length && sameDress(state.wanted.get(model), dress)) continue
     state.wanted.set(model, dress)
-    state.waiting.set(model, 0)
+    // One held hidden keeps its count: dressed again every frame, it is shown all the same.
+    state.waiting.set(model, state.fresh(model) ? (state.waiting.get(model) ?? 0) : 0)
     if (!session) continue
     if (!session.addPlacements) {
       state.waiting.delete(model)
       state.refused(`the materials of ${model.record.manifestUrl}`, 'no source joins the session')
       continue
     }
+    state.hold(model)
     for (const variant of made) state.joining.fly(join(state, model, variant, session))
   }
   state.restyled.clear()
