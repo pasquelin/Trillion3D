@@ -187,7 +187,8 @@ async function settleFlushed(
   // lands before the next image, which a build waits for (`distanceFieldsSettled`).
   await distanceFieldsSettled(rt)
   // The bounce pools' statistics in flight land before the next image, which holds or draws on as they count (`working`).
-  await Promise.all([rt.bounce.probes?.settled(), rt.bounce.translucency?.probes?.settled()])
+  const { probes, translucency, diffuseGrid } = rt.bounce
+  await Promise.all([probes, translucency?.probes, diffuseGrid?.probes].map((it) => it?.settled()))
   if (run.coverageBudgetEvent) {
     sendCoverageBudget(rt.context.onDiagnostic, run.coverageBudgetEvent)
     run.coverageBudgetEvent = undefined
