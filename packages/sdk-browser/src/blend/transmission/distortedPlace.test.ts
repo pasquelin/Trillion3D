@@ -1,5 +1,7 @@
 // The scene a bending glass shows over water that read its bed off its texels' centres (`distortedScene`, `distortionWgsl.ts`): the bed of the
-// place the glass moved to. Taken from the texel there, whose bed lies up to half a texel aside, fine lines waved behind the glass.
+// place the glass moved to. Taken from the texel there, whose bed lies up to half a texel aside, fine lines waved behind the glass. The edge of
+// a rock that comes out of the water, read at its texels' centres, stays where it is without the place. Mutant: the four texels read after
+// the shift alone looked at, the edge moves by 0.4 texel.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
@@ -20,10 +22,11 @@ const { withPlace } = shaderRun<{ withPlace: (N: number[], place: number[]) => n
   {},
 )
 
-/** Where the pixel `pixel` samples the copy, in its texels, over water that says where it read its bed, or none. */
-function sampledAt(pixel: number[], water: boolean) {
-  let at: number[] = []
-  const { distortedScene } = shaderRun<{ distortedScene: (pixel: number[]) => number[] }>(
+type Load = (texel: number[]) => number[]
+/** `distortedScene` over a copy whose bilinear read is `sample`, asked in texels, behind a glass that moves it by `by` texels, and over water
+ *  whose normals are `place`, or none. */
+function glass(by: number[], sample: Load, place?: Load) {
+  return shaderRun<{ distortedScene: Load }>(
     wgslProgram('', [DISTORTION_WGSL]),
     ['distortedScene'],
     {
@@ -32,19 +35,27 @@ function sampledAt(pixel: number[], water: boolean) {
       distortionScene: { kind: 'scene' },
       distortionSampler: {},
       distortionPlace: { kind: 'place' },
-      textureDimensions: (t: { kind: string }) => (t.kind === 'place' && !water ? [1, 1] : SIZE),
+      textureDimensions: (t: { kind: string }) => (t.kind === 'place' && !place ? [1, 1] : SIZE),
       textureLoad: (t: { kind: string }, texel: number[]) => {
-        if (t.kind === 'place') return [...withPlace([0, 1, 0], placeAt(texel[0]!)), 0]
-        const [right, down] = MOVED.map((by) => (by / SIZE[0]!) * DISTORTION_SCALE)
+        if (t.kind === 'place') return place!(texel)
+        const [right, down] = by.map((far) => (far / SIZE[0]!) * DISTORTION_SCALE)
         return [Math.max(right!, 0), Math.max(down!, 0), Math.max(-right!, 0), Math.max(-down!, 0)]
       },
-      textureSampleLevel: (_t: unknown, _s: unknown, uv: number[]) => {
-        at = uv.map((v, axis) => v * SIZE[axis]!)
-        return [0, 0, 0, 1]
-      },
+      textureSampleLevel: (_t: unknown, _s: unknown, uv: number[]) =>
+        sample(uv.map((v, axis) => v * SIZE[axis]!)),
     },
-  )
-  distortedScene(pixel)
+  ).distortedScene
+}
+
+/** Where the pixel `pixel` samples the copy, in its texels, over water that says where it read its bed, or none. */
+function sampledAt(pixel: number[], water: boolean) {
+  let at: number[] = []
+  const sample = (asked: number[]) => ((at = asked), [0, 0, 0, 1])
+  glass(
+    MOVED,
+    sample,
+    water ? ([x]) => [...withPlace([0, 1, 0], placeAt(x!)), 0] : undefined,
+  )(pixel)
   return at
 }
 
@@ -58,4 +69,31 @@ test('a glass that bends the bed samples the copy where its bed is the one it mo
       assert.ok(Math.abs(v + place[axis]! - moved[axis]!) < 0.04, `${x}: ${v}, ${place}`),
     )
   }
+})
+
+test('the edge of a rock out of the water stays where it is behind a glass that bends it', () => {
+  const PHASES = 32
+  for (const side of [1, -1])
+    for (const off of [0.47, 0.22, -0.22, -0.47])
+      for (const by of [3, 3.3, 3.6]) {
+        /** How much of the rock a row shows, texels, the mean of the image's shifts. */
+        const covers = (told: boolean) => {
+          let sum = 0
+          for (let k = 0; k < PHASES; k++) {
+            const shift = (k + 0.5) / PHASES - 0.5
+            const rock = (x: number) => side * (x + 0.5 - shift - 16) >= 0
+            const sample = ([x]: number[]) => {
+              const [left, share] = [Math.floor(x! - 0.5), x! - 0.5 - Math.floor(x! - 0.5)]
+              return [Number(rock(left)) * (1 - share) + Number(rock(left + 1)) * share, 0, 0, 1]
+            }
+            const water: Load = ([x]) =>
+              rock(x!) ? [0, 0, 0, 0] : [...withPlace([0, 1, 0], [off, 0.01]), 0]
+            const scene = glass([by, 0], sample, told ? water : undefined)
+            for (let x = 6; x < 20; x++) sum += scene([x + 0.5, 16.5])[0]!
+          }
+          return sum / PHASES
+        }
+        const moved = Math.abs(covers(true) - covers(false))
+        assert.ok(moved < 0.02, `side ${side}, place ${off}, glass ${by}: ${moved} texel`)
+      }
 })
