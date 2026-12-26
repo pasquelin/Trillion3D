@@ -12,24 +12,29 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { LIVE_MS } from './residentWait.ts'
 import type { BatchState, Next } from './seats.ts'
 
-/** Whether `seat`, one an unseen mesh moves to, draws: its rows taken and its batch joined, or it
- *  waited `LIVE_MS`, `dt` more counted. */
-export function unseenDraws({ refusals, joining }: BatchState, seat: Next, dt: number) {
+/** Whether `seat`, one unseen `mesh` moves to, draws: its rows taken and its batch joined. Once it
+ *  waited `LIVE_MS`, `dt` more counted, the mesh is unseen no more: drawn from the row it is seated
+ *  on, it waits as any other does. */
+export function unseenDraws(state: BatchState, mesh: Mesh, seat: Next, dt: number) {
   const { batch, row } = seat
-  if (!batch.rows || refusals.has(batch)) return false
-  if (row >= 0 && !joining.has(batch)) return true
-  return (seat.waited += dt) >= LIVE_MS && row >= 0
+  if (!batch.rows || state.refusals.has(batch)) return false
+  if (row >= 0 && !state.joining.has(batch)) return true
+  if ((seat.waited += dt) >= LIVE_MS) {
+    seat.waited = 0
+    state.unseen.delete(mesh)
+  }
+  return false
 }
 
-/** Whether `mesh`, which no image drew, waits to be drawn in the last material it was given: its
- *  newest row wears another than the row it is seated on, the session taking its batch. */
+/** Whether `mesh`, which no image drew, waits to be drawn in the last material it was given the
+ *  session did not refuse: the newest row of one wears another than the row it is seated on. */
 export function dressing({ unseen, next, seats, refusals }: BatchState, mesh: Mesh) {
-  if (!unseen.has(mesh)) return false
-  const moves = next.get(mesh)
+  const moves = unseen.has(mesh) && next.get(mesh)
   if (!moves) return false
-  const { batch, waited } = moves[moves.length - 1]!
-  if (batch.entry === seats.get(mesh)!.batch.entry || waited >= LIVE_MS) return false
-  return !!batch.rows && !refusals.has(batch)
+  let at = moves.length - 1
+  while (at > 0 && refusals.has(moves[at]!.batch)) at--
+  const { batch } = moves[at]!
+  return !!batch.rows && !refusals.has(batch) && batch.entry !== seats.get(mesh)!.batch.entry
 }
 
 /** Whether the image draws `mesh` from the row it is seated on — its batch joined — or never will —

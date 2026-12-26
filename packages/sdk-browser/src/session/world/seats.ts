@@ -334,7 +334,9 @@ export function handOver(
     let at = moves.length - 1
     while (
       at >= 0 &&
-      !(unseen ? unseenDraws(state, moves[at], dt) : draws(state, moves[at], resident, dt, asked))
+      !(unseen
+        ? unseenDraws(state, mesh, moves[at], dt)
+        : draws(state, moves[at], resident, dt, asked))
     )
       at--
     if (at >= 0) {

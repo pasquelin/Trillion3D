@@ -268,6 +268,7 @@ function createModelWatch() {
   const gone = (model: LoadedModel) => {
     const { state } = ref
     if (!state) return false
+    state.unseen.delete(model)
     if (state.members.drop(model) && !state.came.delete(model)) state.went.add(model)
     if (stays(state, model)) state.destroyed.add(model)
     else state.drawn.told(model)
@@ -360,9 +361,11 @@ function queue(
   for (const list of [added, models.added])
     for (const node of list) if (!went.delete(node)) came.add(node)
   for (const list of [removed, models.removed])
-    for (const node of list)
+    for (const node of list) {
+      state.unseen.delete(node)
       if (!came.delete(node)) went.add(node)
       else if (!isLoadedModel(node)) state.drawn.forget(node as Mesh)
+    }
   // One brought back while it leaves is on the screen still: drawn on.
   for (const model of models.added)
     if (came.has(model) && !state.drawn.leaves(model)) {

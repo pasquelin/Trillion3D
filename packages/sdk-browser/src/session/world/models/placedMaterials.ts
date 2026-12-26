@@ -66,6 +66,8 @@ export type PlacedMaterialsInputs = {
   /** The models no image drew yet (`../unseen.ts`): each is held hidden for its dress. One is taken
    *  out as a dress of it is worn or refused, or once it waited `LIVE_MS`. */
   unseen: Set<Object3D>
+  /** Whether a model's own join ended (`ModelJoins.settled`): its wait for a dress starts there. */
+  settled: (model: LoadedModel) => boolean
   /** The session's join of `record`, while it holds or takes it (`ModelJoins.record`). */
   record: (record: ModelRecord) => Promise<boolean> | undefined
   /** Told, by name, what the session refuses. */
@@ -317,7 +319,11 @@ function handDressesOver(state: DressState, dt: number, session?: ModelSession) 
     }
     if (last !== 'wait' && now !== 'wait') state.waiting.delete(model)
     else if (now !== 'ready') {
-      if (state.unseen.has(model) && (wait.waited += dt) >= LIVE_MS) state.unseen.delete(model)
+      if (state.unseen.has(model) && state.settled(model) && (wait.waited += dt) >= LIVE_MS) {
+        // On the screen from now on: its dress waits on its pages, as any other's.
+        wait.waited = 0
+        state.unseen.delete(model)
+      }
       continue
     }
     state.unseen.delete(model)
