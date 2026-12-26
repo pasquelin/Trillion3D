@@ -82,6 +82,7 @@ const stateOf = () =>
     seats: new Map(),
     next: new Map(),
     short: new Set(),
+    unseen: new Set(),
     emptied: new Set(),
     batches: new Map(),
     cells: new WeakSet(),
