@@ -10,6 +10,7 @@ import { keepWorldRoots } from './loadedModel.ts'
 import { joinWorld, model } from './modelJoin.fixture.ts'
 import { SESSION_CLOSED } from '../../../placement/engineSceneUpdates.ts'
 import { turns } from '../../../../../../tests/kit/turns.ts'
+import { rowFree } from '../../../placement/rows/rows.ts'
 
 test('a model the scene gains is handed to the session, its cells first, then each source', async () => {
   const { joins, session, calls, members, add } = joinWorld()
@@ -82,6 +83,8 @@ test('a model the scene loses is parked, its cells let go, and drawn again when 
     [0, 0],
     'its rows are down',
   )
+  const free = () => rowed.map(({ rows }) => rowFree({ rows, index: 0 }))
+  assert.deepEqual(free(), [true, true], 'and held by none')
   assert.deepEqual(calls, ['leave'])
   joins.reconcile(members, session)
   assert.deepEqual(calls, ['leave'], 'parked once')
@@ -93,6 +96,8 @@ test('a model the scene loses is parked, its cells let go, and drawn again when 
     [1, 1],
     'its rows are up',
   )
+  models.pose(loaded, false)
+  assert.deepEqual(free(), [false, false], 'hidden in the scene, it holds them')
 })
 
 test('a model none of whose sources the session takes is refused by name, not handed again, and no reopen is asked', async () => {
