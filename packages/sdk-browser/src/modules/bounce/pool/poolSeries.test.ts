@@ -41,7 +41,7 @@ async function poolImages() {
     pool.submitted()
     await pool.settled()
   }
-  return { pool, buffers, image, encode }
+  return { device, pool, buffers, image, encode }
 }
 
 // Mutant: the pass that took the inputs not counted till its statistics are read (`encoded` raising nothing for `inputs`), red.
@@ -155,5 +155,27 @@ test('inputs that settle by themselves have every pass trace the probes again, a
   }
   await image()
   assert.equal(retraces(), 0, 'settled: at rest')
+  pool.dispose()
+})
+
+// Mutant: no copy made once a buffer is back (`tellLast`), red: the passes drawn while all were in flight are never told of.
+test('the last pass drawn while every buffer was in flight is told of with no image more', async () => {
+  const { device, pool, buffers, encode } = await poolImages()
+  const staging = () =>
+    buffers.filter((buffer) => /pool statistics readback/.test(buffer.label ?? ''))
+  // Images faster than the card: none of their mappings lands between two of them.
+  for (let k = 0; k < 8; k++) {
+    const encoder = encode()
+    device.queue.submit([encoder.finish()])
+    commitSubmitted(encoder)
+    pool.submitted()
+  }
+  const made = staging().length
+  const reads = pool.stats.reads
+  await pool.settled()
+  assert.equal(pool.stats.reads, reads + 4, 'the three in flight, and the last pass')
+  assert.equal(staging().length, made, 'no buffer more')
+  await pool.settled()
+  assert.equal(pool.stats.reads, reads + 4, 'told once')
   pool.dispose()
 })
