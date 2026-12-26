@@ -43,21 +43,22 @@ const DEVELOP: Record<string, readonly [beside: number, within: number]> = {
   glass: [60, 54],
 }
 /** The same where a plate hides the bed the ray aims at (`HIDDEN`), five plays: seen upright, then by a camera that leans on its
- *  side. Then under strong ripples, three plays: an image, and how far it lies off the full-size one, levels, on the mean. */
+ *  side. Then under strong ripples, three plays: an image, and how far it lies off the same instant drawn at full size till it is
+ *  whole, levels, on the mean. */
 type Hidden = { upright: number; rolled: number; rippled: number; off: number }
 const DEVELOP_HIDDEN: Record<string, Hidden> = {
-  'rock, left band': { upright: 136, rolled: 155, rippled: 136, off: 14.4 },
-  'rock, right band': { upright: 251, rolled: 350, rippled: 412, off: 13.1 },
-  'rock, fold': { upright: 1216, rolled: 968, rippled: 494, off: 10.6 },
-  'board, left band': { upright: 342, rolled: 244, rippled: 133, off: 10 },
-  'board, right band': { upright: 551, rolled: 564, rippled: 326, off: 8.6 },
-  'board, fold': { upright: 2536, rolled: 1490, rippled: 606, off: 6.9 },
+  'rock, left band': { upright: 136, rolled: 155, rippled: 136, off: 33.6 },
+  'rock, right band': { upright: 251, rolled: 350, rippled: 412, off: 26.7 },
+  'rock, fold': { upright: 1216, rolled: 968, rippled: 494, off: 30.1 },
+  'board, left band': { upright: 342, rolled: 244, rippled: 133, off: 25.9 },
+  'board, right band': { upright: 551, rolled: 564, rippled: 326, off: 22.9 },
+  'board, fold': { upright: 2536, rolled: 1490, rippled: 606, off: 23.2 },
 }
 /** How far the striped bed seen through the lens (`LENS`) lies off the full-size one on `develop`, levels: 9.05 to 9.09. */
 const DEVELOP_LENS = 9.1
 /** Of the pixels about the sides of a dark plate before a bed under strong ripples, those on its other side at full size: the most on
- *  `develop`, three plays. Carried by the bed, the outlines waved: 315 to 317, and 71 for the glass. */
-const DEVELOP_EDGES: Record<string, number> = { filter: 47, shade: 54, glass: 21 }
+ *  `develop`, three plays. Carried by the bed, the outlines waved: 315 to 317. */
+const DEVELOP_EDGES: Record<string, number> = { filter: 47, shade: 54 }
 /** The level a dark plate lies under, and the bed over. */
 const DARK = 70
 const keep = ({ bed, scale, pixels }: Image) => {

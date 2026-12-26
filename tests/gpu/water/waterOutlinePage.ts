@@ -37,7 +37,7 @@ const DEPTH = 0.5
 const READS = 12
 const APART = 4
 /** The images a history fills in before the first one is read. */
-const SETTLE = 54
+const SETTLE = 72
 /** The images drawn once the first one shows the scene: the plates and the programs land, then the history fills. */
 const IMAGES = 240
 /** How long a busy machine has to open a world. */
@@ -167,6 +167,11 @@ export async function run() {
           time = 0
           for (let n = 0; n < SETTLE; n++) await drawImage()
           zones = await followed(world, drawImage)
+          // At full size, the last instant stands till its image is whole: a moving one trails there as well.
+          for (let n = 0; scale === 1 && n < SETTLE; n++) {
+            time--
+            await drawImage()
+          }
         }
       })
       return { ...told, bed, scale, zones }
