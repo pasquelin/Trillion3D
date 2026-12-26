@@ -3,10 +3,12 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { createAtlasState } from './atlasState.ts'
 import { createHlodObjects, isWorldRoot, movingOf, type HlodDraws } from './hlodObjects.ts'
-import { OBJECT_FLAGS as F } from './layout.ts'
+import { OBJECT_FLAGS as F, STAND_IN_OBJECT } from './layout.ts'
 import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
@@ -64,7 +66,9 @@ test('a world DAG’s root places the fields of the HLOD cells whose actors draw
   // The shells cast.
   assert.equal(tracker.sourceOf(1).flags & F.castShadow, F.castShadow)
   assert.equal(tracker.sourceOf(1).flags & F.visible, F.visible)
-  assert.equal(tracker.sourceOf(1).instance, 1, 'the rank of the root it stands for')
+  // Named by its own id — the world's first instance, the first cell —, never by the world's root, which every stand-in shares.
+  assert.equal(tracker.sourceOf(1).instance, STAND_IN_OBJECT | 0, 'its own id')
+  assert.equal(tracker.sourceOf(2).instance, STAND_IN_OBJECT | 1, 'the next cell’s')
 })
 
 test('an actor the cut does not draw holds no placement nor room in the atlas, and comes and goes as the cut draws it', () => {
@@ -202,4 +206,43 @@ test('a root is a placement of the world DAG when it carries the table of its ce
   assert.equal(isWorldRoot({ hlod: {} }), true)
   assert.equal(isWorldRoot({}), false)
   assert.equal(isWorldRoot({ hlod: undefined }), false)
+})
+
+test('the cells’ fields set while the scene draws stand in as those it was made with', () => {
+  const roots = [worldRoot()],
+    { cut } = drawing([0, 3])
+  const joined = createHlodObjects([meshField])
+  assert.equal(joined.join(roots, cut), roots)
+  joined.setFields(fields)
+  const list = joined.join(roots, cut)
+  assert.deepEqual(
+    list.map(({ field }) => field),
+    createHlodObjects(fields)
+      .join(roots, cut)
+      .map(({ field }) => field),
+  )
+  assert.equal(joined.join(roots, cut), list, 'one list while nothing moves')
+  joined.setFields([meshField])
+  assert.equal(joined.join(roots, cut), roots)
+})
+
+test('cells whose fields leave hold neither the roots nor the world DAG they stood in for', async () => {
+  setFlagsFromString('--expose-gc')
+  const collect = runInNewContext('gc') as () => void
+  const joined = createHlodObjects(fields)
+  const gone = (() => {
+    const root = worldRoot(),
+      { cut } = drawing([0, 3])
+    joined.join([root], cut)
+    joined.setFields([meshField])
+    return [new WeakRef(root), new WeakRef(cut)]
+  })()
+  // A weak reference made in this turn holds its object until the turn ends.
+  await new Promise(setImmediate)
+  collect()
+  assert.deepEqual(
+    gone.map((held) => held.deref()),
+    [undefined, undefined],
+  )
+  assert.equal(joined.count, 0)
 })

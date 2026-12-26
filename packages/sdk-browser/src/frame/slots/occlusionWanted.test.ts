@@ -20,6 +20,8 @@ function runtimeOf(has: Parameters<typeof combinationInto>[1]) {
     bounce: createWebgpuBounceState(false, {}),
     run: { diagnostic: 'beauty' },
     lights: { store: { unlit: false } },
+    // The water's row reads the plan of the image: no water here.
+    blendState: { waterItems: [] },
     views: { active: { overrides: { lighting: true } } },
   } as unknown as WebgpuPagesRuntime
   combinationInto(rt, has)

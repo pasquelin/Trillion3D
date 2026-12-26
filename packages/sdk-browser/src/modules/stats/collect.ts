@@ -7,6 +7,7 @@ import {
 import type { StatsTab } from '../../../../sdk-core/src/modules/stats/descriptor.ts'
 import {
   statsReport,
+  type StatsCameraPose,
   type StatsParts,
   type StatsReport,
   type StatsStripImage,
@@ -94,6 +95,17 @@ export interface StatsSource extends ProfiledWorld, TimedWorld, ViewWorld {
   /** The world's scene: its visible meshes' triangles are counted for the scene section when the
    *  frame publishes no selected triangles. */
   scene?: StatsSceneNode
+  /** The camera the world's image is seen through: its pose is shown and saved
+   *  (`StatsCameraPose`). */
+  readonly camera?: {
+    readonly position: { readonly x: number; readonly y: number; readonly z: number }
+    readonly rotation: {
+      readonly x: number
+      readonly y: number
+      readonly z: number
+      readonly order: string
+    }
+  }
   /** A CPU step window of the collector's own: `read` summarises the images since its last read and
    *  opens it again; no other reader moves it; `close` stops it filing. */
   openCpuSteps?(): CpuStepReader
@@ -157,6 +169,9 @@ export interface StatsCollector {
   windows(): StatsWindows
   /** The instruments' windows of the last minute (`StatsKeptWindows`). */
   kept(): StatsKeptWindows
+  /** The pose of the world read's camera, the one the display froze on while it is paused;
+   *  `null` for a world with no camera. */
+  camera(): StatsCameraPose | null
   /** Where the world read stands among the page's (`count` 0 when it is not among them), and
    *  whether it has drawn no frame since it was chosen (its report waits for one). */
   world(): { index: number; count: number; waiting: boolean }
@@ -214,7 +229,21 @@ interface Collected {
   /** The frame the display froze on while it is paused (`StatsAsk.paused`): every report built
    *  meanwhile — a tick's, a reread the viewer asks — shows it, its image and time with it. */
   pausedLast: FrameMetrics | undefined
+  /** The camera's pose the display froze on while it is paused, with `pausedLast`. */
+  pausedPose: StatsCameraPose | null | undefined
 }
+
+/** The pose of `world`'s camera as it stands (`StatsCameraPose`), `null` with none. */
+function cameraPose(world: StatsSource): StatsCameraPose | null {
+  const camera = world.camera
+  if (!camera) return null
+  const { position: p, rotation: r } = camera
+  return { position: [p.x, p.y, p.z], rotation: [r.x, r.y, r.z], order: r.order }
+}
+
+/** The camera's pose the display shows: the one it froze on while paused, else as it stands. */
+const shownPose = (c: Collected) =>
+  c.pausedPose === undefined ? cameraPose(c.filed.world) : c.pausedPose
 
 /** Each CPU stage's row (`words.ts` key) and stage, in the profile's order, the instrument's own
  *  time last: made once. */
@@ -245,6 +274,7 @@ function windowAt(
     page: full ? pageWindow(c, now) : null,
     profile: full && profile ? profileLines(profile.taken(now), c.cpu.last()) : [],
     sceneTriangles: full ? c.scene.count() : null,
+    camera: shownPose(c),
     held: series.idle(),
     gpuLast: c.time.gpuLast(),
     why: why.tab ? whySection(tally, c.ask.role, c.time.time(), c.ask.panel, last) : null,
@@ -307,6 +337,7 @@ function collected(
     history: frameHistory(),
     spansPause: false,
     pausedLast: undefined,
+    pausedPose: undefined,
   }
 }
 
@@ -341,6 +372,7 @@ function cachedReports(c: Collected, parts: StatsParts) {
     // Paused, the frame shown stays the one the display froze on, whatever is read meanwhile.
     // A copy: the engine writes its metrics in place every frame.
     c.pausedLast = ask.paused ? (c.pausedLast ?? { ...last }) : undefined
+    c.pausedPose = ask.paused ? shownPose(c) : undefined
     const shown = c.pausedLast ?? last
     if (full) {
       c.cpu.read(now)
@@ -377,6 +409,31 @@ function followShown(
   return shown
 }
 
+/** The readers of `c` closed, and the frames of a world chosen let go: the module's `own` are its owner's. */
+function closeReaders(c: Collected, own: StatsFiled) {
+  c.cpu.stop()
+  c.time.stop()
+  c.why.stop()
+  if (c.filed !== own) c.filed.stop()
+}
+
+/** What the readers of `c` kept, forgotten. */
+function forgetRead(c: Collected) {
+  c.why.reset()
+  c.kept = { why: [], time: [] }
+  c.history.clear()
+}
+
+/** The rate of the frames shown every `ms()`; while `ask` is paused, the one the display froze on. */
+function frozenRate(ask: StatsAsk, ms: () => number | null) {
+  let rate: number | null = null
+  return () => {
+    if (ask.paused) return rate
+    const every = ms()
+    return (rate = every === null ? null : rateOf(every))
+  }
+}
+
 /**
  * Collects what the report is made of, loaded with the panel (`./panel/panel.ts`). Its times are
  * the engine's own instrument's (`world.diagnostic.time`, `timeReader`), read once a second: the
@@ -400,24 +457,16 @@ export function collectStats(
   worlds?: () => readonly StatsSource[],
   ask: StatsAsk = askedNothing(),
 ): StatsCollector {
-  let c = collected(filed, parts, worlds, ask)
-  let reports = cachedReports(c, parts)
-  let shownListener: (() => void) | null = null,
-    rate: number | null = null
+  let c = collected(filed, parts, worlds, ask),
+    reports = cachedReports(c, parts)
+  let shownListener: (() => void) | null = null
   const reading = () => c.filed,
     listening = () => shownListener
   const ownShown = followShown(filed, reading, listening)
   let shown = ownShown
   const pageWorlds = () => worlds?.() ?? [filed.world]
-  // The readers closed, and the frames of a world chosen let go: the module's own are its owner's.
-  const letGo = () => {
-    c.cpu.stop()
-    c.time.stop()
-    c.why.stop()
-    if (c.filed !== filed) c.filed.stop()
-  }
   const watch = (world: StatsSource) => {
-    letGo()
+    closeReaders(c, filed)
     c = collected(world === filed.world ? filed : fileStats(world, parts), parts, worlds, ask)
     shown = c.filed === filed ? ownShown : followShown(c.filed, reading, listening)
     reports = cachedReports(c, parts)
@@ -429,12 +478,7 @@ export function collectStats(
       return reports.report(full, tab)
     },
     ask,
-    shownRate() {
-      // Paused, the rate stays the one the display froze on.
-      if (ask.paused) return rate
-      const { ms } = shown
-      return (rate = ms === null ? null : rateOf(ms))
-    },
+    shownRate: frozenRate(ask, () => shown.ms),
     onShown(listener) {
       shownListener = listener
     },
@@ -447,15 +491,14 @@ export function collectStats(
       if (c.why.select(image)) reports.anew()
     },
     reset() {
-      c.why.reset()
-      c.kept = { why: [], time: [] }
-      c.history.clear()
+      forgetRead(c)
       reports.anew()
     },
     readers: () => ({ why: c.why.state(), time: c.time.state() }),
     history: () => c.history,
     windows: () => ({ why: c.kept.why.at(-1) ?? null, time: c.kept.time.at(-1) ?? null }),
     kept: () => c.kept,
+    camera: () => shownPose(c),
     world: () => ({ ...worldPlace(c.filed.world, pageWorlds()), waiting: !c.filed.last }),
     watched: () => c.filed.world,
     watchAt(index) {
@@ -463,7 +506,7 @@ export function collectStats(
       if (next && next !== c.filed.world) watch(next)
     },
     stop() {
-      letGo()
+      closeReaders(c, filed)
       filed.onFiled = null
     },
   }
