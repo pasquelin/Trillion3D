@@ -6,8 +6,6 @@ import type { createScaleMemory } from './scaleMemory.ts'
 import { forgetHistory, type ScaleWindow } from './scaleWindow.ts'
 import { recordFrame, refreshFraction } from './dynamicResolution.ts'
 import { aimOf, aimScale, boundOf, guardAim, unpaced } from './scaleAim.ts'
-import { retryCadence } from './scaleRetry.ts'
-import { forgetTail, steerTail } from './scaleTail.ts'
 
 /** What a tick reads and moves: the controller's state, the display's clock and size, the
  *  render targets' memory cap and the frame cap (`../cadence.ts`). */
@@ -26,8 +24,7 @@ export interface ScaleParts {
  * dynamic resolution has nothing to record, its history forgotten and its fraction back to 1 —
  * the frame drawn at the bounds' maximum, since without a cost to fit there is no reason to draw
  * below it —, and the pace back at every refresh. A frame drawn on a known refresh is one of the
- * pace's (`paceDrawn`), but one whose image the page is not shown (`withheld`). A cadence held long
- * enough is tried faster again where the settings say so (`scaleRetry.ts`).
+ * pace's (`paceDrawn`), but one whose image the page is not shown (`withheld`).
  */
 export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: boolean) {
   const { w, refresh, cap } = p,
@@ -63,7 +60,6 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
   w.holding = false
   if (refresh.settled) paceDrawn(p, now, withheld)
   cap.drawnAt = now
-  if (w.rules.dynamicResolutionCadenceRetrySeconds > 0 || w.retry.seconds > 0) retryCadence(w, cap)
 }
 
 /** A frame drawn at `now` on the display's refresh, one of the pace's where the pace is the
@@ -84,15 +80,6 @@ function paceDrawn(p: ScaleParts, now: number, withheld: boolean) {
   else paceFrame(cap.pace, now, refresh.gap, refresh.display, spans(cap), w.cpuMs)
 }
 
-/** The fractions refreshed, the render scale then its tail's where the guard aims `onTail`, under
- *  the cap's `floor` refreshes. */
-function refreshTailed(w: ScaleWindow, onTail: boolean, floor: number) {
-  const byTail = onTail && steerTail(w, floor)
-  refreshFraction(w.dynamic, w)
-  if (byTail) w.s = w.tail!.s
-  else if (!onTail && w.tail) forgetTail(w)
-}
-
 /**
  * The GPU busy time of an image drawn at `scale`, `gpuMs`, null where the timer read none, and the
  * time of its visibility passes, `edgeMs`, and of its shadow raster's, `pagedShadowMs` (`NO_TIMING` where
@@ -103,9 +90,6 @@ function refreshTailed(w: ScaleWindow, onTail: boolean, floor: number) {
  * page's (`dynamicResolutionFrameTimeBudgetMs`), else the interval of the cadence the automatic
  * scale aims at, judged on the pace first (`scaleAim.ts`) — the frame cap's at first —, less what
  * a frame must take to be over it; the scale no lower than a step toward a faster cadence allows.
- * A guarded scale with no budget named keeps its slowest frames (`scaleTail.ts`) and aims on them
- * where the settings say so (`dynamicResolutionFasterCadence`): its tail then moves the render
- * scale, the fit moving the edge and shadow budgets alone; another scale forgets them.
  */
 export function observeFrame(
   p: ScaleParts,
@@ -130,7 +114,6 @@ export function observeFrame(
       dynamicResolutionFrameTimeBudgetMs: named,
       dynamicResolutionOverBudgetHeadroomPercent: late,
       dynamicResolutionHeadroomPercent: headroom,
-      dynamicResolutionFasterCadence: faster,
     } = w.rules
   cost.budgetShare = 1 - late / 100
   cost.targetShare = cost.budgetShare * (1 - headroom / 100)
@@ -140,5 +123,5 @@ export function observeFrame(
   w.dynamic.budgetMs = (named > 0 ? named : aimOf(w.aim, cap.floor) * period) * cost.budgetShare
   w.dynamic.refreshMs = period
   w.dynamic.now = cap.drawnAt
-  refreshTailed(w, faster && w.bounds.guarded === true && !(named > 0), cap.floor)
+  refreshFraction(w.dynamic, w)
 }

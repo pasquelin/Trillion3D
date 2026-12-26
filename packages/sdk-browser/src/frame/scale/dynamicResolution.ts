@@ -293,10 +293,7 @@ export function recordFrame(
 
 /** The most the render scale may be within `bounds`: their maximum, or the throttling's
  *  (`dynamicResolutionThrottlingMaxPercent`) where it names one, held within them. */
-export const scaleTop = (
-  rules: Pick<DynamicResolutionValues, 'dynamicResolutionThrottlingMaxPercent'>,
-  bounds: { min: number; max: number },
-) => {
+const scaleTop = (rules: DynamicResolutionValues, bounds: { min: number; max: number }) => {
   const throttle = rules.dynamicResolutionThrottlingMaxPercent / 100
   return throttle > 0 ? clamp(throttle, bounds.min, bounds.max) : bounds.max
 }
@@ -457,7 +454,7 @@ function weigh(h: DynamicResolution, f: Fraction, b: number, m: Model, size: num
 }
 
 /** The fraction the newest `reach` entries of budget `b` suggest on its record `m` (`weigh`), into
- *  `h.weighed[0]`: the highest one where the fixed part alone is at or over the target. The target is
+ *  `h.weighed[0]`: left as it is where the fixed part alone is at or over the target. The target is
  *  the budget less its headroom; a fixed part that nears it, or passes it, eats that headroom: the
  *  frames are shown at the budget's cadence at any scale, which then keeps for its pixels the time
  *  the headroom frees beyond the times' noise about the model (`NOISE_MARGIN` standard deviations),
@@ -685,7 +682,7 @@ function lineWeights(learnt: Float64Array, k: number, tilt: number, bend: number
 /** The cost model's split and sums of a load that changed forgotten, the noise's kept: another
  *  split is learnt from the times to come, the proportional model meanwhile, and a step that failed
  *  may be tried again (`CostModel.changes`). */
-export function forgetLoad(h: DynamicResolution) {
+function forgetLoad(h: DynamicResolution) {
   for (let i = 0; i < LOAD_SUMS; i++) h.learnt[i] = 0
   h.cost.fixedMs = h.cost.fixedErrorMs = 0
   h.cost.fixedMostMs = Infinity

@@ -20,7 +20,7 @@ import type { FramePace } from '../framePace.ts'
 const STEP = 0.25
 /** The share of the scale a step keeps before the model knows any cost: a quarter of the pixels
  *  less (`STEP`). */
-export const STEP_SCALE = Math.sqrt(1 - STEP)
+const STEP_SCALE = Math.sqrt(1 - STEP)
 /** The images a second the automatic scale never lets the loop fall under while it can go down. */
 const LEAST_RATE = 30
 /** A scale this close to a bound is at it. */
@@ -65,9 +65,6 @@ const SURE = 3
 export function createScaleAim(cost: CostModel = createCostModel()) {
   return {
     aim: 0,
-    /** The cadence a guarded scale aims at on its slowest frames, whole refreshes, 0 for none: the
-     *  slowest cadence then (`guardAim`, `scaleTail.ts`). */
-    tail: 0,
     /** The aim a step left, 0 while none runs; the scale it goes no lower than; when it began. */
     before: 0,
     floor: 0,
@@ -118,14 +115,14 @@ export function createScaleAim(cost: CostModel = createCostModel()) {
   }
 }
 
-export type ScaleAim = ReturnType<typeof createScaleAim>
+type ScaleAim = ReturnType<typeof createScaleAim>
 
 /** The aim, the cap's `floor` refreshes at least. */
 export const aimOf = (a: ScaleAim, floor: number) => Math.max(a.aim, floor)
 
 /** What the aim forgets with the dynamic resolution's history: back at the cap's. */
 export function forgetAim(a: ScaleAim) {
-  a.aim = a.tail = a.before = a.floor = a.sum = a.count = a.atFloor = 0
+  a.aim = a.before = a.floor = a.sum = a.count = a.atFloor = 0
   a.nowN = a.pastN = 0
   a.ignore = 1
   a.failed = -1
@@ -196,17 +193,15 @@ export const boundOf = (
 ) => (bounds.auto && roomBelow(s, bounds) ? a.before || aimOf(a, floor) : Infinity)
 
 /** The slowest cadence of `LEAST_RATE` images a second at least on a refresh of `period` ms. */
-export const leastRate = (period: number) =>
+const leastRate = (period: number) =>
   Math.max(1, Math.floor(SECOND_MS / LEAST_RATE / period + GRID_TOLERANCE))
 
 /** The aim of a guarded scale (`RenderScaleBounds.guarded`, the engine's own fraction) on a
  *  refresh of `period` ms: the slowest cadence, 30 images a second (`LEAST_RATE`) — its budget that
  *  cadence's interval, so the fraction is held while its cost fits it, lowered only where it does
  *  not, and the pace held to that cadence while the scale can still go down (`boundOf`). Never a
- *  step toward a faster cadence: the pace itself shows the fraction as fast as its costs allow —
- *  but where the guard aims on its slowest frames (`tail`, `scaleTail.ts`), its cadence. */
-export const guardAim = (a: ScaleAim, period: number) =>
-  void (a.aim = a.tail > 0 ? a.tail : leastRate(period))
+ *  step toward a faster cadence: the pace itself shows the fraction as fast as its costs allow. */
+export const guardAim = (a: ScaleAim, period: number) => void (a.aim = leastRate(period))
 
 /**
  * The aim judged at `now`, an image of `gpuMs` ms drawn at scale `s` within `bounds`, the pace
