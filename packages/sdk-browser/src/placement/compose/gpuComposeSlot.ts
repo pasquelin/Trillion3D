@@ -8,9 +8,10 @@ import { matrixWindingCw } from '../../../../math/src/matrix/orientation.ts'
 import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { followTurn, moveRootRows, poseEntries } from '../../frame/render/movedRoot.ts'
+import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import { slotRanks, type ComposeState, type SlotGroups } from './gpuComposeState.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
-import { noteMoved } from '../roots/rootMoves.ts'
+import { noteMovedRank } from '../roots/rootMoves.ts'
 import { partitionRow } from '../../geometry/dag/placement/placementOrder.ts'
 
 /** The draw bins of the rows of `slot`'s roots are made again, from the world the GPU composes:
@@ -88,13 +89,27 @@ function moveGroups(rt: WebgpuPagesRuntime, state: ComposeState, slot: number) {
 /** No root linked anew: a parent's world sent alone. */
 const NO_RANKS: readonly number[] = []
 
+/** What follows root `rank` once its composed world moved: the corners of a blended root's transparent
+ *  entries are written again, from the world the GPU composes, and a sprite's turn is taken again at
+ *  it (`followTurn`). */
+function followComposed(rt: WebgpuPagesRuntime, root: ClusterRoot<PageRec>, rank: number) {
+  followTurn(rt, root, rank)
+  poseEntries(rt, root)
+}
+
 /** The roots of `slot`, whose parent moved, composed again by the next worlds pass, their world
- *  versions moved. */
-function composeAgain(rt: WebgpuPagesRuntime, state: ComposeState, slot: number) {
-  const ranks = slotRanks(state, slot)
-  for (const rank of ranks) worldMoved(rt.layout.selectionRoots[rank], rank)
-  noteMoved(state.composed, ranks)
-  return ranks
+ *  versions moved, each followed where the CPU knows its world (`follows`): one walk of the slot's
+ *  roots a move, for a model carries every HLOD actor of its world, tens of thousands of them. */
+function composeAgain(rt: WebgpuPagesRuntime, state: ComposeState, slot: number, follows: boolean) {
+  const ranks = slotRanks(state, slot),
+    roots = rt.layout.selectionRoots
+  for (let k = 0; k < ranks.length; k++) {
+    const rank = ranks[k],
+      root = roots[rank]
+    worldMoved(root, rank)
+    noteMovedRank(state.composed, rank)
+    if (follows) followComposed(rt, root, rank)
+  }
 }
 
 /** The parent at `slot` moved where the GPU alone knows (`gpuParents.ts`): what follows a move follows
@@ -104,7 +119,7 @@ export function moveSlotOnGpu(rt: WebgpuPagesRuntime, state: ComposeState, slot:
   state.movedSince = true
   rt.lights.mobility.moveLead(slot, state.ranksOf[slot])
   state.slotVersions[slot] = ++state.version
-  composeAgain(rt, state, slot)
+  composeAgain(rt, state, slot, false)
   moveGroups(rt, state, slot)
 }
 
@@ -149,18 +164,13 @@ export function settleSlot(
   // it linked alone, their versions moved and each composed again where it was linked
   // (`linkRanks`): the others stand where they stood.
   if (moved || relinked || p === undefined) state.slotVersions[slot] = ++state.version
-  const ranks = moved ? composeAgain(rt, state, slot) : anew
-  if (turned) remakeBins(rt, state, slot)
-  if (!moved && !relinked) return moved
-  // The corners of its blended roots' transparent entries are written again, from the worlds the
-  // GPU composes, and a sprite's turn is taken again at its composed world (`followTurn`).
-  for (const rank of ranks) {
-    const root = rt.layout.selectionRoots[rank]
-    followTurn(rt, root, rank)
-    poseEntries(rt, root)
-  }
-  // The groups a move moved fit again; a root linked anew is touched by its link
-  // (`composedPlacement`), its group fitted with it.
-  if (moved) moveGroups(rt, state, slot)
+  if (moved) {
+    composeAgain(rt, state, slot, true)
+    if (turned) remakeBins(rt, state, slot)
+    // The groups a move moved fit again; a root linked anew is touched by its link
+    // (`composedPlacement`), its group fitted with it.
+    moveGroups(rt, state, slot)
+  } else if (relinked)
+    for (const rank of anew) followComposed(rt, rt.layout.selectionRoots[rank], rank)
   return moved
 }

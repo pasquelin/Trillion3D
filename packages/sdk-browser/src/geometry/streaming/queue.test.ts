@@ -4,11 +4,11 @@
 // `../../../../../bench/oracles/browser/`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createJobHeap, takeAdmissible } from './queueOrder.ts'
+import { createJobHeap } from './queueOrder.ts'
 import { referenceAdmission } from '../../../../../bench/oracles/browser/arrival-admission.ts'
 import { referenceRetireDeLaFile } from '../../../../../bench/oracles/browser/streaming-lookups.ts'
 import type { Job } from './types.ts'
-import { heapAdmission } from './admission.fixture.ts'
+import { heapAdmission, takeAdmissible } from './admission.fixture.ts'
 
 const LIMIT = 6,
   BUDGET = 2 * 1024 * 1024
@@ -85,7 +85,7 @@ test('same-size jobs within budget fill up to the active-transfer limit, identic
 function job(url: string, order: number, priority = 0): Job {
   const promise = new Promise<Uint8Array>(() => {})
   return {
-    ...{ url, priority, order, bytes: 0, slot: -1, stop: new AbortController() },
+    ...{ url, priority, order, bytes: 0, slot: -1, head: false, stop: new AbortController() },
     ...{ state: 'queued' as const, askers: 0, promise, resolve: () => {}, reject: () => {} },
   }
 }

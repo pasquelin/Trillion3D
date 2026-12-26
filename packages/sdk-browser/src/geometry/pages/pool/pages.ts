@@ -111,6 +111,8 @@ function layoutCalls(context: GpuPageContext) {
     letGo(units: Iterable<string>) {
       for (const unit of units) context.released.add(unit)
     },
+    /** Whether the pool holds a home for the streaming page `unit`: laid out, and not let go. */
+    housed: (unit: string) => !!context.homes?.homes.has(unit) && !context.released.has(unit),
     /** The bytes the homes would span with the streaming pages `widths` names joined, those let go
      *  freed first (`joinedHomeBytes`). */
     joinedHomeBytes: (widths: ReadonlyMap<string, number>) => joinedHomeBytes(context, widths),
