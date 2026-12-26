@@ -60,6 +60,8 @@ const DEVELOP_LENS = 9.1
  *  `develop`, three plays. Carried by the bed, the outlines waved: 315 to 317. The coloured glass has no
  *  bound here: the striped bed seen through it lies about `DARK` itself, so its count tells the stripes, not its sides. */
 const DEVELOP_EDGES: Record<string, number> = { filter: 47, shade: 54 }
+/** How many more of them a play may show under ripples that rush than one whose history follows the surface: a play moves its counts so. */
+const RUSHED_MORE = 10
 /** The level a dark plate lies under, and the bed over. */
 const DARK = 70
 const keep = ({ bed, scale, copy, pixels }: Image) => {
@@ -133,22 +135,25 @@ test('a rock that comes out of clear water, a board and a pane before it keep th
     truly: imageOf('rippled', 1).zones![k]!.change,
     off: apart(green('rippled', 0.5), green('rippled', 1), boxOf(HIDDEN[zone.name]!)),
   }))
-  const truly = green('rippled', 1)
-  const edges = [1, 2].flatMap((copy) => {
-    const bent = green('rippled', 0.5, copy)
+  const strays = (bed: Bed, copy: number, whole: Bed) => {
+    const [bent, truly] = [green(bed, 0.5, copy), green(whole, 1)]
     return PLATES.filter(({ name }) => name in DEVELOP_EDGES).map((plate) => ({
       ...{ name: plate.name, copy },
       strays: Object.values(bandsOf(plate, -4, 4))
         .flat()
         .filter((i) => bent(i) < DARK !== truly(i) < DARK).length,
     }))
-  })
+  }
+  const edges = [1, 2].flatMap((copy) => strays('rippled', copy, 'rippled'))
+  const [rushed, unfollowed] = (['rushed', 'unfollowed'] as const).map((bed) =>
+    strays(bed, 1, 'rushed'),
+  )
   const seen = boxOf(LENS_BOX)
   const lens = {
     off: apart(green('striped', 0.5), green('striped', 1), seen),
     dots: dotsIn(striped, seen),
   }
-  console.log(JSON.stringify({ hidden, rolled, rippled, lens, edges }))
+  console.log(JSON.stringify({ hidden, rolled, rippled, lens, edges, rushed, unfollowed }))
   const noMore = (where: string, dots: number, most: number) =>
     assert.ok(dots <= most, `${where}: ${dots} places alternate, ${most} at the most on develop`)
   const nearer = (where: string, levels: number, most: number) =>
@@ -166,6 +171,13 @@ test('a rock that comes out of clear water, a board and a pane before it keep th
       strays <= DEVELOP_EDGES[name]!,
       `${name}, rippled, copy ${copy}: ${strays} pixels off its outline`,
     )
+  rushed!.forEach(({ name, strays }, k) => {
+    const surface = unfollowed![k]!.strays
+    assert.ok(
+      strays <= surface + RUSHED_MORE,
+      `${name}, under rushed ripples: ${strays} pixels off its outline, ${surface} with a history that follows the surface`,
+    )
+  })
   for (const { name, off, dots, within } of told) {
     const [beside, inside] = DEVELOP[name]!
     noMore(`beside the ${name}`, dots, beside)
