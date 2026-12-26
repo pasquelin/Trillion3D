@@ -18,7 +18,8 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 import { createPosePlacer } from '../../physics/kit.fixture.ts'
-import { placedAgain, placedAgainSince } from '../../placement/coplanar/placedAgain.ts'
+import { placedAgain } from '../../placement/coplanar/placedAgain.ts'
+import { slotsNotedSince } from '../../../../sdk-core/src/world/transform/slotJournal.ts'
 import { placedOrder } from '../../placement/coplanar/placedOrder.fixture.ts'
 import { box } from './contentsAhead.fixture.ts'
 import { contentsLinked } from './contentsLinked.fixture.ts'
@@ -87,7 +88,7 @@ async function walked({ groups, nodes, movable }: Cast, composed: boolean) {
   // The meshes back since the last check, and those of them a row drew as they came back.
   const back = new Set<Object3D>(),
     drawnBack = new Set<Object3D>()
-  let from = placedAgain()
+  let from = placedAgain.count
   // The last box is a body where it hangs from the scene: the physics places it by its row.
   const crate = nodes[4],
     placer = createPosePlacer(4, scene)
@@ -120,11 +121,11 @@ async function walked({ groups, nodes, movable }: Cast, composed: boolean) {
       const last = orders(inside.filter((leaf) => !back.has(leaf))),
         over = orders(inside.filter((leaf) => back.has(leaf)))
       const told = new Set<number>()
-      placedAgainSince(from, (slot) => void told.add(slot))
+      slotsNotedSince(placedAgain, from, (slot) => void told.add(slot))
       const missed = [...drawnBack].filter((leaf) => !told.has(leaf.index))
       back.clear()
       drawnBack.clear()
-      from = placedAgain()
+      from = placedAgain.count
       if (missed.length) return `${missed.length} mesh back, its layer not told`
       if (last.some((order) => over.some((one) => one < order))) return 'a mesh back under another'
     },
