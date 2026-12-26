@@ -1,8 +1,9 @@
 import { alignUp, halfLoadSlots } from '../../../../math/src/scalar/integers.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
-import { writeBufferRuns } from '../../geometry/dag/runWrites.ts'
+import { bufferRangeTarget } from '../../geometry/dag/runWrites.ts'
+import { grownByCopy } from '../../gpu/core/tableGrowth.ts'
 import { RAY_HIT } from './rayRecord.ts'
-import { RECORD_WORDS, type RayRecords } from './rayRecords.ts'
+import { RECORD_WORDS } from './recordWords.ts'
 import { DEFORM_SLOT_WORDS, RAY_PARAMS } from './deformIndexWgsl.ts'
 import {
   createRayGroups,
@@ -18,7 +19,7 @@ import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 /** Where a batch lies in the query's buffer, in words: the records first, kept from batch to batch,
  *  the rays and their filters, the hits, then the deformation index. */
 function queryLayout({ records, rows, entryCount }: RaySources, batch: RayBatch) {
-  const rayWord = records.words.length,
+  const rayWord = records.words.count * RECORD_WORDS,
     hitWord = rayWord + batch.words.length,
     hashWord = alignUp(hitWord + batch.rays * RAY_HIT.words, DEFORM_SLOT_WORDS),
     slots = Math.max(32, halfLoadSlots(rows + entryCount))
@@ -45,7 +46,9 @@ type QueryLayout = ReturnType<typeof queryLayout>
 export function createRayQuery(device: GPUDevice) {
   const paramWords = new Uint32Array(RAY_PARAMS.words),
     groups = createRayGroups()
-  let query: GPUBuffer | undefined, params: GPUBuffer | undefined, recordsIn: GPUBuffer | undefined
+  let query: GPUBuffer | undefined, params: GPUBuffer | undefined
+  /** The records' bytes the query's buffer holds. */
+  let held = 0
   /** The parameters, one uniform both kernels read. */
   const paramsOf = () =>
     (params ??= uniformBuffer(device, RAY_QUERY_PASS, alignUp(RAY_PARAMS.words * 4, 16)))
@@ -58,7 +61,8 @@ export function createRayQuery(device: GPUDevice) {
     encode(encoder: GPUCommandEncoder, sources: RaySources, batch: RayBatch) {
       const rebuilt = sources.records.sync(sources.tables)
       const at = queryLayout(sources, batch)
-      // The records are written whole into a buffer made anew.
+      // The records it held are copied into a buffer made anew.
+      const before = query
       const buffer = (query = sizedBuffer(
         device,
         query,
@@ -66,8 +70,11 @@ export function createRayQuery(device: GPUDevice) {
         GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
         RAY_QUERY_PASS,
       ))
-      writeRecords(device, sources.records, buffer, rebuilt || buffer !== recordsIn)
-      recordsIn = buffer
+      const kept = rebuilt ? 0 : held
+      held = at.rayWord * 4
+      keepRecords(device, before, buffer, kept, held)
+      const changed = sources.records.takeDirty()
+      sources.records.words.send(bufferRangeTarget(device, buffer), rebuilt ? undefined : changed)
       device.queue.writeBuffer(buffer, at.rayWord * 4, batch.words)
       writeParams(paramWords, sources, batch, at)
       device.queue.writeBuffer(paramsOf(), 0, paramWords)
@@ -88,13 +95,27 @@ export function createRayQuery(device: GPUDevice) {
 }
 export type RayQuery = ReturnType<typeof createRayQuery>
 
-/** The records into the query's buffer: every one into a new buffer or a table built anew, else
- *  the runs written since (`writeRanges`). */
-function writeRecords(device: GPUDevice, records: RayRecords, buffer: GPUBuffer, whole: boolean) {
-  const changed = records.takeDirty(),
-    { words } = records
-  if (whole) return device.queue.writeBuffer(buffer, 0, words)
-  writeBufferRuns(device, buffer, changed, changed.length, words, RECORD_WORDS)
+/** The first `kept` bytes of `buffer`, its records', as `before` held them where it replaced it, and
+ *  the records it holds from now on, up to `held` bytes, zero: those of slots the cut took. */
+function keepRecords(
+  device: GPUDevice,
+  before: GPUBuffer | undefined,
+  buffer: GPUBuffer,
+  kept: number,
+  held: number,
+) {
+  const copied = before && before !== buffer && kept > 0,
+    cleared = before === buffer && kept > 0 && kept < held
+  if (copied || cleared)
+    grownByCopy(
+      device,
+      [],
+      (encoder) =>
+        copied
+          ? encoder.copyBufferToBuffer(before, 0, buffer, 0, kept)
+          : encoder.clearBuffer(buffer, kept, held - kept),
+      `${RAY_QUERY_PASS} growth`,
+    )
 }
 
 /** The uniform of a batch (`RAY_PARAMS`): the most a hit is lifted by, its cluster's own layer and its

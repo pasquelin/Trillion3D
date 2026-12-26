@@ -1,4 +1,4 @@
-// A field's hit on a merged HLOD cell finds that cell's imprints (#1342): every stand-in of the world DAG's cells named the world's
+// A field's hit on a merged HLOD cell finds that cell's imprints (#1342): every stand-in of the world's cells named one
 // root in the field's records, which all their placements answered to, so the table told it no placement and every such hit took the
 // light a surface no imprint lights is taken to give — far towers and buildings flat and pale, in the reflections and the scene view.
 // Each stand-in now names its own id, which the rows streaming before it in the roots' list never move.
@@ -14,6 +14,17 @@ import { atlas, field, rootAt } from '../distanceField/objectTracker.fixture.ts'
 import { createObjectTracker, type TrackedRoot } from '../distanceField/objectTracker.ts'
 import { REFLECTION_HIT_BINDINGS } from './trace/traceBindings.ts'
 import { createInstanceWords } from './hitInstances.ts'
+import { createPlacementRows } from '../../placement/rows/rows.ts'
+
+const rows = createPlacementRows(2)
+/** The root of the actor of HLOD cell `cell` in instance `index` of the chain, at `x`. */
+function actorAt(x: number, cell: number, index = 0) {
+  const root = rootAt(x)
+  root.hlod = { cell, layer: 1 }
+  root.placement = { rows, index }
+  delete root.mesh
+  return root
+}
 
 /** The placement a hit on the object of the grid named `instance` reads, by the shipped `scHitPlacement` over the table `words`. */
 function placementOf(
@@ -44,12 +55,10 @@ function wordsOf(placements: ReadonlyMap<number, TrackedRoot>, joined: readonly 
 const instanceIn = (tracker: ReturnType<typeof createObjectTracker>, root: TrackedRoot) =>
   tracker.objects.find((entry) => entry.root === root)!.instance
 
-// Mutant: a stand-in's records name the world DAG's root (`standsFor`), as they did.
+// Mutant: a stand-in's records name the root it stands for (`standsFor`), as they did.
 test('a field’s hit on each merged HLOD cell finds that cell’s placement, and rows streamed before them move none of their records', () => {
   const cells = [7, 8].map((mesh) => ({ ...field, mesh, hlodCell: true }) as unknown as MeshField)
-  const roots = [rootAt(0), rootAt(100), rootAt(200)]
-  roots[2].hlod = {}
-  delete roots[2].mesh
+  const roots = [rootAt(0), rootAt(100), actorAt(200, 7), actorAt(200, 8)]
   const hlod = createHlodObjects([field, ...cells])
   const world = { draws: () => true }
   const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
@@ -77,8 +86,8 @@ test('a field’s hit on each merged HLOD cell finds that cell’s placement, an
   assert.equal(placementOf(words, instanceOf(roots[0]!)), 4, 'a root of the cut its own')
   assert.deepEqual(
     [...standIns, roots[0]!].map((root) => placementOf(words, instanceOf(root), 'scHitPose')),
-    [2, 2, 0],
-    'the poses a hit moves by: the world’s root for its stand-ins, a root of the cut its own',
+    [2, 3, 0],
+    'the poses a hit moves by: the actor’s root for its stand-in, a root of the cut its own',
   )
   // Rows stream in before the stand-ins: their ranks move, their records do not.
   const before = standIns.map(instanceOf)
@@ -86,7 +95,7 @@ test('a field’s hit on each merged HLOD cell finds that cell’s placement, an
   const after = streamed.filter((root) => root.standsFor !== undefined)
   assert.deepEqual(
     after.map((root) => streamed.indexOf(root)),
-    [5, 6],
+    [6, 7],
     'their ranks moved',
   )
   assert.deepEqual(after.map(instanceOf), before, 'their instances did not')
@@ -98,11 +107,12 @@ test('with several world instances of several cells, every stand-in names its ow
   const cells = [7, 8, 9].map(
     (mesh) => ({ ...field, mesh, hlodCell: true }) as unknown as MeshField,
   )
-  const roots = [rootAt(0), rootAt(100), rootAt(200), rootAt(300)]
-  for (const at of [1, 3]) {
-    roots[at]!.hlod = {}
-    delete roots[at]!.mesh
-  }
+  const roots = [
+    rootAt(0),
+    ...[7, 8, 9].map((cell) => actorAt(100, cell)),
+    rootAt(200),
+    ...[7, 8, 9].map((cell) => actorAt(300, cell, 1)),
+  ]
   const hlod = createHlodObjects([field, ...cells])
   const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
   const joined = hlod.join(roots, { draws: () => true })
@@ -121,13 +131,13 @@ test('with several world instances of several cells, every stand-in names its ow
     }),
     [
       [1, 7],
-      [1, 8],
-      [1, 9],
-      [3, 7],
-      [3, 8],
+      [2, 8],
       [3, 9],
+      [5, 7],
+      [6, 8],
+      [7, 9],
     ],
-    'the id: the first world root’s cells, then the second’s (their ranks 1 and 3)',
+    'the id: the first instance’s cells, then the second’s, each by its actor’s root',
   )
   // The cache's placements: one of its own for each stand-in, 20 + its order.
   const placements = new Map(standIns.map((root, k) => [20 + k, root] as const))

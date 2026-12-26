@@ -75,6 +75,23 @@ while its cell is visible and the cell it stands for is not.
   nearest —, 16 bundles asked at once at most for all held files), so the swap draws them finer
   than their roots.
 - HLOD 0 cell of a non-instanced layer = its main cell's own.
+- Each built cell's actor = one root of the cut per placement of its model, its clusters in ranks of
+  their own (`geometry/hlod/worldRecords.ts`, `worldSelectionRoots`): culled, refined and drawn as any
+  object, gated by its cell's word as its rows are (`geometry/dag/shader/worldGateWgsl.ts`).
+- An actor's nodes and records lie on the device only while its cell holds it, in slots of 64
+  clusters another cell's actor takes after it (`geometry/dag/pack/packSlots.ts`,
+  `geometry/dag/runtime/runtimeSeats.ts`); one always loaded takes none. Slots hold twice what the
+  loaded cells take, 65,536 clusters at least; a world no larger is packed whole. Once three quarters
+  are taken, the running cut takes more: its tables are made wider beside it, in slices between its
+  images, and nothing it holds moves (`geometry/dag/slotGrowth.ts`). A device that refuses is asked
+  again once 64 slots more are owed, or once it holds less memory, or its budget admits more, by as
+  many. An actor no slot is left for waits as one whose bytes are late, the coarser one drawing.
+- An actor's host records come with its cell's head and go with it, in a world of version 41
+  (`frame/prepare/lateActors.ts`). They join the catalogue and the page pool before the cell counts as
+  holding its actor. They leave once the cell is let go, the slot is free and no request, drawn cut or
+  read names a page of them. Its surfaces, their textures and transparent items are made at the open.
+  The entries of every cell, the index, are read at the open too (`geometry/hlod/worldIndexed.ts`).
+  A head that fails, or that the page pool cannot take, never comes: the coarser actor draws.
 - Actor whose layer asks no cluster DAG (`clusterDag`, off by default for a merged, approximated
   or simplified mesh) = level 0 alone, drawn whole, no error cut (`geometry/hlod/worldHlod.ts`).
 - Objects standing as themselves in an actor (every `instanced` layer object, any other's marked
@@ -140,8 +157,9 @@ them. Only the files placed now are read: an object whose file is not placed, pa
 is not listed.
 
 `hlodCellsOf(actor, level?)` resolves to the cells that stand for one world actor (its `.t3dworld` id,
-`extras.actor`) with no ray: read from the lists the cook writes per cell (`world-roots.table` v39,
-`WorldRoots.objects` and `worldActors`), the HLOD 0 cells whose objects it poured and every cell
+`extras.actor`) with no ray: read from the lists the cook writes per cell (`world-roots.table` v39 and
+v40, `WorldRoots.objects` and `worldActors`; from v41 on the world actors' section, read on
+the first call, no head), the HLOD 0 cells whose objects it poured and every cell
 above them, each a `{ cell, level }` as `hlodCell` takes it — at the level its actor draws as, an
 HLOD 0 cell whose actor is of a level above also at 0, its own rows —; only those of `level` when
 given. None for an actor the chain does not name, a table cooked before v39 or a world drawing no

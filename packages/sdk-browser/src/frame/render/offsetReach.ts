@@ -133,6 +133,13 @@ function stale(rt: WebgpuPagesRuntime, epoch: number) {
   return true
 }
 
+/** A root's pages were or are `pages`, others than the last scan read: where they wear an offset, the
+ *  next image reads the roots again. */
+export function offsetsMoved(rt: WebgpuPagesRuntime, pages: readonly PageRec[]) {
+  const { rootOffsets, rasters, materialTable } = rt.vis
+  if (rootOffsets && factsOf(pages, materialTable.offsetEpoch, rasters)) scanned.delete(rootOffsets)
+}
+
 /**
  * Follows the offsets of the session's roots for this image: reads them again where something they
  * depend on changed (`readRoots`), then declares to the shadow scheduler every root that casts and
