@@ -58,6 +58,10 @@ test('water in front of the sky alone keeps its surface and its opaque layer, an
       `the marched haze keeps the ${water === 'none' ? 'floor' : 'water over it'}`,
       apart(read[`marchedHaze-${water}-floor`]!.water, read[`sky-${water}-floor`]!.water) <= SAME,
     )
+  hold(
+    'clear water with the fog behind it shows the fogged sky',
+    apart(read['fog-clearFogged']!.water, read['fog-none']!.water) <= SAME,
+  )
   hold('the clouds show', apart(read['clouds-none']!.sky, read['sky-none']!.sky) >= SAME)
   hold(
     'clear water upright before the sky over the horizon shows it',

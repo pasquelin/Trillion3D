@@ -22,7 +22,7 @@ import { noiseFrame } from './noiseFrame.ts'
 /**
  * THE FOG DRAWN INTO TEXTURES OF ITS OWN, in the order of the image (`../../lighting/fog/separate.ts`
  * says what the textures hold): `planSeparateFog` decides it at the entry of the image's sky and
- * clouds; the fog is composed into the textures where the plain fog would be laid, ahead of the sky
+ * clouds; the fog is composed into the textures ahead of the sky, or after the thin water shaded over it
  * (`encodeSeparateFog`), the clouds are composed into the first level instead of the lit image
  * (`separateFogTarget`), and the textures are blurred and laid over the lit image once the clouds are
  * in (`finishSeparateFog`). The alpha holdout of the fog does not apply to it.
@@ -149,7 +149,7 @@ function newState(rt: WebgpuPagesRuntime, device: GPUDevice): FogSeparateState {
   }
 }
 
-/** Composes the fog into the textures, over the lit image as it is before the sky. */
+/** Composes the fog into the textures, over the lit image as it is before the sky, or once the thin water is shaded over the sky. */
 export function encodeSeparateFog(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
   const state = rt.gpu.fogSeparate
   const hdr = rt.gpu.hdrView

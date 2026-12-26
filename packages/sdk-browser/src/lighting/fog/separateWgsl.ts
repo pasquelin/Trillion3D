@@ -1,10 +1,12 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { srgbToLinear } from '../../../../math/src/wgsl/color.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { DEPTH_ROW_WGSL } from '../../camera/depthRow.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { SURFACE_MODEL_MASK } from '../../materials/surface/surfaceModelWord.ts'
 import { SURFACE_WORDS } from '../../materials/surface/surfaceOutputs.ts'
+import { WATER_LAID } from '../deferred/worldAtWgsl.ts'
 import { fogOverModules, fogOverText } from './fogPassWgsl.ts'
 
 /**
@@ -59,8 +61,9 @@ fn spreadWidth(absorption:f32,scattering:f32,s:f32)->f32{
  let coverage=saturate(1.0-transmittance);
  let base=saturate(coverage*scatter.x);
  let amount=select(pow(base,scatter.y),1.0,scatter.y==0.0);
- // The atmosphere's sky is no light the scattering takes, laid ahead of the water (2) as after the fog.
- let scene=select(textureLoad(sceneColor,coord,0).rgb,vec3f(0.0),bare&&view.reflection.z>1.0);
+ // The scattering takes the background the sky covers, not the sky, as where the sky is laid after the fog.
+ let covered=bare&&view.reflection.z==${wgslF32(WATER_LAID.overSky)};
+ let scene=select(textureLoad(sceneColor,coord,0).rgb,preExposed(srgbToLinear(view.background.rgb)),covered);
  var out:SeparateOut;
  out.fog=vec4f(preExposed(over.rgb)+transmittance*amount*scene,1.0);
  out.side=vec4f(spreadWidth(absorption,scattering,way),transmittance*saturate(1.0-amount),0.0,0.0);
@@ -71,7 +74,7 @@ fn spreadWidth(absorption:f32,scattering:f32,s:f32)->f32{
 export const separateComposeWgsl = (fogSphere: boolean) =>
   wgslBlock(
     `separateComposeWgsl(${fogSphere})`,
-    [...fogOverModules(fogSphere), FULLSCREEN_VERTEX, DEPTH_ROW_WGSL],
+    [...fogOverModules(fogSphere), FULLSCREEN_VERTEX, DEPTH_ROW_WGSL, srgbToLinear],
     `${fogOverText}${composeText}`,
   )
 

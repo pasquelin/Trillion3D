@@ -184,7 +184,7 @@ function drawLayers(
   const main = gpu.translucency
   // The layers drawn smaller than the image: their size, once the water has written its depth: the scene's depth at it is taken at the first pass that draws (`layersReady`).
   beginTranslucencyScale(rt, device)
-  // The sky, the fog, the haze and the clouds the image held back, over the water now shaded, before any layer is drawn over them.
+  // The fog, the haze and the clouds the image held back, over the water now shaded, before any layer is drawn over them.
   if (!before) encodeAfterWater(rt, water)
   // The passes of the `beforeLayers` point: the hair strands, over the sky and the fog laid, before
   // any layer is drawn when their setting puts them there.

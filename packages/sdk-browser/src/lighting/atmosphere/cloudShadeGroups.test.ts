@@ -104,7 +104,7 @@ test('the sky’s draw and the haze marched on the opaque surfaces bind the sky 
   const encoder = device.createCommandEncoder()
   draw(encoder, hdr, flags, 4, 4, noise)
   assert.ok(opaque.pipeline.ready, 'the haze’s pipeline is compiled')
-  opaque.draw(encoder, hdr, flags, depth, 4, 4, noise, false)
+  opaque.draw(encoder, hdr, flags, depth, 4, 4, noise)
   const groupWith = (binding: number) =>
     (bindGroups as unknown as GPUBindGroupDescriptor[]).filter((group) =>
       [...group.entries].some((e) => e.binding === binding),

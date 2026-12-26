@@ -26,7 +26,7 @@ import { pixelToNdc, unprojectPoint } from '../../../../math/src/wgsl/projection
  *  inverse of `inverseViewProjection`'s, which a point is projected by; `contact` the camera's
  *  forward axis (`xyz`, unit) and the tangent of half its vertical field (`w`, 1 under an orthographic
  *  camera) (`writeProjection`); `reflection` the look of the light a surface reflects, the contrast it is raised to about the mid grey (`x`) and the
- *  scale it is multiplied by (`y`), before the environment BRDF weighs it (`writeReflectionLook`), and what the thin water shaded over the image asks of the fog (`z`, `writeWaterLaid`: 0 no such water, 1 one whose pixels
+ *  scale it is multiplied by (`y`), before the environment BRDF weighs it (`writeReflectionLook`), and what the thin water shaded over the image asks of the fog (`z`, `WATER_LAID`: 0 no such water, 1 one whose pixels
  *  the depth alone tells, 2 one with the atmosphere's sky laid ahead of it; `w` unused). The environment's irradiance and fog travel with the lights. */
 export const VIEW_LAYOUT = fieldLayout('View', [
   ['inverseViewProjection', 'mat4x4f'],
@@ -84,3 +84,7 @@ fn viewRayStart(pixel:vec2f,size:vec2f)->vec3f{
  return on-forward*dot(on-view.display.yzw,forward);
 }`,
 )
+
+/** What the view says of the thin water to the fog laid after it (`reflection.z`): none shaded, one shaded, or one shaded over the sky of
+ *  the atmosphere. */
+export const WATER_LAID = { none: 0, water: 1, overSky: 2 } as const
