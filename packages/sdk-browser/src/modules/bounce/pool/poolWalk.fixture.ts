@@ -22,6 +22,8 @@ export type WalkImage = 'drawn' | 'lost' | 'undecided' | 'frozen'
 /** A probe of the ledger: its cell, the view whose image took it, and the clock at each of its traces. */
 type Probe = { entry: number; cell: number[]; by: object; traces: number[] }
 
+/** The statistics of a pass, each the count of its name in the card's work. */
+const STATS = ['live', 'unfilled', 'refreshing', 'refused', 'queued', 'marked'] as const
 const SIDE = 8
 const LEVELS = { ...BOUNCE_SETTINGS, cascadeLevels: 1, cascadeSize: SIDE }
 const BESIDE = [0, 1, 2].flatMap((axis) =>
@@ -171,6 +173,8 @@ export async function walkedPool(clock: WalkClock, slots: number) {
   return {
     pool,
     mappings,
+    /** Whether the statistics read last are those the last pass the card ran left. */
+    told: () => STATS.every((name) => pool.stats[name] === work[POOL_WORK[name]]),
     /** Why the last pass of the view does not let it hold. */
     flaw: (view: WalkView) =>
       flaws.has(view.key) ? flaws.get(view.key) : `${OLD}: it was never drawn`,

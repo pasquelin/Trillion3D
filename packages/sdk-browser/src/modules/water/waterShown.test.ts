@@ -8,6 +8,12 @@ import { sheet, wavesAt } from './caustics/plan.fixture.ts'
 import type { WaterItem } from './waterWaves.ts'
 import { frustumPlanesFromMatrix } from '../../../../math/src/geometry/frustum/frustum.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { createWorldBatches } from '../../session/world/batches.ts'
+import { createWorldRanks } from '../../session/world/ranks.ts'
+import { cutOf, entry, wear } from '../../session/world/batches.fixture.ts'
+import { setRowCell } from '../../geometry/partition/rowCells.ts'
+import { createPlacementRows, type PlacementRows } from '../../placement/rows/rows.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 
 /** A frustum of one plane that cuts: what lies past `at` along `axis`; the five others keep all. */
 function past(axis: number, at: number) {
@@ -132,4 +138,63 @@ test('a water is far past the margin alone, and never while it is hidden where i
   const hidden = { ...sheet(BOX, null), hidden: true }
   assert.ok(onlyWaterUnseen(viewOf(0, [hidden])))
   assert.ok(!far(0, [hidden]), 'it may show at the next image')
+})
+
+/** The water of row `index` of `rows`, `BOX` moved `x` units right. */
+const rowWater = (rows: PlacementRows, index: number, x = 0) =>
+  ({
+    ...sheet([x, 0, 0, x + 10, 2, 10], null),
+    drawSource: undefined,
+    placement: { rows, index },
+  }) as unknown as WaterItem
+
+/** A world's one batch of a water, in view on its first row, and a second one of it 100 units right, out of view, the first one still
+ *  there: the batch's rows, their items, and what takes the first off its row. */
+function twoWaters() {
+  const batches = createWorldBatches(() => {}, wear, createWorldRanks()),
+    [near, away] = [{} as Mesh, {} as Mesh],
+    cut = cutOf('water')
+  batches.seat(near, cut, entry)
+  batches.reopen()
+  batches.seat(away, cut, entry)
+  batches.growHeld(() => {}, { growsInPlace: () => true, growPlacements() {} })
+  const rowOf = (mesh: Mesh) => batches.seats.get(mesh)!.row,
+    rows = batches.seats.get(near)!.batch.rows!,
+    row = rowOf(near)
+  rows.live[row] = rows.live[rowOf(away)] = 1
+  const items = [rowWater(rows, row), rowWater(rows, rowOf(away), 100)]
+  return { batches, cut, rows, row, items, remove: () => batches.unseat(near) }
+}
+
+test('a water in view removed as a far one of its batch is added leaves the light volume at rest', () => {
+  const { batches, cut, rows, row, items, remove } = twoWaters(),
+    far = (blendGpu: object[] = items) => onlyWaterFar(viewOf(0, items, blendGpu), 100)
+  assert.ok(!far(), 'in view')
+  rows.live[row] = 0
+  assert.ok(!far(), 'hidden by the page, it keeps its row: it may show at the next image')
+  remove()
+  assert.ok(far(), 'removed')
+  assert.ok(!far([...items, {}]), 'a transparent that is not a water keeps it running')
+  const back = {} as Mesh
+  batches.seat(back, cut, entry)
+  assert.equal(batches.seats.get(back)!.row, row, 'the row is taken again')
+  assert.ok(!far(), 'a water back on the row, before its first image')
+  rows.live[row] = 1
+  assert.ok(!far(), 'and shown')
+})
+
+test('each view judges the waters left by its own camera', () => {
+  const { items, remove } = twoWaters()
+  remove()
+  assert.ok(onlyWaterFar(viewOf(0, items), 100))
+  assert.ok(!onlyWaterFar(viewOf(-100, items), 100), 'a view that holds the far one')
+})
+
+test('a hidden row a cell holds is judged where it would show; once its cell unloads, not at all', () => {
+  const rows = { ...createPlacementRows(1, [null]), cells: [] as PlacementRows['cells'] }
+  setRowCell(rows, 0, { cell: 0, node: 0, instance: 0, hlod: 0, proxy: false })
+  const far = () => onlyWaterFar(viewOf(0, [rowWater(rows, 0)]), 100)
+  assert.ok(!far())
+  setRowCell(rows, 0, undefined)
+  assert.ok(far())
 })
