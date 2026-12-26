@@ -166,6 +166,8 @@ export interface UpdateOptions {
   wave?: Wave
   /** The precision of its colours and weights (`Precision`). */
   precision?: Precision
+  /** Whether it reads the history's validity by one bilinear tap (`historyReadWgsl`). */
+  oneTap?: boolean
 }
 
 /** The entry of the update: the tile of the workgroup `wg`, the lane `lane` in it. A wave program
@@ -557,7 +559,8 @@ ${half ? halfText(wave, p, viewed ? 'shownColor' : 'color') : ''}}`
  * Per pixel: one vector, one rejection and one anti-aliaser load, the field's boundary and jacobian
  * more where it reprojects by it — and the rejection of the texel it sends the pixel to where that is
  * another, at a depth edge alone: elsewhere the pixel's own texel's, read once —, the history's five
- * Catmull-Rom taps of colour and validity, or, where the pixel slides under `OWN_TEXEL_SLIDE` and is
+ * Catmull-Rom taps of colour and validity — the validity's one bilinear tap where the session asks
+ * it (`oneTap`, `historyWgsl.ts`) —, or, where the pixel slides under `OWN_TEXEL_SLIDE` and is
  * not resurrected, one load of each at its own texel (`historyAt`, the Catmull-Rom's read at its
  * centre); the kernel's five colours and the reprojection's words —
  * the texel's, and on an image where surfaces may move apart its kernel's four other texels' — are
@@ -578,6 +581,7 @@ export const taaResolveShader = (
     placed = false,
     wave,
     precision = FULL_PRECISION,
+    oneTap = false,
   }: UpdateOptions = {},
 ) => {
   const p = precision
@@ -604,7 +608,7 @@ export const taaResolveShader = (
       .join('\n'),
     [
       ...p.enable,
-      taaPrelude({ filtered, half, viewed, placed, color: historyFormat, validity }, p),
+      taaPrelude({ filtered, half, viewed, placed, color: historyFormat, validity }, p, oneTap),
       (placed ? taaAlignmentToldWgsl : taaWindowWgsl)(p),
       TILE_CLAMP_WGSL,
       REPROJECTION_FIELD_WGSL,

@@ -228,13 +228,28 @@ function writeSubtree(
   // A model's rows are linked under the model itself (`writeModel`), an instanced mesh's under
   // its own world (`writeInstanced`); their children are written as any node's, no composition of
   // theirs beside it.
-  if (isModel(node)) writeModel(state, frame, node, drawn, true)
   const own = composesOwn(node)
+  if (isModel(node)) writeModel(state, frame, node, drawn, true)
   const linked = !own && state.composed.has(node)
   if (linked && followParent(state, node, drawn, frame)) return
   const { children } = node
   for (let k = 0; k < children.length; k++) writeSubtree(state, children[k], drawn, frame, false)
   if (!own && frame.composer && (link || linked)) linkChildren(state, node, drawn, frame)
+}
+
+/** Writes back the rows the link of `node`, let go out of the scene, held, and its own, where the page
+ *  put them last: an instanced mesh's, any other's leaves'. No model's, parked by then or kept as they
+ *  stood, nor what else hangs below: each parent let go is written on its own. */
+function writeLeft(state: PoseState, frame: PoseFrame, node: Object3D) {
+  const { seats } = frame,
+    drawn = rootedUnder(node, null, true),
+    seat = seats.get(node as Mesh)
+  if (isInstancedNode(node)) return void (seat && writeInstanced(state, frame, node, seat, drawn))
+  if (seat) writeSeat(state, node as Mesh, seat, drawn)
+  for (const child of node.children) {
+    const at = seats.get(child as Mesh)
+    if (at) writeSeat(state, child as Mesh, at, drawn && child.visible)
+  }
 }
 
 /** Another session or another seating holds none of the links: the composed parents' rows are
@@ -251,9 +266,7 @@ function relink(state: PoseState, composer: PoseComposer | undefined) {
   if (composed.size && (!sameSession || composer?.epoch !== state.composedEpoch)) {
     for (const parent of composed.keys()) {
       if (sameSession && isModel(parent) && state.keeps(parent)) continue
-      composed.delete(parent)
-      state.moved.add(parent)
-      state.dropped.add(parent)
+      restructure(state, parent)
       if (!composesOwn(parent)) composeEnded(parent)
     }
   }
@@ -296,14 +309,15 @@ function writeMovedNodes(state: PoseState, scene: Object3D, frame: PoseFrame) {
     // A node of a model, not a model itself: the nearest model above it.
     const model = isModel(node) ? undefined : modelAbove(node)
     if (model) posed.add(model)
-    const shown = chainShown(node, scene, moved)
-    if (shown === null) continue
     // A node out of the scene keeps the rows it left with till its world lets it go
-    // (`../leaving.ts`): what was written of it before it left is not drawn, and a parent's link
-    // dropped meanwhile is written back as it stood — a model's is kept (`relink`), or parked.
-    if (shown !== undefined) writeSubtree(state, node, shown, frame, node !== scene)
-    else if (!isModel(node) && state.dropped.has(node))
-      writeSubtree(state, node, rootedUnder(node, null, true), frame, false)
+    // (`../leaving.ts`), but for a parent whose link was dropped meanwhile: written back whatever
+    // moved above it, no parent out of the scene writing its subtree.
+    if (state.dropped.has(node) && !rootedUnder(node, scene)) {
+      writeLeft(state, frame, node)
+      continue
+    }
+    const shown = chainShown(node, scene, moved)
+    if (shown != null) writeSubtree(state, node, shown, frame, node !== scene)
   }
   // A model whose node moved is posed once, its rows reading the node's write in its pose.
   for (let k = 0; k < posed.count; k++) {
