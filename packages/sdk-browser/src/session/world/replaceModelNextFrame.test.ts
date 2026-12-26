@@ -164,6 +164,30 @@ test('a loaded model moved, or hidden then shown, in the frame it is replaced st
   }
 })
 
+// Mutant: `keeps` out of `handDressesOver` (`models/placedMaterials.ts`), red: neither model from
+// the image its new material lands in.
+test('a loaded model given another material, then replaced before that material draws, stays drawn as it stood until its copy draws (#1833)', async (t) => {
+  const { world, model, sources, draws } = await drawingModel(t, garden(t))
+  const copy = await modelOfSources(t, 'hair-strands')
+  slowPages(t, world, sources)
+  // The pages of the new material's sources land in the frame that replaces the model, no sooner.
+  const variants = () =>
+    sources.filter((source) => source instanceof ModelMeshSource && !!source.base)
+  const explorer = world.runtime.explorer!,
+    resident = explorer.sourceResident!
+  let landed = false
+  explorer.sourceResident = (rows, row) =>
+    (landed || variants().every((source) => source.rows !== rows)) && resident(rows, row)
+  model.setMaterial(0, material.meshStandard({ color: 0xff0000 }))
+  const led = await pageFrames(world, () => [model, copy], draws, SLOWLY)
+  assert.ok(variants().length > 0, 'the sources of its new material joined')
+  replace(world, model, copy)
+  landed = true
+  appendAll(led, await pageFrames(world, () => [model, copy], draws, SLOWLY))
+  handedOn(led, model, copy, 'dressed')
+  assert.deepEqual([world.said.refused, world.said.failed], [[], []], 'nothing refused')
+})
+
 test('a loaded model a change list only takes away leaves at once; one replaced by a mesh, or a mesh by one, is drawn until it draws', async (t) => {
   const { world, model, sources, draws } = await drawingModel(t, garden(t))
   const mesh = object.mesh(geometry.box(1, 1, 1), material.meshStandard())
